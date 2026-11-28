@@ -9,6 +9,7 @@ import { EMPTY_CHARACTER, type CarriedItem, type CharacterState } from '../../..
 import { wireItem } from '../../../shared/entities';
 import type { SafetyDecision } from '../../../shared/automation';
 import type { QuestKeep } from '../../../shared/questKeep';
+import type { RealmFamily } from '../../../shared/realm';
 import { t } from '../../app/i18n';
 
 const automation: AutomationConfig = {
@@ -51,6 +52,7 @@ beforeEach(() => {
   wantedBy = () => null;
   notices = [];
   decisions = [];
+  family = 'greatermud';
   queue = new CommandQueue(automation, {
     send: (command, intent) => {
       sent.push(command);
@@ -67,12 +69,19 @@ afterEach(() => {
 let wantedBy: QuestKeep['wantedBy'];
 let notices: string[];
 let decisions: SafetyDecision[];
+/** The server's family as `Vocabulary` reads it: GreaterMUD unless a case says otherwise. */
+let family: RealmFamily | null;
 const make = (over: Partial<DropConfig> = {}, enabled = true): AutoDrop =>
   new AutoDrop(
     config(over),
     enabled,
     queue,
     { wantedBy: (it) => wantedBy(it) },
+    {
+      get family() {
+        return family;
+      }
+    },
     {
       notice: (message) => notices.push(message),
       decided: (decision) => decisions.push(decision)
@@ -166,6 +175,29 @@ describe('shedding named junk', () => {
     drain();
     expect(sent).toEqual(['drop 2 rusty sword', 'drop rusty sword']);
   });
+
+  /* Soul on bbs.themajorbbs.com, 2026-11-28: `drop 3 orc-head` answered `Syntax: DROP 3 {Currency}`. */
+  it.each([['majormud' as const], [null]])(
+    'drops one copy a command where the family is %s, the next once the count moves',
+    (read) => {
+      family = read;
+      const auto = make({ items: ['orc-head'] });
+      const heads = (n: number): CharacterState =>
+        carrying(Array.from({ length: n }, () => item('orc-head')));
+      auto.onCharacter(heads(3));
+      auto.onCharacter(heads(3));
+      drain();
+      expect(sent).toEqual(['drop orc-head']);
+      // `You dropped orc-head.` leaves two: the next copy is asked for.
+      auto.onCharacter(heads(2));
+      drain();
+      auto.onCharacter(heads(1));
+      drain();
+      auto.onCharacter(heads(0));
+      drain();
+      expect(sent).toEqual(['drop orc-head', 'drop orc-head', 'drop orc-head']);
+    }
+  );
 
   it('takes back a waiting drop whose count the pack no longer holds', () => {
     const auto = make();

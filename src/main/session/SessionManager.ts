@@ -559,15 +559,8 @@ export class SessionManager {
     const tally = () => this.tracker.current.tally;
     this.statsBaseline = new StatsBaseline(tally, (base) => this.sink.statsBase?.(base), notice);
     this.useRealm(players);
-    /*
-     * One interval for the life of the session, armed here rather than in
-     * `useRealm` — which the host calls again on **every** dial, so arming it
-     * there left one live timer per connection with only the last handle kept.
-     * A disposed session then went on ticking into a disposed queue, which
-     * re-arms its own timer on every enqueue: a closed tab resurrecting itself
-     * once a second and holding its whole object graph open. `unref` does not
-     * help with that — an unref'd timer still fires.
-     */
+    // One interval for the session, armed here: `useRealm` runs on every dial, and a timer per
+    // dial kept ticking into a closed tab's disposed queue (an unref'd timer still fires).
     // Each beat after the input waiting at it is read; never the reason a process stays alive.
     this.reconsiderTimer = repeating(tuning().session.reconsiderMs, () => this.reconsider(), false);
     /*
@@ -922,7 +915,7 @@ export class SessionManager {
       onTheGround,
       moveOnly,
       floor,
-      coinWord: (coin) => this.vocabulary.coins.word(coin),
+      realm: this.vocabulary,
       floorGear: floorGearReader(this.world, this.errands, () => this.automationConfig),
       supplyList: { dropSupply: (name) => sink.dropSupply?.(name) ?? false }
     });
@@ -1202,7 +1195,14 @@ export class SessionManager {
       reports
     );
     // And its opposite number: what the loot hoarded, the drop list sheds.
-    this.drop = new AutoDrop(automation.drop, automation.enabled, this.queue, trip.kept, reports);
+    this.drop = new AutoDrop(
+      automation.drop,
+      automation.enabled,
+      this.queue,
+      trip.kept,
+      this.vocabulary,
+      reports
+    );
     this.search = new AutoSearch(automation.search, automation.enabled, this.queue, {
       stateNow: () => this.tracker.current,
       signs,

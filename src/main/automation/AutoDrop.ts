@@ -50,6 +50,13 @@
  * count of that name changes. A `drop` still queued under the old count is
  * taken back then, since the queue keeps a waiting command's text.
  *
+ * **Where the server reads no count, one bare `drop` at a time.** MajorMUD
+ * answers `drop 3 orc-head` with `Syntax: DROP 3 {Currency}` (Soul on
+ * bbs.themajorbbs.com, 2026-11-28) and each `drop orc-head` drops one, so
+ * there, and while the family is unread (`readsItemCount`), the ask is the
+ * bare name. `You dropped orc-head.` changes the count, which releases the
+ * name and asks for the next copy.
+ *
  * Proposes to `CommandQueue` in the `probe` band; nothing here touches a
  * socket.
  */
@@ -62,6 +69,7 @@ import { type DropConfig } from '../../shared/packConfig';
 import { dropListNames } from '../../shared/dropList';
 import { bareName } from '../../shared/items';
 import type { QuestKeep } from '../../shared/questKeep';
+import { readsItemCount, type ServerFamily } from '../../shared/realm';
 import { tuning } from '../app/tuning';
 import type { SessionModule } from './Module';
 
@@ -82,6 +90,8 @@ export class AutoDrop implements SessionModule {
     private enabled: boolean,
     private readonly queue: CommandQueue,
     private readonly quests: QuestKeep,
+    /** The server's family, read at each ask: whether `drop 2 <name>` is understood. */
+    private readonly realm: ServerFamily,
     private readonly events: AutoDropEvents = {},
     private readonly now: () => number = () => Date.now()
   ) {}
@@ -163,7 +173,10 @@ export class AutoDrop implements SessionModule {
       const count = spares.get(carried) ?? 1;
       this.asked.set(carried, count);
       this.queue.enqueue({
-        command: count > 1 ? `drop ${count} ${item.name}` : `drop ${item.name}`,
+        command:
+          count > 1 && readsItemCount(this.realm.family)
+            ? `drop ${count} ${item.name}`
+            : `drop ${item.name}`,
         priority: 'probe',
         coalesceKey: dropKey(carried),
         expiresAt: Date.now() + tuning().drop.expiresMs,

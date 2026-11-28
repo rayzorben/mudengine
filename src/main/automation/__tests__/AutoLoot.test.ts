@@ -1,7 +1,8 @@
 import { coinReader } from '../../../shared/coins';
+import type { RealmFamily } from '../../../shared/realm';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { AutoLoot } from '../AutoLoot';
+import { AutoLoot, type LootRealm } from '../AutoLoot';
 import { FloorAfterKill } from '../FloorAfterKill';
 import { CommandQueue } from '../CommandQueue';
 import { DEFAULT_CONFIG, type AutomationConfig, type LootConfig } from '../../../shared/config';
@@ -94,6 +95,17 @@ let notices: string[] = [];
 let down = false;
 /** Under a timed spell the way in cast, as the session answers it (todo 765). */
 let passage = false;
+/** The server's family as `Vocabulary` reads it: GreaterMUD unless a case says MajorMUD. */
+let family: RealmFamily | null = 'greatermud';
+const REALM_WORDS: LootRealm = {
+  coins: coinReader({}),
+  get family() {
+    return family;
+  }
+};
+beforeEach(() => {
+  family = 'greatermud';
+});
 
 /** The read after a kill, built as the session builds it. */
 const floored = (build: (floor: FloorAfterKill) => AutoLoot): AutoLoot =>
@@ -109,6 +121,7 @@ const make = (config: LootConfig, enabled = true, supplies = NO_SUPPLIES): AutoL
         notice: (m) => notices.push(m),
         onTheGround: () => down,
         moveOnly: () => passage,
+        realm: REALM_WORDS,
         floor
       })
   );
@@ -135,6 +148,7 @@ const withRealm = (config: LootConfig): AutoLoot =>
         }),
         onTheGround: () => false,
         moveOnly: () => false,
+        realm: REALM_WORDS,
         floor
       })
   );
@@ -157,7 +171,7 @@ describe('coins on the floor', () => {
           onTheGround: () => false,
           moveOnly: () => false,
           floor,
-          coinWord: (coin) => coinReader({ runic: 'dime bag' }).word(coin)
+          realm: { coins: coinReader({ runic: 'dime bag' }), family: 'greatermud' }
         })
     );
     auto.onBlock(block('room-coins', { count: '4', coin: 'runic' }), state());
@@ -358,6 +372,74 @@ describe('named items', () => {
     );
     drain();
     expect(sent).toEqual(['get 2 iron anvil']);
+  });
+
+  /*
+   * Ray's lamps in the Temple, Halls of the Dead (2026-11-27): MajorMUD
+   * answered `get 5 brass lamp` with `Syntax: GET 5 {Currency}` three times,
+   * and each `g lam` took one.
+   */
+  it('takes a pile one bare get at a time where the server reads no count', () => {
+    family = 'majormud';
+    make(loot({ items: ['brass lamp'] })).onBlock(
+      block('room-items', { items: '69 gold crowns, 5 brass lamp, smudged paper' }),
+      state()
+    );
+    drain();
+    expect(sent).toEqual(Array.from({ length: 5 }, () => 'get brass lamp'));
+  });
+
+  it('asks for no more bare gets than the free weight carries', () => {
+    family = 'majormud';
+    const base = state();
+    withRealm(loot({ items: ['iron anvil'] })).onBlock(
+      block('room-items', { items: '5 iron anvil' }),
+      { ...base, inventory: { ...base.inventory, encumbrance: 100, encumbranceMax: 2_000 } }
+    );
+    drain();
+    expect(sent).toEqual(['get iron anvil', 'get iron anvil']);
+  });
+
+  // `You took brass lamp.` frees the name while four gets wait; the pile listed again adds none.
+  it('asks no more of a pile listed again while its gets wait', () => {
+    family = 'majormud';
+    queue = queueOf({ ...automation, pacing: { ...automation.pacing, window: 1 } });
+    const auto = make(loot({ items: ['brass lamp'] }));
+    auto.onBlock(block('room-items', { items: '5 brass lamp' }), state());
+    drain();
+    expect(sent).toEqual(['get brass lamp']);
+    auto.onBlock(block('player-gets', { item: 'brass lamp' }), state());
+    auto.onBlock(block('room-items', { items: '4 brass lamp' }), state());
+    for (let prompt = 0; prompt < 8; prompt += 1) {
+      queue.notePrompt();
+      drain();
+    }
+    expect(sent).toEqual(Array.from({ length: 5 }, () => 'get brass lamp'));
+  });
+
+  // The reviewer's race: every get on the wire, and a listing lands between two `You took`.
+  it('asks no more of a pile listed again while its gets are unanswered', () => {
+    family = 'majormud';
+    const lamps = Array.from({ length: 5 }, () => 'get brass lamp');
+    const auto = make(loot({ items: ['brass lamp'] }));
+    auto.onBlock(block('room-items', { items: '5 brass lamp' }), state());
+    for (let prompt = 0; prompt < 8; prompt += 1) {
+      queue.notePrompt();
+      drain();
+    }
+    expect(sent).toEqual(lamps);
+    auto.onBlock(block('player-gets', { item: 'brass lamp' }), state());
+    auto.onBlock(block('room-items', { items: '4 brass lamp' }), state());
+    drain();
+    expect(sent).toEqual(lamps);
+    // Every get answered frees the name: a lamp still lying there is asked for.
+    for (let took = 0; took < 4; took += 1) {
+      auto.onBlock(block('player-gets', { item: 'brass lamp' }), state());
+    }
+    auto.onBlock(block('room-items', { items: 'brass lamp' }), state());
+    queue.notePrompt();
+    drain();
+    expect(sent).toEqual([...lamps, 'get brass lamp']);
   });
 
   it('leaves everything unnamed on the floor', () => {

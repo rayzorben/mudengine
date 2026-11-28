@@ -335,6 +335,23 @@ export function familiesDisagree(families: RealmFamilies): boolean {
   return families.data !== null && families.server !== null && families.data !== families.server;
 }
 
+/** The server's family as the wire told it (`Vocabulary.family`), null until a tell. */
+export interface ServerFamily {
+  readonly family: RealmFamily | null;
+}
+
+/**
+ * Whether the server reads a count in front of an item's name (`get 5 brass
+ * lamp`, `drop 2 orc-head`). GreaterMUD's `GetItemStacks` does (source;
+ * `You dropped 2 crimson scale gauntlets.`, festus, 2026-11-10). MajorMUD
+ * reads one only for coins: `Syntax: GET 5 {Currency}` (Ray's log,
+ * 2026-11-27) and `Syntax: DROP 3 {Currency}` (Soul on bbs.themajorbbs.com,
+ * 2026-11-28). An unread family is no: a bare name works on both.
+ */
+export function readsItemCount(family: RealmFamily | null): boolean {
+  return family === 'greatermud';
+}
+
 /**
  * The world database a realm's characters walk, as the realm page shows it
  * (todo 80): where it came from, its own build and family, and the family the

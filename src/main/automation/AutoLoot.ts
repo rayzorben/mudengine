@@ -76,6 +76,8 @@ import { type SuppliesConfig } from '../../shared/packConfig';
 import { carriedCount, stockCeiling } from '../../shared/supplies';
 import { countThatFits } from '../../shared/carrying';
 import { coinNamed, type Denomination } from '../../shared/character';
+import type { CoinReader } from '../../shared/coins';
+import { readsItemCount, type ServerFamily } from '../../shared/realm';
 import { bareName, countedName } from '../../shared/items';
 import { nameAnswersTo } from '../../shared/world';
 import { wireItem, type ItemEntity } from '../../shared/entities';
@@ -150,6 +152,11 @@ function pickedBeforeThePurse(
   return undefined;
 }
 
+/** The two things `AutoLoot` reads of what a realm speaks: its coin words and its family (`readsItemCount`). */
+export interface LootRealm extends ServerFamily {
+  readonly coins: Pick<CoinReader, 'word'>;
+}
+
 /** What the loot reads besides its configuration, named (todo 760). */
 export interface AutoLootDeps {
   /** Where a row done once found is taken off the list (`FoundSupplies`); absent, nothing is. */
@@ -186,15 +193,20 @@ export interface AutoLootDeps {
   readonly moveOnly: (state: CharacterState) => boolean;
   /** The room read after a kill, shared with `DeathSummons` (todo 57); its `taking` is this module's. */
   readonly floor: FloorAfterKill;
-  /** The word that picks a coin up on this realm (`Vocabulary.coins`, todo 830); omitted, the denomination. */
-  readonly coinWord?: (coin: Denomination) => string;
+  /**
+   * What this realm speaks (`Vocabulary`): the word that picks a coin up
+   * (todo 830; omitted, the denomination) and the server's family, which
+   * decides whether a pile is one counted `get` (see `take`; omitted or
+   * unread, it is one bare `get` each).
+   */
+  readonly realm?: LootRealm;
   /** A floor item weighed against the gear worn (`floorGear`, todo 77); omitted where no realm data can weigh it. */
   readonly floorGear?: FloorGearReader;
 }
 
 export class AutoLoot implements SessionModule {
-  /** Names already asked for in this room, lower case. */
-  private attempted = new Set<string>();
+  /** Names already asked for in this room, lower case, with the `get`s not yet answered. */
+  private attempted = new Map<string, number>();
   /**
    * Names an errand wants picked up while it runs — never the player's file.
    *
@@ -233,6 +245,7 @@ export class AutoLoot implements SessionModule {
   private readonly onTheGround: () => boolean;
   private readonly moveOnly: (state: CharacterState) => boolean;
   private readonly coinWord: (coin: Denomination) => string;
+  private readonly countedGet: () => boolean;
   /** The room read again after a kill, since items drop unannounced (todo 814). */
   private readonly floor: FloorAfterKill;
   /** Gear better than what is worn: taken, then put on (todo 77). */
@@ -259,7 +272,8 @@ export class AutoLoot implements SessionModule {
     this.notice = deps.notice ?? (() => {});
     this.onTheGround = deps.onTheGround;
     this.moveOnly = deps.moveOnly;
-    this.coinWord = deps.coinWord ?? ((coin) => coin);
+    this.coinWord = (coin) => deps.realm?.coins.word(coin) ?? coin;
+    this.countedGet = () => readsItemCount(deps.realm?.family ?? null);
     this.taking = () => queue.queued((intent) => intent.coalesceKey?.startsWith(TAKE_KEY) === true);
     this.floor = deps.floor;
     this.found = new FoundGear(queue, deps.floorGear, this.notice);
@@ -317,7 +331,7 @@ export class AutoLoot implements SessionModule {
     const refused: Denomination[] = [];
     for (const [coin, count] of counts) {
       if (count <= 0) continue;
-      this.attempted.add(this.coinWord(coin).toLowerCase());
+      this.attempted.set(this.coinWord(coin).toLowerCase(), 1);
       if (!this.shedCoin(coin, count, state)) refused.push(coin);
     }
     return refused;
@@ -414,11 +428,15 @@ export class AutoLoot implements SessionModule {
       this.found.leftRoom(state);
       return;
     }
-    // The pack confirming a pick-up frees the name for the next drop.
+    // The pack confirming the last `get` asked frees the name for the next drop.
     if (block.type === 'player-gets' && block.groups['player'] === undefined) {
       if (this.supplies.enabled) this.foundSupplies.onBlock(block, this.supplies.items);
-      const item = block.groups['item'];
-      if (item) this.attempted.delete(item.toLowerCase());
+      const key = block.groups['item']?.toLowerCase();
+      const owed = key === undefined ? undefined : this.attempted.get(key);
+      if (key !== undefined && owed !== undefined) {
+        if (owed > 1) this.attempted.set(key, owed - 1);
+        else this.attempted.delete(key);
+      }
       return;
     }
     if (block.type === 'user-gets-coins') {
@@ -514,8 +532,8 @@ export class AutoLoot implements SessionModule {
          * (reported 2026-09-06), and `2 rope and grapple, 2 mine pass` is in
          * captures/119 — so a configured `bone key` matched nothing here,
          * `worthTaking` asked the realm about an item called "66 bone key" and
-         * was told nothing. The count goes in front of the name instead
-         * (`get 66 bone key`), so one `get` takes the pile: see `pile`.
+         * was told nothing. The pile is taken by its count instead (`get 66
+         * bone key` on GreaterMUD, one bare `get` each on MajorMUD): see `take`.
          */
         const { count: lying, name: bare } = countedName(item);
         const answers = (name: string): boolean =>
@@ -533,10 +551,11 @@ export class AutoLoot implements SessionModule {
           // stop an unattended character looting itself to a standstill.
           if (worth !== 'too heavy') {
             this.take(
-              this.pile(listed === undefined ? 1 : lying, named, entity, state),
+              named,
               t('automation.loot.reasonListed', { item }),
               'loot-listed',
-              named
+              named,
+              this.pile(listed === undefined ? 1 : lying, entity, state)
             );
           }
           continue;
@@ -553,19 +572,15 @@ export class AutoLoot implements SessionModule {
         if (stocking !== null) {
           if (worth !== 'too heavy') {
             this.take(
-              this.pile(
-                Math.min(lying, stocking.max - stocking.have),
-                stocking.name,
-                entity,
-                state
-              ),
+              stocking.name,
               t('automation.loot.reasonStocking', {
                 item,
                 have: stocking.have,
                 max: stocking.max
               }),
               'loot-stocking',
-              stocking.name
+              stocking.name,
+              this.pile(Math.min(lying, stocking.max - stocking.have), entity, state)
             );
           }
           continue;
@@ -721,37 +736,57 @@ export class AutoLoot implements SessionModule {
   }
 
   /**
-   * What `get` names to take `wanted` of a floor item in one command: the
-   * count in front of the name past one, the bare name for one.
+   * How many of a floor item to take when `wanted` are asked for.
    *
-   * `ItemContainer.GetItemStacks` reads a leading count and takes that many
-   * from a stack holding at least it, open or hidden, while the bare name
-   * takes one (GreaterMUD source; no capture yet holds a counted item `get`).
-   * The server refuses the whole count past the free weight (`You cannot
-   * carry that much!`), so the count is cut to what fits; an unread pack or
-   * an unweighed item cuts nothing. `countThatFits` stops one short of the
-   * maximum, as `BuyCommand` does, so a pile that fits exactly leaves one.
+   * The server refuses a counted `get` whole past the free weight (`You
+   * cannot carry that much!`), so the count is cut to what fits; an unread
+   * pack or an unweighed item cuts nothing. `countThatFits` stops one short
+   * of the maximum, as `BuyCommand` does, so a pile that fits exactly leaves one.
    */
-  private pile(wanted: number, name: string, entity: ItemEntity, state: CharacterState): string {
+  private pile(wanted: number, entity: ItemEntity, state: CharacterState): number {
     const { encumbrance, encumbranceMax } = state.inventory;
     const fits = countThatFits(encumbrance, encumbranceMax, entity.encumbrance ?? null);
-    const count = Math.max(1, Math.min(wanted, fits ?? wanted));
-    return count > 1 ? `${count} ${name}` : name;
+    return Math.max(1, Math.min(wanted, fits ?? wanted));
   }
 
-  private take(name: string, reason: string, decision: DecisionKind, asked = name): void {
+  /**
+   * Asks for `count` of `name`: one `get <count> <name>` where the server
+   * reads the count, else one bare `get <name>` each.
+   *
+   * `ItemContainer.GetItemStacks` reads a leading count and takes that many
+   * from a stack holding at least it, open or hidden (GreaterMUD source).
+   * MajorMUD reads a count only for coins and answers `get 5 brass lamp` with
+   * `Syntax: GET 5 {Currency}`, while each bare `get lamp` takes one (Ray's
+   * log, 2026-11-27).
+   */
+  private take(
+    name: string,
+    reason: string,
+    decision: DecisionKind,
+    asked = name,
+    count = 1
+  ): void {
     const key = asked.toLowerCase();
     if (this.attempted.has(key)) return;
-    this.attempted.add(key);
-    this.queue.enqueue({
-      command: `get ${name}`,
-      priority: 'probe',
-      // One key per name: two drops of gold in one round are one `get gold`,
-      // and gold and silver are two.
-      coalesceKey: `${TAKE_KEY}${key}`,
-      expiresAt: Date.now() + tuning().loot.expiresMs,
-      reason,
-      decision
+    // One key per name and copy: two drops of gold in one round are one `get
+    // gold`, gold and silver are two, and five lamps are five `get lamp`.
+    const base = `${TAKE_KEY}${key}`;
+    const gets =
+      count > 1 && this.countedGet()
+        ? [`${count} ${name}`]
+        : Array.from({ length: count }, () => name);
+    // Held until every `get` is answered: the same pile listed again between
+    // two `You took` would ask for lamps already on the wire.
+    this.attempted.set(key, gets.length);
+    gets.forEach((words, copy) => {
+      this.queue.enqueue({
+        command: `get ${words}`,
+        priority: 'probe',
+        coalesceKey: copy === 0 ? base : `${base}#${copy + 1}`,
+        expiresAt: Date.now() + tuning().loot.expiresMs,
+        reason,
+        decision
+      });
     });
   }
 }
