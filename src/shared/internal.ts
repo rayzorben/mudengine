@@ -1060,7 +1060,24 @@ const TUNING_DEFAULTS = {
      * is left out until its fight is run, which a settings change starts
      * again from the top: 18 s for Soul on Paradigm, from its planner's run log (2026-10-01).
      */
-    simulatingMs: 5000
+    simulatingMs: 5000,
+    /**
+     * How many worker threads run the hunting planner's jobs (`HuntPool`):
+     * every lair priced for a party, and the gear searches, a lair a job.
+     */
+    planThreads: 4,
+    /**
+     * How long those jobs hold main's thread before handing it back, where
+     * no worker runs them (`HuntSlices`). One lair priced is about 1 ms and
+     * one gear set scored 1 to 5 ms.
+     */
+    planSliceMs: 8,
+    /**
+     * How many priced answers one character's planner keeps, by what was
+     * asked (`HuntPlans`), the one asked longest ago going first. One answer
+     * is every lair and loop, about 2 MB.
+     */
+    plansKept: 16
   },
   /** Spending character points on the stat screen — `StatScreen`. */
   train: {
@@ -3237,13 +3254,46 @@ const TUNING_DEFAULTS = {
     roomPeekDelayMs: 250,
     roomPeekLingerMs: 220,
     /**
-     * How often the Hunting card asks again because the character moved. The
-     * sweep is realm-wide and costs main a few hundred milliseconds, and a
-     * lap steps every second and a quarter; the steps column is the only
-     * thing a move changes, so it is refreshed on this clock rather than on
-     * every room. *Ask again* is immediate.
+     * The least time between two asks of main by the Hunting card. It asks
+     * again while the loops are being planned, and when the character's
+     * level, worn gear or sheet moves; an answer carries the realm's whole
+     * hunting data, so it is not asked for on every change.
      */
     huntReaskMs: 10000,
+    /** How long an edit on the Hunting card rests before main is asked to price it. */
+    huntPriceSettleMs: 400,
+    /** How long an edit rests before the saved characters are written. */
+    huntSaveSettleMs: 1500,
+    /** How many priced answers the card keeps in the window, by what was asked. */
+    huntPricedKept: 24,
+    /** The most rounds a one-slot swap is scored over. */
+    huntSwapRounds: 1500,
+    /** How many of a search of every lair's finds are kept as gear sets. */
+    huntSetsFromSearch: 2,
+    /** How many lairs that already pay lead the pool that search goes over. */
+    huntPoolPayingFirst: 20,
+    /** How many lairs the pool holds in all. */
+    huntPoolSize: 34,
+    /** A lair that takes more rounds than this to kill one monster as worn is left out of the pool. */
+    huntPoolMostRounds: 8,
+    /** And one whose room does more than this many times the character's hits. */
+    huntPoolMostHitsARoom: 3,
+    /** A gear change worth under this share of the best figure is not one a spot needs. */
+    huntGearWorthShare: 0.02,
+    /** Putting changed slots back stops where the figure has fallen this share under the best. */
+    huntGearGivenUpShare: 0.05,
+    /** The most passes of taking the least change back off. */
+    huntGearPasses: 24,
+    /** A loop's gear is searched for at this many of its lairs, the ones with most rooms. */
+    huntLoopSeeds: 2,
+    /** Under this share of the hour spent waiting for rooms to refill, a rate does not need every room. */
+    huntRefillWaitShare: 0.005,
+    /** A monster's spells are named beside its damage past this much a round. */
+    huntSpellShown: 0.5,
+    /** A swap that moves exp an hour by less than this is no change. */
+    huntSwapFloor: 20,
+    /** Nor is one that moves it by less than this share of the figure. */
+    huntSwapShare: 0.002,
     /**
      * Past this percentage apart, the Room card warns that the client's round
      * against a monster and the server's `stat all <n>` `Avg/Rnd` disagree.

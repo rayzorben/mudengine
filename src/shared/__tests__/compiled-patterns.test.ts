@@ -19,7 +19,7 @@ import { sourceFiles as sources } from './sources';
  */
 const BUILT_ONCE: Record<string, { count: number; because: string }> = {
   'src/main/parse/patterns.ts': {
-    count: 26,
+    count: 28,
     because:
       'the room-light alternation is built from `ROOM_LIGHTS` so the union the tracker ' +
       'branches on and the pattern that produces it cannot drift, and the five presence and ' +
@@ -27,7 +27,9 @@ const BUILT_ONCE: Record<string, { count: number; because: string }> = {
       'the seven item sentences share `ITEM_NAME`, the letters a world-database item name ' +
       'takes (2026-10-06); the `who` row tries `TITLES_WITH_OF` whole before cutting at ' +
       '` of ` (2026-10-07); the `stat all` attack rows take their titles from ' +
-      '`STATED_ATTACK_ROWS`, the table that reads them (todo 17, 2026-10-09); ' +
+      '`STATED_ROW_TITLES`, the table that reads them (todo 17, 2026-10-09), and so does ' +
+      'the row that says which were printed, and the end of the table is `STATUS_LINE_START` ' +
+      'itself (2026-11-28); ' +
       'the coin pick-up, the two coin drops (2026-11-03) and the four give sentences ' +
       'share `COIN_NOUN`, and two of those `ITEM_NAME` (2026-10-09); ' +
       'the tracking and disarm rows share `ANY_WAY` (todo 53, 2026-10-11); the look ' +
@@ -77,6 +79,14 @@ const BUILT_ONCE: Record<string, { count: number; because: string }> = {
       "a realm's renamed coins are configuration (`coins:`, todo 830, 2026-09-26), so the " +
       'one pattern that reads them back is built from the words when `coinReader` is made, ' +
       'once per realm, and held by `Vocabulary`'
+  },
+  'src/shared/huntPaste.ts': {
+    count: 3,
+    because:
+      "the who row and the look sentence are matched on the realm's own race and class " +
+      'names, which are data, and a martial row on its title out of `MARTIAL_TITLES`; built ' +
+      'once a paste in `factsFromPaste`, which a person starts, never in a per-line path ' +
+      '(2026-11-28)'
   },
   'src/main/app/copyMatch.ts': {
     count: 1,

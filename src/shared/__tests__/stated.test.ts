@@ -15,7 +15,8 @@ import {
 const ROWS: Array<Record<string, string>> = [
   { healthRegen: '6', restingRegen: '18', versusEvil: '68' },
   { baseManaRegen: '3', manaRegen: '4' },
-  { versusGood: '58' },
+  { protectionFromEvil: '10' },
+  { versusGood: '58', dodge: '13' },
   { section: 'Attacks' },
   {
     attack: 'Attack',
@@ -23,10 +24,12 @@ const ROWS: Array<Record<string, string>> = [
     accuracy: '105',
     min: '8',
     max: '25',
+    quickCrits: '0',
     crits: '3',
     perRound: '65',
     withExtra: '67'
   },
+  { printed: 'Attack' },
   {
     attack: 'Bash',
     swings: '1.792',
@@ -36,7 +39,9 @@ const ROWS: Array<Record<string, string>> = [
     perRound: '93',
     withExtra: '94'
   },
-  { section: 'Spells' }
+  { printed: 'Bash' },
+  { section: 'Spells' },
+  { ended: '[HP=' }
 ];
 
 /** A character with the sheet, the pack and one buff read. */
@@ -90,12 +95,71 @@ describe('reading stat all', () => {
       manaRegen: 4,
       versusEvil: 68,
       versusGood: 58,
+      protectionFromEvil: 10,
+      dodge: 13,
       rounds: {
         // The round with the hit spells, where the sheet brackets one.
-        attack: { swings: 3.584, accuracy: 105, min: 8, max: 25, crits: 3, perRound: 67 },
-        bash: { swings: 1.792, accuracy: 105, min: 22, max: 82, crits: null, perRound: 94 }
+        attack: {
+          swings: 3.584,
+          accuracy: 105,
+          min: 8,
+          max: 25,
+          crits: 3,
+          quickCrits: 0,
+          perRound: 67
+        },
+        bash: {
+          swings: 1.792,
+          accuracy: 105,
+          min: 22,
+          max: 82,
+          crits: null,
+          quickCrits: null,
+          perRound: 94
+        }
+      },
+      printed: {
+        attack: true,
+        bash: true,
+        smash: false,
+        punch: false,
+        kick: false,
+        jumpkick: false,
+        backstab: false
       }
     });
+  });
+
+  /* The rows a cut table did not reach say nothing about what the character has. */
+  it('says which rows were printed only once the table was read to its end', () => {
+    const cut = ROWS.filter((row) => row['section'] !== 'Spells' && row['ended'] === undefined);
+    expect(readStatAll(cut, statedBasis(STATE))?.printed).toBeNull();
+    // Ended by the prompt, with no spell table: the orohost probe's shape.
+    const prompted = ROWS.filter((row) => row['section'] !== 'Spells');
+    expect(readStatAll(prompted, statedBasis(STATE))?.printed?.bash).toBe(true);
+  });
+
+  /* Backstab is printed by the same routine as the rest; only its printing is kept. */
+  it('keeps a Backstab row as printed and reads no round from it', () => {
+    const rows = ROWS.flatMap((row) =>
+      row['printed'] === 'Bash'
+        ? [
+            row,
+            {
+              attack: 'Backstab',
+              swings: '1',
+              accuracy: '90',
+              min: '30',
+              max: '60',
+              perRound: '45'
+            },
+            { printed: 'Backstab' }
+          ]
+        : [row]
+    );
+    const sheet = readStatAll(rows, statedBasis(STATE));
+    expect(sheet?.printed?.backstab).toBe(true);
+    expect(Object.keys(sheet?.rounds ?? {})).toEqual(['attack', 'bash']);
   });
 
   it('names the monster a sheet was run against', () => {
@@ -131,8 +195,16 @@ describe('what of a sheet still holds', () => {
       meditating: 3,
       versusEvil: 68,
       versusGood: 58,
+      protectionFromEvil: 10,
+      dodge: 13,
       attacks: {
-        attack: { accuracy: 105, swings: 3.584, damage: { min: 8, max: 25 }, crits: 3 },
+        attack: {
+          accuracy: 105,
+          swings: 3.584,
+          damage: { min: 8, max: 25 },
+          crits: 3,
+          quickCrits: 0
+        },
         bash: { accuracy: 105, swings: 1.792, damage: { min: 22, max: 82 } }
       }
     });
@@ -188,6 +260,8 @@ describe('what of a sheet still holds', () => {
       resting: 18,
       mana: 4,
       meditating: 3,
+      // `Player.Dodge` reads the pack's share; `Prev:` is the gear's and the effects'.
+      protectionFromEvil: 10,
       attacks: {
         attack: { damage: { min: 8, max: 25 } },
         bash: { damage: { min: 22, max: 82 } }

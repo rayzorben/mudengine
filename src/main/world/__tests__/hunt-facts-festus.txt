@@ -1,0 +1,49 @@
+▏  │Item                    │ Wt│AC/DR · Dmg│In use       │  │  ▕
+▏  │star helm               │375│135/50     │(Head)       │  │  ▕
+▏  │ruby earrings           │ 15│           │(Ears)       │  │  ▕
+▏  │skull mask              │ 50│20/2       │(Face)       │  │  ▕
+▏  │torc of giant strength  │ 70│20/        │(Neck)       │  │  ▕
+▏  │firebrand cape          │130│30/        │(Back)       │  │  ▕
+▏  │scarlet doublet         │600│290/45     │(Torso)      │  │  ▕
+▏  │black mithril bracers   │300│30/10      │(Arms)       │  │  ▕
+▏  │sunstone wristband      │   │10/        │(Wrist)      │  │  ▕
+▏  │witchwood bracelet      │ 50│1/         │(Wrist)      │  │  ▕
+▏  │platinum plate gauntlets│400│90/20      │(Hands)      │  │  ▕
+▏  │tarnished band          │  1│25/        │(Finger)     │  │  ▕
+▏  │silver signet ring      │ 15│20/        │(Finger)     │  │  ▕
+▏  │golden braided belt     │ 22│10/        │(Waist)      │  │  ▕
+▏  │platinum plate leggings │700│130/26     │(Legs)       │  │  ▕
+▏  │brown leather boots     │ 90│10/        │(Feet)       │  │  ▕
+▏  │severed head of Irikani │100│           │(Worn)       │  │  ▕
+▏  │large silvery cross     │ 75│10/        │(Off-Hand)   │  │  ▕
+▏  │Darkbane                │100│16-45      │(Weapon Hand)│  │  ▕
+▏  │phoenix feather         │   │10/1       │             │  │  ▕
+▏  │onyx emblem             │  5│           │             │  │  ▕
+▏  │black keyring           │  5│           │             │  │  ▕
+▏  │anointed morningstar    │150│15-39      │             │  │  ▕
+▏  │large silvery cross     │ 75│10/        │             │  │  ▕
+▏  │vanguard sabatons       │320│90/10      │             │  │  ▕
+▏  │rope and grapple        │ 84│           │             │  │  ▕
+▏  │3 spade                 │170│1-12       │             │  │  ▕
+Load: 4434/10620 Medium
+Name: Festus Ival                      Lives/CP:      9/0
+Race: Kang        Exp: 3136303069      Perception:    114
+Class: Paladin    Level: 55            Stealth:         0
+Hits:   853/853   Armour Class:  90/16 Thievery:        0
+Mana: * 152/191   Spellcasting: 181    Traps:           0
+Strength:  150    Agility: 119         Tracking:        0
+Intellect: 80     Health:  81          Martial Arts:   66
+Willpower: 80     Charm:   50          MagicRes:       90
+Name: Festus                                     Illu:          200
+HP Regen:  17/51       AC vs Evil: 105           Cold Resist:   -20
+MA Regen:  10/12       Shadow:       0           Water Resist:    0
+Max HP:   265          Party:        0           Fire Resist:     0
+Max Mana:  75          Prev:        15           Stone Resist:    0
+Encum:     18          Prgd:         0           Lit Resist:      0
+                       vs Good:     90           Dodge:          34
+                                                 Crits:          23
+                                                 Spell Damage:    1
+Attacks against <rotting ooze>:
+Type        Swings   Accy   Min   Max   QnD(Total)   Avg/Rnd(+xtra)
+Attack       8.929    221    21    90     8(26)          606      
+Bash         4.464    222    57   297                    637      

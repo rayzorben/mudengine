@@ -18,6 +18,14 @@ export interface LapIndex {
   through(room: RoomId): readonly string[];
   /** Loops with a stop the realm cannot settle, left out. */
   unresolved: readonly string[];
+  /** Each planned loop's lap, by the loop's name. */
+  laps: ReadonlyMap<string, Lap>;
+}
+
+/** One lap of a loop as planned: every room it walks, once each, and the steps it takes. */
+export interface Lap {
+  rooms: readonly RoomId[];
+  steps: number;
 }
 
 /** Each leg's rooms, every step's both ends; none for a leg with no way. */
@@ -32,6 +40,7 @@ export async function buildLapIndex(
 ): Promise<LapIndex | null> {
   const byRoom = new Map<RoomId, string[]>();
   const unresolved: string[] = [];
+  const laps = new Map<string, Lap>();
   for (const loop of loops) {
     const legs = lapLegs(loop, resolve);
     if (legs === null) {
@@ -42,13 +51,18 @@ export async function buildLapIndex(
     const planned = await planLegs(legs);
     if (cancelled()) return null;
     const rooms = new Set(planned.flat());
+    // A leg lists both ends of every step.
+    laps.set(loop.name, {
+      rooms: [...rooms],
+      steps: planned.reduce((steps, leg) => steps + leg.length / 2, 0)
+    });
     for (const room of rooms) {
       const names = byRoom.get(room);
       if (names === undefined) byRoom.set(room, [loop.name]);
       else names.push(loop.name);
     }
   }
-  return { through: (room) => byRoom.get(room) ?? [], unresolved };
+  return { through: (room) => byRoom.get(room) ?? [], unresolved, laps };
 }
 
 /** What one session's index is planned over. */

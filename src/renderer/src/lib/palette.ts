@@ -531,7 +531,7 @@ export function paletteCommands(deps: PaletteDeps): Command[] {
     /*
      * The question an evening starts with, and the one the client could
      * price all along and never did (todo 05). Brings the Hunting card out;
-     * the card asks main from where the character stands.
+     * the card asks main for the realm's loops and lairs as priced.
      */
     {
       id: 'hunt:where',

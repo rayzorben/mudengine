@@ -56,7 +56,20 @@ import type { MobFindPreview } from './mobFind';
 import type { NearPlace, PlaceKind } from './places';
 import type { CashRunAsk, CashRunToken } from './cashRun';
 import type { SupplyCounters } from './supplies';
-import type { HuntingReply } from './huntReply';
+import type { HuntSwaps } from './huntGear';
+import type {
+  HuntEvaluateAsk,
+  HuntEvaluateReply,
+  HuntFound,
+  HuntScoreAsk,
+  HuntScored,
+  HuntSearchAllAsk,
+  HuntSearchAsk,
+  HuntSearchProgress,
+  HuntSwapsAsk
+} from './huntPlan';
+import type { HuntRealm } from './huntRealm';
+import type { HuntSaved } from './huntSaved';
 import {
   type AlertsUiConfig,
   type AutomationSwitch,
@@ -1124,8 +1137,14 @@ export const Invoke = {
   chooseCharacterFile: 'settings:choose-character-file',
   /** That file, read back in as a new character. Never overwrites anything. */
   importCharacter: 'settings:import-character',
-  /** Where to hunt from here: the lairs within reach, priced for this character. */
-  huntingGrounds: 'world:hunt',
+  /** The hunting planner's card (`huntPlan.ts`): what it needs once, its asks, and its saved characters. */
+  huntRealm: 'hunt:realm',
+  huntEvaluate: 'hunt:evaluate',
+  huntSwaps: 'hunt:swaps',
+  huntSearch: 'hunt:search',
+  huntScore: 'hunt:score',
+  huntSearchAll: 'hunt:search-all',
+  huntSave: 'hunt:save',
   trainers: 'world:trainers',
   banks: 'world:banks',
   /** Where each supply row would be bought from where the character stands (todo 49). */
@@ -1389,7 +1408,9 @@ export const Push = {
   /** How the gear trip is going, on every change. See `GearTripProgress`. */
   gearTrip: 'world:gear-trip-progress',
   /** How the sell run is going, on every change. See `SellRunProgress`. */
-  sellRun: 'world:sell-run-progress'
+  sellRun: 'world:sell-run-progress',
+  /** How far `huntSearchAll` has got, as each lair's quick search finishes. See `HuntSearchProgress`. */
+  huntSearch: 'hunt:search-progress'
 } as const;
 
 /**
@@ -1782,7 +1803,7 @@ export interface IpcApi {
    * The order one step's several items are best fetched in, from where this
    * character is standing now (todo 01).
    *
-   * Addressed and asked on demand, for `huntingGrounds`' reasons and one more:
+   * Addressed and asked on demand:
    * it is a travelling salesman's path over the realm's own graph, it costs a
    * sweep per place, and it is only worth asking about the step the character
    * is actually on. Null where the step demands fewer than two things the
@@ -1869,20 +1890,41 @@ export interface IpcApi {
    */
   chosenWords(session: SessionId): Promise<ChosenWords | null>;
   /**
-   * Where this character should hunt: every lair the exits reach from where
-   * it stands, priced by the realm's own respawn clock and the same
-   * arithmetic the Room card prices a fight with, the loop sized to the clock
-   * and filled from the lairs beside it, best first. Addressed, and asked on
-   * demand — the sweep and the pricing are work, and the steps move with the
-   * character. `measure` names one row past the measured few to measure too;
-   * `held` is the key of the survey the card holds, answered `same` with the
-   * steps from here while nothing else it reads has moved (`HuntingReply`).
+   * What the hunting planner's card needs once for this character: the
+   * simulator's data with the loops planned so far, the lair places it cannot
+   * walk to, the character off its own sheet, and the saved characters.
+   * While `planning`, a later ask answers with the loops. Every ask below is
+   * priced over the loops the last `huntRealm` gave.
    */
-  huntingGrounds(
-    session: SessionId,
-    measure: string | null,
-    held: string | null
-  ): Promise<HuntingReply>;
+  huntRealm(session: SessionId): Promise<HuntRealm>;
+  /**
+   * Every lair and loop priced for a party; `hydrate` puts the rows back.
+   * Null, for this and the four asks below, where the ask is out of shape,
+   * the realm has no tables, the ask names a lair or loop the data lacks, or
+   * the work failed, which is said.
+   */
+  huntEvaluate(session: SessionId, ask: HuntEvaluateAsk): Promise<HuntEvaluateReply | null>;
+  /**
+   * What one changed slot does at a lair. Of this and the three asks below,
+   * only the newest of each kind runs for a character: one still running
+   * when the next is asked is answered null.
+   */
+  huntSwaps(session: SessionId, ask: HuntSwapsAsk): Promise<HuntSwaps | null>;
+  /** The best gear found for a lair. */
+  huntSearch(session: SessionId, ask: HuntSearchAsk): Promise<HuntFound | null>;
+  /** Gear sets priced at one lair or on one loop, in the order given. */
+  huntScore(session: SessionId, ask: HuntScoreAsk): Promise<readonly HuntScored[] | null>;
+  /**
+   * A quick search of every lair in the pool, then a full search of the best
+   * four, best first. `onHuntSearch` says how far it has got.
+   */
+  huntSearchAll(session: SessionId, ask: HuntSearchAllAsk): Promise<readonly HuntFound[] | null>;
+  /**
+   * Keeps the planner's saved characters for the realm this character plays.
+   * False where the document is out of shape or there is no realm to keep it
+   * against, which is said.
+   */
+  huntSave(session: SessionId, saved: HuntSaved): Promise<boolean>;
   /**
    * The trainers that will take this character, cheapest first (todo 18).
    *
@@ -2031,6 +2073,7 @@ export interface IpcApi {
   onQuestRun(handler: (message: Addressed<QuestRunProgress>) => void): () => void;
   onGearTrip(handler: (message: Addressed<GearTripProgress | null>) => void): () => void;
   onSellRun(handler: (message: Addressed<SellRunProgress | null>) => void): () => void;
+  onHuntSearch(handler: (message: Addressed<HuntSearchProgress>) => void): () => void;
   onConfig(handler: (snapshot: ConfigSnapshot) => void): () => void;
   onInternal(handler: (config: InternalConfig) => void): () => void;
 }
@@ -2075,6 +2118,7 @@ export const PUSH_METHODS = [
   'onQuestRun',
   'onGearTrip',
   'onSellRun',
+  'onHuntSearch',
   'onConfig',
   'onInternal'
 ] as const satisfies ReadonlyArray<keyof IpcApi>;

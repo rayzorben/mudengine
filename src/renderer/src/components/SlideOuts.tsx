@@ -1,7 +1,8 @@
 /**
  * The panels that hang off a name, drawn from the one slot `useSlideOuts`
  * keeps: at most one of the realm's answer about a name, the room quick view,
- * the Player flyout, the Gang flyout and the slot quick view.
+ * the Player flyout, the Gang flyout, the slot quick view and the Hunting
+ * card's panels.
  *
  * Out of `App` (todo 732). The flyouts and the slot quick view are addressed at
  * the character whose listing was clicked, the other two at the one on screen. See
@@ -12,6 +13,8 @@ import type { AcquireItem } from '../lib/acquire';
 import { useCallback } from 'react';
 
 import GangFlyout from './GangFlyout';
+import HuntSheetPanel from './HuntSheetPanel';
+import HuntSpotPanel from './HuntSpotPanel';
 import PlayerFlyout from './PlayerFlyout';
 import ReferencePopover, { type ReferencePopoverProps } from './ReferencePopover';
 import RoomQuickView, { type RoomQuickViewProps } from './RoomQuickView';
@@ -19,6 +22,7 @@ import SlotQuickView from './SlotQuickView';
 import { EMPTY_VIEW, type SessionView } from '../hooks/useSessionViews';
 import { openRoomAt } from '../hooks/useRouteOpeners';
 import type { SlideOutSlot } from '../hooks/useSlideOuts';
+import type { HuntApi } from '../lib/huntPlanStore';
 import { t } from '../lib/i18n';
 import { standingOf, type CharacterState } from '@shared/character';
 import type { RemotesConfig } from '@shared/config';
@@ -46,7 +50,7 @@ export interface SlideOutsProps {
   chooseOnMap(map: number, room: number): void;
   /** One character's resolved `automation.remotes`. */
   remotesFor(session: SessionId): RemotesConfig;
-  api: Pick<IpcApi, 'askRemote' | 'setRemoteGrant' | 'slotGear' | 'shares' | 'onShares'>;
+  api: Pick<IpcApi, 'askRemote' | 'setRemoteGrant' | 'slotGear' | 'shares' | 'onShares'> & HuntApi;
   /** A sentence into one character's console. */
   say(session: SessionId, message: string): void;
   returnFocus(): void;
@@ -67,7 +71,7 @@ export default function SlideOuts({
   say,
   returnFocus
 }: SlideOutsProps) {
-  const { asked, flyout, gangFlyout, peek, slotAsked, dismissAsked } = slot;
+  const { asked, flyout, gangFlyout, peek, slotAsked, hunt, dismissAsked } = slot;
   const goToRoom = useCallback((room: string) => openRoomAt(room, chooseOnMap), [chooseOnMap]);
   const { peekRoom } = slot;
   const shares = useShares(api, flyout?.session ?? null);
@@ -202,6 +206,31 @@ export default function SlideOuts({
           inspect={slot.inspect}
           load={api.slotGear}
           onDismiss={slot.dismissSlot}
+          returnFocus={returnFocus}
+        />
+      )}
+
+      {/*
+        The Hunting card's selected spot, or its rated character's sheet and
+        gear, beside the card of the character that asked. Each reads that
+        character's planner, as the card does.
+      */}
+      {hunt !== null && hunt.panel === 'spot' && (
+        <HuntSpotPanel
+          api={api}
+          asked={hunt}
+          inspect={slot.inspect}
+          onDismiss={slot.dismissHunt}
+          returnFocus={returnFocus}
+        />
+      )}
+      {hunt !== null && hunt.panel === 'sheet' && (
+        <HuntSheetPanel
+          api={api}
+          asked={hunt}
+          // A character just added opens on its paste dialog, whatever the panel showed before.
+          key={hunt.paste === true ? 'paste' : 'sheet'}
+          onDismiss={slot.dismissHunt}
           returnFocus={returnFocus}
         />
       )}

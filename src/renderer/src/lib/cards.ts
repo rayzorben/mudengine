@@ -150,8 +150,8 @@ export const CARDS = [
    */
   { id: 'quests', label: t('cards.quests.title') },
   /*
-   * Where to hunt, from where the character stands: the lairs within reach,
-   * priced for this character, best first. Put away by default and reached
+   * Where to hunt: the realm's loops and lairs, priced for this character or a
+   * saved one in the gear it wears, best first. Put away by default and reached
    * through the palette (*Where should I hunt?*), because it is a question
    * asked before an evening rather than a readout watched through one.
    */

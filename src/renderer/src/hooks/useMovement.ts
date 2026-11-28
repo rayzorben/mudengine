@@ -13,7 +13,6 @@ import { refusalSayer } from '../lib/heldNotices';
 import { t } from '../lib/i18n';
 import { loopOwner, type LoopChoice, type LoopDestination } from '../lib/loops';
 import type { IpcApi, ProfileSummary, SessionId } from '@shared/ipc';
-import type { Loop } from '@shared/loops';
 import type { MovementConfirm } from '@shared/movement';
 
 /** A question play or back asked, and whose press is owed the answer. */
@@ -45,7 +44,6 @@ export interface Movement {
   startLoop(name: string): void;
   reverseLoop(): void;
   runChosenLoop(choice: LoopChoice, destination: LoopDestination): void;
-  runHunt(loop: Loop, destination: LoopDestination): void;
   /** The question asked, or null while nothing has been. */
   wandered: Wandered | null;
   /** Leave the movement stopped where it was. */
@@ -157,15 +155,6 @@ export function useMovement({
     [api, profiles, say, sayRefusal, session]
   );
 
-  /** A loop the Hunting card built: the same two outcomes as the builder's save. */
-  const runHunt = useCallback(
-    (loop: Loop, destination: LoopDestination) => {
-      runChosenLoop({ kind: 'loop', loop }, destination);
-      returnFocus();
-    },
-    [returnFocus, runChosenLoop]
-  );
-
   const startLoop = useCallback(
     (name: string) => {
       void api.startLoop(session, name).then(sayRefusal(session));
@@ -251,7 +240,6 @@ export function useMovement({
     startLoop,
     reverseLoop,
     runChosenLoop,
-    runHunt,
     wandered,
     stay,
     walkOn

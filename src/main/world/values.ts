@@ -128,3 +128,31 @@ export function shopSlots(
   }
   return slots;
 }
+
+/**
+ * How many `ClassRest-n` / `RaceRest-n` / `NegateSpell-n` slots an item row has.
+ *
+ * Ten of each on `Items`, and the same argument as `ABILITY_SLOTS`: a column
+ * that is not there reads as absent, so one number covers every derivative.
+ */
+export const RESTRICTION_SLOTS = 10;
+
+/**
+ * `MidSpell-0..4` on `Monsters`, and the same argument as `ABILITY_SLOTS`: a
+ * column count the realm fixed, read as a bound rather than discovered.
+ */
+export const MID_SPELL_SLOTS = 5;
+
+/** `Attack Type 0`–`4`: the five attack slot groups a monster row carries. */
+export const ATTACK_SLOTS = 5;
+
+/**
+ * Whether a row is in the game. `In Game` is 0/1 or a yes/no in every export
+ * seen; a realm without the column at all is taken at face value rather than
+ * emptied.
+ */
+export function inGame(row: Record<string, unknown>): boolean {
+  if (!('In Game' in row)) return true;
+  const stated = row['In Game'];
+  return stated === true || (stated !== false && number(stated) !== 0);
+}

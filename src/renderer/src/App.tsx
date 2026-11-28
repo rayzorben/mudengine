@@ -762,7 +762,6 @@ export default function App() {
     startLoop,
     reverseLoop,
     runChosenLoop,
-    runHunt,
     wandered,
     stay,
     walkOn
@@ -901,6 +900,7 @@ export default function App() {
   const covered =
     asked !== null ||
     flyout !== null ||
+    slideOuts.hunt !== null ||
     browsing !== null ||
     paletteOpen ||
     loopsModal.open ||
@@ -990,7 +990,7 @@ export default function App() {
     peekRoom,
     endPeek,
     goToRoom,
-    runHunt,
+    huntPanel: slideOuts.huntSlot,
     createHunt,
     builder: builderApi,
     openBuilder,

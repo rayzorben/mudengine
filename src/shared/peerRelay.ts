@@ -145,7 +145,14 @@ export const RELAY_INVOKE: { readonly [K in keyof typeof Invoke]: RelayRule } = 
   exportCharacter: refused,
   chooseCharacterFile: local,
   importCharacter: local,
-  huntingGrounds: forward,
+  huntRealm: forward,
+  huntEvaluate: forward,
+  huntSwaps: forward,
+  huntSearch: forward,
+  huntScore: forward,
+  huntSearchAll: forward,
+  // The saved characters are every character's of the sharer on that realm.
+  huntSave: refused,
   trainers: forward,
   banks: forward,
   supplyCounters: forward,
@@ -244,7 +251,8 @@ export const RELAY_PUSH: { readonly [K in keyof typeof Push]: boolean } = {
   questSaid: true,
   questRun: true,
   gearTrip: true,
-  sellRun: true
+  sellRun: true,
+  huntSearch: true
 };
 
 const byWire = <T>(

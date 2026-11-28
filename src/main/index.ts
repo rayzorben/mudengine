@@ -57,5 +57,6 @@ const { host } = web
 startClient(host, {
   simulatorWorker: path.join(outMain, 'simulatorWorker.js'),
   artWorker: path.join(outMain, 'artWorker.js'),
-  lapWorker: path.join(outMain, 'lapWorker.js')
+  lapWorker: path.join(outMain, 'lapWorker.js'),
+  huntWorker: path.join(outMain, 'huntWorker.js')
 });

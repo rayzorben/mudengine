@@ -333,8 +333,13 @@ export function createWebBridge(onRenewed: () => void, signal: AbortSignal): Ipc
     slotGear: (session, slot) => invoke(Invoke.slotGear, session, slot),
     chosenWords: (session) => invoke(Invoke.chosenWords, session),
     blessingChoice: (session) => invoke(Invoke.blessingChoice, session),
-    huntingGrounds: (session, measure, held) =>
-      invoke(Invoke.huntingGrounds, session, measure, held),
+    huntRealm: (session) => invoke(Invoke.huntRealm, session),
+    huntEvaluate: (session, ask) => invoke(Invoke.huntEvaluate, session, ask),
+    huntSwaps: (session, ask) => invoke(Invoke.huntSwaps, session, ask),
+    huntSearch: (session, ask) => invoke(Invoke.huntSearch, session, ask),
+    huntScore: (session, ask) => invoke(Invoke.huntScore, session, ask),
+    huntSearchAll: (session, ask) => invoke(Invoke.huntSearchAll, session, ask),
+    huntSave: (session, saved) => invoke(Invoke.huntSave, session, saved),
     trainers: (session) => invoke(Invoke.trainers, session),
     banks: (session) => invoke(Invoke.banks, session),
     supplyCounters: (session) => invoke(Invoke.supplyCounters, session),
@@ -388,6 +393,7 @@ export function createWebBridge(onRenewed: () => void, signal: AbortSignal): Ipc
     onQuestRun: (handler) => subscribe(Push.questRun, handler),
     onGearTrip: (handler) => subscribe(Push.gearTrip, handler),
     onSellRun: (handler) => subscribe(Push.sellRun, handler),
+    onHuntSearch: (handler) => subscribe(Push.huntSearch, handler),
     onConfig: (handler) => subscribe(Push.config, handler),
     onInternal: (handler) => subscribe(Push.internal, handler)
   };

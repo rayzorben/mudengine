@@ -72,7 +72,7 @@ const PREFERRED: Record<CardId, GridBox> = {
   realm: { x: 0, y: 106, w: 29, h: 14 },
   reference: { x: 29, y: 114, w: 20, h: 13 },
   inventory: { x: 0, y: 120, w: 29, h: 16 },
-  hunting: { x: 29, y: 127, w: 20, h: 13 },
+
   // The budget, a slot table and the plan's press, under Banks.
   gear: { x: 29, y: 165, w: 20, h: 18 },
   // A five-column table, Carrying's width for the same reason.
@@ -94,7 +94,9 @@ const PREFERRED: Record<CardId, GridBox> = {
   stream: { x: 29, y: 255, w: 20, h: 15 },
   // Never drawn on the rail: it stands docked above the console
   // (`FIXED_ABOVE`). Kept because the record names every card.
-  toolbar: { x: 0, y: 270, w: 49, h: 4 }
+  toolbar: { x: 0, y: 270, w: 49, h: 4 },
+  // The whole rail's width: who is rated on one line, the find field, and five ranked spots of four lines each.
+  hunting: { x: 0, y: 274, w: 49, h: 38 }
 };
 
 /** Cards in the order the rail with every card open reads, top row first. */

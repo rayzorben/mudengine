@@ -18,7 +18,14 @@ import {
   nameLeading,
   type NameSources
 } from '../../shared/mobs';
-import { BATCH_RULES, RULES, STATUS_LINE, type BatchRule, type Rule } from './patterns';
+import {
+  BATCH_RULES,
+  RULES,
+  STATUS_LINE,
+  STATUS_LINE_START,
+  type BatchRule,
+  type Rule
+} from './patterns';
 import type { LineTerminator, StreamLine } from '../../shared/types';
 import type { SpellMessageHit } from '../../shared/spell-messages';
 import type { ActionHit } from '../../shared/actions';
@@ -47,13 +54,6 @@ const SENTENCE_MARKS = /[!?;:]/;
 const TWO_COLUMN_GAPS = /(?:\S\s{2,}\S.*){2}/;
 const PROSE_STOP = /(?<=[A-Za-z]{5})\.(?=\s|$)/;
 const PRONOUN_LED = /^(You|He|She|It|They|We|I)\b/;
-/**
- * The opening of a status line, which ends a batch and is never folded into
- * one. Case-insensitive throughout: the batch terminator already accepted
- * `[hp=` and the two fold guards did not, and one constant cannot disagree
- * with itself.
- */
-const STATUS_LINE_START = /^\[(?:HP|H)=/i;
 const CAPITALISED_FIRST_WORD = /^([A-Z][\w'-]*)\s/;
 const ARTICLE = /^(?:The|A|An)$/;
 const GRAMMAR_TARGET = /^(?:critically )?\w+ (?:the )?(?<target>[A-Za-z][\w' -]*)$/;

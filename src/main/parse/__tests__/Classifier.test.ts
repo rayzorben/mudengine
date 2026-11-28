@@ -3115,7 +3115,8 @@ describe('the stat all sheet', () => {
     expect(batch?.rows).toEqual([
       { healthRegen: '6', restingRegen: '18', versusEvil: '68' },
       { baseManaRegen: '3', manaRegen: '3' },
-      { versusGood: '58' },
+      { protectionFromEvil: '10' },
+      { versusGood: '58', dodge: '13' },
       { section: 'Attacks' },
       // No `QnD(Total)` on a bash, and `(+xtra)` on both: optional columns.
       {
@@ -3124,10 +3125,12 @@ describe('the stat all sheet', () => {
         accuracy: '105',
         min: '8',
         max: '25',
+        quickCrits: '0',
         crits: '3',
         perRound: '65',
         withExtra: '67'
       },
+      { printed: 'Attack' },
       {
         attack: 'Bash',
         swings: '1.792',
@@ -3137,8 +3140,37 @@ describe('the stat all sheet', () => {
         perRound: '93',
         withExtra: '94'
       },
-      { section: 'Spells' }
+      { printed: 'Bash' },
+      { section: 'Spells' },
+      { ended: '[HP=' }
     ]);
+  });
+
+  /* The orohost probe's sheet (`docs/game-behaviour.md`, 2026-09-05): no spell table, so the prompt ends the attacks. */
+  it('reads the end of an attack table the prompt closes, on GreaterMUD', () => {
+    const { batch } = feed([
+      'Name: Probe                                      Illu:            0',
+      'HP Regen:   1/3        AC vs Evil:   0           Cold Resist:     0',
+      'MA Regen:   0/0        Shadow:       0           Water Resist:    0',
+      'Max HP:     0          Party:        0           Fire Resist:     0',
+      'Max Mana:   0          Prev:         0           Stone Resist:    0',
+      'Encum:      0          Prgd:         0           Lit Resist:      0',
+      '                       vs Good:      0           Dodge:           8',
+      '                                                 Crits:           2',
+      '                                                 Spell Damage:    0',
+      'Attacks:',
+      'Type        Swings   Accy   Min   Max   QnD(Total)   Avg/Rnd',
+      'Attack       1.842     45     1     3     0(2)             3',
+      'Bash         0.921     31     2     9                      5',
+      '[HP=33]:'
+    ]);
+    expect(batch?.rows).toContainEqual({ protectionFromEvil: '0' });
+    expect(batch?.rows).toContainEqual({ versusGood: '0', dodge: '8' });
+    expect(batch?.rows.filter((row) => row['printed'] !== undefined)).toEqual([
+      { printed: 'Attack' },
+      { printed: 'Bash' }
+    ]);
+    expect(batch?.rows.at(-1)).toEqual({ ended: '[HP=' });
   });
 
   it('is found behind the prompt it was typed at', () => {
@@ -3163,6 +3195,7 @@ describe('the stat all sheet', () => {
       accuracy: '86',
       min: '5',
       max: '22',
+      quickCrits: '0',
       crits: '2',
       perRound: '25',
       withExtra: '26'
@@ -3183,6 +3216,7 @@ describe('the stat all sheet', () => {
       accuracy: '79',
       min: '0',
       max: '0',
+      quickCrits: '0',
       crits: '-2',
       perRound: '0'
     });

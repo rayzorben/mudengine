@@ -397,9 +397,20 @@ describe('a spell held back while the melee round is expected to finish the mons
         manaRegen: null,
         versusEvil: null,
         versusGood: null,
+        protectionFromEvil: null,
+        dodge: null,
         rounds: {
-          attack: { swings: 2, accuracy: 200, min: 10, max: 10, crits: null, perRound: 20 }
+          attack: {
+            swings: 2,
+            accuracy: 200,
+            min: 10,
+            max: 10,
+            crits: null,
+            quickCrits: null,
+            perRound: 20
+          }
         },
+        printed: null,
         basis: statedBasis(base)
       }
     ]

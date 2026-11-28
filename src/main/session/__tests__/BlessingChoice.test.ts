@@ -244,7 +244,10 @@ describe('choosing blessings for the fight being hunted', () => {
           manaRegen: 3,
           versusEvil: null,
           versusGood: null,
+          protectionFromEvil: null,
+          dodge: null,
           rounds: {},
+          printed: null,
           basis: statedBasis(read)
         }
       ]
@@ -283,7 +286,10 @@ describe('choosing blessings for the fight being hunted', () => {
             manaRegen: 3,
             versusEvil: null,
             versusGood: null,
+            protectionFromEvil: null,
+            dodge: null,
             rounds: {},
+            printed: null,
             basis: statedBasis(read)
           }
         ]

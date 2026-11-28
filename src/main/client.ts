@@ -126,6 +126,7 @@ import { fightsPerSegment } from './session/fightSegments';
 import { worldLeg } from './session/navigation';
 import { NO_TALK, TalkLog, type TalkSink } from './session/TalkLog';
 import { NO_TALK_PAGE, type TalkPage } from '../shared/talkLog';
+import { handleHunting, type HuntChannels } from './app/huntHandlers';
 import { SimulatorPool } from './app/simulatorPool';
 import { ART_BUILD_SECRET } from './art/buildSecret';
 import { pngOfDataUrl } from './art/pngOfDataUrl';
@@ -166,10 +167,9 @@ import { asHudThreshold, HUD_THRESHOLDS } from '../shared/gameViewConfig';
 import { roomBrief } from './world/roomBrief';
 import { slotGear, weighingOf } from './world/slotGear';
 import { asGearPicks } from '../shared/gearTrip';
-import { atSpeed, NO_EXCLUSIONS, NO_FLOOR, NOT_KEPT, type HuntingAdvice } from '../shared/hunting';
-import type { HuntingReply } from '../shared/huntReply';
-import { DEFAULT_HUNT_CHOICES } from '../shared/huntChoices';
+import { NOT_KEPT } from '../shared/hunting';
 import { playPlaced } from './session/Play';
+import { SessionLaps } from './session/sessionLaps';
 import { SessionHost, type SessionSlot } from './session/SessionHost';
 import { attachSnapshot } from './session/attach';
 import { WindowRegistry } from './windows/WindowRegistry';
@@ -243,8 +243,8 @@ import {
   type Route,
   type ShopPlace
 } from '../shared/world';
-import { LapIndexCache } from './world/lapIndex';
-import { LapPlanner, planningLegs, planningReach } from './world/LapPlanner';
+import { HuntPlanBook } from './world/HuntPlanBook';
+import { LapPlanner, planningReach } from './world/LapPlanner';
 import { LoopDraftCache } from './world/loopDraft';
 import { readMegamudPath } from './world/megamudImport';
 import { pagesOf, type RoutePage, type RoutePages, type WalkPages } from '../shared/routeLegs';
@@ -389,8 +389,11 @@ let logSweep: LogSweep | null = null;
 let simulators: SimulatorPool | null = null;
 /** The route worker the lap index plans its legs on. See `LapPlanner`. */
 let lapPlanner: LapPlanner | null = null;
-/** Where the simulator's worker was built, as the entry states it (`index.ts`). */
+/** The hunting planner's channels: its worker threads and a planner for each character. */
+let hunting: HuntChannels | null = null;
+/** Where the simulator's and the hunting planner's workers were built, as the entry states them (`index.ts`). */
 let simulatorWorker = '';
+let huntWorker = '';
 /** Where the art server's proof of work was built, the same way. */
 let artWorker = '';
 /** Every character's portrait and room picture from the art server (todo 20261019-0931-01, 20261020-2015-01). */
@@ -738,6 +741,9 @@ function floorFor(id: SessionId): RealmFloor | undefined {
   };
 }
 
+/** The hunting planner's saved characters in each realm played on one world, kept as `realmShops` is. */
+const realmHuntPlans = new Map<string, HuntPlanBook>();
+
 /**
  * The store of one kind for the realm a session plays, opened on first ask
  * and read through the realm at each, so a menu's choice moves it. Undefined
@@ -762,7 +768,7 @@ function realmStoreFor<T>(
 }
 
 /** The stores kept per realm played, each its own file. */
-type KeptKind = 'finds' | 'shops' | 'descriptions' | 'floor';
+type KeptKind = 'finds' | 'shops' | 'descriptions' | 'floor' | 'hunt';
 
 /**
  * The store for one realm played on one world, opened on first use at
@@ -835,8 +841,14 @@ function splitMemoryFor(id: SessionId): RealmMemory | undefined {
  * turned off.
  */
 const fightLogs = new Map<SessionId, FightLog>();
-/** Each session's index of which loops' laps walk which rooms (`loop:through`), dropped with it. */
-const lapIndexes = new Map<SessionId, LapIndexCache>();
+/** Each session's planned laps (`loop:through`, the hunting planner's loops), dropped with it. */
+const laps = new SessionLaps({
+  planner: () => lapPlanner,
+  session: (id) => host?.get(id)?.manager,
+  world: (id) => worldFor(id),
+  fileOf: (world) => realms?.fileOf(world) ?? null,
+  shipped: () => loopCatalogue().all()
+});
 /**
  * The startup split of every old one-file fight log into segments (todo 13).
  * Each log waits for it before touching its record; it never rejects.
@@ -1900,8 +1912,8 @@ function createHost(): SessionHost {
       art?.portraits.remove(id);
       art?.rooms.remove(id);
       walkPaging.forget(id);
-      lapIndexes.get(id)?.dispose();
-      lapIndexes.delete(id);
+      laps.forget(id);
+      hunting?.forget(id);
       peers?.forget(id);
       // A tab closed while connected gets no socket close (`OpenRecords`).
       belongings.release(id);
@@ -2683,37 +2695,8 @@ function registerIpc(): void {
    * room, like the session, may have moved on.
    */
   handle(Invoke.loopThrough, async (_caller, session: SessionId): Promise<LoopsThrough> => {
-    const world = worldFor(session);
-    const slot = await placedFirst(session);
-    if (!slot || !world || world.size === 0 || lapPlanner === null) return NO_LOOPS_THROUGH;
-    const { manager } = slot;
-    const planner = lapPlanner;
-    let cache = lapIndexes.get(session);
-    if (cache === undefined) {
-      cache = new LapIndexCache();
-      lapIndexes.set(session, cache);
-    }
-    // A shelf loop the character already holds is planned once, as its own.
-    const held = new Set(manager.heldLoops.map((loop) => loop.name.toLowerCase()));
-    const index = await cache.index({
-      graph: world,
-      loops: [
-        ...manager.heldLoops,
-        ...loopCatalogue()
-          .all()
-          .filter((loop) => !held.has(loop.name.toLowerCase()))
-      ],
-      traveller: lapTravellerOf(session),
-      resolve: (stop) => manager.loops.roomOf(stop),
-      // On the route worker, as the session's own lap leg plans them.
-      planLegs: planningLegs(
-        planner,
-        realms?.fileOf(world) ?? null,
-        world,
-        manager.lap.lapLegAsk(manager.character),
-        (asked) => manager.lap.lapFight(asked)
-      )
-    });
+    await placedFirst(session);
+    const index = await laps.index(session);
     const room = host?.get(session)?.manager.character.room;
     const here = room === undefined ? null : roomAddress(room);
     if (index === null || here === null) return NO_LOOPS_THROUGH;
@@ -3099,50 +3082,6 @@ function registerIpc(): void {
         : roomId(room.map, room.number);
     return gameMapsFor(world).window(parsed, lairLevelOf(session), here);
   });
-  handle(
-    Invoke.huntingGrounds,
-    async (_caller, session: SessionId, measure: unknown, held: unknown) => {
-      const manager = host?.get(session)?.manager;
-      if (!manager) {
-        const advice = {
-          from: null,
-          radius: null,
-          swept: 0,
-          spots: [],
-          unmeasured: [],
-          gated: [],
-          excluded: { ...NO_EXCLUSIONS },
-          assumptions: {
-            family: null,
-            hpMax: null,
-            restingHealthPerTick: null,
-            passiveHealthPerTick: null,
-            backstab: false,
-            stepMs: tuning().hunting.stepMs,
-            heal: null,
-            poisonHoldsRest: false,
-            measured: null,
-            party: null,
-            constants: { ...atSpeed(tuning().hunting, 1), ...DEFAULT_HUNT_CHOICES }
-          },
-          floor: NO_FLOOR,
-          pace: null,
-          pay: null,
-          refusal: t('session.hunt.noSession')
-        } satisfies HuntingAdvice;
-        return { kind: 'whole', key: null, advice } satisfies HuntingReply;
-      }
-      // A kill the realm cannot price is priced off the fight record, folded
-      // off the thread; the card waits for it rather than showing a first
-      // answer with every fight unpriced.
-      await fightLogs.get(session)?.ready();
-      // Everywhere the exits reach: distance is a column of the answer, not its bound.
-      return manager.huntingAnswer(
-        typeof held === 'string' ? held : null,
-        typeof measure === 'string' ? measure : null
-      );
-    }
-  );
   /*
    * Where this character may go and level. Addressed, and answered from the
    * realm's own shop rows rather than from a room name — see `trainersTaking`.
@@ -3700,6 +3639,17 @@ function registerIpc(): void {
     transport: platform.transport,
     sale: (id) => host?.get(id)?.manager?.hostTrips.sale
   });
+  hunting = handleHunting({
+    transport: platform.transport,
+    session: (id) => host?.get(id)?.manager,
+    ways: (id) => worldFor(id),
+    laps,
+    workerFile: huntWorker,
+    saved: (id) => realmStoreFor(id, realmHuntPlans, HuntPlanBook, 'hunt')?.(),
+    push,
+    record: recordAction,
+    announce
+  });
   handlePortraitFiles({
     host: platform,
     picture: (id) => art?.portraits.picture(id) ?? null,
@@ -3983,7 +3933,7 @@ function guardTheProcess(): void {
  */
 export function startClient(
   host: Host,
-  built: { simulatorWorker: string; artWorker: string; lapWorker: string }
+  built: { simulatorWorker: string; artWorker: string; lapWorker: string; huntWorker: string }
 ): void {
   const relayed = relayTransport(host.transport, () => peers?.relay ?? null);
   // Outside the relay, so the handler it keeps is the recorded one and a relayed call is recorded too.
@@ -3999,6 +3949,7 @@ export function startClient(
   simulatorWorker = built.simulatorWorker;
   artWorker = built.artWorker;
   lapPlanner = new LapPlanner(built.lapWorker, (message) => announce('routes', message));
+  huntWorker = built.huntWorker;
   asked = homeRoot(process.env, host.defaultHome);
   home = homeAt(asked.root);
 
@@ -4314,6 +4265,7 @@ function teardown(): void {
   settle('log sweep', () => logSweep?.dispose());
   settle('simulator', () => simulators?.dispose());
   settle('routes', () => lapPlanner?.dispose());
+  settle('hunt plans', () => hunting?.dispose());
   settle('internal', () => internal?.dispose());
   // Written before the sessions go: what the last fight taught is scheduled
   // lazily, and quitting is exactly when that schedule has not fired yet.
@@ -4343,6 +4295,8 @@ function teardown(): void {
   realmDescriptions.clear();
   for (const [realm, floor] of realmFloors) settle(`floor ${realm}`, () => floor.close());
   realmFloors.clear();
+  for (const [realm, plans] of realmHuntPlans) settle(`hunt plans ${realm}`, () => plans.close());
+  realmHuntPlans.clear();
   // Same reason again: a fight that ended in the last two seconds is held on a
   // timer, and quitting is when that timer has not fired.
   for (const [id, log] of fightLogs) settle(`fights ${id}`, () => log.dispose());

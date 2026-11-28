@@ -11,7 +11,6 @@ import type { BuilderDestination, BuilderSeed } from '../components/LoopBuilderC
 import type { CardLayoutApi } from '../lib/cards';
 import { t } from '../lib/i18n';
 import { loopOwner } from '../lib/loops';
-import type { HuntingRoom } from '@shared/hunting';
 import { NO_SESSION, type IpcApi, type ProfileSummary, type SessionId } from '@shared/ipc';
 import type { Loop, MegamudPath } from '@shared/loops';
 import type { MapLoader } from '@shared/map';
@@ -54,8 +53,8 @@ export interface LoopBuilder {
   openBuilder(): void;
   /** Opens the builder and has it ask for MegaMUD path files. */
   openImport(): void;
-  /** Opens the builder on a loop the Hunting card drew, named. */
-  createHunt(rooms: HuntingRoom[], name: string): void;
+  /** Opens the builder on the rooms of a lair the Hunting card has open, named. */
+  createHunt(rooms: readonly RoomId[], name: string): void;
   builderApi: BuilderApi;
 }
 
@@ -96,8 +95,7 @@ export function useLoopBuilder({
    */
   const [seeded, setSeeded] = useState<{ for: SessionId; seed: BuilderSeed } | null>(null);
   const createHunt = useCallback(
-    (rooms: HuntingRoom[], name: string) => {
-      const ids = rooms.map((room) => room.id);
+    (ids: readonly RoomId[], name: string) => {
       const first = ids[0];
       if (first === undefined || ids.length < 2) return;
       setSeeded({ for: session, seed: { picks: [...ids, first], name, stamp: Date.now() } });

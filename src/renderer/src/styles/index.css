@@ -5831,274 +5831,538 @@ button.quest-tile-name:hover:not(:disabled) {
 
 /* ======================================================== hunting grounds card */
 /*
- * The head is one line: where the sweep started and what it left out. The
- * detail under the table is the Room card's readout grammar plus two lists
- * (the monsters, the rooms) drawn as rows with the figure quiet at the end,
- * and the loop's controls in the Navigation card's own row.
+ * The card is a paned body: who is rated, the find field and the filters stay
+ * put, and the ranked spots scroll under them. A row is a name with its facts
+ * stacked under it and exp an hour at the right. The selected spot and the
+ * rated character's sheet are slide-outs on `.popover`; the planner's dialogs
+ * are `.hunt-dialog`.
  */
-.hunt-head {
+.hunt-rated {
   display: flex;
-  align-items: center;
-  gap: var(--gap);
-  padding: 0 var(--pad) var(--gap-tight, 6px);
+  flex: 0 0 auto;
+  flex-direction: column;
+  gap: 4px;
 }
-.hunt-head .hunt-note {
+
+/* The label over its picker, so a narrow card cuts neither. */
+.hunt-rated > label {
   color: var(--text-lo);
-  font-size: var(--font-size-small, 0.9em);
-}
-
-/*
- * By size: small is the best lair alone (the table and the note come back
- * where no lair has a rate to set large); medium adds a line of the note
- * and the table; large adds where a lap's time goes and two more lines of
- * the note. The whole note is always its tooltip.
- */
-.hunt-head .hunt-note {
-  -webkit-box-orient: vertical;
-  display: -webkit-box;
-  -webkit-line-clamp: 1;
-  overflow: hidden;
-}
-
-.card[data-card-size='large'] .hunt-head .hunt-note {
-  -webkit-line-clamp: 3;
-}
-
-.card[data-card-size='small'] .hunt-best ~ :is(.hunt-head, .table-tools, .table-scroller) {
-  display: none;
-}
-
-/* The best lair, set large (`HuntBest`): a tonal tile in the accent. */
-.hunt-best {
-  background: color-mix(in srgb, var(--accent) var(--tone-wash), var(--ink-raised));
-  border-radius: var(--r-control);
-  box-shadow: var(--elev-1), var(--glass-rim);
   display: flex;
-  flex: 0 0 auto;
   flex-direction: column;
-  gap: 6px;
-  margin: 0 0 8px;
-  padding: 8px 10px;
-}
-
-.hunt-best-head {
-  align-items: center;
-  display: flex;
-  gap: 10px;
-  min-width: 0;
-}
-
-.hunt-best-glyph {
-  background: color-mix(in srgb, var(--accent) var(--tone), transparent);
-  border-radius: 50%;
-  color: var(--accent);
-  display: grid;
-  flex: 0 0 auto;
-  height: 28px;
-  place-items: center;
-  width: 28px;
-}
-
-.hunt-best-who {
-  display: flex;
-  flex: 1 1 auto;
-  flex-direction: column;
-  min-width: 0;
-}
-
-.hunt-best-who > em {
-  color: var(--text-lo-quiet);
   font-size: var(--font-micro);
-  font-style: normal;
+  gap: 3px;
   letter-spacing: 0.06em;
+  min-width: 0;
   text-transform: uppercase;
 }
 
-.hunt-best-who > button.lookup {
+/*
+ * Every picker and the paste box on the planner's surfaces, in the recipe the
+ * loop picker has: a native control on the neutral fill, never the browser's
+ * own grey.
+ */
+:is(.card.hunting, .hunt-spot-panel, .hunt-sheet-panel, .hunt-dialog) :is(select, textarea) {
+  background: color-mix(in srgb, var(--ink-line) 40%, transparent);
+  border: var(--rule) solid transparent;
+  border-radius: calc(var(--r-card) - 6px);
   color: var(--text-hi);
-  font-weight: 600;
+  font: inherit;
+  max-width: 100%;
+  min-width: 0;
+  padding: 4px 6px;
+}
+
+:is(.card.hunting, .hunt-spot-panel, .hunt-sheet-panel, .hunt-dialog) :is(select, textarea):focus {
+  border-color: color-mix(in srgb, var(--accent) var(--tone-strong), transparent);
+  outline: none;
+}
+
+/* The chip that opens the sheet: a quiet outline, since the card's one filled control is on the slide-out. */
+.hunt-chip {
+  background: none;
+  border: var(--rule) solid var(--ink-line);
+  border-radius: var(--r-control);
+  box-shadow: none;
+  color: var(--text-lo);
+  flex: 1 1 auto;
+  font-size: var(--font-micro);
+  min-width: 0;
   overflow: hidden;
   text-align: left;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-.hunt-best-rate {
-  align-items: flex-end;
+.hunt-chip:hover,
+.hunt-chip[aria-expanded='true'] {
+  background: color-mix(in srgb, var(--text-hi) var(--tone-wash), transparent);
+  color: var(--text-hi);
+}
+
+/* Another character is rated: said in the marker tone, with the way back. */
+.hunt-other {
+  align-items: center;
+  background: color-mix(in srgb, var(--marker) var(--tone-weak), transparent);
+  border-radius: var(--r-control);
+  color: var(--marker);
   display: flex;
   flex: 0 0 auto;
-  flex-direction: column;
-}
-
-.hunt-best-rate > b {
-  color: var(--text-hi);
-  font-size: calc(var(--font-ui) + 4px);
-  font-variant-numeric: tabular-nums;
-  font-weight: 600;
-  line-height: 1.1;
-}
-
-.hunt-best-rate[data-measured='true'] > b {
-  color: var(--ok);
-}
-
-.hunt-best-rate > small {
-  color: var(--text-lo);
-  font-size: var(--font-micro);
-}
-
-.hunt-best-facts {
-  color: var(--text-lo);
-  display: flex;
   flex-wrap: wrap;
   font-size: var(--font-micro);
-  gap: 2px 14px;
-  list-style: none;
-  margin: 0;
-  padding: 0;
+  gap: 8px;
+  padding: 6px 10px;
 }
 
-.hunt-best-facts li {
-  align-items: center;
-  display: inline-flex;
-  gap: 5px;
-  white-space: nowrap;
+.hunt-other > span {
+  flex: 1 1 12em;
 }
 
-.hunt-best-facts .icon {
-  height: 12px;
-  width: 12px;
-}
-
-/* The worst spawn's cost as a short bar of the health it takes. */
-.hunt-best-cost {
-  --viz: var(--text-lo);
-}
-
-.hunt-best-cost[data-costly='true'] {
-  --viz: var(--pending);
-  color: var(--pending);
-}
-
-.hunt-best-cost > i {
-  background:
-    linear-gradient(var(--viz), var(--viz)) left / calc(var(--share) * 100%) 100% no-repeat,
-    color-mix(in srgb, var(--text-lo) var(--tone-weak), transparent);
-  border-radius: var(--r-pill);
-  display: block;
-  height: 4px;
-  width: 36px;
-}
-
-/* A rate or a cost in the table: the figure over its hairline, at the cell's right. */
-.hunt-bar {
-  align-items: flex-end;
-  display: inline-flex;
-}
-
-.hunt-bar > i {
-  align-self: stretch;
-}
-
-/* A cost nobody could price has no hairline, so it cannot read as no cost. */
-.hunt-bar[data-unknown='true'] > i {
-  visibility: hidden;
-}
-
-.hunt-detail > .split {
+.hunt-tools {
   flex: 0 0 auto;
 }
-.hunt-lair {
-  display: inline-flex;
-  align-items: baseline;
+
+.hunt-filters {
+  background: var(--ink-raised);
+  border-radius: var(--r-control);
+  color: var(--text-lo);
+  display: flex;
+  flex: 1 1 100%;
+  flex-wrap: wrap;
+  font-size: var(--font-micro);
+  gap: 6px 14px;
+  padding: 8px 10px;
+}
+
+.hunt-filters label,
+.hunt-form-row label,
+.hunt-check {
+  align-items: center;
+  display: flex;
   gap: 6px;
 }
-.hunt-afflicts,
-.hunt-subhead {
-  color: var(--text-lo);
-  font-size: var(--font-size-small, 0.9em);
+
+.hunt-filters input[type='number'] {
+  width: 6em;
 }
-.hunt-rooms li.hunt-subhead {
-  margin-top: var(--gap-tight, 6px);
-}
-/* Todo 2322-01: the grounds a level gate shuts, greyed under the rated ones. */
-.hunt-gated {
-  color: var(--text-lo-quiet);
-  padding: var(--gap) var(--pad-card);
-  font-size: var(--font-micro);
-}
-.hunt-gated h4 {
-  margin: 0 0 calc(var(--gap) / 2);
-  font-size: inherit;
-  font-weight: 600;
-}
-.hunt-gated ul {
-  list-style: none;
-  margin: 0;
+
+/* A tick box is its own size: the base input rule's control height is for a field. */
+:is(.hunt-filters, .hunt-check) input[type='checkbox'] {
+  accent-color: var(--accent);
+  height: auto;
   padding: 0;
-  display: flex;
-  flex-direction: column;
-  gap: calc(var(--gap) / 4);
 }
-.hunt-gated li {
-  display: flex;
-  flex-wrap: wrap;
-  gap: calc(var(--gap) / 2);
-  align-items: baseline;
+
+.card.hunting > .body > .quiet-note {
+  flex: 0 0 auto;
+  margin: 0;
 }
+
 .hunt-table tr[data-open='true'] {
   background: color-mix(in srgb, var(--accent) var(--tone-wash), transparent);
 }
-/*
- * The opened lair's figures: the paned body's second moving part.
- *
- * It carries `scroller`, so `.card > .body.paned > .scroller` bounds it and
- * it moves inside its share rather than pushing the row of buttons under the
- * card's own `overflow: hidden` — which is what a lair with a dozen rooms did
- * to every card shorter than the list.
- */
-.hunt-detail {
-  display: flex;
-  flex-direction: column;
-  gap: var(--gap);
-  padding: var(--gap) var(--pad);
+
+.hunt-table td {
+  vertical-align: top;
 }
-.hunt-mobs,
-.hunt-rooms {
-  list-style: none;
-  margin: 0;
-  padding: 0;
+
+.hunt-spot {
+  align-items: flex-start;
   display: flex;
   flex-direction: column;
   gap: 2px;
+  min-width: 0;
+  white-space: normal;
 }
-.hunt-mobs li,
-.hunt-rooms li {
-  display: flex;
-  justify-content: space-between;
-  gap: var(--gap);
-  align-items: baseline;
+
+.hunt-spot > button.lookup {
+  color: var(--text-hi);
+  font-weight: 500;
+  text-align: left;
 }
-.hunt-detail .quiet {
+
+.hunt-spot > small,
+.hunt-mob > small,
+.hunt-lairs small,
+.hunt-need > small {
   color: var(--text-lo);
-  font-family: var(--font-mono);
-  font-size: var(--font-size-small, 0.9em);
-  white-space: nowrap;
+  font-size: var(--font-micro);
 }
+
+.hunt-attack {
+  font-size: var(--font-micro);
+}
+
+.hunt-stop {
+  color: var(--danger);
+  font-size: var(--font-micro);
+  margin: 0;
+}
+
+/* The gear tag: green where what is worn is enough, amber where a change pays, quiet while it is looked into. */
+.hunt-tag {
+  border-radius: var(--r-chip);
+  font-size: var(--font-micro);
+  font-weight: 500;
+  padding: 1px 7px;
+}
+
+.hunt-tag[data-tag='enough'] {
+  background: color-mix(in srgb, var(--ok) var(--tone-weak), transparent);
+  color: var(--ok);
+}
+
+.hunt-tag[data-tag='changes'] {
+  background: color-mix(in srgb, var(--pending) var(--tone), transparent);
+  color: var(--pending);
+}
+
+.hunt-tag[data-tag='checking'] {
+  color: var(--text-lo-quiet);
+  padding-left: 0;
+}
+
+.hunt-exp {
+  color: var(--text-hi);
+  font-size: calc(var(--font-ui) + 2px);
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+}
+
+.hunt-after {
+  align-items: flex-start;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: var(--gap) 0 0;
+}
+
+.hunt-after > p {
+  margin: 0;
+}
+
 /*
- * And the three things that can be done with it, anchored under both.
+ * The selected spot's slide-out: taller than a name's answer, since it holds
+ * a lair's fights. Its detail carries `scroller` and is the moving part.
+ */
+.popover.hunt-spot-panel,
+.popover.hunt-sheet-panel {
+  /* Read over cards and the console alike, so nearer opaque than a name's answer. */
+  background: var(--glass-fill-near);
+  max-height: 80vh;
+}
+
+.hunt-detail,
+.hunt-sheet {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gap);
+}
+
+.hunt-detail > *,
+.hunt-sheet > * {
+  flex: 0 0 auto;
+}
+
+.hunt-detail p,
+.hunt-sheet p,
+.hunt-dialog-body p {
+  margin: 0;
+}
+
+.hunt-detail h3,
+.hunt-sheet h3,
+.hunt-dialog-body h3 {
+  color: var(--text-lo);
+  font-size: var(--font-micro);
+  font-weight: 600;
+  letter-spacing: 0.11em;
+  margin: 0;
+  text-transform: uppercase;
+}
+
+.hunt-detail section,
+.hunt-gear {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+/* One slot to change: what comes off, what goes on, what it is worth. */
+.hunt-need {
+  background: color-mix(in srgb, var(--pending) var(--tone-weak), var(--ink-raised));
+  border-radius: var(--r-control);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 8px 10px;
+}
+
+.hunt-need > em {
+  color: var(--pending);
+  font-size: var(--font-micro);
+  font-style: normal;
+  letter-spacing: 0.11em;
+  text-transform: uppercase;
+}
+
+.hunt-need > b {
+  color: var(--text-hi);
+}
+
+.hunt-needs > button {
+  align-self: flex-start;
+}
+
+.hunt-lairs {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.hunt-lairs li,
+.hunt-mob {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.hunt-lairs li > button.lookup {
+  align-self: flex-start;
+}
+
+.hunt-lairs li > span {
+  font-size: var(--font-micro);
+}
+
+.hunt-roomlist {
+  font-family: var(--font-mono);
+  overflow-wrap: anywhere;
+}
+
+/*
+ * The fight and swap tables are read in a panel as narrow as 300px, so their
+ * cells wrap, and what still does not fit scrolls sideways: a figure cut off
+ * in a panel has no wider card to be read on.
+ */
+.hunt-fights .table-scroller {
+  overflow-x: auto;
+}
+
+.hunt-fights .card-table td {
+  vertical-align: top;
+  white-space: normal;
+}
+
+/* A monster's name is what the row is about, so it keeps a width the figures cannot take. */
+.hunt-fights .card-table td.monster,
+.hunt-fights .card-table td.slot {
+  max-width: none;
+  min-width: 9em;
+}
+
+.hunt-swap {
+  display: flex;
+  flex-direction: column;
+}
+
+.hunt-swap > small {
+  color: var(--text-lo-quiet);
+  font-size: var(--font-micro);
+  font-variant-numeric: tabular-nums;
+}
+
+.hunt-swap[data-change='up'] > small {
+  color: var(--ok);
+}
+
+.hunt-swap[data-change='down'] > small {
+  color: var(--danger);
+}
+
+/*
+ * What can be done with the spot, anchored under its detail.
  *
- * `flex: 0 0 auto` is the whole of it: the two scrolling regions above absorb
- * every pixel the card loses, and this row shrinks for nothing. It wraps
- * rather than clips at the rail's narrow end, where three buttons do not fit
- * on one line — a control on a second line is still a control.
+ * `flex: 0 0 auto` is the whole of it: the scrolling detail above absorbs
+ * every pixel the panel loses, and this row shrinks for nothing. It wraps
+ * where the buttons do not fit on one line.
  */
 .hunt-actions {
+  align-items: center;
+  border-top: var(--rule) solid var(--ink-line);
   flex: 0 0 auto;
   flex-wrap: wrap;
   justify-content: flex-start;
-  padding: var(--gap) var(--pad) 0;
-  border-top: 1px solid var(--seam);
+  margin: 0;
+  padding: var(--gap) 0 0;
+}
+
+.hunt-actions-off {
+  color: var(--marker);
+  flex: 1 1 100%;
+  font-size: var(--font-micro);
+}
+
+.hunt-sheet .loop-controls,
+.hunt-gear .loop-controls {
+  flex-wrap: wrap;
+  margin: 0;
+}
+
+.hunt-form-row {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.hunt-form-row > h3 {
+  flex: 1 1 auto;
+}
+
+.hunt-worn {
+  display: contents;
+}
+
+/*
+ * The planner's dialogs: the heading stays and the body scrolls, the shape
+ * the popover takes for the same reason. Opaque enough to read a table on.
+ */
+.hunt-scrim {
+  align-items: center;
+  padding: 4vh 0;
+}
+
+.hunt-dialog {
+  background: var(--glass-fill-near);
+  display: flex;
+  flex-direction: column;
+  max-height: 100%;
+  max-width: 92vw;
+  overflow: hidden;
+  width: 44em;
+}
+
+.hunt-dialog[data-wide='true'] {
+  width: 76em;
+}
+
+.hunt-dialog-head {
+  align-items: center;
+  border-bottom: var(--rule) solid var(--ink-line);
+  display: flex;
+  flex: 0 0 auto;
+  gap: 8px;
+  padding: 10px var(--pad-card);
+}
+
+.hunt-dialog-head h2 {
+  color: var(--text-lo);
+  flex: 1 1 auto;
+  font-size: var(--font-micro);
+  font-weight: 600;
+  letter-spacing: 0.11em;
+  margin: 0;
+  text-transform: uppercase;
+}
+
+.hunt-dialog-body {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: var(--gap);
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: var(--pad-card);
+}
+
+.hunt-dialog-body > * {
+  flex: 0 0 auto;
+}
+
+.hunt-form-grid {
+  display: grid;
+  gap: 8px 12px;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 11em), 1fr));
+}
+
+.hunt-confirm {
+  background: color-mix(in srgb, var(--danger) var(--tone-weak), transparent);
+  border-radius: var(--r-control);
+  padding: 6px 10px;
+}
+
+.hunt-dialog textarea.hunt-paste {
+  font-family: var(--font-mono);
+  min-height: 12em;
+  resize: vertical;
+}
+
+.hunt-gear-cols {
+  align-items: start;
+  display: grid;
+  gap: var(--gap);
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 26em), 1fr));
+}
+
+.hunt-gear-side {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gap);
+  min-width: 0;
+  overflow-x: auto;
+}
+
+/* Two classes, to outrank the planner's one rule for every picker. */
+.hunt-dialog .hunt-gear-table select {
+  max-width: 100%;
+  min-width: 14em;
+  width: 100%;
+}
+
+.hunt-gear-table td > button {
+  white-space: nowrap;
+}
+
+.hunt-gear-table th[scope='row'],
+.hunt-compare th[scope='row'] {
+  color: var(--text-lo);
+  font-weight: 500;
+  text-align: left;
+}
+
+.hunt-gear-table td.quiet {
+  color: var(--text-lo);
+  font-size: var(--font-micro);
+  white-space: normal;
+}
+
+.hunt-compare th[data-open='true'] {
+  color: var(--accent);
+}
+
+.hunt-compare td[data-best='true'] {
+  color: var(--ok);
+  font-weight: 600;
+}
+
+.hunt-notes h3 {
+  margin-bottom: 6px;
+}
+
+.hunt-form-row > .settings-field {
+  flex: 1 1 auto;
+}
+
+.hunt-notes ul {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0 0 var(--gap);
+  padding-left: 1.2em;
 }
 
 /* ================================================================ gear card */

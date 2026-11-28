@@ -19,17 +19,34 @@ import { mobKey } from './world';
 import { keptByParts } from './keptByParts';
 
 /**
- * The rows `Player.ShowStatAll` prints under `Attacks:`, by the title it
- * prints, and the attack each is. A Mystic's sheet adds the three martial
- * rows; `Backstab` is one blow, not a round, and nothing reads it.
+ * Every row `Player.ShowStatAll` can print under `Attacks:`, each only where
+ * the character has it (`docs/greatermud/player-and-world.md`). A closed
+ * union with its runtime list, so `StatedSheet.printed` names each one.
  */
-export const STATED_ATTACK_ROWS: Readonly<Record<string, AttackKind>> = {
+export const STATED_ROWS = [
+  'attack',
+  'bash',
+  'smash',
+  'punch',
+  'kick',
+  'jumpkick',
+  'backstab'
+] as const;
+export type StatedRow = (typeof STATED_ROWS)[number];
+
+/**
+ * The title each row is printed under. A Mystic's sheet adds the three
+ * martial rows. `Backstab` is one blow, not a round: its printing is kept
+ * (`StatedSheet.printed`) and its figures are not.
+ */
+export const STATED_ROW_TITLES: Readonly<Record<string, StatedRow>> = {
   Attack: 'attack',
   Bash: 'bash',
   Smash: 'smash',
   Punch: 'punch',
   Kick: 'kick',
-  Jumpkick: 'jumpkick'
+  Jumpkick: 'jumpkick',
+  Backstab: 'backstab'
 };
 
 /** One attack's row — `WriteCombatBeforeDefenses` / `…AfterDefenses`. */
@@ -54,6 +71,11 @@ export interface StatedRound {
    * monster, where the column is the share of every swing that crits.
    */
   crits: number | null;
+  /**
+   * `QnD(Total)`'s first figure, `GetQndCrits`: quick-and-deadly's share of
+   * `crits`. Null wherever `crits` is.
+   */
+  quickCrits: number | null;
   /**
    * `Avg/Rnd`, the server's own round (`CalcAvgRndAgainstMobDefenses` on a
    * sheet run against a monster): the bracketed total with the hit spells and
@@ -94,8 +116,18 @@ export interface StatedSheet {
    */
   versusEvil: number | null;
   versusGood: number | null;
+  /** `Prev:`, protection from evil as printed: the ability's sum off gear and effects. */
+  protectionFromEvil: number | null;
+  /** `Dodge:`, `Player.Dodge`: before any monster's accuracy, load included. */
+  dodge: number | null;
   /** Each attack's row the sheet printed. */
   rounds: Partial<Record<AttackKind, StatedRound>>;
+  /**
+   * Which rows the attack table printed, every row of `STATED_ROWS` named;
+   * null unless the table was read to its end (the `Spells:` heading or the
+   * prompt after it), since a row missing from a cut table says nothing.
+   */
+  printed: Readonly<Record<StatedRow, boolean>> | null;
   basis: StatedBasis;
 }
 
@@ -107,6 +139,8 @@ export interface StatedAttack {
   damage?: { min: number; max: number };
   /** Per cent of landed blows that crit, off the character's own sheet only. */
   crits?: number;
+  /** Quick-and-deadly's share of `crits`. */
+  quickCrits?: number;
 }
 
 /** What of a sheet still holds for the character as it stands now. */
@@ -119,6 +153,10 @@ export interface StatedProwess {
   /** `StatedSheet.versusEvil` / `versusGood`, while the load holds: the party rank moves them. */
   versusEvil?: number;
   versusGood?: number;
+  /** `Prev:`, while what is worn and up holds. */
+  protectionFromEvil?: number;
+  /** `Dodge:`, while the load holds: `Player.Dodge` reads the pack's share. */
+  dodge?: number;
   attacks?: Partial<Record<AttackKind, StatedAttack>>;
 }
 
@@ -271,6 +309,8 @@ export function statedNow(
   const loaded = now.load === sheet.basis.load;
   if (loaded && sheet.versusEvil !== null) figures.versusEvil = sheet.versusEvil;
   if (loaded && sheet.versusGood !== null) figures.versusGood = sheet.versusGood;
+  if (sheet.protectionFromEvil !== null) figures.protectionFromEvil = sheet.protectionFromEvil;
+  if (loaded && sheet.dodge !== null) figures.dodge = sheet.dodge;
   const attacks: Partial<Record<AttackKind, StatedAttack>> = {};
   for (const [kind, round] of Object.entries(sheet.rounds) as Array<[AttackKind, StatedRound]>) {
     const held: StatedAttack = { damage: { min: round.min, max: round.max } };
@@ -278,6 +318,7 @@ export function statedNow(
       held.accuracy = round.accuracy;
       held.swings = round.swings;
       if (round.crits !== null) held.crits = round.crits;
+      if (round.quickCrits !== null) held.quickCrits = round.quickCrits;
     }
     if (Object.keys(held).length > 0) attacks[kind] = held;
   }
@@ -289,7 +330,9 @@ export function statedNow(
  * The batch's rows, read in order.
  *
  * A row after the `Spells` heading whose short name happens to be an attack's
- * title is a spell, and is not read.
+ * title is a spell, and is not read. The attack table has been read to its end
+ * once the `Spells` heading or the prompt (`ended`) follows it; only then does
+ * a row it did not print say the character lacks that attack.
  */
 export function readStatAll(
   rows: ReadonlyArray<Record<string, string>>,
@@ -308,18 +351,31 @@ export function readStatAll(
     manaRegen: null,
     versusEvil: null,
     versusGood: null,
+    protectionFromEvil: null,
+    dodge: null,
     rounds: {},
+    printed: null,
     basis
   };
-  let table: 'none' | 'attacks' | 'spells' = 'none';
+  const seen = new Set<StatedRow>();
+  let table: 'none' | 'attacks' | 'spells' | 'ended' = 'none';
+  const endTable = (): void => {
+    if (table !== 'attacks') return;
+    table = 'ended';
+    sheet.printed = Object.fromEntries(STATED_ROWS.map((row) => [row, seen.has(row)])) as Record<
+      StatedRow,
+      boolean
+    >;
+  };
   for (const row of rows) {
     if (row['section'] === 'Attacks') {
       table = 'attacks';
       sheet.against = row['against']?.trim() || null;
       continue;
     }
-    if (row['section'] === 'Spells') {
-      table = 'spells';
+    if (row['section'] === 'Spells' || row['ended'] !== undefined) {
+      endTable();
+      if (row['section'] === 'Spells') table = 'spells';
       continue;
     }
     if (row['healthRegen'] !== undefined) {
@@ -327,13 +383,22 @@ export function readStatAll(
       sheet.restingRegen = whole(row['restingRegen']);
       sheet.versusEvil = whole(row['versusEvil']);
     }
-    if (row['versusGood'] !== undefined) sheet.versusGood = whole(row['versusGood']);
+    if (row['versusGood'] !== undefined) {
+      sheet.versusGood = whole(row['versusGood']);
+      sheet.dodge = whole(row['dodge']);
+    }
+    if (row['protectionFromEvil'] !== undefined) {
+      sheet.protectionFromEvil = whole(row['protectionFromEvil']);
+    }
     if (row['manaRegen'] !== undefined) {
       sheet.baseManaRegen = whole(row['baseManaRegen']);
       sheet.manaRegen = whole(row['manaRegen']);
     }
-    const kind = STATED_ATTACK_ROWS[row['attack'] ?? ''];
-    if (kind === undefined || table !== 'attacks' || sheet.rounds[kind] !== undefined) continue;
+    if (table !== 'attacks') continue;
+    const printed = STATED_ROW_TITLES[row['printed'] ?? ''];
+    if (printed !== undefined) seen.add(printed);
+    const kind = STATED_ROW_TITLES[row['attack'] ?? ''];
+    if (kind === undefined || kind === 'backstab' || sheet.rounds[kind] !== undefined) continue;
     const swings = whole(row['swings']);
     const accuracy = whole(row['accuracy']);
     const min = whole(row['min']);
@@ -341,8 +406,10 @@ export function readStatAll(
     const perRound = whole(row['withExtra']) ?? whole(row['perRound']);
     if (swings === null || accuracy === null || min === null || max === null || perRound === null)
       continue;
-    const crits = sheet.against === null ? whole(row['crits']) : null;
-    sheet.rounds[kind] = { swings, accuracy, min, max, crits, perRound };
+    const own = sheet.against === null;
+    const crits = own ? whole(row['crits']) : null;
+    const quickCrits = own ? whole(row['quickCrits']) : null;
+    sheet.rounds[kind] = { swings, accuracy, min, max, crits, quickCrits, perRound };
   }
   const anything =
     sheet.healthRegen !== null || sheet.manaRegen !== null || Object.keys(sheet.rounds).length > 0;

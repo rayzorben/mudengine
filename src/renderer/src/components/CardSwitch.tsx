@@ -40,6 +40,7 @@ import ToolbarCard from './ToolbarCard';
 import VitalsCard from './VitalsCard';
 import type { CardContext } from '../hooks/useCardContext';
 import { hidesWhenEmpty, NO_CARD_SETTINGS, type CardId } from '../lib/cards';
+import { huntStamp } from '../lib/huntPanels';
 import { ownGang, packRows } from '@shared/character';
 import { movementOf } from '@shared/movement';
 import { roomAddress } from '@shared/world';
@@ -456,25 +457,24 @@ function cardBody(id: CardId, ctx: CardContext): ReactNode {
       );
     case 'hunting':
       /*
-       * Unconditional, like the quests: a realm with no lair within reach is a
-       * fact the card states. Put away by default; the palette's *Where should
-       * I hunt?* brings it out. Addressed like the book, and its two actions
-       * are the shown character's only, for `chooseOnMap`'s reason.
+       * Unconditional, like the quests: a realm with no data to plan over is
+       * a fact the card states. Put away by default; the palette's *Where
+       * should I hunt?* brings it out. Its planner is its own character's,
+       * and its actions are the shown character's only, for `chooseOnMap`'s
+       * reason.
        */
       return (
         <HuntingCard
           {...chrome}
+          api={ctx.huntApi}
           chooseOnMap={ctx.chooseOnMap}
           createLoop={ctx.chooseOnMap === null ? null : ctx.createHunt}
-          hereKey={
-            character.room.map === null || character.room.number === null
-              ? null
-              : `${character.room.map}/${character.room.number}`
-          }
-          inspect={ctx.inspect}
-          loadHunting={ctx.loadHunting}
-          runLoop={ctx.chooseOnMap === null ? null : ctx.runHunt}
+          panel={ctx.huntPanel}
+          // Offline, the game has not said a name yet, so the profile's stands in.
+          selfName={character.name ?? ctx.profileName}
+          selfStamp={huntStamp(character)}
           session={ctx.session}
+          startLoop={ctx.startLoop}
         />
       );
     case 'gear':

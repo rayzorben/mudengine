@@ -202,6 +202,26 @@ notices:
   simulator:
     workerFailed: 'Fight odds now take longer to work out, and the terminal can lag while they do
       ({error}).'
+  huntPlans:
+    workerFailed: 'The hunting planner now takes longer to price lairs and search gear, and the
+      terminal can lag while it does ({error}).'
+    jobFailed: 'The hunting planner could not finish a {kind} ({error}).'
+    lapsFailed: 'The hunting planner has no loops to price: their laps could not be planned
+      ({error}).'
+    saving: "Saving the hunting planner's characters: {changes}."
+    change:
+      none: nothing changed
+      added: '{name} added'
+      removed: '{name} removed'
+      renamed: '{was} renamed {name}'
+      sheet: "{name}'s sheet changed"
+      gear: "{name}'s gear sets changed"
+      settings: "{name}'s party, left-out items or open spot changed"
+      card: 'the filters, sort or kind listed changed'
+    saveRefused: "The hunting planner's characters were not saved: what the window sent is not a
+      list of them."
+    noRealm: "The hunting planner's characters were not saved: this character has no world
+      database to keep them against."
   desktopAlerts:
     held:
       gap: 'No desktop notification, the same alert went out in the last {seconds} seconds: {text}'
@@ -1157,6 +1177,11 @@ notices:
       invalidFile: '{fileName} is not a record of items seen on the floor, so it starts empty.'
       readError: 'Could not read {fileName}: {message}'
       saveError: 'Could not save {fileName}: {message}'
+    huntPlans:
+      invalidFile: "{fileName} is not a record of the hunting planner's characters, so it starts
+        empty."
+      readError: 'Could not read {fileName}: {message}'
+      saveError: 'Could not save {fileName}: {message}'
     # A damaged record file copied aside before the next save replaces it (`recordFile.ts`).
     records:
       keptAside: 'The damaged {fileName} is kept as {backup}.'
@@ -2026,7 +2051,7 @@ help:
     automations: Automations you switch on and off for this character, such as digging for treasure.
     gang: This character's gang, and who in it may send @ commands.
     gear: The best gear for each slot, what the cash on hand buys now, and a trip to buy it.
-    hunting: Where to hunt from here, priced for this character, best first.
+    hunting: Loops and lairs rated for this character or a saved one, best first.
     inventory: What this character is carrying and wearing.
     link: The connection, and what the server and the client agreed on.
     map: The rooms around this character, and the route being walked.
@@ -2420,162 +2445,540 @@ cards:
     loop:
       gaveUp: '{loopName} stopped: {reason}'
   hunting:
-    title: Hunting Grounds
-    caption: Every lair within reach, rated for this character, best first
-    find: Find a lair or a room
-    none: No lair the client can rate from here.
-    loading: Rating every lair within reach…
-    refresh: Check again
-    from: '{count} lairs rated across {swept} rooms from {room}.'
-    excluded: 'Left out: {dangerous} too dangerous, {unsurvivable} not survivable, {beneath} below this level.'
-    # Lairs whose fight is still being simulated in the background; they are
-    # left out until it has been run.
-    unsimulated: '{count} more not yet simulated.'
-    # Every monster there costs evil points to attack, so auto-combat never would.
-    evil: '{count} where attacking costs evil points.'
-    # A row in the monster list rules the lair out: nothing there may be attacked,
-    # or one monster is run from or hung up on, or one under never attacks on sight.
-    leftAlone: '{count} left out by a row in your monster list.'
-    # A level is ready, and the way back from the trainer is an exit for levels up to this one.
-    gated: '{count} you could not get back to once the next level is trained.'
-    # Todo 2322-01: lairs a level gate on the way shuts, listed greyed under the rated ones.
-    locked:
-      heading: Behind a level gate
-      row: '{mobs}: from level {level}, {steps} steps'
-      pays: 'up to {exp} a kill'
-      rooms: '{count} rooms'
-    # Every unhunted ground's estimate scaled by what hunting measured against the estimate;
-    # a ground hunted a few levels ago by its own figure.
-    paced: 'Spots not hunted yet are scaled by {pace}x, from what your hunts paid against their
-      estimates. A spot you hunted a few levels ago is scaled by what it paid against its own
-      estimate.'
-    measuredHint: 'What hunting here paid at this level, over {minutes} minutes.'
-    # Where the experience an estimate puts on each kill comes from (todo 48): EXP x ExpMulti from
-    # the world database, scaled by what kills made alone have paid on this realm, split among the party.
-    payDatabase: Kills are priced at the world database's experience until a monster is killed alone.
-    payLearned:
-      many: 'Kills are priced at {scale}x the world database, from {count} monsters killed alone.'
-      one: 'Kills are priced at {scale}x the world database, from one monster killed alone.'
-    payShared: 'Each kill is split {share} ways in this party.'
-    # The fight itself unpriced -- the rounds to kill, or the blows, unknown --
-    # so the row is ordered by distance and never by what it pays.
-    unpricedOne: The fight in one of them could not be rated, so it is listed by distance.
-    unpricedMany: The fights in {count} of them could not be rated, so those are listed by distance.
-    # Where the realm's own arithmetic cannot price a kill (off the GreaterMUD
-    # lineage), the character's fight record does: said, with its count.
-    measured: "Kills rated from this character's own fight history: {perRound} damage a round over
-      {fights} fights, from level {level} up."
-    # In a party, each spot is rated with the members fighting beside the
-    # character: those whose own client said their health (@health), and what
-    # each was seen dealing. The odds of a lair share the monsters' blows among them.
-    partyOne: Rated with one party member fighting beside you.
-    partyMany: Rated with {count} party members fighting beside you.
-    partyDealing: Their damage this session adds {damage} a round.
-    partyAlone: Rated as your own fight, since nobody in the party has said their health; each still takes a share of the exp.
-    partyUnmeasuredOne: One of them has not fought enough this session to rate its damage, so it counts as none.
-    partyUnmeasuredMany: '{count} of them have not fought enough this session to rate their damage, so it counts as none.'
-    partyLeftOutOne: One more in the party is not rated, since its health is not known; it still takes a share of the exp.
-    partyLeftOutMany: '{count} more in the party are not rated, since their health is not known; they still take a share of the exp.'
-    # Past the best few, a lair is ranked on the first estimate: its loop not
-    # walked out, nothing beside it added.
-    rough: rough
-    roughLong: 'Rated on a first estimate: the loop is just its nearest rooms by distance, with no
-      nearby lairs added.'
-    measuring: Measuring this lair's loop…
+    title: 'Hunting Grounds'
+    caption: 'Loops and lairs rated for one character, best first'
+    kind:
+      loops: 'Loops'
+      lairs: 'Lairs'
     columns:
-      lair: Lair
-      rate: Exp/hr
-      rooms: Rooms
-      steps: Steps
-      cost: Cost
-    roomsCell: '{loop} of {total}'
-    # The best lair, set large at the head of the card (`HuntBest`).
-    best:
-      label: Best from here
-      unit: an hour
-      steps: '{steps} steps away'
-      rooms: '{loop} of {total} rooms a lap'
-      costTitle: What its worst spawn takes of your health
-    # Where a lap's time goes (`HuntCycle`), the seconds of *One lap* drawn.
-    cycle:
-      label: Where a lap's time goes
-      fight: Fight
-      rest: Rest
-      meditate: Meditate
-      walk: Walk
-      wait: Wait for regen
-    boss: boss
-    deadly: deadly
-    deadlyLong: One room of this is expected to take all your health.
-    ceiling: 'up to {rate}'
-    unknownParts: 'Rate unknown: {parts} unknown'
-    unknown:
-      experience: the experience
-      rounds: the rounds to kill
-      damage: the damage taken
-      respawn: the regen time
-      rest: the rest
-      health: maximum health
-      mana: maximum mana
-      poison: how long its poison lasts
-    afflicts:
-      poison: poisons
-      blinded: blinds
-      held: holds
-    detail:
-      rate: Expected
-      rateValue: '{rate}/hr'
-      measured: Measured
-      measuredValue: '{rate}/hr over {minutes} min'
-      ceiling: Best case
-      cash: Cash
-      cashValue: '{copper} copper/hr'
-      spawns: Up at once
-      respawn: Regen
-      respawnHours: '{hours} h'
-      respawnTimed: '{time}, timed here'
-      respawnUsual: '{time}, timed at other lairs'
-      rounds: A kill
-      roundsValue: 'about {rounds} rounds'
-      openerCredited: (opener credited)
-      cost: A room costs
-      costValue: '{hp} hp ({share} of your health), up to {worst} hp ({worstShare}) at its worst
-        spawn'
-      costAtLeast: at least {worst} hp ({worstShare} of your health) at its worst spawn; the rounds
-        to kill a spawn are unknown
-      walk: The walk
-      walkValue: '{steps} steps a lap, {ms} ms a step'
-      heal: Recovery
-      healValue: '{casts} heals a lap, faster than resting'
-      poison: Poison
-      poisonValue: no cure, so {seconds}s waiting before a rest
-      poisonUnknown: no cure, and the world data gives no duration
-      cycle: One lap
-      cycleValue: 'fight {combat}, rest {rest}, walk {walk}, wait {wait}'
-      # A caster's cycle also sits to get its mana back, and that time is in
-      # the rate. Drawn only where the character actually casts -- `meditate 0`
-      # on every melee character would be noise (todo 26).
-      cycleMeditate: ', meditate {meditate}'
-    mobFigures: '{exp} exp · {rounds} rounds · {perRound} hp/round'
-    # A monster the realm gives a clock of its own is standing in the lair on
-    # only some laps, and its experience is weighed by how often -- so the
-    # figure beside it is not what a lap pays. Said out loud rather than left
-    # to be inferred from a rate that does not match the list.
-    mobClock:
-      many: 'back every {hours} hours'
-      one: 'back every {hours} hour'
-    roomFigures: '{map}/{room} · {steps} steps'
-    fillerFigures: '{map}/{room} · +{detour} steps'
-    fillerHead: Also on the way, while the lair regenerates
-    moreRooms:
-      many: 'and {count} more rooms hold this lair'
-      one: 'and {count} more room holds this lair'
-    walkThere: Walk there
-    loopIt: Loop it
-    createLoop: Create loop
-    oneRoomNoLoop: One room is a place to stand, not a loop
+      spot: 'Spot'
+      exp: 'Exp an hour'
+    who: 'Level {level} {race} {cls}'
+    wearingNow: 'Wearing now'
+    newCharacter: 'New character'
+    showMore: 'Show more'
+    copyRow: '{name}: {exp} exp an hour'
+    walkThere: 'Walk there'
+    createLoop: 'Create loop'
+    oneRoomNoLoop: 'A loop needs two rooms at least, and this lair has one.'
     loopName: 'Hunt: {area} ({mob})'
-    copyRow: '{mobs}: {rate} exp/hr, {rooms} rooms, {steps} steps'
+    find:
+      loops: 'Find a loop or a lair on it'
+      lairs: 'Find a lair, a monster or a room'
+    count:
+      loops: '{count} of {total} loops, best first for {name} in {set}. The figure is for what is
+        worn. The tag says when other gear does better.'
+      lairs: '{count} of {total} lairs, in the order chosen under Filters, for {name} in {set}. The
+        figure is for what is worn. The tag says when other gear does better.'
+    empty:
+      loops: 'No loop pays for this character with these filters. Try Lairs, or turn off the filter
+        that hides spots that pay nothing.'
+      lairs: 'No lair is left by these filters.'
+    status:
+      loading: "Reading the realm's monsters, items and lairs…"
+      noData: "This character's realm has no world database to plan over."
+      noSheet: "This character's sheet has not been read yet. Type stat and i in the game, or rate a
+        saved character."
+      blank: 'This character is a blank sheet, so nothing is rated for it. Paste stat and i from the
+        game, or fill it in under Edit.'
+      planning: 'The loops are still being walked out, which takes about 15 seconds the first time.
+        Lairs are listed until they are.'
+      pricing: 'Rating every lair for {name}…'
+      pricingFailed: 'The rating did not finish. It is asked for again shortly.'
+      saveRefused: 'The saved characters could not be written. The console says why.'
+    rated:
+      label: 'Rated for'
+      self: '{name}, this character'
+      others: 'Another character'
+      saved: '{name}, level {level}'
+      blank: '{name}, blank sheet'
+      add: 'Add a character…'
+      chip: '{who} · sheet and gear'
+      chipUnread: 'Sheet not read yet · sheet and gear'
+      other: 'Rated for {name}. The character on this tab is {self}, so Start and Walk are off.'
+      back: 'Back to {self}'
+    filters:
+      label: 'Filters'
+      min: 'At least'
+      minUnit: 'k an hour'
+      maxRest: 'Resting at most'
+      maxLoss: 'Losing at most, of hits a lair'
+      hideGated: 'Hide spots behind a level gate'
+      hideUnsafe: 'Hide spots that pay nothing'
+      sort: 'Sort lairs by'
+    sort:
+      active: 'exp an hour'
+      best: "the best set's exp an hour"
+      exp: 'exp a kill'
+      out: 'damage dealt'
+      in: 'least damage taken'
+      rtk: 'fewest rounds to kill'
+      lairs: 'most lair rooms'
+      rest: 'least resting'
+      name: 'name'
+    row:
+      loopSub: '{steps} steps, {rooms} lair rooms'
+      loopSubLap: '{steps} steps, {rooms} lair rooms, a lap of {minutes} min'
+      lairSub: '{mobs}. From {first}, rooms: {rooms}'
+      byLair: 'By lair: {ways}'
+      byLairMore: 'By lair: {ways}; and {count} more'
+      loopGated: 'Part of it is behind a level gate.'
+      walksThrough: 'It walks through {lair}: {reason}.'
+      noWayIn: 'No way in was found.'
+      opensAt: 'Opens at level {level}.'
+      asWorn: 'As worn: {reason}.'
+    tag:
+      checking: 'Checking gear…'
+      enough: 'What you wear is enough'
+      needs:
+        one: 'Needs 1 gear change for {exp}'
+        many: 'Needs {count} gear changes for {exp}'
+      pays:
+        one: 'Pays {exp} with 1 gear change'
+        many: 'Pays {exp} with {count} gear changes'
+    gate:
+      unknown: 'Which lairs are behind a level gate is not known until the client knows the room
+        this character is in.'
+      noWay: 'Lairs with no way in that the world database shows: {count}.'
+      next: '{count} lairs cannot be walked to now. The next {opening} open at level {level}:
+        {names}.'
+    time:
+      seconds: '{count} s'
+      minutes: '{count} min'
+    refill:
+      each: 'each back in {time}'
+      mixed: 'back in {parts}'
+      part: '{time} for {rooms}'
+    every:
+      never: 'never in the simulated fights'
+      minutes: 'once every {count} min'
+      hours: 'once every {count} h'
+      over: 'less than once in 500 hours'
+    method:
+      attack: 'attack'
+      bash: 'bash'
+      smash: 'smash'
+      punch: 'punch'
+      kick: 'kick'
+      jumpkick: 'jumpkick'
+    attack:
+      with: 'Attack with {method}'
+      cast: 'Cast {spell}'
+      backstabThen: 'Backstab, then {method}'
+      dragging: '{attack}, dragging {rooms} rooms together'
+      wholeRoom: '{attack} (whole room)'
+      party: 'A party of {count}'
+    reason:
+      deadly: 'it kills too often'
+      dies: 'dies {often}'
+      diesWalkIn: 'dies {often} ({name} walks in)'
+      immune: 'cannot hurt it'
+      noDamage: 'does no damage to it'
+      tooDangerous: 'it kills you first'
+      outOfMana: 'not enough mana for one lair'
+      noExp: 'no exp'
+    slot:
+      head: 'Head'
+      ears: 'Ears'
+      eyes: 'Eyes'
+      face: 'Face'
+      neck: 'Neck'
+      back: 'Back'
+      torso: 'Torso'
+      arms: 'Arms'
+      wrist: 'Wrist'
+      hands: 'Hands'
+      finger: 'Finger'
+      waist: 'Waist'
+      legs: 'Legs'
+      feet: 'Feet'
+      worn: 'Worn'
+      offhand: 'Off-Hand'
+      weapon: 'Weapon'
+    item:
+      swing: '{min}-{max} damage, speed {speed}'
+      twoHanded: 'two-handed'
+      oneHanded: 'one-handed'
+      armour: 'AC {ac}/{dr}'
+      accuracy: 'accuracy {value}'
+      weight: 'weighs {weight}'
+      limit: 'limit {count}'
+    actions:
+      startLoop: 'Start this loop'
+      startItsLoop: 'Start its loop'
+      offOther: 'Off while another character is rated. Go back to {self} to act.'
+      offPinned: "Off on a pinned card. Show this character's tab to act."
+    hour:
+      label: 'Where the hour goes'
+      fight: 'Fighting'
+      walk: 'Walking'
+      rest: 'Resting for hits'
+      mana: 'Waiting for mana'
+      wait: 'Waiting for regen'
+    detail:
+      ariaLabel: 'Selected spot: {name}'
+      loop: 'Loop'
+      lair: 'Lair'
+      none: 'Choose a spot on the Hunting card to see what it pays and the gear it needs.'
+      loopWhere: '{steps} steps, {rooms} lair rooms.'
+      lairWhere: 'Rooms: {rooms}, the first {first}, {refill}.'
+      asWorn: 'Exp an hour as worn'
+      withGear: 'With the gear it needs'
+      tryingGear: 'trying gear'
+      noBetterGear: 'no better gear found'
+      withChanges:
+        one: 'with 1 change'
+        many: 'with {count} changes'
+      dying: 'Dying'
+      noDeaths: 'none'
+      noDeathsHint: 'in the simulated fights'
+      loopIdle: 'Nothing on this loop pays as worn.'
+      loopBlocked: 'As worn this loop is not safe to walk. It goes through {lair}, and there {name}:
+        {reason}.'
+      cost: 'Loses {loss} of hits a lair and rests {rest} of the hour. The worst round is {worst} of
+        {hits} hits.'
+      needsAll: 'This rate needs all {rooms} rooms. A lap of them takes {minutes} min.'
+      needsAllWaits: 'This rate needs all {rooms} rooms. A lap of them takes {minutes} min, and
+        {waits} of the hour is spent waiting for them to regen.'
+      needsSome: 'This rate needs {rooms} of the {of} rooms in the lap. Those take {minutes} min,
+        and each is back by then.'
+      lairsWalked: 'Lairs it walks'
+      lairRooms: '{rooms} of the lair rooms on the loop'
+      lairAlone: '{rooms} of the lair rooms on the loop, {exp} an hour on its own'
+      lairStops: '{rooms} of the lair rooms on the loop, {reason}'
+      attackAgainst: '{attack} against {mobs}.'
+      loopsOver: 'Loops that walk it'
+      loopsPlanning: 'The loops are still being walked out.'
+      noLoop: 'No loop on the shelf walks these rooms. Walk there, or create a loop over them.'
+      loopWalks: 'walks {rooms} of its {of} rooms in {steps} steps'
+      loopPays: 'The whole loop pays {exp} an hour as worn.'
+      rooms: 'Rooms: {rooms}'
+    needs:
+      headingLoop: 'Gear this loop needs'
+      headingLair: 'Gear this lair needs'
+      checking: 'Trying gear here…'
+      failed: 'The gear search did not finish.'
+      further: 'Still searching from other starting gear…'
+      nothing: 'Nothing. What {name} wears in {set} gives the best figure found here.'
+      hopeless: 'No gear {name} can wear makes this pay.'
+      nothingWorn: 'Nothing is worn there now'
+      takeOff: 'Take off {item}'
+      leaveEmpty: 'Leave it empty'
+      wear: 'Wear'
+      worth: 'Worth {exp} an hour here.'
+      worthPair: 'Worth {exp} an hour here, with the next change.'
+      threshold: 'A change worth under a fiftieth of the figure is left out.'
+      without: 'Without them it pays {exp} an hour.'
+      withoutNothing: 'Without them it does not pay: {reason}.'
+      keep: 'Wear this set'
+    sets:
+      bestAt: 'Best at {spot}'
+      with: 'With {item}'
+      copy: 'Copy of what is worn'
+    fight:
+      heading: 'The fights'
+      caption: 'The monsters at {lair}, with what each does and takes'
+      empty: 'This lair lists no monster.'
+      lairsAnHour: 'Lairs an hour'
+      lairsOfSupply: '{lairs} of the {supply} that regen'
+      roundsToKill: 'Rounds to kill one'
+      roundsValue: '{rounds}, at {dealt} a round against {hits} hits'
+      takenARound: 'Damage taken a round'
+      takenValue: '{taken} from each monster still standing'
+      hitsLost: 'Hits lost a lair'
+      hitsLostRest: '{lost} of {hits}, then {seconds} s of rest'
+      hitsLostNoRest: '{lost} of {hits}, with no rest needed'
+      worstRound: 'Worst round seen'
+      worstValue: '{worst}, which is {share} of hits, with every monster landing its worst'
+      dyingValue: '{often}. Going in at {hits} hits, {share}% of these rooms kill.'
+      walkIn: 'Walking in from {from}: {names}.'
+      wouldPay: 'It is left out. It would pay {exp} an hour.'
+      partyLabel: 'Party'
+      partyPace: "{names}. {slowest} sets the pace, and exp is each member's share."
+      dragging: 'Dragging'
+      draggingValue: '{mobs} monsters over {rooms} lair rooms. Each follows {follow} of the time a
+        room, and about {lost} hits are lost on the way.'
+      manaSpent: 'Mana spent a lair'
+      manaWait: '{mana}, then {seconds} s waiting for it'
+      manaBack: '{mana}, which comes back on the way'
+      columns:
+        monster: 'Monster'
+        exp: 'Exp'
+        hits: 'Hits'
+        armour: 'AC/DR'
+        land: 'To land'
+        dealt: 'Dealt'
+        rounds: 'Rounds'
+        taken: 'Taken'
+      flag:
+        evil: 'evil'
+        undead: 'undead'
+        needsMagic: 'needs magic {level}'
+        spellImmune: 'immune to spells cast at level {level} or under'
+        antiMagic: 'anti-magic'
+        limit: 'limit {count}, {share}% of spawns'
+      immune: 'immune'
+      party: 'party'
+      everyMember: 'every member'
+      cast: 'cast {chance}%'
+      castResisted: 'cast {chance}%, resisted {resist}%'
+      casts: '{casts} × {each}, {mana} mana'
+      swing: '{method} {chance}%'
+      blows: '{swings} × {each}'
+      blowsCrit: '{swings} × {each}, {crit}% crit {critHit}'
+      withBackstab: '{blows}, backstab {backstab}'
+      dodge: '{armour} d{dodge}'
+      magicRes: '{armour}, MR {mr}'
+      takenSpell: '{taken} ({spell} spell)'
+    swaps:
+      heading: 'One-slot swaps'
+      caption: 'What changing one slot is worth at {lair}'
+      pending: 'Trying each slot at {lair}…'
+      failed: 'The swaps did not finish.'
+      empty: 'No slot has anything else to try.'
+      note: 'Exp an hour gained or lost at {lair} by changing one slot of {set}. Choosing a name
+        puts the item on.'
+      slot: 'Slot'
+      worn: 'Worn'
+      nothing: 'nothing'
+      best: 'Best swap'
+      second: 'Second'
+      third: 'Third'
+      noChange: 'no change'
+    sheet:
+      ariaLabel: 'Sheet and gear: {name}'
+      fromGame: 'Read from the game: the sheet from stat, the gear from the inventory.'
+      fromSaved: 'Not on this tab. The sheet and gear are what was pasted or edited here.'
+      unread: 'The sheet has not been read yet. Type stat and i in the game.'
+      noInventory: 'The inventory has not been read, so nothing is worn here. Type i in the game.'
+      noAttack: 'st a for a monster has not been read, so accuracy, crits and the swing are worked
+        out from the gear.'
+      missing: 'Worn, and not in the world database: {names}.'
+      smash: 'Knows smash'
+      edit: 'Edit'
+      gear: 'Gear'
+      set: 'Set'
+      nothingWorn: 'Nothing is worn in this set.'
+      changeGear: 'Change gear and compare sets'
+      stamp: 'The world database holds {lairs} lairs, {monsters} monsters and {items} weapons and
+        worn items.'
+    search:
+      start: 'Find the best gear and lair'
+      stop: 'Stop the search'
+      starting: 'Searching {of} lairs…'
+      running: 'Searched {done} of {of} lairs, the last {lair}…'
+      found: 'Searched {pool} lairs this character can walk to. Best found: {best}. The best two are
+        kept as gear sets.'
+      nothing: 'No lair pays with any gear this character can wear.'
+      failed: 'The search did not finish.'
+      stopped: 'The search was stopped.'
+    paste:
+      title: 'Paste from the game'
+      placeholder: 'Paste the output of stat and i here, and of st a for a monster if you have it.
+        stat gives level, stats, hits, mana and AC. i gives what is worn and the weight. st a gives
+        accuracy, crits and the swing as the realm works them out.'
+      read: 'Read the paste'
+      nothing: 'Nothing was recognised. Paste the output of stat and i.'
+      readBack: 'Read {found}.'
+      replaces: "A paste replaces this character's sheet and the open gear set. No other character
+        is changed."
+      found:
+        level: 'level {level}'
+        worn: '{count} worn items'
+        stats: 'the six stats'
+        weight: 'weight {current}/{max}'
+        hits: 'hits {max}'
+        armour: 'AC {ac}/{dr}'
+        magicRes: 'magic res {value}'
+        mana: 'mana {max}'
+        spellcasting: 'spellcasting {value}'
+        attack: 'the attack row: accuracy {accuracy}, swing {min}-{max}, crits {crits}'
+        martial: '{attack} {min}-{max}, accuracy {accuracy}'
+        prev: 'prot. from evil {value}'
+    gear:
+      title: 'Gear sets'
+      intro: 'Up to six sets are kept side by side. Every weapon and worn item this class, race,
+        level and alignment can use is on offer unless it is left out.'
+      copy: 'Copy this set'
+      setName: 'Set {n}'
+      setsFull: 'Six sets are kept. Delete one to copy another.'
+      gamesSet: 'This set is what the game says the character wears, so it is not changed here. Copy
+        it to try other gear.'
+      name: 'Name'
+      delete: 'Delete this set'
+      caption: 'What is worn in {set}, slot by slot'
+      item: 'Item'
+      gives: 'What it gives'
+      nothing: 'Nothing'
+      twoHandedHeld: 'A two-handed weapon is held'
+      cantGet: "Can't get it"
+      cantGetHint: 'Takes the item off and leaves it out of every gear search.'
+      leftOut: 'Left out of every search'
+      leftOutNone: 'Nothing is left out.'
+      allowAgain: 'Allow this item again'
+      leftOutChip: '{item} ×'
+      itemNumber: 'item #{n}'
+      noLimited: 'Also leave out items the realm limits in number'
+    compare:
+      caption: 'The gear sets compared, figure by figure'
+      expAt: 'Exp an hour at {spot}'
+      armour: 'Armour class'
+      armourEvil: 'AC against evil monsters'
+      accuracy: 'Accuracy'
+      crits: 'Crits before quick and deadly'
+      swing: 'Swing'
+      swings: 'Swings a round'
+      swingsValue: '{swings} at {crit}% crit'
+      none: 'none'
+      best: 'Best damage a round'
+      spellcasting: 'Spellcasting'
+      mana: 'Mana'
+      manaBack: 'Mana a tick, and resting'
+      meditates: '{tick} / meditates'
+      spellDamage: 'Spell damage'
+      stealth: 'Stealth'
+      dodge: 'Dodge'
+      magicRes: 'Magic resistance'
+      hits: 'Hits'
+      hitsBack: 'Hits a rest tick'
+      healing: 'Healing a round'
+      healingMana: '{heal} for {mana} mana'
+      weight: 'Weight'
+      walk: 'Seconds a room'
+      hitMagic: 'Hits magic level'
+      negated: 'Spells negated'
+    edit:
+      title: 'Edit {name}'
+      name: 'Name'
+      delete: 'Delete this character'
+      deleteAsk: 'Delete {name} and all of its gear sets?'
+      deleteYes: 'Delete'
+      deleteNo: 'Keep'
+      sheet: 'Sheet'
+      selfSheet: "This character's sheet is read from the game, so only how it fights is set here."
+      level: 'Level'
+      stat:
+        str: 'Strength'
+        agi: 'Agility'
+        int: 'Intellect'
+        wil: 'Willpower'
+        hea: 'Health'
+        chm: 'Charm'
+      hits: 'Hits without gear'
+      carried: 'Weight carried'
+      class: 'Class'
+      race: 'Race'
+      align: 'Alignment'
+      alignGood: 'Good'
+      alignNeutral: 'Neutral'
+      alignEvil: 'Evil'
+      fights: 'How it fights'
+      attackWith: 'Attack with'
+      attackAuto: 'Whatever pays most at each lair'
+      attackWeapon: 'Weapon only'
+      attackSpells: 'Spells only'
+      healWith: 'Heal in fights with'
+      healNone: 'No spell'
+      healSpell: '{spell} ({mana} mana)'
+      healWhen: 'Cast it'
+      healNeeded: 'As needed, never resting for hits'
+      healEveryMode: 'Every so many rounds'
+      healEvery: 'Rounds between casts'
+      heal: 'Other healing a round'
+      restFrom: 'Rest below (% hits)'
+      restTo: 'Rest until (% hits)'
+      fleeAt: 'Run below (% hits)'
+      fleeHint: 'Under this the character stops attacking and walks out, and each monster follows
+        with its own chance. 0 is never.'
+      deathHours: 'Hours between deaths'
+      deathHint: 'A lair that kills more often than once in this many hours pays nothing and is left
+        out of every search.'
+      mpRest: 'Mana a tick, resting'
+      meditate: 'Meditates for mana'
+      drag: 'Drags monsters together for a room spell'
+      dragMax: 'Most monsters dragged'
+      backstab: 'Opens each fight with a backstab'
+      buffs: 'Spells kept up'
+      buffsCast: 'This character pays their mana'
+      huntsWith: 'Hunts with'
+      backRank: 'Back rank in a party'
+      seenDmg: 'Damage a round seen'
+      seenBackstab: 'Backstab seen'
+      fromGear: 'from gear'
+      adjHeading: 'Past what the gear explains'
+      adjNote: 'Added on top of what class, race and worn items give. A pasted sheet fills these so
+        the figures match the game with the pasted gear on.'
+      adj:
+        ac: 'AC'
+        dr: 'DR'
+        accy: 'Accuracy'
+        crit: 'Crits'
+        dodge: 'Dodge'
+        maxDmg: 'Max damage'
+        minDmg: 'Min damage'
+        prev: 'Prot. from evil'
+        mr: 'Magic res'
+        encMax: 'Max weight'
+        hp: 'Hits'
+        hpRegenPct: 'HP regen %'
+        maxMana: 'Max mana'
+        sc: 'Spellcasting'
+        mpRegen: 'Mana a tick'
+        spellDmg: 'Spell damage %'
+        stealth: 'Stealth'
+    notes:
+      open: 'How the numbers are made'
+      title: 'How the numbers are made, and where they can be wrong'
+      priced:
+        heading: 'What is priced'
+        blows: "A weapon's blows follow MMUD Explorer's attack formula by the realm's own rules:
+          attack, bash, smash, punch, kick, jumpkick and the opening backstab, with energy and
+          swings, quick and deadly, crits, and the chance to land against AC, dodge and DR."
+        spells: "A spell is rolled at the caster's level up to the spell's cap, with spellcasting
+          against the spell's difficulty, the spell damage bonus, and the monster's magic resistance
+          and immunities. Only spells the class can learn at its level are tried."
+        taken: "Damage taken is each monster's attacks played out round by round against this
+          sheet's AC, DR, dodge, magic resistance and resistances."
+        hour: 'Exp an hour counts the rounds to clear a lair, the hits and mana spent, the rest back
+          to the rest settings, the walk between lairs, and no more lairs an hour than regen.'
+        method: 'At each lair every way the character can attack is priced, and the one that pays
+          most is kept unless one is chosen under Edit.'
+        loops: 'A loop is its steps and the lairs on it, each fought as that lair is priced. A room
+          is full or empty when the lap reaches it, by its own regen time. One lair on a loop that
+          cannot be fought stops the whole loop.'
+        dying: 'Every fight is played out from the fewest hits the rest setting lets it start with,
+          and the share that end at no hits is the chance of dying. A lair that kills more often
+          than the limit under Edit pays nothing.'
+        party: "In a party the members' damage is added up, a monster's blows are shared across the
+          front rank, the slowest member sets the pace, and exp is split evenly."
+      checked:
+        heading: 'What it was checked against'
+        monsters: "The monster simulator was run against every lair monster that does damage and
+          compared with the world database's own average: 1,032 of 1,050 are within 5%."
+        sheet: "With the accuracy, crits and swing from one st a sheet, attack came out 4% under and
+          bash 7% over the realm's own printed damage a round. Swings a round, the bash range and
+          the regen ticks matched exactly."
+        measured: 'Three hunts were timed against the figures: 3.07M an hour priced where 3.0 to
+          3.1M was measured, 664k priced where 700k was reported, and 175k priced where 150k was
+          logged.'
+        error: "MMUD Explorer's author measured its exp model at about 12% average error against 18
+          timed hunts. Read exp an hour as that exact at best."
+      wrong:
+        heading: 'What is left out'
+        way: 'Quests, keys, items and tolls on the way to a lair. Level, class and race limits on
+          exits are checked, and a lair behind one is marked.'
+        walkIn: 'How often a monster walks in from the lair next door is one figure from one log,
+          used everywhere. Read the dying figure as an order of size.'
+        drag: 'Dragging monsters together has no logged pull to compare with, and monsters that
+          wander onto a loop from elsewhere are not counted.'
+        mates: 'A party member whose gear is not known fights with the damage a round entered for
+          it, the same against every monster.'
+        items: 'Whether an item can be had. Every item in the realm is on offer until it is left
+          out.'
+        search: 'The gear search changes one slot at a time from four starting points. It finds a
+          strong set, and a better one may exist.'
+        self: 'For the character on the tab, what st a prints is known only after st a has been
+          typed for a monster. Until then accuracy and crits are worked out from the gear.'
   gear:
     title: Gear
     loading: Looking through every item for each slot…
@@ -6737,7 +7140,6 @@ session:
     socketError: 'Connection error: {message}'
   hunt:
     noRealmData: This realm has no world data loaded, so there is no way to say where to hunt.
-    noSession: No character is loaded for that session.
     unknownRoom: The client does not know where this character is yet; move or look first.
     better: Within {steps} steps, {mobs} at {room} should pay about {rate}/hr.
   loop:

@@ -177,8 +177,13 @@ const api: WireApi = {
   slotGear: (session, slot) => ipcRenderer.invoke(Invoke.slotGear, session, slot),
   chosenWords: (session) => ipcRenderer.invoke(Invoke.chosenWords, session),
   blessingChoice: (session) => ipcRenderer.invoke(Invoke.blessingChoice, session),
-  huntingGrounds: (session, measure, held) =>
-    ipcRenderer.invoke(Invoke.huntingGrounds, session, measure, held),
+  huntRealm: (session) => ipcRenderer.invoke(Invoke.huntRealm, session),
+  huntEvaluate: (session, ask) => ipcRenderer.invoke(Invoke.huntEvaluate, session, ask),
+  huntSwaps: (session, ask) => ipcRenderer.invoke(Invoke.huntSwaps, session, ask),
+  huntSearch: (session, ask) => ipcRenderer.invoke(Invoke.huntSearch, session, ask),
+  huntScore: (session, ask) => ipcRenderer.invoke(Invoke.huntScore, session, ask),
+  huntSearchAll: (session, ask) => ipcRenderer.invoke(Invoke.huntSearchAll, session, ask),
+  huntSave: (session, saved) => ipcRenderer.invoke(Invoke.huntSave, session, saved),
   trainers: (session) => ipcRenderer.invoke(Invoke.trainers, session),
   banks: (session) => ipcRenderer.invoke(Invoke.banks, session),
   supplyCounters: (session) => ipcRenderer.invoke(Invoke.supplyCounters, session),
@@ -232,6 +237,7 @@ const api: WireApi = {
   onQuestRun: (handler) => subscribe(Push.questRun, handler),
   onGearTrip: (handler) => subscribe(Push.gearTrip, handler),
   onSellRun: (handler) => subscribe(Push.sellRun, handler),
+  onHuntSearch: (handler) => subscribe(Push.huntSearch, handler),
   onConfig: (handler) => subscribe(Push.config, handler),
   onInternal: (handler) => subscribe(Push.internal, handler)
 };

@@ -3066,9 +3066,9 @@ export class SessionManager {
     return this.errands;
   }
 
-  /** The Hunting card's answer, `held` the key of the survey it holds. See `Errands.huntingAnswer`. */
-  huntingAnswer(held: string | null, measure: string | null): ReturnType<Errands['huntingAnswer']> {
-    return this.errands.huntingAnswer(held, measure);
+  /** Where the character can walk as it stands, and what decides it, for the hunting planner (`HuntPlans`). */
+  get reach(): Pick<Errands, 'reachNow' | 'reachKey' | 'travellerNow'> {
+    return this.errands;
   }
 
   /** The press on the plan the panel is showing. See `Travel.walkPlan`. */
@@ -3114,9 +3114,8 @@ export class SessionManager {
   }
 
   /**
-   * The character to the window, per change and never coalesced, with the
-   * room's verdict and asks beside it (`Publisher.character`), and the reset
-   * watch last.
+   * The character to the window, per change and never coalesced, with the room's
+   * verdict and asks beside it (`Publisher.character`), and the reset watch last.
    */
   private publishCharacter(): void {
     this.odds.refresh(this.tracker.current);
@@ -3127,13 +3126,9 @@ export class SessionManager {
   }
 
   /**
-   * Throws away what this client kept about the character that was here before.
-   *
-   * The player's call and only ever the player's — see `ResetWatch`. What
-   * goes is what is *about a character*: the vault, the loadout, the spellbook,
-   * the measured spell durations, the quest counters and the identity itself.
-   * What stays is what is about the **realm** — the map this character walked,
-   * the shops, the other players — because none of that stopped being true.
+   * Throws away what this client kept about the character that was here before, on the player's
+   * call only (`ResetWatch`): the vault, the loadout, the spellbook, the measured spell durations,
+   * the quest counters and the identity. What is about the realm (map, shops, players) stays.
    */
   forgetCharacter(): boolean {
     if (!this.belongings.forget()) return false;

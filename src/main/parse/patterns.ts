@@ -20,7 +20,7 @@ import type { BlockType } from '../../shared/blocks';
 import { ROOM_LIGHTS, type Afflictions } from '../../shared/character';
 import { DIRECTION_NAME } from '../../shared/world';
 import { escapeRegExp } from '../../shared/regex';
-import { STATED_ATTACK_ROWS } from '../../shared/stated';
+import { STATED_ROW_TITLES } from '../../shared/stated';
 import { TITLES_WITH_OF } from '../../shared/titles';
 import { FOUND_HIDING } from '../../shared/players';
 
@@ -60,6 +60,14 @@ export interface Rule {
    */
   expectColour?: number[];
 }
+
+/**
+ * The opening of a status line, which ends a batch and is never folded into
+ * one. Case-insensitive throughout: the batch terminator already accepted
+ * `[hp=` and the two fold guards did not, and one constant cannot disagree
+ * with itself. The `stat all` rule reads it as the end of its attack table.
+ */
+export const STATUS_LINE_START = /^\[(?:HP|H)=/i;
 
 /**
  * The in-game status line, and the single most important pattern here.
@@ -243,7 +251,7 @@ const COMPASS = Object.values(DIRECTION_NAME)
 const ANY_WAY = Object.values(DIRECTION_NAME).join('|');
 
 /** The attack titles `stat all` prints a row under, off the one table that reads them. */
-const STATED_ATTACK_TITLES = Object.keys(STATED_ATTACK_ROWS).join('|');
+const STATED_ATTACK_TITLES = Object.keys(STATED_ROW_TITLES).join('|');
 
 /**
  * An item's name in a sentence about it. The names come from the world
@@ -3418,11 +3426,21 @@ export const BATCH_RULES: BatchRule[] = [
      * The header is not `st`'s (`Lives/CP:`), and a sheet glued behind a
      * prompt is found on the tail as every batch is. Only the figures
      * something reads are qualified (`src/shared/stated.ts`): both
-     * regeneration lines with `AC vs Evil` and `vs Good`, the two headings
-     * and each attack's row (`STATED_ATTACK_ROWS`), whose `QnD(Total)` and
-     * `(+xtra)` columns are optional, as the server blanks them; both
-     * bracketed totals are read.
-     * `Backstab` is printed and not read.
+     * regeneration lines with `AC vs Evil`, `vs Good` and `Dodge:`, `Prev:`,
+     * the two headings and each attack's row (`STATED_ROW_TITLES`), whose
+     * `QnD(Total)` and `(+xtra)` columns are optional, as the server blanks
+     * them; both figures of `QnD(Total)` and the `(+xtra)` total are read.
+     * Each of these lines is on the orohost probe's sheet
+     * (`docs/game-behaviour.md`) and Festus's Paradigm sheets alike.
+     *
+     * Which rows were printed is read apart from their figures, by the title
+     * followed by a figure, and the prompt is read as the table's end
+     * (`ended`): the server prints a row only for an attack the character has,
+     * so a table read to its end says which it lacks. No capture holds a
+     * `Backstab` row; its title is in the table because `WriteCombatBeforeDefenses`
+     * writes it with the others (`docs/greatermud/player-and-world.md`), and
+     * only its printing is read, so a shape that differs in the columns still
+     * counts as printed.
      * `maxLines` is a backstop above the longest shape: nine rows, two
      * headings, seven attacks, a blank and a spell table as long as the last
      * fight's casts; the prompt ends it long before.
@@ -3434,12 +3452,15 @@ export const BATCH_RULES: BatchRule[] = [
     qualifiers: [
       /^HP Regen:\s+(?<healthRegen>-?\d+)\/(?<restingRegen>-?\d+)\s+AC vs Evil:\s+(?<versusEvil>-?\d+)/,
       /^MA Regen:\s+(?<baseManaRegen>-?\d+)\/(?<manaRegen>-?\d+)\s+Shadow:/,
-      /^\s+vs Good:\s+(?<versusGood>-?\d+)\s+Dodge:/,
+      /^Max Mana:\s+-?\d+\s+Prev:\s+(?<protectionFromEvil>-?\d+)\s+Stone Resist:/,
+      /^\s+vs Good:\s+(?<versusGood>-?\d+)(?:\s+Dodge:\s+(?<dodge>-?\d+))?/,
       /^(?<section>Attacks)(?: against <(?<against>.+)>)?:\s*$/,
       new RegExp(
-        `^(?<attack>${STATED_ATTACK_TITLES})\\s+(?<swings>\\d+(?:\\.\\d+)?)\\s+(?<accuracy>-?\\d+)\\s+(?<min>-?\\d+)\\s+(?<max>-?\\d+)\\s+(?:-?\\d+\\((?<crits>-?\\d+)\\)\\s+)?(?<perRound>-?\\d+)(?:\\((?<withExtra>-?\\d+)\\))?\\s*$`
+        `^(?<attack>${STATED_ATTACK_TITLES})\\s+(?<swings>\\d+(?:\\.\\d+)?)\\s+(?<accuracy>-?\\d+)\\s+(?<min>-?\\d+)\\s+(?<max>-?\\d+)\\s+(?:(?<quickCrits>-?\\d+)\\((?<crits>-?\\d+)\\)\\s+)?(?<perRound>-?\\d+)(?:\\((?<withExtra>-?\\d+)\\))?\\s*$`
       ),
-      /^(?<section>Spells)(?: against <.+>)?:\s*$/
+      new RegExp(`^(?<printed>${STATED_ATTACK_TITLES})\\s+-?\\d`),
+      /^(?<section>Spells)(?: against <.+>)?:\s*$/,
+      new RegExp(`(?<ended>${STATUS_LINE_START.source})`, STATUS_LINE_START.flags)
     ]
   },
   {

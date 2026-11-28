@@ -21,7 +21,8 @@ import { ZERO_METER, type Pressure, type StreamMeter } from './useStreamPressure
 import type { PinnedToolbar } from './useToolbarPins';
 import { refusalSayer } from '../lib/heldNotices';
 import { t } from '../lib/i18n';
-import type { LoopDestination } from '../lib/loops';
+import type { HuntPanelSlot } from '../lib/huntPanels';
+import type { HuntApi } from '../lib/huntPlanStore';
 import { keptCellsLoader } from '../lib/mapCells';
 import type { NameIndex } from '../lib/names';
 import type { PopoverAnchor } from '../lib/popover';
@@ -39,11 +40,9 @@ import { stockCeiling, supplyFor, withSupply } from '@shared/supplies';
 import type { Find } from '@shared/finds';
 import type { GearPick } from '@shared/gearTrip';
 import type { SellDesk } from '../lib/sellWords';
-import type { HuntingRoom } from '@shared/hunting';
 import type { RoomArtApi } from './useRoomArt';
 import type { SharedControlApi } from './useShares';
 import type { IpcApi, SessionId, SessionSummary } from '@shared/ipc';
-import type { Loop } from '@shared/loops';
 import type { MapLoader } from '@shared/map';
 import type { Discovery } from '@shared/memory';
 import { movementOf } from '@shared/movement';
@@ -145,8 +144,10 @@ export interface CardContext {
   /** Run that plan (todo 102), and stop it. Addressed like the plan. */
   runPlan(block: number, marked: number | null): ReturnType<IpcApi['questRun']>;
   stopRun(): void;
-  /** Where to hunt from where this character stands — addressed, like the book. */
-  loadHunting(measure: string | null, held: string | null): ReturnType<IpcApi['huntingGrounds']>;
+  /** The hunting planner's asks, as the bridge itself: the card's store addresses them. */
+  huntApi: HuntApi;
+  /** Which of the Hunting card's panels is open, and the opener. */
+  huntPanel: HuntPanelSlot;
   /** The Gear card's slots, its trip planned, walked or run, and stopped — addressed, like the book. */
   loadGear(): ReturnType<IpcApi['gearChoices']>;
   loadBlessItems(): ReturnType<IpcApi['gearBlessItems']>;
@@ -155,15 +156,8 @@ export interface CardContext {
   stopGear(): void;
   /** The Inventory card's Sell face: its rows, the plan, the run and its stop, addressed like the Gear card's. */
   sell: SellDesk;
-  /**
-   * Walks a loop the Hunting card built, filed nowhere or under this
-   * character — the builder's own save, offered for the *shown* character
-   * only, since a lap started on a pinned float's character is a character
-   * walked away while somebody watches another.
-   */
-  runHunt: ((loop: Loop, destination: LoopDestination) => void) | null;
-  /** Opens the builder on a loop the Hunting card drew, named; the shown character's only. */
-  createHunt: ((rooms: HuntingRoom[], name: string) => void) | null;
+  /** Opens the builder on the rooms of a lair the Hunting card has open, named; the shown character's only. */
+  createHunt: ((rooms: readonly RoomId[], name: string) => void) | null;
   /**
    * When the configuration last reloaded, so the book is asked for again.
    *
@@ -263,7 +257,6 @@ export interface AddressedActions {
   loadReach: LoadQuestReach;
   runPlan(block: number, marked: number | null): ReturnType<IpcApi['questRun']>;
   stopRun(): void;
-  loadHunting(measure: string | null, held: string | null): ReturnType<IpcApi['huntingGrounds']>;
   loadGear(): ReturnType<IpcApi['gearChoices']>;
   loadBlessItems(): ReturnType<IpcApi['gearBlessItems']>;
   planGear(picks: GearPick[]): ReturnType<IpcApi['gearPlan']>;
@@ -317,7 +310,7 @@ export type CardApi = Pick<
   | 'questReach'
   | 'questRun'
   | 'questStop'
-  | 'huntingGrounds'
+  | keyof HuntApi
   | 'gearChoices'
   | 'gearBlessItems'
   | 'gearPlan'
@@ -365,6 +358,7 @@ export interface CardContextInputs
       | 'stopMoving'
       | 'startLoop'
       | 'reverseLoop'
+      | 'huntPanel'
     >,
     Shown<
       | 'inspect'
@@ -373,7 +367,6 @@ export interface CardContextInputs
       | 'acquireItem'
       | 'peekRoom'
       | 'endPeek'
-      | 'runHunt'
       | 'createHunt'
       | 'builder'
       | 'openBuilder'
@@ -447,7 +440,7 @@ export function useCardContext({
   peekRoom,
   endPeek,
   goToRoom,
-  runHunt,
+  huntPanel,
   createHunt,
   builder,
   openBuilder,
@@ -520,7 +513,6 @@ export function useCardContext({
         loadReach: (marks) => api.questReach(sid, marks),
         runPlan: (block, marked) => api.questRun(sid, block, marked),
         stopRun: () => void api.questStop(sid),
-        loadHunting: (measure, held) => api.huntingGrounds(sid, measure, held),
         loadGear: () => api.gearChoices(sid),
         loadBlessItems: () => api.gearBlessItems(sid),
         planGear: (picks) => api.gearPlan(sid, picks),
@@ -716,14 +708,14 @@ export function useCardContext({
         loadReach: bound.loadReach,
         runPlan: bound.runPlan,
         stopRun: bound.stopRun,
-        loadHunting: bound.loadHunting,
+        huntApi: api,
+        huntPanel,
         loadGear: bound.loadGear,
         loadBlessItems: bound.loadBlessItems,
         planGear: bound.planGear,
         goGear: bound.goGear,
         stopGear: bound.stopGear,
         sell: bound.sell,
-        runHunt: shown ? runHunt : null,
         createHunt: shown ? createHunt : null,
         realmAt,
         builder: shown ? builder : null,
@@ -855,7 +847,7 @@ export function useCardContext({
       openAreaSearch,
       peekRoom,
       endPeek,
-      runHunt,
+      huntPanel,
       createHunt,
       stepBackIn
     ]

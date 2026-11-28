@@ -2,8 +2,20 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 
+import { indexHunt, type BuiltHunt } from './huntIndex';
 import type { RealmSource } from './RealmSource';
-import { BLANK_AS_NUMBER, abilityPairs, dropSlots, number, shopSlots, text } from './values';
+import {
+  ATTACK_SLOTS,
+  BLANK_AS_NUMBER,
+  MID_SPELL_SLOTS,
+  RESTRICTION_SLOTS,
+  abilityPairs,
+  dropSlots,
+  inGame,
+  number,
+  shopSlots,
+  text
+} from './values';
 import type { ArchiveIdentity, ShippedWorld } from '../../shared/worlds';
 import { itemsInScripts, leversAsked, leversInScript, parseRoomScript } from './roomScript';
 import { parseAction } from './instructions';
@@ -178,8 +190,9 @@ import { NO_PROTECTED_ROOMS, type ProtectedRooms } from './protectedRooms';
  * | 83 | **Paradigm's name for a room the server names another way.** MegaMUD's room list is tied to Paradigm's names (`resources/rooms/megamud.yaml`), and an entry is kept only where the realm's room at that address has that name, so on stock v1.11p the ten Main Road shops (`MRSS`, *Main Road Shop, Silver House*, at `Silver Road Shop 15/980`) were left out: the room prints `Shop Silver House Room`. The `paradigm` column of `blank-room-names.csv` names the 18 rows that differ, written as `pn` where the database's name is blank, read as `WorldRoom.paradigmName`, which `RoomNicknames` also fits against |
  * | 84 | **The spelling the server runs, typed first.** A block's lines were read in stored order, and the quest step, the item's source and the room's command each type the first phrase, so the Phoenix quest typed `get roots` in the Earthy Cave (9/500), which MajorMUD v1.11p reads as its own get command: no cave roots. `cut roots` on the same block 1446 hands them over (the user, live, 2026-11-27), and `TYPED_FIRST` (now `typedFirst.ts`) reads its line first |
  * | 85 | **The catacombs' fork, aimed.** The hidden exits the titanium fork opens list `use fork <direction>`, `use titanium fork <direction>` and `aim fork <direction>`, and MajorMUD v1.11p opens the way only for `aim fork` (the user, live, 2026-11-27), so the walk typed a phrase that did nothing. `TYPED_FIRST` (`typedFirst.ts`, now read by the exit column readers as well as `readLines`) puts `aim fork` first, over 158 such exits |
+ * | 86 | **The tables the hunting simulator reads.** The Hunting grounds card priced a lair from the stat sheet and the weapon, with no armour, no monster's energy or backstab defence and no spell's own roll, so it could not say what a change of gear is worth. The header's `hunt` (`huntIndex.ts`, `src/shared/huntData.ts`) carries MMUD Explorer's columns as they are stated, zeros included: classes, races, every wearable item, every monster a lair makes with its attack slots, the spells those and a character cast, and the `Lairs` groups split into the places they cover (rooms of one group more than 20 apart are two places) with the other places within 6 rooms. Absent for a database with no `Lairs` table |
  */
-export const REALM_FORMAT = 85;
+export const REALM_FORMAT = 86;
 
 /**
  * The slowest room-spell way the file keeps (format 77), in ticks expected:
@@ -282,6 +295,8 @@ export interface BuiltRealm {
     quests: Quest[];
     /** What the realm makes and how often its tables say (format 56). See `supplyIndex.ts`. */
     supply: BuiltSupply;
+    /** The hunting simulator's tables (format 86). Absent where the database has no `Lairs`. */
+    hunt?: BuiltHunt;
   };
   /** Counts worth reporting, and worth refusing an empty realm on. */
   stats: {
@@ -1133,22 +1148,7 @@ function compactCoins(maxima: CoinMaxima): number[] {
   return DENOMINATIONS.map((coin) => maxima[coin]);
 }
 
-/**
- * How many `ClassRest-n` / `RaceRest-n` / `NegateSpell-n` slots an item row has.
- *
- * Ten of each on `Items`, and the same argument as `ABILITY_SLOTS`: a column
- * that is not there reads as absent, so one number covers every derivative.
- */
-export const RESTRICTION_SLOTS = 10;
-
-/**
- * `MidSpell-0..4` on `Monsters`, and the same argument as `ABILITY_SLOTS`: a
- * column count the realm fixed, read as a bound rather than discovered.
- */
-export const MID_SPELL_SLOTS = 5;
-
-/** `Attack Type 0`–`4`: the five attack slot groups a monster row carries. */
-export const ATTACK_SLOTS = 5;
+export { ATTACK_SLOTS, MID_SPELL_SLOTS, RESTRICTION_SLOTS };
 
 /**
  * The effective chance of each attack slot, transcribed from
@@ -1876,6 +1876,11 @@ export function buildRealm(
   const itemNames = indexItemNames(source);
   const build = indexBuild(source);
   const family = familyOfBuild(build);
+  const hunt = indexHunt(
+    source,
+    drafts.map((draft) => draft.room),
+    build?.legit ?? null
+  );
   /*
    * The realm's quests, assembled from its own text blocks — the realm has no
    * Quests table and never had one. See `indexQuests.ts` for the derivation,
@@ -1911,7 +1916,8 @@ export function buildRealm(
       ...(shipped === undefined ? {} : { world: shipped.world, archive: shipped.archive }),
       itemNames,
       quests,
-      supply
+      supply,
+      ...(hunt === null ? {} : { hunt })
     },
     stats: {
       rooms: placed,
@@ -2360,9 +2366,7 @@ export function indexMobs(
     // division nobody can read.
     const hp = number(row['HP']);
     if (hp === null || hp <= 0) continue;
-    // `In Game` is 0/1 in every export seen; a realm without the column at all
-    // is taken at face value rather than emptied.
-    if ('In Game' in row && number(row['In Game']) === 0) continue;
+    if (!inGame(row)) continue;
 
     const name = text(row['Name']).trim().toLowerCase();
     if (name.length === 0) continue;

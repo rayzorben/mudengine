@@ -130,8 +130,6 @@ import {
 } from '../../shared/prowess';
 import { attackFor } from '../../shared/attackOptions';
 import { fightWords, type FightWords } from './fightWords';
-import { HuntAnswers, identityOf, surveyedState, type SurveyHere } from './huntAnswers';
-import type { HuntingReply } from '../../shared/huntReply';
 import { EFFECT_ABILITY } from '../../shared/abilities';
 import { wardOf, type SpellWard } from '../../shared/spellWard';
 import { abilitySum } from '../../shared/light';
@@ -459,12 +457,6 @@ export class Errands implements SessionModule {
   private readonly navigation: Navigation;
   /** The grounds behind a level gate, for the survey (todo 2322-01). */
   private readonly gatedGrounds: GatedGrounds;
-  /** The survey the Hunting card was last answered, kept while nothing it reads but the room moves. */
-  private readonly answers = new HuntAnswers({
-    inputs: (measure) => this.surveyKey(measure),
-    survey: (measure) => this.huntingGrounds(null, measure),
-    here: () => this.surveyHere()
-  });
   /**
    * The rooms each lap leg `standsOnLeg` was asked about steps into, searched
    * once each: every ask was a search on the socket thread, 9.9 s of the
@@ -2149,61 +2141,6 @@ export class Errands implements SessionModule {
         : near;
     const drops = placedStops(wide) > 1 ? wide : near;
     return { shops, asks, droppers: drops.droppers, lairs: drops.lairs };
-  }
-
-  /** The Hunting card's answer: the survey, or `same` for the one it holds (`HuntAnswers`). */
-  huntingAnswer(held: string | null, measure: string | null): HuntingReply {
-    return this.answers.answer(held, measure);
-  }
-
-  /**
-   * Everything the card's survey reads but the room it is asked from, as one
-   * string (`HuntAnswers`): its figures and prices, what decides a way, the
-   * kills' pay, the timed refills, the odds book's fights, the rates still
-   * kept, the settings and the character as the survey reads it. Null
-   * worldless.
-   */
-  private surveyKey(measure: string | null): string | null {
-    const world = this.world;
-    if (world === undefined) return null;
-    const state = this.tracker.current;
-    const figures = this.surveyFigures(state);
-    const { weights: _weights, ...pricing } = this.surveyPricing(state, world, figures);
-    const { measuredForgetMs } = tuning().hunting;
-    const now = Date.now();
-    const rates = [...this.session.rates()].filter(([, rate]) => now - rate.at < measuredForgetMs);
-    return keyJson({
-      measure,
-      world: identityOf(world),
-      tuning: identityOf(tuning()),
-      settings: this.automationConfig,
-      figures: {
-        ...figures,
-        party: figures.party?.said ?? null,
-        partyKey: figures.party?.odds?.key
-      },
-      pricing,
-      kills: this.kills.allKillExp(),
-      reach: this.reachKey(state),
-      timed: this.clocks.timedKey(),
-      odds: this.session.odds().lairsRun,
-      rates,
-      state: surveyedState(state)
-    });
-  }
-
-  /** Where the character stands, for the survey kept (`HuntAnswers`); null while unplaced or worldless. */
-  private surveyHere(): SurveyHere | null {
-    const state = this.tracker.current;
-    const here = roomAddress(state.room);
-    const start = here === null ? undefined : this.world?.byId(here);
-    if (here === null || start === undefined) return null;
-    const reach = this.navigation.withinNow(here, Number.POSITIVE_INFINITY, state);
-    return {
-      from: { id: here, name: start.name },
-      reach,
-      gated: this.shutAround(state, here, null, reach)
-    };
   }
 
   /** The grounds behind a level gate from `from` (`GatedGrounds.around`), as the survey lists them. */

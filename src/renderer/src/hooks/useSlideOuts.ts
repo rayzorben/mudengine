@@ -1,7 +1,7 @@
 /**
  * The panels that hang off a name, one at a time: the realm's answer about a
  * name, the Player flyout, the Gang flyout, the room quick view with its dwell
- * and linger, and the slot quick view.
+ * and linger, the slot quick view, and the Hunting card's two panels.
  *
  * Out of `App` (todo 732) with the state it owns; `SlideOuts` draws them. Each
  * panel hands the caret back itself. See `mudengine-ui` › *A listing and the
@@ -14,6 +14,7 @@ import type { PlayerAsked } from '../components/PlayerFlyout';
 import type { Asked } from '../components/ReferencePopover';
 import type { RoomAct, RoomAsked } from '../components/RoomQuickView';
 import type { SlotAsked } from '../components/SlotQuickView';
+import type { HuntAsked, HuntPanelSlot } from '../lib/huntPanels';
 import { t } from '../lib/i18n';
 import { outlastingAnchor, type PopoverAnchor } from '../lib/popover';
 import { tuning } from '../lib/tuning';
@@ -44,6 +45,11 @@ export interface SlideOutSlot {
   peek: RoomAsked | null;
   /** The slot quick view: which character asked, about which slot word, and where. */
   slotAsked: SlotAsked | null;
+  /** The Hunting card's panel: the selected spot, or the rated character's sheet and gear. */
+  hunt: HuntAsked | null;
+  /** The open hunting panel and its opener, one object while both are the same. */
+  huntSlot: HuntPanelSlot;
+  dismissHunt(): void;
   /** A name clicked, on a card or in the console, asking what the realm knows. */
   inspect(name: string, anchor: PopoverAnchor): void;
   dismissAsked(): void;
@@ -129,6 +135,12 @@ export function useSlideOuts(
    * it was, like a flyout, because what may be worn there is that character's.
    */
   const [slotAsked, setSlotAsked] = useState<SlotAsked | null>(null);
+  /*
+   * The sixth, the Hunting card's: the selected spot or the sheet and gear,
+   * addressed at the character whose card asked. It reads that character's
+   * planner, so what it holds is only which panel and where.
+   */
+  const [hunt, setHunt] = useState<HuntAsked | null>(null);
   /** The linger: the pointer has left, and the panel goes unless it comes back. */
   const linger = useRef<number | undefined>(undefined);
 
@@ -165,6 +177,7 @@ export function useSlideOuts(
       setGangFlyout(null);
       setSlotAsked(null);
       dismissPeek();
+      setHunt(null);
       setAsked({ name, anchor: outlastingAnchor(anchor) });
     },
     [dismissPeek]
@@ -188,6 +201,7 @@ export function useSlideOuts(
       setGangFlyout(null);
       setSlotAsked(null);
       dismissPeek();
+      setHunt(null);
       setFlyout({ session: sid, name, anchor: outlastingAnchor(anchor) });
     },
     [dismissPeek]
@@ -209,6 +223,7 @@ export function useSlideOuts(
       setFlyout(null);
       setSlotAsked(null);
       dismissPeek();
+      setHunt(null);
       setGangFlyout({ session: sid, name, anchor: outlastingAnchor(anchor) });
     },
     [dismissPeek]
@@ -222,11 +237,27 @@ export function useSlideOuts(
       setFlyout(null);
       setGangFlyout(null);
       dismissPeek();
+      setHunt(null);
       setSlotAsked({ session: sid, slot, anchor: outlastingAnchor(anchor) });
     },
     [dismissPeek]
   );
   const dismissSlot = useCallback(() => setSlotAsked(null), []);
+
+  /** One of the Hunting card's two panels asked for, or the other one, or another spot's row. */
+  const selectHunt = useCallback(
+    (next: HuntAsked) => {
+      setAsked(null);
+      setFlyout(null);
+      setGangFlyout(null);
+      setSlotAsked(null);
+      dismissPeek();
+      setHunt({ ...next, anchor: outlastingAnchor(next.anchor) });
+    },
+    [dismissPeek]
+  );
+  const dismissHunt = useCallback(() => setHunt(null), []);
+  const huntSlot = useMemo(() => ({ asked: hunt, select: selectHunt }), [hunt, selectHunt]);
 
   /*
    * The map's one action on a room: plan the way there, which is what a
@@ -298,6 +329,7 @@ export function useSlideOuts(
     setFlyout(null);
     setGangFlyout(null);
     setSlotAsked(null);
+    setHunt(null);
     setPeek(next);
   }, []);
   /*
@@ -406,6 +438,9 @@ export function useSlideOuts(
     gangFlyout,
     peek,
     slotAsked,
+    hunt,
+    huntSlot,
+    dismissHunt,
     inspect,
     dismissAsked,
     selectPlayer,
