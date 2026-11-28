@@ -17309,6 +17309,12 @@ if (paletteOpen) {
         return true;
       })()
     `);
+  // The two switches' boxes, as whole pixels: one box means no pointer move after a press.
+  const switchBox = async (selector) => {
+    const b = await boxOf(selector);
+    return b === null ? null : [b.left, b.top, b.width, b.height].map(Math.round).join(',');
+  };
+  const classicSwitchBox = await switchBox('.card-rail-head [data-action="switch-view"]');
   check(
     await press('.card-rail-head [data-action="switch-view"]'),
     'the card rail head has the view switch'
@@ -17371,6 +17377,11 @@ if (paletteOpen) {
     'and Escape shuts it again'
   );
 
+  const gameSwitchBox = await switchBox('.gv-player [data-action="switch-view"]');
+  check(
+    classicSwitchBox !== null && gameSwitchBox === classicSwitchBox,
+    `the view switch has one box in both views (classic ${classicSwitchBox}, game ${gameSwitchBox})`
+  );
   check(
     await press('.gv-player [data-action="switch-view"]'),
     'the player bar has the view switch'

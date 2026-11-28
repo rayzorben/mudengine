@@ -13680,12 +13680,14 @@ button.lookup:focus-visible {
 }
 
 /*
- * The view switch has the same size in both views, and where the rail is the
- * window's right-hand column it sits at the same place in the window as in the
- * game view's player bar (`.gv-player`), so a press needs no pointer move. The
- * rail head keeps the room it takes. With the rail on the left or the tabs on
- * the right or across the top the rail head is not at the window's top right,
- * so the button stays in the head's row at the same size.
+ * The view switch has the same size in both views, and it sits at the same
+ * place in the window as in the game view's player bar (`.gv-player`), so a
+ * press needs no pointer move. It is fixed wherever the window's top right is
+ * the tab row (tabs across the top) or the rail head (cards on the right with
+ * the tabs on the left or none), and that row keeps the room it takes. With the
+ * cards on the left, or the tabs down the right, the top right is the console's
+ * toolbar or a column of circles, so the button stays in the rail head's row at
+ * the same size.
  */
 button.view-switch[data-action='switch-view'] {
   align-items: center;
@@ -13700,11 +13702,13 @@ button.view-switch[data-action='switch-view'] {
   width: var(--view-switch-w);
 }
 
-.workspace[data-rail-side='right'][data-tabs='left'] .card-rail-head {
+.workspace[data-tabs='top'][data-rail='open'] .tab-rail[data-side='top'],
+.workspace[data-rail-side='right']:is([data-tabs='left'], [data-tabs='none']) .card-rail-head {
   padding-inline-end: calc(var(--view-switch-w) + var(--view-switch-right));
 }
 
-.workspace[data-rail-side='right'][data-tabs='left']
+.workspace[data-tabs='top'] .card-rail-head button.view-switch[data-action='switch-view'],
+.workspace[data-rail-side='right']:is([data-tabs='left'], [data-tabs='none'])
   .card-rail-head
   button.view-switch[data-action='switch-view'] {
   position: fixed;
