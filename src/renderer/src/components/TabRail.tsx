@@ -3,6 +3,8 @@ import { createPortal } from 'react-dom';
 
 import AppMark from './AppMark';
 import CharacterBadge, { type PortraitApi } from './CharacterBadge';
+import ExpRatePill from './ExpRatePill';
+import TabGroups from './TabGroups';
 import HpTrack from './HpTrack';
 import Icon from './Icon';
 import NewCharacterButton from './NewCharacterButton';
@@ -22,6 +24,7 @@ import {
   type WalkProgress
 } from '@shared/walk';
 import { loopIsResting, type LoopProgress } from '@shared/loops';
+import type { CombatTally } from '@shared/tally';
 import { TAB_KEYS } from '@shared/keys';
 import { keepFocus } from '../lib/focus';
 import { clientChord } from '../lib/platform';
@@ -56,6 +59,8 @@ export interface RailView {
    * not on screen. Vitals and walk state already reached it; alerts did not.
    */
   unseen: Unseen;
+  /** The Stats card's baseline, so the portrait's exp/hr is the card's figure. */
+  statsBase: CombatTally | null;
 }
 
 export interface TabRailProps {
@@ -578,81 +583,86 @@ function TabRail({
         stays put however many characters are loaded.
       */}
       <div className="tabs">
-        {sessions.map((session, at) => {
-          const view = views[session.id];
-          const vitals = view?.character.vitals;
-          const mark = attention(view, thresholds.hp, restToFor(session.id));
-          const doing = activity(view);
-          const room = view?.character.room.name ?? null;
-          const isActive = session.id === active;
-          // `Alt 1` to `Alt 9` show the first nine (`useTabKeys`).
-          const tabKey = TAB_KEYS[at];
-          const phase = view?.state.phase ?? 'idle';
-          // Only a close is waited for. A dial with no answer yet, or a
-          // reconnect's wait, takes a press as *dial now* (todo 22).
-          const busy = dialWaits(phase);
-          /*
-           * A reconnect running gets its own Stop beside the dial.
-           *
-           * The phase during a ladder's wait is `closed`, so without it there
-           * was no control anywhere in the client that meant *stop trying*.
-           * It used to take the dial's place, which left a player watching a
-           * restarted realm with no way to dial now (todo 22). See
-           * `SessionSummary.retrying`.
-           */
-          const retrying = session.retrying && phase !== 'connected';
-          // One string for the dial's aria-label and its title, so the two
-          // cannot drift; the busy tooltips layer on top of it below.
-          const dialLabel =
-            phase === 'connected'
-              ? t('tabs.tab.dialDisconnectAria', { characterName: session.name })
-              : t('tabs.tab.dialConnectAria', { characterName: session.name });
+        {/*
+          Where the tab would land: a gap *between* tabs and never a highlight
+          on one, the same `.rail-slot` the card rail opens, because the
+          question mid-drag is "before or after this one" and highlighting a
+          tab answers neither. Drawn continuously as the pointer moves, so
+          releasing never does something the player was not already looking
+          at; `TabGroups` puts it inside or outside a group by where it lands.
+        */}
+        <TabGroups
+          dropAt={dropAt}
+          grouped={stacked}
+          heldServer={held?.server ?? null}
+          sessions={sessions}
+          slot={slot}
+        >
+          {sessions.map((session, at) => {
+            const view = views[session.id];
+            const vitals = view?.character.vitals;
+            const mark = attention(view, thresholds.hp, restToFor(session.id));
+            const doing = activity(view);
+            const room = view?.character.room.name ?? null;
+            const isActive = session.id === active;
+            // `Alt 1` to `Alt 9` show the first nine (`useTabKeys`).
+            const tabKey = TAB_KEYS[at];
+            const phase = view?.state.phase ?? 'idle';
+            // Only a close is waited for. A dial with no answer yet, or a
+            // reconnect's wait, takes a press as *dial now* (todo 22).
+            const busy = dialWaits(phase);
+            /*
+             * A reconnect running gets its own Stop beside the dial.
+             *
+             * The phase during a ladder's wait is `closed`, so without it there
+             * was no control anywhere in the client that meant *stop trying*.
+             * It used to take the dial's place, which left a player watching a
+             * restarted realm with no way to dial now (todo 22). See
+             * `SessionSummary.retrying`.
+             */
+            const retrying = session.retrying && phase !== 'connected';
+            // One string for the dial's aria-label and its title, so the two
+            // cannot drift; the busy tooltips layer on top of it below.
+            const dialLabel =
+              phase === 'connected'
+                ? t('tabs.tab.dialDisconnectAria', { characterName: session.name })
+                : t('tabs.tab.dialConnectAria', { characterName: session.name });
 
-          return (
-            <Fragment key={session.id}>
-              {/*
-                Where the tab would land.
-
-                A gap *between* tabs and never a highlight on one — the same
-                `.rail-slot` the card rail opens, because the question mid-drag
-                is "before or after this one" and highlighting a tab answers
-                neither. Drawn continuously as the pointer moves, so releasing
-                never does something the player was not already looking at.
-              */}
-              {dropAt === at && slot}
-              <div
-                aria-selected={isActive}
-                className="tab"
-                data-accent={session.accent}
-                data-active={isActive ? 'true' : 'false'}
-                data-dragging={drag.session === session.id ? 'true' : undefined}
-                // Two characters can share a display name — the realm names them,
-                // and one account's alts often differ only by slot — so anything
-                // identifying a tab has to key on the id.
-                data-session={session.id}
-                data-phase={phase}
-                onClick={() => onSelect(session.id)}
-                // The caret goes to the terminal of the character being shown, not
-                // to the tab that was clicked.
-                onMouseDown={keepFocus}
-                // The circle is a handle as well as the grip (user, 2026-11-18):
-                // on the hidden rail it is all of a tab that shows. A press that
-                // stays inside the slop is still the click that selects.
-                onPointerDown={(event) => {
-                  if (event.target instanceof Element && event.target.closest('.char-badge')) {
-                    drag.begin(session.id, event);
-                  }
-                }}
-                onKeyDown={(event) => {
-                  if (event.key === 'Enter' || event.key === ' ') {
-                    event.preventDefault();
-                    onSelect(session.id);
-                  }
-                }}
-                role="tab"
-                tabIndex={0}
-              >
-                {/*
+            return (
+              <Fragment key={session.id}>
+                <div
+                  aria-selected={isActive}
+                  className="tab"
+                  data-accent={session.accent}
+                  data-active={isActive ? 'true' : 'false'}
+                  data-dragging={drag.session === session.id ? 'true' : undefined}
+                  // Two characters can share a display name — the realm names them,
+                  // and one account's alts often differ only by slot — so anything
+                  // identifying a tab has to key on the id.
+                  data-session={session.id}
+                  data-phase={phase}
+                  onClick={() => onSelect(session.id)}
+                  // The caret goes to the terminal of the character being shown, not
+                  // to the tab that was clicked.
+                  onMouseDown={keepFocus}
+                  // The circle is a handle as well as the grip (user, 2026-11-18):
+                  // on the hidden rail it is all of a tab that shows. A press that
+                  // stays inside the slop is still the click that selects.
+                  onPointerDown={(event) => {
+                    if (event.target instanceof Element && event.target.closest('.char-badge')) {
+                      drag.begin(session.id, event);
+                    }
+                  }}
+                  onKeyDown={(event) => {
+                    if (event.key === 'Enter' || event.key === ' ') {
+                      event.preventDefault();
+                      onSelect(session.id);
+                    }
+                  }}
+                  role="tab"
+                  tabIndex={0}
+                >
+                  {/*
                 The one standing mark that says a tab can be moved.
 
                 Always drawn, never only on hover — the card grip's rule, and
@@ -666,40 +676,48 @@ function TabRail({
                 into a drag would make switching characters a gamble on how
                 still somebody's hand is.
               */}
-                <span
-                  aria-hidden="true"
-                  className="tab-grip"
-                  onPointerDown={(event) => drag.begin(session.id, event)}
-                  title={t('tabs.tab.dragHint')}
-                />
-
-                {stacked && (
-                  <CharacterBadge
-                    api={api}
-                    className={view?.character.className ?? null}
-                    name={session.name}
-                    race={view?.character.race ?? null}
-                    session={session.id}
+                  <span
+                    aria-hidden="true"
+                    className="tab-grip"
+                    onPointerDown={(event) => drag.begin(session.id, event)}
+                    title={t('tabs.tab.dragHint')}
                   />
-                )}
 
-                <span
-                  className="who"
-                  title={
-                    tabKey === undefined
-                      ? t('tabs.tab.whoTooltip', {
-                          characterName: session.name,
-                          realmName: session.server
-                        })
-                      : t('tabs.tab.whoKeyTooltip', {
-                          characterName: session.name,
-                          realmName: session.server,
-                          chord: clientChord(tabKey)
-                        })
-                  }
-                >
-                  <span className="name">{session.name}</span>
-                  {/*
+                  {stacked && (
+                    <CharacterBadge
+                      api={api}
+                      className={view?.character.className ?? null}
+                      name={session.name}
+                      race={view?.character.race ?? null}
+                      session={session.id}
+                    />
+                  )}
+                  {stacked && view !== undefined && (
+                    <ExpRatePill
+                      baseline={view.statsBase}
+                      name={session.name}
+                      tally={view.character.tally}
+                      ticking={phase === 'connected'}
+                    />
+                  )}
+
+                  <span
+                    className="who"
+                    title={
+                      tabKey === undefined
+                        ? t('tabs.tab.whoTooltip', {
+                            characterName: session.name,
+                            realmName: session.server
+                          })
+                        : t('tabs.tab.whoKeyTooltip', {
+                            characterName: session.name,
+                            realmName: session.server,
+                            chord: clientChord(tabKey)
+                          })
+                    }
+                  >
+                    <span className="name">{session.name}</span>
+                    {/*
                 Then the two right-aligned facts, in this order: what the
                 character is doing, and which realm it is doing it on.
 
@@ -719,34 +737,34 @@ function TabRail({
                 is left (`.tab .name`, `flex: 1 1 auto`), so the marks hug the right
                 with no offset of their own.
               */}
-                  {/*
+                    {/*
                     Somebody wrote `@name` while the tab was not in front (todo
                     29). Its own mark beside the status: a mention says nothing
                     about what the character is doing, and `attention()`'s one
                     mark per tab is for that. When drawn it takes the push to
                     the right edge and the status sits beside it.
                   */}
-                  {view !== undefined && view.unseen.mentions > 0 && (
-                    <span className="mention" title={view.unseen.mention ?? undefined}>
-                      {mentionLabel(view.unseen.mentions)}
-                    </span>
-                  )}
-                  {mark && (
-                    // The newest alert as the tooltip: the count says how much and
-                    // this says what, without the tab growing to hold a sentence.
-                    <span className="mark" data-level={mark.level} title={mark.detail}>
-                      {mark.label}
-                    </span>
-                  )}
-                  {/*
+                    {view !== undefined && view.unseen.mentions > 0 && (
+                      <span className="mention" title={view.unseen.mention ?? undefined}>
+                        {mentionLabel(view.unseen.mentions)}
+                      </span>
+                    )}
+                    {mark && (
+                      // The newest alert as the tooltip: the count says how much and
+                      // this says what, without the tab growing to hold a sentence.
+                      <span className="mark" data-level={mark.level} title={mark.detail}>
+                        {mark.label}
+                      </span>
+                    )}
+                    {/*
                 Which realm, because a character name alone stops identifying
                 anyone the moment two of them are logged in — and a player with
                 one character on each of two realms is exactly who tabs are for.
               */}
-                  {session.server && <span className="on">{session.server}</span>}
-                </span>
+                    {session.server && <span className="on">{session.server}</span>}
+                  </span>
 
-                {/*
+                  {/*
               The controls row, one shape on every tab so the columns line up
               across the rail: the dial, the health bar, the pencil, the close.
               A real row rather than buttons absolutely positioned over the
@@ -754,8 +772,8 @@ function TabRail({
               `right:` offsets are four chances to disagree with the bar they
               sit beside.
             */}
-                <span className="tab-controls">
-                  {/*
+                  <span className="tab-controls">
+                    {/*
                 Dial or hang up, from the tab that says who it is.
 
                 Until this existed the only way to reconnect a character was
@@ -770,62 +788,62 @@ function TabRail({
                 colour, so a button repeating it would be a third statement of
                 the same fact and no way to act on it.
               */}
-                  <button
-                    aria-label={dialLabel}
-                    className="dial"
-                    data-phase={phase}
-                    disabled={busy}
-                    onClick={(event) => {
-                      // The tab underneath would otherwise select the character
-                      // being dialled, which is a switch nobody asked for — and on
-                      // a hang-up it would put the character being disconnected on
-                      // screen, which is the opposite of what was asked.
-                      event.stopPropagation();
-                      onToggleConnection(session.id);
-                    }}
-                    // Clicked, never typed into: the caret stays in the game.
-                    onMouseDown={keepFocus}
-                    title={
-                      busy
-                        ? t('tabs.tab.dialClosingTooltip')
-                        : phase === 'connecting'
-                          ? t('tabs.tab.dialAgainTooltip', { characterName: session.name })
-                          : retrying
-                            ? t('tabs.tab.dialNowTooltip', { characterName: session.name })
-                            : dialLabel
-                    }
-                    type="button"
-                  >
-                    <Icon name={phase === 'connected' ? 'stop' : 'play'} />
-                  </button>
-
-                  {retrying && (
                     <button
-                      aria-label={t('tabs.tab.dialStopRetryingAria', {
-                        characterName: session.name
-                      })}
-                      className="stop-retrying"
+                      aria-label={dialLabel}
+                      className="dial"
+                      data-phase={phase}
+                      disabled={busy}
                       onClick={(event) => {
-                        // Not a switch to this character, as for the dial.
+                        // The tab underneath would otherwise select the character
+                        // being dialled, which is a switch nobody asked for — and on
+                        // a hang-up it would put the character being disconnected on
+                        // screen, which is the opposite of what was asked.
                         event.stopPropagation();
-                        onStopRetrying(session.id);
+                        onToggleConnection(session.id);
                       }}
+                      // Clicked, never typed into: the caret stays in the game.
                       onMouseDown={keepFocus}
-                      title={t('tabs.tab.dialStopRetryingAria', { characterName: session.name })}
+                      title={
+                        busy
+                          ? t('tabs.tab.dialClosingTooltip')
+                          : phase === 'connecting'
+                            ? t('tabs.tab.dialAgainTooltip', { characterName: session.name })
+                            : retrying
+                              ? t('tabs.tab.dialNowTooltip', { characterName: session.name })
+                              : dialLabel
+                      }
                       type="button"
                     >
-                      <Icon name="stop" />
+                      <Icon name={phase === 'connected' ? 'stop' : 'play'} />
                     </button>
-                  )}
 
-                  <HpTrack
-                    figures={stacked}
-                    hp={vitals?.hp ?? null}
-                    hpMax={vitals?.hpMax ?? null}
-                    thresholds={thresholds.hp}
-                  />
+                    {retrying && (
+                      <button
+                        aria-label={t('tabs.tab.dialStopRetryingAria', {
+                          characterName: session.name
+                        })}
+                        className="stop-retrying"
+                        onClick={(event) => {
+                          // Not a switch to this character, as for the dial.
+                          event.stopPropagation();
+                          onStopRetrying(session.id);
+                        }}
+                        onMouseDown={keepFocus}
+                        title={t('tabs.tab.dialStopRetryingAria', { characterName: session.name })}
+                        type="button"
+                      >
+                        <Icon name="stop" />
+                      </button>
+                    )}
 
-                  {/*
+                    <HpTrack
+                      figures={stacked}
+                      hp={vitals?.hp ?? null}
+                      hpMax={vitals?.hpMax ?? null}
+                      thresholds={thresholds.hp}
+                    />
+
+                    {/*
                 The character's own settings, one press instead of a menu.
 
                 It replaced a kebab whose menu held exactly this and Close —
@@ -837,50 +855,49 @@ function TabRail({
                 whose file was deleted has nothing to open, and a button that
                 does nothing is worse than none.
               */}
-                  {editable.includes(session.id) && (
+                    {editable.includes(session.id) && (
+                      <button
+                        aria-label={t('tabs.tab.editAria', { characterName: session.name })}
+                        className="edit"
+                        onClick={(event) => {
+                          // The tab underneath would otherwise select the character
+                          // being edited, which is a switch nobody asked for.
+                          event.stopPropagation();
+                          onEdit(session.id);
+                        }}
+                        // The settings screen takes the caret itself; the button
+                        // must not fight it for one on the way there.
+                        onMouseDown={keepFocus}
+                        title={t('tabs.tab.editAria', { characterName: session.name })}
+                        type="button"
+                      >
+                        <Icon name="edit" />
+                      </button>
+                    )}
+
                     <button
-                      aria-label={t('tabs.tab.editAria', { characterName: session.name })}
-                      className="edit"
+                      aria-label={t('tabs.tab.closeAria', { characterName: session.name })}
+                      className="close"
                       onClick={(event) => {
-                        // The tab underneath would otherwise select the character
-                        // being edited, which is a switch nobody asked for.
+                        // The tab underneath would otherwise select the character being
+                        // closed, which is a switch nobody asked for.
                         event.stopPropagation();
-                        onEdit(session.id);
+                        onClose(session.id);
                       }}
-                      // The settings screen takes the caret itself; the button
-                      // must not fight it for one on the way there.
                       onMouseDown={keepFocus}
-                      title={t('tabs.tab.editAria', { characterName: session.name })}
+                      title={t('tabs.tab.closeAria', { characterName: session.name })}
                       type="button"
                     >
-                      <Icon name="edit" />
+                      <Icon name="close" />
                     </button>
-                  )}
+                  </span>
 
-                  <button
-                    aria-label={t('tabs.tab.closeAria', { characterName: session.name })}
-                    className="close"
-                    onClick={(event) => {
-                      // The tab underneath would otherwise select the character being
-                      // closed, which is a switch nobody asked for.
-                      event.stopPropagation();
-                      onClose(session.id);
-                    }}
-                    onMouseDown={keepFocus}
-                    title={t('tabs.tab.closeAria', { characterName: session.name })}
-                    type="button"
-                  >
-                    <Icon name="close" />
-                  </button>
-                </span>
-
-                {stacked && <span className="where">{doing ?? room}</span>}
-              </div>
-            </Fragment>
-          );
-        })}
-        {/* The gap past the last tab: dropping below the rail means the end. */}
-        {dropAt === sessions.length && slot}
+                  {stacked && <span className="where">{doing ?? room}</span>}
+                </div>
+              </Fragment>
+            );
+          })}
+        </TabGroups>
         <RemoteTabs
           active={active}
           api={api}

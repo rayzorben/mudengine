@@ -11,7 +11,6 @@ import {
   DEFAULT_STATS_HOURS,
   damageDealt,
   critShare,
-  experienceRate,
   binSpan,
   levelIn,
   historySeries,
@@ -36,7 +35,7 @@ import { useCardSize } from '../hooks/useCardSize';
 import { statsHoursChange } from '../lib/cards';
 import { clockMinutes } from '../lib/clock';
 import { t } from '../lib/i18n';
-import { compact, rate } from '../lib/rates';
+import { compact, rate, statsExpRate } from '../lib/rates';
 import { useWheelStep } from '../hooks/useWheelStep';
 import Icon from './Icon';
 import { tuning } from '../lib/tuning';
@@ -442,7 +441,7 @@ function StatsCard({ baseline, character, onReset, session, ...chrome }: StatsCa
    * disconnected is not an hour the character earned nothing in.
    */
   const elapsed = onlineFor(shown, now);
-  const expRate = experienceRate(shown, now, tuning().rateFloorMs);
+  const expRate = statsExpRate(tally, baseline, now);
   // What is still owed, from the table as well as the realm's summary.
   const { standing, owed } = experienceOf(progress);
   const levelInMs = levelIn(owed.value, expRate);

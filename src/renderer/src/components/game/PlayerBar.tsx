@@ -9,12 +9,11 @@ import { memo, type ReactNode } from 'react';
 
 import type { CharacterState } from '@shared/character';
 import { experienceOf } from '@shared/experience';
-import { experienceRate, levelIn, statsScope, type CombatTally } from '@shared/tally';
+import { levelIn, type CombatTally } from '@shared/tally';
 import { coinText } from '../../lib/coins';
 import { t } from '../../lib/i18n';
-import { compact } from '../../lib/rates';
+import { compact, statsExpRate } from '../../lib/rates';
 import { duration } from '../../lib/stats';
-import { tuning } from '../../lib/tuning';
 import StatusIcons from './StatusIcons';
 
 export interface PlayerBarProps {
@@ -90,7 +89,7 @@ function PlayerBar({
   const { vitals, progress } = character;
   const { standing, owed } = experienceOf(progress);
   const now = Date.now();
-  const perHour = experienceRate(statsScope(character.tally, statsBase), now, tuning().rateFloorMs);
+  const perHour = statsExpRate(character.tally, statsBase, now);
   const toLevel = levelIn(owed.value, perHour);
   const nextAt = standing?.next ?? null;
   const row = (level: number | null) =>

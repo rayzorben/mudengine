@@ -1884,6 +1884,8 @@ tabs:
     dialStopRetryingAria: Stop reconnecting {characterName}
     dragHint: Drag to reorder the characters
     editAria: Edit {characterName}…
+    # The pill on the portrait: the Stats card's exp/hr, since its last reset.
+    expRateTooltip: "{characterName}'s exp, {rate}, since the Stats card was last reset"
     markError: error
     markFighting: fighting
     markPartyFighting: party fighting

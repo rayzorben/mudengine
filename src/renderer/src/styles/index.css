@@ -8574,6 +8574,95 @@ button.gear-fold:hover:not(:disabled) {
 }
 
 /*
+ * The exp/hr pill on the bottom edge of the circle (`ExpRatePill`). Out of
+ * flow in the circle's own grid area, so it takes no track and the circle's
+ * placement on each side is left as it is; the circle is centred in that
+ * area, so its bottom edge is half a circle below the middle.
+ */
+.tab-rail .tab > .exp-pill {
+  position: absolute;
+  /* Both lines named: out of flow, an `auto` end is the tab's padding edge. */
+  grid-column: 1 / 2;
+  grid-row: 1 / 3;
+  top: calc(50% + var(--badge-d) / 2);
+  left: 50%;
+  translate: -50% -80%;
+  padding: 0 5px;
+  border: 1px solid color-mix(in srgb, var(--accent) var(--tone-strong), transparent);
+  border-radius: var(--r-pill);
+  background: var(--ink-raised);
+  color: var(--accent);
+  font-family: var(--font-mono);
+  font-size: var(--font-micro);
+  font-variant-numeric: tabular-nums;
+  line-height: 1.4;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+.tab-rail .tab > .exp-pill[data-known='false'] {
+  border-color: var(--ink-line);
+  color: var(--text-lo-quiet);
+}
+
+.workspace[data-tabs-hide] > .tab-rail .tab > .exp-pill {
+  grid-row: 1 / 4;
+}
+
+.workspace[data-tabs-hide] > .tab-rail[data-side='right'] .tab > .exp-pill {
+  grid-column: 2 / 3;
+}
+
+/*
+ * Neighbouring tabs on one BBS (`TabGroups`): a faint wash of the group's
+ * colour under a band that names the BBS, so the rows inside drop the name.
+ * The rim is an inset shadow rather than a border, so the circles stay on
+ * the hidden column's line.
+ */
+.tab-rail .tab-group {
+  display: flex;
+  flex: 0 0 auto;
+  flex-direction: column;
+  gap: 4px;
+  border-radius: var(--r-control);
+  background: color-mix(in srgb, var(--group-hue) var(--tone-wash), transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--group-hue) var(--tone-strong), transparent);
+}
+
+.tab-rail .tab-group-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 10px 3px 18px;
+  border-radius: var(--r-control) var(--r-control) 0 0;
+  background: color-mix(in srgb, var(--group-hue) var(--tone-weak), transparent);
+  color: var(--group-hue);
+  font-size: var(--font-micro);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.tab-rail .tab-group-head::before {
+  content: '';
+  flex: none;
+  width: 6px;
+  height: 6px;
+  border-radius: var(--r-pill);
+  background: var(--group-hue);
+}
+
+.tab-rail .tab-group-name {
+  flex: 1 1 auto;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tab-rail .tab-group .tab .on {
+  display: none;
+}
+
+/*
  * The gear and "New character" share one row whichever way the rail runs —
  * a group of two, not two head-of-rail buttons that happen to be adjacent.
  * `flex: 0 0 auto` so it hugs its own content rather than stretching to the

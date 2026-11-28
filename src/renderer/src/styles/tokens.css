@@ -116,6 +116,15 @@
   --section-d: var(--marker);
 
   /*
+   * The character rail's BBS groups (`RAIL_GROUP_HUES`). Not `--pending` or
+   * `--danger`: the tab's status words are drawn in those, and a group in
+   * amber would read as a group that is fighting.
+   */
+  --rail-group-0: var(--marker);
+  --rail-group-1: var(--ok);
+  --rail-group-2: var(--accent);
+
+  /*
    * ------------------------------------------------- the way, pass by pass
    *
    * A lap that comes back the way it went draws one line over another, so the
