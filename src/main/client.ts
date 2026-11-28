@@ -4196,10 +4196,16 @@ function build(): void {
  * A window that mounts after the dial takes the terminal, the state and an open
  * low-lives question from `AttachSnapshot`; a notice said before it mounted is
  * in stdout only. Nothing is said for no characters: `syncSessions` said it.
+ *
+ * A character whose tab is closed has no session and is not dialled:
+ * `host.connect` makes the session it dials, so a closed character came back
+ * at every launch and the reconnect ladder kept dialling it.
  */
 function connectOnLaunch(): void {
   for (const profile of profiles?.profiles ?? []) {
-    if (profile.autoConnect) void host?.connect(profile.id, profile.target);
+    if (profile.autoConnect && host?.has(profile.id)) {
+      void host.connect(profile.id, profile.target);
+    }
   }
 }
 
