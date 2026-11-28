@@ -105,7 +105,7 @@ import type { RetreatStrategy, PvpAction } from './safety';
 import type { GlobalDraft, LoginStepDraft, ProfileDraft, ServerDraft } from './drafts';
 import type { MobRuleLayer, MobRuleScope, MobTreatment } from './mobRules';
 import type { RemoteGrant, RemoteName } from './remotes';
-import type { CureGates, SpellServes, SpellTargeting } from './spellcraft';
+import type { CureGates, SpellTargeting, SpellUses } from './spellcraft';
 import type { InvokeChoice } from './invoke';
 import type { BlessingChoiceView } from './blessingchoice';
 import type { ThemePreference } from './themes';
@@ -492,9 +492,9 @@ export interface SpellOption {
   short: string | null;
   targeting: SpellTargeting;
   /**
-   * Which conditions the realm says this spell serves — `spellServes` over its
-   * ability rows, carried so a picker can offer only the spells that answer
-   * the question it is asking (todo 00).
+   * What the realm says this spell is for (`servesOf`): the conditions it
+   * serves, and whether it attacks or blesses, carried so a picker can offer
+   * only the spells that answer the question it is asking (todo 00).
    *
    * The cure fields all drew the whole spellbook before this, so *Cure
    * Poison* offered every spell the character knows and the blindness field
@@ -502,7 +502,7 @@ export interface SpellOption {
    * Absent for a realm this build cannot read the columns of, which every
    * reader treats as *offer it anyway*: unknown must never empty a picker.
    */
-  serves?: SpellServes;
+  serves?: SpellUses;
 }
 
 export interface ProfileEditable {

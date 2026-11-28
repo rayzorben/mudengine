@@ -8,7 +8,7 @@
 import type { CarriedItem } from './character';
 import { chargeCapacity, renews, type ChargeCapacity } from './charges';
 import { bareName, itemInvocation, sameItem } from './items';
-import { castsOnSelf, spellTargeting } from './spellcraft';
+import { isBlessing, spellTargeting } from './spellcraft';
 import { nameAnswersTo, type WorldItem, type WorldSpell } from './world';
 
 /** The realm lookups a blessing needs. `WorldGraph` answers both. */
@@ -86,12 +86,9 @@ export function blessingOf(
   const capacity = chargeCapacity(item);
   if (invocation === null || capacity === null) return null;
   const spell = realm.spellById(invocation.spell);
-  if (spell === null || spell.duration === undefined || spell.duration <= 0) return null;
   // A lasting spell aimed at a monster (`disease` on a nightblack scythe,
-  // `bites` on a serrated dwarven axe, `Targets` 8) is a curse. `unknown`
-  // passes, as for `castsOnSelf`'s other callers: a derivative realm may not
-  // state the column.
-  if (!castsOnSelf(spellTargeting(spell.targets))) return null;
+  // `bites` on a serrated dwarven axe, `Targets` 8) is a curse.
+  if (spell === null || !isBlessing(spell)) return null;
   return {
     spell,
     mustBeEquipped: item.kind !== undefined ? isWorn(item.kind) : true,

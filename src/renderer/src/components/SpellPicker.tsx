@@ -4,7 +4,7 @@ import FormField from './FormField';
 import { useListNavigation } from '../hooks/useListNavigation';
 import { t } from '../lib/i18n';
 import type { SpellOption } from '@shared/ipc';
-import type { SpellTargeting } from '@shared/spellcraft';
+import type { SpellTargeting, SpellUses } from '@shared/spellcraft';
 import type { SettingPath } from '@shared/decisionSettings';
 
 /**
@@ -37,9 +37,6 @@ export interface SpellComboProps {
   placeholder?: string;
 }
 
-/** How many suggestions are worth showing under a field. */
-const MOST = 14;
-
 /**
  * Narrow a picker to the spells the realm says may be cast on a given kind of
  * target — `castsOnSelf` for a self field, `castsOnOthers` for a party one.
@@ -57,11 +54,14 @@ export function castableOn(
 }
 
 /**
- * Narrow a picker to the drains (`spellServes`). A spell with no `serves` is
- * one the realm cannot read, and is offered, as `castableOn` offers `unknown`.
+ * Narrow a picker to the spells the realm says are for `use` (`servesOf`): a
+ * cure field offers the spells that end its condition, an attack field the
+ * spells that wound a monster, a blessing field the lasting spells cast on
+ * yourself or a friend. A spell with no `serves` is one the realm cannot read,
+ * and is offered, as `castableOn` offers `unknown`.
  */
-export function drainsIn(spells: readonly SpellOption[]): SpellOption[] {
-  return spells.filter((spell) => spell.serves?.drains !== false);
+export function usedFor(spells: readonly SpellOption[], use: keyof SpellUses): SpellOption[] {
+  return spells.filter((spell) => spell.serves?.[use] !== false);
 }
 
 /**
@@ -92,7 +92,7 @@ export function refusesTarget(
 
 function matches(spells: readonly SpellOption[], value: string): SpellOption[] {
   const needle = value.trim().toLowerCase();
-  if (needle.length === 0) return spells.slice(0, MOST);
+  if (needle.length === 0) return [...spells];
   const ranked: Array<{ spell: SpellOption; rank: number }> = [];
   for (const spell of spells) {
     const name = spell.name.toLowerCase();
@@ -106,7 +106,6 @@ function matches(spells: readonly SpellOption[], value: string): SpellOption[] {
   }
   return ranked
     .sort((a, b) => a.rank - b.rank || a.spell.name.localeCompare(b.spell.name))
-    .slice(0, MOST)
     .map((hit) => hit.spell);
 }
 

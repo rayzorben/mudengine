@@ -8,11 +8,13 @@
  * Each value is as the page holds it, a percent for a floor or a share; the
  * page turns a change back into its own draft by `ATTACK_KIND`.
  */
+import { useMemo } from 'react';
+
 import type { VitalThresholds } from '@shared/character';
 import type { SpellOption } from '@shared/ipc';
 import type { SettingPath } from '@shared/decisionSettings';
 import { CheckField, NumberField } from './FormField';
-import SpellField from './SpellPicker';
+import SpellField, { usedFor } from './SpellPicker';
 import { barOf, figureOf } from '../lib/form';
 import { t } from '../lib/i18n';
 
@@ -78,6 +80,8 @@ export default function AttackFields({
   manaMax,
   namePrefix
 }: AttackFieldsProps): React.JSX.Element {
+  const attacks = useMemo(() => usedFor(spells, 'attacks'), [spells]);
+  const roomAttacks = useMemo(() => usedFor(spells, 'attacksRoom'), [spells]);
   const spell = ({ field, name, label, hint, setting }: AttackRow<AttackText>) => (
     <SpellField
       hint={hint}
@@ -85,7 +89,7 @@ export default function AttackFields({
       name={`${namePrefix}${name}`}
       setting={setting}
       onChange={(value) => onChange(field, value)}
-      spells={spells}
+      spells={field === 'areaAttack' ? roomAttacks : attacks}
       value={values[field]}
     />
   );

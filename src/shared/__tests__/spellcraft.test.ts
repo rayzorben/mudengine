@@ -10,6 +10,7 @@ import {
   hurtsEachTick,
   resolveSpell,
   sameSpell,
+  servesOf,
   spellCost,
   spellServes,
   spellTargeting,
@@ -425,6 +426,107 @@ describe('spellServes drains', () => {
         linked
       ).drains
     ).toBe(false);
+  });
+});
+
+// Paradigm's rows (resources/world/paradigm.jsonl.gz, read 2026-11-28), Rayzor's priest book.
+describe('servesOf attacks and blessings', () => {
+  const row = (spell: Omit<WorldSpell, 'id'>): WorldSpell => ({ id: 1, ...spell });
+  const noLink = (): null => null;
+  const uses = (spell: Omit<WorldSpell, 'id'>) => {
+    const { attacks, attacksRoom, blesses } = servesOf(row(spell), noLink);
+    return { attacks, attacksRoom, blesses };
+  };
+
+  it('offers a spell that wounds one monster as an attack', () => {
+    expect(
+      uses({
+        name: 'searing light',
+        targets: 8,
+        abilities: [
+          [17, 0],
+          [23, 0],
+          [120, 4007]
+        ],
+        power: [40, 75]
+      })
+    ).toEqual({ attacks: true, attacksRoom: false, blesses: false });
+    expect(
+      uses({
+        name: 'turn undead',
+        targets: 4,
+        abilities: [
+          [1, 0],
+          [23, 0]
+        ],
+        power: [12, 15]
+      })
+    ).toEqual({ attacks: true, attacksRoom: false, blesses: false });
+  });
+
+  it('offers a spell that wounds the room as a room attack', () => {
+    expect(
+      uses({
+        name: 'fireball',
+        targets: 12,
+        abilities: [
+          [17, 0],
+          [120, 100]
+        ],
+        power: [26, 40]
+      })
+    ).toEqual({ attacks: false, attacksRoom: true, blesses: false });
+  });
+
+  it('offers a lasting spell on a friend as a blessing, never as an attack', () => {
+    const prev: Omit<WorldSpell, 'id'> = {
+      name: 'protection from evil',
+      duration: 50,
+      targets: 2,
+      abilities: [
+        [24, 0],
+        [111, 0],
+        [115, 8541],
+        [122, 20],
+        [122, 21],
+        [122, 108]
+      ]
+    };
+    expect(uses(prev)).toEqual({
+      attacks: false,
+      attacksRoom: false,
+      blesses: true
+    });
+    expect(
+      uses({ name: 'chant', duration: 40, targets: 13, abilities: [[22, 0]], power: [3, 3] })
+    ).toEqual({ attacks: false, attacksRoom: false, blesses: true });
+  });
+
+  it('offers a heal, a hold or a curse as neither', () => {
+    const none = { attacks: false, attacksRoom: false, blesses: false };
+    expect(
+      uses({ name: 'minor healing', targets: 2, abilities: [[18, 0]], power: [2, 8] })
+    ).toEqual(none);
+    expect(
+      uses({
+        name: 'hold person',
+        duration: 4,
+        targets: 8,
+        abilities: [[74, 0]],
+        power: [100, 100]
+      })
+    ).toEqual(none);
+    expect(
+      uses({
+        name: 'greater curse',
+        duration: 40,
+        targets: 8,
+        abilities: [
+          [22, 0],
+          [52, 0]
+        ]
+      })
+    ).toEqual(none);
   });
 });
 

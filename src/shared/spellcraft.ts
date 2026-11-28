@@ -28,7 +28,13 @@
  * it imports nothing from here, which `module-cycle.test.ts` holds.
  */
 
-import { abilityHurts, carriesAbility, DISPELL_MAGIC_ABILITY, HAZARD_ABILITY } from './abilities';
+import {
+  abilityHurts,
+  carriesAbility,
+  DISPELL_MAGIC_ABILITY,
+  HAZARD_ABILITY,
+  spellWounds
+} from './abilities';
 import { CURES, type Cure, type SpellsConfig } from './config';
 import { buffNames, type ActiveBuff, type KnownSpell } from './character';
 import type { WorldSpell } from './world';
@@ -356,12 +362,49 @@ export function spellServes(
   return serves;
 }
 
-/** `spellServes` over a realm row, its `EndCast` read through `byId`: the one reading the pickers and the automation share. */
+/**
+ * What a picker offers a spell for, beyond the conditions it serves: an
+ * attack on one monster, an attack on the room, a blessing. Read off the whole
+ * row, since each turns on who the spell is aimed at as well as its columns.
+ */
+export interface SpellUses extends SpellServes {
+  /**
+   * Aimed at one monster (`Targets` 4 or 8) and wounds it (`spellWounds`):
+   * `harm`, `turn undead`. Wider than `weighsAsAttack`, which Auto Choose asks
+   * of a spell it must price off its power; a spell the player names is cast
+   * as named, so any spell that wounds belongs in the field.
+   */
+  attacks: boolean;
+  /** Aimed at every monster in the room (`Targets` 12) and wounds them: `fireball`. */
+  attacksRoom: boolean;
+  /** `isBlessing`. */
+  blesses: boolean;
+}
+
+/**
+ * A blessing: a spell that lasts (`Duration`), cast on the caster or a friend.
+ * `blessingOf` reads an item's spell by the same rule, so the list a picker
+ * offers and the items Auto Choose Blessings weighs agree. `unknown` passes,
+ * as for `castsOnSelf`'s other callers.
+ */
+export function isBlessing(spell: WorldSpell): boolean {
+  return (spell.duration ?? 0) > 0 && castsOnSelf(spellTargeting(spell.targets));
+}
+
+/** `spellServes` over a realm row, its `EndCast` read through `byId`, with `SpellUses`: the one reading the pickers and the automation share. */
 export function servesOf(
   spell: WorldSpell,
   byId: (id: number) => WorldSpell | null | undefined
-): SpellServes {
-  return spellServes(spell.abilities, (id) => byId(id)?.abilities);
+): SpellUses {
+  const aim = spellTargeting(spell.targets);
+  // A realm's own zero reads `unknown`, and offers the spell to both fields.
+  const wounds = spellWounds(spell);
+  return {
+    ...spellServes(spell.abilities, (id) => byId(id)?.abilities),
+    attacks: wounds && (aim === 'enemy' || aim === 'creature' || aim === 'unknown'),
+    attacksRoom: wounds && (aim === 'enemies' || aim === 'unknown'),
+    blesses: isBlessing(spell)
+  };
 }
 
 /** Whether the realm's row for a spell heals hit points: a cast that prints no amount is drawn as a heal on it (todo 20261018-1314-01). */

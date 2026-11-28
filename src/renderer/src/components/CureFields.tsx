@@ -1,4 +1,4 @@
-import SpellField from './SpellPicker';
+import SpellField, { usedFor } from './SpellPicker';
 import { t } from '../lib/i18n';
 import { CURES, type Cure } from '@shared/config';
 import type { CuresDraft } from '@shared/drafts';
@@ -36,18 +36,13 @@ function labelOf(cure: Cure): string {
 }
 
 /**
- * The spells this realm says would end that condition.
- *
- * **A spell the realm cannot place is offered**, which is the rule every
- * picker here keeps: `serves` absent means this build could not read the
- * realm's columns, and a field emptied by ignorance is worse than one holding
- * a spell that turns out not to help. A realm that answers for every spell and
- * says none of them serves leaves the field empty, which is the true answer —
- * the gate beside it has already said the book cannot cure this.
+ * The spells this realm says would end that condition (`usedFor`). A realm
+ * that answers for every spell and says none of them serves leaves the field
+ * empty, which is the true answer: the gate beside it has already said the
+ * book cannot cure this.
  */
 function serving(spells: readonly SpellOption[], cure: Cure): SpellOption[] {
-  const flag = CURE_CONDITION[cure];
-  return spells.filter((spell) => spell.serves === undefined || spell.serves[flag]);
+  return usedFor(spells, CURE_CONDITION[cure]);
 }
 
 /**

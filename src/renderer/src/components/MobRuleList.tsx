@@ -1,9 +1,11 @@
+import { useMemo } from 'react';
+
 import { fieldHintId } from './FormField';
 import { Hint } from './Hint';
 import Icon from './Icon';
 import InheritedMobRules from './InheritedMobRules';
 import NameCombo from './NameCombo';
-import { SpellCombo } from './SpellPicker';
+import { SpellCombo, usedFor } from './SpellPicker';
 import ToggleChip from './ToggleChip';
 import { fractionOf, percentOf } from '../lib/form';
 import { t } from '../lib/i18n';
@@ -81,6 +83,8 @@ export default function MobRuleList({
   inherits,
   onChange
 }: MobRuleListProps): React.JSX.Element {
+  // A row's spell stands in for the attack spell (`MobCast`), so it offers the same list.
+  const attacks = useMemo(() => usedFor(spells, 'attacks'), [spells]);
   const replace = (index: number, row: MobRule) =>
     onChange(rows.map((entry, at) => (at === index ? row : entry)));
 
@@ -152,7 +156,7 @@ export default function MobRuleList({
                       replace(index, { ...row, cast: { spell, times: row.cast?.times ?? 0 } })
                     }
                     placeholder={t('settings.combat.mobRuleSpellPlaceholder')}
-                    spells={spells}
+                    spells={attacks}
                     value={row.cast?.spell ?? ''}
                   />
                   <label>

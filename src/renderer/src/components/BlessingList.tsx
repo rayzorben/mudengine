@@ -1,8 +1,10 @@
+import { useMemo } from 'react';
+
 import Icon from './Icon';
 import RowGrip from './RowGrip';
 import ToggleChip from './ToggleChip';
 import { useRowReorder } from '../hooks/useRowReorder';
-import { SpellCombo } from './SpellPicker';
+import { SpellCombo, usedFor } from './SpellPicker';
 import { t } from '../lib/i18n';
 import type { BlessingDraft } from '@shared/drafts';
 import type { SpellOption } from '@shared/ipc';
@@ -50,6 +52,7 @@ export default function BlessingList({
   namePrefix,
   onChange
 }: BlessingListProps) {
+  const offered = useMemo(() => usedFor(spells, 'blesses'), [spells]);
   const update = (index: number, change: Partial<BlessingDraft>) =>
     onChange(blessings.map((entry, at) => (at === index ? { ...entry, ...change } : entry)));
 
@@ -89,7 +92,7 @@ export default function BlessingList({
                   name={`${namePrefix}-${index}-spell`}
                   onChange={(spell) => update(index, { spell })}
                   placeholder={t('settings.spells.pickerPlaceholder')}
-                  spells={spells}
+                  spells={offered}
                   value={blessing.spell}
                 />
                 <select

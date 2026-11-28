@@ -3,14 +3,14 @@
  * options page, as `HealFields` is: the single-target and room drain spells
  * and the pair of health figures that start and stop them. Each value is as
  * the page holds it, a percent for a threshold. The pickers offer only the
- * spells the realm says drain (`drainsIn`).
+ * spells the realm says drain (`usedFor`).
  */
 import { useMemo } from 'react';
 import type { VitalThresholds } from '@shared/character';
 import type { SpellOption } from '@shared/ipc';
 import type { SettingPath } from '@shared/decisionSettings';
 import { NumberField } from './FormField';
-import SpellField, { drainsIn } from './SpellPicker';
+import SpellField, { usedFor } from './SpellPicker';
 import { barOf, figureOf } from '../lib/form';
 import { t } from '../lib/i18n';
 
@@ -44,7 +44,7 @@ export default function DrainFields({
   hpMax,
   namePrefix
 }: DrainFieldsProps): React.JSX.Element {
-  const drains = useMemo(() => drainsIn(spells), [spells]);
+  const drains = useMemo(() => usedFor(spells, 'drains'), [spells]);
   const threshold = ({
     field,
     name,
