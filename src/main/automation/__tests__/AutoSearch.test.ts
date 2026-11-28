@@ -65,6 +65,8 @@ let now: CharacterState;
 let quarry: (state: CharacterState) => boolean;
 /** Moves the server has still to run (`CharacterTracker.pendingMoves`): none unless a test says so. */
 let moves: number;
+/** Whether the room read asked after a kill is unanswered (`AutoLoot.floorReadOwed`). */
+let floorRead: boolean;
 let queueSearch: (config?: SearchConfig, enabled?: boolean) => AutoSearch;
 /** A status line: proposed against this state, and sent against it too. */
 const at = (search: AutoSearch, said: CharacterState): void => {
@@ -84,12 +86,14 @@ beforeEach(() => {
   now = state();
   quarry = () => false;
   moves = 0;
+  floorRead = false;
   queueSearch = (over = config(), enabled = true) =>
     new AutoSearch(over, enabled, queue, {
       stateNow: () => now,
       signs: { quarry: (said) => quarry(said), monsterSwung: () => false },
       moveInFlight: () => moves > 0,
-      standsDown: () => false
+      standsDown: () => false,
+      floorReadOwed: () => floorRead
     });
 });
 afterEach(() => {
@@ -141,6 +145,35 @@ describe('a search is in flight until its answer', () => {
     at(search, state());
     vi.advanceTimersByTime(TUNING.search.answerMs + 1);
     expect(search.inFlight).toBe(false);
+  });
+});
+
+/*
+ * Festus on OCI, 2026-11-27: the Enter sent at a kill and the `search` sent
+ * 20ms behind it were answered in that order, the Enter's room name disarmed
+ * the classifier's slot, and the walk waited out the answer window 1,411 times.
+ */
+describe('a search behind the room read asked after a kill', () => {
+  it('waits for the read, and goes on the statline after it', () => {
+    const search = queueSearch();
+    floorRead = true;
+    at(search, state());
+    expect(sent).toEqual([]);
+    expect(search.inFlight).toBe(false);
+    // The read's room has arrived; its statline proposes the search again.
+    floorRead = false;
+    at(search, state());
+    expect(sent).toEqual(['search']);
+  });
+
+  it('is not sent ahead of the step while the read is owed', () => {
+    const search = queueSearch();
+    floorRead = true;
+    search.beforeStep(state());
+    expect(sent).toEqual([]);
+    floorRead = false;
+    search.beforeStep(state());
+    expect(sent).toEqual(['search']);
   });
 });
 

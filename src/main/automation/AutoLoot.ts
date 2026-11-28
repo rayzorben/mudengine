@@ -291,6 +291,11 @@ export class AutoLoot implements SessionModule {
     return this.floor.inFlight || this.taking();
   }
 
+  /** Whether the room read asked after a kill is unanswered: a search sent now would be answered behind it. */
+  get floorReadOwed(): boolean {
+    return this.floor.inFlight;
+  }
+
   /**
    * Names something else wants picked up for as long as it is asking.
    *

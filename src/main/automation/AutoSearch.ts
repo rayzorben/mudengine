@@ -90,6 +90,14 @@ export interface SearchEvents {
   moveInFlight(): boolean;
   /** A timed spell's walk or a run: nothing but the move goes out. */
   standsDown(state: CharacterState): boolean;
+  /**
+   * Whether the room read asked after a kill is unanswered (`AutoLoot.floorReadOwed`).
+   * The server answers in order, so that read's room name arrives ahead of a
+   * search sent behind it and `Classifier.answerSearch` disarms on it: the
+   * search's own listing then read as an open floor and the walk waited out
+   * `tuning.search.answerMs` after every kill (Festus on OCI, 2026-11-27).
+   */
+  floorReadOwed(): boolean;
   /** Said and recorded: the walk waits on a sent search, and the wait that ran out. */
   notice?: NoticeSink;
 }
@@ -151,14 +159,19 @@ export class AutoSearch implements SessionModule {
 
   /**
    * Whether a search sent now would be about `here`: no fight, no move the
-   * server has still to run, and the character still standing on the arrival
-   * it was proposed for. Six typed `e` put six moves in the server's input
-   * before the first room printed, and a search proposed on that room ran
-   * after all six (todo 88).
+   * server has still to run, no room read still owed, and the character still
+   * standing on the arrival it was proposed for. Six typed `e` put six moves
+   * in the server's input before the first room printed, and a search proposed
+   * on that room ran after all six (todo 88).
    */
   private searchesHere(here: string): boolean {
     const now = this.events.stateNow();
-    return !this.fightHere(now) && !this.events.moveInFlight() && whereIsThis(now) === here;
+    return (
+      !this.fightHere(now) &&
+      !this.events.moveInFlight() &&
+      !this.events.floorReadOwed() &&
+      whereIsThis(now) === here
+    );
   }
 
   configure(config: SearchConfig, enabled: boolean): void {
@@ -251,6 +264,8 @@ export class AutoSearch implements SessionModule {
      */
     if (this.fightHere(state)) return null;
     if (this.events.standsDown(state)) return null;
+    // The statline that closes the read's room proposes the search again.
+    if (this.events.floorReadOwed()) return null;
     return this.tries < this.config.tries ? here : null;
   }
 

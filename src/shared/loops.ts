@@ -766,6 +766,12 @@ export interface LoopProgress {
   rateFrom: { at: number; exp: number } | null;
   /** How long after `rateFrom` the rate is first said (`walk.expRateGraceMinutes`). */
   rateGraceMs: number;
+  /**
+   * Steps each leg of this run took as walked, the least seen per leg and in
+   * no order (`LegSteps`); empty until a leg has been walked. What the card
+   * prices the load against (`shared/loadCost.ts`).
+   */
+  legSteps: readonly number[];
 }
 
 /**
@@ -818,7 +824,8 @@ export const NO_LOOP: LoopProgress = {
   bounce: false,
   expected: null,
   rateFrom: null,
-  rateGraceMs: 0
+  rateGraceMs: 0,
+  legSteps: []
 };
 
 /** What one path file came to. */

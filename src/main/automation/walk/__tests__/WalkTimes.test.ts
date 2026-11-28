@@ -24,7 +24,8 @@ describe('what the window is told of the rounds', () => {
     expect(roundTimingAt(times, now)).toEqual({
       periodMs: next.periodMs,
       nextInMs: next.at - now,
-      offRoundMs: null
+      offRoundMs: null,
+      stepMs: null
     });
   });
 

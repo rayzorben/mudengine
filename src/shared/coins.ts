@@ -362,3 +362,32 @@ export function wealthOf(state: Pick<CharacterState, 'inventory' | 'banks'>): nu
   const purse = state.inventory.wealth;
   return purse === null ? null : purse + bankedCopper(state.banks);
 }
+
+/**
+ * Coins of any kind to one of encumbrance: GreaterMUD `MoneyContainer.cs:216`
+ * sums the five rolls and divides by three. Rayzor's 754 and 777 gold crowns
+ * weighed 1380 and 1388 on Paradigm (OCI, 2026-11-25).
+ */
+export const COINS_PER_WEIGHT = 3;
+
+/** What the carried coins weigh, or null while any count is unread. */
+export function coinWeight(coins: Coins): number | null {
+  let count = 0;
+  for (const which of DENOMINATIONS) {
+    const carried = coins[which];
+    if (carried === null) return null;
+    count += carried;
+  }
+  return Math.floor(count / COINS_PER_WEIGHT);
+}
+
+/** What the same money weighs as the fewest coins it changes into (`copperSpread`), or null while any count is unread. */
+export function coinWeightChanged(coins: Coins): number | null {
+  let copper = 0;
+  for (const which of DENOMINATIONS) {
+    const carried = coins[which];
+    if (carried === null) return null;
+    copper += carried * COPPER_PER[which];
+  }
+  return coinWeight(countedCoins(copperSpread(copper)));
+}

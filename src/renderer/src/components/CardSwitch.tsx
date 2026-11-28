@@ -212,6 +212,7 @@ function cardBody(id: CardId, ctx: CardContext): ReactNode {
           onStart={ctx.startMoving}
           onStop={ctx.stopMoving}
           onWalkOn={ctx.walkOnWithoutParty}
+          rounds={view.automation.rounds}
           walk={view.walk}
         />
       );

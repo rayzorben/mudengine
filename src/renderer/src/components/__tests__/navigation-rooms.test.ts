@@ -53,6 +53,7 @@ describe('the rooms ahead on the Navigation card', () => {
           walk: walking,
           loop: NO_LOOP,
           character: EMPTY_CHARACTER,
+          rounds: null,
           loops: null,
           onChoose: (map: number, room: number) => chosen.push([map, room]),
           onStart: vi.fn(),

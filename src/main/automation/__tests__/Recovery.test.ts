@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { CommandQueue } from '../CommandQueue';
 import { FollowersWait } from '../FollowersWait';
 import { fightIsHere, Recovery, type RecoverySettings } from '../Recovery';
-import { HangUpWatch, MOB_ENGAGED_MS } from '../HangUp';
+import { fightSigns, HangUpWatch, MOB_ENGAGED_MS } from '../HangUp';
 import { t } from '../../app/i18n';
 import { tuning } from '../../app/tuning';
 import { DEFAULT_CONFIG, type AutomationConfig, type HealthConfig } from '../../../shared/config';
@@ -1456,12 +1456,10 @@ describe('no rest while a monster here is still swinging', () => {
         terminator: 'newline',
         confidence: 1
       },
-      EMPTY_CHARACTER
+      // As the tracker leaves it: a vouched attacker is in the room (`blowOnMe`).
+      { ...EMPTY_CHARACTER, room: withMob('big gravedigger') }
     );
-  const signsOf = (on: HangUpWatch): FightSigns => ({
-    monsterSwung: (now) => on.monsterSwung(now),
-    quarry: () => false
-  });
+  const signsOf = (on: HangUpWatch): FightSigns => fightSigns(on, () => false);
   const low = { hp: 20, hpMax: 100 };
   const resting = (on: HangUpWatch): Recovery =>
     new Recovery(settings(health({ restBelow: 0.5 })), queue, { signs: signsOf(on) });
@@ -1507,6 +1505,26 @@ describe('no rest while a monster here is still swinging', () => {
     const struck = watch();
     blow(struck);
     resting(struck).onCharacter(state({ ...low }));
+    drain();
+    expect(sent).toEqual(['rest']);
+  });
+
+  /*
+   * Yang on OCI, 2026-11-27: the slime beast that swung is dead and a kobold
+   * slave that never swings is still listed. `rest` went out 12s late 224
+   * times in one capture.
+   */
+  it('rests after the kill beside a monster that never swung', () => {
+    const struck = watch();
+    blow(struck);
+    const beside = (name: string): CharacterState =>
+      state({ ...low, inCombat: false, combat: fighting(), room: withMob(name) });
+    // Positive control: the monster that swung, still listed, holds the rest.
+    const held = resting(struck);
+    held.onCharacter(beside('big gravedigger'));
+    drain();
+    expect(sent).toEqual([]);
+    resting(struck).onCharacter(beside('kobold slave'));
     drain();
     expect(sent).toEqual(['rest']);
   });

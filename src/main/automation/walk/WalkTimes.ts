@@ -38,6 +38,7 @@ export function roundTimingAt(times: WalkTimesRead, now: number): RoundTiming | 
     periodMs: next.periodMs,
     nextInMs: next.at - now,
     offRoundMs:
-      stepMs === null ? null : offRoundMs(next.periodMs, stepMs, tuning().walk.offRoundMarginMs)
+      stepMs === null ? null : offRoundMs(next.periodMs, stepMs, tuning().walk.offRoundMarginMs),
+    stepMs
   };
 }

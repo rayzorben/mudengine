@@ -15,6 +15,8 @@ export interface RoundTiming {
   nextInMs: number;
   /** How long after each round a step still goes, ms; null while no step is measured. */
   offRoundMs: number | null;
+  /** The usual step, send to arrival, ms; null while no step is measured (`StepTimes.usual`). */
+  stepMs: number | null;
 }
 
 /** Whether a step with `leftMs` to the next round goes now rather than waiting for it. */

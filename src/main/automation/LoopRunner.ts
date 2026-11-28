@@ -76,6 +76,7 @@ import { refusedLegOf, type RefusedLeg } from '../../shared/refusedLeg';
 import { tuning } from '../app/tuning';
 import { manaFraction, percentText } from '../../shared/automation';
 import type { SessionModule } from './Module';
+import { LegSteps } from './LegSteps';
 
 /**
  * The walk failures that are really location-trust failures — the character
@@ -204,6 +205,10 @@ export class LoopRunner implements SessionModule {
    */
   private stopRooms: Array<RoomId | null> = [];
   private index = 0;
+  /** Steps each leg took as walked, for the Loop card's load line (`LoopProgress.legSteps`). */
+  private readonly legs = new LegSteps();
+  /** `Room.arrival` on the last statline, which `legs` counts steps off. */
+  private arrival = 0;
   private forward = true;
   private laps = 0;
   /** The lap came round since the last stop reached: the next one turns combat on. */
@@ -466,7 +471,8 @@ export class LoopRunner implements SessionModule {
       bounce: this.loop?.bounce ?? false,
       expected: this.expected,
       rateFrom: this.rateSince,
-      rateGraceMs: expRateGraceMs(this.walk)
+      rateGraceMs: expRateGraceMs(this.walk),
+      legSteps: this.legs.steps
     };
   }
 
@@ -497,6 +503,7 @@ export class LoopRunner implements SessionModule {
     if (state.phase !== 'in-game') return t('automation.loops.refusalNotInRealm');
     this.loop = loop;
     this.stopRooms = this.roomsOf(loop);
+    this.legs.reset();
     this.laps = 0;
     this.cameRound = false;
     this.failures = 0;
@@ -682,6 +689,7 @@ export class LoopRunner implements SessionModule {
     this.clearTimer();
     this.loop = null;
     this.stopRooms = [];
+    this.legs.reset();
     this.status = 'idle';
     this.reason = null;
     this.index = 0;
@@ -843,6 +851,7 @@ export class LoopRunner implements SessionModule {
     if (this.status !== 'idle') return;
     this.loop = lap.loop;
     this.stopRooms = this.roomsOf(lap.loop);
+    this.legs.reset();
     this.index = lap.index;
     this.forward = lap.forward;
     this.laps = lap.laps;
@@ -1027,6 +1036,7 @@ export class LoopRunner implements SessionModule {
   /** Character state changed: the moment a fight ends, or a linger lapses. */
   onCharacter(state: CharacterState): void {
     if (this.status !== 'running' || !this.loop) return;
+    this.arrival = state.room.arrival;
     /*
      * Before the phase check, not after: a lost socket leaves the phase
      * `unknown` and the next connection walks it through the login screens,
@@ -1614,9 +1624,12 @@ export class LoopRunner implements SessionModule {
     this.events.progress?.(this.progress);
   }
 
-  private step(): void {
+  /** On to the next stop. `reached` is false for a stop given up on, which no leg was walked to. */
+  private step(reached = true): void {
     const loop = this.loop;
     if (!loop) return;
+    if (reached) this.legs.leaving(this.index, this.arrival);
+    else this.legs.lost();
     // Leaving: the clock on the stop being left starts now, if this visit
     // actually cleared it. Before the index moves, because it is about the
     // stop under the character's feet.
@@ -1714,7 +1727,7 @@ export class LoopRunner implements SessionModule {
       return why;
     }
     this.events.notice?.(t('automation.loops.skippingStop', { stopName, why }), 'loop-fail');
-    this.step();
+    this.step(false);
     return why;
   }
 

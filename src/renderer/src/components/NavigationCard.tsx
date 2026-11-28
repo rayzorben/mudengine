@@ -6,9 +6,11 @@ import { t } from '../lib/i18n';
 import type { CharacterState } from '@shared/character';
 import { expRateSince, loopIsResting, type LoopProgress } from '@shared/loops';
 import { expectedFromWords } from '@shared/hunting';
+import type { RoundTiming } from '@shared/roundTiming';
 import { compact } from '../lib/rates';
 import Icon from './Icon';
 import Kpi from './viz/Kpi';
+import LoadLines from './LoadLines';
 import LoopTiles from './LoopTiles';
 import LapRing from './viz/LapRing';
 import Ring from './viz/Ring';
@@ -26,6 +28,8 @@ export interface NavigationCardProps extends CardChrome {
   walk: WalkProgress;
   loop: LoopProgress;
   character: CharacterState;
+  /** The measured round and step, for what the load costs the loop (`LoadLines`). */
+  rounds: RoundTiming | null;
   /**
    * The character's own loops, to pick one to run. Null on a pinned float,
    * whose list belongs to the shown character: with nothing to pick from the
@@ -82,6 +86,7 @@ function NavigationCard({
   walk,
   loop,
   character,
+  rounds,
   loops,
   onChoose,
   onStart,
@@ -505,6 +510,9 @@ function NavigationCard({
             value={ranFor === null ? null : duration(ranFor)}
           />
         </div>
+      )}
+      {running && (
+        <LoadLines inventory={character.inventory} legSteps={loop.legSteps} rounds={rounds} />
       )}
 
       {/*

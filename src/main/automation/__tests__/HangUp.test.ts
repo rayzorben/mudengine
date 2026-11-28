@@ -235,6 +235,33 @@ describe('whether hanging up would be penalised', () => {
     expect(watch.monsterSwung(T0 + 1000)).toBe(true);
   });
 
+  /* Yang on OCI, 2026-11-27: `rest` waited out the window beside a kobold slave after the slime beast died. */
+  it('says a monster swung here only while the one that swung is listed', () => {
+    const room = (names: Array<[string, MobDisposition]>): CharacterState =>
+      state({ room: { ...EMPTY_CHARACTER.room, occupants: mobs_(names) } });
+    const both = room([
+      ['small slime beast', 'hostile'],
+      ['angry kobold slave', 'passive']
+    ]);
+    const watch = new HangUpWatch();
+    watch.observe(block('mob-hits', { attacker: 'small slime beast' }), both);
+    expect(watch.swungHere(both, T0 + 1000)).toBe(true);
+    expect(watch.swungHere(room([['angry kobold slave', 'passive']]), T0 + 1000)).toBe(false);
+    // The coarse clock the hangup reads is unchanged.
+    expect(watch.monsterSwung(T0 + 1000)).toBe(true);
+    expect(watch.swungHere(both, T0 + MOB_ENGAGED_MS)).toBe(false);
+  });
+
+  it('counts a blow from something the room did not list while any monster is here', () => {
+    const watch = new HangUpWatch();
+    watch.observe(block('mob-hits', {}), state());
+    const beside = state({
+      room: { ...EMPTY_CHARACTER.room, occupants: mobs_([['angry kobold slave', 'passive']]) }
+    });
+    expect(watch.swungHere(beside, T0 + 1000)).toBe(true);
+    expect(watch.swungHere(state(), T0 + 1000)).toBe(false);
+  });
+
   /* The user, 2026-11-04: a monster's damage line stops the room damage count; the river's own line reads as a miss. */
   it('marks a damage line from anything not a player, and never a miss or a player', () => {
     const missed = new HangUpWatch();

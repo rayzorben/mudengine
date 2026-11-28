@@ -2161,8 +2161,8 @@ export function monstersHere(state: CharacterState): boolean {
 
 /** What says a fight is here when the state does not: asked of the session, never worked out. */
 export interface FightSigns {
-  /** A monster hit or swung at this character lately (`HangUpWatch.monsterSwung`). */
-  monsterSwung(now: number): boolean;
+  /** A monster still in `state`'s room hit or swung at this character lately (`HangUpWatch.swungHere`). */
+  monsterSwung(now: number, state: CharacterState): boolean;
   /** A monster auto-combat would open on here now (`AutoCombat.quarry`). */
   quarry(state: CharacterState): boolean;
 }
@@ -2175,11 +2175,12 @@ export const NO_FIGHT_SIGNS: FightSigns = { monsterSwung: () => false, quarry: (
  * the character lately, or one auto-combat is about to open on (todo 131).
  * A heal's `*Combat Off*` clears the flag, the attackers and the target
  * together while the monster goes on swinging, and an `aa` unanswered is
- * not yet a fight on the state. The monster must still be here, so a run
- * that got out reads as out.
+ * not yet a fight on the state. The monster that swung must still be here,
+ * so a run that got out reads as out and a kill beside a monster that never
+ * swung reads as over.
  */
 export function fightSigned(state: CharacterState, signs: FightSigns, now: number): boolean {
-  return (signs.monsterSwung(now) && monstersHere(state)) || signs.quarry(state);
+  return (signs.monsterSwung(now, state) && monstersHere(state)) || signs.quarry(state);
 }
 
 /** `fightIsRunning`, or a fight only the signs show: the one test for a cast or a search. */

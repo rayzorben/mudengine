@@ -618,7 +618,7 @@ describe("the game view's console", () => {
 });
 
 describe('the ring round the arena', () => {
-  const timing = { periodMs: 5000, nextInMs: 1200, offRoundMs: 2022 };
+  const timing = { periodMs: 5000, nextInMs: 1200, offRoundMs: 2022, stepMs: 1439 };
 
   it('puts the round on this window clock', () => {
     expect(anchorOf(null, timing, 10_000)).toEqual({

@@ -5,6 +5,7 @@ import {
   monstersHere,
   standingOf,
   type CharacterState,
+  type FightSigns,
   type RoomOccupant
 } from '../../shared/character';
 import { occupantAttacksOnSight } from '../../shared/mobRules';
@@ -99,6 +100,10 @@ export class HangUpWatch implements SessionModule {
   private lastPvpAt: number | null = null;
   /** Last time a mob hit or swung at this character. */
   private lastMobBlowAt: number | null = null;
+  /** When each monster the room lists last hit or swung at this character, by `mobKey`. */
+  private readonly swings = new Map<string, number>();
+  /** The last such blow from something the room did not list: it may be anything here. */
+  private unplacedBlowAt: number | null = null;
   /** Last time something not a player took health off this character with a damage line. */
   private lastMobHitAt: number | null = null;
   /** Who, for the reason line. */
@@ -109,9 +114,32 @@ export class HangUpWatch implements SessionModule {
   /** A new connection is a new character-in-the-realm; nothing carries over. */
   reset(): void {
     this.lastPvpAt = null;
+    this.forgetBlows();
+    this.lastPvpWith = null;
+  }
+
+  /** No monster's blow is remembered: a new connection, or the temple a death moved the character to. */
+  private forgetBlows(): void {
     this.lastMobBlowAt = null;
     this.lastMobHitAt = null;
-    this.lastPvpWith = null;
+    this.swings.clear();
+    this.unplacedBlowAt = null;
+  }
+
+  /**
+   * A monster's blow, kept against the monster the room lists for it. The
+   * tracker has already put a vouched attacker in the room (`blowOnMe`), so a
+   * name the room does not hold is one nothing placed.
+   */
+  private swung(block: Block, state: CharacterState, attacker = block.groups['attacker']): void {
+    this.lastMobBlowAt = block.at;
+    for (const [name, at] of this.swings) if (!within(at, block.at)) this.swings.delete(name);
+    const key = attacker === undefined ? null : mobKey(attacker);
+    if (key !== null && state.room.occupants.some((who) => isMonsterNamed(who, key))) {
+      this.swings.set(key, block.at);
+    } else {
+      this.unplacedBlowAt = block.at;
+    }
   }
 
   /**
@@ -133,18 +161,17 @@ export class HangUpWatch implements SessionModule {
       // `The <mob> ... you` — the article is what distinguishes a monster's
       // blow from a player's in this server's phrasing.
       case 'mob-hits':
-        this.lastMobBlowAt = block.at;
+        this.swung(block, state);
         this.hitBy(state, block.at);
         return;
       case 'mob-misses':
-        this.lastMobBlowAt = block.at;
+        this.swung(block, state);
         return;
 
       // The monster that landed the killing blow is not in the temple the death
       // moves the character to. A player's window stays: the server charges it.
       case 'user-dies':
-        this.lastMobBlowAt = null;
-        this.lastMobHitAt = null;
+        this.forgetBlows();
         return;
 
       /*
@@ -166,7 +193,7 @@ export class HangUpWatch implements SessionModule {
             this.events.pvpBlow?.(attacker, block.at, kind === 'player');
           }
           if (kind === 'player') return;
-          this.lastMobBlowAt = block.at;
+          this.swung(block, state, attacker);
           this.hitBy(state, block.at);
           return;
         }
@@ -267,6 +294,21 @@ export class HangUpWatch implements SessionModule {
     return within(this.lastMobBlowAt, now);
   }
 
+  /**
+   * Whether a monster that hit or swung at this character inside
+   * `MOB_ENGAGED_MS` is still in the room: what `FightSigns.monsterSwung`
+   * asks. A blow from something the room did not list counts while anything
+   * here is not a player. Any monster here used to count, and Yang's `rest`
+   * went out 12s after every kill beside a kobold slave that never swung
+   * (OCI, 2026-11-27).
+   */
+  swungHere(state: CharacterState, now: number): boolean {
+    if (within(this.unplacedBlowAt, now) && monstersHere(state)) return true;
+    return state.room.occupants.some(
+      (who) => who.kind !== 'player' && within(this.swings.get(mobKey(who.name)) ?? null, now)
+    );
+  }
+
   /** A damage line on this character from no player: a monster's only with one here or a fight on. */
   private hitBy(state: CharacterState, at: number): void {
     if (monstersHere(state) || fightIsRunning(state)) this.lastMobHitAt = at;
@@ -308,9 +350,22 @@ export class HangUpWatch implements SessionModule {
  * the party or the room's listing says so, a monster where the listing does
  * (the realm's table placed it), else unknown.
  */
+/** The fight signs a session hands its modules: this watch's swings and auto-combat's quarry. */
+export function fightSigns(
+  watch: Pick<HangUpWatch, 'swungHere'>,
+  quarry: FightSigns['quarry']
+): FightSigns {
+  return { monsterSwung: (now, state) => watch.swungHere(state, now), quarry };
+}
+
 /** Whether a blow at `at` is inside `MOB_ENGAGED_MS` of `now`. */
 function within(at: number | null, now: number): boolean {
   return at !== null && now - at < MOB_ENGAGED_MS;
+}
+
+/** Whether this is something in the room that is not a player and answers to `key` (`mobKey`). */
+function isMonsterNamed(who: RoomOccupant, key: string): boolean {
+  return who.kind !== 'player' && mobKey(who.name) === key;
 }
 
 function kindOf(state: CharacterState, name: string): RoomOccupant['kind'] {

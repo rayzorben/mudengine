@@ -3490,6 +3490,16 @@ cards:
       lapsLine:
         one: 1 lap completed
         many: '{laps} laps completed'
+      # What a step costs the running loop, and what a lighter pack would save.
+      # A kill lands on a round, so a leg costs whole rounds.
+      load:
+        step: A step takes {step}s. A round is {round}s.
+        stepLoaded: A step takes {step}s, {load}s of it the load. A round is {round}s.
+        lighter:
+          one: '1 of {total} legs takes a round less {weight} lighter.'
+          many: '{legs} of {total} legs take a round less {weight} lighter.'
+        coinsEnough: Changing your coins at a bank is {weight} lighter, which does it.
+        coinsShort: Changing your coins at a bank is {weight} lighter.
       # Nothing moving: the loops play could start, one tile each.
       loopsCaption: Your loops
       stopsLine:

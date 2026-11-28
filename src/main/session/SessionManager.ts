@@ -19,7 +19,7 @@ import {
 import type { AutomationSnapshot, SafetyDecision } from '../../shared/automation';
 import { LoginAutomator } from '../automation/LoginAutomator';
 import { RuleEngine } from '../automation/RuleEngine';
-import { HangUpWatch } from '../automation/HangUp';
+import { fightSigns, HangUpWatch } from '../automation/HangUp';
 import { AutoCombat } from '../automation/AutoCombat';
 import { Recovery } from '../automation/Recovery';
 import { AutoDeposit } from '../automation/AutoDeposit';
@@ -98,7 +98,7 @@ import { LineTokenizer, plainText } from '../net/LineTokenizer';
 import { DialCancelled, TelnetClient } from '../net/TelnetClient';
 import { LinkWatch } from './LinkWatch';
 import { acknowledges, type Block } from '../../shared/blocks';
-import { type CharacterState, type FightSigns, type SessionPhase } from '../../shared/character';
+import { type CharacterState, type SessionPhase } from '../../shared/character';
 import { wireItem } from '../../shared/entities';
 import type { RouteOptions, Traveller, WorldGraph } from '../world/WorldGraph';
 import { Errands, type RealmClass } from './Errands';
@@ -542,10 +542,7 @@ export class SessionManager {
         notice
       }
     );
-    const signs: FightSigns = {
-      monsterSwung: (at) => this.hangUp.monsterSwung(at),
-      quarry: (state) => this.combat.quarry(state)
-    };
+    const signs = fightSigns(this.hangUp, (state) => this.combat.quarry(state));
     // A room's own spell against this character: a way's stoppers, a rest refused, a room walled.
     const hazardParts = { world, tracker: this.tracker, errands: this.errands };
     this.roomHazards = new RoomHazards({ ...hazardParts, signs, hangUp: this.hangUp });
@@ -1208,6 +1205,7 @@ export class SessionManager {
       signs,
       moveInFlight,
       standsDown: (state) => moveOnly(state) || this.travel.isRetreating(),
+      floorReadOwed: () => this.loot.floorReadOwed,
       notice
     });
     // And the purse over the threshold, banked at the resolved room's own counter, never by
