@@ -20,6 +20,7 @@ import { NO_LOOP } from '../../../shared/loops';
 import { NOT_MOVING, type Movement } from '../../../shared/movement';
 import { classifyOccupant } from '../../../shared/mobs';
 import type { FledEntry } from '../../../shared/fled';
+import type { AfterRun } from '../../../shared/safety';
 import { IDLE_WALK } from '../../../shared/walk';
 import type { Route } from '../../../shared/world';
 
@@ -229,7 +230,7 @@ function travel(
     dropTyped: vi.fn(),
     notice: (message) => void notices.push(message),
     decided: (decision) => void decisions.push(decision),
-    hangUpTakesOver: overrides.hangUpTakesOver ?? (() => false),
+    hangUpAfterRun: overrides.hangUpAfterRun ?? (() => null),
     stepToBePlaced: overrides.stepToBePlaced ?? (() => undefined),
     fled: overrides.fled ?? (() => []),
     keepFled: overrides.keepFled ?? (() => {}),
@@ -407,6 +408,54 @@ describe('running from a fight', () => {
     (parts.tracker as { current: CharacterState }).current = empty;
     moving.settleEscape({ type: 'room' } as never, first.room);
     moving.considerEscape(empty);
+    expect(sent).toEqual(['n']);
+  });
+
+  /*
+   * Rayzor, 2026-11-16: under the hang-up line a salamander walked in behind
+   * the run and nothing ran, since the cooldown waits for a swing. Where the
+   * hang-up says the run was followed, the next run goes before the swing.
+   * The control is the test above: the same landing, and the cooldown holds.
+   */
+  it('runs again at once where the hang-up says a monster followed the run in', () => {
+    const first = hit(10, 'Dank Room', 1);
+    let afterRun: AfterRun | null = null;
+    const {
+      travel: moving,
+      sent,
+      parts
+    } = travel(first, 'none', true, undefined, {
+      settings: plain,
+      hangUpAfterRun: () => afterRun
+    });
+    moving.considerEscape(first);
+    const quiet = { ...hit(6, 'Weapons Shop', 2), combat: { ...first.combat, attackers: [] } };
+    (parts.tracker as { current: CharacterState }).current = quiet;
+    moving.settleEscape({ type: 'room' } as never, first.room);
+    afterRun = 'followed';
+    moving.considerEscape(quiet);
+    expect(sent).toEqual(['n', 'n']);
+  });
+
+  /* The control is *runs again at once from a monster that follows*: the same swing, and it runs. */
+  it('does not run again where the hang-up says the run was caught', () => {
+    const first = hit(10, 'Dank Room', 1);
+    let afterRun: AfterRun | null = null;
+    const {
+      travel: moving,
+      sent,
+      parts
+    } = travel(first, 'none', true, undefined, {
+      settings: plain,
+      hangUpAfterRun: () => afterRun
+    });
+    moving.considerEscape(first);
+    expect(sent).toEqual(['n']);
+    const next = hit(6, 'Sewer Tunnel', 2);
+    (parts.tracker as { current: CharacterState }).current = next;
+    moving.settleEscape({ type: 'room' } as never, first.room);
+    afterRun = 'caught';
+    moving.considerEscape(next);
     expect(sent).toEqual(['n']);
   });
 

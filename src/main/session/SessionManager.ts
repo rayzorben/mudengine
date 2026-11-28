@@ -1477,7 +1477,7 @@ export class SessionManager {
         fled,
         keepFled: (entries) => this.belongings.rememberFled(entries),
         driven: () => this.extensions.driving,
-        hangUpTakesOver: (state) => this.safety.takesOver(state),
+        hangUpAfterRun: (state) => this.safety.afterRun(state),
         stepToBePlaced: () => this.placing.step(),
         ...{ switchAutomation: switchNow, switches: this.switches },
         ...reports

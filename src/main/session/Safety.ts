@@ -34,6 +34,7 @@ import type { AutomationConfig } from '../../shared/config';
 import type { DecisionKind, NoticeSink } from '../../shared/decisionSettings';
 import { nakedAfterDeath } from '../../shared/gearLocks';
 import { rowPeaceFor, stanceHere, type MobRule } from '../../shared/mobRules';
+import type { AfterRun } from '../../shared/safety';
 import type { ConnectionEnd } from '../../shared/types';
 
 const HANG_UP: DecisionKind = 'hang-up';
@@ -93,14 +94,19 @@ export class Safety implements SessionModule {
   private lastHangUpRefusal: string | null = null;
   /**
    * A run the hang-up waits on: when the wait began, and how many runs had
-   * landed then, so its answer reads as landed or failed. Null while none waits.
+   * landed then, so its answer reads as landed or failed. `from` is the
+   * landing a monster followed this run out of, or null. Null while none waits.
    */
-  private runWaited: { readonly since: number; readonly landings: number } | null = null;
+  private runWaited: {
+    readonly since: number;
+    readonly landings: number;
+    readonly from: Landing | null;
+  } | null = null;
   /**
-   * The run the hang-up waited on got out, with the health it landed at: the
-   * hang-up stays off while nothing attacks and health holds. Null otherwise.
+   * The run the hang-up waited on got out (`Landing`): the hang-up stays off
+   * while nothing attacks, no monster is here and health holds. Null otherwise.
    */
-  private gotOut: { readonly hp: number; said: boolean } | null = null;
+  private gotOut: (Landing & { said: boolean }) | null = null;
   /**
    * The monster a `hangup` row names that the switch left standing in the
    * room, by key, so the refusal is said once while it stays (818).
@@ -420,7 +426,7 @@ export class Safety implements SessionModule {
     this.nothingHereSaid = null;
     // MegaMUD's HangupNotAfk off, for health alone: company and a `hangup` row still go (todo 79).
     if (hurt && !company && stalker === null && this.playerIsHere(why)) return;
-    if (this.waitForTheRun(why)) return;
+    if (this.waitForTheRun(state, why)) return;
     // Health alone: a player or a `hangup` row is a reason the run did not answer.
     if (!company && stalker === null && this.theRunGotOut(state, why)) return;
     this.hangUpOrRefuse(state, why, HANG_UP);
@@ -429,15 +435,21 @@ export class Safety implements SessionModule {
   /**
    * Another player's `@hangup`, `@relog` or `@panic!`, granted and let through
    * (todo 118): the same hang-up, under the same charge refusals, as the
-   * client's own. True when it hung up.
+   * client's own. True when it hung up. `redials` is `@relog`, whose caller
+   * dials back.
    */
-  hangUpAsked(why: string, decision?: DecisionKind): boolean {
+  hangUpAsked(why: string, redials = false): boolean {
     const state = this.tracker.current;
-    return this.mayAct(state) && this.hangUpOrRefuse(state, why, decision);
+    return this.mayAct(state) && this.hangUpOrRefuse(state, why, undefined, redials);
   }
 
   /** Hang up for `why`, or say once why a charge refuses it here. True when it hung up. */
-  private hangUpOrRefuse(state: CharacterState, why: string, decision?: DecisionKind): boolean {
+  private hangUpOrRefuse(
+    state: CharacterState,
+    why: string,
+    decision?: DecisionKind,
+    redials = false
+  ): boolean {
     const refusal = this.refusedHere(state);
     if (refusal !== null) {
       // Once per reason-set, not once per status line: at low health this runs
@@ -468,15 +480,23 @@ export class Safety implements SessionModule {
         : menu !== null
           ? t('session.safety.hangingUpUncharged', { why, realm: menu.realm })
           : t('session.safety.hangingUpUnchargedSetting', { why }),
-      decision
+      decision,
+      redials
     );
     return true;
   }
 
-  /** Hang up for `why`, saying `notice`. */
-  private hangUpNow(why: string, notice: string, decision?: DecisionKind): void {
+  /**
+   * Hang up for `why`, saying `notice` and that the character stays offline:
+   * only a lost connection is dialled again (`Reconnect`), so nothing brings
+   * back a hangup the client chose but Connect or the `@relog` that asked for it.
+   */
+  private hangUpNow(why: string, notice: string, decision?: DecisionKind, redials = false): void {
     this.lastHangUpRefusal = null;
-    this.session.notice(notice, decision);
+    this.session.notice(
+      redials ? notice : t('session.safety.hangUpStaysOff', { notice }),
+      decision
+    );
     this.publisher.noteSafety({ at: Date.now(), action: 'hang up', because: why, acted: true });
     // Through the same path the player's own disconnect takes, so the phase,
     // the walker, the queue and the roster are all torn down identically —
@@ -540,13 +560,19 @@ export class Safety implements SessionModule {
    * `hangUp.afterRunSeconds`. The run goes first and the hang-up decides on its
    * answer (`settleTheRun`): festus ran `ne` and hung up in the same
    * millisecond at 29%, with no chance to see whether the run got him out.
+   * A run from a monster that walked in behind the last one says so.
    */
-  private waitForTheRun(why: string): boolean {
+  private waitForTheRun(state: CharacterState, why: string): boolean {
     if (!this.travel.escapeUnanswered) return false;
     const now = Date.now();
     if (this.runWaited === null) {
-      this.runWaited = { since: now, landings: this.travel.landings };
-      const refused = t('session.safety.hangUpAfterRun', { why });
+      const out = this.gotOut;
+      const from = out !== null && this.sinceLanding(out, state) === 'followed' ? out : null;
+      this.runWaited = { since: now, landings: this.travel.landings, from };
+      const refused =
+        from === null
+          ? t('session.safety.hangUpAfterRun', { why })
+          : t('session.safety.hangUpAfterFollowed', { why });
       this.session.notice(refused, HANG_UP);
       this.publisher.noteSafety({
         at: now,
@@ -561,8 +587,11 @@ export class Safety implements SessionModule {
 
   /**
    * The answer to the run the hang-up waited on, once it has come: landed
-   * keeps the health it landed at (`gotOut`); a refusal or no answer leaves
-   * the hang-up to go. An unknown health is never a run that got out.
+   * keeps the health it landed at and whether a monster stood in the room
+   * (`gotOut`); a refusal or no answer leaves the hang-up to go. An unknown
+   * health is never a run that got out. A run from a monster that followed the
+   * last one in keeps that landing's health where it was higher, so health
+   * lost on the way is health lost since the run got out.
    */
   private settleTheRun(state: CharacterState): void {
     const waited = this.runWaited;
@@ -570,19 +599,26 @@ export class Safety implements SessionModule {
     this.runWaited = null;
     const hp = state.vitals.hp;
     this.gotOut =
-      this.travel.landings > waited.landings && hp !== null ? { hp, said: false } : null;
+      this.travel.landings > waited.landings && hp !== null
+        ? {
+            hp: Math.max(hp, waited.from?.hp ?? hp),
+            beside: monsterHere(state, this.automationConfig.combat.mobRules),
+            said: false
+          }
+        : null;
   }
 
   /**
    * Whether the hang-up stays off because the run it waited on got out:
    * nothing attacks where it landed, no monster is in the room and health has
-   * not fallen since. Said once. Otherwise the run did not get away, and the
-   * hang-up goes (`caughtAfter`).
+   * not fallen since. Said once. Otherwise the hang-up goes: the run was
+   * caught, or a monster followed it in and no second run went on this line
+   * (`waitForTheRun` is asked first).
    */
   private theRunGotOut(state: CharacterState, why: string): boolean {
     const out = this.gotOut;
     if (out === null) return false;
-    if (!caughtAfter(out.hp, state, this.automationConfig.combat.mobRules)) {
+    if (this.sinceLanding(out, state) === null) {
       if (!out.said) {
         out.said = true;
         this.sayNotHangingUp(why, t('session.safety.hangUpRunGotOut'));
@@ -595,22 +631,27 @@ export class Safety implements SessionModule {
   }
 
   /**
-   * The run the hang-up waited on got out and is caught again (attacked, hurt
-   * since it landed, or a monster in the room), and the hang-up would go now, or it has gone: a
-   * second run does not go on the same line (`Travel.considerEscape`).
+   * What the next run is to make of the run the hang-up waited on, where the
+   * hang-up would go now (`Travel.considerEscape`): `followed` lets it go at
+   * once, and the hang-up waits on it; `caught`, or the hang-up already gone,
+   * holds it back. Null leaves the run to its own rules.
    */
-  takesOver(state: CharacterState): boolean {
+  afterRun(state: CharacterState): AfterRun | null {
     // Hung up: nothing runs on the lines still arriving while the link closes.
-    if (this.publisher.state.phase === 'closing') return true;
-    const out = this.gotOut;
-    if (out === null || !caughtAfter(out.hp, state, this.automationConfig.combat.mobRules))
-      return false;
-    if (!this.mayAct(state) || !this.automationConfig.safety.hangUp.enabled) return false;
+    if (this.publisher.state.phase === 'closing') return 'caught';
+    const since = this.gotOut === null ? null : this.sinceLanding(this.gotOut, state);
+    if (since === null) return null;
+    if (!this.mayAct(state) || !this.automationConfig.safety.hangUp.enabled) return null;
     // Low health waits for a player at the keyboard, so the run is not held for it (todo 79).
-    if (!this.attendance.away) return false;
+    if (!this.attendance.away) return null;
     const fraction = healthFraction(state);
-    if (fraction === null || !this.belowTheLine(fraction)) return false;
-    return this.refusedHere(state) === null;
+    if (fraction === null || !this.belowTheLine(fraction)) return null;
+    return this.refusedHere(state) === null ? since : null;
+  }
+
+  /** `sinceLanding` under this character's monster rows. */
+  private sinceLanding(landing: Landing, state: CharacterState): AfterRun | null {
+    return sinceLanding(landing, state, this.automationConfig.combat.mobRules);
   }
 
   /**
@@ -704,20 +745,38 @@ function whyStalker(state: CharacterState, name: string): string {
     : t('session.safety.whyStalker', { mob: name });
 }
 
-/**
- * Attacked where the run landed, hurt since, or a monster in the room that no
- * `friend` or *Not Hostile* row excuses: the run did not get away. A monster
- * that follows walks in a moment after the room prints, and one already
- * standing there is the next fight; Rayzor landed beside an angry salamander
- * at 24%, was told nothing attacked there, and the salamanders that followed
- * killed him two runs later (2026-11-12). An unplaced name counts.
- */
-function caughtAfter(landedHp: number, state: CharacterState, rules: readonly MobRule[]): boolean {
-  const hp = state.vitals.hp;
-  const monster = state.room.occupants.some(
+/** Where a run landed: the health it had there, and whether a monster stood in the room. */
+interface Landing {
+  readonly hp: number;
+  readonly beside: boolean;
+}
+
+/** A monster in the room that no `friend` or *Not Hostile* row excuses. An unplaced name counts. */
+function monsterHere(state: CharacterState, rules: readonly MobRule[]): boolean {
+  return state.room.occupants.some(
     (who) => who.kind !== 'player' && rowPeaceFor(rules, who) === null
   );
-  return state.combat.attackers.length > 0 || hp === null || hp < landedHp || monster;
+}
+
+/**
+ * What has happened since a run landed, or null while it is still clear.
+ * Attacked there, hurt since, or a monster that stood in the room when it
+ * printed is the run caught: Rayzor landed beside an angry salamander at 24%
+ * and was told nothing attacked there (2026-11-12). A monster in a room that
+ * printed without it walked in afterwards, since the server lists what
+ * follows a move after the room (`Exits.cs:165`), and that is followed: Rayzor
+ * at 31% was hung up on one before a second run was tried (2026-11-16), and
+ * Cretin at 14% on the one behind his second (2026-11-27).
+ */
+function sinceLanding(
+  landing: Landing,
+  state: CharacterState,
+  rules: readonly MobRule[]
+): AfterRun | null {
+  const hp = state.vitals.hp;
+  if (state.combat.attackers.length > 0 || hp === null || hp < landing.hp) return 'caught';
+  if (!monsterHere(state, rules)) return null;
+  return landing.beside ? 'caught' : 'followed';
 }
 
 /**

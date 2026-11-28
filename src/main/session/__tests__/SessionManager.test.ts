@@ -1584,11 +1584,9 @@ describe('hanging up to escape', () => {
     await until(() => manager!.character.vitals.hp === 100);
     socket.write('[HP=10]:\r\n');
   };
-  const hangingUp = composes([
-    'session.safety.hangingUpClean',
-    'session.safety.hangingUpUncharged',
-    'session.safety.hangingUpUnchargedSetting'
-  ]);
+  // Every hangup the client chooses says the character stays off, whatever it says first.
+  const hangingUp = composes('session.safety.hangUpStaysOff');
+  const staysOff = (notice: string): string => t('session.safety.hangUpStaysOff', { notice });
   const notHangingUp = composes([
     'session.safety.hangUpRefused',
     'session.safety.hangUpSwitchedOff'
@@ -1717,9 +1715,11 @@ describe('hanging up to escape', () => {
 
     await until(() => notices.some(hangingUp));
     expect(notices.find(hangingUp)).toBe(
-      t('session.safety.hangingUpUnchargedSetting', {
-        why: t('session.safety.whyHealth', { percent: '10%' })
-      })
+      staysOff(
+        t('session.safety.hangingUpUnchargedSetting', {
+          why: t('session.safety.whyHealth', { percent: '10%' })
+        })
+      )
     );
   });
 
@@ -1791,10 +1791,12 @@ describe('hanging up to escape', () => {
     socket.write('[HP=10]:\r\n');
     await until(() => notices.some(hangingUp));
     expect(notices.find(hangingUp)).toBe(
-      t('session.safety.hangingUpUncharged', {
-        why: t('session.safety.whyHealth', { percent: '10%' }),
-        realm: 'Paradigm PVE'
-      })
+      staysOff(
+        t('session.safety.hangingUpUncharged', {
+          why: t('session.safety.whyHealth', { percent: '10%' }),
+          realm: 'Paradigm PVE'
+        })
+      )
     );
   });
 
@@ -2291,7 +2293,35 @@ describe('the run goes before the hang-up', () => {
     const refused = t('session.safety.hangUpRunGotOut');
     await until(() => notices.includes(t('session.safety.hangUpNotBut', { why, refused })));
     expect(manager.state.phase).toBe('connected');
-    expect(notices.some(composes(['session.safety.hangingUpUnchargedSetting']))).toBe(false);
+    expect(notices.some(composes('session.safety.hangUpStaysOff'))).toBe(false);
+  });
+
+  /*
+   * Rayzor, 2026-11-16, and Cretin, 2026-11-27: the room printed clear, the
+   * monster walked in behind the run, and the client hung up in the second it
+   * said the run got out. It runs again first, inside the run's cooldown.
+   */
+  it('runs again rather than hang up when a monster walks in behind the run', async () => {
+    const { sink, notices } = collect();
+    manager = build(sink, { automation: both() });
+    underWay(manager);
+    await manager.connect({ host: '127.0.0.1', port, encoding: 'cp437' });
+    const socket = await client();
+    const sent = wire(socket);
+    await theRound(socket);
+    await until(() => /\bne\r\n/.test(sent()));
+
+    // Neither room is placed, so the run takes the first exit the room lists.
+    socket.write('Dirt Path\r\nObvious exits: north, southwest\r\n[HP=94]:\r\n');
+    const refused = t('session.safety.hangUpRunGotOut');
+    await until(() => notices.includes(t('session.safety.hangUpNotBut', { why, refused })));
+    socket.write('big stitched zombie moves into the room from the southwest.\r\n[HP=94]:\r\n');
+
+    await until(() => /\bn\r\n/.test(sent()));
+    await until(() => notices.includes(t('session.safety.hangUpAfterFollowed', { why })));
+    expect(manager.state.phase).toBe('connected');
+    expect(notices).not.toContain(t('session.safety.hangUpRunCaught', { why }));
+    expect(notices.some(composes('session.safety.hangUpStaysOff'))).toBe(false);
   });
 
   /* Rayzor, 2026-11-12: a monster in the room the run landed in is the run caught. */
@@ -2308,7 +2338,7 @@ describe('the run goes before the hang-up', () => {
     socket.write('Dirt Path\r\nAlso here: big stitched zombie.\r\n');
     socket.write('Obvious exits: southwest, north\r\n[HP=94]:\r\n');
 
-    await until(() => notices.some(composes(['session.safety.hangingUpUnchargedSetting'])));
+    await until(() => notices.some(composes('session.safety.hangUpStaysOff')));
     // Caught by the zombie standing there, before it lands a blow.
     expect(notices).toContain(t('session.safety.hangUpRunCaught', { why }));
     expect(sent()).not.toMatch(/\b(sw|n)\r\n/);

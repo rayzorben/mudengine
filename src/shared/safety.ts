@@ -136,6 +136,14 @@ export function manaRunFloor(retreat: RetreatConfig): number {
 }
 
 /**
+ * What has become of a run that got out, where the hangup would go for it
+ * (`Safety.afterRun`, read by `Travel.considerEscape`): `followed` is a monster
+ * that walked in behind it, which the next run answers at once while the hangup
+ * waits; `caught` is the hangup going in place of a second run.
+ */
+export type AfterRun = 'followed' | 'caught';
+
+/**
  * The last-ditch escape below `retreat` (todo 813): the realm's own teleport,
  * sent mid-fight in the emergency band, written out **literally** because each
  * realm implementation spells it differently — GreaterMUD `sys go 1 297`,

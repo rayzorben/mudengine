@@ -344,7 +344,7 @@ describe('one decision for a health drop: the run, then the hang-up', () => {
   it('hangs up where the run landed once it is attacked there', () => {
     const { safety, notices, hungUp } = ran();
     safety.considerHangingUp(landed(94));
-    expect(safety.takesOver(landed(94, ['big stitched zombie']))).toBe(true);
+    expect(safety.afterRun(landed(94, ['big stitched zombie']))).toBe('caught');
     safety.considerHangingUp(landed(94, ['big stitched zombie']));
     expect(hungUp).toEqual(['client']);
     expect(notices).toContain(t('session.safety.hangUpRunCaught', { why }));
@@ -357,26 +357,93 @@ describe('one decision for a health drop: the run, then the hang-up', () => {
     expect(hungUp).toEqual(['client']);
   });
 
-  /* The control for `takesOver`: nothing caught it, so a second run is not held back. */
+  /* The control for `afterRun`: nothing caught it, so a second run is left to its own rules. */
   it('lets a second run go while nothing has caught the first', () => {
     const { safety } = ran();
     safety.considerHangingUp(landed(94));
-    expect(safety.takesOver(landed(94))).toBe(false);
+    expect(safety.afterRun(landed(94))).toBeNull();
   });
 
   /*
    * Rayzor, 2026-11-12: landed at 24% beside an angry salamander and was told
-   * nothing attacked there; the salamanders that followed killed him. A
-   * monster in the room the run landed in is the run caught.
+   * nothing attacked there. A monster standing in the room when the run lands
+   * is the run caught.
    */
-  it('hangs up where a monster is in the room the run landed in', () => {
+  it('hangs up where a monster stood in the room the run landed in', () => {
     const { safety, notices, hungUp } = ran();
-    safety.considerHangingUp(landed(94));
     expect(hungUp).toEqual([]);
-    expect(safety.takesOver(at(94))).toBe(true);
     safety.considerHangingUp(at(94));
     expect(hungUp).toEqual(['client']);
     expect(notices).toContain(t('session.safety.hangUpRunCaught', { why }));
+  });
+
+  /* And it stays caught on a later line, where the hang-up could not go on the landing's. */
+  it('holds a second run back from a monster that stood where the run landed', () => {
+    const attendance = { away: true };
+    const run = { unanswered: true, landings: 0 };
+    const { safety, hungUp } = build(config, at(94), undefined, {}, run, attendance);
+    safety.considerHangingUp(at(94));
+    run.unanswered = false;
+    run.landings = 1;
+    attendance.away = false;
+    safety.considerHangingUp(at(94));
+    expect(hungUp).toEqual([]);
+    attendance.away = true;
+    expect(safety.afterRun(at(94))).toBe('caught');
+  });
+
+  /*
+   * Rayzor, 2026-11-16, and Cretin, 2026-11-27: the room printed clear, the
+   * monster walked in behind the run, and the client hung up in the same
+   * second it said the run got out. Followed is run from again first.
+   */
+  describe('a monster that walks in behind the run', () => {
+    const followedIn = () => {
+      const built = ran();
+      built.safety.considerHangingUp(landed(94));
+      return built;
+    };
+
+    it('lets the next run go at once, and waits on it', () => {
+      const { safety, notices, decisions, hungUp, run } = followedIn();
+      expect(safety.afterRun(at(94))).toBe('followed');
+      run.unanswered = true;
+      safety.considerHangingUp(at(94));
+      const refused = t('session.safety.hangUpAfterFollowed', { why });
+      expect(notices.at(-1)).toBe(refused);
+      expect(decisions.at(-1)).toMatchObject({ action: 'hang up', acted: false, refused });
+      run.unanswered = false;
+      run.landings = 2;
+      safety.considerHangingUp(landed(94));
+      expect(notices.at(-1)).toBe(
+        t('session.safety.hangUpNotBut', { why, refused: t('session.safety.hangUpRunGotOut') })
+      );
+      expect(hungUp).toEqual([]);
+    });
+
+    /* The control for the wait above: the same arrival with no run on the wire. */
+    it('hangs up where no second run goes', () => {
+      const { safety, notices, hungUp } = followedIn();
+      safety.considerHangingUp(at(94));
+      expect(notices).toContain(t('session.safety.hangUpRunCaught', { why }));
+      expect(hungUp).toEqual(['client']);
+    });
+
+    it('hangs up where the second run lands with health lost on the way', () => {
+      const { safety, hungUp, run } = followedIn();
+      run.unanswered = true;
+      safety.considerHangingUp(at(94));
+      run.unanswered = false;
+      run.landings = 2;
+      // The control is the first test here: the same landing at 94 does not hang up.
+      safety.considerHangingUp(landed(80));
+      expect(hungUp).toEqual(['client']);
+    });
+
+    it('holds the next run back once the monster swings', () => {
+      const { safety } = followedIn();
+      expect(safety.afterRun(at(94, ['orc']))).toBe('caught');
+    });
   });
 
   /* The control is the test above: the same orc, with a row that says it is a friend. */
@@ -389,7 +456,7 @@ describe('one decision for a health drop: the run, then the hang-up', () => {
     safety.considerHangingUp(at(94));
     run.unanswered = false;
     run.landings = 1;
-    expect(safety.takesOver(at(94))).toBe(false);
+    expect(safety.afterRun(at(94))).toBeNull();
     safety.considerHangingUp(at(94));
     expect(hungUp).toEqual([]);
     const refused = t('session.safety.hangUpRunGotOut');
@@ -414,7 +481,7 @@ describe('one decision for a health drop: the run, then the hang-up', () => {
     run.unanswered = false;
     run.landings = 1;
     safety.considerHangingUp(landed(94));
-    expect(safety.takesOver(landed(94, ['big stitched zombie']))).toBe(false);
+    expect(safety.afterRun(landed(94, ['big stitched zombie']))).toBeNull();
     safety.considerHangingUp(landed(94, ['big stitched zombie']));
     expect(hungUp).toEqual([]);
     expect(notices.slice(-2)).toEqual([
@@ -803,11 +870,24 @@ describe('reacting to a player', () => {
 describe('hanging up on a remote', () => {
   const why = t('automation.remotes.whyRemote', { from: 'Sirkilla', raw: 'hangup' });
 
-  it('hangs up where the realm charges nothing', () => {
+  const hangingUp = t('session.safety.hangingUpUnchargedSetting', { why });
+
+  /* Rayzor was off for 3 hours and Cretin for 65 minutes: nothing dials after a hangup the client chose. */
+  it('hangs up where the realm charges nothing, and says the character stays off', () => {
     const state = standing([]);
-    const { safety, hungUp } = build(automation({ penalties: false }, []), state);
+    const { safety, notices, hungUp } = build(automation({ penalties: false }, []), state);
     expect(safety.hangUpAsked(why)).toBe(true);
     expect(hungUp).toEqual(['client']);
+    expect(notices).toEqual([t('session.safety.hangUpStaysOff', { notice: hangingUp })]);
+  });
+
+  /* `@relog` dials back (`remoteHangUps`), so it is not told the character stays off. */
+  it('does not say the character stays off where the caller dials back', () => {
+    const state = standing([]);
+    const { safety, notices, hungUp } = build(automation({ penalties: false }, []), state);
+    expect(safety.hangUpAsked(why, true)).toBe(true);
+    expect(hungUp).toEqual(['client']);
+    expect(notices).toEqual([hangingUp]);
   });
 
   it('is refused while the hang-up would be charged, as the client’s own is', () => {

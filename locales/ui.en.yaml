@@ -7014,6 +7014,10 @@ session:
     # Todo 21: the run goes first and the hang-up decides on where it lands.
     hangUpAfterRun: 'Not hanging up yet: {why}. Running first; hanging up if the run fails, or if
       a monster is in the room where it lands or you lose health there.'
+    # A monster that walks in behind a run that got out is run from again before the hangup.
+    hangUpAfterFollowed: 'Not hanging up yet: {why}. A monster followed the run in, so running
+      again first; hanging up if this run fails, or if a monster is in the room where it lands or
+      you lose health on the way.'
     hangUpNotBut: 'Not hanging up: {why}, but {refused}.'
     hangUpRunGotOut: the run got out and no monster is here
     hangUpNoMonster: no monster is here and nothing is attacking
@@ -7029,6 +7033,9 @@ session:
     hangingUpUncharged: "Hanging up: {why}. {realm}'s realm menu says it has no hangup penalty."
     hangingUpUnchargedSetting: 'Hanging up: {why}. Your settings say this realm has no hangup
       penalty.'
+    # Behind every hangup the client chooses but @relog's: nothing dials after one.
+    hangUpStaysOff: '{notice} This character stays offline until you press Connect. Reconnect
+      Until Back In dials again only after a lost connection.'
     realmCharges: "{realm}'s realm menu says a hangup costs {percent}%."
     realmChargesNothing: "{realm}'s realm menu says a hangup costs nothing."
     pvpAlertReason: 'safety: telling the gang about {attacker}'

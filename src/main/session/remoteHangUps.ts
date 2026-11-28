@@ -15,7 +15,7 @@ export function remoteHangUps(
   return {
     hangUp: (why) => safety().hangUpAsked(why),
     relog: (why) => {
-      if (!safety().hangUpAsked(why)) return false;
+      if (!safety().hangUpAsked(why, true)) return false;
       sink.redial();
       return true;
     }

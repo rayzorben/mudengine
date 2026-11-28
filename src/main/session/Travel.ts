@@ -52,7 +52,7 @@ import type { Block } from '../../shared/blocks';
 import type { AutomationConfig, ConfigSwitch, HeldSwitchPort } from '../../shared/config';
 import { fledForgetMs, withFled, type FledEntry } from '../../shared/fled';
 import { mobListed, rowName, stanceHere } from '../../shared/mobRules';
-import { manaRunFloor } from '../../shared/safety';
+import { manaRunFloor, type AfterRun } from '../../shared/safety';
 import { splitSpells } from '../../shared/spell-messages';
 import { splitStop, type Loop, type LoopProgress, type ResumedBy } from '../../shared/loops';
 import { AutoRestBack } from './AutoRestBack';
@@ -273,10 +273,11 @@ export interface TravelSession {
   /** A safety decision, for the trace. */
   decided(decision: SafetyDecision): void;
   /**
-   * A run the hang-up waited on got out and is caught again, and the hang-up
-   * goes now (`Safety.takesOver`): no second run on the same line.
+   * What became of a run the hang-up waited on, where the hang-up would go
+   * now (`Safety.afterRun`): `caught` is no second run on the same line,
+   * `followed` is the next run at once.
    */
-  hangUpTakesOver(state: CharacterState): boolean;
+  hangUpAfterRun(state: CharacterState): AfterRun | null;
   /** A step out of an unplaced room, where the realm has no locate word (`PlacingStep`). */
   stepToBePlaced(): void;
   /** The monsters this character ran from, and the list as it stands after a run (`Belongings`). */
@@ -1491,11 +1492,17 @@ export class Travel implements SessionModule {
     }
 
     const now = Date.now();
-    // Followed: something is swinging in the room the last run landed in.
+    const afterRun = this.session.hangUpAfterRun(state);
+    /*
+     * Followed: something is swinging in the room the last run landed in. Or a
+     * monster walked in behind a run the hang-up waited on, which is run from
+     * before it swings, since the hang-up is what goes otherwise (Rayzor,
+     * 2026-11-16).
+     */
     const landedSince =
       this.landedAt > 0 &&
       this.landedAt >= this.lastAskedToEscape &&
-      state.combat.attackers.length > 0;
+      (state.combat.attackers.length > 0 || afterRun === 'followed');
     if (now - this.lastAskedToEscape < safety.cooldownMs && !landedSince) return;
     /*
      * And not while the escape already chosen is waiting for its answer.
@@ -1551,7 +1558,7 @@ export class Travel implements SessionModule {
           : t('session.safety.whyDreaded', { mob: dread });
     if (this.staysToFight(state, why, fighting, now, RUN)) return;
     // The run went first and got out; caught again, the hang-up is next (todo 21).
-    if (this.session.hangUpTakesOver(state)) return;
+    if (afterRun === 'caught') return;
 
     this.lastAskedToEscape = now;
     this.escape(state, why, now, undefined, hurt);
