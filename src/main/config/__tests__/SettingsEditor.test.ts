@@ -166,6 +166,15 @@ describe('creating a character', () => {
     expect(fs.existsSync(home.profile('ghost').file)).toBe(false);
   });
 
+  // 2026-11-28: a new character given the file name "Rayzor", folded to `rayzor`, rewrote that character.
+  it('refuses a new character a file name another character has', () => {
+    expect(editor.createProfile('vaelor', draft())).toEqual({ ok: true });
+    const before = fs.readFileSync(home.profile('vaelor').file, 'utf8');
+    const result = editor.createProfile('vaelor', draft({ accent: 'violet' }));
+    expect(result.ok).toBe(false);
+    expect(fs.readFileSync(home.profile('vaelor').file, 'utf8')).toBe(before);
+  });
+
   it('leaves a character with no account at all rather than an empty one', () => {
     editor.saveProfile('nobody', { ...draft(), username: '', password: '' });
     expect(read('nobody')['account']).toBeUndefined();

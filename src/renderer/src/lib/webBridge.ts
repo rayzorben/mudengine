@@ -297,6 +297,7 @@ export function createWebBridge(onRenewed: () => void, signal: AbortSignal): Ipc
     },
 
     saveProfile: (id, draft) => invoke(Invoke.saveProfile, id, draft),
+    createProfile: (id, draft) => invoke(Invoke.createProfile, id, draft),
     sharedSettings: (session) => invoke(Invoke.sharedSettings, session),
     saveSharedSettings: (session, draft) => invoke(Invoke.saveSharedSettings, session, draft),
     deleteProfile: (id) => invoke(Invoke.deleteProfile, id),

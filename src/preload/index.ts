@@ -138,6 +138,7 @@ const api: WireApi = {
   pasteText: () => ipcRenderer.invoke(Invoke.pasteText),
 
   saveProfile: (id, draft) => ipcRenderer.invoke(Invoke.saveProfile, id, draft),
+  createProfile: (id, draft) => ipcRenderer.invoke(Invoke.createProfile, id, draft),
   sharedSettings: (session) => ipcRenderer.invoke(Invoke.sharedSettings, session),
   saveSharedSettings: (session, draft) =>
     ipcRenderer.invoke(Invoke.saveSharedSettings, session, draft),

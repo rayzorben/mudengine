@@ -31,6 +31,7 @@ import {
   type SettingsStores
 } from './config/SettingsEditor';
 import { routeFiles } from './config/HeldFiles';
+import type { EditResult } from './config/YamlFile';
 import { LoopCatalogue } from './config/LoopCatalogue';
 import { MegamudMonsters } from './config/MegamudMonsters';
 import { mobRuleLayers } from './config/mobRuleLayers';
@@ -280,6 +281,7 @@ import {
   asProfileId,
   readProfileId,
   type ProfileIdFault,
+  type ProfileDraft,
   asServerDraft,
   LOOP_LIMITS
 } from '../shared/drafts';
@@ -3705,16 +3707,24 @@ function registerIpc(): void {
   });
   handleControlChannels({ host: platform, peers: () => peers, editor });
 
-  handle(Invoke.saveProfile, (_caller, rawId: unknown, rawDraft: unknown) => {
-    const read = readProfileId(rawId);
-    if (!read.ok) return idRefusal(read.fault);
-    const id = read.id;
-    const draft = asProfileDraft(rawDraft);
-    if (draft === null) return t('app.profiles.incompleteDraft');
-    profiles?.ensureDirectory();
-    const result = editor().saveProfile(id, draft);
-    return result.ok ? null : result.error;
-  });
+  const profileWrite = (
+    channel: typeof Invoke.saveProfile | typeof Invoke.createProfile,
+    write: (id: string, draft: ProfileDraft) => EditResult
+  ): void =>
+    handle(channel, (_caller: Caller, rawId: unknown, rawDraft: unknown): string | null => {
+      const read = readProfileId(rawId);
+      if (!read.ok) return idRefusal(read.fault);
+      const draft = asProfileDraft(rawDraft);
+      if (draft === null) return t('app.profiles.incompleteDraft');
+      profiles?.ensureDirectory();
+      const result = write(read.id, draft);
+      if (result.ok) return null;
+      // The call is recorded before it runs; its refusal is recorded here.
+      recordAction('', 'refused', `${channel} ${read.id}: ${result.error}`);
+      return result.error;
+    });
+  profileWrite(Invoke.saveProfile, (id, draft) => editor().saveProfile(id, draft));
+  profileWrite(Invoke.createProfile, (id, draft) => editor().createProfile(id, draft));
 
   handle(Invoke.deleteProfile, (_caller, rawId: unknown) => {
     const id = asProfileId(rawId);

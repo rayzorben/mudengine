@@ -52,8 +52,12 @@ export function useSettingsApi(
   return useMemo(
     () => ({
       load: async () => withShared(api, await api.settingsSnapshot(), opened.current),
-      saveProfile: (id: string, draft: ProfileDraft) =>
-        isRemoteSessionId(id) ? api.saveSharedSettings(id, draft) : api.saveProfile(id, draft),
+      saveProfile: (id: string, draft: ProfileDraft, creating = false) =>
+        creating
+          ? api.createProfile(id, draft)
+          : isRemoteSessionId(id)
+            ? api.saveSharedSettings(id, draft)
+            : api.saveProfile(id, draft),
       deleteProfile: (id: string) => api.deleteProfile(id),
       saveServer: (previous: string | null, draft: ServerDraft) => api.saveServer(previous, draft),
       deleteServer: (name: string) => api.deleteServer(name),

@@ -257,6 +257,16 @@ export class SettingsEditor {
   }
 
   /**
+   * Makes a new character, refusing a file name another character has: a
+   * `saveProfile` there would rewrite that character with the new one's form.
+   */
+  createProfile(id: string, draft: ProfileDraft): EditResult {
+    if (this.exists(this.profilePath(id)))
+      return { ok: false, error: t('errors.settings.characterExists', { id }) };
+    return this.saveProfile(id, draft);
+  }
+
+  /**
    * Creates or updates one character.
    *
    * The whole draft is applied, but only the keys the draft describes: a file

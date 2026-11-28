@@ -1033,6 +1033,12 @@ export const Invoke = {
    */
   saveProfile: 'settings:save-profile',
   /**
+   * A new character's first save. Refused when the file name is taken, since
+   * file names are case-folded and "Rayzor" landed on `profiles/rayzor/`
+   * (2026-11-28).
+   */
+  createProfile: 'settings:create-profile',
+  /**
    * A shared character's settings form, for the player controlling it: the
    * form of `settingsSnapshot` without the account, its login script and the
    * connect switches' meaning. Null when the character has no file.
@@ -1676,6 +1682,7 @@ export interface IpcApi {
 
   /** Each resolves to why it refused, or null if it was written. */
   saveProfile(id: string, draft: ProfileDraft): Promise<string | null>;
+  createProfile(id: string, draft: ProfileDraft): Promise<string | null>;
   sharedSettings(session: SessionId): Promise<ProfileEditable | null>;
   saveSharedSettings(session: SessionId, draft: ProfileDraft): Promise<string | null>;
   deleteProfile(id: string): Promise<string | null>;

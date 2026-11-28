@@ -122,6 +122,7 @@ export const RELAY_INVOKE: { readonly [K in keyof typeof Invoke]: RelayRule } = 
   copyImage: local,
   // The whole file, the account and its password among it (see sharedSettings below for the controller's part).
   saveProfile: refused,
+  createProfile: refused,
   // Not saveProfile, which writes the whole file: these two leave out the account, realm, login and connect switches on the sharer's side.
   sharedSettings: forward,
   saveSharedSettings: forward,

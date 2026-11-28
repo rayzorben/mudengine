@@ -41,7 +41,7 @@ import { useSettingsPanel } from '../hooks/useSettingsPanel';
 import { useSettingsFind } from '../hooks/useSettingsFind';
 import { useSettingsCaret } from '../hooks/useSettingsCaret';
 import { useDecisionPage } from '../hooks/useDecisionPage';
-import type { GlobalDraft, ProfileDraft, ServerDraft } from '@shared/drafts';
+import { asProfileId, type GlobalDraft, type ProfileDraft, type ServerDraft } from '@shared/drafts';
 import type { Loop, ScopedLoop } from '@shared/loops';
 import type { SessionId, SettingsSnapshot } from '@shared/ipc';
 import { DEFAULT_CONFIG } from '@shared/config';
@@ -93,7 +93,7 @@ export interface SettingsScreenProps extends CharacterRealmLoaders {
   required?: boolean;
   onClose(): void;
   load(): Promise<SettingsSnapshot>;
-  saveProfile(id: string, draft: ProfileDraft): Promise<string | null>;
+  saveProfile(id: string, draft: ProfileDraft, creating?: boolean): Promise<string | null>;
   deleteProfile(id: string): Promise<string | null>;
   saveServer(previousName: string | null, draft: ServerDraft): Promise<string | null>;
   deleteServer(name: string): Promise<string | null>;
@@ -761,11 +761,11 @@ export default function SettingsScreen({
     setProblem(null);
     setSaved(null);
 
-    const id = (selected === NEW_CHARACTER ? form.id : selected) ?? '';
-    const draft = draftOf(form);
-
-    const error = await saveProfile(id, draft);
+    const typed = (selected === NEW_CHARACTER ? form.id : selected) ?? '';
+    const error = await saveProfile(typed, draftOf(form), selected === NEW_CHARACTER);
     if (error !== null) return setProblem(error);
+    // The file name as written, folded to lower case: "Rayzor" is `rayzor`.
+    const id = asProfileId(typed) ?? typed;
     const next = await refresh();
     setSaved(t('settings.characters.saved', { characterName: form.name || id }));
     // A character just created is the one you want open.

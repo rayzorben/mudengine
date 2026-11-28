@@ -6678,6 +6678,7 @@ settings:
 errors:
   settings:
     characterNotFound: No character called {id}.
+    characterExists: A character already has the file name {id}. Choose another file name.
     artServerInvalid: '"{server}" is not an art server address. It starts with https://.'
     peersServerInvalid: '"{server}" is not a sharing server address. It starts with https://.'
     aliasNotLoaded:
