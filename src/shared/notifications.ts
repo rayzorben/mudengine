@@ -501,6 +501,8 @@ export const ALERT_EVENTS = {
     types: ['direction-failed', 'open-failed', 'room-command-refused']
   },
   'bash-failed': { channel: 'movement', types: ['bash-failed'] },
+  // Composed from the loop's progress, never a block (`loopNotices`).
+  'loop-gave-up': { channel: 'movement', types: [] },
 
   /* The shadows. */
   'sneak-failed': { channel: 'stealth', types: ['user-sneak-failed', 'user-cant-sneak'] },

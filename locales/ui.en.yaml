@@ -507,6 +507,9 @@ notices:
     sysGo:
       many: 'Use Sys Go to Reach a Town was added, off, to {count} files: {fileList}'
       one: 'Use Sys Go to Reach a Town was added, off, to {fileList}'
+    loopRetries:
+      many: 'Retry Stopped Loop ({tries} tries) was added to {count} files: {fileList}'
+      one: 'Retry Stopped Loop ({tries} tries) was added to {fileList}'
     restSpell:
       many: 'Cast Before Resting was added, empty, to {count} files: {fileList}'
       one: 'Cast Before Resting was added, empty, to {fileList}'
@@ -2413,6 +2416,9 @@ cards:
     walk:
       arrived: 'Arrived at {destination}'
       arrivedSomewhere: Arrived at the end of the route
+    # A loop stopped on failed legs that will not be tried again (`loopNotices`).
+    loop:
+      gaveUp: '{loopName} stopped: {reason}'
   hunting:
     title: Hunting Grounds
     caption: Every lair within reach, rated for this character, best first
@@ -5096,6 +5102,7 @@ settings:
       cleanup: the nightly cleanup is coming, or done
       wayBlocked: the way is blocked
       bashFailed: a door will not break
+      loopGaveUp: a loop stops and is not tried again
       sneakFailed: you fail to sneak
       hideFailed: you fail to hide
       equipFailed: you cannot wear or wield it
@@ -5438,6 +5445,9 @@ settings:
       failedLegsHint:
         How many legs in a row may fail, none of them a fight, before the loop stops and
         says which stop it could not reach.
+      retryFailedLoopLabel: Retry Stopped Loop
+      retryFailedLoopHint: How many times a loop that stopped on failed legs is tried again, after
+        a wait each time, before it stays stopped and an alert says so. 0 never tries.
       resumeAskLabel: Ask Before Walking Back (steps)
       resumeAskHint: Play asks first when the character is this many more steps from a stopped route
         or loop than when it stopped. 0 asks whenever it is further off.
@@ -8164,6 +8174,33 @@ automation:
     refusalNotStopped: There is no stopped loop to resume.
     refusalNotLooping: Nothing is looping.
     refusalNotBounce: Only a there-and-back loop has a direction to reverse.
+  # A loop that stopped on failed legs, tried again (`LoopRetry`, todo 20261105-1440-02).
+  loopRetry:
+    waiting: 'Trying the loop again in {seconds}s ({attempt} of {tries}).'
+    collecting: 'Getting {items} for the way to the loop before it is tried again.'
+    notCollected: 'Nothing was collected for the loop: {why}'
+    walkingBack: 'Walking back to {room} to try the loop from there.'
+    noWalkBack: 'Could not walk back to {room}: {why}. Trying the loop from here.'
+    cancelled: 'The loop will not be tried again: {why}'
+    notResumed: 'The loop was not walked on: {why}'
+    sentElsewhere: the character was sent somewhere else
+    needsFight: '{item} is dropped by a monster, and no fight is started for a stopped loop;
+      collect it from the route panel'
+    # What holds a try that is due (`retryHeld`), said once for each reason after `held`.
+    held: 'The loop is not tried yet: {why}'
+    heldOutOfRealm: the character is not in the realm
+    heldSwitchedOff: automation is off
+    heldUnplaced: the room is not known
+    heldFight: a fight is running
+    heldRunning: the character is running away
+    heldMoving: the character is moving
+    heldTrip: a trip is under way
+    heldParty: the party is being waited for
+    noPlannedSource: the plan to the loop names nowhere to get {item}
+    # The stopped loop's reason once the tries are spent, after `loops.stopped`.
+    gaveUp:
+      one: 'gave up after 1 try: {why}'
+      many: 'gave up after {tries} tries: {why}'
   banking:
     notAtCounter: 'Nothing was deposited: the world data does not list this room as a bank. A
       deposit typed anywhere else is said out loud to everyone in the room.'

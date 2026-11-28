@@ -1863,7 +1863,14 @@ const TUNING_DEFAULTS = {
      * a multiplier: a proportional margin is nothing at all under a low floor,
      * which is the character that most needs the gap.
      */
-    resumeMarginWhenUncapped: 0.1
+    resumeMarginWhenUncapped: 0.1,
+    /**
+     * How long a loop that stopped on failed legs stands before it is tried
+     * again (`LoopRetry`, `walk.retryFailedLoop` times). Long enough for a
+     * fight's odds to settle, since the same plan in the same second fails
+     * the same way.
+     */
+    retryAfterMs: 60_000
   },
   /** Answering for an absent player; see `automation.afk`. */
   afk: {

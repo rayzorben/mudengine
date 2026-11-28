@@ -504,6 +504,8 @@ export const DECISION_SETTINGS = {
     'automation.hunting.betterSpotRadius'
   ],
   'loop-fail': ['automation.walk.failedLegs'],
+  // A loop stopped on failed legs, tried again or left stopped (`LoopRetry`).
+  'loop-retry': ['automation.walk.retryFailedLoop'],
   'loop-escape-settle': {
     exempt: 'a timeout: the run lands before the lap goes on',
     since: '2026-10-13'

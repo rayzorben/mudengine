@@ -651,9 +651,10 @@ export type LoopStatus = 'idle' | 'running' | 'stopped';
  * running: a leader resting for its party resumed every few minutes and reset
  * the card each time (Rayzor, 2026-10-28). An errand walking its lap on after
  * a trip (`CashRun`) is not the player either, and does not walk on from a
- * party wait (Rayzor, 2026-10-29).
+ * party wait (Rayzor, 2026-10-29). Nor is a lap that gave up on a refused leg,
+ * tried again by the client (`LoopRetry`).
  */
-export type ResumedBy = 'player' | 'party' | 'errand';
+export type ResumedBy = 'player' | 'party' | 'errand' | 'retry';
 
 /**
  * Why a running loop is standing still, when it is. `fight` is the point of
@@ -740,6 +741,12 @@ export interface LoopProgress {
   /** Laps completed since it started. */
   laps: number;
   reason: string | null;
+  /**
+   * The lap stopped on failed legs and the client will not try it again: the
+   * tries are spent, or `walk.retryFailedLoop` is 0 (`LoopRetry`). The
+   * crossing into it is the alert (`loopNotices`).
+   */
+  gaveUp: boolean;
   hold: LoopHold;
   /** When this run started, epoch ms; null while nothing has. */
   startedAt: number | null;
@@ -816,6 +823,7 @@ export const NO_LOOP: LoopProgress = {
   everyStop: [],
   laps: 0,
   reason: null,
+  gaveUp: false,
   hold: null,
   startedAt: null,
   expAtStart: null,

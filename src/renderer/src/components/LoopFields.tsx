@@ -38,6 +38,13 @@ function rows(): ReadonlyArray<ChoiceRow<keyof LoopChoices>> {
       hint: t('settings.global.movement.failedLegsHint')
     },
     {
+      field: 'retryFailedLoop',
+      name: 'retry-failed-loop',
+      setting: 'automation.walk.retryFailedLoop',
+      label: t('settings.global.movement.retryFailedLoopLabel'),
+      hint: t('settings.global.movement.retryFailedLoopHint')
+    },
+    {
       field: 'resumeAskSteps',
       name: 'resume-ask',
       setting: 'automation.walk.resumeAskSteps',

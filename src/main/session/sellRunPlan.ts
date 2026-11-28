@@ -31,6 +31,7 @@ import { tour } from '../world/navigation/tour';
 import type { WorldGraph } from '../world/WorldGraph';
 import type { Errands } from './Errands';
 import { legOf } from './gearTripPlan';
+import { roomNameOf } from './roomName';
 import { ERRAND_LEG } from './Travel';
 
 export interface SellPlanParts {
@@ -237,7 +238,7 @@ export async function planRounds(
       continue;
     }
     if (takes.length > 0 && floorRoom !== null) {
-      const place = nameOf(world, floorRoom);
+      const place = roomNameOf(world, floorRoom);
       stops.push({ kind: 'floor', round, room: floorRoom, place, items: takes });
       for (const item of lying) item.count -= takenOf(item);
     }
@@ -291,10 +292,6 @@ export async function planRounds(
 
 /** A stop in the room already stood in. */
 const STANDING = { steps: 0, fights: [], hazards: [], walls: [], needs: [], blocked: null };
-
-function nameOf(world: World, room: RoomId): string {
-  return world.byId(room)?.name ?? room;
-}
 
 /**
  * One round's counters in walking order, everything a counter takes sold in
@@ -360,8 +357,8 @@ function counterStops(
         kind: 'shop',
         round,
         room: visit.room,
-        place: nameOf(world, visit.room),
-        shop: thing.rooms.get(visit.room) ?? nameOf(world, visit.room),
+        place: roomNameOf(world, visit.room),
+        shop: thing.rooms.get(visit.room) ?? roomNameOf(world, visit.room),
         items: [{ ...thing.item }]
       });
     }

@@ -1,40 +1,12 @@
 /**
- * Walking a loop, round and round, which is how a character gains levels.
- *
- * Built *on* `Walker` rather than beside it: every step is still planned by
- * `WorldGraph.route`, sent one at a time and confirmed against the room that
- * arrives, and every reason a walk stops — a shut door, a wrong room, combat,
- * a command the player typed — stops it here too. What this adds is the part
- * a walk does not have: when the walk *ends*, decide where to go next.
- *
- * The rules it follows, and why each one:
- *
- * - **A fight is not an interruption; it is the point.** `Walker` stops when
- *   combat starts, so the loop waits for the fight to end (auto-combat is what
- *   fights it) and then plans the next leg from wherever the character is
- *   actually standing. A loop that abandoned itself at the first monster would
- *   never gain anything.
- * - **It replans; it never resumes.** The route it was walking was planned
- *   from a room it may have left. Planning again from here is the same rule
- *   `Walker` follows after any failure.
- * - **A stop that is not a fight is counted.** A door nobody can open does not
- *   become better on the tenth attempt, so after `walk.failedLegs` consecutive
- *   non-combat failures the loop stops and says which stop it could not reach.
- * - **The player outranks it.** Anything typed stops the loop, as it stops a
- *   walk, and it says so once.
- * - **Running away is a hold, not an ending.** A loop runs until the player
- *   stops it, the character dies, or its stops fail wholesale; an escape is none
- *   of those. It stands still until the fight is over and the health is back
- *   (`noteEscaped`) and then walks on, which is also what lets the character rest
- *   where it landed.
- * - **And so is losing the connection.** The character does not leave the
- *   realm because a router rebooted — it stands where the socket went, with
- *   whatever was in the room — and the lap it was walking is none of the three
- *   things that end one either. It holds (`noteOffline`) until the character
- *   is back in the realm and placed, and then plans on from wherever that is
- *   (`noteOnline`), the same recovery a fight gets. Disconnect and quit hold
- *   it the same way; a relaunch takes it up from the character's record
- *   (`carry`).
+ * Walking a loop, lap after lap, built on `Walker`: every leg is planned by
+ * the navigation engine and walked one confirmed step at a time, and when a
+ * leg ends this decides where to go next. A fight is waited out and the next
+ * leg is planned from where the character stands. Any other failed leg is
+ * counted, and `walk.failedLegs` in a row stop the loop, which `LoopRetry`
+ * then tries again. Running away (`noteEscaped`), a trip to a shop and a lost
+ * connection (`noteOffline`, `carry`) hold the lap, and a stop keeps its
+ * place. `mudengine-automation` › `parts/loops.md`.
  */
 import {
   dueStop,
@@ -124,6 +96,12 @@ export interface LoopEvents {
   willFight?(): boolean;
   /** A leg the plan refused, for the capture to keep (`RefusedLeg`). */
   legRefused?(leg: RefusedLeg): void;
+  /** A leg the walker took, planned from this room; null where the client could not place it. */
+  legPlanned?(from: RoomId | null): void;
+  /** The lap stopped on `walk.failedLegs` failed legs, said already; `reason` is the stop's. */
+  gaveUp?(reason: string): void;
+  /** Whether nothing will try that lap again (`LoopProgress.gaveUp`). Unanswered is no. */
+  givenUp?(): boolean;
 }
 
 export interface LoopPlanner {
@@ -429,6 +407,7 @@ export class LoopRunner implements SessionModule {
       everyStop: this.everyStop(),
       laps: this.laps,
       reason: this.reason,
+      gaveUp: this.status === 'stopped' && this.events.givenUp?.() === true,
       // Only a running loop is *held*; a stopped one is not waiting for
       // anything, whatever the last status line said. Offline first: the
       // character is not in the realm, so nothing the others say is current.
@@ -1315,6 +1294,7 @@ export class LoopRunner implements SessionModule {
       return this.fail(refused);
     }
     this.locates = 0;
+    this.events.legPlanned?.(this.planner.hereNow());
     return null;
   }
 
@@ -1724,6 +1704,9 @@ export class LoopRunner implements SessionModule {
           : t('automation.loops.giveUpFrom', { stopName, from, why }),
         'loop-fail'
       );
+      // Heard after the stop is said, then published with what the retry made of it.
+      if (this.reason !== null) this.events.gaveUp?.(this.reason);
+      this.publish();
       return why;
     }
     this.events.notice?.(t('automation.loops.skippingStop', { stopName, why }), 'loop-fail');

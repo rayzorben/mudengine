@@ -13,9 +13,10 @@ import type { AutoCombat } from '../automation/AutoCombat';
 import { runStarted } from '../automation/walk/startWords';
 import type { AutoHunt } from '../automation/AutoHunt';
 import type { CommandQueue } from '../automation/CommandQueue';
-import { wantedFrom, type ItemErrand } from '../automation/ItemErrand';
+import { wantedFrom, type ItemErrand, type Wanted } from '../automation/ItemErrand';
 import { plannedFetches } from '../../shared/navigation';
 import type { LightAhead } from '../automation/LightAhead';
+import { LoopRetry, type LapCollect } from '../automation/LoopRetry';
 import type { LoopRunner } from '../automation/LoopRunner';
 import type { SessionModule } from '../automation/Module';
 import type { QuestRunner } from '../automation/QuestRunner';
@@ -63,6 +64,8 @@ import { backLeg, settleBack } from './trailBack';
 import { inviteIntent } from '../automation/PartyRegroup';
 import { recordOf } from '../../shared/players';
 import { KeyBuying } from './KeyBuying';
+import { lapFetch, retryHeld } from './lapRetry';
+import { roomNameOf } from './roomName';
 import { FareCash, type FareCashStart } from './FareCash';
 import { StopperOutfit, type OutfitVerdict, type StopperOutfitParts } from './StopperOutfit';
 import type { RemoteEvents, Remotes } from '../automation/Remotes';
@@ -73,7 +76,7 @@ import { AimedHold } from './AimedHold';
 import { holdsMovement } from '../../shared/spellcraft';
 import { packHolds } from '../../shared/quests';
 import { playerKey } from '../../shared/players';
-import type { Movement, MovementStart, WalkStart } from '../../shared/movement';
+import type { Movement, MovementConfirm, MovementStart, WalkStart } from '../../shared/movement';
 import type { CarriedRoute } from '../../shared/underway';
 import { landed, stillFled, type FledRoom, type UnfinishedRoute } from '../../shared/walk';
 import {
@@ -535,6 +538,8 @@ export class Travel implements SessionModule {
   /** A fare the purse is short for, drawn at a bank before the walk. See `FareCash`. */
   private readonly fareCash: FareCash;
   private readonly leaveHarm: LeaveHarm;
+  /** A lap that stopped on failed legs, tried again. The session hands it the lap's events. */
+  readonly retry: LoopRetry;
   /** When the realm's teleport went that has not landed or been refused; 0 for none. */
   private teleportAt = 0;
 
@@ -677,6 +682,20 @@ export class Travel implements SessionModule {
         decided: (decision) => this.session.decided(decision)
       }
     );
+    this.retry = new LoopRetry({
+      tries: () => this.automationConfig.walk.retryFailedLoop,
+      state: () => this.tracker.current,
+      held: (state) => this.retryHeldBy(state),
+      here: () => roomAddress(this.tracker.current.room),
+      roomName: (room) => roomNameOf(this.world, room),
+      collect: () => this.collectForLap(),
+      collecting: () => this.collectingForLap,
+      walkTo: (room) => this.walkLegTo(room),
+      walking: () => this.walker.walking,
+      resume: () => this.retryLap(),
+      restate: (reason) => this.loops.restate(reason),
+      notice: (message, decision) => this.session.notice(message, decision)
+    });
   }
 
   /** Out of a room that hurts the character every tick, out of a fight (`LeaveHarm`). */
@@ -689,10 +708,11 @@ export class Travel implements SessionModule {
     return this.leaveHarm.underWay;
   }
 
-  /** The errands a walk waits on, each state: the outfit's and the fare's cash. */
+  /** What a walk waits on, each state: the outfit, the fare's cash, a stopped lap's next try. */
   beforeWalkTick(state: CharacterState): void {
     this.outfit.onCharacter(state);
     this.fareCash.onCharacter(state);
+    this.retry.onCharacter(state);
   }
 
   /** A hand-over or a withdrawal the server echoed, for the same errands; a member leaving or joining. */
@@ -823,8 +843,9 @@ export class Travel implements SessionModule {
    * Whether the client stopped what the player set going and walks it on by
    * itself: the party's wait, a held trip, a walk back or the route it owes,
    * a route an errand, the keys or the fare goes first for, a route carried
-   * over a lost connection. The transport keeps Stop for it
-   * (`WalkProgress.pickUpOwed`); `stopMoving` ends each one.
+   * over a lost connection, a lap that stopped on failed legs and is tried
+   * again. The transport keeps Stop for it (`WalkProgress.pickUpOwed`);
+   * `stopMoving` ends each one.
    */
   get picksUp(): boolean {
     return (
@@ -835,7 +856,8 @@ export class Travel implements SessionModule {
       this.errandOwes !== null ||
       this.keyBuying.holding ||
       this.fareCash.busy ||
-      this.journey !== null
+      this.journey !== null ||
+      this.retry.pending
     );
   }
 
@@ -1178,6 +1200,7 @@ export class Travel implements SessionModule {
     this.aimedHold.forget();
     this.comeBack.cancel(null);
     this.returnToMember.forget();
+    this.retry.dispose();
   }
 
   /**
@@ -1341,6 +1364,7 @@ export class Travel implements SessionModule {
    */
   noteLap(progress: LoopProgress): void {
     this.partyWait.noteLap(progress);
+    this.retry.onLap(progress);
   }
 
   /**
@@ -2400,41 +2424,117 @@ export class Travel implements SessionModule {
     route: Route,
     run = false
   ): string | null {
-    // A key the navigation engine plans is fetched where the plan gets it.
-    const to = route.steps.at(-1)?.to;
+    const wanted = this.fetchesFor(items, route.steps.at(-1)?.to);
+    return (
+      this.unchosen(route) ??
+      this.switchedOnFor(() => {
+        const destination = route.steps.at(-1)?.name;
+        return this.collectOutfitted(wanted, walkedWay(route), route, run, () => {
+          const refused = this.collectThenWalk(items, route, run);
+          if (refused === null) return;
+          this.session.notice(
+            destination === undefined
+              ? refused
+              : t('session.walk.notResumed', { destination, reason: refused })
+          );
+        });
+      })
+    );
+  }
+
+  /** A way's items, each fetched where the engine's plan to `to` gets it, else as named. */
+  private fetchesFor(items: readonly WantedItem[], to: RoomId | undefined): Wanted[] {
     const made = to === undefined ? null : this.errands.planTo(to);
     const planned = new Map(
       wantedFrom(made === null ? [] : plannedFetches(made)).map((item) => [item.id, item])
     );
-    const wanted = items.map((item) => planned.get(item.id) ?? item);
-    return (
-      this.unchosen(route) ??
-      this.switchedOnFor(() => {
-        /*
-         * The party first, as `walkRoute` does: Rayzor bought his own raft
-         * here and led Brakkle into the Silver River without one (2026-11-06).
-         * Once the members carry one, collect-then-walk runs again and the
-         * item errand fetches this character's own.
-         */
-        const destination = route.steps.at(-1)?.name;
-        const outfitted = this.outfitFor(
-          walkedWay(route).steps.map((step) => step.to),
-          false,
-          () => {
-            const refused = this.collectThenWalk(items, route, run);
-            if (refused === null) return;
-            this.session.notice(
-              destination === undefined
-                ? refused
-                : t('session.walk.notResumed', { destination, reason: refused })
-            );
-          }
-        );
-        if (outfitted.kind === 'refused') return outfitted.why;
-        if (outfitted.kind === 'held') return null;
-        return this.itemErrand.collect(wanted, route, this.tracker.current, run);
-      })
-    );
+    return items.map((item) => planned.get(item.id) ?? item);
+  }
+
+  /**
+   * `wanted` fetched and `owes` walked, the party outfitted for `way` first
+   * as `walkRoute` does: Rayzor bought his own raft and led Brakkle into the
+   * Silver River without one (2026-11-06). Once the members carry one,
+   * `again` asks for the collect again and the item errand fetches this
+   * character's own. A refusal, or null once the outfit or the errand has it.
+   */
+  private collectOutfitted(
+    wanted: Wanted[],
+    way: Route,
+    owes: Route | null,
+    run: boolean,
+    again: () => void
+  ): string | null {
+    const rooms = way.steps.map((step) => step.to);
+    const outfitted = this.outfitFor(rooms, false, again);
+    if (outfitted.kind === 'refused') return outfitted.why;
+    if (outfitted.kind === 'held') return null;
+    return this.itemErrand.collect(wanted, owes, this.tracker.current, run);
+  }
+
+  /**
+   * What the way to the stopped lap's stop wants fetched first (`lapFetch`),
+   * collected as the route panel's collect-then-walk does, with nothing
+   * walked after: `LoopRetry` walks the lap on.
+   */
+  private collectForLap(): LapCollect {
+    const heading = this.loops.heading;
+    if (heading === null) return { kind: 'nothing' };
+    const leg = this.errands.planFromHere(heading, {}, this.loops.headingKind ?? 'lap');
+    const fetch = lapFetch(leg, (items) => this.fetchesFor(items, heading));
+    if (fetch.kind !== 'fetch') return fetch;
+    const refused = this.collectOutfitted(fetch.wanted, fetch.way, null, false, () => {
+      const next = this.collectForLap();
+      if (next.kind === 'refused') this.session.notice(next.why, 'loop-retry');
+    });
+    if (refused !== null) return { kind: 'refused', why: refused };
+    return this.collectingForLap
+      ? { kind: 'collecting', items: fetch.wanted.map((item) => item.name).join(', ') }
+      : { kind: 'nothing' };
+  }
+
+  /** Whether the outfit or the item errand `collectForLap` set going still has the character. */
+  private get collectingForLap(): boolean {
+    return this.itemErrand.running || this.outfit.busy;
+  }
+
+  /** What holds a stopped lap's next try now, or null (`retryHeld`). */
+  private retryHeldBy(state: CharacterState): string | null {
+    return retryHeld({
+      inRealm: state.phase === 'in-game',
+      automationOn: this.automationConfig.enabled,
+      placed: roomAddress(state.room) !== null,
+      fighting: fightHere(state, this.signs, Date.now()),
+      moving: this.walker.walking || this.tracker.pendingMoves > 0,
+      running: this.escaping,
+      onTrip: this.holdsTrips(),
+      partyHolds: this.partyHolds()
+    });
+  }
+
+  /**
+   * The stopped lap walked on for `LoopRetry`. A lap further off than
+   * `walk.resumeAskSteps` allows is walked back with the figure said, as a
+   * hunt's walk is: nobody is there to answer, and `walk.retryFailedLoop` is
+   * the consent. The retry's own trip to a shop moves the character, and so
+   * does a run or a teleport landing during the wait. A figure that grew
+   * between the two measures is a refusal. A leg refused with legs to spare
+   * (`walk.failedLegs` raised since the stop) is the lap skipping a stop,
+   * which is the lap walking on.
+   */
+  private retryLap(): string | null {
+    if (this.loops.progress.status !== 'stopped') return t('automation.loops.refusalNotStopped');
+    // The sentence play's question opens with (`MovementPrompt`), said in place of asking.
+    const farBack = (asked: MovementConfirm): string =>
+      t('movement.wanderedFromLoop', { loopName: asked.name, stepCount: asked.steps });
+    let answer = this.resumeLoop(this.tracker.current, null, 'retry');
+    if ('confirm' in answer) {
+      this.session.notice(farBack(answer.confirm), 'loop-retry');
+      answer = this.resumeLoop(this.tracker.current, answer.confirm.steps, 'retry');
+    }
+    if ('confirm' in answer) return farBack(answer.confirm);
+    if ('started' in answer || this.loops.progress.status !== 'stopped') return null;
+    return answer.refused;
   }
 
   /**
@@ -2455,7 +2555,12 @@ export class Travel implements SessionModule {
    * switch off as it was.
    */
   switchedOnFor(walk: () => string | null): string | null {
-    const go = (): string | null => this.autoRest.around('walk', walk);
+    const go = (): string | null =>
+      this.autoRest.around('walk', () => {
+        // The player's own press outranks a stopped lap's next try, which would walk over it.
+        this.retry.cancel(t('automation.loopRetry.sentElsewhere'));
+        return walk();
+      });
     if (this.session.config().enabled) return go();
     const run = switchedOn((on) => this.session.switchAutomation('automation', on), go);
     if (!run.written) return t('session.walk.automationNotOn');
@@ -2989,6 +3094,8 @@ export class Travel implements SessionModule {
      * go with it, so a route walked by hand after is not stopped for them.
      */
     this.partyWait.stopByPerson();
+    // Before its trip and its walk back are ended below, or their ending would walk the lap on.
+    this.retry.cancel(reason);
     this.heldTrip = false;
     this.aimedHold.forget();
     this.returnToMember.forget();
@@ -3300,6 +3407,7 @@ export class Travel implements SessionModule {
      * follower's say-so, past both guards. The claim is spent here explicitly,
      * where the fact that spends it is.
      */
+    this.retry.cancel(t('session.loop.stoppedDied'));
     if (this.loops.progress.status === 'running') this.loops.stop(t('session.loop.stoppedDied'));
     else this.loops.restate(t('session.loop.stoppedDied'));
     this.partyWait.end();

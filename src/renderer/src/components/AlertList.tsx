@@ -388,6 +388,7 @@ const EVENT_WORD: Record<AlertEvent, () => string> = {
   cleanup: () => t('settings.alerts.event.cleanup'),
   'way-blocked': () => t('settings.alerts.event.wayBlocked'),
   'bash-failed': () => t('settings.alerts.event.bashFailed'),
+  'loop-gave-up': () => t('settings.alerts.event.loopGaveUp'),
   'sneak-failed': () => t('settings.alerts.event.sneakFailed'),
   'hide-failed': () => t('settings.alerts.event.hideFailed'),
   'equip-failed': () => t('settings.alerts.event.equipFailed'),

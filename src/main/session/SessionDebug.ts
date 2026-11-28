@@ -288,7 +288,8 @@ export class SessionDebug {
   /**
    * Whether a loop is running, stopped or standing still, and why. A loop that
    * shows Stop and does nothing is a `hold` or a stop that was never stated
-   * anywhere; each change of status, hold, reason or stop is a record.
+   * anywhere; each change of status, hold, reason or stop is a record, and so
+   * is a stop nothing will try again (`gaveUp`).
    */
   loop(progress: LoopProgress): void {
     const now = [
@@ -298,6 +299,7 @@ export class SessionDebug {
       progress.stopName === null ? '' : `to ${progress.stopName}`,
       progress.hold === null ? '' : `hold ${progress.hold}`,
       progress.reason === null ? '' : `reason ${progress.reason}`,
+      progress.gaveUp ? 'gave up' : '',
       `lap ${progress.laps}`
     ]
       .filter((part) => part.length > 0)

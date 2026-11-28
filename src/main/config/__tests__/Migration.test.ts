@@ -8415,9 +8415,11 @@ describe('the walk and route figures and three barrier switches become settings 
     expect(movement!['fightCost']).toBe(45);
     expect(movement!['avoidRanFromMinutes']).toBe(30);
     expect(movement!['pickMargin']).toBe(DEFAULT_CONFIG.automation.movement.pickMargin);
-    expect(after(walk!, 'minExpPerHour', 3)).toEqual([
+    // `retryFailedLoop` is `statedLoopRetries`' in the same run, after `failedLegs`.
+    expect(after(walk!, 'minExpPerHour', 4)).toEqual([
       'expRateGraceMinutes',
       'failedLegs',
+      'retryFailedLoop',
       'resumeAskSteps'
     ]);
     expect(walk!['expRateGraceMinutes']).toBe(10);
@@ -9449,5 +9451,45 @@ describe('the teleport resume switch is stated', () => {
     const before = fs.readFileSync(old, 'utf8');
     migrate();
     expect(fs.readFileSync(old, 'utf8')).toBe(before);
+  });
+});
+
+/*
+ * `walk.retryFailedLoop` (`statedLoopRetries`, todo 20261105-1440-02): a key
+ * added inside a `walk:` block the file already states.
+ */
+describe('the tries for a stopped loop are stated', () => {
+  const walk = (file: string): Record<string, unknown> =>
+    (
+      parse(fs.readFileSync(file, 'utf8')) as {
+        automation: { walk: Record<string, unknown> };
+      }
+    ).automation.walk;
+
+  it('adds it after failedLegs with the template’s comment, and keeps a stated one', () => {
+    const old = profile(
+      'festus',
+      'automation:\n  walk:\n    failedLegs: 4\n    resumeAskSteps: 9\n'
+    );
+    const own = profile(
+      'soul',
+      'automation:\n  walk:\n    failedLegs: 3\n    retryFailedLoop: 0\n'
+    );
+    migrate(true);
+    const keys = Object.keys(walk(old));
+    expect(keys.indexOf('retryFailedLoop')).toBe(keys.indexOf('failedLegs') + 1);
+    expect(walk(old)['retryFailedLoop']).toBe(DEFAULT_CONFIG.automation.walk.retryFailedLoop);
+    expect(walk(old)['failedLegs']).toBe(4);
+    expect(fs.readFileSync(old, 'utf8')).toContain('# How many times a loop that stopped');
+    expect(walk(own)['retryFailedLoop']).toBe(0);
+    expect(
+      notesOf(said, 'notices.migration.loopRetries.one', 'notices.migration.loopRetries.many')
+    ).toHaveLength(1);
+    const before = fs.readFileSync(old, 'utf8');
+    migrate(true);
+    expect(fs.readFileSync(old, 'utf8')).toBe(before);
+    expect(
+      notesOf(said, 'notices.migration.loopRetries.one', 'notices.migration.loopRetries.many')
+    ).toEqual([]);
   });
 });

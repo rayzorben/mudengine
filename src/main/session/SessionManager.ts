@@ -308,7 +308,8 @@ export class SessionManager {
   private answering: string | null = null;
   /** A direction the player typed, until a room says it landed. See `PlayerSteering`. */
   private readonly steering = new PlayerSteering(() => {
-    for (const each of [this.walker, this.loops, this.supplies]) each.notePlayerMoved();
+    for (const each of [this.travel.retry, this.walker, this.loops, this.supplies])
+      each.notePlayerMoved();
     this.questRunner.notePlayerMoved(); // The errands are walks automation chose.
   });
   /**
@@ -1341,17 +1342,11 @@ export class SessionManager {
           stopLeg({ tracker: this.tracker, errands: this.errands }, stop, kind),
         onLeg: (from, to) => this.errands.standsOnLeg(from, to),
         /*
-         * Quietly: the loop is what is happening, and the loop narrates it.
-         *
-         * A leg is one or two steps between two stops the player already
-         * chose, and there are two of them a minute for as long as the loop
-         * runs — so `Walking 1 step to …` and `Arrived at …` were two lines of
-         * chrome between every pair of the game's own, saying nothing the Loop
-         * card was not already showing. What the loop itself decides — which
-         * stop, a stop skipped and why, a hold for health, the loop ending —
-         * is still said out loud, because those are decisions rather than
-         * progress. The walker's card is unaffected: `quiet` is about the
-         * console only.
+         * Quietly: a leg is one or two steps between stops the player chose,
+         * two a minute, so `Walking 1 step to …` and `Arrived at …` said
+         * nothing the Loop card was not showing. What the loop decides (a stop
+         * skipped and why, a hold for health, the loop ending) is still said.
+         * The walker's card is unaffected: `quiet` is about the console only.
          */
         /*
          * `holdWhenHurt: false` because the loop already decides this: it
@@ -1436,7 +1431,10 @@ export class SessionManager {
         lapBegun: (stopName) => this.statsBaseline.lapBegun(stopName),
         wantsCombat: () => this.travel.combatOnForLap(),
         willFight: () => this.combat.wouldFight,
-        legRefused: (leg) => this.sink.legRefused?.(leg)
+        legRefused: (leg) => this.sink.legRefused?.(leg),
+        legPlanned: (from) => this.travel.retry.legPlanned(from),
+        gaveUp: (reason) => this.travel.retry.gaveUp(reason),
+        givenUp: () => this.travel.retry.givenUp()
       }
     );
     /*

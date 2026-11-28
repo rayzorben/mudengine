@@ -687,6 +687,66 @@ describe('when it cannot get there', () => {
   });
 
   /*
+   * Todo 20261105-1440-02: the stop on failed legs is an event `LoopRetry`
+   * hears after it is said, and whether anything will try again is published
+   * with the lap.
+   */
+  it('says it gave up after the stop is said, and publishes whether anything tries again', () => {
+    const order: string[] = [];
+    const published: boolean[] = [];
+    let final = false;
+    const { planner: p } = planner({
+      routeTo: () => 'no way there',
+      hereNow: () => '1/1514'
+    });
+    const runner = new LoopRunner(p, {
+      notice: (message) => void order.push(message),
+      gaveUp: (reason) => {
+        order.push(`gave up: ${reason}`);
+        final = true;
+      },
+      givenUp: () => final,
+      progress: (progress) => void published.push(progress.gaveUp)
+    });
+    runner.start({ name: 'L', stops: [{ room: 'A' }] }, state());
+    // One stop, three failed legs in a row: skipped twice, then the stop.
+    const reason = t('automation.loops.giveUpFrom', {
+      stopName: 'A',
+      from: '1/1514',
+      why: 'no way there'
+    });
+    expect(order.slice(-2)).toEqual([
+      t('automation.loops.stopped', { reason }),
+      `gave up: ${reason}`
+    ]);
+    // The stop itself published before the event answered; the publish after it carries the answer.
+    expect(published.slice(-2)).toEqual([false, true]);
+    expect(runner.progress.gaveUp).toBe(true);
+    // A lap walked on again has not given up, whatever the event's owner still holds.
+    runner.resume(state({ inCombat: true }), 'player');
+    expect(runner.progress).toMatchObject({ status: 'running', gaveUp: false });
+  });
+
+  it('says where each leg the walker took was planned from, and nothing for a refused one', () => {
+    let at: string | null = '1/1';
+    const planned: Array<string | null> = [];
+    const { planner: p } = planner({ hereNow: () => at });
+    const runner = new LoopRunner(p, { legPlanned: (from) => void planned.push(from) });
+    runner.start(loop, state());
+    expect(planned).toEqual(['1/1']);
+    at = '1/10';
+    reachNext(runner);
+    expect(planned).toEqual(['1/1', '1/10']);
+    const refusing = new LoopRunner(planner({ walk: () => 'a door is shut' }).planner, {
+      legPlanned: (from) => void planned.push(from)
+    });
+    refusing.start(loop, state());
+    // Positive control: the lap ran out of legs and stopped, having planned none.
+    expect(refusing.progress.status).toBe('stopped');
+    expect(planned).toHaveLength(2);
+  });
+
+  /*
    * The reported failure, at the level it is decided.
    *
    * A loop walked a penniless character into a 5-gold toll gate over and over,

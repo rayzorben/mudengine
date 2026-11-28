@@ -43,6 +43,7 @@ import { tuning } from '../app/tuning';
 import type { Walker } from '../automation/Walker';
 import type { Travel } from './Travel';
 import { ERRAND_LEG } from './Travel';
+import { roomNameOf } from './roomName';
 import { sellRunPlanner, type SellDeskParts } from './sellDesk';
 import type { SessionSink } from './SessionSink';
 
@@ -259,7 +260,7 @@ export function mobFinderPlanner(parts: HostTripParts): MobFinderPlanner {
         },
         name
       ),
-    nameOf: (room) => m().world?.byId(room)?.name ?? room,
+    nameOf: (room) => roomNameOf(m().world, room),
     // By the realm's name for it; a monster the room did not hydrate is asked of the realm by its printed name.
     present: (mob, state) =>
       state.room.occupants.some(

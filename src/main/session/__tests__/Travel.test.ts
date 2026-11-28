@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { t } from '../../app/i18n';
 import { followStop, personStop, stoppedByPerson } from '../../automation/personStop';
@@ -16,6 +16,7 @@ import {
   type RoomOccupant
 } from '../../../shared/character';
 import { DEFAULT_CONFIG, type AutomationConfig } from '../../../shared/config';
+import { DEFAULT_INTERNAL } from '../../../shared/internal';
 import { NO_LOOP } from '../../../shared/loops';
 import { NOT_MOVING, type Movement } from '../../../shared/movement';
 import { classifyOccupant } from '../../../shared/mobs';
@@ -1593,5 +1594,206 @@ describe('a fare the purse cannot pay', () => {
     expect(moving.walkRoute(PASSAGE)).toBeNull();
     expect(parts.errands.cashFrom).not.toHaveBeenCalled();
     expect(parts.walker.start).toHaveBeenCalledWith(PASSAGE, expect.anything(), expect.anything());
+  });
+});
+
+/*
+ * Todo 20261105-1440-02: Soul's loop stopped in the temple for want of a log
+ * raft and stood four hours. The retry collects what the way to the stop needs
+ * as the route panel's collect-then-walk does, then walks the lap on.
+ */
+describe('a lap that stopped on failed legs', () => {
+  const WAIT = DEFAULT_INTERNAL.tuning.loop.retryAfterMs;
+  const WHY = 'could not reach Lagoon, Reef from 1/2189';
+  const raft = { id: 690, name: 'log raft' };
+  const reef: Route = {
+    steps: [
+      {
+        from: '1/2189',
+        to: '16/585',
+        direction: 'n',
+        command: 'n',
+        name: 'Lagoon, Reef',
+        requirement: null,
+        dark: false
+      }
+    ],
+    cost: 1,
+    blocked: false
+  };
+  /** The leg as the plan refuses it: walked once a raft is carried (`Route.unlocks`). */
+  const refused: Route = {
+    steps: [],
+    cost: 0,
+    blocked: true,
+    reason: 'the way crosses silver river',
+    unlocks: {
+      ...reef,
+      hazards: [{ id: 753, spell: 'silver river', needs: [raft] }] as unknown as Route['hazards']
+    }
+  };
+
+  /** Placed in the temple with nothing in the room, the lap stopped and a try owed. */
+  function stopped() {
+    const base = beside();
+    const state: CharacterState = {
+      ...base,
+      room: { ...base.room, map: 1, number: 2189, occupants: [] }
+    };
+    const made = travel(state, 'none', false);
+    Object.assign(made.parts.loops, {
+      progress: { ...NO_LOOP, status: 'stopped', name: 'Ocean', stop: 1, stops: 2 },
+      heading: '16/585',
+      headingKind: 'walk'
+    });
+    vi.mocked(made.parts.loops.resume).mockReturnValue(null);
+    made.travel.noteLap(made.parts.loops.progress);
+    made.travel.retry.gaveUp(WHY);
+    return { ...made, state };
+  }
+
+  beforeEach(() => vi.useFakeTimers());
+  afterEach(() => vi.useRealTimers());
+
+  it('buys what the way needs through the item errand, then walks the lap on', () => {
+    const { travel: moving, parts, notices, state } = stopped();
+    const buy = { kind: 'buy', item: raft, room: '1/1811' } as const;
+    vi.mocked(parts.errands.planFromHere).mockReturnValue(refused);
+    vi.mocked(parts.errands.planTo).mockReturnValue({
+      kind: 'plan',
+      steps: [buy, { kind: 'walk', route: reef }],
+      cost: 1
+    });
+    vi.mocked(parts.itemErrand.collect).mockImplementation(() => {
+      Object.assign(parts.itemErrand, { running: true });
+      return null;
+    });
+    // The transport keeps Stop while the try is owed.
+    expect(moving.picksUp).toBe(true);
+    vi.advanceTimersByTime(WAIT);
+    expect(parts.errands.planFromHere).toHaveBeenCalledWith('16/585', {}, 'walk');
+    expect(parts.itemErrand.collect).toHaveBeenCalledWith(
+      [{ ...raft, from: { step: buy, moves: 0 } }],
+      null,
+      state,
+      false
+    );
+    expect(notices).toContain(t('automation.loopRetry.collecting', { items: 'log raft' }));
+    // Positive control: the trip has the character, so the lap is not walked on yet.
+    moving.beforeWalkTick(state);
+    expect(parts.loops.resume).not.toHaveBeenCalled();
+    Object.assign(parts.itemErrand, { running: false });
+    moving.beforeWalkTick(state);
+    expect(parts.loops.resume).toHaveBeenCalledWith(state, 'retry');
+    expect(moving.picksUp).toBe(false);
+  });
+
+  it('leaves an item got by a fight to the player, says so, and tries the lap anyway', () => {
+    const { parts, notices, state } = stopped();
+    vi.mocked(parts.errands.planFromHere).mockReturnValue(refused);
+    vi.mocked(parts.errands.planTo).mockReturnValue({
+      kind: 'plan',
+      steps: [
+        {
+          kind: 'kill',
+          item: raft,
+          monster: 'river pirate',
+          room: '1/9',
+          roomName: 'Cove',
+          odds: { kind: 'win', survives: null }
+        }
+      ],
+      cost: 1
+    });
+    vi.advanceTimersByTime(WAIT);
+    expect(notices).toContain(
+      t('automation.loopRetry.notCollected', {
+        why: t('automation.loopRetry.needsFight', { item: 'log raft' })
+      })
+    );
+    expect(parts.itemErrand.collect).not.toHaveBeenCalled();
+    expect(parts.loops.resume).toHaveBeenCalledWith(state, 'retry');
+  });
+
+  it('walks the lap on with nothing collected where the leg wants nothing', () => {
+    const { parts, state } = stopped();
+    vi.advanceTimersByTime(WAIT);
+    expect(parts.itemErrand.collect).not.toHaveBeenCalled();
+    expect(parts.loops.resume).toHaveBeenCalledWith(state, 'retry');
+  });
+
+  /* A run or a teleport can land during the wait; nobody is there to answer a question. */
+  it('says how much further off the lap is before walking it back', () => {
+    const { parts, notices, state } = stopped();
+    const far = DEFAULT_CONFIG.automation.walk.resumeAskSteps + 10;
+    const step = reef.steps[0]!;
+    vi.mocked(parts.errands.planFromHere).mockReturnValue({
+      ...reef,
+      steps: Array.from({ length: far }, () => step)
+    });
+    vi.advanceTimersByTime(WAIT);
+    expect(notices).toContain(
+      t('movement.wanderedFromLoop', { loopName: 'Ocean', stepCount: far })
+    );
+    expect(parts.loops.resume).toHaveBeenCalledWith(state, 'retry');
+  });
+
+  /* `LoopRunner.resume` hands back the skipped stop's reason while the lap walks to the next. */
+  it('reads a leg refused with legs to spare as the lap walking on', () => {
+    const { travel: moving, parts, notices } = stopped();
+    vi.mocked(parts.loops.resume).mockImplementation(() => {
+      Object.assign(parts.loops, { progress: { ...parts.loops.progress, status: 'running' } });
+      return 'no way there';
+    });
+    vi.advanceTimersByTime(WAIT);
+    // Positive control: the try went, and its answer was a reason.
+    expect(parts.loops.resume).toHaveBeenCalledTimes(1);
+    expect(moving.picksUp).toBe(false);
+    expect(notices).not.toContain(t('automation.loopRetry.notResumed', { why: 'no way there' }));
+    vi.advanceTimersByTime(WAIT * 2);
+    expect(parts.loops.resume).toHaveBeenCalledTimes(1);
+  });
+
+  it('is not tried after the player’s Stop, which says so', () => {
+    const { travel: moving, parts, notices } = stopped();
+    moving.stopMoving();
+    expect(notices).toContain(t('automation.loopRetry.cancelled', { why: personStop(null) }));
+    expect(moving.picksUp).toBe(false);
+    vi.advanceTimersByTime(WAIT * 2);
+    expect(parts.loops.resume).not.toHaveBeenCalled();
+  });
+
+  it('is not tried after the player sends the character somewhere else', () => {
+    const { travel: moving, parts, notices } = stopped();
+    expect(moving.acquireItem({ id: 1, name: 'rope' })).toBeNull();
+    expect(notices).toContain(
+      t('automation.loopRetry.cancelled', { why: t('automation.loopRetry.sentElsewhere') })
+    );
+    vi.advanceTimersByTime(WAIT * 2);
+    expect(parts.loops.resume).not.toHaveBeenCalled();
+  });
+
+  it('waits while the master switch is off, and goes once it is back on', () => {
+    const master = { on: true, writes: true };
+    const base = beside();
+    const state: CharacterState = {
+      ...base,
+      room: { ...base.room, map: 1, number: 2189, occupants: [] }
+    };
+    const { travel: moving, parts, notices } = travel(state, 'none', false, master);
+    Object.assign(parts.loops, { progress: { ...NO_LOOP, status: 'stopped', name: 'Ocean' } });
+    vi.mocked(parts.loops.resume).mockReturnValue(null);
+    moving.noteLap(parts.loops.progress);
+    moving.retry.gaveUp(WHY);
+    master.on = false;
+    vi.advanceTimersByTime(WAIT);
+    expect(parts.loops.resume).not.toHaveBeenCalled();
+    // The try that is due and does not go is on the record, with why.
+    expect(notices).toContain(
+      t('automation.loopRetry.held', { why: t('automation.loopRetry.heldSwitchedOff') })
+    );
+    master.on = true;
+    moving.beforeWalkTick(state);
+    expect(parts.loops.resume).toHaveBeenCalledWith(state, 'retry');
   });
 });

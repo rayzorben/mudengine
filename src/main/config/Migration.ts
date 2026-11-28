@@ -340,6 +340,7 @@ function migrateAll(options: MigrationOptions): void {
   stoppersFollowHave(home, note);
   statedChanceWaysAndFares(home, note, options.template);
   statedSysGo(home, note, options.template);
+  statedLoopRetries(home, note, options.template);
   statedComebackRooms(home, note, options.template);
   statedReinviteMinutes(home, note, options.template);
   theRejoinWaitsADay(home, note);
@@ -5298,6 +5299,29 @@ function statedSysGo(
 }
 
 /**
+ * `automation.walk.retryFailedLoop` into every file that states `walk:`
+ * without it, after `failedLegs`, at the shipped tries with the template's
+ * comment (todo 20261105-1440-02).
+ */
+function statedLoopRetries(
+  home: Home,
+  note: (message: string) => void,
+  template: string | undefined
+): void {
+  const tries = DEFAULT_CONFIG.automation.walk.retryFailedLoop;
+  const stated = stateKeysIn(home, template, WALK_BLOCK, 'failedLegs', [
+    ['retryFailedLoop', tries]
+  ]);
+  if (stated.length === 0) return;
+  const params = { count: stated.length, fileList: stated.join(', '), tries };
+  note(
+    stated.length === 1
+      ? t('notices.migration.loopRetries.one', params)
+      : t('notices.migration.loopRetries.many', params)
+  );
+}
+
+/**
  * A supplies row with no minimum, a maximum and no shop was only ever picked
  * up, since nothing buys a row at min 0 with no shop (todo 20261024-1810-01).
  * It says `buy: false` now and loses its `min`. In the global options and
@@ -9148,6 +9172,8 @@ function theTuningBlockGainedKeys(
     addKey('hunting', 'lonelyLairRadius', DEFAULT_INTERNAL.tuning.hunting.lonelyLairRadius);
     // How long nothing is sent behind a top that has not been answered (2026-11-27).
     addKey('queue', 'typeAheadHoldMs', DEFAULT_INTERNAL.tuning.queue.typeAheadHoldMs);
+    // How long a loop stopped on failed legs stands before the next try (todo 20261105-1440-02).
+    addKey('loop', 'retryAfterMs', DEFAULT_INTERNAL.tuning.loop.retryAfterMs);
 
     /** A key this build no longer reads, taken out rather than left to mean nothing. */
     const dropKey = (group: string, key: string): void => {

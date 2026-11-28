@@ -428,7 +428,12 @@ export function useSessionViews(
           };
         })
       ),
-      feeds.onLoop(({ session: id, payload }) => patchView(id, (v) => ({ ...v, loop: payload }))),
+      feeds.onLoop(({ session: id, payload }) =>
+        patchView(id, (v) => {
+          const raised = alerts.loop(id, v.loop, payload);
+          return { ...v, loop: payload, ...heard(v, raised, shownRef.current.has(id)) };
+        })
+      ),
       feeds.onStatsBase(({ session: id, payload }) =>
         patchView(id, (v) => ({ ...v, statsBase: payload }))
       ),

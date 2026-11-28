@@ -1453,6 +1453,12 @@ tuning:
     # this fraction of maximum above the floor instead.
     resumeMarginWhenUncapped: 0.1
 
+    # How long a loop that stopped on failed legs stands before it is tried
+    # again (`automation.walk.retryFailedLoop` times). Long enough for a
+    # fight's odds to settle: the same plan in the same second fails the same
+    # way.
+    retryAfterMs: 60000
+
   # Answering for an absent player; see `automation.afk` in the options file.
   afk:
     # How often one sender is told the player is away. A person who telepaths

@@ -160,6 +160,11 @@ export interface LoopChoices {
   minExpPerHour: number;
   /** Failed legs in a row, none of them a fight, before the loop stops. */
   failedLegs: number;
+  /**
+   * How many times a loop that stopped on failed legs is tried again before
+   * it is left stopped and the alert is raised (`LoopRetry`). 0 never tries.
+   */
+  retryFailedLoop: number;
   /** Minutes a lap runs before its exp rate is held against `minExpPerHour`. */
   expRateGraceMinutes: number;
   /** How much further away than when it stopped play may find the character before it asks. */
@@ -169,6 +174,7 @@ export interface LoopChoices {
 export const DEFAULT_LOOP_CHOICES: LoopChoices = {
   minExpPerHour: 0,
   failedLegs: 3,
+  retryFailedLoop: 5,
   expRateGraceMinutes: 15,
   resumeAskSteps: 30
 };
@@ -177,6 +183,8 @@ export const LOOP_RANGES = {
   // Zero is off. Capped where no realm's experience curve reaches in an hour.
   minExpPerHour: [0, 100_000_000],
   failedLegs: [1, 20],
+  // Zero is off.
+  retryFailedLoop: [0, 20],
   expRateGraceMinutes: [0, 240],
   resumeAskSteps: [0, 1000]
 } as const satisfies Record<keyof LoopChoices, readonly [number, number]>;
@@ -191,6 +199,7 @@ export function loopChoices(raw: Record<string, unknown>): LoopChoices {
   return {
     minExpPerHour: whole('minExpPerHour'),
     failedLegs: whole('failedLegs'),
+    retryFailedLoop: whole('retryFailedLoop'),
     expRateGraceMinutes: whole('expRateGraceMinutes'),
     resumeAskSteps: whole('resumeAskSteps')
   };

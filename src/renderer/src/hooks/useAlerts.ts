@@ -33,6 +33,8 @@ import {
 } from '@shared/notifications';
 import { questRunNotices, tripNotices, type TripEnd } from '@shared/planNotices';
 import { levelReadyNotices, telepathNotice } from '@shared/characterNotices';
+import { loopNotices } from '@shared/loopNotices';
+import type { LoopProgress } from '@shared/loops';
 import type { QuestRunProgress } from '@shared/quests';
 import type { ConnectionState } from '@shared/types';
 import type { WalkProgress } from '@shared/walk';
@@ -49,6 +51,8 @@ export interface AlertRaiser {
   character(id: SessionId, was: CharacterState, now: CharacterState): Notice[];
   /** The walk: a journey the player asked for arriving. */
   walk(id: SessionId, was: WalkProgress, now: WalkProgress): Notice[];
+  /** The loop: one that stopped on failed legs and will not be tried again. */
+  loop(id: SessionId, was: LoopProgress, now: LoopProgress): Notice[];
   /** A quest run, finishing. */
   questRun(id: SessionId, was: QuestRunProgress, now: QuestRunProgress): Notice[];
   /** A gear trip or a sell run, finishing. */
@@ -155,6 +159,7 @@ export function useAlerts(vitals: VitalsUiConfig, alerts: AlertsUiConfig): Alert
       // kept, because it is the moment somebody who walked away wants. Only a
       // route the player asked for; a plan they started arrives at its end.
       walk: (id, was, now) => worth(id, walkNotices(was, now, Date.now(), t)),
+      loop: (id, was, now) => worth(id, loopNotices(was, now, Date.now(), t)),
       questRun: (id, was, now) => worth(id, questRunNotices(was, now, Date.now())),
       trip: (id, was, now) => worth(id, tripNotices(was, now, Date.now())),
       // Telepaths and `@name` mentions (todo 29) each only while a row asks.

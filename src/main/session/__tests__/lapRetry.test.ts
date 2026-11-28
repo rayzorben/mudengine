@@ -1,0 +1,94 @@
+import { describe, expect, it } from 'vitest';
+
+import { t } from '../../app/i18n';
+import type { Wanted } from '../../automation/ItemErrand';
+import { lapFetch, retryHeld, type RetryFacts } from '../lapRetry';
+import type { Route } from '../../../shared/world';
+
+const raft = { id: 690, name: 'log raft' };
+const way: Route = {
+  steps: [],
+  cost: 0,
+  blocked: false,
+  hazards: [{ id: 753, spell: 'silver river', needs: [raft] }] as unknown as Route['hazards']
+};
+const refused: Route = { steps: [], cost: 0, blocked: true, unlocks: way };
+const bought: Wanted = {
+  ...raft,
+  from: { step: { kind: 'buy', item: raft, room: '1/1811' }, moves: 0 }
+};
+
+/* Todo 20261105-1440-02: what a stopped lap's next try fetches on its own. */
+describe('what the leg to a stopped lap wants fetched', () => {
+  it('is the refused leg’s offered way and its items, each where the plan buys it', () => {
+    expect(lapFetch(refused, () => [bought])).toEqual({ kind: 'fetch', way, wanted: [bought] });
+  });
+
+  it('is nothing for a leg that is walkable, has no way, or offers none', () => {
+    const never = (): Wanted[] => {
+      throw new Error('no plan is asked where nothing is wanted');
+    };
+    expect(lapFetch(way, never)).toEqual({ kind: 'nothing' });
+    expect(lapFetch('no way there', never)).toEqual({ kind: 'nothing' });
+    expect(lapFetch({ steps: [], cost: 0, blocked: true }, never)).toEqual({ kind: 'nothing' });
+  });
+
+  it('refuses an item the plan kills for, and one it names no source for', () => {
+    const killed: Wanted = {
+      ...raft,
+      from: {
+        step: {
+          kind: 'kill',
+          item: raft,
+          monster: 'river pirate',
+          room: '1/9',
+          roomName: 'Cove',
+          odds: { kind: 'win', survives: null }
+        },
+        moves: 3
+      }
+    };
+    expect(lapFetch(refused, () => [killed])).toEqual({
+      kind: 'refused',
+      why: t('automation.loopRetry.needsFight', { item: 'log raft' })
+    });
+    expect(lapFetch(refused, () => [raft])).toEqual({
+      kind: 'refused',
+      why: t('automation.loopRetry.noPlannedSource', { item: 'log raft' })
+    });
+  });
+});
+
+describe('what holds a stopped lap’s next try', () => {
+  const free: RetryFacts = {
+    inRealm: true,
+    automationOn: true,
+    placed: true,
+    fighting: false,
+    moving: false,
+    running: false,
+    onTrip: false,
+    partyHolds: false
+  };
+
+  it('is nothing for a character standing placed in the realm with automation on', () => {
+    expect(retryHeld(free)).toBeNull();
+  });
+
+  it('names each thing that holds it, the first that does', () => {
+    expect(retryHeld({ ...free, inRealm: false, fighting: true })).toBe(
+      t('automation.loopRetry.heldOutOfRealm')
+    );
+    expect(retryHeld({ ...free, automationOn: false })).toBe(
+      t('automation.loopRetry.heldSwitchedOff')
+    );
+    expect(retryHeld({ ...free, placed: false })).toBe(t('automation.loopRetry.heldUnplaced'));
+    expect(retryHeld({ ...free, fighting: true, moving: true })).toBe(
+      t('automation.loopRetry.heldFight')
+    );
+    expect(retryHeld({ ...free, running: true })).toBe(t('automation.loopRetry.heldRunning'));
+    expect(retryHeld({ ...free, moving: true })).toBe(t('automation.loopRetry.heldMoving'));
+    expect(retryHeld({ ...free, onTrip: true })).toBe(t('automation.loopRetry.heldTrip'));
+    expect(retryHeld({ ...free, partyHolds: true })).toBe(t('automation.loopRetry.heldParty'));
+  });
+});

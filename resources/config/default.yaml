@@ -837,6 +837,15 @@ automation:
     # not get better on the tenth try.
     failedLegs: 3
 
+    # How many times a loop that stopped on failed legs is tried again, after
+    # a wait each time and never during a fight. The first try plans from where
+    # the character stands. From the second, the character walks back to the
+    # last room a leg was planned from and the loop plans from there. An item
+    # the way needs that a shop sells, such as a log raft, is bought first.
+    # After the last try the loop stays stopped and an alert says so. 0 never
+    # tries.
+    retryFailedLoop: 5
+
     # How much further away than when it stopped play may find the character
     # before it asks first. A stopped route or loop is still there hours later,
     # and the character may have been walked across the realm or killed and

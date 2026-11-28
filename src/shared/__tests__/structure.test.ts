@@ -88,7 +88,8 @@ const CEILINGS: Readonly<Record<string, number>> = {
   // Lowered by the `rm` comment, condensed as `RecoveredLoot` came (2026-11-19).
   // Held by the reconsider timer's comment, condensed as auto-drop came to read the family (2026-11-28).
   // Lowered by the fight signs, built by `fightSigns` in `HangUp.ts` (2026-11-28).
-  'src/main/session/SessionManager.ts': 3151,
+  // Lowered by the quiet leg's comment, condensed as the loop's retry came (todo 20261105-1440-02).
+  'src/main/session/SessionManager.ts': 3149,
   // Lowered by `mobRow`, read by nothing but a test, gone as `itemsOfKind` came (todo 11).
   // Lowered by the lever cell's reader, out with the row lists' (`roomColumns.ts`, todo 25).
   // Lowered by shortening the portals' comment, as `sparedItems` came (todo 31).

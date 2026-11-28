@@ -24,6 +24,7 @@ import type { WorldGraph } from '../world/WorldGraph';
 import { planArea } from './areaPlan';
 import type { Errands } from './Errands';
 import { legPlanner, type LegModules, type LegPlanner } from './legPlanner';
+import { roomNameOf } from './roomName';
 import { ERRAND_LEG, type Travel } from './Travel';
 import type { Vocabulary } from './Vocabulary';
 import type { RoomHazards } from './RoomHazards';
@@ -126,7 +127,7 @@ export function areaSearchTrip(
           { here: planner.here, errands: m().errands, roomHazards: m().roomHazards },
           radius
         ),
-      nameOf: (room) => m().world?.byId(room)?.name ?? room,
+      nameOf: (room) => roomNameOf(m().world, room),
       escaping: () => m().travel.escaping,
       taking: () => m().loot.taking()
     },
