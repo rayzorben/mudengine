@@ -125,6 +125,8 @@ describe('when a portrait is asked for', () => {
   let said: string[];
   let enabled: boolean;
   let answer: PortraitResult;
+  /** The hour between new drawings, none unless a test is about it. */
+  let everyMs: number;
 
   /** Every keeper a test made, so its folder goes only once their writes have landed. */
   let made: PortraitKeeper[];
@@ -142,8 +144,10 @@ describe('when a portrait is asked for', () => {
       cache: new PictureCache(path.join(dir, 'portraits'), () => 10),
       last: lastPortraitAt(path.join(dir, 'portrait', 'probe.json')),
       enabled: () => enabled,
+      everyMs: () => everyMs,
       publish: (view) => ownPublished.push(view),
-      say: (message) => ownSaid.push(message)
+      say: (message) => ownSaid.push(message),
+      record: () => {}
     });
     made.push(one);
     return one;
@@ -168,6 +172,7 @@ describe('when a portrait is asked for', () => {
     said = [];
     enabled = true;
     answer = { kind: 'picture', bytes: PICTURE, type: 'image/webp' };
+    everyMs = 0;
     made = [];
   });
   // A draw writes the last portrait after it shows; removing the folder before that
@@ -267,11 +272,75 @@ describe('when a portrait is asked for', () => {
     enabled = false;
     const one = keeper();
     one.observe(PROBE);
-    expect(one.current().status).toEqual({ kind: 'off' });
+    // Nothing is decided before the character's record is read.
+    await until(() => one.current().status.kind === 'off');
     enabled = true;
     one.observe({ ...PROBE });
     one.observe({ ...PROBE, progress: { ...PROBE.progress } });
     await until(drawn(one));
     expect(asked).toHaveLength(1);
+  });
+
+  const helmed: CharacterState = {
+    ...PROBE,
+    inventory: {
+      ...PROBE.inventory,
+      items: PROBE.inventory.items.map((item) =>
+        item.name === 'padded helm' ? { ...item, slot: 'Head', equipped: true } : item
+      )
+    }
+  };
+
+  it('holds new facts inside the hour and asks for the newest when it ends', async () => {
+    everyMs = 300;
+    const one = keeper();
+    one.observe(PROBE);
+    await until(() => asked.length === 1 && drawn(one)());
+    one.observe(helmed);
+    await until(() => one.current().status.kind === 'held');
+    expect(asked).toHaveLength(1);
+    await until(() => asked.length === 2);
+    expect(asked[1]!.gear).toContainEqual({ slot: 'Head', item: 'padded helm' });
+    await until(drawn(one));
+    one.dispose();
+  });
+
+  it('shows facts already drawn at once inside the hour', async () => {
+    everyMs = 3_600_000;
+    const one = keeper();
+    one.observe(helmed);
+    await until(() => asked.length === 1 && drawn(one)());
+    one.observe(PROBE);
+    await until(() => one.current().status.kind === 'held');
+    one.observe(helmed);
+    await until(drawn(one));
+    expect(asked).toHaveLength(1);
+    one.dispose();
+  });
+
+  it('keeps the hour across a restart', async () => {
+    everyMs = 3_600_000;
+    const first = keeper();
+    first.observe(PROBE);
+    await until(() => asked.length === 1 && drawn(first)());
+    await first.settled();
+    first.dispose();
+    const again = keeper();
+    again.observe(helmed);
+    await until(() => again.current().status.kind === 'held');
+    expect(asked).toHaveLength(1);
+    again.dispose();
+  });
+
+  it('starts no hour on an ask the server did not answer', async () => {
+    everyMs = 3_600_000;
+    answer = { kind: 'unreachable', reason: 'the art server did not answer' };
+    const one = keeper();
+    one.observe(PROBE);
+    await until(() => one.current().status.kind === 'unreachable');
+    answer = { kind: 'picture', bytes: PICTURE, type: 'image/webp' };
+    one.observe(helmed);
+    await until(() => asked.length === 2 && drawn(one)());
+    one.dispose();
   });
 });

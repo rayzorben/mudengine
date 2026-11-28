@@ -1787,6 +1787,7 @@ function createArt(): Art {
     publishPortrait: (id, view) => windows.toAll(Push.portrait, { session: id, payload: view }),
     publishRoom: (id, view) => windows.toAll(Push.roomArt, { session: id, payload: view }),
     say: (id, message) => pushNotice({ session: id, message }),
+    record: (id, text) => host?.get(id)?.debug.action('art', text),
     announce: (message) => announce('art', message, 'log')
   });
 }

@@ -668,6 +668,11 @@ const TUNING_DEFAULTS = {
     drawMs: 300_000,
     /** Portraits kept on disk, the newest; a character changing gear often comes back to one. */
     portraitsKept: 100,
+    /**
+     * The least time between one character's new drawings (the user, 2026-11-28):
+     * the server keeps no character, only 50 a day per install from midnight.
+     */
+    newPortraitEveryMs: 3_600_000,
     /** Room drawings kept on disk, the newest, about 20 kB each (todo 20261020-2015-01). */
     roomsKept: 1000,
     /**

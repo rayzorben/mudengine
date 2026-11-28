@@ -4,6 +4,9 @@
  * on a clock and never because the panel opened. The last one is kept on disk
  * and shown from there on the next launch before anything is read. One ask is
  * in flight at a time; facts that changed meanwhile are asked for after it.
+ * A new drawing is asked for at most once an hour; facts that change inside
+ * the hour are held, and the newest is asked for when it ends. Facts already
+ * on disk are shown at once.
  */
 import type { CharacterState } from '../../shared/character';
 import {
@@ -14,10 +17,17 @@ import {
   type PortraitStatus,
   type PortraitView
 } from '../../shared/portrait';
-import { errorMessage } from '../../shared/values';
+import { clockOf, errorMessage } from '../../shared/values';
 import { InFlight } from '../app/inFlight';
 import { AskLedger } from './AskLedger';
-import { dataUrlOf, type LastPortrait, type Picture, type PictureCache } from './pictureCache';
+import {
+  dataUrlOf,
+  NO_PORTRAIT_RECORD,
+  type LastPortrait,
+  type Picture,
+  type PictureCache,
+  type PortraitRecord
+} from './pictureCache';
 import { factsHash, portraitFactsOf } from './portraitFacts';
 
 export interface PortraitKeeperDeps {
@@ -26,10 +36,15 @@ export interface PortraitKeeperDeps {
   last: LastPortrait;
   /** `art.enabled`, read through. */
   enabled(): boolean;
+  /** `tuning().art.newPortraitEveryMs`, read through. */
+  everyMs(): number;
+  now?: () => number;
   /** The view changed: to the windows, the picture only when it is new. */
   publish(change: PortraitChange): void;
   /** A refusal or a failure, said once for each set of facts. */
   say(message: string): void;
+  /** A line in the session's activity log: an ask sent, held or let go. */
+  record(text: string): void;
 }
 
 export class PortraitKeeper {
@@ -43,10 +58,19 @@ export class PortraitKeeper {
   /** The parts of the state the facts are made of, as last seen, so a line that moved none of them costs nothing. */
   private seen: readonly unknown[] = [];
   private disposed = false;
+  /** The last portrait shown and when this character last had one drawn, as kept on disk. */
+  private record: PortraitRecord = NO_PORTRAIT_RECORD;
+  /** The record has been read: until then whether the hour has passed is unknown. */
+  private loaded = false;
+  /** The ask held to the end of the hour. */
+  private held: ReturnType<typeof setTimeout> | null = null;
   /** The read at start and the draw in flight, so a caller can wait for the disk to go quiet. */
   private readonly working = new InFlight();
 
+  private readonly now: () => number;
+
   constructor(private readonly deps: PortraitKeeperDeps) {
+    this.now = deps.now ?? Date.now;
     void this.working.track(this.showLast());
   }
 
@@ -81,6 +105,7 @@ export class PortraitKeeper {
 
   dispose(): void {
     this.disposed = true;
+    this.release();
   }
 
   /** Resolves once no read, draw or write is in flight, including one a finished draw started. */
@@ -90,10 +115,11 @@ export class PortraitKeeper {
 
   private consider(): void {
     const state = this.latest;
-    if (state === null || this.inFlight || this.disposed) return;
+    if (state === null || !this.loaded || this.inFlight || this.disposed) return;
     if (!this.deps.enabled()) {
       // Turned back on, the same facts may be asked again.
       this.ledger.clear();
+      this.release();
       this.status({ kind: 'off' });
       return;
     }
@@ -103,7 +129,13 @@ export class PortraitKeeper {
       return;
     }
     const hash = factsHash(facts);
-    if (this.ledger.has(hash)) return;
+    if (this.ledger.has(hash)) {
+      if (this.held === null) return;
+      // Back to facts asked for before while newer ones were held: the held ones are not wanted,
+      // and these are shown again, from the disk when they are on it.
+      this.release();
+      this.ledger.forget(hash);
+    }
     this.ledger.begin(hash);
     this.inFlight = true;
     void this.working.track(
@@ -118,13 +150,24 @@ export class PortraitKeeper {
   private async pictureFor(facts: PortraitFacts, hash: string): Promise<Picture | PortraitStatus> {
     const kept = await this.deps.cache.get(hash);
     if (kept !== null) return kept;
+    const now = this.now();
+    const { askedAt } = this.record;
+    if (askedAt !== null && now - askedAt < this.deps.everyMs()) {
+      return { kind: 'held', until: askedAt + this.deps.everyMs() };
+    }
+    this.deps.record(`new portrait ${hash} asked for`);
     this.status({ kind: 'waiting' });
     const result = await this.deps.source.portraitOf(facts, () => this.disposed);
+    // Only an answer starts the hour: a server that was not reached drew nothing.
+    if (result.kind === 'picture' || result.kind === 'refused') {
+      this.record = { ...this.record, askedAt: now };
+    }
     if (result.kind === 'picture') {
       const picture = { bytes: result.bytes, type: result.type };
       await this.deps.cache.put(hash, picture);
       return picture;
     }
+    if (result.kind === 'refused') await this.deps.last.write(this.record);
     if (result.kind !== 'unavailable') this.deps.say(result.reason);
     return result;
   }
@@ -135,9 +178,11 @@ export class PortraitKeeper {
       if (this.disposed) return;
       if ('bytes' in got) {
         this.show(got);
-        await this.deps.last.write(hash);
+        this.record = { ...this.record, hash };
+        await this.deps.last.write(this.record);
       } else {
         if (got.kind === 'unreachable') this.ledger.failed(hash);
+        if (got.kind === 'held') this.hold(hash, got.until);
         this.status(got);
       }
     } catch (error) {
@@ -149,14 +194,37 @@ export class PortraitKeeper {
     }
   }
 
+  /** These facts were not sent: asked for, or the newest since, when the hour ends. */
+  private hold(hash: string, until: number): void {
+    this.ledger.forget(hash);
+    this.release();
+    this.deps.record(`new portrait ${hash} held until ${clockOf(until)}: one an hour`);
+    this.held = setTimeout(
+      () => {
+        this.held = null;
+        this.deps.record('the portrait hour is over');
+        this.consider();
+      },
+      Math.max(0, until - this.now())
+    );
+  }
+
+  private release(): void {
+    if (this.held !== null) clearTimeout(this.held);
+    this.held = null;
+  }
+
   private async showLast(): Promise<void> {
     try {
-      const hash = await this.deps.last.read();
+      this.record = await this.deps.last.read();
+      const { hash } = this.record;
       const kept = hash === null ? null : await this.deps.cache.get(hash);
-      // A portrait drawn this session is newer than the one the last launch left.
-      if (kept !== null && this.view.picture === null && !this.disposed) this.show(kept, false);
+      if (kept !== null && !this.disposed) this.show(kept, false);
     } catch (error) {
       this.deps.say(errorMessage(error));
+    } finally {
+      this.loaded = true;
+      this.consider();
     }
   }
 

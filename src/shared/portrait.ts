@@ -55,6 +55,8 @@ export type PortraitStatus =
   | { kind: 'incomplete' }
   /** Asked, and the server is drawing it. */
   | { kind: 'waiting' }
+  /** New facts, and this character had a new portrait drawn less than an hour ago: asked at `until`. */
+  | { kind: 'held'; until: number }
   | { kind: 'refused'; reason: string }
   | { kind: 'unreachable'; reason: string };
 

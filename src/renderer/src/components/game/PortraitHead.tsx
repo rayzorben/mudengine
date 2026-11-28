@@ -10,6 +10,7 @@ import type { CharacterState } from '@shared/character';
 import EntityName, { type Inspect } from '../EntityName';
 import { NameList } from '../Sentence';
 import type { PortraitStatus, PortraitView } from '@shared/portrait';
+import { clockOf } from '@shared/values';
 import { useCharacterPicture } from '../../hooks/useCharacterPicture';
 import { t } from '../../lib/i18n';
 import { figure } from '../../lib/stats';
@@ -28,6 +29,8 @@ function statusLine(status: PortraitStatus): string | null {
       return t('game.sheet.portraitIncomplete');
     case 'waiting':
       return t('game.sheet.portraitWaiting');
+    case 'held':
+      return t('game.sheet.portraitHeld', { time: clockOf(status.until) });
     case 'refused':
       return t('game.sheet.portraitRefused', { reason: status.reason });
     case 'unreachable':

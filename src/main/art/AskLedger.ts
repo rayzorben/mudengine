@@ -31,6 +31,12 @@ export class AskLedger {
     this.asked.add(key);
   }
 
+  /** An ask that was never sent, so the key may be asked again at once. */
+  forget(key: string): void {
+    this.asked.delete(key);
+    this.unanswered.delete(key);
+  }
+
   /** An ask the server did not answer. */
   failed(key: string): void {
     this.unanswered.add(key);

@@ -3,7 +3,7 @@
  * race and class, the look's phrase and the number for each of the six stats, gender, hair
  * and eyes where the look said them, and what is worn where a listing printed
  * the slot. Never the name, and never the wounds: health moves all the time
- * and each change would be a new drawing against the server's ten an hour.
+ * and each change would be a new drawing, at most one an hour.
  */
 import { createHash } from 'node:crypto';
 

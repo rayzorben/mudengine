@@ -35,6 +35,8 @@ export interface ArtDeps {
   publishRoom(id: SessionId, view: RoomArtView): void;
   /** A character's console: a refusal or a failure. */
   say(id: SessionId, message: string): void;
+  /** A character's activity log: what the keepers decided on their own. */
+  record(id: SessionId, text: string): void;
   /** The client's own log, for what is nobody's character. */
   announce(message: string): void;
 }
@@ -70,8 +72,10 @@ export function wireArt(deps: ArtDeps): Art {
       ),
       lastFor: (id) => lastPortraitAt(deps.home.record('portrait', id)),
       enabled: () => deps.settings().enabled,
+      everyMs: () => tuning().art.newPortraitEveryMs,
       publish: deps.publishPortrait,
-      say: (id, message) => deps.say(id, t('art.portraitNot', { message }))
+      say: (id, message) => deps.say(id, t('art.portraitNot', { message })),
+      record: deps.record
     }),
     rooms: new RoomArt({
       shipped,

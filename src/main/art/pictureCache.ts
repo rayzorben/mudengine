@@ -71,10 +71,20 @@ export class PictureCache {
   }
 }
 
-/** One character's last portrait, `{ "hash": … }` in its record. */
+/**
+ * One character's last portrait and when it last had the server draw one, `{ "hash": …,
+ * "askedAt": … }` in its record, so the hour between drawings holds across a restart.
+ */
+export interface PortraitRecord {
+  hash: string | null;
+  askedAt: number | null;
+}
+
+export const NO_PORTRAIT_RECORD: PortraitRecord = { hash: null, askedAt: null };
+
 export interface LastPortrait {
-  read(): Promise<string | null>;
-  write(hash: string): Promise<void>;
+  read(): Promise<PortraitRecord>;
+  write(record: PortraitRecord): Promise<void>;
 }
 
 export function lastPortraitAt(file: string): LastPortrait {
@@ -82,18 +92,21 @@ export function lastPortraitAt(file: string): LastPortrait {
     async read() {
       try {
         const json: unknown = JSON.parse(await fs.promises.readFile(file, 'utf8'));
-        return isRecord(json) && typeof json['hash'] === 'string' && HASH.test(json['hash'])
-          ? json['hash']
-          : null;
+        if (!isRecord(json)) return NO_PORTRAIT_RECORD;
+        const { hash, askedAt } = json;
+        return {
+          hash: typeof hash === 'string' && HASH.test(hash) ? hash : null,
+          askedAt: typeof askedAt === 'number' && Number.isFinite(askedAt) ? askedAt : null
+        };
       } catch (error) {
-        if ((error as NodeJS.ErrnoException).code === 'ENOENT') return null;
+        if ((error as NodeJS.ErrnoException).code === 'ENOENT') return NO_PORTRAIT_RECORD;
         // A record that does not parse names no portrait; the next one drawn rewrites it.
-        if (error instanceof SyntaxError) return null;
+        if (error instanceof SyntaxError) return NO_PORTRAIT_RECORD;
         throw new Error(`${file} could not be read: ${errorMessage(error)}`);
       }
     },
-    async write(hash) {
-      await writeWhole(file, JSON.stringify({ hash }));
+    async write(record) {
+      await writeWhole(file, JSON.stringify(record));
     }
   };
 }

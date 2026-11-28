@@ -587,6 +587,12 @@ tuning:
     # Portraits kept on disk, the newest.
     portraitsKept: 100
 
+    # The least time between one character's new portraits, in milliseconds.
+    # Gear or stats that change sooner are drawn when it has passed; a portrait
+    # already on disk is shown at once. The server draws 50 new portraits a day
+    # for each install, counted from midnight.
+    newPortraitEveryMs: 3600000
+
     # Room drawings kept on disk, the newest, about 20 kB each.
     roomsKept: 1000
 

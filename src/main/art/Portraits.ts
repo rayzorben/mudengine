@@ -16,8 +16,11 @@ export interface PortraitsDeps {
   /** The character's own record of its last portrait. */
   lastFor(id: SessionId): LastPortrait;
   enabled(): boolean;
+  /** The least time between one character's new drawings. */
+  everyMs(): number;
   publish(id: SessionId, change: PortraitChange): void;
   say(id: SessionId, message: string): void;
+  record(id: SessionId, text: string): void;
 }
 
 export class Portraits {
@@ -31,8 +34,10 @@ export class Portraits {
           cache: deps.cache,
           last: deps.lastFor(id),
           enabled: () => deps.enabled(),
+          everyMs: () => deps.everyMs(),
           publish: (change) => deps.publish(id, change),
-          say: (message) => deps.say(id, message)
+          say: (message) => deps.say(id, message),
+          record: (text) => deps.record(id, text)
         })
     );
   }

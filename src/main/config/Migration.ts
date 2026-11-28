@@ -9212,6 +9212,8 @@ function theTuningBlockGainedKeys(
     addKey('queue', 'typeAheadHoldMs', DEFAULT_INTERNAL.tuning.queue.typeAheadHoldMs);
     // How long a loop stopped on failed legs stands before the next try (todo 20261105-1440-02).
     addKey('loop', 'retryAfterMs', DEFAULT_INTERNAL.tuning.loop.retryAfterMs);
+    // One new portrait an hour for each character (2026-11-28).
+    addKey('art', 'newPortraitEveryMs', DEFAULT_INTERNAL.tuning.art.newPortraitEveryMs);
 
     /** A key this build no longer reads, taken out rather than left to mean nothing. */
     const dropKey = (group: string, key: string): void => {
