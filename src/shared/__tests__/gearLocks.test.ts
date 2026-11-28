@@ -119,3 +119,13 @@ describe('naked after a death', () => {
     expect(nakedAfterDeath(after([], DIED + 1, free))).toBe(false);
   });
 });
+
+describe('a two-hander in the saved gear', () => {
+  // The listing's `(Two handed)` is the weapon hand, so freeing that hand frees it.
+  it('frees a Two handed entry when the weapon hand is released', () => {
+    const held: Loadout = [
+      { slot: 'Two handed', item: 'dragontooth trident', at: 1, locked: { at: 2, played: 0 } }
+    ];
+    expect(releaseSlots(held, ['Weapon Hand'])).toEqual([{ ...held[0], locked: null }]);
+  });
+});

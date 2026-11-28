@@ -11,7 +11,7 @@
  */
 import type { CarriedItem, CharacterState } from './character';
 import type { Loadout, WornSlot } from './gear';
-import { READIED, sameItem } from './items';
+import { READIED, sameItem, sameSlot } from './items';
 
 /**
  * The loadout a death leaves: every free slot locked at `at`. A slot still
@@ -48,12 +48,12 @@ export function freeLoadout(held: Loadout, items: readonly CarriedItem[]): Loado
 
 /** Whether the slot wears an item the saved gear does not name there: the second saved ring is not a spare. */
 function filledByAnother(worn: WornSlot, held: Loadout, items: readonly CarriedItem[]): boolean {
-  const key = worn.slot.toLowerCase();
-  const saved = held.filter((other) => other.slot.toLowerCase() === key);
+  const saved = held.filter((other) => sameSlot(other.slot, worn.slot));
   return items.some(
     (item) =>
       item.equipped &&
-      item.slot?.toLowerCase() === key &&
+      item.slot !== null &&
+      sameSlot(item.slot, worn.slot) &&
       !saved.some((other) => sameItem(item.name, other.item))
   );
 }
@@ -103,9 +103,7 @@ export function allowanceLeft(held: Loadout, played: number, allowanceMs: number
 
 /** The loadout with the named slots freed. The same reference when none was held. */
 export function releaseSlots(held: Loadout, slots: readonly string[]): Loadout {
-  const named = new Set(slots.map((slot) => slot.toLowerCase()));
-  if (!held.some((worn) => worn.locked !== null && named.has(worn.slot.toLowerCase()))) return held;
-  return held.map((worn) =>
-    named.has(worn.slot.toLowerCase()) ? { ...worn, locked: null } : worn
-  );
+  const named = (worn: WornSlot): boolean => slots.some((slot) => sameSlot(slot, worn.slot));
+  if (!held.some((worn) => worn.locked !== null && named(worn))) return held;
+  return held.map((worn) => (named(worn) ? { ...worn, locked: null } : worn));
 }

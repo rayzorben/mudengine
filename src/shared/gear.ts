@@ -25,6 +25,8 @@ import {
   placesOf,
   READIED,
   sameItem,
+  sameSlot,
+  slotNameOf,
   WEAPON_CLASS,
   WEAPON_HAND,
   WEAPON_TYPE,
@@ -93,7 +95,7 @@ export function learnLoadout(held: Loadout, items: readonly CarriedItem[], at: n
   const next = [...held];
   // The entries a worn item accounts for: each is one item's, never two.
   const worn = new Set<number>();
-  const inSlot = (key: string) => (entry: WornSlot) => entry.slot.toLowerCase() === key;
+  const inSlot = (slot: string) => (entry: WornSlot) => sameSlot(entry.slot, slot);
   const unsaved: CarriedItem[] = [];
 
   for (const item of items) {
@@ -104,7 +106,7 @@ export function learnLoadout(held: Loadout, items: readonly CarriedItem[], at: n
      * word we do not have would be inventing the one thing this must not.
      */
     if (!item.equipped || item.slot === null) continue;
-    const filed = inSlot(item.slot.toLowerCase());
+    const filed = inSlot(item.slot);
     const saved = next.findIndex(
       (entry, index) => !worn.has(index) && filed(entry) && sameItem(entry.item, item.name)
     );
@@ -115,7 +117,7 @@ export function learnLoadout(held: Loadout, items: readonly CarriedItem[], at: n
   let changed = false;
   for (const item of unsaved) {
     if (item.slot === null) continue;
-    const filed = inSlot(item.slot.toLowerCase());
+    const filed = inSlot(item.slot);
     const entry: WornSlot = { slot: item.slot, item: item.name, at, locked: null };
     // It replaces an item no longer worn there. A place held since a death
     // keeps the gear it died in (todo 82).
@@ -967,7 +969,8 @@ export function kitFor(
     for (const name of set?.wear ?? []) {
       const item = name.trim();
       if (item.length === 0) continue;
-      const slot = (slotOf(item) ?? `item:${item}`).toLowerCase();
+      const named = slotOf(item);
+      const slot = (named === null ? `item:${item}` : (slotNameOf(named) ?? named)).toLowerCase();
       const places = Array.from({ length: placesOf(slot) }, (_, place) => placeIn(slot, place));
       /*
        * A ring already in the kit keeps its finger, so an overlay naming the
@@ -1122,14 +1125,16 @@ function roomFor(
   };
 }
 
-/** Everything worn in a slot, by the listing's word: two rings on the fingers. */
+/**
+ * Everything worn in a slot, two rings on the fingers. Compared by `Worn`
+ * code: the listing prints a two-hander as `(Two handed)`, and Soul's trident
+ * read as a bare hand (2026-11-28).
+ */
 function wornAllIn(items: readonly CarriedItem[], slot: string): CarriedItem[] {
-  return items.filter(
-    (item) => item.equipped && (item.slot ?? '').toLowerCase() === slot.toLowerCase()
-  );
+  return items.filter((item) => item.equipped && item.slot !== null && sameSlot(item.slot, slot));
 }
 
-/** What is worn in a slot, by the listing's word. */
+/** The first item worn in a slot (`sameSlot`). */
 function wornIn(items: readonly CarriedItem[], slot: string): CarriedItem | undefined {
   return wornAllIn(items, slot)[0];
 }

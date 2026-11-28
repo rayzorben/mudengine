@@ -12,6 +12,7 @@ import {
   equipAllPlan,
   equipBlock,
   equipVerdict,
+  heldWeapon,
   GEAR_ACTIONS,
   isWearable,
   learnLoadout,
@@ -70,6 +71,15 @@ describe('learning what is in each slot', () => {
     const held = learnLoadout([], [worn('padded helm', 'Head')], NOW);
     const after = learnLoadout(held, [worn('iron helm', 'Head')], NOW + 1000);
     expect(after).toEqual([{ slot: 'Head', item: 'iron helm', at: NOW + 1000, locked: null }]);
+  });
+
+  // `(Two handed)` is the weapon hand, so the trident replaces the mace.
+  it('replaces the weapon hand with a two-hander', () => {
+    const held = learnLoadout([], [worn('platinum mace', WEAPON_HAND)], NOW);
+    const after = learnLoadout(held, [worn('dragontooth trident', 'Two handed')], NOW + 1000);
+    expect(after).toEqual([
+      { slot: 'Two handed', item: 'dragontooth trident', at: NOW + 1000, locked: null }
+    ]);
   });
 
   /* A listing restates every slot on every `i`; writing the file for one that
@@ -895,5 +905,22 @@ describe('putting on what was just bought', () => {
         pack
       )
     ).toEqual([]);
+  });
+});
+
+describe('what is in the weapon hand', () => {
+  // Soul's `i`, 2026-11-28: `dragontooth trident (Two handed)` is the weapon hand.
+  it('takes a two-hander the listing prints as Two handed', () => {
+    const trident = worn('dragontooth trident', 'Two handed');
+    expect(heldWeapon([worn('greathelm', 'Head'), trident])).toBe(trident);
+  });
+
+  it('takes a weapon the listing prints in the Weapon Hand', () => {
+    const mace = worn('platinum mace', WEAPON_HAND);
+    expect(heldWeapon([mace])).toBe(mace);
+  });
+
+  it('finds nothing in a hand nothing is listed in', () => {
+    expect(heldWeapon([worn('greathelm', 'Head')])).toBeUndefined();
   });
 });

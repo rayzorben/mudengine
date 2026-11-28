@@ -187,6 +187,15 @@ export function slotNameOf(word: string): string | null {
   return code === null ? null : (WORN_SLOT[code] ?? null);
 }
 
+/**
+ * Whether two slot words name the same slot: `Two handed` is the weapon hand.
+ * A word that names no slot matches only its own spelling.
+ */
+export function sameSlot(a: string, b: string): boolean {
+  const code = wornOfWord(a);
+  return code === null ? a.trim().toLowerCase() === b.trim().toLowerCase() : code === wornOfWord(b);
+}
+
 /** Every word the listing prints for a slot, lower-cased: what the console makes a control. */
 export const SLOT_WORDS: ReadonlySet<string> = new Set([
   ...Object.values(WORN_SLOT).map((slot) => slot.toLowerCase()),
