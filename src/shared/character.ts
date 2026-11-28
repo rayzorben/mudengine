@@ -2180,7 +2180,7 @@ export const NO_FIGHT_SIGNS: FightSigns = { monsterSwung: () => false, quarry: (
  * swung reads as over.
  */
 export function fightSigned(state: CharacterState, signs: FightSigns, now: number): boolean {
-  return (signs.monsterSwung(now, state) && monstersHere(state)) || signs.quarry(state);
+  return signs.monsterSwung(now, state) || signs.quarry(state);
 }
 
 /** `fightIsRunning`, or a fight only the signs show: the one test for a cast or a search. */

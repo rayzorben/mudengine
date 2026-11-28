@@ -345,11 +345,6 @@ export class HangUpWatch implements SessionModule {
   }
 }
 
-/**
- * What a name in a blow is, as the client knows it: a player where the roster,
- * the party or the room's listing says so, a monster where the listing does
- * (the realm's table placed it), else unknown.
- */
 /** The fight signs a session hands its modules: this watch's swings and auto-combat's quarry. */
 export function fightSigns(
   watch: Pick<HangUpWatch, 'swungHere'>,
@@ -368,6 +363,11 @@ function isMonsterNamed(who: RoomOccupant, key: string): boolean {
   return who.kind !== 'player' && mobKey(who.name) === key;
 }
 
+/**
+ * What a name in a blow is, as the client knows it: a player where the roster,
+ * the party or the room's listing says so, a monster where the listing does
+ * (the realm's table placed it), else unknown.
+ */
 function kindOf(state: CharacterState, name: string): RoomOccupant['kind'] {
   const key = mobKey(name);
   const named = (entry: { name: string }): boolean => mobKey(entry.name) === key;

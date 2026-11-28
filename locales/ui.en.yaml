@@ -3494,12 +3494,13 @@ cards:
       # A kill lands on a round, so a leg costs whole rounds.
       load:
         step: A step takes {step}s. A round is {round}s.
-        stepLoaded: A step takes {step}s, {load}s of it the load. A round is {round}s.
+        stepLoaded: A step takes {step}s, {load}s of it from what you carry. A round is {round}s.
         lighter:
-          one: '1 of {total} legs takes a round less {weight} lighter.'
-          many: '{legs} of {total} legs take a round less {weight} lighter.'
-        coinsEnough: Changing your coins at a bank is {weight} lighter, which does it.
-        coinsShort: Changing your coins at a bank is {weight} lighter.
+          one: Carrying {weight} less, 1 of {total} legs takes a round fewer.
+          many: Carrying {weight} less, {legs} of {total} legs take a round fewer.
+        # A bank hands a withdrawal back as the fewest coins.
+        coinsEnough: Your coins deposited and withdrawn at a bank weigh {weight} less, enough for that.
+        coinsShort: Your coins deposited and withdrawn at a bank weigh {weight} less.
       # Nothing moving: the loops play could start, one tile each.
       loopsCaption: Your loops
       stopsLine:

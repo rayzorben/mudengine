@@ -12,18 +12,26 @@ export class LegSteps {
   private readonly least = new Map<string, number>();
   /** The stop last left and the arrival it was left on. */
   private from: { stop: number; arrival: number } | null = null;
+  /** `Room.arrival` as this run last read it; null until it has, so nothing is counted from an old one. */
+  private arrival: number | null = null;
 
   /** A new loop, or a place in it nothing was counted to. */
   reset(): void {
     this.least.clear();
-    this.from = null;
+    this.stopped();
   }
 
-  /** The loop is leaving `stop` for the next, with the character on arrival `arrival`. */
-  leaving(stop: number, arrival: number): void {
+  /** The run's statline: where the character is now. */
+  seen(arrival: number): void {
+    this.arrival = arrival;
+  }
+
+  /** The loop is leaving `stop` for the next. */
+  leaving(stop: number): void {
     const from = this.from;
-    this.from = { stop, arrival };
-    if (from === null || from.stop === stop) return;
+    const arrival = this.arrival;
+    this.from = arrival === null ? null : { stop, arrival };
+    if (from === null || arrival === null || from.stop === stop) return;
     const steps = arrival - from.arrival;
     if (steps < 1) return;
     const leg = `${from.stop}>${stop}`;
@@ -33,6 +41,12 @@ export class LegSteps {
   /** The stop being walked to was given up on: the next count starts from a stop stood on. */
   lost(): void {
     this.from = null;
+  }
+
+  /** The run stopped: the character may walk anywhere before it is played again. */
+  stopped(): void {
+    this.from = null;
+    this.arrival = null;
   }
 
   /** The legs counted so far, in no order. */

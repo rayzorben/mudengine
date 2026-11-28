@@ -15,6 +15,7 @@ import type { Block } from '../../../shared/blocks';
 import type { SafetyDecision } from '../../../shared/automation';
 import {
   EMPTY_CHARACTER,
+  monstersHere,
   NO_FIGHT_SIGNS,
   type ActiveBuff,
   type CharacterState,
@@ -451,7 +452,11 @@ describe('a room whose damage the world database does not list', () => {
 
   it('does not count health while a monster here swung lately, a miss included', () => {
     const current = { state: at(RIVER, 115) };
-    const swung: FightSigns = { monsterSwung: () => true, quarry: () => false };
+    // The port's own test: whatever swung is still in the room (`HangUpWatch.swungHere`).
+    const swung: FightSigns = {
+      monsterSwung: (_now, state) => monstersHere(state),
+      quarry: () => false
+    };
     const monster: RoomOccupant = {
       name: 'big bola spider',
       kind: 'mob',

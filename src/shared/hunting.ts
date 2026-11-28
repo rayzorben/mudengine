@@ -436,8 +436,29 @@ export function moveDelayMs(
 ): number {
   if (family !== 'greatermud') return fallbackMs;
   if (encumbrance === null || encumbranceMax === null || encumbranceMax <= 0) return fallbackMs;
+  return loadedMoveDelayMs(encumbrance, encumbranceMax);
+}
+
+/** `MoveCommand.cs:40`'s three figures: an empty pack's wait, what a full one adds, and the floor. */
+const MOVE_DELAY = { emptyMs: 1100, fullMs: 2000, leastMs: 1000 };
+
+/** The formula alone, for a pack of `encumbrance` out of a positive `encumbranceMax`. */
+export function loadedMoveDelayMs(encumbrance: number, encumbranceMax: number): number {
   const share = Math.max(0, encumbrance) / encumbranceMax;
-  return Math.max(1000, 1100 + Math.trunc(share * share * 2000));
+  return Math.max(
+    MOVE_DELAY.leastMs,
+    MOVE_DELAY.emptyMs + Math.trunc(share * share * MOVE_DELAY.fullMs)
+  );
+}
+
+/**
+ * The heaviest pack `loadedMoveDelayMs` gives `delayMs` or less for, or null
+ * where an empty pack already waits longer: the formula read backwards.
+ */
+export function weightForMoveDelayMs(delayMs: number, encumbranceMax: number): number | null {
+  const loadMs = delayMs - MOVE_DELAY.emptyMs;
+  if (loadMs < 0) return null;
+  return Math.floor(Math.sqrt(loadMs / MOVE_DELAY.fullMs) * encumbranceMax);
 }
 
 /**

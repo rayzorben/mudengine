@@ -207,8 +207,6 @@ export class LoopRunner implements SessionModule {
   private index = 0;
   /** Steps each leg took as walked, for the Loop card's load line (`LoopProgress.legSteps`). */
   private readonly legs = new LegSteps();
-  /** `Room.arrival` on the last statline, which `legs` counts steps off. */
-  private arrival = 0;
   private forward = true;
   private laps = 0;
   /** The lap came round since the last stop reached: the next one turns combat on. */
@@ -504,6 +502,7 @@ export class LoopRunner implements SessionModule {
     this.loop = loop;
     this.stopRooms = this.roomsOf(loop);
     this.legs.reset();
+    this.legs.seen(state.room.arrival);
     this.laps = 0;
     this.cameRound = false;
     this.failures = 0;
@@ -574,6 +573,7 @@ export class LoopRunner implements SessionModule {
     // Before anything else moves: where the character is standing *now* is the
     // baseline the resume measures its wander against. See `stoppedIn`.
     this.stoppedIn = this.planner.hereNow();
+    this.legs.stopped();
     this.status = 'stopped';
     this.reason = reason;
     this.errand = false;
@@ -1036,7 +1036,7 @@ export class LoopRunner implements SessionModule {
   /** Character state changed: the moment a fight ends, or a linger lapses. */
   onCharacter(state: CharacterState): void {
     if (this.status !== 'running' || !this.loop) return;
-    this.arrival = state.room.arrival;
+    this.legs.seen(state.room.arrival);
     /*
      * Before the phase check, not after: a lost socket leaves the phase
      * `unknown` and the next connection walks it through the login screens,
@@ -1628,7 +1628,7 @@ export class LoopRunner implements SessionModule {
   private step(reached = true): void {
     const loop = this.loop;
     if (!loop) return;
-    if (reached) this.legs.leaving(this.index, this.arrival);
+    if (reached) this.legs.leaving(this.index);
     else this.legs.lost();
     // Leaving: the clock on the stop being left starts now, if this visit
     // actually cleared it. Before the index moves, because it is about the

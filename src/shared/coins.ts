@@ -370,24 +370,30 @@ export function wealthOf(state: Pick<CharacterState, 'inventory' | 'banks'>): nu
  */
 export const COINS_PER_WEIGHT = 3;
 
-/** What the carried coins weigh, or null while any count is unread. */
-export function coinWeight(coins: Coins): number | null {
-  let count = 0;
+/** The coins summed with each kind counted as `each` says, or null while any count is unread. */
+function summed(coins: Coins, each: (which: Denomination) => number): number | null {
+  let sum = 0;
   for (const which of DENOMINATIONS) {
     const carried = coins[which];
     if (carried === null) return null;
-    count += carried;
+    sum += carried * each(which);
   }
-  return Math.floor(count / COINS_PER_WEIGHT);
+  return sum;
 }
 
-/** What the same money weighs as the fewest coins it changes into (`copperSpread`), or null while any count is unread. */
+/** What the carried coins weigh, or null while any count is unread. */
+export function coinWeight(coins: Coins): number | null {
+  const count = summed(coins, () => 1);
+  return count === null ? null : Math.floor(count / COINS_PER_WEIGHT);
+}
+
+/**
+ * What the same money weighs as the fewest coins that hold it, or null while
+ * any count is unread. A bank's `withdraw` hands copper back that way,
+ * greedy from runic down (GreaterMUD `WithdrawCommand.cs`, `MoneyContainer.Add`;
+ * read from the source, no capture yet).
+ */
 export function coinWeightChanged(coins: Coins): number | null {
-  let copper = 0;
-  for (const which of DENOMINATIONS) {
-    const carried = coins[which];
-    if (carried === null) return null;
-    copper += carried * COPPER_PER[which];
-  }
-  return coinWeight(countedCoins(copperSpread(copper)));
+  const copper = summed(coins, (which) => COPPER_PER[which]);
+  return copper === null ? null : coinWeight(countedCoins(copperSpread(copper)));
 }
