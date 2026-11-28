@@ -11794,6 +11794,16 @@ describe.runIf(realm !== null && realm.size > 0)('reading a spell off a scroll',
     expect(carried(tracker)).toEqual(['scroll of cause harm', 'a torch']);
   });
 
+  it("reads MajorMUD's spelling, which names the scroll", () => {
+    const tracker = play(
+      [...shelf, 'You read scroll of minor healing and learn the spell minor healing.'],
+      realm ?? undefined
+    );
+
+    expect(tracker.current.spellbook?.at(-1)?.name).toBe('minor healing');
+    expect(carried(tracker)).toEqual(['scroll of cause harm', 'a torch']);
+  });
+
   it('spends nothing when no carried item teaches that spell', () => {
     const tracker = play([...shelf, 'You add bless to your spellbook!'], realm ?? undefined);
 

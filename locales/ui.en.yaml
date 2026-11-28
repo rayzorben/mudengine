@@ -8480,8 +8480,11 @@ automation:
     reasonParty: 'heal: {memberName} is at {percent}%'
     reasonRequested: 'heal: {memberName} asked (@heal)'
     reasonSelf: 'heal: health is low'
-    requestHealOff: '{from} asked for a heal (@heal), but healing is off (Heal If Below is 0), so
+    requestHealOff:
+      '{from} asked for a heal (@heal), but healing is off (Heal If Below HP % is 0), so
       nothing is cast.'
+    partyThresholdOff: Auto-Heal Party Members is on, but Heal If Below HP % is 0, so nobody is
+      healed. Set Heal If Below HP % on the Spells page.
     requestLapsed: '{from} asked for a heal (@heal) and none went out within {seconds}s.'
     requestLowMana: '{from} asked for a heal (@heal); waiting for mana above the minimum.'
     requestNoSpell: '{from} asked for a heal (@heal), but no party healing spell is set, so nothing

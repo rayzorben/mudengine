@@ -262,7 +262,14 @@ export class AutoHeal implements SessionModule {
   }
 
   onCharacter(state: CharacterState): void {
-    if (!this.enabled || this.config.healBelow <= 0) return;
+    if (!this.enabled) return;
+    if (this.config.healBelow <= 0) {
+      // Party healing switched on with no threshold heals nobody, and was
+      // silent: Yang (2026-11-28) watched Rayzor at 48% for half an hour.
+      if (this.config.healParty && state.phase === 'in-game')
+        this.sayOnce('party', 'threshold-off', () => t('automation.heal.partyThresholdOff'));
+      return;
+    }
     this.forgetStaleRequests();
     if (state.phase !== 'in-game' || !this.hasMana(state)) return;
     if (this.config.autoChooseHeal && this.planned(state)) return;

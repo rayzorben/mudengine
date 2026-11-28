@@ -2143,6 +2143,18 @@ describe('the cheap eight', () => {
     );
   });
 
+  it('reads a scroll read in both spellings', () => {
+    expect(expectType('You add minor healing to your spellbook!', 'user-reads-spell')['name']).toBe(
+      'minor healing'
+    );
+    // MajorMUD's, from bearfather's wire.
+    expect(
+      expectType('You read scroll of cause harm and learn the spell harm.', 'user-reads-spell')[
+        'name'
+      ]
+    ).toBe('harm');
+  });
+
   it('reads coins landing on the floor', () => {
     expect(expectType('18 gold drop to the ground.', 'room-coins')).toMatchObject({
       count: '18',

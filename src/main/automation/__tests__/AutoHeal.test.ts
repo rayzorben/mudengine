@@ -613,8 +613,21 @@ describe('a member asking for a heal', () => {
     auto.onCharacter(now);
     drain();
     expect(sent).toEqual([]);
-    expect(said).toHaveLength(1);
-    expect(said[0]).toBe(t('automation.heal.requestHealOff', { from: 'Yang' }));
+    expect(said).toEqual([
+      t('automation.heal.requestHealOff', { from: 'Yang' }),
+      t('automation.heal.partyThresholdOff')
+    ]);
+  });
+
+  it('says once that party healing with no threshold heals nobody', () => {
+    const auto = healer({ healBelow: 0 });
+    const hurt = state({}, [member('Rayzor', 0.48)]);
+    auto.onCharacter(hurt);
+    auto.onCharacter(hurt);
+    drain();
+    expect(sent).toEqual([]);
+    expect(said).toEqual([t('automation.heal.partyThresholdOff')]);
+    expect(saidKinds).toEqual(['heal-party']);
   });
 
   /*

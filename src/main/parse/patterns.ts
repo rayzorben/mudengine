@@ -582,6 +582,20 @@ export const RULES: Rule[] = [
    */
   { type: 'user-reads-spell', pattern: /^You add (?<name>.+?) to your spellbook!$/ },
   /*
+   * MajorMUD's spelling of the same answer, which names the scroll as well
+   * (bearfather's wire, yangmajor 2026-11-28):
+   *
+   *   You read scroll of cause harm and learn the spell harm.
+   *   You read scroll of minor healing and learn the spell minor healing.
+   *
+   * Unread, the book stayed at the `You have no spells.` read before them,
+   * and Auto Choose Best Spell said the book was empty until the next `sp`.
+   */
+  {
+    type: 'user-reads-spell',
+    pattern: /^You read .+? and learn the spell (?<name>.+?)\.$/
+  },
+  /*
    * `ReadCommand`'s other answers to a scroll that teaches. `Unable to learn`
    * is the wire's (captures/219, a Warrior reading magic missile, 2026-10-03);
    * the other two are the server's own strings, sent the same way
