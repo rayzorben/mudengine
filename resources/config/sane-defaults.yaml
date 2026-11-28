@@ -1,0 +1,247 @@
+# Sane defaults: the settings a character starts from, by race, class and
+# level. A new character has them written into its file at its first login,
+# and Reset to Sane Defaults on the character page offers them again. This
+# file ships with the client and is read once at launch (`shared/saneDefaults.ts`).
+#
+# A node has `when` (who it is for), `note` (what its values rest on) and `set`
+# (settings, as paths under `automation`). `when` takes `race`, `class` (one
+# name or a list) and `level` (from this level up). A node with no `when` is
+# for everyone.
+#
+# The order nodes apply in, later winning: everyone, race, class, race and
+# class together. Inside each of those, a higher `level` wins. Where a node
+# sits in the file changes nothing.
+#
+# In the notes, `measured` is the session logs of 2026-11-20 to 11-28, `Ray` is
+# a value on one of the user's characters or his answer of 2026-11-28, and `row`
+# is the realm's class or race row.
+
+- note: >-
+    Everyone. Run on: Ray 5 of 5. Hang up on at 25%: Ray, 2026-11-28. Spell
+    switches read the spellbook, so a class with none casts nothing. Walking
+    switches check the sheet or the row before acting. attackMinMana 0.5 is a
+    guess: a class that also heals keeps half its mana for heals. Heal values:
+    Soul 0.8 and 0.7, Yang 0.7. stopAtGrade heavy: Rayzor. The attack is
+    blank, which has the client pick the attack whose round lands most on
+    the monster in front of it (`fightWords`).
+  set:
+    combat.attack: ''
+    combat.opener: ''
+    combat.hideForOpener: false
+    combat.engage: hostile
+    combat.retaliate: true
+    safety.retreat.enabled: true
+    safety.retreat.strategy: step-back
+    safety.retreat.belowMana: 0
+    safety.hangUp.enabled: true
+    safety.hangUp.belowHealth: 0.25
+    safety.hangUp.whenNaked: true
+    safety.fleeGoto.enabled: false
+    health.autoRest: true
+    health.restNextDoor: true
+    health.restBelowMana: 0
+    health.restToMana: 0
+    health.useMeditate: true
+    health.meditateFirst: false
+    spells.autoChoose: true
+    spells.autoChooseHeal: true
+    spells.autoChooseBlessings: true
+    spells.autoBless: true
+    spells.attackCasts: 0
+    spells.attackMinMana: 0.5
+    spells.minMana: 0.15
+    spells.healMinMana: 0.15
+    spells.healBelow: 0.75
+    spells.healBelowInCombat: 0.65
+    spells.healTo: 0.85
+    spells.healParty: false
+    movement.sneak: false
+    movement.pickLocks: true
+    movement.disarmTraps: true
+    movement.bashDoors: true
+    movement.searchHidden: true
+    movement.provideLight: true
+    movement.buyLight: true
+    movement.runBetweenRounds: true
+    movement.walkWhilePoisoned: false
+    movement.walkWhileBlind: false
+    movement.walkWhileConfused: false
+    loot.coins: true
+    loot.stopAtGrade: heavy
+    train.pick: exp
+    quests.enabled: true
+
+# Everyone, every five levels. Measured at 1, 10 to 12, 18 to 30 and 55 to 57:
+# the worst round in a hundred takes 0.25, 0.21 to 0.35, 0.14 to 0.29 and 0.12
+# of full health. The levels between are drawn on a line between those.
+- when: { level: 1 }
+  note: Measured at level 1 (two characters, an hour each).
+  set:
+    safety.retreat.belowHealth: 0.45
+    health.restBelow: 0.75
+    health.restTo: 0.95
+    loot.coinKinds: [runic, platinum, gold, silver, copper]
+    loot.discardKinds: []
+- when: { level: 5 }
+  note: Between level 1 and level 10; nothing measured.
+  set: { safety.retreat.belowHealth: 0.43, health.restBelow: 0.71, health.restTo: 0.93 }
+- when: { level: 10 }
+  note: Measured, Cretin 10 to 12.
+  set: { safety.retreat.belowHealth: 0.4, health.restBelow: 0.65, health.restTo: 0.9 }
+- when: { level: 15 }
+  note: Measured, Cretin 14 to 18 and Yang 18 to 19.
+  set: { safety.retreat.belowHealth: 0.38, health.restBelow: 0.63, health.restTo: 0.88 }
+- when: { level: 20 }
+  note: Measured, Yang 21 to 22. Ray's own run values are 0.35 to 0.4, rest 0.65.
+  set:
+    safety.retreat.belowHealth: 0.35
+    health.restBelow: 0.6
+    health.restTo: 0.85
+    loot.coinKinds: [runic, platinum, gold]
+    loot.discardKinds: [copper]
+- when: { level: 25 }
+  note: Measured, Rayzor 25 to 28 and Soul 25 to 29.
+  set: { safety.retreat.belowHealth: 0.34, health.restBelow: 0.58, health.restTo: 0.84 }
+- when: { level: 30 }
+  note: Measured at 30 only (Soul, 5 hours).
+  set: { safety.retreat.belowHealth: 0.33, health.restBelow: 0.55, health.restTo: 0.83 }
+- when: { level: 35 }
+  note: Between 30 and 55; nothing measured.
+  set: { safety.retreat.belowHealth: 0.31, health.restBelow: 0.53, health.restTo: 0.81 }
+- when: { level: 40 }
+  note: Between 30 and 55; nothing measured. Coins as Festus, Rayzor and Soul. The run stays above the hang up at 0.25.
+  set:
+    safety.retreat.belowHealth: 0.3
+    health.restBelow: 0.5
+    health.restTo: 0.8
+    loot.coinKinds: [runic, platinum]
+    loot.discardKinds: [silver, copper]
+- when: { level: 45 }
+  note: Between 30 and 55; nothing measured.
+  set: { safety.retreat.belowHealth: 0.3, health.restBelow: 0.5, health.restTo: 0.8 }
+- when: { level: 50 }
+  note: Measured, Festus 55 to 57.
+  set: { safety.retreat.belowHealth: 0.3, health.restBelow: 0.5, health.restTo: 0.8 }
+
+# Robes only (armour type 1 on the class row): each threshold 0.05 above
+# everyone's. Measured: Mage 0.21 to 0.35 a round at 10 to 12, Mystic 0.22 to
+# 0.29 at 18 to 22, Priest 0.48 at 28 among embalmed horrors.
+- when: { class: [Mage, Priest, Mystic], level: 1 }
+  set: { safety.retreat.belowHealth: 0.5, health.restBelow: 0.8 }
+- when: { class: [Mage, Priest, Mystic], level: 5 }
+  set: { safety.retreat.belowHealth: 0.48, health.restBelow: 0.76 }
+- when: { class: [Mage, Priest, Mystic], level: 10 }
+  set: { safety.retreat.belowHealth: 0.45, health.restBelow: 0.7 }
+- when: { class: [Mage, Priest, Mystic], level: 15 }
+  set: { safety.retreat.belowHealth: 0.43, health.restBelow: 0.68 }
+- when: { class: [Mage, Priest, Mystic], level: 20 }
+  set: { safety.retreat.belowHealth: 0.4, health.restBelow: 0.65 }
+- when: { class: [Mage, Priest, Mystic], level: 25 }
+  set: { safety.retreat.belowHealth: 0.39, health.restBelow: 0.63 }
+- when: { class: [Mage, Priest, Mystic], level: 30 }
+  set: { safety.retreat.belowHealth: 0.38, health.restBelow: 0.6 }
+- when: { class: [Mage, Priest, Mystic], level: 35 }
+  set: { safety.retreat.belowHealth: 0.36, health.restBelow: 0.58 }
+- when: { class: [Mage, Priest, Mystic], level: 40 }
+  set: { safety.retreat.belowHealth: 0.35, health.restBelow: 0.55 }
+- when: { class: [Mage, Priest, Mystic], level: 45 }
+  set: { safety.retreat.belowHealth: 0.35, health.restBelow: 0.55 }
+- when: { class: [Mage, Priest, Mystic], level: 50 }
+  set: { safety.retreat.belowHealth: 0.35, health.restBelow: 0.55 }
+
+- when: { class: [Mage, Druid] }
+  note: >-
+    Kills with spells (magery 3). Cretin measured: mana at its lowest in a
+    fight is under 0.26 in one fight in twenty from level 12, and reached 0 at
+    10 and 11. Rest values are Cretin's; 0.19 of the pool a minute resting.
+    Run at 0.1 mana is a guess. No log of a Druid.
+  set:
+    spells.attackMinMana: 0
+    health.restBelowMana: 0.25
+    health.restToMana: 0.75
+    health.meditateFirst: true
+    safety.retreat.belowMana: 0.1
+- when: { class: [Mage, Druid], level: 1 }
+  note: 27 mana at level 1.
+  set: { health.restBelowMana: 0.3, health.restToMana: 0.9 }
+- when: { class: [Mage, Druid], level: 5 }
+  set: { health.restBelowMana: 0.28, health.restToMana: 0.83 }
+- when: { class: [Mage, Druid], level: 10 }
+  set: { health.restBelowMana: 0.25, health.restToMana: 0.75 }
+
+- when: { class: [Warlock, Gypsy, Bard] }
+  note: Spells and a weapon (magery 2, combat 4 or 5). No log of any of the three. Casts above a third of its mana, fights on below it.
+  set:
+    spells.attackMinMana: 0.3
+
+- when: { class: Priest }
+  note: >-
+    Rayzor's own values. Measured: mana at its lowest in a fight is 0.46 to
+    0.97 at the median, and 0.27 to 0.31 of the pool a minute meditating.
+  set:
+    spells.attackMinMana: 0.3
+    spells.healBelow: 0.85
+    spells.healBelowInCombat: 0.8
+    spells.healTo: 0.9
+    spells.healParty: true
+    health.restBelowMana: 0.15
+    health.restToMana: 0.8
+    health.meditateFirst: true
+
+- when: { class: [Cleric, Missionary, Druid] }
+  note: Heals and armour. No log of any of the three; between the Priest and the Paladin.
+  set:
+    spells.healBelow: 0.8
+    spells.healBelowInCombat: 0.7
+    spells.healTo: 0.85
+    spells.healParty: true
+- when: { class: [Cleric, Missionary] }
+  note: Magery 2 pool. No log.
+  set:
+    health.restBelowMana: 0.15
+    health.restToMana: 0.6
+
+- when: { class: Paladin }
+  note: Festus and Soul both heal the party. Soul measured 58 to 66 mana at 25 to 29, at 0.08 to 0.16 of it at the median fight's low, so no rest for mana.
+  set:
+    spells.healParty: true
+
+- when: { class: Mystic }
+  note: Yang's own values; 18 to 21 kai at 18 to 22. The attack stays blank, as everyone's does, so the client picks punch, kick or jumpkick by the round each lands.
+  set:
+    spells.healBelow: 0.75
+    spells.healBelowInCombat: 0.7
+    spells.minMana: 0
+    spells.healMinMana: 0
+
+- when: { class: [Thief, Ninja] }
+  note: The two classes the server lets backstab. No log of either. Hiding for the opener is apart from sneaking on the walk, which the sneak nodes below decide.
+  set:
+    combat.opener: bs
+    combat.hideForOpener: true
+
+# Sneaking on the walk (Ray, 2026-11-28). A race or a class with stealth, but
+# not both, sneaks from level 40. A race and a class that both have it sneak
+# from level 1. Races are the rows with ability 102, classes the rows with 103.
+# Half-Elf has 102 on Paradigm and not on stock MajorMUD, where the sheet shows
+# no stealth and nothing is sent.
+- when: { race: [Halfling, Elf, Half-Elf, Dark-Elf, Goblin, Nekojin], level: 40 }
+  note: A race with stealth sneaks from level 40 (Ray, 2026-11-28).
+  set:
+    movement.sneak: true
+- when: { class: [Missionary, Ninja, Thief, Bard, Gypsy, Ranger, Mystic], level: 40 }
+  note: A class with stealth sneaks from level 40 (Ray, 2026-11-28).
+  set:
+    movement.sneak: true
+- when:
+    race: [Halfling, Elf, Half-Elf, Dark-Elf, Goblin, Nekojin]
+    class: [Missionary, Ninja, Thief, Bard, Gypsy, Ranger, Mystic]
+    level: 1
+  note: A race and a class that both have stealth sneak from level 1 (Ray, 2026-11-28).
+  set:
+    movement.sneak: true
+
+- when: { race: Kang }
+  note: ImmuPoison on the race row. The walk reads only the poisoned flag, so this is the one setting a Kang needs. Festus has it on.
+  set:
+    movement.walkWhilePoisoned: true

@@ -1217,6 +1217,22 @@ button.quest-banner-dismiss {
   justify-content: flex-end;
 }
 
+/*
+ * Reset to Sane Defaults wears the reset prompt's surface and its three
+ * columns. It can list fifty settings, so the list scrolls inside the surface,
+ * at the height the other long lists in a dialog stop at.
+ */
+.sane-defaults-list {
+  max-height: 60vh;
+  overflow-y: auto;
+}
+
+.sane-defaults-pick {
+  align-items: center;
+  display: flex;
+  gap: 8px;
+}
+
 /* ============================================ what is left, said everywhere
  *
  * A progression: what is behind, what is happening now, and what is still owed.

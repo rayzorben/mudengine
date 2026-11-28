@@ -231,6 +231,16 @@ describe('resolveProfile', () => {
     expect(profile.target).toEqual({ host: 'other.test', port: 4000, encoding: 'utf8' });
   });
 
+  it('waits for its sane defaults only where the file says pending, and keeps the line out of the settings', () => {
+    const pending = resolve({ server: 'GreaterMUD (local)', saneDefaults: 'pending' });
+    expect(pending.awaitsSaneDefaults).toBe(true);
+    expect('saneDefaults' in pending.config).toBe(false);
+    expect(resolve({ server: 'GreaterMUD (local)' }).awaitsSaneDefaults).toBe(false);
+    expect(resolve({ server: 'GreaterMUD (local)', saneDefaults: true }).awaitsSaneDefaults).toBe(
+      false
+    );
+  });
+
   it('refuses a profile that names no server, rather than defaulting it', () => {
     // A defaulted character is a tab that silently dials somewhere the player
     // never chose, which is worse than a character that does not load.

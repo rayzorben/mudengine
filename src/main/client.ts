@@ -34,6 +34,7 @@ import { routeFiles } from './config/HeldFiles';
 import type { EditResult } from './config/YamlFile';
 import { LoopCatalogue } from './config/LoopCatalogue';
 import { MegamudMonsters } from './config/MegamudMonsters';
+import { SaneDefaultsFile } from './config/SaneDefaultsFile';
 import { mobRuleLayers } from './config/mobRuleLayers';
 import { ShippedList } from './config/ShippedList';
 import { NicknameShelf, type RoomNicknames } from './world/RoomNicknames';
@@ -170,6 +171,8 @@ import { asGearPicks } from '../shared/gearTrip';
 import { NOT_KEPT } from '../shared/hunting';
 import { playPlaced } from './session/Play';
 import { SessionLaps } from './session/sessionLaps';
+import { SaneDefaultsWatch } from './session/SaneDefaultsWatch';
+import { handleSaneDefaults } from './session/saneDefaultsChannels';
 import { SessionHost, type SessionSlot } from './session/SessionHost';
 import { attachSnapshot } from './session/attach';
 import { WindowRegistry } from './windows/WindowRegistry';
@@ -1160,6 +1163,38 @@ function megamudMonsters(): MegamudMonsters {
   return megamudTable;
 }
 
+/** Sane defaults for every character in play, over the shipped tree. See `SaneDefaultsWatch`. */
+let saneDefaultsWatch: SaneDefaultsWatch | null = null;
+
+function saneDefaults(): SaneDefaultsWatch {
+  if (saneDefaultsWatch !== null) return saneDefaultsWatch;
+  const tree = new SaneDefaultsFile(
+    path.join(resourcesDir(), 'config', 'sane-defaults.yaml'),
+    (message) => announce('defaults', message)
+  );
+  saneDefaultsWatch = new SaneDefaultsWatch({
+    nodes: () => tree.nodes(),
+    profile: (id) => {
+      const profile = profileFor(id);
+      return profile === undefined
+        ? null
+        : { awaits: profile.awaitsSaneDefaults, automation: profile.config.automation };
+    },
+    state: (id) => host?.get(id)?.manager.character ?? null,
+    write: (id, writes, first) => {
+      const result = settingsEditor().setAutomationValues(
+        id,
+        writes,
+        first ? 'sane-defaults' : null
+      );
+      return result.ok ? null : result.error;
+    },
+    notice: (id, message) => announce('defaults', message, 'log', id),
+    record: recordAction
+  });
+  return saneDefaultsWatch;
+}
+
 /** The shipped loops, read once. See `LoopCatalogue`. */
 let catalogue: LoopCatalogue | null = null;
 
@@ -1916,6 +1951,7 @@ function createHost(): SessionHost {
       laps.forget(id);
       hunting?.forget(id);
       peers?.forget(id);
+      saneDefaults().forget(id);
       // A tab closed while connected gets no socket close (`OpenRecords`).
       belongings.release(id);
     },
@@ -1924,6 +1960,7 @@ function createHost(): SessionHost {
       art?.portraits.observe(id, state);
       art?.rooms.observe(id, state);
       peers?.observe(id, state);
+      saneDefaults().observe(id, state);
     },
     // Before the index is read it is taken to have the room, so no look is spent on one it has.
     roomArtShipped: (realm, map, room) =>
@@ -3794,6 +3831,7 @@ function registerIpc(): void {
     const result = editor().setAutomationValues(session, [[[...HUD_THRESHOLDS[parsed]], share]]);
     return result.ok ? null : result.error;
   });
+  handleSaneDefaults({ host: platform, defaults: saneDefaults });
 
   /*
    * One loop into one scope, from the Loops modal.

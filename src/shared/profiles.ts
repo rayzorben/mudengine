@@ -34,6 +34,7 @@ import { type SafetyConfig } from './safety';
 import { mergeMobRules, normalizeMobRules, type MobRule } from './mobRules';
 import { asCoinNames, type CoinNames } from './coins';
 import { asLowLives } from './lives';
+import { SANE_DEFAULTS_KEY, SANE_DEFAULTS_PENDING } from './saneDefaults';
 import { keyBlock } from './keys';
 import { withMacroNames } from './macroBook';
 import { asLocateWord, DEFAULT_LOCATE, type LocateWord } from './locate';
@@ -127,6 +128,13 @@ export interface Profile {
    * launch or Connect (todo 07). 0 never asks. See `src/shared/lives.ts`.
    */
   lowLives: number;
+  /**
+   * The file says `saneDefaults: pending`: the character was made on the
+   * settings screen and has not yet had its sane defaults written, which
+   * happens once its first stat sheet gives race, class and level
+   * (`SaneDefaultsWatch`). The write takes the line out.
+   */
+  awaitsSaneDefaults: boolean;
   accent: ProfileAccent;
   /**
    * The complete options this character runs under: the global file with this
@@ -495,6 +503,7 @@ export function resolveProfile(id: string, raw: unknown, baseSource: unknown): P
       autoReconnect: raw['autoReconnect'] !== false,
       reconnectTries: asReconnectTries(raw['reconnectTries']),
       lowLives: asLowLives(raw['lowLives']),
+      awaitsSaneDefaults: raw[SANE_DEFAULTS_KEY] === SANE_DEFAULTS_PENDING,
       accent: isProfileAccent(accent) ? accent : accentFor(id),
       // Merged onto the file as written, then coerced by the same function the
       // options file goes through: one place decides what a valid value is, and
@@ -549,7 +558,7 @@ export function macroBlocks(
  *
  * `server`, `account` and `login` are resolved into `connection:` above, and
  * `locate` into the profile beside it; `name`, `accent`, `autoConnect`,
- * `autoReconnect`, `reconnectTries` and `lowLives` are properties of the profile rather than of the client.
+ * `autoReconnect`, `reconnectTries`, `lowLives` and `saneDefaults` are properties of the profile rather than of the client.
  * Leaving them in would put keys into the merged config that `normalizeConfig`
  * does not know, which is harmless but misleading to read.
  */
@@ -566,6 +575,7 @@ function withoutProfileKeys(raw: Record<string, unknown>): Record<string, unknow
     autoReconnect,
     reconnectTries,
     lowLives,
+    saneDefaults,
     ...rest
   } = raw;
   void server;
@@ -579,5 +589,6 @@ function withoutProfileKeys(raw: Record<string, unknown>): Record<string, unknow
   void autoReconnect;
   void reconnectTries;
   void lowLives;
+  void saneDefaults;
   return rest;
 }

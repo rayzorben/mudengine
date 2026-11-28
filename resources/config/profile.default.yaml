@@ -137,6 +137,14 @@ reconnectTries: 0
 # asked about. 0 never asks.
 lowLives: 2
 
+# Written by the settings screen when it makes a character. At the first login,
+# once the stat sheet has given the race, class and level, the sane defaults
+# for them (`sane-defaults.yaml`, shipped with the client) are written under
+# `automation:` here and this line is taken out. Leave it out of a file written
+# by hand unless that is wanted. Reset to Sane Defaults on the character page
+# offers the same values at any time.
+# saneDefaults: pending
+
 # Identity colour, for the tab and the focused pane's edge: cyan, green, amber
 # or violet. Omit it and one is picked from the character's name, stably -- so
 # adding a character never repaints the ones you already had.

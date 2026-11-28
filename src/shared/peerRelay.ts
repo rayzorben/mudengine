@@ -135,6 +135,8 @@ export const RELAY_INVOKE: { readonly [K in keyof typeof Invoke]: RelayRule } = 
   setRemoteGangpath: refused,
   setAutomationSwitch: forward,
   setThreshold: forward,
+  saneDefaults: forward,
+  adoptSaneDefaults: forward,
   setSupplies: forward,
   setAutoDrop: forward,
   deleteServer: local,

@@ -100,6 +100,9 @@ const api: WireApi = {
     ipcRenderer.invoke(Invoke.setAutomationSwitch, session, name, on),
   setThreshold: (session, which, value) =>
     ipcRenderer.invoke(Invoke.setThreshold, session, which, value),
+  saneDefaults: (session) => ipcRenderer.invoke(Invoke.saneDefaults, session),
+  adoptSaneDefaults: (session, paths) =>
+    ipcRenderer.invoke(Invoke.adoptSaneDefaults, session, paths),
   setSupplies: (session, items) => ipcRenderer.invoke(Invoke.setSupplies, session, items),
   setAutoDrop: (session, item, on) => ipcRenderer.invoke(Invoke.setAutoDrop, session, item, on),
   addLoop: (scope, owner, loop) => ipcRenderer.invoke(Invoke.addLoop, scope, owner, loop),

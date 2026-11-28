@@ -7,6 +7,7 @@ import { isShared, navFor } from './characterNav';
 import ServerForm from './ServerForm';
 import FormActions from './FormActions';
 import EditorActions from './EditorActions';
+import SaneDefaultsReset from './SaneDefaultsReset';
 import GlobalSettings from './GlobalSettings';
 import SettingsPaths from './SettingsPaths';
 
@@ -727,10 +728,8 @@ export default function SettingsScreen({
   if (!open) return null;
 
   /*
-   * What this character's thresholds are percentages of.
-   *
-   * `NEW_CHARACTER` has no session and therefore no maxima, which is right
-   * rather than merely tolerated: a character that has never been in the realm
+   * What this character's thresholds are percentages of. `NEW_CHARACTER` has
+   * no session and so no maxima: a character that has never been in the realm
    * has no hit points to state, and `figureOf` draws that as nothing.
    */
   const sheet = selected !== null && selected !== NEW_CHARACTER ? sheetFor(selected) : NO_SHEET;
@@ -1080,7 +1079,7 @@ export default function SettingsScreen({
                       onAsk={isShared(selected) ? undefined : () => setConfirming(selected)}
                       onKeep={() => setConfirming(null)}
                       onRemove={() => void remove()}
-                      status={status}
+                      status={<SaneDefaultsReset session={selected}>{status}</SaneDefaultsReset>}
                     />
                   }
                   bands={bands}

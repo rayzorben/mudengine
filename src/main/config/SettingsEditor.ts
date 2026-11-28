@@ -15,6 +15,7 @@ import {
 import { grantIsEmpty, type RemoteGrant, type RemoteName } from '../../shared/remotes';
 import { writtenPeerGrant } from '../../shared/peerGrant';
 import { unknownWrites, type LayerWrite } from '../../shared/extensions';
+import { SANE_DEFAULTS_KEY, SANE_DEFAULTS_PENDING } from '../../shared/saneDefaults';
 import { LoopStore, readLoops, type LoopLists } from './LoopStore';
 import { ServerStore, type ServerList } from './ServerStore';
 import { directoryNames } from './dirs';
@@ -293,6 +294,8 @@ export class SettingsEditor {
 
     const written = this.files.edit(file, {
       mutate: (document) => {
+        // A new character has its sane defaults written at its first stat sheet (`SaneDefaultsWatch`).
+        if (creating) document.setIn([SANE_DEFAULTS_KEY], SANE_DEFAULTS_PENDING);
         // A controller's form carries its tab's name, not the file's: the name stays the sharer's.
         if (dialling) document.setIn(['name'], draft.name.length > 0 ? draft.name : id);
         document.setIn(['accent'], draft.accent);
@@ -663,8 +666,16 @@ export class SettingsEditor {
    * kept an extension's settings (todo 84). The writes are the same list the
    * extension lays over the settings in memory (`withLayer`), and a setting
    * the client does not have is refused rather than written.
+   *
+   * Sane defaults are written the same way (`SaneDefaultsWatch`), and
+   * `settled` takes the file's `saneDefaults: pending` out in the same edit,
+   * so a new character's first write happens once.
    */
-  setAutomationValues(id: string, writes: readonly LayerWrite[]): EditResult {
+  setAutomationValues(
+    id: string,
+    writes: readonly LayerWrite[],
+    settled: 'sane-defaults' | null = null
+  ): EditResult {
     const file = this.profilePath(id);
     const missing = this.missing(id);
     if (missing !== null) return missing;
@@ -676,6 +687,7 @@ export class SettingsEditor {
     return this.files.edit(file, {
       mutate: (document) => {
         for (const [path, value] of writes) document.setIn(['automation', ...path], value);
+        if (settled !== null) document.deleteIn([SANE_DEFAULTS_KEY]);
       }
     });
   }

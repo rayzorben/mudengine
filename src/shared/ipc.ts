@@ -136,6 +136,7 @@ import type {
 import type { FoundRoom } from './destinations';
 import type { RealmWorld } from './realm';
 import type { ExtensionInfo } from './extensions';
+import type { SaneOffer } from './saneDefaults';
 import type {
   ConnectionState,
   ConnectionTarget,
@@ -1098,6 +1099,10 @@ export const Invoke = {
   setAutomationSwitch: 'settings:automation-switch',
   /** One HUD threshold, Run or Rest, in a character's own file (todo 140). */
   setThreshold: 'settings:threshold',
+  /** What Reset to Sane Defaults would change for a character (`shared/saneDefaults.ts`). */
+  saneDefaults: 'settings:sane-defaults',
+  /** Writes the sane defaults the player kept, by path, into the character's own file. */
+  adoptSaneDefaults: 'settings:sane-defaults-adopt',
   /**
    * This character's whole supplies list, from the Self card or the item
    * panel — `automation.supplies.items`, written whole for the reason the
@@ -1750,6 +1755,10 @@ export interface IpcApi {
   setAutoDrop(session: SessionId, item: string, on: boolean): Promise<string | null>;
   /** Sets Run or Rest, a fraction of health, in a character's own file; the refusal or null. */
   setThreshold(session: SessionId, which: HudThreshold, value: number): Promise<string | null>;
+  /** What the sane defaults would change for this character, or why there is nothing to show. */
+  saneDefaults(session: SessionId): Promise<SaneOffer>;
+  /** Writes the sane defaults at these paths into the character's own file; the refusal or null. */
+  adoptSaneDefaults(session: SessionId, paths: string[]): Promise<string | null>;
   /**
    * Puts one loop into one scope, and reports why not.
    *

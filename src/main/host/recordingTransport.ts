@@ -39,6 +39,7 @@ const QUIET: ReadonlySet<string> = new Set([
   Invoke.getCharacter,
   Invoke.getWalk,
   Invoke.getAutomation,
+  Invoke.saneDefaults,
   Invoke.getConfig,
   Invoke.getInternal,
   Invoke.listSessions,

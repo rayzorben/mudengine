@@ -220,6 +220,8 @@ export function createWebBridge(onRenewed: () => void, signal: AbortSignal): Ipc
     setAutomationSwitch: (session, name, on) =>
       invoke(Invoke.setAutomationSwitch, session, name, on),
     setThreshold: (session, which, value) => invoke(Invoke.setThreshold, session, which, value),
+    saneDefaults: (session) => invoke(Invoke.saneDefaults, session),
+    adoptSaneDefaults: (session, paths) => invoke(Invoke.adoptSaneDefaults, session, paths),
     setSupplies: (session, items) => invoke(Invoke.setSupplies, session, items),
     setAutoDrop: (session, item, on) => invoke(Invoke.setAutoDrop, session, item, on),
     addLoop: (scope, owner, loop) => invoke(Invoke.addLoop, scope, owner, loop),

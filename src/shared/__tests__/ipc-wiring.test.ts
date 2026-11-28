@@ -29,7 +29,8 @@ const main = [
   'src/main/app/huntHandlers.ts',
   'src/main/art/portraitFiles.ts',
   'src/main/peers/controlChannels.ts',
-  'src/main/peers/sharedSettings.ts'
+  'src/main/peers/sharedSettings.ts',
+  'src/main/session/saneDefaultsChannels.ts'
 ]
   .map(read)
   .join('\n');

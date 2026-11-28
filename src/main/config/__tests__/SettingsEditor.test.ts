@@ -851,6 +851,40 @@ describe('keeping an extension’s settings (todo 84)', () => {
   });
 });
 
+describe('a new character waits for its sane defaults', () => {
+  it('is marked when made, and the first write takes the mark out', () => {
+    expect(editor.createProfile('vaelor', draft())).toEqual({ ok: true });
+    expect(read('vaelor')['saneDefaults']).toBe('pending');
+    // A later save of the same character is not a new character.
+    expect(editor.saveProfile('vaelor', draft({ accent: 'violet' }))).toEqual({ ok: true });
+    expect(read('vaelor')['saneDefaults']).toBe('pending');
+
+    // A write that is not the first one leaves the mark.
+    editor.setAutomationValues('vaelor', [[['health', 'restBelow'], 0.6]]);
+    expect(read('vaelor')['saneDefaults']).toBe('pending');
+    const first = editor.setAutomationValues(
+      'vaelor',
+      [[['health', 'restBelow'], 0.75]],
+      'sane-defaults'
+    );
+    expect(first).toEqual({ ok: true });
+    const after = read('vaelor');
+    expect('saneDefaults' in after).toBe(false);
+    expect((after['automation'] as { health: { restBelow: number } }).health.restBelow).toBe(0.75);
+  });
+
+  it('leaves the mark where the write is refused', () => {
+    expect(editor.createProfile('vaelor', draft())).toEqual({ ok: true });
+    const refused = editor.setAutomationValues(
+      'vaelor',
+      [[['combat', 'invented'], 1]],
+      'sane-defaults'
+    );
+    expect(refused.ok).toBe(false);
+    expect(read('vaelor')['saneDefaults']).toBe('pending');
+  });
+});
+
 describe('the alias command’s write (todo 134)', () => {
   const profile = (text: string): void => {
     const file = home.profile('vaelor').file;
