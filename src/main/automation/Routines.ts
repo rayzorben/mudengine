@@ -77,6 +77,7 @@ import { AgedFacts } from './AgedFacts';
 import { PaidLevels } from './PaidLevels';
 import { UnlistedSearcher } from './UnlistedSearcher';
 import { StatAllAsk } from './StatAllAsk';
+import { PauseAnswer } from './PauseAnswer';
 
 const UNREAD: DecisionKind = 'enter-realm-unread';
 const STATLINE: DecisionKind = 'set-statline';
@@ -186,6 +187,8 @@ export class Routines implements SessionModule {
   private readonly selfLook: SelfLook;
   /** `l` once in a room shown without its description, for its picture. See `BriefLook`. */
   private readonly briefLook: BriefLook;
+  /** Enter for the BBS's `Hit any key to continue...`. See `PauseAnswer`. */
+  private readonly pause: PauseAnswer;
 
   constructor(
     private config: AutomationConfig,
@@ -204,6 +207,7 @@ export class Routines implements SessionModule {
       (message, decision) => this.events.notice?.(message, decision)
     );
     this.briefLook = new BriefLook(queue, events.roomLook, () => events.idle?.() ?? false);
+    this.pause = new PauseAnswer(queue);
   }
 
   configure(config: AutomationConfig): void {
@@ -237,6 +241,7 @@ export class Routines implements SessionModule {
     this.entryOwed = false;
     this.selfLook.reset();
     this.briefLook.reset();
+    this.pause.reset();
     this.stopIdle();
   }
 
@@ -621,6 +626,8 @@ export class Routines implements SessionModule {
     this.stale.answered(block.type);
     this.aged.answered(block.type, Date.now());
     this.statAll.onBlock(block);
+    // Ahead of the switch, as the keep-alive is: the pause holds the connection.
+    if (this.inRealm) this.pause.onBlock(block);
     if (!this.config.enabled) return;
     this.searcher.onBlock(block);
     if (block.type === 'spellbook-refused') {

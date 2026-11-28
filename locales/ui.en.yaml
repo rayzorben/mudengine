@@ -477,11 +477,16 @@ notices:
       many:
         'Game View Tutorial was added to {count} files ({fileList}), on: the game view shows how it
         works the first time it opens in each window.'
-    killAndHangup:
-      one: 'Allow @kill and @hangup was added to {fileList}, off: @kill, @hangup, @relog and
+    relogAndPanic:
+      one: 'Allow @relog and @panic! was added to {fileList}, off: @relog and @panic! are still
+        refused to everyone.'
+      many: 'Allow @relog and @panic! was added to {count} files ({fileList}), off: @relog and
         @panic! are still refused to everyone.'
-      many: 'Allow @kill and @hangup was added to {count} files ({fileList}), off: @kill, @hangup,
-        @relog and @panic! are still refused to everyone.'
+    relogAndPanicRenamed:
+      one: 'Allow @kill and @hangup is now Allow @relog and @panic! in {fileList}: @kill and
+        @hangup are granted like any other @ command, Allow all included.'
+      many: 'Allow @kill and @hangup is now Allow @relog and @panic! in {count} files
+        ({fileList}): @kill and @hangup are granted like any other @ command, Allow all included.'
     logKeeping: '"logging.keepDays: {days}" was added to {file}. Session logs and raw transcripts
       older than that many days are deleted now, and once a day while the client runs. 0 keeps them
       all.'
@@ -6427,13 +6432,12 @@ settings:
     answerHint: When off, @ commands are read and ignored. Answering needs the other character to
       run mudengine too.
     channelWarning: A channel that lets another player's commands move this character. It answers
-      nobody until something below is granted, and @kill and @hangup are refused unless Allow @kill
-      and @hangup is on.
-    killAndHangupLabel: Allow @kill and @hangup
-    killAndHangupHint: Lets @kill, @hangup, @relog and @panic! through to whoever they are granted
-      to, by name, gang or party; off, all four are refused to everyone.
-    killAndHangupWarning: On, a player granted these can start a fight with another player or hang
-      this character up.
+      nobody until something below is granted. A player granted @kill can start a fight with another
+      player, and one granted @hangup can hang this character up.
+    relogAndPanicLabel: Allow @relog and @panic!
+    relogAndPanicHint: Lets @relog and @panic! through to whoever they are granted to, by name, gang
+      or party; off, both are refused to everyone.
+    relogAndPanicWarning: On, a player granted these can hang this character up.
     enabledLabel: Enable Remote Control
     gangLegend: Gang Permissions
     gangWarning: "Membership is read from the who list: this character's row and the asker's must
@@ -9003,7 +9007,7 @@ automation:
     reasonAskingHeal: 'asking the party for a heal (@heal): health is at {percent}%'
     reasonDo: '@do from {from}'
     reasonKill: '@kill {player} from {from}'
-    killing: '{from} sent @kill {player}; attacking {player}, as Allow @kill and @hangup lets it.'
+    killing: '{from} sent @kill {player}; attacking {player}.'
     killNobody: '{from} sent @kill naming nobody, so nothing was attacked.'
     killNotHere: '{from} sent @kill {player}, but no player here goes by that name, so nothing was
       attacked.'
@@ -9020,13 +9024,9 @@ automation:
     reasonAutoJoin: 'invited by {from}'
     reasonParty: '@party from {from}'
     refusal:
-      hangup: a disconnect costs part of your maximum health and can kill at low health; walking out
-        is the escape that works
-      kill: this client never attacks a player on its own; the first attack starts the five-minute
-        window that makes a disconnect deadly, and the other character is a real person
       panic: the leader is about to teleport or hang up, and a follower never runs or hangs up;
         this character stays where it is
-      relog: it hangs up first, and hanging up is refused above
+      relog: it hangs up and dials back, and an unclean disconnect can kill at low health
     refusedDenied: '{from} sent @{raw}; ignored, because @{raw} is denied to {from} by name.'
     refusedGangpathOff: '{from} sent @{raw} on the gangpath; ignored, because this character does
       not answer on the gangpath. Turn it on from the Gang card, or ask by telepath.'
@@ -9038,7 +9038,7 @@ automation:
     refusedUnknown: '{from} sent @{raw}; ignored, because MudEngine has no remote called @{raw}.'
     followUpHeld: '{who} did not answer the question the MudEngine way. Not asking @{name} instead,
       because automation is off.'
-    refusedUnsupported: '{from} sent @{raw}; refused: {reason}. Allow @kill and @hangup on the
+    refusedUnsupported: '{from} sent @{raw}; refused: {reason}. Allow @relog and @panic! on the
       Remotes settings lets it through to whoever it is granted to.'
     unread: Unsupported remote command @{raw} from {from}.
     unresolvedGang: " The gang grants it, but it is not known yet whether they share this
@@ -9095,6 +9095,7 @@ automation:
     reasonEnterRealm: entering the realm, or automation switched on
     reasonUnread: 'no answer yet from entering the realm'
     reasonIdle: idle
+    reasonPause: the game paused at Hit any key to continue
     reasonAged: asked again because the last answer is old
     reasonPartyChanged: the party changed
     reasonPar: Par Frequency
@@ -9549,8 +9550,8 @@ remotes:
   showing: '{shown} of {total}'
   support:
     refused: refused unless allowed
-    refusedTitle: Refused to everyone however it is granted, unless Allow @kill and @hangup is on in
-      the Remotes settings. Allow all never grants it.
+    refusedTitle: Refused to everyone however it is granted, unless Allow @relog and @panic! is on
+      in the Remotes settings. Allow all never grants it.
     unread: no reply recorded
     unreadTitle: '{because}'
 # Serving the window over HTTP (MUDENGINE_WEB=1): the sign-in page main draws,

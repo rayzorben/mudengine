@@ -1422,10 +1422,11 @@ automation:
   #
   # Answered or acted on: @health, @version, @exp, @level, @status, @lives,
   # @where, @who, @what, @wealth, @enc, @have, @settings, @do, @join, @invite,
-  # @forget, @get-all, @drop-all, @party, @wait, @ok. @drop-all drops the
-  # whole pack, quest items included.
-  # Refused, always: @kill (this client never attacks a player), @hangup and
-  # @relog and @panic! (an unclean disconnect is fatal at low health). Every
+  # @forget, @get-all, @drop-all, @party, @wait, @ok, @kill, @hangup. @drop-all
+  # drops the whole pack, quest items included. @kill <player> attacks that
+  # player; @hangup hangs up, refused where the realm charges for it.
+  # Refused unless allowRelogAndPanic is on: @relog and @panic! (an unclean
+  # disconnect is fatal at low health). Every
   # other `@` command is understood, reported and *not* answered -- no capture
   # shows its reply format, and inventing one would put a guess on another
   # player's screen in a shape their client cannot read.
@@ -1490,8 +1491,7 @@ automation:
   # refuses them.
   # `allowAll: true` is Allow all on the Player flyout: every @ command this
   # client answers, including ones a later version adds, without naming them.
-  # A `deny` still wins, and @kill, @hangup, @relog and @panic! are granted
-  # only by name.
+  # A `deny` still wins, and @relog and @panic! are granted only by name.
   # `autoInvite: true` sends them `invite` when they are in the room with this
   # character, unless they are already in the party or invited, or this
   # character is following somebody (Invite When Seen on the Player flyout).
@@ -1534,12 +1534,12 @@ automation:
     # command each: a full floor would otherwise spend the commands a fight
     # needs. Said when it cuts a list short.
     maxGets: 10
-    # Let @kill, @hangup, @relog and @panic! through to whoever is granted them
-    # above, by name, gang or party. Off, all four are refused to everyone
-    # however granted. On, another player can start a fight with a person or
-    # hang this character up; a hang-up is still refused where the realm
-    # charges for one, as the client's own is. Allow all never grants them.
-    allowKillAndHangup: false
+    # Let @relog and @panic! through to whoever is granted them above, by
+    # name, gang or party. Off, both are refused to everyone however granted.
+    # On, another player can hang this character up; a hang-up is still
+    # refused where the realm charges for one, as the client's own is. Allow
+    # all never grants them.
+    allowRelogAndPanic: false
 
   # Commands on a clock -- MegaMUD's Events tab.
   #

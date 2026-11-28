@@ -871,7 +871,7 @@ export interface CombatConfig {
  * The switch ships on (the user, 2026-10-07) and the lists decide. What ships
  * granted is the party list's three names, none of which moves this character
  * on somebody else's say; `@do` and the rest answer nobody until a player is
- * granted them. `@kill` and `@hangup` are refused outright and always will be.
+ * granted them, `@kill` and `@hangup` included.
  *
  * **`enabled` is the switch; the lists are the gate.** Until 2026-08-28
  * there was only the switch, so turning it on answered *everybody*; until
@@ -1013,12 +1013,11 @@ export interface RemotesConfig {
   /** The most items one `@get-all`, `@drop-all` or typed `get all` takes, one command each. */
   maxGets: number;
   /**
-   * Let `@kill`, `@hangup`, `@relog` and `@panic!` through to whoever is
-   * granted them by name, gang or party. Off, all four are refused to
-   * everyone however granted (todo 118): each lets another player start a
-   * fight with a person or end this character's session.
+   * Let `@relog` and `@panic!` through to whoever is granted them by name,
+   * gang or party. Off, both are refused to everyone however granted (todo
+   * 118): each ends this character's session.
    */
-  allowKillAndHangup: boolean;
+  allowRelogAndPanic: boolean;
 }
 
 /**
@@ -2780,7 +2779,7 @@ export const DEFAULT_CONFIG: AppConfig = {
       party: ['health', 'bless-expired', 'heal'],
       players: {},
       maxGets: 10,
-      allowKillAndHangup: false
+      allowRelogAndPanic: false
     },
     loops: [],
     events: [],
@@ -3774,7 +3773,7 @@ function normalizeRemotes(value: unknown, d: RemotesConfig): RemotesConfig {
     party: remoteNames(raw['party'], d.party),
     players: playerGrants(raw['players'], d.players),
     maxGets: int(raw['maxGets'], d.maxGets, ...REMOTES_RANGES.maxGets),
-    allowKillAndHangup: bool(raw['allowKillAndHangup'], d.allowKillAndHangup)
+    allowRelogAndPanic: bool(raw['allowRelogAndPanic'], d.allowRelogAndPanic)
   };
 }
 

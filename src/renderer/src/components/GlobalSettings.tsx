@@ -2043,7 +2043,6 @@ export default function GlobalSettings({
                 autoJoin={draft.automation.remotes.autoJoin}
                 gang={draft.automation.remotes.gang}
                 gangpath={draft.automation.remotes.gangpath}
-                killAndHangup={draft.automation.remotes.allowKillAndHangup}
                 maxGets={draft.automation.remotes.maxGets}
                 name="global-remotes"
                 onAutoJoin={(value) =>
@@ -2054,11 +2053,6 @@ export default function GlobalSettings({
                 }
                 onGangpath={(value) =>
                   automation({ remotes: { ...draft.automation.remotes, gangpath: value } })
-                }
-                onKillAndHangup={(value) =>
-                  automation({
-                    remotes: { ...draft.automation.remotes, allowKillAndHangup: value }
-                  })
                 }
                 onMaxGets={(value) =>
                   automation({
@@ -2072,6 +2066,12 @@ export default function GlobalSettings({
                     }
                   })
                 }
+                onRelogAndPanic={(value) =>
+                  automation({
+                    remotes: { ...draft.automation.remotes, allowRelogAndPanic: value }
+                  })
+                }
+                relogAndPanic={draft.automation.remotes.allowRelogAndPanic}
               />
               {/*
               Where the third list is. A permission page that showed two of the

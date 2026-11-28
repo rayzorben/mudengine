@@ -12571,13 +12571,13 @@ const agree = (rows, pick) => Math.max(...rows.map(pick)) - Math.min(...rows.map
     `),
     'the gang grid lists the whole @ vocabulary, not only the answerable part'
   );
-  // Read off the rows rather than the warning's words: `@kill` and `@hangup`
-  // can be granted, and each row says it waits on Allow @kill and @hangup
+  // Read off the rows rather than the warning's words: `@relog` and `@panic!`
+  // can be granted, and each row says it waits on Allow @relog and @panic!
   // (todo 118).
   check(
     await evaluate(`
       [...document.querySelectorAll('.remote-list[data-mode="gang"] .remote-rows > li')]
-        .filter((li) => ['@kill', '@hangup'].includes(li.querySelector('.remote-name')?.innerText))
+        .filter((li) => ['@relog', '@panic!'].includes(li.querySelector('.remote-name')?.innerText))
         .map((li) => li.dataset.settable + ':' + (li.querySelector('.quiet-note') !== null))
         .join(',') === 'true:true,true:true'
     `),

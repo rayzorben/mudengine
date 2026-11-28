@@ -1307,7 +1307,7 @@ describe('what a character plays against, and what keeps it alive', () => {
           party: [],
           players: {},
           maxGets: DEFAULT_CONFIG.automation.remotes.maxGets,
-          allowKillAndHangup: false
+          allowRelogAndPanic: false
         }
       })
     );
@@ -1320,7 +1320,7 @@ describe('what a character plays against, and what keeps it alive', () => {
       party: [],
       players: {},
       maxGets: DEFAULT_CONFIG.automation.remotes.maxGets,
-      allowKillAndHangup: false
+      allowRelogAndPanic: false
     });
   });
 
@@ -1381,7 +1381,7 @@ describe('what a character plays against, and what keeps it alive', () => {
       party: [...DEFAULT_CONFIG.automation.remotes.party],
       players: {},
       maxGets: DEFAULT_CONFIG.automation.remotes.maxGets,
-      allowKillAndHangup: false
+      allowRelogAndPanic: false
     });
   });
 
@@ -1403,7 +1403,7 @@ describe('what a character plays against, and what keeps it alive', () => {
           party: [],
           players: {},
           maxGets: DEFAULT_CONFIG.automation.remotes.maxGets,
-          allowKillAndHangup: false
+          allowRelogAndPanic: false
         }
       })
     );
@@ -1418,7 +1418,7 @@ describe('what a character plays against, and what keeps it alive', () => {
           party: [],
           players: {},
           maxGets: DEFAULT_CONFIG.automation.remotes.maxGets,
-          allowKillAndHangup: false
+          allowRelogAndPanic: false
         }
       })
     );
@@ -1431,7 +1431,7 @@ describe('what a character plays against, and what keeps it alive', () => {
       party: [],
       players: {},
       maxGets: DEFAULT_CONFIG.automation.remotes.maxGets,
-      allowKillAndHangup: false
+      allowRelogAndPanic: false
     });
   });
 
@@ -2247,7 +2247,7 @@ describe('one player’s @ command permissions', () => {
           party: [],
           players: {},
           maxGets: DEFAULT_CONFIG.automation.remotes.maxGets,
-          allowKillAndHangup: false
+          allowRelogAndPanic: false
         }
       })
     );
@@ -2623,7 +2623,7 @@ describe('the gang list and the gangpath switch', () => {
           party: [],
           players: {},
           maxGets: DEFAULT_CONFIG.automation.remotes.maxGets,
-          allowKillAndHangup: false
+          allowRelogAndPanic: false
         }
       })
     );

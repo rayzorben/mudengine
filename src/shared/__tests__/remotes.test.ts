@@ -61,7 +61,7 @@ describe('the `@` command vocabulary', () => {
     for (const spec of Object.values(REMOTES)) {
       if (spec.support === 'unread') expect(spec.because.length, spec.name).toBeGreaterThan(10);
       if (spec.support === 'refused') {
-        expect(['kill', 'hangup', 'relog', 'panic'], spec.name).toContain(spec.refusal);
+        expect(['relog', 'panic'], spec.name).toContain(spec.refusal);
       }
     }
   });

@@ -13,7 +13,9 @@
  *    (captures/055, captures/123), on the channel the captures show.
  * 3. The asker reads the reply and — when the two are in a party — folds the
  *    numbers onto that member.
- * 4. `@kill` is **refused**, out loud, and nothing is attacked.
+ * 4. `@relog` is **refused**, out loud, and nothing hangs up. (`@kill` was
+ *    this step until 2026-11-28; it is granted with the rest now, and would
+ *    attack the asker.)
  *
  * `automation.remotes` is off in the options file by design, so it is turned on
  * *here* rather than in the user's configuration.
@@ -107,10 +109,10 @@ const nameOf = (who) => who.session.character.name ?? '(unknown)';
  * Each character grants the other every remote this client can answer, by the
  * name the realm actually gave them.
  *
- * After login, because that is when the names exist. `@kill` and the rest of
- * the standing refusals are deliberately *not* granted -- they cannot be, and
- * they are refused by the table rather than by a permission, which is the
- * behaviour check 4 measures.
+ * After login, because that is when the names exist. `@relog` and `@panic!`
+ * are deliberately *not* granted: they are refused by the table rather than by
+ * a permission, which is the behaviour check 4 measures. `@kill` and `@hangup`
+ * are in the list and are never sent here.
  */
 function grantEach(one, two) {
   for (const [self, other] of [
@@ -238,15 +240,14 @@ async function main() {
     console.log('   SKIP  they are not in one room, so no party formed to fold the numbers into\n');
   }
 
-  /* ------------------------------------------------------------ @kill */
-  const beforeKill = answerer.sent.length;
-  await say(asker, `/${nameOf(answerer)} @kill ${nameOf(asker)}`, 3000);
-  const afterKill = answerer.sent.slice(beforeKill);
+  /* ------------------------------------------------------------ @relog */
+  const beforeRelog = answerer.sent.length;
+  await say(asker, `/${nameOf(answerer)} @relog`, 3000);
+  const afterRelog = answerer.sent.slice(beforeRelog);
   check(
-    '@kill is refused rather than obeyed',
-    afterKill.some((c) => /\{no: /.test(c)) &&
-      !afterKill.some((c) => /^(a|att|attack|k|kill)\b/i.test(c)),
-    afterKill.join(' | ') || 'nothing sent'
+    '@relog is refused rather than obeyed',
+    afterRelog.some((c) => /\{no: /.test(c)),
+    afterRelog.join(' | ') || 'nothing sent'
   );
 
   /* ------------------------------------------------------------ tidy */

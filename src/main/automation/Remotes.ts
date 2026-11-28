@@ -28,11 +28,10 @@
  * - **The realm-wide channels are read and never answered in kind.** Gossip,
  *   broadcast and auction reach everybody logged in, so an answer on one is
  *   this character's health in front of the whole realm, once per asker.
- * - **A refusal is said out loud, to the sender.** `@kill` asks this character
- *   to attack a person and `@hangup` asks it to disconnect into a penalty that
- *   is fatal at low health; both are things the client refuses on its own
- *   account, and somebody who sent one and heard nothing would reasonably think
- *   it had worked.
+ * - **A refusal is said out loud, to the sender.** `@relog` and `@panic!` ask
+ *   this character to hang up, which the client refuses on its own account
+ *   unless `allowRelogAndPanic` is on, and somebody who sent one and heard
+ *   nothing would reasonably think it had worked.
  *
  * ## Who is asking, and for what
  *
@@ -168,8 +167,6 @@ import type { Quest } from '../../shared/quests';
  * so the sentences are looked up here, once, in the module that says them.
  */
 const REFUSAL_TEXT: Record<RemoteRefusal, string> = {
-  kill: t('automation.remotes.refusal.kill'),
-  hangup: t('automation.remotes.refusal.hangup'),
   relog: t('automation.remotes.refusal.relog'),
   panic: t('automation.remotes.refusal.panic')
 };
@@ -486,7 +483,7 @@ export class Remotes implements SessionModule {
   private readonly hands: BarrierRemotes;
   /** `@stats` sent on to a member when the sheet changes. See `SheetReports`. */
   private readonly sheets: SheetReports;
-  /** `@kill`, `@hangup`, `@relog` and `@panic!`, let through. See `StandingRemotes`. */
+  /** `@kill` and `@hangup` acted on, and `@relog` and `@panic!` let through. See `StandingRemotes`. */
   private readonly standing: StandingRemotes;
   /** Members sent at a trap or a lock by `askHand`, by key, until their answer: whether through `@do`, and when. */
   private readonly handsAsked = new Map<string, { viaDo: boolean; at: number }>();
@@ -783,10 +780,10 @@ export class Remotes implements SessionModule {
      * **A remote nobody can be granted is decided by the table, not by the
      * lists**, and this ordering is the whole of that sentence.
      *
-     * `@kill` is refused for everybody however granted, and `@seen` is
-     * answerable for nobody until a capture shows the shape — so neither can
-     * appear in a grant at all (`ACTIONABLE_REMOTES` is what the surfaces write
-     * and what *Allow all* means). Judged by permission, both would answer
+     * `@relog` waits on Allow @relog and @panic!, and `@seen` is answerable
+     * for nobody until a capture shows the shape — so neither is in
+     * `ACTIONABLE_REMOTES`, what the surfaces write and what *Allow all*
+     * means. Judged by permission, both would answer
      * *"you have not been granted this"* to a friend who was granted
      * everything, and the two standing paths that exist to say something better
      * — the spoken refusal, and the local "no captured reply" notice — would
@@ -799,10 +796,10 @@ export class Remotes implements SessionModule {
      * somebody who asked, and a stranger is owed silence for the reasons
      * `refuse()` records.
      *
-     * Except the four standing refusals while `allowKillAndHangup` is on
+     * Except the two standing refusals while `allowRelogAndPanic` is on
      * (todo 118): then a grant decides them like any other.
      */
-    if (!judgedByGrant(command.name, this.config.remotes.allowKillAndHangup)) {
+    if (!judgedByGrant(command.name, this.config.remotes.allowRelogAndPanic)) {
       if (reachable) this.act(from, command, state, prefix, block.type);
       return;
     }
@@ -1343,7 +1340,7 @@ export class Remotes implements SessionModule {
     }
 
     // Past the gate only with the switch on and a grant (todo 118); acted on below.
-    if (spec.support === 'refused' && !this.config.remotes.allowKillAndHangup) {
+    if (spec.support === 'refused' && !this.config.remotes.allowRelogAndPanic) {
       // Said to the sender, not merely dropped: somebody who sent this and
       // heard nothing would reasonably conclude it had worked. The wire gets
       // the first clause only; the notice carries the whole reason and the

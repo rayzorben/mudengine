@@ -336,6 +336,12 @@ export const RULES: Rule[] = [
   { type: 'realm-hang-penalty', pattern: /^\s*\. \. Hang Penalties (?<percent>\d+)%\s*$/ },
   { type: 'prompt-character', pattern: /^Please select a character:/ },
   { type: 'prompt-menu', pattern: /^\[(?<realm>MAJORMUD|PARADIGM)\]:/ },
+  /*
+   * The Major BBS pauses in the game once a screenful has gone by unanswered,
+   * and erases the line with 26 backspaces when a key comes (yangmajor on
+   * themajorbbs, 2026-11-28, mudcap t=765224: framed `flush`).
+   */
+  { type: 'output-paused', pattern: /^Hit any key to continue\.\.\.$/ },
   { type: 'login-failed', pattern: /^Invalid username\/password!/ },
   {
     type: 'login-welcome',

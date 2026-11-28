@@ -308,7 +308,8 @@ function migrateAll(options: MigrationOptions): void {
   statedTheWalkChoices(home, note, options.template, carried);
   statedTheCarryChoices(home, note, options.template, carried);
   statedTheAsks(home, note, options.template, carried);
-  statedKillAndHangup(home, note, options.template);
+  theKillSwitchIsRelogAndPanic(home, note, options.template);
+  statedRelogAndPanic(home, note, options.template);
   statedTheExtensionSwitches(home, note, options.template);
   statedTheRoomNames(home, note, options.template);
   statedTheArtServer(home, note, options.template);
@@ -5935,24 +5936,61 @@ function statedTheRoomArtOpacity(
 }
 
 /**
- * `automation.remotes.allowKillAndHangup` (todo 118) into every file that
- * states `remotes:`, after `maxGets`, off: `@kill`, `@hangup`, `@relog` and
- * `@panic!` stay refused as they always were until the player turns it on.
+ * `automation.remotes.allowKillAndHangup` renamed `allowRelogAndPanic` where
+ * a file states it (the user, 2026-11-28): `@kill` and `@hangup` are granted
+ * like any other remote now, so the switch covers `@relog` and `@panic!`
+ * alone. The value stays where it was, under the template's paragraph.
  */
-function statedKillAndHangup(
+function theKillSwitchIsRelogAndPanic(
+  home: Home,
+  note: (message: string) => void,
+  template: string | undefined
+): void {
+  const comment = templateCommentAt(template, [...REMOTES_BLOCK, 'allowRelogAndPanic']);
+  const renamed: string[] = [];
+  for (const file of everySettingsFile(home)) {
+    edit(file, (document) => {
+      const remotes = document.getIn(REMOTES_BLOCK, true);
+      if (!isMap(remotes)) return false;
+      const pair = remotes.items.find((item) => keyText(item as Pair) === 'allowKillAndHangup');
+      if (pair === undefined || !isScalar(pair.key)) return false;
+      if (remotes.has('allowRelogAndPanic')) remotes.delete('allowKillAndHangup');
+      else {
+        pair.key.value = 'allowRelogAndPanic';
+        if (comment !== undefined) pair.key.commentBefore = comment;
+      }
+      renamed.push(file);
+      return true;
+    });
+  }
+  if (renamed.length === 0) return;
+  const params = { count: renamed.length, fileList: renamed.join(', ') };
+  note(
+    renamed.length === 1
+      ? t('notices.migration.relogAndPanicRenamed.one', params)
+      : t('notices.migration.relogAndPanicRenamed.many', params)
+  );
+}
+
+/**
+ * `automation.remotes.allowRelogAndPanic` (todo 118) into every file that
+ * states `remotes:`, after `maxGets`, off: `@relog` and `@panic!` stay
+ * refused until the player turns it on.
+ */
+function statedRelogAndPanic(
   home: Home,
   note: (message: string) => void,
   template: string | undefined
 ): void {
   const stated = stateKeysIn(home, template, REMOTES_BLOCK, 'maxGets', [
-    ['allowKillAndHangup', DEFAULT_CONFIG.automation.remotes.allowKillAndHangup]
+    ['allowRelogAndPanic', DEFAULT_CONFIG.automation.remotes.allowRelogAndPanic]
   ]);
   if (stated.length === 0) return;
   const params = { count: stated.length, fileList: stated.join(', ') };
   note(
     stated.length === 1
-      ? t('notices.migration.killAndHangup.one', params)
-      : t('notices.migration.killAndHangup.many', params)
+      ? t('notices.migration.relogAndPanic.one', params)
+      : t('notices.migration.relogAndPanic.many', params)
   );
 }
 

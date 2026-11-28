@@ -35,14 +35,15 @@
  *
  * ## Two things are refused rather than unimplemented
  *
- * `@kill` asks this character to attack a **player**, and `@hangup` asks it to
- * disconnect. Both are refusals the client already makes for itself — auto
- * combat never swings at a person, and an unclean disconnect is how a character
- * dies on this server — and a chat message from somebody else is the last thing
- * that should be able to overrule either. They are answered with a refusal
- * rather than ignored, because a safety feature that silently declines is worse
- * than one never offered. `remotes.allowKillAndHangup` (off) lets them, with
- * `@relog` and `@panic!`, through to whoever is granted them (todo 118).
+ * `@relog` and `@panic!` hang this character up. They are answered with a
+ * refusal rather than ignored, because a safety feature that silently declines
+ * is worse than one never offered. `remotes.allowRelogAndPanic` (off) lets
+ * them through to whoever is granted them (todo 118).
+ *
+ * `@kill` (attack a player) and `@hangup` were refused the same way until the
+ * user, 2026-11-28, asked for both for a party in a pvp fight: they are granted
+ * like any other remote, *Allow all* included, and a hang-up is still refused
+ * where the realm charges for one.
  *
  * Dependency-free, like everything in `shared/`.
  */
@@ -205,12 +206,12 @@ export type RemoteName = (typeof REMOTE_NAMES)[number];
 export type RemoteSupport = 'answered' | 'acted' | 'refused' | 'unread';
 
 /**
- * The four standing refusals, by id. The sentences themselves are UI copy and
+ * The two standing refusals, by id. The sentences themselves are UI copy and
  * live in `locales/ui.en.yaml` under `automation.remotes.refusal.*`; `shared`
  * stays dependency-free, so this file carries only the id and the responder
  * (`Remotes`) looks the sentence up with its own `t`.
  */
-export type RemoteRefusal = 'kill' | 'hangup' | 'relog' | 'panic';
+export type RemoteRefusal = 'relog' | 'panic';
 
 /**
  * What can be said about one command is different for each kind of support, so
@@ -265,16 +266,8 @@ export const REMOTES: Readonly<Record<RemoteName, RemoteSpec>> = {
   },
   ok: { name: 'ok', support: 'acted' },
 
-  kill: {
-    name: 'kill',
-    support: 'refused',
-    refusal: 'kill'
-  },
-  hangup: {
-    name: 'hangup',
-    support: 'refused',
-    refusal: 'hangup'
-  },
+  kill: { name: 'kill', support: 'acted' },
+  hangup: { name: 'hangup', support: 'acted' },
   relog: {
     name: 'relog',
     support: 'refused',
@@ -1563,7 +1556,7 @@ export interface RemoteGrant extends PeerGrant {
   /**
    * *Allow all* (the user, 2026-10-31): every remote this client answers or
    * acts on, those added by a later build included, without naming them.
-   * `deny` still wins, and the four standing refusals are still granted only
+   * `deny` still wins, and the two standing refusals are still granted only
    * by name. Absent on disk reads as off.
    */
   allowAll: boolean;
@@ -1844,9 +1837,9 @@ export function partyGrant(access: Pick<RemoteAccess, 'party'>): RemoteName[] {
 
 /**
  * Whether a grant can carry `name`: one this client answers, or one of the
- * four standing refusals (`@kill`, `@hangup`, `@relog`, `@panic!`), which a
- * grant lets through only while `remotes.allowKillAndHangup` is on (todo 118).
- * *Allow all* never grants those four: each is granted by name.
+ * two standing refusals (`@relog`, `@panic!`), which a grant lets through
+ * only while `remotes.allowRelogAndPanic` is on (todo 118). *Allow all* never
+ * grants those two: each is granted by name.
  */
 export function isGrantable(name: RemoteName): boolean {
   return isActionable(name) || REMOTES[name].support === 'refused';
@@ -1857,7 +1850,7 @@ export const GRANTABLE_REMOTES: readonly RemoteName[] = REMOTE_NAMES.filter(isGr
 
 /**
  * Whether `name` is decided by the grants: an actionable remote always, a
- * standing refusal only while `letThrough` (`allowKillAndHangup`) is on.
+ * standing refusal only while `letThrough` (`allowRelogAndPanic`) is on.
  * Otherwise the table answers it for everyone.
  */
 export function judgedByGrant(name: RemoteName, letThrough: boolean): boolean {

@@ -435,8 +435,8 @@ export interface CharacterFields {
   remotePlayers: Record<string, RemoteGrant>;
   /** `automation.remotes.maxGets`, as typed. */
   remoteMaxGets: string;
-  /** `@kill`, `@hangup`, `@relog` and `@panic!` let through to a grant. */
-  remoteKillAndHangup: boolean;
+  /** `@relog` and `@panic!` let through to a grant. */
+  remoteRelogAndPanic: boolean;
 }
 
 /** Where each of `HealFields`' values lives on this form. */
@@ -721,7 +721,7 @@ export function formOf(entry: ProfileEditable): CharacterFields {
     remoteParty: [...entry.remotes.party],
     remotePlayers: entry.remotes.players,
     remoteMaxGets: String(entry.remotes.maxGets),
-    remoteKillAndHangup: entry.remotes.allowKillAndHangup,
+    remoteRelogAndPanic: entry.remotes.allowRelogAndPanic,
     lookAtPlayers: entry.talk.lookAtPlayers,
     aliases: entry.aliases.map((pair) => ({ ...pair })),
     keys: entry.keys.map((pair) => ({ ...pair })),
@@ -1005,7 +1005,7 @@ export function draftOf(form: CharacterFields): ProfileDraft {
         DEFAULT_CONFIG.automation.remotes.maxGets,
         ...REMOTES_RANGES.maxGets
       ),
-      allowKillAndHangup: form.remoteKillAndHangup
+      allowRelogAndPanic: form.remoteRelogAndPanic
     },
     talk: { lookAtPlayers: form.lookAtPlayers },
     statline: { control: form.statlineControl },
@@ -1304,7 +1304,7 @@ export function emptyForm(
     remoteParty: [...remotes.party],
     remotePlayers: remotes.players,
     remoteMaxGets: String(remotes.maxGets),
-    remoteKillAndHangup: remotes.allowKillAndHangup,
+    remoteRelogAndPanic: remotes.allowRelogAndPanic,
     lookAtPlayers: talk.lookAtPlayers,
     // None of its own: Global's reach it through the overlay.
     aliases: [],

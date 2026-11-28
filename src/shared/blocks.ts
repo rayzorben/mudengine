@@ -56,6 +56,13 @@ export type BlockType =
   | 'realm-hang-penalty'
   | 'prompt-character'
   | 'prompt-menu'
+  /**
+   * The BBS stopped the game's output until a key is pressed: `Hit any key
+   * to continue...`, no newline, once a screenful has gone by with nothing
+   * typed. A follower types nothing, so this held everything (an `@do` among
+   * it) for as long as it went unanswered. The first key sent is eaten.
+   */
+  | 'output-paused'
   | 'login-failed'
   | 'login-welcome'
   /**
@@ -1021,6 +1028,7 @@ const DOMAIN_OF: Record<BlockType, BlockDomain> = {
   'realm-hang-penalty': 'session',
   'prompt-character': 'session',
   'prompt-menu': 'session',
+  'output-paused': 'session',
   'login-failed': 'session',
   'login-welcome': 'session',
   'user-exits-realm': 'session',

@@ -1,8 +1,8 @@
 /**
- * `@kill`, `@hangup`, `@relog` and `@panic!`, acted on for a sender granted
- * them while `remotes.allowKillAndHangup` is on (todo 118); `Remotes` refuses
- * them otherwise. `@kill <player>` attacks that player, only when the name
- * picks out exactly one player the room lists, sent as the room spells it; an
+ * `@kill` and `@hangup`, acted on for a sender granted them, and `@relog` and
+ * `@panic!` while `remotes.allowRelogAndPanic` is on too (todo 118); `Remotes`
+ * refuses those two otherwise. `@kill <player>` attacks that player, only when
+ * the name picks out exactly one player the room lists, as the room spells it; an
  * absent or ambiguous name is said with its candidates and never guessed at,
  * since the other character is a real person. `@hangup` hangs up,
  * `@relog` hangs up and dials the realm back, and `@panic!`, the leader about
@@ -16,10 +16,10 @@ import type { DecisionKind, NoticeSink } from '../../shared/decisionSettings';
 import type { RoomOccupant } from '../../shared/character';
 import type { CommandQueue } from './CommandQueue';
 
-/** Let through by `allowKillAndHangup` and a grant: the settings behind each line here. */
+/** Let through by a grant, and `allowRelogAndPanic` for two: the settings behind each line here. */
 export const STANDING: DecisionKind = 'remote-refuse-standing';
 
-/** The four standing refusals, by command name. */
+/** The four that attack a player or hang up, by command name. */
 export type StandingRemote = Extract<RemoteName, 'kill' | 'hangup' | 'relog' | 'panic!'>;
 
 /** What the session does for them. */

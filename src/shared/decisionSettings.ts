@@ -578,7 +578,7 @@ export const DECISION_SETTINGS = {
     'automation.remotes.party'
   ],
   'remote-refuse-standing': [
-    'automation.remotes.allowKillAndHangup',
+    'automation.remotes.allowRelogAndPanic',
     'automation.remotes.players',
     'automation.remotes.gang',
     'automation.remotes.party'
@@ -662,6 +662,10 @@ export const DECISION_SETTINGS = {
     'automation.idle.afterSeconds',
     'automation.idle.command'
   ],
+  'output-pause': {
+    exempt: 'the game sends nothing more until a key comes, so there is nothing to choose',
+    since: '2026-11-28'
+  },
   'login-step': ['server.login', 'connection.login.steps', 'profile.login.enabled'],
   'login-stop': ['profile.login.enabled'],
   'login-learn': ['profile.login.learn'],

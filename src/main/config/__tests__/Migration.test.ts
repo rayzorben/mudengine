@@ -3616,7 +3616,7 @@ describe('peers became remotes', () => {
       party: [...DEFAULT_CONFIG.automation.remotes.party],
       autoJoin: false,
       maxGets: DEFAULT_CONFIG.automation.remotes.maxGets,
-      allowKillAndHangup: false
+      allowRelogAndPanic: false
     });
   });
 
@@ -3673,7 +3673,7 @@ describe('peers became remotes', () => {
       party: [...DEFAULT_CONFIG.automation.remotes.party],
       autoJoin: false,
       maxGets: DEFAULT_CONFIG.automation.remotes.maxGets,
-      allowKillAndHangup: false
+      allowRelogAndPanic: false
     });
   });
 });
@@ -9049,7 +9049,7 @@ describe('what the client asks on its own becomes a block, and its periods leave
   });
 });
 
-describe('Allow @kill and @hangup is stated, off (todo 118)', () => {
+describe('Allow @relog and @panic! is stated, off (todo 118)', () => {
   let home: Home;
   let dir: string;
   const said: string[] = [];
@@ -9092,15 +9092,36 @@ describe('Allow @kill and @hangup is stated, off (todo 118)', () => {
     for (const file of [home.options, festus]) {
       const remotes = remotesOf(file);
       const keys = Object.keys(remotes);
-      expect(keys[keys.indexOf('maxGets') + 1]).toBe('allowKillAndHangup');
-      expect(remotes['allowKillAndHangup']).toBe(false);
+      expect(keys[keys.indexOf('maxGets') + 1]).toBe('allowRelogAndPanic');
+      expect(remotes['allowRelogAndPanic']).toBe(false);
     }
-    expect(notesOf(said, 'notices.migration.killAndHangup.many')).toHaveLength(1);
+    expect(notesOf(said, 'notices.migration.relogAndPanic.many')).toHaveLength(1);
     const text = fs.readFileSync(festus, 'utf8');
     said.length = 0;
     migrate();
     expect(fs.readFileSync(festus, 'utf8')).toBe(text);
-    expect(notesOf(said, 'notices.migration.killAndHangup.many')).toHaveLength(0);
+    expect(notesOf(said, 'notices.migration.relogAndPanic.many')).toHaveLength(0);
+  });
+
+  it('renames Allow @kill and @hangup in place, keeping its value', () => {
+    fs.writeFileSync(
+      home.options,
+      'automation:\n  remotes:\n    maxGets: 10\n    allowKillAndHangup: true\n    gang: []\n',
+      'utf8'
+    );
+    migrate();
+    const remotes = remotesOf(home.options);
+    const keys = Object.keys(remotes);
+    expect(keys[keys.indexOf('maxGets') + 1]).toBe('allowRelogAndPanic');
+    expect(keys).not.toContain('allowKillAndHangup');
+    expect(remotes['allowRelogAndPanic']).toBe(true);
+    expect(notesOf(said, 'notices.migration.relogAndPanicRenamed.one')).toHaveLength(1);
+    expect(notesOf(said, 'notices.migration.relogAndPanic.one')).toHaveLength(0);
+    const text = fs.readFileSync(home.options, 'utf8');
+    said.length = 0;
+    migrate();
+    expect(fs.readFileSync(home.options, 'utf8')).toBe(text);
+    expect(said).toEqual([]);
   });
 });
 

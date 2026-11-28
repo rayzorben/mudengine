@@ -370,7 +370,8 @@ describe('only an actionable remote is worth granting', () => {
     expect(ACTIONABLE_REMOTES).toEqual(REMOTE_NAMES.filter(isActionable));
     expect(ACTIONABLE_REMOTES).toContain('health');
     expect(ACTIONABLE_REMOTES).toContain('do');
-    expect(ACTIONABLE_REMOTES).not.toContain('kill');
+    expect(ACTIONABLE_REMOTES).toContain('kill');
+    expect(ACTIONABLE_REMOTES).not.toContain('relog');
     expect(ACTIONABLE_REMOTES).not.toContain('looponce');
   });
 
@@ -520,8 +521,10 @@ describe('Allow all on one player', () => {
       allowed: false,
       because: 'denied'
     });
-    expect(judgeRemote('Soul', 'kill', everything(), stranger).allowed).toBe(false);
-    expect(judgeRemote('Soul', 'kill', everything([], ['kill']), stranger).allowed).toBe(true);
+    expect(judgeRemote('Soul', 'relog', everything(), stranger).allowed).toBe(false);
+    expect(judgeRemote('Soul', 'relog', everything([], ['relog']), stranger).allowed).toBe(true);
+    // Granted like any other since the user's 2026-11-28 ask, Allow all included.
+    expect(judgeRemote('Soul', 'kill', everything(), stranger).allowed).toBe(true);
   });
 
   it('makes them somebody whose refusals are reported, with no remote named', () => {
@@ -539,10 +542,10 @@ describe('Allow all on one player', () => {
   it('sets the flag and keeps a refusal named; Clear takes everything off', () => {
     const named = {
       ...NO_GRANT,
-      allow: ['health', 'kill'] as RemoteName[],
+      allow: ['health', 'relog'] as RemoteName[],
       deny: ['do'] as RemoteName[]
     };
-    expect(withAll(named, 'allow')).toEqual({ ...NO_GRANT, allowAll: true, allow: ['kill'] });
+    expect(withAll(named, 'allow')).toEqual({ ...NO_GRANT, allowAll: true, allow: ['relog'] });
     expect(withAll(withAll(named, 'allow'), 'unset')).toEqual(NO_GRANT);
   });
 

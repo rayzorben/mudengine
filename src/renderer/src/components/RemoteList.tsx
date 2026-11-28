@@ -31,8 +31,8 @@ import type { SettingPath } from '@shared/decisionSettings';
  * extensions (`@bless-expired`, the `-room` pair, `@stats`). Twenty-seven of
  * them round-trip here; the rest are `unread` — no capture shows the reply format, so answering would
  * mean inventing one another client then fails to parse — or `refused`, which
- * this client declines on its own account however granted (`@kill`, `@hangup`)
- * unless `remotes.allowKillAndHangup` is on. Those four can be set, and say
+ * this client declines on its own account however granted (`@relog`, `@panic!`)
+ * unless `remotes.allowRelogAndPanic` is on. Those two can be set, and say
  * beside the toggle that they wait on the switch (todo 118).
  *
  * The unsettable ones are **drawn and disabled with the reason beside them**
@@ -44,7 +44,7 @@ import type { SettingPath } from '@shared/decisionSettings';
  *
  * **Allow all on a player is a standing grant** (the user, 2026-10-31):
  * `allowAll: true` covers every remote this client answers, including ones a
- * later build adds, and never the four standing refusals, each granted by name
+ * later build adds, and never the two standing refusals, each granted by name
  * (`coveredByAll`). A deny by name still wins. In `gang` and `party` mode it
  * writes `ACTIONABLE_REMOTES` out by name, as it always has.
  *

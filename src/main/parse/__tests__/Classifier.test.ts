@@ -793,6 +793,17 @@ describe('conversation, movement, items', () => {
   });
 });
 
+describe('the BBS pausing the game', () => {
+  it('reads Hit any key to continue... alone as the pause', () => {
+    // yangmajor on themajorbbs, 2026-11-28: framed `flush`, no newline.
+    expectType('Hit any key to continue...', 'output-paused');
+  });
+
+  it('does not read the continuation the key let through as the pause', () => {
+    expect(classify('Hit any key to continue..t').type).not.toBe('output-paused');
+  });
+});
+
 describe('unknown lines', () => {
   it('returns an unknown block with zero confidence rather than guessing', () => {
     const block = classify('    Welcome to Newhaven! You are standing at the gates.');

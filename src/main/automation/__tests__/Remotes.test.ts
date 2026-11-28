@@ -944,48 +944,57 @@ describe('the two it refuses', () => {
    * Refused *to the sender*, not merely dropped: somebody who sent one and
    * heard nothing would reasonably conclude it had worked.
    */
-  it('will not attack a player, and says so', () => {
-    // captures/058 has this arriving as a local say, so the refusal goes back
-    // as a directed one — the channel that reaches somebody in the room.
-    peers.onBlock(said('conversation-local', 'Sirkilla', '@kill Gambit'), who());
+  it('will not relog, and says so', () => {
+    // A local say is answered as a directed one, the channel that reaches
+    // somebody in the room (captures/058's `@kill Gambit` arrived that way).
+    peers.onBlock(said('conversation-local', 'Sirkilla', '@relog'), who());
     drain();
     expect(sent).toHaveLength(1);
     expect(sent[0]).toMatch(/^>Sirkilla \{no: /);
-    expect(sent.join(' ')).not.toContain('Gambit');
     expect(notices).toContain(
       t('automation.remotes.refusedUnsupported', {
         from: 'Sirkilla',
-        raw: 'kill',
-        reason: t('automation.remotes.refusal.kill')
+        raw: 'relog',
+        reason: t('automation.remotes.refusal.relog')
       })
     );
   });
 
-  it('will not hang up', () => {
-    peers.onBlock(said('conversation-telepath', 'Rend', '@hangup'), who());
+  it('will not panic', () => {
+    peers.onBlock(said('conversation-telepath', 'Rend', '@panic!'), who());
     drain();
     expect(sent[0]).toMatch(/^\/Rend \{no: /);
   });
 });
 
-/* Todo 118: Allow @kill and @hangup lets the four through to a grant, and only then. */
-describe('letting @kill, @hangup, @relog and @panic! through', () => {
+/*
+ * @kill and @hangup go to a grant like any other remote (the user, 2026-11-28);
+ * Allow @relog and @panic! lets those two through to a grant (todo 118).
+ */
+describe('acting on @kill, @hangup, @relog and @panic!', () => {
   let hangUps: string[];
   let relogs: string[];
-  /** Sirkilla granted all four by name; Rend granted nothing past the answerable ones. */
-  const standing = (allowKillAndHangup: boolean): Remotes => {
+  /** Sirkilla granted all four by name; Ardren Allow all; Rend nothing past the answerable ones. */
+  const standing = (allowRelogAndPanic: boolean): Remotes => {
     hangUps = [];
     relogs = [];
-    const standingFour: RemoteName[] = ['kill', 'hangup', 'relog', 'panic!'];
+    const standingTwo: RemoteName[] = ['relog', 'panic!'];
     const remotes: AutomationConfig['remotes'] = {
       ...config.remotes,
-      allowKillAndHangup,
+      allowRelogAndPanic,
       players: {
         ...config.remotes.players,
         sirkilla: {
-          allow: [...ACTIONABLE_REMOTES, ...standingFour],
+          allow: [...ACTIONABLE_REMOTES, ...standingTwo],
           deny: [],
           allowAll: false,
+          autoInvite: false,
+          ...NO_PEER_GRANT
+        },
+        ardren: {
+          allow: [],
+          deny: [],
+          allowAll: true,
           autoInvite: false,
           ...NO_PEER_GRANT
         }
@@ -1017,11 +1026,21 @@ describe('letting @kill, @hangup, @relog and @panic! through', () => {
   const room = (...occupants: RoomOccupant[]): CharacterState =>
     who({ room: { ...EMPTY_CHARACTER.room, occupants } });
 
-  it('attacks the named player for a sender granted @kill, with the switch on', () => {
+  it('attacks the named player for a sender granted @kill, with the switch off', () => {
     const here = room(occupant('Gambit', 'player'), occupant('goblin', 'mob'));
-    standing(true).onBlock(said('conversation-telepath', 'Sirkilla', '@kill gam'), here);
+    standing(false).onBlock(said('conversation-telepath', 'Sirkilla', '@kill gam'), here);
     drain();
     expect(sent).toEqual(['a Gambit']);
+  });
+
+  it('attacks and hangs up for a sender granted Allow all', () => {
+    const here = room(occupant('Gambit', 'player'));
+    const peers = standing(false);
+    peers.onBlock(said('conversation-local', 'Ardren', '@kill Gambit'), here);
+    peers.onBlock(said('conversation-local', 'Ardren', '@hangup'), here);
+    drain();
+    expect(sent).toEqual(['a Gambit']);
+    expect(hangUps).toEqual([t('automation.remotes.whyRemote', { from: 'Ardren', raw: 'hangup' })]);
   });
 
   it('attacks nobody the room does not name as exactly one player, and says who matched', () => {
@@ -1047,29 +1066,30 @@ describe('letting @kill, @hangup, @relog and @panic! through', () => {
     );
   });
 
-  it('still refuses a sender granted @kill while the switch is off, and names the setting', () => {
-    standing(false).onBlock(said('conversation-telepath', 'Sirkilla', '@kill Gambit'), who());
+  it('still refuses a sender granted @relog while the switch is off, and names the setting', () => {
+    standing(false).onBlock(said('conversation-telepath', 'Sirkilla', '@relog'), who());
     drain();
     expect(sent).toHaveLength(1);
     expect(sent[0]).toMatch(/^\/Sirkilla \{no: /);
+    expect(relogs).toEqual([]);
     expect(notices).toContain(
       t('automation.remotes.refusedUnsupported', {
         from: 'Sirkilla',
-        raw: 'kill',
-        reason: t('automation.remotes.refusal.kill')
+        raw: 'relog',
+        reason: t('automation.remotes.refusal.relog')
       })
     );
   });
 
   it('refuses a sender not granted it, with the switch on', () => {
-    standing(true).onBlock(said('conversation-telepath', 'Rend', '@hangup'), who());
+    standing(true).onBlock(said('conversation-telepath', 'Rend', '@panic!'), who());
     drain();
     expect(sent).toEqual(['/Rend {command invalid or not allowed}']);
     expect(hangUps).toEqual([]);
     expect(notices).toContain(
       t('automation.remotes.refusedNotGranted', {
         from: 'Rend',
-        raw: 'hangup',
+        raw: 'panic!',
         unresolvedClause: ''
       })
     );

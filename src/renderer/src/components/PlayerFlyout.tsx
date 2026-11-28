@@ -733,10 +733,10 @@ function effective(
   inGang: boolean | null,
   inParty: boolean
 ): readonly RemoteName[] {
-  // The four standing refusals count only while the switch lets a grant decide them (todo 118).
+  // The two standing refusals count only while the switch lets a grant decide them (todo 118).
   return GRANTABLE_REMOTES.filter(
     (remote) =>
-      judgedByGrant(remote, remotes.allowKillAndHangup) &&
+      judgedByGrant(remote, remotes.allowRelogAndPanic) &&
       judgeRemote(name, remote, remotes, { inGang, inParty }).allowed
   );
 }

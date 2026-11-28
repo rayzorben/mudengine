@@ -1405,3 +1405,36 @@ describe('the decision behind each ask (todo 119)', () => {
     );
   });
 });
+
+/* yangmajor, 2026-11-28: the BBS held an @do behind `Hit any key to continue...`. */
+describe('pressing Enter for the BBS pause', () => {
+  const paused = (): Block => ({
+    seq: 1,
+    at: Date.now(),
+    type: 'output-paused',
+    domain: domainOf('output-paused'),
+    groups: {},
+    text: 'Hit any key to continue...',
+    terminator: 'flush',
+    confidence: 1
+  });
+  const enters = (queue: CommandQueue): number =>
+    queue.snapshot.pending.filter((intent) => intent.command === '').length;
+
+  it('queues the Enter in the realm with automation off', () => {
+    const { routines, queue } = make({ enabled: false });
+    routines.onCharacter(inRealm);
+    routines.onBlock(paused());
+    expect(enters(queue)).toBe(1);
+  });
+
+  it('queues nothing before the realm is reached, where the login script answers', () => {
+    const { routines, queue } = make();
+    routines.onCharacter({ ...EMPTY_CHARACTER, phase: 'authenticating' });
+    routines.onBlock(paused());
+    expect(enters(queue)).toBe(0);
+    routines.onCharacter(inRealm);
+    routines.onBlock(paused());
+    expect(enters(queue)).toBe(1);
+  });
+});

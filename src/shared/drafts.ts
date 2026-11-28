@@ -783,8 +783,8 @@ export interface RemotesDraft {
   players: Record<string, RemoteGrant>;
   /** The most items one `@get-all` or `@drop-all` takes. See `RemotesConfig`. */
   maxGets: number;
-  /** Let `@kill`, `@hangup`, `@relog` and `@panic!` through to a grant. See `RemotesConfig`. */
-  allowKillAndHangup: boolean;
+  /** Let `@relog` and `@panic!` through to a grant. See `RemotesConfig`. */
+  allowRelogAndPanic: boolean;
 }
 
 /** The `automation.remotes` block as the forms draft it, from whatever the window sent. */
@@ -802,7 +802,7 @@ function remotesDraft(remotes: Record<string, unknown>): RemotesDraft {
       DEFAULT_CONFIG.automation.remotes.maxGets
     ),
     // Off unless the window says on: missing is the shipped answer, off.
-    allowKillAndHangup: remotes['allowKillAndHangup'] === true
+    allowRelogAndPanic: remotes['allowRelogAndPanic'] === true
   };
 }
 

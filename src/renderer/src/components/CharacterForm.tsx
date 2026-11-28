@@ -863,14 +863,14 @@ export default function CharacterForm({
               autoJoin={form.remoteAutoJoin}
               gang={form.remoteGang}
               gangpath={form.remoteGangpath}
-              killAndHangup={form.remoteKillAndHangup}
               maxGets={form.remoteMaxGets}
               name="remotes"
               onAutoJoin={(value) => patch({ remoteAutoJoin: value })}
               onMaxGets={(remoteMaxGets) => patch({ remoteMaxGets })}
               onGang={(value) => patch({ remoteGang: value })}
               onGangpath={(value) => patch({ remoteGangpath: value })}
-              onKillAndHangup={(value) => patch({ remoteKillAndHangup: value })}
+              onRelogAndPanic={(value) => patch({ remoteRelogAndPanic: value })}
+              relogAndPanic={form.remoteRelogAndPanic}
             />
 
             {/*
