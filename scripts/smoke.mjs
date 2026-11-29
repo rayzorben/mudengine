@@ -12158,7 +12158,7 @@ const agree = (rows, pick) => Math.max(...rows.map(pick)) - Math.min(...rows.map
           '.settings-form, .settings-menus, .settings-inline, .settings-advanced-body'
         )].map((group) => {
           const rows = [...group.querySelectorAll(
-            ':scope > .settings-field:not(.settings-check):not(.settings-field-wide)'
+            ':scope > .settings-field:not(.settings-check):not(.settings-field-wide):not(.settings-field-pair)'
           )];
           // \s in a template literal is s, so the class is read off classList
           // rather than split out of a string with a regex that is not one.

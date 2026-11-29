@@ -156,7 +156,8 @@ const CEILINGS: Readonly<Record<string, number>> = {
   // Lowered by the carried blocks handed to `CarrySections` whole (todo 12).
   // Lowered by the light switches, shared with the Global page (`LightFields`, todo 11).
   // Lowered by the items that bless, out whole (`InvokeFields`, todo 03).
-  // Lowered by the dial switches, out whole with the lives that hold them (`DialFields`, todo 07).
+  // Lowered by the dial switches, out whole with the lives that hold them (`DialFields`, todo 07;
+  // the login switches and the lives are `LoginSwitchFields` since ui_cleanup 03).
   // Lowered by the gear recovery's switches, out whole (`RecoverFields`, todo 39).
   // Lowered by the attack and opener fields, out whole with their chosen words (`FightWordFields`, todo 47).
   // Lowered by the PvP reaction's options, one line as its third member came (todo 78).
@@ -175,7 +176,8 @@ const CEILINGS: Readonly<Record<string, number>> = {
   // Lowered by the Auto-Attack checkbox and the two guards behind it, gone to
   // the session's switch (todo 20261102-1830-01).
   // Lowered by Attacked by a Player and the Statline section, shared with the Global page (ui_cleanup 02).
-  'src/renderer/src/components/CharacterForm.tsx': 1114
+  // Lowered by Name, Color and Theme, out together as one row (`LookFields`, ui_cleanup 03).
+  'src/renderer/src/components/CharacterForm.tsx': 1077
 };
 
 /**

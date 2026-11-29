@@ -58,8 +58,11 @@ export interface FormFieldProps {
    * unreadable in a 165px track, and every one of those is unreadable there on
    * every screen it appears on. Everything else is one column wide, which is
    * the default precisely because it is the answer for almost every field.
+   *
+   * `'pair'` takes two tracks instead, for a select whose options are a few
+   * words longer than one track shows (the character's Theme).
    */
-  wide?: boolean;
+  wide?: boolean | 'pair';
   /**
    * The control, given what it needs to claim its own description.
    *
@@ -85,6 +88,13 @@ function hintIdFor(name: string, hint: ReactNode): string | undefined {
   return hint === undefined ? undefined : fieldHintId(name);
 }
 
+/** The grid classes for a field of the given width. */
+function fieldClass(wide: FormFieldProps['wide']): string {
+  if (wide === true) return 'settings-field settings-field-wide';
+  if (wide === 'pair') return 'settings-field settings-field-pair';
+  return 'settings-field';
+}
+
 export default function FormField({
   label,
   name,
@@ -96,7 +106,7 @@ export default function FormField({
   const id = hintIdFor(name, hint);
   return (
     <label
-      className={wide === true ? 'settings-field settings-field-wide' : 'settings-field'}
+      className={fieldClass(wide)}
       data-field={name}
       data-setting={setting}
     >
@@ -116,7 +126,7 @@ interface FaceProps {
   setting?: SettingPath;
   hint?: ReactNode;
   /** See `FormFieldProps.wide`. */
-  wide?: boolean;
+  wide?: FormFieldProps['wide'];
 }
 
 export interface TextFieldProps extends FaceProps {

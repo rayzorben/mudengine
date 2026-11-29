@@ -16354,6 +16354,13 @@ tr:hover .row-action.worn,
     grid-column: span 2;
     grid-row: span 2;
   }
+
+  /* A field whose value needs two tracks (`wide="pair"`), behind the same
+     overflow guard as a check. */
+  :is(.settings-form, .settings-section, .settings-menus, .settings-inline, .settings-advanced-body)
+    > .settings-field-pair {
+    grid-column: span 2;
+  }
 }
 
 /*

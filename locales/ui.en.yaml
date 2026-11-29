@@ -6114,13 +6114,11 @@ settings:
   # How a realm is asked where you stand (todo 811): the realm's form, and a character's own.
   locate:
     label: Locate Command
-    hint: The command that asks this realm where you are. None asks nothing, and the room is worked
-      out from what you walk into.
+    hint: The command that asks the realm which room you are in; None never asks.
     none: None, never ask
     realm: As the realm says
   login:
     addStep: Add a menu
-    legend: Login Menus, This Character
     note: "Usually empty: the menus come from {realmOrAddress}. Anything here replaces that script
       instead of adding to it, including the rows that send {user} and {password}, so the first row
       you add starts as a copy of the realm's."
@@ -6630,10 +6628,9 @@ settings:
     learnLoginHint: Keeps what you type between connecting and the realm's menu, and answers it
       for you from the next login while Log In Automatically is on. An answer whose prompt stops
       appearing is forgotten after three logins.
-    learnLoginLabel: Learn the Login
-    autoReconnectHint: Dials again after a lost connection, or a dial that got no answer, until the
-      realm answers. Pressing Disconnect, hanging up on low health, or leaving the realm yourself all
-      stop it. Waits 0s after a drop or 5s after a dial with no answer, then 10s, then 15s.
+    learnLoginLabel: Remember Login Answers
+    autoReconnectHint: Dials again after a lost connection or an unanswered dial, until the realm
+      answers or you disconnect.
     autoReconnectLabel: Reconnect Until Back In
     reconnectTriesLabel: Max Re-dials
     reconnectTriesHint: Failed dials in a row before reconnecting stops and says so. 0 never stops.
@@ -6652,12 +6649,11 @@ settings:
     idPlaceholder: thorn
     lowLivesHint: With automation on and this many lives left or fewer, asks before logging in,
       whether it is a reconnect, Connect on Start or Connect. 0 never asks.
-    lowLivesLabel: Ask Before Login At (lives)
+    lowLivesLabel: Confirm Login At
     manageRealms: Manage realms…
     namePlaceholder: Thorn the Unready
-    passwordHint: Stored in this character's own file and never shown again. The realm's login steps
-      send it wherever they say {password}, which is how realms with differently worded prompts are
-      answered.
+    passwordHint: Stored in this character's file and never shown again; the login steps send it
+      where they say {password}.
     passwordLabel: Password
     passwordPlaceholderSet: •••••••• (leave blank to keep it)
     passwordPlaceholderUnset: none set

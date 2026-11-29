@@ -59,7 +59,7 @@ export const CHARACTER_SECTION_LABEL: Record<CharacterSection, string> = {
  */
 const SECTION_FIELDSETS: Record<CharacterSection, readonly NavFieldset[]> = {
   profile: [],
-  login: [{ id: 'login', label: t('settings.login.legend') }],
+  login: [{ id: 'login', label: t('settings.realms.loginLegend') }],
   combat: [
     { id: 'combat-attack', label: t('settings.combat.attackLegend') },
     { id: 'combat-attacks', label: t('settings.combat.attacksLegend') },

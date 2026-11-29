@@ -22,7 +22,8 @@ import AfkFieldset from './AfkFieldset';
 import PvpFieldset from './PvpFieldset';
 import PotionList, { WardRules } from './PotionList';
 import LoginStepRows from './LoginStepRows';
-import FormField, { CheckField, NumberField, SelectField, TextField } from './FormField';
+import LoginSwitchFields from './LoginSwitchFields';
+import { CheckField, NumberField, SelectField, TextField } from './FormField';
 import CarrySections from './CarrySections';
 import BlessingFields from './BlessingFields';
 import CureFields from './CureFields';
@@ -44,6 +45,7 @@ import SneakAndRunFields from './SneakAndRunFields';
 import LightFields from './LightFields';
 import RecoverFields from './RecoverFields';
 import AccountFields from './AccountFields';
+import LookFields from './LookFields';
 import MonsterFields from './MonsterFields';
 import FightOddsFields from './FightOddsFields';
 import InvokeFields from './InvokeFields';
@@ -59,7 +61,6 @@ import MacroSections from './MacroSections';
 import TrainStatFields from './TrainStatFields';
 import RewritesDesigner from './RewriteDesigner';
 
-import { keepFocus } from '../lib/focus';
 import { t } from '../lib/i18n';
 import { barOf, figureOf, LOCATE_OPTIONS } from '../lib/form';
 import {
@@ -76,9 +77,7 @@ import {
   type CharacterSection
 } from '../lib/characterForm';
 import type { CharacterRealm } from '../hooks/useCharacterRealm';
-import { PROFILE_ACCENTS } from '@shared/profiles';
 import { asLocateWord } from '@shared/locate';
-import { isThemePreference, THEME_IDS, THEMES } from '@shared/themes';
 import type { ProfileEditable } from '@shared/ipc';
 import type { Loop, ScopedLoop } from '@shared/loops';
 import { type EngagePolicy, type Server, type VitalsUiConfig } from '@shared/config';
@@ -269,13 +268,10 @@ export default function CharacterForm({
             />
           )}
 
-          <TextField
+          <LookFields
+            form={form}
             inputRef={creating ? undefined : firstFieldRef}
-            label={t('settings.realms.nameLabel')}
-            name="name"
-            onChange={(value) => patch({ name: value })}
-            placeholder={form.id || t('settings.profile.namePlaceholder')}
-            value={form.name}
+            patch={patch}
           />
 
           {/* The realm, account and dial switches are the sharer's: a controller never sees them. */}
@@ -288,48 +284,15 @@ export default function CharacterForm({
               shown={shown}
             />
           )}
-
-          <FormField label={t('settings.profile.accentLabel')} name="accent">
-            {() => (
-              <div className="settings-accents">
-                {PROFILE_ACCENTS.map((accent) => (
-                  <button
-                    aria-label={accent}
-                    className="accent-swatch"
-                    data-accent={accent}
-                    data-active={form.accent === accent ? 'true' : 'false'}
-                    key={accent}
-                    onClick={() => patch({ accent })}
-                    onMouseDown={keepFocus}
-                    type="button"
-                  />
-                ))}
-              </div>
-            )}
-          </FormField>
-
-          {/* Named for the page it is set on, not for the file
-              behind it: somebody who wants to change it needs to
-              know where to go, and "the options file" is a path
-              rather than a place in the client. */}
-          <SelectField
-            label={t('settings.profile.themeLabel')}
-            name="theme"
-            onChange={(value) => patch({ theme: isThemePreference(value) ? value : '' })}
-            options={[
-              { value: '', label: t('settings.profile.themeInherit') },
-              { value: 'system', label: t('settings.profile.themeSystem') },
-              ...THEME_IDS.map((id) => ({ value: id, label: THEMES[id].label }))
-            ]}
-            value={form.theme}
-          />
         </SettingsSection>
       )}
 
       {shows('login') && !shared && (
         <SettingsSection {...sectionOf('login')}>
+          <LoginSwitchFields onChange={patch} value={form} />
+
           <fieldset className="settings-menus" data-fieldset="login">
-            <legend>{t('settings.login.legend')}</legend>
+            <legend>{t('settings.realms.loginLegend')}</legend>
             {/*
               Empty is the ordinary case and says so, rather than
               being an empty box somebody feels obliged to fill in.

@@ -1,6 +1,12 @@
 import Advanced from './Advanced';
 import DialFields from './DialFields';
-import FormField, { NumberField, PasswordField, SelectField, TextField } from './FormField';
+import FormField, {
+  CheckField,
+  NumberField,
+  PasswordField,
+  SelectField,
+  TextField
+} from './FormField';
 
 import { keepFocus } from '../lib/focus';
 import { t } from '../lib/i18n';
@@ -20,8 +26,8 @@ export interface AccountFieldsProps {
 
 /**
  * The realm a character plays on, the account it logs in with and the
- * switches for dialling it: the part of the profile section a player
- * controlling somebody else's character never sees.
+ * switches for dialling it, one concern to a row: the part of the Character
+ * section a player controlling somebody else's character never sees.
  */
 export default function AccountFields({
   form,
@@ -111,32 +117,40 @@ export default function AccountFields({
         </Advanced>
       )}
 
-      <TextField
-        autoComplete="off"
-        label={t('settings.profile.usernameLabel')}
-        name="username"
-        onChange={(value) => patch({ username: value })}
-        spellCheck={false}
-        value={form.username}
-      />
+      <div className="settings-inline">
+        <TextField
+          autoComplete="off"
+          label={t('settings.profile.usernameLabel')}
+          name="username"
+          onChange={(value) => patch({ username: value })}
+          spellCheck={false}
+          value={form.username}
+        />
 
-      {/* Never read back out of the file: a password that has
-          crossed to a window can end up in a devtools
-          snapshot, a crash report or a screenshot. */}
-      <PasswordField
-        hint={t('settings.profile.passwordHint')}
-        label={t('settings.profile.passwordLabel')}
-        name="password"
-        onChange={(value) => patch({ password: value, changePassword: true })}
-        placeholder={
-          form.changePassword
-            ? ''
-            : shown?.hasPassword
-              ? t('settings.profile.passwordPlaceholderSet')
-              : t('settings.profile.passwordPlaceholderUnset')
-        }
-        value={form.password}
-      />
+        {/* Never read back out of the file: a password that has
+            crossed to a window can end up in a devtools
+            snapshot, a crash report or a screenshot. */}
+        <PasswordField
+          hint={t('settings.profile.passwordHint')}
+          label={t('settings.profile.passwordLabel')}
+          name="password"
+          onChange={(value) => patch({ password: value, changePassword: true })}
+          placeholder={
+            form.changePassword
+              ? ''
+              : shown?.hasPassword
+                ? t('settings.profile.passwordPlaceholderSet')
+                : t('settings.profile.passwordPlaceholderUnset')
+          }
+          value={form.password}
+        />
+        <CheckField
+          checked={form.autoConnect}
+          label={t('settings.profile.autoConnectLabel')}
+          name="auto-connect"
+          onChange={(checked) => patch({ autoConnect: checked })}
+        />
+      </div>
 
       <DialFields onChange={patch} value={form} />
     </>
