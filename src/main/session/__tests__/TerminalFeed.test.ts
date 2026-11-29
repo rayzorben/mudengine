@@ -486,6 +486,26 @@ describe('a status line the client draws itself', () => {
     expect(h.chunk('[HP=34/MA=12]:')).toBe(DRAWN);
   });
 
+  it('holds a prompt cut before its first equals sign, and draws it', () => {
+    // themajorbbs (Soul, 2026-11-29): `…phoenix feather.\r\n ESC[79D ESC[K
+    // ESC[0;36m[HP` in one write, `=346/346,…]:` 8ms later.
+    for (const head of ['[', '[H', '[HP']) {
+      const h = harness(['rm'], designer);
+      expect(
+        h.chunk('You are now wearing phoenix feather.\r\n' + PROMPT_REPAINT + '\x1b[0;36m' + head)
+      ).toBe('You are now wearing phoenix feather.\r\n' + PROMPT_REPAINT);
+      vi.advanceTimersByTime(PARTIAL_DELAY_MS + 1);
+      expect(h.released).toEqual([]);
+      expect(h.chunk('[HP=34/MA=12]:'.slice(head.length))).toBe(DRAWN);
+    }
+  });
+
+  it('paints a held bracket once something other than a prompt follows it', () => {
+    const h = harness(['rm'], designer);
+    expect(h.chunk('[')).toBe('');
+    expect(h.chunk('Soul]')).toBe('[Soul]');
+  });
+
   it('paints a held colour once something other than a prompt follows it', () => {
     const h = harness(['rm'], designer);
     expect(h.chunk('\x1b[0;36m')).toBe('');
