@@ -2611,7 +2611,8 @@ export interface BatchRule {
    */
   headerAnswers?: true;
   /**
-   * Maximum lines to keep collecting before giving up, or `'roster'` for a
+   * Maximum lines with text to collect before giving up (a blank line is
+   * collected but not counted: Paradigm frames one after every row), or `'roster'` for a
    * listing whose length is the **realm's population** rather than a property
    * of the pattern.
    *
@@ -3240,9 +3241,9 @@ export const BATCH_RULES: BatchRule[] = [
      * had a field for it removed for exactly that reason — so the block is
      * named for what it is rather than called an inventory.
      *
-     * The blank line after the header is why `maxLines` is generous: it is
-     * inside the batch and matches no qualifier, which costs a line without
-     * ending the block.
+     * The blank line after the header is inside the batch and matches no
+     * qualifier; it is collected without ending the block or counting
+     * toward `maxLines`.
      */
     type: 'player-equipment',
     header: /^(?:He|She|It) is equipped with:$|^They are equipped with:$/,

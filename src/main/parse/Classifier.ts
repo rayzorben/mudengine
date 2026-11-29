@@ -266,6 +266,8 @@ export class Classifier {
   private batch: {
     rule: BatchRule;
     lines: string[];
+    /** The lines with text in them, which `maxLines` counts. */
+    written: number;
     startedAt: number;
     seq: number;
     /** How the most recent line of the batch ended — see `build`. */
@@ -1283,6 +1285,7 @@ export class Classifier {
       this.batch = {
         rule,
         lines: [text],
+        written: 1,
         startedAt: line.at,
         seq: line.seq,
         terminator: line.terminator,
@@ -1292,8 +1295,15 @@ export class Classifier {
     }
 
     this.batch.lines.push(text);
+    /*
+     * Paradigm repaints the prompt after every row of a listing and each
+     * repaint frames an empty line, so a 35-row `spells` listing is 72 lines
+     * and closed at row 30 when the cap counted them (OCI
+     * `logs/2026-11-28_23-57-58_rayzor`, t=4373). The cap counts lines with text.
+     */
+    if (text.trim().length > 0) this.batch.written += 1;
     this.batch.terminator = line.terminator;
-    const { rule, lines } = this.batch;
+    const { rule, lines, written } = this.batch;
 
     /*
      * A batch ends at the status line, or when it runs out of room.
@@ -1335,13 +1345,13 @@ export class Classifier {
         rule.qualifiers.some((qualifier) => qualifier.test(joined))
       );
       if (!whole) {
-        const ended = type !== 'unknown' || lines.length >= cap || STATUS_LINE_START.test(text);
+        const ended = type !== 'unknown' || written >= cap || STATUS_LINE_START.test(text);
         if (ended) this.batch = null;
         return undefined;
       }
     } else {
       const done =
-        lines.length >= cap || STATUS_LINE_START.test(text) || (rule.last?.test(text) ?? false);
+        written >= cap || STATUS_LINE_START.test(text) || (rule.last?.test(text) ?? false);
       if (!done) return undefined;
     }
     return this.finishBatch();

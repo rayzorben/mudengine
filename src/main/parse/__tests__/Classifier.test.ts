@@ -3313,6 +3313,27 @@ describe('the spellbook listing', () => {
     expect(batch?.rows[1]).toMatchObject({ name: 'minor healing', short: 'mihe' });
   });
 
+  it('reads every row of a long book on a realm that repaints between rows', () => {
+    // Paradigm frames an empty repaint after each row (OCI
+    // `logs/2026-11-28_23-57-58_rayzor.mudcap.jsonl`, t=4355-4380): Rayzor's
+    // 35 spells closed at row 30 when the cap counted the blanks.
+    const rows = Array.from(
+      { length: 35 },
+      (_, i) => ` ${i + 1}   5    sp${i + 1}  spell ${i + 1}`
+    );
+    const batch = feed([
+      'You have the following spells:',
+      '',
+      'Level Mana Short Spell Name',
+      ...rows.flatMap((row) => ['', row]),
+      '',
+      '[HP=208/246,MA=192/276]:'
+    ]);
+    expect(batch?.type).toBe('spellbook');
+    expect(batch?.rows).toHaveLength(35);
+    expect(batch?.rows[34]).toMatchObject({ short: 'sp35', name: 'spell 35' });
+  });
+
   it('emits no room block anywhere in the listing', () => {
     // The mis-read this batch ends: the title-cased column header used to
     // start a phantom room draft and the rows filled it as description. On
