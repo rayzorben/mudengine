@@ -6302,7 +6302,7 @@ settings:
       crosses one is shown next to the way around, and you choose; loops, detours and quest runs go
       around.
     keepOutOfPlaceholder: 'vortex, Negative Power Plane'
-    carryLegend: What It Carries
+    corpseLegend: Recovering Your Corpse
     loopsNote: These belong to this character alone. Loops for everyone on a realm go on that
       realm's page; loops for every character go on the Global page.
     loopsWarning: These loops name rooms in the built-in world, but this character uses its own
@@ -7115,6 +7115,9 @@ settings:
     train: Training
     gear: Gear
     quests: Quests
+    loot: Loot
+    hunting: Hunting
+    statline: Statline
   # Running a quest's plan -- `automation.quests` (todo 102). One switch,
   # and the warning in the open: a run walks, buys, hunts and fights unattended.
   quests:

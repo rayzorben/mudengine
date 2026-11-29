@@ -12936,7 +12936,7 @@ const agree = (rows, pick) => Math.max(...rows.map(pick)) - Math.min(...rows.map
   }
 
   /*
-   * The loops a character walks, in the Movement section.
+   * The loops a character walks, in the Hunting section.
    *
    * The client ships 420 of MegaMUD's own in resources/loops/megamud.yaml, and
    * until this existed the only way to use one was to open that file, find a
@@ -12949,7 +12949,7 @@ const agree = (rows, pick) => Math.max(...rows.map(pick)) - Math.min(...rows.map
    * another takes it off -- because every one of those is a step where a
    * feature stops being reachable.
    */
-  check(await showSection('movement'), 'its Movement section is reachable');
+  check(await showSection('hunting'), 'its Hunting section is reachable');
   {
     const legends = JSON.parse(
       await evaluate(
@@ -12958,7 +12958,7 @@ const agree = (rows, pick) => Math.max(...rows.map(pick)) - Math.min(...rows.map
     );
     check(
       legends.includes('loops'),
-      'the Movement section offers this character’s loops',
+      'the Hunting section offers this character’s loops',
       JSON.stringify(legends)
     );
 

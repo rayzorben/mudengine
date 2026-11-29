@@ -128,12 +128,15 @@ export const CHARACTER_SECTIONS = [
   'spells',
   'party',
   'movement',
+  'loot',
+  'hunting',
   'gear',
   'train',
   'quests',
-  'remotes',
   'talk',
+  'remotes',
   'alerts',
+  'statline',
   'rewrites'
 ] as const;
 export type CharacterSection = (typeof CHARACTER_SECTIONS)[number];

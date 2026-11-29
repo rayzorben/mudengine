@@ -7,13 +7,7 @@ import { t } from '../lib/i18n';
 import { GRADE_OPTIONS, joinNames, splitNames } from '../lib/form';
 import { DENOMINATIONS } from '@shared/character';
 import type { BankChoice } from '@shared/world';
-import { areaBounds } from '@shared/config';
-import {
-  type BankingConfig,
-  type EncumbranceGate,
-  type LootConfig,
-  type SearchConfig
-} from '@shared/config';
+import { type BankingConfig, type EncumbranceGate, type LootConfig } from '@shared/config';
 import {
   outgrownChoices,
   type DropConfig,
@@ -50,16 +44,14 @@ function outgrownRows(): ReadonlyArray<ChoiceRow<keyof Omit<OutgrownChoices, 'ke
 }
 
 /**
- * What the character picks up, puts back down, gets rid of, searches for, banks
- * and keeps in stock.
+ * What the character picks up, puts back down, gets rid of, banks and keeps in
+ * stock: the Loot section on both pages, MegaMUD's own Loot tab.
  *
- * Six fieldsets and one component, for two reasons that point the same way.
+ * Five fieldsets and one component, for two reasons that point the same way.
  *
  * **They are one subject.** Every one of them is a decision about the pack and
- * the purse — bend down for this, shed that, look for what the room did not
- * print, put the rest in the bank — and the Movement section is where they
- * belong because what they cost is *commands out of the budget the walking is
- * done from*.
+ * the purse — bend down for this, shed that, put the rest in the bank — and
+ * they cost *commands out of the budget the walking is done from*.
  *
  * **And they are edited from two pages.** The Global page has had them since
  * they were built; the character page had none of them (todo 03, 2026-09-12,
@@ -79,7 +71,6 @@ export interface CarryBlocks {
   loot: LootConfig;
   drop: DropConfig;
   outgrown: OutgrownConfig;
-  search: SearchConfig;
   banking: BankingConfig;
   supplies: SuppliesConfig;
 }
@@ -93,7 +84,7 @@ export interface CarrySectionsProps {
    * reading *whichever counter* is a control that does nothing.
    */
   banks?: readonly BankChoice[] | null;
-  /** Prefix for every control name on these six fieldsets. */
+  /** Prefix for every control name on these five fieldsets. */
   idPrefix: string;
   /** One block at a time, merged by the caller into whatever it holds them in. */
   onChange(patch: Partial<CarryBlocks>): void;
@@ -105,7 +96,7 @@ export default function CarrySections({
   idPrefix,
   onChange
 }: CarrySectionsProps): React.JSX.Element {
-  const { loot, drop, outgrown, search, banking, supplies } = blocks;
+  const { loot, drop, outgrown, banking, supplies } = blocks;
   const id = (suffix: string): string => `${idPrefix}${suffix}`;
   const setLoot = (patch: Partial<LootConfig>): void => onChange({ loot: { ...loot, ...patch } });
   const setDrop = (patch: Partial<DropConfig>): void => onChange({ drop: { ...drop, ...patch } });
@@ -114,7 +105,7 @@ export default function CarrySections({
 
   return (
     <>
-      <fieldset className="settings-menus">
+      <fieldset className="settings-menus" data-fieldset="loot-auto">
         <legend>{t('settings.movement.lootLegend')}</legend>
         <CheckField
           checked={loot.coins}
@@ -274,7 +265,7 @@ export default function CarrySections({
         </div>
       </fieldset>
 
-      <fieldset className="settings-menus">
+      <fieldset className="settings-menus" data-fieldset="loot-drop">
         <legend>{t('settings.movement.dropLegend')}</legend>
         <CheckField
           checked={drop.enabled}
@@ -321,7 +312,7 @@ export default function CarrySections({
       </fieldset>
 
       {/* Outgrown gear, beside the junk: both are what the pack puts down (todo 12). */}
-      <fieldset className="settings-menus">
+      <fieldset className="settings-menus" data-fieldset="loot-outgrown">
         <legend>{t('settings.movement.outgrownLegend')}</legend>
         <CheckField
           checked={outgrown.enabled}
@@ -358,58 +349,7 @@ export default function CarrySections({
         />
       </fieldset>
 
-      {/*
-        Searching every room, which is a *movement* setting rather than a
-        combat one: what it finds is a way through, and the section it sits
-        in is the one that already holds opening, picking and bashing the
-        other kinds of blocked exit.
-      */}
-      <fieldset className="settings-menus">
-        <legend>{t('settings.movement.searchLegend')}</legend>
-        <CheckField
-          checked={search.enabled}
-          hint={t('settings.movement.searchEnabledHint')}
-          label={t('settings.movement.searchEnabledLabel')}
-          name={id('search-enabled')}
-          setting="automation.search.enabled"
-          onChange={(value) => onChange({ search: { ...search, enabled: value } })}
-        />
-        <NumberField
-          hint={t('settings.movement.searchTriesHint')}
-          label={t('settings.movement.searchTriesLabel')}
-          name={id('search-tries')}
-          setting="automation.search.tries"
-          onChange={(value) =>
-            onChange({ search: { ...search, tries: Number.parseInt(value, 10) || 1 } })
-          }
-          value={search.tries}
-        />
-        {/* Search the area's bounds (todo 118), read through the file's own reader. */}
-        <NumberField
-          hint={t('settings.movement.areaMaxStepsHint')}
-          label={t('settings.movement.areaMaxSteps')}
-          name={id('area-max-steps')}
-          setting="automation.search.areaMaxSteps"
-          onChange={(value) =>
-            onChange({ search: { ...search, ...areaBounds({ ...search, areaMaxSteps: value }) } })
-          }
-          value={search.areaMaxSteps}
-        />
-        <NumberField
-          hint={t('settings.movement.areaMaxSearchesHint')}
-          label={t('settings.movement.areaMaxSearches')}
-          name={id('area-max-searches')}
-          setting="automation.search.areaMaxSearches"
-          onChange={(value) =>
-            onChange({
-              search: { ...search, ...areaBounds({ ...search, areaMaxSearches: value }) }
-            })
-          }
-          value={search.areaMaxSearches}
-        />
-      </fieldset>
-
-      <fieldset className="settings-menus">
+      <fieldset className="settings-menus" data-fieldset="loot-bank">
         <legend>{t('settings.movement.bankLegend')}</legend>
         {/*
           The switch and the two figures it spends are one row: a threshold

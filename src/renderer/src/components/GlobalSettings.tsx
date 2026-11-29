@@ -7,7 +7,7 @@ import CureFields from './CureFields';
 import RestFields from './RestFields';
 import HuntingFieldset from './HuntingFieldset';
 import AfkFieldset from './AfkFieldset';
-import AsksFieldset from './AsksFieldset';
+import PvpFieldset from './PvpFieldset';
 import QuestsFieldset from './QuestsFieldset';
 import PartyFields from './PartyFields';
 import { partyFormOf, partyOf } from '../lib/characterForm';
@@ -18,6 +18,9 @@ import LightFields from './LightFields';
 import DoorsFieldset, { doorChangeOf } from './DoorsFieldset';
 import RoutingFieldset from './RoutingFieldset';
 import KeepOutFieldset from './KeepOutFieldset';
+import SearchFieldset from './SearchFieldset';
+import CorpseFieldset from './CorpseFieldset';
+import StatlineSections from './StatlineSections';
 import LoopFields from './LoopFields';
 import type { MovementChoices } from '@shared/walkChoices';
 import MobRuleList from './MobRuleList';
@@ -28,6 +31,21 @@ import GearSwitches from './GearSwitches';
 import PotionList from './PotionList';
 import RoomNameList from './RoomNameList';
 import SettingsNav, { type NavFieldset } from './SettingsNav';
+import {
+  AFK_FIELDSET,
+  HEALTH_FIELDSETS,
+  PARTY_FIELDSETS,
+  MOVEMENT_FIELDSETS,
+  LOOT_FIELDSETS,
+  HUNTING_FIELDSETS,
+  GEAR_FIELDSETS,
+  TRAINING_FIELDSETS,
+  QUESTS_FIELDSETS,
+  REMOTES_FIELDSETS,
+  ALERTS_FIELDSETS,
+  STATLINE_FIELDSETS,
+  REWRITES_FIELDSETS
+} from './sectionFieldsets';
 import SettingsSection from './SettingsSection';
 import { GAME_DOCKS, isGameDock } from '@shared/gameMap';
 import { asCombatZoom, COMBAT_ZOOMS, GAME_VIEW_OPACITY_FLOOR } from '@shared/gameViewConfig';
@@ -70,7 +88,7 @@ import {
   type EngagePolicy
 } from '@shared/config';
 import { int } from '@shared/values';
-import { RETREAT_STRATEGIES, PVP_ACTIONS, type RetreatStrategy } from '@shared/safety';
+import { RETREAT_STRATEGIES, type RetreatStrategy } from '@shared/safety';
 import type { GlobalDraft } from '@shared/drafts';
 import type { SpellOption } from '@shared/ipc';
 import type { Loop } from '@shared/loops';
@@ -171,12 +189,15 @@ const SECTIONS: Record<GlobalScope, readonly Section[]> = {
     'spells',
     'party',
     'movement',
+    'loot',
+    'hunting',
     'gear',
     'train',
     'quests',
-    'remotes',
     'talk',
+    'remotes',
     'alerts',
+    'statline',
     'rewrites'
   ]
 };
@@ -192,22 +213,25 @@ type Section =
   | 'spells'
   | 'party'
   | 'movement'
+  | 'loot'
+  | 'hunting'
   | 'gear'
   | 'train'
   | 'quests'
-  | 'remotes'
   | 'talk'
+  | 'remotes'
   | 'alerts'
+  | 'statline'
   | 'rewrites';
 
 /**
  * The fieldsets inside each section, as the rail's jump targets (todo 02).
  *
- * Its own table rather than the character screen's, because the two pages
- * genuinely differ: Global has no wrapper fieldset around the round spell, its
- * Combat fieldsets are not gated on the switch, and its three Alerts fieldsets
- * are in a different order. A shared table would have to be wrong for one of
- * them. See `SECTION_FIELDSETS` in `CharacterForm`.
+ * A section both pages draw alike points at its rows in `sectionFieldsets.ts`.
+ * The rest differ from the character page's table (`characterNav.ts`): Combat
+ * has no Attack or Attacks fieldset here, Spells no round spell or items that
+ * bless, Movement adds Room Names, Talk has no Other Players or Macros, and
+ * the lap floors under Hunting have no fieldset of their own.
  */
 const SECTION_FIELDSETS: Record<Section, readonly NavFieldset[]> = {
   appearance: [{ id: 'appearance-vitals', label: t('settings.client.appearance.vitalsLegend') }],
@@ -224,52 +248,25 @@ const SECTION_FIELDSETS: Record<Section, readonly NavFieldset[]> = {
     { id: 'combat-odds', label: t('settings.combat.oddsLegend') },
     { id: 'combat-mob-rules', label: t('settings.combat.mobRuleLegend') }
   ],
-  health: [
-    { id: 'health-recover', label: t('settings.health.recoverLegend') },
-    { id: 'health-potions', label: t('settings.health.potionRuleLegend') },
-    { id: 'health-retreat', label: t('settings.health.retreatLegend') },
-    { id: 'health-hangup', label: t('settings.health.hangUpLegend') },
-    { id: 'health-pvp', label: t('settings.health.pvpLegend') }
-  ],
+  health: HEALTH_FIELDSETS,
   spells: [
     { id: 'spells-drain', label: t('settings.spells.drainLegend') },
     { id: 'spells-heal', label: t('settings.spells.healLegend') },
     { id: 'spells-cures', label: t('settings.spells.cureLegend') },
     { id: 'spells-blessings', label: t('settings.spells.blessingsLegend') }
   ],
-  party: [
-    { id: 'party-follow', label: t('settings.party.legend') },
-    { id: 'party-healing', label: t('settings.party.healLegend') },
-    { id: 'party-remotes', label: t('settings.party.remotesLegend') }
-  ],
-  movement: [
-    { id: 'movement-doors', label: t('settings.movement.doorsLegend') },
-    { id: 'movement-stealth', label: t('settings.movement.stealthLegend') },
-    { id: 'movement-light', label: t('settings.movement.lightLegend') },
-    { id: 'movement-afflictions', label: t('settings.movement.afflictionsLegend') },
-    { id: 'movement-keep-out', label: t('settings.movement.keepOutLegend') },
-    { id: 'movement-routing', label: t('settings.movement.routingLegend') },
-    { id: 'movement-rooms', label: t('settings.rooms.legend') },
-    { id: 'movement-carry', label: t('settings.movement.carryLegend') },
-    { id: 'hunting', label: t('settings.hunting.legend') }
-  ],
-  train: [{ id: 'train', label: t('settings.train.legend') }],
-  gear: [
-    { id: 'gear', label: t('settings.gear.legend') },
-    { id: 'gear-better', label: t('settings.gear.betterLegend') },
-    { id: 'gear-offround', label: t('settings.gear.offRoundLegend') }
-  ],
-  quests: [{ id: 'quests', label: t('settings.quests.legend') }],
-  remotes: [{ id: 'remotes', label: t('settings.remotes.legend') }],
-  talk: [{ id: 'talk-aliases', label: t('settings.aliases.legend') }],
-  alerts: [
-    { id: 'alerts-rules', label: t('settings.alerts.ruleLegend') },
-    { id: 'alerts-afk', label: t('settings.afk.legend') }
-  ],
-  rewrites: [
-    { id: 'rewrites-statline', label: t('settings.statline.legend') },
-    { id: 'rewrites-asks', label: t('settings.asks.legend') }
-  ]
+  party: PARTY_FIELDSETS,
+  movement: [...MOVEMENT_FIELDSETS, { id: 'movement-rooms', label: t('settings.rooms.legend') }],
+  loot: LOOT_FIELDSETS,
+  hunting: HUNTING_FIELDSETS,
+  train: TRAINING_FIELDSETS,
+  gear: GEAR_FIELDSETS,
+  quests: QUESTS_FIELDSETS,
+  talk: [{ id: 'talk-aliases', label: t('settings.aliases.legend') }, AFK_FIELDSET],
+  remotes: REMOTES_FIELDSETS,
+  alerts: ALERTS_FIELDSETS,
+  statline: STATLINE_FIELDSETS,
+  rewrites: REWRITES_FIELDSETS
 };
 
 const CARDS_SIDE_LABEL: Record<CardsSide, string> = {
@@ -288,12 +285,15 @@ const SECTION_LABEL: Record<Section, string> = {
   spells: t('settings.tabs.spells'),
   party: t('settings.tabs.party'),
   movement: t('settings.tabs.movement'),
+  loot: t('settings.tabs.loot'),
+  hunting: t('settings.tabs.hunting'),
   gear: t('settings.tabs.gear'),
   train: t('settings.tabs.train'),
   quests: t('settings.tabs.quests'),
-  remotes: t('settings.tabs.remotes'),
   talk: t('settings.tabs.talk'),
+  remotes: t('settings.tabs.remotes'),
   alerts: t('settings.tabs.alerts'),
+  statline: t('settings.tabs.statline'),
   rewrites: t('settings.tabs.rewrites')
 };
 
@@ -1176,43 +1176,6 @@ export default function GlobalSettings({
               />
             </fieldset>
 
-            {/*
-            The player's own *use this when that* list, on this page too
-            (todo 00). It was the character page's alone, which made it the one
-            overlay-able list a new character could never be given a starting
-            point for — the two named slots that used to stand here are gone,
-            and this says everything they said.
-
-            No `serving` suggestions: the realm's item list is a session's
-            answer about a character's realm, and this page is every realm.
-          */}
-            <fieldset className="settings-menus" data-fieldset="health-potions">
-              <legend>{t('settings.health.potionRuleLegend')}</legend>
-              <p className="settings-note">{t('settings.health.potionRuleNote')}</p>
-              <PotionList
-                setting="automation.health.potions"
-                namePrefix="global-potion"
-                onChange={(potions) =>
-                  automation({ health: { ...draft.automation.health, potions } })
-                }
-                potions={draft.automation.health.potions}
-                serving={{}}
-              />
-              {/* The realm's own half of the same list. No rows drawn beside
-                  it here: which wards exist is a property of a realm, and this
-                  page is every realm. */}
-              <CheckField
-                checked={draft.automation.health.useWards}
-                hint={t('settings.health.useWardsHint')}
-                label={t('settings.health.useWards')}
-                name="global-use-wards"
-                setting="automation.health.useWards"
-                onChange={(value) =>
-                  automation({ health: { ...draft.automation.health, useWards: value } })
-                }
-              />
-            </fieldset>
-
             <fieldset className="settings-menus" data-fieldset="health-retreat">
               <legend>{t('settings.health.retreatLegend')}</legend>
               <p className="settings-note">{t('settings.health.retreatHint')}</p>
@@ -1402,33 +1365,46 @@ export default function GlobalSettings({
               />
             </fieldset>
 
-            <fieldset className="settings-menus" data-fieldset="health-pvp">
-              <legend>{t('settings.health.pvpLegend')}</legend>
-              <CheckField
-                checked={draft.automation.pvp.notifyGang}
-                hint={t('settings.health.pvpNotifyHint')}
-                label={t('settings.health.pvpNotifyLabel')}
-                name="global-pvp-notify"
-                setting="automation.safety.pvp.notifyGang"
-                onChange={(value) =>
-                  automation({ pvp: { ...draft.automation.pvp, notifyGang: value } })
+            <PvpFieldset
+              namePrefix="global-"
+              onChange={(pvp) => automation({ pvp })}
+              value={draft.automation.pvp}
+            />
+
+            {/*
+            The player's own *use this when that* list, on this page too
+            (todo 00). It was the character page's alone, which made it the one
+            overlay-able list a new character could never be given a starting
+            point for — the two named slots that used to stand here are gone,
+            and this says everything they said.
+
+            No `serving` suggestions: the realm's item list is a session's
+            answer about a character's realm, and this page is every realm.
+          */}
+            <fieldset className="settings-menus" data-fieldset="health-potions">
+              <legend>{t('settings.health.potionRuleLegend')}</legend>
+              <p className="settings-note">{t('settings.health.potionRuleNote')}</p>
+              <PotionList
+                setting="automation.health.potions"
+                namePrefix="global-potion"
+                onChange={(potions) =>
+                  automation({ health: { ...draft.automation.health, potions } })
                 }
+                potions={draft.automation.health.potions}
+                serving={{}}
               />
-              <SelectField
-                hint={t('settings.health.pvpActionHint')}
-                label={t('settings.health.pvpActionLabel')}
-                name="global-pvp-action"
-                setting="automation.safety.pvp.action"
+              {/* The realm's own half of the same list. No rows drawn beside
+                  it here: which wards exist is a property of a realm, and this
+                  page is every realm. */}
+              <CheckField
+                checked={draft.automation.health.useWards}
+                hint={t('settings.health.useWardsHint')}
+                label={t('settings.health.useWards')}
+                name="global-use-wards"
+                setting="automation.health.useWards"
                 onChange={(value) =>
-                  automation({
-                    pvp: {
-                      ...draft.automation.pvp,
-                      action: PVP_ACTIONS.find((action) => action === value) ?? 'none'
-                    }
-                  })
+                  automation({ health: { ...draft.automation.health, useWards: value } })
                 }
-                options={PVP_ACTIONS.map((action) => ({ value: action, label: action }))}
-                value={draft.automation.pvp.action}
               />
             </fieldset>
           </SettingsSection>
@@ -1647,6 +1623,11 @@ export default function GlobalSettings({
               onChoice={moveChoice}
               value={draft.automation.movement}
             />
+            <SearchFieldset
+              idPrefix="global-"
+              onChange={(search) => automation({ search })}
+              search={draft.automation.search}
+            />
 
             <fieldset className="settings-menus" data-fieldset="movement-stealth">
               <legend>{t('settings.movement.stealthLegend')}</legend>
@@ -1695,8 +1676,12 @@ export default function GlobalSettings({
 
             <RoutingFieldset
               choices={draft.automation.movement}
+              collectKeys={draft.automation.movement.collectKeys}
               namePrefix="global-"
               onChoice={moveChoice}
+              onCollectKeys={(collectKeys) =>
+                automation({ movement: { ...draft.automation.movement, collectKeys } })
+              }
             />
 
             <fieldset className="settings-menus" data-fieldset="movement-rooms">
@@ -1709,111 +1694,6 @@ export default function GlobalSettings({
               />
             </fieldset>
 
-            <fieldset className="settings-menus" data-fieldset="movement-carry">
-              <legend>{t('settings.movement.carryLegend')}</legend>
-              <CheckField
-                checked={draft.automation.movement.recoverGear}
-                hint={t('settings.movement.recoverGearHint')}
-                label={t('settings.movement.recoverGear')}
-                name="global-recover-gear"
-                setting="automation.movement.recoverGear"
-                onChange={(value) =>
-                  automation({ movement: { ...draft.automation.movement, recoverGear: value } })
-                }
-              />
-              <CheckField
-                checked={draft.automation.movement.reequipOnRecover}
-                hint={t('settings.movement.reequipOnRecoverHint')}
-                label={t('settings.movement.reequipOnRecover')}
-                name="global-reequip-on-recover"
-                setting="automation.movement.reequipOnRecover"
-                onChange={(value) =>
-                  automation({
-                    movement: { ...draft.automation.movement, reequipOnRecover: value }
-                  })
-                }
-              />
-              <NumberField
-                hint={t('settings.movement.gearLockHoursHint')}
-                label={t('settings.movement.gearLockHoursLabel')}
-                name="global-gear-lock-hours"
-                setting="automation.movement.gearLockHours"
-                onChange={(value) =>
-                  automation({
-                    movement: {
-                      ...draft.automation.movement,
-                      gearLockHours: Number.parseInt(value, 10) || 0
-                    }
-                  })
-                }
-                value={String(draft.automation.movement.gearLockHours)}
-              />
-              <CheckField
-                checked={draft.automation.movement.collectKeys}
-                hint={t('settings.movement.collectKeysHint')}
-                label={t('settings.movement.collectKeys')}
-                name="global-collect-keys"
-                setting="automation.movement.collectKeys"
-                onChange={(value) =>
-                  automation({ movement: { ...draft.automation.movement, collectKeys: value } })
-                }
-              />
-            </fieldset>
-
-            <CarrySections blocks={draft.automation} idPrefix="global-" onChange={automation} />
-
-            <LoopSection
-              catalogue={catalogue}
-              loops={draft.loops}
-              note={t('settings.global.movement.loopsNote')}
-              onDonePicking={onDonePicking}
-              onOpenPicker={onOpenPicker}
-              onToggle={onToggleLoop}
-              picking={picking}
-            />
-
-            {/*
-              Where a character should be at all (todo 05). Beside the loops
-              and the floor below, because the three answer one question: where
-              this character spends its night, and what it takes to be worth
-              staying.
-            */}
-            <HuntingFieldset
-              choices={draft.automation.hunting}
-              onChoices={(choices) =>
-                automation({ hunting: { ...draft.automation.hunting, ...choices } })
-              }
-              cash={
-                draft.automation.hunting.cashPerHour > 0
-                  ? String(draft.automation.hunting.cashPerHour)
-                  : ''
-              }
-              enabled={draft.automation.hunting.enabled}
-              namePrefix="global-"
-              onChange={(change) =>
-                automation({
-                  hunting: {
-                    ...draft.automation.hunting,
-                    ...(change.enabled !== undefined && { enabled: change.enabled }),
-                    ...(change.radius !== undefined && {
-                      radius: Math.max(0, Number.parseInt(change.radius, 10) || 0)
-                    }),
-                    ...(change.cash !== undefined && {
-                      cashPerHour: Math.max(0, Number.parseInt(change.cash, 10) || 0)
-                    })
-                  }
-                })
-              }
-              radius={
-                draft.automation.hunting.radius > 0 ? String(draft.automation.hunting.radius) : ''
-              }
-            />
-
-            {/*
-            Not behind Advanced: a floor that stops the lap is a decision about
-            the character's night, not a number with a right answer already.
-          */}
-            <LoopFields onChange={(walk) => automation({ walk })} walk={draft.automation.walk} />
             <Advanced label={t('settings.global.movement.advancedWalking')}>
               <div className="settings-inline">
                 <NumberField
@@ -1909,37 +1789,96 @@ export default function GlobalSettings({
           </SettingsSection>
         )}
 
-        {shows('train') && (
-          <SettingsSection {...sectionOf('train')}>
-            <fieldset className="settings-menus" data-fieldset="train">
-              <legend>{t('settings.train.legend')}</legend>
-              <p className="settings-warn">{t('settings.train.warning')}</p>
-              <TrainStatFields
-                horizon={draft.automation.train.statHorizon}
-                name="global-train"
-                onHorizon={(value) => {
-                  const { statHorizon } = DEFAULT_CONFIG.automation.train;
-                  const horizon = int(value, statHorizon, ...TRAIN_RANGES.statHorizon);
-                  automation({ train: { ...draft.automation.train, statHorizon: horizon } });
-                }}
-                onPick={(pick) => automation({ train: { ...draft.automation.train, pick } })}
-                onStats={(stats) => automation({ train: { ...draft.automation.train, stats } })}
-                onWanted={(attribute, value) =>
+        {shows('loot') && (
+          <SettingsSection {...sectionOf('loot')}>
+            <CarrySections blocks={draft.automation} idPrefix="global-" onChange={automation} />
+            <CorpseFieldset>
+              <CheckField
+                checked={draft.automation.movement.recoverGear}
+                hint={t('settings.movement.recoverGearHint')}
+                label={t('settings.movement.recoverGear')}
+                name="global-recover-gear"
+                setting="automation.movement.recoverGear"
+                onChange={(value) =>
+                  automation({ movement: { ...draft.automation.movement, recoverGear: value } })
+                }
+              />
+              <CheckField
+                checked={draft.automation.movement.reequipOnRecover}
+                hint={t('settings.movement.reequipOnRecoverHint')}
+                label={t('settings.movement.reequipOnRecover')}
+                name="global-reequip-on-recover"
+                setting="automation.movement.reequipOnRecover"
+                onChange={(value) =>
                   automation({
-                    train: {
-                      ...draft.automation.train,
-                      wanted: {
-                        ...draft.automation.train.wanted,
-                        [attribute]: Number.parseInt(value, 10) || 0
-                      }
+                    movement: { ...draft.automation.movement, reequipOnRecover: value }
+                  })
+                }
+              />
+              <NumberField
+                hint={t('settings.movement.gearLockHoursHint')}
+                label={t('settings.movement.gearLockHoursLabel')}
+                name="global-gear-lock-hours"
+                setting="automation.movement.gearLockHours"
+                onChange={(value) =>
+                  automation({
+                    movement: {
+                      ...draft.automation.movement,
+                      gearLockHours: Number.parseInt(value, 10) || 0
                     }
                   })
                 }
-                pick={draft.automation.train.pick}
-                stats={draft.automation.train.stats}
-                wanted={draft.automation.train.wanted}
+                value={String(draft.automation.movement.gearLockHours)}
               />
-            </fieldset>
+            </CorpseFieldset>
+          </SettingsSection>
+        )}
+
+        {shows('hunting') && (
+          <SettingsSection {...sectionOf('hunting')}>
+            {/* Where a character spends its night (todo 05), its loops, and what stops a lap. */}
+            <HuntingFieldset
+              choices={draft.automation.hunting}
+              onChoices={(choices) =>
+                automation({ hunting: { ...draft.automation.hunting, ...choices } })
+              }
+              cash={
+                draft.automation.hunting.cashPerHour > 0
+                  ? String(draft.automation.hunting.cashPerHour)
+                  : ''
+              }
+              enabled={draft.automation.hunting.enabled}
+              namePrefix="global-"
+              onChange={(change) =>
+                automation({
+                  hunting: {
+                    ...draft.automation.hunting,
+                    ...(change.enabled !== undefined && { enabled: change.enabled }),
+                    ...(change.radius !== undefined && {
+                      radius: Math.max(0, Number.parseInt(change.radius, 10) || 0)
+                    }),
+                    ...(change.cash !== undefined && {
+                      cashPerHour: Math.max(0, Number.parseInt(change.cash, 10) || 0)
+                    })
+                  }
+                })
+              }
+              radius={
+                draft.automation.hunting.radius > 0 ? String(draft.automation.hunting.radius) : ''
+              }
+            />
+
+            <LoopSection
+              catalogue={catalogue}
+              loops={draft.loops}
+              note={t('settings.global.movement.loopsNote')}
+              onDonePicking={onDonePicking}
+              onOpenPicker={onOpenPicker}
+              onToggle={onToggleLoop}
+              picking={picking}
+            />
+            {/* Not behind Advanced: a floor that stops the lap is a decision about the night. */}
+            <LoopFields onChange={(walk) => automation({ walk })} walk={draft.automation.walk} />
           </SettingsSection>
         )}
 
@@ -2001,6 +1940,40 @@ export default function GlobalSettings({
           </SettingsSection>
         )}
 
+        {shows('train') && (
+          <SettingsSection {...sectionOf('train')}>
+            <fieldset className="settings-menus" data-fieldset="train">
+              <legend>{t('settings.train.legend')}</legend>
+              <p className="settings-warn">{t('settings.train.warning')}</p>
+              <TrainStatFields
+                horizon={draft.automation.train.statHorizon}
+                name="global-train"
+                onHorizon={(value) => {
+                  const { statHorizon } = DEFAULT_CONFIG.automation.train;
+                  const horizon = int(value, statHorizon, ...TRAIN_RANGES.statHorizon);
+                  automation({ train: { ...draft.automation.train, statHorizon: horizon } });
+                }}
+                onPick={(pick) => automation({ train: { ...draft.automation.train, pick } })}
+                onStats={(stats) => automation({ train: { ...draft.automation.train, stats } })}
+                onWanted={(attribute, value) =>
+                  automation({
+                    train: {
+                      ...draft.automation.train,
+                      wanted: {
+                        ...draft.automation.train.wanted,
+                        [attribute]: Number.parseInt(value, 10) || 0
+                      }
+                    }
+                  })
+                }
+                pick={draft.automation.train.pick}
+                stats={draft.automation.train.stats}
+                wanted={draft.automation.train.wanted}
+              />
+            </fieldset>
+          </SettingsSection>
+        )}
+
         {shows('quests') && (
           <SettingsSection {...sectionOf('quests')}>
             <QuestsFieldset
@@ -2015,6 +1988,34 @@ export default function GlobalSettings({
                 automation({ quests: { ...draft.automation.quests, rollTries: tries } });
               }}
               rollTries={draft.automation.quests.rollTries}
+            />
+          </SettingsSection>
+        )}
+
+        {shows('talk') && (
+          <SettingsSection {...sectionOf('talk')}>
+            <AliasFields
+              aliases={draft.automation.aliases}
+              looping={looping}
+              onChange={(aliases) => automation({ aliases })}
+            />
+            <AfkFieldset
+              after={String(draft.automation.afk.afterMinutes)}
+              enabled={draft.automation.afk.enabled}
+              namePrefix="global-"
+              onAfter={(value) =>
+                automation({
+                  afk: {
+                    ...draft.automation.afk,
+                    afterMinutes: Math.max(1, Number.parseInt(value, 10) || 5)
+                  }
+                })
+              }
+              onEnabled={(value) =>
+                automation({ afk: { ...draft.automation.afk, enabled: value } })
+              }
+              onReply={(value) => automation({ afk: { ...draft.automation.afk, reply: value } })}
+              reply={draft.automation.afk.reply}
             />
           </SettingsSection>
         )}
@@ -2085,45 +2086,6 @@ export default function GlobalSettings({
           </SettingsSection>
         )}
 
-        {shows('rewrites') && (
-          <SettingsSection {...sectionOf('rewrites')}>
-            <fieldset className="settings-menus" data-fieldset="rewrites-statline">
-              <legend>{t('settings.statline.legend')}</legend>
-              <CheckField
-                checked={draft.automation.statline.control}
-                hint={t('settings.statline.controlHint')}
-                label={t('settings.statline.controlLabel')}
-                name="global-statline-control"
-                setting="automation.statline.control"
-                onChange={(value) => automation({ statline: { control: value } })}
-              />
-              <p className="settings-note">{t('settings.statline.templateNote')}</p>
-            </fieldset>
-            <AsksFieldset
-              asks={draft.automation.asks}
-              namePrefix="global-"
-              onChange={(asks) => automation({ asks })}
-            />
-            <RewritesDesigner
-              figures={null}
-              idPrefix="global-rewrites"
-              onChange={(next) => patch('ui', { rewrites: next })}
-              palette={palette}
-              value={draft.ui.rewrites}
-            />
-          </SettingsSection>
-        )}
-
-        {shows('talk') && (
-          <SettingsSection {...sectionOf('talk')}>
-            <AliasFields
-              aliases={draft.automation.aliases}
-              looping={looping}
-              onChange={(aliases) => automation({ aliases })}
-            />
-          </SettingsSection>
-        )}
-
         {shows('alerts') && (
           <SettingsSection {...sectionOf('alerts')}>
             {/*
@@ -2142,23 +2104,29 @@ export default function GlobalSettings({
                 rules={draft.ui.alerts.rules}
               />
             </fieldset>
-            <AfkFieldset
-              after={String(draft.automation.afk.afterMinutes)}
-              enabled={draft.automation.afk.enabled}
+          </SettingsSection>
+        )}
+
+        {shows('statline') && (
+          <SettingsSection {...sectionOf('statline')}>
+            <StatlineSections
+              asks={draft.automation.asks}
+              control={draft.automation.statline.control}
               namePrefix="global-"
-              onAfter={(value) =>
-                automation({
-                  afk: {
-                    ...draft.automation.afk,
-                    afterMinutes: Math.max(1, Number.parseInt(value, 10) || 5)
-                  }
-                })
-              }
-              onEnabled={(value) =>
-                automation({ afk: { ...draft.automation.afk, enabled: value } })
-              }
-              onReply={(value) => automation({ afk: { ...draft.automation.afk, reply: value } })}
-              reply={draft.automation.afk.reply}
+              onAsks={(asks) => automation({ asks })}
+              onControl={(control) => automation({ statline: { control } })}
+            />
+          </SettingsSection>
+        )}
+
+        {shows('rewrites') && (
+          <SettingsSection {...sectionOf('rewrites')}>
+            <RewritesDesigner
+              figures={null}
+              idPrefix="global-rewrites"
+              onChange={(next) => patch('ui', { rewrites: next })}
+              palette={palette}
+              value={draft.ui.rewrites}
             />
           </SettingsSection>
         )}

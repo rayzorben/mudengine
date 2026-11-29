@@ -61,7 +61,7 @@ export default function SupplyRows({ supplies, idPrefix, onChange }: SupplyRowsP
     setItems(items.map((row, at) => (at === index ? { ...row, ...change } : row)));
 
   return (
-    <fieldset className="settings-menus">
+    <fieldset className="settings-menus" data-fieldset="loot-supplies">
       <legend>{t('settings.movement.suppliesLegend')}</legend>
       <CheckField
         checked={supplies.enabled}

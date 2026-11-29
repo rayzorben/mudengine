@@ -114,7 +114,7 @@ export default function AsksFieldset({
   namePrefix
 }: AsksFieldsetProps): React.JSX.Element {
   return (
-    <fieldset className="settings-menus" data-fieldset="rewrites-asks">
+    <fieldset className="settings-menus" data-fieldset="statline-asks">
       <legend>{t('settings.asks.legend')}</legend>
       <p className="settings-warn">{t('settings.asks.warning')}</p>
       <ChoiceFields
