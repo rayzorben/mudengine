@@ -1807,6 +1807,11 @@ tuning:
     # cells it lacks. Each placement is one region.
     mapPlacementsKept: 8
 
+    # The rooms nearest the centre a kept placement must draw where a placement
+    # from the centre would, or the centre is placed again. Placed from map 2,
+    # Silvermere's Main Road broke a row up three rooms east of the gates.
+    mapNearRooms: 150
+
     # How the Map card's route preview gathers stretches onto one page: up to
     # `routePageStretches` of them, while they walk `routePageSteps` flat
     # steps or fewer between them. A way down five times, or a few rooms

@@ -40,6 +40,11 @@ const limits = () => ({ frames: 4, windows: 8 });
 /** A lair rated by its room number, so two characters can disagree. */
 const rated: LairLevel = (room) => (room.room % 10 === 0 ? 'deadly' : 'safe');
 
+/** Whole placements made, leaving out the nearest rooms a kept one is checked against. */
+function wholePlacements(place: { mock: { calls: ReadonlyArray<readonly unknown[]> } }): number {
+  return place.mock.calls.filter((call) => call[2] === undefined).length;
+}
+
 /** Main's answer to `ask` round `centre`, as the handler gives it. */
 function answer(
   placements: MapPlacements,
@@ -64,14 +69,48 @@ describe('the placements the maps are drawn on', () => {
     const placements = new MapPlacements(place);
     const first = placements.of(graph, '1/1');
     const moved = placements.of(graph, '1/2');
-    expect(place).toHaveBeenCalledTimes(1);
+    expect(wholePlacements(place)).toBe(1);
     expect(moved).toMatchObject({ frame: first?.frame, centre: '1/2', at: { gx: 1, gy: 0 } });
 
     // The positive control: a room no kept placement holds is placed afresh.
     const away = placements.of(graph, '2/1');
-    expect(place).toHaveBeenCalledTimes(2);
+    expect(wholePlacements(place)).toBe(2);
     expect(away?.frame).not.toBe(first?.frame);
     expect(away?.at).toEqual({ gx: 0, gy: 0 });
+  });
+
+  it('places again where the kept placement draws the rooms beside the centre apart', () => {
+    /*
+     * A road 1/1, 1/2, 1/3 running east, and from 1/10 a lane north of it
+     * that also comes out at 1/3. Placed from 1/10 the lane reaches 1/3
+     * first, a row above the road: Silvermere's Main Road placed from map 2.
+     */
+    const graph = worldOf([
+      { m: 1, r: 10, n: 'Far', x: { n: { m: 1, r: 11 }, e: { m: 1, r: 1 } } },
+      { m: 1, r: 11, n: 'Lane', x: { s: { m: 1, r: 10 }, e: { m: 1, r: 12 } } },
+      { m: 1, r: 12, n: 'Lane', x: { w: { m: 1, r: 11 }, e: { m: 1, r: 3 } } },
+      { m: 1, r: 1, n: 'Road', x: { w: { m: 1, r: 10 }, e: { m: 1, r: 2 } } },
+      { m: 1, r: 2, n: 'Road', x: { w: { m: 1, r: 1 }, e: { m: 1, r: 3 } } },
+      { m: 1, r: 3, n: 'Road', x: { w: { m: 1, r: 2 } } }
+    ]);
+    const place = vi.fn(placeFlat);
+    const placements = new MapPlacements(place);
+    const far = placements.of(graph, '1/10');
+    const cellOf = (placed: typeof far, id: string) => {
+      const found = placed?.placement.rooms.find(({ room }) => `${room.map}/${room.room}` === id);
+      return found && placed ? { gx: found.gx - placed.at.gx, gy: found.gy - placed.at.gy } : null;
+    };
+    expect(cellOf(far, '1/3')).toEqual({ gx: 2, gy: -1 });
+
+    // The positive control: the lane is drawn alike from either placement, so it is kept.
+    const lane = placements.of(graph, '1/11');
+    expect(lane?.frame).toBe(far?.frame);
+    expect(wholePlacements(place)).toBe(1);
+
+    const road = placements.of(graph, '1/2');
+    expect(wholePlacements(place)).toBe(2);
+    expect(road?.frame).not.toBe(far?.frame);
+    expect(cellOf(road, '1/3')).toEqual({ gx: 1, gy: 0 });
   });
 
   it('places a world loaded afresh again', () => {
@@ -80,7 +119,7 @@ describe('the placements the maps are drawn on', () => {
     const placements = new MapPlacements(place);
     const first = placements.of(worldOf(rooms), '1/1');
     const again = placements.of(worldOf(rooms), '1/1');
-    expect(place).toHaveBeenCalledTimes(2);
+    expect(wholePlacements(place)).toBe(2);
     expect(again?.frame).not.toBe(first?.frame);
   });
 });

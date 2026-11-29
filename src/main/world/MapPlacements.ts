@@ -2,8 +2,9 @@
  * The flat placements the maps were drawn on, kept per realm world (todo
  * 130, todo 20261102-1008-02). A centre that is one of a kept placement's
  * rooms is answered on that placement, at its own position, so a step, a
- * pan or a zoom inside it places nothing again and moves no cell; only a
- * centre outside every kept placement is placed afresh. Each placement is
+ * pan or a zoom inside it places nothing again and moves no cell, as long as
+ * it draws the rooms nearest the centre where a placement from the centre
+ * would; otherwise the centre is placed afresh. Each placement is
  * numbered (`frame`) so a tab can say which one the cells it holds are in.
  * A world loaded afresh is a new key, so its old placements go with it.
  */
@@ -40,13 +41,20 @@ export class MapPlacements {
 
   /**
    * The placement `centre` is drawn on in `graph`: the tab's `prefer` when
-   * it holds the centre, else the latest kept one that does, else a new one.
-   * Null for a room the realm lacks.
+   * it holds the centre, else the latest kept one that does, else a new one;
+   * a kept one only while it draws the `world.mapNearRooms` rooms nearest
+   * the centre as a placement from the centre does. Null for a room the
+   * realm lacks.
    */
   of(graph: PlaneGraph, centre: RoomId, prefer: number | null = null): PlacedMap | null {
     const list = this.kept.get(graph) ?? [];
     const holding = list.filter((kept) => kept.where.has(centre));
-    const found = holding.find((kept) => kept.frame === prefer) ?? holding.at(-1);
+    const candidates = [
+      ...holding.filter((kept) => kept.frame === prefer),
+      ...holding.filter((kept) => kept.frame !== prefer).reverse()
+    ];
+    const near = candidates.length === 0 ? null : this.place(graph, centre, nearRooms());
+    const found = near === null ? undefined : candidates.find((kept) => drawsAlike(kept, near));
     if (found !== undefined) {
       // Most recently used last, so the limit drops the one unused longest.
       this.kept.set(graph, [...list.filter((kept) => kept !== found), found]);
@@ -63,6 +71,28 @@ export class MapPlacements {
     this.kept.set(graph, [...list, made].slice(-Math.max(1, tuning().world.mapPlacementsKept)));
     return placedAt(made, centre);
   }
+}
+
+/** No more than a placement holds, or no kept one could ever draw them all. */
+function nearRooms(): number {
+  const { mapNearRooms, mapCells } = tuning().world;
+  return Math.max(1, Math.min(mapNearRooms, mapCells));
+}
+
+/*
+ * A kept placement is reused only where it draws the rooms nearest the centre
+ * where a placement from the centre would. A realm is not flat: placed from
+ * far away (Silvermere's Main Road from map 2), the two halves of a street can
+ * be reached by different ways and land a row apart, and walking there on the
+ * kept placement drew the road broken beside the character.
+ */
+function drawsAlike(kept: Kept, near: FlatPlacement): boolean {
+  const at = kept.where.get(near.centre);
+  if (at === undefined) return false;
+  return near.rooms.every(({ room, gx, gy }) => {
+    const there = kept.where.get(roomId(room.map, room.room));
+    return there !== undefined && there.gx === at.gx + gx && there.gy === at.gy + gy;
+  });
 }
 
 /** The centre is the first room placed, so a fresh placement has it at the origin. */
