@@ -1,0 +1,2 @@
+map,room,name,column,was,now,evidence
+12,2231,"Crumbling Temple, Dais",E,"Action#2 [on the E exit of room 12/2227]: push onyx, move onyx","Action#2 [on the W exit of room 12/2227]: push pearl, move pearl","pmud-20260931.mdb has west lever 2 of 6 missing and east lever 2 twice (E and D); MegaMUD's SDTDCTNS.mp pushes ruby, pearl, emerald, topaz, sapphire, amethyst and walks west from 12/2227 (2026-11-28)"

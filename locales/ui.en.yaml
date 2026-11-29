@@ -1137,6 +1137,9 @@ notices:
     blankRoomNames:
       readError: 'could not read the room name table {file}: {message}; rooms the database leaves
         unnamed stay unnamed'
+    roomCorrections:
+      readError: 'could not read the room correction table {file}: {message}; rooms are read as the
+        database has them'
     themePack:
       readError: 'could not read the world map theme {file}: {message}; each room takes the look its
         name suggests'

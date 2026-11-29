@@ -10,6 +10,7 @@ import { buildRealm, REALM_FORMAT } from './buildRealm';
 import { archiveWorldOf, databasePath, shippedArchives, shippedWorldPath } from './bundledArchive';
 import { loadBlankRoomNames } from './blankRoomNames';
 import { loadProtectedRooms } from './protectedRooms';
+import { correctedSource, loadRoomCorrections } from './roomCorrections';
 import { openRealm } from './RealmSource';
 import { tuning } from '../app/tuning';
 import { REALM_FAMILY_LABEL } from '../../shared/realm';
@@ -352,7 +353,10 @@ export class RealmLibrary {
     this.options.notify?.(t('notices.world.converting', { file: path.basename(file) }));
     const started = Date.now();
     try {
-      const source = openRealm(file);
+      const source = correctedSource(
+        openRealm(file),
+        loadRoomCorrections(this.options.shippedDir, (message) => this.options.notify?.(message))
+      );
       const built = buildRealm(
         source,
         new Date().toISOString().slice(0, 10),
