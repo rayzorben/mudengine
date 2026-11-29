@@ -1562,6 +1562,16 @@ export function promptExpUnchecked(statline: StatusLineFacts): boolean {
 }
 
 /**
+ * The character's experience, or null while it rests on a prompt nothing has
+ * checked. What a rate or a difference is measured from: Soul's first prompt
+ * back in the realm was 4,400,000 under `exp` (themajorbbs, 2026-11-28), and
+ * a loop measured from it read 6.7M an hour against the 400k it made.
+ */
+export function checkedExp(state: CharacterState): number | null {
+  return promptExpUnchecked(state.statline) ? null : state.progress.exp;
+}
+
+/**
  * What the realm says a race's attributes run between: floor at creation,
  * ceiling at full training.
  *

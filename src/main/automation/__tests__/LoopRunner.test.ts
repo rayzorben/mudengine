@@ -4,7 +4,7 @@ import { t } from '../../app/i18n';
 beforeEach(() => vi.useFakeTimers());
 afterEach(() => vi.useRealTimers());
 
-import { LoopRunner, type LoopPlanner } from '../LoopRunner';
+import { LoopRunner, type LoopPlanner, type LoopProgress } from '../LoopRunner';
 import { EMPTY_CHARACTER, type CharacterState } from '../../../shared/character';
 import { DEFAULT_CONFIG } from '../../../shared/config';
 import { DEFAULT_INTERNAL } from '../../../shared/internal';
@@ -2175,6 +2175,42 @@ describe('the experience floor', () => {
     clock += GRACE * 2;
     runner.onCharacter(state());
     expect(runner.progress.status).toBe('running');
+  });
+
+  /* Soul, themajorbbs, 2026-11-28: the first prompt back in the realm said
+     Exp=40,979,316 and `exp` a line later 45,379,316, a quest reward the
+     prompt never counts. Measured from the prompt, the card read 6.7M an hour. */
+  it('measures from the first checked figure, never a prompt `exp` has not checked', () => {
+    let clock = 1_000_000;
+    const published: LoopProgress[] = [];
+    const runner = new LoopRunner(
+      planner().planner,
+      { progress: (progress) => void published.push(progress) },
+      () => clock
+    );
+    const read = (exp: number, expBehind: number | null) =>
+      state({
+        progress: { ...EMPTY_CHARACTER.progress, exp },
+        statline: { ...EMPTY_CHARACTER.statline, exp: exp - (expBehind ?? 0), expBehind }
+      });
+    runner.start(loop, read(45_000_000, 4_400_000));
+    runner.noteOffline();
+    runner.noteOnline();
+    runner.onCharacter(read(40_979_316, null));
+    // The card is told the old anchor is gone, not left measuring from it.
+    expect(published.at(-1)?.rateFrom).toBeNull();
+    runner.onCharacter(read(45_379_316, 4_400_000));
+    expect(published.at(-1)?.rateFrom).toEqual({ at: clock, exp: 45_379_316 });
+
+    const fresh = new LoopRunner(planner().planner, {}, () => clock);
+    fresh.start(loop, read(40_979_316, null));
+    expect(fresh.progress).toMatchObject({ expAtStart: null, rateFrom: null });
+    clock += 1_000;
+    fresh.onCharacter(read(45_379_316, 4_400_000));
+    expect(fresh.progress).toMatchObject({
+      expAtStart: 45_379_316,
+      rateFrom: { at: clock, exp: 45_379_316 }
+    });
   });
 });
 

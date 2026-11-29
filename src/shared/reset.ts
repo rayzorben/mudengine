@@ -17,7 +17,7 @@
  *
  * Dependency-free like the rest of `shared/`: main compares, the renderer draws.
  */
-import { promptExpUnchecked, type CharacterState } from './character';
+import { checkedExp, type CharacterState } from './character';
 
 /** What was noticed. One per signal, so the prompt can say all of them. */
 export const RESET_SIGNALS = ['race', 'class', 'level', 'experience'] as const;
@@ -49,7 +49,7 @@ export function identityOf(state: CharacterState, at: number): CharacterIdentity
     level: state.progress.level,
     // A prompt's `Exp=` that `exp` or the sheet has not checked is unknown:
     // it can be a quest reward short of the character's (`StatusLineFacts`).
-    exp: promptExpUnchecked(state.statline) ? null : state.progress.exp,
+    exp: checkedExp(state),
     at
   };
   const said =

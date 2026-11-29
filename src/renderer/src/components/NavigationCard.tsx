@@ -3,7 +3,7 @@ import { memo, useEffect, useMemo, useState, type CSSProperties } from 'react';
 import BentoCard, { type CardAction, type CardChrome, type CardTab } from './BentoCard';
 import { keepFocus } from '../lib/focus';
 import { t } from '../lib/i18n';
-import type { CharacterState } from '@shared/character';
+import { checkedExp, type CharacterState } from '@shared/character';
 import { expRateSince, loopIsResting, type LoopProgress } from '@shared/loops';
 import { expectedFromWords } from '@shared/hunting';
 import type { RoundTiming } from '@shared/roundTiming';
@@ -192,13 +192,12 @@ function NavigationCard({
    * character won fighting by hand afterwards is not experience the lap made.
    */
   const ranFor = loop.startedAt !== null && running ? now - loop.startedAt : null;
-  const made =
-    loop.expAtStart !== null && character.progress.exp !== null && running
-      ? character.progress.exp - loop.expAtStart
-      : null;
+  // Both against the checked figure, as the anchors are (`checkedExp`).
+  const exp = checkedExp(character);
+  const made = loop.expAtStart !== null && exp !== null && running ? exp - loop.expAtStart : null;
   // What the run pays an hour, beside what the hunt expected of it (todo 127).
   const measured = running
-    ? (expRateSince(loop.rateFrom, character.progress.exp, now, loop.rateGraceMs)?.perHour ?? null)
+    ? (expRateSince(loop.rateFrom, exp, now, loop.rateGraceMs)?.perHour ?? null)
     : null;
 
   /*

@@ -23,7 +23,12 @@ import {
 
 export { NO_LOOP, type LoopProgress, type LoopStatus };
 import { isSaidBy, t } from '../app/i18n';
-import { fightIsRunning, monstersHere, type CharacterState } from '../../shared/character';
+import {
+  checkedExp,
+  fightIsRunning,
+  monstersHere,
+  type CharacterState
+} from '../../shared/character';
 import {
   DEFAULT_CONFIG,
   stillFor,
@@ -290,7 +295,11 @@ export class LoopRunner implements SessionModule {
    * rate needs has never been read.
    */
   private rateSince: { at: number; exp: number } | null = null;
-  /** Set by `noteOnline`, which has no state to anchor on; the next `onCharacter` does it. */
+  /**
+   * The anchor is owed: set by `noteOnline`, which has no state to anchor on,
+   * and by an anchor taken while the experience was unchecked. The next
+   * `onCharacter` with a checked figure takes it.
+   */
   private reanchor = false;
   /**
    * Holding because the character ran away; see `noteEscaped`.
@@ -513,9 +522,10 @@ export class LoopRunner implements SessionModule {
     // The lap has not begun until the character is standing on the loop, which
     // may be a walk away. `beginLap` is the one place that decides it has.
     this.lapBegunAt = null;
-    // Null stays null: experience made is only ever a difference between two
-    // numbers the client had, never a difference from zero.
-    this.expAtStart = state.progress.exp;
+    // Null stays null until a checked figure arrives (`anchorPending`):
+    // experience made is only ever a difference between two numbers the
+    // client had, never a difference from zero.
+    this.expAtStart = checkedExp(state);
     this.anchorRate(state);
     this.expected = null;
     // From the stop stood in: starting at the top of the list would walk the
@@ -615,10 +625,28 @@ export class LoopRunner implements SessionModule {
     return this.advance(false);
   }
 
-  /** Starts the experience-rate measurement over from this moment. See `rateSince`. */
+  /**
+   * Starts the experience-rate measurement over from this moment, or from the
+   * first state whose experience is checked (`checkedExp`), which `onCharacter`
+   * waits for while `reanchor` is set. See `rateSince`.
+   */
   private anchorRate(state: CharacterState): void {
-    this.rateSince =
-      state.progress.exp === null ? null : { at: this.now(), exp: state.progress.exp };
+    const exp = checkedExp(state);
+    this.rateSince = exp === null ? null : { at: this.now(), exp };
+    this.reanchor = exp === null;
+  }
+
+  /**
+   * Takes the anchor, and the lap's starting experience where it has none,
+   * from the first checked figure. Published when either moves, an anchor
+   * dropped included, since the card reads both.
+   */
+  private anchorPending(state: CharacterState): void {
+    const rateSince = this.rateSince;
+    const expAtStart = this.expAtStart;
+    if (this.reanchor) this.anchorRate(state);
+    if (this.expAtStart === null) this.expAtStart = checkedExp(state);
+    if (this.rateSince !== rateSince || this.expAtStart !== expAtStart) this.publish();
   }
 
   /**
@@ -633,7 +661,7 @@ export class LoopRunner implements SessionModule {
     if (floor <= 0 || this.status !== 'running') return null;
     const rate = expRateSince(
       this.rateSince,
-      state.progress.exp,
+      checkedExp(state),
       this.now(),
       expRateGraceMs(this.walk)
     )?.perHour;
@@ -1027,10 +1055,7 @@ export class LoopRunner implements SessionModule {
       this.stop(t('automation.loops.reasonLeftRealm'));
       return;
     }
-    if (this.reanchor) {
-      this.reanchor = false;
-      this.anchorRate(state);
-    }
+    this.anchorPending(state);
     /*
      * What the stop under the character's feet holds, for the clock it may
      * state (todo 15). **Only while dwelling**: during a leg the room is a

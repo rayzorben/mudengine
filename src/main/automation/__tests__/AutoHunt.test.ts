@@ -543,6 +543,32 @@ describe('going hunting on its own', () => {
     expect(walked).toHaveLength(2);
   });
 
+  /* MajorMUD Plus leaves a quest reward out of the prompt's Exp= (Soul,
+     themajorbbs, 2026-11-28): the first line back is short until `exp` answers. */
+  it('measures a carried lap from the first checked figure, never the prompt before `exp`', () => {
+    const auto = hunting();
+    auto.reset();
+    const read = (exp: number, expBehind: number | null) =>
+      ready({
+        progress: { ...EMPTY_CHARACTER.progress, level: 12, exp },
+        statline: { ...EMPTY_CHARACTER.statline, exp: exp - (expBehind ?? 0), expBehind }
+      });
+    clock += 900_000;
+    auto.onCharacter(read(1_500, null));
+    auto.onCharacter(read(101_500, 100_000));
+    clock += 900_000;
+    auto.onCharacter(read(102_000, 100_000));
+    // 500 in 15 minutes from the checked figure; from the prompt's it would be 402,000.
+    expect(notices).toContain(
+      t('automation.hunt.measured', {
+        loopName: started[0]!.name,
+        rate: '2,000',
+        minutes: 15,
+        expected: '12,000'
+      })
+    );
+  });
+
   it('lets go after a reconnect when the lap did not carry', () => {
     const auto = hunting();
     auto.reset();

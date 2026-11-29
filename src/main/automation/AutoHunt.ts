@@ -23,7 +23,7 @@ import { companyIn, killShare } from '../../shared/company';
 import { t } from '../app/i18n';
 import { tuning } from '../app/tuning';
 import type { SafetyDecision } from '../../shared/automation';
-import type { CharacterState } from '../../shared/character';
+import { checkedExp, type CharacterState } from '../../shared/character';
 import type { DecisionKind, NoticeSink } from '../../shared/decisionSettings';
 import type { HealthConfig, HuntingAutomationConfig, WalkConfig } from '../../shared/config';
 import { expRateGraceMs } from '../../shared/walkChoices';
@@ -748,7 +748,7 @@ export class AutoHunt implements SessionModule {
   private measure(state: CharacterState): { perHour: number; minutes: number } | null {
     if (this.phase.kind !== 'hunting') return null;
     const from = this.phase.from;
-    const exp = state.progress.exp;
+    const exp = checkedExp(state);
     if (exp === null) return null;
     if (from === null) {
       this.phase = { ...this.phase, from: { at: this.now(), exp } };
@@ -1051,9 +1051,10 @@ export class AutoHunt implements SessionModule {
   }
 }
 
-/** Where a measurement runs from, when the experience figure is known. */
+/** Where a measurement runs from, when the experience figure is known and checked. */
 function anchor(state: CharacterState, at: number): { at: number; exp: number } | null {
-  return state.progress.exp === null ? null : { at, exp: state.progress.exp };
+  const exp = checkedExp(state);
+  return exp === null ? null : { at, exp };
 }
 
 /**
