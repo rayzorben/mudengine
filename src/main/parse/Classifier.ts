@@ -55,7 +55,14 @@ const TWO_COLUMN_GAPS = /(?:\S\s{2,}\S.*){2}/;
 const PROSE_STOP = /(?<=[A-Za-z]{5})\.(?=\s|$)/;
 const PRONOUN_LED = /^(You|He|She|It|They|We|I)\b/;
 const CAPITALISED_FIRST_WORD = /^([A-Z][\w'-]*)\s/;
-const ARTICLE = /^(?:The|A|An)$/;
+/*
+ * The capitalised words that lead a sentence and are never a name by grammar:
+ * the articles, and `Your`, which leads this character's own spell lines
+ * (`Your hands glow with a divine light as you point a finger at <target>!`,
+ * searing light on Paradigm, 8,796 times in Rayzor's session of 2026-11-28,
+ * each one putting a player called `Your` in the room).
+ */
+const NOT_A_NAME = /^(?:The|A|An|Your)$/;
 const GRAMMAR_TARGET = /^(?:critically )?\w+ (?:the )?(?<target>[A-Za-z][\w' -]*)$/;
 const POSSESSIVE_LED = /^(?:a|an|your|his|her|its|their) /i;
 /**
@@ -1085,7 +1092,7 @@ export class Classifier {
       else if (
         rule.nameFallback &&
         first !== undefined &&
-        !ARTICLE.test(first) &&
+        !NOT_A_NAME.test(first) &&
         !this.namesNobody(text)
       ) {
         // A name by grammar alone. `Acid burns you for 1 damage!` has the
@@ -1115,7 +1122,7 @@ export class Classifier {
       rest = middle.slice(leading.length);
     } else if (rule.nameFallback) {
       const word = CAPITALISED_FIRST_WORD.exec(middle);
-      if (word && !ARTICLE.test(word[1] ?? '')) {
+      if (word && !NOT_A_NAME.test(word[1] ?? '')) {
         groups['attacker'] = word[1];
         rest = middle.slice(word[0].length);
       }

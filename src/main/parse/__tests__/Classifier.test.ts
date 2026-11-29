@@ -1767,6 +1767,17 @@ describe('combat, anchored on the frame', () => {
     expect(b.groups?.['attacker']).toBe('short half-ogre bodyguard');
   });
 
+  /* Nor `Your`, which leads this character's own spell line (Paradigm's searing light, 2026-11-28). */
+  it('never names `Your` as the attacker', () => {
+    const b = withRoom(
+      ['big embalmed horror'],
+      'Your hands glow with a divine light as you point a finger at big embalmed horror!'
+    );
+    expect(b.type).toBe('player-misses');
+    expect(b.groups?.['attacker']).toBeUndefined();
+    expect(b.groups?.['target']).toBe('big embalmed horror');
+  });
+
   /* A real name by grammar still stands in: that is what the fallback is for. */
   it('still names a capitalised attacker nothing has listed', () => {
     const b = withRoom([], 'Rend swings at you!');
