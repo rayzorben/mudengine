@@ -6471,9 +6471,12 @@ button.quest-tile-name:hover:not(:disabled) {
   font-family: var(--font-mono);
   font-size: calc(var(--font-ui) + 4px);
   font-weight: 600;
+  /* A purse past 9,999,999 copper is ten characters, wider than a fixed 9ch. */
+  field-sizing: content;
+  max-width: 100%;
+  min-width: 9ch;
   padding: 2px 0;
   text-align: right;
-  width: 9ch;
 }
 
 .gear-budget-figure > input:focus {

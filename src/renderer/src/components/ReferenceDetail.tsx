@@ -264,6 +264,8 @@ function MobDetail({
         ) : (
           <>
             {t('cards.verdict.perRound', { hp: Math.round(verdict.menace.perRound) })}
+            {/* The two halves are one line; without this they ran together as "youup to". */}
+            {', '}
             <span className="quiet">
               {verdict.rounds === null
                 ? t('cards.verdict.roundsUnknown')
