@@ -11459,10 +11459,17 @@ button.shelf-tile:hover {
   color: var(--text-lo-quiet);
 }
 
+/*
+ * The Add button under a list (`AddButton`): as wide as its words and at the
+ * start of its line, whether its parent is a flex column or a grid, so Add a
+ * menu is drawn as Add a monster is.
+ */
 .add-step {
+  align-self: flex-start;
   display: inline-flex;
   align-items: center;
   gap: 6px;
+  justify-self: start;
 }
 
 /*
@@ -16086,8 +16093,8 @@ tr:hover .row-action.worn,
  * that crosses it will wear.
  *
  * A **background** on the input, not an element, and that is forced rather than
- * preferred: the field is exactly two subgrid rows (see `.field-figure` above),
- * so the figure is already a third child auto-placed back into the input's own
+ * preferred: the field is exactly two subgrid rows (see `.field-trail` below),
+ * so the trail is already a third child auto-placed back into the input's own
  * cell and a fourth would have nowhere of its own to go. A background needs no
  * cell, cannot take the pointer, and sits under the text by construction.
  *
@@ -16121,20 +16128,36 @@ tr:hover .row-action.worn,
  * rather than sitting on it. Two pixels: the strip is three tall with a four
  * pixel inset, and the figure's own line box already has room above it.
  */
-.settings-field:has(input.has-bar) > .field-figure {
+.settings-field:has(input.has-bar) > .field-trail {
   padding-bottom: 5px;
 }
 
-.field-figure {
+/*
+ * What follows the value inside the field: the figure, then the unit
+ * (`NumberField`'s `unit`, "sec", "gold"). One overlay holding both, so a
+ * percentage with a figure reads `56/80 %` and neither is drawn over the other.
+ */
+.settings-field > .field-trail {
+  align-items: baseline;
   align-self: center;
   color: var(--text-lo);
-  font-family: var(--font-mono);
+  display: flex;
   font-size: var(--font-micro);
-  font-variant-numeric: tabular-nums;
+  gap: 6px;
   justify-self: end;
+  /* A span directly under the label, so it undoes the label's small caps. */
+  letter-spacing: normal;
   margin-inline-start: auto;
+  min-height: 0;
   padding-inline-end: 9px;
   pointer-events: none;
+  text-transform: none;
+  white-space: nowrap;
+}
+
+.field-figure {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
 }
 
 .settings-form input[type='text'],
@@ -16686,11 +16709,23 @@ tr:hover .row-action.worn,
   border-color: var(--text-hi);
 }
 
+/*
+ * Undo, Redo, the saving and the removal, pinned to the foot of the form's
+ * scroller, above the footer: Undo is the way back for every change on the
+ * page, and at the end of a long one it scrolled out of view or sat half under
+ * the footer rule. Opaque, so a fieldset passing under it does not show
+ * through its words.
+ */
 .settings-actions {
   align-items: center;
+  background: var(--ink-card);
+  bottom: 0;
   display: flex;
   gap: 8px;
-  padding-top: 4px;
+  margin-top: var(--field-gap);
+  padding: 6px 0;
+  position: sticky;
+  z-index: 1;
 }
 
 /*
@@ -18635,11 +18670,12 @@ tr:hover .row-action.worn,
 /*
  * Drawn even with nowhere to go, so the pair does not move every control beside
  * it at the moment somebody is reaching for one -- the same rule the card rail
- * follows for its grip.
+ * follows for its grip. Dimmed by colour rather than opacity: over the pinned
+ * row's background an opacity layer painted the pair as a lighter box.
  */
 .settings-actions button:disabled {
+  color: var(--text-lo-quiet);
   cursor: default;
-  opacity: 0.45;
 }
 
 /*

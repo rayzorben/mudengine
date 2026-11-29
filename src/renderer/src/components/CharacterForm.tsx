@@ -7,6 +7,7 @@
 import { useMemo, type FormEvent } from 'react';
 import type { StatlineFigures } from '@shared/statline';
 import type { TerminalPalette } from '@shared/themes';
+import AddButton from './AddButton';
 import AlertList from './AlertList';
 import MobRuleList from './MobRuleList';
 import SettingsSection from './SettingsSection';
@@ -20,7 +21,6 @@ import LaidSettings from './LaidSettings';
 import AfkFieldset from './AfkFieldset';
 import AsksFieldset from './AsksFieldset';
 import PotionList, { WardRules } from './PotionList';
-import Icon from './Icon';
 import LoginStepRows from './LoginStepRows';
 import FormField, { CheckField, NumberField, SelectField, TextField } from './FormField';
 import CarrySections from './CarrySections';
@@ -378,8 +378,8 @@ export default function CharacterForm({
               rather than a guessed pair, since a realm that words
               its username prompt differently says so there.
             */}
-            <button
-              className="quiet add-step"
+            <AddButton
+              label={t('settings.login.addStep')}
               onClick={() =>
                 patch({
                   login: [
@@ -390,11 +390,7 @@ export default function CharacterForm({
                   ]
                 })
               }
-              type="button"
-            >
-              <Icon name="plus" />
-              <span>{t('settings.login.addStep')}</span>
-            </button>
+            />
 
             {/* Its own locate word over its realm's, as its own script is (todo 811). */}
             <div className="settings-inline">

@@ -1,4 +1,5 @@
 import { useCallback, useMemo, useState } from 'react';
+import AddButton from './AddButton';
 import Advanced from './Advanced';
 import AlertList from './AlertList';
 import BlessingFields from './BlessingFields';
@@ -902,8 +903,8 @@ export default function GlobalSettings({
                     ))}
                   </ul>
                 )}
-                <button
-                  className="quiet add-step"
+                <AddButton
+                  label={t('settings.login.addStep')}
                   onClick={() =>
                     patch('connection', {
                       login: {
@@ -912,11 +913,7 @@ export default function GlobalSettings({
                       }
                     })
                   }
-                  type="button"
-                >
-                  <Icon name="plus" />
-                  <span>{t('settings.login.addStep')}</span>
-                </button>
+                />
               </fieldset>
             </Advanced>
           </SettingsSection>
@@ -1107,6 +1104,7 @@ export default function GlobalSettings({
                 <NumberField
                   label={t('settings.global.combat.pacingMinGapLabel')}
                   name="global-pacing-gap"
+                  unit="milliseconds"
                   setting="automation.pacing.minGapMs"
                   onChange={(value) =>
                     automation({
@@ -1121,6 +1119,7 @@ export default function GlobalSettings({
                 <NumberField
                   label={t('settings.global.combat.pacingTimeoutLabel')}
                   name="global-pacing-timeout"
+                  unit="milliseconds"
                   setting="automation.pacing.ackTimeoutMs"
                   onChange={(value) =>
                     automation({
@@ -1821,6 +1820,7 @@ export default function GlobalSettings({
                   hint={t('settings.global.movement.stepTimeoutHint')}
                   label={t('settings.global.movement.stepTimeoutLabel')}
                   name="global-step-timeout"
+                  unit="milliseconds"
                   setting="automation.walk.stepTimeoutMs"
                   onChange={(value) =>
                     automation({

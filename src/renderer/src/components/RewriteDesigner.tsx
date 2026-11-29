@@ -7,10 +7,10 @@
  */
 import { useCallback, useRef, useState } from 'react';
 
+import AddButton from './AddButton';
 import Icon from './Icon';
 import { NumberField, SelectField } from './FormField';
 import RewriteEditor, { ENTITY_WORD, shippedTemplate } from './RewriteEditor';
-import { keepFocus } from '../lib/focus';
 import { t } from '../lib/i18n';
 import { fractionOf, percentOf } from '../lib/form';
 import type { RewritesUiConfig } from '@shared/config';
@@ -122,10 +122,7 @@ export default function RewritesDesigner({
             })}
           </ul>
         )}
-        <button className="quiet add-step" onClick={add} onMouseDown={keepFocus} type="button">
-          <Icon name="plus" />
-          <span>{t('settings.rewrites.add')}</span>
-        </button>
+        <AddButton keepsFocus label={t('settings.rewrites.add')} onClick={add} />
       </fieldset>
 
       <fieldset className="settings-menus">
@@ -216,13 +213,10 @@ function Bands({
           </button>
         </div>
       ))}
-      <button
-        className="quiet add-step"
+      <AddButton
+        label={t('settings.rewrites.addBand')}
         onClick={() => onChange([...bands, { atLeast: 0, colour: 'white' }])}
-        type="button"
-      >
-        <Icon name="plus" /> {t('settings.rewrites.addBand')}
-      </button>
+      />
     </>
   );
 }

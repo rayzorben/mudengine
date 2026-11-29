@@ -1,6 +1,7 @@
 import { useState, type ReactNode } from 'react';
 
 import { Hint } from './Hint';
+import { UNIT_WORD, type FieldUnit } from '../lib/fieldUnits';
 import type { SettingPath } from '@shared/decisionSettings';
 
 /**
@@ -229,6 +230,11 @@ export interface NumberFieldProps extends FaceProps {
    * setting at its floor rather than as one switched off.
    */
   bar?: { fill: number; level: string } | null;
+  /**
+   * The unit, drawn inside the field at its right edge ("sec", "gold"), so the
+   * label carries none. After the figure when both are drawn: `56/80 %`.
+   */
+  unit?: FieldUnit;
 }
 
 /**
@@ -248,7 +254,8 @@ export function NumberField({
   onChange,
   placeholder,
   figure,
-  bar
+  bar,
+  unit
 }: NumberFieldProps): React.JSX.Element {
   /*
    * What is typed, while the field has focus. A caller that reads the figure
@@ -257,6 +264,7 @@ export function NumberField({
    * 118); the figure the caller holds shows again when the field is left.
    */
   const [typing, setTyping] = useState<string | null>(null);
+  const hasFigure = figure !== null && figure !== undefined;
   return (
     <FormField hint={hint} label={label} name={name} setting={setting} wide={wide}>
       {({ describedBy }) => (
@@ -280,19 +288,23 @@ export function NumberField({
           />
           {/*
             After the input, and drawn at its right-hand end -- see
-            `.field-figure`, which has the reason: a settings field is a
+            `.field-trail`, which has the reason: a settings field is a
             two-row subgrid, so this third child lands in the input's own cell
             whatever it is told, and the only question is whether it sits there
             legibly. Not appended to the label instead: the label is one line
-            of small caps with a shared height, and a figure inside it would
-            set one field's label taller than its neighbours' -- the identical
-            defect the hint mark's own `min-height` rule exists to fix.
-            `aria-hidden`, because it restates the value in the field beside it
-            rather than adding a fact.
+            of small caps with a shared height, and a figure or a unit inside it
+            would set one field's label taller than its neighbours'.
+            The figure is `aria-hidden`, since it restates the value; the unit
+            is read, inside the label, as part of the field's name.
           */}
-          {figure !== null && figure !== undefined && (
-            <span aria-hidden="true" className="field-figure">
-              {figure}
+          {(hasFigure || unit !== undefined) && (
+            <span className="field-trail">
+              {hasFigure && (
+                <span aria-hidden="true" className="field-figure">
+                  {figure}
+                </span>
+              )}
+              {unit !== undefined && <span className="field-unit">{UNIT_WORD[unit]()}</span>}
             </span>
           )}
         </>

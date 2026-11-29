@@ -1,5 +1,6 @@
 import { useMemo } from 'react';
 
+import AddButton from './AddButton';
 import { fieldHintId } from './FormField';
 import { Hint } from './Hint';
 import Icon from './Icon';
@@ -232,14 +233,10 @@ export default function MobRuleList({
           ))}
         </ul>
       )}
-      <button
-        className="quiet add-step"
+      <AddButton
+        label={t('settings.combat.mobRuleAdd')}
         onClick={() => onChange([...rows, { mob: '', treat: 'never' }])}
-        type="button"
-      >
-        <Icon name="plus" />
-        {t('settings.combat.mobRuleAdd')}
-      </button>
+      />
       <InheritedMobRules
         namePrefix={namePrefix}
         onOverride={(row) => onChange([...rows, row])}

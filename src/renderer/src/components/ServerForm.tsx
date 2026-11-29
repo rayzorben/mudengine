@@ -6,7 +6,7 @@
  * `mudengine-settings`.
  */
 import type { FormEvent } from 'react';
-import Icon from './Icon';
+import AddButton from './AddButton';
 import LoginStepRows from './LoginStepRows';
 import FormField, { NumberField, SelectField, TextField } from './FormField';
 import Advanced from './Advanced';
@@ -185,19 +185,15 @@ export default function ServerForm({
           whenPlaceholder={t('settings.realms.stepWhenPlaceholder')}
         />
 
-        <button
-          className="quiet add-step"
+        <AddButton
+          label={t('settings.login.addStep')}
           onClick={() =>
             onChange({
               ...draft,
               login: [...draft.login, { when: '', send: '' }]
             })
           }
-          type="button"
-        >
-          <Icon name="plus" />
-          <span>{t('settings.login.addStep')}</span>
-        </button>
+        />
 
         {/* How the realm is asked where you stand, a fact about the place (todo 811). */}
         <div className="settings-inline">

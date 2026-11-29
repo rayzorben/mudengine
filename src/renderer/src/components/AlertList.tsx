@@ -1,3 +1,4 @@
+import AddButton from './AddButton';
 import Icon from './Icon';
 import RowGrip from './RowGrip';
 import ToggleChip from './ToggleChip';
@@ -299,8 +300,8 @@ export default function AlertList({ rules, namePrefix, onChange }: AlertListProp
           ))}
         </ul>
       )}
-      <button
-        className="quiet add-step"
+      <AddButton
+        label={t('settings.alerts.ruleAdd')}
         onClick={() =>
           onChange([
             ...rules,
@@ -321,11 +322,7 @@ export default function AlertList({ rules, namePrefix, onChange }: AlertListProp
             }
           ])
         }
-        type="button"
-      >
-        <Icon name="plus" />
-        {t('settings.alerts.ruleAdd')}
-      </button>
+      />
     </div>
   );
 }

@@ -1,3 +1,4 @@
+import AddButton from './AddButton';
 import ChoiceFields, { type ChoiceRow } from './ChoiceFields';
 import Icon from './Icon';
 import { CheckField } from './FormField';
@@ -149,16 +150,12 @@ export default function SupplyRows({ supplies, idPrefix, onChange }: SupplyRowsP
           ))}
         </ul>
       )}
-      <button
-        className="quiet add-step"
+      <AddButton
+        label={t('settings.movement.suppliesAdd')}
         onClick={() =>
           setItems([...items, { name: '', min: 1, max: 1, shop: '', at: null, ...BOUGHT_ROW }])
         }
-        type="button"
-      >
-        <Icon name="plus" />
-        {t('settings.movement.suppliesAdd')}
-      </button>
+      />
     </fieldset>
   );
 }

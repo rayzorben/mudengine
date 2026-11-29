@@ -2946,6 +2946,7 @@ function registerIpc(): void {
     profiles?.ensureDirectory();
     return reveal(home.profilesDir, 'directory');
   });
+  handle(Invoke.revealServers, (): Promise<Revealed> => reveal(home.serversDir, 'directory'));
 
   /*
    * A directory under the home, for the window that cannot open one. Names

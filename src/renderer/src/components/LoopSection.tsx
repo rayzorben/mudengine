@@ -1,7 +1,7 @@
+import AddButton from './AddButton';
 import Icon from './Icon';
 import LoopPicker from './LoopPicker';
 
-import { keepFocus } from '../lib/focus';
 import { t } from '../lib/i18n';
 import type { Loop, ScopedLoop } from '@shared/loops';
 
@@ -96,15 +96,7 @@ export default function LoopSection({
           onToggle={onToggle}
         />
       ) : (
-        <button
-          className="quiet add-step"
-          onClick={onOpenPicker}
-          onMouseDown={keepFocus}
-          type="button"
-        >
-          <Icon name="plus" />
-          <span>{t('settings.loopSection.addLoop')}</span>
-        </button>
+        <AddButton keepsFocus label={t('settings.loopSection.addLoop')} onClick={onOpenPicker} />
       )}
 
       {warning !== undefined && <p className="settings-warn">{warning}</p>}

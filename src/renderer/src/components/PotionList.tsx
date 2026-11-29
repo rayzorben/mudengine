@@ -1,3 +1,4 @@
+import AddButton from './AddButton';
 import Icon from './Icon';
 import NameCombo from './NameCombo';
 import { t } from '../lib/i18n';
@@ -172,14 +173,10 @@ export default function PotionList({
           ))}
         </ul>
       )}
-      <button
-        className="quiet add-step"
+      <AddButton
+        label={t('settings.health.potionRuleAdd')}
         onClick={() => onChange([...potions, { name: '', when: 'hp', below: 0.3, verb: 'drink' }])}
-        type="button"
-      >
-        <Icon name="plus" />
-        {t('settings.health.potionRuleAdd')}
-      </button>
+      />
     </div>
   );
 }

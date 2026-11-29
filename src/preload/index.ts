@@ -135,6 +135,7 @@ const api: WireApi = {
   getInternal: () => ipcRenderer.invoke(Invoke.getInternal),
   revealConfig: () => ipcRenderer.invoke(Invoke.revealConfig),
   revealProfiles: () => ipcRenderer.invoke(Invoke.revealProfiles),
+  revealServers: () => ipcRenderer.invoke(Invoke.revealServers),
   revealLogs: () => ipcRenderer.invoke(Invoke.revealLogs),
   browseHome: (target) => ipcRenderer.invoke(Invoke.browseHome, target),
   copyText: (text: string) => ipcRenderer.invoke(Invoke.copyText, text),

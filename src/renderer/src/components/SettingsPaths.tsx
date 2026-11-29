@@ -1,6 +1,7 @@
 /**
- * The settings footer's file buttons: open the options file or the
- * characters folder, and export or import a character (todo 000).
+ * The settings footer's file buttons, the ones the page shown has a use for:
+ * open the options file, the characters or the realms folder, and on the
+ * Characters page export or import a character (todo 000).
  *
  * Export asks first whether the account password goes in the file, because
  * the file is made to be carried to another computer. What the file holds is
@@ -12,11 +13,24 @@ import { keepFocus } from '../lib/focus';
 import { t } from '../lib/i18n';
 import { errorMessage } from '@shared/values';
 
+/** The folders and the file the footer opens, each in the file manager. */
+export interface SettingsFolders {
+  options(): void;
+  characters(): void;
+  realms(): void;
+}
+
+/**
+ * Which page the footer sits under: MudEngine and Global edit the options
+ * file, so they share one set of buttons.
+ */
+export type FooterPage = 'options' | 'characters' | 'realms';
+
 export interface SettingsPathsProps {
+  page: FooterPage;
   /** The character open in the form, or null when none is. */
   character: string | null;
-  revealConfig(): void;
-  revealProfiles(): void;
+  folders: SettingsFolders;
   /** One line in the footer: a refusal, or what was done. */
   report(problem: string | null, saved: string | null): void;
   /**
@@ -27,9 +41,9 @@ export interface SettingsPathsProps {
 }
 
 export default function SettingsPaths({
+  page,
   character,
-  revealConfig,
-  revealProfiles,
+  folders,
   report,
   onImported
 }: SettingsPathsProps) {
@@ -69,6 +83,43 @@ export default function SettingsPaths({
         [t('settings.transfer.imported', { characterName: result.name }), ...result.notes].join(' ')
       );
     });
+
+  const open = (label: string, reveal: () => void): React.JSX.Element => (
+    <button className="quiet" onClick={reveal} onMouseDown={keepFocus} type="button">
+      {label}
+    </button>
+  );
+  const optionsFile = open(t('settings.footer.openConfig'), folders.options);
+  const charactersFolder = open(t('settings.footer.openProfiles'), folders.characters);
+
+  /*
+   * Everything this screen does not cover is one click away, and saying so is
+   * what keeps the screen from having to grow into a YAML editor. A page shows
+   * only what it has a use for: with no character chosen there is nothing to
+   * export, and the realms are in their own folder.
+   */
+  switch (page) {
+    case 'options':
+      return (
+        <span className="settings-paths">
+          {optionsFile}
+          {charactersFolder}
+        </span>
+      );
+    case 'realms':
+      return (
+        <span className="settings-paths">
+          {open(t('settings.footer.openRealms'), folders.realms)}
+          {optionsFile}
+        </span>
+      );
+    case 'characters':
+      break;
+    default: {
+      const never: never = page;
+      return never;
+    }
+  }
 
   return (
     <span className="settings-paths">
@@ -122,14 +173,8 @@ export default function SettingsPaths({
           </button>
         </>
       )}
-      {/* Everything this screen does not cover is one click away, and saying
-          so is what keeps the screen from having to grow into a YAML editor. */}
-      <button className="quiet" onClick={revealConfig} onMouseDown={keepFocus} type="button">
-        {t('settings.footer.openConfig')}
-      </button>
-      <button className="quiet" onClick={revealProfiles} onMouseDown={keepFocus} type="button">
-        {t('settings.footer.openProfiles')}
-      </button>
+      {optionsFile}
+      {charactersFolder}
     </span>
   );
 }

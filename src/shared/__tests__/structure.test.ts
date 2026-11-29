@@ -145,7 +145,7 @@ const CEILINGS: Readonly<Record<string, number>> = {
   // Lowered by the live sheet beside Pick Locks and Use Meditate (todo 50).
   // Lowered by `sameJson`, read from `@shared/values` with the error helper (todo 143).
   // Lowered by the thresholds' comment, condensed as Reset to Sane Defaults came (2026-11-28).
-  'src/renderer/src/components/SettingsScreen.tsx': 1210,
+  'src/renderer/src/components/SettingsScreen.tsx': 1208,
   // Out of the screen whole (741), so it may not grow back into a monolith;
   // lowered by its login rows, shared with the realm's form (811), and by the
   // rest and meditate fields, shared with the options page (825), and the
@@ -174,7 +174,7 @@ const CEILINGS: Readonly<Record<string, number>> = {
   // Lowered by the character's aliases and keys, out together (`MacroSections`, todo 134).
   // Lowered by the Auto-Attack checkbox and the two guards behind it, gone to
   // the session's switch (todo 20261102-1830-01).
-  'src/renderer/src/components/CharacterForm.tsx': 1133
+  'src/renderer/src/components/CharacterForm.tsx': 1129
 };
 
 /**

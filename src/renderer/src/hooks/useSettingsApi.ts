@@ -62,8 +62,11 @@ export function useSettingsApi(
       saveServer: (previous: string | null, draft: ServerDraft) => api.saveServer(previous, draft),
       deleteServer: (name: string) => api.deleteServer(name),
       saveGlobal: (draft: GlobalDraft) => api.saveGlobal(draft),
-      revealConfig: () => reveal(() => api.revealConfig()),
-      revealProfiles: () => reveal(() => api.revealProfiles()),
+      folders: {
+        options: () => reveal(() => api.revealConfig()),
+        characters: () => reveal(() => api.revealProfiles()),
+        realms: () => reveal(() => api.revealServers())
+      },
       chooseRealm: () => api.chooseRealm(),
       // The shelf of shipped loops, for the Movement tab, asked when that picker opens:
       // four hundred loops, and most visits to that screen are about a password.

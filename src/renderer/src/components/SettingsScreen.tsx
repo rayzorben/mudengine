@@ -9,7 +9,7 @@ import FormActions from './FormActions';
 import EditorActions from './EditorActions';
 import SaneDefaultsReset from './SaneDefaultsReset';
 import GlobalSettings from './GlobalSettings';
-import SettingsPaths from './SettingsPaths';
+import SettingsPaths, { type SettingsFolders } from './SettingsPaths';
 
 import { keepFocus } from '../lib/focus';
 import { t } from '../lib/i18n';
@@ -100,8 +100,7 @@ export interface SettingsScreenProps extends CharacterRealmLoaders {
   deleteServer(name: string): Promise<string | null>;
   /** Writes the options file everything is inherited from. */
   saveGlobal(draft: GlobalDraft): Promise<string | null>;
-  revealConfig(): void;
-  revealProfiles(): void;
+  folders: SettingsFolders;
   /** Native picker for a realm database. Resolves to null if dismissed. */
   chooseRealm(): Promise<string | null>;
   /**
@@ -207,8 +206,7 @@ export default function SettingsScreen({
   saveServer,
   deleteServer,
   saveGlobal,
-  revealConfig,
-  revealProfiles,
+  folders,
   chooseRealm,
   loadLoops,
   ...realmLoaders
@@ -1071,7 +1069,7 @@ export default function SettingsScreen({
                 <CharacterForm
                   actions={
                     <EditorActions
-                      confirmText={t('settings.actions.confirmRemoveCharacter')}
+                      of="character"
                       confirming={confirming === selected}
                       create={
                         selected === NEW_CHARACTER ? t('settings.actions.createCharacter') : null
@@ -1140,7 +1138,7 @@ export default function SettingsScreen({
                 <ServerForm
                   actions={
                     <EditorActions
-                      confirmText={t('settings.realms.confirmRemove')}
+                      of="realm"
                       confirming={confirming === serverPick}
                       create={serverPick === NEW_SERVER ? t('settings.realms.submit') : null}
                       onAsk={() => setConfirming(serverPick)}
@@ -1172,8 +1170,8 @@ export default function SettingsScreen({
               setProblem(failed);
               setSaved(done);
             }}
-            revealConfig={revealConfig}
-            revealProfiles={revealProfiles}
+            folders={folders}
+            page={tab === 'characters' ? tab : tab === 'servers' ? 'realms' : 'options'}
           />
         </footer>
 

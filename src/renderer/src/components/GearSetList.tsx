@@ -1,3 +1,4 @@
+import AddButton from './AddButton';
 import Icon from './Icon';
 import NameCombo from './NameCombo';
 import { t } from '../lib/i18n';
@@ -148,26 +149,18 @@ export default function GearSetList({ sets, mobs, namePrefix, onChange }: GearSe
                   </li>
                 ))}
               </ul>
-              <button
-                className="quiet add-step"
+              <AddButton
+                label={t('settings.gear.itemAdd')}
                 onClick={() => update(index, { wear: [...set.wear, ''] })}
-                type="button"
-              >
-                <Icon name="plus" />
-                {t('settings.gear.itemAdd')}
-              </button>
+              />
             </li>
           ))}
         </ul>
       )}
-      <button
-        className="quiet add-step"
+      <AddButton
+        label={t('settings.gear.setAdd')}
         onClick={() => onChange([...sets, { name: '', when: 'always', mob: '', wear: [''] }])}
-        type="button"
-      >
-        <Icon name="plus" />
-        {t('settings.gear.setAdd')}
-      </button>
+      />
     </>
   );
 }
