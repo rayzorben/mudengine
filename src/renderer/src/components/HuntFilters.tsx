@@ -33,6 +33,21 @@ function sortWord(sort: HuntSort): string {
   }
 }
 
+function findWord(kind: HuntKind): string {
+  switch (kind) {
+    case 'loops':
+      return t('cards.hunting.find.loops');
+    case 'lairs':
+      return t('cards.hunting.find.lairs');
+    case 'singles':
+      return t('cards.hunting.find.singles');
+    default: {
+      const unhandled: never = kind;
+      return String(unhandled);
+    }
+  }
+}
+
 const isSort = (value: string): value is HuntSort => HUNT_SORTS.some((sort) => sort === value);
 
 /** A whole number typed into a filter, or `empty` where the field holds none. */
@@ -64,12 +79,7 @@ function HuntFilters({ store, kind, query, filter, sort, returnFocus }: HuntFilt
   const find = useCallback((next: string) => store.setQuery(next), [store]);
   return (
     <div className="table-tools hunt-tools">
-      <FindField
-        label={kind === 'loops' ? t('cards.hunting.find.loops') : t('cards.hunting.find.lairs')}
-        onChange={find}
-        query={query}
-        returnFocus={returnFocus}
-      />
+      <FindField label={findWord(kind)} onChange={find} query={query} returnFocus={returnFocus} />
       <button
         aria-controls={box}
         aria-expanded={open}
@@ -138,7 +148,9 @@ function HuntFilters({ store, kind, query, filter, sort, returnFocus }: HuntFilt
             {t('cards.hunting.filters.hideUnsafe')}
           </label>
           <label>
-            {t('cards.hunting.filters.sort')}
+            {kind === 'singles'
+              ? t('cards.hunting.filters.sortSingles')
+              : t('cards.hunting.filters.sort')}
             <select
               onChange={(event) => {
                 if (isSort(event.target.value)) store.setSort(event.target.value);

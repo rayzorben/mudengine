@@ -1,23 +1,14 @@
 /**
- * Hunting on its own: pick the best lair the survey knows, walk there, and run
- * it (todo 05, 2026-09-13).
- *
- * The Hunting card already ranks every lair the exits reach, sizes a loop to
- * the realm's own respawn clock and fills it from the lairs beside it. What
- * was missing was the press: an unattended client stood wherever it was left,
- * however good the answer on the card was.
- *
- * It yields to everything, as every errand here does — a fight, a move in
- * flight, a walk, an escape, a lap already running — and **every refusal is
- * said out loud and traced** (`SafetyDecision`, action `hunt`). Off by
- * default.
- *
- * Todo 06 is the other half: a lap that is running is kept honest. What the
- * lair actually pays is measured and compared with what the survey predicted
- * for it and with the best lair elsewhere, past a margin and a grace; a
- * stranger working the lair halves what it is worth on the way in. See
- * `mudengine-automation` § *Hunting is a switch, and the loop it runs is
- * never filed*.
+ * Hunting on its own (todo 05): the best spot the survey lists is walked to
+ * and its loop run. The survey is the Hunting grounds card's own rating, so
+ * a spot is a lair place, whose loop is built from its ring, or a loop off
+ * the shelf, run as it is filed. It yields to a fight, a move in flight, a
+ * walk, an escape and a lap already running, waits while the simulator is
+ * still rating the character, and every refusal is said and traced
+ * (`SafetyDecision`, action `hunt`). A lap it runs is kept honest (todo 06):
+ * what the spot pays is measured against what was expected and against the
+ * best spot elsewhere, past a margin and a grace. Off by default. See
+ * `mudengine-automation` › `parts/loops.md` › *Hunting is a switch*.
  */
 import { companyIn, killShare } from '../../shared/company';
 import { t } from '../app/i18n';
@@ -49,7 +40,7 @@ import { runStarted } from './walk/startWords';
 export interface HuntPlanner {
   /** Where the character stands, or null while unplaced. */
   here(): RoomId | null;
-  /** The survey, ranked — `SessionManager.huntingGrounds`. */
+  /** The survey, ranked (`Errands.huntingGrounds`). */
   survey(radius: number | null): HuntingAdvice;
   /** A route to a room, or the reason there is none. */
   routeTo(room: RoomId): Route | string;
@@ -62,8 +53,12 @@ export interface HuntPlanner {
   walk(route: Route, run: boolean): string | { combatOff: boolean };
   /** Auto-combat back on where a run turned it off for the way (`Travel.combatOnAfterRun`). */
   combatOnAfterRun(arrived: boolean): void;
-  /** Runs a loop that is filed nowhere. Returns a refusal, or null. */
-  runLoop(loop: Loop): string | null;
+  /**
+   * Runs a loop that is filed nowhere. Returns a refusal, or the run its lap
+   * is: `loopRun` answers that number once the lap is going, which is later
+   * than this returns where the start is held for a stopper to be bought.
+   */
+  runLoop(loop: Loop): { refused: string } | { run: number };
   /**
    * The name of the lap running, or null.
    *
@@ -73,6 +68,12 @@ export interface HuntPlanner {
    * against the hunt's own prediction and the character relocated off it.
    */
   runningLoop(): string | null;
+  /**
+   * Which run the lap last started is (`LoopRunner.lapRun`): a shelf loop the
+   * hunt runs and the same loop started by hand share a name, and the run
+   * tells the hunt's own from the player's.
+   */
+  loopRun(): number;
   /** Stops the lap this started, and the leg it is walking. */
   stopLoop(reason: string): void;
   /** The lap running takes this loop's stops, their clocks and lingers, where it walks the same rooms (`LoopRunner.retime`); false otherwise. */
@@ -125,6 +126,8 @@ type Phase =
       /** The spot as the survey priced it, for what reads the fight being hunted. */
       spot: HuntingSpot;
       name: string;
+      /** Which start of a lap this hunt's was (`HuntPlanner.loopRun`). */
+      run: number;
       /** What the survey said this lair would pay, to measure the gap against. */
       expected: number | null;
       /** The copper an hour it said, against the cash floor (todo 64). */
@@ -146,8 +149,6 @@ type Phase =
       saidExpected: LoopExpected | null;
       /** Whether the measured rate has been said beside it for this stay. */
       saidMeasured: boolean;
-      /** The filler lairs the lap was started with (todo 72). */
-      filler: number;
     };
 
 const ACTION = 'hunt';
@@ -166,12 +167,14 @@ export class AutoHunt implements SessionModule {
   /** When the survey was last asked for, so a status line is not a sweep. */
   private surveyedAt = 0;
   /**
-   * The steered spot is not on the list while lairs wait on the simulator:
-   * a settings change runs every fight again, so the spot a plan chose under
-   * the old settings is missing until its own is run. Surveyed again every
-   * `tuning.hunting.simulatingMs` until it is there or the book is done.
+   * The simulator has not rated the character yet (`HuntingAdvice.pending`):
+   * surveyed again every `tuning.hunting.simulatingMs` until it has, whatever
+   * the steer, and never refused meanwhile.
    */
   private simulating = false;
+  /** The party members the last survey could not rate, said once when a hunt starts beside them. */
+  private unrated: readonly string[] = [];
+  private saidUnrated: string | null = null;
   /** The refusal last said, so one situation is said once. */
   private said: string | null = null;
   /**
@@ -251,6 +254,8 @@ export class AutoHunt implements SessionModule {
     this.simulating = false;
     this.judgedFor = null;
     this.surveyedAt = 0;
+    this.unrated = [];
+    this.saidUnrated = null;
     /*
      * The corrections go too. They are about *this character at this lair*,
      * and a reset is a new session — which on this client is also how a
@@ -321,8 +326,7 @@ export class AutoHunt implements SessionModule {
             ...phase,
             spot: target.spot,
             expected: target.expected,
-            copper: target.copper,
-            filler: target.spot.filler.length
+            copper: target.copper
           };
           this.planner.fightFor(monstersOf(target.spot));
           return;
@@ -534,7 +538,11 @@ export class AutoHunt implements SessionModule {
 
   /** Whether the lap running is the one this module started. */
   private mine(): boolean {
-    return this.phase.kind === 'hunting' && this.planner.runningLoop() === this.phase.name;
+    return (
+      this.phase.kind === 'hunting' &&
+      this.planner.runningLoop() === this.phase.name &&
+      this.planner.loopRun() === this.phase.run
+    );
   }
 
   /**
@@ -610,17 +618,23 @@ export class AutoHunt implements SessionModule {
     }
 
     const advice = this.planner.survey(this.config.radius > 0 ? this.config.radius : null);
+    if (advice.pending) {
+      // The rating is still coming: the lap runs on and is asked about again after `resurveyMs`.
+      // No move is decided or refused here, so there is nothing for the activity log.
+      this.judgedFor = null;
+      return;
+    }
     if (advice.refusal !== null) return;
+    this.unrated = advice.assumptions.party?.unrated ?? [];
     const walking = this.phase;
     const fresh = advice.spots.find((spot) => spot.key === walking.spot.key);
     if (fresh !== undefined) this.sayExpected(fresh);
     const here = measured?.perHour ?? this.pricedRate(walking.key, expected);
-    if (this.moveOn(state, advice, walking, here)) return;
-    this.fill(state, advice, walking);
+    this.moveOn(state, advice, walking, here);
   }
 
   /**
-   * Off to a better lair, where one pays enough more; true where it went.
+   * Off to a better lair, where one pays enough more.
    *
    * **What is being walked is judged on what it paid, never on what it was
    * predicted to pay.** The model is what the alternatives have; reality is
@@ -633,25 +647,25 @@ export class AutoHunt implements SessionModule {
     advice: HuntingAdvice,
     walking: Hunting,
     here: number | null
-  ): boolean {
+  ): void {
     const best = this.pick(advice.spots.filter((spot) => spot.key !== walking.key));
-    if (best === null) return false;
+    if (best === null) return;
     const worth = this.priced(best);
-    if (worth === null) return false;
+    if (worth === null) return;
     // A cash floor outranks exp: never off a lair paying it for one that does not, and off one
     // short of it for one that pays it (todo 64), unless it earns under `cashExpShare` of the exp
     // here (todo 71).
     const cash = this.config.cashPerHour;
     const hereShort = shortOfCash(walking.copper, cash);
     const thereShort = shortOfCash(best.estimate.copperPerHour, cash);
-    if (!hereShort && thereShort) return false;
+    if (!hereShort && thereShort) return;
     // Both short: the one paying more copper, as the survey ranks them; the same copper, by exp.
     const copper = (best.estimate.copperPerHour ?? 0) - (walking.copper ?? 0);
-    if (hereShort && thereShort && copper < 0) return false;
+    if (hereShort && thereShort && copper < 0) return;
     const against = floorFor(cash, here ?? 0, this.config.cashExpShare);
     const affords = cashTier(worth, best.estimate.copperPerHour, against) !== 2;
     const forCash = hereShort && (!thereShort || copper > 0) && affords;
-    if (!forCash && here !== null && worth <= here * (1 + this.config.moveMargin)) return false;
+    if (!forCash && here !== null && worth <= here * (1 + this.config.moveMargin)) return;
 
     const figures = {
       here: here === null ? '?' : Math.round(here).toLocaleString(),
@@ -667,34 +681,6 @@ export class AutoHunt implements SessionModule {
       best,
       t('automation.hunt.becauseBetter', figures),
       t('automation.hunt.stoppedForBetter', { mob })
-    );
-    return true;
-  }
-
-  /**
-   * The same lair, planned with lairs nearby to fill a wait the survey did not
-   * price when the lap started (todo 72): a lair with no clock in the
-   * database is priced on the realm's usual regen until its own is timed, and
-   * Slum Street stood a level-5 character still for 70 seconds a kill. Never
-   * onto a plan that falls short of a cash floor the lap was paying.
-   */
-  private fill(state: CharacterState, advice: HuntingAdvice, walking: Hunting): void {
-    const same = advice.spots.find((spot) => spot.key === walking.key);
-    if (same === undefined || same.filler.length <= walking.filler) return;
-    const cash = this.config.cashPerHour;
-    if (!shortOfCash(walking.copper, cash) && shortOfCash(same.estimate.copperPerHour, cash))
-      return;
-    this.events.notice?.(
-      same.filler.length === 1
-        ? t('automation.hunt.filled.one', { loopName: walking.name })
-        : t('automation.hunt.filled.many', { loopName: walking.name, count: same.filler.length }),
-      'hunt-move'
-    );
-    this.relocate(
-      state,
-      same,
-      t('automation.hunt.becauseFilled'),
-      t('automation.hunt.stoppedForFiller')
     );
   }
 
@@ -781,6 +767,18 @@ export class AutoHunt implements SessionModule {
       }),
       'hunt-move'
     );
+  }
+
+  /**
+   * Who in the party the survey's figure leaves out, once for the same
+   * names: a member with no saved character of its name deals nothing in the
+   * figure and still takes its share. An order is priced by whoever planned it.
+   */
+  private sayUnrated(target: Target): void {
+    const who = target.key === target.spot.key ? this.unrated.join(', ') : '';
+    if (who === this.saidUnrated) return;
+    this.saidUnrated = who;
+    if (who.length > 0) this.events.notice?.(t('automation.hunt.unrated', { who }), 'hunt-move');
   }
 
   /** The measured rate beside the expected one, once a stay is long enough to say (todo 127). */
@@ -882,14 +880,25 @@ export class AutoHunt implements SessionModule {
      * rate under the floor the player set for a lap is not worth a walk.
      */
     const best = this.pick(advice.spots) ?? undefined;
-    const steered = this.steered;
-    const gone = typeof steered === 'string' && !advice.spots.some((spot) => spot.key === steered);
-    this.simulating = gone && advice.excluded.unsimulated > 0;
+    const waited = this.simulating;
+    this.simulating = advice.pending;
     if (this.simulating) {
       // Waiting is not a refusal: one said before it no longer stands.
       this.said = null;
+      // Recorded once a wait, so a hunt standing still has its reason in the record.
+      if (!waited) {
+        this.events.decided?.({
+          at: this.now(),
+          action: ACTION,
+          because: t('automation.hunt.waitingForRating'),
+          acted: false
+        });
+      }
       return null;
     }
+    this.unrated = advice.assumptions.party?.unrated ?? [];
+    const steered = this.steered;
+    const gone = typeof steered === 'string' && !advice.spots.some((spot) => spot.key === steered);
     if (best === undefined) {
       this.refuse(
         gone
@@ -992,9 +1001,9 @@ export class AutoHunt implements SessionModule {
 
   private start(target: Target, state: CharacterState): void {
     const { spot, loop } = target;
-    const refused = this.planner.runLoop(loop);
-    if (refused !== null) {
-      this.refuse(t('automation.hunt.refusalLoop', { loopName: loop.name, why: refused }));
+    const started = this.planner.runLoop(loop);
+    if ('refused' in started) {
+      this.refuse(t('automation.hunt.refusalLoop', { loopName: loop.name, why: started.refused }));
       return;
     }
     this.planner.fightFor(monstersOf(spot));
@@ -1003,17 +1012,18 @@ export class AutoHunt implements SessionModule {
       key: target.key,
       spot,
       name: loop.name,
+      run: started.run,
       // What the survey said, so the gap can be measured against it (todo 06).
       expected: target.expected,
       copper: target.copper,
       from: anchor(state, this.now()),
       saidCompany: false,
       saidExpected: null,
-      saidMeasured: false,
-      filler: spot.filler.length
+      saidMeasured: false
     };
     const rate = rateOf(target.expected);
     this.events.notice?.(t('automation.hunt.started', { loopName: loop.name, rate }), 'hunt-move');
+    this.sayUnrated(target);
     this.sayExpected(spot);
     this.events.decided?.({
       at: this.now(),
@@ -1103,7 +1113,8 @@ function spotTarget(spot: HuntingSpot): Target | null {
   return {
     key: spot.key,
     spot,
-    loop: huntLoop(spot, t),
+    // A shelf loop is run as it is filed; a place's loop is built from its ring.
+    loop: spot.loop ?? huntLoop(spot, t),
     start,
     expected: spot.estimate.expPerHour,
     copper: spot.estimate.copperPerHour,

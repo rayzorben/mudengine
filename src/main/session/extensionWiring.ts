@@ -53,6 +53,7 @@ export interface ExtensionWiring {
   errands: Pick<
     Errands,
     | 'huntingGrounds'
+    | 'ratingPending'
     | 'realmSpeed'
     | 'realmClass'
     | 'capabilities'
@@ -134,7 +135,7 @@ export function sessionExtensions(wiring: ExtensionWiring): SessionExtensions {
       lairOdds: (room) => wiring.odds.lair(room),
       fightOdds: (monster, as, attack) =>
         as === undefined ? wiring.odds.mob(monster) : wiring.odds.mobAs(monster, as, attack),
-      lairsUnrun: () => wiring.odds.lairsLeft,
+      lairsUnrun: () => wiring.odds.lairsLeft + (errands.ratingPending() ? 1 : 0),
       blessings: () => wiring.blessings.entries(),
       fled: wiring.fled,
       trainersAhead: (levels) => wiring.trainLevel.trainersAhead(levels, errands.reachKey()),

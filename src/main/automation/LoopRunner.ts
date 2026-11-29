@@ -181,6 +181,12 @@ export interface LoopPlanner {
 export class LoopRunner implements SessionModule {
   private loop: Loop | null = null;
   /**
+   * The last run number handed out, and the run the lap last started is:
+   * what tells one run of a loop from the next of the same name.
+   */
+  private runsGiven = 0;
+  private run = 0;
+  /**
    * Where each of this run's stops is, by stop index — resolved once at
    * `start`, so a stop the realm cannot place stays null for the run and is
    * simply not drawn. Parallel to `loop.stops`, so stepping on and `reverse`
@@ -402,6 +408,21 @@ export class LoopRunner implements SessionModule {
     this.walk = walk;
   }
 
+  /**
+   * A number for a start that may be held before it goes (`Travel.startLoop`,
+   * while a stopper is bought): the lap it starts, whenever that is, is this
+   * run, and a lap anyone else starts meanwhile is another.
+   */
+  reserveRun(): number {
+    this.runsGiven += 1;
+    return this.runsGiven;
+  }
+
+  /** Which run the lap last started is; 0 before any. */
+  get lapRun(): number {
+    return this.run;
+  }
+
   get progress(): LoopProgress {
     const running = this.status === 'running';
     return {
@@ -484,9 +505,10 @@ export class LoopRunner implements SessionModule {
     return true;
   }
 
-  /** Start looping. Returns a refusal, or null once it is running. */
-  start(loop: Loop, state: CharacterState): string | null {
+  /** Start looping, as `run` where the caller reserved one. Returns a refusal, or null once it is running. */
+  start(loop: Loop, state: CharacterState, run = this.reserveRun()): string | null {
     if (state.phase !== 'in-game') return t('automation.loops.refusalNotInRealm');
+    this.run = run;
     this.loop = loop;
     this.stopRooms = this.roomsOf(loop);
     this.legs.reset();

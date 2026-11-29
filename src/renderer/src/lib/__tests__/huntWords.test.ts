@@ -24,6 +24,11 @@ describe('how the hunting card says a figure', () => {
     expect(backIn(5)).toBe(t('cards.hunting.time.minutes', { count: '4.5' }));
     expect(backIn(2.5)).toBe(t('cards.hunting.time.minutes', { count: 2 }));
     expect(backIn(1)).toBe(t('cards.hunting.time.seconds', { count: 30 }));
+    // A monster's own clock is whole hours: one, two, and three days.
+    expect(backIn(60)).toBe(t('cards.hunting.time.hours', { count: 1 }));
+    expect(backIn(30)).toBe(t('cards.hunting.time.minutes', { count: '29.5' }));
+    expect(backIn(120)).toBe(t('cards.hunting.time.hours', { count: 2 }));
+    expect(backIn(4320)).toBe(t('cards.hunting.time.hours', { count: 72 }));
     expect(refillLong(KOBOLDS)).toBe(t('cards.hunting.refill.each', { time: backIn(2) }));
   });
 

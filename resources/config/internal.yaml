@@ -753,28 +753,20 @@ tuning:
   loot:
     expiresMs: 5000
 
-  # Where to hunt — `src/shared/hunting.ts`, the cycle model MMUD-Explorer's
-  # Model D is built on, closed-form. `roundSeconds` is a combat round;
-  # `restTickSeconds` and `passiveTickSeconds` the two regeneration ticks;
-  # `killOverheadMs` the looting and retargeting per kill; `stepMs` one
-  # step of a walk; `greatermudRespawnOffsetSeconds` the thirty seconds
-  # GreaterMUD's regen adds before comparing with a room's delay (its author
-  # calls it a kept bug), so a lair comes back that much sooner there;
-  # `backstabMultiplier` what the opening backstab is worth in swings
-  # (measured 4.1×); `maxLoopRooms` bounds a loop, and `maxSpots` is how many
-  # of the best are measured properly -- every other lair is still listed, on
-  # the first estimate. `measuredFightsMin` is how many of the character's own
-  # opened fights price a kill where the realm's arithmetic is not known (off
-  # the GreaterMUD lineage): its measured damage a round against the
-  # monster's health. `trivialShare` leaves out a lair that could not take
-  # that share off an unarmoured character, the bar read
-  # `automation.hunting.trivialLevelMargin` lower; `clusterRadius` is how far
-  # apart a loop's own rooms are measured and `fillerRadius` how far off the ring a filler lair
-  # may lie; `sizeTolerance` is how far under the best rate a smaller loop may
-  # fall and still be chosen, since past the clock the rate is flat but for
-  # the rounding of rest ticks. The step itself is the server's own movement
-  # delay from the pack's weight where the family states one; `stepMs` stands
-  # in otherwise.
+  # Where to hunt. The simulator behind the Hunting grounds card prices every
+  # spot (`src/shared/hunt*.ts`); these are the realm's clocks as the client
+  # reads them and what the survey lays over the simulator's hour.
+  # `roundSeconds` is a combat round; `restTickSeconds` and
+  # `passiveTickSeconds` the two regeneration ticks; `stepMs` one step of a
+  # walk where the pack's weight is unknown; `greatermudRespawnOffsetSeconds`
+  # the thirty seconds GreaterMUD's regen adds before comparing with a room's
+  # delay (its author calls it a kept bug), so a lair comes back that much
+  # sooner there. `maxLoopRooms` bounds the ring a hunt walks at a lair, and
+  # `maxSpots` is how many of the best spots are handed back with a ring
+  # ordered; every other one is still listed. `trivialShare` leaves out a
+  # lair that could not take that share off an unarmoured character, the bar
+  # read `automation.hunting.trivialLevelMargin` lower; `clusterRadius` is how
+  # far apart a ring's rooms are measured.
   hunting:
     roundSeconds: 5
     restTickSeconds: 15
@@ -798,36 +790,21 @@ tuning:
     speedSlack: 0.15
     speedShare: 0.8
     speedTickParts: 3
-    # killOverheadMs is a guess until the character's own fights time the gap
-    # from a kill to the next engagement in the room (up to killGapMostMs).
-    # engageMs is the wait from *Combat Engaged* to the first swing,
-    # measured 2.1 s on paramud; the character's own fights replace it too.
-    killOverheadMs: 1500
-    engageMs: 2100
-    killGapMostMs: 10000
     stepMs: 1250
     greatermudRespawnOffsetSeconds: 30
-    backstabMultiplier: 4
     maxLoopRooms: 8
     maxSpots: 24
-    measuredFightsMin: 30
     # How many rounds a spell's casts, or an attack's swings at one figure
     # the sheet stated, are counted in before what the realm did outranks
     # the formula and the sheet. A round counts once its target lived
     # through it; for swings, not a fight's first.
     measuredRoundsMin: 30
-    # A party member's damage a round is measured off this session's fights
-    # it struck in (measuredFightsMin of them); the lairs' fights beside the
-    # party are run again once it moves by partyDamageStep of itself.
-    partyDamageStep: 0.1
     trivialShare: 0.1
     clusterRadius: 30
     # How far, in steps, a collect loop looks for more lairs when the ring at
     # clusterRadius found only one. Only used then; a wider ring is a longer
     # walk between stops.
     lonelyLairRadius: 90
-    fillerRadius: 8
-    sizeTolerance: 0.05
     # A hunt's measured exp an hour, per character and spot: trusted for a week,
     # only from a stay of ten minutes or more, and the pace it puts on unhunted
     # grounds kept between a fifth and ten times the estimate.
@@ -848,6 +825,12 @@ tuning:
     refillsLeast: 3
     refillShortestSeconds: 3
     refillsKept: 12
+    # A timed clock is the middle of 3 to 12 gaps, so nearly every new gap
+    # moves it a little. The Hunting grounds card prices a place on a new
+    # clock only when it differs from the one in use by more than
+    # refillMovedShare of it; a tenth is the spread of a lair timed at 18 to
+    # 20 seconds.
+    refillMovedShare: 0.1
 
     # How often automatic hunting (`automation.hunting`) may ask the survey. A
     # sweep prices every lair the exits reach and a status line arrives every
@@ -868,6 +851,10 @@ tuning:
     # How many priced answers one character's planner keeps, so going back to
     # a gear set does not price every lair again. One answer is about 2 MB.
     plansKept: 16
+    # How many times in a row working out a character's rating may fail
+    # before automatic hunting is told it cannot be worked out. Other gear, a
+    # level or a changed loop is rated afresh.
+    ratingFailuresMost: 3
 
   # Going back for the kit after a death — `GearRecovery`. `collectMs` is how
   # long the pack has to reflect the `get`s before the kit is put on with what

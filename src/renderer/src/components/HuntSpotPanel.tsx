@@ -9,8 +9,26 @@ import { useHuntPlan } from '../hooks/useHuntPlan';
 import { usePopoverFrame } from '../hooks/usePopoverFrame';
 import type { HuntAsked } from '../lib/huntPanels';
 import type { HuntApi } from '../lib/huntPlanStore';
+import { spotTitle, type SpotRow } from '../lib/huntRows';
 import { UNKNOWN } from '@shared/template';
 import { t } from '../lib/i18n';
+
+/** What the open spot is: a loop, a lair, a monster a room keeps, or a room seen refilling. */
+function kindWord(row: SpotRow): string {
+  if (row.kind === 'loop') return t('cards.hunting.detail.loop');
+  switch (row.lair.via) {
+    case undefined:
+      return t('cards.hunting.detail.lair');
+    case 'resident':
+      return t('cards.hunting.detail.single');
+    case 'seen':
+      return t('cards.hunting.detail.seen');
+    default: {
+      const unhandled: never = row.lair.via;
+      return String(unhandled);
+    }
+  }
+}
 
 export interface HuntSpotPanelProps {
   asked: HuntAsked;
@@ -50,7 +68,7 @@ export default function HuntSpotPanel({
     onDismiss,
     onEscape: escape
   });
-  const name = row === null ? '' : row.kind === 'loop' ? row.loop.name : row.lair.name;
+  const name = row === null ? '' : spotTitle(row);
   return createPortal(
     <div
       aria-label={t('cards.hunting.detail.ariaLabel', { name })}
@@ -60,15 +78,7 @@ export default function HuntSpotPanel({
       {...frame.props}
     >
       <PopoverHead
-        badge={
-          row === null ? null : (
-            <span className="badge">
-              {row.kind === 'loop'
-                ? t('cards.hunting.detail.loop')
-                : t('cards.hunting.detail.lair')}
-            </span>
-          )
-        }
+        badge={row === null ? null : <span className="badge">{kindWord(row)}</span>}
         onClose={onDismiss}
         onGrab={frame.onGrab}
         onPin={frame.togglePin}

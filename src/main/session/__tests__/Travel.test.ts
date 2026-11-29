@@ -151,6 +151,11 @@ function travel(
       progress: NO_LOOP,
       // As `LoopRunner.start`: null once the loop has started, otherwise the refusal.
       start: vi.fn<TravelParts['loops']['start']>(() => null),
+      // As `LoopRunner.reserveRun`: the next run number.
+      reserveRun: (() => {
+        let runs = 0;
+        return () => (runs += 1);
+      })(),
       stop: vi.fn(),
       // As `LoopRunner.resume` with no loop stopped.
       resume: vi.fn<TravelParts['loops']['resume']>(() => t('automation.loops.refusalNotStopped')),

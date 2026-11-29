@@ -208,6 +208,9 @@ notices:
     jobFailed: 'The hunting planner could not finish a {kind} ({error}).'
     lapsFailed: 'The hunting planner has no loops to price: their laps could not be planned
       ({error}).'
+    oldWorld: 'The Hunting Grounds card has nothing to rate hunting spots with: the world database
+      {file} was converted by an older version of the client. Convert the world database again.'
+    ratingFailed: 'The Hunting Grounds card could not rate {name} for automatic hunting ({error}).'
     saving: "Saving the hunting planner's characters: {changes}."
     change:
       none: nothing changed
@@ -892,6 +895,9 @@ notices:
     sharedSpotWorthWent: The "Shared Spot Worth %" setting was removed from {file}. Exp is split
       with everyone hitting a monster when it dies, so a lair with another player in it is rated on
       what it pays.
+    roomCostLimitWent: The "Skip Rooms Costing Over %" setting was removed from {file}. The
+      Hunting Grounds card now rates every spot with the simulator, which leaves out a spot that
+      kills too often.
     unplacedExitsUnmarked: 'In {file}, the exits design no longer adds "?" to the line: where
       the client does not know which room it is, the game''s own line is shown instead.'
     shelfStrikesLearned: The shipped shop design in {file} now strikes out a scroll whose spell
@@ -1208,6 +1214,10 @@ notices:
         one: '{fileName} held a spell duration of 0 seconds, which an earlier version wrote and
           which stopped the record saving. It is removed.'
       saveError: 'Could not save {fileName}: {message}'
+      # Rates kept under the old survey's spot keys name no spot now (2026-11-28).
+      oldHuntRatesDropped: '{fileName} held {count} measured exp rates for hunting spots as the
+        client listed them before the Hunting Grounds card rated them. They are dropped; a spot is
+        measured again the next time it is hunted.'
       setAside: '{fileName} held the record for {other}. It is kept as {asideName}, and comes back
         when this character plays there again; {fileName} now holds the record for {realm}.'
     problemConvertFailed: 'Could not read the world database {file}: {reason}.'
@@ -2459,10 +2469,11 @@ cards:
       gaveUp: '{loopName} stopped: {reason}'
   hunting:
     title: 'Hunting Grounds'
-    caption: 'Loops and lairs rated for one character, best first'
+    caption: 'Loops, lairs and single monsters rated for one character, best first'
     kind:
       loops: 'Loops'
       lairs: 'Lairs'
+      singles: 'Single monsters'
     columns:
       spot: 'Spot'
       exp: 'Exp an hour'
@@ -2478,15 +2489,19 @@ cards:
     find:
       loops: 'Find a loop or a lair on it'
       lairs: 'Find a lair, a monster or a room'
+      singles: 'Find a monster or its room'
     count:
       loops: '{count} of {total} loops, best first for {name} in {set}. The figure is for what is
         worn. The tag says when other gear does better.'
       lairs: '{count} of {total} lairs, in the order chosen under Filters, for {name} in {set}. The
         figure is for what is worn. The tag says when other gear does better.'
+      singles: '{count} of {total} monsters that live in one room, in the order chosen under
+        Filters, for {name} in {set}. Each is one kill every time the game puts it back.'
     empty:
       loops: 'No loop pays for this character with these filters. Try Lairs, or turn off the filter
         that hides spots that pay nothing.'
       lairs: 'No lair is left by these filters.'
+      singles: 'No monster that lives in one room is left by these filters.'
     status:
       loading: "Reading the realm's monsters, items and lairs…"
       noData: "This character's realm has no world database to plan over."
@@ -2519,6 +2534,7 @@ cards:
       hideGated: 'Hide spots behind a level gate'
       hideUnsafe: 'Hide spots that pay nothing'
       sort: 'Sort lairs by'
+      sortSingles: 'Sort monsters by'
     sort:
       active: 'exp an hour'
       best: "the best set's exp an hour"
@@ -2533,6 +2549,10 @@ cards:
       loopSub: '{steps} steps, {rooms} lair rooms'
       loopSubLap: '{steps} steps, {rooms} lair rooms, a lap of {minutes} min'
       lairSub: '{mobs}. From {first}, rooms: {rooms}'
+      # A monster the realm keeps in one room (`Rooms.NPC`), on its own regen time.
+      residentSub: 'Lives in {room}, {at}. Back {time} after it is killed.'
+      # A room with no lair in the world database that the client timed refilling.
+      seenSub: '{mobs}. One room, {at}, seen refilling: back in {time}.'
       byLair: 'By lair: {ways}'
       byLairMore: 'By lair: {ways}; and {count} more'
       loopGated: 'Part of it is behind a level gate.'
@@ -2555,9 +2575,13 @@ cards:
       noWay: 'Lairs with no way in that the world database shows: {count}.'
       next: '{count} lairs cannot be walked to now. The next {opening} open at level {level}:
         {names}.'
+      noWaySingles: 'Monsters in rooms with no way in that the world database shows: {count}.'
+      nextSingles: '{count} of these monsters cannot be walked to now. The next {opening} open at
+        level {level}: {names}.'
     time:
       seconds: '{count} s'
       minutes: '{count} min'
+      hours: '{count} h'
     refill:
       each: 'each back in {time}'
       mixed: 'back in {parts}'
@@ -2632,9 +2656,16 @@ cards:
       ariaLabel: 'Selected spot: {name}'
       loop: 'Loop'
       lair: 'Lair'
+      single: 'Single monster'
+      seen: 'Refilling room'
       none: 'Choose a spot on the Hunting card to see what it pays and the gear it needs.'
       loopWhere: '{steps} steps, {rooms} lair rooms.'
       lairWhere: 'Rooms: {rooms}, the first {first}, {refill}.'
+      residentWhere: 'Lives in {room}, {at}. The game puts it back {time} after it is killed.'
+      seenWhere: 'One room, {at}, with no lair in the world database. It was seen refilling, back
+        in {time}.'
+      oneRoomWaits: 'It is one fight each time the room is back, and {waits} of the hour is spent
+        waiting for it.'
       asWorn: 'Exp an hour as worn'
       withGear: 'With the gear it needs'
       tryingGear: 'trying gear'
@@ -2650,6 +2681,8 @@ cards:
         {reason}.'
       cost: 'Loses {loss} of hits a lair and rests {rest} of the hour. The worst round is {worst} of
         {hits} hits.'
+      costRoom: 'Loses {loss} of hits a fight and rests {rest} of the hour. The worst round is
+        {worst} of {hits} hits.'
       needsAll: 'This rate needs all {rooms} rooms. A lap of them takes {minutes} min.'
       needsAllWaits: 'This rate needs all {rooms} rooms. A lap of them takes {minutes} min, and
         {waits} of the hour is spent waiting for them to regen.'
@@ -2669,6 +2702,7 @@ cards:
     needs:
       headingLoop: 'Gear this loop needs'
       headingLair: 'Gear this lair needs'
+      headingRoom: 'Gear this room needs'
       checking: 'Trying gear here…'
       failed: 'The gear search did not finish.'
       further: 'Still searching from other starting gear…'
@@ -2693,12 +2727,14 @@ cards:
       caption: 'The monsters at {lair}, with what each does and takes'
       empty: 'This lair lists no monster.'
       lairsAnHour: 'Lairs an hour'
+      fightsAnHour: 'Fights an hour'
       lairsOfSupply: '{lairs} of the {supply} that regen'
       roundsToKill: 'Rounds to kill one'
       roundsValue: '{rounds}, at {dealt} a round against {hits} hits'
       takenARound: 'Damage taken a round'
       takenValue: '{taken} from each monster still standing'
       hitsLost: 'Hits lost a lair'
+      hitsLostFight: 'Hits lost a fight'
       hitsLostRest: '{lost} of {hits}, then {seconds} s of rest'
       hitsLostNoRest: '{lost} of {hits}, with no rest needed'
       worstRound: 'Worst round seen'
@@ -6125,9 +6161,6 @@ settings:
     betterSpotRadius: Better Spot Within (steps)
     betterSpotRadiusHint: How far a loop that stopped for earning too little exp looks for a better
       spot to name.
-    maxDamageShare: Skip Rooms Costing Over %
-    maxDamageShareHint: A room whose one visit takes more than this share of your health is left out
-      of the hunting spots.
     trivialLevelMargin: Too Easy Health Margin %
     trivialLevelMarginHint: A room that could not take a tenth of your health off you unarmoured is
       left out as too easy; your health is read this much lower for that test.
@@ -7154,6 +7187,15 @@ session:
     noRealmData: This realm has no world data loaded, so there is no way to say where to hunt.
     unknownRoom: The client does not know where this character is yet; move or look first.
     better: Within {steps} steps, {mobs} at {room} should pay about {rate}/hr.
+    # Why the simulator could not rate the character (`HuntUnrated`).
+    unrated:
+      oldWorld: The Hunting Grounds card has nothing to rate hunting spots with. This realm's world
+        database was converted by an older version of the client. Convert the world database again.
+      sheetUnread: The client has not read this character's level, class and stats yet, so it
+        cannot rate hunting spots. Type "stat".
+      # The ask failed `tuning.hunting.ratingFailuresMost` times running for the character as it stands.
+      failed: The Hunting Grounds card's rating of this character could not be worked out, so no
+        hunting spot is chosen. It is tried again when this character's gear or level changes.
   loop:
     ambiguousStopName: '{count} rooms are called {name}. Name it as "{name} {map}/{room}".'
     preferUnresolved: The route {loopName} names a stop the world data cannot pin down, so it is not
@@ -7855,7 +7897,6 @@ automation:
   hunt:
     becauseBetter: this lair pays {here} an hour and another is worth about {rate}
     becauseRate: 'the best lair within reach pays about {rate} an hour'
-    becauseFilled: the lair waits on its regen, and lairs nearby fill the wait
     becauseSwitch: automatic hunting is on
     company: '{who} is hunting this lair too. Exp is split with everyone hitting a monster when it
       dies, so what {loopName} pays is measured again from now.'
@@ -7888,11 +7929,11 @@ automation:
     takingOver: 'stopping {loopName} to walk to the spot an extension chose'
     refusalSteeredGone: The spot an extension chose is no longer on the hunting list.
     stoppedForBetter: '{mob} pays better'
-    stoppedForFiller: adding lairs nearby while it regens
-    # The lair being hunted is now planned with lairs nearby, fought while it regens.
-    filled:
-      one: '{loopName} waits on its regen, so the loop now takes in a lair nearby.'
-      many: '{loopName} waits on its regen, so the loop now takes in {count} lairs nearby.'
+    # Recorded while the simulator has not rated the character yet (2026-11-28).
+    waitingForRating: waiting for the Hunting Grounds card's rating of this character
+    # Party members with no saved character on the Hunting Grounds card (2026-11-28).
+    unrated: 'The exp rate counts no damage from {who}: no saved character on the Hunting Grounds
+      card has that name. Each still takes a share of the exp.'
     stoodDown: You stopped {loopName}, so Auto-Hunt is paused until this character levels, changes
       gear, or a loop stops for paying too little.
     whyStopped: the walk stopped

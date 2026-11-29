@@ -12,7 +12,14 @@ import { every, fmt, itemSummary, methodWord, NONE, pct, slotWord } from '../lib
 import { tuning } from '../lib/tuning';
 import { t } from '../lib/i18n';
 import type { HuntSlotId } from '@shared/huntCharacter';
-import { index, isEvil, mobAbil, type HuntData, type HuntItem } from '@shared/huntData';
+import {
+  index,
+  isEvil,
+  isLairGroup,
+  mobAbil,
+  type HuntData,
+  type HuntItem
+} from '@shared/huntData';
 import type { HuntLairRow } from '@shared/huntLair';
 import type { HuntPartyRow } from '@shared/huntParty';
 import type { HuntSheet } from '@shared/huntSheet';
@@ -194,18 +201,24 @@ function Figures({ row, sheet }: { row: LairRow; sheet: HuntSheet }) {
   const worst = worstRound(a);
   const risk = 'risk' in a ? a.risk : undefined;
   const drag = 'drag' in a ? a.drag : undefined;
+  // One room is a fight each time it is back; a lair group is its rooms.
+  const group = isLairGroup(row.lair);
+  // A monster on a clock of hours is fought less than once an hour, which a whole number says as 0.
+  const count = (n: number): number => (group ? Math.round(n) : Number(n.toFixed(2)));
   return (
     <dl className="readout">
       {pace !== null && (
         <>
-          <dt>{t('cards.hunting.fight.lairsAnHour')}</dt>
+          <dt>
+            {group ? t('cards.hunting.fight.lairsAnHour') : t('cards.hunting.fight.fightsAnHour')}
+          </dt>
           <dd>
             {Number.isFinite(pace.supply)
               ? t('cards.hunting.fight.lairsOfSupply', {
-                  lairs: Math.round(pace.lairsPerHour),
-                  supply: Math.round(pace.supply)
+                  lairs: count(pace.lairsPerHour),
+                  supply: count(pace.supply)
                 })
-              : Math.round(pace.lairsPerHour)}
+              : count(pace.lairsPerHour)}
           </dd>
         </>
       )}
@@ -223,7 +236,9 @@ function Figures({ row, sheet }: { row: LairRow; sheet: HuntSheet }) {
       <dd>{t('cards.hunting.fight.takenValue', { taken: a.avgDmg.toFixed(1) })}</dd>
       {pace !== null && (
         <>
-          <dt>{t('cards.hunting.fight.hitsLost')}</dt>
+          <dt>
+            {group ? t('cards.hunting.fight.hitsLost') : t('cards.hunting.fight.hitsLostFight')}
+          </dt>
           <dd>
             {pace.restPerLair > 0
               ? t('cards.hunting.fight.hitsLostRest', {

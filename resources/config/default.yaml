@@ -1958,9 +1958,9 @@ automation:
   #
   # There is no floor here: `walk.minExpPerHour` above is the rate below which
   # nothing is worth walking to, and the survey's own exclusions -- a lair
-  # whose worst spawn would take too much of the bar, one too trivial to pay --
-  # are the safety. Two names for one question is how somebody sets one and
-  # wonders why the other still decides.
+  # the Hunting grounds card rates as killing too often, one too trivial to
+  # pay -- are the safety. Two names for one question is how somebody sets one
+  # and wonders why the other still decides.
   #
   # `cashPerHour` is copper an hour the hunt should earn; 0 is exp alone. A
   # spot paying it ranks above every spot that does not, and a loop short of it
@@ -1981,9 +1981,6 @@ automation:
     # How far a loop that stopped for earning too little looks for a better
     # spot to name, in steps.
     betterSpotRadius: 80
-    # A room whose one visit takes more than this share of the health bar is
-    # left out: its rate is mostly resting.
-    maxDamageShare: 0.5
     # A room that could not take a tenth of the bar off an unarmoured character
     # is beneath this level and left out; the bar is read this much lower for
     # that test.

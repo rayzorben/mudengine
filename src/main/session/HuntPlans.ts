@@ -7,22 +7,26 @@
  * a lair's search, a spot's scores and a pool's search, a newer ask of the
  * same kind replaces the one still running, which is answered null.
  */
-import { ownAlignment, type CharacterState } from '../../shared/character';
+import path from 'node:path';
+
+import { joinedMembers, ownAlignment, type CharacterState } from '../../shared/character';
 import { canPrice, readHuntCharacter } from '../../shared/huntCharacter';
 import type { HuntData, HuntLoop } from '../../shared/huntData';
 import { characterFromFacts } from '../../shared/huntFacts';
 import type { HuntSwaps } from '../../shared/huntGear';
-import type {
-  HuntEvaluateAsk,
-  HuntEvaluateReply,
-  HuntFound,
-  HuntMembers,
-  HuntScoreAsk,
-  HuntScored,
-  HuntSearchAllAsk,
-  HuntSearchAsk,
-  HuntSearchProgress,
-  HuntSwapsAsk
+import {
+  hydrate,
+  type HuntEvaluated,
+  type HuntEvaluateAsk,
+  type HuntEvaluateReply,
+  type HuntFound,
+  type HuntMembers,
+  type HuntScoreAsk,
+  type HuntScored,
+  type HuntSearchAllAsk,
+  type HuntSearchAsk,
+  type HuntSearchProgress,
+  type HuntSwapsAsk
 } from '../../shared/huntPlan';
 import {
   NO_HUNT_REALM,
@@ -31,15 +35,24 @@ import {
   type HuntUnreached
 } from '../../shared/huntRealm';
 import { savedChanges, type HuntSaved, type HuntSavedChange } from '../../shared/huntSaved';
+import { lapInReach } from '../../shared/huntSpots';
 import { bestFirst, worthFullSearch } from '../../shared/huntWork';
 import { errorMessage } from '../../shared/values';
 import { roomAddress, type RoomId } from '../../shared/world';
 import type { HuntAnswer, HuntJob, HuntRunner, HuntShelf } from '../app/huntBench';
 import { t } from '../app/i18n';
+import { nextTurn } from '../app/nextTurn';
 import { tuning } from '../app/tuning';
 import type { BuiltHunt } from '../world/huntIndex';
-import { huntDataOf, huntLoopsOf, type ShelfLap } from '../world/huntLoops';
-import { openingLevels } from './gatedGrounds';
+import {
+  huntDataOf,
+  huntLoopsOf,
+  NO_HUNT_EXTRA,
+  type HuntExtra,
+  type ShelfLap
+} from '../world/huntLoops';
+import { openingSearch } from './gatedGrounds';
+import { RATING_PENDING, type HuntRater, type HuntRating } from './huntRater';
 import { alignOf, factsOfCharacter } from './huntSelf';
 
 function changeWord(change: HuntSavedChange): string {
@@ -71,6 +84,8 @@ export interface HuntPlansParts {
   file(): string | null;
   /** The shelf's loops with their planned laps (`SessionLaps.laps`); null where none can be planned. */
   laps(): Promise<readonly ShelfLap[] | null>;
+  /** What the session learned of its realm while playing: rooms timed refilling, and refills timed. */
+  extra(tables: BuiltHunt): HuntExtra;
   character(): CharacterState;
   reach: {
     /** Every room the character can walk to from `from` as it stands (`Errands.reachNow`). */
@@ -95,27 +110,44 @@ type Replaced = 'swaps' | 'search' | 'score' | 'searchAll';
 interface Asked<A> {
   readonly answer: Promise<A | null>;
   drop(): void;
+  /** Whether `drop` is why the answer is null: an ask let go, as against one that failed. */
+  dropped(): boolean;
 }
+
+/** The extra's content as one string, whatever order its delays were written in. */
+const extraKey = (extra: HuntExtra): string =>
+  JSON.stringify([extra.lairs, Object.entries(extra.delays).sort(([a], [b]) => (a < b ? -1 : 1))]);
+const NO_EXTRA_KEY = extraKey(NO_HUNT_EXTRA);
 
 /** One realm file's tables, the loops the card was last told, and what was priced over them. */
 interface Realm {
   readonly file: string;
   readonly built: Promise<BuiltHunt | null>;
+  /** `built` once it has answered: undefined while the file is read, null for a file with no tables. */
+  tables: BuiltHunt | null | undefined;
   /** The laps the loops were made from: undefined before any were planned, null where none can be. */
   laps: readonly ShelfLap[] | null | undefined;
   loops: readonly HuntLoop[];
+  /** What the session had learned at the last `realm`, and its content as `extraKey` gives it. */
+  extra: HuntExtra;
+  extraKey: string;
   stamp: number;
   data: { readonly stamp: number; readonly data: HuntData } | null;
   /** The level that opens each lair place asked about, while what decides a way (`reachKey`) holds. */
   opens: { readonly key: string; readonly levels: Map<string, number | null> } | null;
   readonly priced: Map<string, Asked<HuntEvaluateReply>>;
+  /** The ratings read back whole, by the key they were priced under, and the keys still being priced. */
+  readonly rated: Map<string, HuntEvaluated>;
+  readonly rating: Set<string>;
+  /** How many asks for a rating failed one after another, by its key; none once one answers. */
+  readonly failed: Map<string, number>;
 }
 
-/** Names a shelf's loops to every worker's bench, which the sessions share, so no two shelves share one. */
+/** Names a shelf's loops and extra to every worker's bench, which the sessions share, so no two shelves share one. */
 let stamps = 0;
 
 const BLANK = readHuntCharacter(null);
-export class HuntPlans {
+export class HuntPlans implements HuntRater {
   private held: Realm | null = null;
   /** The laps last planned, taken up by the next `realm`; undefined until a plan has finished. */
   private planned: readonly ShelfLap[] | null | undefined = undefined;
@@ -134,36 +166,136 @@ export class HuntPlans {
   constructor(private readonly parts: HuntPlansParts) {}
 
   /**
-   * What the card needs once: the data with the loops planned so far, and
-   * every ask after is priced over those loops until the next `realm`.
+   * What the card needs once: the data with the loops planned so far and
+   * what the session has learned so far, and every ask after is priced over
+   * those until the next `realm`.
    */
   async realm(): Promise<HuntRealm> {
     const saved = this.parts.saved()?.saved ?? NO_HUNT_REALM.saved;
     const realm = this.realmNow();
     const built = realm === null ? null : await realm.built;
     if (realm === null || built === null || this.disposed) return { ...NO_HUNT_REALM, saved };
+    const data = this.takeUp(realm, built);
+    const loopsShut = this.loopsShut(realm);
+    return {
+      data,
+      planning: realm.laps === undefined,
+      loopsShut,
+      unreached: await this.unreached(realm, data),
+      self: this.self(data, this.parts.character()),
+      saved
+    };
+  }
+
+  /**
+   * The realm's data with the laps planned so far and what the session has
+   * learned so far. The shelf's stamp moves only when one of them changed,
+   * so nothing is priced again for an ask that changed nothing.
+   */
+  private takeUp(realm: Realm, built: BuiltHunt): HuntData {
     this.planLaps();
     if (this.planned !== realm.laps) {
       realm.laps = this.planned;
       realm.loops = huntLoopsOf(built, this.planned ?? []);
       realm.stamp = ++stamps;
     }
-    if (realm.data?.stamp !== realm.stamp) {
-      realm.data = { stamp: realm.stamp, data: huntDataOf(built, realm.loops) };
+    const extra = this.parts.extra(built);
+    if (extra !== realm.extra) {
+      const key = extraKey(extra);
+      // The same content in a new object is the same shelf: nothing is priced again.
+      if (key !== realm.extraKey) realm.stamp = ++stamps;
+      realm.extra = extra;
+      realm.extraKey = key;
     }
-    const { data } = realm.data;
-    return {
-      data,
-      planning: realm.laps === undefined,
-      unreached: this.unreached(realm, data),
-      self: this.self(data),
-      saved
-    };
+    if (realm.data?.stamp !== realm.stamp) {
+      realm.data = {
+        stamp: realm.stamp,
+        data: huntDataOf(built, realm.loops, realm.extra)
+      };
+    }
+    return realm.data.data;
+  }
+
+  /**
+   * `state` rated at every lair place and loop, with the party members a
+   * saved character is named for (the game's names, whatever their case)
+   * rated beside it. Answered from what was kept; where nothing was, the ask
+   * is started and the answer is pending. A hunt that never opened the card
+   * is rated the same way, since the laps and the session's extra are taken
+   * up here as `realm` takes them.
+   */
+  rated(state: CharacterState): HuntRating {
+    const realm = this.realmNow();
+    if (realm === null) return { kind: 'none', why: 'no-world' };
+    if (realm.tables === undefined) return RATING_PENDING;
+    if (realm.tables === null) return { kind: 'none', why: 'old-world' };
+    const data = this.takeUp(realm, realm.tables);
+    // Rated without its loops, a hunt would set off for a lair a loop then outranks.
+    if (realm.laps === undefined) return RATING_PENDING;
+    const self = this.self(data, state);
+    if (self === null) return { kind: 'none', why: 'sheet-unread' };
+    const saved = this.parts.saved()?.saved ?? NO_HUNT_REALM.saved;
+    const sheets = new Map(saved.chars.map((one) => [one.name.toLowerCase(), one]));
+    const mates: HuntMembers[number][] = [];
+    const unrated: string[] = [];
+    for (const { name } of joinedMembers(state)) {
+      const sheet = sheets.get(name.toLowerCase());
+      const gear = sheet?.sets[sheet.active]?.gear;
+      if (sheet === undefined || gear === undefined) unrated.push(name);
+      else mates.push({ name, char: sheet.char, gear });
+    }
+    const members: HuntMembers = [{ name: self.name, char: self.char, gear: self.gear }, ...mates];
+    const ask: HuntEvaluateAsk = { members, rounds: saved.rounds };
+    const key = `${realm.stamp}#${JSON.stringify(ask)}`;
+    const { name } = self;
+    const evaluated = realm.rated.get(key);
+    if (evaluated !== undefined) {
+      // Taken out and put back, as `asking` does: the rating read on every line is the last to go.
+      realm.rated.delete(key);
+      realm.rated.set(key, evaluated);
+      const rated = members.map((member) => member.name);
+      return { kind: 'rated', data, evaluated, laps: realm.laps ?? [], rated, unrated };
+    }
+    const { ratingFailuresMost } = tuning().hunting;
+    if ((realm.failed.get(key) ?? 0) >= Math.max(1, ratingFailuresMost)) {
+      return { kind: 'none', why: 'failed' };
+    }
+    if (!realm.rating.has(key)) {
+      realm.rating.add(key);
+      const asked = this.asking(realm, ask);
+      void asked.answer
+        .then((reply) => {
+          realm.rating.delete(key);
+          // An ask let go for newer ones never ran: it is asked again, and is no failure.
+          if (reply === null && asked.dropped()) return;
+          const back = reply === null ? null : hydrate(data, reply);
+          // No answer (the pool said why), or one naming a lair or loop the shelf does not hold.
+          if (back === null) return noteFailure(realm, key);
+          realm.failed.delete(key);
+          realm.rated.set(key, back);
+          for (const oldest of realm.rated.keys()) {
+            if (realm.rated.size <= Math.max(1, tuning().hunting.plansKept)) break;
+            realm.rated.delete(oldest);
+          }
+        })
+        .catch((error: unknown) => {
+          realm.rating.delete(key);
+          noteFailure(realm, key);
+          this.parts.say(t('notices.huntPlans.ratingFailed', { name, error: errorMessage(error) }));
+        })
+        // `say` threw: nothing is left to tell, and the failure is counted already.
+        .catch(() => undefined);
+    }
+    return RATING_PENDING;
   }
 
   evaluate(ask: HuntEvaluateAsk): Promise<HuntEvaluateReply | null> {
     const realm = this.realmNow();
-    if (realm === null) return Promise.resolve(null);
+    return realm === null ? Promise.resolve(null) : this.asking(realm, ask).answer;
+  }
+
+  /** One evaluation over the realm's shelf, from the ask kept under its key or started now. */
+  private asking(realm: Realm, ask: HuntEvaluateAsk): Asked<HuntEvaluateReply> {
     const key = `${realm.stamp}#${JSON.stringify(ask)}`;
     const had = realm.priced.get(key);
     // Taken out and put back, so the map's order stays the order last asked.
@@ -186,7 +318,7 @@ export class HuntPlans {
       // One still waiting for a worker is dropped, so asks nobody keeps do not queue without end.
       old.drop();
     }
-    return asked.answer;
+    return asked;
   }
 
   swaps(ask: HuntSwapsAsk): Promise<HuntSwaps | null> {
@@ -244,7 +376,8 @@ export class HuntPlans {
         drop: () => {
           dropped = true;
           for (const drop of drops) drop();
-        }
+        },
+        dropped: () => dropped
       };
     });
   }
@@ -279,20 +412,34 @@ export class HuntPlans {
     const file = this.parts.file();
     if (file === null || this.disposed) return null;
     if (this.held?.file !== file) {
-      const built = this.job({ kind: 'tables', file }, (done) =>
-        done.kind === 'tables' ? done.reply : null
-      ).answer;
+      const built = this.job({ kind: 'tables', file }, (done) => {
+        if (done.kind !== 'tables') return null;
+        // Once a file: `held` keeps the answer for as long as the character plays it.
+        if (done.old)
+          this.parts.say(t('notices.huntPlans.oldWorld', { file: path.basename(file) }));
+        return done.reply;
+      }).answer;
       this.planned = undefined;
-      this.held = {
+      const held: Realm = {
         file,
         built,
+        tables: undefined,
         laps: undefined,
         loops: [],
+        extra: NO_HUNT_EXTRA,
+        extraKey: NO_EXTRA_KEY,
         stamp: ++stamps,
         data: null,
         opens: null,
-        priced: new Map()
+        priced: new Map(),
+        rated: new Map(),
+        rating: new Set(),
+        failed: new Map()
       };
+      void built.then((tables) => {
+        held.tables = tables;
+      });
+      this.held = held;
     }
     return this.held;
   }
@@ -353,8 +500,10 @@ export class HuntPlans {
       settle = resolve;
     });
     let stop: () => void = () => undefined;
+    let dropped = false;
     const drop = (): void => {
-      this.inFlight.delete(drop);
+      // Only an ask still waiting is let go; one already answered was not dropped.
+      if (this.inFlight.delete(drop)) dropped = true;
       stop();
       settle(null);
     };
@@ -363,11 +512,16 @@ export class HuntPlans {
       this.inFlight.delete(drop);
       settle(done === null ? null : take(done));
     });
-    return { answer, drop };
+    return { answer, drop, dropped: () => dropped };
   }
 
-  /** The lair places with no room the character can walk to, each with the least level that opens it. */
-  private unreached(realm: Realm, data: HuntData): HuntUnreached[] | null {
+  /**
+   * The lair places with no room the character can walk to, each with the
+   * least level that opens it. A turn of the thread is given back after each
+   * sweep: 14 whole-realm sweeps of about 28 ms on Paradigm (2026-11-28).
+   * Null where the room is not known, or what decides a way moved under it.
+   */
+  private async unreached(realm: Realm, data: HuntData): Promise<HuntUnreached[] | null> {
     const state = this.parts.character();
     const here = roomAddress(state.room);
     if (here === null) return null;
@@ -382,21 +536,31 @@ export class HuntPlans {
     const unknown = new Map(
       shut.flatMap((lair) => (levels.has(lair.g) ? [] : [[lair.g, lair.rs] as const]))
     );
-    if (unknown.size > 0) {
-      const sweeps = new Map<number, ReadonlyMap<RoomId, number>>();
-      const sweep = (at: number): ReadonlyMap<RoomId, number> => {
-        const swept = sweeps.get(at) ?? this.parts.reach.reachAt(here, at);
-        sweeps.set(at, swept);
-        return swept;
-      };
-      for (const [g, at] of openingLevels(unknown, level, sweep)) levels.set(g, at);
+    const search = openingSearch(unknown, level);
+    let step = search.next();
+    while (!step.done) {
+      const swept = this.parts.reach.reachAt(here, step.value);
+      await nextTurn();
+      // The sweeps so far are another character's reach now; the next ask starts over.
+      if (this.disposed || this.parts.reach.reachKey() !== key) return null;
+      step = search.next(swept);
     }
+    for (const [g, at] of step.value) levels.set(g, at);
     return shut.map((lair) => ({ g: lair.g, opens: levels.get(lair.g) ?? null }));
   }
 
-  /** The playing character off its sheet; null until one has given a level, a class and the six stats. */
-  private self(data: HuntData): HuntSelf | null {
-    const state = this.parts.character();
+  /** The loops whose lap the character cannot walk now, as the survey leaves them out; null where its room is not known. */
+  private loopsShut(realm: Realm): string[] | null {
+    const here = roomAddress(this.parts.character().room);
+    if (here === null) return null;
+    const reach = this.parts.reach.reachNow(here);
+    return (realm.laps ?? [])
+      .filter((lap) => !lapInReach(lap.lap.rooms, reach))
+      .map((lap) => lap.name);
+  }
+
+  /** A character off its sheet; null until one has given a name, a level, a class and the six stats. */
+  private self(data: HuntData, state: CharacterState): HuntSelf | null {
     const start = { ...BLANK, align: alignOf(ownAlignment(state)) };
     const { char, gear, found, missing } = characterFromFacts(
       data,
@@ -409,8 +573,20 @@ export class HuntPlans {
   }
 }
 
+/** One more failed ask for the rating under `key`, the counts kept for as many keys as ratings are. */
+function noteFailure(realm: Realm, key: string): void {
+  const count = (realm.failed.get(key) ?? 0) + 1;
+  realm.failed.delete(key);
+  realm.failed.set(key, count);
+  for (const oldest of realm.failed.keys()) {
+    if (realm.failed.size <= Math.max(1, tuning().hunting.plansKept)) break;
+    realm.failed.delete(oldest);
+  }
+}
+
 const shelfOf = (realm: Realm): HuntShelf => ({
   file: realm.file,
   loops: realm.loops,
+  extra: realm.extra,
   stamp: realm.stamp
 });

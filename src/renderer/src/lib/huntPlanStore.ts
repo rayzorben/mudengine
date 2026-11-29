@@ -28,7 +28,7 @@ import {
   withSet,
   withSetAt
 } from './huntRated';
-import type { SpotRow } from './huntRows';
+import { kindOfLair, type SpotRow } from './huntRows';
 import { HuntViews, type HuntView } from './huntView';
 import { tuning } from './tuning';
 import { wearing, type HuntGear, type HuntSlotId } from '@shared/huntCharacter';
@@ -80,6 +80,7 @@ function settled(had: HuntRealm | null, next: HuntRealm): HuntRealm {
     data: sameData(had.data, next.data) ? had.data : next.data,
     planning: next.planning,
     unreached: sameJson(had.unreached, next.unreached) ? had.unreached : next.unreached,
+    loopsShut: sameJson(had.loopsShut, next.loopsShut) ? had.loopsShut : next.loopsShut,
     self: sameJson(had.self, next.self) ? had.self : next.self,
     saved: next.saved
   };
@@ -369,7 +370,7 @@ export class HuntPlanStore {
         { ...record, lair: best.lair }
       )
     );
-    this.change((saved) => ({ ...saved, kind: 'lairs' }));
+    this.listKind(this.kindOf(best.lair));
     this.set({ search: { state: 'found', pool: pool.length, finals } });
   }
 
@@ -412,10 +413,19 @@ export class HuntPlanStore {
 
   /** Opens a spot for the rated character, switching the card to its kind. */
   choose(spot: HuntSpot): void {
-    const kind: HuntKind = 'loop' in spot ? 'loops' : 'lairs';
     this.editRated((record) =>
       'loop' in spot ? { ...record, loop: spot.loop } : { ...record, lair: spot.lair }
     );
+    this.listKind('loop' in spot ? 'loops' : this.kindOf(spot.lair));
+  }
+
+  /** The kind a lair is listed under; a lair the data does not hold is listed with the lairs. */
+  private kindOf(g: string): HuntKind {
+    const lair = this.getView().data?.lairs.find((one) => one.g === g);
+    return lair === undefined ? 'lairs' : kindOfLair(lair);
+  }
+
+  private listKind(kind: HuntKind): void {
     if (kind !== this.state.saved.kind) this.change((saved) => ({ ...saved, kind }));
   }
 

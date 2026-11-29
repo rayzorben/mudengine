@@ -1,10 +1,11 @@
 /**
  * The tables the hunting simulator reads (`src/shared/huntData.ts`), taken
  * from the realm database at conversion: the classes, races, wearable items,
- * every monster a lair makes, the spells those and a character cast, and the
- * lair groups split into the places they cover. Written as the header's
- * `hunt` (format 86). Explorer's column names are kept so a formula can be
- * checked against its source. See `mudengine-world` › `parts/hunting.md`.
+ * every monster in the game, the spells those and a character cast, the lair
+ * groups split into the places they cover, and after them each room that
+ * places a monster on its own clock. Written as the header's `hunt` (format
+ * 88). Explorer's column names are kept so a formula can be checked against
+ * its source. See `mudengine-world` › `parts/hunting.md`.
  */
 import type {
   HuntAbility,
@@ -28,16 +29,25 @@ import {
   type WorldExit,
   type WorldRoom
 } from '../../shared/world';
+import { residentLair } from './huntOneRoom';
 import { lairPlacesOf, placesNear } from './navigation/lairPlaces';
 import type { SweepRooms } from './navigation/sweep';
 import type { RealmSource } from './RealmSource';
 import type { PortalExit } from './RoomIndex';
-import { abilityPairs, ATTACK_SLOTS, inGame, number, RESTRICTION_SLOTS, text } from './values';
+import {
+  abilityPairs,
+  ATTACK_SLOTS,
+  inGame,
+  number,
+  RESTRICTION_SLOTS,
+  statedClock,
+  text
+} from './values';
 
 /** A lair as the conversion knows it: the walk a recorded loop gives it is found at load. */
 export type BuiltHuntLair = Omit<HuntLair, 'lw'>;
 
-/** Format 86: the header's `hunt`. The loops are the client's own and join at load. */
+/** Format 88: the header's `hunt`. The loops are the client's own and join at load. */
 export type BuiltHunt = Omit<HuntData, 'loops' | 'lairs'> & { readonly lairs: BuiltHuntLair[] };
 
 type Row = Record<string, unknown>;
@@ -95,6 +105,8 @@ interface HuntRoom {
   readonly name: string;
   readonly max: number;
   readonly delay: number;
+  /** The monster the room places (`Rooms.NPC`), 0 for none. */
+  readonly npc: number;
 }
 
 /** `(Max 2): 966,[11-13-13-2]`: the cap and the group the room belongs to. */
@@ -143,7 +155,12 @@ function readRooms(rooms: readonly Row[]): {
     roomsById.set(key, { map: num(room['m']), room: num(room['r']), name, exits });
     portals.set(key, landings);
     const lair = LAIR_GROUP.exec(text(room['lair']));
-    byKey.set(key, { name, max: lair === null ? 0 : Number(lair[1]), delay: num(room['dl']) });
+    byKey.set(key, {
+      name,
+      max: lair === null ? 0 : Number(lair[1]),
+      delay: num(room['dl']),
+      npc: num(room['npc'])
+    });
     if (lair !== null) {
       const group = lair[2] ?? '';
       const held = groups.get(group);
@@ -218,6 +235,26 @@ function lairPlaces(
     NEAR
   );
   return lairs.map((lair, i) => ({ ...lair, near: near[i] ?? [] }));
+}
+
+/**
+ * A row for each room that places a monster in the game that pays experience
+ * and states a clock, in room order. A room that is a lair as well keeps its
+ * lair place: the two refill on different clocks.
+ */
+function residentPlaces(
+  rooms: ReadonlyMap<RoomId, HuntRoom>,
+  monsters: ReadonlyMap<number, Row>
+): BuiltHuntLair[] {
+  const places: BuiltHuntLair[] = [];
+  for (const [key, room] of rooms) {
+    const row = room.npc > 0 ? monsters.get(room.npc) : undefined;
+    if (row === undefined || !inGame(row) || !(num(row['EXP']) > 0)) continue;
+    const hours = statedClock(row);
+    if (hours === null) continue;
+    places.push(residentLair({ ...partsOf(key), name: room.name }, room.npc, hours));
+  }
+  return places.sort((a, b) => byRoom(a.rs[0] ?? '', b.rs[0] ?? ''));
 }
 
 /**
@@ -405,8 +442,10 @@ export function indexHunt(
   };
 
   const itemRows = new Map(rowsOf('Items').map((row) => [num(row['Number']), row]));
-  const monsters = rowsOf('Monsters')
-    .filter((row) => inLairs.has(num(row['Number'])))
+  const monsterRows = new Map(rowsOf('Monsters').map((row) => [num(row['Number']), row]));
+  // Every monster in the game, since a ground the session times can hold any of them, and every monster a lair makes, whatever its `In Game` column says.
+  const monsters = [...monsterRows.values()]
+    .filter((row) => inLairs.has(num(row['Number'])) || inGame(row))
     .map((row) => monsterOf(row, itemRows, note));
 
   const items: HuntItem[] = [];
@@ -457,6 +496,7 @@ export function indexHunt(
     items,
     monsters,
     spells,
-    lairs: lairPlaces(lairRows, realm, byKey, groups)
+    // The rooms' own monsters go after every lair place, whose `near` counts places from the start.
+    lairs: [...lairPlaces(lairRows, realm, byKey, groups), ...residentPlaces(byKey, monsterRows)]
   };
 }

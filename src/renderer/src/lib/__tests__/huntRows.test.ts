@@ -4,6 +4,7 @@ import {
   data,
   character,
   KOBOLDS,
+  lair,
   lap,
   OOZE,
   paced,
@@ -15,6 +16,7 @@ import {
   filterLairs,
   filterLoops,
   gateFacts,
+  kindOfLair,
   lairKey,
   lairRows,
   loopFor,
@@ -26,9 +28,12 @@ import {
   roomsNeeded,
   roomsOf,
   selectedSpot,
+  spotList,
+  spotTitle,
   worstRound,
   type PricedSet
 } from '../huntRows';
+import type { HuntLair } from '@shared/huntData';
 import type { HuntLoopResult } from '@shared/huntLoop';
 import { NO_HUNT_SAVED } from '@shared/huntSaved';
 import { buildSheet } from '@shared/huntSheet';
@@ -73,6 +78,14 @@ describe('the hunting card rows', () => {
     const [row] = loopRows(D, [set(1000)], 0, reachOf([{ g: KOBOLDS.g, opens: null }]));
     expect(row).toMatchObject({ key: loopKey('Warren'), reach: 'shut', exp: 2000 });
     expect(row?.lairs).toEqual([KOBOLDS]);
+  });
+
+  it('shuts a loop whose lap main says cannot be walked, though every lair on it is open', () => {
+    // Positive control: with no lap named, the same loop is open.
+    expect(loopRows(D, [set(1000)], 0, reachOf([]))[0]?.reach).toBe('open');
+    expect(loopRows(D, [set(1000)], 0, reachOf([], ['Warren']))[0]?.reach).toBe('shut');
+    // Main names laps only while it knows the room; what it named still stands with the lairs unknown.
+    expect(loopRows(D, [set(1000)], 0, reachOf(null, ['Warren']))[0]?.reach).toBe('shut');
   });
 
   it('prices a loop a lair stops at nothing', () => {
@@ -177,13 +190,72 @@ describe('a spot and what it needs', () => {
   });
 
   it('says what is behind a level gate, and nothing while reach is unknown', () => {
-    expect(gateFacts(D, null)).toBeNull();
+    expect(gateFacts(D, null, 'lairs')).toBeNull();
     expect(
-      gateFacts(D, [
-        { g: KOBOLDS.g, opens: 30 },
-        { g: OOZE.g, opens: null }
-      ])
+      gateFacts(
+        D,
+        [
+          { g: KOBOLDS.g, opens: 30 },
+          { g: OOZE.g, opens: null }
+        ],
+        'loops'
+      )
     ).toEqual({ shut: 2, noWay: 1, next: { level: 30, lairs: [KOBOLDS] } });
-    expect(gateFacts(D, [{ g: OOZE.g, opens: null }])?.next).toBeNull();
+    expect(gateFacts(D, [{ g: OOZE.g, opens: null }], 'lairs')?.next).toBeNull();
+  });
+});
+
+describe('a monster a room keeps, and a room seen refilling', () => {
+  /** The ooze in its own room on a two-hour clock, as the conversion writes it. */
+  const MAYOR: HuntLair = {
+    ...lair('npc-3-7', 'Town Hall', [2], ['3/7']),
+    via: 'resident',
+    delay: 120
+  };
+  const ARENA: HuntLair = { ...lair('seen-4-1', 'Arena', [1], ['4/1']), via: 'seen' };
+  const WITH = data({ lairs: [KOBOLDS, MAYOR, ARENA] });
+  const priced = pricedSet(sheet, {
+    lairs: [paced(WITH, KOBOLDS, 5000), paced(WITH, MAYOR, 900), paced(WITH, ARENA, 700)],
+    loops: []
+  });
+  const lairs = lairRows(WITH, [priced], 0, reachOf([]));
+  const listed = (kind: 'lairs' | 'singles') =>
+    spotList(lairs, [], kind, FILTER, '', 'active', sheet);
+
+  it('lists the monster apart from the lairs, and the refilling room among them', () => {
+    expect(kindOfLair(MAYOR)).toBe('singles');
+    expect(kindOfLair(ARENA)).toBe('lairs');
+    expect(listed('lairs').rows.map((row) => row.key)).toEqual([
+      lairKey(KOBOLDS.g),
+      lairKey(ARENA.g)
+    ]);
+    expect(listed('lairs').total).toBe(2);
+    expect(listed('singles').rows.map((row) => row.key)).toEqual([lairKey(MAYOR.g)]);
+    expect(listed('singles').total).toBe(1);
+  });
+
+  it('calls the row by its monster, and the refilling room by its room', () => {
+    const [single] = listed('singles').rows;
+    expect(single && spotTitle(single)).toBe('rotting ooze');
+    expect(listed('lairs').rows.map(spotTitle)).toEqual(['Kobold Warren', 'Arena']);
+  });
+
+  it('has the monster open only while its own kind is listed', () => {
+    const open = { lair: MAYOR.g, loop: null };
+    expect(selectedSpot({ lairs, loops: [] }, 'singles', open)?.key).toBe(lairKey(MAYOR.g));
+    expect(selectedSpot({ lairs, loops: [] }, 'lairs', open)).toBeNull();
+  });
+
+  it('counts what is behind a gate for the kind listed alone', () => {
+    const shut = [
+      { g: MAYOR.g, opens: 20 },
+      { g: KOBOLDS.g, opens: null }
+    ];
+    expect(gateFacts(WITH, shut, 'singles')).toEqual({
+      shut: 1,
+      noWay: 0,
+      next: { level: 20, lairs: [MAYOR] }
+    });
+    expect(gateFacts(WITH, shut, 'lairs')).toEqual({ shut: 1, noWay: 1, next: null });
   });
 });

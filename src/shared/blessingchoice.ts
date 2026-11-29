@@ -5,7 +5,7 @@
  * Each candidate is weighed by running the fight with it up against the
  * fight without (`run`, the session's simulator, the same seed both ways).
  * Below `safeAbove` survival the survival gained decides; otherwise the exp
- * rate, the spot's cycle rebuilt as `estimateSpot` builds it: combat time by
+ * rate, the spot's cycle (`SpotEstimate`) rebuilt: combat time by
  * the change in rounds, rest by the change in health lost, the upkeep as
  * meditation time, and never faster than the respawn clock. A safe fight with
  * no spot (a lair in the room, nothing hunted) has no cycle, so the share of

@@ -135,19 +135,6 @@ export interface FightRecord {
    * within `parse.followMs`, which a wanderer of the same name would also be.
    */
   followed?: true;
-  /**
-   * Ms from `*Combat Engaged*` to this character's first blow, on a fight it
-   * opened. The engagement starts with a full round's energy
-   * (`combatEngageStartEnergy`), so the first blow comes before the room's
-   * next round. Absent where no engagement was seen before the blow.
-   */
-  engageMs?: number;
-  /**
-   * Ms from the end of the last kill in the same room to this fight's
-   * `*Combat Engaged*`: looting and the next attack. Absent where there was
-   * no such kill, or the gap was past `tuning.hunting.killGapMostMs`.
-   */
-  afterKillMs?: number;
 
   /* ------------------------------------------------- the character, then */
   name: string | null;
@@ -194,15 +181,6 @@ export interface FightRecord {
  */
 export interface FightSink {
   record(fight: FightRecord): void;
-  /**
-   * What this character deals a round at `level`, measured off its own
-   * record (`measuredPerRound`). Absent on a sink that keeps nothing.
-   */
-  measured?(level: number, ask: MeasureAsk): MeasuredOutput | null;
-  /** The engagement's wait and the gap between kills (`measuredTiming`). Absent on a sink that keeps nothing. */
-  timing?(least: number): MeasuredTiming;
-  /** What another player deals a round, off this session's fights (`memberPerRound`). Absent on a sink that keeps nothing. */
-  memberMeasured?(name: string, ask: MeasureAsk): MeasuredDealt | null;
 }
 
 /** The one that writes nothing, for a session with nowhere to write. */
@@ -217,10 +195,7 @@ export function alsoTold(sink: FightSink, also: (fight: FightRecord) => void): F
     record: (fight) => {
       sink.record(fight);
       also(fight);
-    },
-    ...(sink.measured ? { measured: sink.measured.bind(sink) } : {}),
-    ...(sink.timing ? { timing: sink.timing.bind(sink) } : {}),
-    ...(sink.memberMeasured ? { memberMeasured: sink.memberMeasured.bind(sink) } : {})
+    }
   };
 }
 
@@ -301,14 +276,15 @@ export interface FightFold {
 export type FightFolds = Map<string, FightFold>;
 
 /**
- * Which `foldFight` and `foldOutput` made a saved fold. A fold saved beside a
- * closed segment of the fight log is read only when it carries this number,
- * and refolded from the fights otherwise, so a change to either function or
- * to `FightFold`/`FightOutput` raises it (`fights.test.ts` fails until it does).
- * A record field either function starts reading also goes into `isFoldable`
- * (`session/fightSegments.ts`).
+ * Which `foldFight` made a saved fold. A fold saved beside a closed segment
+ * of the fight log is read only when it carries this number, and refolded
+ * from the fights otherwise, so a change to the function or to `FightFold`
+ * raises it (`fights.test.ts` fails until it does). A record field the
+ * function starts reading also goes into `isFoldable`
+ * (`session/fightSegments.ts`). 4 dropped the per-level sums of what the
+ * character dealt, which the hunting survey read until 2026-11-28.
  */
-export const FOLD_VERSION = 3;
+export const FOLD_VERSION = 4;
 
 /** Adds every name's sums in `from` into `into`. */
 export function mergeFolds(into: FightFolds, from: ReadonlyMap<string, FightFold>): void {
@@ -425,217 +401,6 @@ export function summarizeFolds(
     opened,
     followed,
     latest
-  };
-}
-
-/**
- * What this character dealt at one level, added up: the half of *how long a
- * kill takes* that the realm's arithmetic answers only on the GreaterMUD
- * lineage (`prowess.swing`), measured instead of computed.
- *
- * **Only a fight it opened, alone.** A fight joined halfway is not a
- * measurement of anything (`FightRecord.opened`), and one somebody else was
- * hitting in is shorter than the character's own would have been.
- */
-export interface FightOutput {
-  fights: number;
-  /** Damage this character dealt across them. */
-  mine: number;
-  /** Their lengths, first blow to last; a fight of one blow adds nothing. */
-  ms: number;
-  /** Fights that timed `engageMs`, and its sum. */
-  engaged: number;
-  engageMs: number;
-  /** Fights that timed `afterKillMs`, and its sum. */
-  afterKills: number;
-  afterKillMs: number;
-}
-
-export type FightOutputs = Map<number, FightOutput>;
-
-/** Adds one fight into the per-level output, when it is one that measures anything. */
-export function foldOutput(into: FightOutputs, record: FightRecord): void {
-  if (!record.opened || record.others > 0 || record.level === null) return;
-  const output = into.get(record.level) ?? {
-    fights: 0,
-    mine: 0,
-    ms: 0,
-    engaged: 0,
-    engageMs: 0,
-    afterKills: 0,
-    afterKillMs: 0
-  };
-  output.fights += 1;
-  output.mine += record.mine;
-  output.ms += record.ms ?? 0;
-  if (record.engageMs !== undefined) {
-    output.engaged += 1;
-    output.engageMs += record.engageMs;
-  }
-  if (record.afterKillMs !== undefined) {
-    output.afterKills += 1;
-    output.afterKillMs += record.afterKillMs;
-  }
-  into.set(record.level, output);
-}
-
-/** Adds every level's sums in `from` into `into`. */
-export function mergeOutputs(into: FightOutputs, from: ReadonlyMap<number, FightOutput>): void {
-  mergeInto(into, from, OUTPUT_FIELDS);
-}
-
-/** How two outputs of one level combine: every field of `FightOutput` is here. */
-export const OUTPUT_FIELDS: Readonly<Record<keyof FightOutput, Combine>> = {
-  fights: 'sum',
-  mine: 'sum',
-  ms: 'sum',
-  engaged: 'sum',
-  engageMs: 'sum',
-  afterKills: 'sum',
-  afterKillMs: 'sum'
-};
-
-/** What a measured figure is asked with: the numbers are the caller's tuning. */
-export interface MeasureAsk {
-  /** Fewer fights than this is no measurement. */
-  least: number;
-  /** One round, ms. */
-  roundMs: number;
-  /**
-   * What the opening round is worth in ordinary rounds: 1, or the backstab
-   * multiplier where the opener is a backstab — the survey credits that
-   * round itself (`estimateSpot`), so it is taken back out of the rate here.
-   */
-  openerRounds: number;
-}
-
-export interface MeasuredOutput {
-  /** Damage an ordinary round deals. */
-  perRound: number;
-  /** How many fights it was measured over. */
-  fights: number;
-  /** The lowest level those fights were fought at; the highest is the one asked. */
-  fromLevel: number;
-}
-
-/**
- * This character's damage a round at `level`, from its own opened fights.
- *
- * A fight of *k* rounds runs *k − 1* round lengths from its first blow to its
- * last, so its rounds are `ms / roundMs + 1`. The asked level first; where it
- * holds fewer than `least` fights the levels below are added, nearest first —
- * a weaker character's figure, which errs towards the longer fight and so
- * towards the dearer one. Null where the whole record holds fewer than `least`.
- */
-export function measuredPerRound(
-  tables: ReadonlyArray<ReadonlyMap<number, FightOutput>>,
-  level: number,
-  ask: MeasureAsk
-): MeasuredOutput | null {
-  const levels = new Set<number>();
-  for (const table of tables) for (const at of table.keys()) if (at <= level) levels.add(at);
-  let fights = 0;
-  let mine = 0;
-  let ms = 0;
-  let fromLevel = level;
-  for (const at of [...levels].sort((a, b) => b - a)) {
-    for (const table of tables) {
-      const output = table.get(at);
-      if (output === undefined) continue;
-      fights += output.fights;
-      mine += output.mine;
-      ms += output.ms;
-    }
-    fromLevel = at;
-    if (fights >= ask.least) break;
-  }
-  if (fights === 0 || fights < ask.least || ask.roundMs <= 0) return null;
-  const rounds = roundsOver(ms, fights, ask);
-  if (rounds <= 0 || mine <= 0) return null;
-  return { perRound: mine / rounds, fights, fromLevel };
-}
-
-/** A fight of *k* rounds runs *k − 1* round lengths from its first blow to its last; the opener counts `openerRounds`. */
-function roundsOver(ms: number, fights: number, ask: MeasureAsk): number {
-  return ms / ask.roundMs + fights * Math.max(1, ask.openerRounds);
-}
-
-/** What one other player dealt across the fights it struck in. */
-export interface DealtFold {
-  fights: number;
-  damage: number;
-  /** Those fights' lengths, first blow to last. */
-  ms: number;
-}
-
-/** Per player, by name in lower case. */
-export type DealtFolds = Map<string, DealtFold>;
-
-/** Adds one fight into each named player's sums (`FightRecord.struckBy`). */
-export function foldDealt(into: DealtFolds, record: FightRecord): void {
-  for (const [name, damage] of Object.entries(record.struckBy ?? {})) {
-    const fold = into.get(name) ?? { fights: 0, damage: 0, ms: 0 };
-    fold.fights += 1;
-    fold.damage += damage;
-    fold.ms += record.ms ?? 0;
-    into.set(name, fold);
-  }
-}
-
-export interface MeasuredDealt {
-  perRound: number;
-  fights: number;
-}
-
-/**
- * What a player deals a round over the fights it struck in (todo 152), at
- * least `least` of them, each fight's rounds counted from anybody's first
- * blow: a member who joins late reads as dealing less, never more.
- */
-export function memberPerRound(
-  folds: ReadonlyMap<string, DealtFold>,
-  name: string,
-  ask: MeasureAsk
-): MeasuredDealt | null {
-  const fold = folds.get(name.toLowerCase());
-  if (fold === undefined || fold.fights < Math.max(1, ask.least) || ask.roundMs <= 0) return null;
-  const rounds = roundsOver(fold.ms, fold.fights, ask);
-  if (rounds <= 0 || fold.damage <= 0) return null;
-  return { perRound: fold.damage / rounds, fights: fold.fights };
-}
-
-/** How long a kill takes outside its rounds, measured off this character's own opened fights. */
-export interface MeasuredTiming {
-  /** Mean ms from `*Combat Engaged*` to the first blow; null under `least` fights. */
-  engageMs: number | null;
-  /** Mean ms from a kill to the next engagement in the same room; null under `least` gaps. */
-  afterKillMs: number | null;
-}
-
-/**
- * The engagement's wait and the gap between kills, over every level: both
- * are the realm's clocks and do not change with the character's level. Each figure needs
- * `least` timings of its own.
- */
-export function measuredTiming(
-  tables: ReadonlyArray<ReadonlyMap<number, FightOutput>>,
-  least: number
-): MeasuredTiming {
-  let engaged = 0;
-  let engageMs = 0;
-  let afterKills = 0;
-  let afterKillMs = 0;
-  for (const table of tables) {
-    for (const output of table.values()) {
-      engaged += output.engaged;
-      engageMs += output.engageMs;
-      afterKills += output.afterKills;
-      afterKillMs += output.afterKillMs;
-    }
-  }
-  return {
-    engageMs: engaged > 0 && engaged >= least ? engageMs / engaged : null,
-    afterKillMs: afterKills > 0 && afterKills >= least ? afterKillMs / afterKills : null
   };
 }
 

@@ -22,7 +22,6 @@ import { median } from '../../shared/median';
 import { keyJson, minutesMs } from '../../shared/values';
 import { partyFigure, walkersThrough } from '../../shared/barrierHands';
 import { killShare } from '../../shared/company';
-import { partyPlan, withParty } from '../../shared/partyFight';
 import type { WalkKind } from '../../shared/walk';
 import { routePricesOf } from '../../shared/walkChoices';
 import { sysGoWaysOf } from '../../shared/sysGo';
@@ -42,92 +41,57 @@ import type { CharacterTracker } from '../parse/CharacterTracker';
 import type { RouteOptions, Traveller, WorldGraph } from '../world/WorldGraph';
 import { hitWalls } from '../world/navigation/castChain';
 import type { MobEntity } from '../../shared/entities';
-import { spotJoiners } from './spotJoiners';
 import { nearestCounter } from './supplyCounter';
 import { LairCosts } from '../world/LairCosts';
 import { wearerOf } from '../world/wearer';
 import type { Wearer } from '../../shared/gear';
-import { RoomClocks, type RefillingRoom } from './RoomClocks';
+import { RoomClocks } from './RoomClocks';
 import { OpenedWays } from './OpenedWays';
 import { lairRunner, runRiskOf, type RunRiskParts } from './runRisk';
 import { withChances } from './routeChances';
 import type { RunRisk } from '../../shared/runPass';
-import { GROUNDS, type Ground, admitsFiller, groundRefills, spawnGroundOf } from './huntGrounds';
+import type { HuntLearned } from './huntExtra';
+import type { HuntRating } from './huntRater';
+import { HuntSurvey } from './huntSurvey';
 import { GatedGrounds } from './gatedGrounds';
 import { preferredEdges } from '../world/loopDraft';
 import {
   capabilitiesOf,
   holdsAbility,
   IMMUNE_TO_POISON_ABILITY,
-  poisonRefusesRest,
   type Capabilities
 } from '../../shared/abilities';
 import type { Block } from '../../shared/blocks';
 import {
   buffNames,
   fightIsRunning,
-  joinedMembers,
   ownAlignment,
   standingOf,
   packRows,
   type CarriedItem,
   type CharacterState
 } from '../../shared/character';
-import { chargedInCopper, expectedCopper, wealthOf } from '../../shared/coins';
-import { commandOf } from '../../shared/commands';
+import { chargedInCopper, wealthOf } from '../../shared/coins';
 import { type AutomationConfig } from '../../shared/config';
 import { type SupplyItem } from '../../shared/packConfig';
-import type { FightSink } from '../../shared/fights';
 import type { KillExpLore, NoEffectLore } from '../../shared/lore';
 import type { RoundLore } from '../../shared/rounds';
 import type { SpawnLore } from '../../shared/spawns';
 import {
-  addFiller,
   atSpeed,
-  timedBy,
-  cashFloor,
-  compareSpots,
-  withMeasured,
   type KeptSpeed,
   type MeasuredRate,
-  type MeasuredUse,
-  NO_FLOOR,
-  estimateSpot,
-  moveDelayMs,
-  orderRing,
-  lapClock,
-  regenSeconds,
   respawnSeconds,
-  NO_EXCLUSIONS,
-  sizeLoop,
-  type FillerInput,
-  type HealingCast,
-  type HuntVia,
   type GatedGround,
   type HuntingAdvice,
   type KillPay,
-  type HuntingAssumptions,
-  type HuntingConstants,
-  type HuntingRoom,
-  type HuntingSpot,
-  type SpotCharacter,
-  type SpotEstimate,
-  type SpotInput,
-  type SpotMob,
   type SurveyAsk
 } from '../../shared/hunting';
 import { matchStop, type RoomMatch } from '../../shared/loops';
 import { sameItem } from '../../shared/items';
-import { afflictionsOf, weighRoom, type MenacePlayer } from '../../shared/menace';
-import { attacksOnSight, fightable, waitsToBeStruck, type Standing } from '../../shared/mobs';
-import { huntableOf, standingKey } from '../../shared/mobRules';
-import {
-  regeneration,
-  swing,
-  type ProwessAttack,
-  type ProwessClass,
-  type ProwessSheet
-} from '../../shared/prowess';
+import { type MenacePlayer } from '../../shared/menace';
+import { attacksOnSight, waitsToBeStruck } from '../../shared/mobs';
+import { type ProwessAttack, type ProwessClass, type ProwessSheet } from '../../shared/prowess';
 import { attackFor } from '../../shared/attackOptions';
 import { fightWords, type FightWords } from './fightWords';
 import { EFFECT_ABILITY } from '../../shared/abilities';
@@ -147,22 +111,8 @@ import {
   type QuestPlan,
   type QuestWatched
 } from '../../shared/quests';
-import {
-  castNamed,
-  healFloor,
-  holdsMovement,
-  resolveSpell,
-  spellingsOf,
-  spellServes
-} from '../../shared/spellcraft';
-import {
-  attacksWithNothing,
-  castsToKill,
-  chooseAttackSpell,
-  poolOf,
-  thresholdHeal,
-  type KillCasting
-} from '../../shared/spellchoice';
+import { castNamed, holdsMovement, resolveSpell, spellingsOf } from '../../shared/spellcraft';
+import { poolOf, type KillCasting } from '../../shared/spellchoice';
 import { statedNow } from '../../shared/stated';
 import { gearEffect } from '../../shared/blessingeffects';
 import { carriedCount, namesNoShop, stockCeiling, type SupplyCounter } from '../../shared/supplies';
@@ -186,7 +136,6 @@ import {
   prowessSheetOf,
   weighVerdicts,
   wieldedWeapon,
-  backstabsWith,
   prowessTargetOf,
   type LairPass,
   type Verdict
@@ -219,51 +168,6 @@ const NO_SOURCES: ItemSources = { shops: [], asks: [], droppers: [], lairs: [] }
 /** No preferred corridors: one value, so a session with none re-renders nothing. */
 const NO_EDGES: ReadonlySet<string> = new Set();
 
-/** The rooms holding one lair signature, as the hunting survey groups them. */
-interface HuntGroup {
-  rooms: HuntingRoom[];
-  sample: WorldRoom;
-  /** `seen`: a room with no lair that refilled while stood in (`RoomClocks.refilling`). */
-  via: HuntVia;
-  spawns: number | null;
-  /** A `seen` room's monsters and timed clock. */
-  seen?: RefillingRoom;
-}
-
-/** A group as its row in `GROUNDS` reads it. */
-function groundOf(group: HuntGroup): Ground {
-  return {
-    room: group.sample,
-    at: group.rooms[0]?.id ?? null,
-    came: group.seen?.names ?? [],
-    timed: group.seen?.clock ?? null,
-    arena: group.seen?.arena ?? false
-  };
-}
-
-/** What pricing a group costs to work out and what it depends on: the character, never the room. */
-interface HuntPrice {
-  mobs: SpotMob[];
-  clock: HuntingSpot['clock'];
-  respawn: number | null;
-  /** Refilled whenever a player walks in (GreaterMUD, `Delay` 0); see `refillsOnEntry`. */
-  refills: boolean;
-}
-
-/** One group priced against the character, before any loop is drawn round it. */
-interface HuntPriced extends HuntPrice {
-  key: string;
-  group: HuntGroup;
-  /** Every room of the group, nearest first. */
-  rooms: HuntingRoom[];
-  /** The odds book ran the lair's fight and it is safe (`SpotInput.fightRun`). */
-  fightRun: boolean;
-  /** The share of the odds book's fights here won, null where it has not run (`SpotInput.wins`). */
-  wins: number | null;
-  /** Training the level ready shuts the way back to it (kept only where the survey was asked `gated`). */
-  closes: boolean;
-}
-
 /** The fields `menacePlayerOf` reads, in order, each compared by identity (`keptByParts`). */
 type MenaceParts = [
   MenaceState['progress'],
@@ -289,34 +193,6 @@ export interface RealmClass extends ProwessClass {
 
 /** What `chooseAttackSpell` is handed about the caster, before a target. */
 export type CastingInput = KillCasting;
-
-/** The survey's figures that are not the realm's (`Errands.surveyFigures`). */
-interface SurveyFigures {
-  c: HuntingConstants;
-  family: RealmFamily | null;
-  attack: ProwessAttack;
-  sheet: ProwessSheet;
-  speed: number;
-  backstab: boolean;
-  character: SpotCharacter;
-  party: ReturnType<typeof partyPlan>;
-  assumptions: HuntingAssumptions;
-  cashPerHour: number;
-}
-
-/** How the survey prices a monster here (`Errands.surveyPricing`). */
-interface SurveyPricing {
-  player: MenacePlayer;
-  naked: MenacePlayer;
-  weapon: ReturnType<typeof wieldedWeapon>;
-  weights: ReturnType<typeof tuning>['menace'];
-  casting: CastingInput | null;
-  measured: HuntingAssumptions['measured'];
-  pay: KillPay;
-  priceKey: string;
-  /** What `huntableOf` reads of the character, the same one the key holds. */
-  standing: Standing;
-}
 
 /**
  * The realm's answers these read, and no more: the router's, the catalogue's
@@ -377,12 +253,10 @@ export type ErrandsWorld = Pick<
 /** What the survey and the odds read of the realm's kept no-effect answers; `AttackSpells` writes them. */
 type NoEffectReader = Pick<NoEffectLore, 'hasNoEffect' | 'noEffectChanges'>;
 
-/** What the answers are read from: the realm, the character, the fight record. */
+/** What the answers are read from: the realm, the character, what the realm taught. */
 export interface ErrandsParts {
   readonly world: ErrandsWorld | undefined;
   readonly tracker: Pick<CharacterTracker, 'current' | 'pendingMoves'>;
-  /** What this character has measured dealing a round, for the survey. */
-  readonly fightRecord: Pick<FightSink, 'measured' | 'timing' | 'memberMeasured'>;
   /**
    * The rooms' refills the wire timed, what its kills paid solo, and which
    * spells had no effect on which monsters, and what its rounds measured,
@@ -405,6 +279,8 @@ export interface ErrandsSession {
   odds(): OddsPeeker;
   /** What hunting each spot paid this character (`Belongings`, todo 70). */
   rates(): ReadonlyMap<string, MeasuredRate>;
+  /** A character rated at every lair place and loop of the realm (`HuntRater`). */
+  rated(state: CharacterState): HuntRating;
   /** The carried weapon the gear sets wear for a backstab, or null (`EquipmentManager.backstabWeapon`). */
   backstabWeapon(): CarriedItem | null;
   /** The room a MegaMUD code names on this realm (`RoomNicknames`), or null. */
@@ -418,7 +294,6 @@ export class Errands implements SessionModule {
   readonly words: FightWords;
   private readonly tracker: ErrandsParts['tracker'];
   private readonly combatOn: ErrandsParts['combatOn'];
-  private readonly fightRecord: ErrandsParts['fightRecord'];
   private readonly kills: KillExpLore;
   private readonly noEffects: NoEffectReader;
   /** The refill clocks the wire timed, where the world database states none. */
@@ -457,6 +332,8 @@ export class Errands implements SessionModule {
   private readonly navigation: Navigation;
   /** The grounds behind a level gate, for the survey (todo 2322-01). */
   private readonly gatedGrounds: GatedGrounds;
+  /** Where to hunt, off the simulator's rating (`huntSurvey.ts`). */
+  private readonly survey: HuntSurvey;
   /**
    * The rooms each lap leg `standsOnLeg` was asked about steps into, searched
    * once each: every ask was a search on the socket thread, 9.9 s of the
@@ -470,15 +347,6 @@ export class Errands implements SessionModule {
   private gated: ReadonlySet<number> | null = null;
   /** `hitMosts`, read once per realm. */
   private hits: number[] | null = null;
-  /**
-   * The hunting survey's pricing pass, remembered until the character's
-   * fitness moves (todo 00, 2026-09-13). Weighing 1,260 groups costs main
-   * ~140ms and depends on the sheet, the weapon, the class and the spells —
-   * not on the room — while the card re-asks on every move it makes. Keyed
-   * like `LairCosts`, the casting half added; dropped with the realm.
-   */
-  private huntPrices: { key: string; world: ErrandsWorld; groups: Map<string, HuntPrice> } | null =
-    null;
   /**
    * Edges the live server refused this session (`from|direction`). Handed to
    * every route as `Traveller.refused`, and forgotten on disconnect: a server
@@ -528,7 +396,6 @@ export class Errands implements SessionModule {
     this.world = parts.world;
     this.tracker = parts.tracker;
     this.combatOn = parts.combatOn;
-    this.fightRecord = parts.fightRecord;
     this.clocks = new RoomClocks(parts.lore);
     this.kills = parts.lore;
     this.noEffects = parts.lore;
@@ -561,6 +428,23 @@ export class Errands implements SessionModule {
       world: () => this.world,
       navigation: this.navigation,
       errands: this
+    });
+    this.survey = new HuntSurvey({
+      world: this.world,
+      rater: { rated: (state) => this.session.rated(state) },
+      kills: this.kills,
+      config: () => this.automationConfig,
+      family: () => this.serverFamily,
+      speed: () => this.speed.multiplier,
+      rates: () => this.session.rates(),
+      pay: (state) => ({
+        ...killExpScale(this.kills.allKillExp(), this.world ?? { mob: () => undefined }),
+        share: killShare(state)
+      }),
+      within: (from, steps, state) => this.navigation.withinNow(from, steps, state),
+      afterTraining: (state, reach) => this.reachAfterTraining(state, reach),
+      shut: (state, from, radius, reach) => this.shutAround(state, from, radius, reach),
+      player: (state) => this.menacePlayer(state)
     });
   }
 
@@ -2155,608 +2039,22 @@ export class Errands implements SessionModule {
   }
 
   /**
-   * Where this character should hunt (todo 05; revamped 2026-09-13, todo 00).
-   *
-   * Every lair and placed monster the exits reach — `Navigation.within`,
-   * unbounded unless `radius` says otherwise; a sweep, never a route per
-   * room — grouped by what spawns and each group priced once with the Room
-   * card's arithmetic (`weighVerdicts`) and the realm's own clock through
-   * `estimateSpot`. Two exclusions before the ranking, counted and said: a
-   * room whose one cycle costs more than `maxDamageShare` of the bar, and
-   * one that could not scratch an unarmoured character. The best `maxSpots`
-   * are then measured properly (`measuredSpot`) and ranked again, with the
-   * one `measure` names; the rest come back unmeasured, since the answer is
-   * the realm. Distance is a column, not a bound: the walk there is automated.
-   *
-   * `as` surveys a character other than the one on the wire: the same one
-   * with a stat raised, to see what a point would buy (`StatGains`). Its
-   * prices are kept apart, so the live survey's are not thrown away for it.
-   *
-   * `beneath` keeps the rooms beneath this level (`SpotEstimate.trivial`):
-   * nothing there can scratch an unarmoured character, which is what a
-   * character with nothing on needs while it earns its gear back.
+   * Where this character should hunt: every lair place and shelf loop the
+   * simulator rated that the exits reach (`HuntSurvey`), unbounded unless
+   * `radius` says otherwise. `as` surveys a character other than the one on
+   * the wire: the same one with a stat raised, or in other gear.
    */
   huntingGrounds(
     radius: number | null,
     measure: string | null = null,
-    {
-      as = this.tracker.current,
-      beneath = false,
-      gated = false,
-      page = 0,
-      measure: asked = []
-    }: SurveyAsk = {}
+    ask: SurveyAsk = {}
   ): HuntingAdvice {
-    const state = as;
-    const world = this.world;
-    const figures = this.surveyFigures(state);
-    const { c, family, attack, sheet, speed, character, party, assumptions, cashPerHour } = figures;
-    const { cashExpShare } = this.automationConfig.hunting;
-    const { measuredForgetMs, measuredMinutesLeast } = tuning().hunting;
-    const { paceLeast, paceMost, measuredLevels } = tuning().hunting;
-    const refused = (refusal: string): HuntingAdvice => ({
-      from: null,
-      radius,
-      swept: 0,
-      spots: [],
-      unmeasured: [],
-      gated: [],
-      excluded: { ...NO_EXCLUSIONS },
-      assumptions,
-      floor: NO_FLOOR,
-      pace: null,
-      pay: null,
-      refusal
-    });
-    if (!world || world.size === 0) return refused(t('session.hunt.noRealmData'));
-    const here = state.room;
-    if (here.map === null || here.number === null) return refused(t('session.hunt.unknownRoom'));
-    const from = roomId(here.map, here.number);
-    const start = world.byId(from);
-    if (!start) return refused(t('session.hunt.unknownRoom'));
-
-    /*
-     * **Priced by this traveller** (todo 09): a lair behind a door this
-     * character cannot open is not a lair it can hunt, and the survey was
-     * offering them — a loop started on one plans a leg, is refused, and
-     * stands still. The sweep is still one pass over the rooms; what changed
-     * is that an impassable exit is not an exit.
-     */
-    const reach = this.navigation.withinNow(from, radius ?? Number.POSITIVE_INFINITY, state);
-    // The lairs' fights beside the party, null with no member in the fight.
-    const fighting = party?.odds ?? null;
-    // Alone, no party's fights are still run for it.
-    if (fighting === null) this.session.odds().alone();
-    /*
-     * Grouped by what spawns, not by name: two rooms naming the same rows at
-     * the same cap are one hunting ground with two rooms in it, which is
-     * what a loop is made of. `groupOfRoom` is the join a filler is found by.
-     */
-    const groups = new Map<string, HuntGroup>();
-    const groupOfRoom = new Map<RoomId, string>();
-    for (const [id, steps] of reach) {
-      const room = world.byId(id);
-      const ground = room === undefined ? null : spawnGroundOf(room);
-      if (!room || ground === null) continue;
-      const { key, via, spawns } = ground;
-      const entry = groups.get(key) ?? { rooms: [], sample: room, via, spawns };
-      entry.rooms.push({ id, map: room.map, room: room.room, name: room.name, steps });
-      groups.set(key, entry);
-      groupOfRoom.set(id, key);
-    }
-    /*
-     * And a room the world database gives no lair that refilled while the
-     * character stood in it: the Newhaven Arena, which GreaterMUD fills from
-     * its monster group while a player is there (`Room.Regen`) and MajorMUD
-     * makes `from nowhere`, and which neither database marks. One monster at
-     * a time for one player (`RoomClocks.refilling`).
-     */
-    const isLair = (id: RoomId): boolean => this.isLair(id);
-    for (const seen of this.clocks.refilling(isLair)) {
-      const steps = reach.get(seen.room);
-      const room = world.byId(seen.room);
-      if (steps === undefined || !room || groupOfRoom.has(seen.room)) continue;
-      const key = `seen:${seen.room}`;
-      const rooms = [{ id: seen.room, map: room.map, room: room.room, name: room.name, steps }];
-      groups.set(key, { rooms, sample: room, via: 'seen', spawns: 1, seen });
-      groupOfRoom.set(seen.room, key);
-    }
-
-    const { player, naked, weapon, weights, casting, measured, pay, priceKey, standing } =
-      this.surveyPricing(state, world, figures);
-    const live = as === this.tracker.current;
-    if (live && (this.huntPrices?.key !== priceKey || this.huntPrices.world !== world)) {
-      this.huntPrices = { key: priceKey, world, groups: new Map() };
-    }
-    const remembered = live && this.huntPrices !== null ? this.huntPrices.groups : new Map();
-    /** One group's monsters priced, and its clock: the half a move does not change. */
-    const price = (group: HuntGroup): HuntPrice | null | 'evil' | 'left-alone' => {
-      const ground = groundOf(group);
-      const all = GROUNDS[group.via].entities(world, ground);
-      if (all.length === 0) return null;
-      /*
-       * A monster that costs evil points to attack, certainly or by a row the
-       * name cannot rule out, is never fought (`AutoCombat` refuses it), so
-       * its experience is not the spot's; a spot of nothing else is no spot.
-       */
-      const allowed = fightable(all);
-      if (allowed.length === 0) return 'evil';
-      const entities = huntableOf(allowed, this.automationConfig.combat.mobRules, standing);
-      if (entities === null) return 'left-alone';
-      const mobs = priceMobs(entities).map((mob, index) => {
-        const drawn = spotJoiners(entities[index]!, world.joiners, player, priceMobs);
-        return drawn.length === 0 ? mob : { ...mob, joiners: drawn };
-      });
-      /*
-       * The world database's clock; what the wire timed (`RoomClocks`)
-       * outranks it below, read past the price cache, since it belongs to
-       * the realm's rooms, whatever the character.
-       */
-      const { clock, respawn } = GROUNDS[group.via].stated(ground, entities, family, c);
-      const refills = groundRefills(group.via, group.sample, family);
-      return { mobs, clock, respawn, refills };
-    };
-    /** Monsters priced as the survey weighs a spawn: exp, coin, rounds, blows. */
-    const priceMobs = (entities: MobEntity[]): SpotMob[] => {
-      const verdicts = weighVerdicts(entities, player, weights, sheet, weapon, family, attack);
-      const bare = weighRoom(entities, naked, weights);
-      const recorded = (hp: number | null): number | null =>
-        measured === null || hp === null || hp <= 0 ? null : hp / measured.perRound;
-      const hpOf = (index: number): number | null =>
-        verdicts[index]?.menace?.hp ?? entities[index]?.hp ?? null;
-      const alone = entities.map((entity, index) => ({
-        name: entity.name,
-        /*
-         * The realm's own figure where a solo kill has recorded one, else the
-         * database figure times the realm's scale (todo 70), split among the
-         * party (todo 48).
-         */
-        experience: perKill(
-          this.kills.killExpFor(entity.name) ??
-            (entity.experience === undefined || entity.experience === null
-              ? null
-              : entity.experience * pay.scale),
-          pay.share
-        ),
-        copper: entity.coins === undefined ? null : expectedCopper(entity.coins),
-        // The spell first, as `AttackSpells` casts it before the melee round.
-        rounds:
-          (casting === null
-            ? null
-            : (castsToKill(casting, {
-                name: entity.name,
-                hp: hpOf(index),
-                magicRes: entity.magicResist ?? null,
-                abilities: entity.abilities,
-                nature: entity.nature
-              })?.rounds ?? null)) ??
-          verdicts[index]?.rounds?.value ??
-          recorded(hpOf(index)),
-        perRound: verdicts[index]?.menace?.perRound ?? null,
-        nakedPerRound: bare[index]?.perRound ?? null,
-        afflictions: afflictionsOf(entity, speed),
-        /*
-         * A row the realm gives a clock of its own (todo 09): the Gravedigger
-         * is 1,500 points on an hour's regeneration, and a lair holding it was
-         * priced as though it came back with the rest of the room.
-         * `estimateSpot` weights its experience by how often it is up.
-         */
-        regenSeconds: regenSeconds(entity.regenHours, speed),
-        // No more slots than the realm lets be up at once (format 80).
-        limit: entity.gameLimit ?? null
-      }));
-      // Fought beside the party (todo 152): the members' damage shortens the kill; the blows stay on this character.
-      return party === null || fighting === null
-        ? alone
-        : alone.map((mob, index) => withParty(mob, hpOf(index), party.said));
-    };
-    const priced = new Map<string, HuntPriced>();
-    const excluded = { ...NO_EXCLUSIONS };
-    const survey: HuntingSpot[] = [];
-    const afterTraining = this.reachAfterTraining(state, reach);
-    for (const [key, group] of groups) {
-      // Behind a gate the next level shuts, with that level about to be trained (todo 71): left out,
-      // or kept and marked for a caller weighing the training against the ground it shuts.
-      const closes =
-        afterTraining !== null && !group.rooms.some((room) => afterTraining.has(room.id));
-      if (closes && !gated) {
-        excluded.gated += 1;
-        continue;
-      }
-      // A `seen` room's monsters and clock move as it is stood in, so they are part of what is priced.
-      const cached =
-        group.seen === undefined ? key : `${key}|${group.seen.names.join(',')}|${group.seen.clock}`;
-      let known = remembered.get(cached);
-      if (known === undefined) {
-        const fresh = price(group);
-        if (fresh === 'evil') excluded.evil += 1;
-        if (fresh === 'left-alone') excluded.leftAlone += 1;
-        if (fresh === null || fresh === 'evil' || fresh === 'left-alone') continue;
-        remembered.set(cached, fresh);
-        known = fresh;
-      }
-      const kind = GROUNDS[group.via];
-      const timed = kind.lair
-        ? this.clocks.lairClock(
-            group.rooms.map((room) => room.id),
-            isLair,
-            known.respawn === null
-          )
-        : null;
-      const { mobs, refills } = known;
-      const clock = timed?.whose ?? known.clock;
-      const respawn = timed?.seconds ?? known.respawn;
-      const rooms = [...group.rooms].sort((a, b) => a.steps - b.steps);
-      /*
-       * A lair whose fight, run at full health, is not safe is not a place to
-       * hunt (todo 03), and one not yet run, or waiting on the character's own
-       * figures, is not known to be: both are left out and counted. A fight
-       * `simulateFight` cannot run is left to the estimate.
-       */
-      const odds = !kind.lair
-        ? null
-        : fighting === null
-          ? this.session.odds().lair(group.sample)
-          : this.session.odds().partyLair(group.sample, fighting);
-      if (odds?.kind === 'pending' || odds?.kind === 'unread') {
-        excluded.unsimulated += 1;
-        continue;
-      }
-      if (odds?.kind === 'run' && odds.survival.level !== 'safe') {
-        excluded.unsurvivable += 1;
-        continue;
-      }
-      const fightRun = odds?.kind === 'run';
-      const wins = odds?.kind === 'run' ? odds.survival.won : null;
-      const entry: HuntPriced = {
-        key,
-        group,
-        mobs,
-        clock,
-        respawn,
-        refills,
-        rooms,
-        fightRun,
-        wins,
-        closes
-      };
-      /*
-       * A first estimate to rank on and to exclude by: the nearest rooms, the
-       * ring's length guessed from the sweep's distances — out to the farthest
-       * and back, a step between neighbours. The best are then measured.
-       */
-      const loop = kind.lair ? rooms.slice(0, c.maxLoopRooms) : rooms.slice(0, 1);
-      const guessed =
-        loop.length <= 1
-          ? 0
-          : 2 * (loop[loop.length - 1]!.steps - loop[0]!.steps) + 2 * (loop.length - 1);
-      const estimate = estimateSpot(
-        {
-          rooms: loop.length,
-          spawns: group.spawns,
-          mobs,
-          respawnSeconds: respawn,
-          loopSteps: guessed,
-          character,
-          filler: [],
-          fightRun,
-          ...(wins === null ? {} : { wins })
-        },
-        c
-      );
-      if (estimate.deadly || estimate.costly) {
-        excluded.dangerous += 1;
-        continue;
-      }
-      if (estimate.trivial && !beneath) {
-        excluded.beneath += 1;
-        continue;
-      }
-      priced.set(key, entry);
-      survey.push({
-        key,
-        via: group.via,
-        mobs,
-        clock,
-        boss: clock === 'regenTime',
-        respawnSeconds: respawn,
-        spawns: group.spawns,
-        rooms: loop,
-        filler: [],
-        walk: loop,
-        roomCount: rooms.length,
-        loopSteps: guessed,
-        ...(closes ? { closesWithTraining: true as const } : {}),
-        estimate
-      });
-    }
-    // What was measured where it was hunted, and the pace it puts on the rest (todo 70).
-    const use: MeasuredUse = {
-      level: state.progress.level,
-      share: killShare(state),
-      now: Date.now(),
-      forgetMs: measuredForgetMs,
-      minutesLeast: measuredMinutesLeast,
-      paceLeast,
-      paceMost,
-      levelsAcross: measuredLevels
-    };
-    const rates = this.session.rates();
-    const guessed = withMeasured(survey, rates, use).spots;
-    // Cut on exp alone; the cash floor orders only the measured spots below (todo 71).
-    guessed.sort((a, b) => compareSpots(a, b));
-    /*
-     * Only the best are measured: a bounded sweep from each of a ring's rooms
-     * is under a millisecond and there are thousands of groups, so the survey
-     * ranks on the guess and measures `maxSpots` of them. A spot just below
-     * the cut could measure into it; the guess is the same shape for all, so
-     * the order it gives is the order the measurement mostly keeps. The rest
-     * are handed back unmeasured rather than dropped: measuring all 910 of
-     * Paradigm's cost 1.1s, and a list cut at twenty-four is not the realm.
-     * The one a reader opened is measured too, so what it walks is a ring.
-     * A later `page` measures the next `maxSpots` down the same order.
-     */
-    // An extension's ask: a page that is not a whole number is the first.
-    const first = (Number.isInteger(page) && page > 0 ? page : 0) * c.maxSpots;
-    const rest = [...guessed.slice(0, first), ...guessed.slice(first + c.maxSpots)];
-    /*
-     * And, on the first page, every spot measured at this level and every one
-     * the asker names, wherever its guess ranks: a spot paying 37.7k measured
-     * ranked 72nd behind paced guesses, one past three pages, and Vaelor stood
-     * all night with every spot on the pages cut (2026-10-08).
-     */
-    const wanted = new Set(asked);
-    const extra = rest.filter(
-      (spot) =>
-        spot.key === measure ||
-        (first === 0 && (wanted.has(spot.key) || spot.estimate.measured !== undefined))
-    );
-    const chosen = [...guessed.slice(first, first + c.maxSpots), ...extra];
-    const taken = new Set(extra);
-    // Measured from the survey's own spots, so none is paced twice.
-    const unpaced = new Map(survey.map((spot) => [spot.key, spot]));
-    const measuredSpots = chosen.map((spot) =>
-      this.measuredSpot(
-        unpaced.get(spot.key) ?? spot,
-        priced.get(spot.key)!,
-        priced,
-        groupOfRoom,
-        reach,
-        character,
-        c,
-        world
-      )
-    );
-    const { spots: known, pace } = withMeasured(measuredSpots, rates, use);
-    const floor = cashFloor(known, cashPerHour, cashExpShare);
-    known.sort((a, b) => compareSpots(a, b, floor));
-    return {
-      from: { id: from, name: start.name },
-      radius,
-      swept: reach.size,
-      spots: known,
-      unmeasured: rest.filter((spot) => !taken.has(spot)),
-      gated: this.shutAround(state, from, radius, reach),
-      excluded,
-      assumptions: { ...assumptions, measured },
-      floor,
-      pace,
-      pay,
-      refusal: null
-    };
+    return this.survey.grounds(radius, measure, { as: this.tracker.current, ...ask });
   }
 
-  /** What the survey runs on that is not the realm's: the model's figures, the character, the party. */
-  private surveyFigures(state: CharacterState): SurveyFigures {
-    // Every figure the model runs on, named here so each has a reader.
-    const {
-      roundSeconds,
-      engageMs,
-      restTickSeconds,
-      passiveTickSeconds,
-      roomRegenSeconds,
-      killOverheadMs,
-      stepMs,
-      greatermudRespawnOffsetSeconds,
-      backstabMultiplier,
-      maxLoopRooms,
-      maxSpots,
-      trivialShare,
-      clusterRadius,
-      fillerRadius,
-      sizeTolerance,
-      measuredFightsMin,
-      partyDamageStep
-    } = tuning().hunting;
-    const { maxDamageShare, trivialLevelMargin } = this.automationConfig.hunting;
-    // The server's clocks at this realm's speed (`RealmSpeed`): orohost runs every one five times as fast.
-    const speed = this.speed.multiplier;
-    const c: HuntingConstants = timedBy(
-      atSpeed(
-        {
-          roundSeconds,
-          engageMs,
-          restTickSeconds,
-          passiveTickSeconds,
-          roomRegenSeconds,
-          killOverheadMs,
-          stepMs,
-          greatermudRespawnOffsetSeconds,
-          backstabMultiplier,
-          maxLoopRooms,
-          maxSpots,
-          maxDamageShare,
-          trivialShare,
-          trivialLevelMargin,
-          clusterRadius,
-          fillerRadius,
-          sizeTolerance
-        },
-        speed
-      ),
-      this.fightRecord.timing?.(measuredFightsMin) ?? null
-    );
-    const { combat, magery, crits, rounds, mageryType, family, attack } = this.realmClass();
-    const sheet = prowessSheetOf(state, { combat, magery, crits, rounds });
-    const regen = regeneration(sheet, mageryType, family);
-    /*
-     * The opener is `bs` and the weapon in hand lets it land: a weapon the
-     * server will not backstab with (`backstabsWith`, a pig on a spit) is
-     * refused every time, and crediting the opener anyway priced every
-     * single-monster lair as a one-round kill whatever the stats (2026-10-03,
-     * a level-11 Mystic). An empty hand lands; a weapon of unknown kind is
-     * credited, as before; so is the weapon the gear sets wear for it (todo 76).
-     */
-    const backstab =
-      commandOf(this.words.opener()) === 'BackStab' &&
-      (this.session.backstabWeapon() !== null || backstabsWith(state.inventory.items) !== false);
-    /*
-     * One step is the server's own movement delay from the pack's weight
-     * (`MoveCommand.cs:40`), where the family states one; the measured round
-     * otherwise. A full pack slows the whole loop, and the estimate says so.
-     */
-    const step =
-      moveDelayMs(state.inventory.encumbrance, state.inventory.encumbranceMax, family, stepMs) /
-      speed;
-    const heal = this.healingCast(state, sheet, family);
-    /*
-     * `RestCommand.cs:28` refuses a poisoned character, immunity excepted
-     * (`poisonRefusesRest`). A cure — a configured spell, an antidote rule, or
-     * one the book would yield under `autoChoose` — lifts it for the estimate.
-     */
-    const poisonHoldsRest =
-      poisonRefusesRest(this.capabilities(), family) && !this.curesPoison(state);
-    const character: SpotCharacter = {
-      hpMax: state.vitals.hpMax,
-      restingHealthPerTick: regen?.restingHealth.value ?? null,
-      passiveHealthPerTick: regen?.health.value ?? null,
-      backstab,
-      /*
-       * The caster's half (todo 26). A round costs mana only where a round
-       * spell is configured — or derived under `autoChoose` — so a melee
-       * character carries null here and the cycle is exactly what it was.
-       * **Meditating is not resting tripled**: `TimedEventManager` gives a
-       * resting character `HPRegen * 3` and a meditating one
-       * `GetBaseMARegen()` flat, so the mana rate is the standing rate.
-       */
-      ...this.castingCost(state),
-      meditatingManaPerTick: regen?.meditatingMana?.value ?? null,
-      passiveManaPerTick: regen?.mana?.value ?? null,
-      stepMs: step,
-      heal,
-      poisonHoldsRest
-    };
-    /*
-     * The party fighting beside it (todo 152): its members' damage a round off
-     * this session's fights, at the realm's round as this character's own is.
-     */
-    const party = partyPlan(
-      joinedMembers(state),
-      (name) =>
-        this.fightRecord.memberMeasured?.(name, {
-          least: measuredFightsMin,
-          roundMs: c.roundSeconds * 1000,
-          openerRounds: 1
-        })?.perRound ?? null,
-      state.progress.charm,
-      partyDamageStep
-    );
-    const assumptions: HuntingAssumptions = {
-      family,
-      hpMax: state.vitals.hpMax,
-      restingHealthPerTick: character.restingHealthPerTick,
-      passiveHealthPerTick: character.passiveHealthPerTick,
-      backstab,
-      stepMs: step,
-      heal,
-      poisonHoldsRest,
-      measured: null,
-      party: party?.said ?? null,
-      constants: c
-    };
-    const cashPerHour = this.automationConfig.hunting.cashPerHour;
-    return {
-      c,
-      family,
-      attack,
-      sheet,
-      speed,
-      backstab,
-      character,
-      party,
-      assumptions,
-      cashPerHour
-    };
-  }
-
-  /** How the survey prices a monster for this character in this realm, and the key its prices are kept under. */
-  private surveyPricing(
-    state: CharacterState,
-    world: ErrandsWorld,
-    { c, family, attack, sheet, speed, backstab, party }: SurveyFigures
-  ): SurveyPricing {
-    const { measuredFightsMin, backstabMultiplier } = tuning().hunting;
-    const player = this.menacePlayer(state);
-    // The same character with nothing on: every blow lands, at its full figure.
-    const naked: MenacePlayer = {
-      armourClass: 0,
-      damageResist: 0,
-      magicRes: player.magicRes,
-      family: player.family
-    };
-    const weapon = wieldedWeapon(state.inventory.items);
-    const weights = tuning().menace;
-    /*
-     * The caster's rounds (todo 108): the spell the character would cast at
-     * *this* monster, at one cast a round over the full pool, ahead of the
-     * swing, since the spell goes first (todo 20); the swing where none is cast.
-     */
-    const casting = this.castingInput(state, sheet, family);
-    /*
-     * Where the arithmetic *declines* — `swing` is null only on the family
-     * gate or an unread accuracy, neither of which reads the target, and a
-     * book with no attack spell casts nothing — a kill is priced from what
-     * this character has measured dealing a round. Where either *refuses*
-     * (no blow lands, the spell is resisted), the refusal stands.
-     */
-    const blank = { armourClass: null, damageResist: null, dodge: null, health: null };
-    const declines =
-      swing(sheet, weapon, blank, family, attack) === null &&
-      (casting === null ||
-        attacksWithNothing(
-          chooseAttackSpell({ ...casting, target: null, excluded: new Set() }).refusal
-        ));
-    const level = state.progress.level;
-    const measured =
-      !declines || level === null
-        ? null
-        : (this.fightRecord.measured?.(level, {
-            least: measuredFightsMin,
-            roundMs: c.roundSeconds * 1000,
-            openerRounds: backstab ? backstabMultiplier : 1
-          }) ?? null);
-    const learnedExp = this.kills.allKillExp();
-    const pay: KillPay = { ...killExpScale(learnedExp, world), share: killShare(state) };
-    const standing = standingOf(state);
-    const priceKey = [
-      this.fitness(state),
-      [...learnedExp.values()].reduce((sum, exp) => sum + exp, 0),
-      pay.scale,
-      pay.share,
-      this.automationConfig.spells.attack,
-      this.automationConfig.spells.autoChoose,
-      this.words.opener(),
-      backstab,
-      this.words.attack().verb,
-      state.spellbook?.length ?? -1,
-      state.vitals.manaMax,
-      measured === null ? '-' : Math.round(measured.perRound),
-      speed,
-      this.noEffectsKey(),
-      party?.odds?.key ?? '-',
-      standingKey(this.automationConfig.combat.mobRules, standing)
-    ].join('|');
-    return { player, naked, weapon, weights, casting, measured, pay, priceKey, standing };
+  /** Whether the simulator is still rating the character as it stands, for a reader that waits on it. */
+  ratingPending(): boolean {
+    return this.session.rated(this.tracker.current).kind === 'pending';
   }
 
   /**
@@ -2769,189 +2067,20 @@ export class Errands implements SessionModule {
     current: Record<TrainedAttribute, number>,
     limits: Record<TrainedAttribute, StatLimits>
   ): ReturnType<typeof chooseByExp> | null {
-    // The survey leaves out every lair not yet run, so a weighing now prices too few spots.
-    if (this.session.odds().lairsLeft > 0) return null;
-    return chooseByExp(
+    // While the simulator still rates any of the characters weighed, there is nothing to compare: asked again.
+    let pending = false;
+    const chosen = chooseByExp(
       state,
       current,
       limits,
       { horizon: this.automationConfig.train.statHorizon, places: tuning().train.statPlaces },
-      (as) => this.huntingGrounds(null, null, { as }).spots
-    );
-  }
-
-  /**
-   * One surveyed spot, measured: the ring's legs by a bounded sweep from each
-   * of its rooms (`orderRing`), its size by the clock (`sizeLoop`), and the
-   * clocked lairs of other admissible groups within `fillerRadius` of a ring
-   * room added while each raises the rate (`addFiller`). A filler hangs off
-   * the ring room it was found from, and the walk lists it there.
-   */
-  private measuredSpot(
-    spot: HuntingSpot,
-    own: HuntPriced,
-    byKey: ReadonlyMap<string, HuntPriced>,
-    groupOfRoom: ReadonlyMap<RoomId, string>,
-    reach: ReadonlyMap<RoomId, number>,
-    character: SpotCharacter,
-    c: HuntingConstants,
-    world: ErrandsWorld
-  ): HuntingSpot {
-    const candidates = GROUNDS[own.group.via].lair
-      ? own.rooms.slice(0, c.maxLoopRooms)
-      : own.rooms.slice(0, 1);
-    if (candidates.length === 0) return spot;
-    const sweeps = new Map<RoomId, ReadonlyMap<RoomId, number>>();
-    // Priced by the traveller, as the survey's own sweep is: a ring whose
-    // rooms are separated by a door this character cannot open is not a ring
-    // it can walk, and the step count would be a fiction either way.
-    for (const room of candidates) {
-      sweeps.set(room.id, this.navigation.withinNow(room.id, c.clusterRadius));
-    }
-    const distance = (a: RoomId, b: RoomId): number | null =>
-      sweeps.get(a)?.get(b) ?? sweeps.get(b)?.get(a) ?? null;
-    const { order, ringSteps } = orderRing(candidates, distance);
-    const base = (rooms: number): SpotInput => ({
-      rooms,
-      spawns: own.group.spawns,
-      mobs: own.mobs,
-      respawnSeconds: own.respawn,
-      loopSteps: ringSteps(rooms),
-      character,
-      filler: [],
-      refillsOnEntry: own.refills,
-      fightRun: own.fightRun,
-      ...(own.wins === null ? {} : { wins: own.wins })
-    });
-    const sized = sizeLoop(base, candidates.length, c);
-    const ring = order.slice(0, sized.rooms);
-
-    const offers: Array<{ room: HuntingRoom; after: number; input: FillerInput }> = [];
-    const seen = new Set<RoomId>(candidates.map((room) => room.id));
-    for (const [at, room] of ring.entries()) {
-      const near = sweeps.get(room.id);
-      if (near === undefined) continue;
-      for (const [id, steps] of near) {
-        if (steps === 0 || steps > c.fillerRadius || seen.has(id)) continue;
-        const key = groupOfRoom.get(id);
-        if (key === undefined || key === own.key) continue;
-        const other = byKey.get(key);
-        if (!admitsFiller(own, other)) continue;
-        const found = world.byId(id);
-        if (!found) continue;
-        seen.add(id);
-        offers.push({
-          room: {
-            id,
-            map: found.map,
-            room: found.room,
-            name: found.name,
-            steps: reach.get(id) ?? room.steps + steps,
-            mobs: other.mobs.map((mob) => mob.name),
-            detour: 2 * steps,
-            // Its own clock, which the survey already required of a filler —
-            // and which the lap needs on the stop to walk the detour only on
-            // the laps the room is standing (todo 15, `LoopStop.every`).
-            respawnSeconds: other.respawn
-          },
-          after: at,
-          input: {
-            spawns: other.group.spawns,
-            mobs: other.mobs,
-            respawnSeconds: other.respawn,
-            detourSteps: 2 * steps,
-            refillsOnEntry: other.refills
-          }
-        });
+      (as) => {
+        const advice = this.huntingGrounds(null, null, { as, gatedGrounds: false });
+        pending ||= advice.pending;
+        return advice.spots;
       }
-    }
-    offers.sort((a, b) => a.input.detourSteps - b.input.detourSteps);
-    const filled = addFiller(
-      base(sized.rooms),
-      offers.map((offer) => offer.input),
-      c.maxLoopRooms,
-      c,
-      this.automationConfig.hunting.cashPerHour
     );
-    const taken = filled.taken.map((index) => offers[index]!);
-    const walk: HuntingRoom[] = [];
-    ring.forEach((room, at) => {
-      walk.push(room);
-      for (const offer of taken) if (offer.after === at) walk.push(offer.room);
-    });
-    // Each stop's clock as the lap gives it (`lapClock`), so the lap walks a refilling room every time.
-    const refilling = new Set<RoomId>([
-      ...(own.refills ? ring.map((room) => room.id) : []),
-      ...taken.filter((offer) => offer.input.refillsOnEntry === true).map((o) => o.room.id)
-    ]);
-    walk.forEach((room, at) => {
-      if (!refilling.has(room.id)) return;
-      walk[at] = {
-        ...room,
-        respawnSeconds: lapClock(room.respawnSeconds ?? own.respawn, true, walk.length) ?? undefined
-      };
-    });
-    const estimate: SpotEstimate = filled.estimate;
-    return {
-      ...spot,
-      rooms: ring,
-      filler: taken.map((offer) => offer.room),
-      walk,
-      loopSteps:
-        ringSteps(sized.rooms) + taken.reduce((sum, offer) => sum + offer.input.detourSteps, 0),
-      estimate
-    };
-  }
-
-  /**
-   * The heal `AutoHeal` casts out of a fight (`thresholdHeal`: chosen against
-   * the deficit under Auto Choose Best Heal, else the configured spell),
-   * priced: the mean of what one cast mends and what it costs. Null where no
-   * heal would be cast or the cost is unstated: an unpriced heal costs the
-   * estimate nothing, since resting is still the way the cycle recovers.
-   */
-  private healingCast(
-    state: CharacterState,
-    sheet: ProwessSheet,
-    family: RealmFamily | null
-  ): HealingCast | null {
-    const world = this.world;
-    if (world === undefined) return null;
-    const spells = this.automationConfig.spells;
-    const heal = thresholdHeal({
-      spells,
-      below: healFloor(spells, false),
-      hpMax: state.vitals.hpMax,
-      book: state.spellbook,
-      realm: (name) => world.spellNamed(name) ?? null,
-      level: state.progress.level,
-      // The full pool: the survey prices a cycle begun rested.
-      mana: state.vitals.manaMax ?? state.vitals.mana,
-      sheet,
-      family
-    });
-    if (heal === null || heal.cost === null) return null;
-    const hp = (heal.restores[0] + heal.restores[1]) / 2;
-    return hp <= 0 ? null : { hpPerCast: hp, manaPerCast: heal.cost };
-  }
-
-  /**
-   * Whether anything this character has ends a poison: a configured cure, an
-   * antidote rule under `health.potions`, or — under `autoChoose`, where the
-   * blank cure box is filled from the book — a spell the read book holds that
-   * the realm says serves it. An unread book yields nothing.
-   */
-  private curesPoison(state: CharacterState): boolean {
-    const { spells, health } = this.automationConfig;
-    if (spells.cures.poison.trim().length > 0) return true;
-    if (health.potions.some((rule) => rule.when === 'poisoned' && rule.name.trim().length > 0)) {
-      return true;
-    }
-    if (!spells.autoChoose || state.spellbook === null || this.world === undefined) return false;
-    const world = this.world;
-    return state.spellbook.some(
-      (known) => spellServes(world.spellNamed(known.name)?.abilities).poisoned
-    );
+    return pending ? null : chosen;
   }
 
   /**
@@ -2960,7 +2089,9 @@ export class Errands implements SessionModule {
    * has a known rate. The stop was already loud; this makes it useful.
    */
   betterHuntingWords(): string | null {
-    const advice = this.huntingGrounds(this.automationConfig.hunting.betterSpotRadius);
+    const advice = this.huntingGrounds(this.automationConfig.hunting.betterSpotRadius, null, {
+      gatedGrounds: false
+    });
     const best = advice.spots.find((spot) => spot.estimate.expPerHour !== null);
     const first = best?.rooms[0];
     if (!best || !first || best.estimate.expPerHour === null) return null;
@@ -3224,29 +2355,6 @@ export class Errands implements SessionModule {
   }
 
   /**
-   * What a round costs this character in mana, for the hunting model
-   * (todo 26, 2026-09-12): the round spell `castingInput` reads, against an
-   * unread monster, so under Auto Choose Best Spell the hardest hitter the
-   * pool can pay for (todo 108). Null where nothing casts, which leaves the
-   * melee estimate as it was, and where the realm cannot price the spell: an
-   * unknown cost is never zero.
-   */
-  private castingCost(state: CharacterState): {
-    manaPerRound: number | null;
-    manaMax: number | null;
-  } {
-    const { combat, magery, crits, rounds, family } = this.realmClass();
-    const sheet = prowessSheetOf(state, { combat, magery, crits, rounds });
-    const casting = this.castingInput(state, sheet, family);
-    if (casting === null) return { manaPerRound: null, manaMax: null };
-    const choice = chooseAttackSpell({ ...casting, target: null, excluded: new Set() });
-    return {
-      manaPerRound: choice.chosen?.manaPerRound ?? null,
-      manaMax: state.vitals.manaMax
-    };
-  }
-
-  /**
    * The character's own side of the combat arithmetic, for the engine's
    * ranking and the room's appraisal alike: the realm's `CombatLVL` and
    * `MageryLVL` for this class — the stat sheet prints neither — and which
@@ -3475,6 +2583,25 @@ export class Errands implements SessionModule {
     );
   }
 
+  /** What this session's refills come to for the simulator (`huntExtra.ts`), read only when `key` moves. */
+  huntLearned(): HuntLearned {
+    const isLair = (id: RoomId): boolean => this.isLair(id);
+    const speed = this.speed.multiplier;
+    return {
+      key: `${this.clocks.timedKey()}|${speed}`,
+      speed,
+      seen: () =>
+        this.clocks.refilling(isLair).flatMap((seen) => {
+          const room = this.world?.byId(seen.room);
+          if (room === undefined) return [];
+          const { map, room: number, name, delay } = room;
+          const at = { map, room: number, name };
+          return [{ room: at, names: seen.names, seconds: seen.clock, delay: delay ?? null }];
+        }),
+      timed: () => this.clocks.timedLairs(isLair)
+    };
+  }
+
   /** Whether the world database states a lair in a room: what `RoomClocks` reads a lair clock over. */
   private isLair(room: RoomId): boolean {
     return this.world?.byId(room)?.lair !== undefined;
@@ -3597,11 +2724,6 @@ export function killExpScale(
     if (typeof stated === 'number' && stated > 0) ratios.push(exp / stated);
   }
   return { scale: median(ratios) ?? 1, monsters: ratios.length };
-}
-
-/** A whole kill's experience as one of `share` party members is paid it (`Mob.Killed` rounds down). */
-function perKill(whole: number | null, share: number): number | null {
-  return whole === null ? null : Math.floor(whole / share);
 }
 
 /** The keys of a keep-out-until map whose time has not come, the lapsed dropped from it. */

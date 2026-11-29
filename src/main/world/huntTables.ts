@@ -1,5 +1,5 @@
 /**
- * The header's `hunt` read back at load (format 86, `huntIndex.ts`): each row
+ * The header's `hunt` read back at load (format 88, `huntIndex.ts`): each row
  * becomes the typed row the simulator reads or the whole section is refused.
  * A table with one unreadable row is not rated from, since a monster missing
  * from a lair would price the lair as easier than it is.
@@ -9,21 +9,36 @@
 import fs from 'node:fs';
 import zlib from 'node:zlib';
 
-import type {
-  HuntAbility,
-  HuntClass,
-  HuntFoeAttack,
-  HuntFoeBetween,
-  HuntItem,
-  HuntMonster,
-  HuntRace,
-  HuntSpell
+import {
+  HUNT_ONE_ROOMS,
+  type HuntAbility,
+  type HuntClass,
+  type HuntFoeAttack,
+  type HuntFoeBetween,
+  type HuntItem,
+  type HuntMonster,
+  type HuntRace,
+  type HuntSpell,
+  type HuntOneRoom
 } from '../../shared/huntData';
 import { isRecord } from '../../shared/values';
 import type { BuiltHunt, BuiltHuntLair } from './huntIndex';
 import { headerOf } from './realmHeader';
 
 type Row = Record<string, unknown>;
+
+/**
+ * The format the header's `hunt` last changed at. An older file's is not
+ * read: its monsters are the lair monsters alone, so a ground made while
+ * playing would be priced without the monsters it holds.
+ */
+export const HUNT_FORMAT = 88;
+
+/** A realm file's tables; `old` where the file was converted before `HUNT_FORMAT`, and so gives none. */
+export interface HuntTablesRead {
+  readonly tables: BuiltHunt | null;
+  readonly old: boolean;
+}
 
 const finite = (value: unknown): value is number =>
   typeof value === 'number' && Number.isFinite(value);
@@ -188,6 +203,13 @@ function spellOf(value: unknown): HuntSpell | null {
   return { ...figures, name, sh, cls, ab };
 }
 
+/** A row's `via` as the field to spread: nothing for a lair group, null for a kind this version does not know. */
+function viaOf(value: unknown): { readonly via?: HuntOneRoom } | null {
+  if (value === undefined) return {};
+  const via = HUNT_ONE_ROOMS.find((one) => one === value);
+  return via === undefined ? null : { via };
+}
+
 function lairOf(value: unknown): BuiltHuntLair | null {
   if (!isRecord(value)) return null;
   const figures = numbers(value, LAIR_FIELDS);
@@ -199,9 +221,11 @@ function lairOf(value: unknown): BuiltHuntLair | null {
   const maxes = list(value['maxes'], pairOf);
   const delays = list(value['delays'], pairOf);
   const near = list(value['near'], pairOf);
+  const via = viaOf(value['via']);
   if (figures === null || g === null || name === null || names === null || rs === null) return null;
   if (mobs === null || maxes === null || delays === null || near === null) return null;
-  return { ...figures, g, name, names, rs, mobs, maxes, delays, near };
+  if (via === null) return null;
+  return { ...figures, g, name, names, rs, mobs, maxes, delays, near, ...via };
 }
 
 /** The header's `hunt` as the simulator's tables, or null where it is absent or any row is unreadable. */
@@ -225,10 +249,15 @@ export function readHunt(value: unknown): BuiltHunt | null {
   return { rules, classes, races, items, monsters, spells, lairs };
 }
 
-/** The hunt tables of a realm file, or null where there is no file, no header or no tables. */
-export function huntTablesIn(file: string): BuiltHunt | null {
-  if (!fs.existsSync(file)) return null;
+/** The hunt tables of a realm file, or null where there is no file, no header, no tables or an older format. */
+export const huntTablesIn = (file: string): BuiltHunt | null => huntTablesRead(file).tables;
+
+/** `huntTablesIn`, saying where the file gave none for its age. */
+export function huntTablesRead(file: string): HuntTablesRead {
+  if (!fs.existsSync(file)) return { tables: null, old: false };
   const text = zlib.gunzipSync(fs.readFileSync(file)).toString('utf8');
   const end = text.indexOf('\n');
-  return readHunt(headerOf(end === -1 ? text : text.slice(0, end))?.['hunt']);
+  const header = headerOf(end === -1 ? text : text.slice(0, end));
+  if (header !== null && header.v < HUNT_FORMAT) return { tables: null, old: true };
+  return { tables: readHunt(header?.['hunt']), old: false };
 }

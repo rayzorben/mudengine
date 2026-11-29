@@ -35,6 +35,7 @@ function main(start: Partial<HuntRealm> = {}) {
       data: D,
       planning: false,
       unreached: [],
+      loopsShut: [],
       self: self(),
       saved: NO_HUNT_SAVED,
       ...start
@@ -200,6 +201,33 @@ describe("the hunting planner's store", () => {
     expect(realm.saves).toHaveLength(1);
     expect(realm.saves[0]?.chars[0]?.char.level).toBe(20);
     expect(store.getView().list?.rows.map((row) => row.exp)).toEqual([6000]);
+    store.dispose();
+  });
+
+  it('lists the single monsters once one is chosen, and the lairs again for a lair', async () => {
+    const realm = main({ data: { ...D, lairs: [KOBOLDS, { ...OOZE, via: 'resident' }] } });
+    const store = new HuntPlanStore(realm.api, SESSION);
+    store.watch();
+    await pass();
+    store.choose({ lair: OOZE.g });
+    expect(store.getView().kind).toBe('singles');
+    expect(store.getView().selected?.key).toBe(lairKey(OOZE.g));
+    store.choose({ lair: KOBOLDS.g });
+    expect(store.getView().kind).toBe('lairs');
+    store.dispose();
+  });
+
+  it('keeps the single monsters listed while the loops are still planned', async () => {
+    const lairs = [KOBOLDS, { ...OOZE, via: 'resident' as const }];
+    const realm = main({
+      data: { ...D, lairs, loops: [] },
+      planning: true,
+      saved: { ...NO_HUNT_SAVED, savedAt: 5, kind: 'singles' }
+    });
+    const store = new HuntPlanStore(realm.api, SESSION);
+    store.watch();
+    await pass();
+    expect(store.getView().kind).toBe('singles');
     store.dispose();
   });
 

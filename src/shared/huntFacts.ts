@@ -176,11 +176,15 @@ function heldItems(D: HuntData, items: readonly HuntHeldItem[]): Held {
 
 function baseStats(D: HuntData, char: HuntCharacter, gear: HuntGear, facts: HuntSheetFacts): Step {
   if (STAT_KEYS.every((k) => facts.stats[k] === null)) return { char, found: [] };
-  const sheet = buildSheet(D, char, gear);
+  // A stat nobody has given yet (a blank character's) is nothing under the gear: the gear's part is
+  // what the sheet adds to it, and an unknown figure taken off itself would leave no stat at all.
+  const under = { ...char.base };
+  for (const k of STAT_KEYS) if (!Number.isFinite(under[k])) under[k] = 0;
+  const sheet = buildSheet(D, { ...char, base: under }, gear);
   const base = { ...char.base };
   for (const k of STAT_KEYS) {
     const shown = facts.stats[k];
-    if (shown !== null) base[k] = shown - (sheet.stats[k] - char.base[k]);
+    if (shown !== null) base[k] = shown - (sheet.stats[k] - under[k]);
   }
   return { char: { ...char, base }, found: [{ kind: 'stats' }] };
 }

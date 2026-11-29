@@ -22,7 +22,7 @@ export interface HuntPlannerModules {
   combat: Pick<AutoCombat, 'huntFor'>;
   belongings: Pick<Belongings, 'rememberHuntRate'>;
   walker: Pick<Walker, 'start' | 'walking'>;
-  loops: Pick<LoopRunner, 'progress' | 'retime' | 'expect'>;
+  loops: Pick<LoopRunner, 'progress' | 'retime' | 'expect' | 'reserveRun' | 'lapRun'>;
   travel: Pick<Travel, 'startLoop' | 'stoppedAtStart' | 'combatOffForRun' | 'combatOnAfterRun'>;
 }
 
@@ -38,7 +38,8 @@ export function huntPlanner(parts: HuntPlannerParts): HuntPlanner {
   const m = parts.modules;
   return {
     here: () => roomAddress(m().tracker.current.room),
-    survey: (radius) => m().errands.huntingGrounds(radius),
+    // The hunt walks to a spot, never to a ground behind a level gate, so those are not swept for.
+    survey: (radius) => m().errands.huntingGrounds(radius, null, { gatedGrounds: false }),
     noteRate: (key, rate) => m().belongings.rememberHuntRate(key, rate),
     routeTo: (room) => m().errands.planFromHere(room),
     // A run is timed to the rounds with combat off for the way, as *Run it* is (todo 15).
@@ -54,8 +55,10 @@ export function huntPlanner(parts: HuntPlannerParts): HuntPlanner {
     },
     combatOnAfterRun: (arrived) => m().travel.combatOnAfterRun(arrived),
     runLoop: (loop) => {
-      const answer = m().travel.startLoop(loop);
-      return 'refused' in answer ? answer.refused : null;
+      // Reserved before the start, which may be held: the lap is this run whenever it goes.
+      const run = m().loops.reserveRun();
+      const answer = m().travel.startLoop(loop, run);
+      return 'refused' in answer ? { refused: answer.refused } : { run };
     },
     // The lap's **name**, so the hunt can tell its own from one the player
     // started while it was running. See `HuntPlanner.runningLoop`.
@@ -63,6 +66,7 @@ export function huntPlanner(parts: HuntPlannerParts): HuntPlanner {
       const { progress } = m().loops;
       return progress.status === 'running' ? (progress.name ?? null) : null;
     },
+    loopRun: () => m().loops.lapRun,
     stopLoop: parts.stopLap,
     retimeLoop: (loop) => m().loops.retime(loop),
     moveInFlight: () => m().tracker.pendingMoves > 0,

@@ -82,7 +82,7 @@ export class SessionLaps {
     if (shelf === undefined) {
       shelf = this.shelf(session).flatMap((loop) => {
         const lap = index.laps.get(loop.name);
-        return lap === undefined ? [] : [{ name: loop.name, file: loop.pathFile ?? '', lap }];
+        return lap === undefined ? [] : [{ name: loop.name, file: loop.pathFile ?? '', lap, loop }];
       });
       this.shelves.set(index, shelf);
     }

@@ -23,10 +23,19 @@ import {
   type SpotRow
 } from '../lib/huntRows';
 import type { HuntView } from '../lib/huntView';
-import { attackLine, every, fmt, minutesOf, pct, reasonText, refillLong } from '../lib/huntWords';
+import {
+  attackLine,
+  backIn,
+  every,
+  fmt,
+  minutesOf,
+  pct,
+  reasonText,
+  refillLong
+} from '../lib/huntWords';
 import { tuning } from '../lib/tuning';
 import { t } from '../lib/i18n';
-import type { HuntData } from '@shared/huntData';
+import { isLairGroup, type HuntData } from '@shared/huntData';
 import type { HuntSheet } from '@shared/huntSheet';
 import { UNKNOWN } from '@shared/template';
 
@@ -34,6 +43,38 @@ import { UNKNOWN } from '@shared/template';
 const NAMED = 3;
 
 const sharePct = (value: number): string => pct(value);
+
+/** Where a spot is and how soon it is back, said for what it is. */
+function whereLine(row: SpotRow): string {
+  if (row.kind === 'loop') {
+    return t('cards.hunting.detail.loopWhere', {
+      steps: row.loop.steps,
+      rooms: lairRoomsOn(row.loop)
+    });
+  }
+  const { lair } = row;
+  const at = lair.rs[0] ?? UNKNOWN;
+  switch (lair.via) {
+    case undefined:
+      return t('cards.hunting.detail.lairWhere', {
+        rooms: lair.rs.length,
+        first: at,
+        refill: refillLong(lair)
+      });
+    case 'resident':
+      return t('cards.hunting.detail.residentWhere', {
+        room: lair.name,
+        at,
+        time: backIn(lair.delay)
+      });
+    case 'seen':
+      return t('cards.hunting.detail.seenWhere', { at, time: backIn(lair.delay) });
+    default: {
+      const unhandled: never = lair.via;
+      return String(unhandled);
+    }
+  }
+}
 
 /** Where the hour goes at a paying spot. */
 function hourParts(row: SpotRow): SplitPart[] | null {
@@ -131,16 +172,28 @@ function StopLine({ view, row }: { view: HuntView; row: SpotRow }) {
 function LairCost({ row, sheet }: { row: LairRow; sheet: HuntSheet }) {
   const loss = lossShare(row.a, sheet);
   const need = roomsNeeded(row.lair, row.a);
+  const figures = {
+    loss: loss === null ? UNKNOWN : pct(loss),
+    rest: pct(restShare(row.a)),
+    worst: Math.round(worstRound(row.a)),
+    hits: sheet.hp
+  };
+  // One room is one fight each time it is back, so there is no lap of rooms to size.
+  if (!isLairGroup(row.lair)) {
+    return (
+      <>
+        <p>{t('cards.hunting.detail.costRoom', figures)}</p>
+        {need !== null && need.waits > 0 && (
+          <p className="quiet-note">
+            {t('cards.hunting.detail.oneRoomWaits', { waits: pct(need.waits) })}
+          </p>
+        )}
+      </>
+    );
+  }
   return (
     <>
-      <p>
-        {t('cards.hunting.detail.cost', {
-          loss: loss === null ? UNKNOWN : pct(loss),
-          rest: pct(restShare(row.a)),
-          worst: Math.round(worstRound(row.a)),
-          hits: sheet.hp
-        })}
-      </p>
+      <p>{t('cards.hunting.detail.cost', figures)}</p>
       {need !== null && (
         <p className="quiet-note">
           {need.all
@@ -309,18 +362,7 @@ function HuntSpotDetail({ store, view, data, sheet, row, inspect }: HuntSpotDeta
   const dying = dyingOf(row);
   return (
     <>
-      <p className="quiet-note">
-        {row.kind === 'loop'
-          ? t('cards.hunting.detail.loopWhere', {
-              steps: row.loop.steps,
-              rooms: lairRoomsOn(row.loop)
-            })
-          : t('cards.hunting.detail.lairWhere', {
-              rooms: row.lair.rs.length,
-              first: row.lair.rs[0] ?? UNKNOWN,
-              refill: refillLong(row.lair)
-            })}
-      </p>
+      <p className="quiet-note">{whereLine(row)}</p>
       <div className="kpis">
         <Kpi
           label={t('cards.hunting.detail.asWorn')}
@@ -368,7 +410,7 @@ function HuntSpotDetail({ store, view, data, sheet, row, inspect }: HuntSpotDeta
         <LoopLairs data={data} row={row} store={store} view={view} />
       ) : (
         <>
-          <LairLoops row={row} store={store} view={view} />
+          {isLairGroup(row.lair) && <LairLoops row={row} store={store} view={view} />}
           <HuntFights
             data={data}
             inspect={inspect}

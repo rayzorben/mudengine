@@ -50,14 +50,6 @@ function rows(): ReadonlyArray<ChoiceRow<keyof HuntChoices>> {
       hint: t('settings.hunting.betterSpotRadiusHint')
     },
     {
-      field: 'maxDamageShare',
-      name: 'hunt-max-damage',
-      setting: 'automation.hunting.maxDamageShare',
-      label: t('settings.hunting.maxDamageShare'),
-      hint: t('settings.hunting.maxDamageShareHint'),
-      share: true
-    },
-    {
       field: 'trivialLevelMargin',
       name: 'hunt-trivial-margin',
       setting: 'automation.hunting.trivialLevelMargin',

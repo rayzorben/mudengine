@@ -42,10 +42,18 @@ describe('the level a ground opens at', () => {
     expect(new Set(asked).size).toBeLessThan(20);
   });
 
-  it('is nothing for a ground no level opens', () => {
+  it('is nothing for a ground no level opens, settled by the one sweep at any level', () => {
+    asked.length = 0;
     expect(openingLevels(new Map([['vault', ['keyed']]]), 45, sweep)).toEqual(
       new Map([['vault', null]])
     );
+    expect(asked).toEqual([Number.MAX_SAFE_INTEGER]);
+  });
+
+  it('sweeps nothing where no ground is asked about', () => {
+    asked.length = 0;
+    expect(openingLevels(new Map(), 45, sweep)).toEqual(new Map());
+    expect(asked).toEqual([]);
   });
 });
 

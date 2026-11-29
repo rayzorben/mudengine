@@ -221,6 +221,7 @@ export interface TravelParts {
     LoopRunner,
     | 'progress'
     | 'start'
+    | 'reserveRun'
     | 'stop'
     | 'resume'
     | 'restate'
@@ -3185,8 +3186,11 @@ export class Travel implements SessionModule {
    * whatever route it was walking, said out loud rather than superseded
    * silently by its own first leg — which is what `Walker.start` would do, and
    * the mirror of the failure `walkRoute` stops a running lap to avoid.
+   *
+   * `run` is the lap's number (`LoopRunner.reserveRun`), kept through a start
+   * held for a stopper, so its asker can tell its lap from one started meanwhile.
    */
-  startLoop(loop: Loop): MovementStart {
+  startLoop(loop: Loop, run = this.loops.reserveRun()): MovementStart {
     if (this.walker.walking) this.walker.stop(t('session.loop.stoppedForLoop'));
     // Both destinations the walk was owed die with it: the shop it was going
     // to and the route it was shopping on behalf of are about a journey the
@@ -3205,13 +3209,13 @@ export class Travel implements SessionModule {
       rooms === null
         ? { kind: 'go' }
         : this.outfitFor(rooms, true, () => {
-            const again = this.startLoop(loop);
+            const again = this.startLoop(loop, run);
             if ('refused' in again) this.session.notice(again.refused, 'loop-advance');
           });
     if (outfitted.kind === 'refused') return { refused: outfitted.why };
     if (outfitted.kind === 'held') return { started: true };
     const refused = this.autoRest.around('loop', () =>
-      this.loops.start(loop, this.tracker.current)
+      this.loops.start(loop, this.tracker.current, run)
     );
     if (refused !== null) return { refused };
     this.light.beforeLap(loop, this.tracker.current);

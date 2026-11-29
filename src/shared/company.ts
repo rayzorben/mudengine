@@ -47,3 +47,24 @@ export function killedAlone(
 export function killShare(state: Pick<CharacterState, 'name' | 'party'>): number {
   return joinedMembers(state).length + 1;
 }
+
+/**
+ * This character's exp an hour over the figure the simulator reports for a
+ * party (`huntParty.ts`). The simulator fights with the `rated` members, this
+ * character among them, and reports one member's part of what they earn
+ * together: P / rated. The server splits each kill among everybody in the
+ * party there, `share` of them (`killShare`: the rated and the members with
+ * no saved character, who deal nothing in the simulator and are still paid).
+ * So this character earns P / share, which is the reported figure × rated /
+ * share. Alone that is 1; two rated, 1; one rated and one not, 1/2.
+ *
+ * Both counts are of the members who have joined, wherever they stand when
+ * asked: a party is who follows the leader, the hunt walks the leader to the
+ * spot and its followers come with it. Never above 1, so a rating made for
+ * more members than now share a kill credits this character with no more
+ * than its own part of what the rated party earns.
+ */
+export function ownPartOfRated(rated: number, share: number): number {
+  const fighting = Math.max(1, rated);
+  return fighting / Math.max(fighting, share);
+}

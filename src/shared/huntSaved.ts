@@ -50,7 +50,11 @@ export const HUNT_SORTS = [
 ] as const;
 export type HuntSort = (typeof HUNT_SORTS)[number];
 
-export const HUNT_KINDS = ['loops', 'lairs'] as const;
+/**
+ * What the card lists: the shelf's loops, the lairs (a room seen refilling
+ * among them), or the monsters the realm keeps in one room on their own clock.
+ */
+export const HUNT_KINDS = ['loops', 'lairs', 'singles'] as const;
 export type HuntKind = (typeof HUNT_KINDS)[number];
 
 /** Which spots the card lists. */

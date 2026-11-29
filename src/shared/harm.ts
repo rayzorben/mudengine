@@ -134,7 +134,7 @@ const emptyHarmFold = (): HarmFold => ({
 
 /**
  * Rounds a monster's lines ran over: a fight of *k* rounds runs *k − 1*
- * round lengths from first line to last, as `measuredPerRound` reads it.
+ * round lengths from first line to last.
  */
 export function harmRounds(
   record: Pick<HarmRecord, 'firstAt' | 'lastAt'>,

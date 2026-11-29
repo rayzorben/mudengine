@@ -37,10 +37,21 @@ export const pct = (share: number): string =>
 /** Seconds as minutes to a tenth, for a lap. */
 export const minutesOf = (seconds: number): string => (seconds / 60).toFixed(1);
 
+/**
+ * From here up a wait is said in hours. A monster's own clock is whole hours
+ * (`RegenTime`) less the half minute of `REFILL_CREDIT_MINUTES`; the lair
+ * delays of both shipped worlds stop at 20 minutes and start again at 120.
+ */
+const HOURS_FROM_MINUTES = 45;
+
 /** When a room with this delay, in minutes, holds monsters again. */
 export function backIn(delay: number): string {
   const minutes = Math.max(0, delay - REFILL_CREDIT_MINUTES);
   if (minutes < 1) return t('cards.hunting.time.seconds', { count: Math.round(minutes * 60) });
+  // A monster's own clock is hours, which read badly as minutes.
+  if (minutes >= HOURS_FROM_MINUTES) {
+    return t('cards.hunting.time.hours', { count: Number((minutes / 60).toFixed(1)) });
+  }
   return t('cards.hunting.time.minutes', {
     count: Number.isInteger(minutes) ? minutes : minutes.toFixed(1)
   });

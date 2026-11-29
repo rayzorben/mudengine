@@ -39,45 +39,44 @@ function ready(over: Partial<CharacterState> = {}): CharacterState {
   };
 }
 
-const estimate = (expPerHour: number | null): SpotEstimate =>
-  ({
-    expPerHour,
-    roundsPerKill: null,
-    deadly: false,
-    costly: false,
-    trivial: false,
-    unknown: []
-  }) as unknown as SpotEstimate;
+const estimate = (expPerHour: number | null): SpotEstimate => ({
+  expPerHour,
+  copperPerHour: null,
+  cycleSeconds: null,
+  combatSeconds: null,
+  restSeconds: null,
+  waitSeconds: null,
+  roundsPerKill: null,
+  trivial: false
+});
 
 const spot = (key: string, rate: number | null, room = 'Graveyard', at = 816): HuntingSpot => {
   const where = { id: `1/${at}`, map: 1, room: at, name: room, steps: 4 };
   return {
     key,
-    mobs: [{ name: 'fierce zombie', experience: 70 }],
-    clock: 'delay',
     via: 'lair',
-    boss: false,
+    mobs: [{ name: 'fierce zombie', experience: 70, perRound: null }],
     respawnSeconds: 60,
-    spawns: 2,
     rooms: [where],
-    filler: [],
     walk: [where],
     roomCount: 2,
-    loopSteps: 2,
     estimate: estimate(rate)
-  } as unknown as HuntingSpot;
+  };
 };
 
 const advice = (
   spots: HuntingSpot[],
   refusal: string | null = null,
-  unsimulated = 0
+  pending = false,
+  unrated: string[] = []
 ): HuntingAdvice =>
   ({
     from: { id: '1/1', name: 'Town Gates' },
     spots,
     refusal,
-    excluded: { ...NO_EXCLUSIONS, unsimulated }
+    pending,
+    excluded: { ...NO_EXCLUSIONS, unsimulated: pending ? 1 : 0 },
+    assumptions: { party: unrated.length === 0 ? null : { rated: [], unrated } }
   }) as unknown as HuntingAdvice;
 
 const ROUTE: Route = {
@@ -101,6 +100,15 @@ let answer: HuntingAdvice;
 let here: string | null;
 /** The name of the lap the fake planner has running, as main answers it. */
 let running: string | null;
+/** The last run number handed out, and the run the lap last started is (`LoopRunner.reserveRun`, `lapRun`). */
+let given: number;
+let laps: number;
+/** A lap started by somebody other than the hunt: the next run. */
+const startedByHand = (name: string | null = running): void => {
+  given += 1;
+  laps = given;
+  running = name;
+};
 /** The lap running, as the runner holds it: its clocks are what `retimeLoop` changes. */
 let lap: Loop | null;
 /** Every reason a lap was stopped with. */
@@ -131,11 +139,14 @@ function hunt(over: Partial<HuntPlanner> = {}, over2: Partial<HuntingAutomationC
     combatOnAfterRun: () => void (combatOn += 1),
     runLoop: (loop) => {
       started.push(loop);
+      given += 1;
+      laps = given;
       running = loop.name;
       lap = loop;
-      return null;
+      return { run: given };
     },
     runningLoop: () => running,
+    loopRun: () => laps,
     stopLoop: (reason) => {
       stops.push(reason);
       running = null;
@@ -176,6 +187,8 @@ beforeEach(() => {
   surveys = 0;
   here = '1/1';
   running = null;
+  given = 0;
+  laps = 0;
   lap = null;
   stops = [];
   noted = [];
@@ -670,69 +683,136 @@ describe('going hunting on its own', () => {
     expect(walked).toHaveLength(2);
   });
 
-  /*
-   * Todo 72: Slum Street has no clock in the database, so the survey priced
-   * it on the realm's usual regen and planned no filler; once its own regen is
-   * timed, the same lair is planned with a lair nearby, and the lap takes it in.
-   */
-  it('takes in the lairs the survey adds to fill the wait of the lair it hunts', () => {
+  /* A shelf loop the card rated best is run as it is filed, stops, lingers and all. */
+  it('runs a rated shelf loop as it is filed', () => {
+    const filed: Loop = {
+      name: 'Slums',
+      stops: [{ room: 'Slum Street 1/816', linger: 2 }, { room: 'Alley 1/817' }]
+    };
+    answer = advice([
+      spot('lair:a', 12_000, 'Sewer', 920),
+      { ...spot('loop:Slums', 40_000), via: 'loop', loop: filed }
+    ]);
     const auto = hunt();
-    const at = ready({ progress: { ...EMPTY_CHARACTER.progress, level: 12, exp: 1_000 } });
-    answer = advice([spot('lair:a', 12_000)]);
-    auto.onCharacter(at);
+    auto.onCharacter(ready());
     here = '1/816';
-    auto.onWalkEnded(true, null, at);
-    expect(started).toHaveLength(1);
-    const plain = spot('lair:a', 12_000);
-    const beside = { id: '1/817', map: 1, room: 817, name: 'Alley', steps: 5 };
-    answer = advice([{ ...plain, filler: [beside], walk: [...plain.walk, beside] }]);
-    clock += 900_000;
-    auto.onCharacter(ready({ progress: { ...EMPTY_CHARACTER.progress, level: 12, exp: 4_000 } }));
-    expect(stops).toHaveLength(1);
-    expect(started).toHaveLength(2);
-    expect(started[1]?.stops).toHaveLength(2);
+    auto.onWalkEnded(true, null, ready());
+    expect(started).toEqual([filed]);
+    expect(auto.heading).toEqual({ walking: false, place: 'Slums' });
   });
 
-  it('keeps a lap paying the cash floor off a filled plan that falls short of it', () => {
-    const auto = hunt({}, { cashPerHour: 200 });
-    const at = ready({ progress: { ...EMPTY_CHARACTER.progress, level: 12, exp: 1_000 } });
-    const paying = spot('lair:a', 12_000);
-    answer = advice([{ ...paying, estimate: { ...paying.estimate, copperPerHour: 300 } }]);
-    auto.onCharacter(at);
+  /*
+   * A shelf loop the hunt ran and the same loop started by hand share a name.
+   * The hunt's own run has ended here, so the lap running is the player's.
+   */
+  it('does not adopt the same shelf loop started by hand while the hunt is idle', () => {
+    const filed: Loop = { name: 'Slums', stops: [{ room: 'Slum Street 1/816' }] };
+    answer = advice([{ ...spot('loop:Slums', 40_000), via: 'loop', loop: filed }]);
     here = '1/816';
-    auto.onWalkEnded(true, null, at);
-    const beside = { id: '1/817', map: 1, room: 817, name: 'Alley', steps: 5 };
-    answer = advice([
-      {
-        ...paying,
-        filler: [beside],
-        walk: [...paying.walk, beside],
-        estimate: { ...paying.estimate, copperPerHour: 100 }
-      }
-    ]);
+    const auto = hunt();
+    auto.onCharacter(ready());
+    // The control: the hunt's own run of it is its own.
+    expect(started).toEqual([filed]);
+    expect(auto.hunting).toBe(true);
+    // The player stops it and starts the same loop by hand between two lines.
+    auto.noteStopped();
+    startedByHand('Slums');
     clock += 900_000;
-    auto.onCharacter(ready({ progress: { ...EMPTY_CHARACTER.progress, level: 12, exp: 4_000 } }));
+    auto.onCharacter(ready({ progress: { ...EMPTY_CHARACTER.progress, level: 13 } }));
+    expect(auto.hunting).toBe(false);
+    expect(started).toHaveLength(1);
     expect(stops).toHaveLength(0);
   });
 
-  it('moves on to a better lair before filling the one it hunts', () => {
-    const auto = hunt();
-    const at = ready({ progress: { ...EMPTY_CHARACTER.progress, level: 12, exp: 1_000 } });
-    answer = advice([spot('lair:a', 12_000)]);
-    auto.onCharacter(at);
+  it('lets go of its lap when the same loop was started again by hand', () => {
+    const filed: Loop = { name: 'Slums', stops: [{ room: 'Slum Street 1/816' }] };
+    answer = advice([{ ...spot('loop:Slums', 40_000), via: 'loop', loop: filed }]);
     here = '1/816';
-    auto.onWalkEnded(true, null, at);
-    const plain = spot('lair:a', 12_000);
-    const beside = { id: '1/817', map: 1, room: 817, name: 'Alley', steps: 5 };
-    answer = advice([
-      { ...plain, filler: [beside], walk: [...plain.walk, beside] },
-      spot('lair:b', 90_000, 'Sewer', 920)
+    const auto = hunt();
+    auto.onCharacter(ready());
+    expect(auto.hunting).toBe(true);
+    // Another start of the lap under the same name: no longer the hunt's run.
+    startedByHand();
+    auto.onCharacter(ready());
+    expect(auto.hunting).toBe(false);
+    expect(stops).toHaveLength(0);
+  });
+
+  /*
+   * `Travel.startLoop` answers started for a start it holds (a stopper to buy
+   * first), and the lap starts later, as the run reserved for it. A lap of the
+   * same name the player starts during the hold is another run.
+   */
+  describe('a start that is held', () => {
+    const filed: Loop = { name: 'Slums', stops: [{ room: 'Slum Street 1/816' }] };
+    /** A hunt whose start was held: the run is reserved and no lap is running. */
+    const held = (): { auto: AutoHunt; run: number } => {
+      answer = advice([{ ...spot('loop:Slums', 40_000), via: 'loop', loop: filed }]);
+      here = '1/816';
+      let run = 0;
+      const auto = hunt({
+        runLoop: () => {
+          given += 1;
+          run = given;
+          return { run };
+        }
+      });
+      auto.onCharacter(ready());
+      expect(run).toBeGreaterThan(0);
+      expect(running).toBeNull();
+      return { auto, run };
+    };
+
+    it('keeps its lap when the start goes later', () => {
+      const { auto, run } = held();
+      laps = run;
+      running = filed.name;
+      auto.steer('lair:other');
+      // Its own lap, so steering away stops it.
+      expect(stops).toHaveLength(1);
+    });
+
+    it('never takes the same loop started by hand during the hold for its own', () => {
+      const { auto } = held();
+      startedByHand(filed.name);
+      auto.steer('lair:other');
+      // The player's lap under the hunt's name: left running.
+      expect(stops).toHaveLength(0);
+      expect(running).toBe(filed.name);
+    });
+  });
+
+  it('waits while the simulator rates the character, then goes, with no refusal', () => {
+    answer = advice([], null, true);
+    here = '1/816';
+    const auto = hunt();
+    auto.onCharacter(ready());
+    expect(started).toHaveLength(0);
+    expect(auto.refusal).toBeNull();
+    // The wait is recorded once, and is no refusal.
+    expect(decisions).toEqual([
+      expect.objectContaining({ acted: false, because: t('automation.hunt.waitingForRating') })
     ]);
-    clock += 900_000;
-    auto.onCharacter(ready({ progress: { ...EMPTY_CHARACTER.progress, level: 12, exp: 4_000 } }));
-    expect(stops).toHaveLength(1);
-    expect(walked.at(-1)).toBeDefined();
+    clock += DEFAULT_INTERNAL.tuning.hunting.simulatingMs;
+    auto.onCharacter(ready());
+    expect(decisions).toHaveLength(1);
+    answer = advice([spot('lair:a', 5_000)]);
+    // Floored: the next line is not another survey.
+    auto.onCharacter(ready());
+    expect(started).toHaveLength(0);
+    clock += DEFAULT_INTERNAL.tuning.hunting.simulatingMs;
+    auto.onCharacter(ready());
     expect(started).toHaveLength(1);
+  });
+
+  it('says once which party members the rate leaves out', () => {
+    answer = advice([spot('lair:a', 12_000)], null, false, ['Soul', 'Yang']);
+    here = '1/816';
+    const auto = hunt();
+    auto.onCharacter(ready());
+    expect(started).toHaveLength(1);
+    const said = t('automation.hunt.unrated', { who: 'Soul, Yang' });
+    expect(notices.filter((notice) => notice === said)).toHaveLength(1);
   });
 
   /*
@@ -895,8 +975,8 @@ describe('a spot an outside plan names (todo 54)', () => {
    * fight is run on, so every lair waited on the simulator again and the spot
    * just chosen was refused as gone. It waits for its fight instead.
    */
-  it('waits for the simulator when the named spot is missing while lairs are not yet run', () => {
-    answer = advice([], null, 40);
+  it('waits for the simulator while a named spot is not rated yet', () => {
+    answer = advice([], null, true);
     here = '1/816';
     const auto = hunt();
     auto.steer('lair:a');
@@ -912,8 +992,8 @@ describe('a spot an outside plan names (todo 54)', () => {
     expect(auto.waiting).toBeNull();
   });
 
-  it('refuses the named spot once every lair is run and it is still missing, and waits again when re-steered', () => {
-    answer = advice([], null, 40);
+  it('refuses the named spot once the rating is in and it is still missing, and waits again when re-steered', () => {
+    answer = advice([], null, true);
     const auto = hunt();
     auto.steer('lair:a');
     auto.onCharacter(ready());
@@ -923,7 +1003,7 @@ describe('a spot an outside plan names (todo 54)', () => {
     auto.onCharacter(ready());
     expect(auto.refusal).toBe(t('automation.hunt.refusalSteeredGone'));
     expect(auto.waiting).toBeNull();
-    answer = advice([], null, 40);
+    answer = advice([], null, true);
     auto.steer('lair:b');
     auto.onCharacter(ready());
     expect(auto.refusal).toBeNull();

@@ -156,3 +156,9 @@ export function inGame(row: Record<string, unknown>): boolean {
   const stated = row['In Game'];
   return stated === true || (stated !== false && number(stated) !== 0);
 }
+
+/** `Monsters.RegenTime` in hours, or null where the row states none. */
+export function statedClock(row: Record<string, unknown>): number | null {
+  const hours = number(row['RegenTime']);
+  return hours === null || hours <= 0 || hours === BLANK_AS_NUMBER ? null : hours;
+}

@@ -6,10 +6,10 @@ import type { GearCheck } from '../lib/huntGearChecks';
 import { changeCount } from '../lib/huntNeeds';
 import type { HuntPlanStore } from '../lib/huntPlanStore';
 import { activeGear, withSet, type HuntRated } from '../lib/huntRated';
-import type { SpotRow } from '../lib/huntRows';
+import { spotTitle, type SpotRow } from '../lib/huntRows';
 import { fmt, itemSummary, reasonText, slotWord } from '../lib/huntWords';
 import { t } from '../lib/i18n';
-import { index, type HuntData } from '@shared/huntData';
+import { index, isLairGroup, type HuntData } from '@shared/huntData';
 
 export interface HuntNeedsProps {
   store: HuntPlanStore;
@@ -28,7 +28,7 @@ export interface HuntNeedsProps {
  * while the full one runs. The changes can be kept as a gear set.
  */
 function HuntNeeds({ store, data, rated, row, check, inspect }: HuntNeedsProps) {
-  const spot = row.kind === 'loop' ? row.loop.name : row.lair.name;
+  const spot = spotTitle(row);
   const needs = check?.needs ?? null;
   const keep = useCallback(() => {
     if (needs === null) return;
@@ -40,7 +40,9 @@ function HuntNeeds({ store, data, rated, row, check, inspect }: HuntNeedsProps) 
     <h3>
       {row.kind === 'loop'
         ? t('cards.hunting.needs.headingLoop')
-        : t('cards.hunting.needs.headingLair')}
+        : isLairGroup(row.lair)
+          ? t('cards.hunting.needs.headingLair')
+          : t('cards.hunting.needs.headingRoom')}
     </h3>
   );
   if (check === undefined || (needs === null && !check.failed)) {

@@ -37,6 +37,11 @@ export interface HuntRealm {
   readonly planning: boolean;
   /** The lair places the character cannot walk to now; null while the room it stands in is not known. */
   readonly unreached: readonly HuntUnreached[] | null;
+  /**
+   * The loops whose planned lap crosses a room the character cannot walk to
+   * now (`lapInReach`), by name; null while the room it stands in is not known.
+   */
+  readonly loopsShut: readonly string[] | null;
   /** Null until a sheet has given the character's name, level, class and six stats. */
   readonly self: HuntSelf | null;
   readonly saved: HuntSaved;
@@ -47,6 +52,7 @@ export const NO_HUNT_REALM: HuntRealm = {
   data: null,
   planning: false,
   unreached: null,
+  loopsShut: null,
   self: null,
   saved: NO_HUNT_SAVED
 };

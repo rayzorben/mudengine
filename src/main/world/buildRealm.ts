@@ -14,6 +14,7 @@ import {
   inGame,
   number,
   shopSlots,
+  statedClock,
   text
 } from './values';
 import type { ArchiveIdentity, ShippedWorld } from '../../shared/worlds';
@@ -192,8 +193,9 @@ import { NO_PROTECTED_ROOMS, type ProtectedRooms } from './protectedRooms';
  * | 85 | **The catacombs' fork, aimed.** The hidden exits the titanium fork opens list `use fork <direction>`, `use titanium fork <direction>` and `aim fork <direction>`, and MajorMUD v1.11p opens the way only for `aim fork` (the user, live, 2026-11-27), so the walk typed a phrase that did nothing. `TYPED_FIRST` (`typedFirst.ts`, now read by the exit column readers as well as `readLines`) puts `aim fork` first, over 158 such exits |
  * | 86 | **The tables the hunting simulator reads.** The Hunting grounds card priced a lair from the stat sheet and the weapon, with no armour, no monster's energy or backstab defence and no spell's own roll, so it could not say what a change of gear is worth. The header's `hunt` (`huntIndex.ts`, `src/shared/huntData.ts`) carries MMUD Explorer's columns as they are stated, zeros included: classes, races, every wearable item, every monster a lair makes with its attack slots, the spells those and a character cast, and the `Lairs` groups split into the places they cover (rooms of one group more than 20 apart are two places) with the other places within 6 rooms. Absent for a database with no `Lairs` table |
  * | 87 | **A cell the export got wrong.** The Paradigm export's Dais 12/2231 lacks the pearl, west lever 2 of the six that open 12/2227's west wall, and holds east lever 2 (onyx) twice, so the converter found 5 of 6 and left the exit with no levers. `resources/world/room-corrections.csv` (`roomCorrections.ts`) replaces a `Rooms` cell before any reader sees it, where map, room, name and the exported text all match; the pearl rests on MegaMUD's recorded path `SDTDCTNS.mp` |
+ * | 88 | **The monsters and rooms the hunting simulator had no row for.** The header's `hunt` listed only the monsters a lair makes, and only lair places, so a room's own monster and a room timed refilling with no lair (the Newhaven Arena) could not be rated beside the lairs. `hunt.monsters` is every monster in the game, and after the lair places `hunt.lairs` has a row for each room that places a monster paying experience on a stated clock (`huntOneRoom.ts`, `via: 'resident'`, `g` `npc-<map>-<room>`, its `RegenTime` in minutes). A header older than this is not read for the simulator (`HUNT_FORMAT`) |
  */
-export const REALM_FORMAT = 87;
+export const REALM_FORMAT = 88;
 
 /**
  * The slowest room-spell way the file keeps (format 77), in ticks expected:
@@ -1075,12 +1077,6 @@ function ownClock(row: Record<string, unknown>): number | null {
 /** A draft room's resident (`Rooms.NPC`), as a list of none or one. */
 function residentOf(room: Record<string, unknown>): number[] {
   return typeof room['npc'] === 'number' ? [room['npc']] : [];
-}
-
-/** `Monsters.RegenTime` in hours, or null where the row states none. */
-function statedClock(row: Record<string, unknown>): number | null {
-  const hours = number(row['RegenTime']);
-  return hours === null || hours <= 0 || hours === BLANK_AS_NUMBER ? null : hours;
 }
 
 /**

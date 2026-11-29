@@ -12,13 +12,9 @@ import zlib from 'node:zlib';
 import {
   FOLD_FIELDS,
   FOLD_VERSION,
-  OUTPUT_FIELDS,
   foldFight,
-  foldOutput,
   type FightFold,
   type FightFolds,
-  type FightOutput,
-  type FightOutputs,
   type FightRecord
 } from '../../shared/fights';
 import { isRecord } from '../../shared/values';
@@ -27,14 +23,13 @@ import { writeWhole, writtenOver } from '../app/writeWhole';
 import { tuning } from '../app/tuning';
 import { appendJsonLines, segmentPath, segmentsIn as segmentsInDir } from './segmentFiles';
 
-/** Fights folded both ways, per monster and per level, and how many there were. */
+/** Fights folded per monster, and how many there were. */
 export interface FoldedRecord {
   folds: FightFolds;
-  outputs: FightOutputs;
   fights: number;
 }
 
-export const emptyFold = (): FoldedRecord => ({ folds: new Map(), outputs: new Map(), fights: 0 });
+export const emptyFold = (): FoldedRecord => ({ folds: new Map(), fights: 0 });
 
 /** A segment's suffix, and the old one-file log's. */
 export const FIGHTS_EXT = '.jsonl.gz';
@@ -78,7 +73,6 @@ export function foldLine(into: FoldedRecord, line: string): boolean {
   if (!isFoldable(value)) return false;
   const record = value as FightRecord;
   foldFight(into.folds, record);
-  foldOutput(into.outputs, record);
   into.fights += 1;
   return true;
 }
@@ -137,7 +131,6 @@ interface SavedFold {
   bytes: number;
   fights: number;
   folds: Array<[string, FightFold]>;
-  outputs: Array<[number, FightOutput]>;
 }
 
 /** Writes a segment's fold beside it, whole or not at all. */
@@ -151,16 +144,14 @@ export async function saveFold(
     version: FOLD_VERSION,
     bytes,
     fights: folded.fights,
-    folds: [...folded.folds],
-    outputs: [...folded.outputs]
+    folds: [...folded.folds]
   };
   await writeWhole(foldFile(dir, segment), JSON.stringify(saved));
 }
 
 /**
  * A closed segment's saved fold, or null when it is missing, unreadable, made
- * by an older `foldFight`/`foldOutput`, or made of a segment `bytes` long no
- * longer.
+ * by an older `foldFight`, or made of a segment `bytes` long no longer.
  */
 export async function readSavedFold(
   dir: string,
@@ -182,8 +173,7 @@ function asSavedFold(value: unknown, bytes: number): FoldedRecord | null {
   }
   const fights = value['fights'];
   const folds = value['folds'];
-  const outputs = value['outputs'];
-  if (!isCount(fights) || !Array.isArray(folds) || !Array.isArray(outputs)) return null;
+  if (!isCount(fights) || !Array.isArray(folds)) return null;
   const into = emptyFold();
   into.fights = fights;
   for (const entry of folds as unknown[]) {
@@ -192,21 +182,11 @@ function asSavedFold(value: unknown, bytes: number): FoldedRecord | null {
     if (fold === null || typeof mob !== 'string') return null;
     into.folds.set(mob, fold);
   }
-  for (const entry of outputs as unknown[]) {
-    const [level, figures] = Array.isArray(entry) ? (entry as unknown[]) : [];
-    const output = asOutput(figures);
-    if (output === null || typeof level !== 'number') return null;
-    into.outputs.set(level, output);
-  }
   return into;
 }
 
 function asFold(value: unknown): FightFold | null {
   return sums(value, Object.keys(FOLD_FIELDS) as Array<keyof FightFold>);
-}
-
-function asOutput(value: unknown): FightOutput | null {
-  return sums(value, Object.keys(OUTPUT_FIELDS) as Array<keyof FightOutput>);
 }
 
 function sums<K extends string>(value: unknown, keys: readonly K[]): Record<K, number> | null {
@@ -230,7 +210,6 @@ function isFoldable(value: unknown): boolean {
   const number = (key: string): boolean =>
     typeof value[key] === 'number' && Number.isFinite(value[key]);
   const orNull = (key: string): boolean => value[key] === null || number(key);
-  const optional = (key: string): boolean => value[key] === undefined || number(key);
   return (
     typeof value['mob'] === 'string' &&
     typeof value['killed'] === 'boolean' &&
@@ -238,12 +217,8 @@ function isFoldable(value: unknown): boolean {
     (value['followed'] === undefined || value['followed'] === true) &&
     number('at') &&
     number('mine') &&
-    number('others') &&
     number('blows') &&
-    orNull('ms') &&
-    orNull('level') &&
-    optional('engageMs') &&
-    optional('afterKillMs')
+    orNull('ms')
   );
 }
 

@@ -53,7 +53,6 @@ import { blowKind, type BlowKind } from '../../shared/tally';
 import { anchorToBand, type WoundBand } from '../../shared/wounds';
 import { tuning } from '../app/tuning';
 import { leavesRoom } from './departs';
-import { FightClock, type FightTiming } from './fightClock';
 import { harmOf, HarmLedger } from './harm';
 import { listedMobs, vouchedFor } from './engagements';
 import { LeftOff, type Resumed } from './leftOff';
@@ -269,9 +268,6 @@ export class FightTracker {
   /** Who was attacking when the last `*Combat Off*` came, for a `*Combat Engaged*` right behind it (`leftOff.ts`). */
   private readonly leftOff = new LeftOff();
 
-  /** The engagement's wait and the gap after a kill, for the record (`fightClock.ts`). */
-  private readonly clock = new FightClock();
-
   /**
    * The monster a death sentence has just taken out of the room, by key.
    *
@@ -391,7 +387,7 @@ export class FightTracker {
       this.ledgers.set(back.key, here === undefined ? came : joined(here, came));
     }
     for (const { ledger, left } of this.pursuit.expired(block.at))
-      this.settleLedgers(left, [ledger], block.at, {});
+      this.settleLedgers(left, [ledger], block.at);
     const off = this.leftOff.lapsed(block.at);
     if (off !== null) this.settleFight(off.left, off.at);
     if (!fightIsRunning(s)) {
@@ -444,7 +440,6 @@ export class FightTracker {
     this.harm.forget();
     this.owed.forget();
     this.leftOff.forget();
-    this.clock.forget();
     this.landed = null;
     this.fell = null;
   }
@@ -501,9 +496,7 @@ export class FightTracker {
      * answers its attack.
      */
     const off = this.leftOff.resume(s, at);
-    const goesOn = off !== null && this.goOn(off, s);
-    // A fight that goes on keeps the engagement it opened with, for its record.
-    if (!s.inCombat && !goesOn) this.clock.engage(at, roomAddress(s.room));
+    if (off !== null) this.goOn(off, s);
     const aimed = this.owed.answer(at);
     const resumed = off?.attackers ?? [];
     const attackers =
@@ -603,7 +596,6 @@ export class FightTracker {
    */
   missed(s: CharacterState, at: number, target: string | undefined): CharacterState | null {
     this.fell = null;
-    this.clock.swung(at);
     this.missCounted(target, s.name);
     if (!target || mobKey(target) === mobKey(s.combat.target ?? '')) return null;
     const combat = struck(s.combat, at, { at: target });
@@ -641,7 +633,6 @@ export class FightTracker {
      */
     if (!target) {
       if (attacker === undefined || !/^you$/i.test(attacker)) return null;
-      this.clock.swung(at);
       return { ...s, combat: struck(s.combat, at, {}) };
     }
 
@@ -651,7 +642,6 @@ export class FightTracker {
       attacker !== undefined &&
       (/^you$/i.test(attacker) ||
         (s.name !== null && attacker.toLowerCase() === s.name.toLowerCase()));
-    if (named) this.clock.swung(at);
     /*
      * A weapon's proc is this character's damage even though the sentence
      * names nobody, and it is *not* a swing this character made — which is
@@ -891,7 +881,7 @@ export class FightTracker {
    * a floor too high.
    */
   private settleFight(s: CharacterState, at: number): void {
-    this.settleLedgers(s, this.ledgers.values(), at, this.engagement());
+    this.settleLedgers(s, this.ledgers.values(), at);
     this.ledgers.clear();
   }
 
@@ -899,12 +889,11 @@ export class FightTracker {
    * The engagement after a `*Combat Off*` (`leftOff.ts`). Inside the window
    * and in the same room the fight goes on: a monster the room still lists
    * and nothing killed keeps its damage, so a heal mid-fight leaves its bar
-   * where it was (festus, 2026-10-20). Returns whether the Off's fight goes on.
+   * where it was (festus, 2026-10-20).
    */
-  private goOn(off: Resumed, s: CharacterState): boolean {
+  private goOn(off: Resumed, s: CharacterState): void {
     if (off.attackers === null) this.settleFight(off.left, off.at);
     else this.settleEnded(s, off.left, off.at);
-    return off.attackers !== null && this.ledgers.size > 0;
   }
 
   /**
@@ -917,7 +906,7 @@ export class FightTracker {
       (ledger) => ledger.killedAfter !== null || !listed.has(ledger.key)
     );
     for (const ledger of done) this.ledgers.delete(ledger.key);
-    if (done.length > 0) this.settleLedgers(left, done, at, this.engagement());
+    if (done.length > 0) this.settleLedgers(left, done, at);
   }
 
   /**
@@ -932,53 +921,28 @@ export class FightTracker {
     // A fight a `*Combat Off*` left is settled here with the rest.
     this.leftOff.forget();
     for (const { ledger, left } of this.pursuit.stepped(moved, at))
-      this.settleLedgers(left, [ledger], at, {});
+      this.settleLedgers(left, [ledger], at);
     const follows = mayFollow(s, moved);
     const left: Ledger[] = [];
-    let parked = false;
     for (const ledger of this.ledgers.values()) {
       // A monster already dead follows nobody: its kill is settled now.
       if (moved !== null && follows.has(ledger.key) && ledger.killedAfter === null) {
         this.pursuit.park(ledger.key, { ledger, left: s }, moved, at + tuning().parse.followMs);
-        parked = true;
       } else left.push(ledger);
     }
-    // The engagement's timings stay with a follower, whose fight goes on in the next room.
-    this.settleLedgers(s, left, at, parked ? {} : this.engagement());
+    this.settleLedgers(s, left, at);
     this.ledgers.clear();
   }
 
-  /** What the engagement took, given once to the first fight it opened. */
-  private engagement(): Partial<FightTiming> {
-    return this.clock.take(tuning().hunting.killGapMostMs);
+  /** Each ledger settled as its own fight. */
+  private settleLedgers(s: CharacterState, ledgers: Iterable<Ledger>, at: number): void {
+    for (const ledger of ledgers) this.settleLedger(s, ledger, at);
   }
 
-  /** Each ledger settled as its own fight; the timing goes to the first one the character opened. */
-  private settleLedgers(
-    s: CharacterState,
-    ledgers: Iterable<Ledger>,
-    at: number,
-    timing: Partial<FightTiming>
-  ): void {
-    let anyKilled = false;
-    for (const ledger of ledgers) {
-      const settled = this.settleLedger(s, ledger, at, timing);
-      if (settled === null) continue;
-      anyKilled ||= settled.killed;
-      if (settled.timed) timing = {};
-    }
-    if (anyKilled) this.clock.killed(at, roomAddress(s.room));
-  }
-
-  /** One monster's fight written down and taught to the lore; null when nothing was dealt to it. */
-  private settleLedger(
-    s: CharacterState,
-    ledger: Ledger,
-    at: number,
-    timing: Partial<FightTiming>
-  ): { killed: boolean; timed: boolean } | null {
+  /** One monster's fight written down and taught to the lore; nothing where nothing was dealt to it. */
+  private settleLedger(s: CharacterState, ledger: Ledger, at: number): void {
     const total = ledgerTotal(ledger);
-    if (total <= 0) return null;
+    if (total <= 0) return;
     const killed = ledger.killedAfter !== null && ledger.killedAfter === total;
     /*
      * Written down before the guard below, deliberately.
@@ -990,10 +954,9 @@ export class FightTracker {
      * nobody can ever ask about.
      */
     const record = this.fightRecord(s, ledger, total, killed, at);
-    this.sources.fights.record(ledger.opened ? { ...record, ...timing } : record);
+    this.sources.fights.record(record);
     if (!killed || ledger.opened)
       this.sources.lore.observe(ledger.key, { damage: total, killed, at });
-    return { killed, timed: ledger.opened };
   }
 
   /**

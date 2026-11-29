@@ -870,9 +870,7 @@ function fightsFor(id: SessionId): FightSink {
     fightsSegmented
   );
   fightLogs.set(id, log);
-  // Folded now, off the thread: the hunting survey asks synchronously, and
-  // automatic hunting's first survey would otherwise price nothing and keep
-  // that answer until the level moved. `ready` never rejects.
+  // Folded now, off the thread, so the first monster card answers without the wait. `ready` never rejects.
   void log.ready();
   return log;
 }
@@ -1927,6 +1925,7 @@ function createHost(): SessionHost {
     },
     belongingsAt,
     lastRoomFor: keptOf.roomFor,
+    huntRated: (id, state) => hunting?.rated(id, state),
     livesAt: keptOf.livesAt,
     playersFor,
     destinationsFor,

@@ -1,7 +1,7 @@
 /**
  * The hunt's own figures, as settings (todo 118): when a better spot is worth
- * the move, what copper counts for, and which rooms the
- * survey leaves out as too dear or too easy. The options file, the character
+ * the move, what copper counts for, and which rooms the survey leaves out
+ * as too easy. The options file, the character
  * file and both settings pages read them through `huntChoices`. The why is in
  * `mudengine-automation` › `parts/loops.md` and `mudengine-world` ›
  * `parts/hunting.md`.
@@ -16,8 +16,6 @@ export interface HuntChoices {
   cashExpShare: number;
   /** How far a loop that stopped for earning too little looks for a better spot, in steps. */
   betterSpotRadius: number;
-  /** A room whose one visit takes more than this share of the health bar is left out. */
-  maxDamageShare: number;
   /** How much lower the bar is read when a room is judged too easy to hunt. A share. */
   trivialLevelMargin: number;
 }
@@ -27,7 +25,6 @@ export const DEFAULT_HUNT_CHOICES: HuntChoices = {
   moveMargin: 0.25,
   cashExpShare: 0.5,
   betterSpotRadius: 80,
-  maxDamageShare: 0.5,
   trivialLevelMargin: 0.05
 };
 
@@ -47,7 +44,6 @@ export function huntChoices(raw: Record<string, unknown>): HuntChoices {
       d.betterSpotRadius,
       ...HUNT_RANGES.betterSpotRadius
     ),
-    maxDamageShare: fraction(raw['maxDamageShare'], d.maxDamageShare),
     trivialLevelMargin: fraction(raw['trivialLevelMargin'], d.trivialLevelMargin)
   };
 }

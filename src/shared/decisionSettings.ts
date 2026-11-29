@@ -516,15 +516,10 @@ export const DECISION_SETTINGS = {
     'automation.hunting.cashPerHour',
     'automation.hunting.moveMargin',
     'automation.hunting.cashExpShare',
-    'automation.hunting.maxDamageShare',
     'automation.hunting.trivialLevelMargin'
   ],
   // What the survey leaves out is what it surveys again.
-  'hunt-resurvey': [
-    'automation.hunting.radius',
-    'automation.hunting.maxDamageShare',
-    'automation.hunting.trivialLevelMargin'
-  ],
+  'hunt-resurvey': ['automation.hunting.radius', 'automation.hunting.trivialLevelMargin'],
   'hunt-resume-ask': ['automation.walk.resumeAskSteps'],
   'train-level': ['automation.train.levels', 'automation.train.upTo', 'automation.train.trainer'],
   'train-stats': [

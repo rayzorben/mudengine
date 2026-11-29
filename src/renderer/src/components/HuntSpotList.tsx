@@ -5,9 +5,9 @@ import { keepFocus } from '../lib/focus';
 import type { GearCheck } from '../lib/huntGearChecks';
 import { changeCount } from '../lib/huntNeeds';
 import type { HuntPlanStore } from '../lib/huntPlanStore';
-import { gateFacts, lairRoomsOn, REAL_SHARE, type SpotRow } from '../lib/huntRows';
+import { gateFacts, lairRoomsOn, REAL_SHARE, spotTitle, type SpotRow } from '../lib/huntRows';
 import type { HuntView } from '../lib/huntView';
-import { attackLine, fmt, minutesOf, NONE, reasonText } from '../lib/huntWords';
+import { attackLine, backIn, fmt, minutesOf, NONE, reasonText } from '../lib/huntWords';
 import { t } from '../lib/i18n';
 import type { HuntData } from '@shared/huntData';
 import type { SessionId } from '@shared/ipc';
@@ -70,17 +70,30 @@ function subOf(row: SpotRow): string {
       ? t('cards.hunting.row.loopSubLap', { ...base, minutes: minutesOf(row.a.lap) })
       : t('cards.hunting.row.loopSub', base);
   }
+  const { lair } = row;
+  const at = lair.rs[0] ?? UNKNOWN;
   const real = row.a.rows.filter((one) => one.share > REAL_SHARE);
-  const mobs = real
+  const named = real
     .slice(0, NAMED)
     .map((one) => one.mob.name)
     .join(', ');
-  const more = real.length > NAMED ? ` +${real.length - NAMED}` : '';
-  return t('cards.hunting.row.lairSub', {
-    mobs: `${mobs}${more}`,
-    rooms: row.lair.rs.length,
-    first: row.lair.rs[0] ?? UNKNOWN
-  });
+  const mobs = real.length > NAMED ? `${named} +${real.length - NAMED}` : named;
+  switch (lair.via) {
+    case undefined:
+      return t('cards.hunting.row.lairSub', { mobs, rooms: lair.rs.length, first: at });
+    case 'resident':
+      return t('cards.hunting.row.residentSub', {
+        room: lair.name,
+        at,
+        time: backIn(lair.delay)
+      });
+    case 'seen':
+      return t('cards.hunting.row.seenSub', { mobs, at, time: backIn(lair.delay) });
+    default: {
+      const unhandled: never = lair.via;
+      return String(unhandled);
+    }
+  }
 }
 
 /** The tag under a row: whether other gear does better there, once that has been looked into. */
@@ -117,25 +130,66 @@ function GearTag({ check, exp }: { check: GearCheck | undefined; exp: number }) 
   );
 }
 
+/** How many of the kind listed the filters leave, and for whom. */
+function countLine(view: HuntView, count: number, total: number): string {
+  const set = (view.rated.sets[view.rated.active] ?? view.rated.sets[0]).name;
+  const params = { count, total, name: view.rated.name, set };
+  switch (view.kind) {
+    case 'loops':
+      return t('cards.hunting.count.loops', params);
+    case 'lairs':
+      return t('cards.hunting.count.lairs', params);
+    case 'singles':
+      return t('cards.hunting.count.singles', params);
+    default: {
+      const unhandled: never = view.kind;
+      return String(unhandled);
+    }
+  }
+}
+
+function emptyLine(kind: HuntView['kind']): string {
+  switch (kind) {
+    case 'loops':
+      return t('cards.hunting.empty.loops');
+    case 'lairs':
+      return t('cards.hunting.empty.lairs');
+    case 'singles':
+      return t('cards.hunting.empty.singles');
+    default: {
+      const unhandled: never = kind;
+      return String(unhandled);
+    }
+  }
+}
+
 /** What stands behind a level gate, under the rows. */
 function GateNote({ view }: { view: HuntView }) {
   const { data } = view;
-  const facts = data === null ? null : gateFacts(data, view.state.realm?.unreached ?? null);
+  const facts =
+    data === null ? null : gateFacts(data, view.state.realm?.unreached ?? null, view.kind);
   if (data === null) return null;
   // Reach not known is said once, above the rows (`HuntingCard`).
   if (facts === null || facts.shut === 0) return null;
+  const singles = view.kind === 'singles';
   if (facts.next === null) {
-    return <p className="quiet-note">{t('cards.hunting.gate.noWay', { count: facts.shut })}</p>;
+    return (
+      <p className="quiet-note">
+        {singles
+          ? t('cards.hunting.gate.noWaySingles', { count: facts.shut })
+          : t('cards.hunting.gate.noWay', { count: facts.shut })}
+      </p>
+    );
   }
-  const names = [...new Set(facts.next.lairs.map((lair) => lair.name))];
+  const next = {
+    count: facts.shut,
+    opening: facts.next.lairs.length,
+    level: facts.next.level,
+    names: [...new Set(facts.next.lairs.map((lair) => lair.name))].slice(0, GATE_NAMED).join(', ')
+  };
   return (
     <p className="quiet-note">
-      {t('cards.hunting.gate.next', {
-        count: facts.shut,
-        opening: facts.next.lairs.length,
-        level: facts.next.level,
-        names: names.slice(0, GATE_NAMED).join(', ')
-      })}
+      {singles ? t('cards.hunting.gate.nextSingles', next) : t('cards.hunting.gate.next', next)}
     </p>
   );
 }
@@ -173,7 +227,7 @@ function HuntSpotList({ session, store, view, openKey, onOpen, returnFocus }: Hu
         label: t('cards.hunting.columns.spot'),
         wide: true,
         unsortable: true,
-        value: (row) => (row.kind === 'loop' ? row.loop.name : row.lair.name),
+        value: spotTitle,
         cell: (row) => {
           const attack = attackOf(data, view, row);
           const stop = stopOf(view, row);
@@ -187,7 +241,7 @@ function HuntSpotList({ session, store, view, openKey, onOpen, returnFocus }: Hu
                 onMouseDown={keepFocus}
                 type="button"
               >
-                {row.kind === 'loop' ? row.loop.name : row.lair.name}
+                {spotTitle(row)}
               </button>
               <small>{subOf(row)}</small>
               {attack !== null && <span className="hunt-attack">{attack}</span>}
@@ -218,10 +272,6 @@ function HuntSpotList({ session, store, view, openKey, onOpen, returnFocus }: Hu
   const keyOf = useCallback((row: SpotRow) => row.key, []);
 
   if (list === null || all === undefined) return null;
-  const loops = view.kind === 'loops';
-  const total = loops ? list.loops.length : list.lairs.length;
-  const set = (view.rated.sets[view.rated.active] ?? view.rated.sets[0]).name;
-  const count = { count: all.length, total, name: view.rated.name, set };
   return (
     <CardTable
       after={
@@ -232,11 +282,7 @@ function HuntSpotList({ session, store, view, openKey, onOpen, returnFocus }: Hu
             </button>
           )}
           {all.length > 0 && (
-            <p className="quiet-note">
-              {loops
-                ? t('cards.hunting.count.loops', count)
-                : t('cards.hunting.count.lairs', count)}
-            </p>
+            <p className="quiet-note">{countLine(view, all.length, list.total)}</p>
           )}
           <GateNote view={view} />
         </div>
@@ -244,7 +290,7 @@ function HuntSpotList({ session, store, view, openKey, onOpen, returnFocus }: Hu
       caption={t('cards.hunting.caption')}
       className="hunt-table"
       columns={columns}
-      empty={loops ? t('cards.hunting.empty.loops') : t('cards.hunting.empty.lairs')}
+      empty={emptyLine(view.kind)}
       keyOf={keyOf}
       name="hunt-spots"
       returnFocus={returnFocus}

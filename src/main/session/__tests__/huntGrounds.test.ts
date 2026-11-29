@@ -1,53 +1,47 @@
 import { describe, expect, it } from 'vitest';
 
-import { GROUNDS, admitsFiller, type Ground } from '../huntGrounds';
-import type { HuntingConstants } from '../../../shared/hunting';
+import { GROUNDS, spawnGroundOf, type GroundWorld } from '../huntGrounds';
+import type { MobEntity } from '../../../shared/entities';
 import type { WorldRoom } from '../../../shared/world';
 
-describe('a filler beside a ring', () => {
-  const lair = (closes: boolean, respawn: number | null = 60) => ({
-    respawn,
-    group: { via: 'lair' as const },
-    closes
-  });
+const room = (over: Partial<WorldRoom>): WorldRoom =>
+  ({ map: 1, room: 2150, name: 'Newhaven, Arena', exits: {}, ...over }) as WorldRoom;
 
-  it('is a lair on a clock', () => {
-    expect(admitsFiller({ closes: false }, lair(false))).toBe(true);
-    expect(admitsFiller({ closes: false }, lair(false, null))).toBe(false);
-    expect(admitsFiller({ closes: false }, undefined)).toBe(false);
-  });
-
-  /* 2026-10-06: a ring outside Newhaven's Arena would have taken the cave bears inside it as filler. */
-  it('is never one the next training shuts, for a ring that stays open', () => {
-    expect(admitsFiller({ closes: false }, lair(true))).toBe(false);
-    expect(admitsFiller({ closes: true }, lair(true))).toBe(true);
+describe('which ground a room is', () => {
+  it('groups lair rooms by what they spawn and their delay, and a resident by its monster', () => {
+    expect(spawnGroundOf(room({ lair: '(Max 2): 7,5,', delay: 3 }))).toEqual({
+      key: 'lair:2:5,7:3',
+      via: 'lair',
+      spawns: 2
+    });
+    expect(spawnGroundOf(room({ npcId: 44 }))).toEqual({
+      key: 'resident:44',
+      via: 'resident',
+      spawns: null
+    });
+    expect(spawnGroundOf(room({}))).toBeNull();
   });
 });
 
 describe('a room the wire saw refill', () => {
-  const c = { greatermudRespawnOffsetSeconds: 30, roomRegenSeconds: 121 } as HuntingConstants;
-  // The Newhaven Arena as the stock MajorMUD data states it: no lair, `Delay` 5.
-  const arena = { map: 1, room: 2150, name: 'Newhaven, Arena', exits: {}, delay: 5 } as WorldRoom;
-  const ground = (timed: number | null, made: boolean): Ground => ({
-    room: arena,
-    at: '1/2150',
-    came: ['lashworm'],
-    timed,
-    arena: made
-  });
-
-  it('runs on its timed clock once it has one', () => {
-    expect(GROUNDS.seen.stated(ground(2.5, true), [], 'majormud', c)).toEqual({
-      clock: 'timed',
-      respawn: 2.5
-    });
-  });
-
-  /* themajorbbs's arena refilled 0.01 s or 5 s after each kill, against its stated 5. */
-  it('reads an arena’s `Delay` in seconds before it is timed', () => {
-    expect(GROUNDS.seen.stated(ground(null, true), [], 'majormud', c)).toEqual({
-      clock: 'delay',
-      respawn: 5
-    });
+  it('fights the monsters timed coming, placed by the room', () => {
+    const asked: Array<[string, string | null]> = [];
+    const world = {
+      lairEntities: () => [],
+      residentEntities: () => [],
+      buildMobEntity: (name: string, { at }: { at: string | null }) => {
+        asked.push([name, at]);
+        return { name } as MobEntity;
+      }
+    } as unknown as GroundWorld;
+    const ground = { room: room({}), at: '1/2150', came: ['lashworm', 'cave bear'] };
+    expect(GROUNDS.seen.entities(world, ground).map((mob) => mob.name)).toEqual([
+      'lashworm',
+      'cave bear'
+    ]);
+    expect(asked).toEqual([
+      ['lashworm', '1/2150'],
+      ['cave bear', '1/2150']
+    ]);
   });
 });

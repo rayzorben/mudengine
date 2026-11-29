@@ -29,6 +29,7 @@ import { MASKED_COMMAND } from '../../shared/automation';
 import { WIRE_KINDS, activityLine } from '../../shared/debug';
 import type { Loop } from '../../shared/loops';
 import type { CharacterState } from '../../shared/character';
+import { RATING_PENDING, type HuntRating } from './huntRater';
 import type { RoomReference } from '../../shared/world';
 import { hasSettingField, type DecisionKind } from '../../shared/decisionSettings';
 import { Backscroll } from './Backscroll';
@@ -309,6 +310,8 @@ export interface SessionHostOptions {
    * realm its file says it plays, so the tab draws that room before any dial.
    */
   lastRoomFor?(id: SessionId): KeptRoom | null;
+  /** A character rated at every lair place and loop of its realm (`HuntRater`); undefined before the planner is up. */
+  huntRated?(id: SessionId, state: CharacterState): HuntRating | undefined;
   /** The lives the character's record last read on the realm at `target`, before a dial there. */
   livesAt(id: SessionId, target: ConnectionTarget): KeptLives | null;
   /**
@@ -726,6 +729,7 @@ export class SessionHost {
         finds: this.options.findsFor?.(id),
         shops: this.options.shopsFor?.(id),
         lastRoom: this.options.lastRoomFor?.(id),
+        huntRater: { rated: (state) => this.options.huntRated?.(id, state) ?? RATING_PENDING },
         marks,
         sentences: this.options.sentences?.(),
         simulator: this.options.simulator,

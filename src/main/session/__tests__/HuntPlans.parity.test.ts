@@ -8,7 +8,7 @@ import { evaluate } from '../../../shared/huntLair';
 import { loopResult } from '../../../shared/huntLoop';
 import { hydrate } from '../../../shared/huntPlan';
 import { HuntSlices } from '../../app/huntSlices';
-import type { ShelfLap } from '../../world/huntLoops';
+import { NO_HUNT_EXTRA, type ShelfLap } from '../../world/huntLoops';
 import { HuntPlans } from '../HuntPlans';
 
 /*
@@ -42,6 +42,7 @@ describe("the hunting planner's evaluate, hydrated", () => {
       runner: slices,
       file: () => file,
       laps: () => Promise.resolve(laps),
+      extra: () => NO_HUNT_EXTRA,
       character: () => EMPTY_CHARACTER,
       reach: { reachNow: () => new Map(), reachKey: () => '', reachAt: () => new Map() },
       saved: () => undefined,
@@ -58,7 +59,8 @@ describe("the hunting planner's evaluate, hydrated", () => {
     laps = [0, 1].map((at) => {
       const lairs = tables.lairs.slice(at * 3, at * 3 + 3);
       const rooms = lairs.flatMap((lair) => lair.rs);
-      return { name: `Loop ${at}`, file: '', lap: { rooms, steps: rooms.length * 2 } };
+      const name = `Loop ${at}`;
+      return { name, file: '', lap: { rooms, steps: rooms.length * 2 }, loop: { name, stops: [] } };
     });
     // The first ask takes the laps up once they are planned; the one after answers with them.
     await plans.realm();

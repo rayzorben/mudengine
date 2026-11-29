@@ -93,12 +93,16 @@ export interface ExtensionSessionHost {
    * The hunting survey (`Errands.huntingGrounds`), everywhere the exits
    * reach, for the character as it stands or as `as` (the same character
    * wearing other gear, `wearing`, or at another level). A survey of `as` is
-   * priced afresh each time, so it is one piece of an extension's work, never
-   * several in a turn. `beneath` keeps the spots beneath this level, marked
+   * rated by the simulator off the main thread and kept, so the first ask
+   * for one answers `pending` with no spots and a later one has them. `beneath` keeps the spots beneath this level, marked
    * `estimate.trivial`, which the hunt's own survey leaves out, so steer one
    * with an order. With a level ready to train, `gated` keeps the spots
    * training it would shut, marked `closesWithTraining`; otherwise the survey
    * leaves them out (`excluded.gated`).
+   *
+   * `HuntingAdvice.gated`, the grounds behind a level gate with the level
+   * that opens each, is produced for extensions alone: the client reads it
+   * nowhere, and it is listed here unless the ask says `gatedGrounds: false`.
    */
   huntingGrounds(options?: SurveyAsk): HuntingAdvice;
   /**
@@ -106,9 +110,9 @@ export interface ExtensionSessionHost {
    * off this session's rounds (GreaterMUD's `GameSpeedMultiplier`: orohost 5).
    * Until a figure is read (at least `tuning.hunting.speedRounds` gaps), the one
    * last read on this server (kept per address), else 1. The
-   * survey is priced at it (`assumptions.constants.speed` is the figure a
-   * survey was priced at), so a survey asked before it changed is priced at the
-   * old figure.
+   * survey lays it over the simulator's hour (`assumptions.constants.speed` is
+   * the figure a survey was priced at), so a survey asked before it changed is
+   * priced at the old figure.
    */
   realmSpeed(): number;
   realmClass(): RealmClass;
@@ -139,8 +143,9 @@ export interface ExtensionSessionHost {
    */
   fightOdds(monster: string, as?: CharacterState, attack?: string): Odds;
   /**
-   * The lairs, realm-wide, whose fight the simulator has not run yet: a count
-   * read while waiting on it, where the survey cost a third of a second a tick.
+   * The lairs, realm-wide, whose fight the simulator has not run yet, and one
+   * more while the character's hunting rating is still being worked out (the
+   * survey then answers `pending` with no spots): a count read while waiting.
    */
   lairsUnrun(): number;
   /**

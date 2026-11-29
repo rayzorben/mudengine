@@ -192,6 +192,7 @@ import type {
 } from '../../shared/types';
 import { tuning } from '../app/tuning';
 import { NOT_KEPT } from '../../shared/hunting';
+import { NO_HUNT_RATER, type HuntRater } from './huntRater';
 import type { SessionSink } from './SessionSink';
 import { ResetWatch } from './ResetWatch';
 import { hintStep } from './stepHint';
@@ -263,6 +264,8 @@ export interface SessionDeps {
   readonly extensions?: ExtensionDeps;
   /** Where fights' trials run: the app's workers; slices on this thread where absent. */
   readonly simulator?: FightSimulator;
+  /** How the simulator rates this character (`HuntRater`); no realm to rate over where absent. */
+  readonly huntRater?: HuntRater;
   /** Fresh sheets other players share with this character (`Peers.sheetsFor`); none where absent. */
   readonly peerSheets?: () => readonly SharedSheet[];
   /** A probe's session only (`scripts/lib/probe-session.mjs`): the login enters the realm with automation off. */
@@ -510,6 +513,7 @@ export class SessionManager {
       sentences = NO_SHIPPED_SENTENCES,
       words = UNSTATED_WORDS,
       peerSheets = () => [],
+      huntRater = NO_HUNT_RATER,
       marks = new MarkBook({ lines: DEFAULT_CONFIG.terminal.scrollback })
     } = deps;
     const notice: SessionSink['notice'] = (message, decision) => sink.notice(message, decision);
@@ -531,10 +535,11 @@ export class SessionManager {
     const combatOn = (): boolean => this.switches.on('combat');
     // Before `useRealm`, which tells it the family is unread again.
     this.errands = new Errands(
-      { world, tracker: this.tracker, fightRecord: fights, lore, combatOn },
+      { world, tracker: this.tracker, lore, combatOn },
       {
         config: () => this.automationConfig,
         rates: () => this.belongings.recallHuntRates(),
+        rated: (state) => huntRater.rated(state),
         family: () => this.vocabulary.family,
         watched: () => this.questWatch.watched,
         odds: () => this.odds,
@@ -1074,15 +1079,8 @@ export class SessionManager {
     this.outgrown = outgrownTrip(automation, this.queue, reports, {
       ...{ ...trip, busy: held }
     });
-    /*
-     * And where the character should be at all (todo 05): the survey's best
-     * lair within reach, walked to as a journey the card draws and then run as
-     * a loop that is filed nowhere. Its planner is the errand's, with one
-     * difference that is the whole point — the walk is a **route the player
-     * asked for** rather than a leg, because a lair three maps away is a
-     * journey and a journey drawn as nothing is a character crossing the realm
-     * under a card that says *stopped*.
-     */
+    // Where the character should be at all (todo 05): the survey's best spot, walked to as a route
+    // the card draws, since a lair three maps away is a journey, and then run as its loop.
     const hunting = { modules: () => ({ ...legs(), belongings: this.belongings }), stopLap };
     this.hunt = new AutoHunt(
       automation.hunting,
@@ -3067,7 +3065,7 @@ export class SessionManager {
   }
 
   /** Where the character can walk as it stands, and what decides it, for the hunting planner (`HuntPlans`). */
-  get reach(): Pick<Errands, 'reachNow' | 'reachKey' | 'travellerNow'> {
+  get reach(): Pick<Errands, 'reachNow' | 'reachKey' | 'travellerNow' | 'huntLearned'> {
     return this.errands;
   }
 

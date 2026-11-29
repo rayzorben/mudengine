@@ -2,16 +2,24 @@ import { describe, expect, it } from 'vitest';
 
 import { EMPTY_CHARACTER, type CharacterState } from '../../../shared/character';
 import { readHuntCharacter } from '../../../shared/huntCharacter';
-import type { HuntFound, HuntMembers, HuntSearchProgress } from '../../../shared/huntPlan';
+import {
+  hydrate,
+  type HuntEvaluateReply,
+  type HuntFound,
+  type HuntMembers,
+  type HuntSearchProgress
+} from '../../../shared/huntPlan';
 import { NO_HUNT_REALM } from '../../../shared/huntRealm';
 import { DEFAULT_INTERNAL } from '../../../shared/internal';
 import { asHuntSaved, NO_HUNT_SAVED, type HuntSaved } from '../../../shared/huntSaved';
+import { errorMessage } from '../../../shared/values';
 import type { RoomId } from '../../../shared/world';
 import type { HuntAnswer, HuntJob, HuntRunner } from '../../app/huntBench';
 import { t } from '../../app/i18n';
 import { setTuning } from '../../app/tuning';
 import type { BuiltHunt, BuiltHuntLair } from '../../world/huntIndex';
-import type { ShelfLap } from '../../world/huntLoops';
+import { NO_HUNT_EXTRA, type HuntExtra, type ShelfLap } from '../../world/huntLoops';
+import { seenLair } from '../../world/huntOneRoom';
 import { HuntPlans, type HuntPlansParts } from '../HuntPlans';
 
 const lair = (g: string, rs: RoomId[]): BuiltHuntLair => ({
@@ -47,7 +55,13 @@ class HeldRunner implements HuntRunner {
   run(job: HuntJob, done: (answer: HuntAnswer | null) => void): () => void {
     // The tables are answered at once, as a worker that has read the file does.
     if (job.kind === 'tables') {
-      queueMicrotask(() => done({ kind: 'tables', reply: job.file === 'bare' ? null : TABLES }));
+      queueMicrotask(() =>
+        done({
+          kind: 'tables',
+          reply: job.file === 'bare' || job.file === 'old' ? null : TABLES,
+          old: job.file === 'old'
+        })
+      );
       return () => undefined;
     }
     this.asked.push({ job, done });
@@ -79,6 +93,7 @@ function planner(over: Partial<HuntPlansParts> = {}) {
     runner,
     file: () => 'paradigm',
     laps: () => Promise.resolve([]),
+    extra: () => NO_HUNT_EXTRA,
     character: () => EMPTY_CHARACTER,
     reach: { reachNow: () => new Map(), reachKey: () => 'k', reachAt: () => new Map() },
     saved: () => book,
@@ -110,7 +125,14 @@ describe("one character's hunting planner", () => {
     expect(first.data?.lairs.map((one) => one.lw)).toEqual([0, 0, 0]);
     void plans.evaluate({ members, rounds: 300 });
 
-    planned([{ name: 'Ring', file: 'RING.mp', lap: { rooms: ['1/1', '1/2', '9/9'], steps: 12 } }]);
+    planned([
+      {
+        name: 'Ring',
+        file: 'RING.mp',
+        lap: { rooms: ['1/1', '1/2', '9/9'], steps: 12 },
+        loop: { name: 'Ring', stops: [] }
+      }
+    ]);
     await turn();
     const later = await plans.realm();
     expect(later.planning).toBe(false);
@@ -288,10 +310,81 @@ describe("one character's hunting planner", () => {
     expect(swept.length).toBeGreaterThan(sweeps);
   });
 
+  it('gives the thread back between sweeps, and answers unknown where the reach moved under them', async () => {
+    const standing: CharacterState = {
+      ...EMPTY_CHARACTER,
+      room: { ...EMPTY_CHARACTER.room, map: 1, number: 1 },
+      progress: { ...EMPTY_CHARACTER.progress, level: 10 }
+    };
+    let swept = 0;
+    let key = 'k';
+    const { plans } = planner({
+      character: () => standing,
+      reach: {
+        reachNow: () => new Map([['1/1', 0]]),
+        reachKey: () => key,
+        reachAt: (_from, level) => {
+          swept += 1;
+          return new Map<RoomId, number>(level >= 14 ? [['1/2', 3]] : []);
+        }
+      }
+    });
+    const asked = plans.realm();
+    // Until the first sweep is made, then one turn at a time: other work runs between two sweeps.
+    while (swept === 0) await new Promise<void>((next) => setImmediate(next));
+    expect(swept).toBe(1);
+    await new Promise<void>((next) => setImmediate(next));
+    const second = swept;
+    expect(second).toBeLessThanOrEqual(2);
+    // Other gear now: what was swept is for a character that no longer stands here.
+    key = 'k2';
+    expect((await asked).unreached).toBeNull();
+    expect(swept).toBe(second);
+    expect((await plans.realm()).unreached).toEqual([
+      { g: '1-2-2', opens: 14 },
+      { g: '1-3-3', opens: null }
+    ]);
+  });
+
+  /* The survey leaves such a loop out of a hunt by the same test (`lapInReach`), so the card calls it shut. */
+  it('names the loops whose lap crosses a room the character cannot walk to', async () => {
+    const standing: CharacterState = {
+      ...EMPTY_CHARACTER,
+      room: { ...EMPTY_CHARACTER.room, map: 1, number: 1 }
+    };
+    const lap = (name: string, rooms: RoomId[]): ShelfLap => ({
+      name,
+      file: '',
+      lap: { rooms, steps: rooms.length },
+      loop: { name, stops: [] }
+    });
+    const laps = [lap('Round', ['1/1', '1/2']), lap('Through', ['1/1', '9/9', '1/2'])];
+    const { plans } = planner({
+      character: () => standing,
+      laps: () => Promise.resolve(laps),
+      reach: {
+        reachNow: () =>
+          new Map([
+            ['1/1', 0],
+            ['1/2', 1]
+          ]),
+        reachKey: () => 'k',
+        reachAt: () => new Map()
+      }
+    });
+    await plans.realm();
+    await turn();
+    const realm = await plans.realm();
+    // Positive control: both loops are on the shelf, and both walk the same two lairs.
+    expect(realm.data?.loops.map((loop) => loop.name)).toEqual(['Round', 'Through']);
+    expect(realm.loopsShut).toEqual(['Through']);
+  });
+
   it('says nothing of reach while the room is not known, and has no character before a sheet', async () => {
     const { plans } = planner();
     const realm = await plans.realm();
     expect(realm.unreached).toBeNull();
+    expect(realm.loopsShut).toBeNull();
     expect(realm.self).toBeNull();
   });
 
@@ -376,5 +469,321 @@ describe("one character's hunting planner", () => {
     expect(runner.dropped).toHaveLength(1);
     expect(await plans.swaps({ members, rounds: 300, lair: '1-1-1', ...scope })).toBeNull();
     expect(await plans.realm()).toEqual(NO_HUNT_REALM);
+  });
+
+  it('prices over what the session has learned, under a new stamp only when its content moved', async () => {
+    const arena = (): HuntExtra => ({
+      lairs: [seenLair({ map: 4, room: 44, name: 'Newhaven Arena' }, [3], 1.5)],
+      delays: { '1-2-2': 2.5, '1-1-1': 4 }
+    });
+    let extra: HuntExtra = NO_HUNT_EXTRA;
+    // One list of laps, as `SessionLaps` keeps one, planned and taken up first: only the extra moves the stamp below.
+    const laps: readonly ShelfLap[] = [];
+    const { plans, runner } = planner({ extra: () => extra, laps: () => Promise.resolve(laps) });
+    await plans.realm();
+    await turn();
+    expect((await plans.realm()).data?.lairs.map((one) => one.g)).toEqual([
+      '1-1-1',
+      '1-2-2',
+      '1-3-3'
+    ]);
+    void plans.evaluate({ members, rounds: 300 });
+
+    extra = arena();
+    const learned = (await plans.realm()).data;
+    expect(learned?.lairs.map((one) => one.g)).toEqual(['1-1-1', '1-2-2', '1-3-3', 'seen-4-44']);
+    expect(learned?.lairs.map((one) => one.delay)).toEqual([4, 2.5, 3, 1.5]);
+    void plans.evaluate({ members, rounds: 300 });
+    const [before, after] = runner.of('evaluate');
+    expect(before?.shelf.extra).toBe(NO_HUNT_EXTRA);
+    expect(after?.shelf.extra).toEqual(arena());
+    expect(after?.shelf.stamp).not.toBe(before?.shelf.stamp);
+
+    // The same content made again, its delays in another order: the same shelf, and nothing is asked again.
+    extra = { lairs: arena().lairs, delays: { '1-1-1': 4, '1-2-2': 2.5 } };
+    expect((await plans.realm()).data).toBe(learned);
+    void plans.evaluate({ members, rounds: 300 });
+    expect(runner.of('evaluate')).toHaveLength(2);
+    // Positive control: a refill timed anew is another shelf.
+    extra = { ...arena(), delays: { '1-1-1': 5 } };
+    expect((await plans.realm()).data).not.toBe(learned);
+    void plans.evaluate({ members, rounds: 300 });
+    expect(runner.of('evaluate')).toHaveLength(3);
+    expect(runner.of('evaluate')[2]?.shelf.stamp).not.toBe(after?.shelf.stamp);
+  });
+
+  it('says once that a world file from an older version must be converted again', async () => {
+    const { plans, said } = planner({ file: () => 'old' });
+    expect(await plans.realm()).toEqual(NO_HUNT_REALM);
+    expect(await plans.realm()).toEqual(NO_HUNT_REALM);
+    expect(said).toEqual([t('notices.huntPlans.oldWorld', { file: 'old' })]);
+    // A file with no tables for another reason is not an older file.
+    const bare = planner({ file: () => 'bare' });
+    await bare.plans.realm();
+    expect(bare.said).toEqual([]);
+  });
+});
+
+describe('a character rated without waiting', () => {
+  /** Tables that name the character's class, so its sheet can be read. */
+  const CLASSED: BuiltHunt = {
+    ...TABLES,
+    classes: [{ n: 1, name: 'Paladin', combat: 3, wt: 9, at: 9, mag: 0, mlvl: 0, ab: [] }],
+    races: [{ n: 1, name: 'Kang', ab: [] }]
+  };
+  /** Answers the tables with a class, and holds every other job. */
+  class ClassedRunner extends HeldRunner {
+    override run(job: HuntJob, done: (answer: HuntAnswer | null) => void): () => void {
+      if (job.kind !== 'tables') return super.run(job, done);
+      queueMicrotask(() => done({ kind: 'tables', reply: CLASSED, old: false }));
+      return () => undefined;
+    }
+  }
+  const festus = (over: Partial<CharacterState> = {}): CharacterState => ({
+    ...EMPTY_CHARACTER,
+    name: 'Festus',
+    race: 'Kang',
+    className: 'Paladin',
+    progress: {
+      ...EMPTY_CHARACTER.progress,
+      level: 30,
+      strength: 100,
+      agility: 80,
+      intellect: 60,
+      willpower: 60,
+      health: 90,
+      charm: 50
+    },
+    // Listed, so the gear's share of the stats is known to be none.
+    inventory: { ...EMPTY_CHARACTER.inventory, items: [], listedAt: 1 },
+    ...over
+  });
+  const member = (name: string): CharacterState['party']['members'][number] => ({
+    ...({} as CharacterState['party']['members'][number]),
+    name,
+    invited: false
+  });
+  // One list of laps, as `SessionLaps` keeps one: a new list each ask would be a new shelf each time.
+  const laps: readonly ShelfLap[] = [];
+  const rated = () => {
+    const runner = new ClassedRunner();
+    return { ...planner({ runner, laps: () => Promise.resolve(laps) }), runner };
+  };
+
+  it('has the character on the tab once stat and i are read, so the card rates it', async () => {
+    const { plans } = planner({ runner: new ClassedRunner(), character: () => festus() });
+    const realm = await plans.realm();
+    // The six stats are the sheet's own with nothing worn, never NaN off a blank base.
+    expect(realm.self).toMatchObject({
+      name: 'Festus',
+      char: { level: 30, cls: 1, race: 1, base: { str: 100, agi: 80, chm: 50 } },
+      gear: {}
+    });
+    // With no inventory listed the gear's share of the stats is not known, and there is none yet.
+    const unlisted = planner({
+      runner: new ClassedRunner(),
+      character: () => festus({ inventory: EMPTY_CHARACTER.inventory })
+    });
+    expect((await unlisted.plans.realm()).self?.char.base.str ?? null).not.toBeNaN();
+  });
+
+  it('says why no rating can be made', async () => {
+    expect(planner({ file: () => null }).plans.rated(festus())).toEqual({
+      kind: 'none',
+      why: 'no-world'
+    });
+    const bare = planner({ file: () => 'bare' });
+    // The file is still being read.
+    expect(bare.plans.rated(festus())).toEqual({ kind: 'pending' });
+    await turn();
+    expect(bare.plans.rated(festus())).toEqual({ kind: 'none', why: 'old-world' });
+    const unread = rated();
+    unread.plans.rated(EMPTY_CHARACTER);
+    await turn();
+    unread.plans.rated(EMPTY_CHARACTER);
+    await turn();
+    expect(unread.plans.rated(EMPTY_CHARACTER)).toEqual({ kind: 'none', why: 'sheet-unread' });
+  });
+
+  it('starts the ask once, answers pending meanwhile, and then answers from what it kept', async () => {
+    const { plans, runner } = rated();
+    expect(plans.rated(festus())).toEqual({ kind: 'pending' });
+    await turn();
+    // The laps are taken up here, with no card having asked for the realm.
+    expect(plans.rated(festus())).toEqual({ kind: 'pending' });
+    await turn();
+    expect(plans.rated(festus())).toEqual({ kind: 'pending' });
+    expect(plans.rated(festus())).toEqual({ kind: 'pending' });
+    expect(runner.of('evaluate')).toHaveLength(1);
+    const [asked] = runner.asked.filter(({ job }) => job.kind === 'evaluate');
+    asked?.done({ kind: 'evaluate', reply: { lairs: [], loops: [] } });
+    await turn();
+    const rating = plans.rated(festus());
+    expect(rating).toMatchObject({ kind: 'rated', rated: ['Festus'], unrated: [], laps: [] });
+    // Kept: the same character asks nothing more, and a stat raised is its own ask.
+    plans.rated(festus());
+    expect(runner.of('evaluate')).toHaveLength(1);
+    const raised = festus();
+    expect(plans.rated({ ...raised, progress: { ...raised.progress, strength: 110 } })).toEqual({
+      kind: 'pending'
+    });
+    expect(runner.of('evaluate')).toHaveLength(2);
+  });
+
+  it('rates a party member off the saved character of its name, and names one with none', async () => {
+    const { plans, runner, book } = rated();
+    const char = { ...readHuntCharacter(null), level: 28 };
+    book.saved = {
+      ...NO_HUNT_SAVED,
+      rounds: 700,
+      chars: [
+        {
+          id: 'a',
+          name: 'Soul',
+          guessed: false,
+          char,
+          sets: [{ name: 'worn', gear: { head: 12 } }],
+          active: 0,
+          party: [],
+          excluded: [],
+          noLimited: false,
+          lair: null,
+          loop: null
+        }
+      ]
+    };
+    const base = festus();
+    const state = festus({
+      party: { ...base.party, members: [member('soul'), member('Yang')] }
+    });
+    plans.rated(state);
+    await turn();
+    plans.rated(state);
+    await turn();
+    expect(plans.rated(state)).toEqual({ kind: 'pending' });
+    const [ask] = runner.of('evaluate');
+    expect(ask?.ask.rounds).toBe(700);
+    expect(ask?.ask.members.map((one) => one.name)).toEqual(['Festus', 'soul']);
+    expect(ask?.ask.members[1]).toMatchObject({ char, gear: { head: 12 } });
+    runner.asked
+      .find(({ job }) => job.kind === 'evaluate')
+      ?.done({ kind: 'evaluate', reply: { lairs: [], loops: [] } });
+    await turn();
+    expect(plans.rated(state)).toMatchObject({
+      kind: 'rated',
+      rated: ['Festus', 'soul'],
+      unrated: ['Yang']
+    });
+  });
+
+  /** `state` with strength raised to `strength`: the same character as another ask. */
+  const raised = (strength: number): CharacterState => {
+    const base = festus();
+    return { ...base, progress: { ...base.progress, strength } };
+  };
+  /** A hunt that has taken up the tables and the laps, so the next `rated` starts its ask. */
+  const ready = async () => {
+    const made = rated();
+    made.plans.rated(festus());
+    await turn();
+    made.plans.rated(festus());
+    await turn();
+    /** Answers every evaluation still held with `answer`. */
+    const settle = async (answer: HuntAnswer | null): Promise<void> => {
+      for (const { job, done } of made.runner.asked.splice(0))
+        if (job.kind === 'evaluate') done(answer);
+      await turn();
+    };
+    return { ...made, settle };
+  };
+  const EMPTY_REPLY: HuntAnswer = { kind: 'evaluate', reply: { lairs: [], loops: [] } };
+
+  /*
+   * The stat choice rates the character with each stat raised, more asks
+   * than ratings are kept. The playing character's is read on every line, so
+   * it is the last to go.
+   */
+  it('keeps the rating read on every line while other characters are rated past what is kept', async () => {
+    const { plans, settle } = await ready();
+    expect(plans.rated(festus()).kind).toBe('pending');
+    await settle(EMPTY_REPLY);
+    expect(plans.rated(festus()).kind).toBe('rated');
+    const others = DEFAULT_INTERNAL.tuning.hunting.plansKept + 4;
+    for (let n = 1; n <= others; n += 1) {
+      expect(plans.rated(raised(100 + n)).kind).toBe('pending');
+      await settle(EMPTY_REPLY);
+      expect(plans.rated(raised(100 + n)).kind).toBe('rated');
+      expect(plans.rated(festus()).kind).toBe('rated');
+    }
+    // Positive control: ratings did go, the first of the others among them.
+    expect(plans.rated(raised(101)).kind).toBe('pending');
+  });
+
+  it('answers that the rating failed after the ask fails too often, and asks afresh for another character', async () => {
+    const { plans, runner, settle } = await ready();
+    const most = DEFAULT_INTERNAL.tuning.hunting.ratingFailuresMost;
+    for (let n = 1; n <= most; n += 1) {
+      // Positive control: each failure before the last is asked again.
+      expect(plans.rated(festus())).toEqual({ kind: 'pending' });
+      expect(runner.of('evaluate')).toHaveLength(1);
+      await settle(null);
+    }
+    expect(plans.rated(festus())).toEqual({ kind: 'none', why: 'failed' });
+    expect(runner.of('evaluate')).toHaveLength(0);
+    // Other gear, a level or another shelf is another rating.
+    expect(plans.rated(raised(110))).toEqual({ kind: 'pending' });
+    expect(runner.of('evaluate')).toHaveLength(1);
+    await settle(EMPTY_REPLY);
+    expect(plans.rated(raised(110)).kind).toBe('rated');
+    expect(plans.rated(festus())).toEqual({ kind: 'none', why: 'failed' });
+  });
+
+  it('counts an answer after failures as the end of them', async () => {
+    const { plans, settle } = await ready();
+    const most = DEFAULT_INTERNAL.tuning.hunting.ratingFailuresMost;
+    for (let n = 1; n < most; n += 1) {
+      plans.rated(festus());
+      await settle(null);
+    }
+    plans.rated(festus());
+    await settle(EMPTY_REPLY);
+    expect(plans.rated(festus()).kind).toBe('rated');
+  });
+
+  it('does not count an ask let go for newer ones as a failure', async () => {
+    const { plans, runner } = await ready();
+    const kept = DEFAULT_INTERNAL.tuning.hunting.plansKept;
+    const most = DEFAULT_INTERNAL.tuning.hunting.ratingFailuresMost;
+    for (let round = 0; round <= most; round += 1) {
+      expect(plans.rated(festus())).toEqual({ kind: 'pending' });
+      const before = runner.dropped.length;
+      // As many newer asks as are kept push the first out, still unanswered.
+      for (let n = 1; n <= kept; n += 1) plans.rated(raised(200 + round * kept + n));
+      await turn();
+      expect(runner.dropped.length).toBeGreaterThan(before);
+    }
+    expect(plans.rated(festus())).toEqual({ kind: 'pending' });
+  });
+
+  it('says an error reading the answer back, with whose rating it was, and counts it', async () => {
+    const { plans, said, settle } = await ready();
+    const broken = { lairs: null, loops: [] } as unknown as HuntEvaluateReply;
+    const data = (await plans.realm()).data;
+    let message = '';
+    try {
+      if (data !== null) hydrate(data, broken);
+    } catch (error) {
+      message = errorMessage(error);
+    }
+    expect(message).not.toBe('');
+    expect(plans.rated(festus())).toEqual({ kind: 'pending' });
+    await settle({ kind: 'evaluate', reply: broken });
+    expect(said).toEqual([t('notices.huntPlans.ratingFailed', { name: 'Festus', error: message })]);
+    const most = DEFAULT_INTERNAL.tuning.hunting.ratingFailuresMost;
+    for (let n = 1; n < most; n += 1) {
+      plans.rated(festus());
+      await settle({ kind: 'evaluate', reply: broken });
+    }
+    expect(plans.rated(festus())).toEqual({ kind: 'none', why: 'failed' });
   });
 });

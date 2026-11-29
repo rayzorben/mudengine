@@ -13,26 +13,13 @@
 import { errorMessage } from '../../shared/values';
 import {
   AS_PRINTED,
-  foldDealt,
   foldFight,
-  foldOutput,
-  measuredPerRound,
-  memberPerRound,
-  measuredTiming,
   mergeFolds,
-  mergeOutputs,
   summarizeFolds,
-  type DealtFolds,
   type FightFolds,
-  type FightOutput,
-  type FightOutputs,
   type FightRecord,
   type FightSink,
   type FightSummary,
-  type MeasureAsk,
-  type MeasuredDealt,
-  type MeasuredOutput,
-  type MeasuredTiming,
   type MobResolver
 } from '../../shared/fights';
 import { t } from '../app/i18n';
@@ -73,22 +60,12 @@ export class FightLog implements FightSink {
   private readonly rows: HeldRows<FightRecord>;
   /** Every fight this instance has recorded, folded as it happened. */
   private readonly recorded: FightFolds = new Map();
-  /** And what this character dealt in them, per level. */
-  private readonly recordedOutput: FightOutputs = new Map();
-  /**
-   * And what every other player named dealt in them. This session's only: a
-   * member's level and gear move between sessions, and the record before
-   * holds no names to fold.
-   */
-  private readonly recordedDealt: DealtFolds = new Map();
   private start: Before | null = null;
   private open: Open | null = null;
   /** Fights appended to the open segment while its count was still unknown. */
   private uncounted = 0;
   /** The record before this instance, folded once and off the thread. See `pastRecord`. */
   private before: Promise<FoldedRecord> | null = null;
-  /** The same, once it has arrived: `measured` is asked synchronously. */
-  private past: FoldedRecord | null = null;
   /** Settles once the record may be touched: after the startup migration, if one runs. */
   private readonly migrated: Promise<void>;
   /** Each closed segment's fold being saved, and the read of the record before, so a caller can wait for the disk to go quiet. */
@@ -120,8 +97,6 @@ export class FightLog implements FightSink {
 
   record(fight: FightRecord): void {
     foldFight(this.recorded, fight);
-    foldOutput(this.recordedOutput, fight);
-    foldDealt(this.recordedDealt, fight);
     this.rows.hold(fight);
   }
 
@@ -230,38 +205,6 @@ export class FightLog implements FightSink {
     return out;
   }
 
-  /**
-   * What this character deals a round at `level`, from the whole record —
-   * the hunting survey's rounds where the realm's arithmetic declines.
-   *
-   * Synchronous, because the survey is: until the record has been folded this
-   * answers from this session's fights alone and starts the fold, and
-   * `ready()` is what a caller that can wait awaits first.
-   */
-  measured(level: number, ask: MeasureAsk): MeasuredOutput | null {
-    return measuredPerRound(this.outputTables(), level, ask);
-  }
-
-  /**
-   * The engagement's wait and the gap between kills, from the whole record
-   * (`measuredTiming`); this session's alone until the fold is done, as
-   * `measured` answers.
-   */
-  timing(least: number): MeasuredTiming {
-    return measuredTiming(this.outputTables(), least);
-  }
-
-  /** What another player deals a round, off this session's fights (`memberPerRound`). */
-  memberMeasured(name: string, ask: MeasureAsk): MeasuredDealt | null {
-    return memberPerRound(this.recordedDealt, name, ask);
-  }
-
-  /** The per-level outputs that answer: the folded record and this session's; the first ask starts the fold. */
-  private outputTables(): ReadonlyArray<ReadonlyMap<number, FightOutput>> {
-    if (this.past === null) void this.pastRecord();
-    return [this.past?.outputs ?? emptyFold().outputs, this.recordedOutput];
-  }
-
   /** Resolves once the record as it stood has been folded. */
   async ready(): Promise<void> {
     await this.pastRecord();
@@ -274,9 +217,7 @@ export class FightLog implements FightSink {
    * once and counts as empty, so the rest of the record still answers.
    */
   private pastRecord(): Promise<FoldedRecord> {
-    this.before ??= this.working.track(
-      this.migrated.then(() => this.foldPast()).then((folded) => (this.past = folded))
-    );
+    this.before ??= this.working.track(this.migrated.then(() => this.foldPast()));
     return this.before;
   }
 
@@ -285,7 +226,6 @@ export class FightLog implements FightSink {
     const into = emptyFold();
     const add = (folded: FoldedRecord): void => {
       mergeFolds(into.folds, folded.folds);
-      mergeOutputs(into.outputs, folded.outputs);
       into.fights += folded.fights;
     };
     let refolded = 0;

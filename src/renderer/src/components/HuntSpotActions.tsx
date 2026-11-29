@@ -4,6 +4,7 @@ import { keepFocus } from '../lib/focus';
 import type { HuntActs } from '../lib/huntPanels';
 import { loopFor, REAL_SHARE, roomsOf, type LoopRow, type SpotRow } from '../lib/huntRows';
 import { t } from '../lib/i18n';
+import { isLairGroup } from '@shared/huntData';
 
 export interface HuntSpotActionsProps {
   row: SpotRow;
@@ -22,8 +23,9 @@ export interface HuntSpotActionsProps {
  * is drawn at every height. A loop is a loop on the shelf and is started by
  * its name. A lair starts the loop that covers it where one can be run as
  * worn; with none it is walked to and offered to the loop builder over its
- * rooms. The buttons are off, with the reason beside them, while a saved
- * character is rated or the card is a pinned float.
+ * rooms; a monster's one room, or a room seen refilling, is walked to. The
+ * buttons are off, with the reason beside them, while a saved character is
+ * rated or the card is a pinned float.
  */
 function HuntSpotActions({ row, loops, acts, other, self }: HuntSpotActionsProps) {
   const off = other || acts === null;
@@ -66,7 +68,7 @@ function HuntSpotActions({ row, loops, acts, other, self }: HuntSpotActionsProps
       >
         {t('cards.hunting.walkThere')}
       </button>
-      {row.kind === 'lair' && (
+      {row.kind === 'lair' && isLairGroup(row.lair) && (
         <button
           className="quiet"
           data-action="hunt-create"

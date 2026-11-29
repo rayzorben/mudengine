@@ -14,6 +14,7 @@ import type { HuntEvaluated } from '@shared/huntPlan';
 import type { HuntUnreached } from '@shared/huntRealm';
 import type { HuntKind, HuntSavedFilter, HuntSort } from '@shared/huntSaved';
 import type { HuntSheet } from '@shared/huntSheet';
+import { lairKey, loopKey, REAL_SHARE } from '@shared/huntSpots';
 import { asRoomReference, type RoomId } from '@shared/world';
 
 /** One gear set priced everywhere: its sheet, each lair by id and each loop by name. */
@@ -38,14 +39,22 @@ export interface HuntReach {
   of(lair: HuntLair): Reach;
   /** The level that opens a shut lair; null where no level does, undefined where it is not shut. */
   opens(lair: HuntLair): number | null | undefined;
+  /** Whether a loop's lap crosses a room the character cannot walk to (`HuntRealm.loopsShut`). */
+  lapShut(loop: string): boolean;
 }
 
-export function reachOf(unreached: readonly HuntUnreached[] | null): HuntReach {
-  if (unreached === null) return { of: () => 'unknown', opens: () => undefined };
+export function reachOf(
+  unreached: readonly HuntUnreached[] | null,
+  loopsShut: readonly string[] | null = null
+): HuntReach {
+  const laps = new Set(loopsShut);
+  const lapShut = (loop: string): boolean => laps.has(loop);
+  if (unreached === null) return { of: () => 'unknown', opens: () => undefined, lapShut };
   const shut = new Map(unreached.map((one) => [one.g, one.opens]));
   return {
     of: (lair) => (shut.has(lair.g) ? 'shut' : 'open'),
-    opens: (lair) => shut.get(lair.g)
+    opens: (lair) => shut.get(lair.g),
+    lapShut
   };
 }
 
@@ -76,9 +85,19 @@ export interface LoopRow {
 
 export type SpotRow = LairRow | LoopRow;
 
-/** A loop's key is told from a lair's, since a loop may be named as a lair is. */
-export const loopKey = (name: string): string => `loop:${name}`;
-export const lairKey = (g: string): string => `lair:${g}`;
+/** The kinds a lair row is listed under: a monster the realm keeps in one room has its own. */
+export type LairKind = Exclude<HuntKind, 'loops'>;
+export const kindOfLair = (lair: Pick<HuntLair, 'via'>): LairKind =>
+  lair.via === 'resident' ? 'singles' : 'lairs';
+
+/** What a row is called: a loop's name, a lair's, and the monster where it is one a room keeps. */
+export function spotTitle(row: SpotRow): string {
+  if (row.kind === 'loop') return row.loop.name;
+  const { lair } = row;
+  return lair.via === 'resident' ? (row.a.rows[0]?.mob.name ?? lair.name) : lair.name;
+}
+
+export { lairKey, loopKey, REAL_SHARE } from '@shared/huntSpots';
 
 /** The hour at a lair, where it was priced far enough to have one. */
 export const paceOf = (a: HuntPricedLair): HuntLairPaced | HuntPartyPaced | null =>
@@ -93,9 +112,6 @@ export function lossShare(a: HuntPricedLair, sheet: HuntSheet): number | null {
   const pace = paceOf(a);
   return pace === null || !(sheet.hp > 0) ? null : pace.hpLost / sheet.hp;
 }
-
-/** A monster with less of the spawns than this is left out of the worst round and the lists. */
-export const REAL_SHARE = 0.02;
 
 /** The worst single round the simulator saw from one monster, times the monsters in a room. */
 export function worstRound(a: HuntPricedLair): number {
@@ -112,7 +128,9 @@ export function restShare(a: HuntPricedLair): number {
   return pace === null ? 0 : pace.rest + pace.mana;
 }
 
-function loopReach(lairs: readonly HuntLair[], reach: HuntReach): Reach {
+/** Shut where main says the lap cannot be walked, which is what leaves the loop out of a hunt, or a lair on it is shut. */
+function loopReach(loop: string, lairs: readonly HuntLair[], reach: HuntReach): Reach {
+  if (reach.lapShut(loop)) return 'shut';
   if (lairs.length === 0) return 'unknown';
   const each = lairs.map((lair) => reach.of(lair));
   if (each.includes('shut')) return 'shut';
@@ -168,7 +186,7 @@ export function loopRows(
       a,
       best: Math.max(0, ...sets.map((set) => loopPays(set?.loops.get(loop.name)))),
       exp: loopPays(a),
-      reach: loopReach(lairs, reach),
+      reach: loopReach(loop.name, lairs, reach),
       lairs
     });
   }
@@ -215,7 +233,7 @@ export function filterLairs(
     }
     return true;
   });
-  if (sort === 'name') return kept.sort((x, y) => x.lair.name.localeCompare(y.lair.name));
+  if (sort === 'name') return kept.sort((x, y) => spotTitle(x).localeCompare(spotTitle(y)));
   const value = SORT_VALUE[sort];
   return kept.sort((x, y) => value(y) - value(x));
 }
@@ -243,8 +261,9 @@ export interface SpotList {
   /** Every lair and loop priced, before the filters. */
   readonly lairs: readonly LairRow[];
   readonly loops: readonly LoopRow[];
-  /** The kind the card lists, filtered and in order. */
+  /** The kind the card lists, filtered and in order, and how many of it there are before the filters. */
   readonly rows: readonly SpotRow[];
+  readonly total: number;
 }
 
 export function spotList(
@@ -256,11 +275,16 @@ export function spotList(
   sort: HuntSort,
   sheet: HuntSheet
 ): SpotList {
-  const rows =
-    kind === 'loops'
-      ? filterLoops(loops, filter, query)
-      : filterLairs(lairs, filter, query, sort, sheet);
-  return { lairs, loops, rows };
+  if (kind === 'loops') {
+    return { lairs, loops, rows: filterLoops(loops, filter, query), total: loops.length };
+  }
+  const listed = lairs.filter((row) => kindOfLair(row.lair) === kind);
+  return {
+    lairs,
+    loops,
+    rows: filterLairs(listed, filter, query, sort, sheet),
+    total: listed.length
+  };
 }
 
 /** The spot a character has open of the kind listed, whether or not the filters show it. */
@@ -270,7 +294,8 @@ export function selectedSpot(
   open: { readonly lair: string | null; readonly loop: string | null }
 ): SpotRow | null {
   if (kind === 'loops') return list.loops.find((row) => row.loop.name === open.loop) ?? null;
-  return list.lairs.find((row) => row.lair.g === open.lair) ?? null;
+  const row = list.lairs.find((one) => one.lair.g === open.lair);
+  return row !== undefined && kindOfLair(row.lair) === kind ? row : null;
 }
 
 /** The loops that walk a lair's rooms, the one walking most of them first, with how many each walks. */
@@ -347,12 +372,19 @@ export interface GateFacts {
   readonly next: { readonly level: number; readonly lairs: readonly HuntLair[] } | null;
 }
 
-/** What is behind a level gate; null while the character's reach is not known. */
+/**
+ * What of one kind is behind a level gate; null while the character's reach
+ * is not known. Under the loops it is the lairs, which a loop walks.
+ */
 export function gateFacts(
   D: HuntData,
-  unreached: readonly HuntUnreached[] | null
+  all: readonly HuntUnreached[] | null,
+  kind: HuntKind
 ): GateFacts | null {
-  if (unreached === null) return null;
+  if (all === null) return null;
+  const listed: LairKind = kind === 'loops' ? 'lairs' : kind;
+  const of = new Set(D.lairs.filter((lair) => kindOfLair(lair) === listed).map((lair) => lair.g));
+  const unreached = all.filter((one) => of.has(one.g));
   const levels = unreached.flatMap((one) => (one.opens === null ? [] : [one.opens]));
   const level = levels.length > 0 ? Math.min(...levels) : null;
   const opening = new Set(unreached.filter((one) => one.opens === level).map((one) => one.g));

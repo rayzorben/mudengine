@@ -1,9 +1,9 @@
 /**
  * The hunting planner's jobs and how each is answered from a realm file's
- * tables (`huntTablesIn`) and the loops it is sent, as steps (`huntWork.ts`).
+ * tables (`huntTablesRead`) and the loops it is sent, as steps (`huntWork.ts`).
  * The worker (`huntWorker.ts`) runs a job to its end; main, once a worker has
  * failed, runs one a slice at a time (`HuntSlices`). A bench keeps the last
- * file's tables and the data for the last loops it was sent, so a run of jobs
+ * file's tables and the data for the last shelf it was sent, so a run of jobs
  * over one shelf reads and joins them once.
  */
 import type { HuntData, HuntLoop } from '../../shared/huntData';
@@ -19,13 +19,18 @@ import type {
 } from '../../shared/huntPlan';
 import { evaluated, scored, searched, swapped } from '../../shared/huntWork';
 import type { BuiltHunt } from '../world/huntIndex';
-import { huntDataOf } from '../world/huntLoops';
-import { huntTablesIn } from '../world/huntTables';
+import { huntDataOf, type HuntExtra } from '../world/huntLoops';
+import { huntTablesRead, type HuntTablesRead } from '../world/huntTables';
 
-/** The realm file and the loops a job is answered over. `stamp` names the loops: it moves when they do. */
+/**
+ * The realm file, the loops and what the session learned (`HuntExtra`) a job
+ * is answered over. `stamp` names the loops and the extra: it moves when
+ * either does.
+ */
 export interface HuntShelf {
   readonly file: string;
   readonly loops: readonly HuntLoop[];
+  readonly extra: HuntExtra;
   readonly stamp: number;
 }
 
@@ -36,9 +41,13 @@ export type HuntJob =
   | { readonly kind: 'search'; readonly shelf: HuntShelf; readonly ask: HuntSearchAsk }
   | { readonly kind: 'score'; readonly shelf: HuntShelf; readonly ask: HuntScoreAsk };
 
-/** A job's answer, tagged with its kind. A null reply is a file with no tables, or an ask naming a lair or loop it lacks. */
+/**
+ * A job's answer, tagged with its kind. A null reply is a file with no
+ * tables, or an ask naming a lair or loop it lacks; `old` is a file with none
+ * because it was converted before the tables' format.
+ */
 export type HuntAnswer =
-  | { readonly kind: 'tables'; readonly reply: BuiltHunt | null }
+  | { readonly kind: 'tables'; readonly reply: BuiltHunt | null; readonly old: boolean }
   | { readonly kind: 'evaluate'; readonly reply: HuntEvaluateReply | null }
   | { readonly kind: 'swaps'; readonly reply: HuntSwaps | null }
   | { readonly kind: 'search'; readonly reply: HuntFound | null }
@@ -58,7 +67,7 @@ export interface HuntRunner {
 }
 
 export class HuntBench {
-  private tables: { readonly file: string; readonly built: BuiltHunt | null } | null = null;
+  private tables: { readonly file: string; readonly read: HuntTablesRead } | null = null;
   private joined: {
     readonly file: string;
     readonly stamp: number;
@@ -68,8 +77,10 @@ export class HuntBench {
   /** The job as steps, a lair group priced or a gear set scored a step. */
   *steps(job: HuntJob): Generator<void, HuntAnswer> {
     switch (job.kind) {
-      case 'tables':
-        return { kind: 'tables', reply: this.tablesIn(job.file) };
+      case 'tables': {
+        const { tables, old } = this.tablesIn(job.file);
+        return { kind: 'tables', reply: tables, old };
+      }
       case 'evaluate': {
         const data = this.dataFor(job.shelf);
         return { kind: 'evaluate', reply: data === null ? null : yield* evaluated(data, job.ask) };
@@ -93,17 +104,17 @@ export class HuntBench {
     }
   }
 
-  private tablesIn(file: string): BuiltHunt | null {
-    if (this.tables?.file !== file) this.tables = { file, built: huntTablesIn(file) };
-    return this.tables.built;
+  private tablesIn(file: string): HuntTablesRead {
+    if (this.tables?.file !== file) this.tables = { file, read: huntTablesRead(file) };
+    return this.tables.read;
   }
 
   private dataFor(shelf: HuntShelf): HuntData | null {
     const held = this.joined;
     if (held !== null && held.file === shelf.file && held.stamp === shelf.stamp) return held.data;
-    const built = this.tablesIn(shelf.file);
+    const built = this.tablesIn(shelf.file).tables;
     if (built === null) return null;
-    const data = huntDataOf(built, shelf.loops);
+    const data = huntDataOf(built, shelf.loops, shelf.extra);
     this.joined = { file: shelf.file, stamp: shelf.stamp, data };
     return data;
   }

@@ -3,7 +3,7 @@ import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 
 import { readHuntCharacter, readHuntGear } from '../../../shared/huntCharacter';
-import type { HuntData, HuntLoop } from '../../../shared/huntData';
+import { isLairGroup, type HuntData, type HuntLoop } from '../../../shared/huntData';
 import { evaluate, optsFor } from '../../../shared/huntLair';
 import { loopResult, type HuntPricedLair } from '../../../shared/huntLoop';
 import { finish } from '../../../shared/huntMath';
@@ -45,7 +45,10 @@ describe('the hunting simulator against the planner it came from', () => {
       if (tables === null) throw new Error('the shipped Paradigm world has no hunt tables');
       const D: HuntData = {
         ...tables,
-        lairs: tables.lairs.map((lair) => ({ ...lair, lw: fixture.lw[lair.g] ?? 0 })),
+        // The lair groups alone: the planner had no row for a room's own monster (`huntResidents.test.ts`).
+        lairs: tables.lairs
+          .filter(isLairGroup)
+          .map((lair) => ({ ...lair, lw: fixture.lw[lair.g] ?? 0 })),
         loops: fixture.loops
       };
       const members = saved.members.map((member): HuntMember => {

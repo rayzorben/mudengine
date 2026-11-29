@@ -5,7 +5,7 @@ import path from 'node:path';
 import zlib from 'node:zlib';
 
 import { FightLog } from '../FightLog';
-import { foldFile, readFights, segmentFile } from '../fightSegments';
+import { emptyFold, foldFile, foldLine, readFights, segmentFile } from '../fightSegments';
 import { DEFAULT_INTERNAL } from '../../../shared/internal';
 import { FOLD_VERSION, type FightRecord } from '../../../shared/fights';
 import { setTuning } from '../../app/tuning';
@@ -165,6 +165,19 @@ describe('writing fights down', () => {
     log.dispose();
   });
 
+  /* `engageMs` and `afterKillMs` were written until 2026-11-28; a record that still carries them reads as any other. */
+  it('reads a record carrying the two timings it no longer writes', () => {
+    const old = { ...fight(), engageMs: 2000, afterKillMs: 2500 };
+    const now = emptyFold();
+    const then = emptyFold();
+    expect(foldLine(now, JSON.stringify(fight()))).toBe(true);
+    expect(foldLine(then, JSON.stringify(old))).toBe(true);
+    expect(then).toEqual(now);
+    fs.mkdirSync(file, { recursive: true });
+    fs.writeFileSync(first, zlib.gzipSync(`${JSON.stringify(old)}\n`));
+    expect(readFights(file).map((entry) => entry.mob)).toEqual(['giant rat']);
+  });
+
   it('says nothing about a file that is not there', () => {
     expect(readFights(path.join(dir, 'nothing'))).toEqual([]);
   });
@@ -267,61 +280,6 @@ describe('what the record says about a monster', () => {
 });
 
 /*
- * The hunting survey's rounds where the realm's arithmetic declines
- * (2026-09-19): what this character deals a round, off its own opened fights.
- */
-describe('what the record says this character deals a round', () => {
-  const ask = { least: 2, roundMs: 5000, openerRounds: 1 };
-
-  it('counts a fight of k rounds as k, from its first blow to its last', () => {
-    const log = opened(file);
-    // 10s is two round lengths, so three rounds; one blow is one round.
-    log.record(fight({ level: 5, mine: 90, ms: 10_000 }));
-    log.record(fight({ level: 5, mine: 30, ms: null }));
-    expect(log.measured(5, ask)).toEqual({ perRound: 30, fights: 2, fromLevel: 5 });
-    // A backstab opener is credited by the survey itself, so it is taken back out.
-    expect(log.measured(5, { ...ask, openerRounds: 4 })?.perRound).toBe(120 / 10);
-    log.dispose();
-  });
-
-  it('measures nothing from a fight it joined or shared, or under the least', () => {
-    const log = opened(file);
-    log.record(fight({ level: 5, mine: 500, ms: 0, opened: false }));
-    log.record(fight({ level: 5, mine: 500, ms: 0, others: 40 }));
-    log.record(fight({ level: 5, mine: 30, ms: 0 }));
-    expect(log.measured(5, ask)).toBeNull();
-    // Positive control: the one fight that measures is there.
-    expect(log.measured(5, { ...ask, least: 1 })).toMatchObject({ perRound: 30, fights: 1 });
-    log.dispose();
-  });
-
-  it('adds the levels below, nearest first, and never one above', () => {
-    const log = opened(file);
-    log.record(fight({ level: 3, mine: 10, ms: 0 }));
-    log.record(fight({ level: 4, mine: 20, ms: 0 }));
-    log.record(fight({ level: 6, mine: 900, ms: 0 }));
-    log.record(fight({ level: 5, mine: 40, ms: 0 }));
-    expect(log.measured(5, ask)).toEqual({ perRound: 30, fights: 2, fromLevel: 4 });
-    log.dispose();
-  });
-
-  it('answers from the file once it has been folded, and this session’s fights before', async () => {
-    vi.useRealTimers();
-    const earlier = opened(file);
-    earlier.record(fight({ level: 5, mine: 50, ms: 0 }));
-    earlier.dispose();
-
-    const log = opened(file);
-    log.record(fight({ level: 5, mine: 10, ms: 0 }));
-    // Synchronous, so what it has: this session's one fight.
-    expect(log.measured(5, { ...ask, least: 1 })?.fights).toBe(1);
-    await log.ready();
-    expect(log.measured(5, ask)).toEqual({ perRound: 30, fights: 2, fromLevel: 5 });
-    log.dispose();
-  });
-});
-
-/*
  * Todo 13: the log is segments of `records.fightsPerSegment` fights, each
  * closed one with its fold beside it, so a read holds one segment at a time.
  */
@@ -415,7 +373,8 @@ describe('a record in segments', () => {
     const stale = JSON.parse(fs.readFileSync(foldFile(file, 1), 'utf8')) as Record<string, unknown>;
     fs.writeFileSync(
       foldFile(file, 1),
-      JSON.stringify({ ...stale, version: FOLD_VERSION - 1, folds: [] })
+      // A version 3 fold kept each level's damage sums beside the folds; nothing reads them now.
+      JSON.stringify({ ...stale, version: FOLD_VERSION - 1, folds: [], outputs: [[1, {}]] })
     );
     fs.rmSync(foldFile(file, 2));
 
@@ -429,6 +388,7 @@ describe('a record in segments', () => {
         version: number;
       };
       expect(again.version).toBe(FOLD_VERSION);
+      expect(again).not.toHaveProperty('outputs');
     }
     log.dispose();
   });
@@ -455,31 +415,6 @@ describe('a record in segments', () => {
     settle();
     expect((await asked)?.fights).toBe(1);
     waiting.dispose();
-    log.dispose();
-  });
-});
-
-/* Todo 152: what a party member deals a round, off this session's fights it struck in. */
-describe('what the record says another player deals a round', () => {
-  const ask = { least: 2, roundMs: 5000, openerRounds: 1 };
-
-  it('measures each named player over the fights it struck in', () => {
-    const log = opened(file);
-    // 10s is three rounds, one blow one round: 60 over four rounds.
-    log.record(fight({ others: 45, ms: 10_000, struckBy: { soul: 45 } }));
-    log.record(fight({ others: 15, ms: null, struckBy: { soul: 15 } }));
-    log.record(fight({ others: 0 }));
-    expect(log.memberMeasured('Soul', ask)).toEqual({ perRound: 15, fights: 2 });
-    log.dispose();
-  });
-
-  it('measures nobody under the least, nor a name no fight carries', () => {
-    const log = opened(file);
-    log.record(fight({ others: 45, ms: 10_000, struckBy: { soul: 45 } }));
-    expect(log.memberMeasured('Soul', ask)).toBeNull();
-    expect(log.memberMeasured('Rand', { ...ask, least: 1 })).toBeNull();
-    // Positive control: the one fight measures at a least of one.
-    expect(log.memberMeasured('Soul', { ...ask, least: 1 })).toEqual({ perRound: 15, fights: 1 });
     log.dispose();
   });
 });

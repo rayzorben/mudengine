@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { NO_PARTY, type CharacterState, type PartyMember } from '../character';
-import { killShare } from '../company';
+import { killShare, ownPartOfRated } from '../company';
 
 /** A party of these members, as a listing reads them. */
 const party = (
@@ -34,5 +34,24 @@ describe('how many ways a kill splits', () => {
         ])
       )
     ).toBe(2);
+  });
+});
+
+describe('this character’s part of what the rated party earns', () => {
+  it('is the whole of the simulator’s figure where everyone paid is rated', () => {
+    expect(ownPartOfRated(1, 1)).toBe(1);
+    expect(ownPartOfRated(2, 2)).toBe(1);
+  });
+
+  it('is cut by each member paid and not rated', () => {
+    // One rated earning P: two paid, P / 2.
+    expect(ownPartOfRated(1, 2)).toBe(0.5);
+    // Two rated earning P, the figure P / 2: three paid, P / 3, which is two thirds of the figure.
+    expect(ownPartOfRated(2, 3)).toBeCloseTo(2 / 3);
+  });
+
+  it('is never more than the figure', () => {
+    expect(ownPartOfRated(3, 1)).toBe(1);
+    expect(ownPartOfRated(0, 0)).toBe(1);
   });
 });

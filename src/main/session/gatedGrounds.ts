@@ -2,8 +2,8 @@
  * The hunting grounds behind a level gate (todo 2322-01): the rooms a sweep
  * at any level reaches that the survey's sweep at this level does not,
  * grouped as the survey groups them (`spawnGroundOf`), the best paying first,
- * each with the least level whose sweep reaches it. The Hunting card lists
- * them below the spots. Sweeps, not routes: a whole-realm sweep is 26–50ms on
+ * each with the least level whose sweep reaches it (`HuntingAdvice.gated`;
+ * the Hunting card asks only the levels, `openingSearch`). Sweeps, not routes: a whole-realm sweep is 26–50ms on
  * Paradigm, and a leg to a gated room 497ms, refused with no wall named
  * (2026-10-27). A ground behind anything else (a key, a class) no level
  * opens, and is left out. A higher level is taken to reach no less: a way
@@ -26,6 +26,9 @@ export interface GatedParts {
 
 /** Past this many levels over the character's, a gate is no level's: the doubling search stops. */
 const LEVELS_SEARCHED = 1 << 12;
+
+/** A level past every gate's: the sweep at it reaches all that any level does. */
+const ANY_LEVEL = Number.MAX_SAFE_INTEGER;
 
 /** One ground the wide sweep met: its rooms, the nearest first. */
 interface Met {
@@ -66,15 +69,13 @@ export class GatedGrounds {
       sweeps.set(at, swept);
       return swept;
     };
-    const met = this.met(world, sweep(Number.MAX_SAFE_INTEGER), reach);
+    const met = this.met(world, sweep(ANY_LEVEL), reach);
     const ranked = [...met]
       .map(([key, ground]) => {
         const mobs = GROUNDS[ground.via].entities(world, {
           room: ground.room,
           at: ground.at,
-          came: [],
-          timed: null,
-          arena: false
+          came: []
         });
         const paid = mobs.flatMap((mob) => (mob.experience === undefined ? [] : [mob.experience]));
         return {
@@ -155,38 +156,69 @@ export class GatedGrounds {
  * The least level above `level` whose sweep reaches any of each ground's
  * rooms, or null past `LEVELS_SEARCHED`: a doubling search for a level that
  * opens them all, then halving within it, the sweeps shared across grounds.
+ * A ground the sweep at any level misses is null before the doubling starts.
+ * Each level it needs a sweep at is yielded and the sweep handed back, so
+ * the caller decides whether one turn of the thread holds them all.
  */
-export function openingLevels(
+export function* openingSearch(
   grounds: ReadonlyMap<string, readonly RoomId[]>,
-  level: number,
-  sweep: (level: number) => ReadonlyMap<RoomId, number>
-): Map<string, number | null> {
+  level: number
+): Generator<number, Map<string, number | null>, ReadonlyMap<RoomId, number>> {
   const found = new Map<string, number | null>();
-  const opensAt = (at: number, key: string): boolean =>
-    (grounds.get(key) ?? []).some((room) => sweep(at).has(room));
-  let high = level + 1;
   let keys = [...grounds.keys()];
+  if (keys.length === 0) return found;
+  const sweeps = new Map<number, ReadonlyMap<RoomId, number>>();
+  const need = function* (at: number): Generator<number, void, ReadonlyMap<RoomId, number>> {
+    if (!sweeps.has(at)) sweeps.set(at, yield at);
+  };
+  const opensAt = (at: number, key: string): boolean =>
+    (grounds.get(key) ?? []).some((room) => sweeps.get(at)?.has(room) === true);
+  // A higher level reaches no less (the header), so what no level reaches is settled by one sweep.
+  yield* need(ANY_LEVEL);
+  for (const key of keys.filter((one) => !opensAt(ANY_LEVEL, one))) found.set(key, null);
+  keys = keys.filter((key) => !found.has(key));
+  if (keys.length === 0) return found;
+  let high = level + 1;
+  yield* need(high);
   while (keys.some((key) => !opensAt(high, key)) && high - level < LEVELS_SEARCHED) {
     high = level + 2 * (high - level);
+    yield* need(high);
   }
   const shut = keys.filter((key) => !opensAt(high, key));
   for (const key of shut) found.set(key, null);
   keys = keys.filter((key) => !shut.includes(key));
-  const assign = (low: number, top: number, among: string[]): void => {
+  const assign = function* (
+    low: number,
+    top: number,
+    among: string[]
+  ): Generator<number, void, ReadonlyMap<RoomId, number>> {
     if (among.length === 0) return;
     if (low === top) {
       for (const key of among) found.set(key, low);
       return;
     }
     const middle = Math.floor((low + top) / 2);
+    yield* need(middle);
     const opened = among.filter((key) => opensAt(middle, key));
-    assign(low, middle, opened);
-    assign(
+    yield* assign(low, middle, opened);
+    yield* assign(
       middle + 1,
       top,
       among.filter((key) => !opened.includes(key))
     );
   };
-  assign(level + 1, high, keys);
+  yield* assign(level + 1, high, keys);
   return found;
+}
+
+/** `openingSearch` run in one turn, each sweep made as it is asked for. */
+export function openingLevels(
+  grounds: ReadonlyMap<string, readonly RoomId[]>,
+  level: number,
+  sweep: (level: number) => ReadonlyMap<RoomId, number>
+): Map<string, number | null> {
+  const search = openingSearch(grounds, level);
+  let step = search.next();
+  while (!step.done) step = search.next(sweep(step.value));
+  return step.value;
 }

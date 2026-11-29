@@ -14,6 +14,7 @@ import {
 } from '../huntBench';
 import { HuntPool } from '../huntPool';
 import { HuntSlices } from '../huntSlices';
+import { NO_HUNT_EXTRA } from '../../world/huntLoops';
 import { setTuning } from '../tuning';
 
 /*
@@ -108,7 +109,7 @@ describe("the hunting planner's pool", () => {
     const fallback = {
       run: (job: HuntJob, done: (answer: HuntAnswer | null) => void) => {
         handed.push(job.kind === 'tables' ? job.file : job.shelf.file);
-        setImmediate(() => done({ kind: 'tables', reply: null }));
+        setImmediate(() => done({ kind: 'tables', reply: null, old: false }));
         return () => undefined;
       },
       dispose: () => undefined
@@ -121,8 +122,8 @@ describe("the hunting planner's pool", () => {
     const first = await answer(made, tables('a'));
     const second = await answer(made, tables('b'));
     expect([first, second]).toEqual([
-      { kind: 'tables', reply: null },
-      { kind: 'tables', reply: null }
+      { kind: 'tables', reply: null, old: false },
+      { kind: 'tables', reply: null, old: false }
     ]);
     expect(handed).toEqual(['a', 'b']);
     expect(said).toHaveLength(1);
@@ -140,7 +141,12 @@ describe("the hunting planner's pool", () => {
 });
 
 describe("the hunting planner's jobs on main", () => {
-  const shelf: HuntShelf = { file: path.join(dir, 'no-such-realm.jsonl.gz'), loops: [], stamp: 1 };
+  const shelf: HuntShelf = {
+    file: path.join(dir, 'no-such-realm.jsonl.gz'),
+    loops: [],
+    extra: NO_HUNT_EXTRA,
+    stamp: 1
+  };
   const members = [] as never;
   const jobs: HuntJob[] = [
     { kind: 'tables', file: shelf.file },
@@ -161,7 +167,11 @@ describe("the hunting planner's jobs on main", () => {
   it('answers every kind of job with its own kind, with nothing for a file that has no tables', () => {
     const bench = new HuntBench();
     for (const job of jobs) {
-      expect(finish(bench.steps(job))).toEqual({ kind: job.kind, reply: null });
+      expect(finish(bench.steps(job))).toEqual(
+        job.kind === 'tables'
+          ? { kind: job.kind, reply: null, old: false }
+          : { kind: job.kind, reply: null }
+      );
     }
   });
 
@@ -171,7 +181,7 @@ describe("the hunting planner's jobs on main", () => {
     const drop = slices.run(jobs[1]!, (done) => heard.push(done));
     drop();
     // Positive control: the job asked after it is answered.
-    expect(await answer(slices, jobs[0]!)).toEqual({ kind: 'tables', reply: null });
+    expect(await answer(slices, jobs[0]!)).toEqual({ kind: 'tables', reply: null, old: false });
     expect(heard).toEqual([]);
     slices.dispose();
   });

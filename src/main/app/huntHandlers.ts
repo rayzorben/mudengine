@@ -20,6 +20,10 @@ import type { Transport } from '../host/Host';
 import type { Errands } from '../session/Errands';
 import { HuntPlans } from '../session/HuntPlans';
 import type { SessionLaps } from '../session/sessionLaps';
+import { LearnedExtra } from '../session/huntExtra';
+import { NO_HUNT_RATER } from '../session/huntRater';
+import type { HuntRating } from '../session/huntRater';
+import { NO_HUNT_EXTRA } from '../world/huntLoops';
 import { reachOf } from '../world/navigation/reach';
 import type { WorldGraph } from '../world/WorldGraph';
 import type { HuntRunner } from './huntBench';
@@ -30,7 +34,7 @@ import { t } from './i18n';
 /** What of a session its planner reads. */
 export interface HuntSession {
   readonly character: CharacterState;
-  readonly reach: Pick<Errands, 'reachNow' | 'reachKey' | 'travellerNow'>;
+  readonly reach: Pick<Errands, 'reachNow' | 'reachKey' | 'travellerNow' | 'huntLearned'>;
 }
 
 export interface HuntHandlerDeps {
@@ -53,6 +57,8 @@ export interface HuntHandlerDeps {
 
 /** The channels as the composition root holds them. */
 export interface HuntChannels {
+  /** A character rated at every lair place and loop, for its session's survey (`HuntRater`). */
+  rated(id: SessionId, state: CharacterState): HuntRating;
   /** Drops one character's planner, for a tab that closed. */
   forget(id: SessionId): void;
   dispose(): void;
@@ -81,10 +87,17 @@ export function handleHunting(deps: HuntHandlerDeps): HuntChannels {
     if (plans === undefined) {
       // Read at each ask: a session may be made again under the id it had.
       const now = (): HuntSession | undefined => deps.session(id);
+      const learned = new LearnedExtra();
       plans = new HuntPlans({
         runner,
         file: () => deps.laps.file(id),
         laps: () => deps.laps.laps(id),
+        extra: (tables) => {
+          const session = now();
+          return session === undefined
+            ? NO_HUNT_EXTRA
+            : learned.of(tables, session.reach.huntLearned());
+        },
         character: () => now()?.character ?? EMPTY_CHARACTER,
         reach: {
           reachNow: (from) => now()?.reach.reachNow(from) ?? new Map(),
@@ -139,6 +152,7 @@ export function handleHunting(deps: HuntHandlerDeps): HuntChannels {
   });
 
   return {
+    rated: (id, state) => (plansFor(id) ?? NO_HUNT_RATER).rated(state),
     forget: (id) => {
       planners.get(id)?.dispose();
       planners.delete(id);

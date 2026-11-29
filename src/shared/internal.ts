@@ -926,27 +926,6 @@ const TUNING_DEFAULTS = {
      * numbers of the parts, so orohost reads 5 either way (todo 81).
      */
     speedTickParts: 3,
-    /**
-     * Per kill: looting, retargeting, latency (MME's `cephD_KILL_OVERHEAD_SEC`,
-     * 1.5s). A guess, used until the character's own record times
-     * `afterKillMs` over `measuredFightsMin` kills (Festus on paramud: 2.2 s).
-     */
-    killOverheadMs: 1500,
-    /**
-     * From `*Combat Engaged*` to the first swing. An engagement starts
-     * with a full round's energy (`combatEngageStartEnergy`), so the first
-     * round comes before the room's next one: Festus on paramud waited 2.1 s
-     * on average over 10,355 fights (2026-10-12), 42% of them in the same
-     * second. Used until the character's own record times it (`engageMs`).
-     */
-    engageMs: 2100,
-    /**
-     * The longest gap from a kill to the next engagement in the same room
-     * that is still looting and retargeting; past it, the character rested
-     * or did something else, and the gap is not timed. Picked by hand
-     * (2026-10-14) at two 5 s rounds, well past the 2.2 s Festus averaged on paramud.
-     */
-    killGapMostMs: 10000,
     /** One step of a walk — the movement round measured at 1,239ms. */
     stepMs: 1250,
     /**
@@ -957,12 +936,6 @@ const TUNING_DEFAULTS = {
      * lair; MajorMUD has no such offset.
      */
     greatermudRespawnOffsetSeconds: 30,
-    /**
-     * What the opening backstab is worth in ordinary swings. Measured
-     * 2026-09-12 on `orohost`: 62 backstabs at a mean 156.5 damage against
-     * 218 swings at 38.5.
-     */
-    backstabMultiplier: 4,
     /** How many rooms a suggested loop visits at most, fillers included. */
     maxLoopRooms: 8,
     /**
@@ -972,24 +945,11 @@ const TUNING_DEFAULTS = {
      */
     maxSpots: 24,
     /**
-     * How many of this character's own opened fights its measured damage a
-     * round needs before the survey prices a kill with it, where the realm's
-     * arithmetic cannot (`measuredPerRound`, off the GreaterMUD lineage).
-     */
-    measuredFightsMin: 30,
-    /**
      * How many rounds a spell's casts or an attack's swings at one stated
      * figure need before what the realm did (`RoundCount`) outranks the
      * formula and the sheet (todos 121, 123).
      */
     measuredRoundsMin: 30,
-    /**
-     * How far a party member's measured damage a round moves, as a share of
-     * itself, before the lairs' fights beside the party are run again (todo
-     * 152): every lair the survey reaches is a fight to run, and a figure
-     * settling over the session moved by a few per cent on each kill.
-     */
-    partyDamageStep: 0.1,
     /**
      * And a room that could not take this share off an *unarmoured* character
      * — every blow landing, at full damage — is beneath this level and left
@@ -1011,15 +971,6 @@ const TUNING_DEFAULTS = {
      * a single room; a wider ring is a longer walk between stops.
      */
     lonelyLairRadius: 90,
-    /** How far off the ring a filler lair may lie, in steps, out and back. */
-    fillerRadius: 8,
-    /**
-     * How far under the best rate a smaller loop may fall and still be the
-     * one chosen. Past the clock the rate is flat but for the rounding of
-     * rest ticks, and the fewest rooms that reach it is the loop worth
-     * walking — the todo's *just enough to meet the timing requirements*.
-     */
-    sizeTolerance: 0.05,
     /**
      * A hunt's measured exp an hour (todo 70): kept per character and spot,
      * trusted for this long, only from a stay of at least `measuredMinutesLeast`,
@@ -1049,6 +1000,16 @@ const TUNING_DEFAULTS = {
     refillShortestSeconds: 3,
     /** How many of each room's newest timed refills are kept. */
     refillsKept: 12,
+    /**
+     * A timed refill moves the delay the simulator prices a place on only
+     * when it differs from the one in use by more than this share of it
+     * (`LearnedExtra`). A clock is the median of 3 to 12 gaps in unrounded
+     * seconds, the mean of the two middles on an even count, so nearly every
+     * new gap moves it a little, and each move priced every lair and loop
+     * again. Set from the `Delay` 1 lair on orohost, whose refills were timed
+     * at 18 to 20 s (2026-09-30): a tenth of the clock is that spread.
+     */
+    refillMovedShare: 0.1,
     /**
      * How often automatic hunting may ask the survey — `AutoHunt`.
      *
@@ -1082,7 +1043,16 @@ const TUNING_DEFAULTS = {
      * asked (`HuntPlans`), the one asked longest ago going first. One answer
      * is every lair and loop, about 2 MB.
      */
-    plansKept: 16
+    plansKept: 16,
+    /**
+     * How many asks for one rating may fail one after another before the hunt
+     * is told the rating cannot be worked out (`HuntPlans.rated`). Each ask
+     * prices every lair and loop, and a status line asks again every few
+     * seconds; a change of gear, level or shelf is another rating and is
+     * asked afresh. Picked by hand (2026-11-28): a worker that died once is
+     * replaced, and three in a row is the ask itself.
+     */
+    ratingFailuresMost: 3
   },
   /** Spending character points on the stat screen — `StatScreen`. */
   train: {

@@ -8,7 +8,7 @@ import HuntSpotList from './HuntSpotList';
 import { useHuntPlan } from '../hooks/useHuntPlan';
 import { huntAnchor, type HuntActs, type HuntPanelSlot } from '../lib/huntPanels';
 import type { HuntApi } from '../lib/huntPlanStore';
-import type { SpotRow } from '../lib/huntRows';
+import { spotTitle, type SpotRow } from '../lib/huntRows';
 import type { HuntView } from '../lib/huntView';
 import { fmt } from '../lib/huntWords';
 import { t } from '../lib/i18n';
@@ -17,7 +17,8 @@ import type { SessionId } from '@shared/ipc';
 import type { RoomId } from '@shared/world';
 
 /**
- * Where to hunt: every loop on the shelf and every lair of the realm, priced
+ * Where to hunt: every loop on the shelf, every lair of the realm and every
+ * monster it keeps in one room, priced
  * by the hunting simulator for one character in the gear it wears, best
  * first. The card rates the character on the tab, or a saved character
  * picked under "Rated for". A spot chosen opens beside the card as a
@@ -77,7 +78,7 @@ function copyTextOf(view: HuntView): string {
   return rows
     .map((row) =>
       t('cards.hunting.copyRow', {
-        name: row.kind === 'loop' ? row.loop.name : row.lair.name,
+        name: spotTitle(row),
         exp: row.exp > 0 ? fmt(row.exp) : '0'
       })
     )
@@ -163,10 +164,11 @@ function HuntingCard({
       />
     </>
   );
-  // One body under both crumbs: the kind is what the rows are, never a second layout.
+  // One body under every crumb: the kind is what the rows are, never a second layout.
   const tabs: CardTab[] = [
     { id: 'loops', label: t('cards.hunting.kind.loops'), content: body, paned: true },
-    { id: 'lairs', label: t('cards.hunting.kind.lairs'), content: body, paned: true }
+    { id: 'lairs', label: t('cards.hunting.kind.lairs'), content: body, paned: true },
+    { id: 'singles', label: t('cards.hunting.kind.singles'), content: body, paned: true }
   ];
   const actions = useMemo(
     () => [

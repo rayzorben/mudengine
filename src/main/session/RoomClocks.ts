@@ -98,6 +98,17 @@ export class RoomClocks {
     return typical === null ? null : { seconds: typical, whose: 'usual' };
   }
 
+  /** Every room `isLair` admits with a timed clock of its own, in seconds, as `lairClock` reads one. */
+  timedLairs(isLair: (room: RoomId) => boolean): Map<RoomId, number> {
+    const { refillsLeast: least, refillShortestSeconds: shortest } = tuning().hunting;
+    const timed = new Map<RoomId, number>();
+    for (const [room, entry] of this.lore.allSpawns()) {
+      const clock = isLair(room) ? refillClock(entry, least, shortest) : null;
+      if (clock !== null) timed.set(room, clock);
+    }
+    return timed;
+  }
+
   /** The monsters the wire saw refill this room, by `mobKey`. */
   seenIn(room: RoomId): string[] {
     return Object.keys(this.stamped(room)?.seen ?? {});

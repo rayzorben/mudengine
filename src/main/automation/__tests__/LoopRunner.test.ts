@@ -69,6 +69,20 @@ describe('starting a loop', () => {
     expect(kinds[0]).toBe('loop-advance');
   });
 
+  /* A start may be held (`Travel.startLoop`); the run reserved for it is its lap's, whatever started meanwhile. */
+  it('numbers each lap, a reserved number being the lap its start begins', () => {
+    const { planner: p } = planner();
+    const runner = new LoopRunner(p, {});
+    expect(runner.lapRun).toBe(0);
+    const held = runner.reserveRun();
+    // Another start of the same loop before the held one goes is another run.
+    runner.start(loop, state());
+    expect(runner.lapRun).not.toBe(held);
+    expect(runner.lapRun).toBeGreaterThan(0);
+    runner.start(loop, state(), held);
+    expect(runner.lapRun).toBe(held);
+  });
+
   /* 2026-10-06: an order for the same spot priced again at the realm's speed. */
   it('takes another loop’s clocks in place where it walks the same rooms, and nothing else', () => {
     const { planner: p, walked } = planner();

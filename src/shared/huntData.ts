@@ -4,6 +4,8 @@
  * formulas on bGreaterMUD; here the file's `rules` says which side runs.
  */
 
+import type { HuntVia } from './hunting';
+
 /** One ability and its value, as Explorer's Abil-N and AbilVal-N columns pair them. */
 export type HuntAbility = readonly [ability: number, value: number];
 
@@ -129,10 +131,18 @@ export interface HuntSpell {
   readonly lrn: number;
 }
 
+/** The kinds of ground that are one room and no lair: a room's own monster (`Rooms.NPC`), or a room timed refilling. */
+export type HuntOneRoom = Exclude<HuntVia, 'lair'>;
+
+/** The runtime list of `HuntOneRoom`, beside its type. */
+export const HUNT_ONE_ROOMS: readonly HuntOneRoom[] = ['resident', 'seen'];
+
 /** Rooms that share one list of monsters: Explorer's lair group. */
 export interface HuntLair {
-  /** The group's id, "map-first-last". */
+  /** The group's id, "map-first-last"; "npc-map-room" or "seen-map-room" for a one-room ground. */
   readonly g: string;
+  /** What kind of one-room ground it is; absent for a lair group. */
+  readonly via?: HuntOneRoom;
   readonly name: string;
   readonly mobs: readonly number[];
   /** Rooms in the group. */
@@ -151,6 +161,9 @@ export interface HuntLair {
   /** Lair groups within six rooms as [place in `lairs`, rooms away]. */
   readonly near: readonly (readonly [number, number])[];
 }
+
+/** Whether the row is a lair group, which a loop's lap is counted over, and no one-room ground. */
+export const isLairGroup = (lair: Pick<HuntLair, 'via'>): boolean => lair.via === undefined;
 
 /** What an attack reads off the monster it is aimed at. */
 export type HuntTarget = Pick<HuntMonster, 'ac' | 'dr' | 'mr' | 'bs' | 'und' | 'ab'>;

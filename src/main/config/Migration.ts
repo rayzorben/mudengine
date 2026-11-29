@@ -352,6 +352,7 @@ function migrateAll(options: MigrationOptions): void {
   // After `theWorldsAreBundled`, which re-files the shared list's archive names first.
   theWalksBecameEachCharacters(home, note, options.worlds);
   autoQuestOnByDefault(home, note, options.template);
+  theRoomCostLimitWent(home, note);
 }
 
 /**
@@ -944,6 +945,25 @@ function theSharedSpotWorthWent(home: Home, note: (message: string) => void): vo
       hunting.delete('contestedShare');
       if (hunting.items.length === 0) document.deleteIn(HUNTING_BLOCK);
       note(t('notices.migration.sharedSpotWorthWent', { file }));
+      return true;
+    });
+  }
+}
+
+/**
+ * *Skip Rooms Costing Over %* is retired (2026-11-28): the simulator behind
+ * the Hunting grounds card rates every spot and leaves out the ones that kill
+ * too often, so nothing reads `maxDamageShare`. Taken out of every file that
+ * states it, with its paragraph, and an emptied `hunting:` with it.
+ */
+function theRoomCostLimitWent(home: Home, note: (message: string) => void): void {
+  for (const file of everySettingsFile(home)) {
+    edit(file, (document) => {
+      const hunting = document.getIn(HUNTING_BLOCK, true);
+      if (!isMap(hunting) || !hunting.has('maxDamageShare')) return false;
+      hunting.delete('maxDamageShare');
+      if (hunting.items.length === 0) document.deleteIn(HUNTING_BLOCK);
+      note(t('notices.migration.roomCostLimitWent', { file }));
       return true;
     });
   }
@@ -5754,7 +5774,6 @@ function statedTheCarryChoices(
       'moveMargin',
       'cashExpShare',
       'betterSpotRadius',
-      'maxDamageShare',
       'trivialLevelMargin'
     ]),
     ...promoted(OUTGROWN_BLOCK, outgrown, 'ganghouseRoom', [
@@ -6430,15 +6449,9 @@ const PROMOTIONS: readonly Promotion[] = [
   },
   { from: ['areaSearch', 'maxRadius'], to: [...SEARCH_BLOCK, 'areaMaxSteps'] },
   { from: ['areaSearch', 'maxSearches'], to: [...SEARCH_BLOCK, 'areaMaxSearches'] },
-  ...(
-    [
-      'moveMargin',
-      'cashExpShare',
-      'betterSpotRadius',
-      'maxDamageShare',
-      'trivialLevelMargin'
-    ] as const
-  ).map((key) => ({ from: ['hunting', key], to: [...HUNTING_BLOCK, key] })),
+  ...(['moveMargin', 'cashExpShare', 'betterSpotRadius', 'trivialLevelMargin'] as const).map(
+    (key) => ({ from: ['hunting', key], to: [...HUNTING_BLOCK, key] })
+  ),
   { from: ['outgrown', 'stashFromCopper'], to: [...OUTGROWN_BLOCK, 'stashFromCopper'] },
   { from: ['outgrown', 'sellFromCopper'], to: [...OUTGROWN_BLOCK, 'sellFromCopper'] },
   { from: ['cashRun', 'sellDetour'], to: [...OUTGROWN_BLOCK, 'sellDetour'] },
@@ -8977,8 +8990,6 @@ function theTuningBlockGainedKeys(
      */
     addKey('hunting', 'trivialShare', DEFAULT_INTERNAL.tuning.hunting.trivialShare);
     addKey('hunting', 'clusterRadius', DEFAULT_INTERNAL.tuning.hunting.clusterRadius);
-    addKey('hunting', 'fillerRadius', DEFAULT_INTERNAL.tuning.hunting.fillerRadius);
-    addKey('hunting', 'sizeTolerance', DEFAULT_INTERNAL.tuning.hunting.sizeTolerance);
     /* The look next door (2026-09-12, todo 08); the lair's clock is a setting now. */
     addKey('rest', 'peekMs', DEFAULT_INTERNAL.tuning.rest.peekMs);
     /*
@@ -9116,7 +9127,6 @@ function theTuningBlockGainedKeys(
     }
     addKey('spells', 'healRequestMs', DEFAULT_INTERNAL.tuning.spells.healRequestMs);
     addKey('remotes', 'healAskAgainMs', DEFAULT_INTERNAL.tuning.remotes.healAskAgainMs);
-    addKey('hunting', 'measuredFightsMin', DEFAULT_INTERNAL.tuning.hunting.measuredFightsMin);
     addKey('view', 'questRunLingerMs', DEFAULT_INTERNAL.tuning.view.questRunLingerMs);
     addKey('world', 'hazardSupplyCount', DEFAULT_INTERNAL.tuning.world.hazardSupplyCount);
     // And what a door's lever in another room may cost to walk to (todo 837).
@@ -9185,8 +9195,6 @@ function theTuningBlockGainedKeys(
       addKey('view', key, DEFAULT_INTERNAL.tuning.view[key]);
     // The level walls the quest book climbs on the way to a step (todo 132, 2026-10-14).
     addKey('world', 'questReachTries', DEFAULT_INTERNAL.tuning.world.questReachTries);
-    // How far a party member's damage moves before its lairs are run again (todo 152, 2026-10-16).
-    addKey('hunting', 'partyDamageStep', DEFAULT_INTERNAL.tuning.hunting.partyDamageStep);
     // How long the Map card holds a picked room before following again (2026-10-20).
     addKey('view', 'mapFinderIdleMs', DEFAULT_INTERNAL.tuning.view.mapFinderIdleMs);
     // When the Room card's round against a monster disagrees with stat all's (todo 2322-01).
@@ -9293,6 +9301,23 @@ function theTuningBlockGainedKeys(
     dropKey('world', 'directLonger');
     // Retired 2026-11-13: every look owed goes at once, ahead of the next step.
     dropKey('queue', 'lookAskMs');
+    // Retired 2026-11-28 with the survey's own model: the simulator behind the Hunting grounds card
+    // prices every spot, so nothing reads the room cost limit (a setting since todo 118, so a
+    // figure still here was never moved), the kill's overhead, the engagement's wait, the opener's
+    // worth, a filler's reach, a ring's tolerance, or the fights a measured round needed.
+    for (const key of [
+      'maxDamageShare',
+      'killOverheadMs',
+      'engageMs',
+      'backstabMultiplier',
+      'measuredFightsMin',
+      'partyDamageStep',
+      'fillerRadius',
+      'sizeTolerance'
+    ])
+      dropKey('hunting', key);
+    // Retired 2026-11-28 with the fight record's two timings, which nothing read.
+    dropKey('hunting', 'killGapMostMs');
     const tallyAt = tuning.items.findIndex((item) => keyText(item) === 'tally');
     if (tallyAt !== -1) {
       tuning.items.splice(tallyAt, 1);

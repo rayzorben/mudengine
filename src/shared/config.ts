@@ -1706,8 +1706,8 @@ export interface MovementConfig extends MovementChoices {
  * character should be*, which is the Hunting card's question, and todo 06
  * hangs the keeping-it-honest half off the same block.
  *
- * **The survey's own exclusions are the safety** — a lair whose worst spawn
- * would take more than `maxDamageShare` of the bar, or one too trivial to pay
+ * **The survey's own exclusions are the safety** — a lair the simulator
+ * rates deadly or too dangerous, or one too trivial to pay
  * — and `automation.walk.minExpPerHour` is the floor below which nothing is
  * worth walking to. Neither is restated here: two vocabularies for one
  * question is how somebody sets one and wonders why the other still decides.

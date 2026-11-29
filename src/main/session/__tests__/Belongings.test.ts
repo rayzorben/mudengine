@@ -960,3 +960,37 @@ describe('a record holding a spell duration of 0', () => {
     expect(written.banks[0].copper).toBe(9);
   });
 });
+
+/*
+ * 2026-11-28: the survey's spots took the Hunting grounds card's keys. A rate
+ * kept under an old key was measured beside the old survey's figure and names
+ * no spot now.
+ */
+describe('rates kept under the old survey’s spot keys', () => {
+  const rate = { perHour: 40_000, minutes: 30, level: 12, at: 1_700_000_000_000 };
+
+  it('drops them on read, says so once, and writes the file without them', () => {
+    const first = new Belongings({ file, realm: REALM });
+    first.rememberHuntRate('lair:2:5,7:3', rate);
+    first.rememberHuntRate('resident:44', rate);
+    first.rememberHuntRate('seen:1/2150', rate);
+    first.rememberHuntRate('lair:1-297-312', rate);
+    first.rememberHuntRate('loop:Slums', rate);
+    first.close();
+
+    const said: string[] = [];
+    const second = new Belongings({ file, realm: REALM, notify: (message) => said.push(message) });
+    // The control: the two under the card's keys are still there.
+    expect([...second.recallHuntRates().keys()]).toEqual(['lair:1-297-312', 'loop:Slums']);
+    expect(said).toEqual([
+      t('notices.world.belongings.oldHuntRatesDropped', { fileName: 'vaelor.json', count: 3 })
+    ]);
+    second.close();
+    const written = JSON.parse(fs.readFileSync(file, 'utf8')) as { huntRates: object };
+    expect(Object.keys(written.huntRates)).toEqual(['lair:1-297-312', 'loop:Slums']);
+
+    const third = new Belongings({ file, realm: REALM, notify: (message) => said.push(message) });
+    expect(third.recallHuntRates().size).toBe(2);
+    expect(said).toHaveLength(1);
+  });
+});

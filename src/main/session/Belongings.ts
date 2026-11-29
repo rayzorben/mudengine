@@ -33,6 +33,7 @@
  * block handling, on the thread that is framing bytes and feeding a terminal.
  */
 import type { MeasuredRate } from '../../shared/hunting';
+import { isSpotKey } from '../../shared/huntSpots';
 import fs from 'node:fs';
 import path from 'node:path';
 
@@ -534,7 +535,23 @@ export class Belongings implements BelongingsSink, UnderwaySink, QuestWatchedSin
     this.spellbook = file.spellbook ?? null;
     this.durations = file.spellDurations ?? {};
     this.fled = file.fled ?? [];
-    this.huntRates = new Map(Object.entries(file.huntRates ?? {}));
+    /*
+     * A rate kept under a key of the survey before 2026-11-28 was measured
+     * beside that survey's own figure and names no spot of this one, so it is
+     * dropped on read (`isSpotKey`), said once, and the file written without it.
+     */
+    const rates = Object.entries(file.huntRates ?? {});
+    const kept = rates.filter(([key]) => isSpotKey(key));
+    this.huntRates = new Map(kept);
+    if (kept.length < rates.length) {
+      this.schedule();
+      this.options.notify?.(
+        t('notices.world.belongings.oldHuntRatesDropped', {
+          fileName: path.basename(this.options.file),
+          count: rates.length - kept.length
+        })
+      );
+    }
     // Absent is *never read*, and stays null — the spellbook's rule.
     this.abilities = file.abilities ?? null;
     this.questWatched = asQuestWatched(file.questWatched);

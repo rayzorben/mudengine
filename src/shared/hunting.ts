@@ -1,28 +1,22 @@
 /**
- * Where to hunt: what a lair pays an hour to *this* character, from the
- * realm's own clock and the same arithmetic the Room card prices a fight
- * with. The closed-form cycle model MMUD-Explorer's Model D is built on
- * (`.scratch/MMUD-Explorer/docs/exp-per-hour-models.md`): kill the room,
- * recover what it cost, walk the loop, wait for the respawn, repeat — the
- * loop sized to the clock and filled from the lairs beside it. Every
- * constant is `tuning.hunting`; every unknown is named, never zeroed. See
- * `mudengine-world` § *Where to hunt is derived from the realm's own clock*.
+ * Where to hunt, as the survey answers it (`session/huntSurvey.ts`): a spot
+ * for every lair place and shelf loop the simulator rated (`hunt*.ts`), what
+ * it is expected to pay with the realm's speed and pay laid over it, the
+ * rate measured where the character hunted, and the order spots are ranked
+ * in. The realm's clocks as the client reads them are here too. See
+ * `mudengine-world` › `parts/hunting.md`.
  */
 import { median } from './median';
-import type { MeasuredOutput, MeasuredTiming } from './fights';
 import type { UiLookup } from './i18n';
 import type { ExpectedFrom, Loop, LoopExpected, LoopStop } from './loops';
-import type { MobAffliction } from './menace';
 import type { CharacterState } from './character';
 import type { RealmFamily } from './realm';
-import { MOBS_PER_ROOM } from './summons';
 import type { RoomId } from './world';
 
 /**
- * The model's figures (`atSpeed` builds them). Every server clock among them
- * is the realm's own, the server's divided by `speed`; a figure the world
- * database states in the server's units (a lair's `Delay`, a monster's
- * `RegenTime`) is divided where it is read.
+ * The server's clocks at a realm's speed (`atSpeed` builds them): each is the
+ * server's own divided by `speed`. A figure the world database states in the
+ * server's units (a lair's `Delay`) is divided where it is read.
  */
 export interface HuntingConstants {
   /** How many times faster than the server's own clocks the realm runs (`RealmSpeed`). */
@@ -32,37 +26,14 @@ export interface HuntingConstants {
   passiveTickSeconds: number;
   /** The pass that refills a room a player stands in (`RegenTickTime`). */
   roomRegenSeconds: number;
-  killOverheadMs: number;
-  /** From `*Combat Engaged*` to a kill's first round, which comes before the room's next round. */
-  engageMs: number;
-  /** One step where the pack's weight is unknown — the measured movement round. */
+  /** One step where the pack's weight is unknown: the measured movement round. */
   stepMs: number;
   greatermudRespawnOffsetSeconds: number;
-  backstabMultiplier: number;
-  maxLoopRooms: number;
-  maxSpots: number;
-  /** A room whose one cycle takes more than this share of the bar is too dangerous to start in (`automation.hunting`). */
-  maxDamageShare: number;
-  /** A room that could not take this share off an *unarmoured* character is beneath this level. */
-  trivialShare: number;
-  /** The bar is read this much lower for that test (`automation.hunting`). */
-  trivialLevelMargin: number;
-  /** How far apart a loop's own rooms are measured, in steps. */
-  clusterRadius: number;
-  /** How far off the ring a filler lair may lie, in steps. */
-  fillerRadius: number;
-  /**
-   * How far under the best rate a smaller loop may fall and still be chosen:
-   * past the clock the rate is flat but for the rounding of rest ticks, and
-   * the fewest rooms that reach it is the loop worth walking.
-   */
-  sizeTolerance: number;
 }
 
 /** The server clocks `atSpeed` divides; the rest are the client's own or no clock at all. */
 type ServerClock =
   | 'roundSeconds'
-  | 'engageMs'
   | 'restTickSeconds'
   | 'passiveTickSeconds'
   | 'roomRegenSeconds'
@@ -70,7 +41,7 @@ type ServerClock =
   | 'greatermudRespawnOffsetSeconds';
 
 /**
- * The model's figures at a realm's speed (`RealmSpeed`, GreaterMUD's
+ * The server's clocks at a realm's speed (`RealmSpeed`, GreaterMUD's
  * `GameSpeedMultiplier`): every server clock divided by it, the rest as given.
  * The one place the tuning clocks are scaled, so no reader mixes the two.
  */
@@ -81,7 +52,6 @@ export function atSpeed<T extends Pick<HuntingConstants, ServerClock>>(
   const clocks = {} as Pick<HuntingConstants, ServerClock>;
   for (const key of [
     'roundSeconds',
-    'engageMs',
     'restTickSeconds',
     'passiveTickSeconds',
     'roomRegenSeconds',
@@ -91,22 +61,6 @@ export function atSpeed<T extends Pick<HuntingConstants, ServerClock>>(
     clocks[key] = server[key] / speed;
   }
   return { ...server, ...clocks, speed };
-}
-
-/**
- * The survey's clocks with what the character's own fights timed in place of
- * the tuning's figures (todo 124). A measured figure is realm time already,
- * so it replaces the scaled one as it stands.
- */
-export function timedBy<T extends Pick<HuntingConstants, 'engageMs' | 'killOverheadMs'>>(
-  c: T,
-  timing: MeasuredTiming | null
-): T {
-  return {
-    ...c,
-    engageMs: timing?.engageMs ?? c.engageMs,
-    killOverheadMs: timing?.afterKillMs ?? c.killOverheadMs
-  };
 }
 
 /**
@@ -120,11 +74,6 @@ export interface KeptSpeed {
 
 /** Nowhere: a test, or a session with no home to write to. */
 export const NOT_KEPT: KeptSpeed = { recall: () => null, remember: () => {} };
-
-/** A monster's own clock, `Monsters.RegenTime` hours, in seconds at the realm's speed; null where it states none. */
-export function regenSeconds(hours: number | undefined, speed: number): number | null {
-  return hours === undefined ? null : (hours * 3600) / speed;
-}
 
 /**
  * What sitting gives back a second: the rest tick's figure every
@@ -141,170 +90,22 @@ export function sittingPerSecond(
 }
 
 /** One monster a spot spawns, priced against the character. */
+/** One monster a spot is hunted for, as the simulator's row for it reads. */
 export interface SpotMob {
   name: string;
-  /** `Monsters.EXP`, or null where the realm states none. */
+  /** What a kill pays this character: the realm's own figure where a solo kill gave one, else the simulator's at the realm's scale, split among the party. */
   experience: number | null;
-  /**
-   * The copper a kill is expected to carry (`expectedCopper`), or null on a
-   * realm file built before monsters' coins were read (format 49).
-   */
-  copper: number | null;
-  /** Rounds to bring one down — `Verdict.rounds`, a bound. Null when unknowable. */
-  rounds: number | null;
-  /** Hit points a round beside it costs — `Menace.perRound`. Null when unknowable. */
+  /** Hit points a round beside it costs, on the simulator's average. */
   perRound: number | null;
-  /** The same round against an unarmoured character, for the *beneath this level* test. */
-  nakedPerRound: number | null;
-  /** What it can put on the character besides wounds, with the realm's duration. */
-  afflictions: MobAffliction[];
-  /**
-   * `Monsters.RegenTime` in seconds, where the realm states one for this row
-   * (todo 09, 2026-09-13).
-   *
-   * A lair's room comes back on its own `Rooms.Delay`, but a row the realm
-   * gives a clock of its own does not: the Gravedigger is a 1,500-point
-   * monster on a **one-hour** regeneration, and a lair holding it was priced
-   * as though it spawned every minute with the rest. So a row's experience is
-   * weighted by the share of cycles it is actually up. Null is the ordinary
-   * case, and means *on the room's clock*.
-   */
-  regenSeconds: number | null;
-  /**
-   * How many of this row may be up across the realm at once, where it is on
-   * its own clock (`Monsters.GameLimit`, format 80): no more of a lair's
-   * slots than this hold it. Null is no limit known, every slot.
-   */
-  limit: number | null;
-  /**
-   * The monsters it draws into its room (todo 24, `Joiners`): a call for aid
-   * while it stands, a death spell's, and what its arrival brings. Absent
-   * draws nobody in.
-   */
-  joiners?: SpotJoiner[];
 }
-
-/**
- * One monster a spawn draws in, at the chances the fight odds roll
- * (`expectedSummons`): copies a round while the caller stands, copies as it
- * dies, and copies as it comes into the room.
- */
-export interface SpotJoiner {
-  mob: SpotMob;
-  perRound: number;
-  onDeath: number;
-  onArrival: number;
-}
-
-/** The configured heal, priced from its realm row: what one cast mends and spends. */
-export interface HealingCast {
-  hpPerCast: number;
-  manaPerCast: number;
-}
-
-/** What the character brings to the estimate. Every figure nullable. */
-export interface SpotCharacter {
-  hpMax: number | null;
-  /** Health regained per resting tick, or null where the arithmetic is not this family's. */
-  restingHealthPerTick: number | null;
-  /** Health regained per standing tick; null is priced as nothing regained. */
-  passiveHealthPerTick: number | null;
-  /** Whether the opener is `bs`: the first blow out of the shadows is several swings. */
-  backstab: boolean;
-  /**
-   * What a round costs in mana, for a character that fights by casting, and
-   * what the pool holds — the caster's half of the cycle (todo 26). Priced
-   * like the rest half: what standing regains is taken off first, the
-   * remainder paid at the sitting rate. Null costs **nothing**, never a guess.
-   */
-  manaPerRound: number | null;
-  manaMax: number | null;
-  /** Mana regained per meditating tick; null where the arithmetic is not known. */
-  meditatingManaPerTick: number | null;
-  /** Mana regained per standing tick; null is priced as nothing regained. */
-  passiveManaPerTick: number | null;
-  /** One step, from the pack's weight (`moveDelayMs`); null prices the measured `stepMs`. */
-  stepMs: number | null;
-  /**
-   * The heal the character casts, or null. A cast that mends is a rest that
-   * costs a round and mana instead of sitting time, and — because `rest` is
-   * refused to a poisoned character where casting is not — the way past a
-   * poisoned wait. The cycle takes whichever recovery is quicker.
-   */
-  heal: HealingCast | null;
-  /**
-   * True where the server refuses `rest` while poisoned and nothing this
-   * character has lifts it: not immune by race, no cure spell, no antidote
-   * rule. Then a lair that poisons stands the character for the poison's
-   * stated length before a rest can begin.
-   */
-  poisonHoldsRest: boolean;
-}
-
-/** A lair beside the ring, visited while the primary's clock runs. */
-export interface FillerInput {
-  spawns: number | null;
-  mobs: SpotMob[];
-  /** Its own clock, which must be known: a room with none is hunted on luck. */
-  respawnSeconds: number;
-  /** Steps off the ring and back. */
-  detourSteps: number;
-  /** Refilled on entry, so nothing to wait for on a lap (`refillsOnEntry`). */
-  refillsOnEntry?: boolean;
-}
-
-export interface SpotInput {
-  /** Rooms of the lair the loop visits, at most `maxLoopRooms`. */
-  rooms: number;
-  /** `(Max N)` — how many are up at once per room. Null reads as one. */
-  spawns: number | null;
-  mobs: SpotMob[];
-  /** Effective seconds until a room makes monsters again; null when unstated. */
-  respawnSeconds: number | null;
-  /** Steps round the ring and back to its first room; 0 for a single room. */
-  loopSteps: number;
-  character: SpotCharacter;
-  filler: FillerInput[];
-  /**
-   * The lair is refilled whenever a player walks in (GreaterMUD, `Delay` 0):
-   * a loop of two stops or more re-enters it every lap, so there is no wait.
-   */
-  refillsOnEntry?: boolean;
-  /**
-   * The odds book ran this lair's fight at its cap and it came out safe
-   * (2026-10-04): the run fight, which rolls every blow, dodge and heal,
-   * answers *deadly* and *costly* instead of the floor, which charges the
-   * worst spawn's blows at its full rounds and cut every lair a level 1 Mage
-   * casting magic missile could hunt (worst 60% of the bar, every fight won).
-   */
-  fightRun?: boolean;
-  /**
-   * The share of the odds book's fights here won (todo 16): a fight run from
-   * pays nothing, so the lair's exp and copper are priced at this share.
-   * Absent where the fight has not run, priced as every fight won.
-   */
-  wins?: number;
-}
-
-export type HuntingUnknown =
-  | 'experience'
-  | 'rounds'
-  | 'damage'
-  | 'respawn'
-  | 'rest'
-  | 'health'
-  /** The pool a caster's cycle is bounded by, and the rate it comes back at. */
-  | 'mana'
-  /** How long a poison that refuses the rest lasts. */
-  | 'poison';
 
 export interface SpotEstimate {
-  /** The answer, or null while a part it needs is unknown. */
+  /** Exp an hour, or null where the simulator priced no hour: nothing the character does hurts it, or its mana gives out. */
   expPerHour: number | null;
   /**
-   * The model's own figure before a measured pace or a carried ratio scaled
-   * it (`withMeasured`): what a measured rate is kept beside. Absent before
-   * `withMeasured` has run.
+   * The simulator's figure at the realm's speed and pay, before a measured
+   * pace or a carried ratio scaled it (`withMeasured`): what a measured rate
+   * is kept beside. Absent before `withMeasured` has run.
    */
   modelPerHour?: number | null;
   /**
@@ -318,69 +119,17 @@ export interface SpotEstimate {
    * outranks `expPerHour` wherever a spot is ranked (`spotRate`).
    */
   measured?: { perHour: number; minutes: number; at: number } | null;
-  /** The spawn-rate bound: what the lair pays if every kill were free. */
-  ceilingPerHour: number | null;
-  expPerCycle: number | null;
-  /** What the filler rooms add to a cycle's experience, at the share of visits that find them up. */
-  fillerExpPerCycle: number;
-  /**
-   * The copper a cycle's kills are expected to carry, weighed exactly as the
-   * exp is, and an hour of it. Null where a monster's coins are unknown, and
-   * the hour also while the cycle is. Nothing is ranked by it.
-   */
-  copperPerCycle: number | null;
+  /** Copper an hour its kills are expected to carry; null where a monster's coins are unknown. Nothing is ranked by it alone. */
   copperPerHour: number | null;
+  /** Seconds a cleared room takes, the wait for one to refill included, and its parts: fighting, resting for hits and mana, waiting. */
   cycleSeconds: number | null;
   combatSeconds: number | null;
   restSeconds: number | null;
-  walkSeconds: number;
-  /** One step as priced, in milliseconds. */
-  stepMs: number;
-  /** Time spent standing for the respawn, once the cycle is faster than the clock. */
   waitSeconds: number | null;
-  /** Health one room's cycle is expected to take off the character, over what it can spawn. */
-  damagePerRoom: number | null;
-  /**
-   * Health one room's cycle takes when it spawns the worst of what it can —
-   * read over the mean, since a mean over three spawns hides the one that
-   * takes the whole bar. Null while a spawn's rounds are unknown.
-   */
-  worstDamagePerRoom: number | null;
-  /**
-   * The least the worst spawn can cost, from the blows alone: a monster whose
-   * rounds are unknown still swings for `perRound` over the shortest kill the
-   * model allows (`LEAST_ROUNDS`). Equal to `worstDamagePerRoom` where every
-   * spawn's rounds are known; a bound in the dangerous direction otherwise,
-   * which is the one direction an exclusion may read a bound in. Null only
-   * where no spawn's blows can be priced.
-   */
-  worstDamageAtLeast: number | null;
-  /** Seconds the cycle spends meditating the mana back; 0 for a character that does not cast. */
-  meditateSeconds: number | null;
-  /** Casts of the heal a cycle spends instead of resting; 0 where resting is quicker or nothing heals. */
-  healCasts: number | null;
-  /** Seconds a cycle stands poisoned before the server allows a rest; 0 where nothing does. */
-  poisonSeconds: number | null;
-  /** `damagePerRoom / hpMax`. */
-  damageShare: number | null;
-  /** `worstDamagePerRoom / hpMax`. */
-  worstShare: number | null;
-  /** `worstDamageAtLeast / hpMax`: what *deadly* and *costly* are decided on. */
-  worstShareAtLeast: number | null;
-  /** Mean rounds per kill, the opener credited. */
+  /** Rounds to kill one monster. */
   roundsPerKill: number | null;
-  /** One room's cycle, at its worst spawn, takes at least the whole bar. */
-  deadly: boolean;
-  /** One room's worst spawn takes more than `maxDamageShare` of the bar: too dangerous to start in. */
-  costly: boolean;
-  /**
-   * Not even the worst spawn could take `trivialShare` off an unarmoured
-   * character: beneath this level. Decided only where every spawn's naked
-   * figure is finished — a room with one spawn nobody can price is not
-   * beneath anybody.
-   */
+  /** Not even its worst monster could take `trivialShare` of the bar off the character with nothing on: beneath this level. */
   trivial: boolean;
-  unknown: HuntingUnknown[];
 }
 
 /**
@@ -462,353 +211,6 @@ export function weightForMoveDelayMs(delayMs: number, encumbranceMax: number): n
 }
 
 /**
- * The shortest kill the model prices, in rounds: the floor under a stated
- * figure in `roomCycle`'s fight, and the kill a monster whose rounds are
- * unknown is charged for — so its blows still count against the bar, as a
- * bound in the dangerous direction.
- */
-const LEAST_ROUNDS = 0.5;
-
-/** The mean of the stated figures, or null when none is stated. */
-function mean(values: ReadonlyArray<number | null>): number | null {
-  const known = values.filter((value): value is number => value !== null && Number.isFinite(value));
-  if (known.length === 0) return null;
-  return known.reduce((sum, value) => sum + value, 0) / known.length;
-}
-
-/**
- * The rows' figures weighed by their share of the slots (`slotShares`); a
- * row whose figure is unknown is left out and the rest stand for it, as
- * `mean` does.
- */
-function mixed(values: ReadonlyArray<number | null>, shares: readonly number[]): number | null {
-  let sum = 0;
-  let weight = 0;
-  values.forEach((value, index) => {
-    if (value === null || !Number.isFinite(value)) return;
-    sum += value * (shares[index] ?? 0);
-    weight += shares[index] ?? 0;
-  });
-  return weight > 0 ? sum / weight : mean(values);
-}
-
-/** A row on a clock of its own (`SpotMob.regenSeconds`); null is the room's clock. */
-function onOwnClock(mob: Pick<SpotMob, 'regenSeconds'>): mob is { regenSeconds: number } {
-  return mob.regenSeconds !== null && mob.regenSeconds > 0;
-}
-
-/**
- * Which row a lair's slot holds, over `window` seconds in which `slots` of
- * its slots are visited.
- *
- * A row on its own clock comes back `limit` at a time once a clock
- * (`RegenSlot.cs:69`), so over the window it is up in at most
- * `limit × window / regenSeconds` of the slots visited, all of them together:
- * one crowned spider in fifteen hours is one, however many of the Webbed
- * Lair's rooms a lap walks. An unknown limit is read as one, the reading that
- * does not raise the rate. A slot that draws a row while it is down stays
- * empty only to the next regen pass, which draws again (`RegenSlot.cs:20-24`),
- * so where any row is on the room's clock the slots go to the rows that are
- * up, in proportion. `shares` sum to one; `filled` is the share of visits
- * that find the slot taken, below one only where every row is on a clock of
- * its own, which is a boss's room. A null window weighs every row alike.
- */
-export function slotShares(
-  mobs: readonly Pick<SpotMob, 'regenSeconds' | 'limit'>[],
-  window: number | null,
-  slots: number
-): { shares: number[]; filled: number } {
-  const up = mobs.map((mob) =>
-    window === null || !onOwnClock(mob)
-      ? 1
-      : Math.min(1, ((mob.limit ?? 1) * window) / (mob.regenSeconds * Math.max(1, slots)))
-  );
-  const total = up.reduce((sum, each) => sum + each, 0);
-  if (mobs.length === 0 || total <= 0) {
-    return { shares: mobs.map(() => 1 / Math.max(1, mobs.length)), filled: 1 };
-  }
-  return {
-    shares: up.map((each) => each / total),
-    filled: mobs.some((mob) => !onOwnClock(mob)) ? 1 : total / mobs.length
-  };
-}
-
-/** `a + b`, unknown when either is. */
-function add(a: number | null, b: number | null): number | null {
-  return a === null || b === null ? null : a + b;
-}
-
-/** What one room costs and pays, before the loop is assembled. */
-interface RoomCycle {
-  spawns: number;
-  /** Experience per room: every spawn's, summed. */
-  experience: number | null;
-  rounds: number | null;
-  roundsPerKill: number | null;
-  /** Expected over what the room can spawn. */
-  damage: number | null;
-  /** When it spawns the worst of them; null while a spawn's rounds are unknown. */
-  worstDamage: number | null;
-  /** The least the worst spawn can cost, each spawn charged its rounds or `LEAST_ROUNDS`. */
-  worstDamageAtLeast: number | null;
-  /** The worst spawn's, against an unarmoured character; null unless every spawn's is finished. */
-  nakedDamage: number | null;
-  /** Fighting time, the kill overhead included. */
-  seconds: number | null;
-  poisons: boolean;
-  poisonSeconds: number | null;
-  /** The monsters it is expected to draw in, and how many of each (`joinedRoom`). */
-  joined: JoinedCopies[];
-}
-
-interface JoinedCopies {
-  mob: SpotMob;
-  copies: number;
-}
-
-/**
- * What a room's spawns draw in, fought after the pack (`Room.TrySummon`
- * adds them; auto-combat finishes its target first). A spawn slot's caller
- * stands `alive` rounds, each round calling at `perRound`; a death call comes
- * with its kill, an arrival before the first round. Each copy swings from its
- * arrival to its own death: the rounds left of the pack when it comes, then
- * its own kill while the joiners still up swing: `n(n + 1) / 2` kills' worth
- * for `n` of them, which is `n` while at most one comes. Capped at
- * `MOBS_PER_ROOM` standing with the spawns. Null rounds or damage where a
- * joiner's are unknown.
- */
-function joinedRoom(
-  callers: readonly SpotMob[],
-  shares: readonly number[],
-  spawns: number,
-  perKill: readonly number[]
-): { joined: JoinedCopies[]; rounds: number | null; damage: number | null } {
-  const total = perKill.reduce((sum, value) => sum + value, 0);
-  // Per slot k: the rounds its spawn stands (`alive`), and what a joiner swings of the pack after it comes.
-  let alive = 0;
-  let standing = 0;
-  let calledLinger = 0;
-  let diedLinger = 0;
-  for (const value of perKill) {
-    alive += value;
-    standing += alive;
-    calledLinger += total * alive - (alive * alive) / 2;
-    diedLinger += total - alive;
-  }
-  const byName = new Map<string, { mob: SpotMob; copies: number; linger: number }>();
-  // Each slot is a caller at its share of the slots (`slotShares`).
-  callers.forEach((caller, index) => {
-    const share = shares[index] ?? 0;
-    for (const joiner of caller.joiners ?? []) {
-      const held = byName.get(joiner.mob.name) ?? { mob: joiner.mob, copies: 0, linger: 0 };
-      held.copies +=
-        share * (joiner.perRound * standing + spawns * (joiner.onDeath + joiner.onArrival));
-      held.linger +=
-        share *
-        (joiner.perRound * calledLinger +
-          joiner.onDeath * diedLinger +
-          joiner.onArrival * spawns * total);
-      byName.set(joiner.mob.name, held);
-    }
-  });
-  const room = MOBS_PER_ROOM - spawns;
-  const count = [...byName.values()].reduce((sum, each) => sum + each.copies, 0);
-  const scale = count > room ? Math.max(0, room) / count : 1;
-  const joined = [...byName.values()].map(({ mob, copies }) => ({ mob, copies: copies * scale }));
-  let rounds: number | null = 0;
-  let damage: number | null = 0;
-  let swingKills = 0;
-  let n = 0;
-  for (const { mob, copies, linger } of byName.values()) {
-    const own = mob.rounds === null ? null : Math.max(LEAST_ROUNDS, mob.rounds);
-    rounds = own === null || rounds === null ? null : rounds + copies * scale * own;
-    damage =
-      mob.perRound === null || damage === null ? null : damage + mob.perRound * linger * scale;
-    if (own !== null && mob.perRound !== null) swingKills += copies * scale * own * mob.perRound;
-    n += copies * scale;
-  }
-  // The joiners' own ramp: while one dies the rest still swing.
-  if (damage !== null && n > 0) damage += (swingKills / n) * (n <= 1 ? n : (n * (n + 1)) / 2);
-  return { joined, rounds, damage };
-}
-
-/**
- * One room, fought: kill its `spawns` in turn (the pack ramps down — while the
- * k-th dies the rest are still swinging), a backstabber's opener credited as
- * `backstabMultiplier` rounds on the first blow — every kill in a room of
- * singles, the first of a pack. Each slot holds a row at its `shares`
- * (`slotShares`). The same arithmetic against an unarmoured character gives
- * the figure the *beneath this level* test reads.
- */
-function roomCycle(
-  stated: number | null,
-  mobs: readonly SpotMob[],
-  shares: readonly number[],
-  character: SpotCharacter,
-  c: HuntingConstants
-): RoomCycle {
-  const spawns = Math.max(1, stated ?? 1);
-  const experience = mixed(
-    mobs.map((mob) => mob.experience),
-    shares
-  );
-  const rounds = mixed(
-    mobs.map((mob) => mob.rounds),
-    shares
-  );
-  const perRound = mixed(
-    mobs.map((mob) => mob.perRound),
-    shares
-  );
-
-  /** The k-th kill of a pack of `pack`, a kill of `kill` rounds: the opener comes on the first. */
-  const killRounds = (kill: number, k: number, pack: number): number =>
-    character.backstab && (k === 0 || pack === 1)
-      ? Math.max(LEAST_ROUNDS, 1 + Math.max(0, kill - c.backstabMultiplier))
-      : Math.max(LEAST_ROUNDS, kill);
-  /*
-   * The room's rounds and the ramp its pack dies down, for a kill of `rounds`
-   * rounds: while the k-th dies the ones after it are still swinging.
-   */
-  const fight = (kill: number): { rounds: number; ramp: number; perKill: number[] } => {
-    const perKill = Array.from({ length: spawns }, (_, k) => killRounds(kill, k, spawns));
-    return {
-      rounds: perKill.reduce((sum, value) => sum + value, 0),
-      ramp: perKill.reduce((sum, value, index) => sum + value * (spawns - index), 0),
-      perKill
-    };
-  };
-  let roundsPerKill: number | null = null;
-  let roomRounds: number | null = null;
-  let damage: number | null = null;
-  // What the spawns draw in (todo 24), at the rounds known, else the shortest kill.
-  const drawn = joinedRoom(mobs, shares, spawns, fight(rounds ?? LEAST_ROUNDS).perKill);
-  const joinedCount = drawn.joined.reduce((sum, each) => sum + each.copies, 0);
-  if (rounds !== null) {
-    const expected = fight(rounds);
-    roundsPerKill = expected.rounds / spawns;
-    roomRounds = drawn.rounds === null ? null : expected.rounds + drawn.rounds;
-    if (perRound !== null && drawn.damage !== null) {
-      damage = perRound * expected.ramp + drawn.damage;
-    }
-  }
-  /*
-   * And the worst the room can spawn, each monster fought for its own rounds:
-   * a lair naming a ghost, a shadowraith and a crimson mist averaged to half
-   * the bar and spawned, one visit in three, a monster that takes it whole.
-   *
-   * Each row leads in turn, filling as many slots as its limit lets be up at
-   * once (`SpotMob.limit`, format 80), and the rows that cost most a kill
-   * fill the rest within their own: three crowned spiders (limit 1) never
-   * stand in the Webbed Lair together, and pricing them so left the lair out
-   * as deadly while Festus hunted it (2026-11-01). The lead is killed first,
-   * as the slot that drew it, while the rest swing.
-   *
-   * A monster whose rounds are unknown is not a monster that costs nothing:
-   * its blows are known, and it swings them for at least the shortest kill
-   * the model prices. So the exact figure waits for every spawn's rounds
-   * while the floor is charged whatever is known — a level-one Mystic on a
-   * stock realm, where the kill arithmetic is not this family's, was offered
-   * a lair of bone warriors at 103 hp a round against a 33 hp bar because
-   * the rounds were unknown and so, the survey concluded, was the danger.
-   * The naked figure runs the other way: it decides *beneath this level*,
-   * which is the reassuring answer, so one spawn unfinished leaves it
-   * unfinished — except a spawn that cannot hit anybody, whose figure is
-   * nought however long it stands there.
-   */
-  type Blows = (mob: SpotMob) => number | null;
-  const allowed = (mob: SpotMob): number => Math.min(spawns, Math.max(0, mob.limit ?? spawns));
-  const rosterOf = (lead: SpotMob, blows: Blows): SpotMob[] => {
-    const roster: SpotMob[] = Array.from({ length: allowed(lead) }, () => lead);
-    const costOf = (mob: SpotMob): number => (blows(mob) ?? 0) * (mob.rounds ?? LEAST_ROUNDS);
-    const rest = mobs
-      .filter((mob) => mob !== lead && blows(mob) !== null)
-      .sort((a, b) => costOf(b) - costOf(a));
-    for (const mob of rest) {
-      for (let n = allowed(mob); n > 0 && roster.length < spawns; n -= 1) roster.push(mob);
-    }
-    return roster;
-  };
-  /** A pack's blows taken while it dies in its order, and what it draws in; null joiners unknown. */
-  const packCost = (
-    roster: readonly SpotMob[],
-    blows: Blows
-  ): { cost: number; its: number | null } => {
-    const perKill = roster.map((mob, k) =>
-      killRounds(mob.rounds ?? LEAST_ROUNDS, k, roster.length)
-    );
-    let standing = roster.reduce((sum, mob) => sum + (blows(mob) ?? 0), 0);
-    let cost = 0;
-    roster.forEach((mob, k) => {
-      cost += perKill[k]! * standing;
-      standing -= blows(mob) ?? 0;
-    });
-    const callers = [...new Set(roster)];
-    const callerShares = callers.map(
-      (mob) => roster.filter((one) => one === mob).length / roster.length
-    );
-    return { cost, its: joinedRoom(callers, callerShares, roster.length, perKill).damage };
-  };
-  let worstDamage: number | null = null;
-  let worstDamageAtLeast: number | null = null;
-  let nakedDamage: number | null = null;
-  let roundsComplete = mobs.every((mob) => mob.rounds !== null);
-  let nakedComplete = true;
-  const blows = (one: SpotMob): number | null => one.perRound;
-  for (const mob of mobs) {
-    // The worst pack draws in what it calls; unknown joiners leave the exact figure open.
-    const { cost, its } = packCost(rosterOf(mob, blows), blows);
-    if (its === null) roundsComplete = false;
-    if (mob.perRound !== null) {
-      worstDamageAtLeast = Math.max(worstDamageAtLeast ?? 0, cost + (its ?? 0));
-      worstDamage = Math.max(worstDamage ?? 0, cost + (its ?? 0));
-    }
-    if (mob.nakedPerRound === null || (mob.rounds === null && mob.nakedPerRound > 0)) {
-      nakedComplete = false;
-    } else {
-      const naked = (one: SpotMob): number | null => one.nakedPerRound;
-      nakedDamage = Math.max(nakedDamage ?? 0, packCost(rosterOf(mob, naked), naked).cost);
-    }
-  }
-  if (!roundsComplete) worstDamage = null;
-  if (!nakedComplete) nakedDamage = null;
-  // Each kill's first round comes at the engagement's wait; the rest a round apart (todo 124).
-  const kills = spawns + joinedCount;
-  const seconds =
-    roomRounds === null
-      ? null
-      : (kills * c.engageMs) / 1000 +
-        Math.max(0, roomRounds - kills) * c.roundSeconds +
-        (kills * c.killOverheadMs) / 1000;
-
-  let poisons = false;
-  let poisonSeconds: number | null = 0;
-  for (const mob of mobs) {
-    for (const affliction of mob.afflictions) {
-      if (affliction.kind !== 'poison') continue;
-      poisons = true;
-      if (poisonSeconds === null || affliction.seconds === null) poisonSeconds = null;
-      else poisonSeconds = Math.max(poisonSeconds, affliction.seconds);
-    }
-  }
-
-  return {
-    spawns,
-    experience: experience === null ? null : experience * spawns,
-    rounds: roomRounds,
-    roundsPerKill,
-    damage,
-    worstDamage,
-    worstDamageAtLeast,
-    nakedDamage,
-    seconds,
-    poisons,
-    poisonSeconds,
-    joined: drawn.joined
-  };
-}
-
-/**
  * Whether a lair is refilled whenever a player walks in: GreaterMUD reads a
  * `Delay` of 0 as at once past (`RegenSlot.cs:53`), and runs the room's regen
  * on every entry (`Player.cs:782`). The one reading of the column's 0, for
@@ -833,468 +235,6 @@ export function lapClock(respawn: number | null, refills: boolean, stops: number
   return refills && stops >= 2 ? 0 : respawn;
 }
 
-/** A spot's input with each refilling room's clock as the lap gives it (`lapClock`). */
-function refilled(input: SpotInput): SpotInput {
-  const stops = input.rooms + input.filler.length;
-  return {
-    ...input,
-    respawnSeconds: lapClock(input.respawnSeconds, input.refillsOnEntry === true, stops),
-    filler: input.filler.map((room) => ({
-      ...room,
-      respawnSeconds: lapClock(room.respawnSeconds, room.refillsOnEntry === true, stops)
-    }))
-  };
-}
-
-/** What one kill of a row pays, in the unit being weighed; null where unknown. */
-type Worth = (mob: SpotMob) => number | null;
-const EXPERIENCE: Worth = (mob) => mob.experience;
-const COPPER: Worth = (mob) => mob.copper;
-
-/**
- * One spot, estimated.
- *
- * The cycle: fight every room of the ring and each filler off it, walk the
- * ring and the detours, recover what the cycle cost past what standing
- * regained — by resting, or by casting the heal where that is quicker or
- * where poison refuses the rest — meditate the mana back, and if all that was
- * quicker than the primary lair's respawn, wait for it. A filler pays only
- * the share of visits that find it up. Nothing here is a prediction; it is
- * the realm's figures and the character's own, folded once, with every
- * unknown named.
- */
-export function estimateSpot(given: SpotInput, c: HuntingConstants): SpotEstimate {
-  const input = refilled(given);
-  const unknown: HuntingUnknown[] = [];
-  const rooms = Math.max(1, input.rooms);
-  const ch = input.character;
-  const stepMs = ch.stepMs ?? c.stepMs;
-
-  // A lair clock of 0 (refilled on the lap) says nothing about a window not yet worked out.
-  const unworked = input.respawnSeconds === 0 ? null : input.respawnSeconds;
-
-  /**
-   * How long a filler's own rows have between two visits: the cycle, or the
-   * filler's clock where that is longer. A room entered one lap in ten is
-   * entered every ten laps, and ten laps is its clock: so a boss standing in
-   * a filler is weighed against the wait the character actually gives it, not
-   * against the ring's faster cycle.
-   */
-  const visitWindow = (filler: { respawn: number }, window: number | null): number | null => {
-    const seen = window ?? unworked;
-    return seen === null ? null : Math.max(seen, filler.respawn);
-  };
-
-  /*
-   * A room fought with its slots shared by how often each row is up over the
-   * window (`slotShares`): the ring's at the cycle, else the room's own clock;
-   * a filler's at its visit window. Re-run on the second pass with the cycle,
-   * as the experience is.
-   */
-  // The slots a lap visits in the ring: every room's, each lap.
-  const ringSlots = rooms * Math.max(1, input.spawns ?? 1);
-  const ringAt = (window: number | null): RoomCycle =>
-    roomCycle(
-      input.spawns,
-      input.mobs,
-      slotShares(input.mobs, window ?? unworked, ringSlots).shares,
-      ch,
-      c
-    );
-  const fillerAt = (room: FillerInput, window: number | null): RoomCycle =>
-    roomCycle(
-      room.spawns,
-      room.mobs,
-      slotShares(
-        room.mobs,
-        visitWindow({ respawn: room.respawnSeconds }, window),
-        Math.max(1, room.spawns ?? 1)
-      ).shares,
-      ch,
-      c
-    );
-  const primary = ringAt(null);
-  const fillers = input.filler.map((room) => ({
-    ...fillerAt(room, null),
-    room,
-    // Kept beside the fold so a filler's rows are weighed by their own clocks
-    // exactly as the ring's are — see `weighed`.
-    mobs: room.mobs,
-    respawn: room.respawnSeconds,
-    detour: Math.max(0, room.detourSteps)
-  }));
-  if (primary.experience === null) unknown.push('experience');
-  if (primary.rounds === null) unknown.push('rounds');
-  if (mean(input.mobs.map((mob) => mob.perRound)) === null) unknown.push('damage');
-  if (input.respawnSeconds === null) unknown.push('respawn');
-  if (ch.hpMax === null) unknown.push('health');
-
-  /*
-   * `damagePerRoom`/`worstDamagePerRoom` and the verdicts drawn off them are
-   * the primary lair's alone and do not move with the cycle: they are what one
-   * room costs to clear. The exclusions and *deadly* read the floor, which is
-   * the worst figure where every spawn's rounds are known and a bound in the
-   * dangerous direction where one is not — the only direction a bound may be
-   * read in when the question is whether to send somebody there.
-   */
-  const hpMax = ch.hpMax;
-  const damagePerRoom = primary.damage;
-  const worstDamagePerRoom = primary.worstDamage;
-  const worstDamageAtLeast = primary.worstDamageAtLeast;
-  const share = (damage: number | null): number | null =>
-    damage === null || hpMax === null || hpMax <= 0 ? null : damage / hpMax;
-  const damageShare = share(damagePerRoom);
-  const worstShare = share(worstDamagePerRoom);
-  const worstShareAtLeast = share(worstDamageAtLeast);
-  const floored = given.fightRun !== true && worstShareAtLeast !== null;
-  const deadly = floored && worstShareAtLeast >= 1;
-  const costly = floored && worstShareAtLeast > c.maxDamageShare;
-  const trivial =
-    primary.nakedDamage !== null &&
-    hpMax !== null &&
-    hpMax > 0 &&
-    primary.nakedDamage < c.trivialShare * (1 - c.trivialLevelMargin) * hpMax;
-
-  /**
-   * The share of laps a filler is found standing: its clock against the
-   * cycle's, and never more than all of them.
-   *
-   * `null` means *no cycle has been worked out yet*, and reads as the
-   * primary's own clock — which the cycle is at least — exactly as `roomExp`
-   * reads it. One sentinel with two meanings made the first pass charge every
-   * filler whole, so the cycle it handed the second pass was too long and the
-   * filler was then credited more laps than that cycle allows.
-   */
-  const shareOf = (filler: { respawn: number }, window: number | null): number => {
-    const seen = window ?? unworked;
-    return seen === null ? 1 : Math.min(1, seen / Math.max(1, filler.respawn));
-  };
-
-  /**
-   * A room's experience, with each row weighted by how often it is up.
-   *
-   * The model's experience is the **mean** over the rows a lair can spawn —
-   * each equally likely — so a row on a clock of its own is worth the share of
-   * visits that finds it back (todo 09): a 1,500-point Gravedigger on an
-   * hour's regeneration pays a sixtieth of that per minute between visits, not
-   * the whole of it. A row the realm gives no clock is on the room's and counts
-   * whole.
-   *
-   * Every room goes through here, the ring's and the fillers' alike. Weighing
-   * only `input.mobs` left the very failure this exists to end alive on the
-   * filler path — and `addFiller` adds candidates by the rate they produce, so
-   * those were the first rooms it reached for. A kill's copper is weighed the
-   * same way (`worth`).
-   */
-  const weighed = (
-    mobs: readonly SpotMob[],
-    spawns: number,
-    slots: number,
-    window: number | null,
-    worth: Worth,
-    joined: readonly JoinedCopies[]
-  ): number | null => {
-    const seen = window ?? unworked;
-    const one = (mob: SpotMob): number | null => {
-      const paid = worth(mob);
-      if (paid === null) return null;
-      if (!onOwnClock(mob) || seen === null) return paid;
-      return paid * Math.min(1, seen / mob.regenSeconds);
-    };
-    // The joiners pay at their expected copies (todo 24); one whose figure is unknown leaves the room's unknown.
-    let drawnIn: number | null = 0;
-    for (const { mob, copies } of joined) {
-      const paid = copies > 0 ? one(mob) : 0;
-      drawnIn = paid === null || drawnIn === null ? null : drawnIn + copies * paid;
-    }
-    // A slot is paid at its rows' shares, and only on the visits that find it taken (`slotShares`).
-    const { shares, filled } = slotShares(mobs, seen, slots);
-    const each = mixed(mobs.map(worth), shares);
-    // However many the lair spawns at once, and those they draw in.
-    return each === null || drawnIn === null ? null : each * filled * spawns + drawnIn;
-  };
-
-  const primaryFor = (cycle: number | null, worth: Worth = EXPERIENCE): number | null => {
-    const ring = cycle === null ? primary : ringAt(cycle);
-    const each = weighed(input.mobs, ring.spawns, ringSlots, cycle, worth, ring.joined);
-    // Over every room of the ring — `roomCycle`'s own arithmetic, re-run with
-    // the weights — and only for the fights won.
-    return each === null ? null : each * rooms * (given.wins ?? 1);
-  };
-
-  /** What the fillers add to one cycle, each paid at the share it is found up. */
-  const fillerFor = (window: number | null, worth: Worth = EXPERIENCE): number =>
-    fillers.reduce((sum, filler) => {
-      const joined = window === null ? filler.joined : fillerAt(filler.room, window).joined;
-      const paid = weighed(
-        filler.mobs,
-        filler.spawns,
-        filler.spawns,
-        visitWindow(filler, window),
-        worth,
-        joined
-      );
-      return paid === null ? sum : sum + paid * shareOf(filler, window);
-    }, 0);
-
-  /** What one pass of the model produced, priced against an assumed cycle. */
-  interface Pass {
-    walkSeconds: number;
-    combatSeconds: number | null;
-    restSeconds: number | null;
-    meditateSeconds: number | null;
-    poisonSeconds: number | null;
-    healSeconds: number;
-    healCasts: number | null;
-    cycleSeconds: number | null;
-    waitSeconds: number | null;
-    expPerCycle: number | null;
-    fillerExpPerCycle: number;
-    expPerHour: number | null;
-    unknown: HuntingUnknown[];
-  }
-
-  /**
-   * One pass of the cycle, priced against an assumed one.
-   *
-   * A filler on a slower clock than the cycle is standing on only some laps,
-   * and the loop a player actually walks turns aside for it only on those:
-   * two rooms on a thirty-second clock and a third on a minute's is
-   * `1,2,3,1,2,1,2,3`, not room 3 every lap and empty on half of them. So a
-   * filler's detour, its fight, its wounds and its mana are every one of them
-   * paid at the **same** share as its experience. Charging the walk and the
-   * fight whole while paying a fifth of the kill priced a lap nobody would
-   * walk, and it is the cost side that was wrong: the experience side has
-   * been taking the share since the model was written.
-   *
-   * The share wants the cycle and the cycle wants the share, so the caller
-   * runs this against the primary's clock — which the cycle is at least — and
-   * then again against the cycle that came out, the way the experience side
-   * has always been re-weighed.
-   */
-  const run = (window: number | null): Pass => {
-    const unknownHere: HuntingUnknown[] = [];
-    const walkSteps =
-      Math.max(0, input.loopSteps) +
-      fillers.reduce((sum, f) => sum + f.detour * shareOf(f, window), 0);
-    const walkSeconds = (walkSteps * stepMs) / 1000;
-    const ring = window === null ? primary : ringAt(window);
-    let combatSeconds: number | null = ring.seconds === null ? null : ring.seconds * rooms;
-    let damagePerCycle: number | null = ring.damage === null ? null : ring.damage * rooms;
-    let roundsPerCycle: number | null = ring.rounds === null ? null : ring.rounds * rooms;
-    for (const each of fillers) {
-      const filler = window === null ? each : { ...each, ...fillerAt(each.room, window) };
-      const taken = shareOf(filler, window);
-      combatSeconds = add(combatSeconds, filler.seconds === null ? null : filler.seconds * taken);
-      damagePerCycle = add(damagePerCycle, filler.damage === null ? null : filler.damage * taken);
-      roundsPerCycle = add(roundsPerCycle, filler.rounds === null ? null : filler.rounds * taken);
-    }
-
-    /*
-     * Recovery. What standing regains — through the fight, the walk and any
-     * poisoned wait — is taken off first; the remainder is paid sitting, at the
-     * resting rate for health and the meditating rate for mana, which exclude
-     * each other and so add. A heal is the other way to pay the health half:
-     * `ceil(need / hpPerCast)` rounds of casting, its mana on the meditating
-     * bill, and no poisoned wait, since casting is not refused where `rest` is.
-     * The quicker recovery is the cycle's.
-     */
-    const passiveHp = (seconds: number): number =>
-      ch.passiveHealthPerTick === null
-        ? 0
-        : (seconds / c.passiveTickSeconds) * ch.passiveHealthPerTick;
-    const passiveMana = (seconds: number): number =>
-      ch.passiveManaPerTick === null ? 0 : (seconds / c.passiveTickSeconds) * ch.passiveManaPerTick;
-    const sit = (
-      hpNeed: number,
-      manaNeed: number,
-      standing: number
-    ): { rest: number | null; meditate: number | null } => {
-      // Whole rest ticks, each with its share of the standing tick, which is always on.
-      const ticks = (need: number, perRestTick: number | null, perStanding: number | null) =>
-        perRestTick === null || perRestTick <= 0
-          ? null
-          : Math.ceil(
-              need / (sittingPerSecond(perRestTick, perStanding ?? 0, c) * c.restTickSeconds)
-            ) * c.restTickSeconds;
-      const hp = Math.max(0, hpNeed - passiveHp(standing));
-      const rest = hp === 0 ? 0 : ticks(hp, ch.restingHealthPerTick, ch.passiveHealthPerTick);
-      const mana = Math.max(0, manaNeed - passiveMana(standing + (rest ?? 0)));
-      const meditate =
-        mana === 0 ? 0 : ticks(mana, ch.meditatingManaPerTick, ch.passiveManaPerTick);
-      return { rest, meditate };
-    };
-
-    const manaPerRound = ch.manaPerRound !== null && ch.manaPerRound > 0 ? ch.manaPerRound : 0;
-    const manaCombat = roundsPerCycle === null ? 0 : manaPerRound * roundsPerCycle;
-    let restSeconds: number | null = null;
-    let meditateSeconds: number | null = null;
-    let healCasts: number | null = null;
-    let healSeconds = 0;
-    let poisonSeconds: number | null = 0;
-    if (damagePerCycle !== null && combatSeconds !== null) {
-      const standing = combatSeconds + walkSeconds;
-      const owed = Math.max(0, damagePerCycle - passiveHp(standing));
-      /*
-       * A poisoning filler is not discounted by its share: it poisons on the
-       * laps it is met, and a wait the character will sometimes stand is not
-       * made shorter by averaging it over the laps it skips the room.
-       */
-      const poisoned = [primary, ...fillers].filter((room) => room.poisons);
-      let wait: number | null = 0;
-      if (owed > 0 && ch.poisonHoldsRest && poisoned.length > 0) {
-        wait = poisoned.some((room) => room.poisonSeconds === null)
-          ? null
-          : Math.max(...poisoned.map((room) => room.poisonSeconds ?? 0));
-      }
-      const byRest = wait === null ? null : sit(damagePerCycle, manaCombat, standing + wait);
-      let chosen: { rest: number | null; meditate: number | null } | null = byRest;
-      poisonSeconds = wait;
-      healCasts = 0;
-      if (ch.heal !== null && ch.heal.hpPerCast > 0 && owed > 0) {
-        const casts = Math.ceil(owed / ch.heal.hpPerCast);
-        const castSeconds = casts * c.roundSeconds;
-        const byHeal = sit(0, manaCombat + casts * ch.heal.manaPerCast, standing + castSeconds);
-        const restTotal =
-          byRest === null || byRest.rest === null || byRest.meditate === null
-            ? null
-            : (wait ?? 0) + byRest.rest + byRest.meditate;
-        const healTotal = byHeal.meditate === null ? null : castSeconds + byHeal.meditate;
-        if (healTotal !== null && (restTotal === null || healTotal < restTotal)) {
-          chosen = { rest: 0, meditate: byHeal.meditate };
-          healCasts = casts;
-          healSeconds = castSeconds;
-          poisonSeconds = 0;
-        }
-      }
-      if (chosen === null) {
-        unknownHere.push('poison');
-        // A wait of unknown length: the rest cannot be timed, and the mana half
-        // still can where nothing else is unknown.
-        meditateSeconds = sit(0, manaCombat, standing).meditate;
-      } else {
-        restSeconds = chosen.rest;
-        meditateSeconds = chosen.meditate;
-        if (restSeconds === null) unknownHere.push('rest');
-      }
-      if (meditateSeconds === null) unknownHere.push('mana');
-    } else if (manaCombat > 0) {
-      meditateSeconds = sit(0, manaCombat, (combatSeconds ?? 0) + walkSeconds).meditate;
-      if (meditateSeconds === null) unknownHere.push('mana');
-    } else {
-      meditateSeconds = 0;
-    }
-
-    /*
-     * A filler pays the share of laps it is found up — the same share its
-     * detour and its fight were charged at above.
-     */
-    const fillerExp = fillerFor(window);
-    const primaryExp = primaryFor(window);
-
-    let cycleSeconds: number | null = null;
-    let waitSeconds: number | null = null;
-    let expPerHour: number | null = null;
-    let expPerCycle: number | null = primaryExp === null ? null : primaryExp + fillerExp;
-    if (
-      combatSeconds !== null &&
-      restSeconds !== null &&
-      meditateSeconds !== null &&
-      poisonSeconds !== null &&
-      input.respawnSeconds !== null &&
-      primaryExp !== null &&
-      !deadly
-    ) {
-      const active =
-        combatSeconds + walkSeconds + poisonSeconds + restSeconds + healSeconds + meditateSeconds;
-      cycleSeconds = Math.max(active, input.respawnSeconds);
-      waitSeconds = cycleSeconds - active;
-      expPerCycle = primaryExp + fillerExp;
-      expPerHour = cycleSeconds > 0 ? (expPerCycle * 3600) / cycleSeconds : null;
-    }
-    return {
-      walkSeconds,
-      combatSeconds,
-      restSeconds,
-      meditateSeconds,
-      poisonSeconds,
-      healSeconds,
-      healCasts,
-      cycleSeconds,
-      waitSeconds,
-      expPerCycle,
-      fillerExpPerCycle: fillerExp,
-      expPerHour,
-      unknown: unknownHere
-    };
-  };
-
-  /*
-   * Two passes: the first against the primary's clock, the second against the
-   * cycle the first produced. Both the filler shares and the rows' own clocks
-   * are re-weighed by it, which is what makes the answer the loop's own rather
-   * than the lair's.
-   */
-  const first = run(null);
-  const pass = first.cycleSeconds === null ? first : run(first.cycleSeconds);
-  unknown.push(...pass.unknown);
-
-  /*
-   * The spawn-rate bound: what the lair pays if every kill were free, so the
-   * cycle is the clock itself. `null` is the primary's clock throughout —
-   * `shareOf` and `weighed` both read it that way — so a filler is credited
-   * the laps that clock allows and no more. Credited whole, the bound came out
-   * above the rate its own estimate called reachable, which is not a bound.
-   */
-  const ceilingExp = primaryFor(null);
-  const ceilingFiller = fillerFor(null);
-  const ceilingPerHour =
-    ceilingExp === null || input.respawnSeconds === null || input.respawnSeconds <= 0
-      ? null
-      : ((ceilingExp + ceilingFiller) * 3600) / input.respawnSeconds;
-
-  /*
-   * The copper the same cycle's kills carry: the ring's and the fillers' rows
-   * weighed by the window the exp was, a filler at the share it is found up.
-   */
-  const primaryCopper = primaryFor(first.cycleSeconds, COPPER);
-  const copperPerCycle =
-    primaryCopper === null ? null : primaryCopper + fillerFor(first.cycleSeconds, COPPER);
-  const copperPerHour =
-    copperPerCycle === null || pass.cycleSeconds === null || pass.cycleSeconds <= 0
-      ? null
-      : (copperPerCycle * 3600) / pass.cycleSeconds;
-
-  return {
-    expPerHour: pass.expPerHour,
-    ceilingPerHour,
-    expPerCycle: pass.expPerCycle,
-    fillerExpPerCycle: pass.fillerExpPerCycle,
-    copperPerCycle,
-    copperPerHour,
-    cycleSeconds: pass.cycleSeconds,
-    combatSeconds: pass.combatSeconds,
-    restSeconds: pass.restSeconds,
-    walkSeconds: pass.walkSeconds,
-    stepMs,
-    waitSeconds: pass.waitSeconds,
-    damagePerRoom,
-    worstDamagePerRoom,
-    worstDamageAtLeast,
-    meditateSeconds: pass.meditateSeconds,
-    healCasts: pass.healCasts,
-    poisonSeconds: pass.poisonSeconds,
-    damageShare,
-    worstShare,
-    worstShareAtLeast,
-    roundsPerKill: primary.roundsPerKill,
-    deadly,
-    costly,
-    trivial,
-    unknown
-  };
-}
-
 /** One room a suggested loop visits. */
 export interface HuntingRoom {
   id: RoomId;
@@ -1303,21 +243,11 @@ export interface HuntingRoom {
   name: string;
   /** Fewest steps from where the character stands. */
   steps: number;
-  /** A filler's own monsters, as the realm names them; absent on the lair's own rooms. */
-  mobs?: string[];
-  /** A filler's steps off the ring and back; absent on the lair's own rooms. */
-  detour?: number;
   /**
-   * Seconds until this room makes monsters again, where the realm states one.
-   *
-   * Carried on the room so `huntLoop` can put it on the stop it builds: the
-   * runner walks a stop only when its clock has come round (`LoopStop.every`,
-   * todo 15), which is what makes the lap earn the rate this survey priced —
-   * a filler on a slower clock is priced as entered only on the laps it is
-   * standing, and without this the lap walked its detour on every one.
-   *
-   * Absent where nothing states it. A stop with no clock is always due, so a
-   * lair the realm says nothing about is walked exactly as it was.
+   * Seconds until this room makes monsters again, where the realm's data or
+   * a timed refill says. `huntLoop` puts it on the stop it builds, and the
+   * lap walks a stop only when its clock has come round (`LoopStop.every`).
+   * A stop with no clock is always due.
    */
   respawnSeconds?: number;
 }
@@ -1369,84 +299,9 @@ export function orderRing(
 }
 
 /**
- * How many of a lair's rooms the loop should visit.
- *
- * The rate climbs with every room until the cycle is at least the clock —
- * the wait is what the added room fills — and past it is flat but for the
- * rounding of rest ticks, since every room then brings its own fight, its
- * own rest and its own walk. So the answer is not the best rate, which the
- * rounding hands to whichever size happens to waste the least of a tick,
- * but the **fewest rooms** within `sizeTolerance` of it: the todo's *just
- * enough to meet the timing requirements*. The estimate is closed-form and
- * cheap, so every size is priced outright. Where no size yields a rate, the
- * most rooms, as the honest bound.
- */
-export function sizeLoop(
-  size: (rooms: number) => SpotInput,
-  max: number,
-  c: HuntingConstants
-): { rooms: number; estimate: SpotEstimate } {
-  const sizes: Array<{ rooms: number; estimate: SpotEstimate }> = [];
-  for (let k = 1; k <= Math.max(1, max); k += 1)
-    sizes.push({ rooms: k, estimate: estimateSpot(size(k), c) });
-  let best: number | null = null;
-  for (const { estimate } of sizes) {
-    const rate = estimate.expPerHour;
-    if (rate !== null && (best === null || rate > best)) best = rate;
-  }
-  if (best === null) return sizes[sizes.length - 1]!;
-  const floor = best * (1 - Math.max(0, Math.min(1, c.sizeTolerance)));
-  return sizes.find(
-    ({ estimate }) => estimate.expPerHour !== null && estimate.expPerHour >= floor
-  )!;
-}
-
-/**
- * Filler lairs, added one at a time while each raises the rate.
- *
- * The primary's clock leaves the cycle waiting; a lair beside the ring can
- * be fought in that wait for nothing but its walk. Candidates come nearest
- * first, each is priced in place, and the first that lowers the rate ends
- * the adding — beyond the wait every filler is walked at the primary's
- * expense. Never past `maxRooms` rooms in all, and never on a spot whose
- * rate is unknown, since there is nothing to improve.
- *
- * Under a cash floor (`automation.hunting.cashPerHour`, todo 64) a lair that
- * raises the copper is taken too while the loop pays less than the floor, past
- * the wait and at the exp's expense: that is what the floor asks for.
- */
-export function addFiller(
-  input: SpotInput,
-  candidates: readonly FillerInput[],
-  maxRooms: number,
-  c: HuntingConstants,
-  cashPerHour = 0
-): { input: SpotInput; estimate: SpotEstimate; taken: number[] } {
-  let current = input;
-  let estimate = estimateSpot(current, c);
-  const taken: number[] = [];
-  if (estimate.expPerHour === null) return { input: current, estimate, taken };
-  for (const [index, candidate] of candidates.entries()) {
-    if (current.rooms + current.filler.length >= maxRooms) break;
-    const short = shortOfCash(estimate.copperPerHour, cashPerHour);
-    if ((estimate.waitSeconds ?? 0) <= 0 && !short) break;
-    const next: SpotInput = { ...current, filler: [...current.filler, candidate] };
-    const priced = estimateSpot(next, c);
-    if (priced.expPerHour === null) continue;
-    const moreExp = priced.expPerHour > estimate.expPerHour!;
-    const moreCash = short && (priced.copperPerHour ?? 0) > (estimate.copperPerHour ?? 0);
-    if (!moreExp && !moreCash) continue;
-    current = next;
-    estimate = priced;
-    taken.push(index);
-  }
-  return { input: current, estimate, taken };
-}
-
-/**
  * What makes a room a hunting ground: a lair the world database states, a
- * placed monster (`Rooms.NPC`), or refills timed on the wire in a room the
- * database gives neither (`spawns.ts`).
+ * room's own monster (`Rooms.NPC`), or refills timed on the wire in a room
+ * the database gives neither (`spawns.ts`).
  */
 export type HuntVia = 'lair' | 'resident' | 'seen';
 
@@ -1458,44 +313,42 @@ export interface SurveyAsk {
   /** The spots the level ready would shut once trained, marked `closesWithTraining`. */
   gated?: boolean;
   /**
-   * Which `maxSpots` of the ranked guesses are measured: 0, the default, the
-   * best; 1 the next, and so on. The rest come back in `unmeasured`.
+   * False leaves `HuntingAdvice.gated` empty. Listing the grounds behind a
+   * level gate costs a whole-realm sweep for each level tried, so a reader
+   * that only walks to a spot asks without them.
+   */
+  gatedGrounds?: boolean;
+  /**
+   * Which `maxSpots` of the ranked spots are handed back to walk, each
+   * place's ring ordered: 0, the default, the best; 1 the next, and so on.
+   * The rest come back in `unmeasured`.
    */
   page?: number;
   /**
-   * Spots measured on the first page wherever their guess ranks: the ones an
+   * Spots handed back on the first page wherever they rank: the ones an
    * extension has been paid by. Every spot measured at this level is already.
    */
   measure?: readonly string[];
 }
 
-/** One suggestion: a lair, the rooms that hold it, and what it is worth. */
+/** One suggestion: a lair place or a shelf loop, the rooms it is fought in, and what it is worth. */
 export interface HuntingSpot {
-  /** The lair's signature, stable across asks. */
+  /** The Hunting grounds card's key for it (`huntSpots.ts`), stable across asks. */
   key: string;
-  via: HuntVia;
-  /** The monsters, as the realm names them. */
+  /** What kind of ground: a lair place, a one-room ground, or a loop off the shelf. */
+  via: HuntVia | 'loop';
+  /** The monsters with a real share of its spawns, the commonest first. */
   mobs: SpotMob[];
-  /**
-   * Where the clock came from: the room's `Delay`, a placed monster's
-   * `RegenTime`, its refills timed on the wire (`timed`), or, for a lair not
-   * yet timed, the realm's usual timed lair clock (`usual`). See `spawns.ts`.
-   */
-  clock: 'delay' | 'regenTime' | 'timed' | 'usual' | null;
-  /** A placed monster on its own clock — a boss, whose kill is not repeatable within it. */
-  boss: boolean;
+  /** Seconds a cleared room takes to refill, at the realm's speed; null for a loop, whose stops are its own. */
   respawnSeconds: number | null;
-  spawns: number | null;
-  /** The lair's own rooms the loop visits, in walking order. */
+  /** The rooms it is fought in, in walking order: a place's ring, or the lair rooms a loop's lap passes. */
   rooms: HuntingRoom[];
-  /** Lairs beside the ring, fought while the clock runs. */
-  filler: HuntingRoom[];
-  /** Every stop in walking order — the ring with each filler after the room it hangs off. */
+  /** Every stop in walking order, the first being where a hunt starts. */
   walk: HuntingRoom[];
-  /** How many rooms in the realm hold this lair, the loop's or not. */
+  /** How many of its rooms the character can walk to. */
   roomCount: number;
-  /** Steps round the ring and along every detour, as measured. */
-  loopSteps: number;
+  /** A shelf loop, run as it is filed; absent for a place, whose loop is built from `walk` (`huntLoop`). */
+  loop?: Loop;
   /**
    * With a level ready to train, training it shuts the way back here (a lair
    * behind an exit for levels up to the current one, such as `Level: 0 to
@@ -1525,52 +378,33 @@ export interface GatedGround {
   level: number;
 }
 
-/** What the model assumed, so the reader can weigh the answer. */
+/** What the survey was priced on besides the simulator's own figures. */
 export interface HuntingAssumptions {
   family: RealmFamily | null;
-  hpMax: number | null;
-  restingHealthPerTick: number | null;
-  /**
-   * Health regained per standing tick (`DoHPTick`, every
-   * `constants.passiveTickSeconds`, resting, fighting or walking), a floor
-   * until `stat all` states it; null where the sheet does not state it and the
-   * family's arithmetic cannot give it. A tick that comes at full health adds
-   * nothing.
-   */
-  passiveHealthPerTick: number | null;
-  backstab: boolean;
-  stepMs: number;
-  heal: HealingCast | null;
-  poisonHoldsRest: boolean;
-  /**
-   * This character's own damage a round, off its fight record, where the
-   * realm's arithmetic could not price a kill — null where it could, or where
-   * the record is too thin (`tuning.hunting.measuredFightsMin`).
-   */
-  measured: MeasuredOutput | null;
-  /** The party priced fighting beside the character (todo 152): null with nobody joined; `fighters` 0 where no member's health is known. */
+  /** The realm's speed the simulator's hour was laid over (`RealmSpeed`). */
+  constants: Pick<HuntingConstants, 'speed'>;
+  /** The party as rated, null alone. */
   party: HuntingParty | null;
-  constants: HuntingConstants;
 }
 
 /**
- * The party as the survey priced it (`partyFight.ts`): the members in the
- * fight and what they deal a round together; and what was left out, said on the card:
- * joined members out of the fight (no client said their health) and members
- * in it with no measured damage, counted as dealing nothing.
+ * The party beside the character as the survey rated it: the members rated
+ * from a saved character of their name, and the members with none, who deal
+ * nothing in the figure and still take their share of the exp.
  */
 export interface HuntingParty {
-  fighters: number;
-  leftOut: number;
-  unmeasured: number;
-  damage: number;
+  rated: string[];
+  unrated: string[];
 }
 
 /** What the survey left out before ranking, counted by reason. */
 export interface HuntExclusions {
+  /** The simulator's `too dangerous`. */
   dangerous: number;
   beneath: number;
+  /** The simulator's `deadly`. */
   unsurvivable: number;
+  /** 1 while the rating is still being worked out (`HuntingAdvice.pending`), else 0. */
   unsimulated: number;
   evil: number;
   /**
@@ -1600,25 +434,22 @@ export interface HuntingAdvice {
   radius: number | null;
   /** How many rooms it reached. */
   swept: number;
-  /** The best `maxSpots`, measured: what automatic hunting chooses among. */
+  /** The best `maxSpots`, each place's ring ordered: what automatic hunting chooses among. */
   spots: HuntingSpot[];
   /**
-   * Every other lair it reached and did not leave out, on the first estimate:
-   * the loop is the nearest rooms in distance order, with no filler. Listed so
-   * the answer is the realm; never walked unasked.
+   * Every other spot it reached and did not leave out, a place's rooms
+   * nearest first with no ring ordered. Listed so the answer is the realm;
+   * never walked unasked.
    */
   unmeasured: HuntingSpot[];
   /**
    * Grounds behind a level gate, the best paying first (`GatedGround`), at
-   * most `maxSpots`: what a level opens.
+   * most `maxSpots`: what a level opens. Produced for extensions
+   * (`ExtensionSessionHost.huntingGrounds`): nothing in the client reads it, and
+   * each of its own asks leaves it empty (`SurveyAsk.gatedGrounds: false`).
    */
   gated: GatedGround[];
-  /**
-   * What was left out before the ranking, and why. `unsurvivable` is a lair
-   * whose fight at full health is survived no more often than the safe level
-   * (`OddsBook`, todo 03); `unsimulated` one whose fight has not been run yet;
-   * `evil` one where every monster costs evil points to attack.
-   */
+  /** What was left out before the ranking, and why. */
   excluded: HuntExclusions;
   assumptions: HuntingAssumptions;
   /** The cash floor the spots were ranked against (`automation.hunting.cashPerHour`, `cashFloor`). */
@@ -1627,6 +458,8 @@ export interface HuntingAdvice {
   pace: number | null;
   /** How the estimates priced a kill; null on a refusal. See `KillPay`. */
   pay: KillPay | null;
+  /** The simulator has not rated the character yet: no spots, no refusal, asked again shortly. */
+  pending: boolean;
   /** Why there is no answer, said out loud. */
   refusal: string | null;
 }
@@ -1645,72 +478,28 @@ export interface KillPay {
 }
 
 /**
- * Whether a spot sits in the nearest-first tier: no rate, not deadly, and the
- * fight itself unpriced — the rounds, or the blows, unknown for every spawn.
- * The card's head counts the rows this is true of, so it is the tier and not
- * a part of it: a lair with one spawn priced and one not has a rate and a
- * floor, and is ranked on the rate.
- */
-export function fightUnpriced(
-  estimate: Pick<SpotEstimate, 'expPerHour' | 'deadly' | 'unknown'>
-): boolean {
-  return (
-    estimate.expPerHour === null &&
-    !estimate.deadly &&
-    (estimate.unknown.includes('rounds') || estimate.unknown.includes('damage'))
-  );
-}
-
-/**
- * The order the reader wants: a known rate first, highest first; then a
- * spot whose rate could not be finished but whose fight was priced, by what
- * one sweep earns and then its ceiling; then a spot whose fight nobody could
- * price, nearest first and never by what it pays; a deadly spot last,
- * whatever it pays. An unknown rate is never a high one.
- *
- * The third tier is the whole card on a realm whose kill arithmetic is not
- * known (`prowess.swing` answers null off the GreaterMUD lineage): ordered by
- * the sweep, the top of a level-one character's list was ten bone warriors
- * at 270,000 a room, because the biggest reward with no cost beside it is
- * the most dangerous room in reach. Nearest is the one fact the character
- * has about every one of them.
+ * The order the reader wants: a known rate first, highest first, then a spot
+ * with no rate, nearest first. An unknown rate is never a high one.
  */
 export function compareSpots(a: HuntingSpot, b: HuntingSpot, floor: CashFloor = NO_FLOOR): number {
-  const rank = (spot: HuntingSpot): number =>
-    spot.estimate.deadly ? 3 : spotRate(spot) !== null ? 0 : fightUnpriced(spot.estimate) ? 2 : 1;
-  const ra = rank(a);
-  const rb = rank(b);
-  if (ra !== rb) return ra - rb;
-  if (ra === 0) {
+  const ra = spotRate(a);
+  const rb = spotRate(b);
+  if ((ra === null) !== (rb === null)) return ra === null ? 1 : -1;
+  if (ra !== null && rb !== null) {
     /*
      * Under a cash floor: a spot paying it first, then those short of it by
      * copper, then the rest by exp. Copper counts only where the exp is within
      * `expAtLeast` of the best (todo 71): a floor nothing paid ranked the realm
      * by copper alone and dropped a cave bear earning 56k an hour.
      */
-    const ta = cashTier(spotRate(a), a.estimate.copperPerHour, floor);
-    const tb = cashTier(spotRate(b), b.estimate.copperPerHour, floor);
+    const ta = cashTier(ra, a.estimate.copperPerHour, floor);
+    const tb = cashTier(rb, b.estimate.copperPerHour, floor);
     if (ta !== tb) return ta - tb;
     if (ta === 1) {
       const cash = (b.estimate.copperPerHour ?? 0) - (a.estimate.copperPerHour ?? 0);
       if (cash !== 0) return cash;
     }
-    const d = (spotRate(b) ?? 0) - (spotRate(a) ?? 0);
-    if (d !== 0) return d;
-  } else if (ra !== 2) {
-    /*
-     * Where no rate could be finished, what one sweep of the lair earns
-     * (`expPerCycle`, over its rooms) is the better bet, then the ceiling as a
-     * tiebreak. A ceiling is a bound, not an estimate: a single 500-point
-     * monster on a one-hour clock is *at most* 500 an hour, and it outranked
-     * eight rooms of sewer monsters three steps away only because their rooms
-     * carry no clock — the lair the same character then earned 5–8k an hour in
-     * (todo 108, 2026-09-13).
-     */
-    const sweep = (b.estimate.expPerCycle ?? -1) - (a.estimate.expPerCycle ?? -1);
-    if (sweep !== 0) return sweep;
-    const ceiling = (b.estimate.ceilingPerHour ?? -1) - (a.estimate.ceilingPerHour ?? -1);
-    if (ceiling !== 0) return ceiling;
+    if (rb !== ra) return rb - ra;
   }
   return (a.rooms[0]?.steps ?? 0) - (b.rooms[0]?.steps ?? 0);
 }
@@ -1817,7 +606,7 @@ export function loopExpected(spot: HuntingSpot): LoopExpected | null {
  * scaled by its own ratio of measured to the model's figure; every other
  * spot's hourly figures are scaled by the pace, the median of measured over
  * estimated at this level, or of those carried ratios while nothing is
- * measured here yet. The model's arithmetic assumes the server's round and
+ * measured here yet. The simulator's arithmetic assumes the server's round and
  * the database's experience; a realm run faster (orohost runs about five
  * times) or paying more per kill measures above it, and the pace carries that
  * to the grounds not yet hunted. Pure.
@@ -1892,7 +681,6 @@ export function withMeasured(
           ...modelled,
           ...(scaledBy === undefined ? {} : { scaledBy }),
           expPerHour: scaled(spot.estimate.expPerHour),
-          ceilingPerHour: scaled(spot.estimate.ceilingPerHour),
           copperPerHour: scaled(spot.estimate.copperPerHour)
         }
       };
@@ -1914,7 +702,7 @@ export function cashFloor(
   let best = 0;
   for (const spot of spots) {
     const exp = spotRate(spot);
-    if (!spot.estimate.deadly && exp !== null && exp > best) best = exp;
+    if (exp !== null && exp > best) best = exp;
   }
   return floorFor(copperPerHour, best, expShare);
 }
@@ -1979,15 +767,7 @@ export function loopNameOf(spot: HuntingSpot, t: UiLookup): string {
 export function huntLoop(spot: HuntingSpot, t: UiLookup): Loop {
   return {
     name: loopNameOf(spot, t),
-    /*
-     * Each stop carries the clock of the room it names (todo 15): the lair's
-     * own for a room of the ring, and the filler's own for one hanging off it.
-     * That is what lets the runner walk a slow filler only on the laps it is
-     * standing — which is how this survey priced it (`addFiller`), and the
-     * difference between the rate the card promises and the rate the lap
-     * earns. A room the realm states no clock for gets none, and a stop with
-     * no clock is always due.
-     */
+    // Each stop carries its room's clock (todo 15), so the lap walks a room only once it has refilled.
     stops: spot.walk.map((room) => huntStop(room, room.respawnSeconds ?? spot.respawnSeconds))
   };
 }

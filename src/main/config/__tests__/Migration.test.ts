@@ -1849,6 +1849,46 @@ describe('owning the status line', () => {
     expect(notesOf(said, 'notices.migration.sharedSpotWorthWent')).toEqual([]);
   });
 
+  it('takes the room cost limit out of every file with its paragraph, and says so once', () => {
+    fs.writeFileSync(
+      home.options,
+      [
+        'automation:',
+        '  hunting:',
+        '    # Mine: move sooner.',
+        '    moveMargin: 0.4',
+        '    # A room whose one visit takes more than this share of the health bar is',
+        '    # left out: its rate is mostly resting.',
+        '    maxDamageShare: 0.5',
+        '    # Kept beneath it.',
+        '    trivialLevelMargin: 0.05',
+        ''
+      ].join('\n'),
+      'utf8'
+    );
+    const festus = home.profile('festus').file;
+    fs.mkdirSync(path.dirname(festus), { recursive: true });
+    fs.writeFileSync(festus, 'name: Festus\nautomation:\n  hunting:\n    maxDamageShare: 0.3\n');
+    fs.writeFileSync(home.internal, 'tuning:\n  hunting:\n    maxDamageShare: 0.6\n');
+    migrate();
+    const options = fs.readFileSync(home.options, 'utf8');
+    expect(options).not.toContain('maxDamageShare');
+    expect(options).not.toContain('mostly resting');
+    expect(options).toContain('# Mine: move sooner.');
+    expect(options).toContain('# Kept beneath it.');
+    const hunting = (parse(options) as { automation: { hunting: Record<string, unknown> } })
+      .automation.hunting;
+    expect(hunting).toMatchObject({ moveMargin: 0.4, trivialLevelMargin: 0.05 });
+    // The character stated nothing else, so its emptied block goes too.
+    expect(fs.readFileSync(festus, 'utf8')).not.toContain('maxDamageShare');
+    expect(fs.readFileSync(home.internal, 'utf8')).not.toContain('maxDamageShare');
+    expect(notesOf(said, 'notices.migration.roomCostLimitWent')).toHaveLength(2);
+    said = [];
+    migrate();
+    expect(notesOf(said, 'notices.migration.roomCostLimitWent')).toEqual([]);
+    expect(fs.readFileSync(home.options, 'utf8')).not.toContain('maxDamageShare');
+  });
+
   it('leaves a file that already answered it alone, twice over', () => {
     fs.writeFileSync(home.options, 'automation:\n  statline:\n    control: true\n', 'utf8');
     migrate();
@@ -5318,9 +5358,8 @@ describe('the tuning keys 2026-09-03 added and retired', () => {
     expect(file['remotes']?.['healAskAgainMs']).toBe(
       DEFAULT_INTERNAL.tuning.remotes.healAskAgainMs
     );
-    expect(file['hunting']?.['measuredFightsMin']).toBe(
-      DEFAULT_INTERNAL.tuning.hunting.measuredFightsMin
-    );
+    // Written by an earlier build and retired with the survey's own model (2026-11-28).
+    expect(file['hunting']?.['measuredFightsMin']).toBeUndefined();
     expect(file['view']?.['questRunLingerMs']).toBe(DEFAULT_INTERNAL.tuning.view.questRunLingerMs);
     expect(file['world']?.['hazardSupplyCount']).toBe(
       DEFAULT_INTERNAL.tuning.world.hazardSupplyCount
@@ -5946,7 +5985,15 @@ describe('the hunting survey’s reach', () => {
   it('writes the survey’s new keys in beside the ones the file states', () => {
     migrate();
     expect(block('hunting')['trivialShare']).toBe(DEFAULT_INTERNAL.tuning.hunting.trivialShare);
-    expect(block('hunting')['fillerRadius']).toBe(DEFAULT_INTERNAL.tuning.hunting.fillerRadius);
+    expect(block('hunting')['fillerRadius']).toBeUndefined();
+    expect(block('hunting')['stepMs']).toBe(1250);
+  });
+
+  it('takes out the gap a fight record no longer times', () => {
+    fs.writeFileSync(home.internal, `${withReach}    killGapMostMs: 8000\n`, 'utf8');
+    expect(block('hunting')['killGapMostMs']).toBe(8000);
+    migrate();
+    expect(block('hunting')['killGapMostMs']).toBeUndefined();
     expect(block('hunting')['stepMs']).toBe(1250);
   });
 
@@ -8524,11 +8571,10 @@ describe('the hunting, outgrown, supplies and other figures become settings (tod
       'moveMargin',
       'cashExpShare',
       'betterSpotRadius',
-      'maxDamageShare',
       'trivialLevelMargin'
     ]);
     expect(hunting!['moveMargin']).toBe(0.4);
-    expect(hunting!['maxDamageShare']).toBe(DEFAULT_CONFIG.automation.hunting.maxDamageShare);
+    expect(hunting!['betterSpotRadius']).toBe(DEFAULT_CONFIG.automation.hunting.betterSpotRadius);
     expect(after(outgrown!, 'ganghouseRoom', 4)).toEqual([
       'keepRare',
       'stashFromCopper',

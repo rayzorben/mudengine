@@ -37,7 +37,7 @@ export interface HuntView {
   /** Each gear set as priced, one for one with `rated.sets`. */
   readonly sets: readonly (PricedSet | null)[];
   readonly reach: HuntReach;
-  /** The kind listed: lairs while the data holds no loop, whatever the card was left on. */
+  /** The kind listed: lairs in place of loops while the data holds no loop. */
   readonly kind: HuntKind;
   /** Null until the open gear set is priced; while it is priced again, the rows it had before. */
   readonly list: SpotList | null;
@@ -90,10 +90,11 @@ export class HuntViews {
     const sheets = this.sheets(data, rated);
     const sheet = sheets[rated.active] ?? null;
     const sets = this.sets(sheets, state.priced);
-    const reach = this.reach(state.realm?.unreached ?? null);
+    const reach = this.reach(state.realm?.unreached ?? null, state.realm?.loopsShut ?? null);
     const priced = data !== null && sheet !== null && sets[rated.active] != null;
     const { saved } = state;
-    const kind: HuntKind = data !== null && data.loops.length === 0 ? 'lairs' : saved.kind;
+    const kind: HuntKind =
+      saved.kind === 'loops' && data !== null && data.loops.length === 0 ? 'lairs' : saved.kind;
     const list =
       data !== null && sheet !== null && priced
         ? this.list(
