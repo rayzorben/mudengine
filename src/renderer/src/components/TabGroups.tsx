@@ -53,7 +53,12 @@ export default function TabGroups({
         key={`group-${group.members[0]?.id}`}
         style={{ '--group-hue': `var(--rail-group-${group.hue})` } as CSSProperties}
       >
-        <div aria-hidden="true" className="tab-group-head">
+        <div
+          aria-hidden="true"
+          className="tab-group-head"
+          // The count again, for the capsule the column draws while the rail is closed.
+          data-count={group.members.length}
+        >
           <span className="tab-group-name">{group.server}</span>
           <span className="tab-group-count">{group.members.length}</span>
         </div>

@@ -10251,6 +10251,51 @@ const agree = (rows, pick) => Math.max(...rows.map(pick)) - Math.min(...rows.map
       'each circle centred on its tab, and every tab one height, so they step evenly',
       JSON.stringify(closed.tabs)
     );
+    /*
+     * A BBS group (`.tab-group`): the box the open rail draws would be cut in
+     * half by the clip, so the column draws a capsule on the circles instead.
+     * It changes in step with the clip's close, which waits
+     * `--delay-tabs-hide`, so this waits for it before reading the drawing.
+     * A pseudo-element has no rect: the capsule's box is the group's rect
+     * plus its computed `left` (its centre, `translate: -50%`) and `width`.
+     */
+    // A `color-mix` at 0% computes as `color(srgb 0 0 0 / 0)`, not `rgba(...)`.
+    const unseen = (colour) => /^rgba\(.*,\s*0\)$|\/\s*0\)$/.test(colour);
+    const groupDrawing = () =>
+      evaluate(`JSON.stringify((() => {
+        const group = document.querySelector('.tab-rail .tab-group');
+        if (!group) return null;
+        const own = getComputedStyle(group);
+        const capsule = getComputedStyle(group, '::before');
+        const box = group.getBoundingClientRect();
+        const scroller = group.closest('.tabs').getBoundingClientRect();
+        const circle = group.querySelector('.tab > .char-badge').getBoundingClientRect();
+        const mid = box.left + Number.parseFloat(capsule.left);
+        const width = Number.parseFloat(capsule.width);
+        return {
+          open: getComputedStyle(group.closest('.tab-rail')).getPropertyValue('--rail-open').trim(),
+          background: own.backgroundColor,
+          capsule: Number(capsule.opacity),
+          left: mid - width / 2,
+          right: mid + width / 2,
+          mid,
+          circle: circle.left + circle.width / 2,
+          scroller: { left: scroller.left, right: scroller.right }
+        };
+      })())`).then((text) => JSON.parse(String(text)));
+    const capsule = await readUntil(groupDrawing, (now) => now !== null && now.open === '0');
+    check(
+      capsule !== null &&
+        capsule.open === '0' &&
+        capsule.capsule === 1 &&
+        unseen(capsule.background) &&
+        capsule.left >= capsule.scroller.left - 0.5 &&
+        capsule.right <= tucked.console.left + 0.5 &&
+        capsule.right - capsule.left > closed.tabs[0].circle.width &&
+        Math.abs(capsule.mid - capsule.circle) <= 1,
+      'and a BBS group is a capsule on the circles, inside the column, with no box behind it',
+      JSON.stringify(capsule)
+    );
     await capture('smoke-tabs-hidden.png', 'the tab rail hidden down to its column of circles');
     const middle = Math.round(
       Number(
@@ -10279,6 +10324,12 @@ const agree = (rows, pick) => Math.max(...rows.map(pick)) - Math.min(...rows.map
       ),
       'and each circle stays where it was, level with its own tab',
       JSON.stringify({ closed: closed.tabs, opened: opened.tabs })
+    );
+    const boxed = await readUntil(groupDrawing, (now) => now !== null && now.open === '1');
+    check(
+      boxed !== null && boxed.open === '1' && boxed.capsule === 0 && !unseen(boxed.background),
+      'and opened, the BBS group is its box again, with no capsule',
+      JSON.stringify(boxed)
     );
     check(
       over.console.left === tucked.console.left && over.console.width === tucked.console.width,

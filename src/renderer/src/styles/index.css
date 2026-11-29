@@ -129,6 +129,17 @@ option {
   initial-value: 0px;
 }
 
+/*
+ * Whether the auto-hidden tab rail is open (1) or closed to its column (0).
+ * Registered as a number so it transitions with the clip, and the BBS groups
+ * (`.tab-group`) redraw as the rail widens, in step with the clip.
+ */
+@property --rail-open {
+  syntax: '<number>';
+  inherits: true;
+  initial-value: 1;
+}
+
 .workspace {
   display: grid;
   /* The float layer is positioned against this box, and the fractions a
@@ -8403,8 +8414,14 @@ button.gear-fold:hover:not(:disabled) {
   box-shadow: var(--glass-shadow), var(--glass-rim);
   /* From the rail's content edge to a circle, so the circle is centred in the column. */
   --column-inset: calc((var(--tab-column-w) - var(--badge-d) - var(--gap)) / 2);
+  /* From a tab's near edge to its circle's centre: where a BBS group's capsule is centred. */
+  --column-mid: calc(var(--column-inset) + var(--badge-d) / 2);
   clip-path: inset(0 calc(100% - var(--tab-column-w)) 0 0 round var(--r-card));
-  transition: clip-path var(--dur-surface) var(--ease-inout) var(--delay-tabs-hide);
+  transition:
+    clip-path var(--dur-surface) var(--ease-inout) var(--delay-tabs-hide),
+    --rail-open var(--dur-surface) var(--ease-inout) var(--delay-tabs-hide);
+  /* Closed to the column: a BBS group is drawn as the column's capsule (`.tab-group`). */
+  --rail-open: 0;
 }
 
 .workspace[data-tabs-hide] > .tab-rail[data-side='right'] {
@@ -8416,7 +8433,10 @@ button.gear-fold:hover:not(:disabled) {
 .workspace[data-tabs-hide]
   > .tab-rail:is(:hover, :focus-within, [data-held], :has([aria-expanded='true'])) {
   clip-path: inset(0 round var(--r-card));
-  transition: clip-path var(--dur-surface) var(--ease-out) var(--delay-tabs-show);
+  transition:
+    clip-path var(--dur-surface) var(--ease-out) var(--delay-tabs-show),
+    --rail-open var(--dur-surface) var(--ease-out) var(--delay-tabs-show);
+  --rail-open: 1;
 }
 
 /* A card dragged to the edge is going to a strip or a float, not to the tabs. */
@@ -8618,15 +8638,69 @@ button.gear-fold:hover:not(:disabled) {
  * colour under a band that names the BBS, so the rows inside drop the name.
  * The rim is an inset shadow rather than a border, so the circles stay on
  * the hidden column's line.
+ *
+ * Closed to the column (`--rail-open: 0`), the clip cut that box in half
+ * (user, 2026-11-28): the box and the band fade out, and a capsule as
+ * wide as the circles' track, rounded like the box, carries the wash, the rim and the
+ * count instead. Nothing moves between the two, so the circles hold still
+ * as the rail opens. The capsule is centred on the circles (`--column-mid`)
+ * and no wider than twice that, or the scroller's `overflow-x` shears its
+ * near edge off. The count is the band's own `::after`, since the band is
+ * hidden from screen readers.
  */
 .tab-rail .tab-group {
+  --open: var(--rail-open);
+  position: relative;
+  isolation: isolate;
   display: flex;
   flex: 0 0 auto;
   flex-direction: column;
   gap: 4px;
   border-radius: var(--r-control);
-  background: color-mix(in srgb, var(--group-hue) var(--tone-wash), transparent);
+  background: color-mix(
+    in srgb,
+    var(--group-hue) calc(var(--tone-wash) * var(--open)),
+    transparent
+  );
+  box-shadow: inset 0 0 0 1px
+    color-mix(in srgb, var(--group-hue) calc(var(--tone-strong) * var(--open)), transparent);
+}
+
+.tab-rail .tab-group::before,
+.tab-rail .tab-group-head::after {
+  position: absolute;
+  left: var(--column-mid);
+  translate: -50% 0;
+  opacity: calc(1 - var(--open));
+  pointer-events: none;
+}
+
+.tab-rail .tab-group::before {
+  content: '';
+  z-index: -1;
+  inset-block: 0;
+  width: calc(2 * var(--column-mid));
+  border-radius: var(--r-control);
+  background: color-mix(in srgb, var(--group-hue) var(--tone-weak), transparent);
   box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--group-hue) var(--tone-strong), transparent);
+}
+
+.tab-rail .tab-group-head::after {
+  content: attr(data-count);
+  top: 3px;
+  padding: 0 6px;
+  border-radius: var(--r-pill);
+  background: color-mix(in srgb, var(--group-hue) var(--tone), transparent);
+  color: var(--group-hue);
+  font-size: var(--font-micro);
+  line-height: 1.4;
+}
+
+.tab-rail[data-side='right'] .tab-group::before,
+.tab-rail[data-side='right'] .tab-group-head::after {
+  left: auto;
+  right: var(--column-mid);
+  translate: 50% 0;
 }
 
 .tab-rail .tab-group-head {
@@ -8635,11 +8709,20 @@ button.gear-fold:hover:not(:disabled) {
   gap: 6px;
   padding: 3px 10px 3px 18px;
   border-radius: var(--r-control) var(--r-control) 0 0;
-  background: color-mix(in srgb, var(--group-hue) var(--tone-weak), transparent);
+  background: color-mix(
+    in srgb,
+    var(--group-hue) calc(var(--tone-weak) * var(--open)),
+    transparent
+  );
   color: var(--group-hue);
   font-size: var(--font-micro);
   letter-spacing: 0.04em;
   text-transform: uppercase;
+}
+
+.tab-rail .tab-group-head > *,
+.tab-rail .tab-group-head::before {
+  opacity: var(--open);
 }
 
 .tab-rail .tab-group-head::before {
