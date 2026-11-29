@@ -154,7 +154,6 @@ import {
   type WalkStart
 } from '../shared/movement';
 import { areaLimits, type AreaSearchPreview } from '../shared/areaSearch';
-import type { MobFindPreview } from '../shared/mobFind';
 import { asCashRunAsk, type CashRunToken } from '../shared/cashRun';
 import type { FightSummary } from '../shared/fights';
 import { pageMapsOf, pieceOf, type LairLevel } from './world/localMap';
@@ -186,6 +185,7 @@ import { listHome } from './app/browse';
 import { handleCharacterTransfer } from './app/transfer';
 import { handleLayoutFiles } from './app/layoutFiles';
 import { handleSelling } from './app/sellHandlers';
+import { handleFinds } from './app/findHandlers';
 import { claimHome, type HomeLock } from './app/homeLock';
 import type { Caller, Host } from './host/Host';
 import {
@@ -251,7 +251,7 @@ import { LapPlanner, planningReach } from './world/LapPlanner';
 import { LoopDraftCache } from './world/loopDraft';
 import { readMegamudPath } from './world/megamudImport';
 import { pagesOf, type RoutePage, type RoutePages, type WalkPages } from '../shared/routeLegs';
-import { errorMessage, str } from '../shared/values';
+import { errorMessage } from '../shared/values';
 import { BUILD, versionWithCommit } from '../shared/build';
 import { fileSlug } from '../shared/files';
 import { configuredSecrets } from '../shared/secrets';
@@ -2564,22 +2564,14 @@ function registerIpc(): void {
       return manager.areaSearch.start(steps, times, manager.character);
     }
   );
-  // Finding a monster (`MobFinder`): the name parsed at the boundary; blank is no name.
-  handle(Invoke.previewMobFind, (_caller, session: SessionId, name: unknown): MobFindPreview => {
-    const manager = host?.get(session)?.manager;
-    if (manager === undefined) return { refused: t('app.session.notConnected') };
-    const asked = str(name, '');
-    return asked === ''
-      ? { refused: t('app.mobFind.invalid') }
-      : manager.hostTrips.find.preview(asked);
-  });
-  handle(Invoke.findMob, (_caller, session: SessionId, name: unknown): string | null => {
-    const manager = host?.get(session)?.manager;
-    if (manager === undefined) return t('app.session.notConnected');
-    const asked = str(name, '');
-    return asked === ''
-      ? t('app.mobFind.invalid')
-      : manager.hostTrips.find.start(asked, manager.character);
+  handleFinds({
+    transport: platform.transport,
+    session: (id) => {
+      const manager = host?.get(id)?.manager;
+      if (manager === undefined) return undefined;
+      const { find, catalog } = manager.hostTrips;
+      return { character: () => manager.character, find, catalog };
+    }
   });
   // A cash run (`CashRun`): the tokens for the dialog, and its ask parsed at the boundary.
   handle(Invoke.cashRunTokens, (_caller, session: SessionId): CashRunToken[] => {

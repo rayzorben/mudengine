@@ -831,6 +831,8 @@ export const Invoke = {
   previewMobFind: 'find:preview',
   /** Walk the monster's lairs until it is seen. Returns why it could not start, or null. */
   findMob: 'find:start',
+  /** Walk every gang house shop and `list` in each (`ShopCatalog.start`). Why not, or null. */
+  listGangShops: 'shops:list-gang',
   /** The tokens the character carries that a cash run can use, for the dialog. */
   cashRunTokens: 'cash:tokens',
   /** Start a cash run (`CashRun.start`). Returns why it could not start, or null. */
@@ -1546,6 +1548,8 @@ export interface IpcApi {
   previewMobFind(session: SessionId, name: string): Promise<MobFindPreview>;
   /** Walk the monster's lairs until it is seen; why not, or null. */
   findMob(session: SessionId, name: string): Promise<string | null>;
+  /** Walk every gang house shop and `list` in each; why not, or null. */
+  listGangShops(session: SessionId): Promise<string | null>;
   /** The tokens the character carries that take it to a town from anywhere. */
   cashRunTokens(session: SessionId): Promise<CashRunToken[]>;
   /** Start a cash run; why not, or null. */

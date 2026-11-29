@@ -25,6 +25,7 @@ function deps(over: Partial<PaletteDeps> = {}): PaletteDeps {
       popIn: vi.fn(async () => null),
       gatherWindows: vi.fn(async () => null),
       startLoop: vi.fn(async () => null),
+      listGangShops: vi.fn(async () => null),
       stopMoving: vi.fn(async () => undefined),
       revealConfig: vi.fn(async () => OPENED),
       revealProfiles: vi.fn(async () => OPENED),
@@ -226,6 +227,16 @@ describe('the palette commands', () => {
     find('loop:north', { api, say, loops: [{ name: 'north', stops: 4 }] }).run();
     expect(startLoop).toHaveBeenCalledWith(HERO, 'north');
     await vi.waitFor(() => expect(say).toHaveBeenCalledWith(HERO, 'nothing to loop'));
+  });
+
+  it('lists every ganghouse shop for the shown character and says a refusal in its console', async () => {
+    const say = vi.fn();
+    const listGangShops = vi.fn(async () => 'the character is fighting');
+    const api = { ...deps().api, listGangShops } as PaletteDeps['api'];
+    find('shops:list-gang', { api, say }).run();
+    expect(listGangShops).toHaveBeenCalledWith(HERO);
+    await vi.waitFor(() => expect(say).toHaveBeenCalledWith(HERO, 'the character is fighting'));
+    expect(ids({ session: NO_SESSION })).not.toContain('shops:list-gang');
   });
 
   it('saves a bug report for the shown character and says where, or why not, in its console', async () => {

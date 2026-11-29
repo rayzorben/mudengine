@@ -12,6 +12,7 @@
  * lairs until it is seen*.
  */
 import type { SessionModule } from './Module';
+import { RoomRound, type RoundLegs } from './RoomRound';
 import { tripEndedBy, tripHeld, tripRefusal, type TripEnd, type TripRefusal } from './tripGuards';
 import { t } from '../app/i18n';
 import { tuning } from '../app/tuning';
@@ -19,15 +20,9 @@ import type { SafetyDecision } from '../../shared/automation';
 import type { CharacterState } from '../../shared/character';
 import type { NoticeSink } from '../../shared/decisionSettings';
 import type { MobFindEnding, MobFindPlan, MobFindPreview } from '../../shared/mobFind';
-import type { RoomId, Route } from '../../shared/world';
+import type { RoomId } from '../../shared/world';
 
-export interface MobFinderPlanner {
-  /** Where the character stands, or null while unplaced. */
-  here(): RoomId | null;
-  /** A route to the room from here, or the reason there is none. */
-  routeTo(room: RoomId): Route | string;
-  /** Hands the route to the walker as a leg. Returns its refusal, or null. */
-  walk(route: Route): string | null;
+export interface MobFinderPlanner extends RoundLegs {
   /** Ends the walk under way: the monster is here. */
   stopWalk(reason: string): void;
   /** Turns the master switch on for the walk, as the palette's *Go to* does; its refusal, or null. */
@@ -58,15 +53,7 @@ export interface MobFinderEvents {
 
 interface Run {
   plan: MobFindPlan;
-  /** The rooms seen, and those passed over. */
-  done: Set<RoomId>;
-  /** The room the walk under way is for; null between walks. */
-  target: RoomId | null;
-  /** The rooms whose walk ended short once, each planned again once. */
-  retried: Set<RoomId>;
-  missedInARow: number;
-  /** Between rooms: the next walk starts when nothing holds the character. */
-  between: boolean;
+  round: RoomRound;
 }
 
 const ACTION = 'find a monster';
@@ -140,34 +127,24 @@ export class MobFinder implements SessionModule {
       this.finish(ended, this.endWords(ended));
       return;
     }
-    if (this.seen(run, state) || !run.between || tripHeld(this.planner, state)) return;
-    run.between = false;
+    if (this.seen(run, state) || !run.round.between || tripHeld(this.planner, state)) return;
+    run.round.between = false;
     this.next(run);
   }
 
   onWalkEnded(arrived: boolean, reason: string | null, state: CharacterState): void {
     const run = this.run;
-    if (run === null || run.target === null) return;
-    const room = run.target;
-    run.target = null;
+    if (run === null || !run.round.walking) return;
+    const ended = run.round.walkEnded(arrived, reason);
     if (this.seen(run, state)) return;
-    if (arrived && this.planner.here() === room) this.notThere(run, room);
-    // A leg a fight or a hold ended short: planned again from wherever it ended, once.
-    else if (run.retried.has(room)) this.missed(run, room, reason);
-    else run.retried.add(room);
-    if (this.run === run) run.between = true;
+    if (ended?.kind === 'here') this.notThere(run, ended.room);
+    else if (ended?.kind === 'missed') this.missed(run, ended.room, ended.why);
+    if (this.run === run) run.round.between = true;
   }
 
   private begin(plan: MobFindPlan, state: CharacterState): string | null {
     if (!this.enabled) return t('automation.mobFind.refusalSwitchedOff');
-    const run: Run = {
-      plan,
-      done: new Set(),
-      target: null,
-      retried: new Set(),
-      missedInARow: 0,
-      between: false
-    };
+    const run: Run = { plan, round: new RoomRound(plan.rooms, this.planner) };
     this.run = run;
     this.events.notice?.(
       t('automation.mobFind.starting', {
@@ -238,60 +215,39 @@ export class MobFinder implements SessionModule {
     }
   }
 
-  /**
-   * The walk to the next lair not yet seen. Where the way there passes a lair
-   * still to see, the walk stops there first, so no lair is walked through
-   * unlooked at and come back to.
-   */
+  /** The walk to the next lair not yet seen, stopping first at one it passes. */
   private next(run: Run): void {
     // Each pass marks a room done or starts a walk, so this ends.
     while (this.run === run) {
-      const room = run.plan.rooms.find((each) => !run.done.has(each));
-      if (room === undefined) {
-        this.finish('not-found', t('automation.mobFind.endedNotFound', { mob: run.plan.mob }));
-        return;
+      const step = run.round.step();
+      switch (step.kind) {
+        case 'over':
+          this.finish('not-found', t('automation.mobFind.endedNotFound', { mob: run.plan.mob }));
+          return;
+        // Standing in it already, and the monster is not here: seen.
+        case 'here':
+          this.notThere(run, step.room);
+          continue;
+        case 'missed':
+          this.missed(run, step.room, step.why);
+          continue;
+        case 'walking':
+          return;
+        default: {
+          const never: never = step;
+          return never;
+        }
       }
-      // Standing in it already, and the monster is not here: seen.
-      if (this.planner.here() === room) {
-        this.notThere(run, room);
-        continue;
-      }
-      const way = this.firstOnTheWay(run, room);
-      if (way === null) {
-        this.missed(run, room, null);
-        continue;
-      }
-      const refused = this.planner.walk(way.route);
-      if (refused !== null) {
-        this.missed(run, way.to, refused);
-        continue;
-      }
-      run.target = way.to;
-      return;
     }
   }
 
-  /** The way to the room, or to a lair still to see that it passes first; null with no way. */
-  private firstOnTheWay(run: Run, room: RoomId): { to: RoomId; route: Route } | null {
-    const route = this.planner.routeTo(room);
-    if (typeof route === 'string' || route.blocked) return null;
-    const lairs = new Set(run.plan.rooms);
-    const first = route.steps.find((step) => lairs.has(step.to) && !run.done.has(step.to))?.to;
-    if (first === undefined || first === room) return { to: room, route };
-    const nearer = this.planner.routeTo(first);
-    return typeof nearer === 'string' || nearer.blocked
-      ? { to: room, route }
-      : { to: first, route: nearer };
-  }
-
   private notThere(run: Run, room: RoomId): void {
-    run.done.add(room);
-    run.missedInARow = 0;
+    run.round.visited(room);
     this.events.notice?.(
       t('automation.mobFind.notThere', {
         mob: run.plan.mob,
         room: this.planner.nameOf(room),
-        done: run.done.size,
+        done: run.round.done.size,
         rooms: run.plan.rooms.length
       }),
       DECISION
@@ -299,8 +255,7 @@ export class MobFinder implements SessionModule {
   }
 
   private missed(run: Run, room: RoomId, why: string | null): void {
-    run.done.add(room);
-    run.missedInARow += 1;
+    const inARow = run.round.passedOver(room);
     const place = this.planner.nameOf(room);
     this.events.notice?.(
       why === null
@@ -308,8 +263,8 @@ export class MobFinder implements SessionModule {
         : t('automation.mobFind.missed', { room: place, why }),
       DECISION
     );
-    if (run.missedInARow >= tuning().mobFind.missedInARow) {
-      this.finish('missed', t('automation.mobFind.endedMissed', { missed: run.missedInARow }));
+    if (inARow >= tuning().mobFind.missedInARow) {
+      this.finish('missed', t('automation.mobFind.endedMissed', { missed: inARow }));
     }
   }
 

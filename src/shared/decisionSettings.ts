@@ -540,6 +540,10 @@ export const DECISION_SETTINGS = {
   },
   'area-search': ['automation.search.areaMaxSteps', 'automation.search.areaMaxSearches'],
   'mob-find': { exempt: 'the player asked for the monster to be found', since: '2026-10-22' },
+  'shop-catalog': {
+    exempt: 'the player asked for every ganghouse shop to be listed',
+    since: '2026-11-28'
+  },
   'quest-run': ['automation.quests.enabled', 'automation.quests.rollTries'],
   'travel-replan': {
     exempt: 'bookkeeping: the character is off the route it planned',

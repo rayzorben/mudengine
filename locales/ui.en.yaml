@@ -1688,6 +1688,8 @@ palette:
     findMobLabel: Find a monster…
     findMobRow: 'Find {name}'
     findMobHint: '{count} lairs'
+    gangShopsLabel: List every ganghouse shop
+    gangShopsHint: walks to each house shop and road shop and types list
     acquireRow: 'Acquire item: {name}'
     acquireHint: buy it, ask for it or hunt it
   noMatches: No matching command, and nothing in the world database by that name.
@@ -8467,6 +8469,32 @@ automation:
     endedAttacked: 'Find stopped: something attacked, and auto-combat is off.'
     endedNotFound: '{mob} was not in any of its lairs.'
     endedMissed: 'Find stopped: the last {missed} lairs could not be reached.'
+  shopCatalog:
+    starting: 'Listing {shops} ganghouse shops (about {steps} steps of walking).'
+    unreached: 'No way from here reaches {shops}, so they are left out.'
+    reasonList: 'what {shop} sells'
+    listed: 'Listed {shop}: {items} items ({done} of {shops}).'
+    unread: '{shop} gave no listing the client could read; an empty counter prints only its heading.'
+    missedNoWay: 'Passed over {shop}: no way there.'
+    missed: 'Passed over {shop}: {why}'
+    whyNotQueued: list could not be queued
+    whyNotSent: list was not sent in time
+    because: the player asked for every ganghouse shop to be listed
+    refused: 'Not listing the ganghouse shops: {why}'
+    refusalSwitchedOff: automation is off
+    refusalNotInRealm: the character is not in the realm
+    refusalRunning: the ganghouse shops are already being listed
+    refusalFighting: the character is fighting
+    refusalLooping: a loop is running; stop it first
+    refusalBusy: the character is walking, or already on another trip
+    refusalNone: the realm data names no ganghouse shop
+    refusalNoWay: no way from here reaches a ganghouse shop
+    done: 'Ganghouse shops listed: {listed} read, {unread} with nothing read, {missed} passed over.'
+    endedSwitchedOff: 'Ganghouse shop listing stopped: automation was turned off.'
+    endedStopped: 'Ganghouse shop listing stopped: {why}'
+    endedLeftRealm: 'Ganghouse shop listing stopped: the character left the realm.'
+    endedRanAway: 'Ganghouse shop listing stopped: the character ran away.'
+    endedAttacked: 'Ganghouse shop listing stopped: something attacked, and auto-combat is off.'
   gear:
     capped: Only {max} were sent; {more} more were left. Each is a command from the same budget as
       fighting.

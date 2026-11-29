@@ -1057,6 +1057,15 @@ tuning:
     exactStops: 8
     missedInARow: 3
 
+  # Listing every ganghouse shop -- `ShopCatalog`. Up to `exactStops` shops
+  # are ordered exactly; a `list` waiting in the queue past `sendMs` passes
+  # the shop over; `answerMs` after it goes, a shop with no listing read is
+  # said (an empty counter prints only its heading).
+  shopCatalog:
+    exactStops: 8
+    sendMs: 6000
+    answerMs: 5000
+
   # Searching every room near the character -- `AreaSearch`. The dialog opens
   # on `firstRadius` and `firstSearches`, bounded by `automation.search` in the
   # options file; `collectMs` waits for a search's answer; `missedInARow`

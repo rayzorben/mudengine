@@ -54,6 +54,7 @@ export type PaletteApi = Pick<
   | 'popIn'
   | 'gatherWindows'
   | 'startLoop'
+  | 'listGangShops'
   | 'stopMoving'
   | 'revealConfig'
   | 'revealProfiles'
@@ -585,6 +586,24 @@ export function paletteCommands(deps: PaletteDeps): Command[] {
       movesFocus: true,
       run: () => deps.trips.findMob()
     },
+    // Walking every gang house shop and typing `list` in each (`ShopCatalog`).
+    ...(deps.session === NO_SESSION
+      ? []
+      : [
+          {
+            id: 'shops:list-gang',
+            icon: 'coins' as const,
+            label: t('palette.navigate.gangShopsLabel'),
+            hint: t('palette.navigate.gangShopsHint'),
+            group: 'navigate' as const,
+            keywords: ['gang', 'ganghouse', 'house', 'shop', 'list', 'catalog', 'stock', 'road'],
+            run: () => {
+              void api.listGangShops(session).then((refused) => {
+                if (refused) deps.say(session, refused);
+              });
+            }
+          }
+        ]),
     {
       id: 'cash:run',
       icon: 'loop' as const,

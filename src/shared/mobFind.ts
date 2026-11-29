@@ -6,7 +6,8 @@
  * room is where the room's lair says. See `mudengine-automation` ›
  * *Finding a monster walks its lairs until it is seen*.
  */
-import type { RoomId, WorldMob } from './world';
+import type { RoomRoundOrder } from './roomRound';
+import type { WorldMob } from './world';
 
 /** A monster with a clock of its own: it stays dead `regenHours` after a kill, wherever it was. */
 export function hasOwnClock<M extends Pick<WorldMob, 'regenHours'>>(
@@ -35,18 +36,12 @@ export function findable<M extends Pick<WorldMob, 'regenHours'>>(
   return { ok: true, mob };
 }
 
-/** The rooms a find walks, in order, and what it left out. */
-export interface MobFindPlan {
+/** The lair rooms a find walks, in order, and what it left out. */
+export interface MobFindPlan extends RoomRoundOrder {
   /** As the realm spells it. */
   mob: string;
   /** `Monsters.RegenTime`, in hours: above zero, or there is no plan. */
   regenHours: number;
-  /** Every lair room reached, in the order walked. */
-  rooms: RoomId[];
-  /** Moves between the rooms of `rooms`, counted on the way between each pair. */
-  steps: number;
-  /** Lair rooms no walk from here reaches. */
-  unreached: RoomId[];
 }
 
 /** The dialog's preview: the walk a find would take, or why there is none. */

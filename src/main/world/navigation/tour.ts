@@ -7,6 +7,7 @@
  * then moves and swaps until none shortens the walk, since the table doubles
  * with each stop. `mudengine-world` › *There is one navigation engine*.
  */
+import type { RoomRoundOrder } from '../../../shared/roomRound';
 import type { RoomId } from '../../../shared/world';
 import type { Traveller } from '../Router';
 
@@ -146,6 +147,40 @@ export function tour(
   }
   const home = previous === null ? null : (legs.home(previous)?.moves ?? null);
   return { stops, home, unreached };
+}
+
+/** What a plan of a room round reads: where the character stands, the realm and the character's prices. */
+export interface RoomRoundParts<W> {
+  here(): RoomId | null;
+  world(): W | undefined;
+  /** The character as it stands, for the router's prices. */
+  traveller(): Traveller;
+}
+
+/**
+ * The order to stand in each of `rooms` once, from `from`, weighed by the
+ * router's cost so a fight on the way is priced and never refused; null
+ * where no walk reaches any of them.
+ */
+export function roomRound(
+  world: TourWorld,
+  from: RoomId,
+  rooms: readonly RoomId[],
+  exact: number,
+  traveller: Traveller
+): RoomRoundOrder | null {
+  const order = tour(
+    world,
+    from,
+    { things: rooms.map((room) => [room]), places: 1, exact, end: null, by: 'cost' },
+    traveller
+  );
+  if (order === null || order.stops.length === 0) return null;
+  return {
+    rooms: order.stops.map((stop) => stop.room),
+    steps: order.stops.reduce((sum, stop) => sum + stop.moves, 0),
+    unreached: order.unreached.map((thing) => rooms[thing]!)
+  };
 }
 
 interface TourNode {

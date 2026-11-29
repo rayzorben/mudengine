@@ -1341,6 +1341,15 @@ const TUNING_DEFAULTS = {
     /** Rooms missed in a row (no way there, or the walk ended short twice) before the find ends. */
     missedInARow: 3
   },
+  /** Listing every ganghouse shop — `ShopCatalog`. */
+  shopCatalog: {
+    /** The most stops ordered exactly (`tour`); past it, nearest first and then shortened. */
+    exactStops: 8,
+    /** How long a `list` may wait in the queue before the shop is passed over. */
+    sendMs: 6000,
+    /** How long after the `list` goes the shop's listing is waited for; none read is said. */
+    answerMs: 5000
+  },
   /** Searching every room near the character — `AreaSearch`. */
   areaSearch: {
     /** What the dialog offers first: the rooms a few steps away, each searched once. */

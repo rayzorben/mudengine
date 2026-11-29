@@ -3,7 +3,8 @@
  * and a sale at a counter (`SellTrip`), which only an extension starts, a
  * gear trip (`GearTrip`), which the player starts from the Gear card, a sell
  * run (`SellRun`), started from the Inventory card's Sell face, and a cash run
- * (`CashRun`), which the player starts from the palette. The client decides
+ * (`CashRun`), a find (`MobFinder`) and a listing of every ganghouse shop
+ * (`ShopCatalog`), which the player starts from the palette. The client decides
  * none of them; it walks, searches, takes, buys, sells, banks and says how
  * each ended. One module to the session, so the walk's end, the pack and a
  * death reach every one.
@@ -18,6 +19,11 @@ import { GearTrip, type GearTripEvents } from '../automation/GearTrip';
 import { MobFinder, type MobFinderEvents, type MobFinderPlanner } from '../automation/MobFinder';
 import { SellRun, type SellRunEvents } from '../automation/SellRun';
 import { SellTrip, type SellTripEvents } from '../automation/SellTrip';
+import {
+  ShopCatalog,
+  type ShopCatalogEvents,
+  type ShopCatalogPlanner
+} from '../automation/ShopCatalog';
 import type { StashFetch, StashFetchEvents } from '../automation/StashFetch';
 import type { Block } from '../../shared/blocks';
 import type { CharacterState } from '../../shared/character';
@@ -32,12 +38,13 @@ import {
   type CollectParts
 } from './collectPlanner';
 import { planMobFind } from './mobFindPlan';
+import { planShopCatalog } from './shopCatalogPlan';
 import { legPlanner } from './legPlanner';
 import { nearestOf } from './placeDesk';
 import { wearPlan } from '../../shared/gear';
 import { useNegates } from '../../shared/items';
 import type { QuestKeep } from '../../shared/questKeep';
-import { counterIn, landsFromAnywhere, roomAddress, roomId } from '../../shared/world';
+import { counterIn, landsFromAnywhere, roomAddress, roomId, type RoomId } from '../../shared/world';
 import { t } from '../app/i18n';
 import { tuning } from '../app/tuning';
 import type { Walker } from '../automation/Walker';
@@ -61,7 +68,8 @@ export class HostTrips implements SessionModule {
     readonly gear: GearTrip,
     readonly cash: CashRun,
     readonly find: MobFinder,
-    readonly sale: SellRun
+    readonly sale: SellRun,
+    readonly catalog: ShopCatalog
   ) {}
 
   get busy(): boolean {
@@ -73,10 +81,11 @@ export class HostTrips implements SessionModule {
     return this.cash.negateDue;
   }
 
-  /** The player's Stop: a cash run ends with the lap it walks, a find with its walk. */
+  /** The player's Stop: a cash run ends with the lap it walks, a find and a catalog with their walk. */
   stop(reason: string): void {
     this.cash.stop();
     this.find.stop(reason);
+    this.catalog.stop(reason);
   }
 
   configure(enabled: boolean): void {
@@ -89,6 +98,7 @@ export class HostTrips implements SessionModule {
 
   dispose(): void {
     this.cash.dispose();
+    this.catalog.dispose();
   }
 
   /** A death: wherever any was going is somewhere else now. */
@@ -107,7 +117,9 @@ export class HostTrips implements SessionModule {
   }
 
   private endTrips(why: string): void {
-    for (const trip of [this.stash, this.sell, this.gear, this.cash, this.sale]) trip.abandon(why);
+    for (const trip of [this.stash, this.sell, this.gear, this.cash, this.sale, this.catalog]) {
+      trip.abandon(why);
+    }
   }
 
   onBlock(block: Block): void {
@@ -126,9 +138,9 @@ export class HostTrips implements SessionModule {
   }
 
   private get trips(): ReadonlyArray<
-    StashFetch | SellTrip | GearTrip | CashRun | MobFinder | SellRun
+    StashFetch | SellTrip | GearTrip | CashRun | MobFinder | SellRun | ShopCatalog
   > {
-    return [this.stash, this.sell, this.gear, this.cash, this.find, this.sale];
+    return [this.stash, this.sell, this.gear, this.cash, this.find, this.sale, this.catalog];
   }
 }
 
@@ -172,7 +184,8 @@ export function hostTrips(
     GearTripEvents &
     CashRunEvents &
     MobFinderEvents &
-    SellRunEvents,
+    SellRunEvents &
+    ShopCatalogEvents,
   parts: HostTripParts
 ): HostTrips {
   const legs = legPlanner(parts.modules);
@@ -236,38 +249,59 @@ export function hostTrips(
     events
   );
   const stash = stashFetchTrip(automation, queue, events, parts);
-  return new HostTrips(stash, sell, gear, cash, find, sale);
+  const catalog = new ShopCatalog(automation.enabled, queue, shopCatalogPlanner(parts), events);
+  return new HostTrips(stash, sell, gear, cash, find, sale, catalog);
 }
 
 /**
- * The find's planner: the leg, the plan from where the character stands, and
- * whether the monster looked for is in the room, read off the occupants the
- * realm named (`RoomOccupant.mob`, hydrated once as the room completed).
+ * What every walk through a list of rooms the palette starts reads: the leg,
+ * the master switch as *Go to* turns it on, the rooms' names, the fight and
+ * the run, and the parts its plan is made from where the character stands.
  */
-export function mobFinderPlanner(parts: HostTripParts): MobFinderPlanner {
+function roomRoundPlanner(parts: HostTripParts) {
   const m = parts.modules;
   const legs = collectPlanner(parts);
   return {
     ...legs,
+    switchedOnFor: (start: () => string | null) => m().travel.switchedOnFor(start),
+    nameOf: (room: RoomId) => roomNameOf(m().world, room),
+    fightsBack: () => m().combat.willFight,
+    escaping: () => m().travel.escaping,
+    planParts: {
+      here: legs.here,
+      world: () => m().world,
+      traveller: () => m().errands.travellerNow(m().tracker.current)
+    }
+  };
+}
+
+/** The catalog's planner: the round, the ganghouse shops in walking order from here. */
+function shopCatalogPlanner(parts: HostTripParts): ShopCatalogPlanner {
+  const { planParts, ...round } = roomRoundPlanner(parts);
+  return {
+    ...round,
+    current: () => parts.modules().tracker.current,
+    plan: () => planShopCatalog(planParts)
+  };
+}
+
+/**
+ * The find's planner: the round, the plan from where the character stands,
+ * and whether the monster looked for is in the room, read off the occupants
+ * the realm named (`RoomOccupant.mob`, hydrated once as the room completed).
+ */
+export function mobFinderPlanner(parts: HostTripParts): MobFinderPlanner {
+  const m = parts.modules;
+  const { planParts, ...round } = roomRoundPlanner(parts);
+  return {
+    ...round,
     stopWalk: (reason) => m().walker.stop(reason),
-    switchedOnFor: (start) => m().travel.switchedOnFor(start),
-    plan: (name) =>
-      planMobFind(
-        {
-          here: legs.here,
-          world: () => m().world,
-          traveller: () => m().errands.travellerNow(m().tracker.current)
-        },
-        name
-      ),
-    nameOf: (room) => roomNameOf(m().world, room),
+    plan: (name) => planMobFind(planParts, name),
     // By the realm's name for it; a monster the room did not hydrate is asked of the realm by its printed name.
     present: (mob, state) =>
       state.room.occupants.some(
         (who) => who.kind === 'mob' && (who.mob?.name ?? m().world?.mob(who.name)?.name) === mob
-      ),
-    fightsBack: () => m().combat.willFight,
-    escaping: () => m().travel.escaping
+      )
   };
 }
 
