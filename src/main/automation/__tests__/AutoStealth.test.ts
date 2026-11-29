@@ -85,6 +85,21 @@ describe('standing still in an empty room', () => {
     expect(kinds).toEqual(['hide-sneak']);
   });
 
+  it('hides the moment a fight ends, inside the floor of an ask made before it', () => {
+    const auto = make();
+    auto.onCharacter(seen());
+    drain();
+    // The ask the floor is counted from.
+    expect(sent).toEqual(['hide']);
+    sent.length = 0;
+    const state = seen();
+    auto.onCharacter({ ...state, combat: { ...state.combat, attackers: ['mutant'] } });
+    vi.advanceTimersByTime(1000);
+    auto.onCharacter(seen());
+    drain();
+    expect(sent).toEqual(['hide']);
+  });
+
   /* The server's own precondition: `Room.Mobs.Count == 0`. */
   it('does nothing with a monster in the room', () => {
     make().onCharacter(seen({ room: { ...seen().room, occupants: [mob('mutant')] } }));

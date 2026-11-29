@@ -49,7 +49,8 @@ export const PRIORITY = {
   /**
    * Walking a planned route. Below the player, who may be steering; above the
    * housekeeping probe, because the walk is the current task and the probe is a
-   * one-off that can wait a step.
+   * one-off that can wait a step. A `hide` between fights rides here too
+   * (`AutoStealth`): below the step's band, a lap's next step always went first.
    */
   movement: 50,
   /** Asking the realm the questions that populate the HUD. */

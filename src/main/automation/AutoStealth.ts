@@ -23,7 +23,7 @@ import { SNEAK_KEY } from './walk/Sneak';
 import type { SneakGiveUp } from './sneakRefusals';
 import { t } from '../app/i18n';
 import { tuning } from '../app/tuning';
-import { noStealth, type CharacterState } from '../../shared/character';
+import { fightIsRunning, noStealth, type CharacterState } from '../../shared/character';
 import { commandOf } from '../../shared/commands';
 import type { CombatConfig, MovementConfig } from '../../shared/config';
 import type { DecisionKind, NoticeSink } from '../../shared/decisionSettings';
@@ -112,6 +112,12 @@ export class AutoStealth implements SessionModule {
     const backstabber = commandOf(opener) === 'BackStab';
     if (backstabber) this.sayCeiling(state);
     if (!this.enabled) return;
+    /*
+     * A fight breaks the shadows, so the first state after it needs them at
+     * once: an ask sent just before the fight must not hold the floor against
+     * the one the kill calls for (Brakkle, 2026-11-26).
+     */
+    if (fightIsRunning(state)) this.askedAt = 0;
     const moving = this.events.moving?.() === true;
     // The auto-combat switch governs the opener. While moving, it hides for
     // the next step whatever the switch says.
@@ -202,9 +208,10 @@ export class AutoStealth implements SessionModule {
       });
       return;
     }
+    // At the step's own band: below it, the lap's next step was always sent first.
     this.queue.enqueue({
       command: 'hide',
-      priority: 'probe',
+      priority: 'movement',
       coalesceKey: 'hide',
       expiresAt: now + expiresMs,
       reason: t('automation.stealth.reasonHide', { verb: opener }),
