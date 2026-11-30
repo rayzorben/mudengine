@@ -6,6 +6,7 @@
  * (`roomNameFaults`), so the page and the file agree. See `mudengine-settings`
  * › `parts/pages.md`.
  */
+import AddButton from './AddButton';
 import Icon from './Icon';
 import ToggleChip from './ToggleChip';
 import { t } from '../lib/i18n';
@@ -130,10 +131,7 @@ export default function RoomNameList({ rows, onChange, namePrefix }: RoomNameLis
           })}
         </ul>
       )}
-      <button className="quiet add-step" onClick={() => onChange([...rows, BLANK])} type="button">
-        <Icon name="plus" />
-        <span>{t('settings.rooms.add')}</span>
-      </button>
+      <AddButton label={t('settings.rooms.add')} onClick={() => onChange([...rows, BLANK])} />
     </div>
   );
 }

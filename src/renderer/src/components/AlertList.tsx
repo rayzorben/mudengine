@@ -1,6 +1,8 @@
+import AddButton from './AddButton';
 import Icon from './Icon';
 import RowGrip from './RowGrip';
 import ToggleChip from './ToggleChip';
+import NumberInput from './NumberInput';
 import { useRowReorder } from '../hooks/useRowReorder';
 import { t } from '../lib/i18n';
 import {
@@ -267,16 +269,13 @@ export default function AlertList({ rules, namePrefix, onChange }: AlertListProp
 
                 {/* How long the row stays quiet after firing. On every row,
                     because every event can repeat. 0 is every occurrence. */}
-                <input
-                  aria-label={t('settings.alerts.ruleQuietAria', { number: index + 1 })}
-                  className="number"
-                  inputMode="numeric"
+                <NumberInput
+                  ariaLabel={t('settings.alerts.ruleQuietAria', { number: index + 1 })}
                   name={`${namePrefix}-${index}-quiet`}
-                  onChange={(event) =>
-                    update(index, {
-                      quietSeconds: Math.max(0, Math.round(Number(event.target.value) || 0))
-                    })
+                  onChange={(typed) =>
+                    update(index, { quietSeconds: Math.max(0, Math.round(Number(typed) || 0)) })
                   }
+                  unit="seconds"
                   value={rule.quietSeconds}
                 />
 
@@ -299,8 +298,8 @@ export default function AlertList({ rules, namePrefix, onChange }: AlertListProp
           ))}
         </ul>
       )}
-      <button
-        className="quiet add-step"
+      <AddButton
+        label={t('settings.alerts.ruleAdd')}
         onClick={() =>
           onChange([
             ...rules,
@@ -321,11 +320,7 @@ export default function AlertList({ rules, namePrefix, onChange }: AlertListProp
             }
           ])
         }
-        type="button"
-      >
-        <Icon name="plus" />
-        {t('settings.alerts.ruleAdd')}
-      </button>
+      />
     </div>
   );
 }

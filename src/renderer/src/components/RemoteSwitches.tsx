@@ -1,4 +1,4 @@
-import { CheckField, NumberField } from './FormField';
+import { CheckField } from './FormField';
 import RemoteList from './RemoteList';
 
 import { t } from '../lib/i18n';
@@ -6,8 +6,9 @@ import { ACTIONABLE_REMOTES, type RemoteName } from '@shared/remotes';
 
 /**
  * What `automation.remotes` asks once the switch is on: the gangpath, joining
- * when invited, how many items one `@get-all` or `@drop-all` takes, whether
- * `@relog` and `@panic!` reach a grant, and the gang's list. The character page and the Global page
+ * when invited, whether `@relog` and `@panic!` reach a grant, and the gang's
+ * list. How many items one `@get-all` takes is under Loot, since it limits
+ * every get all (`CarrySections`). The character page and the Global page
  * draw the same controls, so they are drawn here once; each page maps them
  * onto its own draft.
  */
@@ -20,9 +21,6 @@ export interface RemoteSwitchesProps {
   onGangpath(value: boolean): void;
   onAutoJoin(value: boolean): void;
   onGang(value: RemoteName[]): void;
-  /** `maxGets`, as the page holds it. */
-  maxGets: string | number;
-  onMaxGets(typed: string): void;
   /** `allowRelogAndPanic` (todo 118). */
   relogAndPanic: boolean;
   onRelogAndPanic(value: boolean): void;
@@ -48,16 +46,6 @@ export default function RemoteSwitches(props: RemoteSwitchesProps) {
         setting="automation.remotes.autoJoin"
         onChange={props.onAutoJoin}
       />
-      <NumberField
-        hint={t('settings.remotes.maxGetsHint')}
-        label={t('settings.remotes.maxGets')}
-        name={`${props.name}-max-gets`}
-        setting="automation.remotes.maxGets"
-        onChange={props.onMaxGets}
-        value={props.maxGets}
-      />
-      {/* In the open: on, another player's line can end this session. */}
-      <p className="settings-warn">{t('settings.remotes.relogAndPanicWarning')}</p>
       <CheckField
         checked={props.relogAndPanic}
         hint={t('settings.remotes.relogAndPanicHint')}
@@ -66,6 +54,9 @@ export default function RemoteSwitches(props: RemoteSwitchesProps) {
         setting="automation.remotes.allowRelogAndPanic"
         onChange={props.onRelogAndPanic}
       />
+      {/* In the open, under the switch it is about: on, another player's line can end this session. */}
+      <p className="settings-warn">{t('settings.remotes.relogAndPanicWarning')}</p>
+      <h4 className="settings-subhead">{t('settings.remotes.gangLegend')}</h4>
       {/*
         Nothing on the wire establishes who shares a gang on its own: a
         gangpath does not prove it, and this character's own outgoing one
@@ -73,7 +64,6 @@ export default function RemoteSwitches(props: RemoteSwitchesProps) {
         it silently fails to allow somebody.
       */}
       <p className="settings-warn">{t('settings.remotes.gangWarning')}</p>
-      <h4 className="settings-subhead">{t('settings.remotes.gangLegend')}</h4>
       {/*
         The same grid the Gang card draws, through the same component: a
         permission that read one way on a card and another in Settings is one

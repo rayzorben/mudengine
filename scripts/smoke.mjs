@@ -12158,7 +12158,7 @@ const agree = (rows, pick) => Math.max(...rows.map(pick)) - Math.min(...rows.map
           '.settings-form, .settings-menus, .settings-inline, .settings-advanced-body'
         )].map((group) => {
           const rows = [...group.querySelectorAll(
-            ':scope > .settings-field:not(.settings-check):not(.settings-field-wide)'
+            ':scope > .settings-field:not(.settings-check):not(.settings-field-wide):not(.settings-field-pair)'
           )];
           // \s in a template literal is s, so the class is read off classList
           // rather than split out of a string with a regex that is not one.
@@ -12233,11 +12233,24 @@ const agree = (rows, pick) => Math.max(...rows.map(pick)) - Math.min(...rows.map
    * width. Without this the whole measurement above would still pass, because
    * every remaining `.settings-inline` group would be as uniform as ever.
    */
+  // Since the settings cleanup (2026-11-30) every Health field sits in a
+  // `.settings-inline` row, so the page may have no loose field to measure.
+  // The defect is `.settings-menus` ceasing to be a grid, so that is read
+  // directly, and any loose field still drawn has to be one column.
   const loose = fields.filter((f) => f.container === 'settings-menus');
+  const menuDisplays = JSON.parse(
+    await evaluate(`
+      JSON.stringify([...document.querySelectorAll('fieldset.settings-menus')]
+        .filter((set) => set.offsetParent !== null)
+        .map((set) => getComputedStyle(set).display))
+    `)
+  );
   check(
-    loose.length > 0,
+    menuDisplays.length > 0 &&
+      menuDisplays.every((display) => display === 'grid') &&
+      loose.every((f) => f.width === widths[0]),
     'and a field written straight into a fieldset is a column, not a whole row',
-    JSON.stringify(loose.map((f) => f.label))
+    JSON.stringify({ menuDisplays, loose: loose.map((f) => f.label) })
   );
   /*
    * And the controls on one row start at one y.
@@ -12936,7 +12949,7 @@ const agree = (rows, pick) => Math.max(...rows.map(pick)) - Math.min(...rows.map
   }
 
   /*
-   * The loops a character walks, in the Movement section.
+   * The loops a character walks, in the Hunting section.
    *
    * The client ships 420 of MegaMUD's own in resources/loops/megamud.yaml, and
    * until this existed the only way to use one was to open that file, find a
@@ -12949,7 +12962,7 @@ const agree = (rows, pick) => Math.max(...rows.map(pick)) - Math.min(...rows.map
    * another takes it off -- because every one of those is a step where a
    * feature stops being reachable.
    */
-  check(await showSection('movement'), 'its Movement section is reachable');
+  check(await showSection('hunting'), 'its Hunting section is reachable');
   {
     const legends = JSON.parse(
       await evaluate(
@@ -12958,7 +12971,7 @@ const agree = (rows, pick) => Math.max(...rows.map(pick)) - Math.min(...rows.map
     );
     check(
       legends.includes('loops'),
-      'the Movement section offers this character’s loops',
+      'the Hunting section offers this character’s loops',
       JSON.stringify(legends)
     );
 
@@ -13121,7 +13134,7 @@ const agree = (rows, pick) => Math.max(...rows.map(pick)) - Math.min(...rows.map
     check(
       await evaluate(`
         (() => {
-          const row = document.querySelector('.settings-steps li');
+          const row = document.querySelector('.settings-steps li:not(.settings-login-head)');
           if (!row) return false;
           const fields = row.querySelectorAll('input:not([type=checkbox])').length;
           const boxes = row.querySelectorAll('input[type=checkbox]').length;

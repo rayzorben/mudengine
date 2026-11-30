@@ -1,38 +1,66 @@
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useState } from 'react';
+import AddButton from './AddButton';
 import Advanced from './Advanced';
-import AlertList from './AlertList';
+import AlertsFieldset from './AlertsFieldset';
 import BlessingFields from './BlessingFields';
 import CureFields from './CureFields';
 import RestFields from './RestFields';
 import HuntingFieldset from './HuntingFieldset';
 import AfkFieldset from './AfkFieldset';
-import AsksFieldset from './AsksFieldset';
+import PvpFieldset from './PvpFieldset';
 import QuestsFieldset from './QuestsFieldset';
 import PartyFields from './PartyFields';
-import { partyFormOf, partyOf } from '../lib/characterForm';
+import {
+  combatAttackFormOf,
+  combatAttackOf,
+  partyFormOf,
+  partyOf,
+  type CombatAttackForm
+} from '../lib/characterForm';
+import WhenToAttackFieldset from './WhenToAttackFieldset';
+import AttacksFieldset from './AttacksFieldset';
+import InvokeFields from './InvokeFields';
 import FleeGotoFields from './FleeGotoFields';
 import ConditionWaitFields from './ConditionWaitFields';
-import SneakAndRunFields from './SneakAndRunFields';
-import LightFields from './LightFields';
+import SneakFieldset from './SneakFieldset';
+import LightFieldset from './LightFieldset';
+import RunBetweenRoundsField from './RunBetweenRoundsField';
+import RunToFields from './RunToFields';
 import DoorsFieldset, { doorChangeOf } from './DoorsFieldset';
 import RoutingFieldset from './RoutingFieldset';
-import KeepOutFieldset from './KeepOutFieldset';
+import SearchFieldset from './SearchFieldset';
+import CorpseFieldset from './CorpseFieldset';
+import RecoverFields from './RecoverFields';
+import StatlineSections from './StatlineSections';
 import LoopFields from './LoopFields';
-import type { MovementChoices } from '@shared/walkChoices';
 import MobRuleList from './MobRuleList';
 import BetterGearFields from './BetterGearFields';
-import GearSetList from './GearSetList';
 import OffRoundFields from './OffRoundFields';
-import GearSwitches from './GearSwitches';
+import EquipmentSetsFieldset from './EquipmentSetsFieldset';
 import PotionList from './PotionList';
 import RoomNameList from './RoomNameList';
 import SettingsNav, { type NavFieldset } from './SettingsNav';
+import {
+  AFK_FIELDSET,
+  COMBAT_FIELDSETS,
+  HEALTH_FIELDSETS,
+  SPELLS_FIELDSETS,
+  PARTY_FIELDSETS,
+  MOVEMENT_FIELDSETS,
+  LOOT_FIELDSETS,
+  HUNTING_FIELDSETS,
+  GEAR_FIELDSETS,
+  TRAINING_FIELDSETS,
+  QUESTS_FIELDSETS,
+  REMOTES_FIELDSETS,
+  ALERTS_FIELDSETS,
+  STATLINE_FIELDSETS,
+  REWRITES_FIELDSETS
+} from './sectionFieldsets';
 import SettingsSection from './SettingsSection';
-import { GAME_DOCKS, isGameDock } from '@shared/gameMap';
-import { asCombatZoom, COMBAT_ZOOMS, GAME_VIEW_OPACITY_FLOOR } from '@shared/gameViewConfig';
 import ArtFields from './ArtFields';
 import PeerFields from './PeerFields';
-import { dockLabel } from '../lib/gameDock';
+import AppearanceSections from './AppearanceSections';
 import type { SettingsFind } from '../hooks/useSettingsFind';
 import AttackFields, { ATTACK_KIND } from './AttackFields';
 import DrainFields, { isDrainText } from './DrainFields';
@@ -41,9 +69,8 @@ import CarrySections from './CarrySections';
 import NakedHangUpFields from './NakedHangUpFields';
 import MonsterFields from './MonsterFields';
 import FightOddsFields from './FightOddsFields';
-import Icon from './Icon';
+import LoginStepRows from './LoginStepRows';
 import { CheckField, NumberField, SelectField, TextField } from './FormField';
-import FightWordFields from './FightWordFields';
 import RemoteList from './RemoteList';
 import RemoteSwitches from './RemoteSwitches';
 import AliasFields from './AliasFields';
@@ -56,31 +83,18 @@ import RewritesDesigner from './RewriteDesigner';
 import TrainStatFields from './TrainStatFields';
 
 import { t } from '../lib/i18n';
-import { ROUTE_VIEW_LABEL } from '../lib/routeViews';
 import {
-  CARDS_SIDES,
-  type CardsSide,
-  ROUTE_VIEWS,
   DEFAULT_CONFIG,
   GEAR_RANGES,
   QUESTS_RANGES,
   REMOTES_RANGES,
-  TRAIN_RANGES,
-  type EngagePolicy
+  TRAIN_RANGES
 } from '@shared/config';
 import { int, joinNames, splitNames } from '@shared/values';
-import { RETREAT_STRATEGIES, PVP_ACTIONS, type RetreatStrategy } from '@shared/safety';
 import type { GlobalDraft } from '@shared/drafts';
 import type { SpellOption } from '@shared/ipc';
 import type { Loop } from '@shared/loops';
-import {
-  TERMINAL_THEME_IDS,
-  TERMINAL_THEMES,
-  THEME_IDS,
-  THEMES,
-  themesOfAppearance,
-  type TerminalPalette
-} from '@shared/themes';
+import type { TerminalPalette } from '@shared/themes';
 import { ENCODINGS, type StreamEncoding } from '@shared/types';
 
 /**
@@ -162,7 +176,7 @@ export type GlobalScope = 'client' | 'defaults';
  * are ours: MegaMUD ran behind a terminal somebody else had already dialled.
  */
 const SECTIONS: Record<GlobalScope, readonly Section[]> = {
-  client: ['appearance', 'keys', 'records', 'extensions'],
+  client: ['appearance', 'portraits', 'keys', 'records', 'extensions'],
   defaults: [
     'realm',
     'combat',
@@ -170,18 +184,22 @@ const SECTIONS: Record<GlobalScope, readonly Section[]> = {
     'spells',
     'party',
     'movement',
+    'loot',
+    'hunting',
     'gear',
     'train',
     'quests',
-    'remotes',
     'talk',
+    'remotes',
     'alerts',
+    'statline',
     'rewrites'
   ]
 };
 
 type Section =
   | 'appearance'
+  | 'portraits'
   | 'keys'
   | 'records'
   | 'extensions'
@@ -191,119 +209,86 @@ type Section =
   | 'spells'
   | 'party'
   | 'movement'
+  | 'loot'
+  | 'hunting'
   | 'gear'
   | 'train'
   | 'quests'
-  | 'remotes'
   | 'talk'
+  | 'remotes'
   | 'alerts'
+  | 'statline'
   | 'rewrites';
 
 /**
  * The fieldsets inside each section, as the rail's jump targets (todo 02).
  *
- * Its own table rather than the character screen's, because the two pages
- * genuinely differ: Global has no wrapper fieldset around the round spell, its
- * Combat fieldsets are not gated on the switch, and its three Alerts fieldsets
- * are in a different order. A shared table would have to be wrong for one of
- * them. See `SECTION_FIELDSETS` in `CharacterForm`.
+ * A section both pages draw alike points at its rows in `sectionFieldsets.ts`.
+ * The rest differ from the character page's table (`characterNav.ts`): Realm
+ * is Global's alone, Movement adds Room Names, Talk has no Other Players or Macros, and
+ * the lap floors under Hunting have no fieldset of their own.
  */
 const SECTION_FIELDSETS: Record<Section, readonly NavFieldset[]> = {
-  appearance: [{ id: 'appearance-vitals', label: t('settings.client.appearance.vitalsLegend') }],
+  appearance: [
+    { id: 'appearance-colors', label: t('settings.client.appearance.colorsLegend') },
+    { id: 'appearance-layout', label: t('settings.client.appearance.layoutLegend') },
+    { id: 'appearance-game', label: t('settings.client.appearance.gameLegend') },
+    { id: 'appearance-fonts', label: t('settings.client.appearance.fontsLegend') },
+    { id: 'appearance-vitals', label: t('settings.client.appearance.vitalsLegend') }
+  ],
+  portraits: [
+    { id: 'portraits', label: t('settings.global.art.legend') },
+    { id: 'sharing', label: t('settings.global.peers.legend') }
+  ],
   keys: [{ id: 'keys', label: t('settings.keys.legend') }],
   records: [],
   extensions: [{ id: 'extensions', label: t('settings.extensions.legend') }],
   realm: [
-    { id: 'realm-portraits', label: t('settings.global.art.legend') },
-    { id: 'realm-sharing', label: t('settings.global.peers.legend') },
+    { id: 'realm-connection', label: t('settings.global.realm.connectionLegend') },
     { id: 'realm-login', label: t('settings.realms.loginLegend') }
   ],
-  combat: [
-    { id: 'combat-monsters', label: t('settings.combat.monstersLegend') },
-    { id: 'combat-odds', label: t('settings.combat.oddsLegend') },
-    { id: 'combat-mob-rules', label: t('settings.combat.mobRuleLegend') }
-  ],
-  health: [
-    { id: 'health-recover', label: t('settings.health.recoverLegend') },
-    { id: 'health-potions', label: t('settings.health.potionRuleLegend') },
-    { id: 'health-retreat', label: t('settings.health.retreatLegend') },
-    { id: 'health-hangup', label: t('settings.health.hangUpLegend') },
-    { id: 'health-pvp', label: t('settings.health.pvpLegend') }
-  ],
-  spells: [
-    { id: 'spells-drain', label: t('settings.spells.drainLegend') },
-    { id: 'spells-heal', label: t('settings.spells.healLegend') },
-    { id: 'spells-cures', label: t('settings.spells.cureLegend') },
-    { id: 'spells-blessings', label: t('settings.spells.blessingsLegend') }
-  ],
-  party: [
-    { id: 'party-follow', label: t('settings.party.legend') },
-    { id: 'party-healing', label: t('settings.party.healLegend') },
-    { id: 'party-remotes', label: t('settings.party.remotesLegend') }
-  ],
-  movement: [
-    { id: 'movement-doors', label: t('settings.movement.doorsLegend') },
-    { id: 'movement-stealth', label: t('settings.movement.stealthLegend') },
-    { id: 'movement-light', label: t('settings.movement.lightLegend') },
-    { id: 'movement-afflictions', label: t('settings.movement.afflictionsLegend') },
-    { id: 'movement-keep-out', label: t('settings.movement.keepOutLegend') },
-    { id: 'movement-routing', label: t('settings.movement.routingLegend') },
-    { id: 'movement-rooms', label: t('settings.rooms.legend') },
-    { id: 'movement-carry', label: t('settings.movement.carryLegend') },
-    { id: 'hunting', label: t('settings.hunting.legend') }
-  ],
-  train: [{ id: 'train', label: t('settings.train.legend') }],
-  gear: [
-    { id: 'gear', label: t('settings.gear.legend') },
-    { id: 'gear-better', label: t('settings.gear.betterLegend') },
-    { id: 'gear-offround', label: t('settings.gear.offRoundLegend') }
-  ],
-  quests: [{ id: 'quests', label: t('settings.quests.legend') }],
-  remotes: [{ id: 'remotes', label: t('settings.remotes.legend') }],
-  talk: [{ id: 'talk-aliases', label: t('settings.aliases.legend') }],
-  alerts: [
-    { id: 'alerts-rules', label: t('settings.alerts.ruleLegend') },
-    { id: 'alerts-afk', label: t('settings.afk.legend') }
-  ],
-  rewrites: [
-    { id: 'rewrites-statline', label: t('settings.statline.legend') },
-    { id: 'rewrites-asks', label: t('settings.asks.legend') }
-  ]
-};
-
-const CARDS_SIDE_LABEL: Record<CardsSide, string> = {
-  left: t('settings.client.appearance.cardsLeft'),
-  right: t('settings.client.appearance.cardsRight')
+  combat: COMBAT_FIELDSETS,
+  health: HEALTH_FIELDSETS,
+  spells: SPELLS_FIELDSETS,
+  party: PARTY_FIELDSETS,
+  movement: [...MOVEMENT_FIELDSETS, { id: 'movement-rooms', label: t('settings.rooms.legend') }],
+  loot: LOOT_FIELDSETS,
+  hunting: HUNTING_FIELDSETS,
+  train: TRAINING_FIELDSETS,
+  gear: GEAR_FIELDSETS,
+  quests: QUESTS_FIELDSETS,
+  talk: [{ id: 'talk-aliases', label: t('settings.aliases.legend') }, AFK_FIELDSET],
+  remotes: REMOTES_FIELDSETS,
+  alerts: ALERTS_FIELDSETS,
+  statline: STATLINE_FIELDSETS,
+  rewrites: REWRITES_FIELDSETS
 };
 
 const SECTION_LABEL: Record<Section, string> = {
   appearance: t('settings.client.tabs.appearance'),
+  portraits: t('settings.client.tabs.portraits'),
   keys: t('settings.client.tabs.keys'),
   records: t('settings.client.tabs.records'),
   extensions: t('settings.client.tabs.extensions'),
-  realm: t('settings.global.tabs.realm'),
+  realm: t('settings.sections.login'),
   combat: t('settings.tabs.combat'),
   health: t('settings.tabs.health'),
   spells: t('settings.tabs.spells'),
   party: t('settings.tabs.party'),
   movement: t('settings.tabs.movement'),
+  loot: t('settings.tabs.loot'),
+  hunting: t('settings.tabs.hunting'),
   gear: t('settings.tabs.gear'),
   train: t('settings.tabs.train'),
   quests: t('settings.tabs.quests'),
-  remotes: t('settings.tabs.remotes'),
   talk: t('settings.tabs.talk'),
+  remotes: t('settings.tabs.remotes'),
   alerts: t('settings.tabs.alerts'),
+  statline: t('settings.tabs.statline'),
   rewrites: t('settings.tabs.rewrites')
 };
 
-import {
-  barOf,
-  fractionOf as fraction,
-  percentOf as percent,
-  RETREAT_OPTIONS,
-  shareOf,
-  wholeOf as whole
-} from '../lib/form';
+import { barOf, fractionOf as fraction, percentOf as percent, wholeOf as whole } from '../lib/form';
 
 /**
  * Keys whose value is a block a spread-merge is sound for. Arrays are shut
@@ -335,7 +320,7 @@ export default function GlobalSettings({
    * The first section of whichever half is showing.
    *
    * Keyed on the scope so that switching from MudEngine to Global lands on
-   * Realm rather than on nothing: a section belongs to the half it is in, and
+   * Login rather than on nothing: a section belongs to the half it is in, and
    * a remembered one from the other half names a tab this list does not have.
    */
   const [section, setSection] = useState<Section>(() => SECTIONS[scope][0]!);
@@ -365,16 +350,19 @@ export default function GlobalSettings({
     [patch]
   );
   // A change to the walk's or the combat block's own figures, back onto the draft (todo 118).
-  const moveChoice = (change: Partial<MovementChoices>): void =>
+  const moveChoice = (change: Partial<GlobalDraft['automation']['movement']>): void =>
     automation({ movement: { ...draft.automation.movement, ...change } });
   const combatChange = (change: Partial<GlobalDraft['automation']['combat']>): void =>
     automation({ combat: { ...draft.automation.combat, ...change } });
+  // When to Attack and How to Attack hold their figures as typed, as the character page's do.
+  const attackForm = combatAttackFormOf(draft.automation.combat);
+  const attackChange = (change: Partial<CombatAttackForm>): void =>
+    combatChange(combatAttackOf({ ...attackForm, ...change }));
   const offRound = (value: Partial<GlobalDraft['automation']['gear']['offRound']>): void =>
     automation({
       gear: { ...draft.automation.gear, offRound: { ...draft.automation.gear.offRound, ...value } }
     });
 
-  const themes = useMemo(() => THEME_IDS.map((id) => ({ id, label: THEMES[id].label })), []);
   /*
    * The bar under a percentage field, on the bands this very page sets.
    *
@@ -391,44 +379,6 @@ export default function GlobalSettings({
     barOf(percent(fraction), draft.ui.vitals.hp);
   const barOfMana = (fraction: number): ReturnType<typeof barOf> =>
     barOf(percent(fraction), draft.ui.vitals.mana);
-  /*
-   * Only the dark ones, because that is the whole of what this setting means.
-   * A select that offered a light theme here would be offering to keep the
-   * console dark and then hand it a light palette — `normalizeConsoleUi` coerces
-   * that away, and a form must not offer what the file refuses.
-   */
-  const darkThemes = useMemo(
-    () => themesOfAppearance('dark').map((id) => ({ id, label: THEMES[id].label })),
-    []
-  );
-  /*
-   * `theme` first because it is the default and the only entry that is not a
-   * palette, then the seven in registration order, each labelled with the way
-   * it reads. Built here rather than inline so the memoised form is not handed
-   * a new array every keystroke.
-   */
-  const consolePalettes = useMemo(
-    () => [
-      {
-        value: 'theme',
-        label: t('settings.client.appearance.consolePaletteFollow')
-      },
-      ...TERMINAL_THEME_IDS.map((id) => ({
-        value: id,
-        // Two literal calls rather than one on a conditional key: the coverage
-        // test reads only the literal after `t(`.
-        label:
-          TERMINAL_THEMES[id].appearance === 'dark'
-            ? t('settings.client.appearance.consolePaletteDark', {
-                paletteLabel: TERMINAL_THEMES[id].label
-              })
-            : t('settings.client.appearance.consolePaletteLight', {
-                paletteLabel: TERMINAL_THEMES[id].label
-              })
-      }))
-    ],
-    []
-  );
 
   return (
     /*
@@ -466,326 +416,22 @@ export default function GlobalSettings({
 
         {shows('appearance') && (
           <SettingsSection {...sectionOf('appearance')}>
-            <TextField
-              hint={t('settings.client.appearance.consoleFontHint')}
-              inputRef={firstFieldRef}
-              label={t('settings.client.appearance.consoleFontLabel')}
-              name="global-font"
-              onChange={(value) => patch('terminal', { fontFamily: value })}
-              placeholder={t('settings.client.appearance.consoleFontPlaceholder')}
-              spellCheck={false}
-              value={draft.terminal.fontFamily}
-              wide
+            <AppearanceSections
+              firstFieldRef={firstFieldRef}
+              gameView={draft.gameView}
+              onGameView={(value) => patch('gameView', value)}
+              onTerminal={(value) => patch('terminal', value)}
+              onUi={(value) => patch('ui', value)}
+              terminal={draft.terminal}
+              ui={draft.ui}
             />
+          </SettingsSection>
+        )}
 
-            <div className="settings-inline">
-              <NumberField
-                label={t('settings.client.appearance.fontSizeLabel')}
-                name="global-font-size"
-                onChange={(value) =>
-                  patch('terminal', { fontSize: Number.parseInt(value, 10) || 0 })
-                }
-                value={draft.terminal.fontSize || ''}
-              />
-              <SelectField
-                label={t('settings.profile.themeLabel')}
-                name="global-theme"
-                onChange={(value) => patch('ui', { theme: value as GlobalDraft['ui']['theme'] })}
-                options={[
-                  { value: 'system', label: t('settings.profile.themeSystem') },
-                  ...themes.map((theme) => ({ value: theme.id, label: theme.label }))
-                ]}
-                value={draft.ui.theme}
-              />
-              <SelectField
-                label={t('settings.client.appearance.densityLabel')}
-                name="global-density"
-                onChange={(value) =>
-                  patch('ui', { density: value as GlobalDraft['ui']['density'] })
-                }
-                options={[
-                  { value: 'auto', label: t('settings.client.appearance.densityAuto') },
-                  {
-                    value: 'comfortable',
-                    label: t('settings.client.appearance.densityComfortable')
-                  },
-                  { value: 'compact', label: t('settings.client.appearance.densityCompact') }
-                ]}
-                value={draft.ui.density}
-              />
-              <SelectField
-                label={t('settings.client.appearance.tabPlacementLabel')}
-                name="global-tabs"
-                onChange={(value) => patch('ui', { tabs: value as GlobalDraft['ui']['tabs'] })}
-                options={[
-                  { value: 'left', label: t('settings.client.appearance.tabsLeft') },
-                  { value: 'right', label: t('settings.client.appearance.tabsRight') },
-                  { value: 'top', label: t('settings.client.appearance.tabsTop') }
-                ]}
-                value={draft.ui.tabs}
-              />
-              <CheckField
-                checked={draft.ui.tabsAutoHide}
-                hint={t('settings.client.appearance.tabsAutoHideHint')}
-                label={t('settings.client.appearance.tabsAutoHide')}
-                name="global-tabs-auto-hide"
-                onChange={(value) => patch('ui', { tabsAutoHide: value })}
-              />
-              <SelectField
-                hint={t('settings.client.appearance.cardsSideHint')}
-                label={t('settings.client.appearance.cardsSideLabel')}
-                name="global-cards-side"
-                onChange={(value) => {
-                  const cards = CARDS_SIDES.find((side) => side === value);
-                  if (cards) patch('ui', { cards });
-                }}
-                options={CARDS_SIDES.map((side) => ({
-                  value: side,
-                  label: CARDS_SIDE_LABEL[side]
-                }))}
-                value={draft.ui.cards}
-              />
-              <SelectField
-                hint={t('settings.client.appearance.routeViewHint')}
-                label={t('settings.client.appearance.routeViewLabel')}
-                name="global-route-view"
-                onChange={(value) => {
-                  const routeView = ROUTE_VIEWS.find((view) => view === value);
-                  if (routeView) patch('ui', { routeView });
-                }}
-                options={ROUTE_VIEWS.map((view) => ({
-                  value: view,
-                  label: ROUTE_VIEW_LABEL[view]
-                }))}
-                value={draft.ui.routeView}
-              />
-              <SelectField
-                hint={t('settings.client.appearance.gameDockHint')}
-                label={t('settings.client.appearance.gameDockLabel')}
-                name="global-game-dock"
-                onChange={(value) => isGameDock(value) && patch('gameView', { dock: value })}
-                options={GAME_DOCKS.map((dock) => ({ value: dock, label: dockLabel(dock) }))}
-                value={draft.gameView.dock}
-              />
-              <NumberField
-                hint={t('settings.client.appearance.gameOpacityHint', {
-                  floor: Math.round(GAME_VIEW_OPACITY_FLOOR * 100)
-                })}
-                label={t('settings.client.appearance.gameOpacityLabel')}
-                name="global-game-opacity"
-                onChange={(value) => {
-                  const share = shareOf(value);
-                  if (share !== undefined)
-                    patch('gameView', { opacity: Math.max(GAME_VIEW_OPACITY_FLOOR, share) });
-                }}
-                value={percent(draft.gameView.opacity)}
-              />
-              <NumberField
-                hint={t('settings.client.appearance.roomArtOpacityHint')}
-                label={t('settings.client.appearance.roomArtOpacityLabel')}
-                name="global-room-art-opacity"
-                onChange={(value) => {
-                  const share = shareOf(value);
-                  if (share !== undefined) patch('gameView', { roomArtOpacity: share });
-                }}
-                value={percent(draft.gameView.roomArtOpacity)}
-              />
-              <SelectField
-                hint={t('settings.client.appearance.combatZoomHint')}
-                label={t('settings.client.appearance.combatZoomLabel')}
-                name="global-game-combat-zoom"
-                onChange={(value) => patch('gameView', { combatZoom: asCombatZoom(Number(value)) })}
-                options={COMBAT_ZOOMS.map((zoom) => ({
-                  value: String(zoom),
-                  label:
-                    zoom === 0
-                      ? t('settings.client.appearance.combatZoomOff')
-                      : t('settings.client.appearance.combatZoomBigger', {
-                          percent: Math.round(zoom * 100)
-                        })
-                }))}
-                value={String(draft.gameView.combatZoom)}
-              />
-            </div>
-
-            <CheckField
-              checked={draft.gameView.tutorial}
-              label={t('settings.client.appearance.gameTutorial')}
-              name="global-game-tutorial"
-              onChange={(value) => patch('gameView', { tutorial: value })}
-            />
-
-            <CheckField
-              checked={draft.ui.showHud}
-              label={t('settings.client.appearance.showHud')}
-              name="global-hud"
-              onChange={(value) => patch('ui', { showHud: value })}
-            />
-            <CheckField
-              checked={draft.ui.showLogo}
-              label={t('settings.client.appearance.showLogo')}
-              name="global-show-logo"
-              onChange={(value) => patch('ui', { showLogo: value })}
-            />
-            <CheckField
-              checked={draft.ui.partyRecap}
-              label={t('settings.client.appearance.partyRecap')}
-              name="global-party-recap"
-              onChange={(value) => patch('ui', { partyRecap: value })}
-            />
-
-            {/*
-            The console's own colours, above the pair below because it outranks
-            them: naming a palette settles what the console looks like, and the
-            two keys under it only answer the case where nothing was named. The
-            offer is grouped by which way round each palette reads, since a
-            light palette on a dark theme is a decision, not an accident.
-          */}
-            <SelectField
-              hint={t('settings.client.appearance.consolePaletteHint')}
-              label={t('settings.client.appearance.consolePaletteLabel')}
-              name="global-console-palette"
-              onChange={(value) =>
-                patch('ui', { consolePalette: value as GlobalDraft['ui']['consolePalette'] })
-              }
-              options={consolePalettes}
-              value={draft.ui.consolePalette}
-            />
-
-            {/*
-            The switch and the choice it discloses, on one row — the pattern
-            Auto-Retreat and Anti-Idle already use. Both are drawn under every
-            theme, not only a light one: a setting that vanished when you
-            switched to a dark theme would be one nobody could find again.
-
-            The hint says outright when the palette above outranks them, rather
-            than the pair quietly ceasing to do anything: a control that stops
-            working without saying so is the worse of the two failures.
-          */}
-            <div className="settings-inline">
-              <CheckField
-                checked={draft.ui.consoleKeepDark}
-                hint={
-                  draft.ui.consolePalette === 'theme'
-                    ? t('settings.client.appearance.consoleKeepDarkHint')
-                    : t('settings.client.appearance.consoleKeepDarkOutranked')
-                }
-                label={t('settings.client.appearance.consoleKeepDarkLabel')}
-                name="global-console-keep-dark"
-                onChange={(value) => patch('ui', { consoleKeepDark: value })}
-              />
-              {draft.ui.consoleKeepDark && (
-                <SelectField
-                  label={t('settings.client.appearance.consoleDarkThemeLabel')}
-                  name="global-console-dark-theme"
-                  onChange={(value) =>
-                    patch('ui', {
-                      consoleDarkTheme: value as GlobalDraft['ui']['consoleDarkTheme']
-                    })
-                  }
-                  options={darkThemes.map((theme) => ({ value: theme.id, label: theme.label }))}
-                  value={draft.ui.consoleDarkTheme}
-                />
-              )}
-            </div>
-
-            <Advanced label={t('settings.client.appearance.advancedConsole')}>
-              <div className="settings-inline">
-                <NumberField
-                  label={t('settings.client.appearance.scrollbackLabel')}
-                  name="global-scrollback"
-                  onChange={(value) =>
-                    patch('terminal', { scrollback: Number.parseInt(value, 10) || 0 })
-                  }
-                  value={draft.terminal.scrollback || ''}
-                />
-                <SelectField
-                  label={t('settings.client.appearance.cursorStyleLabel')}
-                  name="global-cursor"
-                  onChange={(value) =>
-                    patch('terminal', {
-                      cursorStyle: value as GlobalDraft['terminal']['cursorStyle']
-                    })
-                  }
-                  options={[
-                    { value: 'block', label: t('settings.client.appearance.cursorBlock') },
-                    { value: 'underline', label: t('settings.client.appearance.cursorUnderline') },
-                    { value: 'bar', label: t('settings.client.appearance.cursorBar') }
-                  ]}
-                  value={draft.terminal.cursorStyle}
-                />
-                <CheckField
-                  checked={draft.terminal.cursorBlink}
-                  label={t('settings.client.appearance.cursorBlink')}
-                  name="global-cursor-blink"
-                  onChange={(value) => patch('terminal', { cursorBlink: value })}
-                />
-                <CheckField
-                  checked={draft.terminal.timestamps}
-                  hint={t('settings.client.appearance.timestampsHint')}
-                  label={t('settings.client.appearance.timestampsLabel')}
-                  name="global-timestamps"
-                  onChange={(value) => patch('terminal', { timestamps: value })}
-                />
-                <CheckField
-                  checked={draft.terminal.localEcho}
-                  hint={t('settings.client.appearance.localEchoHint')}
-                  label={t('settings.client.appearance.localEchoLabel')}
-                  name="global-local-echo"
-                  onChange={(value) => patch('terminal', { localEcho: value })}
-                />
-              </div>
-              <TextField
-                hint={t('settings.client.appearance.uiFontHint')}
-                label={t('settings.client.appearance.uiFontLabel')}
-                name="global-ui-font"
-                onChange={(value) => patch('ui', { fontFamily: value })}
-                placeholder={t('settings.client.appearance.uiFontPlaceholder')}
-                spellCheck={false}
-                value={draft.ui.fontFamily}
-                wide
-              />
-
-              <fieldset className="settings-menus" data-fieldset="appearance-vitals">
-                <legend>{t('settings.client.appearance.vitalsLegend')}</legend>
-                <p className="settings-note">{t('settings.client.appearance.vitalsNote')}</p>
-                {(['hp', 'mana'] as const).map((vital) => (
-                  <div className="settings-inline" key={vital}>
-                    <NumberField
-                      label={t('settings.client.appearance.vitalCautionPercent', {
-                        vitalName:
-                          vital === 'hp'
-                            ? t('settings.client.appearance.vitalHealth')
-                            : t('settings.client.appearance.vitalMana')
-                      })}
-                      name={`global-${vital}-caution`}
-                      onChange={(value) =>
-                        patch('ui', {
-                          vitals: {
-                            ...draft.ui.vitals,
-                            [vital]: { ...draft.ui.vitals[vital], caution: fraction(value) }
-                          }
-                        })
-                      }
-                      value={percent(draft.ui.vitals[vital].caution)}
-                    />
-                    <NumberField
-                      label={t('settings.client.appearance.vitalCriticalPercent')}
-                      name={`global-${vital}-critical`}
-                      onChange={(value) =>
-                        patch('ui', {
-                          vitals: {
-                            ...draft.ui.vitals,
-                            [vital]: { ...draft.ui.vitals[vital], critical: fraction(value) }
-                          }
-                        })
-                      }
-                      value={percent(draft.ui.vitals[vital].critical)}
-                    />
-                  </div>
-                ))}
-              </fieldset>
-            </Advanced>
+        {shows('portraits') && (
+          <SettingsSection {...sectionOf('portraits')}>
+            <ArtFields onChange={(art) => patch('art', art)} value={draft.art} />
+            <PeerFields onChange={(peers) => patch('peers', peers)} value={draft.peers} />
           </SettingsSection>
         )}
 
@@ -793,25 +439,66 @@ export default function GlobalSettings({
           <SettingsSection {...sectionOf('realm')}>
             <p className="settings-note">{t('settings.global.realm.noteBeforeCharacter')}</p>
 
-            <div className="settings-inline">
-              <TextField
-                label={t('settings.profile.hostLabel')}
-                name="global-host"
-                onChange={(value) => patch('connection', { host: value })}
-                placeholder={t('settings.global.realm.hostPlaceholder')}
-                spellCheck={false}
-                value={draft.connection.host}
-              />
-              <NumberField
-                label={t('settings.profile.portLabel')}
-                name="global-port"
-                onChange={(value) => patch('connection', { port: Number.parseInt(value, 10) || 0 })}
-                value={draft.connection.port || ''}
-              />
-            </div>
-
-            <ArtFields onChange={(art) => patch('art', art)} value={draft.art} />
-            <PeerFields onChange={(peers) => patch('peers', peers)} value={draft.peers} />
+            <fieldset className="settings-menus" data-fieldset="realm-connection">
+              <legend>{t('settings.global.realm.connectionLegend')}</legend>
+              <div className="settings-inline">
+                <TextField
+                  label={t('settings.profile.hostLabel')}
+                  name="global-host"
+                  onChange={(value) => patch('connection', { host: value })}
+                  placeholder={t('settings.global.realm.hostPlaceholder')}
+                  spellCheck={false}
+                  value={draft.connection.host}
+                />
+                <NumberField
+                  label={t('settings.profile.portLabel')}
+                  name="global-port"
+                  onChange={(value) =>
+                    patch('connection', { port: Number.parseInt(value, 10) || 0 })
+                  }
+                  value={draft.connection.port || ''}
+                />
+              </div>
+              {/* The switch, when it fires and what it sends: one row, because
+                the two figures mean nothing without the switch above them. */}
+              <div className="settings-inline">
+                <CheckField
+                  checked={draft.automation.idle.enabled}
+                  label={t('settings.global.realm.idleEnabled')}
+                  name="global-idle"
+                  setting="automation.idle.enabled"
+                  onChange={(value) =>
+                    automation({ idle: { ...draft.automation.idle, enabled: value } })
+                  }
+                />
+                <NumberField
+                  label={t('settings.global.realm.idleAfterLabel')}
+                  name="global-idle-after"
+                  unit="seconds"
+                  setting="automation.idle.afterSeconds"
+                  onChange={(value) =>
+                    automation({
+                      idle: {
+                        ...draft.automation.idle,
+                        afterSeconds: Number.parseInt(value, 10) || 0
+                      }
+                    })
+                  }
+                  value={draft.automation.idle.afterSeconds}
+                />
+                <TextField
+                  label={t('settings.global.realm.idleCommandLabel')}
+                  name="global-idle-command"
+                  setting="automation.idle.command"
+                  onChange={(value) =>
+                    automation({ idle: { ...draft.automation.idle, command: value } })
+                  }
+                  placeholder={t('settings.global.realm.idleCommandPlaceholder')}
+                  spellCheck={false}
+                  value={draft.automation.idle.command}
+                />
+              </div>
+            </fieldset>
 
             <Advanced label={t('settings.advancedWire')}>
               <SelectField
@@ -825,83 +512,27 @@ export default function GlobalSettings({
               <fieldset className="settings-menus" data-fieldset="realm-login">
                 <legend>{t('settings.realms.loginLegend')}</legend>
                 <p className="settings-note">{t('settings.global.realm.loginMenusNote')}</p>
-                {draft.connection.login.steps.length > 0 && (
-                  <ul className="settings-steps">
-                    {draft.connection.login.steps.map((step, index) => (
-                      <li key={index}>
-                        <input
-                          aria-label={t('settings.login.stepWhenAria', { stepNumber: index + 1 })}
-                          onChange={(event) =>
-                            patch('connection', {
-                              login: {
-                                ...draft.connection.login,
-                                steps: draft.connection.login.steps.map((entry, at) =>
-                                  at === index ? { ...entry, when: event.target.value } : entry
-                                )
-                              }
-                            })
-                          }
-                          placeholder={t('settings.realms.stepWhenPlaceholder')}
-                          value={step.when}
-                        />
-                        <span aria-hidden="true" className="arrow">
-                          →
-                        </span>
-                        <input
-                          aria-label={t('settings.login.stepSendAria', { stepNumber: index + 1 })}
-                          className="answer"
-                          onChange={(event) =>
-                            patch('connection', {
-                              login: {
-                                ...draft.connection.login,
-                                steps: draft.connection.login.steps.map((entry, at) =>
-                                  at === index ? { ...entry, send: event.target.value } : entry
-                                )
-                              }
-                            })
-                          }
-                          placeholder={t('settings.global.realm.loginMenuSendPlaceholder')}
-                          value={step.send}
-                        />
-                        <input
-                          aria-label={t('settings.login.stepRepeatAria', { stepNumber: index + 1 })}
-                          checked={step.repeat ?? false}
-                          className="repeat"
-                          onChange={(event) =>
-                            patch('connection', {
-                              login: {
-                                ...draft.connection.login,
-                                steps: draft.connection.login.steps.map((entry, at) =>
-                                  at === index ? { ...entry, repeat: event.target.checked } : entry
-                                )
-                              }
-                            })
-                          }
-                          title={t('settings.login.stepRepeatTitle')}
-                          type="checkbox"
-                        />
-                        <button
-                          aria-label={t('settings.login.removeStepAria', { stepNumber: index + 1 })}
-                          className="quiet"
-                          onClick={() =>
-                            patch('connection', {
-                              login: {
-                                ...draft.connection.login,
-                                steps: draft.connection.login.steps.filter((_, at) => at !== index)
-                              }
-                            })
-                          }
-                          title={t('settings.login.removeStepTitle')}
-                          type="button"
-                        >
-                          <Icon name="close" />
-                        </button>
-                      </li>
-                    ))}
-                  </ul>
-                )}
-                <button
-                  className="quiet add-step"
+                <TextField
+                  hint={t('settings.global.realm.onEnterHint')}
+                  label={t('settings.global.realm.onEnterLabel')}
+                  name="global-enter"
+                  setting="automation.onEnterRealm"
+                  onChange={(value) => automation({ onEnterRealm: splitNames(value) })}
+                  placeholder={t('settings.global.realm.onEnterPlaceholder')}
+                  spellCheck={false}
+                  value={joinNames(draft.automation.onEnterRealm)}
+                  wide
+                />
+                <LoginStepRows
+                  onChange={(steps) =>
+                    patch('connection', { login: { ...draft.connection.login, steps } })
+                  }
+                  sendPlaceholder={t('settings.global.realm.loginMenuSendPlaceholder')}
+                  steps={draft.connection.login.steps}
+                  whenPlaceholder={t('settings.realms.stepWhenPlaceholder')}
+                />
+                <AddButton
+                  label={t('settings.login.addStep')}
                   onClick={() =>
                     patch('connection', {
                       login: {
@@ -910,11 +541,7 @@ export default function GlobalSettings({
                       }
                     })
                   }
-                  type="button"
-                >
-                  <Icon name="plus" />
-                  <span>{t('settings.login.addStep')}</span>
-                </button>
+                />
               </fieldset>
             </Advanced>
           </SettingsSection>
@@ -932,120 +559,20 @@ export default function GlobalSettings({
 
             <p className="settings-warn">{t('settings.combat.openingFightsWarning')}</p>
 
-            <CheckField
-              checked={draft.automation.combat.retaliate}
-              hint={t('settings.combat.hitBackHint')}
-              label={t('settings.combat.hitBack')}
-              name="global-retaliate"
-              setting="automation.combat.retaliate"
-              onChange={(value) =>
-                automation({ combat: { ...draft.automation.combat, retaliate: value } })
-              }
-            />
-            <CheckField
-              checked={draft.automation.combat.politeAttacks}
-              hint={t('settings.combat.politeAttacksHint')}
-              label={t('settings.combat.politeAttacks')}
-              name="global-polite-attacks"
-              setting="automation.combat.politeAttacks"
-              onChange={(value) =>
-                automation({ combat: { ...draft.automation.combat, politeAttacks: value } })
-              }
-            />
+            <WhenToAttackFieldset form={attackForm} namePrefix="global-" patch={attackChange} />
 
-            <div className="settings-inline">
-              <FightWordFields
-                attack={draft.automation.combat.attack}
-                chosen={null}
-                onAttack={(value) =>
-                  automation({ combat: { ...draft.automation.combat, attack: value } })
-                }
-                onOpener={(value) =>
-                  automation({ combat: { ...draft.automation.combat, opener: value } })
-                }
-                opener={draft.automation.combat.opener}
-                prefix="global-"
-              />
-              {/*
-              The same four words the character form shows, rather than the
-              policy names out of the schema. `hostile` and `likely` are the
-              config's vocabulary and mean nothing to somebody reading a
-              form -- and two screens naming one setting two ways is how a
-              player comes to believe they are two settings.
-            */}
-              <SelectField
-                hint={t('settings.combat.engageHint')}
-                label={t('settings.combat.engageLabel')}
-                name="global-engage"
-                setting="automation.combat.engage"
-                onChange={(value) =>
-                  automation({
-                    combat: { ...draft.automation.combat, engage: value as EngagePolicy }
-                  })
-                }
-                options={[
-                  { value: 'none', label: t('settings.combat.engageNone') },
-                  { value: 'hostile', label: t('settings.combat.engageHostile') },
-                  { value: 'likely', label: t('settings.combat.engageLikely') },
-                  { value: 'all', label: t('settings.combat.engageAll') }
-                ]}
-                value={draft.automation.combat.engage}
-              />
-            </div>
-            <CheckField
-              checked={draft.automation.combat.hideForOpener}
-              hint={t('settings.combat.hideForOpenerHint')}
-              label={t('settings.combat.hideForOpener')}
-              name="global-hide-for-opener"
-              setting="automation.combat.hideForOpener"
-              onChange={(value) =>
-                automation({ combat: { ...draft.automation.combat, hideForOpener: value } })
-              }
+            <AttacksFieldset
+              chosen={null}
+              form={attackForm}
+              namePrefix="global-"
+              patch={attackChange}
             />
-
-            <div className="settings-inline">
-              <NumberField
-                hint={t('settings.combat.maxMobsHint')}
-                label={t('settings.combat.maxMobsLabel')}
-                name="global-max-mobs"
-                setting="automation.combat.maxMobs"
-                onChange={(value) =>
-                  automation({
-                    combat: {
-                      ...draft.automation.combat,
-                      maxMobs: Number.parseInt(value, 10) || 0
-                    }
-                  })
-                }
-                value={String(draft.automation.combat.maxMobs)}
-              />
-              <NumberField
-                hint={t('settings.combat.minMobsHint')}
-                label={t('settings.combat.minMobsLabel')}
-                name="global-min-mobs"
-                setting="automation.combat.minMobs"
-                onChange={(value) =>
-                  automation({
-                    combat: {
-                      ...draft.automation.combat,
-                      minMobs: Math.max(0, Number.parseInt(value, 10) || 0)
-                    }
-                  })
-                }
-                value={String(draft.automation.combat.minMobs)}
-              />
-            </div>
 
             <MonsterFields
               namePrefix="global-"
               caps={draft.automation.combat}
               choices={draft.automation.combat}
               onCaps={combatChange}
-              onChoices={combatChange}
-            />
-            <FightOddsFields
-              namePrefix="global-"
-              choices={draft.automation.combat}
               onChoices={combatChange}
             />
             <fieldset className="settings-menus" data-fieldset="combat-mob-rules">
@@ -1068,24 +595,12 @@ export default function GlobalSettings({
                 rows={draft.automation.combat.mobRules}
               />
             </fieldset>
+            <FightOddsFields
+              namePrefix="global-"
+              choices={draft.automation.combat}
+              onChoices={combatChange}
+            />
             <Advanced label={t('settings.global.combat.advancedPacing')}>
-              <div className="settings-inline">
-                <NumberField
-                  hint={t('settings.combat.refreshHint')}
-                  label={t('settings.combat.refreshLabel')}
-                  name="global-refresh"
-                  setting="automation.combat.refreshRounds"
-                  onChange={(value) =>
-                    automation({
-                      combat: {
-                        ...draft.automation.combat,
-                        refreshRounds: Number.parseInt(value, 10) || 0
-                      }
-                    })
-                  }
-                  value={draft.automation.combat.refreshRounds}
-                />
-              </div>
               <p className="settings-note">{t('settings.global.combat.pacingNote')}</p>
               <div className="settings-inline">
                 <NumberField
@@ -1105,6 +620,7 @@ export default function GlobalSettings({
                 <NumberField
                   label={t('settings.global.combat.pacingMinGapLabel')}
                   name="global-pacing-gap"
+                  unit="milliseconds"
                   setting="automation.pacing.minGapMs"
                   onChange={(value) =>
                     automation({
@@ -1119,6 +635,7 @@ export default function GlobalSettings({
                 <NumberField
                   label={t('settings.global.combat.pacingTimeoutLabel')}
                   name="global-pacing-timeout"
+                  unit="milliseconds"
                   setting="automation.pacing.ackTimeoutMs"
                   onChange={(value) =>
                     automation({
@@ -1141,7 +658,6 @@ export default function GlobalSettings({
           <SettingsSection {...sectionOf('health')}>
             <fieldset className="settings-menus" data-fieldset="health-recover">
               <legend>{t('settings.health.recoverLegend')}</legend>
-              <p className="settings-note">{t('settings.health.restingNote')}</p>
               <RestFields
                 bands={draft.ui.vitals}
                 checks={draft.automation.health}
@@ -1175,51 +691,14 @@ export default function GlobalSettings({
               />
             </fieldset>
 
-            {/*
-            The player's own *use this when that* list, on this page too
-            (todo 00). It was the character page's alone, which made it the one
-            overlay-able list a new character could never be given a starting
-            point for — the two named slots that used to stand here are gone,
-            and this says everything they said.
-
-            No `serving` suggestions: the realm's item list is a session's
-            answer about a character's realm, and this page is every realm.
-          */}
-            <fieldset className="settings-menus" data-fieldset="health-potions">
-              <legend>{t('settings.health.potionRuleLegend')}</legend>
-              <p className="settings-note">{t('settings.health.potionRuleNote')}</p>
-              <PotionList
-                setting="automation.health.potions"
-                namePrefix="global-potion"
-                onChange={(potions) =>
-                  automation({ health: { ...draft.automation.health, potions } })
-                }
-                potions={draft.automation.health.potions}
-                serving={{}}
-              />
-              {/* The realm's own half of the same list. No rows drawn beside
-                  it here: which wards exist is a property of a realm, and this
-                  page is every realm. */}
-              <CheckField
-                checked={draft.automation.health.useWards}
-                hint={t('settings.health.useWardsHint')}
-                label={t('settings.health.useWards')}
-                name="global-use-wards"
-                setting="automation.health.useWards"
-                onChange={(value) =>
-                  automation({ health: { ...draft.automation.health, useWards: value } })
-                }
-              />
-            </fieldset>
-
             <fieldset className="settings-menus" data-fieldset="health-retreat">
               <legend>{t('settings.health.retreatLegend')}</legend>
-              <p className="settings-note">{t('settings.health.retreatHint')}</p>
               {/* The switch and the two figures it runs on are one row, the same
                 shape a character's own Health tab draws them in. */}
               <div className="settings-inline">
                 <CheckField
                   checked={draft.automation.retreat.enabled}
+                  hint={t('settings.health.retreatHint')}
                   label={t('settings.health.retreatLabel')}
                   name="global-retreat"
                   setting="automation.safety.retreat.enabled"
@@ -1268,39 +747,24 @@ export default function GlobalSettings({
                   value={draft.automation.retreat.whenOutnumbered}
                 />
               </div>
-              <SelectField
-                hint={t('settings.health.retreatStrategyHint')}
-                label={t('settings.health.retreatStrategyLabel')}
-                name="global-retreat-strategy"
-                setting="automation.safety.retreat.strategy"
-                onChange={(value) =>
-                  automation({
-                    retreat: {
-                      ...draft.automation.retreat,
-                      strategy: RETREAT_STRATEGIES.includes(value as RetreatStrategy)
-                        ? (value as RetreatStrategy)
-                        : 'step-back'
-                    }
-                  })
-                }
-                options={RETREAT_OPTIONS()}
-                value={draft.automation.retreat.strategy}
-              />
-              {draft.automation.retreat.strategy === 'safe-haven' && (
-                <TextField
-                  hint={t('settings.health.safeHavenHint')}
-                  label={t('settings.health.safeHavenLabel')}
-                  name="global-retreat-haven"
-                  setting="automation.safety.retreat.safeHavenRoom"
-                  onChange={(value) =>
-                    automation({ retreat: { ...draft.automation.retreat, safeHavenRoom: value } })
-                  }
-                  placeholder={t('settings.health.safeHavenPlaceholder')}
-                  spellCheck={false}
-                  value={draft.automation.retreat.safeHavenRoom}
-                  wide
+              <div className="settings-inline">
+                <RunBetweenRoundsField
+                  checked={draft.automation.movement.runBetweenRounds}
+                  namePrefix="global-"
+                  onChange={(runBetweenRounds) => moveChoice({ runBetweenRounds })}
                 />
-              )}
+                <RunToFields
+                  namePrefix="global-"
+                  onSafeHavenRoom={(safeHavenRoom) =>
+                    automation({ retreat: { ...draft.automation.retreat, safeHavenRoom } })
+                  }
+                  onStrategy={(strategy) =>
+                    automation({ retreat: { ...draft.automation.retreat, strategy } })
+                  }
+                  safeHavenRoom={draft.automation.retreat.safeHavenRoom}
+                  strategy={draft.automation.retreat.strategy}
+                />
+              </div>
               {/* The command is the realm's own, so Global states none (todo 813). */}
               <FleeGotoFields
                 bar={(typed) => barOfHealth(fraction(typed))}
@@ -1364,21 +828,13 @@ export default function GlobalSettings({
                       hangUp: { ...draft.automation.hangUp, afterRunSeconds: whole(value) }
                     })
                   }
+                  unit="seconds"
                   value={String(draft.automation.hangUp.afterRunSeconds)}
                 />
               </div>
               <CheckField
-                checked={draft.automation.hangUp.penalties}
-                hint={t('settings.health.hangPenaltiesHint')}
-                label={t('settings.health.hangPenaltiesLabel')}
-                name="global-hang-penalties"
-                setting="automation.safety.hangUp.penalties"
-                onChange={(value) =>
-                  automation({ hangUp: { ...draft.automation.hangUp, penalties: value } })
-                }
-              />
-              <CheckField
                 checked={draft.automation.hangUp.onPlayerInRoom}
+                hint={t('settings.health.hangUpOnPlayerHint')}
                 label={t('settings.health.hangUpOnPlayer')}
                 name="global-hangup-player"
                 setting="automation.safety.hangUp.onPlayerInRoom"
@@ -1398,36 +854,53 @@ export default function GlobalSettings({
                   automation({ hangUp: { ...draft.automation.hangUp, whenNaked } })
                 }
                 whenNaked={draft.automation.hangUp.whenNaked}
-              />
+              >
+                <CheckField
+                  checked={draft.automation.hangUp.penalties}
+                  hint={t('settings.health.hangPenaltiesHint')}
+                  label={t('settings.health.hangPenaltiesLabel')}
+                  name="global-hang-penalties"
+                  setting="automation.safety.hangUp.penalties"
+                  onChange={(value) =>
+                    automation({ hangUp: { ...draft.automation.hangUp, penalties: value } })
+                  }
+                />
+              </NakedHangUpFields>
             </fieldset>
 
-            <fieldset className="settings-menus" data-fieldset="health-pvp">
-              <legend>{t('settings.health.pvpLegend')}</legend>
-              <CheckField
-                checked={draft.automation.pvp.notifyGang}
-                hint={t('settings.health.pvpNotifyHint')}
-                label={t('settings.health.pvpNotifyLabel')}
-                name="global-pvp-notify"
-                setting="automation.safety.pvp.notifyGang"
-                onChange={(value) =>
-                  automation({ pvp: { ...draft.automation.pvp, notifyGang: value } })
+            <PvpFieldset
+              namePrefix="global-"
+              onChange={(pvp) => automation({ pvp })}
+              value={draft.automation.pvp}
+            />
+
+            {/* The player's own *use this when that* list (todo 00), with no `serving`
+                suggestions: the realm's item list is a session's answer about one
+                character's realm, and this page is every realm. */}
+            <fieldset className="settings-menus" data-fieldset="health-potions">
+              <legend>{t('settings.health.potionRuleLegend')}</legend>
+              <p className="settings-note">{t('settings.health.potionRuleNote')}</p>
+              <PotionList
+                setting="automation.health.potions"
+                namePrefix="global-potion"
+                onChange={(potions) =>
+                  automation({ health: { ...draft.automation.health, potions } })
                 }
+                potions={draft.automation.health.potions}
+                serving={{}}
               />
-              <SelectField
-                hint={t('settings.health.pvpActionHint')}
-                label={t('settings.health.pvpActionLabel')}
-                name="global-pvp-action"
-                setting="automation.safety.pvp.action"
+              {/* The realm's own half of the same list. No rows drawn beside
+                  it here: which wards exist is a property of a realm, and this
+                  page is every realm. */}
+              <CheckField
+                checked={draft.automation.health.useWards}
+                hint={t('settings.health.useWardsHint')}
+                label={t('settings.health.useWards')}
+                name="global-use-wards"
+                setting="automation.health.useWards"
                 onChange={(value) =>
-                  automation({
-                    pvp: {
-                      ...draft.automation.pvp,
-                      action: PVP_ACTIONS.find((action) => action === value) ?? 'none'
-                    }
-                  })
+                  automation({ health: { ...draft.automation.health, useWards: value } })
                 }
-                options={PVP_ACTIONS.map((action) => ({ value: action, label: action }))}
-                value={draft.automation.pvp.action}
               />
             </fieldset>
           </SettingsSection>
@@ -1517,16 +990,6 @@ export default function GlobalSettings({
                   healMinMana: percent(draft.automation.spells.healMinMana)
                 }}
               />
-              <CheckField
-                checked={draft.automation.spells.invokeItems}
-                hint={t('settings.spells.invokeItemsHint')}
-                label={t('settings.spells.invokeItemsLabel')}
-                name="global-invoke-items"
-                setting="automation.spells.invokeItems"
-                onChange={(value) =>
-                  automation({ spells: { ...draft.automation.spells, invokeItems: value } })
-                }
-              />
             </fieldset>
 
             <fieldset className="settings-menus" data-fieldset="spells-cures">
@@ -1568,6 +1031,21 @@ export default function GlobalSettings({
                 }}
               />
             </fieldset>
+
+            <InvokeFields
+              asks={draft.automation.asks}
+              chosen={draft.automation.spells.invokeWith}
+              enabled={draft.automation.spells.invokeItems}
+              namePrefix="global-"
+              onAsks={(asks) => automation({ asks })}
+              onChosen={(invokeWith) =>
+                automation({ spells: { ...draft.automation.spells, invokeWith } })
+              }
+              onEnabled={(invokeItems) =>
+                automation({ spells: { ...draft.automation.spells, invokeItems } })
+              }
+              realm={null}
+            />
           </SettingsSection>
         )}
 
@@ -1622,6 +1100,16 @@ export default function GlobalSettings({
                 setting="automation.remotes.party"
                 subject={t('settings.party.remotesLegend')}
               />
+              <TextField
+                label={t('settings.global.party.onPartyChangeLabel')}
+                name="global-party-change"
+                setting="automation.onPartyChange"
+                onChange={(value) => automation({ onPartyChange: value })}
+                placeholder={t('settings.global.party.onPartyChangePlaceholder')}
+                spellCheck={false}
+                value={draft.automation.onPartyChange}
+                wide
+              />
             </fieldset>
             <p className="settings-note">{t('settings.party.blessingsMoved')}</p>
           </SettingsSection>
@@ -1646,32 +1134,27 @@ export default function GlobalSettings({
               onChoice={moveChoice}
               value={draft.automation.movement}
             />
-
-            <fieldset className="settings-menus" data-fieldset="movement-stealth">
-              <legend>{t('settings.movement.stealthLegend')}</legend>
-              <SneakAndRunFields
-                choices={draft.automation.movement}
-                namePrefix="global-"
-                onChoice={moveChoice}
-                onChange={(fields) =>
-                  automation({ movement: { ...draft.automation.movement, ...fields } })
-                }
-                value={draft.automation.movement}
-              />
-            </fieldset>
-
-            <fieldset className="settings-menus" data-fieldset="movement-light">
-              <legend>{t('settings.movement.lightLegend')}</legend>
-              <LightFields
-                choices={draft.automation.movement}
-                namePrefix="global-"
-                onChoice={moveChoice}
-                onChange={(light) =>
-                  automation({ movement: { ...draft.automation.movement, ...light } })
-                }
-                value={draft.automation.movement}
-              />
-            </fieldset>
+            <SearchFieldset
+              idPrefix="global-"
+              onChange={(search) => automation({ search })}
+              onSearchHidden={(searchHidden) => moveChoice({ searchHidden })}
+              search={draft.automation.search}
+              searchHidden={draft.automation.movement.searchHidden}
+            />
+            <SneakFieldset
+              choices={draft.automation.movement}
+              namePrefix="global-"
+              onChoice={moveChoice}
+              onSneak={(sneak) => moveChoice({ sneak })}
+              sneak={draft.automation.movement.sneak}
+            />
+            <LightFieldset
+              choices={draft.automation.movement}
+              namePrefix="global-"
+              onChoice={moveChoice}
+              onChange={moveChoice}
+              value={draft.automation.movement}
+            />
 
             <fieldset className="settings-menus" data-fieldset="movement-afflictions">
               <legend>{t('settings.movement.afflictionsLegend')}</legend>
@@ -1684,18 +1167,14 @@ export default function GlobalSettings({
               />
             </fieldset>
 
-            <KeepOutFieldset
-              namePrefix="global-"
-              onChange={(keepOutOf) =>
-                automation({ movement: { ...draft.automation.movement, keepOutOf } })
-              }
-              value={draft.automation.movement.keepOutOf}
-            />
-
             <RoutingFieldset
               choices={draft.automation.movement}
+              collectKeys={draft.automation.movement.collectKeys}
+              keepOutOf={draft.automation.movement.keepOutOf}
               namePrefix="global-"
               onChoice={moveChoice}
+              onCollectKeys={(collectKeys) => moveChoice({ collectKeys })}
+              onKeepOutOf={(keepOutOf) => moveChoice({ keepOutOf })}
             />
 
             <fieldset className="settings-menus" data-fieldset="movement-rooms">
@@ -1708,75 +1187,90 @@ export default function GlobalSettings({
               />
             </fieldset>
 
-            <fieldset className="settings-menus" data-fieldset="movement-carry">
-              <legend>{t('settings.movement.carryLegend')}</legend>
-              <CheckField
-                checked={draft.automation.movement.recoverGear}
-                hint={t('settings.movement.recoverGearHint')}
-                label={t('settings.movement.recoverGear')}
-                name="global-recover-gear"
-                setting="automation.movement.recoverGear"
-                onChange={(value) =>
-                  automation({ movement: { ...draft.automation.movement, recoverGear: value } })
-                }
-              />
-              <CheckField
-                checked={draft.automation.movement.reequipOnRecover}
-                hint={t('settings.movement.reequipOnRecoverHint')}
-                label={t('settings.movement.reequipOnRecover')}
-                name="global-reequip-on-recover"
-                setting="automation.movement.reequipOnRecover"
-                onChange={(value) =>
-                  automation({
-                    movement: { ...draft.automation.movement, reequipOnRecover: value }
-                  })
-                }
-              />
-              <NumberField
-                hint={t('settings.movement.gearLockHoursHint')}
-                label={t('settings.movement.gearLockHoursLabel')}
-                name="global-gear-lock-hours"
-                setting="automation.movement.gearLockHours"
-                onChange={(value) =>
+            <Advanced label={t('settings.global.movement.advancedWalking')}>
+              <div className="settings-inline">
+                <NumberField
+                  hint={t('settings.global.movement.stepTimeoutHint')}
+                  label={t('settings.global.movement.stepTimeoutLabel')}
+                  name="global-step-timeout"
+                  unit="milliseconds"
+                  setting="automation.walk.stepTimeoutMs"
+                  onChange={(value) =>
+                    automation({
+                      walk: {
+                        ...draft.automation.walk,
+                        stepTimeoutMs: Number.parseInt(value, 10) || 0
+                      }
+                    })
+                  }
+                  value={draft.automation.walk.stepTimeoutMs}
+                />
+                <NumberField
+                  label={t('settings.global.movement.clearRouteLabel')}
+                  name="global-route-clear"
+                  unit="seconds"
+                  onChange={(value) =>
+                    automation({
+                      walk: {
+                        ...draft.automation.walk,
+                        clearAfterSeconds: Number.parseInt(value, 10) || 0
+                      }
+                    })
+                  }
+                  value={draft.automation.walk.clearAfterSeconds}
+                />
+              </div>
+            </Advanced>
+          </SettingsSection>
+        )}
+
+        {shows('loot') && (
+          <SettingsSection {...sectionOf('loot')}>
+            <CarrySections
+              blocks={draft.automation}
+              idPrefix="global-"
+              maxGets={draft.automation.remotes.maxGets}
+              onChange={automation}
+              onMaxGets={(value) =>
+                automation({
+                  remotes: {
+                    ...draft.automation.remotes,
+                    maxGets: int(
+                      value,
+                      DEFAULT_CONFIG.automation.remotes.maxGets,
+                      ...REMOTES_RANGES.maxGets
+                    )
+                  }
+                })
+              }
+            />
+            <CorpseFieldset>
+              <RecoverFields
+                namePrefix="global-"
+                onChange={({ recoverGear, reequipOnRecover, gearLockHours }) =>
                   automation({
                     movement: {
                       ...draft.automation.movement,
-                      gearLockHours: Number.parseInt(value, 10) || 0
+                      ...(recoverGear !== undefined && { recoverGear }),
+                      ...(reequipOnRecover !== undefined && { reequipOnRecover }),
+                      ...(gearLockHours !== undefined && {
+                        gearLockHours: Number.parseInt(gearLockHours, 10) || 0
+                      })
                     }
                   })
                 }
-                value={String(draft.automation.movement.gearLockHours)}
+                value={{
+                  ...draft.automation.movement,
+                  gearLockHours: String(draft.automation.movement.gearLockHours)
+                }}
               />
-              <CheckField
-                checked={draft.automation.movement.collectKeys}
-                hint={t('settings.movement.collectKeysHint')}
-                label={t('settings.movement.collectKeys')}
-                name="global-collect-keys"
-                setting="automation.movement.collectKeys"
-                onChange={(value) =>
-                  automation({ movement: { ...draft.automation.movement, collectKeys: value } })
-                }
-              />
-            </fieldset>
+            </CorpseFieldset>
+          </SettingsSection>
+        )}
 
-            <CarrySections blocks={draft.automation} idPrefix="global-" onChange={automation} />
-
-            <LoopSection
-              catalogue={catalogue}
-              loops={draft.loops}
-              note={t('settings.global.movement.loopsNote')}
-              onDonePicking={onDonePicking}
-              onOpenPicker={onOpenPicker}
-              onToggle={onToggleLoop}
-              picking={picking}
-            />
-
-            {/*
-              Where a character should be at all (todo 05). Beside the loops
-              and the floor below, because the three answer one question: where
-              this character spends its night, and what it takes to be worth
-              staying.
-            */}
+        {shows('hunting') && (
+          <SettingsSection {...sectionOf('hunting')}>
+            {/* Where a character spends its night (todo 05), its loops, and what stops a lap. */}
             <HuntingFieldset
               choices={draft.automation.hunting}
               onChoices={(choices) =>
@@ -1808,102 +1302,68 @@ export default function GlobalSettings({
               }
             />
 
-            {/*
-            Not behind Advanced: a floor that stops the lap is a decision about
-            the character's night, not a number with a right answer already.
-          */}
+            <LoopSection
+              catalogue={catalogue}
+              loops={draft.loops}
+              note={t('settings.global.movement.loopsNote')}
+              onDonePicking={onDonePicking}
+              onOpenPicker={onOpenPicker}
+              onToggle={onToggleLoop}
+              picking={picking}
+            />
+            {/* Not behind Advanced: a floor that stops the lap is a decision about the night. */}
             <LoopFields onChange={(walk) => automation({ walk })} walk={draft.automation.walk} />
-            <Advanced label={t('settings.global.movement.advancedWalking')}>
-              <div className="settings-inline">
-                <NumberField
-                  hint={t('settings.global.movement.stepTimeoutHint')}
-                  label={t('settings.global.movement.stepTimeoutLabel')}
-                  name="global-step-timeout"
-                  setting="automation.walk.stepTimeoutMs"
-                  onChange={(value) =>
-                    automation({
-                      walk: {
-                        ...draft.automation.walk,
-                        stepTimeoutMs: Number.parseInt(value, 10) || 0
-                      }
-                    })
-                  }
-                  value={draft.automation.walk.stepTimeoutMs}
-                />
-                <NumberField
-                  label={t('settings.global.movement.clearRouteLabel')}
-                  name="global-route-clear"
-                  onChange={(value) =>
-                    automation({
-                      walk: {
-                        ...draft.automation.walk,
-                        clearAfterSeconds: Number.parseInt(value, 10) || 0
-                      }
-                    })
-                  }
-                  value={draft.automation.walk.clearAfterSeconds}
-                />
-              </div>
-              {/* The switch, when it fires and what it sends: one row, because
-                the two figures mean nothing without the switch above them. */}
-              <div className="settings-inline">
-                <CheckField
-                  checked={draft.automation.idle.enabled}
-                  label={t('settings.global.movement.idleEnabled')}
-                  name="global-idle"
-                  setting="automation.idle.enabled"
-                  onChange={(value) =>
-                    automation({ idle: { ...draft.automation.idle, enabled: value } })
-                  }
-                />
-                <NumberField
-                  label={t('settings.global.movement.idleAfterLabel')}
-                  name="global-idle-after"
-                  setting="automation.idle.afterSeconds"
-                  onChange={(value) =>
-                    automation({
-                      idle: {
-                        ...draft.automation.idle,
-                        afterSeconds: Number.parseInt(value, 10) || 0
-                      }
-                    })
-                  }
-                  value={draft.automation.idle.afterSeconds}
-                />
-                <TextField
-                  label={t('settings.global.movement.idleCommandLabel')}
-                  name="global-idle-command"
-                  setting="automation.idle.command"
-                  onChange={(value) =>
-                    automation({ idle: { ...draft.automation.idle, command: value } })
-                  }
-                  placeholder={t('settings.global.movement.idleCommandPlaceholder')}
-                  spellCheck={false}
-                  value={draft.automation.idle.command}
-                />
-              </div>
-              <TextField
-                hint={t('settings.global.movement.onEnterHint')}
-                label={t('settings.global.movement.onEnterLabel')}
-                name="global-enter"
-                setting="automation.onEnterRealm"
-                onChange={(value) => automation({ onEnterRealm: splitNames(value) })}
-                placeholder={t('settings.global.movement.onEnterPlaceholder')}
-                spellCheck={false}
-                value={joinNames(draft.automation.onEnterRealm)}
-                wide
-              />
-              <TextField
-                label={t('settings.global.movement.onPartyChangeLabel')}
-                name="global-party-change"
-                setting="automation.onPartyChange"
-                onChange={(value) => automation({ onPartyChange: value })}
-                placeholder={t('settings.global.movement.onPartyChangePlaceholder')}
-                spellCheck={false}
-                value={draft.automation.onPartyChange}
-                wide
-              />
-            </Advanced>
+          </SettingsSection>
+        )}
+
+        {shows('gear') && (
+          <SettingsSection {...sectionOf('gear')}>
+            {/*
+              The kit, and when to be in it (todo 00). No monster suggestions
+              here: which monsters exist is a property of a realm, and this
+              page is every realm — the field stays typable, as the potion
+              rules' does.
+            */}
+            <EquipmentSetsFieldset
+              enabled={draft.automation.gear.enabled}
+              minSaved={draft.automation.gear.resistMinSaved}
+              mobs={[]}
+              namePrefix="global-gear"
+              onEnabled={(enabled) => automation({ gear: { ...draft.automation.gear, enabled } })}
+              onMinSaved={(value) =>
+                automation({ gear: { ...draft.automation.gear, resistMinSaved: whole(value) } })
+              }
+              onResists={(resists) => automation({ gear: { ...draft.automation.gear, resists } })}
+              onSets={(sets) => automation({ gear: { ...draft.automation.gear, sets } })}
+              resists={draft.automation.gear.resists}
+              sets={draft.automation.gear.sets}
+            />
+
+            <BetterGearFields
+              namePrefix="global-gear"
+              onUpgrades={(upgrades) =>
+                automation({ loot: { ...draft.automation.loot, upgrades } })
+              }
+              onWeights={(gearWeights) =>
+                automation({ loot: { ...draft.automation.loot, gearWeights } })
+              }
+              onPerSlot={(value) => {
+                const { offersPerSlot } = DEFAULT_CONFIG.automation.gear;
+                const perSlot = int(value, offersPerSlot, ...GEAR_RANGES.offersPerSlot);
+                automation({ gear: { ...draft.automation.gear, offersPerSlot: perSlot } });
+              }}
+              perSlot={draft.automation.gear.offersPerSlot}
+              upgrades={draft.automation.loot.upgrades}
+              weights={draft.automation.loot.gearWeights}
+            />
+
+            <OffRoundFields
+              every={String(draft.automation.gear.offRound.everyRounds)}
+              item={draft.automation.gear.offRound.item}
+              namePrefix="global-gear"
+              onEvery={(value) => offRound({ everyRounds: Number.parseInt(value, 10) || 0 })}
+              onItem={(item) => offRound({ item })}
+            />
           </SettingsSection>
         )}
 
@@ -1941,64 +1401,6 @@ export default function GlobalSettings({
           </SettingsSection>
         )}
 
-        {shows('gear') && (
-          <SettingsSection {...sectionOf('gear')}>
-            {/*
-              The kit, and when to be in it (todo 00). No monster suggestions
-              here: which monsters exist is a property of a realm, and this
-              page is every realm — the field stays typable, as the potion
-              rules' does.
-            */}
-            <fieldset className="settings-menus" data-fieldset="gear">
-              <legend>{t('settings.gear.legend')}</legend>
-              <p className="settings-note">{t('settings.gear.note')}</p>
-              <GearSwitches
-                enabled={draft.automation.gear.enabled}
-                namePrefix="global-gear"
-                onEnabled={(enabled) => automation({ gear: { ...draft.automation.gear, enabled } })}
-                onResists={(resists) => automation({ gear: { ...draft.automation.gear, resists } })}
-                minSaved={draft.automation.gear.resistMinSaved}
-                onMinSaved={(value) =>
-                  automation({ gear: { ...draft.automation.gear, resistMinSaved: whole(value) } })
-                }
-                resists={draft.automation.gear.resists}
-              />
-              <GearSetList
-                mobs={[]}
-                namePrefix="global-gear-set"
-                onChange={(sets) => automation({ gear: { ...draft.automation.gear, sets } })}
-                sets={draft.automation.gear.sets}
-              />
-            </fieldset>
-
-            <BetterGearFields
-              namePrefix="global-gear"
-              onUpgrades={(upgrades) =>
-                automation({ loot: { ...draft.automation.loot, upgrades } })
-              }
-              onWeights={(gearWeights) =>
-                automation({ loot: { ...draft.automation.loot, gearWeights } })
-              }
-              onPerSlot={(value) => {
-                const { offersPerSlot } = DEFAULT_CONFIG.automation.gear;
-                const perSlot = int(value, offersPerSlot, ...GEAR_RANGES.offersPerSlot);
-                automation({ gear: { ...draft.automation.gear, offersPerSlot: perSlot } });
-              }}
-              perSlot={draft.automation.gear.offersPerSlot}
-              upgrades={draft.automation.loot.upgrades}
-              weights={draft.automation.loot.gearWeights}
-            />
-
-            <OffRoundFields
-              every={String(draft.automation.gear.offRound.everyRounds)}
-              item={draft.automation.gear.offRound.item}
-              namePrefix="global-gear"
-              onEvery={(value) => offRound({ everyRounds: Number.parseInt(value, 10) || 0 })}
-              onItem={(item) => offRound({ item })}
-            />
-          </SettingsSection>
-        )}
-
         {shows('quests') && (
           <SettingsSection {...sectionOf('quests')}>
             <QuestsFieldset
@@ -2017,101 +1419,6 @@ export default function GlobalSettings({
           </SettingsSection>
         )}
 
-        {shows('remotes') && (
-          <SettingsSection {...sectionOf('remotes')}>
-            <fieldset className="settings-menus" data-fieldset="remotes">
-              <legend>{t('settings.remotes.legend')}</legend>
-              {/*
-              In the open, like Hang up and opening fights unasked, and for the
-              same reason: what this turns on is a channel by which somebody
-              else's typing moves a character.
-            */}
-              <p className="settings-warn">{t('settings.remotes.channelWarning')}</p>
-              <CheckField
-                checked={draft.automation.remotes.enabled}
-                hint={t('settings.remotes.answerHint')}
-                label={t('settings.remotes.enabledLabel')}
-                name="global-remotes-enabled"
-                setting="automation.remotes.enabled"
-                onChange={(value) =>
-                  automation({ remotes: { ...draft.automation.remotes, enabled: value } })
-                }
-              />
-              <RemoteSwitches
-                autoJoin={draft.automation.remotes.autoJoin}
-                gang={draft.automation.remotes.gang}
-                gangpath={draft.automation.remotes.gangpath}
-                maxGets={draft.automation.remotes.maxGets}
-                name="global-remotes"
-                onAutoJoin={(value) =>
-                  automation({ remotes: { ...draft.automation.remotes, autoJoin: value } })
-                }
-                onGang={(value) =>
-                  automation({ remotes: { ...draft.automation.remotes, gang: value } })
-                }
-                onGangpath={(value) =>
-                  automation({ remotes: { ...draft.automation.remotes, gangpath: value } })
-                }
-                onMaxGets={(value) =>
-                  automation({
-                    remotes: {
-                      ...draft.automation.remotes,
-                      maxGets: int(
-                        value,
-                        DEFAULT_CONFIG.automation.remotes.maxGets,
-                        ...REMOTES_RANGES.maxGets
-                      )
-                    }
-                  })
-                }
-                onRelogAndPanic={(value) =>
-                  automation({
-                    remotes: { ...draft.automation.remotes, allowRelogAndPanic: value }
-                  })
-                }
-                relogAndPanic={draft.automation.remotes.allowRelogAndPanic}
-              />
-              {/*
-              Where the third list is. A permission page that showed two of the
-              three grants would have somebody auditing who can drive this
-              character conclude they had seen all of it.
-            */}
-              <p className="settings-note">{t('settings.remotes.partyListNote')}</p>
-              <p className="settings-note">{t('settings.remotes.remoteControlNote')}</p>
-              <p className="settings-note">{t('settings.remotes.replyRoutingNote')}</p>
-            </fieldset>
-          </SettingsSection>
-        )}
-
-        {shows('rewrites') && (
-          <SettingsSection {...sectionOf('rewrites')}>
-            <fieldset className="settings-menus" data-fieldset="rewrites-statline">
-              <legend>{t('settings.statline.legend')}</legend>
-              <CheckField
-                checked={draft.automation.statline.control}
-                hint={t('settings.statline.controlHint')}
-                label={t('settings.statline.controlLabel')}
-                name="global-statline-control"
-                setting="automation.statline.control"
-                onChange={(value) => automation({ statline: { control: value } })}
-              />
-              <p className="settings-note">{t('settings.statline.templateNote')}</p>
-            </fieldset>
-            <AsksFieldset
-              asks={draft.automation.asks}
-              namePrefix="global-"
-              onChange={(asks) => automation({ asks })}
-            />
-            <RewritesDesigner
-              figures={null}
-              idPrefix="global-rewrites"
-              onChange={(next) => patch('ui', { rewrites: next })}
-              palette={palette}
-              value={draft.ui.rewrites}
-            />
-          </SettingsSection>
-        )}
-
         {shows('talk') && (
           <SettingsSection {...sectionOf('talk')}>
             <AliasFields
@@ -2119,27 +1426,6 @@ export default function GlobalSettings({
               looping={looping}
               onChange={(aliases) => automation({ aliases })}
             />
-          </SettingsSection>
-        )}
-
-        {shows('alerts') && (
-          <SettingsSection {...sectionOf('alerts')}>
-            {/*
-            The player's own rows, and the only thing that decides what is
-            alerted (todo 02). The same fieldset the character page draws, from
-            the same component: this page is where a new character's alerts are
-            copied from, so a list that existed on one page only was a starting
-            point nobody could set.
-          */}
-            <fieldset className="settings-menus" data-fieldset="alerts-rules">
-              <legend>{t('settings.alerts.ruleLegend')}</legend>
-              <p className="settings-note">{t('settings.alerts.ruleNote')}</p>
-              <AlertList
-                namePrefix="global-alert-rule"
-                onChange={(rules) => patch('ui', { alerts: { ...draft.ui.alerts, rules } })}
-                rules={draft.ui.alerts.rules}
-              />
-            </fieldset>
             <AfkFieldset
               after={String(draft.automation.afk.afterMinutes)}
               enabled={draft.automation.afk.enabled}
@@ -2161,6 +1447,93 @@ export default function GlobalSettings({
           </SettingsSection>
         )}
 
+        {shows('remotes') && (
+          <SettingsSection {...sectionOf('remotes')}>
+            <fieldset className="settings-menus" data-fieldset="remotes">
+              <legend>{t('settings.remotes.legend')}</legend>
+              {/*
+              In the open, like Hang up and opening fights unasked, and for the
+              same reason: what this turns on is a channel by which somebody
+              else's typing moves a character.
+            */}
+              <p className="settings-warn">{t('settings.remotes.channelWarning')}</p>
+              <p className="settings-note">{t('settings.remotes.remoteControlNote')}</p>
+              <p className="settings-note">{t('settings.remotes.replyRoutingNote')}</p>
+              <CheckField
+                checked={draft.automation.remotes.enabled}
+                hint={t('settings.remotes.answerHint')}
+                label={t('settings.remotes.enabledLabel')}
+                name="global-remotes-enabled"
+                setting="automation.remotes.enabled"
+                onChange={(value) =>
+                  automation({ remotes: { ...draft.automation.remotes, enabled: value } })
+                }
+              />
+              <RemoteSwitches
+                autoJoin={draft.automation.remotes.autoJoin}
+                gang={draft.automation.remotes.gang}
+                gangpath={draft.automation.remotes.gangpath}
+                name="global-remotes"
+                onAutoJoin={(value) =>
+                  automation({ remotes: { ...draft.automation.remotes, autoJoin: value } })
+                }
+                onGang={(value) =>
+                  automation({ remotes: { ...draft.automation.remotes, gang: value } })
+                }
+                onGangpath={(value) =>
+                  automation({ remotes: { ...draft.automation.remotes, gangpath: value } })
+                }
+                onRelogAndPanic={(value) =>
+                  automation({
+                    remotes: { ...draft.automation.remotes, allowRelogAndPanic: value }
+                  })
+                }
+                relogAndPanic={draft.automation.remotes.allowRelogAndPanic}
+              />
+              {/*
+              Where the third list is. A permission page that showed two of the
+              three grants would have somebody auditing who can drive this
+              character conclude they had seen all of it.
+            */}
+              <p className="settings-note">{t('settings.remotes.partyListNote')}</p>
+            </fieldset>
+          </SettingsSection>
+        )}
+
+        {shows('alerts') && (
+          <SettingsSection {...sectionOf('alerts')}>
+            <AlertsFieldset
+              namePrefix="global-alert-rule"
+              onChange={(rules) => patch('ui', { alerts: { ...draft.ui.alerts, rules } })}
+              rules={draft.ui.alerts.rules}
+            />
+          </SettingsSection>
+        )}
+
+        {shows('statline') && (
+          <SettingsSection {...sectionOf('statline')}>
+            <StatlineSections
+              asks={draft.automation.asks}
+              control={draft.automation.statline.control}
+              namePrefix="global-"
+              onAsks={(asks) => automation({ asks })}
+              onControl={(control) => automation({ statline: { control } })}
+            />
+          </SettingsSection>
+        )}
+
+        {shows('rewrites') && (
+          <SettingsSection {...sectionOf('rewrites')}>
+            <RewritesDesigner
+              figures={null}
+              idPrefix="global-rewrites"
+              onChange={(next) => patch('ui', { rewrites: next })}
+              palette={palette}
+              value={draft.ui.rewrites}
+            />
+          </SettingsSection>
+        )}
+
         {shows('keys') && (
           <SettingsSection {...sectionOf('keys')}>
             <KeyFields
@@ -2174,58 +1547,70 @@ export default function GlobalSettings({
         {shows('records') && (
           <SettingsSection {...sectionOf('records')}>
             <p className="settings-note">{t('settings.client.records.note')}</p>
-            <CheckField
-              checked={draft.logging.enabled}
-              label={t('settings.client.records.enabled')}
-              name="global-logging"
-              onChange={(value) => patch('logging', { enabled: value })}
-            />
-            <CheckField
-              checked={draft.logging.capture}
-              hint={t('settings.client.records.captureHint')}
-              label={t('settings.client.records.captureLabel')}
-              name="global-capture"
-              onChange={(value) => patch('logging', { capture: value })}
-            />
-            <NumberField
-              hint={t('settings.client.records.keepDaysHint')}
-              label={t('settings.client.records.keepDaysLabel')}
-              name="global-keep-days"
-              onChange={(value) => patch('logging', { keepDays: Number.parseInt(value, 10) || 0 })}
-              value={draft.logging.keepDays}
-            />
-            <CheckField
-              checked={draft.logging.fights}
-              hint={t('settings.client.records.fightsHint')}
-              label={t('settings.client.records.fightsLabel')}
-              name="global-fights"
-              onChange={(value) => patch('logging', { fights: value })}
-            />
-            <CheckField
-              checked={draft.logging.conversations}
-              hint={t('settings.client.records.conversationsHint')}
-              label={t('settings.client.records.conversationsLabel')}
-              name="global-conversations"
-              onChange={(value) => patch('logging', { conversations: value })}
-            />
-            <NumberField
-              hint={t('settings.client.records.conversationDaysHint')}
-              label={t('settings.client.records.conversationDaysLabel')}
-              name="global-conversation-days"
-              onChange={(value) =>
-                patch('logging', { conversationDays: Number.parseInt(value, 10) || 0 })
-              }
-              value={draft.logging.conversationDays}
-            />
-            <NumberField
-              hint={t('settings.client.records.playerDaysHint')}
-              label={t('settings.client.records.playerDaysLabel')}
-              name="global-player-days"
-              onChange={(value) =>
-                patch('logging', { playerDays: Number.parseInt(value, 10) || 0 })
-              }
-              value={draft.logging.playerDays}
-            />
+            {/* Each switch beside the count of days it governs (ui_cleanup 15, D42). */}
+            <div className="settings-inline">
+              <CheckField
+                checked={draft.logging.enabled}
+                label={t('settings.client.records.enabled')}
+                name="global-logging"
+                onChange={(value) => patch('logging', { enabled: value })}
+              />
+              <CheckField
+                checked={draft.logging.capture}
+                hint={t('settings.client.records.captureHint')}
+                label={t('settings.client.records.captureLabel')}
+                name="global-capture"
+                onChange={(value) => patch('logging', { capture: value })}
+              />
+              <NumberField
+                hint={t('settings.client.records.keepDaysHint')}
+                label={t('settings.client.records.keepDaysLabel')}
+                name="global-keep-days"
+                unit="days"
+                onChange={(value) =>
+                  patch('logging', { keepDays: Number.parseInt(value, 10) || 0 })
+                }
+                value={draft.logging.keepDays}
+              />
+            </div>
+            <div className="settings-inline">
+              <CheckField
+                checked={draft.logging.conversations}
+                hint={t('settings.client.records.conversationsHint')}
+                label={t('settings.client.records.conversationsLabel')}
+                name="global-conversations"
+                onChange={(value) => patch('logging', { conversations: value })}
+              />
+              <NumberField
+                hint={t('settings.client.records.conversationDaysHint')}
+                label={t('settings.client.records.conversationDaysLabel')}
+                name="global-conversation-days"
+                unit="days"
+                onChange={(value) =>
+                  patch('logging', { conversationDays: Number.parseInt(value, 10) || 0 })
+                }
+                value={draft.logging.conversationDays}
+              />
+            </div>
+            <div className="settings-inline">
+              <CheckField
+                checked={draft.logging.fights}
+                hint={t('settings.client.records.fightsHint')}
+                label={t('settings.client.records.fightsLabel')}
+                name="global-fights"
+                onChange={(value) => patch('logging', { fights: value })}
+              />
+              <NumberField
+                hint={t('settings.client.records.playerDaysHint')}
+                label={t('settings.client.records.playerDaysLabel')}
+                name="global-player-days"
+                unit="days"
+                onChange={(value) =>
+                  patch('logging', { playerDays: Number.parseInt(value, 10) || 0 })
+                }
+                value={draft.logging.playerDays}
+              />
+            </div>
             <TextField
               label={t('settings.client.records.folderLabel')}
               name="global-log-folder"
@@ -2239,6 +1624,7 @@ export default function GlobalSettings({
               <NumberField
                 label={t('settings.client.records.maxBytesLabel')}
                 name="global-log-bytes"
+                unit="bytes"
                 onChange={(value) =>
                   patch('logging', { maxBytes: Number.parseInt(value, 10) || 0 })
                 }

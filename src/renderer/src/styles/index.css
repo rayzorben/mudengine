@@ -11478,12 +11478,50 @@ button.shelf-tile:hover {
 }
 
 /*
+ * A login script's rows share one set of columns (when, arrow, answer, every
+ * time, remove), so the heading over the checkbox stands over every row's.
+ * The answer holds `{password}` whole: 10ch of text and the field's 9px
+ * padding and 1px border on each side.
+ */
+.settings-login-steps {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto calc(10ch + 20px) auto auto;
+  column-gap: 6px;
+}
+
+.settings-login-steps li {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
+}
+
+/* Each text field fills its own column. */
+.settings-login-steps li > input:not(.repeat) {
+  width: 100%;
+}
+
+.settings-login-head span {
+  grid-column: 3 / 5;
+  justify-self: end;
+}
+
+/*
  * A name-to-line list (`PairRows`, todo 74): the reason a row does not load
  * takes a line of its own under the row, in the warning's hue.
  */
 .settings-pairs li {
   flex-wrap: wrap;
   align-items: flex-start;
+}
+
+/*
+ * The rows sit at their top so a line of several lines grows downward; the
+ * arrow is the word field's height and centred in it, level with the word.
+ */
+.settings-pairs .arrow {
+  display: inline-flex;
+  align-items: center;
+  height: var(--control-h);
 }
 
 .settings-pairs .pair-refusal {
@@ -11589,10 +11627,17 @@ button.shelf-tile:hover {
   color: var(--text-lo-quiet);
 }
 
+/*
+ * The Add button under a list (`AddButton`): as wide as its words and at the
+ * start of its line, whether its parent is a flex column or a grid, so Add a
+ * menu is drawn as Add a monster is.
+ */
 .add-step {
+  align-self: flex-start;
   display: inline-flex;
   align-items: center;
   gap: 6px;
+  justify-self: start;
 }
 
 /*
@@ -11790,7 +11835,8 @@ input.switch:focus-visible {
 }
 
 .blessing-detail,
-.settings-mob-rules .mob-rule-detail {
+.settings-mob-rules .mob-rule-detail,
+.settings-mob-rules .mob-rule-chips {
   flex-wrap: wrap;
   font-size: 0.85em;
   color: var(--text-lo-quiet);
@@ -11853,7 +11899,7 @@ input.switch:focus-visible {
   display: grid;
   grid-template-columns:
     var(--row-grip-w) auto minmax(16ch, 2fr) minmax(min-content, 1fr)
-    minmax(11ch, auto) minmax(5ch, 4.2em) auto;
+    minmax(11ch, auto) auto auto;
   /*
    * The rows scroll sideways inside their own box rather than the form doing
    * it, where somebody has dragged the panel narrower than the controls.
@@ -11890,6 +11936,11 @@ input.switch:focus-visible {
   min-width: 0;
 }
 
+/* Quiet seconds: four digits and the unit inside the field. */
+.settings-alerts .unit-input > input {
+  width: calc(4ch + 20px + var(--unit-room));
+}
+
 /* The comparison keeps its word, the figure a readable width, and a name to
    wait for takes what is left. */
 .settings-alerts .alert-measure > select {
@@ -11917,8 +11968,8 @@ input.switch:focus-visible {
 }
 
 /*
- * The level wears what it means: the alert's own hues, as a tint. *As decided*
- * is an outline, since the row leaves the level to the client.
+ * The level wears what it means: the alert's own hues, as a tint. *As the
+ * client decides* is an outline, since the row leaves the level to the client.
  */
 .settings-alerts select.alert-rule-level {
   border: var(--rule) solid transparent;
@@ -11965,14 +12016,18 @@ input.switch:focus-visible {
   opacity: 0.5;
 }
 
-/* The column headings: quiet, and each one over the control it names. They
-   sit on their last line, so a two-line one shares a baseline with the rest. */
+/* The column headings, the alerts' and the supplies': quiet, and each one
+   over the control it names. They sit on their last line, so a two-line one
+   shares a baseline with the rest. */
 .settings-alerts .alert-heading .alert-line {
   align-items: end;
   padding-bottom: 2px;
 }
 
-.settings-alerts .alert-heading span {
+.settings-alerts .alert-heading span,
+.settings-login-head span,
+.settings-supplies .supply-heading span,
+.vital-bands .vital-band-heading span {
   color: var(--text-lo-quiet);
   font-size: 0.78em;
   letter-spacing: 0.04em;
@@ -12003,7 +12058,7 @@ input.switch:focus-visible {
   .settings-alerts {
     grid-template-columns:
       var(--row-grip-w) auto minmax(16ch, 2fr) minmax(min-content, 1fr)
-      minmax(11ch, auto) auto minmax(5ch, 4.2em) auto;
+      minmax(11ch, auto) auto auto auto;
   }
 
   .settings-alerts .alert-deliver {
@@ -12033,25 +12088,149 @@ input.switch:focus-visible {
   gap: 6px;
 }
 
+/*
+ * The supplies list (ui_cleanup 09, F1): one grid for every row, bought or
+ * picked up, under one heading. The item takes what the line has, at least a
+ * long item name; a count is four digits and the field's own padding and
+ * border (9px and 1px a side), as an alert's figure is; the shop column is as
+ * wide as its longest word, which never wraps.
+ */
+.settings-supplies {
+  display: grid;
+  grid-template-columns:
+    minmax(26ch, 1fr) calc(4ch + 20px) calc(4ch + 20px)
+    auto auto auto;
+  gap: 6px;
+  overflow-x: auto;
+}
+
+.settings-supplies > li {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
+  align-items: center;
+}
+
+.settings-supplies > li > input {
+  width: 100%;
+}
+
+.settings-supplies .supply-buy {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.settings-supplies .supply-shop {
+  white-space: nowrap;
+}
+
+.settings-supplies .supply-heading {
+  align-items: end;
+}
+
 .settings-mob-rules .spell-picker {
   min-width: 0;
+}
+
+/*
+ * The equipment sets (ui_cleanup 11, F3): each set a block of two lines. The
+ * list owns four tracks (name, when, monster, Remove set) and every set's
+ * first line is a subgrid of them, so a fighting set's monster field no
+ * longer pushes its neighbours sideways: a set that is not fought keeps the
+ * monster's cell empty. The items are chips on the second line, sized to what
+ * is typed, with Add an item after the last.
+ */
+.settings-steps.gear-sets {
+  display: grid;
+  grid-template-columns: minmax(12ch, 1fr) auto minmax(12ch, 1fr) auto;
+  gap: 0 6px;
+}
+
+.settings-steps.gear-sets > li {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
+  align-items: center;
+  row-gap: 4px;
+  padding: 6px 0;
+  border-bottom: 1px solid var(--ink-line);
+}
+
+.settings-steps.gear-sets > li:last-child {
+  border-bottom: none;
+}
+
+.gear-sets > li > input,
+.gear-sets .spell-picker {
+  width: 100%;
+  min-width: 0;
+}
+
+.gear-sets .gear-set-remove {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.gear-sets .gear-set-wide {
+  grid-column: 1 / -1;
+}
+
+.gear-items {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.settings-steps .gear-items > li {
+  gap: 2px;
+}
+
+.settings-steps .gear-items > li:has(> input) {
+  padding: 2px;
+  border-radius: var(--r-control);
+  background: color-mix(in srgb, var(--text-lo) var(--tone-weak), transparent);
+}
+
+.settings-steps .gear-items input {
+  flex: 0 0 auto;
+  field-sizing: content;
+  min-width: 12ch;
+  max-width: 40ch;
 }
 
 .settings-mob-rules select {
   width: auto;
 }
 
-/* How a banded row fights its monster (todo 816): the spell, its casts, no
-   backstab — the blessing row's detail line, laid out as one. The row's own
-   column gap keeps the two lines apart. */
+/* How a banded row fights its monster (todo 816): the spell takes what the
+   line has and its casts and the two waits follow, so the placeholder shows
+   whole and no wait drops to a line of its own (ui_cleanup 04, F2). The
+   three switches are the row's third line. The row's own column gap keeps
+   the lines apart. */
 .settings-mob-rules .mob-rule-detail {
-  display: flex;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto auto;
   align-items: center;
   gap: 6px;
 }
 
-.settings-mob-rules .mob-rule-detail .spell-picker {
-  flex: 1 1 12em;
+/* Under the form's 800px floor the line stacks, as a check takes its row. */
+@media (max-width: 799px) {
+  .settings-mob-rules .mob-rule-detail {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.settings-mob-rules .mob-rule-chips {
+  display: flex;
+  align-items: center;
+  gap: 6px;
 }
 
 /* A text field with the character's own book under it. */
@@ -12102,18 +12281,6 @@ input.switch:focus-visible {
 .spell-options .spell-short {
   font-size: 0.85em;
   color: var(--text-lo-quiet);
-}
-
-/*
- * The cures as one row, a column each, label over field — one column per
- * cure however many there are, unlike the auto-fill field grid, because these
- * are one sentence read across: what cures blindness, poison, disease, a hold.
- */
-.settings-cures {
-  display: grid;
-  grid-auto-flow: column;
-  grid-auto-columns: minmax(0, 1fr);
-  gap: var(--field-gap);
 }
 
 .blessing-detail input.number,
@@ -16216,8 +16383,8 @@ tr:hover .row-action.worn,
  * that crosses it will wear.
  *
  * A **background** on the input, not an element, and that is forced rather than
- * preferred: the field is exactly two subgrid rows (see `.field-figure` above),
- * so the figure is already a third child auto-placed back into the input's own
+ * preferred: the field is exactly two subgrid rows (see `.field-trail` below),
+ * so the trail is already a third child auto-placed back into the input's own
  * cell and a fourth would have nowhere of its own to go. A background needs no
  * cell, cannot take the pointer, and sits under the text by construction.
  *
@@ -16251,20 +16418,67 @@ tr:hover .row-action.worn,
  * rather than sitting on it. Two pixels: the strip is three tall with a four
  * pixel inset, and the figure's own line box already has room above it.
  */
-.settings-field:has(input.has-bar) > .field-figure {
+.settings-field:has(input.has-bar) > .field-trail {
   padding-bottom: 5px;
 }
 
-.field-figure {
+/*
+ * What follows the value inside the field: the figure, then the unit
+ * (`NumberField`'s `unit`, "sec", "gold"). One overlay holding both, so a
+ * percentage with a figure reads `56/80 %` and neither is drawn over the other.
+ */
+.settings-field > .field-trail {
+  align-items: baseline;
   align-self: center;
   color: var(--text-lo);
-  font-family: var(--font-mono);
+  display: flex;
   font-size: var(--font-micro);
-  font-variant-numeric: tabular-nums;
+  gap: 6px;
   justify-self: end;
+  /* A span directly under the label, so it undoes the label's small caps. */
+  letter-spacing: normal;
   margin-inline-start: auto;
+  min-height: 0;
   padding-inline-end: 9px;
   pointer-events: none;
+  text-transform: none;
+  white-space: nowrap;
+}
+
+/*
+ * A bare number input in a list row with its unit drawn at its right edge
+ * (`NumberInput` with an `ariaLabel`), as `.field-trail` draws it in a labelled field. The input
+ * keeps room for the unit's characters at the unit's smaller size.
+ */
+.unit-input {
+  --unit-room: calc(var(--unit-chars) * 0.62em + 6px);
+  align-items: center;
+  display: inline-grid;
+  min-width: 0;
+}
+
+.unit-input > input,
+.unit-input > .field-unit {
+  grid-area: 1 / 1;
+}
+
+.unit-input > input {
+  min-width: 0;
+  padding-inline-end: calc(9px + var(--unit-room));
+}
+
+.unit-input > .field-unit {
+  color: var(--text-lo);
+  font-size: var(--font-micro);
+  justify-self: end;
+  padding-inline-end: 9px;
+  pointer-events: none;
+  white-space: nowrap;
+}
+
+.field-figure {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
 }
 
 .settings-form input[type='text'],
@@ -16460,6 +16674,13 @@ tr:hover .row-action.worn,
     align-self: end;
     grid-column: span 2;
     grid-row: span 2;
+  }
+
+  /* A field whose value needs two tracks (`wide="pair"`), behind the same
+     overflow guard as a check. */
+  :is(.settings-form, .settings-section, .settings-menus, .settings-inline, .settings-advanced-body)
+    > .settings-field-pair {
+    grid-column: span 2;
   }
 }
 
@@ -16816,11 +17037,23 @@ tr:hover .row-action.worn,
   border-color: var(--text-hi);
 }
 
+/*
+ * Undo, Redo, the saving and the removal, pinned to the foot of the form's
+ * scroller, above the footer: Undo is the way back for every change on the
+ * page, and at the end of a long one it scrolled out of view or sat half under
+ * the footer rule. Opaque, so a fieldset passing under it does not show
+ * through its words.
+ */
 .settings-actions {
   align-items: center;
+  background: var(--ink-card);
+  bottom: 0;
   display: flex;
   gap: 8px;
-  padding-top: 4px;
+  margin-top: var(--field-gap);
+  padding: 6px 0;
+  position: sticky;
+  z-index: 1;
 }
 
 /*
@@ -18343,13 +18576,53 @@ tr:hover .row-action.worn,
   color: var(--danger);
 }
 
-/* A band is a floor, a colour and a remove beside them: a control row, in
-   which the two fields still stack label over control and share the width. */
-.statline-band > .settings-field {
+/*
+ * A vital's bands: the headings once, then a floor, a colour and a remove per
+ * row, the floor and the colour one field track each (165px, as
+ * `.settings-inline`'s), the remove at the row's end. A row is a subgrid, as an
+ * alert row is, so every heading stands over its column.
+ */
+.vital-bands {
   display: grid;
-  flex: 1 1 0;
-  gap: 3px;
+  gap: 4px 6px;
+  grid-template-columns: minmax(0, 165px) minmax(0, 165px) auto;
+  justify-content: start;
+  list-style: none;
+  margin: 0 0 4px;
+  padding: 0;
+}
+
+.vital-bands > li {
+  align-items: center;
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
+}
+
+.vital-bands .unit-input,
+.vital-bands .unit-input > input {
+  width: 100%;
+}
+
+.vital-band-colour {
+  align-items: center;
+  display: flex;
+  gap: 6px;
   min-width: 0;
+}
+
+.vital-band-colour > select {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+/* The chosen colour in the console's own palette, as the editor's swatches. */
+.vital-band-swatch {
+  border: 1px solid var(--ink-line);
+  border-radius: 4px;
+  flex: 0 0 auto;
+  height: 18px;
+  width: 18px;
 }
 
 /*
@@ -18765,11 +19038,12 @@ tr:hover .row-action.worn,
 /*
  * Drawn even with nowhere to go, so the pair does not move every control beside
  * it at the moment somebody is reaching for one -- the same rule the card rail
- * follows for its grip.
+ * follows for its grip. Dimmed by colour rather than opacity: over the pinned
+ * row's background an opacity layer painted the pair as a lighter box.
  */
 .settings-actions button:disabled {
+  color: var(--text-lo-quiet);
   cursor: default;
-  opacity: 0.45;
 }
 
 /*

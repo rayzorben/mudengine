@@ -66,7 +66,7 @@ import {
 import {
   DEFAULT_SAFETY,
   HANG_UP_RANGES,
-  RETREAT_STRATEGIES,
+  asRetreatStrategy,
   type RetreatStrategy,
   PVP_ACTIONS,
   type PvpAction
@@ -1004,9 +1004,7 @@ export function asProfileDraft(value: unknown): ProfileDraft | null {
         20,
         Math.max(0, Math.trunc(Number(retreat['whenOutnumbered']) || 0))
       ),
-      strategy: RETREAT_STRATEGIES.includes(retreat['strategy'] as RetreatStrategy)
-        ? (retreat['strategy'] as RetreatStrategy)
-        : 'step-back',
+      strategy: asRetreatStrategy(retreat['strategy']),
       safeHavenRoom: text(retreat['safeHavenRoom']).slice(0, 80)
     },
     fleeGoto: {

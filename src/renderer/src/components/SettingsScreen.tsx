@@ -5,11 +5,12 @@ import SettingsNav from './SettingsNav';
 import CharacterForm from './CharacterForm';
 import { isShared, navFor } from './characterNav';
 import ServerForm from './ServerForm';
+import { REALM_NAV, REALM_SECTION } from './realmNav';
 import FormActions from './FormActions';
 import EditorActions from './EditorActions';
 import SaneDefaultsCompare from './SaneDefaultsCompare';
 import GlobalSettings from './GlobalSettings';
-import SettingsPaths from './SettingsPaths';
+import SettingsPaths, { type SettingsFolders } from './SettingsPaths';
 
 import { keepFocus } from '../lib/focus';
 import { t } from '../lib/i18n';
@@ -100,19 +101,16 @@ export interface SettingsScreenProps extends CharacterRealmLoaders {
   deleteServer(name: string): Promise<string | null>;
   /** Writes the options file everything is inherited from. */
   saveGlobal(draft: GlobalDraft): Promise<string | null>;
-  revealConfig(): void;
-  revealProfiles(): void;
+  folders: SettingsFolders;
   /** Native picker for a realm database. Resolves to null if dismissed. */
   chooseRealm(): Promise<string | null>;
   /**
-   * The loops the client ships, for the Movement tab to offer.
-   *
-   * Asked for when the shelf is opened rather than with the settings snapshot:
-   * it is four hundred loops, and most visits to this screen are about a
-   * password. Resolves to an empty list rather than throwing — an empty shelf
-   * is a package missing its data, and a hand-written loop still works.
+   * The loops the client ships, asked for when the shelf opens: four hundred of
+   * them, and most visits here are about a password. Empty, never a throw.
    */
   loadLoops(): Promise<Loop[]>;
+  /** A loop row's Start: the palette's own call, through `useSettingsApi`. */
+  startLoop(session: SessionId, name: string): void;
 }
 
 /**
@@ -207,10 +205,10 @@ export default function SettingsScreen({
   saveServer,
   deleteServer,
   saveGlobal,
-  revealConfig,
-  revealProfiles,
+  folders,
   chooseRealm,
   loadLoops,
+  startLoop,
   ...realmLoaders
 }: SettingsScreenProps) {
   const [snapshot, setSnapshot] = useState<SettingsSnapshot | null>(null);
@@ -1071,7 +1069,7 @@ export default function SettingsScreen({
                 <CharacterForm
                   actions={
                     <EditorActions
-                      confirmText={t('settings.actions.confirmRemoveCharacter')}
+                      of="character"
                       confirming={confirming === selected}
                       create={
                         selected === NEW_CHARACTER ? t('settings.actions.createCharacter') : null
@@ -1095,6 +1093,7 @@ export default function SettingsScreen({
                   inheritedLoops={inheritedLoops}
                   sheet={sheet}
                   onManageRealms={goToServers}
+                  onStartLoop={(name) => selected !== null && startLoop(selected, name)}
                   onSubmit={(event) => void submitCharacter(event)}
                   onToggleLoop={toggleLoop}
                   palette={palette}
@@ -1110,12 +1109,7 @@ export default function SettingsScreen({
             </>
           ) : (
             <>
-              {/*
-                A realm has no sections -- its form is short enough to read
-                whole -- so the rail here is the picker alone. It is still the
-                rail rather than the old list, because navigation that changed
-                shape from page to page would be two screens.
-              */}
+              {/* One section, the realm, its fieldsets listed as a character's are. */}
               <SettingsNav
                 onSection={() => undefined}
                 picker={{
@@ -1130,8 +1124,8 @@ export default function SettingsScreen({
                   label: t('settings.nav.realm'),
                   onChoose: (name: string) => chooseServer(name)
                 }}
-                section=""
-                sections={[]}
+                section={REALM_SECTION}
+                sections={REALM_NAV}
               />
 
               {serverForm === null ? (
@@ -1140,7 +1134,7 @@ export default function SettingsScreen({
                 <ServerForm
                   actions={
                     <EditorActions
-                      confirmText={t('settings.realms.confirmRemove')}
+                      of="realm"
                       confirming={confirming === serverPick}
                       create={serverPick === NEW_SERVER ? t('settings.realms.submit') : null}
                       onAsk={() => setConfirming(serverPick)}
@@ -1172,8 +1166,8 @@ export default function SettingsScreen({
               setProblem(failed);
               setSaved(done);
             }}
-            revealConfig={revealConfig}
-            revealProfiles={revealProfiles}
+            folders={folders}
+            page={tab === 'characters' ? tab : tab === 'servers' ? 'realms' : 'options'}
           />
         </footer>
 

@@ -384,13 +384,13 @@ export function columnLabel(t: UiLookup): (path: string) => string {
 /* ──────────────────────────────────────────────────── the shipped seven */
 
 /**
- * The shipped designs, every one off. The pack as a table is the one that
+ * The shipped designs, every one off. The inventory as a table is the one that
  * shows what the grammar can do: the equip control first, the realm's figures
  * beside the name, and the slot's picture at the end of the row.
  */
 export const DEFAULT_REWRITES: readonly RewriteDesign[] = [
   {
-    name: 'Status line',
+    name: 'Statline',
     entity: 'statline',
     enabled: false,
     template:
@@ -398,7 +398,7 @@ export const DEFAULT_REWRITES: readonly RewriteDesign[] = [
       'Exp {exp} Need {need} ${wealth}{state}> '
   },
   {
-    name: 'Pack',
+    name: 'Inventory',
     entity: 'inventory',
     enabled: false,
     template: [
@@ -413,7 +413,7 @@ export const DEFAULT_REWRITES: readonly RewriteDesign[] = [
     ].join('\n')
   },
   {
-    name: 'Roster',
+    name: 'Who list',
     entity: 'who',
     enabled: false,
     template: [
@@ -426,7 +426,7 @@ export const DEFAULT_REWRITES: readonly RewriteDesign[] = [
     ].join('\n')
   },
   {
-    name: 'Shop shelf',
+    name: 'Shop list',
     entity: 'shop',
     enabled: false,
     template: [

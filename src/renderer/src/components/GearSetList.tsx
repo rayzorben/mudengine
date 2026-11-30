@@ -1,3 +1,4 @@
+import AddButton from './AddButton';
 import Icon from './Icon';
 import NameCombo from './NameCombo';
 import { t } from '../lib/i18n';
@@ -20,7 +21,9 @@ export interface GearSetListProps {
 /**
  * The equipment sets — *this kit, in that situation* (todo 00).
  *
- * A row is a kit: what to call it, when it applies, and the items it names.
+ * A set is a block of two lines (ui_cleanup 11, F3): what to call it, when it
+ * applies, the monster and Remove set on the first, in columns every set
+ * shares; the items it names as chips on the second, then Add an item.
  * **Partial on purpose**, which is what the list's shape has to make obvious:
  * a set is a few lines about boots, not a second copy of everything the
  * character owns, and what it does not name is left as the `always` set has
@@ -67,107 +70,100 @@ export default function GearSetList({ sets, mobs, namePrefix, onChange }: GearSe
         <ul className="settings-steps gear-sets" data-setting="automation.gear.sets">
           {sets.map((set, index) => (
             <li key={index}>
-              <div className="blessing-line">
-                <input
-                  aria-label={t('settings.gear.setNameAria', { number: index + 1 })}
-                  name={`${namePrefix}-${index}-name`}
-                  onChange={(event) => update(index, { name: event.target.value })}
-                  placeholder={t('settings.gear.setNamePlaceholder')}
-                  value={set.name}
-                />
-                <select
-                  aria-label={t('settings.gear.setWhenAria', { number: index + 1 })}
-                  name={`${namePrefix}-${index}-when`}
-                  onChange={(event) => {
-                    const when = event.target.value as GearWhen;
-                    // A monster means nothing off a fighting row, and a stale
-                    // one left behind would be read by nothing and written
-                    // back on the next save.
-                    update(index, { when, mob: when === 'fighting' ? set.mob : '' });
-                  }}
-                  value={set.when}
-                >
-                  {GEAR_WHENS.map((when) => (
-                    <option key={when} value={when}>
-                      {WHEN_WORD[when]()}
-                    </option>
-                  ))}
-                </select>
-                {set.when === 'fighting' && (
-                  <NameCombo
-                    ariaLabel={t('settings.gear.setMobAria', { number: index + 1 })}
-                    name={`${namePrefix}-${index}-mob`}
-                    onChange={(value) => update(index, { mob: value })}
-                    options={mobs}
-                    placeholder={t('settings.gear.setMobPlaceholder')}
-                    value={set.mob}
-                  />
-                )}
-                <button
-                  aria-label={t('settings.gear.setRemoveAria', { number: index + 1 })}
-                  className="quiet"
-                  onClick={() => onChange(sets.filter((_, at) => at !== index))}
-                  title={t('settings.gear.setRemoveTitle')}
-                  type="button"
-                >
-                  <Icon name="close" />
-                </button>
-              </div>
-              {shadowed(index) && (
-                <p className="settings-warn blessing-duplicate">{t('settings.gear.setShadowed')}</p>
-              )}
-              <ul className="settings-steps gear-items">
-                {set.wear.map((item, at) => (
-                  <li key={at}>
-                    <div className="blessing-line">
-                      <input
-                        aria-label={t('settings.gear.itemAria', {
-                          number: index + 1,
-                          item: at + 1
-                        })}
-                        name={`${namePrefix}-${index}-wear-${at}`}
-                        onChange={(event) => wearAt(index, at, event.target.value)}
-                        placeholder={t('settings.gear.itemPlaceholder')}
-                        value={item}
-                      />
-                      <button
-                        aria-label={t('settings.gear.itemRemoveAria', {
-                          number: index + 1,
-                          item: at + 1
-                        })}
-                        className="quiet"
-                        onClick={() =>
-                          update(index, { wear: set.wear.filter((_, each) => each !== at) })
-                        }
-                        title={t('settings.gear.itemRemoveTitle')}
-                        type="button"
-                      >
-                        <Icon name="close" />
-                      </button>
-                    </div>
-                  </li>
+              <input
+                aria-label={t('settings.gear.setNameAria', { number: index + 1 })}
+                name={`${namePrefix}-${index}-name`}
+                onChange={(event) => update(index, { name: event.target.value })}
+                placeholder={t('settings.gear.setNamePlaceholder')}
+                value={set.name}
+              />
+              <select
+                aria-label={t('settings.gear.setWhenAria', { number: index + 1 })}
+                name={`${namePrefix}-${index}-when`}
+                onChange={(event) => {
+                  const when = event.target.value as GearWhen;
+                  // A monster means nothing off a fighting row, and a stale
+                  // one left behind would be read by nothing and written
+                  // back on the next save.
+                  update(index, { when, mob: when === 'fighting' ? set.mob : '' });
+                }}
+                value={set.when}
+              >
+                {GEAR_WHENS.map((when) => (
+                  <option key={when} value={when}>
+                    {WHEN_WORD[when]()}
+                  </option>
                 ))}
-              </ul>
+              </select>
+              {/* The monster's cell stays when empty, so every set's columns line up (F3). */}
+              {set.when === 'fighting' ? (
+                <NameCombo
+                  ariaLabel={t('settings.gear.setMobAria', { number: index + 1 })}
+                  name={`${namePrefix}-${index}-mob`}
+                  onChange={(value) => update(index, { mob: value })}
+                  options={mobs}
+                  placeholder={t('settings.gear.setMobPlaceholder')}
+                  value={set.mob}
+                />
+              ) : (
+                <span aria-hidden="true" />
+              )}
               <button
-                className="quiet add-step"
-                onClick={() => update(index, { wear: [...set.wear, ''] })}
+                aria-label={t('settings.gear.setRemoveAria', { number: index + 1 })}
+                className="quiet gear-set-remove"
+                onClick={() => onChange(sets.filter((_, at) => at !== index))}
                 type="button"
               >
-                <Icon name="plus" />
-                {t('settings.gear.itemAdd')}
+                <Icon name="close" />
+                <span>{t('settings.gear.setRemove')}</span>
               </button>
+              {shadowed(index) && (
+                <p className="settings-warn gear-set-wide">{t('settings.gear.setShadowed')}</p>
+              )}
+              <ul className="gear-items gear-set-wide">
+                {set.wear.map((item, at) => (
+                  <li key={at}>
+                    <input
+                      aria-label={t('settings.gear.itemAria', {
+                        number: index + 1,
+                        item: at + 1
+                      })}
+                      name={`${namePrefix}-${index}-wear-${at}`}
+                      onChange={(event) => wearAt(index, at, event.target.value)}
+                      placeholder={t('settings.gear.itemPlaceholder')}
+                      value={item}
+                    />
+                    <button
+                      aria-label={t('settings.gear.itemRemoveAria', {
+                        number: index + 1,
+                        item: at + 1
+                      })}
+                      className="quiet"
+                      onClick={() =>
+                        update(index, { wear: set.wear.filter((_, each) => each !== at) })
+                      }
+                      title={t('settings.gear.itemRemoveTitle')}
+                      type="button"
+                    >
+                      <Icon name="close" />
+                    </button>
+                  </li>
+                ))}
+                <li>
+                  <AddButton
+                    label={t('settings.gear.itemAdd')}
+                    onClick={() => update(index, { wear: [...set.wear, ''] })}
+                  />
+                </li>
+              </ul>
             </li>
           ))}
         </ul>
       )}
-      <button
-        className="quiet add-step"
+      <AddButton
+        label={t('settings.gear.setAdd')}
         onClick={() => onChange([...sets, { name: '', when: 'always', mob: '', wear: [''] }])}
-        type="button"
-      >
-        <Icon name="plus" />
-        {t('settings.gear.setAdd')}
-      </button>
+      />
     </>
   );
 }

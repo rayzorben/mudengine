@@ -8,13 +8,13 @@ export interface PeerFieldsProps {
 }
 
 /**
- * The sharing fieldset on the Global page (todo 20261031-1156-01): the switch
+ * The sharing fieldset on the MudEngine page (todo 20261031-1156-01): the switch
  * that lets any share reach the gateway, off by default, and the gateway's
  * address. Like the art server's, no new realm or character copies it.
  */
 export default function PeerFields({ value, onChange }: PeerFieldsProps): React.JSX.Element {
   return (
-    <fieldset data-fieldset="realm-sharing">
+    <fieldset className="settings-menus" data-fieldset="sharing">
       <legend>{t('settings.global.peers.legend')}</legend>
       <div className="settings-inline">
         <CheckField

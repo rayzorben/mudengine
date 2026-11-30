@@ -37,7 +37,9 @@ server: Paradigm Game 1 PVE
 
 # Which credentials. Inline, always -- there is no shared account store, so two
 # characters on the same BBS account each state their own username and
-# password here, and if they drift apart that is on you to notice.
+# password here, and if they drift apart that is on you to notice. The
+# password goes out wherever a login step says `{password}`, which is how a
+# realm that words its prompt differently is answered.
 #
 # Paradigm runs ONE account for all of your characters: the username and
 # password below are the same on every one of them, and what actually picks
@@ -94,7 +96,8 @@ server: Paradigm Game 1 PVE
 #       send: ''
 
 # How this character asks the realm where it is standing: `rm`, or `none` to
-# ask nothing. USUALLY LEAVE THIS OUT, like the menus above: it belongs to the
+# ask nothing, and the room is worked out from what you walk into. USUALLY
+# LEAVE THIS OUT, like the menus above: it belongs to the
 # realm (`locate:` in its `server.yaml`, `rm` where that says nothing), and a
 # line here replaces the realm's answer for this character only.
 # locate: none

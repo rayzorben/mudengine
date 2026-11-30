@@ -1,3 +1,4 @@
+import AddButton from './AddButton';
 import ChoiceFields, { type ChoiceRow } from './ChoiceFields';
 import Icon from './Icon';
 import { CheckField } from './FormField';
@@ -33,14 +34,16 @@ function rows(): ReadonlyArray<ChoiceRow<keyof SupplyChoices>> {
       name: 'supplies-cash-buffer',
       setting: 'automation.supplies.cashBuffer',
       label: t('settings.movement.suppliesCashBuffer'),
-      hint: t('settings.movement.suppliesCashBufferHint')
+      hint: t('settings.movement.suppliesCashBufferHint'),
+      unit: 'copper'
     },
     {
       field: 'dearerSteps',
       name: 'supplies-dearer-steps',
       setting: 'automation.supplies.dearerSteps',
       label: t('settings.movement.suppliesDearerSteps'),
-      hint: t('settings.movement.suppliesDearerStepsHint')
+      hint: t('settings.movement.suppliesDearerStepsHint'),
+      unit: 'steps'
     }
   ];
 }
@@ -50,7 +53,7 @@ function rows(): ReadonlyArray<ChoiceRow<keyof SupplyChoices>> {
  *
  * The Self card's Supplies face and the item panel edit the same list with the
  * realm's shops beside each row; this is the list where a player looks for a
- * setting, in `PotionList`'s row idiom. A row's shop is shown as the file
+ * setting, one grid of columns under one heading. A row's shop is shown as the file
  * states it and chosen on the item panel, where the realm's counters are.
  */
 export default function SupplyRows({ supplies, idPrefix, onChange }: SupplyRowsProps) {
@@ -60,60 +63,72 @@ export default function SupplyRows({ supplies, idPrefix, onChange }: SupplyRowsP
     setItems(items.map((row, at) => (at === index ? { ...row, ...change } : row)));
 
   return (
-    <fieldset className="settings-menus">
+    <fieldset className="settings-menus" data-fieldset="loot-supplies">
       <legend>{t('settings.movement.suppliesLegend')}</legend>
-      <CheckField
-        checked={supplies.enabled}
-        hint={t('settings.movement.suppliesEnabledHint')}
-        label={t('toolbar.supplies')}
-        name={`${idPrefix}supplies-enabled`}
-        setting="automation.supplies.enabled"
-        onChange={(enabled) => onChange({ ...supplies, enabled })}
-      />
-      <ChoiceFields
-        namePrefix={idPrefix}
-        onChange={(next) => onChange({ ...supplies, ...next })}
-        read={supplyChoices}
-        rows={rows()}
-        values={supplies}
-      />
+      {/* The switch and the two figures that matter only while it is on. */}
+      <div className="settings-inline">
+        <CheckField
+          checked={supplies.enabled}
+          hint={t('settings.movement.suppliesEnabledHint')}
+          label={t('toolbar.supplies')}
+          name={`${idPrefix}supplies-enabled`}
+          setting="automation.supplies.enabled"
+          onChange={(enabled) => onChange({ ...supplies, enabled })}
+        />
+        <ChoiceFields
+          bare
+          namePrefix={idPrefix}
+          onChange={(next) => onChange({ ...supplies, ...next })}
+          read={supplyChoices}
+          rows={rows()}
+          values={supplies}
+        />
+      </div>
+      {/*
+        One grid for every row, bought or picked up, so each column lines up
+        down the list under one heading. A picked-up row has no minimum, and
+        its cell stays empty rather than letting the row close up.
+      */}
       {items.length > 0 && (
-        <ul className="settings-steps settings-potions" data-setting="automation.supplies.items">
+        <ul className="settings-steps settings-supplies" data-setting="automation.supplies.items">
+          <li className="supply-heading" aria-hidden="true">
+            <span>{t('settings.movement.suppliesColumnItem')}</span>
+            <span>{t('settings.movement.suppliesColumnMin')}</span>
+            <span>{t('settings.movement.suppliesColumnMax')}</span>
+            <span>{t('settings.movement.suppliesColumnBuyAt')}</span>
+            <span>{t('settings.movement.suppliesColumnOnce')}</span>
+            <span />
+          </li>
           {items.map((row, index) => (
             <li key={index}>
-              <div className="blessing-line">
+              <input
+                aria-label={t('settings.movement.suppliesNameAria', { number: index + 1 })}
+                name={`${idPrefix}supplies-${index}-name`}
+                onChange={(event) => update(index, { name: event.target.value })}
+                placeholder={t('settings.movement.suppliesNamePlaceholder')}
+                value={row.name}
+              />
+              {row.buy ? (
                 <input
-                  aria-label={t('settings.movement.suppliesNameAria', { number: index + 1 })}
-                  name={`${idPrefix}supplies-${index}-name`}
-                  onChange={(event) => update(index, { name: event.target.value })}
-                  placeholder={t('settings.movement.suppliesNamePlaceholder')}
-                  value={row.name}
+                  aria-label={t('settings.movement.suppliesMinAria', { number: index + 1 })}
+                  className="number"
+                  inputMode="numeric"
+                  name={`${idPrefix}supplies-${index}-min`}
+                  onChange={(event) => update(index, { min: count(event.target.value) })}
+                  value={row.min}
                 />
-                {/* A row collected only where it is found has no minimum (todo 20261024-1810-01). */}
-                {row.buy && (
-                  <label>
-                    <span>{t('cards.self.supplies.min')}</span>
-                    <input
-                      aria-label={t('settings.movement.suppliesMinAria', { number: index + 1 })}
-                      className="number"
-                      inputMode="numeric"
-                      name={`${idPrefix}supplies-${index}-min`}
-                      onChange={(event) => update(index, { min: count(event.target.value) })}
-                      value={row.min}
-                    />
-                  </label>
-                )}
-                <label>
-                  <span>{t('cards.self.supplies.max')}</span>
-                  <input
-                    aria-label={t('settings.movement.suppliesMaxAria', { number: index + 1 })}
-                    className="number"
-                    inputMode="numeric"
-                    name={`${idPrefix}supplies-${index}-max`}
-                    onChange={(event) => update(index, { max: count(event.target.value) })}
-                    value={row.max}
-                  />
-                </label>
+              ) : (
+                <span />
+              )}
+              <input
+                aria-label={t('settings.movement.suppliesMaxAria', { number: index + 1 })}
+                className="number"
+                inputMode="numeric"
+                name={`${idPrefix}supplies-${index}-max`}
+                onChange={(event) => update(index, { max: count(event.target.value) })}
+                value={row.max}
+              />
+              <span className="supply-buy">
                 <ToggleChip
                   checked={row.buy}
                   label={t('cards.self.supplies.buy')}
@@ -121,44 +136,40 @@ export default function SupplyRows({ supplies, idPrefix, onChange }: SupplyRowsP
                   onChange={(buy) => update(index, { buy })}
                   title={t('cards.self.supplies.buyTooltip')}
                 />
-                <ToggleChip
-                  checked={row.doneOnFound}
-                  label={t('cards.self.supplies.doneOnFound')}
-                  name={`${idPrefix}supplies-${index}-done`}
-                  onChange={(doneOnFound) => update(index, { doneOnFound })}
-                  title={t('cards.self.supplies.doneOnFoundTooltip')}
-                />
-                <span>
+                <span className="supply-shop">
                   {!row.buy
                     ? t('cards.self.supplies.collectOnly')
                     : row.shop.length > 0
                       ? row.shop
                       : t('cards.self.supplies.noShop')}
                 </span>
-                <button
-                  aria-label={t('cards.self.supplies.removeTooltip', { item: row.name })}
-                  className="quiet"
-                  onClick={() => setItems(items.filter((_, at) => at !== index))}
-                  title={t('cards.self.supplies.removeTooltip', { item: row.name })}
-                  type="button"
-                >
-                  <Icon name="close" />
-                </button>
-              </div>
+              </span>
+              <ToggleChip
+                checked={row.doneOnFound}
+                label={t('cards.self.supplies.doneOnFound')}
+                name={`${idPrefix}supplies-${index}-done`}
+                onChange={(doneOnFound) => update(index, { doneOnFound })}
+                title={t('cards.self.supplies.doneOnFoundTooltip')}
+              />
+              <button
+                aria-label={t('cards.self.supplies.removeTooltip', { item: row.name })}
+                className="quiet"
+                onClick={() => setItems(items.filter((_, at) => at !== index))}
+                title={t('cards.self.supplies.removeTooltip', { item: row.name })}
+                type="button"
+              >
+                <Icon name="close" />
+              </button>
             </li>
           ))}
         </ul>
       )}
-      <button
-        className="quiet add-step"
+      <AddButton
+        label={t('settings.movement.suppliesAdd')}
         onClick={() =>
           setItems([...items, { name: '', min: 1, max: 1, shop: '', at: null, ...BOUGHT_ROW }])
         }
-        type="button"
-      >
-        <Icon name="plus" />
-        {t('settings.movement.suppliesAdd')}
-      </button>
+      />
     </fieldset>
   );
 }

@@ -6,6 +6,7 @@
  */
 import { NumberField } from './FormField';
 import { percentOf, shareOf } from '../lib/form';
+import type { FieldUnit } from '../lib/fieldUnits';
 import type { SettingPath } from '@shared/decisionSettings';
 
 export interface ChoiceRow<K extends string> {
@@ -18,6 +19,8 @@ export interface ChoiceRow<K extends string> {
   share?: boolean;
   /** See `FormFieldProps.setting`. */
   setting?: SettingPath;
+  /** Drawn inside the field, as `NumberField`'s `unit`. */
+  unit?: FieldUnit;
 }
 
 export interface ChoiceFieldsProps<K extends string, T extends Record<K, number>> {
@@ -50,6 +53,7 @@ export default function ChoiceFields<K extends string, T extends Record<K, numbe
         onChange(read({ ...values, [row.field]: row.share ? shareOf(typed) : typed }))
       }
       setting={row.setting}
+      unit={row.unit}
       value={row.share ? percentOf(values[row.field]) : values[row.field]}
     />
   ));

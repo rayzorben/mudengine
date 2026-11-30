@@ -1,12 +1,12 @@
 /**
- * A realm's own form, whole: its name and address, the world its characters
- * walk, its menu script and locate word, its loops, its monster rules and
- * whether a hang-up there is charged. The screen owns the draft's history, its saving and which
+ * A realm's own form, whole, in the fieldsets `REALM_NAV` lists: its name,
+ * address and world, its menu script, its locate word and coins, its loops,
+ * its monster rules, and its hangup penalty and teleport. The screen owns the draft's history, its saving and which
  * realm it is; this draws the one it is handed. The why is in
  * `mudengine-settings`.
  */
 import type { FormEvent } from 'react';
-import Icon from './Icon';
+import AddButton from './AddButton';
 import LoginStepRows from './LoginStepRows';
 import FormField, { NumberField, SelectField, TextField } from './FormField';
 import Advanced from './Advanced';
@@ -14,6 +14,7 @@ import CoinNameFields from './CoinNameFields';
 import LoopSection, { type LoopShelf } from './LoopSection';
 import MobRuleList from './MobRuleList';
 import RealmWorldNote from './RealmWorldNote';
+import { useRealmWorld } from '../hooks/useRealmWorld';
 
 import { keepFocus } from '../lib/focus';
 import { t } from '../lib/i18n';
@@ -21,6 +22,7 @@ import { LOCATE_OPTIONS, penaltiesChoice, penaltiesOf } from '../lib/form';
 import type { ServerDraft } from '@shared/drafts';
 import { asLocateWord, DEFAULT_LOCATE } from '@shared/locate';
 import type { Loop } from '@shared/loops';
+import type { RealmFamily } from '@shared/realm';
 import { ENCODINGS, type StreamEncoding } from '@shared/types';
 
 export interface ServerFormProps {
@@ -47,47 +49,47 @@ export default function ServerForm({
   onToggleLoop,
   actions
 }: ServerFormProps): React.JSX.Element {
+  const world = useRealmWorld(draft.host, draft.port);
   return (
     <form className="settings-form" data-section="realm" onSubmit={onSubmit}>
-      {/*
-        A realm form has no sections, so it states its subject
-        instead: it is the same thing the Global page's Realm
-        section edits, and it reads in the same hue.
-      */}
-      {/* What the realm is called and where it is: one row, since
+      <fieldset className="settings-menus" data-fieldset="realm-connection">
+        <legend>{t('settings.global.realm.connectionLegend')}</legend>
+        {/* What the realm is called and where it is: one row, since
           neither half identifies it on its own. */}
-      <div className="settings-inline">
-        <TextField
-          hint={t('settings.realms.nameHint')}
-          inputRef={firstFieldRef}
-          label={t('settings.realms.nameLabel')}
-          name="server-name"
-          onChange={(value) => onChange({ ...draft, name: value })}
-          placeholder={t('settings.realms.namePlaceholder')}
-          value={draft.name}
-        />
-        <TextField
-          label={t('settings.profile.hostLabel')}
-          name="server-host"
-          onChange={(value) => onChange({ ...draft, host: value })}
-          placeholder={t('settings.profile.hostPlaceholder')}
-          spellCheck={false}
-          value={draft.host}
-        />
-        <NumberField
-          label={t('settings.profile.portLabel')}
-          name="server-port"
-          onChange={(value) =>
-            onChange({
-              ...draft,
-              port: Number.parseInt(value, 10) || 0
-            })
-          }
-          value={draft.port || ''}
-        />
-      </div>
+        <div className="settings-inline">
+          <TextField
+            hint={t('settings.realms.nameHint')}
+            inputRef={firstFieldRef}
+            label={t('settings.realms.nameLabel')}
+            name="server-name"
+            onChange={(value) => onChange({ ...draft, name: value })}
+            placeholder={t('settings.realms.namePlaceholder')}
+            value={draft.name}
+          />
+          <TextField
+            hint={t('settings.realms.hostHint')}
+            label={t('settings.profile.hostLabel')}
+            name="server-host"
+            onChange={(value) => onChange({ ...draft, host: value })}
+            placeholder={t('settings.profile.hostPlaceholder')}
+            spellCheck={false}
+            value={draft.host}
+          />
+          <NumberField
+            label={t('settings.profile.portLabel')}
+            name="server-port"
+            onChange={(value) =>
+              onChange({
+                ...draft,
+                port: Number.parseInt(value, 10) || 0
+              })
+            }
+            placeholder={t('settings.realms.portPlaceholder')}
+            value={draft.port || ''}
+          />
+        </div>
 
-      {/*
+        {/*
         The map every character here walks.
 
         On the realm rather than on the character, for the same
@@ -97,65 +99,66 @@ export default function ServerForm({
         as many places to drift -- a third character added later
         silently got the shipped world instead.
       */}
-      <FormField
-        hint={t('settings.worldDatabaseHint')}
-        label={t('settings.worldDatabaseLabel')}
-        name="server-database"
-        wide
-      >
-        {({ describedBy }) => (
-          <div className="settings-file">
-            <input
-              aria-describedby={describedBy}
-              onChange={(event) => onChange({ ...draft, database: event.target.value })}
-              placeholder={t('settings.worldDatabasePlaceholder')}
-              spellCheck={false}
-              value={draft.database}
-            />
-            <button
-              className="quiet"
-              onClick={() => {
-                void chooseRealm().then((file) => {
-                  if (file !== null) onChange({ ...draft, database: file });
-                });
-              }}
-              onMouseDown={keepFocus}
-              type="button"
-            >
-              {t('settings.realms.databaseBrowse')}
-            </button>
-            {draft.database.length > 0 && (
+        <FormField
+          hint={t('settings.worldDatabaseHint')}
+          label={t('settings.worldDatabaseLabel')}
+          name="server-database"
+          wide
+        >
+          {({ describedBy }) => (
+            <div className="settings-file">
+              <input
+                aria-describedby={describedBy}
+                onChange={(event) => onChange({ ...draft, database: event.target.value })}
+                placeholder={t('settings.worldDatabasePlaceholder')}
+                spellCheck={false}
+                value={draft.database}
+              />
               <button
                 className="quiet"
-                onClick={() => onChange({ ...draft, database: '' })}
+                onClick={() => {
+                  void chooseRealm().then((file) => {
+                    if (file !== null) onChange({ ...draft, database: file });
+                  });
+                }}
                 onMouseDown={keepFocus}
                 type="button"
               >
-                {t('settings.realms.databaseClear')}
+                {t('settings.realms.databaseBrowse')}
               </button>
-            )}
-          </div>
-        )}
-      </FormField>
-      <RealmWorldNote host={draft.host} port={draft.port} />
+              {draft.database.length > 0 && (
+                <button
+                  className="quiet"
+                  onClick={() => onChange({ ...draft, database: '' })}
+                  onMouseDown={keepFocus}
+                  type="button"
+                >
+                  {t('settings.realms.databaseClear')}
+                </button>
+              )}
+            </div>
+          )}
+        </FormField>
+        <RealmWorldNote {...world} />
 
-      {/*
+        {/*
         Behind a press, because it has a right answer already and
         is not one anybody can choose well without knowing what
         CP437 is. Not taste: the game lays out maps and stat
         columns in character cells, and both reference realms open
         with block glyphs that are invalid UTF-8.
       */}
-      <Advanced label={t('settings.advancedWire')}>
-        <SelectField
-          hint={t('settings.profile.encodingHint')}
-          label={t('settings.profile.encodingLabel')}
-          name="encoding"
-          onChange={(value) => onChange({ ...draft, encoding: value as StreamEncoding })}
-          options={ENCODINGS.map((encoding) => ({ value: encoding, label: encoding }))}
-          value={draft.encoding}
-        />
-      </Advanced>
+        <Advanced label={t('settings.advancedEncoding')}>
+          <SelectField
+            hint={t('settings.profile.encodingHint')}
+            label={t('settings.profile.encodingLabel')}
+            name="encoding"
+            onChange={(value) => onChange({ ...draft, encoding: value as StreamEncoding })}
+            options={ENCODINGS.map((encoding) => ({ value: encoding, label: encoding }))}
+            value={draft.encoding}
+          />
+        </Advanced>
+      </fieldset>
 
       {/*
         How to get through this realm's menus.
@@ -185,21 +188,21 @@ export default function ServerForm({
           whenPlaceholder={t('settings.realms.stepWhenPlaceholder')}
         />
 
-        <button
-          className="quiet add-step"
+        <AddButton
+          label={t('settings.login.addStep')}
           onClick={() =>
             onChange({
               ...draft,
               login: [...draft.login, { when: '', send: '' }]
             })
           }
-          type="button"
-        >
-          <Icon name="plus" />
-          <span>{t('settings.login.addStep')}</span>
-        </button>
+        />
+      </fieldset>
 
-        {/* How the realm is asked where you stand, a fact about the place (todo 811). */}
+      {/* How the realm is asked where you stand and what it calls its coins:
+          facts about the place, neither one about logging in. */}
+      <fieldset className="settings-menus" data-fieldset="realm-locate-coins">
+        <legend>{t('settings.realms.locateCoinsLegend')}</legend>
         <div className="settings-inline">
           <SelectField
             hint={t('settings.locate.hint')}
@@ -213,7 +216,6 @@ export default function ServerForm({
           />
         </div>
 
-        {/* What the realm calls its coins, where it renamed them (todo 830). */}
         <CoinNameFields coins={draft.coins} onChange={(coins) => onChange({ ...draft, coins })} />
       </fieldset>
 
@@ -257,9 +259,10 @@ export default function ServerForm({
         />
       </fieldset>
 
-      {/* Whether a hang-up here is charged: a fact about the place (todo 01). */}
-      <fieldset data-fieldset="realm-hang-penalties">
-        <legend>{t('settings.health.hangUpLegend')}</legend>
+      {/* Whether a hang-up here is charged, and the realm's teleport spelled its
+          own way (todo 813): both facts about the place. */}
+      <fieldset className="settings-menus" data-fieldset="realm-run-hangup">
+        <legend>{t('settings.realms.runHangUpLegend')}</legend>
         <div className="settings-inline">
           <SelectField
             hint={t('settings.health.hangPenaltiesHint')}
@@ -274,26 +277,41 @@ export default function ServerForm({
             ]}
             value={penaltiesChoice(draft.hangPenalties)}
           />
+          <TextField
+            hint={t('settings.health.fleeGotoRealmHint')}
+            label={t('settings.health.fleeGotoCommandLabel')}
+            name="realm-flee-goto"
+            setting="server.fleeGoto"
+            onChange={(value) => onChange({ ...draft, fleeGoto: value })}
+            placeholder={teleportExample(world.world?.family ?? null)}
+            spellCheck={false}
+            value={draft.fleeGoto}
+            wide="pair"
+          />
         </div>
-      </fieldset>
-
-      {/* The realm's teleport, literally: each realm spells it its own way (todo 813). */}
-      <fieldset data-fieldset="realm-flee-goto">
-        <legend>{t('settings.health.retreatLegend')}</legend>
-        <TextField
-          hint={t('settings.health.fleeGotoRealmHint')}
-          label={t('settings.health.fleeGotoCommandLabel')}
-          name="realm-flee-goto"
-          setting="server.fleeGoto"
-          onChange={(value) => onChange({ ...draft, fleeGoto: value })}
-          placeholder={t('settings.health.fleeGotoCommandPlaceholder')}
-          spellCheck={false}
-          value={draft.fleeGoto}
-          wide
-        />
       </fieldset>
 
       <div className="settings-actions">{actions}</div>
     </form>
   );
+}
+
+/**
+ * An example teleport in the realm's own form, from the family its world
+ * database names. None while the family is unknown, rather than one realm's
+ * form shown on another.
+ */
+function teleportExample(family: RealmFamily | null): string | undefined {
+  switch (family) {
+    case null:
+      return undefined;
+    case 'greatermud':
+      return t('settings.health.fleeGotoCommandPlaceholder');
+    case 'majormud':
+      return t('settings.realms.fleeGotoMajorPlaceholder');
+    default: {
+      const never: never = family;
+      return never;
+    }
+  }
 }

@@ -136,7 +136,7 @@ export function useCharacterRealm(
    * The counters this character's realm places. `null` is *not asked yet*,
    * which draws no picker at all — a control offering only *any counter*
    * while the realm's answer is still coming is a control that lies about
-   * what the realm holds. Asked on the Movement tab, where banking is drawn.
+   * what the realm holds. Asked on the Loot tab, where banking is drawn.
    */
   const [banks, setBanks] = useState<BankChoice[] | null>(null);
   /*
@@ -168,7 +168,7 @@ export function useCharacterRealm(
     };
   }, [active, section, session, loadTrainers]);
   useEffect(() => {
-    if (!active || section !== 'movement') return;
+    if (!active || section !== 'loot') return;
     if (session === null) {
       setBanks([]);
       return;

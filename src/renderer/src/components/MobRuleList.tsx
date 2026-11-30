@@ -1,5 +1,6 @@
 import { useMemo } from 'react';
 
+import AddButton from './AddButton';
 import { fieldHintId } from './FormField';
 import { Hint } from './Hint';
 import Icon from './Icon';
@@ -148,98 +149,102 @@ export default function MobRuleList({
                 </p>
               )}
               {isBanded(row) && (
-                <div className="mob-rule-detail">
-                  <SpellCombo
-                    ariaLabel={t('settings.combat.mobRuleSpellAria', { number: index + 1 })}
-                    name={`${namePrefix}-${index}-spell`}
-                    onChange={(spell) =>
-                      replace(index, { ...row, cast: { spell, times: row.cast?.times ?? 0 } })
-                    }
-                    placeholder={t('settings.combat.mobRuleSpellPlaceholder')}
-                    spells={attacks}
-                    value={row.cast?.spell ?? ''}
-                  />
-                  <label>
-                    <span>{t('settings.combat.mobRuleTimes')}</span>
-                    <input
-                      aria-label={t('settings.combat.mobRuleTimesAria', { number: index + 1 })}
-                      className="number"
-                      disabled={(row.cast?.spell ?? '').trim().length === 0}
-                      inputMode="numeric"
-                      name={`${namePrefix}-${index}-times`}
-                      onChange={(event) =>
-                        replace(index, {
-                          ...row,
-                          cast: {
-                            spell: row.cast?.spell ?? '',
-                            times: int(event.target.value, 0, 0, MOB_CAST_MOST)
-                          }
-                        })
+                <>
+                  <div className="mob-rule-detail">
+                    <SpellCombo
+                      ariaLabel={t('settings.combat.mobRuleSpellAria', { number: index + 1 })}
+                      name={`${namePrefix}-${index}-spell`}
+                      onChange={(spell) =>
+                        replace(index, { ...row, cast: { spell, times: row.cast?.times ?? 0 } })
                       }
-                      value={row.cast?.times ?? 0}
+                      placeholder={t('settings.combat.mobRuleSpellPlaceholder')}
+                      spells={attacks}
+                      value={row.cast?.spell ?? ''}
                     />
-                  </label>
-                  <ToggleChip
-                    checked={row.noBackstab === true}
-                    label={t('settings.combat.mobRuleNoBackstab')}
-                    name={`${namePrefix}-${index}-no-backstab`}
-                    onChange={(noBackstab) => replace(index, { ...row, noBackstab })}
-                  />
-                  {/* A chip and the hint that follows it stay together when the line wraps. */}
-                  <span className="chip-with-hint">
+                    <label>
+                      <span>{t('settings.combat.mobRuleTimes')}</span>
+                      <input
+                        aria-describedby={fieldHintId(`${namePrefix}-${index}-times`)}
+                        aria-label={t('settings.combat.mobRuleTimesAria', { number: index + 1 })}
+                        className="number"
+                        disabled={(row.cast?.spell ?? '').trim().length === 0}
+                        inputMode="numeric"
+                        name={`${namePrefix}-${index}-times`}
+                        onChange={(event) =>
+                          replace(index, {
+                            ...row,
+                            cast: {
+                              spell: row.cast?.spell ?? '',
+                              times: int(event.target.value, 0, 0, MOB_CAST_MOST)
+                            }
+                          })
+                        }
+                        value={row.cast?.times ?? 0}
+                      />
+                      <Hint id={fieldHintId(`${namePrefix}-${index}-times`)}>
+                        {t('settings.combat.mobRuleTimesHint')}
+                      </Hint>
+                    </label>
+                    <WaitField
+                      field="waitHealth"
+                      label={t('settings.combat.mobRuleWaitHealth')}
+                      aria={t('settings.combat.mobRuleWaitHealthAria', { number: index + 1 })}
+                      name={`${namePrefix}-${index}-wait-health`}
+                      row={row}
+                      onChange={(next) => replace(index, next)}
+                    />
+                    <WaitField
+                      field="waitMana"
+                      label={t('settings.combat.mobRuleWaitMana')}
+                      aria={t('settings.combat.mobRuleWaitManaAria', { number: index + 1 })}
+                      name={`${namePrefix}-${index}-wait-mana`}
+                      row={row}
+                      onChange={(next) => replace(index, next)}
+                    />
+                  </div>
+                  <div className="mob-rule-chips">
                     <ToggleChip
-                      checked={row.notHostile === true}
-                      describedBy={fieldHintId(`${namePrefix}-${index}-not-hostile`)}
-                      label={t('settings.combat.mobRuleNotHostile')}
-                      name={`${namePrefix}-${index}-not-hostile`}
-                      onChange={(notHostile) => replace(index, { ...row, notHostile })}
+                      checked={row.noBackstab === true}
+                      label={t('settings.combat.mobRuleNoBackstab')}
+                      name={`${namePrefix}-${index}-no-backstab`}
+                      onChange={(noBackstab) => replace(index, { ...row, noBackstab })}
                     />
-                    <Hint id={fieldHintId(`${namePrefix}-${index}-not-hostile`)}>
-                      {t('settings.combat.mobRuleNotHostileHint')}
-                    </Hint>
-                  </span>
-                  <span className="chip-with-hint">
-                    <ToggleChip
-                      checked={row.stopToKill === true}
-                      describedBy={fieldHintId(`${namePrefix}-${index}-stop-to-kill`)}
-                      label={t('settings.combat.mobRuleStopToKill')}
-                      name={`${namePrefix}-${index}-stop-to-kill`}
-                      onChange={(stopToKill) => replace(index, { ...row, stopToKill })}
-                    />
-                    <Hint id={fieldHintId(`${namePrefix}-${index}-stop-to-kill`)}>
-                      {t('settings.combat.mobRuleStopToKillHint')}
-                    </Hint>
-                  </span>
-                  <WaitField
-                    field="waitHealth"
-                    label={t('settings.combat.mobRuleWaitHealth')}
-                    aria={t('settings.combat.mobRuleWaitHealthAria', { number: index + 1 })}
-                    name={`${namePrefix}-${index}-wait-health`}
-                    row={row}
-                    onChange={(next) => replace(index, next)}
-                  />
-                  <WaitField
-                    field="waitMana"
-                    label={t('settings.combat.mobRuleWaitMana')}
-                    aria={t('settings.combat.mobRuleWaitManaAria', { number: index + 1 })}
-                    name={`${namePrefix}-${index}-wait-mana`}
-                    row={row}
-                    onChange={(next) => replace(index, next)}
-                  />
-                </div>
+                    {/* A chip and the hint that follows it stay together when the line wraps. */}
+                    <span className="chip-with-hint">
+                      <ToggleChip
+                        checked={row.notHostile === true}
+                        describedBy={fieldHintId(`${namePrefix}-${index}-not-hostile`)}
+                        label={t('settings.combat.mobRuleNotHostile')}
+                        name={`${namePrefix}-${index}-not-hostile`}
+                        onChange={(notHostile) => replace(index, { ...row, notHostile })}
+                      />
+                      <Hint id={fieldHintId(`${namePrefix}-${index}-not-hostile`)}>
+                        {t('settings.combat.mobRuleNotHostileHint')}
+                      </Hint>
+                    </span>
+                    <span className="chip-with-hint">
+                      <ToggleChip
+                        checked={row.stopToKill === true}
+                        describedBy={fieldHintId(`${namePrefix}-${index}-stop-to-kill`)}
+                        label={t('settings.combat.mobRuleStopToKill')}
+                        name={`${namePrefix}-${index}-stop-to-kill`}
+                        onChange={(stopToKill) => replace(index, { ...row, stopToKill })}
+                      />
+                      <Hint id={fieldHintId(`${namePrefix}-${index}-stop-to-kill`)}>
+                        {t('settings.combat.mobRuleStopToKillHint')}
+                      </Hint>
+                    </span>
+                  </div>
+                </>
               )}
             </li>
           ))}
         </ul>
       )}
-      <button
-        className="quiet add-step"
+      <AddButton
+        label={t('settings.combat.mobRuleAdd')}
         onClick={() => onChange([...rows, { mob: '', treat: 'never' }])}
-        type="button"
-      >
-        <Icon name="plus" />
-        {t('settings.combat.mobRuleAdd')}
-      </button>
+      />
       <InheritedMobRules
         namePrefix={namePrefix}
         onOverride={(row) => onChange([...rows, row])}

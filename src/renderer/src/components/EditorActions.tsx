@@ -2,6 +2,29 @@ import type { ReactNode } from 'react';
 
 import { t } from '../lib/i18n';
 
+/** What the form under the row edits, which names the removal. */
+export type EditedThing = 'character' | 'realm';
+
+/** The removal's button and its question, by what it removes. */
+function removalWords(of: EditedThing): { remove: string; confirm: string } {
+  switch (of) {
+    case 'character':
+      return {
+        remove: t('settings.actions.removeCharacter'),
+        confirm: t('settings.actions.confirmRemoveCharacter')
+      };
+    case 'realm':
+      return {
+        remove: t('settings.actions.removeRealm'),
+        confirm: t('settings.realms.confirmRemove')
+      };
+    default: {
+      const never: never = of;
+      return never;
+    }
+  }
+}
+
 export interface EditorActionsProps {
   /**
    * The create button's words for a file not yet on disk, or null while
@@ -14,8 +37,11 @@ export interface EditorActionsProps {
   status: ReactNode;
   /** The removal has been asked for and waits on its answer. */
   confirming: boolean;
-  /** The question the removal asks. */
-  confirmText: string;
+  /**
+   * What is removed, named on the button: under a section of lists that each
+   * have a Remove of their own, a bare "Remove" read as clearing the section.
+   */
+  of: EditedThing;
   /** Absent where the thing cannot be removed here: no removal is drawn. */
   onAsk: (() => void) | undefined;
   onRemove(): void;
@@ -31,7 +57,7 @@ export default function EditorActions({
   create,
   status,
   confirming,
-  confirmText,
+  of,
   onAsk,
   onRemove,
   onKeep
@@ -43,12 +69,13 @@ export default function EditorActions({
       </button>
     );
   }
+  const words = removalWords(of);
   return (
     <>
       {status}
       {confirming ? (
         <>
-          <span className="hint">{confirmText}</span>
+          <span className="hint">{words.confirm}</span>
           <button className="danger" onClick={onRemove} type="button">
             {t('settings.actions.confirmYes')}
           </button>
@@ -58,7 +85,7 @@ export default function EditorActions({
         </>
       ) : onAsk === undefined ? null : (
         <button className="quiet" onClick={onAsk} type="button">
-          {t('settings.actions.remove')}
+          {words.remove}
         </button>
       )}
     </>

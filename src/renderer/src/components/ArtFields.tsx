@@ -8,14 +8,14 @@ export interface ArtFieldsProps {
 }
 
 /**
- * The art server's fieldset on the Global page (todo 20261019-0931-01): the
+ * The art server's fieldset on the MudEngine page (todo 20261019-0931-01): the
  * switch for portraits, the switch for sending unknown room descriptions for
- * artwork (todo 20261020-2015-01) and the server's address, the one setting
- * on the page that no new realm or character copies, which its hint says.
+ * artwork (todo 20261020-2015-01) and the server's address. It is the client's
+ * alone: no realm or character keeps a copy (ui_cleanup 15 moved it off Global).
  */
 export default function ArtFields({ value, onChange }: ArtFieldsProps): React.JSX.Element {
   return (
-    <fieldset data-fieldset="realm-portraits">
+    <fieldset className="settings-menus" data-fieldset="portraits">
       <legend>{t('settings.global.art.legend')}</legend>
       <div className="settings-inline">
         <CheckField

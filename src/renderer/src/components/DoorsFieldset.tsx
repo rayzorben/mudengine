@@ -1,11 +1,11 @@
 /**
  * The Doors fieldset, one for the character form and the options page: open,
  * pick and bash with their tries, how far under a barrier's number each is
- * tried, and the other three ways past what stands in a route (disarming a
- * trap, searching for a hidden exit, pulling a lever, todo 118). A count
- * shows beside its switch whether it is on or off, on both pages. The
- * character page hands in the stat sheet's Picklocks for the sentence under
- * Auto-Pick Locks.
+ * tried, and the other two ways past what stands in a route (disarming a
+ * trap, pulling a lever, todo 118). Each row is a switch and its counts,
+ * drawn whether it is on or off, on both pages. The character page hands in
+ * the stat sheet's Picklocks for the sentence under the legend. Searching for
+ * a hidden exit is in Searching (`SearchFieldset`).
  */
 import { CheckField, NumberField } from './FormField';
 import ChoiceFields, { type ChoiceRow } from './ChoiceFields';
@@ -85,6 +85,12 @@ export default function DoorsFieldset({
   return (
     <fieldset className="settings-menus" data-fieldset="movement-doors">
       <legend>{t('settings.movement.doorsLegend')}</legend>
+      {/* Above the rows rather than between them, so every row is one height. */}
+      {sheet && (
+        <p className="settings-note" id={says}>
+          {picklocksSays(picklocks)}
+        </p>
+      )}
       <div className="settings-inline">
         <CheckField
           checked={value.openDoors}
@@ -95,6 +101,7 @@ export default function DoorsFieldset({
           onChange={(checked) => onChange({ openDoors: checked })}
         />
         <NumberField
+          hint={t('settings.movement.openTriesHint')}
           label={t('settings.movement.openTries')}
           name={`${namePrefix}open-tries`}
           setting="automation.movement.openTries"
@@ -115,6 +122,7 @@ export default function DoorsFieldset({
           onChange={(checked) => onChange({ pickLocks: checked })}
         />
         <NumberField
+          hint={t('settings.movement.pickTriesHint')}
           label={t('settings.movement.pickTries')}
           name={`${namePrefix}pick-tries`}
           setting="automation.movement.pickTries"
@@ -129,11 +137,6 @@ export default function DoorsFieldset({
           hint: t('settings.movement.pickMarginHint')
         })}
       </div>
-      {sheet && (
-        <p className="settings-note" id={says}>
-          {picklocksSays(picklocks)}
-        </p>
-      )}
       <div className="settings-inline">
         <CheckField
           checked={value.bashDoors}
@@ -144,6 +147,7 @@ export default function DoorsFieldset({
           onChange={(checked) => onChange({ bashDoors: checked })}
         />
         <NumberField
+          hint={t('settings.movement.bashTriesHint')}
           label={t('settings.movement.bashTries')}
           name={`${namePrefix}bash-tries`}
           setting="automation.movement.bashTries"
@@ -167,25 +171,15 @@ export default function DoorsFieldset({
           setting="automation.movement.disarmTraps"
           onChange={(checked) => onChoice({ disarmTraps: checked })}
         />
-        {choices.disarmTraps &&
-          figure({
-            field: 'disarmDoubt',
-            name: 'disarm-doubt',
-            setting: 'automation.movement.disarmDoubt',
-            label: t('settings.movement.disarmDoubt'),
-            hint: t('settings.movement.disarmDoubtHint'),
-            share: true
-          })}
-      </div>
-      <div className="settings-inline">
-        <CheckField
-          checked={choices.searchHidden}
-          hint={t('settings.movement.searchHiddenHint')}
-          label={t('settings.movement.searchHidden')}
-          name={`${namePrefix}search-hidden`}
-          setting="automation.movement.searchHidden"
-          onChange={(checked) => onChoice({ searchHidden: checked })}
-        />
+        {figure({
+          field: 'disarmDoubt',
+          name: 'disarm-doubt',
+          setting: 'automation.movement.disarmDoubt',
+          label: t('settings.movement.disarmDoubt'),
+          hint: t('settings.movement.disarmDoubtHint'),
+          share: true,
+          unit: 'percent'
+        })}
       </div>
       <div className="settings-inline">
         <CheckField
@@ -196,13 +190,13 @@ export default function DoorsFieldset({
           setting="automation.movement.pullLevers"
           onChange={(checked) => onChoice({ pullLevers: checked })}
         />
-        {choices.pullLevers &&
-          figure({
-            field: 'leverTries',
-            name: 'lever-tries',
-            setting: 'automation.movement.leverTries',
-            label: t('settings.movement.leverTries')
-          })}
+        {figure({
+          field: 'leverTries',
+          name: 'lever-tries',
+          setting: 'automation.movement.leverTries',
+          label: t('settings.movement.leverTries'),
+          hint: t('settings.movement.leverTriesHint')
+        })}
       </div>
     </fieldset>
   );

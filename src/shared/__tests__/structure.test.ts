@@ -132,7 +132,7 @@ const CEILINGS: Readonly<Record<string, number>> = {
   // Lowered by the tab placement, passed to the palette whole (2026-10-26).
   // Lowered by the client lists' and roster ask's comments, one line each, as the game view's openers came (todo 20261102-1523-01).
   // Lowered by the theme controls, passed to the palette whole, as the theme picker came (2026-11-15).
-  'src/renderer/src/App.tsx': 1443,
+  'src/renderer/src/App.tsx': 1442,
   // Lowered by the sneak before each step, out whole (`walk/Sneak.ts`), and by
   // the move timing, out whole (`walk/StepTimes.ts`, todo 00).
   // Lowered by the fight hold's comment, condensed as `FoughtPath` came (2026-10-10).
@@ -147,7 +147,8 @@ const CEILINGS: Readonly<Record<string, number>> = {
   // Lowered by `sameJson`, read from `@shared/values` with the error helper (todo 143).
   // Lowered by the thresholds' comment, condensed as Reset to Sane Defaults came (2026-11-28).
   // Held as the button moved to the heading, by the close glyph's comment condensed (2026-11-30).
-  'src/renderer/src/components/SettingsScreen.tsx': 1210,
+  // Lowered by the settings cleanup's shared footer, nav and realm rail (ui_cleanup, 2026-11-30).
+  'src/renderer/src/components/SettingsScreen.tsx': 1204,
   // Out of the screen whole (741), so it may not grow back into a monolith;
   // lowered by its login rows, shared with the realm's form (811), and by the
   // rest and meditate fields, shared with the options page (825), and the
@@ -156,9 +157,10 @@ const CEILINGS: Readonly<Record<string, number>> = {
   // Lowered by the attack spell's fields, shared with the Global page (`AttackFields`, todo 841).
   // Lowered by the blessings' fields, shared with the Global page (`BlessingFields`, todo 10).
   // Lowered by the carried blocks handed to `CarrySections` whole (todo 12).
-  // Lowered by the light switches, shared with the Global page (`LightFields`, todo 11).
+  // Lowered by the light switches, shared with the Global page (`LightFieldset`, todo 11).
   // Lowered by the items that bless, out whole (`InvokeFields`, todo 03).
-  // Lowered by the dial switches, out whole with the lives that hold them (`DialFields`, todo 07).
+  // Lowered by the dial switches, out whole with the lives that hold them (`DialFields`, todo 07;
+  // the login switches and the lives are `LoginSwitchFields` since ui_cleanup 03).
   // Lowered by the gear recovery's switches, out whole (`RecoverFields`, todo 39).
   // Lowered by the attack and opener fields, out whole with their chosen words (`FightWordFields`, todo 47).
   // Lowered by the PvP reaction's options, one line as its third member came (todo 78).
@@ -176,7 +178,14 @@ const CEILINGS: Readonly<Record<string, number>> = {
   // Lowered by the character's aliases and keys, out together (`MacroSections`, todo 134).
   // Lowered by the Auto-Attack checkbox and the two guards behind it, gone to
   // the session's switch (todo 20261102-1830-01).
-  'src/renderer/src/components/CharacterForm.tsx': 1133
+  // Lowered by Attacked by a Player and the Statline section, shared with the Global page (ui_cleanup 02).
+  // Lowered by Name, Color and Theme, out together as one row (`LookFields`, ui_cleanup 03).
+  // Lowered by the Sneaking and Light fieldsets drawing their own legends, and
+  // Places to Avoid folded into Route Costs (ui_cleanup 08).
+  // Lowered by Equipment Sets drawn by one component on both pages (ui_cleanup 11),
+  // and Your Alerts (ui_cleanup 13).
+  // Lowered by the Attack Spells and Items That Bless fieldsets, drawn by their shared components (ui_cleanup 14).
+  'src/renderer/src/components/CharacterForm.tsx': 989
 };
 
 /**

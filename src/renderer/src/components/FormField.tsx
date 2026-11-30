@@ -1,6 +1,8 @@
-import { useState, type ReactNode } from 'react';
+import type { ReactNode } from 'react';
 
 import { Hint } from './Hint';
+import NumberInput from './NumberInput';
+import type { FieldUnit } from '../lib/fieldUnits';
 import type { SettingPath } from '@shared/decisionSettings';
 
 /**
@@ -57,8 +59,11 @@ export interface FormFieldProps {
    * unreadable in a 165px track, and every one of those is unreadable there on
    * every screen it appears on. Everything else is one column wide, which is
    * the default precisely because it is the answer for almost every field.
+   *
+   * `'pair'` takes two tracks instead, for a select whose options are a few
+   * words longer than one track shows (the character's Theme).
    */
-  wide?: boolean;
+  wide?: boolean | 'pair';
   /**
    * The control, given what it needs to claim its own description.
    *
@@ -84,6 +89,13 @@ function hintIdFor(name: string, hint: ReactNode): string | undefined {
   return hint === undefined ? undefined : fieldHintId(name);
 }
 
+/** The grid classes for a field of the given width. */
+function fieldClass(wide: FormFieldProps['wide']): string {
+  if (wide === true) return 'settings-field settings-field-wide';
+  if (wide === 'pair') return 'settings-field settings-field-pair';
+  return 'settings-field';
+}
+
 export default function FormField({
   label,
   name,
@@ -94,11 +106,7 @@ export default function FormField({
 }: FormFieldProps): React.JSX.Element {
   const id = hintIdFor(name, hint);
   return (
-    <label
-      className={wide === true ? 'settings-field settings-field-wide' : 'settings-field'}
-      data-field={name}
-      data-setting={setting}
-    >
+    <label className={fieldClass(wide)} data-field={name} data-setting={setting}>
       <span>
         {label}
         {id !== undefined && <Hint id={id}>{hint}</Hint>}
@@ -115,7 +123,7 @@ interface FaceProps {
   setting?: SettingPath;
   hint?: ReactNode;
   /** See `FormFieldProps.wide`. */
-  wide?: boolean;
+  wide?: FormFieldProps['wide'];
 }
 
 export interface TextFieldProps extends FaceProps {
@@ -229,74 +237,25 @@ export interface NumberFieldProps extends FaceProps {
    * setting at its floor rather than as one switched off.
    */
   bar?: { fill: number; level: string } | null;
+  /**
+   * The unit, drawn inside the field at its right edge ("sec", "gold"), so the
+   * label carries none. After the figure when both are drawn: `56/80 %`.
+   */
+  unit?: FieldUnit;
 }
 
-/**
- * `inputMode="numeric"` on a text field rather than `type="number"`, which is
- * settled by what the alternative brings: spinners nobody uses, a locale's
- * decimal separator in a field that holds whole percentages, and a value that
- * reads back as the empty string the moment it is invalid — which loses the
- * number somebody was halfway through typing.
- */
+/** A `NumberInput` in its label; the input's own comment has why it is numeric text. */
 export function NumberField({
   label,
   name,
   setting,
   hint,
   wide,
-  value,
-  onChange,
-  placeholder,
-  figure,
-  bar
+  ...input
 }: NumberFieldProps): React.JSX.Element {
-  /*
-   * What is typed, while the field has focus. A caller that reads the figure
-   * back through its block's reader turns a cleared field into the shipped
-   * figure at once, which made a field impossible to clear and retype (todo
-   * 118); the figure the caller holds shows again when the field is left.
-   */
-  const [typing, setTyping] = useState<string | null>(null);
   return (
     <FormField hint={hint} label={label} name={name} setting={setting} wide={wide}>
-      {({ describedBy }) => (
-        <>
-          <input
-            aria-describedby={describedBy}
-            className={bar ? 'has-bar' : undefined}
-            {...(bar ? { 'data-level': bar.level } : {})}
-            inputMode="numeric"
-            onBlur={() => setTyping(null)}
-            onChange={(event) => {
-              setTyping(event.target.value);
-              onChange(event.target.value);
-            }}
-            placeholder={placeholder}
-            // The fill as a custom property rather than a class per five
-            // percent: it is a continuous value, and the stylesheet reads it
-            // straight into the gradient stop.
-            style={bar ? ({ '--bar-fill': `${bar.fill}%` } as React.CSSProperties) : undefined}
-            value={typing ?? value}
-          />
-          {/*
-            After the input, and drawn at its right-hand end -- see
-            `.field-figure`, which has the reason: a settings field is a
-            two-row subgrid, so this third child lands in the input's own cell
-            whatever it is told, and the only question is whether it sits there
-            legibly. Not appended to the label instead: the label is one line
-            of small caps with a shared height, and a figure inside it would
-            set one field's label taller than its neighbours' -- the identical
-            defect the hint mark's own `min-height` rule exists to fix.
-            `aria-hidden`, because it restates the value in the field beside it
-            rather than adding a fact.
-          */}
-          {figure !== null && figure !== undefined && (
-            <span aria-hidden="true" className="field-figure">
-              {figure}
-            </span>
-          )}
-        </>
-      )}
+      {({ describedBy }) => <NumberInput {...input} describedBy={describedBy} />}
     </FormField>
   );
 }

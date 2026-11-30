@@ -7,6 +7,7 @@
  */
 import type { ReactNode } from 'react';
 
+import AddButton from './AddButton';
 import Icon from './Icon';
 
 import type { StatedPair } from '@shared/pairs';
@@ -68,14 +69,10 @@ export default function PairRows(props: PairRowsProps) {
           })}
         </ul>
       )}
-      <button
-        className="quiet add-step"
+      <AddButton
+        label={props.addLabel}
         onClick={() => onChange([...pairs, { name: '', text: '' }])}
-        type="button"
-      >
-        <Icon name="plus" />
-        <span>{props.addLabel}</span>
-      </button>
+      />
     </>
   );
 }

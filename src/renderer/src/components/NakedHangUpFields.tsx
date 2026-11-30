@@ -1,8 +1,11 @@
 /**
- * Hang Up Naked After a Death and the margin it keeps above a stated charge
- * (todo 118), drawn in the Auto-Hangup fieldset by both settings forms. Outside
- * the Auto-Hangup switch, because that switch does not govern it.
+ * Hang Up If Naked and the margin it keeps above a stated charge (todo 118),
+ * drawn in the Auto-Hangup fieldset by both settings forms, with the page's
+ * own Hangup Penalty control after the margin, since the margin is read
+ * against it. Outside the Auto-Hangup switch, because that switch does not
+ * govern it.
  */
+import type { ReactNode } from 'react';
 import { CheckField, NumberField } from './FormField';
 import { t } from '../lib/i18n';
 
@@ -13,6 +16,8 @@ export interface NakedHangUpFieldsProps {
   onWhenNaked(value: boolean): void;
   onMargin(typed: string): void;
   namePrefix?: string;
+  /** The page's Hangup Penalty control, drawn after the margin. */
+  children: ReactNode;
 }
 
 export default function NakedHangUpFields({
@@ -20,7 +25,8 @@ export default function NakedHangUpFields({
   margin,
   onWhenNaked,
   onMargin,
-  namePrefix = ''
+  namePrefix = '',
+  children
 }: NakedHangUpFieldsProps): React.JSX.Element {
   return (
     <div className="settings-inline">
@@ -42,6 +48,7 @@ export default function NakedHangUpFields({
           value={margin}
         />
       )}
+      {children}
     </div>
   );
 }

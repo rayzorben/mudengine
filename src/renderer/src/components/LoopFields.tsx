@@ -28,6 +28,7 @@ function rows(): ReadonlyArray<ChoiceRow<keyof LoopChoices>> {
       name: 'exp-rate-grace',
       setting: 'automation.walk.expRateGraceMinutes',
       label: t('settings.global.movement.expRateGraceLabel'),
+      unit: 'minutes',
       hint: t('settings.global.movement.expRateGraceHint')
     },
     {
@@ -49,6 +50,7 @@ function rows(): ReadonlyArray<ChoiceRow<keyof LoopChoices>> {
       name: 'resume-ask',
       setting: 'automation.walk.resumeAskSteps',
       label: t('settings.global.movement.resumeAskLabel'),
+      unit: 'steps',
       hint: t('settings.global.movement.resumeAskHint')
     }
   ];

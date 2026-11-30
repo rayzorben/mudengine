@@ -259,6 +259,7 @@ export function createWebBridge(onRenewed: () => void, signal: AbortSignal): Ipc
     getInternal: () => invoke(Invoke.getInternal),
     revealConfig: () => invoke(Invoke.revealConfig),
     revealProfiles: () => invoke(Invoke.revealProfiles),
+    revealServers: () => invoke(Invoke.revealServers),
     revealLogs: () => invoke(Invoke.revealLogs),
     browseHome: (target) => invoke(Invoke.browseHome, target),
 
