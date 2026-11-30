@@ -8839,7 +8839,7 @@ describe('looking at this character', () => {
     );
     // The positive control: without it this passes just as well when the look
     // was never read at all, which is the shape half the slow assertions in
-    // `SessionManager.test.ts` used to have.
+    // the `SessionManager` tests used to have.
     expect(slots(tracker)['silver ring']).toBe('Finger');
     expect(slots(tracker)['a rusty dagger']).toBeNull();
     expect(tracker.current.inventory.items.map((item) => item.name)).toContain('a rusty dagger');

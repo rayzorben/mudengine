@@ -11,6 +11,7 @@ import os from 'node:os';
 import path from 'node:path';
 
 import { SessionHost } from '../SessionHost';
+import { ACTIVITY_SUFFIX } from '../filename';
 import { UnreadTally } from '../UnreadTally';
 import { DeadSocket } from '../../net/__tests__/deadSocket';
 import { setTuning } from '../../app/tuning';
@@ -788,5 +789,59 @@ describe('a character low on lives', () => {
     await until(() => asks().length === 1);
     expect(accepted).toHaveLength(1);
     expect(held.get('thorn')?.reconnect.pending).toBe(false);
+  });
+});
+
+/*
+ * 2026-11-30: two characters whose host did not resolve were dialled every few
+ * seconds for four days, and each attempt named a new activity record and a
+ * new capture: 68,470 files beside 127 session logs.
+ */
+describe('the files a dial opens', () => {
+  it('writes the dials that never connect into one activity record, and opens another after a connection', async () => {
+    const logs = path.join(backscrollDir, 'logs');
+    host!.disposeAll();
+    host = new SessionHost({
+      ...options,
+      configFor: () => ({
+        ...config,
+        logging: { ...DEFAULT_CONFIG.logging, enabled: true, capture: false }
+      }),
+      logDirectory: () => logs
+    });
+    const records = (): string[] =>
+      fs.existsSync(logs) ? fs.readdirSync(logs).filter((f) => f.endsWith(ACTIVITY_SUFFIX)) : [];
+    const failures = (): number =>
+      records()
+        .map((f) => fs.readFileSync(path.join(logs, f), 'utf8'))
+        .join('')
+        .split('ECONNREFUSED').length - 1;
+    // Only the date is faked: a file is named to the second, and three dials
+    // inside one second would share a name whatever the host did.
+    vi.useFakeTimers({ toFake: ['Date'] });
+    try {
+      const refusing = vi.spyOn(net, 'createConnection').mockImplementation(() => {
+        const refused = new DeadSocket();
+        queueMicrotask(() => refused.emit('error', new Error('connect ECONNREFUSED')));
+        return refused as unknown as net.Socket;
+      });
+      for (let dial = 0; dial < 3; dial++) {
+        vi.setSystemTime(Date.now() + 5000);
+        expect((await host.connect('thorn', target())).phase).toBe('error');
+      }
+      refusing.mockRestore();
+      // All three failures are on disk before the files are counted.
+      await until(() => failures() >= 3);
+      expect(records()).toHaveLength(1);
+
+      vi.setSystemTime(Date.now() + 5000);
+      expect((await host.connect('thorn', target())).phase).toBe('connected');
+      host.disconnect('thorn');
+      vi.setSystemTime(Date.now() + 5000);
+      await host.connect('thorn', target());
+      await until(() => records().length === 2);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

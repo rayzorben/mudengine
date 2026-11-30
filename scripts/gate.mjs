@@ -1,14 +1,16 @@
 /**
  * The gate (`mudengine-verify` § The gate is chosen by path).
  *
- *   npm run verify     per todo: what the diff reaches, in test files
+ *   npm run verify     per todo: the test files within two imports of the diff
  *   npm run gate       once after the last todo, whole suites and the smokes
  *   npm run gate:all   everything, ignoring the ledger
  *
- * A step runs when the hash of the files it reads differs from the hash it
- * last passed at (`.gate/state.json`), so nothing is checked twice over the
- * same bytes; `--since <ref>` moves the report, never what runs. Output
- * goes to `.gate/logs/`; `--verbose` streams it, `--only=<step>` runs one.
+ * A step runs when no step has passed at the hash of the files it reads. The
+ * ledger of passed hashes is one file for the clone and every worktree of it
+ * (`<git common dir>/gate/state.json`), so nothing is checked twice over the
+ * same bytes in any checkout; `--since <ref>` moves the report, never what
+ * runs. Output goes to `.gate/logs/`; `--verbose` streams it, `--only=<step>`
+ * runs one.
  */
 import fs from 'node:fs';
 import path from 'node:path';
@@ -114,19 +116,23 @@ function edgesOf(file) {
  * closure is not a claim: `i18n.ts` naming `locales/` would wake the realm
  * tests for a copy change.
  */
-function reach(entries) {
+function reach(entries, depth = Infinity) {
   const modules = new Set();
   const reads = new Set();
-  const stack = [...entries];
-  while (stack.length) {
-    const file = stack.pop();
-    if (modules.has(file)) continue;
-    modules.add(file);
-    const e = edgesOf(file);
-    // A bare 'mdb' in a source module is a word; in a test it is a fixture root.
-    if (isTest(file)) for (const r of e.reads) reads.add(r);
-    else if (entries.includes(file)) for (const r of e.reads) if (r.includes('/')) reads.add(r);
-    stack.push(...e.imports);
+  // Breadth first, so a module is met at its shortest distance from an entry.
+  let level = [...entries];
+  for (let d = 0; level.length > 0 && d <= depth; d++) {
+    const next = [];
+    for (const file of level) {
+      if (modules.has(file)) continue;
+      modules.add(file);
+      const e = edgesOf(file);
+      // A bare 'mdb' in a source module is a word; in a test it is a fixture root.
+      if (isTest(file)) for (const r of e.reads) reads.add(r);
+      else if (entries.includes(file)) for (const r of e.reads) if (r.includes('/')) reads.add(r);
+      next.push(...e.imports);
+    }
+    level = next;
   }
   return { modules, reads };
 }
@@ -263,20 +269,36 @@ for (const p of [
  * `src/renderer/`, does. Contents and not mtimes: a branch switch rewrites
  * every mtime without changing a byte, and 11 MB of inputs hash in ~50ms.
  * `--all` ignores the ledger; a failing check records nothing.
+ *
+ * `passed` is every fingerprint a step has passed at and decides what runs.
+ * It is keyed by the fingerprint alone and kept in the git common directory,
+ * so a new worktree starts with everything its clone has already checked, two
+ * checkouts with different bytes never overwrite each other's greens, and a
+ * rebase onto a commit that was gated elsewhere re-runs only the steps whose
+ * inputs the rebase changed (measured 2026-11-30: a fresh worktree ran all 702
+ * test files on its first `verify`, and a rebase re-ran a 158s smoke).
+ * `checks` and `digests` only word the report.
  */
-const STATE = '.gate/state.json';
+const STATE = path.join(path.resolve(git('rev-parse', '--git-common-dir')[0]), 'gate/state.json');
 const LOGS = '.gate/logs';
-let ledger = { version: 1, checks: {}, digests: {} };
-try {
-  const saved = JSON.parse(fs.readFileSync(STATE, 'utf8'));
-  if (saved?.version === 1 && saved.checks) ledger = { digests: {}, ...saved };
-} catch (e) {
-  // Absent is the ordinary first run. Present and unreadable is a truncated
-  // write or an older shape, and a silent 35s `verify` looks exactly like a
-  // real one, so it is said out loud.
-  if (fs.existsSync(STATE))
-    console.error(`gate: ${STATE} unreadable (${e.message}); everything runs`);
+/** A fingerprint that passed this long ago is dropped at the next write, and runs once more. */
+const KEEP_PASSED_MS = 30 * 24 * 60 * 60 * 1000;
+const emptyLedger = () => ({ version: 2, passed: {}, checks: {}, digests: {} });
+function readLedger() {
+  try {
+    const saved = JSON.parse(fs.readFileSync(STATE, 'utf8'));
+    if (saved?.version === 2 && saved.passed) return { ...emptyLedger(), ...saved };
+  } catch (e) {
+    // Absent is the ordinary first run. Present and unreadable is a truncated
+    // write, and a silent full `verify` looks exactly like a real one, so it
+    // is said out loud.
+    if (fs.existsSync(STATE))
+      console.error(`gate: ${STATE} unreadable (${e.message}); everything runs`);
+  }
+  return emptyLedger();
 }
+let ledger = readLedger();
+const passedAt = (hash) => ledger.passed[hash];
 /*
  * What each file hashed to when a step last passed over it: the label saying
  * *which* input woke a step, which `git diff` cannot answer because a file
@@ -286,13 +308,24 @@ try {
  */
 const seen = { ...ledger.digests };
 function remember(entries, inputs) {
-  Object.assign(ledger.checks, entries);
+  // Another checkout may have passed steps since this run read the ledger:
+  // its greens are taken up before this run's are added to them.
+  const { checks, digests } = ledger;
+  ledger = readLedger();
+  Object.assign(ledger.checks, checks, entries);
+  Object.assign(ledger.digests, digests);
   for (const file of new Set(inputs)) ledger.digests[file] = digestOf(file);
+  for (const { hash, at } of Object.values(entries)) ledger.passed[hash] = at;
+  const oldest = Date.now() - KEEP_PASSED_MS;
+  for (const [hash, at] of Object.entries(ledger.passed))
+    if (Date.parse(at) < oldest) delete ledger.passed[hash];
   fs.mkdirSync(path.dirname(STATE), { recursive: true });
   // Written whole and renamed over: a run killed mid-write leaves the last
   // good ledger rather than the half that would discard every green in it.
-  fs.writeFileSync(`${STATE}.tmp`, JSON.stringify(ledger, null, 1));
-  fs.renameSync(`${STATE}.tmp`, STATE);
+  // The name is this process's own, so two runs never write one temp file.
+  const tmp = `${STATE}.${process.pid}.tmp`;
+  fs.writeFileSync(tmp, JSON.stringify(ledger, null, 1));
+  fs.renameSync(tmp, STATE);
 }
 
 const digests = new Map();
@@ -369,7 +402,7 @@ function gated(name, key, cmd, inputs) {
   for (const c of changed) if (set.has(c)) claimed.add(c);
   const hash = fingerprint(inputs, cmd.join(' '));
   const was = ledger.checks[key];
-  const green = !ALL && was?.hash === hash;
+  const green = !ALL && passedAt(hash) !== undefined;
   const stale = [...set].filter((f) => seen[f] !== digestOf(f)).sort();
   const woke = named(stale)[0] ?? named([...changed].filter((c) => set.has(c)))[0];
   return {
@@ -378,7 +411,7 @@ function gated(name, key, cmd, inputs) {
     inputs,
     run: !green,
     because: ALL ? 'everything' : (woke ?? (was ? 'inputs changed' : 'never run')),
-    since: was?.at,
+    since: passedAt(hash),
     record: () => ({ [key]: { hash, at: now() } })
   };
 }
@@ -389,15 +422,26 @@ function gated(name, key, cmd, inputs) {
  * they pass, where `git diff HEAD` would keep waking them for the rest of the
  * session. `gate` still runs the whole suite as one check — the per-file
  * entries it writes on the way through are what make the next `verify` free.
+ *
+ * A test file's entry is over what it reaches within `NEAR` imports: itself,
+ * what it imports, and what those import. The whole closure is the gate's
+ * `unit tests` step, run before a commit. Measured 2026-11-30 over 715 test
+ * files: an edit to `src/shared/internal.ts` is in the whole closure of 630
+ * and within two imports of 151; `src/shared/types.ts`, 614 and 246;
+ * `LoginLearner.ts`, 10 and 9. The whole closure made every `verify` after a
+ * shared-module edit the full suite.
  */
+const NEAR = 2;
+const nearInputsOf = (t) => {
+  const { modules, reads } = reach([t], NEAR);
+  return [...modules, ...expand([...reads]), ...CONFIGS];
+};
 const testKey = (t) => `unit:${t}`;
 const testHash = new Map();
-for (const t of UNIT_TESTS) testHash.set(t, fingerprint(inputsOf([t]), 'vitest run'));
+for (const t of UNIT_TESTS) testHash.set(t, fingerprint(nearInputsOf(t), 'vitest run'));
 const testEntries = (files) =>
   Object.fromEntries(files.map((t) => [testKey(t), { hash: testHash.get(t), at: now() }]));
-const staleTests = UNIT_TESTS.filter(
-  (t) => ALL || ledger.checks[testKey(t)]?.hash !== testHash.get(t)
-);
+const staleTests = UNIT_TESTS.filter((t) => ALL || passedAt(testHash.get(t)) === undefined);
 
 const typecheck = () =>
   gated('typecheck', 'typecheck', [npm, 'run', 'typecheck'], [...TS_FILES, ...CONFIGS]);
@@ -418,7 +462,7 @@ if (NARROW) {
     run: staleTests.length > 0,
     because: ALL ? 'everything' : (named(staleTests)[0] ?? 'never run'),
     skipped: `all ${UNIT_TESTS.length} green`,
-    inputs: staleTests.flatMap((t) => inputsOf([t])),
+    inputs: staleTests.flatMap(nearInputsOf),
     record: () => testEntries(staleTests)
   });
   plan.push(corpus());
@@ -432,11 +476,18 @@ if (NARROW) {
    * tree green against a config nothing was checked under — so an empty
    * narrowing is the whole tree, not an empty command.
    */
-  const staleFormat = FORMATTABLE.filter((f) => ledger.checks.format?.files?.[f] !== digestOf(f));
+  /*
+   * The per-file digests say a file was formatted, under the config they were
+   * recorded with. The ledger is shared, so another checkout's record may be
+   * under another `.prettierrc` or lockfile: it narrows this run only when it
+   * was made under the config this checkout has.
+   */
+  const formatConfig = fingerprint(CONFIGS, 'prettier config');
+  const formatted =
+    ledger.checks.format?.config === formatConfig ? ledger.checks.format : undefined;
+  const staleFormat = FORMATTABLE.filter((f) => formatted?.files?.[f] !== digestOf(f));
   const formatting =
-    ALL || !ledger.checks.format || staleFormat.length === 0
-      ? ['src/**/*.{ts,tsx,css}']
-      : staleFormat;
+    ALL || !formatted || staleFormat.length === 0 ? ['src/**/*.{ts,tsx,css}'] : staleFormat;
   const format = gated(
     'format',
     'format',
@@ -448,6 +499,7 @@ if (NARROW) {
   format.record = () => ({
     format: {
       ...formatRecord().format,
+      config: formatConfig,
       files: Object.fromEntries(FORMATTABLE.map((f) => [f, digestOf(f)]))
     }
   });
@@ -540,7 +592,7 @@ for (const s of plan) {
 }
 if (NARROW && staleTests.length > 0) {
   console.log(
-    `\n  ${staleTests.length} of ${UNIT_TESTS.length} unit test files changed since they last passed:`
+    `\n  ${staleTests.length} of ${UNIT_TESTS.length} unit test files are within ${NEAR} imports of a change since they last passed:`
   );
   for (const t of staleTests.slice(0, 12)) console.log(`    ${t}`);
   if (staleTests.length > 12) console.log(`    … ${staleTests.length - 12} more`);

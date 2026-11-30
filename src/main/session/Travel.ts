@@ -267,7 +267,7 @@ export interface TravelSession {
   /**
    * What the character is doing about going anywhere, read through the
    * session's own getter: one door onto the fact, the one every reader and
-   * `SessionManager.test.ts`'s `underWay` go through.
+   * `sessionHarness.ts`'s `underWay` go through.
    */
   movement(): Movement;
   /** A loop this character's options define. See `SessionManager.loopNamed`. */

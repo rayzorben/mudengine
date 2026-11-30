@@ -113,6 +113,12 @@ export interface SessionSlot {
   /** The client's own record of the session beside the log: see `activityLine`. Open whenever `log` is. */
   activity: SessionLog | null;
   capture: SessionCapture | null;
+  /**
+   * Where the last dial went and where its files were named, while nothing
+   * has connected since: the next dial there writes on in them. `null` once a
+   * socket opens. See `dial`.
+   */
+  unanswered: { readonly target: ConnectionTarget; readonly directory: string } | null;
   /** The realm the session's records are keyed on: the last known at a dial, then the menu's choice (todo 34). */
   realm: Realm | null;
   /**
@@ -662,6 +668,8 @@ export class SessionHost {
           // And a socket that has just been established is the measured moment
           // this process stops answering SIGTERM. See `keepSignalsWorking`.
           if (state.phase === 'connected') {
+            // This connection's files are its own: the next dial opens new ones.
+            slot.unanswered = null;
             this.options.onConnected?.();
             // A low-lives "log in" covered the dial; a later drop is asked about again.
             lowLives.release();
@@ -756,6 +764,7 @@ export class SessionHost {
       log: null,
       activity: null,
       capture: null,
+      unanswered: null,
       debug,
       named: null,
       realm: null,
@@ -910,8 +919,25 @@ export class SessionHost {
     const directory = this.options.logDirectory();
     const problem = (message: string): void => this.options.notice({ session: id, message });
 
-    // A fresh file per connection, so a reconnect does not interleave two
-    // sessions into one log.
+    /*
+     * A fresh file per connection, so a reconnect does not interleave two
+     * sessions into one log. Per connection and not per dial: the activity
+     * record and the capture write at every attempt (`link connecting`, the
+     * failure), so a realm that could not be reached left a pair of files
+     * every few seconds: 68,470 of the 75,614 files in one log directory,
+     * from two characters whose host did not resolve (measured 2026-11-30).
+     * A dial to where the last one went, with no socket opened since, writes
+     * on in the files that one named. The encoding and the directory count:
+     * the first is in each file's header and the second is where it is.
+     */
+    const last = slot.unanswered;
+    const carriesOn =
+      last !== null &&
+      sameTarget(last.target, target) &&
+      last.target.encoding === target.encoding &&
+      last.directory === directory;
+    slot.unanswered = { target, directory };
+
     if (config.logging.capture) {
       slot.capture ??= new SessionCapture({
         directory,
@@ -921,7 +947,7 @@ export class SessionHost {
         // never connects creates no capture and should announce none.
         onOpened: (file) => problem(`Capturing this session to ${file}`)
       });
-      slot.capture.open(target, undefined, id);
+      if (!(carriesOn && slot.capture.active)) slot.capture.open(target, undefined, id);
     } else {
       // Not awaited: see `SessionCapture.close`. What is deferred here is the
       // tail of a development recording that is off by default.
@@ -935,16 +961,18 @@ export class SessionHost {
         maxBytes: config.logging.maxBytes,
         onProblem: problem
       });
-      const opened = new Date();
-      slot.log.open(target, opened, id);
       slot.activity ??= new SessionLog({
         directory,
         maxBytes: config.logging.maxBytes,
         suffix: ACTIVITY_SUFFIX,
         onProblem: problem
       });
-      // The same instant as the log, so the two files carry one stamp.
-      slot.activity.open(target, opened, id);
+      // Both or neither, at the same instant, so the two files carry one stamp.
+      if (!(carriesOn && slot.log.active && slot.activity.active)) {
+        const opened = new Date();
+        slot.log.open(target, opened, id);
+        slot.activity.open(target, opened, id);
+      }
     } else {
       void slot.log?.close();
       void slot.activity?.close();

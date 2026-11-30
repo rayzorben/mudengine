@@ -47,8 +47,17 @@ export function resolveImport(spec: string, from: string): string {
   return spec;
 }
 
+/**
+ * Each file's imports, read once a run: a guard that walks the graph asks for
+ * the same file from every start, and parsing it each time was 20s of the
+ * structure test (measured 2026-11-30).
+ */
+const read = new Map<string, readonly Import[]>();
+
 /** Every import a repo-relative file makes: static, re-exported, `import =`, dynamic and `import()` types. */
-export function importsOf(file: string): Import[] {
+export function importsOf(file: string): readonly Import[] {
+  const known = read.get(file);
+  if (known !== undefined) return known;
   const found: Import[] = [];
   const add = (
     spec: ts.Expression | undefined,
@@ -85,5 +94,6 @@ export function importsOf(file: string): Import[] {
   };
   const text = fs.readFileSync(path.join(ROOT, file), 'utf8');
   visit(ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true));
+  read.set(file, found);
   return found;
 }
