@@ -20,16 +20,8 @@
  * extent's corner, and a pan stated from there would jump every time a fetch
  * placed a room further west.
  */
-import type { CharacterState } from '@shared/character';
 import { MAP_CELL, windowContains, type MapWindow } from '@shared/map';
-import { roomId, type RoomId } from '@shared/world';
 import { WHEEL_NOTCH } from './wheel';
-
-/** The room the character's corpse lies in until it is recovered; null with none, or unplaced. */
-export function corpseRoom(death: CharacterState['lastDeath']): RoomId | null {
-  if (death === null || death.recovered || death.map === null || death.number === null) return null;
-  return roomId(death.map, death.number);
-}
 
 export interface MapView {
   /** Pixels one room cell gets: the zoom. */

@@ -8,6 +8,7 @@ import zlib from 'node:zlib';
 import { WorldGraph } from '../../world/WorldGraph';
 import type { FightRecord, FightSink } from '../../../shared/fights';
 import type { Stash } from '../../../shared/stash';
+import type { Corpses } from '../../../shared/corpses';
 import { CharacterTracker } from '../CharacterTracker';
 import { Belongings } from '../../session/Belongings';
 import { parseExit } from '../room';
@@ -452,53 +453,37 @@ describe('room assembly', () => {
   });
 
   /*
-   * The Map card's gravestone stays until the corpse is out of the room
-   * (`RecoverCommand.cs`): emptied and gone, never while it remains, never
-   * on a friend's.
+   * The user, 2026-11-30: a gravestone on every corpse, until the character
+   * walks back into its room.
    */
-  describe('the corpse recovered', () => {
-    const dead = [
-      '[HP=56/MA=12]: ',
-      'Name: Festus Marcus                    Lives/CP:      9/2',
-      'Race: Kang        Exp: 60410           Perception:     57',
-      'Class: Paladin    Level: 3             Stealth:         0',
-      'Hits:    56/56    Armour Class:  40/5  Thievery:        0',
-      '[HP=56/MA=12]: ',
+  describe('the corpses', () => {
+    const rooms = (tracker: CharacterTracker): string[] =>
+      tracker.current.corpses.map((corpse) => `${corpse.map}/${corpse.room}`);
+    const diedIn = (number: number): string[] => [
       ...room,
-      'Location: 1,2150',
-      'You have been killed!'
+      `Location: 1,${number}`,
+      'You have been killed!',
+      ...room,
+      'Location: 1,1'
     ];
-    const named = (lines: string[]): ReturnType<typeof play> => {
-      const tracker = play(lines);
-      expect(tracker.current.name).toBe('Festus');
-      return tracker;
-    };
 
-    it('starts unrecovered at the death', () => {
-      expect(named(dead).current.lastDeath?.recovered).toBe(false);
+    it('keeps one for every death, each in the room it happened in', () => {
+      const tracker = play([...diedIn(2150), ...diedIn(2151)]);
+      expect(rooms(tracker)).toEqual(['1/2150', '1/2151']);
+      expect(tracker.current.corpses[0]).toMatchObject({ name: 'Newhaven, Village Entrance' });
     });
 
-    it('is recovered when the own corpse is emptied', () => {
-      const tracker = named([...dead, 'You have recovered the corpse of Festus.']);
-      expect(tracker.current.lastDeath).toMatchObject({ map: 1, number: 2150, recovered: true });
+    it('takes a corpse off once the character walks into its room, and only that one', () => {
+      const before = play([...diedIn(2150), ...diedIn(2151)]);
+      expect(rooms(before)).toHaveLength(2);
+      const after = play([...diedIn(2150), ...diedIn(2151), ...room, 'Location: 1,2150']);
+      expect(rooms(after)).toEqual(['1/2151']);
     });
 
-    it("is not recovered while the corpse remains, or by a friend's", () => {
-      expect(named([...dead, 'The corpse of Festus remains.']).current.lastDeath?.recovered).toBe(
-        false
-      );
-      expect(
-        named([...dead, 'You have recovered the corpse of Vaelor.']).current.lastDeath?.recovered
-      ).toBe(false);
-    });
-
-    it('is unrecovered again at the next death', () => {
-      const tracker = named([
-        ...dead,
-        'You have recovered the corpse of Festus.',
-        'You have been killed!'
-      ]);
-      expect(tracker.current.lastDeath?.recovered).toBe(false);
+    it('keeps no corpse for a death in a room the client could not place', () => {
+      const placed = play(diedIn(2150));
+      expect(rooms(placed)).toHaveLength(1);
+      expect(play([...room, 'You have been killed!']).current.corpses).toEqual([]);
     });
   });
 
@@ -11958,7 +11943,8 @@ describe('the spellbook and the belongings record', () => {
       abilities: null as AbilitySums | null,
       stats: null as StatsRecord | null,
       room: null as KeptRoom | null,
-      stash: [] as Stash
+      stash: [] as Stash,
+      corpses: [] as Corpses
     };
     return {
       state,
@@ -11970,6 +11956,10 @@ describe('the spellbook and the belongings record', () => {
         recallStash: () => state.stash,
         rememberStash: (stash: Stash) => {
           state.stash = stash;
+        },
+        recallCorpses: () => state.corpses,
+        rememberCorpses: (corpses: Corpses) => {
+          state.corpses = corpses;
         },
         recallSpellbook: () => state.spellbook,
         rememberSpellbook: (book: ReadonlyArray<(typeof state.spellbook & object)[number]>) => {
@@ -12025,6 +12015,29 @@ describe('the spellbook and the belongings record', () => {
       if (batch) tracker.apply(batch, batch.rows);
     }
   };
+
+  it('writes every corpse down, and seeds them back at reset', () => {
+    const { state, sink } = fakeBelongings();
+    const tracker = new CharacterTracker();
+    tracker.useBelongings(sink);
+    // Woken in the temple, as the realm moves the dead.
+    feedThrough(tracker, ['[HP=34]:', 'Location: 8,915', 'You have been killed!', 'Location: 1,1']);
+    expect(state.corpses).toMatchObject([{ map: 8, room: 915 }]);
+
+    const next = new CharacterTracker();
+    next.useBelongings(sink);
+    next.reset();
+    expect(next.current.corpses).toBe(state.corpses);
+    // And walking into the room takes it off the record too.
+    feedThrough(next, [
+      '[HP=34]:',
+      'Ancient Stronghold, Stable',
+      'Obvious exits: north',
+      'Location: 8,915',
+      '[HP=34]:'
+    ]);
+    expect(state.corpses).toEqual([]);
+  });
 
   it('writes what was hidden down, and seeds it back at reset', () => {
     const { state, sink } = fakeBelongings();

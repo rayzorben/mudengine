@@ -366,8 +366,8 @@ export interface MapPlanProps {
    * mark that pulses is the corpse's, which is somewhere to go back to.
    */
   finds?: readonly RoomId[];
-  /** The room the character's unrecovered corpse lies in, drawn as `CorpseMark`. */
-  corpse?: RoomId | null;
+  /** The rooms the character's corpses lie in, each drawn as `CorpseMark`. */
+  corpses?: readonly RoomId[];
 }
 
 export interface BuilderMarks {
@@ -394,7 +394,7 @@ function MapPlan({
   path = NO_ROOMS,
   stops = NO_ROOMS,
   finds = NO_ROOMS,
-  corpse = null
+  corpses = NO_ROOMS
 }: MapPlanProps) {
   /*
    * Laid out once per neighbourhood, not once per render: a pan re-renders
@@ -460,7 +460,7 @@ function MapPlan({
       viewBox={viewBox}
     >
       <Picture
-        corpse={corpse}
+        corpses={corpses}
         corpseScale={corpseScale}
         detail={detail}
         drawing={drawing}
@@ -485,7 +485,7 @@ function MapPlan({
  * reconcile two hundred rooms and their corridors.
  */
 export const Picture = memo(function Picture({
-  corpse = null,
+  corpses = NO_ROOMS,
   corpseScale = 1,
   detail = 'full',
   drawing,
@@ -500,8 +500,8 @@ export const Picture = memo(function Picture({
   trail,
   you
 }: {
-  /** Drawn at every zoom, over everything, at least `corpseScale` times its size. */
-  corpse?: RoomId | null;
+  /** Drawn at every zoom, over everything, at least `corpseScale` times their size. */
+  corpses?: readonly RoomId[];
   corpseScale?: number;
   /** `plain` leaves out every mark but the `you` ring, the route and the builder's rings. */
   detail?: MapDetail;
@@ -527,7 +527,9 @@ export const Picture = memo(function Picture({
   const dwell = useRef<number | undefined>(undefined);
   useEffect(() => () => window.clearTimeout(dwell.current), []);
   const plain = detail === 'plain';
-  const corpseNode = corpse === null ? undefined : drawing.nodes.find((node) => node.id === corpse);
+  // Asked per drawn room of a short list: the corpses are a handful, the rooms hundreds.
+  const corpseNodes =
+    corpses.length === 0 ? [] : drawing.nodes.filter((node) => corpses.includes(node.id));
   return (
     <>
       {/* Corridors first, so a room always sits on top of its own links. */}
@@ -887,9 +889,9 @@ export const Picture = memo(function Picture({
             );
           })
         )}
-      {corpseNode !== undefined && (
-        <CorpseMark ring={MARKS.corpse} scale={corpseScale} x={corpseNode.x} y={corpseNode.y} />
-      )}
+      {corpseNodes.map((node) => (
+        <CorpseMark key={node.id} ring={MARKS.corpse} scale={corpseScale} x={node.x} y={node.y} />
+      ))}
     </>
   );
 });

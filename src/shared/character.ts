@@ -15,6 +15,7 @@ import type { RoomSurvey } from './survey';
 import type { Alignment } from './alignment';
 import type { Loadout } from './gear';
 import type { Stash } from './stash';
+import type { Corpses } from './corpses';
 import type { AlignmentCost, MobDisposition, Standing } from './mobs';
 import type {
   CurrencyEntity,
@@ -1661,6 +1662,13 @@ export interface CharacterState {
    */
   stash: Stash;
   /**
+   * Where this character's corpses lie, one per room, seeded from its record
+   * at `reset()` like the stash. A death adds one and walking into the room
+   * takes it off; the Map card draws a gravestone on each. See
+   * `src/shared/corpses.ts`.
+   */
+  corpses: Corpses;
+  /**
    * Where the character last died, and when (todo 07, 2026-09-12).
    *
    * Written at `user-dies` from the room the character was standing in,
@@ -1668,18 +1676,8 @@ export interface CharacterState {
    * and destroys the one fact going back for the kit needs. Kept across a
    * socket like the loadout, because a reconnect after a death is the common
    * case; null until a death, and null on a new session.
-   *
-   * `recovered` is set by `You have recovered the corpse of <self>.`, the
-   * line the server prints once the corpse is empty and gone from the room
-   * (`RecoverCommand.cs`). The Map card draws the gravestone until then.
    */
-  lastDeath: {
-    map: number | null;
-    number: number | null;
-    name: string | null;
-    at: number;
-    recovered: boolean;
-  } | null;
+  lastDeath: { map: number | null; number: number | null; name: string | null; at: number } | null;
   /**
    * The room a `look <direction>` described, read as a different room from
    * the one the character stands in (todo 08, 2026-09-12). `RestAway` reads
@@ -1862,6 +1860,7 @@ export const EMPTY_CHARACTER: CharacterState = {
   banks: [],
   loadout: [],
   stash: [],
+  corpses: [],
   mortallyWounded: false,
   lastDeath: null,
   peeked: null,

@@ -10,7 +10,8 @@ import { useIdleReset } from '../hooks/useIdleReset';
 import { useRoutePreview } from '../hooks/useRoutePreview';
 import { useWalkPages, type LoadWalkPage } from '../hooks/useWalkPages';
 import { t } from '../lib/i18n';
-import { corpseRoom, densityFor } from '../lib/mapView';
+import { densityFor } from '../lib/mapView';
+import { corpseRooms } from '@shared/corpses';
 import { tuning } from '../lib/tuning';
 import {
   DEFAULT_MAP_DENSITY,
@@ -134,7 +135,9 @@ function MapCard({
   );
   const { map: area, number } = character.room;
   const here = area === null || number === null ? null : roomId(area, number);
-  const corpse = corpseRoom(character.lastDeath);
+  // Keyed by value: each push is parsed afresh, and a new array per status line redraws the map.
+  const corpseKey = corpseRooms(character.corpses).join(' ');
+  const corpses = useMemo(() => (corpseKey === '' ? [] : corpseKey.split(' ')), [corpseKey]);
   const { mapRoomPixelsSparse: sparse, mapRoomPixelsDense: dense } = tuning();
   /*
    * How much of the realm to fit on the card, from the gear in its own action
@@ -374,7 +377,7 @@ function MapCard({
       ) : (
         <MapView
           centre={centre}
-          corpse={corpse}
+          corpses={corpses}
           empty={empty}
           finds={foundRooms}
           fit={fit}

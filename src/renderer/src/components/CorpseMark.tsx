@@ -1,11 +1,11 @@
 /**
- * Where the character's corpse lies, drawn over the room until it is
- * recovered (`CharacterState.lastDeath`, the user, 2026-11-30): a glow, a
- * ring, two rings pulsing out of it, and a gravestone on a pin above the
- * room. The loudest mark on the map after the `you` ring, in the one hue the
- * map does not already spend (`--mark-corpse`), because the room is somewhere
- * the player has to go back to. Reduced motion stops the pulse and keeps the
- * rest. See `mudengine-ui` › `parts/map.md`.
+ * Where one of the character's corpses lies, drawn over the room until the
+ * character walks back into it (`CharacterState.corpses`, the user,
+ * 2026-11-30): a glow, a ring, two rings pulsing out of it, and a gravestone
+ * on a pin above the room. The loudest mark on the map after the `you` ring,
+ * in the one hue the map does not already spend (`--mark-corpse`), because
+ * the room is somewhere the player has to go back to. Reduced motion stops
+ * the pulse and keeps the rest. See `mudengine-ui` › `parts/map.md`.
  */
 import { useId } from 'react';
 import { tuning } from '../lib/tuning';

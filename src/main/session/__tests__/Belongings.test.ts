@@ -932,6 +932,41 @@ describe('what this character hid', () => {
   });
 });
 
+/* The user, 2026-11-30: every corpse stays on the map over a restart. */
+describe('where the corpses lie', () => {
+  const corpse = { map: 8, room: 915, name: 'Ancient Stronghold, Stable', at: 1_700_000_000_000 };
+
+  it('keeps them and hands them back to the next session', () => {
+    const first = new Belongings({ file, realm: REALM });
+    first.rememberCorpses([corpse, { ...corpse, room: 916 }]);
+    first.close();
+
+    expect(new Belongings({ file, realm: REALM }).recallCorpses()).toEqual([
+      corpse,
+      { ...corpse, room: 916 }
+    ]);
+  });
+
+  it('refuses a corpse with no room, and says so', () => {
+    fs.mkdirSync(path.dirname(file), { recursive: true });
+    fs.writeFileSync(
+      file,
+      JSON.stringify({ version: 1, realm: REALM, banks: [], corpses: [{ ...corpse, room: null }] })
+    );
+    const notify = vi.fn();
+    const book = new Belongings({ file, realm: REALM, notify });
+    expect(book.recallCorpses()).toEqual([]);
+    expect(notify).toHaveBeenCalledTimes(1);
+  });
+
+  it('forgets them with the rest of the character', () => {
+    const book = new Belongings({ file, realm: REALM });
+    book.rememberCorpses([corpse]);
+    expect(book.forget()).toBe(true);
+    expect(book.recallCorpses()).toEqual([]);
+  });
+});
+
 /*
  * Festus's record stopped saving on 2026-11-01: a spell duration rounded to 0
  * had been written, and the reader refused the file for it.

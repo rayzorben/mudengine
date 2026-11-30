@@ -2212,13 +2212,9 @@ export const RULES: Rule[] = [
    * The end of a `recover`, from the server's source (`RecoverCommand.cs`; no
    * capture yet): every item already came as `You took`, and the pack is
    * current when this arrives. Recovered when the corpse is empty, remains
-   * when the load left coins or items in it. `emptied` tells the two apart:
-   * only the first takes the corpse out of the room.
+   * when the load left coins or items in it.
    */
-  {
-    type: 'user-recovers-corpse',
-    pattern: /^You have (?<emptied>recovered) the corpse of (?<player>\w+)\.$/
-  },
+  { type: 'user-recovers-corpse', pattern: /^You have recovered the corpse of (?<player>\w+)\.$/ },
   { type: 'user-recovers-corpse', pattern: /^The corpse of (?<player>\w+) remains\.$/ },
   /*
    * The start of a `recover` (`RecoverCommand.cs`; Festus's wire, 2026-11-19,

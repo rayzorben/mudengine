@@ -57,6 +57,7 @@ import { bareName, WORN_SLOT } from '../../shared/items';
 import { learnLoadout, type Loadout } from '../../shared/gear';
 import { freeLoadout, releaseSlots } from '../../shared/gearLocks';
 import { placeOf, withHidden, withTaken } from '../../shared/stash';
+import { withCorpsesLeft } from '../../shared/corpses';
 import { isWoundBand } from '../../shared/wounds';
 import { FightTracker, playerDies } from './combat';
 import { Expectations, MOVE_COMMANDS, type LapsedClaim, type StaleProbe } from './expectations';
@@ -77,7 +78,6 @@ import {
   afflicted,
   derivedExperience,
   died,
-  corpseRecovered,
   droppedWounded,
   encumbranceStated,
   experienceGained,
@@ -917,13 +917,14 @@ export class CharacterTracker {
      * second through a whole fight and none of them changes what a giant rat
      * is; re-resolving on each would be a lookup per prompt for one answer.
      */
-    if (this.state.combat.target !== before.combat.target) {
+    if (this.state.combat.target !== before.combat.target)
       this.state = withTargetEntity(this.state, this.world);
-    }
-    // The book and the lives, written down from the same single commit point as the gear.
+    // The book, stash, corpses and lives, written down from the one commit point, as the gear is.
     if (this.state.spellbook !== before.spellbook && this.state.spellbook !== null)
       this.belongings.rememberSpellbook(this.state.spellbook);
     if (this.state.stash !== before.stash) this.belongings.rememberStash(this.state.stash);
+    this.state = withCorpsesLeft(this.state, before.room);
+    if (this.state.corpses !== before.corpses) this.belongings.rememberCorpses(this.state.corpses);
     const lives = this.state.progress.lives;
     if (lives !== null && lives !== before.progress.lives) this.belongings.rememberLives(lives);
     return this.state !== before;
@@ -1058,13 +1059,14 @@ export class CharacterTracker {
    */
   private recalled(): Pick<
     CharacterState,
-    'banks' | 'loadout' | 'stash' | 'spellbook' | 'abilities'
+    'banks' | 'loadout' | 'stash' | 'corpses' | 'spellbook' | 'abilities'
   > {
     return {
       banks: this.belongings.recallBanks().map((bank) => ({ ...bank })),
       loadout: this.belongings.recallLoadout().map((worn) => ({ ...worn })),
-      // Held as it is: `shared/stash.ts` replaces rather than mutates.
+      // Held as they are: `shared/stash.ts` and `corpses.ts` replace rather than mutate.
       stash: this.belongings.recallStash(),
+      corpses: this.belongings.recallCorpses(),
       spellbook: this.belongings.recallSpellbook()?.map((spell) => ({ ...spell })) ?? null,
       abilities: this.belongings.recallAbilities()
     };
@@ -1182,6 +1184,7 @@ export class CharacterTracker {
       banks: s.banks.map((bank) => ({ ...bank })),
       loadout: s.loadout.map((worn) => ({ ...worn })),
       stash: s.stash,
+      corpses: s.corpses,
       tally: s.tally,
       // And where it died: a reconnect after a death is when the kit is fetched.
       lastDeath: s.lastDeath === null ? null : { ...s.lastDeath },
@@ -1342,9 +1345,6 @@ export class CharacterTracker {
         this.backtrail.forget();
         return died(s, block.at);
       }
-
-      case 'user-recovers-corpse':
-        return corpseRecovered(s, g);
 
       /*
        * `You have 8 lives left.` — the server restating the figure at the one

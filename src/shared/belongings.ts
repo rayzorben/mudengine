@@ -33,6 +33,7 @@ import type { AbilitySums, BankBalance, KnownSpell } from './character';
 import type { FledEntry } from './fled';
 import type { Loadout } from './gear';
 import type { Stash } from './stash';
+import type { Corpses } from './corpses';
 import type { RoomReference } from './world';
 import type { CharacterIdentity } from './reset';
 import type { CombatTally } from './tally';
@@ -100,6 +101,10 @@ export interface BelongingsSink {
   recallStash(): Stash;
   /** A hide or a take moved it; keep the whole of it. */
   rememberStash(stash: Stash): void;
+  /** Where this character's corpses lie, read at `reset()`. See `src/shared/corpses.ts`. */
+  recallCorpses(): Corpses;
+  /** A death or a step into a corpse's room moved it; keep the whole of it. */
+  rememberCorpses(corpses: Corpses): void;
   /**
    * What the `sp` / `pow` listing last said this character knows.
    *
@@ -223,6 +228,8 @@ export const NO_BELONGINGS: BelongingsSink = {
   rememberLoadout: () => {},
   recallStash: () => [],
   rememberStash: () => {},
+  recallCorpses: () => [],
+  rememberCorpses: () => {},
   recallSpellbook: () => null,
   rememberSpellbook: () => {},
   recallSpellDurations: () => ({}),

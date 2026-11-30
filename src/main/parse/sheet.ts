@@ -39,11 +39,11 @@ import type { BelongingsSink } from '../../shared/belongings';
 import { listsSpell, taughtBy, withSpell } from '../../shared/learning';
 import { bareName } from '../../shared/items';
 import { lockLoadout } from '../../shared/gearLocks';
+import { withCorpse } from '../../shared/corpses';
 import { playedFor } from '../../shared/tally';
 import { keepSheet, readStatAll, statedBasis } from '../../shared/stated';
 import type { Block } from '../../shared/blocks';
 import { figure } from '../../shared/values';
-import { isOwnName } from '../../shared/players';
 import type { WorldSpell } from '../../shared/world';
 import type { WorldGraph } from '../world/WorldGraph';
 import { withoutItem, withoutReadied } from './inventory';
@@ -241,21 +241,11 @@ export function died(s: CharacterState, at: number): CharacterState {
       map: s.room.map,
       number: s.room.number,
       name: s.room.name,
-      at,
-      recovered: false
-    }
+      at
+    },
+    // And the corpse lying there, for the Map card's gravestone.
+    corpses: withCorpse(s.corpses, s.room, at)
   };
-}
-
-/**
- * `user-recovers-corpse`: the character's own corpse emptied and gone, so the
- * Map card stops marking the room. Null for a friend's corpse, for `The
- * corpse of <self> remains.` (still lying there), and when already recovered.
- */
-export function corpseRecovered(s: CharacterState, g: Groups): CharacterState | null {
-  if (g['emptied'] === undefined || s.lastDeath === null || s.lastDeath.recovered) return null;
-  if (!isOwnName(s.name, g['player'] ?? '')) return null;
-  return { ...s, lastDeath: { ...s.lastDeath, recovered: true } };
 }
 
 /** `user-lives`: the absolute the server restated, or null when it did not move. */
