@@ -1,6 +1,6 @@
 /**
  * A login script's rows, drawn once for the realm's form and a character's:
- * when → send, repeat, and removing one. Adding a row stays each form's own,
+ * when → send, every time, and removing one. Adding a row stays each form's own,
  * since a character's first copies its realm's script. The why is in
  * `mudengine-settings`.
  */
@@ -30,7 +30,13 @@ export default function LoginStepRows({
   const edit = (index: number, change: Partial<LoginStepDraft>): void =>
     onChange(steps.map((entry, at) => (at === index ? { ...entry, ...change } : entry)));
   return (
-    <ul className="settings-steps" data-setting={setting}>
+    <ul className="settings-steps settings-login-steps" data-setting={setting}>
+      {/* The checkbox column's name, drawn only over rows, so an empty list stays `:empty`. */}
+      {steps.length > 0 && (
+        <li aria-hidden="true" className="settings-login-head">
+          <span>{t('settings.login.repeatHeading')}</span>
+        </li>
+      )}
       {steps.map((step, index) => (
         // Keyed by position, deliberately: rows are edited in place and
         // identified by nothing else — two blank rows are genuinely the same

@@ -96,11 +96,13 @@ function switchChecks(source: string): string[] {
   });
 }
 
-// The form, the file its rail table is in, and the fieldsets that are not jump targets.
+// The form, the file its rail table is in, the fieldsets that are not jump targets, and
+// whether it draws a switch at all (the realm's form has none).
 describe.each([
-  ['CharacterForm.tsx', 'characterNav.ts', [] as string[]],
-  ['GlobalSettings.tsx', 'GlobalSettings.tsx', [] as string[]]
-])('%s', (file, tableFile, notNavigable) => {
+  ['CharacterForm.tsx', 'characterNav.ts', [] as string[], true],
+  ['GlobalSettings.tsx', 'GlobalSettings.tsx', [] as string[], true],
+  ['ServerForm.tsx', 'realmNav.ts', [] as string[], false]
+])('%s', (file, tableFile, notNavigable, hasSwitches) => {
   const source = composed(file);
   const table = read(tableFile);
 
@@ -117,11 +119,7 @@ describe.each([
     expect(missing).toEqual([]);
   });
 
-  /*
-   * The other direction, minus the fieldsets that are deliberately not jump
-   * targets. The Realms page has no sections at all (`sections={[]}`), so
-   * `ServerForm.tsx` has no rail to list its fieldsets in and is not here.
-   */
+  /* The other direction, minus the fieldsets that are deliberately not jump targets. */
   it('offers a jump target for every fieldset it tags', () => {
     const stray = drawn(source).filter(
       (id) => !offered(table).includes(id) && !notNavigable.includes(id)
@@ -134,7 +132,7 @@ describe.each([
    * value, and no field is drawn only while it is ticked. A run hid the whole
    * Combat page behind the Auto-Attack box.
    */
-  it("draws no field behind a switch's checkbox", () => {
+  it.skipIf(!hasSwitches)("draws no field behind a switch's checkbox", () => {
     // File by file: a name such as `enabled` means a different switch in each.
     const files = sourcesOf(file);
     const checks = files.flatMap((one) => switchChecks(one).map((expr) => ({ one, expr })));

@@ -5459,6 +5459,7 @@ settings:
     toggle: 'Advanced: {label}'
     togglePlain: Advanced
   advancedWire: the connection
+  advancedEncoding: encoding
   afk:
     legend: Away From Keyboard
     enabled: Auto-Reply When AFK
@@ -6128,6 +6129,7 @@ settings:
     noteFallbackAddress: the address this character dials
     removeStepAria: Remove step {stepNumber}
     removeStepTitle: Remove this menu
+    repeatHeading: Every time
     stepRepeatAria: Answer every time, step {stepNumber}
     stepRepeatTitle: 'Answer this every time it appears, not just once. Use it for a pager prompt
       ("(N)onstop, (Q)uit, or (C)ontinue?"), which a BBS shows once per screen. A menu is asked
@@ -6615,17 +6617,20 @@ settings:
     # Todo 80: the world database under the realm's picker, read off an open session.
     worldUnread: The world data's family and version show here once a character on this realm is
       open.
-    worldRead: 'World data: {source}, {family}, version {version}.'
+    worldRead: 'World: {family} {version}.'
+    worldReadNoVersion: 'World: {family}.'
     worldNoFamily: family not stated
-    worldNoVersion: not stated
     databaseBrowse: Browse…
     databaseClear: Clear
     empty: Choose a realm, or add one.
     loginLegend: Login Menus
     loginNote: When the game shows the text on the left, the client sends the text on the right.
-      Leave the answer blank to send a bare Enter, which several menus want. Write {user} or
-      {password} to send this character's own. Realms word those two prompts differently, so they
-      are rows here like any other, and the account itself is on the character's page.
+      Blank sends Enter. {user} and {password} send this character's own.
+    locateCoinsLegend: Locate and Coin Names
+    runHangUpLegend: Running and Hanging Up
+    hostHint: The address the game is at, without telnet://
+    portPlaceholder: '23'
+    fleeGotoMajorPlaceholder: sys goto silvermere
     loopsNote: Every character on this realm can walk these without being told to. A character can
       add its own loops on its own page.
     mobRuleNote: Every character on this realm follows these, after any rule of its own. A monster
@@ -6724,6 +6729,7 @@ settings:
   sections:
     character: Character
     login: Login
+    realm: Realm
   nav:
     character: Which character
     find: Find a setting

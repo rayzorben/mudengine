@@ -68,7 +68,7 @@ import CarrySections from './CarrySections';
 import NakedHangUpFields from './NakedHangUpFields';
 import MonsterFields from './MonsterFields';
 import FightOddsFields from './FightOddsFields';
-import Icon from './Icon';
+import LoginStepRows from './LoginStepRows';
 import { CheckField, NumberField, SelectField, TextField } from './FormField';
 import RemoteList from './RemoteList';
 import RemoteSwitches from './RemoteSwitches';
@@ -531,81 +531,14 @@ export default function GlobalSettings({
                   value={joinNames(draft.automation.onEnterRealm)}
                   wide
                 />
-                {draft.connection.login.steps.length > 0 && (
-                  <ul className="settings-steps">
-                    {draft.connection.login.steps.map((step, index) => (
-                      <li key={index}>
-                        <input
-                          aria-label={t('settings.login.stepWhenAria', { stepNumber: index + 1 })}
-                          onChange={(event) =>
-                            patch('connection', {
-                              login: {
-                                ...draft.connection.login,
-                                steps: draft.connection.login.steps.map((entry, at) =>
-                                  at === index ? { ...entry, when: event.target.value } : entry
-                                )
-                              }
-                            })
-                          }
-                          placeholder={t('settings.realms.stepWhenPlaceholder')}
-                          value={step.when}
-                        />
-                        <span aria-hidden="true" className="arrow">
-                          →
-                        </span>
-                        <input
-                          aria-label={t('settings.login.stepSendAria', { stepNumber: index + 1 })}
-                          className="answer"
-                          onChange={(event) =>
-                            patch('connection', {
-                              login: {
-                                ...draft.connection.login,
-                                steps: draft.connection.login.steps.map((entry, at) =>
-                                  at === index ? { ...entry, send: event.target.value } : entry
-                                )
-                              }
-                            })
-                          }
-                          placeholder={t('settings.global.realm.loginMenuSendPlaceholder')}
-                          value={step.send}
-                        />
-                        <input
-                          aria-label={t('settings.login.stepRepeatAria', { stepNumber: index + 1 })}
-                          checked={step.repeat ?? false}
-                          className="repeat"
-                          onChange={(event) =>
-                            patch('connection', {
-                              login: {
-                                ...draft.connection.login,
-                                steps: draft.connection.login.steps.map((entry, at) =>
-                                  at === index ? { ...entry, repeat: event.target.checked } : entry
-                                )
-                              }
-                            })
-                          }
-                          title={t('settings.login.stepRepeatTitle')}
-                          type="checkbox"
-                        />
-                        <button
-                          aria-label={t('settings.login.removeStepAria', { stepNumber: index + 1 })}
-                          className="quiet"
-                          onClick={() =>
-                            patch('connection', {
-                              login: {
-                                ...draft.connection.login,
-                                steps: draft.connection.login.steps.filter((_, at) => at !== index)
-                              }
-                            })
-                          }
-                          title={t('settings.login.removeStepTitle')}
-                          type="button"
-                        >
-                          <Icon name="close" />
-                        </button>
-                      </li>
-                    ))}
-                  </ul>
-                )}
+                <LoginStepRows
+                  onChange={(steps) =>
+                    patch('connection', { login: { ...draft.connection.login, steps } })
+                  }
+                  sendPlaceholder={t('settings.global.realm.loginMenuSendPlaceholder')}
+                  steps={draft.connection.login.steps}
+                  whenPlaceholder={t('settings.realms.stepWhenPlaceholder')}
+                />
                 <AddButton
                   label={t('settings.login.addStep')}
                   onClick={() =>

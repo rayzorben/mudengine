@@ -102,7 +102,7 @@ export default function AccountFields({
         out: one playing on a saved realm takes the realm's.
       */}
       {form.serverName === null && (
-        <Advanced label={t('settings.advancedWire')}>
+        <Advanced label={t('settings.advancedEncoding')}>
           <SelectField
             hint={t('settings.profile.encodingHint')}
             label={t('settings.profile.encodingLabel')}

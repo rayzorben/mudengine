@@ -5,6 +5,7 @@ import SettingsNav from './SettingsNav';
 import CharacterForm from './CharacterForm';
 import { isShared, navFor } from './characterNav';
 import ServerForm from './ServerForm';
+import { REALM_NAV, REALM_SECTION } from './realmNav';
 import FormActions from './FormActions';
 import EditorActions from './EditorActions';
 import SaneDefaultsReset from './SaneDefaultsReset';
@@ -1108,12 +1109,7 @@ export default function SettingsScreen({
             </>
           ) : (
             <>
-              {/*
-                A realm has no sections -- its form is short enough to read
-                whole -- so the rail here is the picker alone. It is still the
-                rail rather than the old list, because navigation that changed
-                shape from page to page would be two screens.
-              */}
+              {/* One section, the realm, its fieldsets listed as a character's are. */}
               <SettingsNav
                 onSection={() => undefined}
                 picker={{
@@ -1128,8 +1124,8 @@ export default function SettingsScreen({
                   label: t('settings.nav.realm'),
                   onChoose: (name: string) => chooseServer(name)
                 }}
-                section=""
-                sections={[]}
+                section={REALM_SECTION}
+                sections={REALM_NAV}
               />
 
               {serverForm === null ? (
