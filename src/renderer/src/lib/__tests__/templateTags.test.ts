@@ -16,6 +16,11 @@ describe('the tags a template may name', () => {
     expect(new Set(pack).size).toBe(pack.length);
   });
 
+  it('offers a row figure spelled bare, as `{for items}` binds it', () => {
+    expect(templateTags('shop')).toContain('{learned}');
+    expect(templateTags('shop')).toContain('{item.learned}');
+  });
+
   it('offers the row fields only to an entity that has a list', () => {
     expect(templateTags('statline')).not.toContain('{for item in items}');
     expect(templateTags('statline')).toContain('{hp}');

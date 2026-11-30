@@ -75,19 +75,36 @@ function fieldTags(field: FieldSpec, prefix: string): string[] {
   return (field.fields ?? []).flatMap((inner) => fieldTags(inner, recordPrefix(prefix, field)));
 }
 
-/** Every tag a template for `entity` may name, each once, in the sidebar's order. */
-export function templateTags(entity: RewriteEntity): string[] {
+/** The lists a template for `entity` may repeat, each with its row's name. */
+const listsOf = (entity: RewriteEntity): FieldSpec[] =>
+  ENTITY_SPECS[entity].fields.filter((field) => field.kind === 'list' && field.row !== undefined);
+
+/** Every figure a template for `entity` may name, each once: what draws a value, no markup. */
+export function figureTags(entity: RewriteEntity): string[] {
   const spec = ENTITY_SPECS[entity];
-  const self = selfPrefix(entity);
-  const lists = spec.fields.filter((field) => field.kind === 'list' && field.row !== undefined);
+  const lists = listsOf(entity);
   const tags = [
     ...spec.fields.flatMap((field) => fieldTags(field, '')),
-    ...lists.flatMap((list) => [
-      repeatTag(list),
-      ...(list.fields ?? []).flatMap((inner) => fieldTags(inner, rowPrefix(list)))
-    ]),
-    ...CHARACTER_FIELDS.flatMap((field) => fieldTags(field, self)),
-    ...(lists.length > 0 ? ROW_FIELDS.flatMap((field) => fieldTags(field, '')) : []),
+    ...lists.flatMap((list) =>
+      (list.fields ?? []).flatMap((inner) => fieldTags(inner, rowPrefix(list)))
+    ),
+    /*
+     * `{for items}` binds a row's figures bare, so `{learned}` is offered
+     * beside `{item.learned}`; without it, typing `{learned` found nothing
+     * and the tag stayed open, drawn as typed.
+     */
+    ...lists.flatMap((list) => (list.fields ?? []).flatMap((inner) => fieldTags(inner, ''))),
+    ...CHARACTER_FIELDS.flatMap((field) => fieldTags(field, selfPrefix(entity))),
+    ...(lists.length > 0 ? ROW_FIELDS.flatMap((field) => fieldTags(field, '')) : [])
+  ];
+  return [...new Set(tags)];
+}
+
+/** Every tag a template for `entity` may name, each once: the loops, the figures, then the markup. */
+export function templateTags(entity: RewriteEntity): string[] {
+  const tags = [
+    ...listsOf(entity).map((list) => repeatTag(list)),
+    ...figureTags(entity),
     ...ANSI_COLOURS.flatMap((colour) =>
       COLOUR_PLACE_NAMES.map((place) => colourTag(colour, place))
     ),
