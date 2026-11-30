@@ -436,3 +436,21 @@ export function toolbarButtons(subject: ToolbarSubject): ToolbarButton[] {
 
   return [dial, gear, ...switches_, ...transport];
 }
+
+/**
+ * The kebab's rows: the buttons on the row first, then the rest, each half in
+ * the toolbar's own order.
+ *
+ * `pinned` is the row as it stood when the menu opened. The
+ * menu stays open through a click, so sorting by the live row would move the
+ * clicked entry to the other half, out from under the pointer.
+ */
+export function pinnedFirst<T extends { id: string }>(
+  buttons: readonly T[],
+  pinned: ReadonlySet<string>
+): T[] {
+  return [
+    ...buttons.filter((button) => pinned.has(button.id)),
+    ...buttons.filter((button) => !pinned.has(button.id))
+  ];
+}

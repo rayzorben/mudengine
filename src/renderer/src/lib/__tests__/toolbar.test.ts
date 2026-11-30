@@ -12,7 +12,7 @@ import { DEFAULT_INTERNAL } from '@shared/internal';
 import { NOT_MOVING, type Movement } from '@shared/movement';
 
 import { shippedToolbar } from '../../hooks/useToolbarPins';
-import { TOOLBAR_ACTIONS, toolbarButtons, type ToolbarSubject } from '../toolbar';
+import { pinnedFirst, TOOLBAR_ACTIONS, toolbarButtons, type ToolbarSubject } from '../toolbar';
 
 const subject = (over: Partial<ToolbarSubject> = {}): ToolbarSubject => ({
   switches: automationSwitches(configSwitches(DEFAULT_CONFIG.automation), HELD_DEFAULTS),
@@ -274,5 +274,18 @@ describe('the loop builder on the toolbar', () => {
       .find((button) => button.id === 'loop:build')
       ?.run();
     expect(openBuilder).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("the kebab's rows", () => {
+  it('lists the pinned buttons first, each half in the toolbar order', () => {
+    const buttons = toolbarButtons(subject());
+    const ids = buttons.map((button) => button.id);
+    const picked = [ids[1], ids[5], ids[9]].filter((id) => id !== undefined);
+    expect(picked).toHaveLength(3);
+    const pinned = new Set<string>(picked.toReversed());
+    const sorted = pinnedFirst(buttons, pinned).map((button) => button.id);
+    expect(sorted.slice(0, 3)).toEqual(picked);
+    expect(sorted.slice(3)).toEqual(ids.filter((id) => !pinned.has(id)));
   });
 });

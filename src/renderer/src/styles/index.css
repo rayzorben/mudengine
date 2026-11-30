@@ -9454,6 +9454,24 @@ button.gear-fold:hover:not(:disabled) {
   cursor: pointer;
 }
 
+/*
+ * A switch entry: the toolbar kebab's buttons. One that is on the row wears a
+ * wash and an accent glyph; one that is off is quiet, so the two halves read
+ * apart before a word is read (user, 2026-11-29).
+ */
+.popup-menu .entry[data-checked='true'] {
+  background: color-mix(in srgb, var(--accent) var(--tone-wash), transparent);
+  color: var(--text-hi);
+}
+
+.popup-menu .entry[data-checked='true'] > svg {
+  color: var(--accent);
+}
+
+.popup-menu .entry[data-checked='false'] {
+  color: var(--text-lo-quiet);
+}
+
 .popup-menu .entry:hover,
 .popup-menu .entry:focus-visible,
 .picker-menu .entry:hover,
