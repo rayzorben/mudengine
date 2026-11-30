@@ -28,7 +28,8 @@ export const UNIT_WORD = {
   lives: () => t('settings.units.lives'),
   tries: () => t('settings.units.tries'),
   lines: () => t('settings.units.lines'),
-  bytes: () => t('settings.units.bytes')
+  bytes: () => t('settings.units.bytes'),
+  items: () => t('settings.units.items')
 } as const satisfies Record<string, () => string>;
 
 /** A unit a number field can show. */

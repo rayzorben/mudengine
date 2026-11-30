@@ -134,6 +134,7 @@ export const CHARACTER_SECTIONS = [
   'train',
   'quests',
   'talk',
+  'macros',
   'remotes',
   'alerts',
   'statline',

@@ -56,7 +56,7 @@ import LoopSection, { type LoopShelf } from './LoopSection';
 import PlayerGrants from './PlayerGrants';
 import RemoteList from './RemoteList';
 import RemoteSwitches from './RemoteSwitches';
-import MacroSections from './MacroSections';
+import { CharacterAliases, CharacterKeys } from './MacroSections';
 import TrainStatFields from './TrainStatFields';
 import RewritesDesigner from './RewriteDesigner';
 
@@ -671,7 +671,14 @@ export default function CharacterForm({
 
       {shows('loot') && (
         <SettingsSection {...sectionOf('loot')}>
-          <CarrySections banks={banks} blocks={form} idPrefix="" onChange={patch} />
+          <CarrySections
+            banks={banks}
+            blocks={form}
+            idPrefix=""
+            maxGets={form.remoteMaxGets}
+            onChange={patch}
+            onMaxGets={(remoteMaxGets) => patch({ remoteMaxGets })}
+          />
           <CorpseFieldset>
             <RecoverFields bounds={form} namePrefix="" onChange={patch} value={form} />
           </CorpseFieldset>
@@ -882,7 +889,7 @@ export default function CharacterForm({
             />
           </fieldset>
 
-          <MacroSections form={form} patch={patch} />
+          <CharacterAliases form={form} patch={patch} />
           <AfkFieldset
             after={form.afkAfterMinutes}
             enabled={form.afkEnabled}
@@ -895,18 +902,20 @@ export default function CharacterForm({
         </SettingsSection>
       )}
 
+      {shows('macros') && (
+        <SettingsSection {...sectionOf('macros')}>
+          <CharacterKeys form={form} patch={patch} />
+        </SettingsSection>
+      )}
+
       {shows('remotes') && (
         <SettingsSection {...sectionOf('remotes')}>
           <fieldset className="settings-menus" data-fieldset="remotes">
             <legend>{t('settings.remotes.legend')}</legend>
-            {/*
-              The third warning in the open, and it earns the place
-              the other two do: what this switch turns on is a channel
-              by which somebody else's typing moves this character.
-              Above the control, because a warning behind a hover is
-              one nobody reads until afterwards.
-            */}
+            {/* In the open, above the switch: somebody else's typing moves this character. */}
             <p className="settings-warn">{t('settings.remotes.channelWarning')}</p>
+            <p className="settings-note">{t('settings.remotes.remoteControlNote')}</p>
+            <p className="settings-note">{t('settings.remotes.replyRoutingNote')}</p>
             <CheckField
               checked={form.answerRemotes}
               hint={t('settings.remotes.answerHint')}
@@ -919,10 +928,8 @@ export default function CharacterForm({
               autoJoin={form.remoteAutoJoin}
               gang={form.remoteGang}
               gangpath={form.remoteGangpath}
-              maxGets={form.remoteMaxGets}
               name="remotes"
               onAutoJoin={(value) => patch({ remoteAutoJoin: value })}
-              onMaxGets={(remoteMaxGets) => patch({ remoteMaxGets })}
               onGang={(value) => patch({ remoteGang: value })}
               onGangpath={(value) => patch({ remoteGangpath: value })}
               onRelogAndPanic={(value) => patch({ remoteRelogAndPanic: value })}
@@ -942,14 +949,6 @@ export default function CharacterForm({
               grants={form.remotePlayers}
               onChange={(players) => patch({ remotePlayers: players })}
             />
-            {/*
-              Where the third list is. A permission page showing two
-              of the three grants would have somebody auditing who
-              can drive this character conclude they had seen it all.
-            */}
-            <p className="settings-note">{t('settings.remotes.partyListNote')}</p>
-            <p className="settings-note">{t('settings.remotes.remoteControlNote')}</p>
-            <p className="settings-note">{t('settings.remotes.replyRoutingNote')}</p>
           </fieldset>
         </SettingsSection>
       )}

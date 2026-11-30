@@ -180,7 +180,7 @@ const CEILINGS: Readonly<Record<string, number>> = {
   // Lowered by the Sneaking and Light fieldsets drawing their own legends, and
   // Places to Avoid folded into Route Costs (ui_cleanup 08).
   // Lowered by Equipment Sets drawn by one component on both pages (ui_cleanup 11).
-  'src/renderer/src/components/CharacterForm.tsx': 1004
+  'src/renderer/src/components/CharacterForm.tsx': 1003
 };
 
 /**

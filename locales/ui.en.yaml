@@ -941,8 +941,8 @@ notices:
         files: {fileList}"
       one: 'Healing got its own mana floor, set to the attack spell floor, in {fileList}.'
     autoJoin:
-      many: 'Join When Invited was added, off, to {count} files: {fileList}'
-      one: 'Join When Invited was added, off, to {fileList}'
+      many: 'Join Party if Invited was added, off, to {count} files: {fileList}'
+      one: 'Join Party if Invited was added, off, to {fileList}'
     drainStated:
       many: 'Drain When Hurt was added, off, to {count} files: {fileList}'
       one: 'Drain When Hurt was added, off, to {fileList}'
@@ -5853,6 +5853,7 @@ settings:
     tries: tries
     lines: lines
     bytes: bytes
+    items: items
     percentLonger: '% longer'
     timesExpected: × expected
     percentOfCash: '% of cash'
@@ -6327,6 +6328,10 @@ settings:
     lootMinPriceLabel: Auto-Get Over Value
     lootMaxEncumbranceHint: Never picks up anything heavier, whatever the list says.
     lootMaxEncumbranceLabel: Max Item Weight
+    lootMaxGets: Items per Get All
+    lootMaxGetsHint:
+      The most items one get all, @get-all or @drop-all takes, one command each, so a full
+      floor does not use up the commands a fight needs.
     dropWorthlessHint: Drops anything the world data values at exactly zero, never an item with no value listed or one marked Not Droppable.
     dropWorthlessLabel: Auto-Drop Worthless Items
     dropKeepQuestItemsLabel: Keep Quest Items
@@ -6414,12 +6419,11 @@ settings:
     leverTriesHint: How many times it pulls a lever before the route stops.
     openTriesHint: How many times it tries a closed door before the route stops.
   remotes:
-    addPlayerLabel: Grant Player Permissions
+    addPlayerLabel: Add a Player
     addPlayerPlaceholder: Ardren
     addPlayerHint: As the game spells it. Clicking a name on the Realm or Players card opens the
       same permissions.
-    answerHint: When off, @ commands are read and ignored. Answering needs the other character to
-      run mudengine too.
+    answerHint: Off, @ commands from other players are read and reported, never answered.
     channelWarning: A channel that lets another player's commands move this character. It answers
       nobody until something below is granted. A player granted @kill can start a fight with another
       player, and one granted @hangup can hang this character up.
@@ -6427,7 +6431,7 @@ settings:
     relogAndPanicHint: Lets @relog and @panic! through to whoever they are granted to, by name, gang
       or party; off, both are refused to everyone.
     relogAndPanicWarning: On, a player granted these can hang this character up.
-    enabledLabel: Enable Remote Control
+    enabledLabel: Allow Remote Control
     gangLegend: Gang Permissions
     gangWarning: "Membership is read from the who list: this character's row and the asker's must
       both show the same gang. Until the who list has shown both, the gang grants nobody anything."
@@ -6435,17 +6439,14 @@ settings:
       {Made…}", and every member sees both.'
     autoJoinHint: Joins a party as soon as its leader invites this character, without waiting for
       @join. Only a leader allowed @join is joined.
-    autoJoinLabel: Join When Invited
+    autoJoinLabel: Join Party if Invited
     autoInviteLabel: Invite When Seen
     autoInviteHint: Invites this player when they are in the room with this character, unless they
       are already in the party or invited, or this character is following somebody.
-    maxGets: Most Items per @get-all
-    maxGetsHint:
-      The most items one @get-all, @drop-all or get all takes, one command each, so a full
-      floor does not use up the commands a fight needs.
     gangpathLabel: Allow Remotes on Gangpath
     legend: Answering Other Players
     playerLegend: Permissions for {name}
+    playersLegend: Player Permissions
     partyListNote: "There is a third list on the Party page: what anyone who has joined this
       character's party may ask for. It comes with @health, @bless-expired and @heal, and nothing
       else."
@@ -7060,11 +7061,12 @@ settings:
     enabled: Auto-Quest
     enabledHint: Lets the Quest card's Run it button carry out a plan step by step, using walking,
       shopping and auto-combat. When off, the button refuses and names this switch.
-    rollTries: Tries per Rolled Step
-    rollTriesHint: How many times a step that rolls is asked before the run gives up on it. Each try
-      is one ask and one listing.
+    rollTries: Tries per Skill Check
+    rollTriesHint:
+      How many times a step that rolls a skill check (testskill) is tried before the run
+      gives up on it.
   talk:
-    legend: Other Players
+    legend: Looking at Players
     lookHint: Once per person, at an idle moment instead of the instant they arrive, and never
       during a fight. What they wear shows on their Worn tab, with the time it was seen.
     lookLabel: Auto-Look at Players

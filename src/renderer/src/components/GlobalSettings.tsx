@@ -1774,7 +1774,24 @@ export default function GlobalSettings({
 
         {shows('loot') && (
           <SettingsSection {...sectionOf('loot')}>
-            <CarrySections blocks={draft.automation} idPrefix="global-" onChange={automation} />
+            <CarrySections
+              blocks={draft.automation}
+              idPrefix="global-"
+              maxGets={draft.automation.remotes.maxGets}
+              onChange={automation}
+              onMaxGets={(value) =>
+                automation({
+                  remotes: {
+                    ...draft.automation.remotes,
+                    maxGets: int(
+                      value,
+                      DEFAULT_CONFIG.automation.remotes.maxGets,
+                      ...REMOTES_RANGES.maxGets
+                    )
+                  }
+                })
+              }
+            />
             <CorpseFieldset>
               <RecoverFields
                 namePrefix="global-"
@@ -1988,6 +2005,8 @@ export default function GlobalSettings({
               else's typing moves a character.
             */}
               <p className="settings-warn">{t('settings.remotes.channelWarning')}</p>
+              <p className="settings-note">{t('settings.remotes.remoteControlNote')}</p>
+              <p className="settings-note">{t('settings.remotes.replyRoutingNote')}</p>
               <CheckField
                 checked={draft.automation.remotes.enabled}
                 hint={t('settings.remotes.answerHint')}
@@ -2002,7 +2021,6 @@ export default function GlobalSettings({
                 autoJoin={draft.automation.remotes.autoJoin}
                 gang={draft.automation.remotes.gang}
                 gangpath={draft.automation.remotes.gangpath}
-                maxGets={draft.automation.remotes.maxGets}
                 name="global-remotes"
                 onAutoJoin={(value) =>
                   automation({ remotes: { ...draft.automation.remotes, autoJoin: value } })
@@ -2012,18 +2030,6 @@ export default function GlobalSettings({
                 }
                 onGangpath={(value) =>
                   automation({ remotes: { ...draft.automation.remotes, gangpath: value } })
-                }
-                onMaxGets={(value) =>
-                  automation({
-                    remotes: {
-                      ...draft.automation.remotes,
-                      maxGets: int(
-                        value,
-                        DEFAULT_CONFIG.automation.remotes.maxGets,
-                        ...REMOTES_RANGES.maxGets
-                      )
-                    }
-                  })
                 }
                 onRelogAndPanic={(value) =>
                   automation({
@@ -2038,8 +2044,6 @@ export default function GlobalSettings({
               character conclude they had seen all of it.
             */}
               <p className="settings-note">{t('settings.remotes.partyListNote')}</p>
-              <p className="settings-note">{t('settings.remotes.remoteControlNote')}</p>
-              <p className="settings-note">{t('settings.remotes.replyRoutingNote')}</p>
             </fieldset>
           </SettingsSection>
         )}

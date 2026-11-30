@@ -91,13 +91,21 @@ export interface CarrySectionsProps {
   idPrefix: string;
   /** One block at a time, merged by the caller into whatever it holds them in. */
   onChange(patch: Partial<CarryBlocks>): void;
+  /**
+   * `automation.remotes.maxGets`, as the page holds it. Drawn under Auto-Loot
+   * because it limits every get all, typed or asked for by @get-all.
+   */
+  maxGets: string | number;
+  onMaxGets(typed: string): void;
 }
 
 export default function CarrySections({
   blocks,
   banks = null,
   idPrefix,
-  onChange
+  onChange,
+  maxGets,
+  onMaxGets
 }: CarrySectionsProps): React.JSX.Element {
   const { loot, drop, outgrown, banking, supplies } = blocks;
   const id = (suffix: string): string => `${idPrefix}${suffix}`;
@@ -268,6 +276,15 @@ export default function CarrySections({
               setLoot({ maxEncumbrance: Math.max(0, Number.parseInt(value, 10) || 0) })
             }
             value={String(loot.maxEncumbrance)}
+          />
+          <NumberField
+            hint={t('settings.movement.lootMaxGetsHint')}
+            label={t('settings.movement.lootMaxGets')}
+            name={id('loot-max-gets')}
+            setting="automation.remotes.maxGets"
+            unit="items"
+            onChange={onMaxGets}
+            value={maxGets}
           />
         </div>
       </fieldset>

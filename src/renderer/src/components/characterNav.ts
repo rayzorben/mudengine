@@ -38,6 +38,7 @@ export const CHARACTER_SECTION_LABEL: Record<CharacterSection, string> = {
   train: t('settings.tabs.train'),
   quests: t('settings.tabs.quests'),
   talk: t('settings.tabs.talk'),
+  macros: t('settings.client.tabs.keys'),
   remotes: t('settings.tabs.remotes'),
   alerts: t('settings.tabs.alerts'),
   statline: t('settings.tabs.statline'),
@@ -86,9 +87,9 @@ const SECTION_FIELDSETS: Record<CharacterSection, readonly NavFieldset[]> = {
   talk: [
     { id: 'talk', label: t('settings.talk.legend') },
     { id: 'talk-aliases', label: t('settings.aliases.legend') },
-    { id: 'keys', label: t('settings.keys.legend') },
     AFK_FIELDSET
   ],
+  macros: [{ id: 'keys', label: t('settings.keys.legend') }],
   remotes: REMOTES_FIELDSETS,
   alerts: ALERTS_FIELDSETS,
   statline: STATLINE_FIELDSETS,

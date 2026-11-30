@@ -11356,6 +11356,16 @@ button.shelf-tile:hover {
   align-items: flex-start;
 }
 
+/*
+ * The rows sit at their top so a line of several lines grows downward; the
+ * arrow is the word field's height and centred in it, level with the word.
+ */
+.settings-pairs .arrow {
+  display: inline-flex;
+  align-items: center;
+  height: var(--control-h);
+}
+
 .settings-pairs .pair-refusal {
   flex: 1 0 100%;
   color: color-mix(in srgb, var(--danger) 85%, var(--text-hi));
