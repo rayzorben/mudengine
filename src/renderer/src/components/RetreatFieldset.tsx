@@ -4,10 +4,11 @@
  * when that is the answer, and the teleport below it (`FleeGotoFields`). Out of `CharacterForm` whole,
  * as `HangUpFieldset` is (todo 119).
  */
-import { CheckField, NumberField, SelectField, TextField } from './FormField';
+import { CheckField, NumberField } from './FormField';
 import FleeGotoFields, { type FleeGotoForm } from './FleeGotoFields';
 import RunBetweenRoundsField from './RunBetweenRoundsField';
-import { RETREAT_OPTIONS, type barOf } from '../lib/form';
+import RunToFields from './RunToFields';
+import type { barOf } from '../lib/form';
 import { t } from '../lib/i18n';
 import type { CharacterFields } from '../lib/characterForm';
 
@@ -95,27 +96,13 @@ export default function RetreatFieldset({
           namePrefix=""
           onChange={(value) => patch({ runBetweenRounds: value })}
         />
-        <SelectField
-          hint={t('settings.health.retreatStrategyHint')}
-          label={t('settings.health.retreatStrategyLabel')}
-          name="retreat-strategy"
-          setting="automation.safety.retreat.strategy"
-          onChange={(value) => patch({ retreatStrategy: value })}
-          options={RETREAT_OPTIONS()}
-          value={form.retreatStrategy}
+        <RunToFields
+          namePrefix=""
+          onSafeHavenRoom={(retreatHaven) => patch({ retreatHaven })}
+          onStrategy={(retreatStrategy) => patch({ retreatStrategy })}
+          safeHavenRoom={form.retreatHaven}
+          strategy={form.retreatStrategy}
         />
-        {form.retreatStrategy === 'safe-haven' && (
-          <TextField
-            hint={t('settings.health.safeHavenHint')}
-            label={t('settings.health.safeHavenLabel')}
-            name="retreat-haven"
-            setting="automation.safety.retreat.safeHavenRoom"
-            onChange={(value) => patch({ retreatHaven: value })}
-            placeholder={t('settings.health.safeHavenPlaceholder')}
-            spellCheck={false}
-            value={form.retreatHaven}
-          />
-        )}
       </div>
       <FleeGotoFields bar={bar.hp} figure={figure.hp} form={form} patch={patch} />
     </fieldset>

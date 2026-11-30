@@ -851,9 +851,9 @@ function editEveryDesign(
 /**
  * Four shipped designs took the game's words (2026-11-30, ui_cleanup 13):
  * Status line, Pack, Roster and Shop shelf became the names `DEFAULT_REWRITES`
- * now ships. A design still under its old shipped name and drawing the same
- * thing takes the new one; a name the player chose is theirs. Idempotent: the
- * old names are never written.
+ * now ships. A design still under its old shipped name for the same entity
+ * takes the new one, whatever its template; a name the player chose is theirs.
+ * Idempotent: the old names are never written.
  */
 const SHIPPED_NAMES_BEFORE: ReadonlyArray<{ entity: RewriteEntity; name: string }> = [
   { entity: 'statline', name: 'Status line' },

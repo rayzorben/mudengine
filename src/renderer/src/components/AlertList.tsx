@@ -2,7 +2,7 @@ import AddButton from './AddButton';
 import Icon from './Icon';
 import RowGrip from './RowGrip';
 import ToggleChip from './ToggleChip';
-import UnitInput from './UnitInput';
+import NumberInput from './NumberInput';
 import { useRowReorder } from '../hooks/useRowReorder';
 import { t } from '../lib/i18n';
 import {
@@ -269,7 +269,7 @@ export default function AlertList({ rules, namePrefix, onChange }: AlertListProp
 
                 {/* How long the row stays quiet after firing. On every row,
                     because every event can repeat. 0 is every occurrence. */}
-                <UnitInput
+                <NumberInput
                   ariaLabel={t('settings.alerts.ruleQuietAria', { number: index + 1 })}
                   name={`${namePrefix}-${index}-quiet`}
                   onChange={(typed) =>

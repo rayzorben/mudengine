@@ -5,7 +5,7 @@
  */
 import AddButton from './AddButton';
 import Icon from './Icon';
-import UnitInput from './UnitInput';
+import NumberInput from './NumberInput';
 import { t } from '../lib/i18n';
 import { fractionOf, percentOf } from '../lib/form';
 import type { RewritesUiConfig } from '@shared/config';
@@ -90,7 +90,7 @@ function Bands({
           </li>
           {bands.map((band, index) => (
             <li key={index}>
-              <UnitInput
+              <NumberInput
                 ariaLabel={`${label}: ${t('settings.rewrites.bandFromLabel')} ${index + 1}`}
                 name={`${idPrefix}-band-${index}-from`}
                 onChange={(typed) => set(index, { atLeast: fractionOf(typed) })}

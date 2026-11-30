@@ -11373,10 +11373,6 @@ button.shelf-tile:hover {
 .settings-login-head span {
   grid-column: 3 / 5;
   justify-self: end;
-  color: var(--text-lo-quiet);
-  font-size: 0.78em;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
 }
 
 /*
@@ -11899,6 +11895,7 @@ input.switch:focus-visible {
 }
 
 .settings-alerts .alert-heading span,
+.settings-login-head span,
 .settings-supplies .supply-heading span,
 .vital-bands .vital-band-heading span {
   color: var(--text-lo-quiet);
@@ -16320,7 +16317,7 @@ tr:hover .row-action.worn,
 
 /*
  * A bare number input in a list row with its unit drawn at its right edge
- * (`UnitInput`), as `.field-trail` draws it in a labelled field. The input
+ * (`NumberInput` with an `ariaLabel`), as `.field-trail` draws it in a labelled field. The input
  * keeps room for the unit's characters at the unit's smaller size.
  */
 .unit-input {

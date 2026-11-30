@@ -25,6 +25,7 @@ import ConditionWaitFields from './ConditionWaitFields';
 import SneakFieldset from './SneakFieldset';
 import LightFieldset from './LightFieldset';
 import RunBetweenRoundsField from './RunBetweenRoundsField';
+import RunToFields from './RunToFields';
 import DoorsFieldset, { doorChangeOf } from './DoorsFieldset';
 import RoutingFieldset from './RoutingFieldset';
 import SearchFieldset from './SearchFieldset';
@@ -90,7 +91,6 @@ import {
   TRAIN_RANGES
 } from '@shared/config';
 import { int } from '@shared/values';
-import { RETREAT_STRATEGIES, type RetreatStrategy } from '@shared/safety';
 import type { GlobalDraft } from '@shared/drafts';
 import type { SpellOption } from '@shared/ipc';
 import type { Loop } from '@shared/loops';
@@ -293,7 +293,6 @@ import {
   fractionOf as fraction,
   joinNames,
   percentOf as percent,
-  RETREAT_OPTIONS,
   splitNames,
   wholeOf as whole
 } from '../lib/form';
@@ -761,38 +760,17 @@ export default function GlobalSettings({
                   namePrefix="global-"
                   onChange={(runBetweenRounds) => moveChoice({ runBetweenRounds })}
                 />
-                <SelectField
-                  hint={t('settings.health.retreatStrategyHint')}
-                  label={t('settings.health.retreatStrategyLabel')}
-                  name="global-retreat-strategy"
-                  setting="automation.safety.retreat.strategy"
-                  onChange={(value) =>
-                    automation({
-                      retreat: {
-                        ...draft.automation.retreat,
-                        strategy: RETREAT_STRATEGIES.includes(value as RetreatStrategy)
-                          ? (value as RetreatStrategy)
-                          : 'step-back'
-                      }
-                    })
+                <RunToFields
+                  namePrefix="global-"
+                  onSafeHavenRoom={(safeHavenRoom) =>
+                    automation({ retreat: { ...draft.automation.retreat, safeHavenRoom } })
                   }
-                  options={RETREAT_OPTIONS()}
-                  value={draft.automation.retreat.strategy}
+                  onStrategy={(strategy) =>
+                    automation({ retreat: { ...draft.automation.retreat, strategy } })
+                  }
+                  safeHavenRoom={draft.automation.retreat.safeHavenRoom}
+                  strategy={draft.automation.retreat.strategy}
                 />
-                {draft.automation.retreat.strategy === 'safe-haven' && (
-                  <TextField
-                    hint={t('settings.health.safeHavenHint')}
-                    label={t('settings.health.safeHavenLabel')}
-                    name="global-retreat-haven"
-                    setting="automation.safety.retreat.safeHavenRoom"
-                    onChange={(value) =>
-                      automation({ retreat: { ...draft.automation.retreat, safeHavenRoom: value } })
-                    }
-                    placeholder={t('settings.health.safeHavenPlaceholder')}
-                    spellCheck={false}
-                    value={draft.automation.retreat.safeHavenRoom}
-                  />
-                )}
               </div>
               {/* The command is the realm's own, so Global states none (todo 813). */}
               <FleeGotoFields

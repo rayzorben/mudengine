@@ -6094,7 +6094,7 @@ settings:
     meditateSays:
       held: The abil list shows Meditate, so it rests for mana with med.
       lacking: The abil list has no Meditate, so it rests for mana with rest.
-      unknown: 'Meditate not known yet: it tries med, and rests instead if the game refuses.'
+      unknown: 'Meditate not known yet: the character tries med, and rests instead if the game refuses.'
     meditateFirst: Meditate Before Resting
     meditateFirstHint: With Use Meditate and health and mana both low, meditates first and then
       rests; when off, it rests first and meditates after.
@@ -6250,7 +6250,7 @@ settings:
     recoverGearFloorLabel: Keep at Least
     recoverGearFloorHint: Stops going back once you are down to this many lives, and 0 never stops.
     recoverGearTriesLabel: Give Up After
-    recoverGearTriesHint: How many trips in a row may fail to reach your gear before it stops trying, and 0 never gives up.
+    recoverGearTriesHint: How many trips in a row may fail to reach your gear before the character stops trying, and 0 never gives up.
     recoverGearHint: Walks back to the room where the character died, picks up the gear and coins still there, and puts the gear back on.
     reequipOnRecover: Re-equip After Recovery
     reequipOnRecoverHint: When recover corpse puts your gear back in your inventory, it presses
@@ -6326,7 +6326,7 @@ settings:
     lootDiscardKindsHint: Which coins to drop whenever you carry any; a coin on neither list is kept.
     lootDiscardKindsLabel: Coins to Discard
     lootConvertAtLabel: Convert When
-    lootConvertAtHint: The load at which it uses the Convert Cash With item.
+    lootConvertAtHint: The load at which the character uses the Convert Cash With item.
     lootConvertWithHint: "An item you name that turns small coins into large ones, like GreaterMUD's coin bag."
     lootConvertWithLabel: Convert Cash With
     lootGradeHeavy: Heavy
@@ -6366,7 +6366,7 @@ settings:
     searchEnabledHint: Searches each room you arrive in for a hidden exit nobody has found yet.
     searchEnabledLabel: Auto-Search Rooms
     searchLegend: Searching
-    searchTriesHint: How many times it searches each room; each search is a command from the same budget as fighting.
+    searchTriesHint: How many times the character searches each room; each search is a command from the same budget as fighting.
     searchTriesLabel: Searches Per Room
     lootItemsHint: Matched by the start of the name, the same way the game reads get, whatever the item weighs or is worth.
     lootCollectNote: To pick an item up only to a count, add it to Supplies below with buy off.
@@ -6390,7 +6390,7 @@ settings:
     pullLeversHint: Pulls the levers that open a way on the route, walking to one in another room if that is where it is.
     leverTries: Pulls Per Lever
     sneakGiveUp: Stop After Failures
-    sneakGiveUpHint: How many failed sneaks in a row before it stops sneaking, until the next level or reconnect.
+    sneakGiveUpHint: How many failed sneaks in a row before the character stops sneaking, until the next level or reconnect.
     carryLights: Lights to Buy
     carryLightsHint: How many it buys where the world data does not say how long one burns, and the
       fewest it buys anywhere.
@@ -6425,9 +6425,9 @@ settings:
     runBetweenRoundsHint: On Run it, and on the walk back after running, a step into a lair waits
       for the round to go off unless there is time to step in and out again before it.
     bashTriesHint: How many failed bashes before the route stops; each one costs health.
-    pickTriesHint: How many failed picks before it bashes or the route stops.
-    leverTriesHint: How many times it pulls a lever before the route stops.
-    openTriesHint: How many times it tries a closed door before the route stops.
+    pickTriesHint: How many failed picks before the character bashes the door or the route stops.
+    leverTriesHint: How many times the character pulls a lever before the route stops.
+    openTriesHint: How many times the character tries a closed door before the route stops.
   remotes:
     addPlayerLabel: Add a Player
     addPlayerPlaceholder: Ardren

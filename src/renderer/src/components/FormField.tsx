@@ -1,7 +1,8 @@
-import { useState, type ReactNode } from 'react';
+import type { ReactNode } from 'react';
 
 import { Hint } from './Hint';
-import { UNIT_WORD, type FieldUnit } from '../lib/fieldUnits';
+import NumberInput from './NumberInput';
+import type { FieldUnit } from '../lib/fieldUnits';
 import type { SettingPath } from '@shared/decisionSettings';
 
 /**
@@ -243,78 +244,18 @@ export interface NumberFieldProps extends FaceProps {
   unit?: FieldUnit;
 }
 
-/**
- * `inputMode="numeric"` on a text field rather than `type="number"`, which is
- * settled by what the alternative brings: spinners nobody uses, a locale's
- * decimal separator in a field that holds whole percentages, and a value that
- * reads back as the empty string the moment it is invalid — which loses the
- * number somebody was halfway through typing.
- */
+/** A `NumberInput` in its label; the input's own comment has why it is numeric text. */
 export function NumberField({
   label,
   name,
   setting,
   hint,
   wide,
-  value,
-  onChange,
-  placeholder,
-  figure,
-  bar,
-  unit
+  ...input
 }: NumberFieldProps): React.JSX.Element {
-  /*
-   * What is typed, while the field has focus. A caller that reads the figure
-   * back through its block's reader turns a cleared field into the shipped
-   * figure at once, which made a field impossible to clear and retype (todo
-   * 118); the figure the caller holds shows again when the field is left.
-   */
-  const [typing, setTyping] = useState<string | null>(null);
-  const hasFigure = figure !== null && figure !== undefined;
   return (
     <FormField hint={hint} label={label} name={name} setting={setting} wide={wide}>
-      {({ describedBy }) => (
-        <>
-          <input
-            aria-describedby={describedBy}
-            className={bar ? 'has-bar' : undefined}
-            {...(bar ? { 'data-level': bar.level } : {})}
-            inputMode="numeric"
-            onBlur={() => setTyping(null)}
-            onChange={(event) => {
-              setTyping(event.target.value);
-              onChange(event.target.value);
-            }}
-            placeholder={placeholder}
-            // The fill as a custom property rather than a class per five
-            // percent: it is a continuous value, and the stylesheet reads it
-            // straight into the gradient stop.
-            style={bar ? ({ '--bar-fill': `${bar.fill}%` } as React.CSSProperties) : undefined}
-            value={typing ?? value}
-          />
-          {/*
-            After the input, and drawn at its right-hand end -- see
-            `.field-trail`, which has the reason: a settings field is a
-            two-row subgrid, so this third child lands in the input's own cell
-            whatever it is told, and the only question is whether it sits there
-            legibly. Not appended to the label instead: the label is one line
-            of small caps with a shared height, and a figure or a unit inside it
-            would set one field's label taller than its neighbours'.
-            The figure is `aria-hidden`, since it restates the value; the unit
-            is read, inside the label, as part of the field's name.
-          */}
-          {(hasFigure || unit !== undefined) && (
-            <span className="field-trail">
-              {hasFigure && (
-                <span aria-hidden="true" className="field-figure">
-                  {figure}
-                </span>
-              )}
-              {unit !== undefined && <span className="field-unit">{UNIT_WORD[unit]()}</span>}
-            </span>
-          )}
-        </>
-      )}
+      {({ describedBy }) => <NumberInput {...input} describedBy={describedBy} />}
     </FormField>
   );
 }

@@ -1002,7 +1002,8 @@ automation:
     # describes anyway (`dimly lit`, `barely visible`). `extinguishInLight` puts
     # the light out again in a room that does not need it, while nothing is walking
     # the character, so a torch lasts the sewer rather than the walk to it.
-    # `lightDimRooms` burns a torch for comfort, not need.
+    # `lightDimRooms` also lights up where the room is still described, which
+    # burns a torch the room does not require.
     provideLight: true
     lightDimRooms: false
     extinguishInLight: true
