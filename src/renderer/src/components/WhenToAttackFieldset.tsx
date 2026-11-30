@@ -1,5 +1,5 @@
 /**
- * The character page's When to Attack fieldset: hitting back, Polite Attacks,
+ * The When to Attack fieldset, on the character page and Global: hitting back, Polite Attacks,
  * which monsters are attacked, the room counts that qualify it, and how often
  * the room is looked at to keep those counts (ui_cleanup 04). Out of
  * `CharacterForm` whole, as `AttacksFieldset` is.
@@ -7,10 +7,10 @@
 import type { EngagePolicy } from '@shared/config';
 import { CheckField, NumberField, SelectField } from './FormField';
 import { t } from '../lib/i18n';
-import type { CharacterFields } from '../lib/characterForm';
+import type { CombatAttackForm } from '../lib/characterForm';
 
 type WhenToAttackForm = Pick<
-  CharacterFields,
+  CombatAttackForm,
   | 'combatRetaliate'
   | 'combatPoliteAttacks'
   | 'combatEngage'
@@ -22,11 +22,14 @@ type WhenToAttackForm = Pick<
 export interface WhenToAttackFieldsetProps {
   form: WhenToAttackForm;
   patch(change: Partial<WhenToAttackForm>): void;
+  /** Prefixed to each field's name, so the two pages' fields stay apart. */
+  namePrefix: string;
 }
 
 export default function WhenToAttackFieldset({
   form,
-  patch
+  patch,
+  namePrefix
 }: WhenToAttackFieldsetProps): React.JSX.Element {
   return (
     <fieldset className="settings-menus" data-fieldset="combat-attack">
@@ -35,7 +38,7 @@ export default function WhenToAttackFieldset({
         checked={form.combatRetaliate}
         hint={t('settings.combat.hitBackHint')}
         label={t('settings.combat.hitBack')}
-        name="retaliate"
+        name={`${namePrefix}retaliate`}
         setting="automation.combat.retaliate"
         onChange={(value) => patch({ combatRetaliate: value })}
       />
@@ -43,7 +46,7 @@ export default function WhenToAttackFieldset({
         checked={form.combatPoliteAttacks}
         hint={t('settings.combat.politeAttacksHint')}
         label={t('settings.combat.politeAttacks')}
-        name="polite-attacks"
+        name={`${namePrefix}polite-attacks`}
         setting="automation.combat.politeAttacks"
         onChange={(value) => patch({ combatPoliteAttacks: value })}
       />
@@ -53,7 +56,7 @@ export default function WhenToAttackFieldset({
         <SelectField
           hint={t('settings.combat.engageHint')}
           label={t('settings.combat.engageLabel')}
-          name="engage"
+          name={`${namePrefix}engage`}
           setting="automation.combat.engage"
           wide="pair"
           onChange={(value) => patch({ combatEngage: value as EngagePolicy })}
@@ -68,7 +71,7 @@ export default function WhenToAttackFieldset({
         <NumberField
           hint={t('settings.combat.maxMobsHint')}
           label={t('settings.combat.maxMobsLabel')}
-          name="max-mobs"
+          name={`${namePrefix}max-mobs`}
           setting="automation.combat.maxMobs"
           onChange={(value) => patch({ combatMaxMobs: value })}
           value={form.combatMaxMobs}
@@ -76,7 +79,7 @@ export default function WhenToAttackFieldset({
         <NumberField
           hint={t('settings.combat.minMobsHint')}
           label={t('settings.combat.minMobsLabel')}
-          name="min-mobs"
+          name={`${namePrefix}min-mobs`}
           setting="automation.combat.minMobs"
           onChange={(value) => patch({ combatMinMobs: value })}
           value={form.combatMinMobs}
@@ -84,7 +87,7 @@ export default function WhenToAttackFieldset({
         <NumberField
           hint={t('settings.combat.refreshHint')}
           label={t('settings.combat.refreshLabel')}
-          name="refresh"
+          name={`${namePrefix}refresh`}
           unit="rounds"
           setting="automation.combat.refreshRounds"
           onChange={(value) => patch({ combatRefresh: value })}

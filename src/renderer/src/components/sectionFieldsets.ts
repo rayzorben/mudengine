@@ -11,12 +11,29 @@ import { t } from '../lib/i18n';
 /** Away From Keyboard, the last row of Talk on both pages, whose other rows differ. */
 export const AFK_FIELDSET: NavFieldset = { id: 'talk-afk', label: t('settings.afk.legend') };
 
+export const COMBAT_FIELDSETS: readonly NavFieldset[] = [
+  { id: 'combat-attack', label: t('settings.combat.attackLegend') },
+  { id: 'combat-attacks', label: t('settings.combat.attacksLegend') },
+  { id: 'combat-monsters', label: t('settings.combat.monstersLegend') },
+  { id: 'combat-mob-rules', label: t('settings.combat.mobRuleLegend') },
+  { id: 'combat-odds', label: t('settings.combat.oddsLegend') }
+];
+
 export const HEALTH_FIELDSETS: readonly NavFieldset[] = [
   { id: 'health-recover', label: t('settings.health.recoverLegend') },
   { id: 'health-retreat', label: t('settings.health.retreatLegend') },
   { id: 'health-hangup', label: t('settings.health.hangUpLegend') },
   { id: 'health-pvp', label: t('settings.health.pvpLegend') },
   { id: 'health-potions', label: t('settings.health.potionRuleLegend') }
+];
+
+export const SPELLS_FIELDSETS: readonly NavFieldset[] = [
+  { id: 'spells-round', label: t('settings.spells.legend') },
+  { id: 'spells-drain', label: t('settings.spells.drainLegend') },
+  { id: 'spells-heal', label: t('settings.spells.healLegend') },
+  { id: 'spells-cures', label: t('settings.spells.cureLegend') },
+  { id: 'spells-blessings', label: t('settings.spells.blessingsLegend') },
+  { id: 'spells-invoke', label: t('settings.spells.invokeLegend') }
 ];
 
 export const PARTY_FIELDSETS: readonly NavFieldset[] = [

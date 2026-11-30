@@ -1,6 +1,6 @@
 /**
- * The attack spell, one set of fields for the character form and the options
- * page, as `HealFields` is for the heal: *Auto-Choose Attack Spell* with
+ * The Attack Spells fieldset, one for the character form and the options
+ * page (ui_cleanup 14), as `HealFields` is the heal's fields: *Auto-Choose Attack Spell* with
  * how sure a kill it wants (todo 118) and the floor under every attack spell,
  * which sits beside it because it holds for every spell below, then the round
  * spell chain (the spell, its fallback and a third, each with a cap and a
@@ -119,7 +119,8 @@ export default function AttackFields({
     );
   };
   return (
-    <>
+    <fieldset className="settings-menus" data-fieldset="spells-round">
+      <legend>{t('settings.spells.legend')}</legend>
       <div className="settings-inline">
         <CheckField
           checked={values.autoChoose}
@@ -246,6 +247,7 @@ export default function AttackFields({
           setting: 'automation.spells.areaCasts'
         })}
       </div>
-    </>
+      <p className="settings-note">{t('settings.spells.note')}</p>
+    </fieldset>
   );
 }

@@ -5889,31 +5889,19 @@ settings:
       pacingWindowLabel: In Flight
     loading: Reading the options file…
     movement:
-      advancedWalking: walking, and staying connected
-      clearRouteLabel: Route Timeout (sec)
-      idleAfterLabel: Anti-Idle Interval (sec)
-      idleCommandLabel: Anti-Idle Command
-      idleCommandPlaceholder: l
-      idleEnabled: Enable Anti-Idle (Prevent Disconnect)
+      advancedWalking: walking
+      clearRouteLabel: Route Timeout
       loopsNote: Every character can walk these, on any realm. A realm's own loops go on its page,
         and a character's on its own page.
-      onEnterHint: What the client asks the game once when you enter the realm. Each one is a
-        command sent, so keep the list short. On GreaterMUD, `abil` fills in the quest book with the
-        game's own count for each quest. Other realms do not have that command, and on them it is
-        said out loud in the room.
-      onEnterLabel: Post-Login / Entry Commands
-      onEnterPlaceholder: rm, st, i, exp, sc, l
-      onPartyChangeLabel: Party Change Commands
-      onPartyChangePlaceholder: party
       stepTimeoutHint: 'Used twice per step: once waiting for the command to be sent and once
         waiting for the game to answer, with one forced prompt in between. A step is given up after
         about twice this.'
       stepTimeoutLabel: Wait Per Step
-      minExpRateHint: Stops a running loop whose exp/hr has dropped below this, once it has run for
-        the minutes beside it. A loop that has stopped paying looks the same as one that works until
+      minExpRateHint: Stops a running loop whose exp per hour has dropped below this, once it has
+        run for the minutes beside it. A loop that has stopped paying looks the same as one that works until
         someone checks. 0 never stops.
-      minExpRateLabel: Stop Loop Under Exp/Hr
-      expRateGraceLabel: Judge Exp Rate After (min)
+      minExpRateLabel: Stop Loop Below Exp Rate
+      expRateGraceLabel: Judge Exp Rate After
       expRateGraceHint: How long a lap runs before its exp rate is judged. The first minutes are the
         walk to the first lair.
       failedLegsLabel: Stop Loop After Failures
@@ -5923,11 +5911,25 @@ settings:
       retryFailedLoopLabel: Retry Stopped Loop
       retryFailedLoopHint: How many times a loop that stopped on failed legs is tried again, after
         a wait each time, before it stays stopped and an alert says so. 0 never tries.
-      resumeAskLabel: Ask Before Walking Back (steps)
+      resumeAskLabel: Ask Before Walking Back
       resumeAskHint: Play asks first when the character is this many more steps from a stopped route
         or loop than when it stopped. 0 asks whenever it is further off.
+    party:
+      onPartyChangeLabel: Party Change Commands
+      onPartyChangePlaceholder: party
     realm:
+      connectionLegend: Connection
       hostPlaceholder: paramud.mudinfo.net
+      idleAfterLabel: Anti-Idle Every
+      idleCommandLabel: Anti-Idle Command
+      idleCommandPlaceholder: l
+      idleEnabled: Anti-Idle
+      onEnterHint: What the client asks the game once when you enter the realm. Each one is a
+        command sent, so keep the list short. On GreaterMUD, `abil` fills in the quest book with the
+        game's own count for each quest. Other realms do not have that command, and on them it is
+        said out loud in the room.
+      onEnterLabel: Commands on Entry
+      onEnterPlaceholder: rm, st, i, exp, sc, l
       loginMenuSendPlaceholder: '1'
       loginMenusNote: When the game shows the text on the left, the client sends the text on the
         right. {user} and {password} stand for the character's own. A new realm starts with these,
@@ -6762,6 +6764,7 @@ settings:
       out of a fight and used, and anything it took the place of is put back on.
     invokeUnlisted: List your inventory (i) in the realm to see which items can bless.
     invokeNone: Nothing in your inventory can bless.
+    invokeGlobalNote: Each character ticks the items it carries on its own page.
     invokeNoneChosen: No item is ticked, so the switch uses none. Tick one below.
     invokeCasts: Casts {spell} for {mana} mana.
     invokeCastsUnpriced: Casts {spell}; the world database states no mana for it.

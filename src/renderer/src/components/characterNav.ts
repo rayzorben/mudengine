@@ -9,7 +9,9 @@ import { isRemoteSessionId } from '@shared/peerRelay';
 import { t } from '../lib/i18n';
 import {
   AFK_FIELDSET,
+  COMBAT_FIELDSETS,
   HEALTH_FIELDSETS,
+  SPELLS_FIELDSETS,
   PARTY_FIELDSETS,
   MOVEMENT_FIELDSETS,
   LOOT_FIELDSETS,
@@ -61,22 +63,9 @@ export const CHARACTER_SECTION_LABEL: Record<CharacterSection, string> = {
 const SECTION_FIELDSETS: Record<CharacterSection, readonly NavFieldset[]> = {
   profile: [],
   login: [{ id: 'login', label: t('settings.realms.loginLegend') }],
-  combat: [
-    { id: 'combat-attack', label: t('settings.combat.attackLegend') },
-    { id: 'combat-attacks', label: t('settings.combat.attacksLegend') },
-    { id: 'combat-monsters', label: t('settings.combat.monstersLegend') },
-    { id: 'combat-odds', label: t('settings.combat.oddsLegend') },
-    { id: 'combat-mob-rules', label: t('settings.combat.mobRuleLegend') }
-  ],
+  combat: COMBAT_FIELDSETS,
   health: HEALTH_FIELDSETS,
-  spells: [
-    { id: 'spells-round', label: t('settings.spells.legend') },
-    { id: 'spells-drain', label: t('settings.spells.drainLegend') },
-    { id: 'spells-heal', label: t('settings.spells.healLegend') },
-    { id: 'spells-cures', label: t('settings.spells.cureLegend') },
-    { id: 'spells-blessings', label: t('settings.spells.blessingsLegend') },
-    { id: 'spells-invoke', label: t('settings.spells.invokeLegend') }
-  ],
+  spells: SPELLS_FIELDSETS,
   party: PARTY_FIELDSETS,
   movement: MOVEMENT_FIELDSETS,
   loot: LOOT_FIELDSETS,

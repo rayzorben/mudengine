@@ -373,9 +373,9 @@ export default function CharacterForm({
 
       {shows('combat') && (
         <SettingsSection {...sectionOf('combat')}>
-          <WhenToAttackFieldset form={form} patch={patch} />
+          <WhenToAttackFieldset form={form} namePrefix="" patch={patch} />
 
-          <AttacksFieldset chosen={realm.chosen} form={form} patch={patch} />
+          <AttacksFieldset chosen={realm.chosen} form={form} namePrefix="" patch={patch} />
 
           <MonsterFields
             namePrefix=""
@@ -483,19 +483,15 @@ export default function CharacterForm({
           {shownBook.unread && (
             <p className="settings-note">{t('settings.spells.bookUnreadNote')}</p>
           )}
-          <fieldset className="settings-menus" data-fieldset="spells-round">
-            <legend>{t('settings.spells.legend')}</legend>
-            <AttackFields
-              bands={bands.mana}
-              manaMax={sheet.manaMax}
-              namePrefix=""
-              onChange={(field, value) => patch({ [ATTACK_KEYS[field]]: value })}
-              onToggle={(field, value) => patch({ [ATTACK_KEYS[field]]: value })}
-              spells={shownBook.spells}
-              values={attackValuesOf(form)}
-            />
-            <p className="settings-note">{t('settings.spells.note')}</p>
-          </fieldset>
+          <AttackFields
+            bands={bands.mana}
+            manaMax={sheet.manaMax}
+            namePrefix=""
+            onChange={(field, value) => patch({ [ATTACK_KEYS[field]]: value })}
+            onToggle={(field, value) => patch({ [ATTACK_KEYS[field]]: value })}
+            spells={shownBook.spells}
+            values={attackValuesOf(form)}
+          />
 
           <fieldset className="settings-menus" data-fieldset="spells-drain">
             <legend>{t('settings.spells.drainLegend')}</legend>
@@ -547,18 +543,16 @@ export default function CharacterForm({
             />
           </fieldset>
 
-          <fieldset className="settings-menus" data-fieldset="spells-invoke">
-            <legend>{t('settings.spells.invokeLegend')}</legend>
-            <InvokeFields
-              asks={form.asks}
-              chosen={form.spellInvokeWith}
-              onAsks={(asks) => patch({ asks })}
-              enabled={form.spellInvokeItems}
-              onChosen={(spellInvokeWith) => patch({ spellInvokeWith })}
-              onEnabled={(spellInvokeItems) => patch({ spellInvokeItems })}
-              realm={realm}
-            />
-          </fieldset>
+          <InvokeFields
+            asks={form.asks}
+            chosen={form.spellInvokeWith}
+            onAsks={(asks) => patch({ asks })}
+            enabled={form.spellInvokeItems}
+            namePrefix=""
+            onChosen={(spellInvokeWith) => patch({ spellInvokeWith })}
+            onEnabled={(spellInvokeItems) => patch({ spellInvokeItems })}
+            realm={realm}
+          />
         </SettingsSection>
       )}
 
