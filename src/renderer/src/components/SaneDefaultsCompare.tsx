@@ -1,10 +1,12 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 
 import Icon from './Icon';
 import SaneDefaultsDialog from './SaneDefaultsDialog';
 
+import { compareSettings } from '../lib/comparedSettings';
 import { keepFocus } from '../lib/focus';
 import { t } from '../lib/i18n';
+import { settingOf } from '../lib/sanePlaces';
 import type { SaneOffer } from '@shared/saneDefaults';
 
 export interface SaneDefaultsCompareProps {
@@ -27,6 +29,13 @@ export default function SaneDefaultsCompare({
 }: SaneDefaultsCompareProps): React.JSX.Element | null {
   const [offer, setOffer] = useState<SaneOffer | null>(null);
   const [error, setError] = useState<string | null>(null);
+
+  // While the dialog shows changes, the form behind it is drawn whole for the dialog to read.
+  useEffect(() => {
+    const changes = offer?.known === true ? offer.changes : [];
+    compareSettings(changes.length > 0 ? changes.map((change) => settingOf(change.path)) : null);
+    return () => compareSettings(null);
+  }, [offer]);
 
   if (session === null) return null;
 

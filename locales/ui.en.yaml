@@ -9593,16 +9593,20 @@ saneDefaults:
   noSheet: The race, class and level are not known yet. Log the character in, then try again.
   noTree: The sane defaults file did not load. The console says why.
   none: none
-  note: Each setting below differs from the sane default. Untick one to leave it as it is.
-  nothing: Every setting is already at its sane default.
-  now: Now
+  nothing: Every setting is already as recommended.
   off: 'off'
   'on': 'on'
-  proposed: Sane default
   compare: Compare Recommended Settings
-  setting: Setting
-  title: 'Sane defaults for a level {level} {race} {className}'
-  titleUnknown: Sane defaults
+  # The tick on a section or a fieldset, read out: {name} is its heading.
+  keepAll: 'Every change under {name}'
+  kept: '{count} of {total} ticked'
+  # Under a field: the value it is not showing.
+  nowIs: 'now {value}'
+  recommendedIs: 'recommended {value}'
+  # The page for a setting no field on the settings pages edits.
+  otherPage: Other
+  title: 'Recommended settings for a level {level} {race} {className}'
+  titleUnknown: Recommended settings
 
 # A room a room search offers, and when a walk to it last started.
 rooms:

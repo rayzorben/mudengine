@@ -13703,6 +13703,76 @@ const agree = (rows, pick) => Math.max(...rows.map(pick)) - Math.min(...rows.map
       'a character’s heading has Compare Recommended Settings, outlined, between the pages and the close glyph',
       JSON.stringify(compare)
     );
+
+    /*
+     * The dialog is drawn like the settings page (the user, 2026-11-30): a
+     * rail of the page's sections and each change as its field, in the words
+     * the page uses. Those words are read off the form behind it, so this is
+     * the one place that shows a field the dialog could not place.
+     */
+    await evaluate(`document.querySelector('.settings-head .settings-compare').click(), true`);
+    const drawn = await waitFor(() =>
+      evaluate(`(() => {
+        const dialog = document.querySelector('.sane-compare-dialog');
+        if (!dialog) return null;
+        const fields = [...dialog.querySelectorAll('.sane-compare-field')];
+        // Drawn once the form behind has been read: a first paint has every change on the last page.
+        if (dialog.querySelector('.settings-warn') === null && dialog.querySelectorAll('fieldset').length === 0)
+          return null;
+        return {
+          warn: dialog.querySelector('.settings-warn')?.innerText ?? null,
+          title: dialog.querySelector('h2')?.innerText ?? '',
+          pages: [...dialog.querySelectorAll('.sane-compare-page .settings-nav-section')].map((b) => b.innerText.replace(/\\s+/g, ' ').trim()),
+          legends: [...dialog.querySelectorAll('fieldset > legend')].map((l) => l.innerText.trim()),
+          labels: fields.map((f) => f.querySelector('span')?.innerText.trim() ?? ''),
+          values: fields.map((f) => f.querySelector('.sane-compare-value')?.innerText.trim() ?? ''),
+          behind: document.querySelectorAll('form.settings-form .settings-section-heading').length,
+          width: Math.round(dialog.getBoundingClientRect().width),
+          overflows: dialog.scrollWidth > dialog.clientWidth,
+          // Above the settings panel it was opened from.
+          onTop: (() => {
+            const box = dialog.getBoundingClientRect();
+            const at = document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2);
+            return at !== null && dialog.contains(at);
+          })()
+        };
+      })()`)
+    );
+    await capture(
+      'smoke-compare.png',
+      'Compare Recommended Settings, drawn like the settings page'
+    );
+    check(
+      drawn !== null &&
+        drawn.warn === null &&
+        drawn.pages.length > 1 &&
+        drawn.legends.length > 0 &&
+        drawn.labels.length > 0 &&
+        // A label that is a path is a setting the form behind did not draw a field for.
+        drawn.labels.every((label) => !/^[a-z]+(\.[a-zA-Z]+)+$/.test(label)) &&
+        // A label is the field's few words, never the hint beside them.
+        drawn.labels.every((label) => label.length > 0 && label.length <= 40) &&
+        // A share reads as the percent the page types, never as the file's fraction.
+        drawn.values.every((value) => value.length > 0 && !/\b0\.\d+\b/.test(value)) &&
+        drawn.behind > 1 &&
+        drawn.onTop &&
+        !drawn.overflows,
+      'it opens on a rail of the page’s sections, each change a field in the page’s words and figures',
+      JSON.stringify(drawn)
+    );
+    await evaluate(`(() => {
+      const cancel = [...document.querySelectorAll('.sane-compare-dialog .reset-actions button')].find((b) => b.className === 'quiet');
+      cancel?.click();
+      return true;
+    })()`);
+    check(
+      await waitFor(() =>
+        evaluate(
+          `document.querySelector('.sane-compare-dialog') === null && document.querySelectorAll('form.settings-form .settings-section-heading').length === 0`
+        )
+      ),
+      'and Cancel closes it and gives the form behind back its one section'
+    );
   }
 
   // Worth looking at while it is open, rather than after it has closed.

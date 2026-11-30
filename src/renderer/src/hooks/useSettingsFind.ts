@@ -8,6 +8,7 @@
 import { useLayoutEffect, useMemo, useState, type RefObject } from 'react';
 
 import { fieldSettingsOf } from '@shared/decisionSettings';
+import { useComparedSettings } from '../lib/comparedSettings';
 import type { SettingsFocus } from '../lib/settingPlaces';
 import {
   applyFieldSet,
@@ -45,7 +46,12 @@ export function useSettingsFind(
     setDoor(focus);
     setAsked(focus);
   }
-  const fields = useMemo(() => (asked === null ? null : fieldSettingsOf(asked.decision)), [asked]);
+  // Compare Recommended Settings reads the whole form while its dialog is open (`lib/sanePlaces.ts`).
+  const compared = useComparedSettings();
+  const fields = useMemo(
+    () => compared ?? (asked === null ? null : fieldSettingsOf(asked.decision)),
+    [asked, compared]
+  );
   const searching = searches(query) || fields !== null;
   const setQuery = useMemo(
     () => (next: string) => {
@@ -62,7 +68,8 @@ export function useSettingsFind(
       return;
     }
     // The first setting asked for is brought into view once, when the form holding it is drawn.
-    let placed = fields === null;
+    // Nor under the compare dialog, which holds the caret.
+    let placed = fields === null || compared !== null;
     const run = (): void => {
       const form = root.querySelector('.settings-form');
       const next =
@@ -93,9 +100,10 @@ export function useSettingsFind(
       watch.disconnect();
       clearSettingsSearch(root);
     };
-  }, [body, query, searching, fields]);
+  }, [body, query, searching, fields, compared]);
 
-  return { query, setQuery, decision: fields !== null, searching, found };
+  // The find field keeps its own words under the compare dialog: no console line was asked about.
+  return { query, setQuery, decision: fields !== null && compared === null, searching, found };
 }
 
 function outsideTheForm(node: Node): boolean {
