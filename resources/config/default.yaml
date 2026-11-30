@@ -579,11 +579,11 @@ ui:
     #               exits added in the game's order (`north, south (hidden),
     #               east, west`), and {room.hidden} those alone.
     designs:
-      - name: Status line
+      - name: Statline
         entity: statline
         enabled: false
         template: '{bold}{brightWhite}HP {hp}/{hpMax}{reset} {brightWhite}MA {mana}/{manaMax}{reset} Exp {exp} Need {need} ${wealth}{state}> '
-      - name: Pack
+      - name: Inventory
         entity: inventory
         enabled: false
         template: |
@@ -595,7 +595,7 @@ ui:
           {dim}Keys:{/dim} {keys|or:none}
           {dim}Wealth:{/dim} {brightYellow}{wealthLong}{/brightYellow}  ({wealth} copper)
           {dim}Load:{/dim} {encumbrance}/{encumbranceMax} {encumbranceWord}
-      - name: Roster
+      - name: Who list
         entity: who
         enabled: false
         template: |
@@ -605,7 +605,7 @@ ui:
           {player.alignment}  {bold}{player.name}{/bold}  {player.title}  {dim}{player.gang}{/dim}  {player.flags}
           {/for}
           {/table}
-      - name: Shop shelf
+      - name: Shop list
         entity: shop
         enabled: false
         template: |

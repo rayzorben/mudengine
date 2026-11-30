@@ -1,7 +1,8 @@
 import { useCallback, useMemo, useState } from 'react';
 import AddButton from './AddButton';
 import Advanced from './Advanced';
-import AlertList from './AlertList';
+import AlertsFieldset from './AlertsFieldset';
+import ItemUsesField from './ItemUsesField';
 import BlessingFields from './BlessingFields';
 import CureFields from './CureFields';
 import RestFields from './RestFields';
@@ -1505,6 +1506,11 @@ export default function GlobalSettings({
                   automation({ spells: { ...draft.automation.spells, invokeItems: value } })
                 }
               />
+              <ItemUsesField
+                asks={draft.automation.asks}
+                namePrefix="global-"
+                onAsks={(asks) => automation({ asks })}
+              />
             </fieldset>
 
             <fieldset className="settings-menus" data-fieldset="spells-cures">
@@ -2050,22 +2056,11 @@ export default function GlobalSettings({
 
         {shows('alerts') && (
           <SettingsSection {...sectionOf('alerts')}>
-            {/*
-            The player's own rows, and the only thing that decides what is
-            alerted (todo 02). The same fieldset the character page draws, from
-            the same component: this page is where a new character's alerts are
-            copied from, so a list that existed on one page only was a starting
-            point nobody could set.
-          */}
-            <fieldset className="settings-menus" data-fieldset="alerts-rules">
-              <legend>{t('settings.alerts.ruleLegend')}</legend>
-              <p className="settings-note">{t('settings.alerts.ruleNote')}</p>
-              <AlertList
-                namePrefix="global-alert-rule"
-                onChange={(rules) => patch('ui', { alerts: { ...draft.ui.alerts, rules } })}
-                rules={draft.ui.alerts.rules}
-              />
-            </fieldset>
+            <AlertsFieldset
+              namePrefix="global-alert-rule"
+              onChange={(rules) => patch('ui', { alerts: { ...draft.ui.alerts, rules } })}
+              rules={draft.ui.alerts.rules}
+            />
           </SettingsSection>
         )}
 

@@ -8,7 +8,7 @@ import { useMemo, type FormEvent } from 'react';
 import type { StatlineFigures } from '@shared/statline';
 import type { TerminalPalette } from '@shared/themes';
 import AddButton from './AddButton';
-import AlertList from './AlertList';
+import AlertsFieldset from './AlertsFieldset';
 import MobRuleList from './MobRuleList';
 import SettingsSection from './SettingsSection';
 import { CHARACTER_SECTION_LABEL, isShared } from './characterNav';
@@ -550,7 +550,9 @@ export default function CharacterForm({
           <fieldset className="settings-menus" data-fieldset="spells-invoke">
             <legend>{t('settings.spells.invokeLegend')}</legend>
             <InvokeFields
+              asks={form.asks}
               chosen={form.spellInvokeWith}
+              onAsks={(asks) => patch({ asks })}
               enabled={form.spellInvokeItems}
               onChosen={(spellInvokeWith) => patch({ spellInvokeWith })}
               onEnabled={(spellInvokeItems) => patch({ spellInvokeItems })}
@@ -955,21 +957,11 @@ export default function CharacterForm({
 
       {shows('alerts') && (
         <SettingsSection {...sectionOf('alerts')}>
-          <fieldset className="settings-menus" data-fieldset="alerts-rules">
-            {/*
-            The player's own rows first, because they decide before
-            the floor and the mute list below do — reading the
-            screen top to bottom should be reading the order the
-            client asks in (todo 29).
-          */}
-            <legend>{t('settings.alerts.ruleLegend')}</legend>
-            <p className="settings-note">{t('settings.alerts.ruleNote')}</p>
-            <AlertList
-              namePrefix="alert-rule"
-              onChange={(alertRules) => patch({ alertRules })}
-              rules={form.alertRules}
-            />
-          </fieldset>
+          <AlertsFieldset
+            namePrefix="alert-rule"
+            onChange={(alertRules) => patch({ alertRules })}
+            rules={form.alertRules}
+          />
         </SettingsSection>
       )}
 

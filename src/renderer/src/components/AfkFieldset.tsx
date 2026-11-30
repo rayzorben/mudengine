@@ -39,6 +39,7 @@ export default function AfkFieldset(props: AfkFieldsetProps): React.JSX.Element 
           label={t('settings.afk.afterLabel')}
           name={`${props.namePrefix}afk-after`}
           setting="automation.afk.afterMinutes"
+          unit="minutes"
           onChange={props.onAfter}
           value={props.after}
         />

@@ -1,7 +1,9 @@
 import { chosenToInvoke, type InvokeChoice } from '@shared/invoke';
 import type { CharacterRealm } from '../hooks/useCharacterRealm';
+import type { AsksConfig } from '@shared/asks';
 import BlessingChoiceNote from './BlessingChoiceNote';
 import { CheckField } from './FormField';
+import ItemUsesField from './ItemUsesField';
 import { t } from '../lib/i18n';
 
 export interface InvokeFieldsProps {
@@ -13,11 +15,14 @@ export interface InvokeFieldsProps {
   realm: Pick<CharacterRealm, 'invokeChoices' | 'blessingChoice'>;
   onEnabled(enabled: boolean): void;
   onChosen(chosen: string[]): void;
+  /** `automation.asks`, for Look at Charged Items beside the switch. */
+  asks: AsksConfig;
+  onAsks(asks: AsksConfig): void;
 }
 
 /**
  * The items that bless when used, as the character page draws them: the
- * switch, then one tick per item the inventory holds that can bless (from
+ * switch and Look at Charged Items beside it, then one tick per item the inventory holds that can bless (from
  * `invokeChoices`), and one per item ticked that the inventory no longer
  * holds, so it can be unticked; then what Auto Choose Blessings last chose,
  * which it uses in place of the ticks. A fragment, so each tick is a cell of
@@ -28,7 +33,9 @@ export default function InvokeFields({
   chosen,
   realm,
   onEnabled,
-  onChosen
+  onChosen,
+  asks,
+  onAsks
 }: InvokeFieldsProps): React.JSX.Element {
   const choices = realm.invokeChoices;
   const carried = choices ?? [];
@@ -56,6 +63,7 @@ export default function InvokeFields({
         setting="automation.spells.invokeItems"
         onChange={onEnabled}
       />
+      <ItemUsesField asks={asks} namePrefix="" onAsks={onAsks} />
       {enabled && chosen.length === 0 && (
         <p className="settings-warn">{t('settings.spells.invokeNoneChosen')}</p>
       )}

@@ -902,6 +902,8 @@ notices:
       the client does not know which room it is, the game''s own line is shown instead.'
     shelfStrikesLearned: The shipped shop design in {file} now strikes out a scroll whose spell
       you already have.
+    designsRenamed: 'In {file}, the shipped designs are now named Statline, Inventory, Who list
+      and Shop list, as the game calls what they draw.'
     exitsDesigned: 'The "Obvious exits:" line can now be redrawn with the world database''s hidden
       exits in it, as "south (hidden)". A design for it, off, was added to the designs in {file};
       turn it on under Rewrites.'
@@ -5459,14 +5461,13 @@ settings:
   advancedWire: the connection
   afk:
     legend: Away From Keyboard
-    enabled: Auto-Reply to Telepaths When Away
+    enabled: Auto-Reply When AFK
     enabledHint: After the minutes below with nothing typed for this character, incoming telepaths
       get the reply, once per sender every ten minutes, and never for an @ command.
-    afterLabel: Away After, min
-    afterHint: Minutes without a keystroke for this character before it counts as away. Low health
-      hangs up only while you are away, and a character naked after a death hangs up when away and
-      something is attacking.
-    replyLabel: Away Reply
+    afterLabel: AFK After
+    afterHint: Minutes with nothing typed for this character before it counts as AFK, which is also
+      when low health or being naked after a death may hang it up.
+    replyLabel: AFK Reply
     replyHint: MegaMUD's own {AFK} is what other MegaMUD clients recognize; you can write anything.
   alerts:
     channel:
@@ -5484,7 +5485,7 @@ settings:
       vitals: vitals
     # The player's own rows, and the only thing that decides (todo 02). The
     # severity floor and the per-channel mute list stood beside them until then.
-    ruleLegend: Your own alerts
+    ruleLegend: Your Alerts
     ruleNote: Rows are checked in order, and the first match decides whether it is shown, how loud
       it is, and whether it also notifies. Anything no row matches is shown at the level the client
       gives it.
@@ -5498,7 +5499,7 @@ settings:
     ruleOnlyAwayTitle: Notify only when AFK
     # Todo 80: MegaMUD's [Alerts] sounds.
     ruleSound: Sound
-    levelKeep: as decided
+    levelKeep: as the client decides
     rulePercent: '%'
     ruleNamePlaceholder: name to watch for
     ruleShadowed: An earlier row already matches this, so this one never fires.
@@ -5521,7 +5522,7 @@ settings:
     columnEvent: Event
     columnMeasure: Measure
     columnLevel: Level
-    columnQuiet: Quiet (s)
+    columnQuiet: Quiet
     ruleQuietAria: 'How many seconds alert {number} stays quiet after it fires'
     event:
       health: your health
@@ -6918,7 +6919,7 @@ settings:
     abilitiesEvery: Ask abil Every, min
     abilitiesEveryHint: Asks abil again once the last answer is this many minutes old, never during
       a fight. 0 never asks again.
-    spellbook: Ask the Spell List
+    spellbook: Ask spells Once
     spellbookHint: Asks spells or powers once the prompt shows which, and again when a spell is
       learned.
     statsOnBuffEnding: st When Buffs End
@@ -6931,8 +6932,8 @@ settings:
     itemUsesHint: Looks once a session at a charged item whose uses are unknown, before using it to
       bless.
   statline:
-    legend: The Status Line
-    controlLabel: Set the Status Line
+    legend: Statline
+    controlLabel: Set the Statline
     controlHint: Sends the client's own statline template when you log in, so every prompt shows
       maximum health and mana, exp, exp needed for the next level, and cash. Then sends pro once to
       check what the game has, which is how the prompt is read.
@@ -6953,7 +6954,7 @@ settings:
     removeTitle: Remove this design
     add: New design
     entities:
-      statline: the status line
+      statline: the statline
       inventory: the inventory
       who: the who list
       shop: a shop's list
@@ -6967,9 +6968,8 @@ settings:
       color. With an unknown maximum, no color.
     bandsHp: Health Colors
     bandsMana: Mana Colors
-    bandFromLabel: From, %
+    bandFromLabel: From
     bandColourLabel: Color
-    bandRemove: Remove
     bandRemoveAria: Remove band {number}
     addBand: Add a band
     editor:
@@ -6992,9 +6992,9 @@ settings:
       previewEmpty: Nothing to draw.
       previewSample: Drawn from sample data; connect this character to see its own numbers.
       cells: '{cells} of {max} cells; what you type shares the row, so leave it room.'
-      tooWide: "{cells} cells, wider than the {max} the status line holds, so the game's own line is
+      tooWide: "{cells} cells, wider than the {max} the statline holds, so the game's own line is
         shown until this is shorter."
-      oneLine: The status line is one line, so only the first line here is drawn.
+      oneLine: The statline is one line, so only the first line here is drawn.
       problems:
         unclosed: '{tag} was never closed.'
         stray: '{tag} has nothing open to close; it is drawn as typed.'

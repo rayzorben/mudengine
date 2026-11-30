@@ -124,6 +124,7 @@ export default function RewritesDesigner({
         bands={value.bands}
         idPrefix={idPrefix}
         onChange={(bands) => onChange({ ...value, bands })}
+        palette={palette}
       />
 
       {editing !== null && edited !== undefined && (

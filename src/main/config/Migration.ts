@@ -353,6 +353,7 @@ function migrateAll(options: MigrationOptions): void {
   theWalksBecameEachCharacters(home, note, options.worlds);
   autoQuestOnByDefault(home, note, options.template);
   theRoomCostLimitWent(home, note);
+  theDesignsTookTheGameWords(home, note);
 }
 
 /**
@@ -810,6 +811,28 @@ function rewriteDesignTemplates(
   note: (message: string) => void,
   how: DesignTemplateRewrite
 ): void {
+  editEveryDesign(home, note, how.said, (design) => {
+    if (how.entity !== undefined && design.get('entity') !== how.entity) return false;
+    const template = design.get('template', true);
+    if (!isScalar(template) || typeof template.value !== 'string') return false;
+    const next = how.rewrite(template.value);
+    if (next === null) return false;
+    template.value = next;
+    if (how.literal === true) template.type = Scalar.BLOCK_LITERAL;
+    return true;
+  });
+}
+
+/**
+ * Visits each design in every settings file's list, one notice per file in
+ * which a visit changed something. `visit` answers whether it changed the design.
+ */
+function editEveryDesign(
+  home: Home,
+  note: (message: string) => void,
+  said: (file: string) => string,
+  visit: (design: YAMLMap<unknown, unknown>) => boolean
+): void {
   for (const file of everySettingsFile(home)) {
     if (!fs.existsSync(file)) continue;
     let moved = false;
@@ -817,20 +840,42 @@ function rewriteDesignTemplates(
       const designs = document.getIn(['ui', 'rewrites', 'designs'], true);
       if (!isSeq(designs)) return false;
       for (const design of designs.items) {
-        if (!isMap(design)) continue;
-        if (how.entity !== undefined && design.get('entity') !== how.entity) continue;
-        const template = design.get('template', true);
-        if (!isScalar(template) || typeof template.value !== 'string') continue;
-        const next = how.rewrite(template.value);
-        if (next === null) continue;
-        template.value = next;
-        if (how.literal === true) template.type = Scalar.BLOCK_LITERAL;
-        moved = true;
+        if (isMap(design) && visit(design)) moved = true;
       }
       return moved;
     });
-    if (moved) note(how.said(file));
+    if (moved) note(said(file));
   }
+}
+
+/**
+ * Four shipped designs took the game's words (2026-11-30, ui_cleanup 13):
+ * Status line, Pack, Roster and Shop shelf became the names `DEFAULT_REWRITES`
+ * now ships. A design still under its old shipped name and drawing the same
+ * thing takes the new one; a name the player chose is theirs. Idempotent: the
+ * old names are never written.
+ */
+const SHIPPED_NAMES_BEFORE: ReadonlyArray<{ entity: RewriteEntity; name: string }> = [
+  { entity: 'statline', name: 'Status line' },
+  { entity: 'inventory', name: 'Pack' },
+  { entity: 'who', name: 'Roster' },
+  { entity: 'shop', name: 'Shop shelf' }
+];
+
+function theDesignsTookTheGameWords(home: Home, note: (message: string) => void): void {
+  editEveryDesign(
+    home,
+    note,
+    (file) => t('notices.migration.designsRenamed', { file }),
+    (design) => {
+      const before = SHIPPED_NAMES_BEFORE.find(
+        (old) => old.entity === design.get('entity') && old.name === design.get('name')
+      );
+      if (before === undefined) return false;
+      design.set('name', shippedDesign(before.entity).name);
+      return true;
+    }
+  );
 }
 
 /**

@@ -58,14 +58,15 @@ function drawn(source: string): string[] {
  * A form's own source and the shared sections it imports (`…Fields`,
  * `…Fieldset`, `…Section(s)`, `…Switches`, `…Rows`, `…Designer`), since those
  * draw fieldsets for both forms (`PartyFields`, todo 831; `HangUpFieldset`,
- * todo 118; `LoopSection`, `SupplyRows` and `RewriteDesigner`, ui_cleanup 02).
+ * todo 118; `LoopSection`, `SupplyRows` and `RewriteDesigner`, ui_cleanup 02),
+ * by a default or a named import (`MacroSections`' two, ui_cleanup 12).
  */
 function sourcesOf(file: string, seen = new Set<string>()): string[] {
   seen.add(file);
   const source = read(file);
   const local = [
     ...source.matchAll(
-      /^import \w+(?:, \{[^}]*\})? from '\.\/(\w+(?:Fields|Fieldset|Sections?|Switches|Rows|Designer))';$/gm
+      /^import (?:\w+|\{[^}]*\}|\w+, \{[^}]*\}) from '\.\/(\w+(?:Fields|Fieldset|Sections?|Switches|Rows|Designer))';$/gm
     )
   ]
     .map((hit) => `${hit[1]!}.tsx`)

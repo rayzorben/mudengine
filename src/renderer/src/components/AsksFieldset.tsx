@@ -1,9 +1,11 @@
 /**
  * What the client asks the realm on its own (`automation.asks`, todo 118), one
  * fieldset for the character form and the options page: how often `i`, `st`,
- * `exp`, `who` and `abil` are asked again, and the switches for `abil`, the spell
- * list, `st` when a buff ends, `stat a` and a look at a charged item. Said in
- * the open: a fact never asked stays unknown on the cards.
+ * `exp`, `who` and `abil` are asked again, then the switches in the order of
+ * those counts: `st` when a buff ends, `stat a`, `abil` each session and
+ * `spells`. The look at a charged item is under Spells › Items That Bless
+ * (`ItemUsesField`). Said in the open: a fact never asked stays unknown on the
+ * cards.
  */
 import ChoiceFields, { type ChoiceRow } from './ChoiceFields';
 import { CheckField } from './FormField';
@@ -20,7 +22,7 @@ export interface AsksFieldsetProps {
 
 type Period =
   'inventoryMinutes' | 'statsMinutes' | 'expMinutes' | 'whoMinutes' | 'abilitiesMinutes';
-type Switch = 'abilities' | 'spellbook' | 'statsOnBuffEnding' | 'statAll' | 'itemUses';
+type Switch = 'abilities' | 'spellbook' | 'statsOnBuffEnding' | 'statAll';
 
 function periods(): ReadonlyArray<ChoiceRow<Period>> {
   return [
@@ -71,20 +73,6 @@ function switches(): ReadonlyArray<{
 }> {
   return [
     {
-      field: 'abilities',
-      name: 'asks-abilities',
-      setting: 'automation.asks.abilities',
-      label: t('settings.asks.abilities'),
-      hint: t('settings.asks.abilitiesHint')
-    },
-    {
-      field: 'spellbook',
-      name: 'asks-spellbook',
-      setting: 'automation.asks.spellbook',
-      label: t('settings.asks.spellbook'),
-      hint: t('settings.asks.spellbookHint')
-    },
-    {
       field: 'statsOnBuffEnding',
       name: 'asks-buff-ending',
       setting: 'automation.asks.statsOnBuffEnding',
@@ -99,11 +87,18 @@ function switches(): ReadonlyArray<{
       hint: t('settings.asks.statAllHint')
     },
     {
-      field: 'itemUses',
-      name: 'asks-item-uses',
-      setting: 'automation.asks.itemUses',
-      label: t('settings.asks.itemUses'),
-      hint: t('settings.asks.itemUsesHint')
+      field: 'abilities',
+      name: 'asks-abilities',
+      setting: 'automation.asks.abilities',
+      label: t('settings.asks.abilities'),
+      hint: t('settings.asks.abilitiesHint')
+    },
+    {
+      field: 'spellbook',
+      name: 'asks-spellbook',
+      setting: 'automation.asks.spellbook',
+      label: t('settings.asks.spellbook'),
+      hint: t('settings.asks.spellbookHint')
     }
   ];
 }

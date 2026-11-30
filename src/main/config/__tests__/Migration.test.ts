@@ -1520,7 +1520,7 @@ describe('owning the status line', () => {
       expect(ui['statline']).toBeUndefined();
       const rewrites = ui['rewrites'] as { bands: unknown; designs: Record<string, unknown>[] };
       expect(rewrites.designs[0]).toEqual({
-        name: 'Status line',
+        name: 'Statline',
         entity: 'statline',
         enabled: true,
         template: layout
@@ -1793,6 +1793,49 @@ describe('owning the status line', () => {
     said = [];
     migrate();
     expect(notesOf(said, 'notices.migration.shelfStrikesLearned')).toEqual([]);
+  });
+
+  it("gives the shipped designs the game's words, and leaves a chosen name alone", () => {
+    const names = (): unknown[] =>
+      (
+        parse(fs.readFileSync(home.options, 'utf8')) as {
+          ui: { rewrites: { designs: Record<string, unknown>[] } };
+        }
+      ).ui.rewrites.designs.map((design) => design['name']);
+    const before = [
+      'ui:',
+      '  rewrites:',
+      '    designs:',
+      ...[
+        ['Status line', 'statline'],
+        ['Pack', 'inventory'],
+        ['Roster', 'who'],
+        ['Shop shelf', 'shop'],
+        ['Pack', 'shop'],
+        ['My pack', 'inventory']
+      ].flatMap(([name, entity]) => [
+        `      - name: ${name}`,
+        `        entity: ${entity}`,
+        '        enabled: false',
+        "        template: '{hp}'"
+      ]),
+      ''
+    ].join('\n');
+    fs.writeFileSync(home.options, before, 'utf8');
+    migrate();
+    // The two after these are added by the steps that ship the exits and floor designs.
+    expect(names().slice(0, 6)).toEqual([
+      'Statline',
+      'Inventory',
+      'Who list',
+      'Shop list',
+      'Pack',
+      'My pack'
+    ]);
+    expect(notesOf(said, 'notices.migration.designsRenamed')).toHaveLength(1);
+    said = [];
+    migrate();
+    expect(notesOf(said, 'notices.migration.designsRenamed')).toEqual([]);
   });
 
   it('states the fallback its own cast limit where a file had a fallback and a limit', () => {

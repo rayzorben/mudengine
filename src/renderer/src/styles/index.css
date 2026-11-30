@@ -11741,7 +11741,7 @@ input.switch:focus-visible {
   display: grid;
   grid-template-columns:
     var(--row-grip-w) auto minmax(16ch, 2fr) minmax(min-content, 1fr)
-    minmax(11ch, auto) minmax(5ch, 4.2em) auto;
+    minmax(11ch, auto) auto auto;
   /*
    * The rows scroll sideways inside their own box rather than the form doing
    * it, where somebody has dragged the panel narrower than the controls.
@@ -11778,6 +11778,11 @@ input.switch:focus-visible {
   min-width: 0;
 }
 
+/* Quiet seconds: four digits and the unit inside the field. */
+.settings-alerts .unit-input > input {
+  width: calc(4ch + 20px + var(--unit-room));
+}
+
 /* The comparison keeps its word, the figure a readable width, and a name to
    wait for takes what is left. */
 .settings-alerts .alert-measure > select {
@@ -11805,8 +11810,8 @@ input.switch:focus-visible {
 }
 
 /*
- * The level wears what it means: the alert's own hues, as a tint. *As decided*
- * is an outline, since the row leaves the level to the client.
+ * The level wears what it means: the alert's own hues, as a tint. *As the
+ * client decides* is an outline, since the row leaves the level to the client.
  */
 .settings-alerts select.alert-rule-level {
   border: var(--rule) solid transparent;
@@ -11862,7 +11867,8 @@ input.switch:focus-visible {
 }
 
 .settings-alerts .alert-heading span,
-.settings-supplies .supply-heading span {
+.settings-supplies .supply-heading span,
+.vital-bands .vital-band-heading span {
   color: var(--text-lo-quiet);
   font-size: 0.78em;
   letter-spacing: 0.04em;
@@ -11893,7 +11899,7 @@ input.switch:focus-visible {
   .settings-alerts {
     grid-template-columns:
       var(--row-grip-w) auto minmax(16ch, 2fr) minmax(min-content, 1fr)
-      minmax(11ch, auto) auto minmax(5ch, 4.2em) auto;
+      minmax(11ch, auto) auto auto auto;
   }
 
   .settings-alerts .alert-deliver {
@@ -16280,6 +16286,37 @@ tr:hover .row-action.worn,
   white-space: nowrap;
 }
 
+/*
+ * A bare number input in a list row with its unit drawn at its right edge
+ * (`UnitInput`), as `.field-trail` draws it in a labelled field. The input
+ * keeps room for the unit's characters at the unit's smaller size.
+ */
+.unit-input {
+  --unit-room: calc(var(--unit-chars) * 0.62em + 6px);
+  align-items: center;
+  display: inline-grid;
+  min-width: 0;
+}
+
+.unit-input > input,
+.unit-input > .field-unit {
+  grid-area: 1 / 1;
+}
+
+.unit-input > input {
+  min-width: 0;
+  padding-inline-end: calc(9px + var(--unit-room));
+}
+
+.unit-input > .field-unit {
+  color: var(--text-lo);
+  font-size: var(--font-micro);
+  justify-self: end;
+  padding-inline-end: 9px;
+  pointer-events: none;
+  white-space: nowrap;
+}
+
 .field-figure {
   font-family: var(--font-mono);
   font-variant-numeric: tabular-nums;
@@ -18380,13 +18417,53 @@ tr:hover .row-action.worn,
   color: var(--danger);
 }
 
-/* A band is a floor, a colour and a remove beside them: a control row, in
-   which the two fields still stack label over control and share the width. */
-.statline-band > .settings-field {
+/*
+ * A vital's bands: the headings once, then a floor, a colour and a remove per
+ * row, the floor and the colour one field track each (165px, as
+ * `.settings-inline`'s), the remove at the row's end. A row is a subgrid, as an
+ * alert row is, so every heading stands over its column.
+ */
+.vital-bands {
   display: grid;
-  flex: 1 1 0;
-  gap: 3px;
+  gap: 4px 6px;
+  grid-template-columns: minmax(0, 165px) minmax(0, 165px) auto;
+  justify-content: start;
+  list-style: none;
+  margin: 0 0 4px;
+  padding: 0;
+}
+
+.vital-bands > li {
+  align-items: center;
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
+}
+
+.vital-bands .unit-input,
+.vital-bands .unit-input > input {
+  width: 100%;
+}
+
+.vital-band-colour {
+  align-items: center;
+  display: flex;
+  gap: 6px;
   min-width: 0;
+}
+
+.vital-band-colour > select {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+/* The chosen colour in the console's own palette, as the editor's swatches. */
+.vital-band-swatch {
+  border: 1px solid var(--ink-line);
+  border-radius: 4px;
+  flex: 0 0 auto;
+  height: 18px;
+  width: 18px;
 }
 
 /*
