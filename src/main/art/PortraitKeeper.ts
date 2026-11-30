@@ -62,8 +62,8 @@ export class PortraitKeeper {
   private record: PortraitRecord = NO_PORTRAIT_RECORD;
   /** The record has been read: until then whether the hour has passed is unknown. */
   private loaded = false;
-  /** The ask held to the end of the hour. */
-  private held: ReturnType<typeof setTimeout> | null = null;
+  /** The ask held to the end of the hour, and the facts it was for. */
+  private held: { timer: ReturnType<typeof setTimeout>; hash: string } | null = null;
   /** The read at start and the draw in flight, so a caller can wait for the disk to go quiet. */
   private readonly working = new InFlight();
 
@@ -129,6 +129,10 @@ export class PortraitKeeper {
       return;
     }
     const hash = factsHash(facts);
+    // Already held: asking again only finds the hour still running, and the draw's own
+    // `finally` lands here, so without this it went round for good (yang, 2026-11-29:
+    // 671,041 held lines filled the activity log in four minutes).
+    if (hash === this.held?.hash) return;
     if (this.ledger.has(hash)) {
       if (this.held === null) return;
       // Back to facts asked for before while newer ones were held: the held ones are not wanted,
@@ -199,7 +203,7 @@ export class PortraitKeeper {
     this.ledger.forget(hash);
     this.release();
     this.deps.record(`new portrait ${hash} held until ${clockOf(until)}: one an hour`);
-    this.held = setTimeout(
+    const timer = setTimeout(
       () => {
         this.held = null;
         this.deps.record('the portrait hour is over');
@@ -207,10 +211,11 @@ export class PortraitKeeper {
       },
       Math.max(0, until - this.now())
     );
+    this.held = { timer, hash };
   }
 
   private release(): void {
-    if (this.held !== null) clearTimeout(this.held);
+    if (this.held !== null) clearTimeout(this.held.timer);
     this.held = null;
   }
 
