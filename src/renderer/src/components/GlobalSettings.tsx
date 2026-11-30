@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useState } from 'react';
 import AddButton from './AddButton';
 import Advanced from './Advanced';
 import AlertsFieldset from './AlertsFieldset';
@@ -57,11 +57,9 @@ import {
   REWRITES_FIELDSETS
 } from './sectionFieldsets';
 import SettingsSection from './SettingsSection';
-import { GAME_DOCKS, isGameDock } from '@shared/gameMap';
-import { asCombatZoom, COMBAT_ZOOMS, GAME_VIEW_OPACITY_FLOOR } from '@shared/gameViewConfig';
 import ArtFields from './ArtFields';
 import PeerFields from './PeerFields';
-import { dockLabel } from '../lib/gameDock';
+import AppearanceSections from './AppearanceSections';
 import type { SettingsFind } from '../hooks/useSettingsFind';
 import AttackFields, { ATTACK_KIND } from './AttackFields';
 import DrainFields, { isDrainText } from './DrainFields';
@@ -84,11 +82,7 @@ import RewritesDesigner from './RewriteDesigner';
 import TrainStatFields from './TrainStatFields';
 
 import { t } from '../lib/i18n';
-import { ROUTE_VIEW_LABEL } from '../lib/routeViews';
 import {
-  CARDS_SIDES,
-  type CardsSide,
-  ROUTE_VIEWS,
   DEFAULT_CONFIG,
   GEAR_RANGES,
   QUESTS_RANGES,
@@ -100,14 +94,7 @@ import { RETREAT_STRATEGIES, type RetreatStrategy } from '@shared/safety';
 import type { GlobalDraft } from '@shared/drafts';
 import type { SpellOption } from '@shared/ipc';
 import type { Loop } from '@shared/loops';
-import {
-  TERMINAL_THEME_IDS,
-  TERMINAL_THEMES,
-  THEME_IDS,
-  THEMES,
-  themesOfAppearance,
-  type TerminalPalette
-} from '@shared/themes';
+import type { TerminalPalette } from '@shared/themes';
 import { ENCODINGS, type StreamEncoding } from '@shared/types';
 
 /**
@@ -189,7 +176,7 @@ export type GlobalScope = 'client' | 'defaults';
  * are ours: MegaMUD ran behind a terminal somebody else had already dialled.
  */
 const SECTIONS: Record<GlobalScope, readonly Section[]> = {
-  client: ['appearance', 'keys', 'records', 'extensions'],
+  client: ['appearance', 'portraits', 'keys', 'records', 'extensions'],
   defaults: [
     'realm',
     'combat',
@@ -212,6 +199,7 @@ const SECTIONS: Record<GlobalScope, readonly Section[]> = {
 
 type Section =
   | 'appearance'
+  | 'portraits'
   | 'keys'
   | 'records'
   | 'extensions'
@@ -241,14 +229,22 @@ type Section =
  * the lap floors under Hunting have no fieldset of their own.
  */
 const SECTION_FIELDSETS: Record<Section, readonly NavFieldset[]> = {
-  appearance: [{ id: 'appearance-vitals', label: t('settings.client.appearance.vitalsLegend') }],
+  appearance: [
+    { id: 'appearance-colors', label: t('settings.client.appearance.colorsLegend') },
+    { id: 'appearance-layout', label: t('settings.client.appearance.layoutLegend') },
+    { id: 'appearance-game', label: t('settings.client.appearance.gameLegend') },
+    { id: 'appearance-fonts', label: t('settings.client.appearance.fontsLegend') },
+    { id: 'appearance-vitals', label: t('settings.client.appearance.vitalsLegend') }
+  ],
+  portraits: [
+    { id: 'portraits', label: t('settings.global.art.legend') },
+    { id: 'sharing', label: t('settings.global.peers.legend') }
+  ],
   keys: [{ id: 'keys', label: t('settings.keys.legend') }],
   records: [],
   extensions: [{ id: 'extensions', label: t('settings.extensions.legend') }],
   realm: [
     { id: 'realm-connection', label: t('settings.global.realm.connectionLegend') },
-    { id: 'realm-portraits', label: t('settings.global.art.legend') },
-    { id: 'realm-sharing', label: t('settings.global.peers.legend') },
     { id: 'realm-login', label: t('settings.realms.loginLegend') }
   ],
   combat: COMBAT_FIELDSETS,
@@ -268,17 +264,13 @@ const SECTION_FIELDSETS: Record<Section, readonly NavFieldset[]> = {
   rewrites: REWRITES_FIELDSETS
 };
 
-const CARDS_SIDE_LABEL: Record<CardsSide, string> = {
-  left: t('settings.client.appearance.cardsLeft'),
-  right: t('settings.client.appearance.cardsRight')
-};
-
 const SECTION_LABEL: Record<Section, string> = {
   appearance: t('settings.client.tabs.appearance'),
+  portraits: t('settings.client.tabs.portraits'),
   keys: t('settings.client.tabs.keys'),
   records: t('settings.client.tabs.records'),
   extensions: t('settings.client.tabs.extensions'),
-  realm: t('settings.global.tabs.realm'),
+  realm: t('settings.sections.login'),
   combat: t('settings.tabs.combat'),
   health: t('settings.tabs.health'),
   spells: t('settings.tabs.spells'),
@@ -302,7 +294,6 @@ import {
   joinNames,
   percentOf as percent,
   RETREAT_OPTIONS,
-  shareOf,
   splitNames,
   wholeOf as whole
 } from '../lib/form';
@@ -337,7 +328,7 @@ export default function GlobalSettings({
    * The first section of whichever half is showing.
    *
    * Keyed on the scope so that switching from MudEngine to Global lands on
-   * Realm rather than on nothing: a section belongs to the half it is in, and
+   * Login rather than on nothing: a section belongs to the half it is in, and
    * a remembered one from the other half names a tab this list does not have.
    */
   const [section, setSection] = useState<Section>(() => SECTIONS[scope][0]!);
@@ -380,7 +371,6 @@ export default function GlobalSettings({
       gear: { ...draft.automation.gear, offRound: { ...draft.automation.gear.offRound, ...value } }
     });
 
-  const themes = useMemo(() => THEME_IDS.map((id) => ({ id, label: THEMES[id].label })), []);
   /*
    * The bar under a percentage field, on the bands this very page sets.
    *
@@ -397,44 +387,6 @@ export default function GlobalSettings({
     barOf(percent(fraction), draft.ui.vitals.hp);
   const barOfMana = (fraction: number): ReturnType<typeof barOf> =>
     barOf(percent(fraction), draft.ui.vitals.mana);
-  /*
-   * Only the dark ones, because that is the whole of what this setting means.
-   * A select that offered a light theme here would be offering to keep the
-   * console dark and then hand it a light palette — `normalizeConsoleUi` coerces
-   * that away, and a form must not offer what the file refuses.
-   */
-  const darkThemes = useMemo(
-    () => themesOfAppearance('dark').map((id) => ({ id, label: THEMES[id].label })),
-    []
-  );
-  /*
-   * `theme` first because it is the default and the only entry that is not a
-   * palette, then the seven in registration order, each labelled with the way
-   * it reads. Built here rather than inline so the memoised form is not handed
-   * a new array every keystroke.
-   */
-  const consolePalettes = useMemo(
-    () => [
-      {
-        value: 'theme',
-        label: t('settings.client.appearance.consolePaletteFollow')
-      },
-      ...TERMINAL_THEME_IDS.map((id) => ({
-        value: id,
-        // Two literal calls rather than one on a conditional key: the coverage
-        // test reads only the literal after `t(`.
-        label:
-          TERMINAL_THEMES[id].appearance === 'dark'
-            ? t('settings.client.appearance.consolePaletteDark', {
-                paletteLabel: TERMINAL_THEMES[id].label
-              })
-            : t('settings.client.appearance.consolePaletteLight', {
-                paletteLabel: TERMINAL_THEMES[id].label
-              })
-      }))
-    ],
-    []
-  );
 
   return (
     /*
@@ -472,326 +424,22 @@ export default function GlobalSettings({
 
         {shows('appearance') && (
           <SettingsSection {...sectionOf('appearance')}>
-            <TextField
-              hint={t('settings.client.appearance.consoleFontHint')}
-              inputRef={firstFieldRef}
-              label={t('settings.client.appearance.consoleFontLabel')}
-              name="global-font"
-              onChange={(value) => patch('terminal', { fontFamily: value })}
-              placeholder={t('settings.client.appearance.consoleFontPlaceholder')}
-              spellCheck={false}
-              value={draft.terminal.fontFamily}
-              wide
+            <AppearanceSections
+              firstFieldRef={firstFieldRef}
+              gameView={draft.gameView}
+              onGameView={(value) => patch('gameView', value)}
+              onTerminal={(value) => patch('terminal', value)}
+              onUi={(value) => patch('ui', value)}
+              terminal={draft.terminal}
+              ui={draft.ui}
             />
+          </SettingsSection>
+        )}
 
-            <div className="settings-inline">
-              <NumberField
-                label={t('settings.client.appearance.fontSizeLabel')}
-                name="global-font-size"
-                onChange={(value) =>
-                  patch('terminal', { fontSize: Number.parseInt(value, 10) || 0 })
-                }
-                value={draft.terminal.fontSize || ''}
-              />
-              <SelectField
-                label={t('settings.profile.themeLabel')}
-                name="global-theme"
-                onChange={(value) => patch('ui', { theme: value as GlobalDraft['ui']['theme'] })}
-                options={[
-                  { value: 'system', label: t('settings.profile.themeSystem') },
-                  ...themes.map((theme) => ({ value: theme.id, label: theme.label }))
-                ]}
-                value={draft.ui.theme}
-              />
-              <SelectField
-                label={t('settings.client.appearance.densityLabel')}
-                name="global-density"
-                onChange={(value) =>
-                  patch('ui', { density: value as GlobalDraft['ui']['density'] })
-                }
-                options={[
-                  { value: 'auto', label: t('settings.client.appearance.densityAuto') },
-                  {
-                    value: 'comfortable',
-                    label: t('settings.client.appearance.densityComfortable')
-                  },
-                  { value: 'compact', label: t('settings.client.appearance.densityCompact') }
-                ]}
-                value={draft.ui.density}
-              />
-              <SelectField
-                label={t('settings.client.appearance.tabPlacementLabel')}
-                name="global-tabs"
-                onChange={(value) => patch('ui', { tabs: value as GlobalDraft['ui']['tabs'] })}
-                options={[
-                  { value: 'left', label: t('settings.client.appearance.tabsLeft') },
-                  { value: 'right', label: t('settings.client.appearance.tabsRight') },
-                  { value: 'top', label: t('settings.client.appearance.tabsTop') }
-                ]}
-                value={draft.ui.tabs}
-              />
-              <CheckField
-                checked={draft.ui.tabsAutoHide}
-                hint={t('settings.client.appearance.tabsAutoHideHint')}
-                label={t('settings.client.appearance.tabsAutoHide')}
-                name="global-tabs-auto-hide"
-                onChange={(value) => patch('ui', { tabsAutoHide: value })}
-              />
-              <SelectField
-                hint={t('settings.client.appearance.cardsSideHint')}
-                label={t('settings.client.appearance.cardsSideLabel')}
-                name="global-cards-side"
-                onChange={(value) => {
-                  const cards = CARDS_SIDES.find((side) => side === value);
-                  if (cards) patch('ui', { cards });
-                }}
-                options={CARDS_SIDES.map((side) => ({
-                  value: side,
-                  label: CARDS_SIDE_LABEL[side]
-                }))}
-                value={draft.ui.cards}
-              />
-              <SelectField
-                hint={t('settings.client.appearance.routeViewHint')}
-                label={t('settings.client.appearance.routeViewLabel')}
-                name="global-route-view"
-                onChange={(value) => {
-                  const routeView = ROUTE_VIEWS.find((view) => view === value);
-                  if (routeView) patch('ui', { routeView });
-                }}
-                options={ROUTE_VIEWS.map((view) => ({
-                  value: view,
-                  label: ROUTE_VIEW_LABEL[view]
-                }))}
-                value={draft.ui.routeView}
-              />
-              <SelectField
-                hint={t('settings.client.appearance.gameDockHint')}
-                label={t('settings.client.appearance.gameDockLabel')}
-                name="global-game-dock"
-                onChange={(value) => isGameDock(value) && patch('gameView', { dock: value })}
-                options={GAME_DOCKS.map((dock) => ({ value: dock, label: dockLabel(dock) }))}
-                value={draft.gameView.dock}
-              />
-              <NumberField
-                hint={t('settings.client.appearance.gameOpacityHint', {
-                  floor: Math.round(GAME_VIEW_OPACITY_FLOOR * 100)
-                })}
-                label={t('settings.client.appearance.gameOpacityLabel')}
-                name="global-game-opacity"
-                onChange={(value) => {
-                  const share = shareOf(value);
-                  if (share !== undefined)
-                    patch('gameView', { opacity: Math.max(GAME_VIEW_OPACITY_FLOOR, share) });
-                }}
-                value={percent(draft.gameView.opacity)}
-              />
-              <NumberField
-                hint={t('settings.client.appearance.roomArtOpacityHint')}
-                label={t('settings.client.appearance.roomArtOpacityLabel')}
-                name="global-room-art-opacity"
-                onChange={(value) => {
-                  const share = shareOf(value);
-                  if (share !== undefined) patch('gameView', { roomArtOpacity: share });
-                }}
-                value={percent(draft.gameView.roomArtOpacity)}
-              />
-              <SelectField
-                hint={t('settings.client.appearance.combatZoomHint')}
-                label={t('settings.client.appearance.combatZoomLabel')}
-                name="global-game-combat-zoom"
-                onChange={(value) => patch('gameView', { combatZoom: asCombatZoom(Number(value)) })}
-                options={COMBAT_ZOOMS.map((zoom) => ({
-                  value: String(zoom),
-                  label:
-                    zoom === 0
-                      ? t('settings.client.appearance.combatZoomOff')
-                      : t('settings.client.appearance.combatZoomBigger', {
-                          percent: Math.round(zoom * 100)
-                        })
-                }))}
-                value={String(draft.gameView.combatZoom)}
-              />
-            </div>
-
-            <CheckField
-              checked={draft.gameView.tutorial}
-              label={t('settings.client.appearance.gameTutorial')}
-              name="global-game-tutorial"
-              onChange={(value) => patch('gameView', { tutorial: value })}
-            />
-
-            <CheckField
-              checked={draft.ui.showHud}
-              label={t('settings.client.appearance.showHud')}
-              name="global-hud"
-              onChange={(value) => patch('ui', { showHud: value })}
-            />
-            <CheckField
-              checked={draft.ui.showLogo}
-              label={t('settings.client.appearance.showLogo')}
-              name="global-show-logo"
-              onChange={(value) => patch('ui', { showLogo: value })}
-            />
-            <CheckField
-              checked={draft.ui.partyRecap}
-              label={t('settings.client.appearance.partyRecap')}
-              name="global-party-recap"
-              onChange={(value) => patch('ui', { partyRecap: value })}
-            />
-
-            {/*
-            The console's own colours, above the pair below because it outranks
-            them: naming a palette settles what the console looks like, and the
-            two keys under it only answer the case where nothing was named. The
-            offer is grouped by which way round each palette reads, since a
-            light palette on a dark theme is a decision, not an accident.
-          */}
-            <SelectField
-              hint={t('settings.client.appearance.consolePaletteHint')}
-              label={t('settings.client.appearance.consolePaletteLabel')}
-              name="global-console-palette"
-              onChange={(value) =>
-                patch('ui', { consolePalette: value as GlobalDraft['ui']['consolePalette'] })
-              }
-              options={consolePalettes}
-              value={draft.ui.consolePalette}
-            />
-
-            {/*
-            The switch and the choice it discloses, on one row — the pattern
-            Auto-Retreat and Anti-Idle already use. Both are drawn under every
-            theme, not only a light one: a setting that vanished when you
-            switched to a dark theme would be one nobody could find again.
-
-            The hint says outright when the palette above outranks them, rather
-            than the pair quietly ceasing to do anything: a control that stops
-            working without saying so is the worse of the two failures.
-          */}
-            <div className="settings-inline">
-              <CheckField
-                checked={draft.ui.consoleKeepDark}
-                hint={
-                  draft.ui.consolePalette === 'theme'
-                    ? t('settings.client.appearance.consoleKeepDarkHint')
-                    : t('settings.client.appearance.consoleKeepDarkOutranked')
-                }
-                label={t('settings.client.appearance.consoleKeepDarkLabel')}
-                name="global-console-keep-dark"
-                onChange={(value) => patch('ui', { consoleKeepDark: value })}
-              />
-              {draft.ui.consoleKeepDark && (
-                <SelectField
-                  label={t('settings.client.appearance.consoleDarkThemeLabel')}
-                  name="global-console-dark-theme"
-                  onChange={(value) =>
-                    patch('ui', {
-                      consoleDarkTheme: value as GlobalDraft['ui']['consoleDarkTheme']
-                    })
-                  }
-                  options={darkThemes.map((theme) => ({ value: theme.id, label: theme.label }))}
-                  value={draft.ui.consoleDarkTheme}
-                />
-              )}
-            </div>
-
-            <Advanced label={t('settings.client.appearance.advancedConsole')}>
-              <div className="settings-inline">
-                <NumberField
-                  label={t('settings.client.appearance.scrollbackLabel')}
-                  name="global-scrollback"
-                  onChange={(value) =>
-                    patch('terminal', { scrollback: Number.parseInt(value, 10) || 0 })
-                  }
-                  value={draft.terminal.scrollback || ''}
-                />
-                <SelectField
-                  label={t('settings.client.appearance.cursorStyleLabel')}
-                  name="global-cursor"
-                  onChange={(value) =>
-                    patch('terminal', {
-                      cursorStyle: value as GlobalDraft['terminal']['cursorStyle']
-                    })
-                  }
-                  options={[
-                    { value: 'block', label: t('settings.client.appearance.cursorBlock') },
-                    { value: 'underline', label: t('settings.client.appearance.cursorUnderline') },
-                    { value: 'bar', label: t('settings.client.appearance.cursorBar') }
-                  ]}
-                  value={draft.terminal.cursorStyle}
-                />
-                <CheckField
-                  checked={draft.terminal.cursorBlink}
-                  label={t('settings.client.appearance.cursorBlink')}
-                  name="global-cursor-blink"
-                  onChange={(value) => patch('terminal', { cursorBlink: value })}
-                />
-                <CheckField
-                  checked={draft.terminal.timestamps}
-                  hint={t('settings.client.appearance.timestampsHint')}
-                  label={t('settings.client.appearance.timestampsLabel')}
-                  name="global-timestamps"
-                  onChange={(value) => patch('terminal', { timestamps: value })}
-                />
-                <CheckField
-                  checked={draft.terminal.localEcho}
-                  hint={t('settings.client.appearance.localEchoHint')}
-                  label={t('settings.client.appearance.localEchoLabel')}
-                  name="global-local-echo"
-                  onChange={(value) => patch('terminal', { localEcho: value })}
-                />
-              </div>
-              <TextField
-                hint={t('settings.client.appearance.uiFontHint')}
-                label={t('settings.client.appearance.uiFontLabel')}
-                name="global-ui-font"
-                onChange={(value) => patch('ui', { fontFamily: value })}
-                placeholder={t('settings.client.appearance.uiFontPlaceholder')}
-                spellCheck={false}
-                value={draft.ui.fontFamily}
-                wide
-              />
-
-              <fieldset className="settings-menus" data-fieldset="appearance-vitals">
-                <legend>{t('settings.client.appearance.vitalsLegend')}</legend>
-                <p className="settings-note">{t('settings.client.appearance.vitalsNote')}</p>
-                {(['hp', 'mana'] as const).map((vital) => (
-                  <div className="settings-inline" key={vital}>
-                    <NumberField
-                      label={t('settings.client.appearance.vitalCautionPercent', {
-                        vitalName:
-                          vital === 'hp'
-                            ? t('settings.client.appearance.vitalHealth')
-                            : t('settings.client.appearance.vitalMana')
-                      })}
-                      name={`global-${vital}-caution`}
-                      onChange={(value) =>
-                        patch('ui', {
-                          vitals: {
-                            ...draft.ui.vitals,
-                            [vital]: { ...draft.ui.vitals[vital], caution: fraction(value) }
-                          }
-                        })
-                      }
-                      value={percent(draft.ui.vitals[vital].caution)}
-                    />
-                    <NumberField
-                      label={t('settings.client.appearance.vitalCriticalPercent')}
-                      name={`global-${vital}-critical`}
-                      onChange={(value) =>
-                        patch('ui', {
-                          vitals: {
-                            ...draft.ui.vitals,
-                            [vital]: { ...draft.ui.vitals[vital], critical: fraction(value) }
-                          }
-                        })
-                      }
-                      value={percent(draft.ui.vitals[vital].critical)}
-                    />
-                  </div>
-                ))}
-              </fieldset>
-            </Advanced>
+        {shows('portraits') && (
+          <SettingsSection {...sectionOf('portraits')}>
+            <ArtFields onChange={(art) => patch('art', art)} value={draft.art} />
+            <PeerFields onChange={(peers) => patch('peers', peers)} value={draft.peers} />
           </SettingsSection>
         )}
 
@@ -859,9 +507,6 @@ export default function GlobalSettings({
                 />
               </div>
             </fieldset>
-
-            <ArtFields onChange={(art) => patch('art', art)} value={draft.art} />
-            <PeerFields onChange={(peers) => patch('peers', peers)} value={draft.peers} />
 
             <Advanced label={t('settings.advancedWire')}>
               <SelectField
@@ -1998,58 +1643,70 @@ export default function GlobalSettings({
         {shows('records') && (
           <SettingsSection {...sectionOf('records')}>
             <p className="settings-note">{t('settings.client.records.note')}</p>
-            <CheckField
-              checked={draft.logging.enabled}
-              label={t('settings.client.records.enabled')}
-              name="global-logging"
-              onChange={(value) => patch('logging', { enabled: value })}
-            />
-            <CheckField
-              checked={draft.logging.capture}
-              hint={t('settings.client.records.captureHint')}
-              label={t('settings.client.records.captureLabel')}
-              name="global-capture"
-              onChange={(value) => patch('logging', { capture: value })}
-            />
-            <NumberField
-              hint={t('settings.client.records.keepDaysHint')}
-              label={t('settings.client.records.keepDaysLabel')}
-              name="global-keep-days"
-              onChange={(value) => patch('logging', { keepDays: Number.parseInt(value, 10) || 0 })}
-              value={draft.logging.keepDays}
-            />
-            <CheckField
-              checked={draft.logging.fights}
-              hint={t('settings.client.records.fightsHint')}
-              label={t('settings.client.records.fightsLabel')}
-              name="global-fights"
-              onChange={(value) => patch('logging', { fights: value })}
-            />
-            <CheckField
-              checked={draft.logging.conversations}
-              hint={t('settings.client.records.conversationsHint')}
-              label={t('settings.client.records.conversationsLabel')}
-              name="global-conversations"
-              onChange={(value) => patch('logging', { conversations: value })}
-            />
-            <NumberField
-              hint={t('settings.client.records.conversationDaysHint')}
-              label={t('settings.client.records.conversationDaysLabel')}
-              name="global-conversation-days"
-              onChange={(value) =>
-                patch('logging', { conversationDays: Number.parseInt(value, 10) || 0 })
-              }
-              value={draft.logging.conversationDays}
-            />
-            <NumberField
-              hint={t('settings.client.records.playerDaysHint')}
-              label={t('settings.client.records.playerDaysLabel')}
-              name="global-player-days"
-              onChange={(value) =>
-                patch('logging', { playerDays: Number.parseInt(value, 10) || 0 })
-              }
-              value={draft.logging.playerDays}
-            />
+            {/* Each switch beside the count of days it governs (ui_cleanup 15, D42). */}
+            <div className="settings-inline">
+              <CheckField
+                checked={draft.logging.enabled}
+                label={t('settings.client.records.enabled')}
+                name="global-logging"
+                onChange={(value) => patch('logging', { enabled: value })}
+              />
+              <CheckField
+                checked={draft.logging.capture}
+                hint={t('settings.client.records.captureHint')}
+                label={t('settings.client.records.captureLabel')}
+                name="global-capture"
+                onChange={(value) => patch('logging', { capture: value })}
+              />
+              <NumberField
+                hint={t('settings.client.records.keepDaysHint')}
+                label={t('settings.client.records.keepDaysLabel')}
+                name="global-keep-days"
+                unit="days"
+                onChange={(value) =>
+                  patch('logging', { keepDays: Number.parseInt(value, 10) || 0 })
+                }
+                value={draft.logging.keepDays}
+              />
+            </div>
+            <div className="settings-inline">
+              <CheckField
+                checked={draft.logging.conversations}
+                hint={t('settings.client.records.conversationsHint')}
+                label={t('settings.client.records.conversationsLabel')}
+                name="global-conversations"
+                onChange={(value) => patch('logging', { conversations: value })}
+              />
+              <NumberField
+                hint={t('settings.client.records.conversationDaysHint')}
+                label={t('settings.client.records.conversationDaysLabel')}
+                name="global-conversation-days"
+                unit="days"
+                onChange={(value) =>
+                  patch('logging', { conversationDays: Number.parseInt(value, 10) || 0 })
+                }
+                value={draft.logging.conversationDays}
+              />
+            </div>
+            <div className="settings-inline">
+              <CheckField
+                checked={draft.logging.fights}
+                hint={t('settings.client.records.fightsHint')}
+                label={t('settings.client.records.fightsLabel')}
+                name="global-fights"
+                onChange={(value) => patch('logging', { fights: value })}
+              />
+              <NumberField
+                hint={t('settings.client.records.playerDaysHint')}
+                label={t('settings.client.records.playerDaysLabel')}
+                name="global-player-days"
+                unit="days"
+                onChange={(value) =>
+                  patch('logging', { playerDays: Number.parseInt(value, 10) || 0 })
+                }
+                value={draft.logging.playerDays}
+              />
+            </div>
             <TextField
               label={t('settings.client.records.folderLabel')}
               name="global-log-folder"
@@ -2063,6 +1720,7 @@ export default function GlobalSettings({
               <NumberField
                 label={t('settings.client.records.maxBytesLabel')}
                 name="global-log-bytes"
+                unit="bytes"
                 onChange={(value) =>
                   patch('logging', { maxBytes: Number.parseInt(value, 10) || 0 })
                 }

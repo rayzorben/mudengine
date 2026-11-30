@@ -5596,7 +5596,7 @@ settings:
       consoleFontHint: A monospace fallback and the built-in CP437 font are always added.
       consoleFontLabel: Console Font
       consoleFontPlaceholder: LucidaProgrammer Nerd Font Mono
-      consoleDarkThemeLabel: Dark Theme For The Console
+      consoleDarkThemeLabel: Console Dark Theme
       consolePaletteDark: '{paletteLabel} (dark)'
       consolePaletteFollow: Follow the theme
       consolePaletteHint: The sixteen colors the game's color codes use. Follow the theme and the
@@ -5607,7 +5607,7 @@ settings:
       consoleKeepDarkHint: A light theme has to turn the game's black background white, so colored
         text looks inverted. This keeps the console dark while everything around it stays light. A
         dark theme ignores it.
-      consoleKeepDarkLabel: Keep The Console Dark
+      consoleKeepDarkLabel: Keep Console Dark
       consoleKeepDarkOutranked: Ignored while Console Colors names a palette, because that setting
         decides the console by itself. Set it back to "Follow the theme" to use this again.
       cursorBar: Bar
@@ -5623,22 +5623,22 @@ settings:
       densityComfortable: Comfortable
       densityCompact: Compact
       densityLabel: Density
-      fontSizeLabel: Size, px
+      fontSizeLabel: Size
       gameDockLabel: Game View Console
       gameDockHint: Where the game view's console sits when you open it with Enter.
-      gameOpacityLabel: Console Opacity, %
+      gameOpacityLabel: Console Opacity
       gameOpacityHint: How much of the map shows through the game view's console, {floor} to 100.
       combatZoomLabel: Combat Zoom
       combatZoomHint: How much bigger the game view's arena grows in a fight. Off keeps it the same size.
       combatZoomOff: 'Off'
       combatZoomBigger: '{percent}% bigger'
-      roomArtOpacityLabel: Room Picture Opacity, %
+      roomArtOpacityLabel: Room Picture Opacity
       roomArtOpacityHint: How much of the room's picture shows in the game view's arena, from 0 (hidden) to 100.
-      gameTutorial: Show The Game View Tutorial On Startup
-      scrollbackLabel: Scrollback, Lines
+      gameTutorial: Game View Tutorial
+      scrollbackLabel: Scrollback
       showHud: Show Cards Beside Console
-      showLogo: Show The MudEngine Logo
-      partyRecap: Show A Damage Recap After A Party Fight
+      showLogo: Show the Logo
+      partyRecap: Party Fight Recap
       tabPlacementLabel: Character Tabs
       tabsLeft: Down the left
       tabsRight: Down the right
@@ -5657,9 +5657,14 @@ settings:
         font.
       uiFontLabel: Interface Font
       uiFontPlaceholder: the same font as the console
-      vitalCautionPercent: '{vitalName} Caution, %'
-      vitalCriticalPercent: Critical, %
+      vitalCaution: '{vitalName} Caution'
+      vitalCritical: '{vitalName} Critical'
       vitalsLegend: Vital Bar Thresholds
+      vitalsColorsNote: The colors of the numbers in the console are under Rewrites › Vital Colors.
+      colorsLegend: Colors
+      layoutLegend: Layout
+      gameLegend: Game View
+      fontsLegend: Fonts
       vitalsNote: Percentages of maximum, not points, so one number works at every level. A maximum
         that is not known yet shows as unknown, not critical.
       vitalHealth: Health
@@ -5670,10 +5675,10 @@ settings:
       captureLabel: Record Raw Transcript
       conversationDaysHint: Anything older is deleted when the client starts. The default is one
         year and the minimum is one day. To keep nothing, turn off the switch above.
-      conversationDaysLabel: Keep Conversations, Days
+      conversationDaysLabel: Conversations
       conversationsHint: The Talk card picks up where it left off instead of starting empty. Only
         chat channels are kept, so the file never holds a password.
-      conversationsLabel: Persist Conversations
+      conversationsLabel: Save Conversations
       enabled: Keep Session Log
       fightsHint: Nothing reads it yet. It exists so that any later question about how a character
         fights has a record to answer from.
@@ -5682,18 +5687,19 @@ settings:
       folderPlaceholder: beside the options file
       keepDaysHint: Session logs and raw transcripts older than this are deleted when the client
         starts and once a day after. 0 keeps them all.
-      keepDaysLabel: Keep Logs, Days
+      keepDaysLabel: Keep Logs
       # Todo 80: MegaMUD's DelPlayers.
-      playerDaysLabel: Forget Players After, Days
+      playerDaysLabel: Forget Players
       playerDaysHint:
         A player nobody has seen in this many days is dropped from the Players card when
         the client starts. 0 keeps every player.
-      maxBytesLabel: New Log After, Bytes
+      maxBytesLabel: New Log After
       note: What the client saves. Each of these is a file next to the options file. The recordings
         hold everything the game sent and every command sent back, including a password on a
         hand-typed login.
     tabs:
       appearance: Appearance
+      portraits: Portraits and Sharing
       keys: Macros
       records: Records
       extensions: Extensions
@@ -5854,6 +5860,7 @@ settings:
     tries: tries
     lines: lines
     bytes: bytes
+    pixels: px
     items: items
     percentLonger: '% longer'
     timesExpected: × expected
@@ -5941,7 +5948,7 @@ settings:
       enabledHint: The character panel asks the art server to draw your character from its look and
         the gear it wears, once and again when either changes. It applies to every character; no
         realm or character keeps its own copy.
-      rooms: Send Unknown Room Descriptions for Artwork
+      rooms: Draw Unknown Rooms
       roomsHint: For a room the client ships no picture of, the client sends the art server the
         map and room numbers, the room's name and its description as the game printed it, and
         keeps the picture that comes back for the game view's arena. Nothing about you is sent.
@@ -5960,8 +5967,6 @@ settings:
     saved: Settings saved.
     startingValuesNote: Starting values. A new realm or character copies these when you create it
       and keeps its own copy afterwards, so changing them here only affects new ones.
-    tabs:
-      realm: Realm
   health:
     belowHealthLabel: Below HP %
     belowManaLabel: Below Mana %
@@ -6969,6 +6974,8 @@ settings:
     bandsNote: On every line the client draws, a health or mana number is colored by its share of
       maximum; the first band whose minimum it reaches wins. With no bands, the line keeps its own
       color. With an unknown maximum, no color.
+    bandsBarsNote: The bars' caution and critical levels are under MudEngine › Appearance › Vital
+      Bar Thresholds.
     bandsHp: Health Colors
     bandsMana: Mana Colors
     bandFromLabel: From

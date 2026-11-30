@@ -29,6 +29,7 @@ export const UNIT_WORD = {
   tries: () => t('settings.units.tries'),
   lines: () => t('settings.units.lines'),
   bytes: () => t('settings.units.bytes'),
+  pixels: () => t('settings.units.pixels'),
   items: () => t('settings.units.items')
 } as const satisfies Record<string, () => string>;
 

@@ -39,6 +39,7 @@ export default function VitalColorsFieldset({
     <fieldset className="settings-menus" data-fieldset="rewrites-colors">
       <legend>{t('settings.rewrites.bandsLegend')}</legend>
       <p className="settings-note">{t('settings.rewrites.bandsNote')}</p>
+      <p className="settings-note">{t('settings.rewrites.bandsBarsNote')}</p>
       <Bands
         bands={bands.hp}
         idPrefix={`${idPrefix}-hp`}
