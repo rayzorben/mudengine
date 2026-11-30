@@ -11,6 +11,7 @@
 import { t } from '../app/i18n';
 import { tuning } from '../app/tuning';
 import type { AutoCombat } from '../automation/AutoCombat';
+import type { AutoSearch } from '../automation/AutoSearch';
 import {
   taken,
   type CommandQueue,
@@ -28,6 +29,7 @@ export interface ClaimsParts {
   >;
   readonly queue: Pick<CommandQueue, 'offer'>;
   readonly combat: Pick<AutoCombat, 'noteMovePending'>;
+  readonly search: Pick<AutoSearch, 'movesSettled'>;
   readonly vocabulary: Pick<Vocabulary, 'locateWord'>;
 }
 
@@ -47,6 +49,7 @@ export class Claims {
   private readonly tracker: ClaimsParts['tracker'];
   private readonly queue: ClaimsParts['queue'];
   private readonly combat: ClaimsParts['combat'];
+  private readonly search: ClaimsParts['search'];
   private readonly vocabulary: ClaimsParts['vocabulary'];
 
   constructor(
@@ -56,6 +59,7 @@ export class Claims {
     this.tracker = parts.tracker;
     this.queue = parts.queue;
     this.combat = parts.combat;
+    this.search = parts.search;
     this.vocabulary = parts.vocabulary;
   }
 
@@ -122,6 +126,7 @@ export class Claims {
    * rule.
    */
   settle(): void {
+    const movesOwed = this.tracker.pendingMoves > 0;
     /*
      * **What the server still owes this client is a fact about the wire, so it
      * is read off every line rather than off the ones that moved the HUD.**
@@ -213,6 +218,8 @@ export class Claims {
       );
     }
     this.combat.noteMovePending(this.tracker.pendingMoves > 0);
+    // A write-off changes nothing on the character, so no status line follows to start the search.
+    if (movesOwed && this.tracker.pendingMoves === 0) this.search.movesSettled();
   }
 
   /** The lapse the notice quotes, in whole seconds. Read, never captured. */

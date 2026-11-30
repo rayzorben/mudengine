@@ -1789,9 +1789,19 @@ export const RULES: Rule[] = [
    * see `Expectations.shiftPeekRefused`. Its own type rather than a fourth
    * `direction-failed` shape because `Walker` acts on that one as its step
    * being refused, and a player's look during a walk is not. The direction is
-   * the server's own word and is kept as printed.
+   * the server's own word, kept as printed; up and down carry none.
+   *
+   * Up and down have no `to the`: `LookCommand` prints `Exit.GetLookExitName`,
+   * which is `downwards` and `upwards` for those two (Exits.cs:567).
+   * `downwards` is on the wire (themajorbbs, rayzormajor 2026-11-28, three
+   * `l d`); `upwards` rests on the server's source alone. Unread, the three
+   * looks put every room after them two to four claims behind for a minute,
+   * and auto-search waited the whole time for typed moves it had already seen.
    */
-  { type: 'peek-failed', pattern: /^There are no exits to the (?<direction>[a-z]+)!/ },
+  {
+    type: 'peek-failed',
+    pattern: /^There are no exits (?:to the (?<direction>[a-z]+)|(?:down|up)wards)!/
+  },
   /*
    * `The door is closed in that direction!` — the same refusal at a shut door:
    * `Door.TryLookThroughExit` (Door.cs:98), where a move prints `The door is

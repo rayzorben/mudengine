@@ -62,7 +62,13 @@ function rig(initial: LocateWord, enabled = true) {
   );
   queues.push(queue);
   claims = new Claims(
-    { tracker, queue, combat: { noteMovePending: vi.fn() }, vocabulary },
+    {
+      tracker,
+      queue,
+      combat: { noteMovePending: vi.fn() },
+      search: { movesSettled: vi.fn() },
+      vocabulary
+    },
     { notice }
   );
   const locating = new Locating({ tracker, claims }, { notice });

@@ -37,6 +37,7 @@ function rig(options: { enabled?: boolean; connected?: boolean; unavailable?: bo
       },
       queue,
       combat: { noteMovePending: () => undefined },
+      search: { movesSettled: () => undefined },
       vocabulary
     },
     { notice: () => undefined }
@@ -131,5 +132,56 @@ describe('Claims.askWhereIAm', () => {
     const offline = rig({ connected: false });
     expect(offline.claims.askWhereIAm()).toEqual({ refused: 'offline' });
     expect(offline.sent).toEqual([]);
+  });
+});
+
+describe('Claims.settle', () => {
+  afterEach(() => {
+    for (const queue of queues.splice(0)) queue.dispose();
+  });
+
+  it('asks the search again when a write-off clears the last move (rayzormajor, 2026-11-28)', () => {
+    const tracker = {
+      takeSettledByLocate: () => [],
+      staleProbe: () => null,
+      expireStaleClaims: () => [] as { command: string; moved: boolean }[],
+      pendingMoves: 2,
+      locateRefused: () => []
+    };
+    const queue = new CommandQueue(DEFAULT_CONFIG.automation, {
+      send: () => undefined,
+      connected: () => true
+    });
+    queues.push(queue);
+    const movesSettled = vi.fn();
+    const claims = new Claims(
+      {
+        tracker,
+        queue,
+        combat: { noteMovePending: () => undefined },
+        search: { movesSettled },
+        vocabulary: { locateWord: null }
+      },
+      { notice: () => undefined }
+    );
+
+    // Moves still owed: nothing to ask yet.
+    claims.settle();
+    expect(movesSettled).not.toHaveBeenCalled();
+
+    tracker.expireStaleClaims = () => {
+      tracker.pendingMoves = 0;
+      return [
+        { command: 'e', moved: true },
+        { command: 's', moved: true }
+      ];
+    };
+    claims.settle();
+    expect(movesSettled).toHaveBeenCalledTimes(1);
+
+    // Nothing owed and nothing written off: the block path's settle asks nothing.
+    tracker.expireStaleClaims = () => [];
+    claims.settle();
+    expect(movesSettled).toHaveBeenCalledTimes(1);
   });
 });

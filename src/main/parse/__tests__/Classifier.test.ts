@@ -643,6 +643,9 @@ describe('conversation, movement, items', () => {
     expect(expectType('There are no exits to the south!', 'peek-failed')['direction']).toBe(
       'south'
     );
+    // `l d` and `l u` have no `to the` (themajorbbs wire 2026-11-28; Exits.cs:567).
+    expectType('There are no exits downwards!', 'peek-failed');
+    expectType('There are no exits upwards!', 'peek-failed');
     expect(expectType('You hear movement to the north.', 'heard-movement')['direction']).toBe(
       'north'
     );

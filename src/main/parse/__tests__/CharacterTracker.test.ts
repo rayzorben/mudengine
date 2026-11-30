@@ -1678,6 +1678,26 @@ describe.runIf(realm !== null && realm.size > 0)('keeping track while walking', 
       expect(tracker.pendingMoves).toBe(0);
     }
   );
+
+  it('a look down the server refuses does not hold up the move behind it', () => {
+    /*
+     * `2026-11-28_18-07-17_rayzormajor`, 18:32:49: `l d` on the Docks got
+     * `There are no exits downwards!`, unread, and the `d` after it had its
+     * room taken as the look's.
+     */
+    const tracker = play([
+      'Docks',
+      'Obvious exits: south, east, open trapdoor below',
+      { send: 'l d' },
+      'There are no exits downwards!',
+      { send: 'd' },
+      'Rickety Hanging Walkway',
+      'Obvious exits: west, closed trap door above'
+    ]);
+    expect(tracker.current.room.name).toBe('Rickety Hanging Walkway');
+    expect(tracker.current.peeked).toBeNull();
+    expect(tracker.pendingMoves).toBe(0);
+  });
 });
 
 /*

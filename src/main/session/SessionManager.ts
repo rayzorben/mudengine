@@ -1482,7 +1482,7 @@ export class SessionManager {
     this.moves = this.travel;
     this.carryOver = new CarryOver(this.loops, this.travel, this.remotes, () => this.belongings);
     const asks = { tracker: this.tracker, queue: this.queue, vocabulary: this.vocabulary };
-    this.claims = new Claims({ ...asks, combat: this.combat }, { notice });
+    this.claims = new Claims({ ...asks, combat: this.combat, search: this.search }, { notice });
     this.locating = new Locating({ tracker: this.tracker, claims: this.claims }, sink);
     const floors = { recovery: this.recovery, health: () => this.automationConfig.health };
     this.placing = new PlacingStep({ ...asks, ...floors, claims: this.claims }, notice);

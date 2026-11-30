@@ -224,6 +224,17 @@ export class AutoSearch implements SessionModule {
   }
 
   /**
+   * The claim clock wrote off the moves a search was waiting behind. Nothing
+   * about the character changes when it does, so no status line follows and
+   * `onCharacter` is not asked: rayzormajor stood unsearched in Small Alleyway
+   * from the write-off at 18:33:56 until the player pressed Enter at 18:34:30
+   * (2026-11-28).
+   */
+  movesSettled(): void {
+    this.onCharacter(this.events.stateNow());
+  }
+
+  /**
    * A walk is about to step out of this room: the search goes first, in the
    * step's band, so the server runs it here and before the walk's `sn` (todo
    * 120). Same intent and key as the status line's, so the two are one search.
@@ -253,6 +264,8 @@ export class AutoSearch implements SessionModule {
     if (!this.enabled || !this.config.enabled) return null;
     // Unmeasured rather than settled, like `AutoLoot`: waiting costs the wait.
     if (state.vitals.resting || state.vitals.meditating) return null;
+    // On the ground the server refuses every command; `movesSettled` asks outside that stand-down.
+    if (state.mortallyWounded) return null;
     /*
      * **One reading of *fighting*, used here and at the send.** This asked
      * `state.inCombat`, which is the server's flag alone; `fightIsRunning` is

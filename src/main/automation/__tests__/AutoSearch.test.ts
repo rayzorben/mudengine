@@ -448,6 +448,31 @@ describe('moves typed ahead', () => {
     expect(sent).toEqual(['search']);
   });
 
+  it('searches the room on screen once the moves it waited behind are written off', () => {
+    // rayzormajor 2026-11-28: Small Alleyway printed while `e` and `s` were still owed.
+    const search = queueSearch();
+    moves = 2;
+    at(search, street(1));
+    expect(sent).toEqual([]);
+    moves = 0;
+    search.movesSettled();
+    expect(sent).toEqual(['search']);
+  });
+
+  it('does not search on the ground once the moves are written off', () => {
+    const search = queueSearch();
+    moves = 2;
+    at(search, street(1));
+    moves = 0;
+    now = state({ number: 2151, arrival: 1 }, { mortallyWounded: true });
+    search.movesSettled();
+    expect(sent).toEqual([]);
+    // Positive control: back on its feet, the same room is searched.
+    now = street(1);
+    search.movesSettled();
+    expect(sent).toEqual(['search']);
+  });
+
   it('drops a search when the character has already arrived somewhere else', () => {
     const search = queueSearch();
     queue.noteTyping(true);
