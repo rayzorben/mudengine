@@ -213,6 +213,34 @@ describe('learning the way in', () => {
     expect(record.held.rows.find((row) => row.when === MAIL.trim())?.missed).toBe(0);
   });
 
+  it('keeps an answer whose prompt came up again on a later login, however long it is missing', () => {
+    connect();
+    line('unknown', MAIL);
+    typed('N');
+    wayInByHand();
+    expect(record.held.rows.find((row) => row.when === MAIL.trim())?.seenAgain).toBe(false);
+
+    connect();
+    line('unknown', MAIL);
+    wayInByHand();
+    // The positive control: the learned answer went out, and the row is marked.
+    expect(sent.filter((command) => command === 'N')).toHaveLength(1);
+    expect(record.held.rows.find((row) => row.when === MAIL.trim())?.seenAgain).toBe(true);
+    const kept = t('automation.login.learn.kept', { promptText: MAIL.trim(), answer: '"N"' });
+    expect(notices.filter((notice) => notice === kept)).toHaveLength(1);
+
+    for (let round = 1; round <= 5; round += 1) {
+      connect();
+      wayInByHand();
+    }
+    expect(record.held.rows.find((row) => row.when === MAIL.trim())?.missed).toBe(5);
+    expect(notices.filter((notice) => notice === kept)).toHaveLength(1);
+    expect(record.held.rows.map((row) => row.when)).toContain(MAIL.trim());
+    expect(notices).not.toContain(
+      t('automation.login.learn.forgot', { promptText: MAIL.trim(), answer: '"N"', count: 3 })
+    );
+  });
+
   it('counts nothing for a connection that never reached the realm menu', () => {
     connect();
     line('unknown', MAIL);
@@ -316,7 +344,10 @@ describe('learning the way in', () => {
   });
 
   it('keeps nothing and answers nothing learned with learning off', () => {
-    record.held = { rows: [{ when: TOP.trim(), send: 'G', missed: 0, learned: '' }], retired: [] };
+    record.held = {
+      rows: [{ when: TOP.trim(), send: 'G', missed: 0, seenAgain: false, learned: '' }],
+      retired: []
+    };
     connect({ ...account, learn: false });
     line('unknown', TOP);
     typed('T');

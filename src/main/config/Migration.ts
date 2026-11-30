@@ -354,6 +354,7 @@ function migrateAll(options: MigrationOptions): void {
   autoQuestOnByDefault(home, note, options.template);
   theRoomCostLimitWent(home, note);
   theDesignsTookTheGameWords(home, note);
+  theShippedLoginWasCorrected(home, note, options.worlds);
 }
 
 /**
@@ -1009,6 +1010,46 @@ function theRoomCostLimitWent(home: Home, note: (message: string) => void): void
       hunting.delete('maxDamageShare');
       if (hunting.items.length === 0) document.deleteIn(HUNTING_BLOCK);
       note(t('notices.migration.roomCostLimitWent', { file }));
+      return true;
+    });
+  }
+}
+
+/**
+ * A shipped realm's login was corrected from the wire (2026-11-30): the three
+ * Omniverse realms shipped with MajorBBS's rows, whose User-ID row never
+ * matches there and whose `G` both Omniverse menus refuse, and yang sat at the
+ * MAIN menu. Shipped realm files are copied once and never overwritten, so a
+ * copy whose `login:` is still MajorBBS's, row for row, takes the shipped
+ * realm's own. A list the player changed is theirs and is left alone.
+ */
+function theShippedLoginWasCorrected(
+  home: Home,
+  note: (message: string) => void,
+  where: MigrationOptions['worlds']
+): void {
+  if (where === undefined) return;
+  const shipped = path.join(where.resourcesDir, 'servers');
+  // A realm the client does not ship (the player's own) has no file here; any other failure is a broken build.
+  const loginOf = (id: string): unknown => {
+    const file = path.join(shipped, id, SERVER_FILE);
+    if (!fs.existsSync(file)) return undefined;
+    const document = parseDocument(fs.readFileSync(file, 'utf8'));
+    if (document.errors.length > 0) throw new Error(`shipped realm ${file} does not parse`);
+    return valueAt(document.toJS(), ['login']);
+  };
+  const majorbbs = JSON.stringify(loginOf('majorbbs'));
+  // A resources directory without the realms (a test's) has nothing to compare with.
+  if (majorbbs === undefined) return;
+  for (const id of directories(home.serversDir)) {
+    const corrected = loginOf(id);
+    if (!Array.isArray(corrected) || JSON.stringify(corrected) === majorbbs) continue;
+    const file = home.server(id).file;
+    edit(file, (document) => {
+      const steps = document.get('login', true);
+      if (!isSeq(steps) || JSON.stringify(steps.toJSON()) !== majorbbs) return false;
+      document.set('login', document.createNode(corrected));
+      note(t('notices.migration.shippedLoginCorrected', { file }));
       return true;
     });
   }

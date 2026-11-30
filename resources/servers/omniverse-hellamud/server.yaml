@@ -1,4 +1,8 @@
-# OmniverseBBS - HellaMUD: HellaMUD v2.01. See `majorbbs/server.yaml` for the login list.
+# OmniverseBBS - HellaMUD: HellaMUD v2.01. See `omniverse-stock/server.yaml` for the login list.
+#
+# The BBS's way in is the one in `omniverse-stock/server.yaml`, with `H` for
+# HellaMUD at both menus. HellaMUD's own menu has not been captured, so the
+# MajorMUD row stands until a login shows it.
 
 name: 'OmniverseBBS - HellaMUD'
 host: omniversebbs.com
@@ -6,18 +10,16 @@ port: 3237
 encoding: cp437
 
 login:
-  - when: 'Please enter your User-ID'
+  - when: 'Otherwise type "new"'
     send: '{user}'
   - when: 'Enter your password:'
     send: '{password}'
-  - when: Make your selection
-    send: G
-  - when: (SHOWCASE)
-    send: '3'
+  - when: 'Please make your selection:'
+    send: H
+  - when: 'Make your selection (N,T,D,O,H,M,L,B'
+    send: H
   - when: '[MAJORMUD]'
     send: E
-  - when: Do you want to see it now
-    send: N
   - when: '(N)onstop, (Q)uit, or (C)ontinue?'
     send: Q
     repeat: true

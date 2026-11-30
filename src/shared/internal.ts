@@ -231,7 +231,7 @@ const TUNING_DEFAULTS = {
   },
   /** The learned login — `automation/LoginLearner.ts`. */
   login: {
-    /** Complete logins in a row a learned answer's prompt may be missing from before it is forgotten. */
+    /** Complete logins in a row a learned answer's prompt may be missing from before it is forgotten, unless it came up again after the login that taught it. */
     forgetAfterMisses: 3
   },
   /** Reading the stream — `src/main/parse/`. */

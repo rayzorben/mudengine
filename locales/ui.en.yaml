@@ -895,6 +895,8 @@ notices:
     sharedSpotWorthWent: The "Shared Spot Worth %" setting was removed from {file}. Exp is split
       with everyone hitting a monster when it dies, so a lair with another player in it is rated on
       what it pays.
+    shippedLoginCorrected: The login in {file} was replaced with this BBS's own prompts. The one
+      it shipped with was another BBS's and could not get past this one's menus.
     roomCostLimitWent: The "Skip Rooms Costing Over %" setting was removed from {file}. The
       Hunting Grounds card now rates every spot with the simulator, which leaves out a spot that
       kills too often.
@@ -8596,6 +8598,8 @@ automation:
       enter: Enter
       forgot: 'Forgot the login answer {answer} for "{promptText}": that prompt has not come up on
         the last {count} logins.'
+      kept: 'Keeping the login answer {answer} for "{promptText}" for good: that prompt came up
+        again on a later login, so it is part of the way in even when it is missing for a while.'
       learned: 'Learned for the next login: at "{promptText}", send {answer}.'
       newAccount: A new account is being made. Its questions (name, password, birth date and the
         rest) are asked once, so their answers are not learned.

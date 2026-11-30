@@ -1,4 +1,8 @@
-# OmniverseBBS - OmniMUD: OmniMUD v1.01. See `majorbbs/server.yaml` for the login list.
+# OmniverseBBS - OmniMUD: OmniMUD v1.01. See `omniverse-stock/server.yaml` for the login list.
+#
+# The BBS's way in is the one in `omniverse-stock/server.yaml`, with `O` for
+# OmniMUD at both menus. The realm's own menu is `[OMNIMUD]:` (yang,
+# 2026-11-05, answered `e` by hand).
 
 name: 'OmniverseBBS - OmniMUD'
 host: omniversebbs.com
@@ -6,18 +10,16 @@ port: 3237
 encoding: cp437
 
 login:
-  - when: 'Please enter your User-ID'
+  - when: 'Otherwise type "new"'
     send: '{user}'
   - when: 'Enter your password:'
     send: '{password}'
-  - when: Make your selection
-    send: G
-  - when: (SHOWCASE)
-    send: '3'
-  - when: '[MAJORMUD]'
+  - when: 'Please make your selection:'
+    send: O
+  - when: 'Make your selection (N,T,D,O,H,M,L,B'
+    send: O
+  - when: '[OMNIMUD]'
     send: E
-  - when: Do you want to see it now
-    send: N
   - when: '(N)onstop, (Q)uit, or (C)ontinue?'
     send: Q
     repeat: true

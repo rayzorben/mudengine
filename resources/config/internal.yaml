@@ -246,7 +246,8 @@ tuning:
   # is kept per character and answered from the next connection. An answer
   # whose prompt has not appeared on this many complete logins in a row is
   # forgotten, which is how a one-off (a mail notice, a new account's
-  # questions) leaves the list.
+  # questions) leaves the list. One whose prompt came up again on a later
+  # login is kept, since some menus show only now and then.
   login:
     forgetAfterMisses: 3
 
