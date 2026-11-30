@@ -621,18 +621,18 @@ export default function SettingsScreen({
   );
 
   /**
-   * Jump to the servers list from wherever the dialog currently is.
-   *
-   * Lands on the first server rather than an empty list: the same "open on
-   * something" rule the character tab follows, and for the same reason -- a
-   * pane with nothing selected holds no focusable field, which is a dead end
-   * for a dialog that is supposed to hand the caret straight to a field. With
-   * none at all it lands on the add-a-server form instead, which does.
+   * Open the realms page on `name` (Manage realms passes the character's own),
+   * else on the first realm, since an empty pane holds no focusable field;
+   * with no realms at all, on the add-a-realm form.
    */
-  const goToServers = useCallback(() => {
-    setTab('servers');
-    chooseServer(servers[0]?.name ?? NEW_SERVER);
-  }, [servers, chooseServer]);
+  const goToServers = useCallback(
+    (name: string | null) => {
+      setTab('servers');
+      const own = servers.find((entry) => entry.name === name);
+      chooseServer((own ?? servers[0])?.name ?? NEW_SERVER);
+    },
+    [servers, chooseServer]
+  );
 
   /**
    * Open MudEngine or Global, both of which draw the options file.
@@ -960,7 +960,7 @@ export default function SettingsScreen({
                * other showed "Choose a realm, or add one." over a list of one,
                * which is a dead screen with no focusable field in it.
                */
-              onClick={goToServers}
+              onClick={() => goToServers(null)}
               onMouseDown={keepFocus}
               onPointerDown={stopDrag}
               type="button"
@@ -1092,7 +1092,7 @@ export default function SettingsScreen({
                   form={form}
                   inheritedLoops={inheritedLoops}
                   sheet={sheet}
-                  onManageRealms={goToServers}
+                  onManageRealms={() => goToServers(form.serverName)}
                   onStartLoop={(name) => selected !== null && startLoop(selected, name)}
                   onSubmit={(event) => void submitCharacter(event)}
                   onToggleLoop={toggleLoop}
