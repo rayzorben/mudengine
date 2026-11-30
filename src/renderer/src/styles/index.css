@@ -11843,14 +11843,16 @@ input.switch:focus-visible {
   opacity: 0.5;
 }
 
-/* The column headings: quiet, and each one over the control it names. They
-   sit on their last line, so a two-line one shares a baseline with the rest. */
+/* The column headings, the alerts' and the supplies': quiet, and each one
+   over the control it names. They sit on their last line, so a two-line one
+   shares a baseline with the rest. */
 .settings-alerts .alert-heading .alert-line {
   align-items: end;
   padding-bottom: 2px;
 }
 
-.settings-alerts .alert-heading span {
+.settings-alerts .alert-heading span,
+.settings-supplies .supply-heading span {
   color: var(--text-lo-quiet);
   font-size: 0.78em;
   letter-spacing: 0.04em;
@@ -11909,6 +11911,47 @@ input.switch:focus-visible {
   grid-template-columns: minmax(0, 1fr) auto auto;
   align-items: center;
   gap: 6px;
+}
+
+/*
+ * The supplies list (ui_cleanup 09, F1): one grid for every row, bought or
+ * picked up, under one heading. The item takes what the line has, at least a
+ * long item name; a count is four digits and the field's own padding and
+ * border (9px and 1px a side), as an alert's figure is; the shop column is as
+ * wide as its longest word, which never wraps.
+ */
+.settings-supplies {
+  display: grid;
+  grid-template-columns:
+    minmax(26ch, 1fr) calc(4ch + 20px) calc(4ch + 20px)
+    auto auto auto;
+  gap: 6px;
+  overflow-x: auto;
+}
+
+.settings-supplies > li {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
+  align-items: center;
+}
+
+.settings-supplies > li > input {
+  width: 100%;
+}
+
+.settings-supplies .supply-buy {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.settings-supplies .supply-shop {
+  white-space: nowrap;
+}
+
+.settings-supplies .supply-heading {
+  align-items: end;
 }
 
 .settings-mob-rules .spell-picker {

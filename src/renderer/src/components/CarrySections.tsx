@@ -40,7 +40,8 @@ function outgrownRows(): ReadonlyArray<ChoiceRow<keyof Omit<OutgrownChoices, 'ke
       name: 'outgrown-sell-detour',
       setting: 'automation.outgrown.sellDetour',
       label: t('settings.movement.outgrownSellDetour'),
-      hint: t('settings.movement.outgrownSellDetourHint')
+      hint: t('settings.movement.outgrownSellDetourHint'),
+      unit: 'steps'
     }
   ];
 }
@@ -109,13 +110,43 @@ export default function CarrySections({
     <>
       <fieldset className="settings-menus" data-fieldset="loot-auto">
         <legend>{t('settings.movement.lootLegend')}</legend>
-        <CheckField
-          checked={loot.coins}
-          label={t('settings.movement.lootCoins')}
-          name={id('loot-coins')}
-          setting="automation.loot.coins"
-          onChange={(value) => setLoot({ coins: value })}
-        />
+        {/* The switch and the three limits on picking up cash fill one row. */}
+        <div className="settings-inline">
+          <CheckField
+            checked={loot.coins}
+            hint={t('settings.movement.lootCoinsHint')}
+            label={t('settings.movement.lootCoins')}
+            name={id('loot-coins')}
+            setting="automation.loot.coins"
+            onChange={(value) => setLoot({ coins: value })}
+          />
+          <SelectField
+            hint={t('settings.movement.lootStopAtGradeHint')}
+            label={t('settings.movement.lootStopAtGradeLabel')}
+            name={id('loot-stop-grade')}
+            setting="automation.loot.stopAtGrade"
+            onChange={(value) => setLoot({ stopAtGrade: value as EncumbranceGate })}
+            options={GRADE_OPTIONS()}
+            value={loot.stopAtGrade}
+          />
+          <TextField
+            hint={t('settings.movement.lootConvertWithHint')}
+            label={t('settings.movement.lootConvertWithLabel')}
+            name={id('loot-convert')}
+            setting="automation.loot.convertWith"
+            onChange={(value) => setLoot({ convertWith: value })}
+            value={loot.convertWith}
+          />
+          <SelectField
+            hint={t('settings.movement.lootConvertAtHint')}
+            label={t('settings.movement.lootConvertAtLabel')}
+            name={id('loot-convert-at')}
+            setting="automation.loot.convertAt"
+            onChange={(value) => setLoot({ convertAt: value as EncumbranceGate })}
+            options={GRADE_OPTIONS()}
+            value={loot.convertAt}
+          />
+        </div>
         {/*
           Which coins, as a row of chips rather than five checkboxes: the
           question is "which of these five", and five boxes down a column
@@ -204,33 +235,6 @@ export default function CarrySections({
             </div>
           )}
         </FormField>
-        <SelectField
-          hint={t('settings.movement.lootStopAtGradeHint')}
-          label={t('settings.movement.lootStopAtGradeLabel')}
-          name={id('loot-stop-grade')}
-          setting="automation.loot.stopAtGrade"
-          onChange={(value) => setLoot({ stopAtGrade: value as EncumbranceGate })}
-          options={GRADE_OPTIONS()}
-          value={loot.stopAtGrade}
-        />
-        <div className="settings-inline">
-          <TextField
-            hint={t('settings.movement.lootConvertWithHint')}
-            label={t('settings.movement.lootConvertWithLabel')}
-            name={id('loot-convert')}
-            setting="automation.loot.convertWith"
-            onChange={(value) => setLoot({ convertWith: value })}
-            value={loot.convertWith}
-          />
-          <SelectField
-            label={t('settings.movement.lootConvertAtLabel')}
-            name={id('loot-convert-at')}
-            setting="automation.loot.convertAt"
-            onChange={(value) => setLoot({ convertAt: value as EncumbranceGate })}
-            options={GRADE_OPTIONS()}
-            value={loot.convertAt}
-          />
-        </div>
         <TextField
           hint={t('settings.movement.lootItemsHint')}
           label={t('settings.movement.lootItemsLabel')}
@@ -270,14 +274,25 @@ export default function CarrySections({
 
       <fieldset className="settings-menus" data-fieldset="loot-drop">
         <legend>{t('settings.movement.dropLegend')}</legend>
-        <CheckField
-          checked={drop.enabled}
-          hint={t('settings.movement.dropEnabledHint')}
-          label={t('settings.movement.dropEnabledLabel')}
-          name={id('drop-enabled')}
-          setting="automation.drop.enabled"
-          onChange={(value) => setDrop({ enabled: value })}
-        />
+        {/* The two things that drop, the names, then the two limits on dropping. */}
+        <div className="settings-inline">
+          <CheckField
+            checked={drop.enabled}
+            hint={t('settings.movement.dropEnabledHint')}
+            label={t('settings.movement.dropEnabledLabel')}
+            name={id('drop-enabled')}
+            setting="automation.drop.enabled"
+            onChange={(value) => setDrop({ enabled: value })}
+          />
+          <CheckField
+            checked={drop.worthless}
+            hint={t('settings.movement.dropWorthlessHint')}
+            label={t('settings.movement.dropWorthlessLabel')}
+            name={id('drop-worthless')}
+            setting="automation.drop.worthless"
+            onChange={(value) => setDrop({ worthless: value })}
+          />
+        </div>
         <TextField
           hint={t('settings.movement.dropItemsHint')}
           label={t('settings.movement.dropItemsLabel')}
@@ -288,76 +303,76 @@ export default function CarrySections({
           value={joinNames(drop.items)}
           wide
         />
-        <CheckField
-          checked={drop.whenEncumbered}
-          hint={t('settings.movement.dropWhenEncumberedHint')}
-          label={t('settings.movement.dropWhenEncumberedLabel')}
-          name={id('drop-encumbered')}
-          setting="automation.drop.whenEncumbered"
-          onChange={(value) => setDrop({ whenEncumbered: value })}
-        />
-        <CheckField
-          checked={drop.worthless}
-          hint={t('settings.movement.dropWorthlessHint')}
-          label={t('settings.movement.dropWorthlessLabel')}
-          name={id('drop-worthless')}
-          setting="automation.drop.worthless"
-          onChange={(value) => setDrop({ worthless: value })}
-        />
-        <CheckField
-          checked={drop.keepQuestItems}
-          hint={t('settings.movement.dropKeepQuestItemsHint')}
-          label={t('settings.movement.dropKeepQuestItemsLabel')}
-          name={id('drop-keep-quest')}
-          setting="automation.drop.keepQuestItems"
-          onChange={(value) => setDrop({ keepQuestItems: value })}
-        />
+        <div className="settings-inline">
+          <CheckField
+            checked={drop.whenEncumbered}
+            hint={t('settings.movement.dropWhenEncumberedHint')}
+            label={t('settings.movement.dropWhenEncumberedLabel')}
+            name={id('drop-encumbered')}
+            setting="automation.drop.whenEncumbered"
+            onChange={(value) => setDrop({ whenEncumbered: value })}
+          />
+          <CheckField
+            checked={drop.keepQuestItems}
+            hint={t('settings.movement.dropKeepQuestItemsHint')}
+            label={t('settings.movement.dropKeepQuestItemsLabel')}
+            name={id('drop-keep-quest')}
+            setting="automation.drop.keepQuestItems"
+            onChange={(value) => setDrop({ keepQuestItems: value })}
+          />
+        </div>
       </fieldset>
 
       {/* Outgrown gear, beside the junk: both are what the pack puts down (todo 12). */}
       <fieldset className="settings-menus" data-fieldset="loot-outgrown">
         <legend>{t('settings.movement.outgrownLegend')}</legend>
-        <CheckField
-          checked={outgrown.enabled}
-          hint={t('settings.movement.outgrownEnabledHint')}
-          label={t('settings.movement.outgrownEnabledLabel')}
-          name={id('outgrown-enabled')}
-          setting="automation.outgrown.enabled"
-          onChange={(value) => setOutgrown({ enabled: value })}
-        />
-        <TextField
-          hint={t('settings.movement.outgrownRoomHint')}
-          label={t('settings.movement.outgrownRoomLabel')}
-          name={id('outgrown-room')}
-          setting="automation.outgrown.ganghouseRoom"
-          onChange={(value) => setOutgrown({ ganghouseRoom: value })}
-          placeholder={t('settings.movement.outgrownRoomPlaceholder')}
-          value={outgrown.ganghouseRoom}
-          wide
-        />
-        <CheckField
-          checked={outgrown.keepRare}
-          hint={t('settings.movement.outgrownKeepRareHint')}
-          label={t('settings.movement.outgrownKeepRareLabel')}
-          name={id('outgrown-keep-rare')}
-          setting="automation.outgrown.keepRare"
-          onChange={(value) => setOutgrown({ keepRare: value })}
-        />
-        <ChoiceFields
-          namePrefix={idPrefix}
-          onChange={setOutgrown}
-          read={outgrownChoices}
-          rows={outgrownRows()}
-          values={outgrown}
-        />
+        <div className="settings-inline">
+          <CheckField
+            checked={outgrown.enabled}
+            hint={t('settings.movement.outgrownEnabledHint')}
+            label={t('settings.movement.outgrownEnabledLabel')}
+            name={id('outgrown-enabled')}
+            setting="automation.outgrown.enabled"
+            onChange={(value) => setOutgrown({ enabled: value })}
+          />
+          <CheckField
+            checked={outgrown.keepRare}
+            hint={t('settings.movement.outgrownKeepRareHint')}
+            label={t('settings.movement.outgrownKeepRareLabel')}
+            name={id('outgrown-keep-rare')}
+            setting="automation.outgrown.keepRare"
+            onChange={(value) => setOutgrown({ keepRare: value })}
+          />
+        </div>
+        {/* A room name fits two tracks, and the three figures follow it. */}
+        <div className="settings-inline">
+          <TextField
+            hint={t('settings.movement.outgrownRoomHint')}
+            label={t('settings.movement.outgrownRoomLabel')}
+            name={id('outgrown-room')}
+            setting="automation.outgrown.ganghouseRoom"
+            onChange={(value) => setOutgrown({ ganghouseRoom: value })}
+            placeholder={t('settings.movement.outgrownRoomPlaceholder')}
+            value={outgrown.ganghouseRoom}
+            wide="pair"
+          />
+          <ChoiceFields
+            bare
+            namePrefix={idPrefix}
+            onChange={setOutgrown}
+            read={outgrownChoices}
+            rows={outgrownRows()}
+            values={outgrown}
+          />
+        </div>
       </fieldset>
 
       <fieldset className="settings-menus" data-fieldset="loot-bank">
         <legend>{t('settings.movement.bankLegend')}</legend>
         {/*
-          The switch and the two figures it spends are one row: a threshold
-          and a float mean nothing without the switch that acts on them, and
-          a check alone on a band wastes a row saying so.
+          The switch, the two figures it spends and the bank it uses are one
+          row: they mean nothing without the switch that acts on them, and a
+          check alone on a band wastes a row saying so.
         */}
         <div className="settings-inline">
           <CheckField
@@ -397,18 +412,16 @@ export default function CarrySections({
             }
             value={String(banking.keepCopper)}
           />
-        </div>
-        {/*
-          Which vault, when the realm places more than one (todo 00). A
-          balance is per counter and the realm states each separately, so a
-          character that deposits at whichever bank it walks past ends up with
-          four figures nobody can add up.
+          {/*
+            Which vault, when the realm places more than one (todo 00). A
+            balance is per counter and the realm states each separately, so a
+            character that deposits at whichever bank it walks past ends up
+            with four figures nobody can add up.
 
-          Only where a realm has answered: the Global page is every realm at
-          once, and a row id means nothing across two of them.
-        */}
-        {banks !== null && banks.length > 0 && (
-          <>
+            Only where a realm has answered: the Global page is every realm at
+            once, and a row id means nothing across two of them.
+          */}
+          {banks !== null && banks.length > 0 && (
             <SelectField
               hint={t('settings.movement.bankWhichHint')}
               label={t('settings.movement.bankWhichLabel')}
@@ -429,17 +442,20 @@ export default function CarrySections({
               ]}
               value={String(banking.bank)}
             />
-            {/*
-              A stated counter this realm does not place banks nowhere and
-              says so, rather than quietly banking at the nearest one — which
-              would be the client choosing the vault the setting exists to let
-              the player choose.
-            */}
-            {banking.bank > 0 && !banks.some((entry) => entry.shop === banking.bank) && (
-              <p className="settings-warn">{t('settings.movement.bankWhichStale')}</p>
-            )}
-          </>
-        )}
+          )}
+        </div>
+        {/*
+          A stated counter this realm does not place banks nowhere and says
+          so, rather than quietly banking at the nearest one, which would be
+          the client choosing the vault the setting exists to let the player
+          choose.
+        */}
+        {banks !== null &&
+          banks.length > 0 &&
+          banking.bank > 0 &&
+          !banks.some((entry) => entry.shop === banking.bank) && (
+            <p className="settings-warn">{t('settings.movement.bankWhichStale')}</p>
+          )}
       </fieldset>
 
       <SupplyRows

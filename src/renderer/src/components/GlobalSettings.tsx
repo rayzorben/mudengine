@@ -20,6 +20,7 @@ import DoorsFieldset, { doorChangeOf } from './DoorsFieldset';
 import RoutingFieldset from './RoutingFieldset';
 import SearchFieldset from './SearchFieldset';
 import CorpseFieldset from './CorpseFieldset';
+import RecoverFields from './RecoverFields';
 import StatlineSections from './StatlineSections';
 import LoopFields from './LoopFields';
 import MobRuleList from './MobRuleList';
@@ -1776,42 +1777,24 @@ export default function GlobalSettings({
           <SettingsSection {...sectionOf('loot')}>
             <CarrySections blocks={draft.automation} idPrefix="global-" onChange={automation} />
             <CorpseFieldset>
-              <CheckField
-                checked={draft.automation.movement.recoverGear}
-                hint={t('settings.movement.recoverGearHint')}
-                label={t('settings.movement.recoverGear')}
-                name="global-recover-gear"
-                setting="automation.movement.recoverGear"
-                onChange={(value) =>
-                  automation({ movement: { ...draft.automation.movement, recoverGear: value } })
-                }
-              />
-              <CheckField
-                checked={draft.automation.movement.reequipOnRecover}
-                hint={t('settings.movement.reequipOnRecoverHint')}
-                label={t('settings.movement.reequipOnRecover')}
-                name="global-reequip-on-recover"
-                setting="automation.movement.reequipOnRecover"
-                onChange={(value) =>
-                  automation({
-                    movement: { ...draft.automation.movement, reequipOnRecover: value }
-                  })
-                }
-              />
-              <NumberField
-                hint={t('settings.movement.gearLockHoursHint')}
-                label={t('settings.movement.gearLockHoursLabel')}
-                name="global-gear-lock-hours"
-                setting="automation.movement.gearLockHours"
-                onChange={(value) =>
+              <RecoverFields
+                namePrefix="global-"
+                onChange={({ recoverGear, reequipOnRecover, gearLockHours }) =>
                   automation({
                     movement: {
                       ...draft.automation.movement,
-                      gearLockHours: Number.parseInt(value, 10) || 0
+                      ...(recoverGear !== undefined && { recoverGear }),
+                      ...(reequipOnRecover !== undefined && { reequipOnRecover }),
+                      ...(gearLockHours !== undefined && {
+                        gearLockHours: Number.parseInt(gearLockHours, 10) || 0
+                      })
                     }
                   })
                 }
-                value={String(draft.automation.movement.gearLockHours)}
+                value={{
+                  ...draft.automation.movement,
+                  gearLockHours: String(draft.automation.movement.gearLockHours)
+                }}
               />
             </CorpseFieldset>
           </SettingsSection>

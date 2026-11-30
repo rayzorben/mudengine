@@ -5850,6 +5850,7 @@ settings:
     rooms: rooms
     rounds: rounds
     lives: lives
+    tries: tries
     lines: lines
     bytes: bytes
     percentLonger: '% longer'
@@ -6236,23 +6237,19 @@ settings:
       there.
     buyLight: Buy a Light First
     buyLightHint: Before a loop through dark rooms, buys a torch or lantern at the nearest shop if you carry no light.
-    recoverGear: Recover Your Gear After Death
-    recoverGearFloorLabel: Keep at least (lives)
-    recoverGearFloorHint: Stop going back once you are down to this many lives. Lives are limited,
-      and a recovery walks a stripped character back to whatever killed it. 0 never stops.
-    recoverGearTriesLabel: Give up after (tries)
-    recoverGearTriesHint: How many trips in a row can fail to reach your gear before it stops
-      trying. A trip that gets there resets the count. 0 never gives up.
+    recoverGear: Auto-Recover Corpse
+    recoverGearFloorLabel: Keep at Least
+    recoverGearFloorHint: Stops going back once you are down to this many lives, and 0 never stops.
+    recoverGearTriesLabel: Give Up After
+    recoverGearTriesHint: How many trips in a row may fail to reach your gear before it stops trying, and 0 never gives up.
     recoverGearHint: Walks back to the room where the character died, picks up the gear and coins still there, and puts the gear back on.
-    reequipOnRecover: Re-equip After Recover Corpse
+    reequipOnRecover: Re-equip After Recovery
     reequipOnRecoverHint: When recover corpse puts your gear back in your inventory, it presses
       Re-equip Gear for you and says what did not come back.
-    gearLockHoursLabel: Hold Gear After Death (hours)
-    gearLockHoursHint: After a death, gear you wear before recovering the corpse is not saved, so
-      Re-equip Gear puts back what you died in. Each slot frees when its item is back in your
-      inventory. Only fighting and walking a route or loop count. 0 never keeps it.
-    collectKeys: Pick Up a Key the Way Out Needs
-    collectKeysHint: Picks up a key lying in the room when the world data says an exit here needs it and your inventory has none.
+    gearLockHoursLabel: Hold Death Gear
+    gearLockHoursHint: For this many hours after a death, Re-equip Gear puts back what you died in, each slot until its item is back in your inventory.
+    collectKeys: Pick Up Needed Keys
+    collectKeysHint: Picks up a key lying in the room when an exit here needs it and you carry none.
     buyKeys: Buy a Key on the Way
     buyKeysHint: A walk you send takes the shorter way through a door whose key a shop sells, buying the key first.
     buyKeysMaxGold: Most for Keys
@@ -6276,9 +6273,7 @@ settings:
     loopsWarning: These loops name rooms in the built-in world, but this character uses its own
       world data.
     bankWhichLabel: Bank At
-    bankWhichHint: Which bank this character uses. Each bank keeps its own balance, so depositing at
-      whichever bank you pass leaves several balances that cannot be added up. Any bank deposits
-      wherever you are.
+    bankWhichHint: The bank this character deposits at, since each bank keeps its own balance; Any bank uses whichever is nearest.
     bankWhichAny: Any bank
     bankWhichOption: '{name} — {room}'
     bankWhichStale: This realm's world data has no such bank, so nothing is deposited. Pick one from
@@ -6295,13 +6290,17 @@ settings:
     suppliesMinAria: Item {number} minimum
     suppliesMaxAria: Item {number} maximum
     suppliesAdd: Add an item
+    suppliesColumnItem: Item
+    suppliesColumnMin: Min
+    suppliesColumnMax: Max
+    suppliesColumnBuyAt: Buy At
+    suppliesColumnOnce: Once Only
     suppliesCashBuffer: Extra Cash Withdrawn
     suppliesCashBufferHint: "Withdrawn over a purchase's price when you are short and a bank holds it."
-    suppliesDearerSteps: Steps per Doubled Price
-    suppliesDearerStepsHint: For an item with no shop named, how many steps out of the way a shop
-      at half the price is worth. 0 takes the nearest.
+    suppliesDearerSteps: Half-Price Detour
+    suppliesDearerStepsHint: For an item with no shop named, how far out of the way a shop at half the price is worth, and 0 takes the nearest.
     bankThresholdHint: Deposits only once cash on hand is over this, so a trip is not wasted on small change.
-    bankThresholdLabel: Deposit When Cash Exceeds
+    bankThresholdLabel: Deposit Over
     dropEnabledHint: Only what you list below is ever dropped, and never anything worn, wielded or
       lit.
     dropEnabledLabel: Auto-Drop Junk Items
@@ -6309,23 +6308,23 @@ settings:
     dropItemsLabel: Junk Item Names
     dropItemsPlaceholder: rusty sword, torch
     dropLegend: Dropping Junk
-    dropWhenEncumberedHint: Waits until the game's inventory shows your load as anything but None.
-      When off, junk is dropped as soon as it is in your inventory.
+    dropWhenEncumberedHint: Waits to drop junk until your inventory shows your load as anything but None.
     dropWhenEncumberedLabel: Drop Only When Encumbered
     lootCoins: Auto-Get Cash
+    lootCoinsHint: Picks up the coins ticked below after a fight.
     lootCoinKindsHint: Which coins are worth picking up, since each pickup is a command.
     lootCoinKindsLabel: Coins to Collect
     lootDiscardKindsHint: Which coins to drop whenever you carry any; a coin on neither list is kept.
     lootDiscardKindsLabel: Coins to Discard
     lootConvertAtLabel: Convert When
+    lootConvertAtHint: The load at which it uses the Convert Cash With item.
     lootConvertWithHint: "An item you name that turns small coins into large ones, like GreaterMUD's coin bag."
     lootConvertWithLabel: Convert Cash With
     lootGradeHeavy: Heavy
     lootGradeMedium: Medium
     lootGradeNever: Never
-    lootStopAtGradeHint: Stop picking up coins once the game rates your load this heavy. The rating
-      is the game's own word from your inventory.
-    lootStopAtGradeLabel: Stop Collecting At
+    lootStopAtGradeHint: Stops picking up coins once your inventory shows your load this heavy.
+    lootStopAtGradeLabel: Stop Cash Pickup At
     lootMinPriceHint: Also picks up anything the world data values at or above this.
     lootMinPriceLabel: Auto-Get Over Value
     lootMaxEncumbranceHint: Never picks up anything heavier, whatever the list says.
@@ -6335,7 +6334,7 @@ settings:
     dropKeepQuestItemsLabel: Keep Quest Items
     dropKeepQuestItemsHint: Never drops an item a quest you can still do needs.
     outgrownLegend: Auto-Sell (or Stash)
-    outgrownEnabledLabel: Get Rid of Outgrown Gear
+    outgrownEnabledLabel: Auto-Sell Outgrown Gear
     outgrownEnabledHint: Gear no better than what you wear is hidden in the ganghouse when worth enough, else sold at the nearest shop that buys it, else dropped.
     outgrownRoomLabel: Ganghouse Room
     outgrownRoomHint: Where to hide gear worth keeping, named as a loop stop names a room.
@@ -6347,7 +6346,7 @@ settings:
     outgrownSellFrom: Sell From
     outgrownSellFromHint: Outgrown gear worth this much or more is sold at a shop; under it, it is
       dropped.
-    outgrownSellDetour: Sell Detour (steps)
+    outgrownSellDetour: Sell Detour
     outgrownSellDetourHint:
       How far off the way to the bank a cash run goes to sell outgrown gear and
       loot.
@@ -6356,10 +6355,9 @@ settings:
     searchLegend: Searching
     searchTriesHint: How many times it searches each room; each search is a command from the same budget as fighting.
     searchTriesLabel: Searches Per Room
-    lootItemsHint: Matched by the start of the name, the same way the game reads get. This does not
-      check weight, value or selling.
+    lootItemsHint: Matched by the start of the name, the same way the game reads get, whatever the item weighs or is worth.
     lootCollectNote: To pick an item up only to a count, add it to Supplies below with buy off.
-    lootItemsLabel: Auto-Get Items List
+    lootItemsLabel: Auto-Get Items
     lootItemsPlaceholder: gem, scroll
     lootLegend: Auto-Loot
     bashDoors: Auto-Bash Doors

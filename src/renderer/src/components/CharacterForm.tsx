@@ -671,7 +671,7 @@ export default function CharacterForm({
         <SettingsSection {...sectionOf('loot')}>
           <CarrySections banks={banks} blocks={form} idPrefix="" onChange={patch} />
           <CorpseFieldset>
-            <RecoverFields onChange={patch} value={form} />
+            <RecoverFields bounds={form} namePrefix="" onChange={patch} value={form} />
           </CorpseFieldset>
         </SettingsSection>
       )}
