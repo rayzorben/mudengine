@@ -947,6 +947,13 @@ button.quest-banner-dismiss {
   --card-side-inset: 6px;
 }
 
+/* A card with a font of its own declares the face and size again, since text
+   inherits what `body` resolved rather than the tokens the card redefines. */
+.card[data-card-font] {
+  font-family: var(--font-sans);
+  font-size: var(--font-ui);
+}
+
 /*
  * A card rolled up to its heading: the name, the badge, and whatever fits
  * beside them. Asked for in todo 00 -- "only show its header with its name and
@@ -9813,7 +9820,8 @@ button.gear-fold:hover:not(:disabled) {
   width: 100%;
 }
 
-.card-settings-field > select {
+.card-settings-field > select,
+.card-settings-field > input[type='number'] {
   background: var(--ink-raised);
   border: 1px solid var(--ink-line);
   border-radius: var(--r-control);

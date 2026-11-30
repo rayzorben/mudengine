@@ -62,7 +62,7 @@ import type { GlobalDraft, ProfileDraft, ServerDraft } from '../../shared/drafts
 import type { ProfileEditable, SettingsSnapshot, SpellOption } from '../../shared/ipc';
 import type { CureGates } from '../../shared/spellcraft';
 import type { ConnectionTarget } from '../../shared/types';
-import { isRecord, sameJson, valueAt } from '../../shared/values';
+import { isRecord, sameJson, splitNames, valueAt } from '../../shared/values';
 import { statedRoomNames, writtenRoomNames } from '../../shared/roomNicknames';
 import { pairsRecord, statedPairs, type StatedPair } from '../../shared/pairs';
 import { aliasRefusal, aliasRefusalText, aliasWord } from '../../shared/aliases';
@@ -1970,19 +1970,4 @@ function readLoopFiles(
     }
   }
   return found;
-}
-
-/**
- * A comma-separated font stack as the list the schema keeps.
- *
- * One field on the form because a stack is one answer, and four text boxes for
- * one answer is four controls to keep in step. The fallback ladder is appended
- * by `resolveTerminalFonts` regardless, so what is written here is the
- * *preference* and never the whole stack.
- */
-function splitNames(value: string): string[] {
-  return value
-    .split(',')
-    .map((name) => name.trim())
-    .filter((name) => name.length > 0);
 }

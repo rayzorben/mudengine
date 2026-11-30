@@ -68,7 +68,7 @@ import {
   TRAIN_RANGES,
   type EngagePolicy
 } from '@shared/config';
-import { int } from '@shared/values';
+import { int, joinNames, splitNames } from '@shared/values';
 import { RETREAT_STRATEGIES, PVP_ACTIONS, type RetreatStrategy } from '@shared/safety';
 import type { GlobalDraft } from '@shared/drafts';
 import type { SpellOption } from '@shared/ipc';
@@ -299,11 +299,9 @@ const SECTION_LABEL: Record<Section, string> = {
 import {
   barOf,
   fractionOf as fraction,
-  joinNames,
   percentOf as percent,
   RETREAT_OPTIONS,
   shareOf,
-  splitNames,
   wholeOf as whole
 } from '../lib/form';
 

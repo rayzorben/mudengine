@@ -459,6 +459,33 @@ describe('a card with nothing to say', () => {
   });
 });
 
+describe("a card's own font", () => {
+  it('reads the family and the size back', () => {
+    const layout = normalizeLayout({
+      settings: { conversation: { fontFamily: ['Menlo', 'Consolas'], fontSize: 15 } }
+    });
+    expect(layout.settings.conversation).toEqual({
+      fontFamily: ['Menlo', 'Consolas'],
+      fontSize: 15
+    });
+  });
+
+  it('drops a size the options file would not take, and an empty or mistyped family', () => {
+    for (const fontSize of [5, 73, 12.5, '14']) {
+      const layout = normalizeLayout({
+        settings: { conversation: { fontSize } as never }
+      });
+      expect(layout.settings.conversation).toBeUndefined();
+    }
+    for (const fontFamily of [[], [''], 'Menlo', [3]]) {
+      const layout = normalizeLayout({
+        settings: { conversation: { fontFamily } as never }
+      });
+      expect(layout.settings.conversation).toBeUndefined();
+    }
+  });
+});
+
 /*
  * A palette for one card, remembered per client appearance, so switching the
  * client between light and dark brings back what the card wore that way round.

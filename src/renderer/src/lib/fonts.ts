@@ -9,6 +9,22 @@
  */
 
 import { tuning } from './tuning';
+import { resolveUiFonts, toCssFontStack } from '@shared/config';
+
+/**
+ * A chrome font choice as the tokens `tokens.css` composes the type from.
+ * `App` writes `ui.font` this way on the root, and `BentoCard` a card's own
+ * font on the card; a part left unset writes nothing, so it is inherited.
+ */
+export function uiFontTokens(
+  family: readonly string[] | undefined,
+  size: number | undefined
+): Record<string, string> {
+  const tokens: Record<string, string> = {};
+  if (family !== undefined) tokens['--font-ui-family'] = toCssFontStack(resolveUiFonts(family));
+  if (size !== undefined) tokens['--font-ui-base'] = `${size}px`;
+  return tokens;
+}
 
 /**
  * Characters chosen for maximum width divergence in a proportional face.

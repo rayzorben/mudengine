@@ -4935,6 +4935,11 @@ cards:
   settings:
     followsClient: Follow the client's own theme
     followsClientShort: Client
+    font:
+      family: Font
+      followsClient: the client's font
+      followsClientSize: the client's size
+      size: Size, px
     halves:
       dark: Dark
       light: Light

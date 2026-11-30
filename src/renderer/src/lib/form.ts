@@ -122,18 +122,6 @@ export function barOf(
   return { fill, level: vitalLevel(fill, 100, thresholds) };
 }
 
-/** `giant rat, kobold thief` <-> the list the config keeps. */
-export function joinNames(names: readonly string[]): string {
-  return names.join(', ');
-}
-
-export function splitNames(value: string): string[] {
-  return value
-    .split(',')
-    .map((entry) => entry.trim())
-    .filter((entry) => entry.length > 0);
-}
-
 /** A three-way answer as the select spells it: blank leaves it to the scope above. */
 export function penaltiesChoice(value: boolean | null): string {
   return value === null ? '' : value ? 'yes' : 'no';

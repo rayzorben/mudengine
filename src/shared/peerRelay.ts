@@ -213,6 +213,8 @@ export const RELAY_SEND: { readonly [K in keyof typeof Send]: RelayRule } = {
   // The sharer's terminal is the size its own window made it; the realm wraps to that.
   resize: refused,
   lostEnter: forward,
+  // A card's settings are the controlling window's own, and so is its record.
+  cardSettings: local,
   diagnostics: local,
   debugFeed: local
 };

@@ -19,6 +19,7 @@ import CardSettingsPopup from './CardSettings';
 import { floatAlphas } from '../hooks/useCardLayout';
 import type { CardId, CardSettings } from '../lib/cards';
 import { THEMES, type Appearance, type ThemeId } from '@shared/themes';
+import { uiFontTokens } from '../lib/fonts';
 import { readable, useCopyMenu } from '../hooks/useCopyMenu';
 import { CardSizeContext, useMeasuredCardSize } from '../hooks/useCardSize';
 
@@ -661,6 +662,15 @@ export default function BentoCard({
   }
   const crossed = worn !== undefined && THEMES[worn].appearance !== settings?.appearance;
 
+  /*
+   * A font for this card alone, written as the same tokens `App` writes on the
+   * root from `ui.font`. `data-card-font` lets `tokens.css` re-derive the sizes
+   * and the sans stack composed from them, for the reason the palette's
+   * attribute gives above. Data columns stay on `--font-mono`.
+   */
+  const font = uiFontTokens(settings?.value.fontFamily, settings?.value.fontSize);
+  const ownFont = Object.keys(font).length > 0;
+
   return (
     <section
       className={`surface card${className ? ` ${className}` : ''}`}
@@ -669,6 +679,7 @@ export default function BentoCard({
       ref={frame}
       data-card-theme={worn}
       data-card-crossed={crossed ? 'true' : undefined}
+      data-card-font={ownFont ? 'true' : undefined}
       data-dragging={dragging ? 'true' : undefined}
       // The face shown, by id, so a harness reads it without its English.
       data-face={tabs?.[at]?.id}
@@ -686,6 +697,7 @@ export default function BentoCard({
        */
       style={{
         ...palette,
+        ...font,
         ...(translucency
           ? ({
               '--card-alpha': `${Math.round(floatAlphas(translucency.solidity).fill * 100)}%`,

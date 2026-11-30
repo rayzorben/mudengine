@@ -1,6 +1,6 @@
 import { TextField } from './FormField';
 import { t } from '../lib/i18n';
-import { joinNames, splitNames } from '../lib/form';
+import { joinNames, splitNames } from '@shared/values';
 
 export interface KeepOutFieldsetProps {
   /** `automation.movement.keepOutOf`: words for the paths and places a route goes round. */

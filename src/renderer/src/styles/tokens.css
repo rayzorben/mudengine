@@ -315,10 +315,6 @@
     'Liberation Mono', 'Courier New', monospace;
   --font-ui-base: 13px;
 
-  /* Chrome labels. Follows the configured UI font, which may be proportional
-   * if the user asks for that — this is the one surface where it is allowed. */
-  --font-sans: var(--font-ui-family);
-
   /* Data chrome: counters, wire summaries, negotiated option lists. Always
    * fixed-pitch regardless of configuration, because these are columns. */
   --font-mono:
@@ -396,8 +392,6 @@
    * the control height moves the band with it.
    */
   --topbar-h: calc(var(--control-h) + 8px);
-  --font-ui: var(--font-ui-base);
-  --font-micro: calc(var(--font-ui-base) - 2px);
   /*
    * The shorter side of a card's box from which it draws its medium and its
    * large design (`lib/cardSize.ts`, todo 06). Medium from 160px: every
@@ -434,9 +428,30 @@
      `--control-h`, and both blocks target `:root`, so the one declaration
      already resolves against whichever control height is in force. A copy here
      would do nothing except be able to drift from the original. */
+  --tab-rail-w: calc(176px + var(--badge-d) + var(--badge-gap));
+}
+
+/*
+ * The type tokens composed from `--font-ui-family` and `--font-ui-base`, for
+ * the root and, identically, for a card with a font of its own
+ * (`CardSettings.fontFamily`/`fontSize`, written inline by `BentoCard`). A
+ * `var()` in a custom property is substituted where it is declared, so a card
+ * that only inherited these would keep the root's sizes whatever it set.
+ */
+:root,
+:root[data-density='comfortable'],
+.card[data-card-font] {
+  /* Chrome labels. Follows the configured UI font, which may be proportional
+   * if the user asks for that — this is the one surface where it is allowed. */
+  --font-sans: var(--font-ui-family);
+  --font-ui: var(--font-ui-base);
+  --font-micro: calc(var(--font-ui-base) - 2px);
+}
+
+:root[data-density='compact'],
+:root[data-density='compact'] .card[data-card-font] {
   --font-ui: calc(var(--font-ui-base) - 1px);
   --font-micro: calc(var(--font-ui-base) - 3px);
-  --tab-rail-w: calc(176px + var(--badge-d) + var(--badge-gap));
 }
 
 /*

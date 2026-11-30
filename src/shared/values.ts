@@ -125,6 +125,21 @@ export function fraction(value: unknown, fallback: number): number {
   return Math.min(1, Math.max(0, asFraction));
 }
 
+/**
+ * `giant rat, kobold thief` <-> the list the config keeps: one text field for
+ * a list of names, a font stack among them. Blank names are dropped.
+ */
+export function joinNames(names: readonly string[]): string {
+  return names.join(', ');
+}
+
+export function splitNames(value: string): string[] {
+  return value
+    .split(',')
+    .map((entry) => entry.trim())
+    .filter((entry) => entry.length > 0);
+}
+
 /** A clock or calendar figure in two digits: `7` as `07`. */
 export function twoDigits(value: number): string {
   return String(value).padStart(2, '0');
