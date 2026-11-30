@@ -9,6 +9,7 @@
 import { t } from '../app/i18n';
 import { nextTurn } from '../app/nextTurn';
 import { tuning } from '../app/tuning';
+import type { SafetyDecision } from '../../shared/automation';
 import type { CharacterState } from '../../shared/character';
 import {
   countersNow,
@@ -153,11 +154,14 @@ export interface QuestReachParts {
   traveller(state: CharacterState): Traveller;
   /** The health a room command's one-off hit is a share of (`Errands.healthNow`). */
   health(state: CharacterState): number | null;
-  /** Where the reach says the steps it gave up on. */
-  notice(message: string): void;
+  /** Where the steps it gave up on are recorded; never the console (user, 2026-11-30). */
+  decided(decision: SafetyDecision): void;
   /** What decides whether a route reaches a room, as one string (`Errands.reachKey`). */
   reachKey(state: CharacterState): string;
 }
+
+/** The safety trace's word for a step's level left unknown. */
+const ACTION = 'quest level';
 
 /** The last answer, and what it was worked out from. */
 interface KeptReach {
@@ -184,8 +188,28 @@ export class QuestReach {
    * routed every leg afresh (2026-10-29 UTC).
    */
   private kept: KeptReach | null = null;
+  /** The quests last recorded as given up, so the card asking again records them once. */
+  private gaveUp: string | null = null;
 
   constructor(private readonly parts: QuestReachParts) {}
+
+  /** The quests a leg was given up for, recorded when they change; none clears it. */
+  private record(spent: readonly string[]): void {
+    const quests = spent.join(', ');
+    if (quests === (this.gaveUp ?? '')) return;
+    this.gaveUp = quests === '' ? null : quests;
+    if (quests === '') return;
+    this.parts.decided({
+      at: Date.now(),
+      action: ACTION,
+      because: t('automation.quests.reachBecause'),
+      acted: false,
+      refused: t('automation.quests.reachSpent', {
+        quests,
+        seconds: tuning().world.questReachLegMs / 1000
+      })
+    });
+  }
 
   /** `plan` routes the rooms: on the route worker, from the composition root. */
   ask(marks: QuestMarks, plan: PlanReach): Promise<QuestReachAnswer | null> {
@@ -237,15 +261,9 @@ export class QuestReach {
       spent: (leg) =>
         spent.add(quests.find((quest) => quest.id === leg.quest)?.name ?? `${leg.quest}`)
     });
-    if (spent.size > 0) {
-      this.parts.notice(
-        t('automation.quests.reachSpent', {
-          quests: [...spent].join(', '),
-          seconds: tuning().world.questReachLegMs / 1000
-        })
-      );
-    }
     if (answer !== null) {
+      // Only a run that finished: a superseded one holds part of the list, or none.
+      this.record([...spent]);
       // An answer with a leg given up is asked again: the thread may only have been busy.
       if (spent.size === 0) this.kept = { world, tuning: now, key, answer };
       return answer;

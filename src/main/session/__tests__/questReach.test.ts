@@ -7,6 +7,7 @@ import {
   type PlanReach,
   type ReachBase
 } from '../../world/reachLegs';
+import type { SafetyDecision } from '../../../shared/automation';
 import { EMPTY_CHARACTER, type CharacterState } from '../../../shared/character';
 import { DEFAULT_INTERNAL } from '../../../shared/internal';
 import { t } from '../../app/i18n';
@@ -179,7 +180,7 @@ describe('the quest book’s ask', () => {
       state: () => state,
       watched: () => ({}),
       traveller: (now) => ({ level: now.progress.level }),
-      notice: () => undefined,
+      decided: () => undefined,
       reachKey: () => ''
     });
 
@@ -212,7 +213,7 @@ describe('the quest book’s ask', () => {
       state: () => at({ map: 12, number: 2250 }),
       watched: () => ({}),
       traveller: (now) => ({ level: now.progress.level }),
-      notice: () => undefined,
+      decided: () => undefined,
       // Moved by each run, so the second ask routes rather than answering from the first.
       reachKey: () => `${asked.length}`
     });
@@ -245,7 +246,7 @@ describe('the quest book’s ask', () => {
         lairDamage: () => 30,
         hazard: () => 0.2
       }),
-      notice: () => undefined,
+      decided: () => undefined,
       reachKey: () => ''
     });
     expect(await priced.ask({}, plan)).toEqual({});
@@ -255,31 +256,43 @@ describe('the quest book’s ask', () => {
   });
 
   /*
-   * A leg past its time on the thread is given up and said (2026-10-29 UTC: a
-   * minute a leg was a dead link for every character on the process).
+   * A leg past its time on the thread is given up and recorded (2026-10-29 UTC:
+   * a minute a leg was a dead link for every character on the process). The
+   * card asks again on every counter read, so the same quests are recorded once.
    */
-  it('leaves a rank unknown, out loud, where its way took too long to plan', async () => {
-    const said: string[] = [];
+  it('leaves a rank unknown, on record once, where its way took too long to plan', async () => {
+    const recorded: SafetyDecision[] = [];
+    let key = 'busy thread';
     const slow = new QuestReach({
       world: () => realm,
       health: () => null,
       state: () => at({ map: 12, number: 2250 }),
       watched: () => ({}),
       traveller: (now) => ({ level: now.progress.level }),
-      notice: (message) => said.push(message),
-      reachKey: () => ''
+      decided: (decision) => recorded.push(decision),
+      reachKey: () => key
     });
     // Positive control: the same realm answers the portal's level when routed.
     expect(await reach(at({ map: 12, number: 2250 })).ask({}, portal)).toEqual({
       134: { rank: 1, level: 20 }
     });
-    expect(await slow.ask({}, answering('spent').plan)).toEqual({});
-    expect(said).toEqual([
-      t('automation.quests.reachSpent', {
+    const gaveUp = {
+      action: 'quest level',
+      acted: false,
+      refused: t('automation.quests.reachSpent', {
         quests: 'DaoLordQuest',
         seconds: DEFAULT_INTERNAL.tuning.world.questReachLegMs / 1000
       })
-    ]);
+    };
+    expect(await slow.ask({}, answering('spent').plan)).toEqual({});
+    expect(recorded).toMatchObject([gaveUp]);
+    expect(await slow.ask({}, answering('spent').plan)).toEqual({});
+    expect(recorded).toHaveLength(1);
+    // Routed, then given up again: that is a second record.
+    expect(await slow.ask({}, portal)).toEqual({ 134: { rank: 1, level: 20 } });
+    key = 'busy again';
+    expect(await slow.ask({}, answering('spent').plan)).toEqual({});
+    expect(recorded).toMatchObject([gaveUp, gaveUp]);
   });
 
   it('answers again from what it worked out while nothing it reads has changed', async () => {
@@ -291,7 +304,7 @@ describe('the quest book’s ask', () => {
       state: () => at({ map: 12, number: 2250 }),
       watched: () => ({}),
       traveller: (now) => ({ level: now.progress.level }),
-      notice: () => undefined,
+      decided: () => undefined,
       reachKey: () => key
     });
     expect(await kept.ask({}, router.plan)).toEqual({ 134: { rank: 1, level: 20 } });

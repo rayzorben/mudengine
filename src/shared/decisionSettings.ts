@@ -237,17 +237,14 @@ export const DECISION_SETTINGS = {
   bless: [
     'automation.spells.autoBless',
     'automation.spells.blessings',
-    'automation.spells.autoChooseBlessings'
-  ],
-  'bless-expired-notify': ['automation.spells.notifyPartyOnWearOff'],
-  'bless-choose': [
     'automation.spells.autoChooseBlessings',
-    'automation.spells.blessings',
+    // What Auto-Choose Bless Spells weighs: its choice is on the Spells page, not a console line.
     'automation.spells.blessMinGain',
     'automation.spells.blessHealReserve',
     'automation.spells.blessSwapCommandsPerHour',
     'automation.combat.safeOddsAbove'
   ],
+  'bless-expired-notify': ['automation.spells.notifyPartyOnWearOff'],
   'invoke-item': ['automation.spells.invokeItems', 'automation.spells.invokeWith'],
   'mana-floor': ['automation.spells.minMana', 'automation.spells.healMinMana'],
   rules: ['automation.rules'],

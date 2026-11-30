@@ -7859,6 +7859,7 @@ automation:
     refusalUnknownStep: 'No quest holds step {block}.'
     reachSpent: 'The Quests card cannot say what level a step of {quests} needs: the way there
       took over {seconds}s to plan, so it shows as unknown.'
+    reachBecause: the Quests card asked what level each step needs
     refusalPackUnread: Inventory was requested and nothing answered.
     refusalItemGone: Step {nth} needs {item}, which the plan said you had, but you do not.
     refusalNotHandedOver: '{item} should have come from the step at rank {rank}, and you do not have

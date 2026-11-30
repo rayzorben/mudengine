@@ -1565,8 +1565,8 @@ export class SessionManager {
       ...{ tracker: this.tracker, errands: this.errands, world: () => this.world }
     });
     this.questDesk = questDesk({
-      ...{ world: () => this.world, errands: this.errands, runner: this.questRunner },
-      ...{ state: () => this.tracker.current, watched: () => this.questWatch.watched, notice }
+      ...{ world: () => this.world, errands: this.errands, state: () => this.tracker.current },
+      ...{ runner: this.questRunner, watched: () => this.questWatch.watched, ...reports }
     });
     this.extensions = sessionExtensions({
       ...{ tracker: this.tracker, errands: this.errands, hunt: this.hunt, walker: this.walker },

@@ -6,6 +6,7 @@
  */
 import { t } from '../app/i18n';
 import type { QuestRunner } from '../automation/QuestRunner';
+import type { SafetyDecision } from '../../shared/automation';
 import type { CharacterState } from '../../shared/character';
 import type {
   QuestErrand,
@@ -28,7 +29,7 @@ export interface QuestDeskParts {
   runner: Pick<QuestRunner, 'start' | 'stop' | 'progress'>;
   state(): CharacterState;
   watched(): QuestWatched;
-  notice(message: string): void;
+  decided(decision: SafetyDecision): void;
 }
 
 export interface QuestDesk {
@@ -62,7 +63,7 @@ export function questDesk(parts: QuestDeskParts): QuestDesk {
     watched: parts.watched,
     traveller: (state) => parts.errands.travellerNow(state),
     health: (state) => parts.errands.healthNow(state, false),
-    notice: parts.notice,
+    decided: parts.decided,
     reachKey: (state) => parts.errands.reachKey(state)
   });
   return {

@@ -153,7 +153,6 @@ const config: AutomationConfig = {
 function choice(on: AutomationConfig = config, realmSpeed = 1) {
   const tracker = { current: standing(LAIR, 0, 0) };
   const runs = { count: 0 };
-  const notices: string[] = [];
   const decisions: SafetyDecision[] = [];
   const parts: BlessingChoiceParts = {
     tracker,
@@ -197,7 +196,6 @@ function choice(on: AutomationConfig = config, realmSpeed = 1) {
   const made = new BlessingChoice(parts, {
     config: () => on,
     learnedDuration: () => null,
-    notice: (message) => notices.push(message),
     decided: (decision) => decisions.push(decision)
   });
   /** Twelve lines half a minute apart, the pool rising three a line: kai measured. */
@@ -207,25 +205,25 @@ function choice(on: AutomationConfig = config, realmSpeed = 1) {
       made.refresh(tracker.current);
     }
   };
-  return { made, tracker, runs, notices, decisions, measure };
+  return { made, tracker, runs, decisions, measure };
 }
 
 describe('choosing blessings for the fight being hunted', () => {
-  it('refuses on a kai pool nobody has watched rise, and says so once', async () => {
-    const { made, tracker, notices, decisions } = choice();
+  it('refuses on a kai pool nobody has watched rise, and records it once', async () => {
+    const { made, tracker, decisions } = choice();
     made.refresh(tracker.current);
     const refused = t('automation.blessing.refusal', {
       why: t('automation.blessing.whyUnknownMana'),
       kept: t('automation.blessing.keptList')
     });
-    const said = t('automation.blessing.refused', { room: 'Den', refused });
-    await vi.waitFor(() => expect(notices).toContain(said));
+    await vi.waitFor(() =>
+      expect(decisions).toMatchObject([{ action: 'bless', acted: false, refused }])
+    );
     // The Spells page reads the same refusal (todo 41).
     expect(made.view()).toEqual({ room: 'Den', picks: [], passed: [], refused });
     made.refresh({ ...tracker.current, lastStatusAt: 1_000_500 });
-    expect(notices.filter((each) => each === said)).toHaveLength(1);
+    expect(decisions).toHaveLength(1);
     expect(made.chosen()).toBeNull();
-    expect(decisions[0]).toMatchObject({ action: 'bless', acted: false });
     made.dispose();
   });
 

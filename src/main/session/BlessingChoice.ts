@@ -71,7 +71,6 @@ export interface BlessingChoiceSession {
   config(): AutomationConfig;
   /** This character's measured duration of its own cast, in seconds; null unmeasured. */
   learnedDuration(spell: string): number | null;
-  notice: NoticeSink;
   decided(decision: SafetyDecision): void;
 }
 
@@ -396,11 +395,11 @@ export class BlessingChoice
     this.shown = view;
     if (this.said === message) return;
     this.said = message;
-    this.session.notice(message, 'bless-choose');
+    // Recorded and shown on the Spells page, never printed in the console (user, 2026-11-30).
     this.session.decided({
       at: Date.now(),
       action: ACTION,
-      because: t('automation.blessing.because'),
+      because: acted ? message : t('automation.blessing.because'),
       acted,
       ...(view.refused === null ? {} : { refused: view.refused })
     });
@@ -428,7 +427,7 @@ export function blessingsFor(
     /** `Belongings.recallSpellDurations`, read at the point of use: the store arrives with `useRealm`. */
     durations(): Readonly<Record<string, number>>;
   },
-  session: Omit<BlessingChoiceSession, 'learnedDuration'>,
+  session: Omit<BlessingChoiceSession, 'learnedDuration'> & { notice: NoticeSink },
   automation: AutomationConfig
 ): { blessings: Blessings; invoke: AutoInvoke; choice: BlessingChoiceReport } {
   const { queue, charges, durations, rounds, sheet, ...rest } = deps;
