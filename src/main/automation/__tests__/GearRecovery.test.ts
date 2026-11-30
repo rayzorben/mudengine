@@ -37,7 +37,13 @@ function stripped(over: Partial<CharacterState> = {}): CharacterState {
     phase: 'in-game',
     room: { ...base.room, map: 1, number: 100, name: 'Temple, Halls of the Dead' },
     loadout: LOADOUT,
-    lastDeath: { map: 8, number: 915, name: 'Ancient Stronghold, Stable', at: DIED_AT },
+    lastDeath: {
+      map: 8,
+      number: 915,
+      name: 'Ancient Stronghold, Stable',
+      at: DIED_AT,
+      recovered: false
+    },
     inventory: {
       ...base.inventory,
       listedAt: DIED_AT + 5000,
@@ -243,7 +249,9 @@ describe('noticing the strip', () => {
   it('refuses out loud when there is no route back, and when the death was unplaced', () => {
     make(movement(), { routeTo: () => 'no way' }).onCharacter(stripped());
     make().onCharacter(
-      stripped({ lastDeath: { map: null, number: null, name: null, at: DIED_AT } })
+      stripped({
+        lastDeath: { map: null, number: null, name: null, at: DIED_AT, recovered: false }
+      })
     );
     expect(decisions.map((d) => d.acted)).toEqual([false, false]);
     expect(decisions[0]?.refused).toBe(
@@ -413,7 +421,13 @@ describe('the bounds on going back', () => {
     for (let death = 1; death <= 3; death += 1) {
       const state = {
         ...stripped(),
-        lastDeath: { map: 8, number: 915, name: 'Ancient Stronghold, Stable', at: DIED_AT + death }
+        lastDeath: {
+          map: 8,
+          number: 915,
+          name: 'Ancient Stronghold, Stable',
+          at: DIED_AT + death,
+          recovered: false
+        }
       };
       recovery.onCharacter(state);
       recovery.onWalkEnded(false, 'stopped', state);
@@ -432,14 +446,26 @@ describe('the bounds on going back', () => {
     const recovery = withBounds({ recoverGearTries: 2, recoverGearFloor: 0 });
     const first = {
       ...stripped(),
-      lastDeath: { map: 8, number: 915, name: 'Ancient Stronghold, Stable', at: DIED_AT + 1 }
+      lastDeath: {
+        map: 8,
+        number: 915,
+        name: 'Ancient Stronghold, Stable',
+        at: DIED_AT + 1,
+        recovered: false
+      }
     };
     recovery.onCharacter(first);
     recovery.onWalkEnded(false, 'stopped', first);
 
     const second = {
       ...atTheStable(),
-      lastDeath: { map: 8, number: 915, name: 'Ancient Stronghold, Stable', at: DIED_AT + 2 }
+      lastDeath: {
+        map: 8,
+        number: 915,
+        name: 'Ancient Stronghold, Stable',
+        at: DIED_AT + 2,
+        recovered: false
+      }
     };
     recovery.onCharacter(second);
     here = '8/915';
@@ -448,7 +474,13 @@ describe('the bounds on going back', () => {
     // A third is attempted, because the run was broken by the one that worked.
     const third = {
       ...stripped(),
-      lastDeath: { map: 8, number: 915, name: 'Ancient Stronghold, Stable', at: DIED_AT + 3 }
+      lastDeath: {
+        map: 8,
+        number: 915,
+        name: 'Ancient Stronghold, Stable',
+        at: DIED_AT + 3,
+        recovered: false
+      }
     };
     here = '1/100';
     recovery.onCharacter(third);

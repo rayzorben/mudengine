@@ -4798,6 +4798,77 @@ kbd {
   stroke: var(--accent);
 }
 
+/*
+ * The corpse's gravestone (`CorpseMark`) is a picture: a click goes through
+ * it to the room underneath. The two pulse rings grow out
+ * of the ring half a beat apart; reduced motion runs each once to its end,
+ * where it is invisible, and leaves the still ring.
+ */
+.map-corpse {
+  pointer-events: none;
+}
+
+.map-corpse-glow-in {
+  stop-color: var(--mark-corpse);
+  stop-opacity: 0.5;
+}
+
+.map-corpse-glow-out {
+  stop-color: var(--mark-corpse);
+  stop-opacity: 0;
+}
+
+.map-corpse-ring,
+.map-corpse-pulse {
+  fill: none;
+  stroke: var(--mark-corpse);
+}
+
+/* Tinted inside, so the room reads as the corpse's at a glance; its own shape shows through. */
+.map-corpse-ring {
+  fill: color-mix(in srgb, var(--mark-corpse) 22%, transparent);
+}
+
+.map-corpse-pulse {
+  animation: corpse-beacon var(--dur-beacon) ease-out infinite;
+  opacity: 0;
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
+.map-corpse-pulse[data-beat='1'] {
+  animation-delay: calc(var(--dur-beacon) / 2);
+}
+
+@keyframes corpse-beacon {
+  from {
+    opacity: 0.9;
+    transform: scale(1);
+  }
+
+  to {
+    opacity: 0;
+    transform: scale(3);
+  }
+}
+
+.map-corpse-stalk {
+  stroke: var(--mark-corpse);
+}
+
+.map-corpse-head {
+  fill: var(--ink-card);
+  stroke: var(--mark-corpse);
+}
+
+.map-corpse-stone {
+  fill: var(--mark-corpse);
+}
+
+.map-corpse-cut {
+  fill: var(--ink-card);
+}
+
 .map-room:hover > .map-shape {
   fill: var(--accent);
   stroke: var(--accent);

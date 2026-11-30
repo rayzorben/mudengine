@@ -3854,6 +3854,7 @@ cards:
     legendStart: start
     legendStop: stop
     legendTeleport: teleport
+    legendCorpse: your corpse
     legendAgain: passed again
     legendThrough: on the way
     legendTrap: trap

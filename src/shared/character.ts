@@ -1668,8 +1668,18 @@ export interface CharacterState {
    * and destroys the one fact going back for the kit needs. Kept across a
    * socket like the loadout, because a reconnect after a death is the common
    * case; null until a death, and null on a new session.
+   *
+   * `recovered` is set by `You have recovered the corpse of <self>.`, the
+   * line the server prints once the corpse is empty and gone from the room
+   * (`RecoverCommand.cs`). The Map card draws the gravestone until then.
    */
-  lastDeath: { map: number | null; number: number | null; name: string | null; at: number } | null;
+  lastDeath: {
+    map: number | null;
+    number: number | null;
+    name: string | null;
+    at: number;
+    recovered: boolean;
+  } | null;
   /**
    * The room a `look <direction>` described, read as a different room from
    * the one the character stands in (todo 08, 2026-09-12). `RestAway` reads

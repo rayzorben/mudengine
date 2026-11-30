@@ -39,6 +39,7 @@ import {
   type PointerEvent as ReactPointerEvent
 } from 'react';
 
+import { CorpseKey, CorpseMark } from './CorpseMark';
 import Popup from './Popup';
 import { keepFocus } from '../lib/focus';
 import { t } from '../lib/i18n';
@@ -48,6 +49,7 @@ import {
   layoutMap,
   MAP_CELL,
   NO_TRAIL,
+  roomPixelsFor,
   trailOf,
   type LocalMap,
   type MapAway,
@@ -93,7 +95,9 @@ const MARKS = {
   /** A room the builder was clicked on. */
   pick: { over: 1.6, stroke: 0.8 },
   /** A room the builder's way runs through without having been clicked. */
-  through: { over: 1.6, stroke: 0.5 }
+  through: { over: 1.6, stroke: 0.5 },
+  /** The corpse's ring (`CorpseMark`), outside the `you` ring so standing on the corpse shows both. */
+  corpse: { over: 3, stroke: 0.7 }
 } as const;
 
 /**
@@ -358,11 +362,12 @@ export interface MapPlanProps {
    * the corner instead, over whatever the room already is.
    *
    * A dot rather than a bolder room or a flashing one: a bold room says
-   * something about the *room*, and this is a note attached to it; and nothing
-   * on this surface animates, which is a rule the console holds and the chrome
-   * around it keeps.
+   * something about the *room*, and this is a note attached to it. The one
+   * mark that pulses is the corpse's, which is somewhere to go back to.
    */
   finds?: readonly RoomId[];
+  /** The room the character's unrecovered corpse lies in, drawn as `CorpseMark`. */
+  corpse?: RoomId | null;
 }
 
 export interface BuilderMarks {
@@ -388,7 +393,8 @@ function MapPlan({
   onPeekEnd,
   path = NO_ROOMS,
   stops = NO_ROOMS,
-  finds = NO_ROOMS
+  finds = NO_ROOMS,
+  corpse = null
 }: MapPlanProps) {
   /*
    * Laid out once per neighbourhood, not once per render: a pan re-renders
@@ -427,6 +433,12 @@ function MapPlan({
    */
   const shown = viewBoxFor(viewport.view, viewport.box, centre ?? ORIGIN);
   const viewBox = `${shown.x} ${shown.y} ${shown.width} ${shown.height}`;
+  // The gravestone keeps the size it has at the slider's middle when zoomed further out.
+  const { mapRoomPixelsDense, mapRoomPixelsSparse } = tuning();
+  const corpseScale = Math.max(
+    1,
+    roomPixelsFor(0.5, mapRoomPixelsSparse, mapRoomPixelsDense) / viewport.view.perRoom
+  );
 
   return (
     <svg
@@ -448,6 +460,8 @@ function MapPlan({
       viewBox={viewBox}
     >
       <Picture
+        corpse={corpse}
+        corpseScale={corpseScale}
         detail={detail}
         drawing={drawing}
         focus={focus}
@@ -471,6 +485,8 @@ function MapPlan({
  * reconcile two hundred rooms and their corridors.
  */
 export const Picture = memo(function Picture({
+  corpse = null,
+  corpseScale = 1,
   detail = 'full',
   drawing,
   focus,
@@ -484,6 +500,9 @@ export const Picture = memo(function Picture({
   trail,
   you
 }: {
+  /** Drawn at every zoom, over everything, at least `corpseScale` times its size. */
+  corpse?: RoomId | null;
+  corpseScale?: number;
   /** `plain` leaves out every mark but the `you` ring, the route and the builder's rings. */
   detail?: MapDetail;
   drawing: MapDrawing;
@@ -508,6 +527,7 @@ export const Picture = memo(function Picture({
   const dwell = useRef<number | undefined>(undefined);
   useEffect(() => () => window.clearTimeout(dwell.current), []);
   const plain = detail === 'plain';
+  const corpseNode = corpse === null ? undefined : drawing.nodes.find((node) => node.id === corpse);
   return (
     <>
       {/* Corridors first, so a room always sits on top of its own links. */}
@@ -867,6 +887,9 @@ export const Picture = memo(function Picture({
             );
           })
         )}
+      {corpseNode !== undefined && (
+        <CorpseMark ring={MARKS.corpse} scale={corpseScale} x={corpseNode.x} y={corpseNode.y} />
+      )}
     </>
   );
 });
@@ -1072,6 +1095,10 @@ function LegendKeys({ builder }: { builder: boolean }) {
       </span>
       {!builder && (
         <>
+          <span data-kind="corpse">
+            <CorpseKey />
+            {t('cards.map.legendCorpse')}
+          </span>
           <span data-kind="route">
             <svg aria-hidden="true" className="key" viewBox="-6 -6 12 12">
               <g className="map-trail">

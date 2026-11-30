@@ -203,6 +203,11 @@
   /* ----------------------------------------------------------- motion */
   /* The one gold in the chrome: the glyph beside a bank's name in the console. */
   --mark-bank: #e6c34a;
+  /* The corpse's gravestone on the map: EGA light magenta at about two-thirds
+     saturation, the one hue the map does not already spend. */
+  --mark-corpse: #e07ae6;
+  /* One beat of the gravestone's pulse; two rings, half a beat apart. */
+  --dur-beacon: 2.4s;
   --dur-tint: 120ms;
   --dur-control: 180ms;
   --dur-surface: 260ms;
