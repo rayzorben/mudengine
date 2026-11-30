@@ -51,6 +51,7 @@ import FightOddsFields from './FightOddsFields';
 import InvokeFields from './InvokeFields';
 import AttackFields from './AttackFields';
 import AttacksFieldset from './AttacksFieldset';
+import WhenToAttackFieldset from './WhenToAttackFieldset';
 import DrainFields from './DrainFields';
 import HealFields from './HealFields';
 import LoopSection, { type LoopShelf } from './LoopSection';
@@ -80,7 +81,7 @@ import type { CharacterRealm } from '../hooks/useCharacterRealm';
 import { asLocateWord } from '@shared/locate';
 import type { ProfileEditable } from '@shared/ipc';
 import type { Loop, ScopedLoop } from '@shared/loops';
-import { type EngagePolicy, type Server, type VitalsUiConfig } from '@shared/config';
+import { type Server, type VitalsUiConfig } from '@shared/config';
 import { ACTIONABLE_REMOTES } from '@shared/remotes';
 
 /** Starting a new character from one that already works: see `copyOf`. */
@@ -375,59 +376,7 @@ export default function CharacterForm({
 
       {shows('combat') && (
         <SettingsSection {...sectionOf('combat')}>
-          <fieldset className="settings-menus" data-fieldset="combat-attack">
-            <legend>{t('settings.combat.attackLegend')}</legend>
-            <CheckField
-              checked={form.combatRetaliate}
-              hint={t('settings.combat.hitBackHint')}
-              label={t('settings.combat.hitBack')}
-              name="retaliate"
-              setting="automation.combat.retaliate"
-              onChange={(value) => patch({ combatRetaliate: value })}
-            />
-            <CheckField
-              checked={form.combatPoliteAttacks}
-              hint={t('settings.combat.politeAttacksHint')}
-              label={t('settings.combat.politeAttacks')}
-              name="polite-attacks"
-              setting="automation.combat.politeAttacks"
-              onChange={(value) => patch({ combatPoliteAttacks: value })}
-            />
-            {/* What it opens fights with, and the three limits that qualify
-                it, on one row: each number is meaningless without the policy. */}
-            <div className="settings-inline">
-              <SelectField
-                hint={t('settings.combat.engageHint')}
-                label={t('settings.combat.engageLabel')}
-                name="engage"
-                setting="automation.combat.engage"
-                onChange={(value) => patch({ combatEngage: value as EngagePolicy })}
-                options={[
-                  { value: 'none', label: t('settings.combat.engageNone') },
-                  { value: 'hostile', label: t('settings.combat.engageHostile') },
-                  { value: 'likely', label: t('settings.combat.engageLikely') },
-                  { value: 'all', label: t('settings.combat.engageAll') }
-                ]}
-                value={form.combatEngage}
-              />
-              <NumberField
-                hint={t('settings.combat.maxMobsHint')}
-                label={t('settings.combat.maxMobsLabel')}
-                name="max-mobs"
-                setting="automation.combat.maxMobs"
-                onChange={(value) => patch({ combatMaxMobs: value })}
-                value={form.combatMaxMobs}
-              />
-              <NumberField
-                hint={t('settings.combat.minMobsHint')}
-                label={t('settings.combat.minMobsLabel')}
-                name="min-mobs"
-                setting="automation.combat.minMobs"
-                onChange={(value) => patch({ combatMinMobs: value })}
-                value={form.combatMinMobs}
-              />
-            </div>
-          </fieldset>
+          <WhenToAttackFieldset form={form} patch={patch} />
 
           <AttacksFieldset chosen={realm.chosen} form={form} patch={patch} />
 
@@ -441,7 +390,6 @@ export default function CharacterForm({
 
           <fieldset className="settings-menus" data-fieldset="combat-mob-rules">
             <legend>{t('settings.combat.mobRuleLegend')}</legend>
-            {/* In the open: the band skips the weighing (MobRuleList). */}
             <p className="settings-note">{t('settings.combat.mobRuleNote')}</p>
             <MobRuleList
               setting="automation.combat.mobRules"

@@ -1073,6 +1073,7 @@ export default function GlobalSettings({
                   hint={t('settings.combat.refreshHint')}
                   label={t('settings.combat.refreshLabel')}
                   name="global-refresh"
+                  unit="rounds"
                   setting="automation.combat.refreshRounds"
                   onChange={(value) =>
                     automation({

@@ -11667,7 +11667,8 @@ input.switch:focus-visible {
 }
 
 .blessing-detail,
-.settings-mob-rules .mob-rule-detail {
+.settings-mob-rules .mob-rule-detail,
+.settings-mob-rules .mob-rule-chips {
   flex-wrap: wrap;
   font-size: 0.85em;
   color: var(--text-lo-quiet);
@@ -11918,17 +11919,29 @@ input.switch:focus-visible {
   width: auto;
 }
 
-/* How a banded row fights its monster (todo 816): the spell, its casts, no
-   backstab — the blessing row's detail line, laid out as one. The row's own
-   column gap keeps the two lines apart. */
+/* How a banded row fights its monster (todo 816): the spell takes what the
+   line has and its casts and the two waits follow, so the placeholder shows
+   whole and no wait drops to a line of its own (ui_cleanup 04, F2). The
+   three switches are the row's third line. The row's own column gap keeps
+   the lines apart. */
 .settings-mob-rules .mob-rule-detail {
-  display: flex;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto auto;
   align-items: center;
   gap: 6px;
 }
 
-.settings-mob-rules .mob-rule-detail .spell-picker {
-  flex: 1 1 12em;
+/* Under the form's 800px floor the line stacks, as a check takes its row. */
+@media (max-width: 799px) {
+  .settings-mob-rules .mob-rule-detail {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.settings-mob-rules .mob-rule-chips {
+  display: flex;
+  align-items: center;
+  gap: 6px;
 }
 
 /* A text field with the character's own book under it. */

@@ -5698,8 +5698,8 @@ settings:
       records: Records
       extensions: Extensions
   combat:
-    attackLegend: Attack
-    attacksLegend: Attacks
+    attackLegend: When to Attack
+    attacksLegend: How to Attack
     attackVerbHint: Blank uses the attack that hits hardest for this class and race. Type "a" to
       always use the plain one. A command this class cannot use is dropped the first time the game
       says so.
@@ -5723,10 +5723,10 @@ settings:
     mobRuleFriend: 'Friend: never attack, never a threat'
     mobRuleEscape: 'Run: leave while it is here'
     mobRuleHangup: 'Hang Up: disconnect while it is here'
-    mobRuleNotHostile: Not hostile
+    mobRuleNotHostile: Not Hostile
     mobRuleNotHostileHint: It does not attack first, whatever the world data says. The character
       rests next to it, and only attacks it when Attack All Monsters is set.
-    mobRuleStopToKill: Stop to kill
+    mobRuleStopToKill: Stop to Kill
     mobRuleStopToKillHint:
       MegaMUD's Stop to kill if able. It is attacked even with fewer monsters in
       the room than Min Monsters in Room, and even when a player outside the party is fighting it
@@ -5739,7 +5739,7 @@ settings:
       monster replaces one of these.'
     mobRuleInheritedNone: No other monster list applies beneath this one.
     mobRuleInheritedLoading: Reading the monster lists beneath this one…
-    mobRuleInheritedFind: Find in the Other Lists
+    mobRuleInheritedFind: Find a Monster
     mobRuleInheritedFindHint: Part of the name. Override copies the row into the list above to change it.
     mobRuleInheritedMore: '{more} more; type part of a name to narrow them.'
     mobRuleOverride: Override
@@ -5748,23 +5748,23 @@ settings:
     mobRuleListFull: 'This list holds {most} monsters, the most one list keeps; remove one above to
       override another.'
     # Todo 816: how a banded row fights its monster.
-    mobRuleNoBackstab: No backstab
+    mobRuleNoBackstab: No Backstab
     mobRuleSpellAria: 'Spell for monster {number}'
     mobRuleSpellPlaceholder: Attack spell (blank for the usual one)
-    mobRuleTimes: Casts (0 = no limit)
-    mobRuleWaitHealth: Wait for health %
+    mobRuleTimes: Casts
+    mobRuleTimesHint: How many times the spell is cast at this monster before the usual attack takes
+      over, 0 for no limit.
+    mobRuleWaitHealth: Wait for HP %
     mobRuleWaitHealthAria: 'Health % to wait for before attacking monster {number}'
-    mobRuleWaitMana: Wait for mana %
+    mobRuleWaitMana: Wait for Mana %
     mobRuleWaitManaAria: 'Mana % to wait for before attacking monster {number}'
     mobRuleWaitHint: It is not attacked until health and mana are at least this much of maximum,
       and the character rests until they are. Once the fight starts it goes on to the kill, however
       low they fall. 0 does not wait. Auto-combat still hits it back if it attacks first. A
       character with no mana never meets a mana wait.
     mobRuleTimesAria: 'Most casts at monster {number}'
-    mobRuleNote: One row per monster you care about. Never Attack, Friend, Run and Hang Up are never
-      attacked; Run and Hang Up take effect through Auto-Run and Auto-Hangup. The other five set the
-      order monsters are attacked in, and when one of them is in the room, its priority decides and
-      the usual weighing is skipped. Anything not listed counts as Default.
+    mobRuleNote: 'One row per monster: Never Attack, Friend, Run and Hang Up are never attacked, and
+      the rest set the order monsters are attacked in.'
     mobRuleRemoveAria: 'Remove rule {number}'
     mobRuleRemoveTitle: Remove this monster
     mobRuleTreatAria: 'How monster {number} is treated'
@@ -5776,14 +5776,14 @@ settings:
       relies on an area spell. 0 is off.
     maxTargetHealthHint: Will not attack anything with more health than this, according to the world
       data. 0 is off, and monsters missing from the world data are not skipped.
-    maxTargetHealthLabel: Max Target Health
+    maxTargetHealthLabel: Max Monster Health
     engageAll: Attack All Monsters
     engageHint: Goes by what the world data says about a monster, never its name. A monster it calls
       good is only attacked if listed below.
     engageHostile: Hostile / Aggressive Only
-    engageLabel: Attack Target Selection
+    engageLabel: Monsters to Attack
     engageLikely: Suspected Hostiles Only
-    engageNone: Retaliate Only
+    engageNone: None, Only Fight Back
     hitBack: Retaliate When Attacked
     hitBackHint: Attacks whatever is already attacking this character. Never starts a fight.
     politeAttacks: Polite Attacks
@@ -5795,17 +5795,17 @@ settings:
     maxMobsHint: Will not start a fight in a room with more monsters than this. 0 is no limit.
     maxMobsLabel: Max Monsters in Room
     monstersLegend: Monsters
-    attackCostlyLabel: Attack Alignment-Cost Monsters
+    attackCostlyLabel: Attack Despite Alignment Loss
     attackCostlyHint: Attacks a monster the world data says always costs alignment to kill, -10 a
       kill for as long as you play. Off leaves it alone and says so.
     swapWeaponsLabel: Swap Weapon When Immune
     swapWeaponsHint: Wields a weapon from your inventory that can hurt a monster the one in hand
       cannot. Off, that monster is left alone unless an attack spell can open on it.
-    fledLevelsLabel: Levels After Running
+    fledLevelsLabel: Leave Alone Levels
     fledLevelsHint: A monster you ran from that waits to be attacked is left alone until you are
       this many levels past the level you ran at.
-    fledMinutesLabel: Minutes After Running
-    fledMinutesHint: Or until this many minutes have passed since you ran.
+    fledMinutesLabel: Leave Alone Minutes
+    fledMinutesHint: Or until this many minutes have passed since you ran from it.
     oddsLegend: Fight Odds
     safeOddsLabel: Safe Above %
     safeOddsHint: A fight survived more often than this reads as safe (green) on the Combat card,
@@ -5822,7 +5822,7 @@ settings:
     openingFightsWarning: Starting fights on its own can get a character killed; the default only
       fights back.
     refreshHint: Rounds between looks, to notice a monster that died or walked in. 0 never looks.
-    refreshLabel: Room Look Interval (Rounds)
+    refreshLabel: Look Every
     rulesPointerNote: When to cast, bless and loot are set in automation.rules in the options file,
       as rules with comments explaining them. YAML handles that better than this screen.
   crumbs:

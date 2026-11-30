@@ -1,9 +1,9 @@
 /**
  * The Monsters fieldset, one set of fields for the character form and the
- * options page: the health and exp caps, the monsters that cost alignment, the
- * weapon swap for a monster the hand cannot hurt, and how long a monster run
- * from is left alone (todo 118). The caps are read back through `combatCaps`,
- * the rest through `combatChoiceFields`.
+ * options page: the health and exp caps and how long a monster run from is
+ * left alone on one row, then the monsters that cost alignment and the weapon
+ * swap for a monster the hand cannot hurt (todo 118, ui_cleanup 04). The caps
+ * are read back through `combatCaps`, the rest through `combatChoiceFields`.
  */
 import { CheckField } from './FormField';
 import ChoiceFields, { type ChoiceRow } from './ChoiceFields';
@@ -93,13 +93,24 @@ export default function MonsterFields({
   return (
     <fieldset className="settings-menus" data-fieldset="combat-monsters">
       <legend>{t('settings.combat.monstersLegend')}</legend>
-      <ChoiceFields
-        namePrefix={namePrefix}
-        onChange={(next) => onCaps({ ...caps, ...next })}
-        read={combatCaps}
-        rows={capRows()}
-        values={caps}
-      />
+      <div className="settings-inline">
+        <ChoiceFields
+          bare
+          namePrefix={namePrefix}
+          onChange={(next) => onCaps({ ...caps, ...next })}
+          read={combatCaps}
+          rows={capRows()}
+          values={caps}
+        />
+        <ChoiceFields
+          bare
+          namePrefix={namePrefix}
+          onChange={(next) => onChoices({ ...choices, ...next })}
+          read={combatChoiceFields}
+          rows={fledRows()}
+          values={choices}
+        />
+      </div>
       <div className="settings-inline">
         {toggle({
           field: 'attackCostly',
@@ -116,13 +127,6 @@ export default function MonsterFields({
           setting: 'automation.combat.swapWeapons'
         })}
       </div>
-      <ChoiceFields
-        namePrefix={namePrefix}
-        onChange={(next) => onChoices({ ...choices, ...next })}
-        read={combatChoiceFields}
-        rows={fledRows()}
-        values={choices}
-      />
     </fieldset>
   );
 }

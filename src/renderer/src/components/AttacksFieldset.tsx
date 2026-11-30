@@ -1,17 +1,17 @@
 /**
- * The character page's Attacks fieldset: the attack and opener with the words
- * chosen for this character, hiding between fights, and how often the room is
- * looked at mid-fight. Out of `CharacterForm` whole (todo 118).
+ * The character page's How to Attack fieldset: the attack and opener with the
+ * words chosen for this character, and hiding between fights beside the opener
+ * it serves. Out of `CharacterForm` whole (todo 118).
  */
 import type { ChosenWords } from '@shared/attackChoice';
-import { CheckField, NumberField } from './FormField';
+import { CheckField } from './FormField';
 import FightWordFields from './FightWordFields';
 import { t } from '../lib/i18n';
 import type { CharacterFields } from '../lib/characterForm';
 
 type AttacksForm = Pick<
   CharacterFields,
-  'combatAttack' | 'combatOpener' | 'combatHideForOpener' | 'combatRefresh'
+  'combatAttack' | 'combatOpener' | 'combatHideForOpener'
 >;
 
 export interface AttacksFieldsetProps {
@@ -38,23 +38,15 @@ export default function AttacksFieldset({
           opener={form.combatOpener}
           prefix=""
         />
+        <CheckField
+          checked={form.combatHideForOpener}
+          hint={t('settings.combat.hideForOpenerHint')}
+          label={t('settings.combat.hideForOpener')}
+          name="hide-for-opener"
+          setting="automation.combat.hideForOpener"
+          onChange={(value) => patch({ combatHideForOpener: value })}
+        />
       </div>
-      <CheckField
-        checked={form.combatHideForOpener}
-        hint={t('settings.combat.hideForOpenerHint')}
-        label={t('settings.combat.hideForOpener')}
-        name="hide-for-opener"
-        setting="automation.combat.hideForOpener"
-        onChange={(value) => patch({ combatHideForOpener: value })}
-      />
-      <NumberField
-        hint={t('settings.combat.refreshHint')}
-        label={t('settings.combat.refreshLabel')}
-        name="refresh"
-        setting="automation.combat.refreshRounds"
-        onChange={(value) => patch({ combatRefresh: value })}
-        value={form.combatRefresh}
-      />
     </fieldset>
   );
 }

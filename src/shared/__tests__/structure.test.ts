@@ -177,7 +177,7 @@ const CEILINGS: Readonly<Record<string, number>> = {
   // the session's switch (todo 20261102-1830-01).
   // Lowered by Attacked by a Player and the Statline section, shared with the Global page (ui_cleanup 02).
   // Lowered by Name, Color and Theme, out together as one row (`LookFields`, ui_cleanup 03).
-  'src/renderer/src/components/CharacterForm.tsx': 1077
+  'src/renderer/src/components/CharacterForm.tsx': 1025
 };
 
 /**
