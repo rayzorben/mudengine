@@ -55,6 +55,8 @@ export interface RoomIndex {
   /** The passage a room is under (`WorldGraph.spellOver`), for a walk that stops inside one. */
   spellOver(room: RoomId): Corridor | null;
   item(id: number): WorldItem | undefined;
+  /** The items whose use casts this spell: a ward the pack carries (`Traveller.usesWards`). */
+  itemsCasting(spell: number): readonly WorldItem[];
   spellById(id: number): WorldSpell | null;
   byId(id: RoomId): WorldRoom | undefined;
   landingCount(landing: Landing): number;

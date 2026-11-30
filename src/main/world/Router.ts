@@ -47,6 +47,7 @@ import {
   roomId,
   sameLanding,
   walkable,
+  wardsUpCarrying,
   type Direction,
   type Landing,
   type RemoteLever,
@@ -2167,6 +2168,20 @@ export class Router {
     return walls.length > 0 ? { ...other, walls } : other;
   }
 
+  /**
+   * The wards up against a room's spell for this traveller: the stated ones,
+   * and while `Wards` uses them, what the pack casts (`Traveller.usesWards`).
+   */
+  private wardsUp(hazard: SpellHazard, traveller: Traveller): readonly number[] {
+    return wardsUpCarrying(
+      hazard,
+      traveller.keys,
+      traveller.spellsUp,
+      traveller.usesWards,
+      (spell) => this.index.itemsCasting(spell)
+    );
+  }
+
   /** The rooms casting a spell. */
   private castingRooms(spell: number): ReadonlySet<RoomId> {
     return this.roomSpells().get(spell) ?? new Set();
@@ -2275,10 +2290,11 @@ export class Router {
       const held = kits.get(room);
       if (held !== undefined) return held;
       const hazard = this.index.hazardOf(room, traveller, traveller.ward);
+      const up = hazard === null ? [] : this.wardsUp(hazard, traveller);
       const kit =
-        hazard === null || hazardAvoided(hazard, traveller.keys, traveller.spellsUp)
+        hazard === null || hazardAvoided(hazard, traveller.keys, up)
           ? []
-          : hazardStoppers(hazardCarried(hazard, traveller.keys, traveller.spellsUp), 'fails');
+          : hazardStoppers(hazardCarried(hazard, traveller.keys, up), 'fails');
       kits.set(room, kit);
       return kit;
     };
@@ -3824,9 +3840,10 @@ export class Router {
       const spell = this.index.spellById(room.spell);
       const stated = this.index.hazardOf(room, traveller, traveller.ward);
       if (spell === null || stated === null) continue;
-      if (hazardAvoided(stated, traveller.keys, traveller.spellsUp)) continue;
+      const up = this.wardsUp(stated, traveller);
+      if (hazardAvoided(stated, traveller.keys, up)) continue;
       // What is left of it for this pack, and what would take more of it off.
-      const hazard = hazardCarried(stated, traveller.keys, traveller.spellsUp);
+      const hazard = hazardCarried(stated, traveller.keys, up);
       const seen = folded.get(spell.id);
       if (seen !== undefined) {
         seen.rooms += 1;

@@ -298,7 +298,8 @@ export class Errands implements SessionModule {
   readonly words: FightWords;
   private readonly tracker: ErrandsParts['tracker'];
   private readonly combatOn: ErrandsParts['combatOn'];
-  private readonly wardsUsed: ErrandsParts['wardsUsed'];
+  /** Whether `Wards` uses a carried ward before the step in (`ErrandsParts.wardsUsed`). */
+  readonly wardsUsed: ErrandsParts['wardsUsed'];
   private readonly kills: KillExpLore;
   private readonly noEffects: NoEffectReader;
   /** The refill clocks the wire timed, where the world database states none. */
@@ -1236,9 +1237,9 @@ export class Errands implements SessionModule {
     if (stated === null) return null;
     // A ward a carried item casts is up by the step in, where `Wards` uses it
     // first: the waterskin opens desert spell 2's rooms, which teleport.
-    const wards = usesWards
-      ? wardsUpCarrying(stated, carrying, up, (spell) => world.itemsCasting(spell))
-      : up;
+    const wards = wardsUpCarrying(stated, carrying, up, usesWards, (spell) =>
+      world.itemsCasting(spell)
+    );
     // Carrying what stops it is not *unknown*, it is *free*: the room costs a
     // plain step, which is what it is for that character.
     if (hazardAvoided(stated, carrying, wards)) return null;

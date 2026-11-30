@@ -22,7 +22,7 @@ import { BOUGHT_ROW, type SupplyItem } from '../../shared/packConfig';
 import { playerKey } from '../../shared/players';
 import { carriedCount } from '../../shared/supplies';
 import { coinWords, roomAddress, type RoomId } from '../../shared/world';
-import { stopperHeld, type WayStopper } from '../world/navigation/stoppers';
+import { ownStoppers, stopperHeld, type WayStopper } from '../world/navigation/stoppers';
 import type { StopperCounter } from './RoomHazards';
 
 /** What `consider` decided: the walk may go, this has the character, or the walk is refused. */
@@ -196,7 +196,9 @@ export class StopperOutfit {
     if (stopper === undefined) return this.done(job);
     const carrying = packRows(state.inventory);
     const selfLacks = job.self && !stopperHeld(stopper, carrying);
-    const members = state.party.following === null ? partyMembers(state) : [];
+    // A member is asked only for what the spell names: a ward is used by this client alone.
+    const leading = state.party.following === null && stopper.items.length > 0;
+    const members = leading ? partyMembers(state) : [];
     const { asking, answers } = this.parts.stoppers.settle(stopper, members);
     if (asking.length > 0) {
       const said = this.phase.kind === 'asking' ? this.phase.said : null;
@@ -221,11 +223,14 @@ export class StopperOutfit {
       );
     }
     const lacking = members.filter((who) => answers.get(who)?.kind === 'lacks');
+    // One copy for everybody where a member lacks one; this character's own ward otherwise.
+    const wanted = lacking.length > 0 ? stopper.items : ownStoppers(stopper);
+    const items = wanted.map((item) => item.name).join(', ');
     if (this.phase.kind === 'confirming' && (selfLacks || lacking.length > 0)) {
       return this.refuse(
         t('automation.stoppers.refusalStillLacks', {
           who: [...(selfLacks ? [t('automation.stoppers.self')] : []), ...lacking].join(', '),
-          items: stopper.items.map((item) => item.name).join(', '),
+          items,
           spell: stopper.name
         })
       );
@@ -234,14 +239,9 @@ export class StopperOutfit {
       this.phase = { kind: 'idle' };
       return this.decide({ ...job, way: job.way.slice(1) }, state);
     }
-    const counter = this.parts.counterFor(stopper.items.map((item) => item.id));
+    const counter = this.parts.counterFor(wanted.map((item) => item.id));
     if (counter === null) {
-      return this.refuse(
-        t('automation.stoppers.refusalNoCounter', {
-          items: stopper.items.map((item) => item.name).join(', '),
-          spell: stopper.name
-        })
-      );
+      return this.refuse(t('automation.stoppers.refusalNoCounter', { items, spell: stopper.name }));
     }
     const quoted = this.parts.priceAt(counter.item.name, counter.room);
     if (quoted === null) {

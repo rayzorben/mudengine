@@ -1585,15 +1585,18 @@ export function wardsCarried(
 }
 
 /**
- * The spells up against a room's spell for a traveller whose carried wards
- * `Wards` uses (`Traveller.usesWards`): the stated ones and `wardsCarried`.
+ * The spells up against a room's spell: the stated ones, and while `Wards`
+ * uses them (`Traveller.usesWards`), `wardsCarried`. The one reading for
+ * the walk, the lap, the router's hazard list and the room stood in.
  */
 export function wardsUpCarrying(
   hazard: SpellHazard,
   carrying: readonly number[] | undefined,
   spellsUp: readonly number[] | undefined,
+  usesWards: boolean | undefined,
   itemsCasting: (spell: number) => readonly { id: number }[]
 ): readonly number[] {
+  if (usesWards !== true) return spellsUp ?? [];
   const carried = wardsCarried(hazard, carrying, itemsCasting);
   return carried.length === 0 ? (spellsUp ?? []) : [...(spellsUp ?? []), ...carried];
 }

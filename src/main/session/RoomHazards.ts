@@ -29,7 +29,13 @@ import {
   type FightSigns
 } from '../../shared/character';
 import { hurtsEachTick } from '../../shared/spellcraft';
-import { roomAddress, roomId, type RoomId } from '../../shared/world';
+import {
+  roomAddress,
+  roomId,
+  wardsUpCarrying,
+  type RoomId,
+  type SpellHazard
+} from '../../shared/world';
 import type { Errands } from './Errands';
 import type { SessionModule } from '../automation/Module';
 import { RoomDamageSeen } from './RoomDamageSeen';
@@ -46,12 +52,27 @@ export interface StopperCounter {
 
 export interface RoomHazardsParts {
   world:
-    | Pick<WorldGraph, 'byId' | 'hazardOf' | 'spellById' | 'spellNamed' | 'item' | 'stockingPlaces'>
+    | Pick<
+        WorldGraph,
+        | 'byId'
+        | 'hazardOf'
+        | 'itemsCasting'
+        | 'spellById'
+        | 'spellNamed'
+        | 'item'
+        | 'stockingPlaces'
+      >
     | undefined;
   tracker: Pick<CharacterTracker, 'current'>;
   errands: Pick<
     Errands,
-    'travellerNow' | 'gateFactsNow' | 'packContents' | 'spellsUp' | 'roomHazard' | 'wardNow'
+    | 'travellerNow'
+    | 'gateFactsNow'
+    | 'packContents'
+    | 'spellsUp'
+    | 'roomHazard'
+    | 'wardNow'
+    | 'wardsUsed'
   >;
   /** A monster's blow the state does not show as a fight yet, for `RoomDamageSeen`. */
   signs: FightSigns;
@@ -104,8 +125,15 @@ export class RoomHazards implements SessionModule {
   stoppersAlong(rooms: Iterable<RoomId>): WayStopper[] {
     return stoppersAlong(rooms, {
       roomSpell: (room) => this.roomSpell(room),
-      itemName: (item) => this.parts.world?.item(item)?.name
+      itemName: (item) => this.parts.world?.item(item)?.name,
+      itemsCasting: (spell) => this.castingWards(spell)
     });
+  }
+
+  /** The items whose use casts a ward, where `Wards` uses one before the step in; else none. */
+  private castingWards(spell: number): readonly { id: number }[] {
+    const { world, errands } = this.parts;
+    return errands.wardsUsed() ? (world?.itemsCasting(spell) ?? []) : [];
   }
 
   /**
@@ -118,9 +146,17 @@ export class RoomHazards implements SessionModule {
   roomHurts(room: RoomId, state: CharacterState = this.parts.tracker.current): string | null {
     const { errands } = this.parts;
     const spell = this.roomSpell(room, state, true);
-    const stated =
-      spell !== null &&
-      hurtsUnstopped(spell.hazard, packRows(state.inventory), errands.spellsUp(state));
+    const pack = packRows(state.inventory);
+    // A ward the pack casts is kept up while standing here (`Wards.onCharacter`).
+    const up = (hazard: SpellHazard): readonly number[] =>
+      wardsUpCarrying(
+        hazard,
+        pack ?? undefined,
+        errands.spellsUp(state),
+        errands.wardsUsed(),
+        (ward) => this.parts.world?.itemsCasting(ward) ?? []
+      );
+    const stated = spell !== null && hurtsUnstopped(spell.hazard, pack, up(spell.hazard));
     if (stated) return spell.name;
     return this.seen.hurts(room) ? t('session.harm.unlisted') : null;
   }

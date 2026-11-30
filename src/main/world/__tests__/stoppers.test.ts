@@ -10,9 +10,16 @@ import type { SpellHazard } from '../../../shared/world';
 
 /* The Silver River's spell on gmud: 15 a tick, stopped by four boats. */
 const RIVER: SpellHazard = { damage: 15, avoidedBy: [690, 691, 1181, 3609] };
+/* The desert's: 13 a tick, stopped by the sunstone wristband or the waterskin's spell 711. */
+const DESERT: SpellHazard = {
+  damage: 13,
+  reach: { damage: [{ fails: [1180], wards: [711] }] }
+};
 const NAMES: Record<number, string> = {
+  283: 'waterskin',
   690: 'log raft',
   691: 'wooden skiff',
+  1180: 'sunstone wristband',
   1181: 'silverbark canoe'
 };
 
@@ -22,8 +29,11 @@ const realm: StopperRealm = {
       ? { id: 753, name: 'river damage', hazard: RIVER }
       : room === 'pool'
         ? { id: 711, name: 'drowning', hazard: { damage: 5 } }
-        : null,
-  itemName: (item) => NAMES[item]
+        : room === 'desert'
+          ? { id: 683, name: 'desert spell', hazard: DESERT }
+          : null,
+  itemName: (item) => NAMES[item],
+  itemsCasting: (spell) => (spell === 711 ? [{ id: 283 }] : [])
 };
 
 describe('what a way wants carried against its rooms’ spells', () => {
@@ -40,6 +50,25 @@ describe('what a way wants carried against its rooms’ spells', () => {
         ]
       }
     ]);
+  });
+
+  /*
+   * Soul bought two waterskins for the saracen fortress and the walk then
+   * refused: nothing sold the sunstone wristband (2026-11-30). The item whose
+   * use casts the ward is a stopper too, and holding it settles the spell.
+   */
+  it('counts the item whose use casts the ward as this character’s own, never a member’s', () => {
+    const [desert] = stoppersAlong(['desert'], realm);
+    expect(desert?.items).toEqual([{ id: 1180, name: 'sunstone wristband' }]);
+    expect(desert?.ownItems).toEqual([{ id: 283, name: 'waterskin' }]);
+    expect(stopperHeld(desert!, [283])).toBe(true);
+    const unwarded = stoppersAlong(['desert'], { ...realm, itemsCasting: () => [] });
+    expect(unwarded[0]).toEqual({
+      spell: 683,
+      name: 'desert spell',
+      items: [{ id: 1180, name: 'sunstone wristband' }]
+    });
+    expect(stopperHeld(unwarded[0]!, [283])).toBe(false);
   });
 
   it('is held by any one of them, and never by an unlisted pack', () => {

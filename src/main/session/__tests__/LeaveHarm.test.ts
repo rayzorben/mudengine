@@ -297,7 +297,7 @@ describe('a room whose damage the world database does not list', () => {
           return current.state;
         }
       },
-      errands: {} as RoomHazardsParts['errands'],
+      errands: { wardsUsed: () => false } as unknown as RoomHazardsParts['errands'],
       signs,
       hangUp: { monsterHit: () => hit.lately }
     });
@@ -578,7 +578,7 @@ describe('a spell up on the character that takes health each tick', () => {
           return current.state;
         }
       },
-      errands: {} as RoomHazardsParts['errands'],
+      errands: { wardsUsed: () => false } as unknown as RoomHazardsParts['errands'],
       signs: NO_FIGHT_SIGNS,
       hangUp: { monsterHit: () => false }
     });
@@ -640,6 +640,7 @@ describe('a room whose spell a worn item negates', () => {
       tracker: { current: state },
       errands: {
         spellsUp: () => [],
+        wardsUsed: () => false,
         wardNow: (now: CharacterState) => wardOf(now.inventory.items, null),
         gateFactsNow: () => ({})
       } as unknown as RoomHazardsParts['errands'],
@@ -714,6 +715,7 @@ describe('a room whose spell is gated on alignment and an empty room', () => {
       tracker: { current: state },
       errands: {
         spellsUp: () => [],
+        wardsUsed: () => false,
         wardNow: () => wardOf([], null),
         gateFactsNow: () => ({ level: 52, alignment })
       } as unknown as RoomHazardsParts['errands'],
@@ -741,5 +743,61 @@ describe('a room whose spell is gated on alignment and an empty room', () => {
     const state = standing([]);
     expect(hazards(state, 'Villain').roomHurts(ALTAR, state)).toBe('church check');
     expect(hazards(state, null).roomHurts(ALTAR, state)).toBe('church check');
+  });
+});
+
+/*
+ * Soul, 2026-11-30: the desert spell states 13 a tick and is stopped by the
+ * waterskin's spell 711. `Wards` keeps it up off a carried skin while
+ * standing there, so with Wards on the room does not hurt.
+ */
+describe('a room whose spell a carried ward stops', () => {
+  const DESERT = '12/1008';
+  const graph = (() => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'mudengine-desert-'));
+    const file = path.join(dir, 'rooms.jsonl.gz');
+    const header = {
+      v: 80,
+      source: 'test',
+      rooms: 1,
+      generatedAt: 'x',
+      items: [{ id: 283, n: 'waterskin', ab: [[43, 711]], type: 5, uses: 3 }],
+      spells: [
+        { id: 683, n: 'desert spell', hz: { d: 13, r: { d: [[null, null, [1180], [711]]] } } },
+        { id: 711, n: 'waterskin', dur: 600 }
+      ]
+    };
+    const room = { m: 12, r: 1008, n: 'Scorching Desert', sp: 683, x: {} };
+    fs.writeFileSync(
+      file,
+      zlib.gzipSync([header, room].map((row) => JSON.stringify(row)).join('\n'))
+    );
+    const loaded = WorldGraph.load(file);
+    fs.rmSync(dir, { recursive: true, force: true });
+    return loaded;
+  })();
+  const state = (rows: number[]): CharacterState =>
+    at(DESERT, 100, { inventory: { ...EMPTY_CHARACTER.inventory, listedAt: 1, rows } });
+  const hazards = (now: CharacterState, wardsUsed: boolean) =>
+    new RoomHazards({
+      world: graph,
+      tracker: { current: now },
+      errands: {
+        spellsUp: () => [],
+        wardsUsed: () => wardsUsed,
+        wardNow: () => wardOf([], null),
+        gateFactsNow: () => ({ level: 31 })
+      } as unknown as RoomHazardsParts['errands'],
+      signs: NO_FIGHT_SIGNS,
+      hangUp: { monsterHit: () => false }
+    });
+
+  it('does not hurt with a skin carried while Wards is on', () => {
+    expect(hazards(state([283]), true).roomHurts(DESERT, state([283]))).toBeNull();
+  });
+
+  it('hurts with Wards off, or with no skin', () => {
+    expect(hazards(state([283]), false).roomHurts(DESERT, state([283]))).toBe('desert spell');
+    expect(hazards(state([]), true).roomHurts(DESERT, state([]))).toBe('desert spell');
   });
 });

@@ -15,6 +15,7 @@ import { orderTour, type AreaPlan } from '../../shared/areaSearch';
 import type { RoomId } from '../../shared/world';
 import type { Errands } from './Errands';
 import type { RoomHazards } from './RoomHazards';
+import { ownStoppers } from '../world/navigation/stoppers';
 
 export interface AreaPlanParts {
   here(): RoomId | null;
@@ -39,7 +40,8 @@ export function planArea(parts: AreaPlanParts, radius: number): AreaPlan | strin
     if (id === origin) continue;
     const stopper = parts.roomHazards.stopperFor(id);
     if (stopper !== null) {
-      hazard.push({ room: id, spell: stopper.name, items: stopper.items.map((item) => item.name) });
+      const items = ownStoppers(stopper).map((item) => item.name);
+      hazard.push({ room: id, spell: stopper.name, items });
       continue;
     }
     const odds = parts.errands.monstersIn(id).map((name) => open.odds.fight(name, id));

@@ -307,3 +307,53 @@ describe('outfitting the party against the river', () => {
     });
   });
 });
+
+/*
+ * Soul, 2026-11-30: two waterskins bought for the saracen fortress, then
+ * "nothing within reach sells sunstone wristband, which stop desert spell".
+ * The skin is this character's own stopper, since its own `Wards` uses it;
+ * a member is still asked only for what the spell names.
+ */
+describe('a spell this character wards off its own pack', () => {
+  const DESERT: WayStopper = {
+    spell: 683,
+    name: 'desert spell',
+    items: [{ id: 1180, name: 'sunstone wristband' }],
+    ownItems: [{ id: 283, name: 'waterskin' }]
+  };
+  const STORE = { ...LAUNCH, shop: 'Village Store', item: { id: 283, name: 'waterskin' } };
+  const alone = (rows: number[]): CharacterState => {
+    const state = leading({ here: [] });
+    return {
+      ...state,
+      inventory: { ...state.inventory, rows },
+      party: { ...state.party, members: [member('Rayzor')] }
+    };
+  };
+  let wanted: number[][];
+  beforeEach(() => {
+    wanted = [];
+    parts.counterFor = (items) => {
+      wanted.push([...items]);
+      return items.includes(283) ? STORE : null;
+    };
+    outfit = new StopperOutfit(parts, () => now);
+  });
+
+  it('walks with a waterskin carried', () => {
+    expect(outfit.consider([DESERT], alone([283]), true, retry)).toEqual({ kind: 'go' });
+  });
+
+  it('buys a waterskin where none is carried, the wristband being sold nowhere', () => {
+    expect(outfit.consider([DESERT], alone([]), true, retry).kind).toBe('held');
+    expect(wanted).toEqual([[1180, 283]]);
+    expect(fetched).toEqual([{ name: 'waterskin', min: 1, max: 1, shop: 'Village Store' }]);
+  });
+
+  it('asks a member for the wristband alone, and refuses where nobody sells one', () => {
+    answers.set('Brakkle', { kind: 'lacks' });
+    const state = { ...leading(), inventory: { ...leading().inventory, rows: [283] } };
+    expect(outfit.consider([DESERT], state, true, retry).kind).toBe('refused');
+    expect(wanted).toEqual([[1180]]);
+  });
+});

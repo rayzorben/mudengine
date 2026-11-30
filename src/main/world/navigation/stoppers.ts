@@ -22,6 +22,12 @@ export interface WayStopper {
   name: string;
   /** The items that stop it, in the realm's order, each named. */
   items: Array<{ id: number; name: string }>;
+  /**
+   * The items whose use casts a ward against it, for this character alone:
+   * its own `Wards` uses one before the step in, and nothing here knows
+   * whether a member's does, so a member is never asked for one. Absent is none.
+   */
+  ownItems?: Array<{ id: number; name: string }>;
 }
 
 /** What the realm says of one room's spell. */
@@ -35,6 +41,11 @@ export interface StopperRealm {
   /** The room's own spell and what it does to this character, or null where it casts nothing read. */
   roomSpell(room: RoomId): RoomSpell | null;
   itemName(item: number): string | undefined;
+  /**
+   * The items whose use casts this spell, where `Wards` uses one before the
+   * step into its room (`Wards.using`); none where it does not.
+   */
+  itemsCasting(spell: number): readonly { id: number }[];
 }
 
 /**
@@ -55,8 +66,8 @@ export function hurtsWithout(hazard: RouteHazard): boolean {
 /**
  * The room spells along these rooms that hurt and an item stops, folded per
  * spell in the order first met, whatever the pack holds: a leader carrying a
- * raft still has a party to ask. Empty `items` means nothing holdable stops
- * it, so such a spell is left out.
+ * raft still has a party to ask. A spell no item stops, named or by a ward
+ * this character uses, is left out.
  */
 export function stoppersAlong(rooms: Iterable<RoomId>, realm: StopperRealm): WayStopper[] {
   const found = new Map<number, WayStopper>();
@@ -64,12 +75,26 @@ export function stoppersAlong(rooms: Iterable<RoomId>, realm: StopperRealm): Way
     const spell = realm.roomSpell(room);
     if (spell === null || found.has(spell.id) || !hurts(spell.hazard)) continue;
     // What takes its damage off: the rest is priced, never refused (`hurts`).
-    const items = hazardStoppers(spell.hazard, 'fails', 'damage').flatMap((id) => {
-      const name = realm.itemName(id);
-      return name === undefined ? [] : [{ id, name }];
+    const named = (ids: readonly number[]): Array<{ id: number; name: string }> =>
+      [...new Set(ids)].flatMap((id) => {
+        const name = realm.itemName(id);
+        return name === undefined ? [] : [{ id, name }];
+      });
+    const items = named(hazardStoppers(spell.hazard, 'fails', 'damage'));
+    // And the items whose use casts a spell it names: the desert's waterskin
+    // beside its sunstone wristband, which nobody sells (Soul, 2026-11-30).
+    const own = named(
+      hazardStoppers(spell.hazard, 'wards', 'damage').flatMap((ward) =>
+        realm.itemsCasting(ward).map((item) => item.id)
+      )
+    ).filter((item) => !items.some((each) => each.id === item.id));
+    if (items.length === 0 && own.length === 0) continue;
+    found.set(spell.id, {
+      spell: spell.id,
+      name: spell.name,
+      items,
+      ...(own.length === 0 ? {} : { ownItems: own })
     });
-    if (items.length === 0) continue;
-    found.set(spell.id, { spell: spell.id, name: spell.name, items });
   }
   return [...found.values()];
 }
@@ -88,10 +113,17 @@ export function hurtsUnstopped(
   return hurts(hazardCarried(hazard, pack, spellsUp)) && !hazardAvoided(hazard, pack, spellsUp);
 }
 
-/** Whether the pack stops this stopper's spell; an unlisted pack does not. */
+/** What stops the spell for this character: the items, then its own wards' (`ownItems`). */
+export function ownStoppers(
+  stopper: Pick<WayStopper, 'items' | 'ownItems'>
+): Array<{ id: number; name: string }> {
+  return [...stopper.items, ...(stopper.ownItems ?? [])];
+}
+
+/** Whether this character's pack stops this stopper's spell; an unlisted pack does not. */
 export function stopperHeld(
-  stopper: Pick<WayStopper, 'items'>,
+  stopper: Pick<WayStopper, 'items' | 'ownItems'>,
   carrying: readonly number[] | null
 ): boolean {
-  return carrying !== null && stopper.items.some((item) => carrying.includes(item.id));
+  return carrying !== null && ownStoppers(stopper).some((item) => carrying.includes(item.id));
 }

@@ -306,9 +306,8 @@ export class WorldGraph {
   }
 
   /**
-   * What the router reads (`RoomIndex`): this graph's tables and room
-   * lookups and the catalogue's rows, composed here rather than implemented,
-   * so the port's members are not this class's public face.
+   * What the router reads (`RoomIndex`): the graph's tables and lookups and the
+   * catalogue's rows, built here so the port's members stay off this class.
    */
   private roomIndex(): RoomIndex {
     const catalogue = this.catalogue;
@@ -321,6 +320,7 @@ export class WorldGraph {
       hazardOf: (room, who, ward) => catalogue.hazardOf(room, who, ward),
       spellOver: (room) => this.spellOver(room),
       item: (id) => catalogue.item(id),
+      itemsCasting: (spell) => catalogue.itemsCasting(spell),
       spellById: (id) => catalogue.spellById(id),
       byId: (id) => this.byId(id),
       landingCount: (landing) => this.landingCount(landing),

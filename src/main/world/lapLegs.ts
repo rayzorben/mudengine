@@ -47,15 +47,13 @@ export function relocatingHazard(
     const stated = world?.hazardOf(room, who, plain.ward) ?? null;
     if (stated === null) return null;
     // A ward a carried item casts is up by the step in, where `Wards` uses it first.
-    const up =
-      plain.usesWards === true
-        ? wardsUpCarrying(
-            stated,
-            carrying,
-            plain.spellsUp,
-            (spell) => world?.itemsCasting(spell) ?? []
-          )
-        : plain.spellsUp;
+    const up = wardsUpCarrying(
+      stated,
+      carrying,
+      plain.spellsUp,
+      plain.usesWards,
+      (spell) => world?.itemsCasting(spell) ?? []
+    );
     return relocatingShare(stated, carrying, up);
   };
 }

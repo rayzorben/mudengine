@@ -6628,6 +6628,36 @@ describe('the order a step fetches its items in', () => {
       ]);
     });
 
+    /*
+     * With the skins bought the walk refused again, wanting the sunstone
+     * wristband for the desert's damage (2026-11-30): a ward the pack casts,
+     * while `Wards` uses it, settles the spell on the route as well.
+     */
+    it('lists no stopper for a spell a carried ward stops while Wards is on', () => {
+      const graph = makeWorld(
+        street(3).map((room) => (room['r'] === 2 ? { ...room, sp: 683 } : room)),
+        {
+          items: [
+            { id: 283, n: 'waterskin', ab: [[43, 711]], type: 5, uses: 3 },
+            { id: 1180, n: 'sunstone wristband' }
+          ],
+          spells: [
+            { id: 683, n: 'desert spell', hz: { d: 13, r: { d: [[null, null, [1180], [711]]] } } },
+            { id: 711, n: 'waterskin', dur: 600 }
+          ]
+        },
+        43
+      );
+      const carrying = { packKnown: true, keys: [283] };
+      expect(graph.route('1/1', '1/3', { ...carrying, usesWards: true }).hazards).toBeUndefined();
+      expect(graph.route('1/1', '1/3', carrying).hazards).toEqual([
+        expect.objectContaining({
+          spell: 'desert spell',
+          needs: [{ id: 1180, name: 'sunstone wristband' }]
+        })
+      ]);
+    });
+
     it('buys the stopper that opens the only way to the step itself', () => {
       const graph = backWay('1/100');
       const planned = graph.planStep(
