@@ -13,8 +13,10 @@ import type {
   QuestPlan,
   QuestReachAnswer,
   QuestRunProgress,
-  QuestWatched
+  QuestWatched,
+  StepRef
 } from '../../shared/quests';
+import { stepAt } from '../../shared/quests';
 import type { PlanReach } from '../world/reachLegs';
 import type { Errands } from './Errands';
 import type { WorldGraph } from '../world/WorldGraph';
@@ -31,7 +33,7 @@ export interface QuestDeskParts {
 
 export interface QuestDesk {
   /** The order one quest step's items are best fetched in. See `Errands.questErrand`. */
-  errand(block: number): QuestErrand | null;
+  errand(step: StepRef): QuestErrand | null;
   /**
    * Per quest the next step leaves open, the first rank up to the next reward
    * whose way wants more levels (todo 132), its rooms routed by `plan`. See
@@ -39,14 +41,14 @@ export interface QuestDesk {
    */
   reach(marks: QuestMarks, plan: PlanReach): Promise<QuestReachAnswer | null>;
   /** The plan to reach one step of a quest from here. See `Errands.questPlan`. */
-  plan(block: number, marked: number | null): Promise<QuestPlan | null>;
+  plan(step: StepRef, marked: number | null): Promise<QuestPlan | null>;
   /**
    * Run the plan to one step (todo 102): the card's *Run it*. The plan is
    * drawn afresh here rather than taken from the card, for the reason
    * `walkPlan` redraws a route: it is true from the room it was drawn in, and
    * the press may come a minute later. The refusal, or null once under way.
    */
-  run(block: number, marked: number | null): Promise<string | null>;
+  run(step: StepRef, marked: number | null): Promise<string | null>;
   /** The card's *Stop*: the run and whatever it started, put down out loud. */
   stop(): void;
   /** How the run is going, for a window that has just attached. */
@@ -64,16 +66,18 @@ export function questDesk(parts: QuestDeskParts): QuestDesk {
     reachKey: (state) => parts.errands.reachKey(state)
   });
   return {
-    errand: (block) => parts.errands.questErrand(block),
+    errand: (step) => parts.errands.questErrand(step),
     reach: (marks, plan) => reach.ask(marks, plan),
-    plan: (block, marked) => parts.errands.questPlan(block, marked),
-    run: async (block, marked) => {
+    plan: (step, marked) => parts.errands.questPlan(step, marked),
+    run: async (step, marked) => {
       const quest = parts
         .world()
         ?.quests()
-        .find((each) => each.steps.some((step) => step.block === block));
-      if (quest === undefined) return t('automation.quests.refusalUnknownStep', { block });
-      const plan = await parts.errands.questPlan(block, marked);
+        .find((each) => stepAt(each, step) !== undefined);
+      if (quest === undefined) {
+        return t('automation.quests.refusalUnknownStep', { block: step.block });
+      }
+      const plan = await parts.errands.questPlan(step, marked);
       if (plan === null) return t('automation.quests.refusalNoPlan');
       return parts.runner.start(plan, quest, parts.state());
     },

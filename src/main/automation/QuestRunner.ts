@@ -42,7 +42,9 @@ import {
   type QuestRunPhase,
   type QuestRunProgress,
   type QuestStep,
-  type QuestWatched
+  type QuestWatched,
+  stepAt,
+  stepRefOf
 } from '../../shared/quests';
 import { carriedCount } from '../../shared/supplies';
 import {
@@ -575,7 +577,7 @@ export class QuestRunner implements SessionModule {
    * holds several steps (the Dao Lord's blue and red books, ranks 6 and 7).
    */
   private realmStep(run: Run, step: PlanStep): QuestStep | undefined {
-    return run.quest.steps.find((each) => each.block === step.block && each.to === step.to);
+    return stepAt(run.quest, stepRefOf(step));
   }
 
   /**
@@ -1228,8 +1230,8 @@ export class QuestRunner implements SessionModule {
   private finish(): void {
     const run = this.run;
     if (run === null) return;
-    const to = run.quest.steps.find((step) => step.block === run.plan.block)?.to;
-    this.end('done', t('automation.quests.finished', { quest: run.quest.name, to: to ?? '?' }));
+    const to = this.rankOf(run) ?? '?';
+    this.end('done', t('automation.quests.finished', { quest: run.quest.name, to }));
   }
 
   /**
@@ -1343,7 +1345,7 @@ export class QuestRunner implements SessionModule {
 
   /** The rank the run reaches: the quest step the plan was asked for. */
   private rankOf(run: Run): number | null {
-    return run.quest.steps.find((step) => step.block === run.plan.block)?.to ?? null;
+    return run.plan.to;
   }
 
   // ---------------------------------------------------------------- progress

@@ -46,6 +46,7 @@ import type {
   QuestMarks,
   QuestReachAnswer,
   QuestPlan,
+  StepRef,
   QuestRunProgress,
   QuestWatched,
   RoomAsk
@@ -1847,14 +1848,14 @@ export interface IpcApi {
    * is actually on. Null where the step demands fewer than two things the
    * realm places anywhere, which is where there is no walk to order.
    */
-  questErrand(session: SessionId, block: number): Promise<QuestErrand | null>;
+  questErrand(session: SessionId, step: StepRef): Promise<QuestErrand | null>;
   /**
    * The plan to reach one step: what each step gathers, where it happens and
    * whether the way there exists — steps, never rooms. `marked` is the rank
    * the player has said they are at, handed in so main ranks the three
-   * readings exactly as the card does. Null for a block no quest holds.
+   * readings exactly as the card does. Null for a step no quest holds.
    */
-  questPlan(session: SessionId, block: number, marked: number | null): Promise<QuestPlan | null>;
+  questPlan(session: SessionId, step: StepRef, marked: number | null): Promise<QuestPlan | null>;
   /**
    * Per quest the next step leaves open, the first rank up to its next reward
    * whose way the navigation engine finds behind a level wall, keyed by the
@@ -1863,7 +1864,7 @@ export interface IpcApi {
    */
   questReach(session: SessionId, marks: QuestMarks): Promise<QuestReachAnswer | null>;
   /** Run the plan to one step. The refusal for the press, or null once under way. */
-  questRun(session: SessionId, block: number, marked: number | null): Promise<string | null>;
+  questRun(session: SessionId, step: StepRef, marked: number | null): Promise<string | null>;
   /** Stop the run, and everything it started. */
   questStop(session: SessionId): Promise<void>;
   /**

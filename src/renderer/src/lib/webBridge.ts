@@ -322,9 +322,11 @@ export function createWebBridge(onRenewed: () => void, signal: AbortSignal): Ipc
     worldInfo: (session) => invoke(Invoke.worldInfo, session),
     realmWorld: (host, port) => invoke(Invoke.realmWorld, host, port),
     questBook: (session) => invoke(Invoke.questBook, session),
-    questErrand: (session, block) => invoke(Invoke.questErrand, session, block),
-    questPlan: (session, block, marked) => invoke(Invoke.questPlan, session, block, marked),
-    questRun: (session, block, marked) => invoke(Invoke.questRun, session, block, marked),
+    questErrand: (session, step) => invoke(Invoke.questErrand, session, step.block, step.to),
+    questPlan: (session, step, marked) =>
+      invoke(Invoke.questPlan, session, step.block, step.to, marked),
+    questRun: (session, step, marked) =>
+      invoke(Invoke.questRun, session, step.block, step.to, marked),
     questReach: (session, marks) => invoke(Invoke.questReach, session, marks),
     gearChoices: (session) => invoke(Invoke.gearChoices, session),
     gearBlessItems: (session) => invoke(Invoke.gearBlessItems, session),

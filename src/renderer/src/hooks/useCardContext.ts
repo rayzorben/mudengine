@@ -23,6 +23,7 @@ import { refusalSayer } from '../lib/heldNotices';
 import { t } from '../lib/i18n';
 import type { HuntPanelSlot } from '../lib/huntPanels';
 import type { HuntApi } from '../lib/huntPlanStore';
+import type { StepRef } from '@shared/quests';
 import { keptCellsLoader } from '../lib/mapCells';
 import type { NameIndex } from '../lib/names';
 import type { PopoverAnchor } from '../lib/popover';
@@ -136,13 +137,13 @@ export interface CardContext {
    * for the book's own reason, and because the walk starts where *this*
    * character is standing and is priced against what it can get through.
    */
-  loadErrand(block: number): ReturnType<IpcApi['questErrand']>;
+  loadErrand(step: StepRef): ReturnType<IpcApi['questErrand']>;
   /** The plan to reach one step, from where this character stands — addressed, like the errand. */
-  loadPlan(block: number, marked: number | null): ReturnType<IpcApi['questPlan']>;
+  loadPlan(step: StepRef, marked: number | null): ReturnType<IpcApi['questPlan']>;
   /** The level wall on the way to each quest's next reward (todo 132), addressed like the plan. */
   loadReach: LoadQuestReach;
   /** Run that plan (todo 102), and stop it. Addressed like the plan. */
-  runPlan(block: number, marked: number | null): ReturnType<IpcApi['questRun']>;
+  runPlan(step: StepRef, marked: number | null): ReturnType<IpcApi['questRun']>;
   stopRun(): void;
   /** The hunting planner's asks, as the bridge itself: the card's store addresses them. */
   huntApi: HuntApi;
@@ -252,10 +253,10 @@ export interface AddressedActions {
   walkPage(paging: number, index: number): ReturnType<IpcApi['walkPage']>;
   lookupName(query: string): ReturnType<IpcApi['lookup']>;
   loadQuests(): ReturnType<IpcApi['questBook']>;
-  loadErrand(block: number): ReturnType<IpcApi['questErrand']>;
-  loadPlan(block: number, marked: number | null): ReturnType<IpcApi['questPlan']>;
+  loadErrand(step: StepRef): ReturnType<IpcApi['questErrand']>;
+  loadPlan(step: StepRef, marked: number | null): ReturnType<IpcApi['questPlan']>;
   loadReach: LoadQuestReach;
-  runPlan(block: number, marked: number | null): ReturnType<IpcApi['questRun']>;
+  runPlan(step: StepRef, marked: number | null): ReturnType<IpcApi['questRun']>;
   stopRun(): void;
   loadGear(): ReturnType<IpcApi['gearChoices']>;
   loadBlessItems(): ReturnType<IpcApi['gearBlessItems']>;
@@ -508,10 +509,10 @@ export function useCardContext({
         walkPage: (paging, index) => api.walkPage(sid, paging, index),
         lookupName: (query) => api.lookup(sid, query),
         loadQuests: () => api.questBook(sid),
-        loadErrand: (block) => api.questErrand(sid, block),
-        loadPlan: (block, marked) => api.questPlan(sid, block, marked),
+        loadErrand: (step) => api.questErrand(sid, step),
+        loadPlan: (step, marked) => api.questPlan(sid, step, marked),
         loadReach: (marks) => api.questReach(sid, marks),
-        runPlan: (block, marked) => api.questRun(sid, block, marked),
+        runPlan: (step, marked) => api.questRun(sid, step, marked),
         stopRun: () => void api.questStop(sid),
         loadGear: () => api.gearChoices(sid),
         loadBlessItems: () => api.gearBlessItems(sid),

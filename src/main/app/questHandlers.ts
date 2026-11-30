@@ -1,0 +1,60 @@
+/**
+ * The Quest card's channels about one step: the order its items are fetched
+ * in, the plan to reach it, that plan run and stopped. A step arrives as its
+ * block and the rank it reaches, two plain arguments, and is parsed at the
+ * boundary (`asStepRef`): one block holds several steps.
+ */
+import type { Transport } from '../host/Host';
+import type { QuestDesk } from '../session/questDesk';
+import { Invoke, type SessionId } from '../../shared/ipc';
+import { asStepRef } from '../../shared/quests';
+import { t } from './i18n';
+
+export interface QuestHandlerDeps {
+  transport: Pick<Transport, 'handle'>;
+  /** The character's quest desk, or undefined where the session is not loaded. */
+  desk(session: SessionId): Pick<QuestDesk, 'errand' | 'plan' | 'run' | 'stop'> | undefined;
+}
+
+/** The rank the player said they are at, or null. */
+const asMark = (marked: unknown): number | null =>
+  typeof marked === 'number' && Number.isInteger(marked) ? marked : null;
+
+export function handleQuestSteps({ transport, desk }: QuestHandlerDeps): void {
+  const { handle } = transport;
+
+  handle(Invoke.questErrand, (_caller, session: SessionId, block: unknown, to: unknown) => {
+    /*
+     * The step is parsed before it is looked up. The block and rank come off a
+     * card that read them out of the book, and the lookup is a travelling
+     * salesman's path costing a graph sweep per place, so a payload that is
+     * not one of the realm's own steps answers null.
+     */
+    const step = asStepRef(block, to);
+    if (step === null) return null;
+    return desk(session)?.errand(step) ?? null;
+  });
+  handle(
+    Invoke.questPlan,
+    (_caller, session: SessionId, block: unknown, to: unknown, marked: unknown) => {
+      // Parsed like the errand's step, and for the same reason: a chain's plan
+      // is an A* per step, and only one of the realm's own steps earns it.
+      const step = asStepRef(block, to);
+      if (step === null) return null;
+      return desk(session)?.plan(step, asMark(marked)) ?? null;
+    }
+  );
+  handle(
+    Invoke.questRun,
+    (_caller, session: SessionId, block: unknown, to: unknown, marked: unknown) => {
+      const step = asStepRef(block, to);
+      if (step === null) {
+        return t('automation.quests.refusalUnknownStep', { block: String(block) });
+      }
+      return desk(session)?.run(step, asMark(marked)) ?? t('automation.quests.refusalNotInRealm');
+    }
+  );
+  handle(Invoke.questStop, (_caller, session: SessionId) => {
+    desk(session)?.stop();
+  });
+}

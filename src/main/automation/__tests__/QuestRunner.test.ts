@@ -102,6 +102,7 @@ const STEP_TWO: PlanStep = {
 
 const plan = (...steps: PlanStep[]): QuestPlan => ({
   block: steps.at(-1)?.block ?? 10,
+  to: steps.at(-1)?.to ?? null,
   from: '1/1',
   fromRank: null,
   stated: false,
@@ -810,9 +811,10 @@ describe('running a quest plan', () => {
     expect(runner.start(plan(STEP_ONE, kill, untraced), QUEST, inRealm())).toBeNull();
     const progress = runner.progress;
     expect(progress.name).toBe('TestQuest');
-    // The rank of the quest step the plan was asked for: block 13 is not a
-    // quest step, so nothing states one.
-    expect(progress.to).toBeNull();
+    // The rank the plan was asked for, off the plan itself: a block holds
+    // several steps, so the block alone does not say which rank.
+    expect(progress.block).toBe(13);
+    expect(progress.to).toBe(2);
     expect(progress.steps.map((step) => step.words)).toEqual([
       t('cards.quests.step.ask', { who: 'Sage', word: 'hello' }),
       t('cards.quests.step.kill', { who: 'orc' }),

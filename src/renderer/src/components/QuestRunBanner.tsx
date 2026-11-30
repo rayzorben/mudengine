@@ -169,7 +169,7 @@ export default function QuestRunBanner({ run, walk, onStop, onSettled }: QuestRu
         {run.steps.map((step, index) => (
           <li
             data-progress={step.state}
-            key={step.block}
+            key={`${step.block}:${index}`}
             /*
              * The walk under way, on the step it is walking to and on no
              * other (todo 03): the line into a node is how far through that

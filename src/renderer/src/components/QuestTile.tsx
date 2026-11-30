@@ -23,8 +23,10 @@ import type {
   QuestReward,
   QuestRunProgress,
   QuestSide,
-  QuestStep
+  QuestStep,
+  StepRef
 } from '@shared/quests';
+import { stepRefOf } from '@shared/quests';
 
 /**
  * One quest of the book, as a tile in the gear card's look (todo 38): tinted
@@ -53,8 +55,8 @@ export interface QuestTileProps {
   run: QuestRunProgress | null;
   onOpen(id: number): void;
   onHide(id: number): void;
-  onPlan: ((id: number, block: number) => void) | null;
-  onRun: ((id: number, block: number) => Promise<string | null>) | null;
+  onPlan: ((id: number, step: StepRef) => void) | null;
+  onRun: ((id: number, step: StepRef) => Promise<string | null>) | null;
   onName?: ((name: string, anchor: HTMLElement) => void) | null;
 }
 
@@ -99,9 +101,9 @@ function QuestTile({
   onRun,
   onName
 }: QuestTileProps): React.JSX.Element {
-  const target = next?.block ?? null;
+  const target = next === null ? null : stepRefOf(next);
   const press = useRunPress(
-    onRun === null ? null : (block: number) => onRun(id, block),
+    onRun === null ? null : (step: StepRef) => onRun(id, step),
     target,
     run
   );

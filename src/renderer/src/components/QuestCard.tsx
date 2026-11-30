@@ -20,6 +20,9 @@ import {
   ownWay,
   packHolds,
   planSpan,
+  runIsFor,
+  stepAt,
+  stepRefOf,
   questAhead,
   questBars,
   questGroup,
@@ -52,6 +55,7 @@ import {
   type QuestReward,
   type QuestSource,
   type QuestStep,
+  type StepRef,
   type QuestWatched,
   type QuestWay
 } from '@shared/quests';
@@ -144,7 +148,7 @@ export interface QuestCardProps extends CardChrome {
    * is the one an order is worth that. Null is allowed, like `onGoTo`'s, for a
    * surface that cannot bind it.
    */
-  loadErrand?: ((block: number) => Promise<QuestErrand | null>) | null;
+  loadErrand?: ((step: StepRef) => Promise<QuestErrand | null>) | null;
   /**
    * Asks main for the plan to one step: the steps still to do to reach it,
    * from where this character stands, as steps and never rooms.
@@ -154,7 +158,7 @@ export interface QuestCardProps extends CardChrome {
    * is the rank the player said they were at, so main ranks the three
    * readings exactly as the track does. Null on a surface that cannot bind it.
    */
-  loadPlan?: ((block: number, marked: number | null) => Promise<QuestPlan | null>) | null;
+  loadPlan?: ((step: StepRef, marked: number | null) => Promise<QuestPlan | null>) | null;
   /**
    * Asks main for the level wall on the way to each quest's next reward
    * (todo 132), which no script states. Null on a surface that cannot bind it,
@@ -166,7 +170,7 @@ export interface QuestCardProps extends CardChrome {
    * plan, and null on a surface that cannot bind one. `runPlan` answers the
    * refusal for the press, or null once the run is under way.
    */
-  runPlan?: ((block: number, marked: number | null) => Promise<string | null>) | null;
+  runPlan?: ((step: StepRef, marked: number | null) => Promise<string | null>) | null;
   stopRun?: (() => void) | null;
   /** How the run is going, as main pushes it, or null where nothing carries one. */
   run?: QuestRunProgress | null;
@@ -795,7 +799,7 @@ function QuestCard({
   /** Which quest is opened out into its track. One at a time. */
   const [open, setOpen] = useState<number | null>(null);
   /** The step whose plan is open, while its quest's track is. */
-  const [planBlock, setPlanBlock] = useState<number | null>(null);
+  const [planRef, setPlanRef] = useState<StepRef | null>(null);
   /*
    * A filter that hides the opened quest closes its track: the panel is a
    * detail *of a row*, and a detail under a table that no longer lists the row
@@ -805,10 +809,10 @@ function QuestCard({
    */
   const closeTrack = useCallback(() => {
     setOpen(null);
-    setPlanBlock(null);
+    setPlanRef(null);
   }, []);
   /** Back from a plan to the steps it was asked about. */
-  const closePlan = useCallback(() => setPlanBlock(null), []);
+  const closePlan = useCallback(() => setPlanRef(null), []);
 
   /*
    * How far through each quest this character is.
@@ -931,16 +935,16 @@ function QuestCard({
   // A plan belongs to the quest it was asked about, so another opening drops it.
   const toggleOpen = useCallback((id: number) => {
     setOpen((now) => (now === id ? null : id));
-    setPlanBlock(null);
+    setPlanRef(null);
   }, []);
   const toggleHidden = useCallback((id: number) => hidden.toggle(String(id)), [hidden]);
-  const planStep = useCallback((id: number, block: number) => {
+  const planStep = useCallback((id: number, step: StepRef) => {
     setOpen(id);
-    setPlanBlock(block);
+    setPlanRef(step);
   }, []);
   const runStep = useMemo(
     () =>
-      runPlan ? (id: number, block: number) => runPlan(block, ranks.get(String(id)) ?? null) : null,
+      runPlan ? (id: number, step: StepRef) => runPlan(step, ranks.get(String(id)) ?? null) : null,
     [runPlan, ranks]
   );
 
@@ -952,7 +956,7 @@ function QuestCard({
    * to the quest it was asked about, so another quest opening drops it.
    */
   const planFor =
-    opened !== null && opened.steps.some((step) => step.block === planBlock) ? planBlock : null;
+    opened !== null && planRef !== null && stepAt(opened, planRef) !== undefined ? planRef : null;
   const openedProgress = opened === null ? null : progressOf(opened);
   /*
    * The ground the plan is asked from: the room, held still while a walk or
@@ -1064,7 +1068,9 @@ function QuestCard({
                         pays={row.pays}
                         // Only the tile whose step is running redraws as it moves.
                         run={
-                          run !== null && run !== undefined && run.block === row.next?.block
+                          run !== null &&
+                          run !== undefined &&
+                          runIsFor(run, row.next === null ? null : stepRefOf(row.next))
                             ? run
                             : null
                         }
@@ -1089,12 +1095,10 @@ function QuestCard({
               loadErrand={loadErrand}
               onGoTo={onGoTo}
               onName={onName}
-              onPlan={loadPlan ? setPlanBlock : null}
+              onPlan={loadPlan ? setPlanRef : null}
               onPlanBack={closePlan}
               onRank={(rank) => ranks.set(String(opened.id), rank)}
-              onRun={
-                runPlan ? (block) => runPlan(block, ranks.get(String(opened.id)) ?? null) : null
-              }
+              onRun={runPlan ? (step) => runPlan(step, ranks.get(String(opened.id)) ?? null) : null}
               onStopRun={stopRun ?? null}
               plan={plan}
               planFailed={planFailed}
@@ -1157,19 +1161,19 @@ function Track({
   characterClass?: string | null;
   /** What the pack holds, as realm rows, or null where nobody has listed it. */
   carrying: readonly number[] | null;
-  loadErrand?: ((block: number) => Promise<QuestErrand | null>) | null;
+  loadErrand?: ((step: StepRef) => Promise<QuestErrand | null>) | null;
   /** Asks for the plan to a step; null where this surface cannot bind one. */
-  onPlan: ((block: number) => void) | null;
+  onPlan: ((step: StepRef) => void) | null;
   onPlanBack: () => void;
   /** The plan being read, standing in the steps' place while `planFor` names its step. */
   plan: QuestPlan | null;
-  planFor: number | null;
+  planFor: StepRef | null;
   planLoading: boolean;
   /** Why the ask failed, in the error's words, or null. */
   planFailed: string | null;
   /** The run of a plan, and the presses that start and stop one. See `Plan`. */
   run: QuestRunProgress | null;
-  onRun: ((block: number) => Promise<string | null>) | null;
+  onRun: ((step: StepRef) => Promise<string | null>) | null;
   onStopRun: (() => void) | null;
 }): React.JSX.Element {
   const { rank, held, observed, watched, at } = progress;
@@ -1314,8 +1318,8 @@ function Track({
  */
 function usePlan(
   loadPlan:
-    ((block: number, marked: number | null) => Promise<QuestPlan | null>) | null | undefined,
-  block: number | null,
+    ((step: StepRef, marked: number | null) => Promise<QuestPlan | null>) | null | undefined,
+  step: StepRef | null,
   marked: number | null,
   rank: number | null,
   held: boolean | null,
@@ -1328,13 +1332,13 @@ function usePlan(
   useEffect(() => {
     setPlan(null);
     setFailed(null);
-    if (block === null || !loadPlan) {
+    if (step === null || !loadPlan) {
       setLoading(false);
       return;
     }
     let stale = false;
     setLoading(true);
-    loadPlan(block, marked)
+    loadPlan(step, marked)
       .then((answer) => {
         if (stale) return;
         setPlan(answer);
@@ -1348,14 +1352,14 @@ function usePlan(
     return () => {
       stale = true;
     };
-  }, [block, loadPlan, marked, rank, held, ground, pack]);
+  }, [step, loadPlan, marked, rank, held, ground, pack]);
   return { plan, loading, failed };
 }
 
 /** Whether the target step is one the realm traced to somebody, somewhere or a death — one a plan can end on. */
-function planTarget(quest: Quest, block: number): boolean {
-  const step = quest.steps.find((each) => each.block === block);
-  return step !== undefined && planSpan(quest, block, null).includes(step);
+function planTarget(quest: Quest, ref: StepRef): boolean {
+  const step = stepAt(quest, ref);
+  return step !== undefined && planSpan(quest, ref, null).includes(step);
 }
 
 /**
@@ -1383,20 +1387,20 @@ function Plan({
   loading: boolean;
   /** Why the ask failed, or null; drawn in the rows' place, never as *no plan*. */
   failed: string | null;
-  target: number;
+  target: StepRef;
   /**
    * The run main is carrying, or carried last — drawn only where it is this
    * step's — and the presses that start and stop one (todo 102). Null where
    * this surface cannot bind them, and the head then offers nothing.
    */
   run: QuestRunProgress | null;
-  onRun: ((block: number) => Promise<string | null>) | null;
+  onRun: ((step: StepRef) => Promise<string | null>) | null;
   onStopRun: (() => void) | null;
   onBack: () => void;
   onName?: ((name: string, anchor: HTMLElement) => void) | null;
   onGoTo?: ((room: string) => void) | null;
 }): React.JSX.Element {
-  const to = quest.steps.find((step) => step.block === target)?.to;
+  const to = stepAt(quest, target)?.to;
   const { refused, starting, mine, running, press } = useRunPress(onRun, target, run);
   return (
     <div className="quest-plan-box">
@@ -1501,7 +1505,13 @@ function Plan({
       ) : (
         <ol className="quest-plan">
           {plan.steps.map((step, nth) => (
-            <PlanRow key={step.block} nth={nth + 1} onGoTo={onGoTo} onName={onName} step={step} />
+            <PlanRow
+              key={`${step.block}:${step.to ?? ''}`}
+              nth={nth + 1}
+              onGoTo={onGoTo}
+              onName={onName}
+              step={step}
+            />
           ))}
         </ol>
       )}
@@ -1528,8 +1538,8 @@ function RunProgress({ run }: { run: QuestRunProgress }): React.JSX.Element {
   return (
     <div className="quest-run" data-status={run.status}>
       <ol className="progression">
-        {run.steps.map((step) => (
-          <li data-progress={step.state} key={step.block}>
+        {run.steps.map((step, nth) => (
+          <li data-progress={step.state} key={`${step.block}:${nth}`}>
             <span className="step-name">{step.words}</span>
           </li>
         ))}
@@ -1872,7 +1882,7 @@ function snagWords(snag: PlanSnag): { text: string; title: string | undefined; t
 
 /** The plan as text: what is on screen goes on the clipboard. */
 export function questPlanText(quest: Quest, plan: QuestPlan): string {
-  const to = quest.steps.find((step) => step.block === plan.block)?.to;
+  const to = plan.to ?? undefined;
   const head = [
     `${quest.name} ${t('cards.quests.counter', { id: quest.id })}`,
     to === undefined ? t('cards.quests.plan.headUnranked') : t('cards.quests.plan.head', { to }),
@@ -2147,13 +2157,15 @@ function ErrandStop({ walk, item }: { walk: Walk | null; item: number }): React.
  * answer null, and the round trip is spent on every quest opened.
  */
 function useErrand(
-  loadErrand: ((block: number) => Promise<QuestErrand | null>) | null | undefined,
+  loadErrand: ((step: StepRef) => Promise<QuestErrand | null>) | null | undefined,
   step: QuestStep | undefined
 ): { errand: QuestErrand | null; again: (() => void) | null } {
   const [errand, setErrand] = useState<QuestErrand | null>(null);
   /** Bumped by the control, which is the whole of what re-asking means. */
   const [asked, setAsked] = useState(0);
-  const block = step !== undefined && itemsBrought(step).length >= 2 ? step.block : null;
+  const asks = step !== undefined && itemsBrought(step).length >= 2;
+  const block = asks ? step.block : null;
+  const to = asks ? (step.to ?? null) : null;
 
   useEffect(() => {
     // Cleared first: a late answer for the step before this one drawn against
@@ -2161,13 +2173,13 @@ function useErrand(
     setErrand(null);
     if (block === null || !loadErrand) return;
     let stale = false;
-    void loadErrand(block).then((answer) => {
+    void loadErrand({ block, to }).then((answer) => {
       if (!stale) setErrand(answer);
     });
     return () => {
       stale = true;
     };
-  }, [block, loadErrand, asked]);
+  }, [block, to, loadErrand, asked]);
 
   const again = useCallback(() => setAsked((count) => count + 1), []);
   return { errand, again: block === null || !loadErrand ? null : again };
@@ -2218,7 +2230,7 @@ function Step({
   /** Re-solves it from where the character is standing now. */
   onErrandAgain?: (() => void) | null;
   /** Asks for the plan to this step; null where this surface cannot bind one. */
-  onPlan: ((block: number) => void) | null;
+  onPlan: ((step: StepRef) => void) | null;
 }): React.JSX.Element {
   const ask = askWords(step);
   const flag = flagWords(step);
@@ -2331,7 +2343,7 @@ function Step({
             {onPlan !== null && state !== 'done' && (
               <button
                 className="quest-plan-btn"
-                onClick={() => onPlan(step.block)}
+                onClick={() => onPlan(stepRefOf(step))}
                 onMouseDown={keepFocus}
                 title={t('cards.quests.plan.buttonTitle')}
                 type="button"

@@ -186,6 +186,7 @@ import { handleCharacterTransfer } from './app/transfer';
 import { handleMegamud } from './app/megamud';
 import { handleLayoutFiles } from './app/layoutFiles';
 import { handleSelling } from './app/sellHandlers';
+import { handleQuestSteps } from './app/questHandlers';
 import { handleFinds } from './app/findHandlers';
 import { claimHome, type HomeLock } from './app/homeLock';
 import type { Caller, Host } from './host/Host';
@@ -3024,23 +3025,6 @@ function registerIpc(): void {
     // indexed, both answer with none — which the card says out loud.
     return worldFor(session)?.quests() ?? [];
   });
-  handle(Invoke.questErrand, (_caller, session: SessionId, block: unknown) => {
-    /*
-     * Parsed, not trusted. The block is a text-block id off a card that read
-     * it out of the book, and what it selects here is a travelling salesman's
-     * path costing a graph sweep per place — so a payload that is not one of
-     * the realm's own blocks answers null rather than being looked up.
-     */
-    if (typeof block !== 'number' || !Number.isInteger(block)) return null;
-    return host?.get(session)?.manager?.questDesk.errand(block) ?? null;
-  });
-  handle(Invoke.questPlan, (_caller, session: SessionId, block: unknown, marked: unknown) => {
-    // Parsed like the errand's block, and for the same reason: a chain's plan
-    // is an A* per step, and only one of the realm's own blocks earns it.
-    if (typeof block !== 'number' || !Number.isInteger(block)) return null;
-    const rank = typeof marked === 'number' && Number.isInteger(marked) ? marked : null;
-    return host?.get(session)?.manager?.questDesk.plan(block, rank) ?? null;
-  });
   handle(Invoke.questReach, (_caller, session: SessionId, marks: unknown) => {
     const manager = host?.get(session)?.manager;
     const world = worldFor(session);
@@ -3054,18 +3038,6 @@ function registerIpc(): void {
         manager.lap.lapFight(asked)
       )
     );
-  });
-  handle(Invoke.questRun, (_caller, session: SessionId, block: unknown, marked: unknown) => {
-    if (typeof block !== 'number' || !Number.isInteger(block)) {
-      return t('automation.quests.refusalUnknownStep', { block: String(block) });
-    }
-    const rank = typeof marked === 'number' && Number.isInteger(marked) ? marked : null;
-    const manager = host?.get(session)?.manager;
-    if (manager === undefined || manager === null) return t('automation.quests.refusalNotInRealm');
-    return manager.questDesk.run(block, rank);
-  });
-  handle(Invoke.questStop, (_caller, session: SessionId) => {
-    host?.get(session)?.manager?.questDesk.stop();
   });
   handle(Invoke.gearChoices, (_caller, session: SessionId) => {
     return host?.get(session)?.manager?.gearDesk.choices() ?? null;
@@ -3670,6 +3642,10 @@ function registerIpc(): void {
   handleSelling({
     transport: platform.transport,
     sale: (id) => host?.get(id)?.manager?.hostTrips.sale
+  });
+  handleQuestSteps({
+    transport: platform.transport,
+    desk: (id) => host?.get(id)?.manager?.questDesk
   });
   hunting = handleHunting({
     transport: platform.transport,

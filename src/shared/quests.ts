@@ -1486,6 +1486,8 @@ export interface PlanStep {
  */
 export interface QuestPlan {
   block: number;
+  /** The rank the plan reaches: with `block`, the step asked for (`StepRef`). */
+  to: number | null;
   /** Absent where nobody has placed the character; every step is then unpriced. */
   from?: string;
   fromPlace?: string;
@@ -1575,7 +1577,7 @@ export interface QuestRunStep {
 
 export interface QuestRunProgress {
   status: 'idle' | 'running' | 'done' | 'stopped';
-  /** The block the run was asked to reach — how the card knows a run is this step's. */
+  /** The block the run was asked to reach: with `to`, how the card knows a run is this step's. */
   block: number | null;
   /** The quest's own name and the rank the run reaches; null while idle. */
   name: string | null;
@@ -1601,6 +1603,11 @@ export const IDLE_QUEST_RUN: QuestRunProgress = {
   reason: null,
   tries: 0
 };
+
+/** Whether a run, under way or ended, is the one asked to reach this step. */
+export function runIsFor(run: QuestRunProgress, step: StepRef | null): boolean {
+  return run.block !== null && sameStep({ block: run.block, to: run.to }, step);
+}
 
 /**
  * What a step does, as the act a plan carries: the three owners a step can
@@ -1638,7 +1645,46 @@ export function earlierHandover(quest: Quest, before: number, id: number): numbe
 }
 
 /**
- * The steps a plan to `block` must carry, from a counter at `fromRank`.
+ * Which step a press, a plan or a run means: its block and the rank it
+ * reaches.
+ *
+ * A block alone does not name a step. One room script states several (the
+ * Dao Lord's blue and red books are both block 2605, ranks 6 and 7), and a
+ * plan asked for by block alone always meant the first, so *Run it* on the
+ * red book planned the blue one and found nothing left to do. `to` is null
+ * only for a step the realm sets no rank for.
+ */
+export interface StepRef {
+  block: number;
+  to: number | null;
+}
+
+export function stepRefOf(step: Pick<QuestStep, 'block' | 'to'>): StepRef {
+  return { block: step.block, to: step.to ?? null };
+}
+
+export function sameStep(a: StepRef | null, b: StepRef | null): boolean {
+  return a !== null && b !== null && a.block === b.block && a.to === b.to;
+}
+
+/** The quest's step a reference names, or undefined where it holds none. */
+export function stepAt(quest: Quest, ref: StepRef): QuestStep | undefined {
+  return quest.steps.find((step) => step.block === ref.block && (step.to ?? null) === ref.to);
+}
+
+/**
+ * A step reference off the wire, or null: a payload is the typed value or
+ * nothing. Block and rank travel as two plain arguments, so the record of the
+ * call names the step.
+ */
+export function asStepRef(block: unknown, to: unknown): StepRef | null {
+  if (typeof block !== 'number' || !Number.isInteger(block)) return null;
+  if (to !== null && (typeof to !== 'number' || !Number.isInteger(to))) return null;
+  return { block, to };
+}
+
+/**
+ * The steps a plan to `ref` must carry, from a counter at `fromRank`.
  *
  * One step per rank, in rank order: the realm writes alternatives as several
  * steps sharing a `to`, and a plan does one of them, so the first the client
@@ -1647,8 +1693,8 @@ export function earlierHandover(quest: Quest, before: number, id: number): numbe
  * character is left out — the plan is what is still to do — and a target
  * the realm sets no rank for, or one already reached, plans nothing.
  */
-export function planSpan(quest: Quest, block: number, fromRank: number | null): QuestStep[] {
-  const target = quest.steps.find((step) => step.block === block);
+export function planSpan(quest: Quest, ref: StepRef, fromRank: number | null): QuestStep[] {
+  const target = stepAt(quest, ref);
   if (target === undefined || target.to === undefined) return [];
   const done = fromRank ?? -Infinity;
   if (target.to <= done) return [];

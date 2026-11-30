@@ -8,6 +8,10 @@ import {
   packHolds,
   planAct,
   planSpan,
+  runIsFor,
+  stepAt,
+  asStepRef,
+  IDLE_QUEST_RUN,
   questAhead,
   soonerAhead,
   asQuestMarks,
@@ -272,11 +276,11 @@ describe('the span of a plan', () => {
   ]);
 
   it('plans every rank after the character’s up to the target, in rank order', () => {
-    expect(planSpan(chain, 5, 1).map((s) => s.block)).toEqual([2, 3, 5]);
+    expect(planSpan(chain, { block: 5, to: 4 }, 1).map((s) => s.block)).toEqual([2, 3, 5]);
   });
 
   it('plans from the start where nothing has stated the counter', () => {
-    expect(planSpan(chain, 2, null).map((s) => s.block)).toEqual([1, 2]);
+    expect(planSpan(chain, { block: 2, to: 2 }, null).map((s) => s.block)).toEqual([1, 2]);
   });
 
   it('takes one step per rank, the first the client can place', () => {
@@ -284,17 +288,60 @@ describe('the span of a plan', () => {
       step({ block: 9, to: 1 }),
       step({ block: 10, to: 1, who: 'elder', say: ['x'] })
     ]);
-    expect(planSpan(traced, 10, null).map((s) => s.block)).toEqual([10]);
+    expect(planSpan(traced, { block: 10, to: 1 }, null).map((s) => s.block)).toEqual([10]);
   });
 
   it('plans nothing for a step already behind the character', () => {
-    expect(planSpan(chain, 2, 2)).toEqual([]);
-    expect(planSpan(chain, 2, 5)).toEqual([]);
+    expect(planSpan(chain, { block: 2, to: 2 }, 2)).toEqual([]);
+    expect(planSpan(chain, { block: 2, to: 2 }, 5)).toEqual([]);
   });
 
   it('plans nothing for a block the realm sets no rank for, or does not hold', () => {
-    expect(planSpan(quest([step({ block: 7 })]), 7, null)).toEqual([]);
-    expect(planSpan(chain, 99, null)).toEqual([]);
+    expect(planSpan(quest([step({ block: 7 })]), { block: 7, to: null }, null)).toEqual([]);
+    expect(planSpan(chain, { block: 99, to: null }, null)).toEqual([]);
+  });
+
+  // The Dao Lord's Secret Library, 12/2248: one room script holds both books.
+  // Asked for by block alone the plan was always the blue book's, so with the
+  // counter at 6 the red book's run had no steps (Soul, 2026-11-30).
+  describe('where one block holds two steps', () => {
+    const books = quest([
+      step({ block: 2594, from: 4, to: 5, who: 'seeress', say: ['accept'] }),
+      step({ block: 2605, from: 5, to: 6, room: '12/2248', say: ['peruse blue book'] }),
+      step({ block: 2605, from: 6, to: 7, room: '12/2248', say: ['peruse red book'] })
+    ]);
+    const red = { block: 2605, to: 7 };
+
+    it('plans the step of the rank asked for', () => {
+      expect(planSpan(books, red, 6).map((s) => s.say)).toEqual([['peruse red book']]);
+      expect(planSpan(books, red, 4).map((s) => s.to)).toEqual([5, 6, 7]);
+      expect(planSpan(books, { block: 2605, to: 6 }, 6)).toEqual([]);
+    });
+
+    it('finds each step by its block and rank, and an unranked one only where no rank is said', () => {
+      expect(stepAt(books, red)?.say).toEqual(['peruse red book']);
+      expect(stepAt(books, { block: 2605, to: 6 })?.say).toEqual(['peruse blue book']);
+      expect(stepAt(books, { block: 2605, to: 9 })).toBeUndefined();
+      expect(stepAt(books, { block: 2605, to: null })).toBeUndefined();
+      const loose = quest([step({ block: 7, say: ['x'] }), step({ block: 7, to: 1, say: ['y'] })]);
+      expect(stepAt(loose, { block: 7, to: null })?.say).toEqual(['x']);
+    });
+
+    it('tells the red book’s run from the blue book’s', () => {
+      const run = { ...IDLE_QUEST_RUN, status: 'running' as const, block: 2605, to: 7 };
+      expect(runIsFor(run, red)).toBe(true);
+      expect(runIsFor(run, { block: 2605, to: 6 })).toBe(false);
+      expect(runIsFor(IDLE_QUEST_RUN, null)).toBe(false);
+    });
+  });
+
+  it('reads a step reference off the wire as the typed value or nothing', () => {
+    expect(asStepRef(2605, 7)).toEqual({ block: 2605, to: 7 });
+    expect(asStepRef(2605, null)).toEqual({ block: 2605, to: null });
+    expect(asStepRef('2605', 7)).toBeNull();
+    expect(asStepRef(2605, undefined)).toBeNull();
+    expect(asStepRef(2605, 1.5)).toBeNull();
+    expect(asStepRef({ block: 2605, to: 7 }, null)).toBeNull();
   });
 });
 

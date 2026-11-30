@@ -103,13 +103,16 @@ import type { NoticeSink } from '../../shared/decisionSettings';
 import {
   countersNow,
   planSpan,
+  stepAt,
+  stepRefOf,
   questReading,
   type PlanCash,
   type PlanItem,
   type PlanStep,
   type QuestErrand,
   type QuestPlan,
-  type QuestWatched
+  type QuestWatched,
+  type StepRef
 } from '../../shared/quests';
 import { castNamed, holdsMovement, resolveSpell, spellingsOf } from '../../shared/spellcraft';
 import { poolOf, type KillCasting } from '../../shared/spellchoice';
@@ -1591,13 +1594,13 @@ export class Errands implements SessionModule {
    * *there is no walk to order here*, and the card then draws the item list
    * exactly as it did before.
    */
-  questErrand(block: number): QuestErrand | null {
+  questErrand(ref: StepRef): QuestErrand | null {
     const world = this.world;
     if (world === undefined) return null;
     const step = world
       .quests()
-      .flatMap((quest) => quest.steps)
-      .find((other) => other.block === block);
+      .map((quest) => stepAt(quest, ref))
+      .find((found) => found !== undefined);
     if (step === undefined) return null;
     const here = roomAddress(this.tracker.current.room);
     if (here === null) return null;
@@ -1749,7 +1752,7 @@ export class Errands implements SessionModule {
    * folds a long file: each step is an A* per leg and a chain to its ninth
    * rank is nine of them, which held the socket's thread for over a second
    * on Paradigm when it was one call. A refusal answers nothing: no world, or
-   * a block no quest holds.
+   * a step no quest holds.
    *
    * Where the counter stands is `questReading`, the card's own ranking with
    * the card's own mark handed in, so the plan and the track cannot start
@@ -1757,12 +1760,13 @@ export class Errands implements SessionModule {
    * character *will* hold at each step, since the way into a chain's later
    * rooms is routinely gated on the rank the step before hands out.
    */
-  async questPlan(block: number, marked: number | null): Promise<QuestPlan | null> {
+  async questPlan(ref: StepRef, marked: number | null): Promise<QuestPlan | null> {
     const world = this.world;
     const odds = this.navigation.weighing();
     if (world === undefined || odds === null) return null;
-    const quest = world.quests().find((each) => each.steps.some((step) => step.block === block));
-    if (quest === undefined) return null;
+    const quest = world.quests().find((each) => stepAt(each, ref) !== undefined);
+    const target = quest === undefined ? undefined : stepAt(quest, ref);
+    if (quest === undefined || target === undefined) return null;
     // A later ask supersedes this chain: the answer would be thrown away by
     // the card, and nine A*s for it would still be paid on the socket's thread.
     this.planAsked += 1;
@@ -1789,7 +1793,7 @@ export class Errands implements SessionModule {
     let at: RoomId | null = here;
     let rank = fromRank ?? 0;
     let moves = 0;
-    for (const step of planSpan(quest, block, fromRank)) {
+    for (const step of planSpan(quest, stepRefOf(target), fromRank)) {
       const before = step.from ?? rank;
       const priced = {
         ...traveller,
@@ -1881,7 +1885,7 @@ export class Errands implements SessionModule {
     const fromPlace = here === null ? undefined : world.byId(here)?.name.trim();
     const money = this.cashFor(steps, state, here);
     return {
-      block,
+      ...stepRefOf(target),
       ...(here === null ? {} : { from: here }),
       ...(fromPlace === undefined || fromPlace.length === 0 ? {} : { fromPlace }),
       fromRank,

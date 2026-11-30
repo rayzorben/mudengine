@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 
-import type { QuestRunProgress } from '@shared/quests';
+import { runIsFor, type QuestRunProgress, type StepRef } from '@shared/quests';
 import { errorMessage } from '@shared/values';
 
 /**
@@ -10,8 +10,8 @@ import { errorMessage } from '@shared/values';
  * at the button. Cleared by the next press and by the run starting.
  */
 export function useRunPress(
-  onRun: ((block: number) => Promise<string | null>) | null,
-  target: number | null,
+  onRun: ((step: StepRef) => Promise<string | null>) | null,
+  target: StepRef | null,
   run: QuestRunProgress | null
 ): {
   refused: string | null;
@@ -23,7 +23,7 @@ export function useRunPress(
 } {
   const [refused, setRefused] = useState<string | null>(null);
   const [starting, setStarting] = useState(false);
-  const mine = target !== null && run !== null && run.block === target && run.status !== 'idle';
+  const mine = run !== null && runIsFor(run, target) && run.status !== 'idle';
   const running = mine && run?.status === 'running';
   useEffect(() => {
     if (running) setRefused(null);

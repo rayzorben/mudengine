@@ -166,10 +166,12 @@ const api: WireApi = {
   worldInfo: (session) => ipcRenderer.invoke(Invoke.worldInfo, session),
   realmWorld: (host, port) => ipcRenderer.invoke(Invoke.realmWorld, host, port),
   questBook: (session) => ipcRenderer.invoke(Invoke.questBook, session),
-  questErrand: (session, block) => ipcRenderer.invoke(Invoke.questErrand, session, block),
-  questPlan: (session, block, marked) =>
-    ipcRenderer.invoke(Invoke.questPlan, session, block, marked),
-  questRun: (session, block, marked) => ipcRenderer.invoke(Invoke.questRun, session, block, marked),
+  questErrand: (session, step) =>
+    ipcRenderer.invoke(Invoke.questErrand, session, step.block, step.to),
+  questPlan: (session, step, marked) =>
+    ipcRenderer.invoke(Invoke.questPlan, session, step.block, step.to, marked),
+  questRun: (session, step, marked) =>
+    ipcRenderer.invoke(Invoke.questRun, session, step.block, step.to, marked),
   questReach: (session, marks) => ipcRenderer.invoke(Invoke.questReach, session, marks),
   gearChoices: (session) => ipcRenderer.invoke(Invoke.gearChoices, session),
   gearBlessItems: (session) => ipcRenderer.invoke(Invoke.gearBlessItems, session),
