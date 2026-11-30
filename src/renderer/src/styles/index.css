@@ -11958,6 +11958,77 @@ input.switch:focus-visible {
   min-width: 0;
 }
 
+/*
+ * The equipment sets (ui_cleanup 11, F3): each set a block of two lines. The
+ * list owns four tracks (name, when, monster, Remove set) and every set's
+ * first line is a subgrid of them, so a fighting set's monster field no
+ * longer pushes its neighbours sideways: a set that is not fought keeps the
+ * monster's cell empty. The items are chips on the second line, sized to what
+ * is typed, with Add an item after the last.
+ */
+.settings-steps.gear-sets {
+  display: grid;
+  grid-template-columns: minmax(12ch, 1fr) auto minmax(12ch, 1fr) auto;
+  gap: 0 6px;
+}
+
+.settings-steps.gear-sets > li {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
+  align-items: center;
+  row-gap: 4px;
+  padding: 6px 0;
+  border-bottom: 1px solid var(--ink-line);
+}
+
+.settings-steps.gear-sets > li:last-child {
+  border-bottom: none;
+}
+
+.gear-sets > li > input,
+.gear-sets .spell-picker {
+  width: 100%;
+  min-width: 0;
+}
+
+.gear-sets .gear-set-remove {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.gear-sets .gear-set-wide {
+  grid-column: 1 / -1;
+}
+
+.gear-items {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.settings-steps .gear-items > li {
+  gap: 2px;
+}
+
+.settings-steps .gear-items > li:has(> input) {
+  padding: 2px;
+  border-radius: var(--r-control);
+  background: color-mix(in srgb, var(--text-lo) var(--tone-weak), transparent);
+}
+
+.settings-steps .gear-items input {
+  flex: 0 0 auto;
+  field-sizing: content;
+  min-width: 12ch;
+  max-width: 40ch;
+}
+
 .settings-mob-rules select {
   width: auto;
 }

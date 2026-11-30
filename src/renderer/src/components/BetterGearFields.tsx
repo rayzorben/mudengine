@@ -58,6 +58,32 @@ function wordsOf(): Readonly<Record<GearWeightField, { label: string; hint: stri
   };
 }
 
+/**
+ * Where each weight is drawn (ui_cleanup 11, B25): the defences on the first
+ * row, what adds to the character on the second, Stealth on its own. A record
+ * over every field, so a new weight does not compile until it has a place.
+ */
+const WEIGHT_PLACE: Readonly<Record<GearWeightField, { row: number; at: number }>> = {
+  damageResist: { row: 0, at: 0 },
+  protectionEvil: { row: 0, at: 1 },
+  protectionGood: { row: 0, at: 2 },
+  shockShield: { row: 0, at: 3 },
+  accuracy: { row: 0, at: 4 },
+  maxDamage: { row: 1, at: 0 },
+  maxHp: { row: 1, at: 1 },
+  hpRegen: { row: 1, at: 2 },
+  maxMana: { row: 1, at: 3 },
+  manaRegen: { row: 1, at: 4 },
+  stealth: { row: 2, at: 0 }
+};
+
+/** The weights in their rows, each row in its order. */
+const WEIGHT_ROWS: readonly (readonly GearWeightField[])[] = [0, 1, 2].map((row) =>
+  GEAR_WEIGHT_FIELDS.filter((field) => WEIGHT_PLACE[field].row === row).sort(
+    (a, b) => WEIGHT_PLACE[a].at - WEIGHT_PLACE[b].at
+  )
+);
+
 export interface BetterGearFieldsProps {
   /** `automation.loot.upgrades`, Auto-Get Better Gear. */
   upgrades: boolean;
@@ -74,9 +100,9 @@ export interface BetterGearFieldsProps {
 /**
  * Auto-Get Better Gear and the gear weights (`automation.loot.upgrades`,
  * `automation.loot.gearWeights`, todo 117): whether floor gear is taken and
- * worn, and how many of an item's AC points one point of each ability is
- * worth wherever gear is ranked, and how many better items the Gear card
- * offers a slot (`automation.gear.offersPerSlot`). In the Gear section of both pages (the
+ * worn, what one point of each ability is worth in AC wherever gear is
+ * ranked, and how many better items the Gear card offers a slot
+ * (`automation.gear.offersPerSlot`). In the Gear section of both pages (the
  * user, 2026-10-12), though the keys stay in the loot block they always had.
  */
 export default function BetterGearFields({
@@ -92,40 +118,44 @@ export default function BetterGearFields({
   return (
     <fieldset className="settings-menus" data-fieldset="gear-better">
       <legend>{t('settings.gear.betterLegend')}</legend>
-      <CheckField
-        checked={upgrades}
-        hint={t('settings.gear.upgradesHint')}
-        label={t('settings.gear.upgradesLabel')}
-        name={`${namePrefix}-upgrades`}
-        setting="automation.loot.upgrades"
-        onChange={onUpgrades}
-      />
-      <p className="settings-note">{t('settings.gear.betterNote')}</p>
       <div className="settings-inline">
-        {GEAR_WEIGHT_FIELDS.map((field) => (
-          <NumberField
-            hint={words[field].hint}
-            key={field}
-            label={words[field].label}
-            name={`${namePrefix}-weight-${field}`}
-            setting="automation.loot.gearWeights"
-            onChange={(value) =>
-              onWeights(
-                asGearWeights({ ...weights, [field]: Number.parseInt(value, 10) || 0 }, weights)
-              )
-            }
-            value={String(weights[field])}
-          />
-        ))}
+        <CheckField
+          checked={upgrades}
+          hint={t('settings.gear.upgradesHint')}
+          label={t('settings.gear.upgradesLabel')}
+          name={`${namePrefix}-upgrades`}
+          setting="automation.loot.upgrades"
+          onChange={onUpgrades}
+        />
+        <NumberField
+          hint={t('settings.gear.perSlotHint')}
+          label={t('settings.gear.perSlot')}
+          name={`${namePrefix}-per-slot`}
+          setting="automation.gear.offersPerSlot"
+          onChange={onPerSlot}
+          value={perSlot}
+        />
       </div>
-      <NumberField
-        hint={t('settings.gear.perSlotHint')}
-        label={t('settings.gear.perSlot')}
-        name={`${namePrefix}-per-slot`}
-        setting="automation.gear.offersPerSlot"
-        onChange={onPerSlot}
-        value={perSlot}
-      />
+      <p className="settings-note">{t('settings.gear.betterNote')}</p>
+      {WEIGHT_ROWS.map((row) => (
+        <div className="settings-inline" key={row[0]}>
+          {row.map((field) => (
+            <NumberField
+              hint={words[field].hint}
+              key={field}
+              label={words[field].label}
+              name={`${namePrefix}-weight-${field}`}
+              setting="automation.loot.gearWeights"
+              onChange={(value) =>
+                onWeights(
+                  asGearWeights({ ...weights, [field]: Number.parseInt(value, 10) || 0 }, weights)
+                )
+              }
+              value={String(weights[field])}
+            />
+          ))}
+        </div>
+      ))}
     </fieldset>
   );
 }

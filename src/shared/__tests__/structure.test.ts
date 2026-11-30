@@ -179,7 +179,8 @@ const CEILINGS: Readonly<Record<string, number>> = {
   // Lowered by Name, Color and Theme, out together as one row (`LookFields`, ui_cleanup 03).
   // Lowered by the Sneaking and Light fieldsets drawing their own legends, and
   // Places to Avoid folded into Route Costs (ui_cleanup 08).
-  'src/renderer/src/components/CharacterForm.tsx': 1005
+  // Lowered by Equipment Sets drawn by one component on both pages (ui_cleanup 11).
+  'src/renderer/src/components/CharacterForm.tsx': 1004
 };
 
 /**

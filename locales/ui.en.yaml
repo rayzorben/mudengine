@@ -6180,13 +6180,12 @@ settings:
     warning: A point bought here is permanent, and the screen it is bought on renames the character
       if anything else is typed into it. The client types only numbers, only into the six stat
       fields, then saves.
-    stats: Auto Train Stats
+    stats: Auto-Train Stats
     # Going to collect the level. Experience past the threshold does nothing
     # at all until a trainer is paid, so a client left overnight without this
     # comes back with a night's experience and the same character.
-    levels: Go and Train Levels
-    levelsHint: When you have enough exp, walk to a trainer and level. Off by default, because a
-      character saving up levels for a reroll should not be leveled without asking.
+    levels: Auto-Train Levels
+    levelsHint: Walks to a trainer and trains when the character has the exp for a level.
     trainerLabel: Trainer
     # Todo 80: MegaMUD's train-above ceiling.
     upToLabel: Train Up To Level
@@ -6205,13 +6204,10 @@ settings:
     statHorizon: Points Looked Ahead
     statHorizonHint: How many points of each stat are weighed when points go where they raise the
       exp rate most. Most of what a stat does comes in steps of three to ten points.
-    pick: Spend points on
-    pickHint:
-      The stat that raises the exp rate most is worked out at each level, from what each stat's
-      next few points do at the best place this character can safely hunt, per CP. Health counts only
-      for what the extra hit points let this character hunt. Where no stat adds anything, the points
-      are kept.
-    pickExp: The stat that raises the exp rate most
+    pick: Spend CPs On
+    pickHint: Puts each CP into the stat whose next points raise the exp rate most where this
+      character can safely hunt.
+    pickExp: Most exp per CP
     pickWanted: The values below
     wantedNote: The value each stat should reach. 0, or a value at or below the current one, leaves
       that stat alone; values above the race's maximum are capped. The first ten points above the
@@ -6640,14 +6636,14 @@ settings:
     note: A set names only the slots it cares about. What the character wears is the "always" set
       with whichever other set applies on top, so "Moving" can be one line about boots instead of a
       full copy of your gear.
-    enabled: Swap Gear to Suit
+    enabled: Auto-Gear
     enabledHint: 'When on, the sets below are put on and taken off as the situation changes:
       walking, fighting, or fighting one named monster. The off-hand item comes off before a
       two-handed weapon goes on, and the weapon hand goes first, so switching back frees the hand
       before the shield is equipped. With no backstab set written, the carried weapon that
       backstabs hardest is worn for a bs opener and your own weapon goes back for the fight.'
     resists: Wear Resist Gear
-    resistMinSavedLabel: Least Damage Saved
+    resistMinSavedLabel: Min Damage Saved
     resistMinSavedHint: Swaps in resist armour only when it saves at least this many hit points a
       round.
     resistsHint: Wears carried armour that resists the cold, fire, lightning, stone or water this
@@ -6656,34 +6652,34 @@ settings:
     upgradesHint: Picks up gear the world data ranks above what you wear in its slot, when you
       can wear it and your inventory has room for its weight, and puts it on.
     betterLegend: Better Gear
-    betterNote: How many of an item's AC points one point of each ability is worth when
-      Auto-Get Better Gear and the Gear card rank gear. 0 ignores it.
+    betterNote: What one point of each ability is worth in AC when Auto-Get Better Gear and the
+      Gear card rank gear. 0 ignores it.
     perSlot: Items per Slot
     perSlotHint: How many better items the Gear card lists for each slot, best first.
     weightDamageResistLabel: DR
     weightDamageResistHint: An item's DR, in the same points as its AC.
-    weightProtectionEvilLabel: ProtEvil
+    weightProtectionEvilLabel: Prot Evil
     weightProtectionEvilHint: Protection from evil. The server counts each point as 10 AC
       against an evil monster.
-    weightProtectionGoodLabel: ProtGood
+    weightProtectionGoodLabel: Prot Good
     weightProtectionGoodHint: Protection from good. The server counts each point as 10 AC
       against a good monster.
-    weightMaxDamageLabel: MaxDamage
+    weightMaxDamageLabel: Max Damage
     weightMaxDamageHint: Added to the top of every blow.
     weightAccuracyLabel: Accuracy
     weightAccuracyHint: Added to your chance to hit.
-    weightMaxHpLabel: MaxHP
+    weightMaxHpLabel: Max HP
     weightMaxHpHint: Hit points added to your maximum.
-    weightHpRegenLabel: HPRegen
+    weightHpRegenLabel: HP Regen
     weightHpRegenHint: Per cent added to each hit point tick.
-    weightMaxManaLabel: MaxMana
+    weightMaxManaLabel: Max Mana
     weightMaxManaHint: Mana added to your maximum. Counted only for a class that casts.
-    weightManaRegenLabel: ManaRgn
+    weightManaRegenLabel: Mana Regen
     weightManaRegenHint: Per cent added to each mana tick. Counted only for a class that casts.
     weightStealthLabel: Stealth
     weightStealthHint: Counted only while Auto-Sneak on Move is on, so a Stealth loss weighs
       against an item for a character that sneaks.
-    weightShockShieldLabel: ShockShield
+    weightShockShieldLabel: Shock Shield
     weightShockShieldHint: Damage done back to a monster that hits you.
     setAdd: Add a set
     setNamePlaceholder: What to call it
@@ -6691,7 +6687,7 @@ settings:
     setWhenAria: When set {number} applies
     setMobPlaceholder: Any monster
     setMobAria: Set {number} monster
-    setRemoveTitle: Remove this set
+    setRemove: Remove set
     setRemoveAria: Remove set {number}
     setShadowed: An earlier set already claims this situation, so this one never applies.
     itemAdd: Add an item
@@ -6705,15 +6701,15 @@ settings:
     whenMeditating: while meditating
     whenBackstab: when backstabbing
     whenFighting: while fighting
-    offRoundLegend: Between rounds
+    offRoundLegend: Between Rounds
     offRoundNote: Using an item on what you are fighting, between attacks. The game will not use a
       weapon that is not in hand, so with a two-handed weapon it costs six commands a round
       (off-hand off, weapon on, use, weapon back, off-hand back) against a limit of three. 0 rounds
       never uses it.
-    offRoundItem: Item to use
+    offRoundItem: Item to Use
     offRoundItemHint: The item, as your inventory lists it. It is put in hand, used on whatever you
       are fighting, and your gear is put back afterwards.
-    offRoundEvery: Every (rounds)
+    offRoundEvery: Rounds Between Uses
     offRoundEveryHint: At most one use every this many rounds. 0 never uses it. Each use is a round
       this character is not attacking, so a low number in a long fight means fewer attacks.
   sections:
@@ -8199,18 +8195,18 @@ automation:
     refusalNotReached: 'Did not reach {room} to train: {why}'
     refusalUnanswered: Sent train at {trainer} and the level did not change. Train by hand, or check
       the trainer.
-    nothingWanted: 'Auto Train Stats: {cp} CP unspent, but every target stat is at or below your
+    nothingWanted: 'Auto-Train Stats: {cp} CP unspent, but every target stat is at or below your
       current stats ({figures}). Raise a target under Training to spend them.'
-    nothingAffordable: 'Auto Train Stats: {cp} CP unspent, but the cheapest target point
+    nothingAffordable: 'Auto-Train Stats: {cp} CP unspent, but the cheapest target point
       ({attribute}, {cost} CP) costs more than that.'
     whyNothingWanted: every target stat is at or below its current value
     # Todo 83: points go where they raise the exp rate most.
-    byExpChose: 'Auto Train Stats: {points} more {attribute} adds the most exp per CP here, about
+    byExpChose: 'Auto-Train Stats: {points} more {attribute} adds the most exp per CP here, about
       {gain} an hour for {cost} CP.'
-    byExpNothing: 'Auto Train Stats: {cp} CP unspent, and no stat raises the exp rate at the places
+    byExpNothing: 'Auto-Train Stats: {cp} CP unspent, and no stat raises the exp rate at the places
       this character can hunt. Keeping them for a later level.'
-    byExpWaiting: 'Auto Train Stats: {cp} CP unspent; weighing them once the fight odds are worked out.'
-    byExpUnread: "Auto Train Stats: {cp} CP unspent, but the race's stat ranges are not read yet, so
+    byExpWaiting: 'Auto-Train Stats: {cp} CP unspent; weighing them once the fight odds are worked out.'
+    byExpUnread: "Auto-Train Stats: {cp} CP unspent, but the race's stat ranges are not read yet, so
       no stat can be weighed."
     whyByExpNothing: no stat raises the exp rate
     whyByExpUnread: the race's stat ranges are not read
@@ -8504,7 +8500,7 @@ automation:
     forPlace: 'Wearing {items} against what this room casts.'
     placeBack: 'Putting {items} back on.'
     backstabWeapon: 'your backstab weapon, {item}'
-    betterBackstabWeapon: '{item} would backstab harder than {hand}. Turn on Swap Gear to Suit to
+    betterBackstabWeapon: '{item} would backstab harder than {hand}. Turn on Auto-Gear to
       wear it for the backstab.'
     missingFromSet: '{item} is in an equipment set but not in your inventory.'
     offRound: 'Using {item} on {target} between rounds.'

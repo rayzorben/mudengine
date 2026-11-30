@@ -13,9 +13,8 @@ import MobRuleList from './MobRuleList';
 import SettingsSection from './SettingsSection';
 import { CHARACTER_SECTION_LABEL, isShared } from './characterNav';
 import BetterGearFields from './BetterGearFields';
-import GearSetList from './GearSetList';
 import OffRoundFields from './OffRoundFields';
-import GearSwitches from './GearSwitches';
+import EquipmentSetsFieldset from './EquipmentSetsFieldset';
 import HangUpFieldset from './HangUpFieldset';
 import LaidSettings from './LaidSettings';
 import AfkFieldset from './AfkFieldset';
@@ -736,25 +735,18 @@ export default function CharacterForm({
             invocation is its own fieldset: another verb (`use`),
             and the only control that spends a round.
           */}
-          <fieldset className="settings-menus" data-fieldset="gear">
-            <legend>{t('settings.gear.legend')}</legend>
-            <p className="settings-note">{t('settings.gear.note')}</p>
-            <GearSwitches
-              enabled={form.gearEnabled}
-              namePrefix="gear"
-              onEnabled={(value) => patch({ gearEnabled: value })}
-              onResists={(value) => patch({ gearResists: value })}
-              minSaved={form.gearResistMinSaved}
-              onMinSaved={(value) => patch({ gearResistMinSaved: value })}
-              resists={form.gearResists}
-            />
-            <GearSetList
-              mobs={mobs}
-              namePrefix="gear-set"
-              onChange={(gearSets) => patch({ gearSets })}
-              sets={form.gearSets}
-            />
-          </fieldset>
+          <EquipmentSetsFieldset
+            enabled={form.gearEnabled}
+            minSaved={form.gearResistMinSaved}
+            mobs={mobs}
+            namePrefix="gear"
+            onEnabled={(value) => patch({ gearEnabled: value })}
+            onMinSaved={(value) => patch({ gearResistMinSaved: value })}
+            onResists={(value) => patch({ gearResists: value })}
+            onSets={(gearSets) => patch({ gearSets })}
+            resists={form.gearResists}
+            sets={form.gearSets}
+          />
 
           <BetterGearFields
             namePrefix="gear"
@@ -782,44 +774,51 @@ export default function CharacterForm({
             <legend>{t('settings.train.legend')}</legend>
             <p className="settings-warn">{t('settings.train.warning')}</p>
             {/* Collecting the level (todo 18), first: its points are what the stat screen spends. */}
-            <CheckField
-              checked={form.trainLevels}
-              hint={t('settings.train.levelsHint')}
-              label={t('settings.train.levels')}
-              name="train-levels"
-              setting="automation.train.levels"
-              onChange={(value) => patch({ trainLevels: value })}
-            />
+            <div className="settings-inline">
+              <CheckField
+                checked={form.trainLevels}
+                hint={t('settings.train.levelsHint')}
+                label={t('settings.train.levels')}
+                name="train-levels"
+                setting="automation.train.levels"
+                onChange={(value) => patch({ trainLevels: value })}
+              />
+              {form.trainLevels && (
+                <>
+                  {/* Only the rooms the realm says take this character at this level. */}
+                  <SelectField
+                    hint={t('settings.train.trainerHint')}
+                    label={t('settings.train.trainerLabel')}
+                    name="train-trainer"
+                    setting="automation.train.trainer"
+                    onChange={(value) => patch({ trainTrainer: value })}
+                    options={[
+                      { value: '', label: t('settings.train.trainerCheapest') },
+                      ...(trainers ?? []).map((entry) => ({
+                        value: String(entry.shop),
+                        label: t('settings.train.trainerOption', {
+                          name: entry.name,
+                          room: entry.roomName,
+                          cost: entry.cost.toLocaleString()
+                        })
+                      }))
+                    ]}
+                    value={form.trainTrainer}
+                    wide="pair"
+                  />
+                  <NumberField
+                    hint={t('settings.train.upToHint')}
+                    label={t('settings.train.upToLabel')}
+                    name="train-up-to"
+                    setting="automation.train.upTo"
+                    onChange={(value) => patch({ trainUpTo: value })}
+                    value={form.trainUpTo}
+                  />
+                </>
+              )}
+            </div>
             {form.trainLevels && (
               <>
-                {/* Only the rooms the realm says take this character at this level. */}
-                <SelectField
-                  hint={t('settings.train.trainerHint')}
-                  label={t('settings.train.trainerLabel')}
-                  name="train-trainer"
-                  setting="automation.train.trainer"
-                  onChange={(value) => patch({ trainTrainer: value })}
-                  options={[
-                    { value: '', label: t('settings.train.trainerCheapest') },
-                    ...(trainers ?? []).map((entry) => ({
-                      value: String(entry.shop),
-                      label: t('settings.train.trainerOption', {
-                        name: entry.name,
-                        room: entry.roomName,
-                        cost: entry.cost.toLocaleString()
-                      })
-                    }))
-                  ]}
-                  value={form.trainTrainer}
-                />
-                <NumberField
-                  hint={t('settings.train.upToHint')}
-                  label={t('settings.train.upToLabel')}
-                  name="train-up-to"
-                  setting="automation.train.upTo"
-                  onChange={(value) => patch({ trainUpTo: value })}
-                  value={form.trainUpTo}
-                />
                 {/*
                   Said out loud, because an empty picker and a
                   picker still loading look the same and mean

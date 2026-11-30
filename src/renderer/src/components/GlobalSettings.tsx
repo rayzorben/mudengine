@@ -25,9 +25,8 @@ import StatlineSections from './StatlineSections';
 import LoopFields from './LoopFields';
 import MobRuleList from './MobRuleList';
 import BetterGearFields from './BetterGearFields';
-import GearSetList from './GearSetList';
 import OffRoundFields from './OffRoundFields';
-import GearSwitches from './GearSwitches';
+import EquipmentSetsFieldset from './EquipmentSetsFieldset';
 import PotionList from './PotionList';
 import RoomNameList from './RoomNameList';
 import SettingsNav, { type NavFieldset } from './SettingsNav';
@@ -1856,27 +1855,20 @@ export default function GlobalSettings({
               page is every realm — the field stays typable, as the potion
               rules' does.
             */}
-            <fieldset className="settings-menus" data-fieldset="gear">
-              <legend>{t('settings.gear.legend')}</legend>
-              <p className="settings-note">{t('settings.gear.note')}</p>
-              <GearSwitches
-                enabled={draft.automation.gear.enabled}
-                namePrefix="global-gear"
-                onEnabled={(enabled) => automation({ gear: { ...draft.automation.gear, enabled } })}
-                onResists={(resists) => automation({ gear: { ...draft.automation.gear, resists } })}
-                minSaved={draft.automation.gear.resistMinSaved}
-                onMinSaved={(value) =>
-                  automation({ gear: { ...draft.automation.gear, resistMinSaved: whole(value) } })
-                }
-                resists={draft.automation.gear.resists}
-              />
-              <GearSetList
-                mobs={[]}
-                namePrefix="global-gear-set"
-                onChange={(sets) => automation({ gear: { ...draft.automation.gear, sets } })}
-                sets={draft.automation.gear.sets}
-              />
-            </fieldset>
+            <EquipmentSetsFieldset
+              enabled={draft.automation.gear.enabled}
+              minSaved={draft.automation.gear.resistMinSaved}
+              mobs={[]}
+              namePrefix="global-gear"
+              onEnabled={(enabled) => automation({ gear: { ...draft.automation.gear, enabled } })}
+              onMinSaved={(value) =>
+                automation({ gear: { ...draft.automation.gear, resistMinSaved: whole(value) } })
+              }
+              onResists={(resists) => automation({ gear: { ...draft.automation.gear, resists } })}
+              onSets={(sets) => automation({ gear: { ...draft.automation.gear, sets } })}
+              resists={draft.automation.gear.resists}
+              sets={draft.automation.gear.sets}
+            />
 
             <BetterGearFields
               namePrefix="global-gear"
