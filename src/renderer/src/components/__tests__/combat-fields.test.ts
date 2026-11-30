@@ -58,6 +58,7 @@ function draw(): void {
     shelf: { catalogue: [], picking: false, onOpenPicker: noop, onDonePicking: noop },
     inheritedLoops: [],
     onToggleLoop: noop,
+    onStartLoop: noop,
     actions: null
   };
   probe.render(createElement(CharacterForm, props));

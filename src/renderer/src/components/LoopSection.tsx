@@ -16,6 +16,12 @@ export interface LoopSectionProps {
   note: React.ReactNode;
   /** Said when something about these loops can be wrong without looking wrong. */
   warning?: string | undefined;
+  /**
+   * Start a loop now, through the palette's own call (`IpcApi.startLoop`).
+   * Absent where no character is in the realm to walk it: Global, a realm's
+   * page, and a character that is not logged in. Then no row has a Start.
+   */
+  onStart?: ((name: string) => void) | undefined;
   /** The shelf: null while it is being read, absent while it is closed. */
   catalogue: Loop[] | null;
   picking: boolean;
@@ -47,6 +53,7 @@ export type LoopShelf = Pick<
 export default function LoopSection({
   loops,
   onToggle,
+  onStart,
   inherited = [],
   note,
   warning,
@@ -56,6 +63,21 @@ export default function LoopSection({
   onDonePicking
 }: LoopSectionProps): React.JSX.Element {
   const chosen = new Set(loops.map((loop) => loop.name));
+  // Beside each row's stop count, owned or inherited: the character walks both.
+  const start = (name: string): React.ReactNode =>
+    onStart !== undefined && (
+      <button
+        aria-label={t('settings.loopSection.startAriaLabel', { loopName: name })}
+        className="quiet"
+        data-action="loop-start"
+        onClick={() => onStart(name)}
+        title={t('settings.loopSection.startTitle')}
+        type="button"
+      >
+        <Icon name="play" />
+        {t('settings.loopSection.start')}
+      </button>
+    );
 
   return (
     <fieldset className="settings-menus" data-fieldset="loops">
@@ -73,6 +95,7 @@ export default function LoopSection({
                   ? t('settings.loopPicker.stopsCount.one', { count: loop.stops.length })
                   : t('settings.loopPicker.stopsCount.many', { count: loop.stops.length })}
               </span>
+              {start(loop.name)}
               <button
                 aria-label={t('settings.loopSection.removeAriaLabel', { loopName: loop.name })}
                 className="quiet"
@@ -119,6 +142,7 @@ export default function LoopSection({
                     ? t('settings.loopSection.scopeGlobal')
                     : (owner ?? t('settings.loopSection.scopeRealm'))}
                 </span>
+                {start(loop.name)}
               </li>
             ))}
           </ul>

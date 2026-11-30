@@ -120,6 +120,8 @@ export interface CharacterFormProps {
   shelf: LoopShelf;
   inheritedLoops: ScopedLoop[];
   onToggleLoop(loop: Loop): void;
+  /** Start a loop now; drawn on each loop row only while `sheet.inGame`. */
+  onStartLoop(name: string): void;
   /** The row under the form: the create button, or the way back and the removal. */
   actions: React.ReactNode;
 }
@@ -183,6 +185,7 @@ export default function CharacterForm({
   shelf,
   inheritedLoops,
   onToggleLoop,
+  onStartLoop,
   actions
 }: CharacterFormProps): React.JSX.Element {
   const { trainers, serving, wards, mobs, banks } = realm;
@@ -678,13 +681,7 @@ export default function CharacterForm({
 
       {shows('hunting') && (
         <SettingsSection {...sectionOf('hunting')}>
-          {/*
-            Where the character should be at all (todo 05), beside
-            the loops rather than under Training: what it decides
-            is a place, and the loop it runs when it gets there is
-            built from the survey rather than taken off the shelf
-            above.
-          */}
+          {/* Where the character should be at all (todo 05): what it decides is a place. */}
           <HuntingFieldset
             cash={form.huntCash}
             choices={form.huntChoices}
@@ -702,17 +699,15 @@ export default function CharacterForm({
           />
 
           {/*
-            The loops this character owns, and the ones it merely
-            walks. A separate fieldset from the two switches above
-            rather than three more rows in one, because they answer
-            different questions: those are what a route may do on
-            the way, and this is where the character goes at all.
+            The loops this character owns, and the ones it merely walks, each
+            with a Start while the character is in the game to walk it.
           */}
           <LoopSection
             {...shelf}
             inherited={inheritedLoops}
             loops={form.loops}
             note={t('settings.movement.loopsNote')}
+            onStart={sheet.inGame ? onStartLoop : undefined}
             onToggle={onToggleLoop}
             /*
               The one thing about this that can be wrong without

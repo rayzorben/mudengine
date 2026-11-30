@@ -131,7 +131,7 @@ const CEILINGS: Readonly<Record<string, number>> = {
   // Lowered by the tab placement, passed to the palette whole (2026-10-26).
   // Lowered by the client lists' and roster ask's comments, one line each, as the game view's openers came (todo 20261102-1523-01).
   // Lowered by the theme controls, passed to the palette whole, as the theme picker came (2026-11-15).
-  'src/renderer/src/App.tsx': 1449,
+  'src/renderer/src/App.tsx': 1448,
   // Lowered by the sneak before each step, out whole (`walk/Sneak.ts`), and by
   // the move timing, out whole (`walk/StepTimes.ts`, todo 00).
   // Lowered by the fight hold's comment, condensed as `FoughtPath` came (2026-10-10).
@@ -179,7 +179,7 @@ const CEILINGS: Readonly<Record<string, number>> = {
   // Lowered by Name, Color and Theme, out together as one row (`LookFields`, ui_cleanup 03).
   // Lowered by the Sneaking and Light fieldsets drawing their own legends, and
   // Places to Avoid folded into Route Costs (ui_cleanup 08).
-  'src/renderer/src/components/CharacterForm.tsx': 1010
+  'src/renderer/src/components/CharacterForm.tsx': 1005
 };
 
 /**

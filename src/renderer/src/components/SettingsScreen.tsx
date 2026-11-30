@@ -104,14 +104,12 @@ export interface SettingsScreenProps extends CharacterRealmLoaders {
   /** Native picker for a realm database. Resolves to null if dismissed. */
   chooseRealm(): Promise<string | null>;
   /**
-   * The loops the client ships, for the Movement tab to offer.
-   *
-   * Asked for when the shelf is opened rather than with the settings snapshot:
-   * it is four hundred loops, and most visits to this screen are about a
-   * password. Resolves to an empty list rather than throwing — an empty shelf
-   * is a package missing its data, and a hand-written loop still works.
+   * The loops the client ships, asked for when the shelf opens: four hundred of
+   * them, and most visits here are about a password. Empty, never a throw.
    */
   loadLoops(): Promise<Loop[]>;
+  /** A loop row's Start: the palette's own call, through `useSettingsApi`. */
+  startLoop(session: SessionId, name: string): void;
 }
 
 /**
@@ -209,6 +207,7 @@ export default function SettingsScreen({
   folders,
   chooseRealm,
   loadLoops,
+  startLoop,
   ...realmLoaders
 }: SettingsScreenProps) {
   const [snapshot, setSnapshot] = useState<SettingsSnapshot | null>(null);
@@ -1093,6 +1092,7 @@ export default function SettingsScreen({
                   inheritedLoops={inheritedLoops}
                   sheet={sheet}
                   onManageRealms={goToServers}
+                  onStartLoop={(name) => selected !== null && startLoop(selected, name)}
                   onSubmit={(event) => void submitCharacter(event)}
                   onToggleLoop={toggleLoop}
                   palette={palette}

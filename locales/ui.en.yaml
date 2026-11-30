@@ -6141,38 +6141,40 @@ settings:
     searchPlaceholderLoading: Search the built-in loops
   loopSection:
     addLoop: Add a loop
-    empty: None. A loop is a list of rooms walked in order; add one below, and start it from the
-      palette.
+    empty: None. A loop is a list of rooms walked in order; add one below.
     heading: Loops
     inheritedNote: 'It also walks {count} it does not own, edited where {itLivesOrTheyLive}:'
     removeAriaLabel: Remove {loopName}
     removeTitle: Remove this loop
     scopeGlobal: every character
     scopeRealm: this realm
-  # Going hunting on its own -- `automation.hunting` (todo 05). Under Movement
-  # beside the loops: what it decides is a place.
+    start: Start
+    startAriaLabel: Start {loopName}
+    startTitle: Walk to this loop and start it
+  # Going hunting on its own -- `automation.hunting` (todo 05). In the Hunting
+  # section above the loops: what it decides is a place.
   hunting:
-    auto: Auto-Hunt (Find the Best Spot)
+    auto: Auto-Hunt
     autoHint: When there is nothing else to do, walks to the best hunting spot within reach and loops around it.
     legend: Hunting
     note: The Hunting card rates every lair the map reaches for this character. This goes to the top
       pick without a click.
-    radius: Look Within (Steps)
-    radiusHint: How far to look for a lair, in steps. Blank is everywhere the exits reach.
-    cash: Cash an Hour (Copper)
+    radius: Look Within
+    radiusHint: How far to look for a lair; blank is everywhere the exits reach.
+    cash: Cash an Hour
     cashHint: Copper an hour the hunt should earn; blank is exp alone.
-    moveMargin: Move When Better By %
+    moveMargin: Move When Better By
     moveMarginHint: How much more exp an hour another spot must pay than this one before the
       hunt walks there.
-    cashExpShare: Cash Spot Exp Floor %
+    cashExpShare: Cash Spot Exp Floor
     cashExpShareHint: Under a cash floor, a spot's copper counts only while its exp an hour is at
       least this share of the best spot's.
-    betterSpotRadius: Better Spot Within (steps)
+    betterSpotRadius: Better Spot Within
     betterSpotRadiusHint: How far a loop that stopped for earning too little exp looks for a better
       spot to name.
-    trivialLevelMargin: Too Easy Health Margin %
-    trivialLevelMarginHint: A room that could not take a tenth of your health off you unarmoured is
-      left out as too easy; your health is read this much lower for that test.
+    trivialLevelMargin: Too Easy Margin
+    trivialLevelMarginHint: A room too weak to take a tenth of your health is left out as too easy,
+      with your health counted this much lower to be safe.
   train:
     legend: Training
     warning: A point bought here is permanent, and the screen it is bought on renames the character
