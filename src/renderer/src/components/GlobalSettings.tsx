@@ -288,12 +288,7 @@ const SECTION_LABEL: Record<Section, string> = {
   rewrites: t('settings.tabs.rewrites')
 };
 
-import {
-  barOf,
-  fractionOf as fraction,
-  percentOf as percent,
-  wholeOf as whole
-} from '../lib/form';
+import { barOf, fractionOf as fraction, percentOf as percent, wholeOf as whole } from '../lib/form';
 
 /**
  * Keys whose value is a block a spread-merge is sound for. Arrays are shut
