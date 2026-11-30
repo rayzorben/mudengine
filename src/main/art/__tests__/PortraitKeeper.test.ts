@@ -123,6 +123,8 @@ describe('when a portrait is asked for', () => {
   let asked: PortraitFacts[];
   let published: PortraitChange[];
   let said: string[];
+  /** The activity log's lines. */
+  let recorded: string[];
   let enabled: boolean;
   let answer: PortraitResult;
   /** The hour between new drawings, none unless a test is about it. */
@@ -133,7 +135,7 @@ describe('when a portrait is asked for', () => {
 
   /** Each keeper writes into its own test's lists. */
   const keeper = () => {
-    const [ownAsked, ownPublished, ownSaid] = [asked, published, said];
+    const [ownAsked, ownPublished, ownSaid, ownRecorded] = [asked, published, said, recorded];
     const one = new PortraitKeeper({
       source: {
         portraitOf: async (facts) => {
@@ -147,7 +149,7 @@ describe('when a portrait is asked for', () => {
       everyMs: () => everyMs,
       publish: (view) => ownPublished.push(view),
       say: (message) => ownSaid.push(message),
-      record: () => {}
+      record: (text) => ownRecorded.push(text)
     });
     made.push(one);
     return one;
@@ -170,6 +172,7 @@ describe('when a portrait is asked for', () => {
     asked = [];
     published = [];
     said = [];
+    recorded = [];
     enabled = true;
     answer = { kind: 'picture', bytes: PICTURE, type: 'image/webp' };
     everyMs = 0;
@@ -314,6 +317,20 @@ describe('when a portrait is asked for', () => {
     await until(() => one.current().status.kind === 'held');
     one.observe(helmed);
     await until(drawn(one));
+    expect(asked).toHaveLength(1);
+    one.dispose();
+  });
+
+  it('holds the same facts once, and records the hold once', async () => {
+    everyMs = 3_600_000;
+    const one = keeper();
+    one.observe(PROBE);
+    await until(() => asked.length === 1 && drawn(one)());
+    one.observe(helmed);
+    await until(() => one.current().status.kind === 'held');
+    // Quiet disk is the trigger: an ask that went round again would keep it busy.
+    await one.settled();
+    expect(recorded.filter((line) => line.includes('held until'))).toHaveLength(1);
     expect(asked).toHaveLength(1);
     one.dispose();
   });

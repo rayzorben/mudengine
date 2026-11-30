@@ -109,7 +109,8 @@ const CEILINGS: Readonly<Record<string, number>> = {
   // Lowered as `corridorsOn` went, the route and the plan reading the passage record (`passagesOn`).
   // Lowered by a room command's spell chain, out to `navigation/castChain.ts` with its one-off hit.
   // Lowered by the rows a room names, out to `mobRowsHere.ts` with the wanderers (2026-11-18).
-  'src/main/world/WorldGraph.ts': 2192,
+  // Lowered by the wards' room count, read off the router's `roomSpells` (2026-11-30).
+  'src/main/world/WorldGraph.ts': 2187,
   // Lowered by the record's seeding, one helper for `reset` and `forgetBelongings` (todo 05).
   // Lowered by the scroll's comment, shortened as `user-reads-known` came (todo 20).
   // Lowered by the death sentence's name, read by `deathNamed` beside `DeathSummons` (todo 57).
@@ -131,7 +132,7 @@ const CEILINGS: Readonly<Record<string, number>> = {
   // Lowered by the tab placement, passed to the palette whole (2026-10-26).
   // Lowered by the client lists' and roster ask's comments, one line each, as the game view's openers came (todo 20261102-1523-01).
   // Lowered by the theme controls, passed to the palette whole, as the theme picker came (2026-11-15).
-  'src/renderer/src/App.tsx': 1448,
+  'src/renderer/src/App.tsx': 1442,
   // Lowered by the sneak before each step, out whole (`walk/Sneak.ts`), and by
   // the move timing, out whole (`walk/StepTimes.ts`, todo 00).
   // Lowered by the fight hold's comment, condensed as `FoughtPath` came (2026-10-10).
@@ -145,6 +146,8 @@ const CEILINGS: Readonly<Record<string, number>> = {
   // Lowered by the live sheet beside Pick Locks and Use Meditate (todo 50).
   // Lowered by `sameJson`, read from `@shared/values` with the error helper (todo 143).
   // Lowered by the thresholds' comment, condensed as Reset to Sane Defaults came (2026-11-28).
+  // Held as the button moved to the heading, by the close glyph's comment condensed (2026-11-30).
+  // Lowered by the settings cleanup's shared footer, nav and realm rail (ui_cleanup, 2026-11-30).
   'src/renderer/src/components/SettingsScreen.tsx': 1204,
   // Out of the screen whole (741), so it may not grow back into a monolith;
   // lowered by its login rows, shared with the realm's form (811), and by the

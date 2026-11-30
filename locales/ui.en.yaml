@@ -4936,6 +4936,11 @@ cards:
   settings:
     followsClient: Follow the client's own theme
     followsClientShort: Client
+    font:
+      family: Font
+      followsClient: the client's font
+      followsClientSize: the client's size
+      size: Size, px
     halves:
       dark: Dark
       light: Light
@@ -7337,15 +7342,15 @@ session:
       is unchanged.
     noticed: This may not be the same character as before ({signals}). Asking what to do.
   saneDefaults:
-    levelBrings: 'Level {level} has new sane defaults for {settings}. Reset to Sane Defaults on
-      the character page shows them.'
+    levelBrings: "Level {level} has new sane defaults for {settings}. Compare Recommended Settings at
+      the top of the character's settings shows them."
     badPaths: The list of settings to write did not read as a list of names, so nothing was written.
     noFile: This character has no file to write sane defaults into.
     noTree: The sane defaults file did not load, so nothing was written. The console says why.
     notKnown: The race, class and level are not known yet, so no sane defaults were written.
     refused: 'The sane defaults were not written: {error}'
     written: "Wrote the sane defaults for a level {level} {race} {className} into this character's
-      settings ({count} settings). Reset to Sane Defaults on the character page shows them."
+      settings ({count} settings). Compare Recommended Settings at the top of the settings shows them."
   memory:
     forgot: 'Forgot: "{command}" from {from}.'
     learned: 'Learned: {discovery}.'
@@ -7929,6 +7934,9 @@ automation:
     onForLap: 'The loop fights: auto-combat back on.'
     onAfterLaunch: 'Auto-combat back on: the last run before the client closed had turned it off.'
     onAtDial: 'Connecting: auto-combat back on.'
+    # Held during a run (Ray, 2026-11-30): the character fights while it cannot move.
+    onWhileHeld: 'Held fast during the run: auto-combat on until you can move again.'
+    offAfterHeld: 'No longer held: auto-combat off again for the rest of the run.'
     reason: 'auto-combat: {why}'
     reasonArrivalUnplaced: 'auto-combat: something arrived that the world data could not place'
     # Todo 828: a MajorMUD server goes on casting the area spell into an empty room.
@@ -9546,7 +9554,7 @@ reset:
     slots, the spellbook, measured spell durations and quest counters. What it learned about the
     realm stays: the map, the shops and the other players did not change.'
 
-# Reset to Sane Defaults on the character page: what the shipped defaults for
+# Compare Recommended Settings, in the settings heading: what the shipped defaults for
 # the character's race, class and level would change.
 saneDefaults:
   adopt: Write the ticked settings
@@ -9556,16 +9564,20 @@ saneDefaults:
   noSheet: The race, class and level are not known yet. Log the character in, then try again.
   noTree: The sane defaults file did not load. The console says why.
   none: none
-  note: Each setting below differs from the sane default. Untick one to leave it as it is.
-  nothing: Every setting is already at its sane default.
-  now: Now
+  nothing: Every setting is already as recommended.
   off: 'off'
   'on': 'on'
-  proposed: Sane default
-  reset: Reset to Sane Defaults
-  setting: Setting
-  title: 'Sane defaults for a level {level} {race} {className}'
-  titleUnknown: Sane defaults
+  compare: Compare Recommended Settings
+  # The tick on a section or a fieldset, read out: {name} is its heading.
+  keepAll: 'Every change under {name}'
+  kept: '{count} of {total} ticked'
+  # Under a field: the value it is not showing.
+  nowIs: 'now {value}'
+  recommendedIs: 'recommended {value}'
+  # The page for a setting no field on the settings pages edits.
+  otherPage: Other
+  title: 'Recommended settings for a level {level} {race} {className}'
+  titleUnknown: Recommended settings
 
 # A room a room search offers, and when a walk to it last started.
 rooms:

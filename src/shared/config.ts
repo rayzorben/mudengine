@@ -2934,6 +2934,20 @@ export function toCssFontStack(families: readonly string[]): string {
     .join(', ');
 }
 
+/** The font sizes, in pixels, that a font setting is held between. */
+export const FONT_SIZE_MIN = 6;
+export const FONT_SIZE_MAX = 72;
+
+/** A font size a font setting may hold: a whole number of pixels in range. */
+export function isFontSize(value: unknown): value is number {
+  return (
+    typeof value === 'number' &&
+    Number.isInteger(value) &&
+    value >= FONT_SIZE_MIN &&
+    value <= FONT_SIZE_MAX
+  );
+}
+
 /** Removes duplicates while keeping first-seen order. */
 function dedupe(families: readonly string[]): string[] {
   const seen = new Set<string>();
@@ -3000,7 +3014,7 @@ function normalizeFont(value: unknown, fallback: FontConfig): FontConfig {
   const raw = isRecord(value) ? value : {};
   return {
     family: familyList(raw['family'], fallback.family),
-    size: int(raw['size'], fallback.size, 6, 72)
+    size: int(raw['size'], fallback.size, FONT_SIZE_MIN, FONT_SIZE_MAX)
   };
 }
 

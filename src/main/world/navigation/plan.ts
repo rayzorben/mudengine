@@ -424,7 +424,8 @@ export function plan(
  * where the plan fetches nothing, carrying the fights of the rooms it wants
  * emptied (`fights`) for the panel to show and the walk to fight. A plan that
  * fetches first is no walk yet: refused, with the planned way, its keys in
- * order and its fights (`unlocks`) for whoever fetches them.
+ * order and its fights (`unlocks`) for whoever fetches them. A quest's plan
+ * buys a way's stoppers itself (`fetching`).
  */
 export function leg(
   realm: PlanRealm,
@@ -432,10 +433,11 @@ export function leg(
   from: RoomId,
   to: RoomId,
   traveller: Traveller,
-  options: RouteOptions = {}
+  options: RouteOptions = {},
+  fetching: Fetching = FETCHES_ALL
 ): Route {
   const direct = realm.route(from, to, traveller, options);
-  const made = planAfter(realm, oracle, direct, from, to, traveller);
+  const made = planAfter(realm, oracle, direct, from, to, traveller, fetching);
   if (made.kind === 'refused') return refusedLeg(direct, planRefusalsWords(made.refusals, t));
   const keyed = keyedRoute(made);
   if (keyed !== null) {
@@ -459,7 +461,8 @@ export function leg(
   // reader, the way round what the player keeps out of is planned as a walk
   // too, and a way through a door the walk went round is weighed.
   const keptOut = direct.keptOut;
-  const round = keptOut?.round.blocked === true ? leg(realm, oracle, from, to, traveller) : null;
+  const round =
+    keptOut?.round.blocked === true ? leg(realm, oracle, from, to, traveller, {}, fetching) : null;
   const offered =
     options.alternatives === true && direct.keysAhead === true
       ? keyedOffer(realm, oracle, from, to, traveller, direct)

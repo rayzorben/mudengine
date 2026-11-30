@@ -987,6 +987,57 @@ describe('owning the status line', () => {
     expect(sent(queue)).toEqual(commands);
   });
 
+  it('sends the template once when the setting is switched on in the realm', () => {
+    const { routines, queue } = make();
+    routines.onCharacter(inRealm);
+    // The positive control: the entry batch went without it.
+    expect(sent(queue)).toContain('rm');
+    expect(sent(queue)).not.toContain(SET_STATLINE);
+    const on = { ...DEFAULT_CONFIG.automation, enabled: true, statline: { control: true } };
+    routines.configure(on);
+    expect(sent(queue).filter((command) => command === SET_STATLINE)).toHaveLength(1);
+    expect(sent(queue).at(-1)).toBe('pro');
+    routines.configure(on);
+    expect(sent(queue).filter((command) => command === SET_STATLINE)).toHaveLength(1);
+  });
+
+  it('waits for automation to be on before sending a template switched on mid-session', () => {
+    const { routines, queue } = make();
+    routines.onCharacter(inRealm);
+    expect(sent(queue)).toContain('rm');
+    const on = { ...DEFAULT_CONFIG.automation, enabled: false, statline: { control: true } };
+    routines.configure(on);
+    expect(sent(queue)).not.toContain(SET_STATLINE);
+    routines.configure({ ...on, enabled: true });
+    expect(sent(queue)).toContain(SET_STATLINE);
+  });
+
+  it('asks again on the next save when the queue refused the template', () => {
+    const { routines, queue } = make();
+    routines.onCharacter(inRealm);
+    expect(sent(queue)).toContain('rm');
+    const on = { ...DEFAULT_CONFIG.automation, enabled: true, statline: { control: true } };
+    queue.hold('stat screen');
+    routines.configure(on);
+    expect(sent(queue)).not.toContain(SET_STATLINE);
+    queue.release();
+    routines.configure(on);
+    expect(sent(queue)).toContain(SET_STATLINE);
+  });
+
+  it('sends nothing when switched on after the character left the realm', () => {
+    const { routines, queue } = make();
+    routines.onCharacter(inRealm);
+    expect(sent(queue)).toContain('rm');
+    routines.onCharacter({ ...EMPTY_CHARACTER, phase: 'authenticating' });
+    routines.configure({
+      ...DEFAULT_CONFIG.automation,
+      enabled: true,
+      statline: { control: true }
+    });
+    expect(sent(queue)).not.toContain(SET_STATLINE);
+  });
+
   it('sends neither while the setting is off, though the entry batch still goes', () => {
     const { routines, queue } = make();
     routines.onCharacter(inRealm);

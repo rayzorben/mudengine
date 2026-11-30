@@ -17,6 +17,7 @@ function errands(notices: string[]): Errands {
       tracker: { current: EMPTY_CHARACTER, pendingMoves: 0 },
       fightRecord: {},
       combatOn: () => true,
+      wardsUsed: () => false,
       lore: {}
     } as unknown as ErrandsParts,
     {

@@ -168,6 +168,11 @@ export class Routines implements SessionModule {
   private sheetAskedAt: number | null = null;
   /** The wrong-book correction has run, so it can only run once. */
   private bookCorrected = false;
+  /**
+   * `set statline` went this connection, so a settings save with control
+   * still on does not send it again; switching control off re-arms it.
+   */
+  private statlineAsked = false;
 
   /** The party listing on its clock and after a round (todo 831). See `PartyListing`. */
   private readonly partyListing: PartyListing;
@@ -212,6 +217,11 @@ export class Routines implements SessionModule {
 
   configure(config: AutomationConfig): void {
     this.config = config;
+    // Control switched on in the realm: the entry batch has gone, so
+    // `set statline` goes now. Yang's was switched on mid-session and the
+    // prompt stayed `[HP=77/MA=65]:` until the next login (2026-11-30).
+    if (!config.statline.control) this.statlineAsked = false;
+    else if (this.entryAsked && this.inRealm) this.askForTheStatline();
     this.armIdle();
   }
 
@@ -230,6 +240,7 @@ export class Routines implements SessionModule {
     this.rosterAskedAt = 0;
     this.askedBook = null;
     this.bookCorrected = false;
+    this.statlineAsked = false;
     this.lastSent = Date.now();
     this.inRealm = false;
     this.partyListing.reset();
@@ -411,14 +422,17 @@ export class Routines implements SessionModule {
    * room.
    */
   private askForTheStatline(): void {
-    if (!this.config.enabled || !this.config.statline.control) return;
-    this.queue.enqueue({
+    if (!this.config.enabled || !this.config.statline.control || this.statlineAsked) return;
+    // A refused offer leaves the latch armed, so the next save or entry asks again.
+    const offered = this.queue.offer({
       command: SET_STATLINE,
       priority: 'probe',
       coalesceKey: 'probe:statline',
       reason: t('automation.routines.reasonStatline'),
       decision: STATLINE
     });
+    if (!taken(offered)) return;
+    this.statlineAsked = true;
     this.askProfile();
   }
 

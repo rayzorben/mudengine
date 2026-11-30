@@ -299,6 +299,15 @@ export interface CardSettings {
    */
   theme?: Partial<Record<Appearance, ThemeId>>;
   /**
+   * A font for this card alone (Ray, 2026-11-29): the families first, as
+   * `ui.font.family` holds them, completed by `resolveUiFonts`. Absent follows
+   * `ui.font`. Data columns stay on `--font-mono`, which is fixed-pitch
+   * everywhere; the size reaches them.
+   */
+  fontFamily?: string[];
+  /** This card's text size in pixels, in place of `ui.font.size`. */
+  fontSize?: number;
+  /**
    * Talk card: draw the time beside each line. On unless this says otherwise.
    *
    * The time is *recorded* either way — `Block.at` is stamped by the classifier
@@ -351,6 +360,17 @@ export interface CardSettings {
 
 /** What a card is set to when nothing has been set on it. */
 export const NO_CARD_SETTINGS: CardSettings = {};
+
+/**
+ * A card settings change as the activity log writes it: `fontSize=14
+ * fontFamily=["Menlo"]`, and `default` for a field put back. Nothing a card
+ * keeps is private, so the values are written whole.
+ */
+export function describeCardChange(change: Partial<CardSettings>): string {
+  return Object.entries(change)
+    .map(([field, value]) => `${field}=${value === undefined ? 'default' : JSON.stringify(value)}`)
+    .join(' ');
+}
 
 /**
  * The change that sets the rate graph's window, from the gear's list or a

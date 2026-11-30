@@ -1567,6 +1567,37 @@ export function hazardAvoided(
   return spells.some((spell) => spellsUp.includes(spell));
 }
 
+/**
+ * The wards against a room's spell that an item in `carrying` casts when used:
+ * the waterskin's spell 711 against the desert. What `Wards` puts up before
+ * the step into the room, so a reader that knows the module will use it may
+ * count it as up. `itemsCasting` is the realm's `grants` read backwards.
+ */
+export function wardsCarried(
+  hazard: SpellHazard,
+  carrying: readonly number[] | undefined,
+  itemsCasting: (spell: number) => readonly { id: number }[]
+): number[] {
+  if (carrying === undefined || carrying.length === 0) return [];
+  return hazardStoppers(hazard, 'wards').filter((ward) =>
+    itemsCasting(ward).some((item) => carrying.includes(item.id))
+  );
+}
+
+/**
+ * The spells up against a room's spell for a traveller whose carried wards
+ * `Wards` uses (`Traveller.usesWards`): the stated ones and `wardsCarried`.
+ */
+export function wardsUpCarrying(
+  hazard: SpellHazard,
+  carrying: readonly number[] | undefined,
+  spellsUp: readonly number[] | undefined,
+  itemsCasting: (spell: number) => readonly { id: number }[]
+): readonly number[] {
+  const carried = wardsCarried(hazard, carrying, itemsCasting);
+  return carried.length === 0 ? (spellsUp ?? []) : [...(spellsUp ?? []), ...carried];
+}
+
 export interface WorldSpell {
   id: number;
   name: string;

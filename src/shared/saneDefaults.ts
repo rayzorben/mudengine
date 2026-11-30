@@ -50,7 +50,7 @@ export interface SaneChange {
 }
 
 /**
- * What Reset to Sane Defaults has to show for one character: who the tree was
+ * What Compare Recommended Settings has to show for one character: who the tree was
  * resolved for and each setting it would change, or why it has nothing. `sheet`
  * is a race, class or level not read yet; `tree` is a shipped file that would
  * not load; `file` is a character with no file to write to.

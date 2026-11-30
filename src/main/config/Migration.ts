@@ -9267,6 +9267,8 @@ function theTuningBlockGainedKeys(
     addKey('loop', 'retryAfterMs', DEFAULT_INTERNAL.tuning.loop.retryAfterMs);
     // One new portrait an hour for each character (2026-11-28).
     addKey('art', 'newPortraitEveryMs', DEFAULT_INTERNAL.tuning.art.newPortraitEveryMs);
+    // A kept map placement is reused only where it draws the nearest rooms alike (2026-11-29).
+    addKey('world', 'mapNearRooms', DEFAULT_INTERNAL.tuning.world.mapNearRooms);
 
     /** A key this build no longer reads, taken out rather than left to mean nothing. */
     const dropKey = (group: string, key: string): void => {

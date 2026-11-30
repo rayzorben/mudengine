@@ -39,6 +39,8 @@ const api: WireApi = {
   resize: (session: SessionId, size: TerminalSize) => ipcRenderer.send(Send.resize, session, size),
   lostEnter: (session: SessionId, report: LostEnter) =>
     ipcRenderer.send(Send.lostEnter, session, report),
+  cardSettings: (session: SessionId, card: string, change: string) =>
+    ipcRenderer.send(Send.cardSettings, session, card, change),
   diagnostics: (on: boolean) => ipcRenderer.send(Send.diagnostics, on),
   debugFeed: (on: boolean) => ipcRenderer.send(Send.debugFeed, on),
 

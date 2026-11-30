@@ -1,6 +1,6 @@
 {
   "name": "mudengine",
-  "version": "0.11.3",
+  "version": "0.12.0",
   "description": "Modern cross-platform client, terminal and reactive automation engine for MajorMUD / GreaterMUD / Paradigm",
   "author": "Raymond Bennett <raymond.bennett@gmail.com>",
   "license": "MIT",

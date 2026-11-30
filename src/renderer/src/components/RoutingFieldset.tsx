@@ -12,7 +12,7 @@
 import ChoiceFields, { type ChoiceRow } from './ChoiceFields';
 import { CheckField, TextField } from './FormField';
 import { t } from '../lib/i18n';
-import { joinNames, splitNames } from '../lib/form';
+import { joinNames, splitNames } from '@shared/values';
 import { movementChoices, type MovementChoices } from '@shared/walkChoices';
 
 type Longer =

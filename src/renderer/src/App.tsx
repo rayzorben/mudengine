@@ -86,12 +86,8 @@ import { paletteCommands, paletteKeys, type PaletteDeps } from './lib/palette';
 import { useAcquireItem } from './hooks/useAcquireItem';
 import { usePaletteFind } from './hooks/usePaletteFind';
 import { statusAction } from './lib/statusAction';
-import {
-  AUTOMATION_SWITCH_NAMES,
-  resolveTerminalFonts,
-  resolveUiFonts,
-  toCssFontStack
-} from '@shared/config';
+import { AUTOMATION_SWITCH_NAMES, resolveTerminalFonts, toCssFontStack } from '@shared/config';
+import { uiFontTokens } from './lib/fonts';
 import { figuresOf, type StatlineFigures } from '@shared/statline';
 import { DEFAULT_INTERNAL, type InternalConfig } from '@shared/internal';
 import { roomsWithFinds } from '@shared/finds';
@@ -365,11 +361,6 @@ export default function App() {
     [config.terminal.font.family]
   );
 
-  const uiFonts = useMemo(
-    () => toCssFontStack(resolveUiFonts(config.ui.font.family)),
-    [config.ui.font.family]
-  );
-
   /**
    * Chrome typography is published as tokens rather than passed down as props:
    * `tokens.css` is the only place literal values live, and every component
@@ -378,13 +369,16 @@ export default function App() {
    */
   useEffect(() => {
     const root = document.documentElement.style;
-    root.setProperty('--font-ui-family', uiFonts);
-    root.setProperty('--font-ui-base', `${config.ui.font.size}px`);
+    for (const [token, value] of Object.entries(
+      uiFontTokens(config.ui.font.family, config.ui.font.size)
+    )) {
+      root.setProperty(token, value);
+    }
     // The slate must not inherit chrome typography: `ui.font` may legitimately
     // be proportional, and the terminal cell never may. Setting it also puts the
     // console stack in the DOM, which xterm's canvas renderer otherwise hides.
     root.setProperty('--font-terminal', terminalFonts);
-  }, [uiFonts, config.ui.font.size, terminalFonts]);
+  }, [config.ui.font.family, config.ui.font.size, terminalFonts]);
 
   /** Bumped when a terminal registers or leaves, so effects can react to it. */
   const [handleTick, setHandleTick] = useState(0);

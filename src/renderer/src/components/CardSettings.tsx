@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import Popup, { type MenuAnchor } from './Popup';
+import CardFontFields from './CardFontFields';
 import { HalfSwitch, Swatch, ThemePicks } from './ThemeSwatches';
 import {
   hidesWhenEmpty,
@@ -75,6 +76,7 @@ const LAYOUT_LABELS: Record<TalkLayout, string> = {
  *   Dark/Light switch, so it stays nine swatches. The choice is remembered
  *   per client appearance, so switching the client between light and dark
  *   brings back what the card wore the last time it was that way round.
+ * - **A font and text size of its own** (`CardFontFields`), for every card.
  * - **Whether it holds its place when it has nothing to say**, for the five
  *   cards that can be empty. `HIDES_WHEN_EMPTY` is both the list of which they
  *   are and each one's default, so a card that always has something true to
@@ -157,6 +159,8 @@ export default function CardSettingsPopup({
         </button>
         <ThemePicks chosen={chosen} half={half} onPick={pick} />
       </div>
+
+      <CardFontFields fontFamily={value.fontFamily} fontSize={value.fontSize} onChange={onChange} />
 
       {cardId === 'conversation' && (
         <>

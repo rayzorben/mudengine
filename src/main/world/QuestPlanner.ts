@@ -33,9 +33,9 @@ import {
   counterIn,
   hazardAvoided,
   hazardFor,
-  hazardStoppers,
   packWith,
   roomId,
+  wardsCarried,
   type Dropper,
   type DropSources,
   type RoomId,
@@ -62,7 +62,18 @@ import {
 } from '../../shared/navigation';
 
 /** What the planner asks the router: a way, and the sweeps an order or a ring is priced on. */
-type PlannerRouter = Pick<Router, 'route' | 'sweepTo' | 'withinSteps'>;
+type PlannerRouter = Pick<Router, 'route' | 'roomSpells' | 'sweepTo' | 'withinSteps'>;
+
+/** What one step's ways are planned from and with, for the helpers that buy and open them. */
+interface Opening {
+  from: RoomId;
+  carrying: readonly number[] | null;
+  supplies: readonly number[];
+  traveller: Traveller;
+  lap: Traveller;
+  inHand: readonly number[];
+  odds: NavigationOracle;
+}
 
 /** What the planner reads of the realm's rows. */
 type PlannerCatalogue = Pick<
@@ -94,6 +105,8 @@ export class QuestPlanner {
   private questsJoined: Quest[] | null = null;
   /** Every room, by `map/room`: the table the router reads, held rather than asked for. */
   private readonly rooms: ReadonlyMap<RoomId, WorldRoom>;
+  /** `sellableStoppers` by level, computed on first ask. */
+  private readonly sellable = new Map<number | null, readonly number[]>();
 
   constructor(
     private readonly router: PlannerRouter,
@@ -439,7 +452,8 @@ export class QuestPlanner {
   ): PlanStep {
     const at = this.planPlace(step.room);
     const index = quest.steps.indexOf(step);
-    const own = itemsBrought(step).map((item) =>
+    const brought = itemsBrought(step);
+    let own = brought.map((item) =>
       this.planItem(quest, index, item, from, at?.room ?? null, carrying, traveller, lap)
     );
     const snags: PlanSnag[] = [];
@@ -475,18 +489,33 @@ export class QuestPlanner {
        * 2026-09-21; `mudengine-automation` › *A quest's plan is carried*).
        */
       const hunts: Route[] = [];
+      /*
+       * A room spell that moves the character is a wall, so a way only a
+       * stopper opens is never met by the buying below: such a hunt or leg is
+       * planned again holding what the counters sell, and read once more
+       * holding only what the step bought (the saracen fortress, whose back
+       * way down from the desert opens to a waterskin, 2026-11-30).
+       */
+      const opening: Opening = { from, carrying, supplies, traveller, lap, inHand, odds };
+      const extra = this.sellableStoppers(traveller.level).filter((id) => !inHand.includes(id));
       let cursor: RoomId = from;
-      for (const item of own) {
+      for (const [k, item] of own.entries()) {
         if (item.source.how !== 'kill' || item.source.at === undefined) continue;
         const to = item.source.at.room as RoomId;
         if (!this.rooms.has(to)) continue;
-        const way = leg(this.navigable, odds, cursor, to, this.quietened(lap, inHand));
-        if (way.blocked) {
+        const way = this.huntLeg(odds, cursor, to, this.quietened(lap, inHand));
+        const ask = { quest, index, item: brought[k]! };
+        const round =
+          way.blocked && extra.length > 0
+            ? this.openedHunt(ask, cursor, at.room, extra, opening)
+            : null;
+        if (way.blocked && round === null) {
           snags.push({ kind: 'unreachable', reason: way.reason ?? '' });
           continue;
         }
-        hunts.push(way);
-        cursor = to;
+        if (round !== null) own = own.map((each, j) => (j === k ? round.item : each));
+        hunts.push(round?.way ?? way);
+        cursor = round?.to ?? to;
       }
       // The stoppers are bought below, at the counter least off the first casting room (`supplyFor`).
       const towards = (stoppers: readonly number[]): Plan =>
@@ -501,7 +530,16 @@ export class QuestPlanner {
             stoppers: false
           }
         );
-      const first = towards(inHand);
+      const plain = towards(inHand);
+      // Walled, read holding what the counters sell, then holding only what that way buys.
+      const leaning =
+        plain.kind === 'refused' && extra.length > 0 ? towards([...inHand, ...extra]) : null;
+      const wanted =
+        leaning?.kind === 'plan'
+          ? this.waySupplies([...hunts, ...walksOf(leaning)], opening).map((item) => item.id)
+          : [];
+      const opened = wanted.length > 0 ? towards([...inHand, ...wanted]) : null;
+      const first = opened?.kind === 'plan' ? opened : plain;
       if (first.kind === 'refused') {
         reachable = false;
         snags.push({ kind: 'unreachable', reason: planRefusalsWords(first.refusals, t) });
@@ -518,21 +556,8 @@ export class QuestPlanner {
          * what that way meets is named but not bought for: one more search,
          * never a chase.
          */
-        const spent: number[] = [];
-        for (const way of [...hunts, ...ways]) {
-          for (const hazard of way.hazards ?? []) {
-            if (!this.worthNaming(hazard)) continue;
-            if (
-              this.stopperOf(hazard.id, traveller.level, carrying, [...supplies, ...spent]) !==
-              undefined
-            )
-              continue;
-            const supply = this.supplyFor(hazard, from, way.steps, carrying, traveller);
-            if (supply === undefined) continue;
-            bought.push(supply);
-            spent.push(supply.id);
-          }
-        }
+        bought.push(...this.waySupplies([...hunts, ...ways], opening));
+        const spent = bought.map((item) => item.id);
         if (spent.length > 0) {
           const again = towards([...inHand, ...spent]);
           if (again.kind === 'plan') {
@@ -696,9 +721,7 @@ export class QuestPlanner {
       const wardsUp =
         hazard === null
           ? []
-          : hazardStoppers(hazard, 'wards').filter((ward) =>
-              this.catalogue.itemsCasting(ward).some((item) => stoppers.includes(item.id))
-            );
+          : wardsCarried(hazard, stoppers, (ward) => this.catalogue.itemsCasting(ward));
       const answer =
         hazard !== null && hazardAvoided(hazard, stoppers, wardsUp)
           ? 'whole'
@@ -720,6 +743,82 @@ export class QuestPlanner {
         return priced(room, packWith(carrying, traveller.keys, stoppers));
       }
     };
+  }
+
+  /**
+   * Every item a counter sells that stops part of a room's own spell for a
+   * character of this level, once each: what a way a room spell walls is
+   * planned holding, so the step buys the one the way meets. The waterskin
+   * against desert spell 2, whose rooms teleport and are walls without it.
+   */
+  private sellableStoppers(level: number | null | undefined): readonly number[] {
+    const kept = this.sellable.get(level ?? null);
+    if (kept !== undefined) return kept;
+    const found = new Set<number>();
+    for (const spell of this.router.roomSpells().keys()) {
+      for (const item of this.catalogue.stoppersOf(spell, level)) {
+        if (this.index.itemSources(item.id).some((source) => source.kind === 'buy'))
+          found.add(item.id);
+      }
+    }
+    const sold = [...found];
+    this.sellable.set(level ?? null, sold);
+    return sold;
+  }
+
+  /**
+   * A hunt every way to which is walled, planned again holding the stoppers
+   * a counter sells that the pack lacks (`extra`): the place picked afresh on
+   * that traveller, then the way there read holding only what it buys
+   * (`waySupplies`), which the step then buys. Null where that opens nothing.
+   */
+  private openedHunt(
+    ask: { quest: Quest; index: number; item: { id: number; name?: string; hand: boolean } },
+    cursor: RoomId,
+    to: RoomId | null,
+    extra: readonly number[],
+    opening: Opening
+  ): { item: PlanItem; to: RoomId; way: Route } | null {
+    const { quest, index, item } = ask;
+    const { from, carrying, traveller, lap, inHand, odds } = opening;
+    const open = this.quietened(lap, [...inHand, ...extra]);
+    const placed = this.planItem(quest, index, item, from, to, carrying, traveller, open);
+    const there = placed.source.how === 'kill' ? (placed.source.at?.room as RoomId) : undefined;
+    if (there === undefined || !this.rooms.has(there)) return null;
+    const leaning = this.huntLeg(odds, cursor, there, open);
+    if (leaning.blocked) return null;
+    const wanted = this.waySupplies([leaning], opening).map((supply) => supply.id);
+    const way = this.huntLeg(odds, cursor, there, this.quietened(lap, [...inHand, ...wanted]));
+    return way.blocked ? null : { item: placed, to: there, way };
+  }
+
+  /**
+   * What these ways meet that nothing in hand stops, bought once each (two
+   * spells the same raft stops are one raft), at the counter least off the
+   * way to the first room casting it (`supplyFor`).
+   */
+  private waySupplies(ways: readonly Route[], opening: Opening): PlanItem[] {
+    const { from, carrying, supplies, traveller } = opening;
+    const bought: PlanItem[] = [];
+    for (const way of ways) {
+      for (const hazard of way.hazards ?? []) {
+        if (!this.worthNaming(hazard)) continue;
+        const had = [...supplies, ...bought.map((item) => item.id)];
+        if (this.stopperOf(hazard.id, traveller.level, carrying, had) !== undefined) continue;
+        const supply = this.supplyFor(hazard, from, way.steps, carrying, traveller);
+        if (supply !== undefined) bought.push(supply);
+      }
+    }
+    return bought;
+  }
+
+  /**
+   * A hunt's way, fetching no stopper: the step buys what it meets
+   * (`supplyFor`), as it does for the leg. Fetched by the engine, the desert
+   * wanted a sunstone wristband nobody sells and refused every hunt across it.
+   */
+  private huntLeg(odds: NavigationOracle, from: RoomId, to: RoomId, traveller: Traveller): Route {
+    return leg(this.navigable, odds, from, to, traveller, {}, { stoppers: false });
   }
 
   /**

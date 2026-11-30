@@ -229,8 +229,14 @@ interface UnreadListing {
   lines: HeldLine[];
 }
 
-/** A prompt that has begun but not finished: the tolerant pattern's own opening. */
-const PROMPT_OPENING = /^\s*\[(?:HP|H)=/i;
+/**
+ * A prompt that has begun but not finished: the tolerant pattern's own
+ * opening, or as much of it as has arrived. themajorbbs cuts a write after
+ * `[`, `[H` or `[HP` as well as after the colour (Soul, 2026-11-29: in the OCI
+ * captures 630, 996 and 9,449 chunks end on each), and a cut before the `=`
+ * painted that much raw.
+ */
+const PROMPT_OPENING = /^\s*\[(?:HP?=|HP?$|$)/i;
 
 /**
  * A prompt that has closed its bracket and had something written after it.

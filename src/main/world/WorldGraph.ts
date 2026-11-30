@@ -1601,17 +1601,12 @@ export class WorldGraph {
    *
    * **Counted over the rooms**, because the count is what says whether the
    * rule matters: the shipped realms each hold exactly one, and it guards 945
-   * rooms of desert. One scan of the room table per call, and the call is one
-   * settings section opening.
+   * rooms of desert. The rooms are the router's index (`Router.roomSpells`).
    */
   wards(): WardRule[] {
-    const casting = new Map<number, number>();
-    for (const room of this.rooms.values()) {
-      if (room.spell === undefined) continue;
-      casting.set(room.spell, (casting.get(room.spell) ?? 0) + 1);
-    }
     const rules: WardRule[] = [];
-    for (const [id, rooms] of casting) {
+    for (const [id, casting] of this.router.roomSpells()) {
+      const rooms = casting.size;
       const cast = this.spellById(id);
       if (cast === null) continue;
       for (const ward of this.catalogue.wardsOf(id)) {

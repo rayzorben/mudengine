@@ -58,6 +58,7 @@ function book(): {
       tracker,
       fightRecord: {},
       combatOn: () => true,
+      wardsUsed: () => false,
       lore: new Proxy({}, { get: () => () => null })
     } as unknown as ErrandsParts,
     {

@@ -30,6 +30,11 @@ export interface MenuItem {
    * which also answers "why did nothing happen" before it is asked.
    */
   disabled?: boolean;
+  /**
+   * An entry that is a switch, and whether it is on. Absent on an entry that
+   * is an action.
+   */
+  checked?: boolean;
 }
 
 export interface PopupMenuProps {
@@ -51,7 +56,9 @@ export default function PopupMenu({ at, items, onDismiss }: PopupMenuProps) {
     <Popup at={at} className="popup-menu" onDismiss={onDismiss} role="menu">
       {items.map((item, index) => (
         <button
+          aria-checked={item.checked}
           className="entry"
+          data-checked={item.checked === undefined ? undefined : String(item.checked)}
           data-danger={item.danger === true ? 'true' : undefined}
           data-divided={item.divided === true ? 'true' : undefined}
           disabled={item.disabled === true}
@@ -59,7 +66,7 @@ export default function PopupMenu({ at, items, onDismiss }: PopupMenuProps) {
           // list is fixed for the life of the menu, so the index is its identity.
           key={index}
           onClick={item.run}
-          role="menuitem"
+          role={item.checked === undefined ? 'menuitem' : 'menuitemcheckbox'}
           type="button"
         >
           <Icon name={item.icon} />

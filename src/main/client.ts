@@ -2085,6 +2085,10 @@ function registerIpc(): void {
     if (parsed !== null) host?.get(session)?.manager.resize(parsed);
   });
 
+  // The window keeps a card's settings; `recordingTransport` has already
+  // written this call to the character's activity log, which is all main does.
+  on(Send.cardSettings, () => undefined);
+
   on(Send.lostEnter, (_caller, session: SessionId, report: unknown) => {
     const lost = asLostEnter(report);
     if (lost !== null) host?.get(session)?.capture?.lostEnter(lost);

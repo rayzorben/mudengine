@@ -49,6 +49,7 @@ function errands(
       tracker: { current: STATE },
       fightRecord: {},
       combatOn: () => true,
+      wardsUsed: () => false,
       lore: {
         hasNoEffect: (spell: string, monster: string) =>
           kept.get(monster)?.includes(spell) ?? false,

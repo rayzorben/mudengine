@@ -5,7 +5,12 @@ import Icon from './Icon';
 import PopupMenu from './PopupMenu';
 import { keepFocus } from '../lib/focus';
 import { t } from '../lib/i18n';
-import { toolbarButtons, type ToolbarButton, type ToolbarSubject } from '../lib/toolbar';
+import {
+  pinnedFirst,
+  toolbarButtons,
+  type ToolbarButton,
+  type ToolbarSubject
+} from '../lib/toolbar';
 
 export interface ToolbarCardProps extends CardChrome {
   subject: ToolbarSubject;
@@ -51,8 +56,9 @@ export interface ToolbarCardProps extends CardChrome {
  * against the ones on the row. `internal.yaml` states the row a fresh client
  * draws; a click deviates from it, remembered per client.
  *
- * The order is fixed whether or not a button is pinned, so unpinning one never
- * moves another out from under the pointer.
+ * The row's order is fixed whether or not a button is pinned, so unpinning one
+ * never moves another out from under the pointer. The menu lists the pinned
+ * ones first (user, 2026-11-29), ordered as the row stood when it opened.
  */
 export default function ToolbarCard({
   subject,
@@ -63,7 +69,9 @@ export default function ToolbarCard({
   const all = toolbarButtons(subject);
   const shown = all.filter((button) => pinnedButtons.has(button.id));
   const kebab = useRef<HTMLButtonElement | null>(null);
-  const [menu, setMenu] = useState(false);
+  // The row as it stood when the menu opened, which orders the menu's rows
+  // (`pinnedFirst`); null while it is shut.
+  const [menu, setMenu] = useState<ReadonlySet<string> | null>(null);
 
   return (
     <BentoCard {...chrome} className="toolbar-card" title={t('cards.toolbar.title')}>
@@ -80,10 +88,10 @@ export default function ToolbarCard({
           shown.map((button) => <ToolbarKey button={button} key={button.id} />)
         )}
         <button
-          aria-expanded={menu}
+          aria-expanded={menu !== null}
           aria-haspopup="menu"
           className="toolbar-key toolbar-more"
-          onClick={() => setMenu((open) => !open)}
+          onClick={() => setMenu((open) => (open === null ? pinnedButtons : null))}
           onMouseDown={keepFocus}
           ref={kebab}
           title={t('cards.toolbar.pickButtons')}
@@ -97,23 +105,28 @@ export default function ToolbarCard({
         </button>
       </div>
 
-      {menu && kebab.current && (
+      {menu !== null && kebab.current && (
         <PopupMenu
           at={kebab.current}
-          items={all.map((button) => ({
+          items={pinnedFirst(all, menu).map((button, index, rows) => ({
             /*
              * The pin state is in the *label* rather than in a separate
              * control, because this menu has one job. The palette's rows are
              * commands with a pin at the end; here the row **is** the pin.
+             * The label and the tone follow the live row; the order and the
+             * seam between the halves hold still until the menu shuts.
              */
             label: pinnedButtons.has(button.id)
               ? t('cards.toolbar.unpin', { label: button.label })
               : t('cards.toolbar.pin', { label: button.label }),
             icon: button.icon,
+            checked: pinnedButtons.has(button.id),
+            // The seam above the first row that was off the row at opening.
+            divided: !menu.has(button.id) && menu.has(rows[index - 1]?.id ?? ''),
             run: () => onPinButton(button.id)
           }))}
           onDismiss={() => {
-            setMenu(false);
+            setMenu(null);
             chrome.returnFocus?.();
           }}
         />

@@ -59,6 +59,7 @@ describe.skipIf(!fs.existsSync(file))('the hunting survey on the shipped Paradig
         world: WorldGraph.load(file),
         tracker: { current: state, pendingMoves: 0 },
         combatOn: () => true,
+        wardsUsed: () => false,
         lore: NO_LORE
       } as unknown as ErrandsParts,
       {

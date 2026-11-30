@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 
 import type { SessionId } from '@shared/ipc';
+import { isFontSize } from '@shared/config';
 import { isMapLegendLayout } from '@shared/map';
 import { isThemeId, type Appearance, type ThemeId } from '@shared/themes';
 import { isTalkLayout, isTalkStamp } from '@shared/talk';
@@ -8,6 +9,7 @@ import { isStatsGraph, STATS_WINDOW_HOURS } from '@shared/tally';
 
 import {
   CARDS,
+  describeCardChange,
   isCardId,
   isFixedCard,
   LEAST_CARD,
@@ -515,6 +517,15 @@ function isCount(value: unknown): value is number {
   return typeof value === 'number' && Number.isFinite(value) && value >= 0;
 }
 
+/** A card's own font families: a non-empty list of non-empty names. */
+function isFontFamily(value: unknown): value is string[] {
+  return (
+    Array.isArray(value) &&
+    value.length > 0 &&
+    value.every((name) => typeof name === 'string' && name.trim().length > 0)
+  );
+}
+
 function readSettings(value: unknown): Partial<Record<CardId, CardSettings>> {
   if (typeof value !== 'object' || value === null) return {};
   const out: Partial<Record<CardId, CardSettings>> = {};
@@ -526,6 +537,8 @@ function readSettings(value: unknown): Partial<Record<CardId, CardSettings>> {
     const settings: CardSettings = {
       ...(typeof found['autoHide'] === 'boolean' ? { autoHide: found['autoHide'] } : {}),
       ...(theme === null ? {} : { theme }),
+      ...(isFontFamily(found['fontFamily']) ? { fontFamily: found['fontFamily'] } : {}),
+      ...(isFontSize(found['fontSize']) ? { fontSize: found['fontSize'] } : {}),
       /*
        * Parsed, not trusted: this comes out of `localStorage`, where a build
        * from a fortnight ago and a hand-edited value both live. A word this
@@ -846,6 +859,8 @@ export function useCardLayout(session: SessionId): CardLayoutApi {
       pin: (id, pinned) => patchFloat(id, pinned ? { pinned: true } : { pinned: undefined }),
       settingsOf: (id) => layout.settings[id] ?? NO_CARD_SETTINGS,
       setSettings: (id, change) => {
+        // Recorded before it is stored, as every change a person makes is.
+        window.mudengine.cardSettings(session, id, describeCardChange(change));
         const merged: CardSettings = { ...(layout.settings[id] ?? {}), ...change };
         // A field cleared back to the card's own default leaves no key behind,
         // and a card with nothing set leaves no block behind — so what is on
@@ -882,7 +897,7 @@ export function useCardLayout(session: SessionId): CardLayoutApi {
        */
       reset: () => store(normalizeLayout({ settings: layout.settings }))
     };
-  }, [layout, store]);
+  }, [layout, store, session]);
 
   return api;
 }

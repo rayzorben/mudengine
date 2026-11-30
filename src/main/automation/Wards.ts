@@ -23,9 +23,9 @@
  * 2026-10-06; `effectSeconds`). When the room's harm lands (*You suffer
  * in the desert heat…*, spell 712's cast message), the ward is down whatever
  * that clock says, and the item is used at once. A dive through the oasis pool took it off 18 minutes
- * into the thirty (2026-10-04). The router prices on none of this
- * (`Traveller.spellsUp` is stated countdowns alone); this keeps the walk
- * safe, and the plan already prices the leg as carrying the skins.
+ * into the thirty (2026-10-04). The router prices on none of this clock;
+ * it counts a ward a carried item casts as up while this module is on
+ * (`using`), since the use goes out before the step into the room.
  *
  * On by default (`automation.health.useWards`, todo 02: the realm's own half
  * of the *when to use an item* rules, beside the player's own). A use spends
@@ -134,6 +134,14 @@ export class Wards implements SessionModule {
     this.lent = on;
   }
 
+  /**
+   * Whether a carried ward is used before the step into its room: what lets
+   * the router count it as up (`Errands.roomHazard`).
+   */
+  using(): boolean {
+    return this.enabled && (this.config.useWards || this.lent);
+  }
+
   /** A step is about to go into `to`: the ward for it goes out first, in the same band. */
   beforeStep(to: RoomId, state: CharacterState): void {
     this.keep(to, state, 'movement');
@@ -181,7 +189,7 @@ export class Wards implements SessionModule {
   }
 
   private keep(room: RoomId, state: CharacterState, priority: Priority): void {
-    if (!this.enabled || !(this.config.useWards || this.lent)) return;
+    if (!this.using()) return;
     // An unlisted pack is not an empty one: nothing is used off a listing
     // nobody has read, and nothing is refused on its account either.
     if (state.inventory.listedAt === null) return;

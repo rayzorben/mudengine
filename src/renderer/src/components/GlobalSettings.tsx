@@ -90,7 +90,7 @@ import {
   REMOTES_RANGES,
   TRAIN_RANGES
 } from '@shared/config';
-import { int } from '@shared/values';
+import { int, joinNames, splitNames } from '@shared/values';
 import type { GlobalDraft } from '@shared/drafts';
 import type { SpellOption } from '@shared/ipc';
 import type { Loop } from '@shared/loops';
@@ -291,9 +291,7 @@ const SECTION_LABEL: Record<Section, string> = {
 import {
   barOf,
   fractionOf as fraction,
-  joinNames,
   percentOf as percent,
-  splitNames,
   wholeOf as whole
 } from '../lib/form';
 

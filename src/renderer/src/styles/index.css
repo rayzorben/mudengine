@@ -947,6 +947,13 @@ button.quest-banner-dismiss {
   --card-side-inset: 6px;
 }
 
+/* A card with a font of its own declares the face and size again, since text
+   inherits what `body` resolved rather than the tokens the card redefines. */
+.card[data-card-font] {
+  font-family: var(--font-sans);
+  font-size: var(--font-ui);
+}
+
 /*
  * A card rolled up to its heading: the name, the badge, and whatever fits
  * beside them. Asked for in todo 00 -- "only show its header with its name and
@@ -1229,19 +1236,123 @@ button.quest-banner-dismiss {
 }
 
 /*
- * Reset to Sane Defaults wears the reset prompt's surface and its three
- * columns. It can list fifty settings, so the list scrolls inside the surface,
- * at the height the other long lists in a dialog stop at.
+ * Compare Recommended Settings is drawn like the settings page it changes
+ * (the user, 2026-11-30), with that page's own classes: the body's two
+ * columns, the rail's section buttons, the form, its fieldsets and its field
+ * grid. What is stated here is only what the dialog adds: its size, the ticks,
+ * and a field's value drawn as a box nobody types in.
+ *
+ * Wide enough for the rail and three of the form's field tracks. The body's
+ * height is fixed, at the 60vh the other long lists in a dialog stop at, so a
+ * section with two fields does not move the buttons under it.
+ *
+ * Its scrim is on the body, so it states a place above the settings layer
+ * (110) it was opened from; a scrim's own 100 is under that panel.
  */
-.sane-defaults-list {
-  max-height: 60vh;
-  overflow-y: auto;
+.palette-scrim.sane-compare-scrim {
+  z-index: 120;
 }
 
-.sane-defaults-pick {
+.sane-compare-dialog {
+  max-width: none;
+  width: min(880px, 92vw);
+}
+
+.sane-compare {
+  height: 60vh;
+  padding: 0;
+}
+
+.sane-compare .settings-form {
+  align-content: start;
+}
+
+.sane-compare input[type='checkbox'] {
+  accent-color: var(--accent);
+}
+
+.sane-compare-page,
+.sane-compare-legend,
+.sane-compare-field > span:first-child {
   align-items: center;
   display: flex;
-  gap: 8px;
+  gap: 6px;
+}
+
+.sane-compare-page .settings-nav-section {
+  align-items: center;
+  display: flex;
+  gap: 6px;
+  justify-content: space-between;
+}
+
+.sane-compare-count {
+  color: var(--text-lo);
+  font-variant-numeric: tabular-nums;
+}
+
+/* The control, at the value that will be kept: outlined in the group's hue while its tick is on. */
+.sane-compare-value {
+  align-items: center;
+  border: 1px solid var(--group-hue);
+  border-radius: calc(var(--r-card) - 6px);
+  color: var(--text-hi);
+  display: flex;
+  gap: 7px;
+  min-height: var(--control-h);
+  padding: 0 8px;
+}
+
+.sane-compare-field[data-kept='false'] .sane-compare-value {
+  border-color: var(--ink-line);
+  color: var(--text-lo);
+}
+
+/* The tick beside the label is the control; this box only shows the value. */
+.sane-compare-value input.switch {
+  pointer-events: none;
+}
+
+/* The value the box is not showing, at its far end. */
+.sane-compare-value .hint {
+  margin-left: auto;
+  white-space: nowrap;
+}
+
+.sane-compare-kept {
+  margin-right: auto;
+}
+
+/*
+ * Compare Recommended Settings sits in the settings heading beside the close
+ * glyph (the user, 2026-11-30). The heading's other controls are tonal pills
+ * and a bare glyph; this one is outlined in the accent with an icon, so it
+ * reads as the one action in the row. Its slot adds no box of its own: the
+ * button and the dialog it opens are the heading's children as far as layout
+ * goes.
+ */
+.settings-compare-slot {
+  display: contents;
+}
+
+.settings-compare {
+  align-items: center;
+  background: color-mix(in srgb, var(--accent) var(--tone-weak), transparent);
+  border: 1px solid var(--accent);
+  border-radius: var(--r-pill);
+  color: var(--accent);
+  display: inline-flex;
+  font-weight: 600;
+  gap: 6px;
+  padding: 2px 10px;
+  transition: background var(--dur-tint) var(--ease-out);
+  white-space: nowrap;
+}
+
+.settings-compare:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--accent) var(--tone-strong), transparent);
+  border-color: var(--accent);
+  color: var(--accent);
 }
 
 /* ============================================ what is left, said everywhere
@@ -9454,6 +9565,24 @@ button.gear-fold:hover:not(:disabled) {
   cursor: pointer;
 }
 
+/*
+ * A switch entry: the toolbar kebab's buttons. One that is on the row wears a
+ * wash and an accent glyph; one that is off is quiet, so the two halves read
+ * apart before a word is read (user, 2026-11-29).
+ */
+.popup-menu .entry[data-checked='true'] {
+  background: color-mix(in srgb, var(--accent) var(--tone-wash), transparent);
+  color: var(--text-hi);
+}
+
+.popup-menu .entry[data-checked='true'] > svg {
+  color: var(--accent);
+}
+
+.popup-menu .entry[data-checked='false'] {
+  color: var(--text-lo-quiet);
+}
+
 .popup-menu .entry:hover,
 .popup-menu .entry:focus-visible,
 .picker-menu .entry:hover,
@@ -9795,7 +9924,8 @@ button.gear-fold:hover:not(:disabled) {
   width: 100%;
 }
 
-.card-settings-field > select {
+.card-settings-field > select,
+.card-settings-field > input[type='number'] {
   background: var(--ink-raised);
   border: 1px solid var(--ink-line);
   border-radius: var(--r-control);

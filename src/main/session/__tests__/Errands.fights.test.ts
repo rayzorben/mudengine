@@ -89,6 +89,7 @@ function book() {
       tracker: { current: STANDING, pendingMoves: 0 },
       fightRecord: {},
       combatOn: () => inputs.combat,
+      wardsUsed: () => false,
       lore: NO_LORE
     } as unknown as ErrandsParts,
     {

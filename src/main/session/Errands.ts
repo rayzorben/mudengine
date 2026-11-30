@@ -150,6 +150,7 @@ import {
   roomId,
   routeFares,
   placedStops,
+  wardsUpCarrying,
   type BuyingPlace,
   type CashPlace,
   type FightOdds,
@@ -215,6 +216,7 @@ export type ErrandsWorld = Pick<
   | 'get'
   | 'hazardOf'
   | 'item'
+  | 'itemsCasting'
   | 'itemAsks'
   | 'itemIdNamed'
   | 'lairOf'
@@ -265,6 +267,8 @@ export interface ErrandsParts {
   readonly lore: SpawnLore & KillExpLore & NoEffectReader & RoundLore;
   /** Whether auto-combat is on (the session's held switch): a walk then fights what it meets. */
   readonly combatOn: () => boolean;
+  /** Whether `Wards` uses a carried ward before the step into its room (`Wards.using`). */
+  readonly wardsUsed: () => boolean;
 }
 
 /** What the session that built this answers for it. */
@@ -294,6 +298,7 @@ export class Errands implements SessionModule {
   readonly words: FightWords;
   private readonly tracker: ErrandsParts['tracker'];
   private readonly combatOn: ErrandsParts['combatOn'];
+  private readonly wardsUsed: ErrandsParts['wardsUsed'];
   private readonly kills: KillExpLore;
   private readonly noEffects: NoEffectReader;
   /** The refill clocks the wire timed, where the world database states none. */
@@ -396,6 +401,7 @@ export class Errands implements SessionModule {
     this.world = parts.world;
     this.tracker = parts.tracker;
     this.combatOn = parts.combatOn;
+    this.wardsUsed = parts.wardsUsed;
     this.clocks = new RoomClocks(parts.lore);
     this.kills = parts.lore;
     this.noEffects = parts.lore;
@@ -925,6 +931,7 @@ export class Errands implements SessionModule {
   ): Traveller {
     const pack = this.packContents(state);
     const up = this.spellsUp(state);
+    const usesWards = this.wardsUsed();
     const ward = this.wardNow(state);
     const who = this.gateFactsNow(state);
     const parts = this.runParts(state, 'lairKnown');
@@ -984,8 +991,10 @@ export class Errands implements SessionModule {
       // And the cash carried, which pays a toll without a stop at the bank.
       purse: state.inventory.wealth,
       // And the wards the server has stated up with a clock still running,
-      // for a room spell one of them stops (todo 105).
+      // for a room spell one of them stops (todo 105), and whether the ones the
+      // pack casts count as up, `Wards` using them before the step in.
       spellsUp: up,
+      usesWards,
       // And the room spells a worn item negates, which cost nothing.
       ward,
       ...pack,
@@ -1010,7 +1019,8 @@ export class Errands implements SessionModule {
        * it because `LairCosts` remembers per room; this has nothing to
        * remember, so what it depends on is hoisted instead.
        */
-      hazard: (room, carrying = pack.keys) => this.roomHazard(room, state, carrying, up, ward, who),
+      hazard: (room, carrying = pack.keys) =>
+        this.roomHazard(room, state, carrying, up, ward, who, usesWards),
       // And a room command's one-off hit as a share of the health now; null
       // while health is unread, which `hitCost` walls.
       shareOfHealth: healthShare(this.healthNow(state, false))
@@ -1213,22 +1223,30 @@ export class Errands implements SessionModule {
     carrying: readonly number[],
     up: readonly number[],
     ward: SpellWard,
-    who: GateFacts
+    who: GateFacts,
+    /** The traveller's own reading of the switch (`Traveller.usesWards`), so its key and prices agree. */
+    usesWards: boolean = this.wardsUsed()
   ): number | null {
-    if (!this.world) return null;
+    const world = this.world;
+    if (!world) return null;
     // Who the character is: the realm gates some effects on level and
     // alignment, and a sandstorm that cannot catch this character is not a
     // price it pays. A room spell a worn item negates does nothing to it (`hazardOf`).
-    const stated = this.world.hazardOf(room, who, ward);
+    const stated = world.hazardOf(room, who, ward);
     if (stated === null) return null;
+    // A ward a carried item casts is up by the step in, where `Wards` uses it
+    // first: the waterskin opens desert spell 2's rooms, which teleport.
+    const wards = usesWards
+      ? wardsUpCarrying(stated, carrying, up, (spell) => world.itemsCasting(spell))
+      : up;
     // Carrying what stops it is not *unknown*, it is *free*: the room costs a
     // plain step, which is what it is for that character.
-    if (hazardAvoided(stated, carrying, up)) return null;
+    if (hazardAvoided(stated, carrying, wards)) return null;
     // A room that moves the character is a wall (`relocatingShare`).
-    const relocating = relocatingShare(stated, carrying, up);
+    const relocating = relocatingShare(stated, carrying, wards);
     if (relocating !== null) return relocating;
     // And what stops one effect of it takes that effect off the price.
-    const hazard = hazardCarried(stated, carrying, up);
+    const hazard = hazardCarried(stated, carrying, wards);
     const health = this.healthNow(state, true);
     if (health === null) return null;
     /*
