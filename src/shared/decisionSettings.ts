@@ -285,6 +285,7 @@ export const DECISION_SETTINGS = {
     'automation.safety.fleeGoto.belowHealth',
     'automation.safety.fleeGoto.command',
     'automation.safety.fleeGoto.resume',
+    'automation.safety.fleeGoto.inParty',
     'automation.safety.retreat.belowHealth',
     'server.fleeGoto'
   ],

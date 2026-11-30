@@ -48,6 +48,7 @@ function settings(
         belowHealth: 0.2,
         command: 'sys go 1 297',
         resume: true,
+        inParty: true,
         ...fleeGoto
       }
     }
@@ -71,11 +72,7 @@ function rig(config: AutomationConfig = settings()) {
     leavingHarm: false,
     teleportSent: vi.fn(),
     teleportRefused: vi.fn(),
-    teleportLanded: vi.fn(),
-    staying: null as string | null,
-    teleportStayingReason(): string | null {
-      return this.staying;
-    }
+    teleportLanded: vi.fn()
   };
   const noteSafety = vi.fn();
   const grounded = { down: false };
@@ -194,21 +191,42 @@ describe('FleeGoto', () => {
     });
   });
 
-  /* The user, 2026-10-03: no run of any sort while nothing takes the character anywhere. */
-  it('sends nothing for a character going nowhere, and says why once', () => {
-    const { flee, tracker, sent, travel, notice } = rig();
-    travel.staying = t('session.safety.escapeStayingReason');
-    flee.consider(tracker.current);
-    flee.consider(tracker.current);
-    expect(sent).toEqual([]);
-    expect(notice).toHaveBeenCalledTimes(1);
-    expect(notice).toHaveBeenCalledWith(
-      t('session.safety.teleportNot', {
-        why: t('session.safety.whyHealth', { percent: '15%' }),
-        refused: travel.staying
-      }),
-      'teleport'
-    );
+  /*
+   * The user, 2026-11-30: Soul, standing in Golden Spire, Library with no walk
+   * or loop running, was refused at 15% and died. Only a party keeps it, and
+   * only with Teleport in a Party off.
+   */
+  describe('with Teleport in a Party off', () => {
+    const off = settings({ inParty: false });
+    const refusal = t('session.safety.teleportNot', {
+      why: t('session.safety.whyHealth', { percent: '15%' }),
+      refused: t('session.safety.teleportInParty')
+    });
+    const party = (following: string | null): CharacterState['party'] => ({
+      ...EMPTY_CHARACTER.party,
+      following,
+      members: following === null ? [partyMember('Brakkle', { health: 0.8 })] : []
+    });
+
+    it.each([
+      ['leading', null],
+      ['following', 'Nito']
+    ])('sends nothing while %s a party, and says why once', (_, following) => {
+      const { flee, sent, notice, noteSafety } = rig(off);
+      const state = fighting(15, { name: 'Rayzor', party: party(following) });
+      flee.consider(state);
+      flee.consider(state);
+      expect(sent).toEqual([]);
+      expect(notice).toHaveBeenCalledTimes(1);
+      expect(notice).toHaveBeenCalledWith(refusal, 'teleport');
+      expect(noteSafety).toHaveBeenCalledTimes(1);
+    });
+
+    it('still teleports a character alone', () => {
+      const { flee, tracker, sent } = rig(off);
+      flee.consider(tracker.current);
+      expect(sent.map((intent) => intent.command)).toEqual(['sys go 1 297']);
+    });
   });
 
   it('sends nothing above its floor, nor on an unknown figure, nor out of a fight', () => {

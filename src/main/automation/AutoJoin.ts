@@ -12,7 +12,7 @@
  * switch alone, refused only by a deny by name. `mudengine-automation` › remotes.
  */
 import { isPrompt, type Block } from '../../shared/blocks';
-import { inAParty, type CharacterState } from '../../shared/character';
+import { withAParty, type CharacterState } from '../../shared/character';
 import type { AutomationConfig } from '../../shared/config';
 import type { DecisionKind, NoticeSink } from '../../shared/decisionSettings';
 import { judgeRemote } from '../../shared/remotes';
@@ -82,7 +82,7 @@ export class AutoJoin {
     if (!rejoining && (!remotes.enabled || !remotes.autoJoin)) return;
     const decision = rejoining ? REJOIN : JOIN;
 
-    if (inAParty(state) || state.party.following !== null) {
+    if (withAParty(state)) {
       this.events.notice?.(t('automation.remotes.autoJoinInParty', { from: leader }), decision);
       return;
     }

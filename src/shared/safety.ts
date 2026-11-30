@@ -168,6 +168,12 @@ export interface FleeGotoConfig {
    * at health alone, as after any run.
    */
   resume: boolean;
+  /**
+   * Whether it goes while the character is in a party, leading or following
+   * (the user, 2026-11-30). On as shipped: a follower left at low health dies
+   * there (yang, 2026-11-12). Off, the character stays with its party.
+   */
+  inParty: boolean;
 }
 
 /**
@@ -248,7 +254,7 @@ export const DEFAULT_SAFETY: SafetyConfig = {
   },
   // Off, and between the retreat's floor and the hang-up's, so the
   // teleport has its turn before the panic button. See `FleeGotoConfig`.
-  fleeGoto: { enabled: false, belowHealth: 0.2, command: '', resume: true },
+  fleeGoto: { enabled: false, belowHealth: 0.2, command: '', resume: true, inParty: true },
   pvp: { notifyGang: false, action: 'none' }
 };
 
@@ -284,7 +290,8 @@ export function normalizeSafety(value: unknown): SafetyConfig {
       enabled: bool(fleeGoto['enabled'], g.enabled),
       belowHealth: fraction(fleeGoto['belowHealth'], g.belowHealth),
       command: str(fleeGoto['command'], g.command).trim(),
-      resume: bool(fleeGoto['resume'], g.resume)
+      resume: bool(fleeGoto['resume'], g.resume),
+      inParty: bool(fleeGoto['inParty'], g.inParty)
     },
     hangUp: {
       enabled: bool(hangUp['enabled'], d.enabled),

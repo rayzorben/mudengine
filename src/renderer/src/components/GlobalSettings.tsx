@@ -772,7 +772,8 @@ export default function GlobalSettings({
                   fleeGoto: draft.automation.fleeGoto.enabled,
                   fleeGotoBelow: String(percent(draft.automation.fleeGoto.belowHealth)),
                   fleeGotoCommand: draft.automation.fleeGoto.command,
-                  fleeGotoResume: draft.automation.fleeGoto.resume
+                  fleeGotoResume: draft.automation.fleeGoto.resume,
+                  fleeGotoInParty: draft.automation.fleeGoto.inParty
                 }}
                 namePrefix="global-"
                 patch={(change) =>
@@ -783,6 +784,9 @@ export default function GlobalSettings({
                       ...(change.fleeGotoResume === undefined
                         ? {}
                         : { resume: change.fleeGotoResume }),
+                      ...(change.fleeGotoInParty === undefined
+                        ? {}
+                        : { inParty: change.fleeGotoInParty }),
                       ...(change.fleeGotoBelow === undefined
                         ? {}
                         : { belowHealth: fraction(change.fleeGotoBelow) })

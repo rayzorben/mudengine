@@ -2,7 +2,7 @@
  * The teleport below the retreat (todo 813), drawn inside the retreat's own
  * fieldset by both settings forms: the switch, the floor it discloses and a
  * character's own command as one row, the command one track wide since
- * `sys go 1 297` fits it, and Resume Loop under them. Global states no
+ * `sys go 1 297` fits it, and Resume Loop and Teleport in a Party under them. Global states no
  * command, since a teleport is spelled per realm; the realm's form states it. The why is in
  * `mudengine-settings` and `mudengine-automation` › `parts/safety.md`.
  */
@@ -13,7 +13,7 @@ import type { CharacterFields } from '../lib/characterForm';
 
 export type FleeGotoForm = Pick<
   CharacterFields,
-  'fleeGoto' | 'fleeGotoBelow' | 'fleeGotoCommand' | 'fleeGotoResume'
+  'fleeGoto' | 'fleeGotoBelow' | 'fleeGotoCommand' | 'fleeGotoResume' | 'fleeGotoInParty'
 >;
 
 export interface FleeGotoFieldsProps {
@@ -76,6 +76,14 @@ export default function FleeGotoFields({
         name={`${namePrefix}flee-goto-resume`}
         setting="automation.safety.fleeGoto.resume"
         onChange={(value) => patch({ fleeGotoResume: value })}
+      />
+      <CheckField
+        checked={form.fleeGotoInParty}
+        hint={t('settings.health.fleeGotoInPartyHint')}
+        label={t('settings.health.fleeGotoInPartyLabel')}
+        name={`${namePrefix}flee-goto-in-party`}
+        setting="automation.safety.fleeGoto.inParty"
+        onChange={(value) => patch({ fleeGotoInParty: value })}
       />
     </>
   );

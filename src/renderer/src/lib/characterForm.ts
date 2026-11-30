@@ -213,6 +213,7 @@ export interface CharacterFields {
   fleeGotoBelow: string;
   fleeGotoCommand: string;
   fleeGotoResume: boolean;
+  fleeGotoInParty: boolean;
   /**
    * Auto-combat's settings, as the form holds them. Whether it runs is the
    * session's switch, never the form's (todo 20261102-1830-01).
@@ -608,6 +609,7 @@ export function formOf(entry: ProfileEditable): CharacterFields {
     fleeGotoBelow: percent(entry.fleeGoto.belowHealth),
     fleeGotoCommand: entry.fleeGoto.command,
     fleeGotoResume: entry.fleeGoto.resume,
+    fleeGotoInParty: entry.fleeGoto.inParty,
     hangUp: entry.hangUp.enabled,
     // As a percentage, because that is how somebody thinks about health. The
     // file keeps a fraction, so the whole client holds one representation.
@@ -804,7 +806,8 @@ export function draftOf(form: CharacterFields): ProfileDraft {
       enabled: form.fleeGoto,
       belowHealth: fractionOf(form.fleeGotoBelow),
       command: form.fleeGotoCommand.trim(),
-      resume: form.fleeGotoResume
+      resume: form.fleeGotoResume,
+      inParty: form.fleeGotoInParty
     },
     combat: {
       ...combatAttackOf(form),
@@ -1177,6 +1180,7 @@ export function emptyForm(
     // Not the options file's command copied down: it would outrank the realm's.
     fleeGotoCommand: '',
     fleeGotoResume: fleeGoto.resume,
+    fleeGotoInParty: fleeGoto.inParty,
     hangUp: hangUp.enabled,
     hangUpBelow: percent(hangUp.belowHealth),
     // Not the options file's answer copied down: a copy would outrank the

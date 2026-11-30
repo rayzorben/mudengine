@@ -2389,8 +2389,8 @@ describe("the player's own room names are stated (todo 153)", () => {
 });
 
 /*
- * `safety.fleeGoto.resume` (`statedTheTeleportResume`): a key added inside a
- * block the file already states reaches nobody through the template.
+ * `safety.fleeGoto.resume` and `inParty` (`statedInTheTeleport`): a key added
+ * inside a block the file already states reaches nobody through the template.
  */
 describe('the teleport resume switch is stated', () => {
   const block = (file: string): Record<string, unknown> =>
@@ -2416,8 +2416,8 @@ describe('the teleport resume switch is stated', () => {
       'utf8'
     );
     migrate();
-    expect(block(old)).toEqual({ enabled: true, belowHealth: 0.1, resume: true });
-    expect(block(own)).toEqual({ enabled: true, resume: false });
+    expect(block(old)).toEqual({ enabled: true, belowHealth: 0.1, resume: true, inParty: true });
+    expect(block(own)).toEqual({ enabled: true, resume: false, inParty: true });
     expect(
       notesOf(
         at.said,
@@ -2425,6 +2425,7 @@ describe('the teleport resume switch is stated', () => {
         'notices.migration.teleportResumeStated.many'
       )
     ).toHaveLength(1);
+    expect(notesOf(at.said, 'notices.migration.teleportInPartyStated.many')).toHaveLength(1);
     const before = fs.readFileSync(old, 'utf8');
     migrate();
     expect(fs.readFileSync(old, 'utf8')).toBe(before);

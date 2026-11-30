@@ -8,7 +8,8 @@
  * it a refusal kept for the connection (the clock released), a death or
  * leaving the realm drops it, silence gives it up. In a fight it always goes
  * behind `break` (stock MajorMUD refuses it with the attack on), and a refusal
- * for an attack still on sends it again behind one.
+ * for an attack still on sends it again behind one. A stopped character
+ * teleports as one on a walk does; `inParty` off keeps a party member put.
  * Never on the ground. See `mudengine-automation` › `parts/safety.md`.
  */
 import { t } from '../app/i18n';
@@ -23,7 +24,7 @@ import type { Publisher } from './Publisher';
 import type { Travel } from './Travel';
 import { healthFraction, percentText } from '../../shared/automation';
 import type { Block, BlockType } from '../../shared/blocks';
-import { fightIsRunning, type CharacterState } from '../../shared/character';
+import { fightIsRunning, withAParty, type CharacterState } from '../../shared/character';
 import { BREAK } from '../../shared/commands';
 import type { AutomationConfig } from '../../shared/config';
 import type { NoticeSink } from '../../shared/decisionSettings';
@@ -53,12 +54,7 @@ export interface FleeGotoParts {
   readonly queue: Pick<CommandQueue, 'enqueue'>;
   readonly travel: Pick<
     Travel,
-    | 'escapeUnanswered'
-    | 'leavingHarm'
-    | 'teleportSent'
-    | 'teleportRefused'
-    | 'teleportLanded'
-    | 'teleportStayingReason'
+    'escapeUnanswered' | 'leavingHarm' | 'teleportSent' | 'teleportRefused' | 'teleportLanded'
   >;
   readonly publisher: Pick<Publisher, 'noteSafety'>;
   readonly grounded: Pick<Grounded, 'down'>;
@@ -172,8 +168,10 @@ export class FleeGoto implements SessionModule {
 
     const why = t('session.safety.whyHealth', { percent: percentText(fraction) });
     const command = setting.command;
-    // A follower teleports; a character nothing takes anywhere does not (`Travel`).
-    const staying = this.travel.teleportStayingReason(state);
+    // It goes whether or not anything is taking the character anywhere (the
+    // user, 2026-11-30); only a party keeps it, and only where the setting says so.
+    const staying =
+      !setting.inParty && withAParty(state) ? t('session.safety.teleportInParty') : null;
     if (staying !== null || command.length === 0 || command === this.refused) {
       if (this.saidThisFight) return;
       this.saidThisFight = true;

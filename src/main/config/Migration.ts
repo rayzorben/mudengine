@@ -282,6 +282,7 @@ function migrateAll(options: MigrationOptions): void {
   theHangPenaltyIsTheRealms(home, note);
   statedTheTeleport(home, note, options.template);
   statedTheTeleportResume(home, note);
+  statedTheTeleportInParty(home, note);
   statedTheFreedomCure(home, note);
   statedThePartyPacing(home, note, options.template);
   statedTheHealChoice(home, note, options.template);
@@ -6202,32 +6203,55 @@ function theHealKeptItsOwnFloor(
 const TELEPORT_RESUME_COMMENT =
   '\n After the teleport lands, the loop walks on once health and mana are back up to\n health.restTo and health.restToMana. Off, it walks on at health alone, as after\n any run.\n';
 
+const TELEPORT_IN_PARTY_COMMENT =
+  '\n Teleport while in a party, leading or following. Off, the character stays with\n its party at low health, and the client says why once per fight.\n';
+
 /**
- * `safety.fleeGoto.resume` (2026-11-26): a key inside a `fleeGoto:` block the
+ * A switch added to `safety.fleeGoto` after the block shipped (`resume`
+ * 2026-11-26, `inParty` 2026-11-30): a key inside a `fleeGoto:` block the
  * file already states reaches nobody through the template, so the block
  * `statedTheTeleport` wrote earlier would never show the switch. Written on, as
  * shipped. A file with no block is left to that step. Idempotent: a stated key
  * stays whatever its value.
  */
-function statedTheTeleportResume(home: Home, note: (message: string) => void): void {
+function statedInTheTeleport(
+  home: Home,
+  key: 'resume' | 'inParty',
+  comment: string,
+  said: (count: number, fileList: string) => void
+): void {
   const stated: string[] = [];
   for (const file of everySettingsFile(home)) {
     edit(file, (document) => {
       const block = document.getIn(['automation', 'safety', 'fleeGoto'], true);
-      if (!isMap(block) || block.has('resume')) return false;
-      const pair = document.createPair('resume', DEFAULT_CONFIG.automation.safety.fleeGoto.resume);
-      if (isScalar(pair.key)) pair.key.commentBefore = TELEPORT_RESUME_COMMENT;
+      if (!isMap(block) || block.has(key)) return false;
+      const pair = document.createPair(key, DEFAULT_CONFIG.automation.safety.fleeGoto[key]);
+      if (isScalar(pair.key)) pair.key.commentBefore = comment;
       block.items.push(pair);
       stated.push(file);
       return true;
     });
   }
-  if (stated.length === 0) return;
-  const params = { count: stated.length, fileList: stated.join(', ') };
-  note(
-    stated.length === 1
-      ? t('notices.migration.teleportResumeStated.one', params)
-      : t('notices.migration.teleportResumeStated.many', params)
+  if (stated.length > 0) said(stated.length, stated.join(', '));
+}
+
+function statedTheTeleportResume(home: Home, note: (message: string) => void): void {
+  statedInTheTeleport(home, 'resume', TELEPORT_RESUME_COMMENT, (count, fileList) =>
+    note(
+      count === 1
+        ? t('notices.migration.teleportResumeStated.one', { count, fileList })
+        : t('notices.migration.teleportResumeStated.many', { count, fileList })
+    )
+  );
+}
+
+function statedTheTeleportInParty(home: Home, note: (message: string) => void): void {
+  statedInTheTeleport(home, 'inParty', TELEPORT_IN_PARTY_COMMENT, (count, fileList) =>
+    note(
+      count === 1
+        ? t('notices.migration.teleportInPartyStated.one', { count, fileList })
+        : t('notices.migration.teleportInPartyStated.many', { count, fileList })
+    )
   );
 }
 

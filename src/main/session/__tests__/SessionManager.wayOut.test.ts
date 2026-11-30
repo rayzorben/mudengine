@@ -559,15 +559,20 @@ describe('which way out', () => {
   /*
    * The realm's teleport below the retreat (todo 813). The wire it answers:
    * `sys go 1 297` mid-fight lands in `Bank of Godfrey` ~100ms later
-   * (`logs/2026-09-04_12-28-42_main.mudcap.jsonl`). The character is on a
-   * route, since nothing runs or teleports otherwise (the user, 2026-10-03),
-   * and the walked retreat is off, so the tier below it goes.
+   * (`logs/2026-09-04_12-28-42_main.mudcap.jsonl`). The walked retreat is
+   * off, so the tier below it goes.
    */
   const teleporting = () => ({
     ...escaping({ cooldownMs: 1, enabled: false }),
     safety: {
       ...escaping({ cooldownMs: 1, enabled: false }).safety,
-      fleeGoto: { enabled: true, belowHealth: 0.2, command: 'sys go 1 297', resume: true }
+      fleeGoto: {
+        enabled: true,
+        belowHealth: 0.2,
+        command: 'sys go 1 297',
+        resume: true,
+        inParty: true
+      }
     }
   });
 
@@ -611,6 +616,32 @@ describe('which way out', () => {
     socket.write('Health: 100/100 [100%]\r\n');
     socket.write('You are now following Nito\r\n');
     await until(() => manager!.character.party.following === 'Nito');
+    socket.write('Location:            1,3\r\nRat Lair\r\nObvious exits: south\r\n');
+    await until(() => manager!.character.room.number === 3);
+    socket.write('*Combat Engaged*\r\n');
+    await until(() => manager!.character.inCombat);
+
+    socket.write('[HP=15]:\r\n');
+    await until(() => /sys go 1 297\r\n/.test(seen()));
+    expect(notices.some(composes('session.safety.teleporting', { command: 'sys go 1 297' }))).toBe(
+      true
+    );
+  });
+
+  /*
+   * Soul on MajorBBS, 2026-11-30: put in Golden Spire, Library beside a
+   * rakshasha sage at login, no walk or loop running, refused at 15% ("nothing
+   * is moving this character anywhere") and dead five seconds later. The
+   * teleport goes for a stopped character (the user, 2026-11-30); the run
+   * still does not.
+   */
+  it('teleports a character that nothing is taking anywhere', async () => {
+    const { sink, notices } = collect();
+    manager = build(sink, { world: haven(), automation: teleporting() });
+    await manager.connect({ host: '127.0.0.1', port, encoding: 'cp437' });
+    const socket = await client();
+    const seen = wire(socket);
+    socket.write('Health: 100/100 [100%]\r\n');
     socket.write('Location:            1,3\r\nRat Lair\r\nObvious exits: south\r\n');
     await until(() => manager!.character.room.number === 3);
     socket.write('*Combat Engaged*\r\n');

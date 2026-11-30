@@ -9,7 +9,7 @@
  * `mudengine-automation` › parts/remotes.md.
  */
 import { t } from '../app/i18n';
-import { inAParty, standingHere, type CharacterState } from '../../shared/character';
+import { standingHere, withAParty, type CharacterState } from '../../shared/character';
 import type { AutomationConfig } from '../../shared/config';
 import type { NoticeSink } from '../../shared/decisionSettings';
 import { REJOIN, type PartyRejoin } from './PartyRejoin';
@@ -43,7 +43,7 @@ export class RejoinAsk {
     if (!this.armed || state.room.name === null || state.room.resolvedBy === 'remembered') return;
     this.armed = false;
     const leader = this.rejoin.owedLeader;
-    if (leader === null || state.party.following !== null || inAParty(state)) return;
+    if (leader === null || withAParty(state)) return;
     if (!this.config.enabled) {
       this.events.notice?.(t('automation.party.askSwitchedOff', { leader }), REJOIN);
       return;

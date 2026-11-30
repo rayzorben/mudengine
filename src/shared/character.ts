@@ -2083,6 +2083,11 @@ export function inAParty(state: CharacterState): boolean {
   return joinedMembers(state).length > 0;
 }
 
+/** Whether this character is with a party at all: following a leader, or joined by anybody. */
+export function withAParty(state: CharacterState): boolean {
+  return state.party.following !== null || inAParty(state);
+}
+
 /** The row called `name` in the party list, whatever its case and whether or not it has joined, or undefined. */
 export function memberNamed(
   state: Pick<CharacterState, 'party'>,

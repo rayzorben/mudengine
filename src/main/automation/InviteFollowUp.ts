@@ -13,7 +13,7 @@
 import { t } from '../app/i18n';
 import { tuning } from '../app/tuning';
 import type { Block } from '../../shared/blocks';
-import { inAParty, type CharacterState, type PartyMember } from '../../shared/character';
+import { withAParty, type CharacterState, type PartyMember } from '../../shared/character';
 import type { AutomationConfig } from '../../shared/config';
 import type { DecisionKind, NoticeSink } from '../../shared/decisionSettings';
 import type { CommandQueue } from './CommandQueue';
@@ -74,7 +74,7 @@ export class InviteFollowUp {
       this.config.enabled && state.party.following === null
         ? state.party.members.filter((member) => member.invited).map((member) => member.name)
         : [];
-    if (state.party.following !== null || inAParty(state)) {
+    if (withAParty(state)) {
       this.invitedBy = null;
       this.heldFor = null;
     }

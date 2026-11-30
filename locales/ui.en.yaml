@@ -973,6 +973,9 @@ notices:
     teleportResumeStated:
       many: 'Resume Loop After Teleport was added, turned on, to the teleport settings in {count} files: {fileList}'
       one: 'Resume Loop After Teleport was added, turned on, to the teleport settings in {count} file: {fileList}'
+    teleportInPartyStated:
+      many: 'Teleport in a Party was added, turned on, to the teleport settings in {count} files: {fileList}'
+      one: 'Teleport in a Party was added, turned on, to the teleport settings in {count} file: {fileList}'
     freedomCureStated:
       many: 'A Freedom spell, cast when the character is held in place, was added blank to the cures
         in {count} files: {fileList}'
@@ -6006,6 +6009,8 @@ settings:
     fleeGotoResumeHint:
       After a teleport lands, the loop waits for mana as well as health before walking
       on, using the rest settings. Off, it waits for health alone.
+    fleeGotoInPartyLabel: Teleport in a Party
+    fleeGotoInPartyHint: Off, a character leading or following a party stays with it at low health.
     fleeGotoCommandLabel: Teleport Command
     fleeGotoCommandHint: Sent exactly as written. Blank uses the realm's own.
     fleeGotoRealmHint: This realm's teleport, sent exactly as written, such as GreaterMUD sys go 1
@@ -7470,6 +7475,7 @@ session:
     teleportBreaking: 'The game refused {command} with an attack on: sending break, then {command} again.'
     teleportBreakReason: 'safety: break ahead of the teleport, {why}'
     teleportNot: 'Not teleporting: {why}, but {refused}.'
+    teleportInParty: this character is in a party and Teleport in a Party is off
     teleportUnstated: no teleport command is stated for this realm or character
     teleportRefusedBefore: the game refused {command} earlier this session
     teleportDropped: 'Not waiting on {command} any longer: the character was killed or left the realm.'

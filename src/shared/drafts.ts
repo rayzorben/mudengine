@@ -490,7 +490,13 @@ export interface ProfileDraft {
     safeHavenRoom: string;
   };
   /** The teleport below the retreat; an empty `command` follows the realm. See `FleeGotoConfig`. */
-  fleeGoto: { enabled: boolean; belowHealth: number; command: string; resume: boolean };
+  fleeGoto: {
+    enabled: boolean;
+    belowHealth: number;
+    command: string;
+    resume: boolean;
+    inParty: boolean;
+  };
   /** What to do the moment a player opens on this character — `automation.safety.pvp`. */
   pvp: { notifyGang: boolean; action: PvpAction };
   /**
@@ -1011,7 +1017,8 @@ export function asProfileDraft(value: unknown): ProfileDraft | null {
       enabled: fleeGoto['enabled'] === true,
       belowHealth: unit(fleeGoto['belowHealth']),
       command: text(fleeGoto['command']).slice(0, 120),
-      resume: fleeGoto['resume'] !== false
+      resume: fleeGoto['resume'] !== false,
+      inParty: fleeGoto['inParty'] !== false
     },
     pvp: {
       notifyGang: pvp['notifyGang'] === true,

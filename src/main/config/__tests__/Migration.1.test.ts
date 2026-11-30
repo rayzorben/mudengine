@@ -561,7 +561,8 @@ describe('the teleport below the retreat', () => {
       enabled: false,
       belowHealth: 0.2,
       command: '',
-      resume: true
+      resume: true,
+      inParty: true
     });
     const text = fs.readFileSync(at.home.options, 'utf8');
     expect(text.indexOf('fleeGoto')).toBeGreaterThan(text.indexOf('retreat'));
@@ -577,7 +578,12 @@ describe('the teleport below the retreat', () => {
     );
     migrate(true);
     migrate(true);
-    expect(fleeGoto()).toEqual({ enabled: true, belowHealth: 0.1, resume: true });
+    expect(fleeGoto()).toEqual({
+      enabled: true,
+      belowHealth: 0.1,
+      resume: true,
+      inParty: true
+    });
     // Positive control: the same run states it where it is missing.
     fs.writeFileSync(at.home.options, SAFETY, 'utf8');
     migrate(true);

@@ -2692,6 +2692,10 @@ automation:
       # health alone, as after any run.
       resume: true
 
+      # Teleport while in a party, leading or following. Off, the character
+      # stays with its party at low health, and the client says why once per fight.
+      inParty: true
+
     # Hanging up to escape.
     #
     # READ THIS BEFORE TURNING IT ON. Every MegaMUD-era client offers

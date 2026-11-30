@@ -74,7 +74,7 @@ const draft = (over: Partial<ProfileDraft> = {}): ProfileDraft => ({
     strategy: 'step-back',
     safeHavenRoom: ''
   },
-  fleeGoto: { enabled: false, belowHealth: 0.2, command: '', resume: true },
+  fleeGoto: { enabled: false, belowHealth: 0.2, command: '', resume: true, inParty: true },
   pvp: { notifyGang: false, action: 'none' },
   // The shipped defaults, so a draft that says nothing about combat writes no
   // `combat:` block at all -- which is the behaviour the tests below assert.
@@ -1995,10 +1995,11 @@ describe('a character\u2019s own teleport command', () => {
       enabled: true,
       belowHealth: 0.1,
       command: 'sys goto silvermere',
-      resume: true
+      resume: true,
+      inParty: true
     };
     expect(editor.saveProfile('vaelor', draft({ fleeGoto: stated }))).toEqual({ ok: true });
-    // The resume switch equals the inherited one, so no key is written for it.
+    // The resume and party switches equal the inherited ones, so no key is written for them.
     expect(safety()?.['fleeGoto']).toEqual({
       enabled: true,
       belowHealth: 0.1,
