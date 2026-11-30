@@ -152,7 +152,7 @@ describe('a character that is not new', () => {
   });
 });
 
-describe('Reset to Sane Defaults', () => {
+describe('Compare Recommended Settings', () => {
   it('offers only what differs, for the character the sheet names', () => {
     const { see, watch } = rig({ awaits: false });
     expect(watch.offer('thorn')).toEqual({ known: false, why: 'sheet' });

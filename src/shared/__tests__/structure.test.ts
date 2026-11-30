@@ -145,6 +145,7 @@ const CEILINGS: Readonly<Record<string, number>> = {
   // Lowered by the live sheet beside Pick Locks and Use Meditate (todo 50).
   // Lowered by `sameJson`, read from `@shared/values` with the error helper (todo 143).
   // Lowered by the thresholds' comment, condensed as Reset to Sane Defaults came (2026-11-28).
+  // Held as the button moved to the heading, by the close glyph's comment condensed (2026-11-30).
   'src/renderer/src/components/SettingsScreen.tsx': 1210,
   // Out of the screen whole (741), so it may not grow back into a monolith;
   // lowered by its login rows, shared with the realm's form (811), and by the

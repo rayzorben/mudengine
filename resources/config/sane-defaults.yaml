@@ -1,7 +1,8 @@
 # Sane defaults: the settings a character starts from, by race, class and
 # level. A new character has them written into its file at its first login,
-# and Reset to Sane Defaults on the character page offers them again. This
-# file ships with the client and is read once at launch (`shared/saneDefaults.ts`).
+# and Compare Recommended Settings, at the top of the character's settings,
+# offers them again. This file ships with the client and is read once at launch
+# (`shared/saneDefaults.ts`).
 #
 # A node has `when` (who it is for), `note` (what its values rest on) and `set`
 # (settings, as paths under `automation`). `when` takes `race`, `class` (one

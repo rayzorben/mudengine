@@ -1,31 +1,34 @@
 import { useState } from 'react';
 
+import Icon from './Icon';
 import SaneDefaultsDialog from './SaneDefaultsDialog';
 
+import { keepFocus } from '../lib/focus';
 import { t } from '../lib/i18n';
 import type { SaneOffer } from '@shared/saneDefaults';
 
-export interface SaneDefaultsResetProps {
+export interface SaneDefaultsCompareProps {
   /** The character on the page; null while none is chosen, which draws no button. */
   session: string | null;
-  /** What the actions row already holds: the save state and the way back. */
-  children: React.ReactNode;
 }
 
+/** The settings heading is the panel's drag handle: a press here is this control's, not a drag. */
+const keepOffTheHandle = (event: React.SyntheticEvent): void => event.stopPropagation();
+
 /**
- * Reset to Sane Defaults, on the character page's actions row: asks main what
- * the shipped tree would change for this character's race, class and level
- * (`Invoke.saneDefaults`) and shows it; the ticked settings are written into
- * the character's file, which the form then reloads from.
+ * Compare Recommended Settings, in the settings heading while a character is
+ * on the page (the user, 2026-11-30): asks main what the shipped tree would
+ * change for this character's race, class and level (`Invoke.saneDefaults`)
+ * and shows it; the ticked settings are written into the character's file,
+ * which the form then reloads from.
  */
-export default function SaneDefaultsReset({
-  session,
-  children
-}: SaneDefaultsResetProps): React.JSX.Element {
+export default function SaneDefaultsCompare({
+  session
+}: SaneDefaultsCompareProps): React.JSX.Element | null {
   const [offer, setOffer] = useState<SaneOffer | null>(null);
   const [error, setError] = useState<string | null>(null);
 
-  if (session === null) return <>{children}</>;
+  if (session === null) return null;
 
   const ask = (): void => {
     setError(null);
@@ -45,12 +48,16 @@ export default function SaneDefaultsReset({
   };
 
   return (
-    <>
-      {children}
-      <button className="quiet" onClick={ask} type="button">
-        {t('saneDefaults.reset')}
-      </button>
+    <span
+      className="settings-compare-slot"
+      onDoubleClick={keepOffTheHandle}
+      onPointerDown={keepOffTheHandle}
+    >
       {offer === null && error !== null && <span className="hint">{error}</span>}
+      <button className="settings-compare" onClick={ask} onMouseDown={keepFocus} type="button">
+        <Icon name="columns" />
+        {t('saneDefaults.compare')}
+      </button>
       {offer !== null && (
         <SaneDefaultsDialog
           error={error}
@@ -59,6 +66,6 @@ export default function SaneDefaultsReset({
           onClose={() => setOffer(null)}
         />
       )}
-    </>
+    </span>
   );
 }

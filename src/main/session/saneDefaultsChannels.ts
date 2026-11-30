@@ -1,5 +1,5 @@
 /**
- * Reset to Sane Defaults' two channels: what the shipped tree would change for
+ * Compare Recommended Settings' two channels: what the shipped tree would change for
  * a character, and the write of the settings the player kept. The values
  * written are the tree's own; only the names of settings cross the wire.
  */

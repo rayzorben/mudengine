@@ -4,7 +4,7 @@
  * A new character has the tree's settings written into its file the first
  * time its stat sheet gives race, class and level (the user, 2026-11-28). A
  * level that brings different values is said, and written only when the
- * player asks through Reset to Sane Defaults, which `offer` and `adopt` serve.
+ * player asks through Compare Recommended Settings, which `offer` and `adopt` serve.
  * One instance for every session, composed in `client.ts` and fed from the
  * character push; it holds no file and no socket.
  */
@@ -139,7 +139,7 @@ export class SaneDefaultsWatch {
     return { who, writes, automation: profile.automation };
   }
 
-  /** What Reset to Sane Defaults shows for this character. */
+  /** What Compare Recommended Settings shows for this character. */
   offer(id: SessionId): SaneOffer {
     const answer = this.answer(id);
     if ('known' in answer) return answer;

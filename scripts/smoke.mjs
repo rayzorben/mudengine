@@ -13667,9 +13667,41 @@ const agree = (rows, pick) => Math.max(...rows.map(pick)) - Math.min(...rows.map
     // wording that drifted between them gets noticed.
     await capture('smoke-defaults.png', 'the Global page');
 
+    // Compare Recommended Settings is about one character, so the Global page has none;
+    // the check on the Characters page below is the positive control that the selector finds the button.
+    check(
+      (await evaluate(`document.querySelectorAll('.settings-head .settings-compare').length`)) ===
+        0,
+      'the Global page’s heading has no Compare Recommended Settings'
+    );
+
     check(
       await showCrumb('.settings-head .crumb', copy('settings.crumbs.characters')),
       'back to the characters again'
+    );
+    const compare = await evaluate(`(() => {
+      const button = document.querySelector('.settings-head .settings-compare');
+      const close = document.querySelector('.settings-head > button.quiet');
+      const crumbs = document.querySelector('.settings-head h2');
+      if (!button || !close || !crumbs) return null;
+      const box = (el) => el.getBoundingClientRect();
+      return {
+        text: button.innerText.trim(),
+        afterCrumbs: box(button).left >= box(crumbs).right,
+        beforeClose: box(button).right <= box(close).left,
+        outlined: getComputedStyle(button).borderTopWidth !== '0px',
+        inActions: document.querySelectorAll('.settings-actions .settings-compare').length
+      };
+    })()`);
+    check(
+      compare !== null &&
+        copyWhole('saneDefaults.compare').test(compare.text) &&
+        compare.afterCrumbs &&
+        compare.beforeClose &&
+        compare.outlined &&
+        compare.inActions === 0,
+      'a character’s heading has Compare Recommended Settings, outlined, between the pages and the close glyph',
+      JSON.stringify(compare)
     );
   }
 

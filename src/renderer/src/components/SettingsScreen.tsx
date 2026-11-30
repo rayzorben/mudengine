@@ -7,7 +7,7 @@ import { isShared, navFor } from './characterNav';
 import ServerForm from './ServerForm';
 import FormActions from './FormActions';
 import EditorActions from './EditorActions';
-import SaneDefaultsReset from './SaneDefaultsReset';
+import SaneDefaultsCompare from './SaneDefaultsCompare';
 import GlobalSettings from './GlobalSettings';
 import SettingsPaths from './SettingsPaths';
 
@@ -980,10 +980,10 @@ export default function SettingsScreen({
               {t('settings.crumbs.characters')}
             </button>
           </h2>
+          {tab === 'characters' && editingCharacter && <SaneDefaultsCompare session={selected} />}
           {/*
             Absent rather than disabled while there is no character: a greyed
-            close is a control that says *later*, and there is no later here —
-            the way out is the form beside it.
+            close says *later*, and the way out here is the form beside it.
           */}
           {!required && (
             <button
@@ -1079,7 +1079,7 @@ export default function SettingsScreen({
                       onAsk={isShared(selected) ? undefined : () => setConfirming(selected)}
                       onKeep={() => setConfirming(null)}
                       onRemove={() => void remove()}
-                      status={<SaneDefaultsReset session={selected}>{status}</SaneDefaultsReset>}
+                      status={status}
                     />
                   }
                   bands={bands}

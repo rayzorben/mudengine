@@ -1108,7 +1108,7 @@ export const Invoke = {
   setAutomationSwitch: 'settings:automation-switch',
   /** One HUD threshold, Run or Rest, in a character's own file (todo 140). */
   setThreshold: 'settings:threshold',
-  /** What Reset to Sane Defaults would change for a character (`shared/saneDefaults.ts`). */
+  /** What Compare Recommended Settings would change for a character (`shared/saneDefaults.ts`). */
   saneDefaults: 'settings:sane-defaults',
   /** Writes the sane defaults the player kept, by path, into the character's own file. */
   adoptSaneDefaults: 'settings:sane-defaults-adopt',

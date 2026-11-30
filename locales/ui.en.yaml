@@ -7371,15 +7371,15 @@ session:
       is unchanged.
     noticed: This may not be the same character as before ({signals}). Asking what to do.
   saneDefaults:
-    levelBrings: 'Level {level} has new sane defaults for {settings}. Reset to Sane Defaults on
-      the character page shows them.'
+    levelBrings: "Level {level} has new sane defaults for {settings}. Compare Recommended Settings at
+      the top of the character's settings shows them."
     badPaths: The list of settings to write did not read as a list of names, so nothing was written.
     noFile: This character has no file to write sane defaults into.
     noTree: The sane defaults file did not load, so nothing was written. The console says why.
     notKnown: The race, class and level are not known yet, so no sane defaults were written.
     refused: 'The sane defaults were not written: {error}'
     written: "Wrote the sane defaults for a level {level} {race} {className} into this character's
-      settings ({count} settings). Reset to Sane Defaults on the character page shows them."
+      settings ({count} settings). Compare Recommended Settings at the top of the settings shows them."
   memory:
     forgot: 'Forgot: "{command}" from {from}.'
     learned: 'Learned: {discovery}.'
@@ -9583,7 +9583,7 @@ reset:
     slots, the spellbook, measured spell durations and quest counters. What it learned about the
     realm stays: the map, the shops and the other players did not change.'
 
-# Reset to Sane Defaults on the character page: what the shipped defaults for
+# Compare Recommended Settings, in the settings heading: what the shipped defaults for
 # the character's race, class and level would change.
 saneDefaults:
   adopt: Write the ticked settings
@@ -9599,7 +9599,7 @@ saneDefaults:
   off: 'off'
   'on': 'on'
   proposed: Sane default
-  reset: Reset to Sane Defaults
+  compare: Compare Recommended Settings
   setting: Setting
   title: 'Sane defaults for a level {level} {race} {className}'
   titleUnknown: Sane defaults

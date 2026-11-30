@@ -1236,7 +1236,7 @@ button.quest-banner-dismiss {
 }
 
 /*
- * Reset to Sane Defaults wears the reset prompt's surface and its three
+ * Compare Recommended Settings wears the reset prompt's surface and its three
  * columns. It can list fifty settings, so the list scrolls inside the surface,
  * at the height the other long lists in a dialog stop at.
  */
@@ -1249,6 +1249,38 @@ button.quest-banner-dismiss {
   align-items: center;
   display: flex;
   gap: 8px;
+}
+
+/*
+ * Compare Recommended Settings sits in the settings heading beside the close
+ * glyph (the user, 2026-11-30). The heading's other controls are tonal pills
+ * and a bare glyph; this one is outlined in the accent with an icon, so it
+ * reads as the one action in the row. Its slot adds no box of its own: the
+ * button and the dialog it opens are the heading's children as far as layout
+ * goes.
+ */
+.settings-compare-slot {
+  display: contents;
+}
+
+.settings-compare {
+  align-items: center;
+  background: color-mix(in srgb, var(--accent) var(--tone-weak), transparent);
+  border: 1px solid var(--accent);
+  border-radius: var(--r-pill);
+  color: var(--accent);
+  display: inline-flex;
+  font-weight: 600;
+  gap: 6px;
+  padding: 2px 10px;
+  transition: background var(--dur-tint) var(--ease-out);
+  white-space: nowrap;
+}
+
+.settings-compare:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--accent) var(--tone-strong), transparent);
+  border-color: var(--accent);
+  color: var(--accent);
 }
 
 /* ============================================ what is left, said everywhere
