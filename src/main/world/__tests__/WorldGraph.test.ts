@@ -6551,6 +6551,100 @@ describe('the order a step fetches its items in', () => {
       expect(misread.items[0]?.source).toMatchObject({ at: { room: '1/10' } });
     });
 
+    /*
+     * Soul's DaoLordQuest step 2 (2026-11-30): every saracen room is behind
+     * the fortress gate (251 picklocks or strength) or down from a desert
+     * room whose spell teleports, which the session prices as a wall. The
+     * waterskin's spell stops it, so the plan buys the skin and walks the
+     * back way rather than saying there is no way there.
+     */
+    const walled = (graph: WorldGraph): Traveller => ({
+      packKnown: true,
+      keys: [],
+      pickSkill: 0,
+      strength: 148,
+      hazard: (room) => (graph.hazardOf(room)?.relocates === true ? 1 : null)
+    });
+    // The back way is 99 rooms through the desert room 1/4 to the hall 1/100;
+    // the gate is two, 1/1 south to 1/101 and its door east into the hall.
+    const backWay = (stands: string): WorldGraph => {
+      const gate = { m: 1, r: 101, n: 'Fortress Gates', x: { n: { m: 1, r: 1 } } };
+      const door = { e: { m: 1, r: 100, i: 'Door [251 picklocks/strength]' } };
+      const rooms = [...street(100), { ...gate, x: { ...gate.x, ...door } }].map((room) =>
+        room['r'] === 1
+          ? { ...room, x: { ...(room['x'] as object), s: { m: 1, r: 101 } } }
+          : room['r'] === 2
+            ? { ...room, s: 1 }
+            : room['r'] === 4
+              ? { ...room, sp: 683 }
+              : room['r'] === 100
+                ? { ...room, n: 'Entrance Hall', lair: '(Max 6): 569,' }
+                : room
+      );
+      return makeWorld(
+        rooms,
+        {
+          items: [
+            { id: 283, n: 'waterskin', ab: [[43, 711]], type: 5, uses: 3 },
+            { id: 1152, n: 'saracen head' }
+          ],
+          shops: [{ id: 1, n: 'General Store', items: [283], t: 0 }],
+          spells: [
+            {
+              id: 683,
+              n: 'desert spell 2',
+              hz: { r: { tp: [[null, null, [1180], [711]]] }, tp: 1 }
+            },
+            { id: 711, n: 'waterskin', dur: 600 }
+          ],
+          mobs: [{ n: 'saracen raider', hp: 250, i: [569], d: 'h', drops: ['saracen head'] }],
+          quests: [
+            {
+              id: 134,
+              name: 'HeadQuest',
+              steps: [{ ...asker, room: stands, takes: [{ id: 1152, name: 'saracen head' }] }]
+            }
+          ]
+        },
+        43
+      );
+    };
+
+    it('buys the stopper that opens the only way to a hunt a room spell walls', () => {
+      const graph = backWay('1/1');
+      const planned = graph.planStep(
+        graph.quests()[0]!,
+        stepOf(graph),
+        '1/1',
+        [],
+        walled(graph),
+        WINS
+      );
+      expect(planned.reachable).toBe(true);
+      expect(planned.items.map((item) => item.name)).toEqual(['waterskin', 'saracen head']);
+      expect(planned.items[1]?.source).toMatchObject({ how: 'kill', at: { room: '1/100' } });
+      expect(planned.snags).toEqual([
+        expect.objectContaining({ kind: 'hazard', spell: 'desert spell 2', safeWith: 'waterskin' })
+      ]);
+    });
+
+    it('buys the stopper that opens the only way to the step itself', () => {
+      const graph = backWay('1/100');
+      const planned = graph.planStep(
+        graph.quests()[0]!,
+        stepOf(graph),
+        '1/1',
+        [1152],
+        walled(graph),
+        WINS
+      );
+      expect(planned.reachable).toBe(true);
+      expect(planned.items.map((item) => item.name)).toEqual(['waterskin', 'saracen head']);
+      expect(planned.snags).toEqual([
+        expect.objectContaining({ kind: 'hazard', spell: 'desert spell 2', safeWith: 'waterskin' })
+      ]);
+    });
+
     it('buys nothing twice: a later leg reads the supply an earlier one fetched', () => {
       const graph = desertWorld();
       const planned = graph.planStep(

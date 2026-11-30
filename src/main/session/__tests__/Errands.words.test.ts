@@ -34,6 +34,7 @@ function errands(attack: string): Errands {
       tracker: { current: MYSTIC },
       fightRecord: {},
       combatOn: () => true,
+      wardsUsed: () => false,
       lore: NO_LORE
     } as unknown as ErrandsParts,
     { config: () => config, family: () => 'greatermud' } as unknown as ErrandsSession

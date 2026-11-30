@@ -14,6 +14,7 @@ function errands(world: Record<string, unknown>): Errands {
       tracker: { current: EMPTY_CHARACTER, pendingMoves: 0 },
       fightRecord: {},
       combatOn: () => true,
+      wardsUsed: () => false,
       lore: {}
     } as unknown as ErrandsParts,
     {

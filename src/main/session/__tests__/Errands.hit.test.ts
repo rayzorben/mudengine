@@ -47,6 +47,7 @@ const book = new Errands(
     tracker: { current: EMPTY_CHARACTER, pendingMoves: 0 },
     fightRecord: {},
     combatOn: () => true,
+    wardsUsed: () => false,
     lore: { measuredRounds: () => null }
   } as unknown as ErrandsParts,
   {

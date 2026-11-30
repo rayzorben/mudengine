@@ -535,7 +535,7 @@ export class SessionManager {
     const combatOn = (): boolean => this.switches.on('combat');
     // Before `useRealm`, which tells it the family is unread again.
     this.errands = new Errands(
-      { world, tracker: this.tracker, lore, combatOn },
+      { world, tracker: this.tracker, lore, combatOn, wardsUsed: () => this.wards.using() },
       {
         config: () => this.automationConfig,
         rates: () => this.belongings.recallHuntRates(),
@@ -927,7 +927,7 @@ export class SessionManager {
     /*
      * And the ward a room wants, kept up off the pack (todo 105): the realm names the spell that
      * stops a room's effect and the item whose use casts it, used before the step and when the
-     * spell lapses, on its own clock at the realm's speed. The stated countdowns are the router's.
+     * spell lapses, on its own clock at the realm's speed; the router counts a carried one as up.
      */
     this.wards = new Wards(
       automation.health,

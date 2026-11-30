@@ -9,7 +9,7 @@
  * See `mudengine-world` › *The lap index is planned on the route worker*.
  */
 import type { GateFacts } from '../../shared/gates';
-import type { FightOdds, RoomId } from '../../shared/world';
+import { wardsUpCarrying, type FightOdds, type RoomId } from '../../shared/world';
 import { relocatingShare } from './relocating';
 import type { NavigationOracle } from '../../shared/navigation';
 import { leg } from './navigation/plan';
@@ -39,25 +39,34 @@ export function plainTraveller(traveller: Traveller): PlainTraveller {
  * (`Errands.lapTraveller`).
  */
 export function relocatingHazard(
-  world: Pick<WorldGraph, 'hazardOf'> | undefined,
+  world: Pick<WorldGraph, 'hazardOf' | 'itemsCasting'> | undefined,
   who: GateFacts,
-  keys: readonly number[] | undefined,
-  spellsUp: readonly number[] | undefined,
-  ward?: Traveller['ward']
+  plain: Pick<Traveller, 'keys' | 'spellsUp' | 'ward' | 'usesWards'>
 ): NonNullable<Traveller['hazard']> {
-  return (room, carrying = keys) => {
-    const stated = world?.hazardOf(room, who, ward) ?? null;
-    return stated === null ? null : relocatingShare(stated, carrying, spellsUp);
+  return (room, carrying = plain.keys) => {
+    const stated = world?.hazardOf(room, who, plain.ward) ?? null;
+    if (stated === null) return null;
+    // A ward a carried item casts is up by the step in, where `Wards` uses it first.
+    const up =
+      plain.usesWards === true
+        ? wardsUpCarrying(
+            stated,
+            carrying,
+            plain.spellsUp,
+            (spell) => world?.itemsCasting(spell) ?? []
+          )
+        : plain.spellsUp;
+    return relocatingShare(stated, carrying, up);
   };
 }
 
 /** The functions a lap leg reads, built from the plain traveller (`Errands.lapTraveller`'s). */
 export function lapFunctions(
-  world: Pick<WorldGraph, 'hazardOf'> | undefined,
+  world: Pick<WorldGraph, 'hazardOf' | 'itemsCasting'> | undefined,
   plain: PlainTraveller
 ): Pick<Traveller, 'hazard' | 'shareOfHealth'> {
   return {
-    hazard: relocatingHazard(world, plain, plain.keys, plain.spellsUp, plain.ward),
+    hazard: relocatingHazard(world, plain, plain),
     shareOfHealth: () => 0
   };
 }
@@ -96,7 +105,8 @@ export interface LapLegsAnswer {
   unsure: number[];
 }
 
-export type LapWorld = PlanWorld & Pick<WorldGraph, 'hazardOf' | 'shop' | 'priceAt'>;
+export type LapWorld = PlanWorld &
+  Pick<WorldGraph, 'hazardOf' | 'itemsCasting' | 'shop' | 'priceAt'>;
 
 /**
  * The oracle a batch plans with off the wire: each fight from the table main

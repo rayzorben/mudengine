@@ -155,6 +155,13 @@ export interface Traveller {
    */
   spellsUp?: readonly number[];
   /**
+   * Whether `Wards` uses a carried ward before the step into its room: the
+   * room hazard then prices a ward an item in the pack casts as up
+   * (`wardsUpCarrying`), on the walk and on the lap's worker alike. The
+   * route's list of hazards still names the spell and what settles it.
+   */
+  usesWards?: boolean;
+  /**
    * What the worn gear negates (`wardOf`): a room spell in it is no hazard
    * at all (`hazardOf`). Absent is nothing negated.
    */
@@ -1399,8 +1406,8 @@ export class Router {
   private namedRooms = new Map<string, ReadonlySet<WorldRoom>>();
   /** The rooms every way into which crosses a kept-out word, per word — `closedBehind`. */
   private closedRooms = new Map<string, ReadonlySet<RoomId>>();
-  /** The rooms casting each spell, per spell id — `castingRooms`. */
-  private casting = new Map<number, ReadonlySet<RoomId>>();
+  /** The rooms casting each spell, per spell id, built on first ask — `roomSpells`. */
+  private casting: ReadonlyMap<number, ReadonlySet<RoomId>> | null = null;
   /** A traveller's kept-out words, prepared once per list — `keepOutOf`. */
   private keepOuts = new WeakMap<object, KeepOutWords>();
   /** An exit's script phrases in matchable form, per phrase list — `keptOut`. */
@@ -2160,14 +2167,26 @@ export class Router {
     return walls.length > 0 ? { ...other, walls } : other;
   }
 
-  /** The rooms casting a spell, kept per spell: the room table is read-only after load. */
+  /** The rooms casting a spell. */
   private castingRooms(spell: number): ReadonlySet<RoomId> {
-    const kept = this.casting.get(spell);
-    if (kept !== undefined) return kept;
-    const rooms = new Set<RoomId>();
-    for (const [id, room] of this.rooms) if (room.spell === spell) rooms.add(id);
-    this.casting.set(spell, rooms);
-    return rooms;
+    return this.roomSpells().get(spell) ?? new Set();
+  }
+
+  /**
+   * Every spell a room casts, with the rooms casting it: one pass over the
+   * room table, kept, since the table is read-only after load.
+   */
+  roomSpells(): ReadonlyMap<number, ReadonlySet<RoomId>> {
+    if (this.casting !== null) return this.casting;
+    const casting = new Map<number, Set<RoomId>>();
+    for (const [id, room] of this.rooms) {
+      if (room.spell === undefined) continue;
+      const rooms = casting.get(room.spell);
+      if (rooms === undefined) casting.set(room.spell, new Set([id]));
+      else rooms.add(id);
+    }
+    this.casting = casting;
+    return casting;
   }
 
   /**
