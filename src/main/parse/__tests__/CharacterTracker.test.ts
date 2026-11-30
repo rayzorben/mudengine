@@ -451,6 +451,57 @@ describe('room assembly', () => {
     expect(tracker.trail).toEqual([]);
   });
 
+  /*
+   * The Map card's gravestone stays until the corpse is out of the room
+   * (`RecoverCommand.cs`): emptied and gone, never while it remains, never
+   * on a friend's.
+   */
+  describe('the corpse recovered', () => {
+    const dead = [
+      '[HP=56/MA=12]: ',
+      'Name: Festus Marcus                    Lives/CP:      9/2',
+      'Race: Kang        Exp: 60410           Perception:     57',
+      'Class: Paladin    Level: 3             Stealth:         0',
+      'Hits:    56/56    Armour Class:  40/5  Thievery:        0',
+      '[HP=56/MA=12]: ',
+      ...room,
+      'Location: 1,2150',
+      'You have been killed!'
+    ];
+    const named = (lines: string[]): ReturnType<typeof play> => {
+      const tracker = play(lines);
+      expect(tracker.current.name).toBe('Festus');
+      return tracker;
+    };
+
+    it('starts unrecovered at the death', () => {
+      expect(named(dead).current.lastDeath?.recovered).toBe(false);
+    });
+
+    it('is recovered when the own corpse is emptied', () => {
+      const tracker = named([...dead, 'You have recovered the corpse of Festus.']);
+      expect(tracker.current.lastDeath).toMatchObject({ map: 1, number: 2150, recovered: true });
+    });
+
+    it("is not recovered while the corpse remains, or by a friend's", () => {
+      expect(named([...dead, 'The corpse of Festus remains.']).current.lastDeath?.recovered).toBe(
+        false
+      );
+      expect(
+        named([...dead, 'You have recovered the corpse of Vaelor.']).current.lastDeath?.recovered
+      ).toBe(false);
+    });
+
+    it('is unrecovered again at the next death', () => {
+      const tracker = named([
+        ...dead,
+        'You have recovered the corpse of Festus.',
+        'You have been killed!'
+      ]);
+      expect(tracker.current.lastDeath?.recovered).toBe(false);
+    });
+  });
+
   /* 2026-10-02: the purse carried into a fatal fight sent the dead character to a toll gate. */
   it('empties the pack and the purse on a death, the listing before it notwithstanding', () => {
     const tracker = play([

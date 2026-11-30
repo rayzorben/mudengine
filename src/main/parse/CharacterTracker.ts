@@ -77,6 +77,7 @@ import {
   afflicted,
   derivedExperience,
   died,
+  corpseRecovered,
   droppedWounded,
   encumbranceStated,
   experienceGained,
@@ -1335,16 +1336,15 @@ export class CharacterTracker {
       case 'user-dies': {
         this.expect.died();
         this.fight.diedHere(block.at);
-        /*
-         * And the trail, for the same reason and one more. The realm moves a
-         * dead character to its area's temple along no edge, so nothing behind
-         * it is one room away any more — and the newest step on it is the one
-         * that walked into whatever did the killing, which is the last
-         * direction any escape should offer.
-         */
+        // And the trail: the realm moves the dead to the temple along no edge,
+        // and the newest step walked into whatever did the killing, the last
+        // direction any escape should offer.
         this.backtrail.forget();
         return died(s, block.at);
       }
+
+      case 'user-recovers-corpse':
+        return corpseRecovered(s, g);
 
       /*
        * `You have 8 lives left.` — the server restating the figure at the one

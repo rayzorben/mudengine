@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import {
+  corpseRoom,
   densityFor,
   detailAt,
   dragged,
@@ -262,5 +263,21 @@ describe('fittedTo', () => {
   it('answers nothing when no room asked for is placed, or the box is unmeasured', () => {
     expect(fittedTo(cells, new Set(['2/2']), box, bounds)).toBeNull();
     expect(fittedTo(cells, new Set(['1/1']), { width: 0, height: 0 }, bounds)).toBeNull();
+  });
+});
+
+/* The gravestone stands until the corpse is recovered, and only on a placed room. */
+describe('corpseRoom', () => {
+  const death = { map: 8, number: 915, name: 'Stable', at: 1, recovered: false };
+
+  it('names the room of an unrecovered corpse', () => {
+    expect(corpseRoom(death)).toBe('8/915');
+  });
+
+  it('is null with no death, once recovered, or where the room was unknown', () => {
+    expect(corpseRoom(null)).toBeNull();
+    expect(corpseRoom({ ...death, recovered: true })).toBeNull();
+    expect(corpseRoom({ ...death, map: null })).toBeNull();
+    expect(corpseRoom({ ...death, number: null })).toBeNull();
   });
 });
