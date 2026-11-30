@@ -1,7 +1,7 @@
 /**
- * The character page's Auto-Retreat fieldset: the switch and its three
- * figures as one row, where it goes, the safe haven when that is the answer,
- * and the teleport below it (`FleeGotoFields`). Out of `CharacterForm` whole,
+ * The character page's Auto-Run fieldset: the switch and its three figures
+ * as one row, where to run with the safe room beside it when that is the
+ * answer, and the teleport below it (`FleeGotoFields`). Out of `CharacterForm` whole,
  * as `HangUpFieldset` is (todo 119).
  */
 import { CheckField, NumberField, SelectField, TextField } from './FormField';
@@ -87,28 +87,29 @@ export default function RetreatFieldset({
           value={form.retreatOutnumbered}
         />
       </div>
-      <SelectField
-        hint={t('settings.health.retreatStrategyHint')}
-        label={t('settings.health.retreatStrategyLabel')}
-        name="retreat-strategy"
-        setting="automation.safety.retreat.strategy"
-        onChange={(value) => patch({ retreatStrategy: value })}
-        options={RETREAT_OPTIONS()}
-        value={form.retreatStrategy}
-      />
-      {form.retreatStrategy === 'safe-haven' && (
-        <TextField
-          hint={t('settings.health.safeHavenHint')}
-          label={t('settings.health.safeHavenLabel')}
-          name="retreat-haven"
-          setting="automation.safety.retreat.safeHavenRoom"
-          onChange={(value) => patch({ retreatHaven: value })}
-          placeholder={t('settings.health.safeHavenPlaceholder')}
-          spellCheck={false}
-          value={form.retreatHaven}
-          wide
+      <div className="settings-inline">
+        <SelectField
+          hint={t('settings.health.retreatStrategyHint')}
+          label={t('settings.health.retreatStrategyLabel')}
+          name="retreat-strategy"
+          setting="automation.safety.retreat.strategy"
+          onChange={(value) => patch({ retreatStrategy: value })}
+          options={RETREAT_OPTIONS()}
+          value={form.retreatStrategy}
         />
-      )}
+        {form.retreatStrategy === 'safe-haven' && (
+          <TextField
+            hint={t('settings.health.safeHavenHint')}
+            label={t('settings.health.safeHavenLabel')}
+            name="retreat-haven"
+            setting="automation.safety.retreat.safeHavenRoom"
+            onChange={(value) => patch({ retreatHaven: value })}
+            placeholder={t('settings.health.safeHavenPlaceholder')}
+            spellCheck={false}
+            value={form.retreatHaven}
+          />
+        )}
+      </div>
       <FleeGotoFields bar={bar.hp} figure={figure.hp} form={form} patch={patch} />
     </fieldset>
   );

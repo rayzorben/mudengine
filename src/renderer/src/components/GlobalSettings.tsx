@@ -1143,7 +1143,6 @@ export default function GlobalSettings({
           <SettingsSection {...sectionOf('health')}>
             <fieldset className="settings-menus" data-fieldset="health-recover">
               <legend>{t('settings.health.recoverLegend')}</legend>
-              <p className="settings-note">{t('settings.health.restingNote')}</p>
               <RestFields
                 bands={draft.ui.vitals}
                 checks={draft.automation.health}
@@ -1179,12 +1178,12 @@ export default function GlobalSettings({
 
             <fieldset className="settings-menus" data-fieldset="health-retreat">
               <legend>{t('settings.health.retreatLegend')}</legend>
-              <p className="settings-note">{t('settings.health.retreatHint')}</p>
               {/* The switch and the two figures it runs on are one row, the same
                 shape a character's own Health tab draws them in. */}
               <div className="settings-inline">
                 <CheckField
                   checked={draft.automation.retreat.enabled}
+                  hint={t('settings.health.retreatHint')}
                   label={t('settings.health.retreatLabel')}
                   name="global-retreat"
                   setting="automation.safety.retreat.enabled"
@@ -1233,39 +1232,40 @@ export default function GlobalSettings({
                   value={draft.automation.retreat.whenOutnumbered}
                 />
               </div>
-              <SelectField
-                hint={t('settings.health.retreatStrategyHint')}
-                label={t('settings.health.retreatStrategyLabel')}
-                name="global-retreat-strategy"
-                setting="automation.safety.retreat.strategy"
-                onChange={(value) =>
-                  automation({
-                    retreat: {
-                      ...draft.automation.retreat,
-                      strategy: RETREAT_STRATEGIES.includes(value as RetreatStrategy)
-                        ? (value as RetreatStrategy)
-                        : 'step-back'
-                    }
-                  })
-                }
-                options={RETREAT_OPTIONS()}
-                value={draft.automation.retreat.strategy}
-              />
-              {draft.automation.retreat.strategy === 'safe-haven' && (
-                <TextField
-                  hint={t('settings.health.safeHavenHint')}
-                  label={t('settings.health.safeHavenLabel')}
-                  name="global-retreat-haven"
-                  setting="automation.safety.retreat.safeHavenRoom"
+              <div className="settings-inline">
+                <SelectField
+                  hint={t('settings.health.retreatStrategyHint')}
+                  label={t('settings.health.retreatStrategyLabel')}
+                  name="global-retreat-strategy"
+                  setting="automation.safety.retreat.strategy"
                   onChange={(value) =>
-                    automation({ retreat: { ...draft.automation.retreat, safeHavenRoom: value } })
+                    automation({
+                      retreat: {
+                        ...draft.automation.retreat,
+                        strategy: RETREAT_STRATEGIES.includes(value as RetreatStrategy)
+                          ? (value as RetreatStrategy)
+                          : 'step-back'
+                      }
+                    })
                   }
-                  placeholder={t('settings.health.safeHavenPlaceholder')}
-                  spellCheck={false}
-                  value={draft.automation.retreat.safeHavenRoom}
-                  wide
+                  options={RETREAT_OPTIONS()}
+                  value={draft.automation.retreat.strategy}
                 />
-              )}
+                {draft.automation.retreat.strategy === 'safe-haven' && (
+                  <TextField
+                    hint={t('settings.health.safeHavenHint')}
+                    label={t('settings.health.safeHavenLabel')}
+                    name="global-retreat-haven"
+                    setting="automation.safety.retreat.safeHavenRoom"
+                    onChange={(value) =>
+                      automation({ retreat: { ...draft.automation.retreat, safeHavenRoom: value } })
+                    }
+                    placeholder={t('settings.health.safeHavenPlaceholder')}
+                    spellCheck={false}
+                    value={draft.automation.retreat.safeHavenRoom}
+                  />
+                )}
+              </div>
               {/* The command is the realm's own, so Global states none (todo 813). */}
               <FleeGotoFields
                 bar={(typed) => barOfHealth(fraction(typed))}
@@ -1329,21 +1329,13 @@ export default function GlobalSettings({
                       hangUp: { ...draft.automation.hangUp, afterRunSeconds: whole(value) }
                     })
                   }
+                  unit="seconds"
                   value={String(draft.automation.hangUp.afterRunSeconds)}
                 />
               </div>
               <CheckField
-                checked={draft.automation.hangUp.penalties}
-                hint={t('settings.health.hangPenaltiesHint')}
-                label={t('settings.health.hangPenaltiesLabel')}
-                name="global-hang-penalties"
-                setting="automation.safety.hangUp.penalties"
-                onChange={(value) =>
-                  automation({ hangUp: { ...draft.automation.hangUp, penalties: value } })
-                }
-              />
-              <CheckField
                 checked={draft.automation.hangUp.onPlayerInRoom}
+                hint={t('settings.health.hangUpOnPlayerHint')}
                 label={t('settings.health.hangUpOnPlayer')}
                 name="global-hangup-player"
                 setting="automation.safety.hangUp.onPlayerInRoom"
@@ -1363,7 +1355,18 @@ export default function GlobalSettings({
                   automation({ hangUp: { ...draft.automation.hangUp, whenNaked } })
                 }
                 whenNaked={draft.automation.hangUp.whenNaked}
-              />
+              >
+                <CheckField
+                  checked={draft.automation.hangUp.penalties}
+                  hint={t('settings.health.hangPenaltiesHint')}
+                  label={t('settings.health.hangPenaltiesLabel')}
+                  name="global-hang-penalties"
+                  setting="automation.safety.hangUp.penalties"
+                  onChange={(value) =>
+                    automation({ hangUp: { ...draft.automation.hangUp, penalties: value } })
+                  }
+                />
+              </NakedHangUpFields>
             </fieldset>
 
             <PvpFieldset
@@ -1372,16 +1375,9 @@ export default function GlobalSettings({
               value={draft.automation.pvp}
             />
 
-            {/*
-            The player's own *use this when that* list, on this page too
-            (todo 00). It was the character page's alone, which made it the one
-            overlay-able list a new character could never be given a starting
-            point for — the two named slots that used to stand here are gone,
-            and this says everything they said.
-
-            No `serving` suggestions: the realm's item list is a session's
-            answer about a character's realm, and this page is every realm.
-          */}
+            {/* The player's own *use this when that* list (todo 00), with no `serving`
+                suggestions: the realm's item list is a session's answer about one
+                character's realm, and this page is every realm. */}
             <fieldset className="settings-menus" data-fieldset="health-potions">
               <legend>{t('settings.health.potionRuleLegend')}</legend>
               <p className="settings-note">{t('settings.health.potionRuleNote')}</p>

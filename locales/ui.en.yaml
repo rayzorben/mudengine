@@ -5956,20 +5956,16 @@ settings:
     tabs:
       realm: Realm
   health:
-    belowHealthLabel: Below Health %
+    belowHealthLabel: Below HP %
     belowManaLabel: Below Mana %
     belowManaHint: Also run below this share of mana (MegaMUD's ManaRun%). A caster out of mana is
       losing, whatever their health. 0 never runs for mana.
-    retreatHint: 'Walking out of the fight ends combat without the penalty a disconnect carries.
-      This server family has no flee command, so running always means moving in a direction: the way
-      you came in if known, otherwise an exit of this room. It only runs while something is moving
-      the character (a route, a loop, a detour, a quest run); once a route has arrived, the
-      character stays put.'
+    retreatHint: Walks out of the fight below these figures, but only while a route, loop or detour
+      is moving the character.
     retreatLabel: Auto-Run
     retreatLegend: Auto-Run
-    retreatStrategyHint: 'How far to run: one room away, or one room and then on to the safe room
-      named below once the fight is over. The exit is not a setting: the way you came is always
-      preferred over one never used.'
+    retreatStrategyHint: One Room Away stops in the next room; Safe Room walks on to the room you
+      name once the fight is over.
     retreatStrategyLabel: Where to Run
     retreatStrategies:
       stepBack: One Room Away
@@ -5979,9 +5975,7 @@ settings:
     safeHavenLabel: Safe Room
     safeHavenPlaceholder: Newhaven, Town Gates 1/2150
     fleeGotoLabel: Auto-Teleport
-    fleeGotoHint: "After Auto-Run: the realm's own teleport, sent mid-fight once running has had its
-      chance. On GreaterMUD, sys is a sysop command; a player is told it had no effect, and it is
-      not sent again that session."
+    fleeGotoHint: Sends the teleport command mid-fight below this, once running has had its chance.
     fleeGotoResumeLabel: Resume Loop After Teleport
     fleeGotoResumeHint: After a teleport lands, the loop waits for mana as well as health before walking
       on, using the rest settings. Off, it waits for health alone.
@@ -5997,17 +5991,18 @@ settings:
     hangPenaltiesRealm: As the realm says
     hangPenaltiesYes: Charged
     hangPenaltiesNo: Not charged
-    hangUpLabel: Auto-Hangup / Emergency Disconnect
+    hangUpLabel: Auto-Hangup
     hangUpLegend: Auto-Hangup
-    hangUpNakedLabel: Hang Up Naked After a Death
+    hangUpNakedLabel: Hang Up If Naked
     hangUpNakedHint: With you away from the keyboard and nothing worn after a death, hangs up when a
       monster or player in the room would attack, even with Auto-Hangup off. A naked character has
       no items to lose.
-    hangUpNakedMarginLabel: Margin Over Hangup Penalty %
+    hangUpNakedMarginLabel: Penalty Margin %
     hangUpNakedMarginHint: In a realm whose menu states a hangup penalty, hangs up naked only while
       health stays this far above it.
-    hangUpOnPlayer: Hang Up When a Player Is Seen
-    hangUpAfterRunLabel: Wait After a Run (s)
+    hangUpOnPlayer: Hang Up If Player Here
+    hangUpOnPlayerHint: Also hangs up when a player is in the room, at any health.
+    hangUpAfterRunLabel: Wait After Run
     hangUpAfterRunHint: After a run, how long a hang-up waits for the move to land, so you log back
       in away from what you ran from.
     hangUpWarning: On a realm with a hangup penalty, a disconnect costs part of your maximum health,
@@ -6018,28 +6013,29 @@ settings:
     restToManaHint: Rests again after something interrupts it, and holds a walk or loop, until mana
       reaches this; 0 rests once.
     restToManaLabel: Rest To Mana %
-    outnumberedHint: A health threshold notices being swarmed too late. 0 is off.
-    outnumberedLabel: Run If Attackers Exceed
-    pvpActionHint: What to do about the fight itself. Running happens as soon as the attack is seen,
-      whatever Auto-Run says, but only while a route or loop is moving you and never while you
-      follow a leader. retreat-then-hangup (MegaMUD's Flee Then Hangup) also hangs up once the
-      PvP timer runs out.
-    pvpActionLabel: PvP Reaction
+    outnumberedHint: Runs when more monsters than this are attacking you; 0 is off.
+    outnumberedLabel: More Attackers Than
+    pvpActionHint: Run starts as soon as the attack is seen, but only while a route or loop is moving
+      you; Run, then hang up (MegaMUD's Flee then hangup) also hangs up when the PvP timer runs out.
+    pvpActionLabel: PvP Action
+    # MegaMUD's PvP Action list reads Do nothing and Flee then hangup; run is
+    # the word for leaving a fight on foot.
+    pvpActions:
+      none: Do nothing
+      retreat: Run
+      retreatThenHangup: Run, then hang up
     pvpLegend: Attacked by a Player
     pvpNotifyHint: Announces it on the gangpath (bg), once per attacker every five minutes, with the
       room and your health. Your whole gang sees it.
-    pvpNotifyLabel: Broadcast PvP Alert to Gang (bg)
+    pvpNotifyLabel: Notify Gang Members
     # The player's own *use this when that* list (todo 19), and since todo 00
     # the only one. The name field is filtered by the condition from the
     # realm's own data, so a rule for poison offers the antidotes and not the
     # healing potions.
-    potionRuleLegend: When to use an item
-    useWards: Follow the game's own item rules too
-    useWardsHint: The game has rules like these of its own; this decides whether to follow them.
-      When the game says a spell blocks a room's effect and using a carried item casts that spell,
-      the item is used before stepping into such a room, and again whenever the spell wears off
-      while you are in one. Each use costs a charge and a round. This realm's rules are listed
-      below.
+    potionRuleLegend: When to Use an Item
+    useWards: Counter Room Spells
+    useWardsHint: Uses a carried item before entering a room whose spell it blocks, and again when it
+      wears off; each use costs a charge and a round.
     wardRow:
       one: against {hazard}, cast in {rooms} room
       many: against {hazard}, cast in {rooms} rooms
@@ -6066,18 +6062,14 @@ settings:
     restBelowHint: Rests out of combat below this, and pauses a running loop at the same point. 0
       never rests or pauses a loop.
     restBelowLabel: Rest If Below HP %
-    restToHint: Sits back down after something interrupts the rest, and resumes a paused loop, once
-      health reaches this. Casting interrupts a rest and standing regenerates six times slower, so
-      this lets you rest, heal, rest, heal. 0 rests once and resumes at the lower threshold. Raised
-      to Rest If Below if it is lower.
-    restToLabel: Keep Resting To HP %
-    restBeforeTrapsHint: Before walking into a trap, waits until health covers the trap's damage and
-      still leaves this share of your maximum, or what the lair beyond is expected to cost, if more.
-      This is its own switch, so it rests before a trap even with Rest If Below at 0. 0 walks into
-      any trap at any health.
-    restBeforeTrapsLabel: Keep After a Trap HP %
+    restToHint: Rests on to this, sitting back down if interrupted, before a paused loop walks on; 0
+      rests once.
+    restToLabel: Rest To HP %
+    restBeforeTrapsHint: Before a trap, rests until health covers its damage with this share of your
+      maximum left over; 0 never waits.
+    restBeforeTrapsLabel: HP Left After Trap %
     restNextDoor: Rest Next Door to a Lair
-    restNextDoorMinutes: Lair Refills Within (min)
+    restNextDoorMinutes: Regen Time Under
     restNextDoorMinutesHint: A lair whose monsters come back within this many minutes is rested next
       door to. A rest takes minutes and would outlast it.
     useMeditate: Use Meditate
@@ -6086,7 +6078,7 @@ settings:
     meditateSays:
       held: The abil list shows Meditate, so it rests for mana with med.
       lacking: The abil list has no Meditate, so it rests for mana with rest.
-      unknown: Not known yet. It tries med, and goes back to rest if the game refuses it.
+      unknown: 'Meditate not known yet: it tries med, and rests instead if the game refuses.'
     meditateFirst: Meditate Before Resting
     meditateFirstHint: With Use Meditate and health and mana both low, meditates first and then
       rests; when off, it rests first and meditates after.
@@ -6097,10 +6089,6 @@ settings:
     restNextDoorHint: A room that spawns monsters on a short regen time is not a place to rest. The
       character looks into a neighboring room with no lair, steps in only if it is empty, rests, and
       steps back.
-    restingNote: One pair of settings for both, because nothing rests while a loop is moving. A
-      separate, lower pause setting kept the character walking while too hurt to rest. Resting lasts
-      until you move, attack or cast, so nothing is sent while the status line already shows
-      (Resting), and no command is spent standing up, because your next command does that anyway.
   hint:
     ariaLabel: What this does
   # What a realm calls the coins it renamed (todo 830): the realm's form.

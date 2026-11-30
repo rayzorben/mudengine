@@ -6,7 +6,18 @@
  */
 import { CheckField, SelectField } from './FormField';
 import { t } from '../lib/i18n';
-import { PVP_ACTIONS, type PvpConfig } from '@shared/safety';
+import { PVP_ACTIONS, type PvpAction, type PvpConfig } from '@shared/safety';
+
+/**
+ * What the select shows for each stored action, in MegaMUD's PvP Action words
+ * with run for flee; the options file keeps `none`, `retreat` and
+ * `retreat-then-hangup`. One literal `t()` each for `i18n-coverage.test.ts`.
+ */
+const ACTION_WORD = {
+  none: () => t('settings.health.pvpActions.none'),
+  retreat: () => t('settings.health.pvpActions.retreat'),
+  'retreat-then-hangup': () => t('settings.health.pvpActions.retreatThenHangup')
+} as const satisfies Record<PvpAction, () => string>;
 
 export interface PvpFieldsetProps {
   value: PvpConfig;
@@ -23,25 +34,28 @@ export default function PvpFieldset({
   return (
     <fieldset className="settings-menus" data-fieldset="health-pvp">
       <legend>{t('settings.health.pvpLegend')}</legend>
-      <CheckField
-        checked={value.notifyGang}
-        hint={t('settings.health.pvpNotifyHint')}
-        label={t('settings.health.pvpNotifyLabel')}
-        name={`${namePrefix}pvp-notify`}
-        setting="automation.safety.pvp.notifyGang"
-        onChange={(notifyGang) => onChange({ ...value, notifyGang })}
-      />
-      <SelectField
-        hint={t('settings.health.pvpActionHint')}
-        label={t('settings.health.pvpActionLabel')}
-        name={`${namePrefix}pvp-action`}
-        setting="automation.safety.pvp.action"
-        onChange={(typed) =>
-          onChange({ ...value, action: PVP_ACTIONS.find((action) => action === typed) ?? 'none' })
-        }
-        options={PVP_ACTIONS.map((action) => ({ value: action, label: action }))}
-        value={value.action}
-      />
+      {/* What to do about the fight comes first; telling the gang follows it. */}
+      <div className="settings-inline">
+        <SelectField
+          hint={t('settings.health.pvpActionHint')}
+          label={t('settings.health.pvpActionLabel')}
+          name={`${namePrefix}pvp-action`}
+          setting="automation.safety.pvp.action"
+          onChange={(typed) =>
+            onChange({ ...value, action: PVP_ACTIONS.find((action) => action === typed) ?? 'none' })
+          }
+          options={PVP_ACTIONS.map((action) => ({ value: action, label: ACTION_WORD[action]() }))}
+          value={value.action}
+        />
+        <CheckField
+          checked={value.notifyGang}
+          hint={t('settings.health.pvpNotifyHint')}
+          label={t('settings.health.pvpNotifyLabel')}
+          name={`${namePrefix}pvp-notify`}
+          setting="automation.safety.pvp.notifyGang"
+          onChange={(notifyGang) => onChange({ ...value, notifyGang })}
+        />
+      </div>
     </fieldset>
   );
 }

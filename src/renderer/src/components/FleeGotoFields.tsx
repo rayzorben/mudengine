@@ -1,8 +1,9 @@
 /**
  * The teleport below the retreat (todo 813), drawn inside the retreat's own
- * fieldset by both settings forms: the switch and the floor it discloses as one
- * row, and a character's own command under them. Global states no command, since
- * a teleport is spelled per realm; the realm's form states it. The why is in
+ * fieldset by both settings forms: the switch, the floor it discloses and a
+ * character's own command as one row, the command one track wide since
+ * `sys go 1 297` fits it, and Resume Loop under them. Global states no
+ * command, since a teleport is spelled per realm; the realm's form states it. The why is in
  * `mudengine-settings` and `mudengine-automation` › `parts/safety.md`.
  */
 import { CheckField, NumberField, TextField } from './FormField';
@@ -55,6 +56,18 @@ export default function FleeGotoFields({
           onChange={(value) => patch({ fleeGotoBelow: value })}
           value={form.fleeGotoBelow}
         />
+        {!withoutCommand && (
+          <TextField
+            hint={t('settings.health.fleeGotoCommandHint')}
+            label={t('settings.health.fleeGotoCommandLabel')}
+            name={`${namePrefix}flee-goto-command`}
+            setting="automation.safety.fleeGoto.command"
+            onChange={(value) => patch({ fleeGotoCommand: value })}
+            placeholder={t('settings.health.fleeGotoCommandPlaceholder')}
+            spellCheck={false}
+            value={form.fleeGotoCommand}
+          />
+        )}
       </div>
       <CheckField
         checked={form.fleeGotoResume}
@@ -64,19 +77,6 @@ export default function FleeGotoFields({
         setting="automation.safety.fleeGoto.resume"
         onChange={(value) => patch({ fleeGotoResume: value })}
       />
-      {!withoutCommand && (
-        <TextField
-          hint={t('settings.health.fleeGotoCommandHint')}
-          label={t('settings.health.fleeGotoCommandLabel')}
-          name={`${namePrefix}flee-goto-command`}
-          setting="automation.safety.fleeGoto.command"
-          onChange={(value) => patch({ fleeGotoCommand: value })}
-          placeholder={t('settings.health.fleeGotoCommandPlaceholder')}
-          spellCheck={false}
-          value={form.fleeGotoCommand}
-          wide
-        />
-      )}
     </>
   );
 }

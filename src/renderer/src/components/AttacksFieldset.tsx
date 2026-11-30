@@ -9,10 +9,7 @@ import FightWordFields from './FightWordFields';
 import { t } from '../lib/i18n';
 import type { CharacterFields } from '../lib/characterForm';
 
-type AttacksForm = Pick<
-  CharacterFields,
-  'combatAttack' | 'combatOpener' | 'combatHideForOpener'
->;
+type AttacksForm = Pick<CharacterFields, 'combatAttack' | 'combatOpener' | 'combatHideForOpener'>;
 
 export interface AttacksFieldsetProps {
   form: AttacksForm;

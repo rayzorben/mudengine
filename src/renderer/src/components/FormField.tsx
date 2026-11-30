@@ -105,11 +105,7 @@ export default function FormField({
 }: FormFieldProps): React.JSX.Element {
   const id = hintIdFor(name, hint);
   return (
-    <label
-      className={fieldClass(wide)}
-      data-field={name}
-      data-setting={setting}
-    >
+    <label className={fieldClass(wide)} data-field={name} data-setting={setting}>
       <span>
         {label}
         {id !== undefined && <Hint id={id}>{hint}</Hint>}

@@ -269,11 +269,7 @@ export default function CharacterForm({
             />
           )}
 
-          <LookFields
-            form={form}
-            inputRef={creating ? undefined : firstFieldRef}
-            patch={patch}
-          />
+          <LookFields form={form} inputRef={creating ? undefined : firstFieldRef} patch={patch} />
 
           {/* The realm, account and dial switches are the sharer's: a controller never sees them. */}
           {!shared && (
@@ -413,7 +409,6 @@ export default function CharacterForm({
         <SettingsSection {...sectionOf('health')}>
           <fieldset className="settings-menus" data-fieldset="health-recover">
             <legend>{t('settings.health.recoverLegend')}</legend>
-            <p className="settings-note">{t('settings.health.restingNote')}</p>
             <RestFields
               bands={bands}
               checks={form}
