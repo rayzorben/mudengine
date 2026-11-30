@@ -4328,6 +4328,12 @@ cards:
         showFewer: Show fewer
       shopPlaces: (in {count} places)
       shopRouteTitle: Plan a route to {room}
+      # Who may use it (`Items.ClassRest`, `RaceRest`): only the classes or
+      # races listed. An item that restricts nobody has neither row.
+      allowedClassesLabel: Classes
+      allowedClassesHint: Only these classes may use it.
+      allowedRacesLabel: Races
+      allowedRacesHint: Only these races may use it.
       acquireLabel: Get it
       acquireButton: Acquire item
       acquireTitle: Buy it, ask for it or hunt the monster that drops it, then stop

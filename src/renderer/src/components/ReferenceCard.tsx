@@ -167,6 +167,7 @@ function ReferenceCard({
         {chosen !== null && (
           <ReferenceDetail
             classNames={found.classNames}
+            raceNames={found.raceNames}
             entry={chosen}
             level={level}
             onName={onName}

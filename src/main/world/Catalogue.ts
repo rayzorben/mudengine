@@ -2025,6 +2025,7 @@ export class Catalogue {
       races,
       classes,
       classNames: this.classNames(),
+      raceNames: this.namedRaces(),
       referred: this.referredNames(
         [...mobs, ...items, ...spells, ...races, ...classes].flatMap((row) => row.abilities ?? [])
       )

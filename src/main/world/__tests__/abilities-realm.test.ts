@@ -120,6 +120,20 @@ describe.runIf(available)('the shipped realm reads its own effects', () => {
     expect(classNames[5]).toBe('Priest');
   });
 
+  /* `Items.ClassRest` and `RaceRest` are row ids too, and the card names them. */
+  it('names the classes golden chalice is restricted to, and hands over the race table', () => {
+    const chalice = graph!.lookup('golden chalice');
+    const item = chalice.items.find((found) => found.name === 'golden chalice');
+    expect((item?.classes ?? []).map((id) => chalice.classNames[id])).toEqual([
+      'Paladin',
+      'Cleric',
+      'Priest',
+      'Missionary'
+    ]);
+    // No item in this realm states `RaceRest`, so the table itself is the check.
+    expect(chalice.raceNames[5]).toBe('Elf');
+  });
+
   /* `LearnSp 5079` is the spell the scroll teaches, and the answer names it (todo 08). */
   it('names the spell ephemeral scroll teaches', () => {
     const { referred } = graph!.lookup('ephemeral scroll');

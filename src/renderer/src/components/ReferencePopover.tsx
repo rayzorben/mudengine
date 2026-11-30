@@ -102,6 +102,7 @@ export default function ReferencePopover({
    * for a restriction it has been handed the word for.
    */
   const [classNames, setClassNames] = useState<Record<number, string>>({});
+  const [raceNames, setRaceNames] = useState<Record<number, string>>({});
   const [referred, setReferred] = useState<ReferredNames>(NO_REFERRED_NAMES);
   const [shopPlaces, setShopPlaces] = useState<Record<string, ShopPlace>>({});
   /*
@@ -150,6 +151,7 @@ export default function ReferencePopover({
         const exact = all.find((found) => found.name.toLowerCase() === asked.name.toLowerCase());
         setEntry(exact ?? all[0] ?? null);
         setClassNames(answer.classNames);
+        setRaceNames(answer.raceNames);
         setReferred(answer.referred);
         setShopPlaces(answer.shopPlaces ?? {});
       })
@@ -221,6 +223,7 @@ export default function ReferencePopover({
             onName={onName}
             onResize={onResize}
             onRoom={onRoom}
+            raceNames={raceNames}
             realm={realm}
             referred={referred}
             shopPlaces={shopPlaces}

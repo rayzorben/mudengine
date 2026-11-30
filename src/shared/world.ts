@@ -1857,6 +1857,11 @@ export interface WorldLookup {
    */
   classNames: Record<number, string>;
   /**
+   * The realm's race table, by id, for the same reason: an item's `races`
+   * restriction is row ids in `Races`, and `races` above is a search result.
+   */
+  raceNames: Record<number, string>;
+  /**
    * The names of the spells, monsters and items the answer's effects point at
    * by row id (`LearnSp 5079` is `searing light`), so the card names the row
    * and opens it. Holds only the rows these effects reach.
@@ -1925,6 +1930,7 @@ export const NO_LOOKUP: WorldLookup = {
   races: [],
   classes: [],
   classNames: {},
+  raceNames: {},
   referred: NO_REFERRED_NAMES
 };
 

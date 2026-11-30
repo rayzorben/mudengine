@@ -22,6 +22,7 @@ import {
   type ReferredNames
 } from '@shared/abilities';
 import type { RealmFamily } from '@shared/character';
+import { classesAllowed } from '@shared/gear';
 import type { Verdict } from '@shared/verdict';
 import { roomId } from '@shared/world';
 import { GivenBy, SoldBy } from './ReferenceSources';
@@ -609,6 +610,8 @@ function ArmourRows({ armour }: { armour: NonNullable<WorldItem['armour']> }) {
 interface EffectNames {
   /** The realm's class table, for `ClassOk`. See `WorldLookup.classNames`. */
   classNames: Record<number, string>;
+  /** The realm's race table, for an item's `races`. See `WorldLookup.raceNames`. */
+  raceNames: Record<number, string>;
   /** The spells, monsters and items the effects point at. See `WorldLookup.referred`. */
   referred: ReferredNames;
   /** Open the realm's answer about a name beside what was clicked. Null leaves names as text. */
@@ -776,6 +779,45 @@ function RealmNames({ names, onName }: { names: readonly string[]; onName: Inspe
   );
 }
 
+/**
+ * The classes or races an item names as the only ones that may use it
+ * (`WorldItem.classes`, `races`), each a way into its own row. An id the
+ * realm's table does not name is drawn as its number: it still restricts.
+ */
+function AllowedRow({
+  label,
+  hint,
+  ids,
+  table,
+  onName
+}: {
+  label: string;
+  hint: string;
+  ids: readonly number[] | undefined;
+  table: Record<number, string>;
+  onName: Inspect | null;
+}) {
+  if (ids === undefined || ids.length === 0) return null;
+  return (
+    <>
+      <dt title={hint}>{label}</dt>
+      <dd>
+        <NameList
+          draw={(id) => {
+            const name = table[id];
+            return name === undefined ? (
+              t('cards.reference.item.effectReference', { value: id })
+            ) : (
+              <EntityName inspect={onName} name={name} />
+            );
+          }}
+          items={ids}
+        />
+      </dd>
+    </>
+  );
+}
+
 function ItemDetail({
   item,
   rarity,
@@ -810,6 +852,8 @@ function ItemDetail({
     !item.mobs?.length &&
     !item.from?.length &&
     item.placed === undefined &&
+    !item.classes?.length &&
+    !item.races?.length &&
     !item.abilities?.length;
   if (nothing && supplies === null && onAcquire === null && rarity === null && seen.length === 0) {
     return <div className="empty">{t('cards.reference.item.noDetail')}</div>;
@@ -871,6 +915,21 @@ function ItemDetail({
           <dd>{item.slot}</dd>
         </>
       )}
+      <AllowedRow
+        hint={t('cards.reference.item.allowedClassesHint')}
+        // The list `equipBlock` refuses on: `ClassRest` gates, and `ClassOk` adds to it.
+        ids={item.classes?.length ? [...new Set(classesAllowed(item))] : undefined}
+        label={t('cards.reference.item.allowedClassesLabel')}
+        onName={names.onName}
+        table={names.classNames}
+      />
+      <AllowedRow
+        hint={t('cards.reference.item.allowedRacesHint')}
+        ids={item.races}
+        label={t('cards.reference.item.allowedRacesLabel')}
+        onName={names.onName}
+        table={names.raceNames}
+      />
       {item.price !== undefined && (
         <>
           <dt>{t('cards.room.shop.columnPrice')}</dt>
@@ -1218,6 +1277,8 @@ export interface ReferenceDetailProps {
    * would make a restricted item look usable by anyone.
    */
   classNames?: Record<number, string>;
+  /** The realm's race table by id, for an item's race restriction. Empty draws the bare id. */
+  raceNames?: Record<number, string>;
   /** The rows the effects point at, by table and id. See `WorldLookup.referred`. */
   referred?: ReferredNames;
   /**
@@ -1294,6 +1355,7 @@ export default function ReferenceDetail({
   level,
   realm = null,
   classNames = {},
+  raceNames = {},
   referred = NO_REFERRED_NAMES,
   shopPlaces = {},
   onRoom = null,
@@ -1305,7 +1367,7 @@ export default function ReferenceDetail({
   heading = true,
   besideInline = true
 }: ReferenceDetailProps) {
-  const names: EffectNames = { classNames, referred, onName };
+  const names: EffectNames = { classNames, raceNames, referred, onName };
   return (
     <div
       className="reference-detail"
