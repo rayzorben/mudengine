@@ -7963,6 +7963,9 @@ automation:
     onForLap: 'The loop fights: auto-combat back on.'
     onAfterLaunch: 'Auto-combat back on: the last run before the client closed had turned it off.'
     onAtDial: 'Connecting: auto-combat back on.'
+    # Held during a run (Ray, 2026-11-30): the character fights while it cannot move.
+    onWhileHeld: 'Held fast during the run: auto-combat on until you can move again.'
+    offAfterHeld: 'No longer held: auto-combat off again for the rest of the run.'
     reason: 'auto-combat: {why}'
     reasonArrivalUnplaced: 'auto-combat: something arrived that the world data could not place'
     # Todo 828: a MajorMUD server goes on casting the area spell into an empty room.

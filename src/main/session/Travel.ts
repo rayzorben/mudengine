@@ -60,6 +60,7 @@ import { AutoRestBack } from './AutoRestBack';
 import { switchedOn } from './switchedOn';
 import { PartyWait } from './PartyWait';
 import { COMEBACK, ComeBack } from './ComeBack';
+import { CombatWhileHeld } from './CombatWhileHeld';
 import { backLeg, settleBack } from './trailBack';
 import { inviteIntent } from '../automation/PartyRegroup';
 import { recordOf } from '../../shared/players';
@@ -539,6 +540,8 @@ export class Travel implements SessionModule {
   /** A fare the purse is short for, drawn at a bank before the walk. See `FareCash`. */
   private readonly fareCash: FareCash;
   private readonly leaveHarm: LeaveHarm;
+  /** Auto-combat on while a run stands held. See `CombatWhileHeld`. */
+  private readonly heldCombat: CombatWhileHeld;
   /** A lap that stopped on failed legs, tried again. The session hands it the lap's events. */
   readonly retry: LoopRetry;
   /** When the realm's teleport went that has not landed or been refused; 0 for none. */
@@ -580,6 +583,12 @@ export class Travel implements SessionModule {
         this.remotes.leftBehind(who, this.tracker.current, true);
         this.comeBack.asked(who, this.tracker.current);
       }
+    });
+    this.heldCombat = new CombatWhileHeld({
+      owedByRun: () => this.combatHeldOff,
+      walking: () => this.walker.walking,
+      switches: session.switches,
+      notice: (message) => this.session.notice(message)
     });
     this.comeBack = new ComeBack({
       trail: () => this.tracker.trail,
@@ -709,8 +718,9 @@ export class Travel implements SessionModule {
     return this.leaveHarm.underWay;
   }
 
-  /** What a walk waits on, each state: the outfit, the fare's cash, a stopped lap's next try. */
+  /** What a walk waits on, each state: the outfit, the fare's cash, a stopped lap's next try, a held run's fight. */
   beforeWalkTick(state: CharacterState): void {
+    this.heldCombat.onCharacter(state);
     this.outfit.onCharacter(state);
     this.fareCash.onCharacter(state);
     this.retry.onCharacter(state);
@@ -2796,6 +2806,7 @@ export class Travel implements SessionModule {
     if (!this.session.switches.on('combat')) return false;
     this.session.switches.set('combat', false);
     this.combatHeldOff = true;
+    this.heldCombat.runStarted();
     return true;
   }
 
