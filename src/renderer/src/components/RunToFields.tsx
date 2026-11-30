@@ -6,7 +6,7 @@
 import { SelectField, TextField } from './FormField';
 import { RETREAT_OPTIONS } from '../lib/form';
 import { t } from '../lib/i18n';
-import { RETREAT_STRATEGIES, type RetreatStrategy } from '@shared/safety';
+import { asRetreatStrategy, type RetreatStrategy } from '@shared/safety';
 
 export interface RunToFieldsProps {
   /** The strategy as the form holds it. */
@@ -32,9 +32,7 @@ export default function RunToFields({
         label={t('settings.health.retreatStrategyLabel')}
         name={`${namePrefix}retreat-strategy`}
         setting="automation.safety.retreat.strategy"
-        onChange={(value) =>
-          onStrategy(RETREAT_STRATEGIES.find((known) => known === value) ?? 'step-back')
-        }
+        onChange={(value) => onStrategy(asRetreatStrategy(value))}
         options={RETREAT_OPTIONS()}
         value={strategy}
       />

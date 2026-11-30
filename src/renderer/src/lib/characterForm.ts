@@ -41,10 +41,9 @@ import type { AsksConfig } from '@shared/asks';
 import {
   DEFAULT_SAFETY,
   HANG_UP_RANGES,
-  RETREAT_STRATEGIES,
+  asRetreatStrategy,
   type HangUpConfig,
-  type PvpAction,
-  type RetreatStrategy
+  type PvpAction
 } from '@shared/safety';
 import { int, sameJson } from '@shared/values';
 import type { MobRule } from '@shared/mobRules';
@@ -780,9 +779,7 @@ export function draftOf(form: CharacterFields): ProfileDraft {
       belowHealth: (Number.parseInt(form.retreatBelow, 10) || 0) / 100,
       belowMana: (Number.parseInt(form.retreatBelowMana, 10) || 0) / 100,
       whenOutnumbered: Number.parseInt(form.retreatOutnumbered, 10) || 0,
-      strategy: RETREAT_STRATEGIES.includes(form.retreatStrategy as RetreatStrategy)
-        ? (form.retreatStrategy as RetreatStrategy)
-        : 'step-back',
+      strategy: asRetreatStrategy(form.retreatStrategy),
       safeHavenRoom: form.retreatHaven.trim()
     },
     fleeGoto: {

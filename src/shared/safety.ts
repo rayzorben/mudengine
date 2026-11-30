@@ -183,6 +183,10 @@ export interface FleeGotoConfig {
 export const RETREAT_STRATEGIES = ['step-back', 'safe-haven'] as const;
 export type RetreatStrategy = (typeof RETREAT_STRATEGIES)[number];
 
+/** A stored or typed strategy, or `step-back` (one room) for anything else. */
+export const asRetreatStrategy = (value: unknown): RetreatStrategy =>
+  RETREAT_STRATEGIES.find((known) => known === value) ?? 'step-back';
+
 export interface SafetyConfig {
   hangUp: HangUpConfig;
   retreat: RetreatConfig;

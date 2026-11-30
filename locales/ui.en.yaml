@@ -6097,8 +6097,8 @@ settings:
     useMeditateHint: Rests for mana with med when the character has the Meditate ability, which is
       faster. Off never meditates.
     meditateSays:
-      held: The abil list shows Meditate, so it rests for mana with med.
-      lacking: The abil list has no Meditate, so it rests for mana with rest.
+      held: The abil list shows Meditate, so the character rests for mana with med.
+      lacking: The abil list has no Meditate, so the character rests for mana with rest.
       unknown: 'Meditate not known yet: the character tries med, and rests instead if the game refuses.'
     meditateFirst: Meditate Before Resting
     meditateFirstHint: With Use Meditate and health and mana both low, meditates first and then
