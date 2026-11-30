@@ -955,8 +955,9 @@ automation:
     # `searchHidden` searches for a hidden exit the world database says a search
     # finds, and keeps searching until it is found. `pullLevers` pulls the levers
     # that open a way, walking to one in another room when that is where it is,
-    # for `leverTries` rounds. Off, routes go round such a way where they can,
-    # and a route that cannot stops there and says which switch.
+    # pulling each up to `leverTries` times. Off, routes go round such a way
+    # where they can, and a route that cannot stops there and says which
+    # switch.
     disarmTraps: true
     disarmDoubt: 0.01
     searchHidden: true
@@ -975,7 +976,7 @@ automation:
     # tracks three states -- sneaking, seen, and nobody has said.
     sneak: false
 
-    # Refused sneaks in a row (`You don't think you're sneaking.`) before the
+    # Failed sneaks in a row (`You don't think you're sneaking.`) before the
     # walk stops asking, until the next level or connection. Your own move
     # asks this many times, then goes without sneaking.
     sneakGiveUp: 4
@@ -1001,6 +1002,7 @@ automation:
     # describes anyway (`dimly lit`, `barely visible`). `extinguishInLight` puts
     # the light out again in a room that does not need it, while nothing is walking
     # the character, so a torch lasts the sewer rather than the walk to it.
+    # `lightDimRooms` burns a torch for comfort, not need.
     provideLight: true
     lightDimRooms: false
     extinguishInLight: true
@@ -1101,9 +1103,10 @@ automation:
     # on top. `dangerCost` is a lair expected to take half the health you have
     # now in one pass: a tenth of the bar costs a tenth of it, and the price
     # climbs as a pass nears the whole bar. Another way, on the route panel, is
-    # looked for by pricing the plan's own steps `anotherWayPenalty` times over,
-    # and offered when it is at most `anotherWayLonger` (a share) longer than
-    # the plan. `avoidRanFromMinutes` is how long a trip's route goes round a
+    # looked for by pricing the plan's own steps `anotherWayPenalty` times over
+    # (higher finds ways that share less of the plan; 1 finds none), and
+    # offered when it is at most `anotherWayLonger` (a share) longer than the
+    # plan. `avoidRanFromMinutes` is how long a trip's route goes round a
     # room this character ran out of for its health, where a way round is
     # survivable; loops never do. 0 never goes round.
     fightCost: 30
@@ -1116,9 +1119,9 @@ automation:
     # panel's Walk, Go to, @goto) that goes round a door whose key a shop
     # sells takes the shorter way through it instead, buying the key at the
     # counter first, when the purse or a bank on record covers it and the keys
-    # cost at most `buyKeysMaxGold` gold together. The inventory is listed
-    # first when it has not been. A key you have to ask for or kill for is
-    # only offered on the route panel. Loops and errands never buy one.
+    # cost at most `buyKeysMaxGold` gold together (0 never buys one). The
+    # inventory is listed first when it has not been. A key you have to ask
+    # for or kill for is only offered on the route panel. Loops and errands never buy one.
     buyKeys: true
     buyKeysMaxGold: 500
 

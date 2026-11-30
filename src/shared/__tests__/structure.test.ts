@@ -154,7 +154,7 @@ const CEILINGS: Readonly<Record<string, number>> = {
   // Lowered by the attack spell's fields, shared with the Global page (`AttackFields`, todo 841).
   // Lowered by the blessings' fields, shared with the Global page (`BlessingFields`, todo 10).
   // Lowered by the carried blocks handed to `CarrySections` whole (todo 12).
-  // Lowered by the light switches, shared with the Global page (`LightFields`, todo 11).
+  // Lowered by the light switches, shared with the Global page (`LightFieldset`, todo 11).
   // Lowered by the items that bless, out whole (`InvokeFields`, todo 03).
   // Lowered by the dial switches, out whole with the lives that hold them (`DialFields`, todo 07;
   // the login switches and the lives are `LoginSwitchFields` since ui_cleanup 03).
@@ -177,7 +177,9 @@ const CEILINGS: Readonly<Record<string, number>> = {
   // the session's switch (todo 20261102-1830-01).
   // Lowered by Attacked by a Player and the Statline section, shared with the Global page (ui_cleanup 02).
   // Lowered by Name, Color and Theme, out together as one row (`LookFields`, ui_cleanup 03).
-  'src/renderer/src/components/CharacterForm.tsx': 1020
+  // Lowered by the Sneaking and Light fieldsets drawing their own legends, and
+  // Places to Avoid folded into Route Costs (ui_cleanup 08).
+  'src/renderer/src/components/CharacterForm.tsx': 1010
 };
 
 /**

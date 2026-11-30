@@ -12,6 +12,9 @@ import { t } from './i18n';
  */
 export const UNIT_WORD = {
   percent: () => t('settings.units.percent'),
+  percentLonger: () => t('settings.units.percentLonger'),
+  percentOfCash: () => t('settings.units.percentOfCash'),
+  timesExpected: () => t('settings.units.timesExpected'),
   milliseconds: () => t('settings.units.milliseconds'),
   seconds: () => t('settings.units.seconds'),
   minutes: () => t('settings.units.minutes'),

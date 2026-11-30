@@ -30,7 +30,6 @@ import CureFields from './CureFields';
 import RestFields from './RestFields';
 import DoorsFieldset from './DoorsFieldset';
 import RoutingFieldset from './RoutingFieldset';
-import KeepOutFieldset from './KeepOutFieldset';
 import SearchFieldset from './SearchFieldset';
 import CorpseFieldset from './CorpseFieldset';
 import StatlineSections from './StatlineSections';
@@ -41,8 +40,8 @@ import QuestsFieldset from './QuestsFieldset';
 import PartyFields from './PartyFields';
 import RetreatFieldset from './RetreatFieldset';
 import ConditionWaitFields from './ConditionWaitFields';
-import SneakAndRunFields from './SneakAndRunFields';
-import LightFields from './LightFields';
+import SneakFieldset from './SneakFieldset';
+import LightFieldset from './LightFieldset';
 import RecoverFields from './RecoverFields';
 import AccountFields from './AccountFields';
 import LookFields from './LookFields';
@@ -632,47 +631,38 @@ export default function CharacterForm({
           <SearchFieldset
             idPrefix=""
             onChange={(search) => patch({ search })}
+            onSearchHidden={(searchHidden) => moveChoice({ searchHidden })}
             search={form.search}
+            searchHidden={form.moveChoices.searchHidden}
           />
-
-          <fieldset className="settings-menus" data-fieldset="movement-stealth">
-            <legend>{t('settings.movement.stealthLegend')}</legend>
-            <SneakAndRunFields
-              choices={form.moveChoices}
-              namePrefix=""
-              onChange={patch}
-              onChoice={moveChoice}
-              value={form}
-            />
-          </fieldset>
-
-          <fieldset className="settings-menus" data-fieldset="movement-light">
-            <legend>{t('settings.movement.lightLegend')}</legend>
-            <LightFields
-              choices={form.moveChoices}
-              namePrefix=""
-              onChange={patch}
-              onChoice={moveChoice}
-              value={form}
-            />
-          </fieldset>
+          <SneakFieldset
+            choices={form.moveChoices}
+            namePrefix=""
+            onChoice={moveChoice}
+            onSneak={(sneak) => patch({ sneak })}
+            sneak={form.sneak}
+          />
+          <LightFieldset
+            choices={form.moveChoices}
+            namePrefix=""
+            onChange={patch}
+            onChoice={moveChoice}
+            value={form}
+          />
 
           <fieldset className="settings-menus" data-fieldset="movement-afflictions">
             <legend>{t('settings.movement.afflictionsLegend')}</legend>
             <ConditionWaitFields namePrefix="" onChange={patch} value={form} />
           </fieldset>
 
-          <KeepOutFieldset
-            namePrefix=""
-            onChange={(keepOutOf) => patch({ keepOutOf })}
-            value={form.keepOutOf}
-          />
           <RoutingFieldset
             choices={form.moveChoices}
             collectKeys={form.collectKeys}
+            keepOutOf={form.keepOutOf}
             namePrefix=""
             onChoice={moveChoice}
             onCollectKeys={(collectKeys) => patch({ collectKeys })}
+            onKeepOutOf={(keepOutOf) => patch({ keepOutOf })}
           />
         </SettingsSection>
       )}

@@ -5852,6 +5852,9 @@ settings:
     lives: lives
     lines: lines
     bytes: bytes
+    percentLonger: '% longer'
+    timesExpected: × expected
+    percentOfCash: '% of cash'
   footer:
     openConfig: Options file
     openProfiles: Characters folder
@@ -6149,8 +6152,7 @@ settings:
   # beside the loops: what it decides is a place.
   hunting:
     auto: Auto-Hunt (Find the Best Spot)
-    autoHint: When there is nothing else to do, find the best hunting spot within reach, walk there,
-      and loop around it. The loop is built fresh each time and never saved.
+    autoHint: When there is nothing else to do, walks to the best hunting spot within reach and loops around it.
     legend: Hunting
     note: The Hunting card rates every lair the map reaches for this character. This goes to the top
       pick without a click.
@@ -6218,31 +6220,22 @@ settings:
     health: Health
     charm: Charm
   movement:
-    provideLight: Auto-Light (Light Dark Rooms)
-    provideLightHint: Lights a carried light source (a torch, a lantern, a glowing pearl, anything
-      the world data counts as one) before stepping into a room the character could not see in, and
-      on arriving in one. It decides from the room's light level, the race's night vision and what
-      is worn. On by default.
+    provideLight: Auto-Light
+    provideLightHint: "Lights a torch, lantern or other light you carry before stepping into a room too dark to see in, judged from the room, your race's night vision and what you wear."
     lightDimRooms: Light Dim Rooms Too
-    lightDimRoomsHint: Also in rooms the game still describes (dimly lit, barely visible). Uses up
-      the torch for comfort, not need.
+    lightDimRoomsHint: Also lights up in rooms the game still describes, such as dimly lit or barely visible ones.
     walkWhileBlind: Walk While Blind
-    walkWhileBlindHint: When off, a route or loop waits until your sight returns (MegaMUD's
-      IgnoreBlind default). A blind character cannot read the room it walks into.
+    walkWhileBlindHint: "When off, a route or loop waits until your sight returns, as MegaMUD's IgnoreBlind does by default."
     walkWhilePoisoned: Walk While Poisoned
-    walkWhilePoisonedHint: When off, a route or loop waits until the poison wears off (MegaMUD's
-      IgnorePoison default). Paralysis always stops you; a step while held is refused.
+    walkWhilePoisonedHint: "When off, a route or loop waits until the poison wears off, as MegaMUD's IgnorePoison does by default."
     walkWhileConfused: Walk While Confused
-    walkWhileConfusedHint: When off, a route or loop waits until the confusion wears off (MegaMUD's
-      IgnoreConfusion default). A confused character's commands can be ignored.
-    extinguishInLight: Put the Light Out in Lit Rooms
+    walkWhileConfusedHint: "When off, a route or loop waits until the confusion wears off, as MegaMUD's IgnoreConfusion does by default."
+    extinguishInLight: Put Out Unneeded Light
     extinguishInLightHint: Removes a lit torch in a room that does not need it, when nothing is
       moving the character, so the torch lasts through the sewer instead of burning out on the way
       there.
     buyLight: Buy a Light First
-    buyLightHint: Before a loop through rooms too dark to see in, buys a torch or lantern at the
-      nearest shop when your inventory has no light that would do. A route or a trip to a trainer
-      buys none, and the darkest rooms (the Frozen Cavern drop, the Great Pyramid) are left out.
+    buyLightHint: Before a loop through dark rooms, buys a torch or lantern at the nearest shop if you carry no light.
     recoverGear: Recover Your Gear After Death
     recoverGearFloorLabel: Keep at least (lives)
     recoverGearFloorHint: Stop going back once you are down to this many lives. Lives are limited,
@@ -6250,9 +6243,7 @@ settings:
     recoverGearTriesLabel: Give up after (tries)
     recoverGearTriesHint: How many trips in a row can fail to reach your gear before it stops
       trying. A trip that gets there resets the count. 0 never gives up.
-    recoverGearHint: Walks back to the room where the character died, picks up the gear and coins
-      still there, and puts the gear back on. Waits when hurt, fights nothing on the way, and
-      reports every refusal.
+    recoverGearHint: Walks back to the room where the character died, picks up the gear and coins still there, and puts the gear back on.
     reequipOnRecover: Re-equip After Recover Corpse
     reequipOnRecoverHint: When recover corpse puts your gear back in your inventory, it presses
       Re-equip Gear for you and says what did not come back.
@@ -6261,34 +6252,23 @@ settings:
       Re-equip Gear puts back what you died in. Each slot frees when its item is back in your
       inventory. Only fighting and walking a route or loop count. 0 never keeps it.
     collectKeys: Pick Up a Key the Way Out Needs
-    collectKeysHint: Only when the world data says an exit of the room needs it, your inventory does
-      not show one, and it is on the floor here. A locked door with no key is a wall the router
-      plans around, so this is the one time picking it up matters. On by default.
+    collectKeysHint: Picks up a key lying in the room when the world data says an exit here needs it and your inventory has none.
     buyKeys: Buy a Key on the Way
-    buyKeysHint: A walk you send the character on takes the shorter way through a door whose key a
-      shop sells, buying it first. Loops and errands never do.
-    buyKeysMaxGold: Most for Keys, Gold
-    buyKeysMaxGoldHint: The most the keys on one walk may cost together. 0 never buys one.
-    chanceTries: Tries Before Another Way, Times Expected
-    chanceTriesHint: A command that only sometimes takes you through, like dig grave at the
-      graveyard, is said again until it does. Where there is another way, the walk gives up after
-      this many times the tries it should take. Where it is the only way, it never gives up.
-    fareShare: Highest Fare, Percent of Cash
-    fareShareHint: A ship's passage or a toll is paid only when it is at most this share of the cash
-      you carry and have in banks. Above it, a walk you send asks first; a loop or an errand stops.
+    buyKeysHint: A walk you send takes the shorter way through a door whose key a shop sells, buying the key first.
+    buyKeysMaxGold: Most for Keys
+    buyKeysMaxGoldHint: The most the keys on one walk may cost together.
+    chanceTries: Retry Limit
+    chanceTriesHint: Repeats a command that only sometimes works, like dig grave, up to this many times the expected tries before taking another way, or forever where there is none.
+    fareShare: Highest Fare
+    fareShareHint: "A ship's passage or a toll is paid only when it is at most this share of the cash you carry and have in banks."
     sysGo: Use Sys Go to Reach a Town
-    sysGoHint: A walk starts with sys go where that is shorter than walking. On stock MajorMUD that
-      is sys go sil, khaz, lost and rhud, so from Silvermere to the Barren Hills it says sys go lost
-      first. Other realms have none, and this does nothing there. Off by default.
+    sysGoHint: Starts a walk with sys go to a town (on stock MajorMUD sil, khaz, lost or rhud) where that is shorter than walking; realms without sys go ignore it.
     doorsLegend: Doors
-    stealthLegend: Sneaking and Running
+    stealthLegend: Sneaking
     lightLegend: Light
     afflictionsLegend: Afflictions
-    keepOutLegend: Avoiding
     keepOutOf: Places to Avoid
-    keepOutOfHint: Words for a path or place, as the game writes them. A route you ask for that
-      crosses one is shown next to the way around, and you choose; loops, detours and quest runs go
-      around.
+    keepOutOfHint: "Paths and places, in the game's words, that loops, detours and quest runs go around, and that a route you ask for shows a way around."
     keepOutOfPlaceholder: 'vortex, Negative Power Plane'
     corpseLegend: Recovering Your Corpse
     loopsNote: These belong to this character alone. Loops for everyone on a realm go on that
@@ -6303,28 +6283,24 @@ settings:
     bankWhichOption: '{name} — {room}'
     bankWhichStale: This realm's world data has no such bank, so nothing is deposited. Pick one from
       the list.
-    bankDepositHint: At a bank with more cash on hand than the threshold, deposits everything above
-      the amount to keep, then checks the balance. Never when the cash amount is unknown.
+    bankDepositHint: At a bank, once cash on hand is over the threshold, deposits everything above the amount to keep.
     bankDepositLabel: Auto-Deposit Coins
-    bankKeepHint: What stays on hand for tolls and shops. 100 copper is 1 gold crown.
+    bankKeepHint: What stays on hand for tolls and shops.
     bankKeepLabel: Cash to Keep on Hand
     bankLegend: Banking
     suppliesLegend: Supplies
-    suppliesEnabledHint: Below an item's minimum, walks to the shop and buys back up to its
-      maximum. The shop is chosen on the item's panel; with none, the nearest that sells it.
+    suppliesEnabledHint: "Below an item's minimum, walks to the shop and buys back up to its maximum."
     suppliesNameAria: Item {number}
     suppliesNamePlaceholder: torch
     suppliesMinAria: Item {number} minimum
     suppliesMaxAria: Item {number} maximum
     suppliesAdd: Add an item
     suppliesCashBuffer: Extra Cash Withdrawn
-    suppliesCashBufferHint: Copper withdrawn over a purchase's price when you are short and a bank
-      holds it. 100 copper is 1 gold crown; 0 withdraws exactly what is short.
+    suppliesCashBufferHint: "Withdrawn over a purchase's price when you are short and a bank holds it."
     suppliesDearerSteps: Steps per Doubled Price
     suppliesDearerStepsHint: For an item with no shop named, how many steps out of the way a shop
       at half the price is worth. 0 takes the nearest.
-    bankThresholdHint: Deposits only once cash on hand is over this, so a trip is not wasted on
-      small change. 100 copper is 1 gold crown.
+    bankThresholdHint: Deposits only once cash on hand is over this, so a trip is not wasted on small change.
     bankThresholdLabel: Deposit When Cash Exceeds
     dropEnabledHint: Only what you list below is ever dropped, and never anything worn, wielded or
       lit.
@@ -6337,15 +6313,12 @@ settings:
       When off, junk is dropped as soon as it is in your inventory.
     dropWhenEncumberedLabel: Drop Only When Encumbered
     lootCoins: Auto-Get Cash
-    lootCoinKindsHint: Which coins are worth picking up. Cheap coins are most of what drops, and
-      each pickup is a command. Unchecking all of them picks up none.
+    lootCoinKindsHint: Which coins are worth picking up, since each pickup is a command.
     lootCoinKindsLabel: Coins to Collect
-    lootDiscardKindsHint: Which coins to drop whenever you carry any. A coin on neither list is
-      kept, so you can stop picking up copper without throwing away the copper you have.
+    lootDiscardKindsHint: Which coins to drop whenever you carry any; a coin on neither list is kept.
     lootDiscardKindsLabel: Coins to Discard
     lootConvertAtLabel: Convert When
-    lootConvertWithHint: An item that turns small coins into large ones, like GreaterMUD's coin bag.
-      The client cannot tell which item does this, so name it yourself. MajorMUD has none.
+    lootConvertWithHint: "An item you name that turns small coins into large ones, like GreaterMUD's coin bag."
     lootConvertWithLabel: Convert Cash With
     lootGradeHeavy: Heavy
     lootGradeMedium: Medium
@@ -6353,48 +6326,35 @@ settings:
     lootStopAtGradeHint: Stop picking up coins once the game rates your load this heavy. The rating
       is the game's own word from your inventory.
     lootStopAtGradeLabel: Stop Collecting At
-    lootMinPriceHint: Also picks up anything the world data values at or above this, in copper. 0 is
-      off, and items with no value in the world data are never picked up by this.
+    lootMinPriceHint: Also picks up anything the world data values at or above this.
     lootMinPriceLabel: Auto-Get Over Value
-    lootMaxEncumbranceHint: Never picks up anything heavier, whatever the list says. 0 is no limit;
-      items with no weight in the world data are not refused.
+    lootMaxEncumbranceHint: Never picks up anything heavier, whatever the list says.
     lootMaxEncumbranceLabel: Max Item Weight
-    dropWorthlessHint: 'Drops anything the world data values at zero: only an explicit zero, never
-      an item with no value listed, and never one marked Not Droppable.'
+    dropWorthlessHint: Drops anything the world data values at exactly zero, never an item with no value listed or one marked Not Droppable.
     dropWorthlessLabel: Auto-Drop Worthless Items
     dropKeepQuestItemsLabel: Keep Quest Items
-    dropKeepQuestItemsHint:
-      Never drops an item a quest you can still do needs. Off drops it like any
-      other junk.
+    dropKeepQuestItemsHint: Never drops an item a quest you can still do needs.
     outgrownLegend: Auto-Sell (or Stash)
     outgrownEnabledLabel: Get Rid of Outgrown Gear
-    outgrownEnabledHint: 'Gear you carry that is no better than what you wear in a full slot is
-      hidden in the ganghouse when it is worth enough, else sold at the nearest shop that buys it,
-      else dropped. Never anything worn, a key, a supply, a gear set item or a loyal item.'
+    outgrownEnabledHint: Gear no better than what you wear is hidden in the ganghouse when worth enough, else sold at the nearest shop that buys it, else dropped.
     outgrownRoomLabel: Ganghouse Room
-    outgrownRoomHint: 'Where to hide gear worth keeping, named as a loop stop names a room. Empty
-      uses the nearest vault of the house your emblem names, where the world data shows one.'
+    outgrownRoomHint: Where to hide gear worth keeping, named as a loop stop names a room.
     outgrownRoomPlaceholder: Silver House Vault 15/921
     outgrownKeepRareLabel: Keep Rare Gear
     outgrownKeepRareHint: Keeps gear the world data rates rare or limited, or does not rate at all.
-      Off gets rid of it like common gear.
-    outgrownStashFrom: Stash From (copper)
-    outgrownStashFromHint:
-      Outgrown gear worth this much or more goes to the ganghouse. 100 copper is
-      1 gold crown.
-    outgrownSellFrom: Sell From (copper)
+    outgrownStashFrom: Stash From
+    outgrownStashFromHint: Outgrown gear worth this much or more goes to the ganghouse.
+    outgrownSellFrom: Sell From
     outgrownSellFromHint: Outgrown gear worth this much or more is sold at a shop; under it, it is
       dropped.
     outgrownSellDetour: Sell Detour (steps)
     outgrownSellDetourHint:
       How far off the way to the bank a cash run goes to sell outgrown gear and
       loot.
-    searchEnabledHint: The game hides exits, and a route may be planned through one nobody has found
-      yet. Never in combat or while resting, and once per room, not once per status line.
+    searchEnabledHint: Searches each room you arrive in for a hidden exit nobody has found yet.
     searchEnabledLabel: Auto-Search Rooms
     searchLegend: Searching
-    searchTriesHint: Each search is a command from the same budget as fighting. Whether one search
-      is enough has never been measured.
+    searchTriesHint: How many times it searches each room; each search is a command from the same budget as fighting.
     searchTriesLabel: Searches Per Room
     lootItemsHint: Matched by the start of the name, the same way the game reads get. This does not
       check weight, value or selling.
@@ -6403,74 +6363,60 @@ settings:
     lootItemsPlaceholder: gem, scroll
     lootLegend: Auto-Loot
     bashDoors: Auto-Bash Doors
-    bashDoorsHint: Forces the door when your strength is close to what the world data lists for it.
-      It costs health, and a bashed door is left open.
+    bashDoorsHint: Forces a door when your strength is close to what the world data lists for it, at a cost in health.
     bashTries: Bashes Per Door
-    bashMargin: Bash Under Strength By
-    bashMarginHint: How far under the door's number your strength may be and still bash. Smaller
-      than the pick's, because a failed bash costs health.
-    pickMargin: Pick Under Picklocks By
-    pickMarginHint: How far under the lock's number your Picklocks may be and still pick. Nobody
-      has measured what the roll against the number looks like.
+    bashMargin: Bash Margin
+    bashMarginHint: "How far under the door's number your strength may be and still bash."
+    pickMargin: Pick Margin
+    pickMarginHint: "How far under the lock's number your Picklocks may be and still try to pick it."
     disarmTraps: Auto-Disarm Traps
-    disarmTrapsHint: Sends disarm trap before a trapped way when your Traps makes it cost less than
-      walking in. A failed try sets the trap off, the same as walking in. Off rests for the trap and
-      walks in.
-    disarmDoubt: Give Up Under %
-    disarmDoubtHint: Failed tries in a row whose chance of all failing is under this mean your
-      Traps figure is likelier wrong, and the route walks through the trap.
+    disarmTrapsHint: Sends disarm trap before a trapped way when your Traps makes it cost less than walking in.
+    disarmDoubt: Give Up Under
+    disarmDoubtHint: After failed disarms so unlikely that your Traps figure is probably wrong, the route stops trying and walks through the trap.
     searchHidden: Auto-Search Hidden Exits
-    searchHiddenHint: Searches for a hidden exit on the route that the world data says a search
-      finds, until it is found. Off, routes go around one, or stop at it.
+    searchHiddenHint: Searches for a hidden exit on the route that the world data says a search finds, until it is found.
     pullLevers: Auto-Pull Levers
-    pullLeversHint: Pulls the levers that open a way on the route, walking to one in another room if
-      that is where it is. Off, routes go around such a way, or stop at it.
-    leverTries: Lever Rounds
-    sneakGiveUp: Stop After Refusals
-    sneakGiveUpHint:
-      How many refused sneaks in a row before it stops asking, until the next level or
-      reconnect.
+    pullLeversHint: Pulls the levers that open a way on the route, walking to one in another room if that is where it is.
+    leverTries: Pulls Per Lever
+    sneakGiveUp: Stop After Failures
+    sneakGiveUpHint: How many failed sneaks in a row before it stops sneaking, until the next level or reconnect.
     carryLights: Lights to Buy
     carryLightsHint: How many it buys where the world data does not say how long one burns, and the
       fewest it buys anywhere.
     routingLegend: Route Costs
-    fightCost: Fight Costs (steps)
-    fightCostHint: What one fight on the way adds to a route, in ordinary steps. Poor odds add more
-      on top.
-    dangerCost: Lair Costs (steps)
-    dangerCostHint: What a lair expected to take half your health in one pass adds to a route. A
-      smaller bite costs less and a bigger one much more.
+    fightCost: Fight Cost
+    fightCostHint: What one fight on the way adds to a route.
+    dangerCost: Lair Cost
+    dangerCostHint: What a lair expected to take half your health in one pass adds to a route.
     anotherWayPenalty: Another Way Penalty
-    anotherWayPenaltyHint: When the route panel looks for Another way, the plan's own steps cost
-      this many times over. Higher finds ways that share less of the plan; 1 finds none.
-    anotherWayLonger: Another Way Longer By %
+    anotherWayPenaltyHint: "How many times over the plan's own steps cost when the route panel looks for Another way."
+    anotherWayLonger: Another Way Limit
     anotherWayLongerHint: How much longer than the plan Another way may be and still be offered.
-    avoidRanFrom: Avoid Rooms Run From (min)
-    avoidRanFromHint: How long a trip's route goes around a room this character ran out of for its
-      health, where a way around is survivable. Loops never go around. 0 never does.
-    areaMaxSteps: 'Search the Area: Steps'
+    avoidRanFrom: Avoid After Running
+    avoidRanFromHint: "How long a trip's route goes around a room you ran out of for your health, where a way around is survivable."
+    areaMaxSteps: Area Search Steps
     areaMaxStepsHint: The most steps out from where you stand that Search the area offers.
-    areaMaxSearches: 'Search the Area: Searches'
+    areaMaxSearches: Area Searches
     areaMaxSearchesHint: The most searches per room that Search the area offers.
     openDoors: Auto-Open Doors
-    openDoorsHint: A route stops at a closed door unless this is on. A locked door costs a command
-      per try.
+    openDoorsHint: Opens a closed door on the route instead of stopping there.
     openTries: Tries Per Door
     pickLocks: Auto-Pick Locks
-    pickLocksHint: Tried before bashing, because it costs no health. Needs Picklocks above 0 on the
-      stat sheet and close to what the world data lists for the lock; the door is opened for you
-      afterwards. Off never picks.
+    pickLocksHint: "Picks a locked door before bashing it, since picking costs no health, when your Picklocks is close to the lock's number."
     picklocksSays:
       held: Picklocks {figure} on the stat sheet, so it picks a lock it can open.
       lacking: Picklocks 0 on the stat sheet, so it never picks.
       unknown: The stat sheet has not been read yet.
     pickTries: Picks Per Door
-    sneak: Auto-Sneak on Move
-    sneakHint: "Sneaks before every move: a route's, your own, and a party leader's. Decides
-      whether the next room notices you arrive. Sneaking can fail."
+    sneak: Auto-Sneak
+    sneakHint: "Sneaks before every move, your own, a route's and a party leader's, so the next room may not notice you arrive."
     runBetweenRounds: Run Between Rounds
     runBetweenRoundsHint: On Run it, and on the walk back after running, a step into a lair waits
       for the round to go off unless there is time to step in and out again before it.
+    bashTriesHint: How many failed bashes before the route stops; each one costs health.
+    pickTriesHint: How many failed picks before it bashes or the route stops.
+    leverTriesHint: How many times it pulls a lever before the route stops.
+    openTriesHint: How many times it tries a closed door before the route stops.
   remotes:
     addPlayerLabel: Grant Player Permissions
     addPlayerPlaceholder: Ardren

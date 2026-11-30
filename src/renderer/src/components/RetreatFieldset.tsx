@@ -1,11 +1,12 @@
 /**
  * The character page's Auto-Run fieldset: the switch and its three figures
- * as one row, where to run with the safe room beside it when that is the
- * answer, and the teleport below it (`FleeGotoFields`). Out of `CharacterForm` whole,
+ * as one row, Run Between Rounds with where to run and the safe room beside it
+ * when that is the answer, and the teleport below it (`FleeGotoFields`). Out of `CharacterForm` whole,
  * as `HangUpFieldset` is (todo 119).
  */
 import { CheckField, NumberField, SelectField, TextField } from './FormField';
 import FleeGotoFields, { type FleeGotoForm } from './FleeGotoFields';
+import RunBetweenRoundsField from './RunBetweenRoundsField';
 import { RETREAT_OPTIONS, type barOf } from '../lib/form';
 import { t } from '../lib/i18n';
 import type { CharacterFields } from '../lib/characterForm';
@@ -19,6 +20,7 @@ type RetreatForm = FleeGotoForm &
     | 'retreatOutnumbered'
     | 'retreatStrategy'
     | 'retreatHaven'
+    | 'runBetweenRounds'
   >;
 
 /** Per vital, from the percent as typed. */
@@ -88,6 +90,11 @@ export default function RetreatFieldset({
         />
       </div>
       <div className="settings-inline">
+        <RunBetweenRoundsField
+          checked={form.runBetweenRounds}
+          namePrefix=""
+          onChange={(value) => patch({ runBetweenRounds: value })}
+        />
         <SelectField
           hint={t('settings.health.retreatStrategyHint')}
           label={t('settings.health.retreatStrategyLabel')}

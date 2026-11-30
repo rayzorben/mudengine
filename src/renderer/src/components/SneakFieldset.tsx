@@ -1,45 +1,43 @@
+/**
+ * The Sneaking fieldset, one for the character form and the options page:
+ * Auto-Sneak and the failed sneaks that stop it, as one row. Run Between
+ * Rounds times a run out of a fight, so it is in Health beside Auto-Run
+ * (`RunBetweenRoundsField`).
+ */
 import { CheckField } from './FormField';
 import ChoiceFields from './ChoiceFields';
 import { t } from '../lib/i18n';
 import { movementChoices, type MovementChoices } from '@shared/walkChoices';
 
-/** The two switches for getting past monsters on the way. */
-export interface SneakAndRun {
+export interface SneakFieldsetProps {
+  /** `automation.movement.sneak`. */
   sneak: boolean;
-  runBetweenRounds: boolean;
-}
-
-export interface SneakAndRunFieldsProps {
-  value: SneakAndRun;
-  onChange(patch: Partial<SneakAndRun>): void;
-  /** How many refused sneaks in a row stop the asking (todo 118). */
+  onSneak(checked: boolean): void;
+  /** How many failed sneaks in a row stop the asking (todo 118). */
   choices: MovementChoices;
   onChoice(patch: Partial<MovementChoices>): void;
   /** Put before each field's name, so the two pages' fields keep apart. */
   namePrefix: string;
 }
 
-/**
- * Sneaking and running between rounds, drawn by both settings forms into the
- * fieldset they sit in: a fragment, so each switch stays a cell of its grid.
- */
-export default function SneakAndRunFields({
-  value,
-  onChange,
+export default function SneakFieldset({
+  sneak,
+  onSneak,
   choices,
   onChoice,
   namePrefix
-}: SneakAndRunFieldsProps): React.JSX.Element {
+}: SneakFieldsetProps): React.JSX.Element {
   return (
-    <>
+    <fieldset className="settings-menus" data-fieldset="movement-stealth">
+      <legend>{t('settings.movement.stealthLegend')}</legend>
       <div className="settings-inline">
         <CheckField
-          checked={value.sneak}
+          checked={sneak}
           hint={t('settings.movement.sneakHint')}
           label={t('settings.movement.sneak')}
           name={`${namePrefix}sneak`}
           setting="automation.movement.sneak"
-          onChange={(checked) => onChange({ sneak: checked })}
+          onChange={onSneak}
         />
         <ChoiceFields
           bare
@@ -58,14 +56,6 @@ export default function SneakAndRunFields({
           values={choices}
         />
       </div>
-      <CheckField
-        checked={value.runBetweenRounds}
-        hint={t('settings.movement.runBetweenRoundsHint')}
-        label={t('settings.movement.runBetweenRounds')}
-        name={`${namePrefix}run-between-rounds`}
-        setting="automation.movement.runBetweenRounds"
-        onChange={(checked) => onChange({ runBetweenRounds: checked })}
-      />
-    </>
+    </fieldset>
   );
 }

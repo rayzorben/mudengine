@@ -24,14 +24,16 @@ function outgrownRows(): ReadonlyArray<ChoiceRow<keyof Omit<OutgrownChoices, 'ke
       name: 'outgrown-stash-from',
       setting: 'automation.outgrown.stashFromCopper',
       label: t('settings.movement.outgrownStashFrom'),
-      hint: t('settings.movement.outgrownStashFromHint')
+      hint: t('settings.movement.outgrownStashFromHint'),
+      unit: 'copper'
     },
     {
       field: 'sellFromCopper',
       name: 'outgrown-sell-from',
       setting: 'automation.outgrown.sellFromCopper',
       label: t('settings.movement.outgrownSellFrom'),
-      hint: t('settings.movement.outgrownSellFromHint')
+      hint: t('settings.movement.outgrownSellFromHint'),
+      unit: 'copper'
     },
     {
       field: 'sellDetour',
@@ -247,6 +249,7 @@ export default function CarrySections({
             label={t('settings.movement.lootMinPriceLabel')}
             name={id('loot-min-price')}
             setting="automation.loot.minPrice"
+            unit="copper"
             onChange={(value) =>
               setLoot({ minPrice: Math.max(0, Number.parseInt(value, 10) || 0) })
             }
@@ -370,6 +373,7 @@ export default function CarrySections({
             label={t('settings.movement.bankThresholdLabel')}
             name={id('bank-threshold')}
             setting="automation.banking.depositThresholdCopper"
+            unit="copper"
             onChange={(value) =>
               onChange({
                 banking: {
@@ -385,6 +389,7 @@ export default function CarrySections({
             label={t('settings.movement.bankKeepLabel')}
             name={id('bank-keep')}
             setting="automation.banking.keepCopper"
+            unit="copper"
             onChange={(value) =>
               onChange({
                 banking: { ...banking, keepCopper: Math.max(0, Number.parseInt(value, 10) || 0) }

@@ -13,16 +13,15 @@ import PartyFields from './PartyFields';
 import { partyFormOf, partyOf } from '../lib/characterForm';
 import FleeGotoFields from './FleeGotoFields';
 import ConditionWaitFields from './ConditionWaitFields';
-import SneakAndRunFields from './SneakAndRunFields';
-import LightFields from './LightFields';
+import SneakFieldset from './SneakFieldset';
+import LightFieldset from './LightFieldset';
+import RunBetweenRoundsField from './RunBetweenRoundsField';
 import DoorsFieldset, { doorChangeOf } from './DoorsFieldset';
 import RoutingFieldset from './RoutingFieldset';
-import KeepOutFieldset from './KeepOutFieldset';
 import SearchFieldset from './SearchFieldset';
 import CorpseFieldset from './CorpseFieldset';
 import StatlineSections from './StatlineSections';
 import LoopFields from './LoopFields';
-import type { MovementChoices } from '@shared/walkChoices';
 import MobRuleList from './MobRuleList';
 import BetterGearFields from './BetterGearFields';
 import GearSetList from './GearSetList';
@@ -368,7 +367,7 @@ export default function GlobalSettings({
     [patch]
   );
   // A change to the walk's or the combat block's own figures, back onto the draft (todo 118).
-  const moveChoice = (change: Partial<MovementChoices>): void =>
+  const moveChoice = (change: Partial<GlobalDraft['automation']['movement']>): void =>
     automation({ movement: { ...draft.automation.movement, ...change } });
   const combatChange = (change: Partial<GlobalDraft['automation']['combat']>): void =>
     automation({ combat: { ...draft.automation.combat, ...change } });
@@ -1233,6 +1232,11 @@ export default function GlobalSettings({
                 />
               </div>
               <div className="settings-inline">
+                <RunBetweenRoundsField
+                  checked={draft.automation.movement.runBetweenRounds}
+                  namePrefix="global-"
+                  onChange={(runBetweenRounds) => moveChoice({ runBetweenRounds })}
+                />
                 <SelectField
                   hint={t('settings.health.retreatStrategyHint')}
                   label={t('settings.health.retreatStrategyLabel')}
@@ -1623,34 +1627,24 @@ export default function GlobalSettings({
             <SearchFieldset
               idPrefix="global-"
               onChange={(search) => automation({ search })}
+              onSearchHidden={(searchHidden) => moveChoice({ searchHidden })}
               search={draft.automation.search}
+              searchHidden={draft.automation.movement.searchHidden}
             />
-
-            <fieldset className="settings-menus" data-fieldset="movement-stealth">
-              <legend>{t('settings.movement.stealthLegend')}</legend>
-              <SneakAndRunFields
-                choices={draft.automation.movement}
-                namePrefix="global-"
-                onChoice={moveChoice}
-                onChange={(fields) =>
-                  automation({ movement: { ...draft.automation.movement, ...fields } })
-                }
-                value={draft.automation.movement}
-              />
-            </fieldset>
-
-            <fieldset className="settings-menus" data-fieldset="movement-light">
-              <legend>{t('settings.movement.lightLegend')}</legend>
-              <LightFields
-                choices={draft.automation.movement}
-                namePrefix="global-"
-                onChoice={moveChoice}
-                onChange={(light) =>
-                  automation({ movement: { ...draft.automation.movement, ...light } })
-                }
-                value={draft.automation.movement}
-              />
-            </fieldset>
+            <SneakFieldset
+              choices={draft.automation.movement}
+              namePrefix="global-"
+              onChoice={moveChoice}
+              onSneak={(sneak) => moveChoice({ sneak })}
+              sneak={draft.automation.movement.sneak}
+            />
+            <LightFieldset
+              choices={draft.automation.movement}
+              namePrefix="global-"
+              onChoice={moveChoice}
+              onChange={moveChoice}
+              value={draft.automation.movement}
+            />
 
             <fieldset className="settings-menus" data-fieldset="movement-afflictions">
               <legend>{t('settings.movement.afflictionsLegend')}</legend>
@@ -1663,22 +1657,14 @@ export default function GlobalSettings({
               />
             </fieldset>
 
-            <KeepOutFieldset
-              namePrefix="global-"
-              onChange={(keepOutOf) =>
-                automation({ movement: { ...draft.automation.movement, keepOutOf } })
-              }
-              value={draft.automation.movement.keepOutOf}
-            />
-
             <RoutingFieldset
               choices={draft.automation.movement}
               collectKeys={draft.automation.movement.collectKeys}
+              keepOutOf={draft.automation.movement.keepOutOf}
               namePrefix="global-"
               onChoice={moveChoice}
-              onCollectKeys={(collectKeys) =>
-                automation({ movement: { ...draft.automation.movement, collectKeys } })
-              }
+              onCollectKeys={(collectKeys) => moveChoice({ collectKeys })}
+              onKeepOutOf={(keepOutOf) => moveChoice({ keepOutOf })}
             />
 
             <fieldset className="settings-menus" data-fieldset="movement-rooms">

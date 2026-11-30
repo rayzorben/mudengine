@@ -35,7 +35,6 @@ export const MOVEMENT_FIELDSETS: readonly NavFieldset[] = [
   { id: 'movement-stealth', label: t('settings.movement.stealthLegend') },
   { id: 'movement-light', label: t('settings.movement.lightLegend') },
   { id: 'movement-afflictions', label: t('settings.movement.afflictionsLegend') },
-  { id: 'movement-keep-out', label: t('settings.movement.keepOutLegend') },
   { id: 'movement-routing', label: t('settings.movement.routingLegend') }
 ];
 

@@ -34,7 +34,8 @@ function rows(): ReadonlyArray<ChoiceRow<keyof SupplyChoices>> {
       name: 'supplies-cash-buffer',
       setting: 'automation.supplies.cashBuffer',
       label: t('settings.movement.suppliesCashBuffer'),
-      hint: t('settings.movement.suppliesCashBufferHint')
+      hint: t('settings.movement.suppliesCashBufferHint'),
+      unit: 'copper'
     },
     {
       field: 'dearerSteps',
