@@ -9,6 +9,8 @@ import { EMPTY_CHARACTER, type CharacterState } from '../../../shared/character'
 import type { ExitEntity } from '../../../shared/entities';
 import { DEFAULT_CONFIG } from '../../../shared/config';
 import { DEFAULT_INTERNAL } from '../../../shared/internal';
+import { roomId, type RoomId, type WorldRoom } from '../../../shared/world';
+import type { ResolveGraph } from '../../world/resolve';
 
 const exit = (direction: string): ExitEntity => ({
   direction,
@@ -33,7 +35,7 @@ const lost = (arrival: number, exits: readonly string[] = ['n', 's', 'e']): Char
   }
 });
 
-function rig(word: string | null = null) {
+function rig(word: string | null = null, world?: Pick<ResolveGraph, 'byId' | 'get'>) {
   const tracker = { current: lost(1), pendingMoves: 0 };
   const recovery = { restInFlight: false };
   const sent: Intent[] = [];
@@ -50,6 +52,7 @@ function rig(word: string | null = null) {
   const notices: string[] = [];
   const placing = new PlacingStep(
     {
+      world,
       tracker,
       queue,
       vocabulary: { locateWord: word },
@@ -155,5 +158,73 @@ describe('PlacingStep', () => {
     expect(sent).toHaveLength(most);
     const gaveUp = t('session.loop.placingGaveUp', { steps: most });
     expect(notices.filter((notice) => notice === gaveUp)).toHaveLength(1);
+  });
+
+  /*
+   * Two Caves on map 1, both printing `n, e`. East of both is the one Hall, so
+   * `e` tells nothing; north of 1/1 is a Cave with `s`, north of 1/2 a Cave
+   * with `s, w`. The first printed exit is `e`, which a blind step would take.
+   */
+  const cave = (room: number, exits: Array<[WorldRoom['exits'][number]['direction'], number]>) =>
+    ({
+      map: 1,
+      room,
+      name: room === 9 ? 'Hall' : 'Cave',
+      exits: exits.map(([direction, to]) => ({ direction, map: 1, room: to, requirement: null }))
+    }) as unknown as WorldRoom;
+  const caves = new Map<RoomId, WorldRoom>(
+    [
+      cave(1, [
+        ['e', 9],
+        ['n', 3]
+      ]),
+      cave(2, [
+        ['e', 9],
+        ['n', 4]
+      ]),
+      cave(3, [['s', 1]]),
+      cave(4, [
+        ['s', 2],
+        ['w', 9]
+      ]),
+      cave(9, [])
+    ].map((room) => [roomId(room.map, room.room), room])
+  );
+  const world = {
+    byId: (id: RoomId) => caves.get(id),
+    get: (map: number, room: number) => caves.get(roomId(map, room))
+  };
+  const between = (arrival: number, light: string | null = null): CharacterState => {
+    const state = lost(arrival, ['e', 'n']);
+    const candidates = [1, 2].map((room) => ({ map: 1, room, name: 'Cave', chosen: false }));
+    return {
+      ...state,
+      room: {
+        ...state.room,
+        name: 'Cave',
+        ambiguous: 2,
+        candidates,
+        light
+      } as CharacterState['room']
+    };
+  };
+
+  it('takes the exit that tells the candidate rooms apart', () => {
+    const { placing, tracker, sent } = rig(null, world);
+    tracker.current = between(1);
+    placing.step();
+    expect(sent.map((intent) => intent.command)).toEqual(['n']);
+  });
+
+  it('answers a walk that a step is on its way, and not in a dark room', () => {
+    const { placing, tracker, sent } = rig(null, world);
+    tracker.current = between(1, 'very dark');
+    expect(placing.locateForWalk()).toBe(false);
+    expect(sent).toEqual([]);
+    // The control: lit, it steps and says so, and goes on saying so until the room comes back.
+    tracker.current = between(1);
+    expect(placing.locateForWalk()).toBe(true);
+    expect(placing.locateForWalk()).toBe(true);
+    expect(sent.map((intent) => intent.command)).toEqual(['n']);
   });
 });

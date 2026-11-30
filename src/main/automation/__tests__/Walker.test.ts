@@ -6752,6 +6752,49 @@ describe('a step that hands the character to a draw', () => {
   });
 
   /*
+   * Stock MajorMUD has no `rm`, so the ask is a step that tells the rooms
+   * apart (`PlacingStep`), and the room that step reaches can still be one of
+   * several. Soul, 2026-11-27: the walk stopped in the Caves of Chaos and the
+   * quest run asked twenty times without moving.
+   */
+  it('asks again from each room it steps into still unplaced, and waits past the deadline', async () => {
+    let asks = 0;
+    let where = at(null, null);
+    const walk = new Walker(config, queue, {
+      notice: (m) => notices.push(m),
+      stateNow: () => where,
+      pendingMoves: () => 0,
+      locate: () => {
+        asks += 1;
+        return true;
+      },
+      replan: () => 'should not be asked'
+    });
+    walk.start(drawn(4), at(1, 1));
+    await vi.advanceTimersByTimeAsync(50);
+    const lost = (arrival: number): CharacterState =>
+      at(null, null, {
+        room: { ...structuredClone(EMPTY_CHARACTER.room), ambiguous: 2, arrival }
+      });
+
+    where = lost(1);
+    walk.onCharacter(where);
+    walk.onCharacter(where);
+    expect(asks).toBe(1);
+    // Most of the step's deadline goes by before the step's room comes back.
+    await vi.advanceTimersByTimeAsync(config.walk.stepTimeoutMs - 500);
+    where = lost(2);
+    walk.onCharacter(where);
+    expect(asks).toBe(2);
+    await vi.advanceTimersByTimeAsync(config.walk.stepTimeoutMs);
+    expect(walk.progress.status).toBe('walking');
+    // The control: with no ask for a whole deadline, the walk gives up.
+    await vi.advanceTimersByTimeAsync(config.walk.stepTimeoutMs * 2);
+    expect(walk.progress.status).not.toBe('walking');
+    walk.dispose();
+  });
+
+  /*
    * A draw that lands somewhere the destination cannot be reached from ends
    * the walk with the router's own reason. The realm can do this — the way out
    * of the Warped Asylum is one room of a hundred and eight — and a walk that

@@ -15,6 +15,7 @@ import { actsOf, applyAct, readLine } from '../../parse/lineActs';
 import { CharacterTracker } from '../../parse/CharacterTracker';
 import { WorldGraph } from '../../world/WorldGraph';
 import { hintStep } from '../stepHint';
+import { tellingExit } from '../../world/tellingExit';
 import { landingRooms, type Landing } from '../../../shared/world';
 
 const REALM = path.resolve('resources/world/majormud.jsonl.gz');
@@ -79,6 +80,7 @@ describe.skipIf(world === null)('a room command that draws', () => {
     expect(candidates(tracker)).toEqual(['9/1303', '9/1316']);
 
     // North of 9/1303 is 9/1302 (e, s, w); north of 9/1316 is 9/1315 (five exits).
+    expect(tellingExit(world!, candidates(tracker))).toBe('n');
     say('n');
     feed(...CAVES, 'Obvious exits: east, south, west', PROMPT);
     expect(placed(tracker)).toBe('9/1302');

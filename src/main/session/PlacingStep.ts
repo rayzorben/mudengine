@@ -18,14 +18,19 @@ import type { Claims } from './Claims';
 import type { Vocabulary } from './Vocabulary';
 import {
   fightIsRunning,
+  isBlinding,
   placedByServer,
   type CharacterState,
   type Room
 } from '../../shared/character';
 import { stillFor, type HealthConfig } from '../../shared/config';
-import { asDirection, OPPOSITE, type Direction } from '../../shared/world';
+import { asDirection, OPPOSITE, roomId, type Direction } from '../../shared/world';
+import type { ResolveGraph } from '../world/resolve';
+import { tellingExit } from '../world/tellingExit';
 
 export interface PlacingStepParts {
+  /** The realm, whose rooms say which step tells the candidates apart. */
+  readonly world: Pick<ResolveGraph, 'byId' | 'get'> | undefined;
   readonly tracker: Pick<CharacterTracker, 'current' | 'pendingMoves'>;
   readonly queue: Pick<CommandQueue, 'offer'>;
   readonly vocabulary: Pick<Vocabulary, 'locateWord'>;
@@ -66,6 +71,17 @@ export class PlacingStep implements SessionModule {
   }
 
   /**
+   * A walk's landing the client cannot place (`WalkerEvents.locate`): the
+   * locate word, else at most `maxLocates` steps. True while either is on
+   * its way, so the walk waits for the room it brings.
+   */
+  locateForWalk(): boolean {
+    const ask = this.parts.claims.askWhereIAm();
+    if ('asked' in ask) return true;
+    return ask.refused === 'unavailable' && this.take(true);
+  }
+
+  /**
    * A connection picked back up with a lap or route owed (`Travel.pickUpAfterLoss`),
    * asked on every line while unplaced: at most `maxLocates` steps.
    */
@@ -88,29 +104,29 @@ export class PlacingStep implements SessionModule {
    * One step out of an unplaced room, where the realm has no locate word.
    * Paced by the arrival: a step whose room has not come back is waited for
    * up to `loop.locateWaitMs`, then counted as refused (a closed door) and
-   * another exit is tried.
+   * another exit is tried. True while a step is on its way.
    */
-  private take(bounded: boolean): void {
+  private take(bounded: boolean): boolean {
     const state = this.parts.tracker.current;
-    if (placedByServer(state.room) || this.parts.vocabulary.locateWord !== null) return;
-    if (this.holds(state)) return;
+    if (placedByServer(state.room) || this.parts.vocabulary.locateWord !== null) return false;
+    if (this.holds(state)) return false;
     const now = Date.now();
     const last = this.last;
     const sameRoom = last !== null && last.arrival === state.room.arrival;
-    if (sameRoom && now - last.at < tuning().loop.locateWaitMs) return;
+    if (sameRoom && now - last.at < tuning().loop.locateWaitMs) return true;
     if (bounded && this.steps >= tuning().loop.maxLocates) {
       if (!this.saidGaveUp) {
         this.saidGaveUp = true;
         this.notice(t('session.loop.placingGaveUp', { steps: this.steps }));
       }
-      return;
+      return false;
     }
     const tried = sameRoom ? last.tried : new Set<Direction>();
     const came = sameRoom ? last.came : (last?.direction ?? null);
-    const direction = nextExit(state.room, tried, came);
-    if (direction === null) return;
+    const direction = this.telling(state.room, tried) ?? nextExit(state.room, tried, came);
+    if (direction === null) return false;
     const arrival = state.room.arrival;
-    this.parts.queue.offer({
+    const offered = this.parts.queue.offer({
       command: direction,
       priority: 'movement',
       coalesceKey: 'placing-step',
@@ -130,16 +146,31 @@ export class PlacingStep implements SessionModule {
         this.notice(t('session.loop.placingStep', { direction }));
       }
     });
+    return offered === 'queued' || offered === 'joined';
+  }
+
+  /**
+   * The step that tells the room's candidates apart (`tellingExit`), where
+   * the list is whole: `Room.candidates` is cut at `maxRoomCandidates`.
+   */
+  private telling(room: Room, tried: ReadonlySet<Direction>): Direction | null {
+    const world = this.parts.world;
+    if (world === undefined || room.candidates.length !== room.ambiguous) return null;
+    const ids = room.candidates.map((candidate) => roomId(candidate.map, candidate.room));
+    const direction = tellingExit(world, ids);
+    return direction === null || tried.has(direction) ? null : direction;
   }
 
   /**
    * What keeps the character where it stands: a fight, a step still owed, a
    * rest asked for or under way, or health or mana under the floor the loop
    * and the route stop at. A blind step is the last thing a hurt character
-   * should take.
+   * should take. A dark room printed no exits, and a light is coming
+   * (`Holds.holdForLight`).
    */
   private holds(state: CharacterState): boolean {
     if (state.phase !== 'in-game' || fightIsRunning(state)) return true;
+    if (isBlinding(state.room.light)) return true;
     if (state.vitals.resting || state.vitals.meditating) return true;
     if (this.parts.tracker.pendingMoves > 0 || this.parts.recovery.restInFlight) return true;
     const margin = tuning().loop.resumeMarginWhenUncapped;

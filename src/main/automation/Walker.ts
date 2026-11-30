@@ -1042,17 +1042,12 @@ export class Walker implements SessionModule {
     // simply not landed. The timeout is what stops this waiting forever.
     if (here === null) {
       /*
-       * Unless a script or spell moved the character (`Landings.ask`): the
-       * client cannot know, and one command settles it. Once a step: `rm`
-       * states coordinates outright, so a second ask answers nothing new, and
-       * the step's own deadline is still armed underneath — a realm with no
-       * locate word sends nothing and the walk stops as it did before.
+       * Unless a script or spell moved the character (`Landings.ask`): `rm`
+       * settles it, or on a realm with none a step that tells the rooms apart.
+       * The step's deadline waits for the room either brings. A dark room is
+       * lit before either, so it is read before the ambiguity.
        */
       if (this.landings.ask(state)) return;
-      if (state.room.ambiguous > 1) {
-        this.stop(t('automation.walk.reasonAmbiguous'));
-        return;
-      }
       /*
        * A room the server would not describe, and dead reckoning could not
        * place either — the realm data disagreed that the destination is dark,
@@ -1070,7 +1065,9 @@ export class Walker implements SessionModule {
       if (isBlinding(state.room.light)) {
         if (this.holds.holdForLight(state)) return;
         this.stop(t('automation.walk.reasonDarkUnresolved', { lightLevel: state.room.light }));
+        return;
       }
+      if (state.room.ambiguous > 1) this.stop(t('automation.walk.reasonAmbiguous'));
       return;
     }
     /*
@@ -1758,6 +1755,7 @@ export class Walker implements SessionModule {
        */
       if (this.afterTheLine(() => this.waitForPrompt(command))) return;
       if (this.holds.refusedAtDeadline(command) || this.roomCommands.refusedAtDeadline()) return;
+      if (this.landings.askedIn(this.config.walk.stepTimeoutMs)) return this.waitForPrompt(command);
       this.stop(t('automation.walk.reasonTimeout', { command }), false, 'walk-timeout-stop');
     });
   }

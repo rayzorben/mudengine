@@ -9225,10 +9225,10 @@ automation:
     restHolding: Waiting for the rest to land before stepping.
     scattered: '{spellName} dropped you in {roomName}; planning again from here.'
     scatteredUnplaced: '{spellName} dropped you somewhere that cannot be identified from the room
-      name and exits; asking the game where it is.'
+      name and exits; finding out where it is.'
     landingUnplaced: '"{command}" put you somewhere that cannot be identified from the room name
-      and exits; asking the game where it is.'
-    unplacedAsking: This room cannot be identified from its name and exits; asking the game
+      and exits; finding out where it is.'
+    unplacedAsking: This room cannot be identified from its name and exits; finding out
       where it is before walking on.
     landedElsewhere: '"{command}" put you in {roomName}, not {stepName} where the world database
       says it leads; planning again from here.'

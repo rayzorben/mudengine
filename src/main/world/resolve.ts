@@ -174,13 +174,21 @@ const NONE: Resolution = { room: null, method: 'none', candidates: [], confidenc
  */
 export function fitsExits(printed: readonly Direction[], room: WorldRoom): boolean {
   const said = new Set<string>(printed);
-  const printable = room.exits.filter((exit) => exit.requirement?.kind !== 'text');
-  const can = new Set<string>(printable.map((exit) => exit.direction));
+  const can = new Set<string>(room.exits.filter(printable).map((exit) => exit.direction));
   return (
     printed.every((direction) => can.has(direction)) &&
-    printable.every((exit) => exit.requirement?.kind === 'hidden' || said.has(exit.direction))
+    alwaysPrinted(room).every((direction) => said.has(direction))
   );
 }
+
+/** The exits a room always prints: every one but a text exit and a hidden one (`fitsExits`). */
+export function alwaysPrinted(room: WorldRoom): Direction[] {
+  return room.exits
+    .filter((exit) => printable(exit) && exit.requirement?.kind !== 'hidden')
+    .map((exit) => exit.direction);
+}
+
+const printable = (exit: WorldRoom['exits'][number]): boolean => exit.requirement?.kind !== 'text';
 
 /**
  * The rooms a room block can be, from what is known before `Obvious exits:`:
@@ -326,7 +334,10 @@ function exitToward(room: WorldRoom, moved: Direction): WorldRoom['exits'][numbe
  * (`directionOfTypedExit`), and an unplaced room claims none, so a chain's
  * direction is one the player or the route typed.
  */
-function walkedExit(room: WorldRoom, moved: Direction): WorldRoom['exits'][number] | undefined {
+export function walkedExit(
+  room: WorldRoom,
+  moved: Direction
+): WorldRoom['exits'][number] | undefined {
   const exit = exitToward(room, moved);
   return exit?.requirement?.kind === 'text' ? undefined : exit;
 }

@@ -806,8 +806,7 @@ export class SessionManager {
       replan: (to, kind, without) => this.travel.replan(to, kind, without),
       fetchAgain: (items, to, kind) => this.travel.fetchAgain(items, to, kind),
       moveOnly,
-      // Where a draw put the character, when the room cannot say (`WalkerEvents.locate`).
-      locate: () => 'asked' in this.claims.askWhereIAm(),
+      locate: () => this.placing.locateForWalk(), // An unplaced landing (`WalkerEvents.locate`).
       /*
        * What the realm says opens a step the server refused, and where it is
        * pulled. Answered here for `replan`'s reason: it is an index over every
@@ -1485,7 +1484,8 @@ export class SessionManager {
     this.claims = new Claims({ ...asks, combat: this.combat, search: this.search }, { notice });
     this.locating = new Locating({ tracker: this.tracker, claims: this.claims }, sink);
     const floors = { recovery: this.recovery, health: () => this.automationConfig.health };
-    this.placing = new PlacingStep({ ...asks, ...floors, claims: this.claims }, notice);
+    const placingParts = { ...asks, ...floors, claims: this.claims, world: this.world };
+    this.placing = new PlacingStep(placingParts, notice);
 
     // Rules propose; the queue disposes. Nothing here reaches the socket.
     this.rules = new RuleEngine(this.queue, { notice, onTheGround });
