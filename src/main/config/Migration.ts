@@ -1971,7 +1971,7 @@ const LEVELLING_COMMENT = ` Going to collect the level.
  the settings screen offers only the rooms the realm says will take it.`;
 
 /** The template's own words for the switch, so the two files read alike. */
-const AUTO_CHOOSE_COMMENT = ` Auto Choose Best Spell.
+const AUTO_CHOOSE_COMMENT = ` Auto-Choose Attack Spell.
 
  On, the round spell is worked out every round from the spellbook the
  client has read and the realm's own figures, the way a player who knows

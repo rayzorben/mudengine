@@ -1,6 +1,6 @@
 /**
  * The heal, one set of fields for the character form and the options page:
- * *Auto Choose Best Heal* (todo 05), the self heal and its thresholds, the
+ * *Auto-Choose Heal* (todo 05), the self heal and its thresholds, the
  * heal's own mana floor, and the party heal. Each value is as the page holds
  * it, a percent for a threshold; the page turns a change back into its own
  * draft. The two spell fields offer
@@ -24,7 +24,7 @@ export type HealText = 'heal' | 'healPartyWith';
 export type HealThreshold = 'healBelow' | 'healBelowInCombat' | 'healTo';
 export type HealSwitch = 'autoChooseHeal' | 'healParty';
 export type HealFloor = 'healMinMana';
-/** How steeply a low bar outweighs a high one under Auto Choose Best Heal (todo 118). */
+/** How steeply a low bar outweighs a high one under Auto-Choose Heal (todo 118). */
 export type HealCount = 'healUrgency';
 export type HealField = HealText | HealThreshold | HealFloor | HealCount;
 
@@ -67,7 +67,7 @@ export default function HealFields({
     field: HealThreshold | HealFloor;
     name: string;
     label: string;
-    hint?: string;
+    hint: string;
     setting: SettingPath;
   }) => {
     const typed = Number.parseInt(String(values[field]), 10) || 0;
@@ -76,7 +76,7 @@ export default function HealFields({
     const max = vital === 'mana' ? maxima?.manaMax : maxima?.hpMax;
     return (
       <NumberField
-        {...(hint === undefined ? {} : { hint })}
+        hint={hint}
         label={label}
         name={`${namePrefix}${name}`}
         setting={setting}
@@ -128,6 +128,7 @@ export default function HealFields({
           field: 'healBelow',
           name: 'heal-below',
           label: t('settings.spells.healBelowLabel'),
+          hint: t('settings.spells.healBelowHint'),
           setting: 'automation.spells.healBelow'
         })}
         {threshold({

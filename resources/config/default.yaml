@@ -750,7 +750,7 @@ automation:
     # fight. 720 is twice a day. 0 never asks again.
     abilitiesMinutes: 720
     # spells or powers once the prompt shows which, and again when a spell is
-    # learned. Off, Auto Choose Best Spell has no book to choose from.
+    # learned. Off, Auto-Choose Attack Spell has no book to choose from.
     spellbook: true
     # st when a line may have ended a buff, or a blessing has been up longer
     # than it lasts with no wear-off message: the sheet lists each effect up.
@@ -2001,7 +2001,7 @@ automation:
   # and the realm data at the moment of casting, and a cast on yourself
   # goes out bare, with no target -- a targetless cast lands on the caster.
   spells:
-    # Auto Choose Best Spell.
+    # Auto-Choose Attack Spell.
     #
     # On, the round spell is worked out every round from the spellbook the
     # client has read and the realm's own figures, the way a player who knows
@@ -2129,7 +2129,7 @@ automation:
     # @held, until they say @ok or a minute passes.
     healParty: false
 
-    # Auto Choose Best Heal. On, the heal is picked each cast from your
+    # Auto-Choose Heal. On, the heal is picked each cast from your
     # spellbook and the realm's figures instead of from `heal` and
     # `healPartyWith`: the cheapest spell expected to cover what is missing,
     # else the one that mends most. With more than one person hurt, a
@@ -2163,7 +2163,7 @@ automation:
     # unlimited. A weapon or armour has to be worn or wielded, as the server
     # answers "You do not have ... equipped." otherwise. Never in a fight, and
     # never for a spell with no duration -- that is not a blessing. This switch
-    # is for the items ticked below; Auto Choose Blessings uses the item it
+    # is for the items ticked below; Auto-Choose Bless Spells uses the item it
     # picks whether it is on or not.
     invokeItems: false
 
@@ -2251,7 +2251,7 @@ automation:
     # cast for you; the cures and the heal are untouched.
     autoBless: true
 
-    # Auto Choose Blessings: keep up the bless spells on yourself that make the
+    # Auto-Choose Bless Spells: keep up the bless spells on yourself that make the
     # fight you are hunting go better. Each spell in your book that you can
     # cast on yourself, and each item you carry that casts a lasting bless on
     # you (worn, for a weapon or armour), is tried in the fight (the lair you
@@ -2469,7 +2469,7 @@ automation:
 
     # Where a fight's odds, the share of fights survived, read as safe (green)
     # and as risky (yellow); the rest is deadly (red). The Combat card, the
-    # map's lairs, the hunting grounds, routes and Auto Choose Blessings read
+    # map's lairs, the hunting grounds, routes and Auto-Choose Bless Spells read
     # them. Over 60% is safe; 25% or less is almost certainly not survivable.
     safeOddsAbove: 0.6
     riskyOddsAbove: 0.25

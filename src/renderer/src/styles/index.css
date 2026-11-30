@@ -11994,18 +11994,6 @@ input.switch:focus-visible {
   color: var(--text-lo-quiet);
 }
 
-/*
- * The cures as one row, a column each, label over field — one column per
- * cure however many there are, unlike the auto-fill field grid, because these
- * are one sentence read across: what cures blindness, poison, disease, a hold.
- */
-.settings-cures {
-  display: grid;
-  grid-auto-flow: column;
-  grid-auto-columns: minmax(0, 1fr);
-  gap: var(--field-gap);
-}
-
 .blessing-detail input.number,
 .settings-mob-rules .mob-rule-detail input.number {
   width: 56px;

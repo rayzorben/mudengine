@@ -425,10 +425,10 @@ notices:
         ran: Auto-Hangup off never stopped it, and now it has its own switch.'
     fightChoices:
       one: 'Combat, spell, hang-up and gear choices the client made on its own (costly monsters,
-        weapon swaps, monsters run from, fight odds, Auto Choose weights, the wait after a run,
+        weapon swaps, monsters run from, fight odds, Auto-Choose weights, the wait after a run,
         resist armour) are now settings, added to {fileList} at what the client already did.'
       many: 'Combat, spell, hang-up and gear choices the client made on its own (costly monsters,
-        weapon swaps, monsters run from, fight odds, Auto Choose weights, the wait after a run,
+        weapon swaps, monsters run from, fight odds, Auto-Choose weights, the wait after a run,
         resist armour) are now settings, added to {count} files ({fileList}) at what the client
         already did.'
     walkChoices:
@@ -933,9 +933,9 @@ notices:
         to {fileList}'
     healChoice:
       many:
-        'Auto Choose Best Heal was added to {count} files, turned on where Auto Choose Best Spell
+        'Auto-Choose Heal was added to {count} files, turned on where Auto-Choose Attack Spell
         is on: {fileList}'
-      one: 'Auto Choose Best Heal was added to {fileList}, turned on where Auto Choose Best Spell is
+      one: 'Auto-Choose Heal was added to {fileList}, turned on where Auto-Choose Attack Spell is
         on.'
     healMinMana:
       many: "Healing got its own mana floor, set to each file's attack spell floor, in {count}
@@ -948,8 +948,8 @@ notices:
       many: 'Drain When Hurt was added, off, to {count} files: {fileList}'
       one: 'Drain When Hurt was added, off, to {fileList}'
     blessingChoice:
-      many: 'Auto Choose Blessings was added, off, to {count} files: {fileList}'
-      one: 'Auto Choose Blessings was added, off, to {fileList}'
+      many: 'Auto-Choose Bless Spells was added, off, to {count} files: {fileList}'
+      one: 'Auto-Choose Bless Spells was added, off, to {fileList}'
     manaRest:
       many: 'Meditate If Below Mana % and Keep Meditating To Mana % are now Rest If Below Mana % and
         Rest To Mana %, with Use Meditate on where mana was rested for, in {count} files: {fileList}'
@@ -5809,7 +5809,7 @@ settings:
     oddsLegend: Fight Odds
     safeOddsLabel: Safe Above %
     safeOddsHint: A fight survived more often than this reads as safe (green) on the Combat card,
-      the map, the hunting grounds and routes, and in Auto Choose Blessings.
+      the map, the hunting grounds and routes, and in Auto-Choose Bless Spells.
     riskyOddsLabel: Risky Above %
     riskyOddsHint: Above this and up to the safe line reads as risky (yellow); this or less is
       deadly (red).
@@ -6794,19 +6794,17 @@ settings:
       cast again right away. The top of the list is cast first, and blesses on yourself always come
       before ones on the party. A bless on a party member is recast on its own timer, because the
       wear-off message shows on their screen, not yours.
-    notifyWearOffLabel: Tell Caster When a Bless Ends
+    notifyWearOffLabel: Report Worn-Off Blesses
     autoBlessLabel: Auto-Bless
     autoBlessHint: Cast the bless spells below automatically. When off, mana is saved for healing
       through a fight without clearing the list. The toolbar has the same switch.
-    autoChooseBlessingsLabel: Auto Choose Blessings
+    autoChooseBlessingsLabel: Auto-Choose Bless Spells
     autoChooseBlessingsHint: 'Keeps up the bless spells on yourself that make the fight you are
       hunting go better, picked from your spellbook and the world data, with the mana your heals
       need kept back. Your own self blesses below may be dropped; party blesses are cast as listed.'
     invokeItemsLabel: Bless From an Item
-    invokeItemsHint: Use the items ticked under Items That Bless on a character's page to cast the
-      bless each grants, when it is not up and the mana is there. It takes the spell's mana, and a
-      use from an item whose uses come back each new day. Auto Choose Blessings uses the item it
-      picks whether this is on or not.
+    invokeItemsHint: Uses the items ticked below to cast the bless each grants, when it is not up
+      and the mana is there.
     invokeLegend: Items That Bless
     invokeNote: Items in your inventory that cast a bless when used, for ever or with uses that come
       back each new day. Tick the ones to use; a weapon or armour that is not equipped is put on
@@ -6828,15 +6826,14 @@ settings:
     notifyWearOffHint: When a party member's bless on this character wears off, telepath them
       @bless-expired so their client recasts it right away instead of waiting for its timer. Both
       players must run mudengine.
-    cureBlindnessLabel: Cure Blindness Spell
-    cureDiseaseLabel: Cure Disease Spell
-    cureFreedomLabel: Freedom Spell
+    cureBlindnessLabel: Cure Blindness
+    cureDiseaseLabel: Cure Disease
+    cureFreedomLabel: Freedom
     cureLegend: Cures
     cureNote: Cast as soon as the game says you are blinded, poisoned, diseased or held in place,
       and again after thirty seconds if it is still there. A blank field does nothing. A field is
       grayed out when your spellbook has nothing that cures it.
-    curePoisonLabel: Cure Poison Spell
-    cureHint: The spell to cast when this lands on you. Blank does nothing.
+    curePoisonLabel: Cure Poison
     cureClosedHint: Your spellbook has no spell that cures this, so there is nothing to cast.
     bookUnreadNote: This character's spellbook has not been read yet. The client reads it
       automatically next time the character logs in; until then these fields cannot suggest
@@ -6846,17 +6843,17 @@ settings:
     removeBlessingTitle: Remove
     areaCastHint: Cast with no target (c <spell>) when the fight is crowded enough. Not cast while a
       monster the world data calls good is in the room, because an area spell hits everything there.
-    areaCastLabel: Area Effect (AE) / Room Spell
+    areaCastLabel: AE Spell
     areaMinManaHint: The area spell costs the most, so its minimum is the higher of this and the
       normal mana minimum. 0 uses the normal minimum alone.
-    areaMinManaLabel: AE Spell Min Mana %
+    areaMinManaLabel: AE Not Below %
     areaMinMobsHint: 'The number of targets at which the area spell is chosen: monsters in this
       fight or about to join it, never a shopkeeper.'
-    areaMinMobsLabel: AE Min Targets
+    areaMinMobsLabel: AE Min Monsters
     castHint: Sent as c <spell> <target> on the mid-round tick. Use the whole name; the game matches
       on the start of it.
     castLabel: Attack Spell
-    autoChoose: Auto Choose Best Spell
+    autoChoose: Auto-Choose Attack Spell
     killConfidenceLabel: Sure Kill Chance %
     killConfidenceHint: How sure one cast must be of finishing the monster before the cheapest spell
       that would is cast instead of the hardest hitter.
@@ -6875,7 +6872,7 @@ settings:
       one the monster resists, the cheapest one that would kill it, otherwise the strongest. Cures
       are picked where their fields are blank. The spells below are cast when this is off, and when
       it is on but the spellbook cannot answer.'
-    autoChooseHeal: Auto Choose Best Heal
+    autoChooseHeal: Auto-Choose Heal
     autoChooseHealHint: 'Picks each heal from your spellbook and the world data against the health
       actually missing, and casts a party heal like healing rain when it does more than one heal on
       the worst hurt. The healing spells below are cast when this is off, or when it cannot choose.'
@@ -6887,7 +6884,7 @@ settings:
     attackCastsLabel: Casts Per Target
     attackMinManaHint: Cast the attack spell only at or above this share of your mana. Below it the
       fallback spell takes over. 0 is no floor.
-    attackMinManaLabel: Not Below Mana %
+    attackMinManaLabel: Attack Not Below %
     fallbackCastsHint: Casts of the fallback spell per target, then the third spell takes over, or
       your regular attacks. 0 is no limit.
     fallbackCastsLabel: Fallback Casts
@@ -6905,11 +6902,11 @@ settings:
     areaCastsHint: Casts of the area spell per fight. 0 is no limit.
     areaCastsLabel: AE Casts Per Fight
     drainLegend: Drain When Hurt
-    drainNote: A drain spell hurts the monster and heals you by what it takes. Below the threshold
-      the drains are cast instead of your attack spells, under the same limits, until your health
-      is back up. Only spells the world database marks as drains are offered.
-    drainHint: Cast instead of the attack spell while you are hurt. Blank keeps the attack spell,
-      or picks from your spell list when Auto Choose is on.
+    drainNote: Below Drain If Below HP %, the drains are cast instead of your attack spells, under
+      the same limits, until health is back to Drain Up To HP %.
+    drainHint: Cast instead of the attack spell while you are hurt, from the spells the world
+      database marks as drains; blank keeps the attack spell, or picks one when Auto-Choose Attack
+      Spell is on.
     drainLabel: Drain Spell
     areaDrainHint: Cast at the room while you are hurt and the room is crowded enough for the area
       spell. Blank casts none.
@@ -6921,14 +6918,16 @@ settings:
     drainToLabel: Drain Up To HP %
     healBelowInCombatHint: A separate threshold while fighting. 0 uses the one next to it for both;
       set it lower so a scratch does not cost a round.
-    healBelowInCombatLabel: Heal In Combat Below %
+    healBelowInCombatLabel: Combat Heal Below %
+    healBelowHint: Heal the character, or a member when Auto-Heal Party Members is on, below this
+      share of health. 0 never heals.
     healBelowLabel: Heal If Below HP %
     healHint: Cast on this character with no target. Only spells you can cast on yourself are shown.
     healLabel: Self Healing Spell
     healLegend: Healing
     healMinManaHint: No heal goes out, on you or a member, below this share of your mana. 0 always
       heals.
-    healMinManaLabel: Not Below Mana %
+    healMinManaLabel: Heals Not Below Mana %
     healNoSelfCast: This spell cannot be cast on yourself.
     healNoPartyCast: This spell cannot be cast on another character.
     healParty: Auto-Heal Party Members
@@ -6944,8 +6943,8 @@ settings:
     legend: Attack Spells
     minManaHint: Below this, your regular attacks take over. Heals have their own setting. 0 always
       casts.
-    minManaLabel: Not Below Mana %
-    note: Buffs, heals and anything conditional are set in automation.rules in the options file.
+    minManaLabel: Melee Below Mana %
+    note: Anything conditional is set in automation.rules in the options file.
     rulesPointerNote: One spell, cast by a number, on the mid-round tick, which is the one thing a
       rule cannot do. Everything else a caster needs is in automation.rules.
   asks:
@@ -8122,11 +8121,11 @@ automation:
     reason: 'bless: {name}'
     notifyReason: 'telling {caster} their {spell} wore off'
     leftToSheet: 'Not casting {spell} again yet: it is still on the buff list past the time it lasts and no wear-off message came, so st is asked and the stats will show whether it is up.'
-    # Auto Choose Blessings (todo 10): what is kept up for the fight being
+    # Auto-Choose Bless Spells (todo 10): what is kept up for the fight being
     # hunted, and why; a refusal names what is cast instead.
-    chose: 'Auto Choose Blessings, for the fight at {room}: {picks}.'
-    choseNone: 'Auto Choose Blessings, for the fight at {room}: no bless spell or item pays for its
-      mana there, so none is kept up.'
+    chose: 'Auto-Choose Bless Spells, for the fight at {room}: {picks}.'
+    choseNone: 'Auto-Choose Bless Spells, for the fight at {room}: no bless spell or item pays for
+      its mana there, so none is kept up.'
     pickExp: '{spell}, about {gain} more exp an hour for {upkeep} mana an hour ({lasts})'
     pickSurvival: '{spell}, {gain} more fights in 100 survived for {upkeep} mana an hour ({lasts})'
     pickHealth: '{spell}, a fight costs {gain}% of maximum health less for {upkeep} mana an hour
@@ -8137,11 +8136,11 @@ automation:
     passed: 'Not cast: {passed}.'
     passedOne: '{spell} ({why})'
     refusal: '{why}. Keeping {kept}'
-    refused: 'Auto Choose Blessings, for the fight at {room}: {refused}.'
-    refusedNoFight: 'Auto Choose Blessings: {refused}.'
+    refused: 'Auto-Choose Bless Spells, for the fight at {room}: {refused}.'
+    refusedNoFight: 'Auto-Choose Bless Spells: {refused}.'
     keptLast: the last choice
     keptList: the bless spells listed in settings
-    because: Auto Choose Blessings is on
+    because: Auto-Choose Bless Spells is on
     whyNoFight: nothing is being hunted and no lair is here
     whyUnrun: the fight cannot be worked out for this character yet
     whyPending: the fight is still being worked out
@@ -8189,17 +8188,17 @@ automation:
       {gain} damage over the rounds it lasts."
     debuffFirstAt: 'Casting {spell} at {target} before {room}: lowering its magic resistance adds
       about {gain} damage over the rounds it lasts.'
-    noBookYet: Auto Choose Best Spell has no spellbook to choose from yet; asking the game for it.
-    emptyBook: 'Auto Choose Best Spell: the spellbook is empty; this character has no spells yet.'
-    noAttackSpells: 'Auto Choose Best Spell: nothing in the spellbook attacks a single target.'
-    kai: 'Auto Choose Best Spell: kai is not spent on attack powers; your regular attacks carry the
-      fight.'
-    allResisted: 'Auto Choose Best Spell: this target resists every attack spell in the book; your
+    noBookYet: Auto-Choose Attack Spell has no spellbook to choose from yet; asking the game for it.
+    emptyBook: 'Auto-Choose Attack Spell: the spellbook is empty; this character has no spells yet.'
+    noAttackSpells: 'Auto-Choose Attack Spell: nothing in the spellbook attacks a single target.'
+    kai: 'Auto-Choose Attack Spell: kai is not spent on attack powers; your regular attacks carry
+      the fight.'
+    allResisted: 'Auto-Choose Attack Spell: this target resists every attack spell in the book; your
       regular attacks carry the fight.'
     # The world database (`spellReaches`: living-only against non-living, undead-only against
     # the living, animals-only against anything but an animal, or spell immunity) or the server's
     # own answer, this fight or kept for the realm, says no spell in the book can touch it.
-    noEffect: 'Auto Choose Best Spell: none of your attack spells has any effect on this monster;
+    noEffect: 'Auto-Choose Attack Spell: none of your attack spells has any effect on this monster;
       your regular attacks carry the fight.'
     heldForMelee: 'No spell at {target}: about {left} hit points are left, and a round of {verb} is
       expected to do {round}.'

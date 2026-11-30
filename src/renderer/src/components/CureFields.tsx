@@ -46,8 +46,9 @@ function serving(spells: readonly SpellOption[], cure: Cure): SpellOption[] {
 }
 
 /**
- * The cures as one row of label-over-field pairs, drawn by both settings
- * forms.
+ * The cures as one row of the settings grid, a track each, drawn by both
+ * settings forms. A field open to casting has no hint: the fieldset's note
+ * already says when each is cast and that blank does nothing.
  *
  * **Each field offers only the spells the realm says end its own condition**
  * (todo 00). The first three drew the whole book before, so *Cure Poison* listed
@@ -70,13 +71,13 @@ export default function CureFields({
   namePrefix
 }: CureFieldsProps): React.JSX.Element {
   return (
-    <div className="settings-cures">
+    <div className="settings-inline">
       {CURES.map((cure) => {
         const closed = gates !== null && !gates[cure];
         return (
           <SpellField
             disabled={closed}
-            hint={closed ? t('settings.spells.cureClosedHint') : t('settings.spells.cureHint')}
+            {...(closed ? { hint: t('settings.spells.cureClosedHint') } : {})}
             key={cure}
             label={labelOf(cure)}
             name={`${namePrefix}-cure-${cure}`}
