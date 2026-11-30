@@ -1,10 +1,10 @@
 /**
  * The party settings, one set of fields for the character form and the
- * options page (todo 831): following (assist, defend, rest with the leader,
- * the leader's `@party`), leading (MegaMUD's *Wait For Party Members*, its
- * time limit and `@wait`, the portal relay and its rejoin wait, todo 839), the
- * party listing's pace and how much lost health brings it sooner, and
- * healing. Each figure
+ * options page (todo 831), in fieldsets by when each applies: following
+ * (assist, rest with the leader, the leader's `@party`, doors), leading
+ * (`@panic!`, the portal relay, MegaMUD's *Wait if members are below* and its
+ * time limit, todo 839), fighting (defend, attack last, rank), par and its
+ * pace, after a split (rejoin, walk back, re-form), and healing. Each figure
  * is held as typed (`PartyForm`); the page turns a change back into its draft.
  */
 import { CheckField, NumberField, SelectField } from './FormField';
@@ -79,7 +79,7 @@ export default function PartyFields({
   return (
     <>
       <fieldset className="settings-menus" data-fieldset="party-follow">
-        <legend>{t('settings.party.legend')}</legend>
+        <legend>{t('settings.party.followLegend')}</legend>
         <p className="settings-warn">{t('settings.party.warning')}</p>
         {check({
           key: 'assistLeader',
@@ -87,20 +87,6 @@ export default function PartyFields({
           hint: t('settings.party.assistHint'),
           name: 'assist',
           setting: 'automation.party.assistLeader'
-        })}
-        {check({
-          key: 'defendParty',
-          label: t('settings.party.defendLabel'),
-          hint: t('settings.party.defendHint'),
-          name: 'defend',
-          setting: 'automation.party.defendParty'
-        })}
-        {check({
-          key: 'attackLast',
-          label: t('settings.party.attackLastLabel'),
-          hint: t('settings.party.attackLastHint'),
-          name: 'attack-last',
-          setting: 'automation.party.attackLast'
         })}
         {check({
           key: 'restWithLeader',
@@ -117,11 +103,42 @@ export default function PartyFields({
           setting: 'automation.party.ignoreParty'
         })}
         {check({
+          key: 'helpWithDoors',
+          label: t('settings.party.helpWithDoorsLabel'),
+          hint: t('settings.party.helpWithDoorsHint'),
+          name: 'help-with-doors',
+          setting: 'automation.party.helpWithDoors'
+        })}
+      </fieldset>
+      <fieldset className="settings-menus" data-fieldset="party-lead">
+        <legend>{t('settings.party.leadLegend')}</legend>
+        {check({
           key: 'sayPanic',
           label: t('settings.party.sayPanicLabel'),
           hint: t('settings.party.sayPanicHint'),
           name: 'say-panic',
           setting: 'automation.party.sayPanic'
+        })}
+        {check({
+          key: 'relayPortals',
+          label: t('settings.party.relayPortalsLabel'),
+          hint: t('settings.party.relayPortalsHint'),
+          name: 'relay-portals',
+          setting: 'automation.party.relayPortals'
+        })}
+        {check({
+          key: 'manageParty',
+          label: t('settings.party.managePartyLabel'),
+          hint: t('settings.party.managePartyHint'),
+          name: 'manage-party',
+          setting: 'automation.party.manageParty'
+        })}
+        {check({
+          key: 'ignoreWait',
+          label: t('settings.party.ignoreWaitLabel'),
+          hint: t('settings.party.ignoreWaitHint'),
+          name: 'ignore-wait',
+          setting: 'automation.party.ignoreWait'
         })}
         <div className="settings-inline">
           <NumberField
@@ -139,14 +156,56 @@ export default function PartyFields({
             name={`${namePrefix}party-wait-minutes`}
             setting="automation.party.waitMinutes"
             onChange={(value) => set('waitMinutes', value)}
+            unit="minutes"
             value={party.waitMinutes}
           />
+        </div>
+      </fieldset>
+      <fieldset className="settings-menus" data-fieldset="party-fight">
+        <legend>{t('settings.party.fightLegend')}</legend>
+        <div className="settings-inline">
+          {check({
+            key: 'attackLast',
+            label: t('settings.party.attackLastLabel'),
+            hint: t('settings.party.attackLastHint'),
+            name: 'attack-last',
+            setting: 'automation.party.attackLast'
+          })}
+          <SelectField
+            hint={t('settings.party.preferredRankHint')}
+            label={t('settings.party.preferredRankLabel')}
+            name={`${namePrefix}party-preferred-rank`}
+            setting="automation.party.preferredRank"
+            onChange={(value) => set('preferredRank', value as PartyRank)}
+            options={PARTY_RANKS.map((rank) => ({ value: rank, label: rank }))}
+            value={party.preferredRank}
+          />
+          {check({
+            key: 'defendParty',
+            label: t('settings.party.defendLabel'),
+            hint: t('settings.party.defendHint'),
+            name: 'defend',
+            setting: 'automation.party.defendParty'
+          })}
+        </div>
+      </fieldset>
+      <fieldset className="settings-menus" data-fieldset="party-par">
+        <legend>{t('settings.party.parLegend')}</legend>
+        <div className="settings-inline">
+          {check({
+            key: 'parAfterRound',
+            label: t('settings.party.parAfterRoundLabel'),
+            hint: t('settings.party.parAfterRoundHint'),
+            name: 'par-after-round',
+            setting: 'automation.party.parAfterRound'
+          })}
           <NumberField
             hint={t('settings.party.parSecondsHint')}
             label={t('settings.party.parSecondsLabel')}
             name={`${namePrefix}party-par-seconds`}
             setting="automation.party.parSeconds"
             onChange={(value) => set('parSeconds', value)}
+            unit="seconds"
             value={party.parSeconds}
           />
           <NumberField
@@ -166,50 +225,9 @@ export default function PartyFields({
             value={party.parAtLoss}
           />
         </div>
-        {check({
-          key: 'manageParty',
-          label: t('settings.party.managePartyLabel'),
-          hint: t('settings.party.managePartyHint'),
-          name: 'manage-party',
-          setting: 'automation.party.manageParty'
-        })}
-        {check({
-          key: 'ignoreWait',
-          label: t('settings.party.ignoreWaitLabel'),
-          hint: t('settings.party.ignoreWaitHint'),
-          name: 'ignore-wait',
-          setting: 'automation.party.ignoreWait'
-        })}
-        {check({
-          key: 'parAfterRound',
-          label: t('settings.party.parAfterRoundLabel'),
-          hint: t('settings.party.parAfterRoundHint'),
-          name: 'par-after-round',
-          setting: 'automation.party.parAfterRound'
-        })}
-        {check({
-          key: 'relayPortals',
-          label: t('settings.party.relayPortalsLabel'),
-          hint: t('settings.party.relayPortalsHint'),
-          name: 'relay-portals',
-          setting: 'automation.party.relayPortals'
-        })}
-        {check({
-          key: 'helpWithDoors',
-          label: t('settings.party.helpWithDoorsLabel'),
-          hint: t('settings.party.helpWithDoorsHint'),
-          name: 'help-with-doors',
-          setting: 'automation.party.helpWithDoors'
-        })}
-        <SelectField
-          hint={t('settings.party.preferredRankHint')}
-          label={t('settings.party.preferredRankLabel')}
-          name={`${namePrefix}party-preferred-rank`}
-          setting="automation.party.preferredRank"
-          onChange={(value) => set('preferredRank', value as PartyRank)}
-          options={PARTY_RANKS.map((rank) => ({ value: rank, label: rank }))}
-          value={party.preferredRank}
-        />
+      </fieldset>
+      <fieldset className="settings-menus" data-fieldset="party-split">
+        <legend>{t('settings.party.splitLegend')}</legend>
         <div className="settings-inline">
           <NumberField
             hint={t('settings.party.regroupMinutesHint')}
@@ -217,6 +235,7 @@ export default function PartyFields({
             name={`${namePrefix}party-regroup-minutes`}
             setting="automation.party.regroupMinutes"
             onChange={(value) => set('regroupMinutes', value)}
+            unit="minutes"
             value={party.regroupMinutes}
           />
           <NumberField
@@ -225,6 +244,7 @@ export default function PartyFields({
             name={`${namePrefix}party-comeback-rooms`}
             setting="automation.party.comebackRooms"
             onChange={(value) => set('comebackRooms', value)}
+            unit="rooms"
             value={party.comebackRooms}
           />
           <NumberField
@@ -233,6 +253,7 @@ export default function PartyFields({
             name={`${namePrefix}party-reinvite-minutes`}
             setting="automation.party.reinviteMinutes"
             onChange={(value) => set('reinviteMinutes', value)}
+            unit="minutes"
             value={party.reinviteMinutes}
           />
         </div>
@@ -241,6 +262,13 @@ export default function PartyFields({
         <legend>{t('settings.party.healLegend')}</legend>
         <p className="settings-note">{t('settings.party.healNote')}</p>
         <div className="settings-inline">
+          {check({
+            key: 'askHealth',
+            label: t('settings.party.askHealthLabel'),
+            hint: t('settings.party.askHealthHint'),
+            name: 'ask-health',
+            setting: 'automation.party.askHealth'
+          })}
           <NumberField
             hint={t('settings.party.askHealHint')}
             label={t('settings.party.askHealLabel')}
@@ -251,13 +279,6 @@ export default function PartyFields({
             value={party.askForHealBelow}
           />
         </div>
-        {check({
-          key: 'askHealth',
-          label: t('settings.party.askHealthLabel'),
-          hint: t('settings.party.askHealthHint'),
-          name: 'ask-health',
-          setting: 'automation.party.askHealth'
-        })}
       </fieldset>
     </>
   );

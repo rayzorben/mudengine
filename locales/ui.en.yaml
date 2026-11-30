@@ -518,14 +518,14 @@ notices:
       many: 'Buy a Key on the Way was added, on, to {count} files: {fileList}'
       one: 'Buy a Key on the Way was added, on, to {fileList}'
     comebackRooms:
-      many: 'Walk Back For a Member ({rooms} rooms) was added to {count} files: {fileList}'
-      one: 'Walk Back For a Member ({rooms} rooms) was added to {fileList}'
+      many: 'Walk Back Up To ({rooms} rooms) was added to {count} files: {fileList}'
+      one: 'Walk Back Up To ({rooms} rooms) was added to {fileList}'
     reinviteMinutes:
-      many: 'Re-form the Party After a Disconnect ({minutes} min) was added to {count} files: {fileList}'
-      one: 'Re-form the Party After a Disconnect ({minutes} min) was added to {fileList}'
+      many: 'Re-form After Hangup ({minutes} min) was added to {count} files: {fileList}'
+      one: 'Re-form After Hangup ({minutes} min) was added to {fileList}'
     reinviteADay:
-      many: 'Re-form the Party After a Disconnect went from {from} to {minutes} min, so the loop waits for a member who hung up, in {count} files: {fileList}'
-      one: 'Re-form the Party After a Disconnect went from {from} to {minutes} min, so the loop waits for a member who hung up, in {fileList}'
+      many: 'Re-form After Hangup went from {from} to {minutes} min, so the loop waits for a member who hung up, in {count} files: {fileList}'
+      one: 'Re-form After Hangup went from {from} to {minutes} min, so the loop waits for a member who hung up, in {fileList}'
     regroupUntilBack:
       many: "Rejoin Wait went from {from} min to 0, so after a room's command splits the party the walk waits until everyone is back, in {count} files: {fileList}"
       one: "Rejoin Wait went from {from} min to 0, so after a room's command splits the party the walk waits until everyone is back, in {fileList}"
@@ -927,13 +927,12 @@ notices:
       many: '{count} character files moved into their own folders, so each can hold its own loops.'
       one: 1 character file moved into its own folder, so it can hold its own loops.
     partyPacing:
-      many: 'The party settings (Wait For Party Members, the @party relay and the rest) were added
+      many: 'The party settings (Wait If Members Below %, the @party relay and the rest) were added
         to {count} files: {fileList}'
-      one: 'The party settings (Wait For Party Members, the @party relay and the rest) were added
+      one: 'The party settings (Wait If Members Below %, the @party relay and the rest) were added
         to {fileList}'
     healChoice:
-      many:
-        'Auto-Choose Heal was added to {count} files, turned on where Auto-Choose Attack Spell
+      many: 'Auto-Choose Heal was added to {count} files, turned on where Auto-Choose Attack Spell
         is on: {fileList}'
       one: 'Auto-Choose Heal was added to {fileList}, turned on where Auto-Choose Attack Spell is
         on.'
@@ -5977,7 +5976,8 @@ settings:
     fleeGotoLabel: Auto-Teleport
     fleeGotoHint: Sends the teleport command mid-fight below this, once running has had its chance.
     fleeGotoResumeLabel: Resume Loop After Teleport
-    fleeGotoResumeHint: After a teleport lands, the loop waits for mana as well as health before walking
+    fleeGotoResumeHint:
+      After a teleport lands, the loop waits for mana as well as health before walking
       on, using the rest settings. Off, it waits for health alone.
     fleeGotoCommandLabel: Teleport Command
     fleeGotoCommandHint: Sent exactly as written. Blank uses the realm's own.
@@ -6015,7 +6015,8 @@ settings:
     restToManaLabel: Rest To Mana %
     outnumberedHint: Runs when more monsters than this are attacking you; 0 is off.
     outnumberedLabel: More Attackers Than
-    pvpActionHint: Run starts as soon as the attack is seen, but only while a route or loop is moving
+    pvpActionHint:
+      Run starts as soon as the attack is seen, but only while a route or loop is moving
       you; Run, then hang up (MegaMUD's Flee then hangup) also hangs up when the PvP timer runs out.
     pvpActionLabel: PvP Action
     # MegaMUD's PvP Action list reads Do nothing and Flee then hangup; run is
@@ -6034,7 +6035,8 @@ settings:
     # healing potions.
     potionRuleLegend: When to Use an Item
     useWards: Counter Room Spells
-    useWardsHint: Uses a carried item before entering a room whose spell it blocks, and again when it
+    useWardsHint:
+      Uses a carried item before entering a room whose spell it blocks, and again when it
       wears off; each use costs a charge and a round.
     wardRow:
       one: against {hazard}, cast in {rooms} room
@@ -6514,7 +6516,7 @@ settings:
   party:
     askHealHint: Say @heal in the room below this, while in a party. A member running MegaMUD or
       this client answers with a heal. 0 never asks.
-    askHealLabel: Ask for Healing Below %
+    askHealLabel: Request Healing Below %
     askHealthHint: Telepath @health to a member who joins, so their health is known before they
       are hurt.
     askHealthLabel: Request Party Health
@@ -6537,73 +6539,78 @@ settings:
     ignorePartyHint: Leave the leader's @party commands unanswered. @party makes every follower send
       a command at once, and is easy to abuse.
     ignorePartyLabel: Ignore @party If Following
-    ignoreWaitHint: Leading, walk on through a follower's @wait. A member under Wait For Party
-      Members still stops the loop.
+    ignoreWaitHint: Leading, walk on through a follower's @wait. A member under Wait If Members
+      Below % still stops the loop.
     ignoreWaitLabel: Ignore @wait If Leading
     healNote: A member's @heal is answered by Auto-Heal Party Members on the Spells page, when @heal
-      is checked under Party @ commands below.
-    legend: Leading and Following
+      is checked under Party @ Commands below.
+    followLegend: Following
+    leadLegend: Leading
+    fightLegend: Fighting
+    parLegend: Par
+    splitLegend: After a Split
     managePartyHint: Leading, hold the party to your own Rest settings. Stop and rest while a member
       is under your Rest If Below HP %, until they are back to Keep Resting To HP % (and the same
       for mana), and walk on through a @wait that is only about HP or mana. A @wait because a member is held, blind, confused or
       poisoned still stops the loop until their @ok.
-    managePartyLabel: Manage Party Health If Leading
+    managePartyLabel: Hold Party to My Rest
     parAfterRoundHint: Send par after every combat round, in a party.
-    parAfterRoundLabel: Send PAR After Combat Round
+    parAfterRoundLabel: Send Par Every Round
     parSecondsHint:
       How often to send par in a fight, in seconds; twice as long out of one. 0 sends it
       only when the party changes.
-    parSecondsLabel: Par Frequency
+    parSecondsLabel: Par Every
     parEveryRoundsHint: In a fight, send par at most this many rounds apart, and sooner the more
       health the party has lost since the last one. 0 sends none by the round.
     parEveryRoundsLabel: Rounds Between Par
     parAtLossLabel: Par Sooner After Loss %
     parAtLossHint: The share of a member's health lost since the last par that sends the next one
       this round. Half of it sends par half as many rounds sooner.
-    remotesLegend: Party @ commands
-    remotesNote: What anyone who has **joined** this party may ask this character for. An invitation
+    remotesLegend: Party @ Commands
+    remotesNote: What anyone who has joined this party may ask this character for. An invitation
       nobody accepted is not membership, and a Deny on someone by name still overrides this.
     remotesOffWarning:
       Answering @ commands is off for this character, so nothing here is answered yet. The
       switch is on the Remotes page.
-    restHint: Only out of combat, like every rest. Meditates only for a class with mana.
+    restHint: Rest, or meditate for a class with mana, when the leader rests, out of combat.
     restLabel: Rest With Leader
-    sayPanicHint: Leading, say @panic! to the party before teleporting away on low health
-      (Auto-Teleport on the Safety page), so the members' clients know the leader is gone.
+    sayPanicHint: Leading, say @panic! to the party before Auto-Teleport (Health, Auto-Run) takes
+      you away.
     sayPanicLabel: Say @panic When Leading
     waitBelowHint: Leading, stop the loop while a member in the room is under this share of health,
       as a follower's @wait does. 0 waits for nobody's health.
-    waitBelowLabel: Wait For Party Members HP %
+    waitBelowLabel: Wait If Members Below %
     waitMinutesHint: Leading, give up a wait and walk on after this many minutes. 0 waits until
       everyone is ready.
-    waitMinutesLabel: Wait No Longer Than (minutes)
+    waitMinutesLabel: Wait No Longer Than
     relayPortalsHint: Leading, say @party before a room's own command that moves only you (go
       vortex), so the party runs it too. A text exit the party follows through needs none.
     relayPortalsLabel: Relay Portals With @party
     helpWithDoorsHint: Following, when the leader fails to bash a door, pick it if your picklocks
       are enough for it, or else bash it if your strength is.
     helpWithDoorsLabel: Help Leader With Doors
-    preferredRankHint: The rank to stand in after joining a party. Nothing is sent for mid. For front
+    preferredRankHint:
+      The rank to stand in after joining a party. Nothing is sent for mid. For front
       or back, frontrank or backrank is sent once after you join, when the party list shows you in
       another rank.
     preferredRankLabel: Party Rank
     regroupMinutesHint:
-      After going through one, or an exit whose spell lands everyone in one room and
+      After going through a portal, or an exit whose spell lands everyone in one room and
       out of the party, send par, invite back a member who is here but not in it, and hold the walk
       this many minutes for everyone. 0 waits until everyone is back.
-    regroupMinutesLabel: Rejoin Wait (minutes)
+    regroupMinutesLabel: Rejoin Wait
     comebackRoomsHint:
       When a member says @comeback, walk back the way you came to the room they were last seen in,
       and up to this many rooms past it, until they are here. Then invite them and go on. When the
       loop waits for a member who disconnected or was left behind, walk back to the room they were
       last seen in, when it is no more than this many steps away. 0 never walks back.
-    comebackRoomsLabel: Walk Back For a Member (rooms)
+    comebackRoomsLabel: Walk Back Up To
     reinviteMinutesHint:
       After you or a member disconnects, or a member is left behind, form the party again for this
       many minutes. Leading, the loop waits for each member, invites them back once they are in the
       room with you, and goes on when the party list shows them joined. Following, join the leader when they invite you. 0
       never does.
-    reinviteMinutesLabel: Re-form the Party After a Disconnect (minutes)
+    reinviteMinutesLabel: Re-form After Hangup
     warning: It is not yet known whether the game limits commands per connection or per computer.
       These settings make a second automated character useful; turning them on means testing that
       yourself.
@@ -7239,8 +7246,8 @@ session:
     unknownStopName: The world data has no room called {name}.
     pausedForRemote: '{who} asked the party to wait'
     holdAimed: '{spell} was aimed at {who}; waiting to hear from them'
-    pausedForHealth: 'Waiting for {who}, under Wait For Party Members'
-    pausedForRest: 'Waiting for {who} to rest to your own settings, under Manage Party Health If Leading'
+    pausedForHealth: 'Waiting for {who}, under Wait If Members Below %'
+    pausedForRest: 'Waiting for {who} to rest to your own settings, under Hold Party to My Rest'
     pausedForJoin: 'Waiting for {who} to join the party'
     pausedForRejoin: 'Waiting for {who} to rejoin the party'
     tripGoesOn: The party is ready; going on with the trip.
@@ -7273,7 +7280,7 @@ session:
     notNow: 'Not walking back for {who}: {reason}'
     gearFirst: the gear lost at the death is being picked up first, and walking off would leave it
     trailEnded: no confirmed move is left to walk back over
-    off: 'Not walking back for {who}: Walk Back For a Member is 0.'
+    off: 'Not walking back for {who}: Walk Back Up To is 0.'
     started: Walking back for {who}, up to {rooms} rooms.
     startedTo: '{who} asked this character to come to {address}; walking {stepCount} steps.'
     startingTo: '{who} asked this character to come to {address}; walking there once the last move is answered.'
@@ -7286,7 +7293,7 @@ session:
     returningOnce: '{who} was last seen in {address}; walking there to wait for them once the last move is answered.'
     waitingThere: Walked back to the room {who} was last seen in; waiting here for them.
     returnHurts: 'Not walking back to {address}, where {who} was last seen: the room hurts this character.'
-    returnTooFar: 'Not walking back to {address}, where {who} was last seen: it is {steps} steps away, past Walk Back For a Member ({rooms}).'
+    returnTooFar: 'Not walking back to {address}, where {who} was last seen: it is {steps} steps away, past Walk Back Up To ({rooms} rooms).'
   macro:
     dropped:
       one: Dropped the {count} command still waiting from the talk box.
@@ -9003,7 +9010,7 @@ automation:
     autoInviteFollowing: '{who} is here; not inviting them, because this character is following {leader}.'
     autoInviteWaiting: '{who} is here again; not inviting them for another {seconds} s.'
     ignoredWait: 'Walking on through @wait from {from}: Ignore @wait If Leading is on.'
-    managedWait: 'Walking on through @wait from {from}: Manage Party Health If Leading holds them to
+    managedWait: 'Walking on through @wait from {from}: Hold Party to My Rest holds them to
       your own rest settings.'
     parOnWord: 'Sent par: {from} said {word} and their bar may be out of date.'
     parOnWordNotSent: 'Did not send par after {from} said {word}: the command queue did not take it.'

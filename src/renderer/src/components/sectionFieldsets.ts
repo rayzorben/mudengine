@@ -20,7 +20,11 @@ export const HEALTH_FIELDSETS: readonly NavFieldset[] = [
 ];
 
 export const PARTY_FIELDSETS: readonly NavFieldset[] = [
-  { id: 'party-follow', label: t('settings.party.legend') },
+  { id: 'party-follow', label: t('settings.party.followLegend') },
+  { id: 'party-lead', label: t('settings.party.leadLegend') },
+  { id: 'party-fight', label: t('settings.party.fightLegend') },
+  { id: 'party-par', label: t('settings.party.parLegend') },
+  { id: 'party-split', label: t('settings.party.splitLegend') },
   { id: 'party-healing', label: t('settings.party.healLegend') },
   { id: 'party-remotes', label: t('settings.party.remotesLegend') }
 ];
