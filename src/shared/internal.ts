@@ -2722,7 +2722,12 @@ const TUNING_DEFAULTS = {
      * The most a card layout file may be. One with every card placed is about
      * 4 KB; past this it is not a layout the client wrote.
      */
-    maxLayoutBytes: 1_048_576
+    maxLayoutBytes: 1_048_576,
+    /**
+     * The most a MegaMUD character file (.ini) may be for Import From
+     * MegaMUD. MegaMUD 2.1's `sample.ini` is about 10 KB; past this it is not one.
+     */
+    maxIniBytes: 1_048_576
   },
   /**
    * Serving the window over HTTP (`MUDENGINE_WEB=1`; see `main/host/web/`).

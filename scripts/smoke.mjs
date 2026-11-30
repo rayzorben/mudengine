@@ -13680,7 +13680,7 @@ const agree = (rows, pick) => Math.max(...rows.map(pick)) - Math.min(...rows.map
       'back to the characters again'
     );
     const compare = await evaluate(`(() => {
-      const button = document.querySelector('.settings-head .settings-compare');
+      const button = document.querySelector('.settings-head .settings-compare[data-compare="recommended"]');
       const close = document.querySelector('.settings-head > button.quiet');
       const crumbs = document.querySelector('.settings-head h2');
       if (!button || !close || !crumbs) return null;
@@ -13703,6 +13703,20 @@ const agree = (rows, pick) => Math.max(...rows.map(pick)) - Math.min(...rows.map
       'a character’s heading has Compare Recommended Settings, outlined, between the pages and the close glyph',
       JSON.stringify(compare)
     );
+    const megamud = await evaluate(`(() => {
+      const button = document.querySelector('.settings-head .settings-compare[data-compare="megamud"]');
+      const close = document.querySelector('.settings-head > button.quiet');
+      if (!button || !close) return null;
+      return {
+        text: button.innerText.trim(),
+        beforeClose: button.getBoundingClientRect().right <= close.getBoundingClientRect().left
+      };
+    })()`);
+    check(
+      megamud !== null && copyWhole('megamud.import').test(megamud.text) && megamud.beforeClose,
+      'and Import From MegaMUD beside it',
+      JSON.stringify(megamud)
+    );
 
     /*
      * The dialog is drawn like the settings page (the user, 2026-11-30): a
@@ -13710,7 +13724,9 @@ const agree = (rows, pick) => Math.max(...rows.map(pick)) - Math.min(...rows.map
      * the page uses. Those words are read off the form behind it, so this is
      * the one place that shows a field the dialog could not place.
      */
-    await evaluate(`document.querySelector('.settings-head .settings-compare').click(), true`);
+    await evaluate(
+      `document.querySelector('.settings-head .settings-compare[data-compare="recommended"]').click(), true`
+    );
     const drawn = await waitFor(() =>
       evaluate(`(() => {
         const dialog = document.querySelector('.sane-compare-dialog');

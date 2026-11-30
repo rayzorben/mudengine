@@ -11,7 +11,7 @@
 import { t } from '../app/i18n';
 import type { CharacterState } from '../../shared/character';
 import type { AutomationConfig } from '../../shared/config';
-import type { LayerWrite } from '../../shared/extensions';
+import { namedWrites as named, type LayerWrite } from '../../shared/extensions';
 import type { SessionId } from '../../shared/ipc';
 import {
   chosenWrites,
@@ -41,9 +41,6 @@ export interface SaneDefaultsParts {
 /** Who the sheet says the character is; null until race, class and level are all read. */
 const subjectOf = (state: CharacterState): KnownSubject | null =>
   knownSubject({ race: state.race, className: state.className, level: state.progress.level });
-
-const named = (writes: readonly LayerWrite[]): string =>
-  writes.map(([path, value]) => `${path.join('.')}=${JSON.stringify(value)}`).join(' ');
 
 /** Why nothing can be written, in words. */
 function whyNot(why: Exclude<SaneOffer, { known: true }>['why']): string {

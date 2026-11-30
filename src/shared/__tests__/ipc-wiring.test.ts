@@ -25,6 +25,7 @@ const main = [
   'src/main/client.ts',
   'src/main/app/transfer.ts',
   'src/main/app/layoutFiles.ts',
+  'src/main/app/megamud.ts',
   'src/main/app/sellHandlers.ts',
   'src/main/app/findHandlers.ts',
   'src/main/app/huntHandlers.ts',
@@ -52,6 +53,7 @@ const ANSWERED_IN_THE_WINDOW = [
   'chooseRealm',
   'chooseCharacterFile',
   'chooseCardLayoutFile',
+  'chooseMegamudFile',
   'raiseWindow'
 ] as const;
 

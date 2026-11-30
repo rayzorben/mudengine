@@ -1,43 +1,39 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 
+import { compareSettings } from '../lib/comparedSettings';
 import { keepFocus } from '../lib/focus';
 import { t } from '../lib/i18n';
 import {
   changesOn,
   pagesOf,
   seenFields,
+  settingOf,
   valueWords,
   type PlacedChange,
   type SeenField
 } from '../lib/sanePlaces';
-import type { SaneOffer } from '@shared/saneDefaults';
+import type { SaneChange } from '@shared/saneDefaults';
 import { sameJson } from '@shared/values';
 
-export interface SaneDefaultsDialogProps {
-  /** What the sane defaults would change for the character, or why there is nothing to show. */
-  offer: SaneOffer;
+/** The words that say where the offered values come from. */
+export interface CompareWords {
+  title: string;
+  /** Said when nothing would change. */
+  nothing: string;
+  /** Under a field left as it is: the value offered, `recommended 50%`. */
+  offeredIs(value: string): string;
+}
+
+export interface SettingsCompareDialogProps {
+  words: CompareWords;
+  /** What would change for the character, or why there is nothing to show. */
+  offer: { changes: SaneChange[] } | { why: string };
   /** Why the last write was refused, if it was. */
   error: string | null;
   /** Writes the settings at these paths into the character's file. */
   onAdopt(paths: string[]): void;
   onClose(): void;
-}
-
-/** Why there is nothing to show, in words. */
-function whyNot(why: Exclude<SaneOffer, { known: true }>['why']): string {
-  switch (why) {
-    case 'tree':
-      return t('saneDefaults.noTree');
-    case 'file':
-      return t('saneDefaults.noFile');
-    case 'sheet':
-      return t('saneDefaults.noSheet');
-    default: {
-      const never: never = why;
-      return never;
-    }
-  }
 }
 
 /** A value as the page would show it, with the three that read as nothing named. */
@@ -105,10 +101,12 @@ function Tick({
 function SaneField({
   change,
   kept,
+  offeredIs,
   onSet
 }: {
   change: PlacedChange;
   kept: boolean;
+  offeredIs: CompareWords['offeredIs'];
   onSet(paths: string[], keep: boolean): void;
 }): React.JSX.Element {
   const shown = kept ? change.proposed : change.now;
@@ -136,9 +134,7 @@ function SaneField({
         )}
         {wordsFor(change, shown)}
         <em className="hint">
-          {kept
-            ? t('saneDefaults.nowIs', { value: other })
-            : t('saneDefaults.recommendedIs', { value: other })}
+          {kept ? t('saneDefaults.nowIs', { value: other }) : offeredIs(other)}
         </em>
       </output>
     </label>
@@ -146,20 +142,27 @@ function SaneField({
 }
 
 /**
- * Compare Recommended Settings, drawn like the settings page it changes (the
- * user, 2026-11-30): a rail of the page's sections, each with how many
- * settings would change, and the chosen section's fieldsets with each field
- * at its recommended value and the value now under it. A tick on a field, a
- * fieldset or a section keeps or leaves what is under it. Nothing is written
- * until the button is pressed; Escape and Cancel write nothing.
+ * Compare Recommended Settings and Import From MegaMUD, drawn like the
+ * settings page they change (the user, 2026-11-30): a rail of the page's
+ * sections, each with how many settings would change, and the chosen
+ * section's fieldsets with each field at its offered value and the value now
+ * under it. A tick on a field, a fieldset or a section keeps or leaves what is
+ * under it. Nothing is written until the button is pressed; Escape and Cancel
+ * write nothing.
  */
-export default function SaneDefaultsDialog({
+export default function SettingsCompareDialog({
+  words,
   offer,
   error,
   onAdopt,
   onClose
-}: SaneDefaultsDialogProps): React.JSX.Element {
-  const changes = offer.known ? offer.changes : [];
+}: SettingsCompareDialogProps): React.JSX.Element {
+  const changes = useMemo(() => ('changes' in offer ? offer.changes : []), [offer]);
+  // While it is open, the form behind it is drawn whole for it to read.
+  useEffect(() => {
+    compareSettings(changes.length > 0 ? changes.map((change) => settingOf(change.path)) : null);
+    return () => compareSettings(null);
+  }, [changes]);
   const fields = useSeenFields();
   const pages = useMemo(
     () => pagesOf(fields, changes, t('saneDefaults.otherPage')),
@@ -203,19 +206,11 @@ export default function SaneDefaultsDialog({
         }}
         role="dialog"
       >
-        <h2 id="sane-defaults-title">
-          {offer.known
-            ? t('saneDefaults.title', {
-                level: offer.level,
-                race: offer.race,
-                className: offer.className
-              })
-            : t('saneDefaults.titleUnknown')}
-        </h2>
-        {!offer.known ? (
-          <p className="settings-warn">{whyNot(offer.why)}</p>
+        <h2 id="sane-defaults-title">{words.title}</h2>
+        {'why' in offer ? (
+          <p className="settings-warn">{offer.why}</p>
         ) : page === undefined ? (
-          <p className="settings-note">{t('saneDefaults.nothing')}</p>
+          <p className="settings-note">{words.nothing}</p>
         ) : (
           <div className="settings-body sane-compare">
             <ul className="settings-nav-sections">
@@ -251,6 +246,7 @@ export default function SaneDefaultsDialog({
                           change={change}
                           kept={!left.has(change.path)}
                           key={change.path}
+                          offeredIs={words.offeredIs}
                           onSet={set}
                         />
                       ))}

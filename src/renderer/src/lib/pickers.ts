@@ -13,9 +13,10 @@
  */
 /**
  * What is being chosen, so the dialog names it: the world database for a
- * realm, a card layout for the Layouts menu's Load, a character for Import.
+ * realm, a card layout for the Layouts menu's Load, a character for Import,
+ * a MegaMUD character file for Import From MegaMUD.
  */
-export type PickKind = 'realm' | 'layout' | 'character';
+export type PickKind = 'realm' | 'layout' | 'character' | 'megamud';
 
 export type HomePicker = (kind: PickKind) => Promise<string | null>;
 

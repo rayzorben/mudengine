@@ -40,6 +40,11 @@ export function fileSlug(
   }
 }
 
+/** A path's last part, whichever separator the machine it names uses. */
+export function baseName(file: string): string {
+  return file.split(/[\\/]/).pop() ?? file;
+}
+
 /**
  * Whether a file in a `loops/` directory is a loop: YAML, and not hidden.
  * A dot-file is an editor's backup or a temporary, never a loop.

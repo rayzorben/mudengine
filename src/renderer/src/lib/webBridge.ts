@@ -224,6 +224,10 @@ export function createWebBridge(onRenewed: () => void, signal: AbortSignal): Ipc
     setThreshold: (session, which, value) => invoke(Invoke.setThreshold, session, which, value),
     saneDefaults: (session) => invoke(Invoke.saneDefaults, session),
     adoptSaneDefaults: (session, paths) => invoke(Invoke.adoptSaneDefaults, session, paths),
+    chooseMegamudFile: () => pickOnTheClient('megamud'),
+    megamudSettings: (character, file) => invoke(Invoke.megamudSettings, character, file),
+    adoptMegamudSettings: (character, file, paths) =>
+      invoke(Invoke.adoptMegamudSettings, character, file, paths),
     setSupplies: (session, items) => invoke(Invoke.setSupplies, session, items),
     setAutoDrop: (session, item, on) => invoke(Invoke.setAutoDrop, session, item, on),
     addLoop: (scope, owner, loop) => invoke(Invoke.addLoop, scope, owner, loop),

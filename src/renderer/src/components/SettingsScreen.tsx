@@ -7,11 +7,12 @@ import { isShared, navFor } from './characterNav';
 import ServerForm from './ServerForm';
 import FormActions from './FormActions';
 import EditorActions from './EditorActions';
-import SaneDefaultsCompare from './SaneDefaultsCompare';
+import CharacterCompares from './CharacterCompares';
 import GlobalSettings from './GlobalSettings';
 import SettingsPaths from './SettingsPaths';
 
 import { keepFocus } from '../lib/focus';
+import { adoptMegamud } from '../lib/megamud';
 import { t } from '../lib/i18n';
 import {
   begin,
@@ -246,14 +247,6 @@ export default function SettingsScreen({
    */
   const [section, setSection] = useState<CharacterSection>('profile');
   /**
-   * Whether the shelf of shipped loops is open, and what is on it.
-   *
-   * The catalogue is read once per visit to this screen and kept: it is four
-   * hundred loops out of a file inside the application, so it cannot change
-   * while the screen is open, and re-asking on every keystroke in the search
-   * field would be a query per character typed.
-   */
-  /**
    * Which character a new one is being started from, if any.
    *
    * Held rather than left as a write-once select, so the control keeps saying
@@ -261,6 +254,10 @@ export default function SettingsScreen({
    * used would read as one that had not worked.
    */
   const [copyFrom, setCopyFrom] = useState('');
+  /*
+   * Whether the shelf of shipped loops is open, and what is on it: read once a
+   * visit, since four hundred loops inside the application cannot change while open.
+   */
   const [picking, setPicking] = useState(false);
   const [catalogue, setCatalogue] = useState<Loop[] | null>(null);
   const [serverPick, setServerPick] = useState<string | null>(null);
@@ -765,7 +762,10 @@ export default function SettingsScreen({
     if (error !== null) return setProblem(error);
     // The file name as written, folded to lower case: "Rayzor" is `rayzor`.
     const id = asProfileId(typed) ?? typed;
+    // Before the reload, so the form opens on the MegaMUD file's settings.
+    const refused = await adoptMegamud(id, selected === NEW_CHARACTER ? form.megamud : null);
     const next = await refresh();
+    setProblem(refused);
     setSaved(t('settings.characters.saved', { characterName: form.name || id }));
     // A character just created is the one you want open.
     setSelected(id);
@@ -980,7 +980,7 @@ export default function SettingsScreen({
               {t('settings.crumbs.characters')}
             </button>
           </h2>
-          {tab === 'characters' && editingCharacter && <SaneDefaultsCompare session={selected} />}
+          {tab === 'characters' && editingCharacter && <CharacterCompares session={selected} />}
           {/*
             Absent rather than disabled while there is no character: a greyed
             close says *later*, and the way out here is the form beside it.

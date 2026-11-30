@@ -106,6 +106,10 @@ const api: WireApi = {
   saneDefaults: (session) => ipcRenderer.invoke(Invoke.saneDefaults, session),
   adoptSaneDefaults: (session, paths) =>
     ipcRenderer.invoke(Invoke.adoptSaneDefaults, session, paths),
+  chooseMegamudFile: () => ipcRenderer.invoke(Invoke.chooseMegamudFile),
+  megamudSettings: (character, file) => ipcRenderer.invoke(Invoke.megamudSettings, character, file),
+  adoptMegamudSettings: (character, file, paths) =>
+    ipcRenderer.invoke(Invoke.adoptMegamudSettings, character, file, paths),
   setSupplies: (session, items) => ipcRenderer.invoke(Invoke.setSupplies, session, items),
   setAutoDrop: (session, item, on) => ipcRenderer.invoke(Invoke.setAutoDrop, session, item, on),
   addLoop: (scope, owner, loop) => ipcRenderer.invoke(Invoke.addLoop, scope, owner, loop),

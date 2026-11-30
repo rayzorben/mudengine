@@ -137,6 +137,7 @@ import type { FoundRoom } from './destinations';
 import type { RealmWorld } from './realm';
 import type { ExtensionInfo } from './extensions';
 import type { SaneOffer } from './saneDefaults';
+import type { MegamudOffer } from './megamudIni';
 import type {
   ConnectionState,
   ConnectionTarget,
@@ -1112,6 +1113,12 @@ export const Invoke = {
   saneDefaults: 'settings:sane-defaults',
   /** Writes the sane defaults the player kept, by path, into the character's own file. */
   adoptSaneDefaults: 'settings:sane-defaults-adopt',
+  /** A picker for a MegaMUD character file (`.ini`), for Import From MegaMUD (`app/megamud.ts`). */
+  chooseMegamudFile: 'settings:choose-megamud-file',
+  /** What a MegaMUD character file would change for a character (`shared/megamudIni.ts`). */
+  megamudSettings: 'settings:megamud',
+  /** Writes the MegaMUD settings the player kept, by path, into the character's own file. */
+  adoptMegamudSettings: 'settings:megamud-adopt',
   /**
    * This character's whole supplies list, from the Self card or the item
    * panel — `automation.supplies.items`, written whole for the reason the
@@ -1772,6 +1779,12 @@ export interface IpcApi {
   saneDefaults(session: SessionId): Promise<SaneOffer>;
   /** Writes the sane defaults at these paths into the character's own file; the refusal or null. */
   adoptSaneDefaults(session: SessionId, paths: string[]): Promise<string | null>;
+  /** Native picker for a MegaMUD character file. Resolves to null if dismissed. */
+  chooseMegamudFile(): Promise<string | null>;
+  /** What the file would change for this character, or for the options file's settings when null. */
+  megamudSettings(character: string | null, file: string): Promise<MegamudOffer>;
+  /** Writes the file's settings at these paths into the character's own file; the refusal or null. */
+  adoptMegamudSettings(character: string, file: string, paths: string[]): Promise<string | null>;
   /**
    * Puts one loop into one scope, and reports why not.
    *

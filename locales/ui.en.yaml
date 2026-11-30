@@ -67,6 +67,8 @@ app:
     chooseRealmTitle: Choose a world database
     exportCharacterTitle: Export character
     importCharacterTitle: Import character
+    megamudTitle: Import From MegaMUD
+    megamudFilter: MegaMUD character
     realmDatabaseFilter: World database
     savePortraitTitle: Save portrait
     pictureFilter: Picture
@@ -138,6 +140,9 @@ app:
     renamed: A character here already uses its file name, so {name} was imported as {id}.
     unreadable: 'Could not read {file}.'
     writeFailed: 'Import stopped: {message}. Left behind: {left}.'
+  megamud:
+    badPaths: The settings to keep did not arrive as a list of names.
+    notIni: This is not a MegaMUD character file. It has no [MegaMud] section.
   quit:
     cancelButton: Cancel
     confirmButton: Quit and disconnect
@@ -6629,6 +6634,12 @@ settings:
       changes.
     copyFromLabel: Copy From
     copyFromNone: Nothing (start empty)
+    megamudChoose: Choose .ini
+    megamudClear: Clear
+    megamudHint: The character's MegaMUD file, Chars/<name>.ini. Its health, combat, spell, party
+      and movement settings are written in when the character is created.
+    megamudLabel: From MegaMUD
+    megamudNone: No file chosen
     encodingHint: CP437 unless you know the realm has changed. Its banners use block characters that
       are not valid UTF-8.
     encodingLabel: Encoding
@@ -9609,6 +9620,15 @@ saneDefaults:
   title: 'Recommended settings for a level {level} {race} {className}'
   titleUnknown: Recommended settings
 
+# Import From MegaMUD, in the settings heading: a MegaMUD character file's settings.
+megamud:
+  import: Import From MegaMUD
+  nothing: Every setting is already as the MegaMUD file has it.
+  # Under a field left as it is: the value in the file.
+  offeredIs: 'MegaMUD {value}'
+  title: 'MegaMUD settings for {name}'
+  titleUnnamed: MegaMUD settings
+
 # A room a room search offers, and when a walk to it last started.
 rooms:
   groups:
@@ -9712,6 +9732,7 @@ browser:
     realm: Choose a world database
     layout: Load a card layout
     character: Import a character
+    megamud: Choose a MegaMUD character file (.ini)
   pickScope: The client's own files under {root}, on the machine the client runs on. Upload sends a
     file from this computer there.
   upload:

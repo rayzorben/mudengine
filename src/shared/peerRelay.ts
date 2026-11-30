@@ -138,6 +138,10 @@ export const RELAY_INVOKE: { readonly [K in keyof typeof Invoke]: RelayRule } = 
   setThreshold: forward,
   saneDefaults: forward,
   adoptSaneDefaults: forward,
+  // The file is on this client's disk, so a shared character has no settings file here to change.
+  chooseMegamudFile: local,
+  megamudSettings: local,
+  adoptMegamudSettings: local,
   setSupplies: forward,
   setAutoDrop: forward,
   deleteServer: local,

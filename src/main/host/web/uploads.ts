@@ -14,6 +14,7 @@ import path from 'node:path';
 import type { Readable } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
 
+import { baseName } from '../../../shared/files';
 import { errorMessage } from '../../../shared/values';
 import { claimFileIn } from './claim';
 
@@ -32,8 +33,7 @@ const MAX_NAME = 120;
  * Null when nothing of it is left.
  */
 export function uploadName(raw: string): string | null {
-  const base = raw.split(/[\\/]/).pop() ?? '';
-  const safe = base
+  const safe = baseName(raw)
     .replace(/[^A-Za-z0-9._ -]+/g, '_')
     .replace(/^[.\s]+/, '')
     .trim();

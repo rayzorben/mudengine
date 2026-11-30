@@ -71,6 +71,10 @@ export interface LaidSetting {
  */
 export type LayerWrite = readonly [path: readonly string[], value: unknown];
 
+/** Writes as the activity record spells them: `health.restBelow=0.5 combat.attack="kic"`. */
+export const namedWrites = (writes: readonly LayerWrite[]): string =>
+  writes.map(([path, value]) => `${path.join('.')}=${JSON.stringify(value)}`).join(' ');
+
 /**
  * The table a path's last key is set in, where every key before it names a
  * table and the last names a setting the client has; else null. The one test

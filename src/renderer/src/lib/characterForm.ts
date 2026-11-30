@@ -138,6 +138,21 @@ export const CHARACTER_SECTIONS = [
 ] as const;
 export type CharacterSection = (typeof CHARACTER_SECTIONS)[number];
 
+/** A MegaMUD character file chosen for a new character: where, and the name in it. */
+export interface MegamudSource {
+  file: string;
+  name: string | null;
+}
+
+/** The pick, with the name MegaMUD last saw filled in where none is typed yet. */
+export function megamudPatch(
+  form: CharacterFields,
+  megamud: MegamudSource | null
+): Partial<CharacterFields> {
+  const name = megamud?.name ?? null;
+  return form.name === '' && name !== null ? { megamud, name } : { megamud };
+}
+
 export interface CharacterFields {
   id: string;
   name: string;
@@ -168,6 +183,8 @@ export interface CharacterFields {
   login: LoginStepDraft[];
   /** This character's own locate word, null where it follows its realm (todo 811). */
   locate: LocateWord | null;
+  /** A MegaMUD character file to write in when the character is created; null for none, and once it exists. */
+  megamud: MegamudSource | null;
   hangUp: boolean;
   hangUpBelow: string;
   /** This character's own answer, null where it is left to the realm (todo 01). */
@@ -576,6 +593,7 @@ export function formOf(entry: ProfileEditable): CharacterFields {
     changePassword: false,
     login: entry.login,
     locate: entry.locate,
+    megamud: null,
     retreat: entry.retreat.enabled,
     retreatBelow: String(Math.round(entry.retreat.belowHealth * 100)),
     retreatBelowMana: String(Math.round(entry.retreat.belowMana * 100)),
@@ -1164,6 +1182,7 @@ export function emptyForm(
     login: [],
     // A new character follows its realm, as its empty script does.
     locate: null,
+    megamud: null,
     retreat: retreat.enabled,
     retreatBelow: percent(retreat.belowHealth),
     retreatBelowMana: percent(retreat.belowMana),

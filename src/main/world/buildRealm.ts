@@ -20,6 +20,7 @@ import {
 import type { ArchiveIdentity, ShippedWorld } from '../../shared/worlds';
 import { itemsInScripts, leversAsked, leversInScript, parseRoomScript } from './roomScript';
 import { parseAction } from './instructions';
+import { baseName } from '../../shared/files';
 import { itemKind } from '../../shared/items';
 import { MIN_LEVEL_ABILITY } from '../../shared/abilities';
 import type { Gate } from '../../shared/gates';
@@ -1899,7 +1900,7 @@ export function buildRealm(
     header: {
       v: REALM_FORMAT,
       // A bundled world is named after itself; a player's is named after its file.
-      source: shipped?.world ?? source.path.split(/[\\/]/).pop() ?? source.path,
+      source: shipped?.world ?? baseName(source.path),
       rooms: placed,
       generatedAt: today,
       items,

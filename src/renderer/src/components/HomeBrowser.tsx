@@ -42,6 +42,8 @@ function pickTitle(kind: PickKind): string {
       return t('browser.pickTitle.layout');
     case 'character':
       return t('browser.pickTitle.character');
+    case 'megamud':
+      return t('browser.pickTitle.megamud');
     default: {
       const never: never = kind;
       return never;

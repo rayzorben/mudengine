@@ -22,6 +22,7 @@ import AsksFieldset from './AsksFieldset';
 import PotionList, { WardRules } from './PotionList';
 import Icon from './Icon';
 import LoginStepRows from './LoginStepRows';
+import MegamudPick from './MegamudPick';
 import FormField, { CheckField, NumberField, SelectField, TextField } from './FormField';
 import CarrySections from './CarrySections';
 import BlessingFields from './BlessingFields';
@@ -68,6 +69,7 @@ import {
   drainValuesOf,
   HEAL_KEYS,
   healValuesOf,
+  megamudPatch,
   walksAnotherWorld,
   type CharacterFields,
   type CharacterSection
@@ -228,12 +230,13 @@ export default function CharacterForm({
       <LaidSettings laid={sheet.laid} />
       {shows('profile') && (
         <SettingsSection {...sectionOf('profile')}>
-          {/*
-            Start from a character that already works, rather than retyping
-            a realm, a login script and every threshold. A select, because
-            the question is asked while making one, and this is where
-            somebody already is.
-          */}
+          {/* Start from a character that already works, or from MegaMUD's file for it. */}
+          {creating && (
+            <MegamudPick
+              onPick={(megamud) => patch(megamudPatch(form, megamud))}
+              picked={form.megamud}
+            />
+          )}
           {copy !== null && (
             <SelectField
               hint={t('settings.profile.copyFromHint')}
@@ -251,10 +254,7 @@ export default function CharacterForm({
           )}
 
           {creating && (
-            // The id is the session id, the log name, the capture
-            // name and the key every remembered preference hangs
-            // off — so it is worth saying it is not the display
-            // name, once, where somebody is choosing it.
+            // The id names the session, logs and preferences; said once to be not the display name.
             <TextField
               hint={t('settings.profile.idHint')}
               inputRef={firstFieldRef}

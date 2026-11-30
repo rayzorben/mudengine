@@ -183,6 +183,7 @@ import type { ProfilerPort } from '../shared/profiler';
 import { t } from './app/i18n';
 import { listHome } from './app/browse';
 import { handleCharacterTransfer } from './app/transfer';
+import { handleMegamud } from './app/megamud';
 import { handleLayoutFiles } from './app/layoutFiles';
 import { handleSelling } from './app/sellHandlers';
 import { handleFinds } from './app/findHandlers';
@@ -3633,21 +3634,11 @@ function registerIpc(): void {
   handle(Invoke.settingsSnapshot, () => editor().snapshot());
 
   /*
-   * A native picker for a realm database.
-   *
-   * A path typed by hand is a path typed wrong, and the failure — a realm that
-   * cannot be read — shows up only after connecting. The filters name what
-   * `RealmSource` understands rather than offering everything, and they name it
-   * from `REALM_EXTENSIONS` rather than restating it: a dialog offering a file
-   * the reader then refuses is a file a player can choose and not use.
+   * A picker for a realm database: a path typed by hand fails only after connecting. The filters
+   * are `REALM_EXTENSIONS`, what `RealmSource` reads, so nothing offered is then refused.
    */
   handle(Invoke.chooseRealm, (caller) =>
-    /*
-     * The host puts the picker up, owned by the window that asked. A host
-     * with no native picker answers null — and is never asked: a browser
-     * tab's bridge opens the window's own picker over `browseHome` instead,
-     * because the disk being browsed is the client's, not the viewer's.
-     */
+    // Owned by the window that asked; a browser tab's bridge draws its own over `browseHome`.
     platform.chooseFile(caller, {
       title: t('app.dialog.chooseRealmTitle'),
       extensions: REALM_EXTENSIONS,
@@ -3666,6 +3657,13 @@ function registerIpc(): void {
       loops?.reload();
       profiles?.reload();
     }
+  });
+  handleMegamud({
+    host: platform,
+    settings: editor,
+    profile: profileFor,
+    options: () => config?.config ?? DEFAULT_CONFIG,
+    record: recordAction
   });
   handleLayoutFiles({ host: platform });
   handleSelling({
