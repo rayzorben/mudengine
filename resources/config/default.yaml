@@ -579,11 +579,11 @@ ui:
     #               exits added in the game's order (`north, south (hidden),
     #               east, west`), and {room.hidden} those alone.
     designs:
-      - name: Status line
+      - name: Statline
         entity: statline
         enabled: false
         template: '{bold}{brightWhite}HP {hp}/{hpMax}{reset} {brightWhite}MA {mana}/{manaMax}{reset} Exp {exp} Need {need} ${wealth}{state}> '
-      - name: Pack
+      - name: Inventory
         entity: inventory
         enabled: false
         template: |
@@ -595,7 +595,7 @@ ui:
           {dim}Keys:{/dim} {keys|or:none}
           {dim}Wealth:{/dim} {brightYellow}{wealthLong}{/brightYellow}  ({wealth} copper)
           {dim}Load:{/dim} {encumbrance}/{encumbranceMax} {encumbranceWord}
-      - name: Roster
+      - name: Who list
         entity: who
         enabled: false
         template: |
@@ -605,7 +605,7 @@ ui:
           {player.alignment}  {bold}{player.name}{/bold}  {player.title}  {dim}{player.gang}{/dim}  {player.flags}
           {/for}
           {/table}
-      - name: Shop shelf
+      - name: Shop list
         entity: shop
         enabled: false
         template: |
@@ -750,7 +750,7 @@ automation:
     # fight. 720 is twice a day. 0 never asks again.
     abilitiesMinutes: 720
     # spells or powers once the prompt shows which, and again when a spell is
-    # learned. Off, Auto Choose Best Spell has no book to choose from.
+    # learned. Off, Auto-Choose Attack Spell has no book to choose from.
     spellbook: true
     # st when a line may have ended a buff, or a blessing has been up longer
     # than it lasts with no wear-off message: the sheet lists each effect up.
@@ -955,8 +955,9 @@ automation:
     # `searchHidden` searches for a hidden exit the world database says a search
     # finds, and keeps searching until it is found. `pullLevers` pulls the levers
     # that open a way, walking to one in another room when that is where it is,
-    # for `leverTries` rounds. Off, routes go round such a way where they can,
-    # and a route that cannot stops there and says which switch.
+    # pulling each up to `leverTries` times. Off, routes go round such a way
+    # where they can, and a route that cannot stops there and says which
+    # switch.
     disarmTraps: true
     disarmDoubt: 0.01
     searchHidden: true
@@ -975,7 +976,7 @@ automation:
     # tracks three states -- sneaking, seen, and nobody has said.
     sneak: false
 
-    # Refused sneaks in a row (`You don't think you're sneaking.`) before the
+    # Failed sneaks in a row (`You don't think you're sneaking.`) before the
     # walk stops asking, until the next level or connection. Your own move
     # asks this many times, then goes without sneaking.
     sneakGiveUp: 4
@@ -1001,6 +1002,8 @@ automation:
     # describes anyway (`dimly lit`, `barely visible`). `extinguishInLight` puts
     # the light out again in a room that does not need it, while nothing is walking
     # the character, so a torch lasts the sewer rather than the walk to it.
+    # `lightDimRooms` also lights a torch in a dim room the game still describes,
+    # which burns a torch the room does not need.
     provideLight: true
     lightDimRooms: false
     extinguishInLight: true
@@ -1101,9 +1104,10 @@ automation:
     # on top. `dangerCost` is a lair expected to take half the health you have
     # now in one pass: a tenth of the bar costs a tenth of it, and the price
     # climbs as a pass nears the whole bar. Another way, on the route panel, is
-    # looked for by pricing the plan's own steps `anotherWayPenalty` times over,
-    # and offered when it is at most `anotherWayLonger` (a share) longer than
-    # the plan. `avoidRanFromMinutes` is how long a trip's route goes round a
+    # looked for by pricing the plan's own steps `anotherWayPenalty` times over
+    # (higher finds ways that share less of the plan; 1 finds none), and
+    # offered when it is at most `anotherWayLonger` (a share) longer than the
+    # plan. `avoidRanFromMinutes` is how long a trip's route goes round a
     # room this character ran out of for its health, where a way round is
     # survivable; loops never do. 0 never goes round.
     fightCost: 30
@@ -1116,9 +1120,9 @@ automation:
     # panel's Walk, Go to, @goto) that goes round a door whose key a shop
     # sells takes the shorter way through it instead, buying the key at the
     # counter first, when the purse or a bank on record covers it and the keys
-    # cost at most `buyKeysMaxGold` gold together. The inventory is listed
-    # first when it has not been. A key you have to ask for or kill for is
-    # only offered on the route panel. Loops and errands never buy one.
+    # cost at most `buyKeysMaxGold` gold together (0 never buys one). The
+    # inventory is listed first when it has not been. A key you have to ask
+    # for or kill for is only offered on the route panel. Loops and errands never buy one.
     buyKeys: true
     buyKeysMaxGold: 500
 
@@ -2001,7 +2005,7 @@ automation:
   # and the realm data at the moment of casting, and a cast on yourself
   # goes out bare, with no target -- a targetless cast lands on the caster.
   spells:
-    # Auto Choose Best Spell.
+    # Auto-Choose Attack Spell.
     #
     # On, the round spell is worked out every round from the spellbook the
     # client has read and the realm's own figures, the way a player who knows
@@ -2129,7 +2133,7 @@ automation:
     # @held, until they say @ok or a minute passes.
     healParty: false
 
-    # Auto Choose Best Heal. On, the heal is picked each cast from your
+    # Auto-Choose Heal. On, the heal is picked each cast from your
     # spellbook and the realm's figures instead of from `heal` and
     # `healPartyWith`: the cheapest spell expected to cover what is missing,
     # else the one that mends most. With more than one person hurt, a
@@ -2163,7 +2167,7 @@ automation:
     # unlimited. A weapon or armour has to be worn or wielded, as the server
     # answers "You do not have ... equipped." otherwise. Never in a fight, and
     # never for a spell with no duration -- that is not a blessing. This switch
-    # is for the items ticked below; Auto Choose Blessings uses the item it
+    # is for the items ticked below; Auto-Choose Bless Spells uses the item it
     # picks whether it is on or not.
     invokeItems: false
 
@@ -2251,7 +2255,7 @@ automation:
     # cast for you; the cures and the heal are untouched.
     autoBless: true
 
-    # Auto Choose Blessings: keep up the bless spells on yourself that make the
+    # Auto-Choose Bless Spells: keep up the bless spells on yourself that make the
     # fight you are hunting go better. Each spell in your book that you can
     # cast on yourself, and each item you carry that casts a lasting bless on
     # you (worn, for a weapon or armour), is tried in the fight (the lair you
@@ -2469,7 +2473,7 @@ automation:
 
     # Where a fight's odds, the share of fights survived, read as safe (green)
     # and as risky (yellow); the rest is deadly (red). The Combat card, the
-    # map's lairs, the hunting grounds, routes and Auto Choose Blessings read
+    # map's lairs, the hunting grounds, routes and Auto-Choose Bless Spells read
     # them. Over 60% is safe; 25% or less is almost certainly not survivable.
     safeOddsAbove: 0.6
     riskyOddsAbove: 0.25
@@ -2754,10 +2758,13 @@ automation:
     #
     # `notifyGang` says so on the gangpath (`bg`, the realm's own verb), once
     # per attacker per window, with the room and your health riding along.
-    # `action` is `none`, `retreat` or `retreat-then-hangup`. A run goes the
-    # moment the attack is seen, whatever retreat.enabled says, because a PvP
-    # opener is not a health threshold, and the loop then waits until the
-    # attack no longer counts (five minutes after the last blow).
+    # `action` is `none`, `retreat` or `retreat-then-hangup` (the settings
+    # screen shows Do nothing, Run, and Run, then hang up: MegaMUD's Flee then
+    # hangup). A run goes the moment the attack is seen, whatever
+    # retreat.enabled says, because a PvP opener is not a health threshold, but
+    # only while a route or loop is moving you and never while you follow a
+    # leader. The loop then waits until the attack no longer counts (five
+    # minutes after the last blow).
     # `retreat-then-hangup` also hangs up once those five minutes are up,
     # whatever hangUp.enabled says, unless the realm's hangup penalty still
     # applies for something else. Both off: the broadcast speaks to your whole

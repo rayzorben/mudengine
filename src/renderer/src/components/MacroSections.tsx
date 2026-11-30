@@ -1,7 +1,8 @@
 /**
- * A character's own aliases and keys (todo 134), each added to Global's: one
- * unit, since a key and an alias may call each other and a loop between them,
- * or through what it inherits, is said on the rows.
+ * A character's own aliases (under Talk) and keys (under Macros, todo 134),
+ * each added to Global's. A key and an alias may call each other, so each half
+ * finds the loops across both lists, and through what it inherits, to say on
+ * its rows.
  */
 import AliasFields from './AliasFields';
 import KeyFields from './KeyFields';
@@ -15,23 +16,26 @@ export interface MacroSectionsProps {
   patch(change: { aliases: StatedPair[] } | { keys: StatedPair[] }): void;
 }
 
-export default function MacroSections({ form, patch }: MacroSectionsProps) {
-  const { aliases, keys, macroBase } = form;
-  const looping = useLoopingMacros(keys, aliases, macroBase);
+export function CharacterAliases({ form, patch }: MacroSectionsProps) {
+  const looping = useLoopingMacros(form.keys, form.aliases, form.macroBase);
   return (
-    <>
-      <AliasFields
-        aliases={aliases}
-        character
-        looping={looping}
-        onChange={(next) => patch({ aliases: next })}
-      />
-      <KeyFields
-        character
-        keys={keys}
-        looping={looping}
-        onChange={(next) => patch({ keys: next })}
-      />
-    </>
+    <AliasFields
+      aliases={form.aliases}
+      character
+      looping={looping}
+      onChange={(next) => patch({ aliases: next })}
+    />
+  );
+}
+
+export function CharacterKeys({ form, patch }: MacroSectionsProps) {
+  const looping = useLoopingMacros(form.keys, form.aliases, form.macroBase);
+  return (
+    <KeyFields
+      character
+      keys={form.keys}
+      looping={looping}
+      onChange={(next) => patch({ keys: next })}
+    />
   );
 }

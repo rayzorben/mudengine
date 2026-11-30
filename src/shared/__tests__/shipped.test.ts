@@ -5,6 +5,7 @@ import YAML from 'yaml';
 
 import { DEFAULT_CONFIG, DEFAULT_REALM_NAME, asServer, normalizeConfig } from '../config';
 import { SHIPPED_WORLDS, shippedWorldFile } from '../worlds';
+import { stepMatches } from '../login';
 
 /**
  * What a fresh install dials, and what it does not.
@@ -205,7 +206,13 @@ describe('the realms the client ships', () => {
   });
 
   const paradigm = shipped.filter((id) => id.startsWith('paradigm-'));
-  const majormud = shipped.filter((id) => !id.startsWith('paradigm-'));
+  /*
+   * Omniverse's login is captured (yang, 2026-11-05 to 11-30) and differs
+   * from MajorBBS's: its User-ID prompt is not MajorBBS's, and `G` is refused
+   * at both of its menus.
+   */
+  const omniverse = shipped.filter((id) => id.startsWith('omniverse-'));
+  const majormud = shipped.filter((id) => !id.startsWith('paradigm-') && !omniverse.includes(id));
 
   it.each(paradigm)('%s can answer every menu it will meet', (id) => {
     /*
@@ -228,6 +235,19 @@ describe('the realms the client ships', () => {
     expect(steps.map((step) => step.send)).toEqual(
       expect.arrayContaining(['{user}', '{password}', 'E'])
     );
+  });
+
+  it.each(omniverse)('%s answers the account and both Omniverse menus with one letter', (id) => {
+    const steps = realmOf(id)?.login ?? [];
+    const answer = (prompt: string): string[] =>
+      steps.filter((step) => stepMatches(step, prompt)).map((step) => step.send);
+    expect(
+      answer('If you already have a User-ID on this system, type it in. Otherwise type "new":')
+    ).toEqual(['{user}']);
+    expect(answer('Enter your password:')).toEqual(['{password}']);
+    const top = answer('Please make your selection: ');
+    expect(top).toHaveLength(1);
+    expect(answer('Make your selection (N,T,D,O,H,M,L,B,? for help, or X to exit): ')).toEqual(top);
   });
 
   it('gives every realm its own name, because a character addresses one by name', () => {

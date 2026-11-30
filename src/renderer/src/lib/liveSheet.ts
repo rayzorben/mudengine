@@ -2,8 +2,9 @@
  * What the settings screen reads off a character in the realm: the maxima its
  * percentages are of, the two facts that decide whether `pickLocks` and
  * `useMeditate` act (todo 50), and the settings an extension has in force over
- * the character's own (todo 118). Read off the live view, never the settings
- * snapshot, and all null (none laid) for a character that is not in the realm.
+ * the character's own (todo 118), and whether it is in the game to walk a loop
+ * (ui_cleanup 10). Read off the live view, never the settings snapshot, and
+ * all null (none laid, not in the game) for a character that is not in the realm.
  */
 import { holdsMeditate } from '@shared/abilities';
 import type { AutomationSnapshot } from '@shared/automation';
@@ -21,6 +22,8 @@ export interface LiveSheet {
   meditate: boolean | null;
   /** What extensions have in force over the character's own settings. */
   laid: readonly LaidSetting[];
+  /** Logged into the game, so a loop can be started from the settings screen. */
+  inGame: boolean;
 }
 
 export const NO_SHEET: LiveSheet = {
@@ -28,7 +31,8 @@ export const NO_SHEET: LiveSheet = {
   manaMax: null,
   picklocks: null,
   meditate: null,
-  laid: []
+  laid: [],
+  inGame: false
 };
 
 export function liveSheetOf(
@@ -41,7 +45,8 @@ export function liveSheetOf(
     manaMax: character.vitals.manaMax,
     picklocks: character.progress.picklocks,
     meditate: holdsMeditate(character.abilities),
-    laid: automation.laid
+    laid: automation.laid,
+    inGame: character.phase === 'in-game'
   };
 }
 

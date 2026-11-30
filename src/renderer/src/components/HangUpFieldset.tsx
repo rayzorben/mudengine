@@ -1,7 +1,8 @@
 /**
  * The character page's Auto-Hangup fieldset: the switch, its floor and the
- * wait after a run (todo 118), the realm's charge (this character's own answer or its realm's), a player in the
- * room, and hanging up naked, which the switch does not govern (todo 118).
+ * wait after a run (todo 118), a player in the room, then hanging up naked,
+ * which the switch does not govern (todo 118), beside the realm's charge its
+ * margin is read against (this character's own answer or its realm's).
  */
 import { CheckField, NumberField, SelectField } from './FormField';
 import NakedHangUpFields from './NakedHangUpFields';
@@ -67,24 +68,13 @@ export default function HangUpFieldset({
           name="hangup-after-run"
           setting="automation.safety.hangUp.afterRunSeconds"
           onChange={(value) => patch({ hangUpAfterRun: value })}
+          unit="seconds"
           value={form.hangUpAfterRun}
         />
       </div>
-      <SelectField
-        hint={t('settings.health.hangPenaltiesHint')}
-        label={t('settings.health.hangPenaltiesLabel')}
-        name="hang-penalties"
-        setting="automation.safety.hangUp.penalties"
-        onChange={(value) => patch({ hangUpPenalties: penaltiesOf(value) })}
-        options={[
-          { value: '', label: t('settings.health.hangPenaltiesRealm') },
-          { value: 'yes', label: t('settings.health.hangPenaltiesYes') },
-          { value: 'no', label: t('settings.health.hangPenaltiesNo') }
-        ]}
-        value={penaltiesChoice(form.hangUpPenalties)}
-      />
       <CheckField
         checked={form.hangUpOnPlayer}
+        hint={t('settings.health.hangUpOnPlayerHint')}
         label={t('settings.health.hangUpOnPlayer')}
         name="hangup-player"
         setting="automation.safety.hangUp.onPlayerInRoom"
@@ -95,7 +85,21 @@ export default function HangUpFieldset({
         onMargin={(hangUpNakedMargin) => patch({ hangUpNakedMargin })}
         onWhenNaked={(hangUpNaked) => patch({ hangUpNaked })}
         whenNaked={form.hangUpNaked}
-      />
+      >
+        <SelectField
+          hint={t('settings.health.hangPenaltiesHint')}
+          label={t('settings.health.hangPenaltiesLabel')}
+          name="hang-penalties"
+          setting="automation.safety.hangUp.penalties"
+          onChange={(value) => patch({ hangUpPenalties: penaltiesOf(value) })}
+          options={[
+            { value: '', label: t('settings.health.hangPenaltiesRealm') },
+            { value: 'yes', label: t('settings.health.hangPenaltiesYes') },
+            { value: 'no', label: t('settings.health.hangPenaltiesNo') }
+          ]}
+          value={penaltiesChoice(form.hangUpPenalties)}
+        />
+      </NakedHangUpFields>
     </fieldset>
   );
 }

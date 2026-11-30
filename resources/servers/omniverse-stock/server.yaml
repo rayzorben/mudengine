@@ -1,4 +1,12 @@
-# OmniverseBBS - Stock: a stock MajorMUD realm. See `majorbbs/server.yaml` for the login list.
+# OmniverseBBS - Stock: a stock MajorMUD realm.
+#
+# Omniverse is not laid out like MajorBBS. From yang's logins on the wire
+# (2026-11-05 to 11-30): the User-ID prompt ends `Otherwise type "new":`, a
+# Who's Online list pages, then the TOP menu `Please make your selection:`
+# (`[O] ... OmniMUD`, `[H] ... HellaMUD`, `[M] ... MajorMUD`). Some logins
+# draw the MAIN menu instead or as well,
+# `Make your selection (N,T,D,O,H,M,L,B,? for help, or X to exit):`, which
+# takes the same letter.
 
 name: 'OmniverseBBS - Stock'
 host: omniversebbs.com
@@ -6,18 +14,16 @@ port: 3237
 encoding: cp437
 
 login:
-  - when: 'Please enter your User-ID'
+  - when: 'Otherwise type "new"'
     send: '{user}'
   - when: 'Enter your password:'
     send: '{password}'
-  - when: Make your selection
-    send: G
-  - when: (SHOWCASE)
-    send: '3'
+  - when: 'Please make your selection:'
+    send: M
+  - when: 'Make your selection (N,T,D,O,H,M,L,B'
+    send: M
   - when: '[MAJORMUD]'
     send: E
-  - when: Do you want to see it now
-    send: N
   - when: '(N)onstop, (Q)uit, or (C)ontinue?'
     send: Q
     repeat: true

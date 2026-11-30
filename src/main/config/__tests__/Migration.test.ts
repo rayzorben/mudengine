@@ -1520,7 +1520,7 @@ describe('owning the status line', () => {
       expect(ui['statline']).toBeUndefined();
       const rewrites = ui['rewrites'] as { bands: unknown; designs: Record<string, unknown>[] };
       expect(rewrites.designs[0]).toEqual({
-        name: 'Status line',
+        name: 'Statline',
         entity: 'statline',
         enabled: true,
         template: layout
@@ -1793,6 +1793,49 @@ describe('owning the status line', () => {
     said = [];
     migrate();
     expect(notesOf(said, 'notices.migration.shelfStrikesLearned')).toEqual([]);
+  });
+
+  it("gives the shipped designs the game's words, and leaves a chosen name alone", () => {
+    const names = (): unknown[] =>
+      (
+        parse(fs.readFileSync(home.options, 'utf8')) as {
+          ui: { rewrites: { designs: Record<string, unknown>[] } };
+        }
+      ).ui.rewrites.designs.map((design) => design['name']);
+    const before = [
+      'ui:',
+      '  rewrites:',
+      '    designs:',
+      ...[
+        ['Status line', 'statline'],
+        ['Pack', 'inventory'],
+        ['Roster', 'who'],
+        ['Shop shelf', 'shop'],
+        ['Pack', 'shop'],
+        ['My pack', 'inventory']
+      ].flatMap(([name, entity]) => [
+        `      - name: ${name}`,
+        `        entity: ${entity}`,
+        '        enabled: false',
+        "        template: '{hp}'"
+      ]),
+      ''
+    ].join('\n');
+    fs.writeFileSync(home.options, before, 'utf8');
+    migrate();
+    // The two after these are added by the steps that ship the exits and floor designs.
+    expect(names().slice(0, 6)).toEqual([
+      'Statline',
+      'Inventory',
+      'Who list',
+      'Shop list',
+      'Pack',
+      'My pack'
+    ]);
+    expect(notesOf(said, 'notices.migration.designsRenamed')).toHaveLength(1);
+    said = [];
+    migrate();
+    expect(notesOf(said, 'notices.migration.designsRenamed')).toEqual([]);
   });
 
   it('states the fallback its own cast limit where a file had a fallback and a limit', () => {
@@ -7459,6 +7502,60 @@ ${login}`,
     realm("login:\n  - when: 'or (C)ontinue'\n    send: '{password}'\n");
     migrate();
     expect(server()['login']).toEqual([{ when: 'or (C)ontinue', send: '{password}' }]);
+  });
+});
+
+/*
+ * The Omniverse realms shipped with MajorBBS's login (2026-11-30); a copy
+ * still holding it takes the realm's corrected one. Against the real shipped
+ * files, since the comparison is with what shipped.
+ */
+describe('a shipped login corrected from the wire', () => {
+  const shipped = path.resolve('resources/servers');
+  const worlds = {
+    shippedDir: path.resolve('resources/world'),
+    resourcesDir: path.resolve('resources')
+  };
+  const loginIn = (file: string): unknown =>
+    (parse(fs.readFileSync(file, 'utf8')) as Record<string, unknown>)['login'];
+  const majorbbs = loginIn(path.join(shipped, 'majorbbs', 'server.yaml'));
+
+  function copy(id: string, login: unknown): string {
+    const scope = home.server(id);
+    fs.mkdirSync(scope.dir, { recursive: true });
+    const text = fs.readFileSync(path.join(shipped, id, 'server.yaml'), 'utf8');
+    const document = parseDocument(text);
+    document.set('login', login);
+    fs.writeFileSync(scope.file, String(document), 'utf8');
+    return scope.file;
+  }
+
+  it('replaces the MajorBBS rows in an Omniverse copy, once', () => {
+    const file = copy('omniverse-stock', majorbbs);
+    migrate(false, worlds);
+    expect(loginIn(file)).toEqual(loginIn(path.join(shipped, 'omniverse-stock', 'server.yaml')));
+    expect(said.filter((note) => note.includes(file))).toEqual([
+      t('notices.migration.shippedLoginCorrected', { file })
+    ]);
+    expect(loginIn(`${file}.bak`)).toEqual(majorbbs);
+
+    const after = fs.readFileSync(file, 'utf8');
+    migrate(false, worlds);
+    expect(fs.readFileSync(file, 'utf8')).toBe(after);
+    expect(said.filter((note) => note.includes(file))).toEqual([]);
+  });
+
+  it('leaves a list the player changed, and a realm that still ships MajorBBS rows', () => {
+    const edited = [...(majorbbs as unknown[]), { when: 'Please make your selection', send: 'm' }];
+    const omniverse = copy('omniverse-omnimud', edited);
+    const bbs = copy('majorbbs', majorbbs);
+    const untouched = copy('omniverse-stock', majorbbs);
+    migrate(false, worlds);
+    // The positive control: the same run corrected the copy nobody changed.
+    expect(said).toContain(t('notices.migration.shippedLoginCorrected', { file: untouched }));
+    expect(loginIn(omniverse)).toEqual(edited);
+    expect(loginIn(bbs)).toEqual(majorbbs);
+    expect(fs.existsSync(`${omniverse}.bak`)).toBe(false);
   });
 });
 

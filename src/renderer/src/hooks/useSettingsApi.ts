@@ -43,7 +43,8 @@ async function withShared(
 export function useSettingsApi(
   api: IpcApi,
   reveal: (ask: () => Promise<Revealed>) => void,
-  roster: readonly SessionSummary[]
+  roster: readonly SessionSummary[],
+  sayRefusal: (session: SessionId) => (refused: string | null) => void
 ) {
   // Read at the moment a screen asks, so a share opened since does not make every callback new.
   const opened = useRef<readonly OpenedShare[]>([]);
@@ -62,9 +63,15 @@ export function useSettingsApi(
       saveServer: (previous: string | null, draft: ServerDraft) => api.saveServer(previous, draft),
       deleteServer: (name: string) => api.deleteServer(name),
       saveGlobal: (draft: GlobalDraft) => api.saveGlobal(draft),
-      revealConfig: () => reveal(() => api.revealConfig()),
-      revealProfiles: () => reveal(() => api.revealProfiles()),
+      folders: {
+        options: () => reveal(() => api.revealConfig()),
+        characters: () => reveal(() => api.revealProfiles()),
+        realms: () => reveal(() => api.revealServers())
+      },
       chooseRealm: () => api.chooseRealm(),
+      // A loop row's Start: the palette's call, its refusal said in that character's console.
+      startLoop: (session: SessionId, name: string) =>
+        void api.startLoop(session, name).then(sayRefusal(session)),
       // The shelf of shipped loops, for the Movement tab, asked when that picker opens:
       // four hundred loops, and most visits to that screen are about a password.
       loadLoops: () => api.loopCatalogue(),
@@ -83,6 +90,6 @@ export function useSettingsApi(
       loadBlessingChoice: (session: SessionId) => api.blessingChoice(session),
       loadChosenWords: (session: SessionId) => api.chosenWords(session)
     }),
-    [api, reveal]
+    [api, reveal, sayRefusal]
   );
 }

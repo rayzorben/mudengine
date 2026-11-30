@@ -15,6 +15,12 @@ import { credentialsNamed, stepMatches, type LoginAccount } from './login';
 /** A row the player taught, and how many complete logins in a row it was not seen on. */
 export interface LearnedRow extends LoginStep {
   missed: number;
+  /**
+   * Its prompt came up on a login after the one that taught it, so it is part
+   * of the way in and is never forgotten for being missed: Omniverse's MAIN
+   * menu shows on some logins only, with runs of more than three between.
+   */
+  seenAgain: boolean;
   /** The day it was learned or last changed, `YYYY-MM-DD`. */
   learned: string;
 }
@@ -139,6 +145,7 @@ export function learn(record: LearnedLogin, row: LoginStep, today: string): Lear
     send: row.send,
     ...(row.repeat === true ? { repeat: true } : {}),
     missed: 0,
+    seenAgain: false,
     learned: today
   };
   return { ...record, rows: [...record.rows.filter((held) => held.when !== row.when), kept] };
@@ -150,9 +157,10 @@ export function retire(record: LearnedLogin, when: string): LearnedLogin {
 }
 
 /**
- * A login reached the realm's menu: a row seen on it is counted afresh, one
- * not seen has missed once more, and one that has missed `forgetAfter` in a
- * row is forgotten.
+ * A login reached the realm's menu: a row seen on it is counted afresh and
+ * marked seen again, one not seen has missed once more, and one never seen
+ * again that has missed `forgetAfter` in a row is forgotten. `record` is the
+ * record as this login began, before what it taught.
  */
 export function wayInCompleted(
   record: LearnedLogin,
@@ -161,11 +169,13 @@ export function wayInCompleted(
 ): { record: LearnedLogin; forgotten: LearnedRow[] } {
   const counted = record.rows.map((row) => ({
     ...row,
-    missed: seen.has(row.when) ? 0 : row.missed + 1
+    missed: seen.has(row.when) ? 0 : row.missed + 1,
+    seenAgain: row.seenAgain || seen.has(row.when)
   }));
+  const gone = (row: LearnedRow): boolean => !row.seenAgain && row.missed >= forgetAfter;
   return {
-    record: { ...record, rows: counted.filter((row) => row.missed < forgetAfter) },
-    forgotten: counted.filter((row) => row.missed >= forgetAfter)
+    record: { ...record, rows: counted.filter((row) => !gone(row)) },
+    forgotten: counted.filter(gone)
   };
 }
 
@@ -177,7 +187,7 @@ export function asLearnedLogin(value: unknown): LearnedLogin | null {
   return {
     rows: rows.flatMap((entry): LearnedRow[] => {
       if (typeof entry !== 'object' || entry === null) return [];
-      const { when, send, repeat, missed, learned } = entry as Record<string, unknown>;
+      const { when, send, repeat, missed, seenAgain, learned } = entry as Record<string, unknown>;
       if (typeof when !== 'string' || when.length === 0 || typeof send !== 'string') return [];
       return [
         {
@@ -186,6 +196,7 @@ export function asLearnedLogin(value: unknown): LearnedLogin | null {
           ...(repeat === true ? { repeat: true } : {}),
           missed:
             typeof missed === 'number' && Number.isInteger(missed) && missed >= 0 ? missed : 0,
+          seenAgain: seenAgain === true,
           learned: typeof learned === 'string' ? learned : ''
         }
       ];

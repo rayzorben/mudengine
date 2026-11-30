@@ -1015,6 +1015,8 @@ export const Invoke = {
   revealConfig: 'config:reveal',
   /** Reveal the profiles directory, creating it if it does not exist yet. */
   revealProfiles: 'config:reveal-profiles',
+  /** Reveal the realms directory, one directory per realm. */
+  revealServers: 'config:reveal-servers',
   /** Reveal the session log directory in the OS file manager. */
   revealLogs: 'log:reveal',
   /**
@@ -1713,6 +1715,7 @@ export interface IpcApi {
   /** Each resolves to what happened: opened on the desktop, or a path to list. */
   revealConfig(): Promise<Revealed>;
   revealProfiles(): Promise<Revealed>;
+  revealServers(): Promise<Revealed>;
   revealLogs(): Promise<Revealed>;
   /**
    * A directory under the client's home, or the one holding the file named.

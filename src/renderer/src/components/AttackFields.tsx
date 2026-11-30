@@ -1,10 +1,10 @@
 /**
- * The attack spell, one set of fields for the character form and the options
- * page, as `HealFields` is for the heal: *Auto Choose Best Spell*, the round
+ * The Attack Spells fieldset, one for the character form and the options
+ * page (ui_cleanup 14), as `HealFields` is the heal's fields: *Auto-Choose Attack Spell* with
+ * how sure a kill it wants (todo 118) and the floor under every attack spell,
+ * which sits beside it because it holds for every spell below, then the round
  * spell chain (the spell, its fallback and a third, each with a cap and a
- * mana floor of its own), the floor under every attack spell, the room spell
- * with its crowd, floor and cap, and how sure a kill Auto Choose wants
- * (todo 118).
+ * mana floor of its own) and the room spell with its crowd, floor and cap.
  * Each value is as the page holds it, a percent for a floor or a share; the
  * page turns a change back into its own draft by `ATTACK_KIND`.
  */
@@ -119,7 +119,8 @@ export default function AttackFields({
     );
   };
   return (
-    <>
+    <fieldset className="settings-menus" data-fieldset="spells-round">
+      <legend>{t('settings.spells.legend')}</legend>
       <div className="settings-inline">
         <CheckField
           checked={values.autoChoose}
@@ -139,6 +140,13 @@ export default function AttackFields({
             value={String(values.killConfidence)}
           />
         )}
+        {floor({
+          field: 'minMana',
+          name: 'min-mana',
+          label: t('settings.spells.minManaLabel'),
+          hint: t('settings.spells.minManaHint'),
+          setting: 'automation.spells.minMana'
+        })}
       </div>
       <div className="settings-inline">
         {spell({
@@ -210,15 +218,6 @@ export default function AttackFields({
         })}
       </div>
       <div className="settings-inline">
-        {floor({
-          field: 'minMana',
-          name: 'min-mana',
-          label: t('settings.spells.minManaLabel'),
-          hint: t('settings.spells.minManaHint'),
-          setting: 'automation.spells.minMana'
-        })}
-      </div>
-      <div className="settings-inline">
         {spell({
           field: 'areaAttack',
           name: 'area-spell',
@@ -248,6 +247,7 @@ export default function AttackFields({
           setting: 'automation.spells.areaCasts'
         })}
       </div>
-    </>
+      <p className="settings-note">{t('settings.spells.note')}</p>
+    </fieldset>
   );
 }

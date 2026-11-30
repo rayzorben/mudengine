@@ -1,12 +1,13 @@
 /**
  * The blessings, one set of fields for the character form and the options
- * page: the *Auto-Bless* switch, *Auto Choose Blessings* beside it (todo 10),
- * the list, and telling a caster when their bless ends. Each value is as the
- * page holds it; the page turns a change back into its own draft. With *Auto
- * Choose Blessings* on, the list's self rows are candidates the choice may
- * drop, and its party rows are cast as they are; the least gain, the heals
- * kept back and the swap budget it chooses by are drawn beside it (todo 118),
- * the gain a percent as the page holds it.
+ * page: the *Auto-Bless* switch, *Auto-Choose Bless Spells* beside it (todo
+ * 10), telling a caster when their bless ends, then the list, so no switch
+ * reads as part of its last row. Each value is as the page holds it; the page
+ * turns a change back into its own draft. With *Auto-Choose Bless Spells*
+ * on, the list's self rows are candidates the choice may drop, and its party
+ * rows are cast as they are; the least gain, the heals kept back and the swap
+ * budget it chooses by are drawn under it (todo 118), the gain a percent as
+ * the page holds it.
  */
 import BlessingList from './BlessingList';
 import { CheckField, NumberField } from './FormField';
@@ -16,7 +17,7 @@ import type { SpellOption } from '@shared/ipc';
 import type { SettingPath } from '@shared/decisionSettings';
 
 export type BlessingSwitch = 'autoBless' | 'autoChooseBlessings' | 'notifyPartyOnWearOff';
-/** What Auto Choose Blessings weighs by: a share (the gain) and two counts. */
+/** What Auto-Choose Bless Spells weighs by: a share (the gain) and two counts. */
 export type BlessingWeight = 'blessMinGain' | 'blessHealReserve' | 'blessSwapCommandsPerHour';
 
 export interface BlessingFieldsProps {
@@ -108,20 +109,22 @@ export default function BlessingFields({
           })}
         </div>
       )}
+      <div className="settings-inline">
+        <CheckField
+          checked={values.notifyPartyOnWearOff}
+          hint={t('settings.spells.notifyWearOffHint')}
+          label={t('settings.spells.notifyWearOffLabel')}
+          name={`${namePrefix}notify-wear-off`}
+          setting="automation.spells.notifyPartyOnWearOff"
+          onChange={(value) => onToggle('notifyPartyOnWearOff', value)}
+        />
+      </div>
       <BlessingList
         setting="automation.spells.blessings"
         blessings={values.blessings}
         namePrefix={`${namePrefix}blessing`}
         onChange={onBlessings}
         spells={spells}
-      />
-      <CheckField
-        checked={values.notifyPartyOnWearOff}
-        hint={t('settings.spells.notifyWearOffHint')}
-        label={t('settings.spells.notifyWearOffLabel')}
-        name={`${namePrefix}notify-wear-off`}
-        setting="automation.spells.notifyPartyOnWearOff"
-        onChange={(value) => onToggle('notifyPartyOnWearOff', value)}
       />
     </>
   );

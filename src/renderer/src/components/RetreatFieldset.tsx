@@ -1,12 +1,14 @@
 /**
- * The character page's Auto-Retreat fieldset: the switch and its three
- * figures as one row, where it goes, the safe haven when that is the answer,
- * and the teleport below it (`FleeGotoFields`). Out of `CharacterForm` whole,
+ * The character page's Auto-Run fieldset: the switch and its three figures
+ * as one row, Run Between Rounds with where to run and the safe room beside it
+ * when that is the answer, and the teleport below it (`FleeGotoFields`). Out of `CharacterForm` whole,
  * as `HangUpFieldset` is (todo 119).
  */
-import { CheckField, NumberField, SelectField, TextField } from './FormField';
+import { CheckField, NumberField } from './FormField';
 import FleeGotoFields, { type FleeGotoForm } from './FleeGotoFields';
-import { RETREAT_OPTIONS, type barOf } from '../lib/form';
+import RunBetweenRoundsField from './RunBetweenRoundsField';
+import RunToFields from './RunToFields';
+import type { barOf } from '../lib/form';
 import { t } from '../lib/i18n';
 import type { CharacterFields } from '../lib/characterForm';
 
@@ -19,6 +21,7 @@ type RetreatForm = FleeGotoForm &
     | 'retreatOutnumbered'
     | 'retreatStrategy'
     | 'retreatHaven'
+    | 'runBetweenRounds'
   >;
 
 /** Per vital, from the percent as typed. */
@@ -87,28 +90,20 @@ export default function RetreatFieldset({
           value={form.retreatOutnumbered}
         />
       </div>
-      <SelectField
-        hint={t('settings.health.retreatStrategyHint')}
-        label={t('settings.health.retreatStrategyLabel')}
-        name="retreat-strategy"
-        setting="automation.safety.retreat.strategy"
-        onChange={(value) => patch({ retreatStrategy: value })}
-        options={RETREAT_OPTIONS()}
-        value={form.retreatStrategy}
-      />
-      {form.retreatStrategy === 'safe-haven' && (
-        <TextField
-          hint={t('settings.health.safeHavenHint')}
-          label={t('settings.health.safeHavenLabel')}
-          name="retreat-haven"
-          setting="automation.safety.retreat.safeHavenRoom"
-          onChange={(value) => patch({ retreatHaven: value })}
-          placeholder={t('settings.health.safeHavenPlaceholder')}
-          spellCheck={false}
-          value={form.retreatHaven}
-          wide
+      <div className="settings-inline">
+        <RunBetweenRoundsField
+          checked={form.runBetweenRounds}
+          namePrefix=""
+          onChange={(value) => patch({ runBetweenRounds: value })}
         />
-      )}
+        <RunToFields
+          namePrefix=""
+          onSafeHavenRoom={(retreatHaven) => patch({ retreatHaven })}
+          onStrategy={(retreatStrategy) => patch({ retreatStrategy })}
+          safeHavenRoom={form.retreatHaven}
+          strategy={form.retreatStrategy}
+        />
+      </div>
       <FleeGotoFields bar={bar.hp} figure={figure.hp} form={form} patch={patch} />
     </fieldset>
   );

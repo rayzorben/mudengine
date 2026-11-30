@@ -7,30 +7,32 @@
 import { useMemo, type FormEvent } from 'react';
 import type { StatlineFigures } from '@shared/statline';
 import type { TerminalPalette } from '@shared/themes';
-import AlertList from './AlertList';
+import AddButton from './AddButton';
+import AlertsFieldset from './AlertsFieldset';
 import MobRuleList from './MobRuleList';
 import SettingsSection from './SettingsSection';
 import { CHARACTER_SECTION_LABEL, isShared } from './characterNav';
 import BetterGearFields from './BetterGearFields';
-import GearSetList from './GearSetList';
 import OffRoundFields from './OffRoundFields';
-import GearSwitches from './GearSwitches';
+import EquipmentSetsFieldset from './EquipmentSetsFieldset';
 import HangUpFieldset from './HangUpFieldset';
 import LaidSettings from './LaidSettings';
 import AfkFieldset from './AfkFieldset';
-import AsksFieldset from './AsksFieldset';
+import PvpFieldset from './PvpFieldset';
 import PotionList, { WardRules } from './PotionList';
-import Icon from './Icon';
 import LoginStepRows from './LoginStepRows';
 import MegamudPick from './MegamudPick';
-import FormField, { CheckField, NumberField, SelectField, TextField } from './FormField';
+import LoginSwitchFields from './LoginSwitchFields';
+import { CheckField, NumberField, SelectField, TextField } from './FormField';
 import CarrySections from './CarrySections';
 import BlessingFields from './BlessingFields';
 import CureFields from './CureFields';
 import RestFields from './RestFields';
 import DoorsFieldset from './DoorsFieldset';
 import RoutingFieldset from './RoutingFieldset';
-import KeepOutFieldset from './KeepOutFieldset';
+import SearchFieldset from './SearchFieldset';
+import CorpseFieldset from './CorpseFieldset';
+import StatlineSections from './StatlineSections';
 import type { MovementChoices } from '@shared/walkChoices';
 import type { LiveSheet } from '../lib/liveSheet';
 import HuntingFieldset from './HuntingFieldset';
@@ -38,26 +40,27 @@ import QuestsFieldset from './QuestsFieldset';
 import PartyFields from './PartyFields';
 import RetreatFieldset from './RetreatFieldset';
 import ConditionWaitFields from './ConditionWaitFields';
-import SneakAndRunFields from './SneakAndRunFields';
-import LightFields from './LightFields';
+import SneakFieldset from './SneakFieldset';
+import LightFieldset from './LightFieldset';
 import RecoverFields from './RecoverFields';
 import AccountFields from './AccountFields';
+import LookFields from './LookFields';
 import MonsterFields from './MonsterFields';
 import FightOddsFields from './FightOddsFields';
 import InvokeFields from './InvokeFields';
 import AttackFields from './AttackFields';
 import AttacksFieldset from './AttacksFieldset';
+import WhenToAttackFieldset from './WhenToAttackFieldset';
 import DrainFields from './DrainFields';
 import HealFields from './HealFields';
 import LoopSection, { type LoopShelf } from './LoopSection';
 import PlayerGrants from './PlayerGrants';
 import RemoteList from './RemoteList';
 import RemoteSwitches from './RemoteSwitches';
-import MacroSections from './MacroSections';
+import { CharacterAliases, CharacterKeys } from './MacroSections';
 import TrainStatFields from './TrainStatFields';
 import RewritesDesigner from './RewriteDesigner';
 
-import { keepFocus } from '../lib/focus';
 import { t } from '../lib/i18n';
 import { barOf, figureOf, LOCATE_OPTIONS } from '../lib/form';
 import {
@@ -75,13 +78,10 @@ import {
   type CharacterSection
 } from '../lib/characterForm';
 import type { CharacterRealm } from '../hooks/useCharacterRealm';
-import { PROFILE_ACCENTS } from '@shared/profiles';
 import { asLocateWord } from '@shared/locate';
-import { isThemePreference, THEME_IDS, THEMES } from '@shared/themes';
 import type { ProfileEditable } from '@shared/ipc';
 import type { Loop, ScopedLoop } from '@shared/loops';
-import { type EngagePolicy, type Server, type VitalsUiConfig } from '@shared/config';
-import { PVP_ACTIONS } from '@shared/safety';
+import { type Server, type VitalsUiConfig } from '@shared/config';
 import { ACTIONABLE_REMOTES } from '@shared/remotes';
 
 /** Starting a new character from one that already works: see `copyOf`. */
@@ -121,6 +121,8 @@ export interface CharacterFormProps {
   shelf: LoopShelf;
   inheritedLoops: ScopedLoop[];
   onToggleLoop(loop: Loop): void;
+  /** Start a loop now; drawn on each loop row only while `sheet.inGame`. */
+  onStartLoop(name: string): void;
   /** The row under the form: the create button, or the way back and the removal. */
   actions: React.ReactNode;
 }
@@ -184,6 +186,7 @@ export default function CharacterForm({
   shelf,
   inheritedLoops,
   onToggleLoop,
+  onStartLoop,
   actions
 }: CharacterFormProps): React.JSX.Element {
   const { trainers, serving, wards, mobs, banks } = realm;
@@ -267,14 +270,7 @@ export default function CharacterForm({
             />
           )}
 
-          <TextField
-            inputRef={creating ? undefined : firstFieldRef}
-            label={t('settings.realms.nameLabel')}
-            name="name"
-            onChange={(value) => patch({ name: value })}
-            placeholder={form.id || t('settings.profile.namePlaceholder')}
-            value={form.name}
-          />
+          <LookFields form={form} inputRef={creating ? undefined : firstFieldRef} patch={patch} />
 
           {/* The realm, account and dial switches are the sharer's: a controller never sees them. */}
           {!shared && (
@@ -286,48 +282,15 @@ export default function CharacterForm({
               shown={shown}
             />
           )}
-
-          <FormField label={t('settings.profile.accentLabel')} name="accent">
-            {() => (
-              <div className="settings-accents">
-                {PROFILE_ACCENTS.map((accent) => (
-                  <button
-                    aria-label={accent}
-                    className="accent-swatch"
-                    data-accent={accent}
-                    data-active={form.accent === accent ? 'true' : 'false'}
-                    key={accent}
-                    onClick={() => patch({ accent })}
-                    onMouseDown={keepFocus}
-                    type="button"
-                  />
-                ))}
-              </div>
-            )}
-          </FormField>
-
-          {/* Named for the page it is set on, not for the file
-              behind it: somebody who wants to change it needs to
-              know where to go, and "the options file" is a path
-              rather than a place in the client. */}
-          <SelectField
-            label={t('settings.profile.themeLabel')}
-            name="theme"
-            onChange={(value) => patch({ theme: isThemePreference(value) ? value : '' })}
-            options={[
-              { value: '', label: t('settings.profile.themeInherit') },
-              { value: 'system', label: t('settings.profile.themeSystem') },
-              ...THEME_IDS.map((id) => ({ value: id, label: THEMES[id].label }))
-            ]}
-            value={form.theme}
-          />
         </SettingsSection>
       )}
 
       {shows('login') && !shared && (
         <SettingsSection {...sectionOf('login')}>
+          <LoginSwitchFields onChange={patch} value={form} />
+
           <fieldset className="settings-menus" data-fieldset="login">
-            <legend>{t('settings.login.legend')}</legend>
+            <legend>{t('settings.realms.loginLegend')}</legend>
             {/*
               Empty is the ordinary case and says so, rather than
               being an empty box somebody feels obliged to fill in.
@@ -378,8 +341,8 @@ export default function CharacterForm({
               rather than a guessed pair, since a realm that words
               its username prompt differently says so there.
             */}
-            <button
-              className="quiet add-step"
+            <AddButton
+              label={t('settings.login.addStep')}
               onClick={() =>
                 patch({
                   login: [
@@ -390,11 +353,7 @@ export default function CharacterForm({
                   ]
                 })
               }
-              type="button"
-            >
-              <Icon name="plus" />
-              <span>{t('settings.login.addStep')}</span>
-            </button>
+            />
 
             {/* Its own locate word over its realm's, as its own script is (todo 811). */}
             <div className="settings-inline">
@@ -414,61 +373,9 @@ export default function CharacterForm({
 
       {shows('combat') && (
         <SettingsSection {...sectionOf('combat')}>
-          <fieldset className="settings-menus" data-fieldset="combat-attack">
-            <legend>{t('settings.combat.attackLegend')}</legend>
-            <CheckField
-              checked={form.combatRetaliate}
-              hint={t('settings.combat.hitBackHint')}
-              label={t('settings.combat.hitBack')}
-              name="retaliate"
-              setting="automation.combat.retaliate"
-              onChange={(value) => patch({ combatRetaliate: value })}
-            />
-            <CheckField
-              checked={form.combatPoliteAttacks}
-              hint={t('settings.combat.politeAttacksHint')}
-              label={t('settings.combat.politeAttacks')}
-              name="polite-attacks"
-              setting="automation.combat.politeAttacks"
-              onChange={(value) => patch({ combatPoliteAttacks: value })}
-            />
-            {/* What it opens fights with, and the three limits that qualify
-                it, on one row: each number is meaningless without the policy. */}
-            <div className="settings-inline">
-              <SelectField
-                hint={t('settings.combat.engageHint')}
-                label={t('settings.combat.engageLabel')}
-                name="engage"
-                setting="automation.combat.engage"
-                onChange={(value) => patch({ combatEngage: value as EngagePolicy })}
-                options={[
-                  { value: 'none', label: t('settings.combat.engageNone') },
-                  { value: 'hostile', label: t('settings.combat.engageHostile') },
-                  { value: 'likely', label: t('settings.combat.engageLikely') },
-                  { value: 'all', label: t('settings.combat.engageAll') }
-                ]}
-                value={form.combatEngage}
-              />
-              <NumberField
-                hint={t('settings.combat.maxMobsHint')}
-                label={t('settings.combat.maxMobsLabel')}
-                name="max-mobs"
-                setting="automation.combat.maxMobs"
-                onChange={(value) => patch({ combatMaxMobs: value })}
-                value={form.combatMaxMobs}
-              />
-              <NumberField
-                hint={t('settings.combat.minMobsHint')}
-                label={t('settings.combat.minMobsLabel')}
-                name="min-mobs"
-                setting="automation.combat.minMobs"
-                onChange={(value) => patch({ combatMinMobs: value })}
-                value={form.combatMinMobs}
-              />
-            </div>
-          </fieldset>
+          <WhenToAttackFieldset form={form} namePrefix="" patch={patch} />
 
-          <AttacksFieldset chosen={realm.chosen} form={form} patch={patch} />
+          <AttacksFieldset chosen={realm.chosen} form={form} namePrefix="" patch={patch} />
 
           <MonsterFields
             namePrefix=""
@@ -480,7 +387,6 @@ export default function CharacterForm({
 
           <fieldset className="settings-menus" data-fieldset="combat-mob-rules">
             <legend>{t('settings.combat.mobRuleLegend')}</legend>
-            {/* In the open: the band skips the weighing (MobRuleList). */}
             <p className="settings-note">{t('settings.combat.mobRuleNote')}</p>
             <MobRuleList
               setting="automation.combat.mobRules"
@@ -504,7 +410,6 @@ export default function CharacterForm({
         <SettingsSection {...sectionOf('health')}>
           <fieldset className="settings-menus" data-fieldset="health-recover">
             <legend>{t('settings.health.recoverLegend')}</legend>
-            <p className="settings-note">{t('settings.health.restingNote')}</p>
             <RestFields
               bands={bands}
               checks={form}
@@ -526,6 +431,11 @@ export default function CharacterForm({
           />
 
           <HangUpFieldset bar={barOfHealth} figure={ofHealth} form={form} patch={patch} />
+          <PvpFieldset
+            namePrefix=""
+            onChange={(pvp) => patch({ pvpNotifyGang: pvp.notifyGang, pvpAction: pvp.action })}
+            value={{ notifyGang: form.pvpNotifyGang, action: form.pvpAction }}
+          />
 
           {/*
             *Use this item when that is true* (todo 19), and since
@@ -573,19 +483,15 @@ export default function CharacterForm({
           {shownBook.unread && (
             <p className="settings-note">{t('settings.spells.bookUnreadNote')}</p>
           )}
-          <fieldset className="settings-menus" data-fieldset="spells-round">
-            <legend>{t('settings.spells.legend')}</legend>
-            <AttackFields
-              bands={bands.mana}
-              manaMax={sheet.manaMax}
-              namePrefix=""
-              onChange={(field, value) => patch({ [ATTACK_KEYS[field]]: value })}
-              onToggle={(field, value) => patch({ [ATTACK_KEYS[field]]: value })}
-              spells={shownBook.spells}
-              values={attackValuesOf(form)}
-            />
-            <p className="settings-note">{t('settings.spells.note')}</p>
-          </fieldset>
+          <AttackFields
+            bands={bands.mana}
+            manaMax={sheet.manaMax}
+            namePrefix=""
+            onChange={(field, value) => patch({ [ATTACK_KEYS[field]]: value })}
+            onToggle={(field, value) => patch({ [ATTACK_KEYS[field]]: value })}
+            spells={shownBook.spells}
+            values={attackValuesOf(form)}
+          />
 
           <fieldset className="settings-menus" data-fieldset="spells-drain">
             <legend>{t('settings.spells.drainLegend')}</legend>
@@ -637,16 +543,16 @@ export default function CharacterForm({
             />
           </fieldset>
 
-          <fieldset className="settings-menus" data-fieldset="spells-invoke">
-            <legend>{t('settings.spells.invokeLegend')}</legend>
-            <InvokeFields
-              chosen={form.spellInvokeWith}
-              enabled={form.spellInvokeItems}
-              onChosen={(spellInvokeWith) => patch({ spellInvokeWith })}
-              onEnabled={(spellInvokeItems) => patch({ spellInvokeItems })}
-              realm={realm}
-            />
-          </fieldset>
+          <InvokeFields
+            asks={form.asks}
+            chosen={form.spellInvokeWith}
+            onAsks={(asks) => patch({ asks })}
+            enabled={form.spellInvokeItems}
+            namePrefix=""
+            onChosen={(spellInvokeWith) => patch({ spellInvokeWith })}
+            onEnabled={(spellInvokeItems) => patch({ spellInvokeItems })}
+            realm={realm}
+          />
         </SettingsSection>
       )}
 
@@ -701,50 +607,221 @@ export default function CharacterForm({
         </SettingsSection>
       )}
 
+      {shows('movement') && (
+        <SettingsSection {...sectionOf('movement')}>
+          {/*
+            Four questions, four fieldsets (todo 00). This was one
+            fieldset of fourteen controls under a single *Walking a
+            Route* legend, which is a list rather than a form: doors,
+            the shadows, light, the kit and what a condition stops
+            are four separate decisions, and a reader looking for one
+            of them had to read all of it. The groups are the
+            questions, in the order a step asks them.
+          */}
+          <DoorsFieldset
+            choices={form.moveChoices}
+            namePrefix=""
+            onChange={patch}
+            onChoice={moveChoice}
+            picklocks={sheet.picklocks}
+            value={form}
+          />
+          <SearchFieldset
+            idPrefix=""
+            onChange={(search) => patch({ search })}
+            onSearchHidden={(searchHidden) => moveChoice({ searchHidden })}
+            search={form.search}
+            searchHidden={form.moveChoices.searchHidden}
+          />
+          <SneakFieldset
+            choices={form.moveChoices}
+            namePrefix=""
+            onChoice={moveChoice}
+            onSneak={(sneak) => patch({ sneak })}
+            sneak={form.sneak}
+          />
+          <LightFieldset
+            choices={form.moveChoices}
+            namePrefix=""
+            onChange={patch}
+            onChoice={moveChoice}
+            value={form}
+          />
+
+          <fieldset className="settings-menus" data-fieldset="movement-afflictions">
+            <legend>{t('settings.movement.afflictionsLegend')}</legend>
+            <ConditionWaitFields namePrefix="" onChange={patch} value={form} />
+          </fieldset>
+
+          <RoutingFieldset
+            choices={form.moveChoices}
+            collectKeys={form.collectKeys}
+            keepOutOf={form.keepOutOf}
+            namePrefix=""
+            onChoice={moveChoice}
+            onCollectKeys={(collectKeys) => patch({ collectKeys })}
+            onKeepOutOf={(keepOutOf) => patch({ keepOutOf })}
+          />
+        </SettingsSection>
+      )}
+
+      {shows('loot') && (
+        <SettingsSection {...sectionOf('loot')}>
+          <CarrySections
+            banks={banks}
+            blocks={form}
+            idPrefix=""
+            maxGets={form.remoteMaxGets}
+            onChange={patch}
+            onMaxGets={(remoteMaxGets) => patch({ remoteMaxGets })}
+          />
+          <CorpseFieldset>
+            <RecoverFields bounds={form} namePrefix="" onChange={patch} value={form} />
+          </CorpseFieldset>
+        </SettingsSection>
+      )}
+
+      {shows('hunting') && (
+        <SettingsSection {...sectionOf('hunting')}>
+          {/* Where the character should be at all (todo 05): what it decides is a place. */}
+          <HuntingFieldset
+            cash={form.huntCash}
+            choices={form.huntChoices}
+            enabled={form.huntAuto}
+            namePrefix=""
+            onChange={(change) =>
+              patch({
+                ...(change.enabled !== undefined && { huntAuto: change.enabled }),
+                ...(change.radius !== undefined && { huntRadius: change.radius }),
+                ...(change.cash !== undefined && { huntCash: change.cash })
+              })
+            }
+            onChoices={(huntChoices) => patch({ huntChoices })}
+            radius={form.huntRadius}
+          />
+
+          {/*
+            The loops this character owns, and the ones it merely walks, each
+            with a Start while the character is in the game to walk it.
+          */}
+          <LoopSection
+            {...shelf}
+            inherited={inheritedLoops}
+            loops={form.loops}
+            note={t('settings.movement.loopsNote')}
+            onStart={sheet.inGame ? onStartLoop : undefined}
+            onToggle={onToggleLoop}
+            /*
+              The one thing about this that can be wrong without
+              looking wrong. The shipped loops name rooms by
+              `map/room` in Paradigm's world, the one they were
+              recorded in; a realm pinned to the other bundled
+              world or to its own database has different rooms
+              behind the same numbers, and a route planned from
+              one goes somewhere nobody chose.
+            */
+            warning={
+              walksAnotherWorld(
+                servers.find((entry) => entry.name === form.serverName)?.database ?? ''
+              ) && form.loops.length > 0
+                ? t('settings.movement.loopsWarning')
+                : undefined
+            }
+          />
+        </SettingsSection>
+      )}
+
+      {shows('gear') && (
+        <SettingsSection {...sectionOf('gear')}>
+          {/*
+            The kit, and when to be in it (todo 00). The off-round
+            invocation is its own fieldset: another verb (`use`),
+            and the only control that spends a round.
+          */}
+          <EquipmentSetsFieldset
+            enabled={form.gearEnabled}
+            minSaved={form.gearResistMinSaved}
+            mobs={mobs}
+            namePrefix="gear"
+            onEnabled={(value) => patch({ gearEnabled: value })}
+            onMinSaved={(value) => patch({ gearResistMinSaved: value })}
+            onResists={(value) => patch({ gearResists: value })}
+            onSets={(gearSets) => patch({ gearSets })}
+            resists={form.gearResists}
+            sets={form.gearSets}
+          />
+
+          <BetterGearFields
+            namePrefix="gear"
+            onUpgrades={(upgrades) => patch({ loot: { ...form.loot, upgrades } })}
+            onWeights={(gearWeights) => patch({ loot: { ...form.loot, gearWeights } })}
+            onPerSlot={(gearOffersPerSlot) => patch({ gearOffersPerSlot })}
+            perSlot={form.gearOffersPerSlot}
+            upgrades={form.loot.upgrades}
+            weights={form.loot.gearWeights}
+          />
+
+          <OffRoundFields
+            every={form.gearOffRoundEvery}
+            item={form.gearOffRoundItem}
+            namePrefix="gear"
+            onEvery={(value) => patch({ gearOffRoundEvery: value })}
+            onItem={(value) => patch({ gearOffRoundItem: value })}
+          />
+        </SettingsSection>
+      )}
+
       {shows('train') && (
         <SettingsSection {...sectionOf('train')}>
           <fieldset className="settings-menus" data-fieldset="train">
             <legend>{t('settings.train.legend')}</legend>
             <p className="settings-warn">{t('settings.train.warning')}</p>
             {/* Collecting the level (todo 18), first: its points are what the stat screen spends. */}
-            <CheckField
-              checked={form.trainLevels}
-              hint={t('settings.train.levelsHint')}
-              label={t('settings.train.levels')}
-              name="train-levels"
-              setting="automation.train.levels"
-              onChange={(value) => patch({ trainLevels: value })}
-            />
+            <div className="settings-inline">
+              <CheckField
+                checked={form.trainLevels}
+                hint={t('settings.train.levelsHint')}
+                label={t('settings.train.levels')}
+                name="train-levels"
+                setting="automation.train.levels"
+                onChange={(value) => patch({ trainLevels: value })}
+              />
+              {form.trainLevels && (
+                <>
+                  {/* Only the rooms the realm says take this character at this level. */}
+                  <SelectField
+                    hint={t('settings.train.trainerHint')}
+                    label={t('settings.train.trainerLabel')}
+                    name="train-trainer"
+                    setting="automation.train.trainer"
+                    onChange={(value) => patch({ trainTrainer: value })}
+                    options={[
+                      { value: '', label: t('settings.train.trainerCheapest') },
+                      ...(trainers ?? []).map((entry) => ({
+                        value: String(entry.shop),
+                        label: t('settings.train.trainerOption', {
+                          name: entry.name,
+                          room: entry.roomName,
+                          cost: entry.cost.toLocaleString()
+                        })
+                      }))
+                    ]}
+                    value={form.trainTrainer}
+                    wide="pair"
+                  />
+                  <NumberField
+                    hint={t('settings.train.upToHint')}
+                    label={t('settings.train.upToLabel')}
+                    name="train-up-to"
+                    setting="automation.train.upTo"
+                    onChange={(value) => patch({ trainUpTo: value })}
+                    value={form.trainUpTo}
+                  />
+                </>
+              )}
+            </div>
             {form.trainLevels && (
               <>
-                {/* Only the rooms the realm says take this character at this level. */}
-                <SelectField
-                  hint={t('settings.train.trainerHint')}
-                  label={t('settings.train.trainerLabel')}
-                  name="train-trainer"
-                  setting="automation.train.trainer"
-                  onChange={(value) => patch({ trainTrainer: value })}
-                  options={[
-                    { value: '', label: t('settings.train.trainerCheapest') },
-                    ...(trainers ?? []).map((entry) => ({
-                      value: String(entry.shop),
-                      label: t('settings.train.trainerOption', {
-                        name: entry.name,
-                        room: entry.roomName,
-                        cost: entry.cost.toLocaleString()
-                      })
-                    }))
-                  ]}
-                  value={form.trainTrainer}
-                />
-                <NumberField
-                  hint={t('settings.train.upToHint')}
-                  label={t('settings.train.upToLabel')}
-                  name="train-up-to"
-                  setting="automation.train.upTo"
-                  onChange={(value) => patch({ trainUpTo: value })}
-                  value={form.trainUpTo}
-                />
                 {/*
                   Said out loud, because an empty picker and a
                   picker still loading look the same and mean
@@ -780,53 +857,6 @@ export default function CharacterForm({
         </SettingsSection>
       )}
 
-      {shows('gear') && (
-        <SettingsSection {...sectionOf('gear')}>
-          {/*
-            The kit, and when to be in it (todo 00). The off-round
-            invocation is its own fieldset: another verb (`use`),
-            and the only control that spends a round.
-          */}
-          <fieldset className="settings-menus" data-fieldset="gear">
-            <legend>{t('settings.gear.legend')}</legend>
-            <p className="settings-note">{t('settings.gear.note')}</p>
-            <GearSwitches
-              enabled={form.gearEnabled}
-              namePrefix="gear"
-              onEnabled={(value) => patch({ gearEnabled: value })}
-              onResists={(value) => patch({ gearResists: value })}
-              minSaved={form.gearResistMinSaved}
-              onMinSaved={(value) => patch({ gearResistMinSaved: value })}
-              resists={form.gearResists}
-            />
-            <GearSetList
-              mobs={mobs}
-              namePrefix="gear-set"
-              onChange={(gearSets) => patch({ gearSets })}
-              sets={form.gearSets}
-            />
-          </fieldset>
-
-          <BetterGearFields
-            namePrefix="gear"
-            onUpgrades={(upgrades) => patch({ loot: { ...form.loot, upgrades } })}
-            onWeights={(gearWeights) => patch({ loot: { ...form.loot, gearWeights } })}
-            onPerSlot={(gearOffersPerSlot) => patch({ gearOffersPerSlot })}
-            perSlot={form.gearOffersPerSlot}
-            upgrades={form.loot.upgrades}
-            weights={form.loot.gearWeights}
-          />
-
-          <OffRoundFields
-            every={form.gearOffRoundEvery}
-            item={form.gearOffRoundItem}
-            namePrefix="gear"
-            onEvery={(value) => patch({ gearOffRoundEvery: value })}
-            onItem={(value) => patch({ gearOffRoundItem: value })}
-          />
-        </SettingsSection>
-      )}
-
       {shows('quests') && (
         <SettingsSection {...sectionOf('quests')}>
           <QuestsFieldset
@@ -836,65 +866,6 @@ export default function CharacterForm({
             onRollTries={(questsRollTries) => patch({ questsRollTries })}
             rollTries={form.questsRollTries}
           />
-        </SettingsSection>
-      )}
-
-      {shows('remotes') && (
-        <SettingsSection {...sectionOf('remotes')}>
-          <fieldset className="settings-menus" data-fieldset="remotes">
-            <legend>{t('settings.remotes.legend')}</legend>
-            {/*
-              The third warning in the open, and it earns the place
-              the other two do: what this switch turns on is a channel
-              by which somebody else's typing moves this character.
-              Above the control, because a warning behind a hover is
-              one nobody reads until afterwards.
-            */}
-            <p className="settings-warn">{t('settings.remotes.channelWarning')}</p>
-            <CheckField
-              checked={form.answerRemotes}
-              hint={t('settings.remotes.answerHint')}
-              label={t('settings.remotes.enabledLabel')}
-              name="remotes-enabled"
-              setting="automation.remotes.enabled"
-              onChange={(value) => patch({ answerRemotes: value })}
-            />
-            <RemoteSwitches
-              autoJoin={form.remoteAutoJoin}
-              gang={form.remoteGang}
-              gangpath={form.remoteGangpath}
-              maxGets={form.remoteMaxGets}
-              name="remotes"
-              onAutoJoin={(value) => patch({ remoteAutoJoin: value })}
-              onMaxGets={(remoteMaxGets) => patch({ remoteMaxGets })}
-              onGang={(value) => patch({ remoteGang: value })}
-              onGangpath={(value) => patch({ remoteGangpath: value })}
-              onRelogAndPanic={(value) => patch({ remoteRelogAndPanic: value })}
-              relogAndPanic={form.remoteRelogAndPanic}
-            />
-
-            {/*
-              The per-player half, which the Player flyout also
-              writes — and it is here because the flyout can only
-              be opened on somebody the client has *seen*. A pair
-              of characters set up before either has logged in is
-              the ordinary case, and a permission reachable only
-              once the person is standing in front of you is one
-              you cannot prepare.
-            */}
-            <PlayerGrants
-              grants={form.remotePlayers}
-              onChange={(players) => patch({ remotePlayers: players })}
-            />
-            {/*
-              Where the third list is. A permission page showing two
-              of the three grants would have somebody auditing who
-              can drive this character conclude they had seen it all.
-            */}
-            <p className="settings-note">{t('settings.remotes.partyListNote')}</p>
-            <p className="settings-note">{t('settings.remotes.remoteControlNote')}</p>
-            <p className="settings-note">{t('settings.remotes.replyRoutingNote')}</p>
-          </fieldset>
         </SettingsSection>
       )}
 
@@ -914,74 +885,7 @@ export default function CharacterForm({
             />
           </fieldset>
 
-          <MacroSections form={form} patch={patch} />
-          <fieldset className="settings-menus" data-fieldset="talk-pvp">
-            <legend>{t('settings.health.pvpLegend')}</legend>
-            <CheckField
-              checked={form.pvpNotifyGang}
-              hint={t('settings.health.pvpNotifyHint')}
-              label={t('settings.health.pvpNotifyLabel')}
-              name="pvp-notify"
-              setting="automation.safety.pvp.notifyGang"
-              onChange={(value) => patch({ pvpNotifyGang: value })}
-            />
-            <SelectField
-              hint={t('settings.health.pvpActionHint')}
-              label={t('settings.health.pvpActionLabel')}
-              name="pvp-action"
-              setting="automation.safety.pvp.action"
-              onChange={(value) =>
-                patch({ pvpAction: PVP_ACTIONS.find((action) => action === value) ?? 'none' })
-              }
-              options={PVP_ACTIONS.map((action) => ({ value: action, label: action }))}
-              value={form.pvpAction}
-            />
-          </fieldset>
-        </SettingsSection>
-      )}
-
-      {shows('rewrites') && (
-        <SettingsSection {...sectionOf('rewrites')}>
-          <fieldset className="settings-menus" data-fieldset="rewrites-statline">
-            <legend>{t('settings.statline.legend')}</legend>
-            <CheckField
-              checked={form.statlineControl}
-              hint={t('settings.statline.controlHint')}
-              label={t('settings.statline.controlLabel')}
-              name="statline-control"
-              setting="automation.statline.control"
-              onChange={(value) => patch({ statlineControl: value })}
-            />
-            <p className="settings-note">{t('settings.statline.templateNote')}</p>
-          </fieldset>
-          <AsksFieldset asks={form.asks} namePrefix="" onChange={(asks) => patch({ asks })} />
-          <RewritesDesigner
-            figures={figures}
-            idPrefix="rewrites"
-            onChange={(next) => patch({ rewrites: next })}
-            palette={palette}
-            value={form.rewrites}
-          />
-        </SettingsSection>
-      )}
-
-      {shows('alerts') && (
-        <SettingsSection {...sectionOf('alerts')}>
-          <fieldset className="settings-menus" data-fieldset="alerts-rules">
-            {/*
-            The player's own rows first, because they decide before
-            the floor and the mute list below do — reading the
-            screen top to bottom should be reading the order the
-            client asks in (todo 29).
-          */}
-            <legend>{t('settings.alerts.ruleLegend')}</legend>
-            <p className="settings-note">{t('settings.alerts.ruleNote')}</p>
-            <AlertList
-              namePrefix="alert-rule"
-              onChange={(alertRules) => patch({ alertRules })}
-              rules={form.alertRules}
-            />
-          </fieldset>
+          <CharacterAliases form={form} patch={patch} />
           <AfkFieldset
             after={form.afkAfterMinutes}
             enabled={form.afkEnabled}
@@ -994,135 +898,87 @@ export default function CharacterForm({
         </SettingsSection>
       )}
 
-      {shows('movement') && (
-        <SettingsSection {...sectionOf('movement')}>
-          {/*
-            Four questions, four fieldsets (todo 00). This was one
-            fieldset of fourteen controls under a single *Walking a
-            Route* legend, which is a list rather than a form: doors,
-            the shadows, light, the kit and what a condition stops
-            are four separate decisions, and a reader looking for one
-            of them had to read all of it. The groups are the
-            questions, in the order a step asks them.
-          */}
-          <DoorsFieldset
-            choices={form.moveChoices}
-            namePrefix=""
-            onChange={patch}
-            onChoice={moveChoice}
-            picklocks={sheet.picklocks}
-            value={form}
-          />
+      {shows('macros') && (
+        <SettingsSection {...sectionOf('macros')}>
+          <CharacterKeys form={form} patch={patch} />
+        </SettingsSection>
+      )}
 
-          <fieldset className="settings-menus" data-fieldset="movement-stealth">
-            <legend>{t('settings.movement.stealthLegend')}</legend>
-            <SneakAndRunFields
-              choices={form.moveChoices}
-              namePrefix=""
-              onChange={patch}
-              onChoice={moveChoice}
-              value={form}
-            />
-          </fieldset>
-
-          <fieldset className="settings-menus" data-fieldset="movement-light">
-            <legend>{t('settings.movement.lightLegend')}</legend>
-            <LightFields
-              choices={form.moveChoices}
-              namePrefix=""
-              onChange={patch}
-              onChoice={moveChoice}
-              value={form}
-            />
-          </fieldset>
-
-          <fieldset className="settings-menus" data-fieldset="movement-afflictions">
-            <legend>{t('settings.movement.afflictionsLegend')}</legend>
-            <ConditionWaitFields namePrefix="" onChange={patch} value={form} />
-          </fieldset>
-
-          <KeepOutFieldset
-            namePrefix=""
-            onChange={(keepOutOf) => patch({ keepOutOf })}
-            value={form.keepOutOf}
-          />
-          <RoutingFieldset choices={form.moveChoices} namePrefix="" onChoice={moveChoice} />
-
-          <fieldset className="settings-menus" data-fieldset="movement-carry">
-            <legend>{t('settings.movement.carryLegend')}</legend>
-            <RecoverFields onChange={patch} value={form} />
+      {shows('remotes') && (
+        <SettingsSection {...sectionOf('remotes')}>
+          <fieldset className="settings-menus" data-fieldset="remotes">
+            <legend>{t('settings.remotes.legend')}</legend>
+            {/* In the open, above the switch: somebody else's typing moves this character. */}
+            <p className="settings-warn">{t('settings.remotes.channelWarning')}</p>
+            <p className="settings-note">{t('settings.remotes.remoteControlNote')}</p>
+            <p className="settings-note">{t('settings.remotes.replyRoutingNote')}</p>
             <CheckField
-              checked={form.collectKeys}
-              hint={t('settings.movement.collectKeysHint')}
-              label={t('settings.movement.collectKeys')}
-              name="collect-keys"
-              setting="automation.movement.collectKeys"
-              onChange={(value) => patch({ collectKeys: value })}
+              checked={form.answerRemotes}
+              hint={t('settings.remotes.answerHint')}
+              label={t('settings.remotes.enabledLabel')}
+              name="remotes-enabled"
+              setting="automation.remotes.enabled"
+              onChange={(value) => patch({ answerRemotes: value })}
+            />
+            <RemoteSwitches
+              autoJoin={form.remoteAutoJoin}
+              gang={form.remoteGang}
+              gangpath={form.remoteGangpath}
+              name="remotes"
+              onAutoJoin={(value) => patch({ remoteAutoJoin: value })}
+              onGang={(value) => patch({ remoteGang: value })}
+              onGangpath={(value) => patch({ remoteGangpath: value })}
+              onRelogAndPanic={(value) => patch({ remoteRelogAndPanic: value })}
+              relogAndPanic={form.remoteRelogAndPanic}
+            />
+
+            {/*
+              The per-player half, which the Player flyout also
+              writes — and it is here because the flyout can only
+              be opened on somebody the client has *seen*. A pair
+              of characters set up before either has logged in is
+              the ordinary case, and a permission reachable only
+              once the person is standing in front of you is one
+              you cannot prepare.
+            */}
+            <PlayerGrants
+              grants={form.remotePlayers}
+              onChange={(players) => patch({ remotePlayers: players })}
             />
           </fieldset>
+        </SettingsSection>
+      )}
 
-          {/*
-            What this character picks up, puts down, searches for
-            and banks — the same four fieldsets the Global page has
-            always had, which this page had none of (todo 03).
-            `resolveProfile` overlays whatever `automation:` a
-            profile states, so a character could hold its own
-            answers all along and no screen could write one.
-          */}
-          <CarrySections banks={banks} blocks={form} idPrefix="" onChange={patch} />
-
-          {/*
-            Where the character should be at all (todo 05), beside
-            the loops rather than under Training: what it decides
-            is a place, and the loop it runs when it gets there is
-            built from the survey rather than taken off the shelf
-            above.
-          */}
-          <HuntingFieldset
-            cash={form.huntCash}
-            choices={form.huntChoices}
-            enabled={form.huntAuto}
-            namePrefix=""
-            onChange={(change) =>
-              patch({
-                ...(change.enabled !== undefined && { huntAuto: change.enabled }),
-                ...(change.radius !== undefined && { huntRadius: change.radius }),
-                ...(change.cash !== undefined && { huntCash: change.cash })
-              })
-            }
-            onChoices={(huntChoices) => patch({ huntChoices })}
-            radius={form.huntRadius}
+      {shows('alerts') && (
+        <SettingsSection {...sectionOf('alerts')}>
+          <AlertsFieldset
+            namePrefix="alert-rule"
+            onChange={(alertRules) => patch({ alertRules })}
+            rules={form.alertRules}
           />
+        </SettingsSection>
+      )}
 
-          {/*
-            The loops this character owns, and the ones it merely
-            walks. A separate fieldset from the two switches above
-            rather than three more rows in one, because they answer
-            different questions: those are what a route may do on
-            the way, and this is where the character goes at all.
-          */}
-          <LoopSection
-            {...shelf}
-            inherited={inheritedLoops}
-            loops={form.loops}
-            note={t('settings.movement.loopsNote')}
-            onToggle={onToggleLoop}
-            /*
-              The one thing about this that can be wrong without
-              looking wrong. The shipped loops name rooms by
-              `map/room` in Paradigm's world, the one they were
-              recorded in; a realm pinned to the other bundled
-              world or to its own database has different rooms
-              behind the same numbers, and a route planned from
-              one goes somewhere nobody chose.
-            */
-            warning={
-              walksAnotherWorld(
-                servers.find((entry) => entry.name === form.serverName)?.database ?? ''
-              ) && form.loops.length > 0
-                ? t('settings.movement.loopsWarning')
-                : undefined
-            }
+      {shows('statline') && (
+        <SettingsSection {...sectionOf('statline')}>
+          <StatlineSections
+            asks={form.asks}
+            control={form.statlineControl}
+            namePrefix=""
+            onAsks={(asks) => patch({ asks })}
+            onControl={(statlineControl) => patch({ statlineControl })}
+          />
+        </SettingsSection>
+      )}
+
+      {shows('rewrites') && (
+        <SettingsSection {...sectionOf('rewrites')}>
+          <RewritesDesigner
+            figures={figures}
+            idPrefix="rewrites"
+            onChange={(next) => patch({ rewrites: next })}
+            palette={palette}
+            value={form.rewrites}
           />
         </SettingsSection>
       )}

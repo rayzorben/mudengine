@@ -1,30 +1,30 @@
 /**
- * The character page's Attacks fieldset: the attack and opener with the words
- * chosen for this character, hiding between fights, and how often the room is
- * looked at mid-fight. Out of `CharacterForm` whole (todo 118).
+ * The How to Attack fieldset, on the character page and Global: the attack and opener with the
+ * words chosen for this character, and hiding between fights beside the opener
+ * it serves. Out of `CharacterForm` whole (todo 118).
  */
 import type { ChosenWords } from '@shared/attackChoice';
-import { CheckField, NumberField } from './FormField';
+import { CheckField } from './FormField';
 import FightWordFields from './FightWordFields';
 import { t } from '../lib/i18n';
-import type { CharacterFields } from '../lib/characterForm';
+import type { CombatAttackForm } from '../lib/characterForm';
 
-type AttacksForm = Pick<
-  CharacterFields,
-  'combatAttack' | 'combatOpener' | 'combatHideForOpener' | 'combatRefresh'
->;
+type AttacksForm = Pick<CombatAttackForm, 'combatAttack' | 'combatOpener' | 'combatHideForOpener'>;
 
 export interface AttacksFieldsetProps {
   form: AttacksForm;
   patch(change: Partial<AttacksForm>): void;
-  /** The attack chosen for this character, for its placeholder. */
+  /** The attack chosen for this character, for its placeholder; none on Global. */
   chosen: ChosenWords | null;
+  /** Prefixed to each field's name, so the two pages' fields stay apart. */
+  namePrefix: string;
 }
 
 export default function AttacksFieldset({
   form,
   patch,
-  chosen
+  chosen,
+  namePrefix
 }: AttacksFieldsetProps): React.JSX.Element {
   return (
     <fieldset className="settings-menus" data-fieldset="combat-attacks">
@@ -36,25 +36,17 @@ export default function AttacksFieldset({
           onAttack={(value) => patch({ combatAttack: value })}
           onOpener={(value) => patch({ combatOpener: value })}
           opener={form.combatOpener}
-          prefix=""
+          prefix={namePrefix}
+        />
+        <CheckField
+          checked={form.combatHideForOpener}
+          hint={t('settings.combat.hideForOpenerHint')}
+          label={t('settings.combat.hideForOpener')}
+          name={`${namePrefix}hide-for-opener`}
+          setting="automation.combat.hideForOpener"
+          onChange={(value) => patch({ combatHideForOpener: value })}
         />
       </div>
-      <CheckField
-        checked={form.combatHideForOpener}
-        hint={t('settings.combat.hideForOpenerHint')}
-        label={t('settings.combat.hideForOpener')}
-        name="hide-for-opener"
-        setting="automation.combat.hideForOpener"
-        onChange={(value) => patch({ combatHideForOpener: value })}
-      />
-      <NumberField
-        hint={t('settings.combat.refreshHint')}
-        label={t('settings.combat.refreshLabel')}
-        name="refresh"
-        setting="automation.combat.refreshRounds"
-        onChange={(value) => patch({ combatRefresh: value })}
-        value={form.combatRefresh}
-      />
     </fieldset>
   );
 }

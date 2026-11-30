@@ -48,6 +48,8 @@ export default function PlayerGrants({
 
   return (
     <div className="remote-players">
+      {/* The second half of the same decision as Gang Permissions, headed the same way. */}
+      <h4 className="settings-subhead">{t('settings.remotes.playersLegend')}</h4>
       <TextField
         hint={t('settings.remotes.addPlayerHint')}
         label={t('settings.remotes.addPlayerLabel')}
@@ -67,6 +69,12 @@ export default function PlayerGrants({
         spellCheck={false}
         value={typed}
       />
+      {/*
+        Where the third list is. A permission page showing two of the three
+        grants would have somebody auditing who can drive this character
+        conclude they had seen it all.
+      */}
+      <p className="settings-note">{t('settings.remotes.partyListNote')}</p>
 
       {names.length === 0 ? null : (
         <div className="settings-chips" role="group">

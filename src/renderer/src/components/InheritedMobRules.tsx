@@ -68,7 +68,9 @@ export default function InheritedMobRules({
   // A list is read back at most this long, so a row copied past it would be lost on the next read.
   const full = own.length >= MOB_RULES_MOST;
   const wanted = query.trim().toLowerCase();
-  const matches = wanted.length === 0 ? rows : rows.filter(({ row }) => row.mob.includes(wanted));
+  // None until a name is typed: the note gives the counts, and forty rows from
+  // the top of MegaMUD's table pushed every fieldset under them off the screen.
+  const matches = wanted.length === 0 ? [] : rows.filter(({ row }) => row.mob.includes(wanted));
 
   return (
     <div className="mob-rules-inherited">
@@ -94,32 +96,34 @@ export default function InheritedMobRules({
           {t('settings.combat.mobRuleListFull', { most: MOB_RULES_MOST })}
         </p>
       )}
-      <ul className="mob-rules-inherited-list">
-        {matches.slice(0, SHOWN).map(({ row, source, replaced }) => (
-          <li
-            className="mob-rule-inherited"
-            data-replaced={replaced ? 'true' : 'false'}
-            key={row.mob}
-          >
-            <span className="mob-rule-name">{row.mob}</span>
-            <span>{TREATMENT_WORD[row.treat]()}</span>
-            <span className="chip info">{SOURCE_WORD[source]()}</span>
-            {replaced ? (
-              <span className="quiet-note">{t('settings.combat.mobRuleReplacedHere')}</span>
-            ) : full ? null : (
-              <button
-                className="quiet"
-                onClick={() => onOverride(row)}
-                onMouseDown={keepFocus}
-                title={t('settings.combat.mobRuleOverrideTitle', { mob: row.mob })}
-                type="button"
-              >
-                {t('settings.combat.mobRuleOverride')}
-              </button>
-            )}
-          </li>
-        ))}
-      </ul>
+      {matches.length > 0 && (
+        <ul className="mob-rules-inherited-list">
+          {matches.slice(0, SHOWN).map(({ row, source, replaced }) => (
+            <li
+              className="mob-rule-inherited"
+              data-replaced={replaced ? 'true' : 'false'}
+              key={row.mob}
+            >
+              <span className="mob-rule-name">{row.mob}</span>
+              <span>{TREATMENT_WORD[row.treat]()}</span>
+              <span className="chip info">{SOURCE_WORD[source]()}</span>
+              {replaced ? (
+                <span className="quiet-note">{t('settings.combat.mobRuleReplacedHere')}</span>
+              ) : full ? null : (
+                <button
+                  className="quiet"
+                  onClick={() => onOverride(row)}
+                  onMouseDown={keepFocus}
+                  title={t('settings.combat.mobRuleOverrideTitle', { mob: row.mob })}
+                  type="button"
+                >
+                  {t('settings.combat.mobRuleOverride')}
+                </button>
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
       {matches.length > SHOWN && (
         <p className="quiet-note">
           {t('settings.combat.mobRuleInheritedMore', { more: matches.length - SHOWN })}

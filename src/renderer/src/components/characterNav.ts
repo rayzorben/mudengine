@@ -7,6 +7,23 @@ import type { NavFieldset, NavSection } from './SettingsNav';
 
 import { isRemoteSessionId } from '@shared/peerRelay';
 import { t } from '../lib/i18n';
+import {
+  AFK_FIELDSET,
+  COMBAT_FIELDSETS,
+  HEALTH_FIELDSETS,
+  SPELLS_FIELDSETS,
+  PARTY_FIELDSETS,
+  MOVEMENT_FIELDSETS,
+  LOOT_FIELDSETS,
+  HUNTING_FIELDSETS,
+  GEAR_FIELDSETS,
+  TRAINING_FIELDSETS,
+  QUESTS_FIELDSETS,
+  REMOTES_FIELDSETS,
+  ALERTS_FIELDSETS,
+  STATLINE_FIELDSETS,
+  REWRITES_FIELDSETS
+} from './sectionFieldsets';
 import { CHARACTER_SECTIONS, type CharacterSection } from '../lib/characterForm';
 
 export const CHARACTER_SECTION_LABEL: Record<CharacterSection, string> = {
@@ -17,12 +34,16 @@ export const CHARACTER_SECTION_LABEL: Record<CharacterSection, string> = {
   spells: t('settings.tabs.spells'),
   party: t('settings.tabs.party'),
   movement: t('settings.tabs.movement'),
+  loot: t('settings.tabs.loot'),
+  hunting: t('settings.tabs.hunting'),
   gear: t('settings.tabs.gear'),
   train: t('settings.tabs.train'),
   quests: t('settings.tabs.quests'),
-  remotes: t('settings.tabs.remotes'),
   talk: t('settings.tabs.talk'),
+  macros: t('settings.client.tabs.keys'),
+  remotes: t('settings.tabs.remotes'),
   alerts: t('settings.tabs.alerts'),
+  statline: t('settings.tabs.statline'),
   rewrites: t('settings.tabs.rewrites')
 };
 
@@ -35,71 +56,33 @@ export const CHARACTER_SECTION_LABEL: Record<CharacterSection, string> = {
  * be third today. Each `id` matches the `data-fieldset` on the fieldset
  * itself, which is the whole of the contract between the two.
  *
- * A section with one fieldset lists none: the section's own row already goes
- * there, and a single child under it would be the same press written twice.
- * `profile` has no fieldsets at all: its fields sit directly in the section.
+ * Every fieldset the form draws is listed, in the order drawn, so none is
+ * reached only by scrolling. `profile` has no fieldsets at all: its fields sit
+ * directly in the section.
  */
 const SECTION_FIELDSETS: Record<CharacterSection, readonly NavFieldset[]> = {
   profile: [],
-  login: [{ id: 'login', label: t('settings.login.legend') }],
-  combat: [
-    { id: 'combat-attack', label: t('settings.combat.attackLegend') },
-    { id: 'combat-attacks', label: t('settings.combat.attacksLegend') },
-    { id: 'combat-monsters', label: t('settings.combat.monstersLegend') },
-    { id: 'combat-odds', label: t('settings.combat.oddsLegend') },
-    { id: 'combat-mob-rules', label: t('settings.combat.mobRuleLegend') }
-  ],
-  health: [
-    { id: 'health-recover', label: t('settings.health.recoverLegend') },
-    { id: 'health-retreat', label: t('settings.health.retreatLegend') },
-    { id: 'health-hangup', label: t('settings.health.hangUpLegend') },
-    { id: 'health-potions', label: t('settings.health.potionRuleLegend') }
-  ],
-  spells: [
-    { id: 'spells-round', label: t('settings.spells.legend') },
-    { id: 'spells-drain', label: t('settings.spells.drainLegend') },
-    { id: 'spells-heal', label: t('settings.spells.healLegend') },
-    { id: 'spells-cures', label: t('settings.spells.cureLegend') },
-    { id: 'spells-blessings', label: t('settings.spells.blessingsLegend') },
-    { id: 'spells-invoke', label: t('settings.spells.invokeLegend') }
-  ],
-  party: [
-    { id: 'party-follow', label: t('settings.party.legend') },
-    { id: 'party-healing', label: t('settings.party.healLegend') },
-    { id: 'party-remotes', label: t('settings.party.remotesLegend') }
-  ],
-  movement: [
-    { id: 'movement-doors', label: t('settings.movement.doorsLegend') },
-    { id: 'movement-stealth', label: t('settings.movement.stealthLegend') },
-    { id: 'movement-light', label: t('settings.movement.lightLegend') },
-    { id: 'movement-afflictions', label: t('settings.movement.afflictionsLegend') },
-    { id: 'movement-keep-out', label: t('settings.movement.keepOutLegend') },
-    { id: 'movement-routing', label: t('settings.movement.routingLegend') },
-    { id: 'movement-carry', label: t('settings.movement.carryLegend') },
-    { id: 'hunting', label: t('settings.hunting.legend') }
-  ],
-  gear: [
-    { id: 'gear', label: t('settings.gear.legend') },
-    { id: 'gear-better', label: t('settings.gear.betterLegend') },
-    { id: 'gear-offround', label: t('settings.gear.offRoundLegend') }
-  ],
-  train: [{ id: 'train', label: t('settings.train.legend') }],
-  quests: [{ id: 'quests', label: t('settings.quests.legend') }],
-  remotes: [{ id: 'remotes', label: t('settings.remotes.legend') }],
+  login: [{ id: 'login', label: t('settings.realms.loginLegend') }],
+  combat: COMBAT_FIELDSETS,
+  health: HEALTH_FIELDSETS,
+  spells: SPELLS_FIELDSETS,
+  party: PARTY_FIELDSETS,
+  movement: MOVEMENT_FIELDSETS,
+  loot: LOOT_FIELDSETS,
+  hunting: HUNTING_FIELDSETS,
+  gear: GEAR_FIELDSETS,
+  train: TRAINING_FIELDSETS,
+  quests: QUESTS_FIELDSETS,
   talk: [
     { id: 'talk', label: t('settings.talk.legend') },
     { id: 'talk-aliases', label: t('settings.aliases.legend') },
-    { id: 'keys', label: t('settings.keys.legend') },
-    { id: 'talk-pvp', label: t('settings.health.pvpLegend') }
+    AFK_FIELDSET
   ],
-  alerts: [
-    { id: 'alerts-rules', label: t('settings.alerts.ruleLegend') },
-    { id: 'alerts-afk', label: t('settings.afk.legend') }
-  ],
-  rewrites: [
-    { id: 'rewrites-statline', label: t('settings.statline.legend') },
-    { id: 'rewrites-asks', label: t('settings.asks.legend') }
-  ]
+  macros: [{ id: 'keys', label: t('settings.keys.legend') }],
+  remotes: REMOTES_FIELDSETS,
+  alerts: ALERTS_FIELDSETS,
+  statline: STATLINE_FIELDSETS,
+  rewrites: REWRITES_FIELDSETS
 };
 
 /** The rail's rows for the character page, in the order the form draws them. */

@@ -730,8 +730,6 @@ export default function App() {
     returnFocus();
   }, [returnFocus]);
 
-  const settingsApi = useSettingsApi(api, reveal, sessions);
-
   /** What a typed query reaches past the commands (`lib/paletteFind.ts`). */
   const acquireItem = useAcquireItem(api, session, noticeTo);
   const findFromPalette = usePaletteFind({
@@ -761,6 +759,7 @@ export default function App() {
     walkOn
   } = useMovement({ api, session, profiles, returnFocus, say: sayOnScreen });
   const recentMenu = useRecentMenu({ api, openRouteOn, sayRefusal });
+  const settingsApi = useSettingsApi(api, reveal, sessions, sayRefusal);
   const chooseLoop = useLoopJoin({ api, session, runChosenLoop, openToJoin, say: noticeTo });
 
   /** The loop builder, addressed at the shown character. */

@@ -24,6 +24,7 @@ import {
   combatChoices,
   type CombatCaps,
   type CombatChoices,
+  type CombatConfig,
   GEAR_RANGES,
   QUESTS_RANGES,
   REMOTES_RANGES,
@@ -40,10 +41,9 @@ import type { AsksConfig } from '@shared/asks';
 import {
   DEFAULT_SAFETY,
   HANG_UP_RANGES,
-  RETREAT_STRATEGIES,
+  asRetreatStrategy,
   type HangUpConfig,
-  type PvpAction,
-  type RetreatStrategy
+  type PvpAction
 } from '@shared/safety';
 import { int, sameJson } from '@shared/values';
 import type { MobRule } from '@shared/mobRules';
@@ -128,12 +128,16 @@ export const CHARACTER_SECTIONS = [
   'spells',
   'party',
   'movement',
+  'loot',
+  'hunting',
   'gear',
   'train',
   'quests',
-  'remotes',
   'talk',
+  'macros',
+  'remotes',
   'alerts',
+  'statline',
   'rewrites'
 ] as const;
 export type CharacterSection = (typeof CHARACTER_SECTIONS)[number];
@@ -614,20 +618,9 @@ export function formOf(entry: ProfileEditable): CharacterFields {
     hangUpNakedMargin: percent(entry.hangUp.nakedMargin),
     pvpNotifyGang: entry.pvp.notifyGang,
     pvpAction: entry.pvp.action,
-    combatAttack: entry.combat.attack,
-    combatOpener: entry.combat.opener,
-    combatHideForOpener: entry.combat.hideForOpener,
-    combatEngage: entry.combat.engage,
-    combatRetaliate: entry.combat.retaliate,
-    combatPoliteAttacks: entry.combat.politeAttacks,
-    combatMaxMobs: String(entry.combat.maxMobs),
+    ...combatAttackFormOf(entry.combat),
     party: partyFormOf(entry.party),
-    // A percentage on screen and a fraction in the file, like every other
-    // threshold here: one representation on disk, the one people think in on
-    // the form.
-    combatRefresh: String(entry.combat.refreshRounds),
     combatMobRules: entry.combat.mobRules.map((row) => ({ ...row })),
-    combatMinMobs: String(entry.combat.minMobs),
     combatCaps: combatCaps({ ...entry.combat }),
     combatChoices: combatChoices({ ...entry.combat }),
     restBelow: percent(entry.health.restBelow),
@@ -804,9 +797,7 @@ export function draftOf(form: CharacterFields): ProfileDraft {
       belowHealth: (Number.parseInt(form.retreatBelow, 10) || 0) / 100,
       belowMana: (Number.parseInt(form.retreatBelowMana, 10) || 0) / 100,
       whenOutnumbered: Number.parseInt(form.retreatOutnumbered, 10) || 0,
-      strategy: RETREAT_STRATEGIES.includes(form.retreatStrategy as RetreatStrategy)
-        ? (form.retreatStrategy as RetreatStrategy)
-        : 'step-back',
+      strategy: asRetreatStrategy(form.retreatStrategy),
       safeHavenRoom: form.retreatHaven.trim()
     },
     fleeGoto: {
@@ -816,16 +807,8 @@ export function draftOf(form: CharacterFields): ProfileDraft {
       resume: form.fleeGotoResume
     },
     combat: {
-      attack: form.combatAttack,
-      opener: form.combatOpener,
-      hideForOpener: form.combatHideForOpener,
-      engage: form.combatEngage,
-      retaliate: form.combatRetaliate,
-      politeAttacks: form.combatPoliteAttacks,
-      maxMobs: Number.parseInt(form.combatMaxMobs, 10) || 0,
-      refreshRounds: Number.parseInt(form.combatRefresh, 10) || 0,
+      ...combatAttackOf(form),
       mobRules: form.combatMobRules,
-      minMobs: Math.max(0, Number.parseInt(form.combatMinMobs, 10) || 0),
       ...form.combatCaps,
       // The fields keep each figure as typed; the draft holds risky under safe.
       ...combatChoices(form.combatChoices)
@@ -1204,17 +1187,9 @@ export function emptyForm(
     hangUpNakedMargin: percent(hangUp.nakedMargin),
     pvpNotifyGang: pvp.notifyGang,
     pvpAction: pvp.action,
-    combatAttack: combat.attack,
-    combatOpener: combat.opener,
-    combatHideForOpener: combat.hideForOpener,
-    combatEngage: combat.engage,
-    combatRetaliate: combat.retaliate,
-    combatPoliteAttacks: combat.politeAttacks,
-    combatMaxMobs: String(combat.maxMobs),
+    ...combatAttackFormOf(combat),
     party: partyFormOf(party),
-    combatRefresh: String(combat.refreshRounds),
     combatMobRules: combat.mobRules.map((row) => ({ ...row })),
-    combatMinMobs: String(combat.minMobs),
     combatCaps: combatCaps({ ...combat }),
     combatChoices: combatChoices({ ...combat }),
     restBelow: percent(health.restBelow),
@@ -1338,6 +1313,62 @@ export function emptyForm(
     statlineControl: statline.control,
     asks: { ...(defaults?.automation.asks ?? DEFAULT_CONFIG.automation.asks) },
     rewrites
+  };
+}
+
+/** The fields When to Attack and How to Attack draw, each figure as typed (ui_cleanup 14). */
+export type CombatAttackForm = Pick<
+  CharacterFields,
+  | 'combatAttack'
+  | 'combatOpener'
+  | 'combatHideForOpener'
+  | 'combatEngage'
+  | 'combatRetaliate'
+  | 'combatPoliteAttacks'
+  | 'combatMaxMobs'
+  | 'combatMinMobs'
+  | 'combatRefresh'
+>;
+
+/** The `automation.combat` keys those two fieldsets edit. */
+type CombatAttack = Pick<
+  CombatConfig,
+  | 'attack'
+  | 'opener'
+  | 'hideForOpener'
+  | 'engage'
+  | 'retaliate'
+  | 'politeAttacks'
+  | 'maxMobs'
+  | 'minMobs'
+  | 'refreshRounds'
+>;
+
+export function combatAttackFormOf(combat: CombatAttack): CombatAttackForm {
+  return {
+    combatAttack: combat.attack,
+    combatOpener: combat.opener,
+    combatHideForOpener: combat.hideForOpener,
+    combatEngage: combat.engage,
+    combatRetaliate: combat.retaliate,
+    combatPoliteAttacks: combat.politeAttacks,
+    combatMaxMobs: String(combat.maxMobs),
+    combatMinMobs: String(combat.minMobs),
+    combatRefresh: String(combat.refreshRounds)
+  };
+}
+
+export function combatAttackOf(form: CombatAttackForm): CombatAttack {
+  return {
+    attack: form.combatAttack,
+    opener: form.combatOpener,
+    hideForOpener: form.combatHideForOpener,
+    engage: form.combatEngage,
+    retaliate: form.combatRetaliate,
+    politeAttacks: form.combatPoliteAttacks,
+    maxMobs: Number.parseInt(form.combatMaxMobs, 10) || 0,
+    minMobs: Math.max(0, Number.parseInt(form.combatMinMobs, 10) || 0),
+    refreshRounds: Number.parseInt(form.combatRefresh, 10) || 0
   };
 }
 

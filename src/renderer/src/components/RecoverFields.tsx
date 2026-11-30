@@ -1,76 +1,98 @@
 import { CheckField, NumberField } from './FormField';
 import { t } from '../lib/i18n';
 
-/** What the character does about its gear after a death, as the form holds it. */
-export interface RecoverSwitches {
+/** The corpse row both pages draw: the walk back, putting the gear on, the hold. */
+export interface CorpseSwitches {
   recoverGear: boolean;
-  recoverGearFloor: string;
-  recoverGearTries: string;
   reequipOnRecover: boolean;
   gearLockHours: string;
 }
 
+/** The two bounds on the walk back, drawn on the character page. */
+export interface RecoverBounds {
+  recoverGearFloor: string;
+  recoverGearTries: string;
+}
+
+/** What the character does about its gear after a death, as the form holds it. */
+export type RecoverSwitches = CorpseSwitches & RecoverBounds;
+
 export interface RecoverFieldsProps {
-  value: RecoverSwitches;
+  value: CorpseSwitches;
   onChange(patch: Partial<RecoverSwitches>): void;
+  /** Put before each field's name, so the two pages' fields keep apart. */
+  namePrefix: string;
+  /** The walk back's bounds, where the page offers them. */
+  bounds?: RecoverBounds;
 }
 
 /**
- * The gear after a death: the walk back for it, its two bounds, and putting it
- * on after `recover corpse`, with how long a death holds the saved gear. A
- * fragment, so each field stays a cell of the fieldset's grid.
+ * The gear after a death, inside Recovering Your Corpse on both pages: one row
+ * of the walk back, putting the gear on after `recover corpse` and how long a
+ * death holds the saved gear, then the walk back's two bounds where the page
+ * draws them.
  */
-export default function RecoverFields({ value, onChange }: RecoverFieldsProps): React.JSX.Element {
+export default function RecoverFields({
+  value,
+  onChange,
+  namePrefix,
+  bounds
+}: RecoverFieldsProps): React.JSX.Element {
   return (
     <>
-      <CheckField
-        checked={value.recoverGear}
-        hint={t('settings.movement.recoverGearHint')}
-        label={t('settings.movement.recoverGear')}
-        name="recover-gear"
-        setting="automation.movement.recoverGear"
-        onChange={(checked) => onChange({ recoverGear: checked })}
-      />
+      <div className="settings-inline">
+        <CheckField
+          checked={value.recoverGear}
+          hint={t('settings.movement.recoverGearHint')}
+          label={t('settings.movement.recoverGear')}
+          name={`${namePrefix}recover-gear`}
+          setting="automation.movement.recoverGear"
+          onChange={(checked) => onChange({ recoverGear: checked })}
+        />
+        <CheckField
+          checked={value.reequipOnRecover}
+          hint={t('settings.movement.reequipOnRecoverHint')}
+          label={t('settings.movement.reequipOnRecover')}
+          name={`${namePrefix}reequip-on-recover`}
+          setting="automation.movement.reequipOnRecover"
+          onChange={(checked) => onChange({ reequipOnRecover: checked })}
+        />
+        <NumberField
+          hint={t('settings.movement.gearLockHoursHint')}
+          label={t('settings.movement.gearLockHoursLabel')}
+          name={`${namePrefix}gear-lock-hours`}
+          setting="automation.movement.gearLockHours"
+          unit="hours"
+          onChange={(hours) => onChange({ gearLockHours: hours })}
+          value={value.gearLockHours}
+        />
+      </div>
       {/*
         The bounds, drawn only where the switch is on: two numbers limiting a
         feature nobody has turned on are two controls that do nothing (todo 21).
       */}
-      {value.recoverGear && (
+      {bounds !== undefined && value.recoverGear && (
         <div className="settings-inline">
           <NumberField
             hint={t('settings.movement.recoverGearFloorHint')}
             label={t('settings.movement.recoverGearFloorLabel')}
-            name="recover-gear-floor"
+            name={`${namePrefix}recover-gear-floor`}
             setting="automation.movement.recoverGearFloor"
+            unit="lives"
             onChange={(floor) => onChange({ recoverGearFloor: floor })}
-            value={value.recoverGearFloor}
+            value={bounds.recoverGearFloor}
           />
           <NumberField
             hint={t('settings.movement.recoverGearTriesHint')}
             label={t('settings.movement.recoverGearTriesLabel')}
-            name="recover-gear-tries"
+            name={`${namePrefix}recover-gear-tries`}
             setting="automation.movement.recoverGearTries"
+            unit="tries"
             onChange={(tries) => onChange({ recoverGearTries: tries })}
-            value={value.recoverGearTries}
+            value={bounds.recoverGearTries}
           />
         </div>
       )}
-      <CheckField
-        checked={value.reequipOnRecover}
-        hint={t('settings.movement.reequipOnRecoverHint')}
-        label={t('settings.movement.reequipOnRecover')}
-        name="reequip-on-recover"
-        setting="automation.movement.reequipOnRecover"
-        onChange={(checked) => onChange({ reequipOnRecover: checked })}
-      />
-      <NumberField
-        hint={t('settings.movement.gearLockHoursHint')}
-        label={t('settings.movement.gearLockHoursLabel')}
-        name="gear-lock-hours"
-        setting="automation.movement.gearLockHours"
-        onChange={(hours) => onChange({ gearLockHours: hours })}
-        value={value.gearLockHours}
-      />
     </>
   );
 }

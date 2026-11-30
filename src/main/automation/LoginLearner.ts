@@ -231,7 +231,11 @@ export class LoginLearner implements SessionModule, LearnedWayIn {
   /** The login reached the realm: keep what it taught, count what was seen, forget what has gone. */
   private completed(): void {
     this.done = true;
-    let kept = this.record;
+    // Counted before this login's lessons: the login that taught a row does not see it again.
+    const forgetAfter = Math.max(1, tuning().login.forgetAfterMisses);
+    const before = this.record;
+    const { record: counted, forgotten } = wayInCompleted(before, this.seen, forgetAfter);
+    let kept = counted;
     for (const when of this.taught.retired) {
       kept = retire(kept, when);
       const step = this.config.steps.find((script) => script.when === when);
@@ -250,15 +254,25 @@ export class LoginLearner implements SessionModule, LearnedWayIn {
         'login-learn'
       );
     }
-    const forgetAfter = Math.max(1, tuning().login.forgetAfterMisses);
-    const { record, forgotten } = wayInCompleted(kept, this.seen, forgetAfter);
     const changed =
-      kept !== this.record ||
+      kept !== counted ||
       forgotten.length > 0 ||
-      record.rows.some((row, index) => row.missed !== kept.rows[index]?.missed);
-    this.record = record;
+      counted.rows.some((row, index) => {
+        const was = before.rows[index];
+        return row.missed !== was?.missed || row.seenAgain !== was.seenAgain;
+      });
+    this.record = kept;
     this.taught = NOTHING_LEARNED;
-    if (changed) this.store.write(record);
+    if (changed) this.store.write(kept);
+    for (const row of kept.rows) {
+      if (!row.seenAgain || before.rows.some((was) => was.when === row.when && was.seenAgain)) {
+        continue;
+      }
+      this.notice(
+        t('automation.login.learn.kept', { promptText: row.when, answer: shown(row.send) }),
+        'login-learn'
+      );
+    }
     for (const row of forgotten) {
       this.notice(
         t('automation.login.learn.forgot', {

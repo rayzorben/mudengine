@@ -11,7 +11,7 @@ export interface LightSwitches {
   buyLight: boolean;
 }
 
-export interface LightFieldsProps {
+export interface LightFieldsetProps {
   value: LightSwitches;
   onChange(patch: Partial<LightSwitches>): void;
   /** How many lights to buy where the realm states no uses (todo 118). */
@@ -22,20 +22,19 @@ export interface LightFieldsProps {
 }
 
 /**
- * The light fieldset's switches, drawn by both settings forms: Provide Light
- * and the three that depend on it, shown whether it is on or off (todo
- * 20261102-1830-01). A fragment, so each switch stays a cell of the
- * fieldset's grid.
+ * The Light fieldset, drawn by both settings forms: Auto-Light and the three
+ * that depend on it, shown whether it is on or off (todo 20261102-1830-01).
  */
-export default function LightFields({
+export default function LightFieldset({
   value,
   onChange,
   choices,
   onChoice,
   namePrefix
-}: LightFieldsProps): React.JSX.Element {
+}: LightFieldsetProps): React.JSX.Element {
   return (
-    <>
+    <fieldset className="settings-menus" data-fieldset="movement-light">
+      <legend>{t('settings.movement.lightLegend')}</legend>
       <CheckField
         checked={value.provideLight}
         hint={t('settings.movement.provideLightHint')}
@@ -88,6 +87,6 @@ export default function LightFields({
           />
         )}
       </div>
-    </>
+    </fieldset>
   );
 }

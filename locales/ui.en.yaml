@@ -430,10 +430,10 @@ notices:
         ran: Auto-Hangup off never stopped it, and now it has its own switch.'
     fightChoices:
       one: 'Combat, spell, hang-up and gear choices the client made on its own (costly monsters,
-        weapon swaps, monsters run from, fight odds, Auto Choose weights, the wait after a run,
+        weapon swaps, monsters run from, fight odds, Auto-Choose weights, the wait after a run,
         resist armour) are now settings, added to {fileList} at what the client already did.'
       many: 'Combat, spell, hang-up and gear choices the client made on its own (costly monsters,
-        weapon swaps, monsters run from, fight odds, Auto Choose weights, the wait after a run,
+        weapon swaps, monsters run from, fight odds, Auto-Choose weights, the wait after a run,
         resist armour) are now settings, added to {count} files ({fileList}) at what the client
         already did.'
     walkChoices:
@@ -523,14 +523,14 @@ notices:
       many: 'Buy a Key on the Way was added, on, to {count} files: {fileList}'
       one: 'Buy a Key on the Way was added, on, to {fileList}'
     comebackRooms:
-      many: 'Walk Back For a Member ({rooms} rooms) was added to {count} files: {fileList}'
-      one: 'Walk Back For a Member ({rooms} rooms) was added to {fileList}'
+      many: 'Walk Back Up To ({rooms} rooms) was added to {count} files: {fileList}'
+      one: 'Walk Back Up To ({rooms} rooms) was added to {fileList}'
     reinviteMinutes:
-      many: 'Re-form the Party After a Disconnect ({minutes} min) was added to {count} files: {fileList}'
-      one: 'Re-form the Party After a Disconnect ({minutes} min) was added to {fileList}'
+      many: 'Re-form After Hangup ({minutes} min) was added to {count} files: {fileList}'
+      one: 'Re-form After Hangup ({minutes} min) was added to {fileList}'
     reinviteADay:
-      many: 'Re-form the Party After a Disconnect went from {from} to {minutes} min, so the loop waits for a member who hung up, in {count} files: {fileList}'
-      one: 'Re-form the Party After a Disconnect went from {from} to {minutes} min, so the loop waits for a member who hung up, in {fileList}'
+      many: 'Re-form After Hangup went from {from} to {minutes} min, so the loop waits for a member who hung up, in {count} files: {fileList}'
+      one: 'Re-form After Hangup went from {from} to {minutes} min, so the loop waits for a member who hung up, in {fileList}'
     regroupUntilBack:
       many: "Rejoin Wait went from {from} min to 0, so after a room's command splits the party the walk waits until everyone is back, in {count} files: {fileList}"
       one: "Rejoin Wait went from {from} min to 0, so after a room's command splits the party the walk waits until everyone is back, in {fileList}"
@@ -900,6 +900,8 @@ notices:
     sharedSpotWorthWent: The "Shared Spot Worth %" setting was removed from {file}. Exp is split
       with everyone hitting a monster when it dies, so a lair with another player in it is rated on
       what it pays.
+    shippedLoginCorrected: The login in {file} was replaced with this BBS's own prompts. The one
+      it shipped with was another BBS's and could not get past this one's menus.
     roomCostLimitWent: The "Skip Rooms Costing Over %" setting was removed from {file}. The
       Hunting Grounds card now rates every spot with the simulator, which leaves out a spot that
       kills too often.
@@ -907,6 +909,8 @@ notices:
       the client does not know which room it is, the game''s own line is shown instead.'
     shelfStrikesLearned: The shipped shop design in {file} now strikes out a scroll whose spell
       you already have.
+    designsRenamed: 'In {file}, the shipped designs are now named Statline, Inventory, Who list
+      and Shop list, as the game calls what they draw.'
     exitsDesigned: 'The "Obvious exits:" line can now be redrawn with the world database''s hidden
       exits in it, as "south (hidden)". A design for it, off, was added to the designs in {file};
       turn it on under Rewrites.'
@@ -932,29 +936,28 @@ notices:
       many: '{count} character files moved into their own folders, so each can hold its own loops.'
       one: 1 character file moved into its own folder, so it can hold its own loops.
     partyPacing:
-      many: 'The party settings (Wait For Party Members, the @party relay and the rest) were added
+      many: 'The party settings (Wait If Members Below %, the @party relay and the rest) were added
         to {count} files: {fileList}'
-      one: 'The party settings (Wait For Party Members, the @party relay and the rest) were added
+      one: 'The party settings (Wait If Members Below %, the @party relay and the rest) were added
         to {fileList}'
     healChoice:
-      many:
-        'Auto Choose Best Heal was added to {count} files, turned on where Auto Choose Best Spell
+      many: 'Auto-Choose Heal was added to {count} files, turned on where Auto-Choose Attack Spell
         is on: {fileList}'
-      one: 'Auto Choose Best Heal was added to {fileList}, turned on where Auto Choose Best Spell is
+      one: 'Auto-Choose Heal was added to {fileList}, turned on where Auto-Choose Attack Spell is
         on.'
     healMinMana:
       many: "Healing got its own mana floor, set to each file's attack spell floor, in {count}
         files: {fileList}"
       one: 'Healing got its own mana floor, set to the attack spell floor, in {fileList}.'
     autoJoin:
-      many: 'Join When Invited was added, off, to {count} files: {fileList}'
-      one: 'Join When Invited was added, off, to {fileList}'
+      many: 'Join Party if Invited was added, off, to {count} files: {fileList}'
+      one: 'Join Party if Invited was added, off, to {fileList}'
     drainStated:
       many: 'Drain When Hurt was added, off, to {count} files: {fileList}'
       one: 'Drain When Hurt was added, off, to {fileList}'
     blessingChoice:
-      many: 'Auto Choose Blessings was added, off, to {count} files: {fileList}'
-      one: 'Auto Choose Blessings was added, off, to {fileList}'
+      many: 'Auto-Choose Bless Spells was added, off, to {count} files: {fileList}'
+      one: 'Auto-Choose Bless Spells was added, off, to {fileList}'
     manaRest:
       many: 'Meditate If Below Mana % and Keep Meditating To Mana % are now Rest If Below Mana % and
         Rest To Mana %, with Use Meditate on where mana was rested for, in {count} files: {fileList}'
@@ -5387,7 +5390,7 @@ settings:
     stopBefore: Stop before entering
     avoid: Avoid
     levels: Levels
-    add: Add Room Name
+    add: Add a room name
     removeAria: 'Remove room name {number}'
     refusal:
       code: the code is one to eight characters, with no spaces or colons
@@ -5405,7 +5408,7 @@ settings:
     lineAria: 'Alias {number}: line'
     wordPlaceholder: kk
     linePlaceholder: pu kobold
-    add: Add Alias
+    add: Add an alias
     removeAria: 'Remove alias {number}'
     dropsGlobal: An empty line drops Global's alias of this word for this character
     refusal:
@@ -5431,7 +5434,7 @@ settings:
     pressAria: 'Key {number}: press to change'
     lineAria: 'Key {number}: line'
     linePlaceholder: rest
-    add: Add Key
+    add: Add a key
     removeAria: 'Remove key {number}'
     refusal:
       chord: it names no key
@@ -5463,21 +5466,22 @@ settings:
     confirmRemoveCharacter: Remove this character?
     confirmYes: Yes, remove
     createCharacter: Create character
-    remove: Remove
+    removeCharacter: Remove Character
+    removeRealm: Remove Realm
   advanced:
     toggle: 'Advanced: {label}'
     togglePlain: Advanced
   advancedWire: the connection
+  advancedEncoding: encoding
   afk:
     legend: Away From Keyboard
-    enabled: Auto-Reply to Telepaths When Away
+    enabled: Auto-Reply When AFK
     enabledHint: After the minutes below with nothing typed for this character, incoming telepaths
       get the reply, once per sender every ten minutes, and never for an @ command.
-    afterLabel: Away After, min
-    afterHint: Minutes without a keystroke for this character before it counts as away. Low health
-      hangs up only while you are away, and a character naked after a death hangs up when away and
-      something is attacking.
-    replyLabel: Away Reply
+    afterLabel: AFK After
+    afterHint: Minutes with nothing typed for this character before it counts as AFK, which is also
+      when low health or being naked after a death may hang it up.
+    replyLabel: AFK Reply
     replyHint: MegaMUD's own {AFK} is what other MegaMUD clients recognize; you can write anything.
   alerts:
     channel:
@@ -5495,7 +5499,7 @@ settings:
       vitals: vitals
     # The player's own rows, and the only thing that decides (todo 02). The
     # severity floor and the per-channel mute list stood beside them until then.
-    ruleLegend: Your own alerts
+    ruleLegend: Your Alerts
     ruleNote: Rows are checked in order, and the first match decides whether it is shown, how loud
       it is, and whether it also notifies. Anything no row matches is shown at the level the client
       gives it.
@@ -5509,7 +5513,7 @@ settings:
     ruleOnlyAwayTitle: Notify only when AFK
     # Todo 80: MegaMUD's [Alerts] sounds.
     ruleSound: Sound
-    levelKeep: as decided
+    levelKeep: as the client decides
     rulePercent: '%'
     ruleNamePlaceholder: name to watch for
     ruleShadowed: An earlier row already matches this, so this one never fires.
@@ -5532,7 +5536,7 @@ settings:
     columnEvent: Event
     columnMeasure: Measure
     columnLevel: Level
-    columnQuiet: Quiet (s)
+    columnQuiet: Quiet
     ruleQuietAria: 'How many seconds alert {number} stays quiet after it fires'
     event:
       health: your health
@@ -5606,7 +5610,7 @@ settings:
       consoleFontHint: A monospace fallback and the built-in CP437 font are always added.
       consoleFontLabel: Console Font
       consoleFontPlaceholder: LucidaProgrammer Nerd Font Mono
-      consoleDarkThemeLabel: Dark Theme For The Console
+      consoleDarkThemeLabel: Console Dark Theme
       consolePaletteDark: '{paletteLabel} (dark)'
       consolePaletteFollow: Follow the theme
       consolePaletteHint: The sixteen colors the game's color codes use. Follow the theme and the
@@ -5617,7 +5621,7 @@ settings:
       consoleKeepDarkHint: A light theme has to turn the game's black background white, so colored
         text looks inverted. This keeps the console dark while everything around it stays light. A
         dark theme ignores it.
-      consoleKeepDarkLabel: Keep The Console Dark
+      consoleKeepDarkLabel: Keep Console Dark
       consoleKeepDarkOutranked: Ignored while Console Colors names a palette, because that setting
         decides the console by itself. Set it back to "Follow the theme" to use this again.
       cursorBar: Bar
@@ -5633,22 +5637,22 @@ settings:
       densityComfortable: Comfortable
       densityCompact: Compact
       densityLabel: Density
-      fontSizeLabel: Size, px
+      fontSizeLabel: Size
       gameDockLabel: Game View Console
       gameDockHint: Where the game view's console sits when you open it with Enter.
-      gameOpacityLabel: Console Opacity, %
+      gameOpacityLabel: Console Opacity
       gameOpacityHint: How much of the map shows through the game view's console, {floor} to 100.
       combatZoomLabel: Combat Zoom
       combatZoomHint: How much bigger the game view's arena grows in a fight. Off keeps it the same size.
       combatZoomOff: 'Off'
       combatZoomBigger: '{percent}% bigger'
-      roomArtOpacityLabel: Room Picture Opacity, %
+      roomArtOpacityLabel: Room Picture Opacity
       roomArtOpacityHint: How much of the room's picture shows in the game view's arena, from 0 (hidden) to 100.
-      gameTutorial: Show The Game View Tutorial On Startup
-      scrollbackLabel: Scrollback, Lines
+      gameTutorial: Game View Tutorial
+      scrollbackLabel: Scrollback
       showHud: Show Cards Beside Console
-      showLogo: Show The MudEngine Logo
-      partyRecap: Show A Damage Recap After A Party Fight
+      showLogo: Show the Logo
+      partyRecap: Party Fight Recap
       tabPlacementLabel: Character Tabs
       tabsLeft: Down the left
       tabsRight: Down the right
@@ -5667,9 +5671,14 @@ settings:
         font.
       uiFontLabel: Interface Font
       uiFontPlaceholder: the same font as the console
-      vitalCautionPercent: '{vitalName} Caution, %'
-      vitalCriticalPercent: Critical, %
+      vitalCaution: '{vitalName} Caution'
+      vitalCritical: '{vitalName} Critical'
       vitalsLegend: Vital Bar Thresholds
+      vitalsColorsNote: The colors of the numbers in the console are under Rewrites › Vital Colors.
+      colorsLegend: Colors
+      layoutLegend: Layout
+      gameLegend: Game View
+      fontsLegend: Fonts
       vitalsNote: Percentages of maximum, not points, so one number works at every level. A maximum
         that is not known yet shows as unknown, not critical.
       vitalHealth: Health
@@ -5680,10 +5689,10 @@ settings:
       captureLabel: Record Raw Transcript
       conversationDaysHint: Anything older is deleted when the client starts. The default is one
         year and the minimum is one day. To keep nothing, turn off the switch above.
-      conversationDaysLabel: Keep Conversations, Days
+      conversationDaysLabel: Conversations
       conversationsHint: The Talk card picks up where it left off instead of starting empty. Only
         chat channels are kept, so the file never holds a password.
-      conversationsLabel: Persist Conversations
+      conversationsLabel: Save Conversations
       enabled: Keep Session Log
       fightsHint: Nothing reads it yet. It exists so that any later question about how a character
         fights has a record to answer from.
@@ -5692,24 +5701,25 @@ settings:
       folderPlaceholder: beside the options file
       keepDaysHint: Session logs and raw transcripts older than this are deleted when the client
         starts and once a day after. 0 keeps them all.
-      keepDaysLabel: Keep Logs, Days
+      keepDaysLabel: Keep Logs
       # Todo 80: MegaMUD's DelPlayers.
-      playerDaysLabel: Forget Players After, Days
+      playerDaysLabel: Forget Players
       playerDaysHint:
         A player nobody has seen in this many days is dropped from the Players card when
         the client starts. 0 keeps every player.
-      maxBytesLabel: New Log After, Bytes
+      maxBytesLabel: New Log After
       note: What the client saves. Each of these is a file next to the options file. The recordings
         hold everything the game sent and every command sent back, including a password on a
         hand-typed login.
     tabs:
       appearance: Appearance
+      portraits: Portraits and Sharing
       keys: Macros
       records: Records
       extensions: Extensions
   combat:
-    attackLegend: Attack
-    attacksLegend: Attacks
+    attackLegend: When to Attack
+    attacksLegend: How to Attack
     attackVerbHint: Blank uses the attack that hits hardest for this class and race. Type "a" to
       always use the plain one. A command this class cannot use is dropped the first time the game
       says so.
@@ -5733,10 +5743,10 @@ settings:
     mobRuleFriend: 'Friend: never attack, never a threat'
     mobRuleEscape: 'Run: leave while it is here'
     mobRuleHangup: 'Hang Up: disconnect while it is here'
-    mobRuleNotHostile: Not hostile
+    mobRuleNotHostile: Not Hostile
     mobRuleNotHostileHint: It does not attack first, whatever the world data says. The character
       rests next to it, and only attacks it when Attack All Monsters is set.
-    mobRuleStopToKill: Stop to kill
+    mobRuleStopToKill: Stop to Kill
     mobRuleStopToKillHint:
       MegaMUD's Stop to kill if able. It is attacked even with fewer monsters in
       the room than Min Monsters in Room, and even when a player outside the party is fighting it
@@ -5749,7 +5759,7 @@ settings:
       monster replaces one of these.'
     mobRuleInheritedNone: No other monster list applies beneath this one.
     mobRuleInheritedLoading: Reading the monster lists beneath this one…
-    mobRuleInheritedFind: Find in the Other Lists
+    mobRuleInheritedFind: Find a Monster
     mobRuleInheritedFindHint: Part of the name. Override copies the row into the list above to change it.
     mobRuleInheritedMore: '{more} more; type part of a name to narrow them.'
     mobRuleOverride: Override
@@ -5758,23 +5768,23 @@ settings:
     mobRuleListFull: 'This list holds {most} monsters, the most one list keeps; remove one above to
       override another.'
     # Todo 816: how a banded row fights its monster.
-    mobRuleNoBackstab: No backstab
+    mobRuleNoBackstab: No Backstab
     mobRuleSpellAria: 'Spell for monster {number}'
     mobRuleSpellPlaceholder: Attack spell (blank for the usual one)
-    mobRuleTimes: Casts (0 = no limit)
-    mobRuleWaitHealth: Wait for health %
+    mobRuleTimes: Casts
+    mobRuleTimesHint: How many times the spell is cast at this monster before the usual attack takes
+      over, 0 for no limit.
+    mobRuleWaitHealth: Wait for HP %
     mobRuleWaitHealthAria: 'Health % to wait for before attacking monster {number}'
-    mobRuleWaitMana: Wait for mana %
+    mobRuleWaitMana: Wait for Mana %
     mobRuleWaitManaAria: 'Mana % to wait for before attacking monster {number}'
     mobRuleWaitHint: It is not attacked until health and mana are at least this much of maximum,
       and the character rests until they are. Once the fight starts it goes on to the kill, however
       low they fall. 0 does not wait. Auto-combat still hits it back if it attacks first. A
       character with no mana never meets a mana wait.
     mobRuleTimesAria: 'Most casts at monster {number}'
-    mobRuleNote: One row per monster you care about. Never Attack, Friend, Run and Hang Up are never
-      attacked; Run and Hang Up take effect through Auto-Run and Auto-Hangup. The other five set the
-      order monsters are attacked in, and when one of them is in the room, its priority decides and
-      the usual weighing is skipped. Anything not listed counts as Default.
+    mobRuleNote: 'One row per monster: Never Attack, Friend, Run and Hang Up are never attacked, and
+      the rest set the order monsters are attacked in.'
     mobRuleRemoveAria: 'Remove rule {number}'
     mobRuleRemoveTitle: Remove this monster
     mobRuleTreatAria: 'How monster {number} is treated'
@@ -5786,14 +5796,14 @@ settings:
       relies on an area spell. 0 is off.
     maxTargetHealthHint: Will not attack anything with more health than this, according to the world
       data. 0 is off, and monsters missing from the world data are not skipped.
-    maxTargetHealthLabel: Max Target Health
+    maxTargetHealthLabel: Max Monster Health
     engageAll: Attack All Monsters
     engageHint: Goes by what the world data says about a monster, never its name. A monster it calls
       good is only attacked if listed below.
     engageHostile: Hostile / Aggressive Only
-    engageLabel: Attack Target Selection
+    engageLabel: Monsters to Attack
     engageLikely: Suspected Hostiles Only
-    engageNone: Retaliate Only
+    engageNone: None, Only Fight Back
     hitBack: Retaliate When Attacked
     hitBackHint: Attacks whatever is already attacking this character. Never starts a fight.
     politeAttacks: Polite Attacks
@@ -5805,21 +5815,21 @@ settings:
     maxMobsHint: Will not start a fight in a room with more monsters than this. 0 is no limit.
     maxMobsLabel: Max Monsters in Room
     monstersLegend: Monsters
-    attackCostlyLabel: Attack Alignment-Cost Monsters
+    attackCostlyLabel: Attack Despite Alignment Loss
     attackCostlyHint: Attacks a monster the world data says always costs alignment to kill, -10 a
       kill for as long as you play. Off leaves it alone and says so.
     swapWeaponsLabel: Swap Weapon When Immune
     swapWeaponsHint: Wields a weapon from your inventory that can hurt a monster the one in hand
       cannot. Off, that monster is left alone unless an attack spell can open on it.
-    fledLevelsLabel: Levels After Running
+    fledLevelsLabel: Leave Alone Levels
     fledLevelsHint: A monster you ran from that waits to be attacked is left alone until you are
       this many levels past the level you ran at.
-    fledMinutesLabel: Minutes After Running
-    fledMinutesHint: Or until this many minutes have passed since you ran.
+    fledMinutesLabel: Leave Alone Minutes
+    fledMinutesHint: Or until this many minutes have passed since you ran from it.
     oddsLegend: Fight Odds
     safeOddsLabel: Safe Above %
     safeOddsHint: A fight survived more often than this reads as safe (green) on the Combat card,
-      the map, the hunting grounds and routes, and in Auto Choose Blessings.
+      the map, the hunting grounds and routes, and in Auto-Choose Bless Spells.
     riskyOddsLabel: Risky Above %
     riskyOddsHint: Above this and up to the safe line reads as risky (yellow); this or less is
       deadly (red).
@@ -5832,7 +5842,7 @@ settings:
     openingFightsWarning: Starting fights on its own can get a character killed; the default only
       fights back.
     refreshHint: Rounds between looks, to notice a monster that died or walked in. 0 never looks.
-    refreshLabel: Room Look Interval (Rounds)
+    refreshLabel: Look Every
     rulesPointerNote: When to cast, bless and loot are set in automation.rules in the options file,
       as rules with comments explaining them. YAML handles that better than this screen.
   crumbs:
@@ -5847,9 +5857,32 @@ settings:
     ariaLabel: Settings
     characterRequired: This client needs a character, and there are none yet. Make one below and you
       can close this screen.
+  # The unit drawn inside a number field at its right edge (`lib/fieldUnits.ts`), lower case.
+  units:
+    percent: '%'
+    milliseconds: ms
+    seconds: sec
+    minutes: min
+    hours: hours
+    days: days
+    gold: gold
+    copper: copper
+    steps: steps
+    rooms: rooms
+    rounds: rounds
+    lives: lives
+    tries: tries
+    lines: lines
+    bytes: bytes
+    pixels: px
+    items: items
+    percentLonger: '% longer'
+    timesExpected: × expected
+    percentOfCash: '% of cash'
   footer:
     openConfig: Options file
     openProfiles: Characters folder
+    openRealms: Realms folder
   transfer:
     askPassword: Put the password in the file?
     cancel: Cancel
@@ -5870,38 +5903,26 @@ settings:
   global:
     combat:
       advancedPacing: looking around and how fast to send
-      pacingMinGapLabel: Minimum Gap, ms
+      pacingMinGapLabel: Minimum Gap
       pacingNote: How fast commands can be sent is measured from the status line, not guessed. The
         game accepts about twenty unanswered commands at once and silently drops the rest.
-      pacingTimeoutLabel: Give Up After, ms
+      pacingTimeoutLabel: Give Up After
       pacingWindowLabel: In Flight
     loading: Reading the options file…
     movement:
-      advancedWalking: walking, and staying connected
-      clearRouteLabel: Route Timeout (sec)
-      idleAfterLabel: Anti-Idle Interval (sec)
-      idleCommandLabel: Anti-Idle Command
-      idleCommandPlaceholder: l
-      idleEnabled: Enable Anti-Idle (Prevent Disconnect)
+      advancedWalking: walking
+      clearRouteLabel: Route Timeout
       loopsNote: Every character can walk these, on any realm. A realm's own loops go on its page,
         and a character's on its own page.
-      onEnterHint: What the client asks the game once when you enter the realm. Each one is a
-        command sent, so keep the list short. On GreaterMUD, `abil` fills in the quest book with the
-        game's own count for each quest. Other realms do not have that command, and on them it is
-        said out loud in the room.
-      onEnterLabel: Post-Login / Entry Commands
-      onEnterPlaceholder: rm, st, i, exp, sc, l
-      onPartyChangeLabel: Party Change Commands
-      onPartyChangePlaceholder: party
       stepTimeoutHint: 'Used twice per step: once waiting for the command to be sent and once
         waiting for the game to answer, with one forced prompt in between. A step is given up after
         about twice this.'
-      stepTimeoutLabel: Wait Per Step, ms
-      minExpRateHint: Stops a running loop whose exp/hr has dropped below this, once it has run for
-        the minutes beside it. A loop that has stopped paying looks the same as one that works until
+      stepTimeoutLabel: Wait Per Step
+      minExpRateHint: Stops a running loop whose exp per hour has dropped below this, once it has
+        run for the minutes beside it. A loop that has stopped paying looks the same as one that works until
         someone checks. 0 never stops.
-      minExpRateLabel: Stop Loop Under Exp/Hr
-      expRateGraceLabel: Judge Exp Rate After (min)
+      minExpRateLabel: Stop Loop Below Exp Rate
+      expRateGraceLabel: Judge Exp Rate After
       expRateGraceHint: How long a lap runs before its exp rate is judged. The first minutes are the
         walk to the first lair.
       failedLegsLabel: Stop Loop After Failures
@@ -5911,11 +5932,25 @@ settings:
       retryFailedLoopLabel: Retry Stopped Loop
       retryFailedLoopHint: How many times a loop that stopped on failed legs is tried again, after
         a wait each time, before it stays stopped and an alert says so. 0 never tries.
-      resumeAskLabel: Ask Before Walking Back (steps)
+      resumeAskLabel: Ask Before Walking Back
       resumeAskHint: Play asks first when the character is this many more steps from a stopped route
         or loop than when it stopped. 0 asks whenever it is further off.
+    party:
+      onPartyChangeLabel: Party Change Commands
+      onPartyChangePlaceholder: party
     realm:
+      connectionLegend: Connection
       hostPlaceholder: paramud.mudinfo.net
+      idleAfterLabel: Anti-Idle Every
+      idleCommandLabel: Anti-Idle Command
+      idleCommandPlaceholder: l
+      idleEnabled: Anti-Idle
+      onEnterHint: What the client asks the game once when you enter the realm. Each one is a
+        command sent, so keep the list short. On GreaterMUD, `abil` fills in the quest book with the
+        game's own count for each quest. Other realms do not have that command, and on them it is
+        said out loud in the room.
+      onEnterLabel: Commands on Entry
+      onEnterPlaceholder: rm, st, i, exp, sc, l
       loginMenuSendPlaceholder: '1'
       loginMenusNote: When the game shows the text on the left, the client sends the text on the
         right. {user} and {password} stand for the character's own. A new realm starts with these,
@@ -5927,7 +5962,7 @@ settings:
       enabledHint: The character panel asks the art server to draw your character from its look and
         the gear it wears, once and again when either changes. It applies to every character; no
         realm or character keeps its own copy.
-      rooms: Send Unknown Room Descriptions for Artwork
+      rooms: Draw Unknown Rooms
       roomsHint: For a room the client ships no picture of, the client sends the art server the
         map and room numbers, the room's name and its description as the game printed it, and
         keeps the picture that comes back for the game view's arena. Nothing about you is sent.
@@ -5946,23 +5981,17 @@ settings:
     saved: Settings saved.
     startingValuesNote: Starting values. A new realm or character copies these when you create it
       and keeps its own copy afterwards, so changing them here only affects new ones.
-    tabs:
-      realm: Realm
   health:
-    belowHealthLabel: Below Health %
+    belowHealthLabel: Below HP %
     belowManaLabel: Below Mana %
     belowManaHint: Also run below this share of mana (MegaMUD's ManaRun%). A caster out of mana is
       losing, whatever their health. 0 never runs for mana.
-    retreatHint: 'Walking out of the fight ends combat without the penalty a disconnect carries.
-      This server family has no flee command, so running always means moving in a direction: the way
-      you came in if known, otherwise an exit of this room. It only runs while something is moving
-      the character (a route, a loop, a detour, a quest run); once a route has arrived, the
-      character stays put.'
+    retreatHint: Walks out of the fight below these figures, but only while a route, loop or detour
+      is moving the character.
     retreatLabel: Auto-Run
     retreatLegend: Auto-Run
-    retreatStrategyHint: 'How far to run: one room away, or one room and then on to the safe room
-      named below once the fight is over. The exit is not a setting: the way you came is always
-      preferred over one never used.'
+    retreatStrategyHint: One Room Away stops in the next room; Safe Room walks on to the room you
+      name once the fight is over.
     retreatStrategyLabel: Where to Run
     retreatStrategies:
       stepBack: One Room Away
@@ -5972,11 +6001,10 @@ settings:
     safeHavenLabel: Safe Room
     safeHavenPlaceholder: Newhaven, Town Gates 1/2150
     fleeGotoLabel: Auto-Teleport
-    fleeGotoHint: "After Auto-Run: the realm's own teleport, sent mid-fight once running has had its
-      chance. On GreaterMUD, sys is a sysop command; a player is told it had no effect, and it is
-      not sent again that session."
+    fleeGotoHint: Sends the teleport command mid-fight below this, once running has had its chance.
     fleeGotoResumeLabel: Resume Loop After Teleport
-    fleeGotoResumeHint: After a teleport lands, the loop waits for mana as well as health before walking
+    fleeGotoResumeHint:
+      After a teleport lands, the loop waits for mana as well as health before walking
       on, using the rest settings. Off, it waits for health alone.
     fleeGotoCommandLabel: Teleport Command
     fleeGotoCommandHint: Sent exactly as written. Blank uses the realm's own.
@@ -5990,17 +6018,18 @@ settings:
     hangPenaltiesRealm: As the realm says
     hangPenaltiesYes: Charged
     hangPenaltiesNo: Not charged
-    hangUpLabel: Auto-Hangup / Emergency Disconnect
+    hangUpLabel: Auto-Hangup
     hangUpLegend: Auto-Hangup
-    hangUpNakedLabel: Hang Up Naked After a Death
+    hangUpNakedLabel: Hang Up If Naked
     hangUpNakedHint: With you away from the keyboard and nothing worn after a death, hangs up when a
       monster or player in the room would attack, even with Auto-Hangup off. A naked character has
       no items to lose.
-    hangUpNakedMarginLabel: Margin Over Hangup Penalty %
+    hangUpNakedMarginLabel: Penalty Margin %
     hangUpNakedMarginHint: In a realm whose menu states a hangup penalty, hangs up naked only while
       health stays this far above it.
-    hangUpOnPlayer: Hang Up When a Player Is Seen
-    hangUpAfterRunLabel: Wait After a Run (s)
+    hangUpOnPlayer: Hang Up If Player Here
+    hangUpOnPlayerHint: Also hangs up when a player is in the room, at any health.
+    hangUpAfterRunLabel: Wait After Run
     hangUpAfterRunHint: After a run, how long a hang-up waits for the move to land, so you log back
       in away from what you ran from.
     hangUpWarning: On a realm with a hangup penalty, a disconnect costs part of your maximum health,
@@ -6011,28 +6040,31 @@ settings:
     restToManaHint: Rests again after something interrupts it, and holds a walk or loop, until mana
       reaches this; 0 rests once.
     restToManaLabel: Rest To Mana %
-    outnumberedHint: A health threshold notices being swarmed too late. 0 is off.
-    outnumberedLabel: Run If Attackers Exceed
-    pvpActionHint: What to do about the fight itself. Running happens as soon as the attack is seen,
-      whatever Auto-Run says, but only while a route or loop is moving you and never while you
-      follow a leader. retreat-then-hangup (MegaMUD's Flee Then Hangup) also hangs up once the
-      PvP timer runs out.
-    pvpActionLabel: PvP Reaction
+    outnumberedHint: Runs when more monsters than this are attacking you; 0 is off.
+    outnumberedLabel: More Attackers Than
+    pvpActionHint:
+      Run starts as soon as the attack is seen, but only while a route or loop is moving
+      you; Run, then hang up (MegaMUD's Flee then hangup) also hangs up when the PvP timer runs out.
+    pvpActionLabel: PvP Action
+    # MegaMUD's PvP Action list reads Do nothing and Flee then hangup; run is
+    # the word for leaving a fight on foot.
+    pvpActions:
+      none: Do nothing
+      retreat: Run
+      retreatThenHangup: Run, then hang up
     pvpLegend: Attacked by a Player
     pvpNotifyHint: Announces it on the gangpath (bg), once per attacker every five minutes, with the
       room and your health. Your whole gang sees it.
-    pvpNotifyLabel: Broadcast PvP Alert to Gang (bg)
+    pvpNotifyLabel: Notify Gang Members
     # The player's own *use this when that* list (todo 19), and since todo 00
     # the only one. The name field is filtered by the condition from the
     # realm's own data, so a rule for poison offers the antidotes and not the
     # healing potions.
-    potionRuleLegend: When to use an item
-    useWards: Follow the game's own item rules too
-    useWardsHint: The game has rules like these of its own; this decides whether to follow them.
-      When the game says a spell blocks a room's effect and using a carried item casts that spell,
-      the item is used before stepping into such a room, and again whenever the spell wears off
-      while you are in one. Each use costs a charge and a round. This realm's rules are listed
-      below.
+    potionRuleLegend: When to Use an Item
+    useWards: Counter Room Spells
+    useWardsHint:
+      Uses a carried item before entering a room whose spell it blocks, and again when it
+      wears off; each use costs a charge and a round.
     wardRow:
       one: against {hazard}, cast in {rooms} room
       many: against {hazard}, cast in {rooms} rooms
@@ -6059,27 +6091,23 @@ settings:
     restBelowHint: Rests out of combat below this, and pauses a running loop at the same point. 0
       never rests or pauses a loop.
     restBelowLabel: Rest If Below HP %
-    restToHint: Sits back down after something interrupts the rest, and resumes a paused loop, once
-      health reaches this. Casting interrupts a rest and standing regenerates six times slower, so
-      this lets you rest, heal, rest, heal. 0 rests once and resumes at the lower threshold. Raised
-      to Rest If Below if it is lower.
-    restToLabel: Keep Resting To HP %
-    restBeforeTrapsHint: Before walking into a trap, waits until health covers the trap's damage and
-      still leaves this share of your maximum, or what the lair beyond is expected to cost, if more.
-      This is its own switch, so it rests before a trap even with Rest If Below at 0. 0 walks into
-      any trap at any health.
-    restBeforeTrapsLabel: Keep After a Trap HP %
+    restToHint: Rests on to this, sitting back down if interrupted, before a paused loop walks on; 0
+      rests once.
+    restToLabel: Rest To HP %
+    restBeforeTrapsHint: Before a trap, rests until health covers its damage with this share of your
+      maximum left over; 0 never waits.
+    restBeforeTrapsLabel: HP Left After Trap %
     restNextDoor: Rest Next Door to a Lair
-    restNextDoorMinutes: Lair Refills Within (min)
+    restNextDoorMinutes: Regen Time Under
     restNextDoorMinutesHint: A lair whose monsters come back within this many minutes is rested next
       door to. A rest takes minutes and would outlast it.
     useMeditate: Use Meditate
     useMeditateHint: Rests for mana with med when the character has the Meditate ability, which is
       faster. Off never meditates.
     meditateSays:
-      held: The abil list shows Meditate, so it rests for mana with med.
-      lacking: The abil list has no Meditate, so it rests for mana with rest.
-      unknown: Not known yet. It tries med, and goes back to rest if the game refuses it.
+      held: The abil list shows Meditate, so the character rests for mana with med.
+      lacking: The abil list has no Meditate, so the character rests for mana with rest.
+      unknown: 'Meditate not known yet: the character tries med, and rests instead if the game refuses.'
     meditateFirst: Meditate Before Resting
     meditateFirstHint: With Use Meditate and health and mana both low, meditates first and then
       rests; when off, it rests first and meditates after.
@@ -6090,10 +6118,6 @@ settings:
     restNextDoorHint: A room that spawns monsters on a short regen time is not a place to rest. The
       character looks into a neighboring room with no lair, steps in only if it is empty, rests, and
       steps back.
-    restingNote: One pair of settings for both, because nothing rests while a loop is moving. A
-      separate, lower pause setting kept the character walking while too hurt to rest. Resting lasts
-      until you move, attack or cast, so nothing is sent while the status line already shows
-      (Resting), and no command is spent standing up, because your next command does that anyway.
   hint:
     ariaLabel: What this does
   # What a realm calls the coins it renamed (todo 830): the realm's form.
@@ -6107,19 +6131,18 @@ settings:
   # How a realm is asked where you stand (todo 811): the realm's form, and a character's own.
   locate:
     label: Locate Command
-    hint: The command that asks this realm where you are. None asks nothing, and the room is worked
-      out from what you walk into.
+    hint: The command that asks the realm which room you are in; None never asks.
     none: None, never ask
     realm: As the realm says
   login:
     addStep: Add a menu
-    legend: Login Menus, This Character
     note: "Usually empty: the menus come from {realmOrAddress}. Anything here replaces that script
       instead of adding to it, including the rows that send {user} and {password}, so the first row
       you add starts as a copy of the realm's."
     noteFallbackAddress: the address this character dials
     removeStepAria: Remove step {stepNumber}
     removeStepTitle: Remove this menu
+    repeatHeading: Every time
     stepRepeatAria: Answer every time, step {stepNumber}
     stepRepeatTitle: 'Answer this every time it appears, not just once. Use it for a pager prompt
       ("(N)onstop, (Q)uit, or (C)ontinue?"), which a BBS shows once per screen. A menu is asked
@@ -6142,51 +6165,51 @@ settings:
     searchPlaceholderLoading: Search the built-in loops
   loopSection:
     addLoop: Add a loop
-    empty: None. A loop is a list of rooms walked in order; add one below, and start it from the
-      palette.
+    empty: None. A loop is a list of rooms walked in order; add one below.
     heading: Loops
     inheritedNote: 'It also walks {count} it does not own, edited where {itLivesOrTheyLive}:'
     removeAriaLabel: Remove {loopName}
     removeTitle: Remove this loop
     scopeGlobal: every character
     scopeRealm: this realm
-  # Going hunting on its own -- `automation.hunting` (todo 05). Under Movement
-  # beside the loops: what it decides is a place.
+    start: Start
+    startAriaLabel: Start {loopName}
+    startTitle: Walk to this loop and start it
+  # Going hunting on its own -- `automation.hunting` (todo 05). In the Hunting
+  # section above the loops: what it decides is a place.
   hunting:
-    auto: Auto-Hunt (Find the Best Spot)
-    autoHint: When there is nothing else to do, find the best hunting spot within reach, walk there,
-      and loop around it. The loop is built fresh each time and never saved.
+    auto: Auto-Hunt
+    autoHint: When there is nothing else to do, walks to the best hunting spot within reach and loops around it.
     legend: Hunting
     note: The Hunting card rates every lair the map reaches for this character. This goes to the top
       pick without a click.
-    radius: Look Within (Steps)
-    radiusHint: How far to look for a lair, in steps. Blank is everywhere the exits reach.
-    cash: Cash an Hour (Copper)
+    radius: Look Within
+    radiusHint: How far to look for a lair; blank is everywhere the exits reach.
+    cash: Cash an Hour
     cashHint: Copper an hour the hunt should earn; blank is exp alone.
-    moveMargin: Move When Better By %
+    moveMargin: Move When Better By
     moveMarginHint: How much more exp an hour another spot must pay than this one before the
       hunt walks there.
-    cashExpShare: Cash Spot Exp Floor %
+    cashExpShare: Cash Spot Exp Floor
     cashExpShareHint: Under a cash floor, a spot's copper counts only while its exp an hour is at
       least this share of the best spot's.
-    betterSpotRadius: Better Spot Within (steps)
+    betterSpotRadius: Better Spot Within
     betterSpotRadiusHint: How far a loop that stopped for earning too little exp looks for a better
       spot to name.
-    trivialLevelMargin: Too Easy Health Margin %
-    trivialLevelMarginHint: A room that could not take a tenth of your health off you unarmoured is
-      left out as too easy; your health is read this much lower for that test.
+    trivialLevelMargin: Too Easy Margin
+    trivialLevelMarginHint: A room too weak to take a tenth of your health is left out as too easy,
+      with your health counted this much lower to be safe.
   train:
     legend: Training
     warning: A point bought here is permanent, and the screen it is bought on renames the character
       if anything else is typed into it. The client types only numbers, only into the six stat
       fields, then saves.
-    stats: Auto Train Stats
+    stats: Auto-Train Stats
     # Going to collect the level. Experience past the threshold does nothing
     # at all until a trainer is paid, so a client left overnight without this
     # comes back with a night's experience and the same character.
-    levels: Go and Train Levels
-    levelsHint: When you have enough exp, walk to a trainer and level. Off by default, because a
-      character saving up levels for a reroll should not be leveled without asking.
+    levels: Auto-Train Levels
+    levelsHint: Walks to a trainer and trains when the character has the exp for a level.
     trainerLabel: Trainer
     # Todo 80: MegaMUD's train-above ceiling.
     upToLabel: Train Up To Level
@@ -6205,13 +6228,10 @@ settings:
     statHorizon: Points Looked Ahead
     statHorizonHint: How many points of each stat are weighed when points go where they raise the
       exp rate most. Most of what a stat does comes in steps of three to ten points.
-    pick: Spend points on
-    pickHint:
-      The stat that raises the exp rate most is worked out at each level, from what each stat's
-      next few points do at the best place this character can safely hunt, per CP. Health counts only
-      for what the extra hit points let this character hunt. Where no stat adds anything, the points
-      are kept.
-    pickExp: The stat that raises the exp rate most
+    pick: Spend CPs On
+    pickHint: Puts each CP into the stat whose next points raise the exp rate most where this
+      character can safely hunt.
+    pickExp: Most exp per CP
     pickWanted: The values below
     wantedNote: The value each stat should reach. 0, or a value at or below the current one, leaves
       that stat alone; values above the race's maximum are capped. The first ten points above the
@@ -6223,114 +6243,86 @@ settings:
     health: Health
     charm: Charm
   movement:
-    provideLight: Auto-Light (Light Dark Rooms)
-    provideLightHint: Lights a carried light source (a torch, a lantern, a glowing pearl, anything
-      the world data counts as one) before stepping into a room the character could not see in, and
-      on arriving in one. It decides from the room's light level, the race's night vision and what
-      is worn. On by default.
+    provideLight: Auto-Light
+    provideLightHint: "Lights a torch, lantern or other light you carry before stepping into a room too dark to see in, judged from the room, your race's night vision and what you wear."
     lightDimRooms: Light Dim Rooms Too
-    lightDimRoomsHint: Also in rooms the game still describes (dimly lit, barely visible). Uses up
-      the torch for comfort, not need.
+    lightDimRoomsHint: Also lights up in rooms the game still describes, such as dimly lit or barely visible ones.
     walkWhileBlind: Walk While Blind
-    walkWhileBlindHint: When off, a route or loop waits until your sight returns (MegaMUD's
-      IgnoreBlind default). A blind character cannot read the room it walks into.
+    walkWhileBlindHint: "When off, a route or loop waits until your sight returns, as MegaMUD's IgnoreBlind does by default."
     walkWhilePoisoned: Walk While Poisoned
-    walkWhilePoisonedHint: When off, a route or loop waits until the poison wears off (MegaMUD's
-      IgnorePoison default). Paralysis always stops you; a step while held is refused.
+    walkWhilePoisonedHint: "When off, a route or loop waits until the poison wears off, as MegaMUD's IgnorePoison does by default."
     walkWhileConfused: Walk While Confused
-    walkWhileConfusedHint: When off, a route or loop waits until the confusion wears off (MegaMUD's
-      IgnoreConfusion default). A confused character's commands can be ignored.
-    extinguishInLight: Put the Light Out in Lit Rooms
+    walkWhileConfusedHint: "When off, a route or loop waits until the confusion wears off, as MegaMUD's IgnoreConfusion does by default."
+    extinguishInLight: Put Out Unneeded Light
     extinguishInLightHint: Removes a lit torch in a room that does not need it, when nothing is
       moving the character, so the torch lasts through the sewer instead of burning out on the way
       there.
     buyLight: Buy a Light First
-    buyLightHint: Before a loop through rooms too dark to see in, buys a torch or lantern at the
-      nearest shop when your inventory has no light that would do. A route or a trip to a trainer
-      buys none, and the darkest rooms (the Frozen Cavern drop, the Great Pyramid) are left out.
-    recoverGear: Recover Your Gear After Death
-    recoverGearFloorLabel: Keep at least (lives)
-    recoverGearFloorHint: Stop going back once you are down to this many lives. Lives are limited,
-      and a recovery walks a stripped character back to whatever killed it. 0 never stops.
-    recoverGearTriesLabel: Give up after (tries)
-    recoverGearTriesHint: How many trips in a row can fail to reach your gear before it stops
-      trying. A trip that gets there resets the count. 0 never gives up.
-    recoverGearHint: Walks back to the room where the character died, picks up the gear and coins
-      still there, and puts the gear back on. Waits when hurt, fights nothing on the way, and
-      reports every refusal.
-    reequipOnRecover: Re-equip After Recover Corpse
+    buyLightHint: Before a loop through dark rooms, buys a torch or lantern at the nearest shop if you carry no light.
+    recoverGear: Auto-Recover Corpse
+    recoverGearFloorLabel: Keep at Least
+    recoverGearFloorHint: Stops going back once you are down to this many lives, and 0 never stops.
+    recoverGearTriesLabel: Give Up After
+    recoverGearTriesHint: How many trips in a row may fail to reach your gear before the character stops trying, and 0 never gives up.
+    recoverGearHint: Walks back to the room where the character died, picks up the gear and coins still there, and puts the gear back on.
+    reequipOnRecover: Re-equip After Recovery
     reequipOnRecoverHint: When recover corpse puts your gear back in your inventory, it presses
       Re-equip Gear for you and says what did not come back.
-    gearLockHoursLabel: Hold Gear After Death (hours)
-    gearLockHoursHint: After a death, gear you wear before recovering the corpse is not saved, so
-      Re-equip Gear puts back what you died in. Each slot frees when its item is back in your
-      inventory. Only fighting and walking a route or loop count. 0 never keeps it.
-    collectKeys: Pick Up a Key the Way Out Needs
-    collectKeysHint: Only when the world data says an exit of the room needs it, your inventory does
-      not show one, and it is on the floor here. A locked door with no key is a wall the router
-      plans around, so this is the one time picking it up matters. On by default.
+    gearLockHoursLabel: Hold Death Gear
+    gearLockHoursHint: For this many hours after a death, Re-equip Gear puts back what you died in, each slot until its item is back in your inventory.
+    collectKeys: Pick Up Needed Keys
+    collectKeysHint: Picks up a key lying in the room when an exit here needs it and you carry none.
     buyKeys: Buy a Key on the Way
-    buyKeysHint: A walk you send the character on takes the shorter way through a door whose key a
-      shop sells, buying it first. Loops and errands never do.
-    buyKeysMaxGold: Most for Keys, Gold
-    buyKeysMaxGoldHint: The most the keys on one walk may cost together. 0 never buys one.
-    chanceTries: Tries Before Another Way, Times Expected
-    chanceTriesHint: A command that only sometimes takes you through, like dig grave at the
-      graveyard, is said again until it does. Where there is another way, the walk gives up after
-      this many times the tries it should take. Where it is the only way, it never gives up.
-    fareShare: Highest Fare, Percent of Cash
-    fareShareHint: A ship's passage or a toll is paid only when it is at most this share of the cash
-      you carry and have in banks. Above it, a walk you send asks first; a loop or an errand stops.
+    buyKeysHint: A walk you send takes the shorter way through a door whose key a shop sells, buying the key first.
+    buyKeysMaxGold: Most for Keys
+    buyKeysMaxGoldHint: The most the keys on one walk may cost together.
+    chanceTries: Retry Limit
+    chanceTriesHint: Repeats a command that only sometimes works, like dig grave, up to this many times the expected tries before taking another way, or forever where there is none.
+    fareShare: Highest Fare
+    fareShareHint: "A ship's passage or a toll is paid only when it is at most this share of the cash you carry and have in banks."
     sysGo: Use Sys Go to Reach a Town
-    sysGoHint: A walk starts with sys go where that is shorter than walking. On stock MajorMUD that
-      is sys go sil, khaz, lost and rhud, so from Silvermere to the Barren Hills it says sys go lost
-      first. Other realms have none, and this does nothing there. Off by default.
+    sysGoHint: Starts a walk with sys go to a town (on stock MajorMUD sil, khaz, lost or rhud) where that is shorter than walking; realms without sys go ignore it.
     doorsLegend: Doors
-    stealthLegend: Sneaking and Running
+    stealthLegend: Sneaking
     lightLegend: Light
     afflictionsLegend: Afflictions
-    keepOutLegend: Avoiding
     keepOutOf: Places to Avoid
-    keepOutOfHint: Words for a path or place, as the game writes them. A route you ask for that
-      crosses one is shown next to the way around, and you choose; loops, detours and quest runs go
-      around.
+    keepOutOfHint: "Paths and places, in the game's words, that loops, detours and quest runs go around, and that a route you ask for shows a way around."
     keepOutOfPlaceholder: 'vortex, Negative Power Plane'
-    carryLegend: What It Carries
+    corpseLegend: Recovering Your Corpse
     loopsNote: These belong to this character alone. Loops for everyone on a realm go on that
       realm's page; loops for every character go on the Global page.
     loopsWarning: These loops name rooms in the built-in world, but this character uses its own
       world data.
     bankWhichLabel: Bank At
-    bankWhichHint: Which bank this character uses. Each bank keeps its own balance, so depositing at
-      whichever bank you pass leaves several balances that cannot be added up. Any bank deposits
-      wherever you are.
+    bankWhichHint: The bank this character deposits at, since each bank keeps its own balance; Any bank uses whichever is nearest.
     bankWhichAny: Any bank
     bankWhichOption: '{name} — {room}'
     bankWhichStale: This realm's world data has no such bank, so nothing is deposited. Pick one from
       the list.
-    bankDepositHint: At a bank with more cash on hand than the threshold, deposits everything above
-      the amount to keep, then checks the balance. Never when the cash amount is unknown.
+    bankDepositHint: At a bank, once cash on hand is over the threshold, deposits everything above the amount to keep.
     bankDepositLabel: Auto-Deposit Coins
-    bankKeepHint: What stays on hand for tolls and shops. 100 copper is 1 gold crown.
+    bankKeepHint: What stays on hand for tolls and shops.
     bankKeepLabel: Cash to Keep on Hand
     bankLegend: Banking
     suppliesLegend: Supplies
-    suppliesEnabledHint: Below an item's minimum, walks to the shop and buys back up to its
-      maximum. The shop is chosen on the item's panel; with none, the nearest that sells it.
+    suppliesEnabledHint: "Below an item's minimum, walks to the shop and buys back up to its maximum."
     suppliesNameAria: Item {number}
     suppliesNamePlaceholder: torch
     suppliesMinAria: Item {number} minimum
     suppliesMaxAria: Item {number} maximum
-    suppliesAdd: Add an Item
+    suppliesAdd: Add an item
+    suppliesColumnItem: Item
+    suppliesColumnMin: Min
+    suppliesColumnMax: Max
+    suppliesColumnBuyAt: Buy At
+    suppliesColumnOnce: Once Only
     suppliesCashBuffer: Extra Cash Withdrawn
-    suppliesCashBufferHint: Copper withdrawn over a purchase's price when you are short and a bank
-      holds it. 100 copper is 1 gold crown; 0 withdraws exactly what is short.
-    suppliesDearerSteps: Steps per Doubled Price
-    suppliesDearerStepsHint: For an item with no shop named, how many steps out of the way a shop
-      at half the price is worth. 0 takes the nearest.
-    bankThresholdHint: Deposits only once cash on hand is over this, so a trip is not wasted on
-      small change. 100 copper is 1 gold crown.
-    bankThresholdLabel: Deposit When Cash Exceeds
+    suppliesCashBufferHint: "Withdrawn over a purchase's price when you are short and a bank holds it."
+    suppliesDearerSteps: Half-Price Detour
+    suppliesDearerStepsHint: For an item with no shop named, how far out of the way a shop at half the price is worth, and 0 takes the nearest.
+    bankThresholdHint: Deposits only once cash on hand is over this, so a trip is not wasted on small change.
+    bankThresholdLabel: Deposit Over
     dropEnabledHint: Only what you list below is ever dropped, and never anything worn, wielded or
       lit.
     dropEnabledLabel: Auto-Drop Junk Items
@@ -6338,151 +6330,123 @@ settings:
     dropItemsLabel: Junk Item Names
     dropItemsPlaceholder: rusty sword, torch
     dropLegend: Dropping Junk
-    dropWhenEncumberedHint: Waits until the game's inventory shows your load as anything but None.
-      When off, junk is dropped as soon as it is in your inventory.
+    dropWhenEncumberedHint: Waits to drop junk until your inventory shows your load as anything but None.
     dropWhenEncumberedLabel: Drop Only When Encumbered
     lootCoins: Auto-Get Cash
-    lootCoinKindsHint: Which coins are worth picking up. Cheap coins are most of what drops, and
-      each pickup is a command. Unchecking all of them picks up none.
+    lootCoinsHint: Picks up the coins ticked below after a fight.
+    lootCoinKindsHint: Which coins are worth picking up, since each pickup is a command.
     lootCoinKindsLabel: Coins to Collect
-    lootDiscardKindsHint: Which coins to drop whenever you carry any. A coin on neither list is
-      kept, so you can stop picking up copper without throwing away the copper you have.
+    lootDiscardKindsHint: Which coins to drop whenever you carry any; a coin on neither list is kept.
     lootDiscardKindsLabel: Coins to Discard
     lootConvertAtLabel: Convert When
-    lootConvertWithHint: An item that turns small coins into large ones, like GreaterMUD's coin bag.
-      The client cannot tell which item does this, so name it yourself. MajorMUD has none.
+    lootConvertAtHint: The load at which the character uses the Convert Cash With item.
+    lootConvertWithHint: "An item you name that turns small coins into large ones, like GreaterMUD's coin bag."
     lootConvertWithLabel: Convert Cash With
     lootGradeHeavy: Heavy
     lootGradeMedium: Medium
     lootGradeNever: Never
-    lootStopAtGradeHint: Stop picking up coins once the game rates your load this heavy. The rating
-      is the game's own word from your inventory.
-    lootStopAtGradeLabel: Stop Collecting At
-    lootMinPriceHint: Also picks up anything the world data values at or above this, in copper. 0 is
-      off, and items with no value in the world data are never picked up by this.
+    lootStopAtGradeHint: Stops picking up coins once your inventory shows your load this heavy.
+    lootStopAtGradeLabel: Stop Cash Pickup At
+    lootMinPriceHint: Also picks up anything the world data values at or above this.
     lootMinPriceLabel: Auto-Get Over Value
-    lootMaxEncumbranceHint: Never picks up anything heavier, whatever the list says. 0 is no limit;
-      items with no weight in the world data are not refused.
+    lootMaxEncumbranceHint: Never picks up anything heavier, whatever the list says.
     lootMaxEncumbranceLabel: Max Item Weight
-    dropWorthlessHint: 'Drops anything the world data values at zero: only an explicit zero, never
-      an item with no value listed, and never one marked Not Droppable.'
+    lootMaxGets: Items per Get All
+    lootMaxGetsHint:
+      The most items one get all, @get-all or @drop-all takes, one command each, so a full
+      floor does not use up the commands a fight needs.
+    dropWorthlessHint: Drops anything the world data values at exactly zero, never an item with no value listed or one marked Not Droppable.
     dropWorthlessLabel: Auto-Drop Worthless Items
     dropKeepQuestItemsLabel: Keep Quest Items
-    dropKeepQuestItemsHint:
-      Never drops an item a quest you can still do needs. Off drops it like any
-      other junk.
+    dropKeepQuestItemsHint: Never drops an item a quest you can still do needs.
     outgrownLegend: Auto-Sell (or Stash)
-    outgrownEnabledLabel: Get Rid of Outgrown Gear
-    outgrownEnabledHint: 'Gear you carry that is no better than what you wear in a full slot is
-      hidden in the ganghouse when it is worth enough, else sold at the nearest shop that buys it,
-      else dropped. Never anything worn, a key, a supply, a gear set item or a loyal item.'
+    outgrownEnabledLabel: Auto-Sell Outgrown Gear
+    outgrownEnabledHint: Gear no better than what you wear is hidden in the ganghouse when worth enough, else sold at the nearest shop that buys it, else dropped.
     outgrownRoomLabel: Ganghouse Room
-    outgrownRoomHint: 'Where to hide gear worth keeping, named as a loop stop names a room. Empty
-      uses the nearest vault of the house your emblem names, where the world data shows one.'
+    outgrownRoomHint: Where to hide gear worth keeping, named as a loop stop names a room.
     outgrownRoomPlaceholder: Silver House Vault 15/921
     outgrownKeepRareLabel: Keep Rare Gear
     outgrownKeepRareHint: Keeps gear the world data rates rare or limited, or does not rate at all.
-      Off gets rid of it like common gear.
-    outgrownStashFrom: Stash From (copper)
-    outgrownStashFromHint:
-      Outgrown gear worth this much or more goes to the ganghouse. 100 copper is
-      1 gold crown.
-    outgrownSellFrom: Sell From (copper)
+    outgrownStashFrom: Stash From
+    outgrownStashFromHint: Outgrown gear worth this much or more goes to the ganghouse.
+    outgrownSellFrom: Sell From
     outgrownSellFromHint: Outgrown gear worth this much or more is sold at a shop; under it, it is
       dropped.
-    outgrownSellDetour: Sell Detour (steps)
+    outgrownSellDetour: Sell Detour
     outgrownSellDetourHint:
       How far off the way to the bank a cash run goes to sell outgrown gear and
       loot.
-    searchEnabledHint: The game hides exits, and a route may be planned through one nobody has found
-      yet. Never in combat or while resting, and once per room, not once per status line.
+    searchEnabledHint: Searches each room you arrive in for a hidden exit nobody has found yet.
     searchEnabledLabel: Auto-Search Rooms
     searchLegend: Searching
-    searchTriesHint: Each search is a command from the same budget as fighting. Whether one search
-      is enough has never been measured.
+    searchTriesHint: How many times the character searches each room; each search is a command from the same budget as fighting.
     searchTriesLabel: Searches Per Room
-    lootItemsHint: Matched by the start of the name, the same way the game reads get. This does not
-      check weight, value or selling.
+    lootItemsHint: Matched by the start of the name, the same way the game reads get, whatever the item weighs or is worth.
     lootCollectNote: To pick an item up only to a count, add it to Supplies below with buy off.
-    lootItemsLabel: Auto-Get Items List
+    lootItemsLabel: Auto-Get Items
     lootItemsPlaceholder: gem, scroll
     lootLegend: Auto-Loot
     bashDoors: Auto-Bash Doors
-    bashDoorsHint: Forces the door when your strength is close to what the world data lists for it.
-      It costs health, and a bashed door is left open.
+    bashDoorsHint: Forces a door when your strength is close to what the world data lists for it, at a cost in health.
     bashTries: Bashes Per Door
-    bashMargin: Bash Under Strength By
-    bashMarginHint: How far under the door's number your strength may be and still bash. Smaller
-      than the pick's, because a failed bash costs health.
-    pickMargin: Pick Under Picklocks By
-    pickMarginHint: How far under the lock's number your Picklocks may be and still pick. Nobody
-      has measured what the roll against the number looks like.
+    bashMargin: Bash Margin
+    bashMarginHint: "How far under the door's number your strength may be and still bash."
+    pickMargin: Pick Margin
+    pickMarginHint: "How far under the lock's number your Picklocks may be and still try to pick it."
     disarmTraps: Auto-Disarm Traps
-    disarmTrapsHint: Sends disarm trap before a trapped way when your Traps makes it cost less than
-      walking in. A failed try sets the trap off, the same as walking in. Off rests for the trap and
-      walks in.
-    disarmDoubt: Give Up Under %
-    disarmDoubtHint: Failed tries in a row whose chance of all failing is under this mean your
-      Traps figure is likelier wrong, and the route walks through the trap.
+    disarmTrapsHint: Sends disarm trap before a trapped way when your Traps makes it cost less than walking in.
+    disarmDoubt: Give Up Under
+    disarmDoubtHint: After failed disarms so unlikely that your Traps figure is probably wrong, the route stops trying and walks through the trap.
     searchHidden: Auto-Search Hidden Exits
-    searchHiddenHint: Searches for a hidden exit on the route that the world data says a search
-      finds, until it is found. Off, routes go around one, or stop at it.
+    searchHiddenHint: Searches for a hidden exit on the route that the world data says a search finds, until it is found.
     pullLevers: Auto-Pull Levers
-    pullLeversHint: Pulls the levers that open a way on the route, walking to one in another room if
-      that is where it is. Off, routes go around such a way, or stop at it.
-    leverTries: Lever Rounds
-    sneakGiveUp: Stop After Refusals
-    sneakGiveUpHint:
-      How many refused sneaks in a row before it stops asking, until the next level or
-      reconnect.
+    pullLeversHint: Pulls the levers that open a way on the route, walking to one in another room if that is where it is.
+    leverTries: Pulls Per Lever
+    sneakGiveUp: Stop After Failures
+    sneakGiveUpHint: How many failed sneaks in a row before the character stops sneaking, until the next level or reconnect.
     carryLights: Lights to Buy
     carryLightsHint: How many it buys where the world data does not say how long one burns, and the
       fewest it buys anywhere.
     routingLegend: Route Costs
-    fightCost: Fight Costs (steps)
-    fightCostHint: What one fight on the way adds to a route, in ordinary steps. Poor odds add more
-      on top.
-    dangerCost: Lair Costs (steps)
-    dangerCostHint: What a lair expected to take half your health in one pass adds to a route. A
-      smaller bite costs less and a bigger one much more.
+    fightCost: Fight Cost
+    fightCostHint: What one fight on the way adds to a route.
+    dangerCost: Lair Cost
+    dangerCostHint: What a lair expected to take half your health in one pass adds to a route.
     anotherWayPenalty: Another Way Penalty
-    anotherWayPenaltyHint: When the route panel looks for Another way, the plan's own steps cost
-      this many times over. Higher finds ways that share less of the plan; 1 finds none.
-    anotherWayLonger: Another Way Longer By %
+    anotherWayPenaltyHint: "How many times over the plan's own steps cost when the route panel looks for Another way."
+    anotherWayLonger: Another Way Limit
     anotherWayLongerHint: How much longer than the plan Another way may be and still be offered.
-    avoidRanFrom: Avoid Rooms Run From (min)
-    avoidRanFromHint: How long a trip's route goes around a room this character ran out of for its
-      health, where a way around is survivable. Loops never go around. 0 never does.
-    areaMaxSteps: 'Search the Area: Steps'
+    avoidRanFrom: Avoid After Running
+    avoidRanFromHint: "How long a trip's route goes around a room you ran out of for your health, where a way around is survivable."
+    areaMaxSteps: Area Search Steps
     areaMaxStepsHint: The most steps out from where you stand that Search the area offers.
-    areaMaxSearches: 'Search the Area: Searches'
+    areaMaxSearches: Area Searches
     areaMaxSearchesHint: The most searches per room that Search the area offers.
     openDoors: Auto-Open Doors
-    openDoorsHint: A route stops at a closed door unless this is on. A locked door costs a command
-      per try.
+    openDoorsHint: Opens a closed door on the route instead of stopping there.
     openTries: Tries Per Door
     pickLocks: Auto-Pick Locks
-    pickLocksHint: Tried before bashing, because it costs no health. Needs Picklocks above 0 on the
-      stat sheet and close to what the world data lists for the lock; the door is opened for you
-      afterwards. Off never picks.
+    pickLocksHint: "Picks a locked door before bashing it, since picking costs no health, when your Picklocks is close to the lock's number."
     picklocksSays:
       held: Picklocks {figure} on the stat sheet, so it picks a lock it can open.
       lacking: Picklocks 0 on the stat sheet, so it never picks.
       unknown: The stat sheet has not been read yet.
     pickTries: Picks Per Door
-    sneak: Auto-Sneak on Move
-    sneakHint: "Sneaks before every move: a route's, your own, and a party leader's. Decides
-      whether the next room notices you arrive. Sneaking can fail."
+    sneak: Auto-Sneak
+    sneakHint: "Sneaks before every move, your own, a route's and a party leader's, so the next room may not notice you arrive."
     runBetweenRounds: Run Between Rounds
     runBetweenRoundsHint: On Run it, and on the walk back after running, a step into a lair waits
       for the round to go off unless there is time to step in and out again before it.
+    bashTriesHint: How many failed bashes before the route stops; each one costs health.
+    pickTriesHint: How many failed picks before the character bashes the door or the route stops.
+    leverTriesHint: How many times the character pulls a lever before the route stops.
+    openTriesHint: How many times the character tries a closed door before the route stops.
   remotes:
-    addPlayerLabel: Grant Player Permissions
+    addPlayerLabel: Add a Player
     addPlayerPlaceholder: Ardren
     addPlayerHint: As the game spells it. Clicking a name on the Realm or Players card opens the
       same permissions.
-    answerHint: When off, @ commands are read and ignored. Answering needs the other character to
-      run mudengine too.
+    answerHint: Off, @ commands from other players are read and reported, never answered.
     channelWarning: A channel that lets another player's commands move this character. It answers
       nobody until something below is granted. A player granted @kill can start a fight with another
       player, and one granted @hangup can hang this character up.
@@ -6490,7 +6454,7 @@ settings:
     relogAndPanicHint: Lets @relog and @panic! through to whoever they are granted to, by name, gang
       or party; off, both are refused to everyone.
     relogAndPanicWarning: On, a player granted these can hang this character up.
-    enabledLabel: Enable Remote Control
+    enabledLabel: Allow Remote Control
     gangLegend: Gang Permissions
     gangWarning: "Membership is read from the who list: this character's row and the asker's must
       both show the same gang. Until the who list has shown both, the gang grants nobody anything."
@@ -6498,17 +6462,14 @@ settings:
       {Made…}", and every member sees both.'
     autoJoinHint: Joins a party as soon as its leader invites this character, without waiting for
       @join. Only a leader allowed @join is joined.
-    autoJoinLabel: Join When Invited
+    autoJoinLabel: Join Party if Invited
     autoInviteLabel: Invite When Seen
     autoInviteHint: Invites this player when they are in the room with this character, unless they
       are already in the party or invited, or this character is following somebody.
-    maxGets: Most Items per @get-all
-    maxGetsHint:
-      The most items one @get-all, @drop-all or get all takes, one command each, so a full
-      floor does not use up the commands a fight needs.
     gangpathLabel: Allow Remotes on Gangpath
     legend: Answering Other Players
     playerLegend: Permissions for {name}
+    playersLegend: Player Permissions
     partyListNote: "There is a third list on the Party page: what anyone who has joined this
       character's party may ask for. It comes with @health, @bless-expired and @heal, and nothing
       else."
@@ -6521,7 +6482,7 @@ settings:
   party:
     askHealHint: Say @heal in the room below this, while in a party. A member running MegaMUD or
       this client answers with a heal. 0 never asks.
-    askHealLabel: Ask for Healing Below %
+    askHealLabel: Request Healing Below %
     askHealthHint: Telepath @health to a member who joins, so their health is known before they
       are hurt.
     askHealthLabel: Request Party Health
@@ -6544,73 +6505,78 @@ settings:
     ignorePartyHint: Leave the leader's @party commands unanswered. @party makes every follower send
       a command at once, and is easy to abuse.
     ignorePartyLabel: Ignore @party If Following
-    ignoreWaitHint: Leading, walk on through a follower's @wait. A member under Wait For Party
-      Members still stops the loop.
+    ignoreWaitHint: Leading, walk on through a follower's @wait. A member under Wait If Members
+      Below % still stops the loop.
     ignoreWaitLabel: Ignore @wait If Leading
     healNote: A member's @heal is answered by Auto-Heal Party Members on the Spells page, when @heal
-      is checked under Party @ commands below.
-    legend: Leading and Following
+      is checked under Party @ Commands below.
+    followLegend: Following
+    leadLegend: Leading
+    fightLegend: Fighting
+    parLegend: Par
+    splitLegend: After a Split
     managePartyHint: Leading, hold the party to your own Rest settings. Stop and rest while a member
       is under your Rest If Below HP %, until they are back to Keep Resting To HP % (and the same
       for mana), and walk on through a @wait that is only about HP or mana. A @wait because a member is held, blind, confused or
       poisoned still stops the loop until their @ok.
-    managePartyLabel: Manage Party Health If Leading
+    managePartyLabel: Hold Party to My Rest
     parAfterRoundHint: Send par after every combat round, in a party.
-    parAfterRoundLabel: Send PAR After Combat Round
+    parAfterRoundLabel: Send Par Every Round
     parSecondsHint:
       How often to send par in a fight, in seconds; twice as long out of one. 0 sends it
       only when the party changes.
-    parSecondsLabel: Par Frequency
+    parSecondsLabel: Par Every
     parEveryRoundsHint: In a fight, send par at most this many rounds apart, and sooner the more
       health the party has lost since the last one. 0 sends none by the round.
     parEveryRoundsLabel: Rounds Between Par
     parAtLossLabel: Par Sooner After Loss %
     parAtLossHint: The share of a member's health lost since the last par that sends the next one
       this round. Half of it sends par half as many rounds sooner.
-    remotesLegend: Party @ commands
-    remotesNote: What anyone who has **joined** this party may ask this character for. An invitation
+    remotesLegend: Party @ Commands
+    remotesNote: What anyone who has joined this party may ask this character for. An invitation
       nobody accepted is not membership, and a Deny on someone by name still overrides this.
     remotesOffWarning:
       Answering @ commands is off for this character, so nothing here is answered yet. The
       switch is on the Remotes page.
-    restHint: Only out of combat, like every rest. Meditates only for a class with mana.
+    restHint: Rest, or meditate for a class with mana, when the leader rests, out of combat.
     restLabel: Rest With Leader
-    sayPanicHint: Leading, say @panic! to the party before teleporting away on low health
-      (Auto-Teleport on the Safety page), so the members' clients know the leader is gone.
+    sayPanicHint: Leading, say @panic! to the party before Auto-Teleport (Health, Auto-Run) takes
+      you away.
     sayPanicLabel: Say @panic When Leading
     waitBelowHint: Leading, stop the loop while a member in the room is under this share of health,
       as a follower's @wait does. 0 waits for nobody's health.
-    waitBelowLabel: Wait For Party Members HP %
+    waitBelowLabel: Wait If Members Below %
     waitMinutesHint: Leading, give up a wait and walk on after this many minutes. 0 waits until
       everyone is ready.
-    waitMinutesLabel: Wait No Longer Than (minutes)
+    waitMinutesLabel: Wait No Longer Than
     relayPortalsHint: Leading, say @party before a room's own command that moves only you (go
       vortex), so the party runs it too. A text exit the party follows through needs none.
     relayPortalsLabel: Relay Portals With @party
     helpWithDoorsHint: Following, when the leader fails to bash a door, pick it if your picklocks
       are enough for it, or else bash it if your strength is.
     helpWithDoorsLabel: Help Leader With Doors
-    preferredRankHint: The rank to stand in after joining a party. Nothing is sent for mid. For front
+    preferredRankHint:
+      The rank to stand in after joining a party. Nothing is sent for mid. For front
       or back, frontrank or backrank is sent once after you join, when the party list shows you in
       another rank.
     preferredRankLabel: Party Rank
     regroupMinutesHint:
-      After going through one, or an exit whose spell lands everyone in one room and
+      After going through a portal, or an exit whose spell lands everyone in one room and
       out of the party, send par, invite back a member who is here but not in it, and hold the walk
       this many minutes for everyone. 0 waits until everyone is back.
-    regroupMinutesLabel: Rejoin Wait (minutes)
+    regroupMinutesLabel: Rejoin Wait
     comebackRoomsHint:
       When a member says @comeback, walk back the way you came to the room they were last seen in,
       and up to this many rooms past it, until they are here. Then invite them and go on. When the
       loop waits for a member who disconnected or was left behind, walk back to the room they were
       last seen in, when it is no more than this many steps away. 0 never walks back.
-    comebackRoomsLabel: Walk Back For a Member (rooms)
+    comebackRoomsLabel: Walk Back Up To
     reinviteMinutesHint:
       After you or a member disconnects, or a member is left behind, form the party again for this
       many minutes. Leading, the loop waits for each member, invites them back once they are in the
       room with you, and goes on when the party list shows them joined. Following, join the leader when they invite you. 0
       never does.
-    reinviteMinutesLabel: Re-form the Party After a Disconnect (minutes)
+    reinviteMinutesLabel: Re-form After Hangup
     warning: It is not yet known whether the game limits commands per connection or per computer.
       These settings make a second automated character useful; turning them on means testing that
       yourself.
@@ -6623,10 +6589,9 @@ settings:
     learnLoginHint: Keeps what you type between connecting and the realm's menu, and answers it
       for you from the next login while Log In Automatically is on. An answer whose prompt stops
       appearing is forgotten after three logins.
-    learnLoginLabel: Learn the Login
-    autoReconnectHint: Dials again after a lost connection, or a dial that got no answer, until the
-      realm answers. Pressing Disconnect, hanging up on low health, or leaving the realm yourself all
-      stop it. Waits 0s after a drop or 5s after a dial with no answer, then 10s, then 15s.
+    learnLoginLabel: Remember Login Answers
+    autoReconnectHint: Dials again after a lost connection or an unanswered dial, until the realm
+      answers or you disconnect.
     autoReconnectLabel: Reconnect Until Back In
     reconnectTriesLabel: Max Re-dials
     reconnectTriesHint: Failed dials in a row before reconnecting stops and says so. 0 never stops.
@@ -6651,12 +6616,11 @@ settings:
     idPlaceholder: thorn
     lowLivesHint: With automation on and this many lives left or fewer, asks before logging in,
       whether it is a reconnect, Connect on Start or Connect. 0 never asks.
-    lowLivesLabel: Ask Before Login At (lives)
+    lowLivesLabel: Confirm Login At
     manageRealms: Manage realms…
     namePlaceholder: Thorn the Unready
-    passwordHint: Stored in this character's own file and never shown again. The realm's login steps
-      send it wherever they say {password}, which is how realms with differently worded prompts are
-      answered.
+    passwordHint: Stored in this character's file and never shown again; the login steps send it
+      where they say {password}.
     passwordLabel: Password
     passwordPlaceholderSet: •••••••• (leave blank to keep it)
     passwordPlaceholderUnset: none set
@@ -6672,17 +6636,20 @@ settings:
     # Todo 80: the world database under the realm's picker, read off an open session.
     worldUnread: The world data's family and version show here once a character on this realm is
       open.
-    worldRead: 'World data: {source}, {family}, version {version}.'
+    worldRead: 'World: {family} {version}.'
+    worldReadNoVersion: 'World: {family}.'
     worldNoFamily: family not stated
-    worldNoVersion: not stated
     databaseBrowse: Browse…
     databaseClear: Clear
     empty: Choose a realm, or add one.
     loginLegend: Login Menus
     loginNote: When the game shows the text on the left, the client sends the text on the right.
-      Leave the answer blank to send a bare Enter, which several menus want. Write {user} or
-      {password} to send this character's own. Realms word those two prompts differently, so they
-      are rows here like any other, and the account itself is on the character's page.
+      Blank sends Enter. {user} and {password} send this character's own.
+    locateCoinsLegend: Locate and Coin Names
+    runHangUpLegend: Running and Hanging Up
+    hostHint: The address the game is at, without telnet://
+    portPlaceholder: '23'
+    fleeGotoMajorPlaceholder: sys goto silvermere
     loopsNote: Every character on this realm can walk these without being told to. A character can
       add its own loops on its own page.
     mobRuleNote: Every character on this realm follows these, after any rule of its own. A monster
@@ -6702,14 +6669,14 @@ settings:
     note: A set names only the slots it cares about. What the character wears is the "always" set
       with whichever other set applies on top, so "Moving" can be one line about boots instead of a
       full copy of your gear.
-    enabled: Swap Gear to Suit
+    enabled: Auto-Gear
     enabledHint: 'When on, the sets below are put on and taken off as the situation changes:
       walking, fighting, or fighting one named monster. The off-hand item comes off before a
       two-handed weapon goes on, and the weapon hand goes first, so switching back frees the hand
       before the shield is equipped. With no backstab set written, the carried weapon that
       backstabs hardest is worn for a bs opener and your own weapon goes back for the fight.'
     resists: Wear Resist Gear
-    resistMinSavedLabel: Least Damage Saved
+    resistMinSavedLabel: Min Damage Saved
     resistMinSavedHint: Swaps in resist armour only when it saves at least this many hit points a
       round.
     resistsHint: Wears carried armour that resists the cold, fire, lightning, stone or water this
@@ -6718,34 +6685,34 @@ settings:
     upgradesHint: Picks up gear the world data ranks above what you wear in its slot, when you
       can wear it and your inventory has room for its weight, and puts it on.
     betterLegend: Better Gear
-    betterNote: How many of an item's AC points one point of each ability is worth when
-      Auto-Get Better Gear and the Gear card rank gear. 0 ignores it.
+    betterNote: What one point of each ability is worth in AC when Auto-Get Better Gear and the
+      Gear card rank gear. 0 ignores it.
     perSlot: Items per Slot
     perSlotHint: How many better items the Gear card lists for each slot, best first.
     weightDamageResistLabel: DR
     weightDamageResistHint: An item's DR, in the same points as its AC.
-    weightProtectionEvilLabel: ProtEvil
+    weightProtectionEvilLabel: Prot Evil
     weightProtectionEvilHint: Protection from evil. The server counts each point as 10 AC
       against an evil monster.
-    weightProtectionGoodLabel: ProtGood
+    weightProtectionGoodLabel: Prot Good
     weightProtectionGoodHint: Protection from good. The server counts each point as 10 AC
       against a good monster.
-    weightMaxDamageLabel: MaxDamage
+    weightMaxDamageLabel: Max Damage
     weightMaxDamageHint: Added to the top of every blow.
     weightAccuracyLabel: Accuracy
     weightAccuracyHint: Added to your chance to hit.
-    weightMaxHpLabel: MaxHP
+    weightMaxHpLabel: Max HP
     weightMaxHpHint: Hit points added to your maximum.
-    weightHpRegenLabel: HPRegen
+    weightHpRegenLabel: HP Regen
     weightHpRegenHint: Per cent added to each hit point tick.
-    weightMaxManaLabel: MaxMana
+    weightMaxManaLabel: Max Mana
     weightMaxManaHint: Mana added to your maximum. Counted only for a class that casts.
-    weightManaRegenLabel: ManaRgn
+    weightManaRegenLabel: Mana Regen
     weightManaRegenHint: Per cent added to each mana tick. Counted only for a class that casts.
     weightStealthLabel: Stealth
     weightStealthHint: Counted only while Auto-Sneak on Move is on, so a Stealth loss weighs
       against an item for a character that sneaks.
-    weightShockShieldLabel: ShockShield
+    weightShockShieldLabel: Shock Shield
     weightShockShieldHint: Damage done back to a monster that hits you.
     setAdd: Add a set
     setNamePlaceholder: What to call it
@@ -6753,7 +6720,7 @@ settings:
     setWhenAria: When set {number} applies
     setMobPlaceholder: Any monster
     setMobAria: Set {number} monster
-    setRemoveTitle: Remove this set
+    setRemove: Remove set
     setRemoveAria: Remove set {number}
     setShadowed: An earlier set already claims this situation, so this one never applies.
     itemAdd: Add an item
@@ -6767,20 +6734,21 @@ settings:
     whenMeditating: while meditating
     whenBackstab: when backstabbing
     whenFighting: while fighting
-    offRoundLegend: Between rounds
+    offRoundLegend: Between Rounds
     offRoundNote: Using an item on what you are fighting, between attacks. The game will not use a
       weapon that is not in hand, so with a two-handed weapon it costs six commands a round
       (off-hand off, weapon on, use, weapon back, off-hand back) against a limit of three. 0 rounds
       never uses it.
-    offRoundItem: Item to use
+    offRoundItem: Item to Use
     offRoundItemHint: The item, as your inventory lists it. It is put in hand, used on whatever you
       are fighting, and your gear is put back afterwards.
-    offRoundEvery: Every (rounds)
+    offRoundEvery: Rounds Between Uses
     offRoundEveryHint: At most one use every this many rounds. 0 never uses it. Each use is a round
       this character is not attacking, so a low number in a long fight means fewer attacks.
   sections:
     character: Character
     login: Login
+    realm: Realm
   nav:
     character: Which character
     find: Find a setting
@@ -6809,25 +6777,24 @@ settings:
       cast again right away. The top of the list is cast first, and blesses on yourself always come
       before ones on the party. A bless on a party member is recast on its own timer, because the
       wear-off message shows on their screen, not yours.
-    notifyWearOffLabel: Tell Caster When a Bless Ends
+    notifyWearOffLabel: Report Worn-Off Blesses
     autoBlessLabel: Auto-Bless
     autoBlessHint: Cast the bless spells below automatically. When off, mana is saved for healing
       through a fight without clearing the list. The toolbar has the same switch.
-    autoChooseBlessingsLabel: Auto Choose Blessings
+    autoChooseBlessingsLabel: Auto-Choose Bless Spells
     autoChooseBlessingsHint: 'Keeps up the bless spells on yourself that make the fight you are
       hunting go better, picked from your spellbook and the world data, with the mana your heals
       need kept back. Your own self blesses below may be dropped; party blesses are cast as listed.'
     invokeItemsLabel: Bless From an Item
-    invokeItemsHint: Use the items ticked under Items That Bless on a character's page to cast the
-      bless each grants, when it is not up and the mana is there. It takes the spell's mana, and a
-      use from an item whose uses come back each new day. Auto Choose Blessings uses the item it
-      picks whether this is on or not.
+    invokeItemsHint: Uses the items ticked below to cast the bless each grants, when it is not up
+      and the mana is there.
     invokeLegend: Items That Bless
     invokeNote: Items in your inventory that cast a bless when used, for ever or with uses that come
       back each new day. Tick the ones to use; a weapon or armour that is not equipped is put on
       out of a fight and used, and anything it took the place of is put back on.
     invokeUnlisted: List your inventory (i) in the realm to see which items can bless.
     invokeNone: Nothing in your inventory can bless.
+    invokeGlobalNote: Each character ticks the items it carries on its own page.
     invokeNoneChosen: No item is ticked, so the switch uses none. Tick one below.
     invokeCasts: Casts {spell} for {mana} mana.
     invokeCastsUnpriced: Casts {spell}; the world database states no mana for it.
@@ -6843,15 +6810,14 @@ settings:
     notifyWearOffHint: When a party member's bless on this character wears off, telepath them
       @bless-expired so their client recasts it right away instead of waiting for its timer. Both
       players must run mudengine.
-    cureBlindnessLabel: Cure Blindness Spell
-    cureDiseaseLabel: Cure Disease Spell
-    cureFreedomLabel: Freedom Spell
+    cureBlindnessLabel: Cure Blindness
+    cureDiseaseLabel: Cure Disease
+    cureFreedomLabel: Freedom
     cureLegend: Cures
     cureNote: Cast as soon as the game says you are blinded, poisoned, diseased or held in place,
       and again after thirty seconds if it is still there. A blank field does nothing. A field is
       grayed out when your spellbook has nothing that cures it.
-    curePoisonLabel: Cure Poison Spell
-    cureHint: The spell to cast when this lands on you. Blank does nothing.
+    curePoisonLabel: Cure Poison
     cureClosedHint: Your spellbook has no spell that cures this, so there is nothing to cast.
     bookUnreadNote: This character's spellbook has not been read yet. The client reads it
       automatically next time the character logs in; until then these fields cannot suggest
@@ -6861,17 +6827,17 @@ settings:
     removeBlessingTitle: Remove
     areaCastHint: Cast with no target (c <spell>) when the fight is crowded enough. Not cast while a
       monster the world data calls good is in the room, because an area spell hits everything there.
-    areaCastLabel: Area Effect (AE) / Room Spell
+    areaCastLabel: AE Spell
     areaMinManaHint: The area spell costs the most, so its minimum is the higher of this and the
       normal mana minimum. 0 uses the normal minimum alone.
-    areaMinManaLabel: AE Spell Min Mana %
+    areaMinManaLabel: AE Not Below %
     areaMinMobsHint: 'The number of targets at which the area spell is chosen: monsters in this
       fight or about to join it, never a shopkeeper.'
-    areaMinMobsLabel: AE Min Targets
+    areaMinMobsLabel: AE Min Monsters
     castHint: Sent as c <spell> <target> on the mid-round tick. Use the whole name; the game matches
       on the start of it.
     castLabel: Attack Spell
-    autoChoose: Auto Choose Best Spell
+    autoChoose: Auto-Choose Attack Spell
     killConfidenceLabel: Sure Kill Chance %
     killConfidenceHint: How sure one cast must be of finishing the monster before the cheapest spell
       that would is cast instead of the hardest hitter.
@@ -6890,7 +6856,7 @@ settings:
       one the monster resists, the cheapest one that would kill it, otherwise the strongest. Cures
       are picked where their fields are blank. The spells below are cast when this is off, and when
       it is on but the spellbook cannot answer.'
-    autoChooseHeal: Auto Choose Best Heal
+    autoChooseHeal: Auto-Choose Heal
     autoChooseHealHint: 'Picks each heal from your spellbook and the world data against the health
       actually missing, and casts a party heal like healing rain when it does more than one heal on
       the worst hurt. The healing spells below are cast when this is off, or when it cannot choose.'
@@ -6902,7 +6868,7 @@ settings:
     attackCastsLabel: Casts Per Target
     attackMinManaHint: Cast the attack spell only at or above this share of your mana. Below it the
       fallback spell takes over. 0 is no floor.
-    attackMinManaLabel: Not Below Mana %
+    attackMinManaLabel: Attack Not Below %
     fallbackCastsHint: Casts of the fallback spell per target, then the third spell takes over, or
       your regular attacks. 0 is no limit.
     fallbackCastsLabel: Fallback Casts
@@ -6920,11 +6886,11 @@ settings:
     areaCastsHint: Casts of the area spell per fight. 0 is no limit.
     areaCastsLabel: AE Casts Per Fight
     drainLegend: Drain When Hurt
-    drainNote: A drain spell hurts the monster and heals you by what it takes. Below the threshold
-      the drains are cast instead of your attack spells, under the same limits, until your health
-      is back up. Only spells the world database marks as drains are offered.
-    drainHint: Cast instead of the attack spell while you are hurt. Blank keeps the attack spell,
-      or picks from your spell list when Auto Choose is on.
+    drainNote: Below Drain If Below HP %, the drains are cast instead of your attack spells, under
+      the same limits, until health is back to Drain Up To HP %.
+    drainHint: Cast instead of the attack spell while you are hurt, from the spells the world
+      database marks as drains; blank keeps the attack spell, or picks one when Auto-Choose Attack
+      Spell is on.
     drainLabel: Drain Spell
     areaDrainHint: Cast at the room while you are hurt and the room is crowded enough for the area
       spell. Blank casts none.
@@ -6936,14 +6902,16 @@ settings:
     drainToLabel: Drain Up To HP %
     healBelowInCombatHint: A separate threshold while fighting. 0 uses the one next to it for both;
       set it lower so a scratch does not cost a round.
-    healBelowInCombatLabel: Heal In Combat Below %
+    healBelowInCombatLabel: Combat Heal Below %
+    healBelowHint: Heal the character, or a member when Auto-Heal Party Members is on, below this
+      share of health. 0 never heals.
     healBelowLabel: Heal If Below HP %
     healHint: Cast on this character with no target. Only spells you can cast on yourself are shown.
     healLabel: Self Healing Spell
     healLegend: Healing
     healMinManaHint: No heal goes out, on you or a member, below this share of your mana. 0 always
       heals.
-    healMinManaLabel: Not Below Mana %
+    healMinManaLabel: Heals Not Below Mana %
     healNoSelfCast: This spell cannot be cast on yourself.
     healNoPartyCast: This spell cannot be cast on another character.
     healParty: Auto-Heal Party Members
@@ -6959,8 +6927,8 @@ settings:
     legend: Attack Spells
     minManaHint: Below this, your regular attacks take over. Heals have their own setting. 0 always
       casts.
-    minManaLabel: Not Below Mana %
-    note: Buffs, heals and anything conditional are set in automation.rules in the options file.
+    minManaLabel: Melee Below Mana %
+    note: Anything conditional is set in automation.rules in the options file.
     rulesPointerNote: One spell, cast by a number, on the mid-round tick, which is the one thing a
       rule cannot do. Everything else a caster needs is in automation.rules.
   asks:
@@ -6984,7 +6952,7 @@ settings:
     abilitiesEvery: Ask abil Every, min
     abilitiesEveryHint: Asks abil again once the last answer is this many minutes old, never during
       a fight. 0 never asks again.
-    spellbook: Ask the Spell List
+    spellbook: Ask spells Once
     spellbookHint: Asks spells or powers once the prompt shows which, and again when a spell is
       learned.
     statsOnBuffEnding: st When Buffs End
@@ -6997,8 +6965,8 @@ settings:
     itemUsesHint: Looks once a session at a charged item whose uses are unknown, before using it to
       bless.
   statline:
-    legend: The Status Line
-    controlLabel: Set the Status Line
+    legend: Statline
+    controlLabel: Set the Statline
     controlHint: Sends the client's own statline template when you log in, so every prompt shows
       maximum health and mana, exp, exp needed for the next level, and cash. Then sends pro once to
       check what the game has, which is how the prompt is read.
@@ -7019,7 +6987,7 @@ settings:
     removeTitle: Remove this design
     add: New design
     entities:
-      statline: the status line
+      statline: the statline
       inventory: the inventory
       who: the who list
       shop: a shop's list
@@ -7031,11 +6999,12 @@ settings:
     bandsNote: On every line the client draws, a health or mana number is colored by its share of
       maximum; the first band whose minimum it reaches wins. With no bands, the line keeps its own
       color. With an unknown maximum, no color.
+    bandsBarsNote: The bars' caution and critical levels are under MudEngine › Appearance › Vital
+      Bar Thresholds.
     bandsHp: Health Colors
     bandsMana: Mana Colors
-    bandFromLabel: From, %
+    bandFromLabel: From
     bandColourLabel: Color
-    bandRemove: Remove
     bandRemoveAria: Remove band {number}
     addBand: Add a band
     editor:
@@ -7058,9 +7027,9 @@ settings:
       previewEmpty: Nothing to draw.
       previewSample: Drawn from sample data; connect this character to see its own numbers.
       cells: '{cells} of {max} cells; what you type shares the row, so leave it room.'
-      tooWide: "{cells} cells, wider than the {max} the status line holds, so the game's own line is
+      tooWide: "{cells} cells, wider than the {max} the statline holds, so the game's own line is
         shown until this is shorter."
-      oneLine: The status line is one line, so only the first line here is drawn.
+      oneLine: The statline is one line, so only the first line here is drawn.
       problems:
         unclosed: '{tag} was never closed.'
         stray: '{tag} has nothing open to close; it is drawn as typed.'
@@ -7114,6 +7083,9 @@ settings:
     train: Training
     gear: Gear
     quests: Quests
+    loot: Loot
+    hunting: Hunting
+    statline: Statline
   # Running a quest's plan -- `automation.quests` (todo 102). One switch,
   # and the warning in the open: a run walks, buys, hunts and fights unattended.
   quests:
@@ -7124,11 +7096,12 @@ settings:
     enabled: Auto-Quest
     enabledHint: Lets the Quest card's Run it button carry out a plan step by step, using walking,
       shopping and auto-combat. When off, the button refuses and names this switch.
-    rollTries: Tries per Rolled Step
-    rollTriesHint: How many times a step that rolls is asked before the run gives up on it. Each try
-      is one ask and one listing.
+    rollTries: Tries per Skill Check
+    rollTriesHint:
+      How many times a step that rolls a skill check (testskill) is tried before the run
+      gives up on it.
   talk:
-    legend: Other Players
+    legend: Looking at Players
     lookHint: Once per person, at an idle moment instead of the instant they arrive, and never
       during a fight. What they wear shows on their Worn tab, with the time it was seen.
     lookLabel: Auto-Look at Players
@@ -7252,8 +7225,8 @@ session:
     unknownStopName: The world data has no room called {name}.
     pausedForRemote: '{who} asked the party to wait'
     holdAimed: '{spell} was aimed at {who}; waiting to hear from them'
-    pausedForHealth: 'Waiting for {who}, under Wait For Party Members'
-    pausedForRest: 'Waiting for {who} to rest to your own settings, under Manage Party Health If Leading'
+    pausedForHealth: 'Waiting for {who}, under Wait If Members Below %'
+    pausedForRest: 'Waiting for {who} to rest to your own settings, under Hold Party to My Rest'
     pausedForJoin: 'Waiting for {who} to join the party'
     pausedForRejoin: 'Waiting for {who} to rejoin the party'
     tripGoesOn: The party is ready; going on with the trip.
@@ -7286,7 +7259,7 @@ session:
     notNow: 'Not walking back for {who}: {reason}'
     gearFirst: the gear lost at the death is being picked up first, and walking off would leave it
     trailEnded: no confirmed move is left to walk back over
-    off: 'Not walking back for {who}: Walk Back For a Member is 0.'
+    off: 'Not walking back for {who}: Walk Back Up To is 0.'
     started: Walking back for {who}, up to {rooms} rooms.
     startedTo: '{who} asked this character to come to {address}; walking {stepCount} steps.'
     startingTo: '{who} asked this character to come to {address}; walking there once the last move is answered.'
@@ -7299,7 +7272,7 @@ session:
     returningOnce: '{who} was last seen in {address}; walking there to wait for them once the last move is answered.'
     waitingThere: Walked back to the room {who} was last seen in; waiting here for them.
     returnHurts: 'Not walking back to {address}, where {who} was last seen: the room hurts this character.'
-    returnTooFar: 'Not walking back to {address}, where {who} was last seen: it is {steps} steps away, past Walk Back For a Member ({rooms}).'
+    returnTooFar: 'Not walking back to {address}, where {who} was last seen: it is {steps} steps away, past Walk Back Up To ({rooms} rooms).'
   macro:
     dropped:
       one: Dropped the {count} command still waiting from the talk box.
@@ -8137,11 +8110,11 @@ automation:
     reason: 'bless: {name}'
     notifyReason: 'telling {caster} their {spell} wore off'
     leftToSheet: 'Not casting {spell} again yet: it is still on the buff list past the time it lasts and no wear-off message came, so st is asked and the stats will show whether it is up.'
-    # Auto Choose Blessings (todo 10): what is kept up for the fight being
+    # Auto-Choose Bless Spells (todo 10): what is kept up for the fight being
     # hunted, and why; a refusal names what is cast instead.
-    chose: 'Auto Choose Blessings, for the fight at {room}: {picks}.'
-    choseNone: 'Auto Choose Blessings, for the fight at {room}: no bless spell or item pays for its
-      mana there, so none is kept up.'
+    chose: 'Auto-Choose Bless Spells, for the fight at {room}: {picks}.'
+    choseNone: 'Auto-Choose Bless Spells, for the fight at {room}: no bless spell or item pays for
+      its mana there, so none is kept up.'
     pickExp: '{spell}, about {gain} more exp an hour for {upkeep} mana an hour ({lasts})'
     pickSurvival: '{spell}, {gain} more fights in 100 survived for {upkeep} mana an hour ({lasts})'
     pickHealth: '{spell}, a fight costs {gain}% of maximum health less for {upkeep} mana an hour
@@ -8152,11 +8125,11 @@ automation:
     passed: 'Not cast: {passed}.'
     passedOne: '{spell} ({why})'
     refusal: '{why}. Keeping {kept}'
-    refused: 'Auto Choose Blessings, for the fight at {room}: {refused}.'
-    refusedNoFight: 'Auto Choose Blessings: {refused}.'
+    refused: 'Auto-Choose Bless Spells, for the fight at {room}: {refused}.'
+    refusedNoFight: 'Auto-Choose Bless Spells: {refused}.'
     keptLast: the last choice
     keptList: the bless spells listed in settings
-    because: Auto Choose Blessings is on
+    because: Auto-Choose Bless Spells is on
     whyNoFight: nothing is being hunted and no lair is here
     whyUnrun: the fight cannot be worked out for this character yet
     whyPending: the fight is still being worked out
@@ -8204,17 +8177,17 @@ automation:
       {gain} damage over the rounds it lasts."
     debuffFirstAt: 'Casting {spell} at {target} before {room}: lowering its magic resistance adds
       about {gain} damage over the rounds it lasts.'
-    noBookYet: Auto Choose Best Spell has no spellbook to choose from yet; asking the game for it.
-    emptyBook: 'Auto Choose Best Spell: the spellbook is empty; this character has no spells yet.'
-    noAttackSpells: 'Auto Choose Best Spell: nothing in the spellbook attacks a single target.'
-    kai: 'Auto Choose Best Spell: kai is not spent on attack powers; your regular attacks carry the
-      fight.'
-    allResisted: 'Auto Choose Best Spell: this target resists every attack spell in the book; your
+    noBookYet: Auto-Choose Attack Spell has no spellbook to choose from yet; asking the game for it.
+    emptyBook: 'Auto-Choose Attack Spell: the spellbook is empty; this character has no spells yet.'
+    noAttackSpells: 'Auto-Choose Attack Spell: nothing in the spellbook attacks a single target.'
+    kai: 'Auto-Choose Attack Spell: kai is not spent on attack powers; your regular attacks carry
+      the fight.'
+    allResisted: 'Auto-Choose Attack Spell: this target resists every attack spell in the book; your
       regular attacks carry the fight.'
     # The world database (`spellReaches`: living-only against non-living, undead-only against
     # the living, animals-only against anything but an animal, or spell immunity) or the server's
     # own answer, this fight or kept for the realm, says no spell in the book can touch it.
-    noEffect: 'Auto Choose Best Spell: none of your attack spells has any effect on this monster;
+    noEffect: 'Auto-Choose Attack Spell: none of your attack spells has any effect on this monster;
       your regular attacks carry the fight.'
     heldForMelee: 'No spell at {target}: about {left} hit points are left, and a round of {verb} is
       expected to do {round}.'
@@ -8262,18 +8235,18 @@ automation:
     refusalNotReached: 'Did not reach {room} to train: {why}'
     refusalUnanswered: Sent train at {trainer} and the level did not change. Train by hand, or check
       the trainer.
-    nothingWanted: 'Auto Train Stats: {cp} CP unspent, but every target stat is at or below your
+    nothingWanted: 'Auto-Train Stats: {cp} CP unspent, but every target stat is at or below your
       current stats ({figures}). Raise a target under Training to spend them.'
-    nothingAffordable: 'Auto Train Stats: {cp} CP unspent, but the cheapest target point
+    nothingAffordable: 'Auto-Train Stats: {cp} CP unspent, but the cheapest target point
       ({attribute}, {cost} CP) costs more than that.'
     whyNothingWanted: every target stat is at or below its current value
     # Todo 83: points go where they raise the exp rate most.
-    byExpChose: 'Auto Train Stats: {points} more {attribute} adds the most exp per CP here, about
+    byExpChose: 'Auto-Train Stats: {points} more {attribute} adds the most exp per CP here, about
       {gain} an hour for {cost} CP.'
-    byExpNothing: 'Auto Train Stats: {cp} CP unspent, and no stat raises the exp rate at the places
+    byExpNothing: 'Auto-Train Stats: {cp} CP unspent, and no stat raises the exp rate at the places
       this character can hunt. Keeping them for a later level.'
-    byExpWaiting: 'Auto Train Stats: {cp} CP unspent; weighing them once the fight odds are worked out.'
-    byExpUnread: "Auto Train Stats: {cp} CP unspent, but the race's stat ranges are not read yet, so
+    byExpWaiting: 'Auto-Train Stats: {cp} CP unspent; weighing them once the fight odds are worked out.'
+    byExpUnread: "Auto-Train Stats: {cp} CP unspent, but the race's stat ranges are not read yet, so
       no stat can be weighed."
     whyByExpNothing: no stat raises the exp rate
     whyByExpUnread: the race's stat ranges are not read
@@ -8567,7 +8540,7 @@ automation:
     forPlace: 'Wearing {items} against what this room casts.'
     placeBack: 'Putting {items} back on.'
     backstabWeapon: 'your backstab weapon, {item}'
-    betterBackstabWeapon: '{item} would backstab harder than {hand}. Turn on Swap Gear to Suit to
+    betterBackstabWeapon: '{item} would backstab harder than {hand}. Turn on Auto-Gear to
       wear it for the backstab.'
     missingFromSet: '{item} is in an equipment set but not in your inventory.'
     offRound: 'Using {item} on {target} between rounds.'
@@ -8637,6 +8610,8 @@ automation:
       enter: Enter
       forgot: 'Forgot the login answer {answer} for "{promptText}": that prompt has not come up on
         the last {count} logins.'
+      kept: 'Keeping the login answer {answer} for "{promptText}" for good: that prompt came up
+        again on a later login, so it is part of the way in even when it is missing for a while.'
       learned: 'Learned for the next login: at "{promptText}", send {answer}.'
       newAccount: A new account is being made. Its questions (name, password, birth date and the
         rest) are asked once, so their answers are not learned.
@@ -9019,7 +8994,7 @@ automation:
     autoInviteFollowing: '{who} is here; not inviting them, because this character is following {leader}.'
     autoInviteWaiting: '{who} is here again; not inviting them for another {seconds} s.'
     ignoredWait: 'Walking on through @wait from {from}: Ignore @wait If Leading is on.'
-    managedWait: 'Walking on through @wait from {from}: Manage Party Health If Leading holds them to
+    managedWait: 'Walking on through @wait from {from}: Hold Party to My Rest holds them to
       your own rest settings.'
     parOnWord: 'Sent par: {from} said {word} and their bar may be out of date.'
     parOnWordNotSent: 'Did not send par after {from} said {word}: the command queue did not take it.'

@@ -1,5 +1,6 @@
 import { useMemo } from 'react';
 
+import AddButton from './AddButton';
 import Icon from './Icon';
 import RowGrip from './RowGrip';
 import ToggleChip from './ToggleChip';
@@ -186,8 +187,8 @@ export default function BlessingList({
           ))}
         </ul>
       )}
-      <button
-        className="quiet add-step"
+      <AddButton
+        label={t('settings.spells.addBlessing')}
         onClick={() =>
           onChange([
             ...blessings,
@@ -200,11 +201,7 @@ export default function BlessingList({
             }
           ])
         }
-        type="button"
-      >
-        <Icon name="plus" />
-        <span>{t('settings.spells.addBlessing')}</span>
-      </button>
+      />
     </div>
   );
 }
