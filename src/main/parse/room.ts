@@ -45,6 +45,7 @@ import { RoomDraft } from './draft';
 import { isPortalClaim, MOVE_COMMANDS, type Expectations } from './expectations';
 import { floorEntries, list } from './inventory';
 import { leavesRoom } from './departs';
+import { LookArrivals } from './lookArrivals';
 import { moverName } from './movers';
 import { ladderInput, promisedRoom, spendsPromise } from './nameLine';
 import { RoomChain } from './roomChain';
@@ -76,6 +77,7 @@ export type RoomClaims = Pick<
   Expectations,
   | 'head'
   | 'shift'
+  | 'owes'
   | 'takeUnmodelled'
   | 'takeTeleport'
   | 'clearLooks'
@@ -390,6 +392,12 @@ function stoodUp(s: CharacterState): Afflictions {
   return s.afflictions.held === 'yes' ? { ...s.afflictions, held: 'no' } : s.afflictions;
 }
 
+/** The room with the monsters that walked into it added to its list; the same state when none did. */
+function withArrivals(s: CharacterState, arrivals: readonly RoomOccupant[]): CharacterState {
+  if (arrivals.length === 0) return s;
+  return { ...s, room: { ...s.room, occupants: [...s.room.occupants, ...arrivals] } };
+}
+
 /**
  * The rooms a block was considered against, and which one it took. Bounded
  * by `maxRoomCandidates`; past that, `Room.ambiguous` holds the count.
@@ -421,6 +429,8 @@ export class RoomTracker {
   private readonly onDiscovery: ((discovery: Discovery) => void) | undefined;
   /** Where an unplaced character could be, from one block to the next. */
   private readonly chain = new RoomChain();
+  /** Monsters whose arrival was printed ahead of a look's room. */
+  private readonly lookArrivals = new LookArrivals();
 
   constructor(private readonly sources: RoomSources) {
     this.world = sources.world;
@@ -618,7 +628,8 @@ export class RoomTracker {
        */
       const target = expectation.command?.split(/\s+/)[1];
       const direction = target === undefined ? null : (MOVE_COMMANDS[target] ?? null);
-      return { ...s, peeked: { direction, room, at } };
+      const here = withArrivals(s, this.lookArrivals.answered(expectation, room.occupants));
+      return { ...here, peeked: { direction, room, at } };
     }
 
     /*
@@ -998,7 +1009,25 @@ export class RoomTracker {
     }
     const [arrival] = this.classify([named], s.online);
     if (arrival === undefined) return null;
-    return { ...s, room: { ...s.room, occupants: [...s.room.occupants, arrival] } };
+    // MajorMUD prints an arrival in the room looked into to the character
+    // looking, so one printed ahead of a look's room waits for that room.
+    const look = this.expect.head();
+    if (look?.kind === 'peek') {
+      this.lookArrivals.hold(arrival, look);
+      return null;
+    }
+    return withArrivals(s, [arrival]);
+  }
+
+  /**
+   * After every block: a look that left the queue with no room (refused,
+   * answered `You are blind.`, written off) looked into nothing, so a monster
+   * held for it walked in here. `reduced` is the block's result, null for no
+   * change to `before`, and comes back as it was when nothing was held.
+   */
+  unlooked(reduced: CharacterState | null, before: CharacterState): CharacterState | null {
+    const here = this.lookArrivals.unanswered((look) => this.expect.owes(look));
+    return here.length === 0 ? reduced : withArrivals(reduced ?? before, here);
   }
 
   /**
@@ -1248,6 +1277,7 @@ export class RoomTracker {
   /** The room is done with — completed, superseded, or left behind. */
   discard(): void {
     this.draft.discard();
+    this.lookArrivals.forget();
   }
 
   /**

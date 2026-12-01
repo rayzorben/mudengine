@@ -948,6 +948,11 @@ export class Expectations {
     return this.pending[0] ?? null;
   }
 
+  /** Whether `claim` is still waiting on the queue for its answer. */
+  owes(claim: Expectation): boolean {
+    return this.pending.some((one) => one === claim);
+  }
+
   /** The command a room block, or a refused direction, has just answered. */
   shift(): Expectation | null {
     const answered = this.pending.shift() ?? null;

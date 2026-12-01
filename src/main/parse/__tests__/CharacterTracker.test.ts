@@ -7960,6 +7960,61 @@ describe('a room the character cannot see', () => {
   });
 
   /*
+   * MajorMUD printed a monster's arrival in the room looked into to the
+   * character looking, between the look's echo and its room, and `lbol mummy`
+   * was answered `You do not see mummy here!` (OCI
+   * `2026-12-01_03-06-10_rayzormajor.log`, 17:27:25). See `LookArrivals`.
+   */
+  const lookedNorth: Step[] = [
+    '[HP=75/75,MA=79/81]:',
+    'Crypt, Stone Hallway',
+    'Also here: Yang.',
+    'Obvious exits: north, south, east, west',
+    { send: 'l n' },
+    'A mummy shambles into the room from the south.',
+    '[HP=75/75,MA=79/81]:'
+  ];
+
+  it('leaves an arrival printed during a look in the room the look lists it in', () => {
+    const waiting = play(lookedNorth);
+    expect(names(waiting.current.room.occupants)).toEqual(['Yang']);
+
+    const t = play([
+      ...lookedNorth,
+      'Crypt, Sealed Tomb',
+      'Also here: mummy.',
+      'Obvious exits: open door north, south'
+    ]);
+    expect(t.current.room.name).toBe('Crypt, Stone Hallway');
+    expect(names(t.current.room.occupants)).toEqual(['Yang']);
+    expect(names(t.current.peeked?.room.occupants ?? [])).toEqual(['mummy']);
+  });
+
+  it('puts an arrival printed during a look in this room when the look does not list it', () => {
+    const t = play([
+      ...lookedNorth,
+      'Crypt, Sealed Tomb',
+      'Also here: zombie.',
+      'Obvious exits: open door north, south'
+    ]);
+    expect(names(t.current.room.occupants)).toEqual(['Yang', 'mummy']);
+    expect(names(t.current.peeked?.room.occupants ?? [])).toEqual(['zombie']);
+  });
+
+  it('puts an arrival printed during a look in this room when the look is refused', () => {
+    const t = play([...lookedNorth, 'The door is closed in that direction!']);
+    expect(t.pendingCount).toBe(0);
+    expect(names(t.current.room.occupants)).toEqual(['Yang', 'mummy']);
+  });
+
+  /* Whatever takes the look off the queue with no room: here, the refusal that names no command. */
+  it('puts an arrival printed during a look in this room when the look gets no room', () => {
+    const t = play([...lookedNorth, 'You may not do that while you are mortally wounded!']);
+    expect(t.pendingCount).toBe(0);
+    expect(names(t.current.room.occupants)).toEqual(['Yang', 'mummy']);
+  });
+
+  /*
    * It only reaches the wire while the condition holds, so it restates it —
    * which matters because a cure the server answers with nothing leaves the
    * flag exactly where it was.

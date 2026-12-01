@@ -61,6 +61,10 @@ function rig(
       log.push('shift');
       return queue.shift();
     },
+    owes: (claim) => {
+      log.push('owes');
+      return queue.owes(claim);
+    },
     takeUnmodelled: (answerable) => {
       log.push(`unmodelled(${answerable})`);
       return queue.takeUnmodelled(answerable);

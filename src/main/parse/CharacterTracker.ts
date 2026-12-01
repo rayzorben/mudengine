@@ -799,7 +799,7 @@ export class CharacterTracker {
     if (PLAYER_STATUS_HEADER.test(block.text.trim())) this.sheetOpen = true;
     // And every other listing, on the classifier's word — see `listingOpen`.
     this.listingOpen = collecting;
-    const reduced = this.reduce(block, rows, proc);
+    const reduced = this.room.unlooked(this.reduce(block, rows, proc), before); // `LookArrivals`
     this.listingOpen = false;
     if (block.type === 'player-status' || block.type === 'status-line') this.sheetOpen = false;
     // After the reducer, so the experience line reads the line before it.
