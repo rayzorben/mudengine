@@ -359,6 +359,8 @@ function stanceRefusal(stance: MobStance, target: string): string {
   switch (stance) {
     case 'never':
       return t('automation.combat.refusedNever', { target });
+    case 'avoid':
+      return t('automation.combat.refusedAvoidRow', { target });
     case 'friend':
       return t('automation.combat.refusedFriend', { target });
     case 'escape':
@@ -955,9 +957,9 @@ export class AutoCombat implements SessionModule {
    * The occupant this fight is committed to, in the room's spelling, or null.
    *
    * Only while nothing has since ruled it out: a `never` or `friend` row
-   * written mid-fight, or the roster calling it a person. One the character
-   * would run or hang up from stays, since it is hit back (`hitsBack`), and
-   * `choose` never offers it to open on.
+   * written mid-fight, or the roster calling it a person. An `avoid` one, or
+   * one the character would run or hang up from, stays, since it is hit back
+   * (`hitsBack`), and `choose` never offers it to open on.
    */
   private focusHere(state: CharacterState): string | null {
     if (this.focus === null) return null;
@@ -3036,7 +3038,7 @@ export class AutoCombat implements SessionModule {
 
   /**
    * Whether a row says not to open on this monster: every stance (`never`,
-   * `friend`, `escape`, `hangup`; `leavesAlone`).
+   * `avoid`, `friend`, `escape`, `hangup`; `leavesAlone`).
    *
    * The refusal the flat `combat.avoid` list used to be — one reading, because
    * it is asked from the assist, the defence, retaliation's joiners and the

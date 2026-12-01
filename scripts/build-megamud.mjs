@@ -35,9 +35,13 @@ if (!fs.existsSync(path.join(source, 'MONSTERS.md'))) {
  * Friend becomes `never`, and Not hostile is not carried: both would make a
  * monster no threat (`peaceOf`), and this table is Paramud's, laid on every
  * realm. `never` still leaves it alone and never hits it back; whether it is
- * a threat stays the realm data's, unless the player writes the row.
+ * a threat stays the realm data's, unless the player writes the row. Avoid is
+ * `avoid`: MegaMUD attacks an Avoid monster once it swings (MegaMud.chm,
+ * `idh_relationships.htm`).
  */
-const STANCES = { friend: 'never', avoid: 'never', escape: 'escape', hangup: 'hangup' };
+const STANCES = { friend: 'never', avoid: 'avoid', escape: 'escape', hangup: 'hangup' };
+/** What Friend and Avoid become: a name with records of both keeps `never`, which hits nothing back. */
+const UNOPENED = ['never', 'avoid'];
 const BANDS = [
   ['first', MONSTER_FLAGS.first],
   ['high', MONSTER_FLAGS.high],
@@ -70,9 +74,12 @@ for (const monster of monsters) {
   }
   const held = rows.get(row.mob);
   if (held === undefined) rows.set(row.mob, row);
-  else if (JSON.stringify(held) !== JSON.stringify(row)) disagree.add(row.mob);
+  else if (UNOPENED.includes(held.treat) && UNOPENED.includes(row.treat)) {
+    // Friend on one record and Avoid on another (citizen, townsman): neither is opened on.
+    if (row.treat === 'never') rows.set(row.mob, row);
+  } else if (JSON.stringify(held) !== JSON.stringify(row)) disagree.add(row.mob);
 }
-// A name whose records disagree is left out rather than one of them picked.
+// Any other name whose records disagree is left out rather than one of them picked.
 for (const mob of disagree) rows.delete(mob);
 const kept = [...rows.values()].sort((a, b) => a.mob.localeCompare(b.mob));
 
@@ -101,12 +108,12 @@ fs.writeFileSync(
 # the row here for the same monster, and a row for a monster a realm does not
 # have never matches there.
 #
-# MegaMUD's Avoid and Friend are \`never\`, its Flee \`escape\`; its priorities
-# are the bands; Don't backstab carries over. Friend and Not hostile would make
-# a monster no threat on every realm, whatever that realm's data says, so
-# neither is carried: a \`friend\` or Not hostile row is the player's to write.
-# Enemy at Normal priority is what an unlisted monster already gets, so those
-# records are left out.
+# MegaMUD's Avoid is \`avoid\` (not attacked until it attacks), its Friend
+# \`never\`, its Flee \`escape\`; its priorities are the bands; Don't backstab
+# carries over. Friend and Not hostile would make a monster no threat on every
+# realm, whatever that realm's data says, so neither is carried: a \`friend\`
+# or Not hostile row is the player's to write. Enemy at Normal priority is
+# what an unlisted monster already gets, so those records are left out.
 #
 # ${kept.length} rows from ${monsters.length} records.
 # Left out: ${nothing} that say nothing beyond an unlisted monster, and

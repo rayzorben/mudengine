@@ -6,12 +6,12 @@
 # the row here for the same monster, and a row for a monster a realm does not
 # have never matches there.
 #
-# MegaMUD's Avoid and Friend are `never`, its Flee `escape`; its priorities
-# are the bands; Don't backstab carries over. Friend and Not hostile would make
-# a monster no threat on every realm, whatever that realm's data says, so
-# neither is carried: a `friend` or Not hostile row is the player's to write.
-# Enemy at Normal priority is what an unlisted monster already gets, so those
-# records are left out.
+# MegaMUD's Avoid is `avoid` (not attacked until it attacks), its Friend
+# `never`, its Flee `escape`; its priorities are the bands; Don't backstab
+# carries over. Friend and Not hostile would make a monster no threat on every
+# realm, whatever that realm's data says, so neither is carried: a `friend`
+# or Not hostile row is the player's to write. Enemy at Normal priority is
+# what an unlisted monster already gets, so those records are left out.
 #
 # 693 rows from 1911 records.
 # Left out: 1082 that say nothing beyond an unlisted monster, and
@@ -21,7 +21,7 @@ mobRules:
   - mob: adult red dragon
     treat: high
   - mob: aeriana the pure
-    treat: never
+    treat: avoid
   - mob: aged earth dragon
     treat: high
   - mob: aged titan
@@ -29,39 +29,39 @@ mobRules:
   - mob: aghatan
     treat: high
   - mob: aging woodcutter
-    treat: never
+    treat: avoid
   - mob: aiken
     treat: never
   - mob: albino salamander
-    treat: never
+    treat: avoid
   - mob: alchemist
     treat: high
   - mob: aldreth
     treat: never
   - mob: amar
-    treat: never
+    treat: avoid
   - mob: amazon
-    treat: never
+    treat: avoid
   - mob: amazon battle master
-    treat: never
+    treat: avoid
   - mob: amazon craftswoman
     treat: never
   - mob: amazon guard
-    treat: never
+    treat: avoid
   - mob: amazon huntress
-    treat: never
+    treat: avoid
   - mob: amazon queen
     treat: never
   - mob: amazon shaman
-    treat: never
+    treat: avoid
   - mob: amazon shopkeeper
-    treat: never
+    treat: avoid
   - mob: amazon warrior
-    treat: never
+    treat: avoid
   - mob: amber guardian
     treat: never
   - mob: amber spellbreaker
-    treat: never
+    treat: avoid
   - mob: amethyst guardian
     treat: never
   - mob: ancestral guardian
@@ -73,7 +73,7 @@ mobRules:
   - mob: ancient gremlin shaman
     treat: high
   - mob: ancient gypsy woman
-    treat: never
+    treat: avoid
   - mob: ancient spore dragon
     treat: high
   - mob: ancient willow
@@ -81,27 +81,27 @@ mobRules:
   - mob: angelic hunter
     treat: high
   - mob: animated juggernaut
-    treat: never
+    treat: avoid
   - mob: ankylosaur
-    treat: never
+    treat: avoid
   - mob: aquilas
-    treat: never
+    treat: avoid
   - mob: arachnigoth
     treat: high
   - mob: archmage valduin
-    treat: never
+    treat: avoid
   - mob: arden the zealous
-    treat: never
+    treat: avoid
   - mob: arkin
-    treat: never
+    treat: avoid
   - mob: arlysian guardsman
-    treat: never
+    treat: avoid
   - mob: astor guard
-    treat: never
+    treat: avoid
   - mob: astor marksman
-    treat: never
+    treat: avoid
   - mob: aurochs
-    treat: never
+    treat: avoid
   - mob: aurumvorax
     treat: high
   - mob: baby black dragon
@@ -121,25 +121,25 @@ mobRules:
   - mob: banshee
     treat: first
   - mob: bar patron
-    treat: never
+    treat: avoid
   - mob: bard spirit
     treat: never
   - mob: barmaid
     treat: never
   - mob: bath attendendant
-    treat: never
+    treat: avoid
   - mob: beautiful woman
-    treat: never
+    treat: avoid
   - mob: beholder
     treat: high
   - mob: beldrin
-    treat: never
+    treat: avoid
   - mob: betram
     treat: never
   - mob: bishop
     treat: never
   - mob: black cat
-    treat: never
+    treat: avoid
   - mob: black dragon hatchling
     treat: low
   - mob: black king
@@ -155,57 +155,57 @@ mobRules:
   - mob: black queen
     treat: high
   - mob: blacksmith
-    treat: never
+    treat: avoid
   - mob: bloody executioner
     treat: first
   - mob: blue dragon hatchling
     treat: low
   - mob: bluejay
-    treat: never
+    treat: avoid
   - mob: boatman
     treat: never
   - mob: bodyguard
-    treat: never
+    treat: avoid
   - mob: bombardier beetle
-    treat: never
+    treat: avoid
   - mob: bounty hunter
     treat: never
   - mob: brain eater
     treat: high
   - mob: brass guardian
-    treat: never
+    treat: avoid
   - mob: brass spellbreaker
-    treat: never
+    treat: avoid
   - mob: brine hag
     treat: high
   - mob: bronze guardian
-    treat: never
+    treat: avoid
   - mob: bronze spellbreaker
-    treat: never
+    treat: avoid
   - mob: burnt witchunter
-    treat: never
+    treat: avoid
   - mob: butler
-    treat: never
+    treat: avoid
   - mob: caipora
     treat: high
   - mob: captain flintlock
     treat: high
   - mob: captain jorgan
-    treat: never
+    treat: avoid
   - mob: captain of the guard
     treat: high
   - mob: captain trendel
-    treat: never
+    treat: avoid
   - mob: cardinal
-    treat: never
+    treat: avoid
   - mob: cartographer landron
-    treat: never
+    treat: avoid
   - mob: catoblepas
-    treat: never
+    treat: avoid
   - mob: cave bear
     treat: high
   - mob: chained apparition
-    treat: never
+    treat: avoid
   - mob: champion gudruk
     treat: never
   - mob: champion of blood
@@ -213,17 +213,17 @@ mobRules:
   - mob: chancellor annora
     treat: never
   - mob: chanteur
-    treat: never
+    treat: avoid
   - mob: chest
     treat: high
   - mob: chicken
-    treat: never
+    treat: avoid
   - mob: chimera
     treat: high
   - mob: citizen
     treat: never
   - mob: city guard
-    treat: never
+    treat: avoid
   - mob: cleric spirit
     treat: never
   - mob: colin
@@ -231,31 +231,31 @@ mobRules:
   - mob: colossal midnight dragon
     treat: high
   - mob: columna
-    treat: never
+    treat: avoid
   - mob: commander markus
     treat: never
   - mob: constrictor
     treat: high
   - mob: copper guardian
-    treat: never
+    treat: avoid
   - mob: copper spellbreaker
-    treat: never
+    treat: avoid
   - mob: corpsemass
     treat: high
   - mob: corwyn
     treat: never
   - mob: councilor serina
-    treat: never
+    treat: avoid
   - mob: courser foal
-    treat: never
+    treat: avoid
   - mob: courtesan
-    treat: never
+    treat: avoid
   - mob: crane spirit
     treat: high
   - mob: crazed inquisitor
     treat: high
   - mob: crazed lunatic
-    treat: never
+    treat: avoid
   - mob: crazed magus
     treat: high
   - mob: crimson high priest
@@ -269,13 +269,13 @@ mobRules:
   - mob: cyclops
     treat: high
   - mob: cyril
-    treat: never
+    treat: avoid
   - mob: dao
     treat: high
   - mob: dao lord
     treat: high
   - mob: darem tidegrasp
-    treat: never
+    treat: avoid
   - mob: dark bishop
     treat: high
   - mob: dark cupid
@@ -297,7 +297,7 @@ mobRules:
   - mob: dark-elf archmage
     treat: high
   - mob: dark-elf courser
-    treat: never
+    treat: avoid
   - mob: dark-elf emissary
     treat: high
   - mob: dark-elf high priestess
@@ -319,15 +319,15 @@ mobRules:
   - mob: dathalar
     treat: never
   - mob: daymia
-    treat: never
+    treat: avoid
   - mob: death minion
     treat: high
   - mob: death shrieker
     treat: high
   - mob: deckhand
-    treat: never
+    treat: avoid
   - mob: demon imp
-    treat: never
+    treat: avoid
   - mob: demon lord
     treat: high
   - mob: demoness irikani
@@ -337,7 +337,7 @@ mobRules:
   - mob: deranged priest
     treat: high
   - mob: destrier foal
-    treat: never
+    treat: avoid
   - mob: devil fiend malivek
     treat: high
   - mob: dhelvanen
@@ -345,19 +345,19 @@ mobRules:
   - mob: diamond guardian
     treat: never
   - mob: diamond spellbreaker
-    treat: never
+    treat: avoid
   - mob: dirty farmer
-    treat: never
+    treat: avoid
   - mob: dirty fisherman
-    treat: never
+    treat: avoid
   - mob: disenchanter
     treat: high
   - mob: dock worker
     treat: never
   - mob: dockhand
-    treat: never
+    treat: avoid
   - mob: dockworker
-    treat: never
+    treat: avoid
   - mob: dread captain
     treat: high
   - mob: dread mystic
@@ -373,17 +373,17 @@ mobRules:
   - mob: druid spirit
     treat: never
   - mob: drunken brawler
-    treat: never
+    treat: avoid
   - mob: drunken gambler
-    treat: never
+    treat: avoid
   - mob: duergar captain
     treat: high
   - mob: duergar lord
     treat: high
   - mob: durand guard
-    treat: never
+    treat: avoid
   - mob: durand knight
-    treat: never
+    treat: avoid
   - mob: dwarf
     treat: never
   - mob: dwarf warrior
@@ -423,15 +423,15 @@ mobRules:
   - mob: eldrezeth
     treat: high
   - mob: elite amethyst guardian
-    treat: never
+    treat: avoid
   - mob: elite guardsman
     treat: never
   - mob: elthazar
-    treat: never
+    treat: avoid
   - mob: emerald guardian
     treat: never
   - mob: emerald spellbreaker
-    treat: never
+    treat: avoid
   - mob: empyrean dragon
     treat: high
   - mob: enigma lord
@@ -439,33 +439,33 @@ mobRules:
   - mob: enormous blue dragon
     treat: high
   - mob: ethereal figure
-    treat: never
+    treat: avoid
   - mob: ethereal watcher
-    treat: never
+    treat: avoid
   - mob: faerie
     treat: never
   - mob: fair maiden
-    treat: never
+    treat: avoid
   - mob: fallen champion
-    treat: never
+    treat: avoid
   - mob: fallen king
     treat: high
   - mob: falten
-    treat: never
+    treat: avoid
   - mob: famished cow
-    treat: never
+    treat: avoid
   - mob: farmer lanford
-    treat: never
+    treat: avoid
   - mob: farmer lledwyn
-    treat: never
+    treat: avoid
   - mob: feline prisoner
-    treat: never
+    treat: avoid
   - mob: ferryman
     treat: never
   - mob: fieldhand
-    treat: never
+    treat: avoid
   - mob: filthy beggar
-    treat: never
+    treat: avoid
   - mob: fire assassin
     treat: high
   - mob: fire giant chieftan
@@ -475,9 +475,9 @@ mobRules:
   - mob: first mate garn
     treat: high
   - mob: first mate kranok
-    treat: never
+    treat: avoid
   - mob: fisherman
-    treat: never
+    treat: avoid
   - mob: flaming zombie
     treat: low
   - mob: flesh shaper
@@ -485,9 +485,9 @@ mobRules:
   - mob: floating key
     treat: high
   - mob: foilin
-    treat: never
+    treat: avoid
   - mob: forgrim
-    treat: never
+    treat: avoid
   - mob: froghemoth
     treat: high
   - mob: frost giant
@@ -497,9 +497,9 @@ mobRules:
   - mob: frost hydra
     treat: high
   - mob: fwyren
-    treat: never
+    treat: avoid
   - mob: gaalt
-    treat: never
+    treat: avoid
   - mob: game ender
     treat: high
   - mob: gaunt one elder
@@ -511,25 +511,25 @@ mobRules:
   - mob: gaunt one temple master
     treat: never
   - mob: gelm
-    treat: never
+    treat: avoid
   - mob: gemstone juggernaut
     treat: high
   - mob: ghost knight
     treat: never
   - mob: ghost of justice darkbane
-    treat: never
+    treat: avoid
   - mob: ghost of trader tull
     treat: never
   - mob: ghostly figure
-    treat: never
+    treat: avoid
   - mob: giant oyster
-    treat: never
+    treat: avoid
   - mob: giant pulsating cocoon
     treat: high
   - mob: giant river turtle
     treat: high
   - mob: giant roc
-    treat: never
+    treat: avoid
   - mob: giant spider
     treat: high
   - mob: giant two-headed troll
@@ -553,7 +553,7 @@ mobRules:
   - mob: gnome alchemist
     treat: never
   - mob: gnome brewmaster
-    treat: never
+    treat: avoid
   - mob: gnome commander
     treat: never
   - mob: gnome enchantress
@@ -575,7 +575,7 @@ mobRules:
   - mob: gold guardian
     treat: never
   - mob: gold spellbreaker
-    treat: never
+    treat: avoid
   - mob: golden phoenix
     treat: high
   - mob: gorilla spirit
@@ -583,11 +583,11 @@ mobRules:
   - mob: goru-nezar
     treat: high
   - mob: grakh bonegrinder
-    treat: never
+    treat: avoid
   - mob: grand inquisitor dulram
-    treat: never
+    treat: avoid
   - mob: grand master
-    treat: never
+    treat: avoid
   - mob: gravedigger
     treat: never
   - mob: greasy thief
@@ -599,11 +599,11 @@ mobRules:
   - mob: greater manticore
     treat: high
   - mob: greedy healer
-    treat: never
+    treat: avoid
   - mob: green dragon hatchling
     treat: low
   - mob: green tortoise
-    treat: never
+    treat: avoid
   - mob: gremlin
     treat: low
   - mob: gremlin witchdoctor
@@ -613,17 +613,17 @@ mobRules:
   - mob: grey portal
     treat: never
   - mob: grizzled ranger
-    treat: never
+    treat: avoid
   - mob: grizzled trainer
     treat: never
   - mob: groaning cloud
     treat: high
   - mob: gruphor
-    treat: never
+    treat: avoid
   - mob: guard captain
-    treat: never
+    treat: avoid
   - mob: guard sergeant
-    treat: never
+    treat: avoid
   - mob: guardian beast
     treat: high
   - mob: guardian golem
@@ -633,7 +633,7 @@ mobRules:
   - mob: guildmaster
     treat: never
   - mob: guildmaster othan
-    treat: never
+    treat: avoid
   - mob: gulgulthra
     treat: high
   - mob: gurbultis
@@ -641,17 +641,17 @@ mobRules:
   - mob: gurdal
     treat: never
   - mob: gwyned
-    treat: never
+    treat: avoid
   - mob: gypsy protector
-    treat: never
+    treat: avoid
   - mob: gypsy spirit
     treat: never
   - mob: haggard witch
-    treat: never
+    treat: avoid
   - mob: halfling prisoner
-    treat: never
+    treat: avoid
   - mob: handsome man
-    treat: never
+    treat: avoid
   - mob: hanging tree
     treat: high
   - mob: hardened practice dummy
@@ -659,11 +659,11 @@ mobRules:
   - mob: haunting spirit
     treat: never
   - mob: head chef
-    treat: never
+    treat: avoid
   - mob: healer
     treat: never
   - mob: hedge wizard
-    treat: never
+    treat: avoid
   - mob: helfgrim
     treat: never
   - mob: hideous abomination
@@ -675,19 +675,19 @@ mobRules:
   - mob: hill giant chieftan
     treat: first
   - mob: hooded figure
-    treat: never
+    treat: avoid
   - mob: hooded man
-    treat: never
+    treat: avoid
   - mob: hooded traveller
     treat: never
   - mob: horatio
-    treat: never
+    treat: avoid
   - mob: horned demon
     treat: high
   - mob: horner the hide
-    treat: never
+    treat: avoid
   - mob: hraldin
-    treat: never
+    treat: avoid
   - mob: huge alabaster dragon
     treat: high
   - mob: huge basilisk
@@ -695,7 +695,7 @@ mobRules:
   - mob: huge black dragon
     treat: high
   - mob: huge dwarven witchunter
-    treat: never
+    treat: avoid
   - mob: huge fungus creature
     treat: never
   - mob: huge gruesome creation
@@ -709,19 +709,19 @@ mobRules:
   - mob: ice troll chieftan
     treat: high
   - mob: imprisoned mage
-    treat: never
+    treat: avoid
   - mob: inquisitor
     treat: high
   - mob: inquisitor armandriel
-    treat: never
+    treat: avoid
   - mob: inquisitor thorand
-    treat: never
+    treat: avoid
   - mob: insect swarm
     treat: low
   - mob: iron guardian
-    treat: never
+    treat: avoid
   - mob: iron spellbreaker
-    treat: never
+    treat: avoid
   - mob: jael
     treat: never
   - mob: jandare leafdancer
@@ -733,25 +733,25 @@ mobRules:
   - mob: jorah
     treat: never
   - mob: jurath
-    treat: never
+    treat: avoid
   - mob: justicar halford
-    treat: never
+    treat: avoid
   - mob: kai master
-    treat: never
+    treat: avoid
   - mob: kale mandos
-    treat: never
+    treat: avoid
   - mob: kang hunter
-    treat: never
+    treat: avoid
   - mob: kang priest
-    treat: never
+    treat: avoid
   - mob: kang villager
-    treat: never
+    treat: avoid
   - mob: kato
-    treat: never
+    treat: avoid
   - mob: kayd
-    treat: never
+    treat: avoid
   - mob: king andrus
-    treat: never
+    treat: avoid
   - mob: king crab
     treat: high
   - mob: king kulgar
@@ -759,25 +759,25 @@ mobRules:
   - mob: kobold king
     treat: high
   - mob: kobold slave
-    treat: never
+    treat: avoid
   - mob: kotar bloodthorn
-    treat: never
+    treat: avoid
   - mob: kraken
     treat: high
   - mob: kuel
     treat: never
   - mob: lachlan guard
-    treat: never
+    treat: avoid
   - mob: lady
-    treat: never
+    treat: avoid
   - mob: lady astor
-    treat: never
+    treat: avoid
   - mob: lady malyse
     treat: high
   - mob: lady of the dark
     treat: high
   - mob: lady phoebia
-    treat: never
+    treat: avoid
   - mob: lady sentara
     treat: never
   - mob: large gibbering horror
@@ -789,23 +789,23 @@ mobRules:
   - mob: leo the quick
     treat: high
   - mob: leryn
-    treat: never
+    treat: avoid
   - mob: living dummy
-    treat: never
+    treat: avoid
   - mob: living plague
     treat: high
   - mob: living water
     treat: high
   - mob: lonely traveler
-    treat: never
+    treat: avoid
   - mob: lord albrecht
-    treat: never
+    treat: avoid
   - mob: lord chisholm
-    treat: never
+    treat: avoid
   - mob: lord durand
-    treat: never
+    treat: avoid
   - mob: lord lachlan
-    treat: never
+    treat: avoid
   - mob: lord of the hunt
     treat: high
   - mob: lord stryfe
@@ -813,11 +813,11 @@ mobRules:
   - mob: loremaster thulgraf
     treat: never
   - mob: luca prodigio
-    treat: never
+    treat: avoid
   - mob: lud
-    treat: never
+    treat: avoid
   - mob: luginio
-    treat: never
+    treat: avoid
   - mob: lumbering geist
     treat: high
   - mob: luursa
@@ -825,31 +825,31 @@ mobRules:
   - mob: mad wizard
     treat: high
   - mob: madame alexia
-    treat: never
+    treat: avoid
   - mob: madame madison
     treat: never
   - mob: mage spirit
     treat: never
   - mob: magister melnor
-    treat: never
+    treat: avoid
   - mob: maid
-    treat: never
+    treat: avoid
   - mob: majestic dragon
     treat: high
   - mob: male slave
-    treat: never
+    treat: avoid
   - mob: malformation
     treat: high
   - mob: mamba
     treat: high
   - mob: mangy dog
-    treat: never
+    treat: avoid
   - mob: manscorpion king
     treat: first
   - mob: manscorpion shaman
     treat: high
   - mob: mariana
-    treat: never
+    treat: avoid
   - mob: marquis de bassi
     treat: never
   - mob: massive black worm
@@ -869,33 +869,33 @@ mobRules:
   - mob: master trader tolgard
     treat: never
   - mob: mayor delanon
-    treat: never
+    treat: avoid
   - mob: mayor godfrey
     treat: never
   - mob: mayor of arlysia
-    treat: never
+    treat: avoid
   - mob: meia
     treat: never
   - mob: melna
-    treat: never
+    treat: avoid
   - mob: mercenary healer
     treat: never
   - mob: merchant captain
-    treat: never
+    treat: avoid
   - mob: mermex queen
     treat: high
   - mob: merry drunk
-    treat: never
+    treat: avoid
   - mob: messenger
-    treat: never
+    treat: avoid
   - mob: metallic monstrosity
     treat: high
   - mob: midnight unicorn
     treat: high
   - mob: miller
-    treat: never
+    treat: avoid
   - mob: millhand
-    treat: never
+    treat: avoid
   - mob: mind flayer
     treat: high
   - mob: mind flayer magus
@@ -905,9 +905,9 @@ mobRules:
   - mob: minotaur chieftain
     treat: high
   - mob: minstrel
-    treat: never
+    treat: avoid
   - mob: mirror portal
-    treat: never
+    treat: avoid
   - mob: missionary spirit
     treat: never
   - mob: moaning spirit
@@ -916,21 +916,21 @@ mobRules:
   - mob: monkey spirit
     treat: high
   - mob: morukai
-    treat: never
+    treat: avoid
   - mob: mosquito swarm
-    treat: never
+    treat: avoid
   - mob: mottled courser
-    treat: never
+    treat: avoid
   - mob: mule
     treat: never
   - mob: mummy
     treat: high
   - mob: musician
-    treat: never
+    treat: avoid
   - mob: myconid
-    treat: never
+    treat: avoid
   - mob: myrmidon
-    treat: never
+    treat: avoid
   - mob: mystic spirit
     treat: never
   - mob: nahr
@@ -940,7 +940,7 @@ mobRules:
   - mob: nanati sorceress
     treat: high
   - mob: naram fireblade
-    treat: never
+    treat: avoid
   - mob: nasty-looking man
     treat: never
   - mob: nathaniel
@@ -974,7 +974,7 @@ mobRules:
   - mob: obsidian statue
     treat: high
   - mob: ocean hawk
-    treat: never
+    treat: avoid
   - mob: ogre
     treat: high
   - mob: ogre gladiator
@@ -982,7 +982,7 @@ mobRules:
   - mob: ogre-mage
     treat: high
   - mob: oik
-    treat: never
+    treat: avoid
   - mob: old amazon woman
     treat: never
   - mob: old gypsy man
@@ -990,23 +990,23 @@ mobRules:
   - mob: old gypsy woman
     treat: never
   - mob: old hermit
-    treat: never
+    treat: avoid
   - mob: old man
     treat: never
   - mob: old mother woodard
     treat: never
   - mob: old recluse
-    treat: never
+    treat: avoid
   - mob: old sailor
-    treat: never
+    treat: avoid
   - mob: old sea captain
-    treat: never
+    treat: avoid
   - mob: old thief
-    treat: never
+    treat: avoid
   - mob: onyx guardian
     treat: never
   - mob: onyx spellbreaker
-    treat: never
+    treat: avoid
   - mob: orc captain
     treat: high
   - mob: orc trainee
@@ -1016,11 +1016,11 @@ mobRules:
   - mob: orc warlord
     treat: first
   - mob: orc'thur
-    treat: never
+    treat: avoid
   - mob: orden
-    treat: never
+    treat: avoid
   - mob: order trainee
-    treat: never
+    treat: avoid
   - mob: orfeo talespinner
     treat: never
   - mob: owlbear
@@ -1030,19 +1030,19 @@ mobRules:
   - mob: paladin spirit
     treat: never
   - mob: pale mushroom
-    treat: never
+    treat: avoid
   - mob: pastor lander
     treat: never
   - mob: peacock
-    treat: never
+    treat: avoid
   - mob: peasant
     treat: never
   - mob: pharaoh rastep
     treat: high
   - mob: phoren
-    treat: never
+    treat: avoid
   - mob: pig
-    treat: never
+    treat: avoid
   - mob: plagued prisoner
     treat: never
   - mob: practice dummy
@@ -1074,61 +1074,61 @@ mobRules:
   - mob: rattleskull
     treat: high
   - mob: raven
-    treat: never
+    treat: avoid
   - mob: rayan
-    treat: never
+    treat: avoid
   - mob: rayth
     treat: never
   - mob: refugee
-    treat: never
+    treat: avoid
   - mob: remik of the ebon blade
-    treat: never
+    treat: avoid
   - mob: renfry
-    treat: never
+    treat: avoid
   - mob: river ray
-    treat: never
+    treat: avoid
   - mob: rodolfo
-    treat: never
+    treat: avoid
   - mob: rogue
-    treat: never
+    treat: avoid
   - mob: rotting beholder
     treat: high
   - mob: royal archer
-    treat: never
+    treat: avoid
   - mob: royal bodyguard
-    treat: never
+    treat: avoid
   - mob: royal captain
-    treat: never
+    treat: avoid
   - mob: royal footman
-    treat: never
+    treat: avoid
   - mob: royal guard
-    treat: never
+    treat: avoid
   - mob: royal lancer
-    treat: never
+    treat: avoid
   - mob: royal marine
-    treat: never
+    treat: avoid
   - mob: royal pathfinder
-    treat: never
+    treat: avoid
   - mob: royal soldier
     treat: never
   - mob: rubicant
-    treat: never
+    treat: avoid
   - mob: ruby guardian
     treat: never
   - mob: ruby spellbreaker
-    treat: never
+    treat: avoid
   - mob: sage
-    treat: never
+    treat: avoid
   - mob: sailor
-    treat: never
+    treat: avoid
   - mob: salty dog
-    treat: never
+    treat: avoid
   - mob: sandworm
-    treat: never
+    treat: avoid
   - mob: sapphire guardian
     treat: never
   - mob: sapphire spellbreaker
-    treat: never
+    treat: avoid
   - mob: saracen commander
     treat: high
   - mob: saracen high priest
@@ -1140,9 +1140,9 @@ mobRules:
   - mob: scot
     treat: never
   - mob: seagull
-    treat: never
+    treat: avoid
   - mob: seaman
-    treat: never
+    treat: avoid
   - mob: seeress
     treat: never
   - mob: seher'sahham
@@ -1152,9 +1152,9 @@ mobRules:
   - mob: serpentkin witchdoctor
     treat: high
   - mob: servant
-    treat: never
+    treat: avoid
   - mob: serving woman
-    treat: never
+    treat: avoid
   - mob: setra
     treat: high
   - mob: severed torso
@@ -1162,7 +1162,7 @@ mobRules:
   - mob: severed waist
     treat: low
   - mob: shadow guard
-    treat: never
+    treat: avoid
   - mob: shadow master
     treat: high
   - mob: shadowborn high priest
@@ -1176,25 +1176,25 @@ mobRules:
   - mob: shadowy healer
     treat: never
   - mob: shady vagrant
-    treat: never
+    treat: avoid
   - mob: sheila
-    treat: never
+    treat: avoid
   - mob: sheriff lionheart
     treat: never
   - mob: shifty dwarf
     treat: never
   - mob: shipwright
-    treat: never
+    treat: avoid
   - mob: shopkeeper
     treat: never
   - mob: shredded tapestry
-    treat: never
+    treat: avoid
   - mob: silver guardian
     treat: never
   - mob: silver spellbreaker
-    treat: never
+    treat: avoid
   - mob: silverfish
-    treat: never
+    treat: avoid
   - mob: silvery skull
     treat: high
   - mob: skali
@@ -1212,7 +1212,7 @@ mobRules:
   - mob: smuggler boss
     treat: high
   - mob: sorcerer
-    treat: never
+    treat: avoid
   - mob: spacelord
     treat: never
   - mob: spectral knight
@@ -1222,17 +1222,17 @@ mobRules:
   - mob: spiked overlord
     treat: high
   - mob: spirit of draka
-    treat: never
+    treat: avoid
   - mob: squirrel
-    treat: never
+    treat: avoid
   - mob: stablehand
-    treat: never
+    treat: avoid
   - mob: starving pig
-    treat: never
+    treat: avoid
   - mob: steelhead
     treat: high
   - mob: stegosaur
-    treat: never
+    treat: avoid
   - mob: stingray
     treat: low
   - mob: stitched zombie
@@ -1244,21 +1244,21 @@ mobRules:
   - mob: stone sphinx
     treat: never
   - mob: storm giant
-    treat: never
+    treat: avoid
   - mob: storm giant commander
-    treat: never
+    treat: avoid
   - mob: storm giant king
-    treat: never
+    treat: avoid
   - mob: stray hound
-    treat: never
+    treat: avoid
   - mob: stronghold guard
-    treat: never
+    treat: avoid
   - mob: sunwyrm
     treat: high
   - mob: sylk
     treat: never
   - mob: tarl
-    treat: never
+    treat: avoid
   - mob: tasloi animal master
     treat: high
   - mob: tasloi chief
@@ -1280,11 +1280,11 @@ mobRules:
   - mob: topaz guardian
     treat: never
   - mob: topaz spellbreaker
-    treat: never
+    treat: avoid
   - mob: tortured courtesan
-    treat: never
+    treat: avoid
   - mob: tower sentry
-    treat: never
+    treat: avoid
   - mob: townsman
     treat: never
   - mob: townswoman
@@ -1292,11 +1292,11 @@ mobRules:
   - mob: trained spider
     treat: low
   - mob: traveler
-    treat: never
+    treat: avoid
   - mob: treant
     treat: never
   - mob: triceratops
-    treat: never
+    treat: avoid
   - mob: trina
     treat: never
   - mob: troll
@@ -1308,25 +1308,25 @@ mobRules:
   - mob: unicorn
     treat: never
   - mob: unnamed spy
-    treat: never
+    treat: avoid
   - mob: vampire fledgling
     treat: high
   - mob: vampiric mist
     treat: low
   - mob: vectus
-    treat: never
+    treat: avoid
   - mob: villager
-    treat: never
+    treat: avoid
   - mob: violet spore
-    treat: never
+    treat: avoid
   - mob: viresse
-    treat: never
+    treat: avoid
   - mob: volodar
     treat: high
   - mob: volum
-    treat: never
+    treat: avoid
   - mob: vynne loyalist
-    treat: never
+    treat: avoid
   - mob: wandering cleric
     treat: never
   - mob: warlock spirit
@@ -1334,13 +1334,13 @@ mobRules:
   - mob: warrior spirit
     treat: never
   - mob: watch captain
-    treat: never
+    treat: avoid
   - mob: water elemental
-    treat: never
+    treat: avoid
   - mob: water spirit
     treat: never
   - mob: wealthy merchant
-    treat: never
+    treat: avoid
   - mob: wererat emissary
     treat: high
   - mob: wererat plague-crafter
@@ -1350,7 +1350,7 @@ mobRules:
   - mob: white bishop
     treat: high
   - mob: white doe
-    treat: never
+    treat: avoid
   - mob: white dragon hatchling
     treat: low
   - mob: white guardsman
@@ -1366,7 +1366,7 @@ mobRules:
   - mob: wild dog
     treat: high
   - mob: wild turkey
-    treat: never
+    treat: avoid
   - mob: witchunter spirit
     treat: never
   - mob: withered old man

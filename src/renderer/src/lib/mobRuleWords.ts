@@ -4,10 +4,11 @@ import type { MobRuleSource, MobTreatment } from '@shared/mobRules';
 /**
  * One literal `t()` per treatment, never a key built from the value:
  * `i18n-coverage.test.ts` reads only the literal after `t(`, so a dynamic key
- * would be an unexempted dynamic call and nine keys nothing is seen to read.
+ * would be an unexempted dynamic call and ten keys nothing is seen to read.
  */
 export const TREATMENT_WORD: Record<MobTreatment, () => string> = {
   never: () => t('settings.combat.mobRuleNever'),
+  avoid: () => t('settings.combat.mobRuleAvoid'),
   friend: () => t('settings.combat.mobRuleFriend'),
   escape: () => t('settings.combat.mobRuleEscape'),
   hangup: () => t('settings.combat.mobRuleHangup'),

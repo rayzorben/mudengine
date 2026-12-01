@@ -2388,17 +2388,18 @@ automation:
     # How named monsters are treated -- MegaMUD's Attack Priority List and its
     # avoid list, as one row per monster.
     #
-    # Nine treatments. Four are MegaMUD's relationships, and none of them is
-    # ever opened on: `never` (its Avoid) is left alone, not even hit back;
-    # `friend` will not attack you, so it is never hit back either, and it is
-    # not a threat -- rested beside, left out of `threats`; `escape` is run
-    # from while it is here, under `safety.retreat` and only while the client
-    # is taking the character somewhere; `hangup` hangs up while it is here,
-    # under `safety.hangUp` and the realm's penalty. Nothing is opened beside
-    # an `escape` or `hangup` monster, and one that swings is hit back. The
-    # other five -- first, high, default, low, last -- are the order the rest
-    # are attacked in. A monster no row names is `default`, so this is
-    # somewhere to add the one that matters rather than a ranking of the realm.
+    # Ten treatments. Five are relationships, and none of them is ever opened
+    # on: `never` is left alone, not even hit back; `avoid` (MegaMUD's Avoid)
+    # is walked past and hit back once it attacks; `friend` will not attack
+    # you, so it is never hit back either, and it is not a threat -- rested
+    # beside, left out of `threats`; `escape` is run from while it is here,
+    # under `safety.retreat` and only while the client is taking the character
+    # somewhere; `hangup` hangs up while it is here, under `safety.hangUp` and
+    # the realm's penalty. Nothing is opened beside an `escape` or `hangup`
+    # monster, and one that swings is hit back. The other five -- first, high,
+    # default, low, last -- are the order the rest are attacked in. A monster
+    # no row names is `default`, so this is somewhere to add the one that
+    # matters rather than a ranking of the realm.
     #
     #   mobRules:
     #     - { mob: town guard, treat: never }

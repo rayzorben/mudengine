@@ -11,6 +11,7 @@ import { MOB_TREATMENTS, type MobTreatment } from '@shared/mobRules';
 /** Each treatment's glyph in the menu; a `Record`, so a new treatment must be drawn. */
 const TREATMENT_ICON: Record<MobTreatment, IconName> = {
   never: 'shield',
+  avoid: 'shield',
   friend: 'heart',
   escape: 'run',
   hangup: 'unplug',

@@ -4622,6 +4622,21 @@ describe('a row that says what a monster is', () => {
     expect(sent).toEqual(['a black ooze']);
   });
 
+  /* MegaMUD's Avoid (2026-11-30, the sandworm on OCI): not attacked until it attacks. */
+  it('walks past a monster set to avoid, and hits it back once it swings', () => {
+    const auto = make(rows({ mob: 'sandworm', treat: 'avoid' }));
+    auto.onCharacter(state({ room: room(mob('sandworm', 'hostile')) }));
+    drain();
+    expect(refusals()).toEqual([
+      `sandworm — ${t('automation.combat.refusedAvoidRow', { target: 'sandworm' })}`
+    ]);
+    expect(sent).toEqual([]);
+
+    auto.onCharacter(swungAtBy('sandworm', mob('sandworm', 'hostile')));
+    drain();
+    expect(sent).toEqual(['a sandworm']);
+  });
+
   /* MegaMUD's Flee: *any other monsters are ignored* while it stands here. */
   it('opens nothing beside a monster whose row says to escape or hang up', () => {
     const fled = make(rows({ mob: 'black ooze', treat: 'escape' }));

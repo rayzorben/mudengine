@@ -5765,6 +5765,7 @@ settings:
     mobRuleNameAria: 'Monster for rule {number}'
     mobRuleNamePlaceholder: Monster name
     mobRuleNever: 'Never Attack: leave it alone'
+    mobRuleAvoid: 'Avoid: attack it only after it attacks'
     # Todo 818: MegaMUD's relationships beside Avoid, and its Not Hostile.
     mobRuleFriend: 'Friend: never attack, never a threat'
     mobRuleEscape: 'Run: leave while it is here'
@@ -5809,8 +5810,8 @@ settings:
       low they fall. 0 does not wait. Auto-combat still hits it back if it attacks first. A
       character with no mana never meets a mana wait.
     mobRuleTimesAria: 'Most casts at monster {number}'
-    mobRuleNote: 'One row per monster: Never Attack, Friend, Run and Hang Up are never attacked, and
-      the rest set the order monsters are attacked in.'
+    mobRuleNote: 'One row per monster: Never Attack, Avoid, Friend, Run and Hang Up are not attacked
+      on sight, and the rest set the order monsters are attacked in.'
     mobRuleRemoveAria: 'Remove rule {number}'
     mobRuleRemoveTitle: Remove this monster
     mobRuleTreatAria: 'How monster {number} is treated'
@@ -7387,7 +7388,8 @@ session:
       is unchanged.
     noticed: This may not be the same character as before ({signals}). Asking what to do.
   saneDefaults:
-    levelBrings: "Level {level} has new sane defaults for {settings}. Compare Recommended Settings at
+    levelBrings:
+      "Level {level} has new sane defaults for {settings}. Compare Recommended Settings at
       the top of the character's settings shows them."
     badPaths: The list of settings to write did not read as a list of names, so nothing was written.
     noFile: This character has no file to write sane defaults into.
@@ -7999,6 +8001,7 @@ automation:
     # between `*Combat Off*` and `*Combat Engaged*` is where it used to happen.
     refusedEngagedWith: already attacking {target}, which is still here
     refusedNever: '{target} is set to never attack'
+    refusedAvoidRow: '{target} is set to avoid, and is attacked only after it attacks'
     # Todo 818: the other stances, and the row's Not Hostile.
     refusedFriend: '{target} is a friend, by its monster rule'
     refusedEscapeRow: '{target} is one to run from, by its monster rule'

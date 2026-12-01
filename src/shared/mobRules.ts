@@ -252,7 +252,11 @@ export type MobPriorityBand = (typeof MOB_PRIORITIES)[number];
  * MegaMUD's *relationships* beside its *Enemy*, which is every band (todo
  * 818). None is opened on, so none carries a way of fighting (`treated`).
  *
- * - `never` — MegaMUD's *Avoid*, and stricter: not hit back either.
+ * - `never` — stricter than MegaMUD's *Avoid*: not hit back either.
+ * - `avoid` — MegaMUD's *Avoid*: walked past, and hit back once it swings
+ *   (MegaMud.chm, `idh_relationships.htm`: "They won't be attacked until they
+ *   attack you"). What MegaMUD's table lays (2026-11-30: laid as `never`,
+ *   Festus and Cretin stood under a sandworm's bites for 165 s).
  * - `friend` — will not attack the character: never opened on, never hit
  *   back, and not a threat (`peaceOf`).
  * - `escape` — MegaMUD's *Flee*: the escape leaves the room while it is here
@@ -266,7 +270,7 @@ export type MobPriorityBand = (typeof MOB_PRIORITIES)[number];
  * beside it (`stanceHere`): MegaMUD's *any other monsters are ignored*. Those
  * two reach a player the row names as well (todo 87).
  */
-export const MOB_STANCES = ['never', 'friend', 'escape', 'hangup'] as const;
+export const MOB_STANCES = ['never', 'avoid', 'friend', 'escape', 'hangup'] as const;
 export type MobStance = (typeof MOB_STANCES)[number];
 
 /** The two stances that take the character away, and beside which nothing is opened. */
@@ -322,7 +326,8 @@ export function leavesAlone(row: MobRule | undefined): boolean {
  * spot: `AutoCombat` opens on none a stance row names, the hunt's own included
  * (2026-11-05: Yang was sent to the drunken gamblers under a `never` row and
  * stood beside them for five minutes). A `never` or `friend` monster that waits
- * to be struck is left out on its own. One under a leaving stance holds every
+ * to be struck is left out on its own, and so is an `avoid` one, which is hit
+ * back when it swings. One under a leaving stance holds every
  * monster beside it (`LEAVING_STANCES`), and a `never` one that swings, or may,
  * is not hit back, so either spoils the whole spot.
  */
@@ -362,8 +367,9 @@ export function standingKey(rules: readonly MobRule[], standing: Standing): stri
 
 /**
  * Whether the character hits the monster back when it swings. No row, or a
- * band, is the ordinary answer; `never` and `friend` say no, and the two that
- * leave the room say yes, since the way out may be refused.
+ * band, is the ordinary answer; `never` and `friend` say no, `avoid` says yes
+ * as MegaMUD's Avoid does, and the two that leave the room say yes, since the
+ * way out may be refused.
  */
 export function hitsBack(row: MobRule | undefined): boolean {
   if (row === undefined) return true;
@@ -371,6 +377,7 @@ export function hitsBack(row: MobRule | undefined): boolean {
     case 'never':
     case 'friend':
       return false;
+    case 'avoid':
     case 'escape':
     case 'hangup':
     case 'first':
@@ -396,6 +403,7 @@ export function peaceOf(row: MobRule | undefined): RowPeace | null {
     case 'friend':
       return 'friend';
     case 'never':
+    case 'avoid':
     case 'escape':
     case 'hangup':
       return null;

@@ -123,6 +123,7 @@ describe('a row may say what a monster is', () => {
     ]);
     expect(Object.fromEntries(answers)).toEqual({
       never: false,
+      avoid: true,
       friend: false,
       escape: true,
       hangup: true,
@@ -294,6 +295,10 @@ describe('huntableOf', () => {
   it('spoils the spot for a never monster that attacks on sight, since it is not hit back', () => {
     const rules: MobRule[] = [{ mob: 'ghoul', treat: 'never' }];
     expect(huntableOf([rat, swings], rules, LAWFUL)).toBeNull();
+  });
+
+  it('leaves an avoid monster out on its own, since one that swings is hit back', () => {
+    expect(huntableOf([rat, swings], [{ mob: 'ghoul', treat: 'avoid' }], LAWFUL)).toEqual([rat]);
   });
 
   it('spoils the spot for a monster under a leaving stance, which holds everything beside it', () => {
