@@ -103,6 +103,7 @@ import {
   REFUSED_REPLY,
   SWITCH_REMOTES,
   type MoveAnswer,
+  type PacingWord,
   type PathReport,
   type RemoteCall,
   type RemoteName,
@@ -270,7 +271,7 @@ function addressedToUs(block: Block, state: CharacterState): boolean {
 }
 
 /** What a member's word on pacing is said as here. */
-function followerPaced(name: 'wait' | 'held' | 'ok', from: string): string {
+function followerPaced(name: PacingWord, from: string): string {
   switch (name) {
     case 'wait':
       return t('automation.remotes.followerWait', { from });
@@ -293,8 +294,11 @@ export interface RemoteEvents extends StandingRemoteEvents {
    * `left` where they dropped out of the party within `tuning.remotes.leftPartyMs`.
    */
   pace?(who: string, ready: boolean, left: boolean): void;
-  /** A member said it is held (`@held`) or free again (`@ok`), for whoever can free it. */
-  held?(who: string, held: boolean): void;
+  /**
+   * A member's `@wait`, `@held` or `@ok` and what followed it, for whoever can
+   * cure what it names (`@held`, `@wait (poisoned)`).
+   */
+  pacingWord?(who: string, word: PacingWord, argument: string | null): void;
   /** A member left behind asked this character to walk back for it (`@comeback`). */
   walkBackFor?(who: string): void;
   /**
@@ -1881,12 +1885,13 @@ export class Remotes implements SessionModule {
       case 'held':
       case 'ok': {
         /*
-         * Party pacing, and the only two of these that are a *fact* rather than
-         * a request: a follower saying it cannot keep up, and the same follower
+         * Party pacing, facts where the other remotes are requests: a follower
+         * saying it cannot keep up, is held or is poisoned, and the same follower
          * saying it can again. Reported to whoever is walking; nothing is sent.
-         * A hold is told to whoever can free it, whether or not the wait is kept.
+         * A hold or a poisoning is told to whoever can cure it, whether or not
+         * the wait is kept.
          */
-        if (command.name !== 'wait') this.events.held?.(from, command.name === 'held');
+        this.events.pacingWord?.(from, command.name, command.argument);
         // MegaMUD's *Ignore @wait If Leading* (todo 831); a hurt member still stops the lap.
         // `@held` is a wait that is a condition, never walked on by `managesWait`.
         if (command.name !== 'ok' && this.config.party.ignoreWait) {

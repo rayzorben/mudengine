@@ -46,6 +46,7 @@ import { tuning } from '../app/tuning';
 import type { SessionModule } from './Module';
 import type { NoticeSink } from '../../shared/decisionSettings';
 import type { PartyCures } from './PartyCures';
+import type { PacingWord } from '../../shared/remotes';
 
 /** How long a cure that changed nothing is trusted before it is tried again. */
 export const RETRY_MS = 30_000;
@@ -84,9 +85,9 @@ export class Cures implements SessionModule {
     this.party?.configure(config, enabled);
   }
 
-  /** A member's `@held` (true) or `@ok` (false), for the party's freedom (`PartyCures`). */
-  memberHeld(who: string, held: boolean): void {
-    this.party?.memberHeld(who, held);
+  /** A member's `@wait`, `@held` or `@ok`, for the cure it asks for or ends (`PartyCures`). */
+  memberSaid(who: string, word: PacingWord, argument: string | null): void {
+    this.party?.memberSaid(who, word, argument);
   }
 
   reset(): void {

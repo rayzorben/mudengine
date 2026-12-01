@@ -626,6 +626,9 @@ export function isRemoteTalk(message: string): boolean {
   return /^\s*(?:\{[^{}]*\}\s*)+$/.test(message) && !/[a-z][.!?]\s*\}/i.test(message);
 }
 
+/** What a follower says to its leader about keeping up: it cannot, it is held, it can again. */
+export type PacingWord = Extract<RemoteName, 'wait' | 'held' | 'ok'>;
+
 /**
  * Why a follower asks its leader to wait, said after `@wait` in brackets the
  * way MegaMUD says it: `(HP's too low)`, `(Mana/Kai too low)`, `(blinded)` and

@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { CommandQueue } from '../CommandQueue';
 import { PartyCures } from '../PartyCures';
+import { t } from '../../app/i18n';
 import { tuning } from '../../app/tuning';
 import { DEFAULT_CONFIG, type AutomationConfig, type SpellsConfig } from '../../../shared/config';
 import {
@@ -145,7 +146,7 @@ describe('freeing a held party member', () => {
     // Positive control: nothing before the word.
     cures.onCharacter(room);
     expect(sent).toEqual([]);
-    cures.memberHeld('Killa', true);
+    cures.memberSaid('Killa', 'held', null);
     cures.onCharacter(room);
     expect(sent).toEqual(['freedom Killa']);
     expect(kinds).toEqual(['cure-party']);
@@ -153,8 +154,8 @@ describe('freeing a held party member', () => {
 
   it('frees nobody who is not in the room, or not in the party', () => {
     const cures = freer();
-    cures.memberHeld('Killa', true);
-    cures.memberHeld('Stranger', true);
+    cures.memberSaid('Killa', 'held', null);
+    cures.memberSaid('Stranger', 'held', null);
     cures.onCharacter(standing([member('Killa', null)], ['Stranger']));
     expect(sent).toEqual([]);
     // Positive control: Killa walks in.
@@ -165,29 +166,105 @@ describe('freeing a held party member', () => {
   it('stops at the member’s @ok, and a minute after the last @held', () => {
     const cures = freer();
     const room = standing([member('Killa', null)], ['Killa']);
-    cures.memberHeld('Killa', true);
-    cures.memberHeld('Killa', false);
+    cures.memberSaid('Killa', 'held', null);
+    cures.memberSaid('Killa', 'ok', null);
     cures.onCharacter(room);
     expect(sent).toEqual([]);
-    cures.memberHeld('Killa', true);
+    cures.memberSaid('Killa', 'held', null);
     vi.advanceTimersByTime(tuning().spells.partyHeldMs + 1);
     cures.onCharacter(room);
     expect(sent).toEqual([]);
     // Positive control: said again, it is cast.
-    cures.memberHeld('Killa', true);
+    cures.memberSaid('Killa', 'held', null);
     cures.onCharacter(room);
     expect(sent).toEqual(['freedom Killa']);
   });
 
   it('casts nothing with Heal Party off', () => {
     const cures = freer({ ...freeing, healParty: false });
-    cures.memberHeld('Killa', true);
+    cures.memberSaid('Killa', 'held', null);
     cures.onCharacter(standing([member('Killa', null)], ['Killa']));
     expect(sent).toEqual([]);
     // Positive control: switched on, the same word is answered.
     cures.configure({ ...freeing, healParty: true }, true);
     cures.onCharacter(standing([member('Killa', null)], ['Killa']));
     expect(sent).toEqual(['freedom Killa']);
+  });
+
+  /*
+   * Festus's log on Paradigm, 2026-12-01 03:17:39: Cretin telepathed
+   * `@wait (poisoned)` out of a fight, no party listing was asked, so no `P`
+   * was read and no cure went until the player typed `cure cret` 25 s later.
+   */
+  it('cures a member who said @wait (poisoned) and stands here, with no P listed', () => {
+    const cures = freer();
+    const room = standing([member('Cretin', null)], ['Cretin']);
+    // Positive control: nothing before the word.
+    cures.onCharacter(room);
+    expect(sent).toEqual([]);
+    cures.memberSaid('Cretin', 'wait', '(poisoned)');
+    cures.onCharacter(room);
+    expect(sent).toEqual(['cure poison Cretin']);
+    // The member's @ok ends it: no second cast when the retry wait is over.
+    cures.memberSaid('Cretin', 'ok', null);
+    vi.advanceTimersByTime(tuning().spells.partyCureRetryMs);
+    cures.onCharacter(room);
+    expect(sent).toEqual(['cure poison Cretin']);
+    // Positive control: said again, it is cast again.
+    cures.memberSaid('Cretin', 'wait', '(poisoned)');
+    cures.onCharacter(room);
+    expect(sent).toEqual(['cure poison Cretin', 'cure poison Cretin']);
+  });
+
+  it('casts no cure at a member who said @wait (poisoned) from another room, and says so once', () => {
+    const notices: string[] = [];
+    const cures = new PartyCures(freeing, true, {
+      queue,
+      realmSpell: () => null,
+      family: () => null,
+      notice: (message) => notices.push(message)
+    });
+    cures.memberSaid('Cretin', 'wait', '(poisoned)');
+    cures.onCharacter(standing([member('Cretin', null)], []));
+    cures.onCharacter(standing([member('Cretin', null)], []));
+    expect(sent).toEqual([]);
+    expect(notices).toEqual([t('automation.cure.partyAway', { member: 'Cretin', cure: 'poison' })]);
+    // Positive control: Cretin walks in.
+    cures.onCharacter(standing([member('Cretin', null)], ['Cretin']));
+    expect(sent).toEqual(['cure poison Cretin']);
+  });
+
+  it('says when a word lapsed with no @ok, and casts no more on it', () => {
+    const notices: string[] = [];
+    const cures = new PartyCures(freeing, true, {
+      queue,
+      realmSpell: () => null,
+      family: () => null,
+      notice: (message) => notices.push(message)
+    });
+    const room = standing([member('Cretin', null)], ['Cretin']);
+    cures.memberSaid('Cretin', 'wait', '(poisoned)');
+    cures.onCharacter(room);
+    expect(sent).toEqual(['cure poison Cretin']);
+    vi.advanceTimersByTime(tuning().spells.partyHeldMs + 1);
+    cures.onCharacter(room);
+    expect(sent).toEqual(['cure poison Cretin']);
+    expect(notices).toEqual([
+      t('automation.cure.partyLapsed', { member: 'Cretin', cure: 'poison' })
+    ]);
+  });
+
+  // A follower states one reason at a time, so its next reason ends the poisoning it said.
+  it('stops curing poison when the member’s next @wait gives another reason', () => {
+    const cures = freer();
+    const room = standing([member('Cretin', null)], ['Cretin']);
+    cures.memberSaid('Cretin', 'wait', '(poisoned)');
+    cures.onCharacter(room);
+    expect(sent).toEqual(['cure poison Cretin']);
+    cures.memberSaid('Cretin', 'wait', "(HP's too low)");
+    vi.advanceTimersByTime(tuning().spells.partyCureRetryMs);
+    cures.onCharacter(room);
+    expect(sent).toEqual(['cure poison Cretin']);
   });
 });
 

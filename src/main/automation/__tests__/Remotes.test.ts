@@ -3099,7 +3099,7 @@ describe('a held member: @held and @comeback', () => {
       notice: (m) => notices.push(m),
       pace: (who, ready, left) =>
         paced.push(`${who}:${ready ? 'ok' : 'wait'}${left ? ':left' : ''}`),
-      held: (who, held) => holds.push(`${who}:${held ? 'held' : 'free'}`),
+      pacingWord: (who, word, argument) => holds.push(`${who}:${word}${argument ?? ''}`),
       walkBackFor: (who) => walkedBack.push(who)
     });
   };
@@ -3129,7 +3129,17 @@ describe('a held member: @held and @comeback', () => {
     remotes.onBlock(said('conversation-telepath', 'Soul', '@wait'), who());
     remotes.onBlock(said('conversation-telepath', 'Soul', '@held'), who());
     remotes.onBlock(said('conversation-telepath', 'Soul', '@ok'), who());
-    expect(holds).toEqual(['Soul:held', 'Soul:free']);
+    expect(holds).toEqual(['Soul:wait', 'Soul:held', 'Soul:ok']);
+  });
+
+  // Festus's log, 2026-12-01 03:17:39: `Cretin telepaths: @wait (poisoned)`, and no cure went.
+  it('hands whoever can cure a member the reason its @wait gave', () => {
+    const remotes = make();
+    remotes.onBlock(said('conversation-telepath', 'Soul', "@wait (HP's too low)"), who());
+    remotes.onBlock(said('conversation-telepath', 'Soul', '@wait (poisoned)'), who());
+    remotes.onBlock(said('conversation-telepath', 'Soul', '@ok'), who());
+    expect(holds).toEqual(["Soul:wait(HP's too low)", 'Soul:wait(poisoned)', 'Soul:ok']);
+    expect(paced).toEqual(['Soul:wait', 'Soul:wait', 'Soul:ok']);
   });
 
   it('is skipped under Ignore @wait If Leading, and never walked on under Manage Party', () => {

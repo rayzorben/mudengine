@@ -8202,6 +8202,12 @@ automation:
     partyFreeReason: 'cure: freedom on {member}'
     partyFreeNone: A party member or a player sharing with you is held, and no spell in your book
       that frees a held character can be cast on another character.
+    # A member's @held or @wait (poisoned) from another room, said once a word.
+    partyAway: '{member} asked for a cure ({cure}) from another room; it is cast when they stand
+      here.'
+    # No @ok came within the time a member's word is acted on.
+    partyLapsed: '{member} asked for a cure ({cure}) and has not said @ok since; nothing more is
+      cast on that word.'
   spells:
     choseKills: 'Casting {spell} ({min}–{max}, {cost} mana): even its lowest roll kills what is left
       of the target.'

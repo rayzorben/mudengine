@@ -1241,7 +1241,7 @@ export class SessionManager {
       ...remoteHangUps(() => this.safety, sink),
       peer: (who) => recordOf(this.tracker.players, who),
       ...partyRemotes(() => this.travel),
-      held: (who, held) => this.cures.memberHeld(who, held),
+      pacingWord: (who, word, argument) => this.cures.memberSaid(who, word, argument),
       ...{ switchAutomation: (name, on) => this.switches.flip(name, on, switchNow) },
       ...{ heldSwitches: () => this.switches.snapshot, quests: () => this.world?.quests() ?? null },
       ...remoteRegistry(

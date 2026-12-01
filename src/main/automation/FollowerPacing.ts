@@ -13,14 +13,14 @@ import { tuning } from '../app/tuning';
 import type { Block } from '../../shared/blocks';
 import { follows, leaderOf, type CharacterState } from '../../shared/character';
 import { stillFor, type AutomationConfig } from '../../shared/config';
-import { waitArgument, type WaitReason } from '../../shared/remotes';
+import { waitArgument, type PacingWord, type WaitReason } from '../../shared/remotes';
 import { afflictionHolding, isAfflictionHold } from '../../shared/walk';
 
 export interface FollowerPacingEvents {
   /** Telepath the leader `@wait` (with its bracket), `@held`, `@ok` or `@comeback`. */
   tell(
     leader: string,
-    name: 'wait' | 'held' | 'ok' | 'comeback',
+    name: PacingWord | 'comeback',
     state: CharacterState,
     argument?: string
   ): void;
