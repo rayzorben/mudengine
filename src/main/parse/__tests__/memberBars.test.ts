@@ -7,6 +7,7 @@ import {
   type CharacterState
 } from '../../../shared/character';
 import { MessageBook, parseMessagesCsv } from '../../../shared/messages';
+import type { MobFacts } from '../../../shared/mobs';
 import type { StreamLine } from '../../../shared/types';
 import { Classifier } from '../Classifier';
 import { listedVitals, withMemberBars } from '../memberBars';
@@ -26,10 +27,14 @@ const classifier = new Classifier({
       : undefined
 } as never);
 
-const after = (state: CharacterState, text: string): CharacterState => {
-  const line = { seq: 1, at: 1, text, plain: text, terminator: 'newline' } as unknown as StreamLine;
-  return withMemberBars(state, classifier.classify(line).block);
-};
+const HOSTILE = { disposition: 'hostile', uncertain: false, costly: 'never' } as MobFacts;
+const NO_MOB = (): undefined => undefined;
+const RIPS = 'The nasty skeleton rips Brakkle for 11 damage!';
+const lineOf = (text: string): StreamLine =>
+  ({ seq: 1, at: 1, text, plain: text, terminator: 'newline' }) as unknown as StreamLine;
+
+const after = (state: CharacterState, text: string): CharacterState =>
+  withMemberBars(state, classifier.classify(lineOf(text)).block);
 
 const leading = (vitals: { hp: number; hpMax: number } | null): CharacterState => ({
   ...structuredClone(EMPTY_CHARACTER),
@@ -68,6 +73,39 @@ describe("a member's bar between listings", () => {
     const state = leading({ hp: 134, hpMax: 134 });
     expect(after(state, 'Brakkle critically impales fierce zombie for 68 damage!')).toBe(state);
     expect(after(state, 'The fierce zombie bludgeons Maude for 4 damage!')).toBe(state);
+  });
+
+  /*
+   * Yang following Rayzor through the crypt on themajorbbs, 2026-12-01: every
+   * room read `The room is very dark - you can't see anything`, so the room
+   * listed nobody, and no monster there is in the realm's table as named.
+   */
+  it('reads a blow on a member in a room too dark to list them', () => {
+    const state = leading({ hp: 54, hpMax: 75 });
+    const dark = (members: string[]): CharacterState => {
+      const unlit = new Classifier({ present: () => [], members: () => members, mob: NO_MOB });
+      return withMemberBars(state, unlit.classify(lineOf(RIPS)).block);
+    };
+    // The control: with only the room's empty listing to read against, the blow names nobody.
+    expect(dark([])).toBe(state);
+    expect(brakkle(dark(['Brakkle'])).vitals?.hp).toBe(43);
+  });
+
+  it("reads a monster's name ahead of a member's it ends in", () => {
+    // A member called Ogre, in the dark, and a blow on the cave ogre the realm knows.
+    const unlit = new Classifier({
+      present: () => [],
+      members: () => ['Ogre'],
+      mob: (name) => (name.toLowerCase() === 'cave ogre' ? HOSTILE : undefined)
+    });
+    const blow = unlit.classify(lineOf('Brakkle slashes cave ogre for 9 damage!')).block;
+    expect(blow.groups['target']).toBe('cave ogre');
+    // And the member is read where no monster answers.
+    const onMember = unlit.classify(lineOf('The cave ogre smashes Ogre for 9 damage!')).block;
+    expect(onMember.groups['target']).toBe('Ogre');
+    // A monster the realm does not know prints lower-case, so it is not the member either.
+    const unknown = unlit.classify(lineOf('Brakkle slashes swamp ogre for 9 damage!')).block;
+    expect(unknown.groups['target']).not.toBe('Ogre');
   });
 
   it('puts a heal cast on a member back, up to their maximum', () => {

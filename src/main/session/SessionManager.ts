@@ -98,7 +98,7 @@ import { LineTokenizer, plainText } from '../net/LineTokenizer';
 import { DialCancelled, TelnetClient } from '../net/TelnetClient';
 import { LinkWatch } from './LinkWatch';
 import { acknowledges, type Block } from '../../shared/blocks';
-import { type CharacterState, type SessionPhase } from '../../shared/character';
+import { joinedMembers, type CharacterState, type SessionPhase } from '../../shared/character';
 import { wireItem } from '../../shared/entities';
 import type { RouteOptions, Traveller, WorldGraph } from '../world/WorldGraph';
 import { Errands, type RealmClass } from './Errands';
@@ -568,10 +568,9 @@ export class SessionManager {
     // Each beat after the input waiting at it is read; never the reason a process stays alive.
     this.reconsiderTimer = repeating(tuning().session.reconsiderMs, () => this.reconsider(), false);
     /*
-     * The classifier is handed the two things that can say where a monster's
-     * name ends inside a combat line — the room it is standing in and the
-     * realm's monster table — as a lookup rather than as either object, which
-     * is the shape `classifyOccupant` already takes for the same reason.
+     * The classifier is handed what can say where a name ends inside a combat
+     * line (the room, the realm's monster table, and the party for a member a
+     * dark room does not list) as a lookup, the shape `classifyOccupant` takes.
      *
      * Read through the tracker rather than copied: the occupant list changes
      * with every room and every arrival, and a snapshot taken at construction
@@ -580,6 +579,7 @@ export class SessionManager {
     this.classifier = new Classifier(
       {
         present: () => this.tracker.current.room.occupants.map((who) => who.name),
+        members: () => joinedMembers(this.tracker.current).map((member) => member.name),
         mob: (name) => world?.mob(name),
         self: () => this.tracker.current.name
       },

@@ -575,8 +575,9 @@ function lookUpMob(name: string, sources: OccupantSources): MobFacts | undefined
  * other way round — `You critically slice gigantic black ooze`, `You fire an
  * acid jet at Thrag` — so the name is whatever the fragment *ends* in. Same two
  * sources, same order (the room in the spelling the server printed, then the
- * longest suffix the realm's monster table knows), and the same refusal to
- * guess: a fragment that ends in nothing either can name is a blow that landed
+ * longest suffix the realm's monster table knows), then a joined party member
+ * as its last word (`NameSources.members`), and the same refusal to
+ * guess: a fragment that ends in nothing these can name is a blow that landed
  * on something nothing could name, and the caller says so rather than
  * inventing one. Measured on the capture corpus (docs/capture-analysis.md §2),
  * the old rule that took everything after the verb set `combat.target` to
@@ -609,7 +610,11 @@ export function nameAtEnd(fragment: string, sources: NameSources): string | null
     const candidate = words.slice(start).join(' ');
     if (sources.mob(candidate)) return candidate;
   }
-  return null;
+
+  // 3. A party member the room does not list: last, and in the member's own
+  //    capitals, so a monster's name is never read as theirs.
+  const last = words.at(-1);
+  return sources.members?.().find((name) => name === last) ?? null;
 }
 
 /**
@@ -694,4 +699,12 @@ export interface NameSources {
    * third person (MajorMUD's `Soul drops to the ground!` to Soul itself).
    */
   self?(): string | null;
+  /**
+   * The joined party members' names, wherever they stand. Read only for the
+   * name a line ends in, after the room and the realm: a very dark room prints
+   * no `Also here:`, so `The nasty skeleton rips Rayzor for 11 damage!` named
+   * nobody there and Yang's figure for Rayzor stood at 72% while he fell to
+   * 12% (themajorbbs wire, 2026-12-01).
+   */
+  members?(): readonly string[];
 }

@@ -1064,7 +1064,7 @@ export class Classifier {
    * text starts — see the note beside `mob-hits` in `patterns.ts`. Which end
    * of `line` the name sits on is the rule's `resolve`: a monster's blow names
    * itself first, this character's names its target last, and a blow between
-   * two other parties names both. Where neither source can say, the group is
+   * two other parties names both. Where no source can say, the group is
    * left out — except that a rule may say its leading word is a name by
    * grammar (`nameFallback`), which is how a hidden player's opening blow gets
    * an attacker before any listing has shown them.
