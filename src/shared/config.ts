@@ -2214,6 +2214,8 @@ export interface PartyConfig {
   parSeconds: number;
   /** In a party, send `par` after every combat round (`ParAfterRound`). */
   parAfterRound: boolean;
+  /** In a party, send `par` when a fight has left no monster in the room (the user, 2026-12-01). */
+  parWhenCleared: boolean;
   /**
    * In a party and a fight, send `par` at most this many rounds apart, sooner the
    * more health the party has lost since the last one (`PartyListing`); 0 never.
@@ -2719,7 +2721,8 @@ export const DEFAULT_CONFIG: AppConfig = {
       askHealth: true,
       parSeconds: 0,
       parAfterRound: false,
-      parEveryRounds: 5,
+      parWhenCleared: true,
+      parEveryRounds: 3,
       parAtLoss: 0.25,
       relayPortals: true,
       regroupMinutes: 0,
@@ -4198,6 +4201,7 @@ function normalizeParty(value: unknown): PartyConfig {
     askHealth: bool(raw['askHealth'], d.askHealth),
     parSeconds: int(raw['parSeconds'], d.parSeconds, ...PARTY_RANGES.parSeconds),
     parAfterRound: bool(raw['parAfterRound'], d.parAfterRound),
+    parWhenCleared: bool(raw['parWhenCleared'], d.parWhenCleared),
     parEveryRounds: int(raw['parEveryRounds'], d.parEveryRounds, ...PARTY_RANGES.parEveryRounds),
     parAtLoss: fraction(raw['parAtLoss'], d.parAtLoss),
     relayPortals: bool(raw['relayPortals'], d.relayPortals),

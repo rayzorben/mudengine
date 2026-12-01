@@ -630,6 +630,7 @@ export const DECISION_SETTINGS = {
     'automation.party.parAtLoss',
     'automation.onPartyChange'
   ],
+  'party-listing-cleared': ['automation.party.parWhenCleared', 'automation.onPartyChange'],
   'party-listing-wait': [
     'automation.party.manageParty',
     'automation.health.restBelow',

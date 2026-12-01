@@ -533,6 +533,38 @@ describe('the party settings are stated', () => {
     migrate(true);
     expect(fs.readFileSync(profile, 'utf8')).toBe(text);
   });
+
+  /* `statedParWhenCleared` (the user, 2026-12-01): par when the room is cleared, and every 3 rounds. */
+  it('adds Send Par When Cleared and moves the shipped 5 rounds to 3, once', () => {
+    const partyOf = (file: string): Record<string, unknown> =>
+      (parse(fs.readFileSync(file, 'utf8')) as { automation: { party: Record<string, unknown> } })
+        .automation.party;
+    const write = (name: string, rounds: number): string => {
+      const file = at.home.profile(name).file;
+      fs.mkdirSync(path.dirname(file), { recursive: true });
+      const body = `automation:\n  party:\n    askForHealBelow: 0\n    parAfterRound: false\n    parEveryRounds: ${rounds}\n`;
+      fs.writeFileSync(file, body, 'utf8');
+      return file;
+    };
+    const shipped = write('rayzor', 5);
+    const chosen = write('yang', 8);
+    migrate(true);
+    expect(partyOf(shipped)).toMatchObject({ parEveryRounds: 3, parWhenCleared: true });
+    expect(partyOf(chosen)).toMatchObject({ parEveryRounds: 8, parWhenCleared: true });
+    const keys = Object.keys(partyOf(shipped));
+    expect(keys.indexOf('parWhenCleared')).toBe(keys.indexOf('parAfterRound') + 1);
+    expect(notesOf(at.said, 'notices.migration.parWhenCleared')).toHaveLength(1);
+    // Only the file that moved is named.
+    const movedNotes = notesOf(at.said, 'notices.migration.parEveryRounds');
+    expect(movedNotes).toHaveLength(1);
+    expect(movedNotes[0]).toContain(shipped);
+    expect(movedNotes[0]).not.toContain(chosen);
+    // A 5 chosen once the key is in stays 5.
+    const text = fs.readFileSync(shipped, 'utf8');
+    fs.writeFileSync(shipped, text.replace('parEveryRounds: 3', 'parEveryRounds: 5'));
+    migrate(true);
+    expect(partyOf(shipped)).toMatchObject({ parEveryRounds: 5, parWhenCleared: true });
+  });
 });
 
 // Buy a light first (todo 11): on after extinguishInLight, with the template's paragraph, once.

@@ -1082,6 +1082,8 @@ export function asProfileDraft(value: unknown): ProfileDraft | null {
         ...PARTY_RANGES.parSeconds,
         DEFAULT_CONFIG.automation.party.parSeconds
       ),
+      // On unless said off, as the template ships it.
+      parWhenCleared: party['parWhenCleared'] !== false,
       parAfterRound: party['parAfterRound'] === true,
       parEveryRounds: clamp(
         party['parEveryRounds'],

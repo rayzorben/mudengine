@@ -56,7 +56,7 @@ describe('the party listing on a clock', () => {
   });
 
   it('asks every period in a fight and twice that out of one', () => {
-    const par = listing({ parSeconds: 15 });
+    const par = listing({ parSeconds: 15, parWhenCleared: false });
     par.onCharacter(state(true));
     drain();
     at = 14_999;
@@ -74,6 +74,85 @@ describe('the party listing on a clock', () => {
     par.onCharacter(state(false));
     drain();
     expect(sent).toEqual([PAR, PAR, PAR]);
+  });
+
+  /* The user, 2026-12-01: par after all mobs have been cleared. */
+  const room = (fighting: boolean, monsters: string[], exp = 100): CharacterState => {
+    const base = state(fighting);
+    const occupants = monsters.map((name) => ({ name, kind: 'monster' }) as never);
+    return { ...base, progress: { ...base.progress, exp }, room: { ...base.room, occupants } };
+  };
+
+  it('asks when a fight has left no monster in the room, once', () => {
+    const par = listing({});
+    par.onCharacter(room(true, ['orc', 'bat']));
+    // A cast prints *Combat Off* with both still here, and then one dies.
+    par.onCharacter(room(false, ['orc', 'bat']));
+    par.onCharacter(room(true, ['bat'], 120));
+    par.onCharacter(room(false, ['bat'], 120));
+    drain();
+    expect(sent).toEqual([]);
+    par.onCharacter(room(false, [], 140));
+    drain();
+    expect(sent).toEqual([PAR]);
+    // Standing in the cleared room asks nothing more.
+    par.onCharacter(room(false, [], 140));
+    drain();
+    expect(sent).toEqual([PAR]);
+  });
+
+  it('asks for a member who struck no blow, on the experience the kill paid', () => {
+    const par = listing({});
+    par.onCharacter(room(false, ['orc']));
+    par.onCharacter(room(false, [], 120));
+    drain();
+    expect(sent).toEqual([PAR]);
+  });
+
+  // The two cases above ask with the switch on, a fight and a party: the positive control.
+  it('asks nothing in a clear room with no fight, with the switch off, or alone', () => {
+    const quiet = listing({});
+    quiet.onCharacter(room(false, ['orc']));
+    quiet.onCharacter(room(false, []));
+    const off = listing({ parWhenCleared: false });
+    off.onCharacter(room(true, ['orc']));
+    off.onCharacter(room(false, [], 120));
+    const alone = listing({});
+    const nobody = state(false, ['Vaelor']).party;
+    alone.onCharacter({ ...room(true, ['orc']), party: nobody });
+    alone.onCharacter({ ...room(false, [], 120), party: nobody });
+    drain();
+    expect(sent).toEqual([]);
+  });
+
+  it('never reads a room too dark to list its monsters as clear', () => {
+    const dark = (fighting: boolean): CharacterState => {
+      const base = room(fighting, []);
+      return { ...base, room: { ...base.room, light: 'pitch black' } };
+    };
+    const par = listing({});
+    par.onCharacter(dark(true));
+    // A cast's *Combat Off* with nothing listed.
+    par.onCharacter(dark(false));
+    drain();
+    expect(sent).toEqual([]);
+    // The same two states in a lit room ask: the positive control.
+    par.onCharacter(room(true, []));
+    par.onCharacter(room(false, []));
+    drain();
+    expect(sent).toEqual([PAR]);
+  });
+
+  it('asks nothing for a fight walked out of', () => {
+    const next = (monsters: string[]): CharacterState => {
+      const base = room(false, monsters);
+      return { ...base, room: { ...base.room, arrival: base.room.arrival + 1 } };
+    };
+    const par = listing({});
+    par.onCharacter(room(true, ['orc']));
+    par.onCharacter(next([]));
+    drain();
+    expect(sent).toEqual([]);
   });
 
   it('asks after a round only when told to, and never alone or at 0', () => {

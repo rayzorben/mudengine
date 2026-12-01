@@ -2566,10 +2566,13 @@ automation:
     # In a party, send par after every combat round.
     parAfterRound: false
 
+    # In a party, send par when a fight has left no monster in the room.
+    parWhenCleared: true
+
     # In a party and a fight, send par at most this many rounds apart, and
     # sooner the more health the party has lost since the last one. 0 sends
     # none by the round.
-    parEveryRounds: 5
+    parEveryRounds: 3
     # The share of a member's health lost since the last par that sends the
     # next one on this round. Half of it sends par half as many rounds sooner.
     parAtLoss: 0.25

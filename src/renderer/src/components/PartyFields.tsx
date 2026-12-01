@@ -58,6 +58,7 @@ export default function PartyFields({
       | 'sayPanic'
       | 'ignoreWait'
       | 'manageParty'
+      | 'parWhenCleared'
       | 'parAfterRound'
       | 'relayPortals'
       | 'helpWithDoors'
@@ -192,6 +193,13 @@ export default function PartyFields({
       <fieldset className="settings-menus" data-fieldset="party-par">
         <legend>{t('settings.party.parLegend')}</legend>
         <div className="settings-inline">
+          {check({
+            key: 'parWhenCleared',
+            label: t('settings.party.parWhenClearedLabel'),
+            hint: t('settings.party.parWhenClearedHint'),
+            name: 'par-when-cleared',
+            setting: 'automation.party.parWhenCleared'
+          })}
           {check({
             key: 'parAfterRound',
             label: t('settings.party.parAfterRoundLabel'),

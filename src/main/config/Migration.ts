@@ -285,6 +285,7 @@ function migrateAll(options: MigrationOptions): void {
   statedTheTeleportInParty(home, note);
   statedTheFreedomCure(home, note);
   statedThePartyPacing(home, note, options.template);
+  statedParWhenCleared(home, note, options.template);
   statedTheHealChoice(home, note, options.template);
   statedTheAutoJoin(home, note);
   statedTheDrain(home, note, options.template);
@@ -4010,6 +4011,48 @@ function statedThePartyPacing(
       ? t('notices.migration.partyPacing.one', params)
       : t('notices.migration.partyPacing.many', params)
   );
+}
+
+/**
+ * `automation.party.parWhenCleared` into every file that states `party:`
+ * without it, on, after `parAfterRound` with the template's comment. In the
+ * same files a `parEveryRounds` of 5, the figure shipped until then, becomes
+ * the shipped 3 (the user, 2026-12-01: par "after all mobs have been cleared
+ * or every 3 rounds"). Idempotent on the key: a 5 set once it is in stays 5.
+ */
+function statedParWhenCleared(
+  home: Home,
+  note: (message: string) => void,
+  template: string | undefined
+): void {
+  const d = DEFAULT_CONFIG.automation.party;
+  const shippedBefore = 5;
+  const rounds = [...PARTY_BLOCK, 'parEveryRounds'];
+  const comment = templateCommentAt(template, [...PARTY_BLOCK, 'parWhenCleared']);
+  const stated = stateIn(
+    home,
+    PARTY_BLOCK,
+    'parWhenCleared',
+    d.parWhenCleared,
+    'parAfterRound',
+    comment
+  );
+  const moved = stated.filter((file) => {
+    let changed = false;
+    edit(file, (document) => {
+      if (document.getIn(rounds) !== shippedBefore) return false;
+      document.setIn(rounds, d.parEveryRounds);
+      changed = true;
+      return true;
+    });
+    return changed;
+  });
+  if (stated.length > 0)
+    note(t('notices.migration.parWhenCleared', { fileList: stated.join(', ') }));
+  if (moved.length > 0) {
+    const params = { from: shippedBefore, to: d.parEveryRounds, fileList: moved.join(', ') };
+    note(t('notices.migration.parEveryRounds', params));
+  }
 }
 
 /**

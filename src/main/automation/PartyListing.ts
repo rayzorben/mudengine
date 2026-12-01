@@ -2,9 +2,10 @@
  * MegaMUD's *Par Frequency* and *Send PAR After Combat Round* (todo 831): the
  * party listing asked for on a clock while in a party, every `party.parSeconds`
  * in a fight and twice that out of one, and after each combat round when
- * `party.parAfterRound` says so, and by the round under `party.parEveryRounds`,
+ * `party.parAfterRound` says so, by the round under `party.parEveryRounds`,
  * sooner the more health a member has lost since the last one
- * (`roundsUntilPar`). The listing is what keeps each member's health current,
+ * (`roundsUntilPar`), and when a fight has left no monster in the room under
+ * `party.parWhenCleared`. The listing is what keeps each member's health current,
  * which `party.waitBelow`, `manageParty` and a party heal read. Under the same
  * key as the ask a party change makes, so the two are one `par`. See
  * `mudengine-automation` › parts/remotes.md.
@@ -13,7 +14,9 @@ import { t } from '../app/i18n';
 import {
   fightIsRunning,
   inAParty,
+  isBlinding,
   joinedMembers,
+  monstersHere,
   type CharacterState
 } from '../../shared/character';
 import type { AutomationConfig } from '../../shared/config';
@@ -58,6 +61,11 @@ export class PartyListing {
   private roundsSince = 0;
   /** Each member's health when the listing was last asked for, by lower-cased name. */
   private healthAtAsk = new Map<string, number>();
+  /** Whether a fight has been seen since the room last read clear, and the experience last read. */
+  private fought = false;
+  private exp: number | null = null;
+  /** `Room.arrival` as last read: the fight seen belongs to that room. */
+  private arrival: number | null = null;
 
   constructor(
     private readonly queue: CommandQueue,
@@ -66,6 +74,9 @@ export class PartyListing {
   ) {}
 
   onCharacter(state: CharacterState): void {
+    const cleared = this.cleared(state);
+    if (cleared && inAParty(state) && this.config().party.parWhenCleared)
+      return this.ask(state, 'party-listing-cleared');
     const seconds = this.config().party.parSeconds;
     if (seconds <= 0 || !inAParty(state)) return;
     const period = seconds * 1000 * (fightIsRunning(state) ? 1 : 2);
@@ -88,6 +99,31 @@ export class PartyListing {
     this.askedAt = null;
     this.roundsSince = 0;
     this.healthAtAsk = new Map();
+    this.fought = false;
+    this.exp = null;
+    this.arrival = null;
+  }
+
+  /**
+   * Whether a fight has just left the room clear, once a fight (the user,
+   * 2026-12-01: "after all mobs have been cleared"). A fight is one this
+   * character is in, or experience paid, which a kill pays a member who struck
+   * no blow. `*Combat Off*` is not its end: every cast in a fight prints it
+   * with the monster still here. A fight walked out of clears nothing, and a
+   * room too dark to list its monsters is never read as clear.
+   */
+  private cleared(state: CharacterState): boolean {
+    if (state.room.arrival !== this.arrival) this.fought = false;
+    this.arrival = state.room.arrival;
+    const exp = state.progress.exp;
+    const paid = exp !== null && this.exp !== null && exp > this.exp;
+    if (exp !== null) this.exp = exp;
+    const fighting = fightIsRunning(state);
+    if (paid || fighting) this.fought = true;
+    if (!this.fought || fighting || isBlinding(state.room.light) || monstersHere(state))
+      return false;
+    this.fought = false;
+    return true;
   }
 
   /** The most of its bar any member has lost since the listing was last asked for. */
@@ -101,7 +137,7 @@ export class PartyListing {
     return most;
   }
 
-  private ask(state: CharacterState): void {
+  private ask(state: CharacterState, decision: DecisionKind = 'party-listing-clock'): void {
     if (!this.config().enabled) return;
     this.askedAt = this.now();
     this.roundsSince = 0;
@@ -110,6 +146,6 @@ export class PartyListing {
         member.health === null ? [] : [[member.name.toLowerCase(), member.health] as const]
       )
     );
-    this.queue.enqueue(partyListingIntent(this.config(), 'party-listing-clock'));
+    this.queue.enqueue(partyListingIntent(this.config(), decision));
   }
 }

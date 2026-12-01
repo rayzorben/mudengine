@@ -943,6 +943,9 @@ notices:
         to {count} files: {fileList}'
       one: 'The party settings (Wait If Members Below %, the @party relay and the rest) were added
         to {fileList}'
+    parWhenCleared: 'Send Par When Cleared was added, on, to {fileList}'
+    parEveryRounds: 'Rounds Between Par went from {from} to {to}, the figure now shipped, in
+      {fileList}'
     healChoice:
       many: 'Auto-Choose Heal was added to {count} files, turned on where Auto-Choose Attack Spell
         is on: {fileList}'
@@ -6562,6 +6565,8 @@ settings:
     managePartyLabel: Hold Party to My Rest
     parAfterRoundHint: Send par after every combat round, in a party.
     parAfterRoundLabel: Send Par Every Round
+    parWhenClearedHint: Send par when a fight has left no monster in the room, in a party.
+    parWhenClearedLabel: Send Par When Cleared
     parSecondsHint:
       How often to send par in a fight, in seconds; twice as long out of one. 0 sends it
       only when the party changes.

@@ -741,9 +741,10 @@ describe('following somebody', () => {
    * asking a joining member's @health, which the client always did, and a
    * time limit on a wait nothing starts (todo 831). The one exception is the
    * leader's @party before a portal and the wait behind it, which the user
-   * asked to have on (todo 839, 2026-09-30).
+   * asked to have on (todo 839, 2026-09-30), and par when the room is cleared
+   * and every 3 rounds (the user, 2026-12-01).
    */
-  it('ships sending nothing new', () => {
+  it('ships sending only what the user asked to have on', () => {
     expect(party({})).toEqual({
       assistLeader: false,
       defendParty: false,
@@ -759,7 +760,8 @@ describe('following somebody', () => {
       askHealth: true,
       parSeconds: 0,
       parAfterRound: false,
-      parEveryRounds: 5,
+      parWhenCleared: true,
+      parEveryRounds: 3,
       parAtLoss: 0.25,
       relayPortals: true,
       regroupMinutes: 0,

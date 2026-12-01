@@ -292,6 +292,22 @@ describe('a leader waiting for its party', () => {
       expect(wait.holdingForABar).toBe(true);
     });
 
+    /* Rayzor, 2026-12-01: Yang arrived a moment after each step and the lap stopped in every room. */
+    it('keeps a member given up on while they are a room behind, until their bar is over the line', () => {
+      wait.onCharacter(leading(0.3), 0.5, null, []);
+      vi.advanceTimersByTime(minutes * 60_000);
+      const walkedOn = [...moves];
+      expect(walkedOn.at(-1)).toBe('resume:Soul');
+      // The leader's step lands first: Soul is a room behind for one state, then walks in.
+      wait.onCharacter(leading(0.3, ['Vaelor']), 0.5, null, []);
+      wait.onCharacter(leading(0.3), 0.5, null, []);
+      expect(moves).toEqual(walkedOn);
+      // Over the line and under it again: a new reason to wait, the positive control.
+      wait.onCharacter(leading(0.8), 0.5, null, []);
+      wait.onCharacter(leading(0.3), 0.5, null, []);
+      expect(moves).toEqual([...walkedOn, HURT('Soul')]);
+    });
+
     /* 2026-10-28, the user: Brakkle hung up, the lap walked on, and Rayzor died alone. */
     it('waits for a member who hung up past Wait No Longer Than, until they are back', () => {
       const AWAY = `pause:${t('session.loop.pausedForRejoin', { who: 'Soul' })}`;

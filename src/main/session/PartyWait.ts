@@ -8,7 +8,12 @@
  * how long. See `mudengine-automation` › parts/remotes.md.
  */
 import { t } from '../app/i18n';
-import { membersBelow, standingHere, type CharacterState } from '../../shared/character';
+import {
+  joinedMembers,
+  membersBelow,
+  standingHere,
+  type CharacterState
+} from '../../shared/character';
 import { membersStill, type HealthConfig } from '../../shared/config';
 import type { LoopProgress } from '../../shared/loops';
 import type { NoticeSink } from '../../shared/decisionSettings';
@@ -126,14 +131,15 @@ export class PartyWait {
       else this.walkedOn();
     }
     const leading = state.party.following === null;
+    const behind = leading ? membersBehind(state) : NOBODY;
     this.still =
       leading && managed !== null
         ? membersStill(state, managed.health, this.still, managed.marginWhenUncapped)
         : new Map();
     const low = [...new Set(this.still.values())];
-    this.track('hurt', leading ? membersBelow(state, waitBelow) : []);
-    this.track('low', low);
-    this.track('away', leading ? away : []);
+    this.track('hurt', leading ? membersBelow(state, waitBelow) : [], behind);
+    this.track('low', low, behind);
+    this.track('away', leading ? away : [], NOBODY);
   }
 
   /**
@@ -159,14 +165,25 @@ export class PartyWait {
     if (this.paused && this.waiting.has(`asked:${who.toLowerCase()}`)) this.moves.leftBehind(who);
   }
 
-  /** The members under one tracked reason now: a wait for each, an end for each no longer under it. */
-  private track(why: (typeof TRACKED_REASONS)[number], names: readonly string[]): void {
+  /**
+   * The members under one tracked reason now: a wait for each, an end for each
+   * no longer under it. A member given up on stays so while `behind`: their
+   * bar is only read while they stand here, and a room behind is not recovered
+   * (Rayzor, 2026-12-01: Yang arrived a moment after each step, the give-up
+   * was forgotten, and the lap stopped again in every room).
+   */
+  private track(
+    why: (typeof TRACKED_REASONS)[number],
+    names: readonly string[],
+    behind: ReadonlySet<string>
+  ): void {
     const now = new Set(names.map((name) => `${why}:${name.toLowerCase()}`));
     for (const [key, name] of [...this.waiting]) {
       if (key.startsWith(`${why}:`) && !now.has(key)) this.pace(name, true, why);
     }
     for (const key of [...this.givenUp]) {
-      if (key.startsWith(`${why}:`) && !now.has(key)) this.givenUp.delete(key);
+      if (key.startsWith(`${why}:`) && !now.has(key) && !behind.has(nameOf(key)))
+        this.givenUp.delete(key);
     }
     for (const name of names) {
       if (!this.givenUp.has(`${why}:${name.toLowerCase()}`)) this.pace(name, false, why);
@@ -363,6 +380,15 @@ export class PartyWait {
     this.paused = false;
     if (this.moves.stopped()) this.moves.resume(who[0] ?? '');
   }
+}
+
+const NOBODY: ReadonlySet<string> = new Set();
+
+/** The joined members not standing in this room, lower-cased. */
+function membersBehind(state: CharacterState): ReadonlySet<string> {
+  const here = standingHere(state);
+  const names = joinedMembers(state).map((member) => member.name.toLowerCase());
+  return new Set(names.filter((name) => !here.has(name)));
 }
 
 /** A wait for a member a hangup took out, which only the player's Play or `PartyRejoin` ends. */
