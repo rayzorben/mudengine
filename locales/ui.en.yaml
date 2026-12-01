@@ -8985,6 +8985,7 @@ automation:
       {target} until the next monster.'
     reasonRestWithLeader: 'resting with {leader}'
     reasonRestForMember: 'resting until {who} is back to Keep Resting To HP %'
+    reasonParWhileWaiting: "stopped for a party member's health or mana"
     reasonMeditateWithLeader: 'meditating with {leader}'
     reasonRestWhileLeaderMeditates: 'resting while {leader} meditates'
     # Todo 839: the party led through a room's own command, and waited for.

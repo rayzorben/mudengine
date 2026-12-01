@@ -1961,6 +1961,12 @@ const TUNING_DEFAULTS = {
      */
     parOnWordMs: 15_000,
     /**
+     * How often `par` is sent while a lap or route is stopped for a member's
+     * bar (`ParWhileWaiting`): one resting tick on stock MajorMUD,
+     * measured 10 and 11 s apart in Rayzor's log (2026-12-01).
+     */
+    parWhileWaitingMs: 10_000,
+    /**
      * How long after the server drops a member from the party their `@wait`,
      * `@held` or `@comeback` still counts as a member's (2026-10-26: Brakkle's
      * `@wait (can't move)` landed about 3 s after the leader's step dropped

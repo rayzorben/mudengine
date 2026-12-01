@@ -263,6 +263,35 @@ describe('a leader waiting for its party', () => {
       expect(moves).toEqual([LOW, 'resume:Soul']);
     });
 
+    /* 2026-12-01, Rayzor and Yang: the party list is asked for while a bar holds the lap (`ParWhileWaiting`). */
+    it('says the stop is for a bar only while a bar holds a lap or route', () => {
+      const managed = {
+        health: { ...DEFAULT_CONFIG.automation.health, restBelow: 0.5, restTo: 0.9 },
+        marginWhenUncapped: 0.1
+      };
+      expect(wait.holdingForABar).toBe(false);
+      // A member's word stops the lap, and is not a bar.
+      wait.pace('Soul', false, 'asked');
+      expect(wait.holding).toBe(true);
+      expect(wait.holdingForABar).toBe(false);
+      wait.onCharacter(leading(0.4), 0, managed, []);
+      expect(wait.holdingForABar).toBe(true);
+      // Wait No Longer Than walks on: nothing is stopped, so nothing is asked for.
+      vi.advanceTimersByTime(minutes * 60_000);
+      wait.onCharacter(leading(0.4), 0, managed, []);
+      expect(wait.holding).toBe(false);
+      expect(wait.holdingForABar).toBe(false);
+      wait.onCharacter(leading(0.9), 0, managed, []);
+      // Standing still, a bar under the line stops nothing.
+      running = false;
+      wait.onCharacter(leading(0.3), 0.5, null, []);
+      expect(wait.holdingForABar).toBe(false);
+      // The same bar with a lap under way: the positive control.
+      running = true;
+      wait.onCharacter(leading(0.3), 0.5, null, []);
+      expect(wait.holdingForABar).toBe(true);
+    });
+
     /* 2026-10-28, the user: Brakkle hung up, the lap walked on, and Rayzor died alone. */
     it('waits for a member who hung up past Wait No Longer Than, until they are back', () => {
       const AWAY = `pause:${t('session.loop.pausedForRejoin', { who: 'Soul' })}`;

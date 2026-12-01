@@ -630,6 +630,13 @@ export const DECISION_SETTINGS = {
     'automation.party.parAtLoss',
     'automation.onPartyChange'
   ],
+  'party-listing-wait': [
+    'automation.party.manageParty',
+    'automation.health.restBelow',
+    'automation.health.restBelowMana',
+    'automation.party.waitBelow',
+    'automation.onPartyChange'
+  ],
   'party-change': ['automation.onPartyChange'],
   'follower-wait': [
     'automation.remotes.enabled',

@@ -99,6 +99,15 @@ export class PartyWait {
   }
 
   /**
+   * Whether the lap or route is stopped with a member's bar (`hurt`, `low`)
+   * among the reasons: the party list is asked for while it is
+   * (`ParWhileWaiting`).
+   */
+  get holdingForABar(): boolean {
+    return this.paused && [...this.waiting.keys()].some((key) => isBarReason(reasonOf(key)));
+  }
+
+  /**
    * Leading, the members here under `waitBelow`, and under `managed` the ones
    * this character's own floors hold for, re-read from every state (MegaMUD's
    * *Wait For Party Members*): a member under the line is a reason to wait, as

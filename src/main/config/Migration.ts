@@ -9387,6 +9387,8 @@ function theTuningBlockGainedKeys(
     addKey('art', 'newPortraitEveryMs', DEFAULT_INTERNAL.tuning.art.newPortraitEveryMs);
     // A kept map placement is reused only where it draws the nearest rooms alike (2026-11-29).
     addKey('world', 'mapNearRooms', DEFAULT_INTERNAL.tuning.world.mapNearRooms);
+    // How often par is sent while a lap or route is stopped for a member's bar (2026-12-01).
+    addKey('remotes', 'parWhileWaitingMs', DEFAULT_INTERNAL.tuning.remotes.parWhileWaitingMs);
 
     /** A key this build no longer reads, taken out rather than left to mean nothing. */
     const dropKey = (group: string, key: string): void => {

@@ -63,6 +63,7 @@ import { COMEBACK, ComeBack } from './ComeBack';
 import { CombatWhileHeld } from './CombatWhileHeld';
 import { backLeg, settleBack } from './trailBack';
 import { inviteIntent } from '../automation/PartyRegroup';
+import { ParWhileWaiting } from '../automation/ParWhileWaiting';
 import { recordOf } from '../../shared/players';
 import { KeyBuying } from './KeyBuying';
 import { lapFetch, retryHeld } from './lapRetry';
@@ -527,6 +528,8 @@ export class Travel implements SessionModule {
   private clearing: readonly string[] = [];
   /** Who the party waits for, and the one clock on it (todo 831). See `PartyWait`. */
   private readonly partyWait: PartyWait;
+  /** The party list on a clock while the party is stopped for a member's bar. See `ParWhileWaiting`. */
+  private readonly parWhileWaiting: ParWhileWaiting;
   /** A member's `@comeback` walked back for. See `ComeBack`. */
   private readonly comeBack: ComeBack;
   /** Waiting for a member the lap waits on in the room they were last seen in. */
@@ -584,6 +587,11 @@ export class Travel implements SessionModule {
         this.comeBack.asked(who, this.tracker.current);
       }
     });
+    this.parWhileWaiting = new ParWhileWaiting(
+      this.queue,
+      () => this.automationConfig,
+      () => this.partyWait.holdingForABar
+    );
     this.heldCombat = new CombatWhileHeld({
       owedByRun: () => this.combatHeldOff,
       walking: () => this.walker.walking,
@@ -1199,6 +1207,7 @@ export class Travel implements SessionModule {
       managed ? { health, marginWhenUncapped: tuning().loop.resumeMarginWhenUncapped } : null,
       away
     );
+    this.parWhileWaiting.check();
     this.aimedHold.onCharacter();
     this.comeBack.onCharacter(state);
     this.returnToMember.onCharacter(state, away);
@@ -1207,6 +1216,7 @@ export class Travel implements SessionModule {
   /** The session is closing: nothing may walk on for a wait it held. */
   dispose(): void {
     this.partyWait.forget();
+    this.parWhileWaiting.reset();
     this.heldTrip = false;
     this.aimedHold.forget();
     this.comeBack.cancel(null);
@@ -1384,6 +1394,7 @@ export class Travel implements SessionModule {
    */
   forgetFollowers(): void {
     this.partyWait.forget();
+    this.parWhileWaiting.reset();
     this.heldTrip = false;
     this.aimedHold.forget();
     this.comeBack.cancel(null);

@@ -1538,6 +1538,13 @@ tuning:
     # (ParPeriod).
     parOnWordMs: 15000
 
+    # How often par is sent while a lap or route is stopped for a party
+    # member's bar (Wait If Members Below %, Hold Party to My Rest). Between
+    # party lists a member's bar only falls: a blow on them prints its damage,
+    # their own heal and their resting tick print nothing. One resting tick on
+    # stock MajorMUD, measured 10 and 11 s apart (2026-12-01).
+    parWhileWaitingMs: 10000
+
     # How long after the server drops a member from the party their @wait,
     # @held or @comeback still counts as a member's. The realm drops a member
     # who can't move as the leader steps off, and their word arrives after.
