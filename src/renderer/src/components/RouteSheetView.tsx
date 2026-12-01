@@ -12,6 +12,7 @@ import { memo, useMemo } from 'react';
 import { arrowAt, MapLegend, Picture } from './MapPlan';
 import { keepFocus } from '../lib/focus';
 import { t } from '../lib/i18n';
+import type { RoomMarks } from '../lib/mapView';
 import { FLOOR_PAD, layoutSheet, type SheetJoin } from '../lib/routeSheet';
 import { tuning } from '../lib/tuning';
 import { DEFAULT_MAP_LEGEND, type MapLegendLayout } from '@shared/map';
@@ -24,8 +25,8 @@ export interface RouteSheetViewProps {
   you: RoomId | null;
   /** Rooms to ring as where the page ends. */
   stops: readonly RoomId[];
-  /** Rooms the find log names. */
-  finds: readonly RoomId[];
+  /** What every map draws on its rooms (`useRoomMarks`). */
+  rooms: RoomMarks;
   onPeek?: (room: RoomId, at: SVGGElement, settled: boolean) => void;
   onPeekEnd?: () => void;
   /** Where the key is drawn: the Map card's setting. */
@@ -80,13 +81,13 @@ function RouteSheetView({
   sheet,
   you,
   stops,
-  finds,
+  rooms,
   onPeek,
   onPeekEnd,
   legend = DEFAULT_MAP_LEGEND
 }: RouteSheetViewProps) {
   const layout = useMemo(() => layoutSheet(sheet, stops, tuning().mapTrailBands), [sheet, stops]);
-  const found = useMemo(() => new Set(finds), [finds]);
+  const found = useMemo(() => new Set(rooms.finds), [rooms.finds]);
   const { x, y, width, height } = layout.box;
   const room = tuning().mapRoomRadius;
   return (
@@ -115,6 +116,7 @@ function RouteSheetView({
                 y={-FLOOR_PAD}
               />
               <Picture
+                corpses={rooms.corpses}
                 drawing={floor.drawing}
                 focus="centre"
                 found={found}

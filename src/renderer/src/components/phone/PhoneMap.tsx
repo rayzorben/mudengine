@@ -9,8 +9,10 @@ import { memo, useMemo, useState } from 'react';
 
 import type { CharacterState } from '@shared/character';
 import type { FoundRoom } from '@shared/destinations';
+import type { Find } from '@shared/finds';
 import type { MapLoader } from '@shared/map';
 import { roomAddress, type WorldRoom } from '@shared/world';
+import { useRoomMarks } from '../../hooks/useRoomMarks';
 import { useRoomSearch } from '../../hooks/useRoomSearch';
 import { t } from '../../lib/i18n';
 import { tuning } from '../../lib/tuning';
@@ -23,6 +25,8 @@ const PAD = ['n', 'w', 'e', 's'] as const;
 
 export interface PhoneMapProps {
   character: CharacterState;
+  /** The realm's find log, for the marks every map draws. */
+  finds: readonly Find[];
   load: MapLoader;
   search(query: string): Promise<FoundRoom[]>;
   goTo(room: WorldRoom): void;
@@ -31,7 +35,8 @@ export interface PhoneMapProps {
   onChosen(): void;
 }
 
-function PhoneMap({ character, load, search, goTo, step, onChosen }: PhoneMapProps) {
+function PhoneMap({ character, finds, load, search, goTo, step, onChosen }: PhoneMapProps) {
+  const rooms = useRoomMarks(finds, character.corpses);
   const [query, setQuery] = useState('');
   const [zoom, setZoom] = useState(() => tuning().mapRoomPixelsSparse);
   const { matches, failed } = useRoomSearch(search, query, true);
@@ -82,6 +87,7 @@ function PhoneMap({ character, load, search, goTo, step, onChosen }: PhoneMapPro
           load={load}
           name="phone"
           onZoom={setZoom}
+          rooms={rooms}
           zoom={zoom}
         />
       </div>

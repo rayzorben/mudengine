@@ -54,6 +54,7 @@ import {
   type WorldRoom
 } from '@shared/world';
 import { keepFocus } from '../lib/focus';
+import type { RoomMarks } from '../lib/mapView';
 import { tuning } from '../lib/tuning';
 import type { Replanned, WalkStart } from '@shared/movement';
 import type { LoopJoining } from '../lib/loops';
@@ -201,8 +202,8 @@ export interface RoutePanelProps {
    * the fetch belongs to `MapView` and not to this panel.
    */
   onLoadMap: MapLoader;
-  /** The rooms this realm's find log names, marked with a dot. */
-  finds: readonly RoomId[];
+  /** What every map draws on its rooms (`useRoomMarks`). */
+  rooms: RoomMarks;
   /**
    * A room on the plan pointed at or clicked, and the pointer leaving it:
    * open the realm's answer about that room beside whatever named it — a row
@@ -263,7 +264,7 @@ export default function RoutePanel({
   destination = null,
   search = null,
   onLoadMap,
-  finds,
+  rooms,
   onPeek,
   onPeekEnd,
   joining = null,
@@ -1019,7 +1020,6 @@ export default function RoutePanel({
                   <MapView
                     centre={centre}
                     empty={empty}
-                    finds={finds}
                     fit={fit}
                     fitKeep="end"
                     focus="destination"
@@ -1028,6 +1028,7 @@ export default function RoutePanel({
                     onPeek={onPeek === null ? undefined : peek}
                     onPeekEnd={onPeekEnd ?? undefined}
                     onZoom={setZoom}
+                    rooms={rooms}
                     {...(trail === null ? {} : { path: trail })}
                     zoom={zoom}
                   />

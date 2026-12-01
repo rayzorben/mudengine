@@ -59,6 +59,7 @@ import { usePhoneView, withPhoneView } from './hooks/usePhoneView';
 import { useTalkPanel } from './hooks/useTalkPanel';
 import GameView from './components/game/GameView';
 import { useRouteOpeners } from './hooks/useRouteOpeners';
+import { useRoomMarks } from './hooks/useRoomMarks';
 import { useRecentMenu } from './hooks/useRecentMenu';
 import { useShownRealm } from './hooks/useShownRealm';
 import { useSlideOuts } from './hooks/useSlideOuts';
@@ -90,7 +91,6 @@ import { AUTOMATION_SWITCH_NAMES, resolveTerminalFonts, toCssFontStack } from '@
 import { uiFontTokens } from './lib/fonts';
 import { figuresOf, type StatlineFigures } from '@shared/statline';
 import { DEFAULT_INTERNAL, type InternalConfig } from '@shared/internal';
-import { roomsWithFinds } from '@shared/finds';
 import { movementOf } from '@shared/movement';
 import { IDLE_QUEST_RUN } from '@shared/quests';
 import MovementPrompt from './components/MovementPrompt';
@@ -490,11 +490,8 @@ export default function App() {
   } = useShownRealm({ api, session });
   /** The route panel opened on a room pointed at, by a map, a name or a quest step. */
   const { chooseOnMap, chooseRoomNamed, goToRoom } = useRouteOpeners({ api, session, openRouteOn });
-  /**
-   * Where the find log turned something up, for the route panel's picture.
-   * Here because the panel is the shown character's; a card computes its own.
-   */
-  const foundRooms = useMemo(() => [...roomsWithFinds(view.finds)], [view.finds]);
+  /** The route panel's room marks: the shown character's, as each map card builds its own. */
+  const roomMarks = useRoomMarks(view.finds, view.character.corpses);
 
   /** The panels that hang off a name, one at a time. */
   const slideOuts = useSlideOuts(session, chooseOnMap, api);
@@ -1361,11 +1358,8 @@ export default function App() {
       */}
       <RoutePanel
         destination={routeTarget}
-        /* What the shared window draws on top of the realm here, as the Map
-           card draws it: where the realm's find log says something was turned
-           up. The loud ring on this picture is the destination's, so no
-           `you` — see the panel. */
-        finds={foundRooms}
+        /* The loud ring on this picture is the destination's, so no `you`: see the panel. */
+        rooms={roomMarks}
         onClose={closeRoute}
         onLoadMap={loadMap}
         /* A room on the plan pointed at opens the same panel the map opens,

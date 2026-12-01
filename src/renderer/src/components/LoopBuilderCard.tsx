@@ -57,6 +57,7 @@ import RoomMatches from './RoomMatches';
 import { CountInput } from './SupplyControls';
 import { useKeptState } from '../hooks/useKeptState';
 import { useListNavigation } from '../hooks/useListNavigation';
+import { useRoomMarks } from '../hooks/useRoomMarks';
 import { useRoomSearch } from '../hooks/useRoomSearch';
 import { loopFor, notableSteps, pickRoom, shapeOf, stopParts, suggestedName } from '../lib/builder';
 import { keepFocus } from '../lib/focus';
@@ -77,7 +78,7 @@ import { tuning } from '../lib/tuning';
 import type { CharacterState } from '@shared/character';
 import type { FoundRoom } from '@shared/destinations';
 import { LOOP_LIMITS } from '@shared/drafts';
-import { roomsWithFinds, type Find } from '@shared/finds';
+import type { Find } from '@shared/finds';
 import {
   LINGER_MAX_SECONDS,
   MEGAMUD_FILE_LIMIT,
@@ -216,8 +217,7 @@ function LoopBuilderCard({
   kept,
   ...chrome
 }: LoopBuilderCardProps) {
-  /* The rooms alone, memoised on the log, exactly as the Map card takes it. */
-  const foundRooms = useMemo(() => [...roomsWithFinds(finds)], [finds]);
+  const rooms = useRoomMarks(finds, character.corpses);
   const [work, setWork] = useKeptState(kept, NOTHING_BUILT);
   const { history, typedName, destination, prefer, lingers } = work;
   const edit = useCallback(
@@ -714,7 +714,6 @@ function LoopBuilderCard({
         <MapView
           centre={centre}
           empty={empty}
-          finds={foundRooms}
           focus="centre"
           load={loadMap}
           marks={marks}
@@ -727,6 +726,7 @@ function LoopBuilderCard({
           onPeekEnd={onPeekEnd ?? undefined}
           onZoom={setZoom}
           path={plan.path}
+          rooms={rooms}
           you={here}
           zoom={zoom}
         />

@@ -21,7 +21,20 @@
  * placed a room further west.
  */
 import { MAP_CELL, windowContains, type MapWindow } from '@shared/map';
+import type { RoomId } from '@shared/world';
 import { WHEEL_NOTCH } from './wheel';
+
+/**
+ * What the character knows about rooms that every map draws on them: where
+ * searching turned something up, and where its corpses lie. Required on every
+ * map (`MapView`, `RouteSheetView`) and built only by `useRoomMarks`, so a
+ * surface cannot draw a map with a mark missing (the user, 2026-12-01: the
+ * route panel's map had no gravestone).
+ */
+export interface RoomMarks {
+  finds: readonly RoomId[];
+  corpses: readonly RoomId[];
+}
 
 export interface MapView {
   /** Pixels one room cell gets: the zoom. */

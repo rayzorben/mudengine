@@ -1664,7 +1664,7 @@ export interface CharacterState {
   /**
    * Where this character's corpses lie, one per room, seeded from its record
    * at `reset()` like the stash. A death adds one and walking into the room
-   * takes it off; the Map card draws a gravestone on each. See
+   * takes it off; every map draws a gravestone on each (`useRoomMarks`). See
    * `src/shared/corpses.ts`.
    */
   corpses: Corpses;

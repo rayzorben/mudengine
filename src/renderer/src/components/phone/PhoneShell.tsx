@@ -108,6 +108,7 @@ function PhoneShell({
         {tab === 'map' && (
           <PhoneMap
             character={character}
+            finds={view.finds}
             goTo={goTo}
             load={loadMap}
             onChosen={toTerminal}

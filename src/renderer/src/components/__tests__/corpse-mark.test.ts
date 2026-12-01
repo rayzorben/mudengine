@@ -44,7 +44,7 @@ const draw = (corpses: string[], perRoom = 30, detail: MapDetail = 'full'): void
   probe.render(
     createElement(MapPlan, {
       map,
-      corpses,
+      rooms: { finds: [], corpses },
       detail,
       onLook: () => undefined,
       viewport: { view: { perRoom, pan: { x: 0, y: 0 } }, box: { width: 300, height: 200 } }

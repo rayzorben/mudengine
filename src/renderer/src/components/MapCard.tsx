@@ -7,11 +7,11 @@ import type { TeleportPress } from './MapPlan';
 import MapView from './MapView';
 import RouteSheetView from './RouteSheetView';
 import { useIdleReset } from '../hooks/useIdleReset';
+import { useRoomMarks } from '../hooks/useRoomMarks';
 import { useRoutePreview } from '../hooks/useRoutePreview';
 import { useWalkPages, type LoadWalkPage } from '../hooks/useWalkPages';
 import { t } from '../lib/i18n';
 import { densityFor } from '../lib/mapView';
-import { corpseRooms } from '@shared/corpses';
 import { tuning } from '../lib/tuning';
 import {
   DEFAULT_MAP_DENSITY,
@@ -27,7 +27,7 @@ import type { LoopProgress } from '@shared/loops';
 import type { WalkProgress } from '@shared/walk';
 import type { RoutePages, WalkPages } from '@shared/routeLegs';
 import { roomId, type RoomId } from '@shared/world';
-import { roomsWithFinds, type Find } from '@shared/finds';
+import type { Find } from '@shared/finds';
 
 export interface MapCardProps extends CardChrome {
   character: CharacterState;
@@ -123,21 +123,13 @@ function MapCard({
   ...chrome
 }: MapCardProps) {
   const [map, setMap] = useState<LocalMap>(EMPTY_MAP);
-  /*
-   * The rooms alone, memoised on the log: the picture asks per drawn room, and
-   * a fresh array every render would reconcile two hundred rooms for a value
-   * that did not change.
-   */
-  const foundRooms = useMemo(() => [...roomsWithFinds(finds)], [finds]);
+  const rooms = useRoomMarks(finds, character.corpses);
   const teleport = useMemo<TeleportPress | undefined>(
     () => (onRouteTo === null ? undefined : { means: 'route', take: (away) => onRouteTo(away.to) }),
     [onRouteTo]
   );
   const { map: area, number } = character.room;
   const here = area === null || number === null ? null : roomId(area, number);
-  // Keyed by value: each push is parsed afresh, and a new array per status line redraws the map.
-  const corpseKey = corpseRooms(character.corpses).join(' ');
-  const corpses = useMemo(() => (corpseKey === '' ? [] : corpseKey.split(' ')), [corpseKey]);
   const { mapRoomPixelsSparse: sparse, mapRoomPixelsDense: dense } = tuning();
   /*
    * How much of the realm to fit on the card, from the gear in its own action
@@ -366,10 +358,10 @@ function MapCard({
       />
       {leg?.sheet ? (
         <RouteSheetView
-          finds={foundRooms}
           legend={legend}
           onPeek={onPeek ?? undefined}
           onPeekEnd={onPeekEnd ?? undefined}
+          rooms={rooms}
           sheet={leg.sheet}
           stops={legEnd}
           you={here}
@@ -377,9 +369,7 @@ function MapCard({
       ) : (
         <MapView
           centre={centre}
-          corpses={corpses}
           empty={empty}
-          finds={foundRooms}
           fit={fit}
           home={home}
           legend={legend}
@@ -390,6 +380,7 @@ function MapCard({
           onPeekEnd={onPeekEnd ?? undefined}
           onTeleport={teleport}
           onZoom={leg === null ? onZoom : setLegZoom}
+          rooms={rooms}
           {...(leg === null
             ? { path: walk.path, stops: loop.remainingStops, zoom }
             : {

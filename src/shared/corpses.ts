@@ -2,7 +2,7 @@
  * Where this character's corpses lie (the user, 2026-11-30).
  *
  * A death leaves a corpse in the room the character stood in
- * (`CorpseManager`), and the Map card wears a gravestone on each until the
+ * (`CorpseManager`), and every map wears a gravestone on each until the
  * character walks back into that room. Every death is kept, one per room,
  * in the character's record (`Belongings`), so a restart keeps them. A death
  * in a room the client could not place is not kept: there is nowhere to draw

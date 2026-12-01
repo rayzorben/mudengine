@@ -43,7 +43,7 @@ import { CorpseKey, CorpseMark } from './CorpseMark';
 import Popup from './Popup';
 import { keepFocus } from '../lib/focus';
 import { t } from '../lib/i18n';
-import { viewBoxFor, type Box, type MapDetail, type MapView } from '../lib/mapView';
+import { viewBoxFor, type Box, type MapDetail, type MapView, type RoomMarks } from '../lib/mapView';
 import {
   DEFAULT_MAP_LEGEND,
   layoutMap,
@@ -352,10 +352,11 @@ export interface MapPlanProps {
   onPeek?: (room: RoomId, at: SVGGElement, settled: boolean) => void;
   onPeekEnd?: () => void;
   /**
-   * The rooms this realm's find log names — where searching has turned
-   * something up.
+   * What every map draws on its rooms (`useRoomMarks`). Required, so no
+   * surface draws a map without them.
    *
-   * A **mark**, not a kind: `RoomKind` is a closed, priority-ordered union and
+   * `finds` are the rooms this realm's find log names, where searching has
+   * turned something up. A **mark**, not a kind: `RoomKind` is a closed, priority-ordered union and
    * one shape per room, so folding this into it would fight lairs and shops for
    * the shape and only ever show on a plain room — while "there is something
    * hidden here" is exactly the fact you want beside a lair. Drawn as a dot on
@@ -364,10 +365,11 @@ export interface MapPlanProps {
    * A dot rather than a bolder room or a flashing one: a bold room says
    * something about the *room*, and this is a note attached to it. The one
    * mark that pulses is the corpse's, which is somewhere to go back to.
+   *
+   * `corpses` are the rooms the character's corpses lie in, each drawn as
+   * `CorpseMark`.
    */
-  finds?: readonly RoomId[];
-  /** The rooms the character's corpses lie in, each drawn as `CorpseMark`. */
-  corpses?: readonly RoomId[];
+  rooms: RoomMarks;
 }
 
 export interface BuilderMarks {
@@ -393,8 +395,7 @@ function MapPlan({
   onPeekEnd,
   path = NO_ROOMS,
   stops = NO_ROOMS,
-  finds = NO_ROOMS,
-  corpses = NO_ROOMS
+  rooms
 }: MapPlanProps) {
   /*
    * Laid out once per neighbourhood, not once per render: a pan re-renders
@@ -424,7 +425,7 @@ function MapPlan({
    * question is asked for every cell on the map and the log grows all session,
    * which is the `O(N²)` the standards name.
    */
-  const found = useMemo(() => new Set(finds), [finds]);
+  const found = useMemo(() => new Set(rooms.finds), [rooms.finds]);
 
   /*
    * The viewBox: the window, stated in map units about the centre room. The
@@ -460,7 +461,7 @@ function MapPlan({
       viewBox={viewBox}
     >
       <Picture
-        corpses={corpses}
+        corpses={rooms.corpses}
         corpseScale={corpseScale}
         detail={detail}
         drawing={drawing}
@@ -485,7 +486,7 @@ function MapPlan({
  * reconcile two hundred rooms and their corridors.
  */
 export const Picture = memo(function Picture({
-  corpses = NO_ROOMS,
+  corpses,
   corpseScale = 1,
   detail = 'full',
   drawing,
@@ -501,7 +502,7 @@ export const Picture = memo(function Picture({
   you
 }: {
   /** Drawn at every zoom, over everything, at least `corpseScale` times their size. */
-  corpses?: readonly RoomId[];
+  corpses: readonly RoomId[];
   corpseScale?: number;
   /** `plain` leaves out every mark but the `you` ring, the route and the builder's rings. */
   detail?: MapDetail;
