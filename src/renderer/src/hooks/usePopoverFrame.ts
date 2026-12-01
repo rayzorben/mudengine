@@ -3,13 +3,12 @@ import type { CSSProperties, PointerEvent as ReactPointerEvent, Ref, RefObject }
 
 import {
   anchorNode,
-  anchorRect,
   clampPanel,
-  placePopover,
-  popoverWidth,
+  placeAt,
   scrollMovesAnchor,
-  type PopoverAnchor,
-  type PopoverSide
+  widthAt,
+  type PopoverSide,
+  type PopoverSpot
 } from '../lib/popover';
 import { tuning } from '../lib/tuning';
 
@@ -19,8 +18,8 @@ type Gesture =
   | { kind: 'size'; fromX: number; fromY: number; width: number; height: number };
 
 export interface PopoverFrameOptions {
-  /** The name, row or console word this panel hangs off. */
-  anchor: PopoverAnchor;
+  /** The name, row or console word this panel hangs off, or the window's centre. */
+  anchor: PopoverSpot;
   /** Put the panel away. */
   onDismiss(): void;
   /**
@@ -57,6 +56,12 @@ export interface PopoverFrameOptions {
    * often a rectangle in the console with no element to disconnect at all.
    */
   whenAnchorGone?: 'dismiss' | 'hold';
+  /**
+   * A selector for what stands with this panel: a press inside a match is not
+   * a press away. The palette's lookups stand side by side to be compared, and
+   * the palette itself is where the next one is chosen.
+   */
+  companions?: string;
 }
 
 export interface PopoverFrame {
@@ -92,6 +97,9 @@ export interface PopoverFrame {
    */
   onSizeReset(): void;
 }
+
+/** Every panel up, in the order they opened. Escape is the last one's. */
+const openFrames: RefObject<HTMLDivElement | null>[] = [];
 
 const viewportNow = () => ({ width: window.innerWidth, height: window.innerHeight });
 
@@ -134,7 +142,8 @@ export function usePopoverFrame({
   onEscape,
   measure,
   menuOpen = false,
-  whenAnchorGone = 'dismiss'
+  whenAnchorGone = 'dismiss',
+  companions
 }: PopoverFrameOptions): PopoverFrame {
   const ref = useRef<HTMLDivElement>(null);
   const [placed, setPlaced] = useState<{ top: number; left: number; side: PopoverSide } | null>(
@@ -148,6 +157,13 @@ export function usePopoverFrame({
   const [size, setSize] = useState<{ width: number; height: number } | null>(null);
   const gesture = useRef<Gesture | null>(null);
   const [moving, setMoving] = useState(false);
+
+  useEffect(() => {
+    openFrames.push(ref);
+    return () => {
+      openFrames.splice(openFrames.indexOf(ref), 1);
+    };
+  }, []);
 
   /*
    * Measured before paint from the panel's own size, then placed — the first
@@ -178,11 +194,10 @@ export function usePopoverFrame({
       return;
     }
 
-    const rect = anchorRect(anchor);
     const viewport = viewportNow();
     if (size === null) {
       const { popoverWidthMin, popoverWidthMax } = tuning();
-      const want = popoverWidth(rect, viewport, { min: popoverWidthMin, max: popoverWidthMax });
+      const want = widthAt(anchor, viewport, { min: popoverWidthMin, max: popoverWidthMax });
       if (want !== width) {
         setWidth(want);
         return;
@@ -190,7 +205,7 @@ export function usePopoverFrame({
     }
 
     const panel = node.getBoundingClientRect();
-    setPlaced(placePopover(rect, { width: panel.width, height: panel.height }, viewport));
+    setPlaced(placeAt(anchor, { width: panel.width, height: panel.height }, viewport));
     /*
      * `measure` is the caller's own list of what makes the panel a different
      * size, spread in. Its **length must not change between renders** — React
@@ -229,6 +244,7 @@ export function usePopoverFrame({
        * frame and slid it in again.
        */
       if (target.closest('[data-opens]') !== null) return;
+      if (companions !== undefined && target.closest(companions) !== null) return;
       // The name this hangs off is what opened it; a second press there is the
       // opener's, which replaces rather than toggles.
       if (anchor instanceof HTMLElement && anchor.contains(target)) return;
@@ -243,6 +259,17 @@ export function usePopoverFrame({
      */
     const key = (event: KeyboardEvent): void => {
       if (event.key !== 'Escape' || menuOpen) return;
+      // Several panels may be up, each with this listener on the window: one
+      // press puts away the one opened last.
+      if (openFrames.at(-1) !== ref) return;
+      // Typed into something that stands with this panel, the key is that thing's.
+      if (
+        companions !== undefined &&
+        event.target instanceof Element &&
+        event.target.closest(companions) !== null
+      ) {
+        return;
+      }
       event.preventDefault();
       event.stopPropagation();
       (onEscape ?? onDismiss)();
@@ -289,7 +316,7 @@ export function usePopoverFrame({
       window.removeEventListener('resize', resized);
       window.removeEventListener('scroll', scrolled, true);
     };
-  }, [anchor, menuOpen, onDismiss, onEscape, pinned]);
+  }, [anchor, companions, menuOpen, onDismiss, onEscape, pinned]);
 
   /*
    * Both gestures, in one pair of handlers on the window.

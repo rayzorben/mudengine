@@ -95,8 +95,30 @@ export function popoverWidth(
   const toTheRight = viewport.width - anchor.right - gap - margin;
   const toTheLeft = anchor.left - gap - margin;
   const beside = Math.max(toTheRight, toTheLeft);
-  const room = beside >= range.min ? beside : viewport.width - margin * 2;
+  return beside >= range.min ? widthInRange(beside, range) : centredWidth(viewport, range);
+}
+
+function widthInRange(room: number, range: { min: number; max: number }): number {
   return Math.max(range.min, Math.min(room, range.max));
+}
+
+/**
+ * A panel in the middle of the window, for a name nothing on screen printed: a
+ * lookup chosen in the palette. `over`, so it fades in as the last resort does,
+ * there being no edge to slide from.
+ */
+function centrePopover(panel: Size, viewport: Size): PopoverPlacement {
+  const { top, left } = clampPanel(
+    { top: (viewport.height - panel.height) / 2, left: (viewport.width - panel.width) / 2 },
+    panel,
+    viewport
+  );
+  return { top, left, side: 'over' };
+}
+
+/** How wide a panel with no side to fit is: the ceiling, or the window less its margins. */
+function centredWidth(viewport: Size, range: { min: number; max: number }): number {
+  return widthInRange(viewport.width - tuning().popoverMargin * 2, range);
 }
 
 /**
@@ -140,6 +162,58 @@ export function clampPanel(
  */
 export type PopoverAnchor = HTMLElement | { box: Box; within: HTMLElement };
 
+/**
+ * Where a panel opens: beside an anchor, or `centre` when nothing on screen
+ * named the thing, which is a lookup chosen in the palette.
+ */
+export type PopoverSpot = PopoverAnchor | 'centre';
+
+/** Where a panel of this size lands at a spot. */
+export function placeAt(spot: PopoverSpot, panel: Size, viewport: Size): PopoverPlacement {
+  return spot === 'centre'
+    ? centrePopover(panel, viewport)
+    : placePopover(anchorRect(spot), panel, viewport);
+}
+
+/** How wide a panel at a spot is drawn. */
+export function widthAt(
+  spot: PopoverSpot,
+  viewport: Size,
+  range: { min: number; max: number }
+): number {
+  return spot === 'centre'
+    ? centredWidth(viewport, range)
+    : popoverWidth(anchorRect(spot), viewport, range);
+}
+
+/** Marks a panel a palette lookup opened; `lookupRow` and the click-away rule read it. */
+export const LOOKUP_PANEL = 'data-lookup';
+
+/** The smallest box round all of these, or null for none. */
+export function boxAround(boxes: readonly Box[]): Box | null {
+  if (boxes.length === 0) return null;
+  return {
+    top: Math.min(...boxes.map((box) => box.top)),
+    right: Math.max(...boxes.map((box) => box.right)),
+    bottom: Math.max(...boxes.map((box) => box.bottom)),
+    left: Math.min(...boxes.map((box) => box.left))
+  };
+}
+
+/**
+ * The box round every panel a palette lookup has open, or null when none is.
+ * The next one opens beside the row: right of it, and left of it once the right
+ * is full, so a third panel does not land on the first.
+ */
+export function lookupRow(): PopoverAnchor | null {
+  const box = boxAround(
+    Array.from(document.querySelectorAll(`.popover[${LOOKUP_PANEL}]`), (panel) =>
+      panel.getBoundingClientRect()
+    )
+  );
+  return box === null ? null : { box, within: document.body };
+}
+
 /** The anchor's rectangle, however it was given. */
 export function anchorRect(anchor: PopoverAnchor): Box {
   return anchor instanceof HTMLElement ? anchor.getBoundingClientRect() : anchor.box;
@@ -178,7 +252,8 @@ export interface Enclosing {
 }
 
 /** The element whose scrolling moves the anchor, or null for a fixed point. */
-export function anchorNode(anchor: PopoverAnchor | { x: number; y: number }): Enclosing | null {
+export function anchorNode(anchor: PopoverSpot | { x: number; y: number }): Enclosing | null {
+  if (anchor === 'centre') return null;
   if (anchor instanceof HTMLElement) return anchor;
   return 'within' in anchor ? anchor.within : null;
 }

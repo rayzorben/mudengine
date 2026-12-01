@@ -2,7 +2,6 @@ import { describe, expect, it, vi } from 'vitest';
 
 import { t } from '../i18n';
 import { paletteFind, realmRows, roomRows, type PaletteFindDeps } from '../paletteFind';
-import type { PopoverAnchor } from '../popover';
 import { tuning } from '../tuning';
 import type { FoundRoom } from '@shared/destinations';
 import type { SessionId } from '@shared/ipc';
@@ -49,7 +48,7 @@ function deps(
   } = {}
 ) {
   const openRouteOn = vi.fn<PaletteFindDeps['openRouteOn']>();
-  const inspect = vi.fn<PaletteFindDeps['inspect']>();
+  const lookUp = vi.fn<PaletteFindDeps['lookUp']>();
   const findMob = vi.fn<PaletteFindDeps['findMob']>();
   const acquire = vi.fn<PaletteFindDeps['acquire']>();
   const walkRoute = vi.fn(async () => answers.walk ?? { started: true as const });
@@ -67,11 +66,11 @@ function deps(
     },
     session: HERO,
     openRouteOn,
-    inspect,
+    lookUp,
     findMob,
     acquire
   };
-  return { handed, openRouteOn, inspect, walkRoute, findMob, acquire };
+  return { handed, openRouteOn, lookUp, walkRoute, findMob, acquire };
 }
 
 describe('the palette query, as found blocks', () => {
@@ -191,17 +190,11 @@ describe('what the realm knows by the query', () => {
     expect(findMob).toHaveBeenCalledWith('gravedigger');
   });
 
-  it('opens the quick view where the palette stood', async () => {
-    const { handed, inspect } = deps({ lookup: { ...NOTHING, items: [{ id: 7, name: 'torch' }] } });
+  it('opens the quick view on the name chosen', async () => {
+    const { handed, lookUp } = deps({ lookup: { ...NOTHING, items: [{ id: 7, name: 'torch' }] } });
     const [row] = await realmRows('torch', handed);
-    // A stand-in for the palette's body: the suite runs with no DOM, and the
-    // row only hands the anchor on.
-    const from: PopoverAnchor = {
-      box: { top: 1, right: 2, bottom: 3, left: 4 },
-      within: {} as HTMLElement
-    };
-    row?.run(from);
-    expect(inspect).toHaveBeenCalledWith('torch', from);
+    row?.run();
+    expect(lookUp).toHaveBeenCalledWith('torch');
   });
 });
 

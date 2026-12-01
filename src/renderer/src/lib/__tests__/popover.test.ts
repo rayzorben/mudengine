@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest';
 
 import {
+  boxAround,
   clampPanel,
+  placeAt,
   placePopover,
   popoverWidth,
   scrollMovesAnchor,
@@ -216,5 +218,38 @@ describe('a panel kept inside the window', () => {
   it('pins one larger than the window to the corner its controls are in', () => {
     const huge = { width: 2000, height: 2000 };
     expect(clampPanel({ top: 300, left: 300 }, huge, viewport)).toEqual({ top: 8, left: 8 });
+  });
+});
+
+/*
+ * A lookup chosen in the palette has no name on screen to open beside. The
+ * first is centred; each one after is placed against the box round those up.
+ */
+describe('where a palette lookup lands', () => {
+  const wide = { width: 1920, height: 1000 };
+  const lookup = { width: 560, height: 400 };
+
+  it('puts the first in the middle of the window', () => {
+    expect(placeAt('centre', lookup, wide)).toEqual({ top: 300, left: 680, side: 'over' });
+  });
+
+  it('keeps a centred panel taller than the window at its top', () => {
+    expect(placeAt('centre', { width: 560, height: 2000 }, wide).top).toBe(8);
+  });
+
+  it('puts the second right of the first, and the third left of both', () => {
+    const first = placeAt('centre', lookup, wide);
+    const one = { ...first, right: first.left + lookup.width, bottom: first.top + lookup.height };
+    const second = placePopover(one, lookup, wide);
+    expect(second).toEqual({ top: 300, left: 1248, side: 'right' });
+
+    const two = { ...second, right: second.left + lookup.width, bottom: 700 };
+    const row = boxAround([one, two]);
+    expect(row).toEqual({ top: 300, left: 680, right: 1808, bottom: 700 });
+    expect(placePopover(row ?? one, lookup, wide)).toEqual({ top: 300, left: 112, side: 'left' });
+  });
+
+  it('has no box round nothing', () => {
+    expect(boxAround([])).toBeNull();
   });
 });

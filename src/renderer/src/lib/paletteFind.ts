@@ -5,8 +5,7 @@
  * what the realm knows by it (*In the realm*),
  * as headed `Found` blocks of `transient` rows, addressed at the shown
  * character. Functions of the bridge they are handed, so a test drives them
- * without rendering; a row reads the clock for its hint, and the window only when
- * a hotkey runs it with no box to open beside.
+ * without rendering; a row reads the clock for its hint.
  *
  * Out of `App` (todo 733). See `mudengine-ui` › `parts/input.md`, *A typed
  * query reaches the realm's population; the shelf never does*.
@@ -15,7 +14,6 @@ import type { Command, Found } from '../components/CommandPalette';
 import type { IconName } from '../components/Icon';
 import type { AcquireItem } from './acquire';
 import { t } from './i18n';
-import type { PopoverAnchor } from './popover';
 import { entryNumber, entryWord, flattenLookup } from './reference';
 import { tuning } from './tuning';
 import { nearestRows } from './nearestRows';
@@ -34,8 +32,8 @@ export interface PaletteFindDeps {
   session: SessionId;
   /** The route panel, on a room. */
   openRouteOn(room: WorldRoom, search: null): void;
-  /** The quick view a clicked name opens, beside where the palette stood. */
-  inspect(name: string, anchor: PopoverAnchor): void;
+  /** Opens the quick view on a name chosen here: the first in the middle of the window, each later one beside those up. */
+  lookUp(name: string): void;
   /** The Find a monster dialog, opened on the monster named. */
   findMob(name: string): void;
   acquire: AcquireItem;
@@ -104,11 +102,12 @@ function withoutVerb(query: string): string {
  * rule is about the *shelf*: a row per monster while browsing is a wall. A
  * typed query is a different question, and these rows exist only for as
  * long as it does (`transient`), under their own heading below the rooms.
- * Choosing one puts the panel where the palette stood, because the name it
- * answers for was never drawn anywhere else on screen.
+ * Choosing one puts the panel in the middle of the window, because the name
+ * it answers for was never drawn anywhere on screen, and the next one beside
+ * it (`usePaletteLookups`).
  */
 export async function realmRows(query: string, deps: PaletteFindDeps): Promise<Command[]> {
-  const { api, session, inspect } = deps;
+  const { api, session, lookUp } = deps;
   const entries = flattenLookup(await api.lookup(session, withoutVerb(query)));
   return entries.slice(0, tuning().paletteFoundRows).flatMap((entry, index) => {
     const kindWord = entryWord(entry);
@@ -132,21 +131,7 @@ export async function realmRows(query: string, deps: PaletteFindDeps): Promise<C
         number === null
           ? kindWord
           : t('palette.navigate.lookupNumberHint', { kindWord, number: String(number) }),
-      run: (from?: PopoverAnchor) => {
-        // A hotkey has no box to hand over; the palette always does.
-        inspect(
-          entry.name,
-          from ?? {
-            box: {
-              top: 0,
-              right: window.innerWidth / 2,
-              bottom: 0,
-              left: window.innerWidth / 2
-            },
-            within: document.body
-          }
-        );
-      }
+      run: () => lookUp(entry.name)
     };
     const lairs = entry.kind === 'mob' ? (entry.places?.lairRooms ?? 0) : 0;
     /*

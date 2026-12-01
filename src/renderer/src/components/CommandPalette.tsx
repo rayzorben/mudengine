@@ -5,7 +5,6 @@ import ClearField from './ClearField';
 import { keepFocus } from '../lib/focus';
 import { t } from '../lib/i18n';
 import { chord } from '../lib/platform';
-import { measuredAnchor, type PopoverAnchor } from '../lib/popover';
 import { useListNavigation } from '../hooks/useListNavigation';
 import { tuning } from '../lib/tuning';
 import { errorMessage } from '@shared/values';
@@ -85,13 +84,7 @@ export interface Command {
    * automatic return would immediately undo the command's own focus move.
    */
   movesFocus?: boolean;
-  /**
-   * @param from Where the row was chosen, for a command that opens a panel
-   *   beside it. The palette hands over the box it stood in — the dialog is
-   *   gone by the time the panel is placed — and a hotkey or a menu hands
-   *   over nothing.
-   */
-  run(from?: PopoverAnchor): void;
+  run(): void;
 }
 
 /**
@@ -187,7 +180,6 @@ export default function CommandPalette({
   /** Why the world database could not be searched for this query, or null. */
   const [findFailed, setFindFailed] = useState<string | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
-  const dialogRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     if (!open) return;
@@ -339,16 +331,9 @@ export default function CommandPalette({
     });
   };
 
-  /*
-   * Where the palette stood, measured before it goes: a command that opens a
-   * panel places it beside this box, and the dialog itself is unmounted by
-   * the time that panel is laid out.
-   */
   const choose = (command: Command): void => {
-    const dialog = dialogRef.current;
-    const from: PopoverAnchor | undefined = dialog === null ? undefined : measuredAnchor(dialog);
     onClose(command.movesFocus ?? false);
-    command.run(from);
+    command.run();
   };
 
   // Shared with every other filtered list, so they cannot drift apart again.
@@ -380,7 +365,6 @@ export default function CommandPalette({
         aria-modal="true"
         className="surface palette"
         onMouseDown={(event) => event.stopPropagation()}
-        ref={dialogRef}
         role="dialog"
       >
         <ClearField label={t('palette.filterLabel')} onClear={() => setQuery('')} query={query}>

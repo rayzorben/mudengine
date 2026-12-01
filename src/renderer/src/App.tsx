@@ -493,9 +493,9 @@ export default function App() {
   /** The route panel's room marks: the shown character's, as each map card builds its own. */
   const roomMarks = useRoomMarks(view.finds, view.character.corpses);
 
-  /** The panels that hang off a name, one at a time. */
+  /** The panels that hang off a name, and the lookups chosen in the palette. */
   const slideOuts = useSlideOuts(session, chooseOnMap, api);
-  const { asked, flyout, inspect, selectPlayer, peekRoom, peekPlanned, endPeek } = slideOuts;
+  const { flyout, inspect, selectPlayer, peekRoom, peekPlanned, endPeek } = slideOuts;
 
   const { browsing, close: closeBrowser, reveal } = useHomeBrowser(returnFocus);
 
@@ -733,7 +733,7 @@ export default function App() {
     api,
     session,
     openRouteOn,
-    inspect,
+    lookUp: slideOuts.row.lookUp,
     findMob: trips.opens.findMob,
     acquire: acquireItem
   });
@@ -888,7 +888,7 @@ export default function App() {
   const toolbarPins = useToolbarPins(internalConfig.toolbar.pinned, toolbarIds);
 
   const covered =
-    asked !== null ||
+    slideOuts.reading ||
     flyout !== null ||
     slideOuts.hunt !== null ||
     browsing !== null ||

@@ -15,6 +15,7 @@ import { useCallback } from 'react';
 import GangFlyout from './GangFlyout';
 import HuntSheetPanel from './HuntSheetPanel';
 import HuntSpotPanel from './HuntSpotPanel';
+import PaletteLookup from './PaletteLookup';
 import PlayerFlyout from './PlayerFlyout';
 import ReferencePopover, { type ReferencePopoverProps } from './ReferencePopover';
 import RoomQuickView, { type RoomQuickViewProps } from './RoomQuickView';
@@ -106,6 +107,23 @@ export default function SlideOuts({
 
   return (
     <>
+      {/* The lookups chosen in the palette, side by side. */}
+      {slot.row.lookups.map(({ id, asked: looked }) => (
+        <PaletteLookup
+          key={id}
+          id={id}
+          asked={looked}
+          row={slot.row}
+          level={character.progress.level}
+          lookup={lookup}
+          ask={character.phase === 'in-game' ? ask : null}
+          chooseOnMap={chooseOnMap}
+          realm={character.realm}
+          supplies={supplies}
+          onAcquire={acquire}
+        />
+      ))}
+
       {/*
         What the realm knows about a clicked name, beside the name. One at a
         time; the next click replaces it, Escape or a click elsewhere closes it.

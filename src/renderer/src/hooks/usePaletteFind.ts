@@ -10,12 +10,12 @@ export function usePaletteFind({
   api,
   session,
   openRouteOn,
-  inspect,
+  lookUp,
   findMob,
   acquire
 }: PaletteFindDeps) {
   return useCallback(
-    (query: string) => paletteFind(query, { api, session, openRouteOn, inspect, findMob, acquire }),
-    [api, session, openRouteOn, inspect, findMob, acquire]
+    (query: string) => paletteFind(query, { api, session, openRouteOn, lookUp, findMob, acquire }),
+    [api, session, openRouteOn, lookUp, findMob, acquire]
   );
 }

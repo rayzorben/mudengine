@@ -16,6 +16,7 @@ import type { RoomAct, RoomAsked } from '../components/RoomQuickView';
 import type { SlotAsked } from '../components/SlotQuickView';
 import type { HuntAsked, HuntPanelSlot } from '../lib/huntPanels';
 import { t } from '../lib/i18n';
+import { usePaletteLookups, type PaletteLookups } from './usePaletteLookups';
 import { outlastingAnchor, type PopoverAnchor } from '../lib/popover';
 import { tuning } from '../lib/tuning';
 import { walkTo as walkNow, type WalkToDeps } from '../lib/walkTo';
@@ -35,6 +36,10 @@ export interface PlannedHere {
 export interface SlideOutSlot {
   /** The name last clicked, and where, so the answer can open beside it. */
   asked: Asked | null;
+  /** The lookups chosen in the palette, which stand beside the slot. */
+  row: PaletteLookups;
+  /** Whether a panel that owns Escape is up: a clicked name's, or a lookup. */
+  reading: boolean;
   /**
    * The Player flyout: whose it is about, which character's listing it was
    * opened from, and where on screen.
@@ -183,6 +188,7 @@ export function useSlideOuts(
     [dismissPeek]
   );
   const dismissAsked = useCallback(() => setAsked(null), []);
+  const row = usePaletteLookups();
 
   /*
    * A name clicked on a listing: open the Player flyout on that person, beside
@@ -434,6 +440,8 @@ export function useSlideOuts(
 
   return {
     asked,
+    row,
+    reading: asked !== null || row.lookups.length > 0,
     flyout,
     gangFlyout,
     peek,

@@ -9,7 +9,7 @@ import { entryNumber, entryWord, flattenLookup, type ReferenceEntry } from '../l
 import EntityNumber from './EntityNumber';
 import PopoverHead, { PopoverSizer } from './PopoverHead';
 import type { RealmFamily } from '@shared/character';
-import { type PopoverAnchor } from '../lib/popover';
+import { LOOKUP_PANEL, type PopoverSpot } from '../lib/popover';
 import { usePopoverFrame } from '../hooks/usePopoverFrame';
 import { t } from '../lib/i18n';
 import type { ShopPlace, WorldLookup } from '@shared/world';
@@ -26,8 +26,15 @@ import { NO_REFERRED_NAMES, type ReferredNames } from '@shared/abilities';
  */
 export interface Asked {
   name: string;
-  anchor: PopoverAnchor;
+  anchor: PopoverSpot;
 }
+
+/**
+ * What stands with a lookup chosen in the palette: the other lookups, and a
+ * dialog's scrim (`.palette-scrim` is every dialog's), the palette where the
+ * next one is chosen among them.
+ */
+const LOOKUP_COMPANIONS = `.popover[${LOOKUP_PANEL}], .palette-scrim`;
 
 export interface ReferencePopoverProps {
   asked: Asked;
@@ -65,6 +72,11 @@ export interface ReferencePopoverProps {
   /** Asks the monster about a word, by the name that was clicked. See `ReferenceDetailProps`. */
   onAsk?: ((word: string) => void) | null;
   onDismiss(): void;
+  /**
+   * Set on a lookup chosen in the palette, which stands in a row with the
+   * others: a press in another of them or in a dialog leaves it up.
+   */
+  inRow?: boolean;
 }
 
 /**
@@ -93,7 +105,8 @@ export default function ReferencePopover({
   onDismiss,
   supplies = null,
   onAcquire = null,
-  onAsk = null
+  onAsk = null,
+  inRow = false
 }: ReferencePopoverProps) {
   const [entry, setEntry] = useState<ReferenceEntry | null | 'pending'>('pending');
   /*
@@ -132,7 +145,8 @@ export default function ReferencePopover({
     anchor: asked.anchor,
     measure: [entry, resized],
     onDismiss,
-    whenAnchorGone: 'hold'
+    whenAnchorGone: 'hold',
+    ...(inRow ? { companions: LOOKUP_COMPANIONS } : {})
   });
 
   /*
@@ -174,6 +188,7 @@ export default function ReferencePopover({
       role="dialog"
       aria-label={t('cards.reference.popover.ariaLabel', { name: asked.name })}
       {...frame.props}
+      {...(inRow ? { [LOOKUP_PANEL]: '' } : {})}
     >
       {/*
         The name is the heading, so `ReferenceDetail` does not draw its own —
