@@ -10,9 +10,9 @@ import { useCallback, useMemo, useRef } from 'react';
 import type { IpcApi } from '@shared/ipc';
 
 import {
-  arrangementOf,
   layoutFileText,
   layoutName,
+  savedOf,
   writtenLayoutFile,
   type LayoutFileOutcome,
   type LayoutFilesApi,
@@ -59,7 +59,7 @@ export function useLayoutFiles(
   const saveShown = useCallback(
     (typed: string) => {
       const name = layoutName(typed) ?? t('cards.layouts.fileName');
-      return save({ name, layout: arrangementOf(cards) });
+      return save({ name, layout: savedOf(cards) });
     },
     [save, cards]
   );

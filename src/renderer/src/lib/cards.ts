@@ -12,6 +12,7 @@ import type { MapLegendLayout } from '@shared/map';
 import type { Appearance, ThemeId } from '@shared/themes';
 import type { TalkLayout, TalkStamp } from '@shared/talk';
 import { DEFAULT_STATS_HOURS, type StatsGraph } from '@shared/tally';
+import { sameJson } from '@shared/values';
 import type { CardSizeBounds } from './cardSize';
 import type { GridBox, GridSize, GridSpot, RailWidth } from './railGrid';
 import type { WorkspaceBox } from './workspaceBox';
@@ -493,12 +494,41 @@ export interface CardLayout {
 /** What a layout keeps of the rail's arrangement: its order, and where and how big each card is. */
 export type RailArrangement = Pick<CardLayout, 'rail' | 'spots' | 'sizes' | 'columns'>;
 
-/**
- * Where every card is, without what is set on each: what a named card layout
- * keeps (`lib/cardLayouts.ts`), so putting one back leaves a card's theme,
- * filters and auto-hide as the character had them, as `reset` does.
- */
+/** Where every card is, without what is set on each. */
 export type CardArrangement = Omit<CardLayout, 'settings'>;
+
+/**
+ * What a named card layout keeps (`lib/cardLayouts.ts`): where every card is
+ * and what is set on each (its theme, font, auto-hide and the rest), so a
+ * layout put on another character brings the cards' look with it (user,
+ * 2026-11-30). A layout that says nothing of settings moves the cards and
+ * changes none.
+ */
+export type SavedLayout = CardArrangement & Partial<Pick<CardLayout, 'settings'>>;
+
+/**
+ * What putting `after` on in place of `before` changes on each card, a field
+ * no longer set as `undefined`: one `setSettings` change per card, for the
+ * activity log.
+ */
+export function settingsChanges(
+  before: CardLayout['settings'],
+  after: CardLayout['settings']
+): Array<[CardId, Partial<CardSettings>]> {
+  const ids = new Set([...Object.keys(before), ...Object.keys(after)] as CardId[]);
+  const changes: Array<[CardId, Partial<CardSettings>]> = [];
+  for (const id of ids) {
+    const was: CardSettings = before[id] ?? NO_CARD_SETTINGS;
+    const is: CardSettings = after[id] ?? NO_CARD_SETTINGS;
+    const fields = new Set([...Object.keys(was), ...Object.keys(is)] as Array<keyof CardSettings>);
+    const change: Partial<Record<keyof CardSettings, unknown>> = {};
+    for (const field of fields) {
+      if (!sameJson(was[field], is[field])) change[field] = is[field];
+    }
+    if (Object.keys(change).length > 0) changes.push([id, change as Partial<CardSettings>]);
+  }
+  return changes;
+}
 
 /** Where a card stands when it is not floating and not put away. */
 export type Lane = 'rail' | 'above' | 'below';
@@ -530,8 +560,11 @@ export interface CardLayoutApi extends CardLayout {
   placeAll(boxes: ReadonlyMap<CardId, GridBox>, rail: RailWidth): void;
   /** Put back an arrangement of the rail kept before: auto layout's undo. */
   restoreRail(kept: RailArrangement): void;
-  /** Put every card where a saved card layout has it; what is set on each card stays. */
-  apply(arrangement: CardArrangement): void;
+  /**
+   * Put every card where a saved card layout has it, set as the layout has
+   * it; a layout that keeps no settings leaves what is set on each card.
+   */
+  apply(saved: SavedLayout): void;
   /** Which lane holds this card, if a lane does. */
   laneOf(id: CardId): Lane | undefined;
   /**

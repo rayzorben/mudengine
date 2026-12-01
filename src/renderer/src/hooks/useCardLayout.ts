@@ -15,6 +15,7 @@ import {
   LEAST_CARD,
   MIN_FLOAT,
   NO_CARD_SETTINGS,
+  settingsChanges,
   type CardId,
   type CardLayout,
   type CardLayoutApi,
@@ -835,7 +836,14 @@ export function useCardLayout(session: SessionId): CardLayoutApi {
         if (next !== layout) store(next);
       },
       restoreRail: (kept) => store(restoredRail(layout, kept)),
-      apply: (arrangement) => store(normalizeLayout({ ...arrangement, settings: layout.settings })),
+      apply: (saved) => {
+        const next = normalizeLayout({ ...saved, settings: saved.settings ?? layout.settings });
+        // Recorded before it is stored, card by card, as `setSettings` records one.
+        for (const [id, change] of settingsChanges(layout.settings, next.settings)) {
+          window.mudengine.cardSettings(session, id, describeCardChange(change));
+        }
+        store(next);
+      },
       laneOf: (id) =>
         layout.rail.includes(id)
           ? 'rail'

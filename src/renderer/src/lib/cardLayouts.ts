@@ -1,19 +1,20 @@
 /**
- * Named card layouts: where every card is, saved under a name to put back
- * with one click from the rail head's Layouts menu, and written to a file and
- * read back from one. Pure; `hooks/useNamedLayouts.ts` keeps the list and
- * reads a stored or loaded layout through `layoutOf`. See `mudengine-ui` ›
- * `parts/cards.md`, *Named card layouts*.
+ * Named card layouts: where every card is and what is set on each, saved
+ * under a name to put back with one click from the rail head's Layouts menu,
+ * and written to a file and read back from one. Pure;
+ * `hooks/useNamedLayouts.ts` keeps the list and reads a stored or loaded
+ * layout through `layoutOf`. See `mudengine-ui` › `parts/cards.md`, *Named
+ * card layouts*.
  */
 import { layoutFileValue, LAYOUT_FILE_KIND } from '@shared/cardLayoutFile';
 import { isRecord } from '@shared/values';
 
-import type { AutoLayoutApi, CardArrangement, CardLayout } from './cards';
+import type { AutoLayoutApi, CardArrangement, CardLayout, SavedLayout } from './cards';
 
 /** One saved layout. The name is what the player typed, trimmed; it is the layout's identity. */
 export interface NamedLayout {
   name: string;
-  layout: CardArrangement;
+  layout: SavedLayout;
 }
 
 /** The longest name kept; a longer one is cut there. */
@@ -26,9 +27,14 @@ export function layoutName(typed: string): string | null {
 }
 
 /** Where every card is in `layout`, without what is set on each. */
-export function arrangementOf(layout: CardLayout | CardArrangement): CardArrangement {
+export function arrangementOf(layout: SavedLayout): CardArrangement {
   const { rail, above, below, floats, away, sizes, spots, columns, rolled } = layout;
   return { rail, above, below, floats, away, sizes, spots, columns, rolled };
+}
+
+/** What a named layout keeps of `layout`: where every card is and what is set on each. */
+export function savedOf(layout: CardLayout): CardLayout {
+  return { ...arrangementOf(layout), settings: layout.settings };
 }
 
 /** A value as JSON with every object's keys sorted, so two equal layouts compare equal whatever order they were written in. */
@@ -41,18 +47,29 @@ function canonical(value: unknown): unknown {
   return Object.fromEntries(entries.map(([key, field]) => [key, canonical(field)]));
 }
 
-/** A key that is the same for two arrangements exactly when every card is in the same place. */
-export function arrangementKey(layout: CardLayout | CardArrangement): string {
-  return JSON.stringify(canonical(arrangementOf(layout)));
+/**
+ * A key that is the same for two layouts exactly when every card is in the
+ * same place and, where the layout keeps settings, set the same.
+ */
+export function layoutKey(layout: SavedLayout): string {
+  const kept = arrangementOf(layout);
+  return JSON.stringify(
+    canonical(layout.settings === undefined ? kept : { ...kept, settings: layout.settings })
+  );
 }
 
-/** The saved layout the cards stand in now, if one matches; the first by list order. */
-export function shownLayout(
-  layouts: readonly NamedLayout[],
-  current: CardLayout | CardArrangement
-): string | null {
-  const key = arrangementKey(current);
-  return layouts.find((entry) => arrangementKey(entry.layout) === key)?.name ?? null;
+/**
+ * The saved layout the cards stand in now, if one matches; the first by list
+ * order. A layout that keeps no settings matches on where the cards are.
+ */
+export function shownLayout(layouts: readonly NamedLayout[], current: CardLayout): string | null {
+  const whole = layoutKey(current);
+  const placed = layoutKey(arrangementOf(current));
+  return (
+    layouts.find(
+      (entry) => layoutKey(entry.layout) === (entry.layout.settings === undefined ? placed : whole)
+    )?.name ?? null
+  );
 }
 
 /** The list with `entry` saved: in the place of one with its name, else at the end. */
@@ -99,11 +116,11 @@ export interface NamedLayoutsApi {
   layouts: readonly NamedLayout[];
   /** The saved layout the shown character's cards stand in now; null when none matches. */
   shown: string | null;
-  /** Save where the cards are now under `name`; the same name replaces it. */
+  /** Save where the cards are now and what is set on each under `name`; the same name replaces it. */
   save(name: string): void;
-  /** Put the cards where the layout called `name` has them. */
+  /** Put the cards where the layout called `name` has them, set as it has them. */
   apply(name: string): void;
-  /** Keep `entry` in the list and put the cards where it has them: a layout loaded from a file. */
+  /** Keep `entry` in the list and put it on: a layout loaded from a file. */
   adopt(entry: NamedLayout): void;
   remove(name: string): void;
 }
@@ -118,7 +135,7 @@ export type LayoutFileOutcome =
 export interface LayoutFilesApi {
   /** Write a saved layout to a file the player picks. */
   save(entry: NamedLayout): Promise<LayoutFileOutcome | null>;
-  /** Write where the cards are now, under `name`. */
+  /** Write where the cards are now and what is set on each, under `name`. */
   saveShown(name: string): Promise<LayoutFileOutcome | null>;
   /** Read a file the player picks, keep it and put the cards where it has them. */
   load(): Promise<LayoutFileOutcome | null>;

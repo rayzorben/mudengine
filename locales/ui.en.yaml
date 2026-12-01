@@ -3469,18 +3469,18 @@ cards:
     tooltip: Card layouts you have saved, to put back with one click
     menuLabel: Card layouts
     none: No layouts saved yet.
-    applyTooltip: Put the cards where {layoutName} has them
-    shownTooltip: The cards are where {layoutName} has them
+    applyTooltip: Put the cards where {layoutName} has them, with its card settings
+    shownTooltip: The cards are where {layoutName} has them, with its card settings
     fileTooltip: Save {layoutName} to a file
     removeTooltip: Delete {layoutName}
     nameLabel: Name for this layout
     namePlaceholder: Name this layout
     save: Save
-    saveTooltip: Save where the cards are now under this name; the same name replaces it
+    saveTooltip: Save where the cards are now and each card's settings under this name; the same name replaces it
     saveFile: Save to a file
-    saveFileTooltip: Save where the cards are now to a file
+    saveFileTooltip: Save where the cards are now and each card's settings to a file
     loadFile: Load from a file
-    loadFileTooltip: Load a card layout file, add it here and put the cards where it has them
+    loadFileTooltip: Load a card layout file, add it here and put the cards where it has them, with its card settings
     savedFile: 'Saved to {file}.'
     loaded: Loaded {layoutName}.
     fileName: card

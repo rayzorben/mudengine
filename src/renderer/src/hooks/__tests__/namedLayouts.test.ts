@@ -3,20 +3,26 @@ import { describe, expect, it } from 'vitest';
 import { LAYOUT_FILE_KIND } from '@shared/cardLayoutFile';
 
 import {
-  arrangementKey,
   arrangementOf,
   LAYOUT_NAME_MAX,
   layoutFileText,
+  layoutKey,
   layoutName,
+  savedOf,
   shownLayout,
   withLayout,
   withoutLayout,
   writtenLayoutFile,
   type NamedLayout
 } from '../../lib/cardLayouts';
-import { CARDS, type CardArrangement } from '../../lib/cards';
+import { CARDS, settingsChanges, type CardArrangement, type CardLayout } from '../../lib/cards';
 import { normalizeLayout } from '../useCardLayout';
 import { namedLayoutOf } from '../useNamedLayouts';
+
+/** A theme and a font on the map, as the gear sets them. */
+const SET: CardLayout['settings'] = {
+  map: { theme: { dark: 'dark' }, fontFamily: ['Menlo'], fontSize: 14 }
+};
 
 /** The shipped layout with the map taken off the rail into a float and Vitals sized. */
 function arranged(): CardArrangement {
@@ -57,21 +63,48 @@ describe('which saved layout the cards stand in', () => {
   it('is the one with every card in the same place, whatever order its keys were written in', () => {
     const layout = arranged();
     const reordered = reversed(layout) as CardArrangement;
-    expect(arrangementKey(reordered)).toBe(arrangementKey(layout));
-    expect(shownLayout([{ name: 'Hunting', layout }], layout)).toBe('Hunting');
+    expect(layoutKey(reordered)).toBe(layoutKey(layout));
+    expect(shownLayout([{ name: 'Hunting', layout }], normalizeLayout(layout))).toBe('Hunting');
   });
 
   it('is none once a card has moved', () => {
     const layout = arranged();
-    const moved = { ...layout, sizes: { vitals: { w: 20, h: 10 } } };
+    const moved = normalizeLayout({ ...layout, sizes: { vitals: { w: 20, h: 10 } } });
     expect(shownLayout([{ name: 'Hunting', layout }], moved)).toBeNull();
   });
 
-  it('is still the one put on, with what is set on each card kept', () => {
+  it('is the one set the same on every card, and none once a card is set otherwise', () => {
+    const layout = savedOf(normalizeLayout({ ...arranged(), settings: SET }));
+    expect(shownLayout([{ name: 'Hunting', layout }], normalizeLayout(layout))).toBe('Hunting');
+    const larger = normalizeLayout({ ...layout, settings: { map: { ...SET.map, fontSize: 16 } } });
+    expect(shownLayout([{ name: 'Hunting', layout }], larger)).toBeNull();
+    expect(shownLayout([{ name: 'Hunting', layout }], normalizeLayout(arranged()))).toBeNull();
+  });
+
+  it('is one that keeps no settings wherever the cards are where it has them', () => {
     const layout = arranged();
-    const put = normalizeLayout({ ...layout, settings: { map: { autoHide: true } } });
-    expect(put.settings).toEqual({ map: { autoHide: true } });
+    const put = normalizeLayout({ ...layout, settings: SET });
+    expect(put.settings).toEqual(SET);
     expect(shownLayout([{ name: 'Hunting', layout }], put)).toBe('Hunting');
+  });
+});
+
+describe('what putting a layout on changes on each card', () => {
+  it('is each field that differs, and a field no longer set as undefined', () => {
+    expect(
+      settingsChanges(
+        { map: { fontSize: 14, autoHide: true }, vitals: { fontSize: 12 } },
+        { map: { fontSize: 16, autoHide: true }, conversation: { talkStamps: false } }
+      )
+    ).toEqual([
+      ['map', { fontSize: 16 }],
+      ['vitals', { fontSize: undefined }],
+      ['conversation', { talkStamps: false }]
+    ]);
+  });
+
+  it('is nothing between two layouts set the same', () => {
+    expect(settingsChanges(SET, normalizeLayout({ settings: SET }).settings)).toEqual([]);
   });
 });
 
@@ -96,6 +129,28 @@ describe('a card layout file', () => {
     const written = writtenLayoutFile(layoutFileText(entry));
     expect(written).not.toBeNull();
     expect(namedLayoutOf(written)).toEqual(entry);
+  });
+
+  it('reads back with what is set on each card', () => {
+    const entry: NamedLayout = {
+      name: 'Hunting',
+      layout: savedOf(normalizeLayout({ ...arranged(), settings: SET }))
+    };
+    const read = namedLayoutOf(writtenLayoutFile(layoutFileText(entry)));
+    expect(read).toEqual(entry);
+    expect(read?.layout.settings).toEqual(SET);
+  });
+
+  it('keeps no settings when it was written with none, and drops a setting that does not read', () => {
+    const file = (layout: object): string =>
+      JSON.stringify({ kind: LAYOUT_FILE_KIND, name: 'Old', layout });
+    expect(namedLayoutOf(writtenLayoutFile(file({ rail: ['map'] })))?.layout.settings).toBe(
+      undefined
+    );
+    const read = namedLayoutOf(
+      writtenLayoutFile(file({ settings: { map: { fontSize: 'big', autoHide: true }, nope: {} } }))
+    );
+    expect(read?.layout.settings).toEqual({ map: { autoHide: true } });
   });
 
   it('is refused when it is not JSON, not a layout, or has no name', () => {

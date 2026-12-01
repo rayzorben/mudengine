@@ -7,9 +7,12 @@
  */
 import { useCallback, useEffect, useMemo, useState } from 'react';
 
+import { isRecord } from '@shared/values';
+
 import {
   arrangementOf,
   layoutName,
+  savedOf,
   shownLayout,
   withLayout,
   withoutLayout,
@@ -17,18 +20,24 @@ import {
   type NamedLayout,
   type NamedLayoutsApi
 } from '../lib/cardLayouts';
-import type { CardArrangement, CardLayoutApi } from '../lib/cards';
+import type { CardLayout, CardLayoutApi } from '../lib/cards';
 import { readStored, writeStored } from '../lib/storage';
 import { layoutOf } from './useCardLayout';
 
 const KEY = 'mudengine.layouts';
 
-/** A written layout read as the client reads a kept one, through `layoutOf`. */
+/**
+ * A written layout read as the client reads a kept one, through `layoutOf`.
+ * One written with no `settings` keeps none, so putting it on changes none.
+ */
 export function namedLayoutOf(value: unknown): NamedLayout | null {
   const written = writtenLayout(value);
-  return written === null
-    ? null
-    : { name: written.name, layout: arrangementOf(layoutOf(written.layout)) };
+  if (written === null) return null;
+  const read = layoutOf(written.layout);
+  return {
+    name: written.name,
+    layout: isRecord(written.layout['settings']) ? savedOf(read) : arrangementOf(read)
+  };
 }
 
 /** The stored list; an entry that does not read is dropped, and a name kept twice keeps its last. */
@@ -47,8 +56,8 @@ function readLayouts(): NamedLayout[] {
   );
 }
 
-/** The layout api whole: `arrangementOf` reads every field a layout keeps. */
-export type NamedLayoutCards = Pick<CardLayoutApi, keyof CardArrangement | 'apply'>;
+/** The layout api whole: `savedOf` reads every field a layout keeps. */
+export type NamedLayoutCards = Pick<CardLayoutApi, keyof CardLayout | 'apply'>;
 
 export function useNamedLayouts(cards: NamedLayoutCards): NamedLayoutsApi {
   const [layouts, setLayouts] = useState<readonly NamedLayout[]>(readLayouts);
@@ -72,15 +81,15 @@ export function useNamedLayouts(cards: NamedLayoutCards): NamedLayoutsApi {
   }, []);
 
   const { apply } = cards;
-  const arrangement = useMemo(() => arrangementOf(cards), [cards]);
-  const shown = useMemo(() => shownLayout(layouts, arrangement), [layouts, arrangement]);
+  const current = useMemo(() => savedOf(cards), [cards]);
+  const shown = useMemo(() => shownLayout(layouts, current), [layouts, current]);
 
   const save = useCallback(
     (typed: string) => {
       const name = layoutName(typed);
-      if (name !== null) keep((list) => withLayout(list, { name, layout: arrangement }));
+      if (name !== null) keep((list) => withLayout(list, { name, layout: current }));
     },
-    [keep, arrangement]
+    [keep, current]
   );
   const applyNamed = useCallback(
     (name: string) => {
