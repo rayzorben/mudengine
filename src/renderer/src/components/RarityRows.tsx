@@ -100,13 +100,11 @@ function SourceLine({ source }: { source: RaritySource }) {
 }
 
 /**
- * How rare the item is and where the realm makes it, quickest first (todo 13):
- * the band, the time to one copy at the quickest source, and each source with
- * its own figure, so the reader can check the band against what it rests on.
+ * How rare the item is (todo 13): the band and the time to one copy at the
+ * quickest source. On the item's Stats face; the sources it rests on are
+ * `RaritySources`, on the Get face.
  */
-export default function RarityRows({ rarity }: { rarity: ItemRarity }) {
-  const shown = rarity.sources.slice(0, tuning().raritySourcesShown);
-  const more = rarity.sources.length - shown.length;
+export function RarityBand({ rarity }: { rarity: ItemRarity }) {
   return (
     <>
       <dt title={t('cards.reference.item.rarity.hint')}>
@@ -123,6 +121,16 @@ export default function RarityRows({ rarity }: { rarity: ItemRarity }) {
           <span className="quiet">{t('cards.reference.item.rarity.limited')}</span>
         )}
       </dd>
+    </>
+  );
+}
+
+/** Where the realm makes the item, quickest first, each source with its own figure. */
+export function RaritySources({ rarity }: { rarity: ItemRarity }) {
+  const shown = rarity.sources.slice(0, tuning().raritySourcesShown);
+  const more = rarity.sources.length - shown.length;
+  return (
+    <>
       {shown.length > 0 && (
         <>
           <dt>{t('cards.reference.item.rarity.sourcesLabel')}</dt>

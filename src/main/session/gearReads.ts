@@ -9,6 +9,7 @@
 import type { AttackOption } from '../../shared/attackOptions';
 import type { CharacterState } from '../../shared/character';
 import { chargedInCopper } from '../../shared/coins';
+import { equipBlock, restrictionsOf, type EquipBlock } from '../../shared/gear';
 import { sheetGain } from '../../shared/gearWorth';
 import { placesOf } from '../../shared/items';
 import type { GearChoices, SlotBest, SlotUpgrade, Wearing } from '../../shared/upgrades';
@@ -37,6 +38,8 @@ export interface GearReads {
   wearing(items: readonly string[], as?: CharacterState): Wearing;
   /** A realm row beside what the character wears in its slot; null where it cannot wear it. */
   beside(item: WorldItem): WornBeside | null;
+  /** What stops the character using a realm row; null where nothing known does. */
+  blocked(item: WorldItem): EquipBlock | null;
   attacks(as?: CharacterState, against?: readonly string[]): AttackOption[];
   /**
    * The Gear card's reading: `bestInSlot` with what each item gives on the
@@ -105,6 +108,12 @@ export function gearReads(parts: GearReadParts): GearReads {
       const world = parts.world();
       const state = tracker.current;
       return world === undefined ? null : wornBeside(item, state, world, askerOf(state, world));
+    },
+    blocked: (item) => {
+      const world = parts.world();
+      const state = tracker.current;
+      if (world === undefined) return null;
+      return equipBlock(restrictionsOf(item), askerOf(state, world).wearer);
     },
     attacks: (as, against = []) => errands.words.options(as ?? tracker.current, against)
   };

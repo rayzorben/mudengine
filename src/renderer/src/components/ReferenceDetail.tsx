@@ -1,13 +1,17 @@
 import { SupplyControl, type SupplyList } from './SupplyControls';
 import type { AcquireItem } from '../lib/acquire';
-import { Fragment, useState } from 'react';
+import { Fragment, useEffect, useMemo, useState } from 'react';
 import EntityName, { type Inspect } from './EntityName';
 import { NameList } from './Sentence';
 import EntityNumber from './EntityNumber';
 import MobAsks from './MobAsks';
 import MobFactRow from './MobFactRow';
-import RarityRows from './RarityRows';
+import ItemFaceTabs from './ItemFaceTabs';
+import { RarityBand, RaritySources } from './RarityRows';
 import ReferenceFacts from './ReferenceFacts';
+import { effectPairs, itemFaces, waysToGet, type ItemFace } from '../lib/itemFaces';
+import { itemStrip } from '../lib/itemStrip';
+import { tuning } from '../lib/tuning';
 import { regenClockText, residentClockText } from '../lib/clockText';
 import { t } from '../lib/i18n';
 import { ago } from '../lib/players';
@@ -22,7 +26,7 @@ import {
   type ReferredNames
 } from '@shared/abilities';
 import type { RealmFamily } from '@shared/character';
-import { classesAllowed } from '@shared/gear';
+import { classesListed } from '@shared/gear';
 import type { Verdict } from '@shared/verdict';
 import { roomId } from '@shared/world';
 import { GivenBy, SoldBy } from './ReferenceSources';
@@ -828,8 +832,11 @@ function ItemDetail({
   onRoom,
   onResize,
   supplies,
-  onAcquire
+  onAcquire,
+  stripped
 }: {
+  /** Whether the strip of facts over the faces states anything. */
+  stripped: boolean;
   item: WorldItem;
   rarity: ItemRarity | null;
   seen: readonly ItemSeen[];
@@ -841,151 +848,135 @@ function ItemDetail({
   supplies: SupplyList | null;
   onAcquire: AcquireItem | null;
 }) {
-  const nothing =
-    item.weapon === undefined &&
-    item.armour === undefined &&
-    item.uses === undefined &&
-    item.slot === undefined &&
-    item.price === undefined &&
-    item.encumbrance === undefined &&
-    !item.shops?.length &&
-    !item.mobs?.length &&
-    !item.from?.length &&
-    item.placed === undefined &&
-    !item.classes?.length &&
-    !item.races?.length &&
-    !item.abilities?.length;
-  if (nothing && supplies === null && onAcquire === null && rarity === null && seen.length === 0) {
-    return <div className="empty">{t('cards.reference.item.noDetail')}</div>;
+  const faces = itemFaces(item, {
+    seen,
+    rarity,
+    acquirable: onAcquire !== null,
+    supplied: supplies !== null
+  });
+  const [picked, setPicked] = useState<ItemFace | null>(null);
+  const face = picked !== null && faces.includes(picked) ? picked : (faces[0] ?? null);
+  // The slide-out is placed against its measured size, and a face is a different size.
+  useEffect(() => {
+    onResize?.();
+  }, [face, onResize]);
+  if (face === null) {
+    return stripped ? null : <div className="empty">{t('cards.reference.item.noDetail')}</div>;
   }
 
   return (
-    <dl className="readout">
-      {/*
-        What this character keeps of it, first: the one thing on the panel
-        that is about *this character* rather than the realm, and the one
-        control on it. The shops that sell it are the choices, from the same
-        join `Sold by` below is drawn from.
-      */}
-      {onAcquire !== null && (
-        <>
-          <dt>{t('cards.reference.item.acquireLabel')}</dt>
-          <dd>
-            <button
-              className="lookup"
-              onClick={() => onAcquire({ id: item.id, name: item.name })}
-              title={t('cards.reference.item.acquireTitle')}
-              type="button"
-            >
-              {t('cards.reference.item.acquireButton')}
-            </button>
-          </dd>
-        </>
+    <>
+      {faces.length > 1 && (
+        <ItemFaceTabs face={face} faces={faces} onFace={setPicked} ways={waysToGet(item, seen)} />
       )}
-      {supplies !== null && (
-        <SupplyControl
-          name={item.name}
-          places={shopPlaces}
-          shops={item.shops ?? []}
-          supplies={supplies}
-        />
-      )}
-      {item.weapon && <WeaponRows weapon={item.weapon} />}
-      {item.armour && <ArmourRows armour={item.armour} />}
-      {/* What it does, ahead of what it costs: the effects are the reason to
-          carry it and the price is the reason not to. */}
-      <EffectRows names={names} pairs={item.abilities ?? []} realm={realm} table="item" />
-      {item.uses !== undefined && (
-        <>
-          <dt>{t('cards.reference.item.usesLabel')}</dt>
-          <dd>
-            {/*
-              `-1` is the realm saying *for ever*, and it arrives here from
-              format 25 on — before that it was dropped, so unlimited and
-              unstated were the same absence. Drawn as a word: a row reading
-              `-1 charges` is the number leaking through a label.
-            */}
-            {usesText(item.uses)}
-          </dd>
-        </>
-      )}
-      {item.slot !== undefined && (
-        <>
-          <dt>{t('cards.reference.item.wornLabel')}</dt>
-          <dd>{item.slot}</dd>
-        </>
-      )}
-      <AllowedRow
-        hint={t('cards.reference.item.allowedClassesHint')}
-        // The list `equipBlock` refuses on: `ClassRest` gates, and `ClassOk` adds to it.
-        ids={item.classes?.length ? [...new Set(classesAllowed(item))] : undefined}
-        label={t('cards.reference.item.allowedClassesLabel')}
-        onName={names.onName}
-        table={names.classNames}
-      />
-      <AllowedRow
-        hint={t('cards.reference.item.allowedRacesHint')}
-        ids={item.races}
-        label={t('cards.reference.item.allowedRacesLabel')}
-        onName={names.onName}
-        table={names.raceNames}
-      />
-      {item.price !== undefined && (
-        <>
-          <dt>{t('cards.room.shop.columnPrice')}</dt>
-          <dd>{t('cards.reference.item.priceNote', { price: item.price })}</dd>
-        </>
-      )}
-      {item.encumbrance !== undefined && (
-        <>
-          <dt>{t('cards.inventory.columns.weight')}</dt>
-          <dd>{item.encumbrance}</dd>
-        </>
-      )}
-      {item.shops && item.shops.length > 0 && (
-        <>
-          <dt>{t('cards.reference.item.soldByLabel')}</dt>
-          <SoldBy onRoom={onRoom} places={shopPlaces} shops={item.shops} />
-        </>
-      )}
-      {item.mobs && item.mobs.length > 0 && (
-        <>
-          <dt>{t('cards.reference.item.droppedByLabel')}</dt>
-          <RealmNames names={item.mobs} onName={names.onName} />
-        </>
-      )}
-      {item.from && item.from.length > 0 && (
-        <>
-          <dt>{t('cards.reference.item.givenByLabel')}</dt>
-          <GivenBy from={item.from} onName={names.onName} onRoom={onRoom} />
-        </>
-      )}
-      {item.placed !== undefined && (
-        <>
-          <dt title={t('cards.reference.item.placedHint')}>
-            {item.placed.fixed === true
-              ? t('cards.reference.item.placedFixedLabel')
-              : t('cards.reference.item.placedLabel')}
-          </dt>
-          <PlacesIn
-            choose={placedChoose}
-            more={item.placed.more}
-            onResize={onResize}
-            onRoom={onRoom}
-            spawns={item.placed.groups}
+      <dl className="readout" data-face={face}>
+        {face === 'stats' && (
+          <>
+            {item.weapon && <WeaponRows weapon={item.weapon} />}
+            {item.armour && <ArmourRows armour={item.armour} />}
+            <EffectRows names={names} pairs={effectPairs(item)} realm={realm} table="item" />
+            {item.uses !== undefined && (
+              <>
+                <dt>{t('cards.reference.item.usesLabel')}</dt>
+                {/* `-1` is the realm saying for ever, drawn as a word. */}
+                <dd>{usesText(item.uses)}</dd>
+              </>
+            )}
+            <AllowedRow
+              hint={t('cards.reference.item.allowedClassesHint')}
+              ids={classesListed(item)}
+              label={t('cards.reference.item.allowedClassesLabel')}
+              onName={names.onName}
+              table={names.classNames}
+            />
+            <AllowedRow
+              hint={t('cards.reference.item.allowedRacesHint')}
+              ids={item.races}
+              label={t('cards.reference.item.allowedRacesLabel')}
+              onName={names.onName}
+              table={names.raceNames}
+            />
+            {rarity !== null && <RarityBand rarity={rarity} />}
+          </>
+        )}
+        {face === 'get' && (
+          <>
+            {onAcquire !== null && (
+              <>
+                <dt>{t('cards.reference.item.acquireLabel')}</dt>
+                <dd>
+                  <button
+                    className="lookup"
+                    onClick={() => onAcquire({ id: item.id, name: item.name })}
+                    title={t('cards.reference.item.acquireTitle')}
+                    type="button"
+                  >
+                    {t('cards.reference.item.acquireButton')}
+                  </button>
+                </dd>
+              </>
+            )}
+            {item.shops && item.shops.length > 0 && (
+              <>
+                <dt>{t('cards.reference.item.soldByLabel')}</dt>
+                <SoldBy onRoom={onRoom} places={shopPlaces} shops={item.shops} />
+              </>
+            )}
+            {item.mobs && item.mobs.length > 0 && (
+              <>
+                <dt>{t('cards.reference.item.droppedByLabel')}</dt>
+                <RealmNames names={item.mobs} onName={names.onName} />
+              </>
+            )}
+            {item.from && item.from.length > 0 && (
+              <>
+                <dt>{t('cards.reference.item.givenByLabel')}</dt>
+                <GivenBy from={item.from} onName={names.onName} onRoom={onRoom} />
+              </>
+            )}
+            {item.placed !== undefined && (
+              <>
+                <dt title={t('cards.reference.item.placedHint')}>
+                  {item.placed.fixed === true
+                    ? t('cards.reference.item.placedFixedLabel')
+                    : t('cards.reference.item.placedLabel')}
+                </dt>
+                <PlacesIn
+                  choose={placedChoose}
+                  more={item.placed.more}
+                  onResize={onResize}
+                  onRoom={onRoom}
+                  spawns={item.placed.groups}
+                />
+              </>
+            )}
+            {seen.length > 0 && (
+              <>
+                <dt title={t('cards.reference.item.seen.hint')}>
+                  {t('cards.reference.item.seen.label')}
+                </dt>
+                <SeenIn onResize={onResize} onRoom={onRoom} seen={seen} />
+              </>
+            )}
+            {rarity !== null && <RaritySources rarity={rarity} />}
+            {item.price !== undefined && (
+              <>
+                <dt>{t('cards.room.shop.columnPrice')}</dt>
+                <dd>{t('cards.reference.item.priceNote', { price: item.price })}</dd>
+              </>
+            )}
+          </>
+        )}
+        {face === 'auto' && supplies !== null && (
+          <SupplyControl
+            name={item.name}
+            places={shopPlaces}
+            shops={item.shops ?? []}
+            supplies={supplies}
           />
-        </>
-      )}
-      {seen.length > 0 && (
-        <>
-          <dt title={t('cards.reference.item.seen.hint')}>
-            {t('cards.reference.item.seen.label')}
-          </dt>
-          <SeenIn onResize={onResize} onRoom={onRoom} seen={seen} />
-        </>
-      )}
-      {rarity !== null && <RarityRows rarity={rarity} />}
-    </dl>
+        )}
+      </dl>
+    </>
   );
 }
 
@@ -1368,6 +1359,18 @@ export default function ReferenceDetail({
   besideInline = true
 }: ReferenceDetailProps) {
   const names: EffectNames = { classNames, raceNames, referred, onName };
+  const strip = useMemo(
+    () => ({
+      family: realm,
+      classNames,
+      raceNames,
+      referred,
+      namesShown: tuning().restrictionNamesShown
+    }),
+    [realm, classNames, raceNames, referred]
+  );
+  const stripped =
+    entry.kind === 'item' && itemStrip(entry.item, entry.blocked, strip, t).length > 0;
   return (
     <div
       className="reference-detail"
@@ -1383,7 +1386,7 @@ export default function ReferenceDetail({
           <EntityNumber of={entryNumber(entry)} />
         </div>
       )}
-      <ReferenceFacts entry={entry} realm={realm} />
+      <ReferenceFacts entry={entry} names={strip} />
       {entry.kind === 'mob' && (
         <MobDetail
           fights={entry.fights}
@@ -1402,6 +1405,7 @@ export default function ReferenceDetail({
       {entry.kind === 'item' && (
         <ItemDetail
           item={entry.item}
+          key={entry.item.id}
           rarity={entry.rarity}
           seen={entry.seen}
           names={names}
@@ -1411,6 +1415,7 @@ export default function ReferenceDetail({
           shopPlaces={shopPlaces}
           supplies={supplies}
           onAcquire={onAcquire}
+          stripped={stripped}
         />
       )}
       {besideInline && entry.kind === 'item' && entry.beside !== null && (

@@ -83,6 +83,7 @@ import { asQuestMarks } from '../shared/quests';
 import { asMobRuleScope, asMobTreatment, rowPeaceFor, type RowPeace } from '../shared/mobRules';
 import type { ItemRarity } from '../shared/rarity';
 import type { WornBeside } from '../shared/wornBeside';
+import type { EquipBlock } from '../shared/gear';
 import {
   dropAllPlan,
   equip,
@@ -3318,9 +3319,13 @@ function registerIpc(): void {
     // And each one this character can wear, beside what it wears in the slot.
     const gear = host?.get(session)?.manager?.gearDesk.reads;
     const beside: Record<number, WornBeside> = {};
+    // And what stops it using each one it cannot.
+    const blocked: Record<number, EquipBlock> = {};
     for (const item of found.items) {
       const weighed = gear?.beside(item) ?? null;
       if (weighed !== null) beside[item.id] = weighed;
+      const block = gear?.blocked(item) ?? null;
+      if (block !== null) blocked[item.id] = block;
     }
     return {
       ...found,
@@ -3332,7 +3337,8 @@ function registerIpc(): void {
       ...(Object.keys(rowPeace).length > 0 ? { rowPeace } : {}),
       ...(Object.keys(rarity).length > 0 ? { rarity } : {}),
       ...(Object.keys(seen).length > 0 ? { seen } : {}),
-      ...(Object.keys(beside).length > 0 ? { beside } : {})
+      ...(Object.keys(beside).length > 0 ? { beside } : {}),
+      ...(Object.keys(blocked).length > 0 ? { blocked } : {})
     };
   });
 

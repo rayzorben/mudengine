@@ -2219,6 +2219,10 @@ tuning:
     # quickest first, then a count of the rest.
     raritySourcesShown: 6
 
+    # The classes or races an item is restricted to, on the strip over its
+    # faces: up to this many are named, more are a count.
+    restrictionNamesShown: 2
+
     # Lines of conversation kept however old they are, and the newest lines
     # the Talk card draws until the reader scrolls up.
     talkLimit: 500

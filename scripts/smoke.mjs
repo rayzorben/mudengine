@@ -7135,6 +7135,16 @@ const wheelOver = (fractionX, fractionY, deltaY) =>
     );
   };
 
+  /** Turns the item detail inside `scope` to one of its faces, and returns its text. */
+  const itemFace = async (scope, which) => {
+    await shown(`${scope} .item-faces [data-tab="${which}"]`);
+    await evaluate(`document.querySelector('${scope} .item-faces [data-tab="${which}"]').click()`);
+    await shown(`${scope} .readout[data-face="${which}"]`);
+    return await evaluate(
+      `document.querySelector('${scope} .reference-detail')?.innerText?.replace(/\\s+/g, ' ') ?? ''`
+    );
+  };
+
   /*
    * An item for a slot something is worn in, set beside what is worn there
    * (user, 2026-11-27): the padded vest the pack lists on the torso gets a card
@@ -7239,10 +7249,15 @@ const wheelOver = (fractionX, fractionY, deltaY) =>
    * shops in exactly one room each.
    */
   {
-    const torch = await detail('torch');
+    await detail('torch');
+    check(
+      await evaluate(`!!document.querySelector('.reference-card .item-strip .chip')`),
+      'an item leads with a strip of facts'
+    );
+    const torch = await itemFace('.reference-card', 'get');
     check(
       copyRx('cards.reference.item.soldByLabel').test(torch),
-      'an item names the shops that sell it',
+      'and its Get face names the shops that sell it',
       torch.slice(0, 200)
     );
 
@@ -7612,6 +7627,7 @@ const wheelOver = (fractionX, fractionY, deltaY) =>
         button?.click();
         return !!button;
       })()`);
+    await itemFace('.reference-popover', 'auto');
     check(
       (await evaluate(
         `document.querySelector('.reference-popover [data-automation="collect"]')?.getAttribute('aria-pressed') ?? 'missing'`
@@ -7627,7 +7643,7 @@ const wheelOver = (fractionX, fractionY, deltaY) =>
         2
     );
     const drift = await evaluate(`(() => {
-      const labels = [...document.querySelectorAll('.reference-popover .reference-detail > dt')];
+      const labels = [...document.querySelectorAll('.reference-popover .readout > dt')];
       return Math.max(0, ...labels.slice(0, 3).map((label) => {
         const value = label.nextElementSibling;
         return value ? Math.abs(label.getBoundingClientRect().top - value.getBoundingClientRect().top) : 99;

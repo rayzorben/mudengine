@@ -2825,6 +2825,8 @@ const TUNING_DEFAULTS = {
     lineLogLimit: 200,
     /** Where an item comes from, on the Reference card: this many, quickest first, then a count. */
     raritySourcesShown: 6,
+    /** An item's classes or races on its strip of facts: up to this many named, more a count. */
+    restrictionNamesShown: 2,
     /**
      * Lines of conversation kept however old they are, and the newest lines
      * the Talk card draws until the reader scrolls up.

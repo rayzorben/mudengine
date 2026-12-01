@@ -11,6 +11,7 @@
 import type { ItemRarity } from './rarity';
 import type { ItemSeen } from './itemSeen';
 import type { WornBeside } from './wornBeside';
+import type { EquipBlock } from './gear';
 import { asGates, judge, type AbilityBounds, type Gate, type GateFacts } from './gates';
 import type { Alignment } from './alignment';
 import type { SpellElement } from './spellDamage';
@@ -1920,6 +1921,8 @@ export interface WorldLookup {
   seen?: Record<number, ItemSeen[]>;
   /** Each item named this character can wear, beside what it wears in the slot, by row. */
   beside?: Record<number, WornBeside>;
+  /** What stops this character using each item named it cannot use, by row (`equipBlock`). */
+  blocked?: Record<number, EquipBlock>;
 }
 
 /** The answer to a query that found nothing. */

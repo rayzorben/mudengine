@@ -4338,6 +4338,19 @@ cards:
       allowedClassesHint: Only these classes may use it.
       allowedRacesLabel: Races
       allowedRacesHint: Only these races may use it.
+      # The item's faces: what it is and does, every way to get one, and what
+      # the client does with it unasked.
+      faces:
+        stats: Stats
+        get: Get
+        auto: Auto
+      # The strip of facts over the faces. A restriction of more than two
+      # classes or races is a count; the Stats face names them.
+      strip:
+        weight: 'Weight {weight}'
+        level: 'Level {level}'
+        classes: '{count} classes'
+        races: '{count} races'
       acquireLabel: Get it
       acquireButton: Acquire item
       acquireTitle: Buy it, ask for it or hunt the monster that drops it, then stop
@@ -4353,7 +4366,6 @@ cards:
         needsStrength: '{strength} strength'
         skillLabel: Skill
         speedLabel: Speed
-      wornLabel: Worn
     kind:
       class: class
       item: item

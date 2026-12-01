@@ -13173,8 +13173,8 @@ input.switch:focus-visible {
 
 /*
  * The figures a thing is looked up for, as tiles over its readout
- * (`ReferenceFacts`), with an item's picture beside them on a large card. A
- * small card keeps the tiles and leaves the readout to a larger one.
+ * (`ReferenceFacts`), or an item's strip with its picture beside it on a
+ * large card. A small card keeps these and leaves the readout to a larger one.
  */
 .reference-facts {
   align-items: center;
@@ -13205,7 +13205,41 @@ input.switch:focus-visible {
   width: 96px;
 }
 
+/*
+ * An item's strip of facts (`itemStrip`) in place of tiles: chips that wrap
+ * beside the picture, and the one this character fails in the danger tone.
+ */
+.reference-facts > .item-strip {
+  align-content: center;
+  display: flex;
+  flex: 1 1 200px;
+  flex-wrap: wrap;
+  gap: 4px;
+  min-width: 0;
+}
+
+.item-strip > .chip {
+  color: var(--text-hi);
+  text-transform: none;
+}
+
+.item-strip > .chip[data-failed] {
+  background: color-mix(in srgb, var(--danger) var(--tone), transparent);
+  color: var(--danger);
+}
+
+/* The faces of an item's answer (`ItemFaceTabs`), over the face on screen. */
+.reference-detail > .item-faces {
+  margin: 0 0 8px;
+}
+
+.item-face-count {
+  color: var(--text-lo);
+  margin-left: 5px;
+}
+
 .card[data-card-size='small'] .reference-detail > .readout,
+.card[data-card-size='small'] .reference-detail > .item-faces,
 .card[data-card-size='small'] .reference-detail > .reference-beside {
   display: none;
 }

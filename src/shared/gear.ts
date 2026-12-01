@@ -14,7 +14,13 @@
  * second copy of "which of these can be worn" would have the card offering a
  * button main then refuses.
  */
-import { abilityValues, carriesAbility, MAGICAL_ABILITY, MAX_LEVEL_ABILITY } from './abilities';
+import {
+  abilityValues,
+  carriesAbility,
+  MAGICAL_ABILITY,
+  MAX_LEVEL_ABILITY,
+  MIN_LEVEL_ABILITY
+} from './abilities';
 import { bandWithin, type Alignment } from './alignment';
 import type { CarriedItem } from './character';
 import { wornCopy, type ItemEntity, type ItemUseRules } from './entities';
@@ -447,6 +453,15 @@ export function classesAllowed(item: Pick<EquipRestrictions, 'classes' | 'abilit
 }
 
 /**
+ * The classes a card lists as the only ones that may use an item, each once:
+ * the list `equipBlock` refuses on. Empty where the item has no `ClassRest`
+ * list, since `ClassOk` alone refuses nobody.
+ */
+export function classesListed(item: Pick<EquipRestrictions, 'classes' | 'abilities'>): number[] {
+  return (item.classes ?? []).length === 0 ? [] : [...new Set(classesAllowed(item))];
+}
+
+/**
  * The item gates on evil points, `ItemType.CanPlayerUseItem` (`ItemType.cs:280`):
  * each refuses the points it names. `Good` and `Evil` take their threshold from
  * the row's value where it states one (`golden braided belt` `Good -51`,
@@ -478,6 +493,13 @@ const ALIGNMENT_GATES: Readonly<
 /** Whether any row is an alignment gate `alignmentRefuses` reads. */
 export function alignmentGated(abilities: ReadonlyArray<readonly [number, number]>): boolean {
   return abilities.some(([id]) => ALIGNMENT_GATES[id] !== undefined);
+}
+
+/** Which kind of gate on who may use a thing an ability row is, or null for an effect. */
+export function useGateOf(id: number): 'level' | 'maxLevel' | 'alignment' | null {
+  if (id === MIN_LEVEL_ABILITY) return 'level';
+  if (id === MAX_LEVEL_ABILITY) return 'maxLevel';
+  return ALIGNMENT_GATES[id] === undefined ? null : 'alignment';
 }
 
 /**

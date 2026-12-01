@@ -10,6 +10,7 @@ import { damageRangeText } from './figures';
 import { t } from './i18n';
 import type { Numbered } from '@shared/entities';
 import type { FightSummary } from '@shared/fights';
+import type { EquipBlock } from '@shared/gear';
 import { ITEM_KIND_WORD } from '@shared/items';
 import type { MobLoreEntry } from '@shared/lore';
 import type { ItemRarity } from '@shared/rarity';
@@ -51,6 +52,8 @@ export type ReferenceEntry =
       seen: readonly ItemSeen[];
       /** Beside what the character wears in the slot; null where it cannot wear it. */
       beside: WornBeside | null;
+      /** What stops the character using it; null where nothing known does. */
+      blocked: EquipBlock | null;
     }
   | { kind: 'spell'; name: string; spell: WorldSpell }
   | { kind: 'race'; name: string; race: WorldRace }
@@ -74,7 +77,8 @@ export function flattenLookup(found: WorldLookup): ReferenceEntry[] {
       item,
       rarity: found.rarity?.[item.id] ?? null,
       seen: found.seen?.[item.id] ?? [],
-      beside: found.beside?.[item.id] ?? null
+      beside: found.beside?.[item.id] ?? null,
+      blocked: found.blocked?.[item.id] ?? null
     })),
     ...found.spells.map((spell): ReferenceEntry => ({ kind: 'spell', name: spell.name, spell })),
     ...found.races.map((race): ReferenceEntry => ({ kind: 'race', name: race.name, race })),
