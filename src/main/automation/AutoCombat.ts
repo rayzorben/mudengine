@@ -1224,6 +1224,8 @@ export class AutoCombat implements SessionModule {
 
   /** Hit back at what is swinging, or else open a fight on what the room offers. */
   private decide(state: CharacterState): void {
+    // The room spell is on every monster here; a named attack would put one in its place.
+    if (this.spell.holdsTheRoom(state)) return;
     if (this.retaliation(state)) return;
     this.engage(state);
   }
@@ -2370,13 +2372,16 @@ export class AutoCombat implements SessionModule {
      * so it is the fight's first command rather than a round's. The class's
      * own opener still goes first; the round then changes to the spell.
      */
+    // Hitting back resumes a fight a cast broke, so the round's own spell answers it (`opening`).
+    const resumed = decision === 'hit-back' || decision === 'hit-back-pick';
     let cast =
       opener === null && state !== null
         ? this.spell.opening(
             state,
             this.spellTarget(state, target),
             because,
-            this.swingFor(state, target)
+            this.swingFor(state, target),
+            resumed
           )
         : null;
     const verb = opener ?? this.attackVerb(target);
@@ -2443,6 +2448,25 @@ export class AutoCombat implements SessionModule {
     this.sentEchoed = false;
     this.lastAttackBy = 'module';
     this.spell.sent(proposal.action);
+    // The room spell behind its precast, the same round: owed from the moment the precast leaves.
+    if (proposal.then === undefined) return;
+    this.spell.owedBehind(proposal.then.action);
+    this.queueRound(proposal.then);
+  }
+
+  /** The round's one command: a change of attack, or the room spell behind its precast. */
+  private queueRound(proposal: Proposal): void {
+    this.queue.enqueue({
+      // The realm's short name is itself the command (`castWord`), and a room
+      // spell goes bare, as the wire shows it (captures/131).
+      command: proposal.command,
+      priority: 'combat',
+      coalesceKey: 'round-attack',
+      expiresAt: Date.now() + tuning().combat.roundCommandExpiryMs,
+      reason: proposal.reason,
+      decision: proposal.decision,
+      onSent: () => this.attackSent(proposal)
+    });
   }
 
   /**
@@ -2726,7 +2750,9 @@ export class AutoCombat implements SessionModule {
    * and the server rolls it.
    */
   private roundChange(state: CharacterState): void {
-    const target = state.combat.target;
+    // A room spell cast bare names nobody (`opening`), so its fight is on what is swinging.
+    const target =
+      state.combat.target ?? (this.spell.repeatsArea ? (state.combat.attackers[0] ?? null) : null);
     if (target === null) return;
     const verb = this.attackVerb(target);
     const change = this.spell.change(
@@ -2737,17 +2763,7 @@ export class AutoCombat implements SessionModule {
     );
     if (change === null) return;
     if (change.action?.kind === 'melee') this.lastChosen = this.fightWord(target);
-    this.queue.enqueue({
-      // The realm's short name is itself the command (`castWord`), and a room
-      // spell goes bare, as the wire shows it (captures/131).
-      command: change.command,
-      priority: 'combat',
-      coalesceKey: 'round-attack',
-      expiresAt: Date.now() + tuning().combat.roundCommandExpiryMs,
-      reason: change.reason,
-      decision: change.decision,
-      onSent: () => this.attackSent(change)
-    });
+    this.queueRound(change);
   }
 
   /**

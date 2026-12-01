@@ -798,6 +798,40 @@ describe('the next room spell in the book', () => {
       ]);
     });
 
+    it('puts the room spell right behind it, since it is off the round', () => {
+      const { spells } = precasting();
+      const first = spells.change(room(1), target, 'a', 'a');
+      expect(first?.then?.command).toBe('fbal');
+      expect(first?.then?.action).toEqual({
+        kind: 'spell',
+        spell: 'fireball',
+        area: true,
+        by: 'module'
+      });
+    });
+
+    /* The fireball may wait in the queue behind flash (the player typing): it is owed from flash's send. */
+    it('holds the room from the precast’s send, before the room spell leaves', () => {
+      const { spells } = precasting();
+      const first = spells.change(room(1), target, 'a', 'a');
+      spells.sent(first!.action);
+      spells.heard(confirmed, room(1));
+      // The control: flash answered and the fireball not yet owed, nothing holds the room.
+      expect(spells.holdsTheRoom(room(1))).toBe(false);
+      spells.owedBehind(first!.then!.action);
+      expect(spells.holdsTheRoom(room(1))).toBe(true);
+    });
+
+    it('opens a fresh fight on the single-target spell, a broken one on the precast', () => {
+      const { spells } = precasting();
+      const fresh = spells.opening(room(1), target, '', 'a');
+      // No single-target spell is set, so a fresh fight opens on the attack verb, never the room spell.
+      expect(fresh).toBeNull();
+      const resumed = spells.opening(room(1), target, '', 'a', true);
+      expect(resumed?.command).toBe('flas');
+      expect(resumed?.then?.command).toBe('fbal');
+    });
+
     it('casts it again after a cast that failed', () => {
       const { spells } = precasting();
       const first = spells.change(room(1), target, 'a', 'a');

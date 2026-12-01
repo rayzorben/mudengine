@@ -2693,6 +2693,118 @@ describe('an attack spell opens the fight', () => {
   });
 
   /*
+   * Cretin at ten vampire bats (OCI, 2026-11-30): flash, the precast, ended
+   * the fight, and the hit back that followed was a sunbolt, so the fireball
+   * waited. A precast is off the round, so the room spell goes right behind
+   * it, and a fight a cast broke is hit back with the round's own spell.
+   */
+  describe('the room spell behind its precast, and after a break', () => {
+    const bats = ['vampire bat', 'angry vampire bat', 'fat vampire bat'];
+    const cave = (count: number) => ({
+      ...EMPTY_CHARACTER.room,
+      occupants: bats.slice(0, count).map((name) => mob(name, 'hostile'))
+    });
+    const mage = (areaPrecast: string) =>
+      caster({ attack: 'sbol', areaAttack: 'fbal', areaPrecast, areaMinMobs: 3, areaMinMana: 0 });
+    const inCave = (target: string | null, count = 3, inCombat = target !== null) =>
+      state({
+        room: cave(count),
+        vitals: vitals(80),
+        inCombat,
+        combat: {
+          ...EMPTY_CHARACTER.combat,
+          engaged: inCombat,
+          target,
+          attackers: bats.slice(0, count)
+        }
+      });
+    /** The sunbolt that opened the fight, engaged. */
+    const opened = (areaPrecast: string, count = 3): AutoCombat => {
+      const auto = make(fights(), true, mage(areaPrecast));
+      auto.onCharacter(state({ room: cave(count), vitals: vitals(80) }));
+      drain();
+      expect(sent).toEqual(['sbol vampire bat']);
+      auto.onBlock(block('combat-status', { status: 'Engaged' }));
+      auto.onCharacter(inCave('vampire bat', count));
+      return auto;
+    };
+
+    it('casts the room spell right behind the precast, the same round', () => {
+      const auto = opened('flas');
+      auto.onBlock(block('user-hits'));
+      round();
+      expect(sent).toEqual(['sbol vampire bat', 'flas', 'fbal']);
+    });
+
+    it('hits nothing back after the precast’s Off, since the room spell is on its way', () => {
+      const auto = opened('flas');
+      auto.onBlock(block('user-hits'));
+      round();
+      auto.onBlock(block('combat-status', { status: 'Off' }), 'flas');
+      auto.onBlock(block('spell-cast', { caster: 'You', spell: 'flas' }));
+      auto.onCharacter(inCave(null));
+      drain();
+      // The room spell's engagement names nobody; the fight goes on with it.
+      auto.onBlock(block('combat-status', { status: 'Engaged' }), 'fbal');
+      auto.onCharacter(inCave(null, 3, true));
+      auto.onBlock(block('mob-hits'));
+      round();
+      expect(sent).toEqual(['sbol vampire bat', 'flas', 'fbal']);
+    });
+
+    /** Flash and fireball sent, flash's Off and confirmation read, and no engagement yet. */
+    const flashed = (): AutoCombat => {
+      const auto = opened('flas');
+      auto.onBlock(block('user-hits'));
+      round();
+      auto.onBlock(block('combat-status', { status: 'Off' }), 'flas');
+      auto.onBlock(block('spell-cast', { caster: 'You', spell: 'flas' }));
+      auto.onCharacter(inCave(null));
+      drain();
+      expect(sent).toEqual(['sbol vampire bat', 'flas', 'fbal']);
+      return auto;
+    };
+
+    it('hits the fight back once the room spell’s wait runs out unanswered', () => {
+      const auto = flashed();
+      vi.advanceTimersByTime(tuning().combat.engageCooldownMs + 1);
+      auto.onCharacter(inCave(null));
+      drain();
+      expect(sent).toEqual(['sbol vampire bat', 'flas', 'fbal', 'fbal']);
+    });
+
+    it('changes to the single-target spell once the crowd is too small for the room spell', () => {
+      const auto = flashed();
+      auto.onBlock(block('combat-status', { status: 'Engaged' }), 'fbal');
+      auto.onCharacter(inCave(null, 3, true));
+      auto.onBlock(block('mob-hits'));
+      round();
+      // The control: three bats keep the fireball.
+      expect(sent).toEqual(['sbol vampire bat', 'flas', 'fbal']);
+      auto.onCharacter(inCave(null, 2, true));
+      auto.onBlock(block('mob-hits'));
+      round();
+      expect(sent).toEqual(['sbol vampire bat', 'flas', 'fbal', 'sbol vampire bat']);
+    });
+
+    it('hits a fight a cast broke back with the room spell', () => {
+      const auto = opened('');
+      auto.onBlock(block('combat-status', { status: 'Off' }), 'blur');
+      auto.onCharacter(inCave(null));
+      drain();
+      expect(sent).toEqual(['sbol vampire bat', 'fbal']);
+    });
+
+    it('hits a lone monster back with the single-target spell (the control)', () => {
+      const auto = opened('', 1);
+      auto.onBlock(block('combat-status', { status: 'Off' }), 'blur');
+      auto.onCharacter(inCave(null, 1));
+      drain();
+      expect(sent).toEqual(['sbol vampire bat', 'sbol vampire bat']);
+    });
+  });
+
+  /*
    * Todo 828: a MajorMUD server goes on casting the room spell into an empty
    * room, and MegaMUD breaks it there only. A change of attack waiting when
    * the last monster goes would be sent at nothing, so the break replaces it.

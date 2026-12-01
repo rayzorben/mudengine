@@ -68,6 +68,8 @@ export interface Proposal {
   reason: string;
   /** The decision the command carries out, for the gear on its echo (todo 119). */
   decision: DecisionKind;
+  /** Sent right behind this one, in the same round: the room spell after its precast. */
+  then?: Proposal;
 }
 
 /** The monster a spell is chosen for: the fight's target, or the one about to be opened on. */
@@ -115,6 +117,8 @@ interface Wanted {
   word: string;
   /** Which path in `wanted` chose it. */
   decision: DecisionKind;
+  /** The room spell behind a precast, which costs the round nothing (`precastFirst`). */
+  then?: Wanted;
 }
 
 export class AttackSpells {
@@ -307,6 +311,25 @@ export class AttackSpells {
     return this.repeating?.kind === 'spell' && this.repeating.area;
   }
 
+  /**
+   * Whether this module's room spell has the fight: the server repeating it
+   * in a fight, or a cast of it owed its answer, queued behind its precast
+   * or sent (`owedBehind`), as between the precast's `*Combat Off*` and the
+   * room spell's `*Combat Engaged*`. The wait bounds a cast refused unread
+   * or dropped from the queue, as it bounds an attack.
+   */
+  holdsTheRoom(state: CharacterState): boolean {
+    const cast = this.repeated;
+    if (state.inCombat && cast !== null && cast.area && cast.by === 'module') return true;
+    return this.inFlight.unanswered(Date.now()).some((out) => out.by === 'module' && out.area);
+  }
+
+  /** The room spell queued behind its precast: owed its answer from the moment the precast leaves. */
+  owedBehind(action: Action): void {
+    if (action.kind === 'spell')
+      this.inFlight.sent({ spell: action.spell, area: action.area, by: 'module' }, Date.now());
+  }
+
   /** The spell of a cast the player typed and the server has not answered, or null. */
   get playerCastOwed(): string | null {
     return this.inFlight.playerCast(Date.now());
@@ -350,18 +373,53 @@ export class AttackSpells {
 
   /**
    * The spell to open a fight on `target` with, in place of the attack verb,
-   * or null. Never the area spell: a bare cast names nobody for the
-   * engagement to bind, and the crowd is the round's to answer. `swing` is
-   * the verb the round would swing, empty where no swing lands (`SpellHold`).
+   * or null. A fresh fight never opens on the area spell: a bare cast names
+   * nobody for the engagement to bind, and the crowd is the round's to
+   * answer. A fight a cast broke (`resumed`, hitting back) is no fresh
+   * fight, so it takes the round's own choice, room spell and precast
+   * included. `swing` is the verb the round would swing, empty where no
+   * swing lands (`SpellHold`).
    */
-  opening(state: CharacterState, target: SpellTarget, why: string, swing: string): Proposal | null {
-    const wanted = this.wanted(state, target, true, swing);
+  opening(
+    state: CharacterState,
+    target: SpellTarget,
+    why: string,
+    swing: string,
+    resumed = false
+  ): Proposal | null {
+    const wanted = this.wanted(state, target, !resumed, swing);
     if (wanted === null) return null;
+    return this.proposal(
+      wanted,
+      target,
+      t('automation.combat.reason', { why }),
+      resumed ? wanted.decision : 'spell-opener'
+    );
+  }
+
+  /** `wanted` as the command that casts it: bare at the room or at `target`, and what goes behind it. */
+  private proposal(
+    wanted: Wanted,
+    target: SpellTarget,
+    reason: string,
+    decision: DecisionKind
+  ): Proposal {
+    const then = wanted.then;
     return {
-      command: `${wanted.word} ${target.name}`,
-      action: { kind: 'spell', spell: wanted.spell, area: false, by: 'module' },
-      reason: t('automation.combat.reason', { why }),
-      decision: 'spell-opener'
+      command: wanted.area ? wanted.word : `${wanted.word} ${target.name}`,
+      action: { kind: 'spell', spell: wanted.spell, area: wanted.area, by: 'module' },
+      reason,
+      decision,
+      ...(then === undefined
+        ? {}
+        : {
+            then: this.proposal(
+              then,
+              target,
+              t('automation.combat.reasonRoundAreaSpell'),
+              then.decision
+            )
+          })
     };
   }
 
@@ -392,14 +450,14 @@ export class AttackSpells {
         sameSpell(repeating.spell, wanted.spell, book, this.realmSpell)
       )
         return null;
-      return {
-        command: wanted.area ? wanted.word : `${wanted.word} ${target.name}`,
-        action: { kind: 'spell', spell: wanted.spell, area: wanted.area, by: 'module' },
-        reason: wanted.area
+      return this.proposal(
+        wanted,
+        target,
+        wanted.area
           ? t('automation.combat.reasonRoundAreaSpell')
           : t('automation.combat.reasonRoundSpell'),
-        decision: wanted.decision
-      };
+        wanted.decision
+      );
     }
     if (repeating?.kind !== 'spell' || melee.length === 0) return null;
     return {
@@ -782,7 +840,7 @@ export class AttackSpells {
       if (cast === null) continue;
       if (!ranked) return cast;
       const before = this.precastFirst(state, spell, opening);
-      if (before !== null) return before;
+      if (before !== null) return { ...before, then: cast };
       this.room.tookOver(state, candidates[0]!, spell);
       const debuff = this.room.debuffFirst(
         state,
@@ -807,7 +865,10 @@ export class AttackSpells {
    * `spells.areaPrecast`, while this room is still owed it and `room` is about
    * to be cast, or null: cast each round until the server confirms one
    * (`RoomPrecast`), and passed over once refused this fight, beyond the pool
-   * or asked for too many rounds with none confirmed.
+   * or asked for too many rounds with none confirmed. It is off the round
+   * (flash costs no energy), so the room spell goes right behind it
+   * (`Wanted.then`): Cretin's flash at ten bats was followed by a sunbolt
+   * hit back, and the fireball waited a round (OCI, 2026-11-30).
    */
   private precastFirst(state: CharacterState, room: string, opening: boolean): Wanted | null {
     const owed = this.precast.owed(state);
