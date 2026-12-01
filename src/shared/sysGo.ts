@@ -28,6 +28,17 @@ export const SYS_GO_WAYS: Record<RealmFamily, readonly SysGoWay[]> = {
   paradigm: []
 };
 
+/**
+ * The town a character at low health is put in where neither the character nor
+ * the realm's `server.yaml` states a teleport command (`safety.fleeGoto`): the
+ * family's first way, stock MajorMUD's `sys go sil`. Null where the family has
+ * none or is unread. Rayzor and Yang died on MajorBBS with Auto-Teleport on
+ * and no command stated (OCI, 2026-12-01).
+ */
+export function townTeleportOf(family: RealmFamily | null): string | null {
+  return family === null ? null : (SYS_GO_WAYS[family][0]?.command ?? null);
+}
+
 /** The ways a walk may take on this realm with the switch at `on`; none while the family is unread. */
 export function sysGoWaysOf(family: RealmFamily | null, on: boolean): readonly SysGoWay[] {
   return on && family !== null ? SYS_GO_WAYS[family] : [];

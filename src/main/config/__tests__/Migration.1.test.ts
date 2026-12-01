@@ -567,7 +567,7 @@ describe('the teleport below the retreat', () => {
     const text = fs.readFileSync(at.home.options, 'utf8');
     expect(text.indexOf('fleeGoto')).toBeGreaterThan(text.indexOf('retreat'));
     expect(text.indexOf('fleeGoto')).toBeLessThan(text.indexOf('hangUp'));
-    expect(text).toMatch(/sys goto silvermere/);
+    expect(text).toMatch(/sys go sil/);
   });
 
   it('leaves a file that already states it alone, and runs once', () => {

@@ -6036,9 +6036,11 @@ settings:
     fleeGotoInPartyLabel: Teleport in a Party
     fleeGotoInPartyHint: Off, a character leading or following a party stays with it at low health.
     fleeGotoCommandLabel: Teleport Command
-    fleeGotoCommandHint: Sent exactly as written. Blank uses the realm's own.
+    fleeGotoCommandHint: Sent exactly as written. Blank uses the realm's own, or sys go sil on stock
+      MajorMUD.
     fleeGotoRealmHint: This realm's teleport, sent exactly as written, such as GreaterMUD sys go 1
-      297 or MajorMUD sys goto silvermere. Blank means none; a character can set its own.
+      297. Blank sends sys go sil on stock MajorMUD and nothing elsewhere; a character can set
+      its own.
     fleeGotoCommandPlaceholder: sys go 1 297
     hangPenaltiesHint: Whether this realm penalizes a hangup. Paradigm's realm menu reports this
       itself, and that takes priority.
@@ -6678,7 +6680,7 @@ settings:
     runHangUpLegend: Running and Hanging Up
     hostHint: The address the game is at, without telnet://
     portPlaceholder: '23'
-    fleeGotoMajorPlaceholder: sys goto silvermere
+    fleeGotoMajorPlaceholder: sys go sil
     loopsNote: Every character on this realm can walk these without being told to. A character can
       add its own loops on its own page.
     mobRuleNote: Every character on this realm follows these, after any rule of its own. A monster
@@ -7496,6 +7498,9 @@ session:
     retreatUnplaced: 'Not walking to {room}: the room could not be identified after the move.'
     # The last-ditch teleport (todo 813): {command} is the realm's own, literally.
     teleporting: 'Teleporting out with {command}: {why}.'
+    # No command stated for the realm or the character: the family's town teleport (stock MajorMUD).
+    teleportingTown: 'Teleporting out with {command}, this realm''s town teleport, since no teleport
+      command is stated: {why}.'
     teleportReason: 'safety: teleport, {why}'
     panicReason: 'safety: @panic! to the party before the teleport, {why}'
     teleportRefused: 'The game refused {command}: {answer}'
@@ -7504,7 +7509,8 @@ session:
     teleportBreakReason: 'safety: break ahead of the teleport, {why}'
     teleportNot: 'Not teleporting: {why}, but {refused}.'
     teleportInParty: this character is in a party and Teleport in a Party is off
-    teleportUnstated: no teleport command is stated for this realm or character
+    teleportUnstated: no teleport command is stated for this realm or character, and the realm has no
+      town teleport the client knows
     teleportRefusedBefore: the game refused {command} earlier this session
     teleportDropped: 'Not waiting on {command} any longer: the character was killed or left the realm.'
     teleportDroppedReason: left the realm before it was answered

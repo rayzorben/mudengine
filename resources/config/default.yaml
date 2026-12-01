@@ -2676,10 +2676,11 @@ automation:
     # belowHealth while the retreat is on, and never across its move.
     #
     # The command is written out literally because every realm spells it its
-    # own way -- GreaterMUD `sys go 1 297`, MajorMUD `sys goto silvermere`.
+    # own way -- GreaterMUD `sys go 1 297`, stock MajorMUD `sys go sil`.
     # Say it once for the realm (`fleeGoto: sys go 1 297` in its server.yaml);
     # a character's own `command` here replaces the realm's. This file's is
-    # used only where neither says one, and empty everywhere sends nothing.
+    # used only where neither says one. Empty everywhere, a stock MajorMUD
+    # realm is sent `sys go sil` and any other realm nothing.
     #
     # On GreaterMUD `sys` is a sysop's command: a player is answered `Your
     # command had no effect.`, said in the terminal, and not sent again that

@@ -147,9 +147,10 @@ export type AfterRun = 'followed' | 'caught';
  * The last-ditch escape below `retreat` (todo 813): the realm's own teleport,
  * sent mid-fight in the emergency band, written out **literally** because each
  * realm implementation spells it differently — GreaterMUD `sys go 1 297`,
- * MajorMUD `sys goto silvermere` — and it is never derived. The realm's
+ * stock MajorMUD `sys go sil` — and never built from a room. The realm's
  * `server.yaml` (`fleeGoto:`) states the command; a character's own `command`
- * replaces it, and this file's is used only where neither states one.
+ * replaces it, and this file's is used only where neither states one. Stated
+ * nowhere, stock MajorMUD's `sys go sil` goes (`townTeleportOf`).
  *
  * Off by default. On GreaterMUD `sys` is a sysop's tool (`SysCommand.cs:196`);
  * a player is answered `Your command had no effect.`, read as a refusal.

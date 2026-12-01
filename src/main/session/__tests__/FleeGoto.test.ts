@@ -7,7 +7,12 @@ import { FleeGoto } from '../FleeGoto';
 import { blockOf } from '../../../shared/__tests__/blocks';
 import type { BlockType } from '../../../shared/blocks';
 import { BREAK } from '../../../shared/commands';
-import { EMPTY_CHARACTER, partyMember, type CharacterState } from '../../../shared/character';
+import {
+  EMPTY_CHARACTER,
+  partyMember,
+  type CharacterState,
+  type RealmFamily
+} from '../../../shared/character';
 import { DEFAULT_CONFIG, type AutomationConfig } from '../../../shared/config';
 import { DEFAULT_INTERNAL } from '../../../shared/internal';
 
@@ -78,13 +83,15 @@ function rig(config: AutomationConfig = settings()) {
   const grounded = { down: false };
   const harm = { spell: null as string | null };
   const notice = vi.fn();
+  /** The lineage the wire has told; unread until a test says. */
+  const realm = { family: null as RealmFamily | null };
   let current = config;
   const flee = new FleeGoto(
     {
       ...{ tracker, queue, travel, publisher: { noteSafety }, grounded },
       roomHazards: { hurtsHere: () => harm.spell }
     },
-    { config: () => current, notice }
+    { config: () => current, family: () => realm.family, notice }
   );
   /** The byte leaves: the queue's own `onSent`. */
   const leave = (): void => sent.at(-1)?.onSent?.();
@@ -103,7 +110,7 @@ function rig(config: AutomationConfig = settings()) {
   };
   return {
     ...{ flee, tracker, sent, order, queue, travel, noteSafety, grounded, notice, leave, answer },
-    ...{ reconfigure, harm }
+    ...{ reconfigure, harm, realm }
   };
 }
 
@@ -566,6 +573,37 @@ describe('FleeGoto', () => {
     reconfigure(settings());
     flee.consider(tracker.current);
     expect(sent).toHaveLength(1);
+  });
+
+  // Rayzor and Yang, MajorBBS, 2026-12-01: Auto-Teleport on, no command in either file.
+  it('sends stock MajorMUD’s sys go sil where no realm or character states a command', () => {
+    const { flee, tracker, order, notice, realm } = rig(settings({ command: '' }));
+    realm.family = 'majormud';
+    flee.consider(tracker.current);
+    expect(order).toEqual([BREAK, 'sys go sil']);
+    // Said as the client's pick, which a stated command is not.
+    expect(notice).toHaveBeenCalledWith(
+      t('session.safety.teleportingTown', {
+        command: 'sys go sil',
+        why: t('session.safety.whyHealth', { percent: '15%' })
+      }),
+      'teleport'
+    );
+  });
+
+  it('sends a stated command on stock MajorMUD, never the town teleport', () => {
+    const { flee, tracker, order, realm } = rig();
+    realm.family = 'majormud';
+    flee.consider(tracker.current);
+    expect(order).toEqual([BREAK, 'sys go 1 297']);
+  });
+
+  it('still says no command is stated on a family with no town teleport', () => {
+    const { flee, tracker, sent, notice, realm } = rig(settings({ command: '' }));
+    realm.family = 'greatermud';
+    flee.consider(tracker.current);
+    expect(sent).toHaveLength(0);
+    expect(notice).toHaveBeenCalledTimes(1);
   });
 
   it('sends nothing switched off, or with automation off', () => {

@@ -1,7 +1,8 @@
 /**
  * The last-ditch escape below `retreat` (todo 813): the realm's own teleport,
  * the literal `safety.fleeGoto.command` the realm's `server.yaml` states (a
- * character may state its own), sent mid-fight in the emergency band once the
+ * character may state its own; stated nowhere, the family's town teleport,
+ * `townTeleportOf`), sent mid-fight in the emergency band once the
  * walked escape has had its word. The fight is broken off on the sent clock
  * until the answer (`Travel.teleportSent`): a new room is the escape landing,
  * `Your command had no effect.` or `sys-refused` (a bad room) echoed against
@@ -24,10 +25,16 @@ import type { Publisher } from './Publisher';
 import type { Travel } from './Travel';
 import { healthFraction, percentText } from '../../shared/automation';
 import type { Block, BlockType } from '../../shared/blocks';
-import { fightIsRunning, withAParty, type CharacterState } from '../../shared/character';
+import {
+  fightIsRunning,
+  withAParty,
+  type CharacterState,
+  type RealmFamily
+} from '../../shared/character';
 import { BREAK } from '../../shared/commands';
 import type { AutomationConfig } from '../../shared/config';
 import type { NoticeSink } from '../../shared/decisionSettings';
+import { townTeleportOf } from '../../shared/sysGo';
 import { landed } from '../../shared/walk';
 import { panicCall } from './panicCall';
 
@@ -66,6 +73,8 @@ export interface FleeGotoParts {
 export interface FleeGotoSession {
   /** The automation settings as last loaded. */
   config(): AutomationConfig;
+  /** The lineage the wire has told, which says the town teleport where no command is stated. */
+  family(): RealmFamily | null;
   notice: NoticeSink;
 }
 
@@ -167,7 +176,9 @@ export class FleeGoto implements SessionModule {
     if (now - this.lastAsked < retreat.cooldownMs) return;
 
     const why = t('session.safety.whyHealth', { percent: percentText(fraction) });
-    const command = setting.command;
+    // Stated nowhere, stock MajorMUD's own `sys go sil` goes: the switch is on.
+    const stated = setting.command.length > 0;
+    const command = stated ? setting.command : (townTeleportOf(this.session.family()) ?? '');
     // It goes whether or not anything is taking the character anywhere (the
     // user, 2026-11-30); only a party keeps it, and only where the setting says so.
     const staying =
@@ -187,7 +198,11 @@ export class FleeGoto implements SessionModule {
 
     this.lastAsked = now;
     this.travel.teleportSent(now);
-    this.session.notice(t('session.safety.teleporting', { command, why }), 'teleport');
+    // A command nobody stated is said to be the client's pick, so the log tells the two apart.
+    const saying = stated
+      ? t('session.safety.teleporting', { command, why })
+      : t('session.safety.teleportingTown', { command, why });
+    this.session.notice(saying, 'teleport');
     const awaiting = {
       command,
       why,

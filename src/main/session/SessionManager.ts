@@ -1605,7 +1605,7 @@ export class SessionManager {
     const safetySession = {
       config: () => this.automationConfig,
       disconnect: (by: ConnectionEnd) => this.disconnect(by),
-      notice
+      ...{ family: () => this.vocabulary.family, notice }
     };
     this.safety = new Safety(safetyParts, safetySession);
     this.rowOverrides = new RowOverrides(automation, { notice });
