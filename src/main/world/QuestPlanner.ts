@@ -456,18 +456,17 @@ export class QuestPlanner {
     let own = brought.map((item) =>
       this.planItem(quest, index, item, from, at?.room ?? null, carrying, traveller, lap)
     );
-    const snags: PlanSnag[] = [];
-    for (const item of own) {
-      if (item.source.how === 'unplaced') {
-        snags.push({ kind: 'unplaced', item: item.name ?? `#${item.id}` });
-      }
-    }
+    const snags: PlanSnag[] = unplacedSnags(own);
     // What the way wants, gathered before anything the step itself wants:
     // every walk this step makes leaves from `from`, and the hunts leave first.
     const bought: PlanItem[] = [];
     // And the keys the way to the step's room wants, where the navigation
     // engine gets them, gathered after the step's own items.
     const keys: PlanItem[] = [];
+    // The keys a hunt's way fetches first, by the row hunted, and the ones
+    // still in the pack after it, which every later way is planned holding.
+    const huntKeys = new Map<number, PlanItem[]>();
+    const kept: number[] = [];
     let reachable: boolean | null = null;
     let moves: number | undefined;
     if (from !== null && at !== undefined && this.rooms.has(from) && this.rooms.has(at.room)) {
@@ -489,6 +488,8 @@ export class QuestPlanner {
        * 2026-09-21; `mudengine-automation` › *A quest's plan is carried*).
        */
       const hunts: Route[] = [];
+      const keeping = (who: Traveller): Traveller =>
+        kept.length === 0 ? who : { ...who, keys: [...new Set([...(who.keys ?? []), ...kept])] };
       /*
        * A room spell that moves the character is a wall, so a way only a
        * stopper opens is never met by the buying below: such a hunt or leg is
@@ -503,7 +504,20 @@ export class QuestPlanner {
         if (item.source.how !== 'kill' || item.source.at === undefined) continue;
         const to = item.source.at.room as RoomId;
         if (!this.rooms.has(to)) continue;
-        const way = this.huntLeg(odds, cursor, to, this.quietened(lap, inHand));
+        const hunter = this.quietened(keeping(lap), inHand);
+        const way = this.huntLeg(odds, cursor, to, hunter);
+        const keyed =
+          way.blocked && way.unlocks !== undefined
+            ? this.keyedHunt(odds, cursor, to, hunter, carrying)
+            : null;
+        if (keyed !== null) {
+          huntKeys.set(k, keyed.keys);
+          snags.push(...unplacedSnags(keyed.keys));
+          kept.push(...keyed.kept);
+          hunts.push(...keyed.ways);
+          cursor = to;
+          continue;
+        }
         const ask = { quest, index, item: brought[k]! };
         const round =
           way.blocked && extra.length > 0
@@ -524,7 +538,7 @@ export class QuestPlanner {
           odds,
           cursor,
           at.room,
-          this.quietened(traveller, stoppers),
+          this.quietened(keeping(traveller), stoppers),
           {},
           {
             stoppers: false
@@ -565,11 +579,8 @@ export class QuestPlanner {
             ways = walksOf(made);
           }
         }
-        keys.push(...plannedFetches(made).map((planned) => this.fetchedItem(planned, carrying)));
-        for (const key of keys) {
-          if (key.source.how === 'unplaced')
-            snags.push({ kind: 'unplaced', item: key.name ?? `#${key.id}` });
-        }
+        keys.push(...this.fetchedItems(made, carrying));
+        snags.push(...unplacedSnags(keys));
         /*
          * Every hazard the router still names is one the pack does not stop:
          * `hazardAvoided` has already silenced the ones it does. A spell that
@@ -619,8 +630,17 @@ export class QuestPlanner {
     }
     // The keys after the step's own items: the run hunts those from `from`
     // first, and the way the keys open is planned from where the hunts end.
+    // A hunt's keys go before the row hunted, since its way wants them, less
+    // any a row above already gathers. A key a hunt spent is listed again
+    // where the leg to the act wants it.
+    const above = new Set(bought.map((item) => item.id));
+    const hunted = own.flatMap((item, k) => {
+      const first = (huntKeys.get(k) ?? []).filter((key) => !above.has(key.id));
+      above.add(item.id);
+      return [...first, item];
+    });
     const listed = new Set([...bought, ...own].map((item) => item.id));
-    const items = [...bought, ...own, ...keys.filter((key) => !listed.has(key.id))];
+    const items = [...bought, ...hunted, ...keys.filter((key) => !listed.has(key.id))];
     const roll = stepRoll(step);
     return {
       block: step.block,
@@ -633,6 +653,11 @@ export class QuestPlanner {
       snags,
       ...(roll === null ? {} : { roll })
     };
+  }
+
+  /** The keys a plan fetches, each as a row, in the plan's order. */
+  private fetchedItems(made: Plan, carrying: readonly number[] | null): PlanItem[] {
+    return plannedFetches(made).map((planned) => this.fetchedItem(planned, carrying));
   }
 
   /** A key the way to a step wants, fetched where the navigation engine plans it. */
@@ -819,6 +844,34 @@ export class QuestPlanner {
    */
   private huntLeg(odds: NavigationOracle, from: RoomId, to: RoomId, traveller: Traveller): Route {
     return leg(this.navigable, odds, from, to, traveller, {}, { stoppers: false });
+  }
+
+  /**
+   * A hunt whose way wants keys first, planned whole by the engine: its walks
+   * in order, each key as a row gathered before the hunt, and the keys still
+   * in the pack at the far end (one of a single use that a walk uses is gone).
+   * Null where the keys cannot be had. Stock MajorMUD, 2026-12-01: the golden
+   * egg is the necromancer's in the Amethyst Cave, behind the gnome
+   * alchemist's potion of levitation and the gnome inventor's titanium fork.
+   */
+  private keyedHunt(
+    odds: NavigationOracle,
+    from: RoomId,
+    to: RoomId,
+    traveller: Traveller,
+    carrying: readonly number[] | null
+  ): { ways: Route[]; keys: PlanItem[]; kept: number[] } | null {
+    const made = plan(this.navigable, odds, from, to, traveller, {}, { stoppers: false });
+    if (made.kind === 'refused') return null;
+    const ways = walksOf(made);
+    const keys = this.fetchedItems(made, carrying);
+    const spent = new Set(
+      ways.flatMap((way) =>
+        way.steps.flatMap((step) => (step.invoke?.uses === 1 ? [step.invoke.id] : []))
+      )
+    );
+    const kept = keys.flatMap((key) => (spent.has(key.id) ? [] : [key.id]));
+    return { ways, keys, kept };
   }
 
   /**
@@ -1112,6 +1165,15 @@ export class QuestPlanner {
     });
     return { droppers, lairs };
   }
+}
+
+/** A snag for each row the realm places nowhere. */
+function unplacedSnags(items: readonly PlanItem[]): PlanSnag[] {
+  return items.flatMap((item) =>
+    item.source.how === 'unplaced'
+      ? [{ kind: 'unplaced' as const, item: item.name ?? `#${item.id}` }]
+      : []
+  );
 }
 
 /** The walks of a plan, in order. */

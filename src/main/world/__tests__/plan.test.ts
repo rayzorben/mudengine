@@ -672,3 +672,62 @@ describe.skipIf(stock === null)('the Bank of Godfrey from the Shadow Fist Temple
     expect(acts).toMatchObject([{ kind: 'kill', item: { id: 593, name: 'black serpent key' } }]);
   });
 });
+
+/*
+ * Ray, 2026-12-01: Yang (level 24 Mystic) in the Mystical Chambers at
+ * PhoenixQuest rank 7, holding the rod. The golden egg is the necromancer's
+ * in the Amethyst Cave, and the plan said the hunt had no way there.
+ */
+describe.skipIf(stock === null)("the golden egg from Morukai's chambers", () => {
+  const world = stock!;
+  const quest = world.quests().find((each) => each.name === 'PhoenixQuest')!;
+  const step = quest.steps.find((each) => each.to === 8)!;
+  const ids = (names: readonly string[]): number[] => names.map((name) => world.itemIdNamed(name)!);
+  const yang = (keys: number[]): Traveller => ({
+    level: 24,
+    strength: 90,
+    pickSkill: 0,
+    keys,
+    packKnown: true,
+    counters: { sums: { [quest.id]: 7 }, complete: false }
+  });
+  const planned = (pack: number[]): ReturnType<WorldGraph['planStep']> =>
+    world.planStep(quest, step, '9/1425', pack, yang(pack), odds(WON), [], yang(pack));
+
+  // Mutant: the hunt's way read as a walk with what is held, so its keys refuse it.
+  it('asks the gnomes for the potion and the fork before the hunt', () => {
+    const made = planned(ids(['magical quartz rod']));
+    expect(made.items.map((item) => [item.name, item.source])).toEqual([
+      [
+        'potion of levitation',
+        {
+          how: 'said',
+          say: 'ask gnome alchemist potion',
+          at: { room: '6/645', place: "Alchemist's Hut" }
+        }
+      ],
+      [
+        'titanium fork',
+        {
+          how: 'said',
+          say: 'ask gnome inventor forks',
+          at: { room: '6/644', place: 'Cluttered Workshop' }
+        }
+      ],
+      [
+        'golden egg',
+        { how: 'kill', mob: 'necromancer', at: { room: '9/1431', place: 'Amethyst Cave' } }
+      ]
+    ]);
+    expect(made.snags).toEqual([]);
+    // Out to both gnomes, in to the cave, and back to Morukai holding the fork.
+    expect(made.reachable).toBe(true);
+    expect(made.moves).toBeGreaterThan(400);
+  });
+
+  it('lists the egg alone for a pack that holds both', () => {
+    const made = planned(ids(['magical quartz rod', 'potion of levitation', 'titanium fork']));
+    expect(made.items.map((item) => item.name)).toEqual(['golden egg']);
+    expect(made.snags).toEqual([]);
+  });
+});
