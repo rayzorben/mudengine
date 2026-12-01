@@ -3577,6 +3577,33 @@ describe('the party this character travels with', () => {
   });
 
   /*
+   * Rayzor, OCI, 2026-11-30 23:57: the room printed before Yang walked up, and
+   * no line said Yang arrived. `join` needs the leader in the room, so both
+   * join lines put the other player in the room.
+   */
+  it('puts a member who joins, and a leader joined, in the room', () => {
+    const { tracker, feed } = feeder();
+    const here = (): string[] => tracker.current.room.occupants.map((who) => who.name);
+    feed('[HP=54/70,MA=13/75]:');
+    feed('Newhaven, Narrow Road');
+    feed('Obvious exits: north, east, west, down');
+    feed('[HP=54/70,MA=13/75]:');
+    feed('You have invited Yang to follow you.');
+    expect(here()).toEqual([]);
+    feed('Yang started to follow you.');
+    expect(here()).toEqual(['Yang']);
+    // Said again of a member already listed, it adds nobody twice.
+    feed('Yang started to follow you.');
+    expect(here()).toEqual(['Yang']);
+
+    const follower = feeder();
+    follower.feed('[HP=74/77,MA=5/65]:');
+    follower.feed('You are now following Rayzor.');
+    expect(follower.tracker.current.room.occupants.map((who) => who.name)).toEqual(['Rayzor']);
+    expect(follower.tracker.current.party.following).toBe('Rayzor');
+  });
+
+  /*
    * An invitation, from the moment it goes out until it is answered.
    *
    * Verbatim from a live session on 2026-08-28: `invite soul`, `par` before the

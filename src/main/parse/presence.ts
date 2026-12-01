@@ -35,7 +35,7 @@ import {
 } from '../../shared/players';
 import { figure } from '../../shared/values';
 import { listedVitals } from './memberBars';
-import { playerLeaves } from './room';
+import { playerArrives, playerLeaves } from './room';
 
 /**
  * A fold that writes the registry as well as the state: `state` null where the
@@ -689,8 +689,25 @@ export function withInvited(s: CharacterState, player: string | undefined): Char
   };
 }
 
-/** Somebody joined: the leader this character now follows, or a member whose invitation was answered. */
+/**
+ * Somebody joined: the leader this character now follows, or a member whose
+ * invitation was answered. Either way the other is standing here: GreaterMUD
+ * looks for the leader in the joiner's room (`FollowCommand.cs`: `You don't
+ * see <name> here.`), and on stock MajorMUD Yang's wire listed Rayzor in the
+ * room it joined from (OCI, 2026-11-30). No room block need have shown them:
+ * Rayzor's printed before Yang walked in, and the regroup behind the next
+ * `sys go sil` waited for nobody.
+ */
 export function withJoined(
+  s: CharacterState,
+  leader: string | undefined,
+  player: string | undefined
+): CharacterState | null {
+  const joined = withMembership(s, leader, player);
+  return playerArrives(joined ?? s, leader || player) ?? joined;
+}
+
+function withMembership(
   s: CharacterState,
   leader: string | undefined,
   player: string | undefined
