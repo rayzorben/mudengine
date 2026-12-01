@@ -148,7 +148,7 @@ const CEILINGS: Readonly<Record<string, number>> = {
   // Lowered by the thresholds' comment, condensed as Reset to Sane Defaults came (2026-11-28).
   // Held as the button moved to the heading, by the close glyph's comment condensed (2026-11-30).
   // Lowered by the settings cleanup's shared footer, nav and realm rail (ui_cleanup, 2026-11-30).
-  'src/renderer/src/components/SettingsScreen.tsx': 1204,
+  'src/renderer/src/components/SettingsScreen.tsx': 1201,
   // Out of the screen whole (741), so it may not grow back into a monolith;
   // lowered by its login rows, shared with the realm's form (811), and by the
   // rest and meditate fields, shared with the options page (825), and the

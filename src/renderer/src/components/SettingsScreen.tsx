@@ -3,6 +3,7 @@ import type { StatlineFigures } from '@shared/statline';
 import type { TerminalPalette } from '@shared/themes';
 import SettingsNav from './SettingsNav';
 import CharacterForm from './CharacterForm';
+import NoCharacterPane from './NoCharacterPane';
 import { isShared, navFor } from './characterNav';
 import ServerForm from './ServerForm';
 import { REALM_NAV, REALM_SECTION } from './realmNav';
@@ -1060,11 +1061,7 @@ export default function SettingsScreen({
               />
 
               {form === null ? (
-                <div className="settings-form empty">
-                  {characters.length === 0
-                    ? t('settings.characters.emptyNone')
-                    : t('settings.characters.emptyChoose')}
-                </div>
+                <NoCharacterPane count={snapshot?.characters.length ?? null} failed={!!problem} />
               ) : (
                 <CharacterForm
                   actions={

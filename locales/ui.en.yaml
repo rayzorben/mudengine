@@ -5614,6 +5614,7 @@ settings:
     cannotLoad: cannot load
     emptyChoose: Choose a character, or make a new one.
     emptyNone: 'No characters yet. Make one: it needs a name and a realm to play on.'
+    loading: Reading the characters…
     new: + New character
     removed: Character removed. Its file was backed up beside it.
     saved: '{characterName} saved.'

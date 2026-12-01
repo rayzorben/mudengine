@@ -162,7 +162,7 @@ import { WalkPaging } from './session/walkPaging';
 import { GameMaps } from './world/GameMaps';
 import { loadThemePack, type ThemePack } from './world/themePack';
 import { asGameMapAsk, EMPTY_GAME_MAP } from '../shared/gameMap';
-import { themePackFile } from '../shared/worlds';
+import { themePackFile, type ShippedWorld } from '../shared/worlds';
 import { asHudThreshold, HUD_THRESHOLDS } from '../shared/gameViewConfig';
 import { roomBrief } from './world/roomBrief';
 import { slotGear, weighingOf } from './world/slotGear';
@@ -491,9 +491,14 @@ function createRealms(): RealmLibrary {
  * world, which is the honest answer when there is nothing left to ask.
  */
 function worldFor(id: SessionId): WorldGraph | undefined {
+  return realms?.load(...realmAskedFor(id)).graph;
+}
+
+/** What `worldFor` asks the library: the server's database and the realm's own word. */
+function realmAskedFor(id: SessionId): [string, ShippedWorld | null] {
   const profile = profileFor(id);
   const learned = profile ? (worldBook?.at(realmName(realmAt(id, profile.target))) ?? null) : null;
-  return realms?.load(profile?.database ?? '', learned).graph;
+  return [profile?.database ?? '', learned];
 }
 
 /**
@@ -3554,7 +3559,8 @@ function registerIpc(): void {
         peekSpellbook
       );
       if (book === null) return { spellbook: null, cureGates: null };
-      const world = worldFor(id as SessionId);
+      // Asked for every character on each open, so a world not in memory reads as unknown.
+      const world = realms?.held(...realmAskedFor(id as SessionId)) ?? undefined;
       return {
         /*
          * The listing knows what this character can cast; only the realm table

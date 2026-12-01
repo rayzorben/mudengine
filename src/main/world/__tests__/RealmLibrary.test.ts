@@ -60,6 +60,16 @@ const loadedNotice = (world: ShippedWorld, rooms: number): RegExp =>
     source: SHIPPED_WORLD_LABEL[world]
   });
 
+/** What a bundled world's header says of the archive it was built from. */
+const identityOf = (file: string): ArchiveIdentity => {
+  const bytes = fs.readFileSync(file);
+  return {
+    name: path.basename(file),
+    size: bytes.length,
+    sha1: crypto.createHash('sha1').update(bytes).digest('hex')
+  };
+};
+
 const library = (): RealmLibrary =>
   new RealmLibrary({ shippedDir, cacheDir, notify: (message) => notices.push(message) });
 
@@ -213,15 +223,6 @@ describe('a realm that names a bundled world by its word', () => {
  * machine this was written on named exactly those archives, by absolute path.
  */
 describe('a database that is the archive a bundled world was built from', () => {
-  const identityOf = (file: string): ArchiveIdentity => {
-    const bytes = fs.readFileSync(file);
-    return {
-      name: path.basename(file),
-      size: bytes.length,
-      sha1: crypto.createHash('sha1').update(bytes).digest('hex')
-    };
-  };
-
   it('loads the bundled world instead of converting, and says so', () => {
     const archive = path.join(dir, 'pmud.zip');
     fs.writeFileSync(archive, 'the very bytes');
@@ -315,6 +316,51 @@ describe('a realm that cannot be used', () => {
     const loaded = library().load(broken);
     expect(loaded.problem).toBeDefined();
     expect(loaded.graph.size).toBe(3);
+  });
+});
+
+/*
+ * The settings snapshot asks about every character on each open. Through
+ * `load` the first open after a start converted gmud.zip on the main thread
+ * for 15.6s and stalled every character (OCI stalls.log, 2026-11-30); `held`
+ * answers only from memory.
+ */
+describe('a world asked for only if it is in memory', () => {
+  it('is null until a session loads it, then the same graph', () => {
+    const realms = library();
+    expect(realms.held('')).toBeNull();
+    expect(realms.held('', 'majormud')).toBeNull();
+    const loaded = realms.load('', 'majormud').graph;
+    expect(realms.held('', 'majormud')).toBe(loaded);
+    expect(realms.held('majormud')).toBe(loaded);
+    expect(realms.held('')).toBeNull();
+  });
+
+  it('never converts a named file, writes a cache or says anything', () => {
+    const wanted = path.join(dir, 'realm.mdb');
+    fs.writeFileSync(wanted, Buffer.from('not converted yet'));
+    const realms = library();
+    expect(realms.held(wanted)).toBeNull();
+    expect(realms.held(path.join(dir, 'missing.mdb'))).toBeNull();
+    expect(fs.existsSync(cacheDir)).toBe(false);
+    expect(notices).toEqual([]);
+  });
+
+  it('stays null for a file that fell back, though the session plays the bundled world', () => {
+    const realms = library();
+    const missing = path.join(dir, 'missing.mdb');
+    expect(realms.load(missing).problem).toBeDefined();
+    expect(realms.held(missing)).toBeNull();
+  });
+
+  it('is the bundled world a named archive was found to be, once it is loaded', () => {
+    const archive = path.join(dir, 'pmud.zip');
+    fs.writeFileSync(archive, 'the very bytes');
+    writeShipped('paradigm', 3, identityOf(archive));
+    const realms = library();
+    expect(realms.held(archive)).toBeNull();
+    const loaded = realms.load(archive).graph;
+    expect(realms.held(archive)).toBe(loaded);
   });
 });
 

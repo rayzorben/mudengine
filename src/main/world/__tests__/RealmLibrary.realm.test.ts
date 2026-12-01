@@ -135,6 +135,14 @@ withRealm('converting a realm somebody chose', () => {
     expect(notices).not.toContain(converting(REAL_MDB));
   }, 120_000);
 
+  it('is held only once a session has loaded it, and never converted by asking', () => {
+    const realms = library();
+    expect(realms.held(REAL_MDB)).toBeNull();
+    expect(notices).not.toContain(converting(REAL_MDB));
+    const loaded = realms.load(REAL_MDB).graph;
+    expect(realms.held(REAL_MDB)).toBe(loaded);
+  }, 120_000);
+
   it('hands the same graph to two characters on one realm', () => {
     const realms = library();
     expect(realms.load(REAL_MDB).graph).toBe(realms.load(REAL_MDB).graph);

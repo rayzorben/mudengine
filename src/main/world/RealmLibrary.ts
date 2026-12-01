@@ -258,16 +258,13 @@ export class RealmLibrary {
       return { graph, source: graph.info.source || t('notices.world.shippedRealmLabel') };
     };
 
-    if (stated.length === 0) {
-      if (learned === null && !this.announcedAutomatic.has(automatic)) {
-        this.announcedAutomatic.add(automatic);
-        this.options.notify?.(
-          t('notices.world.automaticWorld', { world: SHIPPED_WORLD_LABEL[automatic] })
-        );
-      }
-      return bundled(automatic);
+    if (stated.length === 0 && learned === null && !this.announcedAutomatic.has(automatic)) {
+      this.announcedAutomatic.add(automatic);
+      this.options.notify?.(
+        t('notices.world.automaticWorld', { world: SHIPPED_WORLD_LABEL[automatic] })
+      );
     }
-    const named = asShippedWorld(stated);
+    const named = shippedNamed(stated, learned);
     if (named !== null) return bundled(named);
 
     const wanted = this.resolve(stated);
@@ -319,6 +316,33 @@ export class RealmLibrary {
     this.files.set(graph, cacheFile);
     this.announceBuild(graph);
     return { graph, source: graph.info.source };
+  }
+
+  /**
+   * The world `load` would answer, only if it is already in memory; null otherwise.
+   *
+   * Never converts, reads a realm file or announces; it only stats the file
+   * to find its key. For a screen that asks about every character at once:
+   * the settings snapshot called `load` for each, and the first open after
+   * each start converted gmud.zip for a character nobody had connected. That
+   * kept the main thread busy 18.0s and 15.6s (OCI stalls.log, 2026-11-30),
+   * every character's socket with it. A file that would fall back is null
+   * too, so the spell pickers show its targeting as unknown.
+   */
+  held(database: string, learned: ShippedWorld | null = null): WorldGraph | null {
+    const stated = database.trim();
+    const named = shippedNamed(stated, learned);
+    if (named !== null) return this.shipped.get(named) ?? null;
+    let key: string;
+    try {
+      key = identity(this.resolve(stated));
+    } catch {
+      // `load` reports an unreadable file; here it is only not in memory.
+      return null;
+    }
+    const same = this.bundledWorlds.get(key);
+    if (same !== undefined && same !== null) return this.shipped.get(same) ?? null;
+    return this.graphs.get(key) ?? null;
   }
 
   /**
@@ -414,6 +438,11 @@ function identity(file: string): string {
     .update(`v${REALM_FORMAT}|${path.resolve(file)}|${stat.size}|${stat.mtimeMs}`)
     .digest('hex')
     .slice(0, 16);
+}
+
+/** The bundled world a realm's `database` names: empty follows `learned`, then the default. */
+function shippedNamed(stated: string, learned: ShippedWorld | null): ShippedWorld | null {
+  return stated.length === 0 ? (learned ?? DEFAULT_SHIPPED_WORLD) : asShippedWorld(stated);
 }
 
 function reason(error: unknown): string {
