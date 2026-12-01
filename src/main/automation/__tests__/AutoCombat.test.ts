@@ -2680,12 +2680,12 @@ describe('an attack spell opens the fight', () => {
     expect(sent).toEqual(['mmis tall kobold thief', 'harm tall kobold thief']);
   });
 
-  /* A bare cast names nobody for the engagement to bind. */
-  it('never opens with the room spell', () => {
+  /* The room spell opens only a room crowded enough for it (the crowded case is Cretin's, below). */
+  it('opens a room too small for the room spell with the attack', () => {
     const auto = make(
       fights(),
       true,
-      caster({ attack: '', areaAttack: 'pclo', areaMinMobs: 1, areaMinMana: 0 })
+      caster({ attack: '', areaAttack: 'pclo', areaMinMobs: 2, areaMinMana: 0 })
     );
     auto.onCharacter(standing());
     drain();
@@ -2693,10 +2693,11 @@ describe('an attack spell opens the fight', () => {
   });
 
   /*
-   * Cretin at ten vampire bats (OCI, 2026-11-30): flash, the precast, ended
-   * the fight, and the hit back that followed was a sunbolt, so the fireball
-   * waited. A precast is off the round, so the room spell goes right behind
-   * it, and a fight a cast broke is hit back with the round's own spell.
+   * Cretin at the bats (OCI, 2026-11-30): flash, the precast, ended the
+   * fight, the hit back was a sunbolt, and the fireball waited; then a fresh
+   * fight at four bats opened on a sunbolt. A precast is off the round, so
+   * the room spell goes right behind it, a crowded room opens on both, and a
+   * fight a cast broke is hit back with the round's own spell.
    */
   describe('the room spell behind its precast, and after a break', () => {
     const bats = ['vampire bat', 'angry vampire bat', 'fat vampire bat'];
@@ -2718,59 +2719,60 @@ describe('an attack spell opens the fight', () => {
           attackers: bats.slice(0, count)
         }
       });
-    /** The sunbolt that opened the fight, engaged. */
+    /** The fight opened on `count` bats: what went out. */
     const opened = (areaPrecast: string, count = 3): AutoCombat => {
       const auto = make(fights(), true, mage(areaPrecast));
       auto.onCharacter(state({ room: cave(count), vitals: vitals(80) }));
       drain();
-      expect(sent).toEqual(['sbol vampire bat']);
-      auto.onBlock(block('combat-status', { status: 'Engaged' }));
-      auto.onCharacter(inCave('vampire bat', count));
+      return auto;
+    };
+    /** Flash and fireball opened the fight, flash's Off and confirmation read, no engagement yet. */
+    const flashed = (): AutoCombat => {
+      const auto = opened('flas');
+      auto.onBlock(block('combat-status', { status: 'Off' }), 'flas');
+      auto.onBlock(block('spell-cast', { caster: 'You', spell: 'flas' }));
+      auto.onCharacter(inCave(null));
+      drain();
+      expect(sent).toEqual(['flas', 'fbal']);
       return auto;
     };
 
-    it('casts the room spell right behind the precast, the same round', () => {
-      const auto = opened('flas');
+    it('opens a crowded room on the precast, the room spell right behind it', () => {
+      opened('flas');
+      expect(sent).toEqual(['flas', 'fbal']);
+    });
+
+    it('opens on a lone monster with the single-target spell (the control)', () => {
+      opened('flas', 1);
+      expect(sent).toEqual(['sbol vampire bat']);
+    });
+
+    it('casts both the round a third monster comes in', () => {
+      const auto = opened('flas', 2);
+      expect(sent).toEqual(['sbol vampire bat']);
+      auto.onBlock(block('combat-status', { status: 'Engaged' }));
+      auto.onCharacter(inCave('vampire bat', 3));
       auto.onBlock(block('user-hits'));
       round();
       expect(sent).toEqual(['sbol vampire bat', 'flas', 'fbal']);
     });
 
     it('hits nothing back after the precast’s Off, since the room spell is on its way', () => {
-      const auto = opened('flas');
-      auto.onBlock(block('user-hits'));
-      round();
-      auto.onBlock(block('combat-status', { status: 'Off' }), 'flas');
-      auto.onBlock(block('spell-cast', { caster: 'You', spell: 'flas' }));
-      auto.onCharacter(inCave(null));
-      drain();
+      const auto = flashed();
       // The room spell's engagement names nobody; the fight goes on with it.
       auto.onBlock(block('combat-status', { status: 'Engaged' }), 'fbal');
       auto.onCharacter(inCave(null, 3, true));
       auto.onBlock(block('mob-hits'));
       round();
-      expect(sent).toEqual(['sbol vampire bat', 'flas', 'fbal']);
+      expect(sent).toEqual(['flas', 'fbal']);
     });
-
-    /** Flash and fireball sent, flash's Off and confirmation read, and no engagement yet. */
-    const flashed = (): AutoCombat => {
-      const auto = opened('flas');
-      auto.onBlock(block('user-hits'));
-      round();
-      auto.onBlock(block('combat-status', { status: 'Off' }), 'flas');
-      auto.onBlock(block('spell-cast', { caster: 'You', spell: 'flas' }));
-      auto.onCharacter(inCave(null));
-      drain();
-      expect(sent).toEqual(['sbol vampire bat', 'flas', 'fbal']);
-      return auto;
-    };
 
     it('hits the fight back once the room spell’s wait runs out unanswered', () => {
       const auto = flashed();
       vi.advanceTimersByTime(tuning().combat.engageCooldownMs + 1);
       auto.onCharacter(inCave(null));
       drain();
-      expect(sent).toEqual(['sbol vampire bat', 'flas', 'fbal', 'fbal']);
+      expect(sent).toEqual(['flas', 'fbal', 'fbal']);
     });
 
     it('changes to the single-target spell once the crowd is too small for the room spell', () => {
@@ -2780,23 +2782,28 @@ describe('an attack spell opens the fight', () => {
       auto.onBlock(block('mob-hits'));
       round();
       // The control: three bats keep the fireball.
-      expect(sent).toEqual(['sbol vampire bat', 'flas', 'fbal']);
+      expect(sent).toEqual(['flas', 'fbal']);
       auto.onCharacter(inCave(null, 2, true));
       auto.onBlock(block('mob-hits'));
       round();
-      expect(sent).toEqual(['sbol vampire bat', 'flas', 'fbal', 'sbol vampire bat']);
+      expect(sent).toEqual(['flas', 'fbal', 'sbol vampire bat']);
     });
 
     it('hits a fight a cast broke back with the room spell', () => {
       const auto = opened('');
+      expect(sent).toEqual(['fbal']);
+      auto.onBlock(block('combat-status', { status: 'Engaged' }), 'fbal');
+      auto.onCharacter(inCave(null, 3, true));
       auto.onBlock(block('combat-status', { status: 'Off' }), 'blur');
       auto.onCharacter(inCave(null));
       drain();
-      expect(sent).toEqual(['sbol vampire bat', 'fbal']);
+      expect(sent).toEqual(['fbal', 'fbal']);
     });
 
     it('hits a lone monster back with the single-target spell (the control)', () => {
       const auto = opened('', 1);
+      auto.onBlock(block('combat-status', { status: 'Engaged' }));
+      auto.onCharacter(inCave('vampire bat', 1));
       auto.onBlock(block('combat-status', { status: 'Off' }), 'blur');
       auto.onCharacter(inCave(null, 1));
       drain();
@@ -2822,7 +2829,7 @@ describe('an attack spell opens the fight', () => {
       engaged(auto);
       auto.onBlock(block('user-hits'));
       round();
-      expect(sent).toEqual(['a tall kobold thief', 'pclo']);
+      expect(sent).toEqual(['pclo']);
       // A round's change of attack, held behind a half-typed line.
       queue.noteTyping(true);
       queue.enqueue({
@@ -2839,12 +2846,12 @@ describe('an attack spell opens the fight', () => {
 
     it('breaks it on a MajorMUD realm, in place of the waiting attack', () => {
       emptied('majormud');
-      expect(sent).toEqual(['a tall kobold thief', 'pclo', 'break']);
+      expect(sent).toEqual(['pclo', 'break']);
     });
 
     it('leaves it to a GreaterMUD server, which breaks it itself (the control)', () => {
       emptied('greatermud');
-      expect(sent).toEqual(['a tall kobold thief', 'pclo', 'a tall kobold thief']);
+      expect(sent).toEqual(['pclo', 'a tall kobold thief']);
     });
   });
 

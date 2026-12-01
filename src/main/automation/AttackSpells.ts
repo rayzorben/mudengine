@@ -179,6 +179,13 @@ export class AttackSpells {
   private readonly room: RoomSpells;
   /** Whether this room is still owed the spell cast before the room spell: asked, never decided here. */
   private readonly precast: RoomPrecast;
+  /**
+   * When this module's room spell was owed its engagement: queued behind its
+   * precast or sent. The engagement settles it; `answerWithin` bounds it.
+   */
+  private roomOwedAt: number | null = null;
+  /** The precast `precastFirst` last chose, counted by `RoomPrecast` once it is sent. */
+  private precastChosen: { spell: string; room: string; arrival: number } | null = null;
   /** The casts, the player's and this module's, a sentence naming no spell may answer (todo 131). */
   private readonly inFlight: CastsInFlight;
   /** The casts of a spell whose landing names no caster, counted after this character's start line (857). */
@@ -195,7 +202,7 @@ export class AttackSpells {
     private readonly realmLore: AttackSpellLore = NO_ATTACK_SPELL_LORE,
     realmSpellById: (id: number) => WorldSpell | null = () => null,
     /** How long a cast waits for its answer (`AutoCombat.engageCooldown`); omitted, for good. */
-    answerWithin: () => number = () => Number.POSITIVE_INFINITY
+    private readonly answerWithin: () => number = () => Number.POSITIVE_INFINITY
   ) {
     this.inFlight = new CastsInFlight(
       (spell) => spellingsOf(spell, this.book, realmSpell),
@@ -244,6 +251,8 @@ export class AttackSpells {
     this.drain.reset();
     this.room.reset();
     this.precast.reset();
+    this.roomOwedAt = null;
+    this.precastChosen = null;
     this.saidChoice = null;
     this.saidChoiceRefusal = null;
   }
@@ -321,13 +330,12 @@ export class AttackSpells {
   holdsTheRoom(state: CharacterState): boolean {
     const cast = this.repeated;
     if (state.inCombat && cast !== null && cast.area && cast.by === 'module') return true;
-    return this.inFlight.unanswered(Date.now()).some((out) => out.by === 'module' && out.area);
+    return this.roomOwedAt !== null && Date.now() - this.roomOwedAt < this.answerWithin();
   }
 
-  /** The room spell queued behind its precast: owed its answer from the moment the precast leaves. */
+  /** The room spell queued behind its precast: owed its engagement from the moment the precast leaves. */
   owedBehind(action: Action): void {
-    if (action.kind === 'spell')
-      this.inFlight.sent({ spell: action.spell, area: action.area, by: 'module' }, Date.now());
+    if (action.kind === 'spell' && action.area) this.roomOwedAt = Date.now();
   }
 
   /** The spell of a cast the player typed and the server has not answered, or null. */
@@ -338,6 +346,11 @@ export class AttackSpells {
   /** What an attack or a cast this module proposed does once it has gone. */
   sent(action: Action): void {
     this.room.sent(action.kind === 'spell' ? action.spell : '');
+    const chosen = this.precastChosen;
+    if (chosen !== null && action.kind === 'spell' && action.spell === chosen.spell) {
+      this.precastChosen = null;
+      this.precast.sent(chosen.arrival, chosen.spell, chosen.room);
+    } else this.owedBehind(action);
     if (action.kind === 'spell')
       this.inFlight.sent({ spell: action.spell, area: action.area, by: 'module' }, Date.now());
     this.awaiting =
@@ -373,12 +386,13 @@ export class AttackSpells {
 
   /**
    * The spell to open a fight on `target` with, in place of the attack verb,
-   * or null. A fresh fight never opens on the area spell: a bare cast names
-   * nobody for the engagement to bind, and the crowd is the round's to
-   * answer. A fight a cast broke (`resumed`, hitting back) is no fresh
-   * fight, so it takes the round's own choice, room spell and precast
-   * included. `swing` is the verb the round would swing, empty where no
-   * swing lands (`SpellHold`).
+   * or null. A crowded room opens on the precast and the room spell, as a
+   * round would (Cretin's sunbolt at four bats cost a round, OCI,
+   * 2026-11-30); the bare cast binds no target, so the fight goes on with
+   * what is swinging (`holdsTheRoom`, `roundChange`). A fresh fight never
+   * opens on an instant single-target spell, which engages nothing; a fight a
+   * cast broke (`resumed`, hitting back) is no fresh fight. `swing` is the
+   * verb the round would swing, empty where no swing lands (`SpellHold`).
    */
   opening(
     state: CharacterState,
@@ -513,9 +527,10 @@ export class AttackSpells {
     const book = state?.spellbook ?? null;
     this.book = book;
     if (state !== null) this.precast.observe(state);
-    if (block.type === 'combat-status' && block.groups['status'] === 'Engaged')
+    if (block.type === 'combat-status' && block.groups['status'] === 'Engaged') {
+      this.roomOwedAt = null;
       this.noteEngaged(book);
-    else if (
+    } else if (
       block.type === 'combat-status' &&
       block.groups['status'] === 'Off' &&
       this.awaiting?.afterOff === true
@@ -822,7 +837,7 @@ export class AttackSpells {
     decision: DecisionKind
   ): Wanted | null {
     // With `areaAttack` blank, Auto Choose Best Spell still picks the book's best room spell.
-    if (opening || (area.length === 0 && !(ranked && this.spells.autoChoose))) return null;
+    if (area.length === 0 && !(ranked && this.spells.autoChoose)) return null;
     const costly = state.room.occupants.some(
       (who) => who.kind === 'mob' && who.costly === 'always'
     );
@@ -839,7 +854,8 @@ export class AttackSpells {
       const cast = this.payable(state, spell, true, opening, decision);
       if (cast === null) continue;
       if (!ranked) return cast;
-      const before = this.precastFirst(state, spell, opening);
+      // The precast engages nothing, but the room spell right behind it does, so it may open.
+      const before = this.precastFirst(state, spell);
       if (before !== null) return { ...before, then: cast };
       this.room.tookOver(state, candidates[0]!, spell);
       const debuff = this.room.debuffFirst(
@@ -870,12 +886,14 @@ export class AttackSpells {
    * (`Wanted.then`): Cretin's flash at ten bats was followed by a sunbolt
    * hit back, and the fireball waited a round (OCI, 2026-11-30).
    */
-  private precastFirst(state: CharacterState, room: string, opening: boolean): Wanted | null {
+  private precastFirst(state: CharacterState, room: string): Wanted | null {
     const owed = this.precast.owed(state);
     if (owed === null || !this.usable(owed.spell, 0)) return null;
-    const cast = this.payable(state, owed.spell, owed.area, opening, 'room-precast');
-    if (cast === null) return null;
-    return this.precast.asked(state, owed.spell, room) ? cast : null;
+    const cast = this.payable(state, owed.spell, owed.area, false, 'room-precast');
+    if (cast === null || this.precast.spent(state, owed.spell)) return null;
+    // Counted at the send (`sent`), since `opening` is also asked only to know whether a spell opens.
+    this.precastChosen = { spell: owed.spell, room, arrival: state.room.arrival };
+    return cast;
   }
 
   /**

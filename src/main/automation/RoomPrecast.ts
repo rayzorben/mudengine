@@ -23,9 +23,9 @@ export interface PrecastOwed {
 export class RoomPrecast {
   /** The arrival (`RoomState.arrival`) the precast is settled on, cast or given up; null owes one. */
   private settledOn: number | null = null;
-  /** The arrival the rounds below were asked on. */
+  /** The arrival the rounds below were sent on. */
   private askedOn: number | null = null;
-  /** Rounds the precast was asked for on `askedOn` with no cast confirmed. */
+  /** Rounds the precast was sent on `askedOn` with no cast confirmed. */
   private rounds = 0;
 
   constructor(
@@ -73,23 +73,25 @@ export class RoomPrecast {
   }
 
   /**
-   * One more round asks for the precast ahead of `room`: said on the first,
-   * and whether it still goes. Past `tuning.combat.precastRounds` with no
-   * cast confirmed the room is settled without it, said, since a
+   * Whether the room is past `tuning.combat.precastRounds` sends with no cast
+   * confirmed: then it is settled without the precast, said once, since a
    * confirmation the client cannot read would hold the room spell back for
-   * as long as the monsters stood.
+   * as long as the monsters stood. A query that only asks counts nothing.
    */
-  asked(state: CharacterState, spell: string, room: string): boolean {
-    this.askedOn = state.room.arrival;
+  spent(state: CharacterState, spell: string): boolean {
     const limit = tuning().combat.precastRounds;
-    if (this.rounds >= limit) {
-      this.settledOn = state.room.arrival;
-      this.notice(t('automation.spells.precastGaveUp', { spell, rounds: limit }), 'room-precast');
-      return false;
-    }
+    if (this.askedOn !== state.room.arrival || this.rounds < limit) return false;
+    this.settledOn = state.room.arrival;
+    this.notice(t('automation.spells.precastGaveUp', { spell, rounds: limit }), 'room-precast');
+    return true;
+  }
+
+  /** The precast left ahead of `room` on `arrival`: one more round, said on the first. */
+  sent(arrival: number, spell: string, room: string): void {
+    if (this.askedOn !== arrival) this.rounds = 0;
+    this.askedOn = arrival;
     if (this.rounds === 0)
       this.notice(t('automation.spells.precastFirst', { spell, room }), 'room-precast');
     this.rounds += 1;
-    return true;
   }
 }

@@ -792,7 +792,10 @@ describe('the next room spell in the book', () => {
       const first = spells.change(room(1), target, 'a', 'a');
       expect(first?.command).toBe('flas');
       expect(first?.decision).toBe('room-precast');
-      spells.change(room(1), target, 'a', 'a');
+      // Flash breaks the fight it is cast into (its `*Combat Off*`), and nothing confirmed it.
+      spells.sent(first!.action);
+      spells.fightEnded();
+      spells.sent(spells.change(room(1), target, 'a', 'a')!.action);
       expect(notices).toEqual([
         t('automation.spells.precastFirst', { spell: 'flash', room: 'fireball' })
       ]);
@@ -822,14 +825,20 @@ describe('the next room spell in the book', () => {
       expect(spells.holdsTheRoom(room(1))).toBe(true);
     });
 
-    it('opens a fresh fight on the single-target spell, a broken one on the precast', () => {
+    it('opens a crowded room on the precast, the room spell behind it', () => {
       const { spells } = precasting();
       const fresh = spells.opening(room(1), target, '', 'a');
-      // No single-target spell is set, so a fresh fight opens on the attack verb, never the room spell.
-      expect(fresh).toBeNull();
-      const resumed = spells.opening(room(1), target, '', 'a', true);
-      expect(resumed?.command).toBe('flas');
-      expect(resumed?.then?.command).toBe('fbal');
+      expect(fresh?.command).toBe('flas');
+      expect(fresh?.then?.command).toBe('fbal');
+      // The control: one monster is too few for the room spell, so nothing is cast at the room.
+      const lone = spells.opening(
+        { ...room(1, 1), combat: { ...room(1).combat, attackers: ['orc'] } },
+        target,
+        '',
+        'a'
+      );
+      expect(lone?.action).not.toMatchObject({ area: true });
+      expect(lone?.then).toBeUndefined();
     });
 
     it('casts it again after a cast that failed', () => {
@@ -873,13 +882,31 @@ describe('the next room spell in the book', () => {
 
     it('casts the room spell without it after six rounds with no cast confirmed, and says so', () => {
       const { spells, notices } = precasting();
-      for (let round = 0; round < 6; round += 1)
-        expect(spells.change(room(1), target, 'a', 'a')?.command).toBe('flas');
+      for (let round = 0; round < 6; round += 1) {
+        const precast = spells.change(room(1), target, 'a', 'a');
+        expect(precast?.command).toBe('flas');
+        spells.sent(precast!.action);
+        spells.fightEnded();
+      }
       expect(spells.change(room(1), target, 'a', 'a')?.command).toBe('fbal');
       expect(notesOf(notices, 'automation.spells.precastGaveUp')).toHaveLength(1);
       expect(spells.change(room(1), target, 'a', 'a')?.command).toBe('fbal');
       // The next room is owed it again.
       expect(spells.change(room(2), target, 'a', 'a')?.command).toBe('flas');
+    });
+
+    /* `spellOpens` asks `opening` only to know whether a spell opens, every state, for every monster. */
+    it('counts a round only when the precast is sent, so asking alone gives nothing up', () => {
+      const { spells, notices } = precasting();
+      for (let ask = 0; ask < 10; ask += 1) spells.opening(room(1), target, '', 'a');
+      const opened = spells.opening(room(1), target, '', 'a');
+      expect(opened?.command).toBe('flas');
+      expect(opened?.then?.command).toBe('fbal');
+      expect(notesOf(notices, 'automation.spells.precastGaveUp')).toHaveLength(0);
+      expect(notesOf(notices, 'automation.spells.precastFirst')).toHaveLength(0);
+      // The control: the send is what is counted and said.
+      spells.sent(opened!.action);
+      expect(notesOf(notices, 'automation.spells.precastFirst')).toHaveLength(1);
     });
 
     it('casts no precast while the fight is too small for the room spell', () => {
