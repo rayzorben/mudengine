@@ -189,6 +189,13 @@ app:
   markTooltip: '{name} {version}'
   markTooltipBuilt: '{name} {version}, built {built}'
   versionWithCommit: '{version}, commit {commit}'
+  # What the updater says when a check or a download comes to nothing (`main/update/`).
+  update:
+    checkFailed: 'The update channel did not answer: {reason}.'
+    didNotStart: Update {commit} did not finish starting, so the installed version is running.
+    downloadFailed: 'The update was not downloaded: {reason}.'
+    notSigned: The update channel's answer is not signed by the project's key, so it was not used.
+    olderThanSeen: The update channel answered with an older build than it had before, so it was not used.
   windowTitle: mudengine
 # Lines the client itself prints into the terminal or pushes as one-off notices.
 notices:
@@ -273,6 +280,9 @@ notices:
     roomArtStated: "Send Unknown Room Descriptions for Artwork was added to {file} and is on.
       The client sends the art server the description of a room it ships no picture of, for the
       game view's arena. Turn it off under Realm on the Global settings page."
+    updatesStated: '"updates" was added to {file}: the client downloads each new release and
+      uses it once you choose it. Change the channel or turn on Always Update under Updates on
+      the MudEngine settings page.'
     roomArtOpacityStated: "Room Picture Opacity was added to {file} at {percent}%: the floor
       shows through the room's picture in the game view's arena. Change it under Appearance on
       the MudEngine settings page."
@@ -1752,6 +1762,7 @@ palette:
     debugHint: raw, framed, classified
     hideHelpLabel: Hide the help
     showHelpLabel: Help
+    checkUpdatesLabel: Check for updates
     hideDebugLabel: Hide the debug window
     showDebugLabel: Show the debug window
     consolePaletteFollowHint: whatever palette the theme uses
@@ -5795,6 +5806,17 @@ settings:
       keys: Macros
       records: Records
       extensions: Extensions
+      updates: Updates
+    updates:
+      legend: Updates
+      channel: Channel
+      channelHint: Release follows each published release; Commit follows every change that passed
+        its checks.
+      channels:
+        release: Release
+        commit: Commit
+      always: Always Update
+      alwaysHint: Use each downloaded update at the next start without asking.
   combat:
     attackLegend: When to Attack
     attacksLegend: How to Attack
@@ -9586,6 +9608,34 @@ peers:
     releasedStopped: '{name} stopped your remote control.'
     releasedUnshared: '{name} no longer gives this character remote control.'
     releasedLeft: '{name} logged off, so remote control ended.'
+
+# The client updating itself: the pill at the head of the tabs, the panel it
+# opens, and Check for Updates on the MudEngine settings page.
+update:
+  available: Update available
+  availableTooltip: 'A newer build is downloaded: read what changed and choose whether the next
+    start runs it.'
+  installer: New installer needed
+  installerTooltip: 'A newer build needs a new installer: read what changed and where to download
+    it.'
+  atNextStart: Update at next restart
+  atNextStartTooltip: The downloaded update runs the next time mudengine starts.
+  upToDate: mudengine is up to date
+  notChecked: Updates
+  offered: 'Version {version}, commit {commit}, from the {channel} channel.'
+  running: 'Running version {version}, following the {channel} channel.'
+  checkedAt: 'Last checked {at}.'
+  neverChecked: The channel has not answered yet.
+  changed: What Changed
+  needsInstaller: This update needs a new installer.
+  installerLink: Download the installer
+  chosen: This update runs the next time mudengine starts.
+  notNow: Not Now
+  keep: Keep This Version
+  useNext: Update at Next Restart
+  close: Close
+  check: Check for Updates
+  checking: Checking
 
 # A character is down to its last few lives with automation on, and the client
 # asks before logging it in.

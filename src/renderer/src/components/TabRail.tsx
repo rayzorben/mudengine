@@ -9,6 +9,7 @@ import HpTrack from './HpTrack';
 import Icon from './Icon';
 import NewCharacterButton from './NewCharacterButton';
 import RemoteTabs, { type RemoteTabsApi } from './RemoteTabs';
+import UpdatePill from './UpdatePill';
 import { useRemoteCharacters } from '../hooks/useRemoteCharacters';
 import type { SharesApi } from '../lib/shares';
 import { reordered } from '../lib/reorder';
@@ -576,6 +577,7 @@ function TabRail({
           returnFocus={returnFocus}
           stacked={stacked}
         />
+        <UpdatePill />
       </div>
 
       {/*

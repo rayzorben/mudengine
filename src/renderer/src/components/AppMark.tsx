@@ -5,11 +5,10 @@
  * the same `package.json` and stamp main reports (`appVersion`).
  */
 import { t } from '../lib/i18n';
-import { version } from '../../../../package.json';
-import { BUILD, versionWithCommit } from '@shared/build';
+import { FULL_VERSION } from '../lib/version';
+import { BUILD } from '@shared/build';
 
 const MARK_NAME = t('app.windowTitle');
-const FULL_VERSION = versionWithCommit(version, BUILD, t);
 
 /** Fixed for the life of the window. */
 const MARK_TOOLTIP =

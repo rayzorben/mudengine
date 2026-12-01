@@ -33,7 +33,8 @@ const main = [
   'src/main/art/portraitFiles.ts',
   'src/main/peers/controlChannels.ts',
   'src/main/peers/sharedSettings.ts',
-  'src/main/session/saneDefaultsChannels.ts'
+  'src/main/session/saneDefaultsChannels.ts',
+  'src/main/update/updates.ts'
 ]
   .map(read)
   .join('\n');

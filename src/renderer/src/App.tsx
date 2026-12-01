@@ -43,6 +43,7 @@ import { useConsoleWidth } from './hooks/useConsoleWidth';
 import { useLoopBuilder } from './hooks/useLoopBuilder';
 import { useLoopsModal } from './hooks/useLoopsModal';
 import { useHelpScreen } from './hooks/useHelpScreen';
+import { useUpdateCenter } from './hooks/useUpdateCenter';
 import { useOpenState } from './hooks/useOpenState';
 import ThemePicker from './components/ThemePicker';
 import { useLoopJoin } from './hooks/useLoopJoin';
@@ -110,13 +111,7 @@ const NO_SESSIONS: SessionSummary[] = [];
 export default function App() {
   const api = window.mudengine;
 
-  /**
-   * Every character the client has loaded, and the one this window is showing.
-   *
-   * Still exactly one — the tab rail arrives next — but it is now a real
-   * profile id rather than a placeholder, so the call sites already name the
-   * character they mean and do not change when the rail picks a different one.
-   */
+  /** Every character the client has loaded, and every one it has a file for. */
   const [sessions, setSessions] = useState<SessionSummary[]>([]);
   const [profiles, setProfiles] = useState<ProfileSummary[]>([]);
 
@@ -473,6 +468,7 @@ export default function App() {
   });
   const trips = useTripDialogs(session, returnFocus);
   const { helpOpen, toggleHelp, closeHelp } = useHelpScreen(returnFocus);
+  const { check: checkForUpdates } = useUpdateCenter();
   const themePicker = useOpenState(returnFocus);
 
   /** What the shown character asks its realm. */
@@ -859,6 +855,7 @@ export default function App() {
     toggleRail,
     toggleDebug,
     toggleHelp,
+    checkForUpdates,
     toggleLoops: loopsModal.toggle,
     trips: trips.opens,
     reveal,

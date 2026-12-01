@@ -117,6 +117,7 @@ import type { ProfileAccent } from './profiles';
 import type { LocateWord } from './locate';
 import type { LowLivesAnswer } from './lives';
 import type { InternalConfig } from './internal';
+import type { UpdateState } from './update';
 import type { Loop, LoopProgress, LoopScope, MegamudPath, ScopedLoop } from './loops';
 import type { WalkProgress } from './walk';
 import type { LoopJoin, LoopsThrough, MovementStart, WalkStart } from './movement';
@@ -1018,6 +1019,12 @@ export const Invoke = {
   /** Current options plus the path they were read from. */
   getConfig: 'config:get',
   getInternal: 'internal:get',
+  /** What is known about a newer build, or null from a host that does not update itself. */
+  getUpdate: 'update:get',
+  /** Ask the channel now, sooner than the hourly ask. */
+  checkForUpdate: 'update:check',
+  /** Use the offered build at the next start, or go back to starting the one running. */
+  chooseUpdate: 'update:choose',
   /** Reveal the options file in the OS file manager. */
   revealConfig: 'config:reveal',
   /** Reveal the profiles directory, creating it if it does not exist yet. */
@@ -1329,6 +1336,8 @@ export const Push = {
   /** Options were re-read from disk after the file changed. */
   config: 'config:changed',
   internal: 'internal:changed',
+  /** A build was downloaded, chosen or given up on (`shared/update.ts`). */
+  update: 'update:changed',
   /** One framed line of server output. Framing is not CRLF; see LineTokenizer. */
   line: 'session:line',
   /**
@@ -1719,6 +1728,10 @@ export interface IpcApi {
   getConfig(): Promise<ConfigSnapshot>;
   /** The client's internal settings — the palette's pinned commands live here. */
   getInternal(): Promise<InternalConfig>;
+  /** Null from a host that does not update itself: the web host, a checkout. */
+  getUpdate(): Promise<UpdateState | null>;
+  checkForUpdate(): Promise<UpdateState | null>;
+  chooseUpdate(use: boolean): Promise<UpdateState | null>;
   /** Each resolves to what happened: opened on the desktop, or a path to list. */
   revealConfig(): Promise<Revealed>;
   revealProfiles(): Promise<Revealed>;
@@ -2121,6 +2134,7 @@ export interface IpcApi {
   onHuntSearch(handler: (message: Addressed<HuntSearchProgress>) => void): () => void;
   onConfig(handler: (snapshot: ConfigSnapshot) => void): () => void;
   onInternal(handler: (config: InternalConfig) => void): () => void;
+  onUpdate(handler: (state: UpdateState) => void): () => void;
 }
 
 /**
@@ -2165,7 +2179,8 @@ export const PUSH_METHODS = [
   'onSellRun',
   'onHuntSearch',
   'onConfig',
-  'onInternal'
+  'onInternal',
+  'onUpdate'
 ] as const satisfies ReadonlyArray<keyof IpcApi>;
 
 export type PushMethod = (typeof PUSH_METHODS)[number];

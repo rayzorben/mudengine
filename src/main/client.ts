@@ -188,6 +188,7 @@ import { handleMegamud } from './app/megamud';
 import { handleLayoutFiles } from './app/layoutFiles';
 import { handleSelling } from './app/sellHandlers';
 import { handleQuestSteps } from './app/questHandlers';
+import { startUpdates, turnedAway, type Updates } from './update/updates';
 import { handleFinds } from './app/findHandlers';
 import { claimHome, type HomeLock } from './app/homeLock';
 import type { Caller, Host } from './host/Host';
@@ -397,6 +398,7 @@ let simulators: SimulatorPool | null = null;
 let lapPlanner: LapPlanner | null = null;
 /** The hunting planner's channels: its worker threads and a planner for each character. */
 let hunting: HuntChannels | null = null;
+let updates: Updates | null = null;
 /** Where the simulator's and the hunting planner's workers were built, as the entry states them (`index.ts`). */
 let simulatorWorker = '';
 let huntWorker = '';
@@ -2057,6 +2059,7 @@ function registerIpc(): void {
   const { handle, on } = platform.transport;
 
   on(Send.clientReady, (caller) => {
+    updates?.started();
     /*
      * Replay to the window that just mounted, not to all of them: this is the
      * state a fresh renderer is missing, and the others already have it.
@@ -3659,6 +3662,14 @@ function registerIpc(): void {
     transport: platform.transport,
     desk: (id) => host?.get(id)?.manager?.questDesk
   });
+  updates = startUpdates({
+    transport: platform.transport,
+    host: platform,
+    homeRoot: home.root,
+    settings: () => (config?.config ?? DEFAULT_CONFIG).updates,
+    push: (state) => push(Push.update, state),
+    record: (text) => recordAction('', 'update', text)
+  });
   hunting = handleHunting({
     transport: platform.transport,
     session: (id) => host?.get(id)?.manager,
@@ -4014,6 +4025,7 @@ export function startClient(
     say: (message) => console.log(message),
     leave: exitOnceItHasBeenSaid
   });
+  if (!ownsTheProfile) turnedAway(home.root);
 
   void host.ready().then(() => {
     /*
@@ -4066,6 +4078,7 @@ function build(): void {
   const claim = claimHome(home.root);
   if (!claim.held) {
     console.log(t('app.instance.homeHeld', { home: home.root, pid: claim.by, file: claim.file }));
+    turnedAway(home.root);
     exitOnceItHasBeenSaid(1);
     return;
   }
@@ -4293,6 +4306,7 @@ function teardown(): void {
   settle('simulator', () => simulators?.dispose());
   settle('routes', () => lapPlanner?.dispose());
   settle('hunt plans', () => hunting?.dispose());
+  settle('updates', () => updates?.dispose());
   settle('internal', () => internal?.dispose());
   // Written before the sessions go: what the last fight taught is scheduled
   // lazily, and quitting is exactly when that schedule has not fired yet.

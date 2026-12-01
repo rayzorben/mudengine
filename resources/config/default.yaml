@@ -3154,3 +3154,15 @@ art:
 peers:
   enabled: false
   server: https://peers.150-136-117-176.sslip.io
+
+# The client updating itself: once an hour it asks the project's GitHub
+# releases for a newer build and downloads one without asking. Nothing about
+# you is sent. channel is which builds it follows: release is each published
+# release, commit is every change to the client that passed its checks, so
+# newer and less played. always: true uses each downloaded build at the next
+# start. false waits for you to choose it from the Update available pill, and
+# the client starts as it was until you do. For every character, so a
+# character's file has no say.
+updates:
+  channel: release
+  always: false

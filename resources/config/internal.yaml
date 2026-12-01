@@ -2156,6 +2156,33 @@ tuning:
     # MegaMUD 2.1's sample.ini is about 10 KB; past this it is not one.
     maxIniBytes: 1048576
 
+  # The client updating itself (updates in the options file).
+  update:
+    # How often the channel is asked for a newer build, in milliseconds. Once
+    # an hour; a build is used at the next start whenever it came.
+    pollMs: 3600000
+
+    # How long the ask for update.json or one picture may go unanswered, and
+    # how long a build's download may take, in milliseconds. A build is about
+    # 7 MB.
+    requestMs: 30000
+    downloadMs: 600000
+
+    # The most update.json may be, in bytes. One with 100 commit messages is
+    # about 40 kB.
+    mostManifestBytes: 2000000
+
+    # The most a build's download may be, packed, and the most it may unpack
+    # to, in bytes. A build past either is not used.
+    mostBuildBytes: 64000000
+    mostUnpackedBytes: 256000000
+
+    # Pictures in the notes fetched side by side.
+    picturesAtOnce: 4
+
+    # Past this, updates/update.log starts afresh, in bytes.
+    logBytes: 1000000
+
   # Serving the window over HTTP (MUDENGINE_WEB=1).
   web:
     # The largest message a browser tab may send on the socket. A settings

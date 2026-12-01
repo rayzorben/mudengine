@@ -879,16 +879,26 @@ button.quest-banner-dismiss {
   .quest-banner-steps
   > li[data-progress='now']
   > .quest-banner-node {
-  animation: quest-banner-pulse 1.6s var(--ease-inout) infinite;
+  --pulse-hue: var(--accent);
+  --pulse-rest: 4px;
+  --pulse-reach: 8px;
+  animation: ring-pulse var(--dur-pulse) var(--ease-inout) infinite;
 }
 
-@keyframes quest-banner-pulse {
+/*
+ * The one breathing ring: the connection dot while it dials, the quest run's
+ * current step, the update pill until it has been opened. Each sets its hue
+ * and how far the ring rests and reaches. Stopped with all chrome motion under
+ * reduced motion and under stream pressure (`tokens.css`).
+ */
+@keyframes ring-pulse {
   0%,
   100% {
-    box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent) var(--tone), transparent);
+    box-shadow: 0 0 0 var(--pulse-rest)
+      color-mix(in srgb, var(--pulse-hue) var(--tone), transparent);
   }
   50% {
-    box-shadow: 0 0 0 8px color-mix(in srgb, var(--accent) 0%, transparent);
+    box-shadow: 0 0 0 var(--pulse-reach) color-mix(in srgb, var(--pulse-hue) 0%, transparent);
   }
 }
 
@@ -1249,7 +1259,8 @@ button.quest-banner-dismiss {
  * Its scrim is on the body, so it states a place above the settings layer
  * (110) it was opened from; a scrim's own 100 is under that panel.
  */
-.palette-scrim.sane-compare-scrim {
+.palette-scrim.sane-compare-scrim,
+.palette-scrim.update-scrim {
   z-index: 120;
 }
 
@@ -7956,9 +7967,13 @@ button.gear-fold:hover:not(:disabled) {
  * colour-only.
  */
 .dot {
+  /* A dot's ring at rest, and how far it breathes out while it pulses (`ring-pulse`). */
+  --pulse-rest: 3px;
+  --pulse-reach: 7px;
   background: var(--text-lo);
   border-radius: var(--r-pill);
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--text-lo) var(--tone-weak), transparent);
+  box-shadow: 0 0 0 var(--pulse-rest)
+    color-mix(in srgb, var(--text-lo) var(--tone-weak), transparent);
   display: inline-block;
   height: 8px;
   width: 8px;
@@ -7982,7 +7997,8 @@ button.gear-fold:hover:not(:disabled) {
 .dot.resolving,
 .dot.closing,
 .dot.planning {
-  animation: dot-pulse 1.6s var(--ease-inout) infinite;
+  --pulse-hue: var(--pending);
+  animation: ring-pulse var(--dur-pulse) var(--ease-inout) infinite;
   background: var(--pending);
 }
 
@@ -8007,16 +8023,6 @@ button.gear-fold:hover:not(:disabled) {
   }
   to {
     visibility: visible;
-  }
-}
-
-@keyframes dot-pulse {
-  0%,
-  100% {
-    box-shadow: 0 0 0 3px color-mix(in srgb, var(--pending) var(--tone), transparent);
-  }
-  50% {
-    box-shadow: 0 0 0 7px color-mix(in srgb, var(--pending) 0%, transparent);
   }
 }
 
@@ -8990,7 +8996,8 @@ button.gear-fold:hover:not(:disabled) {
   color: var(--text-hi);
 }
 
-.tab-rail .new-character:focus-visible {
+.tab-rail .new-character:focus-visible,
+.tab-rail .update-pill:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 1px;
 }
@@ -9025,6 +9032,82 @@ button.gear-fold:hover:not(:disabled) {
   padding: 0;
   border-top-left-radius: 0;
   border-bottom-left-radius: 0;
+}
+
+/*
+ * The update pill (`UpdatePill`), last in the head and there only while a
+ * build is offered. Across the top it sits in the row at its own width. Down
+ * a side it takes a row of its own under the gear and New character, and its
+ * words wrap: the longest label is twenty letters, about 155px in the chip's
+ * face at the default size, and the rail goes down to 140px (`TAB_RAIL_RANGE`).
+ *
+ * Until its panel has been opened it breathes the shared ring, out to the
+ * head's own 4px gap so the ring stays off the buttons beside it.
+ */
+.tab-rail:is([data-side='left'], [data-side='right']) .rail-head {
+  flex-wrap: wrap;
+}
+
+.tab-rail .update-pill {
+  --pulse-hue: currentcolor;
+  --pulse-rest: 2px;
+  --pulse-reach: 4px;
+  align-items: center;
+  cursor: pointer;
+  display: flex;
+  flex: 0 0 auto;
+  justify-content: center;
+  white-space: nowrap;
+}
+
+.tab-rail:is([data-side='left'], [data-side='right']) .update-pill {
+  flex: 1 1 100%;
+  text-align: center;
+  white-space: normal;
+}
+
+.tab-rail .update-pill[data-pulse] {
+  animation: ring-pulse var(--dur-pulse) var(--ease-inout) infinite;
+}
+
+.tab-rail .update-pill-mark {
+  display: none;
+}
+
+/*
+ * On the hidden rail only the circle column shows, so the pill is a dot in
+ * that column, centred where each circle is, with its words beside it once
+ * the rail is brought out. The dot breathes in the pill's place. The chip's
+ * fill would show as a slab cut off by the column's edge, so it is not drawn.
+ */
+.workspace[data-tabs-hide] > .tab-rail .update-pill {
+  animation: none;
+  background: transparent;
+  border-color: transparent;
+  gap: var(--badge-gap);
+  justify-content: flex-start;
+  padding-inline: calc(var(--column-inset) - var(--rule));
+  text-align: start;
+  white-space: nowrap;
+}
+
+.workspace[data-tabs-hide] > .tab-rail[data-side='right'] .update-pill {
+  flex-direction: row-reverse;
+}
+
+.workspace[data-tabs-hide] > .tab-rail .update-pill-mark {
+  display: grid;
+  flex: 0 0 var(--badge-d);
+  place-items: center;
+}
+
+.workspace[data-tabs-hide] > .tab-rail .update-pill .dot {
+  background: currentcolor;
+  box-shadow: 0 0 0 var(--pulse-rest) color-mix(in srgb, currentcolor var(--tone), transparent);
+}
+
+.workspace[data-tabs-hide] > .tab-rail .update-pill[data-pulse] .dot {
+  animation: ring-pulse var(--dur-pulse) var(--ease-inout) infinite;
 }
 
 /* The identity colour, resolved once per tab and read by everything below. */
@@ -18446,7 +18529,8 @@ tr:hover .row-action.worn,
    `named` is not trusted — and a warning styled only under the settings form
    read there as one more sentence of prose. */
 .settings-form .settings-warn,
-.popover .settings-warn {
+.popover .settings-warn,
+.update-panel .settings-warn {
   background: color-mix(in srgb, var(--danger) var(--tone-weak), transparent);
   border-radius: calc(var(--r-card) - 6px);
   color: color-mix(in srgb, var(--danger) 85%, var(--text-hi));
@@ -18456,7 +18540,8 @@ tr:hover .row-action.worn,
   padding: 7px 10px;
 }
 
-.settings-form .settings-note {
+.settings-form .settings-note,
+.update-panel .settings-note {
   color: var(--text-lo);
   font-size: 0.86em;
   line-height: 1.45;
@@ -20173,7 +20258,8 @@ tr:hover .row-action.worn,
  * A card's sentence sits beside its name in two columns, the name column as
  * wide as the longest title.
  */
-.help-screen {
+.help-screen,
+.update-panel {
   max-height: 80vh;
 }
 
@@ -20182,17 +20268,74 @@ tr:hover .row-action.worn,
   padding: 4px 16px 16px;
 }
 
-.help-body h2 {
+.help-body h2,
+.update-notes h4 {
   color: var(--text-hi);
   font-size: var(--font-ui);
   font-weight: 600;
   margin: 14px 0 4px;
 }
 
-.help-body p {
+.help-body p,
+.update-notes p {
   color: var(--text-lo);
   line-height: 1.45;
   margin: 0 0 8px;
+}
+
+/*
+ * The update panel (`UpdatePanel`): the reset prompt's box with the help
+ * page's prose in it. Only the notes give up height and scroll, so the
+ * heading and the buttons stay where they are however much changed.
+ */
+.update-panel {
+  width: min(560px, 92vw);
+}
+
+.update-panel > * {
+  flex: 0 0 auto;
+}
+
+.update-panel > p,
+.update-panel > h3 {
+  margin: 0;
+}
+
+.update-panel > h3 {
+  color: var(--text-lo);
+  font-size: var(--font-micro);
+  text-transform: uppercase;
+}
+
+.update-panel > .update-notes {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+}
+
+.update-notes > section:first-child > h4 {
+  margin-top: 0;
+}
+
+.update-notes:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+.update-panel a {
+  color: var(--accent);
+}
+
+/* Check for Updates on the settings page, with what the last check found beside it. */
+.update-check {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.settings-form .update-check > p {
+  margin: 0;
 }
 
 .help-body dl {

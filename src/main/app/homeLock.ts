@@ -25,6 +25,8 @@
 import fs from 'node:fs';
 import path from 'node:path';
 
+import { isAlive } from './alive';
+
 /** Where the lock lives, under the home. */
 export const LOCK_FILE = '.lock';
 
@@ -38,17 +40,8 @@ export type HomeClaim =
   | { held: true; lock: HomeLock; recovered: number | null }
   | { held: false; by: number; file: string };
 
-/** Whether a process is running. `EPERM` is a process that exists and is not ours. */
-function isAlive(pid: number): boolean {
-  try {
-    process.kill(pid, 0);
-    return true;
-  } catch (error) {
-    return (error as NodeJS.ErrnoException).code === 'EPERM';
-  }
-}
-
-function readPid(file: string): number | null {
+/** The pid a lock file names, or null where there is none. */
+export function readPid(file: string): number | null {
   try {
     const pid = Number.parseInt(fs.readFileSync(file, 'utf8'), 10);
     return Number.isInteger(pid) && pid > 0 ? pid : null;

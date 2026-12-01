@@ -208,6 +208,8 @@
   --mark-corpse: #e07ae6;
   /* One beat of the gravestone's pulse; two rings, half a beat apart. */
   --dur-beacon: 2.4s;
+  /* One breath of a ring that says "pending, look here" (`ring-pulse`). */
+  --dur-pulse: 1.6s;
   --dur-tint: 120ms;
   --dur-control: 180ms;
   --dur-surface: 260ms;

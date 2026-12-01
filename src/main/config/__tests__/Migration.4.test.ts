@@ -8,6 +8,7 @@ import { parse, parseDocument } from 'yaml';
 import { migrateHome, type MigrationOptions } from '../Migration';
 import { homeAt, type Home } from '../../app/home';
 import { DEFAULT_CONFIG } from '../../../shared/config';
+import { DEFAULT_INTERNAL } from '../../../shared/internal';
 import { t } from '../../app/i18n';
 import { notesOf } from '../../app/copyMatch';
 import { playedKey, playedStamp, realmKey } from '../../world/RealmLore';
@@ -2531,5 +2532,58 @@ describe('the tries for a stopped loop are stated', () => {
     expect(
       notesOf(at.said, 'notices.migration.loopRetries.one', 'notices.migration.loopRetries.many')
     ).toEqual([]);
+  });
+});
+
+/*
+ * The top-level `updates:` block (`statedTheUpdates`) and the `tuning.update`
+ * group (`theTuningBlockGainedKeys`), 2026-12-01: the client updating itself.
+ */
+describe('the update channel is stated, on release and asking first', () => {
+  const optionsOf = (): Record<string, unknown> =>
+    parse(fs.readFileSync(at.home.options, 'utf8')) as Record<string, unknown>;
+
+  beforeEach(() => {
+    fs.mkdirSync(path.dirname(at.home.options), { recursive: true });
+  });
+
+  it('states the block after peers, with its paragraph, once', () => {
+    fs.writeFileSync(
+      at.home.options,
+      'peers:\n  enabled: false\nlogging:\n  enabled: true\n',
+      'utf8'
+    );
+    migrate(true);
+    const keys = Object.keys(optionsOf());
+    expect(keys[keys.indexOf('peers') + 1]).toBe('updates');
+    expect(optionsOf()['updates']).toEqual(DEFAULT_CONFIG.updates);
+    expect(fs.readFileSync(at.home.options, 'utf8')).toMatch(/#.*\n(#.*\n)*updates:\n/);
+    expect(notesOf(at.said, 'notices.migration.updatesStated')).toHaveLength(1);
+    const text = fs.readFileSync(at.home.options, 'utf8');
+    migrate(true);
+    expect(fs.readFileSync(at.home.options, 'utf8')).toBe(text);
+    expect(notesOf(at.said, 'notices.migration.updatesStated')).toEqual([]);
+  });
+
+  it('leaves a block the player already states as they wrote it', () => {
+    const own = 'updates:\n  channel: commit\n';
+    fs.writeFileSync(at.home.options, `peers:\n  enabled: false\n${own}`, 'utf8');
+    migrate(true);
+    expect(fs.readFileSync(at.home.options, 'utf8')).toContain(own);
+    expect(optionsOf()['updates']).toEqual({ channel: 'commit' });
+    expect(notesOf(at.said, 'notices.migration.updatesStated')).toEqual([]);
+  });
+
+  it('writes the update group into a tuning block that lacks it, with its comments, once', () => {
+    fs.mkdirSync(path.dirname(at.home.internal), { recursive: true });
+    fs.writeFileSync(at.home.internal, 'tuning:\n  net:\n    connectTimeoutMs: 15000\n', 'utf8');
+    migrate(true);
+    const text = fs.readFileSync(at.home.internal, 'utf8');
+    expect((parse(text) as { tuning: Record<string, unknown> }).tuning['update']).toEqual(
+      DEFAULT_INTERNAL.tuning.update
+    );
+    expect(text).toMatch(/#[^\n]*How often the channel is asked/);
+    migrate(true);
+    expect(fs.readFileSync(at.home.internal, 'utf8')).toBe(text);
   });
 });

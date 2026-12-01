@@ -139,6 +139,9 @@ const api: WireApi = {
 
   getConfig: () => ipcRenderer.invoke(Invoke.getConfig),
   getInternal: () => ipcRenderer.invoke(Invoke.getInternal),
+  getUpdate: () => ipcRenderer.invoke(Invoke.getUpdate),
+  checkForUpdate: () => ipcRenderer.invoke(Invoke.checkForUpdate),
+  chooseUpdate: (use) => ipcRenderer.invoke(Invoke.chooseUpdate, use),
   revealConfig: () => ipcRenderer.invoke(Invoke.revealConfig),
   revealProfiles: () => ipcRenderer.invoke(Invoke.revealProfiles),
   revealServers: () => ipcRenderer.invoke(Invoke.revealServers),
@@ -252,7 +255,8 @@ const api: WireApi = {
   onSellRun: (handler) => subscribe(Push.sellRun, handler),
   onHuntSearch: (handler) => subscribe(Push.huntSearch, handler),
   onConfig: (handler) => subscribe(Push.config, handler),
-  onInternal: (handler) => subscribe(Push.internal, handler)
+  onInternal: (handler) => subscribe(Push.internal, handler),
+  onUpdate: (handler) => subscribe(Push.update, handler)
 };
 
 contextBridge.exposeInMainWorld('mudengineWire', api);

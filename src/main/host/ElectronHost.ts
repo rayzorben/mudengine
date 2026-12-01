@@ -23,7 +23,7 @@ import {
 } from 'electron';
 import { existsSync } from 'node:fs';
 import path from 'node:path';
-import { pathToFileURL } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 
 import type { SessionId } from '../../shared/ipc';
 import type { CpuProfile, ProfilerPort } from '../../shared/profiler';
@@ -34,12 +34,42 @@ import { PickedFiles } from './chosen';
 import type { Caller, ClientHooks, Host, Layout, Transport } from './Host';
 import { staysOnClient } from './navigation';
 import { RepeatedCharacters } from './repeats';
+import { pictureFile, picturesOf, selfUpdateOf, type PictureSources } from './selfUpdate';
 import { serialise } from './serialise';
+import { updateLayout } from '../update/updateLayout';
 import { EXTENSION_SCHEME } from '../../shared/extensions';
 
 export function createElectronHost(layout: Layout): Host {
   let mainWindow: BrowserWindow | null = null;
   let hooks: ClientHooks | null = null;
+  const selfUpdate = selfUpdateOf({
+    packaged: app.isPackaged,
+    env: process.env,
+    appPath: app.getAppPath(),
+    rendererDir: layout.rendererDir
+  });
+
+  /**
+   * A downloaded build's window asks for its pictures beside its own
+   * `index.html`, where there are none (`selfUpdate.ts`). Every `file:` request
+   * comes through here and all but a picture goes on as asked.
+   */
+  function servePictures(sources: PictureSources): void {
+    protocol.handle('file', (request) => {
+      let to: string | null = null;
+      try {
+        to = pictureFile(fileURLToPath(request.url), sources);
+      } catch {
+        // Not a path on this machine: fetched as asked, and refused there.
+      }
+      // A file that is not there rejects, which is a 404 to the window and not a fault here.
+      return net
+        .fetch(to === null ? request : pathToFileURL(to).href, {
+          bypassCustomProtocolHandlers: true
+        })
+        .catch(() => new Response(null, { status: 404 }));
+    });
+  }
   // An extension's card page is its own origin, a frame in the rail (todo 84). Before `ready`.
   protocol.registerSchemesAsPrivileged([
     {
@@ -272,7 +302,13 @@ export function createElectronHost(layout: Layout): Host {
     kind: 'electron',
     packaged: app.isPackaged,
     defaultHome: app.getPath('userData'),
-    resourcesPath: app.isPackaged ? process.resourcesPath : null,
+    // A downloaded build brings its own resources beside its `out/`.
+    resourcesPath: !app.isPackaged
+      ? null
+      : selfUpdate?.downloaded
+        ? layout.resources
+        : process.resourcesPath,
+    selfUpdate,
     /*
      * In development the resources cannot be derived from `app.getAppPath()`:
      * launching the built main directly puts it at `<root>/out`, while
@@ -332,6 +368,15 @@ export function createElectronHost(layout: Layout): Host {
           ? new Response(null, { status: 404 })
           : net.fetch(pathToFileURL(file).toString());
       });
+      if (selfUpdate?.downloaded) {
+        servePictures({
+          rendererDir: layout.rendererDir,
+          installedRenderer: selfUpdate.installedRenderer,
+          fetchedDir: updateLayout(client.home.root).pictures,
+          wanted: picturesOf(layout.rendererDir),
+          installed: picturesOf(selfUpdate.installedRenderer)
+        });
+      }
       createWindow();
       /*
        * Whatever was popped out last time.

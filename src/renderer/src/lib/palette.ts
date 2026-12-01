@@ -150,6 +150,8 @@ export interface PaletteDeps {
   toggleRail(): void;
   toggleDebug(): void;
   toggleHelp(): void;
+  /** Asks the channel and opens the update panel; null on a host that does not update itself. */
+  checkForUpdates: (() => void) | null;
   toggleLoops(): void;
   /** The Search the area, Cash run and Find a monster dialogs, for the shown character. */
   trips: TripOpens;
@@ -330,6 +332,7 @@ export function paletteCommands(deps: PaletteDeps): Command[] {
         'capture',
         'records',
         'appearance',
+        'updates',
         'advanced'
       ],
       movesFocus: true,
@@ -697,6 +700,19 @@ export function paletteCommands(deps: PaletteDeps): Command[] {
       movesFocus: true,
       run: deps.toggleHelp
     },
+    // The caret goes to the console first: the panel opens when the channel answers.
+    ...(deps.checkForUpdates === null
+      ? []
+      : [
+          {
+            id: 'update:check',
+            icon: 'download' as const,
+            label: t('palette.view.checkUpdatesLabel'),
+            group: 'view' as const,
+            keywords: ['update', 'upgrade', 'version', 'release', 'newer'],
+            run: deps.checkForUpdates
+          }
+        ]),
     {
       id: 'jump',
       icon: 'jumpDown' as const,

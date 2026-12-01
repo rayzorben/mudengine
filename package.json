@@ -13,7 +13,7 @@
     "url": "https://github.com/rayzorben/mudengine/issues"
   },
   "type": "module",
-  "main": "./out/main/index.js",
+  "main": "./out/main/boot.js",
   "engines": {
     "node": ">=20"
   },
@@ -29,6 +29,8 @@
     "build:megamud": "node --import ./scripts/lib/register.mjs scripts/build-megamud.mjs",
     "build:rooms": "node --import ./scripts/lib/register.mjs scripts/build-rooms.mjs",
     "build:messages": "node --import ./scripts/lib/register.mjs scripts/build-messages.mjs",
+    "build:update": "node --import ./scripts/lib/register.mjs scripts/build-update.mjs",
+    "release:notes": "node scripts/release-notes.mjs",
     "capture:analyse": "node --import ./scripts/lib/register.mjs scripts/analyse-capture.mjs",
     "capture:corpus": "node --import ./scripts/lib/register.mjs scripts/analyse-corpus.mjs",
     "check:reckoning": "node --import ./scripts/lib/register.mjs scripts/check-reckoning.mjs",

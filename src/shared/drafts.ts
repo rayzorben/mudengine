@@ -88,6 +88,7 @@ import { normalizeGameView, type GameViewConfig } from './gameViewConfig';
 import { DEFAULT_ART, type ArtConfig } from './artConfig';
 import { asPeerGrant, NO_PEER_GRANT } from './peerGrant';
 import { DEFAULT_PEERS, type PeersConfig } from './peersConfig';
+import { normalizeUpdates, type UpdatesConfig } from './updateConfig';
 import { statedRoomNames, type StatedRoomName } from './roomNicknames';
 import { asCoinNames, type CoinNames } from './coins';
 import { asGearWeights, type GearWeights } from './gearWeighing';
@@ -289,6 +290,8 @@ export interface GlobalDraft {
   art: ArtConfig;
   /** The peer gateway (todo 20261031-1156-01): the address as typed, checked when saved. */
   peers: PeersConfig;
+  /** The channel the client updates itself from, and whether a download is used unasked. */
+  updates: UpdatesConfig;
   /** The player's own room names as the file states them, refused entries included (todo 153). */
   rooms: StatedRoomName[];
   automation: {
@@ -1548,6 +1551,8 @@ export function asGlobalDraft(value: unknown): GlobalDraft | null {
     gameView: normalizeGameView(value['gameView']),
     art: artDraft(value['art']),
     peers: peersDraft(value['peers']),
+    // A select and a switch: nothing is half-typed, so the draft is the config's own reading.
+    updates: normalizeUpdates(value['updates']),
     rooms: statedRoomNames(value['rooms']),
     automation: {
       enabled: automation['enabled'] === true,

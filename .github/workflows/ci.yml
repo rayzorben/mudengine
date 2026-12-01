@@ -45,6 +45,78 @@ jobs:
       # the place they belong.
       - run: npm run test:full
 
+  # The commit channel: the build a client following `updates.channel: commit`
+  # downloads (`src/main/update/`, `scripts/build-update.mjs`).
+  #
+  # Only after `check`, and only for a push to main, so a client is never
+  # offered a commit that failed its tests (the user, 2026-12-01). A commit has
+  # no release of its own: the channel is one prerelease, tagged `commit`,
+  # whose two files are replaced on every push. The build is JavaScript and
+  # runs on the Electron already installed, so one Linux runner makes it for
+  # all three platforms: 7 MB against a 365 MB installer.
+  #
+  # A newer push cancels this run (`concurrency` above). Cancelled between the
+  # two uploads, the release holds a build no `update.json` names, which the
+  # next run's pruning removes.
+  commit-channel:
+    name: Publish the commit channel
+    needs: check
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      # In the job's environment because a step `if` may not name `secrets`
+      # (`release.yml` has the account of it). A fork has no key and skips.
+      UPDATE_SIGNING_KEY: ${{ secrets.UPDATE_SIGNING_KEY }}
+    steps:
+      # The last 100 commit messages are the channel's notes.
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 101
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - run: npm ci
+
+      # `check` has typechecked this commit, so the build alone.
+      - name: Build
+        if: env.UPDATE_SIGNING_KEY != ''
+        run: npx electron-vite build
+        env:
+          ART_BUILD_SECRET: ${{ secrets.ART_BUILD_SECRET }}
+
+      - name: Pack and sign the build
+        if: env.UPDATE_SIGNING_KEY != ''
+        run: npm run build:update -- --channel commit --out update
+
+      # The build goes up before the `update.json` that names it, so a client
+      # never reads a manifest whose build is not there yet. Each build is
+      # named by its commit, so one a client is half way through is not
+      # replaced under it; the five newest are kept.
+      - name: Replace the channel's files
+        if: env.UPDATE_SIGNING_KEY != ''
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          git tag -f commit "$GITHUB_SHA"
+          git push -f origin refs/tags/commit
+          if ! gh release view commit >/dev/null 2>&1; then
+            gh release create commit --prerelease --latest=false --verify-tag \
+              --title "Commit channel" \
+              --notes "The build of the newest commit to main that passed its checks. A client set to the commit channel (Settings, MudEngine, Updates) downloads it by itself. There is nothing here to install by hand: installers are on the numbered releases."
+          fi
+          gh release upload commit update/mudengine-build-*.tar.gz --clobber
+          gh release upload commit update/update.json --clobber
+          gh release view commit --json assets \
+            --jq '[.assets[] | select(.name | startswith("mudengine-build-"))] | sort_by(.createdAt) | reverse | .[5:] | .[].name' |
+            while read -r name; do
+              gh release delete-asset commit "$name" --yes
+            done
+
 
 # `npm run capture:corpus` is deliberately NOT here. It replays the 218 recorded
 # sessions through the real classifier and prints what it could not read — a

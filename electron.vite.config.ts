@@ -5,6 +5,8 @@ import react from '@vitejs/plugin-react';
 import { artSecret as readArtSecret } from './scripts/lib/art-key.mjs';
 import { buildStamp } from './scripts/lib/build-stamp.mjs';
 import { bundleSizePlugin } from './scripts/lib/bundle-size.mjs';
+import { picturesListPlugin } from './scripts/lib/pictures-list.mjs';
+import { PICTURE_FOLDERS, PICTURES_FILE } from './src/shared/update';
 import { yamlPlugin } from './scripts/lib/yaml-module.mjs';
 
 const shared = resolve('src/shared');
@@ -32,8 +34,12 @@ const artSecret = { __ART_BUILD_SECRET__: JSON.stringify(readArtSecret() ?? '') 
  *
  * Both are pure JavaScript with no native component, so inlining them costs a
  * few kilobytes and removes the runtime resolution entirely.
+ *
+ * `iconv-lite` is bundled for another reason: a downloaded build runs from the
+ * home (`src/main/boot.ts`), where no `node_modules` is beside it, so main may
+ * import nothing by name but Node and Electron (`buildLayout.test.ts`).
  */
-const BUNDLED = ['yaml', 'mdb-reader'];
+const BUNDLED = ['yaml', 'mdb-reader', 'iconv-lite'];
 
 /**
  * Comments do not ship.
@@ -121,6 +127,8 @@ export default defineConfig({
       minify: 'esbuild',
       rollupOptions: {
         input: {
+          // What `package.json` names: it picks the build to run (`src/main/boot.ts`).
+          boot: resolve('src/main/boot.ts'),
           index: resolve('src/main/index.ts'),
           // A worker thread's own entry, beside `index.js` (`app/simulatorPool.ts`).
           simulatorWorker: resolve('src/main/app/simulatorWorker.ts'),
@@ -147,7 +155,12 @@ export default defineConfig({
     ...stripComments,
     define: stamp,
     root: resolve('src/renderer'),
-    plugins: [react(), yamlPlugin(), bundleSizePlugin('renderer', CHUNK_LIMIT_KB.renderer)],
+    plugins: [
+      react(),
+      yamlPlugin(),
+      bundleSizePlugin('renderer', CHUNK_LIMIT_KB.renderer),
+      picturesListPlugin(resolve('src/renderer/public'), PICTURE_FOLDERS, PICTURES_FILE)
+    ],
     resolve: { alias: { '@shared': shared, '@renderer': resolve('src/renderer/src') } },
     build: {
       minify: 'esbuild',

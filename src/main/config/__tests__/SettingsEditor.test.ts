@@ -2109,6 +2109,26 @@ connection:
     expect(after['automation']['health']['autoRest']).toBe(false);
   });
 
+  it('writes the update channel and Always Update, and reads a channel nobody publishes as release', () => {
+    const sent = global();
+    expect(sent.updates).toEqual(DEFAULT_CONFIG.updates);
+    sent.updates = { channel: 'commit', always: true };
+    const parsed = asGlobalDraft(JSON.parse(JSON.stringify(sent)));
+    if (parsed === null) throw new Error('the draft did not parse');
+    expect(editor.saveGlobal(parsed)).toEqual({ ok: true });
+    expect(parse(fs.readFileSync(configPath, 'utf8'))['updates']).toEqual({
+      channel: 'commit',
+      always: true
+    });
+    expect(global().updates).toEqual({ channel: 'commit', always: true });
+
+    const odd = asGlobalDraft({
+      ...JSON.parse(JSON.stringify(sent)),
+      updates: { channel: 'beta' }
+    });
+    expect(odd?.updates).toEqual(DEFAULT_CONFIG.updates);
+  });
+
   // The outgrown block was read and never written back from this page before todo 118.
   it('writes the outgrown block and the supplies figures', () => {
     const draft = global();

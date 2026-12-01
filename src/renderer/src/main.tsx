@@ -3,6 +3,7 @@ import { createRoot } from 'react-dom/client';
 
 import App from './App';
 import { ErrorBoundary } from './components/ErrorBoundary';
+import UpdateCenter from './components/UpdateCenter';
 import { t } from './lib/i18n';
 import { createWebBridge } from './lib/webBridge';
 import { fromWire } from './lib/wire';
@@ -41,7 +42,9 @@ const mount = (): void => {
   root.render(
     <StrictMode>
       <ErrorBoundary>
-        <App key={mounted} />
+        <UpdateCenter>
+          <App key={mounted} />
+        </UpdateCenter>
       </ErrorBoundary>
     </StrictMode>
   );

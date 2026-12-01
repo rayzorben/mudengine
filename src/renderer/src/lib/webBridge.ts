@@ -261,6 +261,9 @@ export function createWebBridge(onRenewed: () => void, signal: AbortSignal): Ipc
 
     getConfig: () => invoke(Invoke.getConfig),
     getInternal: () => invoke(Invoke.getInternal),
+    getUpdate: () => invoke(Invoke.getUpdate),
+    checkForUpdate: () => invoke(Invoke.checkForUpdate),
+    chooseUpdate: (use) => invoke(Invoke.chooseUpdate, use),
     revealConfig: () => invoke(Invoke.revealConfig),
     revealProfiles: () => invoke(Invoke.revealProfiles),
     revealServers: () => invoke(Invoke.revealServers),
@@ -406,6 +409,7 @@ export function createWebBridge(onRenewed: () => void, signal: AbortSignal): Ipc
     onSellRun: (handler) => subscribe(Push.sellRun, handler),
     onHuntSearch: (handler) => subscribe(Push.huntSearch, handler),
     onConfig: (handler) => subscribe(Push.config, handler),
-    onInternal: (handler) => subscribe(Push.internal, handler)
+    onInternal: (handler) => subscribe(Push.internal, handler),
+    onUpdate: (handler) => subscribe(Push.update, handler)
   };
 }

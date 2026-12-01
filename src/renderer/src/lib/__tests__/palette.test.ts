@@ -103,6 +103,7 @@ function deps(over: Partial<PaletteDeps> = {}): PaletteDeps {
     toggleRail: vi.fn(),
     toggleDebug: vi.fn(),
     toggleHelp: vi.fn(),
+    checkForUpdates: null,
     toggleThemes: vi.fn(),
     toggleLoops: vi.fn(),
     trips: { areaSearch: vi.fn(), cashRun: vi.fn(), findMob: vi.fn() },
@@ -269,6 +270,13 @@ describe('the palette commands', () => {
     help.run();
     expect(toggleHelp).toHaveBeenCalledOnce();
     expect(help.movesFocus).toBe(true);
+  });
+
+  it('checks for updates only on a host that updates itself', () => {
+    const checkForUpdates = vi.fn();
+    find('update:check', { checkForUpdates }).run();
+    expect(checkForUpdates).toHaveBeenCalledOnce();
+    expect(ids()).not.toContain('update:check');
   });
 
   it('opens the theme picker, which leaves the caret where it was', () => {

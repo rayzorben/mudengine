@@ -153,6 +153,16 @@ export interface Layout {
   resources: string;
 }
 
+/** An installed program that was started through its start file (`main/boot.ts`). */
+export interface SelfUpdate {
+  /** The installed program's `SHELL`, as its start file said it. */
+  shell: number;
+  /** The installed program's own renderer, which is where its pictures are. */
+  installedRenderer: string;
+  /** The commit of the downloaded build that is running, or null for the installed one. */
+  downloaded: string | null;
+}
+
 export interface Host {
   readonly kind: HostKind;
   /** Whether this is an installed package, which is where resources live elsewhere. */
@@ -161,6 +171,8 @@ export interface Host {
   readonly defaultHome: string;
   /** The packaged resources root, or null when running from a checkout. */
   readonly resourcesPath: string | null;
+  /** What updating itself rests on, or null for a host that does not: the web host, a checkout. */
+  readonly selfUpdate: SelfUpdate | null;
   /** Where the resources might be in a checkout, probed in order. */
   resourceCandidates(): string[];
   /** For a bug report: what is running the client. */

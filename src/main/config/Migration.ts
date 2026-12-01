@@ -318,6 +318,7 @@ function migrateAll(options: MigrationOptions): void {
   statedTheRoomNames(home, note, options.template);
   statedTheArtServer(home, note, options.template);
   statedTheRoomArt(home, note, options.template);
+  statedTheUpdates(home, note, options.template);
   statedTheCombatZoom(home, note, options.template);
   statedTheTutorial(home, note, options.template);
   statedTheRoomArtOpacity(home, note, options.template);
@@ -6076,6 +6077,22 @@ function statedTheRoomArt(
 }
 
 /**
+ * The top-level `updates:` block (2026-12-01), the release channel and Always
+ * Update off, into the options file after `peers:` with the template's
+ * paragraph. Only the options file: the install updates as one. Idempotent: a
+ * block already there is left alone.
+ */
+function statedTheUpdates(
+  home: Home,
+  note: (message: string) => void,
+  template: string | undefined
+): void {
+  if (stateTemplateBlock(home, template, [], 'updates', 'peers')) {
+    note(t('notices.migration.updatesStated', { file: home.options }));
+  }
+}
+
+/**
  * `gameView.combatZoom` (todo 20261019-1358-01) into every file that states
  * `gameView:`, after `opacity`, off: the zoom shipped on, drawn from the
  * window's size, and the player asked for it off by default.
@@ -9327,8 +9344,10 @@ function theTuningBlockGainedKeys(
      * is *write the block whole, or fill the one key into the block that
      * exists*, and a file that has neither ends up with both.
      */
-    // `deathPile` came whole on 2026-12-01, with the pick-up of a death's list.
-    for (const group of ['spells', 'remotes', 'view', 'world', 'walk', 'deathPile'] as const) {
+    // `deathPile` came whole on 2026-12-01, with the pick-up of a death's list,
+    // and `update` the same day, with the client updating itself.
+    const whole = ['spells', 'remotes', 'view', 'world', 'walk', 'deathPile', 'update'] as const;
+    for (const group of whole) {
       addGroup(group, { ...DEFAULT_INTERNAL.tuning[group] });
     }
     addKey('spells', 'healRequestMs', DEFAULT_INTERNAL.tuning.spells.healRequestMs);

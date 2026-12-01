@@ -100,6 +100,14 @@ docs/
 # comments are the documentation.
 !/build/README.md
 
+# And each release's notes. `CHANGELOG.md` stays on the machine, so what
+# changed reaches a release page and an updating client only through
+# `release-notes/<version>.md`, which `release.yml` refuses a tag without.
+!/release-notes/*.md
+
+# What `npm run build:update` writes by default: a build and its `update.json`.
+/update/
+
 # Reference source cloned for comparison, never ours to track. `MMUD-Explorer`
 # is a 138 MB VB6 tree with a realm database in it; it is read here and lives
 # nowhere in this repository's history.

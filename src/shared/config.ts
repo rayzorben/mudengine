@@ -23,6 +23,7 @@ import { DEFAULT_GAME_VIEW, normalizeGameView, type GameViewConfig } from './gam
 import { DEFAULT_ART, normalizeArt, type ArtConfig } from './artConfig';
 import { asPeerGrant, NO_PEER_GRANT } from './peerGrant';
 import { DEFAULT_PEERS, normalizePeers, type PeersConfig } from './peersConfig';
+import { DEFAULT_UPDATES, normalizeUpdates, type UpdatesConfig } from './updateConfig';
 import { DEFAULT_SAFETY, normalizeSafety, type SafetyConfig } from './safety';
 import {
   DEFAULT_DROP,
@@ -2458,6 +2459,8 @@ export interface AppConfig {
   art: ArtConfig;
   /** The peer gateway, whether characters are shared through it, global only (todo 20261031-1156-01). */
   peers: PeersConfig;
+  /** Which channel the client updates itself from and whether a download is used unasked, global only. */
+  updates: UpdatesConfig;
   /** The player's own room names, in front of MegaMUD's shipped ones, global only (todo 153). */
   rooms: RoomNickname[];
 }
@@ -2900,6 +2903,7 @@ export const DEFAULT_CONFIG: AppConfig = {
   gameView: DEFAULT_GAME_VIEW,
   art: DEFAULT_ART,
   peers: DEFAULT_PEERS,
+  updates: DEFAULT_UPDATES,
   rooms: []
 };
 
@@ -3109,6 +3113,7 @@ export function normalizeConfig(input: unknown): AppConfig {
     gameView: normalizeGameView(raw['gameView']),
     art: normalizeArt(raw['art']),
     peers: normalizePeers(raw['peers']),
+    updates: normalizeUpdates(raw['updates']),
     rooms: asRoomNicknames(raw['rooms'])
   };
 }

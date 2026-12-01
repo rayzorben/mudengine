@@ -259,6 +259,8 @@ export function createWebHost(layout: Layout): Host {
     packaged: false,
     defaultHome: platformUserData(process.platform, process.env, os.homedir(), 'mudengine'),
     resourcesPath: null,
+    // Updated by its image, never by itself.
+    selfUpdate: null,
     resourceCandidates: () => [layout.resources, path.join(process.cwd(), 'resources')],
     runtime: `Node ${process.versions.node}, served over HTTP`,
     transport,

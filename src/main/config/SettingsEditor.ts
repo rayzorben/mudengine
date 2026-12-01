@@ -1126,6 +1126,7 @@ export class SettingsEditor {
       gameView: { ...config.gameView },
       art: { ...config.art },
       peers: { ...config.peers },
+      updates: { ...config.updates },
       rooms: statedRoomNames(stated['rooms']),
       logging: {
         enabled: config.logging.enabled,
@@ -1282,6 +1283,8 @@ export class SettingsEditor {
         set(['art', 'server'], artServer);
         set(['peers', 'enabled'], draft.peers.enabled);
         set(['peers', 'server'], peersServer);
+        set(['updates', 'channel'], draft.updates.channel);
+        set(['updates', 'always'], draft.updates.always);
         // Only when changed, so a hand-written list keeps its layout and comments.
         const rooms = document.get('rooms', true);
         const written = writtenRoomNames(draft.rooms);

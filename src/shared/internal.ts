@@ -2757,6 +2757,32 @@ const TUNING_DEFAULTS = {
      */
     maxIniBytes: 1_048_576
   },
+  /** The client updating itself (`main/update/`, 2026-12-01). */
+  update: {
+    /**
+     * How often the channel is asked for a newer build. Once an hour (the
+     * user, 2026-12-01): main took 92 commits on its busiest day, and a build
+     * is used at the next start whenever it came.
+     */
+    pollMs: 3_600_000,
+    /** How long the ask for `update.json` or one picture may go unanswered. */
+    requestMs: 30_000,
+    /** How long a build's download may take; a build measured 7 MB. */
+    downloadMs: 600_000,
+    /**
+     * The most `update.json` may be. One with 100 commit messages is about
+     * 40 kB; past this it is not one a build wrote.
+     */
+    mostManifestBytes: 2_000_000,
+    /** The most a build's download may be, packed: nine times the 7 MB measured. */
+    mostBuildBytes: 64_000_000,
+    /** The most a build may unpack to, so a download that unpacks without end fills no disk. */
+    mostUnpackedBytes: 256_000_000,
+    /** Pictures fetched side by side, so a release with many is not asked for all at once. */
+    picturesAtOnce: 4,
+    /** Past this, `updates/update.log` starts afresh. */
+    logBytes: 1_000_000
+  },
   /**
    * Serving the window over HTTP (`MUDENGINE_WEB=1`; see `main/host/web/`).
    */

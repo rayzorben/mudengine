@@ -73,6 +73,14 @@ jobs:
           fi
           echo "v${pkg}"
 
+      # The release page and the release channel's `update.json` both open
+      # with `release-notes/<version>.md`: what changed, in a page of prose.
+      # Missing, or still the gathered CHANGELOG entries, the tag is refused
+      # here, before three runners build installers for it.
+      - name: The release has its notes
+        if: startsWith(github.ref, 'refs/tags/v') || inputs.publish
+        run: npm run --silent release:notes -- --check
+
       - run: npm run lint
 
       # The unit suite and the realm conversions. `test:realm` converts the real
@@ -272,6 +280,10 @@ jobs:
     # A tag publishes. A manual run publishes only when asked, so the workflow
     # can be used to get something to test with.
     if: startsWith(github.ref, 'refs/tags/v') || inputs.publish
+    env:
+      # In the job's environment so a step `if` can read it, as the image job's
+      # Docker Hub name is.
+      UPDATE_SIGNING_KEY: ${{ secrets.UPDATE_SIGNING_KEY }}
     steps:
       - uses: actions/checkout@v4
 
@@ -296,6 +308,31 @@ jobs:
           path: artifacts
           merge-multiple: true
 
+      # The release channel's build: what an installed client downloads and
+      # starts instead of the build it was installed with
+      # (`scripts/build-update.mjs`, `src/main/update/`). JavaScript, so one
+      # build here serves all three platforms. It rides on the release as two
+      # more files, and `releases/latest/download/update.json` is the address
+      # every client on the release channel asks.
+      #
+      # Without the signing key there is no build and the release still goes
+      # out: its installers work, and its clients are offered nothing until a
+      # release that has one.
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - run: npm ci
+
+      - name: Build, pack and sign the release channel's build
+        if: env.UPDATE_SIGNING_KEY != ''
+        run: |
+          npx electron-vite build
+          npm run build:update -- --channel release --out artifacts
+        env:
+          ART_BUILD_SECRET: ${{ secrets.ART_BUILD_SECRET }}
+
       - name: What is being published
         run: ls -lh artifacts
 
@@ -303,8 +340,9 @@ jobs:
       # outright: it was `--draft` so somebody read the notes before it was
       # announced, and the cost was that a draft never appears on the
       # repository's front page — v0.5.0 sat there as one, and the front page
-      # showed no release at all. The notes are the fixed text above, so
-      # there is nothing to read before publishing that was not read here.
+      # showed no release at all. The page opens with
+      # `release-notes/<version>.md`, which `verify` refused the tag without,
+      # and the fixed text below follows it.
       - name: Create the release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -313,7 +351,11 @@ jobs:
           tag="${GITHUB_REF_NAME}"
           case "$tag" in v*) ;; *) tag="v${version}" ;; esac
 
-          cat > notes.md <<'NOTES'
+          npm run --silent release:notes -- --check "$version"
+          cp "release-notes/${version}.md" notes.md
+
+          cat >> notes.md <<'NOTES'
+
           ### Install
 
           | | |
@@ -321,6 +363,10 @@ jobs:
           | **Windows** | `-win-x64-setup.exe` — the installer. `-win-x64.zip` if you would rather not install. |
           | **macOS** | `-mac-arm64.dmg` on Apple silicon, `-mac-x64.dmg` on Intel. |
           | **Linux** | `.AppImage` runs anywhere (`chmod +x`, then run it). `.deb` for Debian and Ubuntu. |
+
+          Once installed, mudengine downloads each later release by itself and
+          shows **Update available**. `update.json` and `mudengine-build-*.tar.gz`
+          are what it downloads; there is nothing in them to install by hand.
 
           ### These builds are not signed
 
