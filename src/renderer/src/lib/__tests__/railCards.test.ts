@@ -26,6 +26,12 @@ describe('where each card is wanted on the rail', () => {
     expect(preferredOn('conversation', on(49))).toEqual({ x: 0, y: 49, w: 49, h: 21 });
   });
 
+  it('wants the quest book the whole rail wide, for the book and the steps side by side', () => {
+    const book = preferredOn('quests', on(49));
+    expect(book.w).toBe(49);
+    expect(book.h).toBeLessThan(preferredOn('map', on(49)).h);
+  });
+
   it('shares a cell with no other card’s, with every card open', () => {
     const boxes = ALL.map((id) => preferredOn(id, on(49)));
     expect(boxes.every((a, i) => boxes.every((b, j) => i === j || !overlaps(a, b)))).toBe(true);

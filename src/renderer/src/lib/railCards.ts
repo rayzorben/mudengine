@@ -80,9 +80,6 @@ const PREFERRED: Record<CardId, GridBox> = {
   gang: { x: 29, y: 140, w: 20, h: 13 },
   // Two vaults and a total, which is more banking than most characters do.
   banks: { x: 29, y: 153, w: 20, h: 12 },
-  // A row's progress figure sits after the quest's name, outside its column
-  // at 260px (`npm run smoke`, 2026-10-03).
-  quests: { x: 0, y: 150, w: 29, h: 27 },
   extension: { x: 0, y: 177, w: 29, h: 31 },
   // One task: a heading row, a sentence, a note and a four-row readout.
   automations: { x: 29, y: 183, w: 20, h: 14 },
@@ -96,7 +93,11 @@ const PREFERRED: Record<CardId, GridBox> = {
   // (`FIXED_ABOVE`). Kept because the record names every card.
   toolbar: { x: 0, y: 270, w: 49, h: 4 },
   // The whole rail's width: who is rated on one line, the find field, and five ranked spots of four lines each.
-  hunting: { x: 0, y: 274, w: 49, h: 38 }
+  hunting: { x: 0, y: 274, w: 49, h: 38 },
+  // The whole rail's width and short (user, 2026-12-01): the book and the
+  // opened quest's steps stand side by side from 600px of body, and each
+  // scrolls on its own.
+  quests: { x: 0, y: 312, w: 49, h: 24 }
 };
 
 /** Cards in the order the rail with every card open reads, top row first. */

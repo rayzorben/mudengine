@@ -11,7 +11,7 @@ import { useCallback, useRef } from 'react';
 
 import type { CardChrome } from '../components/BentoCard';
 import type { CardDrag } from './useCardDrag';
-import { DEFAULT_FLOAT } from './useCardLayout';
+import { floatSizeOf } from './useCardLayout';
 import {
   isFixedCard,
   type CardId,
@@ -64,17 +64,15 @@ export function useCardChrome(
    * A put-away card brought out over the console rather than onto the rail —
    * the second control on every row of the picker's list.
    *
-   * Centred on the workspace, from the float's own shipped size, so no pixel
+   * Centred on the workspace, from the card's own shipped float size, so no pixel
    * or fraction constant is invented for the position. Two cards floated in a
    * row land on each other; the second is `raise`d above the first, which is
    * both visible and what a person who just asked for it expects to see.
    * Cascading them would need a step nothing measures.
    */
   const floatCard = useCallback((id: CardId) => {
-    cardsRef.current.lift(id, {
-      x: (1 - DEFAULT_FLOAT.w) / 2,
-      y: (1 - DEFAULT_FLOAT.h) / 2
-    });
+    const size = floatSizeOf(id);
+    cardsRef.current.lift(id, { x: (1 - size.w) / 2, y: (1 - size.h) / 2 });
     cardsRef.current.raise(id);
   }, []);
 

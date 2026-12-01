@@ -72,7 +72,7 @@ export function useLoopBuilder({
   /**
    * Bring the loop builder out.
    *
-   * As a **float**, sized to most of the workspace, the first time: a map
+   * As a **float**, sized to most of the workspace (`floatSizeOf`), the first time: a map
    * somebody clicks rooms on wants more of the screen than a rail slot, and
    * the float is the one placement whose height is the player's. Already on
    * screen, it is raised if floating and otherwise left where the player put
@@ -81,7 +81,7 @@ export function useLoopBuilder({
    */
   const openBuilder = useCallback(() => {
     if (session === NO_SESSION) return;
-    if (!cards.isShown('builder')) cards.lift('builder', { x: 0.03, y: 0.04 }, { w: 0.6, h: 0.9 });
+    if (!cards.isShown('builder')) cards.lift('builder', { x: 0.03, y: 0.04 });
     else if (cards.floatOf('builder') !== undefined) cards.raise('builder');
     returnFocus();
   }, [cards, returnFocus, session]);

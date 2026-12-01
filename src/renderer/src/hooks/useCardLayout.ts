@@ -136,6 +136,22 @@ export const DEFAULT_FLOAT = {
 } as const;
 
 /**
+ * The cards a float's shipped size is too small for, each with its own, in
+ * fractions of the workspace: the quest book wide and short, for the book and
+ * the opened quest's steps side by side (user, 2026-12-01), and the loop
+ * builder most of the workspace, for a map somebody clicks rooms on.
+ */
+const FLOAT_SIZES: Partial<Record<CardId, { w: number; h: number }>> = {
+  quests: { w: 0.6, h: 0.45 },
+  builder: { w: 0.6, h: 0.9 }
+};
+
+/** How big a card dropped over the console with no size of its own is. */
+export function floatSizeOf(id: CardId): { w: number; h: number } {
+  return FLOAT_SIZES[id] ?? DEFAULT_FLOAT;
+}
+
+/**
  * Cards whose shipped home is over the console: the party where festus keeps
  * it, solid, in the console's upper middle (user, 2026-10-06).
  */
@@ -323,7 +339,7 @@ function sameEntries<T>(
  * dropped here would have taken a card out of view on the next character
  * switch because somebody lined it up with its neighbour. What is *not* its
  * own — where it is, and how big — is the caller's to state, and falls back to
- * what it had and then to what a float ships at.
+ * what it had and then to what this card's float ships at (`floatSizeOf`).
  */
 export function lifted(
   id: CardId,
@@ -337,8 +353,8 @@ export function lifted(
       {
         x: at.x,
         y: at.y,
-        w: size?.w ?? existing?.w ?? DEFAULT_FLOAT.w,
-        h: size?.h ?? existing?.h ?? DEFAULT_FLOAT.h
+        w: size?.w ?? existing?.w ?? floatSizeOf(id).w,
+        h: size?.h ?? existing?.h ?? floatSizeOf(id).h
       },
       MIN_FLOAT
     ),
@@ -459,6 +475,7 @@ function readFloat(value: unknown): FloatState | null {
   if (typeof value !== 'object' || value === null) return null;
   const raw = value as Record<string, unknown>;
   if (!isCardId(raw['id'])) return null;
+  const shipped = floatSizeOf(raw['id']);
   const number = (key: string, fallback: number): number => {
     const found = raw[key];
     return typeof found === 'number' && Number.isFinite(found) ? found : fallback;
@@ -472,8 +489,8 @@ function readFloat(value: unknown): FloatState | null {
       {
         x: number('x', 0.4),
         y: number('y', 0.3),
-        w: number('w', DEFAULT_FLOAT.w),
-        h: number('h', DEFAULT_FLOAT.h)
+        w: number('w', shipped.w),
+        h: number('h', shipped.h)
       },
       MIN_FLOAT
     ),

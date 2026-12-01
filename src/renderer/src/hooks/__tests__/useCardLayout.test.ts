@@ -4,6 +4,7 @@ import {
   DEFAULT_FLOAT,
   docked,
   floatAlphas,
+  floatSizeOf,
   lifted,
   normalizeLayout,
   placed,
@@ -361,6 +362,20 @@ describe('lifting a card over the console', () => {
     const before = { id: 'map', x: 0, y: 0, w: 0.5, h: 0.5, solidity: 0.4 } as const;
     expect(lifted('map', before, where)).toMatchObject({ w: 0.5, h: 0.5, solidity: 0.4 });
     expect(lifted('map', before, where, { w: 0.2, h: 0.9 })).toMatchObject({ w: 0.2, h: 0.9 });
+  });
+
+  /*
+   * The quest book draws its tiles and the opened quest's steps side by side
+   * from 600px of body, so its float ships wide and short (user, 2026-12-01).
+   */
+  it('ships the quest book wide and short, and keeps a size it was given', () => {
+    const book = lifted('quests', undefined, where);
+    expect(book).toMatchObject(floatSizeOf('quests'));
+    expect(book.w).toBeGreaterThan(DEFAULT_FLOAT.w * 2);
+    expect(book.w).toBeGreaterThan(book.h);
+    const before = { id: 'quests', x: 0, y: 0, w: 0.3, h: 0.7, solidity: 0.4 } as const;
+    expect(lifted('quests', before, where)).toMatchObject({ w: 0.3, h: 0.7 });
+    expect(floatSizeOf('map')).toBe(DEFAULT_FLOAT);
   });
 
   /*
