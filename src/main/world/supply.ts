@@ -16,6 +16,8 @@ export type SupplyTrigger =
   | { kind: 'drop' | 'arrive' | 'death'; monster: number }
   | { kind: 'fight' | 'attack'; monster: number; chance: number }
   | { kind: 'use'; item: number }
+  /** A spell a class learns, cast by a player (format 89). */
+  | { kind: 'cast'; spell: number }
   | { kind: 'ask'; monster: number; say: string; gate: SupplyGate }
   /** A phrase typed in any of `rooms`, which share one command block. */
   | { kind: 'say'; rooms: [RoomId, ...RoomId[]]; say: string; gate: SupplyGate };
@@ -30,6 +32,7 @@ export function castBy(by: SupplyTrigger): { monster: number; when: MonsterRun }
       return { monster: by.monster, when: by.kind };
     case 'drop':
     case 'use':
+    case 'cast':
     case 'ask':
     case 'say':
       return null;
@@ -117,6 +120,8 @@ function triggerOf(record: Record<string, unknown>): SupplyTrigger | null {
     }
     case 'use':
       return isCount(record['it']) ? { kind, item: record['it'] } : null;
+    case 'cast':
+      return isCount(record['sp']) ? { kind, spell: record['sp'] } : null;
     case 'ask':
       return isCount(monster) && say !== null ? { kind, monster, say, gate: gateOf(record) } : null;
     case 'say': {

@@ -8,6 +8,7 @@
 import type { ItemErrand } from '../automation/ItemErrand';
 import type { LightPlanner } from '../automation/LightAhead';
 import type { CharacterTracker } from '../parse/CharacterTracker';
+import { castLights, type CastLightWorld } from '../world/castLights';
 import type { WorldGraph } from '../world/WorldGraph';
 import { realmLights } from '../../shared/lightPlan';
 import { nextStop, splitStop } from '../../shared/loops';
@@ -19,12 +20,13 @@ export interface LightPlannerModules {
   tracker: Pick<CharacterTracker, 'current'>;
   errands: Pick<Errands, 'travellerNow' | 'routeBetween' | 'stopRoom'>;
   itemErrand: Pick<ItemErrand, 'collect' | 'running'>;
-  world: Pick<WorldGraph, 'itemsWhere' | 'stockingPlaces'> | undefined;
+  world: (Pick<WorldGraph, 'itemsWhere' | 'stockingPlaces'> & CastLightWorld) | undefined;
 }
 
 export function lightPlanner(modules: () => LightPlannerModules): LightPlanner {
   return {
     lights: () => realmLights(modules().world?.itemsWhere((item) => item.kind === 'light') ?? []),
+    castLights: () => castLights(modules().world),
     counters: (items) => {
       const { world, tracker, errands } = modules();
       const state = tracker.current;

@@ -47,6 +47,14 @@
  *   is walking the character: a route's next step may be dark again, and a
  *   torch put out and relit at every doorway is two commands per doorway.
  *
+ * ## A light a spell makes
+ *
+ * With nothing carried that would do, a spell the character knows that hands
+ * over a light is cast (illuminate's light ball; `src/shared/castLight.ts`),
+ * and `light <item>` goes out behind it, since the server says nothing when
+ * the item lands. A cast that fails or is refused is asked again once the
+ * first ask has expired.
+ *
  * Proposes to `CommandQueue`; nothing here touches a socket. `movement` band
  * for the two that must precede a step, `probe` for the look and the
  * extinguish, which can wait a turn.
@@ -56,17 +64,20 @@ import { t } from '../app/i18n';
 import { tuning } from '../app/tuning';
 import type { Block } from '../../shared/blocks';
 import type { SafetyDecision } from '../../shared/automation';
+import { chooseCast, knownCastLights, type CastLight } from '../../shared/castLight';
 import { isBlinding, type CharacterState } from '../../shared/character';
 import type { MovementConfig } from '../../shared/config';
 import {
   carriedLights,
   chooseLight,
+  guessLight,
   lightIsUsable,
   needsLightAt,
   pastLighting,
   type CarriedLight,
   type LightChoice
 } from '../../shared/light';
+import { castWord } from '../../shared/spellcraft';
 import type { SessionModule } from './Module';
 
 export interface LightEvents {
@@ -77,6 +88,8 @@ export interface LightEvents {
   escaping?(): boolean;
   /** Whether a move is outstanding; see `SearchEvents.moveInFlight`. */
   moveInFlight?(): boolean;
+  /** The realm's spells that hand over a light (`world/castLights.ts`). */
+  castLights?(): readonly CastLight[];
 }
 
 /** What `beforeStep` is told about the room being stepped into. */
@@ -110,6 +123,10 @@ export class AutoLight implements SessionModule {
   private refusedOver: string | null = null;
   /** The light last asked for, so the refusal can name it. */
   private asked: string | null = null;
+  /** The light spell last cast, so its failure can be told from another spell's. */
+  private castSpell: string | null = null;
+  /** When a cast that failed or was refused may be asked again in the same room. */
+  private castAgainAt = 0;
 
   constructor(
     private config: MovementConfig,
@@ -132,6 +149,8 @@ export class AutoLight implements SessionModule {
     this.litAt = 0;
     this.refusedOver = null;
     this.asked = null;
+    this.castSpell = null;
+    this.castAgainAt = 0;
   }
 
   /**
@@ -179,6 +198,8 @@ export class AutoLight implements SessionModule {
       if (decision !== null && this.arrivalLitIn === decision) return;
       const dark = isBlinding(phrase) || this.config.lightDimRooms;
       if (!dark) return;
+      // A cast that missed is asked again only once its own ask has expired (`castMissed`).
+      if (this.now() < this.castAgainAt) return;
       this.arrivalLitIn = decision;
       /*
        * The realm's level where it records one — and `undefined`, not zero,
@@ -202,6 +223,10 @@ export class AutoLight implements SessionModule {
     if (!this.on(state)) return;
     if (block.type === 'light-refused') {
       this.refused(state);
+      return;
+    }
+    if (block.type === 'spell-failed' || block.type === 'spell-refused') {
+      this.castMissed(block.groups['spell'], state);
       return;
     }
     if (block.type !== 'user-equipped') return;
@@ -245,7 +270,38 @@ export class AutoLight implements SessionModule {
     // Nor in a room past lighting (`provide`).
     const level = state.room.lightLevel;
     if (level !== undefined && pastLighting(level, tuning().light.ignoreDarkerThan)) return false;
-    return lights.some((light) => !light.lit && lightIsUsable(light));
+    if (lights.some((light) => !light.lit && lightIsUsable(light))) return true;
+    // A light already lit and still dark is the walk's to report; a cast adds nothing to it.
+    if (lights.some((light) => light.lit && lightIsUsable(light))) return false;
+    const cast = this.castFor(level, state);
+    return cast !== null && hasManaFor(cast, state);
+  }
+
+  /** The light spell this character knows that would do for a room at `level`, or null. */
+  private castFor(level: number | undefined, state: CharacterState): CastLight | null {
+    const known = knownCastLights(state.spellbook, this.events.castLights?.() ?? []);
+    return chooseCast(level, state.sight?.vision ?? 0, known, this.config.lightDimRooms);
+  }
+
+  /**
+   * `You attempt to cast illuminate, but fail.` or `You have already cast a
+   * spell this round!` inside the cast's own window: no light ball came, so
+   * the arrival decision is open again once this ask has expired. Sooner, the
+   * same round would refuse the same cast on every statline.
+   */
+  private castMissed(spell: string | undefined, state: CharacterState): void {
+    const expires = this.litAt + tuning().light.expiresMs;
+    if (this.castSpell === null || this.now() >= expires) return;
+    if (spell !== undefined && spell.toLowerCase() !== this.castSpell.toLowerCase()) return;
+    this.arrivalLitIn = null;
+    this.castAgainAt = expires;
+    this.events.decided?.({
+      at: this.now(),
+      action: 'light',
+      because: t('automation.light.becauseDark', { room: state.room.name ?? '?' }),
+      acted: false,
+      refused: t('automation.light.castMissed', { spell: this.castSpell })
+    });
   }
 
   /**
@@ -308,14 +364,7 @@ export class AutoLight implements SessionModule {
     if (this.refusedOver === packKey(lights)) return;
     let choice: LightChoice;
     if (level === undefined) {
-      const usable = lights
-        .filter((light) => !light.lit && lightIsUsable(light))
-        .sort((a, b) => (b.reach ?? -1) - (a.reach ?? -1));
-      choice = lights.some((light) => light.lit && lightIsUsable(light))
-        ? { kind: 'lit' }
-        : usable[0] === undefined
-          ? { kind: 'none', reason: lights.length === 0 ? 'nothing carried' : 'nothing usable' }
-          : { kind: 'ready', light: usable[0], guess: true };
+      choice = guessLight(lights);
     } else {
       if (!needsLightAt(level, vision, dim)) return;
       if (pastLighting(level, tuning().light.ignoreDarkerThan)) {
@@ -330,7 +379,9 @@ export class AutoLight implements SessionModule {
       choice.kind === 'ready' ? choice.light.name : choice.reason
     }`;
     if (choice.kind === 'none') {
-      this.decline(key, where, refusalFor(choice.reason, lights));
+      const cast = this.castFor(level, state);
+      if (cast === null) this.decline(key, where, refusalFor(choice.reason, lights));
+      else this.cast(cast, `${where}|${level ?? '?'}`, where, state, priority, lights);
       return;
     }
 
@@ -347,7 +398,30 @@ export class AutoLight implements SessionModule {
      */
     if (this.lastKey === key && this.now() - this.litAt < tuning().light.expiresMs) return;
     this.lastKey = key;
-    // `chooseLight` readies another only over a light that is spent or does not reach.
+    this.light(choice.light.name, where, priority, lights);
+    this.events.decided?.({
+      at: this.now(),
+      action: 'light',
+      because: t('automation.light.becauseDark', { room: where }),
+      acted: true,
+      ...(choice.guess
+        ? { refused: t('automation.light.guessedReach', { item: choice.light.name }) }
+        : {})
+    });
+  }
+
+  /**
+   * `light <item>`, behind a `remove` of whatever sits in the readied slot:
+   * a light is readied over another only where that one is spent or does not
+   * reach (`chooseLight`), and `light` over an occupied slot is refused.
+   */
+  private light(
+    item: string,
+    where: string,
+    priority: 'movement' | 'probe',
+    lights: readonly CarriedLight[],
+    cast?: { command: string; spell: string }
+  ): void {
     const readied = lights.find((light) => light.lit);
     const expiresAt = this.now() + tuning().light.expiresMs;
     if (readied !== undefined) {
@@ -362,24 +436,57 @@ export class AutoLight implements SessionModule {
         decision: 'light-lit'
       });
     }
+    if (cast !== undefined) {
+      this.queue.enqueue({
+        command: cast.command,
+        priority,
+        coalesceKey: 'light:cast',
+        expiresAt,
+        reason: t('automation.light.reasonCast', { spell: cast.spell, item, room: where }),
+        decision: 'light-lit'
+      });
+    }
     this.queue.enqueue({
-      command: `light ${choice.light.name}`,
+      command: `light ${item}`,
       priority,
       coalesceKey: 'light',
       expiresAt,
-      reason: t('automation.light.reasonLight', { item: choice.light.name, room: where }),
+      reason: t('automation.light.reasonLight', { item, room: where }),
       decision: 'light-lit'
     });
     this.litAt = this.now();
-    this.asked = choice.light.name;
+    this.asked = item;
+    this.castSpell = cast?.spell ?? null;
+  }
+
+  /**
+   * Nothing carried would do and a known spell makes a light: the spell, then
+   * `light` for what it hands over, which the pack does not show yet. Not
+   * cast on mana the statline says is short.
+   */
+  private cast(
+    cast: CastLight,
+    room: string,
+    where: string,
+    state: CharacterState,
+    priority: 'movement' | 'probe',
+    lights: readonly CarriedLight[]
+  ): void {
+    const key = `${room}|cast|${cast.spell}`;
+    if (!hasManaFor(cast, state)) {
+      const short = { spell: cast.spell, item: cast.item, mana: cast.mana ?? 0 };
+      this.decline(`${key}|mana`, where, t('automation.light.refusalCastMana', short));
+      return;
+    }
+    if (this.lastKey === key && this.now() - this.litAt < tuning().light.expiresMs) return;
+    this.lastKey = key;
+    const command = castWord(cast.spell, state.spellbook, () => cast.short);
+    this.light(cast.item, where, priority, lights, { command, spell: cast.spell });
     this.events.decided?.({
       at: this.now(),
       action: 'light',
       because: t('automation.light.becauseDark', { room: where }),
-      acted: true,
-      ...(choice.guess
-        ? { refused: t('automation.light.guessedReach', { item: choice.light.name }) }
-        : {})
+      acted: true
     });
   }
 
@@ -445,6 +552,12 @@ function arrivalKey(room: string, lights: readonly CarriedLight[]): string {
 function packKey(lights: readonly CarriedLight[]): string {
   const pack = lights.map((light) => `${light.name}:${light.lit ? 1 : 0}:${light.charges ?? '?'}`);
   return pack.sort().join(',');
+}
+
+/** Whether the mana the statline last stated pays for the cast; unstated on either side is tried. */
+function hasManaFor(cast: CastLight, state: CharacterState): boolean {
+  const mana = state.vitals.mana;
+  return mana === null || cast.mana === null || mana >= cast.mana;
 }
 
 function roomKey(state: CharacterState): string | null {

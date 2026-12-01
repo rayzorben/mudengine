@@ -452,6 +452,123 @@ describe('whether a light is coming', () => {
 });
 
 /*
+ * Stock MajorMUD's and GreaterMUD's illuminate: block 4012 is `giveitem 1085`,
+ * a light ball of reach 100, and the server prints nothing for the item.
+ */
+describe('a light a spell makes', () => {
+  const ILLUMINATE = {
+    spell: 'illuminate',
+    short: 'illu',
+    mana: 4,
+    item: 'light ball',
+    reach: 100
+  };
+  const casting = (): AutoLight =>
+    new AutoLight(movement(), true, queue, {
+      decided: (decision) => decisions.push(decision),
+      castLights: () => [ILLUMINATE]
+    });
+  const mage = (items: ItemEntity[] = [], mana: number | null = 20): CharacterState => {
+    const state = character(items);
+    return {
+      ...state,
+      vitals: { ...state.vitals, mana },
+      spellbook: [{ name: 'illuminate', short: 'illu', level: 2, cost: 4 }]
+    };
+  };
+  const ball = (over: Partial<ItemEntity> = {}): ItemEntity => ({
+    ...wireItem('light ball'),
+    kind: 'light',
+    abilities: [[54, 100]],
+    ...over
+  });
+
+  it('casts it with nothing carried, and lights what it hands over', () => {
+    casting().beforeStep({ name: 'Sewer Tunnel', light: -175 }, mage());
+    drain();
+    expect(sent).toEqual(['illu', 'light light ball']);
+    expect(offers.decisionOf('illu')).toBe('light-lit');
+    expect(decisions).toEqual([expect.objectContaining({ action: 'light', acted: true })]);
+  });
+
+  it('lights a light ball already carried without casting again', () => {
+    casting().beforeStep({ name: 'Sewer Tunnel', light: -175 }, mage([ball()]));
+    drain();
+    expect(sent).toEqual(['light light ball']);
+  });
+
+  it('removes a burned-out light before the cast', () => {
+    const spent = torch({ equipped: true, slot: 'Readied', charges: 0 });
+    casting().beforeStep({ name: 'Sewer Tunnel', light: -175 }, mage([spent]));
+    drain();
+    expect(sent).toEqual(['remove torch', 'illu', 'light light ball']);
+  });
+
+  it('casts nothing for a character whose spellbook does not list it', () => {
+    casting().beforeStep({ name: 'Sewer Tunnel', light: -175 }, character([]));
+    drain();
+    expect(sent).toEqual([]);
+    expect(decisions.at(-1)?.refused).toBe(t('automation.light.refusalNothingCarried'));
+  });
+
+  it('casts nothing a light ball would not make readable, or on mana the status line says is short', () => {
+    casting().beforeStep({ name: 'Black Pit', light: -300 }, mage());
+    drain();
+    expect(sent).toEqual([]);
+    casting().beforeStep({ name: 'Sewer Tunnel', light: -175 }, mage([], 3));
+    drain();
+    expect(sent).toEqual([]);
+    expect(decisions.at(-1)?.refused).toBe(
+      t('automation.light.refusalCastMana', { spell: 'illuminate', item: 'light ball', mana: 4 })
+    );
+    // Positive control: unstated mana is tried.
+    casting().beforeStep({ name: 'Sewer Tunnel', light: -175 }, mage([], null));
+    drain();
+    expect(sent).toEqual(['illu', 'light light ball']);
+  });
+
+  it('asks again in the same dark room after the cast failed, once the first ask expired', () => {
+    const auto = casting();
+    const base = mage();
+    const dark: CharacterState = { ...base, room: { ...base.room, light: 'very dark' } };
+    const next: CharacterState = { ...dark, room: { ...dark.room, number: 2148 } };
+    const once = ['illu', 'light light ball'];
+    auto.onCharacter(dark, false);
+    drain();
+    expect(sent).toEqual(once);
+    // Another spell's failure opens nothing: the decision for this room and pack is spent.
+    auto.onBlock(block('spell-failed', { spell: 'bless' }), dark);
+    vi.advanceTimersByTime(5000);
+    auto.onCharacter(dark, false);
+    drain();
+    expect(sent).toEqual(once);
+    // The cast's own failure opens it, and the next ask waits for the first to expire.
+    auto.onCharacter(next, false);
+    drain();
+    auto.onBlock(block('spell-failed', { spell: 'illuminate' }), next);
+    expect(decisions.at(-1)).toMatchObject({
+      acted: false,
+      refused: t('automation.light.castMissed', { spell: 'illuminate' })
+    });
+    auto.onCharacter(next, false);
+    drain();
+    expect(sent).toEqual([...once, ...once]);
+    vi.advanceTimersByTime(5000);
+    auto.onCharacter(next, false);
+    drain();
+    expect(sent).toEqual([...once, ...once, ...once]);
+  });
+
+  it('tells the walk a light is coming, and not when one is lit already', () => {
+    expect(casting().couldReady(mage())).toBe(true);
+    expect(casting().couldReady(mage([], 3))).toBe(false);
+    const lit = ball({ equipped: true, slot: 'Readied', charges: 700 });
+    expect(casting().couldReady(mage([lit]))).toBe(false);
+    expect(make().couldReady(mage())).toBe(false);
+  });
+});
+
+/*
  * rayzor, 2026-10-09 (todo 30): a lit torch in a sewer under `lightDimRooms`,
  * a brass lamp in the pack, and `light brass lamp` refused 118 times.
  */

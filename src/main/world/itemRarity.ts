@@ -18,7 +18,8 @@ import {
   type WorldItem,
   type WorldMob,
   type WorldRoom,
-  type WorldShop
+  type WorldShop,
+  type WorldSpell
 } from '../../shared/world';
 import type { Shelf, SupplyGate, SupplyRun, SupplyTrigger, WorldSupply } from './supply';
 
@@ -28,6 +29,7 @@ export interface RarityWorld {
   everyRoom(): Iterable<WorldRoom>;
   item(id: number): Pick<WorldItem, 'name' | 'limit' | 'kind'> | undefined;
   mobById(id: number): Pick<WorldMob, 'name'> | undefined;
+  spellById(id: number): Pick<WorldSpell, 'name'> | null;
   shop(id: number): Pick<WorldShop, 'name'> | undefined;
   readonly info: { family: RealmFamily | null };
 }
@@ -233,6 +235,9 @@ export class RarityBook {
         return (monsters.get(by.monster) ?? 0) * by.chance;
       case 'use':
         return items.get(by.item) ?? 0;
+      case 'cast':
+        // Whoever knows the spell casts it when they like.
+        return this.gateRate({ kind: 'onDemand' }, items);
       case 'ask':
       case 'say':
         return this.gateRate(by.gate, items);
@@ -296,6 +301,12 @@ export class RarityBook {
         return {
           kind: this.world.item(by.item)?.kind === 'container' ? 'open' : 'use',
           item: this.itemName(by.item),
+          copies
+        };
+      case 'cast':
+        return {
+          kind: 'cast',
+          spell: this.world.spellById(by.spell)?.name ?? `#${by.spell}`,
           copies
         };
       case 'ask':

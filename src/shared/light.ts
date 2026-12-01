@@ -263,6 +263,20 @@ export function chooseLight(
 }
 
 /**
+ * The light to ready in a dark room the realm records no level for: the
+ * phrase said it is dark and nothing says how dark, so the strongest usable
+ * unlit light is tried, as a `guess`, unless a usable one is lit already.
+ */
+export function guessLight(lights: ReadonlyArray<CarriedLight>): LightChoice {
+  if (lights.some((light) => light.lit && lightIsUsable(light))) return { kind: 'lit' };
+  const strongest = lights
+    .filter((light) => !light.lit && lightIsUsable(light))
+    .sort((a, b) => (b.reach ?? -1) - (a.reach ?? -1))[0];
+  if (strongest !== undefined) return { kind: 'ready', light: strongest, guess: true };
+  return { kind: 'none', reason: lights.length === 0 ? 'nothing carried' : 'nothing usable' };
+}
+
+/**
  * Whether a room at `level` is past lighting: darker than −`darkest`
  * (`tuning.light.ignoreDarkerThan`), so nothing is lit or bought for it.
  */

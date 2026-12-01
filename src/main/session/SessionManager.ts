@@ -120,6 +120,7 @@ import { trainTrip } from './trainPlanner';
 import { huntPlanner } from './huntPlanner';
 import { legPlanner, stopErrandLeg } from './legPlanner';
 import { stopLeg } from './stopLeg';
+import { lightEvents } from './lightEvents';
 import { lightPlanner } from './lightPlanner';
 import { outgrownTrip } from './outgrownPlanner';
 import { questKeep } from './questKeep';
@@ -943,8 +944,7 @@ export class SessionManager {
     );
     this.light = new AutoLight(automation.movement, automation.enabled, this.queue, {
       ...reports,
-      escaping: () => this.travel.isRetreating(),
-      moveInFlight
+      ...lightEvents(this.world, () => this.travel.isRetreating(), moveInFlight)
     });
     /*
      * The shadows, asked for between fights and, with Auto-Sneak on Move, before

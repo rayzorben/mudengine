@@ -38,6 +38,8 @@ function sentence(from: RarityFrom): string {
       return t('cards.reference.item.rarity.use', { item: from.item });
     case 'open':
       return t('cards.reference.item.rarity.open', { item: from.item });
+    case 'cast':
+      return t('cards.reference.item.rarity.cast', { spell: from.spell });
     case 'ask':
       return t('cards.reference.item.rarity.ask', { who: from.who, say: from.say });
     case 'say': {

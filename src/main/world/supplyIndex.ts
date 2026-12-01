@@ -38,13 +38,15 @@ export type BuiltPicks = Array<Array<[number, number]>>;
 /**
  * What runs: a monster arriving (its drops are rolled then, `Mob.cs:713`, and
  * its `CreateSpell` cast), dying, casting between rounds or as a blow (`p` the
- * chance a round), an item used (`CastsSp`), or a phrase asked of a monster or
- * typed in a room (`q` a quest flag on the way, `u` the items it uses up).
+ * chance a round), an item used (`CastsSp`), a spell a class learns and a
+ * player casts (format 89), or a phrase asked of a monster or typed in a room
+ * (`q` a quest flag on the way, `u` the items it uses up).
  */
 export type BuiltRunBy =
   | { k: 'drop' | 'arrive' | 'death'; m: number }
   | { k: 'fight' | 'attack'; m: number; p: number }
   | { k: 'use'; it: number }
+  | { k: 'cast'; sp: number }
   | { k: 'ask'; m: number; say: string; q?: 1; u?: number[] }
   /** Every room whose command block holds the phrase, as `map/room`. */
   | { k: 'say'; at: string[]; say: string; q?: 1; u?: number[] };
@@ -469,6 +471,14 @@ export function indexSupply(
     const it = number(row['Number']);
     if (it === null || it <= 0) continue;
     for (const spell of castsOf(row)) push({ k: 'use', it }, makings.spell(spell));
+  }
+
+  // A spell with a magery type and a casting word is one a class learns and a player casts:
+  // illuminate runs block 4012, `giveitem 1085`, the light ball no shop or monster has. The
+  // room triggers (`fortress trigger`) carry a magery type and no word, so `cast` cannot name them.
+  for (const spell of [...spells].sort((a, b) => a.id - b.id)) {
+    if ((spell.mt ?? 0) === 0 || (spell.short ?? '').length === 0) continue;
+    push({ k: 'cast', sp: spell.id }, makings.spell(spell.id));
   }
 
   const rooms = [...(source.table('Rooms')?.rows ?? [])].sort(

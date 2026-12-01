@@ -17,7 +17,8 @@ import type { SafetyDecision } from '../../shared/automation';
 import type { NoticeSink } from '../../shared/decisionSettings';
 import type { CharacterState } from '../../shared/character';
 import type { AutomationConfig } from '../../shared/config';
-import { carriedLights } from '../../shared/light';
+import { castAsCarried, knownCastLights, type CastLight } from '../../shared/castLight';
+import { carriedLights, type CarriedLight } from '../../shared/light';
 import {
   darkWay,
   lightsToCarry,
@@ -34,6 +35,8 @@ import type { Wanted } from './ItemErrand';
 export interface LightPlanner {
   /** The realm's lights a shop stocks, with their reach and uses. */
   lights(): readonly RealmLight[];
+  /** The realm's spells that hand over a light (`world/castLights.ts`). */
+  castLights(): readonly CastLight[];
   /** The counters stocking any of `items`, nearest first. */
   counters(items: readonly number[]): ReadonlyArray<BuyingPlace & { item: number }>;
   /** The steps of one lap of `loop`, stop to stop, as its legs are planned. */
@@ -97,7 +100,7 @@ export class LightAhead {
     if (state.inventory.listedAt === null) {
       return this.refuse(t('automation.lightAhead.refusalUnlisted', { dark }));
     }
-    const answer = planLight(way, carriedLights(state.inventory.items), this.planner.lights());
+    const answer = planLight(way, this.lightsHeld(state), this.planner.lights());
     switch (answer.kind) {
       case 'carried':
         return this.noteDim(steps, vision, state);
@@ -171,7 +174,7 @@ export class LightAhead {
     if (!this.config().movement.lightDimRooms || state.inventory.listedAt === null) return null;
     const dim = darkWay(steps, vision, true, tuning().light.ignoreDarkerThan);
     if (dim === null) return null;
-    const answer = planLight(dim, carriedLights(state.inventory.items), this.planner.lights());
+    const answer = planLight(dim, this.lightsHeld(state), this.planner.lights());
     if (answer.kind !== 'buy') return null;
     const items = answer.lights.map((light) => light.name).join(', ');
     const sentence =
@@ -185,6 +188,16 @@ export class LightAhead {
     if (sentence === this.dimSaid) return null;
     this.dimSaid = sentence;
     return this.refuse(sentence);
+  }
+
+  /**
+   * The lights in the pack, and the ones a spell this character knows would
+   * put there: `AutoLight` casts illuminate at the dark step, so no torch is
+   * bought for a way its light ball reads.
+   */
+  private lightsHeld(state: CharacterState): CarriedLight[] {
+    const cast = knownCastLights(state.spellbook, this.planner.castLights());
+    return [...carriedLights(state.inventory.items), ...cast.map(castAsCarried)];
   }
 
   private refuse(why: string): null {

@@ -4,6 +4,7 @@ import { LightAhead, type LightPlanner } from '../LightAhead';
 import type { Wanted } from '../ItemErrand';
 import { t } from '../../app/i18n';
 import { DEFAULT_CONFIG, type AutomationConfig } from '../../../shared/config';
+import type { CastLight } from '../../../shared/castLight';
 import { EMPTY_CHARACTER, type CharacterState } from '../../../shared/character';
 import { wireItem, type ItemEntity } from '../../../shared/entities';
 import { carriedLights, sightOf } from '../../../shared/light';
@@ -72,6 +73,7 @@ let collected: Array<readonly Wanted[]>;
 let collectRefusal: string | null;
 let collecting: boolean;
 let sold: RealmLight[];
+let castable: CastLight[];
 let counters: Array<BuyingPlace & { item: number }>;
 let lap: readonly RouteStep[];
 let notices: string[];
@@ -80,6 +82,7 @@ let decisions: SafetyDecision[];
 
 const planner: LightPlanner = {
   lights: () => sold,
+  castLights: () => castable,
   counters: (items) => counters.filter((place) => items.includes(place.item)),
   lapSteps: () => lap,
   collect: (items) => {
@@ -107,6 +110,7 @@ beforeEach(() => {
   collectRefusal = null;
   collecting = false;
   sold = [TORCH, LANTERN];
+  castable = [];
   counters = [shop(176), shop(175)];
   lap = [];
   log = noticeLog();
@@ -135,6 +139,21 @@ describe('a lap through the dark', () => {
     loopOver(CAVE, character([torchCarried()]));
     expect(collected).toEqual([]);
     expect(notices).toEqual([]);
+  });
+
+  /* `AutoLight` casts illuminate at the dark step, so its light ball counts as carried. */
+  it('buys nothing where a spell the character knows makes a light that reads the way', () => {
+    castable = [{ spell: 'illuminate', short: 'illu', mana: 4, item: 'light ball', reach: 100 }];
+    const knows = (name: string): CharacterState => ({
+      ...character([]),
+      spellbook: [{ name, short: null, level: 2, cost: 4 }]
+    });
+    loopOver(CAVE, knows('illuminate'));
+    expect(collected).toEqual([]);
+    expect(notices).toEqual([]);
+    // Positive control: the same realm and a spellbook without it buys.
+    loopOver(CAVE, knows('magic missile'));
+    expect(collected).toHaveLength(1);
   });
 
   it('says nothing through rooms the realm records no level for', () => {

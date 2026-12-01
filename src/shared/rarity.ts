@@ -40,6 +40,8 @@ export type RarityFrom =
   | { kind: 'use'; item: string; copies: number }
   /** A chest, box or bag: `open` it, since the server answers `use` with "Use the "Open" command instead!". */
   | { kind: 'open'; item: string; copies: number }
+  /** A spell a class learns: whoever knows it casts it. */
+  | { kind: 'cast'; spell: string; copies: number }
   | { kind: 'ask'; who: string; say: string; gate: RarityGate; copies: number }
   /** A phrase typed in any of `rooms`. */
   | { kind: 'say'; rooms: [RoomId, ...RoomId[]]; say: string; gate: RarityGate; copies: number };

@@ -108,6 +108,25 @@ describe('indexSupply', () => {
     expect(runOf(runs, 'fight')).toEqual({ k: 'fight', m: 3, p: 0.2, sm: [[2, 1]] });
   });
 
+  /* Stock MajorMUD's illuminate: block 4012 is `giveitem 1085`, the light ball. */
+  it('reads what a spell a class learns hands over, and not a room trigger with no casting word', () => {
+    const block = {
+      'Abil-0': HAZARD_ABILITY.textBlock,
+      'AbilVal-0': 0,
+      MinBase: 4012,
+      MaxBase: 4012
+    };
+    const { runs } = supplyOf({
+      Spells: [
+        { Number: 2, Name: 'illuminate', Short: 'illu', Magery: 1, MageryLVL: 1, ...block },
+        { Number: 3, Name: 'fortress trigger', Magery: 1, ...block },
+        { Number: 4, Name: 'monster glow', Short: 'glow', ...block }
+      ],
+      TBInfo: blocks({ 4012: 'giveitem 1085' })
+    });
+    expect(runs).toEqual([{ k: 'cast', sp: 2, gi: [[1085, 1]] }]);
+  });
+
   it('takes one of a range of blocks where a used item’s spell names none', () => {
     const { runs } = supplyOf({
       Items: [{ Number: 99, Name: 'chest', 'Abil-0': HAZARD_ABILITY.castsSpell, 'AbilVal-0': 50 }],

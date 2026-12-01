@@ -35,6 +35,7 @@ function bookOf(
       ...(chests.includes(id) ? { kind: 'container' as const } : {})
     }),
     mobById: (id) => ({ name: `monster ${id}` }),
+    spellById: (id) => ({ name: `spell ${id}` }),
     shop: (id) => ({ name: `shop ${id}` }),
     info: { family: null }
   };
@@ -105,6 +106,13 @@ describe('RarityBook', () => {
     expect(book.of(40).hours).toBeCloseTo(constants.placedHours);
     expect(book.of(41).hours).toBeCloseTo(constants.placedHours * 2);
     expect(book.passes).toBeGreaterThan(1);
+  });
+
+  it('rates what a learned spell makes as on demand, and names the spell', () => {
+    const book = bookOf([], { runs: [{ k: 'cast', sp: 2, gi: [[1085, 1]] }] });
+    const ball = book.of(1085);
+    expect(ball.hours).toBeCloseTo(constants.onDemandSeconds / 3600);
+    expect(ball.sources[0]?.from).toEqual({ kind: 'cast', spell: 'spell 2', copies: 1 });
   });
 
   it('says a chest is opened and anything else is used', () => {

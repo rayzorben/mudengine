@@ -4308,6 +4308,7 @@ cards:
         attack: "{monster}'s attack makes it"
         use: 'using {item}'
         open: 'open {item}'
+        cast: 'cast {spell}'
         ask: 'ask {who} {say}'
         say: '{say} in {room}'
         sayRooms:
@@ -8798,6 +8799,9 @@ automation:
     refusedAlreadyLit: 'the game says something is already lit, so {item} was not lit; checking the
       inventory'
     reasonLight: 'lighting {item} for {room}'
+    reasonCast: 'casting {spell} for a {item} to light {room}'
+    castMissed: '{spell} did not go off, so no light came; casting it again in a few seconds'
+    refusalCastMana: 'no light source in your inventory, and {spell} for a {item} costs {mana} mana'
     guessedReach: the world data does not say how far {item} lights; tried anyway
     reasonExtinguish: putting {item} out; this room is lit
     becauseLit: '{room} is lit and nothing is moving'
