@@ -1066,6 +1066,14 @@ automation:
     # standing in a room do not count. 0 never holds the gear.
     gearLockHours: 3
 
+    # Pick the death pile back up. On MajorMUD, which keeps no corpse, a death
+    # writes down what you carried and how many of each, coins included. Back
+    # in the room you died in, or a room near it that a full floor spilled
+    # into, the client takes each listed item off the floor and crosses it
+    # off, then says what is still missing. What is still missing is forgotten
+    # 6 hours after that pick-up. The list is on the Inventory card.
+    takeDeathPile: true
+
     # Conditions as waits -- MegaMUD's IgnoreBlind / IgnorePoison, whose
     # defaults (0) wait the condition out before the script goes on. Off, a
     # route or a loop stands still while the server says the character is

@@ -17,11 +17,12 @@ import {
 } from '../../shared/character';
 import type { BelongingsSink } from '../../shared/belongings';
 import { addCoins, coinsInCopper, quotedInCopper, takeCoins } from '../../shared/coins';
+import { withPileCoins } from '../../shared/deathPile';
 import type { CurrencyEntity } from '../../shared/entities';
 import type { Discovery } from '../../shared/memory';
 import { sameItem } from '../../shared/items';
 import { figure } from '../../shared/values';
-import { roomId } from '../../shared/world';
+import { roomAddress, roomId } from '../../shared/world';
 import type { WorldGraph } from '../world/WorldGraph';
 import {
   coinsListed,
@@ -206,7 +207,9 @@ export function coinsPickedUp(
    * unknown would claim the pick-up was the whole purse — which is the
    * same refusal the old code already made about an unknown `wealth`.
    */
-  return { ...withCoinCount(s, denomination, picked), room };
+  // And off a death pile in reach that is owed the coin (`shared/deathPile.ts`).
+  const deathPiles = withPileCoins(s.deathPiles, roomAddress(s.room), denomination, picked);
+  return { ...withCoinCount(s, denomination, picked), room, deathPiles };
 }
 
 /**

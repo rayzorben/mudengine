@@ -338,6 +338,7 @@ export interface CharacterFields {
   /** The gear back on after `recover corpse`. */
   reequipOnRecover: boolean;
   gearLockHours: string;
+  takeDeathPile: boolean;
   lightDimRooms: boolean;
   extinguishInLight: boolean;
   buyLight: boolean;
@@ -688,6 +689,7 @@ export function formOf(entry: ProfileEditable): CharacterFields {
     recoverGearFloor: String(entry.movement.recoverGearFloor),
     reequipOnRecover: entry.movement.reequipOnRecover,
     gearLockHours: String(entry.movement.gearLockHours),
+    takeDeathPile: entry.movement.takeDeathPile,
     lightDimRooms: entry.movement.lightDimRooms,
     extinguishInLight: entry.movement.extinguishInLight,
     buyLight: entry.movement.buyLight,
@@ -917,6 +919,7 @@ export function draftOf(form: CharacterFields): ProfileDraft {
       recoverGearFloor: Number.parseInt(form.recoverGearFloor, 10) || 0,
       reequipOnRecover: form.reequipOnRecover,
       gearLockHours: Number.parseInt(form.gearLockHours, 10) || 0,
+      takeDeathPile: form.takeDeathPile,
       lightDimRooms: form.lightDimRooms,
       extinguishInLight: form.extinguishInLight,
       buyLight: form.buyLight,
@@ -1261,6 +1264,7 @@ export function emptyForm(
     recoverGearFloor: String(movement.recoverGearFloor),
     reequipOnRecover: movement.reequipOnRecover,
     gearLockHours: String(movement.gearLockHours),
+    takeDeathPile: movement.takeDeathPile,
     lightDimRooms: movement.lightDimRooms,
     extinguishInLight: movement.extinguishInLight,
     buyLight: movement.buyLight,

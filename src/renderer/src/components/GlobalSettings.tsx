@@ -1251,12 +1251,13 @@ export default function GlobalSettings({
             <CorpseFieldset>
               <RecoverFields
                 namePrefix="global-"
-                onChange={({ recoverGear, reequipOnRecover, gearLockHours }) =>
+                onChange={({ recoverGear, reequipOnRecover, gearLockHours, takeDeathPile }) =>
                   automation({
                     movement: {
                       ...draft.automation.movement,
                       ...(recoverGear !== undefined && { recoverGear }),
                       ...(reequipOnRecover !== undefined && { reequipOnRecover }),
+                      ...(takeDeathPile !== undefined && { takeDeathPile }),
                       ...(gearLockHours !== undefined && {
                         gearLockHours: Number.parseInt(gearLockHours, 10) || 0
                       })

@@ -1627,6 +1627,12 @@ export interface MovementConfig extends MovementChoices {
   /** Hours of play (`playedFor`) a death holds the saved gear for, todo 82. 0 never holds. */
   gearLockHours: number;
   /**
+   * Take what a death left on the floor back off it, in the room died in and
+   * the rooms beside it a full floor spills into, as many of each item as the
+   * death's list says (`DeathPile`, 2026-12-01). On by default.
+   */
+  takeDeathPile: boolean;
+  /**
    * Put a burning light out again in a room that does not need it, so a torch
    * lasts the sewer rather than the walk to it. MegaMUD does the same at every
    * step flagged as naturally lit. Only while nothing is walking the
@@ -2811,6 +2817,7 @@ export const DEFAULT_CONFIG: AppConfig = {
       recoverGearFloor: 2,
       reequipOnRecover: true,
       gearLockHours: 3,
+      takeDeathPile: true,
       walkWhileBlind: false,
       walkWhilePoisoned: false,
       walkWhileConfused: false,
@@ -3979,6 +3986,7 @@ function normalizeMovement(value: unknown): MovementConfig {
     recoverGearFloor: int(raw['recoverGearFloor'], d.recoverGearFloor, 0, 99),
     reequipOnRecover: bool(raw['reequipOnRecover'], d.reequipOnRecover),
     gearLockHours: int(raw['gearLockHours'], d.gearLockHours, 0, 48),
+    takeDeathPile: bool(raw['takeDeathPile'], d.takeDeathPile),
     walkWhileBlind: bool(raw['walkWhileBlind'], d.walkWhileBlind),
     walkWhilePoisoned: bool(raw['walkWhilePoisoned'], d.walkWhilePoisoned),
     walkWhileConfused: bool(raw['walkWhileConfused'], d.walkWhileConfused),

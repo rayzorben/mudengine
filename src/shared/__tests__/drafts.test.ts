@@ -342,6 +342,7 @@ describe('a character', () => {
         reequipOnRecover: true,
         // Absent above, and the shipped hours (todo 82).
         gearLockHours: 3,
+        takeDeathPile: true,
         walkWhileBlind: false,
         walkWhilePoisoned: false,
         walkWhileConfused: false,
@@ -475,6 +476,7 @@ describe('a character', () => {
         reequipOnRecover: true,
         // Absent above, and the shipped hours (todo 82).
         gearLockHours: 3,
+        takeDeathPile: true,
         walkWhileBlind: false,
         walkWhilePoisoned: false,
         walkWhileConfused: false,

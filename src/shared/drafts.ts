@@ -581,6 +581,8 @@ export interface ProfileDraft {
     reequipOnRecover: boolean;
     /** Hours of play the saved gear is held after a death. See `MovementConfig`. */
     gearLockHours: number;
+    /** The death pile picked back up. See `MovementConfig`. */
+    takeDeathPile: boolean;
     /** Conditions as waits, inverted: off waits the condition out. See `MovementConfig`. */
     walkWhileBlind: boolean;
     walkWhilePoisoned: boolean;
@@ -1222,6 +1224,8 @@ export function asProfileDraft(value: unknown): ProfileDraft | null {
         48,
         DEFAULT_CONFIG.automation.movement.gearLockHours
       ),
+      // On unless it was turned off, as `reequipOnRecover` is.
+      takeDeathPile: movement['takeDeathPile'] !== false,
       // The shipped default when the payload omits it, on the health block's
       // rule above: this one is on by default, and a form that failed to send
       // the field would silently switch it off.

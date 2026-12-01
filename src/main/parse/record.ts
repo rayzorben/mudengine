@@ -1,0 +1,78 @@
+/**
+ * What the tracker hands the character's record (`Belongings`) and reads back
+ * from it: the spellbook, the stash, the corpses, the death piles and the
+ * lives. Written down from the one place a new state is committed, as the
+ * gear is, so no case that moves one of them can forget to. Out of
+ * `CharacterTracker` whole as the death piles came (2026-12-01).
+ */
+import type { BelongingsSink } from '../../shared/belongings';
+import type { CharacterState } from '../../shared/character';
+import { withCorpsesLeft } from '../../shared/corpses';
+import {
+  withPackListed,
+  withPileTaken,
+  type Carried,
+  type DeathPiles
+} from '../../shared/deathPile';
+import { placeOf, withTaken } from '../../shared/stash';
+import { roomAddress } from '../../shared/world';
+
+type Kept = Pick<CharacterState, 'stash' | 'corpses' | 'deathPiles'>;
+
+/** A change to the death piles asked of the tracker (`amendDeathPiles`): the same lists where none. */
+export type PileChange = (piles: DeathPiles) => DeathPiles;
+
+/** What a new socket's state keeps of the old one's as it is: each replaces, never mutates. */
+export function carriedOver(s: CharacterState): Kept {
+  return { stash: s.stash, corpses: s.corpses, deathPiles: s.deathPiles };
+}
+
+/** The same three as the record holds them, read at `reset()`. */
+export function recalledPlaces(belongings: BelongingsSink): Kept {
+  return {
+    stash: belongings.recallStash(),
+    corpses: belongings.recallCorpses(),
+    deathPiles: belongings.recallDeathPiles()
+  };
+}
+
+/** What the inventory holds as a death pile lists it: each name a copy, keys included, and the purse. */
+export function carried(inventory: CharacterState['inventory']): Carried {
+  return {
+    names: [...inventory.items.map((item) => item.name), ...inventory.keys],
+    coins: inventory.coins
+  };
+}
+
+/** `You took`: the count off the stash of the room stood in and off a death pile in reach. */
+export function pickedUp<S extends CharacterState>(s: S, item: string, count: number): S {
+  const stash = withTaken(s.stash, placeOf(s.room), item, count);
+  const deathPiles = withPileTaken(s.deathPiles, roomAddress(s.room), item, count);
+  return stash === s.stash && deathPiles === s.deathPiles ? s : { ...s, stash, deathPiles };
+}
+
+/**
+ * The state as committed after `before`, with the corpse of a room walked
+ * into gone and a first inventory listing since a death taken off its pile,
+ * and each of the record's facts that moved handed to it.
+ */
+export function keepRecord(
+  committed: CharacterState,
+  before: CharacterState,
+  belongings: BelongingsSink
+): CharacterState {
+  let state = withCorpsesLeft(committed, before.room);
+  const { inventory } = state;
+  if (inventory.listedAt !== null && inventory.listedAt !== before.inventory.listedAt) {
+    const deathPiles = withPackListed(state.deathPiles, carried(inventory), inventory.listedAt);
+    if (deathPiles !== state.deathPiles) state = { ...state, deathPiles };
+  }
+  if (state.spellbook !== before.spellbook && state.spellbook !== null)
+    belongings.rememberSpellbook(state.spellbook);
+  if (state.stash !== before.stash) belongings.rememberStash(state.stash);
+  if (state.corpses !== before.corpses) belongings.rememberCorpses(state.corpses);
+  if (state.deathPiles !== before.deathPiles) belongings.rememberDeathPiles(state.deathPiles);
+  const lives = state.progress.lives;
+  if (lives !== null && lives !== before.progress.lives) belongings.rememberLives(lives);
+  return state;
+}

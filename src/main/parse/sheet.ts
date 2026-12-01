@@ -40,6 +40,9 @@ import { listsSpell, taughtBy, withSpell } from '../../shared/learning';
 import { bareName } from '../../shared/items';
 import { lockLoadout } from '../../shared/gearLocks';
 import { withCorpse } from '../../shared/corpses';
+import { withDeath } from '../../shared/deathPile';
+import { diesWithoutCorpse, type RealmFamily } from '../../shared/realm';
+import { carried } from './record';
 import { playedFor } from '../../shared/tally';
 import { keepSheet, readStatAll, statedBasis } from '../../shared/stated';
 import type { Block } from '../../shared/blocks';
@@ -188,7 +191,7 @@ export function droppedWounded(s: CharacterState): CharacterState {
  * kept until that block, the monster that killed it read as standing beside
  * a naked character in the temple (2026-10-19, Soul hung up there).
  */
-export function died(s: CharacterState, at: number): CharacterState {
+export function died(s: CharacterState, at: number, family: RealmFamily | null): CharacterState {
   // Death strips what was cast: the temple room two lines away holds a
   // character with none of its blessings, and a list kept through it
   // would stop every recast until each fallback clock ran out.
@@ -244,7 +247,12 @@ export function died(s: CharacterState, at: number): CharacterState {
       at
     },
     // And the corpse lying there, for the Map card's gravestone.
-    corpses: withCorpse(s.corpses, s.room, at)
+    corpses: withCorpse(s.corpses, s.room, at),
+    // And what it carried, by name and count, to cross off as each comes back:
+    // only where the death leaves it on the floor and no corpse holds it.
+    deathPiles: diesWithoutCorpse(family)
+      ? withDeath(s.deathPiles, s.room, carried(s.inventory), at)
+      : s.deathPiles
   };
 }
 

@@ -56,8 +56,8 @@ import { NO_BELONGINGS, type BelongingsSink, type KeptRoom } from '../../shared/
 import { bareName, WORN_SLOT } from '../../shared/items';
 import { learnLoadout, type Loadout } from '../../shared/gear';
 import { freeLoadout, releaseSlots } from '../../shared/gearLocks';
-import { placeOf, withHidden, withTaken } from '../../shared/stash';
-import { withCorpsesLeft } from '../../shared/corpses';
+import { placeOf, withHidden } from '../../shared/stash';
+import { carriedOver, keepRecord, pickedUp, recalledPlaces, type PileChange } from './record';
 import { isWoundBand } from '../../shared/wounds';
 import { FightTracker, playerDies } from './combat';
 import { Expectations, MOVE_COMMANDS, type LapsedClaim, type StaleProbe } from './expectations';
@@ -919,14 +919,8 @@ export class CharacterTracker {
      */
     if (this.state.combat.target !== before.combat.target)
       this.state = withTargetEntity(this.state, this.world);
-    // The book, stash, corpses and lives, written down from the one commit point, as the gear is.
-    if (this.state.spellbook !== before.spellbook && this.state.spellbook !== null)
-      this.belongings.rememberSpellbook(this.state.spellbook);
-    if (this.state.stash !== before.stash) this.belongings.rememberStash(this.state.stash);
-    this.state = withCorpsesLeft(this.state, before.room);
-    if (this.state.corpses !== before.corpses) this.belongings.rememberCorpses(this.state.corpses);
-    const lives = this.state.progress.lives;
-    if (lives !== null && lives !== before.progress.lives) this.belongings.rememberLives(lives);
+    // The book, stash, corpses, death piles and lives, written down from the one commit point.
+    this.state = keepRecord(this.state, before, this.belongings);
     return this.state !== before;
   }
 
@@ -948,6 +942,15 @@ export class CharacterTracker {
     const freed = releaseSlots(prior, slots);
     if (freed !== prior) this.state = { ...this.state, loadout: freed };
     return this.rememberGear(prior, at);
+  }
+
+  /** A death pile's pick-up is over or its list forgotten (`DeathPile`); whether anything moved. */
+  amendDeathPiles(change: PileChange): boolean {
+    const deathPiles = change(this.state.deathPiles);
+    if (deathPiles === this.state.deathPiles) return false;
+    this.state = { ...this.state, deathPiles };
+    this.belongings.rememberDeathPiles(deathPiles);
+    return true;
   }
 
   /** Whether an `st` sheet has been wanted since this was last asked (`EffectTracker`). */
@@ -1059,14 +1062,13 @@ export class CharacterTracker {
    */
   private recalled(): Pick<
     CharacterState,
-    'banks' | 'loadout' | 'stash' | 'corpses' | 'spellbook' | 'abilities'
+    'banks' | 'loadout' | 'stash' | 'corpses' | 'deathPiles' | 'spellbook' | 'abilities'
   > {
     return {
       banks: this.belongings.recallBanks().map((bank) => ({ ...bank })),
       loadout: this.belongings.recallLoadout().map((worn) => ({ ...worn })),
-      // Held as they are: `shared/stash.ts` and `corpses.ts` replace rather than mutate.
-      stash: this.belongings.recallStash(),
-      corpses: this.belongings.recallCorpses(),
+      // Held as they are: the stash, the corpses and the death piles replace rather than mutate.
+      ...recalledPlaces(this.belongings),
       spellbook: this.belongings.recallSpellbook()?.map((spell) => ({ ...spell })) ?? null,
       abilities: this.belongings.recallAbilities()
     };
@@ -1183,8 +1185,7 @@ export class CharacterTracker {
       phase: 'authenticating',
       banks: s.banks.map((bank) => ({ ...bank })),
       loadout: s.loadout.map((worn) => ({ ...worn })),
-      stash: s.stash,
-      corpses: s.corpses,
+      ...carriedOver(s),
       tally: s.tally,
       // And where it died: a reconnect after a death is when the kit is fetched.
       lastDeath: s.lastDeath === null ? null : { ...s.lastDeath },
@@ -1343,7 +1344,7 @@ export class CharacterTracker {
         // and the newest step walked into whatever did the killing, the last
         // direction any escape should offer.
         this.backtrail.forget();
-        return died(s, block.at);
+        return died(s, block.at, this.serverFamily);
       }
 
       /*
@@ -1716,8 +1717,7 @@ export class CharacterTracker {
          * longer all-or-nothing: the room prints `66 bone key` and taking one
          * leaves sixty-five, which is what the next `You notice` will say.
          */
-        const stash = withTaken(s.stash, placeOf(s.room), item, count);
-        return { ...withoutRoomItem(withItem(s, item, count), item, count), stash };
+        return pickedUp(withoutRoomItem(withItem(s, item, count), item, count), item, count);
       }
 
       /* Bought: into the pack, the purse down by the quote, and the stock checked. */

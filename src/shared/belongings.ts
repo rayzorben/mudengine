@@ -34,6 +34,7 @@ import type { FledEntry } from './fled';
 import type { Loadout } from './gear';
 import type { Stash } from './stash';
 import type { Corpses } from './corpses';
+import type { DeathPiles } from './deathPile';
 import type { RoomReference } from './world';
 import type { CharacterIdentity } from './reset';
 import type { CombatTally } from './tally';
@@ -105,6 +106,10 @@ export interface BelongingsSink {
   recallCorpses(): Corpses;
   /** A death or a step into a corpse's room moved it; keep the whole of it. */
   rememberCorpses(corpses: Corpses): void;
+  /** What each death left on the floor, read at `reset()`. See `src/shared/deathPile.ts`. */
+  recallDeathPiles(): DeathPiles;
+  /** A death, a pick-up or a forgetting moved a list; keep the whole of them. */
+  rememberDeathPiles(piles: DeathPiles): void;
   /**
    * What the `sp` / `pow` listing last said this character knows.
    *
@@ -230,6 +235,8 @@ export const NO_BELONGINGS: BelongingsSink = {
   rememberStash: () => {},
   recallCorpses: () => [],
   rememberCorpses: () => {},
+  recallDeathPiles: () => [],
+  rememberDeathPiles: () => {},
   recallSpellbook: () => null,
   rememberSpellbook: () => {},
   recallSpellDurations: () => ({}),

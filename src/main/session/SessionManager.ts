@@ -42,7 +42,7 @@ import { AutoKeys } from '../automation/AutoKeys';
 import { Supplies } from '../automation/Supplies';
 import { Remotes } from '../automation/Remotes';
 import { RecoveredCorpse } from '../automation/RecoveredCorpse';
-import { GearLockWatch } from '../automation/GearLockWatch';
+import { afterDeath, type AfterDeath } from './afterDeath';
 import { Afk } from '../automation/Afk';
 import { Attendance } from '../automation/Attendance';
 import { SessionSwitches } from '../automation/SessionSwitches';
@@ -394,8 +394,8 @@ export class SessionManager {
   private readonly recoverGear: GearRecovery;
   private readonly corpse: RecoveredCorpse;
   private readonly owed: RecoveredLoot;
-  /** The saved gear held from a death until the corpse is recovered (todo 82). */
-  private readonly gearLocks: GearLockWatch;
+  /** The saved gear held from a death (todo 82) and the death pile's pick-up (`afterDeath.ts`). */
+  private readonly deaths: AfterDeath;
   /** Going to collect the level when the experience is there — todo 18. */
   private readonly trainLevel: TrainErrand;
   /** Stashing, selling or dropping gear the character has outgrown — todo 12. */
@@ -1064,12 +1064,10 @@ export class SessionManager {
     });
     this.corpse = new RecoveredCorpse(automation, this.queue, () => this.tracker.current, reports);
     this.owed = new RecoveredLoot(this.queue, () => this.tracker.current, this.vocabulary, notice);
-    const releaseLocks = (slots: readonly string[], at: number): boolean => {
-      const freed = this.tracker.releaseGearLocks(slots, at);
-      if (freed) this.publishCharacter();
-      return freed;
-    };
-    this.gearLocks = new GearLockWatch(automation.movement, releaseLocks, reports);
+    const publish = () => this.publishCharacter();
+    const record = { tracker: this.tracker, vocabulary: this.vocabulary, publish };
+    const pile = { ...trip, ...record, busy: () => this.recoverGear.busy };
+    this.deaths = afterDeath(automation, this.queue, reports, pile);
     const held = () => this.errandHeld();
     const tripReports = { ...reports, ...tripPushes(sink) };
     this.hostTrips = hostTrips(automation, this.queue, tripReports, { ...trip, busy: held });
@@ -1654,7 +1652,7 @@ export class SessionManager {
         configure: (a) => this.recoverGear.configure(a.movement, a.enabled)
       },
       { module: this.corpse, configure: (a) => this.corpse.configure(a) },
-      { module: this.gearLocks, configure: (a) => this.gearLocks.configure(a.movement) },
+      { module: this.deaths, configure: (a) => this.deaths.configure(a) },
       { module: this.trainLevel, configure: (a) => this.trainLevel.configure(a.train, a.enabled) },
       { module: this.outgrown, configure: (a) => this.outgrown.configure(a.outgrown, a.enabled) },
       { module: this.hostTrips, configure: (a) => this.hostTrips.configure(a.enabled) },
@@ -2585,7 +2583,7 @@ export class SessionManager {
     for (const each of [this.hostTrips, this.areaSearch, this.errands, this.tasks]) {
       each.onBlock(block);
     }
-    for (const each of [this.corpse, this.owed]) each.onBlock(block);
+    for (const each of [this.corpse, this.owed, this.deaths]) each.onBlock(block);
     /*
      * Before `tracker.apply`, deliberately: a wear-off is about to take the
      * buff off the list, and the entry — with the caster's name on it — is
@@ -2759,7 +2757,7 @@ export class SessionManager {
       this.roomHazards.note(state);
       this.marks.onCharacter(state);
       // The saved gear's hold after a death: bookkeeping, under no switch (todo 82).
-      this.gearLocks.onCharacter(state);
+      this.deaths.onCharacter(state);
       // What a lost connection left owed first, so walk and lap decide on the line placing it.
       this.travel.pickUpAfterLoss(state);
       this.extensions.onCharacter(state);

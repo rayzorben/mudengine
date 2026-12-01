@@ -513,6 +513,9 @@ notices:
     gearLockHours:
       many: 'Hold Gear After Death was added, at {hours} hours, to {count} files: {fileList}'
       one: 'Hold Gear After Death was added, at {hours} hours, to {fileList}'
+    takeDeathPile:
+      many: 'Pick Up Death Pile was added, on, to {count} files: {fileList}'
+      one: 'Pick Up Death Pile was added, on, to {fileList}'
     resistGear:
       many: 'Wear Resist Gear was added, on, to {count} files: {fileList}'
       one: 'Wear Resist Gear was added, on, to {fileList}'
@@ -3705,6 +3708,10 @@ cards:
     stashRoom: '{items} in {room}'
     stashTooltip: 'Last hidden {when}. Search the room to see it again.'
     stashUnplaced: a room the client could not place
+    deathPileLabel: Death Pile
+    deathPileRoom: '{items} in {room}'
+    deathPileTooltip: Died {died}. Not picked up yet.
+    deathPileTooltipAcquired: Died {died}. Picked up {acquired}. What is still listed was not found.
     tableCaption: What this character is carrying
     tableEmpty: Carrying nothing.
     title: Inventory
@@ -6301,6 +6308,8 @@ settings:
       Re-equip Gear for you and says what did not come back.
     gearLockHoursLabel: Hold Death Gear
     gearLockHoursHint: For this many hours after a death, Re-equip Gear puts back what you died in, each slot until its item is back in your inventory.
+    takeDeathPile: Pick Up Death Pile
+    takeDeathPileHint: Back where you died, takes what you died with off the floor, there and in the rooms near it, and says what is still missing.
     collectKeys: Pick Up Needed Keys
     collectKeysHint: Picks up a key lying in the room when an exit here needs it and you carry none.
     buyKeys: Buy a Key on the Way
@@ -8373,6 +8382,14 @@ automation:
       {minutes} more minutes of fighting and walking.'
     released: 'The hours of play ran out before the corpse was recovered: what you wear in {slots}
       is saved again.'
+  deathPile:
+    reasonTaking: picking up {item} from the death pile
+    taking: 'Taking from the death pile: {items}.'
+    allBack: Everything from the death pile in {room} is back in your inventory.
+    missing: 'Still missing from the death pile in {room}: {items}. A full room spills items into
+      the rooms near it. What is still missing is forgotten in {hours} hours.'
+    forgotten: 'Forgot what was still missing from the death pile in {room} after {hours} hours:
+      {items}.'
   stashFetch:
     reasonSearch: searching for what was hidden here
     going: 'Walking to {room} for {items} ({steps} steps).'

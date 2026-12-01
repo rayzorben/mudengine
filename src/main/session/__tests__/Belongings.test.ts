@@ -7,6 +7,7 @@ import { asidePath, Belongings, peekLives, peekName, peekRoom, peekSpellbook } f
 import type { BankBalance } from '../../../shared/character';
 import { NO_TALLY, type CombatTally } from '../../../shared/tally';
 import { NOTHING_UNDERWAY } from '../../../shared/underway';
+import type { RoomId } from '../../../shared/world';
 import { t } from '../../app/i18n';
 
 let dir = '';
@@ -964,6 +965,50 @@ describe('where the corpses lie', () => {
     book.rememberCorpses([corpse]);
     expect(book.forget()).toBe(true);
     expect(book.recallCorpses()).toEqual([]);
+  });
+});
+
+/* The user, 2026-12-01: what a death left on the floor is still listed after a restart. */
+describe('the death piles', () => {
+  const pile = {
+    map: 8,
+    room: 915,
+    name: 'Ancient Stronghold, Stable',
+    at: 1_700_000_000_000,
+    items: [
+      { name: 'torch', count: 2, left: 1 },
+      { name: 'rope and grapple', count: 1, left: 1 }
+    ],
+    settled: true,
+    acquiredAt: null,
+    reach: ['8/915', '8/916'] as RoomId[]
+  };
+
+  it('keeps them and hands them back to the next session', () => {
+    const first = new Belongings({ file, realm: REALM });
+    first.rememberDeathPiles([pile]);
+    first.close();
+    expect(new Belongings({ file, realm: REALM }).recallDeathPiles()).toEqual([pile]);
+  });
+
+  it('refuses a list owed more than was carried, and says so', () => {
+    fs.mkdirSync(path.dirname(file), { recursive: true });
+    const broken = { ...pile, items: [{ name: 'torch', count: 1, left: 2 }] };
+    fs.writeFileSync(
+      file,
+      JSON.stringify({ version: 1, realm: REALM, banks: [], deathPiles: [broken] })
+    );
+    const notify = vi.fn();
+    const book = new Belongings({ file, realm: REALM, notify });
+    expect(book.recallDeathPiles()).toEqual([]);
+    expect(notify).toHaveBeenCalledTimes(1);
+  });
+
+  it('forgets them with the rest of the character', () => {
+    const book = new Belongings({ file, realm: REALM });
+    book.rememberDeathPiles([pile]);
+    expect(book.forget()).toBe(true);
+    expect(book.recallDeathPiles()).toEqual([]);
   });
 });
 

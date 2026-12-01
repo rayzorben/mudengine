@@ -6,9 +6,11 @@ import PackLoad from './PackLoad';
 import PurseMix from './PurseMix';
 import { findAction } from './findAction';
 import CardTable, { type Column } from './CardTable';
+import CountedNames from './CountedNames';
+import DeathPileRows from './DeathPileRows';
 import type { Facet } from './ListTools';
-import EntityName, { RoomName } from './EntityName';
-import Sentence, { NameList } from './Sentence';
+import { RoomName } from './EntityName';
+import Sentence from './Sentence';
 import SellFace from './SellFace';
 import { itemColumn, numberColumn, weightColumn } from './packColumns';
 import { keepFocus } from '../lib/focus';
@@ -22,13 +24,7 @@ import { loadOf } from '../lib/packGroups';
 import { t } from '../lib/i18n';
 import { coinText } from '../lib/coins';
 import { type CarriedItem, type CharacterState, type Coins } from '@shared/character';
-import {
-  countedEntries,
-  countedLabel,
-  countedList,
-  ITEM_KIND_WORD,
-  type ItemKind
-} from '@shared/items';
+import { countedEntries, countedList, ITEM_KIND_WORD, type ItemKind } from '@shared/items';
 import type { SessionId } from '@shared/ipc';
 import { stashRooms } from '@shared/stash';
 import type { WorldItem } from '@shared/world';
@@ -540,6 +536,7 @@ export function InventoryBody({
                 </dd>
               </>
             )}
+            <DeathPileRows goToRoom={goToRoom} inspect={inspect} piles={character.deathPiles} />
           </dl>
 
           {/*
@@ -573,23 +570,3 @@ export function InventoryBody({
 }
 
 export default memo(InventoryCard);
-
-/** Piles as the server lists them (`2 bone key, torch`), each name opening its card. */
-function CountedNames({
-  items,
-  inspect
-}: {
-  items: ReadonlyArray<{ name: string; count: number }>;
-  inspect: InventoryCardProps['inspect'];
-}) {
-  return (
-    <NameList
-      draw={(pile) => (
-        <EntityName inspect={inspect} name={pile.name}>
-          {countedLabel(pile)}
-        </EntityName>
-      )}
-      items={items}
-    />
-  );
-}

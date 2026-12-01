@@ -358,6 +358,7 @@ export const DECISION_SETTINGS = {
   ],
   'gear-recovery-take': ['automation.movement.recoverGear'],
   'gear-lock-release': ['automation.movement.gearLockHours'],
+  'death-pile-take': ['automation.movement.takeDeathPile'],
   'drop-junk': [
     'automation.drop.enabled',
     'automation.drop.items',

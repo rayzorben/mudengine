@@ -77,7 +77,7 @@ import { carriedCount, stockCeiling } from '../../shared/supplies';
 import { countThatFits } from '../../shared/carrying';
 import { coinNamed, type Denomination } from '../../shared/character';
 import type { CoinReader } from '../../shared/coins';
-import { readsItemCount, type ServerFamily } from '../../shared/realm';
+import { countedAsks, type RealmFamily, type ServerFamily } from '../../shared/realm';
 import { bareName, countedName } from '../../shared/items';
 import { nameAnswersTo } from '../../shared/world';
 import { wireItem, type ItemEntity } from '../../shared/entities';
@@ -245,7 +245,7 @@ export class AutoLoot implements SessionModule {
   private readonly onTheGround: () => boolean;
   private readonly moveOnly: (state: CharacterState) => boolean;
   private readonly coinWord: (coin: Denomination) => string;
-  private readonly countedGet: () => boolean;
+  private readonly family: () => RealmFamily | null;
   /** The room read again after a kill, since items drop unannounced (todo 814). */
   private readonly floor: FloorAfterKill;
   /** Gear better than what is worn: taken, then put on (todo 77). */
@@ -273,7 +273,7 @@ export class AutoLoot implements SessionModule {
     this.onTheGround = deps.onTheGround;
     this.moveOnly = deps.moveOnly;
     this.coinWord = (coin) => deps.realm?.coins.word(coin) ?? coin;
-    this.countedGet = () => readsItemCount(deps.realm?.family ?? null);
+    this.family = () => deps.realm?.family ?? null;
     this.taking = () => queue.queued((intent) => intent.coalesceKey?.startsWith(TAKE_KEY) === true);
     this.floor = deps.floor;
     this.found = new FoundGear(queue, deps.floorGear, this.notice);
@@ -776,10 +776,7 @@ export class AutoLoot implements SessionModule {
     // One key per name and copy: two drops of gold in one round are one `get
     // gold`, gold and silver are two, and five lamps are five `get lamp`.
     const base = `${TAKE_KEY}${key}`;
-    const gets =
-      count > 1 && this.countedGet()
-        ? [`${count} ${name}`]
-        : Array.from({ length: count }, () => name);
+    const gets = countedAsks(name, count, this.family());
     // Held until every `get` is answered: the same pile listed again between
     // two `You took` would ask for lamps already on the wire.
     this.attempted.set(key, gets.length);

@@ -1132,6 +1132,21 @@ const TUNING_DEFAULTS = {
     /** A `get` or `wear` still queued after this is for a room already left. */
     expiresMs: 6000
   },
+  /** Picking the death pile back up — `DeathPile`. */
+  deathPile: {
+    /**
+     * How many moves from the room died in a full floor is taken to spill its
+     * items: the user's "2 to 3 rooms to gather all items" (2026-12-01), not
+     * yet measured on a capture.
+     */
+    spillMoves: 2,
+    /** Hours after the pick-up at a pile that what is still missing is forgotten. 0 never forgets. */
+    forgetHours: 6,
+    /** How long a room's `get`s have to be answered before what is still missing is said. */
+    collectMs: 8000,
+    /** A `get` still queued after this is for a room already left. */
+    expiresMs: 6000
+  },
   /** Getting back into the shadows between fights — `AutoStealth`. */
   stealth: {
     /**

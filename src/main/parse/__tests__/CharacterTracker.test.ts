@@ -9,6 +9,7 @@ import { WorldGraph } from '../../world/WorldGraph';
 import type { FightRecord, FightSink } from '../../../shared/fights';
 import type { Stash } from '../../../shared/stash';
 import type { Corpses } from '../../../shared/corpses';
+import type { DeathPiles } from '../../../shared/deathPile';
 import { CharacterTracker } from '../CharacterTracker';
 import { Belongings } from '../../session/Belongings';
 import { parseExit } from '../room';
@@ -11971,7 +11972,8 @@ describe('the spellbook and the belongings record', () => {
       stats: null as StatsRecord | null,
       room: null as KeptRoom | null,
       stash: [] as Stash,
-      corpses: [] as Corpses
+      corpses: [] as Corpses,
+      deathPiles: [] as DeathPiles
     };
     return {
       state,
@@ -11987,6 +11989,10 @@ describe('the spellbook and the belongings record', () => {
         recallCorpses: () => state.corpses,
         rememberCorpses: (corpses: Corpses) => {
           state.corpses = corpses;
+        },
+        recallDeathPiles: () => state.deathPiles,
+        rememberDeathPiles: (piles: DeathPiles) => {
+          state.deathPiles = piles;
         },
         recallSpellbook: () => state.spellbook,
         rememberSpellbook: (book: ReadonlyArray<(typeof state.spellbook & object)[number]>) => {
@@ -12064,6 +12070,70 @@ describe('the spellbook and the belongings record', () => {
       '[HP=34]:'
     ]);
     expect(state.corpses).toEqual([]);
+  });
+
+  /* The user, 2026-12-01: a death lists what was carried, and each item is crossed off as it comes back. */
+  it('writes a death pile down from the inventory, and crosses off what comes back', () => {
+    const { state, sink } = fakeBelongings();
+    const tracker = new CharacterTracker();
+    tracker.useBelongings(sink);
+    const left = (): string[] =>
+      (state.deathPiles[0]?.items ?? []).map((item) => `${item.left}/${item.count} ${item.name}`);
+    // A realm that keeps a corpse writes no list: `recover corpse` gives it all back.
+    feedThrough(tracker, ['[HP=34]:', 'You are carrying torch', 'You have no keys.', '[HP=34]:']);
+    expect(tracker.current.inventory.items).toHaveLength(1);
+    feedThrough(tracker, ['Location: 8,915', 'You have been killed!', 'Location: 1,1']);
+    expect(state.deathPiles).toEqual([]);
+
+    tracker.useFamily('majormud');
+    feedThrough(tracker, [
+      '[HP=34]:',
+      'You are carrying 55 gold crowns, 2 torch, padded helm (Head), rope and grapple',
+      'You have the following keys: bone key.',
+      '[HP=34]:',
+      'Location: 8,915',
+      'You have been killed!',
+      'Location: 1,1',
+      // The listing after the death still holds the helm: it never dropped. One
+      // feed, since each starts its clock again and a listing is read by its time.
+      'You are carrying padded helm',
+      'You have no keys.',
+      '[HP=34]:'
+    ]);
+    expect(state.deathPiles).toMatchObject([{ map: 8, room: 915, settled: true }]);
+    expect(left()).toEqual([
+      '2/2 torch',
+      '0/1 padded helm',
+      '1/1 rope and grapple',
+      '1/1 bone key',
+      '55/55 gold crowns'
+    ]);
+
+    // A torch taken in the temple is another torch; back in the room died in it is the pile's.
+    feedThrough(tracker, ['You took torch.']);
+    expect(left()[0]).toBe('2/2 torch');
+    feedThrough(tracker, [
+      'Location: 8,915',
+      'You took torch.',
+      'You took bone key.',
+      'You picked up 30 gold crowns.'
+    ]);
+    expect(left()).toEqual([
+      '1/2 torch',
+      '0/1 padded helm',
+      '1/1 rope and grapple',
+      '0/1 bone key',
+      '25/55 gold crowns'
+    ]);
+
+    // Seeded back at reset, and the pick-up's stamp goes to the record.
+    const next = new CharacterTracker();
+    next.useBelongings(sink);
+    next.reset();
+    expect(next.current.deathPiles).toBe(state.deathPiles);
+    expect(next.amendDeathPiles((piles) => piles)).toBe(false);
+    expect(next.amendDeathPiles(() => [])).toBe(true);
+    expect(state.deathPiles).toEqual([]);
   });
 
   it('writes what was hidden down, and seeds it back at reset', () => {

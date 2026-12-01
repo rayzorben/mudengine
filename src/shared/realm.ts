@@ -353,6 +353,29 @@ export function readsItemCount(family: RealmFamily | null): boolean {
 }
 
 /**
+ * What follows `get` to take `count` of `name`: one counted ask where the
+ * server reads the count, else the bare name once a copy.
+ */
+export function countedAsks(name: string, count: number, family: RealmFamily | null): string[] {
+  return count > 1 && readsItemCount(family)
+    ? [`${count} ${name}`]
+    : Array.from({ length: count }, () => name);
+}
+
+/**
+ * Whether a death leaves the inventory and the purse on the floor with no
+ * corpse to recover them from. MajorMUD does: `You are carrying Nothing!` and
+ * `Wealth: 0 copper farthings` straight after `You have been killed!`, and
+ * the items read off the floor an hour later (Rayzor on MajorBBS,
+ * 2026-12-01). GreaterMUD keeps a corpse and `recover corpse` empties it
+ * into the pack (`RecoverCommand.cs`). An unread family is no: a list
+ * nothing can cross off is worse than none.
+ */
+export function diesWithoutCorpse(family: RealmFamily | null): boolean {
+  return family === 'majormud';
+}
+
+/**
  * The world database a realm's characters walk, as the realm page shows it
  * (todo 80): where it came from, its own build and family, and the family the
  * server's own lines told an open session, null until one has. Answered over

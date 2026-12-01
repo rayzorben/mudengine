@@ -871,6 +871,18 @@ tuning:
     collectMs: 8000
     expiresMs: 6000
 
+  # Picking the death pile back up — `DeathPile`. `spillMoves` is how many
+  # moves from the room died in a full floor is taken to spill its items;
+  # `forgetHours` is how long after the pick-up what is still missing is
+  # forgotten, and 0 never forgets. `collectMs` is how long a room's `get`s
+  # have to be answered before what is still missing is said; `expiresMs` drops
+  # a `get` still queued when the room has changed.
+  deathPile:
+    spillMoves: 2
+    forgetHours: 6
+    collectMs: 8000
+    expiresMs: 6000
+
   # Spending character points on the stat screen — `StatScreen`. `echoMs` is
   # how long the screen has to echo a keystroke before the driver lets go of
   # it, and how long a `train stats` has to be echoed before a prompt lifts

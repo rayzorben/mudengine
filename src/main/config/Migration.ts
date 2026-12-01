@@ -301,6 +301,7 @@ function migrateAll(options: MigrationOptions): void {
   statedRunBetweenRounds(home, note, options.template);
   statedReequipOnRecover(home, note, options.template);
   statedGearLockHours(home, note, options.template);
+  statedTakeDeathPile(home, note, options.template);
   statedLootUpgrades(home, note, options.template);
   statedGearWeights(home, note, options.template);
   statedTheTalkBlock(home, note, options.template);
@@ -5273,6 +5274,34 @@ function statedGearLockHours(
 }
 
 /**
+ * `automation.movement.takeDeathPile` (2026-12-01) into every file that
+ * states `movement:` without it, on as the template ships it, after
+ * `gearLockHours` and with the template's paragraph. Idempotent: a key stays
+ * added whatever its value.
+ */
+function statedTakeDeathPile(
+  home: Home,
+  note: (message: string) => void,
+  template: string | undefined
+): void {
+  const stated = stateIn(
+    home,
+    ['automation', 'movement'],
+    'takeDeathPile',
+    DEFAULT_CONFIG.automation.movement.takeDeathPile,
+    'gearLockHours',
+    templateComments(template, 'automation').get('automation.movement.takeDeathPile')
+  );
+  if (stated.length === 0) return;
+  const params = { count: stated.length, fileList: stated.join(', ') };
+  note(
+    stated.length === 1
+      ? t('notices.migration.takeDeathPile.one', params)
+      : t('notices.migration.takeDeathPile.many', params)
+  );
+}
+
+/**
  * `automation.gear.resists` (todo 69) into every file that states `gear:`
  * without it, as the template ships it, after `offRound` and with the
  * template's paragraph. Idempotent: a key stays added whatever its value.
@@ -9255,7 +9284,8 @@ function theTuningBlockGainedKeys(
      * is *write the block whole, or fill the one key into the block that
      * exists*, and a file that has neither ends up with both.
      */
-    for (const group of ['spells', 'remotes', 'view', 'world', 'walk'] as const) {
+    // `deathPile` came whole on 2026-12-01, with the pick-up of a death's list.
+    for (const group of ['spells', 'remotes', 'view', 'world', 'walk', 'deathPile'] as const) {
       addGroup(group, { ...DEFAULT_INTERNAL.tuning[group] });
     }
     addKey('spells', 'healRequestMs', DEFAULT_INTERNAL.tuning.spells.healRequestMs);

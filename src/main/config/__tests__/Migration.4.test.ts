@@ -795,6 +795,36 @@ describe('the hours a death keeps the saved gear are stated', () => {
     migrate();
     expect(fs.readFileSync(home.options, 'utf8')).toBe(text);
   });
+
+  // The death pile's pick-up (2026-12-01): on after gearLockHours, once.
+  it('writes takeDeathPile on after gearLockHours, once, and leaves a stated one alone', () => {
+    fs.writeFileSync(
+      home.options,
+      'automation:\n  movement:\n    reequipOnRecover: true\n    gearLockHours: 3\n    walkWhileBlind: false\n',
+      'utf8'
+    );
+    const soul = home.profile('soul').file;
+    fs.mkdirSync(path.dirname(soul), { recursive: true });
+    fs.writeFileSync(
+      soul,
+      'name: Soul\nautomation:\n  movement:\n    takeDeathPile: false\n',
+      'utf8'
+    );
+    migrate();
+    const text = fs.readFileSync(home.options, 'utf8');
+    const movement = (parse(text).automation as Record<string, Record<string, unknown>>)[
+      'movement'
+    ]!;
+    const keys = Object.keys(movement);
+    expect(keys[keys.indexOf('gearLockHours') + 1]).toBe('takeDeathPile');
+    expect(movement['takeDeathPile']).toBe(true);
+    expect(fs.readFileSync(soul, 'utf8')).toContain('takeDeathPile: false');
+    expect(
+      notesOf(said, 'notices.migration.takeDeathPile.one', 'notices.migration.takeDeathPile.many')
+    ).toHaveLength(1);
+    migrate();
+    expect(fs.readFileSync(home.options, 'utf8')).toBe(text);
+  });
 });
 
 // Armour for the room (todo 69): on after offRound, once.

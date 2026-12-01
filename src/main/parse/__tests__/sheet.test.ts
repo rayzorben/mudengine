@@ -129,7 +129,7 @@ describe('a death', () => {
       ...EMPTY_CHARACTER,
       progress: { ...EMPTY_CHARACTER.progress, armourClass: 12, damageResist: 3, magicRes: 40 }
     };
-    const after = died(dressed, T);
+    const after = died(dressed, T, null);
     expect(after.progress.armourClass).toBeNull();
     expect(after.progress.damageResist).toBeNull();
     expect(after.progress.magicRes).toBeNull();
@@ -156,7 +156,7 @@ describe('a death', () => {
         ]
       }
     };
-    const after = died(killed, T);
+    const after = died(killed, T, null);
     expect(after.room.occupants).toEqual([]);
     expect(after.room.name).toBe('Darkwood Forest');
   });

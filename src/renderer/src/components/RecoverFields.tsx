@@ -6,6 +6,7 @@ export interface CorpseSwitches {
   recoverGear: boolean;
   reequipOnRecover: boolean;
   gearLockHours: string;
+  takeDeathPile: boolean;
 }
 
 /** The two bounds on the walk back, drawn on the character page. */
@@ -28,9 +29,9 @@ export interface RecoverFieldsProps {
 
 /**
  * The gear after a death, inside Recovering Your Corpse on both pages: one row
- * of the walk back, putting the gear on after `recover corpse` and how long a
- * death holds the saved gear, then the walk back's two bounds where the page
- * draws them.
+ * of the walk back, putting the gear on after `recover corpse`, how long a
+ * death holds the saved gear and picking the death pile back up, then the walk
+ * back's two bounds where the page draws them.
  */
 export default function RecoverFields({
   value,
@@ -65,6 +66,14 @@ export default function RecoverFields({
           unit="hours"
           onChange={(hours) => onChange({ gearLockHours: hours })}
           value={value.gearLockHours}
+        />
+        <CheckField
+          checked={value.takeDeathPile}
+          hint={t('settings.movement.takeDeathPileHint')}
+          label={t('settings.movement.takeDeathPile')}
+          name={`${namePrefix}take-death-pile`}
+          setting="automation.movement.takeDeathPile"
+          onChange={(checked) => onChange({ takeDeathPile: checked })}
         />
       </div>
       {/*

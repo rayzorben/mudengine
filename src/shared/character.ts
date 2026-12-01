@@ -16,6 +16,7 @@ import type { Alignment } from './alignment';
 import type { Loadout } from './gear';
 import type { Stash } from './stash';
 import type { Corpses } from './corpses';
+import type { DeathPiles } from './deathPile';
 import type { AlignmentCost, MobDisposition, Standing } from './mobs';
 import type {
   CurrencyEntity,
@@ -1669,6 +1670,14 @@ export interface CharacterState {
    */
   corpses: Corpses;
   /**
+   * What each death left on the floor and is not back yet, one list a death,
+   * seeded from its record at `reset()` like the stash. A death writes one
+   * from the inventory, `You took` crosses an item off, and a list goes when
+   * nothing is out or `deathPile.forgetHours` after its pick-up. See
+   * `src/shared/deathPile.ts`.
+   */
+  deathPiles: DeathPiles;
+  /**
    * Where the character last died, and when (todo 07, 2026-09-12).
    *
    * Written at `user-dies` from the room the character was standing in,
@@ -1861,6 +1870,7 @@ export const EMPTY_CHARACTER: CharacterState = {
   loadout: [],
   stash: [],
   corpses: [],
+  deathPiles: [],
   mortallyWounded: false,
   lastDeath: null,
   peeked: null,
