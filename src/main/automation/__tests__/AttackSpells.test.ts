@@ -714,6 +714,146 @@ describe('the next room spell in the book', () => {
       expect(notesOf(notices, 'automation.spells.debuffFirst')).toEqual([]);
     });
   });
+
+  /*
+   * `spells.areaPrecast`, MegaMUD's `PreMultAttack` (the user, 2026-11-30):
+   * flash ahead of the room spell, cast until one cast is confirmed, and owed
+   * again on the next arrival or once the room has no monster left. Flash's
+   * row is the shipped realm's (`Targets` 12, AC -5, accuracy -8).
+   */
+  describe('with a precast set', () => {
+    const flash: WorldSpell = {
+      id: 51,
+      name: 'flash',
+      level: 7,
+      mana: 10,
+      targets: 12,
+      abilities: [
+        [2, -5],
+        [22, -8]
+      ]
+    };
+    const withFlash: Record<string, WorldSpell> = { ...realm, flash };
+    const orcHere: RoomOccupant = {
+      name: 'orc',
+      kind: 'mob',
+      disposition: 'hostile',
+      uncertain: false,
+      costly: 'never',
+      charmed: false,
+      hidden: false,
+      free: false
+    };
+    const room = (arrival: number, monsters = 3): CharacterState => {
+      const base = crowded(100);
+      return {
+        ...base,
+        spellbook: [
+          ...(base.spellbook ?? []),
+          { name: 'flash', short: 'flas', level: 7, cost: 10 }
+        ],
+        room: {
+          ...base.room,
+          arrival,
+          occupants: Array.from({ length: monsters }, () => orcHere)
+        }
+      };
+    };
+    const precasting = (areaPrecast = 'flash'): { spells: AttackSpells; notices: string[] } => {
+      const notices: string[] = [];
+      const spells = new AttackSpells(
+        {
+          ...DEFAULT_CONFIG.automation.spells,
+          autoChoose: false,
+          areaAttack: 'fireball',
+          areaPrecast,
+          areaMinMobs: 2,
+          areaMinMana: 0,
+          minMana: 0
+        },
+        { notice: (message) => notices.push(message) },
+        (name) => withFlash[name] ?? null,
+        () => ({ combat: null, magery: null, crits: 0, family: null })
+      );
+      return { spells, notices };
+    };
+    const confirmed = block('spell-cast', { caster: 'You', spell: 'flash' });
+    const fizzled = block('spell-failed', { spell: 'flash' });
+    /** Flash sent and confirmed on `arrival`. */
+    const flashed = (spells: AttackSpells, arrival: number): void => {
+      const first = spells.change(room(arrival), target, 'a', 'a');
+      expect(first?.command).toBe('flas');
+      spells.sent(first!.action);
+      spells.heard(confirmed, room(arrival));
+    };
+
+    it('casts flash bare before the room spell, and says so once', () => {
+      const { spells, notices } = precasting();
+      const first = spells.change(room(1), target, 'a', 'a');
+      expect(first?.command).toBe('flas');
+      expect(first?.decision).toBe('room-precast');
+      spells.change(room(1), target, 'a', 'a');
+      expect(notices).toEqual([
+        t('automation.spells.precastFirst', { spell: 'flash', room: 'fireball' })
+      ]);
+    });
+
+    it('casts it again after a cast that failed', () => {
+      const { spells } = precasting();
+      const first = spells.change(room(1), target, 'a', 'a');
+      spells.sent(first!.action);
+      spells.heard(fizzled, room(1));
+      expect(spells.change(room(1), target, 'a', 'a')?.command).toBe('flas');
+    });
+
+    it('casts the room spell once a cast is confirmed, for the next fight in the room too', () => {
+      const { spells } = precasting();
+      flashed(spells, 1);
+      expect(spells.change(room(1), target, 'a', 'a')?.command).toBe('fbal');
+      spells.fightEnded();
+      expect(spells.change(room(1), target, 'a', 'a')?.command).toBe('fbal');
+    });
+
+    it('owes it again on the next arrival', () => {
+      const { spells } = precasting();
+      flashed(spells, 1);
+      expect(spells.change(room(2), target, 'a', 'a')?.command).toBe('flas');
+    });
+
+    it('owes it again once the room has had no monster left', () => {
+      const { spells } = precasting();
+      flashed(spells, 1);
+      // The control: the same room with its monsters still standing owes nothing.
+      spells.heard(block('room'), room(1));
+      expect(spells.change(room(1), target, 'a', 'a')?.command).toBe('fbal');
+      spells.fightEnded();
+      spells.heard(block('room'), room(1, 0));
+      expect(spells.change(room(1), target, 'a', 'a')?.command).toBe('flas');
+    });
+
+    it('takes a cast the player typed as the room’s', () => {
+      const { spells } = precasting();
+      spells.heard(confirmed, room(1));
+      expect(spells.change(room(1), target, 'a', 'a')?.command).toBe('fbal');
+    });
+
+    it('casts the room spell without it after six rounds with no cast confirmed, and says so', () => {
+      const { spells, notices } = precasting();
+      for (let round = 0; round < 6; round += 1)
+        expect(spells.change(room(1), target, 'a', 'a')?.command).toBe('flas');
+      expect(spells.change(room(1), target, 'a', 'a')?.command).toBe('fbal');
+      expect(notesOf(notices, 'automation.spells.precastGaveUp')).toHaveLength(1);
+      expect(spells.change(room(1), target, 'a', 'a')?.command).toBe('fbal');
+      // The next room is owed it again.
+      expect(spells.change(room(2), target, 'a', 'a')?.command).toBe('flas');
+    });
+
+    it('casts no precast while the fight is too small for the room spell', () => {
+      const { spells } = precasting();
+      const lone = { ...room(1, 1), combat: { ...room(1).combat, attackers: ['orc'] } };
+      expect(spells.change(lone, target, 'a', 'a')?.command).not.toBe('flas');
+    });
+  });
 });
 
 /*

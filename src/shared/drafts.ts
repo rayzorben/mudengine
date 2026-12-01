@@ -318,6 +318,7 @@ export interface GlobalDraft {
       areaAttack: string;
       areaMinMobs: number;
       areaMinMana: number;
+      areaPrecast: string;
       attackFallback: string;
       attackCasts: number;
       attackMinMana: number;
@@ -662,6 +663,7 @@ export interface ProfileDraft {
     areaAttack: string;
     areaMinMobs: number;
     areaMinMana: number;
+    areaPrecast: string;
     /** See `SpellsConfig`: the fallback once the round spell has no effect, and the per-target cast caps. */
     attackFallback: string;
     attackCasts: number;
@@ -1322,6 +1324,7 @@ export function asProfileDraft(value: unknown): ProfileDraft | null {
         typeof spells['areaAttack'] === 'string' ? spells['areaAttack'].trim().slice(0, 40) : '',
       areaMinMobs: Math.max(1, Math.min(99, Math.round(Number(spells['areaMinMobs']) || 3))),
       areaMinMana: unit(spells['areaMinMana']),
+      areaPrecast: text(spells['areaPrecast']).slice(0, 40),
       attackFallback:
         typeof spells['attackFallback'] === 'string'
           ? spells['attackFallback'].trim().slice(0, 40)
@@ -1580,6 +1583,7 @@ export function asGlobalDraft(value: unknown): GlobalDraft | null {
         areaAttack: text(spells['areaAttack']).slice(0, 40),
         areaMinMobs: Math.max(1, Math.min(99, Math.round(Number(spells['areaMinMobs']) || 3))),
         areaMinMana: unit(spells['areaMinMana']),
+        areaPrecast: text(spells['areaPrecast']).slice(0, 40),
         attackFallback: text(spells['attackFallback']).slice(0, 40),
         attackCasts: casts(spells['attackCasts']),
         attackMinMana: unit(spells['attackMinMana']),

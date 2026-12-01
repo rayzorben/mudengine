@@ -955,6 +955,9 @@ notices:
     drainStated:
       many: 'Drain When Hurt was added, off, to {count} files: {fileList}'
       one: 'Drain When Hurt was added, off, to {fileList}'
+    areaPrecastStated:
+      many: 'AE Precast Spell was added, blank, to {count} files: {fileList}'
+      one: 'AE Precast Spell was added, blank, to {fileList}'
     blessingChoice:
       many: 'Auto-Choose Bless Spells was added, off, to {count} files: {fileList}'
       one: 'Auto-Choose Bless Spells was added, off, to {fileList}'
@@ -6845,6 +6848,9 @@ settings:
     areaMinMobsHint: 'The number of targets at which the area spell is chosen: monsters in this
       fight or about to join it, never a shopkeeper.'
     areaMinMobsLabel: AE Min Monsters
+    areaPrecastHint: A spell such as flash, cast once a room before the area spell. It is cast each
+      round until one succeeds, and again in the next room or once this room has no monsters left.
+    areaPrecastLabel: AE Precast Spell
     castHint: Sent as c <spell> <target> on the mid-round tick. Use the whole name; the game matches
       on the start of it.
     castLabel: Attack Spell
@@ -8186,6 +8192,10 @@ automation:
       {cost} mana): the strongest spell your mana can pay for.'
     roomTakeover: "Casting {spell} at the room: {first} can't be cast now, and {spell} is the next
       room spell in your spellbook by damage per mana."
+    precastFirst: 'Casting {spell} before {room}: AE Precast Spell, cast until one succeeds in
+      this room.'
+    precastGaveUp: 'No cast of {spell} was confirmed in {rounds} rounds in this room; casting the
+      area spell without it.'
     debuffFirst: "Casting {spell} before {room}: lowering the room's magic resistance adds about
       {gain} damage over the rounds it lasts."
     debuffFirstAt: 'Casting {spell} at {target} before {room}: lowering its magic resistance adds

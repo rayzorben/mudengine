@@ -507,6 +507,13 @@ const TUNING_DEFAULTS = {
      */
     roundCommandExpiryMs: 2000,
     /**
+     * How many rounds `spells.areaPrecast` is asked for in one room with no
+     * cast of it confirmed before the room spell goes without it
+     * (`RoomPrecast`). A confirmation the client cannot read would otherwise
+     * hold the room spell back for good.
+     */
+    precastRounds: 6,
+    /**
      * The round's beat (`RoundClock`): how many of the latest rounds it is
      * fitted through, and how sure the fitted period must be before it
      * replaces `hunting.roundSeconds`. Measured 2026-10-05 on Paradigm over

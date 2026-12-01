@@ -144,6 +144,11 @@ export const DECISION_SETTINGS = {
     'automation.spells.areaCasts',
     'automation.spells.autoChoose'
   ],
+  'room-precast': [
+    'automation.spells.areaPrecast',
+    'automation.spells.areaMinMobs',
+    'automation.spells.areaMinMana'
+  ],
   'room-debuff-first': ['automation.spells.autoChoose', 'automation.combat.mobRules'],
   'round-change': ['automation.spells.attack', 'automation.combat.attack'],
   'break-area': {

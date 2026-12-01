@@ -452,6 +452,10 @@ tuning:
     # `break`, a re-read of the room) stays worth sending.
     roundCommandExpiryMs: 2000
 
+    # How many rounds the AE Precast Spell is asked for in one room with no
+    # cast of it confirmed before the area spell goes without it.
+    precastRounds: 6
+
     # The round's beat: how many of the latest rounds it is fitted through, and
     # how sure the fitted period must be before it replaces
     # hunting.roundSeconds. Measured on Paradigm: one beat of 4,999.9 to

@@ -2047,6 +2047,12 @@ automation:
     areaAttack: ''
     areaMinMobs: 3
     areaMinMana: 0.35
+    # A spell cast before the area spell once a room, MegaMUD's
+    # PreMultAttack (`flash` ahead of the room spell). It is cast each round
+    # until the game confirms one, then the area spell takes the rounds. The
+    # next room owes it again, and so does this room once no monster is left
+    # in it. Blank casts none.
+    areaPrecast: ''
 
     # The spell cast once `attack` is capped or under its mana floor, and
     # instead of it for the rest of a fight once the server says

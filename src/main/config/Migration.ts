@@ -288,6 +288,7 @@ function migrateAll(options: MigrationOptions): void {
   statedTheHealChoice(home, note, options.template);
   statedTheAutoJoin(home, note);
   statedTheDrain(home, note, options.template);
+  statedTheAreaPrecast(home, note, options.template);
   statedTheBlessingChoice(home, note, options.template);
   statedTheOutgrownGear(home, note, options.template);
   statedBuyingALight(home, note, options.template);
@@ -4111,6 +4112,28 @@ function statedTheDrain(
     stated.length === 1
       ? t('notices.migration.drainStated.one', params)
       : t('notices.migration.drainStated.many', params)
+  );
+}
+
+/**
+ * `automation.spells.areaPrecast` (2026-11-30) into every file that states
+ * `spells:` without it, blank, after `areaMinMana`, with the template's
+ * paragraph.
+ */
+function statedTheAreaPrecast(
+  home: Home,
+  note: (message: string) => void,
+  template: string | undefined
+): void {
+  const stated = stateKeysIn(home, template, SPELLS_BLOCK, 'areaMinMana', [
+    ['areaPrecast', DEFAULT_CONFIG.automation.spells.areaPrecast]
+  ]);
+  if (stated.length === 0) return;
+  const params = { count: stated.length, fileList: stated.join(', ') };
+  note(
+    stated.length === 1
+      ? t('notices.migration.areaPrecastStated.one', params)
+      : t('notices.migration.areaPrecastStated.many', params)
   );
 }
 

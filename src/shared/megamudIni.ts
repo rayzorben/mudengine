@@ -133,6 +133,7 @@ const ROWS: readonly Row[] = [
   row('Combat', 'MultMstrCnt', 'spells.areaMinMobs', wholeOf),
   row('Combat', 'ManaMultAtt%', 'spells.areaMinMana', shareOf),
   row('Combat', 'MultCastCnt', 'spells.areaCasts', castsOf),
+  row('Combat', 'PreMultAttack', 'spells.areaPrecast', spellOf),
   row('Combat', 'MaxMstrs', 'combat.maxMobs', wholeOf),
   row('Combat', 'MinMstrs', 'combat.minMobs', wholeOf),
   row('Combat', 'PoliteAttacks', 'combat.politeAttacks', switchOf),

@@ -1862,6 +1862,15 @@ export interface SpellsConfig {
    */
   areaMinMana: number;
   /**
+   * A spell cast before the area spell, once a room: MegaMUD's
+   * `PreMultAttack` (`flash` ahead of the room spell). Cast under the area
+   * spell's own tests, each round until the server confirms one (a
+   * fizzle does not count); then the area spell takes the rounds. Owed again on
+   * the next arrival, or once the room has no monster left. Bare, unless the
+   * realm says the spell is aimed at one monster. Blank casts none.
+   */
+  areaPrecast: string;
+  /**
    * The spell cast instead of `attack` for the rest of a fight once the server
    * has said `attack` has no effect on the target — MegaMUD's `AttackSpl2`
    * with `FailoverSpellAttacks`. Blank means none: the round attacks carry
@@ -2839,6 +2848,7 @@ export const DEFAULT_CONFIG: AppConfig = {
       areaAttack: '',
       areaMinMobs: 3,
       areaMinMana: 0.35,
+      areaPrecast: '',
       attackFallback: '',
       attackCasts: 0,
       attackMinMana: 0,
@@ -4063,6 +4073,7 @@ function normalizeSpells(value: unknown): SpellsConfig {
     areaAttack: str(raw['areaAttack'], d.areaAttack).trim(),
     areaMinMobs: int(raw['areaMinMobs'], d.areaMinMobs, 1, 99),
     areaMinMana: fraction(raw['areaMinMana'], d.areaMinMana),
+    areaPrecast: str(raw['areaPrecast'], d.areaPrecast).trim(),
     attackFallback: str(raw['attackFallback'], d.attackFallback).trim(),
     attackCasts: int(raw['attackCasts'], d.attackCasts, 0, 99),
     attackMinMana: fraction(raw['attackMinMana'], d.attackMinMana),

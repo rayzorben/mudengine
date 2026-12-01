@@ -4,7 +4,7 @@
  * how sure a kill it wants (todo 118) and the floor under every attack spell,
  * which sits beside it because it holds for every spell below, then the round
  * spell chain (the spell, its fallback and a third, each with a cap and a
- * mana floor of its own) and the room spell with its crowd, floor and cap.
+ * mana floor of its own) and the room spell with its crowd, floor, cap and precast.
  * Each value is as the page holds it, a percent for a floor or a share; the
  * page turns a change back into its own draft by `ATTACK_KIND`.
  */
@@ -13,12 +13,13 @@ import { useMemo } from 'react';
 import type { VitalThresholds } from '@shared/character';
 import type { SpellOption } from '@shared/ipc';
 import type { SettingPath } from '@shared/decisionSettings';
+import { castsOnEnemies } from '@shared/spellcraft';
 import { CheckField, NumberField } from './FormField';
-import SpellField, { usedFor } from './SpellPicker';
+import SpellField, { castableOn, usedFor } from './SpellPicker';
 import { barOf, figureOf } from '../lib/form';
 import { t } from '../lib/i18n';
 
-export type AttackText = 'attack' | 'attackFallback' | 'attackThird' | 'areaAttack';
+export type AttackText = 'attack' | 'attackFallback' | 'attackThird' | 'areaAttack' | 'areaPrecast';
 export type AttackCount =
   'attackCasts' | 'fallbackCasts' | 'thirdCasts' | 'areaMinMobs' | 'areaCasts';
 export type AttackFloor =
@@ -32,6 +33,7 @@ export const ATTACK_KIND = {
   attackFallback: 'text',
   attackThird: 'text',
   areaAttack: 'text',
+  areaPrecast: 'text',
   attackCasts: 'count',
   fallbackCasts: 'count',
   thirdCasts: 'count',
@@ -80,8 +82,17 @@ export default function AttackFields({
   manaMax,
   namePrefix
 }: AttackFieldsProps): React.JSX.Element {
-  const attacks = useMemo(() => usedFor(spells, 'attacks'), [spells]);
-  const roomAttacks = useMemo(() => usedFor(spells, 'attacksRoom'), [spells]);
+  const pickers = useMemo((): Record<AttackText, readonly SpellOption[]> => {
+    const attacks = usedFor(spells, 'attacks');
+    return {
+      attack: attacks,
+      attackFallback: attacks,
+      attackThird: attacks,
+      areaAttack: usedFor(spells, 'attacksRoom'),
+      // A precast need not wound (flash blinds): any spell the realm aims at a monster or the room.
+      areaPrecast: castableOn(spells, castsOnEnemies)
+    };
+  }, [spells]);
   const spell = ({ field, name, label, hint, setting }: AttackRow<AttackText>) => (
     <SpellField
       hint={hint}
@@ -89,7 +100,7 @@ export default function AttackFields({
       name={`${namePrefix}${name}`}
       setting={setting}
       onChange={(value) => onChange(field, value)}
-      spells={field === 'areaAttack' ? roomAttacks : attacks}
+      spells={pickers[field]}
       value={values[field]}
     />
   );
@@ -245,6 +256,13 @@ export default function AttackFields({
           label: t('settings.spells.areaCastsLabel'),
           hint: t('settings.spells.areaCastsHint'),
           setting: 'automation.spells.areaCasts'
+        })}
+        {spell({
+          field: 'areaPrecast',
+          name: 'area-precast',
+          label: t('settings.spells.areaPrecastLabel'),
+          hint: t('settings.spells.areaPrecastHint'),
+          setting: 'automation.spells.areaPrecast'
         })}
       </div>
       <p className="settings-note">{t('settings.spells.note')}</p>

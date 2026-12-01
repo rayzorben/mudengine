@@ -17,6 +17,7 @@ import { canPayFor } from './mana';
 import { countMobs, countThreats } from './RuleEngine';
 import { DrainWhenHurt } from './DrainWhenHurt';
 import { killCasting } from './killCasting';
+import { RoomPrecast } from './RoomPrecast';
 import { RoomSpells } from './RoomSpells';
 import { SpellHold, spellTargetRow } from './SpellHold';
 import { UnnamedCasts, type UnnamedSpell } from './UnnamedCasts';
@@ -172,6 +173,8 @@ export class AttackSpells {
   private readonly hold: SpellHold;
   /** Which room spell, and the debuff ahead of it: asked, never decided here. */
   private readonly room: RoomSpells;
+  /** Whether this room is still owed the spell cast before the room spell: asked, never decided here. */
+  private readonly precast: RoomPrecast;
   /** The casts, the player's and this module's, a sentence naming no spell may answer (todo 131). */
   private readonly inFlight: CastsInFlight;
   /** The casts of a spell whose landing names no caster, counted after this character's start line (857). */
@@ -210,6 +213,11 @@ export class AttackSpells {
       realmSpell,
       realmClass
     );
+    this.precast = new RoomPrecast(
+      spells,
+      (message, decision) => events.notice?.(message, decision),
+      realmSpell
+    );
   }
 
   configure(spells: SpellsConfig | undefined, rules: readonly MobRule[]): void {
@@ -217,6 +225,7 @@ export class AttackSpells {
       this.spells = spells;
       this.drain.configure(spells);
       this.room.configure(spells);
+      this.precast.configure(spells);
     }
     this.rules = rules;
   }
@@ -230,6 +239,7 @@ export class AttackSpells {
     this.saidUnnamed.clear();
     this.drain.reset();
     this.room.reset();
+    this.precast.reset();
     this.saidChoice = null;
     this.saidChoiceRefusal = null;
   }
@@ -444,6 +454,7 @@ export class AttackSpells {
   heard(block: Block, state: CharacterState | null): void {
     const book = state?.spellbook ?? null;
     this.book = book;
+    if (state !== null) this.precast.observe(state);
     if (block.type === 'combat-status' && block.groups['status'] === 'Engaged')
       this.noteEngaged(book);
     else if (
@@ -455,7 +466,7 @@ export class AttackSpells {
     else if (block.type === 'spell-ineffective')
       this.noteIneffective(block.groups['target'] ?? null);
     else if (block.type === 'spell-failed') this.noteFizzle(block.groups['spell'] ?? '', book);
-    else if (block.type === 'spell-cast') this.noteCast(block, book);
+    else if (block.type === 'spell-cast') this.noteCast(block, state);
     else if (block.type === 'user-hits') this.noteHit(block, book);
     if (this.unnamed.heard(block, this.unnamedSpell(book))) this.countUnnamed();
     this.inFlight.heard(block);
@@ -739,8 +750,9 @@ export class AttackSpells {
    * `area` cast bare at the room, where the fight is crowded enough to earn it
    * (see `wanted`), or null. `ranked`: the book's room spells follow it by
    * damage per mana, the first the caps, refusals and pool allow taking over
-   * (`RoomSpells.candidates`), with a debuff cast ahead of it once a fight
-   * where it pays (`RoomSpells.debuffFirst`).
+   * (`RoomSpells.candidates`), with `areaPrecast` cast ahead of it once a
+   * room (`RoomPrecast`), then a debuff once a fight where it pays
+   * (`RoomSpells.debuffFirst`).
    */
   private roomSpell(
     state: CharacterState,
@@ -769,6 +781,8 @@ export class AttackSpells {
       const cast = this.payable(state, spell, true, opening, decision);
       if (cast === null) continue;
       if (!ranked) return cast;
+      const before = this.precastFirst(state, spell, opening);
+      if (before !== null) return before;
       this.room.tookOver(state, candidates[0]!, spell);
       const debuff = this.room.debuffFirst(
         state,
@@ -787,6 +801,20 @@ export class AttackSpells {
       return first ?? cast;
     }
     return null;
+  }
+
+  /**
+   * `spells.areaPrecast`, while this room is still owed it and `room` is about
+   * to be cast, or null: cast each round until the server confirms one
+   * (`RoomPrecast`), and passed over once refused this fight, beyond the pool
+   * or asked for too many rounds with none confirmed.
+   */
+  private precastFirst(state: CharacterState, room: string, opening: boolean): Wanted | null {
+    const owed = this.precast.owed(state);
+    if (owed === null || !this.usable(owed.spell, 0)) return null;
+    const cast = this.payable(state, owed.spell, owed.area, opening, 'room-precast');
+    if (cast === null) return null;
+    return this.precast.asked(state, owed.spell, room) ? cast : null;
   }
 
   /**
@@ -1073,9 +1101,11 @@ export class AttackSpells {
    * against the spell it is repeating and no other: a heal confirmed in the
    * same round is a different spell. A fizzle confirms nothing.
    */
-  private noteCast(block: Block, book: CharacterState['spellbook']): void {
+  private noteCast(block: Block, state: CharacterState | null): void {
     if (block.groups['caster'] !== 'You' || block.groups['announced'] !== undefined) return;
+    const book = state?.spellbook ?? null;
     const said = (block.groups['spell'] ?? '').trim().toLowerCase();
+    if (state !== null) this.precast.confirmed(said, state);
     this.landed(said, block.groups['target']);
     if (this.noteInstant(said, book)) return;
     const cast = this.repeated;

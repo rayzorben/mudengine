@@ -2057,6 +2057,32 @@ describe('choosing the spell is stated', () => {
     expect(spells()['drainBelow']).toBe(0.7);
   });
 
+  // AE Precast Spell (2026-11-30): blank after areaMinMana, in every file stating spells, once.
+  it('writes the area precast blank after areaMinMana, once, and leaves a stated one alone', () => {
+    fs.writeFileSync(
+      home.options,
+      'automation:\n  spells:\n    areaAttack: fbal\n    areaMinMana: 0.35\n    attackFallback: ""\n',
+      'utf8'
+    );
+    migrate();
+    const keys = Object.keys(spells());
+    expect(keys[keys.indexOf('areaMinMana') + 1]).toBe('areaPrecast');
+    expect(spells()['areaPrecast']).toBe('');
+    expect(
+      notesOf(
+        said,
+        'notices.migration.areaPrecastStated.one',
+        'notices.migration.areaPrecastStated.many'
+      )
+    ).toHaveLength(1);
+    const text = fs.readFileSync(home.options, 'utf8');
+    migrate();
+    expect(fs.readFileSync(home.options, 'utf8')).toBe(text);
+    fs.writeFileSync(home.options, 'automation:\n  spells:\n    areaPrecast: flash\n', 'utf8');
+    migrate();
+    expect(spells()['areaPrecast']).toBe('flash');
+  });
+
   // Auto Choose Blessings (todo 10): off after autoBless, in every file stating spells, once.
   it('writes the blessing choice off after autoBless, once, and leaves a stated one alone', () => {
     fs.writeFileSync(

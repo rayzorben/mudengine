@@ -638,6 +638,11 @@ export function castsOnOthers(targeting: SpellTargeting): boolean {
   return targeting === 'friendly' || targeting === 'party' || targeting === 'unknown';
 }
 
+/** Whether a monster, or every monster in the room, is a target this spell accepts. `unknown` says yes, as above. */
+export function castsOnEnemies(targeting: SpellTargeting): boolean {
+  return targeting === 'enemy' || targeting === 'enemies' || targeting === 'unknown';
+}
+
 /**
  * Whether a cast at a named target should send the name at all.
  *

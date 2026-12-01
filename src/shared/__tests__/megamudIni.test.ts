@@ -186,6 +186,7 @@ describe('a MegaMUD character file', () => {
       'AttackSpl=lbol',
       'AttackSpl2=fbol',
       'MultAttack=fbal',
+      'PreMultAttack=flas',
       '[Party]',
       'PartyHeal1=mend',
       '[Player]',

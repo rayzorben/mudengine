@@ -266,6 +266,7 @@ export interface CharacterFields {
   /** Spells — the one cast a rule cannot time. */
   spellAttack: string;
   spellAreaAttack: string;
+  spellAreaPrecast: string;
   /** Derive the round spell and the cures from the book. */
   spellAutoChoose: boolean;
   /** Auto Choose's weights, as typed: shares as percents. See `SpellWeights`. */
@@ -495,6 +496,7 @@ export const ATTACK_KEYS = {
   areaAttack: 'spellAreaAttack',
   areaMinMobs: 'spellAreaMinMobs',
   areaMinMana: 'spellAreaMinMana',
+  areaPrecast: 'spellAreaPrecast',
   areaCasts: 'spellAreaCasts',
   killConfidence: 'spellKillConfidence'
 } as const satisfies Record<AttackField | 'autoChoose', keyof CharacterFields>;
@@ -642,6 +644,7 @@ export function formOf(entry: ProfileEditable): CharacterFields {
     spellAreaAttack: entry.spells.areaAttack,
     spellAreaMinMobs: String(entry.spells.areaMinMobs),
     spellAreaMinMana: percent(entry.spells.areaMinMana),
+    spellAreaPrecast: entry.spells.areaPrecast,
     spellAttackFallback: entry.spells.attackFallback,
     spellAttackCasts: String(entry.spells.attackCasts),
     spellAttackMinMana: percent(entry.spells.attackMinMana),
@@ -853,6 +856,7 @@ export function draftOf(form: CharacterFields): ProfileDraft {
       areaAttack: form.spellAreaAttack.trim(),
       areaMinMobs: Math.max(1, Number.parseInt(form.spellAreaMinMobs, 10) || 3),
       areaMinMana: fractionOf(form.spellAreaMinMana),
+      areaPrecast: form.spellAreaPrecast.trim(),
       attackFallback: form.spellAttackFallback.trim(),
       attackCasts: wholeOf(form.spellAttackCasts),
       attackMinMana: fractionOf(form.spellAttackMinMana),
@@ -1213,6 +1217,7 @@ export function emptyForm(
     spellAreaAttack: spells.areaAttack,
     spellAreaMinMobs: String(spells.areaMinMobs),
     spellAreaMinMana: percent(spells.areaMinMana),
+    spellAreaPrecast: spells.areaPrecast,
     spellAttackFallback: spells.attackFallback,
     spellAttackCasts: String(spells.attackCasts),
     spellAttackMinMana: percent(spells.attackMinMana),
