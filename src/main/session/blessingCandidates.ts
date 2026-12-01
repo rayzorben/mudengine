@@ -37,13 +37,44 @@ export function bookCandidates(
   own: readonly BlessingConfig[],
   spellOf: (name: string) => WorldSpell | null
 ): BlessingCandidate[] {
-  if (bare.spellbook === null) return [];
-  return bare.spellbook.flatMap((known): BlessingCandidate[] => {
-    const spell = spellOf(known.name);
-    if (spell === null || (known.level ?? spell.level ?? 0) > pricing.level) return [];
-    const row = own.find((each) => sameSpell(each.spell, known.name, bare.spellbook, spellOf));
-    const candidate = priced(known.name, spell, pricing, { kind: 'book', row: row ?? null });
+  return castable(bare, pricing.level, spellOf).flatMap(({ name, spell }): BlessingCandidate[] => {
+    const row = own.find((each) => sameSpell(each.spell, name, bare.spellbook, spellOf));
+    const candidate = priced(name, spell, pricing, { kind: 'book', row: row ?? null });
     return candidate === null ? [] : [candidate];
+  });
+}
+
+/**
+ * The listed self rows the choice cannot weigh: a spell the character can
+ * cast on itself at its level that moves nothing a run reads (`effectOf`),
+ * as protection from evil does. `BlessingChoice` casts them as listed. The
+ * first row of a spell; an unread book lists none.
+ */
+export function unweighedRows(
+  bare: CharacterState,
+  level: number,
+  own: readonly BlessingConfig[],
+  spellOf: (name: string) => WorldSpell | null
+): BlessingConfig[] {
+  return castable(bare, level, spellOf)
+    .filter(({ spell }) => landsOnCaster(spell) && effectOf(spell, level) === null)
+    .flatMap(({ name }) => {
+      const row = own.find((each) => sameSpell(each.spell, name, bare.spellbook, spellOf));
+      return row === undefined ? [] : [row];
+    });
+}
+
+/** The book's spells the realm holds and the character is of a level to cast, by the book's spelling. */
+function castable(
+  bare: CharacterState,
+  level: number,
+  spellOf: (name: string) => WorldSpell | null
+): Array<{ name: string; spell: WorldSpell }> {
+  return (bare.spellbook ?? []).flatMap((known) => {
+    const spell = spellOf(known.name);
+    return spell === null || (known.level ?? spell.level ?? 0) > level
+      ? []
+      : [{ name: known.name, spell }];
   });
 }
 
@@ -97,8 +128,7 @@ function priced(
   pricing: CandidatePricing,
   via: BlessingVia
 ): BlessingCandidate | null {
-  const aim = spellTargeting(spell.targets);
-  if (aim === 'unknown' || !castsOnSelf(aim)) return null;
+  if (!landsOnCaster(spell)) return null;
   const effect = effectOf(spell, pricing.level);
   if (effect === null) return null;
   // The book's own spelling, which its measurement was kept under; an item's spell by its whole name.
@@ -117,4 +147,10 @@ function priced(
           : null,
     via
   };
+}
+
+/** Whether the realm says the spell can be cast on its caster; an unstated aim is not a yes. */
+function landsOnCaster(spell: WorldSpell): boolean {
+  const aim = spellTargeting(spell.targets);
+  return aim !== 'unknown' && castsOnSelf(aim);
 }

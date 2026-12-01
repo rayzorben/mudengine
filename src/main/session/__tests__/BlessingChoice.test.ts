@@ -6,6 +6,7 @@ import type { FightCharacter } from '../FightSetup';
 import { SlicedSimulator } from '../slicedSimulator';
 import type { SafetyDecision } from '../../../shared/automation';
 import { blessedPlayer } from '../../../shared/blessingeffects';
+import type { BlessingConfig } from '../../../shared/blessings';
 import { EMPTY_CHARACTER, type CharacterState } from '../../../shared/character';
 import { DEFAULT_CONFIG, type AutomationConfig } from '../../../shared/config';
 import type { MobEntity } from '../../../shared/entities';
@@ -45,7 +46,19 @@ const OWL: WorldSpell = {
   power: [10, 10],
   cap: 114
 };
-const SPELLS = [TORTOISE, OWL];
+/** Protection from evil: its one ability (`ProtEvil`, 24) is nothing a run reads. */
+const PREV: WorldSpell = {
+  id: 107,
+  name: 'protection from evil',
+  short: 'prev',
+  level: 5,
+  mana: 6,
+  duration: 50,
+  targets: 1,
+  abilities: [[24, 0]],
+  power: [10, 10]
+};
+const SPELLS = [TORTOISE, OWL, PREV];
 
 /** A long fight of steady blows: the damage resistance a blessing adds is what decides it. */
 const ogre = {
@@ -310,6 +323,33 @@ describe('choosing blessings for the fight being hunted', () => {
     // The Spells page's row for it (todo 41).
     expect(made.view()).toMatchObject({ room: 'Den', refused: null });
     expect(made.view()!.picks).toHaveLength(1);
+    made.dispose();
+  });
+
+  /* Festus, 2026-11-30: protection from evil was listed, weighs nothing a run reads, and was dropped. */
+  it('casts a listed self row as listed where nothing its spell does can be weighed', async () => {
+    const row = (spell: string): BlessingConfig => ({
+      spell,
+      target: 'self',
+      minMana: 0.2,
+      prioritizeOverHeal: false,
+      inCombat: false
+    });
+    // A spell the book does not hold is unknown, which is not unweighed: it is not cast.
+    const prev = row('protection from evil');
+    const { made, measure } = choice({
+      ...config,
+      spells: { ...config.spells, blessings: [prev, row('light')] }
+    });
+    measure();
+    await vi.waitFor(() => expect(made.chosen()).not.toBeNull());
+    expect(made.chosen()).toEqual([
+      expect.objectContaining({ spell: 'way of the tortoise' }),
+      prev
+    ]);
+    expect(made.view()!.picks[1]).toBe(
+      t('automation.blessing.pickListed', { spell: 'protection from evil' })
+    );
     made.dispose();
   });
 

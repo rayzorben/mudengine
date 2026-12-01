@@ -8,8 +8,9 @@
  * rate, the spot's cycle (`SpotEstimate`) rebuilt: combat time by
  * the change in rounds, rest by the change in health lost, the upkeep as
  * meditation time, and never faster than the respawn clock. A safe fight with
- * no spot (a lair in the room, nothing hunted) has no cycle, so the share of
- * the bar a fight costs decides, which is what resting pays back. Chosen greedily
+ * no spot (a lair in the room, a loop, nothing hunted) has no cycle, so the
+ * time a fight takes decides: its rounds and the rest that wins back the
+ * health it cost, as a share of the bare fight's. Chosen greedily
  * by gain per mana an hour, each step weighed against the set so far. Mana
  * an hour is income (regeneration, and meditation in the cycle's wait) less
  * the heals the fight still costs; an unknown income is a refusal, never a
@@ -34,6 +35,8 @@ export const BLESSING_REFUSALS = [
   'pending',
   /** Mana regeneration is not known: no budget can be kept. */
   'unknown-mana',
+  /** Nothing is hunted, so a fight is weighed by its time, and how fast resting heals is not known. */
+  'unknown-rest',
   /** No spell in the book and no carried item weighs anything the fight reads. */
   'no-candidates',
   /** The cast's odds cannot be worked out, so neither can its upkeep. */
@@ -133,11 +136,11 @@ export interface BlessingChoiceInput {
   healCost: number | null;
   /** The share of fights survived over which the exp rate decides. */
   safeAbove: number;
-  /** The least gain worth an upkeep: survival or the bar in shares, exp as a share of the bare rate. */
+  /** The least gain worth an upkeep: survival in shares, exp or a fight's time as a share of the bare figure. */
   minGain: number;
   manaMax: number | null;
-  /** The bare character's maximum health, which a fight's cost is a share of; null unread. */
-  hpMax: number | null;
+  /** Health a second the bare character wins back resting, which prices the health a fight costs in time; null unknown. */
+  restPerSecond: number | null;
   /** Heal casts a derived row's mana floor keeps affordable after the blessing. */
   healReserve: number;
   /** The realm's round, seconds: the server's over its speed (`atSpeed`), as the income's ticks are. */
@@ -148,7 +151,7 @@ export interface BlessingChoiceInput {
 
 export interface BlessingPick {
   candidate: BlessingCandidate;
-  /** What it added when chosen: survival in shares, exp an hour, or a share of the bar kept a fight. */
+  /** What it added when chosen: survival in shares, exp an hour, or seconds off a fight and its rest. */
   gain: number;
   /** Mana an hour it costs to keep up. */
   upkeepPerHour: number;
@@ -169,10 +172,10 @@ export type BlessingChoice =
 
 /**
  * What a blessing is weighed by: survival where the fight is not safe, the
- * exp rate where it is and the spot's cycle is known, else the health a fight
- * costs.
+ * exp rate where it is and the spot's cycle is known, else the time a fight
+ * and the rest after it take.
  */
-export type BlessingMeasure = 'survival' | 'exp' | 'health';
+export type BlessingMeasure = 'survival' | 'exp' | 'time';
 
 /**
  * What Auto Choose Blessings last decided, as the Spells page draws it: a row
@@ -253,15 +256,19 @@ export function chooseBlessings(input: BlessingChoiceInput): BlessingChoice {
 
   const cycle = input.cycle;
   const by: BlessingMeasure =
-    bare.survives <= input.safeAbove ? 'survival' : cycle !== null ? 'exp' : 'health';
+    bare.survives <= input.safeAbove ? 'survival' : cycle !== null ? 'exp' : 'time';
+  const rest = input.restPerSecond;
+  if (by === 'time' && (rest === null || rest <= 0))
+    return { kind: 'refused', why: 'unknown-rest' };
   const value = (run: FightRun, upkeep: number): number | null => {
     switch (by) {
       case 'survival':
         return run.survives;
       case 'exp':
         return expPerHour(cycle!, bare, run, upkeep, income);
-      case 'health':
-        return input.hpMax !== null && input.hpMax > 0 ? -run.lostMean / input.hpMax : null;
+      // The upkeep costs no time here: `spareOf` keeps it inside what comes back standing.
+      case 'time':
+        return rest === null ? null : -(run.rounds * input.roundSeconds + run.lostMean / rest);
       default: {
         const never: never = by;
         return never;
@@ -270,13 +277,14 @@ export function chooseBlessings(input: BlessingChoiceInput): BlessingChoice {
   };
   const spareOf = (run: FightRun, upkeep: number): number =>
     income.perHour + meditatedInWait(cycle, income) - healsPerHour(input, run) - upkeep;
-  const threshold = by === 'exp' ? input.minGain * cycle!.expPerHour : input.minGain;
 
   const picks: BlessingPick[] = [];
   let upkeep = 0;
   const first = value(bare, 0);
   // The bare fight's own measure unknown: nothing can be weighed against it.
   if (first === null) return { kind: 'refused', why: 'unrun' };
+  // Survival is a share already; the exp rate and a fight's time are weighed against the bare figure.
+  const threshold = by === 'survival' ? input.minGain : input.minGain * Math.abs(first);
   let current = first;
   let spare = spareOf(bare, 0);
   for (;;) {
@@ -305,7 +313,7 @@ export function chooseBlessings(input: BlessingChoiceInput): BlessingChoice {
       const total = upkeep + weighed.upkeep;
       const after = value(run, total);
       const gain = after === null ? Number.NEGATIVE_INFINITY : after - current;
-      if (gain < threshold) {
+      if (gain < threshold || gain <= 0) {
         passed.set(candidate.name, 'no-gain');
         continue;
       }

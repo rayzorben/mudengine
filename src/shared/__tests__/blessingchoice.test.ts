@@ -74,7 +74,7 @@ function input(overrides: Partial<BlessingChoiceInput>): BlessingChoiceInput {
     safeAbove: 0.6,
     minGain: 0.01,
     manaMax: 40,
-    hpMax: 100,
+    restPerSecond: 2,
     healReserve: 2,
     roundSeconds: 5,
     swapCommandsPerHour: 120,
@@ -152,7 +152,7 @@ describe('choosing the blessings that pay', () => {
     expect(choice.passed).toContainEqual({ name: 'tiger', why: 'no-gain' });
   });
 
-  it('weighs the health a fight costs where it is safe and no spot is hunted', () => {
+  it('weighs the time a fight and its rest take where it is safe and no spot is hunted', () => {
     const choice = chooseBlessings(
       input({
         cycle: null,
@@ -163,9 +163,49 @@ describe('choosing the blessings that pay', () => {
       })
     );
     if (choice.kind !== 'chosen') throw new Error(choice.why);
-    expect(choice.by).toBe('health');
-    expect(choice.picks.map((pick) => pick.candidate.name)).toEqual(['tortoise']);
-    expect(choice.picks[0]!.gain).toBeCloseTo(0.08);
+    expect(choice.by).toBe('time');
+    // Six rounds of five seconds and 40 health at 2 a second: 50s. The tiger saves rounds, the tortoise rest.
+    expect(choice.picks.map((pick) => pick.candidate.name)).toEqual(['tiger', 'tortoise']);
+    expect(choice.picks[0]!.gain).toBeCloseTo(30 - 30 / 1.3);
+    expect(choice.picks[1]!.gain).toBeCloseTo(4);
+  });
+
+  /*
+   * Festus on a loop, 2026-11-30: kills in a round or two that cost 1.8% of
+   * the bar. Weighed as a share of the bar, nothing could gain the 2% asked
+   * and no blessing was kept up all night.
+   */
+  it('keeps up what shortens a fight too short to cost much of the bar', () => {
+    const choice = chooseBlessings(
+      input({
+        cycle: null,
+        minGain: 0.02,
+        run: fight({ survives: 1, rounds: 1.4, lostMean: 15, heals: 0 }),
+        candidates: [candidate('zeal', { maxDamage: 3 }, 3)]
+      })
+    );
+    if (choice.kind !== 'chosen') throw new Error(choice.why);
+    expect(choice.picks.map((pick) => pick.candidate.name)).toEqual(['zeal']);
+  });
+
+  it('passes over a blessing that changes nothing about the fight, whatever gain is asked', () => {
+    const choice = chooseBlessings(
+      input({ cycle: null, minGain: 0, candidates: [candidate('glow', {}, 3)] })
+    );
+    if (choice.kind !== 'chosen') throw new Error(choice.why);
+    expect(choice.picks).toEqual([]);
+    expect(choice.passed).toEqual([{ name: 'glow', why: 'no-gain' }]);
+  });
+
+  it('refuses where no spot is hunted and how fast resting heals is not known', () => {
+    const choice = chooseBlessings(
+      input({
+        cycle: null,
+        restPerSecond: null,
+        candidates: [candidate('tortoise', { armourClass: 2 }, 3)]
+      })
+    );
+    expect(choice).toEqual({ kind: 'refused', why: 'unknown-rest' });
   });
 
   /* With no spot hunted the fights run back to back: a round is a second on orohost and five on paramud. */

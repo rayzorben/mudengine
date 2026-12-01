@@ -8153,8 +8153,9 @@ automation:
       its mana there, so none is kept up.'
     pickExp: '{spell}, about {gain} more exp an hour for {upkeep} mana an hour ({lasts})'
     pickSurvival: '{spell}, {gain} more fights in 100 survived for {upkeep} mana an hour ({lasts})'
-    pickHealth: '{spell}, a fight costs {gain}% of maximum health less for {upkeep} mana an hour
+    pickTime: '{spell}, a fight and the rest after it take {gain}s less for {upkeep} mana an hour
       ({lasts})'
+    pickListed: '{spell}, cast as listed in settings: what it does in a fight is not known'
     fromItem: '{spell} from your {item}'
     lastsMeasured: 'up {seconds}s, as measured'
     lastsRealm: "up {seconds}s by the world data's duration"
@@ -8171,6 +8172,7 @@ automation:
     whyPending: the fight is still being worked out
     whyUnknownMana: how fast mana comes back is not known yet; it is measured while you stand out of
       combat short of full
+    whyUnknownRest: how fast resting wins health back is not known yet
     whyNoCandidates: nothing in the spellbook or the pack blesses anything the fight is weighed on
     whyUnknownCost: its chance to cast cannot be worked out
     whyUnknownDuration: how long it lasts is not known

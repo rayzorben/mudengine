@@ -14,14 +14,22 @@ import type {
   BlessingRefusal
 } from '../../shared/blessingchoice';
 
-/** The choice made for the fight at `room`, a row per blessing kept up and per one passed over. */
+/**
+ * The choice made for the fight at `room`, a row per blessing kept up and per
+ * one passed over. `listed` are the player's own rows cast as they are, their
+ * spells moving nothing the fight is weighed on.
+ */
 export function choiceView(
   choice: Extract<BlessingChoice, { kind: 'chosen' }>,
-  room: string
+  room: string,
+  listed: readonly string[]
 ): BlessingChoiceView {
   return {
     room,
-    picks: choice.picks.map((pick) => pickWords(pick, choice.by)),
+    picks: [
+      ...choice.picks.map((pick) => pickWords(pick, choice.by)),
+      ...listed.map((spell) => t('automation.blessing.pickListed', { spell }))
+    ],
     passed: choice.passed.map(({ name, why }) =>
       t('automation.blessing.passedOne', { spell: name, why: whyWords(why) })
     ),
@@ -71,10 +79,10 @@ function pickWords(pick: BlessingPick, by: BlessingMeasure): string {
         upkeep,
         lasts
       });
-    case 'health':
-      return t('automation.blessing.pickHealth', {
+    case 'time':
+      return t('automation.blessing.pickTime', {
         spell,
-        gain: Math.round(pick.gain * 100),
+        gain: pick.gain.toFixed(1),
         upkeep,
         lasts
       });
@@ -95,6 +103,8 @@ function whyWords(why: BlessingRefusal): string {
       return t('automation.blessing.whyPending');
     case 'unknown-mana':
       return t('automation.blessing.whyUnknownMana');
+    case 'unknown-rest':
+      return t('automation.blessing.whyUnknownRest');
     case 'no-candidates':
       return t('automation.blessing.whyNoCandidates');
     case 'unknown-cost':
