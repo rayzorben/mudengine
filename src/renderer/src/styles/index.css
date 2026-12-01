@@ -2735,6 +2735,7 @@ kbd {
 }
 
 .stats-graph-head {
+  align-items: center;
   color: var(--text-lo);
   display: flex;
   font-size: var(--font-micro);
@@ -2750,7 +2751,8 @@ kbd {
   white-space: nowrap;
 }
 
-.stats-graph svg {
+/* The graph is the child: the head above it holds the zoom buttons' glyphs. */
+.stats-graph > svg {
   background: color-mix(in srgb, var(--text-lo) var(--tone-weak), transparent);
   border-radius: var(--r-chip);
   display: block;
@@ -2797,7 +2799,10 @@ kbd {
   margin-right: auto;
 }
 
+/* Sized to its glyph, so the zoom buttons keep the height of the small print beside them. */
 .stats-zoom > button {
+  border-radius: var(--r-chip);
+  height: 16px;
   line-height: 0;
   padding: 0 2px;
 }
@@ -2855,7 +2860,7 @@ kbd {
   min-width: 0;
 }
 
-.card[data-card-size='large'] .stats-graph svg {
+.card[data-card-size='large'] .stats-graph > svg {
   height: 64px;
 }
 
