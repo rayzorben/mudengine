@@ -1,30 +1,28 @@
 import { SupplyControl, type SupplyList } from './SupplyControls';
 import type { AcquireItem } from '../lib/acquire';
 import { Fragment, useEffect, useMemo, useState } from 'react';
+import EffectRows, { type EffectNames } from './EffectRows';
 import EntityName, { type Inspect } from './EntityName';
 import { NameList } from './Sentence';
 import EntityNumber from './EntityNumber';
 import MobAsks from './MobAsks';
+import MobClock from './MobClock';
 import MobFactRow from './MobFactRow';
+import MobFight from './MobFight';
+import ReadoutSection from './ReadoutSection';
 import ItemFaceTabs from './ItemFaceTabs';
 import { RarityBand, RaritySources } from './RarityRows';
 import ReferenceFacts from './ReferenceFacts';
 import { effectPairs, itemFaces, waysToGet, type ItemFace } from '../lib/itemFaces';
 import { itemStrip } from '../lib/itemStrip';
 import { tuning } from '../lib/tuning';
-import { regenClockText, residentClockText } from '../lib/clockText';
+import { spreadText } from '../lib/figures';
 import { t } from '../lib/i18n';
-import { ago } from '../lib/players';
-import { DISPOSITION_WORD } from '@shared/mobs';
+import { learnedText } from '../lib/mobRecord';
+import { DISPOSITION_WORD, STATIONARY_TYPE, UNCHARMABLE_LEVEL } from '@shared/mobs';
 import { avoidNote } from '../lib/avoid';
 import type { RowPeace } from '@shared/mobRules';
-import {
-  NO_REFERRED_NAMES,
-  readEffects,
-  type AbilityTable,
-  type EffectWord,
-  type ReferredNames
-} from '@shared/abilities';
+import { NO_REFERRED_NAMES, type ReferredNames } from '@shared/abilities';
 import type { RealmFamily } from '@shared/character';
 import { classesListed } from '@shared/gear';
 import type { Verdict } from '@shared/verdict';
@@ -46,21 +44,16 @@ import type {
   WorldSpell
 } from '@shared/world';
 import type { MobLoreEntry } from '@shared/lore';
-import type { FightSummary } from '@shared/fights';
 import type { ItemRarity } from '@shared/rarity';
 import {
+  cashText,
   entryNumber,
   entryWord,
-  mobDefence,
   mobHealth,
+  statesOwnMagnitude,
   usesText,
   type ReferenceEntry
 } from '../lib/reference';
-
-/** A mean as a figure: whole above ten, one decimal below, never a rounded-away zero. */
-function figure(mean: number): string {
-  return mean >= 10 ? String(Math.round(mean)) : (Math.round(mean * 10) / 10).toString();
-}
 
 /**
  * Where the realm puts a monster or an item, as places you can plan a walk to.
@@ -215,7 +208,7 @@ const TEMPER_ROW: Record<RowPeace, () => string> = {
 function MobDetail({
   mob,
   learned,
-  fights,
+  spells,
   verdict,
   places,
   peace,
@@ -227,7 +220,8 @@ function MobDetail({
 }: {
   mob: WorldMob;
   learned: MobLoreEntry | null;
-  fights: FightSummary | null;
+  /** The rows of the spells it fights with. See `WorldLookup.fightSpells`. */
+  spells: Readonly<Record<number, WorldSpell>>;
   verdict: Verdict | null;
   places: MobPlaces | null;
   peace: RowPeace | null;
@@ -238,8 +232,14 @@ function MobDetail({
   onAsk: ((word: string) => void) | null;
 }) {
   const word = mob.disposition === null ? null : DISPOSITION_WORD[mob.disposition];
-  const ownClock = regenClockText(mob);
-  const residentClock = ownClock === null ? residentClockText(mob) : null;
+  /*
+   * Seen to survive more than the realm says it has: against the low end of a
+   * range, because the bar works from the high end and a monster the rows
+   * disagree about is the one whose figure is least to be trusted.
+   */
+  const outlived = learned !== null && learned.survived > (mob.span?.[0] ?? mob.hp);
+  const cash = cashText(mob.coins);
+  const pays = cash !== null || mob.drops !== undefined || mob.asks !== undefined;
   /*
    * Split at the point of display rather than in two fields on the wire: it is
    * one index and one cap over the realm's placements, and which of the two
@@ -288,108 +288,41 @@ function MobDetail({
           </>
         )}
       </dd>
-      <dt>{t('cards.player.detail.health')}</dt>
-      <dd>
-        {mobHealth(mob)}
-        {mob.span && <span className="quiet">{t('cards.reference.mob.healthRangeNote')}</span>}
-        {/*
-          And which of the realm's rows these figures are, where the room the
-          reader is standing in resolved the name to one of several. A card
-          showing one row's numbers under a name that holds two is making a
-          claim, so it says which row and on what evidence -- the room's own
-          lair, or the next row sharing the name being a long way off.
-        */}
-        {mob.row !== undefined && (
-          <span className="quiet">
-            {mob.row.how === 'here'
-              ? t('cards.reference.mob.rowHere', { id: mob.row.id })
-              : t('cards.reference.mob.rowNearest', {
-                  id: mob.row.id,
-                  steps: mob.row.steps,
-                  far: mob.row.beyond ?? 0
-                })}
-          </span>
-        )}
-      </dd>
       {/*
-        What this character's realm has learned by fighting it, beside the
-        realm's figure and never instead of it. Absent until something has been
-        learned: a row of zeros would be a claim. The one sentence worth having
-        is the one that argues with the bar -- seen to survive more than the
-        realm says it has.
+        The health tile states the figure. This row is here only where there is
+        something to say against it: the rows sharing the name disagree, the
+        figures are one row's of several, or this character's fights have seen
+        it survive more. What else fighting taught is on a hover.
       */}
-      {learned !== null && (
+      {(mob.span !== undefined || mob.row !== undefined || outlived) && (
         <>
-          <dt>{t('cards.reference.mob.learnedLabel')}</dt>
-          <dd>
-            {learned.kills === 1
-              ? t('cards.reference.mob.learnedKills.one')
-              : t('cards.reference.mob.learnedKills.many', { kills: learned.kills })}
-            {learned.kill !== null && (
+          <dt>{t('cards.player.detail.health')}</dt>
+          <dd title={learned === null ? undefined : learnedText(learned)}>
+            {mobHealth(mob)}
+            {mob.span && <span className="quiet">{t('cards.reference.mob.healthRangeNote')}</span>}
+            {/*
+              And which of the realm's rows these figures are, where the room the
+              reader is standing in resolved the name to one of several. A card
+              showing one row's numbers under a name that holds two is making a
+              claim, so it says which row and on what evidence -- the room's own
+              lair, or the next row sharing the name being a long way off.
+            */}
+            {mob.row !== undefined && (
               <span className="quiet">
-                {t('cards.reference.mob.learnedLeastKill', { hp: learned.kill })}
+                {mob.row.how === 'here'
+                  ? t('cards.reference.mob.rowHere', { id: mob.row.id })
+                  : t('cards.reference.mob.rowNearest', {
+                      id: mob.row.id,
+                      steps: mob.row.steps,
+                      far: mob.row.beyond ?? 0
+                    })}
               </span>
             )}
-            {/* Loud when the survival argues with the realm's figure -- against
-                the low end of a range, because the bar works from the high end
-                and a monster the rows disagree about is the one whose figure
-                is least to be trusted. */}
-            {learned.survived > 0 && (
-              <span
-                className={learned.survived > (mob.span?.[0] ?? mob.hp) ? 'chip warn' : 'quiet'}
-              >
+            {outlived && learned !== null && (
+              <span className="chip warn">
                 {t('cards.reference.mob.learnedSurvived', { hp: learned.survived })}
               </span>
             )}
-          </dd>
-        </>
-      )}
-      {/*
-        What this character has done to one, from its own fight record --
-        facts added up, no verdict. Absent until it has fought one.
-      */}
-      {fights !== null && (
-        <>
-          <dt>{t('cards.reference.mob.foughtLabel')}</dt>
-          <dd>
-            {fights.fights === 1
-              ? fights.kills === 1
-                ? t('cards.reference.mob.foughtOnceKilled')
-                : t('cards.reference.mob.foughtOnceNot')
-              : t('cards.reference.mob.foughtTimes', {
-                  fights: fights.fights,
-                  kills: fights.kills
-                })}
-            {/* A mean under ten keeps a decimal: a Mystic's one two-point blow
-                before somebody else finished the fight is a measurement, and
-                rounding it to `0 damage` would print the one number this row
-                must never print for a fight in which damage was dealt. */}
-            <span className="quiet">
-              {t('cards.reference.mob.foughtDamage', {
-                damage: figure(fights.meanMine),
-                blows: figure(fights.meanBlows)
-              })}
-            </span>
-            {fights.meanMs !== null && (
-              <span className="quiet">
-                {t('cards.reference.mob.foughtDuration', {
-                  seconds: Math.round(fights.meanMs / 1000)
-                })}
-              </span>
-            )}
-            {fights.opened < fights.fights && (
-              <span className="quiet">
-                {t('cards.reference.mob.foughtJoined', { joined: fights.fights - fights.opened })}
-              </span>
-            )}
-            {fights.followed > 0 && (
-              <span className="quiet">
-                {t('cards.reference.mob.foughtFollowed', { followed: fights.followed })}
-              </span>
-            )}
-            <span className="quiet">
-              {t('cards.reference.mob.foughtLast', { agoText: ago(fights.latest, Date.now()) })}
-            </span>
           </dd>
         </>
       )}
@@ -402,6 +335,12 @@ function MobDetail({
         {/* The character's own row, beside the realm's word (todo 818). */}
         {peace !== null && <span className="quiet">{TEMPER_ROW[peace]()}</span>}
         {mob.avoid !== undefined && <span className="quiet">{avoidNote(mob.avoid)}</span>}
+        {mob.realmTypes?.every((type) => type === STATIONARY_TYPE) === true && (
+          <span className="quiet">{t('cards.reference.mob.stationaryNote')}</span>
+        )}
+        {mob.charmLevel !== undefined && mob.charmLevel >= UNCHARMABLE_LEVEL && (
+          <span className="quiet">{t('cards.reference.mob.charmNeverNote')}</span>
+        )}
       </dd>
       {mob.costly !== 'never' && (
         <>
@@ -410,48 +349,6 @@ function MobDetail({
             {mob.costly === 'always'
               ? t('cards.reference.mob.costAlways')
               : t('cards.reference.mob.costMaybe')}
-          </dd>
-        </>
-      )}
-
-      {/*
-        What the realm says it takes and what it is worth — realm format 12.
-        Every one of these is the **worst of the rows sharing the name** (see
-        `WorldMob`), so the figure a player acts on is never the reassuring end
-        of a range. Each row is absent where the realm states no column, which
-        is the ordinary case on a derivative.
-      */}
-      {(mob.armour !== undefined || mob.damageResist !== undefined) && (
-        <>
-          <dt>{t('cards.reference.mob.defenceLabel')}</dt>
-          <dd>{mobDefence(mob)}</dd>
-        </>
-      )}
-      <MobFactRow fact="magicResist" mob={mob} />
-      <MobFactRow fact="experience" mob={mob} />
-      {mob.regen !== undefined && (
-        <>
-          <dt>{t('cards.reference.mob.regenLabel')}</dt>
-          {/*
-            The other half of the wound estimate, and the reason it stopped
-            drifting: this is what the bar adds back per tick. The cadence is
-            realm-wide (`parse.mobRegenMs`) rather than per monster, so it is
-            not repeated per row.
-          */}
-          <dd>{t('cards.reference.mob.regenFigure', { hp: mob.regen })}</dd>
-        </>
-      )}
-      {mob.follows !== undefined && (
-        <>
-          <dt>{t('cards.reference.mob.followsLabel')}</dt>
-          {/*
-            The one row here with a safety consequence: running one room from
-            something that always follows spends a move and changes nothing.
-            Warned at all, because a 100% follower is what an automatic retreat
-            cannot escape.
-          */}
-          <dd className={mob.follows >= 100 ? 'chip warn' : undefined}>
-            {t('cards.reference.mob.followsFigure', { percent: mob.follows })}
           </dd>
         </>
       )}
@@ -465,6 +362,14 @@ function MobDetail({
         magnitude, every member of a set — see `WorldMob.abilities`.
       */}
       <EffectRows names={names} pairs={mob.abilities ?? []} realm={realm} table="mob" />
+      <MobFight mob={mob} names={names} realm={realm} spells={spells} />
+      {pays && <ReadoutSection label={t('cards.reference.mob.paysLabel')} />}
+      {cash !== null && (
+        <>
+          <dt>{t('cards.reference.mob.cashLabel')}</dt>
+          <dd>{cash}</dd>
+        </>
+      )}
       {mob.drops !== undefined && (
         <>
           <dt>{t('cards.reference.mob.dropsLabel')}</dt>
@@ -486,25 +391,8 @@ function MobDetail({
         the second as the first would promise a monster that is one of five the
         room might have up.
       */}
-      {ownClock !== null && (
-        <>
-          <dt>{t('cards.reference.mob.respawnLabel')}</dt>
-          {/*
-            The monster's own clock, `Monsters.RegenTime` (format 36): a placed
-            resident comes back this long after it is killed (`NPCRegenSlot`),
-            and a limited monster in a lair waits on it before the room's own
-            clock applies (`RegenSlot`). A monster with no clock of its own
-            comes back with its room, so it has no row here.
-          */}
-          <dd>{t('cards.reference.mob.respawnFigure', { clock: ownClock })}</dd>
-        </>
-      )}
-      {residentClock !== null && (
-        <>
-          <dt>{t('cards.reference.mob.respawnLabel')}</dt>
-          {/* A resident's clock with no `GameLimit` (format 74): its lairs stay on their delay. */}
-          <dd>{t('cards.reference.mob.respawnResidentFigure', { clock: residentClock })}</dd>
-        </>
+      {residents.length + lairs.length > 0 && (
+        <ReadoutSection label={t('cards.reference.mob.whereLabel')} />
       )}
       {residents.length > 0 && (
         <>
@@ -610,167 +498,6 @@ function ArmourRows({ armour }: { armour: NonNullable<WorldItem['armour']> }) {
  * weight, where it comes from — follow. A kind the realm did not name shows
  * only those, and says so rather than inventing a heading.
  */
-/** What `EffectRows` needs besides the pairs to name the rows a value points at. */
-interface EffectNames {
-  /** The realm's class table, for `ClassOk`. See `WorldLookup.classNames`. */
-  classNames: Record<number, string>;
-  /** The realm's race table, for an item's `races`. See `WorldLookup.raceNames`. */
-  raceNames: Record<number, string>;
-  /** The spells, monsters and items the effects point at. See `WorldLookup.referred`. */
-  referred: ReferredNames;
-  /** Open the realm's answer about a name beside what was clicked. Null leaves names as text. */
-  onName: ((name: string, anchor: HTMLElement) => void) | null;
-}
-
-/** One effect's values, with a named row drawn as a way into that row. */
-function EffectWords({
-  words,
-  onName
-}: {
-  words: readonly EffectWord[];
-  onName: EffectNames['onName'];
-}) {
-  return (
-    <>
-      {words.map((word, index) => (
-        <Fragment key={`${word.text}-${index}`}>
-          {index > 0 && ', '}
-          {word.row !== null && onName !== null ? (
-            <button
-              className="lookup"
-              onClick={(event) => onName(word.text, event.currentTarget)}
-              type="button"
-            >
-              {word.text}
-            </button>
-          ) : (
-            word.text
-          )}
-        </Fragment>
-      ))}
-    </>
-  );
-}
-
-/**
- * What an item *does*, from `Items.Abil-n` / `AbilVal-n` — realm format 12.
- *
- * The realm's whole effect system, and the client decoded none of it until
- * 2026-08-31: a ring that grants +10 strength, a weapon that casts a spell on
- * hit, a helm that cannot be taken off. The pairs are carried on disk as the
- * realm's own numbers and named here, at the point of display, because the
- * naming comes from another client's reverse-engineering and may be corrected
- * — see `src/shared/abilities.ts` for why that provenance is stated out loud.
- *
- * **Only the ones whose number means something are drawn.** The enum names 235
- * ids; `ABILITY_SHAPE` covers the hundred-odd a player acts on, and the rest
- * are counted rather than listed. Of the ids the shipped realm actually puts
- * on an item, exactly two are left uncovered — see the note at the foot of
- * `ABILITY_SHAPE` for why naming them would be a worse answer than counting
- * them. Listing all of them would be the table dump
- * `ItemKind` already exists to prevent — and naming an id whose *value* nothing
- * here understands would put a number under a heading that looks like the
- * realm's own vocabulary.
- */
-function EffectRows({
-  pairs,
-  table,
-  realm,
-  names,
-  magnitudeElsewhere = false
-}: {
-  /**
-   * The realm's own `[id, value]` pairs, from whichever table this is.
-   *
-   * The pairs rather than the item they came off, because since format 14 all
-   * five tables carry them and this one component draws every one — a monster's
-   * resistances, a spell's effect, what a race and a class grant. It took an
-   * item until 2026-08-31, which is the only reason those four showed nothing.
-   */
-  pairs: Array<[number, number]>;
-  /**
-   * Which of the realm's five tables the pairs came off.
-   *
-   * Not decoration: the realm reuses an id across tables without always
-   * keeping one convention for it, so `GoodOnly 0` is a good-only *spell* and
-   * a magnitude on an *item*. See `abilityShape`.
-   */
-  table: AbilityTable;
-  realm: RealmFamily | null;
-  names: EffectNames;
-  /**
-   * This row's own table states the magnitude in columns of its own, so a
-   * zero here is *not* the number.
-   *
-   * Only a spell sets it, and only when the spell states a power, a cap or a
-   * growth. On such a row `M.R. 0` is the realm putting the ten in `MaxBase`,
-   * and the effect reads as *what* the spell affects with the amount stated
-   * once, in the spell's own rows — the reading the damage family already had
-   * hard-coded as `grant`, applied from the data rather than from a list of
-   * ids. A spell that states no magnitude of its own keeps its zero, because
-   * there the zero is all the realm said.
-   */
-  magnitudeElsewhere?: boolean;
-}) {
-  if (pairs.length === 0) return null;
-  /*
-   * The reading itself is `readEffects` (`src/shared/abilities.ts`): which ids
-   * are the server talking to itself, which values are claims and which are
-   * silence, which end of a disagreement to believe, and the words each shape
-   * is drawn in. It moved there when the console's own rewrites wanted the
-   * same answer for an item in the pack (todo 14) — a second transcription
-   * would be a second set of judgements about the realm's weakest-sourced
-   * table. This component draws what it says and decides nothing.
-   */
-  const { shown, quiet } = readEffects(
-    pairs,
-    {
-      table,
-      family: realm === 'greatermud' ? 'greatermud' : 'other',
-      classNames: names.classNames,
-      referred: names.referred,
-      magnitudeElsewhere
-    },
-    t
-  );
-  if (shown.length === 0 && quiet === 0) return null;
-
-  return (
-    <>
-      <dt>{t('cards.reference.item.effectsLabel')}</dt>
-      <dd className="effects">
-        {shown.map((effect, index) => (
-          <span key={`${effect.id}-${index}`}>
-            {effect.label}
-            {effect.words.length > 0 && (
-              <span className="price">
-                {' '}
-                <EffectWords onName={names.onName} words={effect.words} />
-              </span>
-            )}
-            {index < shown.length - 1 && ', '}
-          </span>
-        ))}
-        {/*
-          The rest, counted rather than named. An id the enum knows but whose
-          value nothing here understands is a fact the client half has, and
-          saying how many there are is more honest than either listing them
-          under a heading that implies they were read or pretending the item
-          has only the effects that happened to be decodable.
-        */}
-        {quiet > 0 && (
-          <span className="quiet">
-            {shown.length > 0 && ' '}
-            {quiet === 1
-              ? t('cards.reference.item.effectsMore.one')
-              : t('cards.reference.item.effectsMore.many', { count: quiet })}
-          </span>
-        )}
-      </dd>
-    </>
-  );
-}
-
 /**
  * Realm names in a row, each one a control that opens its answer: the
  * monsters that drop an item, and the items a monster drops.
@@ -981,24 +708,6 @@ function ItemDetail({
 }
 
 /**
- * Whether this spell states its magnitude in columns of its own.
- *
- * The test the `magnitudeElsewhere` reading turns on, and it is asked of the
- * data rather than of a list of ability ids: a spell carrying a power, a cap or
- * a growth has said how much somewhere, so a zero in an `Abil-n` row is the
- * realm declining to repeat it. A spell with none of the three has said only
- * the zero, and the zero is drawn.
- */
-function statesOwnMagnitude(spell: WorldSpell): boolean {
-  return (
-    spell.power !== undefined ||
-    spell.cap !== undefined ||
-    spell.minGrowth !== undefined ||
-    spell.maxGrowth !== undefined
-  );
-}
-
-/**
  * How much a spell does, as one figure or a spread.
  *
  * The realm states `MinBase` and `MaxBase`; a buff sets them equal and a damage
@@ -1009,8 +718,7 @@ function statesOwnMagnitude(spell: WorldSpell): boolean {
  */
 function spellPower(spell: WorldSpell): string | null {
   if (spell.power === undefined) return null;
-  const [min, max] = spell.power;
-  return min === max ? String(min) : t('cards.reference.spell.powerRange', { min, max });
+  return spreadText(...spell.power);
 }
 
 /**
@@ -1386,10 +1094,11 @@ export default function ReferenceDetail({
           <EntityNumber of={entryNumber(entry)} />
         </div>
       )}
+      {entry.kind === 'mob' && <MobClock fights={entry.fights} mob={entry.mob} />}
       <ReferenceFacts entry={entry} names={strip} />
       {entry.kind === 'mob' && (
         <MobDetail
-          fights={entry.fights}
+          spells={entry.spells}
           learned={entry.learned}
           mob={entry.mob}
           names={names}

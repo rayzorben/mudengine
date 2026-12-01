@@ -85,7 +85,8 @@ import type { SpellOption } from '../../shared/ipc';
 import type { RealmFamily } from '../../shared/realm';
 import type { RealmHeader } from './realmHeader';
 import { castBy, picksRead, NO_SUPPLY, readSupply, type WorldSupply } from './supply';
-import { fightSpellsOf } from '../../shared/summons';
+import { fightSpells } from '../../shared/summons';
+import { hasOwnClock } from '../../shared/mobFind';
 import { hitSpellsOf } from '../../shared/hitSpells';
 import { hazardWarded, wardedFrom, type SpellWard } from '../../shared/spellWard';
 import { asGates, type GateFacts } from '../../shared/gates';
@@ -700,6 +701,11 @@ export class Catalogue {
         this.rowsById.set(id, kept);
         named.push(kept);
       }
+      // The rows' own clocks, where the name states none because they disagree.
+      const clocks = mob.regenHours === undefined ? named.filter(hasOwnClock) : [];
+      if (clocks.length > 0) {
+        mob.rowClocks = clocks.map((row) => ({ id: row.id, regenHours: row.regenHours }));
+      }
       /*
        * What the name is, where every row is read: one row is itself, and
        * several agree or say nothing (`natureOf`). A list short of a row
@@ -1213,16 +1219,8 @@ export class Catalogue {
      * and must not ask one per status line.
      */
     if (known.profiles !== undefined) entity.profiles = known.profiles;
-    const named = fightSpellsOf(known);
-    const spells: Record<number, WorldSpell> = {};
-    let resolved = 0;
-    for (const id of named) {
-      const spell = this.spellById(id);
-      if (spell === null) continue;
-      spells[id] = spell;
-      resolved += 1;
-    }
-    if (resolved > 0) entity.spells = spells;
+    const spells = fightSpells([known], (id) => this.spellById(id));
+    if (Object.keys(spells).length > 0) entity.spells = spells;
     if (known.realmTypes !== undefined && known.realmTypes.length > 0) {
       entity.realmType = known.realmTypes[0];
     }
@@ -2018,6 +2016,8 @@ export class Catalogue {
      */
     const races = best(this.races.map((race) => [race.name.toLowerCase(), race] as const));
     const classes = best(this.classes.map((entry) => [entry.name.toLowerCase(), entry] as const));
+    const fought = fightSpells(mobs, (id) => this.spellById(id));
+    const rows = [...mobs, ...items, ...spells, ...races, ...classes, ...Object.values(fought)];
     return {
       mobs,
       items,
@@ -2026,9 +2026,8 @@ export class Catalogue {
       classes,
       classNames: this.classNames(),
       raceNames: this.namedRaces(),
-      referred: this.referredNames(
-        [...mobs, ...items, ...spells, ...races, ...classes].flatMap((row) => row.abilities ?? [])
-      )
+      referred: this.referredNames(rows.flatMap((row) => row.abilities ?? [])),
+      fightSpells: fought
     };
   }
 

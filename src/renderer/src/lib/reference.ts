@@ -8,6 +8,8 @@
  */
 import { damageRangeText } from './figures';
 import { t } from './i18n';
+import { DENOMINATIONS } from '@shared/character';
+import { STOCK_COIN, stockPlural, type CoinMaxima } from '@shared/coins';
 import type { Numbered } from '@shared/entities';
 import type { FightSummary } from '@shared/fights';
 import type { EquipBlock } from '@shared/gear';
@@ -36,6 +38,8 @@ export type ReferenceEntry =
       mob: WorldMob;
       learned: MobLoreEntry | null;
       fights: FightSummary | null;
+      /** The rows of the spells the answer's monsters fight with, by id. */
+      spells: Readonly<Record<number, WorldSpell>>;
       /** *Can I fight this?* — against the character as it stands; null when the realm cannot weigh it. */
       verdict: Verdict | null;
       /** Where the realm puts it; null where it puts it nowhere. See `MobPlaces`. */
@@ -67,6 +71,7 @@ export function flattenLookup(found: WorldLookup): ReferenceEntry[] {
       mob,
       learned: found.learned?.[mob.name] ?? null,
       fights: found.fights?.[mob.name] ?? null,
+      spells: found.fightSpells ?? NO_SPELLS,
       verdict: found.verdicts?.[mob.name] ?? null,
       places: found.mobPlaces?.[mob.name] ?? null,
       peace: found.rowPeace?.[mob.name] ?? null
@@ -154,6 +159,39 @@ export function entryNumber(entry: ReferenceEntry): Numbered {
     case 'class':
       return entry.className;
   }
+}
+
+const NO_SPELLS: Readonly<Record<number, WorldSpell>> = {};
+
+/**
+ * The most of each coin a monster is made with, highest coin first, in the
+ * stock server's names; null where it carries none or the realm states none.
+ */
+export function cashText(coins: CoinMaxima | undefined): string | null {
+  if (coins === undefined) return null;
+  const held = DENOMINATIONS.filter((coin) => coins[coin] > 0).map(
+    (coin) =>
+      `${coins[coin].toLocaleString()} ${coins[coin] === 1 ? STOCK_COIN[coin] : stockPlural(coin)}`
+  );
+  return held.length === 0 ? null : t('cards.reference.mob.cashFigure', { coins: held.join(', ') });
+}
+
+/**
+ * Whether this spell states its magnitude in columns of its own.
+ *
+ * The test the `magnitudeElsewhere` reading turns on, and it is asked of the
+ * data rather than of a list of ability ids: a spell carrying a power, a cap or
+ * a growth has said how much somewhere, so a zero in an `Abil-n` row is the
+ * realm declining to repeat it. A spell with none of the three has said only
+ * the zero, and the zero is drawn.
+ */
+export function statesOwnMagnitude(spell: WorldSpell): boolean {
+  return (
+    spell.power !== undefined ||
+    spell.cap !== undefined ||
+    spell.minGrowth !== undefined ||
+    spell.maxGrowth !== undefined
+  );
 }
 
 /** The monster's health figure, honest about a range the rows disagree on. */

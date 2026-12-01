@@ -4406,13 +4406,56 @@ cards:
       followsFigure: '{percent}%'
       followsLabel: Pursuit Chance
       magicResistLabel: Magic resist
-      regenFigure: '{hp} hp'
-      regenLabel: HP Regen (per tick)
-      # `Monsters.RegenTime`: how long after a kill this one comes back. Shown only for a
-      # monster with a clock of its own; the others come back with their room.
-      respawnFigure: '{clock} after it is killed'
-      respawnResidentFigure: '{clock} after it is killed in the room it lives in'
+      regenLabel: HP Regen
+      regenUnit: a tick
+      # `Monsters.RegenTime`: how long after a kill this one comes back, as the band at the
+      # head of the card. A monster with no clock of its own comes back with its room.
       respawnLabel: Regen time
+      clock:
+        after: after it is killed
+        resident: after it is killed in the room it lives in
+        none: comes back with its room
+        rows:
+          one: after it is killed, entry {ids} only
+          many: after it is killed, entries {ids} only
+        limit:
+          one: one in the realm
+          many: '{count} in the realm'
+        back: back in about {clock}
+        due: due back
+        killed: you killed it {agoText}
+        notKilled: you fought it {agoText}
+      damageLabel: Damage
+      damageUnit: a round
+      expPerHpLabel: Exp per hp
+      stationaryNote: ' · stationary'
+      charmNeverNote: ' · cannot be charmed'
+      paysLabel: What it pays
+      whereLabel: Where
+      cashLabel: Cash
+      cashFigure: up to {coins}
+      # How it fights: an attack picked per swing, a spell cast between rounds, its death spell.
+      fight:
+        attacksLabel: Attacks
+        attacksNote: about {count} a round
+        castsLabel: Between rounds
+        castsNote: '{percent}% of rounds'
+        deathLabel: When it dies
+        profileOf: '{index} of {count}'
+        chance: '{percent}%'
+        swing: swing
+        accuracy: accuracy {accuracy}
+        onHit: ' · on a hit:'
+        upTo: '· up to {count} a round'
+        level: level {level}
+        room: room
+        self: on itself
+        rounds:
+          one: 1 round
+          many: '{rounds} rounds'
+        woundRepeats: '{wound} every {seconds}s'
+        turnable: Magic resist can turn it.
+        unknownSpell: 'spell #{id}'
       undeadLabel: Undead
       undeadYes: 'yes'
       healthRange: '{low}–{high} hp'
@@ -4484,7 +4527,6 @@ cards:
       levelFigure: L{level}
       outOfReachNote: ' — not available yet'
       powerLabel: Power
-      powerRange: '{min}–{max}'
       scrollLabel: Scroll
       taughtByLabel: Taught by
     title: Reference
@@ -7513,8 +7555,8 @@ session:
     # The last-ditch teleport (todo 813): {command} is the realm's own, literally.
     teleporting: 'Teleporting out with {command}: {why}.'
     # No command stated for the realm or the character: the family's town teleport (stock MajorMUD).
-    teleportingTown: 'Teleporting out with {command}, this realm''s town teleport, since no teleport
-      command is stated: {why}.'
+    teleportingTown: "Teleporting out with {command}, this realm's town teleport, since no teleport
+      command is stated: {why}."
     teleportReason: 'safety: teleport, {why}'
     panicReason: 'safety: @panic! to the party before the teleport, {why}'
     teleportRefused: 'The game refused {command}: {answer}'
@@ -7523,7 +7565,8 @@ session:
     teleportBreakReason: 'safety: break ahead of the teleport, {why}'
     teleportNot: 'Not teleporting: {why}, but {refused}.'
     teleportInParty: this character is in a party and Teleport in a Party is off
-    teleportUnstated: no teleport command is stated for this realm or character, and the realm has no
+    teleportUnstated:
+      no teleport command is stated for this realm or character, and the realm has no
       town teleport the client knows
     teleportRefusedBefore: the game refused {command} earlier this session
     teleportDropped: 'Not waiting on {command} any longer: the character was killed or left the realm.'

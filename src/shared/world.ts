@@ -1869,6 +1869,13 @@ export interface WorldLookup {
    */
   referred: ReferredNames;
   /**
+   * The row of every spell the monsters named cast in a fight or on dying
+   * (`fightSpellsOf`), by spell id, so the card says what each cast does
+   * without a lookup per spell. Empty where no monster named casts one, and
+   * absent on the answer to an empty query.
+   */
+  fightSpells?: Record<number, WorldSpell>;
+  /**
    * What *this* character's realm has learned about each monster named, by
    * the monster's name, for the ones fighting has taught anything about.
    * Beside the realm's figure and never instead of it: the realm file is the
@@ -2400,6 +2407,13 @@ export interface WorldMob {
   residentHours?: number;
   /** How many may be up at once, beside `regenHours` (format 80, `WorldMobRow.gameLimit`). */
   gameLimit?: number;
+  /**
+   * The rows that state a regen time of their own, where the name states none
+   * because its rows disagree: one `necromancer` row comes back two hours
+   * after a kill and the other with its room. Absent where `regenHours` is
+   * stated or no row has a clock.
+   */
+  rowClocks?: Array<{ id: number; regenHours: number }>;
   /**
    * The most of each coin it is made with (`Monsters.R P G S C`, format 49):
    * the row worth least, like `experience`. All zero where it carries none,

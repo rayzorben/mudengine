@@ -7343,8 +7343,9 @@ const wheelOver = (fractionX, fractionY, deltaY) =>
     rat.slice(0, 220)
   );
   check(
+    // Both are tiles since 2026-12-01; the experience tile wears the race card's label.
     copyRx('cards.reference.mob.regenLabel').test(rat) &&
-      copyRx('cards.reference.mob.experienceLabel').test(rat),
+      copyRx('cards.reference.race.expLabel').test(rat),
     'and its regeneration and experience value',
     rat.slice(0, 220)
   );

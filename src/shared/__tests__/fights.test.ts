@@ -34,7 +34,8 @@ const FOLDED_WITH: Readonly<Record<number, string>> = {
   1: '7937e008f3996b5f',
   2: '7a106db7bc88f217',
   3: '25d2950aa42f1c27',
-  4: 'f84fcf94783305cc'
+  4: 'f84fcf94783305cc',
+  5: '4068266818964903'
 };
 
 describe('the fold version', () => {
@@ -69,6 +70,34 @@ describe('a monster that followed', () => {
     foldFight(folds, fight(true));
     foldFight(folds, fight(false));
     expect(summarizeFolds([folds], 'orc')).toMatchObject({ fights: 2, followed: 1 });
+  });
+});
+
+describe('the latest kill', () => {
+  const fight = (at: number, killed: boolean): FightRecord =>
+    ({
+      at,
+      ms: null,
+      mob: 'orc',
+      killed,
+      mine: 10,
+      others: 0,
+      blows: 2,
+      wound: null
+    }) as FightRecord;
+
+  it('is the last blow of the newest fight that killed it', () => {
+    const folds: FightFolds = new Map();
+    for (const each of [fight(100, true), fight(300, true), fight(500, false)]) {
+      foldFight(folds, each);
+    }
+    expect(summarizeFolds([folds], 'orc')).toMatchObject({ latest: 500, latestKill: 300 });
+  });
+
+  it('is null for a monster never killed', () => {
+    const folds: FightFolds = new Map();
+    foldFight(folds, fight(100, false));
+    expect(summarizeFolds([folds], 'orc')?.latestKill).toBeNull();
   });
 });
 

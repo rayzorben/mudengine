@@ -210,7 +210,9 @@ describe('what the record says about a monster', () => {
       meanMs: 4000,
       opened: 2,
       followed: 0,
-      latest: 2
+      latest: 2,
+      // The kill, not the later fight the monster walked away from.
+      latestKill: 1
     });
     // Null is no fights, not zero of everything.
     expect(await log.summary('cave bear', resolve)).toBeNull();

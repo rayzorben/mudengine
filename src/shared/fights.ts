@@ -223,6 +223,8 @@ export interface FightSummary {
   followed: number;
   /** Epoch ms of the latest fight. */
   latest: number;
+  /** Epoch ms of the latest kill's last blow, which its regen time counts from; null when none was killed. */
+  latestKill: number | null;
 }
 
 /**
@@ -271,6 +273,8 @@ export interface FightFold {
   opened: number;
   followed: number;
   latest: number;
+  /** The latest kill's last blow, or 0 for none: a fold is saved as JSON, which holds no infinity. */
+  latestKill: number;
 }
 
 export type FightFolds = Map<string, FightFold>;
@@ -282,9 +286,10 @@ export type FightFolds = Map<string, FightFold>;
  * raises it (`fights.test.ts` fails until it does). A record field the
  * function starts reading also goes into `isFoldable`
  * (`session/fightSegments.ts`). 4 dropped the per-level sums of what the
- * character dealt, which the hunting survey read until 2026-11-28.
+ * character dealt, which the hunting survey read until 2026-11-28. 5 added
+ * `latestKill`.
  */
-export const FOLD_VERSION = 4;
+export const FOLD_VERSION = 5;
 
 /** Adds every name's sums in `from` into `into`. */
 export function mergeFolds(into: FightFolds, from: ReadonlyMap<string, FightFold>): void {
@@ -301,7 +306,8 @@ export const FOLD_FIELDS: Readonly<Record<keyof FightFold, Combine>> = {
   ms: 'sum',
   opened: 'sum',
   followed: 'sum',
-  latest: 'max'
+  latest: 'max',
+  latestKill: 'max'
 };
 
 /** Whether a figure adds up across folds or keeps the larger. */
@@ -337,10 +343,14 @@ export function foldFight(into: FightFolds, record: FightRecord): void {
     ms: 0,
     opened: 0,
     followed: 0,
-    latest: -Infinity
+    latest: -Infinity,
+    latestKill: 0
   };
   fold.fights += 1;
-  if (record.killed) fold.kills += 1;
+  if (record.killed) {
+    fold.kills += 1;
+    fold.latestKill = Math.max(fold.latestKill, record.at);
+  }
   fold.mine += record.mine;
   fold.blows += record.blows;
   if (record.ms !== null) {
@@ -377,6 +387,7 @@ export function summarizeFolds(
   let opened = 0;
   let followed = 0;
   let latest = -Infinity;
+  let latestKill = 0;
   for (const table of folds) {
     for (const [mob, fold] of table) {
       if (mob !== wanted && resolve(mob) !== target) continue;
@@ -389,6 +400,7 @@ export function summarizeFolds(
       opened += fold.opened;
       followed += fold.followed;
       if (fold.latest > latest) latest = fold.latest;
+      if (fold.latestKill > latestKill) latestKill = fold.latestKill;
     }
   }
   if (fights === 0) return null;
@@ -400,7 +412,8 @@ export function summarizeFolds(
     meanMs: timed === 0 ? null : ms / timed,
     opened,
     followed,
-    latest
+    latest,
+    latestKill: latestKill > 0 ? latestKill : null
   };
 }
 

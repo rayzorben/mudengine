@@ -47,6 +47,7 @@ describe('a monster’s drops in the reference panel', () => {
           mob: ogre,
           learned: null,
           fights: null,
+          spells: {},
           verdict: null,
           places: null,
           peace: null

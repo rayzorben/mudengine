@@ -13200,6 +13200,171 @@ input.switch:focus-visible {
   min-width: 0;
 }
 
+/*
+ * A monster has up to eight tiles, so as many a row as fit at 124px: the
+ * widest figure, `90 AC, 1 DR`, is eleven characters, 99px at the tile's 15px
+ * face, and a tile pads 18px. Two at the slide-out's narrowest, four at its
+ * widest.
+ */
+.reference-detail[data-kind='mob'] .reference-facts > .kpis {
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 124px), 1fr));
+}
+
+/*
+ * A monster's regen time, the first and largest thing its card states
+ * (`MobClock`): the clock, what it counts from, and on the right when this
+ * character last killed one and when it is due. Tinted with the accent so it
+ * reads apart from the tiles under it.
+ */
+.mob-clock {
+  align-items: center;
+  background: color-mix(in srgb, var(--accent) var(--tone-weak), transparent);
+  border-radius: var(--r-control);
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  margin: 2px 0 6px;
+  padding: 8px 12px;
+}
+
+.mob-clock-figure {
+  color: var(--text-hi);
+  font-size: calc(var(--font-ui) * 2);
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+  line-height: 1;
+}
+
+/* Grows from nothing, so a long sentence wraps beside the figure instead of under it. */
+.mob-clock-what {
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column;
+  min-width: 14ch;
+}
+
+.mob-clock-what > em {
+  color: var(--text-lo);
+  font-size: var(--font-micro);
+  font-style: normal;
+  letter-spacing: 0.04em;
+}
+
+.mob-clock-what .quiet,
+.mob-clock-due > small {
+  color: var(--text-lo);
+}
+
+.mob-clock-due {
+  align-items: flex-end;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.mob-clock-due > b {
+  color: var(--accent);
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+}
+
+.mob-clock-due > small {
+  font-size: var(--font-micro);
+}
+
+/* How much of the regen time has passed since the kill (`--share`, 0 to 1). */
+.mob-clock-bar {
+  background: color-mix(in srgb, var(--text-lo) var(--tone), transparent);
+  border-radius: 2px;
+  /* As wide as the lines over it, which the column stretches it to. */
+  align-self: stretch;
+  height: 4px;
+  margin-top: 3px;
+  overflow: hidden;
+  position: relative;
+}
+
+.mob-clock-bar::after {
+  background: var(--accent);
+  content: '';
+  inset: 0;
+  position: absolute;
+  transform: scaleX(var(--share));
+  transform-origin: left;
+}
+
+/*
+ * A heading across both columns of a readout (`ReadoutSection`), with a seam
+ * over it and an aside at its right end. The rows stay one list.
+ */
+.readout > .readout-section {
+  align-items: baseline;
+  border-top: var(--rule) solid var(--ink-line);
+  color: var(--text-lo);
+  display: flex;
+  font-size: var(--font-micro);
+  gap: 10px;
+  grid-column: 1 / -1;
+  letter-spacing: 0.08em;
+  margin-top: 6px;
+  padding-top: 6px;
+  text-transform: uppercase;
+}
+
+.readout > .readout-section > span {
+  color: var(--text-lo-quiet);
+  letter-spacing: normal;
+  margin-left: auto;
+  text-transform: none;
+}
+
+/*
+ * A monster's attacks and casts (`MobFight`), across both columns: each row is
+ * its chance, its name with the chips that qualify it, its figure at the right,
+ * and under the name what it does.
+ */
+.readout > dd.mob-acts {
+  grid-column: 1 / -1;
+}
+
+.mob-act {
+  align-items: baseline;
+  column-gap: 10px;
+  display: grid;
+  /* `100%` is four characters, and the bold face runs a little wide of `ch`. */
+  grid-template-columns: 5ch minmax(0, 1fr) auto;
+  padding: 3px 0;
+}
+
+.mob-act + .mob-act {
+  border-top: var(--rule) solid color-mix(in srgb, var(--ink-line) 60%, transparent);
+}
+
+.mob-act-chance {
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+  text-align: right;
+}
+
+.mob-act-name > .chip {
+  margin-left: 6px;
+}
+
+.mob-act-figure {
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  white-space: nowrap;
+}
+
+.mob-act-does {
+  color: var(--text-lo);
+  grid-column: 2 / -1;
+}
+
+.mob-act-does:empty {
+  display: none;
+}
+
 /* As tall as the two rows of tiles beside it (92px in the gallery). */
 .reference-art {
   background: color-mix(in srgb, var(--text-lo) var(--tone-wash), transparent);

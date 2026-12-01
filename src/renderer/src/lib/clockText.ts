@@ -17,25 +17,32 @@ import type { WorldMob } from '@shared/world';
  * figures are: a suffix on a numeral is not a word the chrome is saying.
  */
 export function clockText(seconds: number): string {
-  if (seconds < 60) return `${Math.round(seconds)}s`;
-  if (seconds < 3600) {
-    const minutes = Math.floor(seconds / 60);
-    const rest = Math.round(seconds % 60);
-    return rest === 0 ? `${minutes}m` : `${minutes}m ${rest}s`;
+  // Rounded once, to the unit each reading ends in, so a part never rounds
+  // up to a whole of the unit above: 17,999.9 seconds is `5h`, not `4h 60m`.
+  const whole = Math.round(seconds);
+  if (whole < 60) return `${whole}s`;
+  if (whole < 3600) {
+    const rest = whole % 60;
+    return rest === 0 ? `${whole / 60}m` : `${Math.floor(whole / 60)}m ${rest}s`;
   }
-  const hours = Math.floor(seconds / 3600);
-  const rest = Math.round((seconds % 3600) / 60);
-  return rest === 0 ? `${hours}h` : `${hours}h ${rest}m`;
+  const minutes = Math.round(seconds / 60);
+  const rest = minutes % 60;
+  return rest === 0 ? `${minutes / 60}h` : `${Math.floor(minutes / 60)}h ${rest}m`;
+}
+
+/** A regen time, which the world database states in whole hours, as a clock. */
+export function hoursClockText(hours: number): string {
+  return clockText(hours * 3600);
 }
 
 /**
  * A monster's own clock, `Monsters.RegenTime` (format 36), as text; null where
  * it has none and comes back with its room. The Room card's lair chip and the
- * monster card's regen row both read it from here; "has a clock of its own" is
+ * monster card's regen band both read it from here; "has a clock of its own" is
  * `hasOwnClock`, shared with the find that walks such a monster's lairs.
  */
 export function regenClockText(mob: Pick<WorldMob, 'regenHours'>): string | null {
-  return hasOwnClock(mob) ? clockText(mob.regenHours * 3600) : null;
+  return hasOwnClock(mob) ? hoursClockText(mob.regenHours) : null;
 }
 
 /**
@@ -45,6 +52,6 @@ export function regenClockText(mob: Pick<WorldMob, 'regenHours'>): string | null
  */
 export function residentClockText(mob: Pick<WorldMob, 'residentHours'>): string | null {
   return mob.residentHours !== undefined && mob.residentHours > 0
-    ? clockText(mob.residentHours * 3600)
+    ? hoursClockText(mob.residentHours)
     : null;
 }

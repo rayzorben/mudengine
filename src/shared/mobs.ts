@@ -169,6 +169,18 @@ export const DISPOSITION_WORD: Record<MobDisposition, string> = {
 };
 
 /**
+ * `Monsters.CharmLVL` at or above this is a monster nothing charms. The server
+ * refuses an enslave whose value, or the caster's level where it states none,
+ * is under the monster's charm level (`Spells/Spell.cs`, `CharmLevel >
+ * tempMaxEnslaveValue`), and 669 of the shipped world database's rows carry
+ * 9999, above any of either.
+ */
+export const UNCHARMABLE_LEVEL = 9999;
+
+/** `Monsters.Type` 3: stationary (`MobType.GetTypeOfMob`). See `WorldMob.realmTypes`. */
+export const STATIONARY_TYPE = 3;
+
+/**
  * The one-letter code a realm file carries.
  *
  * A letter rather than the word, because it is written 1,500 times into a file

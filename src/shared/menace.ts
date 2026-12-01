@@ -221,6 +221,11 @@ export function landsOnCaster(spell: WorldSpell): boolean {
   return LANDS_ON_THE_CASTER.has(spell.targets ?? 0);
 }
 
+/** Whether a monster's cast of this spell reaches every player in the room. */
+export function reachesRoom(spell: WorldSpell): boolean {
+  return REACHES_THE_ROOM.has(spell.targets ?? 0);
+}
+
 /**
  * The chance a blow of this accuracy lands on a defender with this armour
  * class, as a fraction — `Mob.DoCombat`:
@@ -448,8 +453,7 @@ export function magicResistance(
   const read = Math.max(0, magicRes ?? 0);
   const held = Math.min(MAGIC_RES_CEILING, read);
   const factor = 1 - (held - MAGIC_RES_PIVOT) / (held >= MAGIC_RES_PIVOT ? 200 : 100);
-  const resist =
-    spell.resist === RESISTED_BY_ANYONE ? Math.min(RESIST_ROLL_CEILING, read) / 2 / 100 : 0;
+  const resist = resistedByAnyone(spell) ? Math.min(RESIST_ROLL_CEILING, read) / 2 / 100 : 0;
   return { factor, resist };
 }
 
@@ -539,6 +543,16 @@ export function woundOf(
   return kinds.size === 0 ? null : { low, high, kinds: [...kinds] };
 }
 
+/** `woundOf` as the realm states it: at the resistance that neither thins nor swells a cast. */
+export function statedWound(spell: WorldSpell, level: number): Wound | null {
+  return woundOf(spell, level, { magicRes: MAGIC_RES_PIVOT });
+}
+
+/** Whether a target's magic resistance can turn the whole cast away. */
+export function resistedByAnyone(spell: WorldSpell): boolean {
+  return spell.resist === RESISTED_BY_ANYONE;
+}
+
 interface Hazard {
   harm: number;
   kinds: HazardKind[];
@@ -568,8 +582,7 @@ function hazardOf(
   weights: MenaceWeights
 ): Hazard {
   if (spell === undefined) return NOTHING;
-  const targets = spell.targets ?? 0;
-  const wide = REACHES_THE_ROOM.has(targets);
+  const wide = reachesRoom(spell);
   const onItself = landsOnCaster(spell);
   const [low, high] = scaledPower(spell, level, 'mob');
   const mean = (low + high) / 2;

@@ -49,6 +49,21 @@ export function fightSpellsOf(subject: {
   return named;
 }
 
+/** Those spells' rows, by id, for every monster given; an id the realm has no row for is left out. */
+export function fightSpells(
+  subjects: ReadonlyArray<Parameters<typeof fightSpellsOf>[0]>,
+  spellById: (id: number) => WorldSpell | null
+): Record<number, WorldSpell> {
+  const spells: Record<number, WorldSpell> = {};
+  for (const subject of subjects) {
+    for (const id of fightSpellsOf(subject)) {
+      const spell = spellById(id);
+      if (spell !== null) spells[id] = spell;
+    }
+  }
+  return spells;
+}
+
 /** What one cast of `spell` brings in; none for an unknown spell. */
 export function summonsOf(spell: Pick<WorldSpell, 'summons'> | undefined): Summons {
   return spell?.summons ?? NO_SUMMONS;

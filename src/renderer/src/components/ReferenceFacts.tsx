@@ -1,11 +1,14 @@
 import { memo } from 'react';
 
 import Kpi from './viz/Kpi';
+import type { KpiTone } from './viz/tones';
 import { useItemArt } from '../hooks/useItemArt';
 import { t } from '../lib/i18n';
 import { pictureOf } from '../lib/itemArt';
 import { itemStrip, type StripNames } from '../lib/itemStrip';
+import { meanText } from '../lib/figures';
 import { mobDefence, mobHealth, type ReferenceEntry } from '../lib/reference';
+import type { WorldMob } from '@shared/world';
 
 /**
  * The few figures a monster or a spell is looked up for, set large as tiles
@@ -15,9 +18,59 @@ import { mobDefence, mobHealth, type ReferenceEntry } from '../lib/reference';
  * the large size; always in the slide-out, which draws everything). A figure
  * the realm does not state is a quiet dash. Races and classes have neither.
  */
-function figures(
-  entry: ReferenceEntry
-): Array<{ key: string; label: string; value: string | null }> {
+interface Figure {
+  key: string;
+  label: string;
+  value: string | null;
+  /** The figure's unit, under it so the figure is not clipped first. */
+  unit?: string;
+  tone?: KpiTone;
+}
+
+/**
+ * The second row of a monster's tiles, each only where the world database
+ * states it: its average damage a round, what it heals a tick, the chance it
+ * follows, and experience for each hit point, the figure monsters are compared by.
+ */
+function mobSecondRow(mob: WorldMob): Figure[] {
+  const row: Figure[] = [];
+  if (mob.averageDamage !== undefined) {
+    row.push({
+      key: 'damage',
+      label: t('cards.reference.mob.damageLabel'),
+      value: String(Math.round(mob.averageDamage)),
+      unit: t('cards.reference.mob.damageUnit')
+    });
+  }
+  if (mob.regen !== undefined) {
+    row.push({
+      key: 'regen',
+      label: t('cards.reference.mob.regenLabel'),
+      value: String(mob.regen),
+      unit: t('cards.reference.mob.regenUnit')
+    });
+  }
+  if (mob.follows !== undefined) {
+    row.push({
+      key: 'follows',
+      label: t('cards.reference.mob.followsLabel'),
+      value: t('cards.reference.mob.followsFigure', { percent: mob.follows }),
+      // Running one room from what always follows spends a move and changes nothing.
+      ...(mob.follows >= 100 ? { tone: 'warn' as const } : {})
+    });
+  }
+  if (mob.experience !== undefined && mob.hp > 0) {
+    row.push({
+      key: 'exp-per-hp',
+      label: t('cards.reference.mob.expPerHpLabel'),
+      // `hp` is the most the name's rows state, the end that flatters it least.
+      value: meanText(mob.experience / mob.hp)
+    });
+  }
+  return row;
+}
+
+function figures(entry: ReferenceEntry): Figure[] {
   if (entry.kind === 'mob') {
     const { mob } = entry;
     return [
@@ -40,7 +93,8 @@ function figures(
         key: 'mr',
         label: t('cards.reference.mob.magicResistLabel'),
         value: mob.magicResist === undefined ? null : String(mob.magicResist)
-      }
+      },
+      ...mobSecondRow(mob)
     ];
   }
   if (entry.kind === 'spell') {
@@ -92,7 +146,13 @@ function ReferenceFacts({ entry, names }: { entry: ReferenceEntry; names: StripN
       ) : (
         <div className="kpis">
           {shown.map((each) => (
-            <Kpi key={each.key} label={each.label} value={each.value} />
+            <Kpi
+              hint={each.unit}
+              key={each.key}
+              label={each.label}
+              tone={each.tone}
+              value={each.value}
+            />
           ))}
         </div>
       )}

@@ -66,7 +66,8 @@ describe("what a character has learned rides beside the realm's answer", () => {
           meanMs: null,
           opened: 2,
           followed: 0,
-          latest: 5
+          latest: 5,
+          latestKill: 5
         }
       }
     });
