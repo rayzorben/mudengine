@@ -438,6 +438,11 @@ const TUNING_DEFAULTS = {
     /** How many times it is asked again before the client gives up and says so. */
     unreadRetries: 3,
     /**
+     * How long `Hit any key to continue...` may stand with nothing arriving
+     * before Enter is sent for it again (the user, 2026-12-01: five seconds).
+     */
+    pauseRetryMs: 5_000,
+    /**
      * How long nothing is sent behind a `top` whose prompt has not come back
      * (`swallowsTypeAhead`). `top 100` took 1.4s on themajorbbs (2026-11-27).
      */

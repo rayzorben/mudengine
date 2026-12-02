@@ -641,7 +641,7 @@ export class Routines implements SessionModule {
     this.aged.answered(block.type, Date.now());
     this.statAll.onBlock(block);
     // Ahead of the switch, as the keep-alive is: the pause holds the connection.
-    if (this.inRealm) this.pause.onBlock(block);
+    this.pause.onBlock(block, this.inRealm);
     if (!this.config.enabled) return;
     this.searcher.onBlock(block);
     if (block.type === 'spellbook-refused') {
@@ -910,6 +910,7 @@ export class Routines implements SessionModule {
 
   dispose(): void {
     this.stopIdle();
+    this.pause.reset();
   }
 
   private armIdle(): void {

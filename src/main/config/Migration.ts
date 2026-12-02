@@ -9362,6 +9362,8 @@ function theTuningBlockGainedKeys(
     // How long an entry st or i waits before it is asked again (todo 835).
     addKey('queue', 'unreadRetryMs', DEFAULT_INTERNAL.tuning.queue.unreadRetryMs);
     addKey('queue', 'unreadRetries', DEFAULT_INTERNAL.tuning.queue.unreadRetries);
+    // How long the BBS's pause stands in silence before Enter goes again (2026-12-01).
+    addKey('queue', 'pauseRetryMs', DEFAULT_INTERNAL.tuning.queue.pauseRetryMs);
     addKey('spells', 'castSlackMs', DEFAULT_INTERNAL.tuning.spells.castSlackMs);
     // How often old session logs are looked for (todo 04, 2026-10-05).
     addKey('records', 'logSweepEveryMs', DEFAULT_INTERNAL.tuning.records.logSweepEveryMs);

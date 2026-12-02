@@ -1479,12 +1479,13 @@ describe('pressing Enter for the BBS pause', () => {
     expect(enters(queue)).toBe(1);
   });
 
-  it('queues nothing before the realm is reached, where the login script answers', () => {
-    const { routines, queue } = make();
+  /* yangmajor, 2026-12-02: paused under the hang penalty's notice, between `E` and the first status line. */
+  it('queues the Enter between the menu and the realm too, and nothing before the menu', () => {
+    const { routines, queue } = make({ enabled: false });
     routines.onCharacter({ ...EMPTY_CHARACTER, phase: 'authenticating' });
     routines.onBlock(paused());
     expect(enters(queue)).toBe(0);
-    routines.onCharacter(inRealm);
+    routines.onBlock({ ...paused(), type: 'prompt-menu', text: '[MAJORMUD]: ' });
     routines.onBlock(paused());
     expect(enters(queue)).toBe(1);
   });
