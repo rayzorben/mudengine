@@ -2,6 +2,7 @@ import { createElement } from 'react';
 import { act, type ReactTestInstance } from 'react-test-renderer';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
+import AppMark from '../AppMark';
 import UpdateCenter from '../UpdateCenter';
 import UpdateCheck from '../UpdateCheck';
 import UpdatePill from '../UpdatePill';
@@ -72,7 +73,13 @@ afterEach(() => {
 /** The window's update pieces under one centre, settled on main's first answer. */
 async function shown(): Promise<void> {
   probe.render(
-    createElement(UpdateCenter, null, createElement(UpdatePill), createElement(UpdateCheck))
+    createElement(
+      UpdateCenter,
+      null,
+      createElement(AppMark),
+      createElement(UpdatePill),
+      createElement(UpdateCheck)
+    )
   );
   await act(async () => undefined);
 }
@@ -99,6 +106,19 @@ describe('the client updating itself, in the window', () => {
     expect(drawn('data-update-pill')).toEqual([]);
     expect(drawn('data-update-check')).toEqual([]);
     expect(drawn('data-update-panel')).toEqual([]);
+    // The mark is still drawn, as a picture with nothing to press.
+    expect(drawn('role', 'img')).toHaveLength(1);
+    expect(drawn('data-update-mark')).toEqual([]);
+  });
+
+  it('opens the panel from the mark without asking the channel, on nothing newer too', async () => {
+    const { bridge } = host(stateOf({ offered: null }));
+    await shown();
+    const mark = drawn('data-update-mark')[0]!;
+    expect(mark.type).toBe('button');
+    await press(mark);
+    expect(drawn('data-update-panel', 'none')).toHaveLength(1);
+    expect(bridge.checkForUpdate).not.toHaveBeenCalled();
   });
 
   it('draws the pill only while a build is offered', async () => {

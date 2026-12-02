@@ -8997,7 +8997,8 @@ button.gear-fold:hover:not(:disabled) {
 }
 
 .tab-rail .new-character:focus-visible,
-.tab-rail .update-pill:focus-visible {
+.tab-rail .update-pill:focus-visible,
+.tab-rail .app-mark:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 1px;
 }
@@ -14306,10 +14307,28 @@ button.lookup:focus-visible {
   width: var(--badge-d);
   height: var(--badge-d);
   margin-block: min(0px, calc((var(--topbar-h) - var(--badge-d)) / 2));
+}
+
+/*
+ * Where the client updates itself the mark is a button that opens the update
+ * panel. A button's hover sets the whole background, so the picture is repeated
+ * for that state, and the button has none of a button's fill, seam, shadow,
+ * radius or padding, so its box is the picture's.
+ */
+.app-mark,
+button.app-mark:hover:not(:disabled) {
+  background-color: transparent;
   background-image: url('../assets/logo.png');
   background-position: center;
   background-repeat: no-repeat;
   background-size: contain;
+}
+
+button.app-mark {
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
 }
 
 /* Across the top there are no circles, and the row is a control high. */

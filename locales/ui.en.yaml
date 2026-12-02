@@ -9630,6 +9630,9 @@ update:
     it.'
   atNextStart: Update at next restart
   atNextStartTooltip: The downloaded update runs the next time mudengine starts.
+  # The client's mark at the head of the tabs, which opens the update panel.
+  markAria: '{name}: version and updates'
+  markHint: Click for the version and updates.
   upToDate: mudengine is up to date
   notChecked: Updates
   offered: 'Version {version}, commit {commit}, from the {channel} channel.'
