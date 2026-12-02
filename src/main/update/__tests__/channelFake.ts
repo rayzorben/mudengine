@@ -86,7 +86,7 @@ export class ChannelFake {
       size: build.length,
       sha256: sha256(build),
       notes: published.notes ?? [
-        { commit: published.commit, title: 'A change', paragraphs: ['What it does now.'] }
+        { commit: published.commit, title: 'A change', paragraphs: [], kind: 'changed' }
       ]
     };
     const signed = JSON.stringify(manifest);

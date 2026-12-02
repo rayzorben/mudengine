@@ -16,7 +16,8 @@
  * any other signature, so this checks its own against the public key in
  * `src/shared/update.ts` before writing anything.
  *
- * The notes are the last 100 commit messages on the commit channel, and
+ * The notes are the `New:` and `Fixed:` lines of the last 100 commits on the
+ * commit channel (`notesOfCommit`), and
  * `release-notes/<version>.md` on the release channel (`npm run
  * release:notes`). A release with no notes file is refused.
  *
@@ -39,7 +40,7 @@ import {
   COMMIT_CHANNEL_TAG,
   isCommit,
   MANIFEST_ASSET,
-  noteOfCommit,
+  notesOfCommit,
   notesOfText,
   PICTURE_FOLDERS,
   SHELL,
@@ -161,7 +162,7 @@ function commitNotes() {
     .split('\x1e')
     .map((record) => record.replace(/^\s+/, '').split('\x1f'))
     .filter((fields) => fields.length === 3)
-    .map(([commit, subject, body]) => noteOfCommit(commit, subject, body));
+    .flatMap(([commit, subject, body]) => notesOfCommit(commit, subject, body));
 }
 
 function releaseNotes(version) {

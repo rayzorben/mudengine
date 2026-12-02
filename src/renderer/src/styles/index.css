@@ -20320,6 +20320,58 @@ tr:hover .row-action.worn,
   margin-top: 0;
 }
 
+/*
+ * A commit's one-line notes, listed under New, Fixed and Also Changed (the
+ * user's pick of three, 2026-12-02). The heading and each line's dot carry the
+ * kind's colour; the lines are the bright ink, since they are what is read.
+ */
+.update-notes > section[data-update-group] {
+  --kind: var(--text-lo);
+}
+
+.update-notes > section[data-update-group='new'] {
+  --kind: var(--accent);
+}
+
+.update-notes > section[data-update-group='fixed'] {
+  --kind: var(--ok);
+}
+
+.update-notes > section[data-update-group] > h4 {
+  color: var(--kind);
+  font-size: var(--font-micro);
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+
+.update-notes ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.update-notes li {
+  color: var(--text-hi);
+  --line: 1.45;
+  --dot: 5px;
+  --pad: 3px;
+  line-height: var(--line);
+  padding: var(--pad) 0 var(--pad) 16px;
+  position: relative;
+}
+
+.update-notes li::before {
+  background: var(--kind);
+  border-radius: 50%;
+  content: '';
+  height: var(--dot);
+  left: 3px;
+  position: absolute;
+  /* The middle of the first line: its padding and half its height, less half the dot. */
+  top: calc(var(--pad) + (var(--line) * 1em - var(--dot)) / 2);
+  width: var(--dot);
+}
+
 .update-notes:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 1px;

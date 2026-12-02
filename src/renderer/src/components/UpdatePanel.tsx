@@ -3,7 +3,15 @@ import { useEffect, useId, useRef, useState } from 'react';
 import UpdateAlways from './UpdateAlways';
 import { keepFocus } from '../lib/focus';
 import { t } from '../lib/i18n';
-import { channelLabel, checkedLine, offeredLine, pillFace } from '../lib/update';
+import {
+  channelLabel,
+  checkedLine,
+  noteKindLabel,
+  offeredLine,
+  offeredSummary,
+  pillFace,
+  sortedNotes
+} from '../lib/update';
 import { FULL_VERSION } from '../lib/version';
 import {
   INSTALLERS_PAGE,
@@ -24,15 +32,32 @@ export interface UpdatePanelProps {
   onRestart(): void;
 }
 
-/** What changed, as prose: each note's title over its paragraphs, scrolling inside the panel. */
+/**
+ * What changed, scrolling inside the panel: a commit's one-line notes listed
+ * under New, Fixed and Also Changed, and a release's sections as prose, each
+ * title over its paragraphs.
+ */
 function UpdateNotes({ notes }: { notes: readonly UpdateNote[] }): React.JSX.Element | null {
   if (notes.length === 0) return null;
+  const { groups, sections } = sortedNotes(notes);
   return (
     <>
-      <h3>{t('update.changed')}</h3>
+      {/* The lists have headings of their own. */}
+      {groups.length === 0 && <h3>{t('update.changed')}</h3>}
       {/* A keyboard reaches a scroller only if it takes the caret. */}
       <div className="update-notes" tabIndex={0}>
-        {notes.map((note, at) => (
+        {groups.map((group) => (
+          <section data-update-group={group.kind} key={group.kind}>
+            <h4>{noteKindLabel(group.kind)}</h4>
+            <ul>
+              {group.lines.map((line, at) => (
+                // Two commits may say the same thing, so a line's place is its key.
+                <li key={at}>{line}</li>
+              ))}
+            </ul>
+          </section>
+        ))}
+        {sections.map((note, at) => (
           // A release's notes carry no commit, so a note's place is its key.
           <section data-update-note key={at}>
             <h4>{note.title}</h4>
@@ -58,8 +83,12 @@ function OfferedBuild({
   return (
     <>
       {/* When the channel last answered, so a check pressed inside its minute shows why nothing moved. */}
-      <p className="settings-note">
-        {offeredLine(offered)} {checkedLine(checkedAt)}
+      <p
+        className="settings-note"
+        data-update-summary
+        title={`${offeredLine(offered)} ${checkedLine(checkedAt)}`}
+      >
+        {offeredSummary(offered, checkedAt, Date.now())}
       </p>
       <UpdateNotes notes={offered.notes} />
       {offered.needsInstaller && (

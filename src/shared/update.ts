@@ -64,12 +64,23 @@ export function manifestUrl(channel: UpdateChannel): string {
   }
 }
 
-/** One thing that changed, in prose: a commit on the commit channel, a section of a release's notes. */
+/**
+ * What a one-line note says of its change: something that was not there, a
+ * fault that is gone, or a commit that said neither and is listed by subject.
+ */
+export const UPDATE_NOTE_KINDS = ['new', 'fixed', 'changed'] as const;
+export type UpdateNoteKind = (typeof UPDATE_NOTE_KINDS)[number];
+
+/** One thing that changed: a line of a commit on the commit channel, a section of a release's notes. */
 export interface UpdateNote {
-  /** The commit this is the message of, or null for a release's notes. */
+  /** The commit this is from, or null for a release's notes. */
   commit: string | null;
+  /** A commit's line, whole. A release's section heading. */
   title: string;
+  /** A release's section, in prose. Empty for a commit's line. */
   paragraphs: string[];
+  /** Null for a release's section, and for a kind this client has no name for. */
+  kind: UpdateNoteKind | null;
 }
 
 export interface UpdateManifest {
@@ -142,7 +153,9 @@ function asNote(raw: unknown): UpdateNote | null {
   if (!Array.isArray(paragraphs) || !paragraphs.every((each) => typeof each === 'string')) {
     return null;
   }
-  return { commit, title, paragraphs: paragraphs as string[] };
+  // A release's sections have none, and neither does a build from before the field.
+  const kind = UPDATE_NOTE_KINDS.find((each) => each === raw['kind']) ?? null;
+  return { commit, title, paragraphs: paragraphs as string[], kind };
 }
 
 export function asSignedManifest(raw: unknown): SignedManifest | null {
@@ -204,17 +217,38 @@ export function notesSince(notes: readonly UpdateNote[], running: string | null)
   return at === -1 ? [...notes] : notes.slice(0, at);
 }
 
+/** The word that opens a line written for players in a commit's body, and the kind it names. */
+const NOTE_WORDS = { New: 'new', Fixed: 'fixed' } as const satisfies Record<string, UpdateNoteKind>;
+
+function isNoteWord(word: string): word is keyof typeof NOTE_WORDS {
+  return Object.hasOwn(NOTE_WORDS, word);
+}
+
+/** A `Word: text` line. Under a word that is not a note's it is a trailer (`Co-Authored-By: …`). */
+const WORD_LINE = /^([A-Za-z-]+): (\S.*)$/;
+
 /**
- * A commit's message as a note: its subject, and its body's paragraphs
- * without the trailers (`Co-Authored-By: …`), which say nothing about play.
+ * A commit's message as notes: each `New: …` or `Fixed: …` line of its body,
+ * with the lines it wraps onto, up to a blank line or a trailer. The rest of
+ * the body is written for whoever reads the code and is left out (the user,
+ * 2026-12-02). A commit with no such line is one note, its subject.
  */
-export function noteOfCommit(commit: string, subject: string, body: string): UpdateNote {
-  const paragraphs = body
-    .split(/\r?\n\s*\r?\n/)
-    .map((block) => block.split(/\r?\n/).map((line) => line.trim()))
-    .filter((lines) => !lines.every((line) => line.length === 0 || /^[A-Za-z-]+: \S/.test(line)))
-    .map((lines) => lines.join(' ').trim());
-  return { commit, title: subject.trim(), paragraphs };
+export function notesOfCommit(commit: string, subject: string, body: string): UpdateNote[] {
+  const notes: UpdateNote[] = [];
+  let open: UpdateNote | null = null;
+  for (const line of body.split(/\r?\n/).map((each) => each.trim())) {
+    const [, word, said] = WORD_LINE.exec(line) ?? [];
+    if (word !== undefined && said !== undefined && isNoteWord(word)) {
+      open = { commit, title: said, paragraphs: [], kind: NOTE_WORDS[word] };
+      notes.push(open);
+    } else if (line.length === 0 || word !== undefined) {
+      open = null;
+    } else if (open !== null) {
+      open.title = `${open.title} ${line}`;
+    }
+  }
+  if (notes.length > 0) return notes;
+  return [{ commit, title: subject.trim(), paragraphs: [], kind: 'changed' }];
 }
 
 /**
@@ -232,10 +266,12 @@ export function notesOfText(text: string, untitled: string): UpdateNote[] {
       .trim();
     if (paragraph.length === 0) continue;
     if (paragraph.startsWith('## ')) {
-      notes.push({ commit: null, title: paragraph.slice(3).trim(), paragraphs: [] });
+      notes.push({ commit: null, title: paragraph.slice(3).trim(), paragraphs: [], kind: null });
       continue;
     }
-    if (notes.length === 0) notes.push({ commit: null, title: untitled, paragraphs: [] });
+    if (notes.length === 0) {
+      notes.push({ commit: null, title: untitled, paragraphs: [], kind: null });
+    }
     notes[notes.length - 1]!.paragraphs.push(paragraph);
   }
   return notes.filter((note) => note.paragraphs.length > 0);

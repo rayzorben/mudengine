@@ -19,8 +19,13 @@ const OFFER: UpdateOffer = {
   builtAt: '2026-12-01T00:00:00.000Z',
   channel: 'release',
   notes: [
-    { commit: null, title: 'Quests', paragraphs: ['The quest book opens wide.', 'And short.'] },
-    { commit: null, title: 'Palette', paragraphs: ['A lookup opens in the middle.'] }
+    {
+      commit: null,
+      title: 'Quests',
+      paragraphs: ['The quest book opens wide.', 'And short.'],
+      kind: null
+    },
+    { commit: null, title: 'Palette', paragraphs: ['A lookup opens in the middle.'], kind: null }
   ],
   needsInstaller: false
 };
@@ -181,6 +186,40 @@ describe('the client updating itself, in the window', () => {
     expect(notes[0]!.findAllByType('p').map((p) => p.props.children)).toEqual(
       OFFER.notes[0]!.paragraphs
     );
+  });
+
+  it("lists a commit's lines under New, Fixed and the rest, and none of its body", async () => {
+    const line = (title: string, kind: 'new' | 'fixed' | 'changed') => ({
+      commit: OFFER.commit,
+      title,
+      paragraphs: [],
+      kind
+    });
+    const notes = [
+      line('Platinum keys stay on the floor.', 'fixed'),
+      line('Lay the pill over the logo', 'changed'),
+      line('The logo opens the update panel.', 'new'),
+      line('Popups stay inside the window.', 'fixed')
+    ];
+    host(stateOf({ offered: { ...OFFER, notes } }));
+    await shown();
+    await press(mark());
+    const groups = drawn('data-update-group');
+    // Their order is the kinds', whatever order the commits came in.
+    expect(groups.map((group) => group.props['data-update-group'])).toEqual([
+      'new',
+      'fixed',
+      'changed'
+    ]);
+    expect(groups[1]!.findAllByType('li').map((li) => li.props.children)).toEqual([
+      'Platinum keys stay on the floor.',
+      'Popups stay inside the window.'
+    ]);
+    expect(drawn('data-update-note')).toEqual([]);
+    // The line under the title counts them, and its tooltip keeps the commit and channel.
+    const summary = drawn('data-update-summary')[0]!;
+    expect(summary.props.children).toContain(OFFER.version);
+    expect(summary.props.title).toContain(OFFER.commit.slice(0, 8));
   });
 
   it('chooses the build for the next start, and offers to keep the running one after', async () => {

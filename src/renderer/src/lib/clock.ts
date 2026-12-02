@@ -28,3 +28,10 @@ const MINUTES = new Intl.DateTimeFormat(undefined, {
 export function clockMinutes(at: number): string {
   return MINUTES.format(at);
 }
+
+/** The time of day as the reader's own clock writes it, with no seconds: a sentence's "at 9:49 AM". */
+const TIME_OF_DAY = new Intl.DateTimeFormat(undefined, { hour: 'numeric', minute: '2-digit' });
+
+export function timeOfDay(at: number): string {
+  return TIME_OF_DAY.format(at);
+}

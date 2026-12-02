@@ -9645,6 +9645,17 @@ update:
   checkedAt: 'Last checked {at}.'
   neverChecked: The channel has not answered yet.
   changed: What Changed
+  # The panel's line under its title, and the headings its one-line notes are listed under.
+  summary:
+    none: '{version} · {checked}'
+    one: '{version} · 1 change · {checked}'
+    many: '{version} · {count} changes · {checked}'
+    checked: 'checked {at}'
+    neverChecked: not checked yet
+  kind:
+    new: New
+    fixed: Fixed
+    changed: Also Changed
   needsInstaller: This update needs a new installer.
   installerLink: Download the installer
   chosen: This update runs the next time mudengine starts.

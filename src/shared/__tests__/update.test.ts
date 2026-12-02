@@ -7,7 +7,7 @@ import {
   buildUrl,
   isPicturePath,
   manifestUrl,
-  noteOfCommit,
+  notesOfCommit,
   notesOfText,
   notesSince,
   pictureFileName,
@@ -34,7 +34,14 @@ const manifest: UpdateManifest = {
   tag: 'commit',
   size: 7_000_000,
   sha256: 'f'.repeat(64),
-  notes: [{ commit: A, title: 'Open the quest book wide', paragraphs: ['It opened too narrow.'] }]
+  notes: [
+    {
+      commit: A,
+      title: 'Open the quest book wide',
+      paragraphs: ['It opened too narrow.'],
+      kind: null
+    }
+  ]
 };
 
 describe('update.json', () => {
@@ -83,7 +90,7 @@ describe('update.json', () => {
 });
 
 describe('what changed', () => {
-  const notes = [A, B, C].map((commit) => ({ commit, title: commit, paragraphs: [] }));
+  const notes = [A, B, C].map((commit) => ({ commit, title: commit, paragraphs: [], kind: null }));
 
   it('is the notes above the commit that is running', () => {
     expect(notesSince(notes, B.slice(0, 8)).map((note) => note.commit)).toEqual([A]);
@@ -97,30 +104,65 @@ describe('what changed', () => {
     expect(sameCommit('', A)).toBe(false);
   });
 
-  it('reads a commit message without its trailers', () => {
-    const note = noteOfCommit(
+  it("reads a commit's New and Fixed lines and leaves the rest of its body out", () => {
+    const notes = notesOfCommit(
       A,
       'Ask for the keys a quest hunt wants',
-      'The plan read a hunt only\nwith what the pack held.\n\nA hunt now lists each key.\n\nCo-Authored-By: Claude <noreply@anthropic.com>\n'
+      [
+        'The plan read a hunt only',
+        'with what the pack held.',
+        '',
+        'New: A quest hunt lists each key it wants,',
+        'and where to get it.',
+        'Fixed: A hunt no longer starts without its key.',
+        'Co-Authored-By: Claude <noreply@anthropic.com>',
+        'and this line follows a trailer, so it is nobody’s.',
+        ''
+      ].join('\n')
     );
-    expect(note).toEqual({
-      commit: A,
-      title: 'Ask for the keys a quest hunt wants',
-      paragraphs: [
-        'The plan read a hunt only with what the pack held.',
-        'A hunt now lists each key.'
-      ]
-    });
-    expect(noteOfCommit(A, 'mudengine', '').paragraphs).toEqual([]);
+    expect(notes).toEqual([
+      {
+        commit: A,
+        title: 'A quest hunt lists each key it wants, and where to get it.',
+        paragraphs: [],
+        kind: 'new'
+      },
+      {
+        commit: A,
+        title: 'A hunt no longer starts without its key.',
+        paragraphs: [],
+        kind: 'fixed'
+      }
+    ]);
+  });
+
+  it('lists a commit with no such line by its subject', () => {
+    const body = 'The plan read a hunt only\nwith what the pack held.\n\nRefs: 12\n';
+    expect(notesOfCommit(A, ' Ask for the keys a quest hunt wants ', body)).toEqual([
+      { commit: A, title: 'Ask for the keys a quest hunt wants', paragraphs: [], kind: 'changed' }
+    ]);
+    expect(notesOfCommit(A, 'mudengine', '')).toHaveLength(1);
+  });
+
+  it('reads a note kind it has no name for as none, and keeps the note', () => {
+    const later = { ...manifest, notes: [{ ...manifest.notes[0], kind: 'removed' }] };
+    expect(asUpdateManifest(JSON.parse(JSON.stringify(later)))?.notes).toEqual(manifest.notes);
+    const named = { ...manifest, notes: [{ ...manifest.notes[0], kind: 'fixed' }] };
+    expect(asUpdateManifest(JSON.parse(JSON.stringify(named)))?.notes[0]?.kind).toBe('fixed');
   });
 
   it("reads a release's notes file as titled paragraphs", () => {
     const text =
       'Opening line\nwrapped.\n\n## Quests\n\nOne.\n\nTwo.\n\n## Empty\n\n## Map\n\nThree.\n';
     expect(notesOfText(text, 'mudengine 0.13.0')).toEqual([
-      { commit: null, title: 'mudengine 0.13.0', paragraphs: ['Opening line wrapped.'] },
-      { commit: null, title: 'Quests', paragraphs: ['One.', 'Two.'] },
-      { commit: null, title: 'Map', paragraphs: ['Three.'] }
+      {
+        commit: null,
+        title: 'mudengine 0.13.0',
+        paragraphs: ['Opening line wrapped.'],
+        kind: null
+      },
+      { commit: null, title: 'Quests', paragraphs: ['One.', 'Two.'], kind: null },
+      { commit: null, title: 'Map', paragraphs: ['Three.'], kind: null }
     ]);
     expect(notesOfText('\n\n', 'x')).toEqual([]);
   });
