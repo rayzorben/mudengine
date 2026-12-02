@@ -219,6 +219,18 @@ describe('who is seen here', () => {
       'open door'
     );
   });
+
+  it('names the door a bash opened by its direction, compass or vertical', () => {
+    const { read } = session('paradigm');
+    expect(read('You see Festus bash the door to the west.').groups.direction).toBe('west');
+    expect(read('You see Festus bash the trap door above you.')).toMatchObject({
+      type: 'door-swings',
+      groups: { direction: 'above' }
+    });
+    expect(read('You see Festus bash the door below you.').groups.direction).toBe('below');
+    expect(read('You see Festus bash the door to the west you.').type).not.toBe('door-swings');
+    expect(read('You see Festus bash the door west.').type).not.toBe('door-swings');
+  });
 });
 
 describe('coins and items handed over in MajorMUD’s words', () => {

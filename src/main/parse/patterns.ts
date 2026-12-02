@@ -1664,11 +1664,15 @@ export const RULES: Rule[] = [
    * (`You see Festus bash the door to the west.`, then `Festus just left to
    * the west.`; `… bash the door above you.`, Paradigm and themajorbbs, OCI
    * captures 2026-11): the door is open now, so nothing asks for help.
+   *
+   * One `direction` group behind two lookaheads, because a group name used in
+   * both arms of an alternation is a syntax error before Node 23, and CI and
+   * `engines` allow 20 and 22.
    */
   {
     type: 'door-swings',
     pattern:
-      /^You see (?<player>[A-Z][\w'-]*) (?<state>bash) the (?<barrier>door|gate|portcullis|trap door) (?:to the (?<direction>[a-z]+)|(?<direction>above|below) you)\.$/
+      /^You see (?<player>[A-Z][\w'-]*) (?<state>bash) the (?<barrier>door|gate|portcullis|trap door) (?:to the (?=[a-z]+\.$)|(?=(?:above|below) you\.$))(?<direction>[a-z]+)(?: you)?\.$/
   },
   /*
    * A monster knocked to the floor by a smash, and getting up again
