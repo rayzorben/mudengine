@@ -178,6 +178,7 @@ function travel(
     },
     remotes: {
       leftBehind: vi.fn(),
+      whereUnsettled: () => false,
       regrouping: () => false,
       releaseRegroup: vi.fn(),
       stopRegroup: vi.fn(),

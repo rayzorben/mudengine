@@ -208,7 +208,7 @@ export class RemoteAnswers {
       case 'vitals':
       case 'stats':
       case 'version':
-      case 'room':
+      case 'where':
       case 'no':
       case 'yes':
       case 'wealth':

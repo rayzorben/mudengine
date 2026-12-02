@@ -78,7 +78,6 @@ import {
   formatPath,
   formatLevel,
   formatLives,
-  formatRoomAddress,
   formatSettings,
   formatStats,
   formatStatus,
@@ -109,6 +108,7 @@ import {
   type RemoteName,
   type RemoteRefusal,
   type RemoteReply,
+  type WhereAnswer,
   type RemoteVerdict,
   type SwitchRemote
 } from '../../shared/remotes';
@@ -151,10 +151,12 @@ import { SheetReports } from './SheetReports';
 import { STANDING, StandingRemotes, type StandingRemoteEvents } from './StandingRemotes';
 import { FollowerPacing } from './FollowerPacing';
 import { RejoinAsk } from './RejoinAsk';
+import { MemberWhere } from './MemberWhere';
+import { WhereAsks } from './WhereAsks';
 import { HealthAsks } from './HealthAsks';
 import { PartyStoppers } from './PartyStoppers';
 import { ParOnWord } from './ParOnWord';
-import type { Direction, Landing, RoomId } from '../../shared/world';
+import { roomAddress, type Direction, type Landing, type RoomId } from '../../shared/world';
 import { evidenceAbout, unresolvedClauseOf } from './RemoteEvidence';
 import { PartyLeavers } from './PartyLeavers';
 import { DeathsRemote } from './DeathsRemote';
@@ -353,10 +355,16 @@ export interface RemoteEvents extends StandingRemoteEvents {
    */
   clientNamed?(from: string, client: string | undefined, extended: 'yes' | 'no'): void;
   /**
-   * Another client answered `@where-room` with the realm's own address for the
-   * room it is standing in.
+   * Somebody asked `@where` answered with the realm's own address for the room
+   * they are standing in, or `described` found the one room their answer fits.
    */
-  placed?(from: string, map: number, room: number, name: string | null): void;
+  placed?(from: string, at: RoomId, name: string | null): void;
+  /**
+   * Somebody asked `@where` answered with a name and no address (MegaMUD, or
+   * a client whose room is not placed): the one room near this character it
+   * can be, or null with the reason said.
+   */
+  described?(from: string, name: string, exits: readonly Direction[] | null): RoomId | null;
   /** A member sent at a trap or a lock (`askHand`) answered `{ok}` or `{failed}` (todo 86). */
   handAnswered?(from: string, answer: HandAnswer): void;
   /**
@@ -442,11 +450,12 @@ export interface StoppedByRemote {
  * A question sent to another client that this module reads the answer to.
  *
  * **One slot per player, and the newest question wins.** A reply names no
- * command — `{1/2150 Town Gates}` is an answer, not an answer *to* something —
+ * command — `{ok}` is an answer, not an answer *to* something —
  * so binding it to one of two outstanding questions would be a guess, and this
  * client refuses those. Only the questions whose answers are read at all are
- * recorded: `@version`, and the extended pair. `@health` is not, because its
- * answer is a fact the tracker folds in from any quarter.
+ * recorded: `@version`, and the extended remote. `@health` is not, because its
+ * answer is a fact the tracker folds in from any quarter, and `@where` has its
+ * own answer shape and its own record (`WhereAsks`).
  */
 interface Outstanding {
   name: RemoteName;
@@ -477,6 +486,10 @@ export class Remotes implements SessionModule {
   private readonly rejoin: PartyRejoin;
   /** Following, the leader asked back after this character's own hangup. See `RejoinAsk`. */
   private readonly rejoinAsk: RejoinAsk;
+  /** The `@where` questions out, whoever asked. See `WhereAsks`. */
+  private readonly whereAsks = new WhereAsks();
+  /** Leading, a member owed back and not in the room asked `@where`. See `MemberWhere`. */
+  private readonly memberWhere: MemberWhere;
   /** Leading the party through a room's own command, and waiting for it. See `PartyRegroup`. */
   private readonly regroup: PartyRegroup;
   /** `@join` to somebody invited who has not joined, until they do. See `InviteFollowUp`. */
@@ -531,6 +544,12 @@ export class Remotes implements SessionModule {
       notice,
       ask: (leader, name, state) => this.ask(leader, name, state, undefined, REJOIN)
     });
+    this.memberWhere = new MemberWhere(config, queue, this.rejoin, this.whereAsks, {
+      notice,
+      ask: (who) => this.send(who, 'where', undefined, REJOIN),
+      online: (who) => events.peer?.(who)?.online === true,
+      lastSeen: (who) => events.peer?.(who)?.lastRoom ?? null
+    });
     this.autoJoin = new AutoJoin(config, queue, this.rejoin, { notice });
     this.autoRank = new AutoRank(config, queue, { notice });
     this.autoInvite = new AutoInvite(config, queue, this.rejoin, { notice });
@@ -583,6 +602,7 @@ export class Remotes implements SessionModule {
     this.config = config;
     this.rejoin.configure(config);
     this.rejoinAsk.configure(config);
+    this.memberWhere.configure(config);
     this.autoJoin.configure(config);
     this.autoRank.configure(config);
     this.autoInvite.configure(config);
@@ -664,6 +684,7 @@ export class Remotes implements SessionModule {
     // The party's own switch, not the remotes': the regroup answers nobody's `@`.
     this.regroup.onBlock(block);
     this.rejoin.onBlock(block);
+    this.memberWhere.onBlock(block);
     this.invites.onBlock(block, state);
     this.leaderDoors.onBlock(block, state);
     this.hands.onBlock(block, state);
@@ -954,6 +975,7 @@ export class Remotes implements SessionModule {
     if (taken && (name === 'version' || isExtended(name))) {
       this.asked.set(playerKey(who), { name, who, at: Date.now() });
     }
+    if (taken && name === 'where') this.whereAsks.asked(who, Date.now());
     if (taken) this.answers.noteAsked(who, name, Date.now());
     // Another question to them: an `{ok}` now answers that one.
     if (taken) this.handsAsked.delete(playerKey(who));
@@ -995,6 +1017,7 @@ export class Remotes implements SessionModule {
     this.invites.onCharacter(state);
     this.rejoin.onCharacter(state);
     this.rejoinAsk.onCharacter(state);
+    this.memberWhere.onCharacter(state);
     this.autoRank.onCharacter(state);
     this.autoInvite.onCharacter(state);
     // An ask left unanswered is closed whatever the master switch says; the
@@ -1144,6 +1167,12 @@ export class Remotes implements SessionModule {
     }
     // The leader's own question about the way, before the player's answers.
     if (this.stoppers.heard(from, reply)) return true;
+    if (reply.kind === 'where' && this.whereAsks.heard(from)) {
+      this.placedBy(from, reply.where, state);
+      return true;
+    }
+    // A refusal may be of their `@where`: no answer to it is waited for, whatever else it refuses.
+    if (reply.kind === 'refused') this.whereAsks.heard(from);
     // A refusal is this module's when it has an extended question out to them.
     if (reply.kind === 'refused' && this.extendedRefused(from)) return true;
     if (this.heard(from, reply)) return true;
@@ -1181,13 +1210,27 @@ export class Remotes implements SessionModule {
       return true;
     }
 
-    if (reply.kind === 'room' && outstanding.name === 'where-room') {
-      this.asked.delete(key);
-      this.events.placed?.(from, reply.map, reply.number, reply.name);
-      return true;
-    }
-
     return false;
+  }
+
+  /**
+   * Where `from` said they are, kept as a sighting: the address when the
+   * answer carried one, else the one room near here the name and exits fit
+   * (`described`), else nothing. A member owed back is then walked to or looked
+   * for (`MemberWhere.answered`, `ReturnToMember`).
+   */
+  private placedBy(from: string, where: WhereAnswer, state: CharacterState): void {
+    const described = (name: string): RoomId | null =>
+      this.events.described?.(from, name, where.exits) ?? null;
+    const at = where.at ?? (where.name === null ? null : described(where.name));
+    if (at === null) return;
+    this.events.placed?.(from, at, where.name);
+    this.memberWhere.answered(from, at, state);
+  }
+
+  /** Whether where `who` stands is still being asked (`MemberWhere.unsettled`). */
+  whereUnsettled(who: string): boolean {
+    return this.memberWhere.unsettled(who);
   }
 
   /** An answer to one of the player's own questions (`RemoteAnswers`), said. */
@@ -1202,8 +1245,8 @@ export class Remotes implements SessionModule {
    * two things, and neither is picked: a MudEngine peer that has not granted it
    * (`refuse`, the user, 2026-11-02), or a peer whose `@version` once named this
    * client and who now runs MegaMUD, which answers an unknown word so. The
-   * plain wording goes once, which a MudEngine peer refuses too (`where` and
-   * `where-room` are granted together) and MegaMUD answers, and the peer's
+   * plain wording goes once, which a MudEngine peer refuses too (joining the
+   * party grants both) and MegaMUD answers, and the peer's
    * record is left as it was. Returns whether there was such a question.
    */
   private extendedRefused(from: string): boolean {
@@ -1234,6 +1277,8 @@ export class Remotes implements SessionModule {
     this.wantsHeal = false;
     this.seen = false;
     this.rejoinAsk.reset();
+    this.whereAsks.reset();
+    this.memberWhere.reset();
     this.autoJoin.reset();
     this.autoRank.reset();
     this.autoInvite.reset();
@@ -1429,31 +1474,23 @@ export class Remotes implements SessionModule {
       }
       case 'where': {
         const { name, exits } = state.room;
+        /*
+         * The name and exits as MegaMUD answers, and the realm's own address
+         * behind them where this character is placed: 83.85% of this realm's
+         * edges lead to a namesake, so a client that acted on the name alone
+         * would be acting on a guess. A room remembered from before the dial
+         * is not one the realm has shown yet, so it states no address.
+         */
         this.say(
           from,
           command,
           formatWhere(
             name,
-            exits.map((exit) => exit.direction)
+            exits.map((exit) => exit.direction),
+            state.room.resolvedBy === 'remembered' ? null : roomAddress(state.room)
           ),
           prefix
         );
-        return;
-      }
-      /*
-       * The same question with the ambiguity taken out. `@where`'s answer is a
-       * room *name*, and 83.85% of this realm's edges lead to a namesake — so
-       * a peer that acted on one would be acting on a guess. This answers with
-       * the realm's own address, and the name behind it for whoever reads the
-       * telepath.
-       *
-       * Null where the realm has not placed this character, like every other
-       * answer here: a client walking to an address invented from a room read
-       * by name alone is the failure the address exists to prevent.
-       */
-      case 'where-room': {
-        const { map, number, name } = state.room;
-        this.say(from, command, formatRoomAddress(map, number, name), prefix);
         return;
       }
       case 'who': {

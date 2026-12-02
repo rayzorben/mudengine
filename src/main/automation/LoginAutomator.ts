@@ -53,6 +53,8 @@ import type { SessionModule } from './Module';
 import type { DecisionKind, NoticeSink } from '../../shared/decisionSettings';
 
 const STOP: DecisionKind = 'login-stop';
+/** A login script's answer to a screen before the realm, never a step (`SessionManager`'s send). */
+export const LOGIN_STEP: DecisionKind = 'login-step';
 
 export interface LoginEvents {
   notice?: NoticeSink;
@@ -349,7 +351,7 @@ export class LoginAutomator implements SessionModule {
       !rows.some(({ step }) => credentialsNamed(step.send).length > 0)
     ) {
       this.saidAccountUnsent = true;
-      this.events.notice?.(t('automation.login.noAccountRow'), 'login-step');
+      this.events.notice?.(t('automation.login.noAccountRow'), LOGIN_STEP);
     }
 
     for (const { step, key, learned } of rows) {
@@ -469,7 +471,7 @@ export class LoginAutomator implements SessionModule {
       command,
       priority: 'user',
       reason,
-      decision: 'login-step',
+      decision: LOGIN_STEP,
       ...(secret ? { secret: true } : {}),
       /*
        * An answer means what it means only at the screen it answers. The

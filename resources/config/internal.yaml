@@ -1535,6 +1535,10 @@ tuning:
     # is invited once. Chosen, not measured.
     inviteSeenAgainMs: 60000
 
+    # How long after asking a party member who is owed an invite "@where" they
+    # are not asked again. Chosen, not measured.
+    whereAgainMs: 30000
+
     # How long after "You are no longer following <leader>." or "<Name> is no
     # longer following you." the same name's "just disconnected!!!" or "just
     # left the Realm." still means they hung up or quit on the party. Measured

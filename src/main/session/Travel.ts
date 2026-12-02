@@ -74,6 +74,7 @@ import type { RemoteEvents, Remotes } from '../automation/Remotes';
 import type { RoomHazards } from './RoomHazards';
 import { LeaveHarm } from './LeaveHarm';
 import { ReturnToMember } from './ReturnToMember';
+import { describedRoom } from './DescribedRoom';
 import { AimedHold } from './AimedHold';
 import { holdsMovement } from '../../shared/spellcraft';
 import { packHolds } from '../../shared/quests';
@@ -241,7 +242,13 @@ export interface TravelParts {
   /** The leader's question to each member about a room's spell on the way, and `@do` (todo 20261021-1200-01). */
   readonly remotes: Pick<
     Remotes,
-    'ask' | 'away' | 'leftBehind' | 'regrouping' | 'releaseRegroup' | 'stopRegroup'
+    | 'ask'
+    | 'away'
+    | 'leftBehind'
+    | 'regrouping'
+    | 'releaseRegroup'
+    | 'stopRegroup'
+    | 'whereUnsettled'
   > & {
     stoppers: StopperOutfitParts['stoppers'];
   };
@@ -624,6 +631,7 @@ export class Travel implements SessionModule {
     });
     this.returnToMember = new ReturnToMember({
       lastSeen: (who) => recordOf(this.tracker.players, who)?.lastRoom ?? null,
+      asking: (who) => this.remotes.whereUnsettled(who),
       holding: () => this.partyWait.holdingOnlyForAway,
       fighting: (state) => fightHere(state, this.signs, Date.now()),
       moving: () =>
@@ -1194,6 +1202,22 @@ export class Travel implements SessionModule {
   walkBackTo(who: string, to: RoomId, coming: () => void): void {
     this.remotes.leftBehind(who, this.tracker.current, false);
     this.comeBack.askedTo(who, to, this.tracker.current, coming);
+  }
+
+  /** The one room near here a `@where` answer with no address can be. See `describedRoom`. */
+  roomDescribed(who: string, name: string, exits: readonly Direction[] | null): RoomId | null {
+    return describedRoom(
+      {
+        world: () => this.world,
+        here: () => roomAddress(this.tracker.current.room),
+        nearestRoom: (want, steps) => this.errands.nearestRoom(want, steps),
+        rooms: () => this.automationConfig.party.comebackRooms,
+        notice: (message, decision) => this.session.notice(message, decision)
+      },
+      who,
+      name,
+      exits
+    );
   }
 
   /** Leading, whom the party waits for on their health. See `PartyWait.onCharacter`. */
@@ -3515,8 +3539,9 @@ export class Travel implements SessionModule {
  */
 export function partyRemotes(
   travel: () => Travel
-): Required<Pick<RemoteEvents, 'pace' | 'walkBackFor' | 'comeBack'>> {
+): Required<Pick<RemoteEvents, 'pace' | 'walkBackFor' | 'comeBack' | 'described'>> {
   return {
+    described: (from, name, exits) => travel().roomDescribed(from, name, exits),
     pace: (who, ready, left) => travel().pace(who, ready, left),
     walkBackFor: (who) => travel().walkBackFor(who),
     comeBack: (from, map, room, coming) => travel().walkBackTo(from, roomId(map, room), coming)

@@ -400,9 +400,9 @@ export class CharacterTracker {
    *
    * Returns whether the command was queued as a **move**, so a caller can tell
    * a step from everything else without a second copy of the command table.
-   * `at` is when it went out, the clock an attack's engagement is aged on.
+   * `at` is when it went out. `menu`: a login answer, sent before its menu prompt is applied.
    */
-  observeCommand(command: string, at = Date.now()): boolean {
+  observeCommand(command: string, at = Date.now(), menu = false): boolean {
     const trimmed = command.trim();
     const space = trimmed.indexOf(' ');
     const named = commandOf(trimmed);
@@ -431,7 +431,7 @@ export class CharacterTracker {
     if (aim !== undefined && !atBarrier) this.fight.noteAttack(aim, trimmed, at);
     return this.expect.observeCommand(command, {
       inGame: this.state.phase === 'in-game',
-      atMenu: this.state.phase === 'authenticating',
+      atMenu: menu || this.state.phase === 'authenticating',
       typedExit: (text) => this.directionOfTypedExit(text),
       occupantNamed: (typed) => occupantNamed(this.state.room.occupants, typed)
     });

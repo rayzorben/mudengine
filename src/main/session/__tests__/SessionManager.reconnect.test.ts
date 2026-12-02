@@ -344,6 +344,42 @@ describe('picking up after a lost connection', () => {
     expect(manager.loops.progress).toMatchObject({ status: 'running', name: 'lap' });
   });
 
+  /*
+   * Rayzor and Yang on stock MajorMUD, OCI, 2026-12-02 19:28:59: the client
+   * restarted, the record carried the party, and Rayzor walked back to the
+   * room Yang was last seen in as Yang entered the realm beside him. The lines
+   * are the log's; the answer is this client's own `@where` wording.
+   */
+  it('asks a carried member who is in the realm and not in the room @where, and keeps the room they answer', async () => {
+    const record: CharacterRecord = {
+      ...NO_RECORD,
+      recallUnderway: () => ({
+        ...NOTHING_UNDERWAY,
+        party: { kind: 'leading', members: [{ name: 'Yang', droppedAt: null, quit: false }] }
+      }),
+      rememberUnderway: () => {}
+    };
+    const { sink, notices } = collect();
+    manager = build(sink, { automation: automation() });
+    manager.useRealm(NO_REALM_PLAYERS, record);
+    await manager.connect(dial());
+    const socket = await client();
+    const seen = wire(socket);
+    await placed(socket);
+    expect(seen()).not.toMatch(/@where/);
+
+    socket.write('Yang just entered the Realm.\r\n[HP=100/MA=50]:' + PROMPT_REPAINT);
+    await until(() => /\/Yang @where\r\n/.test(seen()));
+    expect(notices).toContain(t('automation.party.askWhere', { member: 'Yang' }));
+
+    socket.write(
+      'Yang telepaths: {Crypt, Stone Hallway (Exits: N,S) (1/1037)}\r\n[HP=100/MA=50]:' +
+        PROMPT_REPAINT
+    );
+    await until(() => manager!.players['yang']?.lastRoom === '1/1037');
+    expect(manager.players['yang']?.lastRoomName).toBe('Crypt, Stone Hallway');
+  });
+
   /* A loop is a list of rooms in one realm. */
   it('puts the loop down when the next dial is to a different realm, and says so', async () => {
     const { sink, notices } = collect();

@@ -123,6 +123,9 @@ let queue: CommandQueue;
 let peers: Remotes;
 let clients: string[];
 let placed: string[];
+/** Each answer with no address handed to `described`, and the room it is said to be. */
+let describing: string[];
+let described: string | null;
 let comebacks: string[];
 /** The members' answers to a `@disarm`, `@pick` or `@bash` this character sent (`askHand`). */
 let handed: string[];
@@ -140,6 +143,8 @@ beforeEach(() => {
   commanded = [];
   clients = [];
   placed = [];
+  describing = [];
+  described = null;
   comebacks = [];
   handed = [];
   registry = NO_PLAYERS;
@@ -151,7 +156,11 @@ beforeEach(() => {
     peer: (who) => recordOf(registry, who),
     commanded: (from, raw) => commanded.push(`${from}:${raw}`),
     clientNamed: (from, client, extended) => clients.push(`${from}:${client ?? '-'}:${extended}`),
-    placed: (from, map, room, name) => placed.push(`${from}:${map}/${room}:${name ?? '-'}`),
+    placed: (from, at, name) => placed.push(`${from}:${at}:${name ?? '-'}`),
+    described: (from, name, exits) => {
+      describing.push(`${from}:${name}:${exits?.join(',') ?? '-'}`);
+      return described;
+    },
     handAnswered: (from, ok) => handed.push(`${from}:${ok}`),
     comeBack: (from, map, room, coming) => {
       comebacks.push(`${from}:${map}/${room}`);
@@ -1987,6 +1996,8 @@ describe('talking to another one of these clients', () => {
   const inRoom = (map: number, number: number, name: string): Partial<CharacterState> => ({
     room: { ...structuredClone(EMPTY_CHARACTER.room), map, number, name }
   });
+  /** Standing in a placed room, so `@comeback-room` has an address to carry. */
+  const GATES = who(inRoom(1, 2150, 'Gates'));
 
   /* Todo 86: the leader's half. */
   it('sends @pick to a member on this client and @do pi to anyone else', () => {
@@ -2051,16 +2062,24 @@ describe('talking to another one of these clients', () => {
   });
 
   it('asks the plain question of somebody nothing has said anything about', () => {
-    peers.ask('Soul', 'where', who());
+    peers.ask('Soul', 'comeback', GATES);
     drain();
-    expect(sent).toEqual(['/Soul @where']);
+    expect(sent).toEqual(['/Soul @comeback']);
   });
 
   it('asks the extended question only of somebody who said they run this client', () => {
     knowing('Soul', 'yes');
+    peers.ask('Soul', 'comeback', GATES);
+    drain();
+    expect(sent).toEqual(['/Soul @comeback-room 1/2150']);
+  });
+
+  // The user, 2026-12-02: `@where-room` is gone, and `@where` is one word for every client.
+  it('asks @where in the same words whatever client they run', () => {
+    knowing('Soul', 'yes');
     peers.ask('Soul', 'where', who());
     drain();
-    expect(sent).toEqual(['/Soul @where-room']);
+    expect(sent).toEqual(['/Soul @where']);
   });
 
   it('records the client a @version answer named, and that it can be talked to', () => {
@@ -2105,12 +2124,42 @@ describe('talking to another one of these clients', () => {
     expect(sent).toEqual(['/Rand @health']);
   });
 
-  it('reads where a peer said it is standing, by address', () => {
-    knowing('Soul', 'yes');
+  it('reads where somebody asked said they are standing, by address', () => {
     peers.ask('Soul', 'where', who());
     drain();
-    peers.onBlock(said('conversation-telepath', 'Soul', '{1/2150 Town Gates}'), who());
+    peers.onBlock(
+      said('conversation-telepath', 'Soul', '{Town Gates (Exits: N,S) (1/2150)}'),
+      who()
+    );
     expect(placed).toEqual(['Soul:1/2150:Town Gates']);
+  });
+
+  // The positive control is the case above: the same answer from somebody who was asked.
+  it('does not read a @where answer from somebody nobody asked', () => {
+    peers.ask('Soul', 'where', who());
+    drain();
+    peers.onBlock(
+      said('conversation-telepath', 'Rand', '{Town Gates (Exits: N,S) (1/2150)}'),
+      who()
+    );
+    expect(placed).toEqual([]);
+  });
+
+  it('works an answer with no address out from the name and exits, and keeps one room', () => {
+    described = '1/2151';
+    peers.ask('Rand', 'where', who());
+    drain();
+    peers.onBlock(said('conversation-telepath', 'Rand', '{Town Gates (Exits: N,S)}'), who());
+    expect(describing).toEqual(['Rand:Town Gates:n,s']);
+    expect(placed).toEqual(['Rand:1/2151:Town Gates']);
+  });
+
+  it('places nobody on an answer with no address that fits no one room', () => {
+    peers.ask('Rand', 'where', who());
+    drain();
+    peers.onBlock(said('conversation-telepath', 'Rand', '{Town Gates (Exits: N,S)}'), who());
+    expect(describing).toEqual(['Rand:Town Gates:n,s']);
+    expect(placed).toEqual([]);
   });
 
   /*
@@ -2121,32 +2170,36 @@ describe('talking to another one of these clients', () => {
    */
   it('asks once in the plain wording after a refusal, and keeps the record', () => {
     knowing('Rand', 'yes');
-    peers.ask('Rand', 'where', who());
+    peers.ask('Rand', 'comeback', GATES);
     drain();
-    expect(sent).toEqual(['/Rand @where-room']);
+    expect(sent).toEqual(['/Rand @comeback-room 1/2150']);
 
     peers.onBlock(said('conversation-telepath', 'Rand', '{command invalid or not allowed}'), who());
     drain();
-    expect(sent).toEqual(['/Rand @where-room', '/Rand @where']);
+    expect(sent).toEqual(['/Rand @comeback-room 1/2150', '/Rand @comeback']);
     expect(clients).toEqual([]);
     expect(notices).toContain(
-      t('automation.remotes.extendedRefused', { who: 'Rand', raw: 'where-room', name: 'where' })
+      t('automation.remotes.extendedRefused', {
+        who: 'Rand',
+        raw: 'comeback-room',
+        name: 'comeback'
+      })
     );
   });
 
   /*
-   * A refusal of `@where-room`, and then of the plain `@where` behind it, is
+   * A refusal of `@comeback-room`, and then of the plain `@comeback` behind it, is
    * not read as the answer to a typed `@path` (2026-11-02): a refusal does not
    * say which question it refuses. The path itself is still read after both.
    */
   it('reads neither refusal of an extended question as the answer to a typed one', () => {
     knowing('Rand', 'yes');
     peers.noteTyped('/r @path');
-    peers.ask('Rand', 'where', who());
+    peers.ask('Rand', 'comeback', GATES);
     drain();
     peers.onBlock(said('conversation-telepath', 'Rand', '{command invalid or not allowed}'), who());
     drain();
-    expect(sent).toContain('/Rand @where');
+    expect(sent).toContain('/Rand @comeback');
     peers.onBlock(said('conversation-telepath', 'Rand', '{command invalid or not allowed}'), who());
     drain();
     expect(notices).not.toContain(
@@ -2158,20 +2211,22 @@ describe('talking to another one of these clients', () => {
 
   it('reads the refusal with automation off, and sends the plain wording to nobody', () => {
     knowing('Rand', 'yes');
-    peers.ask('Rand', 'where', who());
+    peers.ask('Rand', 'comeback', GATES);
     drain();
-    expect(sent).toEqual(['/Rand @where-room']);
+    expect(sent).toEqual(['/Rand @comeback-room 1/2150']);
     peers.configure({ ...config, enabled: false });
     peers.onBlock(said('conversation-telepath', 'Rand', '{command invalid or not allowed}'), who());
     drain();
-    expect(sent).toEqual(['/Rand @where-room']);
+    expect(sent).toEqual(['/Rand @comeback-room 1/2150']);
     expect(clients).toEqual([]);
-    expect(notices).toContain(t('automation.remotes.followUpHeld', { who: 'Rand', name: 'where' }));
+    expect(notices).toContain(
+      t('automation.remotes.followUpHeld', { who: 'Rand', name: 'comeback' })
+    );
   });
 
   it('falls back when nothing comes back at all, and says so', () => {
     knowing('Rand', 'yes');
-    peers.ask('Rand', 'where', who());
+    peers.ask('Rand', 'comeback', GATES);
     drain();
     /*
      * The positive control: the sweep really runs on this side of the deadline
@@ -2181,16 +2236,28 @@ describe('talking to another one of these clients', () => {
     vi.advanceTimersByTime(20_000);
     peers.onCharacter(who());
     drain();
-    expect(sent).toEqual(['/Rand @where-room']);
+    expect(sent).toEqual(['/Rand @comeback-room 1/2150']);
 
     vi.advanceTimersByTime(10_000);
     peers.onCharacter(who());
     drain();
-    expect(sent).toEqual(['/Rand @where-room', '/Rand @where']);
+    expect(sent).toEqual(['/Rand @comeback-room 1/2150', '/Rand @comeback']);
     expect(clients).toEqual(['Rand:-:no']);
     expect(notices).toContain(
-      t('automation.remotes.extendedLapsed', { who: 'Rand', name: 'where' })
+      t('automation.remotes.extendedLapsed', { who: 'Rand', name: 'comeback' })
     );
+  });
+
+  // The positive control is the case above: an extended question's silence is recorded.
+  it('records nothing about the client of somebody who left @where unanswered', () => {
+    knowing('Rand', 'yes');
+    peers.ask('Rand', 'where', who());
+    drain();
+    vi.advanceTimersByTime(30_000);
+    peers.onCharacter(who());
+    drain();
+    expect(sent).toEqual(['/Rand @where']);
+    expect(clients).toEqual([]);
   });
 
   /*
@@ -2200,34 +2267,57 @@ describe('talking to another one of these clients', () => {
    */
   it('records the lapse with automation off, and sends the plain wording to nobody', () => {
     knowing('Rand', 'yes');
-    peers.ask('Rand', 'where', who());
+    peers.ask('Rand', 'comeback', GATES);
     drain();
-    expect(sent).toEqual(['/Rand @where-room']);
+    expect(sent).toEqual(['/Rand @comeback-room 1/2150']);
     peers.configure({ ...config, enabled: false });
     vi.advanceTimersByTime(30_000);
     peers.onCharacter(who());
     drain();
-    expect(sent).toEqual(['/Rand @where-room']);
+    expect(sent).toEqual(['/Rand @comeback-room 1/2150']);
     expect(clients).toEqual(['Rand:-:no']);
-    expect(notices).toContain(t('automation.remotes.followUpHeld', { who: 'Rand', name: 'where' }));
+    expect(notices).toContain(
+      t('automation.remotes.followUpHeld', { who: 'Rand', name: 'comeback' })
+    );
   });
 
-  it('answers @where-room with the realm’s own address and the room’s name', () => {
+  it('answers @where with the room’s name and the realm’s own address behind it', () => {
+    peers.onBlock(
+      said('conversation-telepath', 'Soul', '@where'),
+      who(inRoom(1, 2150, 'Town Gates'))
+    );
+    drain();
+    expect(sent).toEqual(['/Soul {Town Gates (1/2150)}']);
+  });
+
+  it('answers @where with the name alone where the realm has not placed it', () => {
+    peers.onBlock(
+      said('conversation-telepath', 'Soul', '@where'),
+      who({ room: { ...structuredClone(EMPTY_CHARACTER.room), name: 'Town Gates' } })
+    );
+    drain();
+    expect(sent).toEqual(['/Soul {Town Gates}']);
+  });
+
+  // The positive control is the placed room two cases up, which states its address.
+  it('answers @where with no address for a room remembered from before the dial', () => {
+    const kept = inRoom(1, 2150, 'Town Gates').room!;
+    peers.onBlock(
+      said('conversation-telepath', 'Soul', '@where'),
+      who({ room: { ...kept, resolvedBy: 'remembered' } })
+    );
+    drain();
+    expect(sent).toEqual(['/Soul {Town Gates}']);
+  });
+
+  // MegaMUD 2.1 answers a word it has no entry for so (`captures/215`).
+  it('answers @where-room as it answers any word that is not a remote', () => {
     peers.onBlock(
       said('conversation-telepath', 'Soul', '@where-room'),
       who(inRoom(1, 2150, 'Town Gates'))
     );
     drain();
-    expect(sent).toEqual(['/Soul {1/2150 Town Gates}']);
-  });
-
-  it('answers @where-room with nothing at all where the realm has not placed it', () => {
-    peers.onBlock(
-      said('conversation-telepath', 'Soul', '@where-room'),
-      who({ room: { ...structuredClone(EMPTY_CHARACTER.room), name: 'Town Gates' } })
-    );
-    drain();
-    expect(sent).toEqual([]);
+    expect(sent).toEqual(['/Soul {command invalid or not allowed}']);
   });
 
   it('carries this character’s own address out with @comeback-room', () => {

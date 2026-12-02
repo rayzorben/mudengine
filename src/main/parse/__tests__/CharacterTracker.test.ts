@@ -13695,3 +13695,22 @@ describe.runIf(realm !== null)('a realm spell that poisons', () => {
     ).toBe('no');
   });
 });
+
+/*
+ * Yang on stock MajorMUD, OCI, 2026-12-02 19:28:59: the login script answered
+ * `[MAJORMUD]:` with `E` inside the line that read the prompt, before the
+ * tracker had applied it, so the phase was still `unknown` and the `E` was
+ * kept as a step east. The room after it, north of the remembered dead end,
+ * then fitted no step and was left as one of 33 namesakes.
+ */
+describe('a login answer sent before its menu prompt is applied', () => {
+  it('is kept as a step when nothing says it answers a menu, and as none when the send does', () => {
+    const typed = new CharacterTracker();
+    expect(typed.observeCommand('E')).toBe(true);
+    expect(typed.pendingMoves).toBe(1);
+
+    const answered = new CharacterTracker();
+    expect(answered.observeCommand('E', Date.now(), true)).toBe(false);
+    expect(answered.pendingMoves).toBe(0);
+  });
+});

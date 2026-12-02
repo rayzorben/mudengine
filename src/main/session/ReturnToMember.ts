@@ -19,6 +19,12 @@ export interface ReturnToMemberPort {
   /** Where `who` was last seen in `Also here:` (`PlayerRecord.lastRoom`). */
   lastSeen(who: string): RoomId | null;
   /**
+   * Whether `who` is still being asked where they stand (`MemberWhere.unsettled`):
+   * the room they were last seen in may be a step old, so the walk waits for
+   * the answer or its lapse (Rayzor walked away from Yang, 2026-12-02).
+   */
+  asking(who: string): boolean;
+  /**
    * Whether the party's wait holds the lap or route for members away alone
    * (`PartyWait.holdingOnlyForAway`): a member held or resting here is dropped
    * by the realm when the leader steps off.
@@ -43,6 +49,8 @@ export interface ReturnToMemberPort {
 export class ReturnToMember {
   /** The room each member, lower-cased, was walked back to or refused for, until this character stands in it. */
   private readonly done = new Map<string, RoomId>();
+  /** Each member, lower-cased, whose walk is said to wait for their `@where` answer. */
+  private readonly waiting = new Set<string>();
 
   constructor(private readonly port: ReturnToMemberPort) {}
 
@@ -53,6 +61,7 @@ export class ReturnToMember {
     for (const [key, room] of [...this.done]) {
       if (!owed.has(key) || room === here) this.done.delete(key);
     }
+    for (const key of [...this.waiting]) if (!owed.has(key)) this.waiting.delete(key);
     // Before the realm the room is the one remembered from the last session: no walk is spent on it.
     if (state.phase !== 'in-game') return;
     if (here === null || state.party.following !== null || this.port.fighting(state)) return;
@@ -63,6 +72,16 @@ export class ReturnToMember {
       const key = who.toLowerCase();
       const to = this.port.lastSeen(who);
       if (to === null || to === here || standing.has(key) || this.done.get(key) === to) continue;
+      if (this.port.asking(who)) {
+        if (!this.waiting.has(key))
+          this.port.notice(
+            t('session.comeBack.returnWaitsForWhere', { who, address: to }),
+            COMEBACK
+          );
+        this.waiting.add(key);
+        continue;
+      }
+      this.waiting.delete(key);
       this.done.set(key, to);
       if (this.port.hurts(to)) {
         this.port.notice(t('session.comeBack.returnHurts', { who, address: to }), COMEBACK);
@@ -76,5 +95,6 @@ export class ReturnToMember {
 
   forget(): void {
     this.done.clear();
+    this.waiting.clear();
   }
 }

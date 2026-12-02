@@ -1961,6 +1961,12 @@ const TUNING_DEFAULTS = {
      */
     inviteSeenAgainMs: 60_000,
     /**
+     * How long after asking a member the party is owed back `@where` they are
+     * not asked again (2026-12-02). Chosen, not measured: it is `replyMs`, so
+     * a second question never goes while the first can still be answered.
+     */
+    whereAgainMs: 30_000,
+    /**
      * How long after `You are no longer following <leader>.`, or `<Name> is no
      * longer following you.`, the same name's `just disconnected!!!` still
      * says they hung up on the party (2026-10-28, Brakkle). GreaterMUD

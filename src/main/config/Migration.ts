@@ -250,7 +250,7 @@ function migrateAll(options: MigrationOptions): void {
   quietedTheStatusLineAsks(home, note);
   loopsTookTheirRecordedNames(home, note, options.loopShelf);
   theTransportBecameOneButton(home, note, options.internalTemplate);
-  theRoomRemoteFollowsWhere(home, note);
+  whereRoomIsGone(home, note);
   theCoinsCanBeShed(home, note);
   statedTheHideForOpener(home, note);
   statedTheGearRecovery(home, note);
@@ -2552,33 +2552,39 @@ const LOOT_DISCARD_COMMENT = ` Which coins to put back on the floor whenever any
  server's own matching rule and not a guess about it.`;
 
 /**
- * `where-room` wherever `where` is granted — the same question, better worded.
- *
- * `@where-room` is `@where` with the ambiguity taken out: it answers with the
- * realm's own address for the room rather than its name, and which of the two
- * goes out is the **asker's** choice, made from whether this client believes
- * the answerer runs it (`Remotes.ask`). So somebody who granted `where` and
- * then saw the question refused would be refused for a wording they never
- * chose and cannot see, which is the shape a permission must not have.
- *
- * `comeback-room` is not carried anywhere by this: joining the party grants
- * it in code (`PARTY_GRANTS`, the user, 2026-10-25), and nothing else may.
- *
- * Every list: the gang's, the party's, and each player's `allow`. A `deny` is
- * left exactly as it is, for the same reason: adding a name to one would be
- * refusing something nobody refused.
+ * `where-room` out of every permission list (the user, 2026-12-02): `@where`
+ * answers with the room's address itself now (`formatWhere`), and
+ * `@where-room` is no longer a remote. The gang's list, the party's, and each
+ * player's `allow` and `deny`, in the global options and every character's
+ * file, each backed up by `edit`. `where` stays wherever it was granted.
  */
-function theRoomRemoteFollowsWhere(home: Home, note: (message: string) => void): void {
-  let added = 0;
-  editOptions(home, (document) => {
-    const count = grantBeside(document, 'where', 'where-room');
-    added += count;
-    return count > 0;
-  });
-
-  if (added > 0) {
-    note(t('notices.migration.roomRemoteFollowsWhere', { file: home.options, count: added }));
+function whereRoomIsGone(home: Home, note: (message: string) => void): void {
+  let removed = 0;
+  const without = (node: unknown): void => {
+    if (!isSeq(node)) return;
+    const kept = node.items.filter(
+      (item) => !isScalar(item) || !/^@?where-room$/i.test(String(item.value).trim())
+    );
+    removed += node.items.length - kept.length;
+    node.items = kept;
+  };
+  for (const file of everySettingsFile(home)) {
+    edit(file, (document) => {
+      const before = removed;
+      const remotes = document.getIn(['automation', 'remotes'], true);
+      if (!isMap(remotes)) return false;
+      without(remotes.get('gang', true));
+      without(remotes.get('party', true));
+      const players = remotes.get('players', true);
+      for (const item of isMap(players) ? players.items : []) {
+        if (!isMap(item.value)) continue;
+        without(item.value.get('allow', true));
+        without(item.value.get('deny', true));
+      }
+      return removed > before;
+    });
   }
+  if (removed > 0) note(t('notices.migration.whereRoomGone', { count: removed }));
 }
 
 /**
@@ -9455,6 +9461,8 @@ function theTuningBlockGainedKeys(
     addKey('remotes', 'parWhileWaitingMs', DEFAULT_INTERNAL.tuning.remotes.parWhileWaitingMs);
     // Check Now asks the update channel at most once a minute (the user, 2026-12-01).
     addKey('update', 'checkNowEveryMs', DEFAULT_INTERNAL.tuning.update.checkNowEveryMs);
+    // How soon a member owed an invite is asked @where again (2026-12-02).
+    addKey('remotes', 'whereAgainMs', DEFAULT_INTERNAL.tuning.remotes.whereAgainMs);
 
     /** A key this build no longer reads, taken out rather than left to mean nothing. */
     const dropKey = (group: string, key: string): void => {

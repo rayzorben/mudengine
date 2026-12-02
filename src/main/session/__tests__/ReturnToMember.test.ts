@@ -44,6 +44,7 @@ function rig(over: Partial<ReturnToMemberPort> = {}) {
   const walkTo = vi.fn<ReturnToMemberPort['walkTo']>();
   const port: ReturnToMemberPort = {
     lastSeen: () => BEHIND,
+    asking: () => false,
     holding: () => true,
     fighting: () => false,
     moving: () => false,
@@ -122,5 +123,26 @@ describe('waiting for a member in the room they were last seen in', () => {
     back.onCharacter(at(NEXT_DOOR), ['Brakkle']);
     expect(walkTo).not.toHaveBeenCalled();
     expect(notices).toEqual([]);
+  });
+
+  /*
+   * Rayzor and Yang, OCI, 2026-12-02: both came back from a restart one room
+   * on from the room the record kept, and Rayzor walked back to it at once.
+   */
+  it('waits for the member’s @where answer, said once, then walks to where they were last seen', () => {
+    let asking = true;
+    let seen = BEHIND;
+    const { back, walkTo, notices } = rig({ asking: () => asking, lastSeen: () => seen });
+    back.onCharacter(at(NEXT_DOOR), ['Brakkle']);
+    back.onCharacter(at(NEXT_DOOR), ['Brakkle']);
+    expect(walkTo).not.toHaveBeenCalled();
+    expect(notices).toEqual([
+      t('session.comeBack.returnWaitsForWhere', { who: 'Brakkle', address: BEHIND })
+    ]);
+    // The answer placed them somewhere else: that is the room walked to.
+    asking = false;
+    seen = '7/735' as RoomId;
+    back.onCharacter(at(NEXT_DOOR), ['Brakkle']);
+    expect(walkTo.mock.calls).toEqual([['Brakkle', '7/735', ROOMS]]);
   });
 });

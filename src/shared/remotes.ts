@@ -55,6 +55,7 @@ import type { RecentDeath } from './recentDeaths';
 import type { AutomationSwitch } from './automationSwitches';
 import { TRAINED_ATTRIBUTES, type TrainedAttribute } from './training';
 import { twoDigits } from './values';
+import { asDirection, roomId, type Direction, type RoomId } from './world';
 
 export const REMOTE_NAMES = [
   'version',
@@ -165,20 +166,20 @@ export const REMOTE_NAMES = [
    */
   'abil',
   /*
-   * The extended pair, and the reason there is such a thing as an extended
-   * remote at all.
+   * The extended remote, and the reason there is such a thing at all.
    *
-   * MegaMUD's answers are **prose for a person**: `@where` comes back as
-   * `{Town Gates (Exits: N,S)}`, which is the room's *name*, and 83.85% of the
-   * realm's edges lead to a namesake (`sameRoomAgain`). So a client that is
-   * asked to walk to a name is asked to guess, which is why `@comeback` walks
-   * back this character's own trail and `@goto` walks nothing for a name several rooms share:
-   * an ambiguous room is refused rather than guessed, everywhere in this client.
+   * MegaMUD's `@comeback` names no room, and a room's *name* would not do:
+   * 83.85% of the realm's edges lead to a namesake (`sameRoomAgain`), so a
+   * client asked to walk to a name is asked to guess, which is why `@comeback`
+   * walks back this character's own trail and `@goto` walks nothing for a name
+   * several rooms share: an ambiguous room is refused rather than guessed,
+   * everywhere in this client.
    *
    * Both ends of a conversation between two mudengine clients have the realm
    * database open, and the realm has an unambiguous address for every room:
-   * `map/number`. These two carry that instead of the name, which dissolves the
-   * ambiguity rather than working around it.
+   * `map/number`. `@comeback-room` carries that instead. `@where` needs no
+   * second word for it: its answer carries the address behind the name
+   * (`formatWhere`, the user, 2026-12-02).
    *
    * **Only sent to a client that said it was this one.** `@version` answers
    * `{mudengine 0.6.5}`, that answer is kept against the player, and `ask`
@@ -187,7 +188,6 @@ export const REMOTE_NAMES = [
    * 2026-08-29, the `@seen` note below), which is a fact this client reads: the
    * player is recorded as not running it and the plain question goes instead.
    */
-  'where-room',
   'comeback-room'
 ] as const;
 
@@ -487,16 +487,12 @@ export const REMOTES: Readonly<Record<RemoteName, RemoteSpec>> = {
   death: { name: 'death', support: 'answered' },
   abil: { name: 'abil', support: 'answered' },
   /*
-   * `@where` with the ambiguity taken out, and `@comeback` made possible by
-   * the same fact. See the note beside them in `REMOTE_NAMES`.
+   * `@comeback` to a stated room. See the note beside it in `REMOTE_NAMES`.
    *
-   * `comeback-room` is `acted` and granted only by joining the party
-   * (`PARTY_GRANTS`): it walks this character across the realm on somebody
-   * else's word, more authority than any list grant carries. `where-room` is
-   * `answered` and is granted wherever `where` is, by migration, because they
-   * are the same question and the asker picks the wording.
+   * `acted`, and granted only by joining the party (`PARTY_GRANTS`): it walks
+   * this character across the realm on somebody else's word, more authority
+   * than any list grant carries.
    */
-  'where-room': { name: 'where-room', support: 'answered' },
   'comeback-room': { name: 'comeback-room', support: 'acted' }
 };
 
@@ -508,7 +504,6 @@ export const REMOTES: Readonly<Record<RemoteName, RemoteSpec>> = {
  * once a peer changes client.
  */
 export const EXTENDED_REMOTES: Readonly<Partial<Record<RemoteName, RemoteName>>> = {
-  where: 'where-room',
   comeback: 'comeback-room'
 };
 
@@ -735,12 +730,8 @@ export type RemoteReply =
    * (`{MegaMMUD 2.1}`) gave. A client name and a version, nothing else.
    */
   | { kind: 'version'; client: string; version: string }
-  /**
-   * `{1/2150 Town Gates}` — the answer to `@where-room`: the realm's own
-   * address for a room, and its name behind it because a number names nothing.
-   * The name is optional; the address is not.
-   */
-  | { kind: 'room'; map: number; number: number; name: string | null }
+  /** The answer to `@where` (`readWhere`). */
+  | { kind: 'where'; where: WhereAnswer }
   /**
    * `{command invalid or not allowed}`: what MegaMUD 2.1 answers a word it has
    * no entry for (captured 2026-08-29, `captures/215`, answering `@seen`), and
@@ -781,13 +772,54 @@ const VITALS =
   /^\{\s*(?:HP|H)\s*=\s*(?<hp>\d+)\s*\/\s*(?<hpMax>\d+)(?:\s*,\s*(?:MA|KAI|M|K)\s*=\s*(?<mana>\d+)\s*\/\s*(?<manaMax>\d+))?(?<states>(?:\s*,\s*(?:Resting|Lost|Blind|Confused|Poisoned|Diseased|Losing HPs|Cant move|Cant attack))*)\s*\}$/i;
 
 /**
- * `{1/2150 Town Gates}`, and `{1/2150}` for a room nothing has named.
- *
- * The address leads, and it leads because it is the half another client parses:
- * a name can hold digits, a slash and a space, and a reader that had to find
- * the address inside it would be guessing again.
+ * What a `@where` answer says: the room's name, the exits when it listed them
+ * and every one is a direction, and the realm's address when it carried one.
+ * MegaMUD answers with no address, and so does this client where the room is
+ * not placed.
  */
-const ROOM_ADDRESS = /^\{\s*(?<map>\d+)\s*\/\s*(?<number>\d+)\s*(?<name>[^}]*?)\s*\}$/;
+export interface WhereAnswer {
+  name: string | null;
+  exits: readonly Direction[] | null;
+  at: RoomId | null;
+}
+
+/** `(1/1219)`, `(1,1219)` or `(1, 1219)`, wherever in the answer it stands. */
+const WHERE_ADDRESS = /\(\s*(\d{1,6})\s*[/,]\s*(\d{1,6})\s*\)/g;
+/** MegaMUD's `(Exits: N,S,W,SE)`; `(Exits: )` for none is read as an empty list. */
+const WHERE_EXITS = /\(\s*Exits:\s*([A-Za-z, ]*)\)/i;
+
+/**
+ * A `@where` answer, or null for a braced phrase that is not one.
+ *
+ * `{Lower Mine Tunnel, Cart Track (Exits: N,S) (1/1219)}` is this client's own
+ * (`formatWhere`). Another client may put the address elsewhere and write it
+ * with a comma, so it is found wherever it stands, before the name, between
+ * the name and the exits or after them (the user, 2026-12-02). One of the two
+ * bracketed parts has to be there: a bare `{Town Gates}` is any braced phrase.
+ * An answer with two addresses states neither.
+ */
+export function readWhere(message: string): WhereAnswer | null {
+  const text = message.trim();
+  if (!text.startsWith('{') || !text.endsWith('}')) return null;
+  const inside = text.slice(1, -1);
+  const addresses = [...inside.matchAll(WHERE_ADDRESS)];
+  const exits = WHERE_EXITS.exec(inside);
+  if (addresses.length === 0 && exits === null) return null;
+  const only = addresses.length === 1 ? addresses[0]! : null;
+  const name = inside
+    .replace(WHERE_ADDRESS, ' ')
+    .replace(WHERE_EXITS, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+  const listed = exits?.[1]!.split(',').filter((exit) => exit.trim().length > 0) ?? null;
+  const directions = listed?.map(asDirection) ?? null;
+  return {
+    name: name.length === 0 ? null : name,
+    exits: directions?.every((exit) => exit !== null) === true ? directions : null,
+    at: only === null ? null : roomId(Number(only[1]), Number(only[2]))
+  };
+}
+
 /**
  * `{mudengine 0.6.5}`. Two words: a client name, and a version beginning with a
  * digit.
@@ -834,16 +866,8 @@ export function parseRemoteReply(message: string): RemoteReply | null {
   if (sheet !== null) return { kind: 'stats', sheet };
   const report = readPath(text);
   if (report !== null) return { kind: 'path', report };
-  const room = ROOM_ADDRESS.exec(text);
-  if (room?.groups) {
-    const name = room.groups['name'] ?? '';
-    return {
-      kind: 'room',
-      map: Number(room.groups['map']),
-      number: Number(room.groups['number']),
-      name: name.length === 0 ? null : name
-    };
-  }
+  const where = readWhere(text);
+  if (where !== null) return { kind: 'where', where };
   const version = VERSION.exec(text);
   if (version?.groups) {
     return {
@@ -982,15 +1006,24 @@ export function formatEncumbrance(
 }
 
 /**
- * `{Newhaven, Village Entrance (Exits: N,S,W,SE)}` — the canonical short
- * direction codes upper-cased, which is what MegaMUD prints too. A room with
- * no exits read prints the name alone rather than an empty list claiming
- * there are none.
+ * `{Newhaven, Village Entrance (Exits: N,S,W,SE) (1/2150)}` — the canonical
+ * short direction codes upper-cased, which is what MegaMUD prints too, and the
+ * realm's own address for the room behind them (the user, 2026-12-02), which
+ * is the half another client can walk to: a name is shared by namesakes. A
+ * room with no exits read prints no list rather than an empty one claiming
+ * there are none, and a room the realm has not placed prints no address
+ * rather than a guessed one. `readWhere` reads it back.
  */
-export function formatWhere(name: string | null, exits: readonly string[]): string | null {
+export function formatWhere(
+  name: string | null,
+  exits: readonly string[],
+  at: RoomId | null
+): string | null {
   if (name === null) return null;
-  if (exits.length === 0) return `{${name}}`;
-  return `{${name} (Exits: ${exits.map((exit) => exit.toUpperCase()).join(',')})}`;
+  const listed =
+    exits.length === 0 ? '' : ` (Exits: ${exits.map((exit) => exit.toUpperCase()).join(',')})`;
+  const address = at === null ? '' : ` (${at})`;
+  return `{${name}${listed}${address}}`;
 }
 
 /**
@@ -1165,24 +1198,6 @@ export function formatStatus(
   const word = mode === 'walk' ? 'WALK' : mode === 'loop' ? 'LOOP' : 'IDLE';
   const suffix = stealth === 'sneaking' ? ' -Sneaking' : stealth === 'unknown' ? ' -Stealth?' : '';
   return `{${word}: ${doing}${suffix}}`;
-}
-
-/**
- * `{1/2150 Town Gates}` — this character's room as the realm addresses it.
- *
- * **Null where the realm has not placed the character**, like every other
- * formatter here: a room this client is reading by name alone has no address,
- * and inventing one would send another client walking to a room off a guess.
- * The name is carried behind the address as a courtesy to a person reading the
- * telepath; the address is what the other client acts on.
- */
-export function formatRoomAddress(
-  map: number | null,
-  room: number | null,
-  name: string | null
-): string | null {
-  if (map === null || room === null) return null;
-  return name === null ? `{${map}/${room}}` : `{${map}/${room} ${name}}`;
 }
 
 /**

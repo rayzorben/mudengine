@@ -17,7 +17,7 @@ import {
   restsInTheShadows
 } from '../../shared/abilities';
 import type { AutomationSnapshot, SafetyDecision } from '../../shared/automation';
-import { LoginAutomator } from '../automation/LoginAutomator';
+import { LOGIN_STEP, LoginAutomator } from '../automation/LoginAutomator';
 import { RuleEngine } from '../automation/RuleEngine';
 import { fightSigns, HangUpWatch } from '../automation/HangUp';
 import { AutoCombat } from '../automation/AutoCombat';
@@ -699,7 +699,7 @@ export class SessionManager {
          * a door of its own precisely so this gate does not have to widen.
          */
         if (command.length > 0) {
-          this.tracker.observeCommand(command);
+          this.tracker.observeCommand(command, Date.now(), intent.decision === LOGIN_STEP);
           this.login.observeCommand(command);
           this.safety.noteRealmChoice(command);
           // The classifier needs it too: the server echoes what we send, and

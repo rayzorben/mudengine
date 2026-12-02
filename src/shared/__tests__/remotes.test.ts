@@ -29,7 +29,7 @@ import {
   parseRemoteReply,
   formatStoppers,
   readStoppersAsked,
-  formatRoomAddress,
+  readWhere,
   parseRoomAddress,
   isExtended,
   plainRemote,
@@ -338,10 +338,69 @@ describe('answering the questions the way MegaMUD does', () => {
   });
 
   it('answers @where with the exits upper-cased and comma-joined', () => {
-    expect(formatWhere('Newhaven, Village Entrance', ['n', 's', 'w', 'se'])).toBe(
+    expect(formatWhere('Newhaven, Village Entrance', ['n', 's', 'w', 'se'], null)).toBe(
       '{Newhaven, Village Entrance (Exits: N,S,W,SE)}'
     );
-    expect(formatWhere(null, [])).toBeNull();
+    expect(formatWhere(null, [], null)).toBeNull();
+  });
+
+  // The user, 2026-12-02: the address rides behind the exits, and `@where-room` is gone.
+  it('answers @where with the realm’s address behind the exits where the room is placed', () => {
+    expect(formatWhere('Lower Mine Tunnel, Cart Track', ['n', 's'], '1/1219')).toBe(
+      '{Lower Mine Tunnel, Cart Track (Exits: N,S) (1/1219)}'
+    );
+    expect(formatWhere('Town Gates', [], '1/1219')).toBe('{Town Gates (1/1219)}');
+  });
+
+  /* The four spellings the user gave, 2026-12-02: another client may move the address or write a comma. */
+  it('reads a @where answer wherever the address stands and however it is written', () => {
+    const answer = {
+      name: 'Lower Mine Tunnel, Cart Track',
+      exits: ['n', 's'],
+      at: '1/1219'
+    };
+    for (const text of [
+      '{Lower Mine Tunnel, Cart Track (Exits: N,S) (1/1219)}',
+      '{Lower Mine Tunnel, Cart Track (1/1219) (Exits: N,S)}',
+      '{(1, 1219) Lower Mine Tunnel, Cart Track (Exits: N,S)}',
+      '{(1,1219) Lower Mine Tunnel, Cart Track (Exits: N,S)}'
+    ]) {
+      expect(readWhere(text)).toEqual(answer);
+      expect(parseRemoteReply(text)).toEqual({ kind: 'where', where: answer });
+    }
+  });
+
+  it('reads back its own @where answer', () => {
+    const said = formatWhere('Newhaven, Village Entrance', ['n', 'se', 'u'], '1/7');
+    expect(readWhere(said!)).toEqual({
+      name: 'Newhaven, Village Entrance',
+      exits: ['n', 'se', 'u'],
+      at: '1/7'
+    });
+  });
+
+  it('reads MegaMUD’s @where answer as a name and exits with no address', () => {
+    expect(readWhere('{Town Gates (Exits: N,S)}')).toEqual({
+      name: 'Town Gates',
+      exits: ['n', 's'],
+      at: null
+    });
+    expect(readWhere('{Town Gates (1/2150)}')).toEqual({
+      name: 'Town Gates',
+      exits: null,
+      at: '1/2150'
+    });
+  });
+
+  it('states no address where an answer carries two, and no exits where one is not a direction', () => {
+    expect(readWhere('{Town Gates (1/2150) (1/2151)}')?.at).toBeNull();
+    expect(readWhere('{Town Gates (Exits: N,Q)}')?.exits).toBeNull();
+  });
+
+  // The positive controls are the answers above: one bracketed part is what makes it a `@where` answer.
+  it('reads no braced phrase without an address or exits as a @where answer', () => {
+    for (const text of ['{Town Gates}', '{ok}', '{No one}', '{HP=75/75,MA=80/81}', 'Town (1/2)'])
+      expect(readWhere(text)).toBeNull();
   });
 
   /* captures/215 and 218: a listed floor, and a bare one. */
@@ -430,7 +489,7 @@ describe("answering @settings and @status in MegaMUD's frame with this client's 
 });
 
 /*
- * The extended pair. Everything about them exists because a room *name* is
+ * The extended remote. Everything about it exists because a room *name* is
  * ambiguous — 83.85% of this realm's edges lead to a namesake — and the
  * realm's own `map/number` is not.
  */
@@ -450,21 +509,6 @@ describe('the extended wording', () => {
     }
   });
 
-  it('formats a room as its address, with the name behind it', () => {
-    expect(formatRoomAddress(1, 2150, 'Town Gates')).toBe('{1/2150 Town Gates}');
-    expect(formatRoomAddress(1, 2150, null)).toBe('{1/2150}');
-  });
-
-  /*
-   * Null rather than a number it does not have, the rule every formatter here
-   * keeps: a client walking to an address invented from a room read by name
-   * alone is the failure the address exists to prevent.
-   */
-  it('formats nothing for a character the realm data has not placed', () => {
-    expect(formatRoomAddress(null, 2150, 'Town Gates')).toBe(null);
-    expect(formatRoomAddress(1, null, 'Town Gates')).toBe(null);
-  });
-
   it('reads an address out of a command argument, and refuses anything else', () => {
     expect(parseRoomAddress('1/2150')).toEqual({ map: 1, room: 2150 });
     expect(parseRoomAddress(' 1 / 2150 ')).toEqual({ map: 1, room: 2150 });
@@ -473,7 +517,7 @@ describe('the extended wording', () => {
     expect(parseRoomAddress(null)).toBe(null);
   });
 
-  it('reads the three replies only this conversation has', () => {
+  it('reads the two replies only this conversation has', () => {
     expect(parseRemoteReply('{mudengine 0.6.5}')).toEqual({
       kind: 'version',
       client: 'mudengine',
@@ -483,18 +527,6 @@ describe('the extended wording', () => {
       kind: 'version',
       client: 'MegaMMUD',
       version: '2.1'
-    });
-    expect(parseRemoteReply('{1/2150 Town Gates}')).toEqual({
-      kind: 'room',
-      map: 1,
-      number: 2150,
-      name: 'Town Gates'
-    });
-    expect(parseRemoteReply('{1/2150}')).toEqual({
-      kind: 'room',
-      map: 1,
-      number: 2150,
-      name: null
     });
     expect(parseRemoteReply('{command invalid or not allowed}')).toEqual({ kind: 'refused' });
   });

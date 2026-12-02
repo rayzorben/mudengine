@@ -2,12 +2,11 @@
  * What another player's `@` traffic says about them, written onto their
  * registry entry (the Player card reads it) and pushed at once, since nothing
  * else moved: the command they sent, the client `@version` named, and the
- * room `@where-room` placed them in, said in the console too.
+ * room their `@where` answer placed them in, said in the console too.
  */
 import { t } from '../app/i18n';
 import type { RemoteEvents } from '../automation/Remotes';
 import type { CharacterTracker } from '../parse/CharacterTracker';
-import { roomId } from '../../shared/world';
 import type { Publisher } from './Publisher';
 
 export function remoteRegistry(
@@ -23,8 +22,7 @@ export function remoteRegistry(
       const facts = { ...(client === undefined ? {} : { client }), extendedRemotes: extended };
       if (tracker.noteRemoteClient(from, Date.now(), facts)) publisher().players();
     },
-    placed: (from, map, room, name) => {
-      const address = roomId(map, room);
+    placed: (from, address, name) => {
       notice(
         t('session.remotes.peerPlaced', {
           who: from,

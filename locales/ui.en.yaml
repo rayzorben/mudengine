@@ -846,10 +846,8 @@ notices:
       three are a member saying it cannot keep up.'
     stoppersFollowHave: '@stoppers was added next to @have in {count} permission lists. Both say
       what the pack holds; a party leader asks it before walking a way a room spell hurts on.'
-    roomRemoteFollowsWhere: "@where-room was added next to @where in {count} permission lists in
-      {file}. It answers the same question with the room's map number instead of its name, and the
-      person asking chooses which to send. @comeback-room was not added to any list; joining the
-      party grants it."
+    whereRoomGone: "@where-room was taken out of {count} permission lists. It is no longer a remote:
+      @where answers with the room's map and room number behind its name."
     partyRemotesStated: '"automation.remotes.party" was added to {file}. It lists the remote
       commands anyone who has joined this character''s party may use. It comes with @health,
       @bless-expired and @heal, which is what the client already answered. Nothing changes until
@@ -7446,6 +7444,7 @@ session:
     waitingThere: Walked back to the room {who} was last seen in; waiting here for them.
     returnHurts: 'Not walking back to {address}, where {who} was last seen: the room hurts this character.'
     returnTooFar: 'Not walking back to {address}, where {who} was last seen: it is {steps} steps away, past Walk Back Up To ({rooms} rooms).'
+    returnWaitsForWhere: '{who} was last seen in {address}; waiting for their @where answer before walking there.'
   macro:
     dropped:
       one: Dropped the {count} command still waiting from the talk box.
@@ -7739,6 +7738,12 @@ session:
   remotes:
     peerPlaced: '{who} is in {room} ({address}).'
     peerPlacedUnnamed: a room they did not name
+    describedUnplaced: '{who} says they are in {room} and gave no room number. The room could not be found: this character''s own room is not known.'
+    describedNoWorld: '{who} says they are in {room} and gave no room number. The room could not be found: no world database is loaded.'
+    describedNoWalkBack: '{who} says they are in {room} and gave no room number. The room was not looked for: Walk Back Up To is 0.'
+    describedNowhere: '{who} says they are in {room} and gave no room number. No room within {rooms} steps has that name and those exits.'
+    describedSeveral: '{who} says they are in {room} and gave no room number. It could be {candidates}; not picking one.'
+    describedSeveralMore: '{who} says they are in {room} and gave no room number. It could be {candidates} or {more} more; not picking one.'
     stopNothing: '{who} sent @stop, and this character was not walking or looping. Nothing was sent
       back.'
     regoNothing: '{who} sent @rego, and nothing stopped by @stop is waiting. Nothing was sent back.'
@@ -9155,6 +9160,11 @@ automation:
     askInvite: '{leader} is in the room; asked them to @invite this character.'
     askComeback: '{leader} is not in the room; asked them to @comeback.'
     askSwitchedOff: 'Automation is off; not asking {leader} to take this character back.'
+    askComebackLater: '{leader} did not invite this character and is no longer in the room; asked them to @comeback.'
+    askWhere: '{member} is in the realm and not in the room; asked them @where.'
+    memberSaysHere: '{member} says they are in this room; reading the room again to find them.'
+    memberSaysHereOff: '{member} says they are in this room. Automation is off; not reading the room again.'
+    reasonLookForMember: '{member} says they are in this room'
     memberGaveUp: '{member} was not back in the party within {minutes} min; not inviting them again.'
     leaderGaveUp: '{leader} did not invite this character within {minutes} min; not joining them again.'
     # Todo 67: an exit whose spell lands each member in a room of their own.

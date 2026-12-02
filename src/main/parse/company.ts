@@ -245,7 +245,7 @@ export class Company {
   }
 
   /**
-   * Where another client said it was standing, from a `@where-room` answer.
+   * Where another client said it was standing, from a `@where` answer.
    *
    * A **sighting**, and stamped as one: `lastRoomAt` is what the Player card
    * ages, and a peer's own word about where it is is exactly as good as seeing

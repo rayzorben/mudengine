@@ -1682,11 +1682,10 @@ describe('the walker’s search count', () => {
 });
 
 /*
- * `@where-room` is `@where` with the ambiguity taken out, and the *asker*
- * chooses between them — so a grant of one that refused the other would refuse
- * a wording nobody chose and nobody can see.
+ * `@where-room` is no longer a remote (the user, 2026-12-02): `@where` answers
+ * with the room's address itself, so the name comes out of every list.
  */
-describe('the room remote follows where', () => {
+describe('where-room is taken out of the permission lists', () => {
   let home: Home;
   let dir: string;
   const said: string[] = [];
@@ -1708,51 +1707,50 @@ describe('the room remote follows where', () => {
 
   afterEach(() => fs.rmSync(dir, { recursive: true, force: true }));
 
-  it('adds it to the gang, the party and each player’s allow list', () => {
+  it('takes it out of the gang, the party and each player’s allow and deny lists', () => {
     fs.writeFileSync(
       home.options,
-      'automation:\n  remotes:\n    gang: [where]\n    party: [health, where]\n' +
-        '    players:\n      soul:\n        allow: [where, do]\n        deny: []\n',
+      'automation:\n  remotes:\n    gang: [where, where-room]\n' +
+        '    party: [health, "@where-room", where]\n' +
+        '    players:\n      soul:\n        allow: [where, do, where-room]\n' +
+        '        deny: [where-room, hangup]\n',
       'utf8'
     );
     migrate();
     const after = remotes();
-    expect(after['gang']).toEqual(['where', 'where-room']);
-    expect(after['party']).toEqual(['health', 'where', 'where-room']);
-    const players = after['players'] as Record<string, { allow: string[] }>;
-    expect(players['soul']?.allow).toEqual(['where', 'do', 'where-room']);
-    expect(notesOf(said, 'notices.migration.roomRemoteFollowsWhere')).toHaveLength(1);
+    expect(after['gang']).toEqual(['where']);
+    expect(after['party']).toEqual(['health', 'where']);
+    const players = after['players'] as Record<string, { allow: string[]; deny: string[] }>;
+    expect(players['soul']?.allow).toEqual(['where', 'do']);
+    expect(players['soul']?.deny).toEqual(['hangup']);
+    expect(said).toContain(t('notices.migration.whereRoomGone', { count: 4 }));
   });
 
-  it('keeps the file’s own spelling of the name', () => {
-    fs.writeFileSync(home.options, 'automation:\n  remotes:\n    gang: ["@where"]\n', 'utf8');
-    migrate();
-    expect(remotes()['gang']).toEqual(['@where', '@where-room']);
-  });
-
-  /*
-   * A `deny` names what somebody decided to refuse, and `comeback-room` walks
-   * this character across the realm on another player's word. Neither is a
-   * decision a migration may make.
-   */
-  it('touches neither a deny list nor the walking remote', () => {
+  it('takes it out of a character’s own file too', () => {
+    const profile = home.profile('rayzor');
+    fs.mkdirSync(profile.dir, { recursive: true });
     fs.writeFileSync(
-      home.options,
-      'automation:\n  remotes:\n    gang: [where, comeback]\n' +
-        '    players:\n      rend:\n        allow: []\n        deny: [where]\n',
+      profile.file,
+      'automation:\n  remotes:\n    party: [where, where-room, comeback]\n',
       'utf8'
     );
     migrate();
-    const after = remotes();
-    expect(after['gang']).toEqual(['where', 'comeback', 'where-room']);
-    const players = after['players'] as Record<string, { deny: string[] }>;
-    expect(players['rend']?.deny).toEqual(['where']);
+    const automation = parse(fs.readFileSync(profile.file, 'utf8')).automation as {
+      remotes: { party: string[] };
+    };
+    expect(automation.remotes.party).toEqual(['where', 'comeback']);
   });
 
-  it('grants nothing where nothing was granted, and is safe to run again', () => {
-    fs.writeFileSync(home.options, 'automation:\n  remotes:\n    gang: [health]\n', 'utf8');
+  // The positive control is the first case: a list naming it is rewritten and said.
+  it('leaves a file that never named it as it was, and is safe to run again', () => {
+    fs.writeFileSync(
+      home.options,
+      'automation:\n  remotes:\n    gang: [where, comeback-room]\n',
+      'utf8'
+    );
     migrate();
-    expect(remotes()['gang']).toEqual(['health']);
+    expect(remotes()['gang']).toEqual(['where', 'comeback-room']);
+    expect(notesOf(said, 'notices.migration.whereRoomGone')).toHaveLength(0);
     const after = fs.readFileSync(home.options, 'utf8');
     migrate();
     expect(fs.readFileSync(home.options, 'utf8')).toBe(after);
