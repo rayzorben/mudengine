@@ -8,6 +8,7 @@
  */
 import path from 'node:path';
 
+import { readPid, releaseLock } from '../app/homeLock';
 import { forget, readStarting } from './pointers';
 import { chooseStart, giveUpOn, noteStart } from './startChoice';
 import { BUILD_MAIN, RESTART_EXIT, type UpdateLayout } from './updateLayout';
@@ -56,6 +57,7 @@ export async function supervise(deps: SuperviseDeps): Promise<number> {
     stopping = true;
     child?.kill(signal);
   });
+  forgetOwnLock(deps);
 
   for (;;) {
     const choice = chooseStart(layout, { shell: deps.shell, host: 'web' });
@@ -111,6 +113,22 @@ export async function supervise(deps: SuperviseDeps): Promise<number> {
     }
     return code ?? 1;
   }
+}
+
+/**
+ * A home lock that names the start file's own pid is removed before the first
+ * start. The start file holds no home, so the lock is one a client left under
+ * this pid: in a container, an image whose client was pid 1 and was killed.
+ * The child reads that pid as a running client and is turned away at every
+ * start (the OCI instance, 2026-12-01). Only images built before that day
+ * leave one; remove this once none is deployed.
+ */
+function forgetOwnLock({ layout, log }: SuperviseDeps): void {
+  if (readPid(layout.homeLock) !== process.pid) return;
+  const text = `the home lock named this start file (pid ${process.pid}), which holds no home, and was removed`;
+  noteStart(layout, text);
+  log(text);
+  releaseLock(layout.homeLock, process.pid);
 }
 
 /** The start file's own mark comes off once it knows how the start went. */

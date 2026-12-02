@@ -96,6 +96,23 @@ describe('the web host under its start file', () => {
     expect(started).toEqual([INSTALLED]);
   });
 
+  it('removes a home lock that names the start file before the first start', async () => {
+    fs.writeFileSync(layout.homeLock, `${process.pid}\n`);
+    expect(await run([{ healthy: true, code: 0, leaves: 'atOnce' }])).toBe(0);
+    expect(started).toEqual([INSTALLED]);
+    expect(fs.existsSync(layout.homeLock)).toBe(false);
+    expect(logged.join('\n')).toContain('home lock named this start file');
+    expect(fs.readFileSync(layout.log, 'utf8')).toContain('home lock named this start file');
+  });
+
+  it("leaves another process's home lock where it is", async () => {
+    fs.writeFileSync(layout.homeLock, `${process.pid + 1}\n`);
+    expect(await run([{ healthy: true, code: 0, leaves: 'atOnce' }])).toBe(0);
+    // The client was started, so the start file had its chance at the lock.
+    expect(started).toEqual([INSTALLED]);
+    expect(fs.readFileSync(layout.homeLock, 'utf8')).toBe(`${process.pid + 1}\n`);
+  });
+
   it('starts the chosen build when the client asks to be started again', async () => {
     const leaving = run([
       // The installed build runs, an update is chosen, and Restart Now is pressed.

@@ -50,6 +50,16 @@ export function readPid(file: string): number | null {
   }
 }
 
+/** Removes the lock file where it names `pid`, and only then. Idempotent. */
+export function releaseLock(file: string, pid: number): void {
+  if (readPid(file) !== pid) return;
+  try {
+    fs.unlinkSync(file);
+  } catch {
+    // Already gone, which is what release means.
+  }
+}
+
 export function claimHome(
   root: string,
   pid: number = process.pid,
@@ -58,17 +68,7 @@ export function claimHome(
   const file = path.join(root, LOCK_FILE);
   fs.mkdirSync(root, { recursive: true });
 
-  const lock = (): HomeLock => ({
-    file,
-    release: () => {
-      if (readPid(file) !== pid) return;
-      try {
-        fs.unlinkSync(file);
-      } catch {
-        // Already gone, which is what release means.
-      }
-    }
-  });
+  const lock = (): HomeLock => ({ file, release: () => releaseLock(file, pid) });
 
   const take = (): boolean => {
     let handle: number;
