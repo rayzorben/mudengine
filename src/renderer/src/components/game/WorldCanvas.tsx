@@ -16,6 +16,7 @@ import {
   useCallback,
   useEffect,
   useImperativeHandle,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -40,6 +41,8 @@ import { blowOf } from '../../lib/gameBlows';
 import type { RoundAnchor } from '../../lib/gameRounds';
 import { placeTone } from '../../lib/gameIcons';
 import { t } from '../../lib/i18n';
+import { sizeOf, viewportNow } from '../../lib/measure';
+import { tipPosition } from '../../lib/menu';
 import type { GameMap } from '../../hooks/useGameMap';
 import { usePeek } from '../../hooks/usePeek';
 import { floorsReached, inBox, placePeek, type Box } from '../../lib/gameFloors';
@@ -618,6 +621,9 @@ function placeRing(element: SVGSVGElement | null, disc: Disc): void {
   element.style.transform = `translate(${disc.x - half}px, ${disc.y - half}px)`;
 }
 
+/** How far the tip stands from the pointer, px: clear of the cursor's arrow. */
+const TIP_OFFSET = { x: 16, y: 18 };
+
 /** What the pointer is over, said beside it. */
 function MapTip({
   hover,
@@ -628,11 +634,20 @@ function MapTip({
   map: GameMap;
   pal: GamePalette | null;
 }) {
-  const style = { left: hover.x + 16, top: hover.y + 18 };
+  const tip = useRef<HTMLDivElement>(null);
+  const [placed, setPlaced] = useState<{ top: number; left: number } | null>(null);
+  // Measured before paint, so a tip at the window's right or bottom edge turns
+  // to the pointer's other side instead of hanging past it.
+  useLayoutEffect(() => {
+    const node = tip.current;
+    if (node === null) return;
+    setPlaced(tipPosition(hover, sizeOf(node), viewportNow(), TIP_OFFSET));
+  }, [hover]);
+  const style = placed ?? { left: hover.x + TIP_OFFSET.x, top: hover.y + TIP_OFFSET.y };
   if (hover.kind === 'room') {
     const area = map.win.areas[hover.cell.area];
     return (
-      <div className="gv-tip" style={style}>
+      <div className="gv-tip" ref={tip} style={style}>
         <b>{hover.cell.name}</b>
         {area?.named === true && <div className="gv-tip-quiet">{area.name}</div>}
         {hover.cell.icon && (
@@ -655,13 +670,13 @@ function MapTip({
   }
   if (hover.kind === 'exit')
     return (
-      <div className="gv-tip" style={style}>
+      <div className="gv-tip" ref={tip} style={style}>
         <b>{hover.direction}</b>
         <div className="gv-tip-act">{t('game.map.clickToGo')}</div>
       </div>
     );
   return (
-    <div className="gv-tip" style={style}>
+    <div className="gv-tip" ref={tip} style={style}>
       <b style={pal && hover.token.hostile ? { color: pal.hp } : undefined}>{hover.token.name}</b>
       {hover.token.hostile && <div className="gv-tip-quiet">{t('game.arena.hostile')}</div>}
       <div className="gv-tip-quiet">

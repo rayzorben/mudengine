@@ -56,3 +56,29 @@ export function menuPosition(
     left: Math.max(margin, Math.min(wanted, viewport.width - menu.width - margin))
   };
 }
+
+/**
+ * Where a tip that follows the pointer goes: below and right of it by
+ * `offset`, clear of the cursor. Near the window's right or bottom edge it
+ * goes to the other side of the pointer on that axis, so it neither leaves
+ * the window nor covers what is pointed at. A tip with room on neither side
+ * is clamped into the window, near edge first, as a menu is.
+ */
+export function tipPosition(
+  pointer: { x: number; y: number },
+  tip: Size,
+  viewport: Size,
+  offset: { x: number; y: number }
+): { top: number; left: number } {
+  const margin = tuning().menuMargin;
+  const along = (at: number, gap: number, size: number, room: number): number => {
+    const after = at + gap;
+    const before = at - gap - size;
+    const wanted = after + size + margin <= room || before < margin ? after : before;
+    return Math.max(margin, Math.min(wanted, room - size - margin));
+  };
+  return {
+    top: along(pointer.y, offset.y, tip.height, viewport.height),
+    left: along(pointer.x, offset.x, tip.width, viewport.width)
+  };
+}

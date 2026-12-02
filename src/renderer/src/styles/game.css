@@ -1149,6 +1149,9 @@
 .gv-tip {
   position: fixed;
   z-index: 16;
+  /* Its own width wherever it stands: a fixed box at the right edge is otherwise
+     squeezed to the room left of it, and is measured at that width. */
+  width: max-content;
   max-width: min(380px, calc(100vw - 24px));
   padding: 8px 10px;
   border: 1px solid var(--game-line-strong);

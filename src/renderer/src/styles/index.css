@@ -9864,6 +9864,20 @@ button.gear-fold:hover:not(:disabled) {
   transform: translateX(-50%);
 }
 
+/*
+ * A popup taller than the window scrolls inside itself, so its last rows can
+ * be reached in a short window: the dark half of the theme grid is seven rows.
+ * `.picker-menu` and `.rewrite-popout` cap lower, at 60vh.
+ */
+.popup-menu,
+.card-settings,
+.theme-picker,
+.map-key-panel {
+  max-height: calc(100vh - 2 * var(--gap));
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
 .theme-picker-head {
   align-items: center;
   display: flex;

@@ -10,7 +10,9 @@ import {
   type PopoverSide,
   type PopoverSpot
 } from '../lib/popover';
+import { sizeOf, viewportNow } from '../lib/measure';
 import { tuning } from '../lib/tuning';
+import { useResizes } from './useResizes';
 
 /** What a panel is doing to itself while a pointer is on one of its grips. */
 type Gesture =
@@ -101,8 +103,6 @@ export interface PopoverFrame {
 /** Every panel up, in the order they opened. Escape is the last one's. */
 const openFrames: RefObject<HTMLDivElement | null>[] = [];
 
-const viewportNow = () => ({ width: window.innerWidth, height: window.innerHeight });
-
 /**
  * Everything a slide-out panel does that is not about what it says.
  *
@@ -157,6 +157,13 @@ export function usePopoverFrame({
   const [size, setSize] = useState<{ width: number; height: number } | null>(null);
   const gesture = useRef<Gesture | null>(null);
   const [moving, setMoving] = useState(false);
+  /*
+   * The panel's own changes of size, which `measure` cannot all name: a
+   * picture that loaded, a row of buttons that arrived. Each one places the
+   * panel again, so it never ends past the window's edge. Not while a grip is
+   * held: the gesture keeps the panel inside the window itself.
+   */
+  const resizes = useResizes([ref], moving);
 
   useEffect(() => {
     openFrames.push(ref);
@@ -181,8 +188,13 @@ export function usePopoverFrame({
     const node = ref.current;
     if (node === null) return;
     // A panel somebody has dragged is where they put it. Re-placing it would
-    // move it out from under the pointer the moment its contents changed.
-    if (moved !== null) return;
+    // move it out from under the pointer the moment its contents changed, so
+    // it moves only as far as keeps a panel that grew inside the window.
+    if (moved !== null) {
+      const kept = clampPanel(moved, sizeOf(node), viewportNow());
+      if (kept.top !== moved.top || kept.left !== moved.left) setMoved(kept);
+      return;
+    }
 
     const within = anchorNode(anchor);
     const gone =
@@ -204,8 +216,7 @@ export function usePopoverFrame({
       }
     }
 
-    const panel = node.getBoundingClientRect();
-    setPlaced(placeAt(anchor, { width: panel.width, height: panel.height }, viewport));
+    setPlaced(placeAt(anchor, sizeOf(node), viewport));
     /*
      * `measure` is the caller's own list of what makes the panel a different
      * size, spread in. Its **length must not change between renders** — React
@@ -213,7 +224,7 @@ export function usePopoverFrame({
      * documented as a fixed list of values rather than accepted as "anything
      * that changed".
      */
-  }, [anchor, moved, onDismiss, pinned, size, whenAnchorGone, width, ...measure]);
+  }, [anchor, moved, onDismiss, pinned, resizes, size, whenAnchorGone, width, ...measure]);
 
   useEffect(() => {
     const away = (event: PointerEvent): void => {
@@ -303,7 +314,7 @@ export function usePopoverFrame({
       if (node === null) return;
       const panel = node.getBoundingClientRect();
       setMoved((at) =>
-        clampPanel(at ?? { top: panel.top, left: panel.left }, panel, viewportNow())
+        clampPanel(at ?? { top: panel.top, left: panel.left }, sizeOf(node), viewportNow())
       );
     };
     document.addEventListener('pointerdown', away, true);
@@ -339,8 +350,7 @@ export function usePopoverFrame({
       const node = ref.current;
       if (node === null) return;
       if (g.kind === 'move') {
-        const panel = node.getBoundingClientRect();
-        setMoved(clampPanel({ top: g.top + dy, left: g.left + dx }, panel, viewportNow()));
+        setMoved(clampPanel({ top: g.top + dy, left: g.left + dx }, sizeOf(node), viewportNow()));
         return;
       }
       const viewport = viewportNow();

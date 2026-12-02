@@ -7617,6 +7617,50 @@ const wheelOver = (fractionX, fractionY, deltaY) =>
       JSON.stringify(besidePanel)
     );
     /*
+     * A panel that grows after it was placed stays inside the window (user,
+     * 2026-12-02): a picture or a late row made an item's panel taller and
+     * its foot went under the window's edge. A filler stands in for the
+     * growth, tall enough that the panel only fits once it has moved up.
+     */
+    const grew = await evaluate(`
+      (() => {
+        const panel = document.querySelector('.reference-popover');
+        if (!panel) return null;
+        const before = panel.offsetHeight;
+        const filler = document.createElement('div');
+        filler.setAttribute('data-smoke-filler', '');
+        filler.style.flex = '0 0 auto';
+        filler.style.height = Math.max(0, window.innerHeight - 40 - before) + 'px';
+        panel.style.maxHeight = 'none';
+        panel.append(filler);
+        const top = panel.getBoundingClientRect().top;
+        const after = panel.offsetHeight;
+        // Whether the foot went past the window, which is what the panel must undo.
+        return { before, after, top, past: top + after > window.innerHeight };
+      })()
+    `);
+    const inside = await waitFor(async () =>
+      evaluate(`
+        (() => {
+          const box = document.querySelector('.reference-popover')?.getBoundingClientRect();
+          return !!box && box.top >= 0 && box.bottom <= window.innerHeight;
+        })()
+      `)
+    );
+    check(
+      grew !== null && grew.after > grew.before && grew.past && inside,
+      'a slide-out that grows after it opened moves to stay inside the window',
+      JSON.stringify(grew)
+    );
+    await evaluate(`
+      (() => {
+        const panel = document.querySelector('.reference-popover');
+        panel?.querySelector('[data-smoke-filler]')?.remove();
+        if (panel) panel.style.maxHeight = '';
+        return true;
+      })()
+    `);
+    /*
      * The panel's three switches (user, 2026-11-09): Auto-collect and Auto-buy
      * together draw the figures and the shop, each on its label's line.
      * Pictured, because the rows sliding off their labels is what a reader

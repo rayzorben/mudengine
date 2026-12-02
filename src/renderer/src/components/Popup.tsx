@@ -1,8 +1,10 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 
+import { sizeOf, viewportNow } from '../lib/measure';
 import { menuPosition, type MenuAlign } from '../lib/menu';
 import { anchorNode, scrollMovesAnchor } from '../lib/popover';
+import { useResizes } from '../hooks/useResizes';
 
 /** Where a popup hangs off: a control, or the point a right-click landed on. */
 export type MenuAnchor = HTMLElement | { x: number; y: number };
@@ -70,6 +72,9 @@ function anchorBox(at: MenuAnchor): {
 export default function Popup({ at, onDismiss, role, label, className, children }: PopupProps) {
   const ref = useRef<HTMLDivElement>(null);
   const [position, setPosition] = useState<{ top: number; left: number } | null>(null);
+  // A popup that grows while it is open (the theme grid's other half, a saved
+  // layout's new row) is placed again, so its foot stays inside the window.
+  const resizes = useResizes([ref]);
 
   /*
    * Measured before paint, from the popup's own size rather than a guess at it,
@@ -78,19 +83,19 @@ export default function Popup({ at, onDismiss, role, label, className, children 
    * readable.
    */
   useLayoutEffect(() => {
-    const box = ref.current?.getBoundingClientRect();
+    const node = ref.current;
     const anchor = anchorBox(at);
     setPosition(
       menuPosition(
         anchor.box,
         // Rendered hidden on the first pass precisely so this is a measurement
-        // rather than a guess; the fallbacks are for a node that never mounted.
-        { width: box?.width ?? 200, height: box?.height ?? 80 },
-        { width: window.innerWidth, height: window.innerHeight },
+        // rather than a guess; the fallback is for a node that never mounted.
+        node === null ? { width: 200, height: 80 } : sizeOf(node),
+        viewportNow(),
         anchor.align
       )
     );
-  }, [at]);
+  }, [at, resizes]);
 
   /*
    * Focused once it has somewhere to be, not on mount.

@@ -9,9 +9,9 @@
  */
 import { useLayoutEffect, useRef, useState, type CSSProperties, type RefObject } from 'react';
 import { placePopover, popoverWidth, type PopoverPlacement } from '../lib/popover';
+import { viewportNow } from '../lib/measure';
 import { tuning } from '../lib/tuning';
-
-const viewportNow = () => ({ width: window.innerWidth, height: window.innerHeight });
+import { useResizes } from './useResizes';
 
 export function useBesidePlacement(
   panel: RefObject<HTMLDivElement | null>,
@@ -23,6 +23,8 @@ export function useBesidePlacement(
   const [placed, setPlaced] = useState<PopoverPlacement | null>(null);
   // Never taller than the window, so a card of many rows scrolls inside it.
   const [tallest, setTallest] = useState<number | null>(null);
+  // Either box growing after it was placed (a picture, a late row) places it again.
+  const resizes = useResizes([panel, ref]);
 
   useLayoutEffect(() => {
     const place = () => {
@@ -50,7 +52,7 @@ export function useBesidePlacement(
     place();
     window.addEventListener('resize', place);
     return () => window.removeEventListener('resize', place);
-  }, [panel, width, tallest, ...measure]);
+  }, [panel, width, tallest, resizes, ...measure]);
 
   return {
     ref,

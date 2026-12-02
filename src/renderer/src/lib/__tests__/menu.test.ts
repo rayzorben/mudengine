@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { menuPosition } from '../menu';
+import { menuPosition, tipPosition } from '../menu';
 
 const box = (top: number, left: number, width: number, height: number) => ({
   top,
@@ -74,5 +74,34 @@ describe('where a tab menu opens', () => {
     const at = menuPosition(box(0, 0, 0, 0), MENU, { width: 1, height: 1 });
     expect(at.top).toBeGreaterThanOrEqual(0);
     expect(at.left).toBeGreaterThanOrEqual(0);
+  });
+});
+
+describe('where a tip that follows the pointer goes', () => {
+  const TIP = { width: 200, height: 90 };
+  const OFFSET = { x: 16, y: 18 };
+
+  it('sits below and right of the pointer', () => {
+    expect(tipPosition({ x: 300, y: 200 }, TIP, VIEWPORT, OFFSET)).toEqual({ top: 218, left: 316 });
+  });
+
+  /* A room at the right or bottom edge of the game view: the tip hung past the window. */
+  it('goes to the other side of the pointer near the right and bottom edges', () => {
+    const at = tipPosition({ x: 1150, y: 780 }, TIP, VIEWPORT, OFFSET);
+    expect(at).toEqual({ top: 780 - 18 - 90, left: 1150 - 16 - 200 });
+  });
+
+  it('turns each axis on its own', () => {
+    const at = tipPosition({ x: 1150, y: 200 }, TIP, VIEWPORT, OFFSET);
+    expect(at).toEqual({ top: 218, left: 1150 - 16 - 200 });
+  });
+
+  it('stays inside a window with room on neither side', () => {
+    const viewport = { width: 260, height: 120 };
+    const at = tipPosition({ x: 130, y: 60 }, TIP, viewport, OFFSET);
+    expect(at.left).toBeGreaterThanOrEqual(0);
+    expect(at.top).toBeGreaterThanOrEqual(0);
+    expect(at.left + TIP.width).toBeLessThanOrEqual(viewport.width);
+    expect(at.top + TIP.height).toBeLessThanOrEqual(viewport.height);
   });
 });
