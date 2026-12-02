@@ -8997,7 +8997,6 @@ button.gear-fold:hover:not(:disabled) {
 }
 
 .tab-rail .new-character:focus-visible,
-.tab-rail .update-pill:focus-visible,
 .tab-rail .app-mark:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 1px;
@@ -9036,78 +9035,47 @@ button.gear-fold:hover:not(:disabled) {
 }
 
 /*
- * The update pill (`UpdatePill`), last in the head and there only while a
- * build is offered. Across the top it sits in the row at its own width. Down
- * a side it takes a row of its own under the gear and New character, and its
- * words wrap: the longest label is twenty letters, about 155px in the chip's
- * face at the default size, and the rail goes down to 140px (`TAB_RAIL_RANGE`).
+ * The update pill (`UpdatePill`), over the lower edge of the client's mark
+ * while a build is offered (the user's pick of three, 2026-12-02). It is laid
+ * over the mark and takes no room, so the head is one row on every rail and
+ * the pill is the same drawing on the column, the open rail and across the top.
+ * It is filled, because one word a fifth of the circle high has to be read
+ * over a picture, and seamed in the card's ink so it parts from the mark.
+ * Its longest word, INSTALLER, measures 53px at the default size, inside the
+ * hidden rail's 56px column; letter spacing or 4px of padding puts it past.
  *
- * Until its panel has been opened it breathes the shared ring, out to the
- * head's own 4px gap so the ring stays off the buttons beside it.
+ * Until its panel has been opened it breathes the shared ring. The pill hangs
+ * 2px under the mark and the ring reaches 2px past that, which together are
+ * the rail's 4px gap between the head and the first tab.
  */
-.tab-rail:is([data-side='left'], [data-side='right']) .rail-head {
-  flex-wrap: wrap;
-}
-
-.tab-rail .update-pill {
-  --pulse-hue: currentcolor;
-  --pulse-rest: 2px;
-  --pulse-reach: 4px;
-  align-items: center;
-  cursor: pointer;
-  display: flex;
-  flex: 0 0 auto;
-  justify-content: center;
+.app-mark > .update-pill {
+  --pulse-hue: var(--accent);
+  --pulse-rest: 1px;
+  --pulse-reach: 2px;
+  position: absolute;
+  bottom: -2px;
+  left: 50%;
+  padding: 0 3px;
+  border: var(--rule) solid var(--ink-card);
+  border-radius: var(--r-pill);
+  background: var(--accent);
+  color: var(--on-accent);
+  font-family: var(--font-mono);
+  font-size: calc(var(--badge-d) / 5);
+  font-weight: 700;
+  line-height: 1.35;
+  text-transform: uppercase;
   white-space: nowrap;
+  pointer-events: none;
+  transform: translateX(-50%);
 }
 
-.tab-rail:is([data-side='left'], [data-side='right']) .update-pill {
-  flex: 1 1 100%;
-  text-align: center;
-  white-space: normal;
+.app-mark > .update-pill[data-update-pill='chosen'] {
+  --pulse-hue: var(--ok);
+  background: var(--ok);
 }
 
-.tab-rail .update-pill[data-pulse] {
-  animation: ring-pulse var(--dur-pulse) var(--ease-inout) infinite;
-}
-
-.tab-rail .update-pill-mark {
-  display: none;
-}
-
-/*
- * On the hidden rail only the circle column shows, so the pill is a dot in
- * that column, centred where each circle is, with its words beside it once
- * the rail is brought out. The dot breathes in the pill's place. The chip's
- * fill would show as a slab cut off by the column's edge, so it is not drawn.
- */
-.workspace[data-tabs-hide] > .tab-rail .update-pill {
-  animation: none;
-  background: transparent;
-  border-color: transparent;
-  gap: var(--badge-gap);
-  justify-content: flex-start;
-  padding-inline: calc(var(--column-inset) - var(--rule));
-  text-align: start;
-  white-space: nowrap;
-}
-
-.workspace[data-tabs-hide] > .tab-rail[data-side='right'] .update-pill {
-  flex-direction: row-reverse;
-}
-
-.workspace[data-tabs-hide] > .tab-rail .update-pill-mark {
-  display: grid;
-  flex: 0 0 var(--badge-d);
-  place-items: center;
-}
-
-.workspace[data-tabs-hide] > .tab-rail .update-pill .dot {
-  background: currentcolor;
-  box-shadow: 0 0 0 var(--pulse-rest) color-mix(in srgb, currentcolor var(--tone), transparent);
-}
-
-.workspace[data-tabs-hide] > .tab-rail .update-pill[data-pulse] .dot {
+.app-mark > .update-pill[data-pulse] {
   animation: ring-pulse var(--dur-pulse) var(--ease-inout) infinite;
 }
 
@@ -14325,6 +14293,8 @@ button.app-mark:hover:not(:disabled) {
 }
 
 button.app-mark {
+  /* The update pill is placed against the mark's own box. */
+  position: relative;
   padding: 0;
   border: 0;
   border-radius: 0;

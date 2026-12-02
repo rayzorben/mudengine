@@ -17,6 +17,40 @@ export function pillFace(state: UpdateState | null): PillFace | null {
   return state.chosen ? 'chosen' : 'available';
 }
 
+/** What a face says: one word over the mark, and its name and tooltip in full. */
+export interface PillWords {
+  word: string;
+  label: string;
+  tooltip: string;
+}
+
+export function pillWords(face: PillFace): PillWords {
+  switch (face) {
+    case 'available':
+      return {
+        word: t('update.word.available'),
+        label: t('update.available'),
+        tooltip: t('update.availableTooltip')
+      };
+    case 'installer':
+      return {
+        word: t('update.word.installer'),
+        label: t('update.installer'),
+        tooltip: t('update.installerTooltip')
+      };
+    case 'chosen':
+      return {
+        word: t('update.word.chosen'),
+        label: t('update.atNextStart'),
+        tooltip: t('update.atNextStartTooltip')
+      };
+    default: {
+      const never: never = face;
+      return never;
+    }
+  }
+}
+
 /** How much of a commit's hash a person is shown. */
 const SHORT_COMMIT = 8;
 

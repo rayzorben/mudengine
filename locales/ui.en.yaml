@@ -9630,6 +9630,11 @@ update:
     it.'
   atNextStart: Update at next restart
   atNextStartTooltip: The downloaded update runs the next time mudengine starts.
+  # The one word the pill has room for over the mark; the label above is its name.
+  word:
+    available: Update
+    installer: Installer
+    chosen: Restart
   # The client's mark at the head of the tabs, which opens the update panel.
   markAria: '{name}: version and updates'
   markHint: Click for the version and updates.

@@ -9,7 +9,6 @@ import HpTrack from './HpTrack';
 import Icon from './Icon';
 import NewCharacterButton from './NewCharacterButton';
 import RemoteTabs, { type RemoteTabsApi } from './RemoteTabs';
-import UpdatePill from './UpdatePill';
 import { useRemoteCharacters } from '../hooks/useRemoteCharacters';
 import type { SharesApi } from '../lib/shares';
 import { reordered } from '../lib/reorder';
@@ -71,7 +70,7 @@ export interface TabRailProps {
   side: RailSide;
   /** Where the circles' portraits come from, and the characters shared with these (`RemoteTabs`). */
   api: PortraitApi & SharesApi & RemoteTabsApi;
-  /** Lead the head with the client's mark (`ui.showLogo`), above the circles. */
+  /** Lead the head with the client's mark (`ui.showLogo`), above the circles; an offered build draws it regardless. */
   showLogo: boolean;
   thresholds: VitalsUiConfig;
   /**
@@ -558,7 +557,7 @@ function TabRail({
         takes whatever width the gear leaves it.
       */}
       <div className="rail-head">
-        {showLogo && <AppMark />}
+        <AppMark shown={showLogo} />
         <button
           aria-label={t('tabs.head.settingsAria')}
           className="new-character rail-settings"
@@ -577,7 +576,6 @@ function TabRail({
           returnFocus={returnFocus}
           stacked={stacked}
         />
-        <UpdatePill />
       </div>
 
       {/*

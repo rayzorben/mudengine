@@ -5,8 +5,8 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import AppMark from '../AppMark';
 import UpdateCenter from '../UpdateCenter';
 import UpdateCheck from '../UpdateCheck';
-import UpdatePill from '../UpdatePill';
 import { mount } from '../../hooks/__tests__/mount';
+import { t } from '../../lib/i18n';
 import { DEFAULT_CONFIG } from '@shared/config';
 import { INSTALLERS_PAGE, type UpdateOffer, type UpdateState } from '@shared/update';
 
@@ -71,13 +71,12 @@ afterEach(() => {
 });
 
 /** The window's update pieces under one centre, settled on main's first answer. */
-async function shown(): Promise<void> {
+async function shown(logo = true): Promise<void> {
   probe.render(
     createElement(
       UpdateCenter,
       null,
-      createElement(AppMark),
-      createElement(UpdatePill),
+      createElement(AppMark, { shown: logo }),
       createElement(UpdateCheck)
     )
   );
@@ -94,6 +93,8 @@ const drawn = (attribute: string, value?: string): ReactTestInstance[] =>
         (value === undefined || node.props[attribute] === value)
     );
 const pill = (): ReactTestInstance => drawn('data-update-pill')[0]!;
+/** The client's mark as a button, which is what a press on the pill lands on. */
+const mark = (): ReactTestInstance => drawn('data-update-mark')[0]!;
 const action = (name: string): ReactTestInstance[] => drawn('data-update-action', name);
 const press = (node: ReactTestInstance): Promise<void> => act(async () => node.props.onClick());
 
@@ -114,9 +115,8 @@ describe('the client updating itself, in the window', () => {
   it('opens the panel from the mark without asking the channel, on nothing newer too', async () => {
     const { bridge } = host(stateOf({ offered: null }));
     await shown();
-    const mark = drawn('data-update-mark')[0]!;
-    expect(mark.type).toBe('button');
-    await press(mark);
+    expect(mark().type).toBe('button');
+    await press(mark());
     expect(drawn('data-update-panel', 'none')).toHaveLength(1);
     expect(bridge.checkForUpdate).not.toHaveBeenCalled();
   });
@@ -129,7 +129,30 @@ describe('the client updating itself, in the window', () => {
     expect(drawn('data-update-pill')).toEqual([]);
     push(stateOf());
     expect(pill().props['data-update-pill']).toBe('available');
-    expect(pill().type).toBe('button');
+    // It lies over the mark, inside the one button, and the button is named for it.
+    expect(mark().findAllByProps({ 'data-update-pill': 'available' })).toHaveLength(1);
+    expect(drawn('data-update-mark')).toHaveLength(1);
+    expect(mark().props['aria-label']).toBe(t('update.available'));
+  });
+
+  it('draws the mark with the logo turned off only while a build is offered', async () => {
+    const { push } = host(stateOf({ offered: null }));
+    await shown(false);
+    // The settings button is drawn, so the first answer is in and the mark is left out by choice.
+    expect(drawn('data-update-check')).toHaveLength(1);
+    expect(drawn('data-update-mark')).toEqual([]);
+    push(stateOf());
+    expect(mark().findAllByProps({ 'data-update-pill': 'available' })).toHaveLength(1);
+  });
+
+  it('draws no mark with the logo turned off on a host that does not update itself', async () => {
+    const { bridge } = host(null);
+    await shown(false);
+    expect(bridge.getUpdate).toHaveResolvedWith(null);
+    expect(drawn('role', 'img')).toEqual([]);
+    // Turned back on, the same host draws it, so the switch is what left it out.
+    await shown(true);
+    expect(drawn('role', 'img')).toHaveLength(1);
   });
 
   it('keeps a push that landed before the first answer', async () => {
@@ -147,7 +170,7 @@ describe('the client updating itself, in the window', () => {
     await shown();
     expect(pill().props['data-pulse']).toBe('true');
     expect(drawn('data-update-panel')).toEqual([]);
-    await press(pill());
+    await press(mark());
     expect(drawn('data-update-panel', 'available')).toHaveLength(1);
     expect(pill().props['data-pulse']).toBeUndefined();
     const notes = drawn('data-update-note');
@@ -163,7 +186,7 @@ describe('the client updating itself, in the window', () => {
   it('chooses the build for the next start, and offers to keep the running one after', async () => {
     const { bridge } = host(stateOf());
     await shown();
-    await press(pill());
+    await press(mark());
     await press(action('use')[0]!);
     expect(bridge.chooseUpdate).toHaveBeenCalledWith(true);
     // The panel has redrawn on the answer: the chosen sentence is up and the filled button is gone.
@@ -179,7 +202,7 @@ describe('the client updating itself, in the window', () => {
   it('restarts onto the chosen build on the second press, after saying what it costs', async () => {
     const { bridge } = host(stateOf({ chosen: true }));
     await shown();
-    await press(pill());
+    await press(mark());
     expect(drawn('data-update-restart-warning')).toEqual([]);
     await press(action('restart')[0]!);
     // The first press only says that every character hangs up.
@@ -192,7 +215,7 @@ describe('the client updating itself, in the window', () => {
   it('offers no restart until a build is chosen', async () => {
     host(stateOf());
     await shown();
-    await press(pill());
+    await press(mark());
     // The panel is up with its other buttons, so the missing one is its choice.
     expect(action('use')).toHaveLength(1);
     expect(action('restart')).toEqual([]);
@@ -201,7 +224,7 @@ describe('the client updating itself, in the window', () => {
   it('asks the channel again from inside the panel, which stays up', async () => {
     const { bridge } = host(stateOf());
     await shown();
-    await press(pill());
+    await press(mark());
     await press(action('check')[0]!);
     expect(bridge.checkForUpdate).toHaveBeenCalledTimes(1);
     expect(drawn('data-update-panel', 'available')).toHaveLength(1);
@@ -211,7 +234,7 @@ describe('the client updating itself, in the window', () => {
     host(stateOf({ offered: { ...OFFER, needsInstaller: true } }));
     await shown();
     expect(pill().props['data-update-pill']).toBe('installer');
-    await press(pill());
+    await press(mark());
     const link = drawn('data-update-installer')[0]!;
     expect(link.props).toMatchObject({
       href: INSTALLERS_PAGE,
@@ -226,7 +249,7 @@ describe('the client updating itself, in the window', () => {
   it('saves Always Update through the global draft', async () => {
     const { bridge } = host(stateOf());
     await shown();
-    await press(pill());
+    await press(mark());
     const check = drawn('type', 'checkbox')[0]!;
     await act(async () => check.props.onChange({ target: { checked: true } }));
     expect(bridge.saveGlobal).toHaveBeenCalledWith({
