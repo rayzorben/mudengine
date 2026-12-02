@@ -82,6 +82,8 @@ export interface UpdateManifest {
   builtAt: string;
   /** The least `SHELL` it runs on. */
   shell: number;
+  /** The hosts it can be started on by their start file. */
+  hosts: UpdateHost[];
   /** The release its file is on. */
   tag: string;
   /** The gzipped tar's size in bytes and SHA-256 in hex. */
@@ -102,6 +104,30 @@ const COMMIT = /^[0-9a-f]{40}$/;
 const SHA256 = /^[0-9a-f]{64}$/;
 const TAG = /^(?:commit|v\d+\.\d+\.\d+)$/;
 const VERSION = /^\d+\.\d+\.\d+$/;
+
+/**
+ * The hosts that update themselves: the desktop program, and the web host
+ * under its image's start file. A build names the ones it can be started on,
+ * because a build from before the web host learned to serve the installed
+ * program's pictures would come up there with none, and with no way back.
+ */
+export const UPDATE_HOSTS = ['electron', 'web'] as const;
+export type UpdateHost = (typeof UPDATE_HOSTS)[number];
+
+/**
+ * What a manifest with no `hosts` runs on. v0.14.0's manifest and the commit
+ * channel's builds of 2026-12-01 were published before the field and before
+ * the web host could run a downloaded build. Remove this once the latest
+ * release is one whose manifest names its hosts, and require the field.
+ */
+const HOSTS_BEFORE_THE_FIELD: UpdateHost[] = ['electron'];
+
+function asHosts(raw: unknown): UpdateHost[] | null {
+  if (!Array.isArray(raw)) return null;
+  const hosts = UPDATE_HOSTS.filter((host) => raw.includes(host));
+  // A host this client has no name for is another client's to read.
+  return hosts.length > 0 ? hosts : null;
+}
 
 /** A whole commit hash, which is also what a build's directory is named. */
 export function isCommit(candidate: unknown): candidate is string {
@@ -141,6 +167,8 @@ export function asUpdateManifest(raw: unknown): UpdateManifest | null {
   if (!Array.isArray(notes)) return null;
   const read = notes.map(asNote);
   if (read.some((note) => note === null)) return null;
+  const hosts = raw['hosts'] === undefined ? HOSTS_BEFORE_THE_FIELD : asHosts(raw['hosts']);
+  if (hosts === null) return null;
   return {
     format: 1,
     channel: named,
@@ -148,6 +176,7 @@ export function asUpdateManifest(raw: unknown): UpdateManifest | null {
     version,
     builtAt,
     shell,
+    hosts,
     tag,
     size,
     sha256,

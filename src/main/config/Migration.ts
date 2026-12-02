@@ -9451,6 +9451,8 @@ function theTuningBlockGainedKeys(
     addKey('world', 'mapNearRooms', DEFAULT_INTERNAL.tuning.world.mapNearRooms);
     // How often par is sent while a lap or route is stopped for a member's bar (2026-12-01).
     addKey('remotes', 'parWhileWaitingMs', DEFAULT_INTERNAL.tuning.remotes.parWhileWaitingMs);
+    // Check Now asks the update channel at most once a minute (the user, 2026-12-01).
+    addKey('update', 'checkNowEveryMs', DEFAULT_INTERNAL.tuning.update.checkNowEveryMs);
 
     /** A key this build no longer reads, taken out rather than left to mean nothing. */
     const dropKey = (group: string, key: string): void => {

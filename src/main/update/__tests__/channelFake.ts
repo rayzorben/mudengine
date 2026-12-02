@@ -34,6 +34,7 @@ export interface Published {
   /** The archive lacks the file that makes its `.js` files modules. */
   noPackage?: boolean;
   builtAt?: string;
+  hosts?: UpdateManifest['hosts'];
   notes?: UpdateManifest['notes'];
 }
 
@@ -80,6 +81,7 @@ export class ChannelFake {
       version: '0.12.0',
       builtAt: published.builtAt ?? '2026-12-01T22:00:00.000Z',
       shell: published.shell ?? 1,
+      hosts: published.hosts ?? ['electron', 'web'],
       tag: published.channel === 'commit' ? 'commit' : 'v0.12.0',
       size: build.length,
       sha256: sha256(build),

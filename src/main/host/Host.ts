@@ -161,6 +161,12 @@ export interface SelfUpdate {
   installedRenderer: string;
   /** The commit of the downloaded build that is running, or null for the installed one. */
   downloaded: string | null;
+  /**
+   * Arranges for the program to be started again once this process has left,
+   * and answers the code to leave with. The client tears down and exits; the
+   * host only says how a restart is asked for here.
+   */
+  relaunch(): number;
 }
 
 export interface Host {

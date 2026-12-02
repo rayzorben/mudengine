@@ -1025,6 +1025,8 @@ export const Invoke = {
   checkForUpdate: 'update:check',
   /** Use the offered build at the next start, or go back to starting the one running. */
   chooseUpdate: 'update:choose',
+  /** Start the client again now, on the build chosen for the next start. Every character hangs up. */
+  restartForUpdate: 'update:restart',
   /** Reveal the options file in the OS file manager. */
   revealConfig: 'config:reveal',
   /** Reveal the profiles directory, creating it if it does not exist yet. */
@@ -1732,6 +1734,8 @@ export interface IpcApi {
   getUpdate(): Promise<UpdateState | null>;
   checkForUpdate(): Promise<UpdateState | null>;
   chooseUpdate(use: boolean): Promise<UpdateState | null>;
+  /** False where it was refused: nothing is chosen, or the host does not update itself. */
+  restartForUpdate(): Promise<boolean>;
   /** Each resolves to what happened: opened on the desktop, or a path to list. */
   revealConfig(): Promise<Revealed>;
   revealProfiles(): Promise<Revealed>;

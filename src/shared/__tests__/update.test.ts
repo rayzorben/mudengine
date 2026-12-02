@@ -30,6 +30,7 @@ const manifest: UpdateManifest = {
   version: '0.12.0',
   builtAt: '2026-12-01T22:00:00.000Z',
   shell: 1,
+  hosts: ['electron', 'web'],
   tag: 'commit',
   size: 7_000_000,
   sha256: 'f'.repeat(64),
@@ -49,6 +50,8 @@ describe('update.json', () => {
       { version: '0.12' },
       { builtAt: 'yesterday' },
       { shell: 0 },
+      { hosts: 'web' },
+      { hosts: [] },
       { tag: '../../other/repo' },
       { size: -1 },
       { sha256: 'abc' },
@@ -60,6 +63,12 @@ describe('update.json', () => {
       expect(asUpdateManifest({ ...manifest, ...change }), JSON.stringify(change)).toBeNull();
     }
     expect(asUpdateManifest(null)).toBeNull();
+  });
+
+  it('reads a manifest from before builds named their hosts as the desktop only', () => {
+    // v0.14.0's own manifest has no `hosts`, and its build cannot run under the web host.
+    const { hosts: _named, ...before } = manifest;
+    expect(asUpdateManifest(before)?.hosts).toEqual(['electron']);
   });
 
   it('is asked for at one fixed address per channel, and its build by tag and commit', () => {

@@ -121,7 +121,13 @@ RUN mkdir -p /config \
 # `MUDENGINE_BIND=0.0.0.0` because the published port is the only way in and
 # the container is the boundary; outside a container the client binds to
 # loopback unless told otherwise.
+#
+# `MUDENGINE_SELF_UPDATE=1`: the client follows its update channel, downloads
+# a newer build into `/config/updates` and runs it once it is chosen and the
+# client restarted (Update available, then Restart Now). Set it to 0 to stay
+# on the build this image was made with.
 ENV MUDENGINE_WEB=1 \
+    MUDENGINE_SELF_UPDATE=1 \
     MUDENGINE_HOME=/config \
     MUDENGINE_PORT=8080 \
     MUDENGINE_BIND=0.0.0.0 \
@@ -139,7 +145,11 @@ WORKDIR /opt/mudengine
 HEALTHCHECK --interval=30s --timeout=5s --start-period=20s --retries=3 \
   CMD node -e "fetch('http://127.0.0.1:8080/health').then((r) => process.exit(r.ok ? 0 : 1), () => process.exit(1))"
 
-# Node is PID 1 and handles SIGTERM itself: `docker stop` runs the same
-# teardown Ctrl-C does — every character disconnected cleanly, every deferred
-# write flushed — and then exits. There are no children to reap.
-CMD ["node", "out/main/index.js"]
+# PID 1 is the start file (`src/main/boot.ts`), and the client is its one
+# child: it picks the build to run, starts it, and starts the next when the
+# client asks to be restarted, so Restart Now needs no restart policy. A client
+# that crashes still ends the container with its exit code, and coming back
+# from that is the restart policy's. It passes SIGTERM on, so `docker stop`
+# still runs the teardown Ctrl-C does: every character disconnected cleanly,
+# every deferred write flushed.
+CMD ["node", "out/main/boot.js"]

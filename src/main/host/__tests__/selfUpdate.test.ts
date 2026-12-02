@@ -10,14 +10,16 @@ const app = path.join('/opt', 'mudengine', 'resources', 'app.asar');
 const installedRenderer = path.join(app, 'out', 'renderer');
 const buildRenderer = path.join('/home', 'me', 'updates', 'builds', A, 'out', 'renderer');
 
-describe('whether the desktop host updates itself', () => {
-  const from = { packaged: true, env: { [SHELL_ENV]: '1' }, appPath: app };
+describe('whether a host updates itself', () => {
+  const relaunch = (): number => 0;
+  const from = { packaged: true, env: { [SHELL_ENV]: '1' }, appPath: app, relaunch };
 
   it('does when installed and started through the start file', () => {
     expect(selfUpdateOf({ ...from, rendererDir: installedRenderer })).toEqual({
       shell: 1,
       installedRenderer,
-      downloaded: null
+      downloaded: null,
+      relaunch
     });
   });
 

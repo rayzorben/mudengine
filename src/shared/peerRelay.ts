@@ -117,6 +117,7 @@ export const RELAY_INVOKE: { readonly [K in keyof typeof Invoke]: RelayRule } = 
   getUpdate: local,
   checkForUpdate: local,
   chooseUpdate: local,
+  restartForUpdate: local,
   revealConfig: local,
   revealProfiles: local,
   revealServers: local,

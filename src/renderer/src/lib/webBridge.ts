@@ -264,6 +264,7 @@ export function createWebBridge(onRenewed: () => void, signal: AbortSignal): Ipc
     getUpdate: () => invoke(Invoke.getUpdate),
     checkForUpdate: () => invoke(Invoke.checkForUpdate),
     chooseUpdate: (use) => invoke(Invoke.chooseUpdate, use),
+    restartForUpdate: () => invoke(Invoke.restartForUpdate),
     revealConfig: () => invoke(Invoke.revealConfig),
     revealProfiles: () => invoke(Invoke.revealProfiles),
     revealServers: () => invoke(Invoke.revealServers),

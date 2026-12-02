@@ -43,6 +43,7 @@ function host(first: UpdateState | null) {
     getUpdate: vi.fn(async () => first),
     checkForUpdate: vi.fn(async (): Promise<UpdateState | null> => first),
     chooseUpdate: vi.fn(async (use: boolean) => stateOf({ chosen: use })),
+    restartForUpdate: vi.fn(async () => true),
     onUpdate: vi.fn((handler: (state: UpdateState) => void) => {
       push = handler;
       return () => undefined;
@@ -153,6 +154,37 @@ describe('the client updating itself, in the window', () => {
     await press(action('keep')[0]!);
     expect(bridge.chooseUpdate).toHaveBeenLastCalledWith(false);
     expect(drawn('data-update-panel')).toEqual([]);
+  });
+
+  it('restarts onto the chosen build on the second press, after saying what it costs', async () => {
+    const { bridge } = host(stateOf({ chosen: true }));
+    await shown();
+    await press(pill());
+    expect(drawn('data-update-restart-warning')).toEqual([]);
+    await press(action('restart')[0]!);
+    // The first press only says that every character hangs up.
+    expect(drawn('data-update-restart-warning')).toHaveLength(1);
+    expect(bridge.restartForUpdate).not.toHaveBeenCalled();
+    await press(action('restart')[0]!);
+    expect(bridge.restartForUpdate).toHaveBeenCalledTimes(1);
+  });
+
+  it('offers no restart until a build is chosen', async () => {
+    host(stateOf());
+    await shown();
+    await press(pill());
+    // The panel is up with its other buttons, so the missing one is its choice.
+    expect(action('use')).toHaveLength(1);
+    expect(action('restart')).toEqual([]);
+  });
+
+  it('asks the channel again from inside the panel, which stays up', async () => {
+    const { bridge } = host(stateOf());
+    await shown();
+    await press(pill());
+    await press(action('check')[0]!);
+    expect(bridge.checkForUpdate).toHaveBeenCalledTimes(1);
+    expect(drawn('data-update-panel', 'available')).toHaveLength(1);
   });
 
   it('links to the installers and offers no build when one needs a new installer', async () => {

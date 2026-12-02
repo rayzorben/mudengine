@@ -18,6 +18,7 @@ import {
   PICTURES_FILE,
   sameCommit,
   type UpdateChannel,
+  type UpdateHost,
   type UpdateManifest,
   type UpdateOffer,
   type UpdateState
@@ -40,6 +41,7 @@ import { readSignedManifest } from './verify';
 /** `tuning.update`'s share of this. */
 export interface UpdateLimits extends InstallLimits {
   pollMs: number;
+  checkNowEveryMs: number;
   mostManifestBytes: number;
 }
 
@@ -49,6 +51,8 @@ export interface RunningBuild {
   commit: string | null;
   /** The installed program's `SHELL`. */
   shell: number;
+  /** Which host is running it. */
+  host: UpdateHost;
   /** The whole hash, when it was started from `builds/`; null for the installed program's own. */
   downloaded: string | null;
 }
@@ -63,6 +67,8 @@ export interface UpdaterDeps extends Pick<InstallDeps, 'installedPictures' | 'fe
   publish(state: UpdateState): void;
   /** Into the update log and every open character's activity record. */
   record(text: string): void;
+  /** Ends this process so that the program starts again: every character is hung up. */
+  restart(): void;
   now?: () => number;
 }
 
@@ -79,6 +85,8 @@ export class Updater {
   private offered: UpdateOffer | null = null;
   private kept: Kept | null = null;
   private checkedAt: number | null = null;
+  /** The last ask of the channel, answered or not. */
+  private asked: { channel: UpdateChannel; at: number } | null = null;
   private problem: string | null = null;
   private inFlight: Promise<UpdateState> | null = null;
   private timer: NodeJS.Timeout | null = null;
@@ -134,9 +142,23 @@ export class Updater {
    * A check the player asked for. It also gives a build set aside for not
    * starting another try: a quit before the first window reads the same as a
    * build that cannot start, and this is the way back from that.
+   *
+   * The channel is asked at most once every `checkNowEveryMs`, whoever asked
+   * last: a press sooner is answered with what is known, and said. A channel
+   * changed in between is asked at once, since nothing is known of it, and so
+   * is one with a build set aside, which only this press brings back.
    */
   checkNow(): Promise<UpdateState> {
+    const { channel } = this.deps.settings();
     const failed = readCommit(this.deps.layout.failed);
+    const since = this.asked?.channel === channel ? this.now() - this.asked.at : null;
+    const every = this.deps.limits().checkNowEveryMs;
+    if (this.inFlight === null && failed === null && since !== null && since < every) {
+      this.deps.record(
+        `refused: the ${channel} channel was asked ${Math.round(since / 1000)}s ago, and is asked by hand once every ${Math.round(every / 1000)}s`
+      );
+      return Promise.resolve(this.state());
+    }
     if (failed !== null && this.inFlight === null) {
       this.deps.record(`check asked for by hand: build ${failed} may be offered again`);
       forget(this.deps.layout.failed);
@@ -166,6 +188,22 @@ export class Updater {
     const state = this.state();
     this.deps.publish(state);
     return state;
+  }
+
+  /**
+   * Starts the client again now, on the build chosen for the next start.
+   * Refused unless one is chosen: a restart hangs up every character, and
+   * with nothing chosen it would come back as the same build.
+   */
+  restartNow(): boolean {
+    const state = this.state();
+    if (!state.chosen || state.offered === null) {
+      this.deps.record('refused: a restart was asked for with no update chosen');
+      return false;
+    }
+    this.deps.record(`restarting now to run build ${state.offered.commit}`);
+    this.deps.restart();
+    return true;
   }
 
   /**
@@ -205,6 +243,7 @@ export class Updater {
   private async ask(): Promise<void> {
     const { channel } = this.deps.settings();
     const limits = this.deps.limits();
+    this.asked = { channel, at: this.now() };
     if (this.kept !== null && this.kept.channel !== channel) {
       // The other channel's answer says nothing about this one.
       this.deps.record(
@@ -284,8 +323,15 @@ export class Updater {
   private async offerOf(
     manifest: UpdateManifest
   ): Promise<{ offered: UpdateOffer | null; note: string | null } | { problem: string }> {
-    const { layout } = this.deps;
+    const { layout, running } = this.deps;
     if (this.isRunning(manifest)) return { offered: null, note: null };
+    if (!manifest.hosts.includes(running.host)) {
+      // Said once a manifest: the etag is kept, so the same one is not read again.
+      this.deps.record(
+        `build ${manifest.commit} is not offered: it runs on ${manifest.hosts.join(', ')}, not ${running.host}`
+      );
+      return { offered: null, note: t('app.update.notForThisHost') };
+    }
     const failed = readCommit(layout.failed);
     // Not offered again, or `updates.always` would start it at every launch.
     if (failed === manifest.commit) return { offered: null, note: this.failedNote() };
@@ -362,6 +408,7 @@ export class Updater {
     const manifest = readSignedManifest(raw['text'], this.deps.publicKey);
     if (manifest === null || manifest.channel !== this.deps.settings().channel) return;
     if (this.isRunning(manifest) || readCommit(layout.failed) === manifest.commit) return;
+    if (!manifest.hosts.includes(this.deps.running.host)) return;
     const offered = this.offerFrom(manifest);
     if (!offered.needsInstaller && !isInstalled(layout, manifest.commit)) return;
     const etag = typeof raw['etag'] === 'string' ? raw['etag'] : null;

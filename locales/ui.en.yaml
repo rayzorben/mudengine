@@ -194,6 +194,7 @@ app:
     checkFailed: 'The update channel did not answer: {reason}.'
     didNotStart: Update {commit} did not finish starting, so the installed version is running.
     downloadFailed: 'The update was not downloaded: {reason}.'
+    notForThisHost: The channel's newest build does not run in the browser client yet, so it was not downloaded.
     notSigned: The update channel's answer is not signed by the project's key, so it was not used.
     olderThanSeen: The update channel answered with an older build than it had before, so it was not used.
   windowTitle: mudengine
@@ -9639,6 +9640,9 @@ update:
   close: Close
   check: Check for Updates
   checking: Checking
+  restartNow: Restart Now
+  restartConfirm: Hang Up and Restart
+  restartWarning: Restarting now hangs up every character that is connected. Press again to restart.
 
 # A character is down to its last few lives with automation on, and the client
 # asks before logging it in.

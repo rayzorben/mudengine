@@ -44,6 +44,7 @@ import {
   PICTURE_FOLDERS,
   SHELL,
   UPDATE_CHANNELS,
+  UPDATE_HOSTS,
   UPDATE_PUBLIC_KEY
 } from '../src/shared/update.ts';
 import { releaseNotesFile } from './lib/release-notes.mjs';
@@ -193,6 +194,7 @@ const manifest = asUpdateManifest({
   version: pkg.version,
   builtAt: new Date().toISOString(),
   shell: SHELL,
+  hosts: [...UPDATE_HOSTS],
   tag: channel === 'commit' ? COMMIT_CHANNEL_TAG : `v${pkg.version}`,
   size: build.length,
   sha256: createHash('sha256').update(build).digest('hex'),

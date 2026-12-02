@@ -19,13 +19,15 @@ import { updateLayout, updateLogLine } from './updateLayout';
 
 export interface UpdatesDeps {
   transport: Pick<Transport, 'handle'>;
-  host: Pick<Host, 'selfUpdate'>;
+  host: Pick<Host, 'selfUpdate' | 'kind'>;
   homeRoot: string;
   /** `updates:` in the options file, read through. */
   settings(): UpdatesConfig;
   push(state: UpdateState): void;
   /** Into every open character's activity record. */
   record(text: string): void;
+  /** Tear the client down and leave with this code: every character is hung up cleanly first. */
+  leave(code: number): void;
 }
 
 export interface Updates {
@@ -58,12 +60,15 @@ export function startUpdates(deps: UpdatesDeps): Updates {
           running: {
             commit: BUILD.commit,
             shell: selfUpdate.shell,
+            // Every kind of host is one a build can name, or this does not compile.
+            host: deps.host.kind,
             downloaded: selfUpdate.downloaded
           },
           settings: deps.settings,
           limits: () => {
             const {
               pollMs,
+              checkNowEveryMs,
               requestMs,
               downloadMs,
               mostManifestBytes,
@@ -73,6 +78,7 @@ export function startUpdates(deps: UpdatesDeps): Updates {
             } = tuning().update;
             return {
               pollMs,
+              checkNowEveryMs,
               requestMs,
               downloadMs,
               mostManifestBytes,
@@ -84,6 +90,7 @@ export function startUpdates(deps: UpdatesDeps): Updates {
           publicKey: UPDATE_PUBLIC_KEY,
           installedPictures: () => Promise.resolve(picturesOf(selfUpdate.installedRenderer)),
           publish: deps.push,
+          restart: () => deps.leave(selfUpdate.relaunch()),
           record: (text) => {
             console.log(`update: ${text}`);
             deps.record(text);
@@ -98,6 +105,11 @@ export function startUpdates(deps: UpdatesDeps): Updates {
   handle(Invoke.getUpdate, () => updater?.state() ?? null);
   handle(Invoke.checkForUpdate, () => updater?.checkNow() ?? null);
   handle(Invoke.chooseUpdate, (_caller, use: unknown) => updater?.choose(use === true) ?? null);
+  handle(Invoke.restartForUpdate, () => {
+    if (updater !== null) return updater.restartNow();
+    deps.record('refused: a restart was asked for, and this client does not update itself');
+    return false;
+  });
 
   updater?.start();
   return {

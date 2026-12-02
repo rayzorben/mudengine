@@ -2781,7 +2781,12 @@ const TUNING_DEFAULTS = {
     /** Pictures fetched side by side, so a release with many is not asked for all at once. */
     picturesAtOnce: 4,
     /** Past this, `updates/update.log` starts afresh. */
-    logBytes: 1_000_000
+    logBytes: 1_000_000,
+    /**
+     * The least time between two asks of the channel made by Check Now (the
+     * user, 2026-12-01). A press sooner is answered with what is already known.
+     */
+    checkNowEveryMs: 60_000
   },
   /**
    * Serving the window over HTTP (`MUDENGINE_WEB=1`; see `main/host/web/`).

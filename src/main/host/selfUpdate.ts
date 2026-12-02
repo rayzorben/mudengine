@@ -17,14 +17,16 @@ import {
   PICTURES_FILE,
   type Pictures
 } from '../../shared/update';
-import { SHELL_ENV } from '../update/updateLayout';
+import { SHELL_ENV, updateLayout } from '../update/updateLayout';
 import type { SelfUpdate } from './Host';
 
 export function selfUpdateOf(from: {
   packaged: boolean;
   env: NodeJS.ProcessEnv;
+  /** The installed program's own directory, holding its `out/`. */
   appPath: string;
   rendererDir: string;
+  relaunch: SelfUpdate['relaunch'];
 }): SelfUpdate | null {
   const shell = Number.parseInt(from.env[SHELL_ENV] ?? '', 10);
   // A checkout, or an entry started without the start file: nothing chooses its build.
@@ -33,7 +35,12 @@ export function selfUpdateOf(from: {
   // A build's renderer is `<home>/updates/builds/<commit>/out/renderer`.
   const build = path.basename(path.dirname(path.dirname(from.rendererDir)));
   const own = path.resolve(from.rendererDir) === path.resolve(installedRenderer);
-  return { shell, installedRenderer, downloaded: !own && isCommit(build) ? build : null };
+  return {
+    shell,
+    installedRenderer,
+    downloaded: !own && isCommit(build) ? build : null,
+    relaunch: from.relaunch
+  };
 }
 
 /** The list of pictures beside a renderer's `index.html`, or null where there is none. */
@@ -54,6 +61,21 @@ export interface PictureSources {
   fetchedDir: string;
   wanted: Pictures | null;
   installed: Pictures | null;
+}
+
+/** Where a downloaded build's pictures are, for a host whose window asks under `rendererDir`. */
+export function pictureSourcesOf(
+  selfUpdate: Pick<SelfUpdate, 'installedRenderer'>,
+  rendererDir: string,
+  homeRoot: string
+): PictureSources {
+  return {
+    rendererDir,
+    installedRenderer: selfUpdate.installedRenderer,
+    fetchedDir: updateLayout(homeRoot).pictures,
+    wanted: picturesOf(rendererDir),
+    installed: picturesOf(selfUpdate.installedRenderer)
+  };
 }
 
 /**

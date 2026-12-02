@@ -23,15 +23,21 @@ describe('the updater', () => {
   let installed: Pictures | null;
   let published: UpdateState[];
   let recorded: string[];
+  let restarts: number;
+  let clock: number;
   const made: Updater[] = [];
 
-  function updater(running: Partial<RunningBuild> = {}): Updater {
+  function updater(
+    running: Partial<RunningBuild> = {},
+    fetching: typeof fetch = channel.fetch
+  ): Updater {
     const one = new Updater({
       layout,
-      running: { commit: RUNNING, shell: 1, downloaded: null, ...running },
+      running: { commit: RUNNING, shell: 1, host: 'electron', downloaded: null, ...running },
       settings: () => settings,
       limits: () => ({
         pollMs: 3_600_000,
+        checkNowEveryMs: 60_000,
         requestMs: 5_000,
         downloadMs: 5_000,
         mostManifestBytes: 1_000_000,
@@ -43,8 +49,11 @@ describe('the updater', () => {
       installedPictures: () => Promise.resolve(installed),
       publish: (state) => published.push(state),
       record: (text) => recorded.push(text),
-      fetch: channel.fetch,
-      now: () => 1_000
+      restart: () => {
+        restarts += 1;
+      },
+      fetch: fetching,
+      now: () => clock
     });
     made.push(one);
     return one;
@@ -61,6 +70,8 @@ describe('the updater', () => {
     installed = {};
     published = [];
     recorded = [];
+    restarts = 0;
+    clock = 1_000;
   });
   afterEach(() => {
     for (const one of made.splice(0)) one.dispose();
@@ -144,10 +155,59 @@ describe('the updater', () => {
     const one = updater();
     // The hourly ask leaves it set aside.
     expect((await one.check()).offered).toBeNull();
+    // Pressed inside the minute of that ask, and still asked: only this press brings it back.
     const state = await one.checkNow();
     expect(state.offered?.commit).toBe(A);
     expect(state.problem).toBeNull();
     expect(readCommit(layout.failed)).toBeNull();
+  });
+
+  it('asks the channel for Check Now at most once a minute, whoever asked last', async () => {
+    const one = updater();
+    await one.check();
+    channel.publish({ channel: 'commit', commit: A });
+    clock += 59_999;
+    // A press inside the minute is answered with what is known, and nothing is asked.
+    expect((await one.checkNow()).offered).toBeNull();
+    expect(channel.count(manifestUrl('commit'))).toBe(1);
+    expect(recorded.at(-1)).toBe(
+      'refused: the commit channel was asked 60s ago, and is asked by hand once every 60s'
+    );
+
+    clock += 1;
+    expect((await one.checkNow()).offered?.commit).toBe(A);
+    expect(channel.count(manifestUrl('commit'))).toBe(2);
+    // And the press after that one waits its own minute.
+    await one.checkNow();
+    expect(channel.count(manifestUrl('commit'))).toBe(2);
+  });
+
+  it('asks a channel just changed to at once', async () => {
+    const one = updater();
+    await one.check();
+    settings = { channel: 'release', always: false };
+    await one.checkNow();
+    expect(channel.asked).toEqual([manifestUrl('commit'), manifestUrl('release')]);
+  });
+
+  it('restarts only onto a build that is chosen, and says so first', async () => {
+    channel.publish({ channel: 'commit', commit: A });
+    const one = updater();
+    await one.check();
+    expect(one.restartNow()).toBe(false);
+    expect(restarts).toBe(0);
+    expect(recorded.at(-1)).toContain('refused');
+
+    one.choose(true);
+    const before = recorded.length;
+    recorded.push = ((push) => (text: string) => {
+      // Said while the client is still up.
+      expect(restarts).toBe(0);
+      return push(text);
+    })(recorded.push.bind(recorded));
+    expect(one.restartNow()).toBe(true);
+    expect(restarts).toBe(1);
+    expect(recorded.slice(before)).toEqual([`restarting now to run build ${A}`]);
   });
 
   it('runs the offered build at the next start once it is chosen, and not once it is put back', async () => {
@@ -364,31 +424,24 @@ describe('the updater', () => {
     channel.publish({ channel: 'commit', commit: A });
     const down: typeof fetch = () => Promise.reject(new Error('getaddrinfo ENOTFOUND github.com'));
     let fetching = channel.fetch;
-    const one = new Updater({
-      layout,
-      running: { commit: RUNNING, shell: 1, downloaded: null },
-      settings: () => settings,
-      limits: () => ({
-        pollMs: 3_600_000,
-        requestMs: 5_000,
-        downloadMs: 5_000,
-        mostManifestBytes: 1_000_000,
-        mostBuildBytes: 1_000_000,
-        mostUnpackedBytes: 1_000_000,
-        picturesAtOnce: 2
-      }),
-      publicKey: channel.publicKey,
-      installedPictures: () => Promise.resolve(installed),
-      publish: (state) => published.push(state),
-      record: (text) => recorded.push(text),
-      fetch: (input, init) => fetching(input, init)
-    });
-    made.push(one);
+    const one = updater({}, (input, init) => fetching(input, init));
     expect((await one.check()).offered?.commit).toBe(A);
     fetching = down;
     const state = await one.check();
     expect(state.problem).toContain('ENOTFOUND');
     expect(state.offered?.commit).toBe(A);
+  });
+
+  it('does not offer the web host a build that cannot run under it, and downloads none of it', async () => {
+    const manifest = channel.publish({ channel: 'commit', commit: A, hosts: ['electron'] });
+    const web = updater({ host: 'web' });
+    const state = await web.check();
+    expect(state.offered).toBeNull();
+    expect(state.problem).toContain('does not run in the browser client');
+    expect(channel.count(buildUrl(manifest))).toBe(0);
+    expect(recorded.at(-1)).toContain('runs on electron, not web');
+    // Positive control: the desktop is offered the same build.
+    expect((await updater().check()).offered?.commit).toBe(A);
   });
 
   it('says so when a newer build ends another being set aside', async () => {

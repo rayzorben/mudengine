@@ -42,10 +42,17 @@ import { AccessTokens, basicPassword, COOKIE, cookieToken, passwordMatches } fro
 import { readCapped } from '../../../node/body';
 import type { StoredUpload } from './uploads';
 import { acceptUpgrade, isWebSocketUpgrade, type WebSocketConnection } from '../../../node/sockets';
+import { HEALTH_OK, HEALTH_PATH } from './port';
 
 export interface WebServerOptions {
   /** `out/renderer`: the built window. */
   rendererDir: string;
+  /**
+   * Where a file of the window is read from instead, or null for where it was
+   * asked: a downloaded build's pictures are the installed program's
+   * (`host/selfUpdate.ts`).
+   */
+  pictureFile?(asked: string): string | null;
   password: string;
   tokens: AccessTokens;
   /** Whether `X-Forwarded-Proto` from a proxy in front is believed. */
@@ -376,7 +383,7 @@ export function createWebServer(options: WebServerOptions): WebServer {
     sendFile(
       request,
       response,
-      file,
+      options.pictureFile?.(file) ?? file,
       type,
       wanted.startsWith('/assets/') ? 'public, max-age=31536000, immutable' : 'no-cache'
     );
@@ -425,12 +432,12 @@ export function createWebServer(options: WebServerOptions): WebServer {
       return;
     }
 
-    if (pathname === '/health') {
+    if (pathname === HEALTH_PATH) {
       reply(
         response,
         200,
         { 'Content-Type': CONTENT_TYPES['.txt']!, 'Cache-Control': 'no-store' },
-        'ok'
+        HEALTH_OK
       );
       return;
     }

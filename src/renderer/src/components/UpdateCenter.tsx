@@ -20,8 +20,10 @@ export default function UpdateCenter({ children }: { children: ReactNode }): Rea
         createPortal(
           <UpdatePanel
             always={panel.always}
+            onCheck={center.recheck}
             onChoose={center.choose}
             onClose={center.close}
+            onRestart={center.restart}
             state={state}
           />,
           document.body

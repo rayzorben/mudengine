@@ -28,7 +28,11 @@ export interface UpdateCenterState {
   check: (() => void) | null;
   /** The same from the settings page. */
   checkFromSettings: (() => void) | null;
+  /** Ask the channel from inside the open panel, which then shows the answer. */
+  recheck(): void;
   choose(use: boolean): void;
+  /** Start the client again now on the chosen build. Every character hangs up. */
+  restart(): void;
   close(): void;
 }
 
@@ -39,7 +43,9 @@ const NOTHING: UpdateCenterState = {
   show: () => undefined,
   check: null,
   checkFromSettings: null,
+  recheck: () => undefined,
   choose: () => undefined,
+  restart: () => undefined,
   close: () => undefined
 };
 
@@ -103,6 +109,21 @@ export function useUpdateCenterState(): UpdateCenterState {
   }, []);
 
   const chooseBuild = useCallback((use: boolean): void => void choose(use), [choose]);
+  const recheck = useCallback(
+    (): void =>
+      void check().catch((error: unknown) => {
+        console.error(`[update] the check did not come back: ${errorMessage(error)}`);
+      }),
+    [check]
+  );
+  const restart = useCallback(
+    (): void =>
+      // The client leaves while it answers, so a lost reply is the press working.
+      void window.mudengine.restartForUpdate().catch((error: unknown) => {
+        console.warn(`[update] no answer to the restart: ${errorMessage(error)}`);
+      }),
+    []
+  );
 
   return useMemo(
     () => ({
@@ -112,9 +133,11 @@ export function useUpdateCenterState(): UpdateCenterState {
       show,
       check: checkNow,
       checkFromSettings,
+      recheck,
       choose: chooseBuild,
+      restart,
       close
     }),
-    [state, panel, seen, show, checkNow, checkFromSettings, chooseBuild, close]
+    [state, panel, seen, show, checkNow, checkFromSettings, recheck, chooseBuild, restart, close]
   );
 }

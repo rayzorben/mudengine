@@ -34,9 +34,8 @@ import { PickedFiles } from './chosen';
 import type { Caller, ClientHooks, Host, Layout, Transport } from './Host';
 import { staysOnClient } from './navigation';
 import { RepeatedCharacters } from './repeats';
-import { pictureFile, picturesOf, selfUpdateOf, type PictureSources } from './selfUpdate';
+import { pictureFile, pictureSourcesOf, selfUpdateOf, type PictureSources } from './selfUpdate';
 import { serialise } from './serialise';
-import { updateLayout } from '../update/updateLayout';
 import { EXTENSION_SCHEME } from '../../shared/extensions';
 
 export function createElectronHost(layout: Layout): Host {
@@ -46,7 +45,18 @@ export function createElectronHost(layout: Layout): Host {
     packaged: app.isPackaged,
     env: process.env,
     appPath: app.getAppPath(),
-    rendererDir: layout.rendererDir
+    rendererDir: layout.rendererDir,
+    /*
+     * Electron starts the program again itself once this process is gone. An
+     * AppImage runs from a mount that goes with the process, so there it is
+     * the AppImage file that is started again, as electron-updater does it.
+     * Not run on an AppImage yet (2026-12-01).
+     */
+    relaunch: () => {
+      const appImage = (process.env['APPIMAGE'] ?? '').trim();
+      app.relaunch(appImage.length > 0 ? { execPath: appImage } : {});
+      return 0;
+    }
   });
 
   /**
@@ -369,13 +379,7 @@ export function createElectronHost(layout: Layout): Host {
           : net.fetch(pathToFileURL(file).toString());
       });
       if (selfUpdate?.downloaded) {
-        servePictures({
-          rendererDir: layout.rendererDir,
-          installedRenderer: selfUpdate.installedRenderer,
-          fetchedDir: updateLayout(client.home.root).pictures,
-          wanted: picturesOf(layout.rendererDir),
-          installed: picturesOf(selfUpdate.installedRenderer)
-        });
+        servePictures(pictureSourcesOf(selfUpdate, layout.rendererDir, client.home.root));
       }
       createWindow();
       /*

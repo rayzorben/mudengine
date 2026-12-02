@@ -43,26 +43,14 @@ import { claimFileIn } from './web/claim';
 import { Downloads } from './web/downloads';
 import { storeUpload } from './web/uploads';
 import { WebLog } from './web/log';
+import { bindFrom, DEFAULT_BIND, portFrom } from './web/port';
+import { pictureFile, pictureSourcesOf, selfUpdateOf } from './selfUpdate';
+import { INSTALLED_ENV, RESTART_EXIT } from '../update/updateLayout';
 import { TabSessions, type Tab } from './web/tabs';
 import { Send } from '../../shared/ipc';
 
 /** The one rail every tab draws. Tabs are numbered from the next id up. */
 export const WEB_RAIL = 1;
-
-/** What a client that is not behind a proxy listens on: this machine only. */
-const DEFAULT_PORT = 8080;
-const DEFAULT_BIND = '127.0.0.1';
-
-/** `MUDENGINE_PORT`, or the default; `0` asks the system for a free one. */
-function portFrom(env: NodeJS.ProcessEnv): number {
-  const raw = (env['MUDENGINE_PORT'] ?? '').trim();
-  if (raw.length === 0) return DEFAULT_PORT;
-  const port = Number(raw);
-  if (!Number.isInteger(port) || port < 0 || port > 65535) {
-    throw new Error(`MUDENGINE_PORT is "${raw}", which is not a port.`);
-  }
-  return port;
-}
 
 /**
  * The addresses a browser on another machine could use, when bound to all of
@@ -154,6 +142,19 @@ function banner(
 }
 
 export function createWebHost(layout: Layout): Host {
+  /*
+   * The image's start file is this process's parent (`update/supervise.ts`).
+   * It names the installed directory and starts the chosen build again when
+   * this one leaves with `RESTART_EXIT`. A checkout served by hand has neither.
+   */
+  const installed = (process.env[INSTALLED_ENV] ?? '').trim();
+  const selfUpdate = selfUpdateOf({
+    packaged: installed.length > 0,
+    env: process.env,
+    appPath: installed,
+    rendererDir: layout.rendererDir,
+    relaunch: () => RESTART_EXIT
+  });
   const handlers = new Map<string, Handler>();
   const listeners = new Map<string, Handler>();
   let server: WebServer | null = null;
@@ -259,8 +260,7 @@ export function createWebHost(layout: Layout): Host {
     packaged: false,
     defaultHome: platformUserData(process.platform, process.env, os.homedir(), 'mudengine'),
     resourcesPath: null,
-    // Updated by its image, never by itself.
-    selfUpdate: null,
+    selfUpdate,
     resourceCandidates: () => [layout.resources, path.join(process.cwd(), 'resources')],
     runtime: `Node ${process.versions.node}, served over HTTP`,
     transport,
@@ -304,7 +304,7 @@ export function createWebHost(layout: Layout): Host {
         hooks.abort(`web: ${errorMessage(error)}`);
         return;
       }
-      const bind = (process.env['MUDENGINE_BIND'] ?? '').trim() || DEFAULT_BIND;
+      const bind = bindFrom(process.env);
       /*
        * Whether `X-Forwarded-Proto` is believed. It arrives in the request,
        * so believing it by default lets a hop that is not TLS to the browser
@@ -313,8 +313,14 @@ export function createWebHost(layout: Layout): Host {
        */
       const trustProxy = (process.env['MUDENGINE_TRUST_PROXY'] ?? '').trim() === '1';
 
+      // A downloaded build has no pictures beside its `index.html` (`selfUpdate.ts`).
+      const pictures = selfUpdate?.downloaded
+        ? pictureSourcesOf(selfUpdate, layout.rendererDir, hooks.home.root)
+        : null;
+
       server = createWebServer({
         rendererDir: layout.rendererDir,
+        ...(pictures ? { pictureFile: (asked: string) => pictureFile(asked, pictures) } : {}),
         password: access.password,
         tokens,
         trustProxy,

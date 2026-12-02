@@ -39,6 +39,20 @@ export const BUILD_RENDERER = path.join('out', 'renderer');
 export const BUILD_FACTS = 'build.json';
 /** `MUDENGINE_SHELL`: the start file's `SHELL`, said to the build it starts. */
 export const SHELL_ENV = 'MUDENGINE_SHELL';
+/**
+ * `MUDENGINE_SELF_UPDATE=1`: the web host updates itself, which only an
+ * installed one is asked to do. The image sets it; a checkout served with
+ * `npm run web` does not.
+ */
+export const SELF_UPDATE_ENV = 'MUDENGINE_SELF_UPDATE';
+/** `MUDENGINE_INSTALLED`: the installed web host's own directory, said to the build it starts. */
+export const INSTALLED_ENV = 'MUDENGINE_INSTALLED';
+/**
+ * What the web host leaves with to be started again. The start file is its
+ * parent there and starts the chosen build on this code alone, so a restart
+ * works under any restart policy, and under none. 75 is `EX_TEMPFAIL`.
+ */
+export const RESTART_EXIT = 75;
 
 export function updateLayout(homeRoot: string): UpdateLayout {
   const dir = path.join(homeRoot, 'updates');

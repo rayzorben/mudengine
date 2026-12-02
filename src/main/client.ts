@@ -3668,7 +3668,8 @@ function registerIpc(): void {
     homeRoot: home.root,
     settings: () => (config?.config ?? DEFAULT_CONFIG).updates,
     push: (state) => push(Push.update, state),
-    record: (text) => recordAction('', 'update', text)
+    record: (text) => recordAction('', 'update', text),
+    leave: (code) => (teardown(), exitOnceItHasBeenSaid(code))
   });
   hunting = handleHunting({
     transport: platform.transport,

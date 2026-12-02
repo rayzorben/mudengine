@@ -2177,11 +2177,15 @@ tuning:
     mostBuildBytes: 64000000
     mostUnpackedBytes: 256000000
 
-    # Pictures in the notes fetched side by side.
+    # Pictures a build has that the installed program lacks, fetched side by side.
     picturesAtOnce: 4
 
     # Past this, updates/update.log starts afresh, in bytes.
     logBytes: 1000000
+
+    # The least time between two asks made by Check Now, in ms. A press sooner
+    # is answered with what is already known.
+    checkNowEveryMs: 60000
 
   # Serving the window over HTTP (MUDENGINE_WEB=1).
   web:

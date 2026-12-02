@@ -9,7 +9,7 @@ import path from 'node:path';
 
 import { isAlive } from '../app/alive';
 import { readPid } from '../app/homeLock';
-import { asUpdateManifest } from '../../shared/update';
+import { asUpdateManifest, type UpdateHost, type UpdateManifest } from '../../shared/update';
 import { forget, readCommit, readStarting, writeCommit, writeStarting } from './pointers';
 import { BUILD_FACTS, BUILD_MAIN, updateLogLine, type UpdateLayout } from './updateLayout';
 
@@ -25,17 +25,37 @@ export interface StartDeps {
   alive(pid: number): boolean;
 }
 
-/** The least `SHELL` the build in a directory runs on, or null when it is not a whole build. */
-function shellOf(dir: string): number | null {
+/** The installed program a start file belongs to. */
+export interface InstalledProgram {
+  /** Its `SHELL`. */
+  shell: number;
+  host: UpdateHost;
+}
+
+/** The manifest the build in a directory came with, or null when it is not a whole build. */
+function factsOf(dir: string): UpdateManifest | null {
   try {
     const facts = asUpdateManifest(
       JSON.parse(fs.readFileSync(path.join(dir, BUILD_FACTS), 'utf8'))
     );
-    return facts !== null && fs.existsSync(path.join(dir, BUILD_MAIN)) ? facts.shell : null;
+    return fs.existsSync(path.join(dir, BUILD_MAIN)) ? facts : null;
   } catch {
     // No facts file: the download never finished, or the directory was removed.
     return null;
   }
+}
+
+/** Why the installed program cannot start a build, or null when it can. */
+function unfit(
+  commit: string,
+  facts: UpdateManifest | null,
+  program: InstalledProgram
+): string | null {
+  if (facts === null) return `build ${commit} is not whole on disk`;
+  if (facts.shell > program.shell) return `build ${commit} needs a newer installed program`;
+  // A home the desktop also used may hold a build from before the web host ran one.
+  if (!facts.hosts.includes(program.host)) return `build ${commit} does not run on ${program.host}`;
+  return null;
 }
 
 /**
@@ -50,7 +70,7 @@ export function noteStart(layout: UpdateLayout, text: string): void {
 
 export function chooseStart(
   layout: UpdateLayout,
-  shell: number,
+  program: InstalledProgram,
   deps: StartDeps = { pid: process.pid, alive: isAlive }
 ): StartChoice {
   const commit = readCommit(layout.current);
@@ -72,12 +92,8 @@ export function chooseStart(
   }
 
   const dir = layout.build(commit);
-  const needs = shellOf(dir);
-  if (needs === null || needs > shell) {
-    const why =
-      needs === null
-        ? `build ${commit} is not whole on disk`
-        : `build ${commit} needs a newer installed program`;
+  const why = unfit(commit, factsOf(dir), program);
+  if (why !== null) {
     noteStart(layout, `${why}; the installed build starts and the choice is dropped`);
     forget(layout.current);
     return { dir: null, why };

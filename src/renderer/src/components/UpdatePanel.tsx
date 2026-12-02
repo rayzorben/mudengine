@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 
 import UpdateAlways from './UpdateAlways';
 import { keepFocus } from '../lib/focus';
@@ -16,8 +16,12 @@ export interface UpdatePanelProps {
   state: UpdateState;
   /** Offer the Always Update check. Off over the settings page, which has the field. */
   always: boolean;
+  /** Ask the channel again; the panel stays up and shows the answer. */
+  onCheck(): void;
   onChoose(use: boolean): void;
   onClose(): void;
+  /** Start the client again now on the chosen build. */
+  onRestart(): void;
 }
 
 /** What changed, as prose: each note's title over its paragraphs, scrolling inside the panel. */
@@ -42,10 +46,21 @@ function UpdateNotes({ notes }: { notes: readonly UpdateNote[] }): React.JSX.Ele
   );
 }
 
-function OfferedBuild({ offered, chosen }: { offered: UpdateOffer; chosen: boolean }) {
+function OfferedBuild({
+  offered,
+  chosen,
+  checkedAt
+}: {
+  offered: UpdateOffer;
+  chosen: boolean;
+  checkedAt: number | null;
+}) {
   return (
     <>
-      <p className="settings-note">{offeredLine(offered)}</p>
+      {/* When the channel last answered, so a check pressed inside its minute shows why nothing moved. */}
+      <p className="settings-note">
+        {offeredLine(offered)} {checkedLine(checkedAt)}
+      </p>
       <UpdateNotes notes={offered.notes} />
       {offered.needsInstaller && (
         <p>
@@ -89,12 +104,21 @@ function titleOf(state: UpdateState): string {
 export default function UpdatePanel({
   state,
   always,
+  onCheck,
   onChoose,
-  onClose
+  onClose,
+  onRestart
 }: UpdatePanelProps): React.JSX.Element {
   const title = useId();
   const safe = useRef<HTMLButtonElement>(null);
   const face = pillFace(state);
+  /*
+   * Restart Now takes two presses. A restart hangs up every character that
+   * is connected, and this window cannot ask the desktop's quit question, so
+   * the first press says what it costs and the second does it.
+   */
+  const [restartAsked, setRestartAsked] = useState(false);
+  useEffect(() => setRestartAsked(false), [face]);
 
   // On opening, and again when choosing the build takes the pressed button away.
   useEffect(() => {
@@ -129,12 +153,28 @@ export default function UpdatePanel({
         {state.offered === null ? (
           <RunningBuild state={state} />
         ) : (
-          <OfferedBuild chosen={state.chosen} offered={state.offered} />
+          <OfferedBuild checkedAt={state.checkedAt} chosen={state.chosen} offered={state.offered} />
         )}
         {state.problem !== null && <p className="settings-warn">{state.problem}</p>}
+        {restartAsked && (
+          <p className="settings-warn" data-update-restart-warning role="alert">
+            {t('update.restartWarning')}
+          </p>
+        )}
         {always && face !== null && face !== 'installer' && <UpdateAlways />}
 
         <div className="reset-actions">
+          {/* Never disabled: a disabled button drops the caret. */}
+          <button
+            aria-busy={state.checking}
+            className="quiet"
+            data-update-action="check"
+            onClick={state.checking ? undefined : onCheck}
+            onMouseDown={keepFocus}
+            type="button"
+          >
+            {state.checking ? t('update.checking') : t('update.check')}
+          </button>
           {face === 'chosen' && (
             <button
               className="quiet"
@@ -180,6 +220,17 @@ export default function UpdatePanel({
               type="button"
             >
               {t('update.useNext')}
+            </button>
+          )}
+          {face === 'chosen' && (
+            <button
+              className="primary"
+              data-update-action="restart"
+              onClick={restartAsked ? onRestart : () => setRestartAsked(true)}
+              onMouseDown={keepFocus}
+              type="button"
+            >
+              {restartAsked ? t('update.restartConfirm') : t('update.restartNow')}
             </button>
           )}
         </div>

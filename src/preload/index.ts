@@ -142,6 +142,7 @@ const api: WireApi = {
   getUpdate: () => ipcRenderer.invoke(Invoke.getUpdate),
   checkForUpdate: () => ipcRenderer.invoke(Invoke.checkForUpdate),
   chooseUpdate: (use) => ipcRenderer.invoke(Invoke.chooseUpdate, use),
+  restartForUpdate: () => ipcRenderer.invoke(Invoke.restartForUpdate),
   revealConfig: () => ipcRenderer.invoke(Invoke.revealConfig),
   revealProfiles: () => ipcRenderer.invoke(Invoke.revealProfiles),
   revealServers: () => ipcRenderer.invoke(Invoke.revealServers),
