@@ -3,6 +3,7 @@ import type { SupplyList } from './SupplyControls';
 import { memo, useEffect, useMemo, useState } from 'react';
 
 import BentoCard, { type CardChrome } from './BentoCard';
+import type { Inspect } from './EntityName';
 import EntityNumber from './EntityNumber';
 import Icon, { type IconName } from './Icon';
 import ReferenceDetail from './ReferenceDetail';
@@ -42,7 +43,7 @@ export interface ReferenceCardProps extends CardChrome {
    * Open the realm's answer about a name beside the element clicked — the
    * monsters in an item's `Dropped by` row. Null leaves them as text.
    */
-  onName?: ((name: string, anchor: HTMLElement) => void) | null;
+  onName?: Inspect | null;
   /** This character's supplies list and the write. See `ReferenceDetailProps`. */
   supplies?: SupplyList | null;
   /** *Acquire item* on an item. Null for a character not shown. See `ReferenceDetailProps`. */

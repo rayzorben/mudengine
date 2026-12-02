@@ -65,7 +65,7 @@ function castParts(
   return {
     name: (
       <>
-        <EntityName inspect={names.onName} name={spell.name} />
+        <EntityName inspect={names.onName} name={spell.name} table="spell" />
         {cast.lands === 'room' && (
           <span className="chip bad">{t('cards.reference.mob.fight.room')}</span>
         )}

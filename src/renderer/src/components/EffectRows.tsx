@@ -1,5 +1,6 @@
 import { Fragment } from 'react';
 
+import EntityName, { type Inspect } from './EntityName';
 import { t } from '../lib/i18n';
 import {
   readEffects,
@@ -18,7 +19,7 @@ export interface EffectNames {
   /** The spells, monsters and items the effects point at. See `WorldLookup.referred`. */
   referred: ReferredNames;
   /** Open the realm's answer about a name beside what was clicked. Null leaves names as text. */
-  onName: ((name: string, anchor: HTMLElement) => void) | null;
+  onName: Inspect | null;
 }
 
 /** One effect's values, with a named row drawn as a way into that row. */
@@ -35,13 +36,7 @@ function EffectWords({
         <Fragment key={`${word.text}-${index}`}>
           {index > 0 && ', '}
           {word.row !== null && onName !== null ? (
-            <button
-              className="lookup"
-              onClick={(event) => onName(word.text, event.currentTarget)}
-              type="button"
-            >
-              {word.text}
-            </button>
+            <EntityName inspect={onName} name={word.text} table={word.row} />
           ) : (
             word.text
           )}

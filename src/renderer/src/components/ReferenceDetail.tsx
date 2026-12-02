@@ -998,7 +998,7 @@ export interface ReferenceDetailProps {
    * Open the realm's answer about a name, beside the element that was clicked
    * — the monsters in `Dropped by`. Null leaves them as text.
    */
-  onName?: ((name: string, anchor: HTMLElement) => void) | null;
+  onName?: Inspect | null;
   /**
    * That the detail has become a different size on its own account — a spawn
    * group opened into its rooms.

@@ -10,6 +10,7 @@ import { useCallback, useRef, useState } from 'react';
 
 import type { Asked } from '../components/ReferencePopover';
 import { lookupRow } from '../lib/popover';
+import type { ReferredTable } from '@shared/abilities';
 
 /** One lookup. `id` is its place in the row, kept while its name changes. */
 export interface LookedUp {
@@ -22,8 +23,8 @@ export interface PaletteLookups {
   lookups: readonly LookedUp[];
   /** A name chosen in the palette. */
   lookUp(name: string): void;
-  /** A name clicked inside a lookup, which takes that lookup's place. */
-  lookUpIn(id: number, name: string): void;
+  /** A name clicked inside a lookup, which takes that lookup's place. See `Asked.table`. */
+  lookUpIn(id: number, name: string, table?: ReferredTable): void;
   dismissLookup(id: number): void;
 }
 
@@ -36,9 +37,11 @@ export function usePaletteLookups(): PaletteLookups {
     const id = next.current++;
     setLookups((open) => [...open, { id, asked: { name, anchor } }]);
   }, []);
-  const lookUpIn = useCallback((id: number, name: string) => {
+  const lookUpIn = useCallback((id: number, name: string, table?: ReferredTable) => {
     setLookups((open) =>
-      open.map((at) => (at.id === id ? { id, asked: { name, anchor: at.asked.anchor } } : at))
+      open.map((at) =>
+        at.id === id ? { id, asked: { name, table, anchor: at.asked.anchor } } : at
+      )
     );
   }, []);
   const dismissLookup = useCallback((id: number) => {

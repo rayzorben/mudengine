@@ -5,7 +5,14 @@ import { createPortal } from 'react-dom';
 
 import ReferenceBeside from './ReferenceBeside';
 import ReferenceDetail from './ReferenceDetail';
-import { entryNumber, entryWord, flattenLookup, type ReferenceEntry } from '../lib/reference';
+import {
+  chosenEntry,
+  entryNumber,
+  entryWord,
+  flattenLookup,
+  type ReferenceEntry
+} from '../lib/reference';
+import type { Inspect } from './EntityName';
 import EntityNumber from './EntityNumber';
 import PopoverHead, { PopoverSizer } from './PopoverHead';
 import type { RealmFamily } from '@shared/character';
@@ -13,7 +20,7 @@ import { LOOKUP_PANEL, type PopoverSpot } from '../lib/popover';
 import { usePopoverFrame } from '../hooks/usePopoverFrame';
 import { t } from '../lib/i18n';
 import type { ShopPlace, WorldLookup } from '@shared/world';
-import { NO_REFERRED_NAMES, type ReferredNames } from '@shared/abilities';
+import { NO_REFERRED_NAMES, type ReferredNames, type ReferredTable } from '@shared/abilities';
 
 /**
  * A name somebody clicked, and where: the element on a card, or the box of a
@@ -26,6 +33,8 @@ import { NO_REFERRED_NAMES, type ReferredNames } from '@shared/abilities';
  */
 export interface Asked {
   name: string;
+  /** The realm table the name was printed as a row of, where the click knew it. */
+  table?: ReferredTable | undefined;
   anchor: PopoverSpot;
 }
 
@@ -64,7 +73,7 @@ export interface ReferencePopoverProps {
    * reading through is one panel deep however far it goes, and Escape always
    * means the one thing on screen.
    */
-  onName?: ((name: string, anchor: HTMLElement) => void) | null;
+  onName?: Inspect | null;
   /** This character's supplies list and the write. See `ReferenceDetailProps`. */
   supplies?: SupplyList | null;
   /** *Acquire item* on an item. Null for a character not shown. See `ReferenceDetailProps`. */
@@ -150,10 +159,8 @@ export default function ReferencePopover({
   });
 
   /*
-   * The exact name when the realm has it; otherwise the first match, because
-   * a clicked name is one specific thing and a list to choose from would be
-   * the panel asking a question it was just told the answer to. Nothing at
-   * all is a real answer too, and it is said rather than shown as an empty box.
+   * One row, which `chosenEntry` picks. Nothing at all is a real answer too,
+   * and it is said rather than shown as an empty box.
    */
   useEffect(() => {
     let live = true;
@@ -161,9 +168,7 @@ export default function ReferencePopover({
     void lookup(asked.name)
       .then((answer) => {
         if (!live) return;
-        const all = flattenLookup(answer);
-        const exact = all.find((found) => found.name.toLowerCase() === asked.name.toLowerCase());
-        setEntry(exact ?? all[0] ?? null);
+        setEntry(chosenEntry(flattenLookup(answer), asked.name, asked.table));
         setClassNames(answer.classNames);
         setRaceNames(answer.raceNames);
         setReferred(answer.referred);

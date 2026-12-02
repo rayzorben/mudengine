@@ -11,6 +11,7 @@ import type { AcquireItem } from '../lib/acquire';
 import { useCallback, useEffect, useMemo, useRef } from 'react';
 
 import type { CardChrome } from '../components/BentoCard';
+import type { Inspect } from '../components/EntityName';
 import type { PlayerAsked } from '../components/PlayerFlyout';
 import type { SupplyList } from '../components/SupplyControls';
 import { useKeptWork, type KeptWork } from './useKeptWork';
@@ -92,7 +93,7 @@ export interface CardContext {
    * A name clicked: the reference panel on it. Absent for a character not
    * shown, for `chooseOnMap`'s reason: the panel looks up the shown realm.
    */
-  inspect?(name: string, anchor: HTMLElement): void;
+  inspect?: Inspect;
   loadWearer(): ReturnType<IpcApi['wearer']>;
   loadMap: MapLoader;
   /** Rooms by name or `map/room`, on this character's realm. */

@@ -20,6 +20,7 @@ import { usePaletteLookups, type PaletteLookups } from './usePaletteLookups';
 import { outlastingAnchor, type PopoverAnchor } from '../lib/popover';
 import { tuning } from '../lib/tuning';
 import { walkTo as walkNow, type WalkToDeps } from '../lib/walkTo';
+import type { ReferredTable } from '@shared/abilities';
 import type { SessionId } from '@shared/ipc';
 import { asRoomReference, type RoomId } from '@shared/world';
 
@@ -56,7 +57,7 @@ export interface SlideOutSlot {
   huntSlot: HuntPanelSlot;
   dismissHunt(): void;
   /** A name clicked, on a card or in the console, asking what the realm knows. */
-  inspect(name: string, anchor: PopoverAnchor): void;
+  inspect(name: string, anchor: PopoverAnchor, table?: ReferredTable): void;
   dismissAsked(): void;
   selectPlayer(session: SessionId, name: string, anchor: PopoverAnchor): void;
   dismissFlyout(): void;
@@ -177,13 +178,13 @@ export function useSlideOuts(
    * the box of the cells instead.
    */
   const inspect = useCallback(
-    (name: string, anchor: PopoverAnchor) => {
+    (name: string, anchor: PopoverAnchor, table?: ReferredTable) => {
       setFlyout(null);
       setGangFlyout(null);
       setSlotAsked(null);
       dismissPeek();
       setHunt(null);
-      setAsked({ name, anchor: outlastingAnchor(anchor) });
+      setAsked({ name, table, anchor: outlastingAnchor(anchor) });
     },
     [dismissPeek]
   );

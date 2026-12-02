@@ -8,6 +8,7 @@
  */
 import { damageRangeText } from './figures';
 import { t } from './i18n';
+import type { ReferredTable } from '@shared/abilities';
 import { DENOMINATIONS } from '@shared/character';
 import { STOCK_COIN, stockPlural, type CoinMaxima } from '@shared/coins';
 import type { Numbered } from '@shared/entities';
@@ -93,6 +94,24 @@ export function flattenLookup(found: WorldLookup): ReferenceEntry[] {
       className: entry
     }))
   ];
+}
+
+/**
+ * The one row a clicked name opens. The exact name when the realm has it,
+ * otherwise the first match, because a clicked name is one specific thing and
+ * a list to choose from would be the panel asking a question it was just told
+ * the answer to. Where the name was printed as a row of a known table, that
+ * table's row comes first: the spell `golden vial` and the item that casts it
+ * share the name, and an item's `CastsSp` names the spell.
+ */
+export function chosenEntry(
+  entries: readonly ReferenceEntry[],
+  name: string,
+  table?: ReferredTable
+): ReferenceEntry | null {
+  const asked = name.toLowerCase();
+  const exact = entries.filter((found) => found.name.toLowerCase() === asked);
+  return exact.find((found) => found.kind === table) ?? exact[0] ?? entries[0] ?? null;
 }
 
 /** How many uses an item has, as every surface words it (`-1` is for ever). */

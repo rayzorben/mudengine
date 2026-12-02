@@ -62,6 +62,31 @@ describe('a monster’s drops in the reference panel', () => {
   });
 });
 
+describe('the spell an item casts, in its Effects row', () => {
+  it('opens as a spell, since the item has the same name', () => {
+    const onName = vi.fn();
+    probe.render(
+      createElement(ReferenceDetail, {
+        entry: {
+          kind: 'item',
+          name: 'golden vial',
+          // `CastsSp` (43) and the spell's row id.
+          item: { id: 880, name: 'golden vial', abilities: [[43, 771]] },
+          rarity: null,
+          seen: [],
+          beside: null,
+          blocked: null
+        },
+        level: 10,
+        referred: { spell: { 771: 'golden vial' }, mob: {}, item: {} },
+        onName
+      })
+    );
+    buttonsNamed('golden vial')[0]!.props.onClick({ currentTarget: 'anchor' });
+    expect(onName).toHaveBeenCalledWith('golden vial', 'anchor', 'spell');
+  });
+});
+
 describe('a lair in the room quick view', () => {
   it('opens the monster it spawns', async () => {
     // The panel listens on, and portals into, the document; the mock above draws it in place.

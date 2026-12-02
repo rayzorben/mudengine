@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { entryKey, flattenLookup } from '../../lib/reference';
+import { chosenEntry, entryKey, flattenLookup } from '../../lib/reference';
 // The reading moved into `src/shared/abilities.ts` with `readEffects` when the
 // console's own rewrites wanted the same answer (todo 14); the safety decision
 // it holds is unchanged and is still asserted here.
@@ -45,6 +45,36 @@ describe('a lookup the realm answered with a repeated name', () => {
       'magic armour',
       'magic armour'
     ]);
+  });
+});
+
+/*
+ * `golden vial` is an item (880 on the local realm) and the spell its
+ * `CastsSp` names. Clicked in the item's Effects row it opened the item again
+ * (user, 2026-12-02), because the name alone picked the first row.
+ */
+describe('a name the realm gives to an item and to a spell', () => {
+  const entries = flattenLookup({
+    ...NO_LOOKUP,
+    items: [{ id: 880, name: 'golden vial' }],
+    spells: [spell(771, 'golden vial')]
+  });
+
+  it('opens as the spell where it was printed as a spell', () => {
+    expect(chosenEntry(entries, 'Golden Vial', 'spell')?.kind).toBe('spell');
+  });
+
+  it('opens as the first row of that name where the table is not known', () => {
+    expect(chosenEntry(entries, 'golden vial')?.kind).toBe('item');
+  });
+
+  it('falls back to the name where that table has no such row', () => {
+    expect(chosenEntry(entries, 'golden vial', 'mob')?.kind).toBe('item');
+  });
+
+  it('is the first match where no row has the name, and null for no answer', () => {
+    expect(chosenEntry(entries, 'golden', 'spell')?.kind).toBe('item');
+    expect(chosenEntry([], 'golden vial', 'spell')).toBeNull();
   });
 });
 
