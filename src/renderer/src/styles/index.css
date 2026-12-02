@@ -15977,7 +15977,9 @@ tr:hover .row-action.worn,
   text-transform: uppercase;
 }
 
-.realm-list tr[data-hostile] .realm-align {
+/* The Players card's standing and name with them, so the two cannot drift. */
+.realm-list tr[data-hostile] .realm-align,
+.player-list tr[data-hostile] td.alignment {
   color: var(--danger);
 }
 
@@ -15999,7 +16001,8 @@ tr:hover .row-action.worn,
   text-align: left;
 }
 
-.realm-list tr[data-hostile] .realm-name {
+.realm-list tr[data-hostile] .realm-name,
+.player-list tr[data-hostile] .player-name {
   color: var(--danger);
 }
 
@@ -16147,10 +16150,236 @@ tr:hover .row-action.worn,
   margin: 0;
 }
 
-/* The dot before a name and the pips before an age, each kept on the line of
-   the word it qualifies. */
+/*
+ * The chips beside a name and the pips before an age, each kept on the line
+ * of the word it qualifies. These two shared the level chart's column rule
+ * below, which stacked the mark over its word and made every row two lines.
+ */
 .player-who,
-.player-when,
+.player-when {
+  align-items: center;
+  display: inline-flex;
+  gap: 6px;
+  max-width: 100%;
+  min-width: 0;
+  white-space: nowrap;
+}
+
+.player-who .player-name {
+  flex: 0 0 auto;
+}
+
+/* A name is the last thing to shorten: the chip beside it is cut first, and a
+   small card leaves the chips to the row's tint and the card's own badge. */
+.player-who .chip {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.card[data-card-size='small'] .player-who .chip {
+  display: none;
+}
+
+/*
+ * A person is two lines: the level square, then the name, class and standing
+ * over the last room, gang and the sighting's age (user, 2026-12-02). Each is
+ * still a cell of the table, so it sorts and is found as a column; a row is a
+ * wrapping flex line, broken after the first line by `tr::before`, and the
+ * headings are a row of sorts over it. A small card has no second line: the
+ * level, the name and the age.
+ */
+.player-list,
+.player-list thead,
+.player-list tbody {
+  display: block;
+}
+
+.player-list thead {
+  background: color-mix(in srgb, var(--ink-card) var(--card-alpha, 100%), transparent);
+  border-bottom: var(--rule) solid var(--ink-line);
+  position: sticky;
+  top: 0;
+  z-index: 1;
+}
+
+.player-list thead tr {
+  column-gap: 12px;
+  display: flex;
+  flex-wrap: wrap;
+  padding: 0 6px 3px;
+}
+
+.player-list thead th {
+  background: none;
+  border-bottom: 0;
+  padding: 0;
+  position: static;
+}
+
+.player-list tbody tr {
+  --player-level: 2.5em;
+
+  align-items: center;
+  border-radius: var(--r-control);
+  column-gap: 8px;
+  display: flex;
+  flex-wrap: wrap;
+  min-height: calc(var(--player-level) + 10px);
+  padding: 4px 6px 4px calc(var(--player-level) + 16px);
+  position: relative;
+  row-gap: 1px;
+}
+
+.player-list tbody tr::before {
+  content: '';
+  flex-basis: 100%;
+  height: 0;
+  order: 4;
+}
+
+.card[data-card-size='small'] .player-list tbody tr::before {
+  display: none;
+}
+
+.player-list td {
+  border-radius: 0;
+  min-width: 0;
+  padding: 0;
+}
+
+/* A fact nobody has stated takes no room on the line. */
+.player-list td:empty {
+  display: none;
+}
+
+/* The tints are the row's, since its cells no longer cover it. */
+.player-list tbody tr:hover td,
+.player-list tbody tr[data-selected] td {
+  background: none;
+}
+
+.player-list tbody tr[data-asking] {
+  background: color-mix(in srgb, var(--pending) var(--tone-wash), transparent);
+}
+
+.player-list tbody tr:hover {
+  background: color-mix(in srgb, var(--text-lo) 7%, transparent);
+}
+
+.player-list tbody tr[data-selected] {
+  background: color-mix(in srgb, var(--accent) var(--tone-weak), transparent);
+}
+
+.player-list td.level {
+  left: 6px;
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
+}
+
+.player-list td.name {
+  flex: 1 1 0;
+  order: 1;
+}
+
+.player-list td.class {
+  color: var(--text);
+  order: 2;
+}
+
+.player-list td.alignment {
+  order: 3;
+}
+
+/* The room takes what the gang and the age leave and is cut there: a basis
+   of its own width would wrap the age onto a third line instead. */
+.player-list td.where {
+  flex: 1 1 0;
+  order: 5;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.player-list td.where .player-where {
+  display: block;
+  max-width: 100%;
+  text-align: left;
+}
+
+.player-list td.gang {
+  color: var(--text-lo-quiet);
+  flex: 0 1 auto;
+  max-width: 35%;
+  order: 6;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.player-list td.seen {
+  margin-left: auto;
+  order: 7;
+}
+
+/*
+ * The level square. Amber above this character's level, the accent near it
+ * (`tuning.view.playerLevelNear`), quiet below; a level nobody has stated is an empty dashed
+ * square. The on/off mark sits on its corner, ringed in the card's ground.
+ */
+.player-level {
+  align-items: center;
+  background: color-mix(in srgb, var(--text-lo) var(--tone-weak), transparent);
+  border-radius: var(--r-chip);
+  color: var(--text-hi);
+  display: flex;
+  font-weight: 600;
+  height: var(--player-level);
+  justify-content: center;
+  position: relative;
+  width: var(--player-level);
+}
+
+.player-level[data-against='above'] {
+  background: color-mix(in srgb, var(--pending) var(--tone-strong), transparent);
+  color: var(--pending);
+}
+
+.player-level[data-against='near'] {
+  background: color-mix(in srgb, var(--accent) var(--tone), transparent);
+  box-shadow: 0 0 0 var(--rule) var(--accent) inset;
+  color: var(--accent);
+}
+
+.player-level[data-against='below'] {
+  color: var(--text-lo);
+}
+
+.player-level[data-unknown] {
+  background: none;
+  border: var(--rule) dashed var(--ink-edge);
+}
+
+.player-level-figure {
+  display: grid;
+  inset: 0;
+  place-items: center;
+  position: absolute;
+}
+
+.player-level .viz-dot {
+  bottom: -2px;
+  outline: 2px solid var(--ink-card);
+  position: absolute;
+  right: -2px;
+}
+
+.player-list tr[data-offline] .player-level {
+  color: var(--text-lo-quiet);
+}
+
 /* The level chart over the table, large only: a heading row and the bars. */
 .players-levels {
   display: flex;
@@ -16206,24 +16435,25 @@ tr:hover .row-action.worn,
 
 /*
  * A name is the last thing to shorten: on a narrow table (under 290px of
- * content, the Realm card's measure) the level and class give up their
- * columns (both stay on the Player flyout, and the level chart above draws
- * the levels) and the room is cut at a few words.
+ * content, the Realm card's measure) the class, standing and gang give up
+ * their places (all three stay on the Player flyout); the room already
+ * yields to the age beside it.
  */
 .players-card .table-scroller {
   container-type: inline-size;
 }
 
 @container (max-width: 290px) {
-  .player-list :is(th[data-column='level'], td.level, th[data-column='class'], td.class) {
+  .player-list
+    :is(
+      th[data-column='class'],
+      td.class,
+      th[data-column='alignment'],
+      td.alignment,
+      th[data-column='gang'],
+      td.gang
+    ) {
     display: none;
-  }
-
-  .player-list td.where {
-    max-width: 7.5em;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
   }
 }
 

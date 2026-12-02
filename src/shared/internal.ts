@@ -3379,6 +3379,12 @@ const TUNING_DEFAULTS = {
      */
     roundGapSaidPercent: 10,
     /**
+     * How many levels above or below this character's own level the Players
+     * card still calls near; past it a player's level square is tinted as
+     * above or below.
+     */
+    playerLevelNear: 5,
+    /**
      * The server's own combat pulse, in milliseconds.
      *
      * Damage per round is the one figure on the Combat Stats card that needs a

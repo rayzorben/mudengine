@@ -1,6 +1,13 @@
 import { describe, expect, it } from 'vitest';
 
-import { ago, isKnownPlayer, knownPlayerNames, place } from '../players';
+import {
+  ago,
+  isKnownPlayer,
+  knownPlayerNames,
+  levelAgainst,
+  place,
+  standingRank
+} from '../players';
 import { t } from '../i18n';
 import type { PlayerRecord } from '@shared/players';
 import { EMPTY_CHARACTER } from '@shared/character';
@@ -148,6 +155,31 @@ describe('the people a character knows', () => {
       ]
     });
     expect(names).toEqual(['Rand', 'Soul']);
+  });
+});
+
+describe("somebody's level beside this character's", () => {
+  it('is near within the reach either way, and above or below past it', () => {
+    expect(levelAgainst(59, 59, 5)).toBe('near');
+    expect(levelAgainst(64, 59, 5)).toBe('near');
+    expect(levelAgainst(54, 59, 5)).toBe('near');
+    expect(levelAgainst(65, 59, 5)).toBe('above');
+    expect(levelAgainst(53, 59, 5)).toBe('below');
+  });
+
+  /* Unknown is never a level of 0: a level nobody stated compares with nothing. */
+  it('is not compared while either level is unknown', () => {
+    expect(levelAgainst(null, 59, 5)).toBeNull();
+    expect(levelAgainst(21, null, 5)).toBeNull();
+  });
+});
+
+describe('where an alignment sorts', () => {
+  it('is worst first, with unknown between the hostile and the harmless', () => {
+    const order = (['Saint', null, 'FIEND', 'Neutral', 'Outlaw'] as const)
+      .slice()
+      .sort((a, b) => standingRank(a) - standingRank(b));
+    expect(order).toEqual(['FIEND', 'Outlaw', null, 'Neutral', 'Saint']);
   });
 });
 

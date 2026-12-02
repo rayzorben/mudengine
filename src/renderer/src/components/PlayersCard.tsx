@@ -1,18 +1,20 @@
 import { memo, useCallback, useEffect, useMemo, useState } from 'react';
 
 import { t } from '../lib/i18n';
-import { ago, AGO_GRAIN_SECONDS, place, PlayerName } from '../lib/players';
+import { GangName } from '../lib/gangs';
+import { ago, AGO_GRAIN_SECONDS, place, PlayerName, standingRank } from '../lib/players';
 import type { PopoverAnchor } from '../lib/popover';
 import { useShares, type SharedControlApi } from '../hooks/useShares';
 
 import BentoCard, { type CardChrome } from './BentoCard';
 import CardTable, { type Column } from './CardTable';
 import { RoomName } from './EntityName';
+import PlayerLevel from './PlayerLevel';
 import SharedCharacters from './SharedCharacters';
 import type { Facet } from './ListTools';
-import Dot from './viz/Dot';
-import Histogram from './viz/Histogram';
+import Histogram, { type HistogramSeries } from './viz/Histogram';
 import Recency from './viz/Recency';
+import { isHostile } from '@shared/character';
 import { knownPlayers, playerKey, type PlayerRecord, type PlayerRegistry } from '@shared/players';
 import type { SessionId } from '@shared/ipc';
 import { errorMessage } from '@shared/values';
@@ -24,6 +26,11 @@ export interface PlayersCardProps extends CardChrome {
    * ten times a second in a fight (todo 730).
    */
   players: PlayerRegistry;
+  /**
+   * This character's own level, a figure and not the character, for the same
+   * reason: each row's level is tinted against it. Null while unknown.
+   */
+  ownLevel: number | null;
   /** Whether the character is in the realm, for what an empty listing says. */
   inGame: boolean;
   /** Which character's knowledge this is, so its filters and sort are remembered per character. */
@@ -32,6 +39,8 @@ export interface PlayersCardProps extends CardChrome {
   subject: string | null;
   /** A name clicked, and where: the Player flyout slides out beside this card. */
   onSelect(name: string, anchor: PopoverAnchor): void;
+  /** A gang clicked, and where: the Gang flyout slides out beside this card. */
+  onSelectGang?(gang: string, anchor: PopoverAnchor): void;
   /** Opens the route panel at a person's last room. Null on a pinned float, which cannot. */
   goToRoom?: ((room: string) => void) | null;
   /** The characters other players share with this one, read and followed here (`SharedCharacters`). */
@@ -95,6 +104,36 @@ function levelSpread(players: readonly PlayerRecord[]): LevelSpread | null {
 }
 
 /**
+ * The chart's columns, with the band this character's own level falls in drawn
+ * in the accent and the rest quiet. One accent series while the own level is
+ * unknown or outside every band, so nothing is marked on a guess.
+ */
+function levelSeries(spread: LevelSpread, ownLevel: number | null): HistogramSeries[] {
+  const own = ownLevel === null ? -1 : Math.floor((ownLevel - spread.low) / LEVEL_BAND);
+  if (own < 0 || own >= spread.counts.length) {
+    return [{ key: 'level', tone: 'accent', values: spread.counts }];
+  }
+  return [
+    {
+      key: 'others',
+      tone: 'quiet',
+      values: spread.counts.map((n, band) => (band === own ? 0 : n))
+    },
+    { key: 'own', tone: 'accent', values: spread.counts.map((n, band) => (band === own ? n : 0)) }
+  ];
+}
+
+/** What the chip on somebody who sent an `@` command says: the command and how long ago. */
+function asked(record: PlayerRecord, now: number): string {
+  return record.lastCommand === null || record.lastCommandAt === null
+    ? t('cards.players.facet.asking')
+    : t('cards.players.asked', {
+        command: record.lastCommand,
+        when: ago(record.lastCommandAt, now)
+      });
+}
+
+/**
  * Everyone any character on this realm has seen, and who is here now.
  *
  * The sibling of the Realm card, and the difference between them is the
@@ -116,16 +155,24 @@ function levelSpread(players: readonly PlayerRecord[]): LevelSpread | null {
  * ## A name is a control
  *
  * Clicking one slides the Player flyout out on that person, which is where the
- * numbers, the last sighting and the `@` gate live. The listing carries no
- * detail of its own beyond the three columns, deliberately: this card answers
- * *who*, and the card it opens answers *what about them*.
+ * numbers, the last sighting and the `@` gate live. This card answers *who*,
+ * and the card it opens answers *what about them*.
+ *
+ * ## A person is two lines, and still a table row
+ *
+ * The level square, then who they are over where they were last seen
+ * (user, 2026-12-02). Each fact stays a column of `CardTable`, so it sorts and
+ * is found as before; the stylesheet lays a row's cells out as the two lines
+ * (`.player-list`), and the headings are the row of sorts above them.
  */
 function PlayersCard({
   players: registry,
+  ownLevel,
   inGame,
   session,
   subject,
   onSelect,
+  onSelectGang,
   goToRoom,
   shares,
   ...chrome
@@ -158,9 +205,8 @@ function PlayersCard({
   const asking = players.filter((record) => record.commandsSent > 0).length;
   const spread = useMemo(() => levelSpread(players), [players]);
   const spreadSeries = useMemo(
-    () =>
-      spread === null ? [] : [{ key: 'level', tone: 'accent' as const, values: spread.counts }],
-    [spread]
+    () => (spread === null ? [] : levelSeries(spread, ownLevel)),
+    [spread, ownLevel]
   );
 
   /*
@@ -175,39 +221,57 @@ function PlayersCard({
       <span className="chip off">{t('cards.players.badge.known', { count: players.length })}</span>
     );
 
+  // In the order the headings read; where each cell sits in a row is the stylesheet's.
   const columns: Column<PlayerRecord>[] = [
+    {
+      id: 'level',
+      label: t('cards.player.detail.level'),
+      value: (record) => record.level,
+      cell: (record) => <PlayerLevel level={record.level} online={record.online} own={ownLevel} />
+    },
     {
       id: 'name',
       label: t('cards.realm.column.name'),
-      wide: true,
       value: (record) => record.name,
       /*
        * The name is the control that selects somebody, following the Room and
        * Carrying cards — the shared `PlayerName` cell, so this listing and the
-       * Realm card's cannot drift apart.
+       * Realm card's cannot drift apart. The chips beside it say why the row
+       * is in its group: in the party, or sent an `@` command and which.
        */
       cell: (record) => (
         <span className="player-who">
-          {/* On or not as a shape too, so the column reads at a glance. */}
-          <Dot
-            hollow={!record.online}
-            label={record.online ? t('cards.players.online') : t('cards.players.facet.gone')}
-            tone={record.online ? 'ok' : 'quiet'}
-          />
           <PlayerName
             className="player-name"
             name={record.name}
             offline={!record.online}
             onSelect={onSelect}
           />
+          {record.inParty && <span className="chip">{t('cards.player.chip.party')}</span>}
+          {record.commandsSent > 0 && <span className="chip warn">{asked(record, now)}</span>}
         </span>
       )
     },
     {
+      id: 'class',
+      label: t('cards.player.detail.class'),
+      // Small, a person is a level, a name and when they were last seen; each
+      // size up adds what the client has learned of them (`lib/cardSize.ts`).
+      from: 'medium',
+      value: (record) => record.className,
+      cell: (record) => record.className
+    },
+    {
+      id: 'alignment',
+      label: t('cards.realm.column.standing'),
+      from: 'large',
+      // The realm's own ranking, as on the Realm card, and its own word.
+      value: (record) => standingRank(record.alignment),
+      cell: (record) => record.alignment
+    },
+    {
       id: 'where',
       label: t('cards.player.detail.where'),
-      // Small, a person is a name and when they were last seen; large adds
-      // what the client has learned of them (`lib/cardSize.ts`).
       from: 'medium',
       value: (record) => record.lastRoomName ?? record.lastRoom,
       cell: (record) => (
@@ -215,6 +279,16 @@ function PlayersCard({
           {place(record)}
         </RoomName>
       )
+    },
+    {
+      id: 'gang',
+      label: t('cards.realm.column.gang'),
+      from: 'large',
+      value: (record) => record.gang,
+      cell: (record) =>
+        record.gang === null ? null : (
+          <GangName className="player-gang" gang={record.gang} onSelect={onSelectGang} />
+        )
     },
     {
       id: 'seen',
@@ -249,21 +323,6 @@ function PlayersCard({
           )}
         </span>
       )
-    },
-    {
-      id: 'level',
-      label: t('cards.player.detail.level'),
-      numeric: true,
-      from: 'large',
-      value: (record) => record.level,
-      cell: (record) => record.level ?? <span className="quiet-note">—</span>
-    },
-    {
-      id: 'class',
-      label: t('cards.player.detail.class'),
-      from: 'large',
-      value: (record) => record.className,
-      cell: (record) => record.className ?? <span className="quiet-note">—</span>
     }
   ];
 
@@ -282,19 +341,27 @@ function PlayersCard({
         sheets={sheets}
       />
       {/*
-        Large, how the levels a gang list stated spread, in bands of five:
-        whether the people about are above this character or below it.
+        Large, how the levels a gang list stated spread, in bands of five,
+        with this character's own band marked: whether the people about are
+        above this character or below it.
       */}
       {spread === null ? null : (
         <figure className="players-levels from-large">
           <figcaption>
             <span>{t('cards.players.levelsHeading')}</span>
             <span className="quiet-note">
-              {t('cards.players.levelsRange', {
-                low: spread.low,
-                high: spread.high,
-                known: spread.known
-              })}
+              {ownLevel === null
+                ? t('cards.players.levelsRange', {
+                    low: spread.low,
+                    high: spread.high,
+                    known: spread.known
+                  })
+                : t('cards.players.levelsRangeOwn', {
+                    low: spread.low,
+                    high: spread.high,
+                    known: spread.known,
+                    own: ownLevel
+                  })}
             </span>
           </figcaption>
           <div className="players-levels-chart">
@@ -315,7 +382,9 @@ function PlayersCard({
         returnFocus={chrome.returnFocus}
         rowAttrs={(record) => ({
           'data-selected': playerKey(record.name) === subject ? 'true' : undefined,
-          'data-offline': record.online ? undefined : 'true'
+          'data-offline': record.online ? undefined : 'true',
+          'data-hostile': isHostile(record.alignment) ? 'true' : undefined,
+          'data-asking': record.commandsSent > 0 ? 'true' : undefined
         })}
         rows={players}
         session={session}

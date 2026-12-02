@@ -2,7 +2,7 @@ import { memo, useMemo } from 'react';
 
 import { t } from '../lib/i18n';
 import { GangName } from '../lib/gangs';
-import { PlayerName } from '../lib/players';
+import { PlayerName, standingRank } from '../lib/players';
 import type { PopoverAnchor } from '../lib/popover';
 
 import BentoCard, { type CardChrome } from './BentoCard';
@@ -36,26 +36,6 @@ export interface RealmCardProps extends CardChrome {
   /** A gang clicked, and where: the Gang flyout slides out beside this card. */
   onSelectGang?(gang: string, anchor: PopoverAnchor): void;
 }
-
-/**
- * Worst first.
- *
- * The card is read at a glance and usually only the top of it: whoever the
- * realm thinks least of belongs where the eye lands. Within a rank, by name, so
- * the order is stable between listings and somebody does not appear to move
- * because a title changed.
- */
-const RANK: Record<string, number> = {
-  FIEND: 0,
-  Villain: 1,
-  Criminal: 2,
-  Outlaw: 3,
-  Seedy: 4,
-  Neutral: 5,
-  Lawful: 6,
-  Good: 7,
-  Saint: 8
-};
 
 /**
  * The four groups the roster can be cut into.
@@ -110,15 +90,9 @@ function standing(entry: Adventurer): Standing {
     : 'neutral';
 }
 
-// Unknown sits between the hostile and the harmless: it is not a reason to
-// relax, and not a reason to sound an alarm either. Stated once so the card's
-// own order and the sortable Standing column cannot drift apart.
-function rankOf(alignment: Adventurer['alignment']): number {
-  return alignment === null ? 4.5 : (RANK[alignment] ?? 4.5);
-}
-
+/** Worst first, then by name, so the order is stable between listings. */
 function order(a: Adventurer, b: Adventurer): number {
-  const difference = rankOf(a.alignment) - rankOf(b.alignment);
+  const difference = standingRank(a.alignment) - standingRank(b.alignment);
   return difference !== 0 ? difference : a.name.localeCompare(b.name);
 }
 
@@ -227,7 +201,7 @@ function RealmCard({
       // Sorted by the realm's own ranking rather than alphabetically: `FIEND`
       // before `Good` is the order that means something here, and A-to-Z would
       // put `Criminal` next to `Good` and call it a sort.
-      value: (entry) => rankOf(entry.alignment),
+      value: (entry) => standingRank(entry.alignment),
       cell: (entry) => {
         /* The standing is a word, never only a hue: §6, and this is the card
            where that matters most. A narrow card draws the dot and keeps the

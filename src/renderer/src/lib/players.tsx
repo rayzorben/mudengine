@@ -92,6 +92,53 @@ export function place(record: PlayerRecord): string {
     : t('players.sighting.unplacedRoom');
 }
 
+/**
+ * Worst first.
+ *
+ * A listing is read at a glance and usually only the top of it: whoever the
+ * realm thinks least of belongs where the eye lands.
+ */
+const STANDING_RANK: Record<string, number> = {
+  FIEND: 0,
+  Villain: 1,
+  Criminal: 2,
+  Outlaw: 3,
+  Seedy: 4,
+  Neutral: 5,
+  Lawful: 6,
+  Good: 7,
+  Saint: 8
+};
+
+/**
+ * Where an alignment sorts on the Realm and Players cards. Unknown sits
+ * between the hostile and the harmless: it is not a reason to relax, and not
+ * a reason to sound an alarm either. Stated once so the two cards' Standing
+ * columns and the Realm card's own order cannot drift apart.
+ */
+export function standingRank(alignment: PlayerRecord['alignment']): number {
+  return alignment === null ? 4.5 : (STANDING_RANK[alignment] ?? 4.5);
+}
+
+/** Somebody's level beside this character's. */
+export type LevelAgainst = 'above' | 'near' | 'below';
+
+/**
+ * How somebody's level compares with this character's: within `near` levels
+ * either way is near (`tuning.view.playerLevelNear`). Null while either level
+ * is unknown, since a comparison with a level nobody has stated would be a
+ * guess.
+ */
+export function levelAgainst(
+  theirs: number | null,
+  own: number | null,
+  near: number
+): LevelAgainst | null {
+  if (theirs === null || own === null) return null;
+  if (theirs > own + near) return 'above';
+  return theirs < own - near ? 'below' : 'near';
+}
+
 /** What the name tests read off the character beside the registry: its own name and the roster. */
 type Roster = Pick<CharacterState, 'name' | 'online'>;
 

@@ -249,6 +249,8 @@ function cardBody(id: CardId, ctx: CardContext): ReactNode {
           goToRoom={ctx.goToRoom}
           inGame={ctx.inGame}
           onSelect={ctx.selectPlayer}
+          onSelectGang={ctx.selectGang}
+          ownLevel={character.progress.level}
           players={view.players}
           session={ctx.session}
           shares={ctx.shares}

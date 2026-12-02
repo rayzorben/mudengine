@@ -4177,6 +4177,8 @@ cards:
     title: Player
     unknownName: No record for {name} yet.
   players:
+    # The chip beside somebody who sent an `@` command: the command, then its age.
+    asked: '{command} {when}'
     badge:
       asking: '{asking} asking'
       known: '{count} known'
@@ -4189,8 +4191,17 @@ cards:
       asking: asking
       gone: offline
       here: here
+    # The level square before a name, on hover: the level, and how it compares
+    # with this character's own.
+    level:
+      above: 'Level {level}, above yours'
+      below: 'Level {level}, below yours'
+      known: 'Level {level}'
+      near: 'Level {level}, within {near} of yours'
+      unknown: Level not known
     levelsHeading: Levels
     levelsRange: '{low} to {high}, {known} known'
+    levelsRangeOwn: '{low} to {high}, {known} known, yours is {own}'
     online: online
     # The characters other players share with this one, as their own clients
     # state them (todo 20261031-1156-01). A figure not sent is unknown.
