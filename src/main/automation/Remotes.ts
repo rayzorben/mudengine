@@ -642,6 +642,11 @@ export class Remotes implements SessionModule {
     this.regroup.release();
   }
 
+  /** The walk was stopped for `reason`. See `PartyRegroup.stopped`. */
+  stopRegroup(reason: string): void {
+    this.regroup.stopped(reason);
+  }
+
   /** An `abil` listing has been applied to `state`. See `AbilitiesRemote.onListing`. */
   onAbilityListing(state: CharacterState): void {
     this.abilities.onListing(state);
@@ -1660,6 +1665,7 @@ export class Remotes implements SessionModule {
       case 'forget': {
         // The realm's own word for dropping somebody from a party this
         // character leads. `disband` ends the whole party and is not this.
+        this.regroup.forgo(from);
         this.queue.enqueue({
           command: `uninvite ${from}`,
           priority: 'user',

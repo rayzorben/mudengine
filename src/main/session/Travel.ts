@@ -241,7 +241,7 @@ export interface TravelParts {
   /** The leader's question to each member about a room's spell on the way, and `@do` (todo 20261021-1200-01). */
   readonly remotes: Pick<
     Remotes,
-    'ask' | 'away' | 'leftBehind' | 'regrouping' | 'releaseRegroup'
+    'ask' | 'away' | 'leftBehind' | 'regrouping' | 'releaseRegroup' | 'stopRegroup'
   > & {
     stoppers: StopperOutfitParts['stoppers'];
   };
@@ -3108,6 +3108,8 @@ export class Travel implements SessionModule {
      * go with it, so a route walked by hand after is not stopped for them.
      */
     this.partyWait.stopByPerson();
+    // The wait behind a portal held this walk; the next one is not held for it.
+    this.remotes.stopRegroup(reason);
     // Before its trip and its walk back are ended below, or their ending would walk the lap on.
     this.retry.cancel(reason);
     this.heldTrip = false;

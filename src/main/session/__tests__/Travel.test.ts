@@ -180,6 +180,7 @@ function travel(
       leftBehind: vi.fn(),
       regrouping: () => false,
       releaseRegroup: vi.fn(),
+      stopRegroup: vi.fn(),
       stoppers: {
         settle: vi.fn<TravelParts['remotes']['stoppers']['settle']>(() => ({
           asking: [],
@@ -1322,6 +1323,12 @@ describe('a walk held for the inventory', () => {
     const { travel: moving, parts } = holding();
     moving.stopMoving();
     expect(parts.itemErrand.abandon).toHaveBeenCalledWith(personStop(null));
+  });
+
+  it('ends the wait for the party behind a portal when the player presses Stop', () => {
+    const { travel: moving, parts } = holding();
+    moving.stopMoving();
+    expect(parts.remotes.stopRegroup).toHaveBeenCalledWith(personStop(null));
   });
 
   it('walks nowhere once the player has pressed Stop, and says so', () => {

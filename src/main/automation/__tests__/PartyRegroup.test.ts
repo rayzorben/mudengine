@@ -446,6 +446,78 @@ describe('leading the party through a portal', () => {
     walk.dispose();
     it.dispose();
   });
+
+  const left = (groups: Record<string, string>): Block =>
+    ({ type: 'party-left', seq: 2, at: 0, domain: 'presence', groups }) as unknown as Block;
+
+  /* Rayzor, 2026-11-30: Yang sent @forget behind `sys go sil` and the walk stood for him. */
+  it('walks on once every member waited for has sent @forget or been uninvited, said', () => {
+    const said: string[] = [];
+    const it = new PartyRegroup(config(), queue, { notice: (line) => said.push(line) });
+    let now = state('1/1', ['Soul', 'Yang']);
+    const walk = new Walker(config(), queue, {
+      stateNow: () => now,
+      stepping: (command, direction, to) => it.stepping(command, direction, to, now),
+      regrouping: (at) => it.regrouping(at)
+    });
+    walk.start(
+      routeOf(stepOf(1, 2, 'e', { direction: 'portal', command: 'go vortex' }), stepOf(2, 3, 'e')),
+      now
+    );
+    drain();
+    now = state('1/2', [], []);
+    walk.onCharacter(now);
+    it.onCharacter(now);
+    it.onBlock(listing);
+    vi.advanceTimersByTime(TUNING.walk.holdMs * 2);
+    expect(walk.progress.hold).toBe('party');
+
+    it.forgo('yang');
+    expect(said.at(-1)).toBe(
+      t('automation.party.regroupDropped', { who: 'Yang', members: 'Soul' })
+    );
+    // The uninvite's answer behind the @forget finds Yang already gone.
+    const told = said.length;
+    it.onBlock(left({ player: 'Yang', removed: 'has been removed' }));
+    expect(said).toHaveLength(told);
+    expect(it.regrouping(now)).toBe(true);
+
+    it.onBlock(left({ player: 'Soul', removed: 'has been removed' }));
+    expect(said.at(-1)).toBe(t('automation.party.regroupNobodyLeft', { who: 'Soul' }));
+    expect(it.regrouping(now)).toBe(false);
+    vi.advanceTimersByTime(TUNING.walk.holdMs + 50);
+    expect(sent.at(-1)).toBe('e');
+    expect(walk.progress.hold).toBeNull();
+    walk.dispose();
+    it.dispose();
+  });
+
+  it('keeps waiting through the leave and disband lines the portal itself prints', () => {
+    const it = regroup();
+    it.stepping('go vortex', 'portal', '3/681', state('3/25', ['Soul']));
+    drain();
+    it.onBlock(left({ player: 'Soul' }));
+    it.onBlock(left({ disbanded: 'Your party has been disbanded' }));
+    expect(it.regrouping(far)).toBe(true);
+    it.forgo('Soul');
+    expect(it.regrouping(far)).toBe(false);
+    it.dispose();
+  });
+
+  /* Rayzor, 2026-12-01: Stop and a second sale stood in the Halls of the Dead behind the wait for Yang. */
+  it('ends the wait when the walk it held is stopped, said, and only while waiting', () => {
+    const said: string[] = [];
+    const it = new PartyRegroup(config(), queue, { notice: (line) => said.push(line) });
+    it.stopped('you pressed Stop');
+    expect(said).toEqual([]);
+    it.stepping('go vortex', 'portal', '3/681', state('3/25', ['Soul']));
+    drain();
+    expect(it.regrouping(far)).toBe(true);
+    it.stopped('you pressed Stop');
+    expect(said.at(-1)).toBe(t('automation.party.regroupStopped', { reason: 'you pressed Stop' }));
+    expect(it.regrouping(far)).toBe(false);
+    it.dispose();
+  });
 });
 
 describe('the decision behind the say, the wait and the invitation (todo 119)', () => {

@@ -7,8 +7,9 @@
  * compass slot is neither (`Exits.SuccessMoveThroughExit`). On landing it sends
  * `par`, invites back a member standing here who is out of the party, and
  * holds the walk (`Holds.holdForParty`) until everyone is here and in it, or
- * `party.regroupMinutes` runs out (0: no limit), or the player walks on (todo
- * 849). See `mudengine-automation` › parts/remotes.md.
+ * `party.regroupMinutes` runs out (0: no limit), the player walks on (todo
+ * 849), or every member waited for sent `@forget` or was uninvited. See
+ * `mudengine-automation` › parts/remotes.md.
  */
 import { t } from '../app/i18n';
 import { partyMembers, standingHere, type CharacterState } from '../../shared/character';
@@ -211,7 +212,36 @@ export class PartyRegroup {
     return true;
   }
 
+  /**
+   * The walk the wait held was stopped, by a person's Stop or by this
+   * character starting to follow somebody, so the next walk is not held for it
+   * (Rayzor, 2026-12-01: Stop and a second sale stood behind the wait for
+   * Yang). Said only while waiting.
+   */
+  stopped(reason: string): void {
+    if (!this.held) return;
+    this.end();
+    this.events.notice?.(t('automation.party.regroupStopped', { reason }), REGROUP);
+  }
+
+  /**
+   * `who` asked to be dropped (`@forget`): not waited for any longer. Their
+   * `uninvite`'s answer reaches `onBlock` too, and finds them gone.
+   */
+  forgo(who: string): void {
+    this.drop((member) => member.toLowerCase() === who.toLowerCase());
+  }
+
   onBlock(block: Block): void {
+    /*
+     * The leader's own `uninvite` (`has been removed`). `Your party has been
+     * disbanded.` is not read: the server prints it when a crossing's drops
+     * empty the party (Rayzor, OCI, 2026-10-31), so it says nothing of a wait.
+     */
+    if (block.type === 'party-left' && block.groups['removed'] !== undefined) {
+      const who = block.groups['player'];
+      if (who !== undefined) this.forgo(who);
+    }
     const gathering = this.gathering;
     if (gathering === null) return;
     if (block.type === 'party-roster' || block.type === 'party-alone') gathering.listed = true;
@@ -315,6 +345,30 @@ export class PartyRegroup {
     const held = this.held;
     this.end();
     if (held) this.events.notice?.(t('automation.party.regroupLeft'), REGROUP);
+  }
+
+  /**
+   * The members `gone` picks are out of the party by their word or the
+   * leader's (Rayzor, 2026-11-30: Yang sent `@forget` and was uninvited after
+   * `sys go sil`, and the walk stood in the Halls of the Dead for him). The
+   * last one gone ends the wait and the walk goes on, said either way.
+   */
+  private drop(gone: (member: string) => boolean): void {
+    const waiting = this.gathering ?? this.crossing;
+    if (!this.held || waiting === null) return;
+    const dropped = waiting.members.filter(gone);
+    if (dropped.length === 0) return;
+    waiting.members = waiting.members.filter((member) => !gone(member));
+    const who = dropped.join(', ');
+    if (waiting.members.length > 0) {
+      this.events.notice?.(
+        t('automation.party.regroupDropped', { who, members: waiting.members.join(', ') }),
+        REGROUP
+      );
+      return;
+    }
+    this.events.notice?.(t('automation.party.regroupNobodyLeft', { who }), REGROUP);
+    this.end();
   }
 
   private gather(gathering: Gathering, state: CharacterState): void {
