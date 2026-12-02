@@ -1221,6 +1221,12 @@ tuning:
     # settles for nothing.
     followSettleMs: 350
 
+    # How many steps away a room's spell is readied for while following a
+    # leader: the leader's step moves the follower with no command of its own,
+    # so the follower uses its ward and wears what blocks the spell this far
+    # ahead. Two leaves one whole step of the leader's for the `use` to land.
+    wardFollowSteps: 2
+
     # Slack on a run's predicted round: a step goes only when two steps and
     # this fit before it, and a round that went off within this is taken as
     # just fired. Measured on Paradigm: a round's first blow is 250 ms from the

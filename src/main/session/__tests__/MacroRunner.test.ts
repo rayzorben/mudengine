@@ -54,6 +54,8 @@ describe('a macro', () => {
   let runner: MacroRunner;
   let refusals: SneakRefusals;
   let returns: ReturnCommand[];
+  /** The move into a room that wants its ward used first (`RoomAhead`), or null. */
+  let wardedMove: string | null;
 
   const parts = (): MacroRunnerParts => ({
     send: (data) => typed.push(data.trim()),
@@ -81,7 +83,14 @@ describe('a macro', () => {
       onWalk();
       return walkAnswer;
     },
-    routeOwed: () => owed
+    routeOwed: () => owed,
+    ahead: {
+      lineOwes: (line) => line === wardedMove,
+      beforeLine: (line) => {
+        if (line !== wardedMove) return;
+        queue.enqueue({ command: 'use waterskin', priority: 'user', coalesceKey: 'ward:711' });
+      }
+    }
   });
 
   /** Each prompt credits one command and lets the next go. */
@@ -108,6 +117,7 @@ describe('a macro', () => {
     typed = [];
     notices = [];
     returns = [];
+    wardedMove = null;
     mob = null;
     keys = {};
     aliases = {};
@@ -137,6 +147,32 @@ describe('a macro', () => {
   afterEach(() => {
     queue.dispose();
     vi.useRealTimers();
+  });
+
+  // The player's own move into a room whose spell a carried item stops (2026-12-01).
+  describe('a move into a room that wants something first', () => {
+    it('queues the move behind what the room wants', () => {
+      wardedMove = 'jump down';
+      runner.run('jump down');
+      expect(typed).toEqual([]);
+      expect(sent).toEqual(['use waterskin']);
+      prompts(1);
+      expect(sent).toEqual(['use waterskin', 'jump down']);
+    });
+
+    it('readies for the first command of a line of several', () => {
+      wardedMove = 'e';
+      runner.run('e;get all');
+      prompts(1);
+      expect(sent).toEqual(['use waterskin', 'e']);
+    });
+
+    it('sends any other move as typed', () => {
+      wardedMove = 'jump down';
+      runner.run('e');
+      expect(typed).toEqual(['e']);
+      expect(sent).toEqual([]);
+    });
   });
 
   // Steps worked out at their turn (todo 83): a client command and `{mob}`.

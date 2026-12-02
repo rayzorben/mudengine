@@ -35,14 +35,17 @@ export function caughtInTerminal(line: string, aliases: Aliases): boolean {
 /**
  * What to send instead of `chunk` when it is a bare Enter committing
  * `outbound` (the shadow of the server's line), or null where it goes as is.
+ * `owes` is a move into a room that wants something sent first
+ * (`RoomAhead.lineOwes`): the line is taken back so that can go ahead of it.
  */
 export function takeBackAtEnter(
   outbound: string,
   chunk: string,
-  aliases: Aliases
+  aliases: Aliases,
+  owes: (line: string) => boolean = () => false
 ): TakenBack | null {
   if (!/^(?:\r\n?|\n)$/.test(chunk)) return null;
   const line = outbound.trim();
-  if (!caughtInTerminal(line, aliases)) return null;
+  if (!caughtInTerminal(line, aliases) && !owes(line)) return null;
   return { erase: '\b'.repeat(outbound.length), line };
 }

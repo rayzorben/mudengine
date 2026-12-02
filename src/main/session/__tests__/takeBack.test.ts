@@ -23,6 +23,16 @@ describe('a line taken back at Enter', () => {
     expect(takeBackAtEnter('', '\r', {})).toBeNull();
   });
 
+  // The ward goes ahead of the move, so the move is taken back to go behind it (2026-12-01).
+  it('takes back a move into a room that wants something sent first', () => {
+    const owes = (line: string): boolean => line === 'jump down';
+    expect(takeBackAtEnter('jump down', '\r', {}, owes)).toEqual({
+      erase: '\b'.repeat(9),
+      line: 'jump down'
+    });
+    expect(takeBackAtEnter('jump up', '\r', {}, owes)).toBeNull();
+  });
+
   it('takes back a line that opens on an alias (todo 74)', () => {
     const aliases = { kk: 'pu kobold' };
     expect(takeBackAtEnter('kk thief', '\r', aliases)).toEqual({

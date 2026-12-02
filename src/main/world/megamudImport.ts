@@ -13,6 +13,7 @@
  */
 import { movementEffect } from '../../shared/commands';
 import type { MegamudPath } from '../../shared/loops';
+import { wayTyped } from '../../shared/typedWay';
 import { roomId, type RoomId, type WorldRoom } from '../../shared/world';
 import type { Traveller, WorldGraph } from './WorldGraph';
 import { reduceWaypoints } from './loopDraft';
@@ -109,13 +110,10 @@ export function replay(
       .trim()
       .toLowerCase();
     command = LONG[command] ?? command;
-    const exit = DIRECTIONS.has(command)
-      ? here.exits.find((entry) => entry.direction === command)
-      : here.exits.find((entry) => entry.requirement?.commands?.includes(command));
+    const way = wayTyped(here, command);
+    const exit = way !== null && 'exit' in way ? way.exit : undefined;
     // A portal is a room command with a destination (`enter portal`), not an exit.
-    const portal = exit
-      ? undefined
-      : here.commands?.find((entry) => entry.to && entry.say.includes(command));
+    const portal = way !== null && 'command' in way ? way.command : undefined;
     if (portal?.to) {
       const next = world.byId(portal.to);
       if (!next) return null;

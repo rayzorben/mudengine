@@ -76,7 +76,7 @@ import type { AreaSearch } from '../automation/AreaSearch';
 import { QuestRunner } from '../automation/QuestRunner';
 import { EquipmentManager } from '../automation/EquipmentManager';
 import { placeReads } from './placeReads';
-import { Wards } from '../automation/Wards';
+import type { Wards } from '../automation/Wards';
 import { RealmMenu } from './RealmMenu';
 import { RecoveredLoot } from './RecoveredLoot';
 import { RowOverrides } from '../automation/RowOverrides';
@@ -129,6 +129,7 @@ import { areaSearchTrip, gearRecoveryTrip } from './collectPlanner';
 import { CarryOver } from './CarryOver';
 import { UNSTATED_WORDS, Vocabulary, type VocabularyParts } from './Vocabulary';
 import { itemPlanner } from './itemPlanner';
+import { RoomAhead } from './RoomAhead';
 import { RoomHazards } from './RoomHazards';
 import { droppedNotice } from './macros';
 import { MacroRunner } from './MacroRunner';
@@ -414,6 +415,7 @@ export class SessionManager {
   private readonly questRunner: QuestRunner;
   /** Keeping a room's ward up off a carried item (todo 105). */
   private readonly wards: Wards;
+  private readonly ahead: RoomAhead;
   /** Which kit the character should be in, and getting it there (todo 00). */
   private readonly gear: EquipmentManager;
   /** Resting next door to a lair rather than in it. See `RestAway`. */
@@ -843,8 +845,8 @@ export class SessionManager {
         this.gear.beforeStep(state);
         this.light.beforeStep(ahead, state);
       },
-      // And the ward the room ahead wants, off the pack (todo 105).
-      wardFor: (to, state) => this.wards.beforeStep(to, state),
+      // And what the room ahead wants first, off the pack (todo 105).
+      wardFor: (to, state) => void this.ahead.step(to, state),
       // Whether a fight here is one auto-combat will fight: the walk waits out
       // nothing else (`Holds.canEndAFight`), and never past an escape's move.
       willFight: () => this.combat.wouldFight,
@@ -924,24 +926,13 @@ export class SessionManager {
     });
     this.deathSummons = new DeathSummons(floor);
     // The light, asked before each step and arrival; a torch not lit is traced as a decision.
-    /*
-     * And the ward a room wants, kept up off the pack (todo 105): the realm names the spell that
-     * stops a room's effect and the item whose use casts it, used before the step and when the
-     * spell lapses, on its own clock at the realm's speed; the router counts a carried one as up.
-     */
-    this.wards = new Wards(
-      automation.health,
-      automation.enabled,
-      this.queue,
-      {
-        hazardAt: (room) => this.errands.hazardAt(room),
-        itemsCasting: (spell) => this.world?.itemsCasting(spell) ?? [],
-        spellById: (id) => this.world?.spellById(id) ?? null,
-        spellsUp: (state) => this.errands.spellsUp(state),
-        realmSpeed
-      },
-      { notice }
-    );
+    // And what the room ahead wants first: its ward used, its stopper worn (`RoomAhead`, todo 105).
+    this.ahead = new RoomAhead({
+      ...{ health: automation.health, enabled: automation.enabled, queue: this.queue, notice },
+      ...{ errands: this.errands, world: () => this.world, realmSpeed },
+      pendingMoves: () => this.tracker.pendingMoves
+    });
+    this.wards = this.ahead.wards;
     this.light = new AutoLight(automation.movement, automation.enabled, this.queue, {
       ...reports,
       ...lightEvents(this.world, () => this.travel.isRetreating(), moveInFlight)
@@ -1551,7 +1542,8 @@ export class SessionManager {
       roomNamed: (request) => roomNamed(request, this.errands),
       // The player's own route, as the palette's Go to walks it.
       walkTo: (at) => walkTo(at, this.errands, (way) => this.travel.walkForPlayer(way)),
-      routeOwed: () => this.travel.owesRoute
+      routeOwed: () => this.travel.owesRoute,
+      ahead: this.ahead
     });
     this.statHold = new StatScreenHold(this.queue, this.publisher, sink, () => this.dropTyped());
     this.gearDesk = gearDesk({
@@ -1645,6 +1637,7 @@ export class SessionManager {
       { module: this.chest },
       { module: this.light, configure: (a) => this.light.configure(a.movement, a.enabled) },
       { module: this.wards, configure: (a) => this.wards.configure(a.health, a.enabled) },
+      { module: this.ahead },
       { module: this.gear, configure: (a) => this.gear.configure(a.gear, a.enabled) },
       { module: this.stealth, configure: (a) => this.stealth.configure(a, a.enabled) },
       {
@@ -2014,7 +2007,9 @@ export class SessionManager {
   send(data: string): void {
     // A line the client reads itself is erased at Enter, not committed (`takeBack.ts`).
     const reads = this.queue.holding === null && this.tracker.current.phase === 'in-game';
-    const back = reads ? takeBackAtEnter(this.outbound, data, this.automationConfig.aliases) : null;
+    const owes = (line: string): boolean => this.ahead.lineOwes(line, this.tracker.current);
+    const { aliases } = this.automationConfig;
+    const back = reads ? takeBackAtEnter(this.outbound, data, aliases, owes) : null;
     if (back !== null) {
       this.send(back.erase);
       this.sendMacro(back.line);
@@ -2538,7 +2533,7 @@ export class SessionManager {
      */
     if (block.type === 'user-dies') {
       this.travel.stopGoingAnywhere();
-      this.wards.died();
+      this.ahead.died();
     }
 
     this.noticeRealmMismatch(block);
@@ -2794,8 +2789,8 @@ export class SessionManager {
       // the walker has the character, because a torch is never put out
       // mid-route: the next step may be dark again.
       this.light.onCharacter(state, this.walker.walking);
-      // And the ward this room wants, when its spell has lapsed (todo 105).
-      this.wards.onCharacter(state, roomAddress(state.room));
+      // And the ward this room wants when its spell has lapsed, or a follower's rooms ahead (todo 105).
+      this.ahead.onCharacter(state);
       // And the key to a way out of this room, off this room's floor.
       this.keys.onCharacter(state);
       this.events.onCharacter(state);

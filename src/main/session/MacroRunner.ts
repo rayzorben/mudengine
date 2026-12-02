@@ -61,6 +61,11 @@ export interface MacroRunnerParts extends MacroParts {
   walkTo(at: RoomReference): { stepCount: number; room: string } | string;
   /** Whether a detour's walk still owes the route it interrupted (`Travel.owesRoute`). */
   routeOwed(): boolean;
+  /** What the room a line moves into wants first: a ward used, a stopper worn (`RoomAhead`). */
+  ahead: {
+    lineOwes(line: string, state: CharacterState): boolean;
+    beforeLine(line: string, state: CharacterState): void;
+  };
 }
 
 type Action = Extract<MacroStep, { kind: 'goto' | 'sneak' }> | MoveSneak;
@@ -117,10 +122,14 @@ export class MacroRunner implements SessionModule {
     if (read === null) {
       const plain = asTyped(line) ?? line;
       const step: MacroStep = { kind: 'send', command: plain, times: 1, fills: [] };
-      // A line marked as typed goes as typed; a move goes behind its `sn`, but
-      // never into a held queue or over a macro still waiting, as it never has.
+      // A line marked as typed goes as typed; a move goes behind its `sn` and
+      // what the room ahead wants first, but never into a held queue or over
+      // a macro still waiting, as it never has.
       const queued = asTyped(line) === null && this.running === null && !parts.queue.holding;
-      if (!queued || !this.sneaksMoves([step])) return parts.send(`${plain}\r`);
+      const owes = parts.ahead.lineOwes(plain, parts.state());
+      // Sent as typed over a waiting macro or a held queue: said, since the room ahead wanted something.
+      if (owes && !queued) parts.notice(t('session.macro.nothingAhead'));
+      if (!queued || !(owes || this.sneaksMoves([step]))) return parts.send(`${plain}\r`);
       return this.start(line, [step]);
     }
     const book = macroBook(parts.keys(), parts.automation().aliases);
@@ -170,6 +179,9 @@ export class MacroRunner implements SessionModule {
       this.stop(before, t('session.macro.replaced', { line: before.batch.line }));
     }
     this.runs += 1;
+    // Only the first command leaves the room stood in; a later move's room is not known yet.
+    const first = steps[0];
+    if (first?.kind === 'send') parts.ahead.beforeLine(first.command, parts.state());
     const rest = this.sneaksMoves(steps) ? sneakBeforeMoves(steps) : [...steps];
     const run: Run = { batch: this.batchFor(line), rest, waiting: null };
     this.running = run;

@@ -1531,6 +1531,15 @@ const TUNING_DEFAULTS = {
      */
     followSettleMs: 350,
     /**
+     * How many steps away a room's spell is readied for while following a
+     * leader (`session/RoomAhead.ts`): the leader's step moves the follower
+     * with no command of its own, so its ward is used and its stopper worn
+     * this far ahead. Two gives one whole step of the leader's for the `use`
+     * to land. Brakkle, following Rayzor into the desert on Paradigm
+     * 2026-12-02, drank after arriving.
+     */
+    wardFollowSteps: 2,
+    /**
      * Slack on a run's predicted round (`walk/OffRounds.ts`): a step goes
      * only when two steps and this fit before it, and a round that went off
      * within this is taken as just fired. Measured 2026-10-05 on Paradigm over

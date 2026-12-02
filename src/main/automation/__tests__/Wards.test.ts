@@ -121,6 +121,21 @@ describe('keeping a room’s ward up', () => {
     expect(sent).toEqual([]);
   });
 
+  /* The player's own move asks in their band, and is told whether to wait behind the use. */
+  it('says whether a use is owed and queued, in the band of the move asking', () => {
+    const wards = make();
+    const state = standing([carried('waterskin')]);
+    expect(wards.owed('12/300', state)).toBe(true);
+    expect(sent).toEqual([]);
+    expect(wards.beforeStep('12/300', state, 'user')).toBe(true);
+    expect(offers.intents.map((intent) => intent.priority)).toEqual(['user']);
+    // Asked for: not owed again inside the retry floor, nor with the ward up.
+    expect(wards.owed('12/300', state)).toBe(false);
+    expect(wards.beforeStep('12/300', state)).toBe(false);
+    expect(wards.owed('12/301', state)).toBe(false);
+    expect(wards.owed('12/300', standing([]))).toBe(false);
+  });
+
   /* A quest run that bought the skins lends the switch, and says so both ways, once. */
   it('acts for a quest run though the switch is off, until the run gives it back', () => {
     const wards = make(health({ useWards: false }));

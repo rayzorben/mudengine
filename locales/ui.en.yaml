@@ -6170,7 +6170,7 @@ settings:
     useWards: Counter Room Spells
     useWardsHint:
       Uses a carried item before entering a room whose spell it blocks, and again when it
-      wears off; each use costs a charge and a round.
+      wears off; each use costs a charge and a round. Also wears a carried item that blocks one.
     wardRow:
       one: against {hazard}, cast in {rooms} room
       many: against {hazard}, cast in {rooms} rooms
@@ -7418,6 +7418,8 @@ session:
     moveSneakUnanswered: Nothing answered the sn, so the move goes without knowing whether this
       character is sneaking.
     movingRefused: 'Moving without sneaking: the game says you may not sneak right now.'
+    nothingAhead: That move went as typed, so what the room ahead wants was not sent first; it goes
+      on arrival.
     gotoNone: 'Dropped the rest of that macro: no room matches {request}.'
     gotoSeveral: 'Dropped the rest of that macro: {request} matches {addresses}; name one.'
     gotoRefused: 'Dropped the rest of that macro: no walk to {request} ({reason}).'
@@ -7910,6 +7912,10 @@ automation:
     reason: 'using {item} for {spell} against {hazard}'
     using: 'Using {item} for {spell}: the rooms ahead cast {hazard}, and nothing you carry blocks
       it.'
+    wearReason: 'wearing {item} against {hazard}'
+    wearing: 'Wearing {item}: the rooms ahead cast {hazard}, and it blocks that.'
+    wearNotAgain: '{item} is still not worn after one wear, so it is not asked for again until a
+      death or a reconnect. Carried, it still blocks {hazard}.'
     nothingCarried: The rooms ahead cast {hazard}, which {spells} would block, and you carry nothing
       that casts one of them.
     lentForRun: 'Using wards for the quest run: the plan bought them to be used, even though "Follow

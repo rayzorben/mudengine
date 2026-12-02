@@ -766,9 +766,9 @@ export class Errands implements SessionModule {
     return plan;
   }
 
-  /** Every room the character can walk to from `from` as it stands, kept (`Navigation.withinNow`). */
-  reachNow(from: RoomId): ReadonlyMap<RoomId, number> {
-    return this.navigation.withinNow(from, Number.POSITIVE_INFINITY);
+  /** Every room the character can walk to from `from` as it stands, within `steps` moves, kept (`Navigation.withinNow`). */
+  reachNow(from: RoomId, steps = Number.POSITIVE_INFINITY): ReadonlyMap<RoomId, number> {
+    return this.navigation.withinNow(from, steps);
   }
 
   /**

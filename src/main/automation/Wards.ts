@@ -142,9 +142,18 @@ export class Wards implements SessionModule {
     return this.enabled && (this.config.useWards || this.lent);
   }
 
-  /** A step is about to go into `to`: the ward for it goes out first, in the same band. */
-  beforeStep(to: RoomId, state: CharacterState): void {
-    this.keep(to, state, 'movement');
+  /**
+   * A move is about to go into `to`: the ward for it goes out first, in the
+   * move's own band (the walk's, or `user` for a line the player sent).
+   * Whether a use was queued.
+   */
+  beforeStep(to: RoomId, state: CharacterState, band: Priority = 'movement'): boolean {
+    return this.keep(to, state, band);
+  }
+
+  /** Whether `beforeStep` into `to` would use something now. Asks and says nothing. */
+  owed(to: RoomId, state: CharacterState): boolean {
+    return this.choose(to, state)?.carried !== undefined;
   }
 
   /** Standing in a warded room while the spell lapses: used again. */
@@ -188,23 +197,31 @@ export class Wards implements SessionModule {
     return lapses !== undefined && lapses > now;
   }
 
-  private keep(room: RoomId, state: CharacterState, priority: Priority): void {
-    if (!this.using()) return;
+  /**
+   * What the room wants of the pack now: the ward to use and the carried item
+   * that casts it, the wards alone where nothing carried casts one, or null
+   * where nothing is wanted or a use was asked for inside the retry floor.
+   */
+  private choose(
+    room: RoomId,
+    state: CharacterState
+  ): { cast: WorldSpell; spells: number[]; ward?: number; carried?: string } | null {
+    if (!this.using()) return null;
     // An unlisted pack is not an empty one: nothing is used off a listing
     // nobody has read, and nothing is refused on its account either.
-    if (state.inventory.listedAt === null) return;
+    if (state.inventory.listedAt === null) return null;
     const found = this.sources.hazardAt(room);
-    if (found === null) return;
+    if (found === null) return null;
     const { spell: cast } = found;
     // Only a ward that takes something off at this character's level is worth a use.
     const hazard = hazardFor(found.hazard, { level: state.progress.level });
     const spells = hazardStoppers(hazard, 'wards');
-    if (spells.length === 0) return;
+    if (spells.length === 0) return null;
     // Carrying what stops it outright — the wristband — wants no ward at all.
-    if (hazardAvoided(hazard, state.inventory.rows)) return;
+    if (hazardAvoided(hazard, state.inventory.rows)) return null;
     const now = this.now();
     const stated = this.sources.spellsUp(state);
-    if (spells.some((id) => stated.includes(id) || this.upByClock(id, now))) return;
+    if (spells.some((id) => stated.includes(id) || this.upByClock(id, now))) return null;
 
     for (const id of spells) {
       for (const item of this.sources.itemsCasting(id)) {
@@ -219,47 +236,55 @@ export class Wards implements SessionModule {
          * took has the clock below to say so.
          */
         const asked = this.askedAt.get(id) ?? 0;
-        if (now - asked < tuning().spells.blessRetryMs) return;
-        this.askedAt.set(id, now);
-        const name = bareName(carried.name);
-        const ward = this.sources.spellById(id);
-        const lasts = ward?.duration;
-        this.queue.enqueue({
-          // The item's own name as the pack listed it: `use` reads everything
-          // before the last word as the item, so nothing is appended.
-          command: `use ${name}`,
-          priority,
-          coalesceKey: `ward:${id}`,
-          decision: 'ward-use',
-          expiresAt: now + tuning().spells.buffExpiresMs,
-          reason: t('automation.wards.reason', {
-            item: name,
-            spell: ward?.name ?? String(id),
-            hazard: cast.name
-          }),
-          onSent: () => {
-            if (lasts !== undefined && lasts > 0) {
-              this.until.set(
-                id,
-                this.now() + effectSeconds(lasts, this.sources.realmSpeed()) * 1000
-              );
-            }
-          }
-        });
-        this.events.notice?.(
-          t('automation.wards.using', {
-            item: name,
-            spell: ward?.name ?? String(id),
-            hazard: cast.name
-          }),
-          'ward-use'
-        );
-        return;
+        if (now - asked < tuning().spells.blessRetryMs) return null;
+        return { cast, spells, ward: id, carried: bareName(carried.name) };
       }
+    }
+    return { cast, spells };
+  }
+
+  /** Uses what `choose` names, in `priority`'s band. Whether a use was queued. */
+  private keep(room: RoomId, state: CharacterState, priority: Priority): boolean {
+    const chosen = this.choose(room, state);
+    if (chosen === null) return false;
+    const { cast, spells, ward: id, carried: name } = chosen;
+    if (id !== undefined && name !== undefined) {
+      const now = this.now();
+      this.askedAt.set(id, now);
+      const ward = this.sources.spellById(id);
+      const lasts = ward?.duration;
+      const queued = this.queue.enqueue({
+        // The item's own name as the pack listed it: `use` reads everything
+        // before the last word as the item, so nothing is appended.
+        command: `use ${name}`,
+        priority,
+        coalesceKey: `ward:${id}`,
+        decision: 'ward-use',
+        expiresAt: now + tuning().spells.buffExpiresMs,
+        reason: t('automation.wards.reason', {
+          item: name,
+          spell: ward?.name ?? String(id),
+          hazard: cast.name
+        }),
+        onSent: () => {
+          if (lasts !== undefined && lasts > 0) {
+            this.until.set(id, this.now() + effectSeconds(lasts, this.sources.realmSpeed()) * 1000);
+          }
+        }
+      });
+      this.events.notice?.(
+        t('automation.wards.using', {
+          item: name,
+          spell: ward?.name ?? String(id),
+          hazard: cast.name
+        }),
+        'ward-use'
+      );
+      return queued;
     }
     // Nothing carried casts any of them: said once per hazard, because the
     // plan's supply row is the answer and this cannot buy one.
-    if (this.saidNothing.has(cast.id)) return;
+    if (this.saidNothing.has(cast.id)) return false;
     this.saidNothing.add(cast.id);
     this.events.notice?.(
       t('automation.wards.nothingCarried', {
@@ -268,5 +293,6 @@ export class Wards implements SessionModule {
       }),
       'ward-use'
     );
+    return false;
   }
 }
