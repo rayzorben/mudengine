@@ -17,6 +17,7 @@ import { tuning } from '../../app/tuning';
 import {
   isFetch,
   planFights,
+  plannedFetches,
   planRefusalsWords,
   worseOdds,
   type NavigationOracle,
@@ -33,7 +34,10 @@ import {
   type FightOdds,
   type RoomId,
   type Route,
-  type RouteStep
+  type RouteFetch,
+  type RouteHazard,
+  type RouteStep,
+  type StopperCounter
 } from '../../../shared/world';
 import { skillOpens, type RouteOptions, type Traveller } from '../Router';
 import { routePrices } from '../../../shared/walkChoices';
@@ -78,6 +82,16 @@ export interface PlanRealm {
     steps: readonly RouteStep[],
     traveller: Traveller
   ): StopperPlace | null;
+  /**
+   * Each stopper of `spell` a counter sells, by item, with the counter least
+   * off the way through `steps`: what a reader is shown beside each.
+   */
+  stopperCounters(
+    spell: number,
+    from: RoomId,
+    steps: readonly RouteStep[],
+    traveller: Traveller
+  ): ReadonlyMap<number, StopperCounter>;
 }
 
 /** Why a route is no way: the router's reason, or the walls it crosses in its own words. */
@@ -439,7 +453,7 @@ export function leg(
   const direct = realm.route(from, to, traveller, options);
   const made = planAfter(realm, oracle, direct, from, to, traveller, fetching);
   if (made.kind === 'refused') return refusedLeg(direct, planRefusalsWords(made.refusals, t));
-  const keyed = keyedRoute(made);
+  const keyed = keyedRoute(realm, made);
   if (keyed !== null) {
     // A walkable way that fetches first wants a stopper, or keys to a way round
     // its spells; a blocked one, its keys. A stopper's spells ride on the
@@ -450,7 +464,12 @@ export function leg(
       if (goesRound(direct, needs)) {
         return { ...refusedLeg(direct, roundWords(direct, needs)), unlocks: keyed };
       }
-      const unlocks = direct.hazards === undefined ? keyed : { ...keyed, hazards: direct.hazards };
+      // For a reader, each stopper carries the counter that sells it.
+      const hazards =
+        options.alternatives === true
+          ? withCounters(realm, direct, from, traveller)
+          : direct.hazards;
+      const unlocks = hazards === undefined ? keyed : { ...keyed, hazards };
       return { ...refusedLeg(direct, stopperWords(direct)), unlocks };
     }
     return { ...refusedLeg(direct, noWayWords(direct)), unlocks: keyed };
@@ -475,18 +494,55 @@ export function leg(
   };
 }
 
-/** A plan that fetches, as one route with its keys in order (`Route.needs`); null for a walk. */
-function keyedRoute(made: Extract<Plan, { kind: 'plan' }>): Route | null {
+/**
+ * A plan that fetches, as one route with its keys in order (`Route.needs`)
+ * and where each is fetched along it (`Route.fetches`); null for a walk.
+ */
+function keyedRoute(realm: PlanRealm, made: Extract<Plan, { kind: 'plan' }>): Route | null {
   const needs = made.steps.flatMap((step) => (isFetch(step) ? [step.item] : []));
   if (needs.length === 0) return null;
   const fights = planFights(made);
+  let after = 0;
+  const fetches = plannedFetches(made).map(({ step, moves }): RouteFetch => {
+    after += moves;
+    return {
+      item: { id: step.item.id, name: step.item.name },
+      roomName: realm.roomName(step.room),
+      after,
+      ...(step.kind === 'kill' ? { how: step.kind, monster: step.monster } : { how: step.kind })
+    };
+  });
   return {
     steps: made.steps.flatMap((step) => (step.kind === 'walk' ? step.route.steps : [])),
     cost: made.cost,
     blocked: false,
     needs,
+    fetches,
     ...(fights.length === 0 ? {} : { fights })
   };
+}
+
+/**
+ * A way's hazards, each stopper of a spell that hurts carrying the counter
+ * least off the way that sells it (`PlanRealm.stopperCounters`).
+ */
+function withCounters(
+  realm: PlanRealm,
+  way: Route,
+  from: RoomId,
+  traveller: Traveller
+): RouteHazard[] | undefined {
+  return way.hazards?.map((hazard) => {
+    if (!hurtsWithout(hazard)) return hazard;
+    const counters = realm.stopperCounters(hazard.id, from, way.steps, traveller);
+    return {
+      ...hazard,
+      needs: hazard.needs.map((item) => {
+        const counter = counters.get(item.id);
+        return counter === undefined ? item : { ...item, counter };
+      })
+    };
+  });
 }
 
 /** The way through doors a walkable route went round, as one route (`keyedPlan`). */
@@ -499,7 +555,7 @@ function keyedOffer(
   direct: Route
 ): Route | null {
   const made = keyedPlan(realm, oracle, from, to, traveller, direct);
-  return made === null ? null : keyedRoute(made);
+  return made === null ? null : keyedRoute(realm, made);
 }
 
 /**
@@ -521,7 +577,7 @@ export function boughtOffer(
   if (made === null || !made.steps.every((step) => !isFetch(step) || step.kind === 'buy')) {
     return null;
   }
-  const way = keyedRoute(made);
+  const way = keyedRoute(realm, made);
   return way === null ? null : { way, plan: made };
 }
 

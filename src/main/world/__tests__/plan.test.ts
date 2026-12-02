@@ -68,7 +68,8 @@ const realm: PlanRealm = {
   roomName: (room) => room,
   keysNamed: () => [1, 2],
   itemName: (item) => KEYS[item],
-  stopperPlace: () => null
+  stopperPlace: () => null,
+  stopperCounters: () => new Map()
 };
 const odds = (fight: FightOdds, purse: boolean | null = true): NavigationOracle => ({
   fight: () => fight,
@@ -344,6 +345,29 @@ describe('a way through a room spell an item stops', () => {
     );
     expect(walked.unlocks?.needs).toEqual([PLANNED]);
     expect(walked.unlocks?.hazards?.[0]?.needs).toEqual([RAFT]);
+    // Where the plan buys it: at the launch, after the walk there.
+    expect(walked.unlocks?.fetches).toEqual([
+      { item: RAFT, how: 'buy', roomName: 'launch', after: way('here', 'launch').steps.length }
+    ]);
+  });
+
+  it('carries the counter beside each stopper for a reader, and fetches the one planned', () => {
+    const counter = { shop: 'Boat Launch', roomName: 'launch', moves: 3 };
+    const sold: PlanRealm = { ...wet, stopperCounters: () => new Map([[690, counter]]) };
+    const read = leg(sold, odds(WON), 'here', 'water', nobody, { alternatives: true });
+    expect(read.unlocks?.hazards?.[0]?.needs).toEqual([{ ...RAFT, counter }]);
+    // A leg nobody reads asks for no counters.
+    const unread = leg(sold, odds(WON), 'here', 'water', nobody);
+    expect(unread.unlocks?.hazards?.[0]?.needs).toEqual([RAFT]);
+    // Of a spell's stoppers, the one the plan fetches is the one wanted.
+    const SKIFF = { id: 691, name: 'wooden skiff' };
+    const either: Route = {
+      ...river([]),
+      needs: [RAFT],
+      hazards: river([]).hazards!.map((hazard) => ({ ...hazard, needs: [SKIFF, RAFT] }))
+    };
+    expect(itemsWanted(either)).toEqual([RAFT]);
+    expect(itemsWanted({ ...either, needs: [] })).toEqual([SKIFF]);
     // Carrying one, the walk is the router's own route.
     expect(leg(wet, odds(WON), 'here', 'water', { keys: [690], packKnown: true }).blocked).toBe(
       false

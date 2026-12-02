@@ -1,11 +1,13 @@
 import { describe, expect, it } from 'vitest';
 
 import {
+  areasBetween,
   areasOf,
   areaWord,
   factsOf,
   forksOf,
   healthAlong,
+  openingWay,
   runDeathAlong,
   waysOf,
   wayRoute
@@ -82,6 +84,35 @@ describe('a way split into legs by area', () => {
     expect(legs[0]!.from).toBe(0);
     legs.slice(1).forEach((leg, index) => expect(leg.from).toBe(legs[index]!.to + 1));
     expect(legs.at(-1)!.to).toBe(names.length - 1);
+  });
+
+  it('ends a leg wherever the way stops for something, and still covers every step', () => {
+    const steps = names.map((name) => step(name));
+    // Ten steps in, mid Main Road: no leg runs across it, and the two rooms
+    // of road left either side join the leg beside them, as a short run does.
+    const cut = areasBetween(steps, [10, 10, 0, names.length]);
+    expect(cut.map((leg) => [leg.name, leg.from, leg.to])).toEqual([
+      ['Silver Street', 0, 9],
+      ['Darkwood Forest', 10, 14],
+      ['Huge Cave', 15, 17]
+    ]);
+    expect(areasBetween(steps, [])).toEqual(legs);
+  });
+});
+
+describe('the way a plan opens on', () => {
+  const keyed = route([step('Dock'), step('River')], { needs: [{ id: 690, name: 'log raft' }] });
+  const refused = (over: Partial<Route> = {}): Route => route([], { blocked: true, ...over });
+
+  it('is the way that fetches first where the plan is refused for its items', () => {
+    expect(openingWay(refused({ unlocks: keyed }))).toBe('keyed');
+  });
+
+  it('is the plan where it walks, where nothing opens it, and before there is one', () => {
+    expect(openingWay(route([step('Dock')], { unlocks: keyed }))).toBe('plan');
+    expect(openingWay(refused())).toBe('plan');
+    expect(openingWay(refused({ unlocks: refused() }))).toBe('plan');
+    expect(openingWay(null)).toBe('plan');
   });
 });
 

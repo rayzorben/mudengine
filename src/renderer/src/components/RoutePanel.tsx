@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 
 import MapView from './MapView';
 import ClearField from './ClearField';
@@ -8,11 +8,23 @@ import FareAsk from './FareAsk';
 import RouteLegs from './RouteLegs';
 import RouteLines from './RouteLines';
 import RouteForecast from './RouteForecast';
+import RouteFetchStep from './RouteFetchStep';
+import RouteRefusal from './RouteRefusal';
 import { type RouteStepsProps } from './RouteSteps';
 import { keptOutRooms } from '../lib/route';
 import {
+  FETCH_ALL,
+  fetchedItems,
+  fetchPicked,
+  fetchStops,
+  fetchSwitched,
+  type FetchChoices,
+  type FetchStop
+} from '../lib/routeFetch';
+import {
   ROUTE_VIEW_LABEL,
   factsOf,
+  openingWay,
   plannedWays,
   roundWay,
   wayName,
@@ -309,8 +321,12 @@ export default function RoutePanel({
    * through a door once its key is fetched
    * (`Route.unlocks`). A choice among routes main already planned, never a
    * re-plan: the panel is a reader, and *Show it* swaps what is read.
+   *
+   * A plan refused for items the engine planned fetched is never on screen
+   * itself: it opens on that way (`openingWay`), the fetch a step of it.
    */
-  const [chosen, setChosen] = useState<Way>('plan');
+  const [asked, setChosen] = useState<Way>('plan');
+  const chosen: Way = asked === 'plan' ? openingWay(route) : asked;
   /**
    * Which of the two ways a kept-out choice offers the reader has picked
    * (todo 806): through what `movement.keepOutOf` names, or round it. Null
@@ -321,22 +337,15 @@ export default function RoutePanel({
   /** Whether the reader said to pay a way's fares over their share (`Route.fare`). */
   const [paying, setPaying] = useState(false);
   /**
-   * Whether to go and get what the way needs before walking it (todo 07).
+   * Which of the way's items are fetched before it is walked, and which item
+   * where several would do (todo 07; a step of the way, the user,
+   * 2026-12-02): every one until its switch is turned off.
    *
-   * About **the way on screen**, whichever that is: it used to be drawn only
-   * on the *carrying* alternative, so a plan that itself crossed a keyed door
-   * with no alternative to offer — which is every route to a room behind a
-   * lock only one key opens — named the key and offered nothing to do about
-   * it.
-   *
-   * A tick is about *this way through this door*, so anything that changes
-   * which way is on screen drops it: both the plan and the choice among its
-   * alternatives, in the two effects below. It was guarded by holding the
-   * route it was made on and comparing by identity, which left the box drawn
-   * ticked over a fresh plan while quietly deciding nothing — a control
-   * stating the opposite of what it would do.
+   * About **the way on screen**, whichever that is, so anything that changes
+   * which way is on screen puts it back to all of them: both the plan and the
+   * choice among its alternatives, in the two effects below.
    */
-  const [collectFirst, setCollectFirst] = useState(false);
+  const [fetching, setFetching] = useState<FetchChoices>(FETCH_ALL);
   /**
    * Whether to stop in the room before the destination rather than enter it.
    *
@@ -394,6 +403,22 @@ export default function RoutePanel({
   /** The loop whose leg is on screen, if one is: its press starts the loop. */
   const forLoop = joining !== null && shown === joining.route ? joining : null;
   /**
+   * What the way on screen fetches, each a step of it. None for a loop's
+   * leg, which is the lap's to walk.
+   */
+  const fetches = useMemo(
+    () => (shown === null || shown.blocked || forLoop !== null ? [] : fetchStops(shown)),
+    [shown, forLoop]
+  );
+  const switchFetch = useCallback(
+    (stop: FetchStop, on: boolean) => setFetching((current) => fetchSwitched(current, stop, on)),
+    []
+  );
+  const pickFetch = useCallback(
+    (stop: FetchStop, item: number) => setFetching((current) => fetchPicked(current, stop, item)),
+    []
+  );
+  /**
    * How large a room is drawn in the picture of where the route ends.
    *
    * Opened at the dense end, which is the builder's rule: *as many rooms as
@@ -401,6 +426,27 @@ export default function RoutePanel({
    * and wide, so that is a neighbourhood a few rooms deep and a long way
    * across, and the wheel and the hand reach the rest.
    */
+  /**
+   * Each fetch as a step of the way: a row between the legs either side of
+   * it, and above a drawing, which has no rows. Held, so Legs splits the way
+   * again only when a fetch or a choice changes.
+   */
+  const fetchRows = useMemo(
+    () =>
+      fetches.map((stop) => ({
+        key: stop.item.id,
+        after: stop.after,
+        row: (
+          <RouteFetchStep
+            choices={fetching}
+            onPick={pickFetch}
+            onSwitch={switchFetch}
+            stop={stop}
+          />
+        )
+      })),
+    [fetches, fetching, pickFetch, switchFetch]
+  );
   const [zoom, setZoom] = useState(() => tuning().mapRoomPixelsDense);
   const inputRef = useRef<HTMLInputElement>(null);
   /**
@@ -523,7 +569,7 @@ export default function RoutePanel({
     setPaying(false);
     setOffering(false);
     setUnfolded(new Set());
-    setCollectFirst(false);
+    setFetching(FETCH_ALL);
   }, [route]);
   // A pick belongs to the list it was made on, and so does an opened run — and
   // a tick belongs to the door the way on screen goes through, which another
@@ -531,7 +577,7 @@ export default function RoutePanel({
   useEffect(() => {
     setPicked(null);
     setUnfolded(new Set());
-    setCollectFirst(false);
+    setFetching(FETCH_ALL);
   }, [chosen]);
   /*
    * And the tick that says *do not enter the room at the end* belongs to that
@@ -636,11 +682,11 @@ export default function RoutePanel({
         return;
       }
       /*
-       * *Collect it first* is a different press: main goes and gets every
-       * item the way asks for, one after another, and walks it once the pack
-       * holds them all. The errand refuses out loud if it cannot reach one.
+       * A way with a fetch step on is a different press: main goes and gets
+       * every item the steps name, one after another, and walks it once the
+       * pack holds them all. The errand refuses out loud if it cannot reach one.
        *
-       * **Only about the whole way on screen**, which is what the tick was
+       * **Only about the whole way on screen**, which is what the steps were
        * drawn from. A prefix is built by slicing the steps (`peek`, and a
        * picked row), and a shallow copy carries the whole route's `walls` and
        * `hazards` onto a walk that stops three rooms along — so *Walk here*
@@ -648,11 +694,11 @@ export default function RoutePanel({
        */
       /*
        * A way planned as though the pack held something (`Route.needs`) is
-       * collected for whatever the tick says — walked without it, it stops at
-       * the door — and `itemsWanted` names only what *its* steps reach, so a
-       * prefix of it that stops short of the door fetches nothing.
+       * collected whatever its switch says — walked without it, it stops at
+       * the door — and a prefix of it collects only what *its* steps reach
+       * (`needsAlong`), so one that stops short of the door fetches nothing.
        */
-      const needed = collectFirst && plan === shown ? itemsWanted(plan) : needsAlong(plan);
+      const needed = plan === shown ? fetchedItems(fetches, fetching) : needsAlong(plan);
       /*
        * *Stop before entering* drops the last step, by the same rule: about
        * the whole way on screen, never a prefix, because *Walk here* has
@@ -721,7 +767,8 @@ export default function RoutePanel({
         .catch((error) => setRefused(errorMessage(error)));
     },
     [
-      collectFirst,
+      fetches,
+      fetching,
       crossing,
       paying,
       forLoop,
@@ -1035,67 +1082,27 @@ export default function RoutePanel({
                 </div>
               )}
 
-              {route.blocked ? (
-                /*
-                 * What stood in the way, one condition per line — every one of
-                 * them, not the first. A route can be stopped by a level gate *and*
-                 * a locked door, and naming one has somebody clear it and be
-                 * refused again by a condition that was there all along.
-                 *
-                 * `reason` is the same answer as a sentence and is what older
-                 * surfaces read; this uses the facts because it has room to.
-                 */
-                <>
-                  <ul className="route-blocked">
-                    {(route.blocks ?? []).length > 0 ? (
-                      route.blocks!.map((block, index) => (
-                        <li key={`${block.kind}-${index}`}>{describeBlock(block)}</li>
-                      ))
-                    ) : (
-                      <li>{route.reason ?? t('cards.route.noRouteFallback')}</li>
-                    )}
-                  </ul>
-                  {/* A way only its keys open is an errand, not a dead end:
-                  main planned where it goes once the pack holds them
-                  (`Route.unlocks`), and this fetches them and walks that. */}
-                  {(() => {
-                    const unlocks = route.unlocks;
-                    const wanted = unlocks === undefined ? [] : itemsWanted(unlocks);
-                    if (unlocks === undefined || wanted.length === 0) return null;
-                    return (
-                      <>
-                        <PlanFights fights={unlocks.fights} />
-                        <div className="route-fetch">
-                          <button
-                            className="primary"
-                            onClick={() => {
-                              void onCollectThenWalk(wanted, unlocks, false)
-                                .then((reason) => {
-                                  setRefused(reason);
-                                  if (reason === null) onClose();
-                                })
-                                .catch((error) => setRefused(errorMessage(error)));
-                            }}
-                            onMouseDown={keepFocus}
-                            title={t('cards.route.fetchThenWalkTooltip')}
-                            type="button"
-                          >
-                            {t('cards.route.fetchThenWalk', { itemName: named(wanted) })}
-                          </button>
-                        </div>
-                      </>
-                    );
-                  })()}
-                </>
-              ) : route.steps.length === 0 ? (
+              {route.blocked && shown === route ? (
+                // A refusal with a way its items open is not drawn here: it
+                // opens on that way (`openingWay`), the fetch a step of it.
+                <RouteRefusal route={route} />
+              ) : shown.steps.length === 0 ? (
                 <div className="empty">{t('cards.route.alreadyHere')}</div>
               ) : (
                 <>
+                  {/* Why the way on screen fetches first: what refused the
+                  plan without it, in the plan's own words. */}
+                  {route.blocked && (
+                    <div className="route-needs">
+                      <span>{t('cards.route.fetch.refusedWithout')}</span>
+                      <RouteRefusal route={route} />
+                    </div>
+                  )}
                   {/* The way through what the player keeps out of, and the
                   way round it, side by side (todo 806): steps and what each
                   is expected to cost, and nothing walks until one is picked.
                   A choice the client would otherwise make for them. */}
-                  <PlanFights fights={route.fights} />
+                  <PlanFights fights={chosen === 'keyed' ? shown.fights : route.fights} />
                   {route.fare !== undefined && (
                     <FareAsk fare={route.fare} onPay={() => setPaying(true)} paying={paying} />
                   )}
@@ -1360,45 +1367,10 @@ export default function RoutePanel({
                         </span>
                       )
                     )}
-                    {/* And the offer to go and get what this way asks for,
-                    beside the press it changes (todo 07). Wherever the need is
-                    stated — a door this plan crosses or a spell its rooms cast
-                    — because the reader's question is the same one either way,
-                    and the alternative it used to hang off is absent exactly
-                    when the plan itself is the way through the locked door.
-                    Every item is named here: the sentence that names them sits
-                    below this row, and a tick that says only *it* is a tick
-                    about something the reader has to go and look for.
-
-                    Held as `.chip.pick` rather than a checkbox: the head is a
-                    row of chips already, and a box plus its label is two
-                    elements' worth of width for one bit of state on a row
-                    that has to keep the two presses beside it. */}
-                    {/* A loop's leg is the lap's to walk: neither tick
+                    {/* A loop's leg is the lap's to walk: neither the tick
                     below, nor *Run it*, reaches it. */}
-                    {(() => {
-                      const wanted = itemsWanted(shown);
-                      if (wanted.length === 0 || forLoop !== null) return null;
-                      // A way planned as though the pack held it is collected
-                      // whatever the tick says, so the tick says so and holds.
-                      const required = (shown.needs?.length ?? 0) > 0;
-                      return (
-                        <button
-                          aria-pressed={required || collectFirst}
-                          className="chip pick route-collect"
-                          disabled={required}
-                          onClick={() => setCollectFirst(!collectFirst)}
-                          onMouseDown={keepFocus}
-                          title={required ? t('cards.route.collectRequiredTooltip') : undefined}
-                          type="button"
-                        >
-                          {t('cards.route.collectFirst', { itemName: named(wanted) })}
-                        </button>
-                      );
-                    })()}
                     {/* And the toggle that says *walk up to it, not into it*.
-                    Beside the press it changes, by the same rule as the chip
-                    above: walking to a boss is walking to the doorway, and
+                    Beside the press it changes: walking to a boss is walking to the doorway, and
                     the reader wants to be at the keyboard — or to have a
                     party standing with them — before the step that starts
                     the fight goes out.
@@ -1536,13 +1508,14 @@ export default function RoutePanel({
                   once, and the same route without the sentence is one they
                   walk and then rest for ten minutes. Only what the pack does
                   not already hold — the router has already stopped pricing
-                  what it does. */}
+                  what it does. Said by the fetch steps where the way has
+                  them, so here only for a loop's leg, which draws none. */}
                   {(() => {
                     const needs = new Map<number, string>();
                     for (const hazard of shown.hazards ?? []) {
                       for (const item of hazard.needs) needs.set(item.id, item.name);
                     }
-                    if (needs.size === 0) return null;
+                    if (needs.size === 0 || fetches.length > 0) return null;
                     return (
                       <div className="route-needs">
                         <span>{t('cards.route.hazardCarry')}</span>
@@ -1567,7 +1540,8 @@ export default function RoutePanel({
                     const items: Array<{ key: Way; sentence: string }> = [];
                     // The two kept-out cards own the switch between the way
                     // through and the way round, so neither is listed here.
-                    if (chosen !== 'plan' && route.keptOut === undefined) {
+                    // Nor a refused plan, which is no way to show.
+                    if (chosen !== 'plan' && route.keptOut === undefined && !route.blocked) {
                       items.push({
                         key: 'plan',
                         sentence: t('cards.route.alternative.plan', {
@@ -1749,6 +1723,13 @@ export default function RoutePanel({
                       onPeek: (room, at) => peek(room, at, false),
                       onPeekEnd: onPeekEnd ?? undefined
                     };
+                    const above = fetchRows.length > 0 && (
+                      <div className="route-fetches">
+                        {fetchRows.map(({ key, row }) => (
+                          <Fragment key={key}>{row}</Fragment>
+                        ))}
+                      </div>
+                    );
                     switch (view) {
                       case 'legs':
                         return (
@@ -1757,20 +1738,29 @@ export default function RoutePanel({
                             plan={route}
                             shown={shown}
                             steps={stepList}
+                            stops={fetchRows}
                           />
                         );
                       case 'line':
                         return (
-                          <RouteLines
-                            chosen={chosen}
-                            onChoose={setChosen}
-                            plan={route}
-                            shown={shown}
-                            steps={stepList}
-                          />
+                          <>
+                            {above}
+                            <RouteLines
+                              chosen={chosen}
+                              onChoose={setChosen}
+                              plan={route}
+                              shown={shown}
+                              steps={stepList}
+                            />
+                          </>
                         );
                       case 'forecast':
-                        return <RouteForecast plan={route} shown={shown} steps={stepList} />;
+                        return (
+                          <>
+                            {above}
+                            <RouteForecast plan={route} shown={shown} steps={stepList} />
+                          </>
+                        );
                       default: {
                         const never: never = view;
                         return never;

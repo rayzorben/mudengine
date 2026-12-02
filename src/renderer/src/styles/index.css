@@ -12675,11 +12675,108 @@ input.switch:focus-visible {
   font-size: var(--font-micro);
 }
 
-/* The errand a refused way offers when its keys alone would open it: the one
-   action under the refusal, so it is the filled control, as Walk is above. */
-.route-fetch {
+/*
+ * Getting an item, as a step of the way (the user, 2026-12-02): a tonal card
+ * in the pending hue, so the one step that leaves the way is the one that
+ * stands out of it, with its switch and, for a room spell, the items that
+ * would do. Turned off it is drawn as a step not taken. Above a drawing
+ * (`.route-fetches`) the cards stack; in Legs each is a row of the rail.
+ */
+.route-fetches {
+  display: grid;
+  gap: 6px;
+  margin: 4px 0;
+}
+
+/* The seam of a fetch, on its card and on its stretch of the rail: one tint. */
+.route-fetch-step,
+.route-leg-stop {
+  --route-fetch-seam: color-mix(in srgb, var(--pending) 45%, transparent);
+}
+
+.route-fetch-step {
+  --group-hue: var(--pending);
+  background: color-mix(in srgb, var(--pending) var(--tone-weak), transparent);
+  border: var(--rule) solid var(--route-fetch-seam);
+  border-radius: var(--r-control);
+  display: grid;
+  gap: 4px;
+  padding: 6px 10px;
+}
+
+.route-fetch-step[data-on='false'] {
+  background: none;
+  border-color: var(--ink-line);
+}
+
+.route-fetch-head {
+  align-items: center;
   display: flex;
-  justify-content: flex-end;
+  gap: 8px;
+  justify-content: space-between;
+}
+
+.route-fetch-title {
+  color: var(--pending);
+}
+
+.route-fetch-step[data-on='false'] .route-fetch-title {
+  color: var(--text-lo);
+  text-decoration: line-through;
+}
+
+.route-fetch-where {
+  color: var(--text-lo);
+  font-size: var(--font-micro);
+}
+
+.route-fetch-picks {
+  display: grid;
+  gap: 4px;
+}
+
+.route-fetch-pick {
+  align-items: baseline;
+  border: var(--rule) solid var(--ink-line);
+  border-radius: var(--r-chip);
+  color: var(--text);
+  display: flex;
+  gap: 8px;
+  padding: 3px 8px;
+  text-align: left;
+}
+
+.route-fetch-pick::before {
+  align-self: center;
+  border: 2px solid var(--text-lo);
+  border-radius: 50%;
+  content: '';
+  flex: 0 0 auto;
+  height: 0.7em;
+  width: 0.7em;
+}
+
+/* The name holds its line; where it comes from takes what is left and wraps. */
+.route-fetch-pick > :first-of-type {
+  flex: 0 0 auto;
+  white-space: nowrap;
+}
+
+.route-fetch-pick > .route-fetch-where {
+  flex: 1 1 auto;
+  min-width: 0;
+  text-align: right;
+}
+
+.route-fetch-pick[aria-checked='true'] {
+  border-color: var(--pending);
+  color: var(--text-hi);
+}
+
+.route-fetch-pick[aria-checked='true']::before {
+  background: var(--pending);
+  border-color: var(--pending);
+  box-shadow: inset 0 0 0 2px var(--ink-card);
 }
 
 /*
@@ -12782,19 +12879,65 @@ input.switch:focus-visible {
  * 40% of the bar amber, over the bar red.
  */
 .route-legs {
+  counter-reset: route-leg;
   list-style: none;
   margin: 4px 0 0;
   padding: 0;
 }
 
+/*
+ * The legs are numbered down the rail, in the order the character does them
+ * (the user, 2026-12-02): each row's number sits on the line, and a row the
+ * way stops at for an item (`.route-leg-stop`) wears the pending hue.
+ */
 .route-leg {
   border-left: 2px solid var(--ink-line);
-  margin-left: 4px;
-  padding: 2px 0 4px 10px;
+  counter-increment: route-leg;
+  margin-left: 0.8em;
+  padding: 2px 0 4px 1.3em;
+  position: relative;
+}
+
+.route-leg::before {
+  background: var(--ink-raised);
+  border: var(--rule) solid var(--ink-edge);
+  border-radius: 50%;
+  color: var(--text-lo);
+  content: counter(route-leg);
+  font-size: var(--font-micro);
+  height: 1.6em;
+  left: calc(-0.8em - 1px);
+  line-height: 1.6em;
+  position: absolute;
+  text-align: center;
+  top: 2px;
+  width: 1.6em;
 }
 
 .route-leg[data-open='true'] {
   border-left-color: var(--accent);
+}
+
+.route-leg-stop {
+  border-left-color: var(--route-fetch-seam);
+  padding-bottom: 6px;
+  padding-top: 4px;
+}
+
+.route-leg-stop::before {
+  background: color-mix(in srgb, var(--pending) var(--tone-strong), var(--ink-raised));
+  border-color: var(--pending);
+  color: var(--pending);
+}
+
+.route-leg-stop:has([data-on='false']) {
+  border-left-color: var(--ink-line);
+}
+
+.route-leg-stop:has([data-on='false'])::before {
+  background: var(--ink-raised);
+  border-color: var(--ink-edge);
+  color: var(--text-lo);
 }
 
 .route-leg-head {
@@ -13044,17 +13187,15 @@ input.switch:focus-visible {
 }
 
 /*
- * *Collect the key first* (todo 07) and *Stop before entering* (todo 03), in
- * the head beside the press they change. Both are `.chip.pick` — the row's own
- * control register, drawn from `aria-pressed` — rather than a checkbox and its
- * label: the head is a row of chips already, and a box plus a word spent about
- * twice a chip's width on one bit of state, on the one row that also has to
- * hold both presses. `flex: 0 0 auto` because neither may shrink; no auto
- * margin, since an auto margin eats the free space `space-between` distributes
- * and the chips beside them would then pack differently depending on whether
- * the way happens to name an item — one head drawn in two registers.
+ * *Stop before entering* (todo 03), in the head beside the press it changes.
+ * It is a `.chip.pick` — the row's own control register, drawn from
+ * `aria-pressed` — rather than a checkbox and its label: the head is a row of
+ * chips already, and a box plus a word spent about twice a chip's width on
+ * one bit of state, on the one row that also has to hold both presses.
+ * `flex: 0 0 auto` because it may not shrink; no auto margin, since an auto
+ * margin eats the free space `space-between` distributes.
  */
-.route-summary :is(.route-collect, .route-stop) {
+.route-summary .route-stop {
   flex: 0 0 auto;
   white-space: nowrap;
 }

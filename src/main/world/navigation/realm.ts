@@ -2,7 +2,13 @@
  * What the navigation engine reads of the realm (`PlanRealm`), built from the
  * world's own answers: one builder for every caller that plans.
  */
-import { roomId, type BuyingPlace, type RoomId, type Route } from '../../../shared/world';
+import {
+  roomId,
+  type BuyingPlace,
+  type RoomId,
+  type Route,
+  type StopperCounter
+} from '../../../shared/world';
 import type { RouteOptions, Traveller } from '../Router';
 import type { PlanRealm, StopperPlace } from './plan';
 import type { ItemSource } from './sources';
@@ -43,8 +49,49 @@ export function planRealmOf(world: PlanWorld): PlanRealm {
     keysNamed: () => world.namedExitItems(),
     itemName: (item) => world.item(item)?.name.trim() || undefined,
     stopperPlace: (spell, from, steps, traveller) =>
-      stopperPlace(world, spell, from, steps, traveller)
+      stopperPlace(world, spell, from, steps, traveller),
+    stopperCounters: (spell, from, steps, traveller) =>
+      stopperCounters(world, spell, from, steps, traveller)
   };
+}
+
+/**
+ * Every counter selling a stopper of `spell`, least off the way to the first
+ * room casting it first: one pair of sweeps for them all (`stockingPlaces`).
+ */
+function stopperShelves(
+  world: PlanWorld,
+  spell: number,
+  from: RoomId,
+  steps: ReadonlyArray<{ to: RoomId; scatter?: unknown }>,
+  traveller: Traveller
+): Array<BuyingPlace & { item: number }> {
+  const casting = steps.find(
+    (step) => step.scatter === undefined && world.byId(step.to)?.spell === spell
+  );
+  const to = casting?.to ?? steps.at(-1)?.to ?? from;
+  return world.stockingPlaces(
+    world.stoppersOf(spell, traveller.level).map((item) => item.id),
+    from,
+    to,
+    traveller
+  );
+}
+
+/** Each stopper of `spell` a counter sells, with the counter least off the way (`stopperShelves`). */
+function stopperCounters(
+  world: PlanWorld,
+  spell: number,
+  from: RoomId,
+  steps: ReadonlyArray<{ to: RoomId; scatter?: unknown }>,
+  traveller: Traveller
+): Map<number, StopperCounter> {
+  const counters = new Map<number, StopperCounter>();
+  for (const place of stopperShelves(world, spell, from, steps, traveller)) {
+    if (counters.has(place.item)) continue;
+    counters.set(place.item, { shop: place.shop, roomName: place.roomName, moves: place.moves });
+  }
+  return counters;
 }
 
 /**
@@ -63,16 +110,7 @@ function stopperPlace(
   traveller: Traveller
 ): StopperPlace | null {
   const stoppers = world.stoppersOf(spell, traveller.level);
-  const casting = steps.find(
-    (step) => step.scatter === undefined && world.byId(step.to)?.spell === spell
-  );
-  const to = casting?.to ?? steps.at(-1)?.to ?? from;
-  const place = world.stockingPlaces(
-    stoppers.map((item) => item.id),
-    from,
-    to,
-    traveller
-  )[0];
+  const place = stopperShelves(world, spell, from, steps, traveller)[0];
   const item = place === undefined ? undefined : stoppers.find((each) => each.id === place.item);
   if (place === undefined || item === undefined) return null;
   return {

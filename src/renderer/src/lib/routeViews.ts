@@ -154,6 +154,32 @@ export function areasOf(steps: readonly RouteStep[]): RouteArea[] {
   return legs.map(({ from, to }) => ({ name: nameOf(steps.slice(from, to + 1)), from, to }));
 }
 
+/**
+ * `areasOf` with a leg ending wherever the way stops for something: `cuts`
+ * are counts of steps walked, each a boundary no leg runs across.
+ */
+export function areasBetween(steps: readonly RouteStep[], cuts: readonly number[]): RouteArea[] {
+  const inside = [...new Set(cuts)].filter((cut) => cut > 0 && cut < steps.length);
+  const bounds = [0, ...inside.sort((a, b) => a - b), steps.length];
+  return bounds.slice(0, -1).flatMap((from, index) =>
+    areasOf(steps.slice(from, bounds[index + 1])).map((area) => ({
+      ...area,
+      from: area.from + from,
+      to: area.to + from
+    }))
+  );
+}
+
+/**
+ * The way a plan opens on: the plan, or, where it is refused and the engine
+ * planned its items fetched first, that way (`Route.unlocks`), so the fetch
+ * is read as a step of a way and not as a refusal.
+ */
+export function openingWay(route: Route | null): Way {
+  const keyed = route?.blocked === true ? route.unlocks : undefined;
+  return keyed !== undefined && !keyed.blocked && keyed.steps.length > 0 ? 'keyed' : 'plan';
+}
+
 /** The word most rooms of a leg carry, the first of equals. */
 function nameOf(steps: readonly RouteStep[]): string {
   const counts = new Map<string, number>();

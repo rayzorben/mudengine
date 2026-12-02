@@ -4895,7 +4895,6 @@ cards:
     spendsOnce: single use
     spendsUses: '{useCount} uses'
     spendsForever: unlimited uses
-    collectFirst: Collect {itemName} first
     fare:
       ask: 'This way pays {fare} in fares, more than {share}% of the {wealth} you carry and have in
         banks.'
@@ -4929,9 +4928,25 @@ cards:
     stepKeptOut: 'avoided: {word}'
     stepKeptOutTitle: On your Places to Avoid list
     collectRequiredTooltip: This way assumes you carry it, so it is fetched first.
-    fetchThenWalk: 'Get {itemName}, then walk'
     fightsAlong: 'Fights on the way, with your odds:'
-    fetchThenWalkTooltip: The way that opens once you carry this, walked after fetching it.
+    # Getting an item, drawn as a step of the way (`RouteFetchStep`).
+    fetch:
+      title: 'Get {itemName}'
+      titleFor: 'Get an item for {spellName}'
+      switchAria: 'Get {itemName} before walking'
+      skipped: Not fetched. The way is walked without it.
+      buy: 'bought at {roomName}'
+      ask: 'asked for at {roomName}'
+      kill: 'from {monster} at {roomName}'
+      after:
+        one: after 1 room
+        many: 'after {count} rooms'
+      counter: '{shop}, {roomName}'
+      away:
+        one: 1 room away
+        many: '{count} rooms away'
+      choicesAria: 'Which item to get for {spellName}'
+      refusedWithout: 'Refused without fetching first:'
     stopShort: Stop before entering
     stopShortTooltip: Walk as far as {roomName} and stop there
     stopShortMegamud: The room names say to stop before entering {nickname}, so this is on until you

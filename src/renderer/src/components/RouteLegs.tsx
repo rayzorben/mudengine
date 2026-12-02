@@ -5,13 +5,13 @@
  * A leg opens to its rooms, drawn by `RouteSteps`. See `mudengine-ui` ›
  * `parts/map.md`, *The route panel has three views*.
  */
-import { useEffect, useMemo, useState } from 'react';
+import { Fragment, useEffect, useMemo, useState, type ReactNode } from 'react';
 import RouteSteps, { type RouteStepsProps } from './RouteSteps';
 import { keepFocus } from '../lib/focus';
 import { shareGrade, type LairGrade } from '../lib/route';
 import { t } from '../lib/i18n';
 import {
-  areasOf,
+  areasBetween,
   factsOf,
   forksOf,
   wayName,
@@ -30,6 +30,15 @@ interface RouteLegsProps {
   onChoose(way: Way): void;
   /** What a leg's rooms are drawn with, less the stretch. */
   steps: Omit<RouteStepsProps, 'steps' | 'from' | 'to'>;
+  /** What the way stops for, each a row of its own between the legs either side of it. */
+  stops: readonly LegStop[];
+}
+
+/** A row the way stops at: drawn after `after` of its steps, where a leg ends for it. */
+export interface LegStop {
+  key: number;
+  after: number;
+  row: ReactNode;
 }
 
 /** `worst 49%` coloured by its grade: red only where main expects it to kill, amber when heavy. */
@@ -127,8 +136,23 @@ function ForkLine({
   );
 }
 
-export default function RouteLegs({ plan, shown, onChoose, steps }: RouteLegsProps) {
-  const areas = useMemo(() => areasOf(shown.steps), [shown]);
+export default function RouteLegs({ plan, shown, onChoose, steps, stops }: RouteLegsProps) {
+  const areas = useMemo(
+    () =>
+      areasBetween(
+        shown.steps,
+        stops.map((stop) => stop.after)
+      ),
+    [shown, stops]
+  );
+  const stopRows = (after: number): ReactNode =>
+    stops
+      .filter((stop) => stop.after === after)
+      .map((stop) => (
+        <li className="route-leg route-leg-stop" key={`stop-${stop.key}`}>
+          {stop.row}
+        </li>
+      ));
   const forks = useMemo(
     () =>
       waysOf(plan)
@@ -148,51 +172,57 @@ export default function RouteLegs({ plan, shown, onChoose, steps }: RouteLegsPro
         const grade = shareGrade(facts.worst, facts.deadly);
         const risk = grade === null ? undefined : TONE[grade];
         return (
-          <li className="route-leg" data-open={opened ? 'true' : 'false'} key={area.from}>
-            <button
-              aria-expanded={opened}
-              className="lookup route-leg-head"
-              onClick={() =>
-                setOpen((current) => {
-                  const next = new Set(current);
-                  if (next.has(area.from)) next.delete(area.from);
-                  else next.add(area.from);
-                  return next;
-                })
-              }
-              onMouseDown={keepFocus}
-              type="button"
-            >
-              <span className="route-leg-name">{area.name}</span>
-              <span className="route-leg-size">
-                {legSteps.length === 1
-                  ? t('cards.route.legs.roomOne')
-                  : t('cards.route.legs.roomMany', { count: legSteps.length })}
-                {facts.heading !== null && ` · ${DIRECTION_NAME[facts.heading]}`}
-              </span>
-              <span className="route-leg-risk" data-tone={risk}>
-                {facts.deadly
-                  ? t('cards.route.stepDeadly')
-                  : facts.worst === null
-                    ? ''
-                    : t('cards.route.legs.worst', { percent: Math.round(facts.worst * 100) })}
-              </span>
-              <span className="route-leg-facts">{factLine(facts)}</span>
-            </button>
-            {opened && <RouteSteps {...steps} from={area.from} steps={shown.steps} to={area.to} />}
-            {forks
-              .filter((fork) => fork.from >= area.from && fork.from <= area.to)
-              .map((fork) => (
-                <ForkLine
-                  fork={fork}
-                  key={`${fork.way}-${fork.from}`}
-                  onChoose={onChoose}
-                  shown={shown}
-                />
-              ))}
-          </li>
+          <Fragment key={area.from}>
+            {stopRows(area.from)}
+            <li className="route-leg" data-open={opened ? 'true' : 'false'}>
+              <button
+                aria-expanded={opened}
+                className="lookup route-leg-head"
+                onClick={() =>
+                  setOpen((current) => {
+                    const next = new Set(current);
+                    if (next.has(area.from)) next.delete(area.from);
+                    else next.add(area.from);
+                    return next;
+                  })
+                }
+                onMouseDown={keepFocus}
+                type="button"
+              >
+                <span className="route-leg-name">{area.name}</span>
+                <span className="route-leg-size">
+                  {legSteps.length === 1
+                    ? t('cards.route.legs.roomOne')
+                    : t('cards.route.legs.roomMany', { count: legSteps.length })}
+                  {facts.heading !== null && ` · ${DIRECTION_NAME[facts.heading]}`}
+                </span>
+                <span className="route-leg-risk" data-tone={risk}>
+                  {facts.deadly
+                    ? t('cards.route.stepDeadly')
+                    : facts.worst === null
+                      ? ''
+                      : t('cards.route.legs.worst', { percent: Math.round(facts.worst * 100) })}
+                </span>
+                <span className="route-leg-facts">{factLine(facts)}</span>
+              </button>
+              {opened && (
+                <RouteSteps {...steps} from={area.from} steps={shown.steps} to={area.to} />
+              )}
+              {forks
+                .filter((fork) => fork.from >= area.from && fork.from <= area.to)
+                .map((fork) => (
+                  <ForkLine
+                    fork={fork}
+                    key={`${fork.way}-${fork.from}`}
+                    onChoose={onChoose}
+                    shown={shown}
+                  />
+                ))}
+            </li>
+          </Fragment>
         );
       })}
+      {stopRows(shown.steps.length)}
     </ol>
   );
 }

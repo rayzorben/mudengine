@@ -3509,6 +3509,30 @@ export interface RouteInvocation {
   uses: number | null;
 }
 
+/**
+ * The counter least off the way that sells a stopper (`BuyingPlace`'s
+ * figures), on a way refused for the stopper and planned for a reader: what
+ * the route panel's fetch step says beside each item that would do.
+ */
+export interface StopperCounter {
+  shop: string;
+  roomName: string;
+  /** How many moves away the counter is. */
+  moves: number;
+}
+
+/**
+ * One item a keyed way fetches (`Route.fetches`), as the plan gets it: how,
+ * where, and after how many of the way's steps, so a reader sees the fetch
+ * in its place on the way.
+ */
+export type RouteFetch = {
+  item: { id: number; name: string };
+  roomName: string;
+  /** How many of the way's steps are walked before it. */
+  after: number;
+} & ({ how: 'buy' | 'ask' } | { how: 'kill'; monster: string });
+
 export interface RouteHazard {
   /** The spell's own row, so a reader can ask the realm what stops it. */
   id: number;
@@ -3536,7 +3560,7 @@ export interface RouteHazard {
    * one of these and this stops happening*. Empty where the realm names
    * nothing, which is most of them.
    */
-  needs: Array<{ id: number; name: string }>;
+  needs: Array<{ id: number; name: string; counter?: StopperCounter }>;
   /**
    * Spells that would stop it, named. Recorded and never evaluated
    * (`hazardAvoided`), so this is advice rather than a price.
@@ -3815,6 +3839,8 @@ export interface Route {
    * press that walks it collects them first (`itemsWanted`).
    */
   needs?: Array<{ id: number; name: string }>;
+  /** Where the plan gets each of `needs`, in order, on an `unlocks` route. */
+  fetches?: RouteFetch[];
   /**
    * The fights this way takes, each with this character's odds: on an
    * `unlocks` route a key's dropper and a room it wants empty, on a walk the
@@ -3977,11 +4003,13 @@ export function itemsWanted(route: Route): Array<{ id: number; name: string }> {
   /*
    * A room spell's `needs` are **alternatives** — any one of them stops it
    * (`hazardAvoided`): the river's log raft, skiff, canoe and punt. So one per
-   * spell, the first, and none where another spell's pick already stops it.
+   * spell, and none where another spell's pick already stops it: the one the
+   * plan fetches (`Route.needs`, the counter least off the way), else the first.
    */
+  const planned = new Set((route.needs ?? []).map((item) => item.id));
   for (const hazard of route.hazards ?? []) {
     if (hazard.needs.some((item) => wanted.has(item.id))) continue;
-    add(hazard.needs[0] ?? null);
+    add(hazard.needs.find((item) => planned.has(item.id)) ?? hazard.needs[0] ?? null);
   }
   return [...wanted.values()];
 }
