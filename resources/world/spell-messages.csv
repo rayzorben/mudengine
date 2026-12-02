@@ -316,6 +316,7 @@ spell_id,spell_name,start,stop,desc_msg_id,cast_start_self,cast_start_target,cas
 792,song of the elements,You feel protected from the elements.,You are no longer protected from the elements!,2304,,,,
 794,dae asp poison 3,Venom runs through your veins!,The effects of the poison wear off!,2543,,,,
 795,constriction,You are caught in the snake's coils.,You break free of the coils!,2269,,,,
+795,constriction,You are caught in the snakes coils.,You break free of the coils!,2641,,,,
 797,dae asp poison 1,You feel ill.,The effects of the poison wear off!,8575,,,,
 798,dae asp poison 2,Venom runs through your veins!,The effects of the poison wear off!,2543,,,,
 799,wing cut,You bleed from a deep gash!,You stop bleeding.,2271,,,,

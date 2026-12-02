@@ -19,6 +19,14 @@ export interface CastOut {
   at: number;
 }
 
+/** This character's own cast answered by a line naming its spell: confirmed, or resisted. */
+export function ownCastAnswered(block: Block): boolean {
+  return (
+    (block.type === 'spell-cast' || block.type === 'spell-resisted') &&
+    block.groups['caster'] === 'You'
+  );
+}
+
 export class CastsInFlight {
   private out: CastOut[] = [];
 
@@ -59,7 +67,7 @@ export class CastsInFlight {
 
   /**
    * A line that answers a cast by naming its spell: the confirmation, the
-   * fizzle or the blow. An engagement or a refusal that names no spell
+   * resist, the fizzle or the blow. An engagement or a refusal that names no spell
    * (`spell-short-of-mana`, `target-missing`) may answer a heal or an attack
    * the client cannot tell from these, so it ends nothing: a cast let go
    * early would hand a later refusal to the one left, which is how harm was
@@ -67,8 +75,7 @@ export class CastsInFlight {
    */
   heard(block: Block): void {
     const said =
-      (block.type === 'spell-cast' && block.groups['caster'] === 'You') ||
-      block.type === 'spell-failed'
+      ownCastAnswered(block) || block.type === 'spell-failed'
         ? block.groups['spell']
         : block.type === 'user-hits' && block.groups['attacker'] === 'You'
           ? this.castOf(block.groups['line'])

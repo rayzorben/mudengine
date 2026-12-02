@@ -109,6 +109,8 @@ export function readsAsProc(
   // A line that names an attacker is that attacker's, and `you` as the
   // target is a blow on this character rather than one it dealt.
   if (groups['attacker'] !== undefined) return false;
+  // A spell's damage the message table read (`spellDamage.ts`) is nobody's weapon.
+  if (groups['source'] === 'spell') return false;
   const target = groups['target'];
   if (target === undefined || /^you$/i.test(target)) return false;
   const allowance = state.inventory.items.reduce(

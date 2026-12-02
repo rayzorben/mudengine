@@ -13,7 +13,8 @@
 import { parseCsv } from './spell-messages';
 import { escapeRegExp } from './regex';
 
-export type MessageKind = 'spell' | 'cast' | 'verbs' | 'commands' | 'other';
+/** `move` is a row only a monster's `Move Msg` names (`build:messages`). */
+export type MessageKind = 'spell' | 'cast' | 'verbs' | 'commands' | 'move' | 'other';
 
 export interface MessageRow {
   number: number;
@@ -21,6 +22,8 @@ export interface MessageRow {
   lines: readonly [string, string, string];
   /** The spells whose cast prints this row (`Spells.Cast MSG B`), empty for most. */
   spells: readonly number[];
+  /** The monsters whose `Move Msg` this row is, by name; empty for every other kind. */
+  monsters: readonly string[];
 }
 
 /** One line of the table fitted to a line of the wire. */
@@ -36,9 +39,11 @@ export interface MessageHit {
   numeric: boolean[];
   /** The spells whose cast prints this row. */
   spells: readonly number[];
+  /** The monsters whose movement row this is (`MessageRow.monsters`). */
+  monsters: readonly string[];
 }
 
-const KINDS: ReadonlySet<string> = new Set(['spell', 'cast', 'verbs', 'commands', 'other']);
+const KINDS: ReadonlySet<string> = new Set(['spell', 'cast', 'verbs', 'commands', 'move', 'other']);
 
 export function parseMessagesCsv(text: string): MessageRow[] {
   const records = parseCsv(text);
@@ -49,7 +54,8 @@ export function parseMessagesCsv(text: string): MessageRow[] {
     number: column('number'),
     kind: column('kind'),
     lines: [column('line1'), column('line2'), column('line3')],
-    spells: column('spells')
+    spells: column('spells'),
+    monsters: column('monsters')
   };
   if (at.number < 0 || at.kind < 0 || at.lines.some((index) => index < 0)) return [];
   const rows: MessageRow[] = [];
@@ -63,7 +69,11 @@ export function parseMessagesCsv(text: string): MessageRow[] {
       .split('|')
       .map(Number)
       .filter((id) => Number.isInteger(id) && id > 0);
-    rows.push({ number, kind: kind as MessageKind, lines, spells });
+    const monsters = (at.monsters < 0 ? '' : (record[at.monsters] ?? ''))
+      .split('|')
+      .map((name) => name.trim())
+      .filter((name) => name.length > 0);
+    rows.push({ number, kind: kind as MessageKind, lines, spells, monsters });
   }
   return rows;
 }
@@ -72,6 +82,7 @@ interface Template {
   number: number;
   kind: MessageKind;
   spells: readonly number[];
+  monsters: readonly string[];
   role: 1 | 2 | 3;
   template: string;
   pattern: RegExp;
@@ -112,6 +123,7 @@ function compile(row: MessageRow, role: 1 | 2 | 3, template: string): Template |
     number: row.number,
     kind: row.kind,
     spells: row.spells,
+    monsters: row.monsters,
     role,
     template,
     pattern: new RegExp(`${source}$`),
@@ -198,7 +210,8 @@ export class MessageBook {
       template: template.template,
       fills,
       numeric: fills.map((fill, index) => template.numeric[index] === true || /^-?\d+$/.test(fill)),
-      spells: template.spells
+      spells: template.spells,
+      monsters: template.monsters
     };
   }
 }

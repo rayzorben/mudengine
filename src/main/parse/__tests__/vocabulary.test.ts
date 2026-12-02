@@ -174,6 +174,8 @@ describe('every fact the parser produces reaches something', () => {
       'src/main/automation/LeaderDoors.ts',
       // A player searching here whom the room did not list.
       'src/main/automation/UnlistedSearcher.ts',
+      // A cast, resisted or fizzled, stands the caster up (2026-12-02).
+      'src/main/parse/partyUpkeep.ts',
       // The treasure dig's answer, the pit and the climb out of it.
       'src/main/automation/TreasureDig.ts',
       // A use with none left (the cash run).
@@ -279,6 +281,23 @@ describe('every fact the parser produces reaches something', () => {
       ignored,
       `parsed and read by nothing, with no reason given: ${ignored.join(', ')}`
     ).toEqual([]);
+  });
+
+  /*
+   * A group name in both arms of an alternation compiles on Node 23 and later
+   * and is a syntax error on 20 and 22, which `engines` and CI allow: one such
+   * pattern failed every suite that imports the table (2026-12-02).
+   */
+  it('names each capture group once in a pattern', () => {
+    const patterns = [
+      ...RULES.map((rule) => rule.pattern),
+      ...BATCH_RULES.flatMap((rule) => [rule.header, ...rule.qualifiers, ...(rule.opens ?? [])])
+    ];
+    const repeated = patterns.filter((pattern) => {
+      const names = [...pattern.source.matchAll(/\(\?<(\w+)>/g)].map((match) => match[1]);
+      return new Set(names).size !== names.length;
+    });
+    expect(repeated.map((pattern) => pattern.source)).toEqual([]);
   });
 
   it('has no excuse left for a type something does read', () => {

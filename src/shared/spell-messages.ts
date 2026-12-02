@@ -363,8 +363,9 @@ const node = (): TrieNode => ({ next: new Map(), starts: new Set(), stops: new S
  */
 export class SpellMessageBook {
   private readonly root = node();
-  private readonly startBy = new Map<string, string>();
-  private readonly stopBy = new Map<string, string>();
+  /** Every sentence filed per spell, the first being the one `startOf`/`stopOf` name. */
+  private readonly startBy = new Map<string, string[]>();
+  private readonly stopBy = new Map<string, string[]>();
   private readonly castStartBy = new Map<string, number>();
   private sentences = 0;
 
@@ -374,8 +375,10 @@ export class SpellMessageBook {
       const key = spellKey(row.spell);
       if (row.castStart !== undefined && !book.castStartBy.has(key))
         book.castStartBy.set(key, row.castStart);
-      if (row.start !== null) book.add(row.spell, 'start', row.start);
-      if (row.stop !== null) book.add(row.spell, 'stop', row.stop);
+      // Every row's own: two realms' spells of one name print their own words
+      // (`constriction`'s snake and serpent, themajorbbs's `snakes coils`).
+      if (row.start !== null) book.place(row.spell, 'start', row.start);
+      if (row.stop !== null) book.place(row.spell, 'stop', row.stop);
     }
     return book;
   }
@@ -396,11 +399,20 @@ export class SpellMessageBook {
    * replace it says so with `remove` first.
    */
   add(spell: string, kind: SpellMessageKind, sentence: string): boolean {
+    const by = kind === 'start' ? this.startBy : this.stopBy;
+    if (by.has(spellKey(spell))) return false;
+    return this.place(spell, kind, sentence);
+  }
+
+  /** Files a sentence for a spell beside any it already has: the shipped rows, each its own. */
+  private place(spell: string, kind: SpellMessageKind, sentence: string): boolean {
     const key = spellKey(spell);
     const words = wordsOf(sentence);
     if (key.length === 0 || words.length === 0) return false;
     const by = kind === 'start' ? this.startBy : this.stopBy;
-    if (by.has(key)) return false;
+    const said = words.join(' ');
+    const filed = by.get(key) ?? [];
+    if (filed.includes(said)) return false;
 
     let cursor = this.root;
     for (const word of words) {
@@ -413,19 +425,20 @@ export class SpellMessageBook {
     }
     if (cursor.starts.size === 0 && cursor.stops.size === 0) this.sentences += 1;
     (kind === 'start' ? cursor.starts : cursor.stops).add(key);
-    by.set(key, words.join(' '));
+    by.set(key, [...filed, said]);
     return true;
   }
 
-  /** Forgets a spell's sentence of one kind. False when there was none. */
+  /** Forgets a spell's sentences of one kind. False when there was none. */
   remove(spell: string, kind: SpellMessageKind): boolean {
     const key = spellKey(spell);
     const by = kind === 'start' ? this.startBy : this.stopBy;
-    const sentence = by.get(key);
-    if (sentence === undefined) return false;
+    const sentences = by.get(key);
+    if (sentences === undefined) return false;
     by.delete(key);
-    const leaf = this.walk(wordsOf(sentence));
-    if (leaf) {
+    for (const sentence of sentences) {
+      const leaf = this.walk(wordsOf(sentence));
+      if (!leaf) continue;
       (kind === 'start' ? leaf.starts : leaf.stops).delete(key);
       if (leaf.starts.size === 0 && leaf.stops.size === 0) this.sentences -= 1;
     }
@@ -441,12 +454,12 @@ export class SpellMessageBook {
 
   /** The sentence this spell prints when it lands, whitespace-normalised. */
   startOf(spell: string): string | null {
-    return this.startBy.get(spellKey(spell)) ?? null;
+    return this.startBy.get(spellKey(spell))?.[0] ?? null;
   }
 
   /** The sentence this spell prints when it ends, whitespace-normalised. */
   stopOf(spell: string): string | null {
-    return this.stopBy.get(spellKey(spell)) ?? null;
+    return this.stopBy.get(spellKey(spell))?.[0] ?? null;
   }
 
   /** The message record of the caster's line as this spell's cast begins, or null. */

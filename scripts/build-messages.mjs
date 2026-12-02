@@ -21,7 +21,11 @@
  * `DescMsg` 115, `StartMsg` 120 or `ConfuseMsg` 101), else what the row's own
  * shape says: `verbs` (a `|`-joined verb table), `commands` (the three words
  * of a text exit), `cast` (a sentence about casting, singing or invoking),
- * `other`.
+ * `other`. `move` is a row only `Monsters.[Move Msg]` names, read from
+ * `Monsters.sql` beside `Messages.sql`: line 1 the room sees the monster
+ * enter, line 2 leave, line 3 follow (`Message.cs`, *Movement messages*).
+ * `monsters` names the monsters whose movement row it is, for the lines that
+ * print no `%s` (`As the Champion of Blood falls, …` is the greater hellion's).
  */
 import fs from 'node:fs';
 import os from 'node:os';
@@ -33,7 +37,7 @@ const sqlPath =
   process.argv[2] ??
   path.join(
     os.homedir(),
-    'Dropbox/Ray/Development/GreaterMUD/GreaterMUD.Database.Data.GMUDOfficial/00_Types/Messages.sql'
+    'Dropbox/Ray/Code/GreaterMUD/GreaterMUD.Database.Data.GMUDOfficial/00_Types/Messages.sql'
   );
 const realmPath = process.argv[3] ?? path.resolve('mdb/gmud.zip');
 const out = path.resolve('resources/world/messages.csv');
@@ -61,6 +65,38 @@ for (const m of fs.readFileSync(spellsSql, 'utf8').matchAll(spellRe)) {
   castBy.set(message, [...(castBy.get(message) ?? []), Number(m[1])]);
 }
 
+/*
+ * Every message column of every monster row, by the column's name without its
+ * slot number: a row any monster names other than as its `Move Msg` is not a
+ * movement row (803 is Commander Markus's greeting as well as his walk).
+ */
+const monsterColumns = new Map();
+/** The monsters whose `Move Msg` each row is, by name. */
+const movers = new Map();
+const monstersSql = path.join(path.dirname(sqlPath), 'Monsters.sql');
+const insertRe = /INSERT \[dbo\]\.\[Monsters\] \((.*?)\) VALUES \((.*?)\)\r?\n/g;
+const valueRe = /N'(?:[^']|'')*'|[^,\s][^,]*/g;
+for (const m of fs.readFileSync(monstersSql, 'utf8').matchAll(insertRe)) {
+  const columns = m[1].split(', ').map((c) => c.trim().slice(1, -1));
+  const values = m[2].match(valueRe) ?? [];
+  if (values.length !== columns.length) continue;
+  columns.forEach((column, i) => {
+    if (!/(Msg|Txt)( \d)?$/.test(column)) return;
+    const id = Number(values[i]);
+    if (!Number.isInteger(id) || id <= 0) return;
+    const named = monsterColumns.get(id) ?? monsterColumns.set(id, new Set()).get(id);
+    named.add(column.replace(/ \d$/, ''));
+    if (column === 'Move Msg') {
+      const name = values[columns.indexOf('Name')]?.replace(/^N'|'$/g, '').replace(/''/g, "'");
+      if (name) movers.set(id, [...new Set([...(movers.get(id) ?? []), name.trim()])]);
+    }
+  });
+}
+const moveOnly = (number) => {
+  const named = monsterColumns.get(number);
+  return named !== undefined && named.size === 1 && named.has('Move Msg');
+};
+
 const spellLinked = new Set();
 try {
   const realm = openRealm(realmPath);
@@ -82,6 +118,7 @@ try {
 
 const kindOf = ({ number, lines }) => {
   if (spellLinked.has(number)) return 'spell';
+  if (moveOnly(number)) return 'move';
   const [first] = lines;
   if (first.includes('|')) return 'verbs';
   if (/^[a-z][a-z ]*$/.test(first) && lines.every((l) => /^[a-z][a-z ]*$/.test(l) || l === '')) {
@@ -92,10 +129,12 @@ const kindOf = ({ number, lines }) => {
 };
 
 const quote = (value) => `"${String(value).replace(/"/g, '""')}"`;
-const csv = ['number,kind,line1,line2,line3,spells'];
+const csv = ['number,kind,line1,line2,line3,spells,monsters'];
 for (const row of rows) {
   const spells = (castBy.get(row.number) ?? []).join('|');
-  csv.push([row.number, kindOf(row), ...row.lines.map(quote), spells].join(','));
+  const kind = kindOf(row);
+  const monsters = kind === 'move' ? quote((movers.get(row.number) ?? []).join('|')) : '';
+  csv.push([row.number, kind, ...row.lines.map(quote), spells, monsters].join(','));
 }
 fs.writeFileSync(out, `${csv.join('\n')}\n`);
 const kinds = new Map();

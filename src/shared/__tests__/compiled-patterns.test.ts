@@ -19,7 +19,7 @@ import { sourceFiles as sources } from './sources';
  */
 const BUILT_ONCE: Record<string, { count: number; because: string }> = {
   'src/main/parse/patterns.ts': {
-    count: 28,
+    count: 34,
     because:
       'the room-light alternation is built from `ROOM_LIGHTS` so the union the tracker ' +
       'branches on and the pattern that produces it cannot drift, and the five presence and ' +
@@ -31,7 +31,9 @@ const BUILT_ONCE: Record<string, { count: number; because: string }> = {
       'the row that says which were printed, and the end of the table is `STATUS_LINE_START` ' +
       'itself (2026-11-28); ' +
       'the coin pick-up, the two coin drops (2026-11-03) and the four give sentences ' +
-      'share `COIN_NOUN`, and two of those `ITEM_NAME` (2026-10-09); ' +
+      "share `COIN_NOUN`, and two of those `ITEM_NAME` (2026-10-09); MajorMUD's four " +
+      'hand-overs and the toll share `COIN_NOUN`, `COIN_METAL` and `ITEM_NAME`, and a player ' +
+      'looking or walking into a wall shares `COMPASS` (2026-12-02); ' +
       'the tracking and disarm rows share `ANY_WAY` (todo 53, 2026-10-11); the look ' +
       'description and its folded record share `DESCRIBED_OPENING` and `DESCRIBED_LOOKS` ' +
       '(todo 20261019-0931-01); module-level, in ' +

@@ -122,6 +122,30 @@ describe('the word trie', () => {
     expect(book.match('Sylvio nods.')).toBeNull();
   });
 
+  /*
+   * Two rows of one name, as two realms' spells print their own words
+   * (`constriction`: the snake's coils and the serpent, and themajorbbs's
+   * `snakes coils` without the apostrophe, OCI captures 2026-11). Every row's
+   * sentence is read; the first stays the spell's own, and a lesson still
+   * cannot file a second sentence for a spell that has one.
+   */
+  it('reads every row of a spell, and names the first as its own', () => {
+    const rows = parseSpellMessagesCsv(
+      [
+        'spell_id,spell_name,start,stop,desc_msg_id',
+        '409,constriction,You are being constricted by a magical serpent!,The serpent shrivels up and falls away.,1147',
+        '795,constriction,You are caught in the snakes coils.,You break free of the coils!,2641'
+      ].join('\n')
+    );
+    const two = SpellMessageBook.fromRows(rows);
+    expect(two.match('You are caught in the snakes coils.')?.starts).toEqual(['constriction']);
+    expect(two.match('You break free of the coils!')?.stops).toEqual(['constriction']);
+    expect(two.startOf('constriction')).toBe('You are being constricted by a magical serpent!');
+    expect(two.add('constriction', 'start', 'You are squeezed!')).toBe(false);
+    expect(two.remove('constriction', 'start')).toBe(true);
+    expect(two.match('You are caught in the snakes coils.')).toBeNull();
+  });
+
   it('answers each spell’s own sentences case-insensitively by name', () => {
     expect(book.startOf('Way Of The Bear')).toBe('You feel strong, but clumsy!');
     expect(book.startOf('incense')).toBeNull();

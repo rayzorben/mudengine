@@ -33,6 +33,8 @@ import type { MessageHit } from '../../shared/messages';
 import { mobKey } from '../../shared/world';
 import { tuning } from '../app/tuning';
 import { Receipts } from './receipts';
+import { moveOfMessage, type MoveReading } from './moveMessage';
+import { spellDamageOf } from './spellDamage';
 
 /*
  * The patterns the per-line path evaluates, compiled once.
@@ -934,7 +936,14 @@ export class Classifier {
    * without a guess at what it means.
    */
   private asRealmMessage(line: StreamLine, text: string, block: Block): Block {
-    if (!this.messages || block.type !== 'unknown') return block;
+    if (!this.messages) return block;
+    /*
+     * A monster following the character in (`The giant rat creeps in after
+     * you!`, line 3 of its `Move Msg`) has the shape of the catch-all miss
+     * frame, and is an arrival: only the movement row can tell them apart.
+     */
+    if (block.type === 'mob-misses') return this.asFollower(line, text, block);
+    if (block.type !== 'unknown') return block;
     /*
      * Not a line the prompt is glued to: a template that opens with `%s` would
      * take the prompt into its first name (`[HP=67]:Towser swings…`), and the
@@ -947,6 +956,10 @@ export class Classifier {
     if (this.isFumble(hit)) {
       return this.build(line, 'command-fumbled', this.messageGroups(hit), text, confidence);
     }
+    const moved = this.moverOf(hit, text);
+    if (moved !== null) return this.build(line, moved.type, moved.groups, text, confidence);
+    const struck = spellDamageOf(hit, (id) => this.spellName?.(id));
+    if (struck !== null) return this.build(line, 'user-hits', struck, text, confidence);
     const names = hit.fills.filter((fill, index) => hit.numeric[index] !== true && fill.length > 0);
     const figure = hit.fills.find((_, index) => hit.numeric[index] === true);
     const castShaped = hit.kind === 'spell' || hit.kind === 'cast';
@@ -974,6 +987,26 @@ export class Classifier {
       return this.build(line, 'spell-cast', groups, text, confidence);
     }
     return this.build(line, 'realm-message', this.messageGroups(hit), text, confidence);
+  }
+
+  private moverOf(hit: MessageHit, text: string): MoveReading | null {
+    const names = this.names;
+    return moveOfMessage(hit, text, {
+      named: (whole) => (names ? nameInMessage(whole, names) : null),
+      listed: (name) => names?.present().some((here) => mobKey(here) === mobKey(name)) ?? false
+    });
+  }
+
+  /** A miss-shaped line that is a `move` row's: the monster that followed the character in. */
+  private asFollower(line: StreamLine, text: string, block: Block): Block {
+    const hit = this.messages?.(text) ?? null;
+    if (hit === null || hit.kind !== 'move' || STATUS_LINE_START.test(text)) return block;
+    const confidence = tuning().parse.baseConfidence;
+    const moved = this.moverOf(hit, text);
+    // A follower the room cannot settle among the row's monsters is still no miss.
+    if (moved === null)
+      return this.build(line, 'realm-message', this.messageGroups(hit), text, confidence);
+    return this.build(line, moved.type, moved.groups, text, confidence);
   }
 
   /**
@@ -1175,6 +1208,8 @@ export class Classifier {
       block.type === 'player-found-hiding' ||
       block.type === 'room-light' ||
       block.type === 'room-unseen' ||
+      // `You may not search while attacking!`, read since 2026-12-02 (`command-refused`).
+      block.type === 'command-refused' ||
       /*
        * And a room, which is the backstop for an answer nothing here
        * recognises — the failure this was found by. `You may not search while

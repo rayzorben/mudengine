@@ -9,7 +9,11 @@
  * one row per monster row (`Monsters.[Death Msg]` joined to `Messages.[Line 3]`
  * in `GreaterMUD.Database.Data.GMUDOfficial/00_Types/`; 1,042 monsters, 624
  * sentences) and keyed by the monster's name, which is the spelling the room
- * lists and the wire prints.
+ * lists and the wire prints. A row with no `mob_id` is the wire's: a sentence
+ * Paradigm printed just before `You gain N experience.` after a killing blow
+ * on that monster, every time (OCI captures, 2026-11; 31 rows). Most name
+ * another word than the monster (`The dried mummy crumbles…` is the embalmed
+ * horror's), so the positional lesson could never learn them.
  *
  * **A sentence may be several monsters'.** The realm's builders reused message
  * records: `The dog yelps loudly, and dies.` is the wild dog's and the mangy

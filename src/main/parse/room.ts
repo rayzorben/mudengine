@@ -235,6 +235,9 @@ export function doorChanged(
     : null;
 }
 
+/** A door above or below, as the room's sentence names it (`… bash the door above you.`). */
+const VERTICAL_SPOKEN: Readonly<Record<string, string>> = { above: 'up', below: 'down' };
+
 /** `door-swings`: a door this character did not touch, named by its direction. */
 export function doorSwings(
   s: CharacterState,
@@ -242,10 +245,12 @@ export function doorSwings(
   barrier: string | undefined,
   state: string | undefined
 ): CharacterState | null {
-  const direction = MOVE_COMMANDS[spoken?.trim().toLowerCase() ?? ''];
+  const word = spoken?.trim().toLowerCase() ?? '';
+  const direction = MOVE_COMMANDS[VERTICAL_SPOKEN[word] ?? word];
   if (direction === undefined || barrier === undefined) return null;
-  if (state !== 'opened' && state !== 'closed') return null;
-  return doorNoted(s, direction, barrier, state === 'opened' ? 'open' : 'closed');
+  // A bash the room saw work (`You see Festus bash the door …`) leaves it open.
+  if (state !== 'opened' && state !== 'closed' && state !== 'bash') return null;
+  return doorNoted(s, direction, barrier, state === 'closed' ? 'closed' : 'open');
 }
 
 /**

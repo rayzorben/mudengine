@@ -58,7 +58,21 @@ describe('the shipped death table', () => {
     expect(book.mobsOf('The dog yelps loudly, and dies.')).toEqual(['wild dog', 'mangy dog']);
   });
 
-  it('holds the whole table', () => {
-    expect(book.size).toBe(624);
+  it('holds the whole table, the server’s 624 sentences and the wire’s 30', () => {
+    expect(book.size).toBe(654);
+  });
+
+  // Paradigm, OCI captures 2026-11: each printed before the experience line of a kill on the row.
+  it('names the monster a Paradigm sentence about another word belongs to', () => {
+    expect(
+      book.mobsOf('The dried mummy crumbles before you, its wrappings dropping to the floor.')
+    ).toEqual(['embalmed horror']);
+    expect(book.mobsOf('With a groan, the cloaked cultist keels over and is still!')).toEqual([
+      'dark adherent'
+    ]);
+    expect(book.mobsOf('Its shell split, the crab collapses and is still!')).toEqual([
+      'ironshell crab',
+      'scorpion crab'
+    ]);
   });
 });

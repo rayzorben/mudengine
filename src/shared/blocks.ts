@@ -468,6 +468,22 @@ export type BlockType =
    */
   | 'spell-failed'
   /**
+   * A cast that reached its target and was resisted: `You attempt to cast harm
+   * at giant rat, but the spell is resisted.` (this character, `caster` is
+   * `You`) and `giant rat resisted Yang's harm.` (a party member's, as the
+   * room sees it). themajorbbs, OCI captures 2026-11. The cast was spent and
+   * answered and the fight goes on, which is what tells it from
+   * `spell-ineffective` (immune, the fight ends) and `spell-failed` (the
+   * caster's own roll).
+   */
+  | 'spell-resisted'
+  /**
+   * Another player's fizzle as the room sees it: `Yang attempted to cast
+   * harm, but failed.` (themajorbbs, OCI captures 2026-11). Never this
+   * character's, which is `spell-failed`; it says the caster is up and acting.
+   */
+  | 'player-cast-failed'
+  /**
    * `You do not have enough mana to cast that spell.`, a cast or a `use` of a
    * spell item refused before any roll (`Player.InitiateSpell`; server source
    * only, todo 43). It spends no round and no mana.
@@ -932,6 +948,23 @@ export type BlockType =
    * happens. Captured live (`npm run probe:pvp`) and in the corpus.
    */
   | 'player-looks'
+  /**
+   * A monster knocked helpless by a smash, or getting up from it: `The coral
+   * lobster is smashed to the floor defenseless!`, `Slightly dazed the king
+   * crab rises from the floor.` (`rises` set). themajorbbs and Paradigm, OCI
+   * captures 2026-11: the smashed monster takes more blows and dies later, so
+   * this is no death. It says the monster is here.
+   */
+  | 'mob-floored'
+  /**
+   * Another player seen doing something in this room: changing kit (`Yang
+   * removes brass lamp!`, `Brakkle wields cosmic staff!`), looking a way or at
+   * someone (`Bemir is looking to the north.`, `Yang looks Rayzor up and
+   * down.`), searching for exits, walking into a wall, buying or banking
+   * (`You see Yang buy a brass lamp.`). themajorbbs and Paradigm, OCI captures
+   * 2026-11. It says the player is here; `verb` says what they did.
+   */
+  | 'player-seen'
   /** `<Name> is searching the area.`: somebody in this room searched, and is no longer hidden. */
   | 'player-searches'
   /**
@@ -1095,6 +1128,8 @@ const DOMAIN_OF: Record<BlockType, BlockDomain> = {
   'spell-refused': 'combat',
   'spell-cast': 'combat',
   'spell-failed': 'combat',
+  'spell-resisted': 'combat',
+  'player-cast-failed': 'combat',
   'spell-short-of-mana': 'combat',
   'spell-onset': 'combat',
   'user-buff-expired': 'status',
@@ -1215,6 +1250,8 @@ const DOMAIN_OF: Record<BlockType, BlockDomain> = {
   'room-survey': 'room',
   'room-unseen': 'room',
   'player-looks': 'presence',
+  'mob-floored': 'combat',
+  'player-seen': 'presence',
   'player-searches': 'presence',
   'player-found-hiding': 'presence',
   'player-dies': 'presence',
