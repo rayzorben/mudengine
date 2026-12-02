@@ -7,6 +7,7 @@ import { NameList } from './Sentence';
 import EntityNumber from './EntityNumber';
 import MobAsks from './MobAsks';
 import MobClock from './MobClock';
+import MobFaces from './MobFaces';
 import MobFactRow from './MobFactRow';
 import MobFight from './MobFight';
 import ReadoutSection from './ReadoutSection';
@@ -19,6 +20,7 @@ import { tuning } from '../lib/tuning';
 import { spreadText } from '../lib/figures';
 import { t } from '../lib/i18n';
 import { learnedText } from '../lib/mobRecord';
+import type { MonsterRuleDoor } from '../lib/monsterRule';
 import { DISPOSITION_WORD, STATIONARY_TYPE, UNCHARMABLE_LEVEL } from '@shared/mobs';
 import { avoidNote } from '../lib/avoid';
 import type { RowPeace } from '@shared/mobRules';
@@ -1021,6 +1023,11 @@ export interface ReferenceDetailProps {
    */
   supplies?: SupplyList | null;
   /**
+   * The monster rules of the character this card belongs to, for a monster's
+   * Settings face. Null for `supplies`' reason, and the face is not offered.
+   */
+  rules?: MonsterRuleDoor | null;
+  /**
    * Go and get this item (*Acquire item*). Null where there is no shown
    * character to send, for `supplies`' reason, and the button is not drawn.
    */
@@ -1062,6 +1069,7 @@ export default function ReferenceDetail({
   onResize = null,
   onAsk = null,
   supplies = null,
+  rules = null,
   onAcquire = null,
   heading = true,
   besideInline = true
@@ -1079,6 +1087,27 @@ export default function ReferenceDetail({
   );
   const stripped =
     entry.kind === 'item' && itemStrip(entry.item, entry.blocked, strip, t).length > 0;
+  // A monster's Monster face: the regen band, the tiles and the readout.
+  const mobFace =
+    entry.kind === 'mob' ? (
+      <>
+        <MobClock fights={entry.fights} mob={entry.mob} />
+        <ReferenceFacts entry={entry} names={strip} />
+        <MobDetail
+          spells={entry.spells}
+          learned={entry.learned}
+          mob={entry.mob}
+          names={names}
+          onAsk={onAsk}
+          onResize={onResize}
+          onRoom={onRoom}
+          peace={entry.peace}
+          places={entry.places}
+          realm={realm}
+          verdict={entry.verdict}
+        />
+      </>
+    ) : null;
   return (
     <div
       className="reference-detail"
@@ -1094,22 +1123,13 @@ export default function ReferenceDetail({
           <EntityNumber of={entryNumber(entry)} />
         </div>
       )}
-      {entry.kind === 'mob' && <MobClock fights={entry.fights} mob={entry.mob} />}
-      <ReferenceFacts entry={entry} names={strip} />
-      {entry.kind === 'mob' && (
-        <MobDetail
-          spells={entry.spells}
-          learned={entry.learned}
-          mob={entry.mob}
-          names={names}
-          onAsk={onAsk}
-          onResize={onResize}
-          onRoom={onRoom}
-          peace={entry.peace}
-          places={entry.places}
-          realm={realm}
-          verdict={entry.verdict}
-        />
+      {entry.kind === 'mob' && rules !== null ? (
+        // Keyed by the monster, so another one opens on its Monster face.
+        <MobFaces door={rules} key={entry.name} mob={entry.name}>
+          {mobFace}
+        </MobFaces>
+      ) : (
+        (mobFace ?? <ReferenceFacts entry={entry} names={strip} />)
       )}
       {entry.kind === 'item' && (
         <ItemDetail

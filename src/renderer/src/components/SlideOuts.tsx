@@ -120,6 +120,7 @@ export default function SlideOuts({
           chooseOnMap={chooseOnMap}
           realm={character.realm}
           supplies={supplies}
+          rules={slot.rules}
           onAcquire={acquire}
         />
       ))}
@@ -149,6 +150,7 @@ export default function SlideOuts({
           }}
           realm={character.realm}
           supplies={supplies}
+          rules={slot.rules}
           onAcquire={acquire}
         />
       )}

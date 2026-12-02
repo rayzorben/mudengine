@@ -12,7 +12,7 @@ import { askLine } from '@shared/asking';
 
 export interface PaletteLookupProps extends Pick<
   ReferencePopoverProps,
-  'lookup' | 'level' | 'realm' | 'supplies' | 'onAcquire'
+  'lookup' | 'level' | 'realm' | 'supplies' | 'rules' | 'onAcquire'
 > {
   id: number;
   asked: Asked;

@@ -47,53 +47,6 @@ body {
   outline-offset: 2px;
 }
 
-/*
- * The rows inside a native select's popup, everywhere at once.
- *
- * `color-scheme` on the root is what normally paints these, and it is set from
- * the theme's appearance -- but only for a control the engine is styling
- * itself. Every select in this client gives the *closed* control a translucent
- * tonal fill, which is right against the glass and is also the thing that opts
- * the popup out of that path: Chromium cannot paint a menu from a background it
- * can see through, so it abandons the theme and falls back to its own light
- * menu chrome. A dark client with a white dropdown was the symptom.
- *
- * So the rows state an *opaque* surface of their own. `--ink-raised` is the
- * token for exactly this -- a surface lifted above a card -- and every theme
- * gives it a solid colour, which is a requirement here rather than a
- * coincidence: a translucent value would put the fallback straight back.
- *
- * Written once, against the element, rather than per select. The three selects
- * that exist today are on the Talk card, the settings forms and the Realm
- * picker, and the next one added must not have to remember this.
- */
-option {
-  background: var(--ink-raised);
-  color: var(--text-hi);
-}
-
-/*
- * ...and the Talk card's channel keeps its tint, which the rule above takes
- * away from it.
- *
- * These are native controls -- nothing here sets `appearance: none` -- and
- * Chromium paints the text of a *closed* select from the selected `option`'s
- * colour, not from the select's own. So stating a colour for the rows silently
- * repaints the control beside the message box as well, and the channel went
- * flat `--text-hi`: the same weight as the message it qualifies, which is the
- * one reading the tonal treatment above exists to avoid. Measured, not
- * guessed -- the selected option computed `rgb(37, 40, 46)` where the select
- * itself was still the accent mix.
- *
- * Restated on the option rather than dropped from the rule above, because
- * `color: inherit` there would carry the accent into the *popup rows* too,
- * where accent-on-`--ink-raised` is a pairing `themes.test.ts` does not check
- * -- it tests text tokens against `--ink-card`.
- */
-.conversation-say select option {
-  color: color-mix(in srgb, var(--accent) 80%, var(--text-hi));
-}
-
 /* ============================================================== app shell */
 
 /*
@@ -4080,43 +4033,13 @@ kbd {
 
 /* Not `.loop-picker`: that is the settings screen's loop shelf, and the smoke run asserts on it. */
 /*
- * The loop to run, as a control that belongs to the client.
- *
- * It was the one select in the app with no rule of its own — `max-width` and
- * nothing else — so it drew as the browser's own grey chrome inside a dark
- * glass card, which is exactly how it looked: an OS widget sitting on the
- * theme rather than in it. The recipe is the settings form's, not the Talk
- * card's: a loop's name is *data*, so the fill is the neutral `--ink-line`
- * mix rather than the accent tint the channel picker earns by carrying a
- * meaning.
- *
- * Deliberately still a native `<select>`, with its own arrow and its own
- * popup. `appearance: none` would hand this component a menu to build,
- * position and key-handle, and the popup rows are already themed for every
- * select at once by the `option` rule at the top of this file.
+ * The loop to run: the client's dropdown (`button.select`), on its neutral
+ * fill since a loop's name is data. Here it has the form's corner and a
+ * card's tighter padding.
  */
-.loop-card-picker {
-  background: color-mix(in srgb, var(--ink-line) 40%, transparent);
-  border: var(--rule) solid transparent;
+button.select.loop-card-picker {
   border-radius: calc(var(--r-card) - 6px);
-  color: var(--text-hi);
-  cursor: pointer;
-  font: inherit;
-  max-width: 100%;
-  min-width: 0;
   padding: 2px 4px;
-  transition:
-    border-color var(--dur-control) var(--ease-out),
-    background var(--dur-control) var(--ease-out);
-}
-
-.loop-card-picker:hover {
-  background: color-mix(in srgb, var(--ink-line) 60%, transparent);
-}
-
-.loop-card-picker:focus-visible {
-  border-color: color-mix(in srgb, var(--accent) var(--tone-strong), transparent);
-  outline: none;
 }
 
 .route-steps li {
@@ -6082,11 +6005,10 @@ button.quest-tile-name:hover:not(:disabled) {
 }
 
 /*
- * Every picker and the paste box on the planner's surfaces, in the recipe the
- * loop picker has: a native control on the neutral fill, never the browser's
- * own grey.
+ * The paste box on the planner's surfaces, on the neutral fill the client's
+ * dropdown has, never the browser's own grey.
  */
-:is(.card.hunting, .hunt-spot-panel, .hunt-sheet-panel, .hunt-dialog) :is(select, textarea) {
+:is(.card.hunting, .hunt-spot-panel, .hunt-sheet-panel, .hunt-dialog) textarea {
   background: color-mix(in srgb, var(--ink-line) 40%, transparent);
   border: var(--rule) solid transparent;
   border-radius: calc(var(--r-card) - 6px);
@@ -6097,9 +6019,15 @@ button.quest-tile-name:hover:not(:disabled) {
   padding: 4px 6px;
 }
 
-:is(.card.hunting, .hunt-spot-panel, .hunt-sheet-panel, .hunt-dialog) :is(select, textarea):focus {
+:is(.card.hunting, .hunt-spot-panel, .hunt-sheet-panel, .hunt-dialog) textarea:focus {
   border-color: color-mix(in srgb, var(--accent) var(--tone-strong), transparent);
   outline: none;
+}
+
+/* Every picker there: the paste box's corner and padding. */
+:is(.card.hunting, .hunt-spot-panel, .hunt-sheet-panel, .hunt-dialog) button.select {
+  border-radius: calc(var(--r-card) - 6px);
+  padding: 4px 6px;
 }
 
 /* The chip that opens the sheet: a quiet outline, since the card's one filled control is on the slide-out. */
@@ -6542,7 +6470,7 @@ button.quest-tile-name:hover:not(:disabled) {
 }
 
 /* Two classes, to outrank the planner's one rule for every picker. */
-.hunt-dialog .hunt-gear-table select {
+.hunt-dialog .hunt-gear-table button.select {
   max-width: 100%;
   min-width: 14em;
   width: 100%;
@@ -9756,6 +9684,190 @@ button.gear-fold:hover:not(:disabled) {
   color: var(--danger);
 }
 
+/* ============================================================== dropdown
+ *
+ * The client's one dropdown (`Select`): a control that shows the chosen
+ * option, and a list of them in a popup. A field's look, not a button's: it
+ * holds a value. Where it sits beside inputs, the rule that sizes them names
+ * `.select` with them.
+ */
+button.select {
+  align-items: center;
+  background: color-mix(in srgb, var(--ink-line) 40%, transparent);
+  border: 1px solid transparent;
+  border-radius: var(--r-control);
+  box-shadow: none;
+  color: var(--text-hi);
+  display: inline-flex;
+  font-weight: inherit;
+  gap: 8px;
+  height: auto;
+  max-width: 100%;
+  min-width: 0;
+  padding: 6px 9px;
+  text-align: left;
+}
+
+button.select:hover:not(:disabled),
+button.select:focus-visible,
+button.select[data-open] {
+  background: color-mix(in srgb, var(--ink-line) 60%, transparent);
+  border-color: color-mix(in srgb, var(--accent) var(--tone-strong), transparent);
+  outline: none;
+}
+
+/* The chevron keeps the right edge, whatever the label's length. */
+button.select > svg:last-child {
+  color: var(--text-lo);
+  flex: 0 0 auto;
+  margin-left: auto;
+}
+
+.select-label {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* What the choice does: it gives way before the name does. */
+.select-hint {
+  color: var(--text-lo);
+  flex: 0 100 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* A glyph in a square tinted by what the choice does. */
+.select-mark {
+  --mark: var(--text-lo);
+  background: color-mix(in srgb, var(--mark) var(--tone), transparent);
+  border-radius: var(--r-chip);
+  color: var(--mark);
+  display: inline-grid;
+  flex: 0 0 auto;
+  height: 20px;
+  place-items: center;
+  width: 20px;
+}
+
+.select-mark[data-tone='bad'] {
+  --mark: var(--danger);
+}
+
+.select-mark[data-tone='warn'] {
+  --mark: var(--pending);
+}
+
+.select-mark[data-tone='ok'] {
+  --mark: var(--ok);
+}
+
+.select-mark[data-tone='accent'] {
+  --mark: var(--accent);
+}
+
+.select-mark > svg {
+  height: 14px;
+  width: 14px;
+}
+
+/* The one menu that may run long: a list of loops, spells or rooms. */
+.select-menu {
+  max-height: min(60vh, 420px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.select-options {
+  display: flex;
+  flex-direction: column;
+}
+
+.select-group {
+  color: var(--text-lo-quiet);
+  font-size: var(--font-micro);
+  letter-spacing: 0.08em;
+  padding: 8px 10px 3px;
+  text-transform: uppercase;
+}
+
+.select-menu .entry .select-label {
+  color: var(--text-hi);
+  font-weight: 600;
+}
+
+/* The tick is drawn on every row and shown on the chosen one, so no row shifts. */
+.select-menu .entry > svg:last-child {
+  color: var(--accent);
+  flex: 0 0 auto;
+  margin-left: auto;
+  visibility: hidden;
+}
+
+.select-menu .entry[aria-selected='true'] {
+  background: color-mix(in srgb, var(--accent) var(--tone-weak), transparent);
+}
+
+.select-menu .entry[aria-selected='true'] > svg:last-child {
+  visibility: visible;
+}
+
+/* The row under the pointer or the arrow keys, apart from the chosen one. */
+.select-menu .entry:hover,
+.select-menu .entry:focus-visible {
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) var(--tone-strong), transparent);
+}
+
+/* How far up an order a choice is, as bars (`LevelBars`): lit from the left. */
+.level-bars {
+  align-items: flex-end;
+  display: inline-flex;
+  gap: 2px;
+  height: 12px;
+}
+
+.level-bars > i {
+  background: currentcolor;
+  border-radius: 1px;
+  opacity: 0.3;
+  width: 3px;
+}
+
+.level-bars > i[data-lit] {
+  opacity: 1;
+}
+
+/* Four bars stepping up to the mark's 12px. */
+.level-bars > i:nth-child(1) {
+  height: 3px;
+}
+
+.level-bars > i:nth-child(2) {
+  height: 6px;
+}
+
+.level-bars > i:nth-child(3) {
+  height: 9px;
+}
+
+.level-bars > i:nth-child(4) {
+  height: 12px;
+}
+
+/* In the settings form a dropdown is a field among fields: their corner, and the track's width. */
+.settings-form button.select {
+  border-radius: calc(var(--r-card) - 6px);
+  width: 100%;
+}
+
+.settings-mob-rules button.select {
+  width: auto;
+}
+
 /* ==================================================== combat statistics
  *
  * One readout and the accuracy table under it. The readout holds the figures
@@ -10046,9 +10158,9 @@ button.gear-fold:hover:not(:disabled) {
 }
 
 /*
- * A named control on the panel — the Talk card's two selects and the Map
+ * A named control on the panel — the Talk card's two dropdowns and the Map
  * card's density slider. Label above rather than beside it: the panel is
- * narrow enough that a label sharing a row with a select leaves the select too
+ * narrow enough that a label sharing a row with a dropdown leaves it too
  * short to read a date format in, which is the one thing these rows exist to
  * show.
  */
@@ -10060,13 +10172,16 @@ button.gear-fold:hover:not(:disabled) {
   gap: 4px;
 }
 
-.card-settings-field > select,
 .card-settings-field > input[type='range'] {
   accent-color: var(--accent);
   width: 100%;
 }
 
-.card-settings-field > select,
+.card-settings-field > button.select {
+  padding: 4px 6px;
+  width: 100%;
+}
+
 .card-settings-field > input[type='number'] {
   background: var(--ink-raised);
   border: 1px solid var(--ink-line);
@@ -12002,9 +12117,9 @@ input.switch:focus-visible {
 }
 
 /*
- * The spell field takes what the row has; the target select keeps its own
+ * The spell field takes what the row has; the target dropdown keeps its own
  * width. The first build split the space between two text boxes and the
- * select drew one letter of "Self" — a control cut to illegibility on the
+ * target drew one letter of "Self" — a control cut to illegibility on the
  * default dialog width.
  */
 .blessing-line .spell-picker {
@@ -12012,7 +12127,7 @@ input.switch:focus-visible {
   min-width: 0;
 }
 
-.blessing-line select {
+.blessing-line button.select {
   flex: 0 0 auto;
   width: auto;
 }
@@ -12085,7 +12200,7 @@ input.switch:focus-visible {
 
 /* The comparison keeps its word, the figure a readable width, and a name to
    wait for takes what is left. */
-.settings-alerts .alert-measure > select {
+.settings-alerts .alert-measure > button.select {
   flex: 0 0 auto;
   width: auto;
 }
@@ -12113,24 +12228,25 @@ input.switch:focus-visible {
  * The level wears what it means: the alert's own hues, as a tint. *As the
  * client decides* is an outline, since the row leaves the level to the client.
  */
-.settings-alerts select.alert-rule-level {
+.settings-alerts button.select.alert-rule-level {
   border: var(--rule) solid transparent;
   border-radius: 12px;
 }
 
-.settings-alerts select.alert-rule-level[data-level='critical'] {
+.settings-alerts button.select.alert-rule-level[data-value='critical'] {
   background-color: color-mix(in srgb, var(--danger) var(--tone-strong), transparent);
 }
 
-.settings-alerts select.alert-rule-level[data-level='warning'] {
+.settings-alerts button.select.alert-rule-level[data-value='warning'] {
   background-color: color-mix(in srgb, var(--pending) var(--tone-strong), transparent);
 }
 
-.settings-alerts select.alert-rule-level[data-level='info'] {
+.settings-alerts button.select.alert-rule-level[data-value='info'] {
   background-color: color-mix(in srgb, var(--accent) var(--tone-strong), transparent);
 }
 
-.settings-alerts select.alert-rule-level[data-level='keep'] {
+/* The empty value is the level left to the client. */
+.settings-alerts button.select.alert-rule-level[data-value=''] {
   border-color: var(--ink-line);
   background-color: transparent;
   color: var(--text);
@@ -12186,7 +12302,6 @@ input.switch:focus-visible {
   grid-column: 1 / -1;
 }
 
-.settings-alerts select,
 .settings-alerts input:not([type='checkbox']) {
   min-width: 0;
 }
@@ -12219,7 +12334,7 @@ input.switch:focus-visible {
  *
  * Every row here has the same three parts — a monster, how it is treated, a
  * remove — so the columns are declared once and each row fills them, and the
- * selects line up down the page however long the monster names are.
+ * dropdowns line up down the page however long the monster names are.
  * `.blessing-line` next door is a flex row because its rows genuinely differ;
  * a column that is the same on every row is a grid's job.
  */
@@ -12309,6 +12424,11 @@ input.switch:focus-visible {
   min-width: 0;
 }
 
+/* The dropdown keeps a field's padding beside the name, where a row's button is tighter. */
+.gear-sets > li > button.select {
+  padding: 6px 9px;
+}
+
 .gear-sets .gear-set-remove {
   display: inline-flex;
   align-items: center;
@@ -12344,10 +12464,6 @@ input.switch:focus-visible {
   field-sizing: content;
   min-width: 12ch;
   max-width: 40ch;
-}
-
-.settings-mob-rules select {
-  width: auto;
 }
 
 /* How a banded row fights its monster (todo 816): the spell takes what the
@@ -13605,9 +13721,67 @@ input.switch:focus-visible {
   color: var(--danger);
 }
 
-/* The faces of an item's answer (`ItemFaceTabs`), over the face on screen. */
+/* The faces of an item's or a monster's answer (`FaceTabs`), over the face on screen. */
 .reference-detail > .item-faces {
   margin: 0 0 8px;
+}
+
+/* On a pill: there is something set behind this face, or in this list. */
+.face-dot {
+  background: var(--accent);
+  border-radius: 50%;
+  display: inline-block;
+  height: 6px;
+  margin-left: 6px;
+  vertical-align: middle;
+  width: 6px;
+}
+
+/*
+ * A monster's Settings face (`MobRuleFace`): which list, how it is treated,
+ * and how it is fought, one under the other. It wears the settings form's
+ * classes for the fields' look, and none of the form's scrolling: the panel
+ * around it scrolls.
+ */
+.mob-rule-face {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  overflow: visible;
+  padding-right: 0;
+}
+
+.mob-rule-face button.select {
+  width: 100%;
+}
+
+/* The three lists wrap as whole pills in a narrow panel; no pill breaks its words. */
+.mob-rule-face > .crumbs {
+  flex-wrap: wrap;
+}
+
+.mob-rule-face > .crumbs > .crumb {
+  white-space: nowrap;
+}
+
+/* The spell and its casts on one line and the two waits on the next: a panel is narrower than the form. */
+.settings-mob-rules.mob-rule-face .mob-rule-detail {
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+
+.mob-rule-foot {
+  align-items: baseline;
+  border-top: var(--rule) solid var(--ink-line);
+  display: flex;
+  gap: 10px;
+  justify-content: space-between;
+  margin: 2px 0 0;
+  padding-top: 8px;
+}
+
+.mob-rule-foot > .mob-rule-remove {
+  color: var(--danger);
+  flex: 0 0 auto;
 }
 
 .item-face-count {
@@ -15722,28 +15896,20 @@ tr:hover .row-action.worn,
  * beside a field — and at the same size as the filters above it, which name
  * the same channels in the same words.
  */
-.conversation-say select {
+.conversation-say button.select {
   background: color-mix(in srgb, var(--accent) var(--tone-weak), transparent);
-  border: 1px solid transparent;
   border-radius: calc(var(--r-card) - 6px);
   color: color-mix(in srgb, var(--accent) 80%, var(--text-hi));
-  cursor: pointer;
   flex: 0 0 auto;
   font-family: var(--font-mono);
   font-size: var(--font-micro);
+  gap: 4px;
   padding: 2px 4px 2px 6px;
-  transition:
-    border-color var(--dur-control) var(--ease-out),
-    background var(--dur-control) var(--ease-out);
 }
 
-.conversation-say select:hover {
+.conversation-say button.select:hover:not(:disabled),
+.conversation-say button.select[data-open] {
   background: color-mix(in srgb, var(--accent) var(--tone), transparent);
-}
-
-.conversation-say select:focus-visible {
-  border-color: color-mix(in srgb, var(--accent) var(--tone-strong), transparent);
-  outline: none;
 }
 
 .conversation-say input {
@@ -16985,8 +17151,7 @@ tr:hover .row-action.worn,
 
 .settings-form input[type='text'],
 .settings-form input:not([type]),
-.settings-form input[type='password'],
-.settings-form select {
+.settings-form input[type='password'] {
   background: color-mix(in srgb, var(--ink-line) 40%, transparent);
   border: 1px solid transparent;
   border-radius: calc(var(--r-card) - 6px);
@@ -16999,8 +17164,7 @@ tr:hover .row-action.worn,
     background var(--dur-control) var(--ease-out);
 }
 
-.settings-form input:focus,
-.settings-form select:focus {
+.settings-form input:focus {
   background: color-mix(in srgb, var(--ink-line) 60%, transparent);
   border-color: color-mix(in srgb, var(--accent) var(--tone-strong), transparent);
   outline: none;
@@ -17436,7 +17600,8 @@ tr:hover .row-action.worn,
  * purpose -- it is the same ring, told where it is.
  */
 .settings-form input:focus,
-.settings-form select:focus {
+.settings-form button.select:focus-visible,
+.settings-form button.select[data-open] {
   border-color: color-mix(in srgb, var(--group-hue) var(--tone-strong), transparent);
 }
 
@@ -17722,7 +17887,7 @@ tr:hover .row-action.worn,
 }
 
 /*
- * A path plus the picker that fills it in — and, for Realm, a select
+ * A path plus the picker that fills it in — and, for Realm, a dropdown
  * plus the button that jumps to editing what it points at, which is the same
  * shape: one control naming a thing, one action beside it that goes to manage
  * the thing itself.
@@ -17734,7 +17899,7 @@ tr:hover .row-action.worn,
 }
 
 .settings-file input,
-.settings-file select {
+.settings-file button.select {
   flex: 1 1 auto;
   min-width: 0;
 }
@@ -19115,7 +19280,7 @@ tr:hover .row-action.worn,
   min-width: 0;
 }
 
-.vital-band-colour > select {
+.vital-band-colour > button.select {
   flex: 1 1 auto;
   min-width: 0;
 }
@@ -20123,11 +20288,11 @@ tr:hover .row-action.worn,
 
 /*
  * The panel is a readout whose rows line up on the text's baseline, and the
- * base `input`, `button` and `select` are toolbar-height controls: drawn at
- * that height, each row stood taller than its label and the labels slid off
- * their values. Here every control is one line of text tall.
+ * base `input` and `button` are toolbar-height controls: drawn at that
+ * height, each row stood taller than its label and the labels slid off their
+ * values. Here every control, the dropdown with them, is one line of text tall.
  */
-.supply-control :is(input, select, button) {
+.supply-control :is(input, button) {
   height: auto;
   line-height: inherit;
   padding-block: 0;
@@ -20135,12 +20300,6 @@ tr:hover .row-action.worn,
 
 .supply-control .chip.pick {
   padding-inline: 6px;
-}
-
-.supply-control select {
-  min-width: 0;
-  max-width: 100%;
-  font: inherit;
 }
 
 .supply-count {

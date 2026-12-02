@@ -69,6 +69,7 @@ const QUIET: ReadonlySet<string> = new Set([
   Invoke.huntScore,
   Invoke.huntSearchAll,
   Invoke.inheritedMobRules,
+  Invoke.monsterRule,
   Invoke.readCardLayout,
   Invoke.settingsSnapshot,
   Invoke.sharedSettings,

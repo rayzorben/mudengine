@@ -18,16 +18,13 @@ import type { MouseEvent } from 'react';
  * control, and the ones that get forgotten are the ones that quietly swallow a
  * keystroke — which in this game can cost a character.
  *
- * **Never on a `<select>`, and that is the one exception.** This works on a
- * button because a button's `mousedown` default is *only* the focus move, so
- * refusing it costs nothing. A `<select>` opens its popup on that same default,
- * so `keepFocus` there does not merely decline the caret — it stops the control
- * working at all, silently: the loop picker held every loop the
- * character had and clicking it showed none of them, which reads as a card
- * that has lost its list rather than as a control refusing focus. Anything
- * whose `mousedown` default is the interaction itself belongs in this
- * exception; hand the caret back on `change` instead, which is the same promise
- * kept a moment later.
+ * **Never on a control whose `mousedown` default is the interaction itself.**
+ * This works on a button because a button's `mousedown` default is *only* the
+ * focus move, so refusing it costs nothing. A native `<select>` opened its
+ * popup on that same default, and with `keepFocus` the loop picker held every
+ * loop the character had and clicking it showed none of them. The client's
+ * dropdown (`Select`) needs none: its list takes the caret while open, and a
+ * card in the rail hands the caret back to the game through `onClosed`.
  */
 export function keepFocus(event: MouseEvent): void {
   event.preventDefault();
@@ -56,7 +53,8 @@ export interface KeyTarget {
 
 /**
  * Whether chrome outside the console takes a plain Enter as its own: a text
- * field, a surface marked `data-owns-keys`, or anything inside a dialog. The
+ * field, a dropdown's control (Enter opens its list), a surface marked
+ * `data-owns-keys`, or anything inside a dialog. The
  * game view's command layer is `data-owns-enter`: Enter opens its console, and
  * every other key it leaves to the bindings (todo 140).
  * Anything else holding the caret is somewhere an Enter for the game went
@@ -67,7 +65,7 @@ export function ownsItsEnter(target: KeyTarget): boolean {
   return (
     tag === 'INPUT' ||
     tag === 'TEXTAREA' ||
-    tag === 'SELECT' ||
+    target.getAttribute('role') === 'combobox' ||
     target.isContentEditable ||
     target.closest('[data-owns-keys], [data-owns-enter], [role="dialog"]') !== null
   );

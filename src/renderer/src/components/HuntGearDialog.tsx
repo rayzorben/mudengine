@@ -1,6 +1,7 @@
 import { useMemo } from 'react';
 
 import HuntDialog from './HuntDialog';
+import Select from './Select';
 import { compareSets, type CompareId } from '../lib/huntCompare';
 import type { HuntPlanStore } from '../lib/huntPlanStore';
 import { activeGear, withoutSet, withSet, withSetAt } from '../lib/huntRated';
@@ -191,23 +192,21 @@ export default function HuntGearDialog({ store, view, data, char, onClose }: Hun
                 <tr key={slot.id}>
                   <th scope="row">{slotWord(slot.id)}</th>
                   <td>
-                    <select
-                      aria-label={slotWord(slot.id)}
+                    <Select
+                      ariaLabel={slotWord(slot.id)}
                       disabled={held || games}
-                      onChange={(event) => store.wear(slot.id, Number(event.target.value) || 0)}
-                      value={held ? 0 : (worn?.n ?? 0)}
-                    >
-                      <option value={0}>
-                        {held
-                          ? t('cards.hunting.gear.twoHandedHeld')
-                          : t('cards.hunting.gear.nothing')}
-                      </option>
-                      {list.map((item) => (
-                        <option key={item.n} value={item.n}>
-                          {item.name}
-                        </option>
-                      ))}
-                    </select>
+                      onChange={(n) => store.wear(slot.id, Number(n) || 0)}
+                      options={[
+                        {
+                          value: '0',
+                          label: held
+                            ? t('cards.hunting.gear.twoHandedHeld')
+                            : t('cards.hunting.gear.nothing')
+                        },
+                        ...list.map((item) => ({ value: String(item.n), label: item.name }))
+                      ]}
+                      value={String(held ? 0 : (worn?.n ?? 0))}
+                    />
                   </td>
                   <td className="quiet">{worn !== undefined && !held ? itemSummary(worn) : ''}</td>
                   <td>

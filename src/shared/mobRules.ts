@@ -142,6 +142,38 @@ export function inheritedRows(
   return [...held.values()].sort((a, b) => a.row.mob.localeCompare(b.row.mob));
 }
 
+/**
+ * One monster's row in every list a character reads, or null where a list
+ * does not name it: MegaMUD's table and the options file's, the realm's and
+ * the character's own. What the monster card's Settings face is drawn from.
+ */
+export type MonsterRuleRows = Record<MobRuleSource | 'character', MobRule | null>;
+
+/** A scope's own list, as `MonsterRuleRows` keys it: a scope and a source share the names they share. */
+export function rowsKeyOf(scope: MobRuleScope): keyof MonsterRuleRows {
+  return scope;
+}
+
+/**
+ * The row that holds beneath a scope's own, the narrowest broader list
+ * naming the monster, and which list it is; null where none does.
+ */
+export function rowBeneath(
+  rows: MonsterRuleRows,
+  scope: MobRuleScope
+): { row: MobRule; source: MobRuleSource } | null {
+  for (const source of [...sourcesBeneath(scope)].reverse()) {
+    const row = rows[source];
+    if (row !== null) return { row, source };
+  }
+  return null;
+}
+
+/** One row off the wire, read as a list's rows are; null where it names no monster or no treatment. */
+export function asMobRule(value: unknown): MobRule | null {
+  return normalizeMobRules([value])[0] ?? null;
+}
+
 /** The most rows one scope's list may hold; the shipped MegaMUD scope passes its own. */
 export const MOB_RULES_MOST = 64;
 

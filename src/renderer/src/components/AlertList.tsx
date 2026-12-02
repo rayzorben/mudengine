@@ -1,6 +1,7 @@
 import AddButton from './AddButton';
 import Icon from './Icon';
 import RowGrip from './RowGrip';
+import Select from './Select';
 import ToggleChip from './ToggleChip';
 import NumberInput from './NumberInput';
 import { useRowReorder } from '../hooks/useRowReorder';
@@ -17,7 +18,8 @@ import {
   SEVERITIES,
   type AlertEvent,
   type AlertRule,
-  type NoticeChannel
+  type NoticeChannel,
+  type Severity
 } from '@shared/notifications';
 
 export interface AlertListProps {
@@ -99,48 +101,42 @@ export default function AlertList({ rules, namePrefix, onChange }: AlertListProp
                     type="checkbox"
                   />
                 </span>
-                <select
-                  aria-label={t('settings.alerts.ruleOnAria', { number: index + 1 })}
+                {/*
+                  Grouped by the category the event belongs to, which is the
+                  channel underneath — a heading rather than a choice, since
+                  what somebody picks is the happening.
+                */}
+                <Select
+                  ariaLabel={t('settings.alerts.ruleOnAria', { number: index + 1 })}
                   name={`${namePrefix}-${index}-on`}
-                  onChange={(event) => update(index, { on: event.target.value as AlertEvent })}
+                  onChange={(on) => update(index, { on })}
+                  options={GROUPS.flatMap(([channel, events]) =>
+                    events.map((name) => ({
+                      value: name,
+                      label: EVENT_WORD[name](),
+                      group: CHANNEL_WORD[channel]
+                    }))
+                  )}
                   value={rule.on}
-                >
-                  {/*
-                    Grouped by the category the event belongs to, which is the
-                    channel underneath — a heading rather than a choice, since
-                    what somebody picks is the happening.
-                  */}
-                  {GROUPS.map(([channel, events]) => (
-                    <optgroup key={channel} label={CHANNEL_WORD[channel]}>
-                      {events.map((name) => (
-                        <option key={name} value={name}>
-                          {EVENT_WORD[name]()}
-                        </option>
-                      ))}
-                    </optgroup>
-                  ))}
-                </select>
+                />
 
                 {/* Measure: which side of which figure, or which name. Empty
                     where the event is one that either happened or did not. */}
                 <span className="alert-cell alert-measure">
                   {alertIsMeasured(rule.on) && !alertIsCash(rule.on) && (
-                    <select
-                      aria-label={t('settings.alerts.ruleSideAria', { number: index + 1 })}
+                    <Select
+                      ariaLabel={t('settings.alerts.ruleSideAria', { number: index + 1 })}
                       name={`${namePrefix}-${index}-side`}
-                      onChange={(event) =>
-                        update(index, { side: event.target.value as AlertRule['side'] })
-                      }
-                      value={rule.side}
-                    >
-                      {ALERT_SIDES.map((side) => (
-                        <option key={side} value={side}>
-                          {side === 'below'
+                      onChange={(side) => update(index, { side })}
+                      options={ALERT_SIDES.map((side) => ({
+                        value: side,
+                        label:
+                          side === 'below'
                             ? t('settings.alerts.sideBelow')
-                            : t('settings.alerts.sideAbove')}
-                        </option>
-                      ))}
-                    </select>
+                            : t('settings.alerts.sideAbove')
+                      }))}
+                      value={rule.side}
+                    />
                   )}
                   {/* Money turning up is one-sided: there is no maximum to be a
                       share of and no *above* to fire on, so the comparison is
@@ -189,27 +185,20 @@ export default function AlertList({ rules, namePrefix, onChange }: AlertListProp
                   )}
                 </span>
 
-                <select
-                  aria-label={t('settings.alerts.ruleLevelAria', { number: index + 1 })}
+                {/* Empty is *keep what the client decided*, which is the
+                    default: what a line costs is a fact about the realm. The
+                    control's tint follows its `data-value` (`index.css`). */}
+                <Select<Severity | ''>
+                  ariaLabel={t('settings.alerts.ruleLevelAria', { number: index + 1 })}
                   className="alert-rule-level"
-                  data-level={rule.level ?? 'keep'}
                   name={`${namePrefix}-${index}-level`}
-                  onChange={(event) =>
-                    update(index, {
-                      level: event.target.value === '' ? null : (event.target.value as never)
-                    })
-                  }
+                  onChange={(level) => update(index, { level: level === '' ? null : level })}
+                  options={[
+                    { value: '', label: t('settings.alerts.levelKeep') },
+                    ...SEVERITIES.map((severity) => ({ value: severity, label: severity }))
+                  ]}
                   value={rule.level ?? ''}
-                >
-                  {/* Empty is *keep what the client decided*, which is the
-                      default: what a line costs is a fact about the realm. */}
-                  <option value="">{t('settings.alerts.levelKeep')}</option>
-                  {SEVERITIES.map((severity) => (
-                    <option key={severity} value={severity}>
-                      {severity}
-                    </option>
-                  ))}
-                </select>
+                />
 
                 {/* What the row does when it fires. */}
                 <span className="alert-cell alert-deliver">

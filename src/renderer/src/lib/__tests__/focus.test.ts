@@ -20,7 +20,10 @@ describe('where a plain Enter went', () => {
   it('leaves a text field, a key-owning surface and a dialog their own Enter', () => {
     expect(ownsItsEnter(element({ tagName: 'INPUT' }))).toBe(true);
     expect(ownsItsEnter(element({ tagName: 'textarea' }))).toBe(true);
-    expect(ownsItsEnter(element({ tagName: 'SELECT' }))).toBe(true);
+    // A dropdown's control: Enter opens its list.
+    expect(
+      ownsItsEnter(element({ getAttribute: (name) => (name === 'role' ? 'combobox' : null) }))
+    ).toBe(true);
     expect(ownsItsEnter(element({ tagName: 'DIV', isContentEditable: true }))).toBe(true);
     expect(ownsItsEnter(element({ inside: ['[data-owns-keys]'] }))).toBe(true);
     expect(ownsItsEnter(element({ inside: ['[role="dialog"]'] }))).toBe(true);

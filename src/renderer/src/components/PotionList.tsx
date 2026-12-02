@@ -1,6 +1,7 @@
 import AddButton from './AddButton';
 import Icon from './Icon';
 import NameCombo from './NameCombo';
+import Select from './Select';
 import { t } from '../lib/i18n';
 import { POTION_VERBS, POTION_WHENS, type PotionRule } from '@shared/config';
 import type { WardRule } from '@shared/world';
@@ -99,11 +100,10 @@ export default function PotionList({
                   placeholder={t('settings.health.potionRuleNamePlaceholder')}
                   value={rule.name}
                 />
-                <select
-                  aria-label={t('settings.health.potionRuleWhenAria', { number: index + 1 })}
+                <Select
+                  ariaLabel={t('settings.health.potionRuleWhenAria', { number: index + 1 })}
                   name={`${namePrefix}-${index}-when`}
-                  onChange={(event) => {
-                    const when = event.target.value as PotionRule['when'];
+                  onChange={(when) => {
                     update(index, {
                       when,
                       // A threshold means nothing on a condition row, and a
@@ -112,14 +112,9 @@ export default function PotionList({
                       below: MEASURED.has(when) ? rule.below : 0
                     });
                   }}
+                  options={POTION_WHENS.map((when) => ({ value: when, label: WHEN_WORD[when]() }))}
                   value={rule.when}
-                >
-                  {POTION_WHENS.map((when) => (
-                    <option key={when} value={when}>
-                      {WHEN_WORD[when]()}
-                    </option>
-                  ))}
-                </select>
+                />
                 {MEASURED.has(rule.when) && (
                   <label>
                     <span>{t('settings.health.potionRuleBelow')}</span>
@@ -140,20 +135,13 @@ export default function PotionList({
                     />
                   </label>
                 )}
-                <select
-                  aria-label={t('settings.health.potionRuleVerbAria', { number: index + 1 })}
+                <Select
+                  ariaLabel={t('settings.health.potionRuleVerbAria', { number: index + 1 })}
                   name={`${namePrefix}-${index}-verb`}
-                  onChange={(event) =>
-                    update(index, { verb: event.target.value === 'use' ? 'use' : 'drink' })
-                  }
+                  onChange={(verb) => update(index, { verb })}
+                  options={POTION_VERBS.map((verb) => ({ value: verb, label: verb }))}
                   value={rule.verb}
-                >
-                  {POTION_VERBS.map((verb) => (
-                    <option key={verb} value={verb}>
-                      {verb}
-                    </option>
-                  ))}
-                </select>
+                />
                 <button
                   aria-label={t('settings.health.potionRuleRemoveAria', { number: index + 1 })}
                   className="quiet"

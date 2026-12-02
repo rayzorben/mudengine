@@ -1,4 +1,5 @@
 import type { AcquireItem } from '../lib/acquire';
+import type { MonsterRuleDoor } from '../lib/monsterRule';
 import type { SupplyList } from './SupplyControls';
 import { memo, useEffect, useMemo, useState } from 'react';
 
@@ -46,6 +47,8 @@ export interface ReferenceCardProps extends CardChrome {
   onName?: Inspect | null;
   /** This character's supplies list and the write. See `ReferenceDetailProps`. */
   supplies?: SupplyList | null;
+  /** This character's monster rules, for a monster's Settings face. See `ReferenceDetailProps`. */
+  rules?: MonsterRuleDoor | null;
   /** *Acquire item* on an item. Null for a character not shown. See `ReferenceDetailProps`. */
   onAcquire?: AcquireItem | null;
 }
@@ -97,6 +100,7 @@ function ReferenceCard({
   onRoom = null,
   onName = null,
   supplies = null,
+  rules = null,
   onAcquire = null,
   ...chrome
 }: ReferenceCardProps) {
@@ -177,6 +181,7 @@ function ReferenceCard({
             referred={found.referred}
             shopPlaces={found.shopPlaces ?? {}}
             supplies={supplies}
+            rules={rules}
             onAcquire={onAcquire}
           />
         )}

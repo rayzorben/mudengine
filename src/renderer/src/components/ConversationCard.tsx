@@ -13,6 +13,7 @@ import {
 import OnCardSize from './OnCardSize';
 import BentoCard, { type CardChrome, type CardFilter } from './BentoCard';
 import { FindField } from './ListTools';
+import Select from './Select';
 import { keepFocus } from '../lib/focus';
 import { t } from '../lib/i18n';
 import NamedText from './NamedText';
@@ -652,21 +653,17 @@ function Composer({ picker, send, macro, queued, drop, kept }: ComposerProps) {
             nothing is making would be the card describing something it does not
             do.
 
-            It is a `select` rather than a row of pills: this is one choice out
-            of six sitting on the same line as the box it qualifies, which is
-            what a select is, and a row of six pills here would take the width
-            the message needs.
+            It is a dropdown and not a row of pills: this is one choice out of
+            six sitting on the same line as the box it qualifies, and a row of
+            six pills here would take the width the message needs.
 
-            **No `keepFocus` on the mousedown, and that is the whole reason this
-            could not be opened.** A native select raises its popup on
-            *mousedown*, so preventing that default suppressed the popup and
-            left a control that could be read and never changed — a dropdown
-            that does not drop down. The rule it was borrowed from is for
-            controls that are clicked and never typed into, and a select is
-            operated with the keyboard too. So it takes the caret, says so with
-            `data-owns-keys` while it holds it so a bare hotkey stands down, and
-            hands it to the message box on the way out, which is where the next
-            keystroke was always going.
+            Its list takes the caret while it is open, since it is worked with
+            the keyboard too, and owns its keys there so a bare hotkey stands
+            down. When the list closes, chosen from or not, the caret goes to
+            the message box, which is where the next keystroke was always
+            going, and whose Escape hands the keyboard back to the game. So
+            opening the picker and changing nothing never leaves the caret
+            parked on chrome.
 
             The rows say the *label*, not the command word. Four of the six read
             perfectly well as words, and two of them are `.` and `"` — a row
@@ -674,36 +671,18 @@ function Composer({ picker, send, macro, queued, drop, kept }: ComposerProps) {
             vocabularies: the filters above already name the same channels in
             the same words.
           */}
-          <select
-            aria-label={t('cards.alerts.columns.channel')}
-            data-owns-keys="true"
-            onChange={(event) => {
-              const chosen = picker.options.find((entry) => entry.word === event.target.value);
+          <Select
+            ariaLabel={t('cards.alerts.columns.channel')}
+            onChange={(word) => {
+              const chosen = picker.options.find((entry) => entry.word === word);
               if (chosen) picker.point(chosen);
-              // The box is beside the picker and already in view. Scrolling the
-              // rail to it closed the card's settings panel on its next frame.
-              inputRef.current?.focus({ preventScroll: true });
             }}
-            onKeyDown={(event) => {
-              /*
-               * Escape hands the keyboard back, exactly as it does from the
-               * message box beside it. Opening the picker and changing nothing
-               * would otherwise leave the caret parked on chrome, and a held
-               * caret is a swallowed keystroke. A native popup takes its own
-               * Escape first, so this is the one that arrives after it closes.
-               */
-              if (event.key !== 'Escape') return;
-              event.preventDefault();
-              event.currentTarget.blur();
-            }}
+            // The box is beside the picker and already in view. Scrolling the
+            // rail to it closed the card's settings panel on its next frame.
+            onClosed={() => inputRef.current?.focus({ preventScroll: true })}
+            options={picker.options.map((entry) => ({ value: entry.word, label: entry.label }))}
             value={picker.channel.word}
-          >
-            {picker.options.map((entry) => (
-              <option key={entry.word} value={entry.word}>
-                {entry.label}
-              </option>
-            ))}
-          </select>
+          />
         </>
       )}
       <input

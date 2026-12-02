@@ -214,13 +214,13 @@ function mark(element: Element, value: 'hit' | 'miss' | null): void {
 
 /**
  * The words a person reads on a unit: labels, legends and the hint sentences,
- * which are in the document while closed. A select's options and a textarea's
- * contents are values and are left out.
+ * which are in the document while closed. A dropdown's chosen option and a
+ * textarea's contents are values and are left out.
  */
 function wordsOf(unit: Element): string {
   const walker = unit.ownerDocument.createTreeWalker(unit, NodeFilter.SHOW_TEXT, {
     acceptNode: (node) =>
-      node.parentElement?.closest('select, textarea')
+      node.parentElement?.closest('button.select, textarea')
         ? NodeFilter.FILTER_REJECT
         : NodeFilter.FILTER_ACCEPT
   });

@@ -30,6 +30,7 @@ import YAML from 'yaml';
 import { phrase, sentence } from '../src/main/app/copyMatch.ts';
 import { holdPort } from './lib/port-lock.mjs';
 import { spawnElectron, useVirtualDisplay } from './lib/display.mjs';
+import { dropdowns } from './lib/dropdown.mjs';
 
 /*
  * What the settings screen's character picker says it is showing: its own
@@ -166,6 +167,10 @@ async function evaluate(expression) {
   if (result.result?.exceptionDetails) throw new Error(result.result.exceptionDetails.text);
   return result.result?.result?.value;
 }
+
+const dropdown = dropdowns(evaluate);
+/** The Realm field's dropdown on the character form. */
+const REALM_PICKER = '.settings-form label[data-field="realm"] button.select';
 
 await cdp('Runtime.enable');
 for (let i = 0; i < 60; i += 1) {
@@ -355,9 +360,7 @@ check(
 /* The template ships saved realms, so the first character has somewhere to
    play without anybody typing an address. */
 check(
-  (await evaluate(
-    `document.querySelectorAll('.settings-form label[data-field="realm"] select option').length > 0`
-  )) === true,
+  ((await dropdown.listed(REALM_PICKER)) ?? []).length > 0,
   'with somewhere to play already listed'
 );
 
@@ -372,12 +375,7 @@ check(
  * as long as it was decided by directory order, which is the failure that made
  * `DEFAULT_REALM_NAME` exist.
  */
-const startsOn = await evaluate(`
-  (() => {
-    const select = document.querySelector('.settings-form label[data-field="realm"] select');
-    return select ? select.value : '(no control)';
-  })()
-`);
+const startsOn = (await dropdown.chosen(REALM_PICKER)) ?? '(no control)';
 check(
   startsOn === DEFAULT_REALM_NAME,
   'and a new character starts on the realm the client ships as its default',

@@ -104,7 +104,13 @@ import {
 } from './packConfig';
 import type { RetreatStrategy, PvpAction } from './safety';
 import type { GlobalDraft, LoginStepDraft, ProfileDraft, ServerDraft } from './drafts';
-import type { MobRuleLayer, MobRuleScope, MobTreatment } from './mobRules';
+import type {
+  MobRule,
+  MobRuleLayer,
+  MobRuleScope,
+  MobTreatment,
+  MonsterRuleRows
+} from './mobRules';
 import type { RemoteGrant, RemoteName } from './remotes';
 import type { CureGates, SpellTargeting, SpellUses } from './spellcraft';
 import type { InvokeChoice } from './invoke';
@@ -865,6 +871,10 @@ export const Invoke = {
   stopMoving: 'move:stop',
   /** The monster lists beneath a settings form's own, broadest first (todo 817). */
   inheritedMobRules: 'settings:inherited-mob-rules',
+  /** One monster's row in every list a character reads, for the monster card's Settings face. */
+  monsterRule: 'settings:monster-rule',
+  /** One monster's row written into one of those lists, or taken out, from that face. */
+  setMonsterRule: 'settings:set-monster-rule',
   /** One monster's row in the character's realm list, from the Combat card (todo 817). */
   treatMonster: 'settings:treat-monster',
   /** The character's portrait as it stands, for a panel that opens (todo 20261019-0931-01). */
@@ -1598,6 +1608,22 @@ export interface IpcApi {
    * name; ignored for the global form).
    */
   inheritedMobRules(scope: MobRuleScope, realm: string): Promise<MobRuleLayer[]>;
+  /**
+   * One monster's row in each list this character reads, as saved: MegaMUD's
+   * table, the options file's, its realm's and its own. Null for a character
+   * this client holds no file for.
+   */
+  monsterRule(session: SessionId, mob: string): Promise<MonsterRuleRows | null>;
+  /**
+   * Write a monster's row into one scope's list for this character, replacing
+   * the one it has there, or take it out with null. Why not, or null.
+   */
+  setMonsterRule(
+    session: SessionId,
+    scope: MobRuleScope,
+    mob: string,
+    row: MobRule | null
+  ): Promise<string | null>;
   /**
    * Treat a monster one way on this character's realm: its row in the realm's
    * list, replaced or added, or taken out with null. Why not, or null.

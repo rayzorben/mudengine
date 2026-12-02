@@ -23,6 +23,7 @@ import { BOUGHT_ROW, type SupplyItem } from '@shared/packConfig';
 import { dropListNames } from '@shared/dropList';
 import { stockCeiling, supplyFor, type SupplyCounters } from '@shared/supplies';
 import type { ShopPlace } from '@shared/world';
+import Select from './Select';
 import { keepFocus } from '../lib/focus';
 import { t } from '../lib/i18n';
 
@@ -43,7 +44,7 @@ export interface SupplyList {
   autoDrop(name: string, on: boolean): void;
 }
 
-/** One place a shop of this name is, as the select offers it. */
+/** One place a shop of this name is, as the dropdown offers it. */
 export interface ShopChoice {
   /** `name|map/room`, or `name|` for a shop the realm places nowhere. */
   key: string;
@@ -234,7 +235,7 @@ function newRow(name: string, buy: boolean): SupplyItem {
  * The three switches first; the figures and the shop are drawn only once a
  * switch makes them mean something. `shops` and `places` are the realm's
  * (where the item is sold), and a row that names a shop the realm does not
- * list for the item keeps its choice in the select, so a hand-written file is
+ * list for the item keeps its choice in the dropdown, so a hand-written file is
  * drawn as written rather than blanked.
  */
 export function SupplyControl({
@@ -375,31 +376,34 @@ function CollectRows({
             {choices.length === 0 && !known && current === '|' ? (
               <span className="inert">{t('cards.self.supplies.soldNowhere')}</span>
             ) : (
-              <select
-                aria-label={t('cards.self.supplies.buyFromLabel')}
-                onChange={(event) => {
-                  const chosen = choices.find((choice) => choice.key === event.target.value);
+              <Select
+                ariaLabel={t('cards.self.supplies.buyFromLabel')}
+                onChange={(key) => {
+                  const chosen = choices.find((choice) => choice.key === key);
                   write(
                     chosen === undefined
                       ? { shop: '', at: null }
                       : { shop: chosen.shop, at: chosen.at }
                   );
                 }}
+                options={[
+                  { value: '', label: t('cards.self.supplies.noShop') },
+                  ...(!known && current !== '|'
+                    ? [
+                        {
+                          value: current,
+                          label:
+                            row.at === null
+                              ? row.shop
+                              : `${row.shop} (${row.at.map}/${row.at.room})`
+                        }
+                      ]
+                    : []),
+                  ...choices.map((choice) => ({ value: choice.key, label: choice.label }))
+                ]}
                 // No shop named is the nearest one, the empty option.
                 value={!known && current === '|' ? '' : current}
-              >
-                <option value="">{t('cards.self.supplies.noShop')}</option>
-                {!known && current !== '|' && (
-                  <option value={current}>
-                    {row.at === null ? row.shop : `${row.shop} (${row.at.map}/${row.at.room})`}
-                  </option>
-                )}
-                {choices.map((choice) => (
-                  <option key={choice.key} value={choice.key}>
-                    {choice.label}
-                  </option>
-                ))}
-              </select>
+              />
             )}
           </dd>
         </>

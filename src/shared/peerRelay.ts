@@ -70,6 +70,9 @@ export const RELAY_INVOKE: { readonly [K in keyof typeof Invoke]: RelayRule } = 
   startMoving: forward,
   stopMoving: forward,
   inheritedMobRules: local,
+  // The lists are the sharer's own files: a shared character's are neither read nor written here.
+  monsterRule: local,
+  setMonsterRule: refused,
   // A realm's monster rules are every character's of the sharer there.
   treatMonster: refused,
   portrait: forward,

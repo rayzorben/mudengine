@@ -1,5 +1,6 @@
-import { memo, useCallback, type ChangeEvent, type MouseEvent } from 'react';
+import { memo, useCallback, useRef, type MouseEvent } from 'react';
 
+import Select, { type SelectOption } from './Select';
 import { keepFocus } from '../lib/focus';
 import type { HuntPlanStore } from '../lib/huntPlanStore';
 import { othersOf, SELF_ID } from '../lib/huntRated';
@@ -31,17 +32,28 @@ function HuntRatedFor({ store, view, sheetOpen, onSheet, returnFocus }: HuntRate
   const { rated, data, state } = view;
   const self = state.realm?.self?.name ?? state.selfName;
   const others = othersOf(state.saved, self);
+  const picker = useRef<HTMLButtonElement>(null);
   const pick = useCallback(
-    (event: ChangeEvent<HTMLSelectElement>) => {
-      const { value } = event.target;
+    (value: string) => {
       if (value === ADD) {
-        // The select is what the new character's panel hangs off, measured before the card redraws.
-        if (store.addCharacter() !== null) onSheet(event.target, true);
+        // The dropdown is what the new character's panel hangs off, measured before the card redraws.
+        if (store.addCharacter() !== null && picker.current !== null) onSheet(picker.current, true);
       } else store.rate(value);
-      returnFocus?.();
     },
-    [store, onSheet, returnFocus]
+    [store, onSheet]
   );
+  const group = t('cards.hunting.rated.others');
+  const options: SelectOption[] = [
+    { value: SELF_ID, label: t('cards.hunting.rated.self', { name: self ?? UNKNOWN }) },
+    ...others.map((one) => ({
+      value: one.id,
+      label: one.guessed
+        ? t('cards.hunting.rated.blank', { name: one.name })
+        : t('cards.hunting.rated.saved', { name: one.name, level: one.char.level }),
+      group
+    })),
+    { value: ADD, label: t('cards.hunting.rated.add'), group }
+  ];
   const openSheet = useCallback(
     (event: MouseEvent<HTMLButtonElement>) => onSheet(event.currentTarget, false),
     [onSheet]
@@ -53,27 +65,15 @@ function HuntRatedFor({ store, view, sheetOpen, onSheet, returnFocus }: HuntRate
   return (
     <>
       <div className="hunt-rated">
-        <label>
+        <label data-field="hunt-rated">
           <span>{t('cards.hunting.rated.label')}</span>
-          <select
-            data-field="hunt-rated"
+          <Select
+            controlRef={picker}
             onChange={pick}
+            onClosed={returnFocus}
+            options={options}
             value={view.other ? state.ratedId : SELF_ID}
-          >
-            <option value={SELF_ID}>
-              {t('cards.hunting.rated.self', { name: self ?? UNKNOWN })}
-            </option>
-            <optgroup label={t('cards.hunting.rated.others')}>
-              {others.map((one) => (
-                <option key={one.id} value={one.id}>
-                  {one.guessed
-                    ? t('cards.hunting.rated.blank', { name: one.name })
-                    : t('cards.hunting.rated.saved', { name: one.name, level: one.char.level })}
-                </option>
-              ))}
-              <option value={ADD}>{t('cards.hunting.rated.add')}</option>
-            </optgroup>
-          </select>
+          />
         </label>
         <button
           aria-expanded={sheetOpen}

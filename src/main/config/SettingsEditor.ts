@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { isDeepStrictEqual } from 'node:util';
-import { isMap, isNode, isSeq, parse, Scalar, type Document } from 'yaml';
+import { isMap, isSeq, parse, parseDocument, Scalar, type Document } from 'yaml';
 
 import {
   ON_DISK,
@@ -67,7 +67,14 @@ import { statedRoomNames, writtenRoomNames } from '../../shared/roomNicknames';
 import { pairsRecord, statedPairs, type StatedPair } from '../../shared/pairs';
 import { aliasRefusal, aliasRefusalText, aliasWord } from '../../shared/aliases';
 import { statedKeys } from '../../shared/keys';
-import { normalizeMobRules, treated, type MobTreatment } from '../../shared/mobRules';
+import {
+  COMBAT_MOB_RULES,
+  mobRulesAt,
+  REALM_MOB_RULES,
+  writeMobRule,
+  type MobRuleHome
+} from './mobRuleEdit';
+import { treated, type MobRule, type MobTreatment } from '../../shared/mobRules';
 import { mobKey } from '../../shared/world';
 
 /**
@@ -828,41 +835,77 @@ export class SettingsEditor {
   }
 
   /**
-   * One monster's row in a realm's own list, from the Combat card's Treat as
-   * (todo 817): replaced or added with `treat`, or taken out with null so the
-   * broader lists hold again. The rest of the list is kept as it parses
-   * (`normalizeMobRules`), and an emptied list loses its key, as `saveServer`
-   * writes it.
+   * One monster's treatment in a realm's own list, from the Combat card's
+   * Treat as (todo 817): its row given `treat`, added where it has none, or
+   * taken out with null so the broader lists hold again.
    */
   setRealmMobRule(realmName: string, mob: string, treat: MobTreatment | null): EditResult {
     const key = mobKey(mob);
+    return this.setMobRule({ scope: 'realm', realm: realmName }, key, (held) =>
+      treat === null ? null : treated(held ?? { mob: key, treat }, treat)
+    );
+  }
+
+  /**
+   * One monster's row in the list a scope keeps (`mobRuleEdit.ts`): a
+   * character's own file, its realm's, or the options file. `next` is handed
+   * the row the list holds and answers the row to keep, or null for none.
+   */
+  setMobRule(
+    home: MobRuleHome,
+    mob: string,
+    next: (held: MobRule | undefined) => MobRule | null
+  ): EditResult {
+    const key = mobKey(mob);
     if (key.length === 0) return { ok: false, error: t('errors.settings.mobRuleNameRequired') };
-    const id = this.tree().servers.idFor(realmName);
-    if (id === undefined) {
-      return { ok: false, error: t('errors.settings.realmNotFound', { name: realmName }) };
-    }
-    return this.files.edit(this.home.server(id).file, {
+    const place = this.mobRulePlace(home);
+    if ('error' in place) return { ok: false, error: place.error };
+    let full = false;
+    const result = this.files.edit(place.file, {
       mutate: (document) => {
-        const node = document.getIn(['mobRules'], true);
-        const rows = normalizeMobRules(isNode(node) ? node.toJSON() : []);
-        const held = rows.find((row) => row.mob === key);
-        const others = rows.filter((row) => row !== held);
-        const next =
-          treat === null
-            ? others
-            : [
-                ...others,
-                held === undefined ? treated({ mob: key, treat }, treat) : treated(held, treat)
-              ];
-        if (next.length > 0)
-          setKeeping(
-            document,
-            ['mobRules'],
-            next.map((row) => ({ ...row }))
-          );
-        else if (document.hasIn(['mobRules'])) document.deleteIn(['mobRules']);
+        full = !writeMobRule(document, place.at, key, next);
       }
     });
+    return full ? { ok: false, error: t('errors.settings.mobRulesFull') } : result;
+  }
+
+  /** The rows a scope's own list states for a character, as its file has them. */
+  ownMobRules(home: MobRuleHome): MobRule[] {
+    const place = this.mobRulePlace(home);
+    if ('error' in place) return [];
+    try {
+      const text = this.files.read(place.file);
+      return text === null ? [] : mobRulesAt(parseDocument(text), place.at);
+    } catch {
+      // A file that does not read states no rows; the edit that follows says why.
+      return [];
+    }
+  }
+
+  /** The file a scope's list is in and where in it, or why there is none. */
+  private mobRulePlace(
+    home: MobRuleHome
+  ): { file: string; at: readonly string[] } | { error: string } {
+    switch (home.scope) {
+      case 'global':
+        return { file: this.home.options, at: COMBAT_MOB_RULES };
+      case 'realm': {
+        const id = this.tree().servers.idFor(home.realm);
+        return id === undefined
+          ? { error: t('errors.settings.realmNotFound', { name: home.realm }) }
+          : { file: this.home.server(id).file, at: REALM_MOB_RULES };
+      }
+      case 'character': {
+        const missing = this.missing(home.id);
+        return missing !== null && !missing.ok
+          ? { error: missing.error }
+          : { file: this.profilePath(home.id), at: COMBAT_MOB_RULES };
+      }
+      default: {
+        const unreachable: never = home;
+        return unreachable;
+      }
+    }
   }
 
   /**

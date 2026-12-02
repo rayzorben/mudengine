@@ -1,0 +1,109 @@
+import { createElement } from 'react';
+import type { ReactTestInstance } from 'react-test-renderer';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+
+import { mount } from '../../hooks/__tests__/mount';
+import type { MonsterRuleState } from '../../hooks/useMonsterRule';
+import { t } from '../../lib/i18n';
+import { SOURCE_WORD, TREATMENT_NAME } from '../../lib/mobRuleWords';
+import MobRuleFace from '../MobRuleFace';
+import Select from '../Select';
+import type { MobRule, MobRuleScope, MonsterRuleRows } from '@shared/mobRules';
+
+/*
+ * The monster card's Settings face (user, 2026-12-02): one monster's row of
+ * the monster rules, in the list it is saved for. Each case hands the face
+ * the rows as main would answer and reads what it draws and writes.
+ */
+
+const probe = mount();
+afterEach(() => probe.unmount());
+
+const NONE: MonsterRuleRows = { megamud: null, global: null, realm: null, character: null };
+
+function draw(rows: MonsterRuleRows | undefined) {
+  const write = vi.fn<(scope: MobRuleScope, row: MobRule | null) => void>();
+  const rule: MonsterRuleState = { rows, refused: null, write };
+  probe.render(createElement(MobRuleFace, { mob: 'Drunken Brawler', rule }));
+  return write;
+}
+
+const textOf = (node: ReactTestInstance): string =>
+  node.children.map((child) => (typeof child === 'string' ? child : textOf(child))).join('');
+const treat = (): ReactTestInstance['props'] => probe.root().findByType(Select).props;
+const scopePill = (scope: MobRuleScope): ReactTestInstance =>
+  probe.root().find((node) => node.type === 'button' && node.props['data-scope'] === scope);
+const remove = (): ReactTestInstance[] =>
+  probe
+    .root()
+    .findAll((node) => node.type === 'button' && node.props.className?.includes('remove'));
+
+describe("a monster's rule on its card", () => {
+  it('says the rules are being read until they arrive', () => {
+    draw(undefined);
+    expect(textOf(probe.root())).toBe(t('cards.reference.mob.rule.loading'));
+  });
+
+  it('opens on the character with no rule, showing the normal rules', () => {
+    const write = draw(NONE);
+    expect(scopePill('character').props['data-active']).toBe('true');
+    expect(treat().value).toBe('default');
+    expect(textOf(probe.root())).toContain(t('cards.reference.mob.rule.none'));
+    expect(remove()).toHaveLength(0);
+
+    treat().onChange('first');
+    expect(write).toHaveBeenCalledWith('character', { mob: 'drunken brawler', treat: 'first' });
+  });
+
+  it('shows the row beneath a list that has none, and copies it on the first change', () => {
+    const megamud: MobRule = { mob: 'drunken brawler', treat: 'low', noBackstab: true };
+    const write = draw({ ...NONE, megamud });
+    expect(treat().value).toBe('low');
+    expect(textOf(probe.root())).toContain(
+      t('cards.reference.mob.rule.inherited', {
+        source: SOURCE_WORD.megamud(),
+        treat: TREATMENT_NAME.low()
+      })
+    );
+    treat().onChange('high');
+    expect(write).toHaveBeenCalledWith('character', { ...megamud, treat: 'high' });
+  });
+
+  it('opens on the narrowest list that names the monster, and takes its row out', () => {
+    const realm: MobRule = { mob: 'drunken brawler', treat: 'first' };
+    const write = draw({ ...NONE, megamud: { mob: 'drunken brawler', treat: 'low' }, realm });
+    expect(scopePill('realm').props['data-active']).toBe('true');
+    expect(textOf(probe.root())).toContain(
+      t('cards.reference.mob.rule.replaces', {
+        source: SOURCE_WORD.megamud(),
+        treat: TREATMENT_NAME.low()
+      })
+    );
+    remove()[0]!.props.onClick();
+    expect(write).toHaveBeenCalledWith('realm', null);
+  });
+
+  it('drops how a monster is fought when it is no longer attacked', () => {
+    const character: MobRule = {
+      mob: 'drunken brawler',
+      treat: 'first',
+      cast: { spell: 'mmis', times: 2 }
+    };
+    const write = draw({ ...NONE, character });
+    treat().onChange('never');
+    expect(write).toHaveBeenCalledWith('character', { mob: 'drunken brawler', treat: 'never' });
+  });
+
+  it('writes into the list picked', () => {
+    const write = draw(NONE);
+    scopePill('global').props.onClick();
+    probe.render(
+      createElement(MobRuleFace, {
+        mob: 'Drunken Brawler',
+        rule: { rows: NONE, refused: null, write }
+      })
+    );
+    treat().onChange('avoid');
+    expect(write).toHaveBeenCalledWith('global', { mob: 'drunken brawler', treat: 'avoid' });
+  });
+});

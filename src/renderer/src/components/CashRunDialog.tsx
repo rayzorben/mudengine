@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 
+import Select from './Select';
 import { keepFocus } from '../lib/focus';
 import { t } from '../lib/i18n';
 import type { CashRunState } from '../hooks/useTripDialogs';
@@ -34,7 +35,7 @@ export default function CashRunDialog({
   const [full, setFull] = useState<CashRunFull>('heavy');
   const [sell, setSell] = useState(false);
   const [refused, setRefused] = useState<string | null>(null);
-  const first = useRef<HTMLSelectElement>(null);
+  const first = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
     if (session === null) return;
@@ -86,18 +87,13 @@ export default function CashRunDialog({
         <h2 id="cash-run-title">{t('cashRun.title', { name })}</h2>
         <label className="card-settings-field">
           <span>{t('cashRun.loop')}</span>
-          <select
+          <Select
+            controlRef={first}
             disabled={loops === null || loops.length === 0}
-            onChange={(event) => setLoop(event.target.value)}
-            ref={first}
+            onChange={setLoop}
+            options={(loops ?? []).map((each) => ({ value: each, label: each }))}
             value={loop}
-          >
-            {(loops ?? []).map((each) => (
-              <option key={each} value={each}>
-                {each}
-              </option>
-            ))}
-          </select>
+          />
         </label>
         {loops !== null && loops.length === 0 && (
           <p className="settings-warn">{t('cashRun.noLoops')}</p>

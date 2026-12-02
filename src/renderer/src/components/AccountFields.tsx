@@ -7,6 +7,7 @@ import FormField, {
   SelectField,
   TextField
 } from './FormField';
+import Select from './Select';
 
 import { keepFocus } from '../lib/focus';
 import { t } from '../lib/i18n';
@@ -41,21 +42,14 @@ export default function AccountFields({
       <FormField label={t('settings.profile.realmLabel')} name="realm" wide>
         {() => (
           <div className="settings-file">
-            <select
-              onChange={(event) =>
-                patch({
-                  serverName: event.target.value === '' ? null : event.target.value
-                })
-              }
+            <Select
+              onChange={(name) => patch({ serverName: name === '' ? null : name })}
+              options={[
+                ...servers.map((server) => ({ value: server.name, label: server.name })),
+                { value: '', label: t('settings.profile.realmElsewhere') }
+              ]}
               value={form.serverName ?? ''}
-            >
-              {servers.map((server) => (
-                <option key={server.name} value={server.name}>
-                  {server.name}
-                </option>
-              ))}
-              <option value="">{t('settings.profile.realmElsewhere')}</option>
-            </select>
+            />
             {/*
               The other way to a realm, beside the field that
               names one -- not only from the command palette. A

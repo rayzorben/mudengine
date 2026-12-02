@@ -7,6 +7,7 @@
  */
 import type { SaneChange } from '@shared/saneDefaults';
 import { percentOf } from './form';
+import { listedChoices } from './select';
 
 /** How the page draws a setting's control. */
 export type SaneFace = 'switch' | 'choice' | 'list' | 'figure';
@@ -22,7 +23,7 @@ export interface SeenField {
   face: SaneFace;
   /** What a figure's box holds as drawn: the value now, as the page types it. Blank for the other faces. */
   typed: string;
-  /** A select's values and the words it shows for them. */
+  /** A dropdown's values and the words it shows for them. */
   options: ReadonlyArray<readonly [value: string, words: string]>;
 }
 
@@ -64,7 +65,8 @@ function wordsOf(field: Element): string {
 export function seenFields(form: Element): SeenField[] {
   return Array.from(form.querySelectorAll<HTMLElement>('[data-setting]')).map((field) => {
     const section = field.closest<HTMLElement>('.settings-section');
-    const select = field.querySelector('select');
+    // A dropdown's list is not in the document while it is shut, so its control states its choices.
+    const select = field.querySelector('button.select');
     return {
       setting: field.dataset['setting'] ?? '',
       section: { id: section?.dataset['section'] ?? '', label: section?.dataset['label'] ?? '' },
@@ -82,7 +84,7 @@ export function seenFields(form: Element): SeenField[] {
         select === null
           ? (field.querySelector<HTMLInputElement>('input:not(.switch)')?.value ?? '')
           : '',
-      options: Array.from(select?.options ?? []).map((o) => [o.value, o.text.trim()] as const)
+      options: listedChoices(select)
     };
   });
 }

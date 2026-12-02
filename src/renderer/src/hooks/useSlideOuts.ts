@@ -15,6 +15,7 @@ import type { Asked } from '../components/ReferencePopover';
 import type { RoomAct, RoomAsked } from '../components/RoomQuickView';
 import type { SlotAsked } from '../components/SlotQuickView';
 import type { HuntAsked, HuntPanelSlot } from '../lib/huntPanels';
+import type { MonsterRuleDoor } from '../lib/monsterRule';
 import { t } from '../lib/i18n';
 import { usePaletteLookups, type PaletteLookups } from './usePaletteLookups';
 import { outlastingAnchor, type PopoverAnchor } from '../lib/popover';
@@ -41,6 +42,8 @@ export interface SlideOutSlot {
   row: PaletteLookups;
   /** Whether a panel that owns Escape is up: a clicked name's, or a lookup. */
   reading: boolean;
+  /** The shown character's monster rules, for the Settings face of a monster's panel. */
+  rules: MonsterRuleDoor;
   /**
    * The Player flyout: whose it is about, which character's listing it was
    * opened from, and where on screen.
@@ -104,14 +107,16 @@ function roomAnchor(at: Element): PopoverAnchor {
  * @param session The character on screen: the quick view is opened from its
  *   map, so switching is the dismissal.
  * @param chooseOnMap The route panel on a room, the quick view's *plan route*.
- * @param api Plans and walks for the quick view's *Walk* and *Run*.
+ * @param api Plans and walks for the quick view's *Walk* and *Run*, and reads
+ *   and writes a monster's rule for its panel's Settings face.
  */
 export function useSlideOuts(
   session: SessionId,
   chooseOnMap: (map: number, room: number) => void,
-  api: WalkToDeps['api']
+  api: WalkToDeps['api'] & MonsterRuleDoor['api']
 ): SlideOutSlot {
   const [asked, setAsked] = useState<Asked | null>(null);
+  const rules = useMemo(() => ({ session, api }), [session, api]);
   /*
    * One at a time, like the reference slide-out, and **not** remembered
    * across launches, unlike a card's filters: a filter is a standing choice
@@ -443,6 +448,7 @@ export function useSlideOuts(
     asked,
     row,
     reading: asked !== null || row.lookups.length > 0,
+    rules,
     flyout,
     gangFlyout,
     peek,

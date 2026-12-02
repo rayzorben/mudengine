@@ -23,6 +23,7 @@ import type { PinnedToolbar } from './useToolbarPins';
 import { refusalSayer } from '../lib/heldNotices';
 import { t } from '../lib/i18n';
 import type { HuntPanelSlot } from '../lib/huntPanels';
+import type { MonsterRuleDoor } from '../lib/monsterRule';
 import type { HuntApi } from '../lib/huntPlanStore';
 import type { StepRef } from '@shared/quests';
 import { keptCellsLoader } from '../lib/mapCells';
@@ -192,6 +193,8 @@ export interface CardContext {
   walkOnWithoutParty(): void;
   /** Treat a monster one way on this card's character's realm, or take its row out (todo 817). */
   treatMonster(name: string, treat: MobTreatment | null): void;
+  /** This card's character's monster rules, for a monster's Settings face. */
+  rules: MonsterRuleDoor;
   startLoop(name: string): void;
   reverseLoop(): void;
   /** Whose Player flyout is open from one of this character's listings, lower-cased, or null. */
@@ -269,6 +272,7 @@ export interface AddressedActions {
   stopMoving(): void;
   walkOnWithoutParty(): void;
   treatMonster(name: string, treat: MobTreatment | null): void;
+  rules: MonsterRuleDoor;
   /** Re-base the Combat Stats card to this character's totals as they stand. */
   resetStats(): void;
   earlierTalk(before: number): void;
@@ -325,6 +329,8 @@ export type CardApi = Pick<
   | 'stopMoving'
   | 'walkOnWithoutParty'
   | 'treatMonster'
+  | 'monsterRule'
+  | 'setMonsterRule'
   | 'startLoop'
   | 'reverseLoop'
   | 'setGangRemotes'
@@ -540,6 +546,7 @@ export function useCardContext({
         walkOnWithoutParty: () => void api.walkOnWithoutParty(sid),
         treatMonster: (name, treat) =>
           void api.treatMonster(sid, name, treat).then((refused) => sayRefusal(sid)(refused)),
+        rules: { session: sid, api },
         // Through a ref like `selectPlayer` beside it: this one changes the
         // window's state rather than sending anything, and the bound object has to
         // stay the same object across renders or every card's memo is defeated.
@@ -726,6 +733,7 @@ export function useCardContext({
         stopMoving: shown ? stopMoving : bound.stopMoving,
         walkOnWithoutParty: bound.walkOnWithoutParty,
         treatMonster: bound.treatMonster,
+        rules: bound.rules,
         // Addressed always: a pinned float's Reset re-bases that character's
         // card, never the one being watched.
         resetStats: bound.resetStats,

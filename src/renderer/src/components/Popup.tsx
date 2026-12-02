@@ -1,4 +1,13 @@
-import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type ReactNode
+} from 'react';
 import { createPortal } from 'react-dom';
 
 import { sizeOf, viewportNow } from '../lib/measure';
@@ -20,12 +29,27 @@ export interface PopupProps {
    * colour swatches with a checkbox under it is not a menu, and calling it one
    * would make it unusable for anybody reading it through a screen reader.
    */
-  role: 'menu' | 'dialog';
+  role: 'menu' | 'dialog' | 'listbox';
   /** Named for the dialog case, where there are no menu items to read out. */
   label?: string;
   className: string;
   children: ReactNode;
+  /**
+   * Which edge of a control it lines up with; a kebab's menu hangs off its
+   * right edge, and a dropdown's list starts where its control does.
+   */
+  align?: MenuAlign;
+  /** The least it is wide: a dropdown's list is never narrower than its control. */
+  minWidth?: number;
+  /** What takes the caret as it opens, where that is not its first button: a dropdown's chosen row. */
+  focusOn?: string;
 }
+
+/** Whether a popup, or one opened from it, holds the node pressed. */
+type Holds = (target: Node) => boolean;
+
+/** The popup a control was drawn in, as a popup opened from that control joins it. */
+const Opener = createContext<((child: Holds) => () => void) | null>(null);
 
 /** The anchor as a rectangle, plus which of its edges the popup lines up with. */
 function anchorBox(at: MenuAnchor): {
@@ -69,7 +93,17 @@ function anchorBox(at: MenuAnchor): {
  * the game printed). A second copy would be the next place each of those is
  * found again.
  */
-export default function Popup({ at, onDismiss, role, label, className, children }: PopupProps) {
+export default function Popup({
+  at,
+  onDismiss,
+  role,
+  label,
+  className,
+  children,
+  align,
+  minWidth,
+  focusOn
+}: PopupProps) {
   const ref = useRef<HTMLDivElement>(null);
   const [position, setPosition] = useState<{ top: number; left: number } | null>(null);
   // A popup that grows while it is open (the theme grid's other half, a saved
@@ -92,10 +126,10 @@ export default function Popup({ at, onDismiss, role, label, className, children 
         // rather than a guess; the fallback is for a node that never mounted.
         node === null ? { width: 200, height: 80 } : sizeOf(node),
         viewportNow(),
-        anchor.align
+        align ?? anchor.align
       )
     );
-  }, [at, resizes]);
+  }, [at, align, resizes]);
 
   /*
    * Focused once it has somewhere to be, not on mount.
@@ -115,15 +149,39 @@ export default function Popup({ at, onDismiss, role, label, className, children 
     // focus must not scroll: the scroll moved the anchor and `scrollMovesAnchor`
     // closed the popup as it opened (the smoke, 2026-10-28; the Talk settings
     // panel, 2026-10-07).
-    (ref.current?.querySelector<HTMLButtonElement>('button:not([disabled])') ?? ref.current)?.focus(
-      { preventScroll: true }
-    );
-  }, [position]);
+    const first =
+      (focusOn === undefined ? null : ref.current?.querySelector<HTMLElement>(focusOn)) ??
+      ref.current?.querySelector<HTMLButtonElement>('button:not([disabled])') ??
+      ref.current;
+    first?.focus({ preventScroll: true });
+    // A long list opens on its chosen row; the scroll is the list's own, which moves no anchor.
+    if (focusOn !== undefined) first?.scrollIntoView?.({ block: 'nearest' });
+  }, [position, focusOn]);
+
+  /*
+   * A popup opened from a control in this one (a dropdown's list on a card's
+   * settings panel) is a portal of its own, outside this element: a press in
+   * it is a press in here, or choosing from the list would put the panel away.
+   */
+  const nested = useRef(new Set<Holds>());
+  const holds = useCallback<Holds>(
+    (target) =>
+      ref.current?.contains(target) === true || [...nested.current].some((each) => each(target)),
+    []
+  );
+  const adopt = useCallback((child: Holds) => {
+    nested.current.add(child);
+    return () => {
+      nested.current.delete(child);
+    };
+  }, []);
+  const opener = useContext(Opener);
+  useEffect(() => opener?.(holds), [opener, holds]);
 
   useEffect(() => {
     const away = (event: PointerEvent): void => {
       const target = event.target as Node | null;
-      if (target && ref.current?.contains(target)) return;
+      if (target && holds(target)) return;
       // The control a popup hangs off toggles it, so a click there is its own
       // dismissal and must not be counted twice. A point anchor has no such
       // control, and every click outside the popup closes it.
@@ -156,7 +214,7 @@ export default function Popup({ at, onDismiss, role, label, className, children 
       window.removeEventListener('resize', onDismiss);
       window.removeEventListener('scroll', scrolled, true);
     };
-  }, [at, onDismiss]);
+  }, [at, onDismiss, holds]);
 
   const move = (delta: number): void => {
     const focusable = [
@@ -185,6 +243,9 @@ export default function Popup({ at, onDismiss, role, label, className, children 
        */
       data-owns-keys="true"
       onKeyDown={(event) => {
+        // A key pressed in a popup opened from this one reaches here through
+        // React's tree, and is that popup's.
+        if (!event.currentTarget.contains(event.target as Node)) return;
         if (event.key === 'Escape') {
           event.preventDefault();
           event.stopPropagation();
@@ -206,10 +267,11 @@ export default function Popup({ at, onDismiss, role, label, className, children 
       style={{
         top: position?.top ?? 0,
         left: position?.left ?? 0,
-        visibility: position === null ? 'hidden' : 'visible'
+        visibility: position === null ? 'hidden' : 'visible',
+        ...(minWidth === undefined ? {} : { minWidth })
       }}
     >
-      {children}
+      <Opener.Provider value={adopt}>{children}</Opener.Provider>
     </div>,
     document.body
   );

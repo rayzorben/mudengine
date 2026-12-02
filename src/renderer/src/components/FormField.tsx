@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 
 import { Hint } from './Hint';
 import NumberInput from './NumberInput';
+import Select, { type SelectOption } from './Select';
 import type { FieldUnit } from '../lib/fieldUnits';
 import type { SettingPath } from '@shared/decisionSettings';
 
@@ -60,7 +61,7 @@ export interface FormFieldProps {
    * every screen it appears on. Everything else is one column wide, which is
    * the default precisely because it is the answer for almost every field.
    *
-   * `'pair'` takes two tracks instead, for a select whose options are a few
+   * `'pair'` takes two tracks instead, for a dropdown whose options are a few
    * words longer than one track shows (the character's Theme).
    */
   wide?: boolean | 'pair';
@@ -300,10 +301,8 @@ export function PasswordField({
   );
 }
 
-export interface FieldOption {
-  value: string;
-  label: ReactNode;
-}
+/** A choice of a select field: a `Select` option, so a field may give its choices marks and hints. */
+export type FieldOption = SelectOption;
 
 export interface SelectFieldProps extends FaceProps {
   value: string;
@@ -324,17 +323,13 @@ export function SelectField({
   return (
     <FormField hint={hint} label={label} name={name} setting={setting} wide={wide}>
       {({ describedBy }) => (
-        <select
-          aria-describedby={describedBy}
-          onChange={(event) => onChange(event.target.value)}
+        <Select
+          describedBy={describedBy}
+          listed
+          onChange={onChange}
+          options={options}
           value={value}
-        >
-          {options.map((option) => (
-            <option key={option.value} value={option.value}>
-              {option.label}
-            </option>
-          ))}
-        </select>
+        />
       )}
     </FormField>
   );

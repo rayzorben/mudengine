@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import Popup, { type MenuAnchor } from './Popup';
 import CardFontFields from './CardFontFields';
+import Select from './Select';
 import { HalfSwitch, Swatch, ThemePicks } from './ThemeSwatches';
 import {
   hidesWhenEmpty,
@@ -11,16 +12,10 @@ import {
 } from '../lib/cards';
 import { t } from '../lib/i18n';
 import { THEMES, type Appearance, type ThemeId } from '@shared/themes';
-import {
-  DEFAULT_MAP_DENSITY,
-  DEFAULT_MAP_LEGEND,
-  isMapLegendLayout,
-  MAP_LEGENDS
-} from '@shared/map';
+import { DEFAULT_MAP_DENSITY, DEFAULT_MAP_LEGEND, MAP_LEGENDS } from '@shared/map';
 import {
   DEFAULT_STATS_GRAPH,
   DEFAULT_STATS_HOURS,
-  isStatsGraph,
   STATS_GRAPHS,
   STATS_WINDOW_HOURS
 } from '@shared/tally';
@@ -191,21 +186,16 @@ export default function CardSettingsPopup({
           {(value.talkStamps ?? true) && (
             <label className="card-settings-field">
               <span>{t('cards.settings.talk.stampFormat')}</span>
-              <select
-                onChange={(event) => {
-                  const chosen = event.target.value as (typeof TALK_STAMPS)[number];
-                  onChange({
-                    talkStamp: chosen === DEFAULT_TALK_STAMP ? undefined : chosen
-                  });
-                }}
+              <Select
+                onChange={(chosen) =>
+                  onChange({ talkStamp: chosen === DEFAULT_TALK_STAMP ? undefined : chosen })
+                }
+                options={TALK_STAMPS.map((format) => ({
+                  value: format,
+                  label: formatTalkStamp(Date.now(), format)
+                }))}
                 value={value.talkStamp ?? DEFAULT_TALK_STAMP}
-              >
-                {TALK_STAMPS.map((format) => (
-                  <option key={format} value={format}>
-                    {formatTalkStamp(Date.now(), format)}
-                  </option>
-                ))}
-              </select>
+              />
             </label>
           )}
 
@@ -241,19 +231,16 @@ export default function CardSettingsPopup({
 
           <label className="card-settings-field">
             <span>{t('cards.settings.talk.layout')}</span>
-            <select
-              onChange={(event) => {
-                const chosen = event.target.value as TalkLayout;
-                onChange({ talkLayout: chosen === DEFAULT_TALK_LAYOUT ? undefined : chosen });
-              }}
+            <Select
+              onChange={(chosen) =>
+                onChange({ talkLayout: chosen === DEFAULT_TALK_LAYOUT ? undefined : chosen })
+              }
+              options={TALK_LAYOUTS.map((layout) => ({
+                value: layout,
+                label: LAYOUT_LABELS[layout]
+              }))}
               value={value.talkLayout ?? DEFAULT_TALK_LAYOUT}
-            >
-              {TALK_LAYOUTS.map((layout) => (
-                <option key={layout} value={layout}>
-                  {LAYOUT_LABELS[layout]}
-                </option>
-              ))}
-            </select>
+            />
           </label>
         </>
       )}
@@ -292,24 +279,19 @@ export default function CardSettingsPopup({
             corner, or a column beside it. Stored only where it differs. */}
           <label className="card-settings-field">
             <span>{t('cards.settings.map.legend')}</span>
-            <select
-              onChange={(event) => {
-                const chosen = event.target.value;
-                onChange({
-                  mapLegend:
-                    !isMapLegendLayout(chosen) || chosen === DEFAULT_MAP_LEGEND ? undefined : chosen
-                });
-              }}
-              value={value.mapLegend ?? DEFAULT_MAP_LEGEND}
-            >
-              {MAP_LEGENDS.map((layout) => (
-                <option key={layout} value={layout}>
-                  {layout === 'key'
+            <Select
+              onChange={(chosen) =>
+                onChange({ mapLegend: chosen === DEFAULT_MAP_LEGEND ? undefined : chosen })
+              }
+              options={MAP_LEGENDS.map((layout) => ({
+                value: layout,
+                label:
+                  layout === 'key'
                     ? t('cards.settings.map.legends.key')
-                    : t('cards.settings.map.legends.column')}
-                </option>
-              ))}
-            </select>
+                    : t('cards.settings.map.legends.column')
+              }))}
+              value={value.mapLegend ?? DEFAULT_MAP_LEGEND}
+            />
           </label>
         </>
       )}
@@ -354,40 +336,30 @@ export default function CardSettingsPopup({
           */}
           <label className="card-settings-field">
             <span>{t('cards.settings.stats.window')}</span>
-            <select
-              onChange={(event) => {
-                const hours = Number.parseInt(event.target.value, 10);
-                onChange(statsHoursChange(hours));
-              }}
-              value={value.statsHours ?? DEFAULT_STATS_HOURS}
-            >
-              {STATS_WINDOW_HOURS.map((hours) => (
-                <option key={hours} value={hours}>
-                  {t('cards.settings.stats.windowHours', { hours })}
-                </option>
-              ))}
-            </select>
+            <Select
+              onChange={(hours) => onChange(statsHoursChange(Number.parseInt(hours, 10)))}
+              options={STATS_WINDOW_HOURS.map((hours) => ({
+                value: String(hours),
+                label: t('cards.settings.stats.windowHours', { hours })
+              }))}
+              value={String(value.statsHours ?? DEFAULT_STATS_HOURS)}
+            />
           </label>
           <label className="card-settings-field">
             <span>{t('cards.settings.stats.graph')}</span>
-            <select
-              onChange={(event) => {
-                const chosen = event.target.value;
-                onChange({
-                  statsGraph:
-                    !isStatsGraph(chosen) || chosen === DEFAULT_STATS_GRAPH ? undefined : chosen
-                });
-              }}
-              value={value.statsGraph ?? DEFAULT_STATS_GRAPH}
-            >
-              {STATS_GRAPHS.map((graph) => (
-                <option key={graph} value={graph}>
-                  {graph === 'bars'
+            <Select
+              onChange={(chosen) =>
+                onChange({ statsGraph: chosen === DEFAULT_STATS_GRAPH ? undefined : chosen })
+              }
+              options={STATS_GRAPHS.map((graph) => ({
+                value: graph,
+                label:
+                  graph === 'bars'
                     ? t('cards.settings.stats.graphs.bars')
-                    : t('cards.settings.stats.graphs.line')}
-                </option>
-              ))}
-            </select>
+                    : t('cards.settings.stats.graphs.line')
+              }))}
+              value={value.statsGraph ?? DEFAULT_STATS_GRAPH}
+            />
           </label>
         </>
       )}

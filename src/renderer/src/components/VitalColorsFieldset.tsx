@@ -6,10 +6,11 @@
 import AddButton from './AddButton';
 import Icon from './Icon';
 import NumberInput from './NumberInput';
+import Select from './Select';
 import { t } from '../lib/i18n';
 import { fractionOf, percentOf } from '../lib/form';
 import type { RewritesUiConfig } from '@shared/config';
-import { ANSI_COLOURS, isAnsiColour, type AnsiColour, type ColourBand } from '@shared/template';
+import { ANSI_COLOURS, type AnsiColour, type ColourBand } from '@shared/template';
 import type { TerminalPalette } from '@shared/themes';
 
 export interface VitalColorsFieldsetProps {
@@ -103,21 +104,16 @@ function Bands({
                   className="vital-band-swatch"
                   style={{ background: palette[band.colour] }}
                 />
-                <select
-                  aria-label={`${label}: ${t('settings.rewrites.bandColourLabel')} ${index + 1}`}
+                <Select
+                  ariaLabel={`${label}: ${t('settings.rewrites.bandColourLabel')} ${index + 1}`}
                   name={`${idPrefix}-band-${index}-colour`}
-                  onChange={(event) => {
-                    const colour = event.target.value;
-                    if (isAnsiColour(colour)) set(index, { colour });
-                  }}
+                  onChange={(colour) => set(index, { colour })}
+                  options={ANSI_COLOURS.map((colour) => ({
+                    value: colour,
+                    label: colourWord(colour)
+                  }))}
                   value={band.colour}
-                >
-                  {ANSI_COLOURS.map((colour) => (
-                    <option key={colour} value={colour}>
-                      {colourWord(colour)}
-                    </option>
-                  ))}
-                </select>
+                />
               </span>
               <button
                 aria-label={t('settings.rewrites.bandRemoveAria', { number: index + 1 })}

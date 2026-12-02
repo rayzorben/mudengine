@@ -9,7 +9,7 @@ import { t } from '../lib/i18n';
 import { PVP_ACTIONS, type PvpAction, type PvpConfig } from '@shared/safety';
 
 /**
- * What the select shows for each stored action, in MegaMUD's PvP Action words
+ * What the dropdown shows for each stored action, in MegaMUD's PvP Action words
  * with run for flee; the options file keeps `none`, `retreat` and
  * `retreat-then-hangup`. One literal `t()` each for `i18n-coverage.test.ts`.
  */

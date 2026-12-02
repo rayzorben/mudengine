@@ -5,6 +5,7 @@ import HuntEditDialog from './HuntEditDialog';
 import HuntGearDialog from './HuntGearDialog';
 import HuntPasteDialog from './HuntPasteDialog';
 import PopoverHead, { PopoverSizer } from './PopoverHead';
+import Select from './Select';
 import Kpi from './viz/Kpi';
 import { useHuntPlan } from '../hooks/useHuntPlan';
 import { usePopoverFrame } from '../hooks/usePopoverFrame';
@@ -99,19 +100,14 @@ function Gear({
         <h3>{t('cards.hunting.sheet.gear')}</h3>
         <label>
           {t('cards.hunting.sheet.set')}
-          <select
-            onChange={(event) => {
-              const active = Number(event.target.value) || 0;
+          <Select
+            onChange={(at) => {
+              const active = Number(at) || 0;
               store.editRated((record) => ({ ...record, active }));
             }}
-            value={rated.active}
-          >
-            {rated.sets.map((set, at) => (
-              <option key={`${at}:${set.name}`} value={at}>
-                {set.name}
-              </option>
-            ))}
-          </select>
+            options={rated.sets.map((set, at) => ({ value: String(at), label: set.name }))}
+            value={String(rated.active)}
+          />
         </label>
       </div>
       {worn.length === 0 ? (

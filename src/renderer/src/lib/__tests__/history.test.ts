@@ -105,6 +105,7 @@ describe('what a keystroke means', () => {
   /* A checkbox has no text to undo, so the chord belongs to the form there. */
   it('claims it over a control with nothing to type into', () => {
     expect(historyIntent(chord('z'), on('input', 'checkbox'))).toBe('undo');
-    expect(historyIntent(chord('z'), on('select'))).toBe('undo');
+    // A dropdown's control is a button.
+    expect(historyIntent(chord('z'), on('button'))).toBe('undo');
   });
 });

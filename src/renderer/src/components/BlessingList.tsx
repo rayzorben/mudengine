@@ -3,6 +3,7 @@ import { useMemo } from 'react';
 import AddButton from './AddButton';
 import Icon from './Icon';
 import RowGrip from './RowGrip';
+import Select from './Select';
 import ToggleChip from './ToggleChip';
 import { useRowReorder } from '../hooks/useRowReorder';
 import { SpellCombo, usedFor } from './SpellPicker';
@@ -96,11 +97,11 @@ export default function BlessingList({
                   spells={offered}
                   value={blessing.spell}
                 />
-                <select
-                  aria-label={t('settings.spells.blessingTargetAria', { number: index + 1 })}
+                <Select
+                  ariaLabel={t('settings.spells.blessingTargetAria', { number: index + 1 })}
                   name={`${namePrefix}-${index}-target`}
-                  onChange={(event) => {
-                    const party = event.target.value === 'party';
+                  onChange={(target) => {
+                    const party = target === 'party';
                     update(index, {
                       target: party ? 'party' : 'self',
                       // The default follows the target, as it does in the
@@ -112,11 +113,12 @@ export default function BlessingList({
                       fallbackSeconds: party ? (blessing.fallbackSeconds ?? 300) : undefined
                     });
                   }}
+                  options={[
+                    { value: 'self', label: t('settings.spells.blessingTargetSelf') },
+                    { value: 'party', label: t('settings.spells.blessingTargetParty') }
+                  ]}
                   value={blessing.target}
-                >
-                  <option value="self">{t('settings.spells.blessingTargetSelf')}</option>
-                  <option value="party">{t('settings.spells.blessingTargetParty')}</option>
-                </select>
+                />
                 <button
                   aria-label={t('settings.spells.removeBlessingAria', { number: index + 1 })}
                   className="quiet"

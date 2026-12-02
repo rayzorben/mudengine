@@ -122,7 +122,7 @@ export function barOf(
   return { fill, level: vitalLevel(fill, 100, thresholds) };
 }
 
-/** A three-way answer as the select spells it: blank leaves it to the scope above. */
+/** A three-way answer as the dropdown spells it: blank leaves it to the scope above. */
 export function penaltiesChoice(value: boolean | null): string {
   return value === null ? '' : value ? 'yes' : 'no';
 }
@@ -133,7 +133,7 @@ export function penaltiesOf(choice: string): boolean | null {
 
 /**
  * How a realm is asked where you stand, one row per word (todo 811), so the
- * realm's select and a character's cannot disagree. `rm` is the realm's own
+ * realm's dropdown and a character's cannot disagree. `rm` is the realm's own
  * word, so it is shown as the realm spells it.
  */
 export const LOCATE_OPTIONS = (): Array<{ value: LocateWord; label: string }> =>

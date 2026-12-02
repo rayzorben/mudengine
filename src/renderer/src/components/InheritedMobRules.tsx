@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react';
 import { TextField } from './FormField';
 import { keepFocus } from '../lib/focus';
 import { t } from '../lib/i18n';
-import { SOURCE_WORD, TREATMENT_WORD } from '../lib/mobRuleWords';
+import { SOURCE_WORD, treatmentWord } from '../lib/mobRuleWords';
 import {
   inheritedRows,
   MOB_RULES_MOST,
@@ -105,7 +105,7 @@ export default function InheritedMobRules({
               key={row.mob}
             >
               <span className="mob-rule-name">{row.mob}</span>
-              <span>{TREATMENT_WORD[row.treat]()}</span>
+              <span>{treatmentWord(row.treat)}</span>
               <span className="chip info">{SOURCE_WORD[source]()}</span>
               {replaced ? (
                 <span className="quiet-note">{t('settings.combat.mobRuleReplacedHere')}</span>

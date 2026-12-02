@@ -37,6 +37,7 @@ import { askLine } from '../src/shared/asking.ts';
 import { normalizeInternal } from '../src/shared/internal.ts';
 import { holdPort } from './lib/port-lock.mjs';
 import { spawnElectron, useVirtualDisplay } from './lib/display.mjs';
+import { dropdowns } from './lib/dropdown.mjs';
 
 /*
  * Every pattern here is case-blind: a CSS `text-transform` reaches
@@ -1219,6 +1220,28 @@ async function paletteReady() {
 async function valued(selector, want) {
   return readUntil(
     () => evaluate(`document.querySelector(${JSON.stringify(selector)})?.value ?? null`),
+    (value) => value === want
+  );
+}
+
+/**
+ * The client's dropdown, as a check drives it (`scripts/lib/dropdown.mjs`):
+ * `chosen(control)` is the value it shows, `choose(control, value)` opens its
+ * list and presses a row, `listed(control)` is what the list offers.
+ */
+const dropdown = dropdowns(evaluate);
+
+/** The character form's Realm and Copy From dropdowns, each by its field's name. */
+const REALM_PICKER = '.settings-form label[data-field="realm"] button.select';
+const COPY_PICKER = '.settings-form label[data-field="copy-from"] button.select';
+
+/** The Talk card's channel picker, beside its message box. */
+const TALK_PICKER = '.conversation-say button.select';
+
+/** A dropdown's value as React committed it: `valued`, for a `button.select`. */
+async function chosenBecomes(selector, want) {
+  return readUntil(
+    () => dropdown.chosen(selector),
     (value) => value === want
   );
 }
@@ -3865,13 +3888,8 @@ const wheelOver = (fractionX, fractionY, deltaY) =>
    * that ended at a shut door left the card with no way to start anything.
    */
   {
-    const offered = await evaluate(`
-      (() => {
-        const picker = document.querySelector('.navigation-card .loop-card-picker');
-        if (!picker) return 'no picker';
-        return [...picker.options].map((o) => o.value).join('|');
-      })()
-    `);
+    const rows = await dropdown.listed('.navigation-card .loop-card-picker');
+    const offered = rows === null ? 'no picker' : rows.map((row) => row.value).join('|');
     check(
       /^\|/.test(String(offered)) && /Smoke loop/.test(String(offered)),
       'the stopped route is what play would move, with the loops under it',
@@ -3881,38 +3899,24 @@ const wheelOver = (fractionX, fractionY, deltaY) =>
   /*
    * The loop face's picker opens when it is clicked.
    *
-   * It did not: the `<select>` carried `keepFocus` on `mousedown` like every
-   * other control in the rail, and on a `<select>` the default that
-   * `keepFocus` prevents *is* the popup. Every loop was in the list and
-   * clicking it showed none of them, which reads as a card that has lost its
-   * loops rather than as a control refusing the caret.
+   * It did not while it was a native `<select>` carrying `keepFocus` on
+   * `mousedown` like every other control in the rail: every loop was in the
+   * list and clicking it showed none of them, which reads as a card that has
+   * lost its loops rather than as a control refusing the caret.
    *
-   * A native popup cannot be opened through CDP, so the assertion is on the
-   * defect itself: dispatching a real `mousedown` and asking whether anything
-   * cancelled it. That is exactly the bit that was wrong, and it fails again
-   * the moment somebody puts `keepFocus` back.
+   * It is the client's dropdown now, so the assertion is the effect: a click
+   * on it draws its list.
    */
   {
-    const cancelled = await evaluate(`
-      (() => {
-        const picker = document.querySelector('.loop-card-picker');
-        if (!picker) return 'no picker';
-        const event = new MouseEvent('mousedown', { bubbles: true, cancelable: true });
-        picker.dispatchEvent(event);
-        return event.defaultPrevented ? 'prevented' : 'ok';
-      })()
-    `);
+    const rows = await dropdown.listed('.loop-card-picker');
     check(
-      cancelled === 'ok',
+      rows !== null,
       'the loop picker is left free to open its own popup',
-      String(cancelled)
+      rows === null ? 'no list' : 'ok'
     );
-    /* And it really is holding every loop, not merely the one on show: a
-       collapsed `<select>` draws its selected option and nothing else, which
-       is what made the defect look like a filtering bug. */
-    const options = await evaluate(
-      `[...document.querySelectorAll('.loop-card-picker option')].map((o) => o.value)`
-    );
+    /* And it really is holding every loop, not merely the one on show: the
+       closed control draws the chosen option and nothing else. */
+    const options = (rows ?? []).map((row) => row.value);
     check(
       Array.isArray(options) && options.includes('Smoke loop'),
       'and holds the character’s loops as its options',
@@ -4981,7 +4985,7 @@ const wheelOver = (fractionX, fractionY, deltaY) =>
       return JSON.stringify({
         face: card.dataset.face ?? '',
         crumbs: [...card.querySelectorAll('.crumb')].map((c) => c.innerText.trim()),
-        chosen: picker ? picker.options[picker.selectedIndex]?.text ?? '' : 'no picker'
+        chosen: picker ? picker.querySelector('.select-label')?.textContent.trim() ?? '' : 'no picker'
       });
     })()
   `);
@@ -5830,7 +5834,7 @@ const wheelOver = (fractionX, fractionY, deltaY) =>
    */
   const composerThere = await shown('.conversation-say input');
   check(
-    composerThere && !(await evaluate(`!!document.querySelector('.conversation-say select')`)),
+    composerThere && !(await evaluate(`!!document.querySelector(${JSON.stringify(TALK_PICKER)})`)),
     'the Talk box carries no channel until somebody asks for one'
   );
 
@@ -5984,7 +5988,7 @@ const wheelOver = (fractionX, fractionY, deltaY) =>
   await evaluate(
     `(document.querySelector('.conversation-card .card-action[data-action="settings"]')?.click(), true)`
   );
-  const pickerCame = await shown('.conversation-say select');
+  const pickerCame = await shown(TALK_PICKER);
   check(pickerCame, 'and turning it on brings the picker out');
   /*
    * And the panel is shut behind it. Asserted rather than assumed: a popup left
@@ -6003,76 +6007,62 @@ const wheelOver = (fractionX, fractionY, deltaY) =>
    * being told again.
    */
   check(
-    (await evaluate(`document.querySelector('.conversation-say select')?.value ?? null`)) === 'gos',
+    (await dropdown.chosen(TALK_PICKER)) === 'gos',
     'the Talk card is pointed at a channel, and it is the one everybody is in'
   );
 
   /*
-   * And the popup it opens is painted from the theme, not by the browser.
+   * And the list it opens is painted from the theme, not by the browser.
    *
-   * The popup is drawn outside the DOM, so there are no pixels here to read --
-   * but the two properties the paint is decided from are readable, and between
-   * them they are the decision. Chromium cannot build a menu from a background
-   * it can see through, so a translucent row makes it abandon the theme and
-   * fall back to its own *light* menu chrome. That shipped once: a dark client
-   * with a white dropdown, because every select states a tonal fill for the
-   * closed control and nothing stated a surface for the open one.
+   * A native select's popup was the browser's: a dark client drew a white
+   * dropdown once, because Chromium fell back to its own light menu chrome.
+   * The list is the client's own surface now, in the document while it is
+   * open, so its fill is read there: it has one, and it is the light or dark
+   * the theme's appearance calls for. The fill is read through a canvas,
+   * since a glass surface computes to a colour with an alpha.
    *
-   * Opacity alone would be too weak a claim *here*, and weakest for the reason
-   * that makes this spot convenient: the run is on `light`, whose --ink-raised
-   * is white and whose fallback chrome is white too, so "is it opaque" is
-   * satisfied by the bug as well as the fix. So it also asserts the row tracks
-   * the appearance the theme wrote, which is what actually goes red when the
-   * token stops being opaque or the colour stops coming from the theme.
-   *
-   * The dark half -- the side the bug was reported from -- cannot be asserted
-   * from here without driving the theme, and doing that mid-run disturbs the
-   * palette state every later check reads. It is covered instead by the token
-   * itself being opaque in all sixteen themes, which is stated in the rule's
-   * comment in index.css because nothing enforces it: ChromeTokens types
-   * ink-raised as a plain string.
+   * The run is on `light`. The dark half cannot be asserted from here without
+   * driving the theme, and doing that mid-run disturbs the palette state every
+   * later check reads.
    */
-  console.log(
-    'PROBE ' +
-      JSON.stringify(
-        await evaluate(`
-    (() => {
-      const sel = document.querySelector('.conversation-say select');
-      const opt = sel.options[sel.selectedIndex];
-      return {
-        selectColor: getComputedStyle(sel).color,
-        selectedOptionColor: getComputedStyle(opt).color,
-        theme: document.documentElement.dataset.theme
-      };
-    })()
-  `)
-      )
-  );
-
+  await evaluate(`(document.querySelector(${JSON.stringify(TALK_PICKER)})?.click(), true)`);
+  await shown('.select-menu [role="option"]');
   const optionPaint = await evaluate(`
     (() => {
-      const option = document.querySelector('.conversation-say select option');
-      if (!option) return null;
+      const list = document.querySelector('.select-menu');
+      if (!list) return null;
       const root = document.documentElement;
+      const pixel = document.createElement('canvas').getContext('2d');
+      pixel.canvas.width = pixel.canvas.height = 1;
+      pixel.fillStyle = getComputedStyle(list).backgroundColor;
+      pixel.fillRect(0, 0, 1, 1);
       return {
-        background: getComputedStyle(option).backgroundColor,
+        background: getComputedStyle(list).backgroundColor,
+        rgba: [...pixel.getImageData(0, 0, 1, 1).data],
         colorScheme: getComputedStyle(root).colorScheme,
         appearance: root.dataset.appearance
       };
     })()
   `);
+  // Closed by its own key, which hands the caret to the message box.
+  await evaluate(`
+    (document.activeElement?.dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true })
+    ), true)
+  `);
+  await gone('.select-menu');
 
-  /* `rgb(r, g, b)` from getComputedStyle; an `rgba(...)` is the fallback bug. */
-  const rowRgb = optionPaint?.background?.match(/^rgb\((\d+),\s*(\d+),\s*(\d+)\)$/);
+  /* The list's fill as the canvas drew it; no alpha is a list with no surface of its own. */
+  const rowRgb = (optionPaint?.rgba?.[3] ?? 0) > 0 ? optionPaint.rgba : null;
   const rowLuminance = rowRgb
     ? luminanceOf(
-        '#' + [1, 2, 3].map((i) => Number(rowRgb[i]).toString(16).padStart(2, '0')).join('')
+        '#' + [0, 1, 2].map((i) => Number(rowRgb[i]).toString(16).padStart(2, '0')).join('')
       )
     : NaN;
 
   check(
     Boolean(rowRgb),
-    "a channel row in the popup is opaque, so the popup is the theme's and not the browser's",
+    "the channel list has a surface of its own, so the popup is the theme's and not the browser's",
     JSON.stringify(optionPaint)
   );
 
@@ -6155,7 +6145,7 @@ const wheelOver = (fractionX, fractionY, deltaY) =>
     JSON.stringify(switched.slice(0, 60))
   );
   check(
-    (await evaluate(`document.querySelector('.conversation-say select')?.value ?? null`)) === 'auc',
+    (await dropdown.chosen(TALK_PICKER)) === 'auc',
     'and the picker moves, so the next line goes there without being told again'
   );
 
@@ -6206,8 +6196,7 @@ const wheelOver = (fractionX, fractionY, deltaY) =>
       JSON.stringify(sent.slice(0, 60))
     );
     check(
-      (await evaluate(`document.querySelector('.conversation-say select')?.value ?? null`)) ===
-        showing,
+      (await dropdown.chosen(TALK_PICKER)) === showing,
       'and the picker follows it, like a channel word'
     );
   }
@@ -6309,24 +6298,13 @@ const wheelOver = (fractionX, fractionY, deltaY) =>
   }
 
   /*
-   * The picker has to open, and only a real mousedown proves it does.
-   *
-   * It carried `keepFocus`, which prevents the default on mousedown — and a
-   * native select raises its popup on mousedown, so the whole control could be
-   * read and never changed. Nothing about the markup changes when that comes
-   * back, so the assertion is on the event: a mousedown on the channel picker
-   * must reach the browser unprevented.
+   * The picker has to open. As a native select carrying `keepFocus` it could
+   * be read and never changed, since that prevented the mousedown that raised
+   * its popup. It is the client's dropdown now, so the assertion is the
+   * effect: pressed, it draws its list with the channels in it.
    */
   check(
-    await evaluate(`
-      (() => {
-        const select = document.querySelector('.conversation-say select');
-        if (!select) return false;
-        const press = new MouseEvent('mousedown', { bubbles: true, cancelable: true });
-        select.dispatchEvent(press);
-        return !press.defaultPrevented;
-      })()
-    `),
+    ((await dropdown.listed(TALK_PICKER)) ?? []).some((row) => row.value === 'gos'),
     'a press on the channel picker is not swallowed, so the dropdown can drop down'
   );
   /*
@@ -6353,18 +6331,8 @@ const wheelOver = (fractionX, fractionY, deltaY) =>
   await painted();
   // Back to gossip, so the rest of this run sees the card as it was found.
   const railBefore = await evaluate(`document.querySelector('.rail')?.scrollTop ?? null`);
-  await evaluate(`
-    (() => {
-      const select = document.querySelector('.conversation-say select');
-      const set = Object.getOwnPropertyDescriptor(
-        window.HTMLSelectElement.prototype, 'value'
-      ).set;
-      set.call(select, 'gos');
-      select.dispatchEvent(new Event('change', { bubbles: true }));
-      return true;
-    })()
-  `);
-  await valued('.conversation-say select', 'gos');
+  await dropdown.choose(TALK_PICKER, 'gos');
+  await chosenBecomes(TALK_PICKER, 'gos');
   /*
    * Picking a channel hands the caret to the box beside it without scrolling
    * the rail. The rail's scroll arrived a frame later and closed any popup
@@ -6406,10 +6374,7 @@ const wheelOver = (fractionX, fractionY, deltaY) =>
   await evaluate(
     `(document.querySelector('.conversation-card .card-action[data-action="settings"]')?.click(), true)`
   );
-  check(
-    await gone('.conversation-say select'),
-    'and turning the option off takes the picker with it'
-  );
+  check(await gone(TALK_PICKER), 'and turning the option off takes the picker with it');
   check(await gone('.card-settings'), 'and the panel is shut behind it again');
 
   /*
@@ -11792,26 +11757,12 @@ const agree = (rows, pick) => Math.max(...rows.map(pick)) - Math.min(...rows.map
    * how those two got confused -- the check passed for as long as the shipped
    * default happened to be absent from this home.
    */
-  const picked = await evaluate(`
-    (() => {
-      const select = document.querySelector('.settings-form label[data-field="realm"] select');
-      if (!select) return '(no control)';
-      const wanted = [...select.options].find((o) => o.value === 'Smoke Realm');
-      if (!wanted) return '(not offered)';
-      const set = Object.getOwnPropertyDescriptor(window.HTMLSelectElement.prototype, 'value').set;
-      set.call(select, wanted.value);
-      select.dispatchEvent(new Event('change', { bubbles: true }));
-      return select.value;
-    })()
-  `);
+  const realmChoice = await dropdown.choose(REALM_PICKER, 'Smoke Realm');
+  // The form holding it, which is what Save reads: the control says the value
+  // once React has been round.
+  const picked =
+    realmChoice === 'chosen' ? await chosenBecomes(REALM_PICKER, 'Smoke Realm') : realmChoice;
   check(picked === 'Smoke Realm', 'the realm can be chosen on the character form', picked);
-  // The form holding it, which is what Save reads: a value set on a controlled
-  // select is not the value it has until React has been round.
-  await waitFor(async () =>
-    evaluate(
-      `[...document.querySelectorAll('.settings-form select')].some((s) => s.value === 'Smoke Realm')`
-    )
-  );
   await evaluate(`document.querySelector('.settings-actions .primary').click(), true`);
   const problem = await readUntil(
     () => evaluate(`document.querySelector('.settings-problem')?.innerText ?? ''`),
@@ -11863,20 +11814,15 @@ const agree = (rows, pick) => Math.max(...rows.map(pick)) - Math.min(...rows.map
   check(await pickNew(), 'a new character to copy into');
   await blankForm();
   {
-    const copied = await evaluate(`
-      (() => {
-        const select = document.querySelector('.settings-form label[data-field="copy-from"] select');
-        if (!select) return 'no copy-from control';
-        const option = [...select.options].find((o) => /smoke character/i.test(o.text));
-        if (!option) return 'nothing to copy from';
-        const set =
-          Object.getOwnPropertyDescriptor(window.HTMLSelectElement.prototype, 'value').set;
-        set.call(select, option.value);
-        select.dispatchEvent(new Event('change', { bubbles: true }));
-        return 'ok';
-      })()
-    `);
-    check(copied === 'ok', 'a new character can be started from an existing one', copied);
+    const sources = await dropdown.listed(COPY_PICKER);
+    const source = (sources ?? []).find((row) => /smoke character/i.test(row.label));
+    const copied =
+      sources === null
+        ? 'no copy-from control'
+        : source === undefined
+          ? 'nothing to copy from'
+          : await dropdown.choose(COPY_PICKER, source.value);
+    check(copied === 'chosen', 'a new character can be started from an existing one', copied);
     // The fields the copy filled in, which the reading below is of. The host is
     // the one carried across that nothing else on this form would have set.
     await waitFor(async () =>
@@ -11893,11 +11839,9 @@ const agree = (rows, pick) => Math.max(...rows.map(pick)) - Math.min(...rows.map
             document.querySelector('.settings-form label[data-field="' + name + '"]');
           return JSON.stringify({
             id: field('id')?.querySelector('input')?.value ?? '(none)',
-            server:
-              document.querySelector('.settings-form label[data-field="realm"] select')?.value ??
-              '(none)',
+            server: document.querySelector(${JSON.stringify(REALM_PICKER)})?.dataset.value ?? '(none)',
             password: field('password')?.querySelector('input')?.value ?? '(none)',
-            select: field('copy-from')?.querySelector('select')?.value ?? '(none)'
+            select: document.querySelector(${JSON.stringify(COPY_PICKER)})?.dataset.value ?? '(none)'
           });
         })()
       `)
@@ -11905,7 +11849,7 @@ const agree = (rows, pick) => Math.max(...rows.map(pick)) - Math.min(...rows.map
     check(carried.server === 'Smoke Realm', 'and takes where it plays with it', carried.server);
     check(carried.id === '', 'but not its name, which is what makes it a different character');
     check(carried.password === '', 'and not its password, which the screen was never told');
-    // A select that snapped back to "start empty" the moment it was used would
+    // A dropdown that snapped back to "start empty" the moment it was used would
     // read as one that had not worked.
     check(carried.select !== '', 'and the control keeps saying what it did');
   }
@@ -11915,25 +11859,10 @@ const agree = (rows, pick) => Math.max(...rows.map(pick)) - Math.min(...rows.map
   check(await pickNew(), 'a second new character');
   await blankForm();
   await typeField('id', 'nowhere');
-  // Addressed by the field's own name rather than taken as the first select in
+  // Addressed by the field's own name rather than taken as the first dropdown in
   // the form: "Copy From" sits above it once there is a character to copy.
-  await evaluate(`
-    (() => {
-      const select = document.querySelector('.settings-form label[data-field="realm"] select');
-      if (!select) return false;
-      const set = Object.getOwnPropertyDescriptor(window.HTMLSelectElement.prototype, 'value').set;
-      set.call(select, '');
-      select.dispatchEvent(new Event('change', { bubbles: true }));
-      return true;
-    })()
-  `);
-  await waitFor(async () =>
-    evaluate(`
-      [...document.querySelectorAll('.settings-form label[data-field="realm"]')].every(
-        (l) => l.querySelector('select')?.value === ''
-      )
-    `)
-  );
+  await dropdown.choose(REALM_PICKER, '');
+  await chosenBecomes(REALM_PICKER, '');
   await evaluate(`document.querySelector('.settings-actions .primary').click(), true`);
   await waitFor(
     async () =>
@@ -11945,7 +11874,7 @@ const agree = (rows, pick) => Math.max(...rows.map(pick)) - Math.min(...rows.map
     await evaluate(`JSON.stringify({
       foot: document.querySelector('.settings-foot')?.innerText ?? '',
       id: document.querySelector('.settings-form input')?.value ?? '',
-      select: document.querySelector('.settings-form select')?.value ?? '(none)',
+      select: document.querySelector('.settings-form button.select')?.dataset.value ?? '(none)',
       host: document.querySelector('.settings-form label[data-field="host"] input')?.value ??
         '(no host field)'
     })`)
@@ -12228,7 +12157,7 @@ const agree = (rows, pick) => Math.max(...rows.map(pick)) - Math.min(...rows.map
           ].find((name) => group.classList.contains(name));
           return rows.map((row) => {
             const box = row.getBoundingClientRect();
-            const control = row.querySelector('input, select');
+            const control = row.querySelector('input, button.select');
             const span = row.querySelector(':scope > span');
             const mark = row.querySelector('.hint-mark');
             return {
@@ -12782,19 +12711,23 @@ const agree = (rows, pick) => Math.max(...rows.map(pick)) - Math.min(...rows.map
     })()
   `);
   check(/"before":0/.test(ranking), 'the list starts empty on this character', ranking);
-  const ranked = await readUntil(
+  /** The first monster rule's treatment dropdown. */
+  const MOB_PICKER =
+    '.settings-form fieldset[data-fieldset="combat-mob-rules"] .mob-rule-line button.select';
+  const rowCount = await readUntil(
     () =>
-      evaluate(`
-    (() => {
-      const box = document.querySelector('.settings-form fieldset[data-fieldset="combat-mob-rules"]');
-      const row = box?.querySelector('.mob-rule-line');
-      if (!row) return 'no row';
-      const bands = [...(row.querySelector('select')?.options ?? [])].map((o) => o.value);
-      return JSON.stringify({ rows: box.querySelectorAll('.mob-rule-line').length, bands });
-    })()
-  `),
-    (ranked) => /"rows":1/.test(ranked)
+      evaluate(
+        `document.querySelectorAll('.settings-form fieldset[data-fieldset="combat-mob-rules"] .mob-rule-line').length`
+      ),
+    (rows) => rows === 1
   );
+  const ranked =
+    rowCount === 0
+      ? 'no row'
+      : JSON.stringify({
+          rows: rowCount,
+          bands: ((await dropdown.listed(MOB_PICKER)) ?? []).map((row) => row.value)
+        });
   check(
     /"rows":1/.test(ranked) && /"never".*"first".*"high".*"default".*"low".*"last"/.test(ranked),
     'and a row offers never-attack ahead of the five bands, in the order they are attacked',
@@ -12807,17 +12740,7 @@ const agree = (rows, pick) => Math.max(...rows.map(pick)) - Math.min(...rows.map
    * (2026-10-22, a gravedigger row with no gravedigger on it). Measured, since
    * the DOM was right the whole time.
    */
-  await evaluate(`
-    (() => {
-      const box = document.querySelector('.settings-form fieldset[data-fieldset="combat-mob-rules"]');
-      const select = box?.querySelector('.mob-rule-line select');
-      if (!select) return false;
-      const set = Object.getOwnPropertyDescriptor(window.HTMLSelectElement.prototype, 'value').set;
-      set.call(select, 'last');
-      select.dispatchEvent(new Event('change', { bubbles: true }));
-      return true;
-    })()
-  `);
+  await dropdown.choose(MOB_PICKER, 'last');
   const banded = await readUntil(
     () =>
       evaluate(`
@@ -12827,7 +12750,7 @@ const agree = (rows, pick) => Math.max(...rows.map(pick)) - Math.min(...rows.map
       const line = li?.querySelector('.mob-rule-line');
       const detail = li?.querySelector('.mob-rule-detail');
       const name = line?.querySelector('input[role="combobox"]');
-      const select = line?.querySelector('select');
+      const select = line?.querySelector('button.select');
       if (!line || !detail || !name || !select) return JSON.stringify({ detail: !!detail });
       const l = line.getBoundingClientRect();
       const d = detail.getBoundingClientRect();
@@ -12857,8 +12780,8 @@ const agree = (rows, pick) => Math.max(...rows.map(pick)) - Math.min(...rows.map
     'and a banded row draws how it is fought on a line of its own, under the monster',
     banded
   );
-  // The name takes the row's leftover (`minmax(0, 1fr)`), the select only its
-  // own words; squeezed, the name was 0 wide beside a full select.
+  // The name takes the row's leftover (`minmax(0, 1fr)`), the dropdown only its
+  // own words; squeezed, the name was 0 wide beside a full dropdown.
   check(
     bandedRow.nameWidth >= bandedRow.selectWidth,
     'and the monster name field is at least as wide as the treatment beside it',
@@ -13340,7 +13263,7 @@ const agree = (rows, pick) => Math.max(...rows.map(pick)) - Math.min(...rows.map
       const rows = [...box.querySelectorAll('.settings-alerts > li')];
       return JSON.stringify({
         rows: rows.length,
-        on: rows.map((row) => row.querySelector('select')?.value ?? null),
+        on: rows.map((row) => row.querySelector('button.select')?.dataset.value ?? null),
         floor: !!document.querySelector('.settings-form [name="alert-min"]'),
         muted: [...document.querySelectorAll('.settings-form [name^="mute-"]')].length
       });
@@ -13388,7 +13311,7 @@ const agree = (rows, pick) => Math.max(...rows.map(pick)) - Math.min(...rows.map
       const same = (xs) => xs.length > 1 && new Set(xs).size === 1;
       /*
        * A heading is over its column when it shares the left edge of the
-       * control beneath it -- within a pixel, because a select's border box
+       * control beneath it -- within a pixel, because a dropdown's border box
        * and a span's are not the same box.
        */
       const near = (a, b) => a !== null && b !== null && Math.abs(a - b) <= 2;
@@ -13458,7 +13381,7 @@ const agree = (rows, pick) => Math.max(...rows.map(pick)) - Math.min(...rows.map
   const firstTwoEvents = () =>
     evaluate(`
       JSON.stringify([...document.querySelectorAll('.settings-alerts [name$="-on"]')]
-        .slice(0, 2).map((select) => select.value))
+        .slice(0, 2).map((picker) => picker.dataset.value))
     `);
   const pressOnGrip = (index, key) =>
     evaluate(`
@@ -13487,7 +13410,10 @@ const agree = (rows, pick) => Math.max(...rows.map(pick)) - Math.min(...rows.map
     await evaluate(
       `document.activeElement === document.querySelectorAll('.settings-alerts [data-reorder-grip]')[1]`
     ),
-    'and the focus goes with the row'
+    'and the focus goes with the row',
+    await evaluate(
+      `(() => { const at = document.activeElement; return at === null ? 'nothing' : at.tagName.toLowerCase() + '.' + at.className + ' ' + (at.getAttribute('aria-label') ?? at.getAttribute('name') ?? ''); })()`
+    )
   );
   check(await pressOnGrip(1, 'ArrowUp'), 'and the row still leads with a grip in its new place');
   check(
@@ -13522,15 +13448,14 @@ const agree = (rows, pick) => Math.max(...rows.map(pick)) - Math.min(...rows.map
   );
 
   /* The picker offers happenings, not the buckets the client sorts them into. */
-  const offered = await evaluate(`
-    (() => {
-      const select = document.querySelector('.settings-alerts [name$="-on"]');
-      if (!select) return 'no event picker';
-      const groups = [...select.querySelectorAll('optgroup')].map((g) => g.label);
-      const options = [...select.options].map((o) => o.text);
-      return JSON.stringify({ groups: groups.length, options: options.slice(0, 60) });
-    })()
-  `);
+  const events = await dropdown.listed('.settings-alerts [name$="-on"]');
+  const offered =
+    events === null
+      ? 'no event picker'
+      : JSON.stringify({
+          groups: new Set(events.map((row) => row.group)).size,
+          options: events.map((row) => row.label).slice(0, 60)
+        });
   check(
     // More than one group, however many digits that is: `[2-9]` read "11" as a
     // single digit and failed on a picker that was right.

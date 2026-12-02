@@ -197,6 +197,9 @@ export function createWebBridge(onRenewed: () => void, signal: AbortSignal): Ipc
     startCashRun: (session, ask) => invoke(Invoke.startCashRun, session, ask),
     stopMoving: (session) => invoke(Invoke.stopMoving, session),
     inheritedMobRules: (scope, realm) => invoke(Invoke.inheritedMobRules, scope, realm),
+    monsterRule: (session, mob) => invoke(Invoke.monsterRule, session, mob),
+    setMonsterRule: (session, scope, mob, row) =>
+      invoke(Invoke.setMonsterRule, session, scope, mob, row),
     portrait: (session) => invoke(Invoke.portrait, session),
     shares: (session) => invoke(Invoke.shares, session),
     controlOpen: (session, name) => invoke(Invoke.controlOpen, session, name),

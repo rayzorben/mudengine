@@ -248,8 +248,8 @@ export default function SettingsScreen({
   /**
    * Which character a new one is being started from, if any.
    *
-   * Held rather than left as a write-once select, so the control keeps saying
-   * what it did. A select that snapped back to "start empty" the moment it was
+   * Held rather than left as a write-once dropdown, so the control keeps saying
+   * what it did. One that snapped back to "start empty" the moment it was
    * used would read as one that had not worked.
    */
   const [copyFrom, setCopyFrom] = useState('');

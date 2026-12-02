@@ -656,7 +656,7 @@ export default function BentoCard({
     for (const [token, value] of Object.entries(THEMES[worn].chrome)) {
       (palette as Record<string, string>)[`--${token}`] = value;
     }
-    // The checkboxes, scrollbars and select popups inside follow the palette
+    // The checkboxes and scrollbars inside follow the palette
     // the card wears, so a light card on a dark rail gets light ones.
     palette.colorScheme = THEMES[worn].appearance;
   }

@@ -1,26 +1,12 @@
 import { useState } from 'react';
 
-import Icon, { type IconName } from './Icon';
+import Icon from './Icon';
 import PopupMenu, { type MenuItem } from './PopupMenu';
 import type { MenuAnchor } from './Popup';
 import { keepFocus } from '../lib/focus';
 import { t } from '../lib/i18n';
-import { TREATMENT_WORD } from '../lib/mobRuleWords';
+import { TREATMENT_ICON, treatmentWord } from '../lib/mobRuleWords';
 import { MOB_TREATMENTS, type MobTreatment } from '@shared/mobRules';
-
-/** Each treatment's glyph in the menu; a `Record`, so a new treatment must be drawn. */
-const TREATMENT_ICON: Record<MobTreatment, IconName> = {
-  never: 'shield',
-  avoid: 'shield',
-  friend: 'heart',
-  escape: 'run',
-  hangup: 'unplug',
-  first: 'sword',
-  high: 'sword',
-  default: 'sword',
-  low: 'sword',
-  last: 'sword'
-};
 
 /**
  * *Treat this monster as…* beside its name on the Combat card (todo 817): one
@@ -42,7 +28,7 @@ export default function TreatAs({
   };
   const items: MenuItem[] = [
     ...MOB_TREATMENTS.map((treat) => ({
-      label: TREATMENT_WORD[treat](),
+      label: treatmentWord(treat),
       icon: TREATMENT_ICON[treat],
       run: choose(treat)
     })),

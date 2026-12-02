@@ -1,0 +1,160 @@
+/**
+ * How a banded monster rule fights its monster (todo 816, 818): the spell
+ * that opens on it and how many casts, the health and mana waited for, and
+ * the three switches. Drawn under a row of the settings form's monster list
+ * and on the monster card's Settings face, so one rule has one set of fields.
+ */
+import { fieldHintId } from './FormField';
+import { Hint } from './Hint';
+import { SpellCombo } from './SpellPicker';
+import ToggleChip from './ToggleChip';
+import { fractionOf, percentOf } from '../lib/form';
+import { t } from '../lib/i18n';
+import { MOB_CAST_MOST, type BandedRule } from '@shared/mobRules';
+import { int } from '@shared/values';
+import type { SpellOption } from '@shared/ipc';
+
+export interface MobRuleFightingProps {
+  row: BandedRule;
+  /** The spells a row's own attack spell is picked from; empty offers none, and typing works. */
+  attacks: readonly SpellOption[];
+  /** Each control's name starts with this, which tells one row's from the next. */
+  name: string;
+  /** The row's place in its list, as a screen reader hears each control. */
+  number: number;
+  onChange(row: BandedRule): void;
+}
+
+export default function MobRuleFighting({
+  row,
+  attacks,
+  name,
+  number,
+  onChange
+}: MobRuleFightingProps): React.JSX.Element {
+  return (
+    <>
+      <div className="mob-rule-detail">
+        <SpellCombo
+          ariaLabel={t('settings.combat.mobRuleSpellAria', { number })}
+          name={`${name}-spell`}
+          onChange={(spell) => onChange({ ...row, cast: { spell, times: row.cast?.times ?? 0 } })}
+          placeholder={t('settings.combat.mobRuleSpellPlaceholder')}
+          spells={attacks}
+          value={row.cast?.spell ?? ''}
+        />
+        <label>
+          <span>{t('settings.combat.mobRuleTimes')}</span>
+          <input
+            aria-describedby={fieldHintId(`${name}-times`)}
+            aria-label={t('settings.combat.mobRuleTimesAria', { number })}
+            className="number"
+            disabled={(row.cast?.spell ?? '').trim().length === 0}
+            inputMode="numeric"
+            name={`${name}-times`}
+            onChange={(event) =>
+              onChange({
+                ...row,
+                cast: {
+                  spell: row.cast?.spell ?? '',
+                  times: int(event.target.value, 0, 0, MOB_CAST_MOST)
+                }
+              })
+            }
+            value={row.cast?.times ?? 0}
+          />
+          <Hint id={fieldHintId(`${name}-times`)}>{t('settings.combat.mobRuleTimesHint')}</Hint>
+        </label>
+        <WaitField
+          aria={t('settings.combat.mobRuleWaitHealthAria', { number })}
+          field="waitHealth"
+          label={t('settings.combat.mobRuleWaitHealth')}
+          name={`${name}-wait-health`}
+          onChange={onChange}
+          row={row}
+        />
+        <WaitField
+          aria={t('settings.combat.mobRuleWaitManaAria', { number })}
+          field="waitMana"
+          label={t('settings.combat.mobRuleWaitMana')}
+          name={`${name}-wait-mana`}
+          onChange={onChange}
+          row={row}
+        />
+      </div>
+      <div className="mob-rule-chips">
+        <ToggleChip
+          checked={row.noBackstab === true}
+          label={t('settings.combat.mobRuleNoBackstab')}
+          name={`${name}-no-backstab`}
+          onChange={(noBackstab) => onChange({ ...row, noBackstab })}
+        />
+        {/* A chip and the hint that follows it stay together when the line wraps. */}
+        <span className="chip-with-hint">
+          <ToggleChip
+            checked={row.notHostile === true}
+            describedBy={fieldHintId(`${name}-not-hostile`)}
+            label={t('settings.combat.mobRuleNotHostile')}
+            name={`${name}-not-hostile`}
+            onChange={(notHostile) => onChange({ ...row, notHostile })}
+          />
+          <Hint id={fieldHintId(`${name}-not-hostile`)}>
+            {t('settings.combat.mobRuleNotHostileHint')}
+          </Hint>
+        </span>
+        <span className="chip-with-hint">
+          <ToggleChip
+            checked={row.stopToKill === true}
+            describedBy={fieldHintId(`${name}-stop-to-kill`)}
+            label={t('settings.combat.mobRuleStopToKill')}
+            name={`${name}-stop-to-kill`}
+            onChange={(stopToKill) => onChange({ ...row, stopToKill })}
+          />
+          <Hint id={fieldHintId(`${name}-stop-to-kill`)}>
+            {t('settings.combat.mobRuleStopToKillHint')}
+          </Hint>
+        </span>
+      </div>
+    </>
+  );
+}
+
+/**
+ * A row's wait before its monster is opened on, as the whole percent a person
+ * types (`waitHealth`, `waitMana`); 0 waits for nothing and drops the key.
+ */
+function WaitField({
+  field,
+  label,
+  aria,
+  name,
+  row,
+  onChange
+}: {
+  field: 'waitHealth' | 'waitMana';
+  label: string;
+  aria: string;
+  name: string;
+  row: BandedRule;
+  onChange(row: BandedRule): void;
+}): React.JSX.Element {
+  return (
+    <label>
+      <span>{label}</span>
+      <input
+        aria-describedby={fieldHintId(name)}
+        aria-label={aria}
+        className="number"
+        inputMode="numeric"
+        name={name}
+        onChange={(event) => {
+          const share = fractionOf(event.target.value);
+          const { [field]: _, ...rest } = row;
+          onChange(share > 0 ? { ...rest, [field]: share } : rest);
+        }}
+        value={percentOf(row[field] ?? 0)}
+      />
+      <Hint id={fieldHintId(name)}>{t('settings.combat.mobRuleWaitHint')}</Hint>
+    </label>
+  );
+}

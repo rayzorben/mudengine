@@ -18,7 +18,9 @@ import { ServerStore } from '../ServerStore';
 import { LoopStore } from '../LoopStore';
 import { DEFAULT_CONFIG, normalizeConfig } from '../../../shared/config';
 import { UNCATEGORISED, type Loop } from '../../../shared/loops';
+import { MOB_RULES_MOST } from '../../../shared/mobRules';
 import { NO_PEER_GRANT } from '../../../shared/peerGrant';
+import { t } from '../../app/i18n';
 import { NO_GRANT, type RemoteGrant, type RemoteName } from '../../../shared/remotes';
 
 let dir = '';
@@ -1218,15 +1220,63 @@ describe('servers, one directory each', () => {
       { mob: 'orc', treat: 'high', noBackstab: true },
       { mob: 'cave bear', treat: 'never' }
     ]);
-    // A band keeps the way the row fights; a stance takes it off (`treated`).
+    // A band keeps the way the row fights; a stance takes it off (`treated`). The row keeps its place.
     expect(editor.setRealmMobRule('Bearfather', 'orc', 'low').ok).toBe(true);
     expect(rows()).toEqual([
-      { mob: 'cave bear', treat: 'never' },
-      { mob: 'orc', treat: 'low', noBackstab: true }
+      { mob: 'orc', treat: 'low', noBackstab: true },
+      { mob: 'cave bear', treat: 'never' }
     ]);
     editor.setRealmMobRule('Bearfather', 'orc', null);
     editor.setRealmMobRule('Bearfather', 'cave bear', null);
     expect(rows()).toBeUndefined();
+  });
+
+  /* The monster card's Settings face writes a whole row into the list it is saved for. */
+  it("writes a monster's row into a character's own list and the options file's", () => {
+    editor.saveProfile('thorn', {
+      ...draft(),
+      server: { kind: 'inline', host: 'gmud-tgs', port: 2427, encoding: 'cp437' }
+    });
+    const own = (file: string): unknown =>
+      parse(fs.readFileSync(file, 'utf8'))?.['automation']?.['combat']?.['mobRules'];
+    const row = { mob: 'orc', treat: 'first', cast: { spell: 'mmis', times: 2 } } as const;
+
+    expect(editor.setMobRule({ scope: 'character', id: 'thorn' }, 'Orc', () => row).ok).toBe(true);
+    expect(own(home.profile('thorn').file)).toEqual([row]);
+    expect(editor.ownMobRules({ scope: 'character', id: 'thorn' })).toEqual([row]);
+
+    expect(
+      editor.setMobRule({ scope: 'global' }, 'orc', () => ({ mob: 'orc', treat: 'never' })).ok
+    ).toBe(true);
+    expect(own(home.options)).toEqual([{ mob: 'orc', treat: 'never' }]);
+    // The character's own row is untouched by the broader list's.
+    expect(own(home.profile('thorn').file)).toEqual([row]);
+
+    expect(editor.setMobRule({ scope: 'character', id: 'thorn' }, 'orc', () => null).ok).toBe(true);
+    expect(own(home.profile('thorn').file)).toBeUndefined();
+    expect(editor.ownMobRules({ scope: 'character', id: 'thorn' })).toEqual([]);
+  });
+
+  it('refuses a character it has no file for, and a list that is full', () => {
+    expect(
+      editor.setMobRule({ scope: 'character', id: 'nobody' }, 'orc', () => ({
+        mob: 'orc',
+        treat: 'never'
+      })).ok
+    ).toBe(false);
+    editor.saveServer(
+      null,
+      server({
+        mobRules: Array.from({ length: MOB_RULES_MOST }, (_, at) => ({
+          mob: `orc ${at}`,
+          treat: 'never' as const
+        }))
+      })
+    );
+    const full = editor.setRealmMobRule('Bearfather', 'one more', 'never');
+    expect(full).toEqual({ ok: false, error: t('errors.settings.mobRulesFull') });
+    // A monster the full list already names is still changed.
+    expect(editor.setRealmMobRule('Bearfather', 'orc 3', 'avoid').ok).toBe(true);
   });
 
   it('refuses a realm it has no file for, and a blank monster', () => {

@@ -75,6 +75,9 @@ const api: WireApi = {
   startCashRun: (session, ask) => ipcRenderer.invoke(Invoke.startCashRun, session, ask),
   stopMoving: (session) => ipcRenderer.invoke(Invoke.stopMoving, session),
   inheritedMobRules: (scope, realm) => ipcRenderer.invoke(Invoke.inheritedMobRules, scope, realm),
+  monsterRule: (session, mob) => ipcRenderer.invoke(Invoke.monsterRule, session, mob),
+  setMonsterRule: (session, scope, mob, row) =>
+    ipcRenderer.invoke(Invoke.setMonsterRule, session, scope, mob, row),
   portrait: (session) => ipcRenderer.invoke(Invoke.portrait, session),
   shares: (session) => ipcRenderer.invoke(Invoke.shares, session),
   controlOpen: (session, name) => ipcRenderer.invoke(Invoke.controlOpen, session, name),

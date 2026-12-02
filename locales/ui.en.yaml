@@ -4444,6 +4444,23 @@ cards:
       charmNeverNote: ' · cannot be charmed'
       paysLabel: What it pays
       whereLabel: Where
+      # The card's two faces, and the Settings face: this monster's row of the monster rules.
+      faces:
+        monster: Monster
+        settings: Settings
+      rule:
+        loading: Reading the monster rules.
+        scopeLabel: Saved for
+        scope:
+          character: This character
+          realm: This realm
+          global: All characters
+        treatAria: How {mob} is treated
+        none: No list has a rule for it, so the normal rules apply.
+        inherited: '{source} has it as {treat}. A change here saves a rule in this list.'
+        own: This list has a rule for it.
+        replaces: 'Replaces the rule from {source}: {treat}.'
+        remove: Remove rule
       cashLabel: Cash
       cashFigure: up to {coins}
       # How it fights: an attack picked per swing, a spell cast between rounds, its death spell.
@@ -5844,22 +5861,47 @@ settings:
     attackChosen: '{verb}, {perRound} a round'
     attackChosenUnpriced: '{verb}, damage not known yet'
     mobRuleAdd: Add a monster
-    mobRuleDefault: 'Default: use the normal rules'
     mobRuleDuplicate: Already listed above. A monster can only have one rule, so this row does
       nothing.
-    mobRuleFirst: 'First: always attack this first'
-    mobRuleHigh: 'High: before everything below'
-    mobRuleLast: 'Last: after everything else'
     mobRuleLegend: Monster Rules
-    mobRuleLow: 'Low: after the normal rules'
     mobRuleNameAria: 'Monster for rule {number}'
     mobRuleNamePlaceholder: Monster name
-    mobRuleNever: 'Never Attack: leave it alone'
-    mobRuleAvoid: 'Avoid: attack it only after it attacks'
-    # Todo 818: MegaMUD's relationships beside Avoid, and its Not Hostile.
-    mobRuleFriend: 'Friend: never attack, never a threat'
-    mobRuleEscape: 'Run: leave while it is here'
-    mobRuleHangup: 'Hang Up: disconnect while it is here'
+    # Each treatment's name and what it does: two columns of the dropdown, one phrase elsewhere.
+    # Todo 818: MegaMUD's relationships beside Avoid.
+    mobRuleTreat:
+      whole: '{name}: {hint}'
+      stanceGroup: Not attacked on sight
+      orderGroup: Attack order
+      never:
+        name: Never Attack
+        hint: leave it alone
+      avoid:
+        name: Avoid
+        hint: attack it only after it attacks
+      friend:
+        name: Friend
+        hint: never attack, never a threat
+      escape:
+        name: Run
+        hint: leave while it is here
+      hangup:
+        name: Hang Up
+        hint: disconnect while it is here
+      first:
+        name: First
+        hint: always attack this first
+      high:
+        name: High
+        hint: before everything below
+      default:
+        name: Default
+        hint: use the normal rules
+      low:
+        name: Low
+        hint: after the normal rules
+      last:
+        name: Last
+        hint: after everything else
     mobRuleNotHostile: Not Hostile
     mobRuleNotHostileHint: It does not attack first, whatever the world data says. The character
       rests next to it, and only attacks it when Attack All Monsters is set.
@@ -7260,6 +7302,9 @@ errors:
     realmNotFound: There is no realm called {name}.
     mobRuleNameRequired: A monster row needs the monster's name.
     mobRuleTreatUnknown: That is not a way to treat a monster.
+    mobRuleUnread: That monster rule could not be read.
+    mobRuleScopeUnknown: That is not a list a monster rule is saved in.
+    mobRulesFull: That list is full. Take a monster off it in Monster Rules first.
     realmSaveMismatch: the saved realm does not match what was asked for
     realmSaveVerifyFailed: the realm did not survive being saved
     profileUnreadable: could not be read

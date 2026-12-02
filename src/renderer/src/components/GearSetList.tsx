@@ -1,6 +1,7 @@
 import AddButton from './AddButton';
 import Icon from './Icon';
 import NameCombo from './NameCombo';
+import Select from './Select';
 import { t } from '../lib/i18n';
 import { GEAR_WHENS, type GearSet, type GearWhen } from '@shared/gear';
 
@@ -77,24 +78,18 @@ export default function GearSetList({ sets, mobs, namePrefix, onChange }: GearSe
                 placeholder={t('settings.gear.setNamePlaceholder')}
                 value={set.name}
               />
-              <select
-                aria-label={t('settings.gear.setWhenAria', { number: index + 1 })}
+              <Select
+                ariaLabel={t('settings.gear.setWhenAria', { number: index + 1 })}
                 name={`${namePrefix}-${index}-when`}
-                onChange={(event) => {
-                  const when = event.target.value as GearWhen;
+                onChange={(when) => {
                   // A monster means nothing off a fighting row, and a stale
                   // one left behind would be read by nothing and written
                   // back on the next save.
                   update(index, { when, mob: when === 'fighting' ? set.mob : '' });
                 }}
+                options={GEAR_WHENS.map((when) => ({ value: when, label: WHEN_WORD[when]() }))}
                 value={set.when}
-              >
-                {GEAR_WHENS.map((when) => (
-                  <option key={when} value={when}>
-                    {WHEN_WORD[when]()}
-                  </option>
-                ))}
-              </select>
+              />
               {/* The monster's cell stays when empty, so every set's columns line up (F3). */}
               {set.when === 'fighting' ? (
                 <NameCombo

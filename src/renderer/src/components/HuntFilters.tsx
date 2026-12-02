@@ -1,6 +1,7 @@
 import { memo, useCallback, useId, useState } from 'react';
 
 import { FindField } from './ListTools';
+import Select from './Select';
 import { keepFocus } from '../lib/focus';
 import type { HuntPlanStore } from '../lib/huntPlanStore';
 import { t } from '../lib/i18n';
@@ -47,8 +48,6 @@ function findWord(kind: HuntKind): string {
     }
   }
 }
-
-const isSort = (value: string): value is HuntSort => HUNT_SORTS.some((sort) => sort === value);
 
 /** A whole number typed into a filter, or `empty` where the field holds none. */
 const typed = (value: string, empty: number): number => {
@@ -151,18 +150,11 @@ function HuntFilters({ store, kind, query, filter, sort, returnFocus }: HuntFilt
             {kind === 'singles'
               ? t('cards.hunting.filters.sortSingles')
               : t('cards.hunting.filters.sort')}
-            <select
-              onChange={(event) => {
-                if (isSort(event.target.value)) store.setSort(event.target.value);
-              }}
+            <Select
+              onChange={(one) => store.setSort(one)}
+              options={HUNT_SORTS.map((one) => ({ value: one, label: sortWord(one) }))}
               value={sort}
-            >
-              {HUNT_SORTS.map((one) => (
-                <option key={one} value={one}>
-                  {sortWord(one)}
-                </option>
-              ))}
-            </select>
+            />
           </label>
         </div>
       )}

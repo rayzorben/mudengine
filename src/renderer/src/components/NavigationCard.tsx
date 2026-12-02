@@ -12,6 +12,7 @@ import Icon from './Icon';
 import Kpi from './viz/Kpi';
 import LoadLines from './LoadLines';
 import LoopTiles from './LoopTiles';
+import Select from './Select';
 import LapRing from './viz/LapRing';
 import Ring from './viz/Ring';
 import { movementOf, navigationFace } from '@shared/movement';
@@ -283,30 +284,18 @@ function NavigationCard({
   const picker = (
     <div className="walk-destination">
       {/*
-        The picker carries no `keepFocus`, and it is the one control in the
-        rail that must not: on a `<select>` the default that `keepFocus`
-        prevents *is* the popup opening, so this looked like a control that
-        did nothing — every loop was in the list and clicking it showed none
-        of them. The caret is handed back on `change` instead, which is the
-        same promise kept a moment later. See `lib/focus.ts`.
+        The picker's list takes the caret while it is open, since it is worked
+        with the arrow keys, and the caret goes back to the game when the list
+        closes, chosen from or not.
       */}
-      {
-        <select
-          aria-label={t('cards.navigation.loop.pickerLabel')}
-          className="loop-card-picker"
-          onChange={(event) => {
-            setPicked(event.target.value);
-            chrome.returnFocus?.();
-          }}
-          value={choice}
-        >
-          {options.map((option) => (
-            <option key={option.value} value={option.value}>
-              {option.label}
-            </option>
-          ))}
-        </select>
-      }
+      <Select
+        ariaLabel={t('cards.navigation.loop.pickerLabel')}
+        className="loop-card-picker"
+        onChange={setPicked}
+        onClosed={chrome.returnFocus}
+        options={options}
+        value={choice}
+      />
     </div>
   );
 

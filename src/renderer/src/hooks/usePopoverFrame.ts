@@ -270,6 +270,9 @@ export function usePopoverFrame({
      */
     const key = (event: KeyboardEvent): void => {
       if (event.key !== 'Escape' || menuOpen) return;
+      // A popup opened from the panel holds the caret and owns its keys: a
+      // dropdown's list on the Settings face closes on Escape, and the panel stays.
+      if (event.target instanceof Element && event.target.closest('.popup-menu') !== null) return;
       // Several panels may be up, each with this listener on the window: one
       // press puts away the one opened last.
       if (openFrames.at(-1) !== ref) return;

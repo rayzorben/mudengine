@@ -35,7 +35,7 @@ import type { EditResult } from './config/YamlFile';
 import { LoopCatalogue } from './config/LoopCatalogue';
 import { MegamudMonsters } from './config/MegamudMonsters';
 import { SaneDefaultsFile } from './config/SaneDefaultsFile';
-import { mobRuleLayers } from './config/mobRuleLayers';
+import { handleMonsterRules } from './app/monsterRuleHandlers';
 import { ShippedList } from './config/ShippedList';
 import { NicknameShelf, type RoomNicknames } from './world/RoomNicknames';
 import { findRooms } from './world/roomSearch';
@@ -80,7 +80,7 @@ import { NO_LOOKUP, nameAnswersTo, roomAddress, shopsNamedIn, unrouted } from '.
 import { asCardCommand, withAskQuests } from '../shared/asking';
 import { asPlaceKind } from '../shared/places';
 import { asQuestMarks } from '../shared/quests';
-import { asMobRuleScope, asMobTreatment, rowPeaceFor, type RowPeace } from '../shared/mobRules';
+import { rowPeaceFor, type RowPeace } from '../shared/mobRules';
 import type { ItemRarity } from '../shared/rarity';
 import type { WornBeside } from '../shared/wornBeside';
 import type { EquipBlock } from '../shared/gear';
@@ -2616,16 +2616,6 @@ function registerIpc(): void {
       ? art.rooms.view(session)
       : NO_ROOM_ART
   );
-  // Parsed: a scope the form did not send reads nothing.
-  handle(Invoke.inheritedMobRules, (_caller, scope: unknown, realm: unknown) => {
-    const parsed = asMobRuleScope(scope);
-    if (parsed === null) return [];
-    return mobRuleLayers(parsed, typeof realm === 'string' ? realm : '', {
-      megamud: () => megamudMonsters().all(),
-      global: () => config?.config.automation.combat.mobRules ?? [],
-      realm: (name) => servers?.named(name)?.server.mobRules ?? []
-    });
-  });
   handle(Invoke.walkOnWithoutParty, (_caller, session: SessionId) => {
     host?.get(session)?.manager.moves.walkOnWithoutParty();
   });
@@ -3744,15 +3734,17 @@ function registerIpc(): void {
     return result.ok ? null : result.error;
   });
 
-  // Parsed: a treatment the card did not offer writes nothing; null takes the realm's row out.
-  handle(Invoke.treatMonster, (_caller, session: unknown, mob: unknown, treat: unknown) => {
-    const realm = typeof session === 'string' ? profileFor(session)?.serverName : undefined;
-    if (realm === undefined) return t('app.profiles.noSuchCharacter');
-    const parsed = treat === null ? null : asMobTreatment(treat);
-    if (typeof mob !== 'string') return t('errors.settings.mobRuleNameRequired');
-    if (treat !== null && parsed === null) return t('errors.settings.mobRuleTreatUnknown');
-    const result = editor().setRealmMobRule(realm, mob, parsed);
-    return result.ok ? null : result.error;
+  // The monster lists, read and written one monster at a time.
+  handleMonsterRules({
+    transport: platform.transport,
+    realmOf: (session) => profileFor(session)?.serverName,
+    editor,
+    sources: {
+      megamud: () => megamudMonsters().all(),
+      global: () => config?.config.automation.combat.mobRules ?? [],
+      realm: (name) => servers?.named(name)?.server.mobRules ?? []
+    },
+    record: recordAction
   });
 
   /* What anybody in this character's gang may ask for, from the Gang card. */
