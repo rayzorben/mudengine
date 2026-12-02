@@ -13,8 +13,6 @@ import fs from 'node:fs';
 import zlib from 'node:zlib';
 
 import { describeObstacle, leverOpening } from './obstacle';
-import { parseInstruction } from './instructions';
-import type { BuiltExit } from './buildRealm';
 import { scriptAfter } from './navigation/scriptWays';
 import { ItemSources, spokenFor, type ItemSource } from './navigation/sources';
 import { planRealmOf } from './navigation/realm';
@@ -25,7 +23,6 @@ import {
   type WorldLair,
   asRoomCommand,
   asSpellWays,
-  DIRECTIONS,
   roomId,
   type Requirement,
   type ItemUseGate,
@@ -104,7 +101,7 @@ import type { PortalExit, RoomIndex } from './RoomIndex';
 import { Catalogue, mobAsRow } from './Catalogue';
 import { amongRowsHere, rowsNamedHere } from './mobRowsHere';
 import { Joiners } from './joiners';
-import { readActions, readRows } from './roomColumns';
+import { readExits, readRows } from './roomColumns';
 import { headerOf, NO_HEADER, type RealmHeader } from './realmHeader';
 import { QuestPlanner } from './QuestPlanner';
 import type { PlannerRooms } from './PlannerRooms';
@@ -1977,28 +1974,12 @@ export class WorldGraph {
     const room = raw['r'];
     if (typeof map !== 'number' || typeof room !== 'number') return null;
 
-    const exits: WorldExit[] = [];
-    const rawExits = (raw['x'] ?? {}) as Record<string, BuiltExit>;
-    for (const direction of DIRECTIONS) {
-      const exit = rawExits[direction];
-      if (!exit) continue;
-      const requirement = parseInstruction(exit.i);
-      /*
-       * The levers the build joined onto this exit — format 23. On the
-       * requirement rather than beside it, because everything that acts on an
-       * exit's condition already reads the requirement: `edgePenalty` prices
-       * it, `describeObstacle` names it and `Walker` sends it, and none of the
-       * three is handed the room.
-       */
-      const levers = readActions(exit.a);
-      if (requirement !== null && levers.length > 0) requirement.actions = levers;
-      // What the realm's spell table says a cast or trap exit does, joined here
-      // for the reason the levers are joined in the build: once, where the
-      // table is, and never in the A*.
-      if (requirement !== null) this.resolveSpells(requirement, exit.m);
-      exits.push({ direction, map: exit.m, room: exit.r, requirement });
-    }
-
+    // What the realm's spell table says a cast or trap exit does, joined here
+    // for the reason the levers are joined in the build: once, where the
+    // table is, and never in the A*.
+    const exits = readExits(raw['x'], (requirement, onMap) =>
+      this.resolveSpells(requirement, onMap)
+    );
     const result: WorldRoom = { map, room, name: String(raw['n'] ?? ''), exits };
     if (typeof raw['s'] === 'number') result.shop = raw['s'];
     // Written since the file began and read by nothing until format 18.

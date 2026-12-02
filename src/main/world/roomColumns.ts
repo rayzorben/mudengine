@@ -1,9 +1,79 @@
 /**
  * Room columns of the world file read as typed values, parsed rather than
  * cast (`WorldGraph.toRoom`): an exit's levers (format 23) and a list of
- * monster rows (format 61), each list kept once however many rooms name it.
+ * monster rows (format 61), each list kept once however many rooms name it,
+ * and the exits with the phrases that take them.
  */
-import type { RequirementAction } from '../../shared/world';
+import {
+  DIRECTIONS,
+  phraseKey,
+  type Requirement,
+  type RequirementAction,
+  type WorldExit
+} from '../../shared/world';
+import type { BuiltExit } from './buildRealm';
+import { parseInstruction } from './instructions';
+
+/**
+ * A room's exits, in exit order. `join` adds what the realm's tables say an
+ * exit's requirement does, which the caller holds.
+ */
+export function readExits(
+  raw: unknown,
+  join: (requirement: Requirement, onMap: number) => void
+): WorldExit[] {
+  const exits: WorldExit[] = [];
+  const rawExits = (raw ?? {}) as Record<string, BuiltExit>;
+  for (const direction of DIRECTIONS) {
+    const exit = rawExits[direction];
+    if (!exit) continue;
+    const requirement = parseInstruction(exit.i);
+    /*
+     * The levers the build joined onto this exit — format 23. On the
+     * requirement rather than beside it, because everything that acts on an
+     * exit's condition already reads the requirement: `edgePenalty` prices
+     * it, `describeObstacle` names it and `Walker` sends it, and none of the
+     * three is handed the room.
+     */
+    const levers = readActions(exit.a);
+    if (requirement !== null && levers.length > 0) requirement.actions = levers;
+    if (requirement !== null) join(requirement, exit.m);
+    exits.push({ direction, map: exit.m, room: exit.r, requirement });
+  }
+  return firstTakesPhrase(exits);
+}
+
+/**
+ * A room's exits with each typed phrase left on the first exit that lists it.
+ *
+ * The server answers a phrase with the first exit, in exit order, whose list
+ * holds it (`Player.cs:2009` returns on the first match in `Room.RoomActions`,
+ * built over the exits `RoomManager.cs:388` sorts by direction), so a later
+ * `Text:` exit listing the same words is never the one taken. Rhudaur,
+ * Massive Doors 2/2519 lists `go alley` east and
+ * west: on stock MajorMUD the phrase landed in the east alley every one of 98
+ * times (session logs, 2026-12-01), and a lap planned through the west one
+ * walked out and back until it stopped. A text exit left with no phrase is
+ * dropped, since nothing typed takes it. `exits` is in exit order.
+ */
+function firstTakesPhrase(exits: readonly WorldExit[]): WorldExit[] {
+  const taken = new Set<string>();
+  const kept: WorldExit[] = [];
+  for (const exit of exits) {
+    const phrases = exit.requirement?.kind === 'text' ? exit.requirement.commands : undefined;
+    if (exit.requirement === null || phrases === undefined) {
+      kept.push(exit);
+      continue;
+    }
+    const free = phrases.filter((phrase) => !taken.has(phraseKey(phrase)));
+    for (const phrase of free) taken.add(phraseKey(phrase));
+    if (free.length === phrases.length) kept.push(exit);
+    else if (free.length > 0) {
+      kept.push({ ...exit, requirement: { ...exit.requirement, commands: free } });
+    }
+  }
+  return kept;
+}
 
 /**
  * The levers on one exit, parsed rather than cast — format 23.

@@ -23,6 +23,9 @@ import { WorldGraph } from '../WorldGraph';
  * the flaming portals, a tentacle hole and the roof at 8/758 (2026-11-03).
  * A room's wanderers name a row as its lair does (2026-11-18), so a row found
  * `nearest` in such a room is `here`; the sample resolves as many as before.
+ * `go alley` at Rhudaur's Massive Doors 2/2519 is the east exit's alone
+ * (`roomColumns.ts`, 2026-12-01), so on pmud the sweeps from 2/170 and 2/2570
+ * reach the west alley's rooms later or not within twelve moves.
  */
 const MEASURED = {
   gmud: {
@@ -30,7 +33,7 @@ const MEASURED = {
     rows: { asked: 1638, resolved: 388, digest: '6d468d89b3de62ce' }
   },
   pmud: {
-    within: '4efdaccdf6aea77c',
+    within: 'afb2fd1d7519208b',
     rows: { asked: 1832, resolved: 451, digest: '7d908ffaeb9b678a' }
   }
 } as const;

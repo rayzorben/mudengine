@@ -40,7 +40,7 @@ import { coinsLetGo, coinsPickedUp, Ledger, takenByAnother, trained, wealthState
 import { resolveFromCoordinates } from '../world/resolve';
 import type { WorldGraph } from '../world/WorldGraph';
 import type { Direction, RoomId, TrailStep, WorldRoom } from '../../shared/world';
-import { mobKey, nameAnswersTo, roomId, withoutArticle } from '../../shared/world';
+import { mobKey, nameAnswersTo, phraseKey, roomId, withoutArticle } from '../../shared/world';
 import { deathNamed, type Block } from '../../shared/blocks';
 import { figure } from '../../shared/values';
 import { surveyed } from './survey';
@@ -444,13 +444,13 @@ export class CharacterTracker {
     const here = this.world.byId(roomId(map, number));
     if (!here) return null;
 
-    const typed = command.trim().toLowerCase();
+    const typed = phraseKey(command);
     if (typed.length === 0) return null;
 
     let found: Direction | null = null;
     for (const exit of here.exits) {
       const accepts = exit.requirement?.commands ?? [];
-      if (!accepts.some((phrase) => phrase.trim().toLowerCase() === typed)) continue;
+      if (!accepts.some((phrase) => phraseKey(phrase) === typed)) continue;
       // A second match is an ambiguity, not a better answer.
       if (found !== null && found !== exit.direction) return null;
       found = exit.direction as Direction;

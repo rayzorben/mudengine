@@ -265,6 +265,14 @@ export function landingRooms(landing: Landing): RoomId[] {
   return rooms;
 }
 
+/**
+ * A typed phrase as the server compares it against an exit's list: trimmed,
+ * case ignored (`Player.cs:2013`, `cmd.ToLower() == lwrPlayerCommand`).
+ */
+export function phraseKey(phrase: string): string {
+  return phrase.trim().toLowerCase();
+}
+
 export interface Requirement {
   kind: RequirementKind;
   /** The instruction verbatim, for display and for anything not yet modelled. */
