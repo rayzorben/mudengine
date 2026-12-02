@@ -335,6 +335,27 @@ export function stockPlural(coin: Denomination): string {
 }
 
 /**
+ * A counted entry that is wholly a coin pile, or null: `15 copper farthings`,
+ * `1 platinum piece`, or the bare `18 gold` a drop line prints (`named`
+ * false). Whatever follows the denomination has to be the coin's stock name,
+ * as `toStock` spells it, because every denomination also starts an item's
+ * name: `5 platinum key` is five keys, and read as platinum it sent
+ * `get platinum`, which took a key (festus, 2026-12-02).
+ */
+export function coinPile(
+  entry: string
+): { denomination: Denomination; count: number; named: boolean } | null {
+  const match = /^(\d+) ([a-z]+(?: [a-z]+)*)$/i.exec(entry.trim());
+  if (!match) return null;
+  const noun = match[2]!.toLowerCase();
+  const denomination = coinNamed(noun);
+  const count = Number(match[1]);
+  if (denomination === undefined || !Number.isFinite(count)) return null;
+  const named = noun === STOCK_COIN[denomination] || noun === stockPlural(denomination);
+  return named || noun === denomination ? { denomination, count, named } : null;
+}
+
+/**
  * Whether `owed` copper can be paid: from the purse, or with what one bank on
  * record holds beyond it, as `Supplies` withdraws at a counter it is short at.
  * Null where the purse is unread.

@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import {
   asCoinNames,
   chargedInCopper,
+  coinPile,
   coinReader,
   coinsInCopper,
   COPPER_PER,
@@ -165,6 +166,30 @@ describe('coinReader', () => {
       runic: 'dime bag'
     });
     expect(asCoinNames('nonsense')).toEqual({});
+  });
+});
+
+describe('coinPile', () => {
+  it('reads a count of a coin by its stock name, singular or plural', () => {
+    expect(coinPile('15 copper farthings')).toEqual({
+      denomination: 'copper',
+      count: 15,
+      named: true
+    });
+    expect(coinPile('1 Platinum Piece')).toEqual({
+      denomination: 'platinum',
+      count: 1,
+      named: true
+    });
+  });
+
+  it('reads the bare word a drop line prints, and says it carried no name', () => {
+    expect(coinPile('18 gold')).toEqual({ denomination: 'gold', count: 18, named: false });
+  });
+
+  it('leaves a counted item named after a metal as an item', () => {
+    for (const entry of ['5 platinum key', '3 copper key', '2 gold crown of kings', 'gold crowns'])
+      expect(coinPile(entry)).toBeNull();
   });
 });
 

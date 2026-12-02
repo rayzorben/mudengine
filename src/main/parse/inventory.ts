@@ -26,10 +26,10 @@
  * Pure, and therefore directly testable without a stream.
  */
 import type { CarriedItem, CharacterState, Coins, Denomination } from '../../shared/character';
-import { coinNamed, DENOMINATIONS } from '../../shared/character';
+import { DENOMINATIONS } from '../../shared/character';
 import { wireItem, type CurrencyEntity, type ItemEntity } from '../../shared/entities';
 import { bareName, countedName, sameItem } from '../../shared/items';
-import { addCoins } from '../../shared/coins';
+import { addCoins, coinPile } from '../../shared/coins';
 
 /**
  * The entries of a listing of **things**, which this server separates with
@@ -133,15 +133,8 @@ export function parseCarried(entry: string): CarriedItem {
 export function parseCoinEntry(
   entry: string
 ): { denomination: Denomination; count: number } | null {
-  const match =
-    /^(?<count>\d+) (?<coin>copper farthings?|silver nobles?|gold crowns?|platinum pieces?|runic coins?)$/i.exec(
-      entry.trim()
-    );
-  if (!match?.groups) return null;
-  const count = Number(match.groups['count']);
-  if (!Number.isFinite(count)) return null;
-  const denomination = coinNamed(match.groups['coin']!);
-  return denomination === undefined ? null : { denomination, count };
+  const pile = coinPile(entry);
+  return pile?.named ? { denomination: pile.denomination, count: pile.count } : null;
 }
 
 /**

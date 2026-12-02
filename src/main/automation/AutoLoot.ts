@@ -61,7 +61,8 @@
  * tried **first**, and it takes a stack the word names only when that stack
  * holds at least the count, so `drop 1 copper` drops a copper ring and
  * `drop 15 copper` drops the coins (`pickedBeforeThePurse`). Only the first
- * case is refused; the same hazard `COIN` below exists for on the way in.
+ * case is refused; the same hazard on the way in is why a floor entry is read
+ * by `coinPile` (`5 platinum key`).
  *
  * Proposes to `CommandQueue` in the `probe` band like `Recovery`; nothing here
  * touches a socket.
@@ -76,7 +77,7 @@ import { type SuppliesConfig } from '../../shared/packConfig';
 import { carriedCount, stockCeiling } from '../../shared/supplies';
 import { countThatFits } from '../../shared/carrying';
 import { coinNamed, type Denomination } from '../../shared/character';
-import type { CoinReader } from '../../shared/coins';
+import { coinPile, type CoinReader } from '../../shared/coins';
 import { countedAsks, type RealmFamily, type ServerFamily } from '../../shared/realm';
 import { bareName, countedName } from '../../shared/items';
 import { nameAnswersTo } from '../../shared/world';
@@ -88,23 +89,6 @@ import { FoundGear } from './FoundGear';
 import { FoundSupplies } from './FoundSupplies';
 import type { SupplyListWriter } from '../../shared/supplies';
 import type { SessionModule } from './Module';
-
-/**
- * A floor entry that is **entirely** a coin pile: `15 copper farthings`, or the
- * bare `18 gold` a drop line prints.
- *
- * Anchored at both ends, and that is the whole point. It was anchored only at
- * the start, so `gold ring` matched — a gold ring on the floor was read as a
- * pile of gold, the client sent `get gold` into a room with no coins in it, and
- * the ring stayed where it was. Every denomination is also an ordinary English
- * adjective (`copper kettle`, `silver locket`, `platinum band`), so the bug was
- * one for each of the five.
- *
- * The trailing word is the realm's own noun for the coin and is optional
- * because a drop line omits it; at most one, because two words after the
- * denomination is an item with a colour in its name.
- */
-const COIN = /^(?<count>\d+) (?<coin>copper|silver|gold|platinum|runic)(?: [a-z]+)?$/i;
 
 /** A take's coalesce key, by what it names: the floor read waits on the ones queued (todo 765). */
 const TAKE_KEY = 'loot:take:';
@@ -513,14 +497,13 @@ export class AutoLoot implements SessionModule {
         .map((entry) => entry.trim())
         .filter((entry) => entry.length > 0);
       for (const item of items) {
-        const found = COIN.exec(item)?.groups;
-        const coin = found?.['coin'];
-        if (coin) {
-          if (this.wantsCoin(coin, state)) {
-            const word = this.wordFor(coin);
-            const count = found?.['count'];
+        // Wholly a coin pile, by the coin's own noun: `5 platinum key` is keys.
+        const coins = coinPile(item);
+        if (coins !== null) {
+          if (this.wantsCoin(coins.denomination, state)) {
+            const word = this.wordFor(coins.denomination);
             this.take(
-              hidden && count !== undefined ? `${count} ${word}` : word,
+              hidden ? `${coins.count} ${word}` : word,
               t('automation.loot.reasonListed', { item }),
               hidden ? 'loot-hidden-coins' : 'loot-coins',
               // Keyed on the denomination whichever form goes out, so one

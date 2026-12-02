@@ -695,6 +695,15 @@ describe('telling a coin pile from a thing that is merely made of one', () => {
     drain();
     expect(sent).toEqual([]);
   });
+
+  // festus, 2026-12-02: `You notice 5 platinum key here.` with platinum
+  // collected sent `get platinum`, and the server took a key each time.
+  it('does not read a counted thing named after a metal as coins', () => {
+    const auto = make(loot({ coins: true, coinKinds: ['platinum', 'copper'] }));
+    auto.onBlock(noticed('5 platinum key', '3 copper key', '2 platinum pieces'), state());
+    drain();
+    expect(sent).toEqual(['get platinum']);
+  });
 });
 
 /*
