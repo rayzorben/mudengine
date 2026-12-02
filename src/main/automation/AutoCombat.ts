@@ -1030,6 +1030,8 @@ export class AutoCombat implements SessionModule {
         return;
 
       case 'user-hits':
+        // A room's spell on a monster (`spellDamage.ts`) is nobody's round.
+        if (block.groups['source'] === 'spell') return;
         this.spell.heard(block, this.state);
         this.armRound();
         this.last.roundFought();
@@ -1070,6 +1072,7 @@ export class AutoCombat implements SessionModule {
       }
       // A fizzle answers a cast too (`TryInvokeSpell`, `Player.cs:6250`): the player's stops holding the fight.
       case 'spell-cast':
+      case 'spell-resisted':
       case 'spell-failed':
         this.spell.heard(block, this.state);
         return;

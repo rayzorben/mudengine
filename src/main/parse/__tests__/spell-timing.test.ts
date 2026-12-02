@@ -386,7 +386,10 @@ describe('a knockdown, through the shipped table and realm', () => {
     const world = WorldGraph.load('resources/world/paradigm.jsonl.gz');
     for (const [onset, release] of [
       ['You are entangled!', 'The effects of entangle wear off!'],
-      ['You are entangled in a net!', 'You work yourself free.']
+      ['You are entangled in a net!', 'You work yourself free.'],
+      // themajorbbs spells it without the apostrophe (OCI captures 2026-11): a second row.
+      ['You are caught in the snakes coils.', 'You break free of the coils!'],
+      ["You are caught in the snake's coils.", 'You break free of the coils!']
     ] as const) {
       const { tracker, feed } = feeder(shippedSpellLore(), world);
       feed('[HP=34]:');

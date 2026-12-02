@@ -3725,16 +3725,23 @@ describe('a floor listing that answers a search', () => {
   it('does not carry into the next room when the refusal is one it cannot read', () => {
     const classifier = new Classifier(NAMES);
     classifier.observeCommand('sea');
-    expect(feed(classifier, 'You may not search while attacking!').type).toBe('unknown');
+    expect(feed(classifier, 'The search is refused in words nobody captured.').type).toBe(
+      'unknown'
+    );
     // A room's name arrives before its `You notice`, which is what makes the
     // room the exact backstop.
     expect(feed(classifier, 'Town Square').type).toBe('room-name');
     expect(feed(classifier, 'You notice padded boots, large sign here.').type).toBe('room-items');
   });
 
-  /* And the two other refusals the server's own source names end it outright. */
-  it('is consumed by a room too dark to search, and by being blind', () => {
-    for (const refusal of ['The room is pitch black', 'You are blind.']) {
+  /* And the three other refusals the server's own source names end it outright. */
+  it('is consumed by a room too dark to search, by being blind, and by a fight', () => {
+    const refusals = [
+      'The room is pitch black',
+      'You are blind.',
+      'You may not search while attacking!'
+    ];
+    for (const refusal of refusals) {
       const classifier = new Classifier(NAMES);
       classifier.observeCommand('search');
       feed(classifier, refusal);

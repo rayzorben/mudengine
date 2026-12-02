@@ -174,6 +174,8 @@ describe('every fact the parser produces reaches something', () => {
       'src/main/automation/LeaderDoors.ts',
       // A player searching here whom the room did not list.
       'src/main/automation/UnlistedSearcher.ts',
+      // A cast, resisted or fizzled, stands the caster up (2026-12-02).
+      'src/main/parse/partyUpkeep.ts',
       // The treasure dig's answer, the pit and the climb out of it.
       'src/main/automation/TreasureDig.ts',
       // A use with none left (the cash run).

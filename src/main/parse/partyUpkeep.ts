@@ -27,6 +27,13 @@ export function keepPartyCurrent(
   return acting.length === 0 ? bars : upFromRest(bars, acting);
 }
 
+/** A cast, landed, resisted or fizzled: each names a caster who is up and acting. */
+const CASTS: ReadonlySet<Block['type']> = new Set([
+  'spell-cast',
+  'spell-resisted',
+  'player-cast-failed'
+]);
+
 /** Who this block showed doing something that stands a player up. */
 function actors(before: CharacterState, after: CharacterState, block: Block): string[] {
   const seen = [
@@ -36,7 +43,7 @@ function actors(before: CharacterState, after: CharacterState, block: Block): st
   const named =
     block.type === 'player-leaves-room'
       ? block.groups['player']
-      : block.type === 'spell-cast'
+      : CASTS.has(block.type)
         ? block.groups['caster']
         : undefined;
   return named === undefined ? seen : [...seen, named];

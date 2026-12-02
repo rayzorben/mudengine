@@ -267,6 +267,9 @@ const ITEM_NAME = "[\\w' .-]";
 /** The five coins as the server spells a count of them, one or many. */
 const COIN_NOUN = 'copper farthings?|silver nobles?|gold crowns?|platinum pieces?|runic coins?';
 
+/** MajorMUD's give names the metal alone (`You gave Yang 45 platinum`); the stock nouns too. */
+const COIN_METAL = `${COIN_NOUN}|copper|silver|gold|platinum|runic`;
+
 /**
  * One part of a quoted price, `2 silver nobles`. Any one or two words: a coin
  * this client cannot name still means the purchase happened, and `spent` makes
@@ -315,6 +318,9 @@ export const RULES: Rule[] = [
   /* ---------------------------------------------------------- session */
   { type: 'prompt-username', pattern: /^Please enter your username or "new":/ },
   { type: 'prompt-password', pattern: /^Please enter your password:/ },
+  // The Major BBS v10's own two (themajorbbs, OCI captures 2026-11), which the login script answers.
+  { type: 'prompt-username', pattern: /^Please enter your User-ID or type "new" to register:/ },
+  { type: 'prompt-password', pattern: /^Enter your password:/ },
   /*
    * The account-creation path asks twice more, and the server echoes `*` for
    * every keystroke at both — captured live on orohost 2026-08-26, after `new`
@@ -342,6 +348,8 @@ export const RULES: Rule[] = [
    * themajorbbs, 2026-11-28, mudcap t=765224: framed `flush`).
    */
   { type: 'output-paused', pattern: /^Hit any key to continue\.\.\.$/ },
+  // The Major BBS's page prompt (themajorbbs, OCI captures 2026-11, 286 lines).
+  { type: 'output-paused', pattern: /^\(N\)onstop, \(Q\)uit, or \(C\)ontinue\?/ },
   { type: 'login-failed', pattern: /^Invalid username\/password!/ },
   {
     type: 'login-welcome',
@@ -801,6 +809,22 @@ export const RULES: Rule[] = [
    */
   { type: 'mob-misses', pattern: /^(?:The )?(?<line>[^"]*?\byou), but the swing glances off!$/ },
   { type: 'mob-misses', pattern: /^The (?<line>[^"]*?\byou[\w' ]{0,32}), but misses!$/ },
+  /*
+   * A monster's spell this character negated (`You negate embalmed horror's
+   * cast of breathes!`, Paradigm, OCI captures 2026-11): its cast missed, as
+   * `… attempts to cast … on you, but you resist!` does. Only a monster casts
+   * here; the line names it before `'s`.
+   */
+  {
+    type: 'mob-misses',
+    pattern: /^You negate (?:the )?(?<line>[a-z][\w' -]*?)'s cast of (?<spell>[\w' -]+)!$/
+  },
+  // A spiked monster's miss on themajorbbs (`The rock lobster lashes at you, barely missing with
+  // its spikes!`, OCI captures 2026-11), a `Messages` row's second line with its own tail.
+  {
+    type: 'mob-misses',
+    pattern: /^The (?<line>[^"]*?\byou), barely missing with (?:its|his|her|their) [\w' -]+!$/
+  },
   {
     type: 'mob-misses',
     pattern: /^The (?<line>[^"]*?\byou), but your armou?r deflects the blow!$/
@@ -860,6 +884,16 @@ export const RULES: Rule[] = [
    * off` is the frame.
    */
   { type: 'user-misses', pattern: /^Your \w+ glances off (?:the )?(?<target>[\w' -]+)!$/ },
+  /*
+   * MajorMUD's own blow turned by the armour, the first-person half of the
+   * `player-misses` rule below (`Your swipe at king crab hits, but glances off
+   * its armour.`, themajorbbs, OCI captures 2026-11): no damage, so a miss.
+   */
+  {
+    type: 'user-misses',
+    pattern:
+      /^Your \w+ at (?<target>[\w' -]+?) hits, but glances off (?:its|his|her|their) armou?r\.$/
+  },
   /*
    * The answer to `look <mob>`, and the only place this server ever says
    * anything about a monster's health.
@@ -1000,6 +1034,20 @@ export const RULES: Rule[] = [
     pattern:
       /^(?<caster>You|[A-Z][\w'-]*) casts? (?<spell>[\w' -]+?) on (?<target>yourself|you|[A-Z][\w'-]*)(?:,? (?<kind>for|healing|regenerating) (?<amount>\d+) (?<effect>healing|damage))?[!.]$/
   },
+  /*
+   * A cast with no target named, by a monster or another player: `The
+   * embalmed horror casts zeal!`, `Brakkle casts mageshield!` (Paradigm), `Yang
+   * casts illuminate!` (themajorbbs), OCI captures 2026-11. The message row
+   * (`%s casts %s!`, row 2) has too little literal text to be fitted, so it
+   * is a frame. Never this character's own (`You cast …`), so no buff of its
+   * own is set by it (`EffectTracker.cast`).
+   */
+  {
+    type: 'spell-cast',
+    // The spell is words alone, never `on`/`upon` a target or a figure: those are the frames above.
+    pattern:
+      /^(?:The )?(?<caster>(?!You\b)[\w'-]+(?: [\w'-]+)*?) casts (?<spell>(?:(?! (?:on|upon|at|for) )[a-z' -])+?)!$/
+  },
   {
     /*
      * The same confirmation with the spell's own flavour after the target,
@@ -1063,6 +1111,23 @@ export const RULES: Rule[] = [
   {
     type: 'spell-cast',
     pattern: /^(?<caster>You) use your knowledge of (?<spell>[\w' -]+?)!$/
+  },
+  /*
+   * A resisted cast, from both sides (themajorbbs, OCI captures 2026-11; and
+   * Paradigm's `on … !`): the caster's own line and the room's.
+   */
+  {
+    type: 'spell-resisted',
+    pattern:
+      /^(?<caster>You) attempt to cast (?<spell>[\w' -]+?) (?:at|on) (?<target>[\w' -]+?), but the spell is resisted[.!]$/
+  },
+  {
+    type: 'spell-resisted',
+    pattern: /^(?<target>[\w' -]+?) resisted (?<caster>[A-Z][\w'-]*)'s (?<spell>[\w' -]+)\.$/
+  },
+  {
+    type: 'player-cast-failed',
+    pattern: /^(?<caster>[A-Z][\w'-]*) attempted to cast (?<spell>[\w' -]+?), but failed\.$/
   },
   {
     /*
@@ -1137,6 +1202,16 @@ export const RULES: Rule[] = [
   {
     type: 'user-takes-damage',
     pattern: /^You take (?<damage>\d+) damage for (?<paidFor>[\w ]+?)!$/
+  },
+  /*
+   * The room's own spell on this character, naming what hurt: `You take 4
+   * damage from the cold!` (row 1069, spell 400) and `You take 12 damage from
+   * the poisonous swamp!` (row 1468, spell 485). Paradigm, OCI captures
+   * 2026-11. No `paidFor`: the room dealt it.
+   */
+  {
+    type: 'user-takes-damage',
+    pattern: /^You take (?<damage>\d+) damage from (?:the )?(?<kind>[\w' -]+?)!$/
   },
   /*
    * `You are shocked for 3 damage!`: a message row's second line, said to the
@@ -1310,6 +1385,34 @@ export const RULES: Rule[] = [
    * SandTiger and clenches his fist!` (captures/054:88, 064:48) are gestures,
    * and read as misses they put `the sky` in the room as a monster.
    */
+  /*
+   * The same swing with the target's own answer after a comma, which the rule
+   * below cannot carry (its target holds no comma): `The embalmed horror swings
+   * at Brakkle, but he dodges out of the way!`, `… with their khopesh sword, but
+   * he dodges!`, `…, but his armour deflects the blow!` and `The bog ray
+   * charges at Bemir, who dodges out of the way!` (Paradigm, OCI captures
+   * 2026-11; 9,800 lines unread). Each tail is a fixed clause, as the
+   * `mob-misses` tails above are, so a death sentence ending `, and dies!`
+   * never reads as a miss.
+   */
+  /*
+   * The same negation as the room sees it, on a party member: `Brakkle negates
+   * embalmed horror's cast of breathes!` (Paradigm, OCI captures 2026-11).
+   * The monster's spell missed the player, so a swing between two others.
+   */
+  {
+    type: 'player-misses',
+    pattern:
+      /^(?<target>[A-Z][\w'-]*) negates (?:the )?(?<line>[a-z][\w' -]*?)'s cast of (?<spell>[\w' -]+)!$/,
+    resolve: 'attacker'
+  },
+  {
+    type: 'player-misses',
+    pattern:
+      /^\s*(?<line>(?!You\b)(?:(?<first>[A-Z][\w'-]*)|[a-z][\w'-]*)(?: [\w'-]+)+?) at (?<target>(?!you\b|[Tt]he )(?:(?! and )[\w' -])+?)(?: with (?:his|her|its|their) (?<weapon>[\w' -]+?))?(?:, but (?:he|she|it|they) dodges?(?: out of the way)?|, but (?:his|her|its|their) armou?r deflects the blow|, who dodges out of the way)!\s*$/,
+    resolve: 'attacker',
+    nameFallback: true
+  },
   {
     type: 'player-misses',
     pattern:
@@ -1366,6 +1469,19 @@ export const RULES: Rule[] = [
   {
     type: 'conversation-yell',
     pattern: /^Someone yells from the (?<direction>[\w ]+) "(?<message>.+)"/
+  },
+  /*
+   * A monster's scripted shout, which names a monster and never a player, so
+   * `mob` and not `player`: nothing files it in the roster or answers it.
+   * `The cultist sneers and shouts, "Your flesh shall feed the Old One!"`,
+   * `The fanatic screams "Death to those who oppose the Blood God!"`, and the
+   * town's `A voice shouts aloud "Read the bulletin in the Adventurer's Guild!"`
+   * (Paradigm and themajorbbs, OCI captures 2026-11).
+   */
+  {
+    type: 'conversation-yell',
+    pattern:
+      /^(?:(?:The|A|An) )?(?<mob>[a-z][\w' -]*?)(?: \w+ and)? (?:shouts|screams|yells|bellows|roars)(?: aloud)?,? "(?<message>.+)"$/
   },
   /*
    * The server tells you when it has stopped listening to chat — unlike the
@@ -1513,6 +1629,60 @@ export const RULES: Rule[] = [
     ),
     outsideDescription: true
   },
+  /*
+   * Another player seen in this room (themajorbbs, Paradigm; OCI captures
+   * 2026-11). A capitalised single name is a player, as the arrival rules
+   * above take it; `You` never is one.
+   */
+  {
+    type: 'player-seen',
+    pattern:
+      /^(?!You )(?<player>[A-Z][\w'-]*) (?<verb>removes|wears|wields|lights (?:his|her|their)) (?<item>[\w' -]+?)[.!]$/
+  },
+  {
+    type: 'player-seen',
+    pattern: new RegExp(
+      `^(?!You )(?<player>[A-Z][\\w'-]*) (?<verb>is looking|runs into the wall|ran into the wall) to the (?<direction>${COMPASS})\\.$`
+    )
+  },
+  {
+    type: 'player-seen',
+    pattern:
+      /^(?!You )(?<player>[A-Z][\w'-]*) (?<verb>looks) (?<target>[A-Z][\w'-]*) up and down\.$/
+  },
+  {
+    type: 'player-seen',
+    pattern: /^(?!You )(?<player>[A-Z][\w'-]*) (?<verb>is searching for exits)\.$/
+  },
+  {
+    type: 'player-seen',
+    pattern:
+      /^You see (?<player>[A-Z][\w'-]*) (?<verb>buy|making a withdrawal|making a deposit)(?: (?<item>[\w' -]+?))?\.$/
+  },
+  /*
+   * And a bash that worked, which `Door.TryBashDoor` prints without `attempt`
+   * (`You see Festus bash the door to the west.`, then `Festus just left to
+   * the west.`; `… bash the door above you.`, Paradigm and themajorbbs, OCI
+   * captures 2026-11): the door is open now, so nothing asks for help.
+   */
+  {
+    type: 'door-swings',
+    pattern:
+      /^You see (?<player>[A-Z][\w'-]*) (?<state>bash) the (?<barrier>door|gate|portcullis|trap door) (?:to the (?<direction>[a-z]+)|(?<direction>above|below) you)\.$/
+  },
+  /*
+   * A monster knocked to the floor by a smash, and getting up again
+   * (themajorbbs, OCI captures 2026-11: `smash coral lobster`, then more
+   * blows, then `falls dead!`). Named only where the room or the realm knows it.
+   */
+  {
+    type: 'mob-floored',
+    pattern: /^(?:The )?(?<line>[a-z][\w' -]*?) is smashed to the floor defenseless!$/
+  },
+  {
+    type: 'mob-floored',
+    pattern: /^Slightly dazed (?:the )?(?<line>[a-z][\w' -]*?) (?<rises>rises) from the floor\.$/
+  },
   {
     type: 'player-looks',
     pattern: /^(?<player>[A-Z][\w'-]*) is looking (?<at>around the room|at you)\.$/
@@ -1561,6 +1731,22 @@ export const RULES: Rule[] = [
     pattern:
       /^(?:(?:A|An|The) )?(?<line>.+?) (?:in(?:to)? the room from|in from) (?:the )?(?<direction>[\w ]+)[.!]$/,
     outsideDescription: true
+  },
+  /*
+   * A monster appearing with no way named, in a sentence no movement row
+   * holds: `A buccaneer walks into the room.`, `A snake slithers into the
+   * area!`, `A huge insectoid creature emerges from the jungle!` (Paradigm and
+   * themajorbbs, OCI captures 2026-11). The article and a lower-case name say
+   * monster, and `named` holds it to one the room or the realm knows, so a
+   * room's prose (`A cold wind blows in from the sea.`) names nobody and
+   * moves on. No direction: the line is printed for a walk-in and a spawn alike.
+   */
+  {
+    type: 'mob-arrives-room',
+    pattern:
+      /^(?:A|An|The) (?<line>[a-z][^.!,]*?) (?:\w+ (?:into|in) the (?:room|area)|(?:emerges|appears|rises|crawls|leaps) (?:from|out of) the [a-z ]+)[.!]$/,
+    outsideDescription: true,
+    named: true
   },
   /*
    * The one death sentence the server composes itself. `Mob.cs:1235` prints
@@ -1892,6 +2078,8 @@ export const RULES: Rule[] = [
     pattern: /^Your current alignment prevents you from entering this exit\./
   },
   { type: 'direction-failed', pattern: /^You may not enter that room while in combat\./ },
+  // The room's own level band, as the exit's above (`d` answered so, themajorbbs, OCI 2026-11).
+  { type: 'direction-failed', pattern: /^You have progressed too far for this room\./ },
   /*
    * The same family and **not** a `direction-failed`: this one refuses whatever
    * was sent — a move, an attack, a look — and names the condition instead of
@@ -1903,6 +2091,18 @@ export const RULES: Rule[] = [
    * Verbatim from the wire, 33,402 times across the recorded sessions.
    */
   { type: 'command-refused', pattern: /^You may not do that while you are mortally wounded!/ },
+  /*
+   * Refusals that name the reason and no command, from the OCI captures
+   * (Paradigm and themajorbbs, 2026-11): a search in a fight (`Player.TrySearch`,
+   * also captures/006, 008), a pick-up over the weight limit, a party command
+   * while leading one, a command while afraid, and a command's own syntax help.
+   * None says a condition began: fear is the spell table's to set.
+   */
+  {
+    type: 'command-refused',
+    pattern:
+      /^(?:You may not search while attacking!|You cannot carry that much!|You must disband your own party first!|You are too afraid!|Syntax: .+)$/
+  },
   { type: 'direction-failed', pattern: /^You are too heavy to move!/ },
   /*
    * `You can't seem to move anywhere!` is stock MajorMUD's answer to a move
@@ -2006,6 +2206,16 @@ export const RULES: Rule[] = [
   {
     type: 'realm-cleanup',
     pattern: /^A new day (?<phase>begins to approach|is fast approaching|is imminent|has come)[.!]$/
+  },
+  /*
+   * The Major BBS's warning of the same nightly cleanup, the middle line of a
+   * notice it wraps (`Sorry to interrupt here, but the server will be shutting`
+   * / `down in 5 minutes for the nightly "auto-cleanup"` / `process. …`;
+   * themajorbbs, OCI captures 2026-11). The line with the figure is the fact.
+   */
+  {
+    type: 'realm-cleanup',
+    pattern: /^(?<phase>down in \d+ minutes?) for the nightly "auto-cleanup"$/
   },
   /*
    * `Your torch has been returned to its proper place` — an item carrying
@@ -2247,6 +2457,43 @@ export const RULES: Rule[] = [
     type: 'user-gives',
     pattern: new RegExp(`^You give (?<count>\\d+) (?<coin>${COIN_NOUN}) to (?<target>.+)$`)
   },
+  /*
+   * MajorMUD's wording of the same hand-over, both halves (themajorbbs, OCI
+   * captures 2026-11): `You just gave silver bracelet to Yang.`, `Rayzor just
+   * gave you silver bracelet.`, and coins with the bare metal and no stop,
+   * `You gave Yang 45 platinum`, `Soul gave you 45 platinum`.
+   */
+  {
+    type: 'user-gives',
+    pattern: new RegExp(
+      `^You just gave (?:(?<count>\\d+) )?(?<item>${ITEM_NAME}+) to (?<target>[^.]+)\\.$`
+    )
+  },
+  {
+    type: 'user-gives',
+    pattern: new RegExp(`^You gave (?<target>\\w+) (?<count>\\d+) (?<coin>${COIN_METAL})$`)
+  },
+  {
+    type: 'user-given',
+    pattern: new RegExp(
+      `^(?<player>\\w+) just gave you (?:(?<count>\\d+) )?(?<item>${ITEM_NAME}+)\\.$`
+    )
+  },
+  {
+    type: 'user-given',
+    pattern: new RegExp(`^(?<player>\\w+) gave you (?<count>\\d+) (?<coin>${COIN_METAL})$`)
+  },
+  /*
+   * A toll taken on a move (`You just paid 5 gold crowns in toll charges.`,
+   * Paradigm and themajorbbs, OCI captures 2026-11): coins out of the purse
+   * with nobody to receive them, so no `target`.
+   */
+  {
+    type: 'user-gives',
+    pattern: new RegExp(
+      `^You just paid (?<count>\\d+) (?<coin>${COIN_NOUN}) in (?<paidFor>toll) charges\\.$`
+    )
+  },
   {
     type: 'user-gives',
     pattern: new RegExp(
@@ -2421,6 +2668,11 @@ export const RULES: Rule[] = [
     // source only (todo 43); take it on orohost before trusting the frame.
     type: 'item-not-equipped',
     pattern: /^You do not have (?<item>.+) equipped\.$/
+  },
+  // MajorMUD's two (themajorbbs, OCI captures 2026-11): `remove` and `use` of an item not readied.
+  {
+    type: 'item-not-equipped',
+    pattern: /^(?:You are not wearing (?<item>.+)\.|You must have that item readied to use it!)$/
   },
 
   /* ------------------------------------------------------------- room */
@@ -2756,7 +3008,8 @@ export const BATCH_RULES: BatchRule[] = [
     header: /^You notice /,
     shape: 'object',
     wraps: 'record',
-    maxLines: 6,
+    // Measured: Paradigm's piles run to 32 lines (OCI captures 2026-11, 290k records); at 6 they were dropped.
+    maxLines: 36,
     qualifiers: [/^You notice (?<items>.+?) here\.$/]
   },
   {
@@ -2787,7 +3040,8 @@ export const BATCH_RULES: BatchRule[] = [
     header: /^Also here: /,
     shape: 'object',
     wraps: 'record',
-    maxLines: 6,
+    // Measured: 7 lines at most (themajorbbs's temple, OCI captures 2026-11, 236k records).
+    maxLines: 10,
     qualifiers: [/^Also here: (?<who>.+?)\.$/]
   },
   {
