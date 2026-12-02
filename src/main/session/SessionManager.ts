@@ -198,6 +198,7 @@ import { NO_HUNT_RATER, type HuntRater } from './huntRater';
 import type { SessionSink } from './SessionSink';
 import { ResetWatch } from './ResetWatch';
 import { hintStep } from './stepHint';
+import { askLanding } from './landingAsk';
 
 /**
  * Silence after which a partial line is released as one.
@@ -2650,12 +2651,11 @@ export class SessionManager {
     this.travel.settleEscape(block, roomBefore);
     this.fleeGoto.settle(block, this.answering);
     const changed = fed.line || fed.batch;
-    // The tracker records that a stat sheet would settle a buff ending; the
-    // routine is what asks for one. Facts fan out, actions funnel in.
+    // The tracker records that a stat sheet would settle a buff ending; the routine asks for one.
     if (this.tracker.takeSheetRequest()) this.routines.askSheet();
     // Likewise a prompt that stopped fitting what `pro` said the line was.
     if (this.tracker.takeStatlineRequest()) this.routines.askProfile();
-    if (this.tracker.landedUnseen) this.walker.askLanding(); // A portal that printed no room.
+    askLanding(this.tracker, this.queue); // A portal that printed no room, whoever sent it.
     /*
      * A pack listing is the fact a requested deposit is waiting on: it is what
      * restates the purse, and the figure the deposit names is composed from it

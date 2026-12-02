@@ -92,6 +92,7 @@ const CEILINGS: Readonly<Record<string, number>> = {
   // Lowered by the Hunting card's old answer, gone with its channel as the planner's card came (2026-11-28).
   // Lowered by the hunt's comment, condensed as the simulator's rating came to the session (2026-11-28).
   // Lowered by the gear locks' release, out to `afterDeath.ts` as the death pile came (2026-12-01).
+  // Held by the sheet request's comment, condensed as the landing's ask came (2026-12-01).
   'src/main/session/SessionManager.ts': 3135,
   // Lowered by `mobRow`, read by nothing but a test, gone as `itemsOfKind` came (todo 11).
   // Lowered by the lever cell's reader, out with the row lists' (`roomColumns.ts`, todo 25).
@@ -145,7 +146,8 @@ const CEILINGS: Readonly<Record<string, number>> = {
   // Lowered by the fight hold's skeleton comment, condensed as the session's
   // combat switch came (todo 20261102-1830-01).
   // Lowered by the landing's one `rm`, out whole (`walk/Landings.ts`, todo 20261103-0045-01).
-  'src/main/automation/Walker.ts': 1864,
+  // Lowered by the landing's ask and the nudge's key, out to `session/landingAsk.ts` (2026-12-01).
+  'src/main/automation/Walker.ts': 1847,
   // Lowered by the live sheet beside Pick Locks and Use Meditate (todo 50).
   // Lowered by `sameJson`, read from `@shared/values` with the error helper (todo 143).
   // Lowered by the thresholds' comment, condensed as Reset to Sane Defaults came (2026-11-28).

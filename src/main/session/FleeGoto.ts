@@ -34,7 +34,7 @@ import {
 import { BREAK } from '../../shared/commands';
 import type { AutomationConfig } from '../../shared/config';
 import type { NoticeSink } from '../../shared/decisionSettings';
-import { townTeleportOf } from '../../shared/sysGo';
+import { sysGoWayOf, townTeleportOf } from '../../shared/sysGo';
 import { landed } from '../../shared/walk';
 import { panicCall } from './panicCall';
 
@@ -57,7 +57,10 @@ const KEPT: ReadonlySet<BlockType> = new Set(['command-no-effect', 'sys-refused'
 
 /** What the teleport reads, and the escape it leaves the character through. */
 export interface FleeGotoParts {
-  readonly tracker: Pick<CharacterTracker, 'current' | 'pendingMoves'>;
+  readonly tracker: Pick<
+    CharacterTracker,
+    'current' | 'pendingMoves' | 'hintTeleport' | 'noteFumbled'
+  >;
   readonly queue: Pick<CommandQueue, 'enqueue'>;
   readonly travel: Pick<
     Travel,
@@ -241,6 +244,16 @@ export class FleeGoto implements SessionModule {
         stillWanted
       });
     }
+    /*
+     * Stock MajorMUD answers a town teleport with its echo and a bare prompt
+     * and prints no room. Told where it lands, as a walk's portal step tells
+     * it (`hintStep`), the tracker reads that prompt as the landing and the
+     * room is asked for at once (`askLanding`). Unhinted, yang stood in the
+     * Halls of the Dead for 15 seconds with the client attacking and looking
+     * for a room to rest in from Rhudaur Town Centre (OCI, 2026-12-02).
+     */
+    const town = sysGoWayOf(this.session.family(), command);
+    if (town !== null) this.tracker.hintTeleport(command, town.map, town.room);
     this.queue.enqueue({
       command,
       priority: 'emergency',
@@ -286,6 +299,8 @@ export class FleeGoto implements SessionModule {
       return;
     }
     waiting.echo.heard(block, answering);
+    // Refused, no room is coming: the landing the tracker was promised (`send`) is taken back.
+    if (REFUSALS.has(block.type) && waiting.echo.answers) this.tracker.noteFumbled(waiting.command);
     /*
      * Stock MajorMUD refuses a teleport while the character's attack is on,
      * and a step into the next room does not end the attack. Unread, yang

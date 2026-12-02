@@ -55,7 +55,8 @@
  */
 import type { WalkHold, WalkKind, WalkerProgress, WalkStatus } from '../../shared/walk';
 import type { MobWaited } from '../../shared/mobRules';
-import { obstacleWords, paceOf, pathOf, portalLeftUnseen, wayAhead } from '../../shared/walk';
+import { NUDGE_KEY, obstacleWords, paceOf } from '../../shared/walk';
+import { pathOf, portalLeftUnseen, wayAhead } from '../../shared/walk';
 import type { UnfinishedRoute } from '../../shared/walk';
 import type { HandAnswer } from '../../shared/barrierHands';
 import {
@@ -92,15 +93,6 @@ import { OffRounds } from './walk/OffRounds';
 import { walkTimes, type WalkTimesRead } from './walk/WalkTimes';
 import { FoughtPath } from './walk/FoughtPath';
 import { walkStarted } from './walk/startWords';
-
-/**
- * The nudge's coalesce key — by intent, so a walk cannot queue two of them.
- *
- * Never by command text: the nudge *is* an empty command, and the queue's own
- * rule is that text-matching de-duplication is what made `megamind-client`
- * exempt every direction from its damper.
- */
-const NUDGE_KEY = 'walk:nudge';
 
 export class Walker implements SessionModule {
   private route: Route | null = null;
@@ -923,15 +915,6 @@ export class Walker implements SessionModule {
       default:
         return;
     }
-  }
-
-  /** A portal step landed with no room printed (`CharacterTracker.landedUnseen`): ask for it now. */
-  askLanding(): void {
-    const step = this.route?.steps[this.index];
-    if (this.status !== 'walking' || !this.stepSent || step === undefined) return;
-    // From a room left unseen the reprint names nothing and would spend the promise (808).
-    if (!portalLeftUnseen(step, this.events.stateNow?.()))
-      this.reprint(t('automation.walk.reasonLanded', { command: step.command }), 'walk-nudge');
   }
 
   /** `Holds.answerFight`, keeping the rooms of a leg it stopped for the map (`FoughtPath`). */
@@ -1780,8 +1763,8 @@ export class Walker implements SessionModule {
    * `festus.mudcap.jsonl` t=4862445). `CharacterTracker.observeReread` files
    * the Enter so its block **takes no move**, and a queued nudge is cancelled
    * when the step confirms. Behind a portal too, save from a room left unseen
-   * (808). The room of a portal that landed unseen is asked for at once
-   * (`askLanding`).
+   * (808). The room of a portal that landed unseen is asked for at once, on
+   * this key (`session/landingAsk.ts`).
    */
   private nudge(command: string): void {
     this.reprint(t('automation.walk.reasonNudge', { command }), 'walk-nudge');

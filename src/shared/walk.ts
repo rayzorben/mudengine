@@ -524,9 +524,24 @@ export function portalLeftUnseen(
   step: Pick<RouteStep, 'direction'> | undefined,
   state: Pick<CharacterState, 'room' | 'afflictions'> | undefined
 ): boolean {
-  if (step?.direction !== 'portal' || state === undefined) return false;
+  return step?.direction === 'portal' && state !== undefined && seesNoRoom(state);
+}
+
+/** Whether a reprint here would name no room: a blinding room, or a blind character. */
+export function seesNoRoom(state: Pick<CharacterState, 'room' | 'afflictions'>): boolean {
   return isBlinding(state.room.light) || state.afflictions.blind === 'yes';
 }
+
+/**
+ * The coalesce key of each bare Enter that asks for the room a step is waiting
+ * on: the walk's nudge and the ask for a portal's unprinted landing
+ * (`session/landingAsk.ts`). By intent, so two are never queued together.
+ *
+ * Never by command text: the nudge *is* an empty command, and the queue's own
+ * rule is that text-matching de-duplication is what made `megamind-client`
+ * exempt every direction from its damper.
+ */
+export const NUDGE_KEY = 'walk:nudge';
 
 /**
  * Whether the realm named any number for a barrier's pick or bash. See

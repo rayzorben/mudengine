@@ -61,7 +61,12 @@ function settings(
 }
 
 function rig(config: AutomationConfig = settings()) {
-  const tracker = { current: fighting(15), pendingMoves: 0 };
+  const tracker = {
+    current: fighting(15),
+    pendingMoves: 0,
+    hintTeleport: vi.fn(),
+    noteFumbled: vi.fn()
+  };
   /** The teleport and the panic call; the `break` ahead of a teleport is in `order` only. */
   const sent: Intent[] = [];
   /** Every command in the order proposed, `break` included. */
@@ -596,6 +601,57 @@ describe('FleeGoto', () => {
     realm.family = 'majormud';
     flee.consider(tracker.current);
     expect(order).toEqual([BREAK, 'sys go 1 297']);
+    // Not one of the family's towns: the tracker is promised no landing.
+    expect(tracker.hintTeleport).not.toHaveBeenCalled();
+  });
+
+  /*
+   * Stock MajorMUD prints no room for `sys go sil`, only its echo and a bare
+   * prompt (`2026-12-02_03-38-11_yang.mudcap.jsonl` t=2589179 to t=2589358),
+   * so the tracker is told where the town is before the command goes.
+   */
+  it('tells the tracker where a town teleport lands, stated or the client’s pick', () => {
+    const picked = rig(settings({ command: '' }));
+    picked.realm.family = 'majormud';
+    picked.flee.consider(picked.tracker.current);
+    expect(picked.tracker.hintTeleport).toHaveBeenCalledWith('sys go sil', 1, 2189);
+
+    const stated = rig(settings({ command: 'sys go khaz' }));
+    stated.realm.family = 'majormud';
+    stated.flee.consider(stated.tracker.current);
+    expect(stated.tracker.hintTeleport).toHaveBeenCalledWith('sys go khaz', 6, 1249);
+  });
+
+  it('takes the promised landing back when the realm refuses the teleport', () => {
+    const { flee, tracker, leave, answer, realm } = rig(settings({ command: '' }));
+    realm.family = 'majormud';
+    flee.consider(tracker.current);
+    leave();
+    // Another command's refusal is not this teleport's, and takes nothing back.
+    answer('command-no-effect', 'Your command had no effect.', tracker.current.room, 'kic monk');
+    expect(tracker.noteFumbled).not.toHaveBeenCalled();
+    answer('command-no-effect', 'Your command had no effect.', tracker.current.room, 'sys go sil');
+    expect(tracker.noteFumbled).toHaveBeenCalledWith('sys go sil');
+  });
+
+  it('takes the landing back and promises it again when it is sent again behind break', () => {
+    const { flee, tracker, order, leave, answer, harm, realm } = rig(settings({ command: '' }));
+    realm.family = 'majormud';
+    // A room that hurts, with no fight the client has seen: no `break` goes ahead.
+    tracker.current = { ...fighting(15), inCombat: false, combat: EMPTY_CHARACTER.combat };
+    harm.spell = 'acid rain';
+    flee.consider(tracker.current);
+    expect(order).toEqual(['sys go sil']);
+    leave();
+    const refusal = 'You may not be in autocombat when you do that.';
+    answer('autocombat-refused', refusal, tracker.current.room, 'sys go sil');
+    expect(order).toEqual(['sys go sil', BREAK, 'sys go sil']);
+    expect(tracker.noteFumbled).toHaveBeenCalledWith('sys go sil');
+    expect(tracker.hintTeleport).toHaveBeenCalledTimes(2);
+    // Taken back before it is promised again, or the second promise is the one taken.
+    expect(tracker.noteFumbled.mock.invocationCallOrder[0]).toBeLessThan(
+      tracker.hintTeleport.mock.invocationCallOrder[1]!
+    );
   });
 
   it('still says no command is stated on a family with no town teleport', () => {

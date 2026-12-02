@@ -1,0 +1,63 @@
+import { describe, expect, it, vi } from 'vitest';
+
+import type { Intent } from '../../automation/CommandQueue';
+import { askLanding } from '../landingAsk';
+import { EMPTY_CHARACTER, type CharacterState } from '../../../shared/character';
+import { REREAD_ROOM } from '../../../shared/commands';
+import { NUDGE_KEY } from '../../../shared/walk';
+
+/*
+ * MajorMUD's `sys go` answers with its echo and a bare prompt, and only an
+ * Enter prints the room (OmniverseBBS). Nothing here is a walk: on 2026-12-02
+ * the walk's `sys go rhud` went out as a fight stopped the walk, and the
+ * low-health `sys go sil` is never a walk's, and neither room was asked for
+ * (`2026-12-02_03-38-11_yang.mudcap.jsonl` t=2428664 and t=2589179).
+ */
+function rig(landedUnseen: boolean, current: CharacterState = EMPTY_CHARACTER) {
+  const sent: Intent[] = [];
+  const queue = { enqueue: vi.fn((intent: Intent) => sent.push(intent) > 0) };
+  return { tracker: { landedUnseen, current }, queue, sent };
+}
+
+describe('askLanding', () => {
+  it('sends one bare Enter for a portal that landed with no room printed', () => {
+    const { tracker, queue, sent } = rig(true);
+    askLanding(tracker, queue);
+    expect(sent).toHaveLength(1);
+    // On the nudge's key, so the walk's own nudge and this are never queued together.
+    expect(sent[0]).toMatchObject({
+      command: REREAD_ROOM,
+      priority: 'probe',
+      coalesceKey: NUDGE_KEY,
+      decision: 'walk-nudge'
+    });
+  });
+
+  it('sends nothing while no portal has landed unseen', () => {
+    const { tracker, queue, sent } = rig(false);
+    askLanding(tracker, queue);
+    expect(sent).toEqual([]);
+  });
+
+  // A dark reprint names nothing and would be taken as the landing (todo 808).
+  it('sends nothing from a pitch-black room, or for a blind character', () => {
+    const dark = rig(true, {
+      ...EMPTY_CHARACTER,
+      room: { ...EMPTY_CHARACTER.room, light: 'pitch black' }
+    });
+    askLanding(dark.tracker, dark.queue);
+    expect(dark.sent).toEqual([]);
+
+    const blind = rig(true, {
+      ...EMPTY_CHARACTER,
+      afflictions: { ...EMPTY_CHARACTER.afflictions, blind: 'yes' }
+    });
+    askLanding(blind.tracker, blind.queue);
+    expect(blind.sent).toEqual([]);
+
+    // Positive control: the same character in a room it can see.
+    const lit = rig(true);
+    askLanding(lit.tracker, lit.queue);
+    expect(lit.sent).toHaveLength(1);
+  });
+});

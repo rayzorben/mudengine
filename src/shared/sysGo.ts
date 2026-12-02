@@ -43,3 +43,10 @@ export function townTeleportOf(family: RealmFamily | null): string | null {
 export function sysGoWaysOf(family: RealmFamily | null, on: boolean): readonly SysGoWay[] {
   return on && family !== null ? SYS_GO_WAYS[family] : [];
 }
+
+/** The town `command` puts a player in on this realm, or null where it is none of the family's ways. */
+export function sysGoWayOf(family: RealmFamily | null, command: string): SysGoWay | null {
+  if (family === null) return null;
+  const typed = command.trim().toLowerCase();
+  return SYS_GO_WAYS[family].find((way) => way.command === typed) ?? null;
+}

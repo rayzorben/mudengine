@@ -11410,6 +11410,27 @@ describe('a scripted teleport the walker hinted', () => {
     expect(tracker.landedUnseen).toBe(false);
   });
 
+  /*
+   * The teleport out at low health goes behind `break`, hinted before either
+   * is sent (`FleeGoto.send`). Yang's wire, OmniverseBBS:
+   * `2026-12-02_03-38-11_yang.mudcap.jsonl` t=2589021 to t=2589358.
+   */
+  it('reads a hinted portal sent behind break as landed unseen on its bare prompt', () => {
+    const { tracker, feed, send } = session();
+    tracker.hintTeleport('sys go far', 2, 1);
+    send('break');
+    feed(['break', '*Combat Off*', '[HP=76/KAI=0]:']);
+    expect(tracker.landedUnseen).toBe(false);
+    send('sys go far');
+    feed(['[HP=76/KAI=0]:sys go far', '[HP=76/KAI=0]:']);
+    expect(tracker.landedUnseen).toBe(true);
+    tracker.observeReread();
+    feed(['', 'Far Cavern', 'Obvious exits: west', '[HP=76/KAI=0]:']);
+    expect(tracker.current.room.number).toBe(1);
+    expect(tracker.current.room.resolvedBy).toBe('coordinates');
+    expect(tracker.pendingMoves).toBe(0);
+  });
+
   it('resolves a dark arrival the same way, when the realm agrees it is dark', () => {
     const { tracker, feed, send } = session();
     tracker.hintTeleport('jump pit', 2, 2);
