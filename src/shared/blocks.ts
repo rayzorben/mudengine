@@ -957,6 +957,15 @@ export type BlockType =
    */
   | 'mob-floored'
   /**
+   * A monster's scripted words in quotes: `The cultist sneers and shouts,
+   * "Your flesh shall feed the Old One!"`, `A voice shouts aloud "Read the
+   * bulletin in the Adventurer's Guild!"`. `mob` names the speaker as the
+   * line does, which need not be a monster in the room (the cultist's line is
+   * the dark adherent's death spell). Nobody said it on a channel, so it is
+   * not talk. Paradigm and themajorbbs, OCI captures 2026-11.
+   */
+  | 'mob-shouts'
+  /**
    * Another player seen doing something in this room: changing kit (`Yang
    * removes brass lamp!`, `Brakkle wields cosmic staff!`), looking a way or at
    * someone (`Bemir is looking to the north.`, `Yang looks Rayzor up and
@@ -1251,6 +1260,7 @@ const DOMAIN_OF: Record<BlockType, BlockDomain> = {
   'room-unseen': 'room',
   'player-looks': 'presence',
   'mob-floored': 'combat',
+  'mob-shouts': 'room',
   'player-seen': 'presence',
   'player-searches': 'presence',
   'player-found-hiding': 'presence',

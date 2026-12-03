@@ -220,6 +220,9 @@ describe('every fact the parser produces reaches something', () => {
      * nothing addressable to record.
      */
     'conversation-yell': 'names a direction rather than a player, so nothing can answer it',
+    // A monster's scripted words, typed so the Talk card does not take them
+    // for a yell. The kill or the arrival has its own sentence (2026-12-03).
+    'mob-shouts': "a monster's scripted words; the kill or arrival has its own sentence",
     // A page is the BBS's, between accounts: the Talk card takes it by domain,
     // and no remote or character in the game can answer one (2026-10-30).
     'conversation-page': "the BBS's, between accounts; nothing in the game answers it",

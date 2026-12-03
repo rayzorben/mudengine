@@ -11,7 +11,7 @@ import { CharacterTracker } from '../CharacterTracker';
 import { actsOf, applyAct, readLine } from '../lineActs';
 import { WorldGraph } from '../../world/WorldGraph';
 import { loadShippedSentences } from '../../world/ShippedSentences';
-import type { Block } from '../../../shared/blocks';
+import { domainOf, type Block } from '../../../shared/blocks';
 
 const sentences = loadShippedSentences(path.resolve('resources/world'));
 const worlds = {
@@ -263,11 +263,14 @@ describe('the BBS around the game', () => {
     expect(read('down in 5 minutes for the nightly "auto-cleanup"').type).toBe('realm-cleanup');
   });
 
-  it('reads a monster’s shout as talk naming a monster, never a player', () => {
+  it('reads a monster’s shout as the monster’s, outside every talk channel', () => {
     const { read } = session('paradigm');
     const block = read('The cultist sneers and shouts, "Your flesh shall feed the Old One!"');
-    expect(block.type).toBe('conversation-yell');
+    expect(block.type).toBe('mob-shouts');
+    expect(domainOf(block.type)).toBe('room');
     expect(block.groups).toMatchObject({ mob: 'cultist' });
     expect(block.groups['player']).toBeUndefined();
+    // The control: a player's yell is still talk.
+    expect(domainOf(read('Soul yells "hi"').type)).toBe('conversation');
   });
 });

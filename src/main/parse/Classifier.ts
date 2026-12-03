@@ -271,6 +271,17 @@ const TALK_RULES = RULES.filter(
 /** Everything else, in the table's order. */
 const GAME_RULES = RULES.filter((rule) => !TALK_RULES.includes(rule));
 
+/**
+ * Whether a line of this type is somebody's quoted words, a player's or a
+ * monster's: left uncoined (`coinText`) and never part of a listing
+ * (`feedBatch`). A monster's shout is spoken and is on no channel.
+ */
+function spokenAloud(type: BlockType): boolean {
+  return domainOf(type) === 'conversation' || type === 'mob-shouts';
+}
+/** The talk rules and the monster's shout. */
+const SPOKEN_RULES = RULES.filter((rule) => TALK_RULES.includes(rule) || spokenAloud(rule.type));
+
 export class Classifier {
   private batch: {
     rule: BatchRule;
@@ -452,7 +463,7 @@ export class Classifier {
    */
   private coinText(plain: string): string {
     const coined = this.coins?.().toStock(plain) ?? plain;
-    if (coined === plain || TALK_RULES.some((rule) => rule.pattern.test(plain))) return plain;
+    if (coined === plain || SPOKEN_RULES.some((rule) => rule.pattern.test(plain))) return plain;
     return coined;
   }
 
@@ -1285,7 +1296,8 @@ export class Classifier {
   private feedBatch(line: StreamLine, text: string, type: BlockType): BatchBlock | undefined {
     // Talk that arrives inside a listing is not part of it: a gossip between
     // two `who` rows would be folded onto the row above, or end a record.
-    if (domainOf(type) === 'conversation') return undefined;
+    // A monster's shout is volunteered the same way, between any two rows.
+    if (spokenAloud(type)) return undefined;
     // A record ends at another listing's header, which opens as it would have:
     // a look's description cut short leaves `He is equipped with:` its kit.
     const open = this.batch?.rule;

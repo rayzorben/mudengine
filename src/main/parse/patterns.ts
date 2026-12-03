@@ -1471,15 +1471,17 @@ export const RULES: Rule[] = [
     pattern: /^Someone yells from the (?<direction>[\w ]+) "(?<message>.+)"/
   },
   /*
-   * A monster's scripted shout, which names a monster and never a player, so
-   * `mob` and not `player`: nothing files it in the roster or answers it.
-   * `The cultist sneers and shouts, "Your flesh shall feed the Old One!"`,
-   * `The fanatic screams "Death to those who oppose the Blood God!"`, and the
-   * town's `A voice shouts aloud "Read the bulletin in the Adventurer's Guild!"`
-   * (Paradigm and themajorbbs, OCI captures 2026-11).
+   * A monster's scripted shout: `The cultist sneers and shouts, "Your flesh
+   * shall feed the Old One!"` (the dark adherent's death spell, printed after
+   * each kill), `The fanatic screams "Death to those who oppose the Blood
+   * God!"`, and the town's `A voice shouts aloud "Read the bulletin in the
+   * Adventurer's Guild!"` (Paradigm and themajorbbs, OCI captures 2026-11).
+   * Nobody said it on a channel, so it is `mob-shouts` and no talk rule: as
+   * `conversation-yell` the Talk card drew every dark adherent's death as
+   * this character yelling (2026-12-03, 2,870 lines in Festus's logs).
    */
   {
-    type: 'conversation-yell',
+    type: 'mob-shouts',
     pattern:
       /^(?:(?:The|A|An) )?(?<mob>[a-z][\w' -]*?)(?: \w+ and)? (?:shouts|screams|yells|bellows|roars)(?: aloud)?,? "(?<message>.+)"$/
   },

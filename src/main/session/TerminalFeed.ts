@@ -137,6 +137,7 @@ export const VOLUNTEERED: ReadonlySet<BlockType> = new Set<BlockType>([
   'conversation-directed',
   'conversation-yell',
   'conversation-local',
+  'mob-shouts',
   'heard-movement',
   'player-disconnects',
   'party-invited',
