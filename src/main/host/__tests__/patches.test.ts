@@ -115,6 +115,34 @@ describe('a character push sent as what changed', () => {
     expect(next.set).toEqual({ buffs: ['cure', 'light'] });
   });
 
+  /*
+   * The commands sent are kept newest first, 60 to a character: 6 KB of an
+   * automation patch on every command (2026-12-03, a tab on the hosted client).
+   */
+  it('sends a list kept newest first as its new head', () => {
+    const patcher = new PushPatcher();
+    const automation = (payload: Record<string, unknown>): RpcPush => ({
+      k: 'push',
+      c: Push.automation,
+      p: { session: 'festus', payload }
+    });
+    const sent = Array.from({ length: 60 }, (_, at) => ({ at: 60 - at, command: `a rat ${at}` }));
+    patcher.patch(automation({ sent, firings: ['bless'] }));
+    const next = [{ at: 61, command: 'n' }, ...sent.slice(0, -1)];
+    const body = patcher.patch(automation({ sent: next, firings: ['bless', 'bless'] }));
+    expect(onTheWire(body).deep).toEqual({
+      sent: { k: 'head', head: [{ at: 61, command: 'n' }], keep: 59 },
+      firings: { k: 'tail', skip: 0, keep: 1, tail: ['bless'] }
+    });
+    expect(body.k === 'patch' ? body.body.length : Infinity).toBeLessThan(200);
+    // A list that is neither goes whole.
+    const other = onTheWire(
+      patcher.patch(automation({ sent: [{ at: 99 }], firings: ['bless', 'bless'] }))
+    );
+    expect(other.set).toEqual({ sent: [{ at: 99 }] });
+    expect(other.deep).toEqual({});
+  });
+
   /* Todo 836's repeat test, made by the patch since 2026-11-04. */
   it('says a push that changes nothing the tab holds is the same, and still sends a first one', () => {
     const patcher = new PushPatcher();

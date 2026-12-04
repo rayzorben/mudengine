@@ -7,8 +7,9 @@
  * clear (text over the erased prompt row) takes both off. The gear takes the
  * rightmost two cells, the time sits left of it, and text reaching either
  * hides it; one blank cell sits between the time and the gear. Nothing is
- * registered for an undecided row while the times are off: a marker costs xterm a listener per trimmed line and a decoration a
- * visit per frame. `mudengine-session` › *A status line's time rides in the painted text*.
+ * registered for an undecided row while the times are off (a marker costs
+ * xterm a listener per trimmed line), and a row is drawn only while it shows
+ * (`consoleShown`). `mudengine-session` › `parts/terminal.md`.
  */
 import type { IDecoration, IMarker, Terminal } from '@xterm/xterm';
 
@@ -16,6 +17,7 @@ import { STAMP_OSC, stampAt } from '@shared/stamps';
 import { GLYPH_CELLS } from '@shared/template';
 import { clockOf } from '@shared/values';
 import { gearOn, type GearDress } from './consoleGear';
+import { shownRows } from './consoleShown';
 
 /** Cells the time takes, `HH:MM:SS`, and the blank one kept on each side of it. */
 const STAMP_CELLS = 8;
@@ -32,8 +34,10 @@ export function timeInset(hasGear: boolean): number {
 
 interface Row {
   marker: IMarker;
-  time: IDecoration | null;
-  gear: IDecoration | null;
+  /** The row carries a gear, which stays when the times go. */
+  decided: boolean;
+  /** Takes the row's time off. */
+  untime(): void;
 }
 
 export interface ConsoleStamps {
@@ -46,15 +50,16 @@ export function drawStamps(term: Terminal, gear: GearDress): ConsoleStamps {
   let shown = false;
   let last: Row | null = null;
   const rows = new Set<Row>();
+  const showing = shownRows(term);
 
   const drop = (row: Row): void => {
     rows.delete(row);
     if (last === row) last = null;
   };
 
-  const timeOn = (row: Row, at: number, inset: number): IDecoration | null => {
+  const timeOn = (marker: IMarker, at: number, inset: number): IDecoration | null => {
     const time = term.registerDecoration({
-      marker: row.marker,
+      marker,
       anchor: 'right',
       x: inset,
       width: STAMP_CELLS
@@ -62,7 +67,7 @@ export function drawStamps(term: Terminal, gear: GearDress): ConsoleStamps {
     time?.onRender((element) => {
       element.classList.add('terminal-stamp');
       element.textContent = clockOf(at);
-      const text = term.buffer.active.getLine(row.marker.line)?.translateToString(true) ?? '';
+      const text = term.buffer.active.getLine(marker.line)?.translateToString(true) ?? '';
       element.toggleAttribute(
         'data-covered',
         text.length > term.cols - inset - STAMP_CELLS - STAMP_GAP
@@ -82,12 +87,25 @@ export function drawStamps(term: Terminal, gear: GearDress): ConsoleStamps {
     if (onRow) last?.marker.dispose();
     if (stamp === 'clear') return true;
     const marker = term.registerMarker(0);
-    const row: Row = { marker, time: null, gear: null };
+    const { at, decision } = stamp;
+    // The times as they stood when the row was parsed: turning them on draws none on an older row.
+    let timed = shown;
+    const drawn = showing.add(marker, () => {
+      const cog = decision === null ? null : gearOn(term, marker, decision, gear);
+      const time = timed ? timeOn(marker, at, timeInset(cog !== null)) : null;
+      return [cog, time].filter((each) => each !== null);
+    });
+    const row: Row = {
+      marker,
+      decided: decision !== null,
+      untime() {
+        timed = false;
+        drawn.redraw();
+      }
+    };
     rows.add(row);
     last = row;
     marker.onDispose(() => drop(row));
-    if (stamp.decision !== null) row.gear = gearOn(term, marker, stamp.decision, gear);
-    if (shown) row.time = timeOn(row, stamp.at, timeInset(row.gear !== null));
     return true;
   });
 
@@ -96,9 +114,8 @@ export function drawStamps(term: Terminal, gear: GearDress): ConsoleStamps {
       shown = on;
       if (on) return;
       for (const row of [...rows]) {
-        row.time?.dispose();
-        row.time = null;
-        if (row.gear === null) row.marker.dispose();
+        if (row.decided) row.untime();
+        else row.marker.dispose();
       }
     }
   };

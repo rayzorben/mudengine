@@ -4,7 +4,8 @@
  * marker as it is parsed, and the line's mark, from its chunk, a page or a
  * later push, is drawn on it and drawn again when it changes (todo 143). The
  * glyph goes after the line's text and the buttons after the glyph, so the
- * console keeps the server's cells on every path. A row leaves the map when
+ * console keeps the server's cells on every path. A mark is drawn only while
+ * its row shows (`consoleShown`). A row leaves the map when
  * xterm disposes its marker as the line scrolls out. `mudengine-session` ›
  * *A marked line's id rides in the painted text*.
  */
@@ -23,6 +24,7 @@ import type {
   TerminalMark
 } from '@shared/types';
 import type { RoomReference } from '@shared/world';
+import { shownRows } from './consoleShown';
 
 /**
  * What a button beside a line can do: type, or ask main to act. Two callbacks,
@@ -65,12 +67,14 @@ export interface ConsoleMarks {
 
 interface Row {
   marker: IMarker;
-  drawn: IDecoration[];
+  /** Marks the row anew: drawn now if the row shows, else when it next does (`consoleShown`). */
+  remark(mark: TerminalMark | null): void;
   room: RoomReference | null;
 }
 
 export function drawMarks(term: Terminal, dress: MarkDress): ConsoleMarks {
   const rows = new Map<LineId, Row>();
+  const showing = shownRows(term);
   /** The last push for each line, oldest first, bounded by the lines the console holds. */
   const pushed = new Map<LineId, TerminalMark | null>();
 
@@ -80,7 +84,18 @@ export function drawMarks(term: Terminal, dress: MarkDress): ConsoleMarks {
     // The same line written again (a refill) is a new row; the old one is gone with the reset.
     rows.get(id)?.marker.dispose();
     const marker = term.registerMarker(0);
-    const row: Row = { marker, drawn: [], room: null };
+    let mark: TerminalMark | null = null;
+    const shown = showing.add(marker, () =>
+      mark === null ? [] : decorate(term, marker, mark, dress)
+    );
+    const row: Row = {
+      marker,
+      room: null,
+      remark(next) {
+        mark = next;
+        shown.redraw();
+      }
+    };
     rows.set(id, row);
     marker.onDispose(() => {
       if (rows.get(id) === row) rows.delete(id);
@@ -93,8 +108,7 @@ export function drawMarks(term: Terminal, dress: MarkDress): ConsoleMarks {
       const row = rows.get(id);
       // A line this console no longer holds, or never wrote.
       if (row === undefined || row.marker.isDisposed) continue;
-      for (const decoration of row.drawn) decoration.dispose();
-      row.drawn = mark === null ? [] : decorate(term, row.marker, mark, dress);
+      row.remark(mark);
       row.room = mark?.room ?? null;
     }
   };

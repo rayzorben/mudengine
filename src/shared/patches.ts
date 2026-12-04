@@ -27,6 +27,14 @@ function patched(before: unknown, patch: RpcFieldPatch, field: string): unknown 
       }
       return [...before.slice(patch.skip, patch.skip + patch.keep), ...patch.tail];
     }
+    case 'head': {
+      if (!Array.isArray(before) || before.length < patch.keep) {
+        throw new Error(
+          `A patch keeps the first ${patch.keep} items of ${field}, which holds no such list.`
+        );
+      }
+      return [...patch.head, ...before.slice(0, patch.keep)];
+    }
     case 'fields': {
       if (!isRecord(before)) {
         throw new Error(`A patch changes members of ${field}, which holds no record.`);

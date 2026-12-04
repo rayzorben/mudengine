@@ -124,7 +124,7 @@ function changeOf(before: Sent, now: Sent): string | null {
     let keep = 0;
     const most = Math.min(before.items.length - skip, now.items.length);
     while (keep < most && before.items[skip + keep] === now.items[keep]) keep += 1;
-    if (keep === 0) return null;
+    if (keep === 0) return headOf(before.items, now.items);
     const tail = now.items.slice(keep).join(',');
     return `{"k":"tail","skip":${skip},"keep":${keep},"tail":[${tail}]}`;
   }
@@ -134,6 +134,23 @@ function changeOf(before: Sent, now: Sent): string | null {
     return fields === null ? null : `{"k":"fields",${fields}}`;
   }
   return null;
+}
+
+/**
+ * A list kept newest first as its new head: `now` is new items and then
+ * `before` from its start, less whatever its cap trimmed off the end. Null
+ * where `now` does not end in such a run.
+ */
+function headOf(before: readonly string[], now: readonly string[]): string | null {
+  const first = before[0];
+  const at = first === undefined ? -1 : now.indexOf(first);
+  if (at <= 0) return null;
+  const keep = now.length - at;
+  if (keep > before.length) return null;
+  for (let i = 0; i < keep; i += 1) {
+    if (before[i] !== now[at + i]) return null;
+  }
+  return `{"k":"head","head":[${now.slice(0, at).join(',')}],"keep":${keep}}`;
 }
 
 export class PushPatcher {

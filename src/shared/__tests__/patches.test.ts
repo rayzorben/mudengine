@@ -102,4 +102,19 @@ describe('putting a patched push back together', () => {
     );
     expect((next.p as { payload: { samples: number[] } }).payload.samples).toEqual([2, 3, 4]);
   });
+
+  it('keeps a list kept newest first under its new head, less what its cap trimmed', () => {
+    const patches = new PushPatches();
+    const kept = { at: 3, command: 'n' };
+    patches.apply(patch('festus', { sent: [kept, { at: 2 }, { at: 1 }] }));
+    const next = patches.apply(
+      patch('festus', {}, [], { sent: { k: 'head', head: [{ at: 4 }], keep: 2 } })
+    );
+    const sent = (next.p as { payload: { sent: unknown[] } }).payload.sent;
+    expect(sent).toEqual([{ at: 4 }, kept, { at: 2 }]);
+    expect(sent[1]).toBe(kept);
+    expect(() =>
+      patches.apply(patch('festus', {}, [], { sent: { k: 'head', head: [], keep: 4 } }))
+    ).toThrow(/keeps the first 4 items/);
+  });
 });

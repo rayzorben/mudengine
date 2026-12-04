@@ -176,7 +176,10 @@ export interface RpcPatch {
  * turn or gone; or an array's `keep` items after its first `skip` kept and
  * `tail` after them, so a list trimmed at its head as it grows (the samples
  * at their cap) is still sent as its new end. The tally's experience samples were 24 KB of every character patch,
- * re-sent on each blow (2026-10-29 UTC).
+ * re-sent on each blow (2026-10-29 UTC). A list kept newest first is `head`
+ * and then its first `keep` items: the commands sent, 60 to a character, were
+ * 6 KB of an automation patch on every command, a quarter of what a tab was
+ * sent (2026-12-03, a tab watched on the hosted client).
  */
 export type RpcFieldPatch =
   | {
@@ -185,7 +188,8 @@ export type RpcFieldPatch =
       deep: Record<string, RpcFieldPatch>;
       drop: string[];
     }
-  | { k: 'tail'; skip: number; keep: number; tail: unknown[] };
+  | { k: 'tail'; skip: number; keep: number; tail: unknown[] }
+  | { k: 'head'; head: unknown[]; keep: number };
 
 /** How deep a field patch may go: a field, its members, and an array among them. */
 export const PATCH_DEPTH = 2;
@@ -373,10 +377,13 @@ function asFieldPatch(value: unknown, depth: number): RpcFieldPatch | null {
   if (!isRecord(value) || depth <= 0) return null;
   if (value['k'] === 'tail') {
     const { skip, keep, tail } = value;
-    const count = (n: unknown): n is number =>
-      typeof n === 'number' && Number.isInteger(n) && n >= 0;
-    if (!count(skip) || !count(keep) || !Array.isArray(tail)) return null;
+    if (!isCount(skip) || !isCount(keep) || !Array.isArray(tail)) return null;
     return { k: 'tail', skip, keep, tail };
+  }
+  if (value['k'] === 'head') {
+    const { head, keep } = value;
+    if (!Array.isArray(head) || !isCount(keep)) return null;
+    return { k: 'head', head, keep };
   }
   if (value['k'] !== 'fields') return null;
   const { set, deep, drop } = value;
