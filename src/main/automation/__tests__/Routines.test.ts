@@ -1315,6 +1315,27 @@ describe('asking i, st and exp again once they are old', () => {
     vi.advanceTimersByTime(500);
     expect(sent).toEqual(['? exp']);
   });
+
+  /* festus, OCI `2026-12-04_02-20-20_festus.log`: level 59 with only level 60 priced, so no level bar. */
+  it('asks ? exp once while the level held has no row in the table', () => {
+    const { routines, sent } = sending();
+    const unpriced: CharacterState = {
+      ...inRealm,
+      progress: {
+        ...inRealm.progress,
+        level: 59,
+        exp: 4_743_979_332,
+        expNeeded: 236_533_881,
+        expTable: { rows: [{ level: 60, experience: 4_980_513_213, source: 'realm' }] }
+      }
+    };
+    routines.onCharacter(unpriced);
+    vi.advanceTimersByTime(500);
+    expect(sent).toEqual(['? exp']);
+    routines.onCharacter(unpriced);
+    vi.advanceTimersByTime(500);
+    expect(sent).toEqual(['? exp']);
+  });
 });
 
 /* Todo 118: each ask the client makes on its own has a setting, and off asks nothing. */
@@ -1343,6 +1364,18 @@ describe('what the client asks on its own, by setting', () => {
     for (const { routines } of [on, off]) routines.onCharacter(inRealm);
     expect(commandsIn(on.queue)).toContain('abil');
     expect(commandsIn(off.queue)).not.toContain('abil');
+  });
+
+  it('asks ? exp for the level held only with Ask ? exp Each Level on', () => {
+    const unpriced: CharacterState = {
+      ...inRealm,
+      progress: { ...inRealm.progress, level: 59, exp: 4_743_979_332 }
+    };
+    const on = make(asks({}));
+    const off = make(asks({ expTable: false }));
+    for (const { routines } of [on, off]) routines.onCharacter(unpriced);
+    expect(commandsIn(on.queue)).toContain('? exp');
+    expect(commandsIn(off.queue)).not.toContain('? exp');
   });
 
   it('asks the spell list only with Ask the Spell List on', () => {

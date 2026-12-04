@@ -657,6 +657,7 @@ export const DECISION_SETTINGS = {
   'ask-who': ['automation.asks.whoMinutes'],
   'ask-abilities': ['automation.asks.abilities'],
   'ask-spellbook': ['automation.asks.spellbook'],
+  'ask-exp-table': ['automation.asks.expTable'],
   'ask-sheet-buff': ['automation.asks.statsOnBuffEnding'],
   'aged-facts': [
     'automation.asks.inventoryMinutes',

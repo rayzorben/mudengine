@@ -482,6 +482,9 @@ notices:
     asksStated: '"automation.asks" was added to {file}: how often the client asks i, st, exp and
       who on its own, and whether it asks abil, the spell list, st when a buff ends, stat a and a
       look at a charged item. Each asks as it always did.'
+    expTableAsk:
+      many: 'Ask ? exp Each Level was added, on, to {count} files: {fileList}'
+      one: 'Ask ? exp Each Level was added, on, to {fileList}'
     extensionSwitches: '"extensions" was added to {file}: a switch for each installed extension,
       all on as they were. One can be switched off from the MudEngine settings page.'
     combatZoom:
@@ -7131,6 +7134,9 @@ settings:
     abilitiesEvery: Ask abil Every, min
     abilitiesEveryHint: Asks abil again once the last answer is this many minutes old, never during
       a fight. 0 never asks again.
+    expTable: Ask ? exp Each Level
+    expTableHint: Asks ? exp when the exp table has no row for your level, at most once a level,
+      so the level bar knows where the level began.
     spellbook: Ask spells Once
     spellbookHint: Asks spells or powers once the prompt shows which, and again when a spell is
       learned.
@@ -9427,6 +9433,7 @@ automation:
     reasonLightRefused: the game says something is already lit; reading which
     reasonLevelled: a new level, so your stats and the exp table have changed
     reasonLevelPaid: enough exp for the next level; reading what the level after it needs
+    reasonLevelUnpriced: the exp table has not been read for this level; reading it for the level bar
     reasonDied: you died, which dropped what you carried; reading what is left
     reasonBuffEnding: an unrecognized message may have ended a buff; the stats will show which
     reasonBuffOverdue: a blessing has been up longer than it lasts and no wear-off message came; the

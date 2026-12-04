@@ -749,6 +749,10 @@ automation:
     # Minutes that answer may get before abil is asked again, never during a
     # fight. 720 is twice a day. 0 never asks again.
     abilitiesMinutes: 720
+    # ? exp once while the exp table has no row for the level held, which is
+    # each session and each level. Off, the level bar waits for a level, a
+    # train or a ? exp you type.
+    expTable: true
     # spells or powers once the prompt shows which, and again when a spell is
     # learned. Off, Auto-Choose Attack Spell has no book to choose from.
     spellbook: true

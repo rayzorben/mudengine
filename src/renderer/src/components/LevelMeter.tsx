@@ -4,6 +4,7 @@
  * size (todo 06). See `mudengine-ui` › `parts/cards.md`.
  */
 import type { CharacterState } from '@shared/character';
+import { levelBase } from '@shared/experience';
 import { t } from '../lib/i18n';
 import { figure } from '../lib/stats';
 
@@ -29,10 +30,8 @@ export function levelReading(
 ): LevelReading | null {
   const { level, exp, expTable } = progress;
   if (level === null || exp === null || expTable === null) return null;
-  const rowAt = (which: number): number | null =>
-    expTable.rows.find((row) => row.level === which)?.experience ?? null;
-  const base = rowAt(level) ?? (level <= 1 ? 0 : null);
-  const top = rowAt(level + 1);
+  const base = levelBase(level, expTable);
+  const top = expTable.rows.find((row) => row.level === level + 1)?.experience ?? null;
   if (base === null || top === null || top <= base) return null;
   const into = Math.max(0, exp - base);
   const span = top - base;

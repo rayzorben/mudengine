@@ -2,7 +2,7 @@
  * What the client asks the realm on its own to keep the cards current, as
  * settings (todo 118): `i`, `st` and `exp` again once their answer is old,
  * `who` while the who list is out of date, `abil` each session and again once
- * it is old, the spell list, `st` when a
+ * it is old, `? exp` for the level held, the spell list, `st` when a
  * buff is ending, `stat a`, and a look at a charged item. A fact never asked
  * stays unknown on the cards. The options file, the character file and both
  * settings pages read it through `normalizeAsks`. The why is in
@@ -23,6 +23,8 @@ export interface AsksConfig {
   abilities: boolean;
   /** Minutes an `abil` answer may get before it is asked again. 0 never asks again. */
   abilitiesMinutes: number;
+  /** `? exp` once while the table has no row for the level held, for the level meter. */
+  expTable: boolean;
   /** `spells` or `powers` once the prompt says which, and again when the book changes. */
   spellbook: boolean;
   /** `st` when a line may have ended a buff, so the sheet's effects say which. */
@@ -42,6 +44,7 @@ export const DEFAULT_ASKS: AsksConfig = {
   abilities: true,
   // Twice a day (the user, 2026-11-10).
   abilitiesMinutes: 720,
+  expTable: true,
   spellbook: true,
   statsOnBuffEnding: true,
   statAll: true,
@@ -70,6 +73,7 @@ export function normalizeAsks(value: unknown): AsksConfig {
     whoMinutes: minutes('whoMinutes'),
     abilities: bool(raw['abilities'], d.abilities),
     abilitiesMinutes: minutes('abilitiesMinutes'),
+    expTable: bool(raw['expTable'], d.expTable),
     spellbook: bool(raw['spellbook'], d.spellbook),
     statsOnBuffEnding: bool(raw['statsOnBuffEnding'], d.statsOnBuffEnding),
     statAll: bool(raw['statAll'], d.statAll),

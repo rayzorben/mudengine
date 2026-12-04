@@ -493,6 +493,27 @@ export function pricedLevelsPaid(facts: ExperienceProgress): boolean {
   return paid && (standing?.next ?? null) === null;
 }
 
+/**
+ * The experience the level held began at: its own row, 0 at level 1, null
+ * where the table has no row for it. The level meter measures from here, and
+ * `exp` never states it, only the price of the level above.
+ */
+export function levelBase(level: number, table: ExperienceTable | null): number | null {
+  const row = table?.rows.find((entry) => entry.level === level);
+  return row?.experience ?? (level <= 1 ? 0 : null);
+}
+
+/**
+ * Whether no row says where the level held began. The table is not kept
+ * between sessions, so a character that connected part-way through a level
+ * had the next level's price and nothing to measure from: no level meter
+ * until it levelled (Festus, level 59 on Paradigm, OCI
+ * `2026-12-04_02-20-20_festus.log`).
+ */
+export function levelUnpriced(facts: ExperienceProgress): boolean {
+  return facts.level !== null && levelBase(facts.level, facts.expTable) === null;
+}
+
 export function experienceStanding(
   level: number | null,
   exp: number | null,

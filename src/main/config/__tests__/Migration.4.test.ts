@@ -1001,6 +1001,53 @@ describe('taking better gear off the floor is stated', () => {
   });
 });
 
+describe('Ask ? exp Each Level is stated beside the other asks (2026-12-03)', () => {
+  let home: Home;
+  let dir: string;
+  const said: string[] = [];
+
+  const migrate = (): void =>
+    migrateHome({
+      home,
+      legacyOptions: [],
+      note: (message) => said.push(message),
+      template: path.resolve('resources/config/default.yaml')
+    });
+
+  beforeEach(() => {
+    said.length = 0;
+    dir = fs.mkdtempSync(path.join(os.tmpdir(), 'mudengine-exp-table-ask-'));
+    home = homeAt(dir);
+    fs.mkdirSync(path.dirname(home.options), { recursive: true });
+  });
+
+  afterEach(() => fs.rmSync(dir, { recursive: true, force: true }));
+
+  it('writes the switch on after abilitiesMinutes, once, and leaves a stated one alone', () => {
+    fs.writeFileSync(
+      home.options,
+      'automation:\n  statline:\n    control: false\n  asks:\n    abilities: true\n    abilitiesMinutes: 720\n    spellbook: true\n',
+      'utf8'
+    );
+    const soul = home.profile('soul').file;
+    fs.mkdirSync(path.dirname(soul), { recursive: true });
+    fs.writeFileSync(soul, 'name: Soul\nautomation:\n  asks:\n    expTable: false\n', 'utf8');
+    migrate();
+    const text = fs.readFileSync(home.options, 'utf8');
+    const asks = (parse(text).automation as Record<string, Record<string, unknown>>)['asks']!;
+    const keys = Object.keys(asks);
+    expect(keys[keys.indexOf('abilitiesMinutes') + 1]).toBe('expTable');
+    expect(asks['expTable']).toBe(true);
+    expect(text).toMatch(/#[^\n]*\? exp once while the exp table has no row/);
+    expect(fs.readFileSync(soul, 'utf8')).toContain('expTable: false');
+    expect(
+      notesOf(said, 'notices.migration.expTableAsk.one', 'notices.migration.expTableAsk.many')
+    ).toHaveLength(1);
+    migrate();
+    expect(fs.readFileSync(home.options, 'utf8')).toBe(text);
+  });
+});
+
 describe('the gear weights are stated and Auto-Get Better Gear goes off once (todo 117)', () => {
   let home: Home;
   let dir: string;
@@ -2063,7 +2110,8 @@ describe('what the client asks on its own becomes a block, and its periods leave
     );
     fs.writeFileSync(home.internal, 'tuning:\n  queue:\n    packRefreshMs: 600000\n', 'utf8');
     migrate();
-    expect(automationOf(home.options)['asks']).toEqual({ inventoryMinutes: 3 });
+    // What they wrote, and the one key a later step states (`statedTheExpTableAsk`).
+    expect(automationOf(home.options)['asks']).toEqual({ inventoryMinutes: 3, expTable: true });
     expect(notesOf(said, 'notices.migration.asksStated')).toHaveLength(0);
   });
 });

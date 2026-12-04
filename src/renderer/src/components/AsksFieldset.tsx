@@ -22,7 +22,7 @@ export interface AsksFieldsetProps {
 
 type Period =
   'inventoryMinutes' | 'statsMinutes' | 'expMinutes' | 'whoMinutes' | 'abilitiesMinutes';
-type Switch = 'abilities' | 'spellbook' | 'statsOnBuffEnding' | 'statAll';
+type Switch = 'abilities' | 'expTable' | 'spellbook' | 'statsOnBuffEnding' | 'statAll';
 
 function periods(): ReadonlyArray<ChoiceRow<Period>> {
   return [
@@ -92,6 +92,13 @@ function switches(): ReadonlyArray<{
       setting: 'automation.asks.abilities',
       label: t('settings.asks.abilities'),
       hint: t('settings.asks.abilitiesHint')
+    },
+    {
+      field: 'expTable',
+      name: 'asks-exp-table',
+      setting: 'automation.asks.expTable',
+      label: t('settings.asks.expTable'),
+      hint: t('settings.asks.expTableHint')
     },
     {
       field: 'spellbook',

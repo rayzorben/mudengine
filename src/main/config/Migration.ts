@@ -312,6 +312,7 @@ function migrateAll(options: MigrationOptions): void {
   statedTheWalkChoices(home, note, options.template, carried);
   statedTheCarryChoices(home, note, options.template, carried);
   statedTheAsks(home, note, options.template, carried);
+  statedTheExpTableAsk(home, note, options.template);
   theKillSwitchIsRelogAndPanic(home, note, options.template);
   statedRelogAndPanic(home, note, options.template);
   statedTheExtensionSwitches(home, note, options.template);
@@ -6016,6 +6017,33 @@ function statedTheAsks(
     });
   }
   if (stated) note(t('notices.migration.asksStated', { file: home.options }));
+}
+
+/**
+ * `automation.asks.expTable` (2026-12-03) into every file that states `asks:`
+ * without it, on as it ships, after `abilitiesMinutes` and with the template's
+ * paragraph. Idempotent: a key stays added whatever its value.
+ */
+function statedTheExpTableAsk(
+  home: Home,
+  note: (message: string) => void,
+  template: string | undefined
+): void {
+  const stated = stateIn(
+    home,
+    ASKS_BLOCK,
+    'expTable',
+    DEFAULT_CONFIG.automation.asks.expTable,
+    'abilitiesMinutes',
+    templateComments(template, 'automation').get('automation.asks.expTable')
+  );
+  if (stated.length === 0) return;
+  const params = { count: stated.length, fileList: stated.join(', ') };
+  note(
+    stated.length === 1
+      ? t('notices.migration.expTableAsk.one', params)
+      : t('notices.migration.expTableAsk.many', params)
+  );
 }
 
 /**
