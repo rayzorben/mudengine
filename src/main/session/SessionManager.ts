@@ -120,7 +120,7 @@ import { trainTrip } from './trainPlanner';
 import { huntPlanner } from './huntPlanner';
 import { legPlanner, stopErrandLeg } from './legPlanner';
 import { stopLeg } from './stopLeg';
-import { lightEvents } from './lightEvents';
+import { lightEvents, lightRemoteEvents } from './lightEvents';
 import { lightPlanner } from './lightPlanner';
 import { outgrownTrip } from './outgrownPlanner';
 import { questKeep } from './questKeep';
@@ -1241,7 +1241,7 @@ export class SessionManager {
       ),
       // A blessed party member says the spell wore off; recast on the event.
       blessExpired: (from, spell) => this.blessings.onPeerExpired(from, spell),
-      stats: this.statsBaseline,
+      ...{ stats: this.statsBaseline, ...lightRemoteEvents(() => this.world) },
       // A member's heal, decided now (a status line may be far off), under the heal's own guard.
       healRequested: (from) => {
         const state = this.acting();

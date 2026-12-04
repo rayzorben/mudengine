@@ -14,6 +14,7 @@ import {
   ROOM_LIGHT_ABILITY,
   seenAt,
   sightOf,
+  spareLight,
   wornVision,
   type CarriedLight
 } from '../light';
@@ -192,5 +193,53 @@ describe('choosing a light', () => {
   it('does not light for a race that sees the room already', () => {
     expect(needsLightAt(-175, 200)).toBe(false);
     expect(chooseLight(-175, 200, [torch])).toEqual({ kind: 'unneeded' });
+  });
+});
+
+/* `@light` (the user, 2026-12-04): never the last, and the worst first, a torch before a brass lamp. */
+describe('sparing a light for a party member', () => {
+  const torch: CarriedLight = { name: 'torch', reach: 100, charges: null, lit: false };
+  const lamp: CarriedLight = { name: 'brass lamp', reach: 150, charges: 4000, lit: false };
+
+  it('gives the light with the least reach', () => {
+    expect(spareLight([lamp, torch])).toEqual({ kind: 'give', light: torch });
+  });
+
+  it('gives the one with the fewest charges among equals, and an unlit one before the lit one', () => {
+    const worn = { ...torch, charges: 12 };
+    expect(spareLight([{ ...torch, charges: 300 }, worn])).toEqual({ kind: 'give', light: worn });
+    const burning = { ...torch, lit: true };
+    expect(spareLight([burning, torch])).toEqual({ kind: 'give', light: torch });
+  });
+
+  it('never gives the last one, counting a stack by its count', () => {
+    expect(spareLight([torch])).toEqual({ kind: 'none', reason: 'the last one' });
+    expect(spareLight([{ ...torch, count: 2 }])).toEqual({
+      kind: 'give',
+      light: { ...torch, count: 2 }
+    });
+  });
+
+  it('neither gives nor keeps a light the realm does not measure, or a burned-out one', () => {
+    const unmeasured: CarriedLight = {
+      name: 'odd lantern',
+      reach: null,
+      charges: null,
+      lit: false
+    };
+    expect(spareLight([unmeasured, unmeasured])).toEqual({
+      kind: 'none',
+      reason: 'nothing measured'
+    });
+    expect(spareLight([torch, unmeasured])).toEqual({ kind: 'none', reason: 'the last one' });
+    expect(spareLight([torch, { ...lamp, charges: 0 }])).toEqual({
+      kind: 'none',
+      reason: 'the last one'
+    });
+    expect(spareLight([{ ...torch, charges: 0 }])).toEqual({
+      kind: 'none',
+      reason: 'nothing usable'
+    });
+    expect(spareLight([])).toEqual({ kind: 'none', reason: 'nothing carried' });
   });
 });

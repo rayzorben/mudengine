@@ -101,6 +101,8 @@ export interface CarriedLight {
   charges: number | null;
   /** Readied — the listing's own word for the lit slot. */
   lit: boolean;
+  /** How many the listing counted under this name. Absent is one. */
+  count?: number;
 }
 
 /** Whether this light still gives light. Unstated charges are not zero. */
@@ -171,7 +173,8 @@ export function carriedLights(items: ReadonlyArray<ItemEntity>): CarriedLight[] 
       name: item.name,
       reach: item.abilities === undefined ? null : abilitySum(item.abilities, LIGHT_REACH_ABILITY),
       charges: item.charges,
-      lit: item.equipped
+      lit: item.equipped,
+      ...(item.count === undefined ? {} : { count: item.count })
     });
   }
   return lights;
@@ -301,4 +304,41 @@ export function needsLightAt(level: number, vision: number, dim = false): boolea
  */
 export function reachWanted(level: number, vision: number, dim = false): number {
   return (dim ? LIGHT_BANDS['dimly lit'] : CAN_SEE_FROM) - level - vision;
+}
+
+/**
+ * The light to hand a party member who asked for one (`@light`), or why none
+ * is handed over.
+ *
+ * Something measured stays in the pack: a light the realm states no reach for
+ * may light nothing, so it is neither given nor counted as the one kept. Of
+ * the rest the least reach goes, a torch before a brass lamp, the fewest
+ * charges first among equals and an unlit one before the lit one.
+ */
+export type SpareLight =
+  | { kind: 'give'; light: CarriedLight }
+  | {
+      kind: 'none';
+      reason: 'nothing carried' | 'nothing usable' | 'nothing measured' | 'the last one';
+    };
+
+export function spareLight(lights: ReadonlyArray<CarriedLight>): SpareLight {
+  if (lights.length === 0) return { kind: 'none', reason: 'nothing carried' };
+  const usable = lights.filter((light) => lightIsUsable(light));
+  if (usable.length === 0) return { kind: 'none', reason: 'nothing usable' };
+  const measured = usable.filter(
+    (light): light is CarriedLight & { reach: number } => light.reach !== null && light.reach > 0
+  );
+  if (measured.length === 0) return { kind: 'none', reason: 'nothing measured' };
+  const held = measured.reduce((total, light) => total + (light.count ?? 1), 0);
+  if (held < 2) return { kind: 'none', reason: 'the last one' };
+  const worst = [...measured].sort(
+    (a, b) =>
+      a.reach - b.reach ||
+      (a.charges ?? Infinity) - (b.charges ?? Infinity) ||
+      Number(a.lit) - Number(b.lit)
+  )[0];
+  return worst === undefined
+    ? { kind: 'none', reason: 'the last one' }
+    : { kind: 'give', light: worst };
 }

@@ -188,7 +188,15 @@ export const REMOTE_NAMES = [
    * 2026-08-29, the `@seen` note below), which is a fact this client reads: the
    * player is recorded as not running it and the plain question goes instead.
    */
-  'comeback-room'
+  'comeback-room',
+  /*
+   * A party member with nothing that lights the room asks for a light (the
+   * user, 2026-12-04). A member on this client casts a light spell it knows
+   * and hands over what the spell makes, or else hands over the weakest light
+   * it carries beyond one it keeps (`LightGiver`). Sent only to a member whose
+   * `@version` named this client (`LightAsk`).
+   */
+  'light'
 ] as const;
 
 export type RemoteName = (typeof REMOTE_NAMES)[number];
@@ -493,7 +501,9 @@ export const REMOTES: Readonly<Record<RemoteName, RemoteSpec>> = {
    * this character across the realm on somebody else's word, more authority
    * than any list grant carries.
    */
-  'comeback-room': { name: 'comeback-room', support: 'acted' }
+  'comeback-room': { name: 'comeback-room', support: 'acted' },
+  // Acted and not answered, like `@heal`: the light handed over is the answer.
+  light: { name: 'light', support: 'acted' }
 };
 
 /**
@@ -1844,9 +1854,10 @@ export const PACING_REMOTES: readonly RemoteName[] = [
  * What joining the party grants whatever the lists say (the user, 2026-10-25:
  * "if the party leader invites someone and it is accepted, it is understood
  * that comeback is allowed"): a held member asking the leader back to it, by
- * the trail or to its room. A deny by name still refuses it.
+ * the trail or to its room. A deny by name still refuses it. And a light for
+ * a member standing in the dark (the user, 2026-12-04).
  */
-export const PARTY_GRANTS: readonly RemoteName[] = ['comeback', 'comeback-room'];
+export const PARTY_GRANTS: readonly RemoteName[] = ['comeback', 'comeback-room', 'light'];
 
 /** What a joined member may ask for: the party list and what joining grants. One reading for the judge and the flyout. */
 export function partyGrant(access: Pick<RemoteAccess, 'party'>): RemoteName[] {

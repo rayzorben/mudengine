@@ -162,6 +162,9 @@ import { PartyLeavers } from './PartyLeavers';
 import { DeathsRemote } from './DeathsRemote';
 import { AbilitiesRemote } from './AbilitiesRemote';
 import type { Quest } from '../../shared/quests';
+import type { CastLight } from '../../shared/castLight';
+import { ASK_LIGHT, LightAsk } from './LightAsk';
+import { LightGiver } from './LightGiver';
 
 /**
  * The standing refusals, spoken to the sender and shown to the player.
@@ -404,6 +407,8 @@ export interface RemoteEvents extends StandingRemoteEvents {
   heldSwitches?(): HeldSwitches;
   /** The realm's quests, for the step behind an `@abil` counter; null where no world is loaded. */
   quests?(): readonly Quest[] | null;
+  /** The realm's spells that hand over a light, for `@light` (`world/castLights.ts`). */
+  castLights?(): readonly CastLight[];
 }
 
 /** The decisions an `@` command's line is about (`DECISION_SETTINGS`). */
@@ -519,6 +524,10 @@ export class Remotes implements SessionModule {
   private readonly deaths: DeathsRemote;
   /** `@abil`, answered off a fresh `abil` listing. See `AbilitiesRemote`. */
   private readonly abilities: AbilitiesRemote;
+  /** `@light` from a member, answered with a light. See `LightGiver`. */
+  private readonly lightGiver: LightGiver;
+  /** `@light` to a member from a room too dark to read. See `LightAsk`. */
+  private readonly lightAsk: LightAsk;
 
   constructor(
     private config: AutomationConfig,
@@ -589,6 +598,15 @@ export class Remotes implements SessionModule {
       reply: (to, body, prefix) => this.reply(to, body, prefix),
       quests: () => events.quests?.() ?? null
     });
+    this.lightGiver = new LightGiver(queue, {
+      notice,
+      castLights: () => events.castLights?.() ?? []
+    });
+    this.lightAsk = new LightAsk(config, {
+      ask: (who) => this.send(who, 'light', undefined, ASK_LIGHT),
+      runsThisClient: (who) => this.runsThisClient(who),
+      notice
+    });
     this.unknown = {
       config: () => this.config,
       reply: (to, body, prefix, decision) => this.reply(to, body, prefix, decision),
@@ -613,6 +631,7 @@ export class Remotes implements SessionModule {
     this.pacing.configure(config);
     this.healthAsks.configure(config);
     this.parOnWord.configure(config);
+    this.lightAsk.configure(config);
   }
 
   /** A walk's step is about to be queued: a portal's `@party` goes ahead of it. */
@@ -693,6 +712,7 @@ export class Remotes implements SessionModule {
     this.autoJoin.onBlock(block, state);
     this.deaths.onBlock(block);
     this.abilities.onBlock(block);
+    this.lightGiver.onBlock(block);
     if (!this.config.remotes.enabled) return;
     /*
      * The master switch holds what is sent (`askJoined`, `answer`), never
@@ -1032,6 +1052,8 @@ export class Remotes implements SessionModule {
     this.askForHeal(state);
     this.pacing.onCharacter(state);
     this.hands.onCharacter(state);
+    this.lightGiver.onCharacter(state);
+    this.lightAsk.onCharacter(state);
   }
 
   /**
@@ -1294,6 +1316,8 @@ export class Remotes implements SessionModule {
     this.leavers.forget();
     this.deaths.reset();
     this.abilities.reset();
+    this.lightGiver.reset();
+    this.lightAsk.reset();
   }
 
   /** The regroup's and the invitation's clocks are what here outlive a call. */
@@ -1958,6 +1982,11 @@ export class Remotes implements SessionModule {
       case 'comeback':
         // Walked by whoever moves the character; no reply, as MegaMUD gives none.
         this.events.walkBackFor?.(from);
+        return;
+
+      case 'light':
+        // No reply, as for `@heal`: the light handed over is the answer.
+        this.lightGiver.asked(from, state);
         return;
 
       case 'disarm':

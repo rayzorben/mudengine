@@ -1,0 +1,169 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+import { LightAsk } from '../LightAsk';
+import { t } from '../../app/i18n';
+import { DEFAULT_CONFIG, type AutomationConfig } from '../../../shared/config';
+import { EMPTY_CHARACTER, partyMember, type CharacterState } from '../../../shared/character';
+import { tuning } from '../../app/tuning';
+
+const { expiresMs: askPartyAfterMs, askPartyAgainMs } = tuning().light;
+
+const config = (over: Partial<AutomationConfig> = {}): AutomationConfig => ({
+  ...DEFAULT_CONFIG.automation,
+  enabled: true,
+  ...over
+});
+
+/** Vaelor in a room the server would not describe, with Soul and Rand joined. */
+function dark(over: Partial<CharacterState> = {}): CharacterState {
+  const base = structuredClone(EMPTY_CHARACTER);
+  return {
+    ...base,
+    phase: 'in-game',
+    name: 'Vaelor',
+    party: {
+      ...base.party,
+      members: [partyMember('Vaelor'), partyMember('Soul'), partyMember('Rand')]
+    },
+    room: { ...base.room, map: 1, number: 7, name: 'Sewer Tunnel', light: 'pitch black' },
+    ...over
+  };
+}
+
+const lit = (): CharacterState => {
+  const state = dark();
+  return { ...state, room: { ...state.room, light: null } };
+};
+
+let asked: string[];
+let notices: string[];
+let ours: string[];
+let taken: boolean;
+
+function make(with_: AutomationConfig = config()): LightAsk {
+  return new LightAsk(with_, {
+    ask: (who) => {
+      if (taken) asked.push(who);
+      return taken;
+    },
+    runsThisClient: (who) => ours.includes(who),
+    notice: (message) => notices.push(message)
+  });
+}
+
+beforeEach(() => {
+  vi.useFakeTimers();
+  asked = [];
+  notices = [];
+  ours = ['Soul', 'Rand'];
+  taken = true;
+});
+
+afterEach(() => {
+  vi.useRealTimers();
+});
+
+describe('asking the party for a light', () => {
+  it('waits for the character’s own light, then asks one member', () => {
+    const ask = make();
+    ask.onCharacter(dark());
+    vi.advanceTimersByTime(askPartyAfterMs - 1);
+    ask.onCharacter(dark());
+    expect(asked).toEqual([]);
+    vi.advanceTimersByTime(1);
+    ask.onCharacter(dark());
+    expect(asked).toEqual(['Soul']);
+    expect(notices).toEqual([t('automation.light.askedParty', { who: 'Soul' })]);
+  });
+
+  it('asks the next member after the first has had time, each once, and says when none is left', () => {
+    const ask = make();
+    ask.onCharacter(dark());
+    vi.advanceTimersByTime(askPartyAfterMs);
+    ask.onCharacter(dark());
+    vi.advanceTimersByTime(askPartyAgainMs - 1);
+    ask.onCharacter(dark());
+    expect(asked).toEqual(['Soul']);
+    vi.advanceTimersByTime(1);
+    ask.onCharacter(dark());
+    expect(asked).toEqual(['Soul', 'Rand']);
+    vi.advanceTimersByTime(askPartyAgainMs);
+    ask.onCharacter(dark());
+    ask.onCharacter(dark());
+    expect(asked).toEqual(['Soul', 'Rand']);
+    expect(notices.slice(2)).toEqual([
+      t('automation.light.askPartyAllAsked', { who: 'Soul, Rand' })
+    ]);
+  });
+
+  it('asks nobody who has not said they run this client, and says so once', () => {
+    ours = [];
+    const ask = make();
+    ask.onCharacter(dark());
+    vi.advanceTimersByTime(askPartyAfterMs);
+    ask.onCharacter(dark());
+    ask.onCharacter(dark());
+    expect(asked).toEqual([]);
+    expect(notices).toEqual([t('automation.light.askPartyNobody')]);
+  });
+
+  /* `You are now following Soul.` puts nobody on the party list; the leader is asked all the same. */
+  it('asks the leader it follows before any party list has printed', () => {
+    const following = dark({
+      party: { ...EMPTY_CHARACTER.party, following: 'Soul', members: [] }
+    });
+    const ask = make();
+    ask.onCharacter(following);
+    vi.advanceTimersByTime(askPartyAfterMs);
+    ask.onCharacter(following);
+    expect(asked).toEqual(['Soul']);
+  });
+
+  it('starts over once the room has been read', () => {
+    const ask = make();
+    ask.onCharacter(dark());
+    vi.advanceTimersByTime(askPartyAfterMs);
+    ask.onCharacter(dark());
+    ask.onCharacter(lit());
+    ask.onCharacter(dark());
+    vi.advanceTimersByTime(askPartyAfterMs);
+    ask.onCharacter(dark());
+    expect(asked).toEqual(['Soul', 'Soul']);
+  });
+
+  it('asks again when the queue did not take the telepath', () => {
+    taken = false;
+    const ask = make();
+    ask.onCharacter(dark());
+    vi.advanceTimersByTime(askPartyAfterMs);
+    ask.onCharacter(dark());
+    expect(notices).toEqual([]);
+    taken = true;
+    ask.onCharacter(dark());
+    expect(asked).toEqual(['Soul']);
+  });
+
+  it.each([
+    ['alone', dark({ party: { ...EMPTY_CHARACTER.party, members: [] } }), config()],
+    ['with automation off', dark(), config({ enabled: false })],
+    [
+      'with Auto-Light off',
+      dark(),
+      config({ movement: { ...DEFAULT_CONFIG.automation.movement, provideLight: false } })
+    ],
+    ['in a room past lighting', dark({ room: { ...dark().room, lightLevel: -999 } }), config()],
+    ['in a room that is only dim', dark({ room: { ...dark().room, light: 'dimly lit' } }), config()]
+  ])('asks nobody %s', (_name, state, with_) => {
+    const ask = make(with_);
+    ask.onCharacter(state);
+    vi.advanceTimersByTime(askPartyAfterMs);
+    ask.onCharacter(state);
+    expect(asked).toEqual([]);
+    // Positive control: the same wait in the dark, in a party, asks.
+    const control = make();
+    control.onCharacter(dark());
+    vi.advanceTimersByTime(askPartyAfterMs);
+    control.onCharacter(dark());
+    expect(asked).toEqual(['Soul']);
+  });
+});

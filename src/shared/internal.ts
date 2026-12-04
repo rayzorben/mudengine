@@ -1168,7 +1168,11 @@ const TUNING_DEFAULTS = {
     /** A `light`/`remove` still queued after this is for a room already left. */
     expiresMs: 4000,
     /** A room the realm records darker than minus this gets no light, lit or bought. */
-    ignoreDarkerThan: 350
+    ignoreDarkerThan: 350,
+    /** How long one member has to cast and hand a light over before the next is asked `@light`. */
+    askPartyAgainMs: 15_000,
+    /** How many times a light spell is cast for a member's `@light` before giving up. */
+    giveCastTries: 3
   },
   /** Keeping the pack stocked — `Supplies`. */
   supplies: {

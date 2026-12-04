@@ -10,7 +10,7 @@
  *
  * Dependency-free, like everything in `src/shared/`.
  */
-import type { KnownSpell } from './character';
+import type { CharacterState, KnownSpell } from './character';
 import { chooseLight, guessLight, type CarriedLight } from './light';
 
 /** One spell the realm says makes a light, with the light it makes. */
@@ -64,4 +64,10 @@ export function chooseCast(
 /** The light a cast would put in the pack, for a plan made before it is cast. */
 export function castAsCarried(cast: CastLight): CarriedLight {
   return { name: cast.item, reach: cast.reach, charges: null, lit: false };
+}
+
+/** Whether the mana the statline last stated pays for the cast; unstated on either side is tried. */
+export function hasManaFor(cast: CastLight, state: Pick<CharacterState, 'vitals'>): boolean {
+  const mana = state.vitals.mana;
+  return mana === null || cast.mana === null || mana >= cast.mana;
 }

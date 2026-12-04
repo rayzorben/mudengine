@@ -1738,6 +1738,53 @@ describe('the gate: who may ask, and for what', () => {
     expect(sent).toEqual(['/Soul {HP=101/101,MA=5/5}']);
   });
 
+  /* `@light` (the user, 2026-12-04): joining the party grants it (`PARTY_GRANTS`). */
+  describe('@light', () => {
+    const torch = { ...wireItem('torch'), kind: 'light' as const, abilities: [[54, 100]] };
+    const carrying = (...members: ReturnType<typeof member>[]): CharacterState =>
+      live({
+        ...withParty(...members),
+        inventory: { ...EMPTY_CHARACTER.inventory, items: [torch, torch], listedAt: 1 }
+      } as Partial<CharacterState>);
+
+    it('gives a joined member a spare light with nothing on the party list, and answers nothing', () => {
+      peers.configure(partyOnly());
+      peers.onBlock(
+        said('conversation-telepath', 'Soul', '@light'),
+        carrying(member('Vaelor'), member('Soul'))
+      );
+      drain();
+      expect(sent).toEqual(['give torch to Soul']);
+    });
+
+    it('gives nothing to somebody who was only invited', () => {
+      peers.configure(partyOnly());
+      peers.onBlock(
+        said('conversation-telepath', 'Rend', '@light'),
+        carrying(member('Vaelor'), member('Rend', true))
+      );
+      drain();
+      expect(sent).toEqual([]);
+    });
+
+    it('telepaths it from the dark to a member running this client, once the wait is over', () => {
+      registry = {
+        soul: { ...(recordOf(NO_PLAYERS, 'Soul') ?? {}), name: 'Soul', extendedRemotes: 'yes' }
+      } as never;
+      const state = live({
+        ...withParty(member('Vaelor'), member('Soul'), member('Rand')),
+        room: { ...EMPTY_CHARACTER.room, map: 1, number: 7, light: 'pitch black' }
+      });
+      peers.configure(partyOnly());
+      peers.onCharacter(state);
+      drain();
+      expect(sent).toEqual([]);
+      peers.onCharacter(state);
+      drain();
+      expect(sent).toEqual(['/Soul @light']);
+    });
+  });
+
   it('refuses somebody who was only invited, and says what would settle it', () => {
     // An offer nobody accepted is not membership. If it were, `invite` would
     // be the gesture by which anybody handed themselves this list.

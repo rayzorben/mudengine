@@ -6419,7 +6419,7 @@ settings:
     charm: Charm
   movement:
     provideLight: Auto-Light
-    provideLightHint: "Lights a torch, lantern or other light you carry before stepping into a room too dark to see in, judged from the room, your race's night vision and what you wear."
+    provideLightHint: "Lights a torch, lantern or other light you carry before stepping into a room too dark to see in, judged from the room, your race's night vision and what you wear. In a party with nothing that lights the room, it asks a member running mudengine for a light (@light)."
     lightDimRooms: Light Dim Rooms Too
     lightDimRoomsHint: Also lights up in rooms the game still describes, such as dimly lit or barely visible ones.
     walkWhileBlind: Walk While Blind
@@ -9016,6 +9016,11 @@ automation:
     refusalNothingReaches: 'no light you carry makes it bright enough: {items}'
     refusalPast: 'its light level is {level}, too dark to light; the route goes on from the room
       before it'
+    askedParty: 'It is still too dark to see here, so {who} was asked for a light (@light).'
+    askPartyNobody: It is still too dark to see here, and no party member is known to run
+      mudengine, so nobody was asked for a light (@light).
+    askPartyAllAsked: 'It is still too dark to see here after asking {who} for a light (@light).
+      Nobody else in the party is known to run mudengine.'
   lightAhead:
     because: rooms on the lap are too dark to see in
     buying: 'Dark rooms on the lap: {dark}, and nothing in your inventory lights them. Buying {item}
@@ -9283,6 +9288,32 @@ automation:
     skillStrength: Strength
     reasonBarrier: '{from} sent @{job} {direction}'
     reasonSheetChanged: The stat sheet changed since {who} asked @stats
+    reasonLightCast: 'casting {spell} for a {item} to give {from}, who asked for a light (@light)'
+    reasonLightGive: 'giving {item} to {from}, who asked for a light (@light)'
+    reasonLightRemove: 'removing {item} to give it to {from}, who asked for a light (@light)'
+    lightNotMember: '{from} asked for a light (@light) but is not on the party list, so nothing
+      was given.'
+    lightGiving: '{from} asked for a light (@light): giving {item}.'
+    lightCasting: '{from} asked for a light (@light): casting {spell} and giving the {item}.'
+    lightCastMana: '{from} asked for a light (@light), and {spell} costs {mana} mana, more than
+      this character has.'
+    lightCastMissed: '{spell} for {from} did not go off; casting it again in a few seconds.'
+    lightAlreadyCasting: '{from} asked for a light (@light) again; {spell} is already being cast
+      for them.'
+    lightWaiting: '{from} asked for a light (@light) while {spell} is being cast for {other}; theirs
+      is next.'
+    lightCastGaveUp: '{spell} for {from} failed {count} times, so no light was given.'
+    lightNotSent: 'The light for {from} could not be queued, so nothing was given.'
+    lightUnlisted: '{from} asked for a light (@light), and the inventory has not been listed yet;
+      nothing was given.'
+    lightNothingCarried: '{from} asked for a light (@light), and there is no light source in the
+      inventory.'
+    lightNothingUsable: '{from} asked for a light (@light), and every light carried is burned out:
+      {items}.'
+    lightNothingMeasured: '{from} asked for a light (@light), and the world database does not say how
+      far any light carried reaches, so none was given: {items}.'
+    lightLastOne: '{from} asked for a light (@light), and this character carries only one it can
+      count on, so it was kept: {items}.'
     barrierNoWay: '{from} sent @{job} with no direction, so nothing was tried.'
     barrierFighting: '{from} sent @{job} {direction} during a fight; answered failed.'
     barrierKeyOnly: '{from} sent @{job} {direction}, but only a key opens that door; answered

@@ -939,9 +939,17 @@ tuning:
   # Black Ice Cavern (−400) and the Great Pyramid's 80 rooms at −999. A route
   # goes on through them from the room before, and no light sold reads the
   # pyramid.
+  #
+  # With a party, a room still too dark to see in after `expiresMs`, when the
+  # character's own light would have taken, has a member on this client asked
+  # @light, and the next member after `askPartyAgainMs`: time for a cast, a
+  # failed cast cast again and the give. A member asked casts its light spell
+  # up to `giveCastTries` times. Both are chosen, not measured.
   light:
     expiresMs: 4000
     ignoreDarkerThan: 350
+    askPartyAgainMs: 15000
+    giveCastTries: 3
 
   # Keeping the pack stocked — `Supplies`. `buyTimeoutMs` is how long a `buy`
   # may go unanswered by `You just bought …` before it is taken as refused;

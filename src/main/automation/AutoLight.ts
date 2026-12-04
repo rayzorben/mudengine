@@ -64,7 +64,7 @@ import { t } from '../app/i18n';
 import { tuning } from '../app/tuning';
 import type { Block } from '../../shared/blocks';
 import type { SafetyDecision } from '../../shared/automation';
-import { chooseCast, knownCastLights, type CastLight } from '../../shared/castLight';
+import { chooseCast, hasManaFor, knownCastLights, type CastLight } from '../../shared/castLight';
 import { isBlinding, type CharacterState } from '../../shared/character';
 import type { MovementConfig } from '../../shared/config';
 import {
@@ -552,12 +552,6 @@ function arrivalKey(room: string, lights: readonly CarriedLight[]): string {
 function packKey(lights: readonly CarriedLight[]): string {
   const pack = lights.map((light) => `${light.name}:${light.lit ? 1 : 0}:${light.charges ?? '?'}`);
   return pack.sort().join(',');
-}
-
-/** Whether the mana the statline last stated pays for the cast; unstated on either side is tried. */
-function hasManaFor(cast: CastLight, state: CharacterState): boolean {
-  const mana = state.vitals.mana;
-  return mana === null || cast.mana === null || mana >= cast.mana;
 }
 
 function roomKey(state: CharacterState): string | null {
