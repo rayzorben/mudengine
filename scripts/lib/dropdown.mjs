@@ -35,10 +35,26 @@ export function dropdowns(evaluate) {
       })()
     `);
 
-  /** Opens the list and waits for its rows; false with no control, or one that did not open. */
+  /**
+   * Opens the list and waits until its rows can be seen; false with no
+   * control, or one that did not open. `.click()` reaches a row something is
+   * drawn over, so the row the list opens on (the chosen one, else the first)
+   * is hit-tested at its middle, so a list drawn under the settings panel counts
+   * as not open.
+   */
   const open = async (selector) =>
     (await press(selector, true)) &&
-    (await until(`!!document.querySelector('.select-menu [role="option"]')`));
+    (await until(`
+      (() => {
+        const row =
+          document.querySelector('.select-menu [role="option"][aria-selected="true"]') ??
+          document.querySelector('.select-menu [role="option"]');
+        if (!row) return false;
+        const box = row.getBoundingClientRect();
+        const top = document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2);
+        return top !== null && row.contains(top);
+      })()
+    `));
 
   /** Closes the list by the control, as a second click does, and waits for it to go. */
   const close = async (selector) =>
