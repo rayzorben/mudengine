@@ -272,9 +272,10 @@ export class AutoInvoke implements SessionModule {
    * two-hander's off-hand) put back. Bless armour in the pack: worn, used,
    * and what was in its slot worn again. In one band so nothing of this
    * module's comes between. Only the first command and the `use` can be
-   * dropped (a fight, the round's cast spent, expired); once the first has
-   * gone the rest always follow, since the swap-back is what must not be
-   * lost. False where there is nothing to swap.
+   * dropped (a fight, the round's cast spent, expired), and the rest are dropped
+   * with a first that is; once the first has gone the rest always follow,
+   * since the swap-back is what must not be lost. False where there is
+   * nothing to swap.
    */
   private swap(name: string, found: Offer, state: CharacterState, now: number): boolean {
     // A fight running or asked for (`aa` unanswered) is a fight: never swap into one.
@@ -296,11 +297,22 @@ export class AutoInvoke implements SessionModule {
     const wanted = (): boolean => !this.sources.fightHere() && this.gate.mayCast(spell);
     let started = false;
     const last = commands.length - 1;
+    const stepKey = (index: number, command: string): string => `${key}${index}:${command}`;
+    const firstKey = stepKey(0, commands[0] ?? '');
+    /*
+     * The first command can wait behind a full window (an `i` and a step in
+     * flight), and what follows it stays queued for as long as it will still
+     * go. Every step asks this while it waits, the first included, so one
+     * that lapses between the queue's expiry pass and this one takes the
+     * rest with it: the queue asks the later steps before the first.
+     */
+    const firstWillGo = (): boolean =>
+      this.queue.queued((intent) => intent.coalesceKey === firstKey) && wanted();
     const steps = commands.map((command, index): Intent => {
       const step = {
         command,
         priority: 'probe' as const,
-        coalesceKey: `${key}${index}:${command}`,
+        coalesceKey: stepKey(index, command),
         decision: 'invoke-item' as const,
         reason
       };
@@ -311,7 +323,7 @@ export class AutoInvoke implements SessionModule {
         return {
           ...step,
           expiresAt,
-          stillWanted: wanted,
+          stillWanted: firstWillGo,
           onSent: () => {
             started = true;
             this.sentAt.set(name, this.now());
@@ -325,14 +337,14 @@ export class AutoInvoke implements SessionModule {
           ...step,
           expiresAt,
           ...cast,
-          stillWanted: () => started && wanted(),
+          stillWanted: () => (started ? wanted() : firstWillGo()),
           onSent: () => {
             cast.onSent();
             backSent();
           }
         };
       }
-      return { ...step, stillWanted: () => started, onSent: backSent };
+      return { ...step, stillWanted: () => started || firstWillGo(), onSent: backSent };
     });
     const [first, ...rest] = steps;
     if (first === undefined) return false;

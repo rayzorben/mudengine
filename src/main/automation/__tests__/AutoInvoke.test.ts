@@ -476,7 +476,60 @@ describe('asking a carried item for its blessing', () => {
     expect(sent).toContain('wear shimmering longsword');
   });
 
+  /*
+   * Festus on OCI, 2026-12-03 20:04:35: `i` and a step filled the window, so
+   * `wear large silvery cross` waited, and the `use` and `wear golden chalice`
+   * behind it were dropped before it went. The cross stayed on.
+   */
+  const behindAnI = (): CarriedItem[] => {
+    queue.dispose();
+    queue = new CommandQueue(
+      { ...automation, pacing: { ...automation.pacing, window: 1 } },
+      { send: (command) => sent.push(command) }
+    );
+    queue.enqueue({ command: 'i', priority: 'probe' });
+    expect(sent).toEqual(['i']);
+    return [
+      { ...carried('broadsword'), slot: 'Weapon Hand' },
+      carried('shimmering longsword', false)
+    ];
+  };
+
+  it('puts the old item back when the first command waited behind a full window', () => {
+    const pack = behindAnI();
+    run().consider(state({}, pack));
+    vi.advanceTimersByTime(200);
+    // Nothing of the swap goes while the `i` is unanswered.
+    expect(sent).toEqual(['i']);
+    for (let prompt = 0; prompt < 3; prompt += 1) {
+      queue.notePrompt();
+      vi.advanceTimersByTime(200);
+    }
+    expect(sent).toEqual([
+      'i',
+      'wear shimmering longsword',
+      'use shimmering longsword',
+      'wear broadsword'
+    ]);
+  });
+
+  /* A fight asked for while the first command waits drops the whole swap, the put-back included. */
+  it('drops the whole swap when a fight comes before its first command goes', () => {
+    const pack = behindAnI();
+    let fight = false;
+    run({ fightHere: () => fight }).consider(state({}, pack));
+    // Positive control: the swap is queued behind the `i`.
+    expect(queue.queued((intent) => intent.command === 'wear broadsword')).toBe(true);
+    fight = true;
+    for (let prompt = 0; prompt < 3; prompt += 1) {
+      queue.notePrompt();
+      vi.advanceTimersByTime(200);
+    }
+    expect(sent).toEqual(['i']);
+  });
+
   /* A swap the queue dropped before anything went is forgotten, and asked again. */
+
   it('asks again once the queue has dropped a swap that never started', () => {
     let open = false;
     const gate = { mayCast: () => open, noteCast: vi.fn(), noteFumbled: vi.fn() };
