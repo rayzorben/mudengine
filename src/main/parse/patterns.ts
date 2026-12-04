@@ -3597,9 +3597,14 @@ export const BATCH_RULES: BatchRule[] = [
      * the status line terminates it, as it does every batch. `maxLines` is 24
      * against the fifteen this realm sends — a realm printing a longer window
      * is read rather than truncated, and the cap is only the backstop.
+     *
+     * MajorMUD Plus on The Major BBS v10 prints `Your character:` and two
+     * blank lines (Soul's wire, 2026-12-04, OCI
+     * `2026-12-04_03-06-18_soul.mudcap.jsonl`). Unread, a character with the
+     * next level paid for had no row above it, so `Exp. needed` stayed blank.
      */
     type: 'user-experience-table',
-    header: /^The following is a table of experience for your character:$/,
+    header: /^The following is a table of experience for [Yy]our character:$/,
     shape: 'array',
     /*
      * `Level   Experience` is title case and multi-word — what

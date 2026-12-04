@@ -2970,6 +2970,31 @@ describe('the experience table', () => {
     expect(batch?.rows[9]).toEqual({ level: '11', experience: '934048' });
   });
 
+  it("reads The Major BBS v10's header, `Your character:` over two blank lines", () => {
+    // Soul's wire, 2026-12-04 (OCI `2026-12-04_03-06-18_soul.mudcap.jsonl`).
+    const batch = feed([
+      'The following is a table of experience for Your character:',
+      '',
+      '',
+      'Level   Experience',
+      '-----   ----------',
+      '  30     41270791',
+      '  31     47461300',
+      '  32     54580400',
+      '  33     62767400',
+      '  34     72182500',
+      '  35     83009800',
+      '  36     95461200',
+      '  37     109780300',
+      '  38     126247300',
+      '  39     145184300',
+      '[HP=331/378,MA=67/72,Exp=76732071,Need=0,Wealth=3139500]:'
+    ]);
+    expect(batch?.type).toBe('user-experience-table');
+    expect(batch?.rows).toHaveLength(10);
+    expect(batch?.rows[5]).toEqual({ level: '35', experience: '83009800' });
+  });
+
   it('emits no room block anywhere in the listing', () => {
     /*
      * `Level   Experience` is title case and multi-word — exactly what the
