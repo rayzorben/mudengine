@@ -32,10 +32,13 @@ export interface SettingsFind {
  * @param body The screen's body, which holds whichever form is on screen. It
  *   is watched rather than the form, because a page or character switch
  *   replaces the form, and a switch opened under a search draws new fields.
+ * @param open The screen is on screen. It stays mounted while closed, so the
+ *   words typed are dropped here when it closes.
  */
 export function useSettingsFind(
   body: RefObject<HTMLElement>,
-  focus: SettingsFocus | null
+  focus: SettingsFocus | null,
+  open: boolean
 ): SettingsFind {
   const [query, setTyped] = useState('');
   const [found, setFound] = useState<readonly string[] | null>(null);
@@ -45,6 +48,12 @@ export function useSettingsFind(
   if (door !== focus) {
     setDoor(focus);
     setAsked(focus);
+  }
+  // The words belong to one visit: the next character opened shows its whole form.
+  const [shown, setShown] = useState(open);
+  if (shown !== open) {
+    setShown(open);
+    if (!open) setTyped('');
   }
   // Compare Recommended Settings reads the whole form while its dialog is open (`lib/sanePlaces.ts`).
   const compared = useComparedSettings();

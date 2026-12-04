@@ -279,7 +279,7 @@ export default function SettingsScreen({
   const panel = useSettingsPanel();
   const firstFieldRef = useRef<HTMLInputElement>(null);
   const body = useRef<HTMLDivElement>(null);
-  const find = useSettingsFind(body, doorFocus(openAt));
+  const find = useSettingsFind(body, doorFocus(openAt), open);
 
   /**
    * Puts a form on screen without making it a step.
