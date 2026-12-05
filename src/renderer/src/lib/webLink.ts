@@ -15,6 +15,7 @@ import {
   PATCH_UNFIT,
   CLOSE_REASON_CHARS,
   RPC_PATH,
+  type RpcCrash,
   type RpcHello,
   type RpcInvoke,
   type RpcOutbound,
@@ -49,6 +50,8 @@ export interface WebLink {
   send(request: Unnumbered, perishable?: boolean): void;
   /** The window is covered: the link has been down past `webLostCoverMs`. */
   readonly covered: boolean;
+  /** The error screen is up: what threw goes to `logs/web.log`, now or once linked. */
+  crashed(crash: RpcCrash): void;
 }
 
 /** The client build this tab last reloaded to reach (`welcome`). */
@@ -98,6 +101,16 @@ export function openWebLink(events: WebLinkEvents, signal: AbortSignal): WebLink
     const text = JSON.stringify({ ...request, q: numbered });
     held.push({ q: numbered, text, madeAt: perishable ? Date.now() : null });
     if (linked && socket?.readyState === WebSocket.OPEN) socket.send(text);
+  };
+
+  /** The last crash not yet sent: the error screen can come up with the link down. */
+  let crash: string | null = null;
+  const crashed = (what: RpcCrash): void => {
+    crash = JSON.stringify(what);
+    if (linked && socket?.readyState === WebSocket.OPEN) {
+      socket.send(crash);
+      crash = null;
+    }
   };
 
   /** The link went down: dial at once, and cover the window if it stays down. */
@@ -245,6 +258,10 @@ export function openWebLink(events: WebLinkEvents, signal: AbortSignal): WebLink
     linked = true;
     welcomedOnce = true;
     for (const entry of held) ws.send(entry.text);
+    if (crash !== null) {
+      ws.send(crash);
+      crash = null;
+    }
     if (returning) health.up(frame.resumed);
     back();
     if (renewed) events.renewed();
@@ -376,7 +393,8 @@ export function openWebLink(events: WebLinkEvents, signal: AbortSignal): WebLink
     send,
     get covered() {
       return covered;
-    }
+    },
+    crashed
   };
 }
 

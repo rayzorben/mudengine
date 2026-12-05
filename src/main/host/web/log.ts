@@ -1,7 +1,8 @@
 /**
  * `web.log` in the log directory: what happened to each browser tab's link
- * (connected, dropped and why, came back, let go) and each tab's own report
- * of how it fared (`RpcReport`). The container's console dies with it; this
+ * (connected, dropped and why, came back, let go), each tab's own report
+ * of how it fared (`RpcReport`), and the error screen a tab drew with what
+ * threw (`RpcCrash`). The container's console dies with it; this
  * file is on the volume. Appended without holding the thread, one write at a
  * time, and started afresh as `web.log.1` past `tuning.web.logBytes`.
  */

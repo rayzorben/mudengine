@@ -17,6 +17,7 @@ import type {
   RpcOutbound,
   RpcPush,
   RpcReply,
+  RpcCrash,
   RpcReport,
   RpcRequest,
   RpcWelcome
@@ -63,6 +64,8 @@ export interface TabEvents {
   ended(id: number): void;
   /** How the tab says it fared. */
   report(tab: Tab, report: RpcReport): void;
+  /** The tab drew its error screen, and what threw. */
+  crash(tab: Tab, crash: RpcCrash): void;
   log(line: string): void;
 }
 
@@ -93,9 +96,10 @@ export class TabSessions {
     connection.onMessage = (text) => {
       const message = parse(text);
       if (message === UNREAD_REPORT) {
-        // Only figures for the log: a bad one costs the log a line, never the
-        // link, whose close would also cost a held request (`webLink.ts`).
-        this.events.log(`web: a report from ${remote} did not parse; dropped.`);
+        // Only for the log (a report or a crash): a bad one costs the log a
+        // line, never the link, whose close would also cost a held request
+        // (`webLink.ts`).
+        this.events.log(`web: a report or crash from ${remote} did not parse; dropped.`);
         return;
       }
       if (message === null) {
@@ -120,6 +124,10 @@ export class TabSessions {
       }
       if (message.k === 'report') {
         this.events.report(tab, message);
+        return;
+      }
+      if (message.k === 'crash') {
+        this.events.crash(tab, message);
         return;
       }
       if (tab.link.takes(message.q)) this.events.request(tab, message);
@@ -339,5 +347,5 @@ function parse(text: string): RpcInbound | typeof UNREAD_REPORT | null {
   const message = asRpcInbound(value);
   if (message !== null) return message;
   const kind = typeof value === 'object' && value !== null ? (value as { k?: unknown }).k : null;
-  return kind === 'report' ? UNREAD_REPORT : null;
+  return kind === 'report' || kind === 'crash' ? UNREAD_REPORT : null;
 }

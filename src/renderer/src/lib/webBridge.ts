@@ -42,6 +42,7 @@ import {
 import { trimArgs, type RpcOutbound } from '@shared/rpc';
 import { t } from './i18n';
 import { hasHomePicker, pickFromHome, type PickKind } from './pickers';
+import { setCrashSink } from './crashReport';
 import { openWebLink } from './webLink';
 
 type Listener = (payload: unknown) => void;
@@ -122,6 +123,8 @@ export function createWebBridge(onRenewed: () => void, signal: AbortSignal): Ipc
     },
     signal
   );
+  setCrashSink(link.crashed);
+  signal.addEventListener('abort', () => setCrashSink(null));
 
   const send = (channel: string, ...args: unknown[]): void => {
     link.send({ k: 'send', c: channel, a: trimArgs(args) });

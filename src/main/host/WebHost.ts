@@ -238,6 +238,10 @@ export function createWebHost(layout: Layout): Host {
     },
     report: (tab, { k: _report, ...figures }) =>
       log?.write(`web: tab ${tab.id} fared ${JSON.stringify(figures)}`),
+    crash: (tab, { message, stack, components }) =>
+      log?.write(
+        `web: tab ${tab.id} drew its error screen: ${message}\n${stack}\ncomponents:${components}`
+      ),
     log: sayAndKeep
   });
 

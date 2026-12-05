@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { TabSessions, type Tab, type TabEvents, type TabSocket } from '../web/tabs';
-import { PAGE_CLOSED, PATCH_UNFIT, type RpcRequest } from '../../../shared/rpc';
+import { PAGE_CLOSED, PATCH_UNFIT, type RpcCrash, type RpcRequest } from '../../../shared/rpc';
 
 /** A socket that keeps what it was sent and can be told the tab spoke or left. */
 class FakeSocket implements TabSocket {
@@ -33,6 +33,7 @@ function open() {
   const requests: Array<{ tab: number; request: RpcRequest }> = [];
   const opened: number[] = [];
   const ended: number[] = [];
+  const crashes: Array<{ tab: number; crash: RpcCrash }> = [];
   const windows = new Map<number, Tab>();
   const events: TabEvents = {
     opened: (tab) => {
@@ -44,6 +45,7 @@ function open() {
     request: (tab, request) => requests.push({ tab: tab.id, request }),
     ended: (id) => ended.push(id),
     report: () => {},
+    crash: (tab, crash) => crashes.push({ tab: tab.id, crash }),
     log: () => {}
   };
   const tabs = new TabSessions(2, events);
@@ -53,7 +55,7 @@ function open() {
     if (tab === undefined) throw new Error(`no tab ${id}`);
     return tab;
   };
-  return { tabs, requests, opened, ended, tabOf };
+  return { tabs, requests, opened, ended, crashes, tabOf };
 }
 
 /** A socket that has said hello, and the tab it became. */
@@ -84,6 +86,29 @@ describe('a browser tab kept across its sockets', () => {
     const { welcome } = join(tabs, FIRST);
     expect(welcome).toMatchObject({ k: 'welcome', tab: 2, resumed: false, got: 0 });
     expect(opened).toEqual([2]);
+  });
+
+  it('hands on the error screen a tab drew, with what threw', () => {
+    const { tabs, crashes } = open();
+    const { socket } = join(tabs, FIRST);
+    socket.say({
+      k: 'crash',
+      message: 'c2 is not a function',
+      stack: 'at x',
+      components: 'at PhoneShell'
+    });
+    expect(crashes).toEqual([
+      {
+        tab: 2,
+        crash: {
+          k: 'crash',
+          message: 'c2 is not a function',
+          stack: 'at x',
+          components: 'at PhoneShell'
+        }
+      }
+    ]);
+    expect(socket.closed).toBeNull();
   });
 
   it('closes a socket that speaks before its hello', () => {
@@ -241,6 +266,7 @@ describe('a browser tab kept across its sockets', () => {
       request: () => {},
       ended: () => {},
       report: () => {},
+      crash: () => {},
       log: (line) => logged.push(line)
     });
     const { socket } = join(tabs, FIRST);

@@ -128,7 +128,23 @@ export interface RpcReport extends TabHealthFigures {
   k: 'report';
 }
 
-export type RpcInbound = RpcRequest | RpcHello | RpcAck | RpcReport;
+/** The longest a crash's message, stack or component list may be, each. */
+export const CRASH_CHARS = 4000;
+
+/**
+ * The tab drew its error screen: what threw, where, and in which components,
+ * for `logs/web.log`. A phone's console is out of reach, and a crash only it
+ * showed (Ray, 2026-12-05: `c2 is not a function` every other screen) left
+ * nothing to find the cause by.
+ */
+export interface RpcCrash {
+  k: 'crash';
+  message: string;
+  stack: string;
+  components: string;
+}
+
+export type RpcInbound = RpcRequest | RpcHello | RpcAck | RpcReport | RpcCrash;
 
 /** An invoke answered. */
 export interface RpcResult {
@@ -269,6 +285,7 @@ export function asRpcInbound(value: unknown): RpcInbound | null {
   }
   if (value['k'] === 'ack') return isCount(value['n']) ? { k: 'ack', n: value['n'] } : null;
   if (value['k'] === 'report') return asReport(value);
+  if (value['k'] === 'crash') return asCrash(value);
   if (!isId(value['q']) || !isChannel(value['c']) || !Array.isArray(value['a'])) return null;
   if (value['k'] === 'send') return { k: 'send', q: value['q'], c: value['c'], a: value['a'] };
   if (value['k'] === 'invoke' && isId(value['id'])) {
@@ -320,6 +337,14 @@ function asReport(value: Record<string, unknown>): RpcReport | null {
     visible: value['visible'],
     closes: closes as string[]
   };
+}
+
+function asCrash(value: Record<string, unknown>): RpcCrash | null {
+  const { message, stack, components } = value;
+  const fits = (text: unknown): text is string =>
+    typeof text === 'string' && text.length <= CRASH_CHARS;
+  if (!fits(message) || !fits(stack) || !fits(components)) return null;
+  return { k: 'crash', message, stack, components };
 }
 
 /** What the client may say back. */

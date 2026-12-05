@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { asRpcFrame, asRpcInbound, trimArgs } from '../rpc';
+import { asRpcFrame, asRpcInbound, CRASH_CHARS, trimArgs } from '../rpc';
 
 /*
  * Both ends of the web transport parse what they are sent. A message that
@@ -8,6 +8,18 @@ import { asRpcFrame, asRpcInbound, trimArgs } from '../rpc';
  * than answered in a shape nobody expects.
  */
 describe('asRpcInbound', () => {
+  it('takes a crash up to its cap on each field, and refuses one past it', () => {
+    const at = 'x'.repeat(CRASH_CHARS);
+    expect(asRpcInbound({ k: 'crash', message: at, stack: '', components: '' })).toEqual({
+      k: 'crash',
+      message: at,
+      stack: '',
+      components: ''
+    });
+    expect(asRpcInbound({ k: 'crash', message: 'm', stack: `${at}x`, components: '' })).toBeNull();
+    expect(asRpcInbound({ k: 'crash', message: 'm', stack: '' })).toBeNull();
+  });
+
   it('accepts a numbered send and invoke', () => {
     expect(asRpcInbound({ k: 'send', q: 1, c: 'session:input', a: ['smoke', 'n\r'] })).toEqual({
       k: 'send',
