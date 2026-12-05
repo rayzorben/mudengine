@@ -481,6 +481,21 @@ export function experienceOf(facts: ExperienceProgress): {
 }
 
 /**
+ * How far through the level held the character is, 0 to 1: the game view's
+ * bar and the phone's read the same figure. Null where the table prices
+ * neither end of the level, never 0.
+ */
+export function levelShare(facts: ExperienceProgress): number | null {
+  const { standing } = experienceOf(facts);
+  const row = (level: number | null) =>
+    level === null ? undefined : facts.expTable?.rows.find((one) => one.level === level);
+  const from = row(standing?.level ?? null)?.experience ?? null;
+  const to = row(standing?.next ?? null)?.experience ?? null;
+  if (facts.exp === null || from === null || to === null || to <= from) return null;
+  return Math.max(0, Math.min(1, (facts.exp - from) / (to - from)));
+}
+
+/**
  * Whether the next level is paid for and no row prices a level above what is
  * held. `exp` states only the next level's price, so past it the cards have
  * nothing to count down to until `? exp` prints the levels after (rayzor,

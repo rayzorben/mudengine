@@ -1,8 +1,13 @@
 /**
  * The phone shell's vocabulary: when it replaces the desktop layout, which
- * tabs it has, the commands its chips send, and how a line the server coloured
- * is cut into runs a chrome element can wear. See `mudengine-ui` › the phone shell.
+ * pages it has, the commands its chips send, and how a line the server
+ * coloured is cut, folded and read for a chrome element to wear.
  */
+
+import type { BlockType } from '@shared/blocks';
+import type { Vitals } from '@shared/character';
+import { parseRemoteReply, sheetFields } from '@shared/remotes';
+import { t } from './i18n';
 
 /** A small touch screen. A desktop window dragged narrow is not one, so a pointer is part of the question. */
 export const PHONE_QUERY = '(max-width: 640px) and (pointer: coarse)';
@@ -13,16 +18,129 @@ export function phoneWanted(search: string, matches: boolean): boolean {
   return asked === '1' ? true : asked === '0' ? false : matches;
 }
 
-export const PHONE_TABS = ['terminal', 'chat', 'pack', 'loops', 'map'] as const;
-export type PhoneTab = (typeof PHONE_TABS)[number];
+/**
+ * The shell's pages. A phone is mostly for watching a character the automation
+ * plays (user, 2026-12-05), so the tab bar holds the four pages that is about
+ * and More opens the Pack.
+ */
+export const PHONE_PAGES = ['watch', 'chat', 'go', 'loops', 'pack'] as const;
+export type PhonePage = (typeof PHONE_PAGES)[number];
 
-/** What the chips above the command field send: the realm's own words, so they stay in code. */
-export const PHONE_CHIPS: readonly string[] = ['n', 'e', 's', 'w', 'u', 'd', 'look', 'rest', 'i'];
+/** The pages on the tab bar, in its order; the rest are under More. */
+export const PHONE_NAV = ['watch', 'chat', 'go', 'loops'] as const satisfies readonly PhonePage[];
+
+/** What Watch shows under the character: what happened, or the server's own text. */
+export const WATCH_FACES = ['story', 'terminal'] as const;
+export type WatchFace = (typeof WATCH_FACES)[number];
+
+/**
+ * The keys the typing sheet offers once its switch is on: the realm's own
+ * words, so they stay in code. Off by default, since the automation moves and
+ * fights (user, 2026-12-05).
+ */
+export const PHONE_CHIPS: readonly string[] = ['n', 'e', 's', 'w', 'u', 'd', 'look', 'rest', 'a'];
+
+/** Chat's filters, the closed list beside its type; `all` is every line said. */
+export const CHAT_FILTERS = [
+  'all',
+  'telepath',
+  'gossip',
+  'broadcast',
+  'gang',
+  'auction',
+  'room'
+] as const;
+export type ChatFilter = (typeof CHAT_FILTERS)[number];
+
+const FILTER_TYPES: Record<Exclude<ChatFilter, 'all'>, readonly BlockType[]> = {
+  telepath: ['conversation-telepath', 'conversation-page'],
+  gossip: ['conversation-gossip'],
+  broadcast: ['conversation-broadcast'],
+  gang: ['conversation-gangpath'],
+  auction: ['conversation-auction'],
+  room: ['conversation-local', 'conversation-directed', 'conversation-yell', 'conversation-action']
+};
+
+/** Whether a line said on a channel shows under a filter. */
+export function inFilter(type: BlockType, filter: ChatFilter): boolean {
+  return filter === 'all' || FILTER_TYPES[filter].includes(type);
+}
+
+/** The filter a line said shows under besides `all`, its channel's name on the page. */
+export function filterOf(type: BlockType): ChatFilter {
+  return CHAT_FILTERS.find((one) => one !== 'all' && FILTER_TYPES[one].includes(type)) ?? 'all';
+}
+
+/** What the character is doing, as the banner says it; the first that holds wins. */
+export const PHONE_ACTIVITIES = ['fighting', 'resting', 'walking', 'looping', 'idle'] as const;
+export type PhoneActivity = (typeof PHONE_ACTIVITIES)[number];
+
+export function activityOf(facts: {
+  engaged: boolean;
+  resting: boolean;
+  walking: boolean;
+  looping: boolean;
+}): PhoneActivity {
+  if (facts.engaged) return 'fighting';
+  if (facts.resting) return 'resting';
+  if (facts.walking) return 'walking';
+  if (facts.looping) return 'looping';
+  return 'idle';
+}
+
+/** A line, or a run of status lines folded into one mark with how many it holds. */
+export type FoldedLine<T> = { kind: 'line'; line: T } | { kind: 'fold'; first: T; count: number };
+
+/**
+ * The lines with each run of status lines folded. A status line after every
+ * command wraps to two rows on a phone and buried what happened (Ray's
+ * screenshot, 2026-12-05); the vitals above say what it said. Blank lines
+ * inside a run go into it.
+ */
+export function foldStatlines<T extends { plain: string }>(
+  lines: readonly T[],
+  isStatline: (plain: string) => boolean
+): FoldedLine<T>[] {
+  const out: FoldedLine<T>[] = [];
+  for (const line of lines) {
+    const last = out[out.length - 1];
+    if (isStatline(line.plain)) {
+      if (last?.kind === 'fold') out[out.length - 1] = { ...last, count: last.count + 1 };
+      else out.push({ kind: 'fold', first: line, count: 1 });
+    } else if (last?.kind === 'fold' && line.plain.trim() === '') continue;
+    else out.push({ kind: 'line', line });
+  }
+  return out;
+}
+
+/**
+ * The `{STR=160,…,LVL=59}` a party member's client telepaths back for
+ * `@stats`, read by the parser the party frames read it with, as key and
+ * figure; null for any other line.
+ */
+export function statPairs(message: string): Array<readonly [string, number]> | null {
+  const reply = parseRemoteReply(message);
+  return reply?.kind === 'stats' ? sheetFields(reply.sheet) : null;
+}
 
 /** How much of a pool is left, 0 to 1, or null while either figure is unknown (never 0). */
 export function fraction(value: number | null, max: number | null): number | null {
   if (value === null || max === null || max <= 0) return null;
   return Math.min(1, Math.max(0, value / max));
+}
+
+/**
+ * Whether the character has a second pool to show. Unknown mana is still a
+ * pool (a caster before its first statline); only a class the statline and
+ * stat sheet have said nothing of mana for has none.
+ */
+export function hasPool(vitals: Pick<Vitals, 'mana' | 'manaMax' | 'manaType'>): boolean {
+  return vitals.mana !== null || vitals.manaMax !== null || vitals.manaType !== null;
+}
+
+/** The name of the character's second pool, as its statline prints it. */
+export function poolLabel(manaType: Vitals['manaType']): string {
+  return manaType === 'KAI' ? t('phone.vitals.kai') : t('phone.vitals.mana');
 }
 
 /** A tone a run wears, from the SGR colour the server chose. */

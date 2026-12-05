@@ -536,7 +536,6 @@ export default function App() {
     api,
     sessions,
     railOpen,
-    phoneShown: phone,
     streamFloating: cards.floatOf('stream') !== undefined,
     debugOpen,
     patchView
@@ -1276,6 +1275,7 @@ export default function App() {
       {phone && (
         <PhoneShell
           api={api}
+          bands={config.ui.vitals}
           chooseLoop={chooseLoop}
           loadMap={loadMap}
           loops={loopsModal}

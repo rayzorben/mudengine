@@ -8,7 +8,7 @@
 import { memo, type ReactNode } from 'react';
 
 import type { CharacterState } from '@shared/character';
-import { experienceOf } from '@shared/experience';
+import { experienceOf, levelShare } from '@shared/experience';
 import { levelIn, type CombatTally } from '@shared/tally';
 import { coinText } from '../../lib/coins';
 import { t } from '../../lib/i18n';
@@ -92,14 +92,7 @@ function PlayerBar({
   const perHour = statsExpRate(character.tally, statsBase, now);
   const toLevel = levelIn(owed.value, perHour);
   const nextAt = standing?.next ?? null;
-  const row = (level: number | null) =>
-    level === null ? undefined : progress.expTable?.rows.find((one) => one.level === level);
-  const from = row(standing?.level ?? null)?.experience ?? null;
-  const to = row(nextAt)?.experience ?? null;
-  const expShare =
-    progress.exp === null || from === null || to === null || to <= from
-      ? null
-      : Math.max(0, Math.min(1, (progress.exp - from) / (to - from)));
+  const expShare = levelShare(progress);
   const pool = vitals.manaType === 'KAI' ? 'kai' : 'mana';
   const marks = [
     ...(restBelow === null

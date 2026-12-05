@@ -1313,26 +1313,66 @@ phone:
   nav:
     aria: Tabs
   tab:
-    terminal: Terminal
+    watch: Watch
     chat: Chat
-    pack: Pack
+    go: Go
     loops: Loops
-    map: Map
-  ring:
-    hp: 'Health {value} of {max}'
-    mana: 'Mana {value} of {max}'
+    pack: Pack
+    more: More
+  more:
+    aria: More
+  activity:
+    auto: 'Auto · {doing}'
+    fighting: fighting
+    resting: resting
+    walking: walking
+    looping: looping
+    idle: idle
+  hero:
+    hereAria: In the room
+  vitals:
+    hp: HP
+    mana: MA
+    kai: KAI
+    exp: Exp
+  watch:
+    facesAria: What to show
+    story: Story
+    terminal: Terminal
+    type: Type a command
+  story:
+    aria: What happened
+    empty: Nothing has happened since this screen opened.
   terminal:
     aria: What the server sent
     empty: Nothing has arrived yet.
+    statline: statline
+    statlines: 'statline ×{count}'
+  typing:
+    recentAria: Sent lately
+    keys: Show movement and attack keys
   chat:
     aria: What was said
     empty: Nobody has said anything yet.
+    filterAria: Channels to show
+    to: 'To {name}'
+    filter:
+      all: All
+      telepath: Telepath
+      gossip: Gossip
+      broadcast: Broadcast
+      gang: Gangpath
+      auction: Auction
+      room: Room
   dock:
-    chipsAria: Quick commands
+    chipsAria: Movement and attack keys
+    channelsAria: Channel to talk on
     fieldAria: Command
     placeholder: Command
     send: Send
   loops:
+    looping: Looping
+    rate: 'Exp rate {rate}'
     runningAria: The loop that is running
     unnamed: A loop
     stop: 'Stop {stop} of {stops}'
@@ -1351,7 +1391,6 @@ phone:
     goAria: Go to a room
     goTo: Go to a room
     go: Go
-    padAria: Step by hand
 # Command palette: entries, groups, hints and chrome.
 # The game view (todo 140): the world map, the arena and the HUD, from the palette.
 game:

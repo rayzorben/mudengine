@@ -272,11 +272,21 @@
   --phone-target: 44px;
   --phone-radius: 20px;
   --phone-gap: 8px;
-  --phone-gradient: linear-gradient(
-    135deg,
-    var(--accent),
-    color-mix(in srgb, var(--accent) 55%, var(--marker))
+  /* Ember (user, 2026-12-05): the phone's amber accent, at the bank mark's hue. */
+  --phone-ember: color-mix(in srgb, var(--game-bank) 70%, var(--game-tavern));
+  --phone-ember-wash: color-mix(in srgb, var(--phone-ember) 16%, transparent);
+  --phone-ember-gradient: linear-gradient(135deg, var(--phone-ember), var(--game-tavern));
+  /* The room picture's fade into the ground, so the name on it reads. */
+  --phone-hero-fade: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--ink-void) 30%, transparent) 0%,
+    color-mix(in srgb, var(--ink-void) 10%, transparent) 35%,
+    color-mix(in srgb, var(--ink-void) 75%, transparent) 72%,
+    var(--ink-void) 100%
   );
+  /* The banner the approved mockup drew on a 375px-wide phone (Ray, 2026-12-05), and its Terminal-face height. */
+  --phone-hero-h: 210px;
+  --phone-hero-short-h: 132px;
   --phone-aurora: radial-gradient(
     280px 220px at 0% 0%,
     color-mix(in srgb, var(--marker) 22%, transparent),

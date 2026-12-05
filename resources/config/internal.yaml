@@ -2696,6 +2696,14 @@ tuning:
     # above or below.
     playerLevelNear: 5
 
+    # Lines the phone's Story keeps, newest first: a screenful several times
+    # over.
+    phoneStoryLimit: 80
+
+    # Lines the phone's typing sheet lists as sent lately, one tap to send
+    # again.
+    phoneRecentCommands: 8
+
     # The server's own combat pulse, in milliseconds. Damage per round is the
     # one figure that needs a length for a round, and the stream carries blows
     # rather than ticks. Five seconds is what MegaMUD's own status bar counted

@@ -3394,6 +3394,10 @@ const TUNING_DEFAULTS = {
      * above or below.
      */
     playerLevelNear: 5,
+    /** Lines the phone's Story keeps, newest first: a screenful several times over. */
+    phoneStoryLimit: 80,
+    /** Lines the phone's typing sheet lists as sent lately, one tap to send again. */
+    phoneRecentCommands: 8,
     /**
      * The server's own combat pulse, in milliseconds.
      *

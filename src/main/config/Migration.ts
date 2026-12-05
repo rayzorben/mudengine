@@ -9514,6 +9514,9 @@ function theTuningBlockGainedKeys(
     addKey('remotes', 'whereAgainMs', DEFAULT_INTERNAL.tuning.remotes.whereAgainMs);
     // How many levels either way the Players card calls near this character's (2026-12-02).
     addKey('view', 'playerLevelNear', DEFAULT_INTERNAL.tuning.view.playerLevelNear);
+    // What the phone's Watch page keeps: its story, and the typing sheet's recent lines (2026-12-05).
+    addKey('view', 'phoneStoryLimit', DEFAULT_INTERNAL.tuning.view.phoneStoryLimit);
+    addKey('view', 'phoneRecentCommands', DEFAULT_INTERNAL.tuning.view.phoneRecentCommands);
 
     /** A key this build no longer reads, taken out rather than left to mean nothing. */
     const dropKey = (group: string, key: string): void => {

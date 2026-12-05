@@ -1,7 +1,7 @@
 /**
- * The Map tab and its Go to: the search field first, the rooms it finds under
- * it (the rooms walked to before, then the realm's), the neighbourhood the
- * character is in, and a pad for single steps. A name several rooms share lists
+ * The Go page: the search field first, the rooms it finds under it (the rooms
+ * walked to before, then the realm's), and the neighbourhood the character is
+ * in. Single steps are in Watch's typing sheet. A name several rooms share lists
  * every one with its address; none is picked for the player. Walking is
  * `walkTo`, through the one navigation engine.
  */
@@ -20,8 +20,6 @@ import MapView from '../MapView';
 
 /** Matches listed at once: a phone reads a screenful, and the field narrows the rest. */
 const RESULTS = 12;
-/** The directions the pad steps, the world database's own short forms. */
-const PAD = ['n', 'w', 'e', 's'] as const;
 
 export interface PhoneMapProps {
   character: CharacterState;
@@ -30,12 +28,11 @@ export interface PhoneMapProps {
   load: MapLoader;
   search(query: string): Promise<FoundRoom[]>;
   goTo(room: WorldRoom): void;
-  step(direction: string): void;
-  /** Takes the keyboard off the search field once a room is chosen. */
+  /** Back to Watch once a room is chosen, to see the walk. */
   onChosen(): void;
 }
 
-function PhoneMap({ character, finds, load, search, goTo, step, onChosen }: PhoneMapProps) {
+function PhoneMap({ character, finds, load, search, goTo, onChosen }: PhoneMapProps) {
   const rooms = useRoomMarks(finds, character.corpses);
   const [query, setQuery] = useState('');
   const [zoom, setZoom] = useState(() => tuning().mapRoomPixelsSparse);
@@ -90,18 +87,6 @@ function PhoneMap({ character, finds, load, search, goTo, step, onChosen }: Phon
           rooms={rooms}
           zoom={zoom}
         />
-      </div>
-      <div className="phone-pad" role="group" aria-label={t('phone.map.padAria')}>
-        {PAD.map((direction) => (
-          <button
-            data-direction={direction}
-            key={direction}
-            onClick={() => step(direction)}
-            type="button"
-          >
-            {direction}
-          </button>
-        ))}
       </div>
     </div>
   );

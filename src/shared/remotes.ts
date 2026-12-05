@@ -1362,14 +1362,24 @@ const SHEET_KEYS = { level: 'LVL', traps: 'TRA', picklocks: 'PIC' } as const;
 export function formatStats(stats: SheetFigures): string | null {
   const sheet = memberSheetOf(stats);
   if (sheet === null) return null;
-  const fields = TRAINED_ATTRIBUTES.map(
-    (attribute) => `${STAT_KEYS[attribute]}=${sheet[attribute]}`
+  return `{${sheetFields(sheet)
+    .map(([key, value]) => `${key}=${value}`)
+    .join(',')}}`;
+}
+
+/**
+ * A sheet's fields as `@stats` sends them, key and figure, in order: the reply
+ * written, and the phone's Chat drawing a reply it read as a grid.
+ */
+export function sheetFields(sheet: MemberSheet): Array<readonly [string, number]> {
+  const fields: Array<readonly [string, number]> = TRAINED_ATTRIBUTES.map(
+    (attribute) => [STAT_KEYS[attribute], sheet[attribute]] as const
   );
   for (const [field, key] of Object.entries(SHEET_KEYS)) {
     const value = sheet[field as keyof typeof SHEET_KEYS];
-    if (value !== null) fields.push(`${key}=${value}`);
+    if (value !== null) fields.push([key, value]);
   }
-  return `{${fields.join(',')}}`;
+  return fields;
 }
 
 /** What a sheet is made from: the stat screen's figures, each null while unread. */

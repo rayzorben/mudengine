@@ -14,9 +14,9 @@ import type { ArenaPicture } from '../components/game/drawArena';
 /** What the hook reads the pictures through: the bridge's two room-art calls. */
 export type RoomArtApi = Pick<IpcApi, 'roomArt' | 'onRoomArt'>;
 
-export function useRoomArt(api: RoomArtApi, session: SessionId): ArenaPicture | null {
+/** What main holds for the room, read once and followed: the phone's banner draws its picture as is. */
+export function useRoomArtView(api: RoomArtApi, session: SessionId): RoomArtView {
   const [view, setView] = useState<RoomArtView>(NO_ROOM_ART);
-  const [image, setImage] = useState<ArenaPicture | null>(null);
   useEffect(() => {
     let live = true;
     // A push that lands before the read answers is newer than it.
@@ -37,6 +37,12 @@ export function useRoomArt(api: RoomArtApi, session: SessionId): ArenaPicture | 
       off();
     };
   }, [api, session]);
+  return view;
+}
+
+export function useRoomArt(api: RoomArtApi, session: SessionId): ArenaPicture | null {
+  const view = useRoomArtView(api, session);
+  const [image, setImage] = useState<ArenaPicture | null>(null);
   useEffect(() => {
     const { picture } = view;
     if (picture === null) {

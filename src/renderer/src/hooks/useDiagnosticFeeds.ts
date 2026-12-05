@@ -9,6 +9,7 @@
  */
 import { useCallback, useEffect, useRef, useState } from 'react';
 
+import { usePhoneView } from './usePhoneView';
 import type { SessionViews } from './useSessionViews';
 import { tuning } from '../lib/tuning';
 import type { IpcApi, SessionId, SessionSummary } from '@shared/ipc';
@@ -19,8 +20,6 @@ export interface DiagnosticFeedInputs {
   sessions: readonly Pick<SessionSummary, 'id'>[];
   /** The diagnostics rail, which draws the Stream card. */
   railOpen: boolean;
-  /** The phone shell, whose Terminal tab reads the lines. */
-  phoneShown: boolean;
   /** Whether the shown character has the Stream card floating. */
   streamFloating: boolean;
   debugOpen: boolean;
@@ -32,11 +31,12 @@ export function useDiagnosticFeeds({
   api,
   sessions,
   railOpen,
-  phoneShown,
   streamFloating,
   debugOpen,
   patchView
 }: DiagnosticFeedInputs): (sid: SessionId, has: boolean) => void {
+  // The phone shell, whose Watch page reads the lines: the window's own fact, as `App` reads it.
+  const phoneShown = usePhoneView();
   /**
    * Characters other than the shown one whose *pinned* floats include the
    * Stream card. The per-line feed is sent only while something in this window

@@ -1,6 +1,16 @@
 import { describe, expect, it } from 'vitest';
 
-import { fraction, keyboardUp, phoneWanted, runsOf } from '../phone';
+import {
+  activityOf,
+  filterOf,
+  foldStatlines,
+  fraction,
+  inFilter,
+  keyboardUp,
+  phoneWanted,
+  runsOf,
+  statPairs
+} from '../phone';
 
 describe('phoneWanted', () => {
   it('follows the media query without a flag', () => {
@@ -48,6 +58,79 @@ describe('runsOf', () => {
   it('drops cursor sequences and gives nothing for an empty line', () => {
     expect(runsOf('\x1b[79D\x1b[Kready')).toEqual([{ text: 'ready', tone: null, bold: false }]);
     expect(runsOf('')).toEqual([]);
+  });
+});
+
+describe('foldStatlines', () => {
+  const line = (plain: string) => ({ plain });
+  const isStatline = (plain: string) => plain.startsWith('[HP=');
+
+  it('folds a run of statlines and the blank lines inside it into one mark', () => {
+    const lines = [
+      line('se'),
+      line('[HP=9/216]:'),
+      line(''),
+      line('[HP=9/216]:'),
+      line('small wraith casts agony on you for 26 damage!')
+    ];
+    expect(foldStatlines(lines, isStatline)).toEqual([
+      { kind: 'line', line: lines[0] },
+      { kind: 'fold', first: lines[1], count: 2 },
+      { kind: 'line', line: lines[4] }
+    ]);
+  });
+
+  it('keeps a blank line that is not inside a run', () => {
+    const lines = [line('a'), line(''), line('b')];
+    expect(foldStatlines(lines, isStatline).map((one) => one.kind)).toEqual([
+      'line',
+      'line',
+      'line'
+    ]);
+  });
+});
+
+describe('statPairs', () => {
+  it("reads a party member's @stats reply as key and figure, in the order it was sent", () => {
+    expect(statPairs('{STR=160,INT=80,WIL=80,AGI=122,HEA=81,CHA=50,LVL=59,TRA=0}')).toEqual([
+      ['STR', 160],
+      ['INT', 80],
+      ['WIL', 80],
+      ['AGI', 122],
+      ['HEA', 81],
+      ['CHA', 50],
+      ['LVL', 59],
+      ['TRA', 0]
+    ]);
+  });
+
+  it('is null for any other reply or line', () => {
+    expect(statPairs('{HP=810/872,MA=171/189}')).toBeNull();
+    expect(statPairs('{mudengine 0.14.1}')).toBeNull();
+    expect(statPairs('@stats')).toBeNull();
+  });
+});
+
+describe('activityOf', () => {
+  it('says the first that holds: a fight over a rest over a walk over a loop', () => {
+    const none = { engaged: false, resting: false, walking: false, looping: false };
+    expect(activityOf(none)).toBe('idle');
+    expect(activityOf({ ...none, looping: true, walking: true })).toBe('walking');
+    expect(activityOf({ ...none, looping: true, resting: true })).toBe('resting');
+    expect(activityOf({ ...none, resting: true, engaged: true })).toBe('fighting');
+  });
+});
+
+describe('chat filters', () => {
+  it('shows a telepath under Telepath and All, and nowhere else', () => {
+    expect(inFilter('conversation-telepath', 'all')).toBe(true);
+    expect(inFilter('conversation-telepath', 'telepath')).toBe(true);
+    expect(inFilter('conversation-telepath', 'gossip')).toBe(false);
+  });
+
+  it('names the filter each channel shows under', () => {
+    expect(filterOf('conversation-gangpath')).toBe('gang');
+    expect(filterOf('conversation-local')).toBe('room');
   });
 });
 

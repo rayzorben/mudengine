@@ -1,43 +1,62 @@
 /**
  * The phone shell: the interface a small touch window shows in place of the
- * desktop layout. Five tabs (Terminal, Chat, Pack, Loops, Map) under a
- * vitals header, a floating tab capsule, and a command capsule on the two
- * tabs that talk to the game. The consoles stay mounted under it, as under the
- * game view, so no session is reopened and the size sent to the server holds.
+ * desktop layout. A phone is mostly for watching a character the automation
+ * plays (user, 2026-12-05), so it opens on Watch, and the tab bar holds Watch,
+ * Chat, Go and Loops, with the Pack and the character switcher under More.
+ * The consoles stay mounted under it, as under the game view, so no session is
+ * reopened and the size sent to the server holds.
  *
- * With a keyboard up the shell is the height still visible, the tab capsule
- * is gone and the header is one line: the command field rests on the keys.
- * Every command goes through the same `input` the console's keys do.
+ * With a keyboard up the shell is the height still visible and the tab bar is
+ * gone. Every command goes through the same `input` the console's keys do.
  */
-import { memo, useCallback, useState } from 'react';
+import { memo, useCallback, useMemo, useState } from 'react';
 
+import type { VitalsUiConfig } from '@shared/config';
 import type { FoundRoom } from '@shared/destinations';
 import type { IpcApi, SessionId, SessionSummary } from '@shared/ipc';
 import type { MapLoader } from '@shared/map';
+import { roomPictureUrl } from '@shared/roomArt';
 import type { WorldRoom } from '@shared/world';
 import type { LoopsModalState } from '../../hooks/useLoopsModal';
 import { useKeyboardHeight } from '../../hooks/useKeyboardHeight';
+import { usePhoneStory } from '../../hooks/usePhoneStory';
+import { useRoomArtView } from '../../hooks/useRoomArt';
 import type { SessionView } from '../../hooks/useSessionViews';
 import { t } from '../../lib/i18n';
 import type { LoopChoice, LoopDestination } from '../../lib/loops';
 import { walkTo } from '../../lib/walkTo';
-import { PHONE_TABS, type PhoneTab } from '../../lib/phone';
+import { activityOf, PHONE_NAV, type PhonePage } from '../../lib/phone';
 import { PackBody } from '../game/PackPanel';
 import PhoneChat from './PhoneChat';
 import PhoneCharacters from './PhoneCharacters';
 import PhoneDock from './PhoneDock';
 import PhoneHeader from './PhoneHeader';
+import type { LoopFacts } from './PhoneLoopCard';
 import PhoneLoops from './PhoneLoops';
 import PhoneMap from './PhoneMap';
-import PhoneTerminal from './PhoneTerminal';
+import PhoneMore from './PhoneMore';
+import PhoneWatch from './PhoneWatch';
 
 export interface PhoneShellProps {
-  api: Pick<IpcApi, 'input' | 'stopMoving' | 'routeTo' | 'walkRoute'>;
+  api: Pick<
+    IpcApi,
+    | 'input'
+    | 'stopMoving'
+    | 'routeTo'
+    | 'walkRoute'
+    | 'portrait'
+    | 'onPortrait'
+    | 'roomArt'
+    | 'onRoomArt'
+    | 'onBlock'
+  >;
   session: SessionId;
   /** Every character in this window, and the choice of which one shows. */
   sessions: readonly SessionSummary[];
   onSelect(session: SessionId): void;
   view: SessionView;
+  /** Where health and mana turn to caution and critical, the player's own. */
+  bands: VitalsUiConfig;
   loops: Pick<LoopsModalState, 'rows' | 'loading' | 'load'>;
   chooseLoop(choice: LoopChoice, destination: LoopDestination): void;
   loadMap: MapLoader;
@@ -46,12 +65,19 @@ export interface PhoneShellProps {
   openRouteOn(room: WorldRoom, search: null): void;
 }
 
-const TAB_ICONS: Record<PhoneTab, string> = {
-  terminal: '⌨',
+/** One glyph per tab; drawn, so it stays in code. */
+const NAV_ICONS: Record<(typeof PHONE_NAV)[number], string> = {
+  watch: '◉',
   chat: '💬',
-  pack: '🎒',
-  loops: '↻',
-  map: '⌖'
+  go: '⌖',
+  loops: '↻'
+};
+
+const NAV_LABELS: Record<(typeof PHONE_NAV)[number], string> = {
+  watch: t('phone.tab.watch'),
+  chat: t('phone.tab.chat'),
+  go: t('phone.tab.go'),
+  loops: t('phone.tab.loops')
 };
 
 function PhoneShell({
@@ -60,97 +86,141 @@ function PhoneShell({
   sessions,
   onSelect,
   view,
+  bands,
   loops,
   chooseLoop,
   loadMap,
   searchRooms,
   openRouteOn
 }: PhoneShellProps) {
-  const [tab, setTab] = useState<PhoneTab>('terminal');
-  const [picking, setPicking] = useState(false);
-  const pick = useCallback(() => setPicking(true), []);
-  const unpick = useCallback(() => setPicking(false), []);
+  const [page, setPage] = useState<PhonePage>('watch');
+  const [sheet, setSheet] = useState<'more' | 'characters' | null>(null);
+  const closeSheet = useCallback(() => setSheet(null), []);
+  const pick = useCallback(() => setSheet('characters'), []);
+  const openPack = useCallback(() => setPage('pack'), []);
   const keyboard = useKeyboardHeight();
+  const story = usePhoneStory(api, session);
+  const picture = useRoomArtView(api, session).picture;
+  const art = picture === null ? null : roomPictureUrl(picture);
   const send = useCallback((line: string) => void api.input(session, `${line}\r`), [api, session]);
   const stop = useCallback(() => void api.stopMoving(session), [api, session]);
   const goTo = useCallback(
     (room: WorldRoom) => walkTo(room, { api, session, openRouteOn }),
     [api, session, openRouteOn]
   );
-  const toTerminal = useCallback(() => setTab('terminal'), []);
+  const toWatch = useCallback(() => setPage('watch'), []);
   const { character } = view;
+  const loop = useMemo<LoopFacts>(
+    () => ({ progress: view.loop, tally: character.tally, statsBase: view.statsBase, stop }),
+    [view.loop, character.tally, view.statsBase, stop]
+  );
   return (
     <div
       className="phone-shell"
       data-keyboard={keyboard.up ? 'up' : undefined}
-      data-tab={tab}
+      data-page={page}
       style={{ height: keyboard.height }}
     >
-      <PhoneHeader character={character} compact={keyboard.up} onPick={pick} />
+      {page !== 'watch' && (
+        <PhoneHeader
+          api={api}
+          bands={bands}
+          character={character}
+          compact={keyboard.up}
+          onPick={pick}
+          session={session}
+        />
+      )}
       <main className="phone-page">
-        {tab === 'terminal' && <PhoneTerminal lines={view.lines} />}
-        {tab === 'chat' && <PhoneChat self={character.name} talk={view.talk} />}
-        {tab === 'pack' && (
+        {page === 'watch' && (
+          <PhoneWatch
+            activity={activityOf({
+              engaged: character.combat.engaged,
+              resting: character.vitals.resting || character.vitals.meditating,
+              walking: view.walk.status === 'walking',
+              looping: view.loop.status === 'running'
+            })}
+            api={api}
+            art={art}
+            auto={view.automation.enabled}
+            bands={bands}
+            character={character}
+            keyboard={keyboard.up}
+            lines={view.lines}
+            loop={loop}
+            onPick={pick}
+            send={send}
+            session={session}
+            story={story}
+          />
+        )}
+        {page === 'chat' && (
+          <PhoneChat players={view.players} self={character.name} talk={view.talk} />
+        )}
+        {page === 'pack' && (
           <div className="phone-pack">
             <PackBody character={character} />
           </div>
         )}
-        {tab === 'loops' && (
+        {page === 'loops' && (
           <PhoneLoops
             choose={chooseLoop}
             load={loops.load}
             loading={loops.loading}
-            progress={view.loop}
             rows={loops.rows}
-            stop={stop}
+            art={art}
+            loop={loop}
           />
         )}
-        {tab === 'map' && (
+        {page === 'go' && (
           <PhoneMap
             character={character}
             finds={view.finds}
             goTo={goTo}
             load={loadMap}
-            onChosen={toTerminal}
+            onChosen={toWatch}
             search={searchRooms}
-            step={send}
           />
         )}
       </main>
-      {picking && (
+      {page === 'chat' && <PhoneDock send={send} />}
+      {sheet === 'characters' && (
         <PhoneCharacters
           active={session}
-          onClose={unpick}
+          onClose={closeSheet}
           onSelect={onSelect}
           sessions={sessions}
         />
       )}
-      {(tab === 'terminal' || tab === 'chat') && <PhoneDock send={send} talking={tab === 'chat'} />}
+      {sheet === 'more' && (
+        <PhoneMore onClose={closeSheet} openPack={openPack} pickCharacter={pick} />
+      )}
       {!keyboard.up && (
-        <nav aria-label={t('phone.nav.aria')} className="phone-nav phone-glass">
-          {PHONE_TABS.map((one) => (
+        <nav aria-label={t('phone.nav.aria')} className="phone-nav">
+          {PHONE_NAV.map((one) => (
             <button
-              aria-current={one === tab ? 'page' : undefined}
+              aria-current={one === page ? 'page' : undefined}
               key={one}
-              onClick={() => setTab(one)}
+              onClick={() => setPage(one)}
               type="button"
             >
-              <span aria-hidden="true">{TAB_ICONS[one]}</span>
-              {one === tab && <span>{TAB_LABELS[one]}</span>}
+              <span aria-hidden="true">{NAV_ICONS[one]}</span>
+              <span>{NAV_LABELS[one]}</span>
             </button>
           ))}
+          <button
+            aria-current={page === 'pack' ? 'page' : undefined}
+            aria-haspopup="true"
+            onClick={() => setSheet('more')}
+            type="button"
+          >
+            <span aria-hidden="true">⋯</span>
+            <span>{t('phone.tab.more')}</span>
+          </button>
         </nav>
       )}
     </div>
   );
 }
-
-const TAB_LABELS: Record<PhoneTab, string> = {
-  terminal: t('phone.tab.terminal'),
-  chat: t('phone.tab.chat'),
-  pack: t('phone.tab.pack'),
-  loops: t('phone.tab.loops'),
-  map: t('phone.tab.map')
-};
 
 export default memo(PhoneShell);
