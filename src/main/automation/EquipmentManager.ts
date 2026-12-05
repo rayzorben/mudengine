@@ -47,6 +47,7 @@ import {
 } from '../../shared/gear';
 import { sameItem } from '../../shared/items';
 import { BackstabHands } from './BackstabHands';
+import { GearAsks } from './GearAsks';
 import type { SessionModule } from './Module';
 import { PlaceGear, type PlaceGearSources } from './PlaceGear';
 import { WearRefused } from './WearRefused';
@@ -85,8 +86,8 @@ const OFF_ROUND: DecisionKind = 'off-round-use';
 export class EquipmentManager implements SessionModule {
   /** The set last dressed for, by name, so an unchanged situation sends nothing. */
   private wearing: string | null = null;
-  /** When each command was last proposed, so one the server swallowed is not resent per line. */
-  private readonly askedAt = new Map<string, number>();
+  /** The commands sent and not yet answered, so one the server swallowed is not resent per line. */
+  private readonly asks = new GearAsks();
   /** Items said to be missing, once each, until the situation changes. */
   private readonly saidMissing = new Set<string>();
   /** When the off-round invocation last went out. */
@@ -142,7 +143,7 @@ export class EquipmentManager implements SessionModule {
    */
   reset(): void {
     this.wearing = null;
-    this.askedAt.clear();
+    this.asks.clear();
     this.saidMissing.clear();
     this.invokedAt = 0;
     this.roundsSince = 0;
@@ -179,6 +180,8 @@ export class EquipmentManager implements SessionModule {
   /** `stepping` is the walker's next step about to go, which stands a resting character up. */
   private dress(state: CharacterState, moving: boolean, stepping: boolean): void {
     if (state.phase !== 'in-game') return;
+    // An unlisted pack shows nothing worn, which is not a `remove` answered.
+    if (state.inventory.listedAt !== null) this.asks.settle(state.inventory.items);
     /*
      * Resting, and no step about to go: a `wear` would stand the character up
      * (`EquipCommand.cs:135,143`) and the next rest tick would pay nothing
@@ -218,13 +221,13 @@ export class EquipmentManager implements SessionModule {
     const name = `${set?.name ?? ''}|${placeKey(layer)}`;
     if (name !== this.wearing) {
       /*
-       * The situation changed, so the floor below has nothing to say about it.
-       * Keeping it would be the bug it exists to prevent, inverted: a
-       * character that fights, walks and fights again inside half a minute
-       * would have the second swap refused by the first one's clock, and
-       * stand in the fight in its walking boots.
+       * The retry floor is not cleared here. The status line still says
+       * `(Resting)` between the step that puts the base kit back and the
+       * `wear` that stands the character up, so the situation reads step,
+       * rest, step, and a clear resent a `wear` whose answer was on its way
+       * (`GearAsks`). A swap the pack has shown is forgotten there, so a
+       * character that fights, walks and fights again is not held by it.
        */
-      this.askedAt.clear();
       this.saidMissing.clear();
       this.wearing = name;
     }
@@ -511,16 +514,17 @@ export class EquipmentManager implements SessionModule {
     const at = this.now();
     let asked = 0;
     for (const command of plan.commands) {
-      if (at - (this.askedAt.get(command) ?? 0) < tuning().spells.blessRetryMs) continue;
-      this.askedAt.set(command, at);
-      asked += 1;
-      this.queue.enqueue({
+      if (this.asks.waiting(command, at)) continue;
+      // Counted at the send: one that expired in the queue holds nothing back.
+      const queued = this.queue.enqueue({
         command,
         priority,
         coalesceKey: `gear:${command}`,
         expiresAt: at + tuning().spells.buffExpiresMs,
-        decision
+        decision,
+        onSent: () => this.asks.sent(command, this.now())
       });
+      if (queued) asked += 1;
     }
     // Said when something went, so the walker asking before each step does not repeat it.
     if (asked > 0 && set !== null) {

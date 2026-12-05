@@ -180,27 +180,56 @@ describe('which kit to be in', () => {
   });
 
   /*
-   * And the floor is the *situation's*, not the clock's: a character that
-   * fights, walks and fights again inside half a minute must not have the
-   * second swap refused by the first one's retry floor.
+   * The floor ends when the pack shows the answer: a character that walks,
+   * stops and walks again inside half a minute must not have the second swap
+   * held by the first one's retry floor.
    */
-  it('sends again when the situation changes back inside the retry floor', () => {
+  it('sends a swap again once the pack has shown the first one', () => {
     const manager = make();
-    const pack = [
+    const walking = [
       worn('plate boots', 'Feet'),
       worn('lifestealer', WEAPON_HAND),
       carried('brown leather boots')
     ];
-    manager.onCharacter(standing(pack), true);
+    manager.onCharacter(standing(walking), true);
     expect(sent).toEqual(['wear brown leather boots']);
     // Now walking with the leather boots on, and the base wants the plate back.
-    const after = [
+    const stopped = [
       worn('brown leather boots', 'Feet'),
       worn('lifestealer', WEAPON_HAND),
       carried('plate boots')
     ];
-    manager.onCharacter(standing(after), false);
+    manager.onCharacter(standing(stopped), false);
     expect(sent).toEqual(['wear brown leather boots', 'wear plate boots']);
+    // The plate is back on and the walk goes on, all inside the floor.
+    manager.onCharacter(standing(walking), true);
+    expect(sent).toEqual([
+      'wear brown leather boots',
+      'wear plate boots',
+      'wear brown leather boots'
+    ]);
+  });
+
+  /* The floor counts sends: a `wear` that never left the queue holds nothing back. */
+  it('asks again at once for a command the queue dropped unsent', () => {
+    const manager = make();
+    const state = standing([worn('lifestealer', WEAPON_HAND), carried('plate boots')]);
+    queue.noteTyping(true);
+    manager.onCharacter(state, false);
+    expect(queue.cancel((intent) => intent.command === 'wear plate boots')).toBe(1);
+    expect(sent).toEqual([]);
+    queue.noteTyping(false);
+    manager.onCharacter(state, false);
+    expect(sent).toEqual(['wear plate boots']);
+  });
+
+  it('sends an unanswered command again after the retry floor', () => {
+    const manager = make();
+    const state = standing([worn('lifestealer', WEAPON_HAND), carried('plate boots')]);
+    manager.onCharacter(state, false);
+    clock += 60_000;
+    manager.onCharacter(state, false);
+    expect(sent).toEqual(['wear plate boots', 'wear plate boots']);
   });
 
   it('says what a set names and the pack does not hold, once', () => {
@@ -425,6 +454,47 @@ describe('the resting set', () => {
     expect(sent).toEqual([]);
     manager.beforeStep(down(resting));
     expect(sent).toEqual(['wear copper ring']);
+  });
+
+  /*
+   * Cretin, 2026-12-05 15:43:44: the step put the base kit back, the status
+   * line still said `(Resting)` until the first `wear` landed, and the second
+   * `wear bone charm` went before the first was answered: `You do not have
+   * bone charm left unequipped.`
+   */
+  it('does not wear the base kit twice when the rest ends on its own wear', () => {
+    const sets = gear({
+      sets: [
+        { name: 'Default', when: 'always', mob: '', wear: ['sash of the learned', 'bone charm'] },
+        { name: 'Resting', when: 'resting', mob: '', wear: ['trollskin belt', 'sparkling pendant'] }
+      ]
+    });
+    const slots: Record<string, string> = {
+      'sash of the learned': 'Waist',
+      'trollskin belt': 'Waist',
+      'bone charm': 'Neck',
+      'sparkling pendant': 'Neck'
+    };
+    const manager = make(sets, { slotOf: (name) => slots[name] ?? null });
+    const rested = [
+      worn('trollskin belt', 'Waist'),
+      worn('sparkling pendant', 'Neck'),
+      carried('sash of the learned'),
+      carried('bone charm')
+    ];
+    manager.beforeStep(down(rested));
+    expect(sent).toEqual(['wear sash of the learned', 'wear bone charm']);
+    // The sash is on, the prompt still says resting, and the charm's answer is not in yet.
+    const sashOn = [
+      worn('sash of the learned', 'Waist'),
+      worn('sparkling pendant', 'Neck'),
+      carried('trollskin belt'),
+      carried('bone charm')
+    ];
+    manager.onCharacter(down(sashOn), true);
+    manager.onCharacter(standing(sashOn), true);
+    manager.beforeStep(standing(sashOn));
+    expect(sent).toEqual(['wear sash of the learned', 'wear bone charm']);
   });
 });
 

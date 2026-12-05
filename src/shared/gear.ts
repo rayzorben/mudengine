@@ -284,6 +284,18 @@ export function isEquipCommand(command: string): boolean {
 }
 
 /**
+ * Whether the pack shows what a `wear` or `remove` asked for: the item worn,
+ * or no longer worn. A command neither verb built is never answered by the pack.
+ */
+export function equipAnswered(command: string, items: readonly CarriedItem[]): boolean {
+  const worn = (name: string): boolean =>
+    items.some((item) => item.equipped && sameItem(item.name, name));
+  if (command.startsWith(WEAR)) return worn(command.slice(WEAR.length));
+  if (command.startsWith(REMOVE)) return !worn(command.slice(REMOVE.length));
+  return false;
+}
+
+/**
  * Whether any worn slot but the light's is recorded.
  *
  * The button is pressed to make sure the gear is on (user, 2026-10-03, todo
