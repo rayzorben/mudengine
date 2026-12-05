@@ -26,7 +26,6 @@ import { t } from '../../lib/i18n';
 import type { LoopChoice, LoopDestination } from '../../lib/loops';
 import { walkTo } from '../../lib/walkTo';
 import { activityOf, PHONE_NAV, type PhonePage } from '../../lib/phone';
-import { PackBody } from '../game/PackPanel';
 import PhoneChat from './PhoneChat';
 import PhoneCharacters from './PhoneCharacters';
 import PhoneDock from './PhoneDock';
@@ -35,6 +34,7 @@ import type { LoopFacts } from './PhoneLoopCard';
 import PhoneLoops from './PhoneLoops';
 import PhoneMap from './PhoneMap';
 import PhoneMore from './PhoneMore';
+import PhonePack from './PhonePack';
 import PhoneWatch from './PhoneWatch';
 
 export interface PhoneShellProps {
@@ -157,11 +157,7 @@ function PhoneShell({
         {page === 'chat' && (
           <PhoneChat players={view.players} self={character.name} talk={view.talk} />
         )}
-        {page === 'pack' && (
-          <div className="phone-pack">
-            <PackBody character={character} />
-          </div>
-        )}
+        {page === 'pack' && <PhonePack character={character} />}
         {page === 'loops' && (
           <PhoneLoops
             choose={chooseLoop}

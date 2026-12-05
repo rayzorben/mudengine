@@ -8,13 +8,9 @@ import type { CarriedItem, RealmFamily } from '@shared/character';
 import { t } from '../../lib/i18n';
 import { figure } from '../../lib/stats';
 import { pictureOf, type ItemArtIndex } from '../../lib/itemArt';
-import { weightOf, type PackGroup, type Weight } from '../../lib/packGroups';
+import { weightOf, weightText, type PackGroup } from '../../lib/packGroups';
 import EntityName, { type Inspect } from '../EntityName';
 import ItemPicture from './ItemPicture';
-
-/** A lower bound reads as one: `365+` while a row cannot be weighed. */
-const weightText = ({ known, unknown }: Weight): string =>
-  unknown === 0 ? known.toLocaleString() : `${known.toLocaleString()}+`;
 
 /**
  * Where a worn item is worn, as the Inventory card says it: a word from the

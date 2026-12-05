@@ -152,7 +152,7 @@
 
 .phone-terminal,
 .phone-chat,
-.phone-pack,
+.phone-ledger,
 .phone-loops,
 .phone-map {
   flex: 1 1 0;
@@ -1062,6 +1062,167 @@
 
 .phone-sheet button[data-phase='connected'] .phone-dot {
   background: var(--ok);
+}
+
+/* -------------------------------------------------------------------- pack */
+
+.phone-ledger {
+  display: flex;
+  flex-direction: column;
+  gap: var(--phone-gap);
+}
+
+.phone-ledger-load {
+  flex: none;
+  padding: 10px 12px;
+  border: 1px solid var(--game-line);
+  border-radius: 14px;
+  background: var(--game-glass);
+}
+
+.phone-ledger-coins {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.phone-ledger-coins li {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 9px 2px 3px;
+  border: 1px solid var(--game-line);
+  border-radius: 999px;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.phone-ledger-coins .phone-ledger-pic {
+  width: 20px;
+  height: 20px;
+  border: 0;
+  padding: 0;
+  background: none;
+}
+
+.phone-ledger-group {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  margin: 6px 2px 0;
+  font-size: 14px;
+}
+
+.phone-ledger-group small {
+  color: var(--game-faint);
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.phone-ledger-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.phone-ledger-row,
+.phone-ledger-tokens {
+  display: grid;
+  grid-template-columns: 50px 1fr auto;
+  gap: 11px;
+  align-items: center;
+  padding: 6px 2px;
+}
+
+.phone-ledger-list > li + li {
+  border-top: 1px solid var(--game-line);
+}
+
+.phone-ledger-pic {
+  display: block;
+  width: 50px;
+  height: 50px;
+  padding: 2px;
+  border: 1px solid var(--game-line);
+  border-radius: 12px;
+  background: var(--game-glass);
+  object-fit: contain;
+}
+
+.phone-ledger-row b,
+.phone-ledger-tokens b {
+  display: block;
+  font-size: 14.5px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.phone-ledger-row small,
+.phone-ledger-tokens small {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-top: 1px;
+  color: var(--game-faint);
+  font-size: 11.5px;
+}
+
+.phone-ledger-row em {
+  padding: 1px 6px;
+  border-radius: 5px;
+  background: color-mix(in srgb, var(--accent) 16%, transparent);
+  color: var(--accent);
+  font-size: 9.5px;
+  font-style: normal;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+
+.phone-ledger-row em[data-weapon='true'] {
+  background: color-mix(in srgb, var(--danger) 16%, transparent);
+  color: var(--danger);
+}
+
+.phone-ledger-enc {
+  font-family: var(--font-mono);
+  font-size: 12.5px;
+  font-weight: 700;
+  text-align: right;
+}
+
+.phone-ledger-enc small {
+  display: block;
+  color: var(--game-faint);
+  font-family: var(--font-sans);
+  font-size: 10px;
+  font-weight: 500;
+}
+
+.phone-ledger-tokens {
+  grid-template-columns: auto 1fr;
+}
+
+.phone-ledger-stack {
+  display: flex;
+}
+
+.phone-ledger-stack .phone-ledger-pic {
+  width: 38px;
+  height: 38px;
+  margin-left: -12px;
+  border: 2px solid var(--ink-void);
+  border-radius: 50%;
+}
+
+.phone-ledger-stack .phone-ledger-pic:first-child {
+  margin-left: 0;
 }
 
 /* The desktop's status bar overlaid the phone's command field and tabs. */

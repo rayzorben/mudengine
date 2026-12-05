@@ -1321,6 +1321,19 @@ phone:
     more: More
   more:
     aria: More
+  pack:
+    find: Find an item
+    filterAria: What to show
+    filter:
+      all: All
+      worn: Worn
+      carried: Carried
+      keys: Keys
+      weapons: Weapons
+    enc: enc
+    weapon: weapon
+    key: key
+    damage: '{min}–{max} dmg'
   activity:
     auto: 'Auto · {doing}'
     fighting: fighting

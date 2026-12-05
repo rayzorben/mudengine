@@ -54,6 +54,8 @@ describe('the pack', () => {
     expect(isToken('quest token')).toBe(true);
     expect(isToken('No Token ')).toBe(true);
     expect(isToken('tokenized blade')).toBe(false);
+    expect(isToken('token of Rhudaur')).toBe(true);
+    expect(isToken('token of the Lost City')).toBe(true);
   });
 
   it('weighs a count as that many, keeps unknown rows apart, and splits the load', () => {

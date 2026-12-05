@@ -10,6 +10,16 @@ export function figure(value: number | null, digits = 0): string {
   return value === null ? '—' : value.toLocaleString(undefined, { maximumFractionDigits: digits });
 }
 
+/**
+ * Armour class and damage resistance as the game prints them, a tenth of the
+ * realm's figures (`195` reads `19.5`), or null for a thing with neither. The
+ * realm leaves out a figure that is zero, so a missing one is 0, not unknown.
+ */
+export function armourText(ac: number | undefined, dr: number | undefined): string | null {
+  if ((ac ?? 0) === 0 && (dr ?? 0) === 0) return null;
+  return t('cards.hunting.item.armour', { ac: (ac ?? 0) / 10, dr: (dr ?? 0) / 10 });
+}
+
 /** A share as a percentage, or a dash. `share` already returns null for 0/0. */
 export function percent(value: number | null): string {
   return value === null ? '—' : t('cards.stats.percent', { value: (value * 100).toFixed(1) });

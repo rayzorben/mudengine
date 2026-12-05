@@ -27,11 +27,12 @@ const GROUP_OF: Readonly<Record<ItemKind, Exclude<PackGroup, 'worn'>>> = {
 
 /**
  * A token is an item whose name ends in `token` (the user, 2026-10-18):
- * Paradigm's `quest token` and `no token`. The realm marks none, so the name
- * is the one sign there is.
+ * Paradigm's `quest token` and `no token`; or starts `token of` (`token of
+ * Rhudaur`: session log `2026-12-05_21-05-33_festus.log` on OCI, `i` at
+ * 21:31:55). The realm marks none, so the name is the one sign there is.
  */
 export function isToken(name: string): boolean {
-  return /\btoken$/i.test(name.trim());
+  return /\btoken$|^token of\b/i.test(name.trim());
 }
 
 export interface PackContents {
@@ -75,6 +76,11 @@ export function weightOf(items: readonly CarriedItem[]): Weight {
     if (item.encumbrance === undefined) unknown++;
     else known += item.encumbrance * (item.count ?? 1);
   return { known, unknown };
+}
+
+/** A lower bound reads as one: `365+` while a row cannot be weighed. */
+export function weightText({ known, unknown }: Weight): string {
+  return unknown === 0 ? known.toLocaleString() : `${known.toLocaleString()}+`;
 }
 
 export interface Load {

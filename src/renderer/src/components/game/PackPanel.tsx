@@ -24,8 +24,8 @@ const GROUP_LABEL: Record<PackGroup, string> = {
   other: t('game.pack.group.other')
 };
 
-/** What the pack holds, as the game view's panel and the phone's Pack tab both draw it. */
-export const PackBody = memo(function PackBody({
+/** What the pack holds, as the game view's panel draws it. */
+const PackBody = memo(function PackBody({
   character,
   inspect
 }: {

@@ -6,6 +6,7 @@
  */
 import { t } from './i18n';
 import { compact } from './rates';
+import { armourText } from './stats';
 import { UNKNOWN } from '@shared/template';
 import {
   isSpellMethod,
@@ -222,9 +223,8 @@ export function itemSummary(item: HuntItem): string {
         : t('cards.hunting.item.oneHanded')
     );
   }
-  if (item.ac !== 0 || item.dr !== 0) {
-    parts.push(t('cards.hunting.item.armour', { ac: item.ac / 10, dr: item.dr / 10 }));
-  }
+  const armour = armourText(item.ac, item.dr);
+  if (armour !== null) parts.push(armour);
   if (item.acc !== 0) {
     parts.push(
       t('cards.hunting.item.accuracy', { value: item.acc > 0 ? `+${item.acc}` : item.acc })
