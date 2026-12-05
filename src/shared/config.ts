@@ -2594,7 +2594,9 @@ export const DEFAULT_CONFIG: AppConfig = {
       size: 13
     },
     density: 'auto',
-    theme: DEFAULT_THEME,
+    // The OS appearance, so a desktop not set to dark mode opens light (the
+    // AppImage catalog's check, 2026-12-05).
+    theme: 'system',
     tabs: 'left',
     tabsAutoHide: false,
     cards: 'right',

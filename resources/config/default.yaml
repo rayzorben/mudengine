@@ -263,9 +263,10 @@ ui:
   # between them for the route on screen.
   routeView: legs
 
-  # dark | light | system
+  # system | dark | light
   #
-  # `system` follows the OS appearance and repaints live when it changes.
+  # system, the default, follows the OS appearance: dark when the desktop is
+  # set to dark mode, light when it is not, and it repaints when that changes.
   # A theme sets the chrome palette and the terminal's 16 ANSI colours
   # together; it never changes layout, spacing or the character grid. New
   # themes are registered in src/shared/themes.ts and become selectable here
@@ -274,7 +275,7 @@ ui:
   # Cycle without editing this file: Ctrl/Cmd+Shift+T, or "Cycle theme" in the
   # command palette. That choice is remembered and outranks this setting until
   # you clear it.
-  theme: dark
+  theme: system
 
   # Where the HUD meters turn yellow and then red.
   #

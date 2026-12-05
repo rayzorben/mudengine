@@ -362,6 +362,7 @@ function migrateAll(options: MigrationOptions): void {
   theDesignsTookTheGameWords(home, note);
   theShippedLoginWasCorrected(home, note, options.worlds);
   statedLineOnEnter(home, note, options.template);
+  theThemeFollowsTheSystem(home, note, options.template);
 }
 
 /**
@@ -6307,6 +6308,50 @@ function statedLineOnEnter(
     return;
   }
   note(t('notices.migration.lineOnEnter', { file: home.options }));
+}
+
+/** The paragraph above `ui.theme` while the template shipped `dark`. */
+const SHIPPED_THEME_DARK = '`system` follows the OS appearance';
+
+/**
+ * `ui.theme` follows the OS where a file still carries the paragraph that
+ * shipped it `dark` (2026-12-05, the AppImage catalog's check: a desktop not
+ * set to dark mode opened dark). Moved only under that paragraph, which is
+ * replaced in the same edit, as `autoQuestOnByDefault` does, so a file is
+ * moved once and a theme chosen afterwards stays.
+ */
+function theThemeFollowsTheSystem(
+  home: Home,
+  note: (message: string) => void,
+  template: string | undefined
+): void {
+  const fresh = templateCommentAt(template, ['ui', 'theme']);
+  if (fresh === undefined) return;
+  const moved: string[] = [];
+
+  for (const file of everySettingsFile(home)) {
+    edit(file, (document) => {
+      const ui = document.get('ui', true);
+      if (!isMap(ui)) return false;
+      const pair = ui.items.find((item) => keyText(item) === 'theme');
+      if (pair === undefined || !isScalar(pair.key)) return false;
+      if (pair.key.commentBefore?.includes(SHIPPED_THEME_DARK) !== true) return false;
+      pair.key.commentBefore = fresh;
+      if (isScalar(pair.value) && pair.value.value === 'dark') {
+        pair.value.value = DEFAULT_CONFIG.ui.theme;
+        moved.push(file);
+      }
+      return true;
+    });
+  }
+
+  if (moved.length === 0) return;
+  const params = { count: moved.length, fileList: moved.join(', ') };
+  note(
+    moved.length === 1
+      ? t('notices.migration.themeFollowsSystem.one', params)
+      : t('notices.migration.themeFollowsSystem.many', params)
+  );
 }
 
 /**

@@ -2678,3 +2678,58 @@ describe('the update channel is stated, on release and asking first', () => {
     expect(fs.readFileSync(at.home.internal, 'utf8')).toBe(text);
   });
 });
+
+describe('the theme follows the system', () => {
+  /** The paragraph above `ui.theme` while the template shipped `dark`. */
+  const SHIPPED_DARK =
+    '  # dark | light | system\n  #\n' +
+    '  # `system` follows the OS appearance and repaints live when it changes.\n';
+  const write = (theme: string): void => {
+    fs.mkdirSync(path.dirname(at.home.options), { recursive: true });
+    fs.writeFileSync(
+      at.home.options,
+      `ui:\n  cards: right\n\n${SHIPPED_DARK}  theme: ${theme}\n`,
+      'utf8'
+    );
+  };
+  const theme = (): unknown =>
+    (parse(fs.readFileSync(at.home.options, 'utf8')) as { ui: Record<string, unknown> }).ui[
+      'theme'
+    ];
+  const moved = (): string[] =>
+    notesOf(
+      at.said,
+      'notices.migration.themeFollowsSystem.one',
+      'notices.migration.themeFollowsSystem.many'
+    );
+
+  it('moves dark to system under the shipped paragraph, and replaces the paragraph', () => {
+    write('dark');
+    migrate(true);
+    expect(theme()).toBe('system');
+    expect(fs.readFileSync(at.home.options, 'utf8')).not.toContain(
+      '`system` follows the OS appearance'
+    );
+    expect(moved()).toHaveLength(1);
+    expect(at.said.join(' ')).toContain(at.home.options);
+  });
+
+  it('leaves dark alone once it is chosen after the move', () => {
+    write('dark');
+    migrate(true);
+    // Positive control: the move happened, so the second run had its chance.
+    expect(moved()).toHaveLength(1);
+    const chosen = fs.readFileSync(at.home.options, 'utf8').replace('theme: system', 'theme: dark');
+    fs.writeFileSync(at.home.options, chosen, 'utf8');
+    migrate(true);
+    expect(fs.readFileSync(at.home.options, 'utf8')).toBe(chosen);
+    expect(moved()).toEqual([]);
+  });
+
+  it('keeps a theme the player named under the shipped paragraph', () => {
+    write('nord');
+    migrate(true);
+    expect(theme()).toBe('nord');
+    expect(moved()).toEqual([]);
+  });
+});

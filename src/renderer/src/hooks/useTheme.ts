@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 
+import { DEFAULT_CONFIG } from '@shared/config';
 import { useOverridablePreference } from './usePreference';
 import type { UseTheme } from '../lib/theme';
 import {
@@ -62,7 +63,7 @@ function apply(theme: Theme, console: TerminalPalette): void {
  *   override. See `useOverridablePreference`.
  */
 export function useTheme(
-  configured: ThemePreference = DEFAULT_THEME,
+  configured: ThemePreference = DEFAULT_CONFIG.ui.theme,
   keepConsoleDark = false,
   consoleDarkTheme: ThemeId = DEFAULT_THEME,
   configuredConsole: ConsolePalette = DEFAULT_CONSOLE_PALETTE

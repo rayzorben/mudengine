@@ -730,6 +730,15 @@ notices:
         because the client had written that default. A run still starts only when you press Run it
         on the Quest card. Turn it off again under Quests in settings. The backup next to the file
         has the old value. {fileList}
+    themeFollowsSystem:
+      many: The theme now follows the system by default, dark when the desktop is in dark mode and
+        light when it is not. It was changed from dark in {count} files where dark was only the
+        default the client had written. Pick dark again with Cycle theme or under Appearance in
+        settings. The backup next to each file has the old value. {fileList}
+      one: The theme now follows the system by default, dark when the desktop is in dark mode and
+        light when it is not. It was changed from dark in {count} file where dark was only the
+        default the client had written. Pick dark again with Cycle theme or under Appearance in
+        settings. The backup next to the file has the old value. {fileList}
     sheetAnswersSkills:
       many: Picking locks and meditating are now on by default, and each happens only when the stat
         sheet or the abil list says the character can. They were turned on in {count} files

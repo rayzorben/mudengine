@@ -125,6 +125,7 @@
       }
     ],
     "publish": null,
+    "artifactBuildCompleted": "./scripts/lib/appimage-update.mjs",
     "artifactName": "${name}-${version}-${os}-${arch}.${ext}",
     "linux": {
       "target": [
@@ -150,6 +151,12 @@
       "category": "Game",
       "synopsis": "Client and automation engine for MajorMUD, GreaterMUD and Paradigm",
       "maintainer": "Raymond Bennett <raymond.bennett@gmail.com>"
+    },
+    "appImage": {
+      "artifactName": "${name}-${version}-${arch}.${ext}"
+    },
+    "toolsets": {
+      "appimage": "1.0.3"
     },
     "win": {
       "target": [
@@ -215,7 +222,7 @@
     "@types/react-test-renderer": "^18.3.1",
     "@vitejs/plugin-react": "^4.3.4",
     "electron": "^33.2.0",
-    "electron-builder": "^25.1.8",
+    "electron-builder": "^26.18.0",
     "electron-vite": "^2.3.0",
     "prettier": "^3.4.1",
     "react": "^18.3.1",

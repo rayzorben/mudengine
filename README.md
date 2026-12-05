@@ -25,6 +25,8 @@
 
 <br>
 
+# mudengine
+
 mudengine is a client for MajorMUD and the realms built on it, GreaterMUD and
 Paradigm. It plays where MegaMUD played: a terminal for the game, cards that
 read what the server prints, and scripting that hunts a loop, rests, runs,

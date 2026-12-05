@@ -218,7 +218,7 @@ function report() {
 
   const installers = fs
     .readdirSync(dist, { withFileTypes: true })
-    .filter((entry) => entry.isFile() && /\.(AppImage|deb|rpm|exe|dmg|zip|tar\.gz)$/i.test(entry.name))
+    .filter((entry) => entry.isFile() && /\.(AppImage|AppImage\.zsync|deb|rpm|exe|dmg|zip|tar\.gz)$/i.test(entry.name))
     .map((entry) => {
       const file = path.join(dist, entry.name);
       return { name: entry.name, size: fs.statSync(file).size };

@@ -118,6 +118,11 @@ jobs:
 
       - run: npm ci
 
+      # zsyncmake, for the AppImage's `.zsync` file (`scripts/lib/appimage-update.mjs`).
+      - name: Install zsync
+        if: matrix.platform == 'linux'
+        run: sudo apt-get update && sudo apt-get install -y zsync
+
       - name: Build and package
         # `--publish never`: this workflow's release job does the publishing.
         # electron-builder will otherwise try to create a release of its own the
@@ -145,6 +150,7 @@ jobs:
           retention-days: 14
           path: |
             dist/*.AppImage
+            dist/*.AppImage.zsync
             dist/*.deb
             dist/*.tar.gz
             dist/*.exe
@@ -362,7 +368,7 @@ jobs:
           |---|---|
           | **Windows** | `-win-x64-setup.exe` — the installer. `-win-x64.zip` if you would rather not install. |
           | **macOS** | `-mac-arm64.dmg` on Apple silicon, `-mac-x64.dmg` on Intel. |
-          | **Linux** | `.AppImage` runs anywhere (`chmod +x`, then run it). `.deb` for Debian and Ubuntu. |
+          | **Linux** | `.AppImage` runs anywhere (`chmod +x`, then run it). `.deb` for Debian and Ubuntu. The `.zsync` file is for AppImageUpdate. |
 
           Once installed, mudengine downloads each later release by itself and
           shows **Update available**. `update.json` and `mudengine-build-*.tar.gz`

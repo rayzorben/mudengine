@@ -1512,7 +1512,7 @@ export function asGlobalDraft(value: unknown): GlobalDraft | null {
     },
     ui: {
       fontFamily: text(ui['fontFamily']).slice(0, 200),
-      theme: isThemePreference(ui['theme']) ? ui['theme'] : 'system',
+      theme: isThemePreference(ui['theme']) ? ui['theme'] : DEFAULT_CONFIG.ui.theme,
       density: oneOf(ui['density'], ['auto', 'comfortable', 'compact'] as const, 'auto'),
       tabs: oneOf(ui['tabs'], ['top', 'left', 'right'] as const, 'left'),
       tabsAutoHide: ui['tabsAutoHide'] === true,
