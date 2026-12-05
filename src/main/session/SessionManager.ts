@@ -1300,7 +1300,7 @@ export class SessionManager {
         handsOf: (name) => this.errands.gearHandsOf(name),
         opensWithBackstab: (weapons) => this.combat.opensWithBackstab(weapons),
         yieldSwap: () => this.invoke.yieldHand(),
-        wantsRest: (state) => this.recovery.wouldRest(state) && this.mayRest(),
+        restFor: (state) => (this.mayRest() ? this.recovery.restFor(state) : null),
         wearer: () => this.errands.wearer(),
         refusesBackstabWith: (weapon) => this.combat.refusesBackstabWith(weapon),
         signs

@@ -368,6 +368,7 @@ export function createWebBridge(onRenewed: () => void, signal: AbortSignal): Ipc
     itemsServing: (session) => invoke(Invoke.itemsServing, session),
     wards: (session) => invoke(Invoke.wards, session),
     invokeChoices: (session) => invoke(Invoke.invokeChoices, session),
+    gearSetChoices: (session) => invoke(Invoke.gearSetChoices, session),
     draftLoop: (session, rooms) => invoke(Invoke.draftLoop, session, rooms),
     importMegamud: (session, files) => invoke(Invoke.importMegamud, session, files),
     wearer: (session) => invoke(Invoke.wearer, session),

@@ -27,6 +27,7 @@ const main = [
   'src/main/app/layoutFiles.ts',
   'src/main/app/megamud.ts',
   'src/main/app/sellHandlers.ts',
+  'src/main/app/gearSetHandlers.ts',
   'src/main/app/questHandlers.ts',
   'src/main/app/findHandlers.ts',
   'src/main/app/huntHandlers.ts',

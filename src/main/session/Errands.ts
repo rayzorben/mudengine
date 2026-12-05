@@ -44,7 +44,7 @@ import type { MobEntity } from '../../shared/entities';
 import { nearestCounter } from './supplyCounter';
 import { LairCosts } from '../world/LairCosts';
 import { wearerOf } from '../world/wearer';
-import type { Wearer } from '../../shared/gear';
+import { gearSlotOf, type Wearer } from '../../shared/gear';
 import { RoomClocks } from './RoomClocks';
 import { OpenedWays } from './OpenedWays';
 import { lairRunner, runRiskOf, type RunRiskParts } from './runRisk';
@@ -2509,10 +2509,7 @@ export class Errands implements SessionModule {
    * `kitFor` and `swapPlan` both read as *unknown* rather than as a refusal.
    */
   gearSlotOf(name: string): string | null {
-    const carried = this.tracker.current.inventory.items.find((item) => sameItem(item.name, name));
-    return (
-      carried?.realmSlot ?? carried?.slot ?? this.world?.itemsNamed([name])[name]?.slot ?? null
-    );
+    return gearSlotOf(this.tracker.current.inventory.items, name, this.world);
   }
 
   gearHandsOf(name: string): 1 | 2 | null {

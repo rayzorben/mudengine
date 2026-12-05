@@ -1336,7 +1336,7 @@ export default function GlobalSettings({
             <EquipmentSetsFieldset
               enabled={draft.automation.gear.enabled}
               minSaved={draft.automation.gear.resistMinSaved}
-              mobs={[]}
+              realm={null}
               namePrefix="global-gear"
               onEnabled={(enabled) => automation({ gear: { ...draft.automation.gear, enabled } })}
               onMinSaved={(value) =>

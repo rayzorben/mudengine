@@ -12,7 +12,7 @@ import {
 import { DEFAULT_CONFIG, type AutomationConfig, type GearConfig } from '../../../shared/config';
 import { wireItem } from '../../../shared/entities';
 import { OFF_HAND, WEAPON_HAND } from '../../../shared/items';
-import { UNKNOWN_WEARER, type GearSet } from '../../../shared/gear';
+import { UNKNOWN_WEARER, type GearSet, type RestFor } from '../../../shared/gear';
 import { classifyOccupant } from '../../../shared/mobs';
 import { domainOf, type Block } from '../../../shared/blocks';
 
@@ -25,10 +25,9 @@ const automation: AutomationConfig = {
 /*
  * The report's own example, verbatim in shape: plate boots while fighting,
  * brown leather boots while walking, and one boss the lap otherwise fights
- * with what the base set holds.
+ * with what the character had on.
  */
 const SETS: GearSet[] = [
-  { name: 'Default', when: 'always', mob: '', wear: ['plate boots', 'lifestealer'] },
   { name: 'Moving', when: 'moving', mob: '', wear: ['brown leather boots'] },
   { name: 'Boss', when: 'fighting', mob: 'nasty sandworm', wear: ['nexus spear'] }
 ];
@@ -85,7 +84,7 @@ const sources = (over: Partial<EquipmentSources> = {}): EquipmentSources => ({
   yieldSwap: () => null,
   exposureAt: () => ({}),
   placeItem: () => null,
-  wantsRest: () => false,
+  restFor: () => null,
   wearer: () => UNKNOWN_WEARER,
   refusesBackstabWith: () => false,
   signs: NO_FIGHT_SIGNS,
@@ -122,12 +121,7 @@ const make = (config = gear(), over: Partial<EquipmentSources> = {}): EquipmentM
   );
 
 describe('which kit to be in', () => {
-  it('puts the base kit on with nothing else happening', () => {
-    make().onCharacter(standing([carried('plate boots'), carried('lifestealer')]), false);
-    expect(sent).toEqual(['wear lifestealer', 'wear plate boots']);
-  });
-
-  it('swaps only the slot a moving set names, leaving the rest of the base alone', () => {
+  it('swaps only the slot a moving set names, leaving the rest alone', () => {
     const pack = [
       worn('plate boots', 'Feet'),
       worn('lifestealer', WEAPON_HAND),
@@ -152,7 +146,7 @@ describe('which kit to be in', () => {
     expect(sent).toEqual(['remove golden chalice', 'wear nexus spear']);
   });
 
-  it('leaves another monster to the base kit', () => {
+  it('leaves another monster to what is worn', () => {
     const pack = [
       worn('lifestealer', WEAPON_HAND),
       worn('plate boots', 'Feet'),
@@ -163,20 +157,24 @@ describe('which kit to be in', () => {
   });
 
   it('sends nothing with the switch off, or off an unread pack', () => {
-    const pack = [carried('plate boots'), carried('lifestealer')];
-    make(gear({ enabled: false })).onCharacter(standing(pack), false);
+    const pack = [worn('plate boots', 'Feet'), carried('brown leather boots')];
+    // Positive control: the same walk with the switch on and the pack read.
+    make().onCharacter(standing(pack), true);
+    expect(sent).toEqual(['wear brown leather boots']);
+    sent.length = 0;
+    make(gear({ enabled: false })).onCharacter(standing(pack), true);
     const unread = standing(pack);
-    make().onCharacter({ ...unread, inventory: { ...unread.inventory, listedAt: null } }, false);
+    make().onCharacter({ ...unread, inventory: { ...unread.inventory, listedAt: null } }, true);
     expect(sent).toEqual([]);
   });
 
   /* The retry floor: a `wear` the server swallowed is not resent per line. */
   it('does not repeat a command on every status line', () => {
     const manager = make();
-    const state = standing([carried('plate boots'), carried('lifestealer')]);
-    manager.onCharacter(state, false);
-    manager.onCharacter(state, false);
-    expect(sent).toEqual(['wear lifestealer', 'wear plate boots']);
+    const state = standing([worn('plate boots', 'Feet'), carried('brown leather boots')]);
+    manager.onCharacter(state, true);
+    manager.onCharacter(state, true);
+    expect(sent).toEqual(['wear brown leather boots']);
   });
 
   /*
@@ -193,7 +191,7 @@ describe('which kit to be in', () => {
     ];
     manager.onCharacter(standing(walking), true);
     expect(sent).toEqual(['wear brown leather boots']);
-    // Now walking with the leather boots on, and the base wants the plate back.
+    // The walk over with the leather boots on: the plate boots they replaced go back.
     const stopped = [
       worn('brown leather boots', 'Feet'),
       worn('lifestealer', WEAPON_HAND),
@@ -213,31 +211,50 @@ describe('which kit to be in', () => {
   /* The floor counts sends: a `wear` that never left the queue holds nothing back. */
   it('asks again at once for a command the queue dropped unsent', () => {
     const manager = make();
-    const state = standing([worn('lifestealer', WEAPON_HAND), carried('plate boots')]);
+    const state = standing([worn('plate boots', 'Feet'), carried('brown leather boots')]);
     queue.noteTyping(true);
-    manager.onCharacter(state, false);
-    expect(queue.cancel((intent) => intent.command === 'wear plate boots')).toBe(1);
+    manager.onCharacter(state, true);
+    expect(queue.cancel((intent) => intent.command === 'wear brown leather boots')).toBe(1);
     expect(sent).toEqual([]);
     queue.noteTyping(false);
-    manager.onCharacter(state, false);
-    expect(sent).toEqual(['wear plate boots']);
+    manager.onCharacter(state, true);
+    expect(sent).toEqual(['wear brown leather boots']);
   });
 
   it('sends an unanswered command again after the retry floor', () => {
     const manager = make();
-    const state = standing([worn('lifestealer', WEAPON_HAND), carried('plate boots')]);
-    manager.onCharacter(state, false);
+    const state = standing([worn('plate boots', 'Feet'), carried('brown leather boots')]);
+    manager.onCharacter(state, true);
     clock += 60_000;
-    manager.onCharacter(state, false);
-    expect(sent).toEqual(['wear plate boots', 'wear plate boots']);
+    manager.onCharacter(state, true);
+    expect(sent).toEqual(['wear brown leather boots', 'wear brown leather boots']);
+  });
+
+  /*
+   * What a set took off is owed across a lost link: the character comes back
+   * in the set's boots, and the ones they replaced are still to go back on.
+   */
+  it('still puts back what a set took off after a reset', () => {
+    const manager = make();
+    manager.onCharacter(
+      standing([worn('plate boots', 'Feet'), carried('brown leather boots')]),
+      true
+    );
+    expect(sent).toEqual(['wear brown leather boots']);
+    manager.reset();
+    manager.onCharacter(
+      standing([worn('brown leather boots', 'Feet'), carried('plate boots')]),
+      false
+    );
+    expect(sent).toEqual(['wear brown leather boots', 'wear plate boots']);
   });
 
   it('says what a set names and the pack does not hold, once', () => {
     const manager = make();
-    const state = standing([carried('lifestealer')]);
-    manager.onCharacter(state, false);
-    manager.onCharacter(state, false);
-    expect(notices.filter((line) => line.includes('plate boots'))).toHaveLength(1);
+    const state = standing([worn('lifestealer', WEAPON_HAND)]);
+    manager.onCharacter(state, true);
+    manager.onCharacter(state, true);
+    expect(notices.filter((line) => line.includes('brown leather boots'))).toHaveLength(1);
   });
 });
 
@@ -276,11 +293,13 @@ describe('the backstab set', () => {
 
   it('gives way to the fighting kit once the backstab has started the fight', () => {
     const manager = make(withStab, { opensWithBackstab: () => true });
+    manager.onCharacter(standing([...armed, carried('nexus spear')]), false);
+    expect(sent).toEqual(['wear nexus spear']);
     const stabbing = [worn('plate boots', 'Feet'), worn('nexus spear', WEAPON_HAND)];
     manager.onCharacter(standing([...stabbing, carried('lifestealer')]), false);
-    expect(sent).toEqual([]);
+    expect(sent).toEqual(['wear nexus spear']);
     manager.onCharacter(fighting('big sandworm', [...stabbing, carried('lifestealer')]), false);
-    expect(sent).toEqual(['wear lifestealer']);
+    expect(sent).toEqual(['wear nexus spear', 'wear lifestealer']);
   });
 });
 
@@ -396,26 +415,31 @@ describe('the fight a wear breaks', () => {
  * MegaMUD's `PreRestCmd` as a set (todo 60). A `wear` stands a resting
  * character up (`EquipCommand.cs:135,143`), so the ring goes on before the
  * `rest`, nothing is worn while down, and the step that stands the character
- * up is the one that puts the base kit back.
+ * up is the one that puts back the ring it replaced.
  */
 describe('the resting set', () => {
-  const withRest = gear({
-    sets: [
-      {
-        name: 'Default',
-        when: 'always',
-        mob: '',
-        wear: ['plate boots', 'lifestealer', 'copper ring']
-      },
-      { name: 'Resting', when: 'resting', mob: '', wear: ['lightstone ring'] }
-    ]
-  });
+  const HEALTH: GearSet = {
+    name: 'Resting',
+    when: 'resting-hp',
+    mob: '',
+    wear: ['lightstone ring']
+  };
+  const MANA: GearSet = { name: 'Mana', when: 'resting-mana', mob: '', wear: ['sapphire ring'] };
+  const withRest = gear({ sets: [HEALTH] });
   const dressed = [
     worn('plate boots', 'Feet'),
     worn('lifestealer', WEAPON_HAND),
     worn('copper ring', 'Finger')
   ];
-  const ring = { 'lightstone ring': 'Finger', 'copper ring': 'Finger' };
+  // The rest under way: the lightstone ring on in the copper ring's place.
+  const rested = [
+    worn('plate boots', 'Feet'),
+    worn('lifestealer', WEAPON_HAND),
+    worn('lightstone ring', 'Finger'),
+    carried('copper ring'),
+    carried('sapphire ring')
+  ];
+  const ring = { 'lightstone ring': 'Finger', 'copper ring': 'Finger', 'sapphire ring': 'Finger' };
   const slotOf = (name: string): string | null =>
     ring[name as keyof typeof ring] ?? SLOTS[name] ?? null;
   const down = (items: CarriedItem[]): CharacterState => {
@@ -428,45 +452,43 @@ describe('the resting set', () => {
     const pack = [...dressed, carried('lightstone ring')];
     make(withRest, { slotOf }).onCharacter(standing(pack), false);
     expect(sent).toEqual([]);
-    make(withRest, { slotOf, wantsRest: () => true }).onCharacter(standing(pack), false);
+    make(withRest, { slotOf, restFor: () => 'hp' }).onCharacter(standing(pack), false);
     expect(sent).toEqual(['wear lightstone ring']);
     expect(offered.mock.calls.map(([intent]) => intent.priority)).toEqual(['probe']);
   });
 
-  it('sends nothing while down, then puts the base kit back on the first step', () => {
-    const manager = make(withRest, { slotOf });
+  it('sends nothing while down, then puts back what it replaced on the first step', () => {
+    const manager = make(withRest, { slotOf, restFor: () => 'hp' });
     const pack = [...dressed, carried('lightstone ring')];
     // Positive control: the same pack standing, a rest wanted, is dressed.
-    make(withRest, { slotOf, wantsRest: () => true }).onCharacter(standing(pack), false);
+    manager.onCharacter(standing(pack), false);
     expect(sent).toEqual(['wear lightstone ring']);
     sent.length = 0;
     // Down without the ring on: no `wear` stands the character up.
     manager.onCharacter(down(pack), false);
     expect(sent).toEqual([]);
-    // Down with the ring on, and the walk's next step: the base kit goes back.
-    const resting = [
-      worn('plate boots', 'Feet'),
-      worn('lifestealer', WEAPON_HAND),
-      worn('lightstone ring', 'Finger'),
-      carried('copper ring')
-    ];
-    manager.onCharacter(down(resting), false);
+    // Down with the ring on, and the walk's next step: the copper ring goes back.
+    manager.onCharacter(down(rested), false);
     expect(sent).toEqual([]);
-    manager.beforeStep(down(resting));
+    manager.beforeStep(down(rested));
     expect(sent).toEqual(['wear copper ring']);
   });
 
   /*
-   * Cretin, 2026-12-05 15:43:44: the step put the base kit back, the status
-   * line still said `(Resting)` until the first `wear` landed, and the second
-   * `wear bone charm` went before the first was answered: `You do not have
-   * bone charm left unequipped.`
+   * Cretin, 2026-12-05 15:43:44: the step put back what the resting set
+   * replaced, the status line still said `(Resting)` until the first `wear`
+   * landed, and the second `wear bone charm` went before the first was
+   * answered: `You do not have bone charm left unequipped.`
    */
-  it('does not wear the base kit twice when the rest ends on its own wear', () => {
+  it('does not put back what the rest replaced twice when the rest ends on its own wear', () => {
     const sets = gear({
       sets: [
-        { name: 'Default', when: 'always', mob: '', wear: ['sash of the learned', 'bone charm'] },
-        { name: 'Resting', when: 'resting', mob: '', wear: ['trollskin belt', 'sparkling pendant'] }
+        {
+          name: 'Resting',
+          when: 'resting-hp',
+          mob: '',
+          wear: ['trollskin belt', 'sparkling pendant']
+        }
       ]
     });
     const slots: Record<string, string> = {
@@ -475,13 +497,25 @@ describe('the resting set', () => {
       'bone charm': 'Neck',
       'sparkling pendant': 'Neck'
     };
-    const manager = make(sets, { slotOf: (name) => slots[name] ?? null });
+    let rest: RestFor | null = 'hp';
+    const manager = make(sets, { slotOf: (name) => slots[name] ?? null, restFor: () => rest });
+    // The rest is wanted in the sash and the charm, which is how they come to be owed back.
+    const before = [
+      worn('sash of the learned', 'Waist'),
+      worn('bone charm', 'Neck'),
+      carried('trollskin belt'),
+      carried('sparkling pendant')
+    ];
+    manager.onCharacter(standing(before), false);
+    expect(sent).toEqual(['wear trollskin belt', 'wear sparkling pendant']);
+    sent.length = 0;
     const rested = [
       worn('trollskin belt', 'Waist'),
       worn('sparkling pendant', 'Neck'),
       carried('sash of the learned'),
       carried('bone charm')
     ];
+    rest = null;
     manager.beforeStep(down(rested));
     expect(sent).toEqual(['wear sash of the learned', 'wear bone charm']);
     // The sash is on, the prompt still says resting, and the charm's answer is not in yet.
@@ -496,19 +530,63 @@ describe('the resting set', () => {
     manager.beforeStep(standing(sashOn));
     expect(sent).toEqual(['wear sash of the learned', 'wear bone charm']);
   });
+
+  /* No set is written for otherwise: what the resting set replaced is what goes back. */
+  it('puts back what it replaced once the rest is over, and then sends nothing more', () => {
+    let rest: RestFor | null = 'hp';
+    const manager = make(withRest, { slotOf, restFor: () => rest });
+    manager.onCharacter(standing([...dressed, carried('lightstone ring')]), false);
+    expect(sent).toEqual(['wear lightstone ring']);
+    rest = null;
+    manager.onCharacter(standing(rested), false);
+    expect(sent).toEqual(['wear lightstone ring', 'wear copper ring']);
+    // Back on, and past the retry floor: the copper ring is no longer owed.
+    clock += 600_000;
+    manager.onCharacter(standing([...dressed, carried('lightstone ring')]), false);
+    expect(sent).toEqual(['wear lightstone ring', 'wear copper ring']);
+  });
+
+  /* Health first, then mana: the rest carries on and what it is for changes. */
+  describe('when health fills and mana is still short', () => {
+    /** Dressed for health, sat down, then the rest turns to mana on two status lines. */
+    const turnsToMana = (sets: GearSet[]): void => {
+      let rest: RestFor = 'hp';
+      const manager = make(gear({ sets }), { slotOf, restFor: () => rest });
+      manager.onCharacter(standing([...dressed, carried('lightstone ring')]), false);
+      manager.onCharacter(down(rested), false);
+      expect(sent).toEqual(['wear lightstone ring']);
+      sent.length = 0;
+      rest = 'mana';
+      manager.onCharacter(down(rested), false);
+      // Past the retry floor, so a second wear would not be held back by it.
+      clock += 600_000;
+      manager.onCharacter(down(rested), false);
+    };
+
+    it('puts the mana set on once, though the character is resting', () => {
+      turnsToMana([HEALTH, MANA]);
+      expect(sent).toEqual(['wear sapphire ring']);
+    });
+
+    it('sends nothing while resting where no mana set is written', () => {
+      // Positive control: the same rest with a mana set written sends its ring.
+      turnsToMana([HEALTH, MANA]);
+      expect(sent).toEqual(['wear sapphire ring']);
+      sent.length = 0;
+      turnsToMana([HEALTH]);
+      expect(sent).toEqual([]);
+    });
+  });
 });
 
 /*
  * MegaMUD's Pre/Post Meditate as a set (todo 860). A `wear` leaves meditation
  * alone (orohost wire, Vaelor 2026-11-05), so the set goes on while the
- * character meditates and the base kit comes back once it is awake.
+ * character meditates and the ring it replaced comes back once it is awake.
  */
 describe('the meditating set', () => {
   const withMed = gear({
-    sets: [
-      { name: 'Default', when: 'always', mob: '', wear: ['plate boots', 'copper ring'] },
-      { name: 'Meditating', when: 'meditating', mob: '', wear: ['lightstone ring'] }
-    ]
+    sets: [{ name: 'Meditating', when: 'meditating', mob: '', wear: ['lightstone ring'] }]
   });
   const ring = { 'lightstone ring': 'Finger', 'copper ring': 'Finger' };
   const slotOf = (name: string): string | null =>
@@ -535,6 +613,8 @@ describe('the meditating set', () => {
 
   it('comes off before the next step while still meditating', () => {
     const manager = make(withMed, { slotOf });
+    manager.onCharacter(as({ meditating: true }), false);
+    expect(sent).toEqual(['wear lightstone ring']);
     const wearing = standing([
       worn('plate boots', 'Feet'),
       worn('lightstone ring', 'Finger'),
@@ -542,30 +622,33 @@ describe('the meditating set', () => {
     ]);
     const meditating = { ...wearing, vitals: { ...wearing.vitals, meditating: true } };
     manager.onCharacter(meditating, false);
-    expect(sent).toEqual([]);
+    expect(sent).toEqual(['wear lightstone ring']);
     manager.beforeStep(meditating);
-    expect(sent).toEqual(['wear copper ring']);
+    expect(sent).toEqual(['wear lightstone ring', 'wear copper ring']);
   });
 
-  it('puts a resting set on while meditating where no meditating set is written', () => {
-    const withRest = gear({
-      sets: [
-        { name: 'Default', when: 'always', mob: '', wear: ['plate boots', 'copper ring'] },
-        { name: 'Resting', when: 'resting', mob: '', wear: ['lightstone ring'] }
-      ]
-    });
-    make(withRest, { slotOf }).onCharacter(as({ meditating: true }), false);
+  /* Meditation is for mana, so the health set stays off (the control). */
+  it('puts a mana resting set on while meditating where no meditating set is written', () => {
+    const rest = (when: GearSet['when']): GearConfig =>
+      gear({ sets: [{ name: 'Resting', when, mob: '', wear: ['lightstone ring'] }] });
+    make(rest('resting-mana'), { slotOf }).onCharacter(as({ meditating: true }), false);
     expect(sent).toEqual(['wear lightstone ring']);
+    sent.length = 0;
+    make(rest('resting-hp'), { slotOf }).onCharacter(as({ meditating: true }), false);
+    expect(sent).toEqual([]);
   });
 
   it('comes off once the character is awake', () => {
+    const manager = make(withMed, { slotOf });
+    manager.onCharacter(as({ meditating: true }), false);
+    expect(sent).toEqual(['wear lightstone ring']);
     const awake = standing([
       worn('plate boots', 'Feet'),
       worn('lightstone ring', 'Finger'),
       carried('copper ring')
     ]);
-    make(withMed, { slotOf }).onCharacter(awake, false);
-    expect(sent).toEqual(['wear copper ring']);
+    manager.onCharacter(awake, false);
+    expect(sent).toEqual(['wear lightstone ring', 'wear copper ring']);
   });
 });
 

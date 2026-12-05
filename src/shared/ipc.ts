@@ -114,6 +114,7 @@ import type {
 import type { RemoteGrant, RemoteName } from './remotes';
 import type { CureGates, SpellTargeting, SpellUses } from './spellcraft';
 import type { InvokeChoice } from './invoke';
+import type { GearSetChoices } from './gearSetChoices';
 import type { BlessingChoiceView } from './blessingchoice';
 import type { ThemePreference } from './themes';
 import type { StatedPair } from './pairs';
@@ -1205,6 +1206,8 @@ export const Invoke = {
   wards: 'world:wards',
   /** What the inventory holds that can bless, for the Spells page's list. */
   invokeChoices: 'world:invoke-choices',
+  /** What the equipment sets can name, for the Gear page's slots. */
+  gearSetChoices: 'world:gear-set-choices',
   /** What Auto Choose Blessings last decided, for the Spells page (todo 41). */
   blessingChoice: 'automation:blessing-choice',
   /** Realm rooms matching a name fragment, for the destination picker. */
@@ -2073,6 +2076,12 @@ export interface IpcApi {
    * which is not an empty pack.
    */
   invokeChoices(session: SessionId): Promise<InvokeChoice[] | null>;
+  /**
+   * What this character's equipment sets can name: its listed inventory's
+   * worn and carried items with their slots, and the slot of each item its
+   * saved sets wear (`gearSetChoicesFor`).
+   */
+  gearSetChoices(session: SessionId): Promise<GearSetChoices>;
   /**
    * What Auto Choose Blessings last chose for this character and passed over,
    * book and items alike, or why it chose nothing (todo 41). Null while the

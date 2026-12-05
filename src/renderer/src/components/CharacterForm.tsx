@@ -741,7 +741,7 @@ export default function CharacterForm({
           <EquipmentSetsFieldset
             enabled={form.gearEnabled}
             minSaved={form.gearResistMinSaved}
-            mobs={mobs}
+            realm={realm}
             namePrefix="gear"
             onEnabled={(value) => patch({ gearEnabled: value })}
             onMinSaved={(value) => patch({ gearResistMinSaved: value })}

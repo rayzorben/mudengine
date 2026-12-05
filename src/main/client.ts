@@ -76,6 +76,7 @@ import { LoopHistory } from './session/LoopHistory';
 import { LearnedLoginFile } from './session/LearnedLoginFile';
 import { bareName, wornOfWord } from '../shared/items';
 import { invokeChoices } from '../shared/invoke';
+import { handleGearSets } from './app/gearSetHandlers';
 import { NO_LOOKUP, nameAnswersTo, roomAddress, shopsNamedIn, unrouted } from '../shared/world';
 import { asCardCommand, withAskQuests } from '../shared/asking';
 import { asPlaceKind } from '../shared/places';
@@ -3143,6 +3144,7 @@ function registerIpc(): void {
       return null;
     return invokeChoices(inventory.items, world, (item) => manager.charges.usesLeft(item));
   });
+  handleGearSets(platform.transport, (id) => host?.get(id)?.manager, configFor, worldFor);
   handle(Invoke.blessingChoice, (_caller, session: SessionId) => {
     return host?.get(session)?.manager.blessingChoice.view() ?? null;
   });

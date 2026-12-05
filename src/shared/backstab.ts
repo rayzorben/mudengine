@@ -7,8 +7,7 @@
  */
 import { BACKSTAB_ABILITY, carriesAbility } from './abilities';
 import type { CarriedItem } from './character';
-import { baseSet, equipBlock, restrictionsOf, type GearSet, type Wearer } from './gear';
-import { sameItem } from './items';
+import { equipBlock, restrictionsOf, type GearSet, type Wearer } from './gear';
 import { abilitySum } from './light';
 
 /**
@@ -90,38 +89,14 @@ export function derivedBackstabWeapon(
  * The sets with the derived backstab weapon laid in, where the player wrote no
  * backstab set (a written one is the player's choice and stands).
  *
- * The swap back is the base kit: `hands`, what was in the weapon hand and the
- * off-hand before the backstab weapon went on, are added to the `always` set
- * for each slot it does not already name, so the fighting round and the walk
- * after it put them back the way any set is put back. A two-handed backstab
- * weapon takes the off-hand off through `swapPlan`, and the shield comes back
- * the same way.
+ * The swap back is every set's: what the weapon hand held before it, and the
+ * off-hand under a two-handed backstab weapon, are what `displacedBy` lists
+ * and the kit puts back for the fight.
  */
 export function withBackstabWeapon(
   sets: readonly GearSet[],
-  weapon: { set: string; item: string } | null,
-  hands: readonly string[],
-  slotOf: (name: string) => string | null
+  weapon: { set: string; item: string } | null
 ): readonly GearSet[] {
   if (weapon === null || sets.some((set) => set.when === 'backstab')) return sets;
-  const base = baseSet(sets);
-  const named = new Set((base?.wear ?? []).map((item) => slotOf(item)?.toLowerCase()));
-  const back = hands.filter((item) => {
-    const slot = slotOf(item)?.toLowerCase();
-    return slot === undefined || !named.has(slot);
-  });
-  const kit: GearSet = {
-    name: base?.name ?? '',
-    when: 'always',
-    mob: '',
-    wear: [...(base?.wear ?? []), ...back]
-  };
-  const backstab: GearSet = { name: weapon.set, when: 'backstab', mob: '', wear: [weapon.item] };
-  return [kit, ...sets.filter((set) => set !== base), backstab];
-}
-
-/** Whether `name` is one of the weapons a backstab was dressed for. */
-export function chosenForBackstab(chosen: ReadonlySet<string>, name: string): boolean {
-  for (const each of chosen) if (sameItem(each, name)) return true;
-  return false;
+  return [...sets, { name: weapon.set, when: 'backstab', mob: '', wear: [weapon.item] }];
 }

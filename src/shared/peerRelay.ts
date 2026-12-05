@@ -175,6 +175,7 @@ export const RELAY_INVOKE: { readonly [K in keyof typeof Invoke]: RelayRule } = 
   itemsServing: forward,
   wards: forward,
   invokeChoices: forward,
+  gearSetChoices: forward,
   blessingChoice: forward,
   searchRooms: forward,
   mobNames: forward,

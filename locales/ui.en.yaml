@@ -512,6 +512,19 @@ notices:
     lineOnEnter: '"terminal.lineOnEnter" was added to {file}, turned on. A line you type at the
       statline now stays on the client until Enter, so the console keeps scrolling and automation
       keeps sending while you type. Keep Scrolling While Typing on the MudEngine page turns it off.'
+    gearSets:
+      manaName: '{name} for Mana'
+      always:
+        one: 'The "always" equipment set was removed from {fileList}. A set now takes off what it
+          replaces and puts it back on when it no longer applies, so what you had on needs no set.'
+        many: 'The "always" equipment sets were removed from {count} files ({fileList}). A set now
+          takes off what it replaces and puts it back on when it no longer applies, so what you had
+          on needs no set.'
+      resting:
+        one: 'Each "resting" equipment set in {fileList} is now two with the same items, one for
+          resting for HP and one for resting for mana.'
+        many: 'Each "resting" equipment set in {count} files ({fileList}) is now two with the same
+          items, one for resting for HP and one for resting for mana.'
     logKeeping: '"logging.keepDays: {days}" was added to {file}. Session logs and raw transcripts
       older than that many days are deleted now, and once a day while the client runs. 0 keeps them
       all.'
@@ -6911,12 +6924,11 @@ settings:
     submit: Add realm
   gear:
     legend: Equipment Sets
-    note: A set names only the slots it cares about. What the character wears is the "always" set
-      with whichever other set applies on top, so "Moving" can be one line about boots instead of a
-      full copy of your gear.
+    note: A set swaps in only the items it names, and what they replace goes back on when the set
+      no longer applies.
     enabled: Auto-Gear
     enabledHint: 'When on, the sets below are put on and taken off as the situation changes:
-      walking, fighting, or fighting one named monster. The off-hand item comes off before a
+      walking, resting for HP or mana, fighting, or fighting one named monster. The off-hand item comes off before a
       two-handed weapon goes on, and the weapon hand goes first, so switching back frees the hand
       before the shield is equipped. With no backstab set written, the carried weapon that
       backstabs hardest is worn for a bs opener and your own weapon goes back for the fight.'
@@ -6959,26 +6971,33 @@ settings:
       against an item for a character that sneaks.
     weightShockShieldLabel: Shock Shield
     weightShockShieldHint: Damage done back to a monster that hits you.
-    setAdd: Add a set
-    setNamePlaceholder: What to call it
-    setNameAria: Set {number} name
-    setWhenAria: When set {number} applies
-    setMobPlaceholder: Any monster
-    setMobAria: Set {number} monster
-    setRemove: Remove set
-    setRemoveAria: Remove set {number}
-    setShadowed: An earlier set already claims this situation, so this one never applies.
-    itemAdd: Add an item
-    itemPlaceholder: The item, as your inventory lists it
-    itemAria: Set {number}, item {item}
-    itemRemoveTitle: Remove this item
-    itemRemoveAria: Remove item {item} from set {number}
-    whenAlways: always
-    whenMoving: while moving
-    whenResting: while resting
-    whenMeditating: while meditating
-    whenBackstab: when backstabbing
-    whenFighting: while fighting
+    situationsAria: When a set applies
+    wornNow: Worn Now
+    wornNowNote: What you have on. Every set starts from it and puts it back.
+    whenMoving: Moving
+    whenBackstab: Backstab
+    whenRestingHp: Resting for HP
+    whenRestingMana: Resting for Mana
+    whenMeditating: Meditating
+    whenFighting: Fighting
+    whenFightingMob: 'Fighting {mob}'
+    addMobPlaceholder: A monster to fight
+    addMobAria: A monster to add a fighting set for
+    addMob: Add
+    slotAria: '{slot}: {item}'
+    slotEmpty: nothing
+    pickAria: 'Item for {slot}'
+    pickPlaceholder: An item you carry
+    leaveWorn: Leave as Worn
+    pickHint: Click a slot to swap in an item you carry.
+    noInventory: No inventory is listed here, so type item names. On a character's page, a slot
+      offers what the character carries once its inventory is listed in the game.
+    other: 'Slot not known:'
+    otherRemoveAria: 'Remove {item} from this set'
+    goesBack:
+      one: '{items} goes back on afterwards.'
+      many: '{items} go back on afterwards.'
+    clear: Clear This Set
     offRoundLegend: Between Rounds
     offRoundNote: Using an item on what you are fighting, between attacks. The game will not use a
       weapon that is not in hand, so with a two-handed weapon it costs six commands a round
