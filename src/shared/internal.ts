@@ -2867,7 +2867,16 @@ const TUNING_DEFAULTS = {
      * The most held for a tab that has not taken it, away or not reading,
      * before it is let go and comes back as a new window.
      */
-    resumeBytes: 33_554_432
+    resumeBytes: 33_554_432,
+    /**
+     * The most a tab coming back is sent of what it missed. Past it the tab
+     * starts over as a new window from the state as it is, which costs about
+     * 0.8 MB a character (attach replies in `logs/web.log`, 2026-12-05);
+     * replaying more cost a phone 35 MB in 86,566 messages after eleven
+     * minutes away, and its socket dropped again before it caught up. Four
+     * characters fighting send a tab about 2.2 MB a minute.
+     */
+    catchUpBytes: 4_194_304
   },
   /**
    * The window's own numbers.

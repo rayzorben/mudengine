@@ -2,14 +2,11 @@
  * The browser tabs main is serving, each kept across the sockets that carry it.
  *
  * A socket's first message is a hello (`RpcHello`). A tab that names itself
- * with its key and can be brought up to date is the same window again: it is
- * welcomed as resumed and sent what it missed (`TabLink`). Anything else is a
- * new window. A tab whose socket drops is kept for `tuning.web.resumeMs`,
- * with what main sends it held, and only then let go; so is one further
- * behind than `tuning.web.resumeBytes`, and one whose page closed.
- *
- * `WebHost` composes this: it answers the requests and owns the window
- * registry, through `TabEvents`.
+ * with its key and missed no more than `tuning.web.catchUpBytes` is the same
+ * window again, sent what it missed (`TabLink`); anything else is a new
+ * window, started from the state as it is. When each tab is let go:
+ * `mudengine-session` › `parts/hosts.md`. `WebHost` composes this: it
+ * answers the requests and owns the window registry, through `TabEvents`.
  */
 import type {
   RpcBeat,
@@ -214,7 +211,13 @@ export class TabSessions {
   private send(tab: Tab, body: string, counted: string, requested: boolean): void {
     const framed = tab.link.hold((n) => `{"n":${n},${body}`);
     tab.traffic.count(counted, framed.length);
-    if (tab.link.overflowing(tuning().web.resumeBytes)) {
+    // Away, past what a new window costs, what is held would never be sent (`catchUpBytes`).
+    const { catchUpBytes, resumeBytes } = tuning().web;
+    if (tab.connection === null && tab.link.overflowing(catchUpBytes)) {
+      this.end(tab, 'missed more than starting over costs');
+      return;
+    }
+    if (tab.link.overflowing(resumeBytes)) {
       this.end(tab, 'fell too far behind to be brought up to date');
       return;
     }
@@ -264,12 +267,19 @@ export class TabSessions {
     const known = hello.tab === null ? undefined : this.tabs.get(hello.tab);
     if (known !== undefined && known.link.key === hello.key) {
       const owed = known.link.owed(hello.last);
-      if (owed !== null) {
+      // `owed` is all that is held, so the link's own count is its size (`catchUpBytes`).
+      const tooFar = known.link.overflowing(tuning().web.catchUpBytes);
+      if (owed !== null && !tooFar) {
         this.rejoin(known, connection, owed);
         this.events.log(`web: tab ${known.id} came back from ${remote}, ${owed.length} owed.`);
         return known;
       }
-      this.end(known, 'could not be brought up to date');
+      this.end(
+        known,
+        owed === null
+          ? 'could not be brought up to date'
+          : `missed ${owed.length} messages (${known.link.heldChars} characters), more than starting over costs`
+      );
     }
     const tab: Tab = {
       id: this.nextId,

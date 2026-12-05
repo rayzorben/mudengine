@@ -149,6 +149,47 @@ describe('a browser tab kept across its sockets', () => {
     expect(ended).toEqual([]);
   });
 
+  it('starts a tab over that missed more than a new window costs, rather than replaying it', () => {
+    const { tabs, opened, ended, tabOf } = open();
+    const { socket, welcome } = join(tabs, FIRST);
+    const tab = tabOf(welcome.tab);
+    socket.drop();
+    const line = 'x'.repeat(100_000);
+    for (let i = 0; i < 50; i += 1) tabs.push(tab, { k: 'push', c: 'session:line', p: line });
+
+    const back = join(tabs, { k: 'hello', tab: welcome.tab, key: welcome.key, last: 0 });
+    expect(back.welcome).toMatchObject({ k: 'welcome', resumed: false });
+    expect(back.welcome.tab).not.toBe(welcome.tab);
+    // The welcome alone: none of the 5 MB it missed is sent.
+    expect(back.socket.sent).toHaveLength(1);
+    expect(ended).toEqual([welcome.tab]);
+    expect(opened).toEqual([welcome.tab, back.welcome.tab]);
+  });
+
+  it('starts over a tab that dials again while still linked and far behind', () => {
+    const { tabs, ended, tabOf } = open();
+    const { welcome } = join(tabs, FIRST);
+    const tab = tabOf(welcome.tab);
+    const line = 'x'.repeat(100_000);
+    for (let i = 0; i < 50; i += 1) tabs.push(tab, { k: 'push', c: 'session:line', p: line });
+    expect(ended).toEqual([]);
+
+    const back = join(tabs, { k: 'hello', tab: welcome.tab, key: welcome.key, last: 0 });
+    expect(back.welcome).toMatchObject({ k: 'welcome', resumed: false });
+    expect(back.socket.sent).toHaveLength(1);
+    expect(ended).toEqual([welcome.tab]);
+  });
+
+  it('keeps a linked tab that is behind by as much, which a slow phone still reads', () => {
+    const { tabs, ended, tabOf } = open();
+    const { welcome } = join(tabs, FIRST);
+    const tab = tabOf(welcome.tab);
+    const line = 'x'.repeat(100_000);
+    for (let i = 0; i < 50; i += 1) tabs.push(tab, { k: 'push', c: 'session:line', p: line });
+    expect(tab.link.heldChars).toBeGreaterThan(5_000_000);
+    expect(ended).toEqual([]);
+  });
+
   it('counts a reply under the channel it answered, and a push under its own', () => {
     const { tabs, tabOf } = open();
     const { socket, welcome } = join(tabs, FIRST);
@@ -213,10 +254,9 @@ describe('a browser tab kept across its sockets', () => {
     expect(ended).toEqual([welcome.tab]);
   });
 
-  it('lets a tab go that fell further behind than it can be held for', () => {
+  it('lets a linked tab go that fell further behind than it can be held for', () => {
     const { tabs, ended, tabOf } = open();
-    const { socket, welcome } = join(tabs, FIRST);
-    socket.drop();
+    const { welcome } = join(tabs, FIRST);
     const half = 'x'.repeat(17_000_000);
     tabs.push(tabOf(welcome.tab), { k: 'push', c: 'session:data', p: half });
     expect(ended).toEqual([]);

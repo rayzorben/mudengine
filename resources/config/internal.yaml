@@ -2257,6 +2257,13 @@ tuning:
     # before it is let go and comes back as a new window.
     resumeBytes: 33554432
 
+    # The most a tab coming back is sent of what it missed. Past it the tab
+    # starts over as a new window from the state as it is, which costs about
+    # 0.8 MB a character; replaying more cost a phone 35 MB in 86,566 messages
+    # after eleven minutes away, and its socket dropped again before it caught
+    # up. Four characters fighting send a tab about 2.2 MB a minute.
+    catchUpBytes: 4194304
+
   # The window's own numbers.
   #
   # Read through `src/renderer/src/lib/tuning.ts`, which is fed the moment

@@ -9517,6 +9517,8 @@ function theTuningBlockGainedKeys(
     // What the phone's Watch page keeps: its story, and the typing sheet's recent lines (2026-12-05).
     addKey('view', 'phoneStoryLimit', DEFAULT_INTERNAL.tuning.view.phoneStoryLimit);
     addKey('view', 'phoneRecentCommands', DEFAULT_INTERNAL.tuning.view.phoneRecentCommands);
+    // A tab back from a long absence starts over as a new window (2026-12-05).
+    addKey('web', 'catchUpBytes', DEFAULT_INTERNAL.tuning.web.catchUpBytes);
 
     /** A key this build no longer reads, taken out rather than left to mean nothing. */
     const dropKey = (group: string, key: string): void => {
