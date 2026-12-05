@@ -53,7 +53,8 @@ function draw(): void {
       banks: null,
       invokeChoices: null,
       blessingChoice: null,
-      chosen: null
+      chosen: null,
+      gear: null
     },
     shelf: { catalogue: [], picking: false, onOpenPicker: noop, onDonePicking: noop },
     inheritedLoops: [],

@@ -362,6 +362,7 @@ function migrateAll(options: MigrationOptions): void {
   theDesignsTookTheGameWords(home, note);
   theShippedLoginWasCorrected(home, note, options.worlds);
   statedLineOnEnter(home, note, options.template);
+  theSetsLostAlways(home, note, options.template);
 }
 
 /**
@@ -6307,6 +6308,88 @@ function statedLineOnEnter(
     return;
   }
   note(t('notices.migration.lineOnEnter', { file: home.options }));
+}
+
+/** Only the shipped paragraph above `automation.gear` that still shows an `always` set holds this. */
+const SHIPPED_ALWAYS_SET = 'when: always';
+
+/**
+ * The equipment sets lost `always` and `resting` (the user, 2026-12-04).
+ *
+ * What a character wears is the base now, so an `always` set is removed: what
+ * a set takes off goes back on without one. A `resting` set becomes a
+ * `resting-hp` set and a `resting-mana` set with the same items, which is
+ * what it did for either rest. The shipped paragraph above the block is
+ * replaced where it still shows the `always` example. Idempotent: neither
+ * word is left in a file that was moved.
+ */
+function theSetsLostAlways(
+  home: Home,
+  note: (message: string) => void,
+  template: string | undefined
+): void {
+  const fresh = templateCommentAt(template, ['automation', 'gear']);
+  const removed: string[] = [];
+  const split: string[] = [];
+
+  for (const file of everySettingsFile(home)) {
+    edit(file, (document) => {
+      const automation = document.get('automation', true);
+      if (!isMap(automation)) return false;
+      let changed = false;
+      const pair = automation.items.find((item) => keyText(item) === 'gear');
+      if (
+        fresh !== undefined &&
+        pair !== undefined &&
+        isScalar(pair.key) &&
+        pair.key.commentBefore?.includes(SHIPPED_ALWAYS_SET) === true
+      ) {
+        pair.key.commentBefore = fresh;
+        changed = true;
+      }
+      const sets = document.getIn(['automation', 'gear', 'sets'], true);
+      if (!isSeq(sets)) return changed;
+      const kept: unknown[] = [];
+      for (const set of sets.items) {
+        const when = isMap(set) ? set.get('when') : undefined;
+        if (when === 'always') {
+          if (!removed.includes(file)) removed.push(file);
+          continue;
+        }
+        kept.push(set);
+        if (when !== 'resting' || !isMap(set)) continue;
+        const mana = set.clone() as YAMLMap;
+        set.set('when', 'resting-hp');
+        mana.set('when', 'resting-mana');
+        mana.set(
+          'name',
+          t('notices.migration.gearSets.manaName', { name: String(set.get('name') ?? '') })
+        );
+        kept.push(mana);
+        if (!split.includes(file)) split.push(file);
+      }
+      if (kept.length === sets.items.length && !split.includes(file)) return changed;
+      sets.items = kept;
+      return true;
+    });
+  }
+
+  if (removed.length > 0) {
+    const params = { count: removed.length, fileList: removed.join(', ') };
+    note(
+      removed.length === 1
+        ? t('notices.migration.gearSets.always.one', params)
+        : t('notices.migration.gearSets.always.many', params)
+    );
+  }
+  if (split.length > 0) {
+    const params = { count: split.length, fileList: split.join(', ') };
+    note(
+      split.length === 1
+        ? t('notices.migration.gearSets.resting.one', params)
+        : t('notices.migration.gearSets.resting.many', params)
+    );
+  }
 }
 
 /**

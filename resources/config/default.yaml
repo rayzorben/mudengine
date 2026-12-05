@@ -1883,15 +1883,16 @@ automation:
   # which is a decision rather than an action -- and one this client can make,
   # because it already knows which of the two is happening.
   #
-  # A set names only the slots it cares about. The kit is the `always` set
-  # overlaid by whichever other set applies, so `Moving` is one line about boots
-  # rather than a second copy of everything the character owns.
+  # A set names only the items it swaps in, so `Moving` is one line about
+  # boots. What you had on in those slots is taken off for it and put back on
+  # when the set no longer applies, so the rest of the time needs no set.
   #
-  # `when` is `always`, `moving` (a route or a lap under way), `backstab` or
-  # `fighting` (anything swinging). A fighting set may add `mob:` to apply
-  # against one monster only -- the lap fought with throwing hammers and the one
-  # boss that wants the magic weapon. Most specific wins, and two sets that
-  # match equally are decided by the order they are written in.
+  # `when` is `moving` (a route or a lap under way), `backstab`, `resting-hp`,
+  # `resting-mana`, `meditating` or `fighting` (anything swinging). A fighting
+  # set may add `mob:` to apply against one monster only -- the lap fought with
+  # throwing hammers and the one boss that wants the magic weapon. Most
+  # specific wins, and two sets that match equally are decided by the order
+  # they are written in.
   #
   # A `backstab` set is MegaMUD's backstab weapon as a set: worn between
   # fights while your opener is `bs`, and swapped for the fighting set once the
@@ -1900,11 +1901,14 @@ automation:
   # only needs the weapon. A weapon the game will not backstab with is not put
   # on again that session.
   #
-  # A `resting` set does what MegaMUD's PreRestCmd did: a ring that raises HP
-  # regen, put on before `rest` is sent and taken off at the next step of a
-  # walk. Nothing is worn while you are resting, because wearing
-  # anything stands you up. While you meditate it goes on too, since
-  # wearing does not stop meditation.
+  # A `resting-hp` set does what MegaMUD's PreRestCmd did: a ring that raises
+  # HP regen, put on before `rest` is sent and taken off at the next step of
+  # a walk. A `resting-mana` set is the same for a rest that is for mana. HP
+  # comes first where both are short, and when HP fills while mana is still
+  # short the mana set goes on in its place: that stands you up once, and
+  # `rest` is sent again. Otherwise nothing is worn while you are resting,
+  # because wearing anything stands you up. The mana set goes on while you
+  # meditate too, where no `meditating` set is written.
   #
   # A `meditating` set does what MegaMUD's Pre/Post Meditate did. Wearing
   # does not stop meditation, so it goes on once you are meditating and
@@ -1916,15 +1920,15 @@ automation:
   # `Items.WeaponType`, not a guess from the name.
   #
   #   sets:
-  #     - name: Default
-  #       when: always
-  #       wear: [plate boots, golden chalice, lifestealer]
   #     - name: Moving
   #       when: moving
   #       wear: [brown leather boots]
-  #     - name: Resting
-  #       when: resting
+  #     - name: Resting for HP
+  #       when: resting-hp
   #       wear: [lightstone ring]
+  #     - name: Resting for Mana
+  #       when: resting-mana
+  #       wear: [sparkling pendant]
   #     - name: Meditating
   #       when: meditating
   #       wear: [lightstone ring]

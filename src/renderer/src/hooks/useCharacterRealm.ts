@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react';
 import type { ChosenWords } from '@shared/attackChoice';
 import type { BlessingChoiceView } from '@shared/blessingchoice';
 import type { PotionWhen } from '@shared/config';
+import type { GearSetChoices } from '@shared/gearSetChoices';
 import type { InvokeChoice } from '@shared/invoke';
 import type { SessionId } from '@shared/ipc';
 import type { BankChoice, TrainerChoice, WardRule } from '@shared/world';
@@ -26,6 +27,8 @@ export interface CharacterRealm {
   blessingChoice: BlessingChoiceView | null;
   /** What blank attack and opener fields choose; null while the character is not in the realm. */
   chosen: ChosenWords | null;
+  /** The inventory's wearable items and the saved sets' slots; null while not asked. */
+  gear: GearSetChoices | null;
 }
 
 /** The questions it asks, each addressed to the character on screen. */
@@ -75,6 +78,8 @@ export interface CharacterRealmLoaders {
   loadBlessingChoice(session: SessionId): Promise<BlessingChoiceView | null>;
   /** What blank attack and opener fields choose for the character, asked on the Combat page. */
   loadChosenWords(session: SessionId): Promise<ChosenWords | null>;
+  /** What the character's equipment sets can name, asked on the Gear page. */
+  loadGearSetChoices(session: SessionId): Promise<GearSetChoices>;
 }
 
 /**
@@ -96,7 +101,8 @@ export function useCharacterRealm(
     loadMobNames,
     loadInvokeChoices,
     loadBlessingChoice,
-    loadChosenWords
+    loadChosenWords,
+    loadGearSetChoices
   }: CharacterRealmLoaders
 ): CharacterRealm {
   /*
@@ -148,6 +154,8 @@ export function useCharacterRealm(
   const [blessingChoice, setBlessingChoice] = useState<BlessingChoiceView | null>(null);
   // What blank attack fields choose. Null is out of the realm, drawn as what blank does.
   const [chosen, setChosen] = useState<ChosenWords | null>(null);
+  // What the equipment sets can name. Null is not asked, or no character to ask.
+  const [gear, setGear] = useState<GearSetChoices | null>(null);
   useEffect(() => {
     if (!active || section !== 'train') return;
     if (session === null) {
@@ -204,7 +212,8 @@ export function useCharacterRealm(
     };
   }, [active, section, session, loadServing, loadWards]);
   useEffect(() => {
-    if (!active || section !== 'combat') return;
+    // The Gear page's fighting sets name a monster too.
+    if (!active || (section !== 'combat' && section !== 'gear')) return;
     if (session === null) return;
     let stale = false;
     void loadMobNames(session).then(
@@ -251,5 +260,19 @@ export function useCharacterRealm(
       stale = true;
     };
   }, [active, section, session, loadInvokeChoices, loadBlessingChoice]);
-  return { trainers, serving, wards, mobs, banks, invokeChoices, blessingChoice, chosen };
+  useEffect(() => {
+    if (!active || section !== 'gear') return;
+    setGear(null);
+    if (session === null) return;
+    let stale = false;
+    void loadGearSetChoices(session).then(
+      (found) => void (stale || setGear(found)),
+      // Not a reason to refuse the save: the slots take typed names.
+      () => void (stale || setGear(null))
+    );
+    return () => {
+      stale = true;
+    };
+  }, [active, section, session, loadGearSetChoices]);
+  return { trainers, serving, wards, mobs, banks, invokeChoices, blessingChoice, chosen, gear };
 }

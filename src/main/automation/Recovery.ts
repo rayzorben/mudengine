@@ -104,6 +104,7 @@ import {
   type CharacterState,
   type FightSigns
 } from '../../shared/character';
+import type { RestFor } from '../../shared/gear';
 import {
   membersStill,
   type AutomationConfig,
@@ -483,23 +484,32 @@ export class Recovery implements SessionModule {
    * proposed whether the room it would be proposed in is one to rest in.
    */
   wouldRest(state: CharacterState): boolean {
-    if (!this.enabled || state.phase !== 'in-game') return false;
-    if (this.fighting(state) || this.refused.has('rest')) return false;
+    return this.restFor(state) !== null;
+  }
+
+  /**
+   * The vital a rest on this line would be for, or null where none is wanted.
+   * Health first where both are short, so the equipment sets dress for health
+   * and then for mana (`EquipmentManager`).
+   */
+  restFor(state: CharacterState): RestFor | null {
+    if (!this.enabled || state.phase !== 'in-game') return null;
+    if (this.fighting(state) || this.refused.has('rest')) return null;
     const { hp, hpMax, mana, manaMax, resting } = state.vitals;
     const wait = this.waitOf(state);
-    if (this.needed !== null && hp !== null && hp < this.needed) return true;
-    if (this.below(hp, hpMax, this.config.restBelow)) return true;
-    if (this.below(hp, hpMax, wait.health)) return true;
+    if (this.needed !== null && hp !== null && hp < this.needed) return 'hp';
+    if (this.below(hp, hpMax, this.config.restBelow)) return 'hp';
+    if (this.below(hp, hpMax, wait.health)) return 'hp';
     const { restBelowMana, restToMana } = this.config;
     const ceiling = this.ceiling();
-    if (ceiling > 0 && (this.sitting || resting) && this.below(hp, hpMax, ceiling)) return true;
+    if (ceiling > 0 && (this.sitting || resting) && this.below(hp, hpMax, ceiling)) return 'hp';
     // And mana, where a rest is how it comes back.
-    if (this.meditates(state)) return false;
-    if (this.below(mana, manaMax, restBelowMana)) return true;
-    if (this.below(mana, manaMax, wait.mana)) return true;
-    return (
-      restToMana > 0 && (this.restingForMana || resting) && this.below(mana, manaMax, restToMana)
-    );
+    if (this.meditates(state)) return null;
+    if (this.below(mana, manaMax, restBelowMana)) return 'mana';
+    if (this.below(mana, manaMax, wait.mana)) return 'mana';
+    const carried =
+      restToMana > 0 && (this.restingForMana || resting) && this.below(mana, manaMax, restToMana);
+    return carried ? 'mana' : null;
   }
 
   onCharacter(state: CharacterState): void {

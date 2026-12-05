@@ -12397,55 +12397,157 @@ input.switch:focus-visible {
 }
 
 /*
- * The equipment sets (ui_cleanup 11, F3): each set a block of two lines. The
- * list owns four tracks (name, when, monster, Remove set) and every set's
- * first line is a subgrid of them, so a fighting set's monster field no
- * longer pushes its neighbours sideways: a set that is not fought keeps the
- * monster's cell empty. The items are chips on the second line, sized to what
- * is typed, with Add an item after the last.
+ * The equipment sets on the body (the user, 2026-12-04): the situations down
+ * the side, and the chosen one's set over the slots, three to a row in
+ * `BODY`'s order. A slot the set fills is tinted and shows what it replaces
+ * struck through. Below 800px the rail goes above the slots, the floor a
+ * check's two columns use.
  */
-.settings-steps.gear-sets {
+.gear-body {
   display: grid;
-  grid-template-columns: minmax(12ch, 1fr) auto minmax(12ch, 1fr) auto;
-  gap: 0 6px;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--gap);
+  align-items: start;
 }
 
-.settings-steps.gear-sets > li {
-  display: grid;
-  grid-column: 1 / -1;
-  grid-template-columns: subgrid;
-  align-items: center;
-  row-gap: 4px;
-  padding: 6px 0;
-  border-bottom: 1px solid var(--ink-line);
+@media (min-width: 800px) {
+  .gear-body {
+    grid-template-columns: minmax(170px, 220px) minmax(0, 1fr);
+  }
 }
 
-.settings-steps.gear-sets > li:last-child {
-  border-bottom: none;
-}
-
-.gear-sets > li > input,
-.gear-sets .spell-picker {
-  width: 100%;
+.gear-rail,
+.gear-side {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
   min-width: 0;
 }
 
-/* The dropdown keeps a field's padding beside the name, where a row's button is tighter. */
-.gear-sets > li > button.select {
-  padding: 6px 9px;
+.gear-side {
+  gap: var(--field-gap);
 }
 
-.gear-sets .gear-set-remove {
-  display: inline-flex;
+button.gear-situation {
+  display: flex;
   align-items: center;
-  gap: 4px;
+  gap: 8px;
+  border-color: transparent;
+  background: transparent;
+  box-shadow: none;
+  color: var(--text);
+  text-align: left;
 }
 
-.gear-sets .gear-set-wide {
-  grid-column: 1 / -1;
+.gear-situation > span:first-of-type {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
-.gear-items {
+button.gear-situation[aria-pressed='true'] {
+  background: color-mix(in srgb, var(--accent) var(--tone-weak), transparent);
+  color: var(--text-hi);
+}
+
+.gear-situation[aria-pressed='true'] svg {
+  color: var(--accent);
+}
+
+.gear-count {
+  padding: 0 7px;
+  border-radius: var(--r-pill);
+  background: color-mix(in srgb, var(--accent) var(--tone-strong), transparent);
+  color: var(--accent);
+  font-family: var(--font-mono);
+  font-size: var(--font-micro);
+}
+
+.gear-count[data-empty='true'] {
+  background: color-mix(in srgb, var(--text-lo) var(--tone-weak), transparent);
+  color: var(--text-lo);
+}
+
+.gear-rail-add,
+.gear-pick {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.gear-rail-add {
+  margin-top: 6px;
+}
+
+.gear-rail-add .spell-picker,
+.gear-pick .spell-picker {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.gear-doll {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+}
+
+button.gear-tile {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 1px;
+  height: auto;
+  min-height: 52px;
+  padding: 6px 10px;
+  box-shadow: none;
+  text-align: left;
+}
+
+/* Worn Now is read, not pressed: the slots keep their ink. */
+button.gear-tile:disabled {
+  cursor: default;
+  opacity: 1;
+}
+
+button.gear-tile[data-swap='true'] {
+  border-color: color-mix(in srgb, var(--accent) 55%, transparent);
+  background: color-mix(in srgb, var(--accent) var(--tone-weak), var(--ink-raised));
+}
+
+button.gear-tile[aria-pressed='true'] {
+  border-color: var(--accent);
+}
+
+.gear-tile-slot {
+  color: var(--text-lo);
+  font-family: var(--font-mono);
+  font-size: var(--font-micro);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.gear-tile-item,
+.gear-tile-was {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.gear-tile-item[data-empty='true'],
+.gear-tile-was {
+  color: var(--text-lo);
+  font-weight: 400;
+}
+
+.gear-tile-was {
+  font-size: var(--font-micro);
+}
+
+.gear-other {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -12455,21 +12557,20 @@ input.switch:focus-visible {
   list-style: none;
 }
 
-.settings-steps .gear-items > li {
+.gear-other > li:not(.gear-tile-slot) {
+  display: inline-flex;
+  align-items: center;
   gap: 2px;
-}
-
-.settings-steps .gear-items > li:has(> input) {
-  padding: 2px;
+  padding-left: 9px;
   border-radius: var(--r-control);
   background: color-mix(in srgb, var(--text-lo) var(--tone-weak), transparent);
 }
 
-.settings-steps .gear-items input {
-  flex: 0 0 auto;
-  field-sizing: content;
-  min-width: 12ch;
-  max-width: 40ch;
+button.gear-clear {
+  display: inline-flex;
+  align-items: center;
+  align-self: flex-start;
+  gap: 4px;
 }
 
 /* How a banded row fights its monster (todo 816): the spell takes what the

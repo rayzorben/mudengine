@@ -7,8 +7,9 @@
  * client is already in a position to make: it knows whether a route is under
  * way, whether anything is swinging, and what is being swung at.
  *
- * A set is partial, so the kit is the base (`always`) overlaid by whichever
- * set applies, and the plan is the diff against what is worn. The ordering
+ * A set is partial, so the kit is whichever set applies laid over what the
+ * sets took off (`wornBefore`), and the plan is the diff against what is
+ * worn. The ordering
  * rules — the off-hand coming off before a two-hander, the weapon hand before
  * the rest — are `swapPlan`'s and pure. See `mudengine-automation` § *The kit
  * is a set of sets, chosen by what is happening*.
@@ -31,22 +32,25 @@ import { mobKey } from '../../shared/world';
 import { mobListed } from '../../shared/mobRules';
 import { backstabWorth, derivedBackstabWeapon, withBackstabWeapon } from '../../shared/backstab';
 import {
+  displacedBy,
   heldWeapon,
   kitFor,
   WEAPON_KEY,
   offRoundPlan,
   overlayFor,
   swapPlan,
+  wornBefore,
   type GearSet,
   type GearSituation,
   type GearPlan,
   type PlaceLayer,
+  type RestFor,
+  type TakenOff,
   type Wearer,
   NO_PLACE,
   placeKey
 } from '../../shared/gear';
 import { sameItem } from '../../shared/items';
-import { BackstabHands } from './BackstabHands';
 import type { SessionModule } from './Module';
 import { PlaceGear, type PlaceGearSources } from './PlaceGear';
 import { WearRefused } from './WearRefused';
@@ -64,8 +68,11 @@ export interface EquipmentSources extends PlaceGearSources {
    * returned, or null where no swap had started.
    */
   yieldSwap(): string | null;
-  /** Whether a rest is wanted and the client may sit the character down (`Recovery.wouldRest`, `mayRest`). */
-  wantsRest(state: CharacterState): boolean;
+  /**
+   * The vital a rest `Recovery` would ask for is for, where the client may sit
+   * the character down (`Recovery.restFor`, `mayRest`); else null.
+   */
+  restFor(state: CharacterState): RestFor | null;
   /** Who the character is, for which carried weapons it may wield (`wearerOf`). */
   wearer(): Wearer;
   /** Whether the server refused a backstab with this weapon this session (`AutoCombat`). */
@@ -111,8 +118,14 @@ export class EquipmentManager implements SessionModule {
   private readonly place: PlaceGear;
   /** What the place layer last asked for, so its notice is said once a change. */
   private placeSaid = '';
-  /** What the hands held before a derived backstab weapon, to put back after it (todo 76). */
-  private readonly hands = new BackstabHands();
+  /**
+   * What the sets took off, to go back on when none fills its slot
+   * (`wornBefore`). Kept across `reset`: a link lost in the resting set comes
+   * back in it, and what it replaced is still owed.
+   */
+  private before: readonly TakenOff[] = [];
+  /** The vital the rest under way was dressed for, so health filling turns the kit to mana once. */
+  private restedFor: RestFor | null = null;
   /** Backstab weapons said to be carried while the sets are off, once each a session. */
   private readonly saidBackstab = new Set<string>();
   /** Weapons the server would not put in hand, left out of the next reach. */
@@ -150,7 +163,7 @@ export class EquipmentManager implements SessionModule {
     this.fight = null;
     this.place.reset();
     this.placeSaid = '';
-    this.hands.reset();
+    this.restedFor = null;
     this.saidBackstab.clear();
     this.wearRefused.reset();
   }
@@ -187,7 +200,6 @@ export class EquipmentManager implements SessionModule {
      * return included, waits for the step or the fight that stands it up anyway.
      * A wear leaves meditation alone (orohost wire, todo 860), so nothing waits.
      */
-    const down = state.vitals.resting || state.vitals.meditating;
     const holding = state.vitals.resting && !stepping && !fightIsRunning(state);
     if (!holding) this.reachedBack(state);
     if (!this.acting) this.sayBackstabWeapon(state);
@@ -203,7 +215,7 @@ export class EquipmentManager implements SessionModule {
     const fight = this.fightOn(state);
     const now: GearSituation = {
       moving,
-      resting: !stepping && (down || this.sources.wantsRest(state)),
+      resting: stepping ? null : this.restFor(state),
       meditating: !stepping && state.vitals.meditating,
       fighting: fight !== null,
       backstab: this.opensWithBackstab(sets),
@@ -229,23 +241,49 @@ export class EquipmentManager implements SessionModule {
       this.wearing = name;
     }
 
-    if (holding) return;
+    /*
+     * Health filled while resting and mana is still short: the mana set goes
+     * on in place of the health set, once, though the `wear` stands the
+     * character up and the next `rest` pays one tick late. Only where a mana
+     * set is written; with none the rest carries on as dressed.
+     */
+    const turned =
+      holding && this.restedFor === 'hp' && now.resting === 'mana' && set?.when === 'resting-mana';
+    if (!state.vitals.resting || turned) this.restedFor = now.resting;
+    if (holding && !turned) return;
 
+    const slotOf = (item: string): string | null => this.sources.slotOf(item);
+    const handsOf = (item: string): 1 | 2 | null => this.sources.handsOf(item);
+    const items = state.inventory.items;
+    // A weapon wielded for a monster is `reachedBack`'s to return and the room's
+    // armour is the place layer's, so neither is owed back as the character's own.
+    const lent = [...layer.wear.values(), ...(this.reached === null ? [] : [this.reached.weapon])];
+    const displaced = displacedBy(sets, now, items, slotOf, handsOf).filter(
+      (each) => !lent.some((item) => sameItem(item, each.item))
+    );
+    this.before = wornBefore(this.before, items, displaced);
     const kit = kitFor(
       sets,
       now,
-      (item) => this.sources.slotOf(item),
+      slotOf,
       layer,
-      (item) => this.sources.handsOf(item)
+      handsOf,
+      this.before.map((each) => each.item)
     );
     // A weapon wielded for a monster the hand cannot hurt outranks a set's until it goes back.
     if (this.reached !== null && kit.has(WEAPON_KEY)) kit.set(WEAPON_KEY, this.reached.weapon);
     if (kit.size === 0) return;
     this.sayPlace(layer, state);
-    const plan = swapPlan(kit, state.inventory.items, tuning().spending.maxGear, (item) =>
-      this.sources.handsOf(item)
-    );
+    const plan = swapPlan(kit, items, tuning().spending.maxGear, handsOf);
     this.send(plan, bandFor(now, set), set, this.kindOf(set));
+  }
+
+  /**
+   * The vital a rest now is for. Meditation is for mana, so a mana set goes
+   * on while meditating where no meditating set is written.
+   */
+  private restFor(state: CharacterState): RestFor | null {
+    return state.vitals.meditating ? 'mana' : this.sources.restFor(state);
   }
 
   /**
@@ -385,17 +423,15 @@ export class EquipmentManager implements SessionModule {
    */
   private setsFor(state: CharacterState): readonly GearSet[] {
     const written = this.config.sets;
-    const items = state.inventory.items;
     const derived = this.derive(state);
     // Chosen only for a fight that opens with it, so a weapon wielded by hand otherwise is the player's own.
     const weapon =
       derived !== null && this.sources.opensWithBackstab([derived.name]) ? derived : null;
-    const hands = this.hands.note(items, weapon?.name ?? null);
     const chosen =
       weapon === null
         ? null
         : { set: t('automation.gear.backstabWeapon', { item: weapon.name }), item: weapon.name };
-    return withBackstabWeapon(written, chosen, hands, (item) => this.sources.slotOf(item));
+    return withBackstabWeapon(written, chosen);
   }
 
   /**

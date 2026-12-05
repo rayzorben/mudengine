@@ -2678,3 +2678,68 @@ describe('the update channel is stated, on release and asking first', () => {
     expect(fs.readFileSync(at.home.internal, 'utf8')).toBe(text);
   });
 });
+
+describe('the equipment sets lost always and resting', () => {
+  const setsOf = (file: string): Array<Record<string, unknown>> =>
+    (
+      parse(fs.readFileSync(file, 'utf8')) as {
+        automation: { gear: { sets: Array<Record<string, unknown>> } };
+      }
+    ).automation.gear.sets;
+
+  it('removes an always set, makes a resting set two, and keeps the rest, once', () => {
+    const file = profile(
+      'vaelor',
+      [
+        'automation:',
+        '  gear:',
+        '    enabled: true',
+        '    sets:',
+        '      # what I always wear',
+        '      - name: Default',
+        '        when: always',
+        '        wear: [plate boots, lifestealer]',
+        '      - name: Moving',
+        '        when: moving',
+        '        wear: [brown leather boots]',
+        '      - name: Resting',
+        '        when: resting',
+        '        wear: [lightstone ring]',
+        ''
+      ].join('\n')
+    );
+    migrate(true);
+    expect(setsOf(file)).toEqual([
+      { name: 'Moving', when: 'moving', wear: ['brown leather boots'] },
+      { name: 'Resting', when: 'resting-hp', wear: ['lightstone ring'] },
+      {
+        name: t('notices.migration.gearSets.manaName', { name: 'Resting' }),
+        when: 'resting-mana',
+        wear: ['lightstone ring']
+      }
+    ]);
+    expect(notesOf(at.said, 'notices.migration.gearSets.always.one')).toHaveLength(1);
+    expect(notesOf(at.said, 'notices.migration.gearSets.resting.one')).toHaveLength(1);
+    const text = fs.readFileSync(file, 'utf8');
+    migrate(true);
+    expect(fs.readFileSync(file, 'utf8')).toBe(text);
+    expect(notesOf(at.said, 'notices.migration.gearSets.always.one')).toEqual([]);
+  });
+
+  it('replaces the shipped paragraph that shows an always set, and leaves current sets alone', () => {
+    const own = '    sets:\n      - name: Moving\n        when: moving\n        wear: [boots]\n';
+    fs.mkdirSync(path.dirname(at.home.options), { recursive: true });
+    fs.writeFileSync(
+      at.home.options,
+      `automation:\n  enabled: true\n  # An old paragraph.\n  #       when: always\n  gear:\n    enabled: false\n${own}`,
+      'utf8'
+    );
+    migrate(true);
+    const text = fs.readFileSync(at.home.options, 'utf8');
+    expect(text).not.toContain('when: always');
+    expect(text).toContain('# `resting-mana`, `meditating` or `fighting`');
+    expect(setsOf(at.home.options)).toEqual([{ name: 'Moving', when: 'moving', wear: ['boots'] }]);
+    expect(notesOf(at.said, 'notices.migration.gearSets.always.one')).toEqual([]);
+    expect(notesOf(at.said, 'notices.migration.gearSets.resting.one')).toEqual([]);
+  });
+});

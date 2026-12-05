@@ -87,6 +87,8 @@ export function useSettingsApi(
       loadMobNames: (session: SessionId) => api.mobNames(session),
       // And what the inventory holds that can bless, for the Spells page.
       loadInvokeChoices: (session: SessionId) => api.invokeChoices(session),
+      // And what its equipment sets can name, for the Gear page's slots.
+      loadGearSetChoices: (session: SessionId) => api.gearSetChoices(session),
       loadBlessingChoice: (session: SessionId) => api.blessingChoice(session),
       loadChosenWords: (session: SessionId) => api.chosenWords(session)
     }),

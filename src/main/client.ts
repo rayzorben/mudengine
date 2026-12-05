@@ -76,6 +76,7 @@ import { LoopHistory } from './session/LoopHistory';
 import { LearnedLoginFile } from './session/LearnedLoginFile';
 import { bareName, wornOfWord } from '../shared/items';
 import { invokeChoices } from '../shared/invoke';
+import { gearSetChoicesFor } from '../shared/gearSetChoices';
 import { NO_LOOKUP, nameAnswersTo, roomAddress, shopsNamedIn, unrouted } from '../shared/world';
 import { asCardCommand, withAskQuests } from '../shared/asking';
 import { asPlaceKind } from '../shared/places';
@@ -3142,6 +3143,15 @@ function registerIpc(): void {
     if (!world || manager === undefined || inventory === undefined || inventory.listedAt === null)
       return null;
     return invokeChoices(inventory.items, world, (item) => manager.charges.usesLeft(item));
+  });
+  /* What this character's equipment sets can name, for the Gear page's slots. */
+  handle(Invoke.gearSetChoices, (_caller, session: SessionId) => {
+    const inventory = host?.get(session)?.manager.character.inventory;
+    return gearSetChoicesFor(
+      inventory === undefined || inventory.listedAt === null ? null : inventory.items,
+      configFor(session).automation.gear.sets.flatMap((set) => set.wear),
+      worldFor(session)
+    );
   });
   handle(Invoke.blessingChoice, (_caller, session: SessionId) => {
     return host?.get(session)?.manager.blessingChoice.view() ?? null;

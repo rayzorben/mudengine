@@ -1,6 +1,7 @@
 import { CheckField, NumberField } from './FormField';
-import GearSetList from './GearSetList';
+import GearSetBody from './GearSetBody';
 import { t } from '../lib/i18n';
+import type { CharacterRealm } from '../hooks/useCharacterRealm';
 import type { GearSet } from '@shared/gear';
 
 export interface EquipmentSetsFieldsetProps {
@@ -11,8 +12,8 @@ export interface EquipmentSetsFieldsetProps {
   /** `automation.gear.resistMinSaved`, as the page holds it (todo 118). */
   minSaved: number | string;
   sets: readonly GearSet[];
-  /** Monster suggestions for a fighting set; the Global page has none. */
-  mobs: readonly string[];
+  /** The realm's monsters and the character's inventory; the Global page has neither. */
+  realm: Pick<CharacterRealm, 'mobs' | 'gear'> | null;
   /** Distinguishes the two forms' controls for the harnesses and for labels. */
   namePrefix: string;
   onEnabled(value: boolean): void;
@@ -20,6 +21,9 @@ export interface EquipmentSetsFieldsetProps {
   onMinSaved(typed: string): void;
   onSets(sets: GearSet[]): void;
 }
+
+/** One list for every draw, so the monster field's suggestions are not rebuilt per commit. */
+const NO_MOBS: readonly string[] = [];
 
 /**
  * Gear › Equipment Sets on the character and Global pages: Auto-Gear directly
@@ -31,7 +35,7 @@ export default function EquipmentSetsFieldset({
   resists,
   minSaved,
   sets,
-  mobs,
+  realm,
   namePrefix,
   onEnabled,
   onResists,
@@ -52,7 +56,13 @@ export default function EquipmentSetsFieldset({
           onChange={onEnabled}
         />
       </div>
-      <GearSetList mobs={mobs} namePrefix={`${namePrefix}-set`} onChange={onSets} sets={sets} />
+      <GearSetBody
+        choices={realm?.gear ?? null}
+        mobs={realm?.mobs ?? NO_MOBS}
+        namePrefix={`${namePrefix}-set`}
+        onChange={onSets}
+        sets={sets}
+      />
       <div className="settings-inline">
         <CheckField
           checked={resists}

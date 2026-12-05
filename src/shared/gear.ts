@@ -819,39 +819,44 @@ export function equipVerdict(item: ItemEntity, wearer: Wearer, t: UiLookup): Equ
  * order is the precedence and `GEAR_WHENS.indexOf` is what ranks two sets that
  * both match.
  *
- * Six, because six is what the client can answer without guessing:
- * `always` is the kit a character is in when nothing else is happening,
- * `moving` is a walk or a lap under way, `backstab` is between fights when the
- * next one opens with a backstab (MegaMUD's `BsWeapon`), `resting` is a rest
- * wanted or under way with no step about to go (MegaMUD's `PreRestCmd`, todo
- * 60), `meditating` is the character meditating with no step about to go
- * (MegaMUD's Pre/Post Meditate, todo 860), `fighting` is `fightIsRunning`.
+ * Six, because six is what the client can answer without guessing: `moving`
+ * is a walk or a lap under way, `backstab` is between fights when the next
+ * one opens with a backstab (MegaMUD's `BsWeapon`), `resting-hp` and
+ * `resting-mana` are a rest wanted or under way for that vital with no step
+ * about to go (MegaMUD's `PreRestCmd`, todo 60; split by `RestFor`, the user,
+ * 2026-12-04), `meditating` is the character meditating with no step about to
+ * go (MegaMUD's Pre/Post Meditate, todo 860), `fighting` is `fightIsRunning`.
  * Resting outranks moving (a walk or lap held for health rests) and backstab,
  * because the walker's `beforeStep` puts either set on before the next step
  * anyway. A `wear` stands a resting character up (`EquipCommand.cs:135,143`),
- * so the resting set goes on before the `rest` and nothing is worn while
- * resting; a wear leaves meditation alone (orohost wire, 2026-11-05), so the
- * meditating set goes on once the character is meditating.
+ * so a resting set goes on before the `rest`; a wear leaves meditation alone
+ * (orohost wire, 2026-11-05), so the meditating set goes on once the
+ * character is meditating.
+ *
+ * There is no set for *otherwise* (the user, 2026-12-04): what the character
+ * had on before a set went on is what goes back (`displacedBy`).
  */
 export const GEAR_WHENS = [
-  'always',
   'moving',
   'backstab',
-  'resting',
+  'resting-hp',
+  'resting-mana',
   'meditating',
   'fighting'
 ] as const;
 
 export type GearWhen = (typeof GEAR_WHENS)[number];
 
+/** Which vital a rest is for. Health first where both are short (`Recovery.restFor`). */
+export type RestFor = 'hp' | 'mana';
+
 /**
  * One kit, or part of one — `automation.gear.sets`.
  *
  * **Partial on purpose.** A set names only the slots it cares about, so
  * *Moving* is one line about boots rather than a second copy of everything the
- * character owns; what it does not name is left as the `always` set has it.
- * That is also what makes the list editable: a kit restated in full in four
- * places is four places to forget a ring.
+ * character owns; what it does not name stays as worn, and what it replaces
+ * goes back on when it no longer applies.
  */
 export interface GearSet {
   /** What the player calls it. Shown, never sent. */
@@ -863,9 +868,8 @@ export interface GearSet {
    * *any* monster.
    *
    * The narrowing todo 00 asks for by name: a lap fought with throwing hammers
-   * and one boss that wants the magic weapon. Meaningless on `always` and
-   * `moving`, where it is ignored rather than refused — the form offers it
-   * only on a fighting row.
+   * and one boss that wants the magic weapon. Meaningless off a fighting set,
+   * where it is ignored rather than refused; the form offers it only there.
    */
   mob: string;
   /** The items to have on, as the pack lists them. */
@@ -877,10 +881,11 @@ export interface GearSituation {
   /** A route or a lap is under way. */
   moving: boolean;
   /**
-   * A rest is wanted where the client may sit the character down, or it is
-   * already down, and no step is about to go. A walk held for health is one.
+   * The vital a rest `Recovery` would ask for is for, where the client may
+   * sit the character down and no step is about to go. A walk held for health
+   * is one. Null is no rest, or one `Recovery` would not ask for.
    */
-  resting: boolean;
+  resting: RestFor | null;
   /** The character is meditating and no step is about to go. */
   meditating: boolean;
   /** `fightIsRunning`, held through the `*Combat Off*` a `wear` causes (`EquipmentManager.fightOn`). */
@@ -905,13 +910,13 @@ export interface GearSituation {
 export function overlayFor(sets: readonly GearSet[], now: GearSituation): GearSet | null {
   const matches = (set: GearSet): boolean => {
     switch (set.when) {
-      case 'always':
-        return false;
       case 'moving':
         return now.moving;
-      case 'resting':
+      case 'resting-hp':
         // Over a held walk's moving set; a fight stands the character up anyway.
-        return now.resting && !now.fighting;
+        return now.resting === 'hp' && !now.fighting;
+      case 'resting-mana':
+        return now.resting === 'mana' && !now.fighting;
       case 'meditating':
         return now.meditating && !now.fighting;
       case 'backstab':
@@ -940,11 +945,6 @@ export function overlayFor(sets: readonly GearSet[], now: GearSituation): GearSe
   return best;
 }
 
-/** The base kit every overlay is laid over: the first `always` set, or none. */
-export function baseSet(sets: readonly GearSet[]): GearSet | null {
-  return sets.find((set) => set.when === 'always') ?? null;
-}
-
 /**
  * The armour the room calls for (`wear`) and what it replaced, to go back on
  * where the room calls for none (`putBack`), slot → item, slots lowercased as
@@ -964,8 +964,8 @@ export function placeKey(layer: PlaceLayer): string {
 export const NO_PLACE: PlaceLayer = { wear: new Map(), putBack: new Map() };
 
 /**
- * The kit the character should be in: the base, overlaid by whichever set
- * applies, as slot → item.
+ * The kit the character should be in: `base`, what the sets took off
+ * (`displacedBy`), overlaid by whichever set applies, as slot → item.
  *
  * `slotOf` is the realm's answer for a name (`WorldItem.slot`), because a set
  * is written before anything is worn and the slot is what says which of the
@@ -983,12 +983,13 @@ export function kitFor(
   now: GearSituation,
   slotOf: (name: string) => string | null,
   place: PlaceLayer = NO_PLACE,
-  handsOf: HandsOf = () => null
+  handsOf: HandsOf = () => null,
+  base: readonly string[] = []
 ): Map<string, string> {
   const kit = new Map<string, string>();
-  const lay = (set: GearSet | null): Set<string> => {
+  const lay = (wear: readonly string[]): Set<string> => {
     const laid = new Set<string>();
-    for (const name of set?.wear ?? []) {
+    for (const name of wear) {
       const item = name.trim();
       if (item.length === 0) continue;
       const named = slotOf(item);
@@ -1014,13 +1015,15 @@ export function kitFor(
   // What the place's armour replaced goes back under the base, so a set the
   // player wrote for that slot wins; the place's own armour goes over it.
   for (const [slot, item] of place.putBack) kit.set(slot, item);
-  lay(baseSet(sets));
+  lay(base);
   for (const [slot, item] of place.wear) kit.set(slot, item);
   const overlay = overlayFor(sets, now);
   // A backstab set holds the weapon for the opening blow, so it is laid over
   // the moving set and the walking boots stay on.
-  if (overlay?.when === 'backstab') lay(overlayFor(sets, { ...now, backstab: false }));
-  const laid = lay(overlay);
+  if (overlay?.when === 'backstab') {
+    lay(overlayFor(sets, { ...now, backstab: false })?.wear ?? []);
+  }
+  const laid = lay(overlay?.wear ?? []);
   const held = laid.has(WEAPON_KEY) ? kit.get(WEAPON_KEY) : undefined;
   if (held !== undefined && handsOf(held) === 2 && !laid.has(OFF_HAND.toLowerCase())) {
     kit.delete(OFF_HAND.toLowerCase());
@@ -1039,6 +1042,68 @@ function placeIn(slot: string, place: number): string {
 /** The slot a kit key files under, whichever of its places. */
 function slotOfKey(key: string): string {
   return key.split('/')[0] ?? key;
+}
+
+/**
+ * What the sets applying now take off: every worn item in a slot they fill
+ * that they do not name, with the off-hand under a two-handed weapon.
+ *
+ * Both rings are listed when a set fills one finger; the kit keeps whichever
+ * the set's ring does not go over.
+ */
+export function displacedBy(
+  sets: readonly GearSet[],
+  now: GearSituation,
+  items: readonly CarriedItem[],
+  slotOf: (name: string) => string | null,
+  handsOf: HandsOf = () => null
+): TakenOff[] {
+  const kit = kitFor(sets, now, slotOf, NO_PLACE, handsOf);
+  const slots = new Set([...kit.keys()].map(slotOfKey));
+  const held = kit.get(WEAPON_KEY);
+  if (held !== undefined && handsOf(held) === 2) slots.add(OFF_HAND.toLowerCase());
+  const named = [...kit.values()];
+  return items.flatMap((item): TakenOff[] => {
+    if (!item.equipped || item.slot === null) return [];
+    const slot = (slotNameOf(item.slot) ?? item.slot).toLowerCase();
+    if (!slots.has(slot) || named.some((name) => sameItem(name, item.name))) return [];
+    return [{ slot, item: item.name }];
+  });
+}
+
+/** An item a set took off, or is about to, and the slot it was worn in. */
+export interface TakenOff {
+  slot: string;
+  item: string;
+}
+
+/**
+ * What goes back on when no set fills its slot: the kit's base, with no set
+ * written for it (the user, 2026-12-04: what was worn before).
+ *
+ * `before` is the answer so far. An item stays until it is seen worn again
+ * with nothing taking it off, or the pack no longer lists it. What the sets
+ * take off now joins, except in a slot whose own item is still waiting to go
+ * back: a second set over the same slot replaces the first set's item, and
+ * that item was never the character's own.
+ */
+export function wornBefore(
+  before: readonly TakenOff[],
+  items: readonly CarriedItem[],
+  displaced: readonly TakenOff[]
+): TakenOff[] {
+  const worn = (name: string): boolean =>
+    items.some((item) => item.equipped && sameItem(item.name, name));
+  const taken = (name: string): boolean => displaced.some((each) => sameItem(each.item, name));
+  const kept = before.filter(
+    (each) =>
+      items.some((item) => sameItem(item.name, each.item)) && (!worn(each.item) || taken(each.item))
+  );
+  const waiting = new Set(kept.filter((each) => !worn(each.item)).map((each) => each.slot));
+  const fresh = displaced.filter(
+    (each) => !waiting.has(each.slot) && !kept.some((held) => sameItem(held.item, each.item))
+  );
+  return [...kept, ...fresh];
 }
 
 /**
@@ -1243,6 +1308,27 @@ export interface OffRoundSteps {
 
 /** One hand or two, as the pack or the realm says; null unknown. */
 export type HandsOf = (name: string) => 1 | 2 | null;
+
+/** The realm's rows for item names, as much of `WorldGraph.itemsNamed` as a slot needs. */
+export interface SlotRealm {
+  itemsNamed(names: readonly string[]): Record<string, { slot?: string }>;
+}
+
+/**
+ * Which slot an item goes in, or null where nothing can say.
+ *
+ * The pack first, the realm second. A carried item carries the realm's own
+ * reading joined onto the row this character holds (`ItemEntity.realmSlot`);
+ * the realm's answer for a name can hold several rows.
+ */
+export function gearSlotOf(
+  items: readonly CarriedItem[],
+  name: string,
+  realm: SlotRealm | null | undefined
+): string | null {
+  const carried = items.find((item) => sameItem(item.name, name));
+  return carried?.realmSlot ?? carried?.slot ?? realm?.itemsNamed([name])[name]?.slot ?? null;
+}
 
 /** The plan `offRoundPlan` sends, or null where there is none. */
 export function offRoundSteps(

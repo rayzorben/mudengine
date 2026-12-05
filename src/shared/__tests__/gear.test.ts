@@ -2,8 +2,10 @@ import { describe, expect, it } from 'vitest';
 
 import {
   canRestore,
+  displacedBy,
   dropAllPlan,
   kitFor,
+  NO_PLACE,
   offRoundPlan,
   overlayFor,
   swapPlan,
@@ -20,10 +22,12 @@ import {
   unequip,
   UNKNOWN_WEARER,
   weaponHeavy,
+  wornBefore,
   type EquipRestrictions,
   type GearSet,
   type GearSituation,
   type Loadout,
+  type TakenOff,
   type Wearer
 } from '../gear';
 import { OFF_HAND, WEAPON_HAND } from '../items';
@@ -482,11 +486,12 @@ describe('who the realm lets wear a thing', () => {
  */
 describe('choosing a kit for the situation', () => {
   const sets: GearSet[] = [
-    { name: 'Default', when: 'always', mob: '', wear: ['plate boots', 'lifestealer'] },
     { name: 'Moving', when: 'moving', mob: '', wear: ['brown leather boots'] },
     { name: 'Fighting', when: 'fighting', mob: '', wear: ['plate boots'] },
     { name: 'Boss', when: 'fighting', mob: 'nasty sandworm', wear: ['nexus spear'] }
   ];
+  // What the character had on before any set went on (`wornBefore`).
+  const base = ['plate boots', 'lifestealer'];
   const SLOTS: Record<string, string> = {
     'plate boots': 'Feet',
     'brown leather boots': 'Feet',
@@ -496,17 +501,26 @@ describe('choosing a kit for the situation', () => {
     'lightstone ring': 'Finger',
     'ruby ring': 'Finger',
     'brass ring': 'Finger',
-    'gold ring': 'Finger'
+    'gold ring': 'Finger',
+    'leather belt': 'Waist',
+    'silver belt': 'Waist',
+    'gold belt': 'Waist'
   };
   const slotOf = (name: string): string | null => SLOTS[name] ?? null;
   const still: GearSituation = {
     moving: false,
-    resting: false,
+    resting: null,
     meditating: false,
     fighting: false,
     backstab: false,
     target: null
   };
+  /** `kitFor` over a base, with no place layer and every weapon one-handed. */
+  const kitOver = (
+    written: readonly GearSet[],
+    now: GearSituation,
+    before: readonly string[]
+  ): Map<string, string> => kitFor(written, now, slotOf, NO_PLACE, undefined, before);
 
   it('takes the most specific set, and the first of two that match equally', () => {
     expect(overlayFor(sets, still)).toBeNull();
@@ -529,9 +543,9 @@ describe('choosing a kit for the situation', () => {
     const withRest: GearSet[] = [
       ...sets,
       { name: 'Backstab', when: 'backstab', mob: '', wear: ['nexus spear'] },
-      { name: 'Resting', when: 'resting', mob: '', wear: ['lightstone ring'] }
+      { name: 'Resting', when: 'resting-hp', mob: '', wear: ['lightstone ring'] }
     ];
-    const resting = { ...still, resting: true };
+    const resting: GearSituation = { ...still, resting: 'hp' };
     expect(overlayFor(sets, resting)).toBeNull();
     expect(overlayFor(withRest, resting)?.name).toBe('Resting');
     expect(overlayFor(withRest, { ...resting, backstab: true })?.name).toBe('Resting');
@@ -539,17 +553,33 @@ describe('choosing a kit for the situation', () => {
     expect(overlayFor(withRest, { ...resting, fighting: true })?.name).toBe('Fighting');
   });
 
+  /* A rest is for one vital (`RestFor`), and each has its own set. */
+  it('takes the resting set written for the vital the rest is for', () => {
+    const rests: GearSet[] = [
+      { name: 'Health', when: 'resting-hp', mob: '', wear: ['lightstone ring'] },
+      { name: 'Mana', when: 'resting-mana', mob: '', wear: ['ruby ring'] },
+      { name: 'Fighting', when: 'fighting', mob: '', wear: ['plate boots'] }
+    ];
+    expect(overlayFor(rests, { ...still, resting: 'hp' })?.name).toBe('Health');
+    expect(overlayFor(rests, { ...still, resting: 'mana' })?.name).toBe('Mana');
+    expect(overlayFor(rests, still)).toBeNull();
+    expect(overlayFor(rests, { ...still, resting: 'hp', fighting: true })?.name).toBe('Fighting');
+    expect(overlayFor(rests, { ...still, resting: 'mana', fighting: true })?.name).toBe('Fighting');
+  });
+
   it('lays the set over the base rather than replacing it', () => {
     // Walking: the boots are the moving set's and the weapon is still the base's.
-    expect([...kitFor(sets, { ...still, moving: true }, slotOf)]).toEqual([
+    expect([...kitOver(sets, { ...still, moving: true }, base)]).toEqual([
       ['feet', 'brown leather boots'],
       ['weapon hand', 'lifestealer']
     ]);
     // And with nothing applying, the base alone.
-    expect([...kitFor(sets, still, slotOf)]).toEqual([
+    expect([...kitOver(sets, still, base)]).toEqual([
       ['feet', 'plate boots'],
       ['weapon hand', 'lifestealer']
     ]);
+    // With nothing taken off there is no base, and no set applying is no kit.
+    expect([...kitFor(sets, still, slotOf)]).toEqual([]);
   });
 
   /*
@@ -568,11 +598,11 @@ describe('choosing a kit for the situation', () => {
     expect(overlayFor(withStab, ready)?.name).toBe('Backstab');
     expect(overlayFor(withStab, { ...ready, moving: true })?.name).toBe('Backstab');
     expect(overlayFor(withStab, { ...ready, fighting: true })?.name).toBe('Fighting');
-    expect([...kitFor(withStab, { ...ready, moving: true }, slotOf)]).toEqual([
+    expect([...kitOver(withStab, { ...ready, moving: true }, base)]).toEqual([
       ['feet', 'brown leather boots'],
       ['weapon hand', 'nexus spear']
     ]);
-    expect([...kitFor(withStab, ready, slotOf)]).toEqual([
+    expect([...kitOver(withStab, ready, base)]).toEqual([
       ['feet', 'plate boots'],
       ['weapon hand', 'nexus spear']
     ]);
@@ -590,7 +620,7 @@ describe('choosing a kit for the situation', () => {
       worn('lifestealer', WEAPON_HAND),
       carried({ name: 'nexus spear' })
     ];
-    const kit = kitFor(sets, { ...still, fighting: true, target: 'nasty sandworm' }, slotOf);
+    const kit = kitOver(sets, { ...still, fighting: true, target: 'nasty sandworm' }, base);
     expect(swapPlan(kit, pack, 10, hands).commands).toEqual([
       'remove golden chalice',
       'wear nexus spear'
@@ -600,21 +630,110 @@ describe('choosing a kit for the situation', () => {
   it('sends the weapon hand before the rest, so coming back frees the hand first', () => {
     const hands = (): 1 | 2 | null => 1;
     const pack = [carried({ name: 'lifestealer' }), carried({ name: 'plate boots' })];
-    expect(swapPlan(kitFor(sets, still, slotOf), pack, 10, hands).commands).toEqual([
+    expect(swapPlan(kitOver(sets, still, base), pack, 10, hands).commands).toEqual([
       'wear lifestealer',
       'wear plate boots'
     ]);
   });
 
   it('reports what the pack does not hold rather than asking for it', () => {
-    const plan = swapPlan(kitFor(sets, still, slotOf), [], 10, () => 1);
+    const plan = swapPlan(kitOver(sets, still, base), [], 10, () => 1);
     expect(plan.commands).toEqual([]);
     expect(plan.missing.sort()).toEqual(['lifestealer', 'plate boots']);
   });
 
   it('leaves alone what is already on', () => {
     const pack = [worn('plate boots', 'Feet'), worn('lifestealer', WEAPON_HAND)];
-    expect(swapPlan(kitFor(sets, still, slotOf), pack, 10, () => 1).commands).toEqual([]);
+    expect(swapPlan(kitOver(sets, still, base), pack, 10, () => 1).commands).toEqual([]);
+  });
+
+  /*
+   * There is no set for otherwise (the user, 2026-12-04): what a set takes
+   * off is listed while it applies, and is the base the kit goes back to.
+   */
+  describe('what the sets take off', () => {
+    const hands = (name: string): 1 | 2 | null => (name === 'nexus spear' ? 2 : 1);
+    const belted: GearSet[] = [{ name: 'Moving', when: 'moving', mob: '', wear: ['silver belt'] }];
+    const walking: GearSituation = { ...still, moving: true };
+
+    it('lists the worn item in a slot a set fills, and never the set’s own', () => {
+      const pack = [worn('leather belt', 'Waist'), carried({ name: 'silver belt' })];
+      expect(displacedBy(belted, walking, pack, slotOf)).toEqual([
+        { slot: 'waist', item: 'leather belt' }
+      ]);
+      const swapped = [carried({ name: 'leather belt' }), worn('silver belt', 'Waist')];
+      expect(displacedBy(belted, walking, swapped, slotOf)).toEqual([]);
+    });
+
+    it('lists the off-hand item under a two-handed weapon', () => {
+      const pack = [
+        worn('lifestealer', WEAPON_HAND),
+        worn('golden chalice', OFF_HAND),
+        carried({ name: 'nexus spear' })
+      ];
+      const boss = { ...still, fighting: true, target: 'nasty sandworm' };
+      expect(displacedBy(sets, boss, pack, slotOf, hands)).toEqual([
+        { slot: 'weapon hand', item: 'lifestealer' },
+        { slot: 'off-hand', item: 'golden chalice' }
+      ]);
+    });
+
+    it('lists both worn rings when a set names one, and nothing in a slot no set fills', () => {
+      const ring: GearSet[] = [{ name: 'Moving', when: 'moving', mob: '', wear: ['ruby ring'] }];
+      const pack = [
+        worn('lightstone ring', 'Finger'),
+        worn('brass ring', 'Finger'),
+        worn('plate boots', 'Feet'),
+        carried({ name: 'ruby ring' })
+      ];
+      expect(displacedBy(ring, walking, pack, slotOf)).toEqual([
+        { slot: 'finger', item: 'lightstone ring' },
+        { slot: 'finger', item: 'brass ring' }
+      ]);
+    });
+
+    const off: TakenOff[] = [{ slot: 'waist', item: 'leather belt' }];
+
+    it('keeps an item taken off until it is seen worn with nothing taking it off', () => {
+      const swapped = [carried({ name: 'leather belt' }), worn('silver belt', 'Waist')];
+      expect(wornBefore(off, swapped, [])).toEqual(off);
+      // Worn again while the set still applies: it is about to come off again.
+      const back = [worn('leather belt', 'Waist'), carried({ name: 'silver belt' })];
+      expect(wornBefore(off, back, off)).toEqual(off);
+      expect(wornBefore(off, back, [])).toEqual([]);
+    });
+
+    it('drops an item the pack no longer lists', () => {
+      // The first test is the control: the same belt still carried is kept.
+      expect(wornBefore(off, [worn('silver belt', 'Waist')], [])).toEqual([]);
+    });
+
+    it('goes back to the original after a second set over the same slot', () => {
+      const second: GearSet[] = [
+        ...belted,
+        { name: 'Fighting', when: 'fighting', mob: '', wear: ['gold belt'] }
+      ];
+      const pack = [
+        carried({ name: 'leather belt' }),
+        worn('silver belt', 'Waist'),
+        carried({ name: 'gold belt' })
+      ];
+      const fight = { ...still, fighting: true };
+      const taken = displacedBy(second, fight, pack, slotOf);
+      expect(taken).toEqual([{ slot: 'waist', item: 'silver belt' }]);
+      // The silver belt was the moving set's, never the character's own.
+      const before = wornBefore(off, pack, taken);
+      expect(before).toEqual(off);
+      // Control: with nothing waiting to go back, the same belt taken off is kept.
+      expect(wornBefore([], pack, taken)).toEqual(taken);
+      expect([
+        ...kitOver(
+          second,
+          still,
+          before.map((each) => each.item)
+        )
+      ]).toEqual([['waist', 'leather belt']]);
+    });
   });
 
   /*
@@ -623,12 +742,13 @@ describe('choosing a kit for the situation', () => {
    * before a set ring goes on, or the two set rings take each other off.
    */
   describe('two rings', () => {
+    const fight: GearSituation = { ...still, fighting: true };
     const ringed: GearSet[] = [
-      { name: 'Default', when: 'always', mob: '', wear: ['lightstone ring', 'ruby ring'] }
+      { name: 'Fighting', when: 'fighting', mob: '', wear: ['lightstone ring', 'ruby ring'] }
     ];
 
     it('keeps both rings a set names', () => {
-      expect([...kitFor(ringed, still, slotOf)]).toEqual([
+      expect([...kitFor(ringed, fight, slotOf)]).toEqual([
         ['finger', 'lightstone ring'],
         ['finger/2', 'ruby ring']
       ]);
@@ -640,7 +760,7 @@ describe('choosing a kit for the situation', () => {
         worn('brass ring', 'Finger'),
         carried({ name: 'ruby ring' })
       ];
-      expect(swapPlan(kitFor(ringed, still, slotOf), pack, 10, () => 1).commands).toEqual([
+      expect(swapPlan(kitFor(ringed, fight, slotOf), pack, 10, () => 1).commands).toEqual([
         'remove brass ring',
         'wear ruby ring'
       ]);
@@ -648,47 +768,46 @@ describe('choosing a kit for the situation', () => {
 
     it('wears into a free finger without taking anything off', () => {
       const pack = [worn('lightstone ring', 'Finger'), carried({ name: 'ruby ring' })];
-      expect(swapPlan(kitFor(ringed, still, slotOf), pack, 10, () => 1).commands).toEqual([
+      expect(swapPlan(kitFor(ringed, fight, slotOf), pack, 10, () => 1).commands).toEqual([
         'wear ruby ring'
       ]);
     });
 
     it('leaves the other ring on when a set names one', () => {
-      const one: GearSet[] = [{ name: 'Default', when: 'always', mob: '', wear: ['ruby ring'] }];
+      const one: GearSet[] = [{ name: 'Fighting', when: 'fighting', mob: '', wear: ['ruby ring'] }];
       const pack = [worn('brass ring', 'Finger'), carried({ name: 'ruby ring' })];
-      expect(swapPlan(kitFor(one, still, slotOf), pack, 10, () => 1).commands).toEqual([
+      expect(swapPlan(kitFor(one, fight, slotOf), pack, 10, () => 1).commands).toEqual([
         'wear ruby ring'
       ]);
     });
 
     it('wears a ring named twice once, as the server refuses a second copy', () => {
       const twice: GearSet[] = [
-        { name: 'Default', when: 'always', mob: '', wear: ['gold ring', 'gold ring'] }
+        { name: 'Fighting', when: 'fighting', mob: '', wear: ['gold ring', 'gold ring'] }
       ];
-      expect([...kitFor(twice, still, slotOf)]).toEqual([['finger', 'gold ring']]);
+      expect([...kitFor(twice, fight, slotOf)]).toEqual([['finger', 'gold ring']]);
       const pack = [
         worn('gold ring', 'Finger'),
         worn('brass ring', 'Finger'),
         carried({ name: 'gold ring' })
       ];
-      expect(swapPlan(kitFor(twice, still, slotOf), pack, 10, () => 1).commands).toEqual([]);
+      expect(swapPlan(kitFor(twice, fight, slotOf), pack, 10, () => 1).commands).toEqual([]);
     });
 
     it("keeps the base's first ring when an overlay names its second", () => {
+      const rings = ['lightstone ring', 'ruby ring'];
       const over: GearSet[] = [
-        ...ringed,
         { name: 'Fighting', when: 'fighting', mob: '', wear: ['ruby ring'] }
       ];
-      expect([...kitFor(over, { ...still, fighting: true }, slotOf)]).toEqual([
+      expect([...kitOver(over, fight, rings)]).toEqual([
         ['finger', 'lightstone ring'],
         ['finger/2', 'ruby ring']
       ]);
       // Control: an overlay naming a new ring replaces the first.
       const other: GearSet[] = [
-        ...ringed,
         { name: 'Fighting', when: 'fighting', mob: '', wear: ['brass ring'] }
       ];
-      expect([...kitFor(other, { ...still, fighting: true }, slotOf)]).toEqual([
+      expect([...kitOver(other, fight, rings)]).toEqual([
         ['finger', 'brass ring'],
         ['finger/2', 'ruby ring']
       ]);

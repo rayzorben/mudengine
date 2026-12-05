@@ -9,7 +9,15 @@ import {
 } from '../backstab';
 import type { CarriedItem } from '../character';
 import { wireItem } from '../entities';
-import { NO_PLACE, UNKNOWN_WEARER, kitFor, type GearSet } from '../gear';
+import {
+  NO_PLACE,
+  UNKNOWN_WEARER,
+  displacedBy,
+  kitFor,
+  wornBefore,
+  type GearSet,
+  type GearSituation
+} from '../gear';
 import { OFF_HAND, WEAPON_HAND } from '../items';
 
 const weapon = (
@@ -91,49 +99,51 @@ describe('the backstab weapon', () => {
 describe('laying the backstab weapon into the sets', () => {
   const slotOf = (name: string): string | null =>
     name.endsWith('shield') ? OFF_HAND : name === 'boots' ? 'Feet' : WEAPON_HAND;
-  const still = {
+  const still: GearSituation = {
     moving: false,
-    resting: false,
+    resting: null,
     meditating: false,
     fighting: false,
     backstab: false,
     target: null
   };
 
-  it('puts the hands held before back in the base, for the slots it does not name', () => {
-    const sets: GearSet[] = [
-      { name: 'Kit', when: 'always', mob: '', wear: ['boots', 'buckler shield'] }
+  it('adds the backstab set alone, and the weapon held before goes back as what it took off', () => {
+    const sets: GearSet[] = [{ name: 'Moving', when: 'moving', mob: '', wear: ['boots'] }];
+    const laid = withBackstabWeapon(sets, { set: 'stab', item: 'stiletto' });
+    expect(laid).toEqual([
+      ...sets,
+      { name: 'stab', when: 'backstab', mob: '', wear: ['stiletto'] }
+    ]);
+    const pack: CarriedItem[] = [
+      weapon('broadsword', 4, 14, 0, { equipped: true, slot: WEAPON_HAND }),
+      { ...wireItem('boots'), equipped: true, slot: 'Feet' },
+      weapon('stiletto', 6, 16, 2)
     ];
-    const laid = withBackstabWeapon(
-      sets,
-      { set: 'stab', item: 'stiletto' },
-      ['broadsword', 'tower shield'],
-      slotOf
-    );
-    expect(laid[0]?.wear).toEqual(['boots', 'buckler shield', 'broadsword']);
-    expect(laid.at(-1)).toEqual({ name: 'stab', when: 'backstab', mob: '', wear: ['stiletto'] });
-    expect([...kitFor(laid, { ...still, backstab: true }, slotOf).values()]).toContain('stiletto');
-    expect([...kitFor(laid, still, slotOf).values()]).toContain('broadsword');
+    const stabbing = { ...still, backstab: true };
+    expect([...kitFor(laid, stabbing, slotOf).values()]).toEqual(['stiletto']);
+    const before = wornBefore([], pack, displacedBy(laid, stabbing, pack, slotOf));
+    expect(before).toEqual([{ slot: WEAPON_HAND.toLowerCase(), item: 'broadsword' }]);
+    const base = before.map((each) => each.item);
+    expect([...kitFor(laid, still, slotOf, NO_PLACE, undefined, base).values()]).toEqual([
+      'broadsword'
+    ]);
   });
 
   it('leaves a written backstab set and an absent weapon alone', () => {
     const written: GearSet[] = [{ name: 'Stab', when: 'backstab', mob: '', wear: ['dagger'] }];
-    expect(withBackstabWeapon(written, { set: 'stab', item: 'stiletto' }, ['sword'], slotOf)).toBe(
-      written
-    );
-    expect(withBackstabWeapon([], null, ['sword'], slotOf)).toEqual([]);
+    expect(withBackstabWeapon(written, { set: 'stab', item: 'stiletto' })).toBe(written);
+    expect(withBackstabWeapon([], null)).toEqual([]);
   });
 
   it('frees the base’s off-hand for a two-handed overlay weapon', () => {
-    const sets: GearSet[] = [
-      { name: 'Kit', when: 'always', mob: '', wear: ['sword', 'tower shield'] },
-      { name: 'Stab', when: 'backstab', mob: '', wear: ['pike'] }
-    ];
+    const sets: GearSet[] = [{ name: 'Stab', when: 'backstab', mob: '', wear: ['pike'] }];
+    const base = ['sword', 'tower shield'];
     const hands = (name: string): 1 | 2 | null => (name === 'pike' ? 2 : 1);
-    const kit = kitFor(sets, { ...still, backstab: true }, slotOf, NO_PLACE, hands);
+    const kit = kitFor(sets, { ...still, backstab: true }, slotOf, NO_PLACE, hands, base);
     expect(kit.get(WEAPON_HAND.toLowerCase())).toBe('pike');
     expect(kit.has(OFF_HAND.toLowerCase())).toBe(false);
-    expect(kitFor(sets, still, slotOf, NO_PLACE, hands).get(OFF_HAND.toLowerCase())).toBe(
+    expect(kitFor(sets, still, slotOf, NO_PLACE, hands, base).get(OFF_HAND.toLowerCase())).toBe(
       'tower shield'
     );
   });
