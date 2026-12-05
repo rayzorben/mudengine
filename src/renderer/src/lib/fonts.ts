@@ -35,6 +35,35 @@ export function uiFontTokens(
  */
 const PROBES = ['i', 'W', 'M', '.', '█'] as const;
 
+/** A stack at a size, as a canvas and `document.fonts` take it. */
+function fontShorthand(fontStack: string, sizePx: number): string {
+  return `${sizePx}px ${fontStack}`;
+}
+
+/**
+ * Calls `then` once the faces the stack names have loaded, when one had not at
+ * the call: whatever was measured before then was measured on the fallback.
+ * Does not call `then` when they had already loaded: nothing measured is stale.
+ * Returns the cancel.
+ */
+export function whenFontArrives(fontStack: string, sizePx: number, then: () => void): () => void {
+  const font = fontShorthand(fontStack, sizePx);
+  if (document.fonts.check(font)) return () => {};
+  let live = true;
+  document.fonts.load(font).then(
+    () => {
+      if (live) then();
+    },
+    (error: unknown) => {
+      // Operational: the file did not arrive, the fallback stays, and its cell is the one measured.
+      console.error(`[fonts] a face of ${fontStack} did not load; the fallback is drawn:`, error);
+    }
+  );
+  return () => {
+    live = false;
+  };
+}
+
 let canvas: HTMLCanvasElement | null = null;
 
 function context(): CanvasRenderingContext2D | null {
@@ -60,7 +89,7 @@ export function measurePitch(fontStack: string, sizePx: number): PitchReport {
   const ctx = context();
   if (!ctx) return { monospace: true, widest: '', narrowest: '' };
 
-  ctx.font = `${sizePx}px ${fontStack}`;
+  ctx.font = fontShorthand(fontStack, sizePx);
 
   let widest: string = PROBES[0];
   let narrowest: string = PROBES[0];

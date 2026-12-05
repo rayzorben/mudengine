@@ -11,7 +11,7 @@ import { clipboardIntent, readClipboard, writeClipboard } from '../lib/clipboard
 import { describeElement, ownsItsEnter } from '../lib/focus';
 import { linkAt } from '../lib/linkify';
 import { t } from '../lib/i18n';
-import { measurePitch } from '../lib/fonts';
+import { measurePitch, whenFontArrives } from '../lib/fonts';
 import type { TerminalConfig } from '@shared/config';
 import type { DecisionKind } from '@shared/decisionSettings';
 import type { BackscrollPage, NoticeDecision } from '@shared/ipc';
@@ -41,6 +41,7 @@ import { drawMarks } from '../lib/consoleMarks';
 import { atLiveEdge, edgeOf, type ScrollEdge } from '../lib/pages';
 import { linesOf, placeAt, rowOf, rowsOf, type Place } from '../lib/readBack';
 import { whenIdle } from '../lib/idle';
+import { remeasureCell } from '../lib/consoleCell';
 
 /** A page of backscroll as a console writes it: its text and the marks of its lines. */
 export type MarkedText = Pick<BackscrollPage, 'text' | 'marks'>;
@@ -1142,8 +1143,18 @@ export default function TerminalView({
       }
     });
 
+    /*
+     * The drawn grid is watched as well as the box. xterm measures its cell
+     * again after every resize, so a fit made on a cell that has since changed
+     * (a face that loaded late, a display at another scale) counts its rows on
+     * the old one, and the box does not move again to correct it: rows of
+     * black stayed under the last line until Find opened (the user,
+     * 2026-12-04; `mudengine-ui` › *The grid is refitted when its cell moves*).
+     */
     const observer = new ResizeObserver(refit);
     observer.observe(mount);
+    const screen = mount.querySelector('.xterm-screen');
+    if (screen) observer.observe(screen);
 
     return () => {
       waiting();
@@ -1195,6 +1206,20 @@ export default function TerminalView({
 
     if (metricsChanged) fitRef.current?.();
   }, [fontStack, settings, scrollback]);
+
+  /*
+   * A cell measured before the console's face has loaded is the fallback's,
+   * and xterm keeps it until the next resize. Measured again once the face
+   * arrives; the grid's observer refits to the new cell.
+   */
+  useEffect(
+    () =>
+      whenFontArrives(fontStack, settings.font.size, () => {
+        const term = termRef.current;
+        if (term) remeasureCell(term);
+      }),
+    [fontStack, settings.font.size]
+  );
 
   useEffect(() => stampsRef.current?.show(timestamps), [timestamps]);
 

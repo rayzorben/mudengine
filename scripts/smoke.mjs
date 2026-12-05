@@ -2125,9 +2125,11 @@ check(chars > 100, 'decoded server output reached the renderer', `${chars} chars
 // from the grid the fit addon settled on is what proves the YAML value reached
 // the renderer rather than merely being parsed in the main process.
 const grid = status.match(/(\d+)×(\d+)/);
+// The shown character's live console: the status rail's grid is that one's.
+const SHOWN_SCREEN = `document.querySelector('.terminal-layer[data-shown="true"] > .terminal-cell .xterm-screen')`;
 const screen = await evaluate(`
   (() => {
-    const r = document.querySelector('.xterm-screen').getBoundingClientRect();
+    const r = ${SHOWN_SCREEN}.getBoundingClientRect();
     return r.width + 'x' + r.height;
   })()
 `);
@@ -2143,6 +2145,15 @@ if (!grid) {
     `${cols}×${rows} grid, ${screen}px -> ${cellHeight.toFixed(2)}px cell vs ${SMOKE_FONT_SIZE}px`
   );
   check(width / cols > 3, 'rendered cell width is plausible', `${(width / cols).toFixed(2)}px`);
+  // A grid fitted on a cell that has since changed leaves rows of black under its last line.
+  const box = await evaluate(
+    `${SHOWN_SCREEN}.closest('.terminal-mount').getBoundingClientRect().height`
+  );
+  check(
+    box - height >= 0 && box - height < cellHeight,
+    'the grid fills its box to within a row',
+    `${height}px of rows in a ${box}px box, ${cellHeight.toFixed(2)}px cell`
+  );
 }
 
 // Open diagnostics and read back what was negotiated. The strip no longer
