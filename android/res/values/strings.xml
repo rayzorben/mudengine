@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">mudengine</string>
+    <string name="default_server">https://150-136-117-176.sslip.io/</string>
+
+    <string name="server_title">Server address</string>
+    <string name="server_hint">The address of a mudengine web client. Only https:// addresses are accepted.</string>
+    <string name="server_connect">Connect</string>
+    <string name="server_empty">Type an address.</string>
+    <string name="server_not_https">The address has to start with https://.</string>
+    <string name="server_no_host">The address has no host name.</string>
+
+    <string name="change_server">Change server</string>
+
+    <string name="unreachable_title">The page did not load</string>
+    <string name="unreachable_body">%1$s could not be reached: %2$s</string>
+    <string name="retry">Retry</string>
+    <string name="certificate_refused">The certificate for %1$s is not trusted.</string>
+
+    <string name="download_started">Downloading %1$s</string>
+    <string name="download_saved">Saved %1$s to Downloads</string>
+    <string name="download_saved_app">Saved %1$s to Android/data/net.rayzorben.mudengine/files/Download</string>
+    <string name="download_failed">%1$s did not download: %2$s</string>
+    <string name="download_not_https">%1$s did not download: only https:// links are downloaded.</string>
+    <string name="no_browser">No app on this phone opens %1$s</string>
+</resources>

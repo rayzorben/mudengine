@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  The Android app: a WebView around the web client's page (src/main/host/).
+  Built without Gradle by scripts/build-android.mjs, which also sets the
+  version and the sdk levels.
+-->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    package="net.rayzorben.mudengine">
+
+    <uses-permission android:name="android.permission.INTERNET" />
+
+    <application
+        android:label="@string/app_name"
+        android:icon="@mipmap/ic_launcher"
+        android:theme="@style/Shell"
+        android:allowBackup="false"
+        android:usesCleartextTraffic="false"
+        android:supportsRtl="true">
+
+        <!-- The configuration changes are handled in place so a turn of the
+             phone does not rebuild the page and drop the connection. -->
+        <activity
+            android:name=".MainActivity"
+            android:exported="true"
+            android:launchMode="singleTask"
+            android:windowSoftInputMode="adjustResize"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboard|keyboardHidden|navigation|uiMode|density|fontScale">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+            <meta-data
+                android:name="android.app.shortcuts"
+                android:resource="@xml/shortcuts" />
+        </activity>
+
+        <!-- Exported so the launcher's "Change server" shortcut can open it. -->
+        <activity
+            android:name=".ServerActivity"
+            android:exported="true"
+            android:windowSoftInputMode="adjustResize|stateVisible" />
+    </application>
+</manifest>

@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="shell">#07080b</color>
+    <color name="shell_text">#e6e6e6</color>
+    <color name="shell_muted">#9a9a9a</color>
+    <color name="shell_error">#ff6b6b</color>
+
+    <!-- Android 15 draws an app targeting sdk 35 under the system bars and
+         stops resizing it for the keyboard; the page measures visualViewport
+         and expects adjustResize, so the shell opts out. -->
+    <style name="Shell" parent="@android:style/Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/shell</item>
+        <item name="android:colorBackground">@color/shell</item>
+        <item name="android:statusBarColor">@color/shell</item>
+        <item name="android:navigationBarColor">@color/shell</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:windowOptOutEdgeToEdgeEnforcement">true</item>
+    </style>
+</resources>

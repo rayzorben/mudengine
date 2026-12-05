@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- A long press on the launcher icon offers this. -->
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut
+        android:shortcutId="change_server"
+        android:enabled="true"
+        android:icon="@mipmap/ic_launcher"
+        android:shortcutShortLabel="@string/change_server">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetPackage="net.rayzorben.mudengine"
+            android:targetClass="net.rayzorben.mudengine.ServerActivity" />
+    </shortcut>
+</shortcuts>
