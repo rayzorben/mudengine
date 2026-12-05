@@ -202,6 +202,14 @@ terminal:
   # password's stars), the game's version replaces it.
   localEcho: true
 
+  # Keep the line you type at the statline on the client until you press
+  # Enter, drawn after the statline on the console's last row. The game gets
+  # the whole line at once, so the console keeps scrolling and automation
+  # keeps sending while you type. Escape clears the line. Off, each key goes
+  # to the game as you type it and automation waits for your Enter. At a
+  # login, a menu or a password every key is sent as typed either way.
+  lineOnEnter: true
+
 ui:
   font:
     # The chrome around the terminal. Monospace by default so the whole client

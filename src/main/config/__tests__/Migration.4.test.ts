@@ -1670,6 +1670,49 @@ describe('how long logs are kept is stated', () => {
   });
 });
 
+describe('keeping the typed line until Enter is stated', () => {
+  let home: Home;
+  let dir: string;
+  const said: string[] = [];
+
+  const migrate = (): void =>
+    migrateHome({
+      home,
+      legacyOptions: [],
+      note: (message) => said.push(message),
+      template: path.resolve('resources/config/default.yaml')
+    });
+  const terminalOf = (): Record<string, unknown> =>
+    (parse(fs.readFileSync(home.options, 'utf8')) as { terminal: Record<string, unknown> })
+      .terminal;
+
+  beforeEach(() => {
+    said.length = 0;
+    dir = fs.mkdtempSync(path.join(os.tmpdir(), 'mudengine-line-on-enter-'));
+    home = homeAt(dir);
+    fs.mkdirSync(path.dirname(home.options), { recursive: true });
+  });
+
+  afterEach(() => fs.rmSync(dir, { recursive: true, force: true }));
+
+  it('writes it on after localEcho with its paragraph, once, and leaves one turned off alone', () => {
+    fs.writeFileSync(home.options, 'terminal:\n  localEcho: true\n  scrollback: 5000\n');
+    migrate();
+    const text = fs.readFileSync(home.options, 'utf8');
+    const keys = Object.keys(terminalOf());
+    expect(keys[keys.indexOf('localEcho') + 1]).toBe('lineOnEnter');
+    expect(terminalOf()['lineOnEnter']).toBe(true);
+    expect(text).toContain('# Keep the line you type at the statline');
+    expect(notesOf(said, 'notices.migration.lineOnEnter')).toHaveLength(1);
+    migrate();
+    expect(fs.readFileSync(home.options, 'utf8')).toBe(text);
+
+    fs.writeFileSync(home.options, 'terminal:\n  lineOnEnter: false\n');
+    migrate();
+    expect(terminalOf()['lineOnEnter']).toBe(false);
+  });
+});
+
 describe('the heal kept its own mana floor', () => {
   const said: string[] = [];
   let dir: string;

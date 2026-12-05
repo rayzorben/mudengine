@@ -18,6 +18,14 @@ import type { NoticeDecision } from '@shared/ipc';
 import { stampOf } from '@shared/stamps';
 import { GLYPH_CELLS, SGR_RESET } from '@shared/template';
 
+/**
+ * The terminal's one saved cursor, kept and put back. Everything the client
+ * draws around the realm's text shares the slot, so each save is restored
+ * before the next thing is written.
+ */
+export const SAVE_CURSOR = '\x1b7';
+export const RESTORE_CURSOR = '\x1b8';
+
 /** The gutter bar and the ink, in one place so a notice cannot be drawn twice. */
 const CYAN = '\x1b[36m';
 const BAR = '│';

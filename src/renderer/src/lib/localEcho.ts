@@ -27,7 +27,10 @@ export const ECHO_MEASURE = 'mudengine.echo';
 
 const ERASE = '\b \b';
 const PRINTABLE = /^[\x20-\x7e]$/;
-const ENTER = /[\r\n]/;
+/** A line end anywhere in what was typed. */
+export const ENTER = /[\r\n]/;
+/** One key that erases the character before the cursor. */
+export const ERASE_KEY = /^[\x7f\b]$/;
 
 export class LocalEcho {
   /** `heard` is told when each drawn key's echo has come back whole, with the time it was drawn. */
@@ -57,7 +60,7 @@ export class LocalEcho {
       this.line += data;
       return this.atInput ? this.guess(data, ERASE, now) : '';
     }
-    if (data === '\x7f' || data === '\b') {
+    if (ERASE_KEY.test(data)) {
       const line = this.line;
       if (line.length === 0) return '';
       this.line = line.slice(0, -1);
@@ -141,6 +144,6 @@ export class LocalEcho {
 }
 
 /** Whether `text` draws or moves anything, past colour and the client's stamps. */
-function visible(text: string): boolean {
+export function visible(text: string): boolean {
   return withoutSgr(unstamped(text)).length > 0;
 }

@@ -2590,6 +2590,10 @@ tuning:
     # before the console takes it back off the screen.
     localEchoGiveUpMs: 1500
 
+    # The most characters the console keeps of a line typed at the statline
+    # before Enter. GreaterMUD reads 255 at most; this leaves room.
+    typedLineMaxChars: 250
+
     # How long a room search waits after the last keystroke, and the shortest
     # query worth running.
     #

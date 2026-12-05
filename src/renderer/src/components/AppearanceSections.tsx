@@ -387,6 +387,13 @@ export default function AppearanceSections({
             name="global-local-echo"
             onChange={(value) => onTerminal({ localEcho: value })}
           />
+          <CheckField
+            checked={terminal.lineOnEnter}
+            hint={t('settings.client.appearance.lineOnEnterHint')}
+            label={t('settings.client.appearance.lineOnEnterLabel')}
+            name="global-line-on-enter"
+            onChange={(value) => onTerminal({ lineOnEnter: value })}
+          />
         </div>
       </Advanced>
     </>

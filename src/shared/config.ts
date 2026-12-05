@@ -344,6 +344,8 @@ export interface TerminalConfig {
   timestamps: boolean;
   /** A key typed at a prompt is drawn before the realm echoes it (todo 20261104-1915-01). */
   localEcho: boolean;
+  /** A line typed at the statline is kept by the console and sent whole at Enter (`lib/typedLine.ts`). */
+  lineOnEnter: boolean;
 }
 
 /**
@@ -2583,7 +2585,8 @@ export const DEFAULT_CONFIG: AppConfig = {
     cursorBlink: true,
     cursorStyle: 'block',
     timestamps: false,
-    localEcho: true
+    localEcho: true,
+    lineOnEnter: true
   },
   ui: {
     font: {
@@ -3082,7 +3085,8 @@ export function normalizeConfig(input: unknown): AppConfig {
         DEFAULT_CONFIG.terminal.cursorStyle
       ),
       timestamps: bool(terminal['timestamps'], DEFAULT_CONFIG.terminal.timestamps),
-      localEcho: bool(terminal['localEcho'], DEFAULT_CONFIG.terminal.localEcho)
+      localEcho: bool(terminal['localEcho'], DEFAULT_CONFIG.terminal.localEcho),
+      lineOnEnter: bool(terminal['lineOnEnter'], DEFAULT_CONFIG.terminal.lineOnEnter)
     },
     ui: {
       font: normalizeFont(ui['font'], DEFAULT_CONFIG.ui.font),

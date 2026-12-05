@@ -15,7 +15,13 @@ import type { Terminal } from '@xterm/xterm';
 
 import type { Notice, NoticeDecision } from '@shared/ipc';
 import { SGR_RESET } from '@shared/template';
-import { decidedSequence, noticeRows, noticeSequence } from './console';
+import {
+  decidedSequence,
+  noticeRows,
+  noticeSequence,
+  RESTORE_CURSOR as RESTORE,
+  SAVE_CURSOR as SAVE
+} from './console';
 
 /** The part of a terminal this reads and writes: the screen as parsed. */
 export interface NoticeSurface {
@@ -46,8 +52,6 @@ export interface ScreenNotices {
   forget(): void;
 }
 
-const SAVE = '\x1b7';
-const RESTORE = '\x1b8';
 const ERASE_ROW = '\x1b[2K';
 const moveTo = (y: number): string => `\x1b[${y + 1};1H`;
 

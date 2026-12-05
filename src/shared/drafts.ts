@@ -250,6 +250,7 @@ export interface GlobalDraft {
     cursorStyle: 'block' | 'underline' | 'bar';
     timestamps: boolean;
     localEcho: boolean;
+    lineOnEnter: boolean;
   };
   ui: {
     fontFamily: string;
@@ -1506,7 +1507,8 @@ export function asGlobalDraft(value: unknown): GlobalDraft | null {
       cursorBlink: terminal['cursorBlink'] === true,
       cursorStyle: oneOf(terminal['cursorStyle'], ['block', 'underline', 'bar'] as const, 'block'),
       timestamps: terminal['timestamps'] === true,
-      localEcho: terminal['localEcho'] === true
+      localEcho: terminal['localEcho'] === true,
+      lineOnEnter: terminal['lineOnEnter'] === true
     },
     ui: {
       fontFamily: text(ui['fontFamily']).slice(0, 200),

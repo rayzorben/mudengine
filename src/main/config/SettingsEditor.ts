@@ -1139,7 +1139,8 @@ export class SettingsEditor {
         cursorBlink: config.terminal.cursorBlink,
         cursorStyle: config.terminal.cursorStyle,
         timestamps: config.terminal.timestamps,
-        localEcho: config.terminal.localEcho
+        localEcho: config.terminal.localEcho,
+        lineOnEnter: config.terminal.lineOnEnter
       },
       ui: {
         fontFamily: config.ui.font.family.join(', '),
@@ -1284,6 +1285,7 @@ export class SettingsEditor {
         set(['terminal', 'cursorStyle'], draft.terminal.cursorStyle);
         set(['terminal', 'timestamps'], draft.terminal.timestamps);
         set(['terminal', 'localEcho'], draft.terminal.localEcho);
+        set(['terminal', 'lineOnEnter'], draft.terminal.lineOnEnter);
 
         set(['ui', 'font', 'family'], splitNames(draft.ui.fontFamily));
         set(['ui', 'theme'], draft.ui.theme);

@@ -361,6 +361,7 @@ function migrateAll(options: MigrationOptions): void {
   theRoomCostLimitWent(home, note);
   theDesignsTookTheGameWords(home, note);
   theShippedLoginWasCorrected(home, note, options.worlds);
+  statedLineOnEnter(home, note, options.template);
 }
 
 /**
@@ -6286,6 +6287,26 @@ function statedLogKeeping(
   const comment = templateComments(template, 'logging').get('logging.keepDays');
   if (!stateInFile(home.options, ['logging'], 'keepDays', () => days, 'capture', comment)) return;
   note(t('notices.migration.logKeeping', { days, file: home.options }));
+}
+
+/**
+ * `terminal.lineOnEnter` (the user, 2026-12-04) into the options file's
+ * `terminal:` block, on as shipped, after `localEcho` and with the template's
+ * paragraph. Only the options file: the console's settings are the client's,
+ * and no character states them. Idempotent: a key stays added whatever its
+ * value, so one turned off later is never turned back on.
+ */
+function statedLineOnEnter(
+  home: Home,
+  note: (message: string) => void,
+  template: string | undefined
+): void {
+  const on = DEFAULT_CONFIG.terminal.lineOnEnter;
+  const comment = templateComments(template, 'terminal').get('terminal.lineOnEnter');
+  if (!stateInFile(home.options, ['terminal'], 'lineOnEnter', () => on, 'localEcho', comment)) {
+    return;
+  }
+  note(t('notices.migration.lineOnEnter', { file: home.options }));
 }
 
 /**

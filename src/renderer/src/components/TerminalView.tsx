@@ -28,6 +28,7 @@ import type {
 import type { RoomReference } from '@shared/world';
 import { consoleWriter, type ConsoleWriter } from '../lib/console';
 import { screenNotices, terminalSurface, type ScreenNotices } from '../lib/screenNotices';
+import { typedLineDraw, typedLineSurface } from '../lib/typedLineDraw';
 import type { NameIndex, SpanHit } from '../lib/names';
 import type { Box } from '../lib/menu';
 import { anchorRect, type PopoverAnchor } from '../lib/popover';
@@ -51,6 +52,8 @@ export interface TerminalHandle {
   write(chunk: StreamChunk): void;
   /** Draws what the console guessed the realm will echo, in order with its output (`lib/localEcho.ts`). */
   echo(text: string): void;
+  /** The line kept until Enter as it is now, drawn on the last row; `entered` when the one before it was just sent (`lib/typedLineDraw.ts`). */
+  typedLine(text: string, entered: boolean): void;
   /** Lines already written, marked anew (`Push.marks`): drawn once what came before is parsed. */
   marks(changes: readonly MarkChange[]): void;
   /**
@@ -1003,9 +1006,16 @@ export default function TerminalView({
     const writer = consoleWriter(term);
     writerRef.current = writer;
     const notices: ScreenNotices = screenNotices(() => terminalSurface(term));
+    /** The line kept until Enter, on the last row: off before every write and back after it. */
+    const typed = typedLineDraw(
+      () => typedLineSurface(term),
+      writer.settled,
+      () => tuning().localEchoGiveUpMs
+    );
     /** The screen emptied, with the notices and marked rows it held. */
     const wipe = (): void => {
       notices.forget();
+      typed.forget();
       term.reset();
       marks.cleared();
     };
@@ -1017,7 +1027,10 @@ export default function TerminalView({
      */
     const postNotice = (message: string, decision?: NoticeDecision): void => {
       notices.expect();
+      const typing = typed.lift();
       writer.settled(() => notices.notice(message, decision));
+      typed.moved();
+      if (typing) typed.settle();
     };
 
     handlers.current.onReady({
@@ -1047,6 +1060,7 @@ export default function TerminalView({
         };
         // Notices on a screen the server is drawing come off before its bytes
         // and go back after them, under whatever it drew.
+        const typing = typed.lift();
         const bracketed = notices.active;
         if (bracketed) writer.settled(notices.lift);
         /*
@@ -1059,6 +1073,8 @@ export default function TerminalView({
         const marked = chunk.marks;
         if (marked !== undefined) writer.settled(() => marks.apply(marked));
         if (bracketed) writer.settled(notices.settle);
+        typed.printed(chunk.text, chunk.prompt === true);
+        if (typing) typed.settle();
       },
       /*
        * The slate between two characters, in the queue rather than around it:
@@ -1067,7 +1083,9 @@ export default function TerminalView({
        */
       marks: (changes) => writer.settled(() => marks.push(changes)),
       echo: (text) => writer.write(text),
+      typedLine: typed.show,
       restore: (page, done) => {
+        const typing = typed.lift();
         for (const piece of sliceLines(page.text, tuning().restoreSliceChars)) writer.write(piece);
         writer.settled(() => {
           marks.page(page.marks);
@@ -1075,8 +1093,11 @@ export default function TerminalView({
           if (!holdRef.current) term.scrollToBottom();
           done();
         });
+        typed.moved();
+        if (typing) typed.settle();
       },
       refill: (page, lines, done) => {
+        const typing = typed.lift();
         // Lines above the live viewport, read when the refill reaches the
         // front of the queue, so what arrived before it is counted.
         let above = 0;
@@ -1098,6 +1119,8 @@ export default function TerminalView({
           term.scrollToLine(Math.max(0, term.buffer.active.baseY - above));
           syncPin();
         });
+        typed.moved();
+        if (typing) typed.settle();
       },
       atCapacity: () => term.buffer.active.baseY >= (term.options.scrollback ?? 0),
       reset: () => writer.settled(wipe),
@@ -1165,6 +1188,7 @@ export default function TerminalView({
       links.dispose();
       observer.disconnect();
       scrollListener.dispose();
+      typed.dispose();
       selectionListener.dispose();
       mount.removeEventListener('mousedown', startSelecting);
       document.removeEventListener('mouseup', stopSelecting);

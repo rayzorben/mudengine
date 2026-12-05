@@ -3291,6 +3291,12 @@ const TUNING_DEFAULTS = {
      */
     localEchoGiveUpMs: 1500,
     /**
+     * The most characters the console keeps of a line typed at the statline
+     * before Enter (`lib/typedLine.ts`). GreaterMUD's `TGSModule` stops
+     * appending to `CurrentCommand` at 255.
+     */
+    typedLineMaxChars: 250,
+    /**
      * How long a room search waits after the last keystroke, and the shortest
      * query worth running.
      *

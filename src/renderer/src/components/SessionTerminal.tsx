@@ -13,6 +13,7 @@ import { tuning } from '../lib/tuning';
 import { fillFrom } from '../hooks/useBackscrollPages';
 import { useReadBack } from '../hooks/useReadBack';
 import { useLocalEcho } from '../hooks/useLocalEcho';
+import { useTypedLine } from '../hooks/useTypedLine';
 import type { AttachSnapshot, SessionId } from '@shared/ipc';
 import type { DecisionKind } from '@shared/decisionSettings';
 import type { TerminalConfig } from '@shared/config';
@@ -150,7 +151,9 @@ function SessionTerminal({
     },
     [echo, onInput, session]
   );
-  const readBack = useReadBack(handleRef, send);
+  // A line typed at the statline is kept until Enter; local echo sees only what is sent.
+  const typed = useTypedLine(handleRef, settings.lineOnEnter, send);
+  const readBack = useReadBack(handleRef, typed.input);
   const { rewriting, close: closeReadBack, handOut, olderThanLive } = readBack;
 
   /** The live console written again from main's record: as much as an attach sends. */
@@ -158,12 +161,13 @@ function SessionTerminal({
     const handle = handleRef.current;
     if (handle === null || !attached.current) return;
     echo.reset();
+    typed.reset();
     rewriting(true);
     fillFrom(api, session, sent, liveLines, handle, (older) => {
       if (older !== null) olderThanLive(older);
       rewriting(false);
     });
-  }, [api, session, sent, liveLines, rewriting, olderThanLive, echo]);
+  }, [api, session, sent, liveLines, rewriting, olderThanLive, echo, typed]);
   const redrawRef = useRef(redrawLive);
   redrawRef.current = redrawLive;
 
@@ -217,18 +221,21 @@ function SessionTerminal({
     const stop = api.onData(({ session: from, payload }) => {
       if (from !== session) return;
       onChunk(session, payload.text.length);
+      typed.arrived(payload);
       const handle = handleRef.current;
       if (handle && attached.current) {
         // A dropped chunk takes the guesses with it: the redraw on show replaces them, and nothing is undone on a hidden console.
-        if (hidden.skip()) echo.reset();
-        else handle.write(echo.arrived(payload));
+        if (hidden.skip()) {
+          echo.reset();
+          typed.reset();
+        } else handle.write(echo.arrived(payload));
       } else pending.current.push((to) => to.write(payload));
     });
     return () => {
       stop();
       hidden.dispose();
     };
-  }, [api, session, onChunk, echo]);
+  }, [api, session, onChunk, echo, typed]);
 
   /*
    * Its lines marked anew, in order with its output. A hidden page's are
@@ -260,6 +267,7 @@ function SessionTerminal({
     let takeBack: (() => void) | null = null;
     attached.current = false;
     echo.reset();
+    typed.reset();
     // The shown console keeps the slot free until its own attach arrives.
     const letGo = shownRef.current ? restores.hold() : (): void => {};
 
@@ -319,7 +327,7 @@ function SessionTerminal({
       attached.current = false;
       void api.detach(session);
     };
-  }, [api, session, ready, onSnapshot, olderThanLive, echo]);
+  }, [api, session, ready, onSnapshot, olderThanLive, echo, typed]);
 
   const failedCopy = useCallback((message: string) => handleRef.current?.notice(message), []);
   const resize = useCallback((size: TerminalSize) => onResize(session, size), [onResize, session]);

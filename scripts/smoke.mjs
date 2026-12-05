@@ -17299,14 +17299,31 @@ check(
   await rightClick();
   await waitFor(async () => evaluate(`!!document.querySelector('.popup-menu')`));
   check(await clickEntry('terminal.contextMenu.paste'), 'Paste is clickable');
-  await sentSince(beforePaste, (sent) => sent.includes(pasted));
-  check(
-    Buffer.concat(received).subarray(beforePaste).includes(Buffer.from(pasted, 'latin1')),
-    'and the clipboard reaches the server as input',
-    JSON.stringify(Buffer.concat(received).subarray(beforePaste).toString('latin1').slice(0, 60))
-  );
   await waitFor(async () => (await focusPath()) === 'terminal');
   check((await focusPath()) === 'terminal', 'leaving the caret in the game afterwards');
+  /*
+   * At the statline a pasted run joins the line the console keeps until Enter
+   * (`terminal.lineOnEnter`), so the Enter is the player's and the line
+   * arrives whole behind it.
+   */
+  await cdp('Input.dispatchKeyEvent', {
+    type: 'rawKeyDown',
+    key: 'Enter',
+    code: 'Enter',
+    windowsVirtualKeyCode: 13
+  });
+  await cdp('Input.dispatchKeyEvent', {
+    type: 'keyUp',
+    key: 'Enter',
+    code: 'Enter',
+    windowsVirtualKeyCode: 13
+  });
+  const pastedLine = await sentSince(beforePaste, (sent) => sent.includes(`${pasted}\r`));
+  check(
+    pastedLine.includes(`${pasted}\r`),
+    'and the clipboard reaches the server as a line at Enter',
+    JSON.stringify(pastedLine.slice(0, 60))
+  );
 }
 
 // ------------------------------------------------------ assert: server side

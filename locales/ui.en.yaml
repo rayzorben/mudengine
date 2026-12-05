@@ -509,6 +509,9 @@ notices:
         @hangup are granted like any other @ command, Allow all included.'
       many: 'Allow @kill and @hangup is now Allow @relog and @panic! in {count} files
         ({fileList}): @kill and @hangup are granted like any other @ command, Allow all included.'
+    lineOnEnter: '"terminal.lineOnEnter" was added to {file}, turned on. A line you type at the
+      statline now stays on the client until Enter, so the console keeps scrolling and automation
+      keeps sending while you type. Keep Scrolling While Typing on the MudEngine page turns it off.'
     logKeeping: '"logging.keepDays: {days}" was added to {file}. Session logs and raw transcripts
       older than that many days are deleted now, and once a day while the client runs. 0 keeps them
       all.'
@@ -5764,6 +5767,9 @@ settings:
       timestampsHint: The time each line arrived, at the console's right edge.
       localEchoLabel: Show Keys As Typed
       localEchoHint: Draws each key at a prompt the moment you type it, before the game echoes it back.
+      lineOnEnterLabel: Keep Scrolling While Typing
+      lineOnEnterHint: Keeps the line you type after the statline until Enter, so the console keeps
+        scrolling and automation keeps sending while you type.
       cursorBlock: Block
       cursorStyleLabel: Cursor
       cursorUnderline: Underline
