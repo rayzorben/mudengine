@@ -144,6 +144,12 @@ export interface SessionView extends TalkBacklog {
   gearTrip: GearTripProgress | null;
   /** The sell run under way, or the last one as it ended; null before any. */
   sellRun: SellRunProgress | null;
+  /**
+   * Whether this window's attach for the character has answered. Until then
+   * the view holds only what was pushed; what is asked for a character
+   * beyond its attach waits on this (`useNameIndexes`).
+   */
+  attached: boolean;
 }
 
 export const EMPTY_VIEW: SessionView = {
@@ -167,7 +173,8 @@ export const EMPTY_VIEW: SessionView = {
   questSaid: {},
   questRun: IDLE_QUEST_RUN,
   gearTrip: null,
-  sellRun: null
+  sellRun: null,
+  attached: false
 };
 
 /** Keeps a log bounded without reallocating it on every append. */
@@ -346,7 +353,8 @@ export function useSessionViews(
         questSaid: snapshot.questSaid,
         questRun: snapshot.questRun,
         gearTrip: snapshot.gearTrip,
-        sellRun: snapshot.sellRun
+        sellRun: snapshot.sellRun,
+        attached: true
       }));
     },
     [patchView]

@@ -31,22 +31,43 @@ export function documentVisibility(doc: Document = document): PageVisibility {
 export interface MissedWhileHidden {
   /** Asked per chunk: true drops it, and the console is redrawn once shown. */
   skip(): boolean;
-  dispose(): void;
+  /** The console was put in a pane: one that missed something is redrawn now. */
+  cameIntoView(): void;
+  /** Stops listening. Answers whether a redraw is still owed, for whoever listens next. */
+  dispose(): boolean;
 }
 
-export function missedWhileHidden(page: PageVisibility, redraw: () => void): MissedWhileHidden {
-  let missed = false;
-  const stop = page.onShown(() => {
-    if (!missed) return;
+/**
+ * @param inView Whether the console is in a pane. One that is not waits for
+ *   its redraw until it is: a phone coming back to the tab redrew all seven
+ *   consoles at once, a page of backscroll asked for and parsed for each,
+ *   when one was on screen. Until then it stays as it was and drops what
+ *   arrives, since the redraw replaces all of it.
+ * @param owed A redraw the listener before this one still owed (`dispose`).
+ */
+export function missedWhileHidden(
+  page: PageVisibility,
+  redraw: () => void,
+  inView: () => boolean = () => true,
+  owed = false
+): MissedWhileHidden {
+  let missed = owed;
+  const catchUp = (): void => {
+    if (!missed || page.hidden() || !inView()) return;
     missed = false;
     redraw();
-  });
+  };
+  const stop = page.onShown(catchUp);
   return {
     skip: () => {
-      if (!page.hidden()) return false;
+      if (!page.hidden() && (!missed || inView())) return false;
       missed = true;
       return true;
     },
-    dispose: stop
+    cameIntoView: catchUp,
+    dispose: () => {
+      stop();
+      return missed;
+    }
   };
 }

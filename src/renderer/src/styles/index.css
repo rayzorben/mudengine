@@ -486,6 +486,27 @@ body {
   pointer-events: none;
 }
 
+/*
+ * A console nobody can see parses what arrives and draws none of it: one
+ * parked without a pane, and every one under the phone shell, which covers
+ * them all. xterm stops drawing a screen that does not intersect the window
+ * and draws it whole when it does again; `visibility: hidden` still
+ * intersects, so the cell is moved out of its layer's clip. A transform moves
+ * no box, so the cell measures as it did. Six parked consoles in a fight drew
+ * every frame: under `npm run profile:ui -- --characters=7` on a software
+ * display that was ten long tasks in four seconds, the longest 551ms, and
+ * none with them parked this way (2026-12-05).
+ */
+.terminal-layer[data-shown='false'],
+.app[data-view='phone'] .terminal-layer {
+  overflow: hidden;
+}
+
+.terminal-layer[data-shown='false'] > :is(.terminal-cell, .read-back),
+.app[data-view='phone'] .terminal-layer > :is(.terminal-cell, .read-back) {
+  transform: translateY(-200%);
+}
+
 .terminal-layer > .terminal-cell {
   height: 100%;
   position: relative;

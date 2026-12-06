@@ -1,78 +1,24 @@
 /**
- * The restored backscrolls, written one console at a time, the shown one first.
+ * The window's two queues of console work (`lib/turns.ts`), each one console
+ * at a time, the shown one first.
  *
- * Every character's terminal is mounted at launch and each attaches with its
- * whole retained output — up to `terminal.scrollback` lines. Written at once,
- * four of them parsed side by side and the console the player is looking at
- * finished last among equals (todo 02, 2026-09-23). Queued, it finishes first
- * and the hidden ones fill in behind it, sliced (`sliceLines`), so the window
- * answers throughout. See `mudengine-ui` › *A launch restores the shown console
- * first*.
+ * `attaches`: each console's attach is asked for once the one before it has
+ * answered. Asked at once they are answered in mount order, and an answer on
+ * the player's client is about 0.75 MB (`logs/web.log`, 2026-12-06): with the
+ * last tab shown, `npm run profile:ui -- --characters=7` (seven characters in
+ * the realm and one offline, so eight tabs) had seven answers ahead of the
+ * shown console's (2026-12-05).
+ *
+ * `restores`: each attach-time backscroll, up to `terminal.scrollback` lines,
+ * is written sliced (`sliceLines`) after the one before it has been parsed,
+ * so the window answers throughout (todo 02, 2026-09-23).
+ *
+ * See `mudengine-ui` › *A launch restores the shown console first*.
  */
+import { turnQueue } from './turns';
 
-export interface RestoreJob {
-  /** Whether this console is the one on screen, asked when a slot frees. */
-  shown(): boolean;
-  /** Write the backscroll; call `done` once it has been parsed. */
-  run(done: () => void): void;
-}
+/** Every console's attach is added in the commit that mounts them, so the choice waits for them all. */
+export const attaches = turnQueue(queueMicrotask);
 
-export interface RestoreQueue {
-  /** Queue a restore; the answer takes it back, running or not. */
-  add(job: RestoreJob): () => void;
-  /**
-   * A shown console whose attach is still on its way: no hidden restore takes
-   * the slot until it arrives. The answer lets go, and is safe to call twice.
-   */
-  hold(): () => void;
-}
-
-export function restoreQueue(): RestoreQueue {
-  const waiting: RestoreJob[] = [];
-  let running: RestoreJob | null = null;
-  let holds = 0;
-
-  const next = (): void => {
-    if (running !== null || waiting.length === 0) return;
-    const shown = waiting.findIndex((job) => job.shown());
-    if (shown === -1 && holds > 0) return;
-    const [job] = waiting.splice(shown === -1 ? 0 : shown, 1);
-    if (job === undefined) return;
-    running = job;
-    job.run(() => {
-      // A job taken back while it ran has already freed the slot.
-      if (running !== job) return;
-      running = null;
-      next();
-    });
-  };
-
-  return {
-    add(job) {
-      waiting.push(job);
-      next();
-      return () => {
-        const at = waiting.indexOf(job);
-        if (at !== -1) waiting.splice(at, 1);
-        if (running === job) {
-          // A terminal disposed mid-restore never calls back.
-          running = null;
-          next();
-        }
-      };
-    },
-    hold() {
-      holds += 1;
-      let held = true;
-      return () => {
-        if (!held) return;
-        held = false;
-        holds -= 1;
-        next();
-      };
-    }
-  };
-}
-
-/** The window's one queue: every console in it shares the thread. */
-export const restores = restoreQueue();
+/** The window's one restore queue: every console in it shares the thread. */
+export const restores = turnQueue();

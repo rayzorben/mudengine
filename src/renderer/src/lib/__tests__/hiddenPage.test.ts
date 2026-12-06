@@ -79,6 +79,59 @@ describe('a console while the page is hidden', () => {
     expect(redraws.count()).toBe(2);
   });
 
+  it('redraws a console in no pane once it is put in one', () => {
+    const shown = page();
+    const inPane = counted();
+    const parked = counted();
+    let paned = false;
+    // The control: a console in a pane is redrawn by the same page coming back.
+    const control = missedWhileHidden(shown, inPane.redraw);
+    const hidden = missedWhileHidden(shown, parked.redraw, () => paned);
+    shown.hide();
+    control.skip();
+    hidden.skip();
+    shown.show();
+    expect(inPane.count()).toBe(1);
+    expect(parked.count()).toBe(0);
+    // Still as it was, so what arrives is dropped: the redraw replaces all of it.
+    expect(hidden.skip()).toBe(true);
+    paned = true;
+    hidden.cameIntoView();
+    expect(parked.count()).toBe(1);
+    expect(hidden.skip()).toBe(false);
+    hidden.cameIntoView();
+    expect(parked.count()).toBe(1);
+  });
+
+  it('writes to a console in no pane that missed nothing', () => {
+    const shown = page();
+    const redraws = counted();
+    const hidden = missedWhileHidden(shown, redraws.redraw, () => false);
+    expect(hidden.skip()).toBe(false);
+    hidden.cameIntoView();
+    expect(redraws.count()).toBe(0);
+  });
+
+  it('hands a redraw still owed to the listener after it', () => {
+    const shown = page();
+    const first = counted();
+    const second = counted();
+    let paned = false;
+    const parked = missedWhileHidden(shown, first.redraw, () => paned);
+    shown.hide();
+    parked.skip();
+    shown.show();
+    const owed = parked.dispose();
+    expect(owed).toBe(true);
+    const next = missedWhileHidden(shown, second.redraw, () => paned, owed);
+    paned = true;
+    next.cameIntoView();
+    expect(first.count()).toBe(0);
+    expect(second.count()).toBe(1);
+    // Paid: nothing is owed to the one after.
+    expect(next.dispose()).toBe(false);
+  });
+
   it('hears nothing after it is disposed', () => {
     const shown = page();
     const kept = counted();

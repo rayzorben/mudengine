@@ -75,6 +75,19 @@ const SESSION = 'alpha';
 const keepOpen = process.argv.includes('--keep-open');
 const wantsWindow = process.argv.includes('--windowed');
 const hudOff = process.argv.includes('--no-hud');
+/**
+ * `--characters=7` loads that many, all in the realm: a party's window, where
+ * six consoles are hidden and every one of them is printing. It adds `party`
+ * (every character in a fight) and `relaunch` (the window started over with
+ * the last character shown: what it asks main for, in order, and how long the
+ * shown console waits).
+ */
+const CHARACTERS = Math.max(
+  1,
+  Number(process.argv.find((a) => a.startsWith('--characters='))?.slice('--characters='.length) ?? 1)
+);
+/** The extra characters' ids, sorted after `alpha` and `beta`. */
+const PARTY = Array.from({ length: CHARACTERS - 1 }, (_, i) => `party${i + 2}`);
 
 // Its own directory per mode, so the control run does not wipe the run it controls for.
 const OUT = path.resolve(hudOff ? 'out/profile-ui-no-hud' : 'out/profile-ui');
@@ -316,6 +329,9 @@ character(SESSION, ['name: Alpha', 'server: Profile Realm', 'autoConnect: true']
 // A second character, loaded and offline: the tab rail and the terminal
 // stack are drawn for more than one, which is the shape a player's window has.
 character('beta', ['name: Beta', 'server: Profile Realm', 'autoConnect: false']);
+for (const id of PARTY) {
+  character(id, [`name: ${id}`, 'server: Profile Realm', 'autoConnect: true']);
+}
 
 // -------------------------------------------------------------------- launch
 
@@ -504,6 +520,38 @@ const INSTRUMENT = `(() => {
   });
   const bump = (map, key) => map.set(key, (map.get(key) || 0) + 1);
   /*
+   * Every request the window makes of main, in order: when it was made, when
+   * it was answered, and the frame after the answer. The bridge is wrapped as
+   * \`main.tsx\` sets it; a subscription (\`on…\`) is left alone. An answer
+   * of the first seconds is kept, to be sized when the run reads it.
+   */
+  P.calls = [];
+  let bridge;
+  Object.defineProperty(window, 'mudengine', {
+    configurable: true,
+    get: () => bridge,
+    set: (api) => {
+      bridge = {};
+      for (const [name, fn] of Object.entries(api)) {
+        bridge[name] = typeof fn !== 'function' || /^on[A-Z]/.test(name) ? fn : (...args) => {
+          const call = { name, to: typeof args[0] === 'string' ? args[0] : null,
+            t: performance.now(), answered: null, painted: null, value: undefined };
+          if (call.t < 20000) P.calls.push(call);
+          const out = fn(...args);
+          if (out && typeof out.then === 'function') {
+            const landed = (value) => {
+              call.answered = performance.now();
+              call.value = value;
+              requestAnimationFrame(() => requestAnimationFrame((f) => { call.painted = f; }));
+            };
+            out.then(landed, () => landed(undefined));
+          }
+          return out;
+        };
+      }
+    }
+  });
+  /*
    * Why a component rendered: which of its props changed identity against
    * the previous render, and whether its own state or a context did. This is
    * what "why-did-you-render" reads off the same fibre fields; for a memoised
@@ -635,7 +683,21 @@ for (let i = 0; i < 120; i += 1) {
   await sleep(250);
 }
 await sleep(3000);
-const host = hosts[0];
+/*
+ * Which socket is the shown character's: with several dialling at once the
+ * order they land in is not the order they were loaded in, so a mark is typed
+ * as that character and the host that hears it is the one.
+ */
+let host = hosts[0];
+if (CHARACTERS > 1) {
+  for (let i = 0; i < 120 && hosts.length < CHARACTERS; i += 1) await sleep(250);
+  if (hosts.length < CHARACTERS) throw new Error(`only ${hosts.length} of ${CHARACTERS} characters connected`);
+  await evaluate(`(window.mudengine.input(${JSON.stringify(SESSION)}, 'zq'), true)`);
+  for (let i = 0; i < 40 && !hosts.some((h) => h.line === 'zq'); i += 1) await sleep(100);
+  host = hosts.find((h) => h.line === 'zq');
+  await evaluate(`(window.mudengine.input(${JSON.stringify(SESSION)}, '\\x7f\\x7f'), true)`);
+  await sleep(300);
+}
 if (!host) throw new Error('the character never connected');
 
 const shape = await evaluate(`(() => ({
@@ -963,7 +1025,7 @@ async function scenario(name, run, { viaConsole = true } = {}) {
 const SENTENCE = 'look at the dusty path ahead now';
 
 /** A fight, as the realm prints one: a line every 50ms, the prompt after each, the health moving. */
-function fight(seconds) {
+function fight(seconds, fighters = [host]) {
   const lines = [
     '\x1b[0;37mYou slash the orc rogue for 12 damage!\x1b[0m',
     '\x1b[0;31mThe orc rogue slashes you for 5 damage!\x1b[0m',
@@ -973,7 +1035,7 @@ function fight(seconds) {
   let i = 0;
   const timer = setInterval(() => {
     if (i % 4 === 3) hp = hp <= 60 ? 98 : hp - 1;
-    host.say([lines[i % lines.length]]);
+    for (const fighter of fighters) fighter.say([lines[i % lines.length]]);
     i += 1;
   }, 50);
   return new Promise((r) =>
@@ -1008,6 +1070,32 @@ await scenario('burst', async () => {
   host.write(`${ERASE}${lines.map((line) => `${line}\r\n`).join('')}${ERASE}${prompt(hp, ma)}`);
   await sleep(4000);
 });
+
+/*
+ * A party: every character in its own fight, one shown and the rest hidden.
+ * What the hidden ones cost the window is the difference from `roster`'s
+ * fight, which is the same lines for the shown character alone.
+ */
+if (CHARACTERS > 1) {
+  // The control: the same fight for the shown character alone, the rest standing still.
+  await scenario('party-of-one', async () => {
+    await fight(4);
+    await sleep(700);
+  });
+  await scenario('party', async () => {
+    await fight(4, hosts);
+    await sleep(700);
+  });
+  await scenario('typing-in-a-party-fight', async () => {
+    const done = fight(4, hosts);
+    await sleep(500);
+    await type(SENTENCE, 50);
+    await sleep(300);
+    await press('\r');
+    await done;
+    await sleep(700);
+  });
+}
 
 /*
  * A realm where the client knows 1,200 players, then a fight: every status line
@@ -1113,6 +1201,95 @@ await scenario(
 const shot = await cdp('Page.captureScreenshot', { format: 'png' });
 fs.writeFileSync(path.join(OUT, 'screen.png'), Buffer.from(shot.data, 'base64'));
 
+// ------------------------------------------------------------------ relaunch
+
+/*
+ * The window started over, as a browser tab is after the client restarts:
+ * every character is in the realm with a backscroll behind it, and the last
+ * one in the rail is the one shown, so its console's turn comes last in mount
+ * order. Read from the wrapped bridge: each request, when it was answered and
+ * how large the answer was; and the browser's long tasks over the same
+ * seconds. The shown console is drawn by the frame after its attach answers.
+ */
+const RELAUNCH_MS = 8000;
+let relaunch = null;
+if (CHARACTERS > 1 && (!only || only.includes('relaunch'))) {
+  log('relaunch …');
+  const shownId = PARTY[PARTY.length - 1];
+  const lines = Array.from(
+    { length: 2000 },
+    (_, i) => `\x1b[0;37mThe torchlight flickers on the wall. (${i})\x1b[0m`
+  );
+  for (const each of hosts) {
+    each.write(`${ERASE}${lines.map((line) => `${line}\r\n`).join('')}${ERASE}${prompt(hp, ma)}`);
+  }
+  await sleep(4000);
+  await evaluate(`(() => {
+    const shown = JSON.stringify({ panes: [${JSON.stringify(shownId)}], at: 0 });
+    sessionStorage.setItem('mudengine.shown', shown);
+    localStorage.setItem('mudengine.shown', shown);
+    return true;
+  })()`);
+  await cdp('Page.reload');
+  await sleep(500);
+  await untilMounted();
+  await sleep(RELAUNCH_MS);
+  const snap = await evaluate(`(() => {
+    const P = window.__perf;
+    const size = (value) => (value === undefined ? 0 : JSON.stringify(value).length);
+    const attach = P.calls.find((c) => c.name === 'attach' && c.to === ${JSON.stringify(shownId)});
+    return {
+      calls: P.calls.filter((c) => c.t < ${RELAUNCH_MS}).map((c) => ({
+        name: c.name, to: c.to, t: c.t, answered: c.answered, painted: c.painted, chars: size(c.value)
+      })),
+      fields: attach && attach.value
+        ? Object.entries(attach.value).map(([k, v]) => [k, size(v)]).sort((a, b) => b[1] - a[1])
+        : [],
+      longtasks: P.longtasks.filter((l) => l.t < ${RELAUNCH_MS}),
+      shownIs: (document.querySelector('.tab[data-active="true"]') || { dataset: {} }).dataset.session || null
+    };
+  })()`);
+  const byName = new Map();
+  for (const call of snap.calls) {
+    const row = byName.get(call.name) ?? { n: 0, chars: 0, first: call.t, last: 0 };
+    row.n += 1;
+    row.chars += call.chars;
+    row.last = Math.max(row.last, call.answered ?? 0);
+    byName.set(call.name, row);
+  }
+  const shownAttach = snap.calls.find((c) => c.name === 'attach' && c.to === shownId) ?? null;
+  relaunch = {
+    shown: snap.shownIs,
+    wanted: shownId,
+    requests: snap.calls.length,
+    chars: snap.calls.reduce((n, c) => n + c.chars, 0),
+    byName: [...byName].sort((a, b) => b[1].chars - a[1].chars),
+    order: snap.calls.filter((c) => c.name === 'attach').map((c) => c.to),
+    // Each request as `asked>answered name(character) chars`, in the order asked.
+    timeline: snap.calls.map(
+      (c) =>
+        `${Math.round(c.t)}>${c.answered === null ? '?' : Math.round(c.answered)} ${c.name}${c.to ? `(${c.to})` : ''} ${c.chars}`
+    ),
+    shownAttach,
+    attachesAnsweredFirst: shownAttach
+      ? snap.calls.filter(
+          (c) => c.name === 'attach' && c !== shownAttach && c.answered !== null && c.answered < shownAttach.answered
+        ).length
+      : null,
+    charsAnsweredFirst: shownAttach
+      ? snap.calls
+          .filter((c) => c !== shownAttach && c.answered !== null && c.answered < shownAttach.answered)
+          .reduce((n, c) => n + c.chars, 0)
+      : null,
+    fields: snap.fields,
+    longtasks: {
+      n: snap.longtasks.length,
+      totalMs: Math.round(snap.longtasks.reduce((n, t) => n + t.d, 0)),
+      maxMs: Math.round(Math.max(0, ...snap.longtasks.map((t) => t.d)))
+    }
+  };
+}
+
 // -------------------------------------------------------------------- report
 
 const ms = (v) => `${Math.round(v * 10) / 10}ms`;
@@ -1163,9 +1340,26 @@ for (const r of results) {
     log(`keystrokes ≥16ms to paint: ${r.keyPaint.slow} of ${r.keyPaint.keys}; ${sp(r.keyPaint.duration)}`);
 }
 
+if (relaunch !== null) {
+  const r = relaunch;
+  console.log(`\nrelaunch  (${CHARACTERS} characters, ${r.shown} shown; the first ${RELAUNCH_MS}ms)`);
+  if (r.shown !== r.wanted) log(`the window came back to ${r.shown}, not ${r.wanted}: the figures below are not the last tab's`);
+  log(`requests: ${r.requests}, answered with ${r.chars} chars`);
+  log(`  by request (n, chars): ${r.byName.map(([k, v]) => `${k} ${v.n}/${v.chars}`).join(' | ')}`);
+  log(`  attach order: ${r.order.join(', ')}`);
+  log(`  in order (asked>answered ms, chars): ${r.timeline.join(' | ')}`);
+  if (r.shownAttach) {
+    const a = r.shownAttach;
+    log(`shown console: attach asked at ${ms(a.t)}, answered at ${ms(a.answered ?? NaN)}, frame after at ${ms(a.painted ?? NaN)}`);
+    log(`  answered ahead of it: ${r.attachesAnsweredFirst} other attaches, ${r.charsAnsweredFirst} chars of answers`);
+    log(`  its answer by field: ${r.fields.slice(0, 8).map(([k, v]) => `${k} ${v}`).join(' | ')}`);
+  }
+  log(`long tasks: ${r.longtasks.n} (${ms(r.longtasks.totalMs)} total, max ${ms(r.longtasks.maxMs)})`);
+}
+
 fs.writeFileSync(
   path.join(OUT, 'report.json'),
-  JSON.stringify({ at: new Date().toISOString(), virtual, hudOff, gpu, shape, results }, null, 2)
+  JSON.stringify({ at: new Date().toISOString(), virtual, hudOff, characters: CHARACTERS, gpu, shape, results, relaunch }, null, 2)
 );
 console.log(`\nprofiles and report in ${OUT}\n`);
 

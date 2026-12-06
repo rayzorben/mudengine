@@ -109,6 +109,15 @@ export interface TabHealthFigures {
   slowestEchoMs: number;
   /** The most a one-second timer ran late: the thread was busy or paused. */
   timerLagMs: number;
+  /**
+   * Times the page's thread was held 50 ms or more while the tab was in
+   * front, their total and the longest, read off a short timer running late.
+   * Firefox and Safari have no long-task observer, so `longTasks` is always 0
+   * there and this is the figure that says whether the window blocked.
+   */
+  stalls: number;
+  stallMs: number;
+  longestStallMs: number;
   /** Each socket that closed, as `code@seconds into the period`. */
   closes: string[];
   /** Time with no linked socket, comebacks as the same window, and new windows. */
@@ -252,7 +261,19 @@ export interface RpcBeat {
   got: number;
 }
 
-export type RpcFrame = RpcNumbered | RpcWelcome | RpcBeat;
+/**
+ * A piece of a message too long to send whole (`rpcParts.ts`): `t` is the
+ * next of its JSON text, without `n`, and the last part says `more: false`.
+ * The message takes the last part's `n`.
+ */
+export interface RpcPart {
+  k: 'part';
+  n: number;
+  t: string;
+  more: boolean;
+}
+
+export type RpcFrame = RpcNumbered | RpcPart | RpcWelcome | RpcBeat;
 
 const CHANNEL = /^[a-z][a-z0-9:-]{0,63}$/;
 
@@ -306,6 +327,9 @@ const REPORT_COUNTS = [
   'echoMs',
   'slowestEchoMs',
   'timerLagMs',
+  'stalls',
+  'stallMs',
+  'longestStallMs',
   'downMs',
   'resumes',
   'renewals',
@@ -367,6 +391,10 @@ export function asRpcFrame(value: unknown): RpcFrame | null {
   }
   const n = value['n'];
   if (!isId(n)) return null;
+  if (value['k'] === 'part') {
+    const { t, more } = value;
+    return typeof t === 'string' && typeof more === 'boolean' ? { k: 'part', n, t, more } : null;
+  }
   if (value['k'] === 'patch') {
     const { c, s } = value;
     const fields = asTopPatch(value);

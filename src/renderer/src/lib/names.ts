@@ -85,7 +85,8 @@ const FOLD = '\n';
  * more specific claim.
  */
 export class NameIndex {
-  private readonly kinds = new Map<string, NameKind>();
+  /** The realm's names by kind: one table per `WorldNames`, read by every index built on it. */
+  private readonly kinds: ReadonlyMap<string, NameKind>;
   /**
    * The people this character knows — the registry and the roster — kept
    * apart from the realm's names because they change while the realm's do
@@ -120,30 +121,7 @@ export class NameIndex {
   private revision = 0;
 
   constructor(names: WorldNames) {
-    /*
-     * Rooms first, so everything else outranks them. A room's name is the one
-     * kind assembled out of ordinary words — `Silver Street`, `Guild Hall`,
-     * `The Crimson Cave` — and where one collides with a monster or an item
-     * the thing standing in front of you is the better answer. It is also the
-     * largest table by far, and being overwritten is cheaper than being
-     * checked for.
-     */
-    for (const name of names.rooms) this.add(name, 'room');
-    // Items before monsters before spells, so a name in two tables keeps the
-    // kind a card would answer with first — the same order `lookup` ranks.
-    for (const name of names.spells) this.add(name, 'spell');
-    for (const name of names.mobs) this.add(name, 'mob');
-    for (const name of names.items) this.add(name, 'item');
-    /*
-     * Races and classes last, so they outrank all three: they are two closed
-     * vocabularies of thirteen and fifteen words, and where one collides with
-     * an item or a monster the realm's own character sheet is the better
-     * answer. `Ranger`, `Druid` and `Mystic` are classes before they are
-     * anything else on this realm, and `Human` is a race before it is a
-     * monster called one.
-     */
-    for (const name of names.races) this.add(name, 'race');
-    for (const name of names.classes) this.add(name, 'class');
+    this.kinds = realmKinds(names);
   }
 
   get size(): number {
@@ -339,8 +317,20 @@ export class NameIndex {
     hits.push(...straddles);
     return hits.sort((a, b) => a.start.line - b.start.line || a.start.col - b.start.col);
   }
+}
 
-  private add(name: string, kind: NameKind): void {
+/**
+ * Each realm's table, kept by the list it was folded from: seven characters on
+ * one realm hold one list (`useNameIndexes`), and folding its thousands of
+ * names once per character was seven times the work for the same table.
+ */
+const tables = new WeakMap<WorldNames, ReadonlyMap<string, NameKind>>();
+
+function realmKinds(names: WorldNames): ReadonlyMap<string, NameKind> {
+  const held = tables.get(names);
+  if (held !== undefined) return held;
+  const kinds = new Map<string, NameKind>();
+  const add = (name: string, kind: NameKind): void => {
     const key = name.trim().toLowerCase();
     // One-word names that are also ordinary words — `sign`, `net`, `fist` —
     // would turn prose into a field of links. A name has to be at least this
@@ -357,8 +347,34 @@ export class NameIndex {
      * filtered this way; this keeps the rule true whatever feeds the index.
      */
     if (kind === 'room' && !key.includes(' ')) return;
-    this.kinds.set(key, kind);
-  }
+    kinds.set(key, kind);
+  };
+  /*
+   * Rooms first, so everything else outranks them. A room's name is the one
+   * kind assembled out of ordinary words — `Silver Street`, `Guild Hall`,
+   * `The Crimson Cave` — and where one collides with a monster or an item
+   * the thing standing in front of you is the better answer. It is also the
+   * largest table by far, and being overwritten is cheaper than being
+   * checked for.
+   */
+  for (const name of names.rooms) add(name, 'room');
+  // Items before monsters before spells, so a name in two tables keeps the
+  // kind a card would answer with first — the same order `lookup` ranks.
+  for (const name of names.spells) add(name, 'spell');
+  for (const name of names.mobs) add(name, 'mob');
+  for (const name of names.items) add(name, 'item');
+  /*
+   * Races and classes last, so they outrank all three: they are two closed
+   * vocabularies of thirteen and fifteen words, and where one collides with
+   * an item or a monster the realm's own character sheet is the better
+   * answer. `Ranger`, `Druid` and `Mystic` are classes before they are
+   * anything else on this realm, and `Human` is a race before it is a
+   * monster called one.
+   */
+  for (const name of names.races) add(name, 'race');
+  for (const name of names.classes) add(name, 'class');
+  tables.set(names, kinds);
+  return kinds;
 }
 
 interface Word {

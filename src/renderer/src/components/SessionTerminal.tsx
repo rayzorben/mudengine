@@ -6,9 +6,10 @@ import TerminalView, { type TerminalHandle } from './TerminalView';
 import PeerControl from './PeerControl';
 import { errorMessage } from '@shared/values';
 import { t } from '../lib/i18n';
-import { restores } from '../lib/restore';
+import { attaches, restores } from '../lib/restore';
+import { askInTurn } from '../lib/turns';
 import { onePage } from '../lib/pages';
-import { documentVisibility, missedWhileHidden } from '../lib/hiddenPage';
+import { documentVisibility, missedWhileHidden, type MissedWhileHidden } from '../lib/hiddenPage';
 import { tuning } from '../lib/tuning';
 import { fillFrom } from '../hooks/useBackscrollPages';
 import { useReadBack } from '../hooks/useReadBack';
@@ -137,6 +138,9 @@ function SessionTerminal({
   const [ready, setReady] = useState(false);
   const shownRef = useRef(shown);
   shownRef.current = shown;
+  /** What this console missed while the page was hidden, while its stream is subscribed. */
+  const missedRef = useRef<MissedWhileHidden | null>(null);
+  const owedRef = useRef(false);
   /**
    * Sent a few screens at attach, so it draws at once (todo 120); it keeps
    * what it gathers after, up to a page. Further back is a copy (`useReadBack`).
@@ -216,8 +220,14 @@ function SessionTerminal({
 
   /** This character's output, and nobody else's. */
   useEffect(() => {
-    // Nothing is written while the page is hidden (`lib/hiddenPage.ts`).
-    const hidden = missedWhileHidden(documentVisibility(), () => redrawRef.current());
+    // Nothing is written while the page is hidden, and a console in no pane waits for its redraw (`lib/hiddenPage.ts`).
+    const hidden = missedWhileHidden(
+      documentVisibility(),
+      () => redrawRef.current(),
+      () => shownRef.current,
+      owedRef.current
+    );
+    missedRef.current = hidden;
     const stop = api.onData(({ session: from, payload }) => {
       if (from !== session) return;
       onChunk(session, payload.text.length);
@@ -233,9 +243,15 @@ function SessionTerminal({
     });
     return () => {
       stop();
-      hidden.dispose();
+      // A redraw still owed is the next subscription's: a parked console can wait hours for its pane.
+      owedRef.current = hidden.dispose();
+      missedRef.current = null;
     };
   }, [api, session, onChunk, echo, typed]);
+  // Put in a pane: what it missed while the page was hidden is drawn now.
+  useEffect(() => {
+    if (shown) missedRef.current?.cameIntoView();
+  }, [shown]);
 
   /*
    * Its lines marked anew, in order with its output. A hidden page's are
@@ -271,8 +287,18 @@ function SessionTerminal({
     // The shown console keeps the slot free until its own attach arrives.
     const letGo = shownRef.current ? restores.hold() : (): void => {};
 
-    void api
-      .attach(session)
+    /*
+     * Asked in turn, the shown console's first (`attaches`): the answer is the
+     * character's whole state, and the next console asks once this one's has
+     * arrived, so no hidden character's is on the wire ahead of the shown one.
+     */
+    const turn = askInTurn(
+      attaches,
+      () => shownRef.current,
+      () => api.attach(session)
+    );
+
+    void turn.answered
       .then((snapshot) => {
         if (!live) return;
         // The cards have the snapshot at once; the console waits its turn.
@@ -325,7 +351,8 @@ function SessionTerminal({
       letGo();
       takeBack?.();
       attached.current = false;
-      void api.detach(session);
+      // A console whose turn never came has nothing to detach from.
+      if (turn.leave()) void api.detach(session);
     };
   }, [api, session, ready, onSnapshot, olderThanLive, echo, typed]);
 

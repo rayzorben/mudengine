@@ -2,12 +2,15 @@
  * How a browser tab is faring, gathered for its report to the client
  * (`RpcReport`, written to `logs/web.log`). The browser's own long tasks and
  * key timings, each drawn key's echo round trip, a one-second timer's
- * lateness, and what the link saw: closes, time down, comebacks. Each `take` hands over the figures since the last
- * and starts again. A browser without an observer type reports zero for it.
+ * lateness, how long the thread was held while the tab was in front
+ * (`lib/stallWatch.ts`), and what the link saw: closes, time down,
+ * comebacks. Each `take` hands over the figures since the last and starts
+ * again. A browser without an observer type reports zero for it.
  * Timed on `performance.now()`, which a wall-clock correction does not move.
  */
 import { REPORT_CLOSES, type TabHealthFigures } from '@shared/rpc';
 import { ECHO_MEASURE } from './localEcho';
+import { STALL_TICK_MS, StallWatch } from './stallWatch';
 
 /** A key slower than this from press to paint is one a player feels. */
 const SLOW_KEY_MS = 100;
@@ -32,6 +35,10 @@ export class TabHealth {
   private renewals = 0;
   private frames = 0;
   private chars = 0;
+  private readonly stalls = new StallWatch(
+    () => performance.now(),
+    () => document.visibilityState === 'visible'
+  );
 
   constructor(private readonly signal: AbortSignal) {
     this.observe('longtask', (entry) => {
@@ -57,7 +64,12 @@ export class TabHealth {
       this.timerLagMs = Math.max(this.timerLagMs, now - expected);
       expected = now + LAG_TICK_MS;
     }, LAG_TICK_MS);
-    signal.addEventListener('abort', () => clearInterval(lag));
+    const stall = setInterval(() => this.stalls.tick(), STALL_TICK_MS);
+    document.addEventListener('visibilitychange', () => this.stalls.outOfSight(), { signal });
+    signal.addEventListener('abort', () => {
+      clearInterval(lag);
+      clearInterval(stall);
+    });
   }
 
   closed(code: number): void {
@@ -97,6 +109,7 @@ export class TabHealth {
       echoMs: this.echoMs,
       slowestEchoMs: this.slowestEchoMs,
       timerLagMs: Math.max(0, this.timerLagMs),
+      ...this.stalls.take(),
       closes: this.closes,
       downMs,
       resumes: this.resumes,
