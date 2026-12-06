@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
+import type { LineTerminator } from '@shared/types';
 import {
   activityOf,
   filterOf,
@@ -62,22 +63,60 @@ describe('runsOf', () => {
 });
 
 describe('foldStatlines', () => {
-  const line = (plain: string) => ({ plain });
+  const line = (plain: string, terminator: LineTerminator = 'newline') => ({ plain, terminator });
   const isStatline = (plain: string) => plain.startsWith('[HP=');
 
-  it('folds a run of statlines and the blank lines inside it into one mark', () => {
+  it('folds a run of statlines and the blank lines inside it into its last statline', () => {
     const lines = [
       line('se'),
-      line('[HP=9/216]:'),
+      line('[HP=9/216]:', 'repaint'),
       line(''),
-      line('[HP=9/216]:'),
+      line('[HP=8/216]:', 'repaint'),
       line('small wraith casts agony on you for 26 damage!')
     ];
     expect(foldStatlines(lines, isStatline)).toEqual([
       { kind: 'line', line: lines[0] },
-      { kind: 'fold', first: lines[1], count: 2 },
+      { kind: 'fold', first: lines[1], last: lines[3], count: 2, after: null },
       { kind: 'line', line: lines[4] }
     ]);
+  });
+
+  // Cretin's mudcap, 2026-12-06 UTC, t=4017..4041: the waiting prompt is framed by
+  // the idle flush, the echo follows on its own line, and each erase is a
+  // repaint line with nothing in it.
+  it('writes the echo after a waiting prompt on its row and drops the erase markers', () => {
+    const lines = [
+      line('[HP=176/176,MA=138/154]:', 'flush'),
+      line('blur'),
+      line('', 'repaint'),
+      line('You cast blur on Cretin!'),
+      line('', 'repaint'),
+      line('[HP=176/176,MA=134/154]:', 'repaint'),
+      line('You are blurred!')
+    ];
+    expect(foldStatlines(lines, isStatline)).toEqual([
+      { kind: 'fold', first: lines[0], last: lines[0], count: 1, after: lines[1] },
+      { kind: 'line', line: lines[3] },
+      { kind: 'fold', first: lines[5], last: lines[5], count: 1, after: null },
+      { kind: 'line', line: lines[6] }
+    ]);
+  });
+
+  it('leaves the row of a prompt the server erased before writing', () => {
+    const lines = [
+      line('[HP=176/176]:', 'flush'),
+      line('', 'repaint'),
+      line('The effects of blur wear off.')
+    ];
+    expect(foldStatlines(lines, isStatline)).toEqual([
+      { kind: 'fold', first: lines[0], last: lines[0], count: 1, after: null },
+      { kind: 'line', line: lines[2] }
+    ]);
+  });
+
+  it('starts a new row for a statline after a typed line', () => {
+    const lines = [line('[HP=1/2]:', 'flush'), line('l'), line('[HP=1/2]:', 'flush')];
+    expect(foldStatlines(lines, isStatline).map((one) => one.kind)).toEqual(['fold', 'fold']);
   });
 
   it('keeps a blank line that is not inside a run', () => {

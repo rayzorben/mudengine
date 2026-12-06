@@ -1368,8 +1368,7 @@ phone:
   terminal:
     aria: What the server sent
     empty: Nothing has arrived yet.
-    statline: statline
-    statlines: 'statline ×{count}'
+    repeats: '×{count}'
   typing:
     recentAria: Sent lately
     keys: Show movement and attack keys

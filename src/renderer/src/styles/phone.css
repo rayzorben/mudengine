@@ -168,7 +168,7 @@
   border: 1px solid var(--game-line);
   font-family: var(--font-mono);
   font-size: 12.5px;
-  line-height: 1.45;
+  line-height: 1.25;
   overflow-wrap: anywhere;
 }
 
@@ -197,15 +197,15 @@
   font-weight: 700;
 }
 
-.phone-fold {
-  display: inline-block;
-  margin: 2px 0 4px;
-  padding: 0 8px;
-  border: 1px dashed var(--game-line);
+.phone-fold-count {
+  margin-left: 6px;
+  padding: 0 5px;
   border-radius: 6px;
+  background: color-mix(in srgb, var(--game-line) 60%, transparent);
   color: var(--game-faint);
   font-family: var(--font-sans);
-  font-size: 10.5px;
+  font-size: 10px;
+  vertical-align: 1px;
 }
 
 /* ------------------------------------------------------------------- watch */

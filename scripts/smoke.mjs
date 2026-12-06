@@ -1089,6 +1089,14 @@ async function gone(selector) {
   );
 }
 
+/** Presses the Jump to latest under `scope` and waits for `until` (the button itself) to go. */
+async function jumpToLatest(scope, until = `${scope} .jump-latest`) {
+  await evaluate(
+    `(document.querySelector(${JSON.stringify(`${scope} .jump-latest`)})?.click(), true)`
+  );
+  return gone(until);
+}
+
 /**
  * A real wheel over the middle of `selector`, `times` notches of `deltaY`.
  *
@@ -1821,6 +1829,10 @@ await cdp('Input.dispatchKeyEvent', {
 });
 await gone('.palette');
 
+// The shown character's console layer, and its live console under the copy of the backscroll.
+const SHOWN_LAYER = '.terminal-layer[data-shown="true"]';
+const SHOWN_CELL = `${SHOWN_LAYER} > .terminal-cell`;
+
 // ------------------------------------------------------------ assert: search
 
 await evaluate(
@@ -1873,6 +1885,9 @@ check(
   'focus returns to the terminal when search closes',
   await focusPath()
 );
+// Find opened the copy of the backscroll, which holds still over the live
+// console once the bar is gone; back to the live one, as a reader does.
+await jumpToLatest(`${SHOWN_LAYER} > .read-back`, `${SHOWN_LAYER} > .read-back[data-shown="true"]`);
 
 // ------------------------------------------------------- assert: parsing/HUD
 
@@ -2126,7 +2141,7 @@ check(chars > 100, 'decoded server output reached the renderer', `${chars} chars
 // the renderer rather than merely being parsed in the main process.
 const grid = status.match(/(\d+)×(\d+)/);
 // The shown character's live console: the status rail's grid is that one's.
-const SHOWN_SCREEN = `document.querySelector('.terminal-layer[data-shown="true"] > .terminal-cell .xterm-screen')`;
+const SHOWN_SCREEN = `document.querySelector('${SHOWN_CELL} .xterm-screen')`;
 const screen = await evaluate(`
   (() => {
     const r = ${SHOWN_SCREEN}.getBoundingClientRect();
@@ -2510,20 +2525,30 @@ check(
  * a gear that opens the setting behind it (todo 119). On Enter Realm is drawn
  * only on the Global page, so the press also proves the screen moves on to
  * the page that holds it when the character's draws none.
+ *
+ * The notice is written before the opening's 200-odd filler lines, and a
+ * decoration exists in the DOM only while its row is on screen, so once the
+ * filler is painted the gear is gone with its row. Looked for before then, it
+ * passed; after, it failed (measured 2026-12-05: the notice on buffer line
+ * 11, the viewport from line 219). The check wheels the console up to it,
+ * as a player would.
  */
-await shown('.terminal-decision[data-decision="enter-realm-batch"]');
+const ENTRY_GEAR = `${SHOWN_CELL} .terminal-decision[data-decision="enter-realm-batch"]`;
+// The opening painted to its bank row, the last but one, so the filler is above the notice.
+await shown(`${SHOWN_CELL} .terminal-mark[data-mark="bank"]`);
+await waitFor(async () => {
+  if (await evaluate(`!!document.querySelector('${ENTRY_GEAR}')`)) return true;
+  await wheelAt(`${SHOWN_CELL} .xterm-screen`, -120);
+  return false;
+}, 150);
 check(
-  await evaluate(
-    `!!document.querySelector('.terminal-decision[data-decision="enter-realm-batch"]')`
-  ),
+  await evaluate(`!!document.querySelector('${ENTRY_GEAR}')`),
   "the realm-entry probe's echo carries a gear",
   await evaluate(
     `JSON.stringify([...document.querySelectorAll('.terminal-decision')].map((g) => g.dataset.decision))`
   )
 );
-await evaluate(
-  `document.querySelector('.terminal-decision[data-decision="enter-realm-batch"]')?.click()`
-);
+await evaluate(`document.querySelector('${ENTRY_GEAR}')?.click()`);
 await waitFor(async () =>
   evaluate(
     `!!document.querySelector('.settings-form [data-setting="automation.onEnterRealm"][data-search="hit"]')`
@@ -2551,6 +2576,8 @@ await evaluate(
   `document.querySelector('.settings button[aria-label=${JSON.stringify(copy('settings.dialog.closeAria'))}]')?.click()`
 );
 check(await gone('.settings'), 'and it closes');
+// Back to the newest line, where the bank's row below is looked for.
+await jumpToLatest(SHOWN_CELL);
 
 /*
  * A room's glyph and buttons after the line is on screen (todo 143). Both are

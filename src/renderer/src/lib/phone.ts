@@ -7,6 +7,7 @@
 import type { BlockType } from '@shared/blocks';
 import type { Vitals } from '@shared/character';
 import { parseRemoteReply, sheetFields } from '@shared/remotes';
+import type { LineTerminator } from '@shared/types';
 import { t } from './i18n';
 
 /** A small touch screen. A desktop window dragged narrow is not one, so a pointer is part of the question. */
@@ -88,26 +89,43 @@ export function activityOf(facts: {
   return 'idle';
 }
 
-/** A line, or a run of status lines folded into one mark with how many it holds. */
-export type FoldedLine<T> = { kind: 'line'; line: T } | { kind: 'fold'; first: T; count: number };
+/**
+ * A line, or a run of status lines folded into one row: the last of them, how
+ * many there were, and the line written after it on the same row, if any.
+ */
+export type FoldedLine<T> =
+  { kind: 'line'; line: T } | { kind: 'fold'; first: T; last: T; count: number; after: T | null };
 
 /**
- * The lines with each run of status lines folded. A status line after every
- * command wraps to two rows on a phone and buried what happened (Ray's
- * screenshot, 2026-12-05); the vitals above say what it said. Blank lines
- * inside a run go into it.
+ * The lines with each run of status lines folded into one row showing the last
+ * of them. The server repaints the prompt in place on every tick, so a run is
+ * one row in the game too (Ray's screenshots, 2026-12-05).
+ *
+ * A prompt left waiting is framed by the idle flush, and what follows it (the
+ * echo of a typed command) is written on the same row, as in the game. The
+ * repaint marker alone (`ESC[79D ESC[K`, plain empty) erases the row
+ * it is on, so it is dropped; blank lines inside a run go into it.
  */
-export function foldStatlines<T extends { plain: string }>(
+export function foldStatlines<T extends { plain: string; terminator: LineTerminator }>(
   lines: readonly T[],
   isStatline: (plain: string) => boolean
 ): FoldedLine<T>[] {
   const out: FoldedLine<T>[] = [];
+  let waiting = false;
   for (const line of lines) {
     const last = out[out.length - 1];
+    const blank = line.plain.trim() === '';
+    const continues = waiting;
+    waiting = false;
     if (isStatline(line.plain)) {
-      if (last?.kind === 'fold') out[out.length - 1] = { ...last, count: last.count + 1 };
-      else out.push({ kind: 'fold', first: line, count: 1 });
-    } else if (last?.kind === 'fold' && line.plain.trim() === '') continue;
+      if (last?.kind === 'fold' && last.after === null)
+        out[out.length - 1] = { ...last, last: line, count: last.count + 1 };
+      else out.push({ kind: 'fold', first: line, last: line, count: 1, after: null });
+      waiting = line.terminator === 'flush';
+    } else if (blank && line.terminator === 'repaint') continue;
+    else if (last?.kind === 'fold' && continues && !blank)
+      out[out.length - 1] = { ...last, after: line };
+    else if (last?.kind === 'fold' && last.after === null && blank) continue;
     else out.push({ kind: 'line', line });
   }
   return out;

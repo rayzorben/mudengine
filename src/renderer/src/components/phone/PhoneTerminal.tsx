@@ -1,6 +1,6 @@
 /**
  * Watch's terminal face: the framed lines the server sent, in the colours it
- * chose, read only, with each run of status lines folded to one quiet mark.
+ * chose, read only, with each run of status lines folded to the last of them.
  *
  * The real console stays mounted under the shell at its own width, which a
  * phone cannot give 80 columns; this reads the same stream (`view.lines`, the
@@ -12,7 +12,7 @@ import { memo, useLayoutEffect, useMemo, useRef } from 'react';
 import { STATLINE_TEMPLATE, statlineMatcher } from '@shared/statline';
 import type { StreamLine } from '@shared/types';
 import { t } from '../../lib/i18n';
-import { foldStatlines, runsOf } from '../../lib/phone';
+import { foldStatlines, runsOf, type Run } from '../../lib/phone';
 
 /** The status line the client sets on every character (`SET_STATLINE`). */
 const STATLINE = statlineMatcher(STATLINE_TEMPLATE);
@@ -26,21 +26,38 @@ function isStatline(plain: string): boolean {
 /** Within this many pixels of the end counts as being at it. */
 const AT_END = 24;
 
+function Runs({ runs }: { runs: readonly Run[] }) {
+  return runs.map((run, index) => (
+    <span data-bold={run.bold ? 'true' : undefined} data-tone={run.tone ?? undefined} key={index}>
+      {run.text}
+    </span>
+  ));
+}
+
 const Line = memo(function Line({ text }: { text: string }) {
   const runs = useMemo(() => runsOf(text), [text]);
+  return <p>{runs.length === 0 ? ' ' : <Runs runs={runs} />}</p>;
+});
+
+/** A run of status lines as the last of them, the line written after it, and how many it stands for. */
+const Fold = memo(function Fold({
+  statline,
+  after,
+  count
+}: {
+  statline: string;
+  after: string | null;
+  count: number;
+}) {
+  const prompt = useMemo(() => runsOf(statline), [statline]);
+  const typed = useMemo(() => (after === null ? [] : runsOf(after)), [after]);
   return (
-    <p>
-      {runs.length === 0
-        ? ' '
-        : runs.map((run, index) => (
-            <span
-              data-bold={run.bold ? 'true' : undefined}
-              data-tone={run.tone ?? undefined}
-              key={index}
-            >
-              {run.text}
-            </span>
-          ))}
+    <p className="phone-fold">
+      <Runs runs={prompt} />
+      <Runs runs={typed} />
+      {count > 1 && (
+        <span className="phone-fold-count">{t('phone.terminal.repeats', { count })}</span>
+      )}
     </p>
   );
 });
@@ -71,11 +88,12 @@ function PhoneTerminal({ lines }: { lines: readonly StreamLine[] }) {
           one.kind === 'line' ? (
             <Line key={one.line.seq} text={one.line.text} />
           ) : (
-            <p className="phone-fold" key={one.first.seq}>
-              {one.count === 1
-                ? t('phone.terminal.statline')
-                : t('phone.terminal.statlines', { count: one.count })}
-            </p>
+            <Fold
+              after={one.after?.text ?? null}
+              count={one.count}
+              key={one.first.seq}
+              statline={one.last.text}
+            />
           )
         )
       )}
