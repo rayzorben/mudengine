@@ -21,7 +21,6 @@ import AfkFieldset from './AfkFieldset';
 import PvpFieldset from './PvpFieldset';
 import PotionList, { WardRules } from './PotionList';
 import LoginStepRows from './LoginStepRows';
-import MegamudPick from './MegamudPick';
 import LoginSwitchFields from './LoginSwitchFields';
 import { CheckField, NumberField, SelectField, TextField } from './FormField';
 import CarrySections from './CarrySections';
@@ -72,7 +71,6 @@ import {
   drainValuesOf,
   HEAL_KEYS,
   healValuesOf,
-  megamudPatch,
   walksAnotherWorld,
   type CharacterFields,
   type CharacterSection
@@ -233,13 +231,7 @@ export default function CharacterForm({
       <LaidSettings laid={sheet.laid} />
       {shows('profile') && (
         <SettingsSection {...sectionOf('profile')}>
-          {/* Start from a character that already works, or from MegaMUD's file for it. */}
-          {creating && (
-            <MegamudPick
-              onPick={(megamud) => patch(megamudPatch(form, megamud))}
-              picked={form.megamud}
-            />
-          )}
+          {/* Start from a character that already works. */}
           {copy !== null && (
             <SelectField
               hint={t('settings.profile.copyFromHint')}

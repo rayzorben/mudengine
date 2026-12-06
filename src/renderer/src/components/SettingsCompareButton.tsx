@@ -1,12 +1,10 @@
 import { useState } from 'react';
 
-import Icon from './Icon';
+import CompareFace, { type CompareFaceProps } from './CompareFace';
 import SettingsCompareDialog, {
   type CompareWords,
   type SettingsCompareDialogProps
 } from './SettingsCompareDialog';
-
-import { keepFocus } from '../lib/focus';
 
 /** What a press found to compare: the dialog's offer and words, and how the kept ones are written. */
 export interface Compared {
@@ -17,8 +15,7 @@ export interface Compared {
 }
 
 export interface SettingsCompareButtonProps {
-  /** Which button this is, as the page and its checks address it. */
-  name: 'recommended' | 'megamud';
+  name: CompareFaceProps['name'];
   label: string;
   /** What to show; null when there is nothing to open, such as a dismissed file picker. */
   ask(): Promise<Compared | null>;
@@ -65,16 +62,7 @@ export default function SettingsCompareButton({
       onPointerDown={keepOffTheHandle}
     >
       {compared === null && error !== null && <span className="hint">{error}</span>}
-      <button
-        className="settings-compare"
-        data-compare={name}
-        onClick={open}
-        onMouseDown={keepFocus}
-        type="button"
-      >
-        <Icon name="columns" />
-        {label}
-      </button>
+      <CompareFace label={label} name={name} onClick={open} />
       {compared !== null && (
         <SettingsCompareDialog
           error={error}

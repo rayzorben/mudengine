@@ -11885,6 +11885,27 @@ const agree = (rows, pick) => Math.max(...rows.map(pick)) - Math.min(...rows.map
   check(await pickNew(), 'a new character to copy into');
   await blankForm();
   {
+    // Import From MegaMUD is in the footer with the other imports (the user,
+    // 2026-12-06), outlined as the heading's is, and no longer heads the form.
+    const megamud = await evaluate(`(() => {
+      const button = document.querySelector('.settings-foot .settings-compare[data-compare="megamud"]');
+      if (!button) return null;
+      return {
+        text: button.innerText.trim(),
+        outlined: getComputedStyle(button).borderTopWidth !== '0px',
+        inForm: document.querySelectorAll('.settings-form [data-field="megamud"]').length
+      };
+    })()`);
+    check(
+      megamud !== null &&
+        copyWhole('megamud.import').test(megamud.text) &&
+        megamud.outlined &&
+        megamud.inForm === 0,
+      'a new character’s footer has Import From MegaMUD, outlined, and the form has none',
+      JSON.stringify(megamud)
+    );
+  }
+  {
     const sources = await dropdown.listed(COPY_PICKER);
     const source = (sources ?? []).find((row) => /smoke character/i.test(row.label));
     const copied =

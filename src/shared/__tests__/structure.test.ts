@@ -192,7 +192,7 @@ const CEILINGS: Readonly<Record<string, number>> = {
   // Lowered by Equipment Sets drawn by one component on both pages (ui_cleanup 11),
   // and Your Alerts (ui_cleanup 13).
   // Lowered by the Attack Spells and Items That Bless fieldsets, drawn by their shared components (ui_cleanup 14).
-  'src/renderer/src/components/CharacterForm.tsx': 989
+  'src/renderer/src/components/CharacterForm.tsx': 981
 };
 
 /**

@@ -14,7 +14,7 @@ import GlobalSettings from './GlobalSettings';
 import SettingsPaths, { type SettingsFolders } from './SettingsPaths';
 
 import { keepFocus } from '../lib/focus';
-import { adoptMegamud } from '../lib/megamud';
+import { adoptMegamud, megamudChoice } from '../lib/megamud';
 import { t } from '../lib/i18n';
 import {
   begin,
@@ -467,6 +467,7 @@ export default function SettingsScreen({
    * what anybody meant.
    */
   const editingCharacter = selected !== null && selected !== NEW_CHARACTER;
+  const creating = selected === NEW_CHARACTER;
   const characterSave = useAutoSave<CharacterFields>({
     value: form,
     identity: selected,
@@ -1068,9 +1069,7 @@ export default function SettingsScreen({
                     <EditorActions
                       of="character"
                       confirming={confirming === selected}
-                      create={
-                        selected === NEW_CHARACTER ? t('settings.actions.createCharacter') : null
-                      }
+                      create={creating ? t('settings.actions.createCharacter') : null}
                       onAsk={isShared(selected) ? undefined : () => setConfirming(selected)}
                       onKeep={() => setConfirming(null)}
                       onRemove={() => void remove()}
@@ -1083,7 +1082,7 @@ export default function SettingsScreen({
                       ? { from: copyFrom, choices: characters, onChoose: copyCharacter }
                       : null
                   }
-                  creating={selected === NEW_CHARACTER}
+                  creating={creating}
                   figures={figures}
                   firstFieldRef={firstFieldRef}
                   form={form}
@@ -1158,6 +1157,7 @@ export default function SettingsScreen({
           {problem === null && saved !== null && <span className="settings-saved">{saved}</span>}
           <SettingsPaths
             character={editingCharacter ? selected : null}
+            megamud={creating && form ? megamudChoice(form, patch) : null}
             onImported={(id) => refresh().then(() => choose(id))}
             report={(failed, done) => {
               setProblem(failed);

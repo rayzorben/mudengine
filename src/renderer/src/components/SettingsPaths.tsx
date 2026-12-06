@@ -1,7 +1,8 @@
 /**
  * The settings footer's file buttons, the ones the page shown has a use for:
  * open the options file, the characters or the realms folder, and on the
- * Characters page export or import a character (todo 000).
+ * Characters page export or import a character (todo 000), with Import From
+ * MegaMUD beside them while a new character is on the page.
  *
  * Export asks first whether the account password goes in the file, because
  * the file is made to be carried to another computer. What the file holds is
@@ -9,8 +10,11 @@
  */
 import { useState } from 'react';
 
+import MegamudPick from './MegamudPick';
+
 import { keepFocus } from '../lib/focus';
 import { t } from '../lib/i18n';
+import type { MegamudChoice } from '../lib/megamud';
 import { errorMessage } from '@shared/values';
 
 /** The folders and the file the footer opens, each in the file manager. */
@@ -30,6 +34,8 @@ export interface SettingsPathsProps {
   page: FooterPage;
   /** The character open in the form, or null when none is. */
   character: string | null;
+  /** The new character's MegaMUD file, or null when the page is not a new character. */
+  megamud: MegamudChoice | null;
   folders: SettingsFolders;
   /** One line in the footer: a refusal, or what was done. */
   report(problem: string | null, saved: string | null): void;
@@ -43,6 +49,7 @@ export interface SettingsPathsProps {
 export default function SettingsPaths({
   page,
   character,
+  megamud,
   folders,
   report,
   onImported
@@ -171,6 +178,7 @@ export default function SettingsPaths({
           >
             {t('settings.transfer.import')}
           </button>
+          {megamud !== null && <MegamudPick {...megamud} busy={busy} report={report} run={run} />}
         </>
       )}
       {optionsFile}

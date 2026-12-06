@@ -1,65 +1,72 @@
-import { useState } from 'react';
-
-import FormField from './FormField';
+import CompareFace from './CompareFace';
 
 import { keepFocus } from '../lib/focus';
 import { t } from '../lib/i18n';
-import type { MegamudSource } from '../lib/characterForm';
+import type { MegamudChoice } from '../lib/megamud';
 import { baseName } from '@shared/files';
 
-export interface MegamudPickProps {
-  picked: MegamudSource | null;
-  onPick(picked: MegamudSource | null): void;
+export interface MegamudPickProps extends MegamudChoice {
+  /** Another footer action is under way. */
+  busy: boolean;
+  /** Runs the footer's work, reporting what it throws on the footer's line. */
+  run(work: () => Promise<void>): void;
+  /** One line in the footer: a refusal, or what was done. */
+  report(problem: string | null, saved: string | null): void;
 }
 
 /**
- * From MegaMUD on a new character: a MegaMUD character file whose settings
- * are written into the character when it is created (`shared/megamudIni.ts`).
- * Read once here, to refuse a file that is not one and to offer the name
- * MegaMUD last saw; the write reads it again.
+ * Import From MegaMUD in the settings footer while a new character is on the
+ * page (the user, 2026-12-06): a MegaMUD character file whose settings are
+ * written into the character when it is created (`shared/megamudIni.ts`).
+ * Drawn as the settings heading's Import From MegaMUD is for a character
+ * that exists. Read once here, to refuse a file that is not one and to offer
+ * the name MegaMUD last saw; the write reads it again.
  */
-export default function MegamudPick({ picked, onPick }: MegamudPickProps): React.JSX.Element {
-  const [error, setError] = useState<string | null>(null);
-
-  const choose = (): void => {
-    setError(null);
-    const api = window.mudengine;
-    void (async () => {
+export default function MegamudPick({
+  picked,
+  onPick,
+  busy,
+  run,
+  report
+}: MegamudPickProps): React.JSX.Element {
+  const choose = (): void =>
+    run(async () => {
+      const api = window.mudengine;
       const file = await api.chooseMegamudFile();
       if (file === null) return;
       const offer = await api.megamudSettings(null, file);
-      if (!offer.ok) return setError(offer.error);
+      if (!offer.ok) return report(offer.error, null);
       onPick({ file, name: offer.name });
-    })().catch((reason: unknown) => setError(String(reason)));
-  };
+      // Nothing is written yet, which the heading's button of the same name does at once.
+      report(null, t('settings.profile.megamudChosen', { file: baseName(file) }));
+    });
 
   return (
-    <FormField
-      hint={t('settings.profile.megamudHint')}
-      label={t('settings.profile.megamudLabel')}
-      name="megamud"
-      wide
-    >
-      {({ describedBy }) => (
-        <div className="settings-file">
-          <output aria-describedby={describedBy}>
-            {error ?? (picked === null ? t('settings.profile.megamudNone') : baseName(picked.file))}
+    <>
+      {picked !== null && (
+        <>
+          <output className="hint" data-megamud="file">
+            {baseName(picked.file)}
           </output>
-          <button className="quiet" onClick={choose} onMouseDown={keepFocus} type="button">
-            {t('settings.profile.megamudChoose')}
+          <button
+            className="quiet"
+            data-megamud="clear"
+            disabled={busy}
+            onClick={() => onPick(null)}
+            onMouseDown={keepFocus}
+            type="button"
+          >
+            {t('settings.profile.megamudClear')}
           </button>
-          {picked !== null && (
-            <button
-              className="quiet"
-              onClick={() => onPick(null)}
-              onMouseDown={keepFocus}
-              type="button"
-            >
-              {t('settings.profile.megamudClear')}
-            </button>
-          )}
-        </div>
+        </>
       )}
-    </FormField>
+      <CompareFace
+        disabled={busy}
+        label={t('megamud.import')}
+        name="megamud"
+        onClick={choose}
+        title={t('settings.profile.megamudHint')}
+      />
+    </>
   );
 }

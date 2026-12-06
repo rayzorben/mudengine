@@ -1498,7 +1498,8 @@ button.quest-banner-dismiss {
  * and a bare glyph; this one is outlined in the accent with an icon, so it
  * reads as the one action in the row. Its slot adds no box of its own: the
  * button and the dialog it opens are the heading's children as far as layout
- * goes.
+ * goes. A new character's Import From MegaMUD is drawn the same in the footer
+ * (the user, 2026-12-06).
  */
 .settings-compare-slot {
   display: contents;

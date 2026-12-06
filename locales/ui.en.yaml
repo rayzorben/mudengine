@@ -6954,12 +6954,10 @@ settings:
       changes.
     copyFromLabel: Copy From
     copyFromNone: Nothing (start empty)
-    megamudChoose: Choose .ini
+    megamudChosen: '{file} is chosen. Its settings are written in when the character is created.'
     megamudClear: Clear
     megamudHint: The character's MegaMUD file, Chars/<name>.ini. Its health, combat, spell, party
       and movement settings are written in when the character is created.
-    megamudLabel: From MegaMUD
-    megamudNone: No file chosen
     encodingHint: CP437 unless you know the realm has changed. Its banners use block characters that
       are not valid UTF-8.
     encodingLabel: Encoding
