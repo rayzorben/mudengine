@@ -1281,11 +1281,11 @@ export class CharacterTracker {
         return null;
 
       case 'login-welcome': {
-        // GreaterMUD's welcome names the server; kept only where the menu has
-        // not named the data, which is the more specific of the two.
+        // GreaterMUD's welcome names the server; a realm the menu already named is kept.
         const realm =
           s.realm === null && /greatermud/i.test(g['realm'] ?? '') ? 'greatermud' : s.realm;
-        if (g['name']) return { ...s, name: g['name'], realm, phase: 'authenticating' };
+        // `Welcome back, soul!` names the BBS account; the character's name comes from `st`.
+        if (g['name']) return { ...s, realm, phase: 'authenticating' };
         return realm === s.realm ? null : { ...s, realm };
       }
 

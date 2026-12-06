@@ -536,7 +536,8 @@ describe('which way out', () => {
     await manager.connect({ host: '127.0.0.1', port, encoding: 'cp437' });
     const socket = await client();
     const seen = wire(socket);
-    socket.write('Welcome back, Soul!\r\n');
+    socket.write('[HP=100]:\r\nName: Soul    Lives/CP: 3/12\r\n[HP=100]:\r\n');
+    await until(() => manager!.character.name !== null);
     socket.write('Health: 100/100 [100%]\r\n');
     socket.write('Location:            1,3\r\nRat Lair\r\nObvious exits: south\r\n');
     await until(() => manager!.character.room.number === 3);

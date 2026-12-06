@@ -385,7 +385,7 @@ export function statSheet(
   g: Groups,
   record: Pick<BelongingsSink, 'rememberName'>
 ): CharacterState {
-  // Kept as the sheet printed it: the welcome line may have named the login handle instead.
+  // The sheet is the one place the realm names the character; the welcome line names the account.
   if (g['first']) record.rememberName(g['first']);
   const level = figure(g['level']) ?? s.progress.level;
   const exp = figure(g['exp']) ?? s.progress.exp;

@@ -197,8 +197,11 @@ describe('session phase', () => {
     expect(tracker.current.phase).toBe('in-game');
   });
 
-  it('picks the character name out of the welcome line', () => {
-    expect(play(['Welcome back, soul!']).current.name).toBe('soul');
+  // Cretin's welcome is `Welcome back, soul!`: the BBS account, never the character.
+  it('takes no character name from the welcome line', () => {
+    const tracker = play(['Welcome back, soul!']);
+    expect(tracker.current.phase).toBe('authenticating');
+    expect(tracker.current.name).toBeNull();
   });
 });
 
@@ -1252,9 +1255,9 @@ describe('the last room outlives the socket', () => {
       rememberName: (name) => kept.push(name)
     });
     tracker.reset();
-    // The welcome line names the login handle on Paradigm, and sets the name without a sheet.
+    // The welcome line names the login handle on Paradigm, so it names nobody.
     feed(['Welcome back, soul!']);
-    expect(tracker.current.name).toBe('soul');
+    expect(tracker.current.name).toBeNull();
     expect(kept).toEqual([]);
     feed([
       '[HP=56/MA=12]: ',
@@ -1265,8 +1268,9 @@ describe('the last room outlives the socket', () => {
       '[HP=56/MA=12]: '
     ]);
     expect(kept).toEqual(['Rayzor']);
-    // A welcome line after the sheet sets the name again and keeps nothing.
+    // A welcome line after the sheet leaves the name and keeps nothing.
     feed(['Welcome back, soul!']);
+    expect(tracker.current.name).toBe('Rayzor');
     expect(kept).toEqual(['Rayzor']);
   });
 
@@ -9862,7 +9866,8 @@ describe('the duration spells confirmed on this character', () => {
    */
   it('does not establish a buff from a moves-to-cast announcement', () => {
     const tracker = play([
-      'Welcome back, Vaelor!',
+      '[HP=34]:',
+      'Name: Vaelor    Lives/CP: 3/12',
       '[HP=34]:',
       'Naji moves to cast bless upon Vaelor.'
     ]);

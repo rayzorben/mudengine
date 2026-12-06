@@ -134,10 +134,8 @@ function PartyCard({
    * else keeps the order the server chose, and the copy keeps the state's own
    * array untouched.
    *
-   * Compared case-insensitively, because the two sources spell a name
-   * differently: the roster formats a column and the login echoes what the
-   * player typed, so `Welcome back, soul!` leaves `character.name` lower case
-   * against the listing's `Soul`.
+   * Compared case-insensitively, as the rest of the client compares a
+   * player's name.
    */
   const head = (party.following ?? character.name)?.toLowerCase() ?? null;
   const isHead = (member: PartyMember): boolean => member.name.toLowerCase() === head;

@@ -751,10 +751,12 @@ describe('leaving the realm for the menu', () => {
     socket.on('data', (chunk) => chunks.push(chunk));
     const wire = (): string => Buffer.concat(chunks).toString('latin1');
 
-    socket.write('Welcome back, Claude!\r\n');
     socket.write('[HP=34]:' + PROMPT_REPAINT);
     await until(() => manager!.character.phase === 'in-game');
     await until(() => wire().includes('st\r\n'));
+    socket.write('Name: Claude    Lives/CP: 3/12\r\n');
+    socket.write('[HP=34]:' + PROMPT_REPAINT);
+    await until(() => manager!.character.name !== null);
     expect(manager!.character.name).toBe('Claude');
     return { socket, wire };
   }
