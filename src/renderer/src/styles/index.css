@@ -14691,41 +14691,84 @@ button.gear-clear {
 }
 
 /*
- * One label column for the panel, across the two `<dl>`s in it.
- *
- * An `auto` track is sized per container, so the room's facts and the lair's
- * monsters would each measure their own and the two columns would not line up
- * — the rule a card keeps by having exactly one `.readout`. They cannot be one
- * `<dl>`: the lair's rows are `LairList`'s and are drawn identically on the
- * Room card's own face, where they are the whole readout. So the parent
- * declares the grid and both take `subgrid`, which is what the rule names as
- * the remedy for rows that cannot be siblings.
+ * The room's name and its chips, on a band tinted toward the accent: the name
+ * is what the panel is opened to read, so it is the largest text on it.
  */
-.room-peek .peek-facts {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr);
+.room-peek .peek-band {
+  background: linear-gradient(
+    135deg,
+    color-mix(in srgb, var(--accent) var(--tone), transparent),
+    transparent 70%
+  );
+  border-radius: var(--r-control);
+  flex: 0 0 auto;
+  margin: 0 0 4px;
+  padding: 8px 10px 4px;
 }
 
-.room-peek .peek-facts > .readout,
-.room-peek .peek-facts > .peek-heading,
-.room-peek .peek-facts > .chip-row,
-.room-peek .peek-facts > .aside,
-.room-peek .peek-facts > .peek-answers {
-  grid-column: 1 / -1;
+.room-peek .peek-name {
+  color: var(--text-hi);
+  font-size: var(--font-title);
+  font-weight: 650;
+  line-height: 1.15;
+  margin-bottom: 8px;
+  overflow-wrap: anywhere;
 }
 
-.room-peek .peek-facts > .readout {
-  display: grid;
-  grid-template-columns: subgrid;
+.room-peek .peek-glance .chip {
+  align-items: center;
+  display: inline-flex;
+  gap: 4px;
+}
+
+/* One kind of fact per section, a seam between each. */
+.room-peek .peek-section {
+  border-top: var(--rule) solid var(--ink-line);
+  padding: 8px 0;
+}
+
+.room-peek .peek-section:first-child {
+  border-top: 0;
 }
 
 .room-peek .peek-heading {
+  align-items: center;
   color: var(--text-lo);
+  display: flex;
   font-size: var(--font-micro);
   font-weight: 600;
+  gap: 6px;
   letter-spacing: 0.11em;
-  margin: 12px 0 6px;
+  margin: 0 0 6px;
   text-transform: uppercase;
+}
+
+/* A thing in the room by name, one bounded pill each. */
+.room-peek .peek-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.room-peek .peek-pill {
+  align-items: baseline;
+  background: var(--ink-raised);
+  border-radius: var(--r-chip);
+  display: inline-flex;
+  gap: 6px;
+  padding: 3px 8px;
+}
+
+.room-peek .peek-pill.quiet {
+  opacity: 0.7;
+}
+
+/* The spell the room casts is the one fact that acts on the reader, so it
+   sits on a tile of its own colour. */
+.room-peek .peek-spell {
+  background: color-mix(in srgb, var(--marker) var(--tone-weak), var(--ink-raised));
+  border-radius: var(--r-control);
+  padding: 6px 10px;
 }
 
 /*
@@ -14746,59 +14789,72 @@ button.gear-clear {
 }
 
 /*
- * The ways out, wrapping as a paragraph rather than stacking one per line: a
- * junction with four exits is four short facts and a column of them is a panel
- * twice as tall as the lair it is above.
+ * The ways out, two tiles a row: one per row made a junction's four exits a
+ * panel twice as tall as the lair below them. A way with something in it
+ * takes the whole row, so its chip has room beside the name.
  */
 .room-peek .peek-exits {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px;
+  display: grid;
+  gap: 6px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   list-style: none;
   margin: 0;
   padding: 0;
 }
 
-/*
- * **One way out is one bounded thing.** Two of one name -- `northeast Sandbar
- * northwest Sandbar` -- ran together, because the only thing between a
- * destination and the next direction was a slightly wider gap than the one
- * inside the pair. A seam of its own settles it at a glance, at no cost in
- * height; the arrow inside says which half is the way and which is where it
- * goes.
- */
 .room-peek .peek-exit {
-  align-items: baseline;
-  background: color-mix(in srgb, var(--text-lo) var(--tone-wash), transparent);
-  border: var(--rule) solid var(--ink-line);
+  align-items: center;
+  background: var(--ink-raised);
+  border-radius: var(--r-control);
+  display: flex;
+  gap: 8px;
+  min-width: 0;
+  padding: 5px 8px;
+}
+
+.room-peek .peek-exit.wide {
+  grid-column: 1 / -1;
+}
+
+.room-peek .peek-exit.wide > .chip {
+  margin-left: auto;
+}
+
+/* The direction as the world database writes it, a square badge per tile. */
+.room-peek .peek-exit-way {
+  background: color-mix(in srgb, var(--accent) var(--tone), transparent);
   border-radius: var(--r-chip);
-  display: inline-flex;
-  gap: 5px;
-  max-width: 100%;
-  padding: 1px 7px;
-}
-
-/* The way and the mark for it are one token and never break. */
-.room-peek .peek-exit > .step-command,
-.room-peek .peek-exit-arrow {
+  color: var(--accent);
+  display: grid;
   flex: 0 0 auto;
-  white-space: nowrap;
-}
-
-.room-peek .peek-exit-arrow {
-  color: var(--text-lo-quiet);
+  font-family: var(--font-mono);
+  font-size: var(--font-micro);
+  font-weight: 600;
+  height: 24px;
+  place-items: center;
+  width: 24px;
 }
 
 /*
- * The destination is the one part that may wrap, because **nothing is hidden**
- * and the panel's width comes from the room beside the anchor rather than from
- * the longest name in it: `Newhaven, Village Entrance` in a pill the panel is
- * narrower than was cut off mid-word at the edge. It takes a second line
- * inside its own seam instead.
+ * The destination may wrap, because **nothing is hidden** and the panel's
+ * width comes from the room beside the anchor rather than from the longest
+ * name in it.
  */
 .room-peek .peek-exit-to {
-  color: var(--text-hi);
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
   overflow-wrap: anywhere;
+  text-align: left;
+}
+
+.room-peek .peek-exit-street {
+  color: var(--text-hi);
+}
+
+.room-peek .peek-exit-part {
+  color: var(--text-lo);
+  font-size: var(--font-micro);
 }
 
 .room-peek .peek-answers {

@@ -100,8 +100,11 @@ export default function LairList({ lair, standing, inspect }: LairListProps) {
   const toughest = Math.max(1, ...lair.mobs.map(mostHealth));
   return (
     <>
+      {/* What a lair is (*what the realm says can spawn, not what is up now*)
+          is this row's tooltip: drawn under every lair, the sentence was the
+          longest thing on the face (user, 2026-12-06). */}
       {(lair.max !== null || lair.respawnSeconds !== null) && (
-        <div className="chip-row">
+        <div className="chip-row" title={t('cards.room.lair.aside')}>
           {lair.max !== null && (
             <span className="chip quiet">
               {lair.max === 1
@@ -182,11 +185,6 @@ export default function LairList({ lair, standing, inspect }: LairListProps) {
           );
         })}
       </dl>
-      {/* The sentence about what a lair is — *what the realm says can spawn,
-          not what is up now*. It belonged to the Room card's face and moved
-          here with the rows it qualifies, because a readout that lost its own
-          caveat in an extraction is exactly how a card comes to overclaim. */}
-      <div className="aside">{t('cards.room.lair.aside')}</div>
     </>
   );
 }

@@ -4837,7 +4837,7 @@ cards:
         since are not counted.
       tableCaption: What this shop stocks
     lair:
-      aside: What the world data says can spawn here. What is here now is in the room's line above.
+      aside: What the world data says can spawn here, not what is here now.
       unnamed: 'The world data marks this as a lair but names nothing that spawns here: monsters
         from outside the data this client was built from.'
       health: '{hp} hp'
@@ -4879,6 +4879,10 @@ cards:
     ariaLabel: What the world data says about {roomName}
     answersHeading: Answers to
     exitsLabel: Ways out
+    exitsCount:
+      one: 1 way out
+      many: '{count} ways out'
+    lairChip: '{count} can spawn'
     lightLabel: Light
     livesHereLabel: Lives here
     noExits: none recorded
@@ -4890,6 +4894,7 @@ cards:
       gone, unless the maximum number already exist.
     placedLabel: Placed here
     unknownRoom: This realm's world data has no room with that number.
+    where: Room {room}
     runHereButton: Run here
     runHereTooltip: Walk the planned route only as far as this room with auto-combat off, and
       turn it back on when you arrive

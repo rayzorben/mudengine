@@ -463,6 +463,8 @@
   --font-sans: var(--font-ui-family);
   --font-ui: var(--font-ui-base);
   --font-micro: calc(var(--font-ui-base) - 2px);
+  /* A name a panel is opened to read, such as the room quick view's room. */
+  --font-title: calc(var(--font-ui-base) + 7px);
 }
 
 :root[data-density='compact'],

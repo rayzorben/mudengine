@@ -24,10 +24,11 @@
  * map's bare click used to be.
  */
 import { createPortal } from 'react-dom';
-import { Fragment, useEffect, useState } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 
 import EntityName, { RoomName, type Inspect } from './EntityName';
 import EntityNumber from './EntityNumber';
+import Icon, { type IconName } from './Icon';
 import LairList from './LairList';
 import { shopKindLabel } from './ShopFace';
 import PopoverHead, { PopoverSizer } from './PopoverHead';
@@ -184,14 +185,20 @@ export default function RoomQuickView({
       {...frame.props}
     >
       <PopoverHead
-        badge={<span className="chip off">{asked.room}</span>}
         onClose={onDismiss}
         onGrab={frame.onGrab}
         onPin={frame.togglePin}
         pinned={frame.pinned}
       >
-        {room?.name ?? t('cards.roomPeek.pendingName')}
+        {t('cards.roomPeek.where', { room: asked.room })}
       </PopoverHead>
+
+      {/* The name is what the panel is opened to read, so it is the largest
+          thing on it and stays put while the facts below scroll. */}
+      <div className="peek-band">
+        <div className="peek-name">{room?.name ?? t('cards.roomPeek.pendingName')}</div>
+        {room !== null && <RoomGlance brief={room} />}
+      </div>
 
       <div className="popover-body">
         {brief === 'pending' ? (
@@ -238,12 +245,98 @@ export default function RoomQuickView({
 }
 
 /**
- * Everything the realm records about the room, in one `.readout`.
+ * The room's standing facts as chips under its name: the place it holds, how
+ * dark it is, whether it is a lair and how many ways lead out. Each is read
+ * in full in its own section below; this row says what there is to read.
+ */
+function RoomGlance({ brief }: { brief: RoomBrief }) {
+  /*
+   * The realm's own light level, said as the phrase the server would print,
+   * because −25 and −999 are both dark and only one of them is worth a torch.
+   */
+  const dark = brief.light === undefined ? null : lightPhrase(brief.light);
+  return (
+    <div className="chip-row peek-glance">
+      {brief.place !== undefined && (
+        <span className="chip info" title={t('cards.roomPeek.placeLabel')}>
+          <Icon name="flag" size={12} />
+          {brief.place.name} · {shopKindLabel(brief.place.kind)}
+        </span>
+      )}
+      {dark !== null && (
+        <span className="chip warn" title={t('cards.roomPeek.lightLabel')}>
+          <Icon name="moon" size={12} />
+          {dark}
+        </span>
+      )}
+      {brief.lair !== undefined && (
+        <span className="chip bad" title={t('cards.room.lair.aside')}>
+          <Icon name="sword" size={12} />
+          {t('cards.roomPeek.lairChip', { count: brief.lair.mobs.length })}
+        </span>
+      )}
+      {/* None is the realm recording none, which the section below says in
+          words; a chip reading 0 would sit above a room left by a phrase. */}
+      {brief.exits.length > 0 && (
+        <span className="chip">
+          <Icon name="door" size={12} />
+          {brief.exits.length === 1
+            ? t('cards.roomPeek.exitsCount.one')
+            : t('cards.roomPeek.exitsCount.many', { count: brief.exits.length })}
+        </span>
+      )}
+    </div>
+  );
+}
+
+/** One group of the panel under its heading, the icon saying which at a glance. */
+type PeekKind = 'npc' | 'placed' | 'exits' | 'lair' | 'answers';
+
+const PEEK_ICON: Record<PeekKind, IconName> = {
+  npc: 'user',
+  placed: 'bag',
+  exits: 'door',
+  lair: 'sword',
+  answers: 'broadcast'
+};
+
+function PeekSection({
+  kind,
+  heading,
+  title,
+  children
+}: {
+  kind: PeekKind;
+  heading: string;
+  title?: string;
+  children: ReactNode;
+}) {
+  return (
+    <section className="peek-section" data-peek={kind}>
+      <h3 className="peek-heading" title={title}>
+        <Icon name={PEEK_ICON[kind]} size={12} />
+        {heading}
+      </h3>
+      {children}
+    </section>
+  );
+}
+
+/**
+ * A destination's name as a street and the part of it, where the realm writes
+ * it that way (`Guild Street, Southern End`): the street is what a reader
+ * scans the tiles for. A name with no comma is all street.
+ */
+function streetAndPart(name: string): [string, string | null] {
+  const at = name.indexOf(', ');
+  return at < 0 ? [name, null] : [name.slice(0, at), name.slice(at + 2)];
+}
+
+/**
+ * Everything the realm records about the room, a section per kind of fact.
  *
- * One `<dl>` per panel and groups as fragments, per the rule that an `auto`
- * track is sized per container: the lair's own rows are `LairList`'s and sit
- * under their own heading, because *what spawns here* is a list of things and
- * the rest of this is one fact per line.
+ * The lair's rows are `LairList`'s, drawn identically on the Room card's own
+ * face, so the lair is a list under its own heading like the rest.
  */
 function RoomFacts({
   brief,
@@ -251,116 +344,91 @@ function RoomFacts({
   inspect,
   peek
 }: { brief: RoomBrief; standing: Standing } & Pick<RoomQuickViewProps, 'inspect' | 'peek'>) {
-  const dark = brief.light === undefined ? null : lightPhrase(brief.light);
-  /*
-   * **One label column for the panel, across two `<dl>`s.** An `auto` track is
-   * sized per container, so the room's facts and the lair's monsters would
-   * otherwise each measure their own and the two columns would not line up —
-   * the rule a card keeps by having exactly one `.readout`. These cannot be
-   * one `<dl>`: the lair's rows are `LairList`'s, drawn identically on the Room
-   * card's own face. So they get `grid-template-columns: subgrid` on a shared
-   * parent, which is the remedy the rule itself names.
-   */
   return (
     <div className="peek-facts">
-      <dl className="readout">
-        {brief.place !== undefined && (
-          <>
-            <dt>{t('cards.roomPeek.placeLabel')}</dt>
-            <dd>
-              {brief.place.name}
-              <span className="chip quiet">{shopKindLabel(brief.place.kind)}</span>
-            </dd>
-          </>
-        )}
-        {brief.npc !== undefined && (
-          <>
-            <dt>{t('cards.roomPeek.livesHereLabel')}</dt>
-            {/* With the realm's own row. `Rooms.NPC` *is* a row number, so
-                this is the one monster on the panel whose number is never in
-                question — the lair's are `LairList`'s. */}
-            <dd className="span">
+      {brief.npc !== undefined && (
+        <PeekSection heading={t('cards.roomPeek.livesHereLabel')} kind="npc">
+          {/* With the realm's own row. `Rooms.NPC` *is* a row number, so
+              this is the one monster on the panel whose number is never in
+              question — the lair's are `LairList`'s. */}
+          <div className="peek-pills">
+            <span className="peek-pill">
               <EntityName inspect={inspect} name={brief.npc.name} />
               <EntityNumber of={{ id: brief.npc.id }} />
-            </dd>
-          </>
-        )}
-        {/*
-         * The realm's own light level, which is a claim the client had and
-         * showed nowhere. Said as the phrase the server would print, because
-         * −25 and −999 are both dark and only one of them is worth a torch.
-         */}
-        {dark !== null && (
-          <>
-            <dt>{t('cards.roomPeek.lightLabel')}</dt>
-            <dd className="span">{dark}</dd>
-          </>
-        )}
-        {/*
-         * The spell the realm casts on whoever stands here. Written into the
-         * realm file since format 13 — 13,603 of Paradigm's rooms carry one,
-         * and a room that heals you and a room that drowns you are the same
-         * column. Drawn as the Room card draws it (`RoomSpellRows`).
-         */}
-        {(brief.spell !== undefined || brief.passage !== undefined) && (
-          <RoomSpellRows
-            hazard={brief.hazard}
-            passage={brief.passage}
-            spell={brief.spell ?? null}
-            stoppedBy={brief.stoppedBy}
-          />
-        )}
-        {/* What the realm furnishes it with and puts back every night,
-            format 42. The ones nobody can pick up are drawn quiet, since the
-            raft is the thing a reader came for and the sign beside it is
-            scenery. */}
-        {brief.placed !== undefined && (
-          <>
-            <dt title={t('cards.roomPeek.placedHint')}>{t('cards.roomPeek.placedLabel')}</dt>
-            <dd className="span">
-              {brief.placed.map((item, index) => (
-                <Fragment key={item.id}>
-                  {index > 0 && ', '}
-                  {item.fixed === true ? (
-                    <span className="quiet" title={t('cards.room.fixedTitle')}>
-                      <EntityName inspect={inspect} name={item.name} />
-                    </span>
-                  ) : (
-                    <EntityName inspect={inspect} name={item.name} />
-                  )}
-                  <EntityNumber of={{ id: item.id }} />
-                </Fragment>
-              ))}
-            </dd>
-          </>
-        )}
-        <dt>{t('cards.roomPeek.exitsLabel')}</dt>
-        <dd className="span">
-          {brief.exits.length === 0 ? (
-            <span className="quiet">{t('cards.roomPeek.noExits')}</span>
-          ) : (
-            /*
-             * **One way out is one bounded thing.** Two of one name —
-             * `northeast Sandbar northwest Sandbar` — ran together into a
-             * sentence, because the only thing between a destination and the
-             * next direction was a wider gap than the one inside the pair. So
-             * each takes a seam of its own, and the arrow inside says which
-             * half is the way and which is where it goes — the `→` the room's
-             * own answers already use below. Still wrapping rather than
-             * stacking: a column of four short facts is a panel twice as tall
-             * as the lair it is above.
-             */
-            <ul className="peek-exits">
-              {brief.exits.map((exit) => (
-                <li className="peek-exit" key={exit.direction}>
-                  <span className="step-command">
-                    {DIRECTION_NAME[exit.direction as Direction] ?? exit.direction}
-                  </span>
-                  <span aria-hidden="true" className="peek-exit-arrow">
-                    →
+            </span>
+          </div>
+        </PeekSection>
+      )}
+      {/*
+       * The spell the realm casts on whoever stands here. Written into the
+       * realm file since format 13 — 13,603 of Paradigm's rooms carry one,
+       * and a room that heals you and a room that drowns you are the same
+       * column. Drawn as the Room card draws it (`RoomSpellRows`).
+       */}
+      {(brief.spell !== undefined || brief.passage !== undefined) && (
+        <section className="peek-section">
+          <dl className="readout peek-spell">
+            <RoomSpellRows
+              hazard={brief.hazard}
+              passage={brief.passage}
+              spell={brief.spell ?? null}
+              stoppedBy={brief.stoppedBy}
+            />
+          </dl>
+        </section>
+      )}
+      {/* What the realm furnishes it with and puts back every night,
+          format 42. The ones nobody can pick up are drawn quiet, since the
+          raft is the thing a reader came for and the sign beside it is
+          scenery. */}
+      {brief.placed !== undefined && (
+        <PeekSection
+          heading={t('cards.roomPeek.placedLabel')}
+          kind="placed"
+          title={t('cards.roomPeek.placedHint')}
+        >
+          <div className="peek-pills">
+            {brief.placed.map((item) => (
+              <span
+                className={`peek-pill${item.fixed === true ? ' quiet' : ''}`}
+                key={item.id}
+                title={item.fixed === true ? t('cards.room.fixedTitle') : undefined}
+              >
+                <EntityName inspect={inspect} name={item.name} />
+                <EntityNumber of={{ id: item.id }} />
+              </span>
+            ))}
+          </div>
+        </PeekSection>
+      )}
+      <PeekSection heading={t('cards.roomPeek.exitsLabel')} kind="exits">
+        {brief.exits.length === 0 ? (
+          <span className="quiet">{t('cards.roomPeek.noExits')}</span>
+        ) : (
+          /*
+           * One way out is one tile. Two of one name, `northeast Sandbar
+           * northwest Sandbar`, ran together into a sentence when they were
+           * inline. Two tiles a row: one per row made a junction's four exits
+           * a panel twice as tall as the lair below them. A way with something
+           * in it takes the whole row, so its chip has room beside the name.
+           */
+          <ul className="peek-exits">
+            {brief.exits.map((exit) => {
+              const [street, part] = streetAndPart(exit.name ?? exit.to);
+              return (
+                <li
+                  className={`peek-exit${exit.obstacle === undefined ? '' : ' wide'}`}
+                  key={exit.direction}
+                >
+                  <span
+                    className="peek-exit-way"
+                    title={DIRECTION_NAME[exit.direction as Direction] ?? exit.direction}
+                  >
+                    {exit.direction}
                   </span>
                   <RoomName className="peek-exit-to" open={peek} room={exit.to} title={null}>
-                    {exit.name ?? exit.to}
+                    <span className="peek-exit-street">{street}</span>
+                    {part !== null && <span className="peek-exit-part">{part}</span>}
                   </RoomName>
                   {exit.obstacle !== undefined && (
                     <span className="chip warn" title={exit.obstacle.detail}>
@@ -368,21 +436,20 @@ function RoomFacts({
                     </span>
                   )}
                 </li>
-              ))}
-            </ul>
-          )}
-        </dd>
-      </dl>
+              );
+            })}
+          </ul>
+        )}
+      </PeekSection>
       {/*
        * What spawns here, in the words the Room card's own face uses, because
        * it is the same readout. A monster opens the realm's answer, which
        * replaces this panel (user, 2026-11-02): the room is one hover away.
        */}
       {brief.lair !== undefined && (
-        <>
-          <h3 className="peek-heading">{t('cards.room.tabs.lair')}</h3>
+        <PeekSection heading={t('cards.room.tabs.lair')} kind="lair">
           <LairList inspect={inspect} lair={brief.lair} standing={standing} />
-        </>
+        </PeekSection>
       )}
       {/*
        * The words the room answers to — a portal, a lever, a phrase that takes
@@ -390,8 +457,7 @@ function RoomFacts({
        * one wants is the Room card's own face, and this is a glance.
        */}
       {brief.commands !== undefined && (
-        <>
-          <h3 className="peek-heading">{t('cards.roomPeek.answersHeading')}</h3>
+        <PeekSection heading={t('cards.roomPeek.answersHeading')} kind="answers">
           <ul className="peek-answers">
             {brief.commands.map((answer, index) => (
               // The realm repeats a phrase across two commands in one room, so
@@ -402,7 +468,7 @@ function RoomFacts({
               </li>
             ))}
           </ul>
-        </>
+        </PeekSection>
       )}
     </div>
   );

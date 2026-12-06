@@ -1003,7 +1003,7 @@ const peekAnswered = () =>
   waitFor(
     async () =>
       await evaluate(`(() => {
-        const heading = document.querySelector('.room-peek .popover-head h2');
+        const heading = document.querySelector('.room-peek .peek-name');
         return heading !== null && !${copyWhole('cards.roomPeek.pendingName')}.test(heading.innerText.trim());
       })()`)
   );
@@ -3032,9 +3032,9 @@ const wheelOver = (fractionX, fractionY, deltaY) =>
       const map = document.querySelector('.map-card .map-view').getBoundingClientRect();
       const box = panel.getBoundingClientRect();
       return {
-        badge: panel.querySelector('.popover-head .chip')?.innerText ?? '',
-        heading: panel.querySelector('.popover-head h2')?.innerText ?? '',
-        exits: (panel.innerText.match(${copyRx('cards.roomPeek.exitsLabel')}) || []).length,
+        badge: panel.querySelector('.popover-head h2')?.innerText ?? '',
+        heading: panel.querySelector('.peek-name')?.innerText ?? '',
+        exits: panel.querySelectorAll('[data-peek="exits"]').length,
         walk: panel.querySelector('.peek-actions button.primary')?.innerText ?? '',
         // Beside the room rather than anywhere: it hangs off the room, and
         // placePopover is what decides which side. Checked as an overlap in
@@ -3053,7 +3053,7 @@ const wheelOver = (fractionX, fractionY, deltaY) =>
     })()
   `);
   check(
-    peek !== null && peek.badge === clicked,
+    peek !== null && copyWhole('cards.roomPeek.where', { room: clicked }).test(peek.badge.trim()),
     'a room on the map opens the realm’s answer about that room',
     JSON.stringify(peek)
   );
@@ -3631,7 +3631,7 @@ const wheelOver = (fractionX, fractionY, deltaY) =>
       if (panel === null) return null;
       const step = document.querySelector('.route-steps li.step button.step-name');
       return {
-        heading: panel.querySelector('.popover-head h2')?.innerText ?? '',
+        heading: panel.querySelector('.peek-name')?.innerText ?? '',
         step: step.innerText.trim(),
         walk: panel.querySelector('.peek-actions button.primary')?.innerText ?? ''
       };
@@ -3693,9 +3693,9 @@ const wheelOver = (fractionX, fractionY, deltaY) =>
         if (panel === null) return null;
         const steps = [...document.querySelectorAll('.route-steps li.step button.step-name')]
           .map((step) => step.innerText.trim().toLowerCase());
-        const heading = panel.querySelector('.popover-head h2')?.innerText ?? '';
+        const heading = panel.querySelector('.peek-name')?.innerText ?? '';
         return {
-          badge: panel.querySelector('.popover-head .chip')?.innerText ?? '',
+          badge: panel.querySelector('.popover-head h2')?.innerText ?? '',
           heading,
           onPlan: steps.includes(heading.trim().toLowerCase()),
           walk: panel.querySelector('.peek-actions button.primary')?.innerText ?? ''
@@ -3709,7 +3709,10 @@ const wheelOver = (fractionX, fractionY, deltaY) =>
   const planDestination = await peekOnPlan('destination');
   const planNeighbour = await peekOnPlan('neighbour');
   check(
-    planDestination !== null && planDestination.badge === planDestination.clicked,
+    planDestination !== null &&
+      copyWhole('cards.roomPeek.where', { room: planDestination.clicked }).test(
+        planDestination.badge.trim()
+      ),
     'a room on the plan’s own map opens the same panel the Map card opens',
     JSON.stringify(planDestination)
   );
@@ -15372,9 +15375,9 @@ const agree = (rows, pick) => Math.max(...rows.map(pick)) - Math.min(...rows.map
         const panel = document.querySelector('.room-peek');
         if (panel === null) return null;
         return {
-          badge: panel.querySelector('.popover-head .chip')?.innerText ?? '',
-          heading: panel.querySelector('.popover-head h2')?.innerText ?? '',
-          exits: (panel.innerText.match(${copyRx('cards.roomPeek.exitsLabel')}) || []).length,
+          badge: panel.querySelector('.popover-head h2')?.innerText ?? '',
+          heading: panel.querySelector('.peek-name')?.innerText ?? '',
+          exits: panel.querySelectorAll('[data-peek="exits"]').length,
           actions: panel.querySelectorAll('.peek-actions button').length,
           walk: panel.querySelector('.peek-actions button.primary')?.innerText ?? ''
         };
@@ -15382,7 +15385,8 @@ const agree = (rows, pick) => Math.max(...rows.map(pick)) - Math.min(...rows.map
     `)
   );
   check(
-    builderPeek !== null && builderPeek.badge === restOn.id,
+    builderPeek !== null &&
+      copyWhole('cards.roomPeek.where', { room: restOn.id }).test(builderPeek.badge.trim()),
     'a pointer resting on a room of the builder’s map opens the realm’s answer about it',
     JSON.stringify(builderPeek)
   );
