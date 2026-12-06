@@ -46,12 +46,12 @@ export class StatsBaseline implements CombatStatsBaseline {
   }
 
   /**
-   * The lap reaching its first stop, said with the stop: nothing on screen
-   * marks the moment otherwise, and a walk out through rooms of the same name
-   * reads like the loop itself (todo 20).
+   * The lap reaching the loop, said with the room: nothing on screen marks
+   * the moment otherwise, and a walk out through rooms of the same name reads
+   * like the loop itself (todo 20).
    */
-  lapBegun(stopName: string): void {
+  lapBegun(roomName: string): void {
     this.rebase();
-    this.notice(t('automation.loops.statsReset', { stopName }));
+    this.notice(t('automation.loops.statsReset', { roomName }));
   }
 }

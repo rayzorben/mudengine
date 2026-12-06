@@ -1415,7 +1415,7 @@ export class SessionManager {
           this.walkPush.settleSoon();
         },
         locate: () => this.placing.locate(),
-        lapBegun: (stopName) => this.statsBaseline.lapBegun(stopName),
+        lapBegun: (roomName) => this.statsBaseline.lapBegun(roomName),
         wantsCombat: () => this.travel.combatOnForLap(),
         willFight: () => this.combat.wouldFight,
         legRefused: (leg) => this.sink.legRefused?.(leg),

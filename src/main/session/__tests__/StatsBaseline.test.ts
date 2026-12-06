@@ -59,7 +59,7 @@ describe('the Combat Stats baseline', () => {
     kill();
     baseline.lapBegun('Stonework Tunnel');
     expect(published).toEqual([null, 3]);
-    expect(said).toEqual([t('automation.loops.statsReset', { stopName: 'Stonework Tunnel' })]);
+    expect(said).toEqual([t('automation.loops.statsReset', { roomName: 'Stonework Tunnel' })]);
   });
 
   it('holds a reset for the session when the record keeps nothing', () => {

@@ -44,7 +44,7 @@ function planner(over: Partial<LoopPlanner> = {}) {
     // without a realm behind it.
     roomOf: (stop) => (stop.name === 'Arena' ? '1/10' : stop.name === 'Road' ? '1/11' : null),
     hereNow: () => '1/1',
-    onLeg: () => true,
+    onLeg: () => false,
     onTheGround: () => false,
     ...over
   };
@@ -463,6 +463,56 @@ describe('when the lap actually begins', () => {
     runner.start(loop, state());
     // `advance`'s `here` branch steps past the stop under its feet and never
     // reaches `arrive`, the common case after walking out by hand.
+    expect(begun()).toBe(1);
+  });
+
+  /* The user, 2026-12-05: Cretin fought three Firepits monsters on the loop's legs before stop 1 reset the card. */
+  it('is the first room of a leg reached on the way out, fight and all', () => {
+    let here = '1/1';
+    const { runner, begun, at } = counted(
+      planner({
+        hereNow: () => here,
+        // The leg from Road (1/11) round to Arena (1/10) runs through 1/5.
+        onLeg: (from, to) => from === '1/11' && to === '1/10' && here === '1/5'
+      }).planner
+    );
+    runner.start(loop, state());
+    runner.onCharacter(state({ room: { ...state().room, name: 'Outer Road' } }));
+    expect(begun()).toBe(0);
+    here = '1/5';
+    runner.onCharacter(
+      state({ room: { ...state().room, name: 'Fork in the Road' }, inCombat: true })
+    );
+    expect(at).toEqual(['Fork in the Road']);
+    expect(runner.progress.reached).toBe(true);
+    // Arriving at the stop afterwards is the same lap.
+    runner.onCharacter(state());
+    runner.onWalkEnded(true, null, state());
+    expect(begun()).toBe(1);
+  });
+
+  it('asks about a room off the loop once, however many status lines arrive in it', () => {
+    let asked = 0;
+    const { runner, begun } = counted(
+      planner({
+        onLeg: () => {
+          asked += 1;
+          return false;
+        }
+      }).planner
+    );
+    runner.start(loop, state());
+    const once = asked;
+    expect(once).toBeGreaterThan(0);
+    runner.onCharacter(state());
+    runner.onCharacter(state());
+    expect(asked).toBe(once);
+    expect(begun()).toBe(0);
+  });
+
+  it('is at once when Start is pressed on a leg between two stops', () => {
+    const { runner, begun } = counted(planner({ onLeg: (from) => from === '1/10' }).planner);
+    runner.start(loop, state());
     expect(begun()).toBe(1);
   });
 

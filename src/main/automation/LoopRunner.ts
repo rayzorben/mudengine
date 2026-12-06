@@ -83,11 +83,11 @@ export interface LoopEvents {
   betterSpot?(): string | null;
   /**
    * The player started this lap and the character is now standing on it: the
-   * first stop reached after Start or play. Once per press, and not again for
-   * a carried lap that had already reached its first stop. See `beginLap`.
-   * `stopName` is the stop it is standing on.
+   * first room of the loop reached after Start or play, a stop or a room of a
+   * leg between two. Once per press, and not again for a carried lap that had
+   * already reached the loop. See `beginLap`. `roomName` is the room it is in.
    */
-  lapBegun?(stopName: string): void;
+  lapBegun?(roomName: string): void;
   /**
    * The lap fights, so auto-combat goes on: when the lap begins (`lapBegun`'s
    * moment) and at the first stop reached each time it comes round. Turned off on the
@@ -385,6 +385,8 @@ export class LoopRunner implements SessionModule {
    * or play, or null while it is still walking out to it. See `beginLap`.
    */
   private lapBegunAt: number | null = null;
+  /** The last room `beginIfOnLoop` found off this loop; forgotten with `stopRooms`. */
+  private offTheLoopIn: RoomId | null = null;
   /**
    * Where a loop holds still for health, and where it walks on again.
    *
@@ -519,6 +521,7 @@ export class LoopRunner implements SessionModule {
     this.run = run;
     this.loop = loop;
     this.stopRooms = this.roomsOf(loop);
+    this.offTheLoopIn = null;
     this.legs.reset();
     this.legs.seen(state.room.arrival);
     this.laps = 0;
@@ -566,6 +569,7 @@ export class LoopRunner implements SessionModule {
       t('automation.loops.started', { loopName: loop.name, stopCount: loop.stops.length }),
       'loop-advance'
     );
+    this.beginIfOnLoop(state);
     this.holdForVitals(state);
     this.publish();
     return this.advance(true);
@@ -667,9 +671,10 @@ export class LoopRunner implements SessionModule {
     this.escaped = false;
     // And outranks an errand: whoever owns it hears the walk superseded.
     this.errand = false;
-    // Play is a start for the Combat Stats card (todo 02): the first stop
-    // reached from here resets it, as it does after Start. See `ResumedBy`.
+    // Play is a start for the Combat Stats card (todo 02): the first room of
+    // the loop reached from here resets it, as it does after Start. See `ResumedBy`.
     if (by === 'player') this.lapBegunAt = null;
+    this.beginIfOnLoop(state);
     // A pause of any length is not a lap earning nothing.
     this.anchorRate(state);
     this.events.notice?.(t('automation.loops.resumed'));
@@ -749,6 +754,7 @@ export class LoopRunner implements SessionModule {
     this.clearTimer();
     this.loop = null;
     this.stopRooms = [];
+    this.offTheLoopIn = null;
     this.legs.reset();
     this.status = 'idle';
     this.reason = null;
@@ -922,6 +928,7 @@ export class LoopRunner implements SessionModule {
     if (this.status !== 'idle') return;
     this.loop = lap.loop;
     this.stopRooms = this.roomsOf(lap.loop);
+    this.offTheLoopIn = null;
     this.legs.reset();
     this.index = lap.index;
     this.forward = lap.forward;
@@ -1120,6 +1127,8 @@ export class LoopRunner implements SessionModule {
       return;
     }
     this.anchorPending(state);
+    // Before the fight hold: a monster met in the first room of the loop is the lap's.
+    if (this.beginIfOnLoop(state)) this.publish();
     /*
      * What the stop under the character's feet holds, for the clock it may
      * state (todo 15). **Only while dwelling**: during a leg the room is a
@@ -1480,27 +1489,58 @@ export class LoopRunner implements SessionModule {
 
   /**
    * This run has reached the loop. Once per press of Start or play, and not
-   * again for a lap `carry` brings back that had already reached its first
-   * stop: a relaunch is not the player starting it.
+   * again for a lap `carry` brings back that had already reached it: a
+   * relaunch is not the player starting it.
    *
-   * Two callers, because there are two ways to be standing on a stop and they
-   * are the same fact: the run walked to one (`arrive`), or the character was
-   * already on one when Start was pressed (`advance`'s `here` branch, which
-   * steps past it rather than dwelling on it). Deciding it in one of them only
-   * would be two halves of one gate — and the half that was missed is the
-   * common one for somebody who walks out by hand and then presses Start.
+   * Reached at the first room of the loop the character stands in, a leg's
+   * included (`beginIfOnLoop`, the user, 2026-12-05: Cretin fought three
+   * Firepits monsters on the loop's own legs before the first stop reset the
+   * card). `arrive` and `advance`'s `here` branch still begin it on a stop,
+   * which is the room `beginIfOnLoop` would find there anyway.
    *
-   * Progress is deliberately not published from here: both callers publish
-   * on their own next line, and a second push would be the same fact twice.
+   * Progress is deliberately not published from here: every caller publishes
+   * on its own next line, and a second push would be the same fact twice.
    * True when this call began the lap, which also asks for auto-combat
    * (`LoopEvents.wantsCombat`).
    */
-  private beginLap(): boolean {
+  private beginLap(roomName = this.stopName()): boolean {
     if (this.lapBegunAt !== null) return false;
     this.lapBegunAt = this.now();
-    this.events.lapBegun?.(this.stopName() ?? t('automation.loops.fallbackStop'));
+    this.events.lapBegun?.(roomName ?? t('automation.loops.fallbackStop'));
     this.events.wantsCombat?.();
     return true;
+  }
+
+  /** Begins the lap when the character stands in a room of the loop. True when it did. */
+  private beginIfOnLoop(state: CharacterState): boolean {
+    if (this.lapBegunAt !== null) return false;
+    const here = this.planner.hereNow();
+    // Asked on every status line of the walk out; a room already found off the loop is not asked again.
+    if (here === null || here === this.offTheLoopIn) return false;
+    if (!this.onTheLoop(here)) {
+      this.offTheLoopIn = here;
+      return false;
+    }
+    const stop = this.loop?.stops[this.stopRooms.indexOf(here)];
+    const name = state.room.name ?? (stop ? splitStop(stop).name : null);
+    return this.beginLap(name ?? t('automation.loops.fallbackRoom'));
+  }
+
+  /**
+   * Whether `here` is a stop of the lap or a room of a leg between two, each
+   * leg planned by distance as the lap walks it (`LoopPlanner.onLeg`): round
+   * the list, or both ways along a bounce loop.
+   */
+  private onTheLoop(here: RoomId): boolean {
+    const rooms = this.stopRooms;
+    if (rooms.includes(here)) return true;
+    const bounce = this.loop?.bounce === true;
+    return rooms.some((from, at) => {
+      const next = bounce ? at + 1 : (at + 1) % rooms.length;
+      const to = rooms[next] ?? null;
+      if (from === null || to === null || next === at) return false;
+      return this.planner.onLeg(from, to) || (bounce && this.planner.onLeg(to, from));
+    });
   }
 
   /** The name of the stop the lap is on, or null with no loop. */

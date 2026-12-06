@@ -8941,7 +8941,7 @@ automation:
     refusalNotInRealm: Not in the realm.
     skippingStop: 'Skipping {stopName}: {why}'
     started: 'Looping {loopName}: {stopCount} stops.'
-    statsReset: 'Reached {stopName}, the first stop of the loop; the combat statistics start again
+    statsReset: 'Reached {roomName}, the first room of the loop; the combat statistics start again
       from now.'
     stopped: 'Loop stopped: {reason}'
     tooHurt: Health below the loop threshold; resting to recover.
@@ -8961,6 +8961,7 @@ automation:
     walkingOnAfterReconnect: Back in the realm; the loop continues from here.
     walkingOutOfFight: Auto-combat will not fight this, so the loop walks on out of the room.
     fallbackStop: a stop
+    fallbackRoom: a room
     fallbackWhy: the walk failed
     resumed: Loop resumed from here.
     reversed: Loop reversed; takes effect at the next stop.
