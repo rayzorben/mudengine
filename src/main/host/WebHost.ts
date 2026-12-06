@@ -40,6 +40,7 @@ import type { Caller, ClientHooks, Handler, Host, Layout, Transport } from './Ho
 import { AccessTokens, resolveAccessPassword, type AccessPassword } from './web/access';
 import { createWebServer, type WebServer } from './web/server';
 import { claimFileIn } from './web/claim';
+import { DrawnPictures } from './web/pictures';
 import { Downloads } from './web/downloads';
 import { storeUpload } from './web/uploads';
 import { WebLog } from './web/log';
@@ -167,6 +168,10 @@ export function createWebHost(layout: Layout): Host {
   /** The home a tab picks from, known once the client opens. */
   let homeRoot: string | null = null;
   const downloads = new Downloads();
+  const drawn = new DrawnPictures(() => {
+    const { pictureLinkChars, picturesBytes } = tuning().web;
+    return { linkChars: pictureLinkChars, bytes: picturesBytes };
+  });
 
   const transport: Transport = {
     handle: (channel, handler) => handlers.set(channel, handler),
@@ -224,26 +229,30 @@ export function createWebHost(layout: Layout): Host {
       );
   };
 
-  const tabs = new TabSessions(WEB_RAIL + 1, {
-    opened: (tab) =>
-      windows?.add({
-        id: tab.id,
-        isDestroyed: () => !tabs.has(tab.id),
-        send: (channel, payload) => tabs.push(tab, { k: 'push', c: channel, p: payload })
-      }),
-    request: answer,
-    ended: (id) => {
-      downloads.dropTab(id);
-      windows?.remove(id);
+  const tabs = new TabSessions(
+    WEB_RAIL + 1,
+    {
+      opened: (tab) =>
+        windows?.add({
+          id: tab.id,
+          isDestroyed: () => !tabs.has(tab.id),
+          send: (channel, payload) => tabs.push(tab, { k: 'push', c: channel, p: payload })
+        }),
+      request: answer,
+      ended: (id) => {
+        downloads.dropTab(id);
+        windows?.remove(id);
+      },
+      report: (tab, { k: _report, ...figures }) =>
+        log?.write(`web: tab ${tab.id} fared ${JSON.stringify(figures)}`),
+      crash: (tab, { message, stack, components }) =>
+        log?.write(
+          `web: tab ${tab.id} drew its error screen: ${message}\n${stack}\ncomponents:${components}`
+        ),
+      log: sayAndKeep
     },
-    report: (tab, { k: _report, ...figures }) =>
-      log?.write(`web: tab ${tab.id} fared ${JSON.stringify(figures)}`),
-    crash: (tab, { message, stack, components }) =>
-      log?.write(
-        `web: tab ${tab.id} drew its error screen: ${message}\n${stack}\ncomponents:${components}`
-      ),
-    log: sayAndKeep
-  });
+    drawn
+  );
 
   /**
    * Find the tabs that have gone without saying so (`TabSessions.sweep`).
@@ -332,6 +341,7 @@ export function createWebHost(layout: Layout): Host {
         log: say,
         extensionFile: (name, relative) => hooks.extensionFile(name, relative),
         download: (token) => downloads.take(token),
+        drawn: (name) => drawn.bytesOf(name),
         // A file from the viewer's machine; under the home, so `chosenPath` takes it.
         upload: (name, body, most) => storeUpload(hooks.home.state('uploads'), name, body, most)
       });

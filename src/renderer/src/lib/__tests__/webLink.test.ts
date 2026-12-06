@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import type { RpcOutbound } from '@shared/rpc';
+import { PATCH_UNFIT, type RpcOutbound } from '@shared/rpc';
 
 import { openWebLink, type WebLink } from '../webLink';
 
@@ -112,6 +112,51 @@ describe('a browser tab’s link', () => {
       { k: 'push', c: 'session:data', p: 'one' },
       { k: 'push', c: 'session:data', p: 'two' }
     ]);
+  });
+
+  it('acks each part of a long message, and reads it once the last is in', () => {
+    const text = JSON.stringify({ k: 'reply', id: 4, r: { backscroll: 'a "quoted" line' } });
+    const socket = latest();
+    socket.open();
+    socket.hear(WELCOME);
+    socket.hear({ k: 'part', n: 1, t: text.slice(0, 20), more: true });
+    vi.advanceTimersByTime(1_000);
+    // Said before the message is whole: the client hears the tab is taking it.
+    expect(socket.sent.at(-1)).toEqual({ k: 'ack', n: 1 });
+    expect(frames).toEqual([]);
+    socket.hear({ k: 'part', n: 2, t: text.slice(20), more: false });
+    expect(frames).toEqual([{ k: 'reply', id: 4, r: { backscroll: 'a "quoted" line' } }]);
+    // The message took the last part's number, so the next is the one after.
+    socket.hear({ k: 'push', n: 3, c: 'session:data', p: 'next' });
+    expect(frames).toHaveLength(2);
+  });
+
+  it('closes with the fault when a message sent in parts does not read', () => {
+    const socket = latest();
+    const closes: unknown[][] = [];
+    socket.close = (...how: unknown[]) => void closes.push(how);
+    socket.open();
+    socket.hear(WELCOME);
+    socket.hear({ k: 'part', n: 1, t: '{"k":"reply","id":', more: true });
+    expect(closes).toEqual([]);
+    socket.hear({ k: 'part', n: 2, t: 'oops', more: false });
+    expect(closes).toEqual([[PATCH_UNFIT, 'a message sent in parts did not read']]);
+    expect(frames).toEqual([]);
+  });
+
+  it('goes on with a long message from the part it had when the socket dropped', () => {
+    const text = JSON.stringify({ k: 'push', c: 'session:data', p: 'x'.repeat(50) });
+    const first = latest();
+    first.open();
+    first.hear(WELCOME);
+    first.hear({ k: 'part', n: 1, t: text.slice(0, 30), more: true });
+    first.drop();
+    const second = latest();
+    second.open();
+    expect(second.sent[0]).toMatchObject({ k: 'hello', last: 1 });
+    second.hear({ ...WELCOME, resumed: true });
+    second.hear({ k: 'part', n: 2, t: text.slice(30), more: false });
+    expect(frames).toEqual([{ k: 'push', c: 'session:data', p: 'x'.repeat(50) }]);
   });
 
   it('comes back as the same tab and sends again what the client had not taken', () => {

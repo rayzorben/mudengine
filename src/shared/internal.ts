@@ -2902,7 +2902,31 @@ const TUNING_DEFAULTS = {
      * minutes away, and its socket dropped again before it caught up. Four
      * characters fighting send a tab about 2.2 MB a minute.
      */
-    catchUpBytes: 4_194_304
+    catchUpBytes: 4_194_304,
+    /**
+     * A message to a tab at least this long is searched for pictures, and
+     * each goes as the address the browser loads it from (`web/pictures.ts`).
+     * A portrait is about 1.5 MB as a `data:` URL; the pushes sent a hundred
+     * times a second are a few hundred characters and are never searched.
+     */
+    pictureLinkChars: 16_384,
+    /**
+     * A message to a tab this long or longer goes as parts of this many
+     * characters (`rpcParts.ts`). A browser tells the page nothing until a
+     * whole message is in, so the part is how often a tab on a slow link can
+     * say it is still there, and a part has to arrive well inside one ping
+     * interval on the slowest link served: 64 KB is half a second at 1 Mbit/s
+     * before it is deflated. 100,000 lines of backscroll, 11.7 million
+     * characters, took 20 s to arrive whole at 1 Mbit/s, and the tab was
+     * closed for saying nothing (`npm run bench:web -- --attach 11700000`).
+     */
+    partChars: 65_536,
+    /**
+     * How many bytes of pictures are kept for tabs to load; past it the ones
+     * sent longest ago go. A portrait is about 1.1 MB and a tab loads each
+     * once, after which its browser keeps it.
+     */
+    picturesBytes: 67_108_864
   },
   /**
    * The window's own numbers.

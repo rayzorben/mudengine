@@ -56,6 +56,15 @@ const RSV1 = 0x40;
  */
 const CLOSE_GRACE_MS = 5000;
 
+/**
+ * The most the socket is handed at once, and the most it holds before it is
+ * handed more: `left` moves in steps of this, so a ping sweep sees a slow peer
+ * taking a large frame (`host/web/pulse.ts`).
+ */
+const SLICE_BYTES = 65_536;
+/** How many slices passed on are dropped from the queue's front at once. */
+const COMPACT_AT = 256;
+
 /** The extension this server agrees to: each message deflated on its own. */
 const DEFLATE_RESPONSE =
   'permessage-deflate; server_no_context_takeover; client_no_context_takeover';
@@ -162,10 +171,17 @@ export class WebSocketConnection {
   private saidGoodbye: { code: number; reason: string } | null = null;
   private readonly decoder = new TextDecoder('utf-8', { fatal: true });
   /**
-   * Bytes of a reply the tab asked for still queued on the socket, each frame
-   * taken off in its own write's callback; the cap counts what is beyond them.
+   * Bytes of a reply the tab asked for not yet passed on, each slice taken
+   * off in its own write's callback; the cap counts what is beyond them.
    */
   private requested = 0;
+  /** Bytes written here, a ping's and a close's included. */
+  private handed = 0;
+  /** Slices not yet handed to the socket, from `waitingAt` on (`pump`). */
+  private waiting: Array<{ bytes: Buffer; requested: boolean }> = [];
+  private waitingAt = 0;
+  private waitingBytes = 0;
+  private endSent = false;
 
   constructor(
     private readonly socket: Duplex,
@@ -185,6 +201,79 @@ export class WebSocketConnection {
     return !this.closed && !this.closeSent;
   }
 
+  /** Bytes written so far: where in the stream the next frame starts. */
+  get sent(): number {
+    return this.handed;
+  }
+
+  /**
+   * Of `sent`, the bytes that have left this process for the peer. A frame
+   * written behind a backlog cannot have reached the peer while `left` is
+   * short of where it ended, however long ago it was written.
+   */
+  get left(): number {
+    return this.handed - this.buffered;
+  }
+
+  /** Bytes written here that the socket has not passed on yet. */
+  private get buffered(): number {
+    return this.waitingBytes + this.socket.writableLength;
+  }
+
+  /**
+   * Queues a frame in slices and hands the socket what it has room for. The
+   * socket counts a write as gone only when all of it is, so a frame of
+   * megabytes handed over whole would read as nothing leaving for as long as
+   * a slow peer takes it, which is what a peer that has gone looks like.
+   */
+  private write(bytes: Buffer, requested = false): void {
+    this.handed += bytes.length;
+    this.waitingBytes += bytes.length;
+    if (requested) this.requested += bytes.length;
+    for (let at = 0; at === 0 || at < bytes.length; at += SLICE_BYTES) {
+      this.waiting.push({
+        bytes: bytes.length <= SLICE_BYTES ? bytes : bytes.subarray(at, at + SLICE_BYTES),
+        requested
+      });
+    }
+    this.pump();
+  }
+
+  private readonly pump = (): void => {
+    // Nothing more can leave: what waits is dropped, not written into a dead socket.
+    if (this.closed || this.socket.destroyed) {
+      this.waiting = [];
+      this.waitingAt = 0;
+      this.waitingBytes = 0;
+      return;
+    }
+    while (this.waitingAt < this.waiting.length && this.socket.writableLength < SLICE_BYTES) {
+      const next = this.waiting[this.waitingAt]!;
+      this.waitingAt += 1;
+      this.waitingBytes -= next.bytes.length;
+      this.socket.write(next.bytes, () => {
+        // Slice by slice, as `buffered` falls, so the cap counts neither twice.
+        if (next.requested) this.requested -= next.bytes.length;
+        this.pump();
+      });
+    }
+    if (this.waitingAt < this.waiting.length) {
+      // A backlog that never empties would otherwise keep every slice it has passed on.
+      if (this.waitingAt >= COMPACT_AT) {
+        this.waiting = this.waiting.slice(this.waitingAt);
+        this.waitingAt = 0;
+      }
+      return;
+    }
+    this.waiting = [];
+    this.waitingAt = 0;
+    // The close frame was the last thing queued: the stream ends behind it.
+    if (this.closeSent && !this.endSent) {
+      this.endSent = true;
+      this.socket.end();
+    }
+  };
+
   /**
    * A reply the tab asked for (`requested`) does not count against the cap
    * (todo 836): 100,000 lines of backscroll is about 11.7 MB, and the tab that
@@ -194,14 +283,7 @@ export class WebSocketConnection {
     if (!this.open) return;
     if (!this.roomToWrite()) return;
     const bytes = this.textFrame(Buffer.from(text, 'utf8'));
-    if (!requested) {
-      this.socket.write(bytes);
-      return;
-    }
-    this.requested += bytes.length;
-    this.socket.write(bytes, () => {
-      this.requested -= bytes.length;
-    });
+    this.write(bytes, requested);
   }
 
   private textFrame(payload: Buffer): Buffer {
@@ -227,14 +309,14 @@ export class WebSocketConnection {
    * wrong, the tab simply stopped taking them.
    */
   private roomToWrite(): boolean {
-    if (this.socket.writableLength - this.requested <= this.options.maxBufferedBytes) return true;
+    if (this.buffered - this.requested <= this.options.maxBufferedBytes) return true;
     this.close(1008, 'not reading');
     return false;
   }
 
   ping(): void {
     if (!this.open) return;
-    this.socket.write(this.frameOf(OPCODE.ping, Buffer.alloc(0)));
+    this.write(this.frameOf(OPCODE.ping, Buffer.alloc(0)));
   }
 
   /**
@@ -251,8 +333,8 @@ export class WebSocketConnection {
     const payload = Buffer.alloc(2 + text.length);
     payload.writeUInt16BE(code, 0);
     text.copy(payload, 2);
-    this.socket.write(this.frameOf(OPCODE.close, payload));
-    this.socket.end();
+    // `pump` ends the stream once the frame has been handed over.
+    this.write(this.frameOf(OPCODE.close, payload));
     setTimeout(() => this.socket.destroy(), CLOSE_GRACE_MS).unref();
   }
 
@@ -369,7 +451,7 @@ export class WebSocketConnection {
     if (opcode === OPCODE.ping) {
       // Each ping is owed a pong, which counts against the cap like a send.
       if (!this.roomToWrite()) return;
-      this.socket.write(this.frameOf(OPCODE.pong, payload));
+      this.write(this.frameOf(OPCODE.pong, payload));
       return;
     }
     if (opcode === OPCODE.pong) {

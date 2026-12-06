@@ -18,6 +18,7 @@ import {
   type RpcCrash,
   type RpcHello,
   type RpcInvoke,
+  type RpcNumbered,
   type RpcOutbound,
   type RpcSend,
   type RpcWelcome
@@ -25,7 +26,8 @@ import {
 
 import { BUILD, buildId } from '@shared/build';
 import { PushPatches } from '@shared/patches';
-import { errorMessage } from '@shared/values';
+import { PartJoiner } from '@shared/rpcParts';
+import { errorMessage, isRecord } from '@shared/values';
 import { t } from './i18n';
 import { readStored, writeStored } from './storage';
 import { TabHealth } from './tabHealth';
@@ -60,6 +62,18 @@ const RELOADED_FOR = 'mudengine.reloadedFor';
 /** The client refused something this tab sent: malformed (1007) or too large (1009). */
 const REFUSED = new Set([1007, 1009]);
 
+/** A message put back together from its parts, numbered `n`; null when it is not one. */
+function joinedMessage(whole: string, n: number): RpcNumbered | null {
+  let joined: unknown;
+  try {
+    joined = JSON.parse(whole);
+  } catch {
+    return null;
+  }
+  const frame = isRecord(joined) ? asRpcFrame({ ...joined, n }) : null;
+  return frame?.k === 'push' || frame?.k === 'reply' || frame?.k === 'patch' ? frame : null;
+}
+
 export function openWebLink(events: WebLinkEvents, signal: AbortSignal): WebLink {
   let socket: WebSocket | null = null;
   /** Who the client knows this tab as, once welcomed. */
@@ -85,6 +99,7 @@ export function openWebLink(events: WebLinkEvents, signal: AbortSignal): WebLink
   let quietFor: number | null = null;
   const health = new TabHealth(signal);
   const patches = new PushPatches();
+  const parts = new PartJoiner();
 
   const url = (): string => {
     const scheme = location.protocol === 'https:' ? 'wss' : 'ws';
@@ -245,6 +260,7 @@ export function openWebLink(events: WebLinkEvents, signal: AbortSignal): WebLink
       last = 0;
       acked = 0;
       patches.clear();
+      parts.clear();
     }
     // A new window owes nothing the old one asked: the remount asks again.
     if (renewed) held = [];
@@ -265,6 +281,32 @@ export function openWebLink(events: WebLinkEvents, signal: AbortSignal): WebLink
     if (returning) health.up(frame.resumed);
     back();
     if (renewed) events.renewed();
+  };
+
+  /**
+   * The tab could not use what it was sent, and has acked it: closed with
+   * `PATCH_UNFIT` and why, which main writes to `logs/web.log` before the
+   * window starts over.
+   */
+  const fault = (ws: WebSocket, why: string): void =>
+    ws.close(PATCH_UNFIT, why.replace(/[^\x20-\x7e]/g, '?').slice(0, CLOSE_REASON_CHARS));
+
+  /** A message taken, to the window; a patch first put back together. */
+  const deliver = (ws: WebSocket, frame: RpcNumbered): void => {
+    const { n: _taken, ...message } = frame;
+    if (message.k !== 'patch') {
+      events.frame(message);
+      return;
+    }
+    let rebuilt: RpcOutbound;
+    try {
+      rebuilt = patches.apply(message);
+    } catch (error) {
+      // What this tab holds is no longer what main patched against.
+      fault(ws, errorMessage(error));
+      return;
+    }
+    events.frame(rebuilt);
   };
 
   const connect = (): void => {
@@ -309,32 +351,24 @@ export function openWebLink(events: WebLinkEvents, signal: AbortSignal): WebLink
           quietFor = 2 * frame.next;
           release(frame.got);
           return;
+        case 'part':
         case 'push':
         case 'reply':
         case 'patch': {
           if (!linked || frame.n <= last) return;
           last = frame.n;
           health.frame(String(event.data).length);
-          const { n: _taken, ...message } = frame;
-          if (message.k !== 'patch') {
-            events.frame(message);
+          if (frame.k !== 'part') {
+            deliver(ws, frame);
             return;
           }
-          let rebuilt: RpcOutbound;
-          try {
-            rebuilt = patches.apply(message);
-          } catch (error) {
-            // A fault: what this tab holds is no longer what main patched
-            // against, so the window starts over (`PATCH_UNFIT`).
-            ws.close(
-              PATCH_UNFIT,
-              errorMessage(error)
-                .replace(/[^\x20-\x7e]/g, '?')
-                .slice(0, CLOSE_REASON_CHARS)
-            );
-            return;
-          }
-          events.frame(rebuilt);
+          // Taken and acked part by part; read once the last is in (`rpcParts.ts`).
+          const whole = parts.take(frame);
+          if (whole === null) return;
+          const message = joinedMessage(whole, frame.n);
+          // Acked already, so main no longer holds it: the window starts over.
+          if (message === null) fault(ws, 'a message sent in parts did not read');
+          else deliver(ws, message);
           return;
         }
         default: {

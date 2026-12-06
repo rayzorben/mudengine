@@ -1,5 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
+import { PartJoiner } from '../../../shared/rpcParts';
+import { DrawnPictures } from '../web/pictures';
 import { TabSessions, type Tab, type TabEvents, type TabSocket } from '../web/tabs';
 import { PAGE_CLOSED, PATCH_UNFIT, type RpcCrash, type RpcRequest } from '../../../shared/rpc';
 
@@ -8,18 +10,34 @@ class FakeSocket implements TabSocket {
   onMessage: ((text: string) => void) | null = null;
   onClose: ((code: number, reason: string) => void) | null = null;
   onPong: (() => void) | null = null;
-  readonly sent: unknown[] = [];
+  /** Each message it was sent, parsed. */
+  readonly got: unknown[] = [];
   closed: { code: number; reason: string } | null = null;
+  pings = 0;
+  /** Characters handed to it, and how many of them the tab has taken. */
+  sent = 0;
+  left = 0;
+  /** Whether what it is handed leaves at once, as on a socket with no backlog. */
+  draining = true;
 
   send(text: string): void {
-    if (this.closed === null) this.sent.push(JSON.parse(text));
+    if (this.closed !== null) return;
+    this.got.push(JSON.parse(text));
+    this.hand(text.length);
   }
   close(code = 1000, reason = ''): void {
     if (this.closed !== null) return;
     this.closed = { code, reason };
     this.onClose?.(code, reason);
   }
-  ping(): void {}
+  ping(): void {
+    this.pings += 1;
+    this.hand(2);
+  }
+  private hand(length: number): void {
+    this.sent += length;
+    if (this.draining) this.left = this.sent;
+  }
   say(message: unknown): void {
     this.onMessage?.(JSON.stringify(message));
   }
@@ -28,6 +46,18 @@ class FakeSocket implements TabSocket {
     this.close(1006, '');
   }
 }
+
+/** Messages go as they are: no picture store behind these tabs. */
+const NO_PICTURES = { linked: (text: string): string => text };
+
+const QUIET: TabEvents = {
+  opened: () => {},
+  request: () => {},
+  ended: () => {},
+  report: () => {},
+  crash: () => {},
+  log: () => {}
+};
 
 function open() {
   const requests: Array<{ tab: number; request: RpcRequest }> = [];
@@ -48,7 +78,7 @@ function open() {
     crash: (tab, crash) => crashes.push({ tab: tab.id, crash }),
     log: () => {}
   };
-  const tabs = new TabSessions(2, events);
+  const tabs = new TabSessions(2, events, NO_PICTURES);
   /** The window the tab is to main, as the registry holds it. */
   const tabOf = (id: number): Tab => {
     const tab = windows.get(id);
@@ -63,7 +93,7 @@ function join(tabs: TabSessions, hello: unknown): { socket: FakeSocket; welcome:
   const socket = new FakeSocket();
   tabs.connect(socket as never, 'test');
   socket.say(hello);
-  return { socket, welcome: socket.sent[0] as Welcome };
+  return { socket, welcome: socket.got[0] as Welcome };
 }
 
 interface Welcome {
@@ -141,7 +171,7 @@ describe('a browser tab kept across its sockets', () => {
 
     const back = join(tabs, { k: 'hello', tab: welcome.tab, key: welcome.key, last: 1 });
     expect(back.welcome).toMatchObject({ k: 'welcome', tab: welcome.tab, resumed: true });
-    expect(back.socket.sent.slice(1)).toEqual([
+    expect(back.socket.got.slice(1)).toEqual([
       { n: 2, k: 'push', c: 'session:data', p: 'two' },
       { n: 3, k: 'push', c: 'session:data', p: 'three' }
     ]);
@@ -161,7 +191,7 @@ describe('a browser tab kept across its sockets', () => {
     expect(back.welcome).toMatchObject({ k: 'welcome', resumed: false });
     expect(back.welcome.tab).not.toBe(welcome.tab);
     // The welcome alone: none of the 5 MB it missed is sent.
-    expect(back.socket.sent).toHaveLength(1);
+    expect(back.socket.got).toHaveLength(1);
     expect(ended).toEqual([welcome.tab]);
     expect(opened).toEqual([welcome.tab, back.welcome.tab]);
   });
@@ -176,7 +206,7 @@ describe('a browser tab kept across its sockets', () => {
 
     const back = join(tabs, { k: 'hello', tab: welcome.tab, key: welcome.key, last: 0 });
     expect(back.welcome).toMatchObject({ k: 'welcome', resumed: false });
-    expect(back.socket.sent).toHaveLength(1);
+    expect(back.socket.got).toHaveLength(1);
     expect(ended).toEqual([welcome.tab]);
   });
 
@@ -196,7 +226,7 @@ describe('a browser tab kept across its sockets', () => {
     const tab = tabOf(welcome.tab);
     tabs.reply(tab, 'world:map', { k: 'reply', id: 7, r: { cells: [] } });
     tabs.push(tab, { k: 'push', c: 'session:data', p: 'one' });
-    expect(socket.sent.at(-2)).toEqual({ n: 1, k: 'reply', id: 7, r: { cells: [] } });
+    expect(socket.got.at(-2)).toEqual({ n: 1, k: 'reply', id: 7, r: { cells: [] } });
     expect(Object.keys(tab.traffic.take()).sort()).toEqual(['reply:world:map', 'session:data']);
   });
 
@@ -209,7 +239,7 @@ describe('a browser tab kept across its sockets', () => {
     socket.say({ k: 'ack', n: 2 });
     socket.drop();
     const back = join(tabs, { k: 'hello', tab: welcome.tab, key: welcome.key, last: 2 });
-    expect(back.socket.sent).toHaveLength(1);
+    expect(back.socket.got).toHaveLength(1);
   });
 
   it('keeps a returning tab when the socket it gave up on closes late', () => {
@@ -219,7 +249,7 @@ describe('a browser tab kept across its sockets', () => {
     const back = join(tabs, { k: 'hello', tab: welcome.tab, key: welcome.key, last: 0 });
     expect(socket.closed?.reason).toBe('replaced');
     tabs.push(tab, { k: 'push', c: 'session:data', p: 'after' });
-    expect(back.socket.sent.at(-1)).toMatchObject({ n: 1, p: 'after' });
+    expect(back.socket.got.at(-1)).toMatchObject({ n: 1, p: 'after' });
   });
 
   it('makes a new window of a hello with the wrong key', () => {
@@ -301,17 +331,136 @@ describe('a browser tab kept across its sockets', () => {
 
   it('drops a report it cannot read and keeps the link', () => {
     const logged: string[] = [];
-    const tabs = new TabSessions(2, {
-      opened: () => {},
-      request: () => {},
-      ended: () => {},
-      report: () => {},
-      crash: () => {},
-      log: (line) => logged.push(line)
-    });
+    const tabs = new TabSessions(2, { ...QUIET, log: (line) => logged.push(line) }, NO_PICTURES);
     const { socket } = join(tabs, FIRST);
     socket.say({ k: 'report', periodMs: -5 });
     expect(socket.closed).toBeNull();
     expect(logged.some((line) => line.includes('did not parse'))).toBe(true);
+  });
+
+  it('sends a long message as numbered parts that join to it, and a short one whole', () => {
+    const { tabs, tabOf } = open();
+    const { socket, welcome } = join(tabs, FIRST);
+    const tab = tabOf(welcome.tab);
+    const backscroll = 'a "line"\n'.repeat(30_000);
+    tabs.reply(tab, 'sessions:attach', { k: 'reply', id: 1, r: { backscroll } });
+    tabs.push(tab, { k: 'push', c: 'session:data', p: 'after' });
+    const sent = socket.got.slice(1) as Array<{ k: string; n: number; t: string; more: boolean }>;
+    const parts = sent.slice(0, -1);
+    expect(parts.length).toBeGreaterThan(3);
+    expect(parts.every((part) => part.k === 'part')).toBe(true);
+    expect(parts.map((part) => part.n)).toEqual(parts.map((_part, index) => index + 1));
+    expect(parts.map((part) => part.more)).toEqual(
+      parts.map((_part, index) => index < parts.length - 1)
+    );
+    const joiner = new PartJoiner();
+    const whole = parts.map((part) => joiner.take(part)).at(-1);
+    expect(JSON.parse(whole!)).toEqual({ k: 'reply', id: 1, r: { backscroll } });
+    // The message took the last part's number.
+    expect(sent.at(-1)).toMatchObject({ k: 'push', n: parts.length + 1, p: 'after' });
+    expect(tab.traffic.take()['reply:sessions:attach']).toMatch(/\/1$/);
+  });
+
+  it('sends a picture as the address the tab loads it from', () => {
+    const pictures = new DrawnPictures(() => ({ linkChars: 64, bytes: 4096 }));
+    const tabs = new TabSessions(
+      2,
+      { ...QUIET, opened: (tab) => tab.outbox.markReady() },
+      pictures
+    );
+    const { socket, welcome } = join(tabs, FIRST);
+    const tab = [...tabs.each()].find((each) => each.id === welcome.tab)!;
+    const picture = `data:image/png;base64,${Buffer.alloc(300, 7).toString('base64')}`;
+    tabs.reply(tab, 'art:portrait', { k: 'reply', id: 1, r: { picture } });
+    tabs.push(tab, { k: 'push', c: 'art:portrait-changed', p: { payload: { picture } } });
+    const [reply, push] = socket.got.slice(-2) as [
+      { r: { picture: string } },
+      { p: { payload: { picture: string } } }
+    ];
+    expect(reply.r.picture).toMatch(/^\/drawn\/[0-9a-f]{40}\.png$/);
+    expect(push.p.payload.picture).toBe(reply.r.picture);
+    expect(pictures.bytesOf(reply.r.picture.slice('/drawn/'.length))?.length).toBe(300);
+  });
+});
+
+describe('the ping sweep', () => {
+  const NEXT = 10_000;
+
+  it('pings a tab and closes one that said nothing by the next sweep', () => {
+    const { tabs } = open();
+    const { socket } = join(tabs, FIRST);
+    tabs.sweep(NEXT);
+    expect(socket.pings).toBe(1);
+    expect(socket.got.at(-1)).toMatchObject({ k: 'beat', next: NEXT });
+    tabs.sweep(NEXT);
+    expect(socket.closed).toEqual({ code: 1001, reason: 'no answer to ping' });
+  });
+
+  it('keeps a tab that answered the ping, acked or asked for something', () => {
+    for (const say of [
+      (socket: FakeSocket) => socket.onPong?.(),
+      (socket: FakeSocket) => socket.say({ k: 'ack', n: 0 }),
+      (socket: FakeSocket) => socket.say({ k: 'send', q: 1, c: 'session:input', a: [] })
+    ]) {
+      const { tabs } = open();
+      const { socket } = join(tabs, FIRST);
+      tabs.sweep(NEXT);
+      say(socket);
+      tabs.sweep(NEXT);
+      expect(socket.closed).toBeNull();
+      expect(socket.pings).toBe(2);
+    }
+  });
+
+  it('leaves a tab to a backlog it is still taking, and judges it once the ping has left', () => {
+    const { tabs, tabOf } = open();
+    const { socket, welcome } = join(tabs, FIRST);
+    // A new window's first replies: more than leaves main at once.
+    socket.draining = false;
+    tabs.reply(tabOf(welcome.tab), 'sessions:attach', { k: 'reply', id: 1, r: 'x'.repeat(5000) });
+    tabs.sweep(NEXT);
+    expect(socket.pings).toBe(1);
+    // The ping is behind the reply. The tab takes some of it each sweep and says nothing.
+    for (let sweeps = 0; sweeps < 4; sweeps += 1) {
+      socket.left += 1000;
+      tabs.sweep(NEXT);
+      expect(socket.closed).toBeNull();
+    }
+    expect(socket.pings).toBe(1);
+    // Everything has left, the ping with it: it is owed one whole sweep, and no more.
+    socket.left = socket.sent;
+    tabs.sweep(NEXT);
+    expect(socket.closed).toBeNull();
+    tabs.sweep(NEXT);
+    expect(socket.closed).toEqual({ code: 1001, reason: 'no answer to ping' });
+  });
+
+  it('closes a tab that stopped taking what is ahead of its ping', () => {
+    const { tabs, tabOf } = open();
+    const { socket, welcome } = join(tabs, FIRST);
+    socket.draining = false;
+    tabs.reply(tabOf(welcome.tab), 'sessions:attach', { k: 'reply', id: 1, r: 'x'.repeat(5000) });
+    tabs.sweep(NEXT);
+    socket.left += 1000;
+    tabs.sweep(NEXT);
+    expect(socket.closed).toBeNull();
+    tabs.sweep(NEXT);
+    expect(socket.closed).toEqual({ code: 1001, reason: 'stopped taking what it is sent' });
+  });
+
+  it('judges a tab that came back on its new socket alone', () => {
+    const { tabs } = open();
+    const first = join(tabs, FIRST);
+    tabs.sweep(NEXT);
+    first.socket.drop();
+    const back = join(tabs, {
+      k: 'hello',
+      tab: first.welcome.tab,
+      key: first.welcome.key,
+      last: 0
+    });
+    tabs.sweep(NEXT);
+    expect(back.socket.closed).toBeNull();
+    expect(back.socket.pings).toBe(1);
   });
 });

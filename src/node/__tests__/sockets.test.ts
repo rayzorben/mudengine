@@ -258,6 +258,56 @@ describe('a peer that stops reading', () => {
     await new Promise((resolve) => setTimeout(resolve, 10));
     expect(ended).toEqual({ code: 1008, reason: 'not reading' });
   });
+  it('says how much it was handed and how much of that has left', async () => {
+    // Each write waits to be taken, as bytes do behind a peer reading slowly.
+    const { Duplex } = await import('node:stream');
+    const taken: Array<() => void> = [];
+    const slow = new Duplex({
+      read() {},
+      write(_chunk, _encoding, callback) {
+        taken.push(callback);
+      }
+    });
+    const connection = new WebSocketConnection(slow, GENEROUS);
+    expect([connection.sent, connection.left]).toEqual([0, 0]);
+    connection.send('x'.repeat(100));
+    connection.ping();
+    // A 100-byte text frame and an empty ping, two bytes of header each.
+    expect([connection.sent, connection.left]).toEqual([104, 0]);
+    taken.shift()!();
+    expect(connection.left).toBe(102);
+    taken.shift()!();
+    expect(connection.left).toBe(104);
+    slow.destroy();
+  });
+  it('hands a large frame over in slices, so what has left moves while a slow peer takes it', async () => {
+    const { Duplex } = await import('node:stream');
+    const taken: Array<() => void> = [];
+    const sizes: number[] = [];
+    const slow = new Duplex({
+      read() {},
+      write(chunk: Buffer, _encoding, callback) {
+        sizes.push(chunk.length);
+        taken.push(callback);
+      }
+    });
+    // No deflate was agreed, so the megabyte is one frame of a megabyte.
+    const connection = new WebSocketConnection(slow, GENEROUS);
+    connection.send('x'.repeat(1_000_000), true);
+    connection.ping();
+    const lefts: number[] = [];
+    while (taken.length > 0) {
+      taken.shift()!();
+      await new Promise((resolve) => setImmediate(resolve));
+      lefts.push(connection.left);
+    }
+    expect(Math.max(...sizes)).toBeLessThanOrEqual(65_536);
+    // It moved many times on the way, and ended with everything gone, the ping last.
+    expect(new Set(lefts).size).toBeGreaterThan(8);
+    expect(lefts.at(-1)).toBe(connection.sent);
+    expect(sizes.at(-1)).toBe(2);
+    slow.destroy();
+  });
   it('is closed once the pongs owed to its pings reach the cap', async () => {
     /*
      * Every ping is owed a pong carrying its payload. A peer that pings and

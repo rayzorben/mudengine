@@ -60,7 +60,11 @@ export type PortraitStatus =
   | { kind: 'refused'; reason: string }
   | { kind: 'unreachable'; reason: string };
 
-/** The last portrait drawn for this character (a `data:` URL) and why it is what it is. */
+/**
+ * The last portrait drawn for this character and why it is what it is. The
+ * picture is what an `<img>` loads: a `data:` URL in a desktop window, and in
+ * a browser tab the address it is served from (`host/web/pictures.ts`).
+ */
 export interface PortraitView {
   picture: string | null;
   status: PortraitStatus;

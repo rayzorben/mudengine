@@ -12,6 +12,7 @@ import type {
   RpcBeat,
   RpcInbound,
   RpcOutbound,
+  RpcPart,
   RpcPush,
   RpcReply,
   RpcCrash,
@@ -20,19 +21,22 @@ import type {
   RpcWelcome
 } from '../../../shared/rpc';
 import { asRpcInbound, PAGE_CLOSED, PATCH_UNFIT, PATCHED_PUSHES } from '../../../shared/rpc';
+import { cutForParts } from '../../../shared/rpcParts';
 import { BUILD, buildId } from '../../../shared/build';
 import { tuning } from '../../app/tuning';
 import { serialise } from '../serialise';
 import { TabLink } from './link';
 import { TabOutbox } from './outbox';
 import { PushPatcher } from './patches';
+import type { DrawnPictures } from './pictures';
+import { Pulse } from './pulse';
 import { TabTraffic } from './traffic';
 import type { WebSocketConnection } from '../../../node/sockets';
 
 /** What of a socket the tabs use. */
 export type TabSocket = Pick<
   WebSocketConnection,
-  'onMessage' | 'onClose' | 'onPong' | 'send' | 'close' | 'ping'
+  'onMessage' | 'onClose' | 'onPong' | 'send' | 'close' | 'ping' | 'sent' | 'left'
 >;
 
 export interface Tab {
@@ -42,8 +46,8 @@ export interface Tab {
   readonly outbox: TabOutbox;
   /** The socket carrying it, or null while it is away. */
   connection: TabSocket | null;
-  /** Answered the last ping; cleared when the next one goes out. */
-  alive: boolean;
+  /** Whether the socket in hand still carries anything; a new one for each socket. */
+  pulse: Pulse;
   /** Lets the tab go if it does not come back. */
   away: NodeJS.Timeout | null;
   /** What it was last sent of each patched push (`patches.ts`). */
@@ -73,7 +77,9 @@ export class TabSessions {
 
   constructor(
     firstId: number,
-    private readonly events: TabEvents
+    private readonly events: TabEvents,
+    /** A message's pictures go as addresses the tab loads over HTTP. */
+    private readonly pictures: Pick<DrawnPictures, 'linked'>
   ) {
     this.nextId = firstId;
   }
@@ -90,7 +96,12 @@ export class TabSessions {
       if (tab === null) connection.close(1008, 'no hello');
     }, tuning().web.helloMs);
     silent.unref?.();
+    const heard = (): void => {
+      if (tab !== null && tab.connection === connection) tab.pulse.hear();
+    };
     connection.onMessage = (text) => {
+      // An ack or a request says the tab is there as a pong does (`Pulse`).
+      heard();
       const message = parse(text);
       if (message === UNREAD_REPORT) {
         // Only for the log (a report or a crash): a bad one costs the log a
@@ -129,9 +140,7 @@ export class TabSessions {
       }
       if (tab.link.takes(message.q)) this.events.request(tab, message);
     };
-    connection.onPong = () => {
-      if (tab !== null && tab.connection === connection) tab.alive = true;
-    };
+    connection.onPong = heard;
     connection.onClose = (code, reason) => {
       clearTimeout(silent);
       if (this.closing || tab === null || tab.connection !== connection) return;
@@ -180,7 +189,7 @@ export class TabSessions {
       return;
     }
     // The text is a JSON object, so the number goes in as its first field.
-    this.send(tab, text.slice(1), counted, message.k === 'reply');
+    this.send(tab, this.pictures.linked(text).slice(1), counted, message.k === 'reply');
   }
 
   /**
@@ -209,10 +218,22 @@ export class TabSessions {
 
   /** `body` numbered after its opening brace, held until acked, counted and sent. */
   private send(tab: Tab, body: string, counted: string, requested: boolean): void {
-    const framed = tab.link.hold((n) => `{"n":${n},${body}`);
-    tab.traffic.count(counted, framed.length);
+    const { catchUpBytes, resumeBytes, partChars } = tuning().web;
+    // One too long to send whole goes as parts, each numbered and held like any message.
+    const framed =
+      body.length < partChars
+        ? [tab.link.hold((n) => `{"n":${n},${body}`)]
+        : cutForParts(`{${body}`, partChars).map((t, index, pieces) =>
+            tab.link.hold((n) => {
+              const part: RpcPart = { k: 'part', n, t, more: index < pieces.length - 1 };
+              return JSON.stringify(part);
+            })
+          );
+    tab.traffic.count(
+      counted,
+      framed.reduce((chars, text) => chars + text.length, 0)
+    );
     // Away, past what a new window costs, what is held would never be sent (`catchUpBytes`).
-    const { catchUpBytes, resumeBytes } = tuning().web;
     if (tab.connection === null && tab.link.overflowing(catchUpBytes)) {
       this.end(tab, 'missed more than starting over costs');
       return;
@@ -222,26 +243,49 @@ export class TabSessions {
       return;
     }
     // A reply the tab asked for does not count against the cap (todo 836).
-    tab.connection?.send(framed, requested);
+    for (const text of framed) tab.connection?.send(text, requested);
   }
 
   /**
-   * Find the tabs that have gone without saying so. A tab that did not
-   * answer the last ping is closed, and kept for it to come back; every other
-   * one is pinged again and sent a beat the page itself can hear (`RpcBeat`).
+   * Find the tabs that have gone without saying so. A tab that has said
+   * nothing since a ping that reached the wire a sweep ago, or that stopped
+   * taking what is queued ahead of its ping, is closed and kept for it to
+   * come back. One still taking a backlog is left to it (`Pulse`): on
+   * 2026-12-06 a new window's first 18 MB sat ahead of the ping, and the tab
+   * was closed and started over four times in 80 seconds. Every other tab is
+   * pinged again and sent a beat the page itself can hear (`RpcBeat`).
    */
   sweep(next: number): void {
     for (const tab of this.tabs.values()) {
       const connection = tab.connection;
       if (connection === null) continue;
-      if (!tab.alive) {
-        connection.close(1001, 'no answer to ping');
-        continue;
+      const verdict = tab.pulse.judge(connection);
+      switch (verdict) {
+        case 'wait':
+          // Said each sweep, so the log shows how fast the tab took its backlog.
+          this.events.log(
+            `web: tab ${tab.id} has ${connection.sent - connection.left} bytes still to take; its ping waits.`
+          );
+          continue;
+        case 'silent':
+          connection.close(1001, 'no answer to ping');
+          continue;
+        case 'stalled':
+          connection.close(1001, 'stopped taking what it is sent');
+          continue;
+        case 'ping': {
+          connection.ping();
+          const beat: RpcBeat = { k: 'beat', next, got: tab.link.got };
+          connection.send(JSON.stringify(beat));
+          // After the beat: the tab hears it only once it too has left main.
+          tab.pulse.pinged(connection);
+          continue;
+        }
+        default: {
+          const never: never = verdict;
+          return never;
+        }
       }
-      tab.alive = false;
-      connection.ping();
-      const beat: RpcBeat = { k: 'beat', next, got: tab.link.got };
-      connection.send(JSON.stringify(beat));
     }
   }
 
@@ -286,7 +330,7 @@ export class TabSessions {
       link: new TabLink(),
       outbox: new TabOutbox(),
       connection,
-      alive: true,
+      pulse: new Pulse(),
       away: null,
       patcher: new PushPatcher(),
       traffic: new TabTraffic()
@@ -304,7 +348,7 @@ export class TabSessions {
     tab.away = null;
     const before = tab.connection;
     tab.connection = connection;
-    tab.alive = true;
+    tab.pulse = new Pulse();
     // A socket the tab gave up on while it still looked open.
     if (before !== null && before !== connection) before.close(1000, 'replaced');
     this.welcome(connection, tab, true);

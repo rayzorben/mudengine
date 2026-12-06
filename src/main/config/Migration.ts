@@ -9650,6 +9650,9 @@ function theTuningBlockGainedKeys(
     // A remote telepath the server refused is sent again, after a pause, a few times (2026-12-05).
     addKey('remotes', 'refusedAgainMs', DEFAULT_INTERNAL.tuning.remotes.refusedAgainMs);
     addKey('remotes', 'refusedTries', DEFAULT_INTERNAL.tuning.remotes.refusedTries);
+    // A browser tab loads pictures over HTTP, and is sent a long message in parts (2026-12-06).
+    for (const key of ['pictureLinkChars', 'picturesBytes', 'partChars'] as const)
+      addKey('web', key, DEFAULT_INTERNAL.tuning.web[key]);
 
     /** A key this build no longer reads, taken out rather than left to mean nothing. */
     const dropKey = (group: string, key: string): void => {

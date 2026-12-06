@@ -15,6 +15,7 @@
  */
 import { Invoke, Push, Send } from './ipc';
 import { MOST_PART_NUMBER, RELAY_PART_CHARS, type RelayPart } from './peerWire';
+import { cutForParts } from './rpcParts';
 
 /**
  * What a call naming a session does when that session is a character shared
@@ -328,9 +329,9 @@ export function readRelayMessage<T>(text: string, parser: (value: unknown) => T 
 
 /** `text` as the frames that carry it, numbered `n`. */
 export function* relayParts(n: number, text: string): Generator<RelayPart> {
-  for (let at = 0; at < text.length || at === 0; at += RELAY_PART_CHARS) {
-    const end = at + RELAY_PART_CHARS;
-    yield { n, text: text.slice(at, end), more: end < text.length };
+  const pieces = cutForParts(text, RELAY_PART_CHARS);
+  for (const [index, piece] of pieces.entries()) {
+    yield { n, text: piece, more: index < pieces.length - 1 };
   }
 }
 

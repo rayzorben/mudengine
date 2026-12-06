@@ -42,6 +42,7 @@ import { AccessTokens, basicPassword, COOKIE, cookieToken, passwordMatches } fro
 import { readCapped } from '../../../node/body';
 import type { StoredUpload } from './uploads';
 import { acceptUpgrade, isWebSocketUpgrade, type WebSocketConnection } from '../../../node/sockets';
+import { DRAWN_PATH } from './pictures';
 import { HEALTH_OK, HEALTH_PATH } from './port';
 
 export interface WebServerOptions {
@@ -65,6 +66,8 @@ export interface WebServerOptions {
   extensionFile?(name: string, relative: string): string | null;
   /** The file a tab was handed to download, given once (`downloads.ts`). */
   download?(token: string): string | null;
+  /** A picture a tab was sent the address of, by its name there (`pictures.ts`). */
+  drawn?(name: string): Buffer | null;
   /** A file sent from the viewer's machine, stored under the home (`uploads.ts`). */
   upload?(name: string, body: Readable, most: number): Promise<StoredUpload>;
 }
@@ -464,6 +467,11 @@ export function createWebServer(options: WebServerOptions): WebServer {
       serveExtension(request, response, extension[1]!, extension[2]!);
       return;
     }
+    const drawn = DRAWN_PATH.exec(pathname);
+    if (drawn !== null) {
+      serveDrawn(request, response, drawn[1]!);
+      return;
+    }
     const download = DOWNLOAD_PATH.exec(pathname);
     if (download !== null) {
       serveDownload(request, response, download[1]!);
@@ -493,6 +501,34 @@ export function createWebServer(options: WebServerOptions): WebServer {
     }
     // Framed by the client's own card, and by nothing else.
     sendFile(request, response, file, type, 'no-cache', FRAMED_BY_US);
+  };
+
+  /**
+   * A picture a tab was sent the address of. The name is the hash of its
+   * bytes, so the browser keeps it for good: a window started over loads its
+   * portraits from the browser's own store.
+   */
+  const serveDrawn = (
+    request: http.IncomingMessage,
+    response: http.ServerResponse,
+    name: string
+  ): void => {
+    const bytes = options.drawn?.(name) ?? null;
+    const type = CONTENT_TYPES[path.extname(name)];
+    if (bytes === null || type === undefined) {
+      reply(response, 404, { 'Content-Type': CONTENT_TYPES['.txt']! }, 'not found');
+      return;
+    }
+    reply(
+      response,
+      200,
+      {
+        'Content-Type': type,
+        'Content-Length': String(bytes.length),
+        'Cache-Control': 'private, max-age=31536000, immutable'
+      },
+      request.method === 'HEAD' ? null : bytes
+    );
   };
 
   /**

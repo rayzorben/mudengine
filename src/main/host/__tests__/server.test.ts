@@ -30,6 +30,8 @@ let server: WebServer;
 let port = 0;
 const tokens = new AccessTokens();
 const downloads = new Downloads();
+/** The one picture the server has for a tab. */
+const DRAWN = Buffer.from([0x89, 0x50, 0x4e, 0x47, 1, 2, 3]);
 const sockets: WebSocketConnection[] = [];
 const log: string[] = [];
 
@@ -57,6 +59,7 @@ beforeAll(async () => {
     extensionFile: (name, relative) =>
       name === 'planner' && relative === 'index.html' ? path.join(dir, 'index.html') : null,
     download: (token) => downloads.take(token),
+    drawn: (name) => (name === `${'ab'.repeat(20)}.png` ? DRAWN : null),
     upload: (name, body) => storeUpload(path.join(dir, 'uploads'), name, body, 64)
   });
   ({ port } = await server.listen(0, '127.0.0.1'));
@@ -301,6 +304,18 @@ describe('with a session', () => {
     expect(await first.text()).toBe('the trace');
     expect((await get(link, { Cookie: cookie })).status).toBe(404);
     expect((await get('/download/abc123/index.html', { Cookie: cookie })).status).toBe(404);
+  });
+
+  it('serves a picture a tab was sent the address of, for the browser to keep', async () => {
+    const link = `/drawn/${'ab'.repeat(20)}.png`;
+    expect((await get(link)).status).toBe(401);
+    const cookie = await signIn();
+    const got = await get(link, { Cookie: cookie });
+    expect(got.status).toBe(200);
+    expect(got.headers.get('content-type')).toBe('image/png');
+    expect(got.headers.get('cache-control')).toBe('private, max-age=31536000, immutable');
+    expect(Buffer.from(await got.arrayBuffer()).equals(DRAWN)).toBe(true);
+    expect((await get(`/drawn/${'cd'.repeat(20)}.png`, { Cookie: cookie })).status).toBe(404);
   });
 
   it('stores an upload under the home, behind the password and from this origin only', async () => {

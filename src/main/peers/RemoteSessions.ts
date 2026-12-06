@@ -287,7 +287,8 @@ export class RemoteSessions implements RelayIntercept {
       return;
     }
     const frame = readRelayMessage(text, asRpcFrame);
-    if (frame === null || frame.k === 'welcome' || frame.k === 'beat') {
+    // A `part` is a browser tab's; the relay cuts its own (`relayParts`).
+    if (frame === null || frame.k === 'welcome' || frame.k === 'beat' || frame.k === 'part') {
       this.deps.say(`remote control: a message about ${remote.watched.from.name} did not read`);
       return;
     }
