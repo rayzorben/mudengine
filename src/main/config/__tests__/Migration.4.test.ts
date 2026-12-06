@@ -1465,7 +1465,6 @@ describe('the walk and route figures and three barrier switches become settings 
       'pullLevers',
       'leverTries'
     ]);
-    expect(after(movement!, 'sneak', 1)).toEqual(['sneakGiveUp']);
     expect(after(movement!, 'buyLight', 1)).toEqual(['carryLights']);
     expect(after(movement!, 'keepOutOf', 5)).toEqual([
       'fightCost',

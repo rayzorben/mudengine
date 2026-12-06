@@ -953,6 +953,8 @@ notices:
     roomCostLimitWent: The "Skip Rooms Costing Over %" setting was removed from {file}. The
       Hunting Grounds card now rates every spot with the simulator, which leaves out a spot that
       kills too often.
+    sneakGiveUpWent: The "Stop After Failures" setting was removed from {file}. Auto-Sneak on Move
+      now asks again after every failed sneak.
     unplacedExitsUnmarked: 'In {file}, the exits design no longer adds "?" to the line: where
       the client does not know which room it is, the game''s own line is shown instead.'
     shelfStrikesLearned: The shipped shop design in {file} now strikes out a scroll whose spell
@@ -6807,8 +6809,6 @@ settings:
     pullLevers: Auto-Pull Levers
     pullLeversHint: Pulls the levers that open a way on the route, walking to one in another room if that is where it is.
     leverTries: Pulls Per Lever
-    sneakGiveUp: Stop After Failures
-    sneakGiveUpHint: How many failed sneaks in a row before the character stops sneaking, until the next level or reconnect.
     carryLights: Lights to Buy
     carryLightsHint: How many it buys where the world data does not say how long one burns, and the
       fewest it buys anywhere.
@@ -9878,9 +9878,6 @@ automation:
     reasonSneak: sneaking before the route
     reasonChancePack: checking the inventory, since the last try could have taken what the way needs
     # Todo 104: the sheet's own figure decides, from `SneakCommand.cs`'s roll.
-    sneakGaveUp: 'Not sneaking before moves: the last {count} tries failed. Trying again after a
-      level, a change in Stealth on the stats, a reconnect, or turning Auto-Sneak on Move off and
-      on.'
     sneakUnanswered: No answer to sn, so the step goes without knowing whether this character is
       sneaking.
     sneakNoSkill: 'Not sneaking before steps: this character has no Stealth (the stats say 0 or

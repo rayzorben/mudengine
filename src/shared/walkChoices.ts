@@ -24,8 +24,6 @@ export interface MovementChoices {
   pullLevers: boolean;
   /** How many rounds of levers one exit is worth before the route stops. */
   leverTries: number;
-  /** Refused sneaks in a row before the walk stops asking, until a new level or connection. */
-  sneakGiveUp: number;
   /** How far under a lock's Picklocks number the character's may sit and still be tried. */
   pickMargin: number;
   /** The same for strength against a door to bash. Smaller: a failed bash costs health. */
@@ -81,7 +79,6 @@ export const DEFAULT_MOVEMENT_CHOICES: MovementChoices = {
   searchHidden: true,
   pullLevers: true,
   leverTries: 2,
-  sneakGiveUp: 4,
   pickMargin: 20,
   bashMargin: 10,
   carryLights: 1,
@@ -100,7 +97,6 @@ export const DEFAULT_MOVEMENT_CHOICES: MovementChoices = {
 /** The whole-number choices' bounds, one statement for the file and the settings screen. */
 export const MOVEMENT_RANGES = {
   leverTries: [1, 10],
-  sneakGiveUp: [1, 20],
   pickMargin: [0, 100],
   bashMargin: [0, 100],
   carryLights: [1, 10],
@@ -127,7 +123,6 @@ export function movementChoices(raw: Record<string, unknown>): MovementChoices {
     searchHidden: bool(raw['searchHidden'], d.searchHidden),
     pullLevers: bool(raw['pullLevers'], d.pullLevers),
     leverTries: whole('leverTries'),
-    sneakGiveUp: whole('sneakGiveUp'),
     pickMargin: whole('pickMargin'),
     bashMargin: whole('bashMargin'),
     carryLights: whole('carryLights'),

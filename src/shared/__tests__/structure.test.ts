@@ -93,7 +93,7 @@ const CEILINGS: Readonly<Record<string, number>> = {
   // Lowered by the hunt's comment, condensed as the simulator's rating came to the session (2026-11-28).
   // Lowered by the gear locks' release, out to `afterDeath.ts` as the death pile came (2026-12-01).
   // Held by the sheet request's comment, condensed as the landing's ask came (2026-12-01).
-  'src/main/session/SessionManager.ts': 3135,
+  'src/main/session/SessionManager.ts': 3133,
   // Lowered by `mobRow`, read by nothing but a test, gone as `itemsOfKind` came (todo 11).
   // Lowered by the lever cell's reader, out with the row lists' (`roomColumns.ts`, todo 25).
   // Lowered by shortening the portals' comment, as `sparedItems` came (todo 31).
@@ -151,7 +151,7 @@ const CEILINGS: Readonly<Record<string, number>> = {
   // combat switch came (todo 20261102-1830-01).
   // Lowered by the landing's one `rm`, out whole (`walk/Landings.ts`, todo 20261103-0045-01).
   // Lowered by the landing's ask and the nudge's key, out to `session/landingAsk.ts` (2026-12-01).
-  'src/main/automation/Walker.ts': 1847,
+  'src/main/automation/Walker.ts': 1846,
   // Lowered by the live sheet beside Pick Locks and Use Meditate (todo 50).
   // Lowered by `sameJson`, read from `@shared/values` with the error helper (todo 143).
   // Lowered by the thresholds' comment, condensed as Reset to Sane Defaults came (2026-11-28).
@@ -195,7 +195,7 @@ const CEILINGS: Readonly<Record<string, number>> = {
   // Lowered by Equipment Sets drawn by one component on both pages (ui_cleanup 11),
   // and Your Alerts (ui_cleanup 13).
   // Lowered by the Attack Spells and Items That Bless fieldsets, drawn by their shared components (ui_cleanup 14).
-  'src/renderer/src/components/CharacterForm.tsx': 981
+  'src/renderer/src/components/CharacterForm.tsx': 975
 };
 
 /**

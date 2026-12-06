@@ -2,7 +2,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { notesOf } from '../../app/copyMatch';
 
 import { AutoStealth, type StealthEvents } from '../AutoStealth';
-import { SneakRefusals } from '../sneakRefusals';
 import { CommandQueue } from '../CommandQueue';
 import type { DecisionKind } from '../../../shared/decisionSettings';
 import { DEFAULT_CONFIG, type AutomationConfig, type CombatConfig } from '../../../shared/config';
@@ -285,19 +284,6 @@ describe('Auto-Sneak on Move', () => {
     expect(sent).toEqual([]);
     expect(notesOf(notices, 'automation.stealth.noSkillMove')).toHaveLength(1);
     expect(notices).toHaveLength(1);
-  });
-
-  it('stops asking once the refusals in a row give up, until a level', () => {
-    const refusals = new SneakRefusals({ sneak: true, sneakGiveUp: 1 });
-    refusals.refused();
-    const stealth = sneaker({ sneakRefusals: refusals });
-    stealth.onCharacter(seen());
-    drain();
-    expect(sent).toEqual([]);
-    const base = seen();
-    stealth.onCharacter({ ...base, progress: { ...base.progress, level: 9 } });
-    drain();
-    expect(sent).toEqual(['sn']);
   });
 
   it('hides a backstabber standing on its own, the better roll', () => {

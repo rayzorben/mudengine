@@ -625,13 +625,7 @@ export default function CharacterForm({
             search={form.search}
             searchHidden={form.moveChoices.searchHidden}
           />
-          <SneakFieldset
-            choices={form.moveChoices}
-            namePrefix=""
-            onChoice={moveChoice}
-            onSneak={(sneak) => patch({ sneak })}
-            sneak={form.sneak}
-          />
+          <SneakFieldset namePrefix="" onSneak={(sneak) => patch({ sneak })} sneak={form.sneak} />
           <LightFieldset
             choices={form.moveChoices}
             namePrefix=""

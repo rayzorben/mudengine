@@ -2113,30 +2113,32 @@ describe('sneaking before a route', () => {
   });
 
   /*
-   * A low Stealth refuses where the sheet cannot show it (the roll counts
-   * what is in the room too), so the answers decide: after `sneakGiveUp`
-   * refusals in a row the walk stops asking, said once.
+   * The user, 2026-12-06: "it should keep trying to sneak". The walk used to
+   * stop asking after four refusals in a row, until the next level.
    */
-  it('stops asking after too many sneaks refused in a row, and says so once', () => {
+  it('asks again after every refusal, steps at the attempt, and asks at the next step', () => {
     const base = at(1, 1);
     const walk = sneaking(() => base);
     walk.start(ROUTE, base);
     vi.advanceTimersByTime(200);
-    const giveUp = config.movement.sneakGiveUp;
-    for (let i = 0; i < giveUp; i += 1) {
+    const refusals = 12;
+    for (let i = 0; i < refusals; i += 1) {
       // Each refusal comes with its prompt, which is the queue's credit.
       queue.notePrompt();
       walk.onBlock(block('user-sneak-failed'));
       vi.advanceTimersByTime(200);
     }
-    // One `sn` per refusal, then the step goes unsneaked.
-    expect(sent).toEqual([...Array<string>(giveUp).fill('sn'), 'e']);
+    // One `sn` per refusal and one more, still unanswered: the step has not gone.
+    const asked = Array<string>(refusals + 1).fill('sn');
+    expect(sent).toEqual(asked);
+    queue.notePrompt();
+    walk.onBlock(block('user-sneak-initiate'));
+    vi.advanceTimersByTime(200);
+    expect(sent).toEqual([...asked, 'e']);
+    queue.notePrompt();
     walk.onCharacter({ ...base, room: { ...base.room, number: 2 } });
     vi.advanceTimersByTime(200);
-    expect(sent.length).toBeGreaterThan(giveUp + 1);
-    expect(sent.slice(giveUp + 1)).not.toContain('sn');
-    const said = t('automation.walk.sneakGaveUp', { count: config.movement.sneakGiveUp });
-    expect(notices.filter((line) => line === said)).toHaveLength(1);
+    expect(sent.slice(asked.length + 1)).toContain('sn');
     walk.dispose();
   });
 
@@ -2189,46 +2191,6 @@ describe('sneaking before a route', () => {
   });
 
   /*
-   * Todo 120 (Rayzor, 2026-10-12): four refusals spread over twelve tries, with
-   * `Sneaking...` moves between them, read as four in a row and the walk said
-   * *the last 4 tries failed*. A move that printed `Sneaking...` ends the run.
-   */
-  it('counts refusals only in a row: a move that printed Sneaking... starts again', () => {
-    let current = at(1, 1);
-    const walk = sneaking(() => current);
-    const four = routeOf(
-      stepOf(1, 2, 'e'),
-      stepOf(2, 3, 'e'),
-      stepOf(3, 4, 'e'),
-      stepOf(4, 5, 'e')
-    );
-    walk.start(four, current);
-    vi.advanceTimersByTime(200);
-    for (let room = 2; room <= 4; room += 1) {
-      // Two refused, one let through, and the step went sneaking.
-      for (const answer of [
-        'user-sneak-failed',
-        'user-sneak-failed',
-        'user-sneak-initiate'
-      ] as const) {
-        queue.notePrompt();
-        walk.onBlock(block(answer));
-        vi.advanceTimersByTime(200);
-      }
-      walk.onBlock(block('user-sneaking'));
-      queue.notePrompt();
-      current = at(1, room);
-      walk.onCharacter(current);
-      vi.advanceTimersByTime(200);
-    }
-    // Six refusals, never four in a row: the fourth room is still asked (the positive control).
-    expect(sent.filter((command) => command === 'sn')).toHaveLength(10);
-    const said = t('automation.walk.sneakGaveUp', { count: config.movement.sneakGiveUp });
-    expect(notices).not.toContain(said);
-    walk.dispose();
-  });
-
-  /*
    * A reconnect is not the switch turned on: the Stealth 0 notice stays said
    * once for the session (todo 85 review).
    */
@@ -2247,40 +2209,6 @@ describe('sneaking before a route', () => {
     // The step went after the reconnect (the positive control), with nothing said.
     expect(moves(sent)).toEqual(['e', 'e']);
     expect(said()).toBe(1);
-    walk.dispose();
-  });
-
-  /*
-   * Auto-Sneak on Move turned on again after the walk gave up (todo 85): the
-   * player asked for sneaking, so the walk asks for it again.
-   */
-  it('asks again after giving up when the switch is turned back on', () => {
-    const base = at(1, 1);
-    let current: CharacterState = base;
-    const walk = sneaking(() => current);
-    const three = routeOf(stepOf(1, 2, 'e'), stepOf(2, 3, 'e'), stepOf(3, 4, 'e'));
-    walk.start(three, base);
-    vi.advanceTimersByTime(200);
-    const giveUp = config.movement.sneakGiveUp;
-    for (let i = 0; i < giveUp; i += 1) {
-      queue.notePrompt();
-      walk.onBlock(block('user-sneak-failed'));
-      vi.advanceTimersByTime(200);
-    }
-    expect(sent).toEqual([...Array<string>(giveUp).fill('sn'), 'e']);
-    walk.configure({ ...config, movement: { ...config.movement, sneak: false } });
-    current = { ...base, room: { ...base.room, number: 2 } };
-    queue.notePrompt();
-    walk.onCharacter(current);
-    vi.advanceTimersByTime(200);
-    // The second step went with the switch off (the positive control).
-    expect(sent).toEqual([...Array<string>(giveUp).fill('sn'), 'e', 'e']);
-    walk.configure({ ...config, movement: { ...config.movement, sneak: true } });
-    current = { ...base, room: { ...base.room, number: 3 } };
-    queue.notePrompt();
-    walk.onCharacter(current);
-    vi.advanceTimersByTime(200);
-    expect(sent.at(-1)).toBe('sn');
     walk.dispose();
   });
 

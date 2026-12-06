@@ -25,7 +25,6 @@ import { t } from '../app/i18n';
 import { tuning } from '../app/tuning';
 import type { SessionModule } from '../automation/Module';
 import { isSneakAnswer } from '../automation/walk/Sneak';
-import type { SneakGiveUp } from '../automation/sneakRefusals';
 import { answerAlias, type AliasFile } from './aliasAnswers';
 import { anyMove, sneakBeforeMoves, type MoveSneak, type RunStep } from './moveSneaks';
 import {
@@ -53,8 +52,6 @@ export interface MacroRunnerParts extends MacroParts {
   movesPending(): boolean;
   /** A room the server refuses `sn` in (`cannotSneakHere`). */
   sneakBlocked(state: CharacterState): boolean;
-  /** Whether refused sneaks in a row have stopped Auto-Sneak on Move's asks. */
-  sneakRefusals: SneakGiveUp;
   /** The room a request names (`roomNamed`). */
   roomNamed(request: string): RoomMatch;
   /** The player's own route to `at`, auto-combat on as a walk asked for has it: the refusal, or the walk. */
@@ -158,11 +155,7 @@ export class MacroRunner implements SessionModule {
 
   /** Where Auto-Sneak on Move's `sn` would be refused or is no longer asked. */
   private moveSneakRefused(state: CharacterState): boolean {
-    return (
-      this.parts.sneakBlocked(state) ||
-      noStealth(state.progress) ||
-      this.parts.sneakRefusals.givenUp(state.progress)
-    );
+    return this.parts.sneakBlocked(state) || noStealth(state.progress);
   }
 
   private start(line: string, steps: readonly MacroStep[]): void {
@@ -233,9 +226,9 @@ export class MacroRunner implements SessionModule {
   }
 
   /**
-   * Auto-Sneak on Move's `sn` refused: asked again until the refusals in a
-   * row reach `sneakGiveUp` (`SneakRefusals` counts and says it), then the
-   * move goes. `You may not sneak right now!` goes at once, said.
+   * Auto-Sneak on Move's `sn` refused: asked again until it is not
+   * refused, unless the room or the sheet now refuses `sn`
+   * (`moveSneakRefused`), and then the move goes. `You may not sneak right now!` goes at once, said.
    */
   private moveRefused(run: Run, move: MoveSneak, again: boolean): void {
     this.clearDeadline();

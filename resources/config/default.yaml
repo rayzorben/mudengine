@@ -1001,11 +1001,6 @@ automation:
     # tracks three states -- sneaking, seen, and nobody has said.
     sneak: false
 
-    # Failed sneaks in a row (`You don't think you're sneaking.`) before the
-    # walk stops asking, until the next level or connection. Your own move
-    # asks this many times, then goes without sneaking.
-    sneakGiveUp: 4
-
     # Time a run to the combat rounds: Run it, and the walk back after running.
     #
     # A round hits whoever is in the room when it goes off. A step from an

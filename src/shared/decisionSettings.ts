@@ -420,7 +420,7 @@ export const DECISION_SETTINGS = {
     since: '2026-10-13'
   },
   'walk-step': { exempt: 'the server answers one step at a time', since: '2026-10-13' },
-  'walk-sneak': ['automation.movement.sneak', 'automation.movement.sneakGiveUp'],
+  'walk-sneak': ['automation.movement.sneak'],
   'walk-chance-try': ['automation.movement.chanceTries'],
   'walk-fare': ['automation.movement.fareShare'],
   'walk-off-round': ['automation.movement.runBetweenRounds'],

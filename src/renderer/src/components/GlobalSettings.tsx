@@ -1150,9 +1150,7 @@ export default function GlobalSettings({
               searchHidden={draft.automation.movement.searchHidden}
             />
             <SneakFieldset
-              choices={draft.automation.movement}
               namePrefix="global-"
-              onChoice={moveChoice}
               onSneak={(sneak) => moveChoice({ sneak })}
               sneak={draft.automation.movement.sneak}
             />

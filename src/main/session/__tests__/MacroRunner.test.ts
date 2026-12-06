@@ -2,7 +2,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { CommandQueue } from '../../automation/CommandQueue';
 import { MacroRunner, type MacroRunnerParts } from '../MacroRunner';
-import { SneakRefusals } from '../../automation/sneakRefusals';
 import type { AliasFile } from '../aliasAnswers';
 import { aliasRefusalText } from '../../../shared/aliases';
 import { t } from '../../app/i18n';
@@ -52,7 +51,6 @@ describe('a macro', () => {
   let file: AliasFile | null;
   let writes: Array<[string, string | null]>;
   let runner: MacroRunner;
-  let refusals: SneakRefusals;
   let returns: ReturnCommand[];
   /** The move into a room that wants its ward used first (`RoomAhead`), or null. */
   let wardedMove: string | null;
@@ -76,7 +74,6 @@ describe('a macro', () => {
     giveBack: (command) => void returns.push(command),
     movesPending: () => pending,
     sneakBlocked: () => blocked,
-    sneakRefusals: refusals,
     roomNamed: () => match,
     walkTo: (at) => {
       walks.push(at);
@@ -111,7 +108,6 @@ describe('a macro', () => {
     maxGets = DEFAULT_CONFIG.automation.remotes.maxGets;
     enabled = true;
     autoSneak = false;
-    refusals = new SneakRefusals({ sneak: true, sneakGiveUp: 2 }, (m) => notices.push(m));
     vi.useFakeTimers();
     sent = [];
     typed = [];
@@ -485,25 +481,21 @@ describe('a macro', () => {
       expect(sent).toEqual(['sn', 'e', 'grin', 'sn', 'n']);
     });
 
-    /** A refusal as the session hears it: the walk counts it, then the macro reads it. */
-    const refused = (): void => {
-      refusals.refused();
-      runner.onBlock(block('user-sneak-failed'));
-    };
-
-    it('asks again after a refusal, and steps once the refusals in a row give up', () => {
+    // The user, 2026-12-06: "it should keep trying to sneak".
+    it('asks again after every refusal, and steps at the attempt', () => {
       runner.run('e');
-      expect(sent).toEqual(['sn']);
-      refused();
+      const refusals = 8;
+      for (let i = 0; i < refusals; i += 1) {
+        runner.onBlock(block('user-sneak-failed'));
+        prompts(1);
+      }
+      // One `sn` per refusal and one more, still unanswered: the move has not gone.
+      const asked = Array<string>(refusals + 1).fill('sn');
+      expect(sent).toEqual(asked);
+      runner.onBlock(block('user-sneak-initiate'));
       prompts(1);
-      expect(sent).toEqual(['sn', 'sn']);
-      refused();
-      prompts(1);
-      expect(sent).toEqual(['sn', 'sn', 'e']);
-      expect(notices).toEqual([t('automation.walk.sneakGaveUp', { count: 2 })]);
-      // Given up: the next key goes as it always has, until a level or a reconnect.
-      runner.run('n');
-      expect(typed).toEqual(['n']);
+      expect(sent).toEqual([...asked, 'e']);
+      expect(notices).toEqual([]);
     });
 
     it('steps at once on You may not sneak right now, said', () => {

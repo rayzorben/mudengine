@@ -367,6 +367,7 @@ function migrateAll(options: MigrationOptions): void {
   theThemeFollowsTheSystem(home, note, options.template);
   theSetsLostAlways(home, note, options.template);
   pinTheGoToButton(home, note);
+  theSneakGiveUpWent(home, note);
 }
 
 /**
@@ -1015,13 +1016,41 @@ function theSharedSpotWorthWent(home: Home, note: (message: string) => void): vo
  * states it, with its paragraph, and an emptied `hunting:` with it.
  */
 function theRoomCostLimitWent(home: Home, note: (message: string) => void): void {
+  retireSetting(home, HUNTING_BLOCK, 'maxDamageShare', (file) =>
+    note(t('notices.migration.roomCostLimitWent', { file }))
+  );
+}
+
+/**
+ * *Stop After Failures* is retired (the user, 2026-12-06: "it should keep
+ * trying to sneak"): a refused sneak is asked again however many came before
+ * it, so nothing reads `sneakGiveUp`. Taken out of every file that states it,
+ * with its paragraph, and an emptied `movement:` with it.
+ */
+function theSneakGiveUpWent(home: Home, note: (message: string) => void): void {
+  retireSetting(home, MOVEMENT_BLOCK, 'sneakGiveUp', (file) =>
+    note(t('notices.migration.sneakGiveUpWent', { file }))
+  );
+}
+
+/**
+ * A setting nothing reads any more leaves every settings file that states it,
+ * and `went` hears each file. An emptied block goes with it: it reads as a
+ * setting somebody meant to fill in.
+ */
+function retireSetting(
+  home: Home,
+  block: readonly string[],
+  key: string,
+  went: (file: string) => void
+): void {
   for (const file of everySettingsFile(home)) {
     edit(file, (document) => {
-      const hunting = document.getIn(HUNTING_BLOCK, true);
-      if (!isMap(hunting) || !hunting.has('maxDamageShare')) return false;
-      hunting.delete('maxDamageShare');
-      if (hunting.items.length === 0) document.deleteIn(HUNTING_BLOCK);
-      note(t('notices.migration.roomCostLimitWent', { file }));
+      const map = document.getIn(block, true);
+      if (!isMap(map) || !map.has(key)) return false;
+      map.delete(key);
+      if (map.items.length === 0) document.deleteIn(block);
+      went(file);
       return true;
     });
   }
@@ -5943,7 +5972,6 @@ function statedTheWalkChoices(
       'pullLevers',
       'leverTries'
     ]),
-    ...promoted(MOVEMENT_BLOCK, movement, 'sneak', ['sneakGiveUp']),
     ...promoted(MOVEMENT_BLOCK, movement, 'buyLight', ['carryLights']),
     ...promoted(MOVEMENT_BLOCK, movement, 'keepOutOf', [
       'fightCost',
@@ -6858,7 +6886,6 @@ const PROMOTIONS: readonly Promotion[] = [
     shipped: DEFAULT_RECONNECT_TRIES,
     convert: (tries) => (tries >= 999_999 ? DEFAULT_RECONNECT_TRIES : tries)
   },
-  { from: ['walk', 'sneakGiveUp'], to: [...MOVEMENT_BLOCK, 'sneakGiveUp'] },
   { from: ['walk', 'pickMargin'], to: [...MOVEMENT_BLOCK, 'pickMargin'] },
   { from: ['walk', 'bashMargin'], to: [...MOVEMENT_BLOCK, 'bashMargin'] },
   { from: ['walk', 'disarmDoubt'], to: [...MOVEMENT_BLOCK, 'disarmDoubt'] },
@@ -9811,6 +9838,8 @@ function theTuningBlockGainedKeys(
       dropKey('hunting', key);
     // Retired 2026-11-28 with the fight record's two timings, which nothing read.
     dropKey('hunting', 'killGapMostMs');
+    // Retired 2026-12-06 with the setting it became (todo 118): a refused sneak is asked again.
+    dropKey('walk', 'sneakGiveUp');
     const tallyAt = tuning.items.findIndex((item) => keyText(item) === 'tally');
     if (tallyAt !== -1) {
       tuning.items.splice(tallyAt, 1);

@@ -33,7 +33,6 @@ import { FloorAfterKill } from '../automation/FloorAfterKill';
 import { AutoLight } from '../automation/AutoLight';
 import { LightAhead } from '../automation/LightAhead';
 import { AutoStealth } from '../automation/AutoStealth';
-import { SneakRefusals } from '../automation/sneakRefusals';
 import type { GearRecovery } from '../automation/GearRecovery';
 import type { TrainErrand } from '../automation/TrainErrand';
 import { StatScreen } from '../automation/StatScreen';
@@ -767,7 +766,6 @@ export class SessionManager {
 
     // What the light, errands, travel and remote control tell it: a console line, a safety decision.
     const moveInFlight = (): boolean => this.tracker.pendingMoves > 0;
-    const sneakRefusals = new SneakRefusals(automation.movement, notice);
     this.switches = new SessionSwitches({
       notice,
       changed: () => this.publisher.publishAutomation()
@@ -783,7 +781,7 @@ export class SessionManager {
       sink
     );
     this.walker = new Walker(automation, this.queue, {
-      ...{ realmSpeed, sneakRefusals, combatOn, onTheGround },
+      ...{ realmSpeed, combatOn, onTheGround },
       ended: (arrived, reason) => {
         this.travel.walkEnded(arrived);
         const trips = [this.loops, this.supplies, this.recoverGear, this.trainLevel, this.outgrown];
@@ -944,7 +942,7 @@ export class SessionManager {
      * answer is a different command: `sn` for the step ahead, `hide` standing.
      */
     this.stealth = new AutoStealth(automation, automation.enabled, this.queue, {
-      ...{ notice, moveInFlight, sneakRefusals, combatOn },
+      ...{ notice, moveInFlight, combatOn },
       escaping: () => this.travel.isRetreating(),
       moving: () => this.walker.walking || this.loops.progress.status === 'running',
       openerRefused: () => this.combat.openerRefused(),
@@ -1540,7 +1538,7 @@ export class SessionManager {
       keys: () => sink.keys?.() ?? {},
       aliasFile: () => sink.aliasFile?.() ?? null,
       giveBack: (command) => this.owed.answer(command),
-      ...{ movesPending: moveInFlight, sneakBlocked: cannotSneakHere, sneakRefusals },
+      ...{ movesPending: moveInFlight, sneakBlocked: cannotSneakHere },
       roomNamed: (request) => roomNamed(request, this.errands),
       // The player's own route, as the palette's Go to walks it.
       walkTo: (at) => walkTo(at, this.errands, (way) => this.travel.walkForPlayer(way)),

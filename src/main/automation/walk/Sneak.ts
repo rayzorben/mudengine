@@ -32,7 +32,8 @@
  * **The step waits for the `sn`'s answer** (user, 2026-10-07): a loop sent
  * `sn`, got `You don't think you're sneaking.` and stepped east into a goblin
  * anyway, because the step was queued behind the `sn` unanswered. A refusal
- * asks again; the bare `Attempting to sneak...` lets the step go.
+ * asks again, however many came before it (the user, 2026-12-06: "it should
+ * keep trying to sneak"); the bare `Attempting to sneak...` lets the step go.
  */
 import { taken, type CommandQueue, type Intent } from '../CommandQueue';
 import type { Block, BlockType } from '../../../shared/blocks';
@@ -45,7 +46,6 @@ import { t } from '../../app/i18n';
 import { tuning } from '../../app/tuning';
 import type { WalkClock } from './clock';
 import type { WalkInFlight, WalkerEvents } from './ports';
-import { SneakRefusals } from '../sneakRefusals';
 
 /** `AutoStealth`'s key too, so its `sn` and the walk's are one command. */
 export const SNEAK_KEY = 'sneak';
@@ -59,8 +59,6 @@ export class SneakBeforeStep {
   private saidNoStealth = false;
   /** `movement.sneak` at the last ask, so a switch turned on is seen (`switchedOn`). */
   private wantedBefore = false;
-  /** Refusals in a row, shared with every other asker (`sneakRefusals.ts`). */
-  private readonly refusals: SneakRefusals;
   /**
    * The step held behind an `sn`, and whether the server has answered it:
    * `heard` lets the next ask send the step. A step that is no longer the one
@@ -70,33 +68,20 @@ export class SneakBeforeStep {
 
   constructor(
     private readonly queue: Pick<CommandQueue, 'offer' | 'queued'>,
-    private readonly events: Pick<WalkerEvents, 'notice' | 'sneakRefusals'>,
+    private readonly events: Pick<WalkerEvents, 'notice'>,
     /** A room the server refuses `sn` in (`cannotSneakHere`). */
     private readonly blocked: (state: CharacterState) => boolean,
     private readonly inFlight: Pick<WalkInFlight, 'walking' | 'step' | 'stepWhenFree'>,
     private readonly clock: Pick<WalkClock, 'afterStep' | 'clear'>
-  ) {
-    // Configured at the first ask; a walk with no session around it counts alone.
-    this.refusals =
-      events.sneakRefusals ?? new SneakRefusals({ sneak: false, sneakGiveUp: 0 }, events.notice);
-  }
+  ) {}
 
-  /** A new connection, possibly another server: everything counted starts again. */
+  /** A new connection, possibly another server: no step is waiting on an answer. */
   reset(): void {
-    this.refusals.reset();
     this.answer = null;
   }
 
-  configure(movement: Pick<MovementConfig, 'sneak' | 'sneakGiveUp'>): void {
-    this.refusals.configure(movement);
-  }
-
-  /**
-   * Every block, walking or not, since the count is every asker's. True for
-   * an answer to `sn`, which is all the walk does with it.
-   */
+  /** True for an answer to `sn`, which is all the walk does with it. */
   onBlock(block: Block): boolean {
-    if (block.type === 'user-sneaking') this.sneaked();
     if (!isSneakAnswer(block.type)) return false;
     this.answered(block.type);
     return true;
@@ -106,9 +91,8 @@ export class SneakBeforeStep {
    * Asks for an `sn` ahead of the step when one is wanted. True while the
    * step waits for the answer (`answered`); false when the step can go.
    */
-  ask(state: CharacterState, movement: Pick<MovementConfig, 'sneak' | 'sneakGiveUp'>): boolean {
+  ask(state: CharacterState, movement: Pick<MovementConfig, 'sneak'>): boolean {
     const wanted = movement.sneak;
-    this.refusals.configure(movement);
     // Heard: the step goes. An `sn` still unanswered when the step is sent
     // again (a hold let go, the clock and its deadline cleared) is asked again.
     const heard = this.held()?.heard === true;
@@ -117,11 +101,8 @@ export class SneakBeforeStep {
     this.wantedBefore = wanted;
     if (heard || !wanted) return false;
     // Sneaking, by the tracker's own reading, and nothing queued ahead of the
-    // step that breaks it (the room's search, todo 120): the refusals in a row are over.
-    if (state.stealth === 'sneaking' && !this.queue.queued(breaksAhead)) {
-      this.sneaked();
-      return false;
-    }
+    // step that breaks it (the room's search, todo 120).
+    if (state.stealth === 'sneaking' && !this.queue.queued(breaksAhead)) return false;
     /*
      * **A sheet that says `Stealth: 0` or below is never asked to sneak**
      * (todo 104, `noStealth`): such a figure never passes the roll, and a
@@ -137,8 +118,6 @@ export class SneakBeforeStep {
       return false;
     }
     if (this.blocked(state)) return false;
-    // Refused too often in a row at this level and Stealth: stopped until either changes.
-    if (this.refusals.givenUp(state.progress)) return false;
     const step = this.inFlight.step();
     if (step === undefined) return false;
     // Ahead of the offer: an idle queue sends inside it, and `onSent` reads this.
@@ -164,8 +143,7 @@ export class SneakBeforeStep {
   /**
    * Auto-Sneak on Move turned on, by the toolbar, the settings or a granted
    * player's `@auto-sneak on` (todo 85): the player asked for sneaking, so
-   * what still stops the sneak is said again at the next step (the count
-   * starts again in `SneakRefusals.configure`).
+   * what still stops the sneak is said again at the next step.
    */
   private switchedOn(): void {
     this.saidNoStealth = false;
@@ -205,21 +183,11 @@ export class SneakBeforeStep {
 
   /**
    * The server answered an `sn`. A step held on it is sent again: after a
-   * refusal that asks once more (up to `sneakGiveUp`), otherwise it steps.
+   * refusal that asks once more, otherwise it steps.
    */
   answered(type: SneakAnswer): void {
-    if (type === 'user-sneak-failed') this.refusals.refused();
     if (this.held() === null) return;
     this.goOn(type !== 'user-sneak-failed');
-  }
-
-  /**
-   * A move printed `Sneaking...`: that `sn` worked, so the refusals are no
-   * longer in a row. Counted from the receipt rather than from the next ask,
-   * where a `You make a sound` or a search has already broken it (todo 120).
-   */
-  sneaked(): void {
-    this.refusals.sneaked();
   }
 
   /** The step held on an `sn`, or null. */

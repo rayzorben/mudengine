@@ -1934,6 +1934,45 @@ describe('owning the status line', () => {
     expect(fs.readFileSync(at.home.options, 'utf8')).not.toContain('maxDamageShare');
   });
 
+  it('takes Stop After Failures out of every file with its paragraph, and says so once', () => {
+    fs.writeFileSync(
+      at.home.options,
+      [
+        'automation:',
+        '  movement:',
+        '    # Mine: sneak everywhere.',
+        '    sneak: true',
+        '    # Failed sneaks in a row before the walk stops asking, until the next',
+        '    # level or connection.',
+        '    sneakGiveUp: 4',
+        '    # Kept beneath it.',
+        '    carryLights: 2',
+        ''
+      ].join('\n'),
+      'utf8'
+    );
+    const festus = at.home.profile('festus').file;
+    fs.mkdirSync(path.dirname(festus), { recursive: true });
+    fs.writeFileSync(festus, 'name: Festus\nautomation:\n  movement:\n    sneakGiveUp: 9\n');
+    fs.writeFileSync(at.home.internal, 'tuning:\n  walk:\n    sneakGiveUp: 6\n');
+    migrate();
+    const options = fs.readFileSync(at.home.options, 'utf8');
+    expect(options).not.toContain('sneakGiveUp');
+    expect(options).not.toContain('stops asking');
+    expect(options).toContain('# Mine: sneak everywhere.');
+    expect(options).toContain('# Kept beneath it.');
+    const movement = (parse(options) as { automation: { movement: Record<string, unknown> } })
+      .automation.movement;
+    expect(movement).toMatchObject({ sneak: true, carryLights: 2 });
+    expect(fs.readFileSync(festus, 'utf8')).not.toContain('sneakGiveUp');
+    expect(fs.readFileSync(at.home.internal, 'utf8')).not.toContain('sneakGiveUp');
+    expect(notesOf(at.said, 'notices.migration.sneakGiveUpWent')).toHaveLength(2);
+    at.said = [];
+    migrate();
+    expect(notesOf(at.said, 'notices.migration.sneakGiveUpWent')).toEqual([]);
+    expect(fs.readFileSync(at.home.options, 'utf8')).not.toContain('sneakGiveUp');
+  });
+
   it('leaves a file that already answered it alone, twice over', () => {
     fs.writeFileSync(at.home.options, 'automation:\n  statline:\n    control: true\n', 'utf8');
     migrate();

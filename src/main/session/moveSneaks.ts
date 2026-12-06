@@ -2,10 +2,9 @@
  * Auto-Sneak on Move for the player's own moves (the user, 2026-11-02: "auto
  * sneak is auto sneak"): a key or a typed line that moves the character gets
  * an `sn` ahead of each move, which `MacroRunner` sends and waits on as it
- * does a `{sneak}`. Unlike `{sneak}`, a refusal does not drop the move: the
- * player asked to go there, so it asks again until the refusals in a row
- * reach `movement.sneakGiveUp` (`SneakRefusals`, the walk's count too) and
- * then steps. `mudengine-automation` › `parts/walking.md`.
+ * does a `{sneak}`. Unlike `{sneak}`, a refusal does not drop the move: it
+ * asks again until the `sn` is not refused (the user, 2026-12-06), and then
+ * steps. `mudengine-automation` › `parts/walking.md`.
  */
 import type { MacroStep } from '../../shared/macroSteps';
 import { MOVE_COMMANDS } from '../parse/expectations';

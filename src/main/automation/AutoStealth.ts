@@ -20,7 +20,6 @@
 import type { CommandQueue } from './CommandQueue';
 import { cannotSneakHere } from './Walker';
 import { SNEAK_KEY } from './walk/Sneak';
-import type { SneakGiveUp } from './sneakRefusals';
 import { t } from '../app/i18n';
 import { tuning } from '../app/tuning';
 import { fightIsRunning, noStealth, type CharacterState } from '../../shared/character';
@@ -57,8 +56,6 @@ export interface StealthEvents {
    * direction and a resting character may be asked for the shadows.
    */
   restsHidden?(): boolean;
-  /** Whether refused sneaks in a row have stopped Auto-Sneak on Move's asks (`sneakRefusals.ts`). */
-  sneakRefusals?: SneakGiveUp;
   /** Whether auto-combat is switched on for this session (`SessionSwitches`). */
   combatOn(): boolean;
 }
@@ -132,7 +129,7 @@ export class AutoStealth implements SessionModule {
      * the same exit roll as its own (`Exits.cs:225`), so a follower has to be
      * sneaking before the leader steps (the user, 2026-11-02).
      */
-    const forMove = movement.sneak && this.events.sneakRefusals?.givenUp(state.progress) !== true;
+    const forMove = movement.sneak;
     if (!forOpener && !forMove) return;
     if (state.stealth !== 'seen') return;
     if (this.events.escaping?.() === true) return;

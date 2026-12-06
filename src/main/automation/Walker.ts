@@ -285,7 +285,6 @@ export class Walker implements SessionModule {
     this.config = config;
     this.holds.configure(config);
     this.barriers.configure(config);
-    this.sneak.configure(config.movement);
     this.publish(); // The pace follows the combat switch (todo 129).
   }
 
