@@ -77,6 +77,12 @@ export interface AutoDropEvents {
   notice?: NoticeSink;
   /** The trace: an item kept for a quest is a drop refused, and why. */
   decided?(decision: SafetyDecision): void;
+  /**
+   * A trip is carrying items from room to room (`HouseSort`): nothing is shed
+   * under it. Festus's sort picked up a listed potion and this dropped it
+   * before the pack showed it, fifteen times over (2026-12-06).
+   */
+  carrying?(): boolean;
 }
 
 export class AutoDrop implements SessionModule {
@@ -84,6 +90,8 @@ export class AutoDrop implements SessionModule {
   private asked = new Map<string, number>();
   /** Names kept for a quest and said so, released the same way. */
   private kept = new Set<string>();
+  /** The hold for a trip carrying items was said; said again at the next one. */
+  private saidHeld = false;
 
   constructor(
     private config: DropConfig,
@@ -140,6 +148,8 @@ export class AutoDrop implements SessionModule {
       if (word === null || word.trim().toLowerCase() === 'none') return;
     }
 
+    const held = this.events.carrying?.() === true;
+    if (!held) this.saidHeld = false;
     for (const item of state.inventory.items) {
       // Worn, wielded or lit stays exactly where it is.
       if (item.equipped) continue;
@@ -160,6 +170,11 @@ export class AutoDrop implements SessionModule {
       const worthless = this.config.worthless && item.price === 0 && item.notDroppable !== true;
       if (!named && !worthless) continue;
       if (this.asked.has(carried)) continue;
+      if (held) {
+        if (!this.saidHeld) this.events.notice?.(t('automation.drop.heldForTrip'), 'drop-junk');
+        this.saidHeld = true;
+        return;
+      }
       const reason = named
         ? t('automation.drop.reasonJunk', { item: item.name })
         : t('automation.drop.reasonWorthless', { item: item.name });

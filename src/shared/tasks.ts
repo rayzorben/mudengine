@@ -8,7 +8,7 @@
  */
 
 /** Every task, in the order the card lists them. */
-export const TASK_IDS = ['treasure-dig'] as const;
+export const TASK_IDS = ['treasure-dig', 'house-sort'] as const;
 export type TaskId = (typeof TASK_IDS)[number];
 
 /** The id, or null for anything else (the IPC boundary). */
@@ -54,7 +54,36 @@ export interface DigView {
   detail: string | null;
 }
 
-export type TaskView = DigView;
+/**
+ * Where the ganghouse sort stands: walking to the next room, or in one
+ * searching, dropping what belongs there, or taking what belongs elsewhere.
+ */
+export type SortStatus = 'off' | 'walking' | 'searching' | 'dropping' | 'taking';
+
+/** The ganghouse sort as the card draws it (`HouseSort`). */
+export interface SortView {
+  id: 'house-sort';
+  on: boolean;
+  status: SortStatus;
+  /** The lap of the house this run is on; 0 while off. */
+  lap: number;
+  /** Pick-ups and drops the pack confirmed this run. */
+  moved: number;
+  /** Copies the run holds for another room. */
+  carried: number;
+}
+
+/** The sort while none runs. */
+export const SORT_OFF: SortView = {
+  id: 'house-sort',
+  on: false,
+  status: 'off',
+  lap: 0,
+  moved: 0,
+  carried: 0
+};
+
+export type TaskView = DigView | SortView;
 
 /** No task has run: the card's first draw, and a reset. */
 export const NO_TASKS: readonly TaskView[] = [];

@@ -8,14 +8,24 @@
  */
 import type { Block } from '../../shared/blocks';
 import type { CharacterState } from '../../shared/character';
-import type { TaskId, TaskView } from '../../shared/tasks';
+import type { SortView, TaskId, TaskView } from '../../shared/tasks';
 import type { CommandQueue } from './CommandQueue';
 import type { SessionModule } from './Module';
 import { TreasureDig, type DigEvents } from './TreasureDig';
 
+/** The ganghouse sort as the card switches it: a trip the session owns (`HouseSort`), so a port. */
+export interface SortSwitch {
+  view(): SortView;
+  /** Starts it, the master switch turned on first; the refusal, or null. */
+  start(): string | null;
+  /** The player's Stop, which ends the sort and the walk it is on. */
+  stop(): void;
+}
+
 export interface TaskEvents extends DigEvents {
   /** Runs `start` with the master switch on, turning it on first; the refusal, or null. */
   switchedOnFor(start: () => string | null): string | null;
+  sort: SortSwitch;
 }
 
 export class Tasks implements SessionModule {
@@ -50,7 +60,7 @@ export class Tasks implements SessionModule {
   }
 
   views(): TaskView[] {
-    return [this.dig.view];
+    return [this.dig.view, this.events.sort.view()];
   }
 
   /** The card's switch; why it did not switch, or null. */
@@ -65,6 +75,10 @@ export class Tasks implements SessionModule {
           this.dig.set(true);
           return null;
         });
+      case 'house-sort':
+        if (on) return this.events.sort.start();
+        this.events.sort.stop();
+        return null;
       default: {
         const never: never = id;
         return never;

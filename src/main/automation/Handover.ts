@@ -43,6 +43,8 @@ export interface HandoverAsk {
   /** The decision each verb is, for its echo's gear icon; omitted where the player started it. */
   decision?: DecisionKind;
   confirmMs?: number;
+  /** The first verb the pack does not confirm ends it, the rest `unsent`: a full pack refuses every `get` after. */
+  endsAtRefusal?: boolean;
 }
 
 /** A list of named counts as one name a copy: each verb a handover sends takes one. */
@@ -163,8 +165,14 @@ export class Handover {
     if (ask.receives === true ? now > before : now < before) outcome.gone.push(item);
     // Dropped from the queue unsent: nothing was refused.
     else if (sentAt === null && this.now() - queuedAt >= confirmMs) outcome.unsent.push(item);
-    else if (sentAt !== null && this.now() - sentAt >= confirmMs) outcome.unanswered.push(item);
-    else return;
+    else if (sentAt !== null && this.now() - sentAt >= confirmMs) {
+      outcome.unanswered.push(item);
+      if (ask.endsAtRefusal === true) {
+        outcome.unsent.push(...ask.items.slice(index + 1));
+        this.end({ kind: 'handed', ...outcome }, state);
+        return;
+      }
+    } else return;
     this.act(ask, index + 1, outcome, state);
   }
 

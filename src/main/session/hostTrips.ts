@@ -27,6 +27,7 @@ import {
   type ShopCatalogPlanner
 } from '../automation/ShopCatalog';
 import type { StashFetch, StashFetchEvents } from '../automation/StashFetch';
+import type { SortSwitch } from '../automation/Tasks';
 import type { Block } from '../../shared/blocks';
 import type { CharacterState } from '../../shared/character';
 import type { AutomationConfig } from '../../shared/config';
@@ -78,6 +79,23 @@ export class HostTrips implements SessionModule {
 
   get busy(): boolean {
     return this.trips.some((trip) => trip.busy);
+  }
+
+  /**
+   * A trip the player's Stop ends is under way, standing in a room or
+   * between two: the transport keeps Stop for it (`Travel.picksUp`). Festus's
+   * sort had no Stop while it worked a room (2026-12-06).
+   */
+  get stoppable(): boolean {
+    return this.find.busy || this.catalog.busy || this.houseSort.busy;
+  }
+
+  /** The ganghouse sort as the Automations card switches it; `stop` is the player's Stop. */
+  sortSwitch(tracker: { readonly current: CharacterState }, stop: () => void): SortSwitch {
+    const sort = this.houseSort;
+    // Off with no sort running stops nothing: the one Stop would end a lap too.
+    const stopSort = (): void => void (sort.busy && stop());
+    return { view: () => sort.view, start: () => sort.start(tracker.current), stop: stopSort };
   }
 
   /** A token that casts negate magic is next (`CashRun.negateDue`). */

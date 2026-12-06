@@ -53,6 +53,7 @@ beforeEach(() => {
   notices = [];
   decisions = [];
   family = 'greatermud';
+  onTrip = false;
   queue = new CommandQueue(automation, {
     send: (command, intent) => {
       sent.push(command);
@@ -71,6 +72,8 @@ let notices: string[];
 let decisions: SafetyDecision[];
 /** The server's family as `Vocabulary` reads it: GreaterMUD unless a case says otherwise. */
 let family: RealmFamily | null;
+/** A trip is carrying items from room to room (`AutoDropEvents.carrying`). */
+let onTrip: boolean;
 const make = (over: Partial<DropConfig> = {}, enabled = true): AutoDrop =>
   new AutoDrop(
     config(over),
@@ -84,12 +87,28 @@ const make = (over: Partial<DropConfig> = {}, enabled = true): AutoDrop =>
     },
     {
       notice: (message) => notices.push(message),
-      decided: (decision) => decisions.push(decision)
+      decided: (decision) => decisions.push(decision),
+      carrying: () => onTrip
     }
   );
 const drain = (): void => void vi.advanceTimersByTime(500);
 
 describe('shedding named junk', () => {
+  /* Festus, 2026-12-06: the ganghouse sort took a listed potion and this dropped it again. */
+  it('drops nothing while a trip carries items between rooms, says so once, and drops after', () => {
+    const auto = make();
+    onTrip = true;
+    auto.onCharacter(carrying([item('rusty sword')]));
+    auto.onCharacter(carrying([item('rusty sword')]));
+    drain();
+    expect(sent).toEqual([]);
+    expect(notices).toEqual([t('automation.drop.heldForTrip')]);
+    onTrip = false;
+    auto.onCharacter(carrying([item('rusty sword')]));
+    drain();
+    expect(sent).toEqual(['drop rusty sword']);
+  });
+
   it('drops an item on the list the moment the pack lists it', () => {
     const auto = make();
     auto.onCharacter(carrying([item('rusty sword')]));

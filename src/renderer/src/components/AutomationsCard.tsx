@@ -4,15 +4,21 @@ import BentoCard, { type CardChrome } from './BentoCard';
 import { keepFocus } from '../lib/focus';
 import { t } from '../lib/i18n';
 import type { SessionId } from '@shared/ipc';
-import type { DigStatus, DigView, TaskId, TaskView } from '@shared/tasks';
+import type { DigStatus, DigView, SortStatus, SortView, TaskId, TaskView } from '@shared/tasks';
 
 export interface AutomationsCardProps extends CardChrome {
   session: SessionId;
   tasks: readonly TaskView[];
 }
 
+/** A task's state in words, and the chip's tone. */
+interface StatusChip {
+  words: string;
+  tone: 'on' | 'warn' | 'off' | 'info';
+}
+
 /** The dig's state in words, and the chip's tone. */
-function digStatus(status: DigStatus): { words: string; tone: 'on' | 'warn' | 'off' | 'info' } {
+function digStatus(status: DigStatus): StatusChip {
   switch (status) {
     case 'off':
       return { words: t('cards.automations.dig.status.off'), tone: 'off' };
@@ -43,40 +49,108 @@ function digStatus(status: DigStatus): { words: string; tone: 'on' | 'warn' | 'o
   }
 }
 
-/** One task's row: its name, where it stands, its switch and its figures. */
-function TaskRow({ task, onSwitch }: { task: TaskView; onSwitch(id: TaskId, on: boolean): void }) {
-  switch (task.id) {
-    case 'treasure-dig':
-      return <DigRow dig={task} onSwitch={onSwitch} />;
+/** The sort's state in words, and the chip's tone. */
+function sortStatus(status: SortStatus): StatusChip {
+  switch (status) {
+    case 'off':
+      return { words: t('cards.automations.sort.status.off'), tone: 'off' };
+    case 'walking':
+      return { words: t('cards.automations.sort.status.walking'), tone: 'info' };
+    case 'searching':
+      return { words: t('cards.automations.sort.status.searching'), tone: 'info' };
+    case 'dropping':
+      return { words: t('cards.automations.sort.status.dropping'), tone: 'on' };
+    case 'taking':
+      return { words: t('cards.automations.sort.status.taking'), tone: 'on' };
     default: {
-      const never: never = task.id;
+      const never: never = status;
       return never;
     }
   }
 }
 
-function DigRow({ dig, onSwitch }: { dig: DigView; onSwitch(id: TaskId, on: boolean): void }) {
-  const status = digStatus(dig.status);
+type OnSwitch = (id: TaskId, on: boolean) => void;
+
+interface TaskHeadProps {
+  task: TaskView;
+  name: string;
+  status: StatusChip;
+  onSwitch: OnSwitch;
+}
+
+/** One task's row: its name, where it stands, its switch and its figures. */
+function TaskRow({ task, onSwitch }: { task: TaskView; onSwitch: OnSwitch }) {
+  switch (task.id) {
+    case 'treasure-dig':
+      return <DigRow dig={task} onSwitch={onSwitch} />;
+    case 'house-sort':
+      return <SortRow onSwitch={onSwitch} sort={task} />;
+    default: {
+      const never: never = task;
+      return never;
+    }
+  }
+}
+
+/** A row's first line: the task's name, the chip saying where it stands, and its switch. */
+function TaskHead({ task, name, status, onSwitch }: TaskHeadProps) {
+  return (
+    <div className="task-head">
+      <span className="task-name">{name}</span>
+      <span className={`chip ${status.tone}`} data-status={task.status}>
+        {status.words}
+      </span>
+      <button
+        aria-pressed={task.on}
+        className="chip pick task-switch"
+        data-action="switch-task"
+        onClick={() => onSwitch(task.id, !task.on)}
+        onMouseDown={keepFocus}
+        title={task.on ? t('cards.automations.switchOff') : t('cards.automations.switchOn')}
+        type="button"
+      >
+        {task.on ? t('cards.automations.on') : t('cards.automations.off')}
+      </button>
+    </div>
+  );
+}
+
+function SortRow({ sort, onSwitch }: { sort: SortView; onSwitch: OnSwitch }) {
+  return (
+    <section className="task-row" data-task={sort.id}>
+      <TaskHead
+        name={t('cards.automations.sort.name')}
+        onSwitch={onSwitch}
+        status={sortStatus(sort.status)}
+        task={sort}
+      />
+      <p className="task-about">{t('cards.automations.sort.about')}</p>
+      {sort.on ? (
+        <div className="readout-box">
+          <dl className="readout columns">
+            <dt>{t('cards.automations.sort.lap')}</dt>
+            <dd>{sort.lap}</dd>
+            <dt>{t('cards.automations.sort.moved')}</dt>
+            <dd>{sort.moved}</dd>
+            <dt>{t('cards.automations.sort.carried')}</dt>
+            <dd>{sort.carried}</dd>
+          </dl>
+        </div>
+      ) : null}
+    </section>
+  );
+}
+
+function DigRow({ dig, onSwitch }: { dig: DigView; onSwitch: OnSwitch }) {
   const unknown = t('cards.automations.unknown');
   return (
     <section className="task-row" data-task={dig.id}>
-      <div className="task-head">
-        <span className="task-name">{t('cards.automations.dig.name')}</span>
-        <span className={`chip ${status.tone}`} data-status={dig.status}>
-          {status.words}
-        </span>
-        <button
-          aria-pressed={dig.on}
-          className="chip pick task-switch"
-          data-action="switch-task"
-          onClick={() => onSwitch(dig.id, !dig.on)}
-          onMouseDown={keepFocus}
-          title={dig.on ? t('cards.automations.switchOff') : t('cards.automations.switchOn')}
-          type="button"
-        >
-          {dig.on ? t('cards.automations.on') : t('cards.automations.off')}
-        </button>
-      </div>
+      <TaskHead
+        name={t('cards.automations.dig.name')}
+        onSwitch={onSwitch}
+        status={digStatus(dig.status)}
+        task={dig}
+      />
       <p className="task-about">{t('cards.automations.dig.about')}</p>
       {dig.detail === null ? null : <p className="task-detail">{dig.detail}</p>}
       <div className="readout-box">
@@ -99,7 +173,7 @@ function DigRow({ dig, onSwitch }: { dig: DigView; onSwitch(id: TaskId, on: bool
 
 /**
  * The automations a player switches on and off for this character (the
- * treasure dig, for now). A switch asks main, which turns the master switch on
+ * treasure dig, the ganghouse sort). A switch asks main, which turns the master switch on
  * if it was off and says why if it would not switch; the answer is drawn under
  * the rows until the next press.
  */

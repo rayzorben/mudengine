@@ -198,7 +198,7 @@ function travel(
     trainLevel: { busy: false, abandon: vi.fn() },
     outgrown: { busy: false, abandon: vi.fn() },
     recoverGear: { busy: false, deciding: () => false },
-    hostTrips: { busy: false, abandon: vi.fn(), stop: vi.fn(), giveUp: vi.fn() },
+    hostTrips: { busy: false, stoppable: false, abandon: vi.fn(), stop: vi.fn(), giveUp: vi.fn() },
     areaSearch: { busy: false, abandon: vi.fn(), stop: vi.fn() },
     hunt: { noteStopped: vi.fn(), noteLapStopped: vi.fn() },
     itemErrand: {

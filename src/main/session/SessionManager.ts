@@ -1061,7 +1061,8 @@ export class SessionManager {
     const pile = { ...trip, ...record, busy: () => this.recoverGear.busy };
     this.deaths = afterDeath(automation, this.queue, reports, pile);
     const held = () => this.errandHeld();
-    const tripReports = { ...reports, ...tripPushes(sink) };
+    const changed = (): void => this.publisher.publishAutomation();
+    const tripReports = { ...reports, ...tripPushes(sink), changed };
     this.hostTrips = hostTrips(automation, this.queue, tripReports, { ...trip, busy: held });
     this.areaSearch = areaSearchTrip(automation, this.queue, reports, { ...trip, busy: held });
     this.trainLevel = trainTrip(automation, this.queue, reports, trip);
@@ -1186,7 +1187,7 @@ export class SessionManager {
       this.queue,
       trip.kept,
       this.vocabulary,
-      reports
+      { ...reports, carrying: () => this.hostTrips.houseSort.busy }
     );
     this.search = new AutoSearch(automation.search, automation.enabled, this.queue, {
       stateNow: () => this.tracker.current,
@@ -1570,17 +1571,16 @@ export class SessionManager {
       busy: () => this.errandHeld() || moveInFlight() || this.walker.walking,
       safety: () => this.publisher.automation.safety,
       relayer: () => this.configure(...this.configured),
-      notice,
-      changed: () => this.publisher.publishAutomation(),
+      ...{ notice, changed },
       deps: deps.extensions
     });
     this.tasks = new Tasks(automation.enabled, this.queue, {
-      ...{ stateNow: () => this.tracker.current, signs, moveInFlight, notice },
+      ...{ stateNow: () => this.tracker.current, signs, moveInFlight, notice, changed },
       combatOn: () => this.combat.switchedOn,
       wantsRest: (state) => this.recovery.restInFlight || this.recovery.wouldRest(state),
       busy: () => this.errandHeld() || this.walker.walking,
-      changed: () => this.publisher.publishAutomation(),
-      switchedOnFor: (start) => this.travel.switchedOnFor(start)
+      switchedOnFor: (start) => this.travel.switchedOnFor(start),
+      sort: this.hostTrips.sortSwitch(this.tracker, () => this.stopMoving())
     });
     const safetyParts = {
       tracker: this.tracker,

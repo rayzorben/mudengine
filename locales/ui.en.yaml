@@ -2595,6 +2595,19 @@ cards:
         noGround: no disturbed ground
         done: no spades
         refused: refused
+    sort:
+      name: Sort the ganghouse
+      about: Walks every room of the ganghouse you stand in and carries each item to the room for
+        its kind. Switch it off to stop; what it still carries stays in your inventory.
+      lap: Lap
+      moved: Moved
+      carried: Carrying
+      status:
+        off: 'off'
+        walking: walking
+        searching: searching
+        dropping: dropping
+        taking: picking up
   alerts:
     badge:
       critical: '{count} critical'
@@ -8967,6 +8980,7 @@ automation:
     endedCarrying: 'Ganghouse sort stopped after {laps} laps and {moved} pick-ups and drops, still carrying {items}.'
     endedSwitchedOff: 'Ganghouse sort stopped: automation was turned off.'
     endedStopped: 'Ganghouse sort stopped: {why}'
+    endedStoppedCarrying: 'Ganghouse sort stopped: {why} Still carrying {items}.'
     endedLeftRealm: 'Ganghouse sort stopped: the character left the realm.'
     endedRanAway: 'Ganghouse sort stopped: the character ran away.'
     endedAttacked: 'Ganghouse sort stopped: something attacked, and auto-combat is off.'
@@ -9202,6 +9216,7 @@ automation:
     reasonJunk: 'drop: {item} is on the junk list'
     reasonWorthless: 'drop: the world data values {item} at nothing'
     kept: 'Not dropping: {why}.'
+    heldForTrip: 'Auto-drop waits while the ganghouse is sorted.'
   # Getting rid of outgrown gear -- `OutgrownGear` (todo 12). {verb} is the
   # command sent: hide, sell or drop.
   outgrown:

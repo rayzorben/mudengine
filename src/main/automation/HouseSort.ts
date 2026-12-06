@@ -6,7 +6,8 @@
  * room is another, as many as the free weight holds (`Handover`, the pack the
  * confirmation). A lap that moves nothing ends it; so do `maxLaps`. Only what
  * the run picked up is ever dropped. An item no one realm row answers to is
- * left and said once. Started only standing in a ganghouse or at its door. A
+ * left and said once. Started only standing in a ganghouse or at its door,
+ * from the Automations card or the palette, and stopped from either. A
  * run away, being attacked with auto-combat off, leaving the realm, a death,
  * the switch and the player's stop end it. See `mudengine-automation` ›
  * `parts/gear.md` › *Sorting the ganghouse*.
@@ -26,6 +27,7 @@ import type { CharacterState } from '../../shared/character';
 import type { ItemEntity } from '../../shared/entities';
 import { homeOf, type HouseSortPlan, type SortPlace } from '../../shared/houseSort';
 import { sameItem } from '../../shared/items';
+import { SORT_OFF, type SortView } from '../../shared/tasks';
 import type { RoomId } from '../../shared/world';
 
 export interface HouseSortPlanner
@@ -41,13 +43,20 @@ export interface HouseSortPlanner
   nameOf(room: RoomId): string;
 }
 
-export type HouseSortEvents = TripReportEvents;
+export interface HouseSortEvents extends TripReportEvents {
+  /** The card's view moved (`view`). */
+  changed?(): void;
+}
 
-/** One copy the run carries, and the room it goes to. */
+/** One copy the run carries, the room it goes to, and what it weighs where the realm says. */
 interface Carried {
   name: string;
   to: RoomId;
+  weight: number | null;
 }
+
+/** Where a copy asked for in a room's take goes, and its weight. */
+type Taking = Omit<Carried, 'name'>;
 
 type Stage = 'between' | 'searching' | 'dropping' | 'taking';
 
@@ -59,8 +68,15 @@ interface Run {
   /** The room the search, drop or take is in. */
   room: RoomId | null;
   carried: Carried[];
-  /** The rooms the copies asked for in this room's take go to, a name each. */
-  taking: Map<string, RoomId>;
+  /** Where the copies asked for in this room's take go, a name each. */
+  taking: Map<string, Taking>;
+  /**
+   * The load the last listing stated, and the weight picked up less the
+   * weight dropped since: the server states the load only in a listing, so a
+   * run counting from the listing alone asks for more than the pack holds.
+   */
+  stated: number | null;
+  unlisted: number;
   /** Gets and drops this lap. */
   movedThisLap: number;
   moved: number;
@@ -100,7 +116,7 @@ export class HouseSort implements SessionModule {
     private enabled: boolean,
     queue: CommandQueue,
     private readonly planner: HouseSortPlanner,
-    events: HouseSortEvents = {},
+    private readonly events: HouseSortEvents = {},
     now: () => number = () => Date.now()
   ) {
     const because = (): string => t('automation.houseSort.because');
@@ -119,10 +135,25 @@ export class HouseSort implements SessionModule {
     this.handover.cancel();
     this.collect.cancel();
     this.run = null;
+    this.events.changed?.();
   }
 
   get busy(): boolean {
     return this.run !== null;
+  }
+
+  /** The run as the Automations card draws it. */
+  get view(): SortView {
+    const run = this.run;
+    if (run === null) return SORT_OFF;
+    return {
+      id: 'house-sort',
+      on: true,
+      status: run.stage === 'between' ? 'walking' : run.stage,
+      lap: run.lap,
+      moved: run.moved,
+      carried: run.carried.length
+    };
   }
 
   /** Starts the sort; its refusal, said and traced, or null once under way. */
@@ -138,7 +169,13 @@ export class HouseSort implements SessionModule {
 
   /** The player's stop, through `Travel.stopMoving`, a death or a walk back for a member. */
   stop(why: string): void {
-    this.finish(t('automation.houseSort.endedStopped', { why }), false);
+    const carried = this.run?.carried.map((each) => each.name) ?? [];
+    this.finish(
+      carried.length === 0
+        ? t('automation.houseSort.endedStopped', { why })
+        : t('automation.houseSort.endedStoppedCarrying', { why, items: carried.join(', ') }),
+      false
+    );
   }
 
   abandon(why: string): void {
@@ -187,6 +224,8 @@ export class HouseSort implements SessionModule {
       room: null,
       carried: [],
       taking: new Map(),
+      stated: null,
+      unlisted: 0,
       movedThisLap: 0,
       moved: 0,
       stuck: [],
@@ -199,6 +238,7 @@ export class HouseSort implements SessionModule {
       spare: plan.layout.spare.map((room) => this.planner.nameOf(room)).join(', ')
     });
     this.report.decided(starting, true);
+    this.events.changed?.();
     this.next(run);
     return null;
   }
@@ -230,7 +270,7 @@ export class HouseSort implements SessionModule {
 
   /** In a room of the lap: one bare search first, since a hidden pile is listed only by one. */
   private arrive(run: Run, room: RoomId): void {
-    run.stage = 'searching';
+    this.enter(run, 'searching');
     run.room = room;
     const { searchMs } = tuning().houseSort;
     const started = this.collect.start(
@@ -264,7 +304,7 @@ export class HouseSort implements SessionModule {
       this.take(run, run.room, state);
       return;
     }
-    run.stage = 'dropping';
+    this.enter(run, 'dropping');
     const place = this.planner.nameOf(run.room);
     this.handover.start(
       {
@@ -282,14 +322,15 @@ export class HouseSort implements SessionModule {
   /**
    * A `get` for each copy lying here whose category's room is another, in
    * floor order, as many as the free weight holds. An unread weight caps
-   * nothing; what is left waits for the next lap.
+   * nothing, and the first `get` the pack does not confirm ends the room's
+   * take (`You cannot carry that much!`); what is left waits for the next lap.
    */
   private take(run: Run, room: RoomId, state: CharacterState): void {
-    run.stage = 'taking';
+    this.enter(run, 'taking');
     run.taking = new Map();
     const wanted: Array<{ name: string; count: number }> = [];
     const heavy: string[] = [];
-    let load = state.inventory.encumbrance;
+    let load = this.load(run, state);
     for (const pile of [...state.room.items, ...state.room.hidden]) {
       const to = this.destination(run, pile, room);
       if (to === null || wanted.some((each) => sameItem(each.name, pile.name))) continue;
@@ -300,7 +341,7 @@ export class HouseSort implements SessionModule {
       if (count === 0) continue;
       if (load !== null && pile.encumbrance !== undefined) load += count * pile.encumbrance;
       wanted.push({ name: pile.name, count });
-      run.taking.set(pile.name, to);
+      run.taking.set(pile.name, { to, weight: pile.encumbrance ?? null });
     }
     if (heavy.length > 0) {
       const place = this.planner.nameOf(room);
@@ -318,10 +359,26 @@ export class HouseSort implements SessionModule {
         key: `${KEY}-get`,
         reason: (item) => t('automation.houseSort.reasonTake', { item }),
         receives: true,
+        endsAtRefusal: true,
         confirmMs: tuning().houseSort.confirmMs
       },
       state
     );
+  }
+
+  /** The load now: the listing's figure and what the run has moved since it was stated. */
+  private load(run: Run, state: CharacterState): number | null {
+    const stated = state.inventory.encumbrance;
+    if (stated !== run.stated) {
+      run.stated = stated;
+      run.unlisted = 0;
+    }
+    return stated === null ? null : stated + run.unlisted;
+  }
+
+  private enter(run: Run, stage: Stage): void {
+    run.stage = stage;
+    this.events.changed?.();
   }
 
   /** The room a pile here goes to, or null where it stays; an unknown one said once. */
@@ -359,7 +416,9 @@ export class HouseSort implements SessionModule {
     if (run.stage === 'dropping') {
       for (const name of [...end.gone, ...failed]) {
         const at = run.carried.findIndex((each) => each.name === name && each.to === room);
-        if (at !== -1) run.carried.splice(at, 1);
+        if (at === -1) continue;
+        const [copy] = run.carried.splice(at, 1);
+        if (end.gone.includes(name)) run.unlisted -= copy?.weight ?? 0;
       }
       this.moved(run, end.gone.length);
       if (end.gone.length > 0) {
@@ -374,8 +433,10 @@ export class HouseSort implements SessionModule {
     }
     if (run.stage !== 'taking') return;
     for (const name of end.gone) {
-      const to = run.taking.get(name);
-      if (to !== undefined) run.carried.push({ name, to });
+      const taking = run.taking.get(name);
+      if (taking === undefined) continue;
+      run.carried.push({ name, ...taking });
+      run.unlisted += taking.weight ?? 0;
     }
     this.moved(run, end.gone.length);
     if (end.gone.length > 0) {
@@ -395,7 +456,7 @@ export class HouseSort implements SessionModule {
   /** The room done: on to the next now, or on the next line once nothing holds the character. */
   private roomDone(run: Run, room: RoomId): void {
     if (this.run !== run) return;
-    run.stage = 'between';
+    this.enter(run, 'between');
     run.room = null;
     run.round.visited(room);
     if (tripHeld(this.planner, this.planner.current())) run.round.between = true;
@@ -431,6 +492,7 @@ export class HouseSort implements SessionModule {
     run.movedThisLap = 0;
     run.round = new RoomRound(run.plan.rooms, this.planner);
     this.say(t('automation.houseSort.lap', { lap: run.lap, carried: carried.length }));
+    this.events.changed?.();
     this.next(run);
   }
 
@@ -461,7 +523,9 @@ export class HouseSort implements SessionModule {
     this.run = null;
     this.handover.cancel();
     this.collect.cancel();
-    if (run !== null) this.report.decided(said, acted);
+    if (run === null) return;
+    this.report.decided(said, acted);
+    this.events.changed?.();
   }
 
   private refuse(why: string): string {

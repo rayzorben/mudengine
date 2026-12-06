@@ -262,7 +262,7 @@ export interface TravelParts {
   readonly trainLevel: Pick<TrainErrand, 'busy' | 'abandon'>;
   readonly outgrown: Pick<OutgrownGear, 'busy' | 'abandon'>;
   readonly recoverGear: Pick<GearRecovery, 'busy' | 'deciding'>;
-  readonly hostTrips: Pick<HostTrips, 'busy' | 'abandon' | 'stop' | 'giveUp'>;
+  readonly hostTrips: Pick<HostTrips, 'busy' | 'stoppable' | 'abandon' | 'stop' | 'giveUp'>;
   readonly areaSearch: Pick<AreaSearch, 'busy' | 'abandon' | 'stop'>;
   readonly hunt: Pick<AutoHunt, 'noteStopped' | 'noteLapStopped'>;
   readonly itemErrand: Pick<ItemErrand, 'running' | 'collect' | 'acquire' | 'abandon'>;
@@ -911,11 +911,13 @@ export class Travel implements SessionModule {
    * itself: the party's wait, a held trip, a walk back or the route it owes,
    * a route an errand, the keys or the fare goes first for, a route carried
    * over a lost connection, a lap that stopped on failed legs and is tried
-   * again. The transport keeps Stop for it (`WalkProgress.pickUpOwed`);
+   * again, a trip working a room between two walks (`HostTrips.stoppable`).
+   * The transport keeps Stop for it (`WalkProgress.pickUpOwed`);
    * `stopMoving` ends each one.
    */
   get picksUp(): boolean {
     return (
+      this.hostTrips.stoppable ||
       this.partyWait.holding ||
       this.heldTrip ||
       this.comeBack.active ||
