@@ -7,7 +7,7 @@
 import type { CharacterState, Vitals } from '@shared/character';
 import { doingOf, type Doing, type DoingKind } from '@shared/doing';
 import type { LoopProgress } from '@shared/loops';
-import { navigationFace } from '@shared/movement';
+import { movementOf, navigationFace, type MovementKind } from '@shared/movement';
 import type { ConnectionPhase } from '@shared/types';
 import type { AfflictionHold, WalkProgress } from '@shared/walk';
 import { t } from './i18n';
@@ -164,10 +164,23 @@ function labelOf(kind: ActivityKind, facts: ActivityFacts): string {
   }
 }
 
-/** Where the character is going: the lap and its stop, or the route's end. */
-function goingTo({ walk, loop }: ActivityFacts): (string | null)[] {
+/**
+ * Which of the two stopped, as `movementOf` reads them. A stopped lap leaves
+ * the walk holding its last leg, stopped for that leg's own reason (a fight,
+ * most often), so the walk's reason is shown only where the route is the movement.
+ */
+function stoppedKind({ walk, loop }: Pick<ActivityFacts, 'walk' | 'loop'>): MovementKind {
+  return walk.status === 'stopped' && movementOf(walk, loop).kind === 'route' ? 'route' : 'loop';
+}
+
+/** Where the character is going or was: the lap and its stop, or the route's end. */
+function goingTo(doing: Doing, facts: ActivityFacts): (string | null)[] {
+  const { walk, loop } = facts;
   if (loop.status === 'running') {
     return [loop.name, t('activityBar.trail.lap', { lap: loop.laps + 1 }), loop.stopName];
+  }
+  if (doing.kind === 'stopped') {
+    return [stoppedKind(facts) === 'loop' ? loop.name : walk.destination];
   }
   return walk.status === 'walking' ? [walk.destination] : [];
 }
@@ -197,7 +210,7 @@ function momentOf(doing: Doing, facts: ActivityFacts): string | null {
     case 'roomSpell':
       return walk.step?.name ?? null;
     case 'stopped':
-      return walk.status === 'stopped' ? walk.reason : loop.reason;
+      return stoppedKind(facts) === 'loop' ? loop.reason : walk.reason;
     case 'walking':
     case 'running':
       return nextStop(walk);
@@ -263,7 +276,7 @@ export function activityOf(facts: ActivityFacts): Activity {
     kind,
     tone: TONES[kind],
     label: labelOf(kind, facts),
-    trail: [...goingTo(facts), momentOf(doing, facts)].filter(
+    trail: [...goingTo(doing, facts), momentOf(doing, facts)].filter(
       (crumb): crumb is string => crumb !== null && crumb !== ''
     ),
     count: countOf(kind, facts, track),

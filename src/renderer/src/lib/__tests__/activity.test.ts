@@ -118,6 +118,34 @@ describe('what the activity bar says', () => {
     expect(activity.trail).toEqual(['a fight started']);
   });
 
+  it('names the route that stopped beside its reason', () => {
+    const walk = walking({ status: 'stopped', reason: 'the door is shut' });
+    expect(activityOf(facts({ walk })).trail).toEqual(['Bank of Albion', 'the door is shut']);
+  });
+
+  it("says why the lap stopped, never why its last leg did, once the lap's leg is all the walk holds", () => {
+    // The leg ended on a fight two seconds before the player pressed Stop.
+    const leg = walking({ status: 'stopped', asked: false, reason: 'a fight started' });
+    const loop: LoopProgress = { ...grimRoad, status: 'stopped', reason: 'you asked it to' };
+    const activity = activityOf(facts({ walk: leg, loop }));
+    expect(activity.kind).toBe('stopped');
+    expect(activity.trail).toEqual(['Grim Road', 'you asked it to']);
+  });
+
+  it('says why a leg stopped where no lap is left to speak for it', () => {
+    const leg = walking({ status: 'stopped', asked: false, reason: 'a fight started' });
+    expect(activityOf(facts({ walk: leg })).trail).toEqual(['Bank of Albion', 'a fight started']);
+  });
+
+  it("says why the lap stopped where the player's own route arrived after it", () => {
+    const arrived = walking({ status: 'arrived' });
+    const loop: LoopProgress = { ...grimRoad, status: 'stopped', reason: 'you asked it to' };
+    expect(activityOf(facts({ walk: arrived, loop })).trail).toEqual([
+      'Grim Road',
+      'you asked it to'
+    ]);
+  });
+
   it('names what is fought', () => {
     const activity = activityOf(facts({ inCombat: true, target: 'seaman' }));
     expect(activity.tone).toBe('fight');
