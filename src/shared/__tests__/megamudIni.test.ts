@@ -172,6 +172,84 @@ describe('a MegaMUD character file', () => {
     expect(opener('CanBackStab=0\nPreAttack=mmis')).toBe('mmis');
   });
 
+  describe('heal spells', () => {
+    const heals = (...lines: string[]): LayerWrite[] =>
+      megamudWrites(readIni(['[MegaMud]', ...lines].join('\n')));
+    const HEALTH = [
+      '[Health]',
+      'HpHeal%=60',
+      'HpHealMinor%=85',
+      'ManaHeal%=30',
+      'ManaHealMinor%=50'
+    ];
+
+    it('takes the major heal and both party settings from a file that fills them in', () => {
+      const writes = heals(
+        ...HEALTH,
+        '[Spells]',
+        'HealCmd=mahe',
+        'HealCmd2=mihe',
+        '[Party]',
+        'PartyHeal1%=80',
+        'PartyHeal1=mihe',
+        'PartyHeal2=mahe'
+      );
+      expect(at(writes, 'spells.heal')).toBe('mahe');
+      expect(at(writes, 'spells.healBelow')).toBe(0.6);
+      expect(at(writes, 'spells.healMinMana')).toBe(0.3);
+      expect(at(writes, 'spells.healPartyWith')).toBe('mihe');
+      expect(at(writes, 'spells.healParty')).toBe(true);
+    });
+
+    it('takes the minor heal, with its own thresholds, where the major is blank', () => {
+      const writes = heals(...HEALTH, '[Spells]', 'HealCmd=', 'HealCmd2=mihe');
+      expect(at(writes, 'spells.heal')).toBe('mihe');
+      expect(at(writes, 'spells.healBelow')).toBe(0.85);
+      expect(at(writes, 'spells.healMinMana')).toBe(0.5);
+      expect(at(writes, 'spells.healParty')).toBeUndefined();
+    });
+
+    it('takes the second party heal, then the area heal, where the first is blank', () => {
+      const second = heals('[Party]', 'PartyHeal1=', 'PartyHeal2=mahe', 'PartyHealArea=hrai');
+      expect(at(second, 'spells.healPartyWith')).toBe('mahe');
+      const area = heals('[Party]', 'PartyHealArea=hrai');
+      expect(at(area, 'spells.healPartyWith')).toBe('hrai');
+      expect(at(area, 'spells.healParty')).toBe(true);
+    });
+
+    it("heals the party at the party heal's percentage where the character has no heal", () => {
+      const writes = heals(...HEALTH, '[Party]', 'PartyHeal2%=65', 'PartyHeal2=mahe');
+      expect(at(writes, 'spells.heal')).toBeUndefined();
+      expect(at(writes, 'spells.healBelow')).toBe(0.65);
+      expect(at(writes, 'spells.healMinMana')).toBe(0.3);
+    });
+
+    it('reads the active config profile over each page it is enabled on', () => {
+      const file = [
+        ...HEALTH,
+        '[Spells]',
+        'HealCmd=mihe',
+        'RegenCmd=regn',
+        '[Comms]',
+        'ActiveProfile=2',
+        '[Spells.P2]',
+        'Enabled=1',
+        'HealCmd=mahe',
+        '[Health.P2]',
+        'Enabled=0',
+        'HpHeal%=10'
+      ];
+      const writes = heals(...file);
+      expect(at(writes, 'spells.heal')).toBe('mahe');
+      expect(at(writes, 'health.restSpell')).toBe('regn');
+      expect(at(writes, 'spells.healBelow')).toBe(0.6);
+      const first = heals(
+        ...file.map((line) => (line === 'ActiveProfile=2' ? 'ActiveProfile=1' : line))
+      );
+      expect(at(first, 'spells.heal')).toBe('mihe');
+    });
+  });
+
   it('writes only settings the client has, each as the options file reads it back', () => {
     const full = [
       SAMPLE,
@@ -188,7 +266,7 @@ describe('a MegaMUD character file', () => {
       'MultAttack=fbal',
       'PreMultAttack=flas',
       '[Party]',
-      'PartyHeal1=mend',
+      'PartyHeal2=mend',
       '[Player]',
       'Name=Rayzor'
     ].join('\n');

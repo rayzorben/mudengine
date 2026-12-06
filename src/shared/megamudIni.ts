@@ -8,7 +8,9 @@
  * numbering is not documented), `AttackNeutral` (four engage policies here,
  * and MegaMUD 2.0 narrowed the switch to monsters marked not hostile),
  * `MaxMstrExp` (a room's total here it is one monster's). A blank text key is
- * a field nobody filled in, so it changes nothing. Pure: main reads the file.
+ * a field nobody filled in, so it changes nothing. `sample.ini` has no config
+ * profile; the key and section names for one are the ones `megamud.exe`
+ * holds. Pure: main reads the file.
  */
 import { DENOMINATIONS, type Denomination } from './character';
 import { BLESSING_FALLBACK_MIN_S, type BlessingConfig } from './blessings';
@@ -109,15 +111,12 @@ const ROWS: readonly Row[] = [
   row('Health', 'ManaFull%', 'health.restToMana', shareOf),
   row('Health', 'UseMeditate', 'health.useMeditate', switchOf),
   row('Health', 'MeditateB4Rest', 'health.meditateFirst', switchOf),
-  row('Health', 'HpHeal%', 'spells.healBelow', shareOf),
   row('Health', 'HpHealAtt%', 'spells.healBelowInCombat', shareOf),
-  row('Health', 'ManaHeal%', 'spells.healMinMana', shareOf),
   row('Health', 'HpRun%', 'safety.retreat.enabled', onAbove),
   row('Health', 'HpRun%', 'safety.retreat.belowHealth', shareOf),
   row('Health', 'ManaRun%', 'safety.retreat.belowMana', shareOf),
   row('Health', 'HpLogoff%', 'safety.hangUp.enabled', onAbove),
   row('Health', 'HpLogoff%', 'safety.hangUp.belowHealth', shareOf),
-  row('Spells', 'HealCmd', 'spells.heal', spellOf),
   row('Spells', 'RegenCmd', 'health.restSpell', spellOf),
   row('Spells', 'BlindCmd', 'spells.cures.blindness', spellOf),
   row('Spells', 'PoisonCmd', 'spells.cures.poison', spellOf),
@@ -149,7 +148,6 @@ const ROWS: readonly Row[] = [
   row('Party', 'AskHealth', 'party.askHealth', switchOf),
   row('Party', 'ParPeriod', 'party.parSeconds', wholeOf),
   row('Party', 'ParAfterRound', 'party.parAfterRound', switchOf),
-  row('Party', 'PartyHeal1', 'spells.healPartyWith', spellOf),
   row('Cash', 'StashCoin', 'banking.autoDeposit', switchOf),
   row('Other', 'CanPickLocks', 'movement.pickLocks', switchOf),
   row('Other', 'PickMax', 'movement.pickTries', wholeOf),
@@ -244,13 +242,96 @@ function blessings(ini: IniSections): BlessingConfig[] | undefined {
   return rows.length > 0 ? rows : undefined;
 }
 
+/** A section and a key in it. */
+type IniKey = readonly [section: string, key: string];
+
+/** One of MegaMUD's heal slots: the spell, and the thresholds it is cast by. */
+interface HealSlot {
+  spell: IniKey;
+  below: IniKey;
+  minMana: IniKey;
+}
+
+const MANA_HEAL: IniKey = ['Health', 'ManaHeal%'];
+
+/** The major heal, then the minor one MegaMUD 2.0 added (*Heal HPs* on the Spells page). */
+const OWN_HEALS: readonly HealSlot[] = [
+  { spell: ['Spells', 'HealCmd'], below: ['Health', 'HpHeal%'], minMana: MANA_HEAL },
+  {
+    spell: ['Spells', 'HealCmd2'],
+    below: ['Health', 'HpHealMinor%'],
+    minMana: ['Health', 'ManaHealMinor%']
+  }
+];
+
+/** *Party Heals* on the Party page: the two spells and the area heal, each with its percentage. */
+const PARTY_HEALS: readonly HealSlot[] = [
+  { spell: ['Party', 'PartyHeal1'], below: ['Party', 'PartyHeal1%'], minMana: MANA_HEAL },
+  { spell: ['Party', 'PartyHeal2'], below: ['Party', 'PartyHeal2%'], minMana: MANA_HEAL },
+  { spell: ['Party', 'PartyHealArea'], below: ['Party', 'PartyHealArea%'], minMana: MANA_HEAL }
+];
+
+/** The settings an empty heal page still states: when to heal, and on how much mana. */
+const NO_HEAL: Pick<HealSlot, 'below' | 'minMana'> = OWN_HEALS[0]!;
+
+/**
+ * The heal spells. MegaMUD has two slots for this character and three for the
+ * party where this client has one each, so each takes the first slot filled
+ * in: a file with only the minor heal, or only the second party heal, still
+ * heals. A party heal turns Heal Party on, which is off until asked for here
+ * and has no switch in MegaMUD. The one *heal below* and its mana floor are
+ * this character's slot's, the party's where it has no heal of its own, and
+ * the major heal's where no spell is filled in at all, so a party heal's own
+ * percentage is dropped beside a heal for this character.
+ */
+function heals(ini: IniSections): Record<string, unknown> {
+  const at = ([section, key]: IniKey): string | undefined => keyOf(ini, section, key);
+  const filled = (slots: readonly HealSlot[]): HealSlot | undefined =>
+    slots.find((slot) => spellOf(at(slot.spell)) !== undefined);
+  const own = filled(OWN_HEALS);
+  const party = filled(PARTY_HEALS);
+  const cast = own ?? party ?? NO_HEAL;
+  return {
+    'spells.heal': own && spellOf(at(own.spell)),
+    'spells.healPartyWith': party && spellOf(at(party.spell)),
+    'spells.healParty': party ? true : undefined,
+    'spells.healBelow': shareOf(at(cast.below)),
+    'spells.healMinMana': shareOf(at(cast.minMana))
+  };
+}
+
+/** The pages a 2.1 config profile keeps its own copy of. */
+const PROFILE_PAGES = ['combat', 'health', 'spells'] as const;
+
+/**
+ * The file as MegaMUD plays it: where a config profile past the first is
+ * active (`ActiveProfile`, 2.1), each page that profile is enabled on
+ * (`[Spells.P2]` with `Enabled=1`) is read over the page itself. A page it is
+ * not enabled on falls back to the page itself, as Profile 1.
+ */
+function activePages(ini: IniSections): IniSections {
+  const active = [...ini.values()]
+    .map((keys) => wholeOf(keys.get('activeprofile')))
+    .find((n) => n !== undefined);
+  if (active === undefined || active < 2) return ini;
+  const pages = new Map(ini);
+  for (const page of PROFILE_PAGES) {
+    const profile = ini.get(`${page}.p${active}`);
+    if (profile === undefined || profile.get('enabled') !== '1') continue;
+    pages.set(page, new Map([...(ini.get(page) ?? []), ...profile]));
+  }
+  return pages;
+}
+
 /** The settings a MegaMUD character file states, one write a setting, in the file's terms. */
-export function megamudWrites(ini: IniSections): LayerWrite[] {
+export function megamudWrites(file: IniSections): LayerWrite[] {
+  const ini = activePages(file);
   const writes: LayerWrite[] = [];
   const put = (path: string, value: unknown): void => {
     if (value !== undefined) writes.push([path.split('.'), value]);
   };
   for (const { section, key, path, read } of ROWS) put(path, read(keyOf(ini, section, key)));
+  for (const [path, value] of Object.entries(heals(ini))) put(path, value);
   put('combat.attack', attack(ini));
   put('combat.opener', opener(ini));
   put('loot.coinKinds', coinKinds(ini));
