@@ -1,5 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
+import ts from 'typescript';
 
 /**
  * Every file under a directory whose name matches, never entering
@@ -37,6 +38,54 @@ export function sourceFiles(dir: string): string[] {
 /** A path as the guards print and compare it: repo-relative, with `/`. */
 export function repoPath(file: string): string {
   return path.relative(path.resolve('.'), path.resolve(file)).split(path.sep).join('/');
+}
+
+/** Source text as a syntax tree, TSX or TS by the name's extension. */
+export function parsedSource(name: string, text: string): ts.SourceFile {
+  const kind = name.endsWith('.tsx') ? ts.ScriptKind.TSX : ts.ScriptKind.TS;
+  return ts.createSourceFile(name, text, ts.ScriptTarget.Latest, true, kind);
+}
+
+/** What a call is a call to: `f(...)`, `a.f(...)` and `a?.f(...)` alike. */
+export function calleeOf(call: ts.CallExpression): string | null {
+  const callee = call.expression;
+  if (ts.isIdentifier(callee)) return callee.text;
+  if (ts.isPropertyAccessExpression(callee)) return callee.name.text;
+  return null;
+}
+
+/** The line of every call in a tree that `flags` picks out. */
+export function flaggedCallLines(
+  source: ts.SourceFile,
+  flags: (call: ts.CallExpression) => boolean
+): number[] {
+  const lines: number[] = [];
+  const visit = (node: ts.Node): void => {
+    if (ts.isCallExpression(node) && flags(node)) {
+      lines.push(source.getLineAndCharacterOfPosition(node.getStart(source)).line + 1);
+    }
+    ts.forEachChild(node, visit);
+  };
+  visit(source);
+  return lines;
+}
+
+/**
+ * Every call `flags` picks out in the sources under `dir`, as `path:line`.
+ * A file without `word` has no such call and is not parsed.
+ */
+export function flaggedCalls(
+  dir: string,
+  word: string,
+  flags: (call: ts.CallExpression) => boolean
+): string[] {
+  return sourceFiles(dir).flatMap((file) => {
+    const text = fs.readFileSync(file, 'utf8');
+    if (!text.includes(word)) return [];
+    return flaggedCallLines(parsedSource(file, text), flags).map(
+      (line) => `${repoPath(file)}:${line}`
+    );
+  });
 }
 
 /**

@@ -105,7 +105,10 @@ function PhoneChat({
     [talk, filter]
   );
   const end = useRef<HTMLLIElement>(null);
-  useLayoutEffect(() => end.current?.scrollIntoView({ block: 'end' }), [said]);
+  // Braced: Chrome 150 returns a Promise from scrollIntoView, and React calls what an effect returns.
+  useLayoutEffect(() => {
+    end.current?.scrollIntoView({ block: 'end' });
+  }, [said]);
   return (
     <div className="phone-chat-page">
       <div aria-label={t('phone.chat.filterAria')} className="phone-filters" role="group">

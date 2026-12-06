@@ -5,7 +5,7 @@ import YAML from 'yaml';
 import ts from 'typescript';
 
 import { DEFAULT_INTERNAL, normalizeInternal, pinnedMatches } from '../internal';
-import { sourceFiles } from './sources';
+import { calleeOf, flaggedCallLines, flaggedCalls, parsedSource, sourceFiles } from './sources';
 
 /*
  * The shipped `internal.yaml` and `DEFAULT_INTERNAL` are the two halves of one
@@ -223,62 +223,27 @@ describe('the tuning block', () => {
   it('names every interval period, never a bare number', () => {
     // The detector on a snippet it must and must not flag: the positive
     // control an empty list of offenders needs before it can mean anything.
-    const probe = ts.createSourceFile(
+    const probe = parsedSource(
       'probe.ts',
       [
         'setInterval(f, 1000);',
         'window.setInterval(f, 60 * 1000);',
         'setInterval(f, tuning().files.pollIntervalMs);',
         'setInterval(f, every);'
-      ].join('\n'),
-      ts.ScriptTarget.Latest,
-      true
+      ].join('\n')
     );
-    expect(barePeriods(probe)).toEqual([1, 2]);
+    expect(flaggedCallLines(probe, barePeriod)).toEqual([1, 2]);
 
-    const offenders: string[] = [];
-    const files = sourceFiles(path.resolve('src'));
-    for (const file of files) {
-      const text = fs.readFileSync(file, 'utf8');
-      // A file without the word has no call to walk.
-      if (!text.includes('setInterval')) continue;
-      const source = ts.createSourceFile(
-        file,
-        text,
-        ts.ScriptTarget.Latest,
-        true,
-        file.endsWith('.tsx') ? ts.ScriptKind.TSX : ts.ScriptKind.TS
-      );
-      for (const line of barePeriods(source)) {
-        offenders.push(`${path.relative(process.cwd(), file)}:${line}`);
-      }
-    }
+    const offenders = flaggedCalls(path.resolve('src'), 'setInterval', barePeriod);
     expect(offenders).toEqual([]);
   });
 });
 
-/** The line of every `setInterval` in a file whose period is literals through and through. */
-function barePeriods(source: ts.SourceFile): number[] {
-  const lines: number[] = [];
-  const visit = (node: ts.Node): void => {
-    if (ts.isCallExpression(node) && calleeOf(node) === 'setInterval') {
-      const period = node.arguments[1];
-      if (period === undefined || !namesSomething(period)) {
-        lines.push(source.getLineAndCharacterOfPosition(node.getStart(source)).line + 1);
-      }
-    }
-    ts.forEachChild(node, visit);
-  };
-  visit(source);
-  return lines;
-}
-
-/** What a call is a call to: `setInterval(...)` and `window.setInterval(...)` alike. */
-function calleeOf(call: ts.CallExpression): string | null {
-  const callee = call.expression;
-  if (ts.isIdentifier(callee)) return callee.text;
-  if (ts.isPropertyAccessExpression(callee)) return callee.name.text;
-  return null;
+/** Whether a call is a `setInterval` whose period is literals through and through. */
+function barePeriod(call: ts.CallExpression): boolean {
+  if (calleeOf(call) !== 'setInterval') return false;
+  const period = call.arguments[1];
+  return period === undefined || !namesSomething(period);
 }
 
 /** Whether an expression names anything — a call, a field, a variable — or is literals through and through. */
