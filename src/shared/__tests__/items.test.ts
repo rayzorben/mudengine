@@ -9,6 +9,7 @@ import {
   itemInvocation,
   slotNameOf,
   WEAPON_WORN,
+  WORN_SLOT,
   wornOfWord
 } from '../items';
 
@@ -266,6 +267,17 @@ describe('a printed slot word, back to its Worn code', () => {
     expect(wornOfWord('off-hand')).toBe(12);
     expect(wornOfWord('Two handed')).toBe(WEAPON_WORN);
     expect(wornOfWord('Resting')).toBeNull();
+  });
+
+  it('reads every word of the table back to its own code, in any case and spacing', () => {
+    for (const [code, slot] of Object.entries(WORN_SLOT)) {
+      expect(wornOfWord(slot), slot).toBe(Number(code));
+      expect(wornOfWord(`  ${slot.toUpperCase()} `), slot).toBe(Number(code));
+    }
+    // A word that names a property of every object names no slot.
+    for (const word of ['constructor', 'toString', '__proto__', '']) {
+      expect(wornOfWord(word), word).toBeNull();
+    }
   });
 
   it('names the realm’s slot for an alias, and nothing for a word that names none', () => {

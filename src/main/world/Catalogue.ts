@@ -84,6 +84,7 @@ import { DENOMINATIONS, type AttributeSpans, type Denomination } from '../../sha
 import type { SpellOption } from '../../shared/ipc';
 import type { RealmFamily } from '../../shared/realm';
 import type { RealmHeader } from './realmHeader';
+import { spellWordsOf, type SpellWords } from './spellWords';
 import { castBy, picksRead, NO_SUPPLY, readSupply, type WorldSupply } from './supply';
 import { fightSpells } from '../../shared/summons';
 import { hasOwnClock } from '../../shared/mobFind';
@@ -1406,6 +1407,8 @@ export class Catalogue {
   private spells: WorldSpell[] = [];
   /** The same rows by id — see `spellById` for why this is not a scan. */
   private spellsById = new Map<number, WorldSpell>();
+  /** `spellNamed`'s index, built on the first ask. */
+  private spellWords: SpellWords | null = null;
   /** `spellsByMessage`'s answer, per ability. */
   private readonly messageRows = new Map<number, ReadonlyMap<number, readonly string[]>>();
 
@@ -1498,6 +1501,7 @@ export class Catalogue {
     }
     this.spells = spells;
     this.spellsById = new Map(spells.map((spell) => [spell.id, spell]));
+    this.spellWords = null;
     this.messageRows.clear();
   }
 
@@ -1557,16 +1561,17 @@ export class Catalogue {
    * because it is the realm's own second spelling of the same row. Null is
    * *the realm does not name it*, which for a converted derivative realm is a
    * real answer and never an error.
+   *
+   * Read from an index built once per table. A character update asks this for
+   * every effect up, blessing configured and spell in the book, and walking
+   * the table each time was a third of main's time reading a session
+   * (2026-12-06).
    */
   spellNamed(word: string): WorldSpell | null {
     const needle = word.trim().toLowerCase();
     if (needle.length === 0) return null;
-    let byShort: WorldSpell | null = null;
-    for (const spell of this.spells) {
-      if (spell.name.toLowerCase() === needle) return spell;
-      if (byShort === null && spell.short?.toLowerCase() === needle) byShort = spell;
-    }
-    return byShort;
+    this.spellWords ??= spellWordsOf(this.spells);
+    return this.spellWords.byName.get(needle) ?? this.spellWords.byShort.get(needle) ?? null;
   }
 
   /**

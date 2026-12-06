@@ -167,15 +167,22 @@ export const OFF_HAND_WORN = 12;
  */
 const WORN_ALIASES: Readonly<Record<string, number>> = { 'two handed': WEAPON_WORN };
 
+/**
+ * Each printed slot word, lower-cased, to its `Items.Worn` code: an alias
+ * first, then the table's own word. Built once: the weapon in hand is asked
+ * for on every character update, once per item carried.
+ */
+const WORN_OF_WORD: ReadonlyMap<string, number> = new Map([
+  ...Object.entries(WORN_SLOT).map(([code, slot]): [string, number] => [
+    slot.toLowerCase(),
+    Number(code)
+  ]),
+  ...Object.entries(WORN_ALIASES)
+]);
+
 /** The `Items.Worn` code a printed slot word names, or null for a word that names none. */
 export function wornOfWord(word: string): number | null {
-  const key = word.trim().toLowerCase();
-  const alias = WORN_ALIASES[key];
-  if (alias !== undefined) return alias;
-  for (const [code, slot] of Object.entries(WORN_SLOT)) {
-    if (slot.toLowerCase() === key) return Number(code);
-  }
-  return null;
+  return WORN_OF_WORD.get(word.trim().toLowerCase()) ?? null;
 }
 
 /**

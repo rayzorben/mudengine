@@ -25,7 +25,8 @@ import {
   type FightSetupSession
 } from './FightSetup';
 import { standingOf, type CharacterState } from '../../shared/character';
-import { waitsToBeStruck } from '../../shared/mobs';
+import { waitsToBeStruck, type Standing } from '../../shared/mobs';
+import { realmLairs } from './realmLairs';
 import { SlicedSimulator } from './slicedSimulator';
 import type { FightSimulator } from '../../shared/simulator';
 import type { HarmOdds, HarmPrediction } from '../../shared/harm';
@@ -284,13 +285,16 @@ export class OddsBook implements SessionModule {
    */
   private lairJob(room: WorldRoom, way: LairWay): Job & { kind: 'lair' } {
     const key = lairKey(room.lair ?? '');
-    const standing = standingOf(this.tracker.current);
-    const passes =
-      way === 'pass' &&
-      (this.world?.lairEntities(room) ?? []).some((entity) => waitsToBeStruck(entity, standing));
-    return passes
-      ? { kind: 'lair', key: `${key}#pass`, room, way }
-      : { kind: 'lair', key, room, way: 'hunt' };
+    return way === 'pass' && this.someWait(room, standingOf(this.tracker.current))
+      ? passJob(key, room)
+      : huntJob(key, room);
+  }
+
+  /** Whether some of what a lair spawns waits to be struck by a character of this standing. */
+  private someWait(room: WorldRoom, standing: Standing): boolean {
+    return (this.world?.lairEntities(room) ?? []).some((entity) =>
+      waitsToBeStruck(entity, standing)
+    );
   }
 
   /** The lair fights not yet run for the character as it stands (hunts and passes): those queued and the one part way. */
@@ -376,25 +380,22 @@ export class OddsBook implements SessionModule {
    * lairs' monsters read of the character (`waitsToBeStruck`: the alignment
    * and the pack). A buff that lapses moves the book's key and not these, and
    * walking every room again for each new book was a tenth of a status line
-   * (2026-11-04).
+   * (2026-11-04). The lairs are the realm's and read once per world
+   * (`realmLairs`); only which of them is run past is the character's.
    */
   private readonly owedJobs = keptByParts(
     2,
     (world: OddsWorld, _alignment: unknown, _pack: unknown): readonly Job[] => {
-      const hunts: Job[] = [];
-      const passes: Job[] = [];
-      const seen = new Set<string>();
-      for (const room of world.everyRoom()) {
-        if (room.lair === undefined) continue;
-        const hunt = this.lairJob(room, 'hunt');
-        if (seen.has(hunt.key)) continue;
-        seen.add(hunt.key);
-        hunts.push(hunt);
+      const standing = standingOf(this.tracker.current);
+      const lairs = realmLairs(world);
+      return [
+        ...lairs.map(({ key, room }): Job => huntJob(key, room)),
         // Its pass where some of it waits to be struck; the hunt's own fight where none does.
-        const pass = this.lairJob(room, 'pass');
-        if (pass.key !== hunt.key) passes.push(pass);
-      }
-      return [...hunts, ...passes, ...world.mobNames().map((name): Job => ({ kind: 'mob', name }))];
+        ...lairs
+          .filter(({ room }) => this.someWait(room, standing))
+          .map(({ key, room }): Job => passJob(key, room)),
+        ...world.mobNames().map((name): Job => ({ kind: 'mob', name }))
+      ];
     }
   );
 
@@ -518,6 +519,16 @@ export class OddsBook implements SessionModule {
       ...(job.kind === 'lair' && job.way === 'pass' ? { passing: true } : {})
     };
   }
+}
+
+/** A lair hunted: all of what it spawns, fought. */
+function huntJob(key: string, room: WorldRoom): Job & { kind: 'lair' } {
+  return { kind: 'lair', key, room, way: 'hunt' };
+}
+
+/** A lair run past, kept apart from its hunt. */
+function passJob(key: string, room: WorldRoom): Job & { kind: 'lair' } {
+  return { kind: 'lair', key: `${key}#pass`, room, way: 'pass' };
 }
 
 /** What a job is asked and told by. */

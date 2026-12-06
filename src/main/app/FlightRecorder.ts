@@ -9,12 +9,11 @@
  * chunk is dropped. A stall across the end of a chunk is judged as two
  * halves, and the moment between one chunk and the next is not sampled.
  *
- * The thread is whatever `ProfilerPort` reaches: main through `node:inspector`,
- * a window through its debugger. A port that cannot start is said once in the
- * log and left alone.
+ * The thread is whatever `ProfilerPort` reaches: main through `node:inspector`
+ * (`mainProfiler.ts`), a window through its debugger. A port that cannot
+ * start is said once in the log and left alone.
  */
 import fs from 'node:fs/promises';
-import { Session } from 'node:inspector/promises';
 import path from 'node:path';
 
 import { appendRotating } from './appendRotating';
@@ -22,26 +21,6 @@ import { tuning } from './tuning';
 import { stallsIn } from './stallProfile';
 import type { CpuProfile, ProfilerPort } from '../../shared/profiler';
 import { errorMessage, timeOfDay } from '../../shared/values';
-
-/** Main's own thread, through `node:inspector` in this process, connected when first started. */
-export function mainThreadProfiler(): ProfilerPort {
-  let session: Session | null = null;
-  return {
-    start: async (intervalUs) => {
-      if (session === null) {
-        session = new Session();
-        session.connect();
-      }
-      await session.post('Profiler.enable');
-      await session.post('Profiler.setSamplingInterval', { interval: intervalUs });
-      await session.post('Profiler.start');
-    },
-    stop: async () => {
-      if (session === null) throw new Error('the profiler was never started');
-      return (await session.post('Profiler.stop')).profile as CpuProfile;
-    }
-  };
-}
 
 export interface FlightRecorderOptions {
   /** `main`, or a window's name: in each file's name and each log line. */

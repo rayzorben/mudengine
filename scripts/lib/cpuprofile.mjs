@@ -76,7 +76,8 @@ function isComponentSource(source) {
   );
 }
 
-const percentile = (sorted, p) =>
+/** The value `p` of the way up a sorted list of figures; 0 for none. */
+export const percentile = (sorted, p) =>
   sorted.length === 0 ? 0 : sorted[Math.min(sorted.length - 1, Math.floor(sorted.length * p))];
 
 /**
