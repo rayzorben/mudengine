@@ -7,6 +7,7 @@
  */
 import { MAP_CELL, STEP, type MapAway, type MapDrawing, type MapNode } from '@shared/map';
 import type { Direction, RequirementKind, ShopKind } from '@shared/world';
+import { round } from './mapPicture';
 
 /** The plane's eight directions round the compass, each the layout's own step (`STEP`). */
 const ROUND: readonly Direction[] = ['n', 'ne', 'e', 'se', 's', 'sw', 'w', 'nw'];
@@ -127,6 +128,24 @@ export function placeOf(node: Pick<MapNode, 'kind' | 'place'>): PlaceGlyph | nul
       return never;
     }
   }
+}
+
+/**
+ * An arrowhead centred on a point, pointing along `angle` (radians): the way
+ * the character last moved, in its tile, and the edge mark's pointer.
+ */
+export function headingPoints(at: { x: number; y: number }, angle: number, size: number): string {
+  const point = (along: number, across: number): string => {
+    const x = at.x + Math.cos(angle) * along - Math.sin(angle) * across;
+    const y = at.y + Math.sin(angle) * along + Math.cos(angle) * across;
+    return `${round(x)},${round(y)}`;
+  };
+  return [
+    point(size, 0),
+    point(-size * 0.7, size * 0.65),
+    point(-size * 0.35, 0),
+    point(-size * 0.7, -size * 0.65)
+  ].join(' ');
 }
 
 function shopGlyph(place: ShopKind): PlaceGlyph {

@@ -220,6 +220,16 @@
   /* The corpse's gravestone on the map: EGA light magenta at about two-thirds
      saturation, the one hue the map does not already spend. */
   --mark-corpse: #e07ae6;
+  /* The map's area glows zoomed out (`mapAreas`, `AREA_HUES`): hues the theme
+     already has, so every theme repaints them. */
+  --map-area-0: var(--accent);
+  --map-area-1: var(--ok);
+  --map-area-2: var(--pending);
+  --map-area-3: var(--game-temple);
+  --map-area-4: var(--game-trainer);
+  --map-area-5: var(--game-mana);
+  --map-area-6: var(--game-shop);
+  --map-area-7: var(--marker);
   /* One beat of the gravestone's pulse; two rings, half a beat apart. */
   --dur-beacon: 2.4s;
   /* One breath of a ring that says "pending, look here" (`ring-pulse`). */

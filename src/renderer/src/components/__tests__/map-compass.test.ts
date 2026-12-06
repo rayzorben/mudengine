@@ -57,6 +57,7 @@ const draw = (style: MapStyle, detail: MapDetail = 'full'): void =>
       detail,
       onLook: () => undefined,
       style,
+      walker: null,
       viewport: { view: { perRoom: 30, pan: { x: 0, y: 0 } }, box: { width: 300, height: 200 } }
     })
   );
@@ -120,5 +121,86 @@ describe('the exit compass', () => {
     expect(
       probe.root().find((node) => node.props.className === 'map-plan').props['data-style']
     ).toBe('classic');
+  });
+});
+
+/*
+ * The user, 2026-12-06: bosses and their respawn clock, the character's name,
+ * heading and footsteps, an arrow on the edge, and areas named zoomed out.
+ */
+describe('the compass marking bosses and the character', () => {
+  const minute = 60_000;
+  const now = Date.now();
+  const street = (id: string, gx: number, extra: Partial<MapCell> = {}) =>
+    cell(id, gx, 0, { name: 'Bandit Road', exits: ['e', 'w'], ...extra });
+  const road: LocalMap = {
+    centre: '1/1',
+    dropped: 0,
+    placed: 6,
+    extent: NO_EXTENT,
+    cells: [
+      street('1/0', -1),
+      street('1/1', 0),
+      street('1/2', 1, {
+        boss: { name: 'Bandit Chief', regenHours: 1 },
+        bossKilled: now - 10 * minute
+      }),
+      street('1/3', 2, {
+        boss: { name: 'Hill Giant', regenHours: 1 },
+        bossKilled: now - 120 * minute
+      }),
+      street('1/4', 3, { boss: { name: 'Bone Lich', regenHours: 2 } }),
+      street('1/5', 4)
+    ]
+  };
+  const home = vi.fn();
+  const walker = { name: 'Rayzor', steps: ['1/0'], home };
+  const drawRoad = (detail: MapDetail = 'full', pan = { x: 0, y: 0 }): void =>
+    probe.render(
+      createElement(MapPlan, {
+        map: road,
+        rooms: { finds: [], corpses: [] },
+        detail,
+        onLook: () => undefined,
+        style: 'compass',
+        walker,
+        viewport: { view: { perRoom: 30, pan }, box: { width: 300, height: 200 } }
+      })
+    );
+
+  it('draws each boss as down with its clock, should be up, or not killed', () => {
+    drawRoad();
+    expect(all('map-boss').map((boss) => boss.props['data-state'])).toEqual([
+      'killed',
+      'due',
+      'unknown'
+    ]);
+    expect(all('map-boss-clock')).toHaveLength(1);
+  });
+
+  it('flags the character by name, faces it the way it came, and leaves its footsteps', () => {
+    drawRoad();
+    const flag = all('map-flag')[0]!.findAll((node) => node.type === 'text');
+    expect(flag.map((text) => text.props.children)).toEqual(['Rayzor']);
+    expect(all('map-heading')).toHaveLength(1);
+    expect(all('map-steps')[0]!.findAll((node) => node.type === 'circle')).toHaveLength(1);
+  });
+
+  it('points at the character from the edge once it is out of the window, and goes back on a press', () => {
+    drawRoad();
+    expect(all('map-edge')).toHaveLength(0);
+    drawRoad('full', { x: 200, y: 0 });
+    const edge = all('map-edge')[0]!;
+    expect(edge.props['data-direction']).toBe('known');
+    edge.props.onClick();
+    expect(home).toHaveBeenCalledTimes(1);
+  });
+
+  it('glows each area zoomed out and writes its name, bosses still marked', () => {
+    drawRoad('plain');
+    expect(all('map-glow')[0]!.findAll((node) => node.type === 'circle')).toHaveLength(6);
+    const names = all('map-area-names')[0]!.findAll((node) => node.type === 'text');
+    expect(names.map((name) => name.props.children)).toEqual(['Bandit Road']);
+    expect(all('map-boss')).toHaveLength(3);
   });
 });

@@ -32,7 +32,8 @@ const BLANK: StatedRoomName = {
   avoid: false,
   hidden: false,
   minLevel: null,
-  maxLevel: null
+  maxLevel: null,
+  area: null
 };
 
 /** A level as typed, read by the rule the file is read by: blank or anything else is none. */

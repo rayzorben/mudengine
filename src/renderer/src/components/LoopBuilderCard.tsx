@@ -715,6 +715,7 @@ function LoopBuilderCard({
           centre={centre}
           empty={empty}
           focus="centre"
+          walker={null}
           load={loadMap}
           marks={marks}
           name="builder"

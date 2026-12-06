@@ -92,6 +92,25 @@ export interface MapCell {
   lairOdds?: SurvivalLevel;
   /** Protected in the realm data (`WorldRoom.safe`, todo 87). Absent is unknown. */
   safe?: true;
+  /** The boss the realm places here (`MapBoss`). Absent for a room with none. */
+  boss?: MapBoss;
+  /**
+   * When this character last killed that boss, ms since the epoch, from its
+   * fight log; sent with each answer (`MapPiece.kills`) since it moves. Absent
+   * for no kill on record.
+   */
+  bossKilled?: number;
+  /** MegaMUD's goto-list folder for this room (`RoomNickname.area`), the map's name for its area. */
+  areaName?: string;
+}
+
+/**
+ * A monster the realm places in a room (`Rooms.NPC`) with a respawn clock of
+ * its own and no shop: a boss. The clock runs from its kill.
+ */
+export interface MapBoss {
+  name: string;
+  regenHours: number;
 }
 
 export interface LocalMap {
@@ -279,6 +298,11 @@ export interface MapNode {
   exits: readonly Direction[];
   /** What kind of place the shop is, carried from `MapCell.place`. */
   place?: ShopKind;
+  /** Carried from `MapCell.boss` and `MapCell.bossKilled`. */
+  boss?: MapBoss;
+  bossKilled?: number;
+  /** Carried from `MapCell.areaName`. */
+  areaName?: string;
 }
 
 /** A corridor between two rooms the map is showing. */
@@ -386,7 +410,10 @@ export function layoutMap(map: LocalMap): MapDrawing {
       ...(cell.lairOdds === undefined ? {} : { odds: cell.lairOdds }),
       ...(cell.safe === true ? { safe: true as const } : {}),
       exits: cell.exits.filter((direction) => STEP[direction] !== null),
-      ...(cell.place === undefined ? {} : { place: cell.place })
+      ...(cell.place === undefined ? {} : { place: cell.place }),
+      ...(cell.boss === undefined ? {} : { boss: cell.boss }),
+      ...(cell.bossKilled === undefined ? {} : { bossKilled: cell.bossKilled }),
+      ...(cell.areaName === undefined ? {} : { areaName: cell.areaName })
     };
   });
 

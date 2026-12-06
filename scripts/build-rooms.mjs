@@ -47,6 +47,7 @@ const rows = fs
       minLevel: Number(field[2]),
       maxLevel: Number(field[3]),
       code: field[5],
+      area: field[6],
       name,
       id
     };
@@ -121,6 +122,7 @@ for (const row of rows) {
     `code: ${quote(row.code)}`,
     `name: ${quote(row.name)}`,
     `room: ${quote(`${room.name} ${idOf(room)}`)}`,
+    row.area ? `area: ${quote(row.area)}` : null,
     (row.flags & STOP_BEFORE) !== 0 ? 'stopBefore: true' : null,
     (row.flags & AVOID) !== 0 ? 'avoid: true' : null,
     (row.flags & HIDDEN) !== 0 ? 'hidden: true' : null,
@@ -142,8 +144,9 @@ fs.writeFileSync(
 #
 # stopBefore, avoid and hidden are MegaMUD's "Stop before entering room",
 # "Avoid this room" and "Hide in goto list"; minLevel and maxLevel its level
-# range. Its shop, bank, trainer and class fields are left out: the realm data
-# states those.
+# range. area is the goto list's folder, which the map names an area by. Its
+# shop, bank, trainer and class fields are left out: the realm data states
+# those.
 #
 # ${entries.length} of ${rows.length} rows. Dropped ${dropped.length}: no room, a name several
 # rooms share, or a typed map/room and checksum that disagree.

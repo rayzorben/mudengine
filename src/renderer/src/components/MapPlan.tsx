@@ -30,7 +30,9 @@
 import { memo, useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
 
 import { CorpseKey, CorpseMark } from './CorpseMark';
+import { AreaGlow, AreaNames } from './MapAreas';
 import { CompassKeys, CompassPicture } from './MapCompass';
+import { EdgeArrow } from './MapWalker';
 import Popup from './Popup';
 import { keepFocus } from '../lib/focus';
 import { t } from '../lib/i18n';
@@ -43,7 +45,8 @@ import {
   type AwayPress,
   type BuilderMarks,
   type PictureProps,
-  type TeleportPress
+  type TeleportPress,
+  type Walker
 } from '../lib/mapPicture';
 import { viewBoxFor, type Box, type MapDetail, type MapView, type RoomMarks } from '../lib/mapView';
 import {
@@ -59,6 +62,7 @@ import {
   type MapNode,
   type RoomKind
 } from '@shared/map';
+import { mapAreas } from '@shared/areas';
 import type { MapStyle } from '@shared/config';
 import type { SurvivalLevel } from '@shared/survival';
 import type { RoomId } from '@shared/world';
@@ -262,6 +266,8 @@ export interface MapPlanProps {
   rooms: RoomMarks;
   /** How the rooms are drawn (`ui.mapStyle`): the exit compass or the classic shapes. */
   style: MapStyle;
+  /** The character this map follows (`Walker`), or null on a map that follows nobody. */
+  walker: Walker | null;
 }
 
 const NO_ROOMS: readonly RoomId[] = [];
@@ -282,7 +288,8 @@ function MapPlan({
   path = NO_ROOMS,
   stops = NO_ROOMS,
   rooms,
-  style
+  style,
+  walker
 }: MapPlanProps) {
   const Drawn = pictureFor(style);
   /*
@@ -314,6 +321,16 @@ function MapPlan({
    * which is the `O(N²)` the standards name.
    */
   const found = useMemo(() => new Set(rooms.finds), [rooms.finds]);
+  // Zoomed out on the compass, the areas the glow and the names are drawn from, once.
+  const areas = useMemo(
+    () =>
+      style === 'compass' && detail === 'plain'
+        ? mapAreas(drawing.nodes, drawing.links, tuning().mapAreaRooms)
+        : null,
+    [style, detail, drawing]
+  );
+  // The room the character stands in, by the same rule as the loud ring; null while unknown.
+  const followed = focus === 'centre' ? you : (centre?.id ?? null);
 
   /*
    * The viewBox: the window, stated in map units about the centre room. The
@@ -349,6 +366,7 @@ function MapPlan({
       role="img"
       viewBox={viewBox}
     >
+      {areas !== null && <AreaGlow areas={areas} nodes={drawing.nodes} />}
       <Drawn
         corpses={rooms.corpses}
         corpseScale={corpseScale}
@@ -363,8 +381,20 @@ function MapPlan({
         onPeek={onPeek}
         onPeekEnd={onPeekEnd}
         trail={trail}
+        walker={walker}
         you={you}
       />
+      {/* Over the picture and outside its memo: these follow the zoom and the pan. */}
+      {areas !== null && <AreaNames areas={areas} perRoom={viewport.view.perRoom} />}
+      {style === 'compass' && walker !== null && focus !== 'destination' && (
+        <EdgeArrow
+          home={walker.home}
+          perRoom={viewport.view.perRoom}
+          placed={followed !== null && drawing.nodes.length > 0}
+          shown={shown}
+          target={drawing.nodes.find((node) => node.id === followed)}
+        />
+      )}
     </svg>
   );
 }

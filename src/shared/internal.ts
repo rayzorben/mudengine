@@ -3271,6 +3271,17 @@ const TUNING_DEFAULTS = {
      */
     mapFinderIdleMs: 60_000,
     /**
+     * The fewest rooms the map names as an area when zoomed out (`mapAreas`).
+     * A smaller stretch of one name joins the largest area beside it.
+     */
+    mapAreaRooms: 6,
+    /** How many of the rooms the character last walked through the map marks (`useFootsteps`). */
+    mapFootsteps: 6,
+    /** How large, in pixels, the map writes an area's name zoomed out (`AreaNames`). */
+    mapAreaLabelPx: 11,
+    /** The radius, in pixels, of the mark on the window's edge pointing at the character (`EdgeArrow`). */
+    mapEdgeMarkPx: 13,
+    /**
      * The fewest rooms the route panel's Legs view makes a leg of. A shorter
      * run of one name, a square or a gate between two streets, joins the leg
      * before it.

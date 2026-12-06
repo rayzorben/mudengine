@@ -13,6 +13,7 @@ import {
   inWindow,
   type LocalMap,
   type MapAway,
+  type MapBoss,
   type MapCell,
   type MapObstacle,
   type MapWindow,
@@ -26,7 +27,13 @@ import { landsInOneRoom, offPlaneWays, type PlaneGraph } from './planeSteps';
 import type { WorldGraph } from './WorldGraph';
 import { placeFlat, type FlatPlacement } from './flatPlacement';
 import type { PlacedMap } from './MapPlacements';
-import { shiftWindow, type MapAsk, type MapPiece } from '../../shared/mapPiece';
+import {
+  shiftWindow,
+  type KillsOf,
+  type MapAsk,
+  type MapPiece,
+  type PieceNotes
+} from '../../shared/mapPiece';
 
 /**
  * Which way a room leaves the plane.
@@ -54,8 +61,56 @@ export type LairLevel = (room: WorldRoom) => SurvivalLevel | null;
 /** What a map cell is built from: the rooms, the shops, the levers and the item names a door's words need. */
 export type MapCellGraph = Pick<
   WorldGraph,
-  'byId' | 'beyond' | 'shop' | 'portalsFrom' | 'leversFor' | 'item' | 'landingCount'
+  | 'byId'
+  | 'beyond'
+  | 'shop'
+  | 'portalsFrom'
+  | 'leversFor'
+  | 'item'
+  | 'landingCount'
+  | 'residentEntities'
 >;
+
+/**
+ * The room's boss: the monster the realm places there (`Rooms.NPC`) with a
+ * respawn clock of its own, in a room with no shop, since a shop's placed
+ * monster is its keeper. Null for a room with none.
+ */
+export function bossOf(
+  graph: Pick<MapCellGraph, 'residentEntities'>,
+  room: WorldRoom
+): MapBoss | null {
+  if (room.npcId === undefined || room.shop !== undefined) return null;
+  const mob = graph.residentEntities(room)[0];
+  const hours = mob?.regenHours;
+  return mob === undefined || hours === undefined || hours <= 0
+    ? null
+    : { name: mob.name, regenHours: hours };
+}
+
+const NO_NOTES: PieceNotes = { killed: () => null, area: () => null };
+
+/**
+ * The notes for one answer: the kills of every boss inside the asked window,
+ * read from the fight log once for the lot, and the area names as asked.
+ */
+export async function pieceNotes(
+  graph: Pick<MapCellGraph, 'residentEntities'>,
+  placed: PlacedMap,
+  ask: MapAsk,
+  killsOf: KillsOf,
+  area: PieceNotes['area']
+): Promise<PieceNotes> {
+  const window = shiftWindow(ask.window, placed.at);
+  const names = new Set<string>();
+  for (const { room, gx, gy } of placed.placement.rooms) {
+    if (room.npcId === undefined || !inWindow(window, gx, gy)) continue;
+    const boss = bossOf(graph, room);
+    if (boss !== null) names.add(boss.name);
+  }
+  const kills = names.size === 0 ? new Map<string, number>() : await killsOf([...names]);
+  return { killed: (boss) => kills.get(boss.name) ?? null, area };
+}
 
 /**
  * A room's cell with only what the realm row states: its name, exits and
@@ -89,6 +144,8 @@ export function mapCellOf(
   const odds = room.lair === undefined ? null : lairLevel(room);
   if (odds !== null) cell.lairOdds = odds;
   if (room.safe === true) cell.safe = true;
+  const boss = bossOf(graph, room);
+  if (boss !== null) cell.boss = boss;
 
   // A door is a property of the passage, so it travels with the exit.
   const blocked: Partial<Record<Direction, MapObstacle>> = {};
@@ -184,19 +241,28 @@ export function pieceOf(
   graph: MapCellGraph,
   placed: PlacedMap,
   ask: MapAsk,
-  lairLevel: LairLevel = () => null
+  lairLevel: LairLevel = () => null,
+  notes: PieceNotes = NO_NOTES
 ): MapPiece {
   const { frame, placement, at, centre } = placed;
   const window = shiftWindow(ask.window, at);
   const held = ask.held?.frame === frame ? ask.held.windows : [];
   const cells: MapCell[] = [];
   const odds: MapPiece['odds'] = {};
+  const kills: MapPiece['kills'] = {};
   for (const { room, gx, gy } of placement.rooms) {
     if (!inWindow(window, gx, gy)) continue;
+    const id = roomId(room.map, room.room);
     const level = room.lair === undefined ? null : lairLevel(room);
-    if (level !== null) odds[roomId(room.map, room.room)] = level;
+    if (level !== null) odds[id] = level;
+    const boss = bossOf(graph, room);
+    const killed = boss === null ? null : notes.killed(boss);
+    if (killed !== null) kills[id] = killed;
     if (held.some((rect) => inWindow(rect, gx, gy))) continue;
-    cells.push(mapCellOf(graph, room, gx, gy));
+    const cell = mapCellOf(graph, room, gx, gy);
+    const area = notes.area(id);
+    if (area !== null) cell.areaName = area;
+    cells.push(cell);
   }
   return {
     frame,
@@ -205,6 +271,7 @@ export function pieceOf(
     window,
     cells,
     odds,
+    kills,
     dropped: placement.dropped,
     placed: placement.rooms.length,
     extent: placement.extent

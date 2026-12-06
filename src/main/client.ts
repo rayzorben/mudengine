@@ -158,7 +158,8 @@ import {
 import { areaLimits, type AreaSearchPreview } from '../shared/areaSearch';
 import { asCashRunAsk, type CashRunToken } from '../shared/cashRun';
 import type { FightSummary } from '../shared/fights';
-import { pageMapsOf, pieceOf, type LairLevel } from './world/localMap';
+import { pageMapsOf, pieceNotes, pieceOf, type LairLevel } from './world/localMap';
+import { killsFrom } from './session/mapKills';
 import { MapPlacements } from './world/MapPlacements';
 import { WalkPaging } from './session/walkPaging';
 import { GameMaps } from './world/GameMaps';
@@ -2285,10 +2286,7 @@ function registerIpc(): void {
       const odds = host?.get(session)?.manager?.odds.lair(room);
       return odds?.kind === 'run' ? odds.survival.level : null;
     };
-  /*
-   * A character with no session yet is priced as one that can force nothing,
-   * which is `edgePenalty`'s own rule.
-   */
+  // A character with no session yet, priced as one that can force nothing (`edgePenalty`).
   const nobody: Traveller = { level: null, strength: null, pickSkill: undefined, wealth: null };
   // The builder drafts as the lap will walk, by distance and passability: see
   // the header of `loopDraft.ts`.
@@ -3068,12 +3066,17 @@ function registerIpc(): void {
   });
   handle(
     Invoke.localMap,
-    (_caller, session: SessionId, map: number, room: number, asked: unknown) => {
+    async (_caller, session: SessionId, map: number, room: number, asked: unknown) => {
       const world = worldFor(session);
       const ask = asMapAsk(asked, tuning().view.mapHeldWindows);
       if (!world || world.size === 0 || ask === null) return NO_PIECE;
       const placed = mapPlacements.of(world, roomId(map, room), ask.held?.frame ?? null);
-      return placed === null ? NO_PIECE : pieceOf(world, placed, ask, lairLevelOf(session));
+      if (placed === null) return NO_PIECE;
+      // Each boss's last kill off this character's fight log; MegaMUD's area names.
+      const kills = killsFrom(fightLogs.get(session), world);
+      const area = (id: RoomId): string | null => nicknamesOf(world).nameOf(id)?.area ?? null;
+      const notes = await pieceNotes(world, placed, ask, kills, area);
+      return pieceOf(world, placed, ask, lairLevelOf(session), notes);
     }
   );
   handle(Invoke.gameMap, (_caller, session: SessionId, ask: unknown) => {

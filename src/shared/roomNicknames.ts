@@ -27,6 +27,8 @@ export interface RoomNickname {
   /** The level range MegaMUD records for it; null where it records none. */
   minLevel: number | null;
   maxLevel: number | null;
+  /** The goto list's folder it sits in, `Darkwood Forest`: the map's name for its area. Null where none. */
+  area: string | null;
 }
 
 /** A code, case ignored: `vxdf` is `VXDF`. */
@@ -79,7 +81,8 @@ export function asRoomNicknames(
         avoid: row['avoid'] === true,
         hidden: row['hidden'] === true,
         minLevel: level(row['minLevel']),
-        maxLevel: level(row['maxLevel'])
+        maxLevel: level(row['maxLevel']),
+        area: areaOf(row['area'])
       }
     ];
   });
@@ -88,6 +91,10 @@ export function asRoomNicknames(
 /** A level as an entry states it: a whole number above 0, else none. */
 export const level = (value: unknown): number | null =>
   typeof value === 'number' && Number.isSafeInteger(value) && value > 0 ? value : null;
+
+/** An area as an entry states it: words, else none. */
+const areaOf = (value: unknown): string | null =>
+  typeof value === 'string' && value.trim().length > 0 ? value.trim() : null;
 
 /** Why an entry is not loaded, in words. */
 export function roomNameFaultText(fault: RoomNameFault, t: UiLookup): string {
@@ -127,6 +134,7 @@ export interface StatedRoomName {
   hidden: boolean;
   minLevel: number | null;
   maxLevel: number | null;
+  area: string | null;
 }
 
 const text = (value: unknown): string =>
@@ -146,7 +154,8 @@ export function statedRoomNames(value: unknown): StatedRoomName[] {
             avoid: entry['avoid'] === true,
             hidden: entry['hidden'] === true,
             minLevel: level(entry['minLevel']),
-            maxLevel: level(entry['maxLevel'])
+            maxLevel: level(entry['maxLevel']),
+            area: areaOf(entry['area'])
           }
         ]
       : []
@@ -179,6 +188,7 @@ function roomNameEntry(row: StatedRoomName): Record<string, unknown> {
     ...(row.avoid ? { avoid: true } : {}),
     ...(row.hidden ? { hidden: true } : {}),
     ...(row.minLevel === null ? {} : { minLevel: row.minLevel }),
-    ...(row.maxLevel === null ? {} : { maxLevel: row.maxLevel })
+    ...(row.maxLevel === null ? {} : { maxLevel: row.maxLevel }),
+    ...(row.area === null ? {} : { area: row.area })
   };
 }

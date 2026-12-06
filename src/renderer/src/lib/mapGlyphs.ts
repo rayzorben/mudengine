@@ -21,7 +21,9 @@ export type GlyphName =
   | 'clock'
   | 'unknown'
   | 'up'
-  | 'down';
+  | 'down'
+  | 'crown'
+  | 'skull';
 
 export const GLYPHS: Record<GlyphName, string> = {
   lair: 'M5 4.5l11 11M19 4.5L8 15.5M13.5 18l4.5-4.5M10.5 18L6 13.5M17 17l3 3M7 17l-3 3',
@@ -44,7 +46,10 @@ export const GLYPHS: Record<GlyphName, string> = {
   clock: 'M4 12a8 8 0 1 0 16 0a8 8 0 1 0-16 0M12 7v5l3 2',
   unknown: 'M9 9a3 3 0 1 1 4 2.8c-.7.3-1 .9-1 1.6V15M12 18.5h.1',
   up: 'M6 15l6-6 6 6',
-  down: 'M6 9l6 6 6-6'
+  down: 'M6 9l6 6 6-6',
+  crown: 'M3.5 18.5h17l-1.5-10-4.3 4L12 5.5l-2.7 7-4.3-4z',
+  skull:
+    'M12 3.5a7.5 7.5 0 0 0-7.5 7.5c0 2.6 1.3 4.3 3 5.2v3.3h9v-3.3c1.7-.9 3-2.6 3-5.2A7.5 7.5 0 0 0 12 3.5zM9 11h.1M15 11h.1M10.5 19.5v-2M13.5 19.5v-2'
 };
 
 /** The glyph a corridor's chip wears for what stands in it. A trap is its own triangle. */

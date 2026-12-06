@@ -50,6 +50,7 @@ const draw = (corpses: string[], perRoom = 30, detail: MapDetail = 'full'): void
       detail,
       onLook: () => undefined,
       style,
+      walker: null,
       viewport: { view: { perRoom, pan: { x: 0, y: 0 } }, box: { width: 300, height: 200 } }
     })
   );

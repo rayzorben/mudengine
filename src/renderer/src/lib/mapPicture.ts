@@ -88,6 +88,19 @@ export interface PictureProps {
   onPeekEnd: (() => void) | undefined;
   trail: MapTrail;
   you: RoomId | null;
+  /** The character the map follows, or null on a map that follows nobody. */
+  walker: Walker | null;
+}
+
+/**
+ * The character a map follows (user, 2026-12-06): its name for the flag over
+ * its room, the rooms it last walked through, oldest first, for its footsteps
+ * and the way it is facing, and what brings the map back to it from the edge.
+ */
+export interface Walker {
+  name: string | null;
+  steps: readonly RoomId[];
+  home: (() => void) | null;
 }
 
 /**

@@ -11,9 +11,9 @@ import { clockText, hoursClockText, regenClockText, residentClockText } from '..
 import { t } from '../lib/i18n';
 import { foughtText } from '../lib/mobRecord';
 import { ago } from '../lib/players';
+import { respawnOf } from '../lib/respawn';
 import { tuning } from '../lib/tuning';
 import type { FightSummary } from '@shared/fights';
-import { HOUR_MS } from '@shared/values';
 import type { WorldMob } from '@shared/world';
 
 type ClockMob = Pick<WorldMob, 'regenHours' | 'residentHours' | 'gameLimit' | 'rowClocks'>;
@@ -56,7 +56,6 @@ function clockOf(mob: ClockMob): { figure: string | null; what: string; hours: n
 export default function MobClock({ mob, fights }: { mob: ClockMob; fights: FightSummary | null }) {
   const { figure, what, hours } = clockOf(mob);
   const killed = fights?.latestKill ?? null;
-  const due = killed === null || hours === null ? null : killed + hours * HOUR_MS;
 
   // The band owns its clock, and only while there is a fight to count from.
   const [now, setNow] = useState(Date.now);
@@ -67,10 +66,9 @@ export default function MobClock({ mob, fights }: { mob: ClockMob; fights: Fight
     return () => clearInterval(timer);
   }, [counting]);
 
-  const share =
-    killed === null || due === null
-      ? null
-      : Math.min(1, Math.max(0, (now - killed) / (due - killed)));
+  const respawn = respawnOf(killed, hours, now);
+  const due = respawn?.due ?? null;
+  const share = respawn?.share ?? null;
   return (
     <div className="mob-clock">
       {figure !== null && <b className="mob-clock-figure">{figure}</b>}

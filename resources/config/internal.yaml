@@ -2583,6 +2583,20 @@ tuning:
     # the character again.
     mapFinderIdleMs: 60000
 
+    # The fewest rooms the map names as an area when zoomed out. A smaller
+    # stretch of one name, a cell or a gate between two streets, joins the
+    # largest area beside it.
+    mapAreaRooms: 6
+
+    # How many of the rooms the character last walked through the map marks as
+    # its footsteps.
+    mapFootsteps: 6
+
+    # How large, in pixels, the map writes an area's name zoomed out, and the
+    # radius of the mark on the window's edge pointing at the character.
+    mapAreaLabelPx: 11
+    mapEdgeMarkPx: 13
+
     # The fewest rooms the route panel's Legs view makes a leg of. A shorter run
     # of one name, a square or a gate between two streets, joins the leg before.
     routeAreaRooms: 3

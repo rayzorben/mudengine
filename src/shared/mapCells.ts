@@ -78,13 +78,15 @@ export class MapCellStore {
     const cells: MapCell[] = [];
     for (const cell of frame.cells.values()) {
       if (!inWindow(piece.window, cell.gx, cell.gy)) continue;
-      // Kept cells carry no odds (`MapPiece.cells`); this character's come with each answer.
+      // Kept cells carry no odds or kills (`MapPiece.cells`); this character's come with each answer.
       const odds = piece.odds[cell.id];
+      const killed = piece.kills[cell.id];
       cells.push({
         ...cell,
         gx: cell.gx - gx,
         gy: cell.gy - gy,
-        ...(odds === undefined ? {} : { lairOdds: odds })
+        ...(odds === undefined ? {} : { lairOdds: odds }),
+        ...(killed === undefined ? {} : { bossKilled: killed })
       });
     }
     cells.sort((a, b) => a.gy - b.gy || a.gx - b.gx);

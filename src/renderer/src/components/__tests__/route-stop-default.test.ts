@@ -36,7 +36,8 @@ describe('the route panel stopping before a boss room', () => {
     avoid: false,
     hidden: false,
     minLevel: null,
-    maxLevel: null
+    maxLevel: null,
+    area: null
   };
   const plan = (arrival: RoomNickname | null): Route => ({
     steps: [step(1523, 'Tunnel'), step(1524, 'Cave')],

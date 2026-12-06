@@ -4024,6 +4024,16 @@ cards:
       up: 'Look up, at {roomName}'
       # A way off the plane with something in it: what the press does, then what stands in the way.
       gatedTitle: '{where}. {detail}'
+    # A boss in its room's corner, by this character's last kill and the boss's respawn clock.
+    boss:
+      killed: '{name}: killed, back in {clock}'
+      due: '{name}: its respawn clock has run out since your last kill, so it should be up'
+      unknown: '{name}: no kill of it on record'
+    # The character off the window: a mark on the edge that brings the map back.
+    edge:
+      you: You
+      toward: Your room is this way. Press to go back to it.
+      unplaced: Your room is off this part of the map. Press to go back to it.
     back: Back
     backTo: Back to {roomName}
     buildAction: Build a loop or route
@@ -4040,6 +4050,10 @@ cards:
     # The exit compass: a ray from the tile for each way out, and one where no exit is drawn dim.
     legendExits: ways out
     legendHidden: hidden way out
+    legendSteps: where you came from
+    legendBossDue: boss, should be up
+    legendBossKilled: boss, killed, its clock running
+    legendBossUnknown: boss, no kill on record
     # A lair whose fight for this character has not been run yet.
     legendLair: lair, not rated
     # A lair by the share of its fights this character survives: over 60%,

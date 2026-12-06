@@ -16,7 +16,10 @@
  */
 import { memo, useEffect, useMemo, useRef, type KeyboardEvent } from 'react';
 
+import BossBadge, { BossMark } from './BossBadge';
 import { CorpseKey, CorpseMark } from './CorpseMark';
+import MapGlyph from './MapGlyph';
+import { NameFlag } from './MapWalker';
 import {
   awayCorners,
   blockedWays,
@@ -24,6 +27,7 @@ import {
   cornerAt,
   cornersFor,
   directionTo,
+  headingPoints,
   placeOf,
   TILE,
   type Corner,
@@ -31,7 +35,7 @@ import {
 } from '../lib/compass';
 import { keepFocus } from '../lib/focus';
 import { t } from '../lib/i18n';
-import { GLYPHS, obstacleGlyph, type GlyphName } from '../lib/mapGlyphs';
+import { obstacleGlyph } from '../lib/mapGlyphs';
 import {
   arrowAt,
   MARKS,
@@ -41,25 +45,16 @@ import {
   type AwayPress,
   type PictureProps
 } from '../lib/mapPicture';
+import { BOSS_STATES, type BossState } from '../lib/respawn';
 import { VORTEX_DOT, vortexArms } from '../lib/vortex';
-import type { MapAway, MapNode } from '@shared/map';
+import type { MapAway, MapBoss, MapNode } from '@shared/map';
 import type { SurvivalLevel } from '@shared/survival';
 
-/** A glyph from `GLYPHS`, centred on a point at `size` map units. */
-function Glyph({ name, size, x, y }: { name: GlyphName; size: number; x: number; y: number }) {
-  return (
-    <path
-      className="map-glyph"
-      d={GLYPHS[name]}
-      strokeWidth={2.2}
-      transform={`translate(${x - size / 2} ${y - size / 2}) scale(${size / 24})`}
-    />
-  );
-}
-
-/** One thing a room sets in a corner: a way off the plane, or what kind of place it is. */
+/** One thing a room sets in a corner: a way off the plane, what kind of place it is, or its boss. */
 type CornerItem =
-  { kind: 'away'; away: MapAway; press: AwayPress } | { kind: 'place'; place: PlaceGlyph };
+  | { kind: 'away'; away: MapAway; press: AwayPress }
+  | { kind: 'place'; place: PlaceGlyph }
+  | { kind: 'boss'; boss: MapBoss; killed: number | null };
 
 export const CompassPicture = memo(function CompassPicture({
   corpses,
@@ -75,7 +70,8 @@ export const CompassPicture = memo(function CompassPicture({
   onPeek,
   onPeekEnd,
   trail,
-  you
+  you,
+  walker
 }: PictureProps) {
   // The one dwell timer, as on the classic picture (`roomHandlers`).
   const dwell = useRef<number | undefined>(undefined);
@@ -96,6 +92,18 @@ export const CompassPicture = memo(function CompassPicture({
   );
   const corpseNodes =
     corpses.length === 0 ? [] : drawing.nodes.filter((node) => corpses.includes(node.id));
+  // The rooms the character last walked through that this map shows, oldest first.
+  const steps = useMemo(() => {
+    if (walker === null || walker.steps.length === 0) return [];
+    const at = new Map(drawing.nodes.map((node) => [node.id, node]));
+    return walker.steps.flatMap((id) => at.get(id) ?? []);
+  }, [walker, drawing]);
+  // Which way it last moved: from the last room walked through, a neighbour, into this one.
+  const came = steps.at(-1);
+  const facing =
+    sonar && came !== undefined && loud !== undefined && directionTo(came, loud) !== null
+      ? Math.atan2(loud.y - came.y, loud.x - came.x)
+      : null;
 
   return (
     <>
@@ -133,6 +141,24 @@ export const CompassPicture = memo(function CompassPicture({
         ))}
       </g>
 
+      {/* Where the character came from: its last rooms, fading with age. */}
+      {sonar && steps.length > 0 && (
+        <g className="map-steps">
+          {/* Not under the room stood in, which a walk back into it would otherwise mark. */}
+          {steps.map((node, index) =>
+            node.id === loud?.id ? null : (
+              <circle
+                cx={node.x}
+                cy={node.y}
+                key={`${node.id}:${index}`}
+                opacity={0.25 + (0.6 * (index + 1)) / steps.length}
+                r={1.1}
+              />
+            )
+          )}
+        </g>
+      )}
+
       {/* What stands in a corridor, as a chip on it: the hazard triangle for a trap. */}
       <g className="map-chips">
         {!plain &&
@@ -157,7 +183,7 @@ export const CompassPicture = memo(function CompassPicture({
               <g className="map-chip" data-kind={obstacle.kind} key={index}>
                 <title>{obstacle.detail}</title>
                 <rect height={2.8} rx={1.4} width={3.4} x={mx - 1.7} y={my - 1.4} />
-                <Glyph name={obstacleGlyph(obstacle.kind)} size={2.2} x={mx} y={my} />
+                <MapGlyph name={obstacleGlyph(obstacle.kind)} size={2.2} x={mx} y={my} />
               </g>
             );
           })}
@@ -333,7 +359,14 @@ export const CompassPicture = memo(function CompassPicture({
                   return press === null ? [] : [{ kind: 'away', away, press }];
                 });
           const place = placeOf(node);
-          const items: CornerItem[] = place === null ? ways : [...ways, { kind: 'place', place }];
+          const items: CornerItem[] = [
+            // The boss first: it is what a player looks at a room for.
+            ...(node.boss === undefined
+              ? []
+              : [{ kind: 'boss' as const, boss: node.boss, killed: node.bossKilled ?? null }]),
+            ...ways,
+            ...(place === null ? [] : [{ kind: 'place' as const, place }])
+          ];
           if (items.length === 0) return null;
           const placed = cornersFor(node.exits, items, (item) =>
             item.kind === 'away' ? awayCorners(item.away) : ['ne', 'nw', 'se', 'sw']
@@ -341,30 +374,74 @@ export const CompassPicture = memo(function CompassPicture({
           const side = loudOf(node) && sonar ? TILE.here : TILE.side;
           return (
             <g className="map-corners" key={node.id}>
-              {placed.map(({ item, corner }) =>
-                item.kind === 'away' ? (
-                  <CornerAway
-                    away={item.away}
-                    corner={corner}
-                    key={`${item.away.kind}:${item.away.to}`}
-                    node={node}
-                    press={item.press}
-                    side={side}
-                  />
-                ) : (
-                  <CornerPlace
-                    corner={corner}
-                    key="place"
-                    node={node}
-                    odds={node.odds}
-                    place={item.place}
-                    side={side}
-                  />
-                )
-              )}
+              {placed.map(({ item, corner }) => {
+                switch (item.kind) {
+                  case 'away':
+                    return (
+                      <CornerAway
+                        away={item.away}
+                        corner={corner}
+                        key={`${item.away.kind}:${item.away.to}`}
+                        node={node}
+                        press={item.press}
+                        side={side}
+                      />
+                    );
+                  case 'place':
+                    return (
+                      <CornerPlace
+                        corner={corner}
+                        key="place"
+                        node={node}
+                        odds={node.odds}
+                        place={item.place}
+                        side={side}
+                      />
+                    );
+                  case 'boss':
+                    return (
+                      <BossBadge
+                        at={badgeAt(node, corner, side)}
+                        boss={item.boss}
+                        key="boss"
+                        killed={item.killed}
+                        size={TILE.badge}
+                      />
+                    );
+                  default: {
+                    const never: never = item;
+                    return never;
+                  }
+                }
+              })}
             </g>
           );
         })}
+
+      {/* Zoomed out, a boss is still marked, never smaller than at the slider's middle, as a corpse is. */}
+      {plain &&
+        drawing.nodes.map((node) =>
+          node.boss === undefined ? null : (
+            <BossBadge
+              at={node}
+              boss={node.boss}
+              key={`boss:${node.id}`}
+              killed={node.bossKilled ?? null}
+              size={TILE.badge * corpseScale}
+            />
+          )
+        )}
+
+      {/* Which way the character last moved, over its tile, and its name above it. */}
+      {sonar && loud !== undefined && facing !== null && (
+        <polygon
+          className="map-heading"
+          points={headingPoints(loud, facing, (TILE.here / 2) * 0.62)}
+        />
+      )}
+      {!plain && sonar && loud !== undefined && walker?.name && (
+        <NameFlag name={walker.name} node={loud} />
+      )}
 
       {corpseNodes.map((node) => (
         <CorpseMark key={node.id} ring={MARKS.corpse} scale={corpseScale} x={node.x} y={node.y} />
@@ -399,7 +476,7 @@ function CornerPlace({
   return (
     <g className="map-badge" data-odds={place === 'lair' ? odds : undefined} data-place={place}>
       <circle cx={at.x} cy={at.y} r={TILE.badge / 2} />
-      <Glyph name={place} size={TILE.badge * 0.62} x={at.x} y={at.y} />
+      <MapGlyph name={place} size={TILE.badge * 0.62} x={at.x} y={at.y} />
     </g>
   );
 }
@@ -467,7 +544,7 @@ function CornerAway({
             x={at.x - half}
             y={at.y - half}
           />
-          <Glyph
+          <MapGlyph
             name={away.kind === 'up' ? 'up' : 'down'}
             size={TILE.badge * 0.8}
             x={at.x}
@@ -495,6 +572,12 @@ export function CompassKeys({ builder }: { builder: boolean }) {
     { odds: 'deadly', label: t('cards.map.legendLairDeadly') },
     { odds: undefined, label: t('cards.map.legendLair') }
   ];
+  const bossLabel: Record<BossState, string> = {
+    due: t('cards.map.legendBossDue'),
+    killed: t('cards.map.legendBossKilled'),
+    unknown: t('cards.map.legendBossUnknown')
+  };
+  const bossKeys = BOSS_STATES.map((state) => ({ state, label: bossLabel[state] }));
   const places: Array<{ place: Exclude<PlaceGlyph, 'lair'>; label: string }> = [
     { place: 'shop', label: t('cards.map.place.shop') },
     { place: 'bank', label: t('cards.map.place.bank') },
@@ -507,7 +590,7 @@ export function CompassKeys({ builder }: { builder: boolean }) {
   const badge = (place: PlaceGlyph, odds?: SurvivalLevel) => (
     <g className="map-badge" data-odds={odds} data-place={place}>
       <circle cx="0" cy="0" r="4" />
-      <Glyph name={place} size={5} x={0} y={0} />
+      <MapGlyph name={place} size={5} x={0} y={0} />
     </g>
   );
   return (
@@ -548,6 +631,16 @@ export function CompassKeys({ builder }: { builder: boolean }) {
               {tile}
             </svg>
             {t('cards.map.legendStop')}
+          </span>
+          <span data-kind="steps">
+            <svg aria-hidden="true" className="key" viewBox="-6 -6 12 12">
+              <g className="map-steps">
+                <circle cx="-3.6" cy="0" opacity="0.35" r="1.3" />
+                <circle cx="0" cy="0" opacity="0.6" r="1.3" />
+                <circle cx="3.6" cy="0" opacity="0.85" r="1.3" />
+              </g>
+            </svg>
+            {t('cards.map.legendSteps')}
           </span>
         </>
       )}
@@ -616,12 +709,20 @@ export function CompassKeys({ builder }: { builder: boolean }) {
           {label}
         </span>
       ))}
+      {bossKeys.map(({ state, label }) => (
+        <span data-kind="boss" data-state={state} key={state}>
+          <svg aria-hidden="true" className="key" viewBox="-6 -6 12 12">
+            <BossMark at={{ x: 0, y: 0 }} r={3.6} share={0.6} state={state} />
+          </svg>
+          {label}
+        </span>
+      ))}
       <span className="map-legend-group">{t('cards.map.legendGroupWays')}</span>
       <span data-kind="look">
         <svg aria-hidden="true" className="key" viewBox="-6 -6 12 12">
           <g className="map-away">
             <rect className="map-away-box" height="8" rx="2" width="8" x="-4" y="-4" />
-            <Glyph name="up" size={6.5} x={0} y={0} />
+            <MapGlyph name="up" size={6.5} x={0} y={0} />
           </g>
         </svg>
         {t('cards.map.legendLook')}
@@ -640,7 +741,7 @@ export function CompassKeys({ builder }: { builder: boolean }) {
         <svg aria-hidden="true" className="key" viewBox="-6 -6 12 12">
           <g className="map-away" data-gated="door">
             <rect className="map-away-box" height="8" rx="2" width="8" x="-4" y="-4" />
-            <Glyph name="up" size={6.5} x={0} y={0} />
+            <MapGlyph name="up" size={6.5} x={0} y={0} />
             <circle className="map-away-lock" cx="3.4" cy="-3.4" r="1.6" />
           </g>
         </svg>
@@ -650,7 +751,7 @@ export function CompassKeys({ builder }: { builder: boolean }) {
         <svg aria-hidden="true" className="key" viewBox="-6 -6 12 12">
           <g className="map-chip" data-kind="door">
             <rect height="7" rx="3.5" width="9" x="-4.5" y="-3.5" />
-            <Glyph name="door" size={5.6} x={0} y={0} />
+            <MapGlyph name="door" size={5.6} x={0} y={0} />
           </g>
         </svg>
         {t('cards.map.legendShut')}
@@ -659,7 +760,7 @@ export function CompassKeys({ builder }: { builder: boolean }) {
         <svg aria-hidden="true" className="key" viewBox="-6 -6 12 12">
           <g className="map-chip" data-kind="hidden">
             <rect height="7" rx="3.5" width="9" x="-4.5" y="-3.5" />
-            <Glyph name="hidden" size={5.6} x={0} y={0} />
+            <MapGlyph name="hidden" size={5.6} x={0} y={0} />
           </g>
         </svg>
         {t('cards.map.legendHidden')}

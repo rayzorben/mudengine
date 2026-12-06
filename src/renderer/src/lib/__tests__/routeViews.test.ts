@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
 
+import { areaWord } from '@shared/areas';
 import {
   areasBetween,
   areasOf,
-  areaWord,
   factsOf,
   forksOf,
   healthAlong,

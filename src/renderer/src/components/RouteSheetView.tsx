@@ -131,6 +131,7 @@ function RouteSheetView({
                 onPeekEnd={onPeekEnd}
                 onTeleport={undefined}
                 trail={floor.trail}
+                walker={null}
                 you={you}
               />
             </g>

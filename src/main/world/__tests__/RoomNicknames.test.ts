@@ -29,6 +29,7 @@ const nickname = (
   hidden: false,
   minLevel: null,
   maxLevel: null,
+  area: null,
   ...over
 });
 
@@ -340,6 +341,7 @@ describe('the room names as the settings page edits them', () => {
     hidden: false,
     minLevel: null,
     maxLevel: null,
+    area: null,
     ...over
   });
 

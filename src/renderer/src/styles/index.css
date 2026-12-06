@@ -8264,6 +8264,205 @@ button.gear-fold:hover:not(:disabled) {
   font-weight: 700;
 }
 
+/* Zoomed out: each area glows in its hue under the rooms, its name over it. */
+.map-glow {
+  opacity: 0.45;
+  pointer-events: none;
+}
+
+.map-glow circle,
+.map-area-names text {
+  --area-hue: var(--text-lo);
+}
+
+.map-glow circle {
+  fill: var(--area-hue);
+}
+
+.map-glow [data-hue='0'],
+.map-area-names [data-hue='0'] {
+  --area-hue: var(--map-area-0);
+}
+
+.map-glow [data-hue='1'],
+.map-area-names [data-hue='1'] {
+  --area-hue: var(--map-area-1);
+}
+
+.map-glow [data-hue='2'],
+.map-area-names [data-hue='2'] {
+  --area-hue: var(--map-area-2);
+}
+
+.map-glow [data-hue='3'],
+.map-area-names [data-hue='3'] {
+  --area-hue: var(--map-area-3);
+}
+
+.map-glow [data-hue='4'],
+.map-area-names [data-hue='4'] {
+  --area-hue: var(--map-area-4);
+}
+
+.map-glow [data-hue='5'],
+.map-area-names [data-hue='5'] {
+  --area-hue: var(--map-area-5);
+}
+
+.map-glow [data-hue='6'],
+.map-area-names [data-hue='6'] {
+  --area-hue: var(--map-area-6);
+}
+
+.map-glow [data-hue='7'],
+.map-area-names [data-hue='7'] {
+  --area-hue: var(--map-area-7);
+}
+
+.map-area-names {
+  font-family: var(--font-ui);
+  font-weight: 700;
+  pointer-events: none;
+}
+
+.map-area-names text {
+  fill: color-mix(in srgb, var(--area-hue) 45%, var(--text-hi));
+  paint-order: stroke;
+  stroke: var(--ink-card);
+  stroke-linejoin: round;
+}
+
+/* The character's last rooms, its heading and its name. */
+.map-steps {
+  pointer-events: none;
+}
+
+.map-steps circle {
+  fill: var(--accent);
+}
+
+.map-heading {
+  fill: var(--text-hi);
+  pointer-events: none;
+}
+
+.map-flag {
+  pointer-events: none;
+}
+
+.map-flag line {
+  stroke: var(--text-hi);
+  stroke-width: 0.25;
+}
+
+/* The flag is a halo round the letters, so it is as wide as the name and no wider. */
+.map-flag text {
+  fill: var(--ink-void);
+  font-family: var(--font-mono);
+  font-size: 1.6px;
+  font-weight: 700;
+  paint-order: stroke;
+  stroke: var(--text-hi);
+  stroke-linejoin: round;
+  stroke-width: 1.4px;
+}
+
+/* A boss: a crown with a heartbeat once its clock has run out, a skull and its clock while down. */
+.map-boss {
+  cursor: help;
+}
+
+.map-boss-face {
+  fill: var(--ink-card);
+  stroke: var(--text-lo);
+  stroke-width: 0.35;
+}
+
+.map-boss .map-glyph {
+  stroke: var(--text-lo);
+}
+
+.map-boss[data-state='due'] .map-boss-face {
+  fill: color-mix(in srgb, var(--danger) 30%, var(--ink-card));
+  stroke: var(--danger);
+}
+
+.map-boss[data-state='due'] .map-glyph {
+  stroke: var(--pending);
+}
+
+.map-boss[data-state='unknown'] .map-boss-face {
+  stroke-dasharray: 0.5 0.4;
+}
+
+.map-boss-clock {
+  fill: none;
+  stroke: var(--pending);
+  stroke-linecap: round;
+  stroke-width: 0.4;
+}
+
+.map-boss-beat {
+  animation: map-heartbeat calc(var(--dur-beacon) / 2) ease-in-out infinite;
+  fill: var(--danger);
+  opacity: 0.25;
+  pointer-events: none;
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
+@keyframes map-heartbeat {
+  0%,
+  100% {
+    opacity: 0.2;
+    transform: scale(0.9);
+  }
+  20% {
+    opacity: 0.6;
+    transform: scale(1.15);
+  }
+  40% {
+    opacity: 0.3;
+    transform: scale(1);
+  }
+  60% {
+    opacity: 0.5;
+    transform: scale(1.1);
+  }
+}
+
+/* The character off the window: a press brings the map back to it. */
+.map-edge {
+  cursor: pointer;
+}
+
+.map-edge circle,
+.map-edge rect {
+  fill: var(--accent);
+  stroke: var(--text-hi);
+  stroke-width: 0.4;
+}
+
+.map-edge-arrow,
+.map-edge text {
+  fill: var(--on-accent);
+}
+
+.map-edge text {
+  font-family: var(--font-ui);
+  font-weight: 700;
+}
+
+.map-edge:focus {
+  outline: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .map-boss-beat {
+    animation: none;
+  }
+}
+
 /* Center on my room, lit and calling while the map is held: the map is not live. */
 .map-card .card-action[data-action='locate'][aria-pressed='true'] {
   animation: map-not-live var(--dur-beacon) ease-out infinite;

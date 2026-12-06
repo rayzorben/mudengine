@@ -5,6 +5,7 @@
  * to cost. Pure, so the views only draw. See `mudengine-ui` › `parts/map.md`,
  * *The route panel has three views*.
  */
+import { areaWord, mostOf } from '@shared/areas';
 import { lairsAlong, type Direction, type Route, type RouteStep } from '@shared/world';
 import type { RouteView } from '@shared/config';
 import { t } from './i18n';
@@ -112,20 +113,6 @@ export interface RouteArea {
 }
 
 /**
- * The part of a room's name that says where it is: before the first comma,
- * as the realm writes `Darkwood Forest, Main Road`. Null for a room named for
- * its corner (`Intersection of Silver St. & Brass St.`, 1/106 in both shipped
- * worlds, `resources/world/*.jsonl.gz`), which belongs to the street either
- * side of it.
- */
-export function areaWord(name: string): string | null {
-  if (/^intersection of /i.test(name)) return null;
-  const cut = name.indexOf(',');
-  const word = (cut === -1 ? name : name.slice(0, cut)).trim();
-  return word === '' ? null : word;
-}
-
-/**
  * The way split where the area changes, by the rooms' own names. A run of
  * fewer than `tuning().routeAreaRooms` rooms joins the leg before it (or the
  * one after, at the start), so a square or a gate between two streets does
@@ -182,14 +169,7 @@ export function openingWay(route: Route | null): Way {
 
 /** The word most rooms of a leg carry, the first of equals. */
 function nameOf(steps: readonly RouteStep[]): string {
-  const counts = new Map<string, number>();
-  for (const step of steps) {
-    const word = areaWord(step.name);
-    if (word !== null) counts.set(word, (counts.get(word) ?? 0) + 1);
-  }
-  let best: string | null = null;
-  for (const [word, count] of counts) if (best === null || count > counts.get(best)!) best = word;
-  return best ?? steps[0]?.name ?? '';
+  return mostOf(steps.map((step) => areaWord(step.name))) ?? steps[0]?.name ?? '';
 }
 
 /** What a stretch of way holds, in the figures a leg's one line states. */

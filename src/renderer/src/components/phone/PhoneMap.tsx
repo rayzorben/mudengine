@@ -12,9 +12,11 @@ import type { FoundRoom } from '@shared/destinations';
 import type { Find } from '@shared/finds';
 import type { MapLoader } from '@shared/map';
 import { roomAddress, type WorldRoom } from '@shared/world';
+import { useFootsteps } from '../../hooks/useFootsteps';
 import { useRoomMarks } from '../../hooks/useRoomMarks';
 import { useRoomSearch } from '../../hooks/useRoomSearch';
 import { t } from '../../lib/i18n';
+import type { Walker } from '../../lib/mapPicture';
 import { tuning } from '../../lib/tuning';
 import MapView from '../MapView';
 
@@ -40,6 +42,12 @@ function PhoneMap({ character, finds, load, search, goTo, onChosen, walk }: Phon
   const [zoom, setZoom] = useState(() => tuning().mapRoomPixelsSparse);
   const { matches, failed } = useRoomSearch(search, query, true);
   const here = roomAddress(character.room);
+  // The character's name and last rooms; the phone's map always follows it, so there is no way back to press.
+  const steps = useFootsteps(here, tuning().mapFootsteps);
+  const walker = useMemo<Walker>(
+    () => ({ name: character.name, steps, home: null }),
+    [character.name, steps]
+  );
   const empty = useMemo(
     () => (
       <div className="phone-quiet">
@@ -88,6 +96,7 @@ function PhoneMap({ character, finds, load, search, goTo, onChosen, walk }: Phon
           name="phone"
           onZoom={setZoom}
           rooms={rooms}
+          walker={walker}
           zoom={zoom}
         />
       </div>

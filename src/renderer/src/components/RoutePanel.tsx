@@ -1068,6 +1068,7 @@ export default function RoutePanel({
                     centre={centre}
                     empty={empty}
                     fit={fit}
+                    walker={null}
                     fitKeep="end"
                     focus="destination"
                     load={onLoadMap}

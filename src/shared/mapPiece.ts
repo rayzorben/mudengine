@@ -10,7 +10,7 @@
  * them. A lair's odds are the character's, not the realm's, so they ride
  * apart from the cells and are sent for the whole asked window every time.
  */
-import { asMapWindow, NO_EXTENT, type MapCell, type MapWindow } from './map';
+import { asMapWindow, NO_EXTENT, type MapBoss, type MapCell, type MapWindow } from './map';
 import type { SurvivalLevel } from './survival';
 import type { RoomId } from './world';
 
@@ -41,16 +41,30 @@ export interface MapPiece {
   at: MapAt;
   /** The asked rectangle, moved into the placement's coordinates. */
   window: MapWindow;
-  /** The placed cells inside `window` that no held rectangle covers, without `lairOdds`. */
+  /** The placed cells inside `window` that no held rectangle covers, without `lairOdds` or `bossKilled`. */
   cells: MapCell[];
   /** Every lair inside `window` rated for this character, held or not. */
   odds: Partial<Record<RoomId, SurvivalLevel>>;
+  /** When this character last killed each boss inside `window`, held or not, ms since the epoch. */
+  kills: Partial<Record<RoomId, number>>;
   /** As `LocalMap`, over the whole placement. */
   dropped: number;
   placed: number;
   /** The placement's extent, in its own coordinates. */
   extent: MapWindow;
 }
+
+/**
+ * What an answer reads beside the realm (`pieceOf`): this character's last
+ * kill of a boss, from its fight log, and MegaMUD's name for a room's area.
+ */
+export interface PieceNotes {
+  killed(boss: MapBoss): number | null;
+  area(room: RoomId): string | null;
+}
+
+/** When this character last killed each named monster, by name; a name with no kill is left out. */
+export type KillsOf = (names: readonly string[]) => Promise<ReadonlyMap<string, number>>;
 
 /** No placement: the room is not in the realm, or there is no realm data. */
 export const NO_FRAME = 0;
@@ -64,6 +78,7 @@ export const NO_PIECE: MapPiece = Object.freeze({
   window: NO_EXTENT,
   cells: [],
   odds: {},
+  kills: {},
   dropped: 0,
   placed: 0,
   extent: NO_EXTENT

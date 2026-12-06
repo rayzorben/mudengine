@@ -3,9 +3,10 @@ import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import BentoCard, { type CardAction, type CardChrome } from './BentoCard';
 import MapRouteFinder from './MapRouteFinder';
 import { findAction } from './findAction';
-import type { TeleportPress } from '../lib/mapPicture';
+import type { TeleportPress, Walker } from '../lib/mapPicture';
 import MapView from './MapView';
 import RouteSheetView from './RouteSheetView';
+import { useFootsteps } from '../hooks/useFootsteps';
 import { useIdleReset } from '../hooks/useIdleReset';
 import { useRoomMarks } from '../hooks/useRoomMarks';
 import { useRoutePreview } from '../hooks/useRoutePreview';
@@ -247,6 +248,12 @@ function MapCard({
     setUsedAt(null);
     setHome((count) => count + 1);
   }, [clear, follow]);
+  // The character the map follows: its name, its last rooms, and the way back to it.
+  const steps = useFootsteps(here, tuning().mapFootsteps);
+  const walker = useMemo<Walker>(
+    () => ({ name: character.name, steps, home: locate }),
+    [character.name, steps, locate]
+  );
   // The idle fold is the glyph's fold: a caret left in a field goes back to the terminal.
   const letGo = useCallback((): void => {
     locate();
@@ -405,6 +412,7 @@ function MapCard({
           onPeekEnd={onPeekEnd ?? undefined}
           onTeleport={teleport}
           onUse={use}
+          walker={walker}
           onZoom={leg === null ? onZoom : setLegZoom}
           rooms={rooms}
           {...(leg === null
