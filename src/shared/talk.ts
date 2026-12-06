@@ -361,7 +361,7 @@ export function formatTalkStamp(at: number, format: TalkStamp): string {
  *   card. The colour coding is untouched: the columns are a layout, not a
  *   second vocabulary.
  *
- * The alignment is done by the browser, in one grid with `subgrid` rows — no
+ * The alignment is done by the browser, each line a table row — no
  * padding to a character count and no measured pixel constant, which the card
  * could not hold anyway (it is resizable, floatable, and the chrome font is
  * whatever the options file says).

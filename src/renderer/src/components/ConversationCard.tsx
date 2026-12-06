@@ -1249,8 +1249,8 @@ function ConversationCard({
 
       {/*
         `data-layout` and `data-stamped` are what the alignment is done with:
-        in `condensed-aligned` the log becomes one grid and each line a
-        `subgrid` row, so the columns are sized by the browser from the widest
+        in `condensed-aligned` each line is a table row and each part a
+        cell, so the columns are sized by the browser from the widest
         content — no padding to a character count, and no pixel constant, which
         this card could not hold anyway (it is resizable, floatable, and the
         chrome font is whatever the options file says). The stamp is a column

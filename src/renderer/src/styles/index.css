@@ -1894,15 +1894,14 @@ kbd {
 
 /*
  * The Talk card's other end: a row above the oldest line drawn, scrolling with
- * the lines. Its own width in the column layouts and across every track of
- * the aligned grid.
+ * the lines. Its own width and centred, in the column layouts' flex column and
+ * in the aligned layout's block flow alike.
  */
 .talk-earlier {
-  align-self: center;
+  display: block;
   flex: 0 0 auto;
   font-size: inherit;
-  grid-column: 1 / -1;
-  justify-self: center;
+  margin-inline: auto;
 }
 
 /*
@@ -11128,35 +11127,39 @@ button.shelf-tile:hover {
 }
 
 /*
- * `condensed-aligned`: one grid for the whole log, and each line a `subgrid`
- * row of it, so every column is sized by the browser from the widest content
- * in the card.
+ * `condensed-aligned`: each line is a table row and each part a cell, so every
+ * column is sized by the browser from the widest content in the card. The rows
+ * sit in the log's block flow and share the one table the browser wraps them
+ * in.
  *
- * This is the one use the `.readout` note reserved `subgrid` for -- rows that
- * are not siblings, which is exactly what a log of `.line` wrappers is. The
- * wrapper has to stay: `data-channel` hangs on it and carries the colour
- * coding, and the request asks for the columns *keeping* that. `display:
- * contents` would have flattened the rows into the outer grid and taken the
- * hue with them.
+ * It was one grid with `subgrid` rows until 2026-12-06. Firefox 158 keeps a
+ * subgrid row's old height when a later row widens a shared column: a line
+ * from a longer name wrapped the message above it onto a second line, and that
+ * second line was drawn over the new one. A table row is measured again. The
+ * wrapper stays a box either way: `data-channel` hangs on it and carries the
+ * colour coding, and `lib/scrollPlace.ts` measures it.
  *
  * No character-count padding and no measured constant: the card is resizable,
  * floatable, and the chrome font is whatever the options file says, so a width
  * decided anywhere but in layout is wrong for somebody.
  *
- * The gutters are stated identically on both, because a subgrid uses its own
- * and a pair that disagreed would size the shared tracks against one value and
- * place the content against the other.
+ * The gutter is the cell's padding, the width of the other layouts' gap.
+ * `:where` keeps the cells under the rules that hide a stamp or a channel.
  */
 .conversation-log[data-layout='condensed-aligned'] {
-  display: grid;
-  grid-template-columns: var(--talk-stamp-track,) auto auto minmax(0, 1fr);
-  gap: 0 6px;
-  align-content: start;
+  display: block;
 }
 
 .conversation-log[data-layout='condensed-aligned'] .line {
-  grid-column: 1 / -1;
-  grid-template-columns: subgrid;
+  display: table-row;
+}
+
+.conversation-log[data-layout='condensed-aligned'] :where(.line > span) {
+  display: table-cell;
+}
+
+.conversation-log[data-layout='condensed-aligned'] :where(.line > span:not(.said)) {
+  padding-inline-end: 6px;
 }
 
 /*
@@ -11295,11 +11298,11 @@ button.shelf-tile:hover {
  * The log narrows by its own width, never the card's size: the condensed
  * columns are the stamp, the channel, the name and what was said, and on a
  * narrow log the first three left what was said a letter wide. A narrow log
- * gives each line its own two columns (the subgrid would keep the tracks the
- * hidden words left), and the line's hue still carries the channel; a
- * narrower one drops the stamp too. 420px and 300px were read off the gallery's 330px and 300px
- * boxes, where the date stamp, the word `broadcast` and a name left under ten
- * characters for the message.
+ * gives each line its own two columns (the aligned table would keep a name
+ * column as wide as the longest name), and the line's hue still carries the
+ * channel; a narrower one drops the stamp too. 420px and 300px were read off
+ * the gallery's 330px and 300px boxes, where the date stamp, the word
+ * `broadcast` and a name left under ten characters for the message.
  */
 .conversation-log {
   container: talk-log / inline-size;
@@ -11311,8 +11314,13 @@ button.shelf-tile:hover {
   }
 
   .conversation-log[data-layout] .line {
-    grid-column: 1 / -1;
+    display: grid;
     grid-template-columns: var(--talk-stamp-track,) minmax(0, max-content) minmax(0, 1fr);
+  }
+
+  /* The line's own gap is the gutter here. */
+  .conversation-log[data-layout='condensed-aligned'] :where(.line > span:not(.said)) {
+    padding-inline-end: 0;
   }
 
   .conversation-log[data-layout='original'] .line {
