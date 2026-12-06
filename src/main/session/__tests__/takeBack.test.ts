@@ -15,10 +15,26 @@ describe('a line taken back at Enter', () => {
     });
   });
 
-  it('leaves any other line, and any chunk but a bare Enter, as typed', () => {
+  // A line kept at the statline arrives whole with its Enter (`terminal.lineOnEnter`, 2026-12-04).
+  it('reads a whole line sent with its Enter, nothing of it on the wire', () => {
+    expect(takeBackAtEnter('', 'sj\r', { sj: 'break;sys go sil' })).toEqual({
+      erase: '',
+      line: 'sj'
+    });
+    expect(takeBackAtEnter('', 'alias\r', {})).toEqual({ erase: '', line: 'alias' });
+    expect(takeBackAtEnter('get', ' all\r\n', {})).toEqual({
+      erase: '\b'.repeat(3),
+      line: 'get all'
+    });
+    // Positive control: the same chunk with no alias for it goes as typed.
+    expect(takeBackAtEnter('', 'sj\r', {})).toBeNull();
+  });
+
+  it('leaves any other line, and any chunk but one ending a line, as typed', () => {
     // Positive control: the first case above is the same line at Enter.
     expect(takeBackAtEnter('get all', 'x', {})).toBeNull();
-    expect(takeBackAtEnter('get all', 'get all\r', {})).toBeNull();
+    expect(takeBackAtEnter('', 'get all\rlook\r', {})).toBeNull();
+    expect(takeBackAtEnter('', '\x1b[Aalias\r', {})).toBeNull();
     expect(takeBackAtEnter('get torch', '\r', {})).toBeNull();
     expect(takeBackAtEnter('', '\r', {})).toBeNull();
   });

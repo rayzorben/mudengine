@@ -2006,13 +2006,14 @@ export class SessionManager {
   }
 
   send(data: string): void {
+    this.attendance.note(); // Any key, not only a committed line: the first key ends away (todo 79).
     // A line the client reads itself is erased at Enter, not committed (`takeBack.ts`).
     const reads = this.queue.holding === null && this.tracker.current.phase === 'in-game';
     const owes = (line: string): boolean => this.ahead.lineOwes(line, this.tracker.current);
     const { aliases } = this.automationConfig;
     const back = reads ? takeBackAtEnter(this.outbound, data, aliases, owes) : null;
     if (back !== null) {
-      this.send(back.erase);
+      if (back.erase !== '') this.send(back.erase);
       this.sendMacro(back.line);
       return;
     }
@@ -2023,7 +2024,6 @@ export class SessionManager {
      * see the lines that reach the socket; `null` for an ordinary keystroke.
      */
     const outgoing = splitOntoChannel(this.outbound, data) ?? data;
-    this.attendance.note(); // Any key, not only a committed line: the first key ends away (todo 79).
 
     /*
      * The shadow of the server's input line. Movement is the strongest

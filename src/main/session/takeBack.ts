@@ -1,10 +1,11 @@
 /**
  * A line typed in the terminal that the client reads itself (todo 83), one
- * that opens on an alias (todo 74), or `alias` (todo 134). The terminal sends
- * each key as it is typed, so at Enter the server already holds `get all`;
- * GreaterMUD's line editor takes back one character per `\b` and echoes the
- * erase (`TGS.Server/TGSModule.cs`), so the line is erased there instead of
- * committed, and handed to `MacroRunner`. MajorMUD's editor is unmeasured.
+ * that opens on an alias (todo 74), or `alias` (todo 134). Typed key by key,
+ * the server already holds `get all` at Enter; GreaterMUD's line editor takes
+ * back one character per `\b` and echoes the erase (`TGS.Server/TGSModule.cs`),
+ * so the line is erased there instead of committed, and handed to
+ * `MacroRunner`. MajorMUD's editor is unmeasured. A line kept at the statline
+ * (`terminal.lineOnEnter`) arrives whole with its Enter and is never on the wire.
  */
 import { aliasCommandOf } from '../../shared/aliasCommand';
 import { expandAlias, type Aliases } from '../../shared/aliases';
@@ -32,9 +33,13 @@ export function caughtInTerminal(line: string, aliases: Aliases): boolean {
   return aliasCommandOf(bare) !== null || returnCommandOf(bare) !== null;
 }
 
+/** A chunk that ends one line: any printable text, then one Enter. */
+const LINE_AT_ENTER = /^([^\x00-\x1f\x7f]*)(?:\r\n?|\n)$/;
+
 /**
- * What to send instead of `chunk` when it is a bare Enter committing
- * `outbound` (the shadow of the server's line), or null where it goes as is.
+ * What to send instead of `chunk` when it ends the line `outbound` (the
+ * shadow of the server's line) begins, or null where it goes as is. `erase`
+ * is `''` when none of the line is on the wire.
  * `owes` is a move into a room that wants something sent first
  * (`RoomAhead.lineOwes`): the line is taken back so that can go ahead of it.
  */
@@ -44,8 +49,9 @@ export function takeBackAtEnter(
   aliases: Aliases,
   owes: (line: string) => boolean = () => false
 ): TakenBack | null {
-  if (!/^(?:\r\n?|\n)$/.test(chunk)) return null;
-  const line = outbound.trim();
+  const rest = LINE_AT_ENTER.exec(chunk)?.[1];
+  if (rest === undefined) return null;
+  const line = `${outbound}${rest}`.trim();
   if (!caughtInTerminal(line, aliases) && !owes(line)) return null;
   return { erase: '\b'.repeat(outbound.length), line };
 }

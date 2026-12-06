@@ -1718,6 +1718,19 @@ describe('a talk-box line of several commands', () => {
     expect(manager!.queue.snapshot.depth).toBe(0);
   });
 
+  // A line kept at the statline arrives whole with its Enter (`terminal.lineOnEnter`, 2026-12-04).
+  it('runs an alias that arrives whole with its Enter, nothing of it on the wire', async () => {
+    const { socket, sent } = await inTheRealm({ ...paced, aliases: { kk: 'grin' } });
+    const written = wire(socket);
+    // Positive control: a line that is no alias goes as typed.
+    manager!.send('nod\r');
+    await until(() => written().includes('nod\r\n'));
+    manager!.send('kk\r');
+    await until(() => sent.some((entry) => entry.command === 'grin'));
+    await until(() => written().includes('grin\r\n'));
+    expect(written()).toBe('nod\r\ngrin\r\n');
+  });
+
   it('commits any other line typed in the terminal as it always has', async () => {
     const { socket } = await inTheRealm();
     const written = wire(socket);
