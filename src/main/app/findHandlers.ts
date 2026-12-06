@@ -3,13 +3,14 @@
  * lairs (`MobFinder`), the name parsed at the boundary with blank as no
  * name, listing every ganghouse shop (`ShopCatalog`) and sorting the
  * ganghouse stood in (`HouseSort`). Each answers why it could not start, or
- * null.
+ * null. And the sort's report of the house, for the Automations card.
  */
 import type { HouseSort } from '../automation/HouseSort';
 import type { MobFinder } from '../automation/MobFinder';
 import type { ShopCatalog } from '../automation/ShopCatalog';
 import type { Transport } from '../host/Host';
 import type { CharacterState } from '../../shared/character';
+import type { HouseReport } from '../../shared/houseReport';
 import { Invoke, type SessionId } from '../../shared/ipc';
 import type { MobFindPreview } from '../../shared/mobFind';
 import { str } from '../../shared/values';
@@ -21,6 +22,8 @@ export interface FindSession {
   find: Pick<MobFinder, 'preview' | 'start'>;
   catalog: Pick<ShopCatalog, 'start'>;
   houseSort: Pick<HouseSort, 'start'>;
+  /** The ganghouse as the last sort read it, or null before one. */
+  houseReport(): HouseReport | null;
 }
 
 export interface FindHandlerDeps {
@@ -53,5 +56,8 @@ export function handleFinds({ transport, session }: FindHandlerDeps): void {
     const loaded = session(id);
     if (loaded === undefined) return t('app.session.notConnected');
     return loaded.houseSort.start(loaded.character());
+  });
+  handle(Invoke.houseReport, (_caller, id: SessionId): HouseReport | null => {
+    return session(id)?.houseReport() ?? null;
   });
 }

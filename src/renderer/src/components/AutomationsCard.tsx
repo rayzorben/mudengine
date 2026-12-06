@@ -1,6 +1,7 @@
 import { memo, useCallback, useState } from 'react';
 
 import BentoCard, { type CardChrome } from './BentoCard';
+import HouseReportView from './HouseReportView';
 import { keepFocus } from '../lib/focus';
 import { t } from '../lib/i18n';
 import type { SessionId } from '@shared/ipc';
@@ -80,13 +81,25 @@ interface TaskHeadProps {
   onSwitch: OnSwitch;
 }
 
+interface TaskRowProps {
+  task: TaskView;
+  session: SessionId;
+  onSwitch: OnSwitch;
+}
+
+interface SortRowProps {
+  sort: SortView;
+  session: SessionId;
+  onSwitch: OnSwitch;
+}
+
 /** One task's row: its name, where it stands, its switch and its figures. */
-function TaskRow({ task, onSwitch }: { task: TaskView; onSwitch: OnSwitch }) {
+function TaskRow({ task, session, onSwitch }: TaskRowProps) {
   switch (task.id) {
     case 'treasure-dig':
       return <DigRow dig={task} onSwitch={onSwitch} />;
     case 'house-sort':
-      return <SortRow onSwitch={onSwitch} sort={task} />;
+      return <SortRow onSwitch={onSwitch} session={session} sort={task} />;
     default: {
       const never: never = task;
       return never;
@@ -117,7 +130,8 @@ function TaskHead({ task, name, status, onSwitch }: TaskHeadProps) {
   );
 }
 
-function SortRow({ sort, onSwitch }: { sort: SortView; onSwitch: OnSwitch }) {
+function SortRow({ sort, session, onSwitch }: SortRowProps) {
+  const [reporting, setReporting] = useState(false);
   return (
     <section className="task-row" data-task={sort.id}>
       <TaskHead
@@ -127,6 +141,20 @@ function SortRow({ sort, onSwitch }: { sort: SortView; onSwitch: OnSwitch }) {
         task={sort}
       />
       <p className="task-about">{t('cards.automations.sort.about')}</p>
+      <button
+        aria-expanded={reporting}
+        aria-pressed={reporting}
+        className="chip pick house-report-toggle"
+        data-action="house-report"
+        onClick={() => setReporting((was) => !was)}
+        onMouseDown={keepFocus}
+        type="button"
+      >
+        {t('cards.automations.report.toggle')}
+      </button>
+      {reporting ? (
+        <HouseReportView session={session} stamp={`${sort.status}:${sort.lap}:${sort.moved}`} />
+      ) : null}
       {sort.on ? (
         <div className="readout-box">
           <dl className="readout columns">
@@ -191,7 +219,7 @@ function AutomationsCard({ session, tasks, ...chrome }: AutomationsCardProps) {
   return (
     <BentoCard {...chrome} className="automations-card" title={t('cards.automations.title')}>
       {tasks.map((task) => (
-        <TaskRow key={task.id} onSwitch={onSwitch} task={task} />
+        <TaskRow key={task.id} onSwitch={onSwitch} session={session} task={task} />
       ))}
       {refusal === null ? null : (
         <p className="task-detail" role="status">

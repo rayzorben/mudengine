@@ -43,8 +43,10 @@ import {
 import { planMobFind } from './mobFindPlan';
 import { planShopCatalog } from './shopCatalogPlan';
 import { houseSortPlace, houseSortWeight, planHouseSort } from './houseSortPlan';
-import type { SortLoadSink } from '../../shared/belongings';
+import { houseReportWriter } from './houseReportWriter';
+import type { HouseReportSink, SortLoadSink } from '../../shared/belongings';
 import type { RereadClaims } from '../../shared/commands';
+import type { HouseReport } from '../../shared/houseReport';
 import { legPlanner } from './legPlanner';
 import { nearestOf } from './placeDesk';
 import { wearPlan } from '../../shared/gear';
@@ -76,7 +78,9 @@ export class HostTrips implements SessionModule {
     readonly find: MobFinder,
     readonly sale: SellRun,
     readonly catalog: ShopCatalog,
-    readonly houseSort: HouseSort
+    readonly houseSort: HouseSort,
+    /** The ganghouse as this character's last sort read it, or null before one. */
+    readonly houseReport: () => HouseReport | null
   ) {}
 
   get busy(): boolean {
@@ -181,7 +185,7 @@ export interface HostTripParts extends CollectParts {
     errands: SaleModules['errands'] & ReturnType<SellDeskParts['modules']>['errands'];
     world:
       | (Pick<WorldGraph, 'byId' | 'shop' | 'item' | 'banks' | 'itemIdsCarried' | 'spellById'> &
-          Pick<WorldGraph, 'mob' | 'lairRoomsOf' | 'sweepTo'> &
+          Pick<WorldGraph, 'mob' | 'lairRoomsOf' | 'sweepTo' | 'beyond'> &
           NonNullable<OutgrownPlannerModules['world']>)
       | undefined;
     walker: CollectModules['walker'] & Pick<Walker, 'stop'>;
@@ -200,7 +204,7 @@ export interface HostTripParts extends CollectParts {
     /** The last bare Enter's claim, which a sort's search waits out. */
     tracker: CollectModules['tracker'] & RereadClaims;
     /** What an ended ganghouse sort left in the pack (`SortLeftovers`). */
-    belongings: SortLoadSink;
+    belongings: SortLoadSink & HouseReportSink;
   };
   /** What an unfinished quest still needs, which a sale keeps (todo 52). */
   kept: QuestKeep;
@@ -283,7 +287,8 @@ export function hostTrips(
   const stash = stashFetchTrip(automation, queue, events, parts);
   const catalog = new ShopCatalog(automation.enabled, queue, shopCatalogPlanner(parts), events);
   const houseSort = new HouseSort(automation.enabled, queue, houseSortPlanner(parts), events);
-  return new HostTrips(stash, sell, gear, cash, find, sale, catalog, houseSort);
+  const houseReport = (): HouseReport | null => parts.modules().belongings.recallHouseReport();
+  return new HostTrips(stash, sell, gear, cash, find, sale, catalog, houseSort, houseReport);
 }
 
 /**
@@ -332,7 +337,8 @@ function houseSortPlanner(parts: HostTripParts): HouseSortPlanner {
     leftovers: {
       recall: () => parts.modules().belongings.recallSortLoad(),
       keep: (names) => parts.modules().belongings.rememberSortLoad(names)
-    }
+    },
+    report: houseReportWriter({ world, record: () => parts.modules().belongings })
   };
 }
 

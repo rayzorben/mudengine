@@ -53,6 +53,7 @@ import type {
 } from './quests';
 import type { AreaSearchPreview } from './areaSearch';
 import type { TaskId } from './tasks';
+import type { HouseReport } from './houseReport';
 import type { MobFindPreview } from './mobFind';
 import type { NearPlace, PlaceKind } from './places';
 import type { CashRunAsk, CashRunToken } from './cashRun';
@@ -858,6 +859,8 @@ export const Invoke = {
   listGangShops: 'shops:list-gang',
   /** Sort the ganghouse the character stands in (`HouseSort.start`). Why not, or null. */
   sortGanghouse: 'house:sort',
+  /** The ganghouse as the character's last sort read it (`HouseReport`), or null before one. */
+  houseReport: 'house:report',
   /** The tokens the character carries that a cash run can use, for the dialog. */
   cashRunTokens: 'cash:tokens',
   /** Start a cash run (`CashRun.start`). Returns why it could not start, or null. */
@@ -1603,6 +1606,8 @@ export interface IpcApi {
   listGangShops(session: SessionId): Promise<string | null>;
   /** Sort the ganghouse the character stands in; why not, or null. */
   sortGanghouse(session: SessionId): Promise<string | null>;
+  /** The ganghouse as the character's last sort read it: each room, its kind and its floor. */
+  houseReport(session: SessionId): Promise<HouseReport | null>;
   /** The tokens the character carries that take it to a town from anywhere. */
   cashRunTokens(session: SessionId): Promise<CashRunToken[]>;
   /** Start a cash run; why not, or null. */

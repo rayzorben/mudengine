@@ -72,6 +72,7 @@ const api: WireApi = {
   findMob: (session, name) => ipcRenderer.invoke(Invoke.findMob, session, name),
   listGangShops: (session) => ipcRenderer.invoke(Invoke.listGangShops, session),
   sortGanghouse: (session) => ipcRenderer.invoke(Invoke.sortGanghouse, session),
+  houseReport: (session) => ipcRenderer.invoke(Invoke.houseReport, session),
   cashRunTokens: (session) => ipcRenderer.invoke(Invoke.cashRunTokens, session),
   startCashRun: (session, ask) => ipcRenderer.invoke(Invoke.startCashRun, session, ask),
   stopMoving: (session) => ipcRenderer.invoke(Invoke.stopMoving, session),

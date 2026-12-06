@@ -35,7 +35,8 @@ export function planHouseSort(
   const house = ganghouseAt(world, here);
   if (house === null) return t('automation.houseSort.refusalNotInHouse');
   if (house.rooms.length < 2) return t('automation.houseSort.refusalNoRooms');
-  return { rooms: house.rooms.map((each) => each.room), layout: houseLayout(house.rooms) };
+  const rooms = house.rooms.map((each) => each.room);
+  return { house: house.house, rooms, layout: houseLayout(house.rooms) };
 }
 
 /** Where an item lying in `room` belongs, read off its realm row. */

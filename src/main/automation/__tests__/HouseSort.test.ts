@@ -9,6 +9,7 @@ import { domainOf, type Block, type BlockType } from '../../../shared/blocks';
 import { EMPTY_CHARACTER, type CharacterState } from '../../../shared/character';
 import { DEFAULT_CONFIG, type AutomationConfig } from '../../../shared/config';
 import { wireItem } from '../../../shared/entities';
+import type { ReportItem } from '../../../shared/houseReport';
 import type { HouseSortPlan, SortCategory, SortPlace } from '../../../shared/houseSort';
 import type { RoomId, Route } from '../../../shared/world';
 
@@ -19,6 +20,7 @@ const automation: AutomationConfig = {
 
 /** A corridor: 1/1, the room past the door (spare), 1/2 for keys, 1/3 for plate. */
 const PLAN: HouseSortPlan = {
+  house: 5,
   rooms: ['1/1', '1/2', '1/3'],
   layout: {
     pins: [
@@ -78,6 +80,9 @@ let weights: Record<string, number>;
 let rereadOwed: boolean;
 /** The character's record of what an ended sort left in the pack. */
 let kept: string[];
+/** The house's report as the sort wrote it: the houses begun, and each room's floor as left. */
+let begun: number[];
+let reported: Array<{ room: RoomId; items: readonly ReportItem[] }>;
 
 const route = (to: RoomId): Route =>
   ({ steps: [{ from: here, to }], cost: 1, blocked: false }) as unknown as Route;
@@ -97,6 +102,10 @@ const planner = (over: Partial<HouseSortPlanner> = {}): HouseSortPlanner => ({
   weightOf: (item) => weights[item.name] ?? null,
   rereadOwed: () => rereadOwed,
   leftovers: { recall: () => kept, keep: (names) => void (kept = [...names]) },
+  report: {
+    begin: (plan) => void begun.push(plan.house),
+    seen: (room, items) => void reported.push({ room, items })
+  },
   nameOf: (room) => `room ${room}`,
   fighting: () => false,
   fightsBack: () => true,
@@ -118,6 +127,8 @@ beforeEach(() => {
   weights = {};
   rereadOwed = false;
   kept = [];
+  begun = [];
+  reported = [];
   current = standing([], []);
   queue = new CommandQueue(automation, { send: (command) => sent.push(command) });
 });
@@ -380,6 +391,30 @@ describe('sorting the ganghouse', () => {
     see(second, standing(['adamantite key'], []));
     expect(kept).toEqual([]);
     expect(sent.at(-1)).toBe('search');
+  });
+
+  /* The user, 2026-12-06: after each sort, a report of the layout and every room's items. */
+  it('reports each room’s floor as it leaves it: what belongs elsewhere, what nothing names', () => {
+    // The shield is too heavy to take, so it stays in the wrong room and is reported there.
+    weights = { 'aegis shield': 500 };
+    const state = standing(['aegis shield', 'moldy key', 'adamantite key'], []);
+    current = { ...state, inventory: { ...state.inventory, encumbrance: 0, encumbranceMax: 100 } };
+    const sort = make();
+    sort.start(current);
+    drain();
+    expect(begun).toEqual([5]);
+    searchedHere(sort, current);
+    const taken = standing(['aegis shield', 'moldy key'], ['adamantite key']);
+    see(sort, { ...taken, inventory: { ...taken.inventory, encumbrance: 0, encumbranceMax: 100 } });
+    expect(reported).toEqual([
+      {
+        room: '1/1',
+        items: [
+          { name: 'aegis shield', count: 1, hidden: false, belongs: '1/3', unknown: false },
+          { name: 'moldy key', count: 1, hidden: false, belongs: null, unknown: true }
+        ]
+      }
+    ]);
   });
 
   it('shows where it stands on the card', () => {

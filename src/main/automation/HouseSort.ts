@@ -24,6 +24,7 @@ import type { Block } from '../../shared/blocks';
 import { countThatFits } from '../../shared/carrying';
 import type { CharacterState } from '../../shared/character';
 import type { ItemEntity } from '../../shared/entities';
+import type { ReportItem } from '../../shared/houseReport';
 import { homeOf, type HouseSortPlan, type SortPlace } from '../../shared/houseSort';
 import { countedEntries, countedList, sameItem } from '../../shared/items';
 import { carriedCount } from '../../shared/supplies';
@@ -35,6 +36,14 @@ export interface SortLeftovers {
   /** A name for each copy an ended sort left in the pack. */
   recall(): readonly string[];
   keep(names: readonly string[]): void;
+}
+
+/** The house's report, written as the sort goes (`HouseReport`). */
+export interface SortReport {
+  /** A sort has started: the rooms as planned, each keeping what the last report listed. */
+  begin(plan: HouseSortPlan): void;
+  /** The sort has finished in `room`, whose floor holds `items`. */
+  seen(room: RoomId, items: readonly ReportItem[]): void;
 }
 
 export interface HouseSortPlanner
@@ -57,6 +66,7 @@ export interface HouseSortPlanner
    */
   rereadOwed(): boolean;
   leftovers: SortLeftovers;
+  report: SortReport;
 }
 
 export interface HouseSortEvents extends TripReportEvents {
@@ -315,6 +325,7 @@ export class HouseSort implements SessionModule {
       spare: plan.layout.spare.map((room) => this.planner.nameOf(room)).join(', ')
     });
     this.report.decided(starting, true);
+    this.planner.report.begin(plan);
     this.stopPoll();
     this.poll = setInterval(
       () => this.onCharacter(this.planner.current()),
@@ -607,6 +618,7 @@ export class HouseSort implements SessionModule {
     if (gone.length > 0) {
       this.say(t('automation.houseSort.dumped', { items: this.listed(gone), place }));
     }
+    if (run.room !== null) this.reportRoom(run, run.room);
     if (run.ending !== null) {
       run.carried = [];
       run.stuck = [...failed];
@@ -624,9 +636,35 @@ export class HouseSort implements SessionModule {
     else this.next(run);
   }
 
+  /**
+   * The room's floor as the sort leaves it, open and found, into the house's
+   * report: each pile with the room its kind is kept in where that is another.
+   * Nothing where the character no longer stands in the room.
+   */
+  private reportRoom(run: Run, room: RoomId): void {
+    if (this.planner.here() !== room) return;
+    const { items, hidden } = this.planner.current().room;
+    const listed = (pile: ItemEntity, found: boolean): ReportItem => {
+      const place = pile.gettable === false ? null : this.planner.placeOf(pile, room);
+      const home = place?.kind === 'home' ? homeOf(run.plan.layout, place.category) : null;
+      return {
+        name: pile.name,
+        count: pile.count ?? 1,
+        hidden: found,
+        belongs: home === room ? null : home,
+        unknown: place?.kind === 'unknown'
+      };
+    };
+    this.planner.report.seen(room, [
+      ...items.map((pile) => listed(pile, false)),
+      ...hidden.map((pile) => listed(pile, true))
+    ]);
+  }
+
   /** The room done: on to the next now, or on the next line once nothing holds the character. */
   private roomDone(run: Run, room: RoomId): void {
     if (this.run !== run) return;
+    this.reportRoom(run, room);
     this.enter(run, 'between');
     run.room = null;
     run.round.visited(room);

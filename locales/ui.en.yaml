@@ -2609,6 +2609,26 @@ cards:
         dropping: dropping
         taking: picking up
         dumping: dropping everything
+    # The ganghouse as the last sort read it, under the sort's row (`HouseReportView`).
+    report:
+      toggle: Ganghouse report
+      none: No sort has read a ganghouse yet. The report is written as a sort finishes each room.
+      find: Find an item or a kind of gear
+      sorted: 'Sorted {when}'
+      seen: 'read {when}'
+      rooms: 'Rooms read: {read} of {count}'
+      copies: 'Items: {count}'
+      strayCount: 'Out of place: {count}'
+      stray: Items here that are kept in another room, or that are not in the world database
+      spare: nothing kept
+      unread: The sort has not finished in this room yet.
+      unreadCount: '?'
+      empty: Nothing lies here.
+      hidden: Found by searching the room
+      belongs: '→ {room}'
+      unknown: not in the world database
+      noMatch: Nothing in the ganghouse matches.
+      unplaced: Rooms the map gives no cell, reached only up or down
   alerts:
     badge:
       critical: '{count} critical'

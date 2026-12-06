@@ -197,6 +197,7 @@ export function createWebBridge(onRenewed: () => void, signal: AbortSignal): Ipc
     findMob: (session, name) => invoke(Invoke.findMob, session, name),
     listGangShops: (session) => invoke(Invoke.listGangShops, session),
     sortGanghouse: (session) => invoke(Invoke.sortGanghouse, session),
+    houseReport: (session) => invoke(Invoke.houseReport, session),
     cashRunTokens: (session) => invoke(Invoke.cashRunTokens, session),
     startCashRun: (session, ask) => invoke(Invoke.startCashRun, session, ask),
     stopMoving: (session) => invoke(Invoke.stopMoving, session),

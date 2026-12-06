@@ -27,6 +27,11 @@ export function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
+/** A whole count that may still be zero: nothing sent, nothing taken. */
+export function isCount(value: unknown): value is number {
+  return typeof value === 'number' && Number.isInteger(value) && value >= 0;
+}
+
 /** The value at a path in a plain object, or undefined. */
 export function valueAt(root: unknown, at: readonly string[]): unknown {
   return at.reduce<unknown>((node, key) => (isRecord(node) ? node[key] : undefined), root);

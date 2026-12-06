@@ -41,11 +41,13 @@ import type { AbilitySums, BankBalance, KnownSpell } from '../../shared/characte
 import { bankKey } from '../../shared/character';
 import type {
   BelongingsSink,
+  HouseReportSink,
   KeptLives,
   KeptRoom,
   SortLoadSink,
   StatsRecord
 } from '../../shared/belongings';
+import { isHouseReport, type HouseReport } from '../../shared/houseReport';
 import type { CharacterIdentity } from '../../shared/reset';
 import {
   asUnderway,
@@ -106,6 +108,8 @@ interface BelongingsFile {
   fled?: FledEntry[];
   /** A name for each copy an ended ganghouse sort left in the pack (`HouseSort`). Absent is none. */
   sortLoad?: string[];
+  /** The ganghouse as the last sort read it. Absent is never sorted. */
+  houseReport?: HouseReport;
   /** What hunting each spot paid, by spot key (todo 70). Absent is none. */
   huntRates?: Record<string, MeasuredRate>;
   /**
@@ -150,7 +154,9 @@ export interface BelongingsOptions {
   notify?(message: string): void;
 }
 
-export class Belongings implements BelongingsSink, UnderwaySink, QuestWatchedSink, SortLoadSink {
+export class Belongings
+  implements BelongingsSink, UnderwaySink, QuestWatchedSink, SortLoadSink, HouseReportSink
+{
   private banks: BankBalance[] = [];
   private loadout: WornSlot[] = [];
   private stash: Stash = [];
@@ -160,6 +166,7 @@ export class Belongings implements BelongingsSink, UnderwaySink, QuestWatchedSin
   private durations: Record<string, number> = {};
   private fled: FledEntry[] = [];
   private sortLoad: string[] = [];
+  private houseReport: HouseReport | null = null;
   private huntRates = new Map<string, MeasuredRate>();
   /** Null is *never read*, never "the realm counts none". See the sink. */
   private abilities: AbilitySums | null = null;
@@ -318,6 +325,16 @@ export class Belongings implements BelongingsSink, UnderwaySink, QuestWatchedSin
     this.schedule();
   }
 
+  recallHouseReport(): HouseReport | null {
+    return this.houseReport;
+  }
+
+  rememberHouseReport(report: HouseReport): void {
+    if (this.suspended) return;
+    this.houseReport = report;
+    this.schedule();
+  }
+
   recallHuntRates(): ReadonlyMap<string, MeasuredRate> {
     return this.huntRates;
   }
@@ -414,6 +431,7 @@ export class Belongings implements BelongingsSink, UnderwaySink, QuestWatchedSin
     this.durations = {};
     this.fled = [];
     this.sortLoad = [];
+    this.houseReport = null;
     this.abilities = null;
     this.questWatched = NOTHING_WATCHED;
     this.identity = null;
@@ -592,6 +610,7 @@ export class Belongings implements BelongingsSink, UnderwaySink, QuestWatchedSin
     this.durations = file.spellDurations ?? {};
     this.fled = file.fled ?? [];
     this.sortLoad = file.sortLoad ?? [];
+    this.houseReport = file.houseReport ?? null;
     /*
      * A rate kept under a key of the survey before 2026-11-28 was measured
      * beside that survey's own figure and names no spot of this one, so it is
@@ -689,6 +708,7 @@ export class Belongings implements BelongingsSink, UnderwaySink, QuestWatchedSin
       ...(Object.keys(this.durations).length > 0 ? { spellDurations: this.durations } : {}),
       ...(this.fled.length > 0 ? { fled: this.fled } : {}),
       ...(this.sortLoad.length > 0 ? { sortLoad: this.sortLoad } : {}),
+      ...(this.houseReport !== null ? { houseReport: this.houseReport } : {}),
       ...(this.huntRates.size > 0 ? { huntRates: Object.fromEntries(this.huntRates) } : {}),
       // Omitted while never read, so the absence survives the round trip.
       ...(this.abilities !== null ? { abilities: this.abilities } : {}),
@@ -869,6 +889,7 @@ function belongingsFault(value: unknown): string | null {
   if (!optional(file.spellDurations, isDurationRecord)) return 'spellDurations';
   if (!optional(file.fled, isFledList)) return 'fled';
   if (!optional(file.sortLoad, listOf(isName))) return 'sortLoad';
+  if (!optional(file.houseReport, isHouseReport)) return 'houseReport';
   if (!optional(file.huntRates, isHuntRates)) return 'huntRates';
   if (!optional(file.abilities, isAbilitySums)) return 'abilities';
   if (!optional(file.identity, isIdentity)) return 'identity';

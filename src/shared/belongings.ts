@@ -32,6 +32,7 @@ import type { MeasuredRate } from './hunting';
 import type { AbilitySums, BankBalance, KnownSpell } from './character';
 import type { FledEntry } from './fled';
 import type { Loadout } from './gear';
+import type { HouseReport } from './houseReport';
 import type { Stash } from './stash';
 import type { Corpses } from './corpses';
 import type { DeathPiles } from './deathPile';
@@ -273,13 +274,30 @@ export const NO_SORT_LOAD: SortLoadSink = {
   rememberSortLoad: () => {}
 };
 
-/** The whole of a character's record, as the session holds it; each reader takes its own half. */
-export type CharacterRecord = BelongingsSink & UnderwaySink & QuestWatchedSink & SortLoadSink;
+/** The ganghouse as this character's last sort read it (`HouseReport`). */
+export interface HouseReportSink {
+  /** Null before any sort has written one. */
+  recallHouseReport(): HouseReport | null;
+  rememberHouseReport(report: HouseReport): void;
+}
 
-/** `NO_BELONGINGS`, and nothing underway, watched or left from a sort either. */
+export const NO_HOUSE_REPORT: HouseReportSink = {
+  recallHouseReport: () => null,
+  rememberHouseReport: () => {}
+};
+
+/** The whole of a character's record, as the session holds it; each reader takes its own half. */
+export type CharacterRecord = BelongingsSink &
+  UnderwaySink &
+  QuestWatchedSink &
+  SortLoadSink &
+  HouseReportSink;
+
+/** `NO_BELONGINGS`, and nothing underway, watched, left from a sort or reported either. */
 export const NO_RECORD: CharacterRecord = {
   ...NO_BELONGINGS,
   ...NO_UNDERWAY,
   ...NO_QUEST_WATCHED,
-  ...NO_SORT_LOAD
+  ...NO_SORT_LOAD,
+  ...NO_HOUSE_REPORT
 };

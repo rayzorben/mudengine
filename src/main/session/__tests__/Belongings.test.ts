@@ -943,6 +943,32 @@ describe('what this character hid', () => {
     expect(new Belongings({ file, realm: REALM }).recallSortLoad()).toEqual([]);
   });
 
+  it('keeps the ganghouse report the last sort wrote', () => {
+    const report = {
+      house: 5,
+      at: 1_700_000_000_000,
+      rooms: [
+        {
+          room: '6/3431',
+          name: 'Brass House Room',
+          holds: ['misc' as const],
+          place: { x: -2, y: 0 },
+          ways: ['e' as const, 's' as const],
+          seenAt: 1_700_000_000_000,
+          items: [
+            { name: 'amber talisman', count: 47, hidden: false, belongs: '6/3447', unknown: false }
+          ]
+        }
+      ]
+    };
+    const first = new Belongings({ file, realm: REALM });
+    expect(first.recallHouseReport()).toBeNull();
+    first.rememberHouseReport(report);
+    first.close();
+
+    expect(new Belongings({ file, realm: REALM }).recallHouseReport()).toEqual(report);
+  });
+
   it('refuses a stash whose entries are not hides, and says so', () => {
     fs.mkdirSync(path.dirname(file), { recursive: true });
     fs.writeFileSync(

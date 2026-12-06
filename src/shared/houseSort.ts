@@ -214,6 +214,8 @@ export function houseLayout(rooms: readonly SortRoom[]): HouseLayout {
 
 /** A house to sort: its storage rooms in walking order and what each holds. */
 export interface HouseSortPlan {
+  /** The house's number on its keys. */
+  house: number;
   rooms: RoomId[];
   layout: HouseLayout;
 }

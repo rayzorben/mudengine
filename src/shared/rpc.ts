@@ -23,6 +23,7 @@
  * Dependency-free, like everything in `src/shared/`, but for `ipc.ts`'s names.
  */
 import { Push } from './ipc';
+import { isCount } from './values';
 
 /** Where the socket is upgraded, under whatever origin the client is served from. */
 export const RPC_PATH = '/ws';
@@ -283,11 +284,6 @@ function isChannel(value: unknown): value is string {
 
 function isId(value: unknown): value is number {
   return typeof value === 'number' && Number.isInteger(value) && value > 0;
-}
-
-/** A count that may still be zero: nothing sent, nothing taken. */
-function isCount(value: unknown): value is number {
-  return typeof value === 'number' && Number.isInteger(value) && value >= 0;
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
