@@ -5565,6 +5565,34 @@ describe('waiting out a condition', () => {
     walk.dispose();
   });
 
+  /*
+   * A run waiting a condition out fights (`CombatWhileHeld`), and the walk
+   * waits that fight out. The step that asks again is owed from the moment the
+   * window ran out: the fight's beats must not each start the window again, or
+   * a poison whose wear-off went unread holds the run for as long as monsters
+   * keep coming.
+   */
+  it('sends the step that asks again as soon as a fight met at the end of the window is over', async () => {
+    const { walk, become } = walkerWith({}, { willFight: () => true });
+    become(afflicted({ poisoned: 'yes' }));
+    expect(walk.start(ROUTE, afflicted({ poisoned: 'yes' }))).toBeNull();
+    await vi.advanceTimersByTimeAsync(TUNING.walk.heldFallbackMs - TUNING.walk.holdMs);
+    expect(walk.progress.hold).toBe('poisoned');
+
+    become({ ...afflicted({ poisoned: 'yes' }), inCombat: true });
+    await vi.advanceTimersByTimeAsync(3 * TUNING.walk.holdMs);
+    // Positive control: the window ran out and the fight has the walk now.
+    expect(walk.progress.hold).toBe('fight');
+    expect(sent).toEqual([]);
+
+    become(afflicted({ poisoned: 'yes' }));
+    walk.onCharacter(afflicted({ poisoned: 'yes' }));
+    // Well inside a fresh window, which a window started again would still be holding in.
+    await vi.advanceTimersByTimeAsync(TUNING.walk.heldFallbackMs / 3);
+    expect(moves(sent)).toEqual(['e']);
+    walk.dispose();
+  });
+
   /* Unknown is not yes: nobody having said the character is blind is not a reason to stand still. */
   it('does not hold on a condition nobody has stated', async () => {
     const { walk } = walkerWith({});

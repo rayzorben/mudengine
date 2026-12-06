@@ -81,7 +81,13 @@ import { packHolds } from '../../shared/quests';
 import { playerKey } from '../../shared/players';
 import type { Movement, MovementConfirm, MovementStart, WalkStart } from '../../shared/movement';
 import type { CarriedRoute, KeptHangUp } from '../../shared/underway';
-import { landed, stillFled, type FledRoom, type UnfinishedRoute } from '../../shared/walk';
+import {
+  afflictionHolding,
+  landed,
+  stillFled,
+  type FledRoom,
+  type UnfinishedRoute
+} from '../../shared/walk';
 import {
   asDirection,
   crossedWords,
@@ -555,7 +561,7 @@ export class Travel implements SessionModule {
   /** A fare the purse is short for, drawn at a bank before the walk. See `FareCash`. */
   private readonly fareCash: FareCash;
   private readonly leaveHarm: LeaveHarm;
-  /** Auto-combat on while a run stands held. See `CombatWhileHeld`. */
+  /** Auto-combat on while a run waits a condition out. See `CombatWhileHeld`. */
   private readonly heldCombat: CombatWhileHeld;
   /** A lap that stopped on failed legs, tried again. The session hands it the lap's events. */
   readonly retry: LoopRetry;
@@ -608,6 +614,8 @@ export class Travel implements SessionModule {
     this.heldCombat = new CombatWhileHeld({
       owedByRun: () => this.combatHeldOff,
       walking: () => this.walker.walking,
+      waitsOut: (state) =>
+        afflictionHolding(state.afflictions, this.automationConfig.movement) !== null,
       switches: session.switches,
       notice: (message) => this.session.notice(message)
     });
@@ -740,7 +748,7 @@ export class Travel implements SessionModule {
     return this.leaveHarm.underWay;
   }
 
-  /** What a walk waits on, each state: the outfit, the fare's cash, a stopped lap's next try, a held run's fight. */
+  /** What a walk waits on, each state: the outfit, the fare's cash, a stopped lap's next try, a waiting run's fight. */
   beforeWalkTick(state: CharacterState): void {
     this.heldCombat.onCharacter(state);
     this.outfit.onCharacter(state);

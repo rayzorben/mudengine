@@ -185,6 +185,13 @@ export class Holds {
    */
   private heldSince: number | null = null;
   /**
+   * The window ran out and the step that asks again has not gone yet. Until it
+   * is on the wire the condition holds nothing, so a fight waited out first
+   * (auto-combat on while a run waits, `CombatWhileHeld`) does not start the
+   * window again and put the step another `heldFallbackMs` away each beat.
+   */
+  private probeOwed = false;
+  /**
    * A spell onset that landed while this step was outstanding, epoch ms, or
    * null.
    *
@@ -403,6 +410,7 @@ export class Holds {
     this.fightClearedAt = null;
     this.fightHeldSince = null;
     this.heldSince = null;
+    this.probeOwed = false;
     // And the window a dark room was waiting out, for the same reason.
     this.darkSince = null;
     this.onsetAnsweredStep = null;
@@ -426,6 +434,7 @@ export class Holds {
     this.fightClearedAt = null;
     this.fightHeldSince = null;
     this.heldSince = null;
+    this.probeOwed = false;
     this.darkSince = null;
     this.onsetAnsweredStep = null;
     this.floorHeld = false;
@@ -475,6 +484,7 @@ export class Holds {
   /** The step is on the wire: this attempt's own evidence, never the last one's. */
   sent(): void {
     this.onsetAnsweredStep = null;
+    this.probeOwed = false;
     // Nor the floor read's: a step out means nothing stands still for it (todo 765).
     this.floorHeld = false;
   }
@@ -1288,7 +1298,9 @@ export class Holds {
      * own sentence again and re-arms the window.
      */
     const spent =
-      this.heldSince !== null && Date.now() - this.heldSince >= tuning().walk.heldFallbackMs;
+      this.probeOwed ||
+      (this.heldSince !== null && Date.now() - this.heldSince >= tuning().walk.heldFallbackMs);
+    this.probeOwed = reason !== null && spent;
     if (reason === null || spent) {
       if (isAfflictionHold(this.hold)) {
         this.hold = null;
