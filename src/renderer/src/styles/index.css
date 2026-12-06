@@ -9518,6 +9518,15 @@ button.gear-fold:hover:not(:disabled) {
 }
 
 /*
+ * A character with no tab, listed where the tabs go while none is open: the
+ * head button's look, at its own height in the column, its name from the left.
+ */
+.tab-rail .closed-character {
+  flex: 0 0 auto;
+  justify-content: flex-start;
+}
+
+/*
  * *New character* and the chevron that reopens a closed one: one pill cut in
  * two by a 1px seam, so it reads as a single control with a second way in.
  * The chevron is square in the band, like the gear.
@@ -15517,12 +15526,12 @@ button.view-switch[data-action='switch-view'] {
 }
 
 .workspace[data-tabs='top'][data-rail='open'] .tab-rail[data-side='top'],
-.workspace[data-rail-side='right']:is([data-tabs='left'], [data-tabs='none']) .card-rail-head {
+.workspace[data-rail-side='right'][data-tabs='left'] .card-rail-head {
   padding-inline-end: calc(var(--view-switch-w) + var(--view-switch-right));
 }
 
 .workspace[data-tabs='top'] .card-rail-head button.view-switch[data-action='switch-view'],
-.workspace[data-rail-side='right']:is([data-tabs='left'], [data-tabs='none'])
+.workspace[data-rail-side='right'][data-tabs='left']
   .card-rail-head
   button.view-switch[data-action='switch-view'] {
   position: fixed;

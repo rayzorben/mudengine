@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom';
 
 import AppMark from './AppMark';
 import CharacterBadge, { type PortraitApi } from './CharacterBadge';
+import ClosedCharacters from './ClosedCharacters';
 import ExpRatePill from './ExpRatePill';
 import TabGroups from './TabGroups';
 import HpTrack from './HpTrack';
@@ -425,8 +426,7 @@ function TabRail({
         )
       : null;
 
-  if (sessions.length === 0) return null;
-
+  // Drawn with no tab too: the head is the way to make a character or open one again.
   return (
     <div
       className="tab-rail"
@@ -476,6 +476,7 @@ function TabRail({
         stays put however many characters are loaded.
       */}
       <div className="tabs">
+        {sessions.length === 0 && <ClosedCharacters onOpen={onOpen} profiles={profiles} />}
         {/*
           Where the tab would land: a gap *between* tabs and never a highlight
           on one, the same `.rail-slot` the card rail opens, because the

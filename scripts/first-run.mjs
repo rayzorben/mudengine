@@ -216,7 +216,12 @@ check(
  */
 check(
   !(await evaluate(`!!document.querySelector('.tab-rail .tab')`)),
-  'no tab rail, because there is nobody to choose between'
+  'no tab, because there is no character yet'
+);
+// The rail itself is always drawn: its head is the way to a character.
+check(
+  await evaluate(`!!document.querySelector('.tab-rail .new-character')`),
+  'and the tab rail is there all the same, holding New character'
 );
 check(
   !(await evaluate(`!!document.querySelector('.terminal-cell')`)),
@@ -381,6 +386,53 @@ check(
   'and a new character starts on the realm the client ships as its default',
   `${startsOn} (wanted ${DEFAULT_REALM_NAME})`
 );
+
+/*
+ * Making the first character, and then closing its tab (2026-12-06).
+ *
+ * A new player typed a Name and was told the File Name was missing; then
+ * closed the one tab and was left with no rail, no tab and nothing naming the
+ * character. So: a Name alone is enough to create, the tab appears, and with
+ * the tab closed the rail stays and lists the character to open again.
+ */
+const until = async (expression, tries = 40) => {
+  for (let i = 0; i < tries; i += 1) {
+    if (await evaluate(expression)) return true;
+    await sleep(250);
+  }
+  return false;
+};
+const ID_FIELD = `.settings-form label[data-field="id"] input`;
+await evaluate(`document.querySelector('.settings-form label[data-field="name"] input')?.focus()`);
+await cdp('Input.insertText', { text: 'First Thorn' });
+check(
+  await until(`document.querySelector('${ID_FIELD}')?.value === 'first-thorn'`),
+  'typing a Name fills in the File Name',
+  await evaluate(`document.querySelector('${ID_FIELD}')?.value ?? '(no field)'`)
+);
+await evaluate(`document.querySelector('.settings-form button[type="submit"]')?.click()`);
+const TAB = `.tab-rail .tab[data-session="first-thorn"]`;
+check(
+  await until(`!!document.querySelector('${TAB}')`),
+  'Create character puts its tab on the rail'
+);
+check(
+  fs.existsSync(path.join(CONFIG_DIR, 'profiles', 'first-thorn', 'profile.yaml')),
+  'and writes its file under the name the Name gave'
+);
+
+await evaluate(`document.querySelector('${TAB} button.close')?.click()`);
+const CLOSED = `.tab-rail [data-closed="first-thorn"]`;
+check(
+  await until(`!document.querySelector('${TAB}') && !!document.querySelector('${CLOSED}')`),
+  'with its tab closed the rail stays, and lists the character to open again'
+);
+check(
+  (await evaluate(`document.querySelector('.workspace')?.dataset.tabs ?? ''`)) === 'left',
+  'on the left, where the tabs ship'
+);
+await evaluate(`document.querySelector('${CLOSED}')?.click()`);
+check(await until(`!!document.querySelector('${TAB}')`), 'and a press on it opens the tab again');
 
 /* ------------------------------------------------------------------- finish */
 

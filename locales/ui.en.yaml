@@ -2021,6 +2021,7 @@ tabs:
     newCharacterAria: New character
     newCharacterTooltip: New character…
     closedCharactersAria: Reopen a character
+    openClosed: 'Open {characterName}'
     settingsAria: Settings
     settingsTooltip: Settings…
   tab:

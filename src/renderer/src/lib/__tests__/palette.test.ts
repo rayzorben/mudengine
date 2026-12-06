@@ -39,7 +39,7 @@ function deps(over: Partial<PaletteDeps> = {}): PaletteDeps {
     profiles: [],
     servers: [],
     phases: {},
-    showTabs: true,
+    hasTabs: true,
     connected: false,
     inGame: true,
     moving: false,

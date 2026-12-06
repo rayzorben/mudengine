@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'vitest';
 
-import { asProfileDraft, asProfileId, asServerDraft, readProfileId } from '../drafts';
+import {
+  asProfileDraft,
+  asProfileId,
+  asServerDraft,
+  profileIdFrom,
+  readProfileId
+} from '../drafts';
 import { UNCATEGORISED } from '../loops';
 import { DEFAULT_MOVEMENT_CHOICES } from '../walkChoices';
 import { DEFAULT_CONFIG } from '../config';
@@ -52,6 +58,18 @@ describe('a name a character can be filed under', () => {
     expect(readProfileId('thorn@home')).toEqual({ ok: false, fault: 'unsafe' });
     expect(readProfileId('x'.repeat(49))).toEqual({ ok: false, fault: 'unsafe' });
     expect(readProfileId(' Thorn ')).toEqual({ ok: true, id: 'thorn' });
+  });
+
+  // 2026-12-06: a new player typed a Name, pressed Create and was told the File Name was missing.
+  it('makes one from a display name, and every one it makes is accepted', () => {
+    expect(profileIdFrom('Thorn')).toBe('thorn');
+    expect(profileIdFrom('  Sir Thorn the 2nd! ')).toBe('sir-thorn-the-2nd');
+    expect(profileIdFrom('_alt')).toBe('alt');
+    expect(profileIdFrom('!!!')).toBe('');
+    for (const name of ['Thorn', "D'arth Vader", 'x'.repeat(47) + ' y', 'Ærik 9', 'a/b\\c']) {
+      const id = profileIdFrom(name);
+      expect(readProfileId(id)).toEqual({ ok: true, id });
+    }
   });
 });
 

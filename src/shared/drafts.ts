@@ -86,6 +86,7 @@ import {
 
 /** The words an `AlertRule.on` may be — the closed union's runtime half. */
 import { asLoops, type Loop } from './loops';
+import { fileSlug } from './files';
 import { normalizeGameView, type GameViewConfig } from './gameViewConfig';
 import { DEFAULT_ART, type ArtConfig } from './artConfig';
 import { asPeerGrant, NO_PEER_GRANT } from './peerGrant';
@@ -868,8 +869,23 @@ export function readProfileId(
 ): { ok: true; id: string } | { ok: false; fault: ProfileIdFault } {
   const id = text(value).toLowerCase();
   if (id.length === 0) return { ok: false, fault: 'missing' };
-  if (id.length > 48 || !/^[a-z0-9][a-z0-9_-]*$/.test(id)) return { ok: false, fault: 'unsafe' };
+  if (id.length > PROFILE_ID_MAX || !/^[a-z0-9][a-z0-9_-]*$/.test(id)) {
+    return { ok: false, fault: 'unsafe' };
+  }
   return { ok: true, id };
+}
+
+/** Longest a character's File Name may be. */
+const PROFILE_ID_MAX = 48;
+
+/**
+ * The File Name a display name gives, for a new character's field: `fileSlug`'s
+ * letters, digits and hyphens, cut to a File Name's length. Empty when the name
+ * has no letter or digit; otherwise `readProfileId` accepts it.
+ */
+export function profileIdFrom(name: string): string {
+  if (!/[a-z0-9]/i.test(name)) return '';
+  return fileSlug(name).slice(0, PROFILE_ID_MAX).replace(/-+$/, '');
 }
 
 export function asServerDraft(value: unknown): ServerDraft | null {

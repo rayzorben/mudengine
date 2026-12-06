@@ -50,12 +50,13 @@ import type { MobRule } from '@shared/mobRules';
 import { asReconnectTries, DEFAULT_RECONNECT_TRIES, type ProfileAccent } from '@shared/profiles';
 import type { LocateWord } from '@shared/locate';
 import type { ThemePreference } from '@shared/themes';
-import type {
-  BlessingDraft,
-  CuresDraft,
-  GlobalDraft,
-  LoginStepDraft,
-  ProfileDraft
+import {
+  profileIdFrom,
+  type BlessingDraft,
+  type CuresDraft,
+  type GlobalDraft,
+  type LoginStepDraft,
+  type ProfileDraft
 } from '@shared/drafts';
 import type { Loop } from '@shared/loops';
 import type { ProfileEditable, SettingsSnapshot } from '@shared/ipc';
@@ -66,6 +67,7 @@ import { TRAINED_ATTRIBUTES, type TrainedAttribute } from '@shared/training';
 import type { RemoteGrant, RemoteName } from '@shared/remotes';
 import { asLowLives, DEFAULT_LOW_LIVES } from '@shared/lives';
 import { fractionOf, percentOf, shareOf, wholeOf } from './form';
+import { record, type History } from './history';
 import type { AttackField, AttackFieldsProps } from '../components/AttackFields';
 import type {
   BlessingFieldsProps,
@@ -155,6 +157,34 @@ export function megamudPatch(
 ): Partial<CharacterFields> {
   const name = megamud?.name ?? null;
   return form.name === '' && name !== null ? { megamud, name } : { megamud };
+}
+
+/**
+ * The form after one edit. On a new character the File Name follows the Name
+ * while it is still the one the name gave, so a File Name typed by hand stays.
+ */
+export function edited(
+  form: CharacterFields,
+  change: Partial<CharacterFields>,
+  creating: boolean
+): CharacterFields {
+  const follows =
+    creating &&
+    change.name !== undefined &&
+    change.id === undefined &&
+    form.id === profileIdFrom(form.name);
+  return { ...form, ...change, ...(follows ? { id: profileIdFrom(change.name ?? '') } : {}) };
+}
+
+/** One edit of the character form, as a step of its history. */
+export function withEdit(
+  current: History<CharacterFields> | null,
+  change: Partial<CharacterFields>,
+  creating: boolean
+): History<CharacterFields> | null {
+  return current === null
+    ? current
+    : record(current, edited(current.present, change, creating), sameForm);
 }
 
 export interface CharacterFields {

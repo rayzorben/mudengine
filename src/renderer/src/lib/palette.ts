@@ -78,7 +78,7 @@ export interface PaletteDeps {
   servers: readonly Server[];
   /** Each character's connection phase, keyed by value (`phasesKey`). */
   phases: Partial<Record<SessionId, ConnectionState['phase']>>;
-  showTabs: boolean;
+  hasTabs: boolean;
   connected: boolean;
   inGame: boolean;
   /** Whether the shown character is on track, routing or looping (`Movement.onTrack`). */
@@ -210,7 +210,7 @@ export function paletteCommands(deps: PaletteDeps): Command[] {
     sessions,
     profiles,
     phases,
-    showTabs,
+    hasTabs,
     connected,
     cards,
     layouts,
@@ -427,7 +427,7 @@ export function paletteCommands(deps: PaletteDeps): Command[] {
       group: 'character' as const,
       run: () => void api.loadProfile(profile.id)
     })),
-    ...(showTabs
+    ...(hasTabs
       ? [
           {
             id: 'close',
@@ -456,7 +456,7 @@ export function paletteCommands(deps: PaletteDeps): Command[] {
      * the command is withheld as well, because a command that is found and
      * does nothing is worse than one that cannot be found.
      */
-    ...(showTabs && api.host !== 'web'
+    ...(hasTabs && api.host !== 'web'
       ? [
           {
             id: 'popout',
@@ -927,7 +927,7 @@ export function paletteCommands(deps: PaletteDeps): Command[] {
       group: 'view' as const,
       run: () => themes.chooseConsole(entry)
     })),
-    ...(showTabs
+    ...(hasTabs
       ? [
           {
             id: 'tabside',
@@ -967,7 +967,7 @@ export function paletteCommands(deps: PaletteDeps): Command[] {
           }
         ]
       : []),
-    ...(showTabs && tabSide !== 'top'
+    ...(hasTabs && tabSide !== 'top'
       ? [
           {
             id: 'tabsautohide',

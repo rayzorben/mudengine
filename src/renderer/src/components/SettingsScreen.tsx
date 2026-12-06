@@ -34,6 +34,7 @@ import {
   emptyForm,
   formOf,
   sameForm,
+  withEdit,
   type CharacterFields,
   type CharacterSection
 } from '../lib/characterForm';
@@ -745,9 +746,7 @@ export default function SettingsScreen({
   const bands = snapshot?.global.ui.vitals ?? DEFAULT_CONFIG.ui.vitals;
 
   const patch = (change: Partial<CharacterFields>): void => {
-    setHistory((current) =>
-      current === null ? current : record(current, { ...current.present, ...change }, sameForm)
-    );
+    setHistory((current) => withEdit(current, change, creating));
     setSaved(null);
   };
 

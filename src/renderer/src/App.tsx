@@ -107,9 +107,6 @@ import { type ProfileSummary, type SessionId, type SessionSummary } from '@share
 import type { ConnectionState, TerminalSize } from '@shared/types';
 import { setTuning } from './lib/tuning';
 
-/** No characters loaded: one empty list, so the rail's props hold still while it is empty. */
-const NO_SESSIONS: SessionSummary[] = [];
-
 export default function App() {
   const api = window.mudengine;
 
@@ -165,8 +162,8 @@ export default function App() {
   } = usePanes(sessions, noticeTo);
   useTabKeys(sessions, showSession, stepSession);
 
-  /** Every session is a character with a name worth showing; none is no rail. */
-  const showTabs = sessions.length > 0;
+  /** Whether any character has a tab. The rail is drawn either way; with none it holds the head. */
+  const hasTabs = sessions.length > 0;
 
   /*
    * The sessions with a file behind them, which is what "edit" needs. A session
@@ -298,7 +295,7 @@ export default function App() {
   /** Whether the debug view is over the console: hidden on every launch, for the rail's reason above. */
   const [debugOpen, setDebugOpen] = useState(false);
 
-  const placement = useTabPlacement(config.ui, showTabs);
+  const placement = useTabPlacement(config.ui, hasTabs);
   const mapStyle = useMapStylePick(config.ui.mapStyle);
   const { tabSide, railSide, tabsHide } = placement;
 
@@ -808,7 +805,7 @@ export default function App() {
     profiles,
     servers: config.servers,
     phases,
-    showTabs,
+    hasTabs,
     connected,
     inGame,
     moving,
@@ -1028,7 +1025,7 @@ export default function App() {
         data-resizing={resizing ? 'true' : undefined}
         ref={workspaceRef}
         data-rail-side={railSide}
-        data-tabs={showTabs ? tabSide : 'none'}
+        data-tabs={tabSide}
         data-tabs-hide={tabsHide ? 'true' : undefined}
         style={workspaceStyle}
       >
@@ -1048,14 +1045,14 @@ export default function App() {
           profiles={profiles}
           restToFor={restToFor}
           returnFocus={returnFocus}
-          sessions={showTabs ? sessions : NO_SESSIONS}
+          sessions={sessions}
           showLogo={config.ui.showLogo}
           side={tabSide}
           thresholds={config.ui.vitals}
           views={views}
         />
 
-        {showTabs && tabSide !== 'top' && !tabsHide && (
+        {tabSide !== 'top' && !tabsHide && (
           <Splitter
             // Which way a drag grows the rail; `pane` is where the handle
             // goes. The two part company the moment the workspace mirrors.

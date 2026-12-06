@@ -34,7 +34,7 @@ export function useTabPlacement(
     tabsAutoHide: boolean;
     cards: CardsSide;
   },
-  showTabs: boolean
+  hasTabs: boolean
 ): TabPlacement {
   const [tabSide, setTabSide] = useOverridablePreference(
     'mudengine.tabs',
@@ -47,14 +47,14 @@ export function useTabPlacement(
   );
   /*
    * Its own attribute on the workspace rather than read off `data-tabs`,
-   * because it has to hold with no tab rail at all, a client with no
-   * characters yet.
+   * because the cards take a side of their own: with the tabs across the top
+   * `data-tabs` says nothing about where the cards are.
    */
   const [railSide, setRailSide] = useOverridablePreference(
     'mudengine.cards',
     configured.cards,
     isCardsSide
   );
-  const tabsHide = showTabs && tabSide !== 'top' && tabsAutoHide === 'on';
+  const tabsHide = hasTabs && tabSide !== 'top' && tabsAutoHide === 'on';
   return { tabSide, setTabSide, railSide, setRailSide, tabsAutoHide, setTabsAutoHide, tabsHide };
 }
