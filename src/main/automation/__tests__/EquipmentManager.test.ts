@@ -1051,6 +1051,15 @@ describe('the armour the room calls for', () => {
     expect(sent).toEqual([]);
   });
 
+  /* Festus, 2026-12-06: a main-gauche the ganghouse sort was carrying went on over his golden chalice. */
+  it('wears nothing for the room while a trip carries items that are not the character’s', () => {
+    make(noSets, { ...placeSources(20), carrying: () => true }).onCharacter(
+      at(1, 2, [worn('leather tunic', 'Torso'), carried('skirts of flame')]),
+      false
+    );
+    expect(sent).toEqual([]);
+  });
+
   it('gives way to a set the player wrote for the slot', () => {
     const sets: GearSet[] = [{ name: 'Fight', when: 'fighting', mob: '', wear: ['leather tunic'] }];
     const state = {

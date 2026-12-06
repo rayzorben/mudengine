@@ -176,7 +176,7 @@ export class EquipmentManager implements SessionModule {
 
   /** The armour the room calls for, its own switch (`automation.gear.resists`). */
   private get placing(): boolean {
-    return this.enabled && this.config.resists;
+    return this.enabled && this.config.resists && this.sources.carrying?.() !== true;
   }
 
   /**

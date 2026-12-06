@@ -62,6 +62,8 @@ function sortStatus(status: SortStatus): StatusChip {
       return { words: t('cards.automations.sort.status.dropping'), tone: 'on' };
     case 'taking':
       return { words: t('cards.automations.sort.status.taking'), tone: 'on' };
+    case 'dumping':
+      return { words: t('cards.automations.sort.status.dumping'), tone: 'warn' };
     default: {
       const never: never = status;
       return never;

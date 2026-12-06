@@ -42,7 +42,9 @@ import {
 } from './collectPlanner';
 import { planMobFind } from './mobFindPlan';
 import { planShopCatalog } from './shopCatalogPlan';
-import { houseSortPlace, planHouseSort } from './houseSortPlan';
+import { houseSortPlace, houseSortWeight, planHouseSort } from './houseSortPlan';
+import type { SortLoadSink } from '../../shared/belongings';
+import type { RereadClaims } from '../../shared/commands';
 import { legPlanner } from './legPlanner';
 import { nearestOf } from './placeDesk';
 import { wearPlan } from '../../shared/gear';
@@ -122,6 +124,7 @@ export class HostTrips implements SessionModule {
   dispose(): void {
     this.cash.dispose();
     this.catalog.dispose();
+    this.houseSort.dispose();
   }
 
   /** A death: wherever any was going is somewhere else now. */
@@ -194,6 +197,10 @@ export interface HostTripParts extends CollectParts {
     loot: CollectModules['loot'] &
       Pick<AutoLoot, 'collectCoins' | 'collectCoinsAsConfigured' | 'dropCoins'>;
     deposit: Pick<AutoDeposit, 'request'>;
+    /** The last bare Enter's claim, which a sort's search waits out. */
+    tracker: CollectModules['tracker'] & RereadClaims;
+    /** What an ended ganghouse sort left in the pack (`SortLeftovers`). */
+    belongings: SortLoadSink;
   };
   /** What an unfinished quest still needs, which a sale keeps (todo 52). */
   kept: QuestKeep;
@@ -319,7 +326,13 @@ function houseSortPlanner(parts: HostTripParts): HouseSortPlanner {
     ...round,
     current: () => parts.modules().tracker.current,
     plan: () => planHouseSort(world(), planParts.here()),
-    placeOf: (item, room) => houseSortPlace(world(), item, room)
+    placeOf: (item, room) => houseSortPlace(world(), item, room),
+    weightOf: (item) => houseSortWeight(world(), item),
+    rereadOwed: () => parts.modules().tracker.lastReread?.owed() === true,
+    leftovers: {
+      recall: () => parts.modules().belongings.recallSortLoad(),
+      keep: (names) => parts.modules().belongings.rememberSortLoad(names)
+    }
   };
 }
 

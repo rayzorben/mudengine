@@ -56,9 +56,11 @@ export interface DigView {
 
 /**
  * Where the ganghouse sort stands: walking to the next room, or in one
- * searching, dropping what belongs there, or taking what belongs elsewhere.
+ * searching, dropping what belongs there, or taking what belongs elsewhere;
+ * `dumping` is dropping everything it holds where it stands, at its end or
+ * for what the sort before left in the pack.
  */
-export type SortStatus = 'off' | 'walking' | 'searching' | 'dropping' | 'taking';
+export type SortStatus = 'off' | 'walking' | 'searching' | 'dropping' | 'taking' | 'dumping';
 
 /** The ganghouse sort as the card draws it (`HouseSort`). */
 export interface SortView {

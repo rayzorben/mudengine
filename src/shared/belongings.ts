@@ -260,12 +260,26 @@ export const NO_BELONGINGS: BelongingsSink = {
   forget: () => false
 };
 
-/** The whole of a character's record, as the session holds it; each reader takes its own half. */
-export type CharacterRecord = BelongingsSink & UnderwaySink & QuestWatchedSink;
+/** What an ended ganghouse sort left in the pack, which the next sort drops first (`HouseSort`). */
+export interface SortLoadSink {
+  /** A name for each copy. */
+  recallSortLoad(): readonly string[];
+  /** The whole list as the sort holds it now; empty once nothing is held. */
+  rememberSortLoad(names: readonly string[]): void;
+}
 
-/** `NO_BELONGINGS`, and nothing underway or watched either. */
+export const NO_SORT_LOAD: SortLoadSink = {
+  recallSortLoad: () => [],
+  rememberSortLoad: () => {}
+};
+
+/** The whole of a character's record, as the session holds it; each reader takes its own half. */
+export type CharacterRecord = BelongingsSink & UnderwaySink & QuestWatchedSink & SortLoadSink;
+
+/** `NO_BELONGINGS`, and nothing underway, watched or left from a sort either. */
 export const NO_RECORD: CharacterRecord = {
   ...NO_BELONGINGS,
   ...NO_UNDERWAY,
-  ...NO_QUEST_WATCHED
+  ...NO_QUEST_WATCHED,
+  ...NO_SORT_LOAD
 };

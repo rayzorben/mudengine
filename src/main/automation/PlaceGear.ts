@@ -20,6 +20,12 @@ export interface PlaceGearSources {
   exposureAt(room: RoomId): Exposure | null;
   /** A carried item as the choice reads it, or null where the realm has no slot for it. */
   placeItem(item: CharacterState['inventory']['items'][number]): PlaceItem | null;
+  /**
+   * A trip is carrying items that are not the character's (the ganghouse
+   * sort): none is worn for the room. Festus's sort picked up a sapphire
+   * studded main-gauche and it went on over his golden chalice (2026-12-06).
+   */
+  carrying?(): boolean;
 }
 
 export class PlaceGear {

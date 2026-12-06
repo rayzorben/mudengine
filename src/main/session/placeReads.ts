@@ -13,9 +13,11 @@ type PlaceWorld = Pick<WorldGraph, 'byId' | 'spellById' | 'lairOf' | 'itemsNamed
 
 export function placeReads(
   world: () => PlaceWorld | undefined,
-  errands: Pick<Errands, 'gearSlotOf'>
+  errands: Pick<Errands, 'gearSlotOf'>,
+  carrying: () => boolean
 ): PlaceGearSources {
   return {
+    carrying,
     exposureAt: (room) => {
       const realm = world();
       const found = realm?.byId(room);

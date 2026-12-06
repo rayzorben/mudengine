@@ -1038,12 +1038,8 @@ export class SessionManager {
       ...{ tracker: this.tracker, errands: this.errands, walker: this.walker, loops: this.loops },
       ...{ travel: this.travel, itemErrand: this.itemErrand, world: this.world, light },
       ...{ vocabulary: this.vocabulary, combat: this.combat, loot: this.loot },
-      ...{
-        deposit: this.deposit,
-        questWatch: this.questWatch,
-        signs,
-        roomHazards: this.roomHazards
-      }
+      ...{ deposit: this.deposit, questWatch: this.questWatch, signs },
+      ...{ roomHazards: this.roomHazards, belongings: this.belongings }
     });
     const config = () => this.automationConfig;
     const charges = (this.charges = new ItemCharges(this.queue, () => this.world, config));
@@ -1296,7 +1292,11 @@ export class SessionManager {
       automation.enabled,
       this.queue,
       {
-        ...placeReads(() => this.world, this.errands),
+        ...placeReads(
+          () => this.world,
+          this.errands,
+          () => this.hostTrips.houseSort.busy
+        ),
         slotOf: (name) => this.errands.gearSlotOf(name),
         handsOf: (name) => this.errands.gearHandsOf(name),
         opensWithBackstab: (weapons) => this.combat.opensWithBackstab(weapons),

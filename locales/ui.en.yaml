@@ -2598,7 +2598,7 @@ cards:
     sort:
       name: Sort the ganghouse
       about: Walks every room of the ganghouse you stand in and carries each item to the room for
-        its kind. Switch it off to stop; what it still carries stays in your inventory.
+        its kind. Switch it off to stop; it drops what it carries where you stand first.
       lap: Lap
       moved: Moved
       carried: Carrying
@@ -2608,6 +2608,7 @@ cards:
         searching: searching
         dropping: dropping
         taking: picking up
+        dumping: dropping everything
   alerts:
     badge:
       critical: '{count} critical'
@@ -8951,16 +8952,20 @@ automation:
     endedNotFound: '{mob} was not in any of its lairs.'
     endedMissed: 'Find stopped: the last {missed} lairs could not be reached.'
   houseSort:
-    starting: 'Sorting the ganghouse: {rooms} rooms, {pinned} with a kind of gear each, nothing kept in {spare}.'
+    starting: 'Sorting the ganghouse: {rooms} rooms, {pinned} with a kind of gear each, nothing kept in {spare}. Nothing is put on for a room''s damage until it is over.'
+    waitingForRoom: 'Waiting for {place} to print again before searching it.'
     reasonSearch: what is hidden in this room
     reasonTake: '{item} belongs in another room'
     reasonDrop: '{item} belongs in {place}'
+    reasonDump: '{item} is the ganghouse''s'
     took: 'Picked up {items} in {place}.'
     dropped: 'Dropped {items} in {place}.'
+    dumped: 'Put down {items} in {place}.'
+    stillCarrying: 'Still carrying {items} from the ganghouse. The next sort drops them first.'
     notTaken: 'Could not pick up {items} in {place}; left there.'
     notDropped: 'Could not drop {items} in {place}; still carrying them.'
     leftRoom: 'Passed over {place}: the character was no longer in it.'
-    tooHeavy: 'Too heavy to carry all of {items} from {place}; the rest is left there until a lap has room.'
+    tooHeavy: 'Left {count} items in {place} for a later lap: a lap fills the inventory to nine tenths of what you can carry.'
     unknown: 'Left {item} where it is: no one item in the world database has that name.'
     noRoom: 'Left {item} where it is: the house has no room for its kind of gear.'
     lap: 'Lap {lap} of the ganghouse, carrying {carried} items to their rooms.'
@@ -8977,10 +8982,9 @@ automation:
     refusalLooping: a loop is running; stop it first
     refusalBusy: the character is walking, or already on another trip
     done: 'Ganghouse sorted: {moved} pick-ups and drops over {laps} laps.'
-    endedCarrying: 'Ganghouse sort stopped after {laps} laps and {moved} pick-ups and drops, still carrying {items}.'
+    endedLaps: 'Ganghouse sort stopped after {laps} laps and {moved} pick-ups and drops.'
     endedSwitchedOff: 'Ganghouse sort stopped: automation was turned off.'
     endedStopped: 'Ganghouse sort stopped: {why}'
-    endedStoppedCarrying: 'Ganghouse sort stopped: {why} Still carrying {items}.'
     endedLeftRealm: 'Ganghouse sort stopped: the character left the realm.'
     endedRanAway: 'Ganghouse sort stopped: the character ran away.'
     endedAttacked: 'Ganghouse sort stopped: something attacked, and auto-combat is off.'

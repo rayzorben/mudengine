@@ -44,12 +44,28 @@ export function houseSortPlace(
   item: ItemEntity,
   room: RoomId
 ): SortPlace {
-  const id = entityNumber(item);
-  const row = id === null ? undefined : world?.item(id);
-  if (world === undefined || id === null || row === undefined) return { kind: 'unknown' };
-  if (world.byId(room)?.placed?.includes(id) === true) return { kind: 'stays' };
+  const row = rowOf(world, item);
+  if (world === undefined || row === undefined) return { kind: 'unknown' };
+  if (world.byId(room)?.placed?.includes(row.id) === true) return { kind: 'stays' };
   const { junkShelf, classGearMax, wandMaxDamage } = tuning().houseSort;
   const limits = { junkShelf, classGearMax, wandMaxDamage };
   const { category, rule } = sortCategory(sortRowOf(world, row), limits);
   return { kind: 'home', category, rule };
+}
+
+/** What one copy weighs by its realm row, or null where no one row answers or it states none. */
+export function houseSortWeight(
+  world: Pick<HouseSortWorld, 'item'> | undefined,
+  item: ItemEntity
+): number | null {
+  return rowOf(world, item)?.encumbrance ?? null;
+}
+
+/** The one realm row a floor pile answers to, or undefined where none does. */
+function rowOf(
+  world: Pick<HouseSortWorld, 'item'> | undefined,
+  item: ItemEntity
+): WorldItem | undefined {
+  const id = entityNumber(item);
+  return id === null ? undefined : world?.item(id);
 }

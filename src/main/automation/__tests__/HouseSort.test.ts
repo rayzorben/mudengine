@@ -72,6 +72,12 @@ let queue: CommandQueue;
 let here: RoomId;
 let walks: RoomId[];
 let current: CharacterState;
+/** What each item weighs by its realm row; unlisted, the realm states none. */
+let weights: Record<string, number>;
+/** A room a bare Enter asked for is still to print. */
+let rereadOwed: boolean;
+/** The character's record of what an ended sort left in the pack. */
+let kept: string[];
 
 const route = (to: RoomId): Route =>
   ({ steps: [{ from: here, to }], cost: 1, blocked: false }) as unknown as Route;
@@ -88,6 +94,9 @@ const planner = (over: Partial<HouseSortPlanner> = {}): HouseSortPlanner => ({
   switchedOnFor: (start) => start(),
   plan: () => PLAN,
   placeOf: (item) => placeOf(item),
+  weightOf: (item) => weights[item.name] ?? null,
+  rereadOwed: () => rereadOwed,
+  leftovers: { recall: () => kept, keep: (names) => void (kept = [...names]) },
   nameOf: (room) => `room ${room}`,
   fighting: () => false,
   fightsBack: () => true,
@@ -106,6 +115,9 @@ beforeEach(() => {
   decisions = [];
   here = '1/1';
   walks = [];
+  weights = {};
+  rereadOwed = false;
+  kept = [];
   current = standing([], []);
   queue = new CommandQueue(automation, { send: (command) => sent.push(command) });
 });
@@ -215,15 +227,15 @@ describe('sorting the ganghouse', () => {
   });
 
   /* Festus, 2026-12-06: `You cannot carry that much!` to each of nineteen talismans, five seconds apiece. */
-  it('ends a room’s take at the first get the pack does not confirm', () => {
+  it('ends a room’s take at the first get the pack does not confirm, with no line arriving', () => {
     current = standing(['adamantite key', 'aegis shield'], []);
     const sort = make();
     sort.start(current);
     drain();
     searchedHere(sort, current);
     expect(sent.at(-1)).toBe('get adamantite key');
-    vi.advanceTimersByTime(tuning().houseSort.confirmMs);
-    see(sort, current);
+    // Nothing is read off the wire: the sort's own clock ends the wait (he had to press Enter).
+    vi.advanceTimersByTime(tuning().houseSort.confirmMs + tuning().houseSort.pollMs);
     expect(sent).not.toContain('get aegis shield');
     expect(notices).toContain(
       t('automation.houseSort.notTaken', {
@@ -234,14 +246,74 @@ describe('sorting the ganghouse', () => {
     expect(walks).toEqual(['1/2']);
   });
 
+  it('ends the take the moment the server refuses the get in words', () => {
+    current = standing(['adamantite key', 'aegis shield'], []);
+    const sort = make();
+    sort.start(current);
+    drain();
+    searchedHere(sort, current);
+    expect(sent.at(-1)).toBe('get adamantite key');
+    sort.onBlock(block('command-refused'));
+    expect(sent).not.toContain('get aegis shield');
+    expect(walks).toEqual(['1/2']);
+  });
+
+  /* 20:23:11: the search went out ahead of the room the walker's Enter was owed, and its answer was read as that room's floor. */
+  it('holds the search while a room a bare Enter asked for is still to print', () => {
+    rereadOwed = true;
+    const sort = make();
+    sort.start(current);
+    drain();
+    expect(sent).toEqual([]);
+    rereadOwed = false;
+    see(sort, current);
+    expect(sent).toEqual(['search']);
+  });
+
+  it('searches anyway once the owed room has not printed for as long as a search is waited', () => {
+    rereadOwed = true;
+    const sort = make();
+    sort.start(current);
+    drain();
+    expect(sent).toEqual([]);
+    expect(notices).toContain(t('automation.houseSort.waitingForRoom', { place: 'room 1/1' }));
+    vi.advanceTimersByTime(tuning().houseSort.searchMs + tuning().houseSort.pollMs);
+    expect(sent).toEqual(['search']);
+    expect(sort.busy).toBe(true);
+  });
+
+  it('drops nothing on a death or a walk away, and keeps what it holds for the next sort', () => {
+    current = standing(['adamantite key'], []);
+    const sort = make();
+    sort.start(current);
+    drain();
+    searchedHere(sort, current);
+    see(sort, standing([], ['adamantite key']));
+    sent = [];
+    sort.abandon('the character died.');
+    drain();
+    expect(sort.busy).toBe(false);
+    expect(sent).toEqual([]);
+    expect(kept).toEqual(['adamantite key']);
+  });
+
+  it('keeps the record of the last sort whole while no listing has read the pack', () => {
+    kept = ['adamantite key'];
+    const unread = standing([], []);
+    current = { ...unread, inventory: { ...unread.inventory, listedAt: null } };
+    const sort = make();
+    sort.start(current);
+    drain();
+    expect(sent).toEqual(['search']);
+    searchedHere(sort, current);
+    expect(kept).toEqual(['adamantite key']);
+  });
+
   /* The server states the load only in a listing: 3793 stood through 8,000 picked up. */
-  it('counts what it has picked up since the listing against the free weight', () => {
+  it('fills the pack to nine tenths of its limit by the realm’s weights, counting what it picked up', () => {
+    weights = { 'adamantite key': 45, 'aegis shield': 45 };
     const heavy = (state: CharacterState): CharacterState => ({
       ...state,
-      room: {
-        ...state.room,
-        items: state.room.items.map((each) => ({ ...each, encumbrance: 60 }))
-      },
       inventory: { ...state.inventory, encumbrance: 0, encumbranceMax: 100 }
     });
     current = heavy(standing(['adamantite key', 'aegis shield'], []));
@@ -249,8 +321,9 @@ describe('sorting the ganghouse', () => {
     sort.start(current);
     drain();
     searchedHere(sort, current);
-    // One fits; the listing's figure stays 0 while the key is in the pack.
+    // Both would fit under 100; a lap stops short of 90, so one goes, and the listing's 0 still stands.
     expect(sent.slice(1)).toEqual(['get adamantite key']);
+    expect(notices).toContain(t('automation.houseSort.tooHeavy', { count: 1, place: 'room 1/1' }));
     see(sort, heavy(standing(['aegis shield'], ['adamantite key'])));
     arrive(sort, '1/2');
     searchedHere(sort, heavy(standing([], ['adamantite key'])));
@@ -263,7 +336,53 @@ describe('sorting the ganghouse', () => {
     expect(sent.at(-1)).toBe('get aegis shield');
   });
 
-  it('shows where it stands on the card, and a stop says what is still carried', () => {
+  /* The user, 2026-12-06: "i should never retain ganghouse items even if the sort failed". */
+  it('drops everything it holds where it stands when stopped, then ends', () => {
+    current = standing(['adamantite key'], []);
+    const sort = make();
+    sort.start(current);
+    drain();
+    searchedHere(sort, current);
+    see(sort, standing([], ['adamantite key']));
+    expect(kept).toEqual(['adamantite key']);
+    sort.stop('you asked it to.');
+    drain();
+    expect(sent.at(-1)).toBe('drop adamantite key');
+    expect(sort.view).toMatchObject({ on: true, status: 'dumping' });
+    see(sort, standing(['adamantite key'], []));
+    expect(sort.busy).toBe(false);
+    expect(kept).toEqual([]);
+    expect(notices.at(-1)).toBe(
+      t('automation.houseSort.endedStopped', { why: 'you asked it to.' })
+    );
+  });
+
+  it('keeps what a lost link left in the pack, and the next sort puts it down first', () => {
+    current = standing(['adamantite key'], []);
+    const first = make();
+    first.start(current);
+    drain();
+    searchedHere(first, current);
+    see(first, standing([], ['adamantite key']));
+    first.onCharacter({ ...current, phase: 'unknown' });
+    expect(first.busy).toBe(false);
+    expect(kept).toEqual(['adamantite key']);
+    expect(notices.at(-1)).toBe(
+      t('automation.houseSort.stillCarrying', { items: 'adamantite key' })
+    );
+
+    sent = [];
+    current = standing([], ['adamantite key']);
+    const second = make();
+    second.start(current);
+    drain();
+    expect(sent).toEqual(['drop adamantite key']);
+    see(second, standing(['adamantite key'], []));
+    expect(kept).toEqual([]);
+    expect(sent.at(-1)).toBe('search');
+  });
+
+  it('shows where it stands on the card', () => {
     const changed = vi.fn();
     current = standing(['adamantite key'], []);
     const sort = new HouseSort(true, queue, planner(), {
@@ -278,14 +397,6 @@ describe('sorting the ganghouse', () => {
     expect(sort.view.status).toBe('taking');
     see(sort, standing([], ['adamantite key']));
     expect(sort.view).toMatchObject({ status: 'walking', moved: 1, carried: 1 });
-    sort.stop('stopped by the player.');
-    expect(notices.at(-1)).toBe(
-      t('automation.houseSort.endedStoppedCarrying', {
-        why: 'stopped by the player.',
-        items: 'adamantite key'
-      })
-    );
-    expect(sort.view.on).toBe(false);
     expect(changed).toHaveBeenCalled();
   });
 });

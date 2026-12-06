@@ -1351,11 +1351,15 @@ const TUNING_DEFAULTS = {
     /** A charged weapon that casts a spell and hits for this or less is a wand (R5). */
     wandMaxDamage: 3,
     /** Laps of the house at most; a lap that moves nothing ends it sooner. */
-    maxLaps: 6,
+    maxLaps: 40,
+    /** The share of the weight limit a lap fills; the rest is left for a later lap. */
+    loadShare: 0.9,
     /** How long the pack has to show a `get` or a `drop`; past it, refused. */
     confirmMs: 5000,
     /** How long a room's search answer is waited for. */
-    searchMs: 6000,
+    searchMs: 3000,
+    /** How often a running sort reads its deadlines with no line arriving. */
+    pollMs: 500,
     /** More rooms than any house has: a door with this many behind it opens onto the realm. */
     openRealm: 64
   },

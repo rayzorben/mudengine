@@ -931,6 +931,18 @@ describe('what this character hid', () => {
     expect(new Belongings({ file, realm: REALM }).recallStash()).toEqual([hidden]);
   });
 
+  it('keeps what an ended ganghouse sort left in the pack, a name each copy', () => {
+    const first = new Belongings({ file, realm: REALM });
+    first.rememberSortLoad(['amber talisman', 'amber talisman', 'lantern']);
+    first.close();
+
+    const next = new Belongings({ file, realm: REALM });
+    expect(next.recallSortLoad()).toEqual(['amber talisman', 'amber talisman', 'lantern']);
+    next.rememberSortLoad([]);
+    next.close();
+    expect(new Belongings({ file, realm: REALM }).recallSortLoad()).toEqual([]);
+  });
+
   it('refuses a stash whose entries are not hides, and says so', () => {
     fs.mkdirSync(path.dirname(file), { recursive: true });
     fs.writeFileSync(

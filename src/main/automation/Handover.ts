@@ -166,13 +166,31 @@ export class Handover {
     // Dropped from the queue unsent: nothing was refused.
     else if (sentAt === null && this.now() - queuedAt >= confirmMs) outcome.unsent.push(item);
     else if (sentAt !== null && this.now() - sentAt >= confirmMs) {
-      outcome.unanswered.push(item);
-      if (ask.endsAtRefusal === true) {
-        outcome.unsent.push(...ask.items.slice(index + 1));
-        this.end({ kind: 'handed', ...outcome }, state);
-        return;
-      }
+      this.unanswered(phase, state);
+      return;
     } else return;
+    this.act(ask, index + 1, outcome, state);
+  }
+
+  /**
+   * The server refused the verb in flight in words (`You cannot carry that
+   * much!`): the same ending as its silence, without the wait. Nothing while
+   * the verb is still queued.
+   */
+  refused(state: CharacterState): void {
+    const phase = this.phase;
+    if (phase.kind === 'acting' && phase.sentAt !== null) this.unanswered(phase, state);
+  }
+
+  /** The verb at `index` went unanswered: on to the next, or the ending where the ask ends at one. */
+  private unanswered(phase: Extract<Phase, { kind: 'acting' }>, state: CharacterState): void {
+    const { ask, index, outcome } = phase;
+    outcome.unanswered.push(ask.items[index]!);
+    if (ask.endsAtRefusal === true) {
+      outcome.unsent.push(...ask.items.slice(index + 1));
+      this.end({ kind: 'handed', ...outcome }, state);
+      return;
+    }
     this.act(ask, index + 1, outcome, state);
   }
 

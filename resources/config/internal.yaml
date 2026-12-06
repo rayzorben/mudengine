@@ -1079,17 +1079,21 @@ tuning:
   # Sorting the ganghouse -- `HouseSort`. An item a shop restocks `junkShelf`
   # or more of at a time is junk; one limited to `classGearMax` classes or
   # fewer is class gear; a charged weapon that casts a spell and hits for
-  # `wandMaxDamage` or less is a wand. At most `maxLaps` laps of the house; a
-  # `get` or `drop` the pack does not show in `confirmMs` is refused; a
-  # room's search answer is waited for `searchMs`. A keyed door with more than
-  # `openRealm` rooms reached behind it opens onto the realm, not a house.
+  # `wandMaxDamage` or less is a wand. At most `maxLaps` laps of the house,
+  # each filling the pack to `loadShare` of its weight limit; a `get` or
+  # `drop` the pack does not show in `confirmMs` is refused; a room's search
+  # answer is waited for `searchMs`; a running sort reads those deadlines
+  # every `pollMs`. A keyed door with more than `openRealm` rooms reached
+  # behind it opens onto the realm, not a house.
   houseSort:
     junkShelf: 5
     classGearMax: 4
     wandMaxDamage: 3
-    maxLaps: 6
+    maxLaps: 40
+    loadShare: 0.9
     confirmMs: 5000
-    searchMs: 6000
+    searchMs: 3000
+    pollMs: 500
     openRealm: 64
 
   # Listing every ganghouse shop -- `ShopCatalog`. Up to `exactStops` shops
