@@ -543,6 +543,10 @@ export const DECISION_SETTINGS = {
     exempt: 'the player asked for every ganghouse shop to be listed',
     since: '2026-11-28'
   },
+  'house-sort': {
+    exempt: 'the player asked for the ganghouse they stand in to be sorted',
+    since: '2026-12-05'
+  },
   'quest-run': ['automation.quests.enabled', 'automation.quests.rollTries'],
   'travel-replan': {
     exempt: 'bookkeeping: the character is off the route it planned',

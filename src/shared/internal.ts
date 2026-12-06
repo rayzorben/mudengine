@@ -1342,6 +1342,23 @@ const TUNING_DEFAULTS = {
     /** Rooms missed in a row (no way there, or the walk ended short twice) before the find ends. */
     missedInARow: 3
   },
+  /** Sorting the ganghouse — `HouseSort`, `shared/houseSort.ts`. */
+  houseSort: {
+    /** A shop restocking this many or more at a time makes an item junk (R3). */
+    junkShelf: 5,
+    /** Limited to this many classes or fewer, an item is class gear (R7). */
+    classGearMax: 4,
+    /** A charged weapon that casts a spell and hits for this or less is a wand (R5). */
+    wandMaxDamage: 3,
+    /** Laps of the house at most; a lap that moves nothing ends it sooner. */
+    maxLaps: 6,
+    /** How long the pack has to show a `get` or a `drop`; past it, refused. */
+    confirmMs: 5000,
+    /** How long a room's search answer is waited for. */
+    searchMs: 6000,
+    /** More rooms than any house has: a door with this many behind it opens onto the realm. */
+    openRealm: 64
+  },
   /** Listing every ganghouse shop — `ShopCatalog`. */
   shopCatalog: {
     /** The most stops ordered exactly (`tour`); past it, nearest first and then shortened. */

@@ -3,8 +3,9 @@
  * and a sale at a counter (`SellTrip`), which only an extension starts, a
  * gear trip (`GearTrip`), which the player starts from the Gear card, a sell
  * run (`SellRun`), started from the Inventory card's Sell face, and a cash run
- * (`CashRun`), a find (`MobFinder`) and a listing of every ganghouse shop
- * (`ShopCatalog`), which the player starts from the palette. The client decides
+ * (`CashRun`), a find (`MobFinder`), a listing of every ganghouse shop
+ * (`ShopCatalog`) and sorting the ganghouse (`HouseSort`), which the player
+ * starts from the palette. The client decides
  * none of them; it walks, searches, takes, buys, sells, banks and says how
  * each ended. One module to the session, so the walk's end, the pack and a
  * death reach every one.
@@ -16,6 +17,7 @@ import type { AutoLoot } from '../automation/AutoLoot';
 import { CashRun, type CashRunEvents, type CashRunPlanner } from '../automation/CashRun';
 import type { ChargeLedger } from '../automation/ItemCharges';
 import { GearTrip, type GearTripEvents } from '../automation/GearTrip';
+import { HouseSort, type HouseSortEvents, type HouseSortPlanner } from '../automation/HouseSort';
 import { MobFinder, type MobFinderEvents, type MobFinderPlanner } from '../automation/MobFinder';
 import { SellRun, type SellRunEvents } from '../automation/SellRun';
 import { SellTrip, type SellTripEvents } from '../automation/SellTrip';
@@ -39,6 +41,7 @@ import {
 } from './collectPlanner';
 import { planMobFind } from './mobFindPlan';
 import { planShopCatalog } from './shopCatalogPlan';
+import { houseSortPlace, planHouseSort } from './houseSortPlan';
 import { legPlanner } from './legPlanner';
 import { nearestOf } from './placeDesk';
 import { wearPlan } from '../../shared/gear';
@@ -69,7 +72,8 @@ export class HostTrips implements SessionModule {
     readonly cash: CashRun,
     readonly find: MobFinder,
     readonly sale: SellRun,
-    readonly catalog: ShopCatalog
+    readonly catalog: ShopCatalog,
+    readonly houseSort: HouseSort
   ) {}
 
   get busy(): boolean {
@@ -86,6 +90,7 @@ export class HostTrips implements SessionModule {
     this.cash.stop();
     this.find.stop(reason);
     this.catalog.stop(reason);
+    this.houseSort.stop(reason);
   }
 
   configure(enabled: boolean): void {
@@ -117,9 +122,8 @@ export class HostTrips implements SessionModule {
   }
 
   private endTrips(why: string): void {
-    for (const trip of [this.stash, this.sell, this.gear, this.cash, this.sale, this.catalog]) {
-      trip.abandon(why);
-    }
+    const { stash, sell, gear, cash, sale, catalog, houseSort } = this;
+    for (const trip of [stash, sell, gear, cash, sale, catalog, houseSort]) trip.abandon(why);
   }
 
   onBlock(block: Block): void {
@@ -127,6 +131,7 @@ export class HostTrips implements SessionModule {
     this.gear.onBlock(block);
     this.cash.onBlock(block);
     this.sale.onBlock(block);
+    this.houseSort.onBlock(block);
   }
 
   onCharacter(state: CharacterState): void {
@@ -138,9 +143,10 @@ export class HostTrips implements SessionModule {
   }
 
   private get trips(): ReadonlyArray<
-    StashFetch | SellTrip | GearTrip | CashRun | MobFinder | SellRun | ShopCatalog
+    StashFetch | SellTrip | GearTrip | CashRun | MobFinder | SellRun | ShopCatalog | HouseSort
   > {
-    return [this.stash, this.sell, this.gear, this.cash, this.find, this.sale, this.catalog];
+    const { stash, sell, gear, cash, find, sale, catalog, houseSort } = this;
+    return [stash, sell, gear, cash, find, sale, catalog, houseSort];
   }
 }
 
@@ -185,7 +191,8 @@ export function hostTrips(
     CashRunEvents &
     MobFinderEvents &
     SellRunEvents &
-    ShopCatalogEvents,
+    ShopCatalogEvents &
+    HouseSortEvents,
   parts: HostTripParts
 ): HostTrips {
   const legs = legPlanner(parts.modules);
@@ -250,7 +257,8 @@ export function hostTrips(
   );
   const stash = stashFetchTrip(automation, queue, events, parts);
   const catalog = new ShopCatalog(automation.enabled, queue, shopCatalogPlanner(parts), events);
-  return new HostTrips(stash, sell, gear, cash, find, sale, catalog);
+  const houseSort = new HouseSort(automation.enabled, queue, houseSortPlanner(parts), events);
+  return new HostTrips(stash, sell, gear, cash, find, sale, catalog, houseSort);
 }
 
 /**
@@ -282,6 +290,18 @@ function shopCatalogPlanner(parts: HostTripParts): ShopCatalogPlanner {
     ...round,
     current: () => parts.modules().tracker.current,
     plan: () => planShopCatalog(planParts)
+  };
+}
+
+/** The ganghouse sort's planner: the round, the house around here, and where each item goes. */
+function houseSortPlanner(parts: HostTripParts): HouseSortPlanner {
+  const { planParts, ...round } = roomRoundPlanner(parts);
+  const world = () => parts.modules().world;
+  return {
+    ...round,
+    current: () => parts.modules().tracker.current,
+    plan: () => planHouseSort(world(), planParts.here()),
+    placeOf: (item, room) => houseSortPlace(world(), item, room)
   };
 }
 

@@ -65,6 +65,7 @@ export const RELAY_INVOKE: { readonly [K in keyof typeof Invoke]: RelayRule } = 
   previewMobFind: forward,
   findMob: forward,
   listGangShops: forward,
+  sortGanghouse: forward,
   cashRunTokens: forward,
   startCashRun: forward,
   startMoving: forward,

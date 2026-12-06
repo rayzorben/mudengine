@@ -2584,8 +2584,8 @@ function registerIpc(): void {
     session: (id) => {
       const manager = host?.get(id)?.manager;
       if (manager === undefined) return undefined;
-      const { find, catalog } = manager.hostTrips;
-      return { character: () => manager.character, find, catalog };
+      const { find, catalog, houseSort } = manager.hostTrips;
+      return { character: () => manager.character, find, catalog, houseSort };
     }
   });
   // A cash run (`CashRun`): the tokens for the dialog, and its ask parsed at the boundary.

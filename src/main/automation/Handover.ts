@@ -45,6 +45,11 @@ export interface HandoverAsk {
   confirmMs?: number;
 }
 
+/** A list of named counts as one name a copy: each verb a handover sends takes one. */
+export function copies(items: ReadonlyArray<{ name: string; count: number }>): string[] {
+  return items.flatMap((item) => Array.from({ length: item.count }, () => item.name));
+}
+
 export type HandoverStart =
   | { kind: 'here' }
   | { kind: 'walking'; steps: number; pace: Pace }

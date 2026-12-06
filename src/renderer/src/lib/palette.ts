@@ -55,6 +55,7 @@ export type PaletteApi = Pick<
   | 'gatherWindows'
   | 'startLoop'
   | 'listGangShops'
+  | 'sortGanghouse'
   | 'stopMoving'
   | 'revealConfig'
   | 'revealProfiles'
@@ -602,6 +603,29 @@ export function paletteCommands(deps: PaletteDeps): Command[] {
             keywords: ['gang', 'ganghouse', 'house', 'shop', 'list', 'catalog', 'stock', 'road'],
             run: () => {
               void api.listGangShops(session).then((refused) => {
+                if (refused) deps.say(session, refused);
+              });
+            }
+          },
+          // Sorting the ganghouse the character stands in, room by room (`HouseSort`).
+          {
+            id: 'house:sort',
+            icon: 'loop' as const,
+            label: t('palette.navigate.sortHouseLabel'),
+            hint: t('palette.navigate.sortHouseHint'),
+            group: 'navigate' as const,
+            keywords: [
+              'gang',
+              'ganghouse',
+              'house',
+              'sort',
+              'tidy',
+              'organise',
+              'organize',
+              'gear'
+            ],
+            run: () => {
+              void api.sortGanghouse(session).then((refused) => {
                 if (refused) deps.say(session, refused);
               });
             }

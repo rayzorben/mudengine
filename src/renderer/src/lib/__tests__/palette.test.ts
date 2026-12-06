@@ -26,6 +26,7 @@ function deps(over: Partial<PaletteDeps> = {}): PaletteDeps {
       gatherWindows: vi.fn(async () => null),
       startLoop: vi.fn(async () => null),
       listGangShops: vi.fn(async () => null),
+      sortGanghouse: vi.fn(async () => null),
       stopMoving: vi.fn(async () => undefined),
       revealConfig: vi.fn(async () => OPENED),
       revealProfiles: vi.fn(async () => OPENED),
@@ -238,6 +239,18 @@ describe('the palette commands', () => {
     expect(listGangShops).toHaveBeenCalledWith(HERO);
     await vi.waitFor(() => expect(say).toHaveBeenCalledWith(HERO, 'the character is fighting'));
     expect(ids({ session: NO_SESSION })).not.toContain('shops:list-gang');
+  });
+
+  it('sorts the ganghouse for the shown character and says a refusal in its console', async () => {
+    const say = vi.fn();
+    const sortGanghouse = vi.fn(async () => 'the character is not in a ganghouse');
+    const api = { ...deps().api, sortGanghouse } as PaletteDeps['api'];
+    find('house:sort', { api, say }).run();
+    expect(sortGanghouse).toHaveBeenCalledWith(HERO);
+    await vi.waitFor(() =>
+      expect(say).toHaveBeenCalledWith(HERO, 'the character is not in a ganghouse')
+    );
+    expect(ids({ session: NO_SESSION })).not.toContain('house:sort');
   });
 
   it('saves a bug report for the shown character and says where, or why not, in its console', async () => {

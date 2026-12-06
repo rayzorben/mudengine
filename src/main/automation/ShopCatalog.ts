@@ -14,19 +14,11 @@
 import type { CommandQueue } from './CommandQueue';
 import type { SessionModule } from './Module';
 import { RoomRound, type RoundLegs } from './RoomRound';
-import {
-  tripEndedBy,
-  tripHeld,
-  tripRefusal,
-  type TripEnd,
-  type TripGuards,
-  type TripRefusal
-} from './tripGuards';
+import { tripEndedBy, tripHeld, tripRefusal, type TripGuards } from './tripGuards';
+import { TripReport, type TripReportEvents, type TripWords } from './tripReport';
 import { t } from '../app/i18n';
 import { tuning } from '../app/tuning';
-import type { SafetyDecision } from '../../shared/automation';
 import type { CharacterState } from '../../shared/character';
-import type { NoticeSink } from '../../shared/decisionSettings';
 import type { RoomRoundOrder } from '../../shared/roomRound';
 import type { RoomId } from '../../shared/world';
 
@@ -40,10 +32,7 @@ export interface ShopCatalogPlanner extends RoundLegs, TripGuards {
   nameOf(room: RoomId): string;
 }
 
-export interface ShopCatalogEvents {
-  notice?: NoticeSink;
-  decided?(decision: SafetyDecision): void;
-}
+export type ShopCatalogEvents = TripReportEvents;
 
 /** The `list` under way in one shop. */
 interface Listing {
@@ -61,21 +50,41 @@ interface Run {
   unreached: number;
 }
 
-const ACTION = 'list every ganghouse shop';
-const DECISION = 'shop-catalog';
 const LIST_KEY = 'shop-catalog-list';
+
+/** The catalog's words for what ends it and why it will not start. */
+function words(): TripWords {
+  return {
+    ended: {
+      'left-realm': t('automation.shopCatalog.endedLeftRealm'),
+      'ran-away': t('automation.shopCatalog.endedRanAway'),
+      attacked: t('automation.shopCatalog.endedAttacked')
+    },
+    refused: {
+      'not-in-realm': t('automation.shopCatalog.refusalNotInRealm'),
+      running: t('automation.shopCatalog.refusalRunning'),
+      fighting: t('automation.shopCatalog.refusalFighting'),
+      looping: t('automation.shopCatalog.refusalLooping'),
+      busy: t('automation.shopCatalog.refusalBusy')
+    }
+  };
+}
 
 export class ShopCatalog implements SessionModule {
   private run: Run | null = null;
   private timer: NodeJS.Timeout | null = null;
+  private readonly report: TripReport;
 
   constructor(
     private enabled: boolean,
     private readonly queue: Pick<CommandQueue, 'enqueue'>,
     private readonly planner: ShopCatalogPlanner,
-    private readonly events: ShopCatalogEvents = {},
+    events: ShopCatalogEvents = {},
     private readonly now: () => number = () => Date.now()
-  ) {}
+  ) {
+    const because = (): string => t('automation.shopCatalog.because');
+    this.report = new TripReport(events, 'list every ganghouse shop', 'shop-catalog', because, now);
+  }
 
   configure(enabled: boolean): void {
     this.enabled = enabled;
@@ -98,7 +107,7 @@ export class ShopCatalog implements SessionModule {
   /** Starts the catalog; its refusal, said and traced, or null once under way. */
   start(state: CharacterState): string | null {
     const why = tripRefusal(this.planner, state, this.run !== null);
-    if (why !== null) return this.refuse(this.refusalWords(why));
+    if (why !== null) return this.refuse(words().refused[why]);
     const plan = this.planner.plan();
     if (typeof plan === 'string') return this.refuse(plan);
     // A walk the player sends the character on turns the master switch on.
@@ -121,7 +130,7 @@ export class ShopCatalog implements SessionModule {
     if (run === null) return;
     const ended = tripEndedBy(this.planner, state);
     if (ended !== null) {
-      this.finish(this.endWords(ended), false);
+      this.finish(words().ended[ended], false);
       return;
     }
     const listing = run.listing;
@@ -157,13 +166,12 @@ export class ShopCatalog implements SessionModule {
       unreached: plan.unreached.length
     };
     this.run = run;
-    this.events.notice?.(
-      t('automation.shopCatalog.starting', { shops: plan.rooms.length, steps: plan.steps }),
-      DECISION
+    this.report.say(
+      t('automation.shopCatalog.starting', { shops: plan.rooms.length, steps: plan.steps })
     );
     if (plan.unreached.length > 0) {
       const names = plan.unreached.map((room) => this.planner.nameOf(room)).join(', ');
-      this.events.notice?.(t('automation.shopCatalog.unreached', { shops: names }), DECISION);
+      this.report.say(t('automation.shopCatalog.unreached', { shops: names }));
     }
     this.next(run);
     return null;
@@ -239,14 +247,13 @@ export class ShopCatalog implements SessionModule {
     run.listing = null;
     run.listed += 1;
     run.round.visited(listing.room);
-    this.events.notice?.(
+    this.report.say(
       t('automation.shopCatalog.listed', {
         shop: this.planner.nameOf(listing.room),
         items: shop.items.length,
         done: run.round.done.size,
         shops: run.round.rooms.length
-      }),
-      DECISION
+      })
     );
     this.onward(run);
   }
@@ -262,9 +269,8 @@ export class ShopCatalog implements SessionModule {
     run.listing = null;
     run.unread += 1;
     run.round.visited(listing.room);
-    this.events.notice?.(
-      t('automation.shopCatalog.unread', { shop: this.planner.nameOf(listing.room) }),
-      DECISION
+    this.report.say(
+      t('automation.shopCatalog.unread', { shop: this.planner.nameOf(listing.room) })
     );
     this.onward(run);
   }
@@ -287,48 +293,11 @@ export class ShopCatalog implements SessionModule {
     run.round.passedOver(room);
     run.missed += 1;
     const shop = this.planner.nameOf(room);
-    this.events.notice?.(
+    this.report.say(
       why === null
         ? t('automation.shopCatalog.missedNoWay', { shop })
-        : t('automation.shopCatalog.missed', { shop, why }),
-      DECISION
+        : t('automation.shopCatalog.missed', { shop, why })
     );
-  }
-
-  /** The catalog's words for what ended it (`tripEndedBy`). */
-  private endWords(end: TripEnd): string {
-    switch (end) {
-      case 'left-realm':
-        return t('automation.shopCatalog.endedLeftRealm');
-      case 'ran-away':
-        return t('automation.shopCatalog.endedRanAway');
-      case 'attacked':
-        return t('automation.shopCatalog.endedAttacked');
-      default: {
-        const never: never = end;
-        return never;
-      }
-    }
-  }
-
-  /** The catalog's words for why it cannot start (`tripRefusal`). */
-  private refusalWords(why: TripRefusal): string {
-    switch (why) {
-      case 'not-in-realm':
-        return t('automation.shopCatalog.refusalNotInRealm');
-      case 'running':
-        return t('automation.shopCatalog.refusalRunning');
-      case 'fighting':
-        return t('automation.shopCatalog.refusalFighting');
-      case 'looping':
-        return t('automation.shopCatalog.refusalLooping');
-      case 'busy':
-        return t('automation.shopCatalog.refusalBusy');
-      default: {
-        const never: never = why;
-        return never;
-      }
-    }
   }
 
   /** Whether this `list` is still the one the catalog under way waits on. */
@@ -343,25 +312,11 @@ export class ShopCatalog implements SessionModule {
     this.clear();
     if (run === null) return;
     run.listing = null;
-    this.events.notice?.(said, DECISION);
-    this.events.decided?.({
-      at: this.now(),
-      action: ACTION,
-      because: t('automation.shopCatalog.because'),
-      acted
-    });
+    this.report.decided(said, acted);
   }
 
   private refuse(why: string): string {
-    const sentence = t('automation.shopCatalog.refused', { why });
-    this.events.notice?.(sentence, DECISION);
-    this.events.decided?.({
-      at: this.now(),
-      action: ACTION,
-      because: t('automation.shopCatalog.because'),
-      acted: false,
-      refused: sentence
-    });
+    this.report.refused(t('automation.shopCatalog.refused', { why }));
     return why;
   }
 

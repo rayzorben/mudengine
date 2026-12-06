@@ -856,6 +856,8 @@ export const Invoke = {
   findMob: 'find:start',
   /** Walk every gang house shop and `list` in each (`ShopCatalog.start`). Why not, or null. */
   listGangShops: 'shops:list-gang',
+  /** Sort the ganghouse the character stands in (`HouseSort.start`). Why not, or null. */
+  sortGanghouse: 'house:sort',
   /** The tokens the character carries that a cash run can use, for the dialog. */
   cashRunTokens: 'cash:tokens',
   /** Start a cash run (`CashRun.start`). Returns why it could not start, or null. */
@@ -1599,6 +1601,8 @@ export interface IpcApi {
   findMob(session: SessionId, name: string): Promise<string | null>;
   /** Walk every gang house shop and `list` in each; why not, or null. */
   listGangShops(session: SessionId): Promise<string | null>;
+  /** Sort the ganghouse the character stands in; why not, or null. */
+  sortGanghouse(session: SessionId): Promise<string | null>;
   /** The tokens the character carries that take it to a town from anywhere. */
   cashRunTokens(session: SessionId): Promise<CashRunToken[]>;
   /** Start a cash run; why not, or null. */

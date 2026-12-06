@@ -1,9 +1,11 @@
 /**
  * The palette's walks through a list of rooms: finding a monster in its
  * lairs (`MobFinder`), the name parsed at the boundary with blank as no
- * name, and listing every ganghouse shop (`ShopCatalog`). Each answers why
- * it could not start, or null.
+ * name, listing every ganghouse shop (`ShopCatalog`) and sorting the
+ * ganghouse stood in (`HouseSort`). Each answers why it could not start, or
+ * null.
  */
+import type { HouseSort } from '../automation/HouseSort';
 import type { MobFinder } from '../automation/MobFinder';
 import type { ShopCatalog } from '../automation/ShopCatalog';
 import type { Transport } from '../host/Host';
@@ -18,6 +20,7 @@ export interface FindSession {
   character(): CharacterState;
   find: Pick<MobFinder, 'preview' | 'start'>;
   catalog: Pick<ShopCatalog, 'start'>;
+  houseSort: Pick<HouseSort, 'start'>;
 }
 
 export interface FindHandlerDeps {
@@ -45,5 +48,10 @@ export function handleFinds({ transport, session }: FindHandlerDeps): void {
     const loaded = session(id);
     if (loaded === undefined) return t('app.session.notConnected');
     return loaded.catalog.start(loaded.character());
+  });
+  handle(Invoke.sortGanghouse, (_caller, id: SessionId): string | null => {
+    const loaded = session(id);
+    if (loaded === undefined) return t('app.session.notConnected');
+    return loaded.houseSort.start(loaded.character());
   });
 }

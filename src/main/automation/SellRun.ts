@@ -14,7 +14,7 @@
  */
 import { Collect, type CollectEnd, type CollectPlanner } from './Collect';
 import type { CommandQueue } from './CommandQueue';
-import { Handover, type HandoverEnd, type HandoverPlanner } from './Handover';
+import { copies, Handover, type HandoverEnd, type HandoverPlanner } from './Handover';
 import type { SessionModule } from './Module';
 import { tripRefusal, type TripPlanner } from './askedTrip';
 import { walkLeg } from './errandLeg';
@@ -85,11 +85,6 @@ interface Run {
 
 const ACTION = 'sell run';
 const KEY = 'sell-run';
-
-/** A stop's names, one per copy: each `get` and `sell` takes one. */
-function copies(items: ReadonlyArray<{ name: string; count: number }>): string[] {
-  return items.flatMap((item) => Array.from({ length: item.count }, () => item.name));
-}
 
 /** The unworn copies of `name` in the pack: `sell` would take a worn one after them. */
 function unworn(state: CharacterState, name: string): number {
