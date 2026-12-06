@@ -34,6 +34,7 @@ import { withDropped } from '../../shared/dropList';
 import { supplyFor, withSupply } from '../../shared/supplies';
 import { type RetreatConfig } from '../../shared/safety';
 import { asServiceAddress } from '../../shared/serviceAddress';
+import { API_PASSWORD_MOST, apiSwitches } from '../../shared/apiConfig';
 import { fileSlug, isLoopFileName } from '../../shared/files';
 import {
   loopFileName,
@@ -1173,6 +1174,7 @@ export class SettingsEditor {
       art: { ...config.art },
       peers: { ...config.peers },
       updates: { ...config.updates },
+      api: apiSwitches(config.api),
       rooms: statedRoomNames(stated['rooms']),
       logging: {
         enabled: config.logging.enabled,
@@ -1334,6 +1336,9 @@ export class SettingsEditor {
         set(['peers', 'server'], peersServer);
         set(['updates', 'channel'], draft.updates.channel);
         set(['updates', 'always'], draft.updates.always);
+        set(['api', 'enabled'], draft.api.enabled);
+        set(['api', 'port'], draft.api.port);
+        set(['api', 'network'], draft.api.network);
         // Only when changed, so a hand-written list keeps its layout and comments.
         const rooms = document.get('rooms', true);
         const written = writtenRoomNames(draft.rooms);
@@ -1404,6 +1409,20 @@ export class SettingsEditor {
 
     if (!written.ok) return written;
     return writeLoops(this.files, this.home.globalLoops, draft.loops);
+  }
+
+  /**
+   * The control API's password, into the options file. Its own write, as a
+   * realm's password has: the form never holds it, so a save of the page
+   * cannot change it. Blank clears it, and nothing listens until one is set.
+   */
+  setApiPassword(password: string): EditResult {
+    if (password.length > API_PASSWORD_MOST) {
+      return { ok: false, error: t('api.passwordTooLong', { most: API_PASSWORD_MOST }) };
+    }
+    return this.files.edit(this.home.options, {
+      mutate: (document) => document.setIn(['api', 'password'], password)
+    });
   }
 
   /**

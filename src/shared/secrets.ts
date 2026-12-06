@@ -26,8 +26,10 @@ export interface Account {
 export function configuredSecrets(accounts: readonly Account[]): Secret[] {
   const out = new Map<string, Secret>();
   for (const { owner, config } of accounts) {
-    const value = config.connection.login.password;
-    if (value.length >= SECRET_MIN_LENGTH && !out.has(value)) out.set(value, { owner, value });
+    // The realm's password, and the control API's.
+    for (const value of [config.connection.login.password, config.api.password]) {
+      if (value.length >= SECRET_MIN_LENGTH && !out.has(value)) out.set(value, { owner, value });
+    }
   }
   return [...out.values()];
 }

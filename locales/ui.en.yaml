@@ -6082,6 +6082,30 @@ settings:
       records: Records
       extensions: Extensions
       updates: Updates
+      api: Control API
+    api:
+      legend: Control API
+      note: A second port a script or an AI agent uses to ask the client anything and change
+        anything, with curl or any HTTP library. It reads every character, its settings and the log
+        files, changes settings, sends commands and does whatever this window can.
+      warning: Whoever has the password controls every character and can change every setting.
+        It is sent unencrypted.
+      enabled: Run Control API
+      enabledHint: Listens on the port below once a password is set. It applies to every character.
+      network: Allow Other Machines
+      networkHint: Off, only programs on this machine reach it. On, any machine that can reach this
+        one does, so use it on a network you trust.
+      port: Port
+      portHint: The port it listens on, 1 to 65535. Not the browser client's port.
+      password: New Password
+      passwordHint: Yours to choose. Every request sends it. Type one and press Set Password.
+      setPassword: Set Password
+      passwordIsSet: A password is set. It is not shown here.
+      passwordNotSet: No password is set, so nothing listens.
+      listening: Listening On
+      try: Try It
+      passwordWord: PASSWORD
+      copy: Copy
     updates:
       legend: Updates
       channel: Channel
@@ -10287,6 +10311,16 @@ remotes:
       in the Remotes settings. Allow all never grants it.
     unread: no reply recorded
     unreadTitle: '{because}'
+# The control API (`api:` in the options file): why it is on and not listening,
+# as the MudEngine settings page shows it, and a password it does not take.
+api:
+  noPassword: The control API is on with no password, so nothing is listening. Set one.
+  portInUse: Port {port} is in use by another program, so the control API is not listening.
+    Choose another port, or turn it off and on to try this one again.
+  couldNotListen: 'The control API could not listen on port {port}: {error}'
+  passwordNotText: The password has to be text.
+  passwordTooLong: The password is longer than {most} characters.
+
 # Serving the window over HTTP (MUDENGINE_WEB=1): the sign-in page main draws,
 # and what a browser tab says when the desktop's answer is not available.
 web:

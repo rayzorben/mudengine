@@ -92,6 +92,7 @@ import { DEFAULT_ART, type ArtConfig } from './artConfig';
 import { asPeerGrant, NO_PEER_GRANT } from './peerGrant';
 import { DEFAULT_PEERS, type PeersConfig } from './peersConfig';
 import { normalizeUpdates, type UpdatesConfig } from './updateConfig';
+import { apiSwitches, type ApiSwitches } from './apiConfig';
 import { statedRoomNames, type StatedRoomName } from './roomNicknames';
 import { asCoinNames, type CoinNames } from './coins';
 import { asGearWeights, type GearWeights } from './gearWeighing';
@@ -298,6 +299,8 @@ export interface GlobalDraft {
   peers: PeersConfig;
   /** The channel the client updates itself from, and whether a download is used unasked. */
   updates: UpdatesConfig;
+  /** The control API: its switch, port and whether other machines reach it. Never its password. */
+  api: ApiSwitches;
   /** The player's own room names as the file states them, refused entries included (todo 153). */
   rooms: StatedRoomName[];
   automation: {
@@ -836,7 +839,7 @@ function text(value: unknown): string {
  * dialling 1 or 70000 wastes the fifteen seconds of the connect deadline before
  * saying anything useful.
  */
-function port(value: unknown): number | null {
+export function port(value: unknown): number | null {
   const number = typeof value === 'number' ? value : Number.parseInt(text(value), 10);
   if (!Number.isInteger(number) || number < 1 || number > 65535) return null;
   return number;
@@ -1577,6 +1580,7 @@ export function asGlobalDraft(value: unknown): GlobalDraft | null {
     peers: peersDraft(value['peers']),
     // A select and a switch: nothing is half-typed, so the draft is the config's own reading.
     updates: normalizeUpdates(value['updates']),
+    api: apiSwitches(value['api']),
     rooms: statedRoomNames(value['rooms']),
     automation: {
       enabled: automation['enabled'] === true,

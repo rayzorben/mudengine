@@ -32,6 +32,7 @@ import path from 'node:path';
 
 import type { RpcReply, RpcRequest } from '../../shared/rpc';
 import { errorMessage } from '../../shared/values';
+import { reachableAddresses } from '../app/addresses';
 import { platformUserData } from '../app/home';
 import { t } from '../app/i18n';
 import { tuning } from '../app/tuning';
@@ -52,26 +53,6 @@ import { Send } from '../../shared/ipc';
 
 /** The one rail every tab draws. Tabs are numbered from the next id up. */
 export const WEB_RAIL = 1;
-
-/**
- * The addresses a browser on another machine could use, when bound to all of
- * them. `::` is every address of both families, and an IPv6 one is written
- * the way a URL wants it.
- */
-function reachableAddresses(bind: string): string[] {
-  if (bind !== '0.0.0.0' && bind !== '::') return [bind];
-  const found: string[] = [];
-  for (const entries of Object.values(os.networkInterfaces())) {
-    for (const entry of entries ?? []) {
-      if (entry.internal) continue;
-      if (entry.family === 'IPv4') found.push(entry.address);
-      else if (bind === '::' && entry.family === 'IPv6' && !entry.address.startsWith('fe80')) {
-        found.push(`[${entry.address}]`);
-      }
-    }
-  }
-  return found;
-}
 
 function banner(
   bound: { port: number; host: string },

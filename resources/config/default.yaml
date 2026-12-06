@@ -3190,3 +3190,23 @@ peers:
 updates:
   channel: release
   always: false
+
+# The control API: a second port a script or an AI agent uses to ask the
+# client anything and change anything, with curl or any HTTP library. It can
+# read every character's sheet, settings and log files, change settings, send
+# commands and do whatever a window can. Open http://127.0.0.1:8787/ with the
+# password for the list of what it answers:
+#
+#   curl -H 'Authorization: Bearer YOUR-PASSWORD' http://127.0.0.1:8787/
+#
+# enabled: false, nothing listens. password is yours to choose, here or with
+# Set Password under Control API on the MudEngine settings page, and nothing
+# listens while it is blank; whoever has it controls every character, so make
+# it long. network: false answers this machine only; true answers other
+# machines too, in the clear, so use it on a network you trust. It applies to
+# every character; a character's file cannot set it.
+api:
+  enabled: false
+  port: 8787
+  password: ''
+  network: false

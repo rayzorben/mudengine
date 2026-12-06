@@ -192,6 +192,7 @@ import { handleLayoutFiles } from './app/layoutFiles';
 import { handleSelling } from './app/sellHandlers';
 import { handleQuestSteps } from './app/questHandlers';
 import { startUpdates, turnedAway, type Updates } from './update/updates';
+import { startControlApi, type ControlApi } from './api/ControlApi';
 import { handleFinds } from './app/findHandlers';
 import { claimHome, type HomeLock } from './app/homeLock';
 import type { Caller, Host } from './host/Host';
@@ -215,9 +216,11 @@ import {
   DEFAULT_CONFIG,
   isHeldSwitch,
   type AppConfig,
-  type AutomationSwitch
+  type AutomationSwitch,
+  type ConfigSnapshot
 } from '../shared/config';
-import { settledSupply, type SupplyItem } from '../shared/packConfig';
+import { hidingApiPassword } from '../shared/apiConfig';
+import { asSupplyItems } from '../shared/packConfig';
 import { withSupply } from '../shared/supplies';
 import { DEFAULT_INTERNAL } from '../shared/internal';
 import { isRemoteName, REMOTE_NAMES, type RemoteGrant, type RemoteName } from '../shared/remotes';
@@ -402,6 +405,7 @@ let lapPlanner: LapPlanner | null = null;
 /** The hunting planner's channels: its worker threads and a planner for each character. */
 let hunting: HuntChannels | null = null;
 let updates: Updates | null = null;
+let controlApi: ControlApi | null = null;
 /** Where the simulator's and the hunting planner's workers were built, as the entry states them (`index.ts`). */
 let simulatorWorker = '';
 let huntWorker = '';
@@ -1411,7 +1415,7 @@ function createConfig(): ConfigStore {
   });
 
   store.on('change', (snapshot) => {
-    push(Push.config, snapshot);
+    push(Push.config, forWindow(snapshot));
     /*
      * Profiles are overlays on this file, so a reload has to be reapplied to
      * every character before anything reads it back. `refresh` re-resolves them
@@ -1419,6 +1423,7 @@ function createConfig(): ConfigStore {
      */
     if (profiles) profiles.refresh();
     else host?.reconfigure();
+    controlApi?.settingsChanged();
     /*
      * Only when something went wrong.
      *
@@ -1529,42 +1534,6 @@ function asRemoteNames(value: unknown): RemoteName[] | null {
     names.push(entry);
   }
   return names;
-}
-
-/**
- * A supplies list off the wire, or `null`. Parse, do not validate: every row
- * is rebuilt from the fields this accepts, so nothing else on the payload
- * reaches the file. Bounded as the normaliser bounds it.
- */
-function asSupplyItems(value: unknown): SupplyItem[] | null {
-  if (!Array.isArray(value) || value.length > 200) return null;
-  const items: SupplyItem[] = [];
-  for (const entry of value) {
-    if (typeof entry !== 'object' || entry === null) return null;
-    const row = entry as Record<string, unknown>;
-    const name = typeof row['name'] === 'string' ? row['name'].trim().slice(0, 60) : '';
-    if (name.length === 0) return null;
-    const min = Number(row['min']);
-    const max = Number(row['max']);
-    if (!Number.isInteger(min) || !Number.isInteger(max) || min < 0 || max < 0) return null;
-    if (min > 1000 || max > 1000) return null;
-    const shop = typeof row['shop'] === 'string' ? row['shop'].trim().slice(0, 80) : '';
-    let at: SupplyItem['at'] = null;
-    if (row['at'] !== null && row['at'] !== undefined) {
-      if (typeof row['at'] !== 'object') return null;
-      const place = row['at'] as Record<string, unknown>;
-      const map = Number(place['map']);
-      const room = Number(place['room']);
-      if (!Number.isInteger(map) || !Number.isInteger(room) || map < 0 || room < 0) return null;
-      at = { map, room };
-    }
-    // Absent is the file's default: bought, and kept when found.
-    const buy = row['buy'] ?? true;
-    const doneOnFound = row['doneOnFound'] ?? false;
-    if (typeof buy !== 'boolean' || typeof doneOnFound !== 'boolean') return null;
-    items.push(settledSupply({ name, min, max, shop, at, buy, doneOnFound }));
-  }
-  return items;
 }
 
 /** One player's grant off the wire, or `null`. */
@@ -2070,7 +2039,7 @@ function registerIpc(): void {
     if (host) caller.send(Push.sessions, rosterFor(caller));
     caller.send(Push.profiles, profileSummaries());
     if (config) {
-      caller.send(Push.config, config.snapshot);
+      caller.send(Push.config, forWindow(config.snapshot));
     }
     reportSoftwareCompositing(caller);
   });
@@ -2928,7 +2897,7 @@ function registerIpc(): void {
 
   // ----------------------------------------------------------------- app level
 
-  handle(Invoke.getConfig, () => config?.snapshot ?? fallbackSnapshot());
+  handle(Invoke.getConfig, () => forWindow(config?.snapshot ?? fallbackSnapshot()));
   handle(Invoke.getInternal, () => internal?.config ?? DEFAULT_INTERNAL);
 
   /*
@@ -3687,6 +3656,29 @@ function registerIpc(): void {
     if (!result.ok) recordAction('', 'refused', `${what}: ${result.error}`);
     return result.ok ? null : result.error;
   };
+  // The control API (`api:`): the same handlers a window's call reaches, over HTTP.
+  controlApi = startControlApi({
+    transport: platform.transport,
+    settings: () => (config?.config ?? DEFAULT_CONFIG).api,
+    setPassword: (password) => refusal('api password', editor().setApiPassword(password)),
+    push: (status) => push(Push.api, status),
+    say: (message) => console.log(message),
+    client: {
+      handlers,
+      settings: () => config?.config ?? DEFAULT_CONFIG,
+      settingsOf: (id) => profiles?.profiles.find((each) => each.id === id)?.config ?? null,
+      ownFile: (id) =>
+        profiles?.profiles.some((each) => each.id === id)
+          ? (profiles.files.read(home.profile(id).file) ?? null)
+          : null,
+      writeSettings: (id, writes) =>
+        refusal(`api settings ${id}`, editor().setAutomationValues(id, writes)),
+      logDirectory,
+      template: configTemplate,
+      record: (session, text) => recordAction(session, 'api', text),
+      sessionNamed
+    }
+  });
   const profileWrite = (
     channel: typeof Invoke.saveProfile | typeof Invoke.createProfile,
     write: (id: string, draft: ProfileDraft) => EditResult
@@ -3921,6 +3913,12 @@ function idRefusal(fault: ProfileIdFault): string {
 function fallbackSnapshot() {
   return { config: DEFAULT_CONFIG, path: '', error: null, loadedAt: 0 };
 }
+
+/** The options as a window gets them: the control API's password stays in main. */
+const forWindow = (snapshot: ConfigSnapshot): ConfigSnapshot => ({
+  ...snapshot,
+  config: hidingApiPassword(snapshot.config)
+});
 
 /**
  * Last resort, so one bug cannot cost four characters.
@@ -4312,6 +4310,7 @@ function teardown(): void {
   settle('routes', () => lapPlanner?.dispose());
   settle('hunt plans', () => hunting?.dispose());
   settle('updates', () => updates?.dispose());
+  settle('control api', () => controlApi?.dispose());
   settle('internal', () => internal?.dispose());
   // Written before the sessions go: what the last fight taught is scheduled
   // lazily, and quitting is exactly when that schedule has not fired yet.

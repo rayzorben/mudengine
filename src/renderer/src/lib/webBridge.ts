@@ -270,6 +270,8 @@ export function createWebBridge(onRenewed: () => void, signal: AbortSignal): Ipc
     getConfig: () => invoke(Invoke.getConfig),
     getInternal: () => invoke(Invoke.getInternal),
     getUpdate: () => invoke(Invoke.getUpdate),
+    getApi: () => invoke(Invoke.getApi),
+    setApiPassword: (password) => invoke(Invoke.setApiPassword, password),
     checkForUpdate: () => invoke(Invoke.checkForUpdate),
     chooseUpdate: (use) => invoke(Invoke.chooseUpdate, use),
     restartForUpdate: () => invoke(Invoke.restartForUpdate),
@@ -420,6 +422,7 @@ export function createWebBridge(onRenewed: () => void, signal: AbortSignal): Ipc
     onHuntSearch: (handler) => subscribe(Push.huntSearch, handler),
     onConfig: (handler) => subscribe(Push.config, handler),
     onInternal: (handler) => subscribe(Push.internal, handler),
-    onUpdate: (handler) => subscribe(Push.update, handler)
+    onUpdate: (handler) => subscribe(Push.update, handler),
+    onApi: (handler) => subscribe(Push.api, handler)
   };
 }

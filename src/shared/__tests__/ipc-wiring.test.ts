@@ -37,7 +37,8 @@ const main = [
   'src/main/peers/controlChannels.ts',
   'src/main/peers/sharedSettings.ts',
   'src/main/session/saneDefaultsChannels.ts',
-  'src/main/update/updates.ts'
+  'src/main/update/updates.ts',
+  'src/main/api/ControlApi.ts'
 ]
   .map(read)
   .join('\n');

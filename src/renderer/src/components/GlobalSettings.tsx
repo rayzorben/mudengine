@@ -61,6 +61,7 @@ import SettingsSection from './SettingsSection';
 import ArtFields from './ArtFields';
 import PeerFields from './PeerFields';
 import UpdateFields from './UpdateFields';
+import ApiFields from './ApiFields';
 import AppearanceSections from './AppearanceSections';
 import type { SettingsFind } from '../hooks/useSettingsFind';
 import AttackFields, { ATTACK_KIND } from './AttackFields';
@@ -177,7 +178,7 @@ export type GlobalScope = 'client' | 'defaults';
  * are ours: MegaMUD ran behind a terminal somebody else had already dialled.
  */
 const SECTIONS: Record<GlobalScope, readonly Section[]> = {
-  client: ['appearance', 'portraits', 'keys', 'records', 'extensions', 'updates'],
+  client: ['appearance', 'portraits', 'keys', 'records', 'extensions', 'updates', 'api'],
   defaults: [
     'realm',
     'combat',
@@ -205,6 +206,7 @@ type Section =
   | 'records'
   | 'extensions'
   | 'updates'
+  | 'api'
   | 'realm'
   | 'combat'
   | 'health'
@@ -246,6 +248,7 @@ const SECTION_FIELDSETS: Record<Section, readonly NavFieldset[]> = {
   records: [],
   extensions: [{ id: 'extensions', label: t('settings.extensions.legend') }],
   updates: [{ id: 'updates', label: t('settings.client.updates.legend') }],
+  api: [{ id: 'api', label: t('settings.client.api.legend') }],
   realm: [
     { id: 'realm-connection', label: t('settings.global.realm.connectionLegend') },
     { id: 'realm-login', label: t('settings.realms.loginLegend') }
@@ -274,6 +277,7 @@ const SECTION_LABEL: Record<Section, string> = {
   records: t('settings.client.tabs.records'),
   extensions: t('settings.client.tabs.extensions'),
   updates: t('settings.client.tabs.updates'),
+  api: t('settings.client.tabs.api'),
   realm: t('settings.sections.login'),
   combat: t('settings.tabs.combat'),
   health: t('settings.tabs.health'),
@@ -1653,6 +1657,12 @@ export default function GlobalSettings({
         {shows('updates') && (
           <SettingsSection {...sectionOf('updates')}>
             <UpdateFields onChange={(updates) => patch('updates', updates)} value={draft.updates} />
+          </SettingsSection>
+        )}
+
+        {shows('api') && (
+          <SettingsSection {...sectionOf('api')}>
+            <ApiFields onChange={(api) => patch('api', api)} value={draft.api} />
           </SettingsSection>
         )}
 

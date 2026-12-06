@@ -3,10 +3,11 @@
  * start file, which asks `/health` there to learn that a downloaded build
  * came up (`update/supervise.ts`).
  */
+import { EVERY_ADDRESS, LOOPBACK } from '../../app/addresses';
 
 /** What a client that is not behind a proxy listens on: this machine only. */
 export const DEFAULT_PORT = 8080;
-export const DEFAULT_BIND = '127.0.0.1';
+export const DEFAULT_BIND = LOOPBACK;
 /** The path that answers `HEALTH_OK` to anybody (`web/server.ts`), and nothing else. */
 export const HEALTH_PATH = '/health';
 export const HEALTH_OK = 'ok';
@@ -42,6 +43,6 @@ export function healthUrl(env: NodeJS.ProcessEnv): string | null {
   if (port === 0) return null;
   const bind = bindFrom(env);
   // Bound to every address, it answers on this machine's own; an IPv6 address goes in brackets.
-  const host = bind === '0.0.0.0' ? '127.0.0.1' : bind === '::' ? '[::1]' : bind;
+  const host = bind === EVERY_ADDRESS ? LOOPBACK : bind === '::' ? '[::1]' : bind;
   return `http://${host.includes(':') && !host.startsWith('[') ? `[${host}]` : host}:${port}${HEALTH_PATH}`;
 }

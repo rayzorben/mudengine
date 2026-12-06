@@ -21944,6 +21944,41 @@ tr:hover .row-action.worn,
   margin: 0;
 }
 
+/* The control API's new password and the button that sets it, level along their lower edge. */
+.api-password {
+  align-items: flex-end;
+  display: flex;
+  gap: 8px;
+}
+
+/* Where the control API is listening: each address and a command, with a copy button. */
+.api-status {
+  display: grid;
+  gap: 6px;
+}
+
+.settings-form .api-status > p {
+  margin: 0;
+}
+
+.api-line {
+  align-items: center;
+  background: var(--ink-raised);
+  border: var(--rule) solid var(--ink-line);
+  border-radius: var(--r-control);
+  display: flex;
+  gap: 8px;
+  padding: 4px 4px 4px 10px;
+}
+
+.api-line > code {
+  color: var(--text-hi);
+  flex: 1;
+  font-family: var(--font-mono);
+  overflow-wrap: anywhere;
+  user-select: text;
+}
+
 .help-body dl {
   display: grid;
   gap: 4px 12px;

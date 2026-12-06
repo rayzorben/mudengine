@@ -111,6 +111,42 @@ export function settledSupply(row: SupplyItem): SupplyItem {
 }
 
 /**
+ * A supplies list off the wire, or `null`. Parse, do not validate: every row
+ * is rebuilt from the fields this accepts, so nothing else on the payload
+ * reaches the file. Bounded as the normaliser bounds it.
+ */
+export function asSupplyItems(value: unknown): SupplyItem[] | null {
+  if (!Array.isArray(value) || value.length > 200) return null;
+  const items: SupplyItem[] = [];
+  for (const entry of value) {
+    if (typeof entry !== 'object' || entry === null) return null;
+    const row = entry as Record<string, unknown>;
+    const name = typeof row['name'] === 'string' ? row['name'].trim().slice(0, 60) : '';
+    if (name.length === 0) return null;
+    const min = Number(row['min']);
+    const max = Number(row['max']);
+    if (!Number.isInteger(min) || !Number.isInteger(max) || min < 0 || max < 0) return null;
+    if (min > 1000 || max > 1000) return null;
+    const shop = typeof row['shop'] === 'string' ? row['shop'].trim().slice(0, 80) : '';
+    let at: SupplyItem['at'] = null;
+    if (row['at'] !== null && row['at'] !== undefined) {
+      if (typeof row['at'] !== 'object') return null;
+      const place = row['at'] as Record<string, unknown>;
+      const map = Number(place['map']);
+      const room = Number(place['room']);
+      if (!Number.isInteger(map) || !Number.isInteger(room) || map < 0 || room < 0) return null;
+      at = { map, room };
+    }
+    // Absent is the file's default: bought, and kept when found.
+    const buy = row['buy'] ?? true;
+    const doneOnFound = row['doneOnFound'] ?? false;
+    if (typeof buy !== 'boolean' || typeof doneOnFound !== 'boolean') return null;
+    items.push(settledSupply({ name, min, max, shop, at, buy, doneOnFound }));
+  }
+  return items;
+}
+
+/**
  * Keeping the pack stocked — `automation.supplies`.
  *
  * Per character, because what one keeps is a fact about how it plays: a

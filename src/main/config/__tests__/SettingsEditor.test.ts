@@ -16,6 +16,7 @@ import {
 } from '../../../shared/drafts';
 import { ServerStore } from '../ServerStore';
 import { LoopStore } from '../LoopStore';
+import { API_PASSWORD_MOST } from '../../../shared/apiConfig';
 import { DEFAULT_CONFIG, normalizeConfig } from '../../../shared/config';
 import { UNCATEGORISED, type Loop } from '../../../shared/loops';
 import { MOB_RULES_MOST } from '../../../shared/mobRules';
@@ -2177,6 +2178,44 @@ connection:
       updates: { channel: 'beta' }
     });
     expect(odd?.updates).toEqual(DEFAULT_CONFIG.updates);
+  });
+
+  it("writes the control API's switch, port and network switch, and never its password", () => {
+    expect(editor.setApiPassword(' two words ')).toEqual({ ok: true });
+    const sent = global();
+    // The form is not told the password, so the page cannot send it back or change it.
+    expect(sent.api).toEqual({ enabled: false, port: DEFAULT_CONFIG.api.port, network: false });
+    sent.api = { enabled: true, port: 9001, network: true };
+    const parsed = asGlobalDraft({
+      ...JSON.parse(JSON.stringify(sent)),
+      api: { ...sent.api, password: 'from a window' }
+    });
+    if (parsed === null) throw new Error('the draft did not parse');
+    expect(parsed.api).toEqual(sent.api);
+    expect(editor.saveGlobal(parsed)).toEqual({ ok: true });
+    expect(parse(fs.readFileSync(configPath, 'utf8'))['api']).toEqual({
+      ...sent.api,
+      password: ' two words '
+    });
+    expect(global().api).toEqual(sent.api);
+
+    // A switch that is no switch reads as off, and a port that is none as the nearest one.
+    const odd = asGlobalDraft({
+      ...JSON.parse(JSON.stringify(sent)),
+      api: { enabled: 'yes', port: 70000 }
+    });
+    expect(odd?.api).toEqual({ enabled: false, port: 65535, network: false });
+  });
+
+  it("sets the control API's password as typed, clears it, and refuses one too long", () => {
+    const stated = (): unknown => parse(fs.readFileSync(configPath, 'utf8'))['api']['password'];
+    expect(editor.setApiPassword('correct horse')).toEqual({ ok: true });
+    expect(stated()).toBe('correct horse');
+    const long = editor.setApiPassword('x'.repeat(API_PASSWORD_MOST + 1));
+    expect(long.ok).toBe(false);
+    expect(stated()).toBe('correct horse');
+    expect(editor.setApiPassword('')).toEqual({ ok: true });
+    expect(stated()).toBe('');
   });
 
   // The outgrown block was read and never written back from this page before todo 118.

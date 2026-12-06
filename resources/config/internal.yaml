@@ -2315,6 +2315,32 @@ tuning:
     # keeps each one it has loaded.
     picturesBytes: 67108864
 
+  # The control API (`api:` in the options file).
+  api:
+    # The largest body a request may carry. A settings form sent back whole is
+    # tens of kilobytes.
+    maxBodyBytes: 1048576
+
+    # How long a wrong password waits for its answer: a guess a second.
+    wrongPasswordDelayMs: 1000
+
+    # How many wrong passwords may be waiting for that answer at once. Past
+    # it a wrong password is refused at once with 429, so a flood of guesses
+    # holds no more than this many connections open.
+    mostWaiting: 20
+
+    # How long after a refused request is written to the activity record
+    # before the next is. The count of those between is written with it.
+    refusalsSaidEveryMs: 60000
+
+    # How many log files are asked their size and date at once when the
+    # folder is listed.
+    logStatsAtOnce: 32
+
+    # How many of the realm's last lines /characters/ID/screen answers when
+    # no count is asked for.
+    screenLines: 200
+
   # The window's own numbers.
   #
   # Read through `src/renderer/src/lib/tuning.ts`, which is fed the moment

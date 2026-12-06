@@ -23,6 +23,17 @@ describe('configured passwords', () => {
     expect(secrets).toEqual([{ owner: 'Festus', value: 'hunter22' }]);
   });
 
+  it("collects the control API's password beside the realm's", () => {
+    const options: AppConfig = {
+      ...withPassword('hunter22'),
+      api: { ...DEFAULT_CONFIG.api, password: 'agent-key-1' }
+    };
+    expect(configuredSecrets([{ owner: 'options', config: options }])).toEqual([
+      { owner: 'options', value: 'hunter22' },
+      { owner: 'options', value: 'agent-key-1' }
+    ]);
+  });
+
   it('finds one anywhere in a text and says whose it is', () => {
     const secrets = [{ owner: 'Festus', value: 'hunter22' }];
     expect(secretIn('sent hunter22 at the prompt', secrets)).toEqual(secrets[0]);

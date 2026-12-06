@@ -24,6 +24,7 @@ import { DEFAULT_ART, normalizeArt, type ArtConfig } from './artConfig';
 import { asPeerGrant, NO_PEER_GRANT } from './peerGrant';
 import { DEFAULT_PEERS, normalizePeers, type PeersConfig } from './peersConfig';
 import { DEFAULT_UPDATES, normalizeUpdates, type UpdatesConfig } from './updateConfig';
+import { DEFAULT_API, normalizeApi, type ApiConfig } from './apiConfig';
 import { DEFAULT_SAFETY, normalizeSafety, type SafetyConfig } from './safety';
 import {
   DEFAULT_DROP,
@@ -2479,6 +2480,8 @@ export interface AppConfig {
   peers: PeersConfig;
   /** Which channel the client updates itself from and whether a download is used unasked, global only. */
   updates: UpdatesConfig;
+  /** The control API: a port a script or an AI agent drives the client through, global only. */
+  api: ApiConfig;
   /** The player's own room names, in front of MegaMUD's shipped ones, global only (todo 153). */
   rooms: RoomNickname[];
 }
@@ -2927,6 +2930,7 @@ export const DEFAULT_CONFIG: AppConfig = {
   art: DEFAULT_ART,
   peers: DEFAULT_PEERS,
   updates: DEFAULT_UPDATES,
+  api: DEFAULT_API,
   rooms: []
 };
 
@@ -3140,6 +3144,7 @@ export function normalizeConfig(input: unknown): AppConfig {
     art: normalizeArt(raw['art']),
     peers: normalizePeers(raw['peers']),
     updates: normalizeUpdates(raw['updates']),
+    api: normalizeApi(raw['api']),
     rooms: asRoomNicknames(raw['rooms'])
   };
 }

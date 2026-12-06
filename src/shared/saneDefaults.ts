@@ -88,7 +88,7 @@ const meet = (a: readonly string[], b: readonly string[]): boolean =>
   a.length === 0 || b.length === 0 || a.some((n) => b.includes(n));
 
 /** A value of the kind the setting already holds: a setting's kind is the client's, never the tree's. */
-function sameKind(shipped: unknown, value: unknown): boolean {
+export function sameKind(shipped: unknown, value: unknown): boolean {
   if (Array.isArray(shipped))
     return Array.isArray(value) && value.every((v) => typeof v === 'string');
   return typeof shipped === typeof value && !Array.isArray(value) && value !== null;

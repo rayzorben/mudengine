@@ -43,6 +43,7 @@ const QUIET: ReadonlySet<string> = new Set([
   Invoke.getConfig,
   Invoke.getInternal,
   Invoke.getUpdate,
+  Invoke.getApi,
   Invoke.listSessions,
   Invoke.listProfiles,
   Invoke.listLoops,
@@ -77,8 +78,16 @@ const QUIET: ReadonlySet<string> = new Set([
   Invoke.pasteText
 ]);
 
-/** What a person typed: its length is recorded, never its text, which may be a password at a prompt. */
-const TYPED: ReadonlySet<string> = new Set([Send.input, Send.macro, Send.lostEnter]);
+/**
+ * What a person typed: its length is recorded, never its text, which may be a
+ * password at a prompt, and is one for the control API's.
+ */
+const TYPED: ReadonlySet<string> = new Set([
+  Send.input,
+  Send.macro,
+  Send.lostEnter,
+  Invoke.setApiPassword
+]);
 
 /** One argument, short and free of what a person typed. */
 function summarise(value: unknown, typed: boolean): string {

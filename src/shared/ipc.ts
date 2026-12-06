@@ -126,6 +126,7 @@ import type { LocateWord } from './locate';
 import type { LowLivesAnswer } from './lives';
 import type { InternalConfig } from './internal';
 import type { UpdateState } from './update';
+import type { ApiStatus } from './apiConfig';
 import type { Loop, LoopProgress, LoopScope, MegamudPath, ScopedLoop } from './loops';
 import type { WalkProgress } from './walk';
 import type { LoopJoin, LoopsThrough, MovementStart, WalkStart } from './movement';
@@ -1037,6 +1038,10 @@ export const Invoke = {
   getInternal: 'internal:get',
   /** What is known about a newer build, or null from a host that does not update itself. */
   getUpdate: 'update:get',
+  /** Where the control API answers, or why it does not (`shared/apiConfig.ts`). */
+  getApi: 'api:get',
+  /** Set or clear the control API's password; the one write of it, apart from the settings form. */
+  setApiPassword: 'api:set-password',
   /** Ask the channel now, sooner than the hourly ask. */
   checkForUpdate: 'update:check',
   /** Use the offered build at the next start, or go back to starting the one running. */
@@ -1358,6 +1363,8 @@ export const Push = {
   internal: 'internal:changed',
   /** A build was downloaded, chosen or given up on (`shared/update.ts`). */
   update: 'update:changed',
+  /** The control API began or stopped listening, or could not. */
+  api: 'api:changed',
   /** One framed line of server output. Framing is not CRLF; see LineTokenizer. */
   line: 'session:line',
   /**
@@ -1771,6 +1778,10 @@ export interface IpcApi {
   /** Null from a host that does not update itself: the web host, a checkout. */
   getUpdate(): Promise<UpdateState | null>;
   checkForUpdate(): Promise<UpdateState | null>;
+  /** Where the control API answers, or why it does not. */
+  getApi(): Promise<ApiStatus>;
+  /** Sets the control API's password, blank clearing it; the refusal, or null. */
+  setApiPassword(password: string): Promise<string | null>;
   chooseUpdate(use: boolean): Promise<UpdateState | null>;
   /** False where it was refused: nothing is chosen, or the host does not update itself. */
   restartForUpdate(): Promise<boolean>;
@@ -2183,6 +2194,7 @@ export interface IpcApi {
   onConfig(handler: (snapshot: ConfigSnapshot) => void): () => void;
   onInternal(handler: (config: InternalConfig) => void): () => void;
   onUpdate(handler: (state: UpdateState) => void): () => void;
+  onApi(handler: (status: ApiStatus) => void): () => void;
 }
 
 /**
@@ -2228,7 +2240,8 @@ export const PUSH_METHODS = [
   'onHuntSearch',
   'onConfig',
   'onInternal',
-  'onUpdate'
+  'onUpdate',
+  'onApi'
 ] as const satisfies ReadonlyArray<keyof IpcApi>;
 
 export type PushMethod = (typeof PUSH_METHODS)[number];

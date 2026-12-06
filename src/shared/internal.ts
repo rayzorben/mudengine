@@ -2937,6 +2937,25 @@ const TUNING_DEFAULTS = {
      */
     picturesBytes: 67_108_864
   },
+  /** The control API (`api:` in the options file). */
+  api: {
+    /** The largest body a request may carry. A settings form sent back whole is tens of kilobytes. */
+    maxBodyBytes: 1_048_576,
+    /** How long a wrong password waits for its answer: a guess a second. */
+    wrongPasswordDelayMs: 1000,
+    /**
+     * How many wrong passwords may be waiting for that answer at once. Past it
+     * a wrong password is refused at once with 429, so a flood of guesses
+     * holds no more than this many connections open.
+     */
+    mostWaiting: 20,
+    /** How long after a refused request is recorded before the next is; the count between rides on it. */
+    refusalsSaidEveryMs: 60_000,
+    /** How many log files are asked their size and date at once when the folder is listed. */
+    logStatsAtOnce: 32,
+    /** How many of the realm's last lines `/characters/ID/screen` answers when no count is asked for. */
+    screenLines: 200
+  },
   /**
    * The window's own numbers.
    *

@@ -339,6 +339,8 @@ export function paletteCommands(deps: PaletteDeps): Command[] {
         'records',
         'appearance',
         'updates',
+        'api',
+        'agent',
         'advanced'
       ],
       movesFocus: true,
