@@ -70,6 +70,8 @@ function deps(over: Partial<PaletteDeps> = {}): PaletteDeps {
     setTabSide: vi.fn(),
     tabsAutoHide: 'off',
     setTabsAutoHide: vi.fn(),
+    mapStyle: 'compass',
+    setMapStyle: vi.fn(() => Promise.resolve(null)),
     railSide: 'right',
     setRailSide: vi.fn(),
     panes: [HERO],
@@ -211,6 +213,28 @@ describe('the palette commands', () => {
     find('tabsautohide', { setTabsAutoHide, tabsAutoHide: 'on', tabSide: 'right' }).run();
     expect(setTabsAutoHide.mock.calls).toEqual([['on'], ['off']]);
     expect(ids({ tabSide: 'top' })).not.toContain('tabsautohide');
+  });
+
+  it('switches every map to the old drawing and back, saying which it will do', () => {
+    const setMapStyle = vi.fn(() => Promise.resolve(null));
+    expect(find('mapstyle', { setMapStyle }).label).toBe(t('palette.view.mapStyleOldLabel'));
+    find('mapstyle', { setMapStyle }).run();
+    const back = find('mapstyle', { setMapStyle, mapStyle: 'classic' });
+    expect(back.label).toBe(t('palette.view.mapStyleNewLabel'));
+    back.run();
+    expect(setMapStyle.mock.calls).toEqual([['classic'], ['compass']]);
+  });
+
+  it('says a refused switch in the console', async () => {
+    const notice = vi.fn();
+    const refused = Promise.resolve('the options file is read-only');
+    find('mapstyle', {
+      setMapStyle: () => refused,
+      terminal: () => ({ notice, jumpToLatest: vi.fn(), focus: vi.fn() })
+    }).run();
+    await refused;
+    await Promise.resolve();
+    expect(notice.mock.calls).toEqual([['the options file is read-only']]);
   });
 
   it('moves the cards across on their own, whichever side the tabs are on', () => {

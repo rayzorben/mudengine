@@ -27,22 +27,24 @@
  * that governs the console does not reach it. It is chrome, and chrome follows
  * the design language.
  */
-import {
-  memo,
-  useCallback,
-  useEffect,
-  useMemo,
-  useRef,
-  useState,
-  type KeyboardEvent,
-  type MouseEvent as ReactMouseEvent,
-  type PointerEvent as ReactPointerEvent
-} from 'react';
+import { memo, useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
 
 import { CorpseKey, CorpseMark } from './CorpseMark';
+import { CompassKeys, CompassPicture } from './MapCompass';
 import Popup from './Popup';
 import { keepFocus } from '../lib/focus';
 import { t } from '../lib/i18n';
+import {
+  arrowAt,
+  MARKS,
+  pressOf,
+  roomHandlers,
+  trapPoints,
+  type AwayPress,
+  type BuilderMarks,
+  type PictureProps,
+  type TeleportPress
+} from '../lib/mapPicture';
 import { viewBoxFor, type Box, type MapDetail, type MapView, type RoomMarks } from '../lib/mapView';
 import {
   DEFAULT_MAP_LEGEND,
@@ -53,52 +55,15 @@ import {
   trailOf,
   type LocalMap,
   type MapAway,
-  type MapDrawing,
   type MapLegendLayout,
   type MapNode,
-  type MapTrail,
   type RoomKind
 } from '@shared/map';
+import type { MapStyle } from '@shared/config';
 import type { SurvivalLevel } from '@shared/survival';
 import type { RoomId } from '@shared/world';
 import { tuning } from '../lib/tuning';
 import { VORTEX_DOT, vortexArms } from '../lib/vortex';
-
-/**
- * What is drawn *on* a room, and how far past the room's own radius each one
- * reaches — its offset, and the stroke it is drawn with, because a stroke
- * straddles the path it follows and half of it lies outside.
- *
- * One table, so that two marks at the same radius cannot be written as two
- * different numbers: the `you` ring is `radius + 2.2` with an 0.8 stroke, and
- * the lap's stop ring must sit exactly on it or the two read as rings of
- * different kinds. It was also read by the fitted viewBox's padding, which
- * was a separately-written `radius + 2` and so drew every ring on a room at
- * the edge of the neighbourhood *outside* the box — sheared off flat by the
- * card's heading. The window pads nothing and clips at its own edge, which is
- * what a window is, but the numbers stay in one place.
- *
- * The room shapes themselves are not in here because they cannot be the
- * constraining ones: the widest is the lair's diamond at `radius + 0.6` with
- * an 0.5 stroke — `radius + 0.85`, a third of the rings' reach. Anything added
- * that reaches further than a ring belongs in this table.
- */
-const MARKS = {
-  /** The route's halo. Filled, no stroke, so it reaches exactly its radius. */
-  onroute: { over: 1.6, stroke: 0 },
-  /** A stop this lap still owes, dashed. */
-  stop: { over: 2.2, stroke: 0.8 },
-  /** Which room is mine — the one deliberately loud element on the surface. */
-  you: { over: 2.2, stroke: 0.8 },
-  /** The builder's start: the red ring the request asked for. */
-  start: { over: 2.2, stroke: 0.8 },
-  /** A room the builder was clicked on. */
-  pick: { over: 1.6, stroke: 0.8 },
-  /** A room the builder's way runs through without having been clicked. */
-  through: { over: 1.6, stroke: 0.5 },
-  /** The corpse's ring (`CorpseMark`), outside the `you` ring so standing on the corpse shows both. */
-  corpse: { over: 3, stroke: 0.7 }
-} as const;
 
 /**
  * The find dot's radius, in the same units the room's own radius is in.
@@ -122,12 +87,6 @@ const FIND_DOT = 1.1;
  */
 const AWAY = { over: 2.4, size: 1.5, vortex: 1.8, stroke: 0.6, hit: 1.2 } as const;
 
-/** A press on a teleport: the builder's pick, or a route to where it lands. */
-export interface TeleportPress {
-  means: 'pick' | 'route';
-  take(away: MapAway, from: RoomId): void;
-}
-
 /**
  * The shape a room is drawn as.
  *
@@ -148,59 +107,6 @@ export interface TeleportPress {
  * Naming the shape is what lets a rule mean *the shape* and no longer catch
  * whatever else the group happens to hold.
  */
-/**
- * A small arrowhead at the middle of a leg, pointing the way it is walked.
- *
- * Returned as `points` for a polygon in the map's own coordinate space, so it
- * zooms with everything else rather than staying one size while the rooms grow
- * — the map is a window on a drawing and a fixed-size mark on it would be a
- * pixel constant in the layout path, which no part of this client is allowed.
- *
- * Sized off the room's radius for the same reason, and deliberately small: it
- * says which way, and the line says where. At a third of a room it reads at the
- * sparse end and disappears politely into the stroke at the dense one, which is
- * the right way round — a lap drawn at ten pixels a room is being read for its
- * shape, not its direction.
- *
- * The midpoint, not the end: an arrowhead at the end of a leg lands on the room
- * marker and fights with it, and every leg's end is another leg's start.
- */
-export function arrowAt(
-  leg: { x1: number; y1: number; x2: number; y2: number },
-  scale?: number
-): string {
-  // The legend's keys are drawn in a 12-unit box rather than in map units, so
-  // they hand in their own size — the same thing the trap's key does.
-  const size = scale ?? tuning().mapRoomRadius / 1.5;
-  const dx = leg.x2 - leg.x1;
-  const dy = leg.y2 - leg.y1;
-  const length = Math.hypot(dx, dy);
-  // A corridor of no length has no direction to state. Zero would divide to
-  // NaN and put `points="NaN,NaN …"` in the DOM, which paints nothing and
-  // reports nothing.
-  if (length === 0) return '';
-  const ux = dx / length;
-  const uy = dy / length;
-  const mx = (leg.x1 + leg.x2) / 2;
-  const my = (leg.y1 + leg.y2) / 2;
-  // The tip, and two barbs behind it at right angles to the way it points.
-  const tipX = mx + ux * size;
-  const tipY = my + uy * size;
-  const backX = mx - ux * size * 0.35;
-  const backY = my - uy * size * 0.35;
-  const wing = size * 0.62;
-  return [
-    `${round(tipX)},${round(tipY)}`,
-    `${round(backX - uy * wing)},${round(backY + ux * wing)}`,
-    `${round(backX + uy * wing)},${round(backY - ux * wing)}`
-  ].join(' ');
-}
-
-/** Two decimals is under a thousandth of a room and keeps the DOM readable. */
-function round(value: number): number {
-  return Math.round(value * 100) / 100;
-}
-
 function shape(node: MapNode, kind: RoomKind = node.kind) {
   // The room's radius, read once per shape rather than six times.
   const r = tuning().mapRoomRadius;
@@ -235,22 +141,6 @@ function shape(node: MapNode, kind: RoomKind = node.kind) {
       y={node.y - r}
     />
   );
-}
-
-/**
- * The hazard triangle a trapped corridor wears, centred on a point.
- *
- * One function for the map and its legend, so the key looks like the thing it
- * names. Sized to the corridor: a room is `mapRoomRadius` (3) from its centre
- * and rooms sit `MAP_CELL` (10) apart, so the passage between two edges is
- * four units and a door's bar is 4.2 across; this is 3.2 wide and 2.8 tall,
- * which reads as a mark on the passage rather than a third room in it.
- */
-function trapPoints(x: number, y: number, scale = 1): string {
-  const w = 1.6 * scale;
-  const up = 1.6 * scale;
-  const down = 1.2 * scale;
-  return `${x},${y - up} ${x + w},${y + down} ${x - w},${y + down}`;
 }
 
 export interface MapPlanProps {
@@ -370,12 +260,8 @@ export interface MapPlanProps {
    * `CorpseMark`.
    */
   rooms: RoomMarks;
-}
-
-export interface BuilderMarks {
-  start: RoomId | null;
-  picks: ReadonlySet<RoomId>;
-  through: ReadonlySet<RoomId>;
+  /** How the rooms are drawn (`ui.mapStyle`): the exit compass or the classic shapes. */
+  style: MapStyle;
 }
 
 const NO_ROOMS: readonly RoomId[] = [];
@@ -395,8 +281,10 @@ function MapPlan({
   onPeekEnd,
   path = NO_ROOMS,
   stops = NO_ROOMS,
-  rooms
+  rooms,
+  style
 }: MapPlanProps) {
+  const Drawn = pictureFor(style);
   /*
    * Laid out once per neighbourhood, not once per render: a pan re-renders
    * this for a new viewBox a dozen times a second, and the drawing under it
@@ -457,10 +345,11 @@ function MapPlan({
             })
       }
       className="map-plan"
+      data-style={style}
       role="img"
       viewBox={viewBox}
     >
-      <Picture
+      <Drawn
         corpses={rooms.corpses}
         corpseScale={corpseScale}
         detail={detail}
@@ -500,26 +389,7 @@ export const Picture = memo(function Picture({
   onPeekEnd,
   trail,
   you
-}: {
-  /** Drawn at every zoom, over everything, at least `corpseScale` times their size. */
-  corpses: readonly RoomId[];
-  corpseScale?: number;
-  /** `plain` leaves out every mark but the `you` ring, the route and the builder's rings. */
-  detail?: MapDetail;
-  drawing: MapDrawing;
-  focus: 'here' | 'destination' | 'centre';
-  /** Rooms the realm's find log names. A `Set`, asked once per drawn room. */
-  found: ReadonlySet<RoomId>;
-  marks: BuilderMarks | undefined;
-  /** Absent where nothing answers a way off the plane; none is then drawn. */
-  onLook: ((away: MapAway) => void) | undefined;
-  onTeleport: TeleportPress | undefined;
-  onChoose: ((map: number, room: number) => void) | undefined;
-  onPeek: ((room: RoomId, at: SVGGElement, settled: boolean) => void) | undefined;
-  onPeekEnd: (() => void) | undefined;
-  trail: MapTrail;
-  you: RoomId | null;
-}) {
+}: PictureProps) {
   /*
    * The one dwell timer, owned here rather than per room: only one pointer is
    * ever on the picture, so a second room entered has to cancel the first
@@ -654,79 +524,8 @@ export const Picture = memo(function Picture({
       {drawing.nodes.map((node) => {
         // Plain: one shape for every room, with only the room stood in told apart.
         const kind: RoomKind = plain ? (node.here ? 'here' : 'room') : node.kind;
-        const pick = onChoose;
-        const peekHere = onPeek;
-        /*
-         * What a click on a room does, and the two are ranked rather than
-         * exclusive: **a surface that gave the click a meaning of its own
-         * keeps it, and everywhere else the click settles the quick view.**
-         *
-         * The builder is the one surface with its own: a click there is a
-         * pick, and the panel that opened on the hover goes on lingering
-         * beside it. Everywhere else the room's facts are read before the way
-         * there is planned, and the walk is a button on the panel rather than
-         * one mis-click away.
-         *
-         * Settled, not hovered: a click nails the panel down, so it survives
-         * the pointer leaving on its way to the button.
-         */
-        const choose =
-          pick !== undefined
-            ? (): void => {
-                const [mapId, roomId] = node.id.split('/');
-                pick(Number(mapId), Number(roomId));
-              }
-            : peekHere !== undefined
-              ? (at: SVGGElement): void => peekHere(node.id, at, true)
-              : undefined;
-        /*
-         * A room is a control only where there is somewhere to send the click.
-         * Absent a handler it is drawn as a picture, per the standing rule that
-         * a control bound to nowhere is worse than none — and `role="button"`
-         * on an element that does nothing announces one to a screen reader.
-         */
-        const control = choose
-          ? {
-              onClick: (event: ReactMouseEvent<SVGGElement>): void => choose(event.currentTarget),
-              onMouseDown: keepFocus,
-              onKeyDown: (event: KeyboardEvent<SVGGElement>): void => {
-                if (event.key !== 'Enter' && event.key !== ' ') return;
-                event.preventDefault();
-                choose(event.currentTarget);
-              },
-              role: 'button',
-              tabIndex: 0
-            }
-          : {};
-        /*
-         * A pointer resting on a room opens its quick view; leaving it starts
-         * the caller's linger. The dwell is here rather than in the caller
-         * because it is a property of *this* pointer on *this* room — sweeping
-         * across a map is a dozen rooms a second, and one panel per room
-         * crossed is two hundred queries for one question.
-         *
-         * `onPointerEnter`, not `onPointerOver`: a room is a group of shapes
-         * and `over` fires again for every child crossed inside it, which
-         * would restart the dwell at each and mean a slow hand never opened
-         * anything. Cleared on the way out and when the element goes.
-         */
-        const peek =
-          onPeek === undefined
-            ? {}
-            : {
-                onPointerEnter: (event: ReactPointerEvent<SVGGElement>): void => {
-                  const at = event.currentTarget;
-                  window.clearTimeout(dwell.current);
-                  dwell.current = window.setTimeout(
-                    () => onPeek(node.id, at, false),
-                    tuning().roomPeekDelayMs
-                  );
-                },
-                onPointerLeave: (): void => {
-                  window.clearTimeout(dwell.current);
-                  onPeekEnd?.();
-                }
-              };
+        // A click and a rest, the same on every picture (`roomHandlers`).
+        const handlers = roomHandlers(node, { onChoose, onPeek, onPeekEnd }, dwell);
         return (
           /*
            * **No `<title>`.** It read *Route to {name}* — written when a room's
@@ -742,14 +541,13 @@ export const Picture = memo(function Picture({
            * dictionary key: `aria-label` takes the room's own spelling.
            */
           <g
-            aria-label={choose === undefined ? undefined : node.name}
+            aria-label={handlers.label}
             className="map-room"
             data-kind={kind}
             data-odds={kind === 'lair' ? node.odds : undefined}
             data-room={node.id}
             key={node.id}
-            {...control}
-            {...peek}
+            {...handlers.props}
           >
             {/*
              * A room the route still has to enter. Behind the shape rather
@@ -897,41 +695,6 @@ export const Picture = memo(function Picture({
   );
 });
 
-/** What a way out says before it is pressed, and what the press does. */
-interface AwayPress {
-  where: string;
-  take(): void;
-}
-
-/**
- * Up and down look; a teleport is the surface's `TeleportPress`, and with
- * none it is not drawn (null).
- */
-function pressOf(
-  away: MapAway,
-  from: RoomId,
-  onLook: (away: MapAway) => void,
-  onTeleport: TeleportPress | undefined
-): AwayPress | null {
-  switch (away.kind) {
-    case 'up':
-      return { where: t('cards.map.away.up', { roomName: away.name }), take: () => onLook(away) };
-    case 'down':
-      return {
-        where: t('cards.map.away.down', { roomName: away.name }),
-        take: () => onLook(away)
-      };
-    case 'teleport':
-      return onTeleport === undefined
-        ? null
-        : { where: teleportTitle(away, onTeleport), take: () => onTeleport.take(away, from) };
-    default: {
-      const never: never = away.kind;
-      return never;
-    }
-  }
-}
-
 /**
  * One way out of a room that the plane cannot draw, as a control.
  *
@@ -970,10 +733,7 @@ function AwayControl({
       : (away.kind === 'up' ? -1 : 1) * (AWAY.size + 0.6);
   const x = node.x + dx;
   const y = node.y + dy;
-  const { where, take } = press;
-  // The price the realm stated, beside the way: a door on the way up is
-  // said here, where the corridor's bar would say it on the plane.
-  const label = away.obstacle === undefined ? where : `${where} — ${away.obstacle.detail}`;
+  const { label, take } = press;
   return (
     <g
       className="map-away"
@@ -1024,21 +784,6 @@ function AwayControl({
       {away.obstacle !== undefined && <GatedBar size={size} x={x} y={y} />}
     </g>
   );
-}
-
-/** What a press on a teleport does, said before it is pressed. */
-function teleportTitle(away: MapAway, press: TeleportPress): string {
-  const params = { command: away.command, roomName: away.name };
-  switch (press.means) {
-    case 'pick':
-      return t('cards.map.away.teleport', params);
-    case 'route':
-      return t('cards.map.away.teleportRoute', params);
-    default: {
-      const never: never = press.means;
-      return never;
-    }
-  }
 }
 
 /** The bar across a way out with something in it: the door's mark, on the glyph. */
@@ -1273,8 +1018,16 @@ function LegendKeys({ builder }: { builder: boolean }) {
 export function MapLegend({
   builder = false,
   plain = false,
-  layout = DEFAULT_MAP_LEGEND
-}: { builder?: boolean; plain?: boolean; layout?: MapLegendLayout } = {}) {
+  layout = DEFAULT_MAP_LEGEND,
+  style
+}: {
+  builder?: boolean;
+  plain?: boolean;
+  layout?: MapLegendLayout;
+  /** The keys to the drawing on screen. */
+  style: MapStyle;
+}) {
+  const Keys = keysFor(style);
   const [opened, setOpened] = useState<HTMLElement | null>(null);
   const close = useCallback(() => setOpened(null), []);
   if (layout === 'column') {
@@ -1285,7 +1038,7 @@ export function MapLegend({
         <span data-kind="plain" data-shown={plain ? 'true' : 'false'}>
           {t('cards.map.legendPlain')}
         </span>
-        <LegendKeys builder={builder} />
+        <Keys builder={builder} />
       </div>
     );
   }
@@ -1312,11 +1065,39 @@ export function MapLegend({
           onDismiss={close}
           role="dialog"
         >
-          <LegendKeys builder={builder} />
+          <Keys builder={builder} />
         </Popup>
       )}
     </div>
   );
+}
+
+/** The key to a style's picture, so a legend never names the other style's marks. */
+function keysFor(style: MapStyle): typeof LegendKeys {
+  switch (style) {
+    case 'compass':
+      return CompassKeys;
+    case 'classic':
+      return LegendKeys;
+    default: {
+      const never: never = style;
+      return never;
+    }
+  }
+}
+
+/** The picture that draws a map in a style; both take `PictureProps`. */
+export function pictureFor(style: MapStyle): typeof Picture {
+  switch (style) {
+    case 'compass':
+      return CompassPicture;
+    case 'classic':
+      return Picture;
+    default: {
+      const never: never = style;
+      return never;
+    }
+  }
 }
 
 export default memo(MapPlan);

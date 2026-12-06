@@ -240,6 +240,7 @@ function migrateAll(options: MigrationOptions): void {
   statedTheTabsAutoHide(home, note, options.template);
   statedTheCardsSide(home, note, options.template);
   statedTheRouteView(home, note, options.template);
+  statedTheMapStyle(home, note, options.template);
   statedTheDarkConsole(home, note, options.template);
   statedTheConsolePalette(home, note, options.template);
   theDoorsOpenByDefault(home, note);
@@ -4664,6 +4665,16 @@ function statedTheRouteView(
 ): void {
   if (statedUiKey(home, template, 'routeView', DEFAULT_CONFIG.ui.routeView, 'cards'))
     note(t('notices.migration.routeViewStated', { file: home.options }));
+}
+
+/** States `ui.mapStyle`, compass, after `routeView`, as `statedTheRouteView` does. */
+function statedTheMapStyle(
+  home: Home,
+  note: (message: string) => void,
+  template: string | undefined
+): void {
+  if (statedUiKey(home, template, 'mapStyle', DEFAULT_CONFIG.ui.mapStyle, 'routeView'))
+    note(t('notices.migration.mapStyleStated', { file: home.options }));
 }
 
 /**

@@ -272,6 +272,13 @@ export interface MapNode {
   odds?: SurvivalLevel;
   /** Carried from `MapCell.safe`. */
   safe?: true;
+  /**
+   * Every way out on the plane, drawn or not: the exit compass draws one ray
+   * each, so an exit into a room the window has not placed still shows.
+   */
+  exits: readonly Direction[];
+  /** What kind of place the shop is, carried from `MapCell.place`. */
+  place?: ShopKind;
 }
 
 /** A corridor between two rooms the map is showing. */
@@ -377,7 +384,9 @@ export function layoutMap(map: LocalMap): MapDrawing {
       here,
       ...(cell.away && cell.away.length > 0 ? { away: cell.away } : {}),
       ...(cell.lairOdds === undefined ? {} : { odds: cell.lairOdds }),
-      ...(cell.safe === true ? { safe: true as const } : {})
+      ...(cell.safe === true ? { safe: true as const } : {}),
+      exits: cell.exits.filter((direction) => STEP[direction] !== null),
+      ...(cell.place === undefined ? {} : { place: cell.place })
     };
   });
 

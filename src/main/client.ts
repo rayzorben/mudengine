@@ -3682,6 +3682,11 @@ function registerIpc(): void {
   });
   handleControlChannels({ host: platform, peers: () => peers, editor });
 
+  // A refused write, recorded here; the call itself was recorded before it ran.
+  const refusal = (what: string, result: EditResult): string | null => {
+    if (!result.ok) recordAction('', 'refused', `${what}: ${result.error}`);
+    return result.ok ? null : result.error;
+  };
   const profileWrite = (
     channel: typeof Invoke.saveProfile | typeof Invoke.createProfile,
     write: (id: string, draft: ProfileDraft) => EditResult
@@ -3692,11 +3697,7 @@ function registerIpc(): void {
       const draft = asProfileDraft(rawDraft);
       if (draft === null) return t('app.profiles.incompleteDraft');
       profiles?.ensureDirectory();
-      const result = write(read.id, draft);
-      if (result.ok) return null;
-      // The call is recorded before it runs; its refusal is recorded here.
-      recordAction('', 'refused', `${channel} ${read.id}: ${result.error}`);
-      return result.error;
+      return refusal(`${channel} ${read.id}`, write(read.id, draft));
     });
   profileWrite(Invoke.saveProfile, (id, draft) => editor().saveProfile(id, draft));
   profileWrite(Invoke.createProfile, (id, draft) => editor().createProfile(id, draft));
@@ -3718,8 +3719,7 @@ function registerIpc(): void {
   handle(Invoke.saveGlobal, (_caller, rawDraft: unknown) => {
     const draft = asGlobalDraft(rawDraft);
     if (draft === null) return t('app.settings.invalidGlobalDraft');
-    const result = editor().saveGlobal(draft);
-    return result.ok ? null : result.error;
+    return refusal(Invoke.saveGlobal, editor().saveGlobal(draft));
   });
 
   /*

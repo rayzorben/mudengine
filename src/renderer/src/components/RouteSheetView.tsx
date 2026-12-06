@@ -9,7 +9,9 @@
  */
 import { memo, useMemo } from 'react';
 
-import { arrowAt, MapLegend, Picture } from './MapPlan';
+import { MapLegend, pictureFor } from './MapPlan';
+import { useMapStyle } from '../hooks/useMapStyle';
+import { arrowAt } from '../lib/mapPicture';
 import { keepFocus } from '../lib/focus';
 import { t } from '../lib/i18n';
 import type { RoomMarks } from '../lib/mapView';
@@ -90,6 +92,8 @@ function RouteSheetView({
   const found = useMemo(() => new Set(rooms.finds), [rooms.finds]);
   const { x, y, width, height } = layout.box;
   const room = tuning().mapRoomRadius;
+  const style = useMapStyle();
+  const Drawn = pictureFor(style);
   return (
     <div className="map-box" data-legend={legend}>
       <div className="map-view map-sheet" onMouseDown={keepFocus}>
@@ -115,7 +119,7 @@ function RouteSheetView({
                 x={-FLOOR_PAD}
                 y={-FLOOR_PAD}
               />
-              <Picture
+              <Drawn
                 corpses={rooms.corpses}
                 drawing={floor.drawing}
                 focus="centre"
@@ -138,7 +142,7 @@ function RouteSheetView({
           </g>
         </svg>
       </div>
-      <MapLegend layout={legend} />
+      <MapLegend layout={legend} style={style} />
     </div>
   );
 }

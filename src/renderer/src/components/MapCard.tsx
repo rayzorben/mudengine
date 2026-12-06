@@ -3,7 +3,7 @@ import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import BentoCard, { type CardAction, type CardChrome } from './BentoCard';
 import MapRouteFinder from './MapRouteFinder';
 import { findAction } from './findAction';
-import type { TeleportPress } from './MapPlan';
+import type { TeleportPress } from '../lib/mapPicture';
 import MapView from './MapView';
 import RouteSheetView from './RouteSheetView';
 import { useIdleReset } from '../hooks/useIdleReset';
@@ -212,7 +212,13 @@ function MapCard({
   const [legZoom, setLegZoom] = useState(zoom);
   const fit = useMemo(() => (leg === null ? null : new Set(leg.rooms)), [leg]);
   const legEnd = useMemo(() => (leg === null ? [] : leg.rooms.slice(-1)), [leg]);
-  const centre = leg?.rooms[0] ?? preview.to?.id ?? preview.from?.id ?? here;
+  /*
+   * The room the picture was on when the hand last moved it (a pan, the
+   * wheel, a look up or down), so the character's steps no longer move it
+   * (user, 2026-12-06). Null while the map is live and follows the character.
+   */
+  const [usedAt, setUsedAt] = useState<RoomId | null>(null);
+  const centre = leg?.rooms[0] ?? preview.to?.id ?? preview.from?.id ?? usedAt ?? here;
   /*
    * Held: the picture is on a room the player picked or a page turned to
    * ahead, so the character's steps no longer move it. Said on the glyph and
@@ -220,7 +226,8 @@ function MapCard({
    * finder, since a map that stopped following with nothing on screen saying
    * why read as a map that had stopped updating.
    */
-  const held = preview.from !== null || preview.to !== null || walking.shown !== null;
+  const held =
+    preview.from !== null || preview.to !== null || walking.shown !== null || usedAt !== null;
   const [home, setHome] = useState(0);
   const { clear } = preview;
   const { follow } = walking;
@@ -237,6 +244,7 @@ function MapCard({
     clear();
     follow();
     setFinding(false);
+    setUsedAt(null);
     setHome((count) => count + 1);
   }, [clear, follow]);
   // The idle fold is the glyph's fold: a caret left in a field goes back to the terminal.
@@ -247,12 +255,29 @@ function MapCard({
   const touch = useIdleReset(held || finding, () => tuning().mapFinderIdleMs, letGo);
   // Picking, paging and folding are the hand on it too; `preview.leg` is the page.
   useEffect(touch, [touch, preview.from, preview.to, preview.leg, walking.shown, finding]);
+  // The hand on the picture holds it where it is, and every touch starts the minute again.
+  // A preview or a page ahead already holds the picture on its own room.
+  const following =
+    leg === null && preview.from === null && preview.to === null && walking.shown === null;
+  const use = useCallback((): void => {
+    if (following) setUsedAt((current) => current ?? here);
+    touch();
+  }, [following, here, touch]);
   const actions = useMemo((): CardAction[] => {
     const find = findAction(t('cards.map.finder.open'), finding, setFinding, returnFocus, held);
     const recentre: CardAction[] =
       here === null
         ? []
-        : [{ id: 'locate', label: t('cards.map.finder.locate'), icon: 'crosshair', run: locate }];
+        : [
+            // Lit while the map is held, so not being live is said where going back is.
+            {
+              id: 'locate',
+              label: t('cards.map.finder.locate'),
+              icon: 'crosshair',
+              run: locate,
+              pressed: held
+            }
+          ];
     const build: CardAction[] =
       onBuild === null
         ? []
@@ -379,10 +404,17 @@ function MapCard({
           onPeek={onPeek ?? undefined}
           onPeekEnd={onPeekEnd ?? undefined}
           onTeleport={teleport}
+          onUse={use}
           onZoom={leg === null ? onZoom : setLegZoom}
           rooms={rooms}
           {...(leg === null
-            ? { path: walk.path, stops: loop.remainingStops, zoom }
+            ? {
+                path: walk.path,
+                stops: loop.remainingStops,
+                zoom,
+                // Held, the loud ring stays on the character's own room.
+                ...(usedAt === null ? {} : { focus: 'centre' as const, you: here })
+              }
             : {
                 path: leg.rooms,
                 stops: legEnd,

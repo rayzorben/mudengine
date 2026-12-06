@@ -7727,6 +7727,295 @@ button.gear-fold:hover:not(:disabled) {
   stroke-width: 1;
 }
 
+/*
+ * The exit compass (`ui.mapStyle: compass`, user 2026-12-06; `MapCompass`).
+ * A tile per room with a ray for each way out; what stands in a corridor is a
+ * chip on it and colours that ray; a room's place and its ways up, down and
+ * through a teleport sit in a corner with no exit. The classic map's rules
+ * are scoped out by `data-style` where the compass draws the same class.
+ */
+.map-plan[data-style='compass'] .map-links line {
+  stroke: color-mix(in srgb, var(--text-lo) 30%, transparent);
+  stroke-width: 1.6;
+}
+
+.map-plan[data-style='compass'] .map-links line[data-kind] {
+  stroke-dasharray: none;
+}
+
+.map-plan[data-style='compass'] .map-links line[data-kind='hidden'] {
+  stroke-dasharray: 1.2 1.2;
+}
+
+.map-lit line {
+  pointer-events: none;
+  stroke: color-mix(in srgb, var(--accent) 70%, transparent);
+  stroke-linecap: round;
+  stroke-width: 1.1;
+}
+
+.map-plan[data-style='compass'] .map-room > .map-shape {
+  fill: color-mix(in srgb, var(--text-lo) 16%, var(--ink-card));
+  stroke: var(--map-room-edge);
+  stroke-width: 0.35;
+}
+
+.map-plan[data-style='compass'] .map-room[data-kind='shop'] > .map-shape {
+  fill: color-mix(in srgb, var(--game-shop) 20%, var(--ink-card));
+  stroke: var(--game-shop);
+}
+
+.map-plan[data-style='compass'] .map-room[data-kind='bank'] > .map-shape {
+  fill: color-mix(in srgb, var(--mark-bank) 20%, var(--ink-card));
+  stroke: var(--mark-bank);
+}
+
+.map-plan[data-style='compass'] .map-room[data-kind='lair'] > .map-shape {
+  fill: color-mix(in srgb, var(--text-lo) 22%, var(--ink-card));
+}
+
+.map-plan[data-style='compass'] .map-room[data-kind='lair'][data-odds='safe'] > .map-shape {
+  fill: color-mix(in srgb, var(--ok) 22%, var(--ink-card));
+}
+
+.map-plan[data-style='compass'] .map-room[data-kind='lair'][data-odds='risky'] > .map-shape {
+  fill: color-mix(in srgb, var(--pending) 22%, var(--ink-card));
+}
+
+.map-plan[data-style='compass'] .map-room[data-kind='lair'][data-odds='deadly'] > .map-shape {
+  fill: color-mix(in srgb, var(--danger) 22%, var(--ink-card));
+}
+
+.map-plan[data-style='compass'] .map-room[data-kind='here'] > .map-shape {
+  fill: color-mix(in srgb, var(--accent) 55%, var(--ink-card));
+  stroke: var(--text-hi);
+  stroke-width: 0.5;
+}
+
+.map-ray {
+  pointer-events: none;
+  stroke: var(--text-hi);
+  stroke-linecap: round;
+  stroke-width: 0.45;
+}
+
+.map-ray[data-kind] {
+  stroke: var(--pending);
+}
+
+.map-ray[data-kind='hidden'],
+.map-ray[data-kind='text'] {
+  stroke: var(--marker);
+}
+
+.map-ray[data-kind='hidden'] {
+  stroke-dasharray: 0.5 0.4;
+}
+
+.map-ray[data-kind='trap'] {
+  stroke: var(--danger);
+}
+
+.map-ray-none {
+  fill: color-mix(in srgb, var(--text-lo) 45%, transparent);
+  pointer-events: none;
+}
+
+.map-hub {
+  fill: var(--text-hi);
+  pointer-events: none;
+}
+
+.map-glyph {
+  fill: none;
+  pointer-events: none;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* A door, gate or anything else in a corridor, as a chip on it. */
+.map-chip {
+  cursor: help;
+}
+
+.map-chip rect {
+  fill: var(--ink-card);
+  stroke: var(--pending);
+  stroke-width: 0.3;
+}
+
+.map-chip .map-glyph {
+  stroke: var(--pending);
+}
+
+.map-chip[data-kind='hidden'] rect,
+.map-chip[data-kind='text'] rect {
+  stroke: var(--marker);
+}
+
+.map-chip[data-kind='hidden'] .map-glyph,
+.map-chip[data-kind='text'] .map-glyph {
+  stroke: var(--marker);
+}
+
+/* What kind of place a room is, in a corner with no exit, in the game view's hues. */
+.map-badge {
+  --badge-hue: var(--text-lo);
+  pointer-events: none;
+}
+
+.map-badge circle {
+  fill: var(--ink-card);
+  stroke: var(--badge-hue);
+  stroke-width: 0.35;
+}
+
+.map-badge .map-glyph {
+  stroke: var(--badge-hue);
+}
+
+.map-badge[data-place='shop'] {
+  --badge-hue: var(--game-shop);
+}
+
+.map-badge[data-place='bank'] {
+  --badge-hue: var(--mark-bank);
+}
+
+.map-badge[data-place='temple'] {
+  --badge-hue: var(--game-temple);
+}
+
+.map-badge[data-place='tavern'] {
+  --badge-hue: var(--game-tavern);
+}
+
+.map-badge[data-place='trainer'] {
+  --badge-hue: var(--game-trainer);
+}
+
+.map-badge[data-place='inn'] {
+  --badge-hue: var(--game-mana);
+}
+
+.map-badge[data-odds='safe'] {
+  --badge-hue: var(--ok);
+}
+
+.map-badge[data-odds='risky'] {
+  --badge-hue: var(--pending);
+}
+
+.map-badge[data-odds='deadly'] {
+  --badge-hue: var(--danger);
+}
+
+/* A way up or down is a filled button in the marker's hue; a teleport a turning vortex. */
+.map-away-box {
+  fill: var(--ink-card);
+  stroke: var(--marker);
+  stroke-width: 0.35;
+}
+
+.map-away[data-kind='up'] .map-away-box,
+.map-away[data-kind='down'] .map-away-box,
+.map-keys [data-kind='look'] .map-away-box,
+.map-keys [data-kind='gated'] .map-away-box {
+  fill: color-mix(in srgb, var(--pending) 80%, transparent);
+  stroke: var(--pending);
+}
+
+.map-away .map-glyph {
+  stroke: var(--ink-void);
+}
+
+.map-away:hover .map-away-box,
+.map-away:focus-visible .map-away-box {
+  stroke: var(--accent);
+}
+
+.map-away-lock {
+  fill: var(--danger);
+  stroke: var(--ink-card);
+  stroke-width: 0.25;
+}
+
+.map-plan[data-style='compass'] .map-away[data-kind='teleport'] .map-away-glyph {
+  animation: map-turn calc(var(--dur-beacon) * 2.5) linear infinite;
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
+@keyframes map-turn {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* The room stood in: sonar rings out of it, its ways out lit and named. */
+.map-sonar {
+  animation: map-sonar var(--dur-beacon) ease-out infinite;
+  fill: none;
+  opacity: 0;
+  pointer-events: none;
+  stroke: var(--accent);
+  stroke-width: 0.4;
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
+.map-sonar[data-late='true'] {
+  animation-delay: calc(var(--dur-beacon) / 2);
+}
+
+@keyframes map-sonar {
+  from {
+    opacity: 0.8;
+    transform: scale(1);
+  }
+  to {
+    opacity: 0;
+    transform: scale(2.6);
+  }
+}
+
+.map-exit-names {
+  pointer-events: none;
+}
+
+.map-exit-names rect {
+  fill: var(--accent);
+}
+
+.map-exit-names text {
+  fill: var(--on-accent);
+  font-family: var(--font-mono);
+  font-size: 1.6px;
+  font-weight: 700;
+}
+
+/* Center on my room, lit and calling while the map is held: the map is not live. */
+.map-card .card-action[data-action='locate'][aria-pressed='true'] {
+  animation: map-not-live var(--dur-beacon) ease-out infinite;
+}
+
+@keyframes map-not-live {
+  from {
+    box-shadow: 0 0 0 0 color-mix(in srgb, var(--accent) 70%, transparent);
+  }
+  to {
+    box-shadow: 0 0 0 6px transparent;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .map-sonar,
+  .map-plan[data-style='compass'] .map-away[data-kind='teleport'] .map-away-glyph,
+  .map-card .card-action[data-action='locate'][aria-pressed='true'] {
+    animation: none;
+  }
+}
+
 /* ========================================================= automation card */
 
 /*

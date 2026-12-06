@@ -4,8 +4,9 @@ import { CheckField, NumberField, SelectField, TextField } from './FormField';
 import { t } from '../lib/i18n';
 import { dockLabel } from '../lib/gameDock';
 import { fractionOf as fraction, percentOf as percent, shareOf } from '../lib/form';
+import { MAP_STYLE_LABEL } from '../lib/mapStyles';
 import { ROUTE_VIEW_LABEL } from '../lib/routeViews';
-import { CARDS_SIDES, ROUTE_VIEWS, type CardsSide } from '@shared/config';
+import { CARDS_SIDES, MAP_STYLES, ROUTE_VIEWS, type CardsSide } from '@shared/config';
 import type { GlobalDraft } from '@shared/drafts';
 import { GAME_DOCKS, isGameDock } from '@shared/gameMap';
 import { asCombatZoom, COMBAT_ZOOMS, GAME_VIEW_OPACITY_FLOOR } from '@shared/gameViewConfig';
@@ -206,6 +207,17 @@ export default function AppearanceSections({
             }}
             options={ROUTE_VIEWS.map((view) => ({ value: view, label: ROUTE_VIEW_LABEL[view] }))}
             value={ui.routeView}
+          />
+          <SelectField
+            hint={t('settings.client.appearance.mapStyleHint')}
+            label={t('settings.client.appearance.mapStyleLabel')}
+            name="global-map-style"
+            onChange={(value) => {
+              const mapStyle = MAP_STYLES.find((style) => style === value);
+              if (mapStyle) onUi({ mapStyle });
+            }}
+            options={MAP_STYLES.map((style) => ({ value: style, label: MAP_STYLE_LABEL[style] }))}
+            value={ui.mapStyle}
           />
         </div>
         <div className="settings-inline">

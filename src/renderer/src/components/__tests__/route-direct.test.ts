@@ -4,21 +4,12 @@ import { afterEach, beforeAll, describe, expect, it } from 'vitest';
 
 import RoutePanel from '../RoutePanel';
 import { mount } from '../../hooks/__tests__/mount';
+import { stubRouteWindow } from './routeWindow';
 import type { Route, RouteStep, WorldRoom } from '@shared/world';
 
 /* Todo 145: the most direct way is offered beside a plan more than a fifth longer. */
 describe('the route panel offering the most direct way', () => {
-  beforeAll(() => {
-    const g = globalThis as unknown as { window?: object };
-    g.window ??= {
-      requestAnimationFrame: () => 0,
-      cancelAnimationFrame: () => undefined,
-      addEventListener: () => undefined,
-      removeEventListener: () => undefined,
-      setTimeout,
-      clearTimeout
-    };
-  });
+  beforeAll(stubRouteWindow);
 
   const panel = mount();
   afterEach(() => panel.unmount());

@@ -5,22 +5,12 @@ import { afterEach, beforeAll, describe, expect, it } from 'vitest';
 import RoutePanel from '../RoutePanel';
 import { t } from '../../lib/i18n';
 import { mount } from '../../hooks/__tests__/mount';
+import { stubRouteWindow } from './routeWindow';
 import type { Route, WorldRoom } from '@shared/world';
 
 /* Todo 838: the panel says a route is being planned until it lands. */
 describe('the route panel while a route is planned', () => {
-  beforeAll(() => {
-    // The panel asks `window` for a frame and for key listeners, nothing else.
-    const g = globalThis as unknown as { window?: object };
-    g.window ??= {
-      requestAnimationFrame: () => 0,
-      cancelAnimationFrame: () => undefined,
-      addEventListener: () => undefined,
-      removeEventListener: () => undefined,
-      setTimeout,
-      clearTimeout
-    };
-  });
+  beforeAll(stubRouteWindow);
 
   const panel = mount();
   afterEach(() => panel.unmount());

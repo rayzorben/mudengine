@@ -263,6 +263,13 @@ ui:
   # between them for the route on screen.
   routeView: legs
 
+  # compass | classic: how every map draws its rooms. compass is a tile per
+  # room with a ray for each way out, a door or gate on the corridor, and the
+  # shop, lair or way up and down in a corner with no exit. classic is the
+  # shapes the map drew before. Ctrl+K "Use old map" and "Use new map" switch
+  # it too.
+  mapStyle: compass
+
   # system | dark | light
   #
   # system, the default, follows the OS appearance: dark when the desktop is

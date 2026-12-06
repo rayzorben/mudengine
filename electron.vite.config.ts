@@ -103,7 +103,9 @@ const stripComments = {
  *
  * Main and the window get about half again what they measure (main 2,965 kB,
  * `index.js` being 2,400 kB of it, and the window 2,391 kB on 2026-10-16, todo
- * 150), so ordinary growth is quiet and a dependency bundled by accident, or
+ * 150; the window again at 3,621 kB on 2026-12-06, when the exit compass map
+ * took it past 3,600 by two months' ordinary growth), so ordinary growth is
+ * quiet and a dependency bundled by accident, or
  * the comment stripping above coming undone, puts the build over its limit. Preload is the
  * security boundary and measures 15 kB, so 100 kB means something is wrong
  * there. Desktop reads the window off the disk and web mode serves it
@@ -111,7 +113,7 @@ const stripComments = {
  * its cost yet. The breakdown is in `mudengine-verify` › *Each build has a
  * size limit*.
  */
-const CHUNK_LIMIT_KB = { main: 4400, preload: 100, renderer: 3600 } as const;
+const CHUNK_LIMIT_KB = { main: 4400, preload: 100, renderer: 5400 } as const;
 
 export default defineConfig({
   main: {

@@ -38,8 +38,10 @@ import {
   type TabsPreference,
   CARDS_SIDES,
   ROUTE_VIEWS,
+  MAP_STYLES,
   type CardsSide,
   type RouteView,
+  type MapStyle,
   combatChoices,
   type CombatChoices,
   spellWeights,
@@ -260,6 +262,7 @@ export interface GlobalDraft {
     tabsAutoHide: boolean;
     cards: CardsSide;
     routeView: RouteView;
+    mapStyle: MapStyle;
     showHud: boolean;
     showLogo: boolean;
     partyRecap: boolean;
@@ -1518,6 +1521,7 @@ export function asGlobalDraft(value: unknown): GlobalDraft | null {
       tabsAutoHide: ui['tabsAutoHide'] === true,
       cards: oneOf(ui['cards'], CARDS_SIDES, DEFAULT_CONFIG.ui.cards),
       routeView: oneOf(ui['routeView'], ROUTE_VIEWS, DEFAULT_CONFIG.ui.routeView),
+      mapStyle: oneOf(ui['mapStyle'], MAP_STYLES, DEFAULT_CONFIG.ui.mapStyle),
       showHud: ui['showHud'] !== false,
       showLogo: ui['showLogo'] !== false,
       partyRecap: ui['partyRecap'] !== false,

@@ -678,6 +678,34 @@ describe('the cards’ side', () => {
   });
 });
 
+describe('how every map draws its rooms', () => {
+  beforeEach(() => {
+    fs.mkdirSync(at.home.globalDir, { recursive: true });
+  });
+
+  it('is stated as the compass after the route view, with the template’s paragraph', () => {
+    fs.writeFileSync(at.home.options, 'ui:\n  routeView: legs\n  showHud: true\n', 'utf8');
+    migrate(true);
+    const text = fs.readFileSync(at.home.options, 'utf8');
+    expect((parse(text).ui as Record<string, unknown>)['mapStyle']).toBe('compass');
+    expect(text.indexOf('mapStyle')).toBeGreaterThan(text.indexOf('routeView'));
+    expect(text.indexOf('mapStyle')).toBeLessThan(text.indexOf('showHud'));
+    const ui = parseDocument(text).get('ui', true);
+    const key = isMap(ui)
+      ? ui.items.find((item) => isScalar(item.key) && item.key.value === 'mapStyle')?.key
+      : undefined;
+    expect(isScalar(key) ? (key.commentBefore ?? '') : '').not.toBe('');
+  });
+
+  it('leaves a file that already chose the old map alone', () => {
+    fs.writeFileSync(at.home.options, 'ui:\n  routeView: legs\n  mapStyle: classic\n', 'utf8');
+    migrate();
+    const text = fs.readFileSync(at.home.options, 'utf8');
+    expect((parse(text).ui as Record<string, unknown>)['mapStyle']).toBe('classic');
+    expect(text.match(/mapStyle/g)).toHaveLength(1);
+  });
+});
+
 describe('the mark at the head of the card rail', () => {
   beforeEach(() => {
     fs.mkdirSync(at.home.globalDir, { recursive: true });

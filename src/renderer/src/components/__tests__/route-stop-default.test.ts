@@ -6,22 +6,13 @@ import type { WalkStart } from '@shared/movement';
 
 import RoutePanel from '../RoutePanel';
 import { mount } from '../../hooks/__tests__/mount';
+import { stubRouteWindow } from './routeWindow';
 import type { RoomNickname } from '@shared/roomNicknames';
 import type { RoomId, Route, RouteStep, WorldRoom } from '@shared/world';
 
 /* Todo 144: MegaMUD's *Stop before entering room* is where the toggle starts. */
 describe('the route panel stopping before a boss room', () => {
-  beforeAll(() => {
-    const g = globalThis as unknown as { window?: object };
-    g.window ??= {
-      requestAnimationFrame: () => 0,
-      cancelAnimationFrame: () => undefined,
-      addEventListener: () => undefined,
-      removeEventListener: () => undefined,
-      setTimeout,
-      clearTimeout
-    };
-  });
+  beforeAll(stubRouteWindow);
 
   const panel = mount();
   afterEach(() => panel.unmount());

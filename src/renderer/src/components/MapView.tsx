@@ -78,6 +78,7 @@ import {
 } from 'react';
 
 import MapPlan, { MapLegend, type MapPlanProps } from './MapPlan';
+import { useMapStyle } from '../hooks/useMapStyle';
 import { keepFocus } from '../lib/focus';
 import { t } from '../lib/i18n';
 import {
@@ -108,7 +109,10 @@ import {
 import { errorMessage } from '@shared/values';
 import { asRoomReference, type RoomId } from '@shared/world';
 
-export interface MapViewProps extends Omit<MapPlanProps, 'map' | 'viewport' | 'onLook' | 'detail'> {
+export interface MapViewProps extends Omit<
+  MapPlanProps,
+  'map' | 'viewport' | 'onLook' | 'detail' | 'style'
+> {
   /** The room the neighbourhood is fetched around. Null draws `empty`. */
   centre: RoomId | null;
   load: MapLoader;
@@ -146,6 +150,12 @@ export interface MapViewProps extends Omit<MapPlanProps, 'map' | 'viewport' | 'o
   home?: number;
   /** Where the key is drawn: the Map card's setting, else the shipped answer. */
   legend?: MapLegendLayout;
+  /**
+   * The hand moved the eye: a pan, the wheel, or a look up or down. The Map
+   * card holds the picture where it was put until it is let go (user,
+   * 2026-12-06); a surface that does not hold passes none.
+   */
+  onUse?: () => void;
 }
 
 /** The fit in progress: which rooms, and the zoom it has reached. */
@@ -183,8 +193,10 @@ function MapView({
   fitKeep = 'all',
   home = 0,
   legend = DEFAULT_MAP_LEGEND,
+  onUse,
   ...picture
 }: MapViewProps) {
+  const style = useMapStyle();
   const box = useRef<HTMLDivElement>(null);
   const [size, setSize] = useState<Box>(NO_BOX);
   const [map, setMap] = useState<LocalMap>(EMPTY_MAP);
@@ -214,6 +226,16 @@ function MapView({
     [handed, home, map]
   );
   const goHome = useCallback((): void => setLooked(null), []);
+  const used = useRef(onUse);
+  used.current = onUse;
+  // Looking up or down is the hand on the map too.
+  const lookAndUse = useCallback(
+    (away: MapAway): void => {
+      used.current?.();
+      look(away);
+    },
+    [look]
+  );
   /*
    * The pan, keyed on the centre it was made from: a new centre reads as no
    * pan without an effect having to notice and reset it a frame late, which
@@ -296,7 +318,10 @@ function MapView({
   const fitting = fit !== null && touchedFit !== fit;
   const fitRef = useRef(fit);
   fitRef.current = fit;
-  const touch = useCallback((): void => setTouchedFit(fitRef.current), []);
+  const touch = useCallback((): void => {
+    setTouchedFit(fitRef.current);
+    used.current?.();
+  }, []);
 
   /*
    * The fit, stated from the neighbourhood drawn around this centre only: a
@@ -478,7 +503,8 @@ function MapView({
                it marked: the character, or the route's destination. */
             focus={looking ? 'centre' : picture.focus}
             map={map}
-            onLook={onLook ?? look}
+            onLook={onLook ?? lookAndUse}
+            style={style}
             viewport={viewport}
             you={looking && picture.focus !== 'centre' ? handed : picture.you}
           />
@@ -505,6 +531,7 @@ function MapView({
         builder={picture.marks !== undefined}
         layout={legend}
         plain={drawn && detail === 'plain'}
+        style={style}
       />
     </div>
   );

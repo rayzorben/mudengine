@@ -598,6 +598,9 @@ notices:
       character tabs to the other side of the console; set it to left to put them there.'
     routeViewStated: '"ui.routeView" was added to {file}, set to legs. The route panel lists the
       way by area, one line each; set it to line or forecast, or use the toggle on the panel.'
+    mapStyleStated: '"ui.mapStyle" was added to {file}, set to compass. Every map draws a tile per
+      room with a ray for each way out; set it to classic, or press Ctrl+K and Use old map, for the
+      shapes the map drew before.'
     alertRowsBecameEvents: Alert rows in {count} file(s) ({fileList}) now name events instead of
       channels. A channel only said what kind of thing a row was about, not what happened. Channel
       rows were moved to the closest event ({pairs}), which is narrower than a whole channel, so
@@ -1880,6 +1883,8 @@ palette:
     tabsTopHint: compact, uses rows
     tabsAutoHideOnLabel: Auto-hide the character tabs
     tabsAutoHideOffLabel: Keep the character tabs shown
+    mapStyleOldLabel: Use old map
+    mapStyleNewLabel: Use new map
     cardsOnLeftLabel: Cards on the left
     cardsOnRightLabel: Cards on the right
     themeCycleLabel: Cycle theme
@@ -3920,7 +3925,19 @@ cards:
     # The picture is on a room picked in the finder or a page turned to ahead,
     # so the character's steps do not move it.
     held: Not following
-    heldTooltip: The map is on a room you picked and stays there as the character moves. Press Center on my room, or leave the finder alone for {seconds} seconds.
+    heldTooltip: The map stays where you put it as the character moves. Press Center on my room, or leave the map alone for {seconds} seconds.
+    # The two ways every map can draw its rooms (`ui.mapStyle`).
+    style:
+      compass: New, a tile with a ray for each way out
+      classic: Old, the shapes
+    # What kind of place a room is, on the exit compass's corner badge and in its key.
+    place:
+      shop: shop
+      bank: bank
+      temple: temple
+      tavern: tavern
+      trainer: training room
+      inn: inn
     # The finder over the map: a start and a destination, opened from the
     # search glyph in the action column beside the button back to the
     # character's room.
@@ -3961,6 +3978,8 @@ cards:
       teleportRoute: '{command}: plan a route to {roomName}'
       teleport: '{command}: add the teleport to {roomName}'
       up: 'Look up, at {roomName}'
+      # A way off the plane with something in it: what the press does, then what stands in the way.
+      gatedTitle: '{where}. {detail}'
     back: Back
     backTo: Back to {roomName}
     buildAction: Build a loop or route
@@ -3974,6 +3993,9 @@ cards:
     legendGroupHere: You and the way
     legendGroupRooms: Rooms
     legendGroupWays: Ways out
+    # The exit compass: a ray from the tile for each way out, and one where no exit is drawn dim.
+    legendExits: ways out
+    legendHidden: hidden way out
     # A lair whose fight for this character has not been run yet.
     legendLair: lair, not rated
     # A lair by the share of its fights this character survives: over 60%,
@@ -5906,6 +5928,8 @@ settings:
       cardsRight: Right of the console
       routeViewLabel: Route View
       routeViewHint: How the route panel shows a way when it opens; its toggle switches for that route.
+      mapStyleLabel: Map
+      mapStyleHint: How every map draws its rooms. Ctrl+K switches it too.
       uiFontHint: Everything except the console, which is always fixed-width. Blank uses the console
         font.
       uiFontLabel: Interface Font

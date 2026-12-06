@@ -51,7 +51,7 @@ import BentoCard, { type CardChrome } from './BentoCard';
 import ClearField from './ClearField';
 import { RoomName } from './EntityName';
 import Icon from './Icon';
-import { type BuilderMarks, type TeleportPress } from './MapPlan';
+import type { BuilderMarks, TeleportPress } from '../lib/mapPicture';
 import MapView from './MapView';
 import RoomMatches from './RoomMatches';
 import { CountInput } from './SupplyControls';

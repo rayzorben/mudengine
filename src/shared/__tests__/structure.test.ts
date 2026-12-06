@@ -137,6 +137,7 @@ const CEILINGS: Readonly<Record<string, number>> = {
   // Lowered by the client lists' and roster ask's comments, one line each, as the game view's openers came (todo 20261102-1523-01).
   // Lowered by the theme controls, passed to the palette whole, as the theme picker came (2026-11-15).
   // Lowered by a comment on the loop ids, as the update panel's opener came (2026-12-01).
+  // Held as the map style's palette switch came, by the diagnostics comment condensed (2026-12-06).
   'src/renderer/src/App.tsx': 1433,
   // Lowered by the sneak before each step, out whole (`walk/Sneak.ts`), and by
   // the move timing, out whole (`walk/StepTimes.ts`, todo 00).

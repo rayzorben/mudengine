@@ -5,6 +5,7 @@ import { layoutMap, NO_EXTENT, type LocalMap } from '@shared/map';
 import MapPlan from '../MapPlan';
 import { mount } from '../../hooks/__tests__/mount';
 import type { MapDetail } from '../../lib/mapView';
+import { MAP_STYLES, type MapStyle } from '@shared/config';
 
 /*
  * The user, 2026-11-30: every room a corpse lies in wears a gravestone with
@@ -40,6 +41,7 @@ const map: LocalMap = {
   }))
 };
 
+let style: MapStyle = 'classic';
 const draw = (corpses: string[], perRoom = 30, detail: MapDetail = 'full'): void =>
   probe.render(
     createElement(MapPlan, {
@@ -47,13 +49,18 @@ const draw = (corpses: string[], perRoom = 30, detail: MapDetail = 'full'): void
       rooms: { finds: [], corpses },
       detail,
       onLook: () => undefined,
+      style,
       viewport: { view: { perRoom, pan: { x: 0, y: 0 } }, box: { width: 300, height: 200 } }
     })
   );
 
 const marks = () => probe.root().findAll((node) => node.props.className === 'map-corpse');
 
-describe('the corpse on the map', () => {
+describe.each(MAP_STYLES)('the corpse on the %s map', (drawn) => {
+  beforeEach(() => {
+    style = drawn;
+  });
+
   it('stands over every room a corpse lies in, and nowhere without one', () => {
     draw(['1/3', '1/2']);
     const at = (id: string) => layoutMap(map).nodes.find((node) => node.id === id)!;

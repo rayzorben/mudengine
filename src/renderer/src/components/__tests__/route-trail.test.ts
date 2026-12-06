@@ -4,21 +4,12 @@ import { afterEach, beforeAll, describe, expect, it } from 'vitest';
 
 import RoutePanel from '../RoutePanel';
 import { mount } from '../../hooks/__tests__/mount';
+import { stubRouteWindow } from './routeWindow';
 import type { Route, RouteStep, WorldRoom } from '@shared/world';
 
 /* The picture of where a route ends draws the whole way and fits the way in, back to the last jump. */
 describe('the route panel drawing the way in', () => {
-  beforeAll(() => {
-    const g = globalThis as unknown as { window?: object };
-    g.window ??= {
-      requestAnimationFrame: () => 0,
-      cancelAnimationFrame: () => undefined,
-      addEventListener: () => undefined,
-      removeEventListener: () => undefined,
-      setTimeout,
-      clearTimeout
-    };
-  });
+  beforeAll(stubRouteWindow);
 
   const panel = mount();
   afterEach(() => panel.unmount());

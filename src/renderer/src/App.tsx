@@ -80,6 +80,7 @@ import { useHotkeys } from './hooks/useHotkeys';
 import { useBoundKeys } from './hooks/useBoundKeys';
 import { CLIENT_KEYS } from '@shared/keys';
 import { useOverridableSwitch } from './hooks/usePreference';
+import { useMapStylePick } from './hooks/useMapStyle';
 import { useTabPlacement } from './hooks/useTabPlacement';
 import { useTheme } from './hooks/useTheme';
 import { useStreamPressure } from './hooks/useStreamPressure';
@@ -290,16 +291,14 @@ export default function App() {
    * client's permanent shape, and the cost is paid on the rail every launch
    * afterwards by somebody who has forgotten they ever asked.
    *
-   * So the client always starts with them hidden, the palette toggle shows them
-   * for as long as this window is open, and closing the client puts them away.
-   * `ui.showDiagnostics` was removed with this rather than being left to mean
-   * nothing: a setting that cannot take effect is worse than one not offered.
+   * So they start hidden; `ui.showDiagnostics` went, as a setting that cannot act is worse than none.
    */
   const [railOpen, setRailOpen] = useState(false);
   /** Whether the debug view is over the console: hidden on every launch, for the rail's reason above. */
   const [debugOpen, setDebugOpen] = useState(false);
 
   const placement = useTabPlacement(config.ui, showTabs);
+  const mapStyle = useMapStylePick(config.ui.mapStyle);
   const { tabSide, railSide, tabsHide } = placement;
 
   /**
@@ -830,6 +829,7 @@ export default function App() {
     theme: themes,
     toggleThemes: themePicker.toggle,
     ...placement,
+    ...mapStyle,
     panes,
     paneFlow,
     addPane,
