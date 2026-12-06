@@ -293,6 +293,17 @@ function weaponInHand(state: CharacterState): string | null {
   return heldWeapon(state.inventory.items)?.name ?? null;
 }
 
+/** How many of each monster stand in a room, by `mobKey`. */
+function mobCounts(occupants: readonly RoomOccupant[]): Map<string, number> {
+  const counts = new Map<string, number>();
+  for (const who of occupants) {
+    if (who.kind !== 'mob') continue;
+    const key = mobKey(who.name);
+    counts.set(key, (counts.get(key) ?? 0) + 1);
+  }
+  return counts;
+}
+
 /**
  * Whether a configured word is one of the spellings of `skill`.
  *
@@ -1211,12 +1222,22 @@ export class AutoCombat implements SessionModule {
        * cooldown is a floor on asking about one individual, not a tax on
        * the species.
        */
-      const present = new Set(state.room.occupants.map((who) => mobKey(who.name)));
-      for (const who of was.room.occupants) {
-        const key = mobKey(who.name);
-        if (who.kind !== 'mob' || present.has(key)) continue;
-        this.queue.cancel((intent) => intent.coalesceKey === `attack:${key}`);
-        this.opened.delete(key);
+      const present = mobCounts(state.room.occupants);
+      const fought = was.combat.target === null ? null : mobKey(was.combat.target);
+      for (const [key, count] of mobCounts(was.room.occupants)) {
+        const left = present.get(key) ?? 0;
+        /*
+         * One of the target's name leaving the room in a fight is the target
+         * dying (`FightTracker.died`, on the experience line), and releases
+         * the cooldown while namesakes still stand: the attack it held has
+         * its answer. Festus killed an animated defender in one round, 3 s
+         * after his `aa`, and stood through the other two's round before the
+         * cooldown let him swing again (2026-12-06, Paradigm). With no target
+         * an `aa` may still be owed its answer, so a namesake walking out
+         * then keeps the cooldown.
+         */
+        if (left === 0 || (left < count && key === fought)) this.opened.delete(key);
+        if (left === 0) this.queue.cancel((intent) => intent.coalesceKey === `attack:${key}`);
       }
       // Dead or gone: the next fight is chosen afresh. A namesake still
       // standing keeps it, since `aa` switches to that one by itself.

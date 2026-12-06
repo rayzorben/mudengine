@@ -534,4 +534,46 @@ describe('the Arena transcript', () => {
     h.feed('[HP=34]:');
     expect(h.sent.filter((c) => c === 'pu nasty filthbug')).toHaveLength(1);
   });
+
+  /*
+   * Festus, Paradigm, 2026-12-06: three animated defenders, the first dead in
+   * one round 3 s after `aa animated defender`. The engage cooldown on the
+   * name held the next `aa` until the other two had swung a whole round.
+   */
+  it('swings at a namesake the moment a one-round kill ends the fight', () => {
+    const h = harness();
+    h.feed('[HP=200]:');
+    h.feed('Rhudaur Town Centre');
+    h.feed('Also here: dark monk, dark monk, dark monk.');
+    h.feed('Obvious exits: north, south, east, west');
+    h.feed('[HP=200]:');
+    expect(h.sent).toEqual(['pu dark monk']);
+
+    h.feed('*Combat Engaged*');
+    h.feed('[HP=200]:');
+    vi.advanceTimersByTime(3_000);
+    h.feed('You punch dark monk for 125 damage!');
+    h.feed('You gain 525 experience.');
+    h.feed('*Combat Off*');
+    h.feed('[HP=200]:');
+    expect(h.tracker.current.room.occupants).toHaveLength(2);
+    expect(h.sent).toEqual(['pu dark monk', 'pu dark monk']);
+  });
+
+  it('keeps the cooldown when a namesake leaves before the attack is answered', () => {
+    const h = harness();
+    h.feed('[HP=200]:');
+    h.feed('Rhudaur Town Centre');
+    h.feed('Also here: dark monk, dark monk, dark monk.');
+    h.feed('Obvious exits: north, south, east, west');
+    h.feed('[HP=200]:');
+    expect(h.sent).toEqual(['pu dark monk']);
+
+    h.feed('Rhudaur Town Centre');
+    h.feed('Also here: dark monk, dark monk.');
+    h.feed('Obvious exits: north, south, east, west');
+    h.feed('[HP=200]:');
+    expect(h.tracker.current.room.occupants).toHaveLength(2);
+    expect(h.sent).toEqual(['pu dark monk']);
+  });
 });
