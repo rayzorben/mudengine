@@ -85,7 +85,7 @@ function RoomField({
       </ClearField>
       {matches.length > 0 && (
         <RoomMatches
-          className="route-matches room-field-matches"
+          className="surface route-matches room-field-matches"
           list={list}
           matches={matches}
           onChoose={choose}

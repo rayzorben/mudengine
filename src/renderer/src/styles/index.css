@@ -4541,10 +4541,13 @@ button.select.loop-card-picker {
   gap: 4px;
 }
 
+/* Positioned, so the matches hang off the row of fields, not the one field
+   typed in (user, 2026-12-06): half the card wrapped a name over three lines. */
 .map-finder-fields {
   background: var(--glass-fill-strong);
   border-radius: var(--r-chip);
   padding: 2px;
+  position: relative;
 }
 
 /* The jump this page ends in on the left, the pager on the right, each its
@@ -4579,20 +4582,49 @@ button.select.loop-card-picker {
   display: flex;
   flex: 1 1 0;
   min-width: 0;
-  position: relative;
 }
 
-/* The matches open over the picture, so the card below them does not move. */
+/*
+ * The matches open over the picture, so the card below them does not move.
+ * The list wears the menus' surface and rows (`.popup-menu .entry`), drawn in
+ * place: a `Popup` takes the caret, and the field keeps it while typing.
+ */
 .room-field-matches {
   background: var(--glass-fill-strong);
-  border-radius: var(--r-chip);
   left: 0;
   max-height: 160px;
   overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 4px;
   position: absolute;
   right: 0;
-  top: 100%;
+  top: calc(100% + 4px);
   z-index: 3;
+}
+
+/* A row is as tall as its name: a button's fixed height drew a wrapped name
+   over the rows under it. The reference keeps its line at the row's end. */
+.room-field-matches li > button {
+  height: auto;
+  line-height: 1.25;
+  min-height: var(--control-h);
+  white-space: normal;
+}
+
+.room-field-matches li > button > span:first-child {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.room-field-matches li > button > .hint {
+  flex: 0 0 auto;
+  white-space: nowrap;
+}
+
+.room-field-matches .room-matches-group:not(:first-child) {
+  box-shadow: 0 -1px 0 var(--ink-line);
+  margin-top: 4px;
 }
 
 .map-leg-count {
@@ -10152,7 +10184,8 @@ button.gear-fold:hover:not(:disabled) {
 }
 
 .popup-menu .entry,
-.picker-menu .entry {
+.picker-menu .entry,
+.room-field-matches button {
   display: flex;
   align-items: center;
   gap: 9px;
@@ -10189,7 +10222,8 @@ button.gear-fold:hover:not(:disabled) {
 .popup-menu .entry:hover,
 .popup-menu .entry:focus-visible,
 .picker-menu .entry:hover,
-.picker-menu .entry:focus-visible {
+.picker-menu .entry:focus-visible,
+.room-field-matches button:hover {
   background: color-mix(in srgb, var(--accent) var(--tone), transparent);
   color: var(--text-hi);
   outline: none;
@@ -10217,7 +10251,8 @@ button.gear-fold:hover:not(:disabled) {
   border-radius: 0 0 var(--r-control) var(--r-control);
 }
 
-.popup-menu .entry .hint {
+.popup-menu .entry .hint,
+.room-field-matches .hint {
   margin-left: auto;
   padding-left: 12px;
   color: var(--text-lo-quiet);
