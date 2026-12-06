@@ -30,7 +30,7 @@ export class CarryOver {
     private readonly loops: Pick<LoopRunner, 'place' | 'carry'>,
     private readonly travel: Pick<
       Travel,
-      'owed' | 'owe' | 'combatOffForRunNow' | 'combatBackAfterLaunch'
+      'owed' | 'owe' | 'combatOffForRunNow' | 'combatBackAfterLaunch' | 'hungUp' | 'writeWith'
     >,
     /** `Remotes`, which keeps the party (`PartyRejoin`). */
     private readonly company: { readonly party: PartyCarrier },
@@ -38,6 +38,7 @@ export class CarryOver {
     private readonly record: () => UnderwaySink
   ) {
     company.party.writeWith(() => this.remember());
+    travel.writeWith(() => this.remember());
   }
 
   /** At the top of `connect`, before anything is reset. */
@@ -63,7 +64,8 @@ export class CarryOver {
       lap: this.loops.place,
       route: this.travel.owed,
       party: this.company.party.carried,
-      combatOffForRun: this.travel.combatOffForRunNow
+      combatOffForRun: this.travel.combatOffForRunNow,
+      hungUp: this.travel.hungUp
     });
   }
 

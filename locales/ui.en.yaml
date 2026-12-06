@@ -7474,6 +7474,7 @@ session:
     stoppedForLoop: you started a loop
     stoppedForRoute: you asked for a route
     stoppedLeftRealm: you left the realm
+    stoppedHungUp: the client hung up for safety
     stoppedRealmChanged: this is a different realm
     unknownRoom: The client cannot tell which room you are in.
     unknownStopName: The world data has no room called {name}.
@@ -7765,8 +7766,12 @@ session:
     hangingUpUnchargedSetting: 'Hanging up: {why}. Your settings say this realm has no hangup
       penalty.'
     # Behind every hangup the client chooses but @relog's: nothing dials after one.
-    hangUpStaysOff: '{notice} This character stays offline until you press Connect. Reconnect
-      Until Back In dials again only after a lost connection.'
+    hangUpStaysOff: '{notice} This character stays offline until you press Connect, even if the
+      client restarts, and a loop or walk under way stops here. Reconnect Until Back In dials again
+      only after a lost connection.'
+    # A launch skips Connect on Start for a character the client hung up (2026-12-05).
+    launchHungUp: 'Not connecting at start: the client hung up for safety ({why}). Press Connect
+      to play again.'
     realmCharges: "{realm}'s realm menu says a hangup costs {percent}%."
     realmChargesNothing: "{realm}'s realm menu says a hangup costs nothing."
     pvpAlertReason: 'safety: telling the gang about {attacker}'
@@ -7942,6 +7947,7 @@ session:
     stoppedFollowing: you are now following {leader}
     stoppedConnectionClosed: the connection closed
     stoppedLeftRealm: you left the realm
+    stoppedHungUp: the client hung up for safety
     resumed: Back in the realm; resuming the walk to {destination} from here.
     notResumed: 'Not walking on to {destination}: {reason}'
     replanned: 'That route started in a room you have since left, so it was re-planned from here:

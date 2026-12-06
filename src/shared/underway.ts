@@ -59,13 +59,26 @@ export interface Underway {
    * ended short on one launch and the next fought nothing for eight hours).
    */
   combatOffForRun: boolean;
+  /**
+   * The client hung up for safety, and only a person's Connect ends that, a
+   * relaunch included (2026-12-05: Cretin's container restarted and dialled
+   * back in beside what it had hung up on).
+   */
+  hungUp: KeptHangUp | null;
+}
+
+/** A hangup the client chose: when, and why in the words its notice said. */
+export interface KeptHangUp {
+  at: number;
+  why: string;
 }
 
 export const NOTHING_UNDERWAY: Underway = {
   lap: null,
   route: null,
   party: null,
-  combatOffForRun: false
+  combatOffForRun: false,
+  hungUp: null
 };
 
 /** Where `Underway` is kept between launches. Written as it changes, read at `connect`. */
@@ -95,7 +108,9 @@ export function sameUnderway(a: Underway, b: Underway): boolean {
     sameLap(a.lap, b.lap) &&
     sameRoute(a.route, b.route) &&
     sameParty(a.party, b.party) &&
-    a.combatOffForRun === b.combatOffForRun
+    a.combatOffForRun === b.combatOffForRun &&
+    a.hungUp?.at === b.hungUp?.at &&
+    a.hungUp?.why === b.hungUp?.why
   );
 }
 
@@ -140,8 +155,16 @@ export function asUnderway(value: unknown): Underway {
     lap: asLap(value['lap']),
     route: asCarriedRoute(value['route']),
     party: asCarriedParty(value['party']),
-    combatOffForRun: value['combatOffForRun'] === true
+    combatOffForRun: value['combatOffForRun'] === true,
+    hungUp: asKeptHangUp(value['hungUp'])
   };
+}
+
+function asKeptHangUp(value: unknown): KeptHangUp | null {
+  if (!isRecord(value)) return null;
+  const at = clock(value['at']);
+  const { why } = value;
+  return at === null || typeof why !== 'string' ? null : { at, why };
 }
 
 function asLap(value: unknown): CarriedLap | null {

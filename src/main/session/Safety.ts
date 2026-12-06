@@ -46,7 +46,7 @@ export interface SafetyParts {
   readonly hangUp: Pick<HangUpWatch, 'assess' | 'threatened' | 'monsterNear'>;
   readonly realmMenu: Pick<RealmMenu, 'penalty' | 'noteCommand'>;
   readonly queue: Pick<CommandQueue, 'enqueue'>;
-  readonly travel: Pick<Travel, 'runFromPlayer' | 'escapeUnanswered' | 'landings'>;
+  readonly travel: Pick<Travel, 'runFromPlayer' | 'escapeUnanswered' | 'landings' | 'hangingUp'>;
   readonly client: Pick<TelnetClient, 'connected'>;
   readonly publisher: Pick<Publisher, 'state' | 'noteSafety'>;
   /** The ground: a player's blows reach this ahead of the session's gate. */
@@ -498,6 +498,8 @@ export class Safety implements SessionModule {
       decision
     );
     this.publisher.noteSafety({ at: Date.now(), action: 'hang up', because: why, acted: true });
+    // Nothing carried to the next dial, and no relaunch dials either (`Travel.hangingUp`).
+    if (!redials) this.travel.hangingUp(why);
     // Through the same path the player's own disconnect takes, so the phase,
     // the walker, the queue and the roster are all torn down identically —
     // said as the *client's* doing, because nobody pressed anything.

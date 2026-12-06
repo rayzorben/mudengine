@@ -77,6 +77,7 @@ function build(
   const kinds: Array<DecisionKind | undefined> = [];
   const decisions: SafetyDecision[] = [];
   const hungUp: ConnectionEnd[] = [];
+  const stoodDown: string[] = [];
   const ran: { attacker: string; windowEnds: number }[] = [];
   const watch = new HangUpWatch();
   const parts: SafetyParts = {
@@ -96,6 +97,7 @@ function build(
     queue: { enqueue: () => true },
     travel: {
       runFromPlayer: (_state, attacker, windowEnds) => void ran.push({ attacker, windowEnds }),
+      hangingUp: (why) => void stoodDown.push(why),
       get escapeUnanswered() {
         return run.unanswered;
       },
@@ -118,7 +120,7 @@ function build(
       kinds.push(decision);
     }
   });
-  return { safety, notices, kinds, decisions, hungUp, ran };
+  return { safety, notices, kinds, decisions, hungUp, stoodDown, ran };
 }
 
 /*
@@ -875,19 +877,28 @@ describe('hanging up on a remote', () => {
   /* Rayzor was off for 3 hours and Cretin for 65 minutes: nothing dials after a hangup the client chose. */
   it('hangs up where the realm charges nothing, and says the character stays off', () => {
     const state = standing([]);
-    const { safety, notices, hungUp } = build(automation({ penalties: false }, []), state);
+    const { safety, notices, hungUp, stoodDown } = build(
+      automation({ penalties: false }, []),
+      state
+    );
     expect(safety.hangUpAsked(why)).toBe(true);
     expect(hungUp).toEqual(['client']);
     expect(notices).toEqual([t('session.safety.hangUpStaysOff', { notice: hangingUp })]);
+    // 2026-12-05, Cretin: the loop and the walk end with it, and the record keeps it past a relaunch.
+    expect(stoodDown).toEqual([why]);
   });
 
   /* `@relog` dials back (`remoteHangUps`), so it is not told the character stays off. */
   it('does not say the character stays off where the caller dials back', () => {
     const state = standing([]);
-    const { safety, notices, hungUp } = build(automation({ penalties: false }, []), state);
+    const { safety, notices, hungUp, stoodDown } = build(
+      automation({ penalties: false }, []),
+      state
+    );
     expect(safety.hangUpAsked(why, true)).toBe(true);
     expect(hungUp).toEqual(['client']);
     expect(notices).toEqual([hangingUp]);
+    expect(stoodDown).toEqual([]);
   });
 
   it('is refused while the hang-up would be charged, as the client’s own is', () => {

@@ -45,6 +45,7 @@ import {
   asUnderway,
   NOTHING_UNDERWAY,
   sameUnderway,
+  type KeptHangUp,
   type Underway,
   type UnderwaySink
 } from '../../shared/underway';
@@ -779,6 +780,11 @@ export function peekName(file: string, realm: string): string | null {
 /** The lives the record last read, the same way, for the ask before a launch's first dial. */
 export function peekLives(file: string, realm: string): KeptLives | null {
   return peek(file, realm)?.lives ?? null;
+}
+
+/** The hangup the client chose that no Connect has ended, the same way, so a launch does not dial. */
+export function peekHungUp(file: string, realm: string): KeptHangUp | null {
+  return asUnderway(peek(file, realm)?.underway).hungUp;
 }
 
 /**

@@ -11,6 +11,9 @@ import { WorldGraph } from '../../world/WorldGraph';
 import { t } from '../../app/i18n';
 import { composes } from '../../app/copyMatch';
 import { PROMPT_REPAINT } from '../../net/stream-quirks';
+import { NO_REALM_PLAYERS } from '../../../shared/players';
+import { NO_RECORD, type CharacterRecord } from '../../../shared/belongings';
+import { NOTHING_UNDERWAY, type Underway } from '../../../shared/underway';
 import {
   NOT_RUNNING,
   RUNNING,
@@ -114,6 +117,79 @@ describe('hanging up to escape', () => {
 
     await until(() => notices.some(hangingUp));
     await until(() => manager?.state.phase === 'closing' || manager?.state.phase === 'closed');
+  });
+
+  /*
+   * Cretin, OCI, 2026-12-06 01:44 and 03:11 (UTC): the client hung up on a
+   * thug, and the next Connect walked on to the Village Store. A hangup the
+   * client chose ends the lap and the walk, and the record keeps it so a
+   * relaunch does not dial (`connectOnLaunch`), until somebody connects.
+   */
+  it('stops the loop at a hangup, keeps the hangup in the record, and lets a Connect end it', async () => {
+    let kept: Underway = NOTHING_UNDERWAY;
+    const record: CharacterRecord = {
+      ...NO_RECORD,
+      recallUnderway: () => kept,
+      rememberUnderway: (underway) => {
+        kept = underway;
+      }
+    };
+    const { sink, notices } = collect();
+    const config = safety({ penalties: false });
+    manager = build(sink, {
+      automation: {
+        ...config,
+        safety: { ...config.safety, retreat: { ...config.safety.retreat, enabled: false } }
+      }
+    });
+    manager.useRealm(NO_REALM_PLAYERS, record);
+    await manager.connect({ host: '127.0.0.1', port, encoding: 'cp437' });
+    const socket = await client();
+    socket.write('[HP=100/MA=50]:' + PROMPT_REPAINT);
+    await until(() => manager!.character.phase === 'in-game');
+    knowMaximum(socket);
+    socket.write('Home\r\nAlso here: Gorgo.\r\nObvious exits: north, south\r\n');
+    socket.write('Location: 1,2140\r\n[HP=100/MA=50]:' + PROMPT_REPAINT);
+    await until(() => manager!.character.room.number === 2140);
+    expect(
+      manager.loops.start({ name: 'lap', stops: [{ room: 'Home 1/2140' }] }, manager.character)
+    ).toBeNull();
+    expect(kept.lap).toMatchObject({ running: true });
+
+    socket.write('[HP=10/MA=50]:\r\n');
+    await until(() => notices.some(hangingUp));
+    await until(() => manager?.state.phase === 'closed');
+    expect(manager.loops.progress).toMatchObject({ status: 'stopped' });
+    expect(kept.lap).toMatchObject({ running: false, reason: t('session.loop.stoppedHungUp') });
+    expect(kept.route).toBeNull();
+    expect(kept.hungUp).toMatchObject({ why: expect.any(String) });
+
+    await manager.connect({ host: '127.0.0.1', port, encoding: 'cp437' });
+    (await client(1)).write('[HP=100/MA=50]:' + PROMPT_REPAINT);
+    await until(() => manager!.character.phase === 'in-game');
+    expect(kept.hungUp).toBeNull();
+    expect(manager.loops.progress).toMatchObject({ status: 'stopped' });
+  });
+
+  /* With nothing running, neither stop publishes, so the hangup writes the record itself. */
+  it('keeps the hangup in the record with no loop and no walk under way', async () => {
+    let kept: Underway = NOTHING_UNDERWAY;
+    const record: CharacterRecord = {
+      ...NO_RECORD,
+      recallUnderway: () => kept,
+      rememberUnderway: (underway) => {
+        kept = underway;
+      }
+    };
+    const { sink, notices } = collect();
+    manager = build(sink, { automation: safety({ penalties: false }) });
+    manager.useRealm(NO_REALM_PLAYERS, record);
+    await manager.connect({ host: '127.0.0.1', port, encoding: 'cp437' });
+    await hurt(await client());
+    await until(() => notices.some(hangingUp));
+    await until(() => manager?.state.phase === 'closed');
+    expect(kept.hungUp).toMatchObject({ why: expect.any(String) });
+    expect(kept.lap).toBeNull();
   });
 
   /* Unknown is not zero: a maximum that has not arrived must never trip this. */

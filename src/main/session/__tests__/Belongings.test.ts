@@ -3,7 +3,15 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 
-import { asidePath, Belongings, peekLives, peekName, peekRoom, peekSpellbook } from '../Belongings';
+import {
+  asidePath,
+  Belongings,
+  peekHungUp,
+  peekLives,
+  peekName,
+  peekRoom,
+  peekSpellbook
+} from '../Belongings';
 import type { BankBalance } from '../../../shared/character';
 import { NO_TALLY, type CombatTally } from '../../../shared/tally';
 import { NOTHING_UNDERWAY } from '../../../shared/underway';
@@ -835,7 +843,7 @@ describe('what this character was doing when the app closed', () => {
       ]
     };
     const first = new Belongings({ file, realm: REALM });
-    first.rememberUnderway({ lap, route, party, combatOffForRun: true });
+    first.rememberUnderway({ lap, route, party, combatOffForRun: true, hungUp: null });
     first.close();
 
     const back = new Belongings({ file, realm: REALM }).recallUnderway();
@@ -860,6 +868,16 @@ describe('what this character was doing when the app closed', () => {
     book.rememberUnderway({ ...NOTHING_UNDERWAY, combatOffForRun: true });
     book.close();
     expect(new Belongings({ file, realm: REALM }).recallUnderway().combatOffForRun).toBe(true);
+  });
+
+  /* 2026-12-05, Cretin: a hangup the client chose is read back before any dial, so a launch does not dial. */
+  it('keeps a hangup the client chose for the next launch to read', () => {
+    const hungUp = { at: 1_700_000_003_000, why: 'health at 12%' };
+    const book = new Belongings({ file, realm: REALM });
+    book.rememberUnderway({ ...NOTHING_UNDERWAY, hungUp });
+    book.close();
+    expect(peekHungUp(file, REALM)).toEqual(hungUp);
+    expect(new Belongings({ file, realm: REALM }).recallUnderway().hungUp).toEqual(hungUp);
   });
 
   /* A part that does not parse is nothing carried; the balances beside it still load. */

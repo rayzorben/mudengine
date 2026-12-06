@@ -4223,15 +4223,24 @@ function build(): void {
  * low-lives question from `AttachSnapshot`; a notice said before it mounted is
  * in stdout only. Nothing is said for no characters: `syncSessions` said it.
  *
- * A character whose tab is closed has no session and is not dialled:
+ * Nor one the client hung up for safety: its record keeps the hangup until
+ * the next dial (`Travel.hangingUp`), and the notice waits in stdout and the
+ * activity log. A character whose tab is closed has no session and is not dialled:
  * `host.connect` makes the session it dials, so a closed character came back
  * at every launch and the reconnect ladder kept dialling it.
  */
 function connectOnLaunch(): void {
   for (const profile of profiles?.profiles ?? []) {
-    if (profile.autoConnect && host?.has(profile.id)) {
+    if (!profile.autoConnect || !host?.has(profile.id)) continue;
+    // A hangup the client chose stays until somebody presses Connect, a relaunch included.
+    const hungUp = keptOf.hungUpAt(profile.id, profile.target);
+    if (hungUp === null) {
       void host.connect(profile.id, profile.target);
+      continue;
     }
+    const said = t('session.safety.launchHungUp', { why: hungUp.why });
+    recordAction(profile.id, 'refused', said);
+    notice(said, profile.id);
   }
 }
 

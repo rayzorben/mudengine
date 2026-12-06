@@ -80,7 +80,7 @@ import { holdsMovement } from '../../shared/spellcraft';
 import { packHolds } from '../../shared/quests';
 import { playerKey } from '../../shared/players';
 import type { Movement, MovementConfirm, MovementStart, WalkStart } from '../../shared/movement';
-import type { CarriedRoute } from '../../shared/underway';
+import type { CarriedRoute, KeptHangUp } from '../../shared/underway';
 import { landed, stillFled, type FledRoom, type UnfinishedRoute } from '../../shared/walk';
 import {
   asDirection,
@@ -456,6 +456,10 @@ export class Travel implements SessionModule {
    * this is the one journey with nobody else holding its destination.
    */
   private journey: CarriedRoute | null = null;
+  /** The hangup `hangingUp` kept for the record (`CarryOver`); the next dial ends it. */
+  private hangUpKept: KeptHangUp | null = null;
+  /** The record's writer, set at composition (`writeWith`). */
+  private writeRecord: () => void = () => {};
   /**
    * The kept-out words the player chose to cross to reach one room (todo 806):
    * a route asked for through a way `movement.keepOutOf` names, picked on the
@@ -785,6 +789,7 @@ export class Travel implements SessionModule {
    * that a carried journey waits to be placed.
    */
   reset(): void {
+    this.hangUpKept = null;
     this.heldTrip = false;
     this.lastAskedToEscape = 0;
     this.landedAt = 0;
@@ -854,6 +859,31 @@ export class Travel implements SessionModule {
    */
   carryJourney(): void {
     this.journey = this.owed;
+  }
+
+  /**
+   * The client is hanging up for safety, so the lap and the walk stop here
+   * and nothing is carried to the next dial; the record keeps the hangup so a
+   * relaunch does not dial either (2026-12-05, the user, after Cretin). Before
+   * the socket goes: the close then finds nothing walking and nothing owed.
+   */
+  hangingUp(why: string): void {
+    this.hangUpKept = { at: Date.now(), why };
+    this.leftTheRealm();
+    this.loops.stop(t('session.loop.stoppedHungUp'));
+    this.walker.stop(t('session.walk.stoppedHungUp'));
+    // Written now: with nothing running, neither stop publishes anything that would write it.
+    this.writeRecord();
+  }
+
+  /** The record's writer (`CarryOver.remember`); one, set at composition, a second replaces it. */
+  writeWith(write: () => void): void {
+    this.writeRecord = write;
+  }
+
+  /** The hangup the client chose that no dial has ended yet, for the character's record. */
+  get hungUp(): KeptHangUp | null {
+    return this.hangUpKept;
   }
 
   /** The player's own route stopped part-way; a step back stopped by a fight is not one. */

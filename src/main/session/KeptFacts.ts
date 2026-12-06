@@ -1,7 +1,8 @@
 import type { KeptLives, KeptRoom } from '../../shared/belongings';
 import type { SessionId } from '../../shared/ipc';
 import type { ConnectionTarget } from '../../shared/types';
-import { Belongings, peekLives, peekName, peekRoom } from './Belongings';
+import type { KeptHangUp } from '../../shared/underway';
+import { Belongings, peekHungUp, peekLives, peekName, peekRoom } from './Belongings';
 
 /** What the reads need of the client: whose record is open, where the files are, which realm a target plays. */
 export interface KeptFactsPorts {
@@ -48,6 +49,9 @@ export function keptFacts(ports: KeptFactsPorts) {
     /** The lives the record last read on the realm at `target`, for the ask before a dial there. */
     livesAt: (id: SessionId, target: ConnectionTarget): KeptLives | null =>
       from(id, target, (open) => open.recallLives(), peekLives),
+    /** A hangup the client chose that no Connect has ended, so a launch does not dial (`connectOnLaunch`). */
+    hungUpAt: (id: SessionId, target: ConnectionTarget): KeptHangUp | null =>
+      from(id, target, (open) => open.recallUnderway().hungUp, peekHungUp),
     /** The name a stat sheet gave. Paradigm's welcome line names the login handle instead. */
     nameFor: (id: SessionId): string | null =>
       ofPlayedRealm(id, (open) => open.recallName(), peekName)
