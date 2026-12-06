@@ -1980,6 +1980,61 @@ describe('losing the connection', () => {
     expect(runner.carried).toBe(false);
     expect(runner.progress.status).toBe('idle');
   });
+
+  /*
+   * The party's wait lives in the process and walks on when the party is
+   * back. Rayzor's lap, stopped for Yang at a reconnect, was carried stopped
+   * through a restart and stood six hours after Yang had rejoined.
+   */
+  it('carries a lap the party stopped as running, to a relaunch and over a lost link', () => {
+    const { planner: p, walked } = planner();
+    const runner = new LoopRunner(p, {});
+    runner.start(loop, state());
+    runner.stop('Waiting for Yang to rejoin the party', 'party-wait');
+    expect(runner.place).toMatchObject({ running: true, reason: null });
+
+    const next = new LoopRunner(planner().planner, {});
+    next.carry(runner.place!);
+    expect(next.progress).toMatchObject({ status: 'running', hold: 'offline' });
+
+    runner.noteOffline();
+    expect(runner.progress).toMatchObject({ status: 'running', hold: 'offline' });
+    runner.noteOnline();
+    runner.onCharacter(state());
+    expect(walked).toEqual(['Arena', 'Arena']);
+  });
+
+  it('keeps a lap stopped once the party’s wait lets go of it without walking on', () => {
+    const { planner: p } = planner();
+    const runner = new LoopRunner(p, {});
+    runner.start(loop, state());
+    runner.stop('Waiting for Yang to rejoin the party', 'party-wait');
+    runner.release();
+    expect(runner.place).toMatchObject({
+      running: false,
+      reason: 'Waiting for Yang to rejoin the party'
+    });
+    runner.noteOffline();
+    expect(runner.progress.status).toBe('stopped');
+  });
+
+  it('keeps a lap stopped when another stop lands over the party’s', () => {
+    const { planner: p } = planner();
+    const runner = new LoopRunner(p, {});
+    runner.start(loop, state());
+    runner.stop('Waiting for Yang to rejoin the party', 'party-wait');
+    runner.stop(t('session.loop.stoppedLeftRealm'));
+    expect(runner.place).toMatchObject({ running: false });
+  });
+
+  it('keeps a lap stopped when a death restates the party’s stop', () => {
+    const { planner: p } = planner();
+    const runner = new LoopRunner(p, {});
+    runner.start(loop, state());
+    runner.stop('Waiting for Yang to rejoin the party', 'party-wait');
+    runner.restate(t('session.loop.stoppedDied'));
+    expect(runner.place).toMatchObject({ running: false, reason: t('session.loop.stoppedDied') });
+  });
 });
 
 /*

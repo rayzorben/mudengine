@@ -160,6 +160,7 @@ function travel(
       // As `LoopRunner.resume` with no loop stopped.
       resume: vi.fn<TravelParts['loops']['resume']>(() => t('automation.loops.refusalNotStopped')),
       restate: vi.fn(),
+      release: vi.fn(),
       noteEscaped: vi.fn(),
       notePvpWindow: vi.fn(),
       noteOnline: vi.fn(),

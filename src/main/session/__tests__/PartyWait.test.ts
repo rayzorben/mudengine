@@ -28,6 +28,7 @@ describe('a leader waiting for its party', () => {
   let running: boolean;
   let minutes: number;
   let routeAsked: boolean;
+  let released: number;
   let wait: PartyWait;
   beforeEach(() => {
     vi.useFakeTimers();
@@ -35,6 +36,7 @@ describe('a leader waiting for its party', () => {
     running = true;
     minutes = 2;
     routeAsked = false;
+    released = 0;
     wait = new PartyWait({
       pauseMoving: (why) => {
         if (!running) return false;
@@ -47,6 +49,7 @@ describe('a leader waiting for its party', () => {
         running = true;
         moves.push(`resume:${who}`);
       },
+      release: () => (released += 1),
       notice: (message, decision) => moves.push(`${decision}:${message}`),
       walkingAsked: () => routeAsked,
       waitMinutes: () => minutes,
@@ -96,6 +99,10 @@ describe('a leader waiting for its party', () => {
   it("drops a member's word with the stop the player ended, so a later @ok walks on", () => {
     wait.pace('Cretin', false, 'asked');
     wait.stopByPerson();
+    // The lap the wait stopped is the player's stop now, kept stopped past a relaunch.
+    expect(released).toBe(1);
+    wait.stopByPerson();
+    expect(released).toBe(1);
     expect(wait.waitsFor('Cretin', 'asked')).toBe(false);
     running = true;
     wait.pace('Grogu', false, 'asked');
@@ -401,6 +408,7 @@ describe('a leader waiting for its party', () => {
       expect(wait.holding).toBe(true);
       wait.stopByPerson();
       expect(wait.holding).toBe(false);
+      expect(released).toBe(1);
       routeAsked = true;
       running = true;
       wait.onCharacter(leading(1, ['Vaelor']), 0, null, ['Soul']);
@@ -410,6 +418,15 @@ describe('a leader waiting for its party', () => {
       wait.onCharacter(leading(1, ['Vaelor', 'Soul']), 0, null, []);
       wait.onCharacter(leading(1, ['Vaelor']), 0, null, ['Soul']);
       expect(moves).toEqual([AWAY, LET_GO, AWAY]);
+    });
+
+    it('leaves the lap stopped for good when the player walks a route of their own over the wait', () => {
+      wait.onCharacter(leading(1, ['Vaelor']), 0, null, ['Soul']);
+      routeAsked = true;
+      running = true;
+      wait.onCharacter(leading(1, ['Vaelor']), 0, null, ['Soul']);
+      expect(released).toBe(1);
+      expect(wait.holding).toBe(false);
     });
 
     it('lets a member already away go when the player walks a route with nothing stopped', () => {

@@ -51,6 +51,8 @@ export interface PartyWaitMoves {
   stopped(): boolean;
   /** Walk on again, said out loud where it cannot. */
   resume(who: string): void;
+  /** A person took over from the wait without walking on: what it stopped stays stopped. */
+  release(): void;
   notice: NoticeSink;
   /** Whether a route somebody asked for is walking: a person chose to go. */
   walkingAsked(): boolean;
@@ -263,7 +265,10 @@ export class PartyWait {
    * 2026-10-29: the lap walked on at 3am with Brakkle owed).
    */
   private walkedOn(): void {
-    if (this.paused) this.giveUpOnTracked(isAway);
+    if (this.paused) {
+      this.moves.release();
+      this.giveUpOnTracked(isAway);
+    }
     this.end();
   }
 
@@ -287,6 +292,7 @@ export class PartyWait {
 
   /** The player walked on, by Play or a route of their own: every member waited for now is given up on. */
   private played(): void {
+    if (this.paused) this.moves.release();
     this.giveUpOnTracked();
     this.end();
   }
@@ -299,6 +305,7 @@ export class PartyWait {
    * member hurt is still waited for after Play.
    */
   stopByPerson(): void {
+    if (this.paused) this.moves.release();
     this.letGo([...this.waiting.keys()].filter(isAway));
     this.end();
   }

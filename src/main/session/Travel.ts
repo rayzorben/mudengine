@@ -228,6 +228,7 @@ export interface TravelParts {
     | 'stop'
     | 'resume'
     | 'restate'
+    | 'release'
     | 'noteEscaped'
     | 'notePvpWindow'
     | 'noteOnline'
@@ -589,6 +590,7 @@ export class Travel implements SessionModule {
       pauseMoving: (why) => this.pauseMoving(why, 'party-wait'),
       stopped: () => this.movementStopped(),
       resume: (who) => this.resumeMoving(who, null),
+      release: () => this.loops.release(),
       notice: (message, decision) => this.session.notice(message, decision),
       waitMinutes: () => this.automationConfig.party.waitMinutes,
       walkingAsked: () => this.walker.walking && this.walker.progress.asked,

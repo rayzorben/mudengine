@@ -239,6 +239,14 @@ export class LoopRunner implements SessionModule {
   private failures = 0;
   private status: LoopStatus = 'idle';
   private reason: string | null = null;
+  /**
+   * Stopped by the party's wait (`party-wait`), which lives in this process
+   * alone and walks on when the party is back. So the record and a dropped
+   * link carry the lap as running, and the next connection's wait stops it
+   * again for whoever is still away (Rayzor, 2026-12-05: stopped for Yang at a
+   * reconnect, restarted, and stood six hours after Yang had rejoined).
+   */
+  private heldForParty = false;
   private lingerUntil = 0;
   private waiting = false;
   /** Staying put on purpose, rather than waiting out a fight. */
@@ -526,6 +534,7 @@ export class LoopRunner implements SessionModule {
     this.stoppedIn = null;
     this.forward = true;
     this.reason = null;
+    this.heldForParty = false;
     this.status = 'running';
     this.lingerUntil = 0;
     this.lingering = false;
@@ -579,7 +588,11 @@ export class LoopRunner implements SessionModule {
    * the one path that does both.
    */
   stop(reason: string, decision?: DecisionKind): void {
-    if (this.status !== 'running') return;
+    if (this.status !== 'running') {
+      // Stopped for any other reason over the party's wait, the lap is stopped for good.
+      if (decision !== 'party-wait') this.release();
+      return;
+    }
     this.clearTimer();
     // Before anything else moves: where the character is standing *now* is the
     // baseline the resume measures its wander against. See `stoppedIn`.
@@ -587,6 +600,7 @@ export class LoopRunner implements SessionModule {
     this.legs.stopped();
     this.status = 'stopped';
     this.reason = reason;
+    this.heldForParty = decision === 'party-wait';
     this.errand = false;
     this.offline = false;
     this.lingering = false;
@@ -608,9 +622,25 @@ export class LoopRunner implements SessionModule {
    * Only for a lap that is already stopped; a running one is `stop`'s.
    */
   restate(reason: string): void {
-    if (this.status !== 'stopped' || this.reason === reason) return;
+    if (this.status !== 'stopped') return;
+    if (this.reason === reason) {
+      this.release();
+      return;
+    }
+    this.heldForParty = false;
     this.reason = reason;
     this.events.notice?.(t('automation.loops.stopped', { reason }));
+    this.publish();
+  }
+
+  /**
+   * The party's wait let go of the stopped lap without walking it on: a
+   * person's Stop, a route of their own, a safety hangup. It stays stopped,
+   * and the record says so, so no relaunch or reconnect starts it again.
+   */
+  release(): void {
+    if (!this.heldForParty) return;
+    this.heldForParty = false;
     this.publish();
   }
 
@@ -630,6 +660,7 @@ export class LoopRunner implements SessionModule {
     if (state.phase !== 'in-game') return t('automation.loops.refusalNotInRealm');
     this.status = 'running';
     this.reason = null;
+    this.heldForParty = false;
     this.stoppedIn = null;
     this.fighting = fightIsRunning(state);
     // The player asked for the lap back, which outranks the beat an escape takes.
@@ -721,6 +752,7 @@ export class LoopRunner implements SessionModule {
     this.legs.reset();
     this.status = 'idle';
     this.reason = null;
+    this.heldForParty = false;
     this.index = 0;
     this.laps = 0;
     this.cameRound = false;
@@ -799,9 +831,19 @@ export class LoopRunner implements SessionModule {
      * `SessionManager`, which forgets what was run from on every connection.
      */
     this.escaped = false;
+    // The wait goes with the session (`PartyWait.forget`); the next one stops the lap again.
+    const forParty = this.heldForParty;
+    if (forParty) {
+      this.status = 'running';
+      this.reason = null;
+      this.heldForParty = false;
+      this.stoppedIn = null;
+    }
     if (this.status !== 'running') return;
     this.waiting = true;
-    this.events.notice?.(t('automation.loops.heldOffline'));
+    this.events.notice?.(
+      forParty ? t('automation.loops.heldOfflineForParty') : t('automation.loops.heldOffline')
+    );
     this.publish();
   }
 
@@ -862,8 +904,8 @@ export class LoopRunner implements SessionModule {
       index: this.index,
       forward: this.forward,
       laps: this.laps,
-      running: this.status === 'running',
-      reason: this.reason,
+      running: this.status === 'running' || this.heldForParty,
+      reason: this.heldForParty ? null : this.reason,
       startedAt: this.startedAt,
       lapBegunAt: this.lapBegunAt,
       expAtStart: this.expAtStart

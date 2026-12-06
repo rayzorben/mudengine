@@ -8956,6 +8956,7 @@ automation:
     walkingOnAfterEscape: Recovered after running; the loop continues.
     heldForManaAfterEscape: 'Mana at {percent} after getting away; the loop waits here until it is back to {target}.'
     heldOffline: Disconnected; the loop waits until you are back in the realm.
+    heldOfflineForParty: Disconnected while the loop waited for the party; once you are back in the realm it waits for whoever is still missing, then goes on.
     carriedOver: 'Looping {loopName} from last time; it continues once you are back in the realm.'
     walkingOnAfterReconnect: Back in the realm; the loop continues from here.
     walkingOutOfFight: Auto-combat will not fight this, so the loop walks on out of the room.
