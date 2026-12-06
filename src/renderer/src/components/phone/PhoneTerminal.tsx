@@ -1,6 +1,7 @@
 /**
  * Watch's terminal face: the framed lines the server sent, in the colours it
- * chose, read only, with each run of status lines folded to the last of them.
+ * chose, read only, with each run of status lines folded to the last of them
+ * and drawn as the console draws it (`StreamLine.drawn`).
  *
  * The real console stays mounted under the shell at its own width, which a
  * phone cannot give 80 columns; this reads the same stream (`view.lines`, the
@@ -21,6 +22,11 @@ const STATLINE = statlineMatcher(STATLINE_TEMPLATE);
 function isStatline(plain: string): boolean {
   const match = STATLINE?.exec(plain);
   return match !== null && match !== undefined && match[0].length >= plain.trimEnd().length;
+}
+
+/** A line as the console shows it: the client's own status line where it draws one. */
+function shown(line: StreamLine): string {
+  return line.drawn ?? line.text;
 }
 
 /** Within this many pixels of the end counts as being at it. */
@@ -86,13 +92,13 @@ function PhoneTerminal({ lines }: { lines: readonly StreamLine[] }) {
       ) : (
         folded.map((one) =>
           one.kind === 'line' ? (
-            <Line key={one.line.seq} text={one.line.text} />
+            <Line key={one.line.seq} text={shown(one.line)} />
           ) : (
             <Fold
-              after={one.after?.text ?? null}
+              after={one.after === null ? null : shown(one.after)}
               count={one.count}
               key={one.first.seq}
-              statline={one.last.text}
+              statline={shown(one.last)}
             />
           )
         )

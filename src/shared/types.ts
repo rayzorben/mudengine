@@ -417,6 +417,12 @@ export interface StreamLine {
   /** The same with ANSI and the terminator removed — what a parser matches. */
   plain: string;
   terminator: LineTerminator;
+  /**
+   * The line as the console drew it, where the client drew its own status
+   * line in the prompt's place (`ui.rewrites`' prompt row); absent where the
+   * realm's own was painted.
+   */
+  drawn?: string;
 }
 
 /** Diagnostic record of a Telnet negotiation exchange. */

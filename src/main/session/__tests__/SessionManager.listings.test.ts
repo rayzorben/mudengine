@@ -15,6 +15,7 @@ import { composes } from '../../app/copyMatch';
 import { escapeRegExp } from '../../../shared/regex';
 import { PlayerBook } from '../../world/PlayerBook';
 import { PROMPT_REPAINT } from '../../net/stream-quirks';
+import { stripAnsi } from '../../net/LineTokenizer';
 import { ABANDON_MS } from '../TerminalFeed';
 import type { CharacterState } from '../../../shared/character';
 import { NO_REALM_PLAYERS, type PlayerRegistry } from '../../../shared/players';
@@ -212,6 +213,21 @@ describe('the status line the player designed', () => {
     const shown = painted.join('');
     expect(shown).toContain('HP 100/150 (Resting)');
     expect(shown).not.toContain('[HP=100/150');
+  });
+
+  /* Ray's phone, 2026-12-06: the Watch page's Terminal painted the realm's prompt. */
+  it('hands the line stream the drawn line too, for the phone', async () => {
+    const { sink, lines } = collect();
+    manager = build(sink);
+    manager.configure(DEFAULT_CONFIG.automation, DEFAULT_CONFIG.connection.login, rewrites(design));
+    await manager.connect({ host: '127.0.0.1', port, encoding: 'cp437' });
+    const socket = await client();
+    socket.write('You feel protected!\r\n' + PROMPT + 'se\r\n');
+    await until(() => lines.some((line) => line.plain.startsWith('[HP=100/150')));
+    const prompt = lines.find((line) => line.plain.startsWith('[HP=100/150'));
+    expect(stripAnsi(prompt?.drawn ?? '')).toBe('HP 100/150 (Resting)se\r\n');
+    expect(prompt?.text).toContain('[HP=100/150');
+    expect(lines.find((line) => line.plain === 'You feel protected!')?.drawn).toBeUndefined();
   });
 
   it("refuses one wider than the row, once, and draws the realm's own", async () => {

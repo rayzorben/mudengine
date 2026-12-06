@@ -9,9 +9,12 @@
 import { t } from '../app/i18n';
 import type { CharacterTracker } from '../parse/CharacterTracker';
 import type { Rewriter } from './Rewriter';
+import { drawnOver, type PromptDrawing } from './TerminalFeed';
+import { STATUS_LINE } from '../parse/patterns';
 import { promptExpBehind } from '../../shared/character';
 import { expCorrected, figuresOf, STATLINE_MAX_CELLS, withReading } from '../../shared/statline';
 import { toAnsi } from '../../shared/template';
+import type { StreamLine } from '../../shared/types';
 
 /** The prompt's reader and the last state, and the player's design for the row. */
 export interface PromptDesignParts {
@@ -69,7 +72,7 @@ export class PromptDesign {
    * wider than the prompt row is refused and said once per design, since a
    * wrapped prompt leaves its first row behind on every repaint.
    */
-  design(plain: string): { rendered: string; from: number; to: number } | null {
+  design(plain: string): PromptDrawing | null {
     if (this.rewriter.promptDesign() === null) return null;
     const from = plain.length - plain.trimStart().length;
     const prompt = this.tracker.readPrompt(plain.slice(from));
@@ -89,5 +92,18 @@ export class PromptDesign {
       return null;
     }
     return { rendered: toAnsi(drawn.segments), from, to: from + prompt.length };
+  }
+
+  /**
+   * A framed line with the status line drawn as the console draws it
+   * (`StreamLine.drawn`), for the views that paint the line stream instead of
+   * the console (the phone's Terminal); as it came where the console paints
+   * the realm's own. Called before the tracker reads the line, as the feed's
+   * drawing is.
+   */
+  drawnOn(line: StreamLine): StreamLine {
+    if (!this.designing || !STATUS_LINE.test(line.plain.trimStart())) return line;
+    const design = this.design(line.plain);
+    return design ? { ...line, drawn: drawnOver(line.text, design) } : line;
   }
 }

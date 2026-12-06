@@ -160,7 +160,7 @@ export interface FeedSource {
    * after — a leading newline, the echo, the terminator — is painted as sent.
    * Optional: the feed is also driven by tests that design nothing.
    */
-  design?(plain: string): { rendered: string; from: number; to: number } | null;
+  design?(plain: string): PromptDrawing | null;
   /** Whether a design is on, so a prompt still arriving is held for it. */
   designing?(): boolean;
   /**
@@ -334,6 +334,20 @@ export function afterStyling(text: string, at: number): number {
     if (!styling) return past;
     past += styling[0].length;
   }
+}
+
+/** The client's own line for the plain characters `[from, to)` of a prompt's line. */
+export interface PromptDrawing {
+  rendered: string;
+  from: number;
+  to: number;
+}
+
+/** `text` with the plain span `[from, to)` drawn as `rendered`, the prompt's styling with it. */
+export function drawnOver(text: string, design: PromptDrawing): string {
+  const from = rawIndexOf(text, design.from);
+  const to = afterStyling(text, rawIndexOf(text, design.to));
+  return text.slice(0, from) + design.rendered + text.slice(to);
 }
 
 interface Sent {
@@ -865,10 +879,7 @@ export class TerminalFeed {
   /** The prompt at the head of `text`, drawn by the client, or null to paint the realm's own. */
   private designed(text: string, plain: string): string | null {
     const design = this.source.design?.(plain);
-    if (!design) return null;
-    const from = rawIndexOf(text, design.from);
-    const to = afterStyling(text, rawIndexOf(text, design.to));
-    return text.slice(0, from) + design.rendered + text.slice(to);
+    return design ? drawnOver(text, design) : null;
   }
 
   /** Everything emitted since the last take, for one push to the terminal. */

@@ -2406,13 +2406,13 @@ export class SessionManager {
   ): void {
     this.paint.lineFramed();
     this.lineSeq += 1;
-    const line: StreamLine = {
+    const line = this.promptDesign.drawnOn({
       seq: this.lineSeq,
       at,
       text: framed.text,
       plain: plainText(framed),
       terminator: framed.terminator
-    };
+    });
 
     this.lineLog.push(line);
     if (this.lineLog.length > tuning().session.lineLogLimit) this.lineLog.shift();
