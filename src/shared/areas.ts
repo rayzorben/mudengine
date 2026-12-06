@@ -4,6 +4,7 @@
  * goto-list folder where it names one (`RoomNickname.area`). The route
  * panel's legs and the map's areas read them the same way.
  */
+import { textHash } from './hash';
 import type { RoomId } from './world';
 
 /**
@@ -44,6 +45,9 @@ export interface MapArea {
   rooms: RoomId[];
   x: number;
   y: number;
+  /** Its northernmost and southernmost rooms' `y`: how far its name may move to clear another. */
+  top: number;
+  bottom: number;
   /** Which of the area hues it wears, the same for a name wherever it is drawn. */
   hue: number;
 }
@@ -159,6 +163,8 @@ export function mapAreas(
       rooms: ats.map((at) => rooms[at]!.id),
       x: rooms[anchor]!.x,
       y: rooms[anchor]!.y,
+      top: ats.reduce((least, at) => Math.min(least, rooms[at]!.y), Infinity),
+      bottom: ats.reduce((most, at) => Math.max(most, rooms[at]!.y), -Infinity),
       hue: hueOf(named)
     });
   }
@@ -167,7 +173,5 @@ export function mapAreas(
 
 /** A name's hue: the same name always wears the same one. */
 export function hueOf(name: string): number {
-  let hash = 0;
-  for (const char of name) hash = (hash * 31 + char.charCodeAt(0)) >>> 0;
-  return hash % AREA_HUES;
+  return textHash(name) % AREA_HUES;
 }

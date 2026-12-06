@@ -2883,27 +2883,43 @@ const wheelOver = (fractionX, fractionY, deltaY) =>
 {
   /*
    * Zoomed out, the map draws more of the realm (todo 130): the flat region
-   * is placed whole and the window asks main for the cells it now shows. Four
-   * notches out from the middle (past the fetched rectangle's margin), waited
-   * on until the count rises, then four back in to the width the run had.
+   * is placed whole and the window asks main for the cells it now shows. Five
+   * notches out from the middle (at 18% a notch, past the fetched rectangle's
+   * margin, which is twice the window), waited on until the count rises, then
+   * five back in to the width the run had.
+   *
+   * Corridors are counted, since zoomed out the exit compass leaves most room
+   * tiles out (2026-12-06): each is a line while every mark is drawn, and a
+   * move in its area's ribbon once the picture is plain.
    */
-  const rooms = () => evaluate(`document.querySelectorAll('.map-card .map-plan .map-room').length`);
+  const corridors = () =>
+    evaluate(`
+      (() => {
+        const plan = document.querySelector('.map-card .map-plan');
+        if (plan === null) return 0;
+        const moves = (path) => (path.getAttribute('d') || '').split('M').length - 1;
+        return (
+          plan.querySelectorAll('.map-links line').length +
+          [...plan.querySelectorAll('.map-ribbon')].reduce((sum, path) => sum + moves(path), 0)
+        );
+      })()
+    `);
   const before = await mapWindow();
-  const shown = await rooms();
+  const shown = await corridors();
   let claimed = true;
-  for (let notch = 0; notch < 4; notch += 1) {
+  for (let notch = 0; notch < 5; notch += 1) {
     claimed = (await wheelOver(0.5, 0.5, 100)) !== null && claimed;
   }
   const wider = await waitFor(async () => {
-    const count = await rooms();
+    const count = await corridors();
     return count > shown ? count : null;
   });
   check(
     claimed && shown > 0 && wider !== null,
-    'zoomed out, the map fetches and draws more rooms',
+    'zoomed out, the map fetches and draws more of the realm',
     JSON.stringify({ shown, wider })
   );
-  for (let notch = 0; notch < 4; notch += 1) await wheelOver(0.5, 0.5, -100);
+  for (let notch = 0; notch < 5; notch += 1) await wheelOver(0.5, 0.5, -100);
   const back = await readUntil(
     () => mapWindow(),
     (back) => before !== null && back !== null && Math.abs(back.v[2] - before.v[2]) < 0.05

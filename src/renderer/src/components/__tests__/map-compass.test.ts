@@ -155,7 +155,7 @@ describe('the compass marking bosses and the character', () => {
   };
   const home = vi.fn();
   const walker = { name: 'Rayzor', steps: ['1/0'], home };
-  const drawRoad = (detail: MapDetail = 'full', pan = { x: 0, y: 0 }): void =>
+  const drawRoad = (detail: MapDetail = 'full', pan = { x: 0, y: 0 }, perRoom = 30): void =>
     probe.render(
       createElement(MapPlan, {
         map: road,
@@ -164,9 +164,10 @@ describe('the compass marking bosses and the character', () => {
         onLook: () => undefined,
         style: 'compass',
         walker,
-        viewport: { view: { perRoom: 30, pan }, box: { width: 300, height: 200 } }
+        viewport: { view: { perRoom, pan }, box: { width: 300, height: 200 } }
       })
     );
+  const tiles = (): string[] => all('map-room').map((room) => room.props['data-room'] as string);
 
   it('draws each boss as down with its clock, should be up, or not killed', () => {
     drawRoad();
@@ -196,11 +197,64 @@ describe('the compass marking bosses and the character', () => {
     expect(home).toHaveBeenCalledTimes(1);
   });
 
-  it('glows each area zoomed out and writes its name, bosses still marked', () => {
+  it('draws each area as a ribbon with a glow zoomed out and writes its name, bosses still marked', () => {
     drawRoad('plain');
-    expect(all('map-glow')[0]!.findAll((node) => node.type === 'circle')).toHaveLength(6);
+    expect(all('map-glow-path')).toHaveLength(1);
+    expect(all('map-ribbon')).toHaveLength(1);
+    // Every corridor of the road is in the ribbon, and none is drawn as a line of its own.
+    expect((all('map-ribbon')[0]!.props.d as string).match(/M/g)).toHaveLength(5);
+    expect(all('map-links')[0]!.findAll((node) => node.type === 'line')).toHaveLength(0);
     const names = all('map-area-names')[0]!.findAll((node) => node.type === 'text');
     expect(names.map((name) => name.props.children)).toEqual(['Bandit Road']);
     expect(all('map-boss')).toHaveLength(3);
+    // A tile for every room once each is as large as at the slider's dense end.
+    expect(tiles()).toHaveLength(6);
+  });
+
+  /* The user, 2026-12-06, the "landmarks first" mockup. */
+  it('draws no room tile furthest out but the one stood in, and brings the bosses in first', () => {
+    drawRoad('plain', { x: 0, y: 0 }, 4);
+    expect(tiles()).toEqual(['1/1']);
+    expect(all('map-ribbon')).toHaveLength(1);
+    expect(all('map-boss')).toHaveLength(3);
+    // The road is six rooms and its name is longer than they are at this zoom.
+    expect(all('map-area-names')[0]!.findAll((node) => node.type === 'text')).toHaveLength(0);
+
+    drawRoad('plain', { x: 0, y: 0 }, 6);
+    // The road's other two rooms each sit between two others and come in later.
+    expect(tiles()).toEqual(['1/1', '1/2', '1/3', '1/4']);
+  });
+
+  it('keeps a tile on every room of the way at any zoom', () => {
+    probe.render(
+      createElement(MapPlan, {
+        map: road,
+        rooms: { finds: [], corpses: [] },
+        detail: 'plain',
+        onLook: () => undefined,
+        path: ['1/1', '1/0'],
+        stops: ['1/5'],
+        style: 'compass',
+        walker,
+        viewport: { view: { perRoom: 4, pan: { x: 0, y: 0 } }, box: { width: 300, height: 200 } }
+      })
+    );
+    expect(tiles()).toEqual(['1/0', '1/1', '1/5']);
+  });
+
+  it('keeps every tile on a map whose click picks a room, so any room can be picked', () => {
+    probe.render(
+      createElement(MapPlan, {
+        map: road,
+        rooms: { finds: [], corpses: [] },
+        detail: 'plain',
+        onChoose: () => undefined,
+        onLook: () => undefined,
+        style: 'compass',
+        walker: null,
+        viewport: { view: { perRoom: 4, pan: { x: 0, y: 0 } }, box: { width: 300, height: 200 } }
+      })
+    );
+    expect(tiles()).toHaveLength(6);
   });
 });

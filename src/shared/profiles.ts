@@ -33,6 +33,7 @@ import {
 import { type SafetyConfig } from './safety';
 import { mergeMobRules, normalizeMobRules, type MobRule } from './mobRules';
 import { asCoinNames, type CoinNames } from './coins';
+import { textHash } from './hash';
 import { asLowLives } from './lives';
 import { SANE_DEFAULTS_KEY, SANE_DEFAULTS_PENDING } from './saneDefaults';
 import { keyBlock } from './keys';
@@ -401,9 +402,7 @@ function resolveAccount(value: unknown): { username: string; password: string } 
  * else arrived is not identity.
  */
 function accentFor(id: string): ProfileAccent {
-  let hash = 0;
-  for (let i = 0; i < id.length; i += 1) hash = (hash * 31 + id.charCodeAt(i)) >>> 0;
-  return PROFILE_ACCENTS[hash % PROFILE_ACCENTS.length] as ProfileAccent;
+  return PROFILE_ACCENTS[textHash(id) % PROFILE_ACCENTS.length] as ProfileAccent;
 }
 
 /**

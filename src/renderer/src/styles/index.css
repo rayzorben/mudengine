@@ -8062,6 +8062,59 @@ button.gear-fold:hover:not(:disabled) {
   stroke-width: 0.5;
 }
 
+/*
+ * Zoomed out (`data-hue`, the room's area): a tile is a few pixels across, so
+ * its edge is thick enough to see and wears its area's hue, and a shop, a
+ * bank and a lair are filled where a badge would say which.
+ */
+.map-plan[data-style='compass'] .map-room[data-hue] > .map-shape {
+  stroke-width: 1;
+}
+
+.map-plan[data-style='compass'] .map-room[data-hue][data-kind='room'] > .map-shape,
+.map-plan[data-style='compass'] .map-room[data-hue][data-kind='stairs'] > .map-shape {
+  fill: color-mix(in srgb, var(--area-hue) 30%, var(--ink-card));
+  stroke: var(--area-hue);
+}
+
+.map-plan[data-style='compass'] .map-room[data-hue][data-kind='stairs'] > .map-shape {
+  fill: color-mix(in srgb, var(--text-hi) 70%, var(--ink-card));
+}
+
+.map-plan[data-style='compass'] .map-room[data-hue][data-kind='shop'] > .map-shape {
+  fill: color-mix(in srgb, var(--game-shop) 70%, var(--ink-card));
+}
+
+.map-plan[data-style='compass'] .map-room[data-hue][data-kind='bank'] > .map-shape {
+  fill: color-mix(in srgb, var(--mark-bank) 70%, var(--ink-card));
+}
+
+.map-plan[data-style='compass'] .map-room[data-hue][data-kind='lair'] > .map-shape {
+  fill: color-mix(in srgb, var(--text-lo) 60%, var(--ink-card));
+  stroke: var(--text-lo);
+}
+
+.map-plan[data-style='compass']
+  .map-room[data-hue][data-kind='lair'][data-odds='safe']
+  > .map-shape {
+  fill: color-mix(in srgb, var(--ok) 60%, var(--ink-card));
+  stroke: var(--ok);
+}
+
+.map-plan[data-style='compass']
+  .map-room[data-hue][data-kind='lair'][data-odds='risky']
+  > .map-shape {
+  fill: color-mix(in srgb, var(--pending) 60%, var(--ink-card));
+  stroke: var(--pending);
+}
+
+.map-plan[data-style='compass']
+  .map-room[data-hue][data-kind='lair'][data-odds='deadly']
+  > .map-shape {
+  fill: color-mix(in srgb, var(--danger) 60%, var(--ink-card));
+  stroke: var(--danger);
+}
+
 .map-ray {
   pointer-events: none;
   stroke: var(--text-hi);
@@ -8264,63 +8317,68 @@ button.gear-fold:hover:not(:disabled) {
   font-weight: 700;
 }
 
-/* Zoomed out: each area glows in its hue under the rooms, its name over it. */
+/*
+ * Zoomed out: each area's paths are a ribbon in its hue with a glow under it,
+ * its name over it (`MapAreas`).
+ */
 .map-glow {
   opacity: 0.45;
   pointer-events: none;
 }
 
-.map-glow circle,
+.map-ribbons {
+  pointer-events: none;
+}
+
+.map-glow-path,
+.map-ribbon,
 .map-area-names text {
   --area-hue: var(--text-lo);
 }
 
-.map-glow circle {
-  fill: var(--area-hue);
+.map-glow-path,
+.map-ribbon {
+  fill: none;
+  stroke: var(--area-hue);
+  stroke-linecap: round;
+  stroke-linejoin: round;
 }
 
-.map-glow [data-hue='0'],
-.map-area-names [data-hue='0'] {
+.map-plan [data-hue='0'] {
   --area-hue: var(--map-area-0);
 }
 
-.map-glow [data-hue='1'],
-.map-area-names [data-hue='1'] {
+.map-plan [data-hue='1'] {
   --area-hue: var(--map-area-1);
 }
 
-.map-glow [data-hue='2'],
-.map-area-names [data-hue='2'] {
+.map-plan [data-hue='2'] {
   --area-hue: var(--map-area-2);
 }
 
-.map-glow [data-hue='3'],
-.map-area-names [data-hue='3'] {
+.map-plan [data-hue='3'] {
   --area-hue: var(--map-area-3);
 }
 
-.map-glow [data-hue='4'],
-.map-area-names [data-hue='4'] {
+.map-plan [data-hue='4'] {
   --area-hue: var(--map-area-4);
 }
 
-.map-glow [data-hue='5'],
-.map-area-names [data-hue='5'] {
+.map-plan [data-hue='5'] {
   --area-hue: var(--map-area-5);
 }
 
-.map-glow [data-hue='6'],
-.map-area-names [data-hue='6'] {
+.map-plan [data-hue='6'] {
   --area-hue: var(--map-area-6);
 }
 
-.map-glow [data-hue='7'],
-.map-area-names [data-hue='7'] {
+.map-plan [data-hue='7'] {
   --area-hue: var(--map-area-7);
 }
 
+/* Fixed-pitch, so a name's width is its letters times one advance (`NAME_ADVANCE`). */
 .map-area-names {
-  font-family: var(--font-ui);
+  font-family: var(--font-mono);
   font-weight: 700;
   pointer-events: none;
 }

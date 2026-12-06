@@ -45,7 +45,9 @@ import {
   type AwayPress,
   type PictureProps
 } from '../lib/mapPicture';
+import { revealed, tileSideAt, type RevealTiers } from '../lib/mapReveal';
 import { BOSS_STATES, type BossState } from '../lib/respawn';
+import { tuning } from '../lib/tuning';
 import { VORTEX_DOT, vortexArms } from '../lib/vortex';
 import type { MapAway, MapBoss, MapNode } from '@shared/map';
 import type { SurvivalLevel } from '@shared/survival';
@@ -60,6 +62,8 @@ export const CompassPicture = memo(function CompassPicture({
   corpses,
   corpseScale = 1,
   detail = 'full',
+  reveal = 1,
+  hues,
   drawing,
   focus,
   found,
@@ -80,6 +84,32 @@ export const CompassPicture = memo(function CompassPicture({
   const blocked = useMemo(() => blockedWays(drawing), [drawing]);
   const loudOf = (node: MapNode): boolean => (focus === 'centre' ? you === node.id : node.here);
   const loud = drawing.nodes.find(loudOf);
+  /*
+   * Zoomed out, the tiles come in a few at a time (`revealed`). A room a mark
+   * is on keeps its tile at every zoom: the one stood in, the route and the
+   * lap's stops, the builder's rings.
+   */
+  const {
+    mapRevealFork: fork,
+    mapRevealDeadEnd: deadEnd,
+    mapRevealLair: lair,
+    mapRevealBetween: between,
+    mapRevealBetweenSteps: betweenSteps
+  } = tuning();
+  const tiers: RevealTiers = { fork, deadEnd, lair, between, betweenSteps };
+  const tiled =
+    !plain || reveal >= 1
+      ? drawing.nodes
+      : drawing.nodes.filter(
+          (node) =>
+            revealed(node, reveal, tiers) ||
+            loudOf(node) ||
+            trail.rooms.has(node.id) ||
+            trail.stops.has(node.id) ||
+            (marks !== undefined &&
+              (marks.start === node.id || marks.picks.has(node.id) || marks.through.has(node.id)))
+        );
+  const tile = plain ? tileSideAt(reveal) : TILE.side;
   // The ring that says *you*, and the sonar, are the character's; the route
   // panel's loud room is the destination and is only ringed.
   const sonar = loud !== undefined && focus !== 'destination';
@@ -107,20 +137,21 @@ export const CompassPicture = memo(function CompassPicture({
 
   return (
     <>
-      {/* Corridors as tunnels, under everything. */}
+      {/* Corridors as tunnels, under everything. Zoomed out they are the area's ribbon (`AreaRibbons`). */}
       <g className="map-links">
-        {drawing.links.map((link, index) => (
-          <line
-            data-kind={plain ? undefined : link.obstacle?.kind}
-            key={index}
-            x1={link.x1}
-            x2={link.x2}
-            y1={link.y1}
-            y2={link.y2}
-          >
-            {!plain && link.obstacle && <title>{link.obstacle.detail}</title>}
-          </line>
-        ))}
+        {!plain &&
+          drawing.links.map((link, index) => (
+            <line
+              data-kind={link.obstacle?.kind}
+              key={index}
+              x1={link.x1}
+              x2={link.x2}
+              y1={link.y1}
+              y2={link.y2}
+            >
+              {link.obstacle && <title>{link.obstacle.detail}</title>}
+            </line>
+          ))}
       </g>
 
       {/* The ways out of the room stood in, lit. */}
@@ -189,10 +220,11 @@ export const CompassPicture = memo(function CompassPicture({
           })}
       </g>
 
-      {drawing.nodes.map((node) => {
-        const kind = plain ? (node.here ? 'here' : 'room') : node.kind;
+      {tiled.map((node) => {
+        // Zoomed out a tile keeps its kind's tint, which is how a shop or a lair is told with no badge.
+        const kind = node.kind;
         const isLoud = loudOf(node);
-        const side = isLoud && sonar ? TILE.here : TILE.side;
+        const side = isLoud && sonar ? Math.max(TILE.here, tile) : tile;
         const half = side / 2;
         const handlers = roomHandlers(node, { onChoose, onPeek, onPeekEnd }, dwell);
         const ways = blocked.get(node.id);
@@ -200,6 +232,7 @@ export const CompassPicture = memo(function CompassPicture({
           <g
             aria-label={handlers.label}
             className="map-room"
+            data-hue={plain ? hues?.get(node.id) : undefined}
             data-kind={kind}
             data-odds={kind === 'lair' ? node.odds : undefined}
             data-place={kind === 'shop' ? node.place : undefined}

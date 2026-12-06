@@ -31,10 +31,11 @@
  *   fitted picture cannot zoom about a point, because there is nothing to
  *   pan. The zoom is the card's to hold (the Map card keeps it as its density
  *   setting; the builder opens at the densest end), so it arrives as a prop.
- * - **The wheel zooms out to `mapRoomPixelsFloor`** (5 px, user,
- *   2026-10-14), past the slider's dense end. Below the dense end the
- *   picture is `plain` (`detailAt`): plain shapes, the `you` ring and the
- *   route line, and the legend says the marks are hidden.
+ * - **The wheel zooms out to `mapRoomPixelsFloor`** (user, 2026-10-14),
+ *   past the slider's dense end, and in to `mapRoomPixelsNear`, past its
+ *   sparse end (user, 2026-12-06). Below the dense end the picture is
+ *   `plain` (`detailAt`): plain shapes, the `you` ring and the route line,
+ *   and the legend says the marks are hidden.
  * - **A drag on nothing pans.** A room and a way out keep their clicks; the
  *   background between them takes the hand. Told apart at the press by what
  *   was pressed, not by movement afterwards: a drag that began on a room and
@@ -256,10 +257,17 @@ function MapView({
     mapRoomPixelsFloor,
     mapRoomPixelsDense,
     mapRoomPixelsSparse,
+    mapRoomPixelsNear,
     mapWindowMargin,
     mapUnmeasuredReach
   } = tuning();
+  // Never nearer than the slider's sparse end, so a figure tuned under it leaves the slider whole.
   const bounds = useMemo(
+    () => ({ min: mapRoomPixelsFloor, max: Math.max(mapRoomPixelsSparse, mapRoomPixelsNear) }),
+    [mapRoomPixelsFloor, mapRoomPixelsSparse, mapRoomPixelsNear]
+  );
+  // A fit stops at the slider's sparse end: nearer than that is for the hand.
+  const fitBounds = useMemo(
     () => ({ min: mapRoomPixelsFloor, max: mapRoomPixelsSparse }),
     [mapRoomPixelsFloor, mapRoomPixelsSparse]
   );
@@ -332,13 +340,13 @@ function MapView({
     if (!fitting || map.centre !== centre) return;
     if (fitted.current.rooms !== fit) fitted.current = { rooms: fit, perRoom: Infinity };
     const state = fitted.current;
-    const next = fittedTo(map.cells, fit, size, bounds, fitKeep);
+    const next = fittedTo(map.cells, fit, size, fitBounds, fitKeep);
     // A narrower fetch places fewer of the rooms; the wider fit stands.
     if (next === null || next.perRoom > state.perRoom) return;
     state.perRoom = next.perRoom;
     setPan(next.pan);
     onZoom(next.perRoom);
-  }, [fitting, fit, fitKeep, map, centre, size, bounds, setPan, onZoom]);
+  }, [fitting, fit, fitKeep, map, centre, size, fitBounds, setPan, onZoom]);
 
   /* The latest of what the fetch reports to, read from inside its promise. */
   const loaded = useRef(onLoaded);

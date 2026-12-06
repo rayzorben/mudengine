@@ -2536,7 +2536,28 @@ tuning:
     # The smallest a room may be drawn when the wheel zooms out, in pixels.
     # Below `mapRoomPixelsDense` a room is its plain shape with no marks; the
     # `you` ring and the route line are still drawn.
-    mapRoomPixelsFloor: 5
+    mapRoomPixelsFloor: 3
+
+    # The largest a room may be drawn when the wheel zooms in, in pixels: past
+    # the density slider's sparse end, which stays where it is.
+    mapRoomPixelsNear: 56
+
+    # With a room drawn smaller than this many pixels, the map draws no room
+    # tiles, only each area's paths. From here up to `mapRoomPixelsDense` the
+    # tiles come in a few at a time.
+    mapShapePixels: 5
+
+    # When each kind of room gets its tile, as how far in the tiles have come:
+    # 0 at `mapShapePixels`, 1 at `mapRoomPixelsDense`. Shops, banks, bosses,
+    # ways up and down, and rooms where four ways meet are first, at anything
+    # above 0. Then a fork, a dead end and a lair at the figures here. The
+    # rooms between two others start at `mapRevealBetween` and come in over
+    # `mapRevealBetweenSteps` equal steps up to 1.
+    mapRevealFork: 0.2
+    mapRevealDeadEnd: 0.35
+    mapRevealLair: 0.5
+    mapRevealBetween: 0.6
+    mapRevealBetweenSteps: 8
 
     # The cells each way a map asks for before its box is measured, so the
     # first paint has the rooms round the centre.
@@ -2567,7 +2588,7 @@ tuning:
     # How much one notch of the wheel zooms a map, as a percentage of the
     # room's size -- in towards the reader, out away -- about the point under
     # the pointer, between the two ends above.
-    mapZoomStepPercent: 25
+    mapZoomStepPercent: 18
 
     # How many colours the way on a map may use before it stops changing. A lap
     # that comes back the way it went draws one line over another, so the way
@@ -2600,6 +2621,23 @@ tuning:
     # radius of the mark on the window's edge pointing at the character.
     mapAreaLabelPx: 11
     mapEdgeMarkPx: 13
+
+    # An area of this many rooms has its name written larger, at the size
+    # beside it. The largest area writes its name first; a name that would
+    # cover one already written moves up or down inside its area, or waits for
+    # a closer zoom, and one name is written once within `mapAreaNameApartPx`
+    # pixels.
+    mapAreaMediumRooms: 100
+    mapAreaMediumLabelPx: 12
+    mapAreaLargeRooms: 400
+    mapAreaLargeLabelPx: 14
+    mapAreaNameApartPx: 420
+
+    # The share of a name's box its area's rooms must cover on screen before
+    # the name is written, and how many of its own heights a name may move up
+    # or down to clear another.
+    mapAreaNameCover: 0.9
+    mapAreaNameMoves: 3
 
     # The fewest rooms the route panel's Legs view makes a leg of. A shorter run
     # of one name, a square or a gate between two streets, joins the leg before.

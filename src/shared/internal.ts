@@ -3192,10 +3192,36 @@ const TUNING_DEFAULTS = {
     mapFramesKept: 6,
     /**
      * The smallest a room may be drawn when the wheel zooms out, in pixels
-     * (user, 2026-10-14). Below `mapRoomPixelsDense` a room is its plain
-     * shape with no marks; the `you` ring and the route line are still drawn.
+     * (user, 2026-10-14; 5 until 2026-12-06). Below `mapRoomPixelsDense` a
+     * room is its plain shape with no marks; the `you` ring and the route
+     * line are still drawn.
      */
-    mapRoomPixelsFloor: 5,
+    mapRoomPixelsFloor: 3,
+    /**
+     * The largest a room may be drawn when the wheel zooms in, in pixels
+     * (user, 2026-12-06): past the density slider's sparse end, which stays
+     * where it is.
+     */
+    mapRoomPixelsNear: 56,
+    /**
+     * Below this many pixels a room, the exit compass draws no room tiles,
+     * only each area's paths (user, 2026-12-06). From here up to
+     * `mapRoomPixelsDense` the tiles come in a few at a time (`revealAt`).
+     */
+    mapShapePixels: 5,
+    /**
+     * How far in the tiles have come, from 0 at `mapShapePixels` to 1 at
+     * `mapRoomPixelsDense`, when each kind of room gets its tile
+     * (`comesInAt`). A shop, a bank, a boss, a way off the plane and a room
+     * where four ways meet are first, at any reveal above 0. The rooms
+     * between two others start at `mapRevealBetween` and come in over
+     * `mapRevealBetweenSteps` equal steps up to 1.
+     */
+    mapRevealFork: 0.2,
+    mapRevealDeadEnd: 0.35,
+    mapRevealLair: 0.5,
+    mapRevealBetween: 0.6,
+    mapRevealBetweenSteps: 8,
     /**
      * The cells each way a map asks for before its box is measured, so the
      * first paint has the rooms round the centre.
@@ -3242,8 +3268,9 @@ const TUNING_DEFAULTS = {
      * room's size — in towards the reader, out away — about the point under
      * the pointer, between the two ends above. A whole number because a
      * fractional default here would be read as a fraction of one and clamped.
+     * 25 until 2026-12-06, when the user asked for more steps in between.
      */
-    mapZoomStepPercent: 25,
+    mapZoomStepPercent: 18,
     /**
      * How many colours the way on a map may use before it stops changing.
      *
@@ -3283,6 +3310,23 @@ const TUNING_DEFAULTS = {
     mapFootsteps: 6,
     /** How large, in pixels, the map writes an area's name zoomed out (`AreaNames`). */
     mapAreaLabelPx: 11,
+    /**
+     * An area of this many rooms has its name written at the size beside it,
+     * and a name is written once within `mapAreaNameApartPx` pixels
+     * (`placeAreaNames`).
+     */
+    mapAreaMediumRooms: 100,
+    mapAreaMediumLabelPx: 12,
+    mapAreaLargeRooms: 400,
+    mapAreaLargeLabelPx: 14,
+    mapAreaNameApartPx: 420,
+    /**
+     * The share of a name's box its area's rooms must cover on screen before
+     * the name is written, and how many of its own heights a name may move up
+     * or down to clear another (`placeAreaNames`).
+     */
+    mapAreaNameCover: 0.9,
+    mapAreaNameMoves: 3,
     /** The radius, in pixels, of the mark on the window's edge pointing at the character (`EdgeArrow`). */
     mapEdgeMarkPx: 13,
     /**

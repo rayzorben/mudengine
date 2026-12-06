@@ -30,7 +30,7 @@
 import { memo, useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
 
 import { CorpseKey, CorpseMark } from './CorpseMark';
-import { AreaGlow, AreaNames } from './MapAreas';
+import { AreaNames, AreaRibbons } from './MapAreas';
 import { CompassKeys, CompassPicture } from './MapCompass';
 import { EdgeArrow } from './MapWalker';
 import Popup from './Popup';
@@ -48,6 +48,7 @@ import {
   type TeleportPress,
   type Walker
 } from '../lib/mapPicture';
+import { revealAt } from '../lib/mapReveal';
 import { viewBoxFor, type Box, type MapDetail, type MapView, type RoomMarks } from '../lib/mapView';
 import {
   DEFAULT_MAP_LEGEND,
@@ -329,8 +330,25 @@ function MapPlan({
         : null,
     [style, detail, drawing]
   );
+  const hues = useMemo(
+    () =>
+      areas === null
+        ? undefined
+        : new Map([...areas.of].map(([room, at]) => [room, areas.areas[at]!.hue])),
+    [areas]
+  );
   // The room the character stands in, by the same rule as the loud ring; null while unknown.
   const followed = focus === 'centre' ? you : (centre?.id ?? null);
+  const { mapRoomPixelsDense, mapRoomPixelsSparse, mapShapePixels } = tuning();
+  /*
+   * Zoomed out, how far in the compass's room tiles have come; every room
+   * otherwise, and at any zoom on a map whose click is a pick (the builder),
+   * where a room with no tile could not be chosen.
+   */
+  const reveal =
+    areas === null || onChoose !== undefined
+      ? 1
+      : revealAt(viewport.view.perRoom, mapShapePixels, mapRoomPixelsDense);
 
   /*
    * The viewBox: the window, stated in map units about the centre room. The
@@ -340,7 +358,6 @@ function MapPlan({
   const shown = viewBoxFor(viewport.view, viewport.box, centre ?? ORIGIN);
   const viewBox = `${shown.x} ${shown.y} ${shown.width} ${shown.height}`;
   // The gravestone keeps the size it has at the slider's middle when zoomed further out.
-  const { mapRoomPixelsDense, mapRoomPixelsSparse } = tuning();
   const corpseScale = Math.max(
     1,
     roomPixelsFor(0.5, mapRoomPixelsSparse, mapRoomPixelsDense) / viewport.view.perRoom
@@ -366,11 +383,13 @@ function MapPlan({
       role="img"
       viewBox={viewBox}
     >
-      {areas !== null && <AreaGlow areas={areas} nodes={drawing.nodes} />}
+      {areas !== null && <AreaRibbons areas={areas} drawing={drawing} reveal={reveal} />}
       <Drawn
         corpses={rooms.corpses}
         corpseScale={corpseScale}
         detail={detail}
+        hues={hues}
+        reveal={reveal}
         drawing={drawing}
         focus={focus}
         marks={marks}

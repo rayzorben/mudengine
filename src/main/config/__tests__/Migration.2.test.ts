@@ -1379,8 +1379,24 @@ describe('the map density pair in an existing tuning file', () => {
     expect(keys).not.toContain('mapRadiusMin');
     expect(keys).not.toContain('mapRadiusMax');
     expect(view()['mapWindowMargin']).toBe(0.5);
-    expect(view()['mapRoomPixelsFloor']).toBe(5);
+    expect(view()['mapRoomPixelsFloor']).toBe(3);
     expect(view()['mapUnmeasuredReach']).toBe(2);
+  });
+
+  /* The user, 2026-12-06: the map zooms further out and in, in finer steps. */
+  it('moves the shipped zoom floor and step, states the near end, and leaves chosen figures', () => {
+    const stated = (floor: number, step: number): string =>
+      `tuning:\n  view:\n    mapRoomPixelsFloor: ${floor}\n    mapZoomStepPercent: ${step}\n`;
+    fs.writeFileSync(at.home.internal, stated(5, 25), 'utf8');
+    migrate();
+    expect(view()['mapRoomPixelsFloor']).toBe(3);
+    expect(view()['mapZoomStepPercent']).toBe(18);
+    expect(view()['mapRoomPixelsNear']).toBe(56);
+    expect(view()['mapShapePixels']).toBe(5);
+    fs.writeFileSync(at.home.internal, stated(4, 30), 'utf8');
+    migrate();
+    expect(view()['mapRoomPixelsFloor']).toBe(4);
+    expect(view()['mapZoomStepPercent']).toBe(30);
   });
 
   it('raises the shipped room cap to the safety ceiling, and leaves a chosen one', () => {

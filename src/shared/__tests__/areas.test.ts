@@ -53,4 +53,10 @@ describe('the areas the map names', () => {
     expect(areas.map((area) => area.name).sort()).toEqual(['Rugged Plateau', 'Scorching Desert']);
     expect(areas.find((area) => area.name === 'Rugged Plateau')!.hue).toBe(hueOf('Rugged Plateau'));
   });
+
+  it('says how far north and south an area reaches, and anchors its name on one of its rooms', () => {
+    const rooms = [-20, 0, 30].map((y, at) => ({ ...room(`4/${at}`, 'Misty Valley', 0), y }));
+    const { areas } = mapAreas(rooms, chain(rooms.map((r) => r.id)), 1);
+    expect(areas).toMatchObject([{ name: 'Misty Valley', top: -20, bottom: 30, x: 0, y: 0 }]);
+  });
 });

@@ -75,6 +75,14 @@ export interface PictureProps {
   corpseScale?: number;
   /** `plain` leaves out every mark but the `you` ring, the route and the builder's rings. */
   detail?: MapDetail;
+  /**
+   * While `plain`, how far in the exit compass's room tiles have come
+   * (`revealAt`): 0 draws none but the rooms a mark is on, 1 (the default)
+   * every room. The classic shapes draw every room at any zoom.
+   */
+  reveal?: number;
+  /** While `plain`, the hue of each room's area (`MapArea.hue`), which its tile's edge wears. */
+  hues?: ReadonlyMap<RoomId, number>;
   drawing: MapDrawing;
   focus: 'here' | 'destination' | 'centre';
   /** Rooms the realm's find log names. A `Set`, asked once per drawn room. */
