@@ -237,7 +237,7 @@ export class Rewriter {
       pairs,
       {
         table: 'item',
-        family: context.state.realm === 'greatermud' ? 'greatermud' : 'other',
+        realm: context.state.realm,
         classNames: context.world?.namedClasses() ?? {},
         referred: context.world?.referredNames(pairs)
       },

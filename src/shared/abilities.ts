@@ -29,7 +29,7 @@
  */
 
 import type { UiLookup } from './i18n';
-import { listedSum, type AbilitySums } from './character';
+import { listedSum, type AbilitySums, type RealmFamily } from './character';
 
 /** What one `Abil-n` value means. */
 export interface AbilityMeaning {
@@ -37,7 +37,7 @@ export interface AbilityMeaning {
   name: string;
   /** GreaterMUD's own name, where the engines disagree about this id. */
   greatermud?: string;
-  /** Set where the id exists on GreaterMUD only. */
+  /** Set where the id exists on GreaterMUD's engine only, Paradigm included (`abilityWords`). */
   only?: 'greatermud';
 }
 
@@ -325,6 +325,20 @@ export function abilityName(id: number, realm: 'greatermud' | 'other'): string |
   return realm === 'greatermud' && meaning.greatermud !== undefined
     ? meaning.greatermud
     : meaning.name;
+}
+
+/**
+ * Which of the enum's two vocabularies a realm on the wire uses.
+ *
+ * Paradigm uses GreaterMUD's. Its database states `Info.Legit` 2, which
+ * MMUD-Explorer reads as a GreaterMUD database (`bGreaterMUD`, `frmMain.frm`),
+ * and its rows carry the 1001–1119 ids: `Missionary` has `GrantTraps`,
+ * `GrantPicklocks` and `ShadowRest`, the `red skull` `VileWard 25`. Read as
+ * stock, 113 of Paradigm's pairs were counted as unreadable. A realm not yet
+ * named on the wire keeps the stock words.
+ */
+export function abilityWords(realm: RealmFamily | null): 'greatermud' | 'other' {
+  return realm === 'greatermud' || realm === 'paradigm' ? 'greatermud' : 'other';
 }
 
 /**
@@ -661,7 +675,8 @@ export const LEARN_SPELL_ABILITY = 42;
  * but one `CastsSp` value (449 of 450) and every `KillSpell` and
  * `GiveTempSpell` value and 461 of 469 `RemovesSpell` values (the other
  * eight are 0) is a `Spells` id; `Summon` values are `Monsters` ids
- * and `NoAttackIfItemNum` an `Items` id. `%Spell`, `SpellImmu`, `Patrol` and
+ * and `NoAttackIfItemNum` an `Items` id. `NoFirstKillDrop` is an `Items` id on
+ * all 23 Paradigm monsters carrying it (2026-12-05). `%Spell`, `SpellImmu`, `Patrol` and
  * `RechargeItem` are absent because their values are not row ids (`%Spell`
  * is 10 to 25, a chance).
  */
@@ -674,7 +689,8 @@ export const ABILITY_REFERS: Readonly<Partial<Record<number, ReferredTable>>> = 
   153: 'spell', // KillSpell
   160: 'spell', // GiveTempSpell
   12: 'mob', // Summon
-  185: 'item' // NoAttackIfItemNum
+  185: 'item', // NoAttackIfItemNum
+  1115: 'item' // NoFirstKillDrop
 };
 
 /** The realm's names for the rows some effects point at, by table and row id. */
@@ -1106,11 +1122,28 @@ export const ABILITY_SHAPE: Readonly<Record<number, AbilityShape>> = {
   /* Which classes may use it at all — see the `class` shape. */
   59: 'class', // ClassOk
   /*
-   * GreaterMUD's own, and all five are things a player acts on. Named only on
-   * that engine — `abilityName` returns null for a `greatermud`-only id asked
-   * about elsewhere, so a stock realm counts them as unread as before.
+   * GreaterMUD's own, and all of them are things a player acts on. Named only
+   * on that engine and Paradigm (`abilityWords`); `abilityName` returns null
+   * for a `greatermud`-only id asked about elsewhere.
    */
   1108: 'flag', // NotForPVP
+  // Seven Paradigm tokens, all zero. Not in `GreaterMUD.Module`'s enum; the
+  // name is MMUD-Explorer's.
+  1117: 'flag', // NotSellable
+  /*
+   * An item the monster does not drop on its first spawn: `Mob.CreateItems`
+   * compares each value with the item's `ItemTypeID`, so the value is an
+   * `Items` row (`alchemist` 974, `banshee` 906).
+   */
+  1115: 'reference', // NoFirstKillDrop
+  /*
+   * Read by presence only. `KaiBind` stops a mystic's kai regenerating and
+   * refuses a spell cast on oneself (`Player.cs:4887`, `:5888`); `Shadowform`
+   * hides race, class and build from `look` (`Player.ObjDesc`, `:5337`). The
+   * values (`shadowform` 4157) are read nowhere.
+   */
+  159: 'flag', // KaiBind
+  178: 'flag', // Shadowform
   // A magnitude the server compares against, not a yes/no: the five weapons
   // carrying it in the shipped realm state 1, 2 and 3.
   1101: 'points', // MeetsReqToHit
@@ -1323,18 +1356,6 @@ export const ABILITY_SHAPE: Readonly<Record<number, AbilityShape>> = {
   122: 'reference', // RemovesSpell
   160: 'reference', // GiveTempSpell
   185: 'reference' // NoAttackIfItemNum
-  /*
-   * Deliberately absent, and the last two ids the shipped realm uses that this
-   * client will not draw: `ShockMsg` (137, eight items) and `Shadowform` (178,
-   * one). Both carry a four-digit number — 3051 on `spiked shield`, 9652 on
-   * `death shroud` — and it resolves against nothing this project has. It is
-   * not a spell id, not an item id, and not a `TBInfo` textblock: every one of
-   * those values falls in a gap in that table's numbering (checked against
-   * `gmud20230902`, 2026-08-31). A `reference` shape would print `#3051`,
-   * which is the client half-reading a fact it does not hold, so they stay
-   * counted rather than named. When a capture shows what the server actually
-   * says when a spiked shield fires, this is the one line that reads them.
-   */
 };
 
 /**
@@ -1369,6 +1390,8 @@ export const ABILITY_INTERNAL: ReadonlySet<number> = new Set([
   120, // StartMsg — 356
   151, // EndCast — 168
   101, // ConfuseMsg — 107
+  // A `Messages` row: the three lines a shock shield prints (`HitCheckShockShield`).
+  137, // ShockMsg — 34 rows in Paradigm
   152, // Rune
   157 // ScatterItems — the realm's own cleanup spells
 ]);
@@ -1423,8 +1446,7 @@ export type AbilityTable = 'item' | 'mob' | 'spell' | 'race' | 'class';
 const BY_TABLE: ReadonlyArray<{
   readonly id: number;
   readonly tables: ReadonlySet<AbilityTable>;
-  /** `undefined` withdraws the shape for this table: read it as unreadable. */
-  readonly shape: AbilityShape | undefined;
+  readonly shape: AbilityShape;
 }> = [
   // 44 rows across monsters and classes, every one of them zero.
   { id: 51, tables: new Set<AbilityTable>(['mob', 'class']), shape: 'grant' },
@@ -1469,22 +1491,30 @@ const BY_TABLE: ReadonlyArray<{
   { id: 83, tables: new Set<AbilityTable>(['item']), shape: 'grant' },
   { id: 154, tables: new Set<AbilityTable>(['item']), shape: 'grant' },
   { id: 85, tables: new Set<AbilityTable>(['item', 'spell']), shape: 'grant' },
-  { id: 61, tables: new Set<AbilityTable>(['item']), shape: 'grant' },
-  /*
-   * `ClassOk` on the `Classes` table itself, which is incoherent as the name
-   * reads: a class does not restrict which classes may use it. One row states
-   * it — `Druid`, value 74 — and the realm has fifteen classes numbered 1 to
-   * 15, so 74 names none of them.
-   *
-   * `undefined` rather than a shape, which puts it in the "cannot read"
-   * counter. Drawn as `class` it fell through to a bare `#74`, which is
-   * precisely the half-read the `class` shape was introduced to stop — its own
-   * doc says `#12` under a `ClassOk` heading is the thing the counter exists to
-   * be honest about. What the pair means on a class row is unknown, and
-   * unknown is what the counter says.
-   */
-  { id: 59, tables: new Set<AbilityTable>(['class']), shape: undefined }
+  { id: 61, tables: new Set<AbilityTable>(['item']), shape: 'grant' }
 ];
+
+/**
+ * Ids the server reads on some tables and ignores on others, so a row on one
+ * of these tables is internal (`ABILITY_INTERNAL`).
+ *
+ * `ClassOk` on a class row: `Druid` states 74 in all three databases, and
+ * there is no class 74. `ItemType.ClassOK` is the only place the server reads
+ * the id, and it reads the item's own abilities, so the pair on a class does
+ * nothing. It was counted as unreadable until 2026-12-05.
+ */
+const INTERNAL_BY_TABLE: ReadonlyArray<{
+  readonly id: number;
+  readonly tables: ReadonlySet<AbilityTable>;
+}> = [{ id: 59, tables: new Set<AbilityTable>(['class']) }];
+
+/** Whether a pair is the server talking to itself on this table: neither drawn nor counted. */
+export function abilityIsInternal(id: number, table: AbilityTable): boolean {
+  return (
+    ABILITY_INTERNAL.has(id) ||
+    INTERNAL_BY_TABLE.some((entry) => entry.id === id && entry.tables.has(table))
+  );
+}
 
 /**
  * How to read a pair, given the table it came off.
@@ -1560,6 +1590,19 @@ export interface EffectWord {
 }
 
 /**
+ * Whether `readEffects` counts a pair as one the client cannot read on this
+ * realm: not internal, and either unnamed in the realm's words or unshaped.
+ */
+export function abilityIsQuiet(
+  id: number,
+  table: AbilityTable,
+  realm: RealmFamily | null
+): boolean {
+  if (abilityIsInternal(id, table)) return false;
+  return abilityName(id, abilityWords(realm)) === null || abilityIsUnread(id, table);
+}
+
+/**
  * Every `[id, value]` pair a row states, read into words — and how many it
  * could not read.
  *
@@ -1581,8 +1624,8 @@ export function readEffects(
   pairs: ReadonlyArray<readonly [number, number]>,
   options: {
     table: AbilityTable;
-    /** The realm on the other end; `abilityName` words three ids differently. */
-    family: 'greatermud' | 'other';
+    /** The realm on the other end, whose words (`abilityWords`) name the ids. */
+    realm: RealmFamily | null;
     /** The realm's class table, for an ability whose value is a class id. */
     classNames?: Record<number, string>;
     /** The names of the rows a `reference` value points at. See `ABILITY_REFERS`. */
@@ -1597,11 +1640,12 @@ export function readEffects(
 ): { shown: ReadEffect[]; quiet: number } {
   const {
     table,
-    family,
+    realm,
     classNames = {},
     referred = NO_REFERRED_NAMES,
     magnitudeElsewhere = false
   } = options;
+  const family = abilityWords(realm);
   /*
    * Collected by id, because the realm states a *set* as one pair per member:
    * `staff-sling` carries `[[59, 12], [59, 5]]`, which is "usable by Mage, and
@@ -1611,8 +1655,8 @@ export function readEffects(
   let quiet = 0;
   for (const [id, value] of pairs) {
     // The server talking to itself, drawn nowhere and confessed to nowhere.
-    if (ABILITY_INTERNAL.has(id)) continue;
-    if (abilityName(id, family) === null || abilityIsUnread(id, table)) {
+    if (abilityIsInternal(id, table)) continue;
+    if (abilityIsQuiet(id, table, realm)) {
       quiet += 1;
       continue;
     }

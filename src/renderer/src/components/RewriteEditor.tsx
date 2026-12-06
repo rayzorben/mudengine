@@ -895,7 +895,7 @@ const SAMPLE_SCROLL: ItemEntity = sampleItem('scroll', { encumbrance: 1 });
 function sampleEffects(item: ItemEntity): ReadEffects {
   const pairs = item.abilities;
   if (pairs === undefined || pairs.length === 0) return NO_EFFECTS;
-  return readEffects(pairs, { table: 'item', family: 'other' }, t);
+  return readEffects(pairs, { table: 'item', realm: null }, t);
 }
 
 /** The listing a design is previewed against: the character's own figures, and a sample of the rest. */

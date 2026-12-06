@@ -106,7 +106,7 @@ export function EffectList({
     pairs,
     {
       table,
-      family: realm === 'greatermud' ? 'greatermud' : 'other',
+      realm,
       classNames: names.classNames,
       referred: names.referred,
       magnitudeElsewhere

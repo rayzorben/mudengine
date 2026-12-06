@@ -296,7 +296,7 @@ describe('the pack', () => {
                   [2, 3],
                   [5, 15]
                 ],
-                { table: 'item', family: 'other' },
+                { table: 'item', realm: null },
                 t
               ),
               verdict: equipVerdict(wireItem('shimmering longsword'), wearer, t),

@@ -9,8 +9,10 @@ import {
   abilityIsNotable,
   abilityMagnitude,
   abilityWound,
+  abilityIsInternal,
   abilityIsUnread,
   abilityName,
+  abilityWords,
   abilityShape,
   capabilitiesOf,
   holdsMeditate,
@@ -68,6 +70,29 @@ describe('naming what an Abil-n means', () => {
   });
 
   /*
+   * Paradigm's database is a GreaterMUD one (`Info.Legit` 2) and carries the
+   * 1001+ ids. Read with the stock words, the `red skull`'s `VileWard 25`
+   * was `+1 more the client cannot read` (2026-12-05).
+   */
+  it('reads Paradigm with the GreaterMUD words', () => {
+    expect(abilityWords('greatermud')).toBe('greatermud');
+    expect(abilityWords('paradigm')).toBe('greatermud');
+    expect(abilityWords('majormud')).toBe('other');
+    expect(abilityWords(null)).toBe('other');
+    const t = (key: string): string => key;
+    const skull: Array<[number, number]> = [
+      [70, 10],
+      [110, 0],
+      [145, 10],
+      [1113, 25]
+    ];
+    const read = readEffects(skull, { table: 'item', realm: 'paradigm' }, t);
+    expect(read.shown.map((effect) => effect.label)).toContain('VileWard');
+    expect(read.quiet).toBe(0);
+    expect(readEffects(skull, { table: 'item', realm: 'majormud' }, t).quiet).toBe(1);
+  });
+
+  /*
    * Null, never `"Ability 9999"`. An id nothing names is a fact this client
    * does not have, and printing the number under a heading that looks like the
    * realm's own vocabulary is the lie `WORN_SLOT` is confined to one card to
@@ -102,11 +127,8 @@ describe('naming what an Abil-n means', () => {
   it('treats the shape table as the notable set', () => {
     expect(abilityIsNotable(46, 'item')).toBe(true);
     /*
-     * Named, and nothing here claims to know what its number means.
-     *
-     * `ShockMsg` rather than `Summon`, which was the example until 2026-08-31
-     * and is now a `reference` — the spell rows reached the card and `Summon`
-     * names the monster on 212 of them.
+     * Named, and a `Messages` row the server prints rather than a fact a
+     * player compares.
      */
     expect(abilityIsNotable(137, 'item')).toBe(false);
   });
@@ -123,15 +145,15 @@ describe('naming what an Abil-n means', () => {
   it('lets a zero-valued flag claim the thing it names', () => {
     const t = (key: string): string => key;
     const shown = (value: number): string[] =>
-      readEffects([[100, value]], { table: 'item', family: 'greatermud' }, t).shown.map(
+      readEffects([[100, value]], { table: 'item', realm: 'greatermud' }, t).shown.map(
         (effect) => effect.label
       );
     expect(shown(1)).toEqual(['LoyalItem']);
     expect(shown(0)).toEqual(['LoyalItem']);
     // And a flag draws its label alone: its presence is the whole fact.
-    expect(
-      readEffects([[100, 0]], { table: 'item', family: 'greatermud' }, t).shown[0]?.value
-    ).toBe('');
+    expect(readEffects([[100, 0]], { table: 'item', realm: 'greatermud' }, t).shown[0]?.value).toBe(
+      ''
+    );
   });
 
   /*
@@ -155,7 +177,7 @@ describe('naming what an Abil-n means', () => {
     const t = (key: string): string => key;
     // `black star key` carries `Del@Maint 0`, and goes at cleanup.
     expect(
-      readEffects([[119, 0]], { table: 'item', family: 'greatermud' }, t).shown.map((e) => e.label)
+      readEffects([[119, 0]], { table: 'item', realm: 'greatermud' }, t).shown.map((e) => e.label)
     ).toEqual(['Del@Maint']);
   });
 
@@ -199,10 +221,10 @@ describe('naming what an Abil-n means', () => {
     expect(ABILITY_SHAPE[103]).toBe('grant');
     const t = (key: string): string => key;
     expect(
-      readEffects([[31, 0]], { table: 'class', family: 'greatermud' }, t).shown.map((e) => e.value)
+      readEffects([[31, 0]], { table: 'class', realm: 'greatermud' }, t).shown.map((e) => e.value)
     ).toEqual(['']);
     expect(
-      readEffects([[31, 2]], { table: 'class', family: 'greatermud' }, t).shown.map((e) => e.value)
+      readEffects([[31, 2]], { table: 'class', realm: 'greatermud' }, t).shown.map((e) => e.value)
     ).toEqual(['cards.reference.item.effectPlus']);
   });
 
@@ -316,41 +338,75 @@ describe('naming what an Abil-n means', () => {
    */
   it('reads a flag whatever it holds, and counts only an unshaped id', () => {
     const t = (key: string): string => key;
-    const read = readEffects([[119, 646]], { table: 'item', family: 'greatermud' }, t);
+    const read = readEffects([[119, 646]], { table: 'item', realm: 'greatermud' }, t);
     expect(read.shown.map((e) => e.label)).toEqual(['Del@Maint']);
     expect(read.quiet).toBe(0);
     // And an unshaped id is unread wherever it appears.
-    expect(abilityIsUnread(137, 'item')).toBe(true);
+    expect(abilityIsUnread(11, 'item')).toBe(true);
   });
 
   /*
-   * `ClassOk` on the `Classes` table is incoherent as its name reads — a class
-   * does not restrict which classes may use it — and the one row stating it
-   * (`Druid`, 74) names none of the realm's fifteen classes. Drawn as a
-   * `class` it fell through to a bare `#74`, which is exactly the half-read
-   * that shape exists to prevent.
+   * `ClassOk` on a class row (`Druid`, 74) does nothing: the server reads the
+   * id only off an item (`ItemType.ClassOK`), and there is no class 74. It is
+   * internal there, neither drawn as `#74` nor counted as unreadable.
    */
-  it('withdraws a shape for a table where it makes no sense', () => {
+  it('reads ClassOk on a class row as internal', () => {
     expect(abilityShape(59, 'item')).toBe('class');
-    expect(abilityShape(59, 'class')).toBeUndefined();
-    expect(abilityIsUnread(59, 'class')).toBe(true);
+    expect(abilityIsInternal(59, 'class')).toBe(true);
+    expect(abilityIsInternal(59, 'item')).toBe(false);
+    const t = (key: string): string => key;
+    const druid = readEffects([[59, 74]], { table: 'class', realm: 'greatermud' }, t);
+    expect(druid).toEqual({ shown: [], quiet: 0 });
   });
 
   /*
-   * The two the client still will not read, and it is deliberate. Both carry a
-   * four-digit number that resolves against nothing this project has — not a
-   * spell, not an item, and not a `TBInfo` textblock. A `reference` shape would
-   * print `#3051`, which is the half-read fact the counter exists to confess
-   * rather than to dress up.
-   *
-   * Pinned so that giving either one a shape is a decision somebody makes on
-   * purpose, with a capture behind it.
+   * The two four-digit values, settled by the server source (2026-12-05).
+   * `ShockMsg` is the `Messages` row a shock shield prints
+   * (`HitCheckShockShield`; 3051 is "The shield spike stabs %s for %d
+   * damage!"), so it is internal like `ConfuseMsg`. `Shadowform` is read by
+   * presence only (`Player.ObjDesc`), so it is a flag and its 4157 is unread.
    */
-  it('still declines to read the two message ids, and says so', () => {
-    for (const id of [137, 178]) {
-      expect(abilityName(id, 'greatermud')).not.toBeNull();
-      expect(abilityIsNotable(id, 'item')).toBe(false);
-    }
+  it('reads ShockMsg as the server talking to itself and Shadowform as a flag', () => {
+    expect(abilityIsInternal(137, 'item')).toBe(true);
+    expect(ABILITY_SHAPE[178]).toBe('flag');
+    const t = (key: string): string => key;
+    const read = readEffects(
+      [
+        [72, 5],
+        [137, 3051],
+        [178, 4157]
+      ],
+      { table: 'item', realm: 'greatermud' },
+      t
+    );
+    expect(read.shown.map((effect) => effect.label)).toEqual(['ShockShield', 'Shadowform']);
+    expect(read.shown[1]?.value).toBe('');
+    expect(read.quiet).toBe(0);
+  });
+
+  /*
+   * The rest the three databases carry, from the GreaterMUD source:
+   * `KaiBind` is read by presence (`Player.cs:4887`), `NoFirstKillDrop` holds
+   * an item number (`Mob.CreateItems`), and `NotSellable` is a Paradigm flag
+   * MMUD-Explorer names.
+   */
+  it('reads KaiBind, NotSellable and NoFirstKillDrop', () => {
+    expect(ABILITY_SHAPE[159]).toBe('flag');
+    expect(ABILITY_SHAPE[1117]).toBe('flag');
+    expect(ABILITY_SHAPE[1115]).toBe('reference');
+    expect(ABILITY_REFERS[1115]).toBe('item');
+    const t = (key: string): string => key;
+    const read = readEffects(
+      [[1115, 974]],
+      {
+        table: 'mob',
+        realm: 'greatermud',
+        referred: { ...NO_REFERRED_NAMES, item: { 974: 'alder chest' } }
+      },
+      t
+    );
+    expect(read.shown[0]?.words).toEqual([{ text: 'alder chest', row: 'item' }]);
+    expect(read.quiet).toBe(0);
   });
 
   /*
@@ -550,7 +606,7 @@ describe('an effect whose value is another row', () => {
       [[LEARN_SPELL_ABILITY, 5079]],
       {
         table: 'item',
-        family: 'greatermud',
+        realm: 'greatermud',
         referred: { ...NO_REFERRED_NAMES, spell: { 5079: 'searing light' } }
       },
       t
@@ -562,7 +618,7 @@ describe('an effect whose value is another row', () => {
   it('keeps the number where no row answers to it', () => {
     const { shown } = readEffects(
       [[LEARN_SPELL_ABILITY, 5079]],
-      { table: 'item', family: 'greatermud' },
+      { table: 'item', realm: 'greatermud' },
       t
     );
     expect(shown[0]?.words).toEqual([

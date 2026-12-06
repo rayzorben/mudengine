@@ -201,7 +201,7 @@ function effectRows(worn: CompareSide, item: CompareSide, names: CompareNames): 
       side.item.abilities ?? [],
       {
         table: 'item',
-        family: names.family === 'greatermud' ? 'greatermud' : 'other',
+        realm: names.family,
         classNames: names.classNames,
         referred: names.referred
       },

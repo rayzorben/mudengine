@@ -10,6 +10,7 @@ import {
   ABILITY_INTERNAL,
   ABILITY_SHAPE,
   abilityIsNotable,
+  abilityIsQuiet,
   abilityIsUnread,
   abilityName,
   abilityShape,
@@ -151,38 +152,26 @@ describe.runIf(available)('the shipped realm reads its own effects', () => {
    * The measurement that says the work was worth doing, and the guard against
    * it silently regressing: before this change 1,415 of the realm's 1,698
    * items with effects carried at least one the client would not draw.
-   *
-   * Asserted as a ceiling rather than an exact figure — a realm rebuild may
-   * move it by a few — and what is left is almost entirely the server's own
-   * housekeeping: `Del@Maint`, `Remove@Maint` and the gang-house bookkeeping,
-   * which are cycle flags nobody standing in a shop can act on.
    */
-  it('leaves only a small remainder unread, and it is three ids', () => {
+  it('reads every effect on every item', () => {
     let withEffects = 0;
-    let withUnread = 0;
     const remaining = new Set<number>();
     for (const item of shippedItems()) {
       const pairs = item.ab ?? [];
       if (pairs.length === 0) continue;
       withEffects += 1;
-      const bad = pairs.filter(([id]) => !abilityIsNotable(id, 'item'));
-      if (bad.length > 0) withUnread += 1;
-      for (const [id] of bad) remaining.add(id);
+      for (const [id] of pairs.filter(([id]) => abilityIsQuiet(id, 'item', 'paradigm'))) {
+        remaining.add(id);
+      }
     }
     expect(withEffects).toBeGreaterThan(1_000);
-    expect(withUnread / withEffects).toBeLessThan(0.01);
     /*
-     * And it is *exactly* these three, not merely few: `ShockMsg`,
-     * `Shadowform` and `NotSellable`, whose values resolve against no table
-     * this project has. Asserted as a set so that a realm rebuild introducing
-     * a fourth unread id fails here rather than hiding under a percentage.
-     *
-     * `NotSellable` (1117) arrived with Paradigm's database on 2026-09-02, on
-     * seven items and reading 0 on every one of them. It is named in
-     * `ABILITY` and has no entry in `ABILITY_SHAPE`, which is what makes it
-     * unread — and a shape is not being guessed at from seven zeroes.
+     * None left since 2026-12-05. `ShockMsg` is a `Messages` row and internal,
+     * `Shadowform` and `NotSellable` are flags, and the GreaterMUD ids
+     * (`VileWard` on the `red skull`) are read with Paradigm's own words.
+     * Asserted as a set so a rebuild bringing a new unread id fails here.
      */
-    expect([...remaining].sort((a, b) => a - b)).toEqual([137, 178, 1117]);
+    expect([...remaining]).toEqual([]);
   });
 
   /*
@@ -358,65 +347,31 @@ describe.runIf(available)('the shipped realm reads its own effects', () => {
    * Before format 14 the four other tables showed *nothing* — not a gap the
    * counter could report, because the rows never reached a card. After it, and
    * after `ABILITY_INTERNAL` took the server's message plumbing out of the
-   * count, what is left is the same two ids everywhere.
+   * count, one id is left.
    */
-  it('leaves the same handful of ids unread across every table', () => {
+  it('leaves only 1174 unread across every table', () => {
     const remaining = new Set<number>();
     for (const which of ['items', 'mobs', 'spells', 'races', 'classes'] as const) {
       let withEffects = 0;
       let withUnread = 0;
       const table = TABLE_OF[which];
       for (const row of shipped(which)) {
-        const pairs = (row.ab ?? []).filter(([id]) => !ABILITY_INTERNAL.has(id));
         if ((row.ab ?? []).length === 0) continue;
         withEffects += 1;
-        const bad = pairs.filter(([id]) => abilityIsUnread(id, table));
+        const bad = (row.ab ?? []).filter(([id]) => abilityIsQuiet(id, table, 'paradigm'));
         if (bad.length > 0) withUnread += 1;
         for (const [id] of bad) remaining.add(id);
       }
-      /*
-       * A proportion for the big indexes and a plain count for the small ones:
-       * `classes` is fifteen rows, so the single `Druid` — whose `ClassOk 74`
-       * is deliberately unread, see `abilityShape` — is 6.7% on its own and a
-       * percentage says nothing useful about a table that size.
-       */
-      if (withEffects >= 100) {
-        /*
-         * Three per cent rather than two, and the extra one per cent is all
-         * `NoFirstKillDrop` (1115) on twenty-three of Paradigm's monsters —
-         * measured 2026-09-02, when the shipped world moved from GreaterMUD's
-         * database to Paradigm's. Raised rather than exempted because the set
-         * below is the assertion that actually bites: a *new* id fails there
-         * whatever this ratio does, and a ratio nobody can breach is a
-         * ceiling that has stopped measuring.
-         */
-        expect(withUnread / withEffects, `${which} still confessing`).toBeLessThan(0.03);
-      } else {
-        expect(withUnread, `${which} still confessing`).toBeLessThanOrEqual(1);
-      }
+      expect(withUnread, `${which} still confessing`).toBeLessThanOrEqual(1);
     }
     /*
-     * Every id the shipped realm states and this client cannot read, in one
-     * place. Each is a value the client holds and cannot draw, which is what
-     * the counter is for.
-     *
-     *   137   `ShockMsg`
-     *   178   `Shadowform`
-     *   1115  `NoFirstKillDrop`, 23 monsters
-     *   1117  `NotSellable`, 7 items, always 0
-     *   1174  unnamed in `ABILITY` at all, one monster
-     *
-     * The last three arrived with Paradigm's database (2026-09-02). 1115 and
-     * 1174 carry values in the 900–3,900 range on every row — the shape of a
-     * *reference* into some table, not the flag their names suggest, and
-     * which table is not known. `59` (`ClassOk`) left the list: it was here
-     * for GreaterMUD's Druid, and Paradigm's class table reads clean.
-     *
-     * Guessing a shape for any of them is the one thing that must not happen
-     * here: a wrong shape draws a confident sentence about an item somebody
-     * decides to buy with, where an unread id draws an honest "1 more".
+     * Every id the shipped realm states and this client cannot read. One is
+     * left (2026-12-05): 1174 on `serpentkin witchdoctor`, value 906. Neither
+     * MMUD-Explorer nor the GreaterMUD source names it, and GreaterMUD drops
+     * an id it has no constant for (`MobType.cs:186`). What Paradigm's server
+     * does with it is not known, so it stays counted.
      */
-    expect([...remaining].sort((a, b) => a - b)).toEqual([137, 178, 1115, 1117, 1174]);
+    expect([...remaining]).toEqual([1174]);
   });
 
   /*

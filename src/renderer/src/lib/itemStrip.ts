@@ -91,7 +91,7 @@ export function itemStrip(
     gates,
     {
       table: 'item',
-      family: names.family === 'greatermud' ? 'greatermud' : 'other',
+      realm: names.family,
       classNames: names.classNames,
       referred: names.referred
     },
