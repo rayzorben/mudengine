@@ -93,6 +93,7 @@ palette:
 # `drop`, `search`, `autoDeposit`, `openDoors`, `pickLocks`, `bashDoors`, `sneak`,
 # `runBetweenRounds`, `healParty`, `assistLeader`, `defendParty`, `restWithLeader`, `remotes`,
 # `gangpath` and `lookAtPlayers`; the rest are `connect`, `gear:restore`,
+# `route:open` (the route panel Ctrl/Cmd G opens, to pick a room and walk to it),
 # `loop:open` (the shelf of every loop), `loop:build` (the card a loop is drawn
 # on, by clicking rooms on the map), `move:toggle` -- one key for the whole
 # transport, which goes or stops whichever of a route and a loop is on -- and
@@ -121,6 +122,8 @@ toolbar:
     # corridor and off again -- and one you toggle that often behind a menu is
     # one you stop toggling.
     - search
+    # The route panel Ctrl/Cmd G opens: pick a room and walk to it.
+    - 'route:open'
     - 'loop:open'
     - 'move:toggle'
     # One room back the way you came, per press. A walk into a room nobody

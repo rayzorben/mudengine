@@ -492,10 +492,7 @@ export default function App() {
 
   const { browsing, close: closeBrowser, reveal } = useHomeBrowser(returnFocus);
 
-  /**
-   * Say the client is ready exactly once: several terminals register, and
-   * each announcing would be several (main's autoconnect latch is a backstop).
-   */
+  // Ready is said once: several terminals register (main's autoconnect latch is a backstop).
   useEffect(() => {
     api.clientReady();
   }, [api]);
@@ -983,6 +980,7 @@ export default function App() {
     reverseLoop,
     openLoops: loopsModal.toggle,
     openAreaSearch: trips.opens.areaSearch,
+    openRoute: toggleRoute,
     dial,
     hangUp,
     say: sayOnScreen,

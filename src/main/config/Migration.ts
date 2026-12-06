@@ -366,6 +366,7 @@ function migrateAll(options: MigrationOptions): void {
   statedLineOnEnter(home, note, options.template);
   theThemeFollowsTheSystem(home, note, options.template);
   theSetsLostAlways(home, note, options.template);
+  pinTheGoToButton(home, note);
 }
 
 /**
@@ -6730,6 +6731,17 @@ function pinTheGearButton(home: Home, note: (message: string) => void): void {
   if (pinOnToolbar(home, 'gear:restore', (ids) => ids.indexOf('connect') + 1)) {
     note(t('notices.migration.gearButtonPinned'));
   }
+}
+
+/**
+ * The Go To a Room button onto the toolbar, ahead of the Loops button as the
+ * shipped row has it (2026-12-06, the user's ask); on a row without that,
+ * ahead of the transport, else at the end. `pinTheGearButton`'s reason.
+ */
+function pinTheGoToButton(home: Home, note: (message: string) => void): void {
+  const before = (ids: ReadonlyArray<string | null>): number =>
+    ['loop:open', 'move:toggle'].map((id) => ids.indexOf(id)).find((at) => at >= 0) ?? ids.length;
+  if (pinOnToolbar(home, 'route:open', before)) note(t('notices.migration.goToPinned'));
 }
 
 /**

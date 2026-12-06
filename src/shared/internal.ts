@@ -3557,6 +3557,8 @@ export const DEFAULT_INTERNAL: InternalConfig = {
        * row for the same reason.
        */
       'search',
+      // The route panel `Ctrl/Cmd G` opens, for a player who has not found the key.
+      'route:open',
       // Where a loop is found, beside the controls that drive the one running.
       // Pinned rather than left to the kebab: this is the way in to four
       // hundred and twenty loops, and a shelf reachable only from a menu at

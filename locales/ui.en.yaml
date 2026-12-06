@@ -405,6 +405,8 @@ notices:
         {fileList}
     loopShelfPinned: A Loops button was added to your toolbar. It opens every loop the client knows.
       You can also press Ctrl/Cmd L, or the circular arrow next to the play controls.
+    goToPinned: A Go To a Room button was added to your toolbar, before Loops. It opens the
+      route panel, where you pick a room and walk there. Ctrl/Cmd G opens it too.
     tuningKeysChanged: 'Your internal.yaml was updated: added {added}; removed {removed}. The values
       are the defaults, so nothing behaves differently. They are just in the file you edit now.
       {file}'
@@ -2009,6 +2011,7 @@ toolbar:
   stopMoving: Stop Moving
   stepBack: Step Back One Room
   searchArea: Search the Area…
+  goTo: Go To a Room…
 tabs:
   # Characters other players share with yours, listed below your own on the
   # rail (todo 20261031-1156-01).

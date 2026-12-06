@@ -34,6 +34,8 @@ export type ToolbarItemId = AutomationSwitch | ToolbarActionId;
 export const TOOLBAR_ACTIONS = [
   'connect',
   'gear:restore',
+  /** The route panel, the one `Ctrl/Cmd G` opens: pick a room and walk to it. */
+  'route:open',
   'loop:open',
   'loop:build',
   /**
@@ -273,6 +275,12 @@ export interface ToolbarSubject {
   openBuilder: (() => void) | null;
   /** Open the Search the area dialog. Null on a pinned float for `openLoops`' reason. */
   openAreaSearch: (() => void) | null;
+  /**
+   * Open the route panel, or close it: what `Ctrl/Cmd G` does. Null on a
+   * pinned float for `openLoops`' reason: the panel plans from the shown
+   * character's room and walks that character.
+   */
+  openRoute: (() => void) | null;
 }
 
 /**
@@ -299,6 +307,7 @@ export function toolbarButtons(subject: ToolbarSubject): ToolbarButton[] {
     openLoops,
     openBuilder,
     openAreaSearch,
+    openRoute,
     canRestoreGear,
     restoreGear
   } = subject;
@@ -379,7 +388,26 @@ export function toolbarButtons(subject: ToolbarSubject): ToolbarButton[] {
           }
         ];
 
+  const goTo: ToolbarButton[] =
+    openRoute === null
+      ? []
+      : [
+          {
+            /*
+             * Beside the loop shelf, since both pick where to walk. Never
+             * disabled, because `Ctrl/Cmd G` opens the panel out of the
+             * realm too.
+             */
+            id: 'route:open',
+            label: t('toolbar.goTo'),
+            icon: 'route',
+            on: false,
+            run: openRoute
+          }
+        ];
+
   const transport: ToolbarButton[] = [
+    ...goTo,
     ...shelf,
     ...builder,
     {

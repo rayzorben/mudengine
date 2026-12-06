@@ -399,6 +399,8 @@ export interface CardContextInputs
   openLoops(): void;
   /** The Search the area dialog, which is the shown character's too. */
   openAreaSearch(): void;
+  /** The route panel opened or closed, as `Ctrl/Cmd G` does; the shown character's too. */
+  openRoute(): void;
   dial(id: SessionId): void;
   hangUp(id: SessionId): void;
   /** A sentence in a character's console, kept until that console is there. */
@@ -460,6 +462,7 @@ export function useCardContext({
   reverseLoop,
   openLoops,
   openAreaSearch,
+  openRoute,
   dial,
   hangUp,
   say,
@@ -699,7 +702,8 @@ export function useCardContext({
          */
         openLoops: shown ? openLoops : null,
         openBuilder: shown ? openBuilder : null,
-        openAreaSearch: shown ? openAreaSearch : null
+        openAreaSearch: shown ? openAreaSearch : null,
+        openRoute: shown ? openRoute : null
       };
     },
     [
@@ -714,7 +718,8 @@ export function useCardContext({
       stepBackIn,
       openLoops,
       openBuilder,
-      openAreaSearch
+      openAreaSearch,
+      openRoute
     ]
   );
 

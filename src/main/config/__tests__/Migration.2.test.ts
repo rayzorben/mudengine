@@ -498,6 +498,8 @@ toolbar:
       'autoBless',
       'autoRest',
       'loot',
+      // Go To a Room goes in ahead of the shelf (`pinTheGoToButton`).
+      'route:open',
       'loop:open',
       // The three transport keys this row shipped with are one button now, and
       // `theTransportBecameOneButton` renames the first of them in place —
@@ -545,6 +547,7 @@ toolbar:
     expect(pinned()).toEqual([
       'autoBless',
       'autoRest',
+      'route:open',
       'loop:open',
       'connect',
       'gear:restore',
@@ -875,6 +878,7 @@ tuning:
       'autoRest',
       'move:toggle',
       'move:back',
+      'route:open',
       'loop:open',
       'runBetweenRounds'
     ]);
@@ -933,6 +937,7 @@ describe('the gear button on an existing toolbar', () => {
       'automation',
       'autoBless',
       'autoRest',
+      'route:open',
       'loop:open',
       'move:back',
       'runBetweenRounds'
@@ -960,6 +965,7 @@ describe('the gear button on an existing toolbar', () => {
     migrate();
     expect(pinned()).toEqual([
       'gear:restore',
+      'route:open',
       'loop:open',
       'combat',
       'autoBless',
@@ -1011,6 +1017,7 @@ describe('the bless switch on an existing toolbar', () => {
       'autoBless',
       'autoRest',
       'loot',
+      'route:open',
       'loop:open',
       'move:toggle',
       'move:back',

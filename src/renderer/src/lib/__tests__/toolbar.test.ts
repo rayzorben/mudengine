@@ -32,6 +32,7 @@ const subject = (over: Partial<ToolbarSubject> = {}): ToolbarSubject => ({
   stepBack: vi.fn(),
   openLoops: vi.fn(),
   openAreaSearch: vi.fn(),
+  openRoute: vi.fn(),
   openBuilder: vi.fn(),
   ...over
 });
@@ -274,6 +275,34 @@ describe('the loop builder on the toolbar', () => {
       .find((button) => button.id === 'loop:build')
       ?.run();
     expect(openBuilder).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('Go To a Room on the toolbar', () => {
+  /* The route panel walks the shown character, so a pinned float's toolbar
+     does not draw the button. */
+  it('is not drawn where there is nobody to open it for', () => {
+    const ids = toolbarButtons(subject({ openRoute: null })).map((button) => button.id);
+    expect(ids).not.toContain('route:open');
+  });
+
+  it('sits ahead of the shelf, and is not greyed out of the realm', () => {
+    const buttons = toolbarButtons(subject({ inRealm: false }));
+    const ids = buttons.map((button) => button.id);
+    expect(ids.indexOf('route:open')).toBe(ids.indexOf('loop:open') - 1);
+    expect(buttons.find((button) => button.id === 'route:open')?.disabled).toBeUndefined();
+  });
+
+  it('is on the row a fresh client draws', () => {
+    expect(DEFAULT_INTERNAL.toolbar.pinned).toContain('route:open');
+  });
+
+  it('opens the route panel when pressed', () => {
+    const openRoute = vi.fn();
+    toolbarButtons(subject({ openRoute }))
+      .find((button) => button.id === 'route:open')
+      ?.run();
+    expect(openRoute).toHaveBeenCalledTimes(1);
   });
 });
 

@@ -53,6 +53,7 @@ export function cardInputs(
     reverseLoop: noop,
     openLoops: noop,
     openAreaSearch: noop,
+    openRoute: noop,
     dial: noop,
     hangUp: noop,
     say: noop,
