@@ -4,6 +4,7 @@
  * coloured is cut, folded and read for a chrome element to wear.
  */
 
+import type { AutomationSwitch } from '@shared/automationSwitches';
 import type { BlockType } from '@shared/blocks';
 import type { Vitals } from '@shared/character';
 import { parseRemoteReply, sheetFields } from '@shared/remotes';
@@ -22,13 +23,72 @@ export function phoneWanted(search: string, matches: boolean): boolean {
 /**
  * The shell's pages. A phone is mostly for watching a character the automation
  * plays (user, 2026-12-05), so the tab bar holds the four pages that is about
- * and More opens the Pack.
+ * and the control sheet in its middle opens the Pack.
  */
 export const PHONE_PAGES = ['watch', 'chat', 'go', 'loops', 'pack'] as const;
 export type PhonePage = (typeof PHONE_PAGES)[number];
 
-/** The pages on the tab bar, in its order; the rest are under More. */
+/** The pages on the tab bar, in its order; the control button sits between Chat and Go. */
 export const PHONE_NAV = ['watch', 'chat', 'go', 'loops'] as const satisfies readonly PhonePage[];
+
+/** The control sheet's groups of switches, in its order: the closed list beside its type. */
+export const SWITCH_GROUPS = [
+  'fighting',
+  'safety',
+  'resting',
+  'moving',
+  'loot',
+  'party',
+  'other'
+] as const;
+export type SwitchGroup = (typeof SWITCH_GROUPS)[number];
+
+/**
+ * The group each switch is listed under on the control sheet. Auto has a row
+ * of its own above them. A switch added to `AUTOMATION_SWITCHES` with no group
+ * here does not compile.
+ */
+export const SWITCH_GROUP: Record<Exclude<AutomationSwitch, 'automation'>, SwitchGroup> = {
+  combat: 'fighting',
+  retaliate: 'fighting',
+  retreat: 'safety',
+  fleeGoto: 'safety',
+  hangUp: 'safety',
+  autoRest: 'resting',
+  autoBless: 'resting',
+  invokeItems: 'resting',
+  healParty: 'resting',
+  sneak: 'moving',
+  provideLight: 'moving',
+  openDoors: 'moving',
+  pickLocks: 'moving',
+  bashDoors: 'moving',
+  runBetweenRounds: 'moving',
+  search: 'moving',
+  loot: 'loot',
+  drop: 'loot',
+  autoDeposit: 'loot',
+  supplies: 'loot',
+  gear: 'loot',
+  assistLeader: 'party',
+  defendParty: 'party',
+  attackLast: 'party',
+  restWithLeader: 'party',
+  remotes: 'other',
+  gangpath: 'other',
+  lookAtPlayers: 'other',
+  quests: 'other'
+};
+
+/** The group a switch is listed under, or null for Auto, which has its own row. */
+export function groupOf(name: AutomationSwitch): SwitchGroup | null {
+  return name === 'automation' ? null : SWITCH_GROUP[name];
+}
+
+/** A Safety switch that is off wears the warning tone: the character runs, teleports or hangs up less. */
+export function warnsOff(name: AutomationSwitch, on: boolean): boolean {
+  return !on && groupOf(name) === 'safety';
+}
 
 /** What Watch shows under the character: what happened, or the server's own text. */
 export const WATCH_FACES = ['story', 'terminal'] as const;

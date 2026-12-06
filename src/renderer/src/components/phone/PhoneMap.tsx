@@ -1,11 +1,11 @@
 /**
- * The Go page: the search field first, the rooms it finds under it (the rooms
- * walked to before, then the realm's), and the neighbourhood the character is
- * in. Single steps are in Watch's typing sheet. A name several rooms share lists
- * every one with its address; none is picked for the player. Walking is
- * `walkTo`, through the one navigation engine.
+ * The Go page: the walk under way with its Stop, the search field, the rooms
+ * it finds (the rooms walked to before, then the realm's), and the
+ * neighbourhood the character is in. Single steps are in Watch's typing
+ * sheet. A name several rooms share lists every one with its address; none is
+ * picked for the player. Walking is `walkTo`, through the one navigation engine.
  */
-import { memo, useMemo, useState } from 'react';
+import { memo, useMemo, useState, type ReactNode } from 'react';
 
 import type { CharacterState } from '@shared/character';
 import type { FoundRoom } from '@shared/destinations';
@@ -30,9 +30,11 @@ export interface PhoneMapProps {
   goTo(room: WorldRoom): void;
   /** Back to Watch once a room is chosen, to see the walk. */
   onChosen(): void;
+  /** The walk under way, with its Stop (`PhoneWalkCard`). */
+  walk: ReactNode;
 }
 
-function PhoneMap({ character, finds, load, search, goTo, onChosen }: PhoneMapProps) {
+function PhoneMap({ character, finds, load, search, goTo, onChosen, walk }: PhoneMapProps) {
   const rooms = useRoomMarks(finds, character.corpses);
   const [query, setQuery] = useState('');
   const [zoom, setZoom] = useState(() => tuning().mapRoomPixelsSparse);
@@ -48,6 +50,7 @@ function PhoneMap({ character, finds, load, search, goTo, onChosen }: PhoneMapPr
   );
   return (
     <div className="phone-map">
+      {walk}
       <input
         aria-label={t('phone.map.goAria')}
         className="phone-glass phone-find"

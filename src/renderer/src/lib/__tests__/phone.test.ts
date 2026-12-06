@@ -1,16 +1,20 @@
 import { describe, expect, it } from 'vitest';
 
+import { AUTOMATION_SWITCH_NAMES } from '@shared/automationSwitches';
 import type { LineTerminator } from '@shared/types';
 import {
   activityOf,
   filterOf,
   foldStatlines,
   fraction,
+  groupOf,
   inFilter,
   keyboardUp,
   phoneWanted,
   runsOf,
-  statPairs
+  statPairs,
+  SWITCH_GROUPS,
+  warnsOff
 } from '../phone';
 
 describe('phoneWanted', () => {
@@ -182,5 +186,23 @@ describe('keyboardUp', () => {
   it('does not take the browser bars for a keyboard', () => {
     expect(keyboardUp(860, 900, true)).toBe(false);
     expect(keyboardUp(900, 900, true)).toBe(false);
+  });
+});
+
+describe('the control sheet groups', () => {
+  it('lists every switch but Auto under a group, and every group has a switch', () => {
+    const grouped = AUTOMATION_SWITCH_NAMES.filter((name) => groupOf(name) !== null);
+    expect(grouped).toHaveLength(AUTOMATION_SWITCH_NAMES.length - 1);
+    expect(groupOf('automation')).toBeNull();
+    for (const group of SWITCH_GROUPS) {
+      expect(grouped.some((name) => groupOf(name) === group)).toBe(true);
+    }
+  });
+
+  it('warns on a Safety switch that is off, and on nothing else', () => {
+    expect(warnsOff('hangUp', false)).toBe(true);
+    expect(warnsOff('hangUp', true)).toBe(false);
+    expect(warnsOff('sneak', false)).toBe(false);
+    expect(warnsOff('automation', false)).toBe(false);
   });
 });

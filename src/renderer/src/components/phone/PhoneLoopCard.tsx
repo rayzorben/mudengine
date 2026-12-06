@@ -47,7 +47,7 @@ function PhoneLoopCard({ progress, tally, statsBase, art, stop }: PhoneLoopCardP
           <b>{progress.name ?? t('phone.loops.unnamed')}</b>
         </span>
         <button className="phone-danger" onClick={stop} type="button">
-          {t('phone.loops.stopButton')}
+          {t('phone.stop')}
         </button>
       </div>
       <div aria-hidden="true" className="phone-stops" />

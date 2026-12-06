@@ -412,6 +412,8 @@ export interface CardContextInputs
 
 export interface CardContexts {
   contextFor(sid: SessionId, v: SessionView, chrome: CardChrome): CardContext;
+  /** One character's toolbar, for the cards and the phone's control sheet. */
+  toolbarFor(sid: SessionId, v: SessionView): ToolbarSubject;
   /** One character's supplies and drop lists with their writes, held while the lists are. */
   suppliesBundle(sid: SessionId): SupplyList;
   /** One character's kept typing, for the game view's talk panel. */
@@ -658,6 +660,65 @@ export function useCardContext({
   );
 
   /**
+   * The toolbar for one character: its own switches, and what its buttons do.
+   * The cards' and the phone's control sheet's, so the two cannot disagree.
+   * Rebuilt per call: the subject embeds live state.
+   */
+  const toolbarFor = useCallback(
+    (sid: SessionId, v: SessionView): ToolbarSubject => {
+      const shown = sid === session;
+      return {
+        switches: automationSwitches(switchesFor(sid), v.automation.held),
+        connected: v.state.phase === 'connected',
+        // The same reading the cards' `inGame` makes: every card stays
+        // through a hang-up, and only what would send a command greys.
+        inRealm: v.character.phase === 'in-game',
+        dialWaits: dialWaits(v.state.phase),
+        // One reading of the two progresses, shared with the Navigation
+        // card, so the button and the card cannot disagree about whether
+        // this character is going anywhere.
+        movement: movementOf(v.walk, v.loop),
+        // Lit while any slot is recorded; a press with nothing off says so (todo 18).
+        canRestoreGear: canRestore(v.character.loadout),
+        restoreGear: () => void api.gear(sid, 'restore'),
+        setSwitch: (name, on) => void api.setAutomationSwitch(sid, name, on).then(sayRefusal(sid)),
+        connect: () => dial(sid),
+        disconnect: () => hangUp(sid),
+        // The picker is the card's; the toolbar presses play on whatever
+        // this character was last walking.
+        startMoving: () => startMovingIn(sid, null, null),
+        stopMoving: shown ? stopMoving : () => void api.stopMoving(sid),
+        stepBack: () => stepBackIn(sid, null),
+        /*
+         * The modal is the shown character's, like the route panel: it files
+         * into a scope and starts a loop, and both are addressed at whoever
+         * it was opened for. On a pinned float the button opens it for the
+         * character on screen rather than for the float's own — so it is
+         * `null` there and the button is not drawn, which is the rule a
+         * control bound to nowhere already follows in this client.
+         */
+        openLoops: shown ? openLoops : null,
+        openBuilder: shown ? openBuilder : null,
+        openAreaSearch: shown ? openAreaSearch : null
+      };
+    },
+    [
+      api,
+      switchesFor,
+      dial,
+      hangUp,
+      sayRefusal,
+      session,
+      startMovingIn,
+      stopMoving,
+      stepBackIn,
+      openLoops,
+      openBuilder,
+      openAreaSearch
+    ]
+  );
+
+  /**
    * Everything a card reads, addressed to one character.
    *
    * One builder for the shown character's cards and for another character's
@@ -764,41 +825,7 @@ export function useCardContext({
          * exact failure the tab rail's dial button records, applied to a row
          * of eight buttons at once.
          */
-        toolbar: {
-          switches: automationSwitches(switchesFor(sid), v.automation.held),
-          connected: v.state.phase === 'connected',
-          // The same reading the cards' `inGame` makes: every card stays
-          // through a hang-up, and only what would send a command greys.
-          inRealm: v.character.phase === 'in-game',
-          dialWaits: dialWaits(v.state.phase),
-          // One reading of the two progresses, shared with the Navigation
-          // card, so the button and the card cannot disagree about whether
-          // this character is going anywhere.
-          movement: movementOf(v.walk, v.loop),
-          // Lit while any slot is recorded; a press with nothing off says so (todo 18).
-          canRestoreGear: canRestore(v.character.loadout),
-          restoreGear: () => void api.gear(sid, 'restore'),
-          setSwitch: (name, on) =>
-            void api.setAutomationSwitch(sid, name, on).then(sayRefusal(sid)),
-          connect: () => dial(sid),
-          disconnect: () => hangUp(sid),
-          // The picker is the card's; the toolbar presses play on whatever
-          // this character was last walking.
-          startMoving: () => startMovingIn(sid, null, null),
-          stopMoving: shown ? stopMoving : () => void api.stopMoving(sid),
-          stepBack: () => stepBackIn(sid, null),
-          /*
-           * The modal is the shown character's, like the route panel: it files
-           * into a scope and starts a loop, and both are addressed at whoever
-           * it was opened for. On a pinned float the button opens it for the
-           * character on screen rather than for the float's own — so it is
-           * `null` there and the button is not drawn, which is the rule a
-           * control bound to nowhere already follows in this client.
-           */
-          openLoops: shown ? openLoops : null,
-          openBuilder: shown ? openBuilder : null,
-          openAreaSearch: shown ? openAreaSearch : null
-        },
+        toolbar: toolbarFor(sid, v),
         // Per client, not per character: which buttons somebody keeps to hand
         // is a fact about the person at the keyboard, so every character's
         // toolbar draws the same row with its own answers on it.
@@ -834,16 +861,12 @@ export function useCardContext({
       lookupName,
       pressure,
       remotesFor,
-      switchesFor,
       toolbarPins,
-      dial,
-      hangUp,
-      sayRefusal,
+      toolbarFor,
       selectPlayer,
       session,
       size,
       startMoving,
-      startMovingIn,
       stopMoving,
       navigationVisible,
       loops,
@@ -853,15 +876,12 @@ export function useCardContext({
       // left off this list is a stale closure a card acts on (todo 761).
       nameIndexes,
       realmAt,
-      openLoops,
-      openAreaSearch,
       peekRoom,
       endPeek,
       huntPanel,
-      createHunt,
-      stepBackIn
+      createHunt
     ]
   );
 
-  return { contextFor, suppliesBundle, keptFor };
+  return { contextFor, toolbarFor, suppliesBundle, keptFor };
 }

@@ -1,10 +1,11 @@
 /**
  * The Watch page, where the phone opens: the room's picture with the
- * character in it, the vitals, the running loop, then what happened (Story)
- * or the server's own text (Terminal). Typing is one button beside the two,
- * which opens the typing sheet; nothing on the page itself sends a command.
+ * character in it, the vitals, the walk or loop under way with its Stop, then
+ * what happened (Story) or the server's own text (Terminal). Typing is one
+ * button beside the two, which opens the typing sheet; nothing on the page
+ * itself sends a command.
  */
-import { memo, useCallback, useState } from 'react';
+import { memo, useCallback, useState, type ReactNode } from 'react';
 
 import type { CharacterState } from '@shared/character';
 import type { VitalsUiConfig } from '@shared/config';
@@ -30,6 +31,8 @@ export interface PhoneWatchProps {
   bands: VitalsUiConfig;
   /** What the running loop's card is drawn from. */
   loop: LoopFacts;
+  /** The walk under way, with its Stop (`PhoneWalkCard`). */
+  walk: ReactNode;
   story: readonly StoryEntry[];
   lines: readonly StreamLine[];
   /** Whether a touch keyboard is up: the banner and the loop give way to the text. */
@@ -52,6 +55,7 @@ function PhoneWatch({
   auto,
   bands,
   loop,
+  walk,
   story,
   lines,
   keyboard,
@@ -76,6 +80,7 @@ function PhoneWatch({
         />
       )}
       <PhoneVitals bands={bands} character={character} />
+      {!keyboard && face === 'story' && walk}
       {!keyboard && face === 'story' && <PhoneLoopCard {...loop} art={null} />}
       <div className="phone-faces" role="group" aria-label={t('phone.watch.facesAria')}>
         {WATCH_FACES.map((one) => (

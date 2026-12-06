@@ -1010,6 +1010,301 @@
   background: var(--phone-ember);
 }
 
+/* Above the sheets, so the control button that opened one closes it. */
+.phone-nav {
+  position: relative;
+  z-index: 3;
+}
+
+/* The control button: raised out of the bar, lit while Auto is on, ringing while moving. */
+.phone-shell .phone-nav .phone-control-button {
+  flex: none;
+  align-self: center;
+  width: 56px;
+  height: 56px;
+  margin-top: -22px;
+  border-radius: 50%;
+  background: var(--phone-ember-gradient);
+  color: var(--game-shade);
+  box-shadow:
+    0 0 0 4px var(--ink-void),
+    0 0 0 6px color-mix(in srgb, var(--phone-ember) 45%, transparent);
+}
+
+.phone-shell .phone-nav .phone-control-button[data-auto='off'] {
+  background: var(--game-line);
+  color: var(--text-hi);
+}
+
+.phone-control-button[data-auto='on']::after {
+  content: '';
+  position: absolute;
+  top: 2px;
+  right: 2px;
+  width: 12px;
+  height: 12px;
+  border: 2px solid var(--ink-void);
+  border-radius: 50%;
+  background: var(--ok);
+}
+
+.phone-control-button[data-moving='true'] {
+  animation: phone-ring var(--dur-pulse) ease-in-out infinite;
+}
+
+@keyframes phone-ring {
+  50% {
+    box-shadow:
+      0 0 0 4px var(--ink-void),
+      0 0 0 9px color-mix(in srgb, var(--phone-ember) 25%, transparent);
+  }
+}
+
+/* ----------------------------------------------------------- control sheet */
+
+/*
+ * Ends at the tab bar, which stays live under it: its 6px top padding, a
+ * `--phone-target` button, its bottom padding and its 1px seam.
+ */
+.phone-sheet-scrim.phone-control-scrim {
+  bottom: calc(6px + var(--phone-target) + max(8px, env(safe-area-inset-bottom)) + 1px);
+  align-items: flex-end;
+  padding-bottom: var(--phone-gap);
+}
+
+.phone-control {
+  width: 100%;
+  max-height: 100%;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: var(--phone-gap);
+  padding: 10px;
+  border-radius: var(--phone-radius);
+  background: var(--game-glass-strong);
+}
+
+.phone-control-moves {
+  display: grid;
+  grid-template-columns: 3fr 2fr;
+  gap: var(--phone-gap);
+}
+
+.phone-shell .phone-control-moves button {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: 8px 4px;
+  border-radius: 14px;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.phone-shell .phone-control button:disabled {
+  opacity: 0.4;
+}
+
+.phone-shell .phone-control-master,
+.phone-shell .phone-control-group > button {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  text-align: left;
+}
+
+.phone-shell .phone-control-master {
+  padding: 8px 12px;
+  border-radius: 14px;
+  background: var(--game-line);
+}
+
+.phone-shell .phone-control-master[aria-checked='true'] {
+  background: color-mix(in srgb, var(--ok) 14%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ok) 30%, transparent);
+}
+
+.phone-control-master > span,
+.phone-control-group > button > span {
+  flex: 1;
+  min-width: 0;
+}
+
+.phone-control-master small {
+  display: block;
+  color: var(--game-faint);
+  font-size: 11px;
+  font-weight: 400;
+}
+
+.phone-control-master[aria-checked='true'] small {
+  color: var(--ok);
+}
+
+/* A switch's track and knob, drawn after its label. */
+.phone-knob {
+  flex: none;
+  position: relative;
+  width: 38px;
+  height: 22px;
+  border-radius: 11px;
+  background: var(--game-line);
+  transition: background var(--dur-control);
+}
+
+.phone-knob::after {
+  content: '';
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: var(--text);
+  transition: left var(--dur-control);
+}
+
+[aria-checked='true'] > .phone-knob {
+  background: var(--ok);
+}
+
+[aria-checked='true'] > .phone-knob::after {
+  left: 19px;
+  background: var(--text-hi);
+}
+
+.phone-control-label {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  color: var(--game-faint);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.phone-shell .phone-control-label button {
+  min-height: 32px;
+  background: transparent;
+  color: var(--accent);
+  font-size: 12px;
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+.phone-tiles {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+}
+
+.phone-shell .phone-tile {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  min-height: 64px;
+  padding: 8px 4px;
+  border-radius: 14px;
+  border: 1px solid var(--game-line);
+  background: transparent;
+  color: var(--game-faint);
+  font-size: 11px;
+  line-height: 1.2;
+}
+
+.phone-tile > span {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+}
+
+.phone-shell .phone-tile[aria-pressed='true'] {
+  border-color: color-mix(in srgb, var(--phone-ember) 45%, transparent);
+  background: var(--phone-ember-wash);
+  color: var(--text-hi);
+}
+
+/* A Safety switch that is off: the character runs, teleports or hangs up less. */
+.phone-shell .phone-tile[data-warn='true'],
+.phone-shell .phone-control-group > button[data-warn='true'] {
+  color: var(--danger);
+}
+
+.phone-control-group {
+  border: 1px solid var(--game-line);
+  border-radius: 14px;
+}
+
+.phone-control-group > summary {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: var(--phone-target);
+  padding: 0 12px;
+  list-style: none;
+  color: var(--text-hi);
+}
+
+.phone-control-group > summary::-webkit-details-marker {
+  display: none;
+}
+
+.phone-control-group > summary b {
+  flex: 1;
+  font-weight: 600;
+}
+
+.phone-control-group > summary small {
+  color: var(--game-faint);
+}
+
+.phone-control-group > summary::after {
+  content: '›';
+  color: var(--game-faint);
+  transition: transform var(--dur-control);
+}
+
+.phone-control-group[open] > summary::after {
+  transform: rotate(90deg);
+}
+
+.phone-shell .phone-control-group > button {
+  padding: 0 12px;
+  border-top: 1px solid var(--game-line);
+  border-radius: 0;
+  background: transparent;
+  font-size: 13px;
+}
+
+.phone-control-foot {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--phone-gap);
+}
+
+.phone-shell .phone-control-foot button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+
+/* The walk's steps as one bar, filled as far as it has come. */
+.phone-walked {
+  height: 6px;
+  margin: 8px 0 6px;
+  border-radius: 3px;
+  background:
+    linear-gradient(var(--phone-ember), var(--phone-ember)) 0 0 / calc(100% * var(--phone-walked))
+      100% no-repeat,
+    var(--game-line);
+}
+
 /* ------------------------------------------------------- character switcher */
 
 .phone-sheet-scrim {

@@ -1340,9 +1340,34 @@ phone:
     go: Go
     loops: Loops
     pack: Pack
-    more: More
-  more:
-    aria: More
+  stop: Stop
+  control:
+    open: Controls
+    aria: Controls
+    auto: Auto
+    autoOn: On. The client fights, rests and moves for this character.
+    autoOff: Off. Only what you type is sent.
+    pinned: Pinned
+    edit: Edit
+    done: Done
+    editHint: Tap a switch to pin it here or take it off.
+    nonePinned: Nothing is pinned. Tap Edit to choose switches for this row.
+    all: All switches
+    onCount: '{on} of {all} on'
+    groupCount: '{on} of {all}'
+    group:
+      fighting: Fighting
+      safety: Safety
+      resting: Resting and spells
+      moving: Moving
+      loot: Cash and items
+      party: Party
+      other: Remotes and quests
+  walk:
+    aria: The walk under way
+    walking: Walking
+    unnamed: A room
+    steps: 'Step {done} of {total}'
   pack:
     find: Find an item
     filterAria: What to show
@@ -1411,7 +1436,6 @@ phone:
     unnamed: A loop
     stop: 'Stop {stop} of {stops}'
     stopAt: 'Stop {stop} of {stops} · {name}'
-    stopButton: Stop
     findAria: Find a loop
     find: Find a loop, an area or a room
     loading: Loading the loops.

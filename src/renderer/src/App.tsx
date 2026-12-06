@@ -643,8 +643,7 @@ export default function App() {
    */
   const openAlerted = useCallback(
     (id: SessionId) => {
-      // The window first: a tab switched behind a window nobody can see is a
-      // notification that did nothing.
+      // Window first: a tab switched behind an unseen window is a notification that did nothing.
       void api.raiseWindow();
       showSession(id);
     },
@@ -946,7 +945,7 @@ export default function App() {
   ]);
 
   /** Everything a card reads, addressed to one character. */
-  const { contextFor, suppliesBundle, keptFor } = useCardContext({
+  const { contextFor, toolbarFor, suppliesBundle, keptFor } = useCardContext({
     api,
     session,
     sessions,
@@ -1206,8 +1205,7 @@ export default function App() {
 
         {railVisible && (
           <Splitter
-            // The console's edge, beside the card rail: a drag moves whole
-            // columns, eighty to a hundred and twenty a pane.
+            // The console's edge beside the rail: a drag moves whole columns, 80 to 120 a pane.
             edge={railSide === 'right' ? 'left' : 'right'}
             label={t('splitter.aria.consoleWidth', CONSOLE_RANGE)}
             measure={measureConsole}
@@ -1281,9 +1279,11 @@ export default function App() {
           loops={loopsModal}
           openRouteOn={openRouteOn}
           onSelect={showSession}
+          pins={toolbarPins}
           searchRooms={searchRooms}
           session={session}
           sessions={sessions}
+          toolbarFor={toolbarFor}
           view={view}
         />
       )}
