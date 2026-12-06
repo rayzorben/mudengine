@@ -85,6 +85,7 @@ function roomRow(room: FoundRoom, deps: PaletteFindDeps, now: number): Command {
      * for the very rows most likely to be duplicates would be backwards.
      */
     hint: withMarks(foundRoomHint(room, now), room.nickname),
+    steps: room.steps,
     run: () => walkTo(room, deps)
   };
 }

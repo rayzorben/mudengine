@@ -39,7 +39,8 @@ const BANK = {
   name: 'Bank of Godfrey',
   exits: [],
   visitedAt: 1_000,
-  nickname: null
+  nickname: null,
+  steps: null
 };
 
 describe('the recent rows on the console menu', () => {

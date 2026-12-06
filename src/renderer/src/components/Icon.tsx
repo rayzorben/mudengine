@@ -105,7 +105,8 @@ export type IconName =
   | 'flame'
   | 'bag'
   | 'flag'
-  | 'stopwatch';
+  | 'stopwatch'
+  | 'footsteps';
 
 const ICONS: Record<IconName, ReactNode> = {
   /*
@@ -613,6 +614,15 @@ const ICONS: Record<IconName, ReactNode> = {
     <>
       <circle cx="12" cy="13.5" r="7.5" />
       <path d="M10 2.5h4M12 2.5V6M12 13.5V9.5M18 6.5l1.5-1.5" />
+    </>
+  ),
+  // Two footprints, one ahead of the other: a count of steps to a room.
+  footsteps: (
+    <>
+      <ellipse cx="8" cy="10" rx="3" ry="4.5" />
+      <path d="M6 18.5h4" />
+      <ellipse cx="16.5" cy="7.5" rx="3" ry="4.5" />
+      <path d="M14.5 16h4" />
     </>
   ),
   at: (

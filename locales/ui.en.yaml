@@ -10129,6 +10129,17 @@ rooms:
     levelTo: 'up to level {max}'
     marked: '{text} · {mark}'
     stopBefore: stop before entering
+  # How many steps away a found room is, on the pill ending its row, and the pill's tooltip.
+  steps:
+    about: '~{count}'
+    aboutTitle: About {count} steps from here
+    here: here
+    hereTitle: The room this character is in
+    none: no way
+    noneTitle: The world database has no way there from here
+    title:
+      many: '{count} steps from here'
+      one: '{count} step from here'
   visited:
     days: '{days}d {hours}h ago'
     hint: '{roomReference} · {agoText}'

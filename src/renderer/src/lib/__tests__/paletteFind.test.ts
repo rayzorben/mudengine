@@ -17,7 +17,8 @@ const room = (map: number, number: number, name: string, visitedAt: number | nul
   name,
   exits: [],
   visitedAt,
-  nickname: null
+  nickname: null,
+  steps: null
 });
 
 /** A plan of one step, or none, and whether it is blocked. */

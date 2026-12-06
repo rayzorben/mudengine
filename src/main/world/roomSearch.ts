@@ -13,17 +13,25 @@
  * 4. the rooms MegaMUD's goto list names so (`RoomNicknames`);
  * 5. the realm's own substring match on room names.
  *
- * Every row carries MegaMUD's name for its room where there is one.
+ * Once the client knows where the character stands, 4 and 5 are listed
+ * together nearest first, each the nearest so many of every match rather
+ * than the first so many its list holds (the user, 2026-12-06). The rooms
+ * walked to before stay newest first. Ranking every match of `e`, 48,623 of
+ * GreaterMUD's 55,806 rooms, took 14ms (measured 2026-12-06).
+ *
+ * Every row carries MegaMUD's name for its room where there is one, and how
+ * many moves away it is (`shared/stepsAway.ts`).
  */
 import type { FoundRoom, VisitedDestination } from '../../shared/destinations';
 import type { RoomNickname } from '../../shared/roomNicknames';
-import { asRoomReference, roomId, type WorldRoom } from '../../shared/world';
+import { nearestFirst, type StepsAway } from '../../shared/stepsAway';
+import { asRoomReference, roomId, type RoomId, type WorldRoom } from '../../shared/world';
 import type { NamedRoom, RoomNicknames } from './RoomNicknames';
 
 export interface RoomSearchParts {
   world: {
     get(map: number, room: number): WorldRoom | undefined;
-    searchByName(query: string): WorldRoom[];
+    searchByName(query: string, limit: number): WorldRoom[];
   };
   nicknames: Pick<RoomNicknames, 'byCode' | 'search' | 'nameOf'>;
   /** The destinations matching `query`, newest first, at most `limit`. */
@@ -32,10 +40,22 @@ export interface RoomSearchParts {
   recentShown: number;
   /** How many rooms MegaMUD's names may add. */
   nicknameRows: number;
+  /** How many rooms the realm's own names may add. */
+  nameRows: number;
+  /**
+   * The fewest moves to every room the world database has a way to from where the
+   * character stands (`navigation/reach.ts` › `neighbourhoodOf`); null while
+   * the client does not know where that is.
+   */
+  steps: ReadonlyMap<RoomId, number> | null;
 }
 
 export function findRooms(query: string, parts: RoomSearchParts): FoundRoom[] {
   const { world, nicknames } = parts;
+  // A sweep that holds nothing started from a room the realm does not have: nothing was measured.
+  const measured = parts.steps !== null && parts.steps.size > 0 ? parts.steps : null;
+  const away = (room: WorldRoom): StepsAway =>
+    measured === null ? null : (measured.get(roomId(room.map, room.room)) ?? 'none');
   const found = (
     room: WorldRoom,
     visitedAt: number | null,
@@ -43,6 +63,7 @@ export function findRooms(query: string, parts: RoomSearchParts): FoundRoom[] {
   ): FoundRoom => ({
     ...room,
     visitedAt,
+    steps: away(room),
     nickname: nickname ?? nicknames.nameOf(roomId(room.map, room.room))
   });
 
@@ -70,11 +91,33 @@ export function findRooms(query: string, parts: RoomSearchParts): FoundRoom[] {
 
   const coded = nicknames.byCode(query);
   const named = (each: NamedRoom): FoundRoom => found(each.room, null, each.nickname);
+  // Ranked before the cap: the nearest of every match, not of the first few a list holds.
+  const closest = <T>(
+    search: (limit: number) => T[],
+    limit: number,
+    room: (row: T) => WorldRoom
+  ): T[] =>
+    measured === null
+      ? search(limit)
+      : nearestFirst(search(Number.POSITIVE_INFINITY), (row) => away(room(row))).slice(0, limit);
   const rows = [
     ...recent,
     ...(coded === null ? [] : [named(coded)]),
-    ...nicknames.search(query, parts.nicknameRows).map(named),
-    ...world.searchByName(query).map((room) => found(room, null))
+    ...nearestFirst(
+      [
+        ...closest(
+          (limit) => nicknames.search(query, limit),
+          parts.nicknameRows,
+          (each) => each.room
+        ).map(named),
+        ...closest(
+          (limit) => world.searchByName(query, limit),
+          parts.nameRows,
+          (room) => room
+        ).map((room) => found(room, null))
+      ],
+      (row) => row.steps
+    )
   ];
   const seen = new Set<string>();
   return rows.filter((row) => {

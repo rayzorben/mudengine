@@ -1,12 +1,14 @@
 /**
  * The rooms a room search found, as the list under its field: the rooms walked
  * to before under *Recent*, newest first and saying when, then the realm's
- * other rooms (user, 2026-10-10). Main orders them so (`Invoke.searchRooms`);
+ * other rooms nearest first, each row ending in how many steps away it is
+ * (user, 2026-10-10 and 2026-12-06). Main orders them so (`Invoke.searchRooms`);
  * the route panel, the Map card's fields and the loop builder all draw this.
  * MegaMUD's name for a room goes before the realm's (`lib/nicknames.ts`).
  */
 import type { ReactNode } from 'react';
 
+import StepsAway from './StepsAway';
 import type { ListNavigation } from '../hooks/useListNavigation';
 import { t } from '../lib/i18n';
 import { foundRoomHint } from '../lib/visited';
@@ -58,6 +60,7 @@ export default function RoomMatches({
               >
                 <span>{nicknamedLabel(room)}</span>
                 <span className="hint">{withMarks(foundRoomHint(room, now), room.nickname)}</span>
+                <StepsAway steps={room.steps} />
               </button>
             </li>
           ])}

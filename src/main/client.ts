@@ -38,7 +38,7 @@ import { SaneDefaultsFile } from './config/SaneDefaultsFile';
 import { handleMonsterRules } from './app/monsterRuleHandlers';
 import { ShippedList } from './config/ShippedList';
 import { NicknameShelf, type RoomNicknames } from './world/RoomNicknames';
-import { findRooms } from './world/roomSearch';
+import { handleRoomSearch } from './app/roomSearchHandlers';
 import {
   asRoomNicknames,
   refusedEntryName,
@@ -2988,17 +2988,14 @@ function registerIpc(): void {
     return world ? world.mobNames() : [];
   });
 
-  handle(Invoke.searchRooms, (_caller, session: SessionId, query: string) => {
-    const world = worldFor(session);
-    if (!world) return [];
-    const { destinationsShown, nicknamesShown } = tuning().records;
-    return findRooms(query, {
-      world,
-      nicknames: nicknamesOf(world),
-      recent: (typed, limit) => destinationsFor(session).matching(typed, limit),
-      recentShown: destinationsShown,
-      nicknameRows: nicknamesShown
-    });
+  handleRoomSearch({
+    transport: platform.transport,
+    realm: (id) => {
+      const world = worldFor(id);
+      return world === undefined ? undefined : { world, nicknames: nicknamesOf(world) };
+    },
+    recent: (id, typed, limit) => destinationsFor(id).matching(typed, limit),
+    session: (id) => host?.get(id)?.manager
   });
   handle(Invoke.worldInfo, (_caller, session: SessionId) => {
     const world = worldFor(session);

@@ -145,9 +145,10 @@ describe('name lookup', () => {
   });
 
   it('searches by substring, capped', () => {
-    expect(graph.searchByName('mossy')).toHaveLength(2);
-    expect(graph.searchByName('godfrey')[0]?.room).toBe(9);
-    expect(graph.searchByName('')).toEqual([]);
+    expect(graph.searchByName('mossy', 25)).toHaveLength(2);
+    expect(graph.searchByName('mossy', 1)).toHaveLength(1);
+    expect(graph.searchByName('godfrey', 25)[0]?.room).toBe(9);
+    expect(graph.searchByName('', 25)).toEqual([]);
   });
 });
 

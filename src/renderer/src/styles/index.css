@@ -3742,6 +3742,60 @@ kbd {
   font-size: var(--font-micro);
 }
 
+/* The hint and the step count end the row together; the name takes the rest. */
+.route-matches .hint {
+  margin-left: auto;
+  padding-left: 8px;
+}
+
+/*
+ * How many steps away a found room is (`StepsAway`): a tonal pill in the
+ * band's hue, the counts right-aligned in one column so they read down the
+ * list. A room with no way to it is dashed.
+ */
+.steps-away {
+  --steps-hue: var(--text-lo);
+  align-items: center;
+  background: color-mix(in srgb, var(--steps-hue) 14%, transparent);
+  border: var(--rule) solid color-mix(in srgb, var(--steps-hue) 38%, transparent);
+  border-radius: var(--r-pill);
+  color: var(--steps-hue);
+  display: inline-flex;
+  flex: 0 0 auto;
+  font-family: var(--font-mono);
+  font-size: var(--font-micro);
+  font-variant-numeric: tabular-nums;
+  gap: 4px;
+  justify-content: flex-end;
+  margin-left: 8px;
+  min-width: 7ch;
+  padding: 0 7px;
+  white-space: nowrap;
+}
+
+.steps-away .icon {
+  flex: 0 0 auto;
+  height: 1em;
+  width: 1em;
+}
+
+.steps-away[data-band='here'] {
+  --steps-hue: var(--accent);
+}
+
+.steps-away[data-band='near'] {
+  --steps-hue: var(--ok);
+}
+
+.steps-away[data-band='mid'] {
+  --steps-hue: var(--pending);
+}
+
+.steps-away[data-band='none'] {
+  --steps-hue: var(--danger);
+  border-style: dashed;
+}
+
 .route-head {
   align-items: center;
   display: flex;

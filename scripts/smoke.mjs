@@ -3300,6 +3300,36 @@ const wheelOver = (fractionX, fractionY, deltaY) =>
   await waitFor(async () =>
     evaluate(`!!document.querySelector('.route-matches li[data-active="true"] button')`)
   );
+  /*
+   * Every room listed says how many steps away it is, and the rooms not
+   * walked to before run nearest first, one with no way last
+   * (`shared/stepsAway.ts`). Read off `data-steps`, the count before rounding.
+   */
+  {
+    const listed = JSON.parse(
+      await evaluate(`
+        JSON.stringify(
+          [...document.querySelectorAll('.route-matches li:not(.room-matches-group)')].map((li) => ({
+            visited: li.dataset.visited === 'true',
+            steps: li.querySelector('.steps-away')?.dataset.steps ?? null
+          }))
+        )
+      `)
+    );
+    const rank = (row) => (row.steps === 'none' ? Number.POSITIVE_INFINITY : Number(row.steps));
+    const others = listed.filter((row) => !row.visited).map(rank);
+    check(
+      listed.length > 0 && listed.every((row) => row.steps !== null),
+      'every room a search lists says how many steps away it is',
+      JSON.stringify(listed.slice(0, 5))
+    );
+    check(
+      others.every((steps, index) => index === 0 || others[index - 1] <= steps),
+      'and the rooms not walked to before are listed nearest first',
+      JSON.stringify(listed.slice(0, 8))
+    );
+    await capture('smoke-route-matches.png', 'the rooms a search lists, nearest first');
+  }
   await press('Enter', 'Enter', 13);
   const plan = await readUntil(
     () =>

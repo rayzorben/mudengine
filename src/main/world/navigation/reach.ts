@@ -15,3 +15,16 @@ export function reachOf(
 ): ReadonlyMap<RoomId, number> {
   return world.withinSteps(from, Number.POSITIVE_INFINITY, traveller);
 }
+
+/**
+ * Every room the world database has a way to from a room, for nobody in particular: a
+ * door, a key or a level gate is an exit like any other, and the route a
+ * reader then asks for prices it. How far a room search says a room is
+ * (`roomSearch.ts`), where a room behind a door is still so many steps away.
+ */
+export function neighbourhoodOf(
+  world: Pick<WorldGraph, 'withinSteps'>,
+  from: RoomId
+): ReadonlyMap<RoomId, number> {
+  return world.withinSteps(from, Number.POSITIVE_INFINITY);
+}

@@ -2,11 +2,13 @@ import { Fragment, useEffect, useMemo, useRef, useState, type KeyboardEvent } fr
 
 import Icon, { type IconName } from './Icon';
 import ClearField from './ClearField';
+import StepsAwayPill from './StepsAway';
 import { keepFocus } from '../lib/focus';
 import { t } from '../lib/i18n';
 import { chord } from '../lib/platform';
 import { useListNavigation } from '../hooks/useListNavigation';
 import { tuning } from '../lib/tuning';
+import type { StepsAway } from '@shared/stepsAway';
 import { errorMessage } from '@shared/values';
 
 /**
@@ -66,6 +68,8 @@ export interface Command {
   keywords?: string[];
   /** Shown right-aligned: the equivalent shortcut, or the current value. */
   hint?: string;
+  /** How many steps away the room a found row walks to is, drawn after the hint. */
+  steps?: StepsAway;
   /**
    * Found by searching rather than part of the client's own vocabulary.
    *
@@ -445,6 +449,7 @@ export default function CommandPalette({
                       <Icon name={command.icon} />
                       <span>{command.label}</span>
                       {command.hint && <span className="hint">{command.hint}</span>}
+                      {command.steps !== undefined && <StepsAwayPill steps={command.steps} />}
                       {/*
                         No pin on a found row. It exists for as long as the
                         query that found it, so a shelf entry naming one would

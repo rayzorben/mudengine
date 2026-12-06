@@ -2093,8 +2093,8 @@ export class WorldGraph {
     return this.byName.get(name.trim().toLowerCase()) ?? [];
   }
 
-  /** Substring search, for a room picker. Capped so a short query cannot hang. */
-  searchByName(query: string, limit = 25): WorldRoom[] {
+  /** Substring search, for a room picker, the first `limit` in build order (`records.roomsShown`). */
+  searchByName(query: string, limit: number): WorldRoom[] {
     const needle = query.trim().toLowerCase();
     if (needle.length === 0) return [];
 

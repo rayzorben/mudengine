@@ -47,8 +47,8 @@ const ROOMS = [
 
 const realm = (rooms: readonly WorldRoom[]): NicknameRooms & RoomSearchParts['world'] => ({
   get: (map, number) => rooms.find((each) => each.map === map && each.room === number),
-  searchByName: (query) =>
-    rooms.filter((each) => each.name.toLowerCase().includes(query.toLowerCase()))
+  searchByName: (query, limit = 25) =>
+    rooms.filter((each) => each.name.toLowerCase().includes(query.toLowerCase())).slice(0, limit)
 });
 
 describe('MegaMUD room names on a realm', () => {
@@ -172,7 +172,11 @@ describe("the player's own room names", () => {
 
 describe('a room search', () => {
   const world = realm(ROOMS);
-  const parts = (visited: string[] = []): RoomSearchParts => ({
+  const parts = (
+    visited: string[] = [],
+    measured: Pick<RoomSearchParts, 'steps' | 'nameRows'> = { steps: null, nameRows: 25 }
+  ): RoomSearchParts => ({
+    ...measured,
     world,
     nicknames: new RoomNicknames([VORTEX, FORK], world),
     recent: (query, limit) =>
@@ -203,6 +207,60 @@ describe('a room search', () => {
     const [byAddress] = findRooms('3/784', parts());
     expect(byAddress?.nickname?.code).toBe('VXDF');
     expect(findRooms('3/785', parts())[0]?.nickname).toBeNull();
+  });
+
+  describe('once the character is placed', () => {
+    const far = realm([
+      room(5, 1, 'Old Forest'),
+      room(5, 2, 'Old Forest'),
+      room(5, 3, 'Old Forest'),
+      room(5, 4, 'Old Forest')
+    ]);
+    // 5/3 is in no sweep: the realm has no way there from where the character stands.
+    const steps = new Map([
+      ['5/1', 30],
+      ['5/2', 3],
+      ['5/4', 12]
+    ]);
+    const found = (visited: string[], nameRows: number, swept: typeof steps | null = steps) =>
+      findRooms('forest', {
+        ...parts(visited, { steps: swept, nameRows }),
+        world: far,
+        nicknames: new RoomNicknames([], far)
+      }).map((each) => [`${each.map}/${each.room}`, each.steps]);
+
+    it('lists the rooms nearest first, one with no way last, each with its steps', () => {
+      expect(found([], 25)).toEqual([
+        ['5/2', 3],
+        ['5/4', 12],
+        ['5/1', 30],
+        ['5/3', 'none']
+      ]);
+    });
+
+    it('keeps the nearest of every match, not of the first few the realm lists', () => {
+      expect(found([], 2)).toEqual([
+        ['5/2', 3],
+        ['5/4', 12]
+      ]);
+    });
+
+    it('leaves a room walked to before on top, with its steps', () => {
+      expect(found(['5/1'], 25).map(([id]) => id)).toEqual(['5/1', '5/2', '5/4', '5/3']);
+      expect(found(['5/1'], 25)[0]).toEqual(['5/1', 30]);
+    });
+
+    it('says nothing of distance, in the realm order, while the character is unplaced', () => {
+      const unplaced = [
+        ['5/1', null],
+        ['5/2', null],
+        ['5/3', null],
+        ['5/4', null]
+      ];
+      expect(found([], 25, null)).toEqual(unplaced);
+      // A sweep from a room the realm does not have reaches nothing.
+      expect(found([], 25, new Map())).toEqual(unplaced);
+    });
   });
 });
 

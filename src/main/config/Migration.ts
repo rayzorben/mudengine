@@ -9664,6 +9664,8 @@ function theTuningBlockGainedKeys(
     // A browser tab loads pictures over HTTP, and is sent a long message in parts (2026-12-06).
     for (const key of ['pictureLinkChars', 'picturesBytes', 'partChars'] as const)
       addKey('web', key, DEFAULT_INTERNAL.tuning.web[key]);
+    // How many rooms the realm's names add to a room search, nearest first (2026-12-06).
+    addKey('records', 'roomsShown', DEFAULT_INTERNAL.tuning.records.roomsShown);
 
     /** A key this build no longer reads, taken out rather than left to mean nothing. */
     const dropKey = (group: string, key: string): void => {

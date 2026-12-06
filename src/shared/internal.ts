@@ -2320,6 +2320,11 @@ const TUNING_DEFAULTS = {
     /** Rooms MegaMUD's room names add to a search, after the recent ones (todo 144). */
     nicknamesShown: 25,
     /**
+     * Rooms the realm's own names add to a search: the first so many it lists,
+     * or the nearest so many once the client knows where the character stands.
+     */
+    roomsShown: 25,
+    /**
      * How long after the window opens MegaMUD's room names are read, so the
      * first room search does not pay for it (a 60ms parse cold, 2026-10-16).
      */
