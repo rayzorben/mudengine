@@ -1234,6 +1234,15 @@ describe('the receipt for an addressed message carries what was said', () => {
     expect(block.groups['sent']).toBeUndefined();
   });
 
+  it('binds a refusal to the oldest telepath, and the next receipt to the one after', () => {
+    // Yang to Rayzor on MajorBBS, 2026-12-06: the fifth of five refused.
+    const read = sends('/Rayzor @health', '/Rayzor {mudengine 0.14.1}');
+    const refused = read('--- Telepath Not Sent ---');
+    expect(refused.type).toBe('telepath-refused');
+    expect(refused.groups).toMatchObject({ player: 'Rayzor', sent: '@health' });
+    expect(read('--- Telepath Sent to Rayzor ---').groups['sent']).toBe('{mudengine 0.14.1}');
+  });
+
   it('survives an unrelated command sent behind it', () => {
     // The server answers in order: the receipt for `/soul hi` still means
     // `/soul hi` after an `n` has gone out behind it.

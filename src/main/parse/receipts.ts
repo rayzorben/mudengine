@@ -15,6 +15,8 @@ import { tuning } from '../app/tuning';
 interface Addressed {
   sigil: '/' | '>';
   name: string;
+  /** The name as the command spelled it, for `telepath-refused`. */
+  typed: string;
   body: string;
   /** The whole command as sent, for `refused`. */
   command: string;
@@ -44,6 +46,7 @@ export class Receipts {
     this.addressed.push({
       sigil: address[1] as '/' | '>',
       name: address[2]!.toLowerCase(),
+      typed: address[2]!,
       body: address[3]!.trim(),
       command
     });
@@ -85,6 +88,10 @@ export class Receipts {
    * the recipient speaking.
    */
   bind(type: BlockType, groups: Record<string, string | undefined>): void {
+    if (type === 'telepath-refused') {
+      this.bindRefusal(groups);
+      return;
+    }
     if (
       type !== 'conversation-telepath' &&
       type !== 'conversation-directed' &&
@@ -100,9 +107,8 @@ export class Receipts {
       return;
     }
     const sigil = type === 'conversation-telepath' ? '/' : '>';
-    // `/p soul hi` is a page (`bindPage`), never a telepath to somebody named P.
     const matches = (sent: Addressed): boolean =>
-      sent.sigil === sigil && !(sigil === '/' && sent.name === 'p') && to.startsWith(sent.name);
+      sent.sigil === sigil && !isPage(sent) && to.startsWith(sent.name);
     const at = this.addressed.findIndex(matches);
     if (at < 0) return;
     const first = this.addressed[at]!;
@@ -113,13 +119,28 @@ export class Receipts {
   }
 
   /**
+   * `--- Telepath Not Sent ---`, which names nobody, bound to the oldest
+   * telepath still waiting, since the server answers in order. Left queued,
+   * the refused send took the next `Telepath Sent` receipt and every later
+   * one bound a body one send early (Yang to Rayzor on MajorBBS, 2026-12-06).
+   */
+  private bindRefusal(groups: Record<string, string | undefined>): void {
+    const at = this.addressed.findIndex((sent) => sent.sigil === '/' && !isPage(sent));
+    if (at < 0) return;
+    const refused = this.addressed[at]!;
+    groups['player'] = refused.typed;
+    groups['sent'] = refused.body;
+    this.addressed = this.addressed.filter((_, i) => i !== at);
+  }
+
+  /**
    * `---Page sent to soul---`, bound to the `/p soul hi` that sent it. The
    * queue reads that command as a telepath to `p`, so the account is the
    * body's first word and the message the rest.
    */
   private bindPage(to: string, groups: Record<string, string | undefined>): void {
     const at = this.addressed.findIndex((sent) => {
-      if (sent.sigil !== '/' || sent.name !== 'p') return false;
+      if (!isPage(sent)) return false;
       const account = sent.body.split(/\s+/, 1)[0]!.toLowerCase();
       return to.startsWith(account);
     });
@@ -129,4 +150,9 @@ export class Receipts {
     if (said.length > 0 && /\s/.test(body)) groups['sent'] = said;
     this.addressed = this.addressed.filter((_, i) => i !== at);
   }
+}
+
+/** `/p soul hi` is a page (`bindPage`), never a telepath to somebody named P. */
+function isPage(sent: Addressed): boolean {
+  return sent.sigil === '/' && sent.name === 'p';
 }

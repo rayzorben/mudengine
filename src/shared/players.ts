@@ -595,7 +595,10 @@ export function toFacts(record: PlayerFacts): PlayerFacts {
     className: record.className,
     gangRank: record.gangRank,
     client: record.client,
-    extendedRemotes: record.extendedRemotes,
+    // What their client answered, never silence: a lapse is often a telepath
+    // the server refused (MajorBBS), and kept for good it would stop `@version`
+    // being asked in every later session. It settles the session alone.
+    extendedRemotes: record.client === null ? 'unknown' : record.extendedRemotes,
     equipment: record.equipment,
     equipmentAt: record.equipmentAt,
     lastRoom: record.lastRoom,
@@ -649,6 +652,11 @@ export function mergeFacts<T extends PlayerFacts>(base: T, incoming: PlayerFacts
     race: pick(base.race, incoming.race),
     className: pick(base.className, incoming.className),
     gangRank: pick(base.gangRank, incoming.gangRank),
+    // Left out until 2026-12-05, so a `@version` answer never outlived its
+    // session and every join asked again (Yang and Rayzor on MajorBBS).
+    client: pick(base.client, incoming.client),
+    extendedRemotes:
+      pick(unsettled(base.extendedRemotes), unsettled(incoming.extendedRemotes)) ?? 'unknown',
     equipment: kit ? incoming.equipment : base.equipment,
     equipmentAt: kit ? incoming.equipmentAt : base.equipmentAt,
     vitals: quoted ? incoming.vitals : base.vitals,
@@ -659,6 +667,11 @@ export function mergeFacts<T extends PlayerFacts>(base: T, incoming: PlayerFacts
     lastSeen: Math.max(base.lastSeen, incoming.lastSeen)
   };
   return sameFacts(base, after) && after.lastSeen === base.lastSeen ? base : after;
+}
+
+/** `unknown` is nobody having said, so it never overwrites an answer, as null never does. */
+function unsettled(reach: PlayerFacts['extendedRemotes']): 'yes' | 'no' | null {
+  return reach === 'unknown' ? null : reach;
 }
 
 /**
@@ -680,6 +693,8 @@ export function sameFacts(a: PlayerFacts, b: PlayerFacts): boolean {
     a.race === b.race &&
     a.className === b.className &&
     a.gangRank === b.gangRank &&
+    a.client === b.client &&
+    a.extendedRemotes === b.extendedRemotes &&
     sameEquipment(a.equipment, b.equipment) &&
     a.equipmentAt === b.equipmentAt &&
     sameVitals(a.vitals, b.vitals) &&

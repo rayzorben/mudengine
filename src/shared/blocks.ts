@@ -832,6 +832,15 @@ export type BlockType =
    */
   | 'autocombat-refused'
   /**
+   * `--- Telepath Not Sent ---`, the server refusing this character's oldest
+   * telepath still waiting for a receipt. It names nobody; `Receipts` binds
+   * `player` (as typed) and `sent` (the body). MajorBBS refuses a telepath to
+   * a player in a burst or walking in, and takes it again a second or two
+   * later (OCI's wire, 48 refusals on Yang and Rayzor, 2026-11-28 to 12-06;
+   * walking in: `2026-12-02_02-30-07_rayzormajor.mudcap.jsonl` t=222098).
+   */
+  | 'telepath-refused'
+  /**
    * `Please be more specific.  You could have meant any of these:` — a look or
    * a command whose argument reached more than one thing.
    *
@@ -1226,6 +1235,7 @@ const DOMAIN_OF: Record<BlockType, BlockDomain> = {
   'command-refused': 'failure',
   'sys-refused': 'failure',
   'autocombat-refused': 'failure',
+  'telepath-refused': 'failure',
   'target-missing': 'failure',
   'target-ambiguous': 'failure',
   'open-failed': 'failure',

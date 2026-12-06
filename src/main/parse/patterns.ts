@@ -2290,6 +2290,13 @@ export const RULES: Rule[] = [
    */
   { type: 'autocombat-refused', pattern: /^You may not be in autocombat when you do that\.$/ },
   /*
+   * A telepath the server would not deliver. MajorBBS, OCI's wire
+   * (`logs/2026-12-06_03-06-05_yangmajor.log:300`, the fifth of five sent in
+   * one second); GreaterMUD prints it for a player not taking telepaths
+   * (`CommManager.cs`). Bound to its telepath by `Receipts`.
+   */
+  { type: 'telepath-refused', pattern: /^--- Telepath Not Sent ---/ },
+  /*
    * The command was thrown away before the server even looked at it.
    *
    * `ActionFigure.CheckConfusion` runs at the top of `Player.HandleCommand` —

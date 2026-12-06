@@ -62,6 +62,24 @@ describe('folding what the realm knows into a record', () => {
     expect(mergeFacts(base, facts({ equipment: [], equipmentAt: 901 })).equipment).toEqual([]);
   });
 
+  it('keeps the client a @version named, and unknown never undoes an answer', () => {
+    const base = facts();
+    const told = mergeFacts(base, facts({ client: 'mudengine 0.14.1', extendedRemotes: 'yes' }));
+    expect(told).toMatchObject({ client: 'mudengine 0.14.1', extendedRemotes: 'yes' });
+    expect(mergeFacts(told, facts({ lastSeen: 2_000 })).extendedRemotes).toBe('yes');
+    expect(
+      mergeFacts(told, facts({ lastSeen: 2_000, extendedRemotes: 'no' })).extendedRemotes
+    ).toBe('no');
+  });
+
+  it('sends the book an answer, never silence', () => {
+    // A lapse is often a refused telepath (MajorBBS); kept, @version would never be asked again.
+    expect(toFacts(facts({ extendedRemotes: 'no' })).extendedRemotes).toBe('unknown');
+    expect(toFacts(facts({ client: 'MegaMUD 2.1', extendedRemotes: 'no' })).extendedRemotes).toBe(
+      'no'
+    );
+  });
+
   it('moves a room and a quotation by their own clocks', () => {
     const base = facts({
       lastRoom: '1/1',

@@ -164,6 +164,7 @@ import { AbilitiesRemote } from './AbilitiesRemote';
 import type { Quest } from '../../shared/quests';
 import type { CastLight } from '../../shared/castLight';
 import { ASK_LIGHT, LightAsk } from './LightAsk';
+import { TelepathResend } from './TelepathResend';
 import { LightGiver } from './LightGiver';
 
 /**
@@ -528,6 +529,8 @@ export class Remotes implements SessionModule {
   private readonly lightGiver: LightGiver;
   /** `@light` to a member from a room too dark to read. See `LightAsk`. */
   private readonly lightAsk: LightAsk;
+  /** A remote telepath the server refused, sent again. See `TelepathResend`. */
+  private readonly resend: TelepathResend;
 
   constructor(
     private config: AutomationConfig,
@@ -607,6 +610,7 @@ export class Remotes implements SessionModule {
       runsThisClient: (who) => this.runsThisClient(who),
       notice
     });
+    this.resend = new TelepathResend(queue, { enabled: () => this.config.enabled, notice });
     this.unknown = {
       config: () => this.config,
       reply: (to, body, prefix, decision) => this.reply(to, body, prefix, decision),
@@ -700,6 +704,7 @@ export class Remotes implements SessionModule {
    * is one round out of date in exactly the situation somebody asks.
    */
   onBlock(block: Block, state: CharacterState): void {
+    this.resend.onBlock(block);
     // The party's own switch, not the remotes': the regroup answers nobody's `@`.
     this.regroup.onBlock(block);
     this.rejoin.onBlock(block);
@@ -1318,13 +1323,15 @@ export class Remotes implements SessionModule {
     this.abilities.reset();
     this.lightGiver.reset();
     this.lightAsk.reset();
+    this.resend.reset();
   }
 
-  /** The regroup's and the invitation's clocks are what here outlive a call. */
+  /** The regroup's, the invitation's and the resend's clocks are what here outlive a call. */
   dispose(): void {
     this.regroup.dispose();
     this.invites.dispose();
     this.hands.dispose();
+    this.resend.dispose();
   }
 
   /**

@@ -9564,6 +9564,9 @@ function theTuningBlockGainedKeys(
     addKey('view', 'phoneRecentCommands', DEFAULT_INTERNAL.tuning.view.phoneRecentCommands);
     // A tab back from a long absence starts over as a new window (2026-12-05).
     addKey('web', 'catchUpBytes', DEFAULT_INTERNAL.tuning.web.catchUpBytes);
+    // A remote telepath the server refused is sent again, after a pause, a few times (2026-12-05).
+    addKey('remotes', 'refusedAgainMs', DEFAULT_INTERNAL.tuning.remotes.refusedAgainMs);
+    addKey('remotes', 'refusedTries', DEFAULT_INTERNAL.tuning.remotes.refusedTries);
 
     /** A key this build no longer reads, taken out rather than left to mean nothing. */
     const dropKey = (group: string, key: string): void => {

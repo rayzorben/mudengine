@@ -1528,6 +1528,13 @@ tuning:
     # clients to capture. Revisit with a capture.
     replyMs: 30000
 
+    # How long after "--- Telepath Not Sent ---" a remote telepath (an @ command
+    # or a braced answer) is sent again, and how many times. MajorBBS refuses
+    # one to a player in a burst or walking in, and in the logs took the next
+    # telepath to that player 55 ms to 2 s after a refusal.
+    refusedAgainMs: 2000
+    refusedTries: 2
+
     # How often a character still under party.askForHealBelow says @heal again.
     # MegaMUD re-reads the party listing every 15s in a fight (ParPeriod).
     healAskAgainMs: 15000

@@ -170,6 +170,8 @@ describe('every fact the parser produces reaches something', () => {
       'src/main/session/FleeGoto.ts',
       // The stat screen standing the arbiter down (todo 02b).
       'src/main/session/StatScreenHold.ts',
+      // A remote telepath the server refused, sent again (2026-12-05).
+      'src/main/automation/TelepathResend.ts',
       // The leader's failed bash, helped with (todo 03).
       'src/main/automation/LeaderDoors.ts',
       // A player searching here whom the room did not list.

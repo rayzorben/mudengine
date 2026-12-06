@@ -9434,6 +9434,7 @@ automation:
     heardSeveralMore: '{who} answered @{raw}: several match "{request}": {names}, and {more} more.'
     reasonAnswering: answering {name}
     reasonAsking: asking {who} {body}
+    reasonSendingAgain: 'sending again to {who}: {body} (Telepath Not Sent)'
     reasonAskingHeal: 'asking the party for a heal (@heal): health is at {percent}%'
     reasonDo: '@do from {from}'
     reasonKill: '@kill {player} from {from}'
@@ -9468,6 +9469,11 @@ automation:
     refusedUnknown: '{from} sent @{raw}; ignored, because MudEngine has no remote called @{raw}.'
     followUpHeld: '{who} did not answer the question the MudEngine way. Not asking @{name} instead,
       because automation is off.'
+    telepathRefused: 'The game did not send "{body}" to {who} (Telepath Not Sent); sending it again
+      in {seconds}s.'
+    telepathRefusedGaveUp: 'The game did not send "{body}" to {who} (Telepath Not Sent) after {tries}
+      tries; giving up on it.'
+    telepathRefusedHeld: 'Not sending "{body}" to {who} again, because automation is off.'
     refusedUnsupported: '{from} sent @{raw}; refused: {reason}. Allow @relog and @panic! on the
       Remotes settings lets it through to whoever it is granted to.'
     unread: Unsupported remote command @{raw} from {from}.
