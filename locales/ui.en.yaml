@@ -601,6 +601,9 @@ notices:
     mapStyleStated: '"ui.mapStyle" was added to {file}, set to compass. Every map draws a tile per
       room with a ray for each way out; set it to classic, or press Ctrl+K and Use old map, for the
       shapes the map drew before.'
+    activityBarStated: '"ui.activityBar" was added to {file}, turned on. A row above the console
+      says what the character is doing; set it to false, or turn off Activity Bar under MudEngine,
+      to put it away.'
     alertRowsBecameEvents: Alert rows in {count} file(s) ({fileList}) now name events instead of
       channels. A channel only said what kind of thing a row was about, not what happened. Channel
       rows were moved to the closest event ({pairs}), which is narrower than a whole channel, so
@@ -2066,8 +2069,45 @@ tabs:
     markStopped: stopped
     markWalking: walking
     markRunning: running
+    markPassage: waiting on passage
+    markRoomSpell: waiting for room spell
     whoTooltip: '{characterName} ({realmName})'
     whoKeyTooltip: '{characterName} ({realmName}), {chord}'
+# The row above the console that says what the character is doing (`ui.activityBar`).
+activityBar:
+  aria: What the character is doing
+  label:
+    disconnected: Disconnected
+    connecting: Connecting
+    error: Connection error
+    fighting: Fighting
+    partyFighting: Party fighting
+    resting: Resting
+    restingFor: Resting ({what})
+    meditating: Meditating
+    recovering: Recovering
+    # The tab's words for the same three states, in the bar's case: shopping, offline, blocked.
+    shopping: Shopping
+    offline: Offline
+    blocked: Blocked
+    searching: Searching
+    lighting: Lighting
+    regrouping: Waiting for party
+    passage: Waiting on passage
+    roomSpell: Waiting for the room's spell
+    afflicted: Waiting out
+    walking: Walking to
+    running: Running to
+    looping: Looping
+    stopped: Stopped
+    idle: Idle
+  trail:
+    lap: lap {lap}
+    next:
+      one: 'next: {what}, 1 step'
+      many: 'next: {what}, {count} steps'
+  count:
+    left: '{count} left'
 # The status rail under the console.
 statusRail:
   action:
@@ -5935,6 +5975,8 @@ settings:
       routeViewHint: How the route panel shows a way when it opens; its toggle switches for that route.
       mapStyleLabel: Map
       mapStyleHint: How every map draws its rooms. Ctrl+K switches it too.
+      activityBar: Activity Bar
+      activityBarHint: A row above the console that says what the character is doing, with the steps left.
       uiFontHint: Everything except the console, which is always fixed-width. Blank uses the console
         font.
       uiFontLabel: Interface Font

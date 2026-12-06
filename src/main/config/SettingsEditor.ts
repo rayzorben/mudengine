@@ -1151,6 +1151,7 @@ export class SettingsEditor {
         cards: config.ui.cards,
         routeView: config.ui.routeView,
         mapStyle: config.ui.mapStyle,
+        activityBar: config.ui.activityBar,
         showHud: config.ui.showHud,
         showLogo: config.ui.showLogo,
         partyRecap: config.ui.partyRecap,
@@ -1296,6 +1297,7 @@ export class SettingsEditor {
         set(['ui', 'cards'], draft.ui.cards);
         set(['ui', 'routeView'], draft.ui.routeView);
         set(['ui', 'mapStyle'], draft.ui.mapStyle);
+        set(['ui', 'activityBar'], draft.ui.activityBar);
         set(['ui', 'showHud'], draft.ui.showHud);
         set(['ui', 'showLogo'], draft.ui.showLogo);
         set(['ui', 'partyRecap'], draft.ui.partyRecap);

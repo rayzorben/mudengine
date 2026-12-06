@@ -241,6 +241,7 @@ function migrateAll(options: MigrationOptions): void {
   statedTheCardsSide(home, note, options.template);
   statedTheRouteView(home, note, options.template);
   statedTheMapStyle(home, note, options.template);
+  statedTheActivityBar(home, note, options.template);
   statedTheDarkConsole(home, note, options.template);
   statedTheConsolePalette(home, note, options.template);
   theDoorsOpenByDefault(home, note);
@@ -4675,6 +4676,16 @@ function statedTheMapStyle(
 ): void {
   if (statedUiKey(home, template, 'mapStyle', DEFAULT_CONFIG.ui.mapStyle, 'routeView'))
     note(t('notices.migration.mapStyleStated', { file: home.options }));
+}
+
+/** States `ui.activityBar`, on, after `mapStyle`, as `statedTheRouteView` does. */
+function statedTheActivityBar(
+  home: Home,
+  note: (message: string) => void,
+  template: string | undefined
+): void {
+  if (statedUiKey(home, template, 'activityBar', DEFAULT_CONFIG.ui.activityBar, 'mapStyle'))
+    note(t('notices.migration.activityBarStated', { file: home.options }));
 }
 
 /**

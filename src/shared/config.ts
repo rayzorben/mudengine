@@ -451,6 +451,8 @@ export interface UiConfig {
   routeView: RouteView;
   /** How every map draws its rooms (`MapStyle`). */
   mapStyle: MapStyle;
+  /** Draw the row above the console that says what the character is doing (`ActivityBar`). */
+  activityBar: boolean;
   /**
    * Show the Vitals and Room cards once in the realm.
    *
@@ -2616,6 +2618,7 @@ export const DEFAULT_CONFIG: AppConfig = {
     cards: 'right',
     routeView: 'legs',
     mapStyle: 'compass',
+    activityBar: true,
     showHud: true,
     showLogo: true,
     partyRecap: true,
@@ -3112,6 +3115,7 @@ export function normalizeConfig(input: unknown): AppConfig {
       cards: oneOf(ui['cards'], CARDS_SIDES, DEFAULT_CONFIG.ui.cards),
       routeView: oneOf(ui['routeView'], ROUTE_VIEWS, DEFAULT_CONFIG.ui.routeView),
       mapStyle: oneOf(ui['mapStyle'], MAP_STYLES, DEFAULT_CONFIG.ui.mapStyle),
+      activityBar: bool(ui['activityBar'], DEFAULT_CONFIG.ui.activityBar),
       density: oneOf(
         ui['density'],
         ['auto', 'comfortable', 'compact'] as const,

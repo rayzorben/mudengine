@@ -18,7 +18,13 @@ import { tuning } from '../../app/tuning';
 import { countMobs } from '../RuleEngine';
 import type { WalkClock } from './clock';
 import type { CommandQueue } from '../CommandQueue';
-import { byChance, ChanceWays, type ChanceWaysEvents, type ChanceWaysWalk } from './ChanceWays';
+import {
+  byChance,
+  ChanceWays,
+  type ChanceWaysEvents,
+  type ChanceWaysWalk,
+  type WaitHold
+} from './ChanceWays';
 import type { WalkerEvents, WalkInFlight } from './ports';
 
 /**
@@ -96,6 +102,12 @@ export class RoomCommands {
   /** Where a ship's passage is waited out, which is the step working (`ChanceWays.waitsOut`). */
   waitsOut(step: RouteStep, here: RoomId): boolean {
     return this.chance.waitsOut(step, here);
+  }
+
+  /** The passage or room spell the step in flight is standing in, for `WalkProgress.hold`. */
+  get waitingOut(): WaitHold | null {
+    // A walk that ended has no step in flight, which forgets its wait.
+    return this.chance.waitingOut(this.walk.walking() ? this.walk.step() : undefined);
   }
 
   /**

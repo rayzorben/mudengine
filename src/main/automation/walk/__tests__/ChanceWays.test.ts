@@ -222,6 +222,46 @@ describe("a ship's passage", () => {
     walker.onCharacter(at(14, 1812));
     expect(ends.at(-1)?.[0]).toBe(true);
   });
+
+  // Mutant: the notice said at every statline aboard (about twenty a minute at Kingsport).
+  it('is said once however many statlines come aboard, and held as a passage until it lands', () => {
+    const wharf = at(14, 759);
+    const { walker, notices, progress } = walkerOn({
+      stateNow: () => wharf,
+      replan: () => 'no other way'
+    });
+    const waiting = t('automation.walk.passageWaiting', {
+      command: 'secure passage to terra fuego'
+    });
+    walker.start(passage, wharf);
+    vi.advanceTimersByTime(50);
+    walker.onCharacter(at(14, 715));
+    // The control: the wait began and was said.
+    expect(notices.filter((notice) => notice === waiting)).toHaveLength(1);
+    expect(progress.at(-1)?.hold).toBe('passage');
+    walker.onCharacter(at(14, 715));
+    walker.onCharacter(at(14, 716));
+    walker.onCharacter(at(14, 716));
+    expect(notices.filter((notice) => notice === waiting)).toHaveLength(1);
+    walker.onCharacter(at(14, 1812));
+    expect(progress.at(-1)?.hold).toBeNull();
+  });
+
+  // Mutant: the wait kept past the walk that stood in it, so the next lap's passage went unsaid.
+  it('is said again by the next walk that takes it', () => {
+    const wharf = at(14, 759);
+    const { walker, notices } = walkerOn({ stateNow: () => wharf, replan: () => 'no other way' });
+    const waiting = t('automation.walk.passageWaiting', {
+      command: 'secure passage to terra fuego'
+    });
+    for (const lap of [1, 2]) {
+      walker.start(passage, wharf);
+      vi.advanceTimersByTime(50);
+      walker.onCharacter(at(14, 715));
+      walker.onCharacter(at(14, 1812));
+      expect(notices.filter((notice) => notice === waiting)).toHaveLength(lap);
+    }
+  });
 });
 
 describe("a room's own spell as a way", () => {

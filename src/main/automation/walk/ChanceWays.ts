@@ -16,6 +16,7 @@
 import type { CharacterState } from '../../../shared/character';
 import { gatesWords } from '../../../shared/gateWords';
 import { REFRESH } from '../../../shared/staleness';
+import type { WalkHold } from '../../../shared/walk';
 import { roomAddress, type RoomId, type Route, type RouteStep } from '../../../shared/world';
 import { t } from '../../app/i18n';
 import { tuning } from '../../app/tuning';
@@ -27,7 +28,7 @@ export type ChanceWaysEvents = Pick<WalkerEvents, 'notice' | 'replan' | 'stateNo
 
 export interface ChanceWaysWalk extends Pick<
   WalkInFlight,
-  'walking' | 'quiet' | 'stepWhenFree' | 'kind' | 'destination' | 'detour'
+  'walking' | 'quiet' | 'publish' | 'stepWhenFree' | 'kind' | 'destination' | 'detour'
 > {
   /** The journey planned again from `here` (`Walker.onward`). */
   onward(state: CharacterState, here: RoomId): void;
@@ -65,6 +66,9 @@ function listedSince(listing: PackListing, state: CharacterState): boolean {
   return listedAt !== null && listedAt >= listing.askedAt;
 }
 
+/** The two waits a walk stands in with nothing sent, as `WalkProgress.hold` names them. */
+export type WaitHold = Extract<WalkHold, 'passage' | 'roomSpell'>;
+
 /** One way's key, so a replan of the same way keeps its count. */
 const wayKey = (step: RouteStep): string => `${step.from}|${step.command ?? ''}`;
 
@@ -77,6 +81,8 @@ export class ChanceWays {
   private listing: PackListing | null = null;
   /** A try that can break the item, sent and not yet followed by a listing. */
   private unlisted: { key: string; at: number } | null = null;
+  /** The wait in hand: its way, which of the two it is, and when its beat runs out. */
+  private waited: { key: string; hold: WaitHold; until: number } | null = null;
 
   constructor(
     private readonly queue: Pick<CommandQueue, 'enqueue'>,
@@ -151,24 +157,60 @@ export class ChanceWays {
    */
   waitsOut(step: RouteStep, here: RoomId): boolean {
     const waits = step.requirement?.waits;
-    if (waits === undefined || !waits.in.includes(here)) return false;
-    this.clock.clear();
-    if (step.requirement?.kind === 'room-spell' && this.waitedEnough(step)) return true;
-    if (!this.walk.quiet()) {
-      this.events.notice?.(
-        step.requirement?.kind === 'room-spell'
-          ? t('automation.walk.roomSpellWaiting', { room: step.name, ticks: waits.ticks })
-          : t('automation.walk.passageWaiting', { command: step.command })
-      );
+    if (waits === undefined || !waits.in.includes(here)) {
+      this.waited = null;
+      return false;
     }
+    this.clock.clear();
+    const roomSpell = step.requirement?.kind === 'room-spell';
+    if (roomSpell && this.waitedEnough(step)) return true;
     // The spells' own ticks, and as long again, before the walk plans from here.
     const ms = waits.ticks * tuning().walk.passageTickMs * 2;
+    /*
+     * Said once a wait, not once a beat: every statline aboard asks again, and
+     * the notice was printed for each (the user, 2026-12-06: about twenty in a
+     * minute at Kingsport). The hold carries it from there.
+     */
+    const said = this.waitingOut(step) !== null;
+    this.waited = {
+      key: wayKey(step),
+      hold: roomSpell ? 'roomSpell' : 'passage',
+      until: Date.now() + ms + tuning().walk.holdMs
+    };
+    if (!said) {
+      if (!this.walk.quiet()) {
+        this.events.notice?.(
+          roomSpell
+            ? t('automation.walk.roomSpellWaiting', { room: step.name, ticks: waits.ticks })
+            : t('automation.walk.passageWaiting', { command: step.command })
+        );
+      }
+      this.walk.publish();
+    }
     this.clock.afterHold(ms, () => {
       const state = this.events.stateNow?.();
       const at = state === undefined ? null : roomAddress(state.room);
       if (state !== undefined && at !== null && this.walk.walking()) this.walk.onward(state, at);
     });
     return true;
+  }
+
+  /**
+   * Which wait the step in flight stands in, or null: what `WalkProgress.hold`
+   * says while no other hold has the walk. It ends with the step, or with the
+   * beat where nothing asked again. A wait whose step is no longer the one in
+   * flight is forgotten here, so the same passage on the next lap is said
+   * again: the walk publishes at every step, and a lap is shorter than a
+   * passage's beat (ten minutes for the Swiftwind's 100 ticks).
+   */
+  waitingOut(step: RouteStep | undefined): WaitHold | null {
+    const waited = this.waited;
+    if (waited === null) return null;
+    if (step === undefined || waited.key !== wayKey(step)) {
+      this.waited = null;
+      return null;
+    }
+    return Date.now() < waited.until ? waited.hold : null;
   }
 
   /**

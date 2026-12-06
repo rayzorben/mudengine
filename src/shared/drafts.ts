@@ -263,6 +263,7 @@ export interface GlobalDraft {
     cards: CardsSide;
     routeView: RouteView;
     mapStyle: MapStyle;
+    activityBar: boolean;
     showHud: boolean;
     showLogo: boolean;
     partyRecap: boolean;
@@ -1522,6 +1523,7 @@ export function asGlobalDraft(value: unknown): GlobalDraft | null {
       cards: oneOf(ui['cards'], CARDS_SIDES, DEFAULT_CONFIG.ui.cards),
       routeView: oneOf(ui['routeView'], ROUTE_VIEWS, DEFAULT_CONFIG.ui.routeView),
       mapStyle: oneOf(ui['mapStyle'], MAP_STYLES, DEFAULT_CONFIG.ui.mapStyle),
+      activityBar: ui['activityBar'] !== false,
       showHud: ui['showHud'] !== false,
       showLogo: ui['showLogo'] !== false,
       partyRecap: ui['partyRecap'] !== false,

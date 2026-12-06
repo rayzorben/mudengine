@@ -11,6 +11,7 @@ import StripCards from './components/StripCards';
 import DragMarks from './components/DragMarks';
 import FloatLayer from './components/FloatLayer';
 import PinnedFloats from './components/PinnedFloats';
+import ActivityBar from './components/ActivityBar';
 import SettingsScreen from './components/SettingsScreen';
 import SessionTerminal from './components/SessionTerminal';
 import SlideOuts from './components/SlideOuts';
@@ -1105,6 +1106,7 @@ export default function App() {
               )}
             </div>
           )}
+          <ActivityBar name={panes.length > 1 ? character.name : null} view={view} />
           {/*
             Every loaded character has a terminal and they all stay mounted: a
             tab switch shows a different one rather than rebuilding it, so the
@@ -1144,10 +1146,8 @@ export default function App() {
                   // No pane: parked hidden in the focused one, measurable, out of the tab order.
                   pane={at >= 0 ? at : paneAt}
                   palette={game.paint(consolePalette)}
-                  // The run banner over this pane: this character's, whichever pane is read.
+                  // The run banner over this pane, and the walk its step count reads (todo 03).
                   run={views[entry.id]?.questRun ?? IDLE_QUEST_RUN}
-                  // And how far through the walk the run is on, for the step
-                  // count beside the node it is heading for (todo 03).
                   walk={views[entry.id]?.walk ?? null}
                   onStopRun={stopRunFor}
                   session={entry.id}

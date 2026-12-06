@@ -270,6 +270,11 @@ ui:
   # it too.
   mapStyle: compass
 
+  # A row above the console that says what the character is doing: walking,
+  # looping, resting, fighting, waiting on a passage, stopped and why. It shows
+  # the steps left as ticks. false puts it away.
+  activityBar: true
+
   # system | dark | light
   #
   # system, the default, follows the OS appearance: dark when the desktop is

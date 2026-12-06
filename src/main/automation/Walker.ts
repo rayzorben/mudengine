@@ -383,7 +383,7 @@ export class Walker implements SessionModule {
       reason: this.reason,
       // A hold only means anything while the walk is still running: a stopped
       // walk that reported one would be drawn as recovering rather than ended.
-      hold: this.holding,
+      hold: this.holding ?? this.roomCommands.waitingOut,
       pace: paceOf(this.config, this.events.combatOn?.() === true),
       stoppedShort: this.route?.stopsBefore !== undefined,
       arrivalAt: this.arrival.arrivalAt(this.walked + this.index, ahead.length)

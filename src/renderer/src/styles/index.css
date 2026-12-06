@@ -424,6 +424,190 @@ body {
 }
 
 /*
+ * The activity bar: what the character is doing, in a glass row over the
+ * console (the user, 2026-12-06, mockup B1). One height whatever it says, so
+ * a status changing never resizes the console and nothing goes out over NAWS.
+ * The colour is kept to the chip and a wash a little way into the glass.
+ */
+.activity-bar {
+  --t: var(--accent);
+  align-items: center;
+  background:
+    var(--activity-sheen),
+    linear-gradient(
+      90deg,
+      color-mix(in srgb, var(--t) 22%, var(--ink-raised)),
+      var(--ink-raised) 42%
+    );
+  border-radius: var(--r-control);
+  box-shadow: var(--activity-rim), var(--elev-2);
+  display: flex;
+  flex: 0 0 auto;
+  font-size: var(--font-ui);
+  gap: 12px;
+  height: var(--activity-h);
+  min-width: 0;
+  overflow: hidden;
+  padding: 0 10px 0 3px;
+  white-space: nowrap;
+}
+
+.activity-bar[data-tone='wait'] {
+  --t: var(--pending);
+}
+
+.activity-bar[data-tone='rest'] {
+  --t: var(--ok);
+}
+
+.activity-bar[data-tone='fight'] {
+  --t: var(--marker);
+}
+
+.activity-bar[data-tone='danger'] {
+  --t: var(--danger);
+  background:
+    var(--activity-sheen),
+    linear-gradient(
+      90deg,
+      color-mix(in srgb, var(--danger) 45%, var(--ink-raised)),
+      color-mix(in srgb, var(--danger) 14%, var(--ink-raised))
+    );
+  box-shadow:
+    inset 0 0 0 1px var(--danger),
+    var(--activity-rim),
+    var(--elev-2);
+}
+
+.activity-bar[data-tone='idle'] {
+  --t: var(--text-lo);
+}
+
+.activity-chip {
+  align-items: center;
+  background: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--t) 70%, var(--activity-lit)),
+    var(--t) 55%,
+    color-mix(in srgb, var(--t) 78%, var(--activity-shade))
+  );
+  border-radius: calc(var(--r-control) - 2px);
+  box-shadow:
+    var(--activity-chip-rim),
+    0 0 12px color-mix(in srgb, var(--t) 45%, transparent),
+    var(--elev-1);
+  color: var(--on-accent);
+  display: inline-flex;
+  flex: none;
+  font-weight: 650;
+  gap: 6px;
+  height: calc(var(--activity-h) - 6px);
+  padding: 0 10px 0 7px;
+}
+
+/* Nothing running is the quiet case: no lit chip, only the word. */
+.activity-bar[data-tone='idle'] > .activity-chip {
+  background: color-mix(in srgb, var(--text-lo) var(--tone), transparent);
+  box-shadow: none;
+  color: var(--text-lo);
+  font-weight: 500;
+}
+
+.activity-trail {
+  color: var(--text-lo);
+  display: flex;
+  flex: 1 1 0;
+  gap: 7px;
+  min-width: 0;
+  overflow: hidden;
+}
+
+.activity-trail > span {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.activity-trail > span + span::before {
+  color: var(--text-lo-quiet);
+  content: '›';
+  margin-right: 7px;
+}
+
+.activity-trail > span[data-now] {
+  color: var(--text-hi);
+  flex-shrink: 0.2;
+}
+
+.activity-trail > .activity-who {
+  color: var(--text);
+  font-weight: 600;
+}
+
+/* One tick a step: walked, where the character is, still to walk; the next stop is taller. */
+.activity-track {
+  align-items: center;
+  display: flex;
+  flex: none;
+  gap: 1px;
+  height: 12px;
+}
+
+.activity-track > i {
+  background: color-mix(in srgb, var(--t) 20%, var(--ink-line));
+  border-radius: 1px;
+  height: 6px;
+  width: 3px;
+}
+
+.activity-track > i[data-progress='done'] {
+  background: color-mix(in srgb, var(--t) 70%, var(--activity-shade));
+}
+
+.activity-track > i[data-stop] {
+  background: color-mix(in srgb, var(--pending) 75%, var(--ink-line));
+  height: 10px;
+}
+
+.activity-track > i[data-progress='now'] {
+  background: var(--text-hi);
+  box-shadow: 0 0 6px var(--t);
+  height: 12px;
+}
+
+/* Past sixty steps (`TICKS_MOST`) the track is a bar as wide as sixty ticks, the next stop marked on it. */
+.activity-track[data-solid] {
+  background: color-mix(in srgb, var(--t) 20%, var(--ink-line));
+  border-radius: 3px;
+  height: 5px;
+  overflow: hidden;
+  position: relative;
+  width: 240px;
+}
+
+.activity-walked {
+  background: var(--t);
+  border-right: 3px solid var(--text-hi);
+  height: 100%;
+}
+
+.activity-stop {
+  background: var(--pending);
+  height: 100%;
+  position: absolute;
+  top: 0;
+  width: 3px;
+}
+
+.activity-count {
+  color: var(--text-hi);
+  flex: none;
+  font-family: var(--font-mono);
+  font-size: var(--font-micro);
+}
+
+/*
  * Every loaded character's terminal, stacked in one box.
  *
  * They are all laid out, always. Only the shown one is visible, and

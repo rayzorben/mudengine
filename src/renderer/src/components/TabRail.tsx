@@ -16,20 +16,16 @@ import { reordered } from '../lib/reorder';
 import { vitalLevel, type CharacterState, type VitalThresholds } from '@shared/character';
 import type { VitalsUiConfig } from '@shared/config';
 import type { ProfileSummary, SessionId, SessionSummary } from '@shared/ipc';
-import {
-  isAfflictionHold,
-  waitingForParty,
-  walkIsResting,
-  type AfflictionHold,
-  type WalkProgress
-} from '@shared/walk';
-import { loopIsResting, type LoopProgress } from '@shared/loops';
+import { doingOf, type Doing } from '@shared/doing';
+import type { WalkProgress } from '@shared/walk';
+import type { LoopProgress } from '@shared/loops';
 import type { CombatTally } from '@shared/tally';
 import { TAB_KEYS } from '@shared/keys';
 import { keepFocus } from '../lib/focus';
 import { clientChord } from '../lib/platform';
 import { ownTabs } from '../lib/roster';
 import { useTabDrag } from '../hooks/useTabDrag';
+import { afflictionWord } from '../lib/activity';
 import { t } from '../lib/i18n';
 import type { Unseen } from '../lib/unseen';
 import { dialWaits, type ConnectionState } from '@shared/types';
@@ -215,149 +211,9 @@ function attention(
   const hp = vitalLevel(view.character.vitals.hp, view.character.vitals.hpMax, hpThresholds);
   if (hp === 'critical') return { level: 'critical', label: t('tabs.tab.markHurt') };
 
-  if (view.character.inCombat) return { level: 'info', label: t('tabs.tab.markFighting') };
-
-  /*
-   * Sitting down, and what it is sitting down *to*.
-   *
-   * The rail reported `fighting`, `walking`, `looping` and `stopped` and had
-   * no word for the state an unattended character spends most of its evening
-   * in: the recovery between two fights. A character resting looked exactly
-   * like one standing idle in a corridor, so the one thing worth knowing about
-   * a tab nobody is watching -- whether it is getting better or merely stuck --
-   * was the one thing the rail would not say.
-   *
-   * Above the walk and the loop because it is the more specific fact: a loop
-   * holding for health is *resting*, and `looping` there describes the lap
-   * rather than the thing the lap is waiting for. Below the fight, because a
-   * fight interrupts a rest rather than the other way round, and below `hurt`,
-   * because a character resting at 12% is still in trouble.
-   *
-   * `resting` and `meditating` are the server's own flag, read off the status
-   * line -- never a guess from a threshold, which would report a rest the
-   * client wanted and the server never granted.
-   */
-  const vitals = view.character.vitals;
-  if (vitals.resting) return { level: 'info', label: restingLabel(restTo) };
-  if (vitals.meditating) return { level: 'info', label: t('tabs.tab.markMeditating') };
-
-  /*
-   * The beat after running away, and the hold that carries it.
-   *
-   * `retreated` and `health` are the two holds a *running* loop can be in with the
-   * character on its feet -- the escape has landed, the fight is over and the lap
-   * is waiting for the health to come back before it plans a leg that may lead
-   * straight back in. Drawn as `recovering` rather than `looping`: the lap is
-   * not marching, and a tab reading `looping` for a character standing still
-   * is the tab saying the opposite of what is happening. `fight` is not here
-   * because `inCombat` above has already claimed it.
-   */
-  if (
-    view.loop.status === 'running' &&
-    (view.loop.hold === 'retreated' || loopIsResting(view.loop.hold))
-  ) {
-    return { level: 'info', label: t('tabs.tab.markRecovering') };
-  }
-
-  /*
-   * Off buying supplies. Its own word rather than `recovering`: nothing is
-   * wrong with the character, it is walking to a shop — and `looping` would be
-   * the tab saying the lap is marching when it is held.
-   */
-  if (view.loop.status === 'running' && view.loop.hold === 'errand') {
-    return { level: 'info', label: t('tabs.tab.markShopping') };
-  }
-
-  /*
-   * The lap a lost connection is carrying, with the socket back up and the
-   * character not yet back in the realm and placed — the login screens, and
-   * the line before the entry probe answers. The closed socket itself is the
-   * `offline` above; this is the same word in the quiet register, because
-   * `looping` here would be the tab saying the lap is marching through a
-   * login prompt.
-   */
-  if (view.loop.status === 'running' && view.loop.hold === 'offline') {
-    return { level: 'info', label: t('tabs.tab.markOffline') };
-  }
-
-  /*
-   * A route's own two holds, in the words the loop's already earned. A held
-   * walk is still `walking`, so without this a tab read `walking` for a
-   * character standing still — for minutes under `restBelow`, and for the
-   * whole of a fight whose flag has not arrived yet, since `Walker` also holds
-   * on a blow the tracker filed a round before `*Combat Engaged*`.
-   */
-  if (view.walk.status === 'walking' && view.walk.hold === 'fight') {
-    // `info`, the same register `inCombat` above wears: a fight is what this
-    // character is doing, not a condition somebody has to come and look at.
-    return { level: 'info', label: t('tabs.tab.markFighting') };
-  }
-  // Leading, standing while a member still fights here (todo 20261023-1951-01).
-  if (view.walk.status === 'walking' && view.walk.hold === 'partyFight') {
-    return { level: 'info', label: t('tabs.tab.markPartyFighting') };
-  }
-  if (
-    view.walk.status === 'walking' &&
-    // `resting` is the beat a step waits for a rest this client has just asked
-    // for (todo 14). Short, but a tab reading `walking` for a character that is
-    // sitting down is the thing these branches exist to prevent.
-    walkIsResting(view.walk.hold)
-  ) {
-    return { level: 'info', label: t('tabs.tab.markRecovering') };
-  }
-  /*
-   * Standing at a shut door, running the ladder again on its own clock.
-   * `warn` for the afflictions' reason: nothing in this client is working on
-   * the door, so it is a state somebody may want to come and look at, and a
-   * tab reading `walking` for a character standing at a portcullis is the tab
-   * saying it is moving when it is not.
-   */
-  if (view.walk.status === 'walking' && view.walk.hold === 'barrier') {
-    return { level: 'warn', label: t('tabs.tab.markBlocked') };
-  }
-  /*
-   * Looking for a hidden exit. `info` rather than `warn`, unlike the door
-   * above: this one the client is working on, and it goes on until the exit
-   * turns up — a warning that can stand for an hour stops being read as one.
-   */
-  if (view.walk.status === 'walking' && view.walk.hold === 'searching') {
-    return { level: 'info', label: t('tabs.tab.markSearching') };
-  }
-  /*
-   * Standing in a room too dark to read while the torch is lit. `info` for the
-   * search's reason — the client is working on it — and bounded, unlike the
-   * search: a few seconds, then the walk stops and says why.
-   */
-  if (view.walk.status === 'walking' && view.walk.hold === 'dark') {
-    return { level: 'info', label: t('tabs.tab.markLighting') };
-  }
-  // Leading, on the far side of a portal until the party rejoins (todo 839); bounded, so `info`.
-  if (waitingForParty(view.walk)) {
-    return { level: 'info', label: t('tabs.tab.markRegrouping') };
-  }
-  /*
-   * Waiting out a stated affliction, on a route or between a lap's legs.
-   * `warn`, unlike the holds above: a condition is something the person may
-   * want to come and cure, and `walking` or `looping` here would be the tab
-   * saying the character is moving when it is standing still and blind.
-   */
-  const afflicted =
-    view.walk.status === 'walking' && isAfflictionHold(view.walk.hold)
-      ? view.walk.hold
-      : view.loop.status === 'running' && isAfflictionHold(view.loop.hold)
-        ? view.loop.hold
-        : null;
-  if (afflicted !== null) return { level: 'warn', label: afflictionMark(afflicted) };
-  if (view.walk.status === 'walking') {
-    const label =
-      view.walk.pace === 'running' ? t('tabs.tab.markRunning') : t('tabs.tab.markWalking');
-    return { level: 'info', label };
-  }
-  if (view.loop.status === 'running') return { level: 'info', label: t('tabs.tab.markLooping') };
-
-  if (view.walk.status === 'stopped' || view.loop.status === 'stopped') {
-    return { level: 'warn', label: t('tabs.tab.markStopped') };
-  }
+  // What it is doing, below the trouble above (`doingOf` has the order).
+  const doing = doingMark(doingOf(view.character, view.walk, view.loop), restTo);
+  if (doing !== null) return doing;
 
   // Warnings come last: a failed command on an unattended character is worth
   // knowing about, and worth knowing about less than a red health bar.
@@ -369,6 +225,63 @@ function attention(
     };
   }
   return null;
+}
+
+type Mark = { level: 'warn' | 'info'; label: string };
+const info = (label: string): Mark => ({ level: 'info', label });
+const warn = (label: string): Mark => ({ level: 'warn', label });
+
+/**
+ * The tab's word for what the character is doing, or null where it is doing
+ * nothing. `info` is the quiet register: a fight, a rest or a search is the
+ * client at work. `warn` is a state somebody may want to come and look at: a
+ * shut door nothing is working on, a condition to cure, a walk that stopped.
+ */
+function doingMark(doing: Doing, restTo: number): Mark | null {
+  switch (doing.kind) {
+    case 'fighting':
+      return info(t('tabs.tab.markFighting'));
+    case 'partyFighting':
+      return info(t('tabs.tab.markPartyFighting'));
+    case 'resting':
+      return info(restingLabel(restTo));
+    case 'meditating':
+      return info(t('tabs.tab.markMeditating'));
+    case 'recovering':
+      return info(t('tabs.tab.markRecovering'));
+    case 'shopping':
+      return info(t('tabs.tab.markShopping'));
+    case 'offline':
+      return info(t('tabs.tab.markOffline'));
+    case 'blocked':
+      return warn(t('tabs.tab.markBlocked'));
+    case 'searching':
+      return info(t('tabs.tab.markSearching'));
+    case 'lighting':
+      return info(t('tabs.tab.markLighting'));
+    case 'regrouping':
+      return info(t('tabs.tab.markRegrouping'));
+    case 'passage':
+      return info(t('tabs.tab.markPassage'));
+    case 'roomSpell':
+      return info(t('tabs.tab.markRoomSpell'));
+    case 'afflicted':
+      return warn(afflictionWord(doing.hold));
+    case 'walking':
+      return info(t('tabs.tab.markWalking'));
+    case 'running':
+      return info(t('tabs.tab.markRunning'));
+    case 'looping':
+      return info(t('tabs.tab.markLooping'));
+    case 'stopped':
+      return warn(t('tabs.tab.markStopped'));
+    case 'idle':
+      return null;
+    default: {
+      const unreachable: never = doing;
+      return unreachable;
+    }
+  }
 }
 
 /**
@@ -385,26 +298,6 @@ function restingLabel(restTo: number): string {
   if (restTo <= 0) return t('tabs.tab.markResting');
   if (restTo >= 1) return t('tabs.tab.markRestingToFull');
   return t('tabs.tab.markRestingTo', { percent: Math.round(restTo * 100) });
-}
-
-/** The condition a walk or a lap is waiting out, as the tab names it. */
-function afflictionMark(hold: AfflictionHold): string {
-  switch (hold) {
-    case 'blind':
-      return t('tabs.tab.markBlind');
-    case 'held':
-      return t('tabs.tab.markHeld');
-    case 'poisoned':
-      return t('tabs.tab.markPoisoned');
-    case 'confused':
-      return t('tabs.tab.markConfused');
-    case 'afraid':
-      return t('tabs.tab.markAfraid');
-    default: {
-      const unreachable: never = hold;
-      return unreachable;
-    }
-  }
 }
 
 /** One line for what this character is doing, or nothing when it is just playing. */

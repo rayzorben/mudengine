@@ -706,6 +706,34 @@ describe('how every map draws its rooms', () => {
   });
 });
 
+describe('the activity bar above the console', () => {
+  beforeEach(() => {
+    fs.mkdirSync(at.home.globalDir, { recursive: true });
+  });
+
+  it('is stated as on after the map style, with the template’s paragraph', () => {
+    fs.writeFileSync(at.home.options, 'ui:\n  mapStyle: compass\n  showHud: true\n', 'utf8');
+    migrate(true);
+    const text = fs.readFileSync(at.home.options, 'utf8');
+    expect((parse(text).ui as Record<string, unknown>)['activityBar']).toBe(true);
+    expect(text.indexOf('activityBar')).toBeGreaterThan(text.indexOf('mapStyle'));
+    expect(text.indexOf('activityBar')).toBeLessThan(text.indexOf('showHud'));
+    const ui = parseDocument(text).get('ui', true);
+    const key = isMap(ui)
+      ? ui.items.find((item) => isScalar(item.key) && item.key.value === 'activityBar')?.key
+      : undefined;
+    expect(isScalar(key) ? (key.commentBefore ?? '') : '').not.toBe('');
+  });
+
+  it('leaves a file that already put it away alone', () => {
+    fs.writeFileSync(at.home.options, 'ui:\n  mapStyle: compass\n  activityBar: false\n', 'utf8');
+    migrate();
+    const text = fs.readFileSync(at.home.options, 'utf8');
+    expect((parse(text).ui as Record<string, unknown>)['activityBar']).toBe(false);
+    expect(text.match(/activityBar/g)).toHaveLength(1);
+  });
+});
+
 describe('the mark at the head of the card rail', () => {
   beforeEach(() => {
     fs.mkdirSync(at.home.globalDir, { recursive: true });

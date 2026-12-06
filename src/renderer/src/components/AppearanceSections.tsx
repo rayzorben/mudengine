@@ -219,6 +219,13 @@ export default function AppearanceSections({
             options={MAP_STYLES.map((style) => ({ value: style, label: MAP_STYLE_LABEL[style] }))}
             value={ui.mapStyle}
           />
+          <CheckField
+            checked={ui.activityBar}
+            hint={t('settings.client.appearance.activityBarHint')}
+            label={t('settings.client.appearance.activityBar')}
+            name="global-activity-bar"
+            onChange={(value) => onUi({ activityBar: value })}
+          />
         </div>
         <div className="settings-inline">
           <CheckField

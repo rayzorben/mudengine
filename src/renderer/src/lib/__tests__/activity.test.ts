@@ -1,0 +1,126 @@
+import { describe, expect, it } from 'vitest';
+
+import { EMPTY_CHARACTER } from '@shared/character';
+import { NO_LOOP, type LoopProgress } from '@shared/loops';
+import { IDLE_WALK, type WalkProgress } from '@shared/walk';
+import { activityOf, type ActivityFacts } from '../activity';
+import { t } from '../i18n';
+
+const facts = (over: Partial<ActivityFacts> = {}): ActivityFacts => ({
+  phase: 'connected',
+  inCombat: false,
+  vitals: EMPTY_CHARACTER.vitals,
+  target: null,
+  walk: IDLE_WALK,
+  loop: NO_LOOP,
+  ...over
+});
+
+const walking = (over: Partial<WalkProgress> = {}): WalkProgress => ({
+  ...IDLE_WALK,
+  status: 'walking',
+  done: 31,
+  total: 56,
+  destination: 'Bank of Albion',
+  ...over
+});
+
+const grimRoad: LoopProgress = {
+  ...NO_LOOP,
+  status: 'running',
+  name: 'Grim Road',
+  laps: 3,
+  stopName: 'Kingsport Harbor',
+  reached: true
+};
+
+/** The one status the activity bar draws, from the facts a view already carries. */
+describe('what the activity bar says', () => {
+  it('is the connection before anything the character is doing', () => {
+    const walk = walking();
+    expect(activityOf(facts({ phase: 'closed', walk })).kind).toBe('disconnected');
+    expect(activityOf(facts({ phase: 'connecting', walk })).kind).toBe('connecting');
+    expect(activityOf(facts({ phase: 'error', walk })).tone).toBe('danger');
+  });
+
+  it('is idle and quiet with nothing running', () => {
+    expect(activityOf(facts())).toEqual({
+      kind: 'idle',
+      tone: 'idle',
+      label: t('activityBar.label.idle'),
+      trail: [],
+      count: null,
+      track: null
+    });
+  });
+
+  it('counts the steps left on a route, and marks the next stop on the track', () => {
+    const stop = { name: 'Gate', room: null, left: 12, what: 'door' };
+    const activity = activityOf(facts({ walk: walking({ stop }) }));
+    expect(activity.kind).toBe('walking');
+    expect(activity.tone).toBe('move');
+    expect(activity.trail).toEqual([
+      'Bank of Albion',
+      t('activityBar.trail.next.many', { what: 'door', count: 12 })
+    ]);
+    expect(activity.count).toBe(t('activityBar.count.left', { count: 25 }));
+    expect(activity.track).toEqual({ done: 31, total: 56, stop: 43 });
+  });
+
+  it("calls a lap's leg looping, with the loop, the lap and the stop walked to", () => {
+    const activity = activityOf(facts({ walk: walking(), loop: grimRoad }));
+    expect(activity.kind).toBe('lap');
+    expect(activity.label).toBe(t('activityBar.label.looping'));
+    expect(activity.trail).toEqual([
+      'Grim Road',
+      t('activityBar.trail.lap', { lap: 4 }),
+      'Kingsport Harbor'
+    ]);
+  });
+
+  it('names the passage waited on, and keeps the steps left beside it', () => {
+    const step = { command: 'secure passage to albion', name: 'Albion', note: null, to: null };
+    const activity = activityOf(
+      facts({ walk: walking({ hold: 'passage', step }), loop: grimRoad })
+    );
+    expect(activity.kind).toBe('passage');
+    expect(activity.tone).toBe('wait');
+    expect(activity.trail.at(-1)).toBe('secure passage to albion');
+    expect(activity.count).toBe(t('activityBar.count.left', { count: 25 }));
+  });
+
+  it('shows health while resting for it, and mana while resting for mana', () => {
+    const vitals = {
+      ...EMPTY_CHARACTER.vitals,
+      resting: true,
+      hp: 512,
+      hpMax: 883,
+      mana: 96,
+      manaMax: 171
+    };
+    const forHp = activityOf(facts({ vitals, walk: walking({ hold: 'health' }) }));
+    expect(forHp.label).toBe(t('activityBar.label.restingFor', { what: 'HP' }));
+    expect(forHp.count).toBe('512/883');
+    const forMana = activityOf(facts({ vitals, walk: walking({ hold: 'mana' }) }));
+    expect(forMana.count).toBe('96/171');
+  });
+
+  it('shows a figure with an unknown maximum alone, and an unknown figure not at all', () => {
+    const resting = { ...EMPTY_CHARACTER.vitals, resting: true };
+    expect(activityOf(facts({ vitals: { ...resting, hp: 512, hpMax: null } })).count).toBe('512');
+    expect(activityOf(facts({ vitals: { ...resting, hp: null, hpMax: null } })).count).toBeNull();
+  });
+
+  it('says why a walk stopped, in red', () => {
+    const walk: WalkProgress = { ...IDLE_WALK, status: 'stopped', reason: 'a fight started' };
+    const activity = activityOf(facts({ walk }));
+    expect(activity.tone).toBe('danger');
+    expect(activity.trail).toEqual(['a fight started']);
+  });
+
+  it('names what is fought', () => {
+    const activity = activityOf(facts({ inCombat: true, target: 'seaman' }));
+    expect(activity.tone).toBe('fight');
+    expect(activity.trail).toEqual(['seaman']);
+  });
+});

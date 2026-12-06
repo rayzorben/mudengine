@@ -372,6 +372,10 @@ export type WalkHold =
   | 'partyFight'
   /** Beside a monster whose row waits for health or mana before it is fought (`waitingOn`). */
   | 'waiting'
+  /** Aboard, until the spells a paid passage put on the character run out (`ChanceWays.waitsOut`). */
+  | 'passage'
+  /** In a room whose own spell is the way on, until it moves the character. */
+  | 'roomSpell'
   | null;
 
 /**
