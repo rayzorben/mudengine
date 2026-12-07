@@ -4512,9 +4512,9 @@ button.select.loop-card-picker {
 }
 
 /*
- * The Map card's finder (`MapRouteFinder`): two room fields and the locate
- * button in one row, the leg pager under it. Both panes hold still over the
- * picture, which takes what they leave.
+ * The Map card's finder (`MapRouteFinder`): the find field, or the room it
+ * found with its route presses, and the leg pager under it. Each holds still
+ * over the picture, which takes what they leave.
  */
 .map-finder {
   display: flex;
@@ -4549,6 +4549,69 @@ button.select.loop-card-picker {
   border-radius: var(--r-chip);
   padding: 2px;
   position: relative;
+}
+
+/* How the field read a line with a number in it, beside the caret. */
+.room-field-reads {
+  flex: 0 0 auto;
+  white-space: nowrap;
+}
+
+/*
+ * The room found (`MapFoundRoom`): its name and number over the two route
+ * presses, one glass pill. The name gives way; the number and the close stay.
+ */
+.map-found {
+  background: var(--glass-fill-strong);
+  border-radius: var(--r-chip);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 2px 4px 4px 8px;
+}
+
+.map-found-room {
+  align-items: center;
+  color: var(--marker);
+  display: flex;
+  gap: 6px;
+}
+
+.map-found-room > svg {
+  flex: 0 0 auto;
+}
+
+.map-found-name {
+  color: var(--text-hi);
+  flex: 0 1 auto;
+  font-weight: 600;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.map-found-ref {
+  color: var(--text-lo);
+  flex: 1 0 auto;
+  font-family: var(--font-mono);
+  font-size: var(--font-micro);
+}
+
+.map-found-routes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.map-found-routes > .chip {
+  align-items: center;
+  display: inline-flex;
+  gap: 4px;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 /* The jump this page ends in on the left, the pager on the right, each its

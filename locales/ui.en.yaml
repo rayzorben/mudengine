@@ -4024,16 +4024,23 @@ cards:
       tavern: tavern
       trainer: training room
       inn: inn
-    # The finder over the map: a start and a destination, opened from the
+    # The finder over the map: one field that finds a room, opened from the
     # search glyph in the action column beside the button back to the
-    # character's room.
+    # character's room. The room found has the presses that ask for a route
+    # to it; a start is asked for only by the second.
     finder:
-      open: Find a room or route
+      open: Find a room
+      toAria: Find a room
+      toPlaceholder: Room name, or 12/1075
+      # How a line with a number in it was read, in the field.
+      readsRoom: 'Room {roomRef}'
+      readsOnMap: 'On map {map}'
+      letGo: Stop showing this room
+      routeFromHere: Route from my room
+      routeFromOther: From another room
+      routeFromRoom: 'From {roomName}'
       fromAria: Route from
-      fromHere: 'From: your room'
-      fromUnknown: 'From: find a room'
-      toAria: Find a room or route to it
-      toPlaceholder: Find a room, or 12/1075
+      fromPlaceholder: Route from which room?
       locate: Center on my room
     # A route between the two rooms, shown a page at a time. The route is
     # cut where the map cannot draw the next step flat (up, down, a typed

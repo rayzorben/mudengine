@@ -15543,6 +15543,147 @@ const agree = (rows, pick) => Math.max(...rows.map(pick)) - Math.min(...rows.map
 // here": the map joins rooms by exit, and a neighbour behind a door the
 // character cannot force would plan a blocked leg and fail the client for
 // being right about the door.
+
+/*
+ * Where the character is, and a neighbour joined to it by a plain exit —
+ * off the same realm data the map is drawn from, through the preload.
+ */
+const joinedRooms = async () =>
+  JSON.parse(
+    await evaluate(`
+      (async () => {
+        const character = await window.mudengine.getCharacter('${SESSION}');
+        const here = character.room;
+        if (here.map === null || here.number === null) return JSON.stringify(null);
+        const map = await window.mudengine.localMap('${SESSION}', here.map, here.number, { window: { minX: -2, maxX: 2, minY: -2, maxY: 2 }, held: null });
+        const centre = map.cells.find((cell) => cell.id === map.centre);
+        if (!centre) return JSON.stringify(null);
+        const step = { n: [0, -1], s: [0, 1], e: [1, 0], w: [-1, 0], ne: [1, -1], nw: [-1, -1], se: [1, 1], sw: [-1, 1] };
+        for (const direction of centre.exits) {
+          const move = step[direction];
+          if (!move) continue;
+          if (centre.blocked && centre.blocked[direction]) continue;
+          const next = map.cells.find(
+            (cell) => cell.gx === centre.gx + move[0] && cell.gy === centre.gy + move[1]
+          );
+          if (next) return JSON.stringify({ here: centre.id, next: next.id });
+        }
+        return JSON.stringify(null);
+      })()
+    `)
+  );
+
+/** Clicks the first element `selector` names; false where there is none. */
+const clickOn = (selector) =>
+  evaluate(`
+    (() => {
+      const button = document.querySelector(${JSON.stringify(selector)});
+      if (!button) return false;
+      button.click();
+      return true;
+    })()
+  `);
+
+// ─── The Map card finds a room without a start ───────────────────────────────
+//
+// One field (user, 2026-12-06): a room's number typed and picked moves the map
+// to it and plans nothing; the route is a press on the room found, from the
+// character's room, and Center on my room lets all of it go.
+{
+  const finder = () =>
+    evaluate(`
+      (() => {
+        const card = document.querySelector('.map-card');
+        if (!card) return null;
+        const found = card.querySelector('.map-found');
+        return {
+          fields: card.querySelectorAll('.map-finder-fields input').length,
+          rows: card.querySelectorAll('.room-field-matches li button').length,
+          reads: card.querySelector('.room-field-reads')?.innerText.trim() ?? null,
+          found: found ? found.getAttribute('data-room') : null,
+          fromHere: card.querySelector('.map-found [data-route="here"]')?.getAttribute('aria-pressed') ?? null,
+          pager: card.querySelectorAll('.map-legs').length,
+          notes: card.querySelectorAll('.map-finder-note').length
+        };
+      })()
+    `);
+  const press = (selector) => clickOn(`.map-card ${selector}`);
+  const rooms = await joinedRooms();
+  check(rooms !== null, 'the Map card has a neighbouring room to find', JSON.stringify(rooms));
+  if (rooms !== null) {
+    check(await press('[data-action="find"]'), 'the Map card has a find glyph');
+    let state = await readUntil(finder, (state) => state !== null && state.fields === 1);
+    check(
+      state !== null && state.fields === 1,
+      'which opens one field, with no start to fill in',
+      JSON.stringify(state)
+    );
+    await evaluate(`
+      (() => {
+        const input = document.querySelector('.map-card .map-finder-fields input');
+        input.focus();
+        const set = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value').set;
+        set.call(input, ${JSON.stringify(rooms.next)});
+        input.dispatchEvent(new Event('input', { bubbles: true }));
+      })()
+    `);
+    state = await readUntil(finder, (state) => state !== null && state.rows === 1);
+    check(
+      state !== null &&
+        state.rows === 1 &&
+        state.reads !== null &&
+        state.reads.includes(rooms.next),
+      'a map and room number typed in it is that room alone, and the field says it read a number',
+      JSON.stringify(state)
+    );
+    await capture('smoke-map-find.png', 'the Map card finding a room by its number');
+    await press('.room-field-matches li button');
+    state = await readUntil(finder, (state) => state !== null && state.found === rooms.next);
+    check(
+      state !== null && state.found === rooms.next && state.fields === 0 && state.notes === 0,
+      'picking it puts the room found in the field’s place, and nothing is being planned',
+      JSON.stringify(state)
+    );
+    const held = await waitFor(() => evaluate(`!!document.querySelector('.map-card .map-held')`));
+    check(held, 'and the map is held on it, said by the badge');
+    // The hold above is the control: the pick was taken, and no plan came with it.
+    state = await finder();
+    check(
+      state !== null && state.pager === 0 && state.notes === 0 && state.fromHere === 'false',
+      'with no route planned, since none was asked for',
+      JSON.stringify(state)
+    );
+    await capture('smoke-map-found.png', 'the room found, with its route presses');
+    check(
+      await press('.map-found [data-route="here"]'),
+      'the room found offers a route from my room'
+    );
+    state = await readUntil(finder, (state) => state !== null && state.pager === 1);
+    check(
+      state !== null && state.pager === 1 && state.fromHere === 'true',
+      'and that press plans the route and pages it',
+      JSON.stringify(state)
+    );
+    await press('[data-action="find"]');
+    state = await readUntil(
+      finder,
+      (state) => state !== null && state.fields === 1 && state.found === null
+    );
+    check(
+      state !== null && state.fields === 1 && state.found === null && state.pager === 0,
+      'the find glyph pressed once more lets the room go and opens the field again',
+      JSON.stringify(state)
+    );
+    check(await press('[data-action="locate"]'), 'Center on my room is in the action column');
+    state = await readUntil(finder, (state) => state !== null && state.fields === 0);
+    check(
+      state !== null && state.found === null && state.pager === 0 && state.fields === 0,
+      'and it folds the field, with no room found and no route left',
+      JSON.stringify(state)
+    );
+  }
+}
+
 {
   const builder = () =>
     evaluate(`
@@ -15741,33 +15882,7 @@ const agree = (rows, pick) => Math.max(...rows.map(pick)) - Math.min(...rows.map
     'and it goes when the pointer leaves, because nothing settled it'
   );
 
-  /*
-   * Where the character is, and a neighbour joined to it by a plain exit —
-   * off the same realm data the map is drawn from, through the preload.
-   */
-  const rooms = JSON.parse(
-    await evaluate(`
-      (async () => {
-        const character = await window.mudengine.getCharacter('${SESSION}');
-        const here = character.room;
-        if (here.map === null || here.number === null) return JSON.stringify(null);
-        const map = await window.mudengine.localMap('${SESSION}', here.map, here.number, { window: { minX: -2, maxX: 2, minY: -2, maxY: 2 }, held: null });
-        const centre = map.cells.find((cell) => cell.id === map.centre);
-        if (!centre) return JSON.stringify(null);
-        const step = { n: [0, -1], s: [0, 1], e: [1, 0], w: [-1, 0], ne: [1, -1], nw: [-1, -1], se: [1, 1], sw: [-1, 1] };
-        for (const direction of centre.exits) {
-          const move = step[direction];
-          if (!move) continue;
-          if (centre.blocked && centre.blocked[direction]) continue;
-          const next = map.cells.find(
-            (cell) => cell.gx === centre.gx + move[0] && cell.gy === centre.gy + move[1]
-          );
-          if (next) return JSON.stringify({ here: centre.id, next: next.id });
-        }
-        return JSON.stringify(null);
-      })()
-    `)
-  );
+  const rooms = await joinedRooms();
   check(
     rooms !== null,
     'the character stands somewhere with a plainly joined neighbour to route to',
@@ -17839,16 +17954,7 @@ if (paletteOpen) {
     'with its chrome drawn again'
   );
 
-  // The button at the upper right of either view is the same switch (todo 04).
-  const press = (selector) =>
-    evaluate(`
-      (() => {
-        const button = document.querySelector(${JSON.stringify(selector)});
-        if (!button) return false;
-        button.click();
-        return true;
-      })()
-    `);
+  // The button at the upper right of either view is the same switch (todo 04): `clickOn`.
   // The two switches' boxes, as whole pixels: one box means no pointer move after a press.
   const switchBox = async (selector) => {
     const b = await boxOf(selector);
@@ -17856,7 +17962,7 @@ if (paletteOpen) {
   };
   const classicSwitchBox = await switchBox('.card-rail-head [data-action="switch-view"]');
   check(
-    await press('.card-rail-head [data-action="switch-view"]'),
+    await clickOn('.card-rail-head [data-action="switch-view"]'),
     'the card rail head has the view switch'
   );
   check(
@@ -17923,7 +18029,7 @@ if (paletteOpen) {
     `the view switch has one box in both views (classic ${classicSwitchBox}, game ${gameSwitchBox})`
   );
   check(
-    await press('.gv-player [data-action="switch-view"]'),
+    await clickOn('.gv-player [data-action="switch-view"]'),
     'the player bar has the view switch'
   );
   check(

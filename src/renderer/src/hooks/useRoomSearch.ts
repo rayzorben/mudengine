@@ -18,9 +18,11 @@ import type { FoundRoom } from '@shared/destinations';
 export interface RoomSearch {
   matches: FoundRoom[];
   failed: string | null;
+  /** The query `matches` and `failed` answer; null before any answer, and while nothing is asked. */
+  answers: string | null;
 }
 
-const NOTHING: RoomSearch = { matches: [], failed: null };
+const NOTHING: RoomSearch = { matches: [], failed: null, answers: null };
 
 export function useRoomSearch(
   search: (query: string) => Promise<FoundRoom[]>,
@@ -40,10 +42,10 @@ export function useRoomSearch(
     const timer = window.setTimeout(() => {
       void search(asked)
         .then((matches) => {
-          if (live) setFound({ matches, failed: null });
+          if (live) setFound({ matches, failed: null, answers: asked });
         })
         .catch((error) => {
-          if (live) setFound({ matches: [], failed: errorMessage(error) });
+          if (live) setFound({ matches: [], failed: errorMessage(error), answers: asked });
         });
     }, tuning().roomSearchDebounceMs);
     return () => {

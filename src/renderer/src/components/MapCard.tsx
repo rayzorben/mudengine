@@ -9,7 +9,7 @@ import RouteSheetView from './RouteSheetView';
 import { useFootsteps } from '../hooks/useFootsteps';
 import { useIdleReset } from '../hooks/useIdleReset';
 import { useRoomMarks } from '../hooks/useRoomMarks';
-import { useRoutePreview } from '../hooks/useRoutePreview';
+import { useRoutePreview, type PickedRoom } from '../hooks/useRoutePreview';
 import { useWalkPages, type LoadWalkPage } from '../hooks/useWalkPages';
 import { t } from '../lib/i18n';
 import { densityFor } from '../lib/mapView';
@@ -199,7 +199,7 @@ function MapCard({
 
   /*
    * The route preview, and where it puts the eye: the leg on screen, else
-   * the room picked in either field, else the character. The preview has a
+   * the room found, else the character. The preview has a
    * zoom of its own, fitted to each leg, so paging through a route never
    * writes the card's density. With no preview, a page of the walk turned to
    * ahead of the character is drawn the same way; the page being walked is
@@ -219,7 +219,7 @@ function MapCard({
    * (user, 2026-12-06). Null while the map is live and follows the character.
    */
   const [usedAt, setUsedAt] = useState<RoomId | null>(null);
-  const centre = leg?.rooms[0] ?? preview.to?.id ?? preview.from?.id ?? usedAt ?? here;
+  const centre = leg?.rooms[0] ?? preview.to?.id ?? usedAt ?? here;
   /*
    * Held: the picture is on a room the player picked or a page turned to
    * ahead, so the character's steps no longer move it. Said on the glyph and
@@ -227,18 +227,33 @@ function MapCard({
    * finder, since a map that stopped following with nothing on screen saying
    * why read as a map that had stopped updating.
    */
-  const held =
-    preview.from !== null || preview.to !== null || walking.shown !== null || usedAt !== null;
+  const held = preview.to !== null || walking.shown !== null || usedAt !== null;
   const [home, setHome] = useState(0);
-  const { clear } = preview;
+  const { clear, find } = preview;
   const { follow } = walking;
   /*
-   * The start and destination fields stay folded until the search glyph asks
-   * for them, so the map keeps the row. A route already planned keeps its
-   * pager when they fold; the pager's own close, the locate button or the
-   * idle clock ends it.
+   * The find field stays folded until the search glyph asks for it, so the
+   * map keeps the row. A room found keeps its row and a route its pager when
+   * the field folds; their own close, the locate button or the idle clock
+   * ends them. The glyph pressed again finds another room, so it lets the
+   * found one go.
    */
   const [finding, setFinding] = useState(false);
+  const openFinder = useCallback(
+    (open: boolean): void => {
+      if (open) clear();
+      setFinding(open);
+    },
+    [clear]
+  );
+  // A room picked folds the field, so the glyph's next press is a new find.
+  const findRoom = useCallback(
+    (room: PickedRoom): void => {
+      find(room);
+      setFinding(false);
+    },
+    [find]
+  );
   const { returnFocus } = chrome;
   // Center on my room ends the hold whole: the preview, the page ahead and the fields.
   const locate = useCallback((): void => {
@@ -261,17 +276,24 @@ function MapCard({
   }, [locate, returnFocus]);
   const touch = useIdleReset(held || finding, () => tuning().mapFinderIdleMs, letGo);
   // Picking, paging and folding are the hand on it too; `preview.leg` is the page.
-  useEffect(touch, [touch, preview.from, preview.to, preview.leg, walking.shown, finding]);
+  useEffect(touch, [
+    touch,
+    preview.to,
+    preview.routed,
+    preview.from,
+    preview.leg,
+    walking.shown,
+    finding
+  ]);
   // The hand on the picture holds it where it is, and every touch starts the minute again.
   // A preview or a page ahead already holds the picture on its own room.
-  const following =
-    leg === null && preview.from === null && preview.to === null && walking.shown === null;
+  const following = leg === null && preview.to === null && walking.shown === null;
   const use = useCallback((): void => {
     if (following) setUsedAt((current) => current ?? here);
     touch();
   }, [following, here, touch]);
   const actions = useMemo((): CardAction[] => {
-    const find = findAction(t('cards.map.finder.open'), finding, setFinding, returnFocus, held);
+    const find = findAction(t('cards.map.finder.open'), finding, openFinder, returnFocus, held);
     const recentre: CardAction[] =
       here === null
         ? []
@@ -290,7 +312,7 @@ function MapCard({
         ? []
         : [{ id: 'build', label: t('cards.map.buildAction'), icon: 'flag', run: onBuild }];
     return [find, ...recentre, ...build];
-  }, [finding, held, here, locate, onBuild, returnFocus]);
+  }, [finding, held, here, locate, onBuild, openFinder, returnFocus]);
 
   /* One element for as long as the reason holds, so the view's memo holds too. */
   const empty = useMemo(
@@ -382,6 +404,7 @@ function MapCard({
         finding={finding}
         onActivity={touch}
         onDone={returnFocus}
+        onFind={findRoom}
         placed={here !== null}
         preview={preview}
         search={search}

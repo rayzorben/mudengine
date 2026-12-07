@@ -1,11 +1,14 @@
 /**
- * The Map card's route preview: a start, a destination, the route between
- * them cut into legs, and which leg is on screen.
+ * The Map card's found room and the route preview to it: the room, whether a
+ * route was asked for and from where, the route cut into legs, and which leg
+ * is on screen.
  *
- * No start picked means the character's room, read when the plan is asked
- * for rather than followed, so the character walking on does not replan a
- * preview somebody is paging through. A late answer to an older pair is
- * dropped. See `mudengine-ui` › `parts/map.md` › *The route preview*.
+ * Finding a room plans nothing (user, 2026-12-06): the map moves to it, and
+ * a route is asked for after, from the character's room or a picked one. The
+ * character's room is read when the plan is asked for rather than followed,
+ * so the character walking on does not replan a preview somebody is paging
+ * through. A late answer to an older pair is dropped. See `mudengine-ui` ›
+ * `parts/map.md` › *The route preview*.
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
@@ -14,17 +17,25 @@ import type { RoutePage, RoutePages } from '@shared/routeLegs';
 import { errorMessage } from '@shared/values';
 import type { RoomId } from '@shared/world';
 
-/** A room the reader picked, with the name the field shows for it. */
+/** A room the reader picked, with the name shown for it. */
 export interface PickedRoom {
   id: RoomId;
   name: string;
 }
 
 export interface RoutePreview {
-  from: PickedRoom | null;
+  /** The room found, which the map is on; null while nothing is found. */
   to: PickedRoom | null;
-  pickFrom(room: PickedRoom | null): void;
-  pickTo(room: PickedRoom | null): void;
+  /** Whether a route to the found room was asked for. */
+  routed: boolean;
+  /** The start picked for the route; null is the character's room. */
+  from: PickedRoom | null;
+  /** Moves the map to a room, with no route; null lets the room go. */
+  find(room: PickedRoom | null): void;
+  /** Asks for the route to the found room, from `start` or the character's room. */
+  routeFrom(start: PickedRoom | null): void;
+  /** Drops the route and keeps the found room. */
+  unroute(): void;
   /** The legs of the planned route; empty while none is planned. */
   legs: RoutePage[];
   /** The leg on screen, an index into `legs`. */
@@ -33,7 +44,7 @@ export interface RoutePreview {
   /** Why no route is shown: the plan's refusal, a failure, or no start. */
   refused: string | null;
   planning: boolean;
-  /** Drops the destination, the route and the start. */
+  /** Drops the found room, the route and the start. */
   clear(): void;
 }
 
@@ -43,6 +54,7 @@ export function useRoutePreview(
 ): RoutePreview {
   const [from, setFrom] = useState<PickedRoom | null>(null);
   const [to, setTo] = useState<PickedRoom | null>(null);
+  const [routed, setRouted] = useState(false);
   const [legs, setLegs] = useState<RoutePage[]>([]);
   const [leg, setLeg] = useState(0);
   const [refused, setRefused] = useState<string | null>(null);
@@ -66,7 +78,8 @@ export function useRoutePreview(
     setLegs([]);
     setLeg(0);
     setRefused(null);
-    if (to === null) return;
+    waiting.current = false;
+    if (to === null || !routed) return;
     const start = from?.id ?? hereRef.current;
     waiting.current = start === null;
     if (start === null) {
@@ -91,24 +104,38 @@ export function useRoutePreview(
       live = false;
       setPlanning(false);
     };
-  }, [from, to, routeBetween, retry]);
+  }, [from, to, routed, routeBetween, retry]);
 
   const page = useCallback(
     (index: number) => setLeg(Math.max(0, Math.min(legs.length - 1, index))),
     [legs.length]
   );
-  const clear = useCallback(() => {
+  const unroute = useCallback(() => {
     setFrom(null);
-    setTo(null);
+    setRouted(false);
   }, []);
+  const find = useCallback(
+    (room: PickedRoom | null) => {
+      setTo(room);
+      unroute();
+    },
+    [unroute]
+  );
+  const routeFrom = useCallback((start: PickedRoom | null) => {
+    setFrom(start);
+    setRouted(true);
+  }, []);
+  const clear = useCallback(() => find(null), [find]);
 
   const shown = Math.min(leg, Math.max(0, legs.length - 1));
   return useMemo(
     () => ({
-      from,
       to,
-      pickFrom: setFrom,
-      pickTo: setTo,
+      routed,
+      from,
+      find,
+      routeFrom,
+      unroute,
       legs,
       leg: shown,
       page,
@@ -116,6 +143,6 @@ export function useRoutePreview(
       planning,
       clear
     }),
-    [from, to, legs, shown, page, refused, planning, clear]
+    [to, routed, from, find, routeFrom, unroute, legs, shown, page, refused, planning, clear]
   );
 }

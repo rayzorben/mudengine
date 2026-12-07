@@ -210,6 +210,24 @@ describe('a room search', () => {
     expect(findRooms('3/785', parts())[0]?.nickname).toBeNull();
   });
 
+  it('reads a number then words as a name on that map, and still as a name', () => {
+    const roads = realm([
+      room(5, 1, 'Old Forest'),
+      room(5, 2, '9 Forest Road'),
+      room(6, 1, 'Old Forest'),
+      room(6, 2, 'Forest Edge')
+    ]);
+    const on = (query: string): string[] =>
+      findRooms(query, { ...parts(), world: roads, nicknames: new RoomNicknames([], roads) }).map(
+        (each) => `${each.map}/${each.room}`
+      );
+    expect(on('forest')).toEqual(['5/1', '5/2', '6/1', '6/2']);
+    expect(on('6 forest')).toEqual(['6/1', '6/2']);
+    // No map 9 has a forest, so the line is only the name it also is.
+    expect(on('9 forest')).toEqual(['5/2']);
+    expect(on('6 1')).toEqual(['6/1']);
+  });
+
   describe('once the character is placed', () => {
     const far = realm([
       room(5, 1, 'Old Forest'),

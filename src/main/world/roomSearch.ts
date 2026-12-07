@@ -13,6 +13,9 @@
  * 4. the rooms MegaMUD's goto list names so (`RoomNicknames`);
  * 5. the realm's own substring match on room names.
  *
+ * A number then words (`12 alley`) lists 2 to 5 for the words on that map
+ * first, then for the whole line (`shared/roomQuery.ts`).
+ *
  * Once the client knows where the character stands, 4 and 5 are listed
  * together nearest first, each the nearest so many of every match rather
  * than the first so many its list holds (the user, 2026-12-06). The rooms
@@ -24,6 +27,7 @@
  */
 import type { FoundRoom, VisitedDestination } from '../../shared/destinations';
 import type { RoomNickname } from '../../shared/roomNicknames';
+import { readRoomQuery } from '../../shared/roomQuery';
 import { nearestFirst, type StepsAway } from '../../shared/stepsAway';
 import { asRoomReference, roomId, type RoomId, type WorldRoom } from '../../shared/world';
 import type { NamedRoom, RoomNicknames } from './RoomNicknames';
@@ -67,9 +71,9 @@ export function findRooms(query: string, parts: RoomSearchParts): FoundRoom[] {
     nickname: nickname ?? nicknames.nameOf(roomId(room.map, room.room))
   });
 
-  const reference = asRoomReference(query);
-  if (reference !== null) {
-    const room = world.get(reference.map, reference.room);
+  const read = readRoomQuery(query);
+  if (read.kind === 'room') {
+    const room = world.get(read.at.map, read.at.room);
     return room === undefined ? [] : [found(room, null)];
   }
 
@@ -80,45 +84,54 @@ export function findRooms(query: string, parts: RoomSearchParts): FoundRoom[] {
    * whose id the realm no longer has would plan a route to nowhere. It stays
    * in the file, because the realm may be swapped back.
    */
-  const recent = parts
-    .recent(query, blank ? parts.recentShown : Number.POSITIVE_INFINITY)
-    .flatMap((entry) => {
+  const walkedTo = (text: string, limit: number): FoundRoom[] =>
+    parts.recent(text, limit).flatMap((entry) => {
       const at = asRoomReference(entry.id);
       const room = at === null ? undefined : world.get(at.map, at.room);
       return room === undefined ? [] : [found(room, entry.at)];
     });
-  if (blank) return recent;
+  if (blank) return walkedTo(query, parts.recentShown);
 
-  const coded = nicknames.byCode(query);
   const named = (each: NamedRoom): FoundRoom => found(each.room, null, each.nickname);
-  // Ranked before the cap: the nearest of every match, not of the first few a list holds.
-  const closest = <T>(
-    search: (limit: number) => T[],
-    limit: number,
-    room: (row: T) => WorldRoom
-  ): T[] =>
-    measured === null
-      ? search(limit)
-      : nearestFirst(search(Number.POSITIVE_INFINITY), (row) => away(room(row))).slice(0, limit);
-  const rows = [
-    ...recent,
-    ...(coded === null ? [] : [named(coded)]),
-    ...nearestFirst(
-      [
-        ...closest(
-          (limit) => nicknames.search(query, limit),
-          parts.nicknameRows,
-          (each) => each.room
-        ).map(named),
-        ...closest(
-          (limit) => world.searchByName(query, limit),
-          parts.nameRows,
-          (room) => room
-        ).map((room) => found(room, null))
-      ],
-      (row) => row.steps
-    )
-  ];
+  /** Every list's answer for `text`, on one map or, with `map` null, on any. */
+  const matching = (text: string, map: number | null): FoundRoom[] => {
+    const kept = (room: WorldRoom): boolean => map === null || room.map === map;
+    // Ranked before the cap: the nearest of every match, not of the first few a list holds.
+    const closest = <T>(
+      search: (limit: number) => T[],
+      limit: number,
+      room: (row: T) => WorldRoom
+    ): T[] => {
+      if (measured === null && map === null) return search(limit);
+      const every = search(Number.POSITIVE_INFINITY).filter((row) => kept(room(row)));
+      const ranked = measured === null ? every : nearestFirst(every, (row) => away(room(row)));
+      return ranked.slice(0, limit);
+    };
+    const coded = nicknames.byCode(text);
+    return [
+      ...walkedTo(text, Number.POSITIVE_INFINITY).filter(kept),
+      ...(coded === null || !kept(coded.room) ? [] : [named(coded)]),
+      ...nearestFirst(
+        [
+          ...closest(
+            (limit) => nicknames.search(text, limit),
+            parts.nicknameRows,
+            (each) => each.room
+          ).map(named),
+          ...closest(
+            (limit) => world.searchByName(text, limit),
+            parts.nameRows,
+            (room) => room
+          ).map((room) => found(room, null))
+        ],
+        (row) => row.steps
+      )
+    ];
+  };
+  const rows =
+    read.kind === 'onMap'
+      ? [...matching(read.text, read.map), ...matching(query, null)]
+      : matching(query, null);
   const seen = new Set<string>();
   return rows.filter((row) => {
     const id = roomId(row.map, row.room);
