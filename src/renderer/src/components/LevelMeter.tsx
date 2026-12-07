@@ -39,6 +39,15 @@ export function levelReading(
 }
 
 /**
+ * The way into the level as a whole percent, cut down as GreaterMUD cuts its
+ * `exp` figure (`curexp * 100 / totalexpneeded`), so 100% shows only once the
+ * level is earned. Multiplying first keeps an exact 29% from reading 28.
+ */
+export function levelPercent(reading: LevelReading): number {
+  return Math.floor((reading.into * 100) / reading.span);
+}
+
+/**
  * The level meter. The scale is the larger of the way into the level and the
  * level's span, so a character past the threshold fills the whole track, the
  * 100% mark moves left to where the span ends and the overage is tinted past
@@ -51,7 +60,7 @@ export default function LevelMeter({ reading }: { reading: LevelReading }) {
   const fill = pct(reading.into);
   const mark = pct(reading.span);
   const mineFrom = pct(Math.max(0, reading.into - reading.made));
-  const percent = Math.round((reading.into / reading.span) * 100);
+  const percent = levelPercent(reading);
   return (
     <div className="stats-level">
       <div className="meter exp-meter" data-level="ok">

@@ -41,7 +41,7 @@ import Icon from './Icon';
 import { tuning } from '../lib/tuning';
 import { duration, figure, percent } from '../lib/stats';
 import TimeFace, { timeCopyText } from './TimeFace';
-import LevelMeter, { levelReading } from './LevelMeter';
+import LevelMeter, { levelPercent, levelReading } from './LevelMeter';
 import Kpi from './viz/Kpi';
 import Ring from './viz/Ring';
 import SplitBar, { type SplitPart } from './viz/SplitBar';
@@ -663,7 +663,7 @@ function StatsCard({ baseline, character, onReset, session, ...chrome }: StatsCa
         ? []
         : [
             t('cards.stats.levelFigure', {
-              percent: Math.round((level.into / level.span) * 100),
+              percent: levelPercent(level),
               next: level.next
             })
           ]),
