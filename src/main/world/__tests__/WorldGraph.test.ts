@@ -2737,6 +2737,30 @@ describe('the levers that open an exit', () => {
     expect(world().leversFor('1/9', 'e')).toEqual([]);
   });
 
+  // Crumbling Ruin, Entrance 9/1012's `clear rubble` rolls strength; the Guardroom's lever does not.
+  it('marks a lever the realm rolls for', () => {
+    const graph = makeWorld([
+      {
+        m: 9,
+        r: 1012,
+        n: 'Crumbling Ruin, Entrance',
+        x: { n: { m: 9, r: 1013, i: 'Hidden/Needs 1 Actions, any order' } },
+        cmd: [
+          {
+            say: ['clear rubble', 'move rubble'],
+            gates: [{ kind: 'roll', stat: 'strength', value: 0 }],
+            opens: { room: '9/1012', direction: 'n' }
+          }
+        ]
+      },
+      { m: 9, r: 1013, n: 'Crumbling Ruin', x: {} }
+    ]);
+    expect(graph.leversFor('9/1012', 'n')).toEqual([
+      { at: '9/1012', roomName: 'Crumbling Ruin, Entrance', say: 'clear rubble', chance: true }
+    ]);
+    expect(world().leversFor('1/1', 'e')[0]!.chance).toBeUndefined();
+  });
+
   /*
    * And a door the realm names a word for is not a wall — format 38.
    *

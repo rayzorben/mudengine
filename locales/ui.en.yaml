@@ -6881,7 +6881,8 @@ settings:
       for the round to go off unless there is time to step in and out again before it.
     bashTriesHint: How many failed bashes before the route stops; each one costs health.
     pickTriesHint: How many failed picks before the character bashes the door or the route stops.
-    leverTriesHint: How many times the character pulls a lever before the route stops.
+    leverTriesHint: How many times the character pulls a lever before the route stops. One that
+      only works some of the time, like clearing rubble, is pulled until the way opens.
     openTriesHint: How many times the character tries a closed door before the route stops.
   remotes:
     addPlayerLabel: Add a Player
@@ -9872,6 +9873,7 @@ automation:
     leverPulled: Lever pulled; walking on to {destination}.
     leverRun: The way to {stepName} needs levers in {roomCount} rooms. Walking to them in the game's
       own order, then continuing.
+    leverChance: '"{phrase}" only works some of the time; saying it until the way opens.'
     leverRunRefused: 'The way to {stepName} needs levers in {roomCount} rooms, and they cannot all
       be reached: {reason}'
     leverUnreachable: 'The way is opened by "{phrase}" in {roomName}, and there is no route there:

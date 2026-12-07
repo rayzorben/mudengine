@@ -3109,6 +3109,29 @@ export interface RemoteLever {
    * cost of a free lever by a character with no talisman.
    */
   item?: number;
+  /**
+   * Present where the realm rolls a stat each time it is said (a `roll` gate
+   * on the room's command), so a pull that fails is the lever working: `clear
+   * rubble` at Crumbling Ruin, Entrance 9/1012 failed 9 times in 12 for Yang.
+   */
+  chance?: true;
+}
+
+/** The lever a room command that opens an exit is, pulled in `at` by saying `say`. */
+export function leverOf(
+  at: RoomId,
+  roomName: string,
+  say: string,
+  command: Pick<RoomCommand, 'opens' | 'gates'>
+): RemoteLever {
+  const item = command.opens?.item;
+  return {
+    at,
+    roomName,
+    say,
+    ...(item === undefined ? {} : { item }),
+    ...(command.gates?.some((gate) => gate.kind === 'roll') === true ? { chance: true } : {})
+  };
 }
 
 /**

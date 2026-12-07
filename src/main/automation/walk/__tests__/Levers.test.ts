@@ -203,6 +203,33 @@ describe('Levers, put down', () => {
     expect(levers.pullLevers(step)).toBe(true);
   });
 
+  /*
+   * Yang at Crumbling Ruin, Entrance 9/1012 (OCI, 2026-12-07): `clear rubble`
+   * rolls strength, failed three times, the walk gave up at `leverTries` and
+   * wrote the way off, and the fourth, typed by hand, cleared it.
+   * Mutants: the chance lever bounded at `leverTries`; blamed once past it;
+   * the notice held back on a loop's quiet leg.
+   */
+  it('pulls a lever the realm rolls for until the way opens, said once', () => {
+    const notices: string[] = [];
+    const walk = walkOf();
+    const rubble: Requirement = { ...LEVERED, actions: [{ say: ['clear rubble'] }] };
+    const levers = new Levers(
+      { enqueue: () => true },
+      {
+        notice: (m) => notices.push(m),
+        leversFor: () => [{ at: '1/1', roomName: 'Ruin', say: 'clear rubble', chance: true }]
+      },
+      walk
+    );
+    const step = stepOf(1, 2, 'n', { requirement: rubble });
+    for (let pull = 0; pull < MOVE.leverTries * 5; pull += 1) {
+      expect(levers.pullLevers(step)).toBe(true);
+      expect(levers.blameable(step)).toBe(false);
+    }
+    expect(notices.filter((line) => line.includes('clear rubble'))).toHaveLength(1);
+  });
+
   // Pull Levers off (todo 118): the same lever the test above pulls, and none goes.
   it('pulls nothing with Pull Levers off, and says so once', () => {
     const notices: string[] = [];

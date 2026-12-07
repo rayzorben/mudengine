@@ -121,6 +121,8 @@ export class Levers {
   } | null = null;
   /** Whether this step's unreachable levers have been reported. Said once. */
   private leverSaid = false;
+  /** Whether this step's lever has been said to work only some of the time. Said once. */
+  private chanceSaid = false;
 
   constructor(
     private readonly queue: Pick<CommandQueue, 'enqueue'>,
@@ -139,6 +141,7 @@ export class Levers {
     this.errands = [];
     this.detoured.clear();
     this.leverSaid = false;
+    this.chanceSaid = false;
     if (kept === null || destination === undefined || kept.destination !== destination)
       return false;
     if (Date.now() - kept.at > tuning().walk.leverResumeMs) return false;
@@ -205,6 +208,7 @@ export class Levers {
    */
   landed(): void {
     this.leverSaid = false;
+    this.chanceSaid = false;
   }
 
   /** The pulls spent at the step in flight, forgotten with the rest of its barrier. */
@@ -219,6 +223,7 @@ export class Levers {
     this.suspended = null;
     this.detoured.clear();
     this.leverSaid = false;
+    this.chanceSaid = false;
   }
 
   /**
@@ -273,12 +278,26 @@ export class Levers {
   pullLevers(step: RouteStep): boolean {
     const need = step.requirement;
     if (!openableHere(need) || this.leversOff(step)) return false;
-    if (this.levered >= this.walk.movement().leverTries) return false;
+    /*
+     * A lever the realm rolls for is pulled until the way opens, with no
+     * count (the user, 2026-12-07: "keep trying on things like this where it
+     * is a chance"). Yang's `clear rubble` failed three times, the walk gave
+     * up at `leverTries`, and the fourth, typed, cleared it. Said on a
+     * loop's leg too: it is the record of why the setting's count is passed.
+     */
+    const past = this.levered >= this.walk.movement().leverTries;
+    const rolled = this.rolledHere(step);
+    if (past && !rolled) return false;
+    const phrases = need!.actions!.flatMap((act) => act.say.slice(0, 1));
+    if (past && !this.chanceSaid) {
+      this.chanceSaid = true;
+      this.events.notice?.(
+        t('automation.walk.leverChance', { phrase: phrases.join('", "') }),
+        'lever-pull'
+      );
+    }
     this.levered += 1;
-    this.pull(
-      need!.actions!.flatMap((act) => act.say.slice(0, 1)),
-      step.name
-    );
+    this.pull(phrases, step.name);
     // And the step again behind them, as `search` and `open` both do.
     // `Walker.sendCurrent` re-arms the deadline so the walk does not time out on the
     // levers' own round trip.
@@ -744,7 +763,9 @@ export class Levers {
      * Writing it into `refusedEdges` is what took a real corridor out of every
      * route for the session (todo 01).
      */
-    if (openableHere(need)) return this.levered >= this.walk.movement().leverTries;
+    if (openableHere(need)) {
+      return !this.rolledHere(step) && this.levered >= this.walk.movement().leverTries;
+    }
     /*
      * And an exit the realm names a lever for **anywhere** is not blamed until
      * that errand has been run: the client had something left to do and had
@@ -772,6 +793,13 @@ export class Levers {
      * rerouted. Counted against the shipped file, reviewer's find 2026-09-06.
      */
     return true;
+  }
+
+  /** Whether a lever pulled in this step's own room is one the realm rolls for (`RemoteLever.chance`). */
+  private rolledHere(step: RouteStep): boolean {
+    if (step.direction === 'portal') return false;
+    const levers = this.events.leversFor?.(step.from, step.direction) ?? [];
+    return levers.some((lever) => lever.at === step.from && lever.chance === true);
   }
 
   /**

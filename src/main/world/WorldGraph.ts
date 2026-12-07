@@ -64,7 +64,8 @@ import {
   type WorldRoom,
   type ShopKind,
   sells,
-  counterIn
+  counterIn,
+  leverOf
 } from '../../shared/world';
 import { trainersFor, type TrainerRow } from '../../shared/training';
 import {
@@ -1661,12 +1662,7 @@ export class WorldGraph {
         const phrase = command.say[0]?.trim();
         if (!phrase) continue;
         const key = leverKey(opens.room, opens.direction);
-        const lever: RemoteLever = {
-          at: id,
-          roomName: room.name,
-          say: phrase,
-          ...(opens.item === undefined ? {} : { item: opens.item })
-        };
+        const lever = leverOf(id, room.name, phrase, command);
         const held = this.levers.get(key);
         if (held) held.push(lever);
         else this.levers.set(key, [lever]);
