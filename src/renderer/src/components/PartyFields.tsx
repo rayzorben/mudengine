@@ -160,6 +160,15 @@ export default function PartyFields({
             unit="minutes"
             value={party.waitMinutes}
           />
+          <NumberField
+            hint={t('settings.party.sneakWaitHint')}
+            label={t('settings.party.sneakWaitLabel')}
+            name={`${namePrefix}party-sneak-wait`}
+            setting="automation.party.sneakWaitMs"
+            onChange={(value) => set('sneakWaitMs', value)}
+            unit="milliseconds"
+            value={party.sneakWaitMs}
+          />
         </div>
       </fieldset>
       <fieldset className="settings-menus" data-fieldset="party-fight">

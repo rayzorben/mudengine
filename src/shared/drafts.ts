@@ -1097,6 +1097,11 @@ export function asProfileDraft(value: unknown): ProfileDraft | null {
         DEFAULT_CONFIG.automation.party.waitMinutes
       ),
       ignoreWait: party['ignoreWait'] === true,
+      sneakWaitMs: clamp(
+        party['sneakWaitMs'],
+        ...PARTY_RANGES.sneakWaitMs,
+        DEFAULT_CONFIG.automation.party.sneakWaitMs
+      ),
       // On unless said off, as it ships.
       manageParty: party['manageParty'] !== false,
       ignoreParty: party['ignoreParty'] === true,

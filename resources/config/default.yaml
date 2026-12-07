@@ -2565,6 +2565,14 @@ automation:
     # still stops the loop.
     ignoreWait: false
 
+    # Leading, stand this many milliseconds in a room once a fight there is
+    # over before the next step, while a member in the room plays a class that
+    # can sneak (a Ninja, Thief, Ranger, Missionary, Bard, Gypsy or Mystic on
+    # Paradigm). Sneaking is refused while a monster stands, and your step
+    # takes the member along, so without the wait they walk into the next
+    # fight seen and cannot backstab. 0 steps at once.
+    sneakWaitMs: 300
+
     # Leading, hold every member to this character's own health settings: stop
     # and rest while a member here is under restBelow or restBelowMana, until it
     # is back to restTo or restToMana, and walk on through a @wait that is only

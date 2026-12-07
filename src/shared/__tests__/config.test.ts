@@ -754,6 +754,7 @@ describe('following somebody', () => {
       waitBelow: 0,
       waitMinutes: 2,
       ignoreWait: false,
+      sneakWaitMs: 300,
       manageParty: true,
       ignoreParty: false,
       sayPanic: true,

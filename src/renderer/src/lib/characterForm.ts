@@ -1433,6 +1433,7 @@ export function partyFormOf(party: PartyConfig): PartyForm {
     askForHealBelow: percent(party.askForHealBelow),
     waitBelow: percent(party.waitBelow),
     waitMinutes: String(party.waitMinutes),
+    sneakWaitMs: String(party.sneakWaitMs),
     parSeconds: String(party.parSeconds),
     parEveryRounds: String(party.parEveryRounds),
     regroupMinutes: String(party.regroupMinutes),
@@ -1449,6 +1450,7 @@ export function partyOf(form: PartyForm): PartyConfig {
     waitBelow: fractionOf(form.waitBelow),
     // A field left empty keeps the shipped figure: 0 here means *wait for ever*.
     waitMinutes: wholeOf(form.waitMinutes, DEFAULT_CONFIG.automation.party.waitMinutes),
+    sneakWaitMs: wholeOf(form.sneakWaitMs, DEFAULT_CONFIG.automation.party.sneakWaitMs),
     parSeconds: wholeOf(form.parSeconds, DEFAULT_CONFIG.automation.party.parSeconds),
     parEveryRounds: wholeOf(form.parEveryRounds, DEFAULT_CONFIG.automation.party.parEveryRounds),
     regroupMinutes: wholeOf(form.regroupMinutes, DEFAULT_CONFIG.automation.party.regroupMinutes),

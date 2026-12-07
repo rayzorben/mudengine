@@ -2227,3 +2227,28 @@ describe('the floor on opening a fight', () => {
     ).toEqual([]);
   });
 });
+
+/* 2026-12-07, the user: a leader waits after a fight for a member who can sneak. */
+describe('the wait for a sneaking member', () => {
+  const stated = (file: string): unknown =>
+    (
+      (parse(fs.readFileSync(file, 'utf8')) as Record<string, Record<string, unknown>>)[
+        'automation'
+      ]?.['party'] as Record<string, unknown>
+    )['sneakWaitMs'];
+
+  beforeEach(() => {
+    fs.mkdirSync(at.home.globalDir, { recursive: true });
+  });
+
+  it('is written after ignoreWait where party is stated, said once, and a figure stays', () => {
+    fs.writeFileSync(at.home.options, 'automation:\n  party:\n    ignoreWait: false\n', 'utf8');
+    const chosen = profile('vaelor', 'automation:\n  party:\n    sneakWaitMs: 800\n');
+    migrate(true);
+    expect(stated(at.home.options)).toBe(DEFAULT_CONFIG.automation.party.sneakWaitMs);
+    expect(stated(chosen)).toBe(800);
+    expect(notesOf(at.said, 'notices.migration.sneakWait.one')).toHaveLength(1);
+    migrate(true);
+    expect(notesOf(at.said, 'notices.migration.sneakWait.one')).toEqual([]);
+  });
+});

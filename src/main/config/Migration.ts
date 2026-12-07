@@ -368,6 +368,7 @@ function migrateAll(options: MigrationOptions): void {
   theSetsLostAlways(home, note, options.template);
   pinTheGoToButton(home, note);
   theSneakGiveUpWent(home, note);
+  statedTheSneakWait(home, note, options.template);
 }
 
 /**
@@ -5691,6 +5692,27 @@ function statedReinviteMinutes(
 }
 
 /**
+ * `automation.party.sneakWaitMs` (2026-12-07, the user: a leader waits after a
+ * fight for a member who can sneak) into every file stating `party:` without
+ * it, after `ignoreWait`, as the template ships it.
+ */
+function statedTheSneakWait(
+  home: Home,
+  note: (message: string) => void,
+  template: string | undefined
+): void {
+  const ms = DEFAULT_CONFIG.automation.party.sneakWaitMs;
+  const stated = stateKeysIn(home, template, PARTY_BLOCK, 'ignoreWait', [['sneakWaitMs', ms]]);
+  if (stated.length === 0) return;
+  const params = { count: stated.length, fileList: stated.join(', '), ms };
+  note(
+    stated.length === 1
+      ? t('notices.migration.sneakWait.one', params)
+      : t('notices.migration.sneakWait.many', params)
+  );
+}
+
+/**
  * `automation.party.reinviteMinutes` from 30 to a day (2026-10-28, the user:
  * the loop waits for a member who hung up, a day by default). Only from 30:
  * `statedReinviteMinutes` wrote 30, the shipped default, into every file three
@@ -9716,8 +9738,6 @@ function theTuningBlockGainedKeys(
       addKey('web', key, DEFAULT_INTERNAL.tuning.web[key]);
     // How many rooms the realm's names add to a room search, nearest first (2026-12-06).
     addKey('records', 'roomsShown', DEFAULT_INTERNAL.tuning.records.roomsShown);
-    // How long a leader stands after a fight while a member there can sneak (2026-12-07).
-    addKey('walk', 'sneakAfterFightMs', DEFAULT_INTERNAL.tuning.walk.sneakAfterFightMs);
     // How near the map zooms, when its room tiles come in, its areas' names, and the
     // character's footsteps and edge mark (2026-12-06).
     for (const key of [
@@ -9814,6 +9834,8 @@ function theTuningBlockGainedKeys(
     // Retired with the shared lair's discount (todo 126, 2026-10-15): another player costs only
     // the kills they hit, which the measured rate already holds.
     dropKey('hunting', 'contestedForgetMs');
+    // Became the setting automation.party.sneakWaitMs the day it shipped (2026-12-07).
+    dropKey('walk', 'sneakAfterFightMs');
     dropKey('hunting', 'contestedShare');
     // Retired with the map's step limit (todo 130, 2026-10-15): every map places the whole flat
     // region and asks for the window it shows, so nothing keeps a radius.

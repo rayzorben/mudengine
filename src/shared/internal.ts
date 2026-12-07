@@ -1561,18 +1561,6 @@ const TUNING_DEFAULTS = {
      */
     followSettleMs: 350,
     /**
-     * How long a leader stands in a room just cleared of a fight before the
-     * next step, while a member here can sneak (`walk/SneakAfterFight.ts`).
-     * The member's `sn` is refused while a monster stands, so it can only go
-     * once the room is clear, and the leader's step moves the member with it.
-     * Rayzor's log of 2026-12-07: stepping in the second of the kill, Brakkle
-     * opened 73 of 77 fights in the next room without a backstab; two or more
-     * rooms on, 71 of 101 opened with one. The member's own `sn` is not in
-     * that log, so this is a margin over one command's round trip (a step is
-     * answered in about 1.2 s), not a measurement of it.
-     */
-    sneakAfterFightMs: 1_500,
-    /**
      * How many steps away a room's spell is readied for while following a
      * leader (`session/RoomAhead.ts`): the leader's step moves the follower
      * with no command of its own, so its ward is used and its stopper worn

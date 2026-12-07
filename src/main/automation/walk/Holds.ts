@@ -1167,7 +1167,7 @@ export class Holds {
   /** Outside `maxHolds`, as the follow settle is: shorter than a round. Never while running. */
   private sneakBeat(state: CharacterState): boolean {
     if (this.events.escaping?.() === true) return false;
-    const ms = this.sneaks.holdMs(state, this.events);
+    const ms = this.sneaks.holdMs(state, this.config.party.sneakWaitMs, this.events);
     if (ms <= 0) return false;
     this.walk.retryAfter(ms, state);
     return true;

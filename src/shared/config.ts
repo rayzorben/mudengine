@@ -2177,13 +2177,12 @@ export interface PartyConfig {
    */
   assistLeader: boolean;
   /**
-   * Swing at a monster seen attacking any party member — MegaMUD's
-   * DefendParty. The sighting is `party.threatened`, kept from the sentences
-   * the server volunteers about blows on other people, taken only while that
-   * monster is still in the room and the sighting is fresh. Joining a fight
-   * the monster brought to the party is not opening one, so `engage: none`
-   * does not stop it — but every other gate does, and never a player on
-   * either end: a person attacking a member is that member's PvP fight.
+   * Swing at a monster seen attacking any party member — MegaMUD's DefendParty. The sighting is
+   * `party.threatened`, kept from the sentences the server volunteers about blows on other people,
+   * taken only while that monster is still in the room and the sighting is fresh. Joining a fight
+   * the monster brought to the party is not opening one, so `engage: none` does not stop it — but
+   * every other gate does, and never a player on either end: a person attacking a member is that
+   * member's PvP fight.
    */
   defendParty: boolean;
   /**
@@ -2194,28 +2193,30 @@ export interface PartyConfig {
    */
   attackLast: boolean;
   /**
-   * Sit down when the leader does. The party listing and `stops to rest` say
-   * who is resting; a follower that keeps walking while its leader mends is a
-   * follower a lair finds alone. Out of combat only, like every rest.
+   * Sit down when the leader does. The party listing and `stops to rest` say who is resting; a
+   * follower that keeps walking while its leader mends is a follower a lair finds alone. Out of
+   * combat only, like every rest.
    */
   restWithLeader: boolean;
   /**
-   * Say `@heal` in the room below this share of maximum health, while in a
-   * party — MegaMUD's *Ask For Healing* (`PartyAskHeal%`). 0 never asks. Said
-   * once on the crossing and again every `tuning.remotes.healAskAgainMs` while
-   * still under it; a party member running either client answers with a heal.
+   * Say `@heal` in the room below this share of maximum health, while in a party — MegaMUD's *Ask
+   * For Healing* (`PartyAskHeal%`). 0 never asks. Said once on the crossing and again every
+   * `tuning.remotes.healAskAgainMs` while still under it; a party member running either client
+   * answers with a heal.
    */
   askForHealBelow: number;
   /**
-   * Leading, stop the lap while a member here is under this share of health,
-   * as a follower's `@wait` stops it (MegaMUD's *Wait For Party Members*,
-   * `PartyWait%`, todo 831). 0 waits for nobody's health.
+   * Leading, stop the lap while a member here is under this share of health, as a follower's
+   * `@wait` stops it (MegaMUD's *Wait For Party Members*, `PartyWait%`, todo 831). 0 waits for
+   * nobody's health.
    */
   waitBelow: number;
   /** Leading, give up a wait and walk on after this many minutes (`PartyWaitMax`). 0 waits for ever. */
   waitMinutes: number;
   /** Leading, pay no heed to a follower's `@wait`; a member under `waitBelow` still stops the lap (`IgnoreWait`). */
   ignoreWait: boolean;
+  /** Leading, ms to stand after a fight while a member here can sneak (`SneakAfterFight.ts`). */
+  sneakWaitMs: number;
   /**
    * Leading, hold every member to this character's own `health` settings: stop
    * and rest while a member here is under `restBelow` / `restBelowMana`, until
@@ -2247,44 +2248,40 @@ export interface PartyConfig {
    */
   parAtLoss: number;
   /**
-   * Leading, say `@party <command>` before a room's own command that moves only
-   * the one who types it (`go vortex`), so a follower runs it too (todo 839).
-   * A text exit in a compass slot needs none: the server moves followers with
-   * the leader (`Exits.SuccessMoveThroughExit`).
+   * Leading, say `@party <command>` before a room's own command that moves only the one who types
+   * it (`go vortex`), so a follower runs it too (todo 839). A text exit in a compass slot needs
+   * none: the server moves followers with the leader (`Exits.SuccessMoveThroughExit`).
    */
   relayPortals: boolean;
   /**
-   * Leading, after going through one, or through an exit whose spell lands the
-   * party in one room and out of the party (todo 67), send `par`, invite again
-   * a member standing here who is out of it, and hold the walk up to this many
-   * minutes for everyone to be here and in it. 0 holds it until they are, or the
-   * player walks on (the user, 2026-10-31: no time limit by default).
+   * Leading, after going through one, or through an exit whose spell lands the party in one room
+   * and out of the party (todo 67), send `par`, invite again a member standing here who is out of
+   * it, and hold the walk up to this many minutes for everyone to be here and in it. 0 holds it
+   * until they are, or the player walks on (the user, 2026-10-31: no time limit by default).
    */
   regroupMinutes: number;
   /**
-   * Leading, on a member's `@comeback`, walk back the trail to the room the
-   * member was last seen in and up to this many rooms past it, looking for
-   * them (MegaMUD walks back 5). 0 never walks back (`ComeBack`).
+   * Leading, on a member's `@comeback`, walk back the trail to the room the member was last seen in
+   * and up to this many rooms past it, looking for them (MegaMUD walks back 5). 0 never walks back
+   * (`ComeBack`).
    */
   comebackRooms: number;
   /**
-   * After this character or a member disconnects, form the party again for
-   * this many minutes (`PartyRejoin`): leading, the lap waits for each member
-   * (`PartyWait`), invites them back once they are in the room and goes on
-   * once a party list prints them joined; following, join the leader when
-   * they invite (2026-10-28, the user: a day by default). The
-   * server drops a member who hangs up, and every member when the leader
-   * does (GreaterMUD `Player.PlayerLeavingPartyCheck`). 0 never does.
+   * After this character or a member disconnects, form the party again for this many minutes
+   * (`PartyRejoin`): leading, the lap waits for each member (`PartyWait`), invites them back
+   * once they are in the room and goes on once a party list prints them joined; following,
+   * join the leader when they invite (2026-10-28, the user: a day by default). The server
+   * drops a member who hangs up, and every member when the leader does (GreaterMUD
+   * `Player.PlayerLeavingPartyCheck`). 0 never does.
    */
   reinviteMinutes: number;
   /** Following, pick or bash a door the leader fails to bash (`LeaderDoors`, todo 03). */
   helpWithDoors: boolean;
   /**
-   * The rank this character stands in once it has joined a party (`AutoRank`,
-   * todo 863). nothing is sent for `mid`, as MegaMUD
-   * sends nothing for it; `front` and `back` send `frontrank` or
-   * `backrank` once per join, when the party list's row for this character
-   * says another rank.
+   * The rank this character stands in once it has joined a party (`AutoRank`, todo 863).
+   * Nothing is sent for `mid`, as MegaMUD sends nothing for it; `front` and `back` send
+   * `frontrank` or `backrank` once per join, when the party list's row for this character says
+   * another rank.
    */
   preferredRank: PartyRank;
 }
@@ -2744,6 +2741,7 @@ export const DEFAULT_CONFIG: AppConfig = {
       waitBelow: 0,
       waitMinutes: 2,
       ignoreWait: false,
+      sneakWaitMs: 300,
       manageParty: true,
       ignoreParty: false,
       sayPanic: true,
@@ -4212,6 +4210,7 @@ function normalizeCures(value: unknown): SpellsConfig['cures'] {
 /** The whole-number party settings' bounds, one statement for the file and the settings screen. */
 export const PARTY_RANGES = {
   waitMinutes: [0, 120],
+  sneakWaitMs: [0, 5000],
   parSeconds: [0, 3600],
   parEveryRounds: [0, 20],
   regroupMinutes: [0, 60],
@@ -4231,6 +4230,7 @@ function normalizeParty(value: unknown): PartyConfig {
     waitBelow: fraction(raw['waitBelow'], d.waitBelow),
     waitMinutes: int(raw['waitMinutes'], d.waitMinutes, ...PARTY_RANGES.waitMinutes),
     ignoreWait: bool(raw['ignoreWait'], d.ignoreWait),
+    sneakWaitMs: int(raw['sneakWaitMs'], d.sneakWaitMs, ...PARTY_RANGES.sneakWaitMs),
     manageParty: bool(raw['manageParty'], d.manageParty),
     ignoreParty: bool(raw['ignoreParty'], d.ignoreParty),
     sayPanic: bool(raw['sayPanic'], d.sayPanic),

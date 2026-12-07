@@ -437,10 +437,7 @@ export const DECISION_SETTINGS = {
   'walk-dark-stop': { exempt: 'a dark room cannot be placed, never guessed', since: '2026-10-13' },
   'walk-dark-hold': ['automation.movement.provideLight'],
   'walk-follow-settle': { exempt: "a timeout: the leader's move lands first", since: '2026-10-13' },
-  'walk-sneak-after-fight': {
-    exempt: "a beat for a member's sneak, sized by walk.sneakAfterFightMs in internal.yaml",
-    since: '2026-12-07'
-  },
+  'walk-sneak-after-fight': ['automation.party.sneakWaitMs'],
   'walk-player-took-over': { exempt: 'the player typed a move', since: '2026-10-13' },
   'walk-fight-hold': [
     'automation.combat.retaliate',

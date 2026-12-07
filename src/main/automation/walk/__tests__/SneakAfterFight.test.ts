@@ -2,11 +2,11 @@ import { describe, expect, it, vi } from 'vitest';
 
 import { t } from '../../../app/i18n';
 import { partyMember, type CharacterState, type RoomOccupant } from '../../../../shared/character';
-import { DEFAULT_INTERNAL } from '../../../../shared/internal';
+import { DEFAULT_CONFIG } from '../../../../shared/config';
 import { classifyOccupant } from '../../../../shared/mobs';
-import { at, moves, ROUTE, useRigs } from './walking';
+import { at, CONFIG, moves, ROUTE, useRigs } from './walking';
 
-const WAIT = DEFAULT_INTERNAL.tuning.walk.sneakAfterFightMs;
+const WAIT = DEFAULT_CONFIG.automation.party.sneakWaitMs;
 const walkerOn = useRigs();
 
 const brakkle = classifyOccupant('Brakkle', {
@@ -54,7 +54,7 @@ describe('a leader stepping out of a room just cleared of a fight', () => {
     walker.start(ROUTE, clear, { asked: false, kind: 'lap' });
     expect(moves(sent)).toEqual([]);
     const said = t('automation.walk.sneakAfterFight', {
-      seconds: (WAIT / 1000).toFixed(1),
+      ms: WAIT,
       names: 'Brakkle'
     });
     expect(notices).toContain(said);
@@ -102,7 +102,20 @@ describe('a leader stepping out of a room just cleared of a fight', () => {
     expect(moves(sent)).toEqual(['e']);
   });
 
-  it('holds nothing on the way out of a room', () => {
+  it('steps at once with Wait For Sneak at 0', () => {
+    const clear = leading([brakkle]);
+    const off = { ...CONFIG, party: { ...CONFIG.party, sneakWaitMs: 0 } };
+    const { walker, sent } = walkerOn(
+      { sneakersHere: () => ['Brakkle'], stateNow: () => clear },
+      off
+    );
+    walker.onCharacter(fightIn(leading([brakkle, brigand])));
+    walker.onCharacter(clear);
+    walker.start(ROUTE, clear);
+    expect(moves(sent)).toEqual(['e']);
+  });
+
+  it('holds nothing while running', () => {
     const clear = leading([brakkle]);
     const { walker, sent } = walkerOn({
       sneakersHere: () => ['Brakkle'],

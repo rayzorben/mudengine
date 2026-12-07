@@ -563,6 +563,9 @@ notices:
     reinviteMinutes:
       many: 'Re-form After Hangup ({minutes} min) was added to {count} files: {fileList}'
       one: 'Re-form After Hangup ({minutes} min) was added to {fileList}'
+    sneakWait:
+      many: 'Wait For Sneak ({ms} ms) was added to {count} files: {fileList}'
+      one: 'Wait For Sneak ({ms} ms) was added to {fileList}'
     reinviteADay:
       many: 'Re-form After Hangup went from {from} to {minutes} min, so the loop waits for a member who hung up, in {count} files: {fileList}'
       one: 'Re-form After Hangup went from {from} to {minutes} min, so the loop waits for a member who hung up, in {fileList}'
@@ -6990,6 +6993,9 @@ settings:
     waitMinutesHint: Leading, give up a wait and walk on after this many minutes. 0 waits until
       everyone is ready.
     waitMinutesLabel: Wait No Longer Than
+    sneakWaitHint: Leading, stand this long after a fight while a member here can sneak, so they
+      sneak before your step and backstab in the next room. 0 steps at once.
+    sneakWaitLabel: Wait For Sneak
     relayPortalsHint: Leading, say @party before a room's own command that moves only you (go
       vortex), so the party runs it too. A text exit the party follows through needs none.
     relayPortalsLabel: Relay Portals With @party
@@ -9847,7 +9853,7 @@ automation:
     offRoundsTimed: 'Timing the run to the rounds: a round every {round} s, a step takes {step} s.'
     offRoundsNoRounds: 'Not timing the run to the rounds: no round seen yet.'
     offRoundsNoSteps: 'Not timing the run to the rounds: not enough steps timed yet.'
-    sneakAfterFight: 'Waiting {seconds} s for {names} to sneak before the next room.'
+    sneakAfterFight: 'Waiting {ms} ms for {names} to sneak before the next room.'
     holdingBlind: Blind; waiting here until you can see again.
     holdingHeld: Held fast; waiting here until you can move again.
     holdingPoisoned: Poisoned; waiting here until it runs its course.
