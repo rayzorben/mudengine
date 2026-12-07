@@ -1380,9 +1380,8 @@ export class Walker implements SessionModule {
    * character: **it replans; it never resumes**, because the steps ahead were
    * directions from a room the character is not in.
    *
-   * A replan that finds nothing ends the walk with the router's own reason,
-   * which is the honest outcome: the realm dropped the character somewhere the
-   * destination cannot be reached from.
+   * A replan that finds nothing ends the walk with the router's own reason:
+   * the destination cannot be reached from where the realm left the character.
    */
   private onward(state: CharacterState, here: RoomId): void {
     const destination = this.route?.steps.at(-1);
@@ -1422,6 +1421,7 @@ export class Walker implements SessionModule {
   /** A fresh plan in place of this one, from its first step: the old one's queued step goes, `ahead` before the new. */
   private redraw(route: Route, state: CharacterState, ahead?: () => void): void {
     this.cancelQueued();
+    this.stepSent = false; // a step met by a fight is never answered (Cretin, 2026-12-07)
     ahead?.();
     this.walked += this.index;
     this.route = { ...route, stopsBefore: this.route?.stopsBefore }; // the journey's (todo 157)

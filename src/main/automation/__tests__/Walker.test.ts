@@ -11,6 +11,7 @@ import {
   CONFIG as config,
   ROUTE,
   at,
+  hurt,
   moves,
   routeOf,
   stepOf,
@@ -973,6 +974,60 @@ describe('stopping', () => {
     expect(w.progress.status).toBe('walking');
     w.dispose();
     held.dispose();
+  });
+
+  /*
+   * Cretin, 2026-12-07, walking to the Village Store: `sw` landed in 12/1282
+   * with a sandworm already biting, so the fight held the step unanswered.
+   * The fight over, the route was planned again from 1282, and the rest step
+   * `s` out of the lair then stopped it as a location mismatch.
+   */
+  it('plans on from a rest step taken after a fight that met the step', () => {
+    let now = at(1, 1);
+    let pending = 0;
+    const plannedFrom: Array<number | null> = [];
+    const w = new Walker(config, queue, {
+      notice: (m) => notices.push(m),
+      pendingMoves: () => pending,
+      stateNow: () => now,
+      willFight: () => true,
+      replan: () => {
+        plannedFrom.push(now.room.number);
+        return routeOf(stepOf(now.room.number ?? 0, 3, 'n', { name: 'Third Room' }));
+      }
+    });
+    w.start(ROUTE, now);
+    expect(sent).toEqual(['e']);
+
+    now = at(1, 2, {
+      inCombat: true,
+      combat: { ...structuredClone(EMPTY_CHARACTER.combat), target: 'large sandworm' }
+    });
+    w.onCharacter(now);
+    expect(w.progress.hold).toBe('fight');
+    vi.advanceTimersByTime(25_000);
+
+    // The fight over: planned again from 1/2, then held there to rest.
+    now = hurt(at(1, 2), 30);
+    w.onCharacter(now);
+    vi.advanceTimersByTime(100);
+    w.onCharacter(now);
+    expect(w.progress.hold).toBe('health');
+
+    pending = 1;
+    w.onCharacter(now);
+    vi.advanceTimersByTime(2000);
+    pending = 0;
+    now = hurt(
+      at(1, 9, { room: { ...EMPTY_CHARACTER.room, map: 1, number: 9, name: 'Next Door' } }),
+      30
+    );
+    w.onCharacter(now);
+
+    expect(w.progress.status).toBe('walking');
+    expect(plannedFrom).toEqual([2, 9]);
+    expect(sent).toEqual(['e']);
+    w.dispose();
   });
 
   it('walks on when an abandoned line lapses, rather than racing the queue', () => {
