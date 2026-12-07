@@ -10,6 +10,8 @@ import {
 } from '../lib/cards';
 import { t } from '../lib/i18n';
 import { stretched, type ResizeEdge } from '../lib/resizeEdge';
+import CardWindow from './CardWindow';
+import { cardWindowName } from '@shared/cardWindow';
 import ResizeHandles from './ResizeHandles';
 
 export interface FloatLayerProps {
@@ -35,6 +37,9 @@ export interface FloatLayerProps {
  * take the pointer. Otherwise an empty float layer would sit over the console
  * and swallow every click meant for the game, which is the worst possible way
  * to find out this feature exists.
+ *
+ * A float standing in a window of its own (`FloatState.outside`) is drawn
+ * there by `CardWindow`, and takes no box here.
  */
 export default function FloatLayer({ layout, boxRef, render, only }: FloatLayerProps) {
   const floats = only ? layout.floats.filter(only) : layout.floats;
@@ -44,6 +49,19 @@ export default function FloatLayer({ layout, boxRef, render, only }: FloatLayerP
     <div className="float-layer">
       {floats.map((float) => {
         const content = render(float.id);
+        // In a window of its own, which stays open while the card has nothing to say.
+        if (float.outside !== undefined) {
+          return (
+            <CardWindow
+              float={{ ...float, outside: float.outside }}
+              // By character as well as card: two characters may each have this card outside.
+              key={cardWindowName(layout.session, float.id)}
+              layout={layout}
+            >
+              {content}
+            </CardWindow>
+          );
+        }
         if (content === null) return null;
         return (
           <Float boxRef={boxRef} float={float} key={float.id} layout={layout}>

@@ -7,11 +7,13 @@ import { memo, useEffect } from 'react';
 import FloatLayer from './FloatLayer';
 import { useCardLayout } from '../hooks/useCardLayout';
 import type { PinnedRenderer } from '../hooks/useCardRenderers';
+import { staysInView } from '../lib/cards';
 import type { SessionId } from '@shared/ipc';
 
 /**
  * Another character's pinned floats, drawn over the console beside the shown
- * character's. A component per character rather than a loop of hooks: each
+ * character's, and its cards in windows of their own, which stay open
+ * whichever character is shown (`staysInView`). A component per character rather than a loop of hooks: each
  * layout is that character's own, read by the same hook the rail uses.
  * Memoised, since `render` is bound to this character's view and holds still
  * while only another's moves (`pinnedFor`).
@@ -34,7 +36,7 @@ function PinnedFloats({
    * reads this character's layout, and the window-level interest has to count
    * a pinned stream float or it would quietly freeze with the rail closed.
    */
-  const hasStream = layout.floats.some((float) => float.pinned === true && float.id === 'stream');
+  const hasStream = layout.floats.some((float) => staysInView(float) && float.id === 'stream');
   useEffect(() => {
     onStreamFloat(sid, hasStream);
     return () => onStreamFloat(sid, false);
@@ -43,7 +45,7 @@ function PinnedFloats({
     <FloatLayer
       boxRef={boxRef}
       layout={layout}
-      only={(float) => float.pinned === true}
+      only={staysInView}
       render={(id) => render(id, layout)}
     />
   );

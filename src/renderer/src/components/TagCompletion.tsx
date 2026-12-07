@@ -6,6 +6,7 @@
 import { useLayoutEffect } from 'react';
 
 import type { TagCompletion as Completion } from '../hooks/useTagCompletion';
+import { isHtmlElement } from '../lib/dom';
 import { t } from '../lib/i18n';
 
 export default function TagCompletion({
@@ -23,7 +24,7 @@ export default function TagCompletion({
   useLayoutEffect(() => {
     const node = list.current;
     const box = node?.offsetParent;
-    if (!node || !(box instanceof HTMLElement) || at === null) return;
+    if (!node || !isHtmlElement(box) || at === null) return;
     node.style.left = `${Math.max(0, Math.min(at.x, box.clientWidth - node.offsetWidth))}px`;
     node.style.top = `${at.y}px`;
   }, [at, items, list]);

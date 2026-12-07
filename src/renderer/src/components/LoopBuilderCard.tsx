@@ -60,6 +60,7 @@ import { useListNavigation } from '../hooks/useListNavigation';
 import { useRoomMarks } from '../hooks/useRoomMarks';
 import { useRoomSearch } from '../hooks/useRoomSearch';
 import { loopFor, notableSteps, pickRoom, shapeOf, stopParts, suggestedName } from '../lib/builder';
+import { isHtmlElement, viewOf } from '../lib/dom';
 import { keepFocus } from '../lib/focus';
 import type { Kept } from '../lib/sessionMemory';
 import {
@@ -440,7 +441,7 @@ function LoopBuilderCard({
     if (!stepping) return;
     const onKeyDown = (event: KeyboardEvent): void => {
       const target = event.target;
-      const inConsole = target instanceof HTMLElement && target.closest('.terminal-cell') !== null;
+      const inConsole = isHtmlElement(target) && target.closest('.terminal-cell') !== null;
       const intent = historyIntent(event, inConsole ? null : targetOf(target));
       if (intent === null) return;
       event.preventDefault();
@@ -448,8 +449,12 @@ function LoopBuilderCard({
       if (intent === 'undo') stepBack();
       else stepForward();
     };
-    window.addEventListener('keydown', onKeyDown, { capture: true });
-    return () => window.removeEventListener('keydown', onKeyDown, { capture: true });
+    // The client's window, where the console is, and the card's own when it stands in one.
+    const views = new Set<Window>([window, viewOf(finder.current ?? chooser.current)]);
+    for (const view of views) view.addEventListener('keydown', onKeyDown, { capture: true });
+    return () => {
+      for (const view of views) view.removeEventListener('keydown', onKeyDown, { capture: true });
+    };
   }, [stepBack, stepForward, stepping]);
 
   const shape = shapeOf(picks);

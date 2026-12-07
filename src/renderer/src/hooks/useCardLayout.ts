@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 
 import type { SessionId } from '@shared/ipc';
 import { isFontSize } from '@shared/config';
@@ -6,6 +6,7 @@ import { isMapLegendLayout } from '@shared/map';
 import { isThemeId, type Appearance, type ThemeId } from '@shared/themes';
 import { isTalkLayout, isTalkStamp } from '@shared/talk';
 import { isStatsGraph, STATS_WINDOW_HOURS } from '@shared/tally';
+import { sameJson } from '@shared/values';
 
 import {
   CARDS,
@@ -24,6 +25,7 @@ import {
   type RailArrangement,
   type Strip
 } from '../lib/cards';
+import { describeOutside, readScreenBox, screenBox } from '../lib/cardWindow';
 import {
   keepsFixedCards,
   withGridSizes,
@@ -480,6 +482,7 @@ function readFloat(value: unknown): FloatState | null {
     const found = raw[key];
     return typeof found === 'number' && Number.isFinite(found) ? found : fallback;
   };
+  const outside = readScreenBox(raw['outside']);
   return {
     id: raw['id'],
     // Clamped on the way in as well as on the way out: a layout written by an
@@ -498,7 +501,8 @@ function readFloat(value: unknown): FloatState | null {
     // directly. Read so an arrangement made before the two-alpha model is not
     // silently thrown away; the value means the same end of the range.
     solidity: clamp(number('solidity', number('opacity', DEFAULT_FLOAT.solidity)), 0, 1),
-    ...(raw['pinned'] === true ? { pinned: true } : {})
+    ...(raw['pinned'] === true ? { pinned: true } : {}),
+    ...(outside === null ? {} : { outside })
   };
 }
 
@@ -791,16 +795,22 @@ export function useCardLayout(session: SessionId): CardLayoutApi {
     }
   }, [key, legacyKey]);
 
-  const [layout, setLayout] = useState<CardLayout>(read);
-
-  // Switching character switches instrument.
-  useEffect(() => {
-    setLayout(read());
-  }, [read]);
+  const [kept, setKept] = useState(() => ({ key, layout: read() }));
+  /*
+   * Switching character switches instrument, in the render that switches. From
+   * an effect, one render drew the new character with the last one's
+   * arrangement, and a card that one had in a window of its own was opened as
+   * a window for the other.
+   */
+  let layout = kept.layout;
+  if (kept.key !== key) {
+    layout = read();
+    setKept({ key, layout });
+  }
 
   const store = useCallback(
     (next: CardLayout) => {
-      setLayout(next);
+      setKept({ key, layout: next });
       try {
         window.localStorage.setItem(key, JSON.stringify(next));
       } catch {
@@ -822,6 +832,7 @@ export function useCardLayout(session: SessionId): CardLayoutApi {
 
     return {
       ...layout,
+      session,
       isShown: (id) => !layout.away.includes(id),
       floatOf: (id) => layout.floats.find((entry) => entry.id === id),
       hide: (id) => {
@@ -882,6 +893,28 @@ export function useCardLayout(session: SessionId): CardLayoutApi {
       sizeFloat: (id, box) => patchFloat(id, inWorkspace(box, MIN_FLOAT)),
       setSolidity: (id, solidity) => patchFloat(id, { solidity: clamp(solidity, 0, 1) }),
       pin: (id, pinned) => patchFloat(id, pinned ? { pinned: true } : { pinned: undefined }),
+      popOut: (id, box, back) => {
+        if (isFixedCard(id)) return;
+        const outside = screenBox(box);
+        // Recorded before it is stored, as every change a person makes is.
+        window.mudengine.cardSettings(session, id, describeOutside(outside));
+        const existing = layout.floats.find((entry) => entry.id === id);
+        const size = existing ?? floatSizeOf(id);
+        const at = back ?? existing ?? { x: (1 - size.w) / 2, y: (1 - size.h) / 2 };
+        const base = without(layout, id);
+        store({ ...base, floats: [...base.floats, { ...lifted(id, existing, at), outside }] });
+      },
+      moveOutside: (id, box) => {
+        const found = layout.floats.find((entry) => entry.id === id);
+        const outside = screenBox(box);
+        if (found?.outside === undefined || sameJson(found.outside, outside)) return;
+        patchFloat(id, { outside });
+      },
+      bringIn: (id, why = 'closed') => {
+        if (layout.floats.find((entry) => entry.id === id)?.outside === undefined) return;
+        window.mudengine.cardSettings(session, id, describeOutside(why));
+        patchFloat(id, { outside: undefined });
+      },
       settingsOf: (id) => layout.settings[id] ?? NO_CARD_SETTINGS,
       setSettings: (id, change) => {
         // Recorded before it is stored, as every change a person makes is.

@@ -12,6 +12,7 @@ import { useCallback, useRef } from 'react';
 import type { CardChrome } from '../components/BentoCard';
 import type { CardDrag } from './useCardDrag';
 import { floatSizeOf } from './useCardLayout';
+import { centredOnThisWindow, windowSizeFor } from '../lib/cardWindow';
 import {
   isFixedCard,
   type CardId,
@@ -24,8 +25,43 @@ import type { Theme } from '@shared/themes';
 /** What a pinned float's chrome reads and writes of its own character's layout. */
 type PinnedLayout = Pick<
   CardLayoutApi,
-  'hide' | 'settingsOf' | 'setSettings' | 'setSolidity' | 'pin' | 'isRolled' | 'roll'
+  | 'hide'
+  | 'settingsOf'
+  | 'setSettings'
+  | 'setSolidity'
+  | 'pin'
+  | 'isRolled'
+  | 'roll'
+  | 'floatOf'
+  | 'popOut'
+  | 'bringIn'
 >;
+
+/**
+ * The control that sends a card to a window of its own and brings it back.
+ * Sent out by the button it opens over the client's window, at the size it
+ * is drawn at; dragged out, it opens where it was let go (`useCardDrag`).
+ */
+function windowControl(
+  layout: () => Pick<CardLayoutApi, 'floatOf' | 'popOut' | 'bringIn'>,
+  id: CardId,
+  outside: boolean
+): Pick<CardChrome, 'outside' | 'onWindow'> {
+  return {
+    outside,
+    onWindow: (next: boolean) => {
+      const cards = layout();
+      if (!next) {
+        cards.bringIn(id);
+        return;
+      }
+      cards.popOut(
+        id,
+        centredOnThisWindow(windowSizeFor(id, cards.floatOf(id) ?? floatSizeOf(id)))
+      );
+    }
+  };
+}
 
 export interface CardChromes {
   chromeFor(id: CardId): CardChrome;
@@ -37,7 +73,7 @@ export interface CardChromes {
 }
 
 export function useCardChrome(
-  cards: PinnedLayout & Pick<CardLayoutApi, 'floatOf' | 'laneOf' | 'lift' | 'raise'>,
+  cards: PinnedLayout & Pick<CardLayoutApi, 'laneOf' | 'lift' | 'raise'>,
   drag: Pick<CardDrag, 'state' | 'begin'>,
   returnFocus: () => void,
   theme: Theme
@@ -106,9 +142,11 @@ export function useCardChrome(
       // Part of the key for the reason the height is: the glyph in the heading
       // states which way the press goes, and a chrome cached across a roll
       // would go on offering the way the card has just come.
-      const rolled = cardsRef.current.isRolled(id);
+      // A card in a window of its own is the whole card: the window is sized, not rolled.
+      const outside = floating?.outside !== undefined;
+      const rolled = !outside && cardsRef.current.isRolled(id);
       const key = floating
-        ? `float:${floating.solidity}:${floating.pinned === true}:${dragging}:${theme.id}:${rolled}`
+        ? `float:${floating.solidity}:${floating.pinned === true}:${dragging}:${theme.id}:${rolled}:${outside}`
         : `rail:${dragging}:${theme.id}:${lane ?? ''}:${rolled}`;
       /*
        * Compared by identity rather than folded into the string key. The store
@@ -136,7 +174,14 @@ export function useCardChrome(
         ...(movable
           ? {
               onClose: () => cardsRef.current.hide(id),
-              onGrab: (event: React.PointerEvent<HTMLElement>) => dragRef.current.begin(id, event)
+              ...windowControl(() => cardsRef.current, id, outside),
+              // Its own window is moved by that window's title bar.
+              ...(outside
+                ? {}
+                : {
+                    onGrab: (event: React.PointerEvent<HTMLElement>) =>
+                      dragRef.current.begin(id, event)
+                  })
             }
           : {}),
         dragging,
@@ -148,7 +193,9 @@ export function useCardChrome(
          * here depends on which lane it is in or on whether it floats.
          */
         rolled,
-        ...(movable ? { onRoll: (next: boolean) => cardsRef.current.roll(id, next) } : {}),
+        ...(movable && !outside
+          ? { onRoll: (next: boolean) => cardsRef.current.roll(id, next) }
+          : {}),
         settings: {
           id,
           value: settings,
@@ -156,7 +203,9 @@ export function useCardChrome(
           clientTheme: theme.id,
           onChange: (change) => cardsRef.current.setSettings(id, change)
         },
-        ...(floating
+        // Solidity and the pin are about a card over the console: a window of
+        // its own shows nothing through, and stays whichever character is shown.
+        ...(floating && !outside
           ? {
               translucency: {
                 solidity: floating.solidity,
@@ -185,6 +234,23 @@ export function useCardChrome(
    */
   const pinnedChrome = useCallback(
     (id: CardId, layout: PinnedLayout, floating: FloatState): CardChrome => {
+      const settings: CardChrome['settings'] = {
+        id,
+        value: layout.settingsOf(id),
+        appearance: theme.appearance,
+        clientTheme: theme.id,
+        onChange: (change) => layout.setSettings(id, change)
+      };
+      // In a window of its own: no solidity, pin or roll, as for the shown character's.
+      if (floating.outside !== undefined) {
+        return {
+          cardId: id,
+          onClose: () => layout.hide(id),
+          returnFocus,
+          settings,
+          ...windowControl(() => layout, id, true)
+        };
+      }
       return {
         cardId: id,
         onClose: () => layout.hide(id),
@@ -192,13 +258,7 @@ export function useCardChrome(
         // That character's own settings, read and written through that
         // character's own layout — a pinned float belongs to somebody else,
         // and the rest of this object is addressed the same way.
-        settings: {
-          id,
-          value: layout.settingsOf(id),
-          appearance: theme.appearance,
-          clientTheme: theme.id,
-          onChange: (change) => layout.setSettings(id, change)
-        },
+        settings,
         translucency: {
           solidity: floating.solidity,
           onChange: (solidity: number) => layout.setSolidity(id, solidity)
@@ -208,7 +268,8 @@ export function useCardChrome(
         // Read and written through that character's own layout, like the
         // settings above: a pinned float belongs to somebody else.
         rolled: layout.isRolled(id),
-        onRoll: (next: boolean) => layout.roll(id, next)
+        onRoll: (next: boolean) => layout.roll(id, next),
+        ...windowControl(() => layout, id, false)
       };
     },
     [returnFocus, theme]

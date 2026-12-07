@@ -1,3 +1,4 @@
+import { documentOf, isHtmlElement } from './dom';
 import type { Box, Size } from './menu';
 import { tuning } from './tuning';
 
@@ -216,7 +217,16 @@ export function lookupRow(): PopoverAnchor | null {
 
 /** The anchor's rectangle, however it was given. */
 export function anchorRect(anchor: PopoverAnchor): Box {
-  return anchor instanceof HTMLElement ? anchor.getBoundingClientRect() : anchor.box;
+  return isHtmlElement(anchor) ? anchor.getBoundingClientRect() : anchor.box;
+}
+
+/**
+ * The body a panel hanging off this spot is drawn on: the body of the window
+ * its anchor is in, which for a card in a window of its own is that window's.
+ */
+export function overlayRoot(spot: PopoverSpot): HTMLElement {
+  if (spot === 'centre') return document.body;
+  return documentOf(isHtmlElement(spot) ? spot : spot.within).body;
 }
 
 /**
@@ -225,7 +235,7 @@ export function anchorRect(anchor: PopoverAnchor): Box {
  * the portal, so no scroll dismisses what hangs off it.
  */
 export function measuredAnchor(element: HTMLElement): PopoverAnchor {
-  return { box: element.getBoundingClientRect(), within: document.body };
+  return { box: element.getBoundingClientRect(), within: documentOf(element).body };
 }
 
 /**
@@ -235,7 +245,7 @@ export function measuredAnchor(element: HTMLElement): PopoverAnchor {
  * left unplaced.
  */
 export function outlastingAnchor(anchor: PopoverAnchor): PopoverAnchor {
-  if (!(anchor instanceof HTMLElement) || anchor.closest('.popover') === null) return anchor;
+  if (!isHtmlElement(anchor) || anchor.closest('.popover') === null) return anchor;
   return measuredAnchor(anchor);
 }
 
@@ -254,7 +264,7 @@ export interface Enclosing {
 /** The element whose scrolling moves the anchor, or null for a fixed point. */
 export function anchorNode(anchor: PopoverSpot | { x: number; y: number }): Enclosing | null {
   if (anchor === 'centre') return null;
-  if (anchor instanceof HTMLElement) return anchor;
+  if (isHtmlElement(anchor)) return anchor;
   return 'within' in anchor ? anchor.within : null;
 }
 

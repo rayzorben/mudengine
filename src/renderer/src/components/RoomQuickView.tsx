@@ -23,7 +23,7 @@
  * where the reader has just decided to do it, and it is the affordance the
  * map's bare click used to be.
  */
-import { createPortal } from 'react-dom';
+import { portalAt } from './portalAt';
 import { useEffect, useState, type ReactNode } from 'react';
 
 import EntityName, { RoomName, type Inspect } from './EntityName';
@@ -161,7 +161,7 @@ export default function RoomQuickView({
 
   const room = brief === 'pending' || brief === null ? null : brief;
 
-  return createPortal(
+  return portalAt(
     <div
       className="surface popover room-peek"
       data-over-dialog={asked.overDialog === true ? 'true' : undefined}
@@ -240,7 +240,7 @@ export default function RoomQuickView({
       </div>
       <PopoverSizer onReset={frame.onSizeReset} onSize={frame.onSize} />
     </div>,
-    document.body
+    asked.anchor
   );
 }
 

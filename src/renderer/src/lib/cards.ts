@@ -13,7 +13,9 @@ import type { Appearance, ThemeId } from '@shared/themes';
 import type { TalkLayout, TalkStamp } from '@shared/talk';
 import { DEFAULT_STATS_HOURS, type StatsGraph } from '@shared/tally';
 import { sameJson } from '@shared/values';
+import type { SessionId } from '@shared/ipc';
 import type { CardSizeBounds } from './cardSize';
+import type { ScreenBox } from './cardWindow';
 import type { GridBox, GridSize, GridSpot, RailWidth } from './railGrid';
 import type { WorkspaceBox } from './workspaceBox';
 
@@ -255,6 +257,22 @@ export interface FloatState extends FloatBox {
    * solid. See `floatAlphas`.
    */
   solidity: number;
+  /**
+   * Set while the card stands in a window of its own, outside the client's
+   * window: where that window is on the desktop, in screen px, since it is
+   * no part of the workspace. The fractions above are kept, and are where the
+   * card floats when it is brought back. See `lib/cardWindow.ts`.
+   */
+  outside?: ScreenBox;
+}
+
+/**
+ * Whether a float is drawn whichever character is shown: pinned over the
+ * console, or in a window of its own, which shows its own character's card
+ * until it is closed.
+ */
+export function staysInView(float: FloatState): boolean {
+  return float.pinned === true || float.outside !== undefined;
 }
 
 /**
@@ -537,6 +555,8 @@ export type Lane = 'rail' | 'above' | 'below';
 export type Strip = Exclude<Lane, 'rail'>;
 
 export interface CardLayoutApi extends CardLayout {
+  /** Whose arrangement this is. */
+  session: SessionId;
   isShown(id: CardId): boolean;
   /** The float for a card, if it is floating. */
   floatOf(id: CardId): FloatState | undefined;
@@ -603,6 +623,20 @@ export interface CardLayoutApi extends CardLayout {
    * the warrior has asked for exactly that.
    */
   pin(id: CardId, pinned: boolean): void;
+  /**
+   * Stand a card in a window of its own at `box`, from wherever it is. It is
+   * a float from then on: brought back, it floats over the console at `back`,
+   * else where it floated before, else in the middle.
+   */
+  popOut(id: CardId, box: ScreenBox, back?: { x: number; y: number }): void;
+  /** Where the player has moved or sized a card's own window to. */
+  moveOutside(id: CardId, box: ScreenBox): void;
+  /**
+   * Close a card's own window and float the card over the console again.
+   * `why` is what the activity log is told: the player closed it, or the
+   * browser refused to open it.
+   */
+  bringIn(id: CardId, why?: 'closed' | 'refused'): void;
   /** What has been set on a card. Never null: an unset card is an empty object. */
   settingsOf(id: CardId): CardSettings;
   /**

@@ -6,6 +6,7 @@
 import { createContext, useContext, useLayoutEffect, useState, type RefObject } from 'react';
 
 import { cardSizeBounds, cardSizeOf, type CardSize } from '../lib/cardSize';
+import { watchSize } from '../lib/dom';
 
 /*
  * Outside any card (a flyout, a popover drawing a card's table) there is no
@@ -40,10 +41,7 @@ export function useMeasuredCardSize(
       if (next !== null) setSize(next);
     };
     measure();
-    if (typeof ResizeObserver === 'undefined') return;
-    const observer = new ResizeObserver(measure);
-    observer.observe(card);
-    return () => observer.disconnect();
+    return watchSize([card], measure);
   }, [frame, rolled]);
 
   return size;

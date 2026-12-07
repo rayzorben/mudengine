@@ -3727,6 +3727,9 @@ cards:
     rollUp: 'Roll up: show the heading only'
     toolbarLabel: '{cardTitle} actions'
     unpin: 'Unpin: follow the shown character'
+    ownWindow: 'Own window: move it to another monitor'
+    backInside: 'Back inside: put it over the console'
+    windowTitle: '{cardTitle}: {characterName}'
   combat:
     badge:
       clear: clear

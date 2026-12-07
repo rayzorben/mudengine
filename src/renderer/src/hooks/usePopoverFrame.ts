@@ -10,6 +10,7 @@ import {
   type PopoverSide,
   type PopoverSpot
 } from '../lib/popover';
+import { documentOf, isElement, isHtmlElement, viewOf } from '../lib/dom';
 import { sizeOf, viewportNow } from '../lib/measure';
 import { tuning } from '../lib/tuning';
 import { useResizes } from './useResizes';
@@ -191,7 +192,7 @@ export function usePopoverFrame({
     // move it out from under the pointer the moment its contents changed, so
     // it moves only as far as keeps a panel that grew inside the window.
     if (moved !== null) {
-      const kept = clampPanel(moved, sizeOf(node), viewportNow());
+      const kept = clampPanel(moved, sizeOf(node), viewportNow(ref.current));
       if (kept.top !== moved.top || kept.left !== moved.left) setMoved(kept);
       return;
     }
@@ -206,7 +207,7 @@ export function usePopoverFrame({
       return;
     }
 
-    const viewport = viewportNow();
+    const viewport = viewportNow(ref.current);
     if (size === null) {
       const { popoverWidthMin, popoverWidthMax } = tuning();
       const want = widthAt(anchor, viewport, { min: popoverWidthMin, max: popoverWidthMax });
@@ -233,7 +234,7 @@ export function usePopoverFrame({
       if (pinned) return;
       const target = event.target as Node | null;
       if (target && ref.current?.contains(target)) return;
-      if (!(target instanceof Element)) {
+      if (!isElement(target)) {
         onDismiss();
         return;
       }
@@ -258,7 +259,7 @@ export function usePopoverFrame({
       if (companions !== undefined && target.closest(companions) !== null) return;
       // The name this hangs off is what opened it; a second press there is the
       // opener's, which replaces rather than toggles.
-      if (anchor instanceof HTMLElement && anchor.contains(target)) return;
+      if (isHtmlElement(anchor) && anchor.contains(target)) return;
       onDismiss();
     };
     /*
@@ -272,14 +273,14 @@ export function usePopoverFrame({
       if (event.key !== 'Escape' || menuOpen) return;
       // A popup opened from the panel holds the caret and owns its keys: a
       // dropdown's list on the Settings face closes on Escape, and the panel stays.
-      if (event.target instanceof Element && event.target.closest('.popup-menu') !== null) return;
+      if (isElement(event.target) && event.target.closest('.popup-menu') !== null) return;
       // Several panels may be up, each with this listener on the window: one
       // press puts away the one opened last.
       if (openFrames.at(-1) !== ref) return;
       // Typed into something that stands with this panel, the key is that thing's.
       if (
         companions !== undefined &&
-        event.target instanceof Element &&
+        isElement(event.target) &&
         event.target.closest(companions) !== null
       ) {
         return;
@@ -317,18 +318,25 @@ export function usePopoverFrame({
       if (node === null) return;
       const panel = node.getBoundingClientRect();
       setMoved((at) =>
-        clampPanel(at ?? { top: panel.top, left: panel.left }, sizeOf(node), viewportNow())
+        clampPanel(
+          at ?? { top: panel.top, left: panel.left },
+          sizeOf(node),
+          viewportNow(ref.current)
+        )
       );
     };
-    document.addEventListener('pointerdown', away, true);
-    window.addEventListener('keydown', key, true);
-    window.addEventListener('resize', resized);
-    window.addEventListener('scroll', scrolled, true);
+    // The window the panel is drawn in, which a card in a window of its own makes another.
+    const view = viewOf(ref.current);
+    const page = documentOf(ref.current);
+    page.addEventListener('pointerdown', away, true);
+    view.addEventListener('keydown', key, true);
+    view.addEventListener('resize', resized);
+    view.addEventListener('scroll', scrolled, true);
     return () => {
-      document.removeEventListener('pointerdown', away, true);
-      window.removeEventListener('keydown', key, true);
-      window.removeEventListener('resize', resized);
-      window.removeEventListener('scroll', scrolled, true);
+      page.removeEventListener('pointerdown', away, true);
+      view.removeEventListener('keydown', key, true);
+      view.removeEventListener('resize', resized);
+      view.removeEventListener('scroll', scrolled, true);
     };
   }, [anchor, companions, menuOpen, onDismiss, onEscape, pinned]);
 
@@ -353,10 +361,12 @@ export function usePopoverFrame({
       const node = ref.current;
       if (node === null) return;
       if (g.kind === 'move') {
-        setMoved(clampPanel({ top: g.top + dy, left: g.left + dx }, sizeOf(node), viewportNow()));
+        setMoved(
+          clampPanel({ top: g.top + dy, left: g.left + dx }, sizeOf(node), viewportNow(ref.current))
+        );
         return;
       }
-      const viewport = viewportNow();
+      const viewport = viewportNow(ref.current);
       const panel = node.getBoundingClientRect();
       setSize({
         width: Math.max(
@@ -373,13 +383,14 @@ export function usePopoverFrame({
       gesture.current = null;
       setMoving(false);
     };
-    window.addEventListener('pointermove', move);
-    window.addEventListener('pointerup', end);
-    window.addEventListener('pointercancel', end);
+    const view = viewOf(ref.current);
+    view.addEventListener('pointermove', move);
+    view.addEventListener('pointerup', end);
+    view.addEventListener('pointercancel', end);
     return () => {
-      window.removeEventListener('pointermove', move);
-      window.removeEventListener('pointerup', end);
-      window.removeEventListener('pointercancel', end);
+      view.removeEventListener('pointermove', move);
+      view.removeEventListener('pointerup', end);
+      view.removeEventListener('pointercancel', end);
     };
   }, [moving]);
 

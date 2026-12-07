@@ -6,6 +6,8 @@
  */
 import { useEffect, useState, type RefObject } from 'react';
 
+import { watchSize } from '../lib/dom';
+
 export function useResizes(
   /** A fixed-length list of refs, each attached by the time effects run. */
   elements: readonly RefObject<HTMLElement | null>[],
@@ -15,12 +17,11 @@ export function useResizes(
   const [count, setCount] = useState(0);
 
   useEffect(() => {
-    if (paused || typeof ResizeObserver === 'undefined') return;
-    const observer = new ResizeObserver(() => setCount((seen) => seen + 1));
-    for (const element of elements) {
-      if (element.current !== null) observer.observe(element.current);
-    }
-    return () => observer.disconnect();
+    if (paused) return;
+    return watchSize(
+      elements.map((element) => element.current),
+      () => setCount((seen) => seen + 1)
+    );
     // The refs are spread, so the list's length must not change between renders.
   }, [paused, ...elements]);
 

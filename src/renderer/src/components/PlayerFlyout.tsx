@@ -1,5 +1,5 @@
 import { Fragment, useCallback, useEffect, useMemo, useState } from 'react';
-import { createPortal } from 'react-dom';
+import { portalAt } from './portalAt';
 
 import EntityName, { RoomName, type Inspect } from './EntityName';
 import RemoteList from './RemoteList';
@@ -256,7 +256,7 @@ export default function PlayerFlyout({
     { id: 'access', label: t('cards.player.tabAccess') }
   ];
 
-  return createPortal(
+  return portalAt(
     <div
       aria-label={t('cards.player.ariaLabel', { name: asked.name })}
       className="surface popover player-flyout"
@@ -358,7 +358,7 @@ export default function PlayerFlyout({
       )}
       <PopoverSizer onReset={frame.onSizeReset} onSize={frame.onSize} />
     </div>,
-    document.body
+    asked.anchor
   );
 }
 

@@ -34,6 +34,7 @@ import {
 } from '../src/main/app/copyMatch.ts';
 import { escapeRegExp } from '../src/shared/regex.ts';
 import { askLine } from '../src/shared/asking.ts';
+import { cardWindowName } from '../src/shared/cardWindow.ts';
 import { normalizeInternal } from '../src/shared/internal.ts';
 import { holdPort } from './lib/port-lock.mjs';
 import { spawnElectron, useVirtualDisplay } from './lib/display.mjs';
@@ -9364,6 +9365,141 @@ const wheelOver = (fractionX, fractionY, deltaY) =>
       ),
       'and pressing it floats the card instead of docking it'
     );
+
+    /*
+     * A card stands in a window of its own (user, 2026-12-06), so it can be
+     * left on another monitor. The window is a blank one the client draws
+     * into, so what is checked is in that window's document: the card fills
+     * it and is styled, its settings panel opens there and not in the
+     * client's window, and the same button brings it back to where it
+     * floated.
+     */
+    const floatCorner = () =>
+      evaluate(`(() => {
+        const box = document.querySelector('[data-card-float="reference"]')?.getBoundingClientRect();
+        return box ? { x: box.x, y: box.y } : null;
+      })()`);
+    const floatedAt = await floatCorner();
+    await evaluate(
+      `document.querySelector('[data-card-float="reference"] .card-action[data-action="window"]')?.click()`
+    );
+    const outsideOf = `(() => {
+      const key = Object.keys(localStorage).find(
+        (each) =>
+          each.startsWith('mudengine.layout.') &&
+          (JSON.parse(localStorage.getItem(each)).floats ?? []).some(
+            (float) => float.id === 'reference' && float.outside
+          )
+      );
+      return key ? key.slice('mudengine.layout.'.length) : null;
+    })()`;
+    const owner = await readUntil(
+      () => evaluate(outsideOf),
+      (found) => found !== null
+    );
+    check(owner !== null, 'a card has a button that sends it to a window of its own', owner);
+    // By name: asking for a window that is open hands back that window.
+    const inWindow = (body) =>
+      evaluate(`(() => {
+        const view = window.open('', ${JSON.stringify(cardWindowName(owner ?? '', 'reference'))});
+        const card = view?.document.querySelector('.card-window > .reference-card') ?? null;
+        return (${body})(view, card);
+      })()`);
+    await waitFor(() => inWindow(`(view, card) => card !== null`));
+    check(
+      await inWindow(
+        `(view, card) =>
+          card !== null &&
+          view !== window &&
+          Math.round(card.getBoundingClientRect().width) === view.innerWidth &&
+          Math.round(card.getBoundingClientRect().height) === view.innerHeight &&
+          view.getComputedStyle(card).display === 'flex'`
+      ),
+      'the card is drawn in that window, fills it and wears the client styles'
+    );
+    check(
+      !(await evaluate(`!!document.querySelector('[data-card-float="reference"]')`)),
+      'and is no longer drawn over the console'
+    );
+    await inWindow(
+      `(view, card) => card?.querySelector('.card-action[data-action="settings"]')?.click()`
+    );
+    await waitFor(() => inWindow(`(view) => !!view.document.querySelector('.card-settings')`));
+    check(
+      (await inWindow(`(view) => !!view.document.querySelector('.card-settings')`)) &&
+        !(await evaluate(`!!document.querySelector('.card-settings')`)),
+      'its settings panel opens in the window the card is in'
+    );
+    await inWindow(
+      `(view, card) => card?.querySelector('.card-action[data-action="settings"]')?.click()`
+    );
+    await inWindow(
+      `(view, card) => card?.querySelector('.card-action[data-action="window"]')?.click()`
+    );
+    await waitFor(() => evaluate(`!!document.querySelector('[data-card-float="reference"]')`));
+    const backAt = await floatCorner();
+    check(
+      floatedAt !== null &&
+        backAt !== null &&
+        Math.abs(floatedAt.x - backAt.x) < 2 &&
+        Math.abs(floatedAt.y - backAt.y) < 2,
+      'the same button brings it back to where it floated',
+      JSON.stringify({ floatedAt, backAt })
+    );
+    check((await evaluate(outsideOf)) === null, 'and the arrangement no longer has it outside');
+
+    /*
+     * And dragged out by its heading: the pointer goes on reporting past the
+     * window's edge while its button is held, and a card let go there opens
+     * in a window of its own, then comes back to where it was picked up.
+     */
+    const grip = await evaluate(`(() => {
+      const box = document
+        .querySelector('[data-card-float="reference"] header[data-grab]')
+        ?.getBoundingClientRect();
+      return box
+        ? { x: box.x + box.width / 2, y: box.y + box.height / 2, edge: window.innerWidth }
+        : null;
+    })()`);
+    const mouse = (type, x, y, buttons) =>
+      cdp('Input.dispatchMouseEvent', {
+        type,
+        x,
+        y,
+        button: 'left',
+        buttons,
+        clickCount: 1,
+        pointerType: 'mouse'
+      });
+    if (grip !== null) {
+      await mouse('mousePressed', grip.x, grip.y, 1);
+      await mouse('mouseMoved', grip.x + 40, grip.y, 1);
+      await mouse('mouseMoved', grip.edge + 60, grip.y, 1);
+      await mouse('mouseReleased', grip.edge + 60, grip.y, 0);
+    }
+    const draggedOut = await readUntil(
+      () => evaluate(outsideOf),
+      (found) => found !== null
+    );
+    check(
+      grip !== null && draggedOut !== null,
+      'a card dragged past the edge of the window and let go opens in a window of its own'
+    );
+    await waitFor(() => inWindow(`(view, card) => card !== null`));
+    await inWindow(
+      `(view, card) => card?.querySelector('.card-action[data-action="window"]')?.click()`
+    );
+    await waitFor(() => evaluate(`!!document.querySelector('[data-card-float="reference"]')`));
+    const droppedBackAt = await floatCorner();
+    check(
+      floatedAt !== null &&
+        droppedBackAt !== null &&
+        Math.abs(floatedAt.x - droppedBackAt.x) < 2 &&
+        Math.abs(floatedAt.y - droppedBackAt.y) < 2,
+      'and brought back, it floats where it was picked up',
+      JSON.stringify({ floatedAt, droppedBackAt })
+    );
+
     // Put it back away, so the rail below here is the one every other check
     // was written against.
     await evaluate(`

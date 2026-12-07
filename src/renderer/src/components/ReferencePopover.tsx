@@ -1,7 +1,7 @@
 import type { AcquireItem } from '../lib/acquire';
 import type { SupplyList } from './SupplyControls';
 import { useCallback, useEffect, useState } from 'react';
-import { createPortal } from 'react-dom';
+import { portalAt } from './portalAt';
 
 import ReferenceBeside from './ReferenceBeside';
 import ReferenceDetail from './ReferenceDetail';
@@ -17,7 +17,7 @@ import EntityNumber from './EntityNumber';
 import PopoverHead, { PopoverSizer } from './PopoverHead';
 import type { RealmFamily } from '@shared/character';
 import type { MonsterRuleDoor } from '../lib/monsterRule';
-import { LOOKUP_PANEL, type PopoverSpot } from '../lib/popover';
+import { LOOKUP_PANEL, overlayRoot, type PopoverSpot } from '../lib/popover';
 import { usePopoverFrame } from '../hooks/usePopoverFrame';
 import { t } from '../lib/i18n';
 import type { ShopPlace, WorldLookup } from '@shared/world';
@@ -191,7 +191,7 @@ export default function ReferencePopover({
     };
   }, [asked, lookup]);
 
-  return createPortal(
+  return portalAt(
     <div
       className="surface popover reference-popover"
       role="dialog"
@@ -266,9 +266,10 @@ export default function ReferencePopover({
           names={{ family: realm, classNames, referred }}
           at={frame.props.style}
           panel={frame.panel}
+          root={overlayRoot(asked.anchor)}
         />
       )}
     </div>,
-    document.body
+    asked.anchor
   );
 }

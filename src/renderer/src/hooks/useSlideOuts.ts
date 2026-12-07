@@ -16,6 +16,7 @@ import type { RoomAct, RoomAsked } from '../components/RoomQuickView';
 import type { SlotAsked } from '../components/SlotQuickView';
 import type { HuntAsked, HuntPanelSlot } from '../lib/huntPanels';
 import type { MonsterRuleDoor } from '../lib/monsterRule';
+import { documentOf, isHtmlElement } from '../lib/dom';
 import { t } from '../lib/i18n';
 import { usePaletteLookups, type PaletteLookups } from './usePaletteLookups';
 import { outlastingAnchor, type PopoverAnchor } from '../lib/popover';
@@ -95,11 +96,11 @@ export interface SlideOutSlot {
  * not. A route list's own row is an `HTMLElement` and never reaches here.
  */
 function roomAnchor(at: Element): PopoverAnchor {
-  if (at instanceof HTMLElement) return at;
+  if (isHtmlElement(at)) return at;
   const within = at.closest('.map-view');
   return {
     box: at.getBoundingClientRect(),
-    within: within instanceof HTMLElement ? within : document.body
+    within: isHtmlElement(within) ? within : documentOf(at).body
   };
 }
 

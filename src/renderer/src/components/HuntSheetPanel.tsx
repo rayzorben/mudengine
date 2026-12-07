@@ -1,5 +1,5 @@
 import { useCallback, useState } from 'react';
-import { createPortal } from 'react-dom';
+import { portalAt } from './portalAt';
 
 import HuntEditDialog from './HuntEditDialog';
 import HuntGearDialog from './HuntGearDialog';
@@ -204,7 +204,7 @@ export default function HuntSheetPanel({
     onEscape: escape
   });
   const char = rated.char;
-  return createPortal(
+  return portalAt(
     <div
       aria-label={t('cards.hunting.sheet.ariaLabel', { name: rated.name })}
       className="surface popover hunt-sheet-panel"
@@ -287,6 +287,6 @@ export default function HuntSheetPanel({
         <HuntGearDialog char={char} data={data} onClose={closeDialog} store={store} view={view} />
       )}
     </div>,
-    document.body
+    asked.anchor
   );
 }

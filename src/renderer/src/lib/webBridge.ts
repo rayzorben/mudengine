@@ -40,6 +40,7 @@ import {
   type Notice
 } from '@shared/ipc';
 import { trimArgs, type RpcOutbound } from '@shared/rpc';
+import { focusedView } from './cardWindow';
 import { t } from './i18n';
 import { hasHomePicker, pickFromHome, type PickKind } from './pickers';
 import { setCrashSink } from './crashReport';
@@ -286,11 +287,13 @@ export function createWebBridge(onRenewed: () => void, signal: AbortSignal): Ipc
      * the gesture that asked for it; reading is the tab's permission to
      * grant, and a browser that will not grant it is answered with nothing
      * and a notice saying the chord the browser handles itself still works.
+     * The clipboard answers only the window that has the keyboard, which is a
+     * card's own window when the copy was asked for there (`focusedView`).
      */
     copyText: async (text) => {
       if (text.length === 0) return;
       try {
-        await navigator.clipboard.writeText(text);
+        await focusedView().navigator.clipboard.writeText(text);
       } catch {
         notice(t('web.clipboard.writeRefused'));
       }
@@ -302,7 +305,8 @@ export function createWebBridge(onRenewed: () => void, signal: AbortSignal): Ipc
           c.charCodeAt(0)
         );
         const blob = new Blob([bytes], { type: 'image/png' });
-        await navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })]);
+        const view = focusedView();
+        await view.navigator.clipboard.write([new view.ClipboardItem({ 'image/png': blob })]);
         return true;
       } catch (error) {
         console.warn(`clipboard: the picture was not written: ${String(error)}`);
@@ -312,7 +316,7 @@ export function createWebBridge(onRenewed: () => void, signal: AbortSignal): Ipc
     },
     pasteText: async () => {
       try {
-        return await navigator.clipboard.readText();
+        return await focusedView().navigator.clipboard.readText();
       } catch {
         notice(t('web.clipboard.readRefused'));
         return '';

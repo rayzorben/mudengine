@@ -1,5 +1,5 @@
 import { useCallback, useEffect } from 'react';
-import { createPortal } from 'react-dom';
+import { portalAt } from './portalAt';
 
 import type { Inspect } from './EntityName';
 import HuntSpotActions from './HuntSpotActions';
@@ -69,7 +69,7 @@ export default function HuntSpotPanel({
     onEscape: escape
   });
   const name = row === null ? '' : spotTitle(row);
-  return createPortal(
+  return portalAt(
     <div
       aria-label={t('cards.hunting.detail.ariaLabel', { name })}
       className="surface popover hunt-spot-panel"
@@ -111,6 +111,6 @@ export default function HuntSpotPanel({
       )}
       <PopoverSizer onReset={frame.onSizeReset} onSize={frame.onSize} />
     </div>,
-    document.body
+    asked.anchor
   );
 }

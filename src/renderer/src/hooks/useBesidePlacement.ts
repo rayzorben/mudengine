@@ -9,6 +9,7 @@
  */
 import { useLayoutEffect, useRef, useState, type CSSProperties, type RefObject } from 'react';
 import { placePopover, popoverWidth, type PopoverPlacement } from '../lib/popover';
+import { viewOf } from '../lib/dom';
 import { viewportNow } from '../lib/measure';
 import { tuning } from '../lib/tuning';
 import { useResizes } from './useResizes';
@@ -32,7 +33,7 @@ export function useBesidePlacement(
       const element = ref.current;
       if (beside === null || element === null) return;
       const anchor = beside.getBoundingClientRect();
-      const viewport = viewportNow();
+      const viewport = viewportNow(beside);
       const { popoverWidthMin, popoverWidthMax, popoverMargin } = tuning();
       // Measured at the height it will be drawn at, so it is capped first.
       const cap = viewport.height - popoverMargin * 2;
@@ -50,8 +51,9 @@ export function useBesidePlacement(
       setPlaced(placePopover(anchor, { width, height: element.offsetHeight }, viewport));
     };
     place();
-    window.addEventListener('resize', place);
-    return () => window.removeEventListener('resize', place);
+    const view = viewOf(panel.current);
+    view.addEventListener('resize', place);
+    return () => view.removeEventListener('resize', place);
   }, [panel, width, tallest, resizes, ...measure]);
 
   return {

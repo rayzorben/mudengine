@@ -11,6 +11,7 @@ import {
 
 import Icon, { type IconName } from './Icon';
 import PopupMenu from './PopupMenu';
+import { watchSize } from '../lib/dom';
 import { faceIndex, keptPick } from '../lib/faces';
 import { keepFocus } from '../lib/focus';
 import { t } from '../lib/i18n';
@@ -250,6 +251,12 @@ export interface BentoCardProps {
   pinned?: boolean;
   onPin?(next: boolean): void;
   /**
+   * Whether this card stands in a window of its own, outside the client's
+   * window, and the control that sends it there and brings it back.
+   */
+  outside?: boolean;
+  onWindow?(next: boolean): void;
+  /**
    * Drawn as its heading alone — the name, the badge, and the controls beside
    * them — with the body put away, and the control that says which way it goes.
    *
@@ -314,6 +321,8 @@ export type CardChrome = Pick<
   | 'returnFocus'
   | 'pinned'
   | 'onPin'
+  | 'outside'
+  | 'onWindow'
   | 'rolled'
   | 'onRoll'
   | 'settings'
@@ -348,6 +357,8 @@ export default function BentoCard({
   copyable = true,
   pinned,
   onPin,
+  outside,
+  onWindow,
   rolled,
   onRoll,
   settings,
@@ -477,6 +488,17 @@ export default function BentoCard({
           }
         ]
       : []),
+    ...(onWindow
+      ? [
+          {
+            id: 'window',
+            label: outside ? t('cards.chrome.backInside') : t('cards.chrome.ownWindow'),
+            // The glyph states which way the press goes, as the pin's does.
+            icon: outside ? ('popin' as const) : ('popout' as const),
+            run: () => onWindow(!outside)
+          }
+        ]
+      : []),
     ...(copyable
       ? [{ id: 'copy', label: t('cards.chrome.copy'), icon: 'copy' as const, run: copyCard }]
       : []),
@@ -545,10 +567,8 @@ export default function BentoCard({
   useLayoutEffect(() => {
     measure();
     const card = frame.current;
-    if (!card || typeof ResizeObserver === 'undefined') return;
-    const observer = new ResizeObserver(measure);
-    observer.observe(card);
-    return () => observer.disconnect();
+    if (!card) return;
+    return watchSize([card], measure);
   }, [measure, column.length]);
 
   /*

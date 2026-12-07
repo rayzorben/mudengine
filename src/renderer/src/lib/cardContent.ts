@@ -5,6 +5,7 @@
  * region, or how far short of it it stops. A region whose content stretches
  * to fill it (the map) needs exactly the box it has.
  */
+import { documentOf, isHtmlElement } from './dom';
 
 function scrolls(element: HTMLElement): boolean {
   const { overflowY } = getComputedStyle(element);
@@ -19,7 +20,7 @@ function regions(card: HTMLElement): HTMLElement[] {
   const out: HTMLElement[] = [];
   const walk = (parent: Element): void => {
     for (const child of parent.children) {
-      if (!(child instanceof HTMLElement)) continue;
+      if (!isHtmlElement(child)) continue;
       if (scrolls(child)) out.push(child);
       else walk(child);
     }
@@ -32,7 +33,7 @@ function regions(card: HTMLElement): HTMLElement[] {
 function shortfall(region: HTMLElement): number {
   if (region.scrollHeight > region.clientHeight + 1)
     return region.scrollHeight - region.clientHeight;
-  const range = document.createRange();
+  const range = documentOf(region).createRange();
   range.selectNodeContents(region);
   const content = range.getBoundingClientRect();
   const style = getComputedStyle(region);

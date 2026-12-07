@@ -4,6 +4,7 @@ import BentoCard, { type CardChrome } from './BentoCard';
 import Icon from './Icon';
 import { useExtensions } from '../hooks/useExtensions';
 import { writeClipboard } from '../lib/clipboard';
+import { documentOf, viewOf } from '../lib/dom';
 import { t } from '../lib/i18n';
 import {
   extensionMessage,
@@ -68,11 +69,15 @@ function ExtensionCard({ session, views, ...chrome }: ExtensionCardProps) {
    * lands; only the focus is handed back (the focus policy).
    */
   useEffect(() => {
+    // The window the frame is in, which is the card's own when it stands in one.
+    const view = viewOf(frame.current);
     const handBack = (): void => {
-      if (document.activeElement === frame.current) setTimeout(() => returnFocus?.(), 0);
+      if (documentOf(frame.current).activeElement === frame.current) {
+        setTimeout(() => returnFocus?.(), 0);
+      }
     };
-    window.addEventListener('blur', handBack);
-    return () => window.removeEventListener('blur', handBack);
+    view.addEventListener('blur', handBack);
+    return () => view.removeEventListener('blur', handBack);
   }, [returnFocus]);
 
   // The page's buttons: only from the frame this card drew.
@@ -99,8 +104,10 @@ function ExtensionCard({ session, views, ...chrome }: ExtensionCardProps) {
           target.postMessage(answer, '*');
         });
     };
-    window.addEventListener('message', listen);
-    return () => window.removeEventListener('message', listen);
+    // The page posts to its parent, which is the window the frame is in.
+    const view = viewOf(frame.current);
+    view.addEventListener('message', listen);
+    return () => view.removeEventListener('message', listen);
   }, [current, send, session]);
 
   return (

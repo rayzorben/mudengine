@@ -162,7 +162,8 @@ export default function ReferenceBeside({
   item,
   names,
   panel,
-  at
+  at,
+  root
 }: {
   beside: WornBeside;
   item: WorldItem;
@@ -171,6 +172,8 @@ export default function ReferenceBeside({
   panel: RefObject<HTMLDivElement | null>;
   /** The item panel's geometry as its frame wrote it: a change moves this too. */
   at: CSSProperties;
+  /** The body the item panel is drawn on (`overlayRoot`). */
+  root: HTMLElement;
 }) {
   const place = useBesidePlacement(panel, [beside, at.top, at.left, at.width, at.height]);
   return createPortal(
@@ -178,6 +181,6 @@ export default function ReferenceBeside({
     <div className="reference-beside" data-panel-child="" ref={place.ref} style={place.style}>
       <BesideCards beside={beside} item={item} names={names} />
     </div>,
-    document.body
+    root
   );
 }

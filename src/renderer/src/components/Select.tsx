@@ -92,7 +92,8 @@ export default function Select<V extends string = string>({
     }
     if (event.key.length !== 1 || event.key === ' ' || event.ctrlKey || event.metaKey) return;
     const letter = event.key.toLowerCase();
-    const from = rows.indexOf(document.activeElement as HTMLButtonElement);
+    // The list's own document: it is drawn in the window it was opened from.
+    const from = rows.indexOf(event.currentTarget.ownerDocument.activeElement as HTMLButtonElement);
     const order = [...rows.slice(from + 1), ...rows.slice(0, from + 1)];
     order.find((row) => (row.dataset['label'] ?? '').startsWith(letter))?.focus();
   };

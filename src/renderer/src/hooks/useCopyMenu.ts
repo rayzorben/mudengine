@@ -1,6 +1,7 @@
 import { useCallback, useState } from 'react';
 
 import { writeClipboard } from '../lib/clipboard';
+import { viewOf } from '../lib/dom';
 import { t } from '../lib/i18n';
 import type { MenuItem } from '../components/PopupMenu';
 
@@ -65,7 +66,7 @@ export function useCopyMenu(): {
      * offered here as though it were what was clicked on, and the entry would
      * copy something the player cannot see.
      */
-    const live = window.getSelection();
+    const live = viewOf(card).getSelection();
     const selection =
       live !== null && live.rangeCount > 0 && !live.isCollapsed && card.contains(live.anchorNode)
         ? live.toString().trim()

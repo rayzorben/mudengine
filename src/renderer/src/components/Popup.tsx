@@ -10,9 +10,11 @@ import {
 } from 'react';
 import { createPortal } from 'react-dom';
 
+import { documentOf, isHtmlElement, viewOf } from '../lib/dom';
 import { sizeOf, viewportNow } from '../lib/measure';
 import { menuPosition, type MenuAlign } from '../lib/menu';
 import { anchorNode, scrollMovesAnchor } from '../lib/popover';
+import { useOverlayRoot } from '../hooks/useOverlayRoot';
 import { useResizes } from '../hooks/useResizes';
 
 /** Where a popup hangs off: a control, or the point a right-click landed on. */
@@ -56,7 +58,7 @@ function anchorBox(at: MenuAnchor): {
   box: { top: number; right: number; bottom: number; left: number };
   align: MenuAlign;
 } {
-  if (at instanceof HTMLElement) {
+  if (isHtmlElement(at)) {
     const rect = at.getBoundingClientRect();
     return { box: rect, align: 'end' };
   }
@@ -105,6 +107,8 @@ export default function Popup({
   focusOn
 }: PopupProps) {
   const ref = useRef<HTMLDivElement>(null);
+  // The body of the window it was opened in, which a card in a window of its own makes another.
+  const root = useOverlayRoot();
   const [position, setPosition] = useState<{ top: number; left: number } | null>(null);
   // A popup that grows while it is open (the theme grid's other half, a saved
   // layout's new row) is placed again, so its foot stays inside the window.
@@ -125,11 +129,11 @@ export default function Popup({
         // Rendered hidden on the first pass precisely so this is a measurement
         // rather than a guess; the fallback is for a node that never mounted.
         node === null ? { width: 200, height: 80 } : sizeOf(node),
-        viewportNow(),
+        viewportNow(root),
         align ?? anchor.align
       )
     );
-  }, [at, align, resizes]);
+  }, [at, align, resizes, root]);
 
   /*
    * Focused once it has somewhere to be, not on mount.
@@ -185,7 +189,7 @@ export default function Popup({
       // The control a popup hangs off toggles it, so a click there is its own
       // dismissal and must not be counted twice. A point anchor has no such
       // control, and every click outside the popup closes it.
-      if (target && at instanceof HTMLElement && at.contains(target)) return;
+      if (target && isHtmlElement(at) && at.contains(target)) return;
       onDismiss();
     };
     /*
@@ -206,22 +210,24 @@ export default function Popup({
     };
     // Capture, so a click on the game underneath dismisses the popup instead of
     // being swallowed by it.
-    document.addEventListener('pointerdown', away, true);
-    window.addEventListener('resize', onDismiss);
-    window.addEventListener('scroll', scrolled, true);
+    const view = viewOf(root);
+    const page = documentOf(root);
+    page.addEventListener('pointerdown', away, true);
+    view.addEventListener('resize', onDismiss);
+    view.addEventListener('scroll', scrolled, true);
     return () => {
-      document.removeEventListener('pointerdown', away, true);
-      window.removeEventListener('resize', onDismiss);
-      window.removeEventListener('scroll', scrolled, true);
+      page.removeEventListener('pointerdown', away, true);
+      view.removeEventListener('resize', onDismiss);
+      view.removeEventListener('scroll', scrolled, true);
     };
-  }, [at, onDismiss, holds]);
+  }, [at, onDismiss, holds, root]);
 
   const move = (delta: number): void => {
     const focusable = [
       ...(ref.current?.querySelectorAll('button:not([disabled]), input:not([disabled])') ?? [])
     ];
     if (focusable.length === 0) return;
-    const from = focusable.indexOf(document.activeElement as HTMLElement);
+    const from = focusable.indexOf(documentOf(root).activeElement as HTMLElement);
     // Wraps, so Up from the first entry reaches the last rather than doing
     // nothing and reading as a popup that has stopped responding.
     const next = (from + delta + focusable.length) % focusable.length;
@@ -273,6 +279,6 @@ export default function Popup({
     >
       <Opener.Provider value={adopt}>{children}</Opener.Provider>
     </div>,
-    document.body
+    root
   );
 }

@@ -8,7 +8,7 @@
  * then DR, the weapon hand by damage a round with the character's attack. Each
  * name opens the realm's answer about it, which says where to get it.
  */
-import { createPortal } from 'react-dom';
+import { portalAt } from './portalAt';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 
 import CardTable, { type Column } from './CardTable';
@@ -131,7 +131,7 @@ export default function SlotQuickView({
     [answer, worn, inspect]
   );
 
-  return createPortal(
+  return portalAt(
     <div
       aria-label={t('cards.slotPeek.ariaLabel', { slot: answer?.slot ?? asked.slot })}
       className="surface popover slot-peek"
@@ -182,7 +182,7 @@ export default function SlotQuickView({
       </div>
       <PopoverSizer onReset={frame.onSizeReset} onSize={frame.onSize} />
     </div>,
-    document.body
+    asked.anchor
   );
 }
 

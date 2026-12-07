@@ -1,5 +1,5 @@
 import { useCallback, useMemo } from 'react';
-import { createPortal } from 'react-dom';
+import { portalAt } from './portalAt';
 
 import EntityName, { type Inspect } from './EntityName';
 import { NameList } from './Sentence';
@@ -149,7 +149,7 @@ export default function GangFlyout({
       }))
     : [];
 
-  return createPortal(
+  return portalAt(
     <div
       aria-label={t('cards.gangDetail.ariaLabel', { gang: asked.name })}
       className="surface popover gang-flyout"
@@ -236,7 +236,7 @@ export default function GangFlyout({
       )}
       <PopoverSizer onReset={frame.onSizeReset} onSize={frame.onSize} />
     </div>,
-    document.body
+    asked.anchor
   );
 }
 

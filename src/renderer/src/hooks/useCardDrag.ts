@@ -4,8 +4,11 @@ import { insertionIndex } from '../lib/reorder';
 import { nearestFree, type GridBox, type RailWidth } from '../lib/railGrid';
 import { snapTarget, type SnapBox, type SnapSide } from '../lib/snap';
 import type { CardId, CardLayoutApi, RailGridView, Strip } from '../lib/cards';
+import { leftTheWindow, windowSizeFor } from '../lib/cardWindow';
+import { viewportNow } from '../lib/measure';
 import { drawnOn } from '../lib/railCards';
 import { tuning } from '../lib/tuning';
+import { floatSizeOf } from './useCardLayout';
 
 /**
  * Where a card would land if the pointer were released now.
@@ -22,7 +25,9 @@ export type DropTarget =
   | { where: 'lane'; lane: Strip; index: number }
   | { where: 'grid'; box: GridBox; rail: RailWidth }
   | { where: 'snap'; to: CardId; side: SnapSide; box: SnapBox }
-  | { where: 'float' };
+  | { where: 'float' }
+  /** Past the edge of the client's window: let go there, it opens in a window of its own. */
+  | { where: 'outside' };
 
 export interface DragState {
   id: CardId;
@@ -69,6 +74,8 @@ interface Origin {
   y: number;
   /** Offset from the pointer to the float's own corner, so it does not jump. */
   grab: { dx: number; dy: number } | null;
+  /** Where it floated when it was picked up, which is where it comes back to from a window of its own. */
+  was: { x: number; y: number } | null;
   floating: boolean;
   shape: DragState['shape'];
   size: DragState['size'];
@@ -295,6 +302,7 @@ export function useCardDrag(
                 dy: event.clientY - (workspace.top + existing.y * workspace.height)
               }
             : null,
+        was: existing ? { x: existing.x, y: existing.y } : null,
         floating: existing !== undefined,
         shape,
         size,
@@ -331,7 +339,10 @@ export function useCardDrag(
         Math.abs(event.clientY - at.y) > tuning().dragSlop;
       const live = far || (latest.current?.live ?? false);
       if (live) scrollAtEdge(rail, rail.frame()?.cell ?? 0, event.clientY);
-      const target = targetFor(event.clientX, event.clientY);
+      // The pointer goes on reporting past the window's edge while its button is held.
+      const target: DropTarget = leftTheWindow(event.clientX, event.clientY, viewportNow())
+        ? { where: 'outside' }
+        : targetFor(event.clientX, event.clientY);
 
       /*
        * A card already floating follows the pointer as it is dragged; one
@@ -370,6 +381,27 @@ export function useCardDrag(
       origin.current = null;
       setState(null);
       if (!at || !dragged?.live) return;
+
+      /*
+       * Let go past the edge of the client's window: the card opens in a
+       * window of its own, its corner where the card's was under the pointer,
+       * so it can be left on another monitor. Read from the release itself,
+       * since the last move may have been inside. A put-away card's chip has
+       * no size to keep and opens at the size the card floats at.
+       */
+      if (leftTheWindow(event.clientX, event.clientY, viewportNow())) {
+        const size =
+          at.shape === 'card' && at.size.w > 0 && at.size.h > 0
+            ? at.size
+            : windowSizeFor(at.id, floatSizeOf(at.id));
+        const hold = at.shape === 'card' ? at.hold : { dx: 0, dy: 0 };
+        layout.popOut(
+          at.id,
+          { x: event.screenX - hold.dx, y: event.screenY - hold.dy, ...size },
+          at.was ?? undefined
+        );
+        return;
+      }
 
       if (dragged.target.where === 'lane') {
         layout.dock(at.id, dragged.target.lane, dragged.target.index);

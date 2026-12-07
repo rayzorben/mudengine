@@ -36,7 +36,11 @@ import { staysOnClient } from './navigation';
 import { RepeatedCharacters } from './repeats';
 import { pictureFile, pictureSourcesOf, selfUpdateOf, type PictureSources } from './selfUpdate';
 import { serialise } from './serialise';
+import { isCardWindowName } from '../../shared/cardWindow';
 import { EXTENSION_SCHEME } from '../../shared/extensions';
+
+/** What a window is filled with before its page has drawn. */
+const WINDOW_BACKGROUND = '#0b0d12';
 
 export function createElectronHost(layout: Layout): Host {
   let mainWindow: BrowserWindow | null = null;
@@ -150,7 +154,34 @@ export function createElectronHost(layout: Layout): Host {
    */
   function lastWindowStanding(window: BrowserWindow): boolean {
     if (process.platform === 'darwin') return false;
-    return BrowserWindow.getAllWindows().every((other) => other === window || other.isDestroyed());
+    // A card's own window is no window of the client's: it goes with the one that opened it.
+    return BrowserWindow.getAllWindows().every(
+      (other) => other === window || other.isDestroyed() || cardWindows.has(other)
+    );
+  }
+
+  /** Every card's own window that is open, and the client window that opened each. */
+  const cardWindows = new Map<BrowserWindow, BrowserWindow>();
+
+  /**
+   * A card's own window, just opened by `opener` (`lib/cardWindow.ts`). It is
+   * blank and the client draws the card into it, so it never goes anywhere
+   * and opens nothing; it closes when the window that opened it does.
+   */
+  function adoptCardWindow(opener: BrowserWindow, card: BrowserWindow): void {
+    cardWindows.set(card, opener);
+    card.once('closed', () => cardWindows.delete(card));
+    card.webContents.on('will-navigate', (event, url) => {
+      event.preventDefault();
+      console.warn(`card window ${card.id}: refused to navigate to ${url}`);
+    });
+    card.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
+  }
+
+  function closeCardWindowsOf(opener: BrowserWindow): void {
+    for (const [card, owner] of cardWindows) {
+      if (owner === opener && !card.isDestroyed()) card.destroy();
+    }
   }
 
   /**
@@ -183,7 +214,7 @@ export function createElectronHost(layout: Layout): Host {
       minWidth: 720,
       minHeight: 480,
       show: false,
-      backgroundColor: '#0b0d12',
+      backgroundColor: WINDOW_BACKGROUND,
       autoHideMenuBar: true,
       title: t('app.windowTitle'),
       /*
@@ -249,6 +280,7 @@ export function createElectronHost(layout: Layout): Host {
     });
 
     window.on('closed', () => {
+      closeCardWindowsOf(window);
       recording.dispose();
       picks.forget(window.id);
       client.windows.remove(window.id);
@@ -274,7 +306,22 @@ export function createElectronHost(layout: Layout): Host {
      * registered handlers are all things it will do. Only `http` and `https`
      * reach it.
      */
-    window.webContents.setWindowOpenHandler(({ url }) => {
+    window.webContents.setWindowOpenHandler(({ url, frameName }) => {
+      /*
+       * The one window the client opens itself: a blank one, by a card
+       * window's name, for a card dragged out onto another monitor. Its place
+       * and size are the ones the renderer asked for.
+       */
+      if (url === 'about:blank' && isCardWindowName(frameName)) {
+        return {
+          action: 'allow',
+          overrideBrowserWindowOptions: {
+            autoHideMenuBar: true,
+            backgroundColor: WINDOW_BACKGROUND,
+            ...(existsSync(icon) ? { icon } : {})
+          }
+        };
+      }
       let scheme = '';
       try {
         scheme = new URL(url).protocol;
@@ -284,6 +331,7 @@ export function createElectronHost(layout: Layout): Host {
       if (scheme === 'http:' || scheme === 'https:') void shell.openExternal(url);
       return { action: 'deny' };
     });
+    window.webContents.on('did-create-window', (card) => adoptCardWindow(window, card));
 
     const devServer = process.env['ELECTRON_RENDERER_URL'];
     const page = path.join(layout.rendererDir, 'index.html');

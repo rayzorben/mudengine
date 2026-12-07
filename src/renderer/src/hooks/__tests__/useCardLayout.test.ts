@@ -17,6 +17,7 @@ import {
   hidesWhenEmpty,
   HIDES_WHEN_EMPTY,
   LEAST_CARD,
+  staysInView,
   type CardId,
   type CardLayout
 } from '../../lib/cards';
@@ -180,6 +181,33 @@ describe('a float read back off disk', () => {
       floats: [{ id: 'map', x: 0.5, y: 0.5, w: 0.3, h: 0.3, opacity: 0.4 } as never]
     });
     expect(layout.floats[0]!.solidity).toBeCloseTo(0.4);
+  });
+});
+
+describe('a card standing in a window of its own', () => {
+  const outside = { x: 2100, y: 80, w: 640, h: 400 };
+  const stored = { id: 'map', x: 0.25, y: 0.4, w: 0.3, h: 0.35, solidity: 0.6 } as const;
+
+  it('is read back with its window where it was, and where it floats when brought in', () => {
+    const layout = normalizeLayout({ floats: [{ ...stored, outside }] });
+    expect(layout.floats[0]).toEqual({ ...stored, outside });
+    expect(staysInView(layout.floats[0]!)).toBe(true);
+  });
+
+  it('is read as a float over the console when the stored window makes no sense', () => {
+    const layout = normalizeLayout({
+      floats: [{ ...stored, outside: { x: 'left', y: 0, w: 10, h: 10 } } as never]
+    });
+    expect(layout.floats[0]).toEqual(stored);
+    expect(staysInView(layout.floats[0]!)).toBe(false);
+  });
+
+  // The picker's float control and a snap both lift a card, and a card lifted
+  // over the console is over the console.
+  it('comes back inside when it is lifted over the console', () => {
+    const back = lifted('map', { ...stored, outside }, { x: 0.1, y: 0.1 });
+    expect(back.outside).toBeUndefined();
+    expect(back).toMatchObject({ x: 0.1, y: 0.1, w: 0.3, h: 0.35, solidity: 0.6 });
   });
 });
 

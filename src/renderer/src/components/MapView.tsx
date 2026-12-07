@@ -80,6 +80,7 @@ import {
 
 import MapPlan, { MapLegend, type MapPlanProps } from './MapPlan';
 import { useMapStyle } from '../hooks/useMapStyle';
+import { watchSize } from '../lib/dom';
 import { keepFocus } from '../lib/focus';
 import { t } from '../lib/i18n';
 import {
@@ -299,9 +300,7 @@ function MapView({
       );
     };
     measure();
-    const observer = new ResizeObserver(measure);
-    observer.observe(node);
-    return () => observer.disconnect();
+    return watchSize([node], measure);
   }, []);
 
   /*

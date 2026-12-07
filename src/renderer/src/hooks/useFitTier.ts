@@ -4,6 +4,8 @@
  */
 import { useLayoutEffect, useRef, useState, type RefObject } from 'react';
 
+import { watchSize } from '../lib/dom';
+
 /**
  * Draws tier 0, asks the laid-out element whether it `overflows`, and steps
  * down until it does not or the last of `count` tiers is reached. A resize of
@@ -24,10 +26,8 @@ export function useFitTier<T extends HTMLElement>(
 
   useLayoutEffect(() => {
     const node = ref.current;
-    if (node === null || typeof ResizeObserver === 'undefined') return;
-    const observer = new ResizeObserver(() => setTier(0));
-    observer.observe(node);
-    return () => observer.disconnect();
+    if (node === null) return;
+    return watchSize([node], () => setTier(0));
   }, []);
 
   /*

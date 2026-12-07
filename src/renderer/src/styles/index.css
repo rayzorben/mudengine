@@ -16241,6 +16241,21 @@ button.view-switch[data-action='switch-view'] {
 }
 
 /*
+ * A card in a window of its own (`CardWindow`): the card is the window, so it
+ * fills it, shows nothing through and has no corners of its own to round.
+ */
+.card-window {
+  --card-alpha: 100%;
+  --card-text-alpha: 1;
+  inset: 0;
+}
+
+.card-window > .card {
+  animation: none;
+  border-radius: 0;
+}
+
+/*
  * The corner grip on a panel over the game (`PopoverHead`). Small, and only
  * obvious once the pointer is on the panel.
  */

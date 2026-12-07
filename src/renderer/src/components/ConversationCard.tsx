@@ -14,6 +14,7 @@ import OnCardSize from './OnCardSize';
 import BentoCard, { type CardChrome, type CardFilter } from './BentoCard';
 import { FindField } from './ListTools';
 import Select from './Select';
+import { watchSize } from '../lib/dom';
 import { keepFocus } from '../lib/focus';
 import { t } from '../lib/i18n';
 import NamedText from './NamedText';
@@ -1189,15 +1190,13 @@ function ConversationCard({
     const node = logRef.current;
     if (node === null) return;
     let hidden = node.clientHeight === 0;
-    const observer = new ResizeObserver(() => {
+    return watchSize([node], () => {
       const wasHidden = hidden;
       hidden = node.clientHeight === 0;
       if (hidden) return;
       if (wasHidden) follow();
       else keepUp(node);
     });
-    observer.observe(node);
-    return () => observer.disconnect();
   }, []);
 
   /*

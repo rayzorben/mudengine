@@ -3,6 +3,7 @@
  * and the window. One reading each, shared by the slide-outs, the popups and
  * the game view's tip.
  */
+import { viewOf } from './dom';
 import type { Size } from './menu';
 
 /**
@@ -15,4 +16,8 @@ export const sizeOf = (node: HTMLElement): Size => ({
   height: node.offsetHeight
 });
 
-export const viewportNow = (): Size => ({ width: window.innerWidth, height: window.innerHeight });
+/** The window `of` is drawn in, which for a card in a window of its own is that window. */
+export const viewportNow = (of?: Node | null): Size => {
+  const view = viewOf(of);
+  return { width: view.innerWidth, height: view.innerHeight };
+};
