@@ -9716,6 +9716,8 @@ function theTuningBlockGainedKeys(
       addKey('web', key, DEFAULT_INTERNAL.tuning.web[key]);
     // How many rooms the realm's names add to a room search, nearest first (2026-12-06).
     addKey('records', 'roomsShown', DEFAULT_INTERNAL.tuning.records.roomsShown);
+    // How long a leader stands after a fight while a member there can sneak (2026-12-07).
+    addKey('walk', 'sneakAfterFightMs', DEFAULT_INTERNAL.tuning.walk.sneakAfterFightMs);
     // How near the map zooms, when its room tiles come in, its areas' names, and the
     // character's footsteps and edge mark (2026-12-06).
     for (const key of [

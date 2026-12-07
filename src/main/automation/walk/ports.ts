@@ -145,6 +145,8 @@ export interface WalkerEvents {
    * bound), or on a trip while the party waits for a member (`PartyWait`).
    */
   regrouping?(state: CharacterState): boolean;
+  /** Leading, the members here whose class can sneak (`sneakersHere`), whom a step after a fight waits for. */
+  sneakersHere?(state: CharacterState): string[];
   /**
    * The name to type for the key an exit demands, when this character is
    * carrying it — and null when it is not, or when the realm cannot name the

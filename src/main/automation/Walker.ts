@@ -90,6 +90,7 @@ import type { ChanceWaysWalk } from './walk/ChanceWays';
 import type { StepTimes } from './walk/StepTimes';
 import type { ArrivalClock } from './walk/ArrivalClock';
 import { OffRounds } from './walk/OffRounds';
+import { SneakAfterFight } from './walk/SneakAfterFight';
 import { walkTimes, type WalkTimesRead } from './walk/WalkTimes';
 import { FoughtPath } from './walk/FoughtPath';
 import { walkStarted } from './walk/startWords';
@@ -117,14 +118,13 @@ export class Walker implements SessionModule {
   /**
    * Whether the room the step in flight is leaving held a monster.
    *
-   * The one fact that says a follower is possible, and it cannot be read off
-   * the room the character lands in: the server computes the follow inside the
-   * move and writes the arrival sentences *after* the room block
-   * (`settleForFollowers`). Kept from the last state seen in the departure
-   * room rather than from the state the step was sent against, because a
-   * monster that charges in while the step is on the wire is the case this
-   * exists for — five saracens did exactly that, 1.3 seconds after `e` had
-   * gone out and 0.8 seconds before the room the client walked them into.
+   * The one fact that says a follower is possible, and it cannot be read off the room the
+   * character lands in: the server computes the follow inside the move and writes the arrival
+   * sentences *after* the room block (`settleForFollowers`). Kept from the last state seen in
+   * the departure room rather than from the state the step was sent against, because a monster
+   * that charges in while the step is on the wire is the case this exists for — five saracens
+   * did exactly that, 1.3 seconds after `e` had gone out and 0.8 seconds before the room the
+   * client walked them into.
    */
   private leftMobsBehind = false;
   /**
@@ -251,7 +251,8 @@ export class Walker implements SessionModule {
         cancelQueued: (sparing) => this.cancelQueued(sparing),
         trapDisarmed: (step) => this.disarm.disarmed(step)
       },
-      this.clock
+      this.clock,
+      new SneakAfterFight()
     );
     this.levers = new Levers(queue, events, {
       ...inFlight,
@@ -936,9 +937,9 @@ export class Walker implements SessionModule {
    * cheap rejections come first.
    */
   onCharacter(state: CharacterState): void {
-    // Kept whether or not a walk is running: see `Barriers.noteSkills`.
+    // Kept whether or not a walk is running: see `Barriers.noteSkills`, `Holds.noteRoom`.
     this.barriers.noteSkills(state);
-
+    this.holds.noteRoom(state);
     if (!fightIsRunning(state) && this.fought.clear()) this.publish();
     if (this.status !== 'walking' || this.route === null) return;
 
@@ -1128,10 +1129,9 @@ export class Walker implements SessionModule {
      */
     if (wasLeaving && fightIsRunning(state) && this.answerFight()) return;
     if (this.holdBeforeSending(state)) return;
-    // And not under a timed spell, where `holdBeforeSending` has already
-    // returned early for every other hold: the spell is the deadline, nothing
-    // in there will fight what followed, and a third of a second a room is
-    // a third of a second of held breath bought for no decision.
+    // And not under a timed spell, where `holdBeforeSending` has already returned early for every
+    // other hold: the spell is the deadline, nothing in there will fight what followed, and a
+    // third of a second a room is a third of a second of held breath bought for no decision.
     if (this.events.moveOnly?.(state) !== true && this.settleForFollowers(state)) return;
     this.sendCurrent();
   }

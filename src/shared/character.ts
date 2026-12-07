@@ -2060,6 +2060,24 @@ export function membersBelow(state: CharacterState, share: number): string[] {
     .map((member) => member.name);
 }
 
+/**
+ * Leading, the members standing here whose class the realm says can sneak
+ * (`stealthClass`, the class row's `ClassStealth`): whose next fight opens
+ * with a backstab if they get into the shadows first. Empty while following,
+ * and an unknown class or one with no row never counts.
+ */
+export function sneakersHere(
+  state: Pick<CharacterState, 'name' | 'party' | 'room'>,
+  stealthClass: (className: string) => boolean | null
+): string[] {
+  if (state.party.following !== null) return [];
+  const here = standingHere(state);
+  return joinedMembers(state)
+    .filter((member) => here.has(member.name.toLowerCase()))
+    .filter((member) => member.className !== null && stealthClass(member.className) === true)
+    .map((member) => member.name);
+}
+
 /** The names of the people standing in this room, lower-cased. */
 export function standingHere(state: Pick<CharacterState, 'room'>): Set<string> {
   return new Set(state.room.occupants.map((who) => who.name.toLowerCase()));

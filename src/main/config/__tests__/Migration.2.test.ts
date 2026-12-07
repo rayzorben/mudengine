@@ -1098,6 +1098,8 @@ describe("the walk's nudge interval in an existing tuning file", () => {
       'handoverDelayMs',
       // And how deep a walk fetches levers behind levers (todo 807).
       'leverErrandDepth',
+      // How long a leader stands after a fight while a member there can sneak.
+      'sneakAfterFightMs',
       // How long a walk waits in a room too dark to read for the light that
       // fixes it. Appended: this file states no `heldFallbackMs` to sit beside.
       'lightWaitMs'
@@ -1154,7 +1156,8 @@ describe("the walk's nudge interval in an existing tuning file", () => {
       followSettleMs: DEFAULT_INTERNAL.tuning.walk.followSettleMs,
       errandAskMs: DEFAULT_INTERNAL.tuning.walk.errandAskMs,
       handoverDelayMs: DEFAULT_INTERNAL.tuning.walk.handoverDelayMs,
-      leverErrandDepth: DEFAULT_INTERNAL.tuning.walk.leverErrandDepth
+      leverErrandDepth: DEFAULT_INTERNAL.tuning.walk.leverErrandDepth,
+      sneakAfterFightMs: DEFAULT_INTERNAL.tuning.walk.sneakAfterFightMs
     });
     expect(text).toContain("longer than this realm's own slowest answer");
     expect(text).not.toContain('so this is already the');

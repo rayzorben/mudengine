@@ -57,6 +57,7 @@ import { GatedGrounds } from './gatedGrounds';
 import { preferredEdges } from '../world/loopDraft';
 import {
   capabilitiesOf,
+  CLASS_STEALTH_ABILITY,
   holdsAbility,
   IMMUNE_TO_POISON_ABILITY,
   type Capabilities
@@ -66,6 +67,7 @@ import {
   buffNames,
   fightIsRunning,
   ownAlignment,
+  sneakersHere,
   standingOf,
   packRows,
   type CarriedItem,
@@ -2445,6 +2447,14 @@ export class Errands implements SessionModule {
     return capabilitiesOf(
       state.className ? (world?.classNamed(state.className)?.abilities ?? null) : null,
       state.race ? (world?.raceAbilities(state.race) ?? null) : null
+    );
+  }
+
+  /** Leading, the members here whose class row grants `ClassStealth`; a class with no row never counts. */
+  sneakers(state: CharacterState): string[] {
+    const rowOf = (className: string) => this.world?.classNamed(className)?.abilities ?? null;
+    return sneakersHere(state, (className) =>
+      holdsAbility(capabilitiesOf(rowOf(className), null), CLASS_STEALTH_ABILITY)
     );
   }
 

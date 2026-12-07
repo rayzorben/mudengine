@@ -835,9 +835,8 @@ export class SessionManager {
       spellsHold: (spells) => this.errands.spellsHold(spells),
       // The beat is re-asked on a timer, when the state it began with is 1.5 s old.
       stateNow: () => this.tracker.current,
-      // Which of the things in the pack is a light is realm data, so the
-      // question is answered here where the world graph is and not in the
-      // walker, which holds a route and a queue and nothing else.
+      // A light, and a member's class (`sneakersHere`), are realm data, so they are answered
+      // here where the world graph is, not in the walker, which holds a route and a queue.
       lightSource: (state) => this.errands.lightSource(state),
       beforeStep: (ahead, state) => {
         this.search.beforeStep(state);
@@ -853,6 +852,7 @@ export class SessionManager {
       // A light coming for this room, which a walk waits on; asked, as this runs after the walker.
       lightComing: (state) => this.light.couldReady(state),
       regrouping: (state) => this.travel.waitsForParty(state),
+      sneakersHere: (state) => this.errands.sneakers(state),
       keyToUse: (keyId) => this.errands.keyToUse(keyId),
       askHand: (name, job, direction) => this.remotes.askHand(name, job, direction),
       notice,

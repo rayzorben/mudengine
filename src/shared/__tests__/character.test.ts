@@ -7,6 +7,7 @@ import {
   noStealth,
   partyMember,
   ratio,
+  sneakersHere,
   vitalLevel,
   type CharacterState,
   type PartyMember,
@@ -138,6 +139,46 @@ describe('membersBelow', () => {
     // Festus walked out; Rend was only invited; Death's health is unstated.
     expect(membersBelow(state, 0.5)).toEqual(['Soul']);
     expect(membersBelow(state, 0)).toEqual([]);
+  });
+});
+
+// Rayzor leading Brakkle, a Ninja, on Paradigm (2026-12-07).
+describe('sneakersHere', () => {
+  // Paradigm's rows: a Ninja carries ClassStealth, a Priest does not.
+  const stealthClass = (className: string): boolean | null =>
+    className === 'Ninja' ? true : className === 'Priest' ? false : null;
+  const party = (following: string | null, ...members: PartyMember[]): CharacterState => {
+    const state = structuredClone(EMPTY_CHARACTER);
+    return {
+      ...state,
+      name: 'Rayzor',
+      party: { ...state.party, following, members },
+      room: {
+        ...state.room,
+        occupants: ['Rayzor', 'brakkle', 'Maude'].map((name) => ({
+          ...state.room.occupants[0]!,
+          name
+        }))
+      }
+    } as CharacterState;
+  };
+  const ninja = partyMember('Brakkle', { className: 'Ninja' });
+
+  it('names a joined member here whose class can sneak', () => {
+    const priest = partyMember('Maude', { className: 'Priest' });
+    expect(sneakersHere(party(null, partyMember('Rayzor'), ninja, priest), stealthClass)).toEqual([
+      'Brakkle'
+    ]);
+  });
+
+  it('names nobody while following, invited, away or of an unknown class', () => {
+    expect(sneakersHere(party('Maude', ninja), stealthClass)).toEqual([]);
+    const invited = partyMember('Brakkle', { className: 'Ninja', invited: true });
+    expect(sneakersHere(party(null, invited), stealthClass)).toEqual([]);
+    const away = partyMember('Yang', { className: 'Ninja' });
+    expect(sneakersHere(party(null, away), stealthClass)).toEqual([]);
+    const unread = partyMember('Brakkle', { className: 'Gypsy' });
+    expect(sneakersHere(party(null, unread), stealthClass)).toEqual([]);
   });
 });
 

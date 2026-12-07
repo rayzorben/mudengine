@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { Holds, type HoldsWalk } from '../Holds';
+import { SneakAfterFight } from '../SneakAfterFight';
 import { WalkClock } from '../clock';
 import { t } from '../../../app/i18n';
 import { NO_AFFLICTIONS, partyMember, type RoomOccupant } from '../../../../shared/character';
@@ -270,7 +271,7 @@ describe('Holds, put down', () => {
 
   // Mutant: reset keeps the slot.
   it('lets the slot go', () => {
-    const holds = new Holds(CONFIG, {}, walkOf(), clock);
+    const holds = new Holds(CONFIG, {}, walkOf(), clock, new SneakAfterFight());
     holds.noteEscaped();
     expect(holds.current).toBe('fight');
     holds.reset();
@@ -279,7 +280,13 @@ describe('Holds, put down', () => {
 
   // Mutant: reset keeps the last walk's options.
   it('gives the next walk the options a route the player asked for has', () => {
-    const holds = new Holds(configWith({ health: { restBelow: 0.5 } }), {}, walkOf(), clock);
+    const holds = new Holds(
+      configWith({ health: { restBelow: 0.5 } }),
+      {},
+      walkOf(),
+      clock,
+      new SneakAfterFight()
+    );
     holds.begin({ holdWhenHurt: false, resumeAfterFight: false }, false);
     holds.reset();
     // A walk that resumes after a fight is held by an escape…
@@ -292,7 +299,7 @@ describe('Holds, put down', () => {
 
   // Mutant: the release asks a hand-written list that omits one condition.
   it.each(AFFLICTION_HOLDS)('holds for a stated %s and lets the slot go when it passes', (kind) => {
-    const holds = new Holds(CONFIG, {}, walkOf(), clock);
+    const holds = new Holds(CONFIG, {}, walkOf(), clock, new SneakAfterFight());
     expect(
       holds.holdForAffliction(at(1, 1, { afflictions: { ...NO_AFFLICTIONS, [kind]: 'yes' } }))
     ).toBe(true);
@@ -306,7 +313,7 @@ describe('Holds, put down', () => {
   // Mutant: reset keeps the escape.
   it('forgets an escape the last walk ran', () => {
     const walk = walkOf();
-    const holds = new Holds(CONFIG, { willFight: () => true }, walk, clock);
+    const holds = new Holds(CONFIG, { willFight: () => true }, walk, clock, new SneakAfterFight());
     holds.noteEscaped();
     holds.reset();
     // A fight auto-combat is fighting takes the slot, and is over where it began.
@@ -325,7 +332,8 @@ describe('Holds, put down', () => {
       CONFIG,
       { willFight: () => true, locate: () => (asked += 1) > 0 },
       walk,
-      clock
+      clock,
+      new SneakAfterFight()
     );
     expect(holds.answerFight()).toBe(true);
     holds.resumeFromFight(at(null, null));
@@ -347,7 +355,8 @@ describe('Holds, put down', () => {
       CONFIG,
       { willFight: () => true, locate: () => (asked += 1) > 0 },
       walk,
-      clock
+      clock,
+      new SneakAfterFight()
     );
     const namesakes = at(null, null);
     namesakes.room.ambiguous = 3;
@@ -374,7 +383,8 @@ describe('Holds, put down', () => {
       CONFIG,
       { willFight: () => true, locate, notice: (m) => notices.push(m) },
       walk,
-      clock
+      clock,
+      new SneakAfterFight()
     );
     const namesakes = at(null, null);
     namesakes.room.ambiguous = 3;
@@ -416,7 +426,8 @@ describe('the floor read waking the walk', () => {
       CONFIG,
       { floorInFlight: () => reading, stateNow: () => at(1, 1) },
       walk,
-      clock
+      clock,
+      new SneakAfterFight()
     );
 
     // Held, and the close wakes it now.

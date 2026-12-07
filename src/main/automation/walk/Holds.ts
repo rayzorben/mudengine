@@ -27,6 +27,7 @@ import { t } from '../../app/i18n';
 import { tuning } from '../../app/tuning';
 import { countThreats } from '../RuleEngine';
 import { askWhere } from './Landings';
+import type { SneakAfterFight } from './SneakAfterFight';
 import type { WalkClock } from './clock';
 import { isLeverPull, type IntentFilter, type WalkerEvents, type WalkInFlight } from './ports';
 
@@ -86,6 +87,7 @@ export type HoldsEvents = Pick<
   | 'floorInFlight'
   | 'lightComing'
   | 'regrouping'
+  | 'sneakersHere'
   | 'stateNow'
   | 'pendingMoves'
   | 'spellsHold'
@@ -243,7 +245,9 @@ export class Holds {
     private config: AutomationConfig,
     private readonly events: HoldsEvents,
     private readonly walk: HoldsWalk,
-    private readonly clock: Pick<WalkClock, 'afterHold' | 'clear' | 'beating'>
+    private readonly clock: Pick<WalkClock, 'afterHold' | 'clear' | 'beating'>,
+    /** The step out of a room just cleared of a fight, held for a member to sneak. */
+    private readonly sneaks: Pick<SneakAfterFight, 'noteRoom' | 'holdMs'>
   ) {}
 
   configure(config: AutomationConfig): void {
@@ -1143,12 +1147,30 @@ export class Holds {
     return true;
   }
 
-  /** Stand still, leading, for the party: rejoining after a portal, waited for on a trip, or still fighting here. */
+  /** Every state, walking or not, for the beat after a fight (`SneakAfterFight`). */
+  noteRoom(state: CharacterState): void {
+    this.sneaks.noteRoom(state);
+  }
+
+  /**
+   * Stand still, leading, for the party: rejoining after a portal, waited for
+   * on a trip, still fighting here, or a beat after a fight for a member to sneak.
+   */
   holdForParty(state: CharacterState): boolean {
     return (
       this.holdWhile('party', this.events.regrouping?.(state) === true, state) ||
-      this.holdWhile('partyFight', this.partyFighting(state), state)
+      this.holdWhile('partyFight', this.partyFighting(state), state) ||
+      this.sneakBeat(state)
     );
+  }
+
+  /** Outside `maxHolds`, as the follow settle is: shorter than a round. Never while running. */
+  private sneakBeat(state: CharacterState): boolean {
+    if (this.events.escaping?.() === true) return false;
+    const ms = this.sneaks.holdMs(state, this.events);
+    if (ms <= 0) return false;
+    this.walk.retryAfter(ms, state);
+    return true;
   }
 
   /**
