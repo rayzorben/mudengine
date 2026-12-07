@@ -583,10 +583,10 @@ function LoopBuilderCard({
     if (loop === null) return;
     const where =
       destination === 'server'
-        ? t('loops.destination.realm', { name: realmName })
+        ? t('cards.builder.destinationRealm', { name: realmName })
         : destination === 'global'
           ? t('cards.builder.destinationGlobal')
-          : t('loops.destination.character', { name: characterName });
+          : t('cards.builder.destinationCharacter', { name: characterName });
     void save(loop, destination)
       .then((refused) => {
         setStatus(
@@ -678,18 +678,18 @@ function LoopBuilderCard({
           <Icon name="reset" />
         </button>
         <button
-          aria-label={t('cards.builder.importAria')}
-          className="quiet builder-key"
+          className="quiet builder-import"
           onClick={() => chooser.current?.click()}
           onMouseDown={keepFocus}
           title={t('cards.builder.importTitle')}
           type="button"
         >
           <Icon name="upload" />
+          {t('cards.builder.import')}
         </button>
         <input
           accept=".mp"
-          aria-label={t('cards.builder.importAria')}
+          aria-label={t('cards.builder.import')}
           hidden
           multiple
           onChange={(event) => {
@@ -837,7 +837,11 @@ function LoopBuilderCard({
           spellCheck={false}
           value={name}
         />
-        <div aria-label={t('loops.destinationLabel')} className="builder-destination" role="group">
+        <div
+          aria-label={t('cards.builder.destinationLabel')}
+          className="builder-destination"
+          role="group"
+        >
           <button
             aria-pressed={destination === 'profile'}
             className="chip toggle"
@@ -847,7 +851,7 @@ function LoopBuilderCard({
             onMouseDown={keepFocus}
             type="button"
           >
-            {t('loops.destination.character', { name: characterName })}
+            {t('cards.builder.destinationCharacter', { name: characterName })}
           </button>
           {realmName.length > 0 && (
             <button
@@ -859,7 +863,7 @@ function LoopBuilderCard({
               onMouseDown={keepFocus}
               type="button"
             >
-              {t('loops.destination.realm', { name: realmName })}
+              {t('cards.builder.destinationRealm', { name: realmName })}
             </button>
           )}
           <button

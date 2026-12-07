@@ -13,31 +13,8 @@ import type { ProfileSummary, SessionId } from '@shared/ipc';
 import type { Route, WorldRoom } from '@shared/world';
 
 /**
- * Where a chosen loop is kept, once it has been started.
- *
- * Two of the three scopes and an explicit refusal. `global` is deliberately
- * **not** offered: it writes into every character on the client at once, which
- * is a decision the settings screen should be opened for rather than one made
- * in passing from a modal that is one keystroke away.
- */
-export type LoopDestination = Extract<LoopScope, 'profile' | 'server'> | 'none';
-
-/**
- * The destinations, in the order they are drawn.
- *
- * The runtime half of the union, beside the type as this project requires of
- * every closed one: a destination in the type and not in this list draws no
- * chip, which is a control that cannot be chosen and no error anywhere saying
- * so. The character is first because it is the default, and the default is
- * where a picked loop almost always belongs.
- */
-export const LOOP_DESTINATIONS: readonly LoopDestination[] = ['profile', 'server', 'none'];
-
-/**
  * Who a loop filed into a scope belongs to: the character for its own, its
- * realm for the realm's, nobody for the global one. The Loops modal and the
- * builder both file through this, since a loop filed from one surface under
- * another owner is invisible to the other.
+ * realm for the realm's, nobody for the global one.
  */
 export function loopOwner(
   scope: LoopScope,

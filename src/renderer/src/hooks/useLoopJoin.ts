@@ -10,15 +10,15 @@
 import { useCallback, useRef } from 'react';
 
 import { t } from '../lib/i18n';
-import type { LoopChoice, LoopDestination, LoopJoining } from '../lib/loops';
+import type { LoopChoice, LoopJoining } from '../lib/loops';
 import type { IpcApi, SessionId } from '@shared/ipc';
 
 export interface LoopJoinInputs {
   api: Pick<IpcApi, 'loopJoin'>;
   /** The character on screen, whose loop it is. */
   session: SessionId;
-  /** Files the loop where the modal said and starts it (`useMovement`). */
-  runChosenLoop(choice: LoopChoice, destination: LoopDestination): void;
+  /** Starts the loop (`useMovement`). */
+  runChosenLoop(choice: LoopChoice): void;
   openToJoin(joining: LoopJoining): void;
   /** A sentence into one character's console. */
   say(session: SessionId, message: string): void;
@@ -30,8 +30,8 @@ export function useLoopJoin({ api, session, runChosenLoop, openToJoin, say }: Lo
   const shown = useRef(session);
   shown.current = session;
   return useCallback(
-    (choice: LoopChoice, destination: LoopDestination) => {
-      const start = () => runChosenLoop(choice, destination);
+    (choice: LoopChoice) => {
+      const start = () => runChosenLoop(choice);
       const loop = choice.kind === 'by-name' ? choice.name : choice.loop;
       const loopName = choice.kind === 'by-name' ? choice.name : choice.loop.name;
       void api

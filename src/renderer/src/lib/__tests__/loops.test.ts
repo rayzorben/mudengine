@@ -3,15 +3,7 @@ import { describe, expect, it } from 'vitest';
 import type { SessionId } from '@shared/ipc';
 import { UNCATEGORISED, type Loop } from '@shared/loops';
 
-import {
-  groupLoops,
-  LOOP_DESTINATIONS,
-  LOOP_SECTIONS,
-  loopOwner,
-  loopRows,
-  NO_LAPS,
-  NOWHERE
-} from '../loops';
+import { groupLoops, LOOP_SECTIONS, loopOwner, loopRows, NO_LAPS, NOWHERE } from '../loops';
 
 /** A shelf loop, named the way every one of MegaMUD's 420 is. */
 const loop = (name: string, stops = 2): Loop => ({
@@ -205,26 +197,6 @@ describe('grouping and searching the shelf', () => {
      the list somebody is reading. */
   it('treats a blank query as no query', () => {
     expect(groupLoops(loopRows(shelf, []), '   ')).toEqual(groupLoops(loopRows(shelf, []), ''));
-  });
-});
-
-describe('where a chosen loop is kept', () => {
-  /*
-   * The runtime half of the union, which this project requires to move with
-   * the type: a destination in the type and not in this list draws no chip,
-   * which is a control that cannot be chosen and no error saying so.
-   */
-  it('offers the character, the realm and an explicit refusal, in that order', () => {
-    expect(LOOP_DESTINATIONS).toEqual(['profile', 'server', 'none']);
-  });
-
-  /*
-   * `global` writes into every character on the client at once. That is a
-   * decision to open the settings screen for, not one to make in passing from
-   * a modal one keystroke away.
-   */
-  it('does not offer to write into every character at once', () => {
-    expect(LOOP_DESTINATIONS).not.toContain('global');
   });
 });
 

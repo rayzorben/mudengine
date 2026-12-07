@@ -11,8 +11,8 @@ import { useCallback, useMemo, useState } from 'react';
 
 import { refusalSayer } from '../lib/heldNotices';
 import { t } from '../lib/i18n';
-import { loopOwner, type LoopChoice, type LoopDestination } from '../lib/loops';
-import type { IpcApi, ProfileSummary, SessionId } from '@shared/ipc';
+import type { LoopChoice } from '../lib/loops';
+import type { IpcApi, SessionId } from '@shared/ipc';
 import type { MovementConfirm } from '@shared/movement';
 
 /** A question play or back asked, and whose press is owed the answer. */
@@ -21,11 +21,10 @@ export type Wandered = { session: SessionId; loop: string | null } & MovementCon
 export interface MovementInputs {
   api: Pick<
     IpcApi,
-    'startMoving' | 'stepBack' | 'stopMoving' | 'reverseLoop' | 'startLoop' | 'runLoop' | 'addLoop'
+    'startMoving' | 'stepBack' | 'stopMoving' | 'reverseLoop' | 'startLoop' | 'runLoop'
   >;
   /** The character on screen, or `NO_SESSION`. */
   session: SessionId;
-  profiles: readonly Pick<ProfileSummary, 'id' | 'serverName'>[];
   returnFocus(): void;
   /** A sentence into one character's console, kept until that console is there. */
   say(message: string, session: SessionId): void;
@@ -43,7 +42,7 @@ export interface Movement {
   stopMoving(): void;
   startLoop(name: string): void;
   reverseLoop(): void;
-  runChosenLoop(choice: LoopChoice, destination: LoopDestination): void;
+  runChosenLoop(choice: LoopChoice): void;
   /** The question asked, or null while nothing has been. */
   wandered: Wandered | null;
   /** Leave the movement stopped where it was. */
@@ -52,13 +51,7 @@ export interface Movement {
   walkOn(): void;
 }
 
-export function useMovement({
-  api,
-  session,
-  profiles,
-  returnFocus,
-  say
-}: MovementInputs): Movement {
+export function useMovement({ api, session, returnFocus, say }: MovementInputs): Movement {
   /**
    * The character has wandered a long way from what it was walking, and play
    * is asking before it walks it back. Null while nothing has been asked.
@@ -88,20 +81,13 @@ export function useMovement({
    */
   const sayRefusal = useMemo(() => refusalSayer(say), [say]);
   /**
-   * Start a loop chosen from the modal, and keep it where the player said.
+   * Start a loop chosen from the modal. Nothing is filed (user, 2026-12-07):
+   * a loop is kept by saving it from the loop builder, which asks where it
+   * lives.
    *
-   * **Filed first, then started, and the order is not an accident.**
-   * `loop:start` resolves a name against the character's *own* resolved
-   * options, which is the same list the palette and the card start from — a
-   * loop that has never been written into a scope this character reads is a
-   * name main answers `notFound` to. So the write has to land, and the store
-   * has to have re-read it, before the start is asked for.
-   *
-   * `Don't keep it` takes the other channel entirely: `loop:run` hands the
-   * loop over whole, so nothing is written and nothing has to be cleaned up
-   * afterwards. Filing one in order to start it and then deleting it would be
-   * a write into the user's tree on the one path that promised not to make
-   * one.
+   * A loop off the built-in shelf is in no scope this character reads, so
+   * `loop:start` would answer `notFound` to its name; `loop:run` hands the
+   * loop over whole.
    *
    * **A row that is only *held* is already on disk and is started by name.**
    * `loop:list` reports one as a name and a stop *count*, never its stops, so
@@ -111,48 +97,20 @@ export function useMovement({
    * `asLoops` then dropped them: the client refused the player's own
    * hand-written loop as one it could not file, which is a false claim about
    * their data as well as a loop that did not walk.
-   *
-   * Either way the outcome is said out loud in the character's own console —
-   * a loop quietly filed somewhere is a file somebody finds a fortnight later
-   * with no memory of asking for it.
    */
   const runChosenLoop = useCallback(
-    (choice: LoopChoice, destination: LoopDestination) => {
-      const refuse = sayRefusal(session);
-      const said = (message: string) => say(message, session);
-
-      void (async () => {
-        // Already on disk: nothing to write, whatever the destination says.
-        if (choice.kind === 'by-name') {
-          const refused = await api.startLoop(session, choice.name);
-          refuse(refused);
-          if (refused === null) said(t('loops.startedKept', { loopName: choice.name }));
-          return;
-        }
-
-        const { loop } = choice;
-        if (destination === 'none') {
-          const refused = await api.runLoop(session, loop);
-          refuse(refused);
-          if (refused === null) said(t('loops.startedOnly', { loopName: loop.name }));
-          return;
-        }
-
-        const refused = await api.addLoop(
-          destination,
-          loopOwner(destination, session, profiles),
-          loop
-        );
-        if (refused !== null) {
-          refuse(refused);
-          return;
-        }
-        const started = await api.startLoop(session, loop.name);
-        refuse(started);
-        if (started === null) said(t('loops.startedKept', { loopName: loop.name }));
-      })();
+    (choice: LoopChoice) => {
+      const name = choice.kind === 'by-name' ? choice.name : choice.loop.name;
+      const asked =
+        choice.kind === 'by-name'
+          ? api.startLoop(session, choice.name)
+          : api.runLoop(session, choice.loop);
+      void asked.then((refused) => {
+        sayRefusal(session)(refused);
+        if (refused === null) say(t('loops.started', { loopName: name }), session);
+      });
     },
-    [api, profiles, say, sayRefusal, session]
+    [api, say, sayRefusal, session]
   );
 
   const startLoop = useCallback(

@@ -1320,13 +1320,7 @@ loops:
   stopsCount:
     one: '{count} stop'
     many: '{count} stops'
-  destinationLabel: Add To
-  destination:
-    character: 'To {name}'
-    realm: 'To {name}'
-    none: Don't Add
-  startedKept: Started {loopName} and saved it.
-  startedOnly: 'Started {loopName}.'
+  started: 'Started {loopName}.'
   joinUnshown: 'No route to show for this loop ({reason}). Starting it anyway.'
   lapsPlanning: Working out which loops pass through this room…
   lapsLeftOut:
@@ -4137,7 +4131,7 @@ cards:
   # whose routes reproduce it.
   builder:
     blocked: 'No way through: {reason}'
-    importAria: Import MegaMUD paths
+    import: Import from MegaMUD
     importTitle: Import MegaMUD path files (.mp). One is drawn here to check; several are filed where the chips say.
     imported: 'Imported {name}. Check it on the map, then save.'
     importedMany: 'Filed {count} imported loops.'
@@ -4155,6 +4149,9 @@ cards:
     lingerTitle: Seconds to stay in this room before moving on, for a lair to fill again. 0 walks
       straight on.
     centreHereAria: Center the map on {name}
+    destinationLabel: Save To
+    destinationCharacter: 'To {name}'
+    destinationRealm: 'To {name}'
     destinationGlobal: Every character
     emptyHint: Click a room to start. Click it again to unselect it, or click it later to close the
       loop. Click another room to route there. The arrows beside a room look up or down a level; the

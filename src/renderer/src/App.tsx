@@ -743,7 +743,7 @@ export default function App() {
     wandered,
     stay,
     walkOn
-  } = useMovement({ api, session, profiles, returnFocus, say: sayOnScreen });
+  } = useMovement({ api, session, returnFocus, say: sayOnScreen });
   const recentMenu = useRecentMenu({ api, openRouteOn, sayRefusal });
   const settingsApi = useSettingsApi(api, reveal, sessions, sayRefusal);
   const chooseLoop = useLoopJoin({ api, session, runChosenLoop, openToJoin, say: noticeTo });
@@ -1371,14 +1371,12 @@ export default function App() {
 
       {/* Every loop the client knows; a pick shows the way to it first (`useLoopJoin`). */}
       <LoopsModal
-        characterName={character.name ?? session}
         here={loopsModal.here}
         loading={loopsModal.loading}
         loops={loopsModal.rows}
         onChoose={chooseLoop}
         onClose={loopsModal.close}
         open={loopsModal.open}
-        realmName={profiles.find((profile) => profile.id === session)?.serverName ?? ''}
       />
 
       {/*

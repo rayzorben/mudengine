@@ -129,9 +129,8 @@ export function useLoopBuilder({
   const draftLoop = useCallback((rooms: RoomId[]) => api.draftLoop(session, rooms), [api, session]);
 
   /**
-   * File a built loop where the builder's chip says, and say so in the
-   * character's own console — the rule `runChosenLoop` keeps for a loop the
-   * shelf files, under the owner the modal files under (`loopOwner`).
+   * File a built loop where the builder's chip says, under the owner
+   * `loopOwner` gives that scope, and say so in the character's own console.
    */
   const saveDraftLoop = useCallback(
     async (loop: Loop, destination: BuilderDestination): Promise<string | null> => {

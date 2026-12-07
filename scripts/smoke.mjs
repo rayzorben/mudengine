@@ -5278,35 +5278,20 @@ const wheelOver = (fractionX, fractionY, deltaY) =>
       'and a search opens the group holding what it matched',
       JSON.stringify(found)
     );
-    /* The character already walks this one, and the row says so rather than
-       offering to file a second copy of it. */
+    /* The character already walks this one, and the row says so. */
     check(
       await evaluate(`!!document.querySelector('.loops-modal li[role="option"] .chip')`),
       'and marks a loop the character already walks'
     );
 
-    /*
-     * Where it would be kept, chosen before the row is clicked. Three chips,
-     * and **`Don't Add` is the one held**: trying a loop once is the commonest
-     * thing done with a shelf of four hundred, and a default that filed
-     * silently is what turns an evening of trying them into a character
-     * directory nobody can clean up.
-     */
-    const destinations = await evaluate(`
-      [...document.querySelectorAll('.loops-destination .chip')].map((chip) => ({
-        on: chip.getAttribute('aria-pressed'),
-        where: chip.getAttribute('data-destination')
-      }))
-    `);
+    /* A pick starts the loop and saves nothing; the modal has no place to keep
+       it (user, 2026-12-07). Where a loop is kept is chosen when it is saved
+       from the loop builder. */
     check(
-      Array.isArray(destinations) && destinations.length === 3,
-      'the modal offers three places to keep a chosen loop',
-      JSON.stringify(destinations)
-    );
-    check(
-      destinations?.find((chip) => chip.on === 'true')?.where === 'none',
-      'and keeps none of them unless asked, so trying a loop does not file it',
-      JSON.stringify(destinations)
+      await evaluate(
+        `!!document.querySelector('.loops-modal') && !document.querySelector('.loops-modal .chip.toggle')`
+      ),
+      'the modal offers nowhere to keep a chosen loop'
     );
 
     /*

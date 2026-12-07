@@ -16,9 +16,7 @@ import { keepFocus } from '../lib/focus';
 import { t } from '../lib/i18n';
 import {
   groupLoops,
-  LOOP_DESTINATIONS,
   type LoopChoice,
-  type LoopDestination,
   type LoopGroup,
   type LoopHere,
   type LoopRow
@@ -30,17 +28,6 @@ export interface LoopsModalProps {
   loops: LoopRow[];
   /** Whether the shelf has arrived yet. */
   loading: boolean;
-  /** The character a loop would be filed under, for the destination's label. */
-  characterName: string;
-  /**
-   * The realm it plays on, for the other destination's label.
-   *
-   * Empty when the client does not know it — no character yet, or before the
-   * first roster push. The realm chip is then **not drawn**: `To ` with
-   * nothing after it is a control naming nowhere, and choosing it would be
-   * refused by main with a message spoken into a console that does not exist.
-   */
-  realmName: string;
   /**
    * Where this character is, for the sections above the areas.
    *
@@ -50,30 +37,12 @@ export interface LoopsModalProps {
    */
   here: LoopHere;
   /**
-   * Run what this row names, and file it where the destination says.
-   *
-   * One callback rather than two, because choosing a row is one act: the loop
-   * starts and it is kept, or it starts and it is not. Two would let a client
-   * file a loop it then failed to run. The `choice` says which of the two
-   * shapes the row is — a loop to file, or a name already on disk.
+   * Run what this row names. Nothing is filed: a loop is kept by saving it
+   * from the loop builder, which asks where it lives.
    */
-  onChoose(choice: LoopChoice, destination: LoopDestination): void;
+  onChoose(choice: LoopChoice): void;
   onClose(): void;
 }
-
-/**
- * Where a chosen loop goes when nobody says otherwise: nowhere.
- *
- * It was the character, on the reasoning that a picked loop almost always
- * belongs to whoever picked it. What actually happens with a shelf of four
- * hundred and twenty is that most of them are *tried* — and a default that
- * files silently turns an evening of trying loops into a character directory
- * nobody can clean up, one file at a time, with nothing having asked. Keeping
- * it is the deliberate act now, which is the right way round: the chips are on
- * screen and one click away, and the cost of the wrong default is asymmetric.
- * The loop still runs either way; only whether it is written down changes.
- */
-const DEFAULT_DESTINATION: LoopDestination = 'none';
 
 /**
  * Every loop the client knows, grouped by area, from anywhere in the game.
@@ -88,7 +57,7 @@ const DEFAULT_DESTINATION: LoopDestination = 'none';
  * first: the same failure the palette's own ordering had, which is that a
  * command nobody can find does not exist.
  *
- * Six decisions worth stating, because none is the obvious one:
+ * Four decisions worth stating, because none is the obvious one:
  *
  * - **The answer comes before the map.** Three sections above the areas — the
  *   loop this character last ran, the loops that *start* in this room, then
@@ -108,15 +77,6 @@ const DEFAULT_DESTINATION: LoopDestination = 'none';
  * - **Typing searches everything and opens what it finds.** A collapsed group
  *   hiding a match would be a search that lies. A query auto-expands exactly
  *   the groups with something in them and leaves the rest shut.
- * - **Where it goes is chosen before the row is clicked, not after.** A dialog
- *   that asked afterwards would be a second decision between the player and
- *   the thing they came to do. The destination sits at the foot and remembers
- *   nothing between openings.
- * - **`Don't Add` is a real answer, and it is the default.** Trying a loop
- *   once is the commonest thing somebody does with a shelf of 420, and a
- *   client that filed all 420 into a character's directory on the way past
- *   would be one nobody could clean up — which is what the old default of
- *   *the character* was quietly doing. See {@link DEFAULT_DESTINATION}.
  *
  * A filtered list, so it uses `useListNavigation` like every other one — type
  * to narrow, arrow to choose, Enter to take it, Escape to leave. It holds the
@@ -126,24 +86,19 @@ export default function LoopsModal({
   open,
   loops,
   loading,
-  characterName,
-  realmName,
   here,
   onChoose,
   onClose
 }: LoopsModalProps) {
   const [query, setQuery] = useState('');
   const [expanded, setExpanded] = useState<ReadonlySet<string>>(new Set());
-  const [destination, setDestination] = useState<LoopDestination>(DEFAULT_DESTINATION);
   const fieldRef = useRef<HTMLInputElement>(null);
 
   /*
    * Opening is the gesture; what was typed last time is not part of it. A
    * query is a question being asked right now — the rule the card tables
    * already state for their find fields — and a modal that reopened narrowed
-   * to `sewer` would be answering a question nobody had asked yet. The
-   * destination is reset with it, because a loop quietly filed somewhere
-   * chosen a fortnight ago is the one outcome this must never produce.
+   * to `sewer` would be answering a question nobody had asked yet.
    *
    * `expanded` resets to nothing rather than to the sections, because a
    * priority section is open by *rule* rather than by state — see
@@ -155,22 +110,11 @@ export default function LoopsModal({
     if (!open) return;
     setQuery('');
     setExpanded(new Set());
-    setDestination(DEFAULT_DESTINATION);
     fieldRef.current?.focus();
   }, [open]);
 
   const groups = useMemo(() => groupLoops(loops, query, here), [loops, query, here]);
 
-  /*
-   * A destination the client cannot name is not offered. `To ` with nothing
-   * after it is a control bound to nowhere, which this client draws as absent
-   * rather than as present-and-broken — the rule the pinned float's own
-   * toolbar already follows.
-   */
-  const destinations = useMemo(
-    () => LOOP_DESTINATIONS.filter((option) => option !== 'server' || realmName.length > 0),
-    [realmName]
-  );
   const searching = query.trim().length > 0;
 
   /**
@@ -203,7 +147,7 @@ export default function LoopsModal({
   );
 
   const choose = (row: LoopRow): void => {
-    onChoose(row.choice, destination);
+    onChoose(row.choice);
     onClose();
   };
 
@@ -367,10 +311,7 @@ export default function LoopsModal({
                         >
                           <Icon name="route" />
                           <span className="loop-row-name">{row.shortName}</span>
-                          {/* Where it already lives, when it does. A loop the
-                              character walks is not a loop being added, and
-                              the row saying so is what stops somebody filing
-                              a second copy of one they already have. */}
+                          {/* A loop this character already has says so. */}
                           {row.held && <span className="chip on">{t('loops.held')}</span>}
                           <span className="hint">
                             {row.stops === 1
@@ -400,41 +341,6 @@ export default function LoopsModal({
               : t('loops.lapsLeftOut.many', { count: here.laps.unresolved.length })}
           </div>
         ) : null}
-
-        {/*
-          Where the chosen loop is kept, in the shape the permission grid uses
-          for allow beside deny — and in its colours: `--ok` for the two that
-          keep the loop, `--danger` for the one that refuses to. The refusal
-          was styled neutral at first, on the reasoning that it is the absence
-          of a destination rather than a third one; that made it the one chip
-          in the client that says no without looking like it. `Don't keep it`
-          is a real answer with a real consequence — the loop is gone when the
-          run ends — so it ranks like every other refusal here.
-
-          Ranked only while held, which is the grid's own rule: an unpressed
-          chip is struck through and states nothing by colour, because a red
-          chip with a line through it reads as a denial rather than as the
-          absence of one. Nothing is said by hue alone — each chip names its
-          destination in words and `aria-pressed` says which is held.
-        */}
-        <div aria-label={t('loops.destinationLabel')} className="loops-destination" role="group">
-          <span className="loops-destination-label">{t('loops.destinationLabel')}</span>
-          {destinations.map((option) => (
-            <button
-              aria-pressed={destination === option}
-              className="chip toggle"
-              data-destination={option}
-              data-level={option === 'none' ? 'critical' : 'ok'}
-              data-on={destination === option ? 'true' : 'false'}
-              key={option}
-              onClick={() => setDestination(option)}
-              onMouseDown={keepFocus}
-              type="button"
-            >
-              {destinationLabel(option, characterName, realmName)}
-            </button>
-          ))}
-        </div>
       </div>
     </div>
   );
@@ -466,35 +372,6 @@ function groupLabel(group: LoopGroup): string {
     default: {
       /* A heading with no words is a group nobody can read. */
       const unreachable: never = group.section;
-      return unreachable;
-    }
-  }
-}
-
-/**
- * What each destination is called, naming the thing it would write to.
- *
- * *To Vaelor* rather than *To character*: the client holds four at once, and
- * the one being written to is the fact worth stating. Each branch is a literal
- * `t()` call rather than a key built from the destination word, because the
- * coverage test reads the literal after `t(` and a dynamic key is one it
- * cannot see.
- */
-function destinationLabel(
-  destination: LoopDestination,
-  characterName: string,
-  realmName: string
-): string {
-  switch (destination) {
-    case 'profile':
-      return t('loops.destination.character', { name: characterName });
-    case 'server':
-      return t('loops.destination.realm', { name: realmName });
-    case 'none':
-      return t('loops.destination.none');
-    default: {
-      /* A destination with no label is a control nobody can read. */
-      const unreachable: never = destination;
       return unreachable;
     }
   }

@@ -26,7 +26,7 @@ import { usePhoneStory } from '../../hooks/usePhoneStory';
 import { useRoomArtView } from '../../hooks/useRoomArt';
 import type { SessionView } from '../../hooks/useSessionViews';
 import { t } from '../../lib/i18n';
-import type { LoopChoice, LoopDestination } from '../../lib/loops';
+import type { LoopChoice } from '../../lib/loops';
 import { walkTo } from '../../lib/walkTo';
 import { activityOf, PHONE_NAV, type PhonePage } from '../../lib/phone';
 import Icon from '../Icon';
@@ -63,7 +63,7 @@ export interface PhoneShellProps {
   /** Where health and mana turn to caution and critical, the player's own. */
   bands: VitalsUiConfig;
   loops: Pick<LoopsModalState, 'rows' | 'loading' | 'load'>;
-  chooseLoop(choice: LoopChoice, destination: LoopDestination): void;
+  chooseLoop(choice: LoopChoice): void;
   loadMap: MapLoader;
   searchRooms(query: string): Promise<FoundRoom[]>;
   /** The route panel, on a room a walk cannot start on its own. */

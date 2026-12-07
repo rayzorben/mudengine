@@ -6,7 +6,7 @@
 import { memo, useEffect, useMemo, useState } from 'react';
 
 import { t } from '../../lib/i18n';
-import { loopMatches, type LoopChoice, type LoopDestination, type LoopRow } from '../../lib/loops';
+import { loopMatches, type LoopChoice, type LoopRow } from '../../lib/loops';
 import PhoneLoopCard, { type LoopFacts } from './PhoneLoopCard';
 
 /** Rows drawn at once: a shelf is hundreds, and a phone reads a screenful. */
@@ -18,7 +18,7 @@ export interface PhoneLoopsProps {
   /** What the running loop's card is drawn from, with the room's picture behind it. */
   loop: LoopFacts;
   art: string | null;
-  choose(choice: LoopChoice, destination: LoopDestination): void;
+  choose(choice: LoopChoice): void;
   /** Asks for the shelf: this tab has no modal whose opening would. */
   load(): void;
 }
@@ -48,7 +48,7 @@ function PhoneLoops({ rows, loading, loop, art, choose, load }: PhoneLoopsProps)
               <b>{row.shortName}</b>
               <small>{t('phone.loops.rowDetail', { area: row.category, stops: row.stops })}</small>
             </div>
-            <button onClick={() => choose(row.choice, 'none')} type="button">
+            <button onClick={() => choose(row.choice)} type="button">
               {t('phone.loops.run')}
             </button>
           </li>

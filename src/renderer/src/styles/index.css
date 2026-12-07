@@ -7839,6 +7839,17 @@ button.gear-fold:hover:not(:disabled) {
   width: var(--control-h);
 }
 
+/* Import from MegaMUD: the one tool with its name on it. */
+.builder-import {
+  align-items: center;
+  display: flex;
+  flex: 0 0 auto;
+  gap: 6px;
+  height: var(--control-h);
+  padding: 0 10px;
+  white-space: nowrap;
+}
+
 .builder-matches {
   flex: 0 0 auto;
   max-height: 120px;
@@ -9287,31 +9298,6 @@ button.gear-fold:hover:not(:disabled) {
 .loops-modal li .hint {
   flex: 0 0 auto;
   margin-left: 0;
-}
-
-/*
- * Where a chosen loop is kept, pinned under the list.
- *
- * Outside the scroller, like a card's own filters: a control that scrolled
- * away with four hundred rows is one reached for exactly when it cannot be.
- */
-.loops-destination {
-  align-items: center;
-  border-top: var(--rule) solid var(--ink-line);
-  display: flex;
-  flex: 0 0 auto;
-  flex-wrap: wrap;
-  gap: 6px;
-  padding: 10px 16px;
-}
-
-.loops-destination-label {
-  color: var(--text-lo-quiet);
-  font-size: var(--font-micro);
-  font-weight: 600;
-  letter-spacing: 0.08em;
-  margin-right: 2px;
-  text-transform: uppercase;
 }
 
 /* ============================================================== scrollbars */
