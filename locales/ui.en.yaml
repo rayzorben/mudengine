@@ -3729,6 +3729,9 @@ cards:
     unpin: 'Unpin: follow the shown character'
     ownWindow: 'Own window: move it to another monitor'
     backInside: 'Back inside: put it over the console'
+    enlarge: 'Enlarge: fill most of the window'
+    reduce: 'Reduce: put it back in its place'
+    closeEnlarged: 'Close: put it back in its place'
     windowTitle: '{cardTitle}: {characterName}'
   combat:
     badge:

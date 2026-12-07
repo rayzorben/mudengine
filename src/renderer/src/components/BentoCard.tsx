@@ -23,6 +23,7 @@ import { THEMES, type Appearance, type ThemeId } from '@shared/themes';
 import { uiFontTokens } from '../lib/fonts';
 import { readable, useCopyMenu } from '../hooks/useCopyMenu';
 import { CardSizeContext, useMeasuredCardSize } from '../hooks/useCardSize';
+import { useReducedOnLeave } from '../hooks/useCardEnlarge';
 
 /**
  * One face of a card.
@@ -257,6 +258,13 @@ export interface BentoCardProps {
   outside?: boolean;
   onWindow?(next: boolean): void;
   /**
+   * Whether this card is drawn large over the window, and the control that
+   * does it and puts it back. The card keeps its place in the layout, so it
+   * comes back to the box it left.
+   */
+  enlarged?: boolean;
+  onEnlarge?(next: boolean): void;
+  /**
    * Drawn as its heading alone — the name, the badge, and the controls beside
    * them — with the body put away, and the control that says which way it goes.
    *
@@ -323,6 +331,8 @@ export type CardChrome = Pick<
   | 'onPin'
   | 'outside'
   | 'onWindow'
+  | 'enlarged'
+  | 'onEnlarge'
   | 'rolled'
   | 'onRoll'
   | 'settings'
@@ -359,6 +369,8 @@ export default function BentoCard({
   onPin,
   outside,
   onWindow,
+  enlarged,
+  onEnlarge,
   rolled,
   onRoll,
   settings,
@@ -444,6 +456,10 @@ export default function BentoCard({
    */
   const [tuner, setTuner] = useState<HTMLElement | null>(null);
 
+  // Enlarged, the card's close, its button and the dimmed window all put it back.
+  const reduce = enlarged && onEnlarge ? () => onEnlarge(false) : null;
+  useReducedOnLeave(enlarged === true, onEnlarge);
+
   /**
    * Close, the gear, the pin — then everything else, the card's own last.
    *
@@ -454,9 +470,19 @@ export default function BentoCard({
    * same side of the line as whatever the card itself offers.
    */
   const column: CardAction[] = [
-    ...(onClose
-      ? [{ id: 'close', label: t('cards.chrome.close'), icon: 'close' as const, run: onClose }]
-      : []),
+    // On an enlarged card the close puts the card back in its place.
+    ...(reduce
+      ? [
+          {
+            id: 'close',
+            label: t('cards.chrome.closeEnlarged'),
+            icon: 'close' as const,
+            run: reduce
+          }
+        ]
+      : onClose
+        ? [{ id: 'close', label: t('cards.chrome.close'), icon: 'close' as const, run: onClose }]
+        : []),
     /*
      * Directly under the close, on every card, so it is learned once — and
      * ahead of copy, which is the one thing in this column that acts on the
@@ -474,6 +500,18 @@ export default function BentoCard({
             // well as the way in, and `Popup` deliberately does not count a
             // press on its own anchor as a click-away.
             run: (anchor: HTMLElement) => setTuner((open) => (open ? null : anchor))
+          }
+        ]
+      : []),
+    // Under the gear, so it is drawn on all but the shortest card.
+    ...(onEnlarge
+      ? [
+          {
+            id: 'enlarge',
+            label: enlarged ? t('cards.chrome.reduce') : t('cards.chrome.enlarge'),
+            // The glyph states which way the press goes, as the pin's does.
+            icon: enlarged ? ('reduce' as const) : ('enlarge' as const),
+            run: () => onEnlarge(!enlarged)
           }
         ]
       : []),
@@ -692,46 +730,48 @@ export default function BentoCard({
   const ownFont = Object.keys(font).length > 0;
 
   return (
-    <section
-      className={`surface card${className ? ` ${className}` : ''}`}
-      data-card={cardId}
-      data-card-size={size ?? undefined}
-      ref={frame}
-      data-card-theme={worn}
-      data-card-crossed={crossed ? 'true' : undefined}
-      data-card-font={ownFont ? 'true' : undefined}
-      data-dragging={dragging ? 'true' : undefined}
-      // The face shown, by id, so a harness reads it without its English.
-      data-face={tabs?.[at]?.id}
-      data-rolled={rolled ? 'true' : undefined}
-      onContextMenu={copy.onContextMenu}
-      /*
-       * Two alphas, from one slider, never a single `opacity` on the section.
-       *
-       * An `opacity` here would fade the readout by exactly as much as the
-       * background, and a card you can see through is useful where a *number*
-       * you can see through is not. The fill and the text move together and the
-       * text stays ahead of it wherever the console shows through at all, so
-       * the figures on top of it stay legible; at the top of the slider the
-       * two meet and the card is solid, which is the player's to ask for.
-       */
-      style={{
-        ...palette,
-        ...font,
-        ...(translucency
-          ? ({
-              '--card-alpha': `${Math.round(floatAlphas(translucency.solidity).fill * 100)}%`,
-              '--card-text-alpha': floatAlphas(translucency.solidity).text
-            } as CSSProperties)
-          : {})
-      }}
-    >
-      <header
-        data-grab={onGrab ? 'true' : undefined}
-        onPointerDown={onGrab}
-        title={onGrab ? t('cards.header.dragHint') : undefined}
+    <>
+      <section
+        className={`surface card${className ? ` ${className}` : ''}`}
+        data-card={cardId}
+        data-card-enlarged={enlarged ? 'true' : undefined}
+        data-card-size={size ?? undefined}
+        ref={frame}
+        data-card-theme={worn}
+        data-card-crossed={crossed ? 'true' : undefined}
+        data-card-font={ownFont ? 'true' : undefined}
+        data-dragging={dragging ? 'true' : undefined}
+        // The face shown, by id, so a harness reads it without its English.
+        data-face={tabs?.[at]?.id}
+        data-rolled={rolled ? 'true' : undefined}
+        onContextMenu={copy.onContextMenu}
+        /*
+         * Two alphas, from one slider, never a single `opacity` on the section.
+         *
+         * An `opacity` here would fade the readout by exactly as much as the
+         * background, and a card you can see through is useful where a *number*
+         * you can see through is not. The fill and the text move together and the
+         * text stays ahead of it wherever the console shows through at all, so
+         * the figures on top of it stay legible; at the top of the slider the
+         * two meet and the card is solid, which is the player's to ask for.
+         */
+        style={{
+          ...palette,
+          ...font,
+          ...(translucency
+            ? ({
+                '--card-alpha': `${Math.round(floatAlphas(translucency.solidity).fill * 100)}%`,
+                '--card-text-alpha': floatAlphas(translucency.solidity).text
+              } as CSSProperties)
+            : {})
+        }}
       >
-        {/*
+        <header
+          data-grab={onGrab ? 'true' : undefined}
+          onPointerDown={onGrab}
+          title={onGrab ? t('cards.header.dragHint') : undefined}
+        >
+          {/*
           The one standing mark that says a card can be moved.
 
           Always drawn, never only on hover: an affordance you have to find by
@@ -739,8 +779,8 @@ export default function BentoCard({
           rearrangeable is worth nothing if nobody knows it. Same grip on every
           draggable card, in the same place, so it is learned once.
         */}
-        {onGrab && <span aria-hidden="true" className="card-grip" />}
-        {/*
+          {onGrab && <span aria-hidden="true" className="card-grip" />}
+          {/*
           The heading is the navigation. One face means a plain title; more
           means a trail of pills — `ROOM  FOUND` — because a separate strip of
           tabs under a heading that already names the first of them says the
@@ -756,89 +796,89 @@ export default function BentoCard({
           question unanswered. Not a pill: a crumb with nothing beside it reads
           as a tab that does nothing when pressed.
         */}
-        <h2>
-          {filters && filters.length > 0 ? (
-            <span className="crumbs" role="group">
-              {filters.map((filter) => (
-                <button
-                  aria-pressed={filter.on}
-                  className="crumb"
-                  data-active={filter.on ? 'true' : 'false'}
-                  data-filter={filter.id}
-                  key={filter.id}
-                  onClick={filter.toggle}
-                  // A card is read, never typed into: narrowing it must not
-                  // take the caret out of the terminal.
-                  onMouseDown={keepFocus}
-                  type="button"
-                >
-                  {filter.label}
-                </button>
+          <h2>
+            {filters && filters.length > 0 ? (
+              <span className="crumbs" role="group">
+                {filters.map((filter) => (
+                  <button
+                    aria-pressed={filter.on}
+                    className="crumb"
+                    data-active={filter.on ? 'true' : 'false'}
+                    data-filter={filter.id}
+                    key={filter.id}
+                    onClick={filter.toggle}
+                    // A card is read, never typed into: narrowing it must not
+                    // take the caret out of the terminal.
+                    onMouseDown={keepFocus}
+                    type="button"
+                  >
+                    {filter.label}
+                  </button>
+                ))}
+              </span>
+            ) : tabs && tabs.length > 1 ? (
+              <span className="crumbs" role="tablist">
+                {tabs.map((tab, index) => (
+                  <button
+                    aria-selected={index === at}
+                    className="crumb"
+                    data-active={index === at ? 'true' : 'false'}
+                    data-tab={tab.id}
+                    key={tab.id}
+                    onClick={() => show(index)}
+                    // A card is read, never typed into: switching its face must
+                    // not take the caret out of the terminal.
+                    onMouseDown={keepFocus}
+                    role="tab"
+                    type="button"
+                  >
+                    {tab.label}
+                  </button>
+                ))}
+              </span>
+            ) : tabs && tabs.length === 1 ? (
+              tabs[0]!.label
+            ) : (
+              title
+            )}
+          </h2>
+          {badge && <span className="badge">{badge}</span>}
+          {headingActions && headingActions.length > 0 && (
+            <span
+              aria-label={t('cards.chrome.headingLabel', { cardTitle: title })}
+              className="card-heading-actions"
+              role="toolbar"
+            >
+              {headingActions.map((action) => (
+                <ActionGlyph action={action} className="card-heading-action" key={action.id} />
               ))}
             </span>
-          ) : tabs && tabs.length > 1 ? (
-            <span className="crumbs" role="tablist">
-              {tabs.map((tab, index) => (
-                <button
-                  aria-selected={index === at}
-                  className="crumb"
-                  data-active={index === at ? 'true' : 'false'}
-                  data-tab={tab.id}
-                  key={tab.id}
-                  onClick={() => show(index)}
-                  // A card is read, never typed into: switching its face must
-                  // not take the caret out of the terminal.
-                  onMouseDown={keepFocus}
-                  role="tab"
-                  type="button"
-                >
-                  {tab.label}
-                </button>
-              ))}
-            </span>
-          ) : tabs && tabs.length === 1 ? (
-            tabs[0]!.label
-          ) : (
-            title
           )}
-        </h2>
-        {badge && <span className="badge">{badge}</span>}
-        {headingActions && headingActions.length > 0 && (
-          <span
-            aria-label={t('cards.chrome.headingLabel', { cardTitle: title })}
-            className="card-heading-actions"
-            role="toolbar"
-          >
-            {headingActions.map((action) => (
-              <ActionGlyph action={action} className="card-heading-action" key={action.id} />
-            ))}
-          </span>
-        )}
-        {/*
+          {/*
           Only on a floating card, because it is only there that it means
           anything: a card on the rail has the slate behind it, not the console.
           In the header rather than behind a kebab — one control does not earn a
           menu, and a menu is another surface that could take the caret.
         */}
-        {translucency && (
-          <input
-            aria-label={t('cards.translucency.sliderLabel')}
-            className="card-alpha"
-            max={100}
-            min={0}
-            // The slider is dragged, so the header must not treat that as
-            // dragging the card.
-            onPointerDown={(event) => event.stopPropagation()}
-            onChange={(event) => translucency.onChange(Number(event.target.value) / 100)}
-            title={t('cards.translucency.sliderStatus', {
-              fillPercent: Math.round(floatAlphas(translucency.solidity).fill * 100),
-              textPercent: Math.round(floatAlphas(translucency.solidity).text * 100)
-            })}
-            type="range"
-            value={Math.round(translucency.solidity * 100)}
-          />
-        )}
-        {/*
+          {translucency && (
+            <input
+              aria-label={t('cards.translucency.sliderLabel')}
+              className="card-alpha"
+              max={100}
+              min={0}
+              // The slider is dragged, so the header must not treat that as
+              // dragging the card.
+              onPointerDown={(event) => event.stopPropagation()}
+              onChange={(event) => translucency.onChange(Number(event.target.value) / 100)}
+              title={t('cards.translucency.sliderStatus', {
+                fillPercent: Math.round(floatAlphas(translucency.solidity).fill * 100),
+                textPercent: Math.round(floatAlphas(translucency.solidity).text * 100)
+              })}
+              type="range"
+              value={Math.round(translucency.solidity * 100)}
+            />
+          )}
+          {/*
           Roll the card up to this heading, or back down to the whole card.
 
           Last in the heading, nearest the action column, which is where
@@ -851,143 +891,149 @@ export default function BentoCard({
           The glyph states which way the press goes, as the pin's does: a
           rolled card offers the way down, an open one the way up.
         */}
-        {onRoll && (
-          <button
-            aria-expanded={rolled !== true}
-            aria-label={rolled === true ? t('cards.chrome.rollDown') : t('cards.chrome.rollUp')}
-            className="card-roll"
-            // A stable hook for the harness, like the action column's glyphs:
-            // matching on an English label would stop finding this the moment
-            // somebody reworded it.
-            data-action="roll"
-            onClick={() => onRoll(rolled !== true)}
-            // A card is read, never typed into. The heading is also the drag
-            // handle, and `useCardDrag.begin` already refuses a press whose
-            // target is a control inside it — the close glyph and the face
-            // crumbs live by the same rule.
-            onMouseDown={keepFocus}
-            title={rolled === true ? t('cards.chrome.rollDown') : t('cards.chrome.rollUp')}
-            type="button"
-          >
-            <Icon name={rolled === true ? 'chevronDown' : 'chevronUp'} />
-          </button>
-        )}
-      </header>
+          {onRoll && (
+            <button
+              aria-expanded={rolled !== true}
+              aria-label={rolled === true ? t('cards.chrome.rollDown') : t('cards.chrome.rollUp')}
+              className="card-roll"
+              // A stable hook for the harness, like the action column's glyphs:
+              // matching on an English label would stop finding this the moment
+              // somebody reworded it.
+              data-action="roll"
+              onClick={() => onRoll(rolled !== true)}
+              // A card is read, never typed into. The heading is also the drag
+              // handle, and `useCardDrag.begin` already refuses a press whose
+              // target is a control inside it — the close glyph and the face
+              // crumbs live by the same rule.
+              onMouseDown={keepFocus}
+              title={rolled === true ? t('cards.chrome.rollDown') : t('cards.chrome.rollUp')}
+              type="button"
+            >
+              <Icon name={rolled === true ? 'chevronDown' : 'chevronUp'} />
+            </button>
+          )}
+        </header>
 
-      <div
-        className={`body${scroll ? ' scroll' : ''}${paned || face?.paned === true ? ' paned' : ''}`}
-        ref={setBody}
-      >
-        <CardSizeContext.Provider value={size ?? 'medium'}>{shown}</CardSizeContext.Provider>
-      </div>
+        <div
+          className={`body${scroll ? ' scroll' : ''}${paned || face?.paned === true ? ' paned' : ''}`}
+          ref={setBody}
+        >
+          <CardSizeContext.Provider value={size ?? 'medium'}>{shown}</CardSizeContext.Provider>
+        </div>
 
-      {/*
+        {/*
         The action column. Quiet until the card is hovered, like the close was:
         the rail is read far more often than it is operated on, and a column
         of glyphs down every card is a toolbar. `card-close` keeps its class so
         the smoke run and the styles that know it still find it.
       */}
-      <div
-        className="card-side"
-        ref={side}
-        /*
-         * Held visible while something it opened is on screen. The column is
-         * quiet until the card is pointed at, and `:focus-within` cannot see a
-         * caret that has moved into a portal — so opening the settings panel or
-         * the kebab faded out the very control that closes it again.
-         */
-        data-open={tuner !== null || more !== null ? 'true' : undefined}
-        role="toolbar"
-        aria-label={t('cards.chrome.toolbarLabel', { cardTitle: title })}
-      >
-        {drawn.map((action) => (
-          <ActionGlyph
-            action={action}
-            className={`card-action${action.id === 'close' ? ' card-close' : ''}`}
-            key={action.id}
-          />
-        ))}
-        {showMore && (
-          <button
-            aria-expanded={more !== null}
-            aria-haspopup="menu"
-            aria-label={t('cards.chrome.more')}
-            className="card-action"
-            // A stable hook for the harness, like every other button in this
-            // column: `npm run smoke` asserts that nothing folds while it
-            // fits, and matching that on the English word `More` would stop
-            // finding folds the moment somebody reworded the label.
-            data-action="more"
-            // Read before the updater, which may run after dispatch has
-            // nulled `currentTarget` (see `CardPicker`).
-            onClick={(event) => {
-              const button = event.currentTarget;
-              setMore((open) => (open ? null : button));
-            }}
-            onMouseDown={keepFocus}
-            title={t('cards.chrome.more')}
-            type="button"
-          >
-            <Icon name="more" />
-          </button>
-        )}
-      </div>
-
-      {more !== null && (
-        <PopupMenu
-          at={more}
-          items={rest.map((action) => ({
-            label: action.label,
-            icon: action.icon,
-            danger: action.danger,
-            run: () => {
-              setMore(null);
-              // The kebab is what a folded action was reached through, so it is
-              // what anything the action opens hangs off.
-              action.run(more);
-              returnFocus?.();
-            }
-          }))}
-          onDismiss={() => {
-            setMore(null);
-            returnFocus?.();
-          }}
-        />
-      )}
-
-      {tuner !== null && settings && (
-        <CardSettingsPopup
-          appearance={settings.appearance}
-          at={tuner}
-          cardId={settings.id}
-          cardTitle={title}
-          clientTheme={settings.clientTheme}
-          onChange={settings.onChange}
-          onDismiss={() => {
-            setTuner(null);
-            returnFocus?.();
-          }}
-          value={settings.value}
-        />
-      )}
-
-      {copy.menu !== null && menuItems.length > 0 && (
-        <PopupMenu
-          at={copy.menu}
-          items={menuItems}
+        <div
+          className="card-side"
+          ref={side}
           /*
-           * A menu is navigated, so it takes the caret — and hands it straight
-           * back, like every other surface that does (docs/ui-design.md §3.6).
-           * A card is otherwise never typed into, and a caret left on one of
-           * these buttons would swallow the next thing said to the game.
+           * Held visible while something it opened is on screen. The column is
+           * quiet until the card is pointed at, and `:focus-within` cannot see a
+           * caret that has moved into a portal — so opening the settings panel or
+           * the kebab faded out the very control that closes it again.
+           * And while the card is enlarged, so its close is seen without a hover.
            */
-          onDismiss={() => {
-            copy.dismiss();
-            returnFocus?.();
-          }}
-        />
+          data-open={tuner !== null || more !== null || enlarged ? 'true' : undefined}
+          role="toolbar"
+          aria-label={t('cards.chrome.toolbarLabel', { cardTitle: title })}
+        >
+          {drawn.map((action) => (
+            <ActionGlyph
+              action={action}
+              className={`card-action${action.id === 'close' ? ' card-close' : ''}`}
+              key={action.id}
+            />
+          ))}
+          {showMore && (
+            <button
+              aria-expanded={more !== null}
+              aria-haspopup="menu"
+              aria-label={t('cards.chrome.more')}
+              className="card-action"
+              // A stable hook for the harness, like every other button in this
+              // column: `npm run smoke` asserts that nothing folds while it
+              // fits, and matching that on the English word `More` would stop
+              // finding folds the moment somebody reworded the label.
+              data-action="more"
+              // Read before the updater, which may run after dispatch has
+              // nulled `currentTarget` (see `CardPicker`).
+              onClick={(event) => {
+                const button = event.currentTarget;
+                setMore((open) => (open ? null : button));
+              }}
+              onMouseDown={keepFocus}
+              title={t('cards.chrome.more')}
+              type="button"
+            >
+              <Icon name="more" />
+            </button>
+          )}
+        </div>
+
+        {more !== null && (
+          <PopupMenu
+            at={more}
+            items={rest.map((action) => ({
+              label: action.label,
+              icon: action.icon,
+              danger: action.danger,
+              run: () => {
+                setMore(null);
+                // The kebab is what a folded action was reached through, so it is
+                // what anything the action opens hangs off.
+                action.run(more);
+                returnFocus?.();
+              }
+            }))}
+            onDismiss={() => {
+              setMore(null);
+              returnFocus?.();
+            }}
+          />
+        )}
+
+        {tuner !== null && settings && (
+          <CardSettingsPopup
+            appearance={settings.appearance}
+            at={tuner}
+            cardId={settings.id}
+            cardTitle={title}
+            clientTheme={settings.clientTheme}
+            onChange={settings.onChange}
+            onDismiss={() => {
+              setTuner(null);
+              returnFocus?.();
+            }}
+            value={settings.value}
+          />
+        )}
+
+        {copy.menu !== null && menuItems.length > 0 && (
+          <PopupMenu
+            at={copy.menu}
+            items={menuItems}
+            /*
+             * A menu is navigated, so it takes the caret — and hands it straight
+             * back, like every other surface that does (docs/ui-design.md §3.6).
+             * A card is otherwise never typed into, and a caret left on one of
+             * these buttons would swallow the next thing said to the game.
+             */
+            onDismiss={() => {
+              copy.dismiss();
+              returnFocus?.();
+            }}
+          />
+        )}
+      </section>
+      {/* Under an enlarged card: it dims the window, and a press on it puts the card back. */}
+      {reduce && (
+        <div aria-hidden="true" className="card-scrim" onClick={reduce} onMouseDown={keepFocus} />
       )}
-    </section>
+    </>
   );
 }
 

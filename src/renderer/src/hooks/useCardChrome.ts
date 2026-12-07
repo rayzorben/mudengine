@@ -11,7 +11,9 @@ import { useCallback, useRef } from 'react';
 
 import type { CardChrome } from '../components/BentoCard';
 import type { CardDrag } from './useCardDrag';
+import { useEnlargedCard, useReducedOnSwitch } from './useCardEnlarge';
 import { floatSizeOf } from './useCardLayout';
+import { enlargeCard, reduceCard, sameCard } from '../lib/cardEnlarge';
 import { centredOnThisWindow, windowSizeFor } from '../lib/cardWindow';
 import {
   isFixedCard,
@@ -35,7 +37,28 @@ type PinnedLayout = Pick<
   | 'floatOf'
   | 'popOut'
   | 'bringIn'
+  | 'session'
 >;
+
+/**
+ * The control that draws a card large over the window and puts it back
+ * (`lib/cardEnlarge.ts`). The character is read at the press, since a cached
+ * chrome outlives a change of the shown character.
+ */
+function enlargeControl(
+  layout: () => Pick<CardLayoutApi, 'session'>,
+  id: CardId,
+  enlarged: boolean
+): Pick<CardChrome, 'enlarged' | 'onEnlarge'> {
+  return {
+    enlarged,
+    onEnlarge: (next: boolean) => {
+      const card = { session: layout().session, id };
+      if (next) enlargeCard(card);
+      else reduceCard(card);
+    }
+  };
+}
 
 /**
  * The control that sends a card to a window of its own and brings it back.
@@ -89,6 +112,8 @@ export function useCardChrome(
   cardsRef.current = cards;
   const dragRef = useRef(drag);
   dragRef.current = drag;
+  const enlarged = useEnlargedCard();
+  useReducedOnSwitch(cards.session);
   // A put-away card's row is a handle too (see `CardPicker`); through the
   // ref so the picker's props hold still between drags.
   const grabCard = useCallback(
@@ -144,10 +169,13 @@ export function useCardChrome(
       // would go on offering the way the card has just come.
       // A card in a window of its own is the whole card: the window is sized, not rolled.
       const outside = floating?.outside !== undefined;
-      const rolled = !outside && cardsRef.current.isRolled(id);
+      // An enlarged card is the whole card too, and is put back before it is
+      // moved, rolled, pinned or sent to a window.
+      const large = !outside && sameCard(enlarged, { session: cardsRef.current.session, id });
+      const rolled = !outside && !large && cardsRef.current.isRolled(id);
       const key = floating
-        ? `float:${floating.solidity}:${floating.pinned === true}:${dragging}:${theme.id}:${rolled}:${outside}`
-        : `rail:${dragging}:${theme.id}:${lane ?? ''}:${rolled}`;
+        ? `float:${floating.solidity}:${floating.pinned === true}:${dragging}:${theme.id}:${rolled}:${outside}:${large}`
+        : `rail:${dragging}:${theme.id}:${lane ?? ''}:${rolled}:${large}`;
       /*
        * Compared by identity rather than folded into the string key. The store
        * hands back the very object it holds — the shared empty one for a card
@@ -174,9 +202,11 @@ export function useCardChrome(
         ...(movable
           ? {
               onClose: () => cardsRef.current.hide(id),
-              ...windowControl(() => cardsRef.current, id, outside),
+              ...(large ? {} : windowControl(() => cardsRef.current, id, outside)),
+              // A window of its own is sized by its frame.
+              ...(outside ? {} : enlargeControl(() => cardsRef.current, id, large)),
               // Its own window is moved by that window's title bar.
-              ...(outside
+              ...(outside || large
                 ? {}
                 : {
                     onGrab: (event: React.PointerEvent<HTMLElement>) =>
@@ -193,7 +223,7 @@ export function useCardChrome(
          * here depends on which lane it is in or on whether it floats.
          */
         rolled,
-        ...(movable && !outside
+        ...(movable && !outside && !large
           ? { onRoll: (next: boolean) => cardsRef.current.roll(id, next) }
           : {}),
         settings: {
@@ -205,7 +235,8 @@ export function useCardChrome(
         },
         // Solidity and the pin are about a card over the console: a window of
         // its own shows nothing through, and stays whichever character is shown.
-        ...(floating && !outside
+        // Enlarged, it is drawn solid.
+        ...(floating && !outside && !large
           ? {
               translucency: {
                 solidity: floating.solidity,
@@ -223,7 +254,7 @@ export function useCardChrome(
     // picker offers the half of the registry that matches what the client is
     // wearing, so a card whose chrome was built under the old one would go on
     // offering dark palettes to a light client.
-    [returnFocus, theme]
+    [returnFocus, theme, enlarged]
   );
 
   /**
@@ -251,6 +282,16 @@ export function useCardChrome(
           ...windowControl(() => layout, id, true)
         };
       }
+      // Enlarged: solid, and put back before it is rolled, unpinned or sent out.
+      if (sameCard(enlarged, { session: layout.session, id })) {
+        return {
+          cardId: id,
+          onClose: () => layout.hide(id),
+          returnFocus,
+          settings,
+          ...enlargeControl(() => layout, id, true)
+        };
+      }
       return {
         cardId: id,
         onClose: () => layout.hide(id),
@@ -269,10 +310,11 @@ export function useCardChrome(
         // settings above: a pinned float belongs to somebody else.
         rolled: layout.isRolled(id),
         onRoll: (next: boolean) => layout.roll(id, next),
-        ...windowControl(() => layout, id, false)
+        ...windowControl(() => layout, id, false),
+        ...enlargeControl(() => layout, id, false)
       };
     },
-    [returnFocus, theme]
+    [returnFocus, theme, enlarged]
   );
 
   return { chromeFor, pinnedChrome, grabCard, floatCard };

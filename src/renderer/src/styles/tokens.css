@@ -444,6 +444,9 @@
    */
   --card-size-medium: 160px;
   --card-size-large: 300px;
+  /* What an enlarged card leaves of the window on each side: it takes four
+     fifths of the width and of the height (the user, 2026-12-06). */
+  --card-enlarged-inset: 10%;
   /* Wide enough for a name, health in numbers and a room name, beside the
      character's circle. See §3.8. */
   --tab-rail-w: calc(200px + var(--badge-d) + var(--badge-gap));

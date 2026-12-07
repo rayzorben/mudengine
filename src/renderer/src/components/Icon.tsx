@@ -34,6 +34,8 @@ export type IconName =
   | 'users'
   | 'popout'
   | 'popin'
+  | 'enlarge'
+  | 'reduce'
   | 'route'
   | 'search'
   | 'activity'
@@ -211,6 +213,24 @@ const ICONS: Record<IconName, ReactNode> = {
       <path d="M13.5 4H18a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-4.5" />
       <path d="M9 8l-4 4 4 4" />
       <path d="M5 12h10" />
+    </>
+  ),
+  /* Two arrows out to opposite corners: draw the card large. */
+  enlarge: (
+    <>
+      <path d="M14 4h6v6" />
+      <path d="M20 4l-6.5 6.5" />
+      <path d="M10 20H4v-6" />
+      <path d="M4 20l6.5-6.5" />
+    </>
+  ),
+  /* The same two arrows turned inward: put it back. */
+  reduce: (
+    <>
+      <path d="M20 10h-6V4" />
+      <path d="M14 10l6.5-6.5" />
+      <path d="M4 14h6v6" />
+      <path d="M10 14l-6.5 6.5" />
     </>
   ),
   route: (

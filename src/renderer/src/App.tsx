@@ -37,6 +37,7 @@ import { useNavigationVisible } from './hooks/useNavigationVisible';
 import { measureAbove, measureBelow, measureTabs, usePaneRanges } from './hooks/usePaneRanges';
 import { useCardLayout } from './hooks/useCardLayout';
 import { useCardChrome } from './hooks/useCardChrome';
+import { useEnlargedKeys } from './hooks/useCardEnlarge';
 import { useCardContext } from './hooks/useCardContext';
 import { useCardRenderers } from './hooks/useCardRenderers';
 import { usePaneWidths } from './hooks/usePaneWidths';
@@ -877,6 +878,7 @@ export default function App() {
   );
   const toolbarPins = useToolbarPins(internalConfig.toolbar.pinned, toolbarIds);
 
+  const enlargedKeys = useEnlargedKeys();
   const covered =
     slideOuts.reading ||
     flyout !== null ||
@@ -906,17 +908,13 @@ export default function App() {
     },
     { ...CLIENT_KEYS.route, run: toggleRoute },
     /*
-     * Escape dismisses the topmost thing that is open, and is registered only
-     * while something is. The palette handles its own Escape because it holds
-     * focus; the rail cannot, because focus is still in the terminal — so it
-     * needs a window-level key. Registering it conditionally is what keeps a
-     * bare Escape reaching the game the rest of the time.
-     *
-     * A slide-out — the realm's answer about a name, or the Player flyout —
-     * is topmost while it is open and owns its own Escape (it listens in
-     * capture, like this does, and two capture listeners on one window both
-     * fire) — so nothing here claims the key until it has gone. Otherwise
-     * Escape closed the panel *and* the rail.
+     * Escape dismisses the topmost thing that is open, and is bound only while
+     * something is, so a bare Escape reaches the game the rest of the time.
+     * The palette holds focus and handles its own; the rail cannot, since
+     * focus is still in the terminal, so it needs a window-level key.
+     * A slide-out is topmost while open and owns its own Escape (it listens in
+     * capture, as this does, and both listeners fire), so nothing here claims
+     * the key until it has gone. Otherwise Escape closed the panel and the rail.
      */
     { ...CLIENT_KEYS.settings, run: openSettings },
     /*
@@ -924,12 +922,14 @@ export default function App() {
      * window binding firing as well would put two surfaces away with one
      * keystroke: the failure `useHotkeys` records for the diagnostics rail
      * eating the Talk card's Escape. Below that, the topmost of the route
-     * panel, the search bar, the rail (`railShown`: the game view hides it) and
-     * the debug window takes it; its controls `keepFocus`, so unbound, Escape went to the realm.
-     * The theme picker is drawn over all four and the first match runs, so it goes first.
+     * panel, an enlarged card, the search bar, the rail (`railShown`: the game
+     * view hides it) and the debug window takes it; its controls `keepFocus`,
+     * so unbound, Escape went to the realm. The theme picker is drawn over
+     * them all and the first match runs, so it goes first.
      */
     ...(!covered && themePicker.open ? [{ key: 'Escape', run: themePicker.close }] : []),
     ...(!covered && routeOpen ? [{ key: 'Escape', run: closeRoute }] : []),
+    ...(covered ? [] : enlargedKeys),
     ...(!covered && searchOpen && !routeOpen ? [{ key: 'Escape', run: closeSearch }] : []),
     ...(!covered && railShown && !searchOpen && !routeOpen
       ? [{ key: 'Escape', run: toggleRail }]

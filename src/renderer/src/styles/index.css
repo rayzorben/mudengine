@@ -16256,6 +16256,35 @@ button.view-switch[data-action='switch-view'] {
 }
 
 /*
+ * An enlarged card (`lib/cardEnlarge.ts`): drawn over the window with a
+ * tenth of it left on every side, solid, above the cards over the console
+ * and under a menu or a slide-out it opens. It stays in its cell or float
+ * box in the document, which keeps its place while it is out of the flow,
+ * so putting it back needs nothing stored.
+ */
+.card[data-card-enlarged] {
+  --card-alpha: 100%;
+  --card-text-alpha: 1;
+  background: var(--ink-card);
+  inset: var(--card-enlarged-inset);
+  position: fixed;
+  z-index: 52;
+}
+
+.card-scrim {
+  background: var(--scrim);
+  inset: 0;
+  pointer-events: auto;
+  position: fixed;
+  z-index: 51;
+}
+
+/* The float layer is a stacking context of its own, so it rises with its card. */
+.float-layer:has(.card[data-card-enlarged]) {
+  z-index: 51;
+}
+
+/*
  * The corner grip on a panel over the game (`PopoverHead`). Small, and only
  * obvious once the pointer is on the panel.
  */

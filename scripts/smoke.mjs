@@ -9367,6 +9367,116 @@ const wheelOver = (fractionX, fractionY, deltaY) =>
     );
 
     /*
+     * A card is drawn large over the window and put back (user, 2026-12-06):
+     * four fifths of the window each way, over everything else, and back in
+     * the box it left. A rail card is put back with Escape, the floated one
+     * with its close, which must not put the card away.
+     */
+    const enlargedBox = (card) =>
+      evaluate(`(() => {
+        const card = document.querySelector(${JSON.stringify(card)});
+        if (!card) return null;
+        const box = card.getBoundingClientRect();
+        const top = document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2);
+        return {
+          x: box.x, y: box.y, w: box.width, h: box.height,
+          enlarged: card.dataset.cardEnlarged === 'true',
+          onTop: card.contains(top),
+          dimmed: document.elementFromPoint(4, 4)?.classList.contains('card-scrim') === true,
+          view: { w: window.innerWidth, h: window.innerHeight }
+        };
+      })()`);
+    const fourFifths = (box) =>
+      box !== null &&
+      Math.abs(box.w - box.view.w * 0.8) <= 1 &&
+      Math.abs(box.h - box.view.h * 0.8) <= 1 &&
+      Math.abs(box.x - box.view.w * 0.1) <= 1 &&
+      Math.abs(box.y - box.view.h * 0.1) <= 1;
+    const sameBox = (one, two) =>
+      one !== null &&
+      two !== null &&
+      one.x === two.x &&
+      one.y === two.y &&
+      one.w === two.w &&
+      one.h === two.h;
+    const railCard = await evaluate(`(() => {
+      // The map where it is on the rail, since it is the card the ask named.
+      const cards = [...document.querySelectorAll('.rail-cell > .card[data-card]')].filter((each) =>
+        each.querySelector('.card-action[data-action="enlarge"]')
+      );
+      const card = cards.find((each) => each.dataset.card === 'map') ?? cards[0];
+      return card ? '.rail-cell > .card[data-card="' + card.dataset.card + '"]' : null;
+    })()`);
+    check(railCard !== null, 'a card on the rail has a button that draws it large');
+    if (railCard !== null) {
+      const before = await enlargedBox(railCard);
+      await evaluate(
+        `document.querySelector(${JSON.stringify(railCard)}).querySelector('.card-action[data-action="enlarge"]').click()`
+      );
+      const large = await readUntil(
+        () => enlargedBox(railCard),
+        (box) => box !== null && box.enlarged && fourFifths(box)
+      );
+      check(
+        fourFifths(large),
+        'an enlarged rail card takes four fifths of the window',
+        JSON.stringify(large)
+      );
+      check(
+        large?.onTop === true && large.dimmed,
+        'it is drawn over everything else, with the window dimmed around it',
+        JSON.stringify(large)
+      );
+      // A picture of it: what the card draws at that size is nothing a check here reads.
+      await capture('smoke-enlarged.png', 'the enlarged card');
+      await cdp('Input.dispatchKeyEvent', {
+        type: 'keyDown',
+        key: 'Escape',
+        code: 'Escape',
+        windowsVirtualKeyCode: 27
+      });
+      await cdp('Input.dispatchKeyEvent', {
+        type: 'keyUp',
+        key: 'Escape',
+        code: 'Escape',
+        windowsVirtualKeyCode: 27
+      });
+      const back = await readUntil(
+        () => enlargedBox(railCard),
+        (box) => box !== null && !box.enlarged && sameBox(box, before)
+      );
+      check(
+        back !== null && !back.enlarged && sameBox(back, before) && !back.dimmed,
+        'Escape puts it back in the box it left',
+        JSON.stringify({ before, back })
+      );
+    }
+    const floatCard = '[data-card-float="reference"] > .card';
+    const floatBefore = await enlargedBox(floatCard);
+    await evaluate(
+      `document.querySelector('${floatCard} .card-action[data-action="enlarge"]')?.click()`
+    );
+    const floatLarge = await readUntil(
+      () => enlargedBox(floatCard),
+      (box) => box !== null && box.enlarged && fourFifths(box)
+    );
+    check(
+      fourFifths(floatLarge) && floatLarge.onTop && floatLarge.dimmed,
+      'a card over the console is enlarged the same way',
+      JSON.stringify(floatLarge)
+    );
+    await evaluate(`document.querySelector('${floatCard} .card-close')?.click()`);
+    const floatBack = await readUntil(
+      () => enlargedBox(floatCard),
+      (box) => box !== null && !box.enlarged && sameBox(box, floatBefore)
+    );
+    check(
+      floatBack !== null && !floatBack.enlarged && sameBox(floatBack, floatBefore),
+      'its close puts it back where it floated and does not put it away',
+      JSON.stringify({ floatBefore, floatBack })
+    );
+
+    /*
      * A card stands in a window of its own (user, 2026-12-06), so it can be
      * left on another monitor. The window is a blank one the client draws
      * into, so what is checked is in that window's document: the card fills
