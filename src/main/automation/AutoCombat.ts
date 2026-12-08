@@ -2359,50 +2359,12 @@ export class AutoCombat implements SessionModule {
     if (asked !== undefined && now - asked < cooldown) return false;
 
     const state = this.state;
-    const open = this.opener(state, target);
-    const opener = 'verb' in open ? open.verb : null;
-    // A backstab the row withheld is said in the trace, as the other holds are
-    // said — and only that hold, not a spent or refused opener (818, on 816's review).
-    const because =
-      'held' in open && open.held === 'row'
-        ? t('automation.combat.whyNoBackstab', { why, target })
-        : why;
-    /*
-     * An attack spell opens the fight in place of the attack verb (todo 816):
-     * the server engages on the cast and casts it every round from then on,
-     * so it is the fight's first command rather than a round's. The class's
-     * own opener still goes first; the round then changes to the spell.
-     */
     // Hitting back resumes a fight a cast broke, so the round's own spell answers it (`opening`).
     const resumed = decision === 'hit-back' || decision === 'hit-back-pick';
-    let cast =
-      opener === null && state !== null
-        ? this.spell.opening(
-            state,
-            this.spellTarget(state, target),
-            because,
-            this.swingFor(state, target),
-            resumed
-          )
-        : null;
-    const verb = opener ?? this.attackVerb(target);
-    if (cast === null && verb.length === 0) return false;
-    // A blow the hand cannot land is not sent; a carried weapon that can goes in hand first.
-    const reach = cast === null && state !== null ? this.reachOf(state, target) : REACH_UNKNOWN;
-    if (reach.kind === 'cannot') {
-      // The opener is a blow too (`AttackCommand.cs:210`); an attack spell can still open.
-      if (opener === null || state === null) return false;
-      // No swing lands, so nothing is held for one (todo 54).
-      cast = this.spell.opening(state, this.spellTarget(state, target), because, '');
-      if (cast === null) return false;
-    }
-    if (cast === null && opener === null) this.lastChosen = this.fightWord(target);
-    const proposal: Proposal = cast ?? {
-      command: `${verb} ${target}`,
-      action: { kind: 'melee' },
-      reason: t('automation.combat.reason', { why: because }),
-      decision: opener === null ? decision : 'opener'
-    };
+    const blow = this.firstBlow(state, target, this.opener(state, target), why, decision, resumed);
+    if (blow === null) return false;
+    const { proposal, reach } = blow;
+    if (blow.plain) this.lastChosen = this.fightWord(target);
     const refused = this.refusedLast;
     if (
       refused !== null &&
@@ -2442,6 +2404,62 @@ export class AutoCombat implements SessionModule {
       decision: proposal.decision,
       onSent: () => this.attackSent(proposal)
     });
+  }
+
+  /**
+   * The blow that opens on `target`, or null where none can land: the opener
+   * `open` allows, else the attack spell, else the attack verb. `plain` is the
+   * attack verb with neither. Shared by `swing` and `reattack`.
+   */
+  private firstBlow(
+    state: CharacterState | null,
+    target: string,
+    open: { verb: string } | { held: OpenerHeld },
+    why: string,
+    decision: DecisionKind,
+    resumed = false
+  ): { proposal: Proposal; reach: WeaponReach; plain: boolean } | null {
+    const opener = 'verb' in open ? open.verb : null;
+    // A backstab the row withheld is said in the trace, as the other holds are
+    // said — and only that hold, not a spent or refused opener (818, on 816's review).
+    const because =
+      'held' in open && open.held === 'row'
+        ? t('automation.combat.whyNoBackstab', { why, target })
+        : why;
+    /*
+     * An attack spell opens the fight in place of the attack verb (todo 816):
+     * the server engages on the cast and casts it every round from then on,
+     * so it is the fight's first command rather than a round's. The class's
+     * own opener still goes first; the round then changes to the spell.
+     */
+    let cast =
+      opener === null && state !== null
+        ? this.spell.opening(
+            state,
+            this.spellTarget(state, target),
+            because,
+            this.swingFor(state, target),
+            resumed
+          )
+        : null;
+    const verb = opener ?? this.attackVerb(target);
+    if (cast === null && verb.length === 0) return null;
+    // A blow the hand cannot land is not sent; a carried weapon that can goes in hand first.
+    const reach = cast === null && state !== null ? this.reachOf(state, target) : REACH_UNKNOWN;
+    if (reach.kind === 'cannot') {
+      // The opener is a blow too (`AttackCommand.cs:210`); an attack spell can still open.
+      if (opener === null || state === null) return null;
+      // No swing lands, so nothing is held for one (todo 54).
+      cast = this.spell.opening(state, this.spellTarget(state, target), because, '');
+      if (cast === null) return null;
+    }
+    const proposal: Proposal = cast ?? {
+      command: `${verb} ${target}`,
+      action: { kind: 'melee' },
+      reason: t('automation.combat.reason', { why: because }),
+      decision: opener === null ? decision : 'opener'
+    };
+    return { proposal, reach, plain: cast === null && opener === null };
   }
 
   private attackSent(proposal: Proposal): void {
@@ -2769,11 +2787,15 @@ export class AutoCombat implements SessionModule {
 
   /**
    * The fight's own attack, at the monster a party member just attacked
-   * (`AttackLast`): the attack spell where one is wanted, else the attack verb.
-   * Never an opener, since the member's attack started the fight. Whatever this
-   * character was fighting, or nothing; a switch or an opening passes what any
-   * opening does (`switchRefusal`) and is recorded as one. Every decline is
-   * traced. A change of attack still waiting goes, since this is the same command.
+   * (`AttackLast`): the backstab opener where this fight still owes one, else
+   * the attack spell where one is wanted, else the attack verb. `bs` turns the
+   * monster on this character exactly as `aa` does (`AttackCommand.cs:396`,
+   * the same `Execute`), so sending the attack instead only threw the backstab
+   * away (the user, 2026-12-08). No other opener goes, since the member's
+   * attack started the fight. Whatever this character was fighting, or
+   * nothing; a switch or an opening passes what any opening does
+   * (`switchRefusal`) and is recorded as one. Every decline is traced. A
+   * change of attack still waiting goes, since this is the same command.
    */
   private reattack(owed: Reattack): void {
     const state = this.ableToFight();
@@ -2787,28 +2809,19 @@ export class AutoCombat implements SessionModule {
       return;
     }
     const why = t('automation.party.reasonAttackLast', { member, target });
-    const cast = this.spell.opening(
-      state,
-      this.spellTarget(state, target),
-      why,
-      this.swingFor(state, target)
-    );
-    const verb = this.attackVerb(target);
-    if (cast === null && (verb.length === 0 || this.reachOf(state, target).kind === 'cannot')) {
+    const open = opening ? this.backstabOwed(state, target) : { held: 'other' as const };
+    const blow = this.firstBlow(state, target, open, why, 'attack-last');
+    if (blow === null) {
       this.decline(target, t('automation.combat.refusedCannotHurt', { target }));
       return;
     }
-    const proposal: Proposal = cast ?? {
-      command: `${verb} ${target}`,
-      action: { kind: 'melee' },
-      reason: t('automation.combat.reason', { why }),
-      decision: 'attack-last'
-    };
+    const { proposal } = blow;
     // An opening or a switch is recorded as `swing` records one, so `stillEngaged` holds the room.
     if (opening) {
       this.opened.set(key, Date.now());
       this.focus = key;
     }
+    if (proposal.decision === 'opener') this.openerSpent = true;
     this.note(target, true, undefined, why, proposal.command);
     this.queue.cancel((intent) => intent.coalesceKey === 'round-attack');
     this.queue.enqueue({
@@ -2824,6 +2837,15 @@ export class AutoCombat implements SessionModule {
         this.last.sent(target);
       }
     });
+  }
+
+  /** `opener`, with any opener but a backstab held: the member's attack started the fight. */
+  private backstabOwed(
+    state: CharacterState,
+    target: string
+  ): { verb: string } | { held: OpenerHeld } {
+    const open = this.opener(state, target);
+    return 'verb' in open && !answersTo('backstab', open.verb) ? { held: 'other' } : open;
   }
 
   /**

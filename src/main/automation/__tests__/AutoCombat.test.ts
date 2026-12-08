@@ -5509,6 +5509,68 @@ describe('attacking last', () => {
     expect(decisions.at(-1)).toMatchObject({ target: 'giant rat', acted: false });
   });
 
+  // The user, 2026-12-08: `bs` turns the monster as `aa` does, so the backstab is not thrown away.
+  describe('a backstabber', () => {
+    const waiting = (stealth: CharacterState['stealth']): CharacterState =>
+      state({
+        stealth,
+        party: { ...EMPTY_CHARACTER.party, members: [member('Vaelor'), member('Soul')] },
+        room: { ...EMPTY_CHARACTER.room, occupants: [mob('orc rogue', 'passive')] }
+      });
+
+    it('answers with the backstab its fight still owes, then the attack', () => {
+      const auto = attackingLast(true, combat({ opener: 'bs' }));
+      auto.onCharacter(waiting('sneaking'));
+      drain();
+      expect(sent).toEqual([]);
+      auto.onBlock(block('player-attacks', { attacker: 'Soul', target: 'orc rogue.' }));
+      drain();
+      expect(sent).toEqual(['bs orc rogue']);
+      expect(kinds).toEqual(['attack-last']);
+      // The opener is spent: the next answer in the fight is the attack, still in the shadows.
+      auto.onCharacter({ ...waiting('sneaking'), inCombat: true });
+      auto.onBlock(block('player-attacks', { attacker: 'Soul', target: 'orc rogue.' }));
+      drain();
+      expect(sent).toEqual(['bs orc rogue', 'a orc rogue']);
+    });
+
+    it('says a backstab the monster’s row withholds, and attacks', () => {
+      const said: string[] = [];
+      queue.dispose();
+      queue = new CommandQueue(automation, {
+        send: (command, intent) => {
+          sent.push(command);
+          said.push(intent.reason ?? '');
+        }
+      });
+      const rows = [{ mob: 'orc rogue', treat: 'default' as const, noBackstab: true }];
+      const auto = attackingLast(true, combat({ opener: 'bs', mobRules: rows }));
+      // In a fight it did not open, so the switch to the member's monster still owes the backstab.
+      auto.onCharacter({ ...fighting(), stealth: 'sneaking' });
+      drain();
+      expect(sent).toEqual([]);
+      auto.onBlock(block('player-attacks', { attacker: 'Soul', target: 'orc rogue.' }));
+      drain();
+      expect(sent).toEqual(['a orc rogue']);
+      const why = t('automation.party.reasonAttackLast', { member: 'Soul', target: 'orc rogue' });
+      expect(said).toEqual([
+        t('automation.combat.reason', {
+          why: t('automation.combat.whyNoBackstab', { why, target: 'orc rogue' })
+        })
+      ]);
+    });
+
+    it('answers with the attack where the realm can see it', () => {
+      const auto = attackingLast(true, combat({ opener: 'bs' }));
+      auto.onCharacter(waiting('seen'));
+      drain();
+      expect(sent).toEqual([]);
+      auto.onBlock(block('player-attacks', { attacker: 'Soul', target: 'orc rogue.' }));
+      drain();
+      expect(sent).toEqual(['a orc rogue']);
+    });
+  });
+
   it('sends nothing for a member’s attack with the setting off', () => {
     const off = attackingLast(false);
     off.onCharacter(fighting());
