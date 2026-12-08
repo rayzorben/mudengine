@@ -313,27 +313,24 @@ export class Walker implements SessionModule {
   }
 
   /**
-   * The route this walk stopped part-way through, for the player to pick back
-   * up. Null while it is walking, once it has arrived, and before anything has
-   * been walked at all.
-   *
-   * `stop` deliberately keeps the route it was walking — that is what makes a
-   * stop *a pause that may or may not be permanent* — so everything needed to
-   * resume is already here: where it was going, and `left`, the steps it still
-   * owed when it stopped. `SessionManager.startMoving` plans afresh from
-   * wherever the character now stands and compares the two, which is how *you
-   * have wandered a long way from this route* is measured without a second
-   * copy of the route being kept anywhere.
-   *
-   * Unlike `journey` this ignores `resumeAfterLoss`: that flag is about what
-   * the *client* picks back up unasked across a dropped socket, and this is
-   * somebody pressing play.
+   * The route this walk stopped part-way through, for play to pick back up:
+   * where it was going and `left`, the steps it still owed, which the way Play
+   * walks, kept or planned from here, is measured against (`Travel.resumeRoute`).
+   * Null while walking, once arrived and before anything was walked. Unlike
+   * `journey` it ignores `resumeAfterLoss`, which is about a dropped socket.
    */
   get unfinished(): UnfinishedRoute | null {
     if (this.status !== 'stopped' || this.route === null) return null;
     const last = this.route.steps.at(-1);
     if (last === undefined) return null;
     return { to: last.to, name: last.name, left: this.route.steps.length - this.index };
+  }
+
+  /** The stopped route with only the steps it still owes (`KeptWay`), for `KeptResume`; null where none are kept. */
+  get keptRoute(): Route | null {
+    const steps = this.kept.owed;
+    if (this.status !== 'stopped' || this.route === null || steps.length === 0) return null;
+    return { ...this.route, steps: [...steps] };
   }
 
   /**

@@ -18,8 +18,8 @@ import { coinWords, itemsDemanded, type RoomId, type Route } from '../../shared/
 
 export interface KeyBuyingParts {
   choices(): Pick<MovementChoices, 'buyKeys' | 'buyKeysMaxGold'>;
-  /** The way through doors the walk goes round, every key on it bought (`Navigation.boughtTo`). */
-  boughtTo(to: RoomId): { way: Route; plan: Extract<Plan, { kind: 'plan' }> } | null;
+  /** The way through doors `route` goes round, every key on it bought (`Navigation.boughtTo`). */
+  boughtTo(route: Route): { way: Route; plan: Extract<Plan, { kind: 'plan' }> } | null;
   /** What the counter in `room` asks for the item, in copper, before the charm. */
   priceAt(name: string, room: RoomId): number | null;
   /** Asks for the inventory through the command queue; whether the queue took it. */
@@ -72,7 +72,7 @@ export class KeyBuying {
     if (!this.parts.choices().buyKeys || to === undefined) return WALK;
     if (packRows(state.inventory) === null) return this.listFirst(route, run);
     if (route.keysAhead !== true) return WALK;
-    const bought = this.parts.boughtTo(to);
+    const bought = this.parts.boughtTo(route);
     return bought === null ? WALK : this.buyFor(route, bought, state);
   }
 

@@ -482,13 +482,12 @@ export function leg(
   const keptOut = direct.keptOut;
   const round =
     keptOut?.round.blocked === true ? leg(realm, oracle, from, to, traveller, {}, fetching) : null;
-  const offered =
-    options.alternatives === true && direct.keysAhead === true
-      ? keyedOffer(realm, oracle, from, to, traveller, direct)
-      : null;
-  if (round === null && offered === null) return fought;
+  const weighed = options.alternatives === true && direct.keysAhead === true;
+  const offered = weighed ? keyedOffer(realm, oracle, from, to, traveller, direct) : null;
+  if (round === null && !weighed) return fought;
   return {
     ...fought,
+    ...(weighed ? { keysWeighed: true as const } : {}),
     ...(round === null || keptOut === undefined ? {} : { keptOut: { ...keptOut, round } }),
     ...(offered === null ? {} : { unlocks: offered })
   };
@@ -562,17 +561,21 @@ function keyedOffer(
  * The way through doors a walkable route went round where every key on it is
  * bought (todo 02), for a player's walk to take on its own: the route and the
  * plan whose buys get the keys. Null where the direct route meets no keyed
- * door, or the way through wants a key asked for or killed for.
+ * door, or the way through wants a key asked for or killed for. `direct` is
+ * the route about to be walked from `from`, which the offer has to beat: the
+ * asker holds it, and planning it here again was a search of the realm a press.
  */
 export function boughtOffer(
   realm: PlanRealm,
   oracle: NavigationOracle,
   from: RoomId,
   to: RoomId,
-  traveller: Traveller
+  traveller: Traveller,
+  direct: Route
 ): { way: Route; plan: Extract<Plan, { kind: 'plan' }> } | null {
-  const direct = realm.route(from, to, traveller);
   if (!walkable(direct) || direct.keysAhead !== true) return null;
+  // Weighed for the reader who pressed Walk on it, and no way through beat it (`Route.keysWeighed`).
+  if (direct.keysWeighed === true && direct.unlocks === undefined) return null;
   const made = keyedPlan(realm, oracle, from, to, traveller, direct);
   if (made === null || !made.steps.every((step) => !isFetch(step) || step.kind === 'buy')) {
     return null;

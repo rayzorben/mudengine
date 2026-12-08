@@ -53,6 +53,8 @@ const book = new Errands(
   {
     config: () => DEFAULT_CONFIG.automation,
     family: () => 'greatermud',
+    // As the odds book with the character's figures unread: nothing run.
+    odds: () => ({ fightsRun: '-' }),
     notice: () => undefined
   } as unknown as ErrandsSession
 );

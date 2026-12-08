@@ -65,6 +65,7 @@ import { backLeg, settleBack } from './trailBack';
 import { inviteIntent } from '../automation/PartyRegroup';
 import { ParWhileWaiting } from '../automation/ParWhileWaiting';
 import { recordOf } from '../../shared/players';
+import { KeptResume, deadlySteps, keptWords } from './KeptResume';
 import { KeyBuying } from './KeyBuying';
 import { lapFetch, retryHeld } from './lapRetry';
 import { roomNameOf } from './roomName';
@@ -205,6 +206,7 @@ export interface TravelParts {
     | 'planTo'
     | 'routeBetween'
     | 'travellerNow'
+    | 'reachKey'
     | 'lapTraveller'
     | 'findStop'
     | 'shun'
@@ -232,6 +234,7 @@ export interface TravelParts {
     | 'progress'
     | 'journey'
     | 'unfinished'
+    | 'keptRoute'
     | 'noteEscaped'
   >;
   readonly loops: Pick<
@@ -399,6 +402,7 @@ export class Travel implements SessionModule {
   private dreadSaid: string | null = null;
   /** Whether a player's walk buys a key for a shorter way (todo 02). */
   private readonly keyBuying: KeyBuying;
+  private readonly keptResume: KeptResume;
   /**
    * The escape whose answer has not come: the direction sent, by when, how
    * many times its door has been opened, and every direction tried from this
@@ -675,7 +679,7 @@ export class Travel implements SessionModule {
     this.autoRest = new AutoRestBack(session);
     this.keyBuying = new KeyBuying({
       choices: () => this.automationConfig.movement,
-      boughtTo: (to) => this.errands.boughtTo(to),
+      boughtTo: (route) => this.errands.boughtTo(route),
       priceAt: (name, room) => this.errands.priceAt(name, room),
       listPack: () =>
         this.queue.enqueue({
@@ -687,6 +691,18 @@ export class Travel implements SessionModule {
           reason: t('session.walk.keys.reasonPack')
         }),
       notice: (message) => this.session.notice(message, 'key-buy')
+    });
+    this.keptResume = new KeptResume({
+      walker: this.walker,
+      reachKey: () => this.errands.reachKey(),
+      here: () => roomAddress(this.tracker.current.room),
+      deadly: (route) =>
+        deadlySteps(
+          route,
+          this.errands.travellerNow(this.tracker.current),
+          (room) => this.world?.byId(room),
+          tuning().world.deadlyRun
+        )
     });
     this.outfit = new StopperOutfit({
       stoppers: this.remotes.stoppers,
@@ -1057,6 +1073,8 @@ export class Travel implements SessionModule {
     this.clearFor(null);
     this.walkAsked = false;
     this.walkRun = false;
+    // Only a person's stop keeps the way for Play (`stopFor`): any other end may be the way failing.
+    this.keptResume.forget();
     this.settleStepBack(arrived);
     this.comeBack.walkEnded(arrived, standing);
   }
@@ -3197,7 +3215,10 @@ export class Travel implements SessionModule {
     this.areaSearch.stop(reason);
     if (pressed) this.hostTrips.stop(reason);
     else this.hostTrips.giveUp(reason);
+    const players = this.walker.walking && this.walker.progress.asked;
     this.walker.stop(reason);
+    // After the stop, whose ending forgets the last one (`walkEnded`).
+    if (players) this.keptResume.stopped();
     // The one door a person's stop comes through, so it is the one place that
     // can tell a hunt it was stopped *by somebody* rather than by the realm.
     this.hunt.noteStopped();
@@ -3372,7 +3393,7 @@ export class Travel implements SessionModule {
   }
 
   /**
-   * The stopped route, planned afresh from here.
+   * The stopped route: the steps a person's stop kept, or planned afresh from here.
    *
    * What is asked about is the **difference** — how much further away the
    * character is now than when it stopped — so walking on down a route you
@@ -3383,12 +3404,19 @@ export class Travel implements SessionModule {
     owed: UnfinishedRoute | null = this.playersUnfinished ?? this.steppedOff
   ): MovementStart {
     if (owed === null) return { refused: t('session.move.nothingToResume') };
-    const plan = this.errands.planFromHere(owed.to, {}, 'walk', this.allowingFor(owed.to));
+    // The steps the stop kept where nothing has moved since (`KeptResume`), else planned from here.
+    const kept = this.keptResume.way(owed.to);
+    const plan =
+      kept.kind === 'kept'
+        ? kept.route
+        : this.errands.planFromHere(owed.to, {}, 'walk', this.allowingFor(owed.to));
     if (typeof plan === 'string') return { refused: plan };
     const wandered = plan.steps.length - owed.left - this.backSteps;
     if (this.tooFar(wandered, confirmed)) {
       return { confirm: { kind: 'route', name: owed.name, steps: wandered } };
     }
+    // Which of the two is walked, and why a way was planned, for the record.
+    this.session.notice(keptWords(kept));
     // Through `walkRoute`, so a resumed route is consulted against the supply
     // list exactly as the one the player drew was: being about to travel is
     // what makes the pack matter, and resuming is being about to travel.

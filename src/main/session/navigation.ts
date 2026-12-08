@@ -84,14 +84,20 @@ export class Navigation {
     return leg(planRealmOf(world), this.oracle(world), from, to, traveller, options);
   }
 
-  /** The way to `to` through doors the walk goes round, every key on it bought (`boughtOffer`); null where none. */
-  boughtTo(to: RoomId): ReturnType<typeof boughtOffer> {
+  /**
+   * The way to where `direct` ends through doors it goes round, every key on
+   * it bought (`boughtOffer`); null where none, or where `direct` is not a
+   * route from the room stood in, which the walker refuses as stale.
+   */
+  boughtTo(direct: Route): ReturnType<typeof boughtOffer> {
     const world = this.parts.world();
     const state = this.parts.tracker.current;
     const here = roomAddress(state.room);
-    if (world === undefined || here === null) return null;
+    const to = direct.steps.at(-1)?.to;
+    if (world === undefined || here === null || to === undefined) return null;
+    if (direct.steps[0]?.from !== here) return null;
     const traveller = this.parts.errands.travellerNow(state);
-    return boughtOffer(planRealmOf(world), this.oracle(world), here, to, traveller);
+    return boughtOffer(planRealmOf(world), this.oracle(world), here, to, traveller, direct);
   }
 
   /**

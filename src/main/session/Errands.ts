@@ -47,7 +47,8 @@ import { wearerOf } from '../world/wearer';
 import { gearSlotOf, type Wearer } from '../../shared/gear';
 import { RoomClocks } from './RoomClocks';
 import { OpenedWays } from './OpenedWays';
-import { lairRunner, runRiskOf, type RunRiskParts } from './runRisk';
+import { lairRunner, runRiskOf, type LairRunner, type RunRiskParts } from './runRisk';
+import { KeptRunner } from './KeptRunner';
 import { withChances } from './routeChances';
 import type { RunRisk } from '../../shared/runPass';
 import type { HuntLearned } from './huntExtra';
@@ -352,6 +353,8 @@ export class Errands implements SessionModule {
    * 20261117-2040-01).
    */
   private readonly lapLegs = new KeptUnder<ReadonlySet<RoomId>>(() => tuning().world.keptLegs);
+  /** The run pricer `travellerNow` hands every route, kept while what it reads holds. */
+  private readonly runner = new KeptRunner();
   /** Every toll the realm's exits charge, in copper, cheapest first; read once. */
   private tolls: number[] | null = null;
   /** `gateItems`, read once per realm. */
@@ -484,9 +487,9 @@ export class Errands implements SessionModule {
     return this.navigation.planTo(to);
   }
 
-  /** The way to a room through doors the walk goes round, every key bought (`Navigation.boughtTo`). */
-  boughtTo(to: RoomId): ReturnType<Navigation['boughtTo']> {
-    return this.navigation.boughtTo(to);
+  /** The way through doors `route` goes round, every key bought (`Navigation.boughtTo`). */
+  boughtTo(route: Route): ReturnType<Navigation['boughtTo']> {
+    return this.navigation.boughtTo(route);
   }
 
   private get automationConfig(): AutomationConfig {
@@ -940,17 +943,7 @@ export class Errands implements SessionModule {
     const usesWards = this.wardsUsed();
     const ward = this.wardNow(state);
     const who = this.gateFactsNow(state);
-    const parts = this.runParts(state, 'lairKnown');
-    // A route prices the wanderers auto-combat would fight as fights, and one
-    // the odds book has not run off the realm's numbers (the user, 2026-11-03).
-    const run =
-      parts === null
-        ? null
-        : lairRunner({
-            ...parts,
-            fights: this.combatOn(),
-            guess: this.fightGuesser(state)
-          });
+    const run = this.runnerNow(state);
     const { movement } = this.automationConfig;
     // Leading, the party's best at a lock (the walk sends the best hand), this
     // character's own only behind its switch.
@@ -1031,6 +1024,23 @@ export class Errands implements SessionModule {
       // while health is unread, which `hitCost` walls.
       shareOfHealth: healthShare(this.healthNow(state, false))
     };
+  }
+
+  /**
+   * The run pricer a route is handed, one for every search while what it reads
+   * holds (`KeptRunner`). It prices the wanderers auto-combat would fight as
+   * fights, and one the odds book has not run off the realm's numbers (the
+   * user, 2026-11-03). Null while worldless.
+   */
+  private runnerNow(state: CharacterState): LairRunner | null {
+    const parts = this.runParts(state, 'lairKnown');
+    if (parts === null) return null;
+    const fights = this.combatOn();
+    const read = [state, parts.world, tuning(), parts.movement, fights, parts.family];
+    const book = this.session.odds().fightsRun;
+    return this.runner.under([...read, parts.stepMs, parts.roundSeconds, book], () =>
+      lairRunner({ ...parts, fights, guess: this.fightGuesser(state) })
+    );
   }
 
   /**

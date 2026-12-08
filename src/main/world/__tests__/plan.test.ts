@@ -496,6 +496,20 @@ describe('a walk with what is held now', () => {
     expect(asked).toEqual([true]);
   });
 
+  it('marks a way past a keyed door as weighed for a reader, and for nobody else', () => {
+    const direct: Route = { ...way('here', 'shop'), keysAhead: true };
+    const keyed: PlanRealm = {
+      ...realm,
+      route: (from, to, traveller, options) =>
+        to === 'shop' ? direct : realm.route(from, to, traveller, options),
+      keysNamed: () => []
+    };
+    const read = leg(keyed, odds(WON), 'here', 'shop', nobody, { alternatives: true });
+    // No key the realm names opens a shorter way: weighed, and nothing offered.
+    expect(read).toEqual({ ...direct, keysWeighed: true });
+    expect(leg(keyed, odds(WON), 'here', 'shop', nobody)).toBe(direct);
+  });
+
   it('is refused where keys come first, carrying the planned way, its keys and its fights', () => {
     const walked = leg(realm, odds(WON), 'here', 'goal', nobody);
     expect(walked).toMatchObject({ blocked: true, steps: [], reason: 'locked' });
@@ -649,8 +663,19 @@ describe.skipIf(graph === null)('a key bought on the way, on the shipped realm',
     affords: () => affords
   });
 
+  /** The offer against the way round, as the walk about to start holds it. */
+  const offered = (oracle: NavigationOracle, traveller: Traveller) =>
+    boughtOffer(
+      world(),
+      oracle,
+      '6/1334',
+      '6/3108',
+      traveller,
+      world().route('6/1334', '6/3108', traveller)
+    );
+
   it('buys the mine pass at the guild and walks through its door', () => {
-    const offer = boughtOffer(world(), paying(true), '6/1334', '6/3108', dwarf([]));
+    const offer = offered(paying(true), dwarf([]));
     expect(offer).not.toBeNull();
     const buys = offer!.plan.steps.filter((s) => s.kind === 'buy');
     expect(buys).toEqual([
@@ -665,9 +690,22 @@ describe.skipIf(graph === null)('a key bought on the way, on the shipped realm',
     expect(offer!.way.steps.length).toBeLessThan(round.steps.length);
   });
 
+  /* A press of Walk asked the keyed way again, a search of the realm (2026-12-07). */
+  it('asks nothing again of a way weighed for the reader who pressed Walk', () => {
+    const traveller = dwarf([]);
+    const round = world().route('6/1334', '6/3108', traveller);
+    const weighed: Route = { ...round, keysWeighed: true };
+    // Weighed with no way through that beat it: the walk takes what the reader was shown.
+    expect(boughtOffer(world(), paying(true), '6/1334', '6/3108', traveller, weighed)).toBeNull();
+    // Weighed with one that did: the plan that buys its keys is made.
+    const { way } = offered(paying(true), traveller)!;
+    const shown: Route = { ...weighed, unlocks: way };
+    expect(boughtOffer(world(), paying(true), '6/1334', '6/3108', traveller, shown)).not.toBeNull();
+  });
+
   it('offers nothing to a character carrying the pass, or one who cannot pay', () => {
-    expect(boughtOffer(world(), paying(true), '6/1334', '6/3108', dwarf([942]))).toBeNull();
-    expect(boughtOffer(world(), paying(false), '6/1334', '6/3108', dwarf([]))).toBeNull();
+    expect(offered(paying(true), dwarf([942]))).toBeNull();
+    expect(offered(paying(false), dwarf([]))).toBeNull();
   });
 });
 

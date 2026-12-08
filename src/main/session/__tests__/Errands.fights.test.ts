@@ -81,7 +81,7 @@ const RUN: Odds = {
 
 /** One character's `Errands`, with combat and the goblin's odds held here so a test can move them. */
 function book() {
-  const inputs = { combat: true, goblin: { kind: 'unrun' } as Odds };
+  const inputs = { combat: true, goblin: { kind: 'unrun' } as Odds, asked: 0 };
   const world = realm();
   const errands = new Errands(
     {
@@ -101,7 +101,12 @@ function book() {
         pass: () => ({ kind: 'unrun' }),
         passKnown: () => ({ kind: 'unrun' }),
         mob: () => inputs.goblin,
-        mobKnown: () => inputs.goblin
+        mobKnown: () => {
+          inputs.asked += 1;
+          return inputs.goblin;
+        },
+        // As `OddsBook.fightsRun`: it moves when a fight comes in.
+        fightsRun: inputs.goblin.kind
       }),
       notice: () => undefined
     } as unknown as ErrandsSession
@@ -182,6 +187,25 @@ describe('fights on a route, through `Errands`', () => {
     expect(atDouble).toBeCloseTo(atLow! / 2, 12);
     // A cost past the health is a certain death, never more.
     expect(roadDeath(health(1))).toBe(WANDERER_CHANCE);
+  });
+
+  /* Each search a press ran read every room's monsters again (2026-12-07). */
+  it('reads a room’s monsters once while the state, the switch and the book hold', () => {
+    const { inputs, roadDeath } = book();
+    const unrun = roadDeath(STANDING);
+    expect(inputs.asked).toBe(1);
+    expect(roadDeath(STANDING)).toBe(unrun);
+    expect(inputs.asked).toBe(1);
+    // The book takes the goblin's fight: read again, and priced by it.
+    inputs.goblin = RUN;
+    expect(roadDeath(STANDING)).toBeCloseTo(WANDERER_CHANCE * 0.5);
+    expect(inputs.asked).toBe(2);
+    // A new state, equal or not, and the switch: read again each time.
+    roadDeath({ ...STANDING });
+    expect(inputs.asked).toBe(3);
+    inputs.combat = false;
+    roadDeath(STANDING);
+    expect(inputs.asked).toBe(4);
   });
 
   it('guesses nothing for health at nought or unread', () => {

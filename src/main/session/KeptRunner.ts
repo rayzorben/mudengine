@@ -1,0 +1,29 @@
+/**
+ * The route's run pricer (`lairRunner`), kept while everything it reads is the
+ * same (2026-12-07). `Errands.travellerNow` made one per traveller, so each of
+ * the searches a press of Walk or Play runs read every room's monsters again:
+ * 5.3 s of the 9.9 s the hosted client searched in one minute of four presses.
+ * The pricer reads the character's state, the realm, the settings, the tuning
+ * and the odds book, and the state is replaced on every change, so the values
+ * it was made under are compared by identity.
+ */
+import type { LairRunner } from './runRisk';
+
+export class KeptRunner {
+  private kept: { under: readonly unknown[]; run: LairRunner } | null = null;
+
+  /** The pricer made under these same values, each the same by identity; else `make`'s, kept in its place. */
+  under(under: readonly unknown[], make: () => LairRunner): LairRunner {
+    const kept = this.kept;
+    if (
+      kept !== null &&
+      kept.under.length === under.length &&
+      kept.under.every((value, index) => value === under[index])
+    ) {
+      return kept.run;
+    }
+    const run = make();
+    this.kept = { under, run };
+    return run;
+  }
+}

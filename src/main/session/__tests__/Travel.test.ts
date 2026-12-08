@@ -104,6 +104,8 @@ function travel(
       planTo: vi.fn(() => null),
       routeBetween: vi.fn(() => t('session.loop.noRealmData')),
       travellerNow: vi.fn<TravelParts['errands']['travellerNow']>(() => ({})),
+      // As `Errands.reachKey` while nothing that decides a way moves.
+      reachKey: vi.fn(() => 'reach'),
       lapTraveller: vi.fn<TravelParts['errands']['lapTraveller']>(() => ({})),
       findStop: vi.fn(() => 'unplaced'),
       shun: vi.fn(),
@@ -146,6 +148,7 @@ function travel(
       progress: IDLE_WALK,
       journey: null,
       unfinished: null,
+      keptRoute: null,
       noteEscaped: vi.fn()
     },
     loops: {
@@ -1255,7 +1258,7 @@ describe('a walk that buys its key on the way', () => {
   it('collects the key and walks the way through', () => {
     const { travel: moving, parts } = walking(config);
     expect(moving.walkRoute(ROUND)).toBeNull();
-    expect(parts.errands.boughtTo).toHaveBeenCalledWith('1/9');
+    expect(parts.errands.boughtTo).toHaveBeenCalledWith(ROUND);
     expect(vi.mocked(parts.itemErrand.collect).mock.calls[0]?.[0]).toEqual([
       { ...pass, from: { step: buy, moves: 0 } }
     ]);
@@ -1810,5 +1813,87 @@ describe('a lap that stopped on failed legs', () => {
     master.on = true;
     moving.beforeWalkTick(state);
     expect(parts.loops.resume).toHaveBeenCalledWith(state, 'retry');
+  });
+});
+
+/*
+ * Festus, 2026-12-08: each Play on a stopped route took 3.2 to 3.5 s on the
+ * hosted client, the route planned again and its keyed doors weighed again.
+ */
+describe('Play after a Stop walks the steps the stop kept', () => {
+  const KEPT = {
+    steps: [
+      { from: '1/2', to: '1/3', name: 'Hall', command: 'n' },
+      { from: '1/3', to: '1/9', name: 'Bone Room', command: 'n' }
+    ],
+    cost: 60215,
+    blocked: false,
+    keysAhead: true
+  } as unknown as Route;
+
+  /** A route of the player's two steps short of 1/9, the character in `room` of map 1. */
+  function stoppable(room = 2) {
+    const base = beside();
+    const state = { ...base, room: { ...base.room, map: 1, number: room } };
+    let stopped = false;
+    const movement = (): Movement =>
+      stopped
+        ? { kind: 'route', moving: false, resumable: true, onTrack: false }
+        : { kind: 'route', moving: true, resumable: false, onTrack: true };
+    const made = travel(state, 'stepping', true, undefined, { movement });
+    const walker = made.parts.walker as {
+      -readonly [K in keyof TravelParts['walker']]: TravelParts['walker'][K];
+    };
+    walker.progress = { ...IDLE_WALK, status: 'walking', asked: true };
+    // As `Walker.stop`: stopped, the steps owed kept, and the ending said before it returns.
+    walker.stop = vi.fn(() => {
+      if (!walker.walking) return;
+      stopped = true;
+      walker.walking = false;
+      walker.progress = { ...IDLE_WALK, status: 'stopped', asked: true };
+      walker.unfinished = { to: '1/9', name: 'Bone Room', left: 2 };
+      walker.keptRoute = KEPT;
+      made.travel.walkEnded(false);
+    });
+    // As `Walker.start`: walking again.
+    walker.start = vi.fn<TravelParts['walker']['start']>(() => {
+      walker.walking = true;
+      return null;
+    });
+    return { ...made, walker };
+  }
+
+  it('starts them with no plan and no key question', () => {
+    const { travel: moving, parts, walker } = stoppable();
+    moving.stopMoving();
+    expect(moving.startMoving(null, null)).toEqual({ started: true });
+    expect(parts.errands.planFromHere).not.toHaveBeenCalled();
+    expect(parts.errands.boughtTo).not.toHaveBeenCalled();
+    const walked = vi.mocked(walker.start).mock.calls[0]?.[0];
+    expect(walked?.steps).toEqual(KEPT.steps);
+    expect(walked?.keysAhead).toBeUndefined();
+  });
+
+  it('plans from here once what decides a way has moved', () => {
+    const { travel: moving, parts } = stoppable();
+    moving.stopMoving();
+    vi.mocked(parts.errands.reachKey).mockReturnValue('a key spent');
+    moving.startMoving(null, null);
+    expect(parts.errands.planFromHere).toHaveBeenCalledWith('1/9', {}, 'walk', []);
+  });
+
+  it('plans from here where the character has left them', () => {
+    const { travel: moving, parts } = stoppable(7);
+    moving.stopMoving();
+    moving.startMoving(null, null);
+    expect(parts.errands.planFromHere).toHaveBeenCalled();
+  });
+
+  it('plans from here after a walk that ended on its own', () => {
+    const { travel: moving, parts, walker } = stoppable();
+    // The walker stopped it, a door shut: no person's Stop came through.
+    walker.stop('a door');
+    moving.startMoving(null, null);
+    expect(parts.errands.planFromHere).toHaveBeenCalled();
   });
 });

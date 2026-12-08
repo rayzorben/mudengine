@@ -3857,6 +3857,13 @@ export interface Route {
    */
   keysAhead?: true;
   /**
+   * The way through those doors was weighed when this route was planned for a
+   * reader (`leg` with `alternatives`): `unlocks` is that way where it beats
+   * this one by `tuning.world.alternativeMinSteps`, and none does where it is
+   * absent. A walk started on this route asks nothing again (`boughtOffer`).
+   */
+  keysWeighed?: true;
+  /**
    * What this way assumes is in the pack and is not — set on an `unlocks`
    * route only. Walking it without them walks into a locked door, so the
    * press that walks it collects them first (`itemsWanted`).
@@ -4222,6 +4229,8 @@ export function asRoute(value: unknown): Route | null {
   }
   // The fare the panel asked about, and the player's answer to it.
   if (candidate.fare !== undefined && !isRouteFare(candidate.fare)) return null;
+  // The mark that the keyed way was weighed: absent, or set.
+  if (candidate.keysWeighed !== undefined && candidate.keysWeighed !== true) return null;
 
   return candidate as Route;
 }

@@ -61,7 +61,10 @@ export type OddsReader = Pick<OddsBook, 'mob' | 'lair'>;
  * without queueing them (the router's).
  */
 export type OddsPeeker = OddsReader &
-  Pick<OddsBook, 'pass' | 'mobKnown' | 'lairKnown' | 'passKnown' | 'lairsLeft' | 'lairsRun'>;
+  Pick<
+    OddsBook,
+    'pass' | 'mobKnown' | 'lairKnown' | 'passKnown' | 'lairsLeft' | 'lairsRun' | 'fightsRun'
+  >;
 
 /** What the session holds of the book: the readers, the what-if, and its life. */
 export type SessionOdds = Pick<
@@ -77,6 +80,7 @@ export type SessionOdds = Pick<
   | 'passKnown'
   | 'lairsLeft'
   | 'lairsRun'
+  | 'fightsRun'
   | 'reset'
   | 'configure'
   | 'dispose'
@@ -314,6 +318,11 @@ export class OddsBook implements SessionModule {
     const book = this.book;
     if (book === null) return '-';
     return `${book.key}|${book.lairs.size}`;
+  }
+
+  /** `lairsRun` with the monsters fought alone counted in: every fight a route's run prices reads. */
+  get fightsRun(): string {
+    return `${this.lairsRun}|${this.book?.mobs.size ?? 0}`;
   }
 
   reset(): void {

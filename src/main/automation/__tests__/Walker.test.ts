@@ -635,6 +635,19 @@ describe('one step at a time', () => {
     expect(walker.progress.ahead).toEqual([]);
   });
 
+  it('hands Play the stopped route with only the steps still owed', () => {
+    expect(walker.keptRoute).toBeNull();
+    walker.start(ROUTE, at(1, 1));
+    expect(walker.keptRoute).toBeNull();
+    walker.onCharacter(at(1, 2));
+    walker.stop('told to');
+    expect(walker.keptRoute).toEqual({ ...ROUTE, steps: ROUTE.steps.slice(1) });
+
+    // Nothing is owed once a lap is planned, or once a reconnect has dropped the route.
+    walker.reset();
+    expect(walker.keptRoute).toBeNull();
+  });
+
   it('takes rooms off a stopped way as the character walks it by hand', () => {
     walker.start(ROUTE, at(1, 1));
     walker.stop('told to');

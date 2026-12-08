@@ -7811,6 +7811,12 @@ session:
     alreadyMoving: This character is already moving.
     noSuchLoop: There is no loop called {name}.
     nothingToResume: There is nothing to pick back up.
+    keptWay: Walking on the way the stop kept.
+    planNoneKept: Planning the way from here.
+    planLeft: Planning the way again, from a room off the way the stop kept.
+    planElsewhere: Planning the way again, to another room than the stop kept a way to.
+    planMoved: Planning the way again, since a door, a key, a toll or a setting has changed since the stop.
+    planDeadlier: Planning the way again, since more of it is deadly than at the stop.
     theLoop: the loop
     tooFarForRemote: '{who} said the party is ready, but {name} is {stepCount} steps from here.
       Press play to walk back to it.'
@@ -8034,7 +8040,7 @@ session:
   remotes:
     peerPlaced: '{who} is in {room} ({address}).'
     peerPlacedUnnamed: a room they did not name
-    describedUnplaced: '{who} says they are in {room} and gave no room number. The room could not be found: this character''s own room is not known.'
+    describedUnplaced: "{who} says they are in {room} and gave no room number. The room could not be found: this character's own room is not known."
     describedNoWorld: '{who} says they are in {room} and gave no room number. The room could not be found: no world database is loaded.'
     describedNoWalkBack: '{who} says they are in {room} and gave no room number. The room was not looked for: Walk Back Up To is 0.'
     describedNowhere: '{who} says they are in {room} and gave no room number. No room within {rooms} steps has that name and those exits.'
@@ -9014,12 +9020,12 @@ automation:
     endedNotFound: '{mob} was not in any of its lairs.'
     endedMissed: 'Find stopped: the last {missed} lairs could not be reached.'
   houseSort:
-    starting: 'Sorting the ganghouse: {rooms} rooms, {pinned} with a kind of gear each, nothing kept in {spare}. Nothing is put on for a room''s damage until it is over.'
+    starting: "Sorting the ganghouse: {rooms} rooms, {pinned} with a kind of gear each, nothing kept in {spare}. Nothing is put on for a room's damage until it is over."
     waitingForRoom: 'Waiting for {place} to print again before searching it.'
     reasonSearch: what is hidden in this room
     reasonTake: '{item} belongs in another room'
     reasonDrop: '{item} belongs in {place}'
-    reasonDump: '{item} is the ganghouse''s'
+    reasonDump: "{item} is the ganghouse's"
     took: 'Picked up {items} in {place}.'
     dropped: 'Dropped {items} in {place}.'
     dumped: 'Put down {items} in {place}.'
@@ -9630,7 +9636,8 @@ automation:
       inventory.'
     lightNothingUsable: '{from} asked for a light (@light), and every light carried is burned out:
       {items}.'
-    lightNothingMeasured: '{from} asked for a light (@light), and the world database does not say how
+    lightNothingMeasured:
+      '{from} asked for a light (@light), and the world database does not say how
       far any light carried reaches, so none was given: {items}.'
     lightLastOne: '{from} asked for a light (@light), and this character carries only one it can
       count on, so it was kept: {items}.'
@@ -9717,7 +9724,8 @@ automation:
       because automation is off.'
     telepathRefused: 'The game did not send "{body}" to {who} (Telepath Not Sent); sending it again
       in {seconds}s.'
-    telepathRefusedGaveUp: 'The game did not send "{body}" to {who} (Telepath Not Sent) after {tries}
+    telepathRefusedGaveUp:
+      'The game did not send "{body}" to {who} (Telepath Not Sent) after {tries}
       tries; giving up on it.'
     telepathRefusedHeld: 'Not sending "{body}" to {who} again, because automation is off.'
     refusedUnsupported: '{from} sent @{raw}; refused: {reason}. Allow @relog and @panic! on the
