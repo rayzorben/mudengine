@@ -296,16 +296,7 @@ export class Walker implements SessionModule {
     return this.status === 'walking';
   }
 
-  /**
-   * Where this walk still owes the player, or null.
-   *
-   * Read by `SessionManager` at the moment a socket is lost, before the walk
-   * is stopped: the room and the name the route ends in, for a walk somebody
-   * will not plan again themselves (`resumeAfterLoss`). A walk that is not in
-   * progress owes nothing — a stopped route is a plan the client is no longer
-   * following, and picking that one back up would walk a journey the player
-   * had already watched end.
-   */
+  /** Where a walk under way ends, owed back after a lost socket (`resumeAfterLoss`). */
   get journey(): { to: RoomId; name: string } | null {
     if (this.status !== 'walking' || !this.resumeAfterLoss) return null;
     const last = this.route?.steps.at(-1);
@@ -313,17 +304,23 @@ export class Walker implements SessionModule {
   }
 
   /**
-   * The route this walk stopped part-way through, for play to pick back up:
-   * where it was going and `left`, the steps it still owed, which the way Play
-   * walks, kept or planned from here, is measured against (`Travel.resumeRoute`).
-   * Null while walking, once arrived and before anything was walked. Unlike
-   * `journey` it ignores `resumeAfterLoss`, which is about a dropped socket.
+   * The route this walk stopped part-way, for Play: where it goes, the steps it still owed and
+   * the room its next step leaves, which Play's wander is measured from (`Travel.resumeRoute`).
+   * Null while walking, once arrived and before a step. It ignores `resumeAfterLoss`.
    */
   get unfinished(): UnfinishedRoute | null {
     if (this.status !== 'stopped' || this.route === null) return null;
     const last = this.route.steps.at(-1);
     if (last === undefined) return null;
-    return { to: last.to, name: last.name, left: this.route.steps.length - this.index };
+    const from = this.route.steps[this.index]?.from ?? last.to;
+    return { to: last.to, name: last.name, left: this.route.steps.length - this.index, from };
+  }
+
+  /** A stopped walk's new reason for the activity bar (an `@ok` that cannot walk it on); the caller records it. */
+  restate(reason: string): void {
+    if (this.status !== 'stopped' || this.reason === reason) return;
+    this.reason = reason;
+    this.publish();
   }
 
   /** The stopped route with only the steps it still owes (`KeptWay`), for `KeptResume`; null where none are kept. */

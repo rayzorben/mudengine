@@ -149,7 +149,8 @@ function travel(
       journey: null,
       unfinished: null,
       keptRoute: null,
-      noteEscaped: vi.fn()
+      noteEscaped: vi.fn(),
+      restate: vi.fn()
     },
     loops: {
       progress: NO_LOOP,
@@ -1851,7 +1852,7 @@ describe('Play after a Stop walks the steps the stop kept', () => {
       stopped = true;
       walker.walking = false;
       walker.progress = { ...IDLE_WALK, status: 'stopped', asked: true };
-      walker.unfinished = { to: '1/9', name: 'Bone Room', left: 2 };
+      walker.unfinished = { to: '1/9', name: 'Bone Room', left: 2, from: '1/2' };
       walker.keptRoute = KEPT;
       made.travel.walkEnded(false);
     });
@@ -1895,5 +1896,70 @@ describe('Play after a Stop walks the steps the stop kept', () => {
     walker.stop('a door');
     moving.startMoving(null, null);
     expect(parts.errands.planFromHere).toHaveBeenCalled();
+  });
+
+  /*
+   * Rayzor on OCI, 2026-12-08: Brakkle's `@wait (HP's too low)` stopped the
+   * walk to Bank of Godfrey and his `@ok` a second later was refused as 60
+   * steps away. The way planned after the fight was priced longer than the
+   * steps the route still owed, and Rayzor had not moved.
+   */
+  describe("a member's @ok", () => {
+    /** A way to 1/9 of `length` steps, as a plan priced after the fight. */
+    function wayOf(length: number): Route {
+      const steps = Array.from({ length }, (_, i) => ({
+        from: `1/${100 + i}`,
+        to: i === length - 1 ? '1/9' : `1/${101 + i}`,
+        name: 'Bone Room',
+        command: 'n'
+      }));
+      return { steps, cost: length, blocked: false } as unknown as Route;
+    }
+
+    it('walks the route on from the room it stopped in, however its way is priced now', () => {
+      const { travel: moving, parts, walker } = stoppable();
+      vi.mocked(parts.errands.planFromHere).mockReturnValue(wayOf(62));
+      moving.pace('Brakkle', false, false);
+      expect(walker.stop).toHaveBeenCalled();
+      moving.pace('Brakkle', true, false);
+      expect(walker.start).toHaveBeenCalled();
+      expect(walker.restate).not.toHaveBeenCalled();
+    });
+
+    it('measures from the stop room, priced now, once the character has left it', () => {
+      const { travel: moving, parts, walker } = stoppable(7);
+      vi.mocked(parts.errands.planFromHere).mockReturnValue(wayOf(62));
+      // From the stop's room, priced now, the way is 60 steps longer than the 2 it owed.
+      vi.mocked(parts.errands.routeBetween).mockReturnValue(wayOf(60));
+      moving.pace('Brakkle', false, false);
+      moving.pace('Brakkle', true, false);
+      expect(parts.errands.routeBetween).toHaveBeenCalledWith('1/2', '1/9', 'walk');
+      expect(walker.start).toHaveBeenCalled();
+    });
+
+    it('leaves a route that is now farther off stopped, saying why in its reason', () => {
+      const { travel: moving, parts, walker, notices } = stoppable(7);
+      vi.mocked(parts.errands.planFromHere).mockReturnValue(wayOf(62));
+      vi.mocked(parts.errands.routeBetween).mockReturnValue(wayOf(2));
+      moving.pace('Brakkle', false, false);
+      moving.pace('Brakkle', true, false);
+      const why = t('session.move.tooFarForRemote', {
+        who: 'Brakkle',
+        name: 'Bone Room',
+        stepCount: 60
+      });
+      expect(walker.start).not.toHaveBeenCalled();
+      expect(walker.restate).toHaveBeenCalledWith(why);
+      expect(notices).toContain(why);
+    });
+
+    it('says so where the way from the stop room cannot be priced, and measures by what was owed', () => {
+      const { travel: moving, parts, walker, notices } = stoppable(7);
+      vi.mocked(parts.errands.planFromHere).mockReturnValue(wayOf(62));
+      moving.pace('Brakkle', false, false);
+      moving.pace('Brakkle', true, false);
+      expect(notices).toContain(t('session.move.wanderFromLeft', { name: 'Bone Room' }));
+      expect(walker.start).not.toHaveBeenCalled();
+    });
   });
 });

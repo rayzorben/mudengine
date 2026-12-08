@@ -7818,8 +7818,11 @@ session:
     planMoved: Planning the way again, since a door, a key, a toll or a setting has changed since the stop.
     planDeadlier: Planning the way again, since more of it is deadly than at the stop.
     theLoop: the loop
-    tooFarForRemote: '{who} said the party is ready, but {name} is {stepCount} steps from here.
-      Press play to walk back to it.'
+    tooFarForRemote: '{who} said the party is ready, but {name} is {stepCount} steps farther away
+      than when it stopped. Press play to walk on.'
+    wanderFromLeft:
+      'No way from the room the route stopped in to {name} can be found now, so how far
+      this character has moved is measured against the steps the route still had to walk.'
   finds:
     coins: coins
     forgot: 'Forgot the {what} found in {room}.'

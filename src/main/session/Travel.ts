@@ -236,6 +236,7 @@ export interface TravelParts {
     | 'unfinished'
     | 'keptRoute'
     | 'noteEscaped'
+    | 'restate'
   >;
   readonly loops: Pick<
     LoopRunner,
@@ -1458,14 +1459,27 @@ export class Travel implements SessionModule {
     // stalled evening the resume exists to prevent.
     if ('refused' in answer) this.session.notice(answer.refused);
     if ('confirm' in answer) {
-      this.session.notice(
-        t('session.move.tooFarForRemote', {
-          who,
-          name: answer.confirm.name,
-          stepCount: answer.confirm.steps
-        }),
-        'hunt-resume-ask'
-      );
+      const why = t('session.move.tooFarForRemote', {
+        who,
+        name: answer.confirm.name,
+        stepCount: answer.confirm.steps
+      });
+      // Every refusal is recorded; the stop's reason is restated so the activity bar stops saying the party waits.
+      this.session.notice(why, 'hunt-resume-ask');
+      switch (answer.confirm.kind) {
+        case 'route':
+          this.walker.restate(why);
+          return;
+        case 'loop':
+          this.loops.restate(why);
+          return;
+        case 'back':
+          return;
+        default: {
+          const unreached: never = answer.confirm.kind;
+          return unreached;
+        }
+      }
     }
   }
 
@@ -3411,7 +3425,7 @@ export class Travel implements SessionModule {
         ? kept.route
         : this.errands.planFromHere(owed.to, {}, 'walk', this.allowingFor(owed.to));
     if (typeof plan === 'string') return { refused: plan };
-    const wandered = plan.steps.length - owed.left - this.backSteps;
+    const wandered = plan.steps.length - this.stepsOwedNow(owed, plan) - this.backSteps;
     if (this.tooFar(wandered, confirmed)) {
       return { confirm: { kind: 'route', name: owed.name, steps: wandered } };
     }
@@ -3422,6 +3436,23 @@ export class Travel implements SessionModule {
     // what makes the pack matter, and resuming is being about to travel.
     const refused = this.walkForPlayer(plan);
     return refused === null ? { started: true } : { refused };
+  }
+
+  /**
+   * The steps the stopped route owed, priced as `plan` is: the wander is
+   * `plan` less this, so both sides are one traveller's, as a lap's are
+   * (`stepsFromStop`). `owed.left` was priced at the start, before the fights,
+   * health and odds since; against a plan made now it read a character
+   * standing in the room it stopped in as 60 steps off (Rayzor on OCI,
+   * 2026-12-08, an `@ok` refused three times). Where the way from the stop's
+   * room cannot be priced, `left` is the figure.
+   */
+  private stepsOwedNow(owed: UnfinishedRoute, plan: Route): number {
+    if (roomAddress(this.tracker.current.room) === owed.from) return plan.steps.length;
+    const now = this.stepsBetween(owed.from, owed.to);
+    if (now !== null) return now;
+    this.session.notice(t('session.move.wanderFromLeft', { name: owed.name }), 'hunt-resume-ask');
+    return owed.left;
   }
 
   /**

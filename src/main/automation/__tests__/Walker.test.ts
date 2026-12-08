@@ -648,6 +648,17 @@ describe('one step at a time', () => {
     expect(walker.keptRoute).toBeNull();
   });
 
+  it('says where a stopped route stood, and its reason again only while stopped', () => {
+    walker.start(ROUTE, at(1, 1));
+    walker.restate('Brakkle is ready, but it is far');
+    expect(walker.progress.reason).toBeNull();
+    walker.onCharacter(at(1, 2));
+    walker.stop('Brakkle asked the party to wait');
+    expect(walker.unfinished).toEqual({ to: '1/3', name: 'Third Room', left: 1, from: '1/2' });
+    walker.restate('Brakkle is ready, but it is far');
+    expect(walker.progress.reason).toBe('Brakkle is ready, but it is far');
+  });
+
   it('takes rooms off a stopped way as the character walks it by hand', () => {
     walker.start(ROUTE, at(1, 1));
     walker.stop('told to');

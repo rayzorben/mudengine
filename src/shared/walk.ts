@@ -329,6 +329,8 @@ export interface UnfinishedRoute {
   to: RoomId;
   name: string;
   left: number;
+  /** The room the stopped route's next step leaves from. */
+  from: RoomId;
 }
 
 /**
