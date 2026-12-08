@@ -567,20 +567,6 @@ export class AutoCombat implements SessionModule {
   /** Whether a step is outstanding, as of the last line. See `movePending`. */
   private movePendingNow = false;
   /**
-   * When the last arrival sentence came in, waiting for the state it produced.
-   *
-   * `onBlock` runs before the tracker applies the block and `onCharacter`
-   * after, so this is how the two halves of one fact meet: the sentence says
-   * something walked in, and the state that follows says whether the realm
-   * could place it. See `confirmArrival`.
-   *
-   * A timestamp rather than a flag because the state change is not guaranteed
-   * — an arrival the room had already listed changes nothing, and nothing
-   * would come to clear it — and a flag left standing would spend a command
-   * on the next unrelated change instead.
-   */
-  private arrivedAt = 0;
-  /**
    * The last decision written down, so the same one is not written again.
    *
    * Cleared on `reset()` with everything else: a new session's first refusal is
@@ -769,7 +755,6 @@ export class AutoCombat implements SessionModule {
     this.retreating = false;
     this.standDownUntil = 0;
     this.movePendingNow = false;
-    this.arrivedAt = 0;
     this.lastDecision = null;
     this.clearRound();
   }
@@ -1055,15 +1040,6 @@ export class AutoCombat implements SessionModule {
         return;
 
       /*
-       * Something walked in. Whether the realm could *place* it is not known
-       * yet — the tracker has not applied this block — so the answer is read
-       * off the state that follows. See `confirmArrival`.
-       */
-      case 'mob-arrives-room':
-        this.arrivedAt = Date.now();
-        return;
-
-      /*
        * `Your spell has no effect on <name>.` ends this character's attack
        * with no `*Combat Off*` (`InitiateSpell`, `BreakCombat(false)`), and
        * the tracker ends the fight on it: Rayzor stood a round at 6 hit points
@@ -1242,7 +1218,6 @@ export class AutoCombat implements SessionModule {
       // Dead or gone: the next fight is chosen afresh. A namesake still
       // standing keeps it, since `aa` switches to that one by itself.
       if (this.focus !== null && !present.has(this.focus)) this.focus = null;
-      this.confirmArrival(was, state);
     }
 
     this.decide(state);
@@ -2959,59 +2934,6 @@ export class AutoCombat implements SessionModule {
       onSent: () => {
         this.rounds = 0;
       }
-    });
-  }
-
-  /**
-   * An arrival the realm could not place asks the room to say it again.
-   *
-   * The arrival sentence is the *only* announcement a monster walking in ever
-   * gets, and its name has to be read out of it by counting words: the verb is
-   * realm data (`MobType.MoveMessage`), so `A large lashworm crawls in from
-   * the west!` is parsed as a frame with everything before `in from` split
-   * into a name and a verb by position. That works — measured live, 152 of
-   * 152 — right up until it does not, and when it does not the occupant lands
-   * with **no disposition**, or as `unknown` outright, and nothing here will
-   * ever swing at it: `choose` declines an unplaceable monster and refuses an
-   * `unknown` on principle. The character then stands in the room being hit by
-   * something the client is looking straight at.
-   *
-   * `Also here:` prints the server's own spelling, which the realm's monster
-   * table can be asked about directly. So one re-read, on the arrival that
-   * could not be placed and no other — the listing that answers it never sets
-   * `arrivedAt`, which is what keeps this from re-reading its own answer.
-   *
-   * Three bounds, all the ones the periodic refresh has:
-   *
-   * - **`REREAD_ROOM`, not `l`.** A monster nobody can name is not a reason to
-   *   announce to everybody present that this character is looking around.
-   * - **Not while a step is unanswered.** The room block would be attributed
-   *   to the move, which is the expectation-queue bug in a new hat.
-   * - **`probe` band, coalesced**, so four things wandering in together are
-   *   one Enter rather than four.
-   */
-  private confirmArrival(was: CharacterState, state: CharacterState): void {
-    const arrived = this.arrivedAt;
-    this.arrivedAt = 0;
-    // Only the state change the sentence itself produced. A later one is
-    // answering something else.
-    if (arrived === 0 || Date.now() - arrived > tuning().combat.arrivalWindowMs) return;
-    if (this.movePending) return;
-
-    const before = new Set(was.room.occupants.map((who) => mobKey(who.name)));
-    const unplaced = state.room.occupants.some(
-      (who) => !before.has(mobKey(who.name)) && (who.kind !== 'mob' || who.disposition === null)
-    );
-    if (!unplaced) return;
-
-    this.queue.enqueue({
-      command: REREAD_ROOM,
-      priority: 'probe',
-      coalesceKey: 'combat-refresh',
-      // Worthless late, for the same reason the periodic read is: by then the
-      // room has been listed by something else or the thing has left.
-      expiresAt: Date.now() + tuning().combat.roundCommandExpiryMs,
-      reason: t('automation.combat.reasonArrivalUnplaced')
     });
   }
 

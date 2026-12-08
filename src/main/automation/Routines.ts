@@ -77,6 +77,7 @@ import { AgedFacts } from './AgedFacts';
 import { OncePerLevel } from './OncePerLevel';
 import { levelUnpriced, pricedLevelsPaid } from '../../shared/experience';
 import { UnlistedSearcher } from './UnlistedSearcher';
+import { ArrivalReread } from './ArrivalReread';
 import { StatAllAsk } from './StatAllAsk';
 import { PauseAnswer } from './PauseAnswer';
 
@@ -188,6 +189,8 @@ export class Routines implements SessionModule {
   private readonly unpriced = new OncePerLevel(levelUnpriced);
   /** A player searching here whom the room did not list. See `UnlistedSearcher`. */
   private readonly searcher: UnlistedSearcher;
+  /** A monster or player walking in: the room printed again at once. See `ArrivalReread`. */
+  private readonly arrivals: ArrivalReread;
   /** `stat a` once per basis, out of a fight (todo 45). See `StatAllAsk`. */
   private readonly statAll: StatAllAsk;
   /** Whether this session's own asks (`OWED_ON_ENTRY`) have been owed. */
@@ -207,6 +210,7 @@ export class Routines implements SessionModule {
     this.partyListing = new PartyListing(queue, () => this.config);
     this.stale = new StaleFacts(queue);
     this.searcher = new UnlistedSearcher(queue);
+    this.arrivals = new ArrivalReread(queue);
     this.statAll = new StatAllAsk(queue, (message, decision) =>
       this.events.notice?.(message, decision)
     );
@@ -253,6 +257,7 @@ export class Routines implements SessionModule {
     this.paid.reset();
     this.unpriced.reset();
     this.searcher.reset();
+    this.arrivals.reset();
     this.statAll.reset();
     this.entryOwed = false;
     this.selfLook.reset();
@@ -315,6 +320,7 @@ export class Routines implements SessionModule {
    */
   onCharacter(state: CharacterState): void {
     this.searcher.onCharacter(state);
+    this.arrivals.onCharacter(state);
     if (state.phase !== 'in-game') {
       /*
        * Out of the realm — the socket gone, or the exit to the menu — there is
@@ -655,6 +661,7 @@ export class Routines implements SessionModule {
     this.pause.onBlock(block, this.inRealm);
     if (!this.config.enabled) return;
     this.searcher.onBlock(block);
+    this.arrivals.onBlock(block);
     if (block.type === 'spellbook-refused') {
       const book = block.groups?.['book'];
       // A book never asked has no wrong ask to correct; the player's own typed word is theirs.

@@ -681,7 +681,7 @@ export class Expectations {
    * So `SessionManager`'s `command.length > 0` gate stays exactly as it was and
    * this is called beside it. It touches one field. Everything that re-reads a
    * room on the client's own behalf sends `REREAD_ROOM` — the walker's nudge,
-   * auto-combat's refresh and its unplaceable-arrival read, the idle
+   * auto-combat's refresh, the read on anything walking in, the idle
    * keep-alive — and every one of them produces a room block the client would
    * otherwise attribute to somebody else's move. That was the whole failure,
    * and routing the nudge through `observeCommand` would have fixed it by

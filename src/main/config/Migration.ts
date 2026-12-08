@@ -9864,6 +9864,8 @@ function theTuningBlockGainedKeys(
     dropKey('hunting', 'killGapMostMs');
     // Retired 2026-12-06 with the setting it became (todo 118): a refused sneak is asked again.
     dropKey('walk', 'sneakGiveUp');
+    // Retired 2026-12-08: `ArrivalReread` re-reads the room on every arrival.
+    dropKey('combat', 'arrivalWindowMs');
     const tallyAt = tuning.items.findIndex((item) => keyText(item) === 'tally');
     if (tallyAt !== -1) {
       tuning.items.splice(tallyAt, 1);

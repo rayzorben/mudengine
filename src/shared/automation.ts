@@ -42,8 +42,9 @@ export const PRIORITY = {
   /** Anything the person at the keyboard asked for, including login answers. */
   user: 60,
   /**
-   * Looking at a player standing in this room. Above walking, so the look is
-   * answered in the room the player was seen in rather than in the next one.
+   * Looking at a player standing in this room, and the reprint asked for when
+   * something walks in. Above walking, so the look is answered in the room the
+   * player was seen in rather than in the next one.
    */
   look: 55,
   /**

@@ -543,11 +543,6 @@ const TUNING_DEFAULTS = {
     engageCooldownMs: 4000,
     engageCooldownLeastMs: 1000,
     /**
-     * How long an arrival sentence stays pending its own state change. Short,
-     * because what it bounds is the case where the change never comes.
-     */
-    arrivalWindowMs: 2000,
-    /**
      * How long a typed `break` stands auto-combat down. The stand-down ends
      * early when the player attacks or the room changes; this is the backstop
      * for standing still.

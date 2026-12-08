@@ -266,6 +266,12 @@ describe('picking up after a lost connection', () => {
     const seen = wire(socket);
     const lists = (): number => seen().match(/\bpar(ty)?\r\n/g)?.length ?? 0;
     const prompt = '[HP=114/135,MA=9/123]:' + PROMPT_REPAINT;
+    // The bare Enter each walking in asks for (`ArrivalReread`), answered.
+    const rereads = (): number => seen().match(/(^|\n)\r\n/g)?.length ?? 0;
+    const answerReread = async (count: number): Promise<void> => {
+      await until(() => rereads() >= count);
+      socket.write(prompt);
+    };
     await placed(socket);
     socket.write(
       'Brakkle just entered the Realm.\r\nBrakkle walks into the room from the north.\r\n' +
@@ -273,6 +279,7 @@ describe('picking up after a lost connection', () => {
         prompt
     );
     await until(() => manager!.character.party.members.some((m) => m.name === 'Brakkle'));
+    await answerReread(1);
     manager.loops.start({ name: 'lap', stops: [{ room: 'Home 1/2140' }] }, manager.character);
 
     const before = lists();
@@ -299,6 +306,7 @@ describe('picking up after a lost connection', () => {
     );
     await until(() => /invite Brakkle\r\n/.test(seen()));
     expect(manager.character.room.occupants.filter((o) => o.name === 'Brakkle')).toHaveLength(1);
+    await answerReread(2);
 
     const joined = lists();
     socket.write('Brakkle started to follow you.\r\n' + prompt);
