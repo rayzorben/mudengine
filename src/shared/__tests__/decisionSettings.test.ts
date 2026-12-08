@@ -4,6 +4,7 @@ import { DEFAULT_CONFIG } from '../config';
 import {
   DECISION_KINDS,
   DECISION_SETTINGS,
+  isPrinted,
   settingsOf,
   type DecisionSettings
 } from '../decisionSettings';
@@ -60,5 +61,17 @@ describe('every automated decision has a setting (todo 118)', () => {
   it('never names the master switch, which stands behind every decision', () => {
     const named = DECISION_KINDS.filter((kind) => settingsOf(kind).includes('automation.enabled'));
     expect(named).toEqual([]);
+  });
+});
+
+describe('a decision recorded and not printed (the user, 2026-12-08)', () => {
+  it("keeps the leader's wait for a sneaking member out of the console", () => {
+    expect(isPrinted('walk-sneak-after-fight')).toBe(false);
+  });
+
+  it('prints every other notice, with a decision or without', () => {
+    expect(isPrinted(undefined)).toBe(true);
+    const unprinted = DECISION_KINDS.filter((kind) => !isPrinted(kind));
+    expect(unprinted).toEqual(['walk-sneak-after-fight']);
   });
 });

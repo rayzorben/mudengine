@@ -727,6 +727,18 @@ export type NoticeSink = (message: string, decision?: DecisionKind) => void;
 
 export const DECISION_KINDS = Object.keys(DECISION_SETTINGS) as readonly DecisionKind[];
 
+/**
+ * Decisions written to the activity log and the capture and not printed in
+ * the console (the user, 2026-12-08): the leader's wait for a sneaking member
+ * is shorter than a round and was printed after nearly every fight.
+ */
+const RECORDED_ONLY: ReadonlySet<DecisionKind> = new Set<DecisionKind>(['walk-sneak-after-fight']);
+
+/** Whether a notice about `decision` is printed in the console as well as recorded. */
+export function isPrinted(decision: DecisionKind | undefined): boolean {
+  return decision === undefined || !RECORDED_ONLY.has(decision);
+}
+
 /** The settings behind one decision; empty where it is exempt. */
 export function settingsOf(kind: DecisionKind): readonly SettingPath[] {
   const row: DecisionSettings = DECISION_SETTINGS[kind];

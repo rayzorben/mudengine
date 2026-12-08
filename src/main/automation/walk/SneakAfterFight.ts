@@ -6,8 +6,8 @@
  * with it (`Exits.cs:214`). Stepping in the second of the kill, Brakkle came
  * into the next fight in plain sight and swung without a backstab. Held for
  * what is left of `party.sneakWaitMs` from the moment the room cleared,
- * only in that room, never with a monster here. Each hold is said, so the
- * activity log has every one. See `mudengine-automation` ›
+ * only in that room, never with a monster here. Each hold is recorded in the
+ * activity log and not printed (`isPrinted`). See `mudengine-automation` ›
  * parts/walking.md › *A leader stands while the party fights here*.
  */
 import { t } from '../../app/i18n';

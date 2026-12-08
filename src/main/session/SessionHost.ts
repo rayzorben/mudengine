@@ -31,7 +31,7 @@ import type { Loop } from '../../shared/loops';
 import type { CharacterState } from '../../shared/character';
 import { RATING_PENDING, type HuntRating } from './huntRater';
 import type { RoomReference } from '../../shared/world';
-import { hasSettingField, type DecisionKind } from '../../shared/decisionSettings';
+import { hasSettingField, isPrinted, type DecisionKind } from '../../shared/decisionSettings';
 import { Backscroll } from './Backscroll';
 import { MarkBook } from './MarkBook';
 import { MARKS_FILE } from './markFile';
@@ -693,7 +693,7 @@ export class SessionHost {
           debug.notice(message);
           // In the capture too: a refusal said only on screen left nothing to read afterwards.
           this.slots.get(id)?.capture?.notice(message, decision);
-          this.options.notice(noticeOf(id, message, decision));
+          if (isPrinted(decision)) this.options.notice(noticeOf(id, message, decision));
         },
         legRefused: (leg) => this.slots.get(id)?.capture?.legRefused(leg),
         learned: (discoveries) =>
