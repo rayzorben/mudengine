@@ -1873,6 +1873,7 @@ palette:
     debugHint: raw, framed, classified
     hideHelpLabel: Hide the help
     showHelpLabel: Help
+    portraitLabel: View character profile image
     checkUpdatesLabel: Check for updates
     hideDebugLabel: Hide the debug window
     showDebugLabel: Show the debug window

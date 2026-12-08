@@ -24,6 +24,7 @@ import LoopsModal from './components/LoopsModal';
 import PhoneShell from './components/phone/PhoneShell';
 import HomeBrowser from './components/HomeBrowser';
 import HelpScreen from './components/HelpScreen';
+import PortraitLightbox from './components/PortraitLightbox';
 import { TOOLBAR_ACTIONS } from './lib/toolbar';
 import { liveSheetOf } from './lib/liveSheet';
 import { useToolbarPins } from './hooks/useToolbarPins';
@@ -45,6 +46,7 @@ import { useConsoleWidth } from './hooks/useConsoleWidth';
 import { useLoopBuilder } from './hooks/useLoopBuilder';
 import { useLoopsModal } from './hooks/useLoopsModal';
 import { useHelpScreen } from './hooks/useHelpScreen';
+import { usePortraitViewer } from './hooks/usePortraitViewer';
 import { useUpdateCenter } from './hooks/useUpdateCenter';
 import { useOpenState } from './hooks/useOpenState';
 import ThemePicker from './components/ThemePicker';
@@ -405,14 +407,11 @@ export default function App() {
    * Deferred a frame so it lands after React has committed whatever closed; a
    * command that parks focus elsewhere on purpose opts out with `movesFocus`.
    *
-   * **And it stands down for a dialog that has taken the caret meanwhile.** A
-   * palette command that reveals a path answers from main a moment later, and
-   * the home browser that answer opens focuses itself on mount — in the same
-   * frame this deferred return was waiting for. Unconditional, the return took
-   * the caret back off the dialog, its own Escape then went to the game, and
-   * the web smoke's Escape on the options-file listing failed two runs in
-   * three (2026-09-07). A dialog hands the caret back on its own exit, which is
-   * the rule that makes standing down here correct rather than lenient.
+   * It stands down for a dialog that took the caret meanwhile: a palette
+   * command that reveals a path answers from main a moment later, and the home
+   * browser it opens focuses itself in the frame this return waits for. Taking
+   * the caret back sent its Escape to the game (the web smoke failed two runs in
+   * three, 2026-09-07). A dialog hands the caret back on its own exit.
    */
   // The game view, or the classic one (todo 140); its command layer is where focus settles.
   const game = useGameView(config.gameView, activeTerminal, size.cols);
@@ -466,6 +465,7 @@ export default function App() {
   });
   const trips = useTripDialogs(session, returnFocus);
   const { helpOpen, toggleHelp, closeHelp } = useHelpScreen(returnFocus);
+  const { viewing, view: viewPortrait, close: closePortrait } = usePortraitViewer(returnFocus);
   const { check: checkForUpdates } = useUpdateCenter();
   const themePicker = useOpenState(returnFocus);
 
@@ -849,6 +849,7 @@ export default function App() {
     toggleRail,
     toggleDebug,
     toggleHelp,
+    viewPortrait,
     checkForUpdates,
     toggleLoops: loopsModal.toggle,
     trips: trips.opens,
@@ -887,7 +888,8 @@ export default function App() {
     paletteOpen ||
     loopsModal.open ||
     settingsOpen ||
-    helpOpen;
+    helpOpen ||
+    viewing !== null;
   useHotkeys([
     // Each chord is `CLIENT_KEYS`'s; the connection's are `useConnectionKeys`, the tabs' `useTabKeys`.
     { ...CLIENT_KEYS.palette, run: togglePalette },
@@ -907,25 +909,11 @@ export default function App() {
       }
     },
     { ...CLIENT_KEYS.route, run: toggleRoute },
-    /*
-     * Escape dismisses the topmost thing that is open, and is bound only while
-     * something is, so a bare Escape reaches the game the rest of the time.
-     * The palette holds focus and handles its own; the rail cannot, since
-     * focus is still in the terminal, so it needs a window-level key.
-     * A slide-out is topmost while open and owns its own Escape (it listens in
-     * capture, as this does, and both listeners fire), so nothing here claims
-     * the key until it has gone. Otherwise Escape closed the panel and the rail.
-     */
     { ...CLIENT_KEYS.settings, run: openSettings },
     /*
-     * A dialog that holds the caret owns its own Escape (`covered`), so a
-     * window binding firing as well would put two surfaces away with one
-     * keystroke: the failure `useHotkeys` records for the diagnostics rail
-     * eating the Talk card's Escape. Below that, the topmost of the route
-     * panel, an enlarged card, the search bar, the rail (`railShown`: the game
-     * view hides it) and the debug window takes it; its controls `keepFocus`,
-     * so unbound, Escape went to the realm. The theme picker is drawn over
-     * them all and the first match runs, so it goes first.
+     * Escape puts away the topmost thing open, bound only while something is
+     * and never while a slide-out or a dialog owns it (`covered`). The order and
+     * why each stands down: `mudengine-ui` › `parts/input.md`, *Escape puts away*.
      */
     ...(!covered && themePicker.open ? [{ key: 'Escape', run: themePicker.close }] : []),
     ...(!covered && routeOpen ? [{ key: 'Escape', run: closeRoute }] : []),
@@ -988,7 +976,8 @@ export default function App() {
     stepBackIn,
     selectPlayer,
     selectGang: slideOuts.selectGang,
-    cardAsks
+    cardAsks,
+    viewPortrait
   });
   /** The chrome every card wears, and a put-away card's handles. */
   const { chromeFor, pinnedChrome, grabCard, floatCard } = useCardChrome(
@@ -1388,6 +1377,14 @@ export default function App() {
         <HomeBrowser onClose={closeBrowser} pick={browsing.pick} start={browsing.start} />
       )}
       {helpOpen && <HelpScreen onClose={closeHelp} />}
+      {viewing !== null && (
+        <PortraitLightbox
+          api={api}
+          name={profileNameFor(viewing)}
+          onClose={closePortrait}
+          session={viewing}
+        />
+      )}
       {themePicker.open && <ThemePicker onClose={themePicker.close} themes={themes} />}
       {/*
         Play asked back: the character has wandered a long way from what it was

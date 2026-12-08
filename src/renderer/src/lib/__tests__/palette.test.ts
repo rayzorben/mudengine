@@ -106,6 +106,7 @@ function deps(over: Partial<PaletteDeps> = {}): PaletteDeps {
     toggleRail: vi.fn(),
     toggleDebug: vi.fn(),
     toggleHelp: vi.fn(),
+    viewPortrait: vi.fn(),
     checkForUpdates: null,
     toggleThemes: vi.fn(),
     toggleLoops: vi.fn(),
@@ -307,6 +308,15 @@ describe('the palette commands', () => {
     help.run();
     expect(toggleHelp).toHaveBeenCalledOnce();
     expect(help.movesFocus).toBe(true);
+  });
+
+  it("shows the shown character's portrait whole, only with a character on screen", () => {
+    const viewPortrait = vi.fn();
+    const portrait = find('portrait:view', { viewPortrait });
+    portrait.run();
+    expect(viewPortrait).toHaveBeenCalledWith(HERO);
+    expect(portrait.movesFocus).toBe(true);
+    expect(ids({ session: NO_SESSION })).not.toContain('portrait:view');
   });
 
   it('checks for updates only on a host that updates itself', () => {

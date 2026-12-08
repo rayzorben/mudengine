@@ -61,6 +61,7 @@ export function cardInputs(
     stepBackIn: noop,
     selectPlayer: noop,
     selectGang: noop,
-    cardAsks: { resetStats: noop, earlierTalk: noop }
+    cardAsks: { resetStats: noop, earlierTalk: noop },
+    viewPortrait: noop
   };
 }

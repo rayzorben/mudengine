@@ -9577,9 +9577,10 @@ button.gear-fold:hover:not(:disabled) {
  * The art server draws the whole figure, 832x1216, and the head falls between
  * 4% and 34% of the height, centred (three drawings measured 2026-10-27). The
  * cover crop above keeps the top 68%; this enlarges the head's band to fill
- * the circle.
+ * the circle, and the Self card's square.
  */
-.char-badge[data-picture='drawn'] img {
+.char-badge[data-picture='drawn'] img,
+.self-portrait[data-picture='drawn'] > img {
   transform: scale(2.28);
   transform-origin: 50% 10.4%;
 }
@@ -21452,6 +21453,13 @@ tr:hover .row-action.worn,
 
 .card[data-card-size='large'] .self-portrait {
   --portrait: 5.5em;
+}
+
+/* The drawn portrait, pressed to show it whole (`PortraitLightbox`). */
+button.self-portrait {
+  border: 0;
+  cursor: zoom-in;
+  padding: 0;
 }
 
 .self-portrait > img {

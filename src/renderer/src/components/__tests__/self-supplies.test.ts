@@ -12,6 +12,7 @@ import { mount } from '../../hooks/__tests__/mount';
 import { EMPTY_CHARACTER } from '@shared/character';
 import type { SessionId } from '@shared/ipc';
 import type { SupplyItem } from '@shared/packConfig';
+import { NO_PORTRAIT } from '@shared/portrait';
 
 /*
  * Todo 149: the Self card's Supplies face. The bin removes its row and a Min
@@ -69,7 +70,12 @@ function draw(supplies: SupplyList): void {
         session: SESSION,
         profileName: 'Rayzor',
         supplies,
-        suppliesOn: true
+        suppliesOn: true,
+        portraits: {
+          portrait: async () => NO_PORTRAIT,
+          onPortrait: () => () => undefined
+        },
+        viewPortrait: () => undefined
       })
     )
   );

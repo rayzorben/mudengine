@@ -1,7 +1,9 @@
 /**
  * The drawn portrait at full size over the character panel, from a press on
  * the small one (todo 20261019-0931-01): Copy puts it on the clipboard as a
- * PNG, Save writes the file as drawn. Esc or × goes back to the panel.
+ * PNG, Save writes the file as drawn. Esc or × goes back to the panel. Over
+ * the window (`PortraitLightbox`) it can open before a portrait is drawn, and
+ * says why in the picture's place.
  */
 import { memo, useCallback, useEffect, useRef, useState, type KeyboardEvent } from 'react';
 
@@ -31,14 +33,17 @@ async function pngOf(src: string): Promise<string | null> {
   return canvas.toDataURL('image/png');
 }
 
+/** The drawing, or before one is drawn why not, said in its place with nothing to copy or save. */
+type Shown = { src: string; why?: string } | { src: null; why: string };
+
 function PortraitViewer({
   src,
+  why,
   name,
   api,
   session,
   onClose
-}: {
-  src: string;
+}: Shown & {
   name: string;
   api: Pick<IpcApi, 'copyImage' | 'savePortrait'>;
   session: SessionId;
@@ -64,8 +69,8 @@ function PortraitViewer({
     return () => window.removeEventListener('focus', takeBack);
   }, [takeBack]);
 
-  const copy = (): void => {
-    pngOf(src)
+  const copy = (drawn: string): void => {
+    pngOf(drawn)
       .then((png) => (png === null ? false : api.copyImage(png)))
       .then(
         (copied) =>
@@ -107,28 +112,34 @@ function PortraitViewer({
       aria-modal="true"
       onKeyDown={onKeyDown}
       role="dialog"
+      // A press on the picture takes the caret here, where Esc is still heard.
+      tabIndex={-1}
     >
-      <img alt={name} src={src} />
+      {src === null ? <p className="gv-quiet">{why}</p> : <img alt={name} src={src} />}
       <div className="gv-portrait-viewer-bar">
         {said !== null && <span className="gv-quiet">{said}</span>}
-        <button
-          aria-label={t('game.sheet.portraitCopy')}
-          className="gv-icon-button"
-          onClick={copy}
-          title={t('game.sheet.portraitCopy')}
-          type="button"
-        >
-          <Icon name="copy" />
-        </button>
-        <button
-          aria-label={t('game.sheet.portraitSave')}
-          className="gv-icon-button"
-          onClick={save}
-          title={t('game.sheet.portraitSave')}
-          type="button"
-        >
-          <Icon name="download" />
-        </button>
+        {src !== null && (
+          <>
+            <button
+              aria-label={t('game.sheet.portraitCopy')}
+              className="gv-icon-button"
+              onClick={() => copy(src)}
+              title={t('game.sheet.portraitCopy')}
+              type="button"
+            >
+              <Icon name="copy" />
+            </button>
+            <button
+              aria-label={t('game.sheet.portraitSave')}
+              className="gv-icon-button"
+              onClick={save}
+              title={t('game.sheet.portraitSave')}
+              type="button"
+            >
+              <Icon name="download" />
+            </button>
+          </>
+        )}
         <button
           aria-label={t('game.sheet.portraitClose')}
           className="gv-icon-button"

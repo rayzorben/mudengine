@@ -17,7 +17,7 @@ import { figure } from '../../lib/stats';
 import type { ItemArtIndex } from '../../lib/itemArt';
 
 /** Why the panel shows something other than the drawn portrait, or null when it is the drawn one. */
-function statusLine(status: PortraitStatus): string | null {
+export function statusLine(status: PortraitStatus): string | null {
   switch (status.kind) {
     case 'drawn':
       return null;

@@ -5,7 +5,10 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { EMPTY_CHARACTER } from '@shared/character';
 import PortraitHead from '../game/PortraitHead';
 import PortraitViewer from '../game/PortraitViewer';
+import PortraitLightbox from '../PortraitLightbox';
+import SelfHero from '../SelfHero';
 import { mount } from '../../hooks/__tests__/mount';
+import { t } from '../../lib/i18n';
 
 const probe = mount();
 afterEach(() => {
@@ -64,6 +67,62 @@ describe('the portrait in the character panel', () => {
     const dialog = probe.root().find((node) => node.props.role === 'dialog');
     act(() => dialog.props.onKeyDown({ key: 'Escape', preventDefault: vi.fn(), stopPropagation }));
     expect(stopPropagation).toHaveBeenCalled();
+    expect(onClose).toHaveBeenCalledOnce();
+  });
+});
+
+/* Outside the game view: the Self card's picture, and the viewer over the window. */
+describe('the portrait outside the game view', () => {
+  const hero = (picture: string | null, onView: () => void) =>
+    createElement(SelfHero, {
+      progress: EMPTY_CHARACTER.progress,
+      race: null,
+      className: null,
+      title: 'Probe',
+      portrait: { picture, status: picture === null ? { kind: 'waiting' } : { kind: 'drawn' } },
+      onView
+    });
+
+  it("opens the drawn portrait from the Self card's picture", () => {
+    const onView = vi.fn();
+    probe.render(hero(DRAWN, onView));
+    const square = probe.root().find((node) => node.props['data-picture'] === 'drawn');
+    act(() => square.props.onClick());
+    expect(onView).toHaveBeenCalledOnce();
+  });
+
+  it('offers nothing to open before a portrait is drawn', () => {
+    probe.render(hero(null, vi.fn()));
+    expect(probe.root().findAllByType('button')).toEqual([]);
+  });
+
+  it('says why when there is no drawing yet, and Esc puts it away', async () => {
+    vi.stubGlobal('window', Object.assign(new EventTarget(), { requestAnimationFrame: vi.fn() }));
+    const onClose = vi.fn();
+    await act(async () => {
+      probe.render(
+        createElement(PortraitLightbox, {
+          api: {
+            portrait: async () => ({ picture: null, status: { kind: 'waiting' as const } }),
+            onPortrait: () => () => undefined,
+            copyImage: vi.fn(async () => true),
+            savePortrait: vi.fn(async () => ({ kind: 'dismissed' as const }))
+          },
+          session: 'probe',
+          name: 'Probe',
+          onClose
+        })
+      );
+    });
+    const said = probe
+      .root()
+      .findAllByType('p')
+      .map((node) => node.props.children);
+    expect(said).toEqual([t('game.sheet.portraitWaiting')]);
+    const dialog = probe.root().find((node) => node.props.role === 'dialog');
+    act(() =>
+      dialog.props.onKeyDown({ key: 'Escape', preventDefault: vi.fn(), stopPropagation: vi.fn() })
+    );
     expect(onClose).toHaveBeenCalledOnce();
   });
 });

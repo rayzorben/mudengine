@@ -20,9 +20,10 @@
  * First on the rail, before Vitals: the shipped arrangement is what a rail
  * that has never been arranged looks like, and the character is step one.
  */
-import { memo, useState } from 'react';
+import { memo, useCallback, useState } from 'react';
 
 import BentoCard, { type CardChrome, type CardTab } from './BentoCard';
+import type { PortraitApi } from './CharacterBadge';
 import CardTable, { type Column } from './CardTable';
 import Icon from './Icon';
 import { InventoryBody, type InventoryBodyProps } from './InventoryCard';
@@ -38,6 +39,7 @@ import type { SessionId } from '@shared/ipc';
 import { CAN_SEE_FROM, lightPhrase } from '@shared/light';
 import { carriedCount, stockCeiling, type SupplyCounter } from '@shared/supplies';
 import { CountInput, type SupplyList } from './SupplyControls';
+import { usePortrait } from '../hooks/usePortrait';
 import { useRememberedChoice } from '../hooks/useRemembered';
 import { useSupplyCounters } from '../hooks/useSupplyCounters';
 import { keepFocus } from '../lib/focus';
@@ -53,6 +55,10 @@ export interface SelfCardProps extends CardChrome, Omit<InventoryBodyProps, 'ret
   supplies: SupplyList;
   /** Whether the auto-buy switch is on, so an idle list can say why. */
   suppliesOn: boolean;
+  /** Where the art server's drawing of this character comes from. */
+  portraits: PortraitApi;
+  /** Shows that drawing whole over the window. */
+  viewPortrait(session: SessionId): void;
 }
 
 const FACES = ['self', 'pack', 'supplies'] as const;
@@ -151,9 +157,13 @@ function SelfCard({
   gear,
   loadWearer,
   goToRoom,
+  portraits,
+  viewPortrait,
   ...chrome
 }: SelfCardProps) {
   const [face, chooseFace] = useRememberedChoice(session, 'self-tab', FACE_IDS, FACE_IDS[0]!);
+  const portrait = usePortrait(portraits, session);
+  const onViewPortrait = useCallback(() => viewPortrait(session), [viewPortrait, session]);
   /* The PACK face's find row. Held, never remembered: a search is asked now. */
   const [finding, setFinding] = useState(false);
   const { progress, sight, room, attributeSpans: spans } = character;
@@ -200,6 +210,8 @@ function SelfCard({
       <SelfHero
         className={character.className}
         inspect={inspect}
+        onView={onViewPortrait}
+        portrait={portrait}
         progress={progress}
         race={character.race}
         title={title}

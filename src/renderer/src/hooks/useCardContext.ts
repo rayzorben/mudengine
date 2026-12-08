@@ -11,6 +11,7 @@ import type { AcquireItem } from '../lib/acquire';
 import { useCallback, useEffect, useMemo, useRef } from 'react';
 
 import type { CardChrome } from '../components/BentoCard';
+import type { PortraitApi } from '../components/CharacterBadge';
 import type { Inspect } from '../components/EntityName';
 import type { PlayerAsked } from '../components/PlayerFlyout';
 import type { SupplyList } from '../components/SupplyControls';
@@ -107,6 +108,10 @@ export interface CardContext {
   walkPage(paging: number, index: number): ReturnType<IpcApi['walkPage']>;
   /** The room pictures main holds, read and followed per character by the Room card. */
   roomArt: RoomArtApi;
+  /** The art server's drawing of each character, read and followed by the Self card. */
+  portraits: PortraitApi;
+  /** Shows a character's drawing whole over the window. */
+  viewPortrait(session: SessionId): void;
   /** What other players share with this character, read and followed by the Players card. */
   shares: SharedControlApi;
   lookupName(query: string): ReturnType<IpcApi['lookup']>;
@@ -306,6 +311,8 @@ export type CardApi = Pick<
   | 'walkPage'
   | 'roomArt'
   | 'onRoomArt'
+  | 'portrait'
+  | 'onPortrait'
   | 'shares'
   | 'onShares'
   | 'controlOpen'
@@ -367,6 +374,7 @@ export interface CardContextInputs
       | 'startLoop'
       | 'reverseLoop'
       | 'huntPanel'
+      | 'viewPortrait'
     >,
     Shown<
       | 'inspect'
@@ -454,6 +462,7 @@ export function useCardContext({
   goToRoom,
   huntPanel,
   createHunt,
+  viewPortrait,
   builder,
   openBuilder,
   startMoving,
@@ -770,6 +779,8 @@ export function useCardContext({
         walkPage: bound.walkPage,
         // The bridge itself: the session is the card's, and the bridge never changes.
         roomArt: api,
+        portraits: api,
+        viewPortrait,
         shares: api,
         lookupName: shown ? lookupName : bound.lookupName,
         chooseOnMap: shown ? chooseOnMap : null,
@@ -884,7 +895,8 @@ export function useCardContext({
       peekRoom,
       endPeek,
       huntPanel,
-      createHunt
+      createHunt,
+      viewPortrait
     ]
   );
 

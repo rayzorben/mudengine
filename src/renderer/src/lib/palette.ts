@@ -156,6 +156,8 @@ export interface PaletteDeps {
   toggleRail(): void;
   toggleDebug(): void;
   toggleHelp(): void;
+  /** Shows a character's drawn portrait whole over the window. */
+  viewPortrait(session: SessionId): void;
   /** Asks the channel and opens the update panel; null on a host that does not update itself. */
   checkForUpdates: (() => void) | null;
   toggleLoops(): void;
@@ -731,6 +733,20 @@ export function paletteCommands(deps: PaletteDeps): Command[] {
       movesFocus: true,
       run: deps.toggleHelp
     },
+    // The shown character's, as on the Self card; before it is drawn the viewer says why.
+    ...(deps.session === NO_SESSION
+      ? []
+      : [
+          {
+            id: 'portrait:view',
+            icon: 'user' as const,
+            label: t('palette.view.portraitLabel'),
+            group: 'view' as const,
+            keywords: ['portrait', 'picture', 'profile', 'image', 'avatar', 'drawing'],
+            movesFocus: true,
+            run: () => deps.viewPortrait(deps.session)
+          }
+        ]),
     // The caret goes to the console first: the panel opens when the channel answers.
     ...(deps.checkForUpdates === null
       ? []

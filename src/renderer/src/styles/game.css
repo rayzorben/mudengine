@@ -1386,6 +1386,7 @@ button.gv-portrait {
   padding: 16px;
   border-radius: inherit;
   background: var(--game-glass-strong);
+  outline: none;
 }
 
 .gv-portrait-viewer img {
@@ -1403,6 +1404,30 @@ button.gv-portrait {
 
 .gv-portrait-viewer-bar .gv-quiet {
   margin-right: auto;
+}
+
+/* The same viewer over the whole window, outside the game view (`PortraitLightbox`). */
+.portrait-lightbox {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  padding: 4vh 4vw;
+  background: var(--scrim);
+  animation: scrim-in var(--dur-control) var(--ease-out);
+}
+
+.portrait-lightbox-frame {
+  position: relative;
+  height: 100%;
+  border-radius: var(--r-card);
+  overflow: hidden;
+}
+
+/* Before a portrait is drawn, why, in the picture's place. */
+.gv-portrait-viewer > p {
+  place-self: center;
+  max-width: 48ch;
+  text-align: center;
 }
 
 .gv-portrait-why {

@@ -1,15 +1,16 @@
 /**
  * The head of the Self card's sheet: the character's picture beside who it is
  * (class and race) and the three figures read at a glance, level, lives and
- * experience. The picture is the bundled one for the race and class, else the
- * initial (`useCharacterPicture`); the art server's drawing needs the IPC
- * port, which a card does not hold. Drawn at every size, larger from large.
+ * experience. The picture is the art server's drawing, else the bundled one
+ * for the race and class, else the initial (`useCharacterPicture`). A press on
+ * the drawing shows it whole, as the game view's panel does. Drawn at every
+ * size, larger from large.
  */
 import { memo } from 'react';
 
 import EntityName, { type Inspect } from './EntityName';
 import type { Progress } from '@shared/character';
-import { NO_PORTRAIT } from '@shared/portrait';
+import type { PortraitView } from '@shared/portrait';
 import { useCharacterPicture } from '../hooks/useCharacterPicture';
 import { useItemArt } from '../hooks/useItemArt';
 import { t } from '../lib/i18n';
@@ -20,27 +21,47 @@ function SelfHero({
   race,
   className,
   title,
+  portrait,
+  onView,
   inspect
 }: {
   progress: Progress;
   race: string | null;
   className: string | null;
   title: string;
+  portrait: PortraitView;
+  /** The drawn portrait pressed: shown whole over the window. */
+  onView(): void;
   /** The class or race clicked: the realm's answer, as for anybody else's. */
   inspect?: Inspect;
 }) {
-  const { src, failed, initial } = useCharacterPicture(
+  const { src, failed, drawn, initial } = useCharacterPicture(
     useItemArt(),
-    NO_PORTRAIT,
+    portrait,
     race,
     className,
     title
   );
+  const picture = src === null ? undefined : drawn ? 'drawn' : 'kind';
+  const face = src === null ? initial : <img alt="" onError={failed} src={src} />;
   return (
     <div className="self-hero">
-      <span aria-hidden="true" className="self-portrait" data-picture={src !== null}>
-        {src === null ? initial : <img alt="" onError={failed} src={src} />}
-      </span>
+      {drawn ? (
+        <button
+          aria-label={t('game.sheet.portraitOpen')}
+          className="self-portrait"
+          data-picture={picture}
+          onClick={onView}
+          title={t('game.sheet.portraitOpen')}
+          type="button"
+        >
+          {face}
+        </button>
+      ) : (
+        <span aria-hidden="true" className="self-portrait" data-picture={picture}>
+          {face}
+        </span>
+      )}
       <div className="self-hero-facts">
         <span className={`self-hero-who${className ? '' : ' inert'}`}>
           {className === null ? '—' : <EntityName inspect={inspect} name={className} />}
