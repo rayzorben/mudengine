@@ -9855,6 +9855,7 @@ automation:
     offRoundsNoRounds: 'Not timing the run to the rounds: no round seen yet.'
     offRoundsNoSteps: 'Not timing the run to the rounds: not enough steps timed yet.'
     sneakAfterFight: 'Waiting {ms} ms for {names} to sneak before the next room.'
+    stepTakenBack: Something came into the room before the step was sent; checking the room again.
     holdingBlind: Blind; waiting here until you can see again.
     holdingHeld: Held fast; waiting here until you can move again.
     holdingPoisoned: Poisoned; waiting here until it runs its course.

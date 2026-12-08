@@ -76,6 +76,32 @@ describe('pacing', () => {
   });
 });
 
+describe('a socket read in progress', () => {
+  it('sends nothing, the emergency included, until the read is through', () => {
+    const waiting = new Set<() => void>();
+    let reading = true;
+    queue.dispose();
+    sent = [];
+    queue = new CommandQueue(base, {
+      send: (command) => sent.push(command),
+      afterRead: (then) => {
+        if (reading) waiting.add(then);
+        return reading;
+      }
+    });
+    queue.enqueue({ command: 'ne', priority: 'movement' });
+    queue.enqueue({ command: 'flee', priority: 'emergency' });
+    expect(sent).toEqual([]);
+    // The step is taken back on a later line of the same read.
+    queue.cancel((intent) => intent.command === 'ne');
+
+    reading = false;
+    for (const then of waiting) then();
+    expect(waiting.size).toBe(1);
+    expect(sent).toEqual(['flee']);
+  });
+});
+
 describe('priority', () => {
   it('sends the highest priority first', () => {
     queue.enqueue({ command: 'idle', priority: 'idle' });

@@ -555,7 +555,9 @@ describe('a quiet command asked from a card', () => {
     await new Promise((resolve) => setTimeout(resolve, ABANDON_MS + 200));
 
     expect(manager.ask('rm')).toBe(true);
-    await until(() => sentRm() === 2, 6000);
+    // Behind the probes the host never answers, each written off at `ackTimeoutMs`: a
+    // prompt counts only for what went before its read (`QueueEvents.afterRead`).
+    await until(() => sentRm() === 2, 12000);
     await until(() => lines.filter((line) => line.plain === 'Location: 1,2140').length === 2);
     await new Promise((resolve) => setTimeout(resolve, 200));
 
@@ -563,7 +565,7 @@ describe('a quiet command asked from a card', () => {
     expect(fed).not.toContain('Location: 1,2140');
     expect(fed).not.toMatch(/(?:\n|\[K)rm\r\n/);
     expect(fed).toContain('Obvious exits: ');
-  }, 15000);
+  }, 25000);
 });
 
 /*

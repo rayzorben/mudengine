@@ -707,9 +707,8 @@ export class SessionManager {
         } else {
           this.tracker.observeReread();
         }
-        // The arbiter's own `train stats` arms the hold as a typed one does. Safe
-        // inside this callback: one drain sends one command, and the hold empties
-        // what it would have scheduled next.
+        // The arbiter's own `train stats` arms the hold as a typed one does. Safe inside this
+        // callback: one drain sends one command, and the hold empties what it would have scheduled.
         this.statHold.noteSent(command, Date.now());
         this.statScreen.noteSent(command, 'automation');
         // `intent.secret` is the login's own answer about *this* command; the
@@ -741,7 +740,8 @@ export class SessionManager {
       clearTypedLine: () => this.send('\r'),
       unavailable: (command) => this.vocabulary.wordUnavailable(command),
       connected: () => this.client.connected,
-      inRealm: () => this.tracker.current.phase === 'in-game'
+      inRealm: () => this.tracker.current.phase === 'in-game',
+      afterRead: (then) => this.chunk.afterRead(then)
     });
 
     const onTheGround = (): boolean => this.grounded.down;

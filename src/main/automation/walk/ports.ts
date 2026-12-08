@@ -380,7 +380,7 @@ export interface WalkInFlight {
 }
 
 /** Which queued intents a cancel keeps. */
-export type IntentFilter = (intent: Pick<Intent, 'coalesceKey'>) => boolean;
+export type IntentFilter = (intent: Pick<Intent, 'coalesceKey' | 'priority'>) => boolean;
 
 /**
  * The prefix of a lever command's coalescing key, new for every pull so none
@@ -391,3 +391,9 @@ export type IntentFilter = (intent: Pick<Intent, 'coalesceKey'>) => boolean;
 export const LEVER_PULL = 'lever-pull:';
 export const isLeverPull: IntentFilter = (intent) =>
   intent.coalesceKey?.startsWith(LEVER_PULL) === true;
+
+/** The walk's own commands: everything it queues goes in the `movement` band. */
+export const isWalkCommand: IntentFilter = (intent) => intent.priority === 'movement';
+
+/** A step, or an attempt on its way, still in the queue; a lever pull moves nobody. */
+export const isQueuedStep: IntentFilter = (intent) => isWalkCommand(intent) && !isLeverPull(intent);

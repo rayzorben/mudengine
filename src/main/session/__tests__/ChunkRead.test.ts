@@ -69,6 +69,30 @@ describe('reading one chunk off the socket', () => {
     expect(calls.filter((call) => call === 'settle')).toHaveLength(1);
   });
 
+  it('keeps what waits for the end of the chunk, once each, and runs it after the settle', () => {
+    const answers: boolean[] = [];
+    const { chunk, calls } = reading((read) => {
+      read.over();
+      const then = (): number => calls.push('drain');
+      answers.push(read.afterRead(then), read.afterRead(then));
+    });
+    chunk.read('one\r\n', 0);
+    expect(answers).toEqual([true, true]);
+    expect(calls.slice(-3)).toEqual(['paint', 'settle', 'drain']);
+    expect(chunk.afterRead(() => calls.push('now'))).toBe(false);
+    expect(calls.at(-1)).toBe('drain');
+  });
+
+  it('runs what waits for the end of a chunk whose line threw', () => {
+    const calls: string[] = [];
+    const { chunk } = reading((read) => {
+      read.afterRead(() => calls.push('drain'));
+      throw new Error('a line that broke');
+    });
+    expect(() => chunk.read('one\r\n', 0)).toThrow('a line that broke');
+    expect(calls).toEqual(['drain']);
+  });
+
   it('is read through again after a line that threw', () => {
     const { chunk } = reading(() => {
       throw new Error('a line that broke');

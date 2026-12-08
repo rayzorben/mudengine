@@ -2206,9 +2206,17 @@ export function fightIsRunning(state: CharacterState): boolean {
   return state.inCombat || state.combat.attackers.length > 0 || state.combat.target !== null;
 }
 
+/** A monster, or someone unknown: an occupant the client does not know is a player. */
+const notAPlayer = (occupant: RoomOccupant): boolean => occupant.kind !== 'player';
+
 /** Anything in the room that is not a player: a monster, or someone unknown. */
 export function monstersHere(state: CharacterState): boolean {
-  return state.room.occupants.some((occupant) => occupant.kind !== 'player');
+  return state.room.occupants.some(notAPlayer);
+}
+
+/** How many in the room are not players, as `monstersHere` reads them. */
+export function monstersCounted(state: CharacterState): number {
+  return state.room.occupants.filter(notAPlayer).length;
 }
 
 /** What says a fight is here when the state does not: asked of the session, never worked out. */

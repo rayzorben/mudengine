@@ -7,7 +7,7 @@
  */
 import { afterEach, beforeEach, vi } from 'vitest';
 
-import { CommandQueue, type Intent } from '../../CommandQueue';
+import { CommandQueue, type Intent, type QueueEvents } from '../../CommandQueue';
 import { Walker } from '../../Walker';
 import type { WalkerEvents } from '../ports';
 import { DEFAULT_CONFIG, type AutomationConfig } from '../../../../shared/config';
@@ -161,18 +161,23 @@ export interface Rig {
  * sends. `events` is laid over the recording ones; it may be a function of
  * the queue, for an event (a light, a ward) that proposes to it. `send`
  * replaces the recording, for a file that swaps its record mid-test
- * (`Walker.test.ts`).
+ * (`Walker.test.ts`). `afterRead` is the socket read's, for a test of a send
+ * held to the end of one (`StepRecall.test.ts`).
  */
 export function rig(
   events: WalkerEvents | ((queue: CommandQueue) => WalkerEvents) = {},
   config: AutomationConfig = CONFIG,
-  send?: (command: string) => void
+  send?: (command: string) => void,
+  afterRead?: QueueEvents['afterRead']
 ): Rig {
   const sent: string[] = [];
   const { notices, kinds, notice, kindOf } = noticeLog();
   const progress: WalkerProgress[] = [];
   const ends: Array<[boolean, string | null]> = [];
-  const queue = new CommandQueue(config, { send: send ?? ((command) => sent.push(command)) });
+  const queue = new CommandQueue(config, {
+    send: send ?? ((command) => sent.push(command)),
+    ...(afterRead === undefined ? {} : { afterRead })
+  });
   const { intents: offered, decisionOf } = recordOffers(queue);
   const walker = new Walker(config, queue, {
     notice,

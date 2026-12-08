@@ -3,7 +3,8 @@
  * tail fed and painted. It is the `ChunkGate` the casts and the rest ask
  * before a send: the server writes a combat round as one chunk and repaints
  * the prompt after every blow, so a heal chosen on the first of those prompts
- * is chosen for a part of the round's damage. See `mudengine-automation` ›
+ * is chosen for a part of the round's damage. The queue sends nothing until
+ * the chunk is read (`afterRead`). See `mudengine-automation` ›
  * `parts/recovery.md` › *A heal is sized on the chunk's last line*.
  */
 import type { ChunkGate } from '../../shared/automation';
@@ -32,6 +33,8 @@ export class ChunkRead implements ChunkGate {
   private reading = false;
   /** A send asked `over()` mid-chunk and was refused: `settle` is owed at the end. */
   private owed = false;
+  /** What asked to wait for the chunk's end (`afterRead`), each once. */
+  private readonly waiting = new Set<() => void>();
 
   constructor(
     private readonly parts: ChunkParts,
@@ -53,18 +56,39 @@ export class ChunkRead implements ChunkGate {
    */
   read(text: string, at: number): void {
     this.session.arrived(text);
-    this.reading = true;
     try {
-      for (const framed of this.parts.tokenizer.push(text)) this.session.publish(framed, at);
+      this.reading = true;
+      try {
+        for (const framed of this.parts.tokenizer.push(text)) this.session.publish(framed, at);
+      } finally {
+        this.reading = false;
+      }
+      this.parts.feed.partial(this.parts.tokenizer.buffered);
+      // A tail that is a finished prompt is framed in here, and acted on with the chunk read.
+      this.parts.paint.afterChunk(at);
+      if (!this.owed) return;
+      this.owed = false;
+      this.session.settle();
     } finally {
-      this.reading = false;
+      this.release();
     }
-    this.parts.feed.partial(this.parts.tokenizer.buffered);
-    // A tail that is a finished prompt is framed in here, and acted on with the chunk read.
-    this.parts.paint.afterChunk(at);
-    if (!this.owed) return;
-    this.owed = false;
-    this.session.settle();
+  }
+
+  /**
+   * Keeps `then` for the end of the chunk being read and answers true, or
+   * answers false outside one. Run once each, after `settle`, so the queue
+   * drains on what the whole chunk decided (`QueueEvents.afterRead`). A
+   * finished prompt in the tail is published before then, with the lines read.
+   */
+  afterRead(then: () => void): boolean {
+    if (this.reading) this.waiting.add(then);
+    return this.reading;
+  }
+
+  private release(): void {
+    const waiting = [...this.waiting];
+    this.waiting.clear();
+    for (const then of waiting) then();
   }
 
   /**

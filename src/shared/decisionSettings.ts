@@ -438,6 +438,10 @@ export const DECISION_SETTINGS = {
   'walk-dark-hold': ['automation.movement.provideLight'],
   'walk-follow-settle': { exempt: "a timeout: the leader's move lands first", since: '2026-10-13' },
   'walk-sneak-after-fight': ['automation.party.sneakWaitMs'],
+  'walk-step-taken-back': {
+    exempt: 'a monster came into the room before the step went',
+    since: '2026-12-07'
+  },
   'walk-player-took-over': { exempt: 'the player typed a move', since: '2026-10-13' },
   'walk-fight-hold': [
     'automation.combat.retaliate',

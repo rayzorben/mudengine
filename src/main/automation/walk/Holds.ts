@@ -28,6 +28,7 @@ import { tuning } from '../../app/tuning';
 import { countThreats } from '../RuleEngine';
 import { askWhere } from './Landings';
 import type { SneakAfterFight } from './SneakAfterFight';
+import type { StepRecall } from './StepRecall';
 import type { WalkClock } from './clock';
 import { isLeverPull, type IntentFilter, type WalkerEvents, type WalkInFlight } from './ports';
 
@@ -247,7 +248,9 @@ export class Holds {
     private readonly walk: HoldsWalk,
     private readonly clock: Pick<WalkClock, 'afterHold' | 'clear' | 'beating'>,
     /** The step out of a room just cleared of a fight, held for a member to sneak. */
-    private readonly sneaks: Pick<SneakAfterFight, 'noteRoom' | 'holdMs'>
+    private readonly sneaks: Pick<SneakAfterFight, 'noteRoom' | 'holdMs'>,
+    /** The step still queued when a monster comes into the room. */
+    private readonly recall: Pick<StepRecall, 'noteRoom' | 'cameIn'>
   ) {}
 
   configure(config: AutomationConfig): void {
@@ -1147,9 +1150,18 @@ export class Holds {
     return true;
   }
 
-  /** Every state, walking or not, for the beat after a fight (`SneakAfterFight`). */
+  /** Every state, walking or not, for the beat after a fight and for who comes in (`StepRecall`). */
   noteRoom(state: CharacterState): void {
     this.sneaks.noteRoom(state);
+    this.recall.noteRoom(state);
+  }
+
+  /** Someone came into the room with the step still queued: the step is taken back, said once. */
+  cameIn(): boolean {
+    if (!this.recall.cameIn()) return false;
+    this.walk.cancelQueued(isLeverPull);
+    this.events.notice?.(t('automation.walk.stepTakenBack'), 'walk-step-taken-back');
+    return true;
   }
 
   /**

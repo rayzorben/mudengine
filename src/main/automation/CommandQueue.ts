@@ -278,6 +278,16 @@ export interface QueueEvents {
    * the username prompt that followed, where the server echoes it.
    */
   inRealm?(): boolean;
+  /**
+   * With a socket read's lines still being read, keeps `then` for its end and
+   * answers true; with none, false (`ChunkRead.afterRead`). Nothing goes out
+   * in the middle of a read, the emergency included: the server writes a room
+   * and the monster that walks in behind it in one read, and Yang's step went
+   * 2 ms before `A stone elemental stomps in from the northeast.` was read
+   * (2026-12-07). Held, the step can be taken back (`walk/StepRecall.ts`). The
+   * read is read in one call, so this costs no time on the wire.
+   */
+  afterRead?(then: () => void): boolean;
 }
 
 export class CommandQueue {
@@ -348,6 +358,8 @@ export class CommandQueue {
    * that never comes.
    */
   private alone: { command: string; owed: number; since: number } | null = null;
+  /** The drain a socket read put off, run at its end; one function, so the read keeps it once. */
+  private readonly afterRead = (): void => this.pump();
 
   constructor(
     private config: AutomationConfig,
@@ -744,6 +756,9 @@ export class CommandQueue {
     this.reclaimStalled();
 
     if (this.pending.length === 0) return;
+    // Nor before the socket read in progress is read through (`QueueEvents.afterRead`). After
+    // the drop: a cast asked mid-read is unwanted there (`CastRound`), and its caster asks again.
+    if (this.events.afterRead?.(this.afterRead) === true) return;
 
     const now = Date.now();
     const wait = this.blockedFor(now);

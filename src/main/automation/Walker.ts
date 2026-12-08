@@ -53,11 +53,10 @@
  * the question and two answers to one question disagree the moment one is
  * edited.
  */
-import type { WalkHold, WalkKind, WalkerProgress, WalkStatus } from '../../shared/walk';
+import type { UnfinishedRoute, WalkHold, WalkKind, WalkerProgress } from '../../shared/walk';
+import { NUDGE_KEY, obstacleWords, paceOf, pathOf, portalLeftUnseen } from '../../shared/walk';
+import { wayAhead, type WalkStatus } from '../../shared/walk';
 import type { MobWaited } from '../../shared/mobRules';
-import { NUDGE_KEY, obstacleWords, paceOf } from '../../shared/walk';
-import { pathOf, portalLeftUnseen, wayAhead } from '../../shared/walk';
-import type { UnfinishedRoute } from '../../shared/walk';
 import type { HandAnswer } from '../../shared/barrierHands';
 import {
   roomAddress,
@@ -76,7 +75,8 @@ import { countMobs } from './RuleEngine';
 import { tuning } from '../app/tuning';
 import type { SessionModule } from './Module';
 import { WalkClock } from './walk/clock';
-import type { IntentFilter, WalkerEvents, WalkInFlight } from './walk/ports';
+import { isWalkCommand, type IntentFilter, type WalkerEvents } from './walk/ports';
+import type { WalkInFlight } from './walk/ports';
 import type { DecisionKind } from '../../shared/decisionSettings';
 import { Holds } from './walk/Holds';
 import { SneakBeforeStep } from './walk/Sneak';
@@ -91,6 +91,7 @@ import type { StepTimes } from './walk/StepTimes';
 import type { ArrivalClock } from './walk/ArrivalClock';
 import { OffRounds } from './walk/OffRounds';
 import { SneakAfterFight } from './walk/SneakAfterFight';
+import { StepRecall } from './walk/StepRecall';
 import { walkTimes, type WalkTimesRead } from './walk/WalkTimes';
 import { FoughtPath } from './walk/FoughtPath';
 import { walkStarted } from './walk/startWords';
@@ -252,7 +253,8 @@ export class Walker implements SessionModule {
         trapDisarmed: (step) => this.disarm.disarmed(step)
       },
       this.clock,
-      new SneakAfterFight()
+      new SneakAfterFight(),
+      new StepRecall(queue)
     );
     this.levers = new Levers(queue, events, {
       ...inFlight,
@@ -997,11 +999,9 @@ export class Walker implements SessionModule {
      * where it started, and the step-confirmation below would read a room the
      * character was chased into as the route having gone wrong.
      */
-    if (this.holds.current === 'fight') {
-      this.holds.resumeFromFight(state);
-      return;
-    }
-    if (this.offRounds.monsterCameIn(state)) return this.carryOn(state);
+    if (this.holds.current === 'fight') return this.holds.resumeFromFight(state);
+    // A monster in during an off-round wait, or before the queued step went (`StepRecall`).
+    if (this.offRounds.monsterCameIn(state) || this.holds.cameIn()) return this.carryOn(state);
 
     const step = this.route.steps[this.index];
     if (!step) return;
@@ -1789,7 +1789,7 @@ export class Walker implements SessionModule {
     // Anything not yet on the wire is still revisable; that is the point of the
     // queue. What has already gone cannot be recalled, and pretending otherwise
     // is how a "stopped" walk takes one more step.
-    this.queue.cancel((intent) => intent.priority === 'movement' && !sparing(intent));
+    this.queue.cancel((intent) => isWalkCommand(intent) && !sparing(intent));
     this.forgetNudge();
   }
 
