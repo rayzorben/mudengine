@@ -36,8 +36,8 @@ const walking: WalkProgress = {
   destination: 'Town Square',
   destinationRoom: { map: 1, room: 3 },
   ahead: [
-    { name: 'Market Street', room: { map: 1, room: 2 } },
-    { name: 'Somewhere Dark', room: null }
+    { command: 'n', name: 'Market Street', room: { map: 1, room: 2 } },
+    { command: 'e', name: 'Somewhere Dark', room: null }
   ]
 };
 

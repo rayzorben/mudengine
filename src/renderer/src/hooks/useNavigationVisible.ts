@@ -32,7 +32,9 @@ export function useNavigationVisible(
    * themselves.
    */
   const [walkStale, setWalkStale] = useState(false);
-  const finished = walk.status === 'arrived' || walk.status === 'stopped';
+  // A stopped walk with steps left stays: its way is kept to be walked by hand.
+  const finished =
+    walk.status === 'arrived' || (walk.status === 'stopped' && walk.ahead.length === 0);
 
   useEffect(() => {
     setWalkStale(false);

@@ -606,19 +606,50 @@ describe('one step at a time', () => {
     expect(walker.progress.path).toEqual(['1/2', '1/3']);
   });
 
-  /* Same rule as `step` and `hold`: a route that is no longer being walked
-     drawn over the map would be a plan the client is not following. */
-  it('publishes no path once the walk is over, however it ended', () => {
+  it('publishes no path once the walk has arrived', () => {
     walker.start(ROUTE, at(1, 1));
     walker.onCharacter(at(1, 2));
     walker.onCharacter(at(1, 3));
     expect(walker.progress.status).toBe('arrived');
     expect(walker.progress.path).toEqual([]);
+    expect(walker.progress.ahead).toEqual([]);
+  });
 
-    // And a walk stopped part-way, which still holds a route and an index.
+  /* The user, 2026-12-07: a stopped way stays drawn until a new one is planned. */
+  it("keeps a stopped walk's way until the next walk is planned", () => {
     walker.start(ROUTE, at(1, 1));
-    expect(walker.progress.path).not.toEqual([]);
     walker.stop('told to');
+    expect(walker.progress.path).toEqual(['1/1', '1/2', '1/3']);
+    expect(walker.progress.ahead.map((step) => step.command)).toEqual(['e', 'e']);
+
+    // A reconnect is no new plan.
+    walker.reset();
+    expect(walker.progress.path).toEqual(['1/1', '1/2', '1/3']);
+
+    walker.start(routeOf(ROUTE.steps[0]!), at(1, 1));
+    walker.stop('told to');
+    expect(walker.progress.path).toEqual(['1/1', '1/2']);
+    // And a lap planned without a leg to walk yet.
+    walker.forgetWay();
+    expect(walker.progress.path).toEqual([]);
+    expect(walker.progress.ahead).toEqual([]);
+  });
+
+  it('takes rooms off a stopped way as the character walks it by hand', () => {
+    walker.start(ROUTE, at(1, 1));
+    walker.stop('told to');
+
+    // Off the way, nothing comes off.
+    walker.onCharacter(at(1, 9));
+    expect(walker.progress.path).toEqual(['1/1', '1/2', '1/3']);
+
+    walker.onCharacter(at(1, 2));
+    expect(walker.progress.path).toEqual(['1/2', '1/3']);
+    expect(walker.progress.ahead).toEqual([
+      { command: 'e', name: 'Third Room', room: { map: 1, room: 3 } }
+    ]);
+
+    walker.onCharacter(at(1, 3));
     expect(walker.progress.path).toEqual([]);
   });
 
@@ -748,8 +779,8 @@ describe('stopping', () => {
     expect(ended).toEqual([t('automation.walk.reasonCombat')]);
   });
 
-  /* The map keeps a leg's line while the fight that stopped it runs, since its owner walks on after. */
-  it("keeps a leg's rooms on the map until the fight that stopped it ends", () => {
+  /* The map keeps a leg's line through the fight that stopped it, and after, until the next is planned. */
+  it("keeps a leg's rooms on the map through the fight that stopped it", () => {
     walker.start(ROUTE, at(1, 1), { asked: false, resumeAfterFight: false });
     const owed = walker.progress.path;
     walker.onCharacter(at(1, 1, { inCombat: true }));
@@ -759,24 +790,15 @@ describe('stopping', () => {
     expect(walker.progress.path).toEqual(owed);
 
     walker.onCharacter(at(1, 1));
-    expect(walker.progress.path).toEqual([]);
+    expect(walker.progress.path).toEqual(owed);
   });
 
-  it('drops the kept rooms when the leg is stopped during the fight', () => {
-    walker.start(ROUTE, at(1, 1), { asked: false, resumeAfterFight: false });
-    walker.onCharacter(at(1, 1, { inCombat: true }));
-    expect(walker.progress.path.length).toBeGreaterThan(0);
-
-    walker.stop('the loop ended');
-    expect(walker.progress.path).toEqual([]);
-  });
-
-  it("drops a player's own route from the map when a fight ends it", () => {
+  it("keeps a player's own route on the map when a fight ends it", () => {
     walker.start(ROUTE, at(1, 1), { resumeAfterFight: false });
     walker.onCharacter(at(1, 1, { inCombat: true }));
 
     expect(walker.progress.status).toBe('stopped');
-    expect(walker.progress.path).toEqual([]);
+    expect(walker.progress.path).toEqual(['1/1', '1/2', '1/3']);
   });
 
   /*
@@ -1276,8 +1298,8 @@ describe('progress', () => {
       step: { command: 'e', name: 'Second Room', to: { map: 1, room: 2 } },
       // Each room still to come, named and placed, so the card can open it (todo 1523).
       ahead: [
-        { name: 'Second Room', room: { map: 1, room: 2 } },
-        { name: 'Third Room', room: { map: 1, room: 3 } }
+        { command: 'e', name: 'Second Room', room: { map: 1, room: 2 } },
+        { command: 'e', name: 'Third Room', room: { map: 1, room: 3 } }
       ]
     });
 

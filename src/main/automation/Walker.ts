@@ -93,7 +93,7 @@ import { OffRounds } from './walk/OffRounds';
 import { SneakAfterFight } from './walk/SneakAfterFight';
 import { StepRecall } from './walk/StepRecall';
 import { walkTimes, type WalkTimesRead } from './walk/WalkTimes';
-import { FoughtPath } from './walk/FoughtPath';
+import { KeptWay } from './walk/KeptWay';
 import { walkStarted } from './walk/startWords';
 
 export class Walker implements SessionModule {
@@ -158,7 +158,7 @@ export class Walker implements SessionModule {
   readonly times: WalkTimesRead = this.clocks;
   private readonly stepTimes: StepTimes = this.clocks.steps;
   private readonly arrival: ArrivalClock = this.clocks.arrival;
-  private readonly fought = new FoughtPath();
+  private readonly kept = new KeptWay(); // the steps a stopped walk still owed, for the map
   private readonly offRounds: OffRounds; // a run's steps out of an empty room, timed to the rounds
   /** The `sn` before each step, and when not to ask (`walk/Sneak.ts`). */
   private readonly sneak: SneakBeforeStep;
@@ -337,9 +337,8 @@ export class Walker implements SessionModule {
   }
 
   /**
-   * The steps still to walk, empty unless walking. The first one's `from` is
-   * where the character stands, since the index only advances on a confirmed
-   * step. The map draws the line and pages the walk from it.
+   * The steps still to walk, empty unless walking. The first one's `from` is where the character
+   * stands, since the index only advances on a confirmed step. The pager reads it.
    */
   get remaining(): RouteStep[] {
     return this.status === 'walking' ? (this.route?.steps.slice(this.index) ?? []) : [];
@@ -348,6 +347,7 @@ export class Walker implements SessionModule {
   get progress(): WalkerProgress {
     const step = this.route?.steps[this.index] ?? null;
     const ahead = this.remaining;
+    const owed = this.status === 'walking' ? ahead : this.kept.owed; // `KeptWay` once stopped
     return {
       status: this.status,
       // An idle walker has walked nothing to be wrong about, and a stopped leg
@@ -357,13 +357,12 @@ export class Walker implements SessionModule {
       // plans before this one already covered. See the field.
       done: this.walked + this.index,
       total: this.walked + (this.route?.steps.length ?? 0),
-      /*
-       * The same journey the map draws, in words. The step at `index` is the
-       * one being attempted, so its room is the *next* one entered and every
-       * `to` after it is further ahead — which is exactly the list a reader
-       * wants and exactly what `ahead` above is already sliced to.
-       */
-      ahead: ahead.map((entry) => ({ name: entry.name, room: asRoomReference(entry.to) })),
+      // The journey the map draws, in words: the step being attempted first, with its command.
+      ahead: owed.map((entry) => ({
+        command: entry.command,
+        name: entry.name,
+        room: asRoomReference(entry.to)
+      })),
       ...wayAhead(this.route?.steps ?? [], this.index, this.walking, this.levers.journey),
       step:
         this.status === 'walking' && step
@@ -381,7 +380,7 @@ export class Walker implements SessionModule {
               to: asRoomReference(step.to)
             }
           : null,
-      path: ahead.length === 0 ? this.fought.path : pathOf(ahead),
+      path: pathOf(owed),
       reason: this.reason,
       // A hold only means anything while the walk is still running: a stopped
       // walk that reported one would be drawn as recovering rather than ended.
@@ -605,7 +604,7 @@ export class Walker implements SessionModule {
     this.arrival.begin(Date.now());
     this.reason = null;
     this.status = 'walking';
-    this.fought.clear();
+    this.kept.clear();
     // A fresh walk gets the whole patience. `quarryHolds` is otherwise only
     // cleared by a confirmed step, so a route that ended mid-hold — which is
     // what combat does to a loop's leg — would leave the next one starting
@@ -728,15 +727,20 @@ export class Walker implements SessionModule {
     return null;
   }
 
-  /** Ends the walk. Safe to call when not walking, and drops a leg's line kept for a fight. */
+  /** A lap was planned: a stopped walk's kept way is no longer the one ahead. */
+  forgetWay(): void {
+    if (this.kept.clear()) this.publish();
+  }
+
+  /** Ends the walk, keeping the steps it still owed for the map. Safe to call when not walking. */
   stop(reason: string, quiet = false, decision?: DecisionKind): void {
-    if (this.fought.clear()) this.publish();
     if (this.status !== 'walking') return;
     this.clock.clear();
     // The outstanding step is not going to be answered as this step any more.
     this.stepTimes.abandoned();
     this.cancelQueued();
     this.status = 'stopped';
+    this.kept.keep(this.route?.steps.slice(this.index) ?? []);
     this.reason = reason;
     this.levers.drop(); // put by for a walk to the same journey only
     this.hands.drop(); // a member asked at the way is asked no longer (todo 133)
@@ -760,7 +764,7 @@ export class Walker implements SessionModule {
     this.walked = 0;
     this.status = 'idle';
     this.reason = null;
-    this.fought.clear();
+    // `kept` stays: a reconnect is no new plan, and the way is still where it was.
     this.asked = true;
     this.stepSent = false;
     this.leftMobsBehind = false;
@@ -919,14 +923,6 @@ export class Walker implements SessionModule {
     }
   }
 
-  /** `Holds.answerFight`, keeping the rooms of a leg it stopped for the map (`FoughtPath`). */
-  private answerFight(): boolean {
-    const answered = this.holds.answerFight();
-    const owed = this.walking || this.asked ? [] : (this.route?.steps.slice(this.index) ?? []);
-    if (this.fought.keep(pathOf(owed))) this.publish();
-    return answered;
-  }
-
   /** Moves sent and not yet answered, or null when nobody is counting. */
   private movesInFlight(): number | null {
     return this.events.pendingMoves?.() ?? null;
@@ -942,7 +938,7 @@ export class Walker implements SessionModule {
     // Kept whether or not a walk is running: see `Barriers.noteSkills`, `Holds.noteRoom`.
     this.barriers.noteSkills(state);
     this.holds.noteRoom(state);
-    if (!fightIsRunning(state) && this.fought.clear()) this.publish();
+    if (this.status !== 'walking' && this.kept.follow(roomAddress(state.room))) this.publish();
     if (this.status !== 'walking' || this.route === null) return;
 
     if (fightIsRunning(state)) {
@@ -953,7 +949,7 @@ export class Walker implements SessionModule {
        * `Holds.holdForFight` for what waiting costs.
        *
        * When it *does* end, it is said, except on a leg (`this.quiet`), and
-       * the map keeps a leg's line while the fight runs (`FoughtPath`).
+       * the map keeps the leg's line until the next is planned (`KeptWay`).
        *
        * The wording is `a fight started` rather than `you are in combat`
        * because a stop's reason outlives the fight by minutes and the second
@@ -986,7 +982,7 @@ export class Walker implements SessionModule {
        */
       this.landings.ask(state);
       // Under a timed spell a fight is walked out of: the spell is the deadline.
-      if (!this.holds.leaving && this.events.moveOnly?.(state) !== true && this.answerFight())
+      if (!this.holds.leaving && this.events.moveOnly?.(state) !== true && this.holds.answerFight())
         return;
     } else {
       this.holds.nothingFighting();
@@ -1127,7 +1123,7 @@ export class Walker implements SessionModule {
      * monster that follows every room, is marching the whole route through
      * them: exactly what the exemption was scoped not to do.
      */
-    if (wasLeaving && fightIsRunning(state) && this.answerFight()) return;
+    if (wasLeaving && fightIsRunning(state) && this.holds.answerFight()) return;
     if (this.holdBeforeSending(state)) return;
     // And not under a timed spell, where `holdBeforeSending` has already returned early for every
     // other hold: the spell is the deadline, nothing in there will fight what followed, and a
@@ -1320,7 +1316,7 @@ export class Walker implements SessionModule {
      * first step into the fight (`logs/2026-09-04_00-05-40_festus.mudcap.jsonl`,
      * t=454167). Held for a route, ended for a leg, never a spent beat.
      */
-    if (fightIsRunning(state) && !this.holds.leaving) return this.answerFight();
+    if (fightIsRunning(state) && !this.holds.leaving) return this.holds.answerFight();
     /*
      * A hidden exit the room has not printed yet — todo 04's first point,
      * *"do not try the direction first unless it is available"*. Sending the

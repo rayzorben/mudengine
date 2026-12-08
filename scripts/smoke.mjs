@@ -5087,11 +5087,9 @@ const wheelOver = (fractionX, fractionY, deltaY) =>
   );
 
   /*
-   * And the map stops drawing it. The positive control is the pair of checks
-   * above: a route and a lap were both on the picture a moment ago, so an
-   * empty map here cannot pass because the overlay was never drawn at all.
-   * A plan the client is no longer following left on screen is the one thing
-   * the drawing must never do.
+   * And the map keeps the leg it was walking until the next route or lap is
+   * planned (the user, 2026-12-07: a stopped way is walked the rest by hand),
+   * while the lap's stop rings go with the lap.
    */
   const trailGone = await evaluate(`
     (() => {
@@ -5108,10 +5106,9 @@ const wheelOver = (fractionX, fractionY, deltaY) =>
   check(
     trailGone !== null &&
       trailGone.rooms > 0 &&
-      trailGone.legs === 0 &&
-      trailGone.onRoute === 0 &&
+      trailGone.onRoute > 0 &&
       trailGone.stops === 0,
-    'and the map stops drawing a route nothing is walking',
+    "and the map keeps the stopped leg's line, without the lap's stops",
     JSON.stringify(trailGone)
   );
 

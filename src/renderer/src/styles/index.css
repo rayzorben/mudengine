@@ -1606,6 +1606,13 @@ button.quest-banner-dismiss {
   white-space: nowrap;
 }
 
+/* The Navigation card's steps left: the command to type first, as a key cap (`kbd`). */
+.nav-steps .step-command {
+  flex: 0 0 auto;
+  min-width: 4ch;
+  text-align: center;
+}
+
 /*
  * A list that would outgrow its card scrolls inside itself rather than
  * stretching it: a card never resizes with its contents, and a forty-seven step

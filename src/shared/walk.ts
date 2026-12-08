@@ -22,6 +22,11 @@ export interface NamedRoom {
   room: RoomReference | null;
 }
 
+/** A step still owed: the command that walks it and the room it enters. */
+export interface AheadStep extends NamedRoom {
+  command: string;
+}
+
 /** A room short of the destination where the walk does more than step. */
 export interface WalkStop extends NamedRoom {
   /** Steps from where the character stands. */
@@ -195,11 +200,10 @@ export interface WalkProgress {
    * it enters, because a line has two ends: without it the leg out of the
    * current room could not be drawn at all, which is the one leg being walked.
    *
-   * Empty unless the walk is `walking`, for `step` and `hold`'s reason: a
-   * stopped route drawn on the map is a plan the client is no longer following.
-   * One exception: a leg something else walks (a lap, a supply trip) that a
-   * fight stopped keeps its rooms until the fight ends, because its owner
-   * plans the next leg then and the character is still going there.
+   * A stopped walk keeps the rooms it still owed until the next walk is
+   * planned, so the player sees the whole way and can walk the rest by hand
+   * (user, 2026-12-07); a room on it the character walks into takes the rooms
+   * before it off (`KeptWay`). Empty once arrived.
    */
   path: RoomId[];
   /**
@@ -213,10 +217,11 @@ export interface WalkProgress {
    * What it is for is the half of a walk the card never showed. A bar says how
    * far along, and the step being sent says what is happening now, and between
    * them they answer *what have I done* and *what am I doing* — leaving *what
-   * is left*, which is the one a player actually acts on. Empty while nothing
-   * is being walked.
+   * is left*, which is the one a player actually acts on. Each carries the
+   * command that walks it, so a stopped way can be typed by hand. Kept and
+   * trimmed the same as `path`.
    */
-  ahead: NamedRoom[];
+  ahead: AheadStep[];
   /**
    * The next room on the way where the walk does more than step, or null
    * where it only walks from here to `destination`. Null unless walking. The
@@ -288,7 +293,7 @@ export interface WalkProgress {
 }
 
 /** The rooms a run of steps passes through, starting where the first leaves. */
-export const pathOf = (steps: RouteStep[]): RoomId[] =>
+export const pathOf = (steps: readonly RouteStep[]): RoomId[] =>
   steps.length === 0 ? [] : [steps[0]!.from, ...steps.map((leg) => leg.to)];
 
 /**

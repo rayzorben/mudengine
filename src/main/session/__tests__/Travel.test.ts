@@ -140,6 +140,7 @@ function travel(
       // As `Walker.start`: null once the walk has started, otherwise the refusal.
       start: vi.fn<TravelParts['walker']['start']>(() => null),
       stop: vi.fn(),
+      forgetWay: vi.fn(),
       walking: walk !== 'none',
       holding: walk === 'held' ? 'fight' : null,
       progress: IDLE_WALK,

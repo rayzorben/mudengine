@@ -380,12 +380,17 @@ function NavigationCard({
         </div>
       )}
 
-      {/* What is left, the half a player acts on, in the shared progression grammar. */}
-      {walking && walk.ahead.length > 0 && (
+      {/*
+        What is left, the half a player acts on, in the shared progression
+        grammar: each step's command beside the room it enters. A stopped way
+        stays listed until the next is planned, so it can be typed by hand.
+      */}
+      {walk.ahead.length > 0 && (
         <div className="progression-scroller from-medium">
-          <ol className="progression">
-            {walk.ahead.map(({ name, room }, index) => (
+          <ol aria-label={t('cards.navigation.route.stepsLabel')} className="progression nav-steps">
+            {walk.ahead.map(({ command, name, room }, index) => (
               <li data-progress={index === 0 ? 'now' : 'left'} key={`${name}-${index}`}>
+                <kbd className="step-command">{command}</kbd>
                 <span className="step-name">{place(name, room)}</span>
               </li>
             ))}

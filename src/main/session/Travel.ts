@@ -224,7 +224,15 @@ export interface TravelParts {
   readonly queue: Pick<CommandQueue, 'enqueue' | 'cancel'>;
   readonly walker: Pick<
     Walker,
-    'start' | 'stop' | 'walking' | 'holding' | 'progress' | 'journey' | 'unfinished' | 'noteEscaped'
+    | 'start'
+    | 'stop'
+    | 'forgetWay'
+    | 'walking'
+    | 'holding'
+    | 'progress'
+    | 'journey'
+    | 'unfinished'
+    | 'noteEscaped'
   >;
   readonly loops: Pick<
     LoopRunner,
@@ -3299,6 +3307,7 @@ export class Travel implements SessionModule {
       this.loops.start(loop, this.tracker.current, run)
     );
     if (refused !== null) return { refused };
+    this.walker.forgetWay(); // a stopped route's line goes when a lap is planned
     this.light.beforeLap(loop, this.tracker.current);
     return { started: true };
   }

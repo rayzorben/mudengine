@@ -4266,6 +4266,7 @@ cards:
       meterLabel: '{done}/{total} steps'
       roomTooltip: Open {roomName} in the route panel
       sendingLabel: Sending
+      stepsLabel: Steps left
       title: Route
       towardLabel: Heading
       arrivingLabel: Arriving in

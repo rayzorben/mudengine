@@ -152,7 +152,8 @@ const CEILINGS: Readonly<Record<string, number>> = {
   // combat switch came (todo 20261102-1830-01).
   // Lowered by the landing's one `rm`, out whole (`walk/Landings.ts`, todo 20261103-0045-01).
   // Lowered by the landing's ask and the nudge's key, out to `session/landingAsk.ts` (2026-12-01).
-  'src/main/automation/Walker.ts': 1846,
+  // Lowered by `FoughtPath`'s fight-only keep, replaced by `KeptWay` (2026-12-07).
+  'src/main/automation/Walker.ts': 1842,
   // Lowered by the live sheet beside Pick Locks and Use Meditate (todo 50).
   // Lowered by `sameJson`, read from `@shared/values` with the error helper (todo 143).
   // Lowered by the thresholds' comment, condensed as Reset to Sane Defaults came (2026-11-28).
