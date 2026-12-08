@@ -100,7 +100,8 @@ function shipped(): ShippedSentences {
           '6,orc rogue,39,The orc rogue collapses with a grunt.',
           '404,kobold,1515,The kobold falls to the ground with a shriek!',
           '17,wild dog,8352,"The dog yelps loudly, and dies."',
-          '18,mangy dog,8352,"The dog yelps loudly, and dies."'
+          '18,mangy dog,8352,"The dog yelps loudly, and dies."',
+          '797,rogue,2738,"The thief spews up blood before dying, his cold eyes fixed on you."'
         ].join('\n')
       )
     ),
@@ -2659,6 +2660,7 @@ describe('the fight this character is in', () => {
             'kobold',
             'kobold thief',
             'thief',
+            'rogue',
             'wild dog',
             'mangy dog'
           ].map((n) => ({ n, hp: 30, d: 'h' }))
@@ -2691,6 +2693,31 @@ describe('the fight this character is in', () => {
         expect(tracker.current.combat.target).toBeNull();
         expect(tracker.takeSheetRequest()).toBe(false);
         expect(lore.deaths.size).toBe(0);
+      });
+
+      it('reads a sentence ending on `you` as the death, not a miss by the monster it names', () => {
+        // Paradigm's rogue, OCI 2026-12-08: the miss frame `The … you.` read
+        // it as the realm's thief swinging, and the next spell went at a thief.
+        const tracker = play(
+          [
+            '[HP=98/MA=50]:',
+            'Also here: rogue.',
+            'Obvious exits: north',
+            '*Combat Engaged*',
+            'You slash rogue for 37 damage!',
+            'The thief spews up blood before dying, his cold eyes fixed on you.',
+            'You gain 1100 experience.'
+          ],
+          tableWorld(),
+          undefined,
+          undefined,
+          undefined,
+          undefined,
+          shipped()
+        );
+        expect(names(tracker.current.room.occupants)).toEqual([]);
+        expect(tracker.current.combat.attackers).toEqual([]);
+        expect(tracker.current.combat.target).toBeNull();
       });
 
       it('settles a shared sentence by the room', () => {

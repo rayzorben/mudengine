@@ -792,9 +792,9 @@ export const RULES: Rule[] = [
    * lines, and 16 of them are `mob-dies` becoming `mob-misses` — `The bandit
    * eyes you evilly, and dies.`, `The minotaur chieftain curses at you
    * spitefully, and dies!` A death read as a miss leaves a corpse in the room
-   * and never takes the target out, and it is irreversible: `asDeathSentence`
-   * returns early on a block a rule has already typed. So each tail is
-   * anchored on its own fixed clause, and the corpus does not move.
+   * and never takes the target out, and `asDeathSentence` takes a miss back
+   * only when the realm's table or lore holds the whole sentence. So each
+   * tail is anchored on its own fixed clause, and the corpus does not move.
    *
    * What each is: `Mob.cs:1654` composes `[The ]<Name> <hitsMsg> you, but the
    * swing glances off!` for a blow the armour absorbed — the article is

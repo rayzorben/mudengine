@@ -1049,10 +1049,15 @@ export class Classifier {
   /**
    * A whole line the realm knows as a death sentence is one monster dying.
    *
-   * Only `unknown` is open to it: the sentence is free text per monster type
-   * (`MobType.DeathMessage.Line3`) and matched whole, so a line any frame or
-   * the spell table already read stands. The lookup answers with every monster
-   * the sentence belongs to, and **the room settles which** (2026-09-12): the
+   * Only `unknown` and `mob-misses` are open to it: the sentence is free text
+   * per monster type (`MobType.DeathMessage.Line3`) and matched whole, so a
+   * line any other frame or the spell table already read stands. A miss is
+   * open because its frames take any sentence that ends on `you`: Paradigm's
+   * rogue dies with `The thief spews up blood before dying, his cold eyes
+   * fixed on you.`, which read as a miss by the realm's `thief` put a thief in
+   * the room and the next attack spell went at it (OCI, 2026-12-08). The
+   * lookup answers with every monster the sentence belongs to, and **the room
+   * settles which** (2026-09-12): the
    * server's table shares `The dog yelps loudly, and dies.` between the wild
    * dog and the mangy dog, and prints `The kobold falls to the ground with a
    * shriek!` for a monster the room listed as `thin kobold`, so the occupants
@@ -1068,7 +1073,7 @@ export class Classifier {
    * (`DeathSentence.before`).
    */
   private asDeathSentence(line: StreamLine, text: string, block: Block): Block {
-    if (!this.deaths || block.type !== 'unknown') return block;
+    if (!this.deaths || (block.type !== 'unknown' && block.type !== 'mob-misses')) return block;
     const candidates = this.deaths(text);
     if (candidates.length === 0) return block;
     const here = this.answeringTo(candidates);
