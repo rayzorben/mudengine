@@ -21,8 +21,7 @@ import {
   useRef,
   useState,
   type ForwardedRef,
-  type PointerEvent,
-  type WheelEvent
+  type PointerEvent
 } from 'react';
 
 import type { CharacterState, VitalThresholds } from '@shared/character';
@@ -42,8 +41,8 @@ import type { RoundAnchor } from '../../lib/gameRounds';
 import { placeTone } from '../../lib/gameIcons';
 import { t } from '../../lib/i18n';
 import { viewOf, watchSize } from '../../lib/dom';
-import { sizeOf, viewportNow } from '../../lib/measure';
-import { tipPosition } from '../../lib/menu';
+import { sizeOf } from '../../lib/measure';
+import { tipPosition, type Size } from '../../lib/menu';
 import type { GameMap } from '../../hooks/useGameMap';
 import { usePeek } from '../../hooks/usePeek';
 import { floorsReached, inBox, placePeek, type Box } from '../../lib/gameFloors';
@@ -67,7 +66,7 @@ import {
   drawGround,
   drawVignette,
   drawWorld,
-  PATHS,
+  mapPaths,
   readGamePalette,
   roomAt,
   tileSize,
@@ -141,6 +140,16 @@ const arenaRadius = (width: number, height: number): number =>
 
 /** How far past a token's edge a press still picks it, px: the old fixed 24 px over a 20 px monster. */
 const POINTER_SLACK_PX = 4;
+
+/**
+ * Where a pointer is on the canvas. The game view's fills the window from its
+ * corner; the Game Map card's stands wherever the card does, and its tip,
+ * ring and floor strip are placed in the card (`.game-map-frame`).
+ */
+function onCanvas(event: PointerEvent<HTMLCanvasElement>): { x: number; y: number } {
+  const box = event.currentTarget.getBoundingClientRect();
+  return { x: event.clientX - box.left, y: event.clientY - box.top };
+}
 
 /** How far an eased value moves toward its goal each frame. */
 const EASE = 0.16;
@@ -292,7 +301,7 @@ function WorldCanvas(props: WorldCanvasProps, ref: ForwardedRef<WorldCanvasHandl
         ? {
             label: placeLabel(cell.icon),
             colour: pal.places[placeTone(cell.icon)],
-            path: PATHS.places[cell.icon]
+            path: mapPaths().places[cell.icon]
           }
         : null;
       const facts = [
@@ -538,7 +547,8 @@ function WorldCanvas(props: WorldCanvasProps, ref: ForwardedRef<WorldCanvasHandl
         return;
       }
     }
-    const found = pick(event.clientX, event.clientY);
+    const at = onCanvas(event);
+    const found = pick(at.x, at.y);
     const same =
       found?.kind === hoverRef.current?.kind &&
       (found === null ||
@@ -564,7 +574,8 @@ function WorldCanvas(props: WorldCanvasProps, ref: ForwardedRef<WorldCanvasHandl
       map.lookAt(cam.current.x, cam.current.y);
       return;
     }
-    const found = pick(event.clientX, event.clientY);
+    const at = onCanvas(event);
+    const found = pick(at.x, at.y);
     const d = disc.current;
     if (found?.kind === 'stair') show(found.spot.stair.to);
     else if (found?.kind === 'exit') props.onExit(found.direction);
@@ -572,16 +583,27 @@ function WorldCanvas(props: WorldCanvasProps, ref: ForwardedRef<WorldCanvasHandl
       setPressed({ key: found.token.key, listed });
       props.onFoe(found.token.name);
     } else if (found?.kind === 'room') props.onWalk(found.cell);
-    else if (!follow.current && Math.hypot(d.x - event.clientX, d.y - event.clientY) < d.r)
-      setFollow(true);
+    else if (!follow.current && Math.hypot(d.x - at.x, d.y - at.y) < d.r) setFollow(true);
   };
-  const onWheel = (event: WheelEvent<HTMLCanvasElement>): void => {
-    cam.current.z = Math.max(
-      ZOOM.min,
-      Math.min(ZOOM.max, cam.current.z * Math.exp(-event.deltaY * 0.0012))
-    );
-    redraw();
-  };
+  /*
+   * The wheel zooms, and nothing under the map scrolls: on a card the rail
+   * would scroll too. React's wheel listener is passive, so this one is the
+   * element's own.
+   */
+  useEffect(() => {
+    const element = canvas.current;
+    if (element === null) return;
+    const onWheel = (event: WheelEvent): void => {
+      event.preventDefault();
+      cam.current.z = Math.max(
+        ZOOM.min,
+        Math.min(ZOOM.max, cam.current.z * Math.exp(-event.deltaY * 0.0012))
+      );
+      redraw();
+    };
+    element.addEventListener('wheel', onWheel, { passive: false });
+    return () => element.removeEventListener('wheel', onWheel);
+  }, [redraw]);
 
   return (
     <>
@@ -594,12 +616,11 @@ function WorldCanvas(props: WorldCanvasProps, ref: ForwardedRef<WorldCanvasHandl
         onPointerLeave={() => setHover(null)}
         onPointerMove={onPointerMove}
         onPointerUp={onPointerUp}
-        onWheel={onWheel}
         ref={canvas}
       />
       <RoundRing anchor={props.rounds} ref={ring} />
       {hover !== null && hover.kind !== 'stair' && (
-        <MapTip hover={hover} map={map} pal={palette.current} />
+        <MapTip area={size.current} hover={hover} map={map} pal={palette.current} />
       )}
     </>
   );
@@ -626,23 +647,26 @@ const TIP_OFFSET = { x: 16, y: 18 };
 
 /** What the pointer is over, said beside it. */
 function MapTip({
+  area,
   hover,
   map,
   pal
 }: {
+  /** The canvas's size: the window's in the game view, the card's on the Game Map card. */
+  area: Size;
   hover: Exclude<Hover, null | { kind: 'stair' }>;
   map: GameMap;
   pal: GamePalette | null;
 }) {
   const tip = useRef<HTMLDivElement>(null);
   const [placed, setPlaced] = useState<{ top: number; left: number } | null>(null);
-  // Measured before paint, so a tip at the window's right or bottom edge turns
+  // Measured before paint, so a tip at the map's right or bottom edge turns
   // to the pointer's other side instead of hanging past it.
   useLayoutEffect(() => {
     const node = tip.current;
     if (node === null) return;
-    setPlaced(tipPosition(hover, sizeOf(node), viewportNow(node), TIP_OFFSET));
-  }, [hover]);
+    setPlaced(tipPosition(hover, sizeOf(node), area, TIP_OFFSET));
+  }, [hover, area]);
   const style = placed ?? { left: hover.x + TIP_OFFSET.x, top: hover.y + TIP_OFFSET.y };
   if (hover.kind === 'room') {
     const area = map.win.areas[hover.cell.area];

@@ -102,7 +102,9 @@ const PREFERRED: Record<CardId, GridBox> = {
   // The whole rail's width and short (user, 2026-12-01): the book and the
   // opened quest's steps stand side by side from 600px of body, and each
   // scrolls on its own.
-  quests: { x: 0, y: 312, w: 49, h: 24 }
+  quests: { x: 0, y: 312, w: 49, h: 24 },
+  // The Map card's box: the arena and a ring of rooms round it. Under the console's, so none overlaps.
+  gameMap: { x: 0, y: 364, w: 29, h: 27 }
 };
 
 /** Cards in the order the rail with every card open reads, top row first. */

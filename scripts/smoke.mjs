@@ -9693,11 +9693,21 @@ const wheelOver = (fractionX, fractionY, deltaY) =>
     `)
     );
     const floated = [];
-    for (const id of offered) {
+    /*
+     * Never the loop builder: it floats at the size made for drawing a loop
+     * (`lift`'s `size`), most of the workspace, so a card dragged clear below
+     * it meets the window's edge first. It became one of the two once the
+     * Game Map card (2026-12-09) put away ahead of it moved the list along.
+     */
+    for (const id of offered.filter((one) => one !== 'builder')) {
       if (floated.length === 2) break;
       if (await floatOne(id)) floated.push(id);
     }
-    check(floated.length === 2, 'two cards can stand over the console at once');
+    check(
+      floated.length === 2,
+      'two cards can stand over the console at once',
+      JSON.stringify({ offered, floated })
+    );
     const [anchorId, movingId] = [floated[0] ?? 'none', floated[1] ?? 'none'];
 
     /*
@@ -9728,7 +9738,8 @@ const wheelOver = (fractionX, fractionY, deltaY) =>
     const moved = (await boxOf(`[data-card-float="${movingId}"]`)) ?? NOWHERE;
     check(
       moved.y > anchorBox.bottom,
-      'a card over the console is dragged clear of the one it was lifted onto'
+      'a card over the console is dragged clear of the one it was lifted onto',
+      JSON.stringify({ anchorId, movingId, anchorBox, moved })
     );
 
     // Now back up, until its top edge is on the other's bottom edge.
@@ -17863,6 +17874,85 @@ if (paletteOpen) {
   `);
   check(iconless === '[]', 'every command in the palette carries an icon', iconless);
   await capture('smoke-palette.png', 'palette');
+}
+
+// --------------------------------------------------- assert: the Game Map card
+//
+// The game view's map on a card, for the classic view (Ray, 2026-12-09): the
+// same canvas, drawn at the card's size, with its zoom and none of the game
+// view's other pieces. Put away by default, so it is brought out of the
+// palette and put back after.
+{
+  // The palette checks above leave it open, and the game view's below type into it.
+  const paletteWasOpen = await evaluate(`!!document.querySelector('.palette input')`);
+  if (!paletteWasOpen)
+    await evaluate(`(document.querySelector('.status-rail .kbd-hint').click(), true)`);
+  await paletteReady();
+  await evaluate(`
+    (() => {
+      const el = document.querySelector('.palette input');
+      if (!el) return false;
+      const set = Object.getOwnPropertyDescriptor(Object.getPrototypeOf(el), 'value').set;
+      set.call(el, ${JSON.stringify(copy('cards.gameMap.title'))});
+      el.dispatchEvent(new Event('input', { bubbles: true }));
+      return true;
+    })()
+  `);
+  await waitFor(async () =>
+    evaluate(`document.querySelector('.palette li[data-command="card:gameMap"]') !== null`)
+  );
+  await evaluate(`document.querySelector('.palette li[data-command="card:gameMap"]')?.click()`);
+  await gone('.palette');
+  const mapBox = () =>
+    evaluate(`(() => {
+      const card = document.querySelector('.game-map-card');
+      const frame = card?.querySelector('.game-map-frame');
+      const canvas = frame?.querySelector('.gv-world');
+      return JSON.stringify({
+        card: !!card,
+        frame: frame ? frame.clientWidth + 'x' + frame.clientHeight : null,
+        canvas: canvas ? canvas.clientWidth + 'x' + canvas.clientHeight : null,
+        backing: canvas ? canvas.width : 0,
+        zoom: !!card?.querySelector('.gv-zoom'),
+        others: !!card?.querySelector('.gv-player, .gv-commands, .gv-legend, .gv-autos, .gv-talk-feed')
+      });
+    })()`);
+  const drawn = JSON.parse(
+    await readUntil(mapBox, (box) => {
+      const read = JSON.parse(box);
+      return read.canvas !== null && read.canvas === read.frame && read.backing > 0;
+    })
+  );
+  check(
+    drawn.card && drawn.canvas !== null && drawn.canvas === drawn.frame && drawn.backing > 0,
+    'the palette brings out the Game Map card, its map drawn at the card’s size',
+    JSON.stringify(drawn)
+  );
+  check(
+    drawn.zoom && !drawn.others,
+    'with the map’s zoom and none of the game view’s other pieces',
+    JSON.stringify(drawn)
+  );
+  await evaluate(`
+    (() => {
+      const card = document.querySelector('.game-map-card');
+      if (card) card.scrollIntoView({ block: 'center' });
+      return !!card;
+    })()
+  `);
+  await painted();
+  await capture('smoke-game-map-card.png', 'the Game Map card in the classic view');
+  // Put back, so no check after this one meets a card it has not heard of.
+  await evaluate(`document.querySelector('.game-map-card [data-action="close"]')?.click() ?? null`);
+  await waitFor(async () => !(await evaluate(`!!document.querySelector('.game-map-card')`)));
+  check(
+    !(await evaluate(`!!document.querySelector('.game-map-card')`)),
+    'and the card goes back where it was found'
+  );
+  if (paletteWasOpen) {
+    await evaluate(`(document.querySelector('.status-rail .kbd-hint').click(), true)`);
+    await paletteReady();
+  }
 }
 
 // ------------------------------------------------------- assert: the game view

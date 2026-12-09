@@ -15,6 +15,7 @@ import BanksCard from './BanksCard';
 import type { CardChrome } from './BentoCard';
 import CombatCard from './CombatCard';
 import ConversationCard from './ConversationCard';
+import GameMapCard from './GameMapCard';
 import GangCard from './GangCard';
 import GearCard from './GearCard';
 import HuntingCard from './HuntingCard';
@@ -603,6 +604,24 @@ function cardBody(id: CardId, ctx: CardContext): ReactNode {
       return <ExtensionCard {...chrome} session={ctx.session} views={view.automation.extensions} />;
     case 'automations':
       return <AutomationsCard {...chrome} session={ctx.session} tasks={view.automation.tasks} />;
+    case 'gameMap':
+      return (
+        <GameMapCard
+          {...chrome}
+          api={ctx.gameMapApi}
+          chooseOnMap={ctx.chooseOnMap}
+          gameView={ctx.gameView}
+          hpLines={ctx.thresholds.hp}
+          session={ctx.session}
+          character={character}
+          walk={view.walk}
+          loop={view.loop}
+          finds={view.finds}
+          learned={view.learned}
+          players={view.players}
+          rounds={view.automation.rounds}
+        />
+      );
     case 'stream':
       return <StreamCard {...chrome} lines={view.lines} quiet={ctx.quiet} />;
     default: {

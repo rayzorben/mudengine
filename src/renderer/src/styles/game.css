@@ -84,17 +84,22 @@
 
 /* --------------------------------------------------------------- the ground */
 
-.gv-root {
-  /* Beside the view switch, the own-window button (`GameWindowSwitch`), a square of its height. */
-  --gv-window-switch-gap: 6px;
+.gv-root,
+.game-map-frame {
   color: var(--game-text);
   font-family: var(--font-ui-family);
   font-size: 13px;
-  outline: none;
   user-select: none;
 }
 
-.gv-root button {
+.gv-root {
+  /* Beside the view switch, the own-window button (`GameWindowSwitch`), a square of its height. */
+  --gv-window-switch-gap: 6px;
+  outline: none;
+}
+
+.gv-root button,
+.game-map-frame button {
   font: inherit;
   color: inherit;
   background: none;
@@ -103,7 +108,8 @@
   cursor: pointer;
 }
 
-.gv-root button:focus-visible {
+.gv-root button:focus-visible,
+.game-map-frame button:focus-visible {
   outline: 2px solid var(--game-accent);
   outline-offset: 2px;
   border-radius: 6px;
@@ -2173,6 +2179,43 @@ button.gv-portrait {
 
 .gv-thing .gv-picture-name {
   display: none;
+}
+
+/* ------------------------------------------------------- the Game Map card
+ * The game view's map on a card (`GameMapCard`). The frame contains layout,
+ * so the canvas, the round ring, the tip and the floor strip, each placed
+ * `fixed` for the window in the game view, are placed in the frame here. */
+
+.game-map-card > .body.paned {
+  padding: 0;
+}
+
+.game-map-frame {
+  position: relative;
+  flex: 1 1 0;
+  min-height: 0;
+  contain: layout paint;
+  overflow: hidden;
+}
+
+.game-map-frame .gv-world {
+  width: 100%;
+  height: 100%;
+}
+
+.game-map-frame .gv-floors {
+  top: 8px;
+  left: 8px;
+  max-height: calc(100% - 16px);
+}
+
+.game-map-frame .gv-zoom {
+  right: 8px;
+  bottom: 8px;
+}
+
+.game-map-frame .gv-tip {
+  max-width: calc(100% - 24px);
 }
 
 /* ----------------------------------------------------------- the tutorial

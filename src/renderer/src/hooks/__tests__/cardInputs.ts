@@ -19,7 +19,10 @@ export function cardInputs(
     api: new Proxy({}, { get: () => pending }) as CardContextInputs['api'],
     session,
     sessions: sessions.map((id) => ({ id })),
-    thresholds: {} as CardContextInputs['thresholds'],
+    config: {
+      ui: { vitals: {} as CardContextInputs['config']['ui']['vitals'] },
+      gameView: {} as CardContextInputs['config']['gameView']
+    },
     navigationVisible: false,
     size: { cols: 80, rows: 24 },
     meter: ZERO_METER,

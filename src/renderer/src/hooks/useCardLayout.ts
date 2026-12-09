@@ -67,6 +67,7 @@ const IDS: readonly CardId[] = CARDS.map((card) => card.id);
 const DEFAULT_AWAY: readonly CardId[] = [
   'self',
   'room',
+  'gameMap',
   'builder',
   'notifications',
   'realm',

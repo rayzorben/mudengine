@@ -13,6 +13,7 @@ import { useCallback, useEffect, useMemo, useRef } from 'react';
 import type { CardChrome } from '../components/BentoCard';
 import type { PortraitApi } from '../components/CharacterBadge';
 import type { Inspect } from '../components/EntityName';
+import type { GameMapApi } from '../components/GameMapCard';
 import type { PlayerAsked } from '../components/PlayerFlyout';
 import type { SupplyList } from '../components/SupplyControls';
 import { useKeptWork, type KeptWork } from './useKeptWork';
@@ -64,6 +65,10 @@ export interface CardContext {
   view: SessionView;
   inGame: boolean;
   thresholds: AppConfig['ui']['vitals'];
+  /** How the Game Map card draws: the fight's zoom and the room picture's opacity. */
+  gameView: Pick<AppConfig['gameView'], 'combatZoom' | 'roomArtOpacity'>;
+  /** The Game Map card's calls, as the bridge itself, addressed by the card. */
+  gameMapApi: GameMapApi;
   /**
    * Whether the Navigation card is worth the space it takes: something walked
    * or looped recently enough to still be news, or loops to start.
@@ -310,6 +315,7 @@ export type CardApi = Pick<
   | 'walkPage'
   | 'roomArt'
   | 'onRoomArt'
+  | keyof GameMapApi
   | 'portrait'
   | 'onPortrait'
   | 'shares'
@@ -358,7 +364,6 @@ export interface CardContextInputs
   extends
     Pick<
       CardContext,
-      | 'thresholds'
       | 'navigationVisible'
       | 'size'
       | 'meter'
@@ -388,6 +393,8 @@ export interface CardContextInputs
       | 'loops'
     > {
   api: CardApi;
+  /** The vital bars' thresholds and the game view's map options, from the options file. */
+  config: { ui: Pick<AppConfig['ui'], 'vitals'>; gameView: CardContext['gameView'] };
   /** The character on screen. */
   session: SessionId;
   /** The roster: a closed character's bundle goes with it. */
@@ -433,7 +440,7 @@ export function useCardContext({
   api,
   session,
   sessions,
-  thresholds,
+  config,
   navigationVisible,
   size,
   meter,
@@ -476,6 +483,8 @@ export function useCardContext({
   selectGang,
   cardAsks
 }: CardContextInputs): CardContexts {
+  const thresholds = config.ui.vitals;
+  const { gameView } = config;
   /*
    * Read through refs by the cached bundles below, so a bundle built on the
    * first render cannot hold a stale flyout opener or refusal reporter.
@@ -754,6 +763,8 @@ export function useCardContext({
         view: v,
         inGame: v.character.phase === 'in-game',
         thresholds,
+        gameView,
+        gameMapApi: api,
         navigationVisible: shown
           ? navigationVisible
           : v.walk.status !== 'idle' || v.loop.status !== 'idle',
@@ -866,6 +877,7 @@ export function useCardContext({
       marksFor,
       suppliesBundle,
       thresholds,
+      gameView,
       forget,
       inspect,
       loadWearer,

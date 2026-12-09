@@ -927,7 +927,7 @@ export default function App() {
     api,
     session,
     sessions,
-    thresholds: config.ui.vitals,
+    config,
     navigationVisible,
     size,
     meter,

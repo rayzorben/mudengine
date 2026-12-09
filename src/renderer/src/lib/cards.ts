@@ -67,6 +67,11 @@ export const CARDS = [
   { id: 'room', label: t('cards.room.title') },
   { id: 'map', label: t('cards.map.title') },
   /*
+   * The game view's map alone (Ray, 2026-12-09), for a player who keeps the
+   * classic view. Put away by default: the Map card is the rail's map.
+   */
+  { id: 'gameMap', label: t('cards.gameMap.title') },
+  /*
    * Where a loop is drawn: the map again, as a chooser rather than a
    * picture. Put away by default and brought out as a float by the palette,
    * the toolbar or the Map card's own action, because a map you click rooms

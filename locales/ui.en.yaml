@@ -2284,6 +2284,7 @@ help:
     combat: The fight in progress, and how the monster is holding up.
     extension: An installed extension's own page.
     automations: Automations you switch on and off for this character, such as digging for treasure.
+    gameMap: The game view's map and the room you stand in, without the rest of the game view.
     gang: This character's gang, and who in it may send @ commands.
     gear: The best gear for each slot, what the cash on hand buys now, and a trip to buy it.
     hunting: Loops and lairs rated for this character or a saved one, best first.
@@ -2591,6 +2592,9 @@ extensions:
   loadingFailed: 'The extensions folder could not be read, so none was started: {error}'
 
 cards:
+  # The game view's map alone, for the classic view (`GameMapCard`).
+  gameMap:
+    title: Game Map
   # An extension's own page, framed on the rail (todo 84).
   extension:
     title: Extension

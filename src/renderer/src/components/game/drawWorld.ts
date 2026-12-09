@@ -92,16 +92,34 @@ export function readGamePalette(from: Element): GamePalette {
   };
 }
 
-export const PATHS = {
-  lair: new Path2D(LAIR_PATH),
-  player: new Path2D(PLAYER_PATH),
-  drop: new Path2D(DROP_PATH),
-  // Stroked, unlike the others: the Map card's spiral in the 24-unit box.
-  vortex: new Path2D(vortexArms(12, 12, 9)),
-  places: Object.fromEntries(
-    Object.entries(PLACE_PATHS).map(([key, path]) => [key, new Path2D(path)])
-  ) as Record<keyof typeof PLACE_PATHS, Path2D>
-};
+interface MapPaths {
+  lair: Path2D;
+  player: Path2D;
+  drop: Path2D;
+  vortex: Path2D;
+  places: Record<keyof typeof PLACE_PATHS, Path2D>;
+}
+
+let builtPaths: MapPaths | null = null;
+
+/**
+ * The icons as paths, built on the first draw rather than on import: the card
+ * switch imports this module through the Game Map card, and the tests that
+ * load the switch run where there is no `Path2D`.
+ */
+export function mapPaths(): MapPaths {
+  builtPaths ??= {
+    lair: new Path2D(LAIR_PATH),
+    player: new Path2D(PLAYER_PATH),
+    drop: new Path2D(DROP_PATH),
+    // Stroked, unlike the others: the Map card's spiral in the 24-unit box.
+    vortex: new Path2D(vortexArms(12, 12, 9)),
+    places: Object.fromEntries(
+      Object.entries(PLACE_PATHS).map(([key, path]) => [key, new Path2D(path)])
+    ) as MapPaths['places']
+  };
+  return builtPaths;
+}
 
 /** Where the map looks and how close, in plane cells. */
 export interface Camera {
@@ -422,7 +440,7 @@ function lairBadge(ctx: CanvasRenderingContext2D, pal: GamePalette, x: number, y
   ctx.strokeStyle = pal.hp;
   ctx.lineWidth = 1.2;
   ctx.stroke();
-  icon(ctx, PATHS.lair, x, y, 10, pal.hp);
+  icon(ctx, mapPaths().lair, x, y, 10, pal.hp);
 }
 
 /** A room's teleport, on its top-left corner: the find dot has the bottom-left. */
@@ -440,7 +458,7 @@ function vortexBadge(ctx: CanvasRenderingContext2D, pal: GamePalette, x: number,
   ctx.scale(k, k);
   ctx.lineWidth = 2.4;
   ctx.lineCap = 'round';
-  ctx.stroke(PATHS.vortex);
+  ctx.stroke(mapPaths().vortex);
   ctx.fillStyle = pal.accent;
   ctx.beginPath();
   ctx.arc(12, 12, 9 * VORTEX_DOT, 0, Math.PI * 2);
@@ -606,7 +624,7 @@ function drawTile(
     ctx.lineWidth = hover ? 2.2 : 1.5;
     ctx.strokeStyle = hover ? pal.text : colour;
     ctx.stroke();
-    icon(ctx, PATHS.places[cell.icon], p.x, p.y, s * 0.62, colour);
+    icon(ctx, mapPaths().places[cell.icon], p.x, p.y, s * 0.62, colour);
     if (cell.lair) lairBadge(ctx, pal, p.x + s / 2, p.y - s / 2);
     if (hasTeleport(cell)) vortexBadge(ctx, pal, p.x - s / 2, p.y - s / 2);
   } else {
@@ -679,7 +697,7 @@ function drawPlayers(
       ctx.strokeStyle = pal.player;
       ctx.lineWidth = 1.3;
       ctx.stroke();
-      icon(ctx, PATHS.player, x, y, 11, pal.player);
+      icon(ctx, mapPaths().player, x, y, 11, pal.player);
       const label = minutes >= 1 ? `${one.name} · ${Math.round(minutes)}m` : one.name;
       ctx.font = `600 11px ${pal.font}`;
       ctx.textAlign = 'right';

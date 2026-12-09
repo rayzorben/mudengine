@@ -15,7 +15,7 @@ import type { RoomTurn } from '@shared/roomArt';
 import type { Direction } from '@shared/world';
 import type { Blow } from '../../lib/gameBlows';
 import { wrapWords, type ArenaExit, type ArenaToken } from '../../lib/gameArena';
-import { hexA, icon, PATHS, type GamePalette } from './drawWorld';
+import { hexA, icon, mapPaths, type GamePalette } from './drawWorld';
 
 export interface ArenaRoom {
   /** The line under the arena: the fight, the light, the lair. */
@@ -308,7 +308,7 @@ function drawToken(
       ctx.lineWidth = 1.5;
       ctx.stroke(disc);
       ctx.restore();
-      icon(ctx, PATHS.player, at.x, at.y, radius * 1.1, colour);
+      icon(ctx, mapPaths().player, at.x, at.y, radius * 1.1, colour);
       label(ctx, pal, token.name, at.x, at.y + radius + 4, colour, labelWidth);
       return;
     }
@@ -354,7 +354,7 @@ function drawToken(
     ctx.arc(0, 0, 8.5, 0, Math.PI * 2);
     ctx.fill();
     ctx.restore();
-    icon(ctx, PATHS.drop, at.x + radius * 0.8, at.y - radius * 0.8, 12, pal.poison);
+    icon(ctx, mapPaths().drop, at.x + radius * 0.8, at.y - radius * 0.8, 12, pal.poison);
   } else ctx.restore();
   if (named)
     label(

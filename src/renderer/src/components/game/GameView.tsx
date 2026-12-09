@@ -32,28 +32,20 @@ import {
   type UiConfig
 } from '@shared/config';
 import type { GameViewConfig, HudThreshold } from '@shared/gameViewConfig';
-import type { GameCell } from '@shared/gameMap';
 import type { IpcApi, ProfileSummary, SessionId } from '@shared/ipc';
-import {
-  asDirection,
-  asRoomReference,
-  roomAddress,
-  type Direction,
-  type WorldRoom
-} from '@shared/world';
-import { roomsWithFinds } from '@shared/finds';
-import { isFoundWay } from '@shared/memory';
+import { asDirection, type Direction, type WorldRoom } from '@shared/world';
 import type { GameViewControls } from '../../hooks/useGameView';
 import { useGameMap } from '../../hooks/useGameMap';
 import { useRoomArt } from '../../hooks/useRoomArt';
 import { useGameTutorial } from '../../hooks/useGameTutorial';
 import { useHudPlaces } from '../../hooks/useHudPlaces';
-import { useRoundAnchor } from '../../hooks/useRoundAnchor';
+import { useArenaTarget } from '../../hooks/useArenaTarget';
+import { useMapActions } from '../../hooks/useMapActions';
+import { useMapScene } from '../../hooks/useMapScene';
 import type { SessionView } from '../../hooks/useSessionViews';
 import type { SlideOutSlot } from '../../hooks/useSlideOuts';
 import type { PopoverAnchor } from '../../lib/popover';
 import { documentOf, isElement, isHtmlElement, viewOf } from '../../lib/dom';
-import { candidatesOf } from '../../lib/gameArena';
 import {
   commandFor,
   diagonalOf,
@@ -72,7 +64,6 @@ import { useKeptState } from '../../hooks/useKeptState';
 import type { Kept } from '../../lib/sessionMemory';
 import { t } from '../../lib/i18n';
 import { tuning } from '../../lib/tuning';
-import { walkTo } from '../../lib/walkTo';
 import AutoBar from './AutoBar';
 import CharacterPanel from './CharacterPanel';
 import CommandBar from './CommandBar';
@@ -87,6 +78,7 @@ import TargetCard from './TargetCard';
 import ViewSwitch from '../ViewSwitch';
 import GameWindowSwitch from './GameWindowSwitch';
 import HudPiece from './HudPiece';
+import MapZoom from './MapZoom';
 import WorldCanvas, { type WorldCanvasHandle } from './WorldCanvas';
 
 export interface GameViewProps {
@@ -163,14 +155,14 @@ function GameView({
     (name: string, anchor: PopoverAnchor) => openPlayer(session, name, anchor),
     [openPlayer, session]
   );
-  const here = roomAddress(character.room);
+  const scene = useMapScene({ ...view, rounds: view.automation.rounds });
+  const { here } = scene;
   const [detached, setDetached] = useState(false);
   const map = useGameMap(api, session, character.room.map, character.room.number, detached);
   const picture = useRoomArt(api, session);
   const canvas = useRef<WorldCanvasHandle>(null);
-  const going = character.combat.engaged || view.walk.status === 'walking';
-  const rounds = useRoundAnchor(view.automation.rounds, going);
-  const [picked, setPicked] = useState<string | null>(null);
+  const { send, move, walk: onWalk } = useMapActions(api, session, canvas, openRouteOn);
+  const { picked, setPicked, onFoe } = useArenaTarget(character, send);
   const [panel, setPanel] = useState<Panel | null>(null);
   const closePanel = useCallback(() => setPanel(null), []);
   // Never by itself while the console is open: it would take the caret mid-line.
@@ -234,18 +226,6 @@ function GameView({
     [character, picked, hereCell, unread]
   );
   const target = targetOf(character, picked);
-
-  // A target picked in another room is no target here.
-  useEffect(() => setPicked(null), [here]);
-
-  const send = useCallback((line: string) => void api.input(session, `${line}\r`), [api, session]);
-  const move = useCallback(
-    (direction: Direction) => {
-      canvas.current?.follow();
-      send(direction);
-    },
-    [send]
-  );
 
   const run = useCallback(
     (command: GameCommand) => {
@@ -367,24 +347,6 @@ function GameView({
     run(command);
   };
 
-  const onFoe = useCallback(
-    (name: string) => {
-      if (picked === name || character.combat.engaged) send(`a ${name}`);
-      else setPicked(name);
-    },
-    [picked, character.combat.engaged, send]
-  );
-  const onWalk = useCallback(
-    (cell: GameCell) => {
-      const at = asRoomReference(cell.id);
-      if (at !== null)
-        walkTo(
-          { map: at.map, room: at.room, name: cell.name, exits: [] },
-          { api, session, openRouteOn }
-        );
-    },
-    [api, session, openRouteOn]
-  );
   const onSwitch = useCallback(
     (name: AutomationSwitch, on: boolean) =>
       void api.setAutomationSwitch(session, name, on).then((refused) => {
@@ -400,26 +362,6 @@ function GameView({
     [api, session, say]
   );
 
-  const stops = useMemo(() => new Set(view.loop.remainingStops), [view.loop.remainingStops]);
-  const finds = useMemo(() => roomsWithFinds(view.finds), [view.finds]);
-  // The ways, not a shop's stock; each drawn where it is believable (`drawFound`).
-  const found = useMemo(
-    () =>
-      view.learned
-        .filter(isFoundWay)
-        .map((one) => ({ from: one.from, to: one.to, command: one.command })),
-    [view.learned]
-  );
-  const players = useMemo(
-    () =>
-      Object.values(view.players).flatMap((record) =>
-        record.lastRoom === null || record.lastRoomAt === null
-          ? []
-          : [{ name: record.name, room: record.lastRoom, at: record.lastRoomAt }]
-      ),
-    [view.players]
-  );
-  const candidates = useMemo(() => candidatesOf(character), [character]);
   const bound = useMemo(() => {
     const out: Partial<Record<Direction, string>> = {};
     // The character's own keys over Global's (todo 134).
@@ -449,10 +391,10 @@ function GameView({
     >
       <WorldCanvas
         api={api}
-        candidates={candidates}
+        candidates={scene.candidates}
         character={character}
-        finds={finds}
-        found={found}
+        finds={scene.finds}
+        found={scene.found}
         here={here}
         hpLines={config.ui.vitals.hp}
         combatZoom={config.gameView.combatZoom}
@@ -464,12 +406,12 @@ function GameView({
         picked={picked}
         picture={picture}
         roomArtOpacity={config.gameView.roomArtOpacity}
-        players={players}
+        players={scene.players}
         ref={canvas}
-        rounds={rounds}
+        rounds={scene.rounds}
         session={session}
-        stops={stops}
-        trail={view.walk.path}
+        stops={scene.stops}
+        trail={scene.trail}
       />
       <HudPiece {...pieces} piece="player">
         <PlayerBar
@@ -543,29 +485,7 @@ function GameView({
         />
       </HudPiece>
       <HudPiece {...pieces} piece="zoom">
-        <div className="gv-hud gv-glass gv-zoom">
-          <button
-            aria-label={t('game.map.zoomIn')}
-            onClick={() => canvas.current?.zoom(1.25)}
-            type="button"
-          >
-            +
-          </button>
-          <button
-            aria-label={t('game.map.zoomOut')}
-            onClick={() => canvas.current?.zoom(1 / 1.25)}
-            type="button"
-          >
-            −
-          </button>
-          <button
-            aria-label={t('game.map.home')}
-            data-on={detached ? 'true' : undefined}
-            onClick={() => canvas.current?.follow()}
-            type="button"
-          >
-            ◎
-          </button>
+        <MapZoom canvas={canvas} detached={detached}>
           <button aria-label={t('game.tutorial.aria')} onClick={tutorial.show} type="button">
             ?
           </button>
@@ -580,7 +500,7 @@ function GameView({
               ⟲
             </button>
           )}
-        </div>
+        </MapZoom>
       </HudPiece>
       {panel === 'character' && (
         <HudPiece {...pieces} onWindowClosed={closePanel} piece="character">

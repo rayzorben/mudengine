@@ -46,6 +46,8 @@ function cardSentence(id: CardId): string {
       return t('help.cards.room');
     case 'map':
       return t('help.cards.map');
+    case 'gameMap':
+      return t('help.cards.gameMap');
     case 'builder':
       return t('help.cards.builder');
     case 'navigation':

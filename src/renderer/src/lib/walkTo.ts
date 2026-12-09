@@ -5,8 +5,9 @@
  * navigation engine; what cannot be walked unread opens the route panel on the
  * room instead, so a click never does nothing. See `mudengine-ui` › `parts/input.md`.
  */
+import type { GameCell } from '@shared/gameMap';
 import type { IpcApi, SessionId } from '@shared/ipc';
-import type { WorldRoom } from '@shared/world';
+import { asRoomReference, type WorldRoom } from '@shared/world';
 
 export interface WalkToDeps {
   api: Pick<IpcApi, 'routeTo' | 'walkRoute'>;
@@ -50,4 +51,10 @@ export function walkTo(
       // rather than a click that does nothing.
       openRouteOn(room, null);
     });
+}
+
+/** A room clicked on the game map, walked to; a cell whose id is no `map/room` walks nowhere. */
+export function walkToCell(cell: GameCell, deps: WalkToDeps): void {
+  const at = asRoomReference(cell.id);
+  if (at !== null) walkTo({ map: at.map, room: at.room, name: cell.name, exits: [] }, deps);
 }
