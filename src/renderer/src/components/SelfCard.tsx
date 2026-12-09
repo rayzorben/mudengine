@@ -29,13 +29,15 @@ import Icon from './Icon';
 import { InventoryBody, type InventoryBodyProps } from './InventoryCard';
 import SelfAttributes from './SelfAttributes';
 import EntityName, { RoomName } from './EntityName';
+import SelfDoll from './SelfDoll';
 import SelfHero from './SelfHero';
-import WornGrid from './WornGrid';
+import SelfVitals from './SelfVitals';
 import StockBar from './viz/StockBar';
 import { findAction } from './findAction';
 import type { CharacterState } from '@shared/character';
 import { type SupplyItem } from '@shared/packConfig';
 import type { SessionId } from '@shared/ipc';
+import type { VitalMarks } from '../lib/vitalMarks';
 import { CAN_SEE_FROM, lightPhrase } from '@shared/light';
 import { carriedCount, stockCeiling, type SupplyCounter } from '@shared/supplies';
 import { CountInput, type SupplyList } from './SupplyControls';
@@ -59,6 +61,8 @@ export interface SelfCardProps extends CardChrome, Omit<InventoryBodyProps, 'ret
   portraits: PortraitApi;
   /** Shows that drawing whole over the window. */
   viewPortrait(session: SessionId): void;
+  /** Run and Rest from the character's own file, marked on its health. */
+  vitalMarks: VitalMarks;
 }
 
 const FACES = ['self', 'pack', 'supplies'] as const;
@@ -159,6 +163,7 @@ function SelfCard({
   goToRoom,
   portraits,
   viewPortrait,
+  vitalMarks,
   ...chrome
 }: SelfCardProps) {
   const [face, chooseFace] = useRememberedChoice(session, 'self-tab', FACE_IDS, FACE_IDS[0]!);
@@ -203,8 +208,9 @@ function SelfCard({
    * sight rows are sentences, and pairing a sentence puts an ellipsis where
    * the answer is.
    */
-  // Small, the sheet is who this is and how far along; the attributes, the
-  // skills and the sight wait for medium, the worn slots for large.
+  // Small, the sheet is who this is, how far along, its HP and mana and what
+  // is on it; the trace, the attributes, the skills and the sight wait for
+  // medium, the paper doll for large.
   const selfFace = (
     <>
       <SelfHero
@@ -216,6 +222,11 @@ function SelfCard({
         race={character.race}
         title={title}
       />
+      <SelfVitals
+        character={character}
+        restBelow={vitalMarks.restBelow}
+        runBelow={vitalMarks.runBelow}
+      />
       <h4 className="self-group from-medium" data-group="1">
         {t('cards.self.groups.attributes')}
       </h4>
@@ -226,7 +237,13 @@ function SelfCard({
         {t('cards.self.groups.worn')}
       </h4>
       <div className="from-large">
-        <WornGrid inspect={inspect} inventory={character.inventory} realm={character.realm} />
+        <SelfDoll
+          character={character}
+          inspect={inspect}
+          name={title}
+          onView={onViewPortrait}
+          portrait={portrait}
+        />
       </div>
       <div className="readout-box from-medium">
         <dl className="readout columns">

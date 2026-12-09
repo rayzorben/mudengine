@@ -4,6 +4,7 @@
  */
 import type { CardContextInputs } from '../useCardContext';
 import { ZERO_METER } from '../useStreamPressure';
+import { UNKNOWN_MARKS } from '../../lib/vitalMarks';
 import type { SessionId } from '@shared/ipc';
 
 export const noop = (): void => undefined;
@@ -27,11 +28,14 @@ export function cardInputs(
     flyout: null,
     loops: [],
     toolbarPins: { pinned: new Set(), toggle: noop },
-    remotesFor: () => ({}) as ReturnType<CardContextInputs['remotesFor']>,
-    switchesFor: () => ({}) as ReturnType<CardContextInputs['switchesFor']>,
-    suppliesFor: () => [],
-    dropFor: () => [],
-    profileNameFor: () => '',
+    readers: {
+      remotesFor: () => ({}) as ReturnType<CardContextInputs['readers']['remotesFor']>,
+      switchesFor: () => ({}) as ReturnType<CardContextInputs['readers']['switchesFor']>,
+      suppliesFor: () => [],
+      dropFor: () => [],
+      profileNameFor: () => '',
+      marksFor: () => UNKNOWN_MARKS
+    },
     ask: noop,
     forget: noop,
     inspect: noop,

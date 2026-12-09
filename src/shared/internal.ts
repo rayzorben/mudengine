@@ -3555,6 +3555,8 @@ const TUNING_DEFAULTS = {
      * eight it looks like a card flipping (judged by eye, not measured).
      */
     portraitLeanDeg: 7,
+    /** How far back the Self card's health trace reaches, in milliseconds: a minute of play. */
+    selfTraceMs: 60000,
     /**
      * The server's own combat pulse, in milliseconds.
      *

@@ -15,6 +15,7 @@ import { t } from '../../lib/i18n';
 import { compact, statsExpRate } from '../../lib/rates';
 import { duration } from '../../lib/stats';
 import StatusIcons from './StatusIcons';
+import VitalMeters from './VitalMeters';
 
 export interface PlayerBarProps {
   character: CharacterState;
@@ -26,55 +27,6 @@ export interface PlayerBarProps {
   profileName: string | null;
 }
 
-const share = (value: number | null, max: number | null): number | null =>
-  value === null || max === null || max <= 0 ? null : Math.max(0, Math.min(1, value / max));
-
-const figure = (value: number | null): string => (value === null ? '?' : String(value));
-
-function Meter({
-  label,
-  value,
-  max,
-  tone,
-  small,
-  marks
-}: {
-  label: string;
-  value: number | null;
-  max: number | null;
-  tone: 'hp' | 'mana' | 'kai';
-  small?: boolean;
-  marks?: Array<{ at: number; tone: 'run' | 'rest'; title: string }>;
-}) {
-  const filled = share(value, max);
-  return (
-    <div
-      className="gv-meter"
-      data-tone={tone}
-      data-size={small === true ? 'small' : undefined}
-      data-unknown={filled === null ? 'true' : undefined}
-    >
-      <i className="gv-meter-fill" style={{ width: `${(filled ?? 0) * 100}%` }} />
-      {marks?.map((mark) => (
-        <i
-          className="gv-meter-mark"
-          data-tone={mark.tone}
-          key={mark.tone}
-          style={{ left: `${mark.at * 100}%` }}
-          title={mark.title}
-        />
-      ))}
-      <span className="gv-meter-text">
-        <span>{label}</span>
-        <span>
-          {figure(value)}
-          <small> / {figure(max)}</small>
-        </span>
-      </span>
-    </div>
-  );
-}
-
 function PlayerBar({ character, statsBase, runBelow, restBelow, profileName }: PlayerBarProps) {
   const name = character.name ?? profileName;
   const { vitals, progress } = character;
@@ -84,27 +36,6 @@ function PlayerBar({ character, statsBase, runBelow, restBelow, profileName }: P
   const toLevel = levelIn(owed.value, perHour);
   const nextAt = standing?.next ?? null;
   const expShare = levelShare(progress);
-  const pool = vitals.manaType === 'KAI' ? 'kai' : 'mana';
-  const marks = [
-    ...(restBelow === null
-      ? []
-      : [
-          {
-            at: restBelow,
-            tone: 'rest' as const,
-            title: t('game.bar.restMark', { percent: Math.round(restBelow * 100) })
-          }
-        ]),
-    ...(runBelow === null
-      ? []
-      : [
-          {
-            at: runBelow,
-            tone: 'run' as const,
-            title: t('game.bar.runMark', { percent: Math.round(runBelow * 100) })
-          }
-        ])
-  ];
   const coins = coinText(character.inventory.coins, 2);
 
   return (
@@ -121,22 +52,7 @@ function PlayerBar({ character, statsBase, runBelow, restBelow, profileName }: P
         </div>
       </div>
       <div className="gv-vitals">
-        <Meter
-          label={t('game.bar.hp')}
-          marks={marks}
-          max={vitals.hpMax}
-          tone="hp"
-          value={vitals.hp}
-        />
-        {vitals.manaType !== null && (
-          <Meter
-            label={vitals.manaType === 'KAI' ? t('game.bar.kai') : t('game.bar.mana')}
-            max={vitals.manaMax}
-            small
-            tone={pool}
-            value={vitals.mana}
-          />
-        )}
+        <VitalMeters restBelow={restBelow} runBelow={runBelow} vitals={vitals} />
       </div>
       <div className="gv-exp">
         <div className="gv-exp-row">

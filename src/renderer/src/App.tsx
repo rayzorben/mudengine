@@ -247,8 +247,8 @@ export default function App() {
   const characterTheme = profiles.find((profile) => profile.id === session)?.theme;
 
   /** Each character's own resolved settings, off its profile. */
-  const { remotesFor, suppliesFor, dropFor, profileNameFor, switchesFor, restToFor } =
-    useProfileReaders(profiles);
+  const readers = useProfileReaders(profiles);
+  const { remotesFor, profileNameFor, restToFor } = readers;
   /**
    * What this character's percentages are percentages *of*, and its picklocks
    * and Meditate, for the settings screen's fields (todo 50).
@@ -944,11 +944,7 @@ export default function App() {
     nameIndexes,
     loops,
     toolbarPins,
-    remotesFor,
-    switchesFor,
-    suppliesFor,
-    dropFor,
-    profileNameFor,
+    readers,
     ask,
     forget,
     inspect,

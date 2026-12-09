@@ -32,12 +32,7 @@ import type { NameIndex } from '../lib/names';
 import type { PopoverAnchor } from '../lib/popover';
 import type { ToolbarSubject } from '../lib/toolbar';
 import type { CharacterState } from '@shared/character';
-import {
-  automationSwitches,
-  type AppConfig,
-  type ConfigSwitches,
-  type RemotesConfig
-} from '@shared/config';
+import { automationSwitches, type AppConfig, type RemotesConfig } from '@shared/config';
 import { type SupplyItem } from '@shared/packConfig';
 import { canRestore, type GearAction } from '@shared/gear';
 import { stockCeiling, supplyFor, withSupply } from '@shared/supplies';
@@ -55,6 +50,8 @@ import type { LoadQuestReach } from '@shared/quests';
 import type { RemoteName } from '@shared/remotes';
 import { dialWaits, type TerminalSize } from '@shared/types';
 import type { RoomId } from '@shared/world';
+import type { ProfileReaders } from './useProfileReaders';
+import type { VitalMarks } from '../lib/vitalMarks';
 
 /**
  * Everything a card reads, gathered so one function draws a card for *any*
@@ -227,6 +224,8 @@ export interface CardContext {
   supplies: SupplyList;
   /** The tab's own name for the character, for the Self card before the sheet prints. */
   profileName: string;
+  /** Run and Rest from the character's own file, for the marks on its health. */
+  vitalMarks: VitalMarks;
   onSend?(line: string): void;
   /** A talk-box line of several commands, and dropping what is left of one; addressed. */
   onMacro(line: string): void;
@@ -398,11 +397,11 @@ export interface CardContextInputs
   flyout: Pick<PlayerAsked, 'session' | 'name'> | null;
   nameIndexes: Readonly<Record<SessionId, NameIndex>>;
   toolbarPins: PinnedToolbar;
-  remotesFor(id: SessionId): RemotesConfig;
-  switchesFor(id: SessionId): ConfigSwitches;
-  suppliesFor(id: SessionId): SupplyItem[];
-  dropFor(id: SessionId): string[];
-  profileNameFor(id: SessionId): string;
+  /** Each character's own resolved settings, off its profile. */
+  readers: Pick<
+    ProfileReaders,
+    'remotesFor' | 'switchesFor' | 'suppliesFor' | 'dropFor' | 'profileNameFor' | 'marksFor'
+  >;
   /** The Loops modal, which is the shown character's. */
   openLoops(): void;
   /** The Search the area dialog, which is the shown character's too. */
@@ -444,11 +443,7 @@ export function useCardContext({
   nameIndexes,
   loops,
   toolbarPins,
-  remotesFor,
-  switchesFor,
-  suppliesFor,
-  dropFor,
-  profileNameFor,
+  readers: { remotesFor, switchesFor, suppliesFor, dropFor, profileNameFor, marksFor },
   ask,
   forget,
   inspect,
@@ -834,6 +829,7 @@ export function useCardContext({
         setGangpath: bound.setGangpath,
         supplies: suppliesBundle(sid),
         profileName: profileNameFor(sid),
+        vitalMarks: marksFor(sid),
         /*
          * Addressed like everything else here. A pinned float's toolbar
          * belongs to its own character — a master switch that turned
@@ -867,6 +863,7 @@ export function useCardContext({
       goToRoom,
       openBuilder,
       profileNameFor,
+      marksFor,
       suppliesBundle,
       thresholds,
       forget,

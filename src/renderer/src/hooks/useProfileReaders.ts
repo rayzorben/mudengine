@@ -1,9 +1,9 @@
 /**
  * One character's own resolved settings, read off its profile summary: its
- * remotes, its supplies and auto-drop list, its tab name, its automation switches and the
- * ceiling it rests to. Per character, never off the options file's global
- * block, since a pinned float and the tab rail report on characters nobody
- * is looking at.
+ * remotes, its supplies and auto-drop list, its tab name, its automation
+ * switches, the ceiling it rests to, and its Run and Rest. Per character,
+ * never off the options file's global block, since a pinned float and the
+ * tab rail report on characters nobody is looking at.
  *
  * Out of `App` (todo 733). See `mudengine-ui` › `parts/cards.md`.
  */
@@ -17,6 +17,7 @@ import {
 } from '@shared/config';
 import { type SupplyItem } from '@shared/packConfig';
 import type { ProfileSummary, SessionId } from '@shared/ipc';
+import { UNKNOWN_MARKS, type VitalMarks } from '../lib/vitalMarks';
 
 /** A character whose file names no supplies. One list, so a card's props hold still. */
 const NO_SUPPLIES: SupplyItem[] = [];
@@ -26,7 +27,15 @@ const NO_DROPS: string[] = [];
 export function useProfileReaders(
   profiles: readonly Pick<
     ProfileSummary,
-    'id' | 'name' | 'remotes' | 'supplies' | 'drop' | 'switches' | 'restTo'
+    | 'id'
+    | 'name'
+    | 'remotes'
+    | 'supplies'
+    | 'drop'
+    | 'switches'
+    | 'restTo'
+    | 'runBelow'
+    | 'restBelow'
   >[]
 ) {
   /**
@@ -105,5 +114,17 @@ export function useProfileReaders(
     [profiles]
   );
 
-  return { remotesFor, suppliesFor, dropFor, profileNameFor, switchesFor, restToFor };
+  /*
+   * Run and Rest for the marks on this character's health, read the same way:
+   * the summary itself, which holds still until the next push.
+   */
+  const marksFor = useCallback(
+    (id: SessionId): VitalMarks => profiles.find((profile) => profile.id === id) ?? UNKNOWN_MARKS,
+    [profiles]
+  );
+
+  return { remotesFor, suppliesFor, dropFor, profileNameFor, switchesFor, restToFor, marksFor };
 }
+
+/** Every character's own resolved settings, as the card context reads them. */
+export type ProfileReaders = ReturnType<typeof useProfileReaders>;

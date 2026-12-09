@@ -94,6 +94,7 @@ function cardBody(id: CardId, ctx: CardContext): ReactNode {
           profileName={ctx.profileName}
           session={ctx.session}
           viewPortrait={ctx.viewPortrait}
+          vitalMarks={ctx.vitalMarks}
           // Addressed at `sid` like the gang's list, so a pinned float's
           // bin and fields write its own character's file (todo 149).
           supplies={ctx.supplies}

@@ -2857,6 +2857,10 @@ tuning:
     # eight it looks like a card flipping (judged by eye, not measured).
     portraitLeanDeg: 7
 
+    # How far back the Self card's health trace reaches, in milliseconds: a
+    # minute of play.
+    selfTraceMs: 60000
+
     # The server's own combat pulse, in milliseconds. Damage per round is the
     # one figure that needs a length for a round, and the stream carries blows
     # rather than ticks. Five seconds is what MegaMUD's own status bar counted

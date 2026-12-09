@@ -5387,6 +5387,7 @@ cards:
       stamps: Show the date and time.
   self:
     title: Self
+    trace: HP, last minute
     badge:
       lit: '{item} lit'
       short: '{count} short'
@@ -5422,7 +5423,6 @@ cards:
     # its share of that range, so the tooltip says what the range is.
     statRange: 'this race runs {low} to {high}'
     statRangeShort: '{low}–{high}'
-    wornTooltip: '{item}, {slot}'
     sight:
       # Beside the night-vision figure while the stat sheet has not named the race.
       raceUnknown: race not yet read

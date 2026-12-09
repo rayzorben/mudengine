@@ -21519,67 +21519,129 @@ button.self-portrait {
 }
 
 /*
- * The worn slots (`WornGrid`), a square each in body order, the edge in the
- * game view's colour for the body part: dashed where nothing is worn.
+ * The Self card's live head: the game view's bars, the last change on each,
+ * the health trace and the status icons.
  */
-.worn-grid {
-  display: grid;
+.self-vitals {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: var(--gap);
+}
+
+.self-vitals .gv-vitals {
+  display: flex;
+  flex-direction: column;
   gap: 4px;
-  grid-template-columns: repeat(auto-fill, minmax(3.3em, 1fr));
 }
 
-.worn-slot {
-  aspect-ratio: 1;
-  background: none;
-  border: 1px dashed color-mix(in srgb, var(--region, var(--text-lo)) 45%, transparent);
-  border-radius: var(--r-chip);
-  color: var(--text-lo-quiet);
-  display: grid;
-  font: inherit;
-  min-width: 0;
-  overflow: hidden;
-  padding: 2px;
-  place-items: center;
+/* A figure's last move, beside the figure, fading after it lands. */
+.self-change {
+  margin-left: auto;
+  margin-right: 8px;
+  animation: self-change-fade var(--dur-change) var(--ease-out) forwards;
 }
 
-.worn-slot[data-filled='true'] {
-  background: color-mix(in srgb, var(--region, var(--accent)) var(--tone-wash), transparent);
-  border-style: solid;
-  cursor: pointer;
+.self-change[data-tone='down'] {
+  color: var(--danger);
 }
 
-.worn-slot .item-thumb {
-  background: none;
-  height: 100%;
-  margin: 0;
+.self-change[data-tone='up'] {
+  color: var(--ok);
+}
+
+/* Without motion the last move stays until the next one replaces it. */
+@media (prefers-reduced-motion: reduce) {
+  .self-change {
+    animation: none !important;
+  }
+}
+
+/*
+ * The game view's bars on a card of either half: the track and figures in the
+ * card's own ink, and Run and Rest in the colours the trace below uses.
+ */
+.self-vitals .gv-meter {
+  background: color-mix(in srgb, var(--text-lo) 16%, transparent);
+}
+
+.self-vitals .gv-meter-text {
+  color: var(--text-hi);
+  text-shadow: none;
+}
+
+.self-vitals .gv-meter-mark[data-tone='run'] {
+  background: var(--danger);
+}
+
+.self-vitals .gv-meter-mark[data-tone='rest'] {
+  background: var(--pending);
+}
+
+@keyframes self-change-fade {
+  from {
+    opacity: 1;
+  }
+
+  70% {
+    opacity: 1;
+  }
+
+  to {
+    opacity: 0;
+  }
+}
+
+.self-trace {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.self-trace-label {
+  color: var(--text-lo);
+  font-size: var(--font-micro);
+}
+
+.self-trace svg {
+  display: block;
   width: 100%;
+  height: 30px;
 }
 
-.worn-word {
-  font-size: calc(var(--font-micro) * 0.85);
-  line-height: 1.1;
-  overflow-wrap: anywhere;
-  text-align: center;
+.self-trace-line {
+  fill: none;
+  stroke: var(--game-hp);
+  stroke-width: 1.5;
+  vector-effect: non-scaling-stroke;
 }
 
-.worn-slot[data-region='head'] {
-  --region: var(--game-region-head);
+.self-trace-mark {
+  stroke-width: 1;
+  stroke-dasharray: 3 3;
+  vector-effect: non-scaling-stroke;
 }
 
-.worn-slot[data-region='torso'] {
-  --region: var(--game-region-torso);
+.self-trace-mark[data-tone='rest'] {
+  stroke: color-mix(in srgb, var(--pending) 50%, transparent);
 }
 
-.worn-slot[data-region='arms'] {
-  --region: var(--game-region-arms);
+.self-trace-mark[data-tone='run'] {
+  stroke: color-mix(in srgb, var(--danger) 50%, transparent);
 }
 
-.worn-slot[data-region='held'] {
-  --region: var(--game-region-held);
+.self-vitals .gv-status {
+  flex-wrap: wrap;
 }
 
-.worn-slot[data-region='lower'] {
-  --region: var(--game-region-lower);
+/* The paper doll, scaled to the card's width (`SelfDoll`). */
+.self-doll {
+  overflow: hidden;
+}
+
+/* With the drawing in the doll, the hero's small copy of it is not drawn again. */
+.self-card[data-card-size='large']:has(.gv-doll-box[data-drawn]) .self-portrait {
+  display: none;
 }
 
 /* A supply's count over its stock bar. */

@@ -13,6 +13,7 @@ import { EMPTY_CHARACTER } from '@shared/character';
 import type { SessionId } from '@shared/ipc';
 import type { SupplyItem } from '@shared/packConfig';
 import { NO_PORTRAIT } from '@shared/portrait';
+import { UNKNOWN_MARKS } from '../../lib/vitalMarks';
 
 /*
  * Todo 149: the Self card's Supplies face. The bin removes its row and a Min
@@ -71,6 +72,7 @@ function draw(supplies: SupplyList): void {
         profileName: 'Rayzor',
         supplies,
         suppliesOn: true,
+        vitalMarks: UNKNOWN_MARKS,
         portraits: {
           portrait: async () => NO_PORTRAIT,
           onPortrait: () => () => undefined

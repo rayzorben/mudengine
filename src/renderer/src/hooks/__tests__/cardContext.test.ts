@@ -149,7 +149,11 @@ describe('useCardContext', () => {
   it("draws auto-combat from the session's trace and the rest from the file", () => {
     const out: MutableRefObject<Contexts | null> = { current: null };
     const file = { ...configSwitches(DEFAULT_CONFIG.automation), retreat: true };
-    const inputs = { ...stable, nameIndexes: {}, switchesFor: () => file };
+    const inputs = {
+      ...stable,
+      nameIndexes: {},
+      readers: { ...stable.readers, switchesFor: () => file }
+    };
     probe.render(createElement(Probe, { inputs, out }));
     const at = (combat: boolean): SessionView => ({
       ...EMPTY_VIEW,
@@ -207,7 +211,12 @@ describe('useCardContext', () => {
     const drawn = [torch, rope];
     probe.render(
       createElement(Probe, {
-        inputs: { ...stable, api, nameIndexes: {}, suppliesFor: () => drawn },
+        inputs: {
+          ...stable,
+          api,
+          nameIndexes: {},
+          readers: { ...stable.readers, suppliesFor: () => drawn }
+        },
         out
       })
     );
@@ -222,7 +231,12 @@ describe('useCardContext', () => {
     const removed = [rope];
     probe.render(
       createElement(Probe, {
-        inputs: { ...stable, api, nameIndexes: {}, suppliesFor: () => removed },
+        inputs: {
+          ...stable,
+          api,
+          nameIndexes: {},
+          readers: { ...stable.readers, suppliesFor: () => removed }
+        },
         out
       })
     );
@@ -310,7 +324,7 @@ describe('the supplies bundle', () => {
       api,
       say,
       nameIndexes: {},
-      suppliesFor: list
+      readers: { ...stable.readers, suppliesFor: list }
     });
     probe.render(createElement(Probe, { inputs: inputs(drawn), out }));
     return {
