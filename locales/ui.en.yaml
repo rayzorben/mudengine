@@ -3697,7 +3697,6 @@ cards:
       many: '{count} items'
     title: Shops
   desktop:
-    label: Card desktop
     onTooltip: Make the console a card on the grid, to move, size and float like the others
     offTooltip: Put the console back in its own column beside the cards
   autoLayout:
@@ -3705,10 +3704,42 @@ cards:
     tooltip: Size each card to what it shows, and keep them in view where they fit
     undo: Undo auto layout
     undoTooltip: Put the rail back as it was before auto layout
+  # The Layout panel at the head of the card rail: everything that arranges the window.
+  layout:
+    label: Layout
+    tooltip: Arrange this window. Split the console, move a character to a new window, place the tabs and cards, and save card layouts
+    characters: Characters in this window
+    one: One
+    oneSub: '{characterName} only'
+    oneTooltip: Show only {characterName}, and close the other panes
+    sideBySide: Side by side
+    sideBySideTooltip: Two or more consoles next to each other, each needing {minColumns} columns. With one on screen, the next character in the tabs joins it
+    columnsEach: each about {columns} columns
+    tooNarrow: '{columns} columns, needs {minColumns}'
+    stacked: Stacked
+    stackedSub: full width each
+    stackedTooltip: Two or more consoles one above the other, each the full width. With one on screen, the next character in the tabs joins it
+    newWindow: New window
+    newWindowSub: '{characterName} moves out'
+    newWindowTooltip: Move {characterName} to a new window with its own tabs, cards and docks. Nothing disconnects, and closing that window brings the character back here
+    onScreen: On screen
+    addTooltip: Put {characterName} in a pane beside this one
+    inPaneTooltip: '{characterName} is in a pane'
+    fullTooltip: '{maxPanes} panes at most'
+    closePane: Close this pane
+    closePaneTooltip: Take {characterName} off the screen. The character stays loaded in its tab
+    tabs: Character tabs
+    tabsTooltip: 'Character tabs: {side}'
+    hideTabs: Hide until hovered
+    cards: Cards
+    cardsTooltip: 'Cards: {side}'
+    consoleColumn: Console column
+    consoleCard: Console card
+    top: Top
+    left: Left
+    right: Right
   layouts:
-    label: Layouts
-    tooltip: Card layouts you have saved, to put back with one click
-    menuLabel: Card layouts
+    menuLabel: Saved card layouts
     none: No layouts saved yet.
     applyTooltip: Put the cards where {layoutName} has them, with its card settings
     shownTooltip: The cards are where {layoutName} has them, with its card settings

@@ -11322,13 +11322,25 @@ const agree = (rows, pick) => Math.max(...rows.map(pick)) - Math.min(...rows.map
           .sort()
       );
     const beforeAuto = await stable(grid);
-    await evaluate(
-      `(document.querySelector('.card-rail-head [data-action="auto-layout"]').click(), true)`
-    );
-    const undoShown = await shown('.card-rail-head [data-action="undo-auto-layout"]');
+    // Auto layout and its undo are in the Layout panel, which closes after each.
+    const inPanel = (action) =>
+      evaluate(`(() => {
+        if (!document.querySelector('.layout-panel')) {
+          document.querySelector('.card-rail-head [data-action="layout-panel"]').click();
+        }
+        return true;
+      })()`).then(() => shown(`.layout-panel [data-action="${action}"]`));
+    const click = (action) =>
+      evaluate(`(document.querySelector('.layout-panel [data-action="${action}"]').click(), true)`);
+    await inPanel('auto-layout');
+    await click('auto-layout');
     const auto = await stable(grid, 6, 80);
     await evaluate(`(document.querySelector('.rail').scrollTop = 0, true)`);
     const past = await pastView();
+    const undoShown = await inPanel('undo-auto-layout');
+    // The panel is all new geometry, which no assertion here reads.
+    await painted();
+    await capture('smoke-layout-panel.png', 'the Layout panel');
     check(
       undoShown && onCells(auto?.cards ?? []) && apart(auto?.cards ?? []),
       'auto layout stands every card on whole cells, no two sharing one, and offers its undo',
@@ -11341,13 +11353,16 @@ const agree = (rows, pick) => Math.max(...rows.map(pick)) - Math.min(...rows.map
       'and keeps every card in view, or steps a card down to small before leaving it to scroll',
       JSON.stringify({ past, auto })
     );
-    await evaluate(
-      `(document.querySelector('.card-rail-head [data-action="undo-auto-layout"]').click(), true)`
-    );
+    await click('undo-auto-layout');
     const undone = await readUntil(grid, (now) => keyed(now) === keyed(beforeAuto));
+    // Opened again, the panel offers auto layout and no undo.
+    await inPanel('auto-layout');
+    const undoGone = await gone('.layout-panel [data-action="undo-auto-layout"]');
+    await evaluate(
+      `(document.querySelector('.card-rail-head [data-action="layout-panel"]').click(), true)`
+    );
     check(
-      keyed(undone) === keyed(beforeAuto) &&
-        (await gone('.card-rail-head [data-action="undo-auto-layout"]')),
+      keyed(undone) === keyed(beforeAuto) && undoGone,
       'and its undo puts the rail back as it was',
       JSON.stringify({ before: beforeAuto, undone })
     );
@@ -19961,8 +19976,17 @@ check(
   const focusedTerm = `document.querySelector('.terminal-layer[data-shown="true"][data-focused="true"] .xterm')`;
   const read = async () => JSON.parse(await evaluate(terminalAt));
   const classic = await read();
+  // The switch is the Layout panel's console tile not pressed now; the panel closes after it.
+  const otherKind = '.layout-panel [data-action="card-desktop"]:not([aria-pressed="true"])';
+  const switchKind = async () => {
+    await evaluate(
+      `(document.querySelector('.card-rail-head [data-action="layout-panel"]').click(), true)`
+    );
+    await shown(otherKind);
+    await evaluate(`(document.querySelector('${otherKind}').click(), true)`);
+  };
   await evaluate(`(window.__desktopTerm = ${focusedTerm}, 'kept')`);
-  await evaluate(`document.querySelector('[data-action="card-desktop"]').click()`);
+  await switchKind();
   const on = await readUntil(read, (s) => s.desktop && s.placed && s.cols >= 80);
   check(
     on?.desktop && on.placed,
@@ -19999,7 +20023,7 @@ check(
     'its corner drawn in stops at 80 columns by 25 rows',
     JSON.stringify(small)
   );
-  await evaluate(`document.querySelector('[data-action="card-desktop"]').click()`);
+  await switchKind();
   const back = await readUntil(read, (s) => !s.desktop && !s.placed && s.cols === classic.cols);
   check(
     back !== undefined && !back.desktop && back.cols === classic.cols,

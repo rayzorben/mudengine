@@ -160,7 +160,8 @@ export default function App() {
     focusPane,
     addPane,
     turnPanes,
-    closePane
+    closePane,
+    arrange
   } = usePanes(sessions, noticeTo);
   useTabKeys(sessions, showSession, stepSession);
 
@@ -297,7 +298,7 @@ export default function App() {
   /** Whether the debug view is over the console: hidden on every launch, for the rail's reason above. */
   const [debugOpen, setDebugOpen] = useState(false);
 
-  const placement = useTabPlacement(config.ui, hasTabs);
+  const placement = useTabPlacement(config.ui, hasTabs, session);
   const mapStyle = useMapStylePick(config.ui.mapStyle);
   const { tabSide, railSide, tabsHide } = placement;
 
@@ -1195,17 +1196,16 @@ export default function App() {
 
         {railVisible && (
           <div className="rail">
-            {/*
-              Adding one back where its gap is, and the view switch (`CardRailHead`).
-            */}
             <CardRailHead
               layouts={layouts}
+              panes={arrange}
+              placement={placement}
+              sessions={sessions}
               away={cards.away}
               dragging={drag.state?.live === true}
               onAdd={cards.show}
               onFloat={floatCard}
-              // A row is a handle as well as a button: dragged onto the
-              // console it floats there, into the rail it lands there.
+              // A row is a handle too: dropped on the console it floats, on the rail it lands.
               onGrab={grabCard}
               onGameView={game.toggle}
               desktop={desktop}

@@ -1,5 +1,5 @@
 /**
- * The rail head's Layouts menu, to and from a file: where a card layout is
+ * The rail head's Layout panel, to and from a file: where a card layout is
  * written, where it is read from, and the channels. The window owns the
  * layout inside the file (`renderer/src/lib/cardLayouts.ts`) and reads it
  * itself; main writes and hands back only text that is a card layout file

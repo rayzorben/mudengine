@@ -22,7 +22,7 @@ import type { NamedLayoutsApi, RailLayoutsApi } from './cardLayouts';
 import { t } from './i18n';
 import type { HeldLoop } from './loops';
 import { chord, clientChord } from './platform';
-import { closedCharacters, ownTabs } from './roster';
+import { characterNameOf, closedCharacters, ownTabs } from './roster';
 import { CONSOLE_COLUMNS as MIN_COLUMNS, type PaneFlow } from './splitter';
 import type { UseTheme } from './theme';
 import { tuning } from './tuning';
@@ -227,7 +227,7 @@ export function paletteCommands(deps: PaletteDeps): Command[] {
     theme: themes
   } = deps;
   const own = ownTabs(sessions);
-  const shownName = sessions.find((e) => e.id === session)?.name ?? session;
+  const shownName = characterNameOf(sessions, session);
   return [
     /*
      * Grouped, not just ordered. Twenty-odd flat commands read as one wall

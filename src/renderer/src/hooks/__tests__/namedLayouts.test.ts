@@ -10,12 +10,14 @@ import {
   layoutName,
   savedOf,
   shownLayout,
+  thumbnailOf,
   withLayout,
   withoutLayout,
   writtenLayoutFile,
   type NamedLayout
 } from '../../lib/cardLayouts';
 import { CARDS, settingsChanges, type CardArrangement, type CardLayout } from '../../lib/cards';
+import { preferredSize } from '../../lib/railCards';
 import { normalizeLayout } from '../useCardLayout';
 import { namedLayoutOf } from '../useNamedLayouts';
 
@@ -120,6 +122,30 @@ describe('the saved list', () => {
   it('adds a new name at the end, and drops one by name', () => {
     expect(withLayout([a], b)).toEqual([a, b]);
     expect(withoutLayout([a, b], 'A')).toEqual([b]);
+  });
+});
+
+describe('a saved layout drawn small', () => {
+  const base = arrangementOf(normalizeLayout({}));
+  const layout: CardArrangement = {
+    ...base,
+    rail: ['vitals', 'map', 'combat'],
+    columns: 20,
+    spots: { vitals: { x: 0, y: 0 }, map: { x: 10, y: 0 } },
+    sizes: { vitals: { w: 10, h: 4 }, map: { w: 10, h: 8 } }
+  };
+
+  it('draws each placed card as fractions of the rail, the tallest reaching the foot', () => {
+    expect(thumbnailOf(layout).cards).toEqual([
+      { id: 'vitals', x: 0, y: 0, w: 0.5, h: 0.5 },
+      { id: 'map', x: 0.5, y: 0, w: 0.5, h: 1 }
+    ]);
+  });
+
+  it('leaves out a card with no spot, and draws one with no size at the size it is preferred at', () => {
+    const unsized = thumbnailOf({ ...layout, sizes: { map: { w: 10, h: 8 } } }).cards;
+    expect(unsized.map((card) => card.id)).toEqual(['vitals', 'map']);
+    expect(unsized[0]!.w).toBe(preferredSize('vitals', 20).w / 20);
   });
 });
 

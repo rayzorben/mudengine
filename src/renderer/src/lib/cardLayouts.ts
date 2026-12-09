@@ -1,6 +1,6 @@
 /**
  * Named card layouts: where every card is and what is set on each, saved
- * under a name to put back with one click from the rail head's Layouts menu,
+ * under a name to put back with one click from the rail head's Layout panel,
  * and written to a file and read back from one. Pure;
  * `hooks/useNamedLayouts.ts` keeps the list and reads a stored or loaded
  * layout through `layoutOf`. See `mudengine-ui` › `parts/cards.md`, *Named
@@ -9,7 +9,8 @@
 import { layoutFileValue, LAYOUT_FILE_KIND } from '@shared/cardLayoutFile';
 import { isRecord } from '@shared/values';
 
-import type { AutoLayoutApi, CardArrangement, CardLayout, SavedLayout } from './cards';
+import type { AutoLayoutApi, CardArrangement, CardId, CardLayout, SavedLayout } from './cards';
+import { preferredSize } from './railCards';
 
 /** One saved layout. The name is what the player typed, trimmed; it is the layout's identity. */
 export interface NamedLayout {
@@ -70,6 +71,35 @@ export function shownLayout(layouts: readonly NamedLayout[], current: CardLayout
       (entry) => layoutKey(entry.layout) === (entry.layout.settings === undefined ? placed : whole)
     )?.name ?? null
   );
+}
+
+/** A saved layout's rail drawn small: each placed card as fractions of the rail's width and height. */
+export interface LayoutThumbnail {
+  cards: { id: CardId; x: number; y: number; w: number; h: number }[];
+}
+
+/**
+ * The rail cards of `layout` that have a spot, each at its kept size or the
+ * size it is preferred at, scaled into a box one wide and one high. A card
+ * with no spot is left out: where it lands is only known on a drawn rail.
+ */
+export function thumbnailOf(layout: SavedLayout): LayoutThumbnail {
+  const { columns } = layout;
+  const placed = layout.rail.flatMap((id) => {
+    const spot = layout.spots[id];
+    if (spot === undefined || !(columns > 0)) return [];
+    return [{ id, ...spot, ...(layout.sizes[id] ?? preferredSize(id, columns)) }];
+  });
+  const rows = Math.max(1, ...placed.map((box) => box.y + box.h));
+  return {
+    cards: placed.map(({ id, x, y, w, h }) => ({
+      id,
+      x: x / columns,
+      y: y / rows,
+      w: w / columns,
+      h: h / rows
+    }))
+  };
 }
 
 /** The list with `entry` saved: in the place of one with its name, else at the end. */

@@ -39,6 +39,25 @@ export interface Panes {
   addPane(id: SessionId): void;
   turnPanes(next: PaneFlow): void;
   closePane(): void;
+  /** The same controls and what they read, as one object for the Layout panel. */
+  arrange: PaneArrangement;
+}
+
+/** What the Layout panel reads of the panes and the controls it drives. */
+export interface PaneArrangement {
+  panes: readonly SessionId[];
+  flow: PaneFlow;
+  /** The character in the focused pane. */
+  session: SessionId;
+  addPane(id: SessionId): void;
+  /** Put `id` beside the shown character, the panes running `flow`. */
+  split(flow: PaneFlow, id: SessionId): void;
+  turnPanes(next: PaneFlow): void;
+  /** Keep the focused pane and close the rest. */
+  onlyPane(): void;
+  closePane(): void;
+  /** How many columns each pane would get `count` across; measures, so only from an event. */
+  columnsIfSplit(count: number): number | null;
 }
 
 /**
@@ -174,37 +193,45 @@ export function usePanes(
     []
   );
 
+  /** Every change to the panes, and every refusal, goes in the shown character's activity log before it acts. */
+  const record = useCallback(
+    (change: string) => window.mudengine.cardSettings(session, 'panes', change),
+    [session]
+  );
+
   /**
    * The one gate on going side by side: predicts the split, and when each
-   * console would fall under the floor, prints the caller's refusal into the
-   * shown terminal. True means refused, so the caller stands down. Shared by
-   * `addPane` and `turnPanes` because the arithmetic and the reporting must
-   * not drift apart — only the remedy clause differs.
+   * console would fall under the floor, records and prints the caller's
+   * refusal into the shown terminal. True means refused, so the caller stands
+   * down. Shared by `split` and `turnPanes` because the arithmetic and the
+   * reporting must not drift apart — only the remedy clause differs.
    */
   const refuseNarrowSplit = useCallback(
     (count: number, message: (columns: number) => string): boolean => {
       const predicted = columnsIfSplit(count);
       if (predicted === null || predicted >= MIN_COLUMNS) return false;
+      record(`refused=narrow columns=${predicted} least=${MIN_COLUMNS}`);
       say(session, message(predicted));
       return true;
     },
-    [columnsIfSplit, say, session]
+    [columnsIfSplit, record, say, session]
   );
 
   /**
-   * Put another character on screen beside this one.
+   * Put another character on screen beside this one, the panes running `flow`.
    *
    * Refused when the slate cannot carry it side by side, with the only two
    * remedies there are: stack instead, or use a smaller terminal font. There is
    * no third — the server never negotiates NAWS, so "tell it we are narrower"
    * is not a thing that exists.
    */
-  const addPane = useCallback(
-    (id: SessionId) => {
+  const split = useCallback(
+    (flow: PaneFlow, id: SessionId) => {
       if (panes.length >= tuning().maxPanes || panes.includes(id)) return;
 
+      record(`add=${id} flow=${flow}`);
       if (
-        paneFlow === 'columns' &&
+        flow === 'columns' &&
         refuseNarrowSplit(panes.length + 1, (columns) =>
           t('notices.panes.splitTooNarrowStack', { columns, minColumns: MIN_COLUMNS })
         )
@@ -212,11 +239,14 @@ export function usePanes(
         return;
       }
 
+      if (flow !== paneFlow) setPaneFlow(flow);
       setPaneIds([...panes, id]);
       setFocusedPane(panes.length);
     },
-    [paneFlow, panes, refuseNarrowSplit]
+    [paneFlow, panes, record, refuseNarrowSplit, setPaneFlow]
   );
+
+  const addPane = useCallback((id: SessionId) => split(paneFlow, id), [paneFlow, split]);
 
   /**
    * Turn the split, if the slate can carry it.
@@ -233,6 +263,7 @@ export function usePanes(
    */
   const turnPanes = useCallback(
     (next: PaneFlow) => {
+      record(`flow=${next}`);
       if (
         next === 'columns' &&
         panes.length > 1 &&
@@ -244,14 +275,22 @@ export function usePanes(
       }
       setPaneFlow(next);
     },
-    [panes.length, refuseNarrowSplit, setPaneFlow]
+    [panes.length, record, refuseNarrowSplit, setPaneFlow]
   );
 
   const closePane = useCallback(() => {
     if (panes.length < 2) return;
+    record(`close=${session}`);
     setPaneIds(panes.filter((_, index) => index !== paneAt));
     setFocusedPane(Math.max(0, paneAt - 1));
-  }, [paneAt, panes]);
+  }, [paneAt, panes, record, session]);
+
+  const onlyPane = useCallback(() => {
+    if (panes.length < 2) return;
+    record(`only=${session}`);
+    setPaneIds([session]);
+    setFocusedPane(0);
+  }, [panes.length, record, session]);
 
   const focusPane = useCallback(
     (id: SessionId) => {
@@ -259,6 +298,21 @@ export function usePanes(
       if (at >= 0) setFocusedPane(at);
     },
     [panes]
+  );
+
+  const arrange = useMemo<PaneArrangement>(
+    () => ({
+      panes,
+      flow: paneFlow,
+      session,
+      addPane,
+      split,
+      turnPanes,
+      onlyPane,
+      closePane,
+      columnsIfSplit
+    }),
+    [panes, paneFlow, session, addPane, split, turnPanes, onlyPane, closePane, columnsIfSplit]
   );
 
   return {
@@ -272,6 +326,7 @@ export function usePanes(
     focusPane,
     addPane,
     turnPanes,
-    closePane
+    closePane,
+    arrange
   };
 }

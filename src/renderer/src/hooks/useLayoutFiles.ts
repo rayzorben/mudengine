@@ -1,5 +1,5 @@
 /**
- * Card layouts to and from a file (the rail head's Layouts menu). Main writes
+ * Card layouts to and from a file (the rail head's Layout panel). Main writes
  * and reads the text where the player picks (`main/app/layoutFiles.ts`); the
  * window writes the file and reads it back through the same funnel a kept
  * layout comes through (`namedLayoutOf`). A loaded layout joins the saved

@@ -15786,34 +15786,360 @@ button.app-mark {
   text-overflow: ellipsis;
 }
 
-.layouts-menu {
+/*
+ * The Layout panel (user, 2026-12-09, mockup B): each choice a tile with a
+ * picture of the window it makes. Sections are tonal boxes, never a coloured
+ * edge; the tile the window stands in now wears the accent wash, a tile that
+ * cannot be had the pending one.
+ */
+.layout-panel {
+  /* The frame every picture and thumbnail is drawn in. */
+  --layout-frame: color-mix(in srgb, var(--text-lo) var(--tone-strong), var(--ink-card));
+  width: min(560px, calc(100vw - 24px));
+  max-height: 85vh;
+  gap: 8px;
+  padding: 10px;
+}
+
+.layout-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 2px;
+}
+
+.layout-head h2 {
+  flex: 1 1 auto;
+  margin: 0;
+  color: var(--text-hi);
+  font-size: 0.9rem;
+  font-weight: 650;
+}
+
+.layout-section {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px;
+  border-radius: var(--r-card);
+  /* Opaque, so the map or the console behind the glass never runs through the tiles. */
+  background: color-mix(in srgb, var(--text-lo) var(--tone-wash), var(--ink-card));
+}
+
+.layout-section[data-section='panes'] {
+  background: color-mix(in srgb, var(--accent) var(--tone-weak), var(--ink-card));
+}
+
+.layout-section[data-section='saved'] {
+  background: color-mix(in srgb, var(--marker) var(--tone-weak), var(--ink-card));
+}
+
+.layout-section h3 {
+  margin: 0;
+  color: var(--text-lo);
+  font-size: 0.7rem;
+  font-weight: 650;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.layout-section > .hint {
+  margin: 0;
+  color: var(--text-lo-quiet);
+  font-size: 0.78rem;
+}
+
+.layout-pair {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.layout-tiles {
+  display: grid;
+  grid-template-columns: repeat(var(--tiles, 4), minmax(0, 1fr));
+  gap: 6px;
+}
+
+.layout-tiles[data-count='3'] {
+  --tiles: 3;
+}
+
+/* Free of the global button's fixed height, rim and lift: a tile and a chip size to what they hold. */
+.layout-tile,
+.layout-who,
+.layout-action,
+.layout-saved-acts > button {
+  height: auto;
+  box-shadow: none;
+  font-weight: 500;
+}
+
+/* A blocked tile says why in its wash and its line; an on-screen chip is pressed, not faded. */
+.layout-tile:disabled,
+.layout-who:disabled {
+  opacity: 1;
+}
+
+.layout-tile {
+  display: flex;
+  flex-direction: column;
+  /* The picture takes the tile's width; without this it shrank to its parts' 2px. */
+  align-items: stretch;
+  gap: 4px;
+  min-width: 0;
+  padding: 6px;
+  border: 0;
+  border-radius: var(--r-control);
+  background: var(--ink-raised);
+  color: var(--text-lo-normal);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.layout-tile:hover {
+  background: color-mix(in srgb, var(--text-lo) var(--tone-weak), transparent);
+}
+
+.layout-tile[data-state='on'] {
+  background: color-mix(in srgb, var(--accent) var(--tone-strong), transparent);
+  color: var(--text-hi);
+}
+
+.layout-tile[data-state='blocked'] {
+  background: color-mix(in srgb, var(--pending) var(--tone-weak), transparent);
+  cursor: default;
+}
+
+.layout-tile-label {
+  overflow: hidden;
+  font-size: 0.78rem;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.layout-tile[data-state='on'] .layout-tile-label {
+  color: var(--accent);
+}
+
+.layout-tile-sub {
+  color: var(--text-lo-quiet);
+  font-size: 0.7rem;
+  line-height: 1.3;
+}
+
+.layout-tile[data-state='blocked'] .layout-tile-sub {
+  color: var(--pending);
+}
+
+/* The picture: a small window, its parts laid out per `data-picture`. */
+.layout-picture {
+  position: relative;
+  display: grid;
+  box-sizing: border-box;
+  width: 100%;
+  gap: 3px;
+  height: 44px;
+  padding: 3px;
+  border-radius: var(--r-chip);
+  background: var(--layout-frame);
+}
+
+/* The console part is the console's own ground, dark under a light chrome as well. */
+.layout-picture > i {
+  border-radius: 2px;
+  background: var(--ink-slate);
+}
+
+.layout-picture > i[data-part='tabs'] {
+  background: color-mix(in srgb, var(--accent) 70%, transparent);
+}
+
+.layout-picture > i[data-part='cards'] {
+  background: var(--ink-line);
+}
+
+.layout-picture[data-picture='columns'] {
+  grid-template-columns: 1fr 1fr;
+}
+
+.layout-picture[data-picture='rows'] {
+  grid-template-rows: 1fr 1fr;
+}
+
+.layout-picture[data-picture='tabsTop'] {
+  grid-template-rows: 6px 1fr;
+}
+
+.layout-picture[data-picture='tabsLeft'] {
+  grid-template-columns: 8px 1fr;
+}
+
+.layout-picture[data-picture='tabsRight'] {
+  grid-template-columns: 1fr 8px;
+}
+
+.layout-picture[data-picture='cardsLeft'] {
+  grid-template-columns: 1fr 2fr;
+}
+
+.layout-picture[data-picture='cardsRight'],
+.layout-picture[data-picture='consoleColumn'] {
+  grid-template-columns: 2fr 1fr;
+}
+
+.layout-picture[data-picture='consoleCard'] {
+  grid-template-columns: 1fr 1fr;
+  grid-template-rows: 1fr 1fr;
+}
+
+/* A second window over the first, offset down and right. */
+.layout-picture[data-picture='window'] {
+  background: transparent;
+  padding: 0;
+}
+
+.layout-picture[data-picture='window'] > i {
+  position: absolute;
+  width: 62%;
+  height: 72%;
+  border: 3px solid var(--layout-frame);
+  border-radius: var(--r-chip);
+}
+
+.layout-picture[data-picture='window'] > i:first-child {
+  top: 0;
+  left: 0;
+}
+
+.layout-picture[data-picture='window'] > i:last-child {
+  right: 0;
+  bottom: 0;
+  border-color: color-mix(in srgb, var(--marker) 60%, var(--ink-raised));
+}
+
+.layout-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.layout-row-label {
+  color: var(--text-lo-quiet);
+  font-size: 0.72rem;
+}
+
+.layout-who,
+.layout-action {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 9px;
+  border: 0;
+  border-radius: var(--r-pill);
+  background: color-mix(in srgb, var(--text-lo) var(--tone-weak), transparent);
+  color: var(--text-lo-normal);
+  font: inherit;
+  font-size: 0.75rem;
+  cursor: pointer;
+}
+
+.layout-who[aria-pressed='true'] {
+  background: color-mix(in srgb, var(--accent) var(--tone-strong), transparent);
+  color: var(--text-hi);
+}
+
+.layout-who:disabled,
+.layout-action:disabled {
+  cursor: default;
+}
+
+.layout-who:disabled:not([aria-pressed='true']),
+.layout-action:disabled {
+  color: var(--text-lo-quiet);
+}
+
+.layout-who-mark {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+}
+
+.layout-switch {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--text-lo-normal);
+  font-size: 0.75rem;
+  cursor: pointer;
+}
+
+.layout-saved {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.layout-saved-tile {
+  position: relative;
+  display: flex;
+  min-width: 0;
+}
+
+.layout-saved-tile > .layout-tile {
+  flex: 1 1 auto;
+}
+
+/* Over the thumbnail's top corner; the tile's label stays clear. */
+.layout-saved-acts {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  display: flex;
   gap: 2px;
 }
 
-.layouts-menu > .hint {
-  margin: 0;
-  padding: 7px 10px;
-  color: var(--text-lo-quiet);
-  font-size: 0.78rem;
+.layout-saved-acts > button {
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--r-chip);
+  background: var(--ink-card);
+  color: var(--text-lo);
+  cursor: pointer;
+}
+
+.layout-thumb {
+  position: relative;
+  display: block;
+  width: 100%;
+  height: 52px;
+  border-radius: var(--r-chip);
+  background: var(--layout-frame);
+}
+
+.layout-thumb > i {
+  position: absolute;
+  box-sizing: border-box;
+  border: 1px solid var(--layout-frame);
+  border-radius: 2px;
+  background: var(--ink-line);
 }
 
 .layouts-save {
   display: flex;
   gap: 6px;
-  margin-top: 4px;
-  padding: 6px 4px 2px;
-  box-shadow: 0 -1px 0 var(--seam);
 }
 
 .layouts-save input {
   flex: 1 1 auto;
   min-width: 0;
-}
-
-.layouts-menu .picker-float:disabled,
-.layouts-menu .entry:disabled {
-  color: var(--text-lo-quiet);
-  cursor: default;
 }
 
 .layouts-said {
@@ -18119,16 +18445,20 @@ tr:hover .row-action.worn,
   width: 8px;
 }
 
-.settings-nav .dot[data-accent='cyan'] {
+.settings-nav .dot[data-accent='cyan'],
+.layout-who-mark[data-accent='cyan'] {
   background: var(--accent);
 }
-.settings-nav .dot[data-accent='green'] {
+.settings-nav .dot[data-accent='green'],
+.layout-who-mark[data-accent='green'] {
   background: var(--ok);
 }
-.settings-nav .dot[data-accent='amber'] {
+.settings-nav .dot[data-accent='amber'],
+.layout-who-mark[data-accent='amber'] {
   background: var(--pending);
 }
-.settings-nav .dot[data-accent='violet'] {
+.settings-nav .dot[data-accent='violet'],
+.layout-who-mark[data-accent='violet'] {
   background: var(--marker);
 }
 

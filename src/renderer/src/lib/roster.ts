@@ -1,5 +1,13 @@
 import type { CharacterState } from '@shared/character';
-import type { ProfileSummary, SessionSummary } from '@shared/ipc';
+import type { ProfileSummary, SessionId, SessionSummary } from '@shared/ipc';
+
+/** A character's name in the roster; its id where the roster has no such character. */
+export function characterNameOf(
+  sessions: readonly Pick<SessionSummary, 'id' | 'name'>[],
+  id: SessionId
+): string {
+  return sessions.find((entry) => entry.id === id)?.name ?? id;
+}
 
 /**
  * The realm's roster, kept the same array for as long as its rows are equal.

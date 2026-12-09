@@ -1,5 +1,5 @@
 /**
- * What a card layout file is (the rail head's Layouts menu), for both ends:
+ * What a card layout file is (the rail head's Layout panel), for both ends:
  * main refuses to write or hand back a file that is not one, so the read
  * channel can never return another file's text (a profile with its
  * password); the window reads the layout inside it (`lib/cardLayouts.ts`).

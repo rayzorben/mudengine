@@ -1,4 +1,7 @@
+import { useMemo } from 'react';
+
 import { CARDS_SIDES, type CardsSide } from '@shared/config';
+import type { SessionId } from '@shared/ipc';
 import type { RailSide } from '../components/TabRail';
 import type { Switch } from '../lib/switch';
 import { useOverridablePreference, useOverridableSwitch } from './usePreference';
@@ -34,14 +37,15 @@ export function useTabPlacement(
     tabsAutoHide: boolean;
     cards: CardsSide;
   },
-  hasTabs: boolean
+  hasTabs: boolean,
+  session: SessionId
 ): TabPlacement {
-  const [tabSide, setTabSide] = useOverridablePreference(
+  const [tabSide, keepTabSide] = useOverridablePreference(
     'mudengine.tabs',
     configured.tabs,
     isRailSide
   );
-  const [tabsAutoHide, setTabsAutoHide] = useOverridableSwitch(
+  const [tabsAutoHide, keepTabsAutoHide] = useOverridableSwitch(
     'mudengine.tabsAutoHide',
     configured.tabsAutoHide
   );
@@ -50,11 +54,25 @@ export function useTabPlacement(
    * because the cards take a side of their own: with the tabs across the top
    * `data-tabs` says nothing about where the cards are.
    */
-  const [railSide, setRailSide] = useOverridablePreference(
+  const [railSide, keepRailSide] = useOverridablePreference(
     'mudengine.cards',
     configured.cards,
     isCardsSide
   );
+  // Each change goes in the shown character's activity log before it is kept.
+  const { setTabSide, setTabsAutoHide, setRailSide } = useMemo(() => {
+    const recorded =
+      <T extends string>(field: string, keep: (value: T) => void) =>
+      (value: T): void => {
+        window.mudengine.cardSettings(session, 'placement', `${field}=${value}`);
+        keep(value);
+      };
+    return {
+      setTabSide: recorded<RailSide>('tabs', keepTabSide),
+      setTabsAutoHide: recorded<Switch>('tabsAutoHide', keepTabsAutoHide),
+      setRailSide: recorded<CardsSide>('cards', keepRailSide)
+    };
+  }, [session, keepTabSide, keepTabsAutoHide, keepRailSide]);
   const tabsHide = hasTabs && tabSide !== 'top' && tabsAutoHide === 'on';
   return { tabSide, setTabSide, railSide, setRailSide, tabsAutoHide, setTabsAutoHide, tabsHide };
 }

@@ -25,7 +25,7 @@ import { useConsoleSlot } from './useConsoleSlot';
 import { useRailGrid, type RailGrid } from './useRailGrid';
 
 export interface DeskSwitch extends CardDesktop {
-  /** Between the classic layout and the card desktop, from the rail head's switch. */
+  /** Between the classic layout and the card desktop, from the Layout panel's console tiles. */
   toggle(): void;
 }
 

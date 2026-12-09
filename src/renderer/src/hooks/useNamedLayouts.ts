@@ -1,5 +1,5 @@
 /**
- * The saved card layouts (the rail head's Layouts menu): kept per client in
+ * The saved card layouts (the rail head's Layout panel): kept per client in
  * `localStorage`, so a layout saved on one character is offered on every
  * other, and put on the shown character's cards. Another window of the client
  * saving one is heard through `storage`. See `mudengine-ui` ›
