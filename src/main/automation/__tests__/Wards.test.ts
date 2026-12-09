@@ -32,6 +32,13 @@ const health = (over: Partial<HealthConfig> = {}): HealthConfig => ({
  */
 const DESERT: WorldSpell = { id: 683, name: 'desert spell' };
 const DESERT_HAZARD: SpellHazard = { avoidedBy: [1180], avoidedBySpell: [711] };
+/* Spell 299, whose row 592 has `You are poisoned!` as the target's line: a poison, not the desert. */
+const POISON: WorldSpell = {
+  id: 299,
+  name: 'way of the cobra',
+  abilities: [[19, 0]],
+  power: [6, 6]
+};
 const WATERSKIN_SPELL: WorldSpell = { id: 711, name: 'waterskin', duration: 600 };
 const DESERT_DAMAGE: WorldSpell = { id: 712, name: 'desert damage', abilities: [[1, 0]] };
 const WATERSKIN: WorldItem = { id: 283, name: 'waterskin', uses: 3, abilities: [[43, 711]] };
@@ -75,7 +82,15 @@ const sources = (over: Partial<WardSources> = {}): WardSources => ({
   hazardAt: (room) => (room === '12/300' ? { spell: DESERT, hazard: DESERT_HAZARD } : null),
   itemsCasting: (spell) => (spell === 711 ? [WATERSKIN] : []),
   spellById: (id) =>
-    id === 711 ? WATERSKIN_SPELL : id === 683 ? DESERT : id === 712 ? DESERT_DAMAGE : null,
+    id === 711
+      ? WATERSKIN_SPELL
+      : id === 683
+        ? DESERT
+        : id === 712
+          ? DESERT_DAMAGE
+          : id === 299
+            ? POISON
+            : null,
   spellsUp: () => stated,
   realmSpeed: () => speed,
   ...over
@@ -284,5 +299,26 @@ describe('keeping a room’s ward up', () => {
     expect(sent).toEqual([]);
     wards.onBlock(message({ spells: '712' }), here);
     expect(sent).toEqual(['use waterskin']);
+  });
+
+  /*
+   * logs/2026-12-09_04-53-30_cretin (OCI): a skin used at 21:01:29, then a
+   * poisoned `rest` answered `You are poisoned!` at 21:08:32 and 21:08:40,
+   * and two more skins went, the second emptied, 33 seconds apart.
+   */
+  it('keeps its clock through a hurting spell printed on its target’s line', () => {
+    const wards = make();
+    const here = standing([carried('waterskin')]);
+    wards.beforeStep('12/300', here);
+    expect(sent).toEqual(['use waterskin']);
+    clock += 7 * 60 * 1000;
+    wards.onBlock(message({ message: '592', role: '2', spells: '299' }), here);
+    wards.onCharacter(here, '12/300');
+    clock += tuning().spells.blessRetryMs;
+    wards.onCharacter(here, '12/300');
+    expect(sent).toEqual(['use waterskin']);
+    // The positive control: the heat itself still takes the ward down.
+    wards.onBlock(message({ spells: '712' }), here);
+    expect(sent).toEqual(['use waterskin', 'use waterskin']);
   });
 });

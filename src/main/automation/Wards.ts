@@ -166,16 +166,26 @@ export class Wards implements SessionModule {
   }
 
   /**
-   * The server printed a spell landing that names no caster and hurts: the
-   * room's own spell got through, so its ward is down whatever this clock
-   * says. Used at once, in a fight too, at a heal's band: a tick of the desert
-   * costs more than a round.
+   * The server printed a spell landing that names no caster and hurts, on the
+   * line its row has for whoever cast it: the room's own spell got through,
+   * so its ward is down whatever this clock says. Used at once, in a fight
+   * too, at a heal's band: a tick of the desert costs more than a round.
    */
   onBlock(block: Block, state: CharacterState): void {
     const here = roomAddress(state.room);
     if (block.type !== 'realm-message' || here === null) return;
     // A line naming a caster is another's spell.
     if (block.groups['fills'] !== undefined) return;
+    /*
+     * The room casts its harm through the character, so the line is the
+     * caster's own, line 1 (`You suffer in the desert heat... you need water,
+     * soon!`, row 2015; the sinkhole's row 2025 is too). The target's line,
+     * line 2, is somebody else's spell: `You are poisoned!` (row 592, spell
+     * 299's) answering a poisoned `rest` in the desert was read as the heat
+     * and spent two skins 33 seconds apart, seven minutes into a thirty-minute
+     * ward (Cretin, OCI, 2026-12-09).
+     */
+    if (block.groups['role'] !== '1') return;
     const landed = (block.groups['spells'] ?? '').split('|').map(Number);
     const hurts = landed.some((id) => {
       const spell = this.sources.spellById(id);
