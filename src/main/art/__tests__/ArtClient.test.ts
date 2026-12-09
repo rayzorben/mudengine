@@ -44,6 +44,8 @@ const ROOM: RoomArtRequest = {
 class FakeGateway {
   readonly tokens = new Map<string, string>();
   readonly seen: string[] = [];
+  /** The name and realm headers each drawing was asked with. */
+  readonly askers: [string | null, string | null][] = [];
   /** 202s before the picture. */
   pending = 1;
   /** Answer the next portrait with this status and reason, and a `retry_after` when named, instead. */
@@ -87,6 +89,9 @@ class FakeGateway {
       createHmac('sha256', secret).update(message).digest('hex') !== headers.get('X-Art-Signature')
     ) {
       return json(401, { error: 'bad signature' });
+    }
+    if (method === 'POST') {
+      this.askers.push([headers.get('X-Art-Character'), headers.get('X-Art-Realm')]);
     }
     if (this.refuse !== null) {
       const { status, error, retryAfter } = this.refuse;
@@ -161,7 +166,7 @@ describe('the art server client', () => {
   });
 
   it('registers once, signs the ask, waits out a 202 and keeps the picture', async () => {
-    const result = await client().portraitOf(FACTS, () => false);
+    const result = await client().portraitOf(FACTS, () => false, null);
     expect(result).toEqual({ kind: 'picture', bytes: PICTURE, type: 'image/webp' });
     expect(gateway.seen).toEqual([
       'GET /v1/challenge',
@@ -172,20 +177,20 @@ describe('the art server client', () => {
     expect(waited).toEqual([5000]);
     // The token is kept: the next portrait registers nothing.
     gateway.seen.length = 0;
-    await client().portraitOf(FACTS, () => false);
+    await client().portraitOf(FACTS, () => false, null);
     expect(gateway.seen).toEqual(['POST /v1/portrait']);
   });
 
   it('registers again, once, when the server no longer knows the token', async () => {
     tokens.held = { token: '9'.repeat(24), secret: 'forgotten-secret-0123' };
-    const result = await client().portraitOf(FACTS, () => false);
+    const result = await client().portraitOf(FACTS, () => false, null);
     expect(result.kind).toBe('picture');
     expect(gateway.seen.filter((seen) => seen === 'POST /v1/register')).toHaveLength(1);
   });
 
   it('says the server’s reason for a refusal', async () => {
     gateway.refuse = { status: 400, error: 'race: not a value the game offers' };
-    expect(await client().portraitOf(FACTS, () => false)).toEqual({
+    expect(await client().portraitOf(FACTS, () => false, null)).toEqual({
       kind: 'refused',
       reason: 'race: not a value the game offers'
     });
@@ -193,7 +198,7 @@ describe('the art server client', () => {
 
   it('asks again later past a full queue, rather than giving up', async () => {
     gateway.refuse = { status: 503, error: 'the portrait queue is full; try again shortly' };
-    expect((await client().portraitOf(FACTS, () => false)).kind).toBe('unreachable');
+    expect((await client().portraitOf(FACTS, () => false, null)).kind).toBe('unreachable');
   });
 
   it('holds that kind of drawing for an hour past a limit that names no wait', async () => {
@@ -210,7 +215,7 @@ describe('the art server client', () => {
     // Another kind of drawing is still asked.
     gateway.refuse = null;
     gateway.pending = 0;
-    expect((await art.portraitOf(FACTS, () => false)).kind).toBe('picture');
+    expect((await art.portraitOf(FACTS, () => false, null)).kind).toBe('picture');
     // Once the hold is over, rooms are asked again.
     clock += 3_600_000;
     expect(art.roomsHeld()).toBe(false);
@@ -220,10 +225,12 @@ describe('the art server client', () => {
   it('holds for the wait the server names, within the longest', async () => {
     const art = client();
     gateway.refuse = { status: 429, error: 'too many requests', retryAfter: 60 };
-    expect(await art.portraitOf(FACTS, () => false)).toMatchObject({ until: clock + 60_000 });
+    expect(await art.portraitOf(FACTS, () => false, null)).toMatchObject({ until: clock + 60_000 });
     clock += 60_000;
     gateway.refuse = { status: 429, error: 'spent', retryAfter: 10 * 86_400 };
-    expect(await art.portraitOf(FACTS, () => false)).toMatchObject({ until: clock + 86_400_000 });
+    expect(await art.portraitOf(FACTS, () => false, null)).toMatchObject({
+      until: clock + 86_400_000
+    });
   });
 
   it('asks again later when registering meets the address limit', async () => {
@@ -231,7 +238,7 @@ describe('the art server client', () => {
       status: 429,
       error: 'too many registrations from this address today'
     };
-    expect(await client().portraitOf(FACTS, () => false)).toEqual({
+    expect(await client().portraitOf(FACTS, () => false, null)).toEqual({
       kind: 'unreachable',
       reason: 'registering: too many registrations from this address today'
     });
@@ -239,12 +246,14 @@ describe('the art server client', () => {
   });
 
   it('sends nothing without a build secret', async () => {
-    expect(await client(null).portraitOf(FACTS, () => false)).toEqual({ kind: 'unavailable' });
+    expect(await client(null).portraitOf(FACTS, () => false, null)).toEqual({
+      kind: 'unavailable'
+    });
     expect(gateway.seen).toEqual([]);
   });
 
   it('is refused registering with the wrong build secret', async () => {
-    const result = await client('a guess').portraitOf(FACTS, () => false);
+    const result = await client('a guess').portraitOf(FACTS, () => false, null);
     expect(result).toEqual({ kind: 'refused', reason: 'registering: not a mudengine build' });
     expect(tokens.held).toBeNull();
   });
@@ -263,7 +272,7 @@ describe('the art server client', () => {
 
   it('asks for a living portrait with the portrait’s facts, each stage at its own path', async () => {
     gateway.pending = 1;
-    expect(await client().livingOf(FACTS, 'film', () => false)).toEqual({
+    expect(await client().livingOf(FACTS, 'film', () => false, null)).toEqual({
       kind: 'picture',
       bytes: PICTURE,
       type: 'image/webp'
@@ -272,13 +281,13 @@ describe('the art server client', () => {
       'POST /v1/portrait/film',
       `GET /v1/portrait/film/${'f'.repeat(24)}`
     ]);
-    expect(await client().livingOf(FACTS, 'idle', () => false)).toEqual({
+    expect(await client().livingOf(FACTS, 'idle', () => false, null)).toEqual({
       kind: 'loop',
       bytes: LOOP,
       type: 'video/mp4'
     });
     gateway.refuse = { status: 409, error: 'the portrait is not drawn yet' };
-    expect(await client().livingOf(FACTS, 'film', () => false)).toEqual({
+    expect(await client().livingOf(FACTS, 'film', () => false, null)).toEqual({
       kind: 'refused',
       reason: 'the portrait is not drawn yet'
     });
@@ -308,11 +317,28 @@ describe('the art server client', () => {
     });
   });
 
+  it('names the character beside the signed facts, and only when it is known', async () => {
+    gateway.pending = 0;
+    const asker = { name: 'Probe', realm: 'greatermud' };
+    expect((await client().portraitOf(FACTS, () => false, asker)).kind).toBe('picture');
+    expect((await client().livingOf(FACTS, 'film', () => false, asker)).kind).toBe('picture');
+    expect(
+      (await client().portraitOf(FACTS, () => false, { name: 'Probe', realm: null })).kind
+    ).toBe('picture');
+    expect((await client().portraitOf(FACTS, () => false, null)).kind).toBe('picture');
+    expect(gateway.askers).toEqual([
+      ['Probe', 'greatermud'],
+      ['Probe', 'greatermud'],
+      ['Probe', null],
+      [null, null]
+    ]);
+  });
+
   it('calls a server that does not answer unreachable', async () => {
     gateway.fetch = async () => {
       throw new Error('connect ECONNREFUSED');
     };
-    const result = await client().portraitOf(FACTS, () => false);
+    const result = await client().portraitOf(FACTS, () => false, null);
     expect(result.kind).toBe('unreachable');
   });
 });

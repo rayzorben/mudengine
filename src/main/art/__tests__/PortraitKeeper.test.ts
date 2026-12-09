@@ -6,9 +6,14 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { LivingShown } from '../LivingKeeper';
 import { PortraitKeeper } from '../PortraitKeeper';
 import { lastPortraitAt, PictureCache } from '../pictureCache';
-import { factsHash, portraitFactsOf } from '../portraitFacts';
+import { askerOf, factsHash, portraitFactsOf } from '../portraitFacts';
 import { EMPTY_CHARACTER, type CharacterState } from '../../../shared/character';
-import type { PortraitChange, PortraitFacts, PortraitResult } from '../../../shared/portrait';
+import type {
+  PortraitAsker,
+  PortraitChange,
+  PortraitFacts,
+  PortraitResult
+} from '../../../shared/portrait';
 
 const PICTURE = new Uint8Array([0x52, 0x49, 0x46, 0x46, 9]);
 
@@ -86,6 +91,17 @@ describe('what a portrait request says', () => {
     expect(facts?.gear).toEqual([{ slot: 'Weapon Hand', item: 'ebony greataxe' }]);
   });
 
+  it('names the character beside the facts, never in them', () => {
+    expect(askerOf({ ...PROBE, realm: 'greatermud' })).toEqual({
+      name: 'Probe',
+      realm: 'greatermud'
+    });
+    expect(askerOf({ ...PROBE, realm: null })).toEqual({ name: 'Probe', realm: null });
+    expect(askerOf({ ...PROBE, name: null })).toBeNull();
+    expect(askerOf({ ...PROBE, name: 'Probe2' })).toBeNull();
+    expect(JSON.stringify(portraitFactsOf(PROBE))).not.toContain('Probe');
+  });
+
   it('leaves out what the look did not say', () => {
     const facts = portraitFactsOf({
       ...PROBE,
@@ -122,6 +138,8 @@ describe('what a portrait request says', () => {
 describe('when a portrait is asked for', () => {
   let dir: string;
   let asked: PortraitFacts[];
+  /** Who each ask, and each portrait handed on to become living, was named as. */
+  let askers: (PortraitAsker | null)[];
   let published: PortraitChange[];
   let said: string[];
   /** The activity log's lines. */
@@ -143,8 +161,9 @@ describe('when a portrait is asked for', () => {
     const [ownAsked, ownPublished, ownSaid, ownRecorded] = [asked, published, said, recorded];
     const one = new PortraitKeeper({
       source: {
-        portraitOf: async (facts) => {
+        portraitOf: async (facts, _cancelled, asker) => {
           ownAsked.push(facts);
+          askers.push(asker);
           return answer;
         }
       },
@@ -159,7 +178,10 @@ describe('when a portrait is asked for', () => {
         shown = into;
         const ownLiving = living;
         return {
-          develop: (_facts, hash) => void ownLiving.push(hash),
+          develop: (_facts, hash, asker) => {
+            ownLiving.push(hash);
+            askers.push(asker);
+          },
           stop: () => void ownLiving.push('stop')
         };
       }
@@ -183,6 +205,7 @@ describe('when a portrait is asked for', () => {
   beforeEach(() => {
     dir = fs.mkdtempSync(path.join(os.tmpdir(), 'portrait-'));
     asked = [];
+    askers = [];
     published = [];
     said = [];
     recorded = [];
@@ -208,6 +231,17 @@ describe('when a portrait is asked for', () => {
     await until(drawn(one));
     expect(asked).toHaveLength(1);
     expect(one.current().picture).toMatch(/^data:image\/webp;base64,/);
+    one.dispose();
+  });
+
+  it('names the character to the server and to its living portrait', async () => {
+    const one = keeper();
+    one.observe({ ...PROBE, realm: 'paradigm' });
+    await until(() => living.length === 1);
+    expect(askers).toEqual([
+      { name: 'Probe', realm: 'paradigm' },
+      { name: 'Probe', realm: 'paradigm' }
+    ]);
     one.dispose();
   });
 

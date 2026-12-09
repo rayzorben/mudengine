@@ -6,7 +6,12 @@
  * once for each drawn portrait; new facts stop what is under way, and the
  * portrait drawn for them starts it again.
  */
-import type { LivingSource, LivingStage, PortraitFacts } from '../../shared/portrait';
+import type {
+  LivingSource,
+  LivingStage,
+  PortraitAsker,
+  PortraitFacts
+} from '../../shared/portrait';
 import { errorMessage } from '../../shared/values';
 import type { Drawn, DrawnCache, Loop, LoopCache, Picture, PictureCache } from './pictureCache';
 import { askAndKeep, loopIn, pictureIn, type StageAnswer } from './stagedAsk';
@@ -19,8 +24,8 @@ export interface LivingShown {
 
 /** What a character's portrait keeper hands its drawn portraits to. */
 export interface LivingPortrait {
-  /** The portrait for these facts is shown: its film still and idle loop are wanted. */
-  develop(facts: PortraitFacts, hash: string): void;
+  /** The portrait for these facts is shown: its film still and idle loop are wanted, for this asker. */
+  develop(facts: PortraitFacts, hash: string, asker: PortraitAsker | null): void;
   /** Another portrait is wanted, or none: what was under way is not. */
   stop(): void;
 }
@@ -37,6 +42,13 @@ export interface LivingKeeperDeps {
   track(work: Promise<void>): void;
 }
 
+/** The drawn portrait being developed: its facts, their hash, and whose it is. */
+interface Developing {
+  facts: PortraitFacts;
+  hash: string;
+  asker: PortraitAsker | null;
+}
+
 const SAID: Record<LivingStage, string> = { film: 'film still', idle: 'idle loop' };
 
 export class LivingKeeper implements LivingPortrait {
@@ -50,11 +62,11 @@ export class LivingKeeper implements LivingPortrait {
     private readonly shown: LivingShown
   ) {}
 
-  develop(facts: PortraitFacts, hash: string): void {
+  develop(facts: PortraitFacts, hash: string, asker: PortraitAsker | null): void {
     if (hash === this.hash) return;
     this.hash = hash;
     const mine = ++this.generation;
-    this.deps.track(this.run(facts, hash, () => mine !== this.generation));
+    this.deps.track(this.run({ facts, hash, asker }, () => mine !== this.generation));
   }
 
   stop(): void {
@@ -62,12 +74,13 @@ export class LivingKeeper implements LivingPortrait {
     this.generation++;
   }
 
-  private async run(facts: PortraitFacts, hash: string, gone: () => boolean): Promise<void> {
+  private async run(portrait: Developing, gone: () => boolean): Promise<void> {
+    const { hash } = portrait;
     try {
-      const film = await this.stage(facts, hash, 'film', gone, this.deps.films, pictureIn);
+      const film = await this.stage(portrait, 'film', gone, this.deps.films, pictureIn);
       if (film === null || gone()) return;
       this.shown.film(film);
-      const loop = await this.stage(facts, hash, 'idle', gone, this.deps.loops, loopIn);
+      const loop = await this.stage(portrait, 'idle', gone, this.deps.loops, loopIn);
       if (loop === null || gone()) return;
       this.shown.loop(loop);
     } catch (error) {
@@ -79,8 +92,7 @@ export class LivingKeeper implements LivingPortrait {
 
   /** One stage from disk, else from the server and kept; null when it is not drawn. */
   private async stage<T extends string>(
-    facts: PortraitFacts,
-    hash: string,
+    { facts, hash, asker }: Developing,
     stage: LivingStage,
     gone: () => boolean,
     cache: DrawnCache<T>,
@@ -93,7 +105,7 @@ export class LivingKeeper implements LivingPortrait {
       said: SAID[stage],
       key: hash,
       cache,
-      fetch: () => this.deps.source.livingOf(facts, stage, gone),
+      fetch: () => this.deps.source.livingOf(facts, stage, gone, asker),
       keep,
       record: (text) => this.deps.record(text)
     });

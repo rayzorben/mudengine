@@ -21,6 +21,8 @@ const LOOP = new Uint8Array([0, 0, 0, 8, 0x66, 0x74, 0x79, 0x70]);
 describe('a living portrait', () => {
   let dir: string;
   let asked: LivingStage[];
+  /** The name each stage was asked under. */
+  let askers: (string | null)[];
   let answers: Record<LivingStage, LivingResult>;
   let films: Picture[];
   let loops: Loop[];
@@ -34,8 +36,9 @@ describe('a living portrait', () => {
     new LivingKeeper(
       {
         source: {
-          livingOf: async (_facts, stage) => {
+          livingOf: async (_facts, stage, _gone, asker) => {
             asked.push(stage);
+            askers.push(asker?.name ?? null);
             await held;
             return answers[stage];
           }
@@ -53,6 +56,7 @@ describe('a living portrait', () => {
   beforeEach(() => {
     dir = fs.mkdtempSync(path.join(os.tmpdir(), 'living-'));
     asked = [];
+    askers = [];
     answers = {
       film: { kind: 'picture', bytes: FILM, type: 'image/webp' },
       idle: { kind: 'loop', bytes: LOOP, type: 'video/mp4' }
@@ -70,7 +74,7 @@ describe('a living portrait', () => {
   });
 
   it('shows the film still, then the loop, and keeps both', async () => {
-    keeper().develop(FACTS, HASH);
+    keeper().develop(FACTS, HASH, null);
     await settled();
     expect(asked).toEqual(['film', 'idle']);
     expect(films.map((one) => one.bytes)).toEqual([FILM]);
@@ -79,11 +83,17 @@ describe('a living portrait', () => {
     expect(fs.existsSync(path.join(dir, 'loops', `${HASH}.mp4`))).toBe(true);
   });
 
+  it('asks both stages under the name it was handed', async () => {
+    keeper().develop(FACTS, HASH, { name: 'Probe', realm: 'greatermud' });
+    await settled();
+    expect(askers).toEqual(['Probe', 'Probe']);
+  });
+
   it('asks nothing for stages already on disk', async () => {
-    keeper().develop(FACTS, HASH);
+    keeper().develop(FACTS, HASH, null);
     await settled();
     asked = [];
-    keeper().develop(FACTS, HASH);
+    keeper().develop(FACTS, HASH, null);
     await settled();
     expect(asked).toEqual([]);
     expect(loops).toHaveLength(2);
@@ -91,8 +101,8 @@ describe('a living portrait', () => {
 
   it('asks once for the same portrait', async () => {
     const one = keeper();
-    one.develop(FACTS, HASH);
-    one.develop(FACTS, HASH);
+    one.develop(FACTS, HASH, null);
+    one.develop(FACTS, HASH, null);
     await settled();
     expect(asked).toEqual(['film', 'idle']);
   });
@@ -101,7 +111,7 @@ describe('a living portrait', () => {
     let answer = (): void => undefined;
     held = new Promise((resolve) => (answer = resolve));
     const one = keeper();
-    one.develop(FACTS, HASH);
+    one.develop(FACTS, HASH, null);
     // The positive control: the film still was asked for before the stop.
     await vi.waitFor(() => expect(asked).toEqual(['film']));
     one.stop();
@@ -113,7 +123,7 @@ describe('a living portrait', () => {
 
   it('asks for no loop when the film still is refused, and records why', async () => {
     answers.film = { kind: 'refused', reason: 'living portraits are not available right now' };
-    keeper().develop(FACTS, HASH);
+    keeper().develop(FACTS, HASH, null);
     await settled();
     expect(asked).toEqual(['film']);
     expect(films).toEqual([]);
@@ -125,23 +135,23 @@ describe('a living portrait', () => {
   it('asks again for the same portrait after the server was not reached', async () => {
     answers.idle = { kind: 'unreachable', reason: 'no answer' };
     const one = keeper();
-    one.develop(FACTS, HASH);
+    one.develop(FACTS, HASH, null);
     await settled();
     answers.idle = { kind: 'loop', bytes: LOOP, type: 'video/mp4' };
-    one.develop(FACTS, HASH);
+    one.develop(FACTS, HASH, null);
     await settled();
     expect(asked).toEqual(['film', 'idle', 'idle']);
     expect(loops).toHaveLength(1);
   });
 
   it('asks nothing while portraits are off, but shows what is kept', async () => {
-    keeper().develop(FACTS, HASH);
+    keeper().develop(FACTS, HASH, null);
     await settled();
     enabled = false;
     asked = [];
     films = [];
-    keeper().develop(FACTS, `${HASH.slice(0, 31)}0`);
-    keeper().develop(FACTS, HASH);
+    keeper().develop(FACTS, `${HASH.slice(0, 31)}0`, null);
+    keeper().develop(FACTS, HASH, null);
     await settled();
     expect(asked).toEqual([]);
     expect(films).toHaveLength(1);

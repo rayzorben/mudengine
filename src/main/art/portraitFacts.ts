@@ -2,8 +2,9 @@
  * What a portrait request says about the character (todo 20261019-0931-01):
  * race and class, the look's phrase and the number for each of the six stats, gender, hair
  * and eyes where the look said them, and what is worn where a listing printed
- * the slot. Never the name, and never the wounds: health moves all the time
- * and each change would be a new drawing, at most one an hour.
+ * the slot. Never the wounds: health moves all the time and each change would
+ * be a new drawing, at most one an hour. The name is not a fact: it goes
+ * beside them (`askerOf`), so the same look on two characters is one drawing.
  */
 import { createHash } from 'node:crypto';
 
@@ -11,7 +12,20 @@ import { hairWords } from '../../shared/appearance';
 import type { CharacterState } from '../../shared/character';
 import { READIED, slotNameOf } from '../../shared/items';
 import { bandOf, LOOK_STATS, type LookStat } from '../../shared/lookBands';
-import type { PortraitFacts, PortraitGear } from '../../shared/portrait';
+import type { PortraitAsker, PortraitFacts, PortraitGear } from '../../shared/portrait';
+
+/**
+ * A name the game could have given: letters only, the shape of all 454 names mudengine's players
+ * record held on 2026-12-09 (the longest 10 letters). 30 leaves room without letting text through.
+ */
+const GAME_NAME = /^[A-Za-z]{1,30}$/;
+
+/** Whose portrait this is, for the art server's gallery, or null before the name is read. */
+export function askerOf(state: CharacterState): PortraitAsker | null {
+  const { name, realm } = state;
+  if (name === null || !GAME_NAME.test(name)) return null;
+  return { name, realm };
+}
 
 /**
  * The facts, or null until everything they are made of has been read: `st`

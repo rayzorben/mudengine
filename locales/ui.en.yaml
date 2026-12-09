@@ -276,7 +276,7 @@ notices:
     roomNamesStated: '"rooms" was added to {file}, empty: your own room names, found by the room
       search and @goto. Add them under Movement on the Global settings page.'
     artServerStated: '"art" was added to {file}: the character panel asks the art server for
-      your character''s portrait. Turn it off or change the server under Realm on the Global
+      your character''s portrait, and names the character to it. Turn it off or change the server under Realm on the Global
       settings page.'
     roomArtStated: "Send Unknown Room Descriptions for Artwork was added to {file} and is on.
       The client sends the art server the description of a room it ships no picture of, for the
@@ -6491,8 +6491,9 @@ settings:
       legend: Portraits
       enabled: Draw Portraits
       enabledHint: The character panel asks the art server to draw your character from its look and
-        the gear it wears, once and again when either changes. It applies to every character; no
-        realm or character keeps its own copy.
+        the gear it wears, once and again when either changes. It also sends the character's name
+        and realm, which the art server keeps to name the picture in its gallery; they do not change
+        the drawing. It applies to every character; no realm or character keeps its own copy.
       rooms: Draw Unknown Rooms
       roomsHint: For a room the client ships no picture of, the client sends the art server the
         map and room numbers, the room's name and its description as the game printed it, and

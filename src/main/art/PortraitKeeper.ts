@@ -13,6 +13,7 @@
 import type { CharacterState } from '../../shared/character';
 import {
   NO_PORTRAIT,
+  type PortraitAsker,
   type PortraitChange,
   type PortraitFacts,
   type PortraitSource,
@@ -31,7 +32,7 @@ import {
   type PictureCache,
   type PortraitRecord
 } from './pictureCache';
-import { factsHash, portraitFactsOf } from './portraitFacts';
+import { askerOf, factsHash, portraitFactsOf } from './portraitFacts';
 
 export interface PortraitKeeperDeps {
   source: PortraitSource;
@@ -107,7 +108,10 @@ export class PortraitKeeper {
       state.appearance,
       state.progress,
       state.inventory.items,
-      state.inventory.listedAt
+      state.inventory.listedAt,
+      // Not facts, but sent beside them: a name or realm read late still goes with the next ask.
+      state.name,
+      state.realm
     ];
     if (parts.length === this.seen.length && parts.every((part, at) => part === this.seen[at])) {
       return;
@@ -177,7 +181,7 @@ export class PortraitKeeper {
     }
     this.deps.record(`new portrait ${hash} asked for`);
     this.status({ kind: 'waiting' });
-    const result = await this.deps.source.portraitOf(facts, () => this.disposed);
+    const result = await this.deps.source.portraitOf(facts, () => this.disposed, this.asker());
     // Only an answer starts the hour: a server that was not reached drew nothing.
     if (result.kind === 'picture' || result.kind === 'refused') {
       this.record = { ...this.record, askedAt: now };
@@ -204,7 +208,7 @@ export class PortraitKeeper {
         this.show(got);
         // Another portrait's film still or loop still under way is let go here, not when new
         // facts are first seen: those may be held for the hour while this portrait stays shown.
-        this.living.develop(facts, hash);
+        this.living.develop(facts, hash, this.asker());
         this.record = { ...this.record, hash };
         await this.deps.last.write(this.record);
       } else {
@@ -220,6 +224,11 @@ export class PortraitKeeper {
       this.ledger.failed(hash);
       this.status({ kind: 'unreachable', reason });
     }
+  }
+
+  /** Whose portrait this is, from the newest state, for the art server's gallery. */
+  private asker(): PortraitAsker | null {
+    return this.latest === null ? null : askerOf(this.latest);
   }
 
   /**

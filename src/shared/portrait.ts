@@ -45,9 +45,22 @@ export type PortraitResult =
   /** This build carries no build secret, so it cannot register. */
   | { kind: 'unavailable' };
 
+/**
+ * Whose portrait is asked for. It goes beside the facts, never in them: the art server keeps it
+ * only to name the picture in its gallery. It draws from the facts alone, and they alone are the key.
+ */
+export interface PortraitAsker {
+  name: string;
+  realm: string | null;
+}
+
 /** What main draws portraits through; a fake server answers it in tests. */
 export interface PortraitSource {
-  portraitOf(facts: PortraitFacts, cancelled: () => boolean): Promise<PortraitResult>;
+  portraitOf(
+    facts: PortraitFacts,
+    cancelled: () => boolean,
+    asker: PortraitAsker | null
+  ): Promise<PortraitResult>;
 }
 
 /**
@@ -67,7 +80,8 @@ export interface LivingSource {
   livingOf(
     facts: PortraitFacts,
     stage: LivingStage,
-    cancelled: () => boolean
+    cancelled: () => boolean,
+    asker: PortraitAsker | null
   ): Promise<LivingResult>;
 }
 

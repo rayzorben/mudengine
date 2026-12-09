@@ -17,6 +17,7 @@ import type {
   LivingResult,
   LivingSource,
   LivingStage,
+  PortraitAsker,
   PortraitFacts,
   PortraitResult,
   PortraitSource
@@ -105,23 +106,31 @@ export class ArtClient implements PortraitSource, RoomArtSource, LivingSource {
     return this.holds.of('/v1/room') !== null;
   }
 
-  portraitOf(facts: PortraitFacts, cancelled: () => boolean): Promise<PortraitResult> {
-    return this.drawing('/v1/portrait', facts, cancelled, pictureOf, this.deps.limits().drawMs);
+  portraitOf(
+    facts: PortraitFacts,
+    cancelled: () => boolean,
+    asker: PortraitAsker | null
+  ): Promise<PortraitResult> {
+    const { drawMs } = this.deps.limits();
+    return this.drawing('/v1/portrait', facts, cancelled, pictureOf, drawMs, asker);
   }
 
   roomArtOf(request: RoomArtRequest, cancelled: () => boolean): Promise<RoomArtResult> {
-    return this.drawing('/v1/room', request, cancelled, pictureOf, this.deps.limits().drawMs);
+    const { drawMs } = this.deps.limits();
+    // A room is nobody's: no name goes with it.
+    return this.drawing('/v1/room', request, cancelled, pictureOf, drawMs, null);
   }
 
   livingOf(
     facts: PortraitFacts,
     stage: LivingStage,
-    cancelled: () => boolean
+    cancelled: () => boolean,
+    asker: PortraitAsker | null
   ): Promise<LivingResult> {
     const { livingMs } = this.deps.limits();
     return stage === 'film'
-      ? this.drawing('/v1/portrait/film', facts, cancelled, filmOf, livingMs)
-      : this.drawing('/v1/portrait/idle', facts, cancelled, loopOf, livingMs);
+      ? this.drawing('/v1/portrait/film', facts, cancelled, filmOf, livingMs, asker)
+      : this.drawing('/v1/portrait/idle', facts, cancelled, loopOf, livingMs, asker);
   }
 
   roomStageOf(
@@ -131,8 +140,8 @@ export class ArtClient implements PortraitSource, RoomArtSource, LivingSource {
   ): Promise<RoomStageResult> {
     const { livingMs } = this.deps.limits();
     return stage === 'still'
-      ? this.drawing('/v1/room/still', request, cancelled, filmOf, livingMs)
-      : this.drawing('/v1/room/idle', request, cancelled, loopOf, livingMs);
+      ? this.drawing('/v1/room/still', request, cancelled, filmOf, livingMs, null)
+      : this.drawing('/v1/room/idle', request, cancelled, loopOf, livingMs, null);
   }
 
   /** One drawing asked for under the kept token, registering once more if the server lost it. */
@@ -141,19 +150,21 @@ export class ArtClient implements PortraitSource, RoomArtSource, LivingSource {
     request: PortraitFacts | RoomArtRequest,
     cancelled: () => boolean,
     drawn: Drawn<R>,
-    drawMs: number
+    drawMs: number,
+    asker: PortraitAsker | null
   ): Promise<R | NotDrawn> {
     if (this.deps.buildSecret === null) return { kind: 'unavailable' };
     const held = this.holds.of(path);
     if (held !== null) return { kind: 'limited', ...held };
     const body = new TextEncoder().encode(JSON.stringify(request));
+    const named = askerHeaders(asker);
     try {
       const token = await this.token();
-      const first = await this.ask(token, path, body, cancelled, drawn, drawMs);
+      const first = await this.ask(token, path, body, cancelled, drawn, drawMs, named);
       if (first !== UNKNOWN_TOKEN) return first;
       // The server lost the token (a revoke, a wiped database): register once more, then say so.
       await this.deps.tokens.forget();
-      const again = await this.ask(await this.token(), path, body, cancelled, drawn, drawMs);
+      const again = await this.ask(await this.token(), path, body, cancelled, drawn, drawMs, named);
       return again === UNKNOWN_TOKEN
         ? { kind: 'refused', reason: 'the art server does not know this install after registering' }
         : again;
@@ -170,10 +181,14 @@ export class ArtClient implements PortraitSource, RoomArtSource, LivingSource {
     body: Uint8Array,
     cancelled: () => boolean,
     drawn: Drawn<R>,
-    drawMs: number
+    drawMs: number,
+    named: Record<string, string>
   ): Promise<R | NotDrawn | typeof UNKNOWN_TOKEN> {
     const deadline = this.now() + drawMs;
-    let answer = await this.send('POST', path, body, this.signed(token, 'POST', path, body));
+    let answer = await this.send('POST', path, body, {
+      ...named,
+      ...this.signed(token, 'POST', path, body)
+    });
     for (;;) {
       if (answer.status === 'none') return { kind: 'unreachable', reason: answer.reason };
       const picture = answer.status === 200 ? drawn(answer) : null;
@@ -287,6 +302,18 @@ export class ArtClient implements PortraitSource, RoomArtSource, LivingSource {
 }
 
 type Received = Extract<Answer, { status: number }>;
+
+/**
+ * Whose picture it is, for the gallery: headers beside the signed body, so the facts and their
+ * key stay the same, and a gateway that does not keep names ignores them.
+ */
+function askerHeaders(asker: PortraitAsker | null): Record<string, string> {
+  if (asker === null) return {};
+  return {
+    'X-Art-Character': asker.name,
+    ...(asker.realm === null ? {} : { 'X-Art-Realm': asker.realm })
+  };
+}
 
 /** The answer's media type, without its parameters. */
 const typeOf = (answer: Received): string => answer.type.split(';')[0]!.trim();
