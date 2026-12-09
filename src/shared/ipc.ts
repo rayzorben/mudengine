@@ -75,7 +75,6 @@ import type { HuntSaved } from './huntSaved';
 import {
   type AlertsUiConfig,
   type AutomationSwitch,
-  type ConfigSwitches,
   type CombatConfig,
   type ConfigSnapshot,
   type HealthConfig,
@@ -434,23 +433,11 @@ export interface ProfileSummary {
    */
   remotes: RemotesConfig;
   /**
-   * Every `automation:` boolean the toolbar can flip, resolved.
-   *
-   * Beside `remotes` and for its reason exactly: these are *resolved* values —
-   * a character's own file states them sparsely over the options file's, and
-   * the renderer holds only the global config, so a toolbar drawn from that
-   * would show the global answer on every character. Pushed rather than
-   * fetched per card because a toolbar that draws a moment late draws the
-   * switch the player just pressed in its old position. The file's switches
-   * only: auto-combat is the session's, on its trace (`AutomationSnapshot.held`).
-   */
-  switches: ConfigSwitches;
-  /**
    * The ceiling a stretch of resting is carried on to — `automation.health`'s
    * `restTo`, resolved, as a fraction; 0 where the character rests only at the
    * floor.
    *
-   * Beside `remotes` and `switches` for their reason exactly: it is a
+   * Beside `remotes` for its reason exactly: it is a
    * *resolved* value, and the tab rail reporting `resting to 90%` off the
    * global block would say the same figure for every character whatever their
    * own file states. The rail is the surface that reports on the characters

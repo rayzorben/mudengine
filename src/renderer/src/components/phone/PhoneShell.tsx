@@ -237,7 +237,7 @@ function PhoneShell({
             aria-expanded={sheet === 'control'}
             aria-label={t('phone.control.open')}
             className="phone-control-button"
-            data-auto={toolbar.switches.automation ? 'on' : 'off'}
+            data-auto={toolbar.switches?.automation === true ? 'on' : 'off'}
             data-moving={toolbar.movement.moving ? 'true' : undefined}
             onClick={toggleControl}
             type="button"

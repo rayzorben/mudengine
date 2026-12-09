@@ -7,7 +7,7 @@
  */
 import { EMPTY_MAP, type MapLoader } from '@shared/map';
 import { MapCellStore } from '@shared/mapCells';
-import type { MapAsk, MapPiece } from '@shared/mapPiece';
+import { asMapPiece, type MapAsk, type MapPiece } from '@shared/mapPiece';
 import { roomId } from '@shared/world';
 import { tuning } from './tuning';
 
@@ -24,11 +24,17 @@ export type MapFetch = (map: number, room: number, ask: MapAsk) => Promise<MapPi
  * for the whole window when the placement it named was dropped meanwhile.
  */
 export function keptCellsLoader(fetch: MapFetch): MapLoader {
+  // Read at the boundary: a shared character's answer is built by its sharer's install.
+  const read = async (map: number, room: number, ask: MapAsk): Promise<MapPiece> => {
+    const piece = asMapPiece(await fetch(map, room, ask));
+    if (piece === null) throw new Error(`the map answer for ${roomId(map, room)} is unreadable`);
+    return piece;
+  };
   return async (map, room, area) => {
     const ask = cells.ask(roomId(map, room), area);
-    const kept = cells.take(await fetch(map, room, ask), ask);
+    const kept = cells.take(await read(map, room, ask), ask);
     if (kept !== null) return kept;
     const whole: MapAsk = { window: area, held: null };
-    return cells.take(await fetch(map, room, whole), whole) ?? EMPTY_MAP;
+    return cells.take(await read(map, room, whole), whole) ?? EMPTY_MAP;
   };
 }

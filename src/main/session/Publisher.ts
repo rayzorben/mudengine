@@ -29,7 +29,7 @@ import {
   type SafetyDecision,
   type SentCommand
 } from '../../shared/automation';
-import type { AutomationConfig } from '../../shared/config';
+import { configSwitches, type AutomationConfig } from '../../shared/config';
 import type { PlayerRegistry } from '../../shared/players';
 import { IDLE_CONNECTION, type ConnectionState } from '../../shared/types';
 import { roomVerdictKey } from '../../shared/verdict';
@@ -52,6 +52,8 @@ export interface PublisherParts {
 export interface PublisherSession {
   /** The automation settings as last loaded. */
   config(): AutomationConfig;
+  /** The character's own, before an extension's are laid over them. */
+  own(): AutomationConfig;
   /** The extensions running: each card's view and the settings they lay. */
   extensions(): Pick<SessionExtensions, 'views' | 'laid'>;
   /** The Automations card's tasks. */
@@ -222,6 +224,7 @@ export class Publisher {
       tasks: this.session.tasks().views(),
       away: this.attendance.away,
       held: this.switches.snapshot,
+      file: configSwitches(this.session.own()),
       rounds: roundTimingAt(this.times, Date.now())
     };
   }

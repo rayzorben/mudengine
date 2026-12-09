@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 
 import type { CardChrome } from '../../components/BentoCard';
 import type { NameIndex } from '../../lib/names';
+import { toolbarButtons } from '../../lib/toolbar';
 import { cardElement } from '../../components/CardSwitch';
 import { useCardContext, type CardContext, type CardContextInputs } from '../useCardContext';
 import { useCardRenderers, type CardRendererInputs } from '../useCardRenderers';
@@ -144,26 +145,39 @@ describe('useCardContext', () => {
 
   /*
    * Todo 20261102-1830-01: auto-combat is the session's switch, so the
-   * toolbar draws it from the trace and every other switch from the file.
+   * toolbar draws it from the trace's held switches and every other switch
+   * from the file's, which ride on the trace too (2026-12-09), so a shared
+   * character's toolbar draws what its sharer's file says.
    */
   it("draws auto-combat from the session's trace and the rest from the file", () => {
     const out: MutableRefObject<Contexts | null> = { current: null };
     const file = { ...configSwitches(DEFAULT_CONFIG.automation), retreat: true };
-    const inputs = {
-      ...stable,
-      nameIndexes: {},
-      readers: { ...stable.readers, switchesFor: () => file }
-    };
+    const inputs = { ...stable, nameIndexes: {} };
     probe.render(createElement(Probe, { inputs, out }));
     const at = (combat: boolean): SessionView => ({
       ...EMPTY_VIEW,
-      automation: { ...EMPTY_VIEW.automation, held: { combat } }
+      automation: { ...EMPTY_VIEW.automation, held: { combat }, file }
     });
     const off = out.current?.contextFor(PINNED, at(false), chrome).toolbar.switches;
     expect(off?.combat).toBe(false);
     expect(off?.retreat).toBe(true);
     // Positive control: the same file, the session's switch on.
-    expect(out.current?.contextFor(PINNED, at(true), chrome).toolbar.switches.combat).toBe(true);
+    expect(out.current?.contextFor(PINNED, at(true), chrome).toolbar.switches?.combat).toBe(true);
+  });
+
+  /*
+   * A sharer whose build sends no file switches leaves them unknown: drawn
+   * greyed, never as the shipped default a press would only write again.
+   */
+  it('greys the switches while the file has not said them', () => {
+    const out: MutableRefObject<Contexts | null> = { current: null };
+    probe.render(createElement(Probe, { inputs: { ...stable, nameIndexes: {} }, out }));
+    // A trace from a build before `file`: the field is absent, off the type.
+    const { file: _absent, ...older } = EMPTY_VIEW.automation;
+    const old = { ...EMPTY_VIEW, automation: older } as unknown as SessionView;
+    const toolbar = out.current?.contextFor(PINNED, old, chrome).toolbar;
+    expect(toolbar?.switches).toBeNull();
+    expect(toolbarButtons(toolbar!).find((button) => button.id === 'retreat')?.disabled).toBe(true);
   });
 
   it('is not rebuilt when nothing it reads moved', () => {

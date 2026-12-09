@@ -651,8 +651,7 @@ export class SessionManager {
     this.chunk = new ChunkRead(
       { tokenizer: this.tokenizer, feed: this.feed, paint: this.paint },
       {
-        // Every byte counts for the link, unlike the keep-alive's clock: an
-        // unprompted status-line repaint says something is on the other end.
+        // Every byte counts for the link, unlike the keep-alive: a status-line repaint is an answer.
         arrived: (text) => {
           this.link.noteReceived();
           this.feed.arrived();
@@ -1521,7 +1520,7 @@ export class SessionManager {
       },
       {
         ...{ config: () => this.automationConfig, extensions: () => this.extensions },
-        tasks: () => this.tasks
+        ...{ tasks: () => this.tasks, own: () => this.configured[0] }
       },
       sink
     );
@@ -2319,6 +2318,7 @@ export class SessionManager {
     this.login.configure(login, automation.enabled || this.probeEntry);
     this.learner.configure(login);
     this.publisher.useSecret(login.password);
+    this.publisher.publishAutomation();
   }
 
   /**

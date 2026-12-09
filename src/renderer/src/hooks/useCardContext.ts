@@ -33,7 +33,7 @@ import type { NameIndex } from '../lib/names';
 import type { PopoverAnchor } from '../lib/popover';
 import type { ToolbarSubject } from '../lib/toolbar';
 import type { CharacterState } from '@shared/character';
-import { automationSwitches, type AppConfig, type RemotesConfig } from '@shared/config';
+import { tracedSwitches, type AppConfig, type RemotesConfig } from '@shared/config';
 import { type SupplyItem } from '@shared/packConfig';
 import { canRestore, type GearAction } from '@shared/gear';
 import { stockCeiling, supplyFor, withSupply } from '@shared/supplies';
@@ -407,7 +407,7 @@ export interface CardContextInputs
   /** Each character's own resolved settings, off its profile. */
   readers: Pick<
     ProfileReaders,
-    'remotesFor' | 'switchesFor' | 'suppliesFor' | 'dropFor' | 'profileNameFor' | 'marksFor'
+    'remotesFor' | 'suppliesFor' | 'dropFor' | 'profileNameFor' | 'marksFor'
   >;
   /** The Loops modal, which is the shown character's. */
   openLoops(): void;
@@ -450,7 +450,7 @@ export function useCardContext({
   nameIndexes,
   loops,
   toolbarPins,
-  readers: { remotesFor, switchesFor, suppliesFor, dropFor, profileNameFor, marksFor },
+  readers: { remotesFor, suppliesFor, dropFor, profileNameFor, marksFor },
   ask,
   forget,
   inspect,
@@ -684,7 +684,7 @@ export function useCardContext({
     (sid: SessionId, v: SessionView): ToolbarSubject => {
       const shown = sid === session;
       return {
-        switches: automationSwitches(switchesFor(sid), v.automation.held),
+        switches: tracedSwitches(v.automation.file, v.automation.held),
         connected: v.state.phase === 'connected',
         // The same reading the cards' `inGame` makes: every card stays
         // through a hang-up, and only what would send a command greys.
@@ -721,7 +721,6 @@ export function useCardContext({
     },
     [
       api,
-      switchesFor,
       dial,
       hangUp,
       sayRefusal,

@@ -131,6 +131,28 @@ export function automationSwitches(file: ConfigSwitches, held: HeldSwitches): Au
   return { ...file, ...held };
 }
 
+/**
+ * The file's switches off a trace, or null while they are unknown: before the
+ * session publishes, or from a sharer whose build does not send them.
+ */
+export function asConfigSwitches(value: unknown): ConfigSwitches | null {
+  if (!isRecord(value)) return null;
+  const out = {} as ConfigSwitches;
+  for (const name of AUTOMATION_SWITCH_NAMES) {
+    if (isHeldSwitch(name)) continue;
+    const on = value[name];
+    if (typeof on !== 'boolean') return null;
+    out[name] = on;
+  }
+  return out;
+}
+
+/** The toolbar's switches off a session's trace, or null while the file's are unknown. */
+export function tracedSwitches(file: unknown, held: HeldSwitches): AutomationSwitches | null {
+  const read = asConfigSwitches(file);
+  return read === null ? null : automationSwitches(read, held);
+}
+
 /** What one switch says now: the session's for a held one, the file's otherwise. */
 export function switchIsOn(
   automation: AutomationConfig,

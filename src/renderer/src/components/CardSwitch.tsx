@@ -100,7 +100,7 @@ function cardBody(id: CardId, ctx: CardContext): ReactNode {
           // Addressed at `sid` like the gang's list, so a pinned float's
           // bin and fields write its own character's file (todo 149).
           supplies={ctx.supplies}
-          suppliesOn={ctx.toolbar.switches.supplies}
+          suppliesOn={ctx.toolbar.switches?.supplies !== false}
         />
       );
     case 'vitals':

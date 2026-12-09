@@ -212,7 +212,6 @@ import {
 } from '../shared/ipc';
 import {
   asAutomationSwitch,
-  configSwitches,
   DEFAULT_CONFIG,
   isHeldSwitch,
   type AppConfig,
@@ -1560,7 +1559,6 @@ function profileSummaries(): ProfileSummary[] {
     target: profile.target,
     serverName: profile.serverName,
     remotes: profile.config.automation.remotes,
-    switches: configSwitches(profile.config.automation),
     restTo: profile.config.automation.health.restTo,
     restBelow: profile.config.automation.health.restBelow,
     runBelow: profile.config.automation.safety.retreat.belowHealth,

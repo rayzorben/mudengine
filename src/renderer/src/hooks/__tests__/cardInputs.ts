@@ -33,7 +33,6 @@ export function cardInputs(
     toolbarPins: { pinned: new Set(), toggle: noop },
     readers: {
       remotesFor: () => ({}) as ReturnType<CardContextInputs['readers']['remotesFor']>,
-      switchesFor: () => ({}) as ReturnType<CardContextInputs['readers']['switchesFor']>,
       suppliesFor: () => [],
       dropFor: () => [],
       profileNameFor: () => '',

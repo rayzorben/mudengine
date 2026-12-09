@@ -9,7 +9,7 @@
  * as a string union in `rules.ts` — which is the same mistake as holding two
  * representations of a direction: the two agree until one of them is edited.
  */
-import { HELD_DEFAULTS, type HeldSwitches } from './automationSwitches';
+import { HELD_DEFAULTS, type ConfigSwitches, type HeldSwitches } from './automationSwitches';
 import type { CharacterState } from './character';
 import type { LaidSetting } from './extensions';
 import type { RoundTiming } from './roundTiming';
@@ -230,6 +230,12 @@ export interface AutomationSnapshot {
   away: boolean;
   /** The switches the session holds, as the toolbar draws them (`SessionSwitches`). */
   held: HeldSwitches;
+  /**
+   * The switches the character's own file states, without an extension's laid over them; null
+   * before a session has published. On the trace rather than the profile summary because the
+   * trace is what crosses to a controller of a shared character, who has no profile of it.
+   */
+  file: ConfigSwitches | null;
   /** The room's rounds and off-rounds (todo 154); null before a round is seen this connection. */
   rounds: RoundTiming | null;
 }
@@ -246,5 +252,6 @@ export const EMPTY_AUTOMATION: AutomationSnapshot = {
   laid: [],
   tasks: [...NO_TASKS],
   held: HELD_DEFAULTS,
+  file: null,
   rounds: null
 };

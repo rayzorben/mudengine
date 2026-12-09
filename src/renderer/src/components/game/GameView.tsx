@@ -26,7 +26,7 @@ import {
 } from 'react';
 
 import {
-  automationSwitches,
+  tracedSwitches,
   type AppConfig,
   type AutomationSwitch,
   type UiConfig
@@ -189,12 +189,9 @@ function GameView({
   const pieces = { hud, owner: self };
   const unread = useMemo(() => unreadFor(view.talk, start, self), [view.talk, start, self]);
   // The file's switches and the session's held ones, as the toolbar draws them.
-  const fileSwitches = profile?.switches;
+  const fileSwitches = view.automation.file;
   const held = view.automation.held;
-  const switches = useMemo(
-    () => (fileSwitches === undefined ? null : automationSwitches(fileSwitches, held)),
-    [fileSwitches, held]
-  );
+  const switches = useMemo(() => tracedSwitches(fileSwitches, held), [fileSwitches, held]);
   const feed = useMemo(
     () => (talking ? [] : feedOf(view.talk, start)),
     [view.talk, start, talking]

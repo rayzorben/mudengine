@@ -1,20 +1,16 @@
 /**
  * One character's own resolved settings, read off its profile summary: its
- * remotes, its supplies and auto-drop list, its tab name, its automation
- * switches, the ceiling it rests to, and its Run and Rest. Per character,
- * never off the options file's global block, since a pinned float and the
- * tab rail report on characters nobody is looking at.
+ * remotes, its supplies and auto-drop list, its tab name, the ceiling it
+ * rests to, and its Run and Rest. Per character, never off the options file's
+ * global block, since a pinned float and the tab rail report on characters
+ * nobody is looking at. Its automation switches ride on its trace
+ * (`AutomationSnapshot.file`).
  *
  * Out of `App` (todo 733). See `mudengine-ui` › `parts/cards.md`.
  */
 import { useCallback } from 'react';
 
-import {
-  configSwitches,
-  DEFAULT_CONFIG,
-  type ConfigSwitches,
-  type RemotesConfig
-} from '@shared/config';
+import { DEFAULT_CONFIG, type RemotesConfig } from '@shared/config';
 import { type SupplyItem } from '@shared/packConfig';
 import type { ProfileSummary, SessionId } from '@shared/ipc';
 import { UNKNOWN_MARKS, type VitalMarks } from '../lib/vitalMarks';
@@ -27,15 +23,7 @@ const NO_DROPS: string[] = [];
 export function useProfileReaders(
   profiles: readonly Pick<
     ProfileSummary,
-    | 'id'
-    | 'name'
-    | 'remotes'
-    | 'supplies'
-    | 'drop'
-    | 'switches'
-    | 'restTo'
-    | 'runBelow'
-    | 'restBelow'
+    'id' | 'name' | 'remotes' | 'supplies' | 'drop' | 'restTo' | 'runBelow' | 'restBelow'
   >[]
 ) {
   /**
@@ -77,30 +65,12 @@ export function useProfileReaders(
     [profiles]
   );
   /**
-   * This character's own automation switches as its file states them, for
-   * the toolbar; the session's held ones come with its trace.
-   *
-   * Read the same way and for the same reason as `remotesFor`: a character
-   * states these sparsely over the options file, so the global block alone
-   * would draw a pinned float's toolbar with the *shown* character's answers.
-   *
-   * A character with no summary yet falls back to the shipped default, which
-   * has everything off — the safe direction, and the same one an unknown
-   * permission takes.
-   */
-  const switchesFor = useCallback(
-    (id: SessionId): ConfigSwitches =>
-      profiles.find((profile) => profile.id === id)?.switches ??
-      configSwitches(DEFAULT_CONFIG.automation),
-    [profiles]
-  );
-  /**
    * The ceiling this character rests to, resolved, for the rail's mark.
    *
-   * Read the same way and for the same reason as `remotesFor` and
-   * `switchesFor`: the rail reports on the characters nobody is looking at, so
-   * a figure taken from the global block would say the same thing for all four
-   * whatever their own files state.
+   * Read the same way and for the same reason as `remotesFor`: the rail
+   * reports on the characters nobody is looking at, so a figure taken from the
+   * global block would say the same thing for all four whatever their own
+   * files state.
    *
    * A character with no summary yet falls back to **0**, and deliberately not
    * to the shipped default. 0 draws the bare word `resting`, which is the
@@ -123,7 +93,7 @@ export function useProfileReaders(
     [profiles]
   );
 
-  return { remotesFor, suppliesFor, dropFor, profileNameFor, switchesFor, restToFor, marksFor };
+  return { remotesFor, suppliesFor, dropFor, profileNameFor, restToFor, marksFor };
 }
 
 /** Every character's own resolved settings, as the card context reads them. */

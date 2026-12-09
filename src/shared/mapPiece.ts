@@ -12,6 +12,7 @@
  */
 import { asMapWindow, NO_EXTENT, type MapBoss, type MapCell, type MapWindow } from './map';
 import type { SurvivalLevel } from './survival';
+import { isRecord } from './values';
 import type { RoomId } from './world';
 
 /** The rectangles of one placement a tab holds every cell of, in that placement's coordinates. */
@@ -119,4 +120,54 @@ function asHeld(value: unknown, maxHeld: number): MapHeld | null {
     parsed.push(read);
   }
   return { frame: frame as number, windows: parsed };
+}
+
+/**
+ * An answer off the wire, or null when it is unreadable. A shared character's
+ * answer comes from its sharer's install, whose build may predate a field: odds
+ * or kills it does not send are none known, never a map left undrawn.
+ */
+export function asMapPiece(value: unknown): MapPiece | null {
+  if (!isRecord(value)) return null;
+  const { frame, centre, at, window, cells, odds, kills, dropped, placed, extent } = value;
+  if (frame === NO_FRAME) return NO_PIECE;
+  const asked = asMapWindow(window);
+  const whole = asMapWindow(extent);
+  const where = asMapAt(at);
+  if (!Number.isSafeInteger(frame) || typeof centre !== 'string' || !Array.isArray(cells)) {
+    return null;
+  }
+  if (asked === null || whole === null || where === null) return null;
+  if (!Number.isSafeInteger(dropped) || !Number.isSafeInteger(placed)) return null;
+  if (!cells.every(isPlacedCell)) return null;
+  return {
+    frame: frame as number,
+    centre: centre as RoomId,
+    at: where,
+    window: asked,
+    cells,
+    odds: isRecord(odds) ? (odds as MapPiece['odds']) : {},
+    kills: isRecord(kills) ? (kills as MapPiece['kills']) : {},
+    dropped: dropped as number,
+    placed: placed as number,
+    extent: whole
+  };
+}
+
+function asMapAt(value: unknown): MapAt | null {
+  if (!isRecord(value)) return null;
+  const { gx, gy } = value;
+  return Number.isSafeInteger(gx) && Number.isSafeInteger(gy)
+    ? { gx: gx as number, gy: gy as number }
+    : null;
+}
+
+/** A cell the store can key and place; what it draws beside that is the answering build's. */
+function isPlacedCell(value: unknown): value is MapCell {
+  return (
+    isRecord(value) &&
+    typeof value['id'] === 'string' &&
+    Number.isSafeInteger(value['gx']) &&
+    Number.isSafeInteger(value['gy'])
+  );
 }

@@ -222,7 +222,8 @@ export interface ToolbarButton {
 
 /** What the toolbar needs about the character it is drawn for. */
 export interface ToolbarSubject {
-  switches: AutomationSwitches;
+  /** Null while the character's file switches are unknown (`tracedSwitches`): drawn greyed. */
+  switches: AutomationSwitches | null;
   /** Whether the character is connected, and what pressing the dial does. */
   connected: boolean;
   /**
@@ -345,8 +346,12 @@ export function toolbarButtons(subject: ToolbarSubject): ToolbarButton[] {
     id: name,
     label: switchLabel(name),
     icon: SWITCH_ICONS[name],
-    on: switches[name],
-    run: () => setSwitch(name, !switches[name])
+    on: switches?.[name] === true,
+    // Unknown is not off: a press would only write the value the file may already hold.
+    ...(switches === null ? { disabled: true } : {}),
+    run: () => {
+      if (switches !== null) setSwitch(name, !switches[name]);
+    }
   }));
 
   const shelf: ToolbarButton[] =
