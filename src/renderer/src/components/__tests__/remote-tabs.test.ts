@@ -143,6 +143,29 @@ describe('characters shared with this install on the tab rail', () => {
     ).toHaveLength(1);
   });
 
+  it('keeps an opened character that hung up, marked offline and still pressed to show it', () => {
+    const { api } = fakeApi();
+    const id = remoteSessionId('r', 'Brakkle');
+    const marks = () =>
+      tabOf('Brakkle')
+        .findAll((node) => node.props['className'] === 'mark')
+        .map((node) => node.children.join(''));
+    const { selected } = draw({ api, opened: [summary('Brakkle')] });
+    // Positive control: before the hangup, the same row carries no mark.
+    expect(marks()).toEqual([]);
+    const hungUp = {
+      ...summary('Brakkle'),
+      state: { ...IDLE_CONNECTION, phase: 'closed' as const }
+    };
+    draw({ api, opened: [hungUp] }, selected);
+    expect(marks()).toEqual([t('tabs.tab.markOffline')]);
+    expect(tabOf('Brakkle').props['title']).toBe(
+      t('tabs.shared.offlineTooltip', { name: 'Brakkle' })
+    );
+    press('Brakkle');
+    expect(selected).toEqual([id]);
+  });
+
   it('lists a sharer that gives no control, which cannot be pressed', () => {
     const { api } = fakeApi();
     draw({ api, sharers: [sharer('Mirage')] });

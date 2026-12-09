@@ -1,7 +1,8 @@
 /**
  * Which of this install's characters the gateway hears of, and what each
  * character's window is shown of sharing (todo 20261031-1156-01). A
- * character is claimed once the realm has confirmed its name, with sharing
+ * character is claimed once the realm has confirmed its name, and stays
+ * claimed through a hangup while its tab is open, with sharing
  * on (`peers.enabled`) and a row on its players that shares or receives: off
  * by default, the user's answer of 2026-11-02. Its key pair for the realm is
  * made then, the first time a share needs it. Every change to the rows, the
@@ -72,8 +73,10 @@ function acceptsOf(grants: Readonly<Record<string, PeerGrant>>): Accepts {
 }
 
 export class Sharing {
-  /** Each session's name, once the realm has confirmed it. */
-  private readonly names = new Map<SessionId, string>();
+  /** Each session's name and the realm that confirmed it, kept after it leaves the game. */
+  private readonly names = new Map<SessionId, { readonly name: string; readonly realm: string }>();
+  /** The sessions in the game now. */
+  private readonly inGame = new Set<SessionId>();
   /** Each claimed session's key and pair. */
   private readonly claimed = new Map<SessionId, { peer: PeerKey; pair: Ed25519Pair }>();
   /** What each window was last shown, so an unchanged view is not pushed again. */
@@ -83,13 +86,17 @@ export class Sharing {
 
   constructor(private readonly deps: SharingDeps) {}
 
-  /** A character's state: its name, and its sheet while claimed. */
+  /**
+   * A character's state: its name, and its sheet while claimed. A name stays
+   * through a hangup until the tab closes or the realm names another, so a
+   * controller keeps the character and can dial it back in (Ray, 2026-12-09).
+   */
   observe(id: SessionId, state: CharacterState): void {
     const name = state.phase === 'in-game' && isPeerName(state.name) ? state.name : null;
-    if ((this.names.get(id) ?? null) !== name) {
-      if (name === null) this.names.delete(id);
-      else this.names.set(id, name);
-      this.refresh();
+    // The realm is read on entering the game, not on every change: a dial elsewhere passes through a login.
+    if (name === null) this.inGame.delete(id);
+    else if (!this.inGame.has(id) || this.names.get(id)?.name !== name) {
+      if (this.confirmed(id, name)) this.inGame.add(id);
     }
     const claim = this.claimed.get(id);
     if (claim !== undefined) this.deps.link.observe(claim.peer, peerSheetOf(state));
@@ -97,8 +104,20 @@ export class Sharing {
 
   forget(id: SessionId): void {
     this.names.delete(id);
+    this.inGame.delete(id);
     this.shown.delete(id);
     this.refresh();
+  }
+
+  /** The realm `id` plays named it `name`: claimed again where that is news. Whether it was kept. */
+  private confirmed(id: SessionId, name: string): boolean {
+    const realm = this.deps.sessions().find((each) => each.id === id)?.realm;
+    if (realm === undefined) return false;
+    const held = this.names.get(id);
+    if (held?.name === name && held.realm === realm) return true;
+    this.names.set(id, { name, realm });
+    this.refresh();
+    return true;
   }
 
   /** Claim again from the rows as they are now; one run at a time, the last asked for winning. */
@@ -204,8 +223,10 @@ export class Sharing {
   }
 
   private async claimantOf(session: SharingSession): Promise<Claimant | null> {
-    const name = this.names.get(session.id);
-    if (name === undefined) return null;
+    const held = this.names.get(session.id);
+    // A name another realm confirmed is not this one's until this realm says it.
+    if (held === undefined || held.realm !== session.realm) return null;
+    const { name } = held;
     const rows = Object.entries(session.grants);
     const shares = rows
       .filter(shared)

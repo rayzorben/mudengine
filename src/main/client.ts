@@ -1840,6 +1840,7 @@ function createPeers(): Peers {
       const manager = host?.get(id)?.manager;
       return manager === undefined ? t('app.session.notConnected') : screenLine(line);
     },
+    phaseOf: (id) => host?.get(id)?.manager.state.phase ?? null,
     refused: (id, decision) => host?.get(id)?.manager.reports.decided(decision),
     nameOf: nameOfCharacter,
     rostersChanged: publishRosters

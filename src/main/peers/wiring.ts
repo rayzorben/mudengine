@@ -15,6 +15,7 @@ import type { SessionId } from '../../shared/ipc';
 import type { ShareView, SharedSheet } from '../../shared/peers';
 import { asPeerToken, PEER_MAX_MESSAGE_BYTES } from '../../shared/peerWire';
 import type { PeersConfig } from '../../shared/peersConfig';
+import { connectionDown, type ConnectionPhase } from '../../shared/types';
 import type { Home } from '../app/home';
 import { t } from '../app/i18n';
 import { tokensAt } from '../app/tokenFile';
@@ -57,6 +58,8 @@ export interface PeersDeps {
   windows: WindowRegistry;
   /** Why the line typed into `id`'s terminal is not sent, or null (`screenLine`). */
   screen(id: SessionId, line: string): string | null;
+  /** `id`'s connection phase, or null for a session not known. */
+  phaseOf(id: SessionId): ConnectionPhase | null;
   /** A remote control refusal, for `id`'s safety trace. */
   refused(id: SessionId, decision: SafetyDecision): void;
   /** `id`'s name on the rail. */
@@ -161,6 +164,10 @@ export function wirePeers(deps: PeersDeps): Peers {
     windows: deps.windows,
     link,
     screen: deps.screen,
+    down: (id) => {
+      const phase = deps.phaseOf(id);
+      return phase !== null && connectionDown(phase);
+    },
     notice: deps.say,
     refused: deps.refused,
     say: (message) => deps.announce(t('peers.trouble', { message })),

@@ -131,6 +131,11 @@ export function dialWaits(phase: ConnectionPhase): boolean {
   return phase === 'closing';
 }
 
+/** Whether no socket is open or opening, so a dial hangs nobody up. */
+export function connectionDown(phase: ConnectionPhase): boolean {
+  return phase === 'idle' || phase === 'closed' || phase === 'error';
+}
+
 export interface ConnectionState {
   phase: ConnectionPhase;
   target: ConnectionTarget | null;

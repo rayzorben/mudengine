@@ -48,6 +48,8 @@ export interface RelayDeskDeps {
   link: Pick<PeerLink, 'feed'>;
   /** Why the line typed into `id`'s terminal is not sent, or null to send it. */
   screen(id: SessionId, line: string): string | null;
+  /** Whether `id` has no socket open or opening (`connectionDown`); false for a session not known. */
+  down(id: SessionId): boolean;
   notice(id: SessionId, message: string): void;
   refused(id: SessionId, decision: SafetyDecision): void;
   /** The client's log, for a call that could not be read. */
@@ -213,6 +215,16 @@ export class RelayDesk {
     }
     const handler = this.deps.handlers.handler('invoke', channel);
     if (handler === undefined) return answer({ k: 'reply', id, e: t('peers.relay.refused') });
+    if (channel === Invoke.connect) {
+      // A dial on an open socket hangs it up first, and the hangup costs on this realm family.
+      if (!this.deps.down(relay.session)) {
+        const refused = t('peers.relay.stillConnected');
+        this.refuse(relay, refused);
+        return answer({ k: 'reply', id, e: refused });
+      }
+      // The sharer's player sees who logged the character in, since the account is theirs.
+      this.deps.notice(relay.session, t('peers.control.dialled', { from: relay.by.name }));
+    }
     try {
       answer({ k: 'reply', id, r: await handler(this.caller(relay), ...placed) });
     } catch (error) {

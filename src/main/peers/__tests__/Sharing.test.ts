@@ -15,9 +15,10 @@ function sharing(enabled: boolean, grants: Record<string, PeerGrant>) {
   const wanted: Claimant[][] = [];
   let made = 0;
   const waiting: Array<() => void> = [];
+  const plays = { realm: REALM };
   const subject = new Sharing({
     enabled: () => enabled,
-    sessions: () => [{ id: 'brakkle', realm: REALM, grants }],
+    sessions: () => [{ id: 'brakkle', realm: plays.realm, grants }],
     pairFor: () => {
       made += 1;
       return Promise.resolve(pair);
@@ -43,7 +44,7 @@ function sharing(enabled: boolean, grants: Record<string, PeerGrant>) {
     await new Promise<void>((wake) => waiting.push(wake));
     return wanted[wanted.length - 1]!;
   };
-  return { subject, claimed, made: () => made };
+  return { subject, claimed, made: () => made, plays };
 }
 
 const inGame: CharacterState = { ...EMPTY_CHARACTER, phase: 'in-game', name: 'Brakkle' };
@@ -90,5 +91,36 @@ describe('which characters the gateway hears of', () => {
     subject.observe('brakkle', { ...inGame, phase: 'authenticating' });
     subject.refresh();
     expect(await asked).toEqual([]);
+  });
+
+  it('the same character after it hangs up, so a controller can log it back in, until its tab closes', async () => {
+    const { subject, claimed } = sharing(true, { soul });
+    const entered = claimed();
+    subject.observe('brakkle', inGame);
+    expect((await entered).map((each) => each.peer.name)).toEqual(['Brakkle']);
+    const hungUp = claimed();
+    subject.observe('brakkle', EMPTY_CHARACTER);
+    subject.refresh();
+    expect((await hungUp).map((each) => each.peer.name)).toEqual(['Brakkle']);
+    const closed = claimed();
+    subject.forget('brakkle');
+    expect(await closed).toEqual([]);
+  });
+
+  it('nothing in another realm until that realm names the character', async () => {
+    const { subject, claimed, plays } = sharing(true, { soul });
+    const entered = claimed();
+    subject.observe('brakkle', inGame);
+    await entered;
+    subject.observe('brakkle', EMPTY_CHARACTER);
+    plays.realm = 'bbs.bearfather.net:23';
+    const elsewhere = claimed();
+    subject.refresh();
+    expect(await elsewhere).toEqual([]);
+    const named = claimed();
+    subject.observe('brakkle', inGame);
+    expect((await named).map((each) => each.peer)).toEqual([
+      { realm: 'bbs.bearfather.net:23', name: 'Brakkle' }
+    ]);
   });
 });

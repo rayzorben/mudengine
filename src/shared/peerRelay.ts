@@ -9,8 +9,8 @@
  * Each channel has a rule, and the tables are records over every channel, so
  * a channel added without one does not compile. A call crosses only when its
  * session argument is the shared character; the sharer checks the rule again
- * and never takes the controller's word for it. Nothing that dials, hangs up,
- * reads or writes the account, deletes, changes who may control or share, or
+ * and never takes the controller's word for it. Nothing that hangs up, dials
+ * anywhere but the character's own realm, reads or writes the account, deletes, changes who may control or share, or
  * touches the sharer's files other than the character's own settings (never its account, realm or login) crosses. See `mudengine-session` › *Peers*.
  */
 import { Invoke, Push, Send } from './ipc';
@@ -24,12 +24,14 @@ import { cutForParts } from './rpcParts';
 export type RelayRule =
   /**
    * Sent to the sharer's client and answered by it; with `requires`, only
-   * where that argument is that value, and refused otherwise.
+   * where that argument is that value, and with `most`, only where no
+   * argument past the first `most` is given; refused otherwise.
    */
   | {
       readonly kind: 'forward';
       readonly at: number;
       readonly requires?: { readonly at: number; readonly value: string };
+      readonly most?: number;
     }
   /** Refused here and by the sharer, said as refused. */
   | { readonly kind: 'refused'; readonly at: number }
@@ -43,8 +45,13 @@ const refused: RelayRule = { kind: 'refused', at: 0 };
 const local: RelayRule = { kind: 'local' };
 
 export const RELAY_INVOKE: { readonly [K in keyof typeof Invoke]: RelayRule } = {
-  // Dialling and hanging up are the sharer's: a hangup costs on this realm family.
-  connect: refused,
+  /*
+   * Dialling crosses so a controller can log a hung-up character back in
+   * (Ray, 2026-12-09), only to the realm in the character's own file: a target
+   * would send the sharer's account somewhere the sharer never chose. Hanging
+   * up stays the sharer's, since a hangup costs on this realm family.
+   */
+  connect: { kind: 'forward', at: 0, most: 1 },
   disconnect: refused,
   getState: forward,
   getTelnetLog: forward,
@@ -298,6 +305,9 @@ export function relayRule(kind: 'invoke' | 'send', channel: string): RelayRule {
 /** Whether `args` meet what a forwarding rule requires of its other arguments. */
 export function relayAllows(rule: RelayRule, args: readonly unknown[]): boolean {
   if (rule.kind !== 'forward') return false;
+  if (rule.most !== undefined && args.slice(rule.most).some((arg) => arg !== undefined)) {
+    return false;
+  }
   return rule.requires === undefined || args[rule.requires.at] === rule.requires.value;
 }
 

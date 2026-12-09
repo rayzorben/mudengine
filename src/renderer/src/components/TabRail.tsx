@@ -22,6 +22,7 @@ import type { WalkProgress } from '@shared/walk';
 import type { LoopProgress } from '@shared/loops';
 import type { CombatTally } from '@shared/tally';
 import { TAB_KEYS } from '@shared/keys';
+import { connectionMark } from '../lib/connectionMark';
 import { keepFocus } from '../lib/focus';
 import { clientChord } from '../lib/platform';
 import { ownTabs } from '../lib/roster';
@@ -198,10 +199,8 @@ function attention(
     };
   }
 
-  if (view.state.phase === 'error') return { level: 'critical', label: t('tabs.tab.markError') };
-  // Only after it had been up: a character nobody has connected yet is idle,
-  // not in trouble.
-  if (view.state.phase === 'closed') return { level: 'warn', label: t('tabs.tab.markOffline') };
+  const connection = connectionMark(view.state.phase);
+  if (connection !== null) return connection;
 
   // A person's blow, above the number it moves: the window it opens is the
   // thing nothing else on screen shows.

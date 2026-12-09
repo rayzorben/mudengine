@@ -2048,6 +2048,7 @@ tabs:
     via: 'through {name}'
     openTooltip: 'Remote control {name} through {via}'
     noControlTooltip: '{name} shares health and room but not remote control'
+    offlineTooltip: '{name} is not connected. Open it and press Connect on the status rail to log it back in.'
     closeAria: 'End remote control of {name}'
   head:
     newCharacterAria: New character
@@ -10155,6 +10156,7 @@ peers:
   relay:
     refused: "That is left to the character's own player, so it is not done by remote control."
     notControlling: This character is no longer controlled from here.
+    stillConnected: The character is still connected, and connecting again would hang it up first.
     tooLarge: The answer was too large to send by remote control.
   control:
     started: '{from} is controlling this character by remote control. Stop ends it.'
@@ -10162,6 +10164,7 @@ peers:
     stopped: 'Remote control by {names} stopped. They cannot take it again until you turn Allow Remote Control off and on.'
     lost: 'The sharing server is out of reach, so nobody controls this character.'
     refused: '{from} sent an action by remote control, and it was refused: {why}'
+    dialled: '{from} is connecting this character by remote control.'
     action: remote control
     because: 'an action from {from}'
     leaves: '"{text}" logs the character off or deletes it, so it is not sent by remote control'
@@ -10175,7 +10178,7 @@ peers:
     lostControl: 'The sharing server is out of reach, so remote control of {name} ended.'
     releasedStopped: '{name} stopped your remote control.'
     releasedUnshared: '{name} no longer gives this character remote control.'
-    releasedLeft: '{name} logged off, so remote control ended.'
+    releasedLeft: "{name}'s player closed the character or turned sharing off, so remote control ended."
 
 # The client updating itself: the pill at the head of the tabs, the panel it
 # opens, and Check for Updates on the MudEngine settings page.

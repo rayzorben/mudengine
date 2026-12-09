@@ -76,6 +76,8 @@ function controlled(level: Exclude<ShareLevel, 'off'>) {
     Send.input,
     record(() => undefined)
   );
+  // Brakkle's socket: hung up unless a test says he is still in the realm.
+  const socket = { down: true };
   const character = {
     id: 'b',
     peer: brakkle,
@@ -86,6 +88,7 @@ function controlled(level: Exclude<ShareLevel, 'off'>) {
     windows: sharerWindows,
     link: sharer.link,
     screen: (_id, line) => screenLine(line),
+    down: () => socket.down,
     notice: (_id, message) => notices.push(message),
     refused: (_id, decision) => refusals.push(decision),
     say: (message) => notices.push(message),
@@ -162,7 +165,8 @@ function controlled(level: Exclude<ShareLevel, 'off'>) {
     call,
     shareAt,
     open,
-    sheets
+    sheets,
+    socket
   };
 }
 
@@ -225,10 +229,36 @@ describe('remote control between two installs', () => {
   it('refuses a call the rules keep from crossing, and runs nothing', async () => {
     const set = controlled('control');
     await set.open();
-    await expect(set.call('invoke', Invoke.connect, REMOTE)).rejects.toThrow(
+    await expect(set.call('invoke', Invoke.disconnect, REMOTE)).rejects.toThrow(
       /not done by remote control/
     );
     expect(set.calls).toEqual([]);
+  });
+
+  it('dials the character to its own realm and says who did, and refuses a dial anywhere else', async () => {
+    const set = controlled('control');
+    await set.open();
+    const elsewhere = { host: 'example.com', port: 23 };
+    await expect(set.call('invoke', Invoke.connect, REMOTE, elsewhere)).rejects.toThrow(
+      /not done by remote control/
+    );
+    expect(set.calls).toEqual([]);
+    expect(await set.call('invoke', Invoke.connect, REMOTE, undefined)).toBe('dialled');
+    expect(set.calls.map((each) => each.args)).toEqual([['b']]);
+    expect(set.notices).toContain('Soul is connecting this character by remote control.');
+  });
+
+  it('refuses a dial while the character is still connected, since it would hang him up', async () => {
+    const set = controlled('control');
+    await set.open();
+    set.socket.down = false;
+    await expect(set.call('invoke', Invoke.connect, REMOTE)).rejects.toThrow(/still connected/);
+    expect(set.calls).toEqual([]);
+    expect(set.refusals).toEqual([expect.objectContaining({ acted: false })]);
+    // Positive control: the same dial goes once the socket is down.
+    set.socket.down = true;
+    expect(await set.call('invoke', Invoke.connect, REMOTE)).toBe('dialled');
+    expect(set.calls.map((each) => each.args)).toEqual([['b']]);
   });
 
   it('erases a typed line that logs the character out instead of sending its Enter', async () => {

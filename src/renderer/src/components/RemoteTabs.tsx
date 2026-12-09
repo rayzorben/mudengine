@@ -13,6 +13,7 @@ import { memo, useEffect, useRef, useState } from 'react';
 import { PictureBadge } from './CharacterBadge';
 import HpTrack from './HpTrack';
 import Icon from './Icon';
+import { connectionMark, type ConnectionMark } from '../lib/connectionMark';
 import { keepFocus } from '../lib/focus';
 import { t } from '../lib/i18n';
 import { openedAs, type RemoteCharacter } from '../lib/remoteCharacters';
@@ -52,6 +53,8 @@ interface Row {
   readonly level: number | null;
   readonly room: string;
   readonly fighting: boolean;
+  /** Opened, and down on the sharer's client: shown, it is connected again from the status rail. */
+  readonly connection: ConnectionMark | null;
   /** The session it is, once opened. */
   readonly session: SessionId | null;
   readonly control: boolean;
@@ -70,6 +73,7 @@ function openedRow(summary: SessionSummary, character: CharacterState | undefine
     level: character?.progress.level ?? null,
     room: character?.room.name ?? t('cards.players.shared.roomUnknown'),
     fighting: character?.inCombat === true,
+    connection: connectionMark(summary.state.phase),
     session: summary.id,
     control: true,
     sharer: null
@@ -89,6 +93,7 @@ function sharerRow(sharer: RemoteCharacter): Row {
     level: sheet.level,
     room: roomOf(sheet),
     fighting: sheet.inCombat === true,
+    connection: null,
     session: null,
     control: sharer.control,
     sharer
@@ -159,9 +164,11 @@ function RemoteTabs({
       </div>
       {rows.map((row) => {
         const isActive = row.session !== null && row.session === active;
-        const title = row.control
-          ? t('tabs.shared.openTooltip', { name: row.name, via: row.viaName })
-          : t('tabs.shared.noControlTooltip', { name: row.name });
+        const title = !row.control
+          ? t('tabs.shared.noControlTooltip', { name: row.name })
+          : row.connection !== null
+            ? t('tabs.shared.offlineTooltip', { name: row.name })
+            : t('tabs.shared.openTooltip', { name: row.name, via: row.viaName });
         return (
           <div
             aria-disabled={row.control ? undefined : true}
@@ -194,6 +201,11 @@ function RemoteTabs({
             )}
             <span className="who">
               <span className="name">{row.name}</span>
+              {row.connection !== null && (
+                <span className="mark" data-level={row.connection.level}>
+                  {row.connection.label}
+                </span>
+              )}
               {row.fighting && (
                 <span className="mark" data-level="info">
                   {t('tabs.tab.markFighting')}
