@@ -705,6 +705,7 @@ export class Remotes implements SessionModule {
    */
   onBlock(block: Block, state: CharacterState): void {
     this.resend.onBlock(block);
+    this.stoppers.onBlock(block);
     // The party's own switch, not the remotes': the regroup answers nobody's `@`.
     this.regroup.onBlock(block);
     this.rejoin.onBlock(block);

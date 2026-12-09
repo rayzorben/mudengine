@@ -1976,6 +1976,13 @@ const TUNING_DEFAULTS = {
      */
     replyMs: 30_000,
     /**
+     * How long a leader waits for a member's `@have` or `@stoppers` answer
+     * before walking on without it. A member who has not granted the remote
+     * never answers at all, and the leader stood in the shop for good
+     * (the user, 2026-12-09: "time out after 3 seconds and just move on").
+     */
+    stopperReplyMs: 3_000,
+    /**
      * How long after `--- Telepath Not Sent ---` a remote telepath (an `@`
      * command or a braced answer) is sent again. MajorBBS refuses one to a
      * player in a burst or walking in, and in OCI's logs (2026-11-28 to

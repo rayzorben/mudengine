@@ -781,6 +781,11 @@ export class Travel implements SessionModule {
     this.retry.onCharacter(state);
   }
 
+  /** Each second: a party question about the way's stoppers lapses on a quiet wire. */
+  beforeWalkClock(state: CharacterState): void {
+    this.outfit.onClock(state);
+  }
+
   /** A hand-over or a withdrawal the server echoed, for the same errands; a member leaving or joining. */
   beforeWalkBlock(block: Block): void {
     this.outfit.onBlock(block);

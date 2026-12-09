@@ -8242,9 +8242,9 @@ automation:
     busy: Still buying for the party before the last walk.
     refused: 'Not walking: {why}'
     because: a room spell on the way hurts anyone without an item that stops it
-    refusalSilent:
-      '{who} did not say whether they carry {items} against {spell}. Grant @stoppers (or
-      @have) to this character on their client, or give them one, and try again.'
+    walkingOnSilent:
+      '{who} did not say whether they carry {items} against {spell}, so the party walks on.
+      Grant @stoppers or @have to this character on their client and they will be asked next time.'
     refusalStillLacks: '{who} still has none of {items} for {spell} after being given one.'
     refusalNoCounter: 'nothing within reach sells {items}, which stop {spell}'
     refusalUnpriced: 'the price of {item} at {shop} is not known'

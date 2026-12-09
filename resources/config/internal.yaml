@@ -1561,6 +1561,11 @@ tuning:
     # clients to capture. Revisit with a capture.
     replyMs: 30000
 
+    # How long a leader waits for a member's @have or @stoppers answer before
+    # walking on without it. A member who has not granted the remote never
+    # answers at all.
+    stopperReplyMs: 3000
+
     # How long after "--- Telepath Not Sent ---" a remote telepath (an @ command
     # or a braced answer) is sent again, and how many times. MajorBBS refuses
     # one to a player in a burst or walking in, and in the logs took the next

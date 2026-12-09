@@ -2975,9 +2975,9 @@ export class SessionManager {
     // its probe is the one that most needs to go out on time.
     this.claims.settle();
     if (this.grounded.standsDown(state) || this.travel.isRetreating()) return;
-    // The quest run's clocks lapse on a quiet wire; first, as its leg walks a passage
-    // nothing else may act in. The item errand's too, but never inside one.
+    // Clocks that lapse on a quiet wire; the quest run's first, as its leg walks a passage alone.
     this.questRunner.onCharacter(state);
+    this.travel.beforeWalkClock(state);
     if (this.passage.over(state) !== null) return;
     this.itemErrand.tick(state);
     this.heal.onCharacter(state);

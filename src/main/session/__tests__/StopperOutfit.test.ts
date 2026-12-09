@@ -29,6 +29,7 @@ const LAUNCH = {
   item: { id: 690, name: 'log raft' }
 };
 const RAFT_COPPER = 300;
+const START = 10_000;
 
 const member = (name: string): PartyMember => partyMember(name, { health: 1 });
 
@@ -101,7 +102,7 @@ beforeEach(() => {
   fetched = [];
   fetching = false;
   retried = 0;
-  now = 10_000;
+  now = START;
   forgotten = [];
   parts = {
     stoppers: {
@@ -114,7 +115,13 @@ beforeEach(() => {
         return true;
       },
       purseOf: (who) => purses.get(who),
-      forget: (who) => void forgotten.push(who)
+      forget: (who) => void forgotten.push(who),
+      // Past the deadline everyone still asked has lapsed, as `PartyStoppers.sweep` does.
+      sweep: (at) => {
+        if (at - START <= DEFAULT_INTERNAL.tuning.remotes.stopperReplyMs) return;
+        for (const who of asking) answers.set(who, { kind: 'silent' });
+        asking = [];
+      }
     },
     counterFor: () => LAUNCH,
     priceAt: () => RAFT_COPPER,
@@ -156,7 +163,7 @@ describe('outfitting the party against the river', () => {
     expect(retried).toBe(0);
   });
 
-  it('holds while a member is asked, and refuses naming one who never answered', () => {
+  it('holds while a member is asked, and walks on once they stay silent past the deadline', () => {
     asking = ['Brakkle'];
     const held = outfit.consider([RIVER], leading(), false, retry);
     expect(held).toEqual({
@@ -170,18 +177,33 @@ describe('outfitting the party against the river', () => {
     expect(outfit.busy).toBe(true);
     outfit.onCharacter(leading());
     expect(notices).toHaveLength(1);
-    asking = [];
-    answers.set('Brakkle', { kind: 'silent' });
-    outfit.onCharacter(leading());
+    // No status line comes: the clock alone lapses the question.
+    outfit.onClock(leading());
+    expect(outfit.busy).toBe(true);
+    now += DEFAULT_INTERNAL.tuning.remotes.stopperReplyMs + 1;
+    outfit.onClock(leading());
     expect(outfit.busy).toBe(false);
-    expect(decisions.at(-1)?.refused).toBe(
-      t('automation.stoppers.refusalSilent', {
+    expect(notices).toContain(
+      t('automation.stoppers.walkingOnSilent', {
         who: 'Brakkle',
         spell: 'river damage',
         items: 'log raft'
       })
     );
-    expect(retried).toBe(0);
+    expect(decisions).toEqual([]);
+    expect(retried).toBe(1);
+  });
+
+  it('walks on with a silent member while buying for one who said no', () => {
+    answers.set('Brakkle', { kind: 'silent' });
+    answers.set('Soul', { kind: 'lacks' });
+    const party = leading({ rafts: 1 });
+    const both = {
+      ...party,
+      party: { ...party.party, members: [...party.party.members, member('Soul')] }
+    };
+    expect(outfit.consider([RIVER], both, false, retry).kind).toBe('held');
+    expect(fetched).toEqual([{ name: 'log raft', min: 2, max: 2, shop: 'Boat Launch' }]);
   });
 
   it('buys a raft for a member who lacks one, hands it over here, and walks on once they say so', () => {

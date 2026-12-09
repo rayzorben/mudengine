@@ -5,10 +5,11 @@
  * joined member (`PartyStoppers`); a member with none is bought one with the
  * leader's own copy where the purse and the banks cover it (`Supplies`) and
  * handed it at the counter; else the member is asked their wealth and told
- * `@do buy <item>` there, and asked again. Anyone the leader cannot settle,
- * a member silent or short, refuses the walk naming who and what (the
- * user, 2026-10-21): never walk on. One spell at a time, then the walk is
- * asked for again (`retry`). `mudengine-automation` › `parts/remotes.md`.
+ * `@do buy <item>` there, and asked again. A member short refuses the walk
+ * naming who and what (the user, 2026-10-21); a member silent past
+ * `remotes.stopperReplyMs` is walked on with, said (the user, 2026-12-09).
+ * One spell at a time, then the walk is asked for again (`retry`).
+ * `mudengine-automation` › `parts/remotes.md`.
  */
 import { t } from '../app/i18n';
 import { tuning } from '../app/tuning';
@@ -30,7 +31,7 @@ export type OutfitVerdict =
   { kind: 'go' } | { kind: 'held'; said: string } | { kind: 'refused'; why: string };
 
 export interface StopperOutfitParts {
-  stoppers: Pick<PartyStoppers, 'settle' | 'askWealth' | 'purseOf' | 'forget'>;
+  stoppers: Pick<PartyStoppers, 'settle' | 'askWealth' | 'purseOf' | 'forget' | 'sweep'>;
   /** The nearest counter selling any of these items from where the character stands, or null. */
   counterFor(items: readonly number[]): StopperCounter | null;
   /** What one costs at that counter in copper before charm; null where unsaid. */
@@ -56,6 +57,8 @@ interface Job {
   self: boolean;
   /** Whether this took the character at all; only then is the walk asked for again. */
   held: boolean;
+  /** The spells whose silent members were said to be walked on with, said once a walk. */
+  readonly silentSaid: Set<number>;
   /** Asks for the walk again once everyone carries one. */
   retry(): void;
 }
@@ -117,7 +120,7 @@ export class StopperOutfit {
   ): OutfitVerdict {
     if (way.length === 0) return { kind: 'go' };
     if (this.busy) return { kind: 'refused', why: t('automation.stoppers.busy') };
-    const job: Job = { way: [...way], self, held: false, retry };
+    const job: Job = { way: [...way], self, held: false, silentSaid: new Set(), retry };
     const said = this.decide(job, state);
     if (said === null) return { kind: 'go' };
     return this.busy ? { kind: 'held', said } : { kind: 'refused', why: said };
@@ -153,6 +156,17 @@ export class StopperOutfit {
         return never;
       }
     }
+  }
+
+  /**
+   * On a quiet wire, a question left unanswered past `remotes.stopperReplyMs`
+   * lapses without waiting for a status line: a member who never granted
+   * `@have` sends nothing back, and nothing else may print.
+   */
+  onClock(state: CharacterState): void {
+    if (this.phase.kind !== 'asking' || state.phase !== 'in-game') return;
+    this.parts.stoppers.sweep(this.now());
+    this.decide(this.phase.job, state);
   }
 
   /** `You give <item> to <who>.` confirms a hand-over. */
@@ -213,13 +227,16 @@ export class StopperOutfit {
       return line;
     }
     const silent = members.filter((who) => answers.get(who)?.kind === 'silent');
-    if (silent.length > 0) {
-      return this.refuse(
-        t('automation.stoppers.refusalSilent', {
+    // A member who never answered is walked on with; only a `{no}` is bought for.
+    if (silent.length > 0 && !job.silentSaid.has(stopper.spell)) {
+      job.silentSaid.add(stopper.spell);
+      this.parts.notice(
+        t('automation.stoppers.walkingOnSilent', {
           who: silent.join(', '),
           spell: stopper.name,
           items: stopper.items.map((item) => item.name).join(', ')
-        })
+        }),
+        KIND
       );
     }
     const lacking = members.filter((who) => answers.get(who)?.kind === 'lacks');

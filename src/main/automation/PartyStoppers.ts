@@ -5,13 +5,14 @@
  * `{no}`; `@have <name>` per item, in the realm's order, to anyone else,
  * stopping at the first `{yes: 1}` (the captured shape). An answer is kept
  * until the member leaves the party or is handed a copy (`forget`); silence
- * past `tuning.remotes.replyMs` is `silent`, which is never read as carried.
- * `@wealth` is asked the same way for the member's purse. Composed by
- * `Remotes`, which sends and reads for it. `mudengine-automation` ›
- * `parts/remotes.md`.
+ * past `tuning.remotes.stopperReplyMs` from the server's `Telepath Sent` is
+ * `silent`, never read as carried or lacking. `@wealth` is asked the same
+ * way, lapsing at `remotes.replyMs`. Composed by `Remotes`, which sends and
+ * reads for it. `mudengine-automation` › `parts/remotes.md`.
  */
 import { t } from '../app/i18n';
 import { tuning } from '../app/tuning';
+import type { Block } from '../../shared/blocks';
 import type { NoticeSink } from '../../shared/decisionSettings';
 import { playerKey } from '../../shared/players';
 import type { RemoteReply } from '../../shared/remotes';
@@ -38,6 +39,8 @@ interface Pending {
   index: number;
   viaHave: boolean;
   at: number;
+  /** When `--- Telepath Sent to <who> ---` said it went; null while it may still be refused and resent. */
+  deliveredAt: number | null;
 }
 
 export class PartyStoppers {
@@ -137,11 +140,31 @@ export class PartyStoppers {
     }
   }
 
-  /** Questions past `tuning.remotes.replyMs` are written off as silence, said. */
+  /**
+   * `--- Telepath Sent to <who> ---` for a question out: its answer is waited
+   * for from here, so a refused telepath's resend (`TelepathResend`, two
+   * seconds later) does not eat the member's time to answer.
+   */
+  onBlock(block: Block): void {
+    const to = block.groups['player'];
+    const body = block.groups['sent'];
+    if (block.type !== 'conversation-telepath' || to === undefined || body === undefined) return;
+    const key = playerKey(to);
+    const out = this.pending.get(key);
+    if (out === undefined || !body.startsWith(out.viaHave ? '@have' : '@stoppers')) return;
+    this.pending.set(key, { ...out, deliveredAt: this.now() });
+  }
+
+  /**
+   * A question is written off as silence, said, `remotes.stopperReplyMs` after
+   * it went, or `replyMs` after it was asked where the server never said it
+   * went; a purse `replyMs` after it was asked.
+   */
   sweep(now: number): void {
-    const deadline = now - tuning().remotes.replyMs;
+    const { replyMs, stopperReplyMs } = tuning().remotes;
     for (const out of [...this.pending.values()]) {
-      if (out.at > deadline) continue;
+      const lapses = out.deliveredAt === null ? out.at + replyMs : out.deliveredAt + stopperReplyMs;
+      if (now < lapses) continue;
       this.events.notice?.(
         t('automation.stoppers.lapsed', { who: out.who, spell: out.question.name }),
         'party-stoppers'
@@ -149,7 +172,7 @@ export class PartyStoppers {
       this.record(out.who, out.question.spell, { kind: 'silent' });
     }
     for (const [key, out] of [...this.wealthAsked]) {
-      if (out.at > deadline) continue;
+      if (out.at > now - replyMs) continue;
       this.wealthAsked.delete(key);
       this.purses.set(key, null);
     }
@@ -166,7 +189,10 @@ export class PartyStoppers {
     const taken = viaHave
       ? this.events.ask(who, 'have', question.items[index]!.name)
       : this.events.ask(who, 'stoppers', question.items.map((item) => item.id).join(','));
-    if (taken) this.pending.set(playerKey(who), { who, question, index, viaHave, at: this.now() });
+    if (taken) {
+      const out = { who, question, index, viaHave, at: this.now(), deliveredAt: null };
+      this.pending.set(playerKey(who), out);
+    }
     return taken;
   }
 

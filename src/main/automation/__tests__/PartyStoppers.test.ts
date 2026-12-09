@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 
 import { PartyStoppers } from '../PartyStoppers';
 import { t } from '../../app/i18n';
+import type { Block } from '../../../shared/blocks';
 import { DEFAULT_INTERNAL } from '../../../shared/internal';
 import { parseRemoteReply } from '../../../shared/remotes';
 import type { WayStopper } from '../../world/navigation/stoppers';
@@ -41,6 +42,9 @@ beforeEach(() => {
 });
 
 const heard = (from: string, text: string): boolean => party.heard(from, parseRemoteReply(text)!);
+/** `--- Telepath Sent to <to> ---`, bound to what was sent. */
+const went = (to: string, sent: string): Block =>
+  ({ type: 'conversation-telepath', groups: { player: to, sent } }) as unknown as Block;
 
 describe('asking the party what stops the river', () => {
   it('asks a member on this client by row id, and reads which they carry', () => {
@@ -70,7 +74,10 @@ describe('asking the party what stops the river', () => {
     heard('Rand', '{no}');
     heard('Rand', '{no}');
     heard('Brakkle', '{command invalid or not allowed}');
-    now += DEFAULT_INTERNAL.tuning.remotes.replyMs + 1;
+    party.onBlock(went('Soul', '@have log raft'));
+    party.sweep(now + DEFAULT_INTERNAL.tuning.remotes.stopperReplyMs - 1);
+    expect(party.settle(RIVER, ['Soul']).asking).toEqual(['Soul']);
+    now += DEFAULT_INTERNAL.tuning.remotes.stopperReplyMs;
     party.sweep(now);
     const { answers } = party.settle(RIVER, ['Rand', 'Soul', 'Brakkle']);
     expect(answers.get('Rand')).toEqual({ kind: 'lacks' });
@@ -79,6 +86,24 @@ describe('asking the party what stops the river', () => {
     expect(notices).toEqual([
       t('automation.stoppers.lapsed', { who: 'Soul', spell: 'river damage' })
     ]);
+  });
+
+  it('waits out a refused telepath: the short wait starts once the server says it went', () => {
+    party.settle(RIVER, ['Rand']);
+    // Refused and resent two seconds later; nothing said it went yet.
+    now += DEFAULT_INTERNAL.tuning.remotes.stopperReplyMs;
+    party.sweep(now);
+    expect(party.settle(RIVER, ['Rand']).asking).toEqual(['Rand']);
+    party.onBlock(went('Rand', '@wealth'));
+    party.onBlock(went('Rand', '@have log raft'));
+    now += DEFAULT_INTERNAL.tuning.remotes.stopperReplyMs - 1;
+    party.sweep(now);
+    expect(heard('Rand', '{no}')).toBe(true);
+    expect(asked).toEqual(['Rand @have log raft', 'Rand @have wooden skiff']);
+    // Never said to have gone: written off at the long wait.
+    now += DEFAULT_INTERNAL.tuning.remotes.replyMs;
+    party.sweep(now);
+    expect(party.settle(RIVER, ['Rand']).answers.get('Rand')).toEqual({ kind: 'silent' });
   });
 
   it('reads nothing from somebody not asked, and asks again once forgotten', () => {

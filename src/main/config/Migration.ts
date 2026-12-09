@@ -9773,6 +9773,8 @@ function theTuningBlockGainedKeys(
     addKey('view', 'selfTraceMs', DEFAULT_INTERNAL.tuning.view.selfTraceMs);
     // How long the card desktop's rail holds its width before the console is grown to its floor (2026-12-08).
     addKey('view', 'desktopSettleMs', DEFAULT_INTERNAL.tuning.view.desktopSettleMs);
+    // How long a leader waits on a member's @have before walking on without it (2026-12-09).
+    addKey('remotes', 'stopperReplyMs', DEFAULT_INTERNAL.tuning.remotes.stopperReplyMs);
 
     /** A key this build no longer reads, taken out rather than left to mean nothing. */
     const dropKey = (group: string, key: string): void => {
