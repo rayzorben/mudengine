@@ -21634,6 +21634,23 @@ button.self-portrait {
   flex-wrap: wrap;
 }
 
+/* The pack's load under the bars (`SelfLoad`), labelled like the trace. */
+.self-load {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin-top: 6px;
+}
+
+.self-load-label {
+  color: var(--text-lo);
+  font-size: var(--font-micro);
+}
+
+.self-load .pack-load {
+  margin-bottom: 0;
+}
+
 /* The paper doll, scaled to the card's width (`SelfDoll`). */
 .self-doll {
   overflow: hidden;

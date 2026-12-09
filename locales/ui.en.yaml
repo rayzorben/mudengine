@@ -5400,6 +5400,7 @@ cards:
       agility: Agility
       armour: Armour class / DR
       charm: Charm
+      encumbrance: Encumbrance
       exp: Experience
       health: Health
       here: Here

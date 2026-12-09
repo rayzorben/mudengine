@@ -20,7 +20,7 @@ import type { SellRunProgress } from '@shared/sellRun';
 import { useFitTier } from '../hooks/useFitTier';
 import { useItemArt } from '../hooks/useItemArt';
 import { useWearer } from '../hooks/useWearer';
-import { loadOf } from '../lib/packGroups';
+import { cardLoad } from '../lib/packLoad';
 import { t } from '../lib/i18n';
 import { coinText } from '../lib/coins';
 import { type CarriedItem, type CharacterState, type Coins } from '@shared/character';
@@ -335,11 +335,7 @@ export function InventoryBody({
   const coinLine = coinText(coins, 0);
   const hasPurse = wealth !== null || coinLine.length > 0;
 
-  // Null is not zero: an unknown maximum draws no bar rather than a full one.
-  const load = useMemo(() => {
-    const read = loadOf(character.inventory);
-    return read !== null && read.max > 0 ? read : null;
-  }, [character.inventory]);
+  const load = useMemo(() => cardLoad(character.inventory), [character.inventory]);
   const art = useItemArt();
   const realm = character.realm;
 

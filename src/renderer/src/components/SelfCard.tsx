@@ -31,6 +31,7 @@ import SelfAttributes from './SelfAttributes';
 import EntityName, { RoomName } from './EntityName';
 import SelfDoll from './SelfDoll';
 import SelfHero from './SelfHero';
+import SelfLoad from './SelfLoad';
 import SelfVitals from './SelfVitals';
 import StockBar from './viz/StockBar';
 import { findAction } from './findAction';
@@ -208,8 +209,8 @@ function SelfCard({
    * sight rows are sentences, and pairing a sentence puts an ellipsis where
    * the answer is.
    */
-  // Small, the sheet is who this is, how far along, its HP and mana and what
-  // is on it; the trace, the attributes, the skills and the sight wait for
+  // Small, the sheet is who this is, how far along, its HP and mana, what is
+  // on it and what it carries; the trace, the attributes, the skills and the sight wait for
   // medium, the paper doll for large.
   const selfFace = (
     <>
@@ -227,6 +228,7 @@ function SelfCard({
         restBelow={vitalMarks.restBelow}
         runBelow={vitalMarks.runBelow}
       />
+      <SelfLoad inventory={character.inventory} />
       <h4 className="self-group from-medium" data-group="1">
         {t('cards.self.groups.attributes')}
       </h4>
