@@ -40,6 +40,7 @@ function harness({ tries = 5, refusals = 0, ...over }: Told = {}) {
   const calls: string[] = [];
   const told = {
     free: true,
+    why: 'a fight is running',
     here: '1/1' as string | null,
     collect: { kind: 'nothing' } as LapCollect,
     collecting: false,
@@ -50,7 +51,7 @@ function harness({ tries = 5, refusals = 0, ...over }: Told = {}) {
   const ports: LoopRetryPorts = {
     tries: () => tries,
     state: () => STATE,
-    held: () => (told.free ? null : 'a fight is running'),
+    held: () => (told.free ? null : told.why),
     here: () => told.here,
     roomName: (room) => `Room ${room}`,
     collect: () => {
@@ -195,6 +196,27 @@ describe('a loop that stopped on failed legs', () => {
     const held = t('automation.loopRetry.held', { why: 'a fight is running' });
     expect(notices.filter((line) => line === held)).toHaveLength(1);
     // `*Combat Off*`: the next state finds the character free.
+    told.free = true;
+    retry.onCharacter(STATE);
+    expect(calls).toEqual(['collect', 'resume']);
+  });
+
+  it('says each hold once while a walk fights its way along', () => {
+    // Festus, 2026-12-09: a supply walk fought at every few rooms, and the
+    // due try said its hold about 90 times in seven minutes.
+    const { retry, told, calls, notices } = harness();
+    retry.gaveUp(WHY);
+    told.free = false;
+    vi.advanceTimersByTime(WAIT);
+    for (let room = 0; room < 6; room += 1) {
+      told.why = room % 2 === 0 ? 'the character is moving' : 'a fight is running';
+      retry.onCharacter(STATE);
+    }
+    const said = notices.filter((line) => line !== waiting(1));
+    expect(said).toEqual([
+      t('automation.loopRetry.held', { why: 'a fight is running' }),
+      t('automation.loopRetry.held', { why: 'the character is moving' })
+    ]);
     told.free = true;
     retry.onCharacter(STATE);
     expect(calls).toEqual(['collect', 'resume']);

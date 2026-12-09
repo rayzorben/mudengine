@@ -79,8 +79,11 @@ export class LoopRetry {
   private place: LapPlace = { stop: 0, laps: 0 };
   /** Where this lap's last leg the walker took was planned from. */
   private plannedFrom: RoomId | null = null;
-  /** Why a due step is held, as last said, so it is said again only when the reason changes. */
-  private heldFor: string | null = null;
+  /**
+   * What has held a due step since it last went, each said once: a walk that
+   * fights on the way flips between a fight and a move at every monster.
+   */
+  private heldFor: ReadonlySet<string> = new Set();
 
   constructor(
     private readonly ports: LoopRetryPorts,
@@ -184,22 +187,26 @@ export class LoopRetry {
   /** Back to owing nothing. */
   private settle(): void {
     this.clearTimer();
-    this.heldFor = null;
+    this.heldFor = new Set();
     this.phase = { kind: 'idle' };
   }
 
   /**
    * Whether the next step of a try may go. What holds it is said once for
-   * each reason, so a try that is due and does not go is on the record. The
-   * step going is what says the hold is over.
+   * each reason until the step goes, so a try that is due and does not go is
+   * on the record. The step going is what says the hold is over.
    */
   private free(state: CharacterState): boolean {
     const why = this.ports.held(state);
-    if (why !== null && why !== this.heldFor) {
-      this.ports.notice(t('automation.loopRetry.held', { why }), DECISION);
+    if (why === null) {
+      this.heldFor = new Set();
+      return true;
     }
-    this.heldFor = why;
-    return why === null;
+    if (!this.heldFor.has(why)) {
+      this.ports.notice(t('automation.loopRetry.held', { why }), DECISION);
+      this.heldFor = new Set([...this.heldFor, why]);
+    }
+    return false;
   }
 
   /**
@@ -209,7 +216,7 @@ export class LoopRetry {
    */
   private owe(tried: number, why: string, unsaid = false): void {
     this.clearTimer();
-    this.heldFor = null;
+    this.heldFor = new Set();
     const tries = this.ports.tries();
     if (tried >= tries) {
       this.phase = { kind: 'gaveUp' };
