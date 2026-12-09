@@ -6,7 +6,9 @@
  * in flight at a time; facts that changed meanwhile are asked for after it.
  * A new drawing is asked for at most once an hour; facts that change inside
  * the hour are held, and the newest is asked for when it ends. Facts already
- * on disk are shown at once.
+ * on disk are shown at once. A portrait shown is handed on to become a living
+ * one (`LivingKeeper`, todo 20261209-1200-01): its film still takes the
+ * picture's place and its idle loop plays over it.
  */
 import type { CharacterState } from '../../shared/character';
 import {
@@ -20,6 +22,7 @@ import {
 import { clockOf, errorMessage } from '../../shared/values';
 import { InFlight } from '../app/inFlight';
 import { AskLedger } from './AskLedger';
+import type { LivingPortrait, LivingShown } from './LivingKeeper';
 import {
   dataUrlOf,
   NO_PORTRAIT_RECORD,
@@ -45,6 +48,8 @@ export interface PortraitKeeperDeps {
   say(message: string): void;
   /** A line in the session's activity log: an ask sent, held or let go. */
   record(text: string): void;
+  /** The living portrait shown portraits become, showing its stages here. */
+  living(shown: LivingShown, track: (work: Promise<void>) => void): LivingPortrait;
 }
 
 export class PortraitKeeper {
@@ -68,9 +73,18 @@ export class PortraitKeeper {
   private readonly working = new InFlight();
 
   private readonly now: () => number;
+  private readonly living: LivingPortrait;
 
   constructor(private readonly deps: PortraitKeeperDeps) {
     this.now = deps.now ?? Date.now;
+    this.living = deps.living(
+      {
+        // The film still changes the picture, never why it is the one shown.
+        film: (picture) => this.show(picture, false, this.view.loop),
+        loop: (loop) => this.set({ ...this.view, loop: dataUrlOf(loop) })
+      },
+      (work) => void this.working.track(work)
+    );
     void this.working.track(this.showLast());
   }
 
@@ -106,6 +120,7 @@ export class PortraitKeeper {
   dispose(): void {
     this.disposed = true;
     this.release();
+    this.living.stop();
   }
 
   /** Resolves once no read, draw or write is in flight, including one a finished draw started. */
@@ -120,6 +135,7 @@ export class PortraitKeeper {
       // Turned back on, the same facts may be asked again.
       this.ledger.clear();
       this.release();
+      this.living.stop();
       this.status({ kind: 'off' });
       return;
     }
@@ -143,7 +159,7 @@ export class PortraitKeeper {
     this.ledger.begin(hash);
     this.inFlight = true;
     void this.working.track(
-      this.draw(hash, () => this.pictureFor(facts, hash)).finally(() => {
+      this.draw(hash, facts, () => this.pictureFor(facts, hash)).finally(() => {
         this.inFlight = false;
         this.consider();
       })
@@ -176,12 +192,19 @@ export class PortraitKeeper {
     return result;
   }
 
-  private async draw(hash: string, get: () => Promise<Picture | PortraitStatus>): Promise<void> {
+  private async draw(
+    hash: string,
+    facts: PortraitFacts,
+    get: () => Promise<Picture | PortraitStatus>
+  ): Promise<void> {
     try {
       const got = await get();
       if (this.disposed) return;
       if ('bytes' in got) {
         this.show(got);
+        // Another portrait's film still or loop still under way is let go here, not when new
+        // facts are first seen: those may be held for the hour while this portrait stays shown.
+        this.living.develop(facts, hash);
         this.record = { ...this.record, hash };
         await this.deps.last.write(this.record);
       } else {
@@ -233,22 +256,28 @@ export class PortraitKeeper {
     }
   }
 
-  private show(picture: Picture, drawn = true): void {
+  /** A picture in the portrait's place; a new portrait's loop is not made yet. */
+  private show(picture: Picture, drawn = true, loop: string | null = null): void {
     this.shown = picture;
     const status: PortraitStatus = drawn ? { kind: 'drawn' } : this.view.status;
-    this.set({ picture: dataUrlOf(picture), status });
+    this.set({ picture: dataUrlOf(picture), loop, status });
   }
 
   private status(status: PortraitStatus): void {
-    this.set({ picture: this.view.picture, status });
+    this.set({ ...this.view, status });
   }
 
   private set(view: PortraitView): void {
     const newPicture = view.picture !== this.view.picture;
-    if (!newPicture && sameStatus(view.status, this.view.status)) return;
+    const newLoop = view.loop !== this.view.loop;
+    if (!newPicture && !newLoop && sameStatus(view.status, this.view.status)) return;
     this.view = view;
-    // A status alone is a few bytes; the picture is most of a megabyte, sent once.
-    this.deps.publish(newPicture ? view : { status: view.status });
+    // A status alone is a few bytes; a picture is most of a megabyte and a loop more, each sent once.
+    this.deps.publish({
+      status: view.status,
+      ...(newPicture ? { picture: view.picture } : {}),
+      ...(newLoop ? { loop: view.loop } : {})
+    });
   }
 }
 

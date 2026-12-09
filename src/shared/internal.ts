@@ -673,8 +673,18 @@ const TUNING_DEFAULTS = {
     requestMs: 40_000,
     /** How long a portrait may take to draw, from the ask: 13 to 23 s each, ten queued at most. */
     drawMs: 300_000,
+    /**
+     * How long a living portrait's film still or idle loop may take, from the ask (todo
+     * 20261209-1200-01): the Spark draws one at a time, a still in about 90 s and a loop in
+     * about 150 s, with up to 20 waiting.
+     */
+    livingMs: 900_000,
     /** Portraits kept on disk, the newest; a character changing gear often comes back to one. */
     portraitsKept: 100,
+    /** Film stills kept on disk, the newest, about 250 kB each. */
+    filmsKept: 100,
+    /** Idle loops kept on disk, the newest, about 1 MB each. */
+    loopsKept: 50,
     /**
      * The least time between one character's new drawings (the user, 2026-11-28):
      * the server keeps no character, only 50 a day per install from midnight.

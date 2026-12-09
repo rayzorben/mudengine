@@ -4,12 +4,21 @@
  * and secret, sign every request, ask for a portrait by its facts or a room by
  * its description (todo 20261020-2015-01, `POST /v1/room`, polled at
  * `/v1/room/<job>` like a portrait) and poll a job the server is still
- * drawing. Every answer is parsed here into a picture or a typed refusal
- * carrying the server's own reason.
+ * drawing. A drawn portrait's living stages (todo 20261209-1200-01) are asked
+ * with the same facts at `/v1/portrait/film` and `/v1/portrait/idle`. Every
+ * answer is parsed here into a picture, a loop or a typed refusal carrying the
+ * server's own reason.
  */
 import { createHash, createHmac, randomBytes } from 'node:crypto';
 
-import type { PortraitFacts, PortraitResult, PortraitSource } from '../../shared/portrait';
+import type {
+  LivingResult,
+  LivingSource,
+  LivingStage,
+  PortraitFacts,
+  PortraitResult,
+  PortraitSource
+} from '../../shared/portrait';
 import type { RoomArtRequest, RoomArtResult, RoomArtSource } from '../../shared/roomArt';
 import { errorMessage, isRecord } from '../../shared/values';
 import { asArtToken, type ArtToken, type ArtTokens } from './artToken';
@@ -36,6 +45,8 @@ export interface ArtClientDeps {
 export interface ArtLimits {
   requestMs: number;
   drawMs: number;
+  /** How long a film still or an idle loop may take, from the ask: the Spark draws one at a time. */
+  livingMs: number;
   mostBits: number;
   pollMs: number;
   pollMostMs: number;
@@ -46,16 +57,21 @@ type Answer =
   { status: number; type: string; bytes: Uint8Array } | { status: 'none'; reason: string };
 
 /** An answer that is not a picture, as the client says it. */
+type NotDrawn = Exclude<PortraitResult, { kind: 'picture' }>;
+
 class Declined extends Error {
-  constructor(readonly result: Exclude<PortraitResult, { kind: 'picture' }>) {
+  constructor(readonly result: NotDrawn) {
     super(result.kind === 'unavailable' ? 'unavailable' : result.reason);
   }
 }
 
-/** The two drawings the server makes, each at its own path. */
-type Drawing = '/v1/portrait' | '/v1/room';
+/** The drawings the server makes, each at its own path. */
+type Drawing = '/v1/portrait' | '/v1/room' | `/v1/portrait/${LivingStage}`;
 
-export class ArtClient implements PortraitSource, RoomArtSource {
+/** What a 200 at a path is, or null when it is not what that path draws. */
+type Drawn<R> = (answer: Received) => R | null;
+
+export class ArtClient implements PortraitSource, RoomArtSource, LivingSource {
   /** One registration at a time, shared by every character asking at once. */
   private registering: Promise<ArtToken> | null = null;
   private readonly fetch: typeof fetch;
@@ -69,28 +85,41 @@ export class ArtClient implements PortraitSource, RoomArtSource {
   }
 
   portraitOf(facts: PortraitFacts, cancelled: () => boolean): Promise<PortraitResult> {
-    return this.drawing('/v1/portrait', facts, cancelled);
+    return this.drawing('/v1/portrait', facts, cancelled, pictureOf, this.deps.limits().drawMs);
   }
 
   roomArtOf(request: RoomArtRequest, cancelled: () => boolean): Promise<RoomArtResult> {
-    return this.drawing('/v1/room', request, cancelled);
+    return this.drawing('/v1/room', request, cancelled, pictureOf, this.deps.limits().drawMs);
+  }
+
+  livingOf(
+    facts: PortraitFacts,
+    stage: LivingStage,
+    cancelled: () => boolean
+  ): Promise<LivingResult> {
+    const { livingMs } = this.deps.limits();
+    return stage === 'film'
+      ? this.drawing('/v1/portrait/film', facts, cancelled, filmOf, livingMs)
+      : this.drawing('/v1/portrait/idle', facts, cancelled, loopOf, livingMs);
   }
 
   /** One drawing asked for under the kept token, registering once more if the server lost it. */
-  private async drawing(
+  private async drawing<R>(
     path: Drawing,
     request: PortraitFacts | RoomArtRequest,
-    cancelled: () => boolean
-  ): Promise<PortraitResult> {
+    cancelled: () => boolean,
+    drawn: Drawn<R>,
+    drawMs: number
+  ): Promise<R | NotDrawn> {
     if (this.deps.buildSecret === null) return { kind: 'unavailable' };
     const body = new TextEncoder().encode(JSON.stringify(request));
     try {
       const token = await this.token();
-      const first = await this.ask(token, path, body, cancelled);
+      const first = await this.ask(token, path, body, cancelled, drawn, drawMs);
       if (first !== UNKNOWN_TOKEN) return first;
       // The server lost the token (a revoke, a wiped database): register once more, then say so.
       await this.deps.tokens.forget();
-      const again = await this.ask(await this.token(), path, body, cancelled);
+      const again = await this.ask(await this.token(), path, body, cancelled, drawn, drawMs);
       return again === UNKNOWN_TOKEN
         ? { kind: 'refused', reason: 'the art server does not know this install after registering' }
         : again;
@@ -101,17 +130,19 @@ export class ArtClient implements PortraitSource, RoomArtSource {
   }
 
   /** One drawing asked for and polled to its picture, or the server's reason it is not one. */
-  private async ask(
+  private async ask<R>(
     token: ArtToken,
     path: Drawing,
     body: Uint8Array,
-    cancelled: () => boolean
-  ): Promise<PortraitResult | typeof UNKNOWN_TOKEN> {
-    const deadline = this.now() + this.deps.limits().drawMs;
+    cancelled: () => boolean,
+    drawn: Drawn<R>,
+    drawMs: number
+  ): Promise<R | NotDrawn | typeof UNKNOWN_TOKEN> {
+    const deadline = this.now() + drawMs;
     let answer = await this.send('POST', path, body, this.signed(token, 'POST', path, body));
     for (;;) {
       if (answer.status === 'none') return { kind: 'unreachable', reason: answer.reason };
-      const picture = pictureOf(answer);
+      const picture = answer.status === 200 ? drawn(answer) : null;
       if (picture !== null) return picture;
       const reason = reasonOf(answer);
       if (answer.status === 401 && reason.startsWith(UNKNOWN_TOKEN)) return UNKNOWN_TOKEN;
@@ -218,12 +249,25 @@ export class ArtClient implements PortraitSource, RoomArtSource {
 
 type Received = Extract<Answer, { status: number }>;
 
-function pictureOf(answer: Received): PortraitResult | null {
-  if (answer.status !== 200) return null;
-  const type = answer.type.split(';')[0]!.trim();
+/** The answer's media type, without its parameters. */
+const typeOf = (answer: Received): string => answer.type.split(';')[0]!.trim();
+
+const pictureOf: Drawn<Extract<PortraitResult, { kind: 'picture' }>> = (answer) => {
+  const type = typeOf(answer);
   if (type !== 'image/webp' && type !== 'image/png') return null;
   return answer.bytes.length > 0 ? { kind: 'picture', bytes: answer.bytes, type } : null;
-}
+};
+
+/** A film still is WebP only. */
+const filmOf: Drawn<Extract<LivingResult, { kind: 'picture' }>> = (answer) =>
+  typeOf(answer) === 'image/webp' && answer.bytes.length > 0
+    ? { kind: 'picture', bytes: answer.bytes, type: 'image/webp' }
+    : null;
+
+const loopOf: Drawn<Extract<LivingResult, { kind: 'loop' }>> = (answer) =>
+  typeOf(answer) === 'video/mp4' && answer.bytes.length > 0
+    ? { kind: 'loop', bytes: answer.bytes, type: 'video/mp4' }
+    : null;
 
 function jsonOf(answer: Received): unknown {
   if (!answer.type.startsWith('application/json')) return null;
@@ -276,7 +320,7 @@ function challengeOf(answer: Answer): { challenge: string; bits: number } {
 function declined(
   status: number,
   reason: string
-): Extract<PortraitResult, { kind: 'refused' | 'unreachable' }> {
+): Extract<NotDrawn, { kind: 'refused' | 'unreachable' }> {
   return status === 429 || status >= 500
     ? { kind: 'unreachable', reason }
     : { kind: 'refused', reason };

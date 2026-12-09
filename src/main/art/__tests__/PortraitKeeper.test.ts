@@ -3,6 +3,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
+import type { LivingShown } from '../LivingKeeper';
 import { PortraitKeeper } from '../PortraitKeeper';
 import { lastPortraitAt, PictureCache } from '../pictureCache';
 import { factsHash, portraitFactsOf } from '../portraitFacts';
@@ -132,6 +133,10 @@ describe('when a portrait is asked for', () => {
 
   /** Every keeper a test made, so its folder goes only once their writes have landed. */
   let made: PortraitKeeper[];
+  /** What the last keeper made handed its living portrait: each develop's hash, and `stop`. */
+  let living: string[];
+  /** Where that living portrait shows its stages. */
+  let shown: LivingShown;
 
   /** Each keeper writes into its own test's lists. */
   const keeper = () => {
@@ -149,7 +154,15 @@ describe('when a portrait is asked for', () => {
       everyMs: () => everyMs,
       publish: (view) => ownPublished.push(view),
       say: (message) => ownSaid.push(message),
-      record: (text) => ownRecorded.push(text)
+      record: (text) => ownRecorded.push(text),
+      living: (into) => {
+        shown = into;
+        const ownLiving = living;
+        return {
+          develop: (_facts, hash) => void ownLiving.push(hash),
+          stop: () => void ownLiving.push('stop')
+        };
+      }
     });
     made.push(one);
     return one;
@@ -177,6 +190,7 @@ describe('when a portrait is asked for', () => {
     answer = { kind: 'picture', bytes: PICTURE, type: 'image/webp' };
     everyMs = 0;
     made = [];
+    living = [];
   });
   // A draw writes the last portrait after it shows; removing the folder before that
   // write landed failed with ENOTEMPTY (CI, 2026-11-03).
@@ -194,6 +208,50 @@ describe('when a portrait is asked for', () => {
     await until(drawn(one));
     expect(asked).toHaveLength(1);
     expect(one.current().picture).toMatch(/^data:image\/webp;base64,/);
+    one.dispose();
+  });
+
+  it('hands each portrait shown on to become a living one', async () => {
+    const one = keeper();
+    one.observe(PROBE);
+    await until(drawn(one));
+    const hash = factsHash(portraitFactsOf(PROBE)!);
+    expect(living).toEqual([hash]);
+    const changed = { ...PROBE, appearance: { ...PROBE.appearance!, eyes: 'crimson' as const } };
+    one.observe(changed);
+    await until(() => living.length === 2);
+    expect(living).toEqual([hash, factsHash(portraitFactsOf(changed)!)]);
+    one.dispose();
+  });
+
+  it('keeps the shown portrait becoming a living one while new facts are held', async () => {
+    everyMs = 3_600_000;
+    const one = keeper();
+    one.observe(PROBE);
+    await until(drawn(one));
+    one.observe({ ...PROBE, appearance: { ...PROBE.appearance!, eyes: 'crimson' } });
+    // The positive control: the new facts were seen and held.
+    await until(() => one.current().status.kind === 'held');
+    expect(living).toEqual([factsHash(portraitFactsOf(PROBE)!)]);
+    one.dispose();
+  });
+
+  it("puts the film still in the picture's place, then pushes the loop alone", async () => {
+    const one = keeper();
+    one.observe(PROBE);
+    await until(drawn(one));
+    const film = new Uint8Array([0x52, 0x49, 0x46, 0x46, 7]);
+    shown.film({ bytes: film, type: 'image/webp' });
+    expect(one.current().picture).toBe(
+      `data:image/webp;base64,${Buffer.from(film).toString('base64')}`
+    );
+    expect(one.picture()?.bytes).toEqual(film);
+    const pushes = published.length;
+    shown.loop({ bytes: new Uint8Array([0, 0, 0, 8, 0x66, 0x74, 0x79, 0x70]), type: 'video/mp4' });
+    expect(one.current().loop).toMatch(/^data:video\/mp4;base64,/);
+    expect(published.slice(pushes)).toEqual([
+      { status: { kind: 'drawn' }, loop: one.current().loop }
+    ]);
     one.dispose();
   });
 

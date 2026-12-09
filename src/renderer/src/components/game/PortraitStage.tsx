@@ -3,7 +3,9 @@
  * (`usePortraitZoom`) and leaning after the pointer (`usePortraitLean`). The
  * depth is three layers: a blurred copy behind that slides against the lean,
  * the picture with a shadow cast from its lifted side, and a glare where the
- * light hits.
+ * light hits. A living portrait's idle loop (todo 20261209-1200-01) plays
+ * over the picture, its first frame the picture itself, so the zoom still
+ * measures the picture beneath and the loop moves with it.
  */
 import type { CSSProperties, PointerEvent, RefObject } from 'react';
 
@@ -12,12 +14,15 @@ import type { PortraitZoomGestures } from '../../hooks/usePortraitZoom';
 
 export default function PortraitStage({
   src,
+  loop,
   name,
   zoom,
   stage,
   picture
 }: {
   src: string;
+  /** The idle loop, or null until it is made. */
+  loop: string | null;
   name: string;
   zoom: PortraitZoomGestures;
   stage(node: HTMLDivElement | null): void;
@@ -54,6 +59,20 @@ export default function PortraitStage({
           src={src}
           style={placed}
         />
+        {loop !== null && (
+          <video
+            aria-hidden="true"
+            autoPlay
+            className="gv-portrait-picture gv-portrait-loop"
+            disablePictureInPicture
+            loop
+            muted
+            playsInline
+            poster={src}
+            src={loop}
+            style={placed}
+          />
+        )}
         <span aria-hidden="true" className="gv-portrait-glare" />
       </div>
     </div>

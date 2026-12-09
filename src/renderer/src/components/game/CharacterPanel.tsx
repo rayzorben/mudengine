@@ -86,6 +86,7 @@ function CharacterPanel({
       {whole && portrait.picture !== null && (
         <PortraitViewer
           api={api}
+          loop={portrait.loop}
           name={name}
           onClose={shut}
           session={session}

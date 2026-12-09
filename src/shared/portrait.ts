@@ -45,6 +45,27 @@ export interface PortraitSource {
   portraitOf(facts: PortraitFacts, cancelled: () => boolean): Promise<PortraitResult>;
 }
 
+/**
+ * A living portrait's two stages after the drawn one (todo 20261209-1200-01): a film still
+ * (photographic, `image/webp`), then an idle loop made from it (`video/mp4`). The server keys
+ * both on the portrait's facts with each stat as low, mid or high, so many portraits share one.
+ */
+export type LivingStage = 'film' | 'idle';
+
+export type LivingResult =
+  | Exclude<PortraitResult, { kind: 'picture' }>
+  | { kind: 'picture'; bytes: Uint8Array; type: 'image/webp' }
+  | { kind: 'loop'; bytes: Uint8Array; type: 'video/mp4' };
+
+/** What main asks for a drawn portrait's living stages through; asked with the portrait's facts. */
+export interface LivingSource {
+  livingOf(
+    facts: PortraitFacts,
+    stage: LivingStage,
+    cancelled: () => boolean
+  ): Promise<LivingResult>;
+}
+
 /** Why the panel shows what it shows. */
 export type PortraitStatus =
   | { kind: 'drawn' }
@@ -63,20 +84,28 @@ export type PortraitStatus =
 /**
  * The last portrait drawn for this character and why it is what it is. The
  * picture is what an `<img>` loads: a `data:` URL in a desktop window, and in
- * a browser tab the address it is served from (`host/web/pictures.ts`).
+ * a browser tab the address it is served from (`host/web/pictures.ts`). Once
+ * the film still is drawn it is the picture; the loop is the idle loop made
+ * from it, what a `<video>` plays, or null until it is made.
  */
 export interface PortraitView {
   picture: string | null;
+  loop: string | null;
   status: PortraitStatus;
 }
 
-/** What changed: the status, and the picture only when it is new. */
-export type PortraitChange = { status: PortraitStatus; picture?: string | null };
+/** What changed: the status, and the picture and the loop only when each is new. */
+export type PortraitChange = {
+  status: PortraitStatus;
+  picture?: string | null;
+  loop?: string | null;
+};
 
 /** The view after a change. */
 export function withChange(view: PortraitView, change: PortraitChange): PortraitView {
   return {
     picture: change.picture === undefined ? view.picture : change.picture,
+    loop: change.loop === undefined ? view.loop : change.loop,
     status: change.status
   };
 }
@@ -84,4 +113,8 @@ export function withChange(view: PortraitView, change: PortraitChange): Portrait
 /** How a PNG picture crosses to main for the clipboard, the one type every clipboard takes. */
 export const PNG_DATA_URL = 'data:image/png;base64,';
 
-export const NO_PORTRAIT: PortraitView = { picture: null, status: { kind: 'incomplete' } };
+export const NO_PORTRAIT: PortraitView = {
+  picture: null,
+  loop: null,
+  status: { kind: 'incomplete' }
+};

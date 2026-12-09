@@ -592,8 +592,17 @@ tuning:
     # How long a portrait may take to draw, in milliseconds, from the ask.
     drawMs: 300000
 
+    # How long a living portrait's film still or idle loop may take, in
+    # milliseconds, from the ask. One machine draws them one at a time.
+    livingMs: 900000
+
     # Portraits kept on disk, the newest.
     portraitsKept: 100
+
+    # Living portraits' film stills (about 250 kB each) and idle loops (about
+    # 1 MB each) kept on disk, the newest.
+    filmsKept: 100
+    loopsKept: 50
 
     # The least time between one character's new portraits, in milliseconds.
     # Gear or stats that change sooner are drawn when it has passed; a portrait

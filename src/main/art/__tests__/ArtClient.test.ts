@@ -93,9 +93,14 @@ class FakeGateway {
       this.pending -= 1;
       return json(202, { job: 'f'.repeat(24), state: 'queued', retry_after: 5 });
     }
+    if (path.startsWith('/v1/portrait/idle')) {
+      return new Response(LOOP, { status: 200, headers: { 'Content-Type': 'video/mp4' } });
+    }
     return new Response(PICTURE, { status: 200, headers: { 'Content-Type': 'image/webp' } });
   };
 }
+
+const LOOP = new Uint8Array([0, 0, 0, 8, 0x66, 0x74, 0x79, 0x70]);
 
 function memoryTokens(): ArtTokens & { held: ArtToken | null } {
   return {
@@ -126,6 +131,7 @@ describe('the art server client', () => {
       limits: () => ({
         requestMs: 1000,
         drawMs: 60_000,
+        livingMs: 60_000,
         mostBits: 28,
         pollMs: 5000,
         pollMostMs: 60_000,
@@ -216,6 +222,29 @@ describe('the art server client', () => {
     expect(await client().roomArtOf(ROOM, () => false)).toEqual({
       kind: 'refused',
       reason: 'the build has this picture'
+    });
+  });
+
+  it('asks for a living portrait with the portrait’s facts, each stage at its own path', async () => {
+    gateway.pending = 1;
+    expect(await client().livingOf(FACTS, 'film', () => false)).toEqual({
+      kind: 'picture',
+      bytes: PICTURE,
+      type: 'image/webp'
+    });
+    expect(gateway.seen.slice(-2)).toEqual([
+      'POST /v1/portrait/film',
+      `GET /v1/portrait/film/${'f'.repeat(24)}`
+    ]);
+    expect(await client().livingOf(FACTS, 'idle', () => false)).toEqual({
+      kind: 'loop',
+      bytes: LOOP,
+      type: 'video/mp4'
+    });
+    gateway.refuse = { status: 409, error: 'the portrait is not drawn yet' };
+    expect(await client().livingOf(FACTS, 'film', () => false)).toEqual({
+      kind: 'refused',
+      reason: 'the portrait is not drawn yet'
     });
   });
 

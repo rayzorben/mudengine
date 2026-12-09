@@ -1,18 +1,29 @@
 /**
  * Every loaded character's portrait (todo 20261019-0931-01): a `PortraitKeeper`
  * each, made the first time its state or its panel is seen and put down with
- * its session, over one art server client and one store on disk.
+ * its session, over one art server client and one store on disk, and with it
+ * a `LivingKeeper` for the film still and idle loop its portraits become.
  */
 import type { CharacterState } from '../../shared/character';
 import type { SessionId } from '../../shared/ipc';
-import type { PortraitChange, PortraitSource, PortraitView } from '../../shared/portrait';
-import type { LastPortrait, Picture, PictureCache } from './pictureCache';
+import type {
+  LivingSource,
+  PortraitChange,
+  PortraitSource,
+  PortraitView
+} from '../../shared/portrait';
+import { LivingKeeper } from './LivingKeeper';
+import type { LastPortrait, LoopCache, Picture, PictureCache } from './pictureCache';
 import { PortraitKeeper } from './PortraitKeeper';
 import { SessionKeepers } from './SessionKeepers';
 
 export interface PortraitsDeps {
-  source: PortraitSource;
+  source: PortraitSource & LivingSource;
   cache: PictureCache;
+  /** Film stills, under the hash of the portrait each was made from. */
+  films: PictureCache;
+  /** Idle loops, the same. */
+  loops: LoopCache;
   /** The character's own record of its last portrait. */
   lastFor(id: SessionId): LastPortrait;
   enabled(): boolean;
@@ -37,7 +48,19 @@ export class Portraits {
           everyMs: () => deps.everyMs(),
           publish: (change) => deps.publish(id, change),
           say: (message) => deps.say(id, message),
-          record: (text) => deps.record(id, text)
+          record: (text) => deps.record(id, text),
+          living: (shown, track) =>
+            new LivingKeeper(
+              {
+                source: deps.source,
+                films: deps.films,
+                loops: deps.loops,
+                enabled: () => deps.enabled(),
+                record: (text) => deps.record(id, text),
+                track
+              },
+              shown
+            )
         })
     );
   }

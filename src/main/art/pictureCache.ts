@@ -3,7 +3,8 @@
  * the hash it was asked by (a portrait's facts, a room's description), the
  * newest `kept`, one store per kind; and per character the hash of its last
  * portrait, so a restart shows it at once and asks nothing while the facts
- * stay the same.
+ * stay the same. A living portrait's idle loops (todo 20261209-1200-01) are
+ * kept the same way, as MP4.
  */
 import fs from 'node:fs';
 import path from 'node:path';
@@ -11,27 +12,35 @@ import path from 'node:path';
 import { errorMessage, isRecord } from '../../shared/values';
 import { writeWhole } from '../app/writeWhole';
 
-export interface Picture {
+/** Bytes the art server drew, and their type. */
+export interface Drawn<T extends string> {
   bytes: Uint8Array;
-  type: 'image/webp' | 'image/png';
+  type: T;
 }
 
-const EXTENSIONS = { 'image/webp': '.webp', 'image/png': '.png' } as const;
+export type Picture = Drawn<'image/webp' | 'image/png'>;
+/** An idle loop. */
+export type Loop = Drawn<'video/mp4'>;
 
-/** The picture as a window loads it. */
-export function dataUrlOf(picture: Picture): string {
-  return `data:${picture.type};base64,${Buffer.from(picture.bytes).toString('base64')}`;
+const PICTURES: Record<Picture['type'], string> = { 'image/webp': '.webp', 'image/png': '.png' };
+const LOOPS: Record<Loop['type'], string> = { 'video/mp4': '.mp4' };
+
+/** The picture or loop as a window loads it. */
+export function dataUrlOf(drawn: Drawn<string>): string {
+  return `data:${drawn.type};base64,${Buffer.from(drawn.bytes).toString('base64')}`;
 }
 const HASH = /^[0-9a-f]{32}$/;
 
-export class PictureCache {
+/** Drawings of one kind on disk, each under its hash, the newest `kept`. */
+export class DrawnCache<T extends string> {
   constructor(
     private readonly dir: string,
-    private readonly kept: () => number
+    private readonly kept: () => number,
+    private readonly extensions: Record<T, string>
   ) {}
 
-  async get(hash: string): Promise<Picture | null> {
-    for (const [type, extension] of Object.entries(EXTENSIONS) as [Picture['type'], string][]) {
+  async get(hash: string): Promise<Drawn<T> | null> {
+    for (const [type, extension] of Object.entries(this.extensions) as [T, string][]) {
       try {
         const bytes = await fs.promises.readFile(path.join(this.dir, hash + extension));
         return { bytes: new Uint8Array(bytes), type };
@@ -44,15 +53,16 @@ export class PictureCache {
     return null;
   }
 
-  async put(hash: string, picture: Picture): Promise<void> {
-    await writeWhole(path.join(this.dir, hash + EXTENSIONS[picture.type]), picture.bytes);
+  async put(hash: string, drawn: Drawn<T>): Promise<void> {
+    await writeWhole(path.join(this.dir, hash + this.extensions[drawn.type]), drawn.bytes);
     await this.trim();
   }
 
   /** The oldest past the count go, by when each was written. */
   private async trim(): Promise<void> {
+    const extensions: string[] = Object.values(this.extensions);
     const names = (await fs.promises.readdir(this.dir)).filter((name) =>
-      Object.values(EXTENSIONS).some((extension) => name.endsWith(extension))
+      extensions.some((extension) => name.endsWith(extension))
     );
     const excess = names.length - this.kept();
     if (excess <= 0) return;
@@ -68,6 +78,18 @@ export class PictureCache {
         .slice(0, excess)
         .map(({ name }) => fs.promises.rm(path.join(this.dir, name), { force: true }))
     );
+  }
+}
+
+export class PictureCache extends DrawnCache<Picture['type']> {
+  constructor(dir: string, kept: () => number) {
+    super(dir, kept, PICTURES);
+  }
+}
+
+export class LoopCache extends DrawnCache<Loop['type']> {
+  constructor(dir: string, kept: () => number) {
+    super(dir, kept, LOOPS);
   }
 }
 

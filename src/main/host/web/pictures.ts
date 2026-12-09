@@ -9,17 +9,19 @@
 import { createHash } from 'node:crypto';
 
 /** Where a tab loads one from: the SHA-1 of its bytes and its type's extension. */
-export const DRAWN_PATH = /^\/drawn\/([0-9a-f]{40}\.(?:png|webp))$/;
+export const DRAWN_PATH = /^\/drawn\/([0-9a-f]{40}\.(?:png|webp|mp4))$/;
 
 /**
  * A picture as a string value in a serialised message. A value's opening
  * quote follows `:`, `,` or `[`; a quote inside a string follows the
  * backslash that escapes it, so a line of console text that quotes a `data:`
  * URL is left as the server printed it. Base64 has nothing JSON escapes, so
- * the closing quote is the value's own.
+ * the closing quote is the value's own. A living portrait's idle loop is an
+ * MP4 and goes the same way (todo 20261209-1200-01).
  */
-const PICTURE = /(?<=[:,[])"data:image\/(png|webp);base64,([A-Za-z0-9+/]+={0,2})"(?!:)/g;
-const MARK = '"data:image/';
+const PICTURE =
+  /(?<=[:,[])"data:(?:image\/(png|webp)|video\/(mp4));base64,([A-Za-z0-9+/]+={0,2})"(?!:)/g;
+const MARK = '"data:';
 
 export interface PictureLimits {
   /** `tuning().web.pictureLinkChars`: a shorter message is sent as it is. */
@@ -40,7 +42,8 @@ export class DrawnPictures {
     if (text.length < this.limits().linkChars || !text.includes(MARK)) return text;
     return text.replace(
       PICTURE,
-      (_whole, type: string, data: string) => `"/drawn/${this.keep(type, data)}"`
+      (_whole, image: string | undefined, video: string | undefined, data: string) =>
+        `"/drawn/${this.keep(image ?? video!, data)}"`
     );
   }
 

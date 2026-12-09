@@ -1548,6 +1548,18 @@ button.gv-portrait {
   transition: none;
 }
 
+/* The idle loop over the picture, on its box; held still when motion is unwelcome. */
+.gv-portrait-loop {
+  position: absolute;
+  inset: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .gv-portrait-loop {
+    display: none;
+  }
+}
+
 .gv-portrait-glare {
   position: absolute;
   inset: 0;

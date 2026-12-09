@@ -26,7 +26,7 @@ describe('the portrait in the character panel', () => {
       createElement(PortraitHead, {
         character: EMPTY_CHARACTER,
         art: null,
-        portrait: { picture: DRAWN, status: { kind: 'drawn' } },
+        portrait: { picture: DRAWN, loop: null, status: { kind: 'drawn' } },
         onOpen
       })
     );
@@ -40,7 +40,7 @@ describe('the portrait in the character panel', () => {
       createElement(PortraitHead, {
         character: EMPTY_CHARACTER,
         art: null,
-        portrait: { picture: null, status: { kind: 'waiting' } },
+        portrait: { picture: null, loop: null, status: { kind: 'waiting' } },
         onOpen: vi.fn()
       })
     );
@@ -54,6 +54,7 @@ describe('the portrait in the character panel', () => {
     probe.render(
       createElement(PortraitViewer, {
         src: DRAWN,
+        loop: null,
         name: 'Probe',
         api: { copyImage: vi.fn(async () => true), savePortrait },
         session: 'probe',
@@ -91,7 +92,11 @@ describe('the portrait outside the game view', () => {
       race: null,
       className: null,
       title: 'Probe',
-      portrait: { picture, status: picture === null ? { kind: 'waiting' } : { kind: 'drawn' } },
+      portrait: {
+        picture,
+        loop: null,
+        status: picture === null ? { kind: 'waiting' } : { kind: 'drawn' }
+      },
       onView
     });
 
@@ -115,7 +120,11 @@ describe('the portrait outside the game view', () => {
       probe.render(
         createElement(PortraitLightbox, {
           api: {
-            portrait: async () => ({ picture: null, status: { kind: 'waiting' as const } }),
+            portrait: async () => ({
+              picture: null,
+              loop: null,
+              status: { kind: 'waiting' as const }
+            }),
             onPortrait: () => () => undefined,
             copyImage: vi.fn(async () => true),
             savePortrait: vi.fn(async () => ({ kind: 'dismissed' as const }))

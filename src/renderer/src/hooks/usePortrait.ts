@@ -27,7 +27,13 @@ export function usePortrait(
       (current) => {
         if (!live) return;
         setView((before) =>
-          pushed ? { picture: before.picture ?? current.picture, status: before.status } : current
+          pushed
+            ? {
+                picture: before.picture ?? current.picture,
+                loop: before.loop ?? current.loop,
+                status: before.status
+              }
+            : current
         );
       },
       (error: unknown) => console.warn(`portrait: main did not answer: ${String(error)}`)

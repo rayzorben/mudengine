@@ -38,6 +38,15 @@ describe('pictures a tab loads over HTTP', () => {
     });
   });
 
+  it('links an idle loop as a picture is linked, by its own type', () => {
+    const pictures = store();
+    const loop = randomBytes(300);
+    const text = JSON.stringify({ loop: `data:video/mp4;base64,${loop.toString('base64')}` });
+    const linked = JSON.parse(pictures.linked(text)) as { loop: string };
+    expect(linked.loop).toBe(`/drawn/${nameOf(loop, 'mp4')}`);
+    expect(pictures.bytesOf(DRAWN_PATH.exec(linked.loop)![1]!)?.equals(loop)).toBe(true);
+  });
+
   it('gives the same picture the same address each time', () => {
     const pictures = store();
     const text = JSON.stringify({ picture: dataUrl(randomBytes(200)) });

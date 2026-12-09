@@ -40,19 +40,24 @@ async function pngOf(src: string): Promise<string | null> {
 /** The drawing, or before one is drawn why not, said in its place with nothing to copy or save. */
 type Shown = { src: string; why?: string } | { src: null; why: string };
 
+/** The idle loop played over the drawing, or null. */
+type Living = { loop: string | null };
+
 function PortraitViewer({
   src,
   why,
+  loop,
   name,
   api,
   session,
   onClose
-}: Shown & {
-  name: string;
-  api: Pick<IpcApi, 'copyImage' | 'savePortrait'>;
-  session: SessionId;
-  onClose(): void;
-}) {
+}: Shown &
+  Living & {
+    name: string;
+    api: Pick<IpcApi, 'copyImage' | 'savePortrait'>;
+    session: SessionId;
+    onClose(): void;
+  }) {
   const close = useRef<HTMLButtonElement>(null);
   const [stage, setStage] = useState<HTMLDivElement | null>(null);
   const picture = useRef<HTMLImageElement>(null);
@@ -132,7 +137,14 @@ function PortraitViewer({
       {src === null ? (
         <p className="gv-quiet">{why}</p>
       ) : (
-        <PortraitStage name={name} picture={picture} src={src} stage={setStage} zoom={zoom} />
+        <PortraitStage
+          loop={loop}
+          name={name}
+          picture={picture}
+          src={src}
+          stage={setStage}
+          zoom={zoom}
+        />
       )}
       <div className="gv-portrait-viewer-bar">
         {said !== null && <span className="gv-quiet">{said}</span>}
