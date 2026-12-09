@@ -1389,10 +1389,109 @@ button.gv-portrait {
   outline: none;
 }
 
-.gv-portrait-viewer img {
+/*
+ * The picture's box keeps its size at every zoom; the picture moves inside it.
+ * The lean comes from the pointer (`usePortraitLean` writes --tilt-*), the
+ * blurred copy behind slides against it, and the shadow falls away from it.
+ */
+.gv-portrait-stage {
+  --tilt-x: 0;
+  --tilt-y: 0;
+  --glare-x: 50%;
+  --glare-y: 50%;
+  position: relative;
+  min-height: 0;
+  overflow: hidden;
+  border-radius: 10px;
+  perspective: 900px;
+  cursor: zoom-in;
+  touch-action: none;
+  user-select: none;
+}
+
+.gv-portrait-stage[data-zoomed] {
+  cursor: grab;
+}
+
+.gv-portrait-stage[data-dragging] {
+  cursor: grabbing;
+}
+
+.gv-portrait-depth {
+  position: absolute;
+  inset: -8%;
+  width: 116%;
+  height: 116%;
+  object-fit: cover;
+  filter: blur(28px) brightness(0.45) saturate(1.2);
+  transform: translate(calc(var(--tilt-y) * -1.6px), calc(var(--tilt-x) * 1.6px));
+  transition: transform var(--dur-game-portrait-lean) var(--ease-out);
+  pointer-events: none;
+}
+
+.gv-portrait-lean {
+  position: absolute;
+  inset: 0;
+  transform: rotateX(calc(var(--tilt-x) * 1deg)) rotateY(calc(var(--tilt-y) * 1deg));
+  transform-style: preserve-3d;
+  transition: transform var(--dur-surface) var(--ease-out);
+}
+
+.gv-portrait-stage[data-leaning] .gv-portrait-lean {
+  transition-duration: var(--dur-game-portrait-lean);
+}
+
+.gv-portrait-picture {
   width: 100%;
   height: 100%;
   object-fit: contain;
+  filter: drop-shadow(
+    calc(var(--tilt-y) * 2.2px) calc(var(--tilt-x) * 2.2px + 12px) 22px var(--game-portrait-shadow)
+  );
+  transition: transform var(--dur-control) var(--ease-out);
+  pointer-events: none;
+}
+
+.gv-portrait-stage[data-dragging] .gv-portrait-picture {
+  transition: none;
+}
+
+.gv-portrait-glare {
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(
+    circle at var(--glare-x) var(--glare-y),
+    var(--game-portrait-glare),
+    transparent 55%
+  );
+  mix-blend-mode: soft-light;
+  opacity: 0;
+  transition: opacity var(--dur-surface) var(--ease-out);
+  pointer-events: none;
+}
+
+.gv-portrait-stage[data-leaning] .gv-portrait-glare {
+  opacity: 1;
+}
+
+.gv-portrait-zoom {
+  display: flex;
+  gap: 2px;
+  align-items: center;
+  margin-right: 8px;
+}
+
+.gv-portrait-zoom-level {
+  min-width: 5ch;
+  color: var(--game-muted);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  text-align: center;
+}
+
+.gv-portrait-zoom [aria-disabled='true'] {
+  opacity: 0.4;
+  cursor: default;
 }
 
 .gv-portrait-viewer-bar {

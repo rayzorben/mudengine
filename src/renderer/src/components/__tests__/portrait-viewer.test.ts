@@ -60,11 +60,23 @@ describe('the portrait in the character panel', () => {
         onClose
       })
     );
-    const buttons = probe.root().findAllByType('button');
-    await act(async () => buttons[1]!.props.onClick());
+    const save = probe
+      .root()
+      .find(
+        (node) =>
+          node.type === 'button' && node.props['aria-label'] === t('game.sheet.portraitSave')
+      );
+    await act(async () => save.props.onClick());
     expect(savePortrait).toHaveBeenCalledWith('probe');
     const stopPropagation = vi.fn();
     const dialog = probe.root().find((node) => node.props.role === 'dialog');
+    // + zooms, and stays the viewer's rather than reaching the game view.
+    const zoomKey = vi.fn();
+    act(() =>
+      dialog.props.onKeyDown({ key: '+', preventDefault: vi.fn(), stopPropagation: zoomKey })
+    );
+    expect(zoomKey).toHaveBeenCalled();
+    expect(onClose).not.toHaveBeenCalled();
     act(() => dialog.props.onKeyDown({ key: 'Escape', preventDefault: vi.fn(), stopPropagation }));
     expect(stopPropagation).toHaveBeenCalled();
     expect(onClose).toHaveBeenCalledOnce();

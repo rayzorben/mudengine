@@ -10,9 +10,12 @@ import { memo, useCallback, useEffect, useRef, useState, type KeyboardEvent } fr
 import type { IpcApi, SessionId } from '@shared/ipc';
 import { PNG_DATA_URL } from '@shared/portrait';
 import { errorMessage } from '@shared/values';
+import { usePortraitZoom } from '../../hooks/usePortraitZoom';
 import { caretIsFree } from '../../lib/focus';
 import { t } from '../../lib/i18n';
 import Icon from '../Icon';
+import PortraitStage from './PortraitStage';
+import PortraitZoomBar from './PortraitZoomBar';
 
 /**
  * The picture as a PNG `data:` URL, the one type every clipboard takes: a
@@ -50,6 +53,9 @@ function PortraitViewer({
   onClose(): void;
 }) {
   const close = useRef<HTMLButtonElement>(null);
+  const [stage, setStage] = useState<HTMLDivElement | null>(null);
+  const picture = useRef<HTMLImageElement>(null);
+  const zoom = usePortraitZoom(stage, picture, src);
   const [said, setSaid] = useState<string | null>(null);
   useEffect(() => close.current?.focus(), []);
   /*
@@ -97,8 +103,13 @@ function PortraitViewer({
       )
       .finally(takeBack);
   };
-  // Its own Esc, before the game view's closes the whole panel.
+  // Its own Esc, before the game view's closes the whole panel; + − 0 zoom.
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>): void => {
+    if (src !== null && zoom.onKey(event)) {
+      event.preventDefault();
+      event.stopPropagation();
+      return;
+    }
     if (event.key !== 'Escape') return;
     event.preventDefault();
     event.stopPropagation();
@@ -115,11 +126,16 @@ function PortraitViewer({
       // A press on the picture takes the caret here, where Esc is still heard.
       tabIndex={-1}
     >
-      {src === null ? <p className="gv-quiet">{why}</p> : <img alt={name} src={src} />}
+      {src === null ? (
+        <p className="gv-quiet">{why}</p>
+      ) : (
+        <PortraitStage name={name} picture={picture} src={src} stage={setStage} zoom={zoom} />
+      )}
       <div className="gv-portrait-viewer-bar">
         {said !== null && <span className="gv-quiet">{said}</span>}
         {src !== null && (
           <>
+            <PortraitZoomBar zoom={zoom} />
             <button
               aria-label={t('game.sheet.portraitCopy')}
               className="gv-icon-button"

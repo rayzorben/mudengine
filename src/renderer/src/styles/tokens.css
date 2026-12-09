@@ -337,6 +337,10 @@
   --dur-game-talk-fade: 2s;
   /* A tutorial page coming in. */
   --dur-game-page: 220ms;
+  /* The drawn portrait leaning after the pointer, its shadow and the light on it. */
+  --dur-game-portrait-lean: 90ms;
+  --game-portrait-shadow: rgb(0 0 0 / 55%);
+  --game-portrait-glare: rgb(255 255 255 / 35%);
 
   /* ------------------------------------------------------------- type
    *

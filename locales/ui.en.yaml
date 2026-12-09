@@ -1686,6 +1686,11 @@ game:
     portraitCopy: Copy the picture
     portraitSave: Save the picture
     portraitClose: Back to the character
+    portraitZoom: Zoom
+    portraitZoomIn: Zoom in (+)
+    portraitZoomOut: Zoom out (-)
+    portraitZoomLevel: '{percent}%'
+    portraitWhole: Whole picture (0)
     portraitCopied: Copied.
     portraitNotCopied: The picture was not copied.
     portraitCopyFailed: 'The picture could not be copied: {message}'

@@ -9761,6 +9761,14 @@ function theTuningBlockGainedKeys(
       'mapAreaNameMoves'
     ] as const)
       addKey('view', key, DEFAULT_INTERNAL.tuning.view[key]);
+    // How the drawn portrait zooms and leans in its viewer (2026-12-08).
+    for (const key of [
+      'portraitZoomStepPercent',
+      'portraitZoomMost',
+      'portraitCloseUp',
+      'portraitLeanDeg'
+    ] as const)
+      addKey('view', key, DEFAULT_INTERNAL.tuning.view[key]);
 
     /** A key this build no longer reads, taken out rather than left to mean nothing. */
     const dropKey = (group: string, key: string): void => {

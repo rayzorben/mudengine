@@ -3535,6 +3535,21 @@ const TUNING_DEFAULTS = {
     phoneStoryLimit: 80,
     /** Lines the phone's typing sheet lists as sent lately, one tap to send again. */
     phoneRecentCommands: 8,
+    /** How much one wheel notch or one + or − zooms the drawn portrait, as a percentage. */
+    portraitZoomStepPercent: 25,
+    /**
+     * The closest the portrait zooms, as a multiple of the whole picture
+     * fitted to its box. The art server draws about 1024 px, so eight times
+     * is about its own pixels on a large screen.
+     */
+    portraitZoomMost: 8,
+    /** Where a double click on the whole portrait goes: at three times a 1024 px drawing's head fills the box. */
+    portraitCloseUp: 3,
+    /**
+     * The most the portrait leans towards the pointer, in degrees. Past about
+     * eight it looks like a card flipping (judged by eye, not measured).
+     */
+    portraitLeanDeg: 7,
     /**
      * The server's own combat pulse, in milliseconds.
      *
