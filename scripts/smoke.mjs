@@ -19846,6 +19846,78 @@ check(
   }
 }
 
+// ---------------------------------------------------------------- card desktop
+
+/*
+ * The card desktop (user, 2026-12-08): the console as a card on the rail's
+ * grid. The terminal is drawn over the card's body without leaving the
+ * element it was mounted in, it is never made smaller than 80 columns by 25
+ * rows, and turned off the classic layout is back as it was.
+ */
+{
+  const terminalAt = `(() => {
+    const w = document.querySelector('.workspace');
+    const box = (r) => r && [r.left, r.top, r.width, r.height].map(Math.round);
+    const term = document.querySelector('.terminal-layer[data-shown="true"][data-focused="true"] .xterm');
+    return JSON.stringify({
+      desktop: w?.dataset.desktop === 'true',
+      placed: w?.dataset.consolePlaced === 'true',
+      slot: box(document.querySelector('[data-console-slot]')?.getBoundingClientRect()),
+      stack: box(document.querySelector('.workspace > .terminal-stack')?.getBoundingClientRect()),
+      cols: Number(term?.dataset.cols),
+      rows: Number(term?.dataset.rows)
+    });
+  })()`;
+  const focusedTerm = `document.querySelector('.terminal-layer[data-shown="true"][data-focused="true"] .xterm')`;
+  const read = async () => JSON.parse(await evaluate(terminalAt));
+  const classic = await read();
+  await evaluate(`(window.__desktopTerm = ${focusedTerm}, 'kept')`);
+  await evaluate(`document.querySelector('[data-action="card-desktop"]').click()`);
+  const on = await readUntil(read, (s) => s.desktop && s.placed && s.cols >= 80);
+  check(
+    on?.desktop && on.placed,
+    'the card desktop draws the console as a card on the rail',
+    JSON.stringify(on)
+  );
+  check(
+    on !== undefined && JSON.stringify(on.slot) === JSON.stringify(on.stack),
+    'and the terminal exactly over the card’s body',
+    JSON.stringify(on)
+  );
+  check(
+    on?.cols >= 80 && on?.rows >= 25,
+    'at no fewer than 80 columns and 25 rows',
+    JSON.stringify(on)
+  );
+  check(
+    (await evaluate(`String(window.__desktopTerm === ${focusedTerm})`)) === 'true',
+    'and the terminal is still the element it was mounted in'
+  );
+  const corner = JSON.parse(
+    await evaluate(`(() => {
+      const r = document.querySelector('.rail-cell[data-rail-card="console"] .resize-handle[data-edge="se"]')?.getBoundingClientRect();
+      return JSON.stringify(r ? { x: r.left + r.width / 2, y: r.top + r.height / 2 } : null);
+    })()`)
+  );
+  await drag(corner, corner && { x: corner.x - 900, y: corner.y - 700 });
+  const small = await readUntil(
+    read,
+    (s) => on !== undefined && s.slot?.[2] < on.slot[2] && s.cols <= 82
+  );
+  check(
+    small?.cols >= 80 && small?.rows >= 25 && small?.cols <= 82 && small?.rows <= 27,
+    'its corner drawn in stops at 80 columns by 25 rows',
+    JSON.stringify(small)
+  );
+  await evaluate(`document.querySelector('[data-action="card-desktop"]').click()`);
+  const back = await readUntil(read, (s) => !s.desktop && !s.placed && s.cols === classic.cols);
+  check(
+    back !== undefined && !back.desktop && back.cols === classic.cols,
+    'and turned off, the console is back in its own track as it was',
+    JSON.stringify({ classic, back })
+  );
+}
+
 // -------------------------------------------------------------------- shutdown
 
 /*

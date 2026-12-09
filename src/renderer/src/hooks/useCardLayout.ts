@@ -12,16 +12,19 @@ import {
   CARDS,
   describeCardChange,
   isCardId,
+  isConsoleCard,
   isFixedCard,
   LEAST_CARD,
   MIN_FLOAT,
   NO_CARD_SETTINGS,
   settingsChanges,
+  staysPut,
   type CardId,
   type CardLayout,
   type CardLayoutApi,
   type CardSettings,
   type FloatState,
+  type LayoutKind,
   type RailArrangement,
   type Strip
 } from '../lib/cards';
@@ -40,6 +43,7 @@ import {
   standsOn
 } from '../lib/railCards';
 import {
+  keptInside,
   scaled,
   type GridBox,
   type GridSize,
@@ -132,6 +136,8 @@ const DEFAULT_FLOAT_FILL = 0.9;
 
 /** The activity log's line for a float put on the rail by its Dock button. */
 const DOCKED_ON_RAIL = 'docked: on the rail';
+/** What the log is told when the console is let go past the window's edge. */
+const CONSOLE_STAYS = 'own window: refused, the console stays in this window';
 
 /** A card dropped over the console with no size of its own gets this one. */
 export const DEFAULT_FLOAT = {
@@ -608,8 +614,14 @@ function readSettings(value: unknown): Partial<Record<CardId, CardSettings>> {
  * puts it rather than nowhere, because a card nobody can find is a card that
  * was never built.
  */
-export function normalizeLayout(partial: Partial<CardLayout>): CardLayout {
+export function normalizeLayout(
+  partial: Partial<CardLayout>,
+  kind: LayoutKind = 'classic'
+): CardLayout {
   const columns = cells(partial.columns, 1) ?? KEPT_COLUMNS;
+  // The console's card is on the desktop's rail or floating, and put away in
+  // the classic layout, whatever a stored or applied layout says.
+  const desk = kind === 'desktop';
   const rail: CardId[] = [];
   const above: CardId[] = [];
   const below: CardId[] = [];
@@ -625,13 +637,18 @@ export function normalizeLayout(partial: Partial<CardLayout>): CardLayout {
 
   // A fixed card's place is not the layout's to keep (`FIXED_ABOVE`): it is
   // read out of every other list, and the fill below docks it above.
-  const movable = (id: unknown): id is CardId => isCardId(id) && !isFixedCard(id);
-  for (const id of partial.rail ?? []) if (movable(id) && take(id)) rail.push(id);
-  for (const id of partial.above ?? []) if (isCardId(id) && take(id)) above.push(id);
+  const movable = (id: unknown): id is CardId => isCardId(id) && !staysPut(id);
+  const standing = (id: unknown): id is CardId =>
+    movable(id) || (desk && isCardId(id) && isConsoleCard(id));
+  for (const id of partial.rail ?? []) if (standing(id) && take(id)) rail.push(id);
+  for (const id of partial.above ?? [])
+    if (isCardId(id) && !isConsoleCard(id) && take(id)) above.push(id);
   for (const id of partial.below ?? []) if (movable(id) && take(id)) below.push(id);
   for (const entry of partial.floats ?? []) {
     const parsed = readFloat(entry);
-    if (parsed && movable(parsed.id) && take(parsed.id)) floats.push(parsed);
+    // Never the console in a window of its own: the terminal does not move documents.
+    const kept = parsed && isConsoleCard(parsed.id) ? { ...parsed, outside: undefined } : parsed;
+    if (kept && standing(kept.id) && take(kept.id)) floats.push(kept);
   }
   for (const id of partial.away ?? []) if (movable(id) && take(id)) away.push(id);
 
@@ -639,7 +656,8 @@ export function normalizeLayout(partial: Partial<CardLayout>): CardLayout {
   for (const id of IDS) {
     if (placed.has(id)) continue;
     const float = DEFAULT_FLOATS.find((entry) => entry.id === id);
-    if (isFixedCard(id)) above.push(id);
+    if (isConsoleCard(id)) (desk ? rail : away).push(id);
+    else if (isFixedCard(id)) above.push(id);
     else if (float) floats.push({ ...float });
     else if (DEFAULT_AWAY.includes(id)) away.push(id);
     else rail.push(id);
@@ -671,7 +689,7 @@ export function normalizeLayout(partial: Partial<CardLayout>): CardLayout {
     settings: readSettings(partial.settings),
     sizes: readSizes(partial.sizes, columns),
     spots: readSpots(partial.spots, ordered, columns),
-    rolled: readRolled(partial.rolled).filter((id) => !isFixedCard(id)),
+    rolled: readRolled(partial.rolled).filter((id) => !staysPut(id)),
     columns
   };
 }
@@ -691,36 +709,42 @@ interface Parsed {
  * shipped arrangement; `normalizeLayout` reads the rest and drops what is not
  * what it should be.
  */
-export function layoutOf(raw: Readonly<Record<string, unknown>>): CardLayout {
-  return normalizeLayout({
-    rail: Array.isArray(raw['rail']) ? (raw['rail'] as CardId[]) : undefined,
-    above: Array.isArray(raw['above']) ? (raw['above'] as CardId[]) : undefined,
-    below: Array.isArray(raw['below']) ? (raw['below'] as CardId[]) : undefined,
-    floats: Array.isArray(raw['floats']) ? (raw['floats'] as FloatState[]) : undefined,
-    away: Array.isArray(raw['away']) ? (raw['away'] as CardId[]) : undefined,
-    // Cast like the lists above it: `normalizeLayout` is what actually reads
-    // this, field by field, and drops whatever is not what it should be.
-    settings: raw['settings'] as CardLayout['settings'],
-    /*
-     * Read back as they are written: `heights`, their forerunner, was once
-     * written by `store` and never read here, so a card dragged taller came
-     * back at its shipped height on the next launch.
-     */
-    sizes: raw['sizes'] as CardLayout['sizes'],
-    spots: raw['spots'] as CardLayout['spots'],
-    columns: raw['columns'] as number,
-    rolled: Array.isArray(raw['rolled']) ? (raw['rolled'] as CardId[]) : undefined
-  });
+export function layoutOf(
+  raw: Readonly<Record<string, unknown>>,
+  kind: LayoutKind = 'classic'
+): CardLayout {
+  return normalizeLayout(
+    {
+      rail: Array.isArray(raw['rail']) ? (raw['rail'] as CardId[]) : undefined,
+      above: Array.isArray(raw['above']) ? (raw['above'] as CardId[]) : undefined,
+      below: Array.isArray(raw['below']) ? (raw['below'] as CardId[]) : undefined,
+      floats: Array.isArray(raw['floats']) ? (raw['floats'] as FloatState[]) : undefined,
+      away: Array.isArray(raw['away']) ? (raw['away'] as CardId[]) : undefined,
+      // Cast like the lists above it: `normalizeLayout` is what actually reads
+      // this, field by field, and drops whatever is not what it should be.
+      settings: raw['settings'] as CardLayout['settings'],
+      /*
+       * Read back as they are written: `heights`, their forerunner, was once
+       * written by `store` and never read here, so a card dragged taller came
+       * back at its shipped height on the next launch.
+       */
+      sizes: raw['sizes'] as CardLayout['sizes'],
+      spots: raw['spots'] as CardLayout['spots'],
+      columns: raw['columns'] as number,
+      rolled: Array.isArray(raw['rolled']) ? (raw['rolled'] as CardId[]) : undefined
+    },
+    kind
+  );
 }
 
-function parse(stored: string | null, measure: () => RailMeasure): Parsed | null {
+function parse(stored: string | null, measure: () => RailMeasure, kind: LayoutKind): Parsed | null {
   if (stored === null) return null;
   try {
     const value: unknown = JSON.parse(stored);
     if (typeof value !== 'object' || value === null) return null;
     const gridded = withGridSizes(value as Record<string, unknown>, measure);
     const raw = withRailColumns(gridded);
-    const layout = layoutOf(raw);
+    const layout = layoutOf(raw, kind);
     const migrated =
       gridded !== value
         ? 'before-grid'
@@ -780,8 +804,32 @@ function keepMigrated(
  * of their own comments would mean the client fighting them for it. Same
  * reasoning as density and theme.
  */
-export function useCardLayout(session: SessionId): CardLayoutApi {
-  const key = `mudengine.layout.${session}`;
+/**
+ * Where a character's arrangement of each kind of layout is kept. The card
+ * desktop keeps its own, so the classic one is never rewritten by it.
+ */
+export function layoutKey(session: SessionId, kind: LayoutKind): string {
+  return kind === 'desktop' ? `mudengine.desktop.${session}` : `mudengine.layout.${session}`;
+}
+
+/** A character's kept arrangement of a kind, parsed; null where none is kept. Storage only. */
+export function storedLayout(session: SessionId, kind: LayoutKind): CardLayout | null {
+  try {
+    // Through `parse`, so a layout kept in an older shape is read as `read` reads it.
+    const stored = window.localStorage.getItem(layoutKey(session, kind));
+    return parse(stored, measureRail, kind)?.layout ?? null;
+  } catch {
+    return null;
+  }
+}
+
+export function useCardLayout(
+  session: SessionId,
+  kind: LayoutKind = 'classic',
+  /** The arrangement for a kind with none kept yet: the desktop made from the classic one. Storage only. */
+  fresh?: () => CardLayout
+): CardLayoutApi {
+  const key = layoutKey(session, kind);
   // What the same character's cards were stored under before a layout was a
   // thing worth keeping. Read once, so someone who had put two cards away does
   // not get them back on the next launch.
@@ -790,19 +838,20 @@ export function useCardLayout(session: SessionId): CardLayoutApi {
   const read = useCallback((): CardLayout => {
     try {
       const stored = window.localStorage.getItem(key);
-      const found = parse(stored, measureRail);
+      const found = parse(stored, measureRail, kind);
       if (found?.migrated && stored !== null) {
         keepMigrated(key, found.migrated, stored, found.layout);
       }
       if (found) return found.layout;
+      if (kind === 'desktop') return fresh?.() ?? normalizeLayout({}, kind);
       const legacy: unknown = JSON.parse(window.localStorage.getItem(legacyKey) ?? 'null');
       if (Array.isArray(legacy)) return normalizeLayout({ away: legacy as CardId[] });
       return normalizeLayout({});
     } catch {
       // Private mode, storage disabled, or a value written by an older build.
-      return normalizeLayout({});
+      return normalizeLayout({}, kind);
     }
-  }, [key, legacyKey]);
+  }, [key, kind, legacyKey, fresh]);
 
   const [kept, setKept] = useState(() => ({ key, layout: read() }));
   /*
@@ -845,22 +894,22 @@ export function useCardLayout(session: SessionId): CardLayoutApi {
       isShown: (id) => !layout.away.includes(id),
       floatOf: (id) => layout.floats.find((entry) => entry.id === id),
       hide: (id) => {
-        if (isFixedCard(id)) return;
+        if (staysPut(id)) return;
         const base = without(layout, id);
         store({ ...base, away: [...base.away, id] });
       },
       show: (id) => {
-        if (!layout.away.includes(id)) return;
+        if (!layout.away.includes(id) || isConsoleCard(id)) return;
         store(onRail(layout, id));
       },
       dock: (id, strip, index) => {
-        if (isFixedCard(id)) return;
+        if (staysPut(id)) return;
         const next = docked(layout, id, strip, index);
         // A drop back into its own gap moves nothing and writes nothing.
         if (next !== layout) store(next);
       },
       placeOnRail: (id, box, drawn, rail) => {
-        if (isFixedCard(id)) return;
+        if (isFixedCard(id) || (isConsoleCard(id) && kind === 'classic')) return;
         const next = placed(layout, id, box, drawn, rail);
         if (next !== layout) store(next);
       },
@@ -869,7 +918,19 @@ export function useCardLayout(session: SessionId): CardLayoutApi {
         if (isFixedCard(id) || found === undefined || found.outside !== undefined) return;
         // Recorded before it is stored, as every change a person makes is.
         window.mudengine.cardSettings(session, id, DOCKED_ON_RAIL);
-        store(onRail(layout, id));
+        const docked = onRail(layout, id);
+        if (!isConsoleCard(id)) {
+          store(docked);
+          return;
+        }
+        // The console comes down in the top row under where it floated, never
+        // under every card; the cards it lands on move down off it.
+        const size = layout.sizes[id] ?? preferredSize(id, layout.columns);
+        const { x, y } = keptInside(
+          { x: Math.round(found.x * layout.columns), y: 0, ...size },
+          layout.columns
+        );
+        store({ ...docked, spots: { ...docked.spots, [id]: { x, y } } });
       },
       placeAll: (boxes, rail) => {
         let next = layout;
@@ -880,7 +941,10 @@ export function useCardLayout(session: SessionId): CardLayoutApi {
       },
       restoreRail: (kept) => store(restoredRail(layout, kept)),
       apply: (saved) => {
-        const next = normalizeLayout({ ...saved, settings: saved.settings ?? layout.settings });
+        const next = normalizeLayout(
+          { ...saved, settings: saved.settings ?? layout.settings },
+          kind
+        );
         // Recorded before it is stored, card by card, as `setSettings` records one.
         for (const [id, change] of settingsChanges(layout.settings, next.settings)) {
           window.mudengine.cardSettings(session, id, describeCardChange(change));
@@ -896,7 +960,7 @@ export function useCardLayout(session: SessionId): CardLayoutApi {
               ? 'below'
               : undefined,
       lift: (id, at, size) => {
-        if (isFixedCard(id)) return;
+        if (isFixedCard(id) || (isConsoleCard(id) && kind === 'classic')) return;
         const existing = layout.floats.find((entry) => entry.id === id);
         const base = without(layout, id);
         store({ ...base, floats: [...base.floats, lifted(id, existing, at, size)] });
@@ -910,6 +974,11 @@ export function useCardLayout(session: SessionId): CardLayoutApi {
       pin: (id, pinned) => patchFloat(id, pinned ? { pinned: true } : { pinned: undefined }),
       popOut: (id, box, back) => {
         if (isFixedCard(id)) return;
+        if (isConsoleCard(id)) {
+          // The terminal never moves to another document: said, and nothing moves.
+          window.mudengine.cardSettings(session, id, CONSOLE_STAYS);
+          return;
+        }
         const outside = screenBox(box);
         // Recorded before it is stored, as every change a person makes is.
         window.mudengine.cardSettings(session, id, describeOutside(outside));
@@ -956,7 +1025,7 @@ export function useCardLayout(session: SessionId): CardLayoutApi {
         // Asking for the state it is already in writes nothing: every write is
         // a `localStorage` round trip and a new layout object, which rebuilds
         // every card's chrome.
-        if (isFixedCard(id) || layout.rolled.includes(id) === rolled) return;
+        if (staysPut(id) || layout.rolled.includes(id) === rolled) return;
         store({
           ...layout,
           rolled: rolled ? [...layout.rolled, id] : layout.rolled.filter((entry) => entry !== id)
@@ -968,9 +1037,15 @@ export function useCardLayout(session: SessionId): CardLayoutApi {
        * corner, and throwing away a theme and an auto-hide choice along with
        * the mess would make it a control nobody dares press.
        */
-      reset: () => store(normalizeLayout({ settings: layout.settings }))
+      // The desktop goes back to how it was first made, from the classic arrangement.
+      reset: () =>
+        store(
+          kind === 'desktop'
+            ? { ...(fresh?.() ?? normalizeLayout({}, kind)), settings: layout.settings }
+            : normalizeLayout({ settings: layout.settings })
+        )
     };
-  }, [layout, store, session]);
+  }, [layout, store, session, kind, fresh]);
 
   return api;
 }

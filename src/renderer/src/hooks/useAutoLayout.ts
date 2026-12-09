@@ -14,17 +14,19 @@ import { autoLayout, rowsFor, type FitCard, type FitFrame } from '../lib/autoLay
 import { contentHeight } from '../lib/cardContent';
 import { CARD_SIZES, isCardSize, type CardSize } from '../lib/cardSize';
 import {
+  isConsoleCard,
   LEAST_CARD,
   type AutoLayoutApi,
   type CardId,
   type CardLayoutApi,
+  type LayoutKind,
   type RailArrangement,
   type RailGridView
 } from '../lib/cards';
 import { NOTHING_KEPT, preferredOn, railFor } from '../lib/railCards';
 import { sameBox, type GridBox } from '../lib/railGrid';
 import { forgetStored, readStored, writeStored } from '../lib/storage';
-import { readArrangement } from './useCardLayout';
+import { layoutKey, readArrangement } from './useCardLayout';
 
 /** Plans drawn before the rail is left as it is: one, and a measure at each size a card can step to. */
 const PASSES = CARD_SIZES.length + 1;
@@ -69,9 +71,11 @@ export function useAutoLayout(
     CardLayoutApi,
     'placeAll' | 'restoreRail' | 'isRolled' | 'rail' | 'spots' | 'sizes' | 'columns'
   >,
-  rail: RailGridView
+  rail: RailGridView,
+  /** Each kind of layout keeps its own arrangement, so its own undo too. */
+  kind: LayoutKind = 'classic'
 ): AutoLayoutApi {
-  const key = `mudengine.layout.${session}.before-auto`;
+  const key = `${layoutKey(session, kind)}.before-auto`;
   const [canUndo, setCanUndo] = useState(() => kept(key) !== null);
   useEffect(() => setCanUndo(kept(key) !== null), [key]);
 
@@ -131,14 +135,16 @@ export function useAutoLayout(
         const cards = [...drawn].map(([id, box]): FitCard<CardId> => {
           const element = rail.card(id);
           const size = element?.dataset.cardSize;
-          const wanted = preferredOn(id, width);
+          // The console keeps its box where it stands: auto layout never takes it under 80 by 25.
+          const terminal = isConsoleCard(id);
+          const wanted = terminal ? box : preferredOn(id, width);
           const known =
             element && isCardSize(size) && box.w === wanted.w
               ? { ...needs.get(id), [size]: rowsFor(contentHeight(element), frame) }
               : (needs.get(id) ?? {});
           needs.set(id, known);
           const rolled = live.current.isRolled(id);
-          return { id, wanted, needs: known, ...(rolled ? { keep: box } : {}) };
+          return { id, wanted, needs: known, ...(rolled || terminal ? { keep: box } : {}) };
         });
         const plan = autoLayout(cards, frame);
         live.current.placeAll(plan.boxes, width);

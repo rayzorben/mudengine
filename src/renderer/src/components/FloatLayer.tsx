@@ -8,6 +8,7 @@ import {
   type FloatBox,
   type FloatState
 } from '../lib/cards';
+import type { FloatFloor } from '../lib/cardDesktop';
 import { t } from '../lib/i18n';
 import { stretched, type ResizeEdge } from '../lib/resizeEdge';
 import CardWindow from './CardWindow';
@@ -22,6 +23,8 @@ export interface FloatLayerProps {
   render(id: CardId): ReactNode;
   /** Which floats to draw; absent means all of them — a pinned-only layer for another character. */
   only?(float: FloatState): boolean;
+  /** A float's floor in fractions of the workspace, where it is more than `MIN_FLOAT` (the console's). */
+  least?: FloatFloor;
 }
 
 /**
@@ -41,7 +44,7 @@ export interface FloatLayerProps {
  * A float standing in a window of its own (`FloatState.outside`) is drawn
  * there by `CardWindow`, and takes no box here.
  */
-export default function FloatLayer({ layout, boxRef, render, only }: FloatLayerProps) {
+export default function FloatLayer({ layout, boxRef, render, only, least }: FloatLayerProps) {
   const floats = only ? layout.floats.filter(only) : layout.floats;
   if (floats.length === 0) return null;
 
@@ -64,7 +67,7 @@ export default function FloatLayer({ layout, boxRef, render, only }: FloatLayerP
         }
         if (content === null) return null;
         return (
-          <Float boxRef={boxRef} float={float} key={float.id} layout={layout}>
+          <Float boxRef={boxRef} float={float} key={float.id} layout={layout} least={least}>
             {content}
           </Float>
         );
@@ -77,11 +80,13 @@ function Float({
   boxRef,
   float,
   layout,
+  least,
   children
 }: {
   boxRef: React.RefObject<HTMLElement>;
   float: FloatState;
   layout: CardLayoutApi;
+  least: FloatFloor | undefined;
   children: ReactNode;
 }) {
   /*
@@ -100,17 +105,26 @@ function Float({
    * a drag that overshoots and comes back lands under the pointer; a handle
    * on the left or top moves the corner too.
    */
-  const { begin } = useEdgeDrag<FloatBox>(({ edge, x, y, from }, event) => {
-    const box = boxRef.current?.getBoundingClientRect();
-    if (!box || box.width === 0 || box.height === 0) return;
-    const by = { x: (event.clientX - x) / box.width, y: (event.clientY - y) / box.height };
-    layout.sizeFloat(float.id, stretched(from, edge, by, MIN_FLOAT));
-  });
+  const { begin } = useEdgeDrag<{ from: FloatBox; floor: { w: number; h: number } }>(
+    ({ edge, x, y, from: { from, floor } }, event) => {
+      const box = boxRef.current?.getBoundingClientRect();
+      if (!box || box.width === 0 || box.height === 0) return;
+      const by = { x: (event.clientX - x) / box.width, y: (event.clientY - y) / box.height };
+      layout.sizeFloat(float.id, stretched(from, edge, by, floor));
+    }
+  );
   const { x, y, w, h } = float;
   const onGrab = useCallback(
-    (_card: CardId, edge: ResizeEdge, event: React.PointerEvent<HTMLElement>) =>
-      begin(edge, event, { x, y, w, h }),
-    [begin, x, y, w, h]
+    (_card: CardId, edge: ResizeEdge, event: React.PointerEvent<HTMLElement>) => {
+      // The floor is read once, as the handle is taken: mid-drag the terminal is between fits.
+      const box = boxRef.current?.getBoundingClientRect();
+      const own = box ? least?.(float.id, box) : undefined;
+      const floor = own
+        ? { w: Math.max(MIN_FLOAT.w, own.w), h: Math.max(MIN_FLOAT.h, own.h) }
+        : MIN_FLOAT;
+      begin(edge, event, { from: { x, y, w, h }, floor });
+    },
+    [begin, boxRef, least, float.id, x, y, w, h]
   );
 
   return (

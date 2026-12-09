@@ -1,8 +1,9 @@
 import { useCallback, useMemo, useRef } from 'react';
 
+import type { CardFloor } from '../lib/cardDesktop';
 import { LEAST_CARD, type CardId, type CardLayoutApi, type RailGridView } from '../lib/cards';
 import { preferredSize } from '../lib/railCards';
-import { resizedBy, resizedTo, type GridBox, type RailWidth } from '../lib/railGrid';
+import { resizedBy, resizedTo, type GridBox, type GridSize, type RailWidth } from '../lib/railGrid';
 import type { ResizeEdge } from '../lib/resizeEdge';
 import { useEdgeDrag, type EdgeGesture } from './useEdgeDrag';
 
@@ -13,9 +14,14 @@ export interface CardResize {
   reset(id: CardId): void;
 }
 
+/** Every card's floor but the console's: its heading and a row. */
+const leastCard: CardFloor = () => LEAST_CARD;
+
 interface Held {
   id: CardId;
   box: GridBox;
+  /** Its floor, measured once as the handle is taken. */
+  least: GridSize;
 }
 
 /**
@@ -27,12 +33,14 @@ interface Held {
  * card's cells when the handle was taken, with the sides that handle moves
  * carried by how many cells the pointer has travelled since; a handle on the
  * left or top moves the card's spot too. It stops at the cards around it, at
- * the grid's edge and at `LEAST_CARD` (`resizedBy`), so no two cards ever
- * share a cell.
+ * the grid's edge and at the card's floor (`resizedBy`; `LEAST_CARD`, or the
+ * console's 80 by 25 on the card desktop), so no two cards ever share a cell.
  */
 export function useCardResize(
   layout: Pick<CardLayoutApi, 'placeOnRail'>,
-  rail: RailGridView
+  rail: RailGridView,
+  /** The smallest box a card may be given, measured when a gesture asks (`useCardDesktop.least`). */
+  least: CardFloor = leastCard
 ): CardResize {
   // Every placement is a new layout api; through a ref, so `reset` and
   // `begin` hold still for the memoised rail between gestures.
@@ -59,16 +67,16 @@ export function useCardResize(
       y: Math.round((event.clientY - y) / cell)
     };
     place(from.id, (others, { columns }) =>
-      resizedBy(from.box, edge, travel, others, columns, LEAST_CARD)
+      resizedBy(from.box, edge, travel, others, columns, from.least)
     );
   });
 
   const begin = useCallback(
     (id: CardId, edge: ResizeEdge, event: React.PointerEvent<HTMLElement>) => {
       const box = rail.drawn().get(id);
-      if (box) hold(edge, event, { id, box });
+      if (box) hold(edge, event, { id, box, least: least(id) });
     },
-    [hold, rail]
+    [hold, rail, least]
   );
 
   const reset = useCallback(
@@ -79,10 +87,10 @@ export function useCardResize(
       place(id, (others, { columns, stacked }) => {
         const wanted = preferredSize(id, columns);
         const size = stacked ? { ...wanted, w: columns } : wanted;
-        return resizedTo(box, 'se', size, others, columns, LEAST_CARD);
+        return resizedTo(box, 'se', size, others, columns, least(id));
       });
     },
-    [place, rail]
+    [place, rail, least]
   );
 
   return useMemo(() => ({ begin, reset }), [begin, reset]);

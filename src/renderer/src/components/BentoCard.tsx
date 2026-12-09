@@ -263,6 +263,12 @@ export interface BentoCardProps {
    */
   onDock?(): void;
   /**
+   * Lift this card off the rail where it stands, at its size. The console's
+   * card has it (user, 2026-12-08): a card is floated by dropping it on the
+   * console, which the console itself cannot be dropped on.
+   */
+  onFloat?(): void;
+  /**
    * Whether this card is drawn large over the window, and the control that
    * does it and puts it back. The card keeps its place in the layout, so it
    * comes back to the box it left.
@@ -337,6 +343,7 @@ export type CardChrome = Pick<
   | 'outside'
   | 'onWindow'
   | 'onDock'
+  | 'onFloat'
   | 'enlarged'
   | 'onEnlarge'
   | 'rolled'
@@ -376,6 +383,7 @@ export default function BentoCard({
   outside,
   onWindow,
   onDock,
+  onFloat,
   enlarged,
   onEnlarge,
   rolled,
@@ -513,6 +521,9 @@ export default function BentoCard({
     // Under the gear on a float, since a dragged float never docks.
     ...(onDock
       ? [{ id: 'dock', label: t('cards.chrome.dock'), icon: 'dock' as const, run: onDock }]
+      : []),
+    ...(onFloat
+      ? [{ id: 'float', label: t('cards.chrome.float'), icon: 'popout' as const, run: onFloat }]
       : []),
     // Under the gear, so it is drawn on all but the shortest card.
     ...(onEnlarge

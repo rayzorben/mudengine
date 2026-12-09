@@ -24,7 +24,9 @@ import { CONSOLE_COLUMNS, consoleTrack } from '../lib/splitter';
 export function useConsoleWidth(
   cols: number,
   across: number,
-  keep: number | null
+  keep: number | null,
+  /** Off on the card desktop, where the console's card sets the stack's width and the track is unused. */
+  measuring = true
 ): Record<string, string> {
   const [track, setTrack] = useState<number | null>(null);
   /*
@@ -44,6 +46,7 @@ export function useConsoleWidth(
    * or the split landed in rather than one frame later at the wrong width.
    */
   useLayoutEffect(() => {
+    if (!measuring) return;
     const stack = document.querySelector<HTMLElement>('.workspace > .terminal-stack');
     const pane = focusedPane();
     const grid = consoleGrid();
@@ -62,7 +65,7 @@ export function useConsoleWidth(
       keep ?? CONSOLE_COLUMNS
     );
     if (next !== null) setTrack(next);
-  }, [cols, across, keep]);
+  }, [cols, across, keep, measuring]);
 
   return useMemo((): Record<string, string> => {
     if (track === null) return {};

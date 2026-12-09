@@ -1,9 +1,21 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import { insertionIndex } from '../lib/reorder';
-import { nearestFree, type GridBox, type RailWidth } from '../lib/railGrid';
+import {
+  keptInside,
+  nearestFree,
+  pushedAside,
+  type GridBox,
+  type RailWidth
+} from '../lib/railGrid';
 import { snapTarget, type SnapBox, type SnapSide } from '../lib/snap';
-import type { CardId, CardLayoutApi, RailGridView, Strip } from '../lib/cards';
+import {
+  isConsoleCard,
+  type CardId,
+  type CardLayoutApi,
+  type RailGridView,
+  type Strip
+} from '../lib/cards';
 import { leftTheWindow, windowSizeFor } from '../lib/cardWindow';
 import { viewportNow } from '../lib/measure';
 import { drawnOn } from '../lib/railCards';
@@ -92,6 +104,21 @@ interface Origin {
 /** Whether what is in hand can land on the rail or in a strip (`DragState.docks`). */
 function docks(at: Origin): boolean {
   return !at.floating;
+}
+
+/** Whether the strips open for what is in hand: never for the console, which they dock to. */
+function stripsFor(at: Origin): boolean {
+  return docks(at) && !isConsoleCard(at.id);
+}
+
+/**
+ * Whether a point is over the terminal: on the card desktop the rail lies
+ * under it, and a card let go there floats over the console as it does
+ * beside the rail. Measured when asked.
+ */
+function overConsole(x: number, y: number): boolean {
+  const box = document.querySelector('.workspace > .terminal-stack')?.getBoundingClientRect();
+  return box !== undefined && x >= box.left && x <= box.right && y >= box.top && y <= box.bottom;
 }
 
 /**
@@ -189,7 +216,11 @@ export function useCardDrag(
         y: Math.round((y - dy - frame.top) / frame.cell),
         ...size
       };
-      const cells = nearestFree(wanted, others, width.columns);
+      // The console lands where it is let go, kept on the grid, and the cards
+      // under it move aside (`pushedAside`): no gap is ever as big as it is.
+      const cells = isConsoleCard(at.id)
+        ? keptInside(wanted, width.columns)
+        : nearestFree(wanted, others, width.columns);
       return { where: 'grid', box: cells, rail: width };
     },
     [layout, rail]
@@ -270,7 +301,7 @@ export function useCardDrag(
        * overlap the rail's box the nearer intent is the strip: somebody holding a
        * card over the foot of the console means the foot of the console.
        */
-      for (const strip of measure()) {
+      for (const strip of stripsFor(at) ? measure() : []) {
         const { box } = strip;
         if (x < box.left || x > box.right || y < box.top || y > box.bottom) continue;
         // Between the two cards whose midpoints straddle the pointer. The same
@@ -279,6 +310,7 @@ export function useCardDrag(
         // drop lands in another.
         return { where: 'lane', lane: strip.lane, index: insertionIndex(strip.slots, x) };
       }
+      if (!isConsoleCard(at.id) && overConsole(x, y)) return floatTarget(at, x, y);
       const cells = gridTarget(at, x, y);
       if (cells !== null) return cells;
       return floatTarget(at, x, y);
@@ -430,7 +462,12 @@ export function useCardDrag(
         return;
       }
       if (dragged.target.where === 'grid') {
-        layout.placeOnRail(at.id, dragged.target.box, rail.drawn(), dragged.target.rail);
+        const { box, rail: width } = dragged.target;
+        if (isConsoleCard(at.id)) {
+          layout.placeAll(pushedAside(at.id, box, rail.drawn(), width.columns), width);
+          return;
+        }
+        layout.placeOnRail(at.id, box, rail.drawn(), width);
         return;
       }
 
@@ -462,10 +499,19 @@ export function useCardDrag(
       // the pointer the whole way, so there is nothing left to commit.
       if (at.floating) return;
 
-      layout.lift(at.id, {
-        x: (event.clientX - workspace.left) / workspace.width,
-        y: (event.clientY - workspace.top) / workspace.height
-      });
+      // The console floats at the size it stood at, which is never under its floor.
+      const kept =
+        isConsoleCard(at.id) && at.size.w > 0 && at.size.h > 0
+          ? { w: at.size.w / workspace.width, h: at.size.h / workspace.height }
+          : undefined;
+      layout.lift(
+        at.id,
+        {
+          x: (event.clientX - workspace.left) / workspace.width,
+          y: (event.clientY - workspace.top) / workspace.height
+        },
+        kept
+      );
     };
 
     const cancel = (): void => {

@@ -312,6 +312,48 @@ body {
   grid-area: rail;
 }
 
+/*
+ * The card desktop (user, 2026-12-08): the rail fills the console's track as
+ * well as its own, and the console is a card on it. The terminal stack stays
+ * a child of the workspace, since xterm keeps its state only in the element it
+ * was mounted in, and is drawn over the console card's body at the box
+ * `useConsoleSlot` measured. Out of the grid's area, so the box is the
+ * workspace's; until the slot is measured it stays in its track.
+ */
+.app:not([data-view='game']) > .workspace[data-desktop] > .rail {
+  grid-column: main-start / rail-end;
+}
+
+.app:not([data-view='game']) > .workspace[data-desktop][data-rail-side='left'] > .rail {
+  grid-column: rail-start / main-end;
+}
+
+/* The game view places the console itself, so the desktop's box stands down there. */
+.app:not([data-view='game']) > .workspace[data-desktop][data-console-placed] > .terminal-stack {
+  grid-area: auto;
+  position: absolute;
+  left: var(--slot-x);
+  top: var(--slot-y);
+  width: var(--slot-w);
+  height: var(--slot-h);
+  /* What the rail does not show of the card, under its head or past its foot. */
+  clip-path: inset(var(--slot-clip-top, 0px) 0 var(--slot-clip-bottom, 0px) 0);
+  /* Over the rail's cards; a floating console over the float layer (40). */
+  z-index: 3;
+}
+
+.app:not([data-view='game'])
+  > .workspace[data-desktop][data-console-floats='true']
+  > .terminal-stack {
+  z-index: 41;
+}
+
+.console-slot {
+  flex: 1 1 0;
+  min-height: 0;
+  min-width: 0;
+}
+
 .rail {
   /*
    * The rail is what the console leaves, and its cards stand on a grid of

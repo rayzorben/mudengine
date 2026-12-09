@@ -16,6 +16,7 @@ import { floatSizeOf } from './useCardLayout';
 import { enlargeCard, reduceCard, sameCard } from '../lib/cardEnlarge';
 import { centredOnThisWindow, windowSizeFor } from '../lib/cardWindow';
 import {
+  isConsoleCard,
   isFixedCard,
   type CardId,
   type CardLayoutApi,
@@ -138,6 +139,24 @@ export function useCardChrome(
   }, []);
 
   /**
+   * A rail card lifted into a float over the box it stands in, at its size:
+   * the console card's Float, since a card floats by being dropped on the
+   * console and the console cannot be dropped on itself. Recorded first.
+   */
+  const liftInPlace = useCallback((id: CardId) => {
+    const card = document.querySelector(`.rail .card[data-card="${id}"]`)?.getBoundingClientRect();
+    const box = document.querySelector('.workspace')?.getBoundingClientRect();
+    if (!card || !box || box.width === 0 || box.height === 0) return;
+    window.mudengine.cardSettings(cardsRef.current.session, id, 'floated: where it stood');
+    cardsRef.current.lift(
+      id,
+      { x: (card.left - box.left) / box.width, y: (card.top - box.top) / box.height },
+      { w: card.width / box.width, h: card.height / box.height }
+    );
+    cardsRef.current.raise(id);
+  }, []);
+
+  /**
    * The chrome for a card, cached so its identity is stable across renders.
    *
    * Every card is memoised, and memoisation is only as good as the props: a
@@ -197,23 +216,31 @@ export function useCardChrome(
       // A fixed card stays docked above the console (`FIXED_ABOVE`). The
       // layout refuses a close, drag or roll for it, so none is drawn.
       const movable = !isFixedCard(id);
+      // The console's card is moved and floated, never closed, rolled,
+      // enlarged or sent to a window: the terminal is drawn over it.
+      const terminal = isConsoleCard(id);
       const chrome: CardChrome = {
         cardId: id,
-        ...(movable
+        ...(terminal
           ? {
-              onClose: () => cardsRef.current.hide(id),
-              ...(large ? {} : windowControl(() => cardsRef.current, id, outside)),
-              // A window of its own is sized by its frame.
-              ...(outside ? {} : enlargeControl(() => cardsRef.current, id, large)),
-              // Its own window is moved by that window's title bar.
-              ...(outside || large
-                ? {}
-                : {
-                    onGrab: (event: React.PointerEvent<HTMLElement>) =>
-                      dragRef.current.begin(id, event)
-                  })
+              onGrab: (event: React.PointerEvent<HTMLElement>) => dragRef.current.begin(id, event),
+              ...(floating ? {} : { onFloat: () => liftInPlace(id) })
             }
-          : {}),
+          : movable
+            ? {
+                onClose: () => cardsRef.current.hide(id),
+                ...(large ? {} : windowControl(() => cardsRef.current, id, outside)),
+                // A window of its own is sized by its frame.
+                ...(outside ? {} : enlargeControl(() => cardsRef.current, id, large)),
+                // Its own window is moved by that window's title bar.
+                ...(outside || large
+                  ? {}
+                  : {
+                      onGrab: (event: React.PointerEvent<HTMLElement>) =>
+                        dragRef.current.begin(id, event)
+                    })
+              }
+            : {}),
         dragging,
         // Every card's copy menu takes the caret and gives it back here.
         returnFocus,
@@ -223,7 +250,7 @@ export function useCardChrome(
          * here depends on which lane it is in or on whether it floats.
          */
         rolled,
-        ...(movable && !outside && !large
+        ...(movable && !terminal && !outside && !large
           ? { onRoll: (next: boolean) => cardsRef.current.roll(id, next) }
           : {}),
         settings: {
@@ -236,18 +263,21 @@ export function useCardChrome(
         // Solidity and the pin are about a card over the console: a window of
         // its own shows nothing through, and stays whichever character is shown.
         // Enlarged, it is drawn solid.
-        ...(floating && !outside && !large
-          ? {
-              translucency: {
-                solidity: floating.solidity,
-                onChange: (solidity: number) => cardsRef.current.setSolidity(id, solidity)
-              },
-              pinned: floating.pinned === true,
-              onPin: (next: boolean) => cardsRef.current.pin(id, next),
-              // A float stays a float when dragged (user, 2026-12-08); this puts it on the rail.
-              ...(movable ? { onDock: () => cardsRef.current.dockOnRail(id) } : {})
-            }
-          : {})
+        // The console floats solid and unpinned: it is the shown character's own.
+        ...(terminal && floating
+          ? { onDock: () => cardsRef.current.dockOnRail(id) }
+          : floating && !outside && !large
+            ? {
+                translucency: {
+                  solidity: floating.solidity,
+                  onChange: (solidity: number) => cardsRef.current.setSolidity(id, solidity)
+                },
+                pinned: floating.pinned === true,
+                onPin: (next: boolean) => cardsRef.current.pin(id, next),
+                // A float stays a float when dragged (user, 2026-12-08); this puts it on the rail.
+                ...(movable ? { onDock: () => cardsRef.current.dockOnRail(id) } : {})
+              }
+            : {})
       };
       chromeCache.current.set(id, { key, focus: returnFocus, settings, chrome });
       return chrome;
@@ -256,7 +286,7 @@ export function useCardChrome(
     // picker offers the half of the registry that matches what the client is
     // wearing, so a card whose chrome was built under the old one would go on
     // offering dark palettes to a light client.
-    [returnFocus, theme, enlarged]
+    [returnFocus, theme, enlarged, liftInPlace]
   );
 
   /**

@@ -806,7 +806,11 @@ export default function TerminalView({
      * measured against it was wrong by the columns in between (todo 09).
      */
     const markColumns = (): void => {
-      if (term.element) term.element.dataset['cols'] = String(term.cols);
+      if (term.element) {
+        term.element.dataset['cols'] = String(term.cols);
+        // The card desktop reads both for the console's floor (`consoleLeast`).
+        term.element.dataset['rows'] = String(term.rows);
+      }
     };
 
     fit.fit();

@@ -10,6 +10,7 @@ import { memo, useLayoutEffect, useMemo, type CSSProperties, type ReactNode } fr
 import type { DragState } from '../hooks/useCardDrag';
 import { useCardResize } from '../hooks/useCardResize';
 import type { RailGrid as Grid } from '../hooks/useRailGrid';
+import type { CardFloor } from '../lib/cardDesktop';
 import type { CardId, CardLayoutApi } from '../lib/cards';
 import { NARROWEST_RAIL, onRail } from '../lib/railCards';
 import { t } from '../lib/i18n';
@@ -19,7 +20,8 @@ import ResizeHandles from './ResizeHandles';
 export interface RailGridProps {
   layout: Pick<CardLayoutApi, 'rail' | 'spots' | 'sizes' | 'columns' | 'isRolled' | 'placeOnRail'>;
   render(id: CardId): ReactNode;
-  grid: Pick<Grid, 'ref' | 'columns' | 'showing' | 'publish' | 'view'>;
+  /** The grid, and the smallest box a card may be resized to on it (the console's 80 by 25 on the desktop). */
+  grid: Pick<Grid, 'ref' | 'columns' | 'showing' | 'publish' | 'view'> & { least?: CardFloor };
   /**
    * The drag in flight, if any: the grid draws where the card in hand would
    * land, and offers a screen of empty rows below its cards.
@@ -38,7 +40,7 @@ function area(box: GridBox): CSSProperties {
 function RailGrid({ layout, render, grid, drag }: RailGridProps) {
   const { rail, spots, sizes, columns: keptOn, isRolled } = layout;
   // The handles on every corner and side of a card, in whole cells.
-  const resize = useCardResize(layout, grid.view);
+  const resize = useCardResize(layout, grid.view, grid.least);
   // Before the grid is measured it is the rail's narrowest track.
   const columns = grid.columns ?? NARROWEST_RAIL;
 

@@ -9771,6 +9771,8 @@ function theTuningBlockGainedKeys(
       addKey('view', key, DEFAULT_INTERNAL.tuning.view[key]);
     // How far back the Self card's health trace reaches (2026-12-08).
     addKey('view', 'selfTraceMs', DEFAULT_INTERNAL.tuning.view.selfTraceMs);
+    // How long the card desktop's rail holds its width before the console is grown to its floor (2026-12-08).
+    addKey('view', 'desktopSettleMs', DEFAULT_INTERNAL.tuning.view.desktopSettleMs);
 
     /** A key this build no longer reads, taken out rather than left to mean nothing. */
     const dropKey = (group: string, key: string): void => {

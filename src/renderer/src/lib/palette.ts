@@ -14,6 +14,7 @@ import {
   cardLabel,
   hidesWhenEmpty,
   HIDES_WHEN_EMPTY,
+  isConsoleCard,
   type CardId,
   type CardLayoutApi
 } from './cards';
@@ -1124,15 +1125,18 @@ export function paletteCommands(deps: PaletteDeps): Command[] {
         ]
       : []),
     // Bringing a card back. Only the ones actually put away, so the palette
-    // does not list six things that are already on screen.
-    ...cards.away.map((id: CardId) => ({
-      id: `card:${id}`,
-      icon: 'plus' as const,
-      label: t('palette.layout.showCardLabel', { cardName: cardLabel(id) }),
-      hint: t('palette.layout.showCardHint'),
-      group: 'layout' as const,
-      run: () => cards.show(id)
-    })),
+    // does not list six things that are already on screen; never the console,
+    // which the classic layout keeps put away and the card desktop never does.
+    ...cards.away
+      .filter((id: CardId) => !isConsoleCard(id))
+      .map((id: CardId) => ({
+        id: `card:${id}`,
+        icon: 'plus' as const,
+        label: t('palette.layout.showCardLabel', { cardName: cardLabel(id) }),
+        hint: t('palette.layout.showCardHint'),
+        group: 'layout' as const,
+        run: () => cards.show(id)
+      })),
     /*
      * Whether each card that can be empty holds its place while it is.
      *

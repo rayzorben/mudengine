@@ -37,6 +37,13 @@ export const CARDS = [
    */
   { id: 'toolbar', label: t('cards.toolbar.title') },
   /*
+   * The console, as a card on the card desktop (user, 2026-12-08): placed,
+   * sized and floated like any card, never put away, rolled or docked in a
+   * strip, and never smaller than 80 columns by 25 rows. The classic layout
+   * keeps it in its own track and never draws this card (`isConsoleCard`).
+   */
+  { id: 'console', label: t('cards.console.title') },
+  /*
    * The character itself, first: a client for playing several characters
    * whose rail opened on bars and a room and never on *who this is*. It
    * carries the whole stat sheet, the pack and the supplies list, and its
@@ -434,6 +441,31 @@ export const FIXED_ABOVE: readonly CardId[] = ['toolbar'];
 /** Whether this card stays docked above the console whatever the layout says. */
 export function isFixedCard(id: CardId): boolean {
   return FIXED_ABOVE.includes(id);
+}
+
+/**
+ * The classic layout, the console in its own track beside the card rail, or
+ * the card desktop, where the rail fills the window and the console is a card
+ * on it. Kept for the client, as the game view is; each kind keeps its own
+ * arrangement per character.
+ */
+export type LayoutKind = 'classic' | 'desktop';
+
+export const LAYOUT_KINDS: readonly LayoutKind[] = ['classic', 'desktop'];
+
+/**
+ * The console's card. On the desktop it stands on the rail or floats and is
+ * never put away, docked in a strip, rolled or sent to a window of its own:
+ * the terminal is drawn over its box and never moves into another element.
+ * The classic layout keeps it put away and never offers it.
+ */
+export function isConsoleCard(id: CardId): boolean {
+  return id === 'console';
+}
+
+/** Whether a card is never put away, docked in a strip or rolled: the toolbar and the console. */
+export function staysPut(id: CardId): boolean {
+  return isFixedCard(id) || isConsoleCard(id);
 }
 
 /** Whether this card, as set for this character, leaves the rail when empty. */

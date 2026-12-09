@@ -4,9 +4,10 @@ import CardPicker from './CardPicker';
 import Icon from './Icon';
 import LayoutMenu from './LayoutMenu';
 import ViewSwitch from './ViewSwitch';
+import type { DeskSwitch } from '../hooks/useDeskLayout';
 import { useExtensions } from '../hooks/useExtensions';
 import type { RailLayoutsApi } from '../lib/cardLayouts';
-import type { CardId } from '../lib/cards';
+import { isConsoleCard, type CardId } from '../lib/cards';
 import { keepFocus } from '../lib/focus';
 import { t } from '../lib/i18n';
 
@@ -21,6 +22,8 @@ export interface CardRailHeadProps {
   layouts: RailLayoutsApi;
   /** Into the game view (todo 04). */
   onGameView(): void;
+  /** Whether the console is a card on this window's grid (the card desktop), and the switch. */
+  desktop: Pick<DeskSwitch, 'kind' | 'toggle'>;
 }
 
 /**
@@ -32,11 +35,13 @@ export default function CardRailHead({
   away: put,
   layouts: { auto: autoLayout, named, files },
   onGameView,
+  desktop: { kind, toggle: onDesktop },
   ...picker
 }: CardRailHeadProps) {
-  // The extension card is offered only where an extension draws one.
+  // The extension card is offered only where an extension draws one, and the
+  // console's card only on the desktop, where it is never put away.
   const installed = useExtensions().length > 0;
-  const away = installed ? put : put.filter((id) => id !== 'extension');
+  const away = put.filter((id) => (installed || id !== 'extension') && !isConsoleCard(id));
   return (
     <div className="card-rail-head">
       <CardPicker cards={away} {...picker} />
@@ -66,6 +71,18 @@ export default function CardRailHead({
         </button>
       )}
       <LayoutMenu files={files} named={named} />
+      <button
+        aria-pressed={kind === 'desktop'}
+        className="chip"
+        data-action="card-desktop"
+        onClick={onDesktop}
+        onMouseDown={keepFocus}
+        title={kind === 'desktop' ? t('cards.desktop.offTooltip') : t('cards.desktop.onTooltip')}
+        type="button"
+      >
+        <Icon name="terminal" />
+        <span>{t('cards.desktop.label')}</span>
+      </button>
       <ViewSwitch className="chip" game={false} onToggle={onGameView} />
     </div>
   );

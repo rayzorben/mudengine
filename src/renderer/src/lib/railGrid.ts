@@ -175,6 +175,43 @@ export function arrange<Id>(cards: readonly GridCard<Id>[], columns: number): Ma
   return out;
 }
 
+/** A box moved across as little as it takes to stand inside a grid `columns` wide, and not above its top. */
+export function keptInside(box: GridBox, columns: number): GridBox {
+  return { ...box, x: Math.max(0, Math.min(columns - box.w, box.x)), y: Math.max(0, box.y) };
+}
+
+/**
+ * Every card on a grid `columns` wide with `id` standing in `box`: the cards
+ * it covers move to the nearest free cells, the rest stay where they are, so
+ * no two share a cell. For a card too big for the gaps a drop would find (the
+ * console on the card desktop), and for growing it back to its floor.
+ */
+export function pushedAside<Id>(
+  id: Id,
+  box: GridBox,
+  drawn: ReadonlyMap<Id, GridBox>,
+  columns: number
+): Map<Id, GridBox> {
+  const boxes = new Map<Id, GridBox>([[id, box]]);
+  const taken: GridBox[] = [box];
+  const covered: Array<[Id, GridBox]> = [];
+  for (const [other, at] of drawn) {
+    if (other === id) continue;
+    if (overlaps(at, box)) {
+      covered.push([other, at]);
+    } else {
+      boxes.set(other, at);
+      taken.push(at);
+    }
+  }
+  for (const [other, at] of covered) {
+    const moved = nearestFree(at, taken, columns);
+    boxes.set(other, moved);
+    taken.push(moved);
+  }
+  return boxes;
+}
+
 /**
  * The free spot nearest to where a card is wanted, for a card of the wanted
  * box's size: the wanted spot itself when nothing is there, else the closest

@@ -8,6 +8,7 @@ import {
   highestFree,
   nearestFree,
   overlaps,
+  pushedAside,
   resizedBy,
   resizedTo,
   scaled,
@@ -280,5 +281,31 @@ describe('the bottom of the grid', () => {
   it('is the lowest edge of anything on it', () => {
     expect(bottomOf([box(0, 0, 5, 5), box(0, 9, 5, 3)])).toBe(12);
     expect(bottomOf([])).toBe(0);
+  });
+});
+
+describe('a card put down over others', () => {
+  const drawn = new Map([
+    ['console', box(0, 0, 20, 10)],
+    ['map', box(20, 0, 10, 10)],
+    ['vitals', box(30, 0, 10, 5)]
+  ]);
+
+  it('stands where it was put, and moves only the cards it covers', () => {
+    const boxes = pushedAside('console', box(15, 0, 20, 10), drawn, 40);
+    expect(boxes.get('console')).toEqual(box(15, 0, 20, 10));
+    expect(boxes.get('map')).not.toEqual(box(20, 0, 10, 10));
+    expect(boxes.size).toBe(3);
+  });
+
+  it('leaves no two cards in one cell', () => {
+    const boxes = [...pushedAside('console', box(15, 0, 20, 10), drawn, 40).values()];
+    expect(boxes.every((a, i) => boxes.every((b, j) => i === j || !overlaps(a, b)))).toBe(true);
+  });
+
+  it('moves nothing when it covers nothing', () => {
+    const boxes = pushedAside('console', box(0, 20, 20, 10), drawn, 40);
+    expect(boxes.get('map')).toEqual(box(20, 0, 10, 10));
+    expect(boxes.get('vitals')).toEqual(box(30, 0, 10, 5));
   });
 });

@@ -3171,6 +3171,13 @@ const TUNING_DEFAULTS = {
      * second would be a second thing to tune to make one feel right.
      */
     snapDistance: 24,
+    /**
+     * How long the card desktop's rail must hold its width before a console
+     * its terminal reports under 80 by 25 is grown back: the rail is drawn a
+     * frame or two at another width as the desktop is turned on, and grown
+     * then, every card was written in cells of a width about to go.
+     */
+    desktopSettleMs: 400,
     /** Between a popover and its anchor, and between a popover and the edge. */
     popoverGap: 8,
     popoverMargin: 8,

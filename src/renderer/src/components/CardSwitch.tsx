@@ -37,6 +37,7 @@ import ShopsCard from './ShopsCard';
 import StatsCard from './StatsCard';
 import StreamCard from './StreamCard';
 import ToolbarCard from './ToolbarCard';
+import ConsoleCard from './ConsoleCard';
 import VitalsCard from './VitalsCard';
 import type { CardContext } from '../hooks/useCardContext';
 import { hidesWhenEmpty, NO_CARD_SETTINGS, type CardId } from '../lib/cards';
@@ -594,6 +595,8 @@ function cardBody(id: CardId, ctx: CardContext): ReactNode {
           subject={ctx.toolbar}
         />
       );
+    case 'console':
+      return <ConsoleCard {...chrome} />;
     case 'automation':
       return <AutomationCard {...chrome} automation={view.automation} />;
     case 'extension':

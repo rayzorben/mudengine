@@ -2518,6 +2518,11 @@ tuning:
     # same gesture.
     snapDistance: 24
 
+    # How long the card desktop's rail holds its width before a console its
+    # terminal reports under 80 columns by 25 rows is grown back. The rail is
+    # drawn a frame or two at another width as the desktop is turned on.
+    desktopSettleMs: 400
+
     # Between a popover and its anchor, and between a popover and the edge.
     popoverGap: 8
 

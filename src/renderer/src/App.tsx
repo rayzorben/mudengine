@@ -36,7 +36,7 @@ import { useDiagnosticFeeds } from './hooks/useDiagnosticFeeds';
 import { useNameIndexes } from './hooks/useNameIndexes';
 import { useNavigationVisible } from './hooks/useNavigationVisible';
 import { measureAbove, measureBelow, measureTabs, usePaneRanges } from './hooks/usePaneRanges';
-import { useCardLayout } from './hooks/useCardLayout';
+import { useDeskLayout } from './hooks/useDeskLayout';
 import { useCardChrome } from './hooks/useCardChrome';
 import { useEnlargedKeys } from './hooks/useCardEnlarge';
 import { useCardContext } from './hooks/useCardContext';
@@ -75,7 +75,6 @@ import { useCardDrag } from './hooks/useCardDrag';
 import { useCommandPalette } from './hooks/useCommandPalette';
 import { useHomeBrowser } from './hooks/useHomeBrowser';
 import { useRailLayouts } from './hooks/useRailLayouts';
-import { useRailGrid } from './hooks/useRailGrid';
 import { useDensity } from './hooks/useDensity';
 import { useAlerts } from './hooks/useAlerts';
 import { useAlertSounds } from './hooks/useAlertSounds';
@@ -302,14 +301,11 @@ export default function App() {
   const mapStyle = useMapStylePick(config.ui.mapStyle);
   const { tabSide, railSide, tabsHide } = placement;
 
-  /**
-   * How this character's rail is arranged, remembered per character.
-   *
-   * Which cards are on it, in what order, which have been lifted off onto the
-   * console and how far through each of those you can see. A healer watches
-   * different things from a warrior, and arranges them differently.
-   */
-  const cards = useCardLayout(session);
+  const workspaceRef = useRef<HTMLDivElement>(null);
+  // This character's cards, classic or on the card desktop, and the grid they are measured on.
+  const { cards, desktop, railGrid } = useDeskLayout(api, session, railSide, workspaceRef, size);
+  const { kind, floatLeast } = desktop;
+  const desk = kind === 'desktop';
 
   /*
    * The console's columns and the tab rail's width, dragged and remembered per
@@ -321,17 +317,14 @@ export default function App() {
   const widths = usePaneWidths();
   /* The console is the chosen columns a pane across; the card rail takes the rest. */
   const across = paneFlow === 'columns' ? panes.length : 1;
-  const consoleWidth = useConsoleWidth(size.cols, across, widths.columns);
+  const consoleWidth = useConsoleWidth(size.cols, across, widths.columns, !desk);
   const workspaceStyle = useMemo(
     () => ({ ...widths.style, ...consoleWidth, '--card-columns': NARROWEST_RAIL }) as CSSProperties,
     [widths.style, consoleWidth]
   );
   const [resizing, setResizing] = useState(false);
-  const workspaceRef = useRef<HTMLDivElement>(null);
-  /* The card rail's grid, which a drop and a resize are measured against. */
-  const railGrid = useRailGrid();
   const drag = useCardDrag(cards, workspaceRef, railGrid.view);
-  const layouts = useRailLayouts(session, cards, railGrid.view);
+  const layouts = useRailLayouts(session, cards, railGrid.view, kind);
 
   /** What each splitter measures, and the range a drag of it may move within. */
   const {
@@ -614,7 +607,7 @@ export default function App() {
    * is therefore present whenever there is *either* HUD content or diagnostics
    * to show, and each half decides for itself.
    */
-  const railVisible = hudOpen || railOpen;
+  const railVisible = desk || hudOpen || railOpen;
   const railShown = railOpen && !game.on;
 
   const connected = state.phase === 'connected';
@@ -1004,6 +997,7 @@ export default function App() {
       <div
         className="workspace"
         data-dragging={drag.state?.live ? 'true' : undefined}
+        data-desktop={desk ? 'true' : undefined}
         data-rail={railVisible ? 'open' : 'closed'}
         // A splitter held: the pointer is the animation, and no transition
         // may lag behind it. A card's resize handle says so on the root.
@@ -1185,7 +1179,7 @@ export default function App() {
           )}
         </div>
 
-        {railVisible && (
+        {railVisible && !desk && (
           <Splitter
             // The console's edge beside the rail: a drag moves whole columns, 80 to 120 a pane.
             edge={railSide === 'right' ? 'left' : 'right'}
@@ -1214,6 +1208,7 @@ export default function App() {
               // console it floats there, into the rail it lands there.
               onGrab={grabCard}
               onGameView={game.toggle}
+              desktop={desktop}
             />
 
             {/*
@@ -1232,7 +1227,7 @@ export default function App() {
           layer — only the cards themselves take the pointer, or an empty float
           layer would swallow every click meant for the game.
         */}
-        <FloatLayer boxRef={workspaceRef} layout={cards} render={renderCard} />
+        <FloatLayer boxRef={workspaceRef} layout={cards} least={floatLeast} render={renderCard} />
         {sessions
           .filter((entry) => entry.id !== session)
           .map((entry) => (

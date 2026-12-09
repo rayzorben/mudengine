@@ -92,6 +92,11 @@ const PREFERRED: Record<CardId, GridBox> = {
   // Never drawn on the rail: it stands docked above the console
   // (`FIXED_ABOVE`). Kept because the record names every card.
   toolbar: { x: 0, y: 270, w: 49, h: 4 },
+  // Only on the card desktop, whose arrangement is made from the classic one
+  // with the console where it stood (`desktopFrom`). A desktop with no spot
+  // for it stands it in the highest free cells: the whole rail's width, 25
+  // rows and a heading. Under the last card, so no preferred box overlaps.
+  console: { x: 0, y: 336, w: 49, h: 28 },
   // The whole rail's width: who is rated on one line, the find field, and five ranked spots of four lines each.
   hunting: { x: 0, y: 274, w: 49, h: 38 },
   // The whole rail's width and short (user, 2026-12-01): the book and the

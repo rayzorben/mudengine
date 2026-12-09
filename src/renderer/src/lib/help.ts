@@ -34,6 +34,8 @@ function cardSentence(id: CardId): string {
   switch (id) {
     case 'toolbar':
       return t('help.cards.toolbar');
+    case 'console':
+      return t('help.cards.console');
     case 'self':
       return t('help.cards.self');
     case 'vitals':
