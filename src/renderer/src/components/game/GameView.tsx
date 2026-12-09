@@ -47,6 +47,7 @@ import type { GameViewControls } from '../../hooks/useGameView';
 import { useGameMap } from '../../hooks/useGameMap';
 import { useRoomArt } from '../../hooks/useRoomArt';
 import { useGameTutorial } from '../../hooks/useGameTutorial';
+import { useHudPlaces } from '../../hooks/useHudPlaces';
 import { useRoundAnchor } from '../../hooks/useRoundAnchor';
 import type { SessionView } from '../../hooks/useSessionViews';
 import type { SlideOutSlot } from '../../hooks/useSlideOuts';
@@ -85,6 +86,7 @@ import type { NameIndex } from '../../lib/names';
 import TargetCard from './TargetCard';
 import ViewSwitch from '../ViewSwitch';
 import GameWindowSwitch from './GameWindowSwitch';
+import HudPiece from './HudPiece';
 import WorldCanvas, { type WorldCanvasHandle } from './WorldCanvas';
 
 export interface GameViewProps {
@@ -127,6 +129,8 @@ export interface GameViewProps {
   nameIndex: NameIndex | null;
   /** Where this character's talk was last read to, kept while its tab is away. */
   feedStart: Kept<FeedStart>;
+  /** Says a change to the view's own windows and pieces in this character's activity log. */
+  record(change: string): void;
 }
 
 /** The panel open over the map, one at a time: `c`'s or `i`'s. */
@@ -149,8 +153,10 @@ function GameView({
   renderTalk,
   openers,
   nameIndex,
-  feedStart
+  feedStart,
+  record
 }: GameViewProps) {
+  const hud = useHudPlaces(game.windowed, record);
   const { character } = view;
   const { inspect, selectPlayer: openPlayer } = openers;
   const selectPlayer = useCallback(
@@ -187,6 +193,8 @@ function GameView({
    */
   const [start, setStart] = useKeptState(feedStart, { seen: newest, since: Date.now() });
   const self = character.name ?? profile?.name ?? null;
+  // What every HUD piece is handed: where it stands, and whose its own window is.
+  const pieces = { hud, owner: self };
   const unread = useMemo(() => unreadFor(view.talk, start, self), [view.talk, start, self]);
   // The file's switches and the session's held ones, as the toolbar draws them.
   const fileSwitches = profile?.switches;
@@ -412,19 +420,6 @@ function GameView({
     [view.players]
   );
   const candidates = useMemo(() => candidatesOf(character), [character]);
-  // In its own window the switch brings it back here; in this one, it offers the classic view and the own window.
-  const viewSwitch = useMemo(
-    () => (
-      <>
-        {!game.windowed && <ViewSwitch className="gv-chip" game onToggle={game.toggle} />}
-        <GameWindowSwitch
-          onToggle={game.windowed ? game.toggle : game.toggleWindow}
-          windowed={game.windowed}
-        />
-      </>
-    ),
-    [game.toggle, game.toggleWindow, game.windowed]
-  );
   const bound = useMemo(() => {
     const out: Partial<Record<Direction, string>> = {};
     // The character's own keys over Global's (todo 134).
@@ -476,109 +471,149 @@ function GameView({
         stops={stops}
         trail={view.walk.path}
       />
-      <PlayerBar
-        character={character}
-        profileName={profile?.name ?? null}
-        restBelow={profile?.restBelow ?? null}
-        runBelow={profile?.runBelow ?? null}
-        end={viewSwitch}
-        statsBase={view.statsBase}
-      />
-      <div className="gv-hud gv-legend" aria-hidden="true">
-        {LEGEND.map((icon) => (
-          <span key={icon}>
-            <svg data-tone={placeTone(icon)} viewBox="0 0 24 24">
-              <path d={PLACE_PATHS[icon]} fillRule="evenodd" />
+      <HudPiece {...pieces} piece="player">
+        <PlayerBar
+          character={character}
+          profileName={profile?.name ?? null}
+          restBelow={profile?.restBelow ?? null}
+          runBelow={profile?.runBelow ?? null}
+          statsBase={view.statsBase}
+        />
+      </HudPiece>
+      {/* In its own window the switch brings it back here; in this one, it offers the classic view and the own window. */}
+      <div className="gv-switches">
+        {!game.windowed && <ViewSwitch className="gv-chip" game onToggle={game.toggle} />}
+        <GameWindowSwitch
+          onToggle={game.windowed ? game.toggle : game.toggleWindow}
+          windowed={game.windowed}
+        />
+      </div>
+      <HudPiece {...pieces} piece="legend">
+        <div className="gv-hud gv-legend" aria-hidden="true">
+          {LEGEND.map((icon) => (
+            <span key={icon}>
+              <svg data-tone={placeTone(icon)} viewBox="0 0 24 24">
+                <path d={PLACE_PATHS[icon]} fillRule="evenodd" />
+              </svg>
+              {icon === 'goods' ? t('game.legend.shops') : placeLabel(icon)}
+            </span>
+          ))}
+          <span>
+            <svg data-tone="lair" viewBox="0 0 24 24">
+              <path d={LAIR_PATH} fillRule="evenodd" />
             </svg>
-            {icon === 'goods' ? t('game.legend.shops') : placeLabel(icon)}
+            {t('game.legend.lair')}
           </span>
-        ))}
-        <span>
-          <svg data-tone="lair" viewBox="0 0 24 24">
-            <path d={LAIR_PATH} fillRule="evenodd" />
-          </svg>
-          {t('game.legend.lair')}
-        </span>
-        <span>
-          <svg data-tone="player" viewBox="0 0 24 24">
-            <path d={PLAYER_PATH} fillRule="evenodd" />
-          </svg>
-          {t('game.legend.player')}
-        </span>
-      </div>
-      <AutoBar
-        onSwitch={onSwitch}
-        onThreshold={onThreshold}
-        restBelow={profile?.restBelow ?? null}
-        runBelow={profile?.runBelow ?? null}
-        switches={switches}
-      />
-      <TargetCard character={character} inspect={inspect} target={target} />
-      <PartyFrames
-        character={character}
-        inspect={inspect}
-        onSelect={selectPlayer}
-        players={view.players}
-      />
-      <CommandBar
-        bound={bound}
-        commands={commands}
-        fired={fired === null ? null : `${fired.key}`}
-        key={fired?.at ?? 0}
-        onCommand={run}
-        onMove={move}
-      />
-      <div className="gv-hud gv-glass gv-zoom">
-        <button
-          aria-label={t('game.map.zoomIn')}
-          onClick={() => canvas.current?.zoom(1.25)}
-          type="button"
-        >
-          +
-        </button>
-        <button
-          aria-label={t('game.map.zoomOut')}
-          onClick={() => canvas.current?.zoom(1 / 1.25)}
-          type="button"
-        >
-          −
-        </button>
-        <button
-          aria-label={t('game.map.home')}
-          data-on={detached ? 'true' : undefined}
-          onClick={() => canvas.current?.follow()}
-          type="button"
-        >
-          ◎
-        </button>
-        <button aria-label={t('game.tutorial.aria')} onClick={tutorial.show} type="button">
-          ?
-        </button>
-      </div>
-      {panel === 'character' && (
-        <CharacterPanel
-          api={api}
+          <span>
+            <svg data-tone="player" viewBox="0 0 24 24">
+              <path d={PLAYER_PATH} fillRule="evenodd" />
+            </svg>
+            {t('game.legend.player')}
+          </span>
+        </div>
+      </HudPiece>
+      <HudPiece {...pieces} piece="autos">
+        <AutoBar
+          onSwitch={onSwitch}
+          onThreshold={onThreshold}
+          restBelow={profile?.restBelow ?? null}
+          runBelow={profile?.runBelow ?? null}
+          switches={switches}
+        />
+      </HudPiece>
+      <HudPiece {...pieces} piece="target">
+        <TargetCard character={character} inspect={inspect} target={target} />
+      </HudPiece>
+      <HudPiece {...pieces} piece="party">
+        <PartyFrames
           character={character}
           inspect={inspect}
-          onClose={closePanel}
-          session={session}
+          onSelect={selectPlayer}
+          players={view.players}
         />
+      </HudPiece>
+      <HudPiece {...pieces} piece="commands">
+        <CommandBar
+          bound={bound}
+          commands={commands}
+          fired={fired === null ? null : `${fired.key}`}
+          key={fired?.at ?? 0}
+          onCommand={run}
+          onMove={move}
+        />
+      </HudPiece>
+      <HudPiece {...pieces} piece="zoom">
+        <div className="gv-hud gv-glass gv-zoom">
+          <button
+            aria-label={t('game.map.zoomIn')}
+            onClick={() => canvas.current?.zoom(1.25)}
+            type="button"
+          >
+            +
+          </button>
+          <button
+            aria-label={t('game.map.zoomOut')}
+            onClick={() => canvas.current?.zoom(1 / 1.25)}
+            type="button"
+          >
+            −
+          </button>
+          <button
+            aria-label={t('game.map.home')}
+            data-on={detached ? 'true' : undefined}
+            onClick={() => canvas.current?.follow()}
+            type="button"
+          >
+            ◎
+          </button>
+          <button aria-label={t('game.tutorial.aria')} onClick={tutorial.show} type="button">
+            ?
+          </button>
+          {Object.keys(hud.places).length > 0 && (
+            <button
+              aria-label={t('game.hud.resetAll')}
+              data-action="hud-reset"
+              onClick={hud.resetAll}
+              title={t('game.hud.resetAll')}
+              type="button"
+            >
+              ⟲
+            </button>
+          )}
+        </div>
+      </HudPiece>
+      {panel === 'character' && (
+        <HudPiece {...pieces} onWindowClosed={closePanel} piece="character">
+          <CharacterPanel
+            api={api}
+            character={character}
+            inspect={inspect}
+            onClose={closePanel}
+            session={session}
+          />
+        </HudPiece>
       )}
       {panel === 'pack' && (
-        <PackPanel character={character} inspect={inspect} onClose={closePanel} />
+        <HudPiece {...pieces} onWindowClosed={closePanel} piece="pack">
+          <PackPanel character={character} inspect={inspect} onClose={closePanel} />
+        </HudPiece>
       )}
-      <TalkFeed
-        index={nameIndex}
-        inspect={inspect}
-        lines={feed}
-        onSelect={selectPlayer}
-        self={self}
-        unread={unread}
-      />
+      <HudPiece {...pieces} piece="talkFeed">
+        <TalkFeed
+          index={nameIndex}
+          inspect={inspect}
+          lines={feed}
+          onSelect={selectPlayer}
+          self={self}
+          unread={unread}
+        />
+      </HudPiece>
       {talking && (
-        <div className="gv-hud gv-talk-panel" data-owns-keys="true">
-          {renderTalk(closeTalk)}
-        </div>
+        <HudPiece {...pieces} onWindowClosed={closeTalk} piece="talkPanel">
+          <div className="gv-hud gv-talk-panel" data-owns-keys="true">
+            {renderTalk(closeTalk)}
+          </div>
+        </HudPiece>
       )}
       {tutorial.open && <GameTutorial onClosed={focusHome} tutorial={tutorial} />}
       {game.console !== null && (
@@ -588,6 +623,9 @@ function GameView({
           opacity={game.console.opacity}
           setDock={game.console.setDock}
           setOpacity={game.console.setOpacity}
+          moveTo={game.console.moveTo}
+          openConsole={game.console.openConsole}
+          record={record}
         />
       )}
     </div>

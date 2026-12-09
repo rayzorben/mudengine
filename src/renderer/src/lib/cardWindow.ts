@@ -30,13 +30,29 @@ export function screenBox(box: ScreenBox): ScreenBox {
   };
 }
 
-/** A stored box, or null for anything else. Parsed: it comes out of `localStorage`. */
-export function readScreenBox(value: unknown): ScreenBox | null {
+/**
+ * A stored object's `keys`, each a finite number rounded to a whole one, or
+ * null when any is not. Parsed: it comes out of `localStorage`.
+ */
+export function readWholeNumbers<K extends string>(
+  value: unknown,
+  keys: readonly K[]
+): Record<K, number> | null {
   if (typeof value !== 'object' || value === null) return null;
   const raw = value as Record<string, unknown>;
-  const { x, y, w, h } = raw;
-  if (![x, y, w, h].every((each) => typeof each === 'number' && Number.isFinite(each))) return null;
-  return screenBox({ x: x as number, y: y as number, w: w as number, h: h as number });
+  const out = {} as Record<K, number>;
+  for (const key of keys) {
+    const each = raw[key];
+    if (typeof each !== 'number' || !Number.isFinite(each)) return null;
+    out[key] = Math.round(each);
+  }
+  return out;
+}
+
+/** A stored box, or null for anything else. Parsed: it comes out of `localStorage`. */
+export function readScreenBox(value: unknown): ScreenBox | null {
+  const box = readWholeNumbers(value, ['x', 'y', 'w', 'h']);
+  return box === null ? null : screenBox(box);
 }
 
 /** The third argument of `window.open` for a window at this box. */

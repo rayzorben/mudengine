@@ -19,6 +19,14 @@ export function cardWindowName(session: SessionId, card: string): string {
  */
 export const GAME_WINDOW_NAME = `${CARD_WINDOW_PREFIX}game-view`;
 
+/**
+ * A piece of the game view's HUD in a window of its own, one per piece and
+ * client window. No colon follows the prefix's part, so no card's name can be it.
+ */
+export function gamePieceWindowName(piece: string): string {
+  return `${GAME_WINDOW_NAME}/${piece}`;
+}
+
 export function isCardWindowName(name: string): boolean {
   return name.startsWith(CARD_WINDOW_PREFIX);
 }

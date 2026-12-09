@@ -1465,6 +1465,21 @@ game:
   ownWindow: 'Own window: keep the classic view here and move the game view to another monitor'
   backInside: 'Back inside: show the game view in the client window instead of the classic view'
   windowAria: Game view in its own window. Letters act at once; Enter goes to the console in the client window.
+  # The pieces of the HUD, which the player drags; one let go past the window's edge opens in a window of its own (user, 2026-12-08).
+  hud:
+    windowTitle: '{piece}: {characterName}'
+    resetAll: Put every panel back in its place
+    player: Player bar
+    legend: Legend
+    autos: Automation
+    target: Target
+    party: Party
+    commands: Commands
+    zoom: Map controls
+    character: Character panel
+    pack: Pack
+    talkFeed: Talk feed
+    talkPanel: Talk
   arena:
     you: You
     lair: lair
@@ -1590,7 +1605,8 @@ game:
       body:
         Enter opens the console, where you type anything as in the classic view. Esc goes back to
         the map. Clicking the thumbnail in the corner opens it too, and its bar sets where it sits and
-        how much of the map shows through.
+        how much of the map shows through. Drag the bar or the thumbnail to move it. Every other
+        panel moves the same way, and one let go outside the window opens in a window of its own.
       open: opens the console
       shut: back to the map
     panels:

@@ -10,7 +10,8 @@
  *
  * Focus: in the game view it settles on the view's own command layer (`home`),
  * and the console has it only while open; Esc in the console shuts it, and a
- * click on the thumbnail opens it (user, 2026-10-14).
+ * click on the thumbnail opens it (user, 2026-10-14). Open or shut, the player
+ * can drag it elsewhere in the window (`useConsoleSpots`, user, 2026-12-08).
  *
  * Or both (user, 2026-12-08): `window` keeps this window classic and draws
  * the game view in a window of its own (`GameWindow`), which can stand on
@@ -30,7 +31,8 @@ import { isGameDock, type GameDock } from '@shared/gameMap';
 import type { GameViewConfig } from '@shared/gameViewConfig';
 import type { TerminalPalette } from '@shared/themes';
 import { oneOf } from '@shared/values';
-import { consoleReach, dockGeometry } from '../lib/gameDock';
+import { consoleReach, dockGeometry, placedBox } from '../lib/gameDock';
+import { useConsoleSpots, type ConsoleSpotsApi } from './useConsoleSpots';
 import { readStored, writeStored } from '../lib/storage';
 import { useOverridablePreference } from './usePreference';
 
@@ -71,6 +73,10 @@ export interface GameConsoleControls {
   /** 20 to 100. */
   opacity: number;
   setOpacity(percent: number): void;
+  /** Dragged by its bar open, or by its thumbnail shut. */
+  moveTo: ConsoleSpotsApi['moveTo'];
+  /** Opened over the map with the caret, as Enter does. */
+  openConsole(): void;
 }
 
 /** What a drawn game view reads and calls, here or in its own window. */
@@ -124,7 +130,8 @@ export function useGameView(
   );
   const on = mode === 'game';
   const windowed = mode === 'window';
-  const [dock, setDock] = useOverridablePreference(DOCK_KEY, configured.dock, isGameDock);
+  const [dock, chooseDock] = useOverridablePreference(DOCK_KEY, configured.dock, isGameDock);
+  const { spots, moveTo, dockTo: setDock } = useConsoleSpots(chooseDock);
   const [percent, choosePercent] = useOverridablePreference(
     OPACITY_KEY,
     String(Math.round(configured.opacity * 100)),
@@ -248,20 +255,10 @@ export function useGameView(
       event.stopPropagation();
       shutConsole();
     };
-    // A press on the shut thumbnail opens it.
-    const onPress = (event: PointerEvent): void => {
-      if (open || !(event.target instanceof Element) || !event.target.closest('.terminal-stack'))
-        return;
-      event.preventDefault();
-      openConsole();
-    };
+    // A press on the shut thumbnail is the grip's over it (`useConsoleGrab`), which opens it.
     window.addEventListener('keydown', onKey, true);
-    window.addEventListener('pointerdown', onPress, true);
-    return () => {
-      window.removeEventListener('keydown', onKey, true);
-      window.removeEventListener('pointerdown', onPress, true);
-    };
-  }, [on, open, openConsole, shutConsole]);
+    return () => window.removeEventListener('keydown', onKey, true);
+  }, [on, open, shutConsole]);
 
   // One painted palette per palette, so the console is handed the same object until either changes.
   const painted = useRef(new WeakMap<TerminalPalette, TerminalPalette>());
@@ -279,7 +276,13 @@ export function useGameView(
 
   const appProps = useMemo((): GameViewState['appProps'] => {
     if (!on) return {};
-    const geometry = dockGeometry(dock, box.width, box.height, cell);
+    const docked = dockGeometry(dock, box.width, box.height, cell);
+    // Where the player dragged it, kept whole in the window.
+    const geometry = {
+      ...docked,
+      open: placedBox(docked.open, spots.open, box.width, box.height),
+      thumb: placedBox(docked.thumb, spots.shut, box.width, box.height)
+    };
     const shown = open ? geometry.open : geometry.thumb;
     return {
       'data-view': 'game',
@@ -296,11 +299,20 @@ export function useGameView(
         '--console-reach': `${consoleReach(dock, geometry, open, box.height)}px`
       } as CSSProperties
     };
-  }, [on, open, dock, box, cell, opacity]);
+  }, [on, open, dock, box, cell, opacity, spots]);
 
   const consoleHere = useMemo(
-    (): GameConsoleControls => ({ open, shutConsole, dock, setDock, opacity, setOpacity }),
-    [open, shutConsole, dock, setDock, opacity, setOpacity]
+    (): GameConsoleControls => ({
+      open,
+      shutConsole,
+      dock,
+      setDock,
+      opacity,
+      setOpacity,
+      moveTo,
+      openConsole
+    }),
+    [open, shutConsole, dock, setDock, opacity, setOpacity, moveTo, openConsole]
   );
   return useMemo(
     () => ({

@@ -3159,6 +3159,11 @@ const TUNING_DEFAULTS = {
      */
     dragSlop: 5,
     /**
+     * How much of a game view HUD piece stays in the window however far it is
+     * dragged, in px: enough to take hold of again (user, 2026-12-08).
+     */
+    hudKeepInView: 48,
+    /**
      * How near a card in hand must come to one already over the console
      * before releasing snaps it to that edge — and, across the edge, how much
      * of the two must face each other for *beside* to mean beside rather than

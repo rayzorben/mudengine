@@ -5,9 +5,9 @@ import type { GameViewState } from '../../hooks/useGameView';
 import GameView, { type GameViewProps } from './GameView';
 import GameWindow from './GameWindow';
 
-export interface GameViewsProps extends Omit<GameViewProps, 'game' | 'api'> {
+export interface GameViewsProps extends Omit<GameViewProps, 'game' | 'api' | 'record'> {
   game: GameViewState;
-  /** The view's calls, and the activity log the own window's moves are said in. */
+  /** The view's calls, and the activity log the own window's and the pieces' moves are said in. */
   api: GameViewProps['api'] & Pick<IpcApi, 'cardSettings'>;
 }
 
@@ -26,7 +26,7 @@ function GameViews({ game, ...props }: GameViewsProps) {
     (change: string) => api.cardSettings(session, GAME_VIEW, change),
     [api, session]
   );
-  if (game.on) return <GameView key={session} game={game} {...props} />;
+  if (game.on) return <GameView key={session} game={game} record={record} {...props} />;
   if (!game.windowed) return null;
   return (
     <GameWindow
@@ -35,7 +35,7 @@ function GameViews({ game, ...props }: GameViewsProps) {
       onGone={game.windowGone}
       record={record}
     >
-      <GameView key={session} game={game.inWindow} {...props} />
+      <GameView key={session} game={game.inWindow} record={record} {...props} />
     </GameWindow>
   );
 }

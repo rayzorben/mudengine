@@ -8,7 +8,9 @@
  * both; the pixels are the prototype's, agreed with the user on 2026-10-14.
  */
 import type { GameDock } from '@shared/gameMap';
+import { readWholeNumbers } from './cardWindow';
 import { t } from './i18n';
+import { clamp } from './workspaceBox';
 
 /** The columns a dock keeps while the window has room for them. */
 export const DOCK_MIN_COLUMNS = 80;
@@ -96,6 +98,43 @@ export function dockGeometry(
   const across = cell === null ? console.width : DOCK_MIN_COLUMNS * cell + DOCK_PADDING;
   const scale = Math.min(0.75, Math.max(0.3, THUMB.width / Math.max(1, across)));
   return { open, console, thumb, scale };
+}
+
+/** Where the player dragged the console's top-left corner to, in px (user, 2026-12-08). */
+export interface ConsoleSpot {
+  left: number;
+  top: number;
+}
+
+/** A dragged console's spots, open and shut; null where it stands where its dock puts it. */
+export interface ConsoleSpots {
+  open: ConsoleSpot | null;
+  shut: ConsoleSpot | null;
+}
+
+export const DOCKED: ConsoleSpots = { open: null, shut: null };
+
+/** The box moved to `spot`, kept whole in a `width` by `height` window. */
+export function placedBox(box: Box, spot: ConsoleSpot | null, width: number, height: number): Box {
+  if (spot === null) return box;
+  // A window narrower than the box puts it at the corner.
+  const within = (value: number, room: number): number =>
+    Math.round(clamp(value, 0, Math.max(0, room)));
+  return {
+    ...box,
+    left: within(spot.left, width - box.width),
+    top: within(spot.top, height - box.height)
+  };
+}
+
+/** Stored spots, or none for anything else. Parsed: they come out of `localStorage`. */
+export function readConsoleSpots(value: unknown): ConsoleSpots {
+  if (typeof value !== 'object' || value === null) return DOCKED;
+  const { open, shut } = value as Record<string, unknown>;
+  return {
+    open: readWholeNumbers(open, ['left', 'top']),
+    shut: readWholeNumbers(shut, ['left', 'top'])
+  };
 }
 
 /**

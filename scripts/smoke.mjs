@@ -34,7 +34,7 @@ import {
 } from '../src/main/app/copyMatch.ts';
 import { escapeRegExp } from '../src/shared/regex.ts';
 import { askLine } from '../src/shared/asking.ts';
-import { cardWindowName, GAME_WINDOW_NAME } from '../src/shared/cardWindow.ts';
+import { cardWindowName, GAME_WINDOW_NAME, gamePieceWindowName } from '../src/shared/cardWindow.ts';
 import { normalizeInternal } from '../src/shared/internal.ts';
 import { holdPort } from './lib/port-lock.mjs';
 import { spawnElectron, useVirtualDisplay } from './lib/display.mjs';
@@ -5104,10 +5104,7 @@ const wheelOver = (fractionX, fractionY, deltaY) =>
     })()
   `);
   check(
-    trailGone !== null &&
-      trailGone.rooms > 0 &&
-      trailGone.onRoute > 0 &&
-      trailGone.stops === 0,
+    trailGone !== null && trailGone.rooms > 0 && trailGone.onRoute > 0 && trailGone.stops === 0,
     "and the map keeps the stopped leg's line, without the lap's stops",
     JSON.stringify(trailGone)
   );
@@ -18005,7 +18002,118 @@ if (paletteOpen) {
     'and Escape shuts it again'
   );
 
-  const gameSwitchBox = await switchBox('.gv-player [data-action="switch-view"]');
+  /*
+   * The HUD's pieces and the console move (user, 2026-12-08): a piece is
+   * dragged by any part that is not a control, comes back on a double click,
+   * and one let go past the window's edge opens in a window of its own. The
+   * console moves within the window and never leaves it.
+   */
+  const gameMouse = (type, x, y, buttons) =>
+    cdp('Input.dispatchMouseEvent', {
+      type,
+      x,
+      y,
+      button: 'left',
+      buttons,
+      clickCount: 1,
+      pointerType: 'mouse'
+    });
+  const dragBy = async (from, dx, dy) => {
+    await gameMouse('mousePressed', from.x, from.y, 1);
+    await gameMouse('mouseMoved', from.x + dx / 2, from.y + dy / 2, 1);
+    await gameMouse('mouseMoved', from.x + dx, from.y + dy, 1);
+    await gameMouse('mouseReleased', from.x + dx, from.y + dy, 0);
+  };
+  const middleOf = (selector) =>
+    evaluate(`(() => {
+      const box = document.querySelector(${JSON.stringify(selector)})?.getBoundingClientRect();
+      return box ? { x: box.x + box.width / 2, y: box.y + box.height / 2, edge: window.innerWidth } : null;
+    })()`);
+  const hudPlace = (piece) =>
+    evaluate(
+      `JSON.parse(localStorage.getItem('mudengine.gameView.hud') ?? '{}')[${JSON.stringify(piece)}] ?? null`
+    );
+  const legendAt = await middleOf('.gv-legend span');
+  if (legendAt !== null) await dragBy(legendAt, 120, 80);
+  const legendMoved = await readUntil(
+    () => hudPlace('legend'),
+    (place) => place !== null
+  );
+  const legendNow = await middleOf('.gv-legend span');
+  check(
+    legendAt !== null &&
+      legendMoved?.shift.dx === 120 &&
+      legendMoved?.shift.dy === 80 &&
+      Math.abs(legendNow.x - legendAt.x - 120) < 2 &&
+      Math.abs(legendNow.y - legendAt.y - 80) < 2,
+    'a piece of the HUD dragged by its glass moves with the pointer and keeps its place',
+    JSON.stringify({ legendAt, legendNow, legendMoved })
+  );
+  await evaluate(
+    `document.querySelector('.gv-legend span')?.dispatchEvent(new MouseEvent('dblclick', { bubbles: true }))`
+  );
+  check(
+    (await readUntil(
+      () => hudPlace('legend'),
+      (place) => place === null
+    )) === null,
+    'and a double click puts it back in its place'
+  );
+
+  await key('i', 'KeyI', 73);
+  await readUntil(panel, (p) => p === 'pack');
+  const packAt = await middleOf('.gv-pack h3');
+  if (packAt !== null) await dragBy(packAt, packAt.edge + 60 - packAt.x, 0);
+  const inPackWindow = (body) =>
+    evaluate(`(() => {
+      const win = window.open('', ${JSON.stringify(gamePieceWindowName('pack'))});
+      const pack = win?.document.querySelector('.game-piece-window .gv-piece-alone .gv-pack') ?? null;
+      return (${body})(win, pack);
+    })()`);
+  await waitFor(() => inPackWindow(`(win, pack) => pack !== null`));
+  check(
+    packAt !== null &&
+      (await inPackWindow(`(win, pack) => pack !== null && win !== window`)) &&
+      !(await evaluate(`!!document.querySelector('.gv-pack')`)) &&
+      (await hudPlace('pack'))?.outside !== null,
+    'the pack let go past the edge of the window opens in a window of its own'
+  );
+  await inPackWindow(`(win) => win?.close()`);
+  check(
+    (await readUntil(panel, (p) => p === '')) === '' &&
+      (await readUntil(
+        () => hudPlace('pack'),
+        (place) => place === null
+      )) === null,
+    'and closing that window closes the pack and brings it back into the view'
+  );
+
+  const consoleLeftTop = () =>
+    evaluate(`(() => {
+      const box = document.querySelector('.terminal-stack')?.getBoundingClientRect();
+      return box ? { x: Math.round(box.x), y: Math.round(box.y) } : null;
+    })()`);
+  const thumbWas = await consoleLeftTop();
+  const gripAt = await middleOf('.gv-console-grip');
+  if (gripAt !== null) await dragBy(gripAt, -300, -200);
+  const thumbMoved = await readUntil(consoleLeftTop, (box) => box?.x !== thumbWas?.x);
+  check(
+    thumbWas !== null &&
+      thumbMoved !== null &&
+      thumbMoved.x === thumbWas.x - 300 &&
+      thumbMoved.y === thumbWas.y - 200 &&
+      (await consoleState()) === 'shut',
+    'the shut console dragged by its thumbnail moves and stays shut',
+    JSON.stringify({ thumbWas, thumbMoved })
+  );
+  const gripMoved = await middleOf('.gv-console-grip');
+  if (gripMoved !== null) await dragBy(gripMoved, 300, 200);
+  check(
+    (await readUntil(consoleLeftTop, (box) => box?.x === thumbWas?.x))?.y === thumbWas?.y,
+    'and dragged back, it stands where it did'
+  );
+
+  const gameSwitchBox = await switchBox('.gv-switches [data-action="switch-view"]');
   check(
     classicSwitchBox !== null && gameSwitchBox === classicSwitchBox,
     `the view switch has one box in both views (classic ${classicSwitchBox}, game ${gameSwitchBox})`
@@ -18020,7 +18128,7 @@ if (paletteOpen) {
    */
   const stored = () => evaluate(`localStorage.getItem('mudengine.view')`);
   check(
-    await clickOn('.gv-player [data-action="window"]'),
+    await clickOn('.gv-switches [data-action="window"]'),
     'the player bar has a button that sends the game view to a window of its own'
   );
   check(
@@ -18049,14 +18157,14 @@ if (paletteOpen) {
     'the map is drawn in that window at its size, with no console bar, and not in the client window'
   );
   await inGameWindow(
-    `(win) => win?.document.querySelector('.gv-player [data-action="window"]')?.click()`
+    `(win) => win?.document.querySelector('.gv-switches [data-action="window"]')?.click()`
   );
   check(
     (await readUntil(view, (v) => v === 'game')) === 'game',
     'the same button brings the game view back into the client window'
   );
   check(
-    await clickOn('.gv-player [data-action="switch-view"]'),
+    await clickOn('.gv-switches [data-action="switch-view"]'),
     'the player bar has the view switch'
   );
   check(

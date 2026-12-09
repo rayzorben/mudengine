@@ -85,6 +85,8 @@
 /* --------------------------------------------------------------- the ground */
 
 .gv-root {
+  /* Beside the view switch, the own-window button (`GameWindowSwitch`), a square of its height. */
+  --gv-window-switch-gap: 6px;
   color: var(--game-text);
   font-family: var(--font-ui-family);
   font-size: 13px;
@@ -215,8 +217,7 @@
   left: var(--gv-bar-edge);
   right: var(--gv-bar-edge);
   display: grid;
-  /* Beside the view switch, the own-window button (`GameWindowSwitch`), a square of its height. */
-  --gv-window-switch-gap: 6px;
+  /* Its last column is the room under the view switches (`.gv-switches`), while it is in its place. */
   --gv-switches-w: calc(var(--view-switch-w) + var(--gv-window-switch-gap) + var(--view-switch-h));
   grid-template-columns: auto minmax(260px, 440px) minmax(200px, 320px) 1fr auto var(
       --gv-switches-w
@@ -423,41 +424,39 @@
 }
 
 /*
- * The view switch (todo 04): a chip on the player bar that is a button. It is
- * placed at the window's top right like the classic view's (`button.view-switch`
- * in index.css); the bar's last column keeps the room under it.
+ * The view switch (todo 04) and the own-window button, chips that are
+ * buttons. They stand at the window's top right like the classic view's
+ * (`button.view-switch` in index.css), over the player bar's last column, and
+ * stay there when the bar is moved (user, 2026-12-08), so a press still
+ * leaves the pointer on the other view's button. The view switch is first
+ * and stands rightmost.
  */
-.gv-player > button.gv-chip {
+.gv-switches {
+  position: fixed;
+  top: var(--view-switch-top);
+  right: var(--view-switch-right);
+  z-index: 13;
+  display: flex;
+  flex-direction: row-reverse;
+  gap: var(--gv-window-switch-gap);
+}
+
+.gv-switches > button.gv-chip {
   border: 0;
   cursor: pointer;
   font-family: inherit;
-  /*
-   * Absolute, since the bar's backdrop-filter makes it the containing block
-   * of anything fixed. The offsets take off the bar's own place (top 10px,
-   * right 16px) and its 1px border.
-   */
-  position: absolute;
-  right: calc(var(--view-switch-right) - var(--gv-bar-edge) - var(--gv-line-w));
-  top: calc(var(--view-switch-top) - var(--gv-bar-top) - var(--gv-line-w));
 }
 
-/* Square, and left of the view switch; in its own window there is no view switch and it takes that place. */
-.gv-player > button.gv-window-switch {
+/* Square, left of the view switch; in its own window there is no view switch and it takes that place. */
+.gv-switches > button.gv-window-switch {
   justify-content: center;
   width: var(--view-switch-h);
   height: var(--view-switch-h);
   padding: 0;
 }
 
-.gv-player > button.view-switch + button.gv-window-switch {
-  right: calc(
-    var(--view-switch-right) - var(--gv-bar-edge) - var(--gv-line-w) + var(--view-switch-w) +
-      var(--gv-window-switch-gap)
-  );
-}
-
-.gv-player > button.gv-chip:hover,
-.gv-player > button.gv-chip:focus-visible {
+.gv-switches > button.gv-chip:hover,
+.gv-switches > button.gv-chip:focus-visible {
   color: var(--game-white);
 }
 
@@ -1164,6 +1163,86 @@
   text-transform: none;
 }
 
+/* Over the whole shut thumbnail: a press opens the console, a drag moves it (`useConsoleGrab`). */
+.gv-console-grip {
+  position: fixed;
+  left: var(--console-left);
+  top: var(--console-top);
+  width: var(--console-width);
+  height: var(--console-height);
+  z-index: 15;
+  cursor: pointer;
+}
+
+.gv-console-bar {
+  cursor: grab;
+}
+
+/* It follows the pointer without easing while dragged. */
+.app[data-console-drag] .terminal-stack {
+  transition: none;
+}
+
+/* ------------------------------------------------------------ moved pieces */
+
+/*
+ * A piece of the HUD the player can move (`HudPiece`): this layer covers the
+ * window and is shifted, and the piece keeps its own fixed place inside it,
+ * since a transformed element is the box its fixed children are placed in.
+ * The layer stands where the piece did in the stacking order.
+ */
+.gv-piece {
+  position: fixed;
+  inset: 0;
+  z-index: 12;
+  pointer-events: none;
+  transform: translate(var(--piece-x, 0px), var(--piece-y, 0px));
+}
+
+/* No weight, so a piece's own `pointer-events: none` still holds. */
+:where(.gv-piece) > * {
+  pointer-events: auto;
+}
+
+.gv-piece:is([data-piece='character'], [data-piece='pack'], [data-piece='talkPanel']) {
+  z-index: 13;
+}
+
+/* Over the shut console's thumbnail, and in the own window: the panel is what the player opened last. */
+.app[data-console='shut'] .gv-piece:is([data-piece='character'], [data-piece='pack']),
+.game-window .gv-piece:is([data-piece='character'], [data-piece='pack']) {
+  z-index: 16;
+}
+
+.gv-piece > .gv-glass,
+.gv-piece > .gv-hud > .gv-pill {
+  cursor: grab;
+}
+
+.gv-piece[data-dragging] * {
+  cursor: grabbing;
+}
+
+/* A piece in a window of its own (`HudWindow`) is the window: it fills it. */
+.game-piece-window {
+  position: fixed;
+  inset: 0;
+  overflow: auto;
+  background: var(--game-ground);
+}
+
+.gv-piece-alone > .gv-hud {
+  position: absolute;
+  inset: 0;
+  width: auto;
+  height: auto;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  transform: none;
+  border-radius: 0;
+}
+
 .gv-tip {
   position: fixed;
   z-index: 16;
@@ -1296,12 +1375,6 @@
   margin: 0;
   font-size: 16px;
   font-weight: 700;
-}
-
-/* Over the shut console's thumbnail, and in the own window: the panel is what the player opened last. */
-.app[data-console='shut'] .gv-panel,
-.game-window .gv-panel {
-  z-index: 16;
 }
 
 .gv-panel-close {

@@ -2508,6 +2508,10 @@ tuning:
     # perfectly still.
     dragSlop: 5
 
+    # How much of a game view HUD piece stays in the window however far it is
+    # dragged, in px: enough to take hold of again.
+    hudKeepInView: 48
+
     # How near a card in hand must come to one already over the console before
     # releasing snaps it to that edge, and how much of the two must face each
     # other across it. One number for both: beside and past the corner are the
