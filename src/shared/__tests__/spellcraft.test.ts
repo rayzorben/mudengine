@@ -14,6 +14,7 @@ import {
   spellCost,
   spellServes,
   spellTargeting,
+  stuns,
   type AbilityPairs,
   type CastableSpell
 } from '../spellcraft';
@@ -330,6 +331,29 @@ describe('holdsMovement', () => {
     expect(holdsMovement({})).toBe(false);
     expect(holdsMovement(null)).toBe(false);
     expect(holdsMovement(undefined)).toBe(false);
+  });
+});
+
+/* Paradigm's rows, from `resources/world/paradigm.jsonl.gz` (2026-12-09). */
+describe('stuns', () => {
+  it('is confusion at 100%, a 0 taking the spell’s power', () => {
+    expect(
+      stuns({
+        abilities: [
+          [71, 0],
+          [101, 56]
+        ],
+        power: [100, 100]
+      })
+    ).toBe(true);
+    expect(stuns({ abilities: [[71, 100]] })).toBe(true);
+  });
+
+  it('is not confusion that only sometimes throws a command away', () => {
+    expect(stuns({ abilities: [[71, 50]], power: [5, 5] })).toBe(false);
+    expect(stuns({ abilities: [[71, 0]], power: [50, 60] })).toBe(false);
+    expect(stuns({ abilities: [[74, 1]], power: [100, 100] })).toBe(false);
+    expect(stuns(null)).toBe(false);
   });
 });
 

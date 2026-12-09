@@ -102,6 +102,7 @@ import { wireItem } from '../../shared/entities';
 import type { RouteOptions, Traveller, WorldGraph } from '../world/WorldGraph';
 import { Errands, type RealmClass } from './Errands';
 import { Claims } from './Claims';
+import { Fumbles } from './Fumbles';
 import { Locating } from './Locating';
 import { PlacingStep } from './PlacingStep';
 import { Marks } from './Marks';
@@ -139,7 +140,7 @@ import type { SessionExtensions } from '../extensions/SessionExtensions';
 
 import { NO_LORE, type RealmLoreView } from '../../shared/lore';
 import { NO_SPELL_LORE, type SpellLore } from '../../shared/spell-messages';
-import { spellHeals } from '../../shared/spellcraft';
+import { spellHeals, stuns } from '../../shared/spellcraft';
 import { NO_SHIPPED_SENTENCES, type ShippedSentences } from '../../shared/sentences';
 import {
   NO_REALM_PLAYERS,
@@ -351,6 +352,7 @@ export class SessionManager {
   private endedBy: ConnectionEnd | null = null;
 
   readonly queue: CommandQueue;
+  private readonly fumbles: Fumbles;
   readonly rules: RuleEngine;
   readonly walker: Walker;
   /**
@@ -741,6 +743,14 @@ export class SessionManager {
       connected: () => this.client.connected,
       inRealm: () => this.tracker.current.phase === 'in-game',
       afterRead: (then) => this.chunk.afterRead(then)
+    });
+    const stunSpell = (name: string): boolean => stuns(world?.spellNamed(name));
+    this.fumbles = new Fumbles(this.queue, {
+      stunRow: (row) =>
+        (world?.spellsByMessage(CONFUSE_MESSAGE_ABILITY).get(row) ?? []).some(stunSpell),
+      stunSpell,
+      noteFumbled: (command) => this.tracker.noteFumbled(command),
+      notice: (message) => this.sink.notice(message)
     });
 
     const onTheGround = (): boolean => this.grounded.down;
@@ -2709,28 +2719,8 @@ export class SessionManager {
     if (block.type === 'command-no-effect') {
       this.recovery.noteNoEffect(this.answering);
       this.vocabulary.noteNoEffectMissing(this.answering);
-    } else if (block.type === 'command-fumbled' || block.type === 'command-ignored') {
-      /*
-       * The server threw the command away before it looked at it — todo 02;
-       * `command-ignored` is `GMUDInGameState.Process` at twenty queued (todo 65).
-       * Two things follow, and they are separate facts. **No room is coming**
-       * for it, so the expectation it queued goes, exactly as a refused
-       * `go manhole`'s does; leaving it is how dead reckoning is poisoned.
-       * And **the decision that produced it is still the right decision**, so
-       * the arbiter puts it back at the head, after the delay the server's own
-       * fumble branch imposes.
-       *
-       * Both read `this.answering` — the status line's echo — because the
-       * sentence names nothing, and it is what makes this apply to what the
-       * queue sent and not to a keystroke: the resend is refused unless the
-       * fumbled command is one the queue itself sent, a talk-box line's
-       * included.
-       */
-      this.tracker.noteFumbled(this.answering);
-      if (this.queue.resendLast(this.answering)) {
-        this.sink.notice(t('automation.queue.fumbledResend', { command: this.answering ?? '' }));
-      }
     }
+    this.fumbles.onBlock(block, this.answering);
     this.claims.settle(); // After every act, as `replayLine` replays it.
     // Republish only on a real change: during a combat burst most lines say
     // nothing new, and a HUD re-render per line is exactly the stall the

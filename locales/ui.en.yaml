@@ -9576,6 +9576,9 @@ automation:
     helpDoorCannot: 'Not helping {leader} with the {barrier} {direction}: picklocks and strength are both short of it.'
   queue:
     fumbledResend: The game ignored "{command}"; sending it again.
+    fumbledStunned: You are stunned, so the game ignored "{command}"; sending it again when the stun wears off.
+    stunEnded: The stun wore off; sending "{command}" again.
+    stunUnread: No "You are no longer stunned." was read; sending "{command}" again anyway.
     # A top's answer throws away every line sent before its prompt (MajorMUD).
     typeAheadHeld: Holding commands until "{command}" has finished. The game throws away anything
       sent before its prompt.

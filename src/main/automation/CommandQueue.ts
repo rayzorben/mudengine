@@ -207,6 +207,17 @@ interface Queued extends Intent {
    * that would happen.
    */
   notBefore?: number;
+  /**
+   * When the server would take this again, for an intent a stun threw away
+   * (`resendLast`). While it is set, `notBefore` is the stun's ceiling and
+   * `stunEnded` brings it forward to this.
+   */
+  afterStun?: number;
+}
+
+/** An intent's command as anything outside the wire may show it: a login answer masked. */
+export function shownCommand(intent: Pick<Intent, 'command' | 'secret'>): string {
+  return intent.secret === true ? MASKED_COMMAND : intent.command;
 }
 
 /** Milliseconds until an intent may go out; 0 or less is due now (`Queued.notBefore`). */
@@ -414,7 +425,7 @@ export class CommandQueue {
          * the one choke point for anything *persisted*; this is the same fact
          * reaching a different surface.
          */
-        command: intent.secret === true ? MASKED_COMMAND : intent.command,
+        command: shownCommand(intent),
         priority: intent.priority,
         ...(intent.reason === undefined ? {} : { reason: intent.reason }),
         ...(intent.typed === true ? { typed: true } : {})
@@ -535,9 +546,15 @@ export class CommandQueue {
    * does (`Intent.typed`), and a fumbled one is put back as a walk's step is,
    * or the rest of the line walks from the wrong room.
    *
+   * A stun holds it until the stun wears off (`stunned`, 2026-12-09). A stun
+   * throws away every command, so a resend each second only printed `You are
+   * stunned!` again: Festus sent `aa small fachan brute` four times into one.
+   * It goes once `stunEnded` is called, or at `tuning.queue.stunHoldMs` if the
+   * wear-off is never read, and `drain` says which.
+   *
    * Returns whether anything was put back, so the caller can say so.
    */
-  resendLast(command: string | null): boolean {
+  resendLast(command: string | null, stunned = false): boolean {
     if (command === null) return false;
     const now = Date.now();
     // Anything this old has been answered or written off, so it cannot be what
@@ -559,7 +576,8 @@ export class CommandQueue {
     // a row four resends rather than a loop over one intent.
     const last = this.recentlySent.splice(at, 1)[0]!.intent;
     last.onFumbled?.();
-    const notBefore = now + tuning().queue.fumbleRetryMs;
+    const retryAt = now + tuning().queue.fumbleRetryMs;
+    const notBefore = stunned ? now + tuning().queue.stunHoldMs : retryAt;
     /*
      * Its own deadline is moved with it. An intent that expires while the
      * character is confused is one the proposer would rather drop — the
@@ -571,9 +589,32 @@ export class CommandQueue {
       last.expiresAt === undefined
         ? undefined
         : Math.max(last.expiresAt, notBefore + (last.expiresAt - last.enqueuedAt));
-    this.pending.push({ ...last, notBefore, ...(expiresAt === undefined ? {} : { expiresAt }) });
+    const { afterStun: _spent, ...put } = last;
+    this.pending.push({
+      ...put,
+      notBefore,
+      ...(stunned ? { afterStun: retryAt } : {}),
+      ...(expiresAt === undefined ? {} : { expiresAt })
+    });
     this.pump();
     return true;
+  }
+
+  /**
+   * The stun has worn off: each command it threw away goes at the server's
+   * own second after its fumble rather than at the ceiling (`resendLast`).
+   * Returns those commands as they may be shown, so the caller can say what goes.
+   */
+  stunEnded(): string[] {
+    const released: string[] = [];
+    for (const intent of this.pending) {
+      if (intent.afterStun === undefined) continue;
+      intent.notBefore = intent.afterStun;
+      delete intent.afterStun;
+      released.push(shownCommand(intent));
+    }
+    if (released.length > 0) this.pump();
+    return released;
   }
 
   /**
@@ -784,10 +825,17 @@ export class CommandQueue {
       this.schedule(Math.max(1, Math.min(...this.pending.map((intent) => dueIn(intent, now)))));
       return;
     }
-    const next = this.resolved(this.pending.splice(at, 1)[0]!);
+    const due = this.pending.splice(at, 1)[0]!;
+    // Still set at the ceiling, with no wear-off read (`resendLast`).
+    const stunUnread = due.afterStun !== undefined;
+    delete due.afterStun;
+    const next = this.resolved(due);
     if (next === null) {
       this.schedule(10);
       return;
+    }
+    if (stunUnread) {
+      this.events.notice?.(t('automation.queue.stunUnread', { command: shownCommand(next) }));
     }
     /*
      * The one exception to the typing hold, and it is documented as one: an

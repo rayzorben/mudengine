@@ -25,7 +25,7 @@ import path from 'node:path';
 
 import { t } from '../app/i18n';
 import { errorMessage } from '../../shared/values';
-import { MASKED_COMMAND } from '../../shared/automation';
+import { shownCommand } from '../automation/CommandQueue';
 import { WIRE_KINDS, activityLine } from '../../shared/debug';
 import type { Loop } from '../../shared/loops';
 import type { CharacterState } from '../../shared/character';
@@ -711,11 +711,7 @@ export class SessionHost {
         sellRun: (progress) => this.options.toAll(Push.sellRun, { session: id, payload: progress }),
         queueRefused: (intent, refusal) =>
           // A login answer is refused like any command, and its text is the password.
-          debug.refusal(
-            intent.secret === true ? MASKED_COMMAND : intent.command,
-            refusal,
-            intent.priority
-          ),
+          debug.refusal(shownCommand(intent), refusal, intent.priority),
         command: (command, source) => {
           // Already through `Publisher.reportable`, which is the one place
           // this client redacts a password. Both records take the same value.

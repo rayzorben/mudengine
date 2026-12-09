@@ -1,6 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { CommandQueue, type Intent } from '../CommandQueue';
+import { t } from '../../app/i18n';
+import { tuning } from '../../app/tuning';
 import { MASKED_COMMAND } from '../../../shared/automation';
 import { DEFAULT_CONFIG } from '../../../shared/config';
 import type { AutomationConfig } from '../../../shared/config';
@@ -11,11 +13,16 @@ const base: AutomationConfig = {
 };
 
 let sent: string[];
+let notices: string[];
 let queue: CommandQueue;
 
 function make(overrides: Partial<AutomationConfig> = {}): CommandQueue {
   sent = [];
-  return new CommandQueue({ ...base, ...overrides }, { send: (command) => sent.push(command) });
+  notices = [];
+  return new CommandQueue(
+    { ...base, ...overrides },
+    { send: (command) => sent.push(command), notice: (message) => notices.push(message) }
+  );
 }
 
 beforeEach(() => {
@@ -700,6 +707,54 @@ describe('putting back a command the realm threw away', () => {
     expect(queue.resendLast('e')).toBe(true);
     vi.advanceTimersByTime(2000);
     expect(sent).toEqual(['e', 'e', 'e']);
+  });
+
+  /*
+   * A stun throws away every command until it wears off (2026-12-09, Festus:
+   * `aa small fachan brute` sent four times into one stun, each answered
+   * `You are stunned!`). Held until the wear-off, then the server's second.
+   */
+  it('holds a command a stun threw away until the stun wears off', () => {
+    const attack: Intent = { command: 'aa brute', priority: 'combat', coalesceKey: 'attack' };
+    queue.enqueue(attack);
+    expect(queue.resendLast('aa brute', true)).toBe(true);
+    vi.advanceTimersByTime(5000);
+    expect(sent).toEqual(['aa brute']);
+    // A second proposal joins the one held rather than going out into the stun.
+    expect(queue.offer(attack)).toBe('joined');
+
+    expect(queue.stunEnded()).toEqual(['aa brute']);
+    vi.advanceTimersByTime(1);
+    expect(sent).toEqual(['aa brute', 'aa brute']);
+    // Released once: a second wear-off has nothing left to send.
+    expect(queue.stunEnded()).toEqual([]);
+  });
+
+  it('sends a stunned command at the ceiling when no wear-off is read', () => {
+    queue.enqueue({ command: 'aa brute', priority: 'combat' });
+    expect(queue.resendLast('aa brute', true)).toBe(true);
+    vi.advanceTimersByTime(tuning().queue.stunHoldMs - 100);
+    expect(sent).toEqual(['aa brute']);
+    vi.advanceTimersByTime(200);
+    expect(sent).toEqual(['aa brute', 'aa brute']);
+    expect(notices).toContain(t('automation.queue.stunUnread', { command: 'aa brute' }));
+  });
+
+  it('masks a login answer a stun held', () => {
+    queue.enqueue({ command: 'hunter2', priority: 'combat', secret: true });
+    expect(queue.resendLast('hunter2', true)).toBe(true);
+    expect(queue.stunEnded()).toEqual([MASKED_COMMAND]);
+  });
+
+  /* The wear-off can come inside the server's second after the last fumble. */
+  it('keeps the server’s second after the fumble when the stun ends at once', () => {
+    queue.enqueue({ command: 'aa brute', priority: 'combat' });
+    expect(queue.resendLast('aa brute', true)).toBe(true);
+    expect(queue.stunEnded()).toEqual(['aa brute']);
+    vi.advanceTimersByTime(500);
+    expect(sent).toEqual(['aa brute']);
+    vi.advanceTimersByTime(600);
+    expect(sent).toEqual(['aa brute', 'aa brute']);
   });
 
   /* Todo 58: what the send spent is given back once, and spent again by the resend. */

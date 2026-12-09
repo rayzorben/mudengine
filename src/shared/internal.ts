@@ -467,6 +467,12 @@ const TUNING_DEFAULTS = {
      * too little costs the command a second time.
      */
     fumbleRetryMs: 1_000,
+    /**
+     * The longest a command a stun threw away waits for `You are no longer
+     * stunned.` before it goes anyway. The longest of 24 stuns in the OCI logs
+     * of 2026-12-09 lasted 15 seconds.
+     */
+    stunHoldMs: 20_000,
     /** How long after the last combat message `mid-round` fires. */
     midRoundMs: 100,
     /**

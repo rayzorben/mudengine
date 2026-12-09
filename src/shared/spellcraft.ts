@@ -30,6 +30,8 @@
 
 import {
   abilityHurts,
+  abilityMagnitude,
+  abilityValues,
   carriesAbility,
   DISPELL_MAGIC_ABILITY,
   HAZARD_ABILITY,
@@ -493,6 +495,18 @@ export function holdsMovement(spell: Pick<WorldSpell, 'abilities'> | null | unde
  */
 export function confuses(spell: Pick<WorldSpell, 'abilities'> | null | undefined): boolean {
   return carriesAbility(spell?.abilities, HAZARD_ABILITY.confusion);
+}
+
+/**
+ * Whether a spell stuns: its `Confusion` (71) is 100% or more, so
+ * `CheckConfusion` throws away every command until the spell wears off. A 0
+ * takes the spell's power, as every ability does (`abilityMagnitude`):
+ * Paradigm's `stunned` is `[71, 0]` at power 100, `blasts` `[71, 50]`.
+ */
+export function stuns(spell: Pick<WorldSpell, 'abilities' | 'power'> | null | undefined): boolean {
+  return abilityValues(spell?.abilities, HAZARD_ABILITY.confusion).some(
+    (value) => abilityMagnitude(value, spell?.power) >= 100
+  );
 }
 
 /**
