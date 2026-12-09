@@ -34,7 +34,7 @@ import {
 } from '../src/main/app/copyMatch.ts';
 import { escapeRegExp } from '../src/shared/regex.ts';
 import { askLine } from '../src/shared/asking.ts';
-import { cardWindowName } from '../src/shared/cardWindow.ts';
+import { cardWindowName, GAME_WINDOW_NAME } from '../src/shared/cardWindow.ts';
 import { normalizeInternal } from '../src/shared/internal.ts';
 import { holdPort } from './lib/port-lock.mjs';
 import { spawnElectron, useVirtualDisplay } from './lib/display.mjs';
@@ -18009,6 +18009,51 @@ if (paletteOpen) {
   check(
     classicSwitchBox !== null && gameSwitchBox === classicSwitchBox,
     `the view switch has one box in both views (classic ${classicSwitchBox}, game ${gameSwitchBox})`
+  );
+
+  /*
+   * The game view in a window of its own beside the classic view (user,
+   * 2026-12-08), so the two stand side by side or on two monitors. The window
+   * is a blank one the client draws into, so the map is checked in that
+   * window's document: drawn at that window's size, with the client window
+   * gone back to the classic view.
+   */
+  const stored = () => evaluate(`localStorage.getItem('mudengine.view')`);
+  check(
+    await clickOn('.gv-player [data-action="window"]'),
+    'the player bar has a button that sends the game view to a window of its own'
+  );
+  check(
+    (await readUntil(stored, (v) => v === 'window')) === 'window' &&
+      (await readUntil(view, (v) => v === 'classic')) === 'classic',
+    'and pressing it leaves the classic view in the client window'
+  );
+  // By name: asking for a window that is open hands back that window.
+  const inGameWindow = (body) =>
+    evaluate(`(() => {
+      const win = window.open('', ${JSON.stringify(GAME_WINDOW_NAME)});
+      const canvas = win?.document.querySelector('.game-window .gv-root .gv-world') ?? null;
+      return (${body})(win, canvas);
+    })()`);
+  await waitFor(() => inGameWindow(`(win, canvas) => canvas !== null && canvas.clientWidth > 0`));
+  check(
+    await inGameWindow(
+      `(win, canvas) =>
+        canvas !== null &&
+        win !== window &&
+        canvas.clientWidth === win.innerWidth &&
+        canvas.width > 0 &&
+        !win.document.querySelector('.gv-console-bar') &&
+        !document.querySelector('.gv-root')`
+    ),
+    'the map is drawn in that window at its size, with no console bar, and not in the client window'
+  );
+  await inGameWindow(
+    `(win) => win?.document.querySelector('.gv-player [data-action="window"]')?.click()`
+  );
+  check(
+    (await readUntil(view, (v) => v === 'game')) === 'game',
+    'the same button brings the game view back into the client window'
   );
   check(
     await clickOn('.gv-player [data-action="switch-view"]'),

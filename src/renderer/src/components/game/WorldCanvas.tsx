@@ -41,6 +41,7 @@ import { blowOf } from '../../lib/gameBlows';
 import type { RoundAnchor } from '../../lib/gameRounds';
 import { placeTone } from '../../lib/gameIcons';
 import { t } from '../../lib/i18n';
+import { viewOf, watchSize } from '../../lib/dom';
 import { sizeOf, viewportNow } from '../../lib/measure';
 import { tipPosition } from '../../lib/menu';
 import type { GameMap } from '../../hooks/useGameMap';
@@ -375,11 +376,12 @@ function WorldCanvas(props: WorldCanvasProps, ref: ForwardedRef<WorldCanvasHandl
         peekBox.current = box;
       }
     }
-    if (moving) frame.current = window.requestAnimationFrame(draw);
+    // The frames of the window it is drawn in: the game view may have one of its own (`GameWindow`).
+    if (moving) frame.current = viewOf(element).requestAnimationFrame(draw);
   }, []);
 
   const redraw = useCallback(() => {
-    if (frame.current === null) frame.current = window.requestAnimationFrame(draw);
+    if (frame.current === null) frame.current = viewOf(canvas.current).requestAnimationFrame(draw);
   }, [draw]);
 
   // Anything the picture is made of moved, or the ring was just shown and needs placing.
@@ -387,7 +389,7 @@ function WorldCanvas(props: WorldCanvasProps, ref: ForwardedRef<WorldCanvasHandl
 
   useEffect(
     () => () => {
-      if (frame.current !== null) window.cancelAnimationFrame(frame.current);
+      if (frame.current !== null) viewOf(canvas.current).cancelAnimationFrame(frame.current);
     },
     []
   );
@@ -396,7 +398,7 @@ function WorldCanvas(props: WorldCanvasProps, ref: ForwardedRef<WorldCanvasHandl
     const element = canvas.current;
     if (!element) return;
     const fit = (): void => {
-      const ratio = Math.min(2, window.devicePixelRatio || 1);
+      const ratio = Math.min(2, viewOf(element).devicePixelRatio || 1);
       const width = element.clientWidth;
       const height = element.clientHeight;
       size.current = { width, height, ratio };
@@ -405,9 +407,7 @@ function WorldCanvas(props: WorldCanvasProps, ref: ForwardedRef<WorldCanvasHandl
       redraw();
     };
     fit();
-    const observer = new ResizeObserver(fit);
-    observer.observe(element);
-    return () => observer.disconnect();
+    return watchSize([element], fit);
   }, [redraw]);
 
   // The blows, as they arrive: a line in flight, drawn and gone.
@@ -641,7 +641,7 @@ function MapTip({
   useLayoutEffect(() => {
     const node = tip.current;
     if (node === null) return;
-    setPlaced(tipPosition(hover, sizeOf(node), viewportNow(), TIP_OFFSET));
+    setPlaced(tipPosition(hover, sizeOf(node), viewportNow(node), TIP_OFFSET));
   }, [hover]);
   const style = placed ?? { left: hover.x + TIP_OFFSET.x, top: hover.y + TIP_OFFSET.y };
   if (hover.kind === 'room') {

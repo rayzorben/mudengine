@@ -58,6 +58,8 @@ function deps(over: Partial<PaletteDeps> = {}): PaletteDeps {
     cycleDensity: vi.fn(),
     gameView: false,
     toggleGameView: vi.fn(),
+    gameWindow: false,
+    toggleGameWindow: vi.fn(),
     theme: {
       theme: THEMES.dark,
       preference: 'dark',
@@ -193,6 +195,16 @@ describe('the palette commands', () => {
     expect(find('game-view').hint).toBeUndefined();
     find('game-view', { toggleGameView }).run();
     expect(toggleGameView).toHaveBeenCalledOnce();
+  });
+
+  it('offers the game view in its own window, and closing that window once it is open', () => {
+    const toggleGameWindow = vi.fn();
+    expect(find('game-window').label).toBe(t('palette.view.gameWindowLabel'));
+    expect(find('game-window', { gameWindow: true }).label).toBe(
+      t('palette.view.closeGameWindowLabel')
+    );
+    find('game-window', { toggleGameWindow }).run();
+    expect(toggleGameWindow).toHaveBeenCalledOnce();
   });
 
   it('turns the cards off when they are on', () => {

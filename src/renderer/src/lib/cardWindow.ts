@@ -50,13 +50,16 @@ export function leftTheWindow(x: number, y: number, viewport: Size): boolean {
 }
 
 /**
- * What the activity log says of a card's own window: where it opened, that
- * it closed, or that the browser refused to open it and the card is back
- * over the console.
+ * What the activity log says of an own window: where it opened, that it
+ * closed, or that the browser refused to open it and what was shown instead,
+ * which for a card is a float over the console.
  */
-export function describeOutside(box: ScreenBox | 'closed' | 'refused'): string {
+export function describeOutside(
+  box: ScreenBox | 'closed' | 'refused',
+  instead = 'floated over the console'
+): string {
   if (box === 'closed') return 'own window: closed';
-  if (box === 'refused') return 'own window: the browser refused it, floated over the console';
+  if (box === 'refused') return `own window: the browser refused it, ${instead}`;
   return `own window: ${box.w}x${box.h} at ${box.x},${box.y}`;
 }
 
@@ -184,12 +187,14 @@ export interface CardWindowEvents {
 /**
  * Opens the window for a card, or takes the one already open under `name`.
  * Null when the browser refused to open it (a pop-up blocker, with no click
- * behind the ask).
+ * behind the ask). `className` is the drawn-into element's: a card is a
+ * float, the game view (`GameWindow`) is not.
  */
 export function openCardWindow(
   name: string,
   box: ScreenBox,
-  events: CardWindowEvents
+  events: CardWindowEvents,
+  className = 'float card-window'
 ): CardWindowHandle | null {
   // Asked each time: a listener already there is not added twice.
   window.addEventListener('pagehide', closeAll);
@@ -212,7 +217,7 @@ export function openCardWindow(
   const kept = entry;
 
   const root = view.document.createElement('div');
-  root.className = 'float card-window';
+  root.className = className;
   view.document.body.appendChild(root);
 
   let last = boxOf(view);

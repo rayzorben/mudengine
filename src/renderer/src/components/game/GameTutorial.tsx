@@ -9,6 +9,7 @@ import { memo, useEffect, useRef, useState, type KeyboardEvent } from 'react';
 
 import { CLIENT_KEYS } from '@shared/keys';
 import type { GameTutorial as Tutorial } from '../../hooks/useGameTutorial';
+import { isElement, isHtmlElement, viewOf } from '../../lib/dom';
 import { GAME_KEYS } from '../../lib/gameCommands';
 import { t } from '../../lib/i18n';
 import { clientChord } from '../../lib/platform';
@@ -57,11 +58,13 @@ function GameTutorial({
     dialog?.focus();
     // The view puts the caret on its command layer a frame after it comes up; it stays here.
     const keep = (event: FocusEvent): void => {
-      if (dialog && event.target instanceof Element && !dialog.contains(event.target))
+      if (dialog && isElement(event.target) && !dialog.contains(event.target))
         if (event.target.closest('.gv-root')) dialog.focus();
     };
-    window.addEventListener('focusin', keep, true);
-    return () => window.removeEventListener('focusin', keep, true);
+    // The window it is drawn in: the game view may have one of its own.
+    const view = viewOf(dialog);
+    view.addEventListener('focusin', keep, true);
+    return () => view.removeEventListener('focusin', keep, true);
   }, []);
   const last = at === PAGES.length - 1;
   const page = PAGES[at]!;
@@ -76,7 +79,8 @@ function GameTutorial({
     if (event.ctrlKey || event.altKey || event.metaKey) return;
     // Nothing read here reaches the command layer under it.
     event.stopPropagation();
-    if (event.target instanceof HTMLInputElement && event.key === ' ') return;
+    if (isHtmlElement(event.target) && event.target.tagName === 'INPUT' && event.key === ' ')
+      return;
     switch (event.key) {
       case GAME_KEYS.back:
         event.preventDefault();
@@ -92,7 +96,7 @@ function GameTutorial({
         return;
       case GAME_KEYS.console:
         // A focused button answers Enter itself.
-        if (event.target instanceof HTMLButtonElement) return;
+        if (isHtmlElement(event.target) && event.target.tagName === 'BUTTON') return;
         event.preventDefault();
         if (last) close();
         else turn(1);

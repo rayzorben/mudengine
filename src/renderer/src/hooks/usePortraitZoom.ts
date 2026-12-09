@@ -30,6 +30,7 @@ import {
   type PortraitView,
   type Size
 } from '../lib/portraitZoom';
+import { viewOf } from '../lib/dom';
 import { wheelFactor } from '../lib/mapView';
 import { tuning } from '../lib/tuning';
 
@@ -123,8 +124,10 @@ export function usePortraitZoom(
       const m = measure(stage, picture.current);
       if (m !== null) setView((now) => within(now, m.box, m.picture));
     };
-    window.addEventListener('resize', onResize);
-    return () => window.removeEventListener('resize', onResize);
+    // The window the stage is drawn in, which may be the game view's own.
+    const view = viewOf(stage);
+    view.addEventListener('resize', onResize);
+    return () => view.removeEventListener('resize', onResize);
   }, [stage, picture]);
 
   const step = useCallback(

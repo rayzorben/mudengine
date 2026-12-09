@@ -11,6 +11,7 @@ import type { IpcApi, SessionId } from '@shared/ipc';
 import { PNG_DATA_URL } from '@shared/portrait';
 import { errorMessage } from '@shared/values';
 import { usePortraitZoom } from '../../hooks/usePortraitZoom';
+import { documentOf, viewOf } from '../../lib/dom';
 import { caretIsFree } from '../../lib/focus';
 import { t } from '../../lib/i18n';
 import Icon from '../Icon';
@@ -66,13 +67,15 @@ function PortraitViewer({
    * holds it (`caretIsFree`).
    */
   const takeBack = useCallback(() => {
-    window.requestAnimationFrame(() => {
-      if (caretIsFree(document.activeElement)) close.current?.focus();
+    viewOf(close.current).requestAnimationFrame(() => {
+      if (caretIsFree(documentOf(close.current).activeElement)) close.current?.focus();
     });
   }, []);
+  // The window it is drawn in: the game view may have one of its own (`GameWindow`).
   useEffect(() => {
-    window.addEventListener('focus', takeBack);
-    return () => window.removeEventListener('focus', takeBack);
+    const view = viewOf(close.current);
+    view.addEventListener('focus', takeBack);
+    return () => view.removeEventListener('focus', takeBack);
   }, [takeBack]);
 
   const copy = (drawn: string): void => {

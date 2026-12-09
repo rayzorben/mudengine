@@ -27,6 +27,7 @@ import {
   placeTone,
   type PlaceTone
 } from '../../lib/gameIcons';
+import { viewOf } from '../../lib/dom';
 import { t } from '../../lib/i18n';
 import { VORTEX_DOT, vortexArms } from '../../lib/vortex';
 
@@ -55,7 +56,7 @@ export interface GamePalette {
 }
 
 export function readGamePalette(from: Element): GamePalette {
-  const style = getComputedStyle(from);
+  const style = viewOf(from).getComputedStyle(from);
   const token = (name: string): string => style.getPropertyValue(`--game-${name}`).trim();
   return {
     ground: token('ground'),

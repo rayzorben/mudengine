@@ -1,11 +1,11 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { createPortal } from 'react-dom';
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 
-import { OverlayRootContext } from '../hooks/useOverlayRoot';
+import { useOwnWindow } from '../hooks/useOwnWindow';
 import { cardLabel, type CardLayoutApi, type FloatState } from '../lib/cards';
-import { openCardWindow, type ScreenBox } from '../lib/cardWindow';
+import type { ScreenBox } from '../lib/cardWindow';
 import { t } from '../lib/i18n';
 import { cardWindowName } from '@shared/cardWindow';
+import OwnWindowPortal from './OwnWindowPortal';
 
 export interface CardWindowProps {
   /** The float standing outside, and the box its window opens at. */
@@ -28,31 +28,19 @@ export interface CardWindowProps {
  * name), so one character's card is never drawn in another's window.
  */
 export default function CardWindow({ float, layout, children }: CardWindowProps) {
-  const [root, setRoot] = useState<HTMLElement | null>(null);
   const name = cardWindowName(layout.session, float.id);
   // Read when the window says something, which is long after this render.
   const latest = useRef({ float, layout });
   latest.current = { float, layout };
-  // Said once: under StrictMode the effect runs twice on the same arrangement.
-  const refused = useRef(false);
-
-  useEffect(() => {
-    const { float: at, layout: cards } = latest.current;
-    const opened = openCardWindow(name, at.outside, {
-      moved: (box) => latest.current.layout.moveOutside(latest.current.float.id, box),
-      closed: () => latest.current.layout.bringIn(latest.current.float.id)
-    });
-    if (opened === null) {
-      if (!refused.current) cards.bringIn(at.id, 'refused');
-      refused.current = true;
-      return;
-    }
-    setRoot(opened.root);
-    return () => {
-      setRoot(null);
-      opened.release();
-    };
-  }, [name]);
+  const at = useCallback(() => latest.current.float.outside, []);
+  const events = useMemo(
+    () => ({
+      moved: (box: ScreenBox) => latest.current.layout.moveOutside(latest.current.float.id, box),
+      closed: () => latest.current.layout.bringIn(latest.current.float.id),
+      refused: () => latest.current.layout.bringIn(latest.current.float.id, 'refused')
+    }),
+    []
+  );
 
   // Named for its character once main says who that is; the card's name until then.
   const [owner, setOwner] = useState<string | null>(null);
@@ -69,15 +57,7 @@ export default function CardWindow({ float, layout, children }: CardWindowProps)
   const cardTitle = cardLabel(float.id);
   const title =
     owner === null ? cardTitle : t('cards.chrome.windowTitle', { cardTitle, characterName: owner });
-  useEffect(() => {
-    if (root !== null) root.ownerDocument.title = title;
-  }, [root, title]);
 
-  if (root === null) return null;
-  return createPortal(
-    <OverlayRootContext.Provider value={root.ownerDocument.body}>
-      {children}
-    </OverlayRootContext.Provider>,
-    root
-  );
+  const root = useOwnWindow(name, at, events, title);
+  return <OwnWindowPortal root={root}>{children}</OwnWindowPortal>;
 }

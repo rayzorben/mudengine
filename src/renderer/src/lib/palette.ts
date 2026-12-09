@@ -101,6 +101,9 @@ export interface PaletteDeps {
   /** Whether the game view is shown rather than the classic one (todo 140). */
   gameView: boolean;
   toggleGameView(): void;
+  /** Whether the game view is in a window of its own beside the classic view (user, 2026-12-08). */
+  gameWindow: boolean;
+  toggleGameWindow(): void;
   theme: Pick<
     UseTheme,
     'theme' | 'preference' | 'consolePreference' | 'cycle' | 'choose' | 'chooseConsole'
@@ -810,6 +813,18 @@ export function paletteCommands(deps: PaletteDeps): Command[] {
       // The view that comes up places the caret itself (`useGameView`).
       movesFocus: true,
       run: deps.toggleGameView
+    },
+    {
+      id: 'game-window',
+      icon: 'popout' as const,
+      label: deps.gameWindow
+        ? t('palette.view.closeGameWindowLabel')
+        : t('palette.view.gameWindowLabel'),
+      group: 'view',
+      keywords: ['game', 'view', 'window', 'monitor', 'screen', 'side', 'both', 'pop'],
+      // The window that opens places the caret itself (`GameWindow`).
+      movesFocus: true,
+      run: deps.toggleGameWindow
     },
     {
       id: 'focus',

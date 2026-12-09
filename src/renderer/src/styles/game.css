@@ -215,8 +215,11 @@
   left: var(--gv-bar-edge);
   right: var(--gv-bar-edge);
   display: grid;
+  /* Beside the view switch, the own-window button (`GameWindowSwitch`), a square of its height. */
+  --gv-window-switch-gap: 6px;
+  --gv-switches-w: calc(var(--view-switch-w) + var(--gv-window-switch-gap) + var(--view-switch-h));
   grid-template-columns: auto minmax(260px, 440px) minmax(200px, 320px) 1fr auto var(
-      --view-switch-w
+      --gv-switches-w
     );
   gap: 22px;
   align-items: center;
@@ -436,6 +439,21 @@
   position: absolute;
   right: calc(var(--view-switch-right) - var(--gv-bar-edge) - var(--gv-line-w));
   top: calc(var(--view-switch-top) - var(--gv-bar-top) - var(--gv-line-w));
+}
+
+/* Square, and left of the view switch; in its own window there is no view switch and it takes that place. */
+.gv-player > button.gv-window-switch {
+  justify-content: center;
+  width: var(--view-switch-h);
+  height: var(--view-switch-h);
+  padding: 0;
+}
+
+.gv-player > button.view-switch + button.gv-window-switch {
+  right: calc(
+    var(--view-switch-right) - var(--gv-bar-edge) - var(--gv-line-w) + var(--view-switch-w) +
+      var(--gv-window-switch-gap)
+  );
 }
 
 .gv-player > button.gv-chip:hover,
@@ -1191,7 +1209,7 @@
   .gv-player {
     grid-template-columns: auto minmax(0, 1fr);
     gap: 8px 16px;
-    padding-right: calc(var(--view-switch-w) + var(--gv-bar-edge));
+    padding-right: calc(var(--gv-switches-w) + var(--gv-bar-edge));
   }
 
   .gv-commands {
@@ -1280,8 +1298,9 @@
   font-weight: 700;
 }
 
-/* Over the shut console's thumbnail: the panel is what the player opened last. */
-.app[data-console='shut'] .gv-panel {
+/* Over the shut console's thumbnail, and in the own window: the panel is what the player opened last. */
+.app[data-console='shut'] .gv-panel,
+.game-window .gv-panel {
   z-index: 16;
 }
 

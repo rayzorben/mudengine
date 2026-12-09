@@ -1460,6 +1460,11 @@ phone:
 # The game view (todo 140): the world map, the arena and the HUD, from the palette.
 game:
   aria: Game view. Letters act at once; Enter opens the console.
+  # The game view in a window of its own, beside the classic view (user, 2026-12-08).
+  windowTitle: 'Game view: {characterName}'
+  ownWindow: 'Own window: keep the classic view here and move the game view to another monitor'
+  backInside: 'Back inside: show the game view in the client window instead of the classic view'
+  windowAria: Game view in its own window. Letters act at once; Enter goes to the console in the client window.
   arena:
     you: You
     lair: lair
@@ -1859,6 +1864,8 @@ palette:
     classicViewLabel: Classic view
     densityLabel: Change how tightly things are packed
     gameViewLabel: Game view
+    gameWindowLabel: Game view in its own window, beside the classic view
+    closeGameWindowLabel: Close the game view's own window
     focusLabel: Put the cursor back in the console
     hideCardsLabel: Hide the cards
     hideDiagnosticsLabel: Hide diagnostics

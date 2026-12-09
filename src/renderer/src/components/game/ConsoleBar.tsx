@@ -8,10 +8,10 @@ import { memo } from 'react';
 
 import { GAME_DOCKS } from '@shared/gameMap';
 import { dockLabel } from '../../lib/gameDock';
-import type { GameViewState } from '../../hooks/useGameView';
+import type { GameConsoleControls } from '../../hooks/useGameView';
 import { t } from '../../lib/i18n';
 
-type ConsoleBarProps = Pick<GameViewState, 'open' | 'dock' | 'setDock' | 'opacity' | 'setOpacity'>;
+type ConsoleBarProps = Omit<GameConsoleControls, 'shutConsole'>;
 
 function ConsoleBar({ open, dock, setDock, opacity, setOpacity }: ConsoleBarProps) {
   if (!open)

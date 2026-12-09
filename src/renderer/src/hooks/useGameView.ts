@@ -11,6 +11,10 @@
  * Focus: in the game view it settles on the view's own command layer (`home`),
  * and the console has it only while open; Esc in the console shuts it, and a
  * click on the thumbnail opens it (user, 2026-10-14).
+ *
+ * Or both (user, 2026-12-08): `window` keeps this window classic and draws
+ * the game view in a window of its own (`GameWindow`), which can stand on
+ * another monitor. Its console is this window's, so Enter there comes here.
  */
 import {
   useCallback,
@@ -25,11 +29,15 @@ import {
 import { isGameDock, type GameDock } from '@shared/gameMap';
 import type { GameViewConfig } from '@shared/gameViewConfig';
 import type { TerminalPalette } from '@shared/themes';
+import { oneOf } from '@shared/values';
 import { consoleReach, dockGeometry } from '../lib/gameDock';
 import { readStored, writeStored } from '../lib/storage';
 import { useOverridablePreference } from './usePreference';
 
-export type ViewMode = 'classic' | 'game';
+/** The classic view, the game view in its place, or the classic view here and the game view in its own window. */
+export type ViewMode = 'classic' | 'game' | 'window';
+
+const VIEW_MODES: readonly ViewMode[] = ['classic', 'game', 'window'];
 
 const VIEW_KEY = 'mudengine.view';
 /** How many frames the view waits for a console to draw before giving up on its cell. */
@@ -54,19 +62,41 @@ function cellWidth(): number | null {
   return screen.offsetWidth / cols;
 }
 
-export interface GameViewState {
-  on: boolean;
-  toggle(): void;
+/** The console under the game view in this window: open or shut, where it docks and how see-through. */
+export interface GameConsoleControls {
+  open: boolean;
+  shutConsole(): void;
   dock: GameDock;
   setDock(dock: GameDock): void;
   /** 20 to 100. */
   opacity: number;
   setOpacity(percent: number): void;
-  open: boolean;
+}
+
+/** What a drawn game view reads and calls, here or in its own window. */
+export interface GameViewControls {
+  /** The game view is in a window of its own, so this window's console is not under it. */
+  windowed: boolean;
+  /** The view switch: classic or game in this window. From the own window, it brings the game view back here. */
+  toggle(): void;
+  /** Into a window of its own, or back out of it to the classic view. */
+  toggleWindow(): void;
+  /** Enter: the console takes the caret, opened over the map here, or the client window's from the own window. */
   openConsole(): void;
-  shutConsole(): void;
+  /** The console under the view, or null in its own window, which has none. */
+  console: GameConsoleControls | null;
   /** The command layer's element; focus settles here while the console is shut. */
   home: RefObject<HTMLDivElement>;
+}
+
+export interface GameViewState extends GameViewControls {
+  console: GameConsoleControls;
+  /** The game view is drawn in this window, over the consoles. */
+  on: boolean;
+  /** The player closed the own window, or the browser refused to open it: the classic view is left. */
+  windowGone(): void;
+  /** What the game view in its own window is handed. */
+  inWindow: GameViewControls;
   /** Puts focus on the command layer; false when the classic view or an open console has it. */
   takeFocus(): boolean;
   /** The console's palette as the view wants it: see-through over the map in the game view. */
@@ -88,30 +118,61 @@ export function useGameView(
   const [mode, setMode] = useState<ViewMode>(() =>
     readStored(
       VIEW_KEY,
-      (stored) => (stored === 'game' ? 'game' : 'classic'),
+      (stored) => oneOf(stored, VIEW_MODES, 'classic'),
       () => 'classic'
     )
   );
   const on = mode === 'game';
+  const windowed = mode === 'window';
   const [dock, setDock] = useOverridablePreference(DOCK_KEY, configured.dock, isGameDock);
   const [percent, choosePercent] = useOverridablePreference(
     OPACITY_KEY,
     String(Math.round(configured.opacity * 100)),
     isPercent
   );
+  const opacity = Number(percent);
+  const setOpacity = useCallback((next: number) => choosePercent(String(next)), [choosePercent]);
   const [open, setOpen] = useState(false);
   const home = useRef<HTMLDivElement>(null);
   const [box, setBox] = useState({ width: window.innerWidth, height: window.innerHeight });
   const [cell, setCell] = useState<number | null>(null);
 
-  const toggle = useCallback(() => {
+  const choose = useCallback((pick: (was: ViewMode) => ViewMode) => {
     setMode((was) => {
-      const next = was === 'game' ? 'classic' : 'game';
+      const next = pick(was);
       writeStored(VIEW_KEY, next);
       return next;
     });
     setOpen(false);
   }, []);
+  const toggle = useCallback(
+    () => choose((was) => (was === 'game' ? 'classic' : 'game')),
+    [choose]
+  );
+  const toggleWindow = useCallback(
+    () => choose((was) => (was === 'window' ? 'classic' : 'window')),
+    [choose]
+  );
+  const windowGone = useCallback(
+    () => choose((was) => (was === 'window' ? 'classic' : was)),
+    [choose]
+  );
+  // Enter in the own window: this window comes forward with its console's caret.
+  const toConsoleHere = useCallback(() => {
+    window.focus();
+    focusConsole();
+  }, [focusConsole]);
+  const inWindow = useMemo(
+    (): GameViewControls => ({
+      windowed: true,
+      toggle,
+      toggleWindow,
+      openConsole: toConsoleHere,
+      console: null,
+      home
+    }),
+    [toggle, toggleWindow, toConsoleHere]
+  );
 
   const openConsole = useCallback(() => {
     setOpen(true);
@@ -216,8 +277,6 @@ export function useGameView(
     [on]
   );
 
-  const opacity = Number(percent);
-  const setOpacity = useCallback((next: number) => choosePercent(String(next)), [choosePercent]);
   const appProps = useMemo((): GameViewState['appProps'] => {
     if (!on) return {};
     const geometry = dockGeometry(dock, box.width, box.height, cell);
@@ -239,17 +298,20 @@ export function useGameView(
     };
   }, [on, open, dock, box, cell, opacity]);
 
+  const consoleHere = useMemo(
+    (): GameConsoleControls => ({ open, shutConsole, dock, setDock, opacity, setOpacity }),
+    [open, shutConsole, dock, setDock, opacity, setOpacity]
+  );
   return useMemo(
     () => ({
       on,
+      windowed,
       toggle,
-      dock,
-      setDock,
-      opacity,
-      setOpacity,
-      open,
+      toggleWindow,
+      windowGone,
+      inWindow,
       openConsole,
-      shutConsole,
+      console: consoleHere,
       home,
       takeFocus,
       paint,
@@ -257,14 +319,13 @@ export function useGameView(
     }),
     [
       on,
+      windowed,
       toggle,
-      dock,
-      setDock,
-      opacity,
-      setOpacity,
-      open,
+      toggleWindow,
+      windowGone,
+      inWindow,
       openConsole,
-      shutConsole,
+      consoleHere,
       takeFocus,
       paint,
       appProps

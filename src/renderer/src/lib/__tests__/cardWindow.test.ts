@@ -9,7 +9,7 @@ import {
   screenBox,
   windowFeatures
 } from '../cardWindow';
-import { cardWindowName, isCardWindowName } from '@shared/cardWindow';
+import { cardWindowName, GAME_WINDOW_NAME, isCardWindowName } from '@shared/cardWindow';
 
 describe("where a card's own window stands", () => {
   it('is whole px, and never smaller than a heading and a row', () => {
@@ -92,6 +92,9 @@ describe('what the activity log says of it', () => {
   it('says a window the browser refused apart from one the player closed', () => {
     expect(describeOutside('refused')).not.toBe(describeOutside('closed'));
     expect(describeOutside('refused')).toContain('refused');
+    expect(describeOutside('refused', 'classic view')).toBe(
+      'own window: the browser refused it, classic view'
+    );
   });
 });
 
@@ -265,6 +268,12 @@ describe("a card window's name", () => {
     expect(name).not.toBe(cardWindowName('festus', 'talk'));
     expect(name).not.toBe(cardWindowName('soul', 'map'));
     expect(isCardWindowName(name)).toBe(true);
+  });
+
+  it('lets the game view open its own window, under a name no card can have', () => {
+    expect(isCardWindowName(GAME_WINDOW_NAME)).toBe(true);
+    expect(GAME_WINDOW_NAME).not.toBe(cardWindowName('game-view', ''));
+    expect(GAME_WINDOW_NAME).not.toBe(cardWindowName('', 'game-view'));
   });
 
   it('is not the name of anything else a page might open', () => {

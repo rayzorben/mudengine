@@ -9,6 +9,10 @@
  * `s` waits for `e` or `w` only in a room with a diagonal starting with it;
  * Enter opens the console; `c` the character panel and `i` the pack; Esc
  * closes a panel, else brings a dragged map back; `?` opens the tutorial.
+ *
+ * It may stand in a window of its own (`GameWindow`), drawn by this window's
+ * code, so it asks its own node for the window and document (`lib/dom.ts`).
+ * There it has no console under it: Enter goes to the client window's.
  */
 import {
   memo,
@@ -39,7 +43,7 @@ import {
 } from '@shared/world';
 import { roomsWithFinds } from '@shared/finds';
 import { isFoundWay } from '@shared/memory';
-import type { GameViewState } from '../../hooks/useGameView';
+import type { GameViewControls } from '../../hooks/useGameView';
 import { useGameMap } from '../../hooks/useGameMap';
 import { useRoomArt } from '../../hooks/useRoomArt';
 import { useGameTutorial } from '../../hooks/useGameTutorial';
@@ -47,6 +51,7 @@ import { useRoundAnchor } from '../../hooks/useRoundAnchor';
 import type { SessionView } from '../../hooks/useSessionViews';
 import type { SlideOutSlot } from '../../hooks/useSlideOuts';
 import type { PopoverAnchor } from '../../lib/popover';
+import { documentOf, isElement, isHtmlElement, viewOf } from '../../lib/dom';
 import { candidatesOf } from '../../lib/gameArena';
 import {
   commandFor,
@@ -79,10 +84,11 @@ import TalkFeed from './TalkFeed';
 import type { NameIndex } from '../../lib/names';
 import TargetCard from './TargetCard';
 import ViewSwitch from '../ViewSwitch';
+import GameWindowSwitch from './GameWindowSwitch';
 import WorldCanvas, { type WorldCanvasHandle } from './WorldCanvas';
 
 export interface GameViewProps {
-  game: GameViewState;
+  game: GameViewControls;
   api: Pick<
     IpcApi,
     | 'gameMap'
@@ -162,10 +168,12 @@ function GameView({
   const [panel, setPanel] = useState<Panel | null>(null);
   const closePanel = useCallback(() => setPanel(null), []);
   // Never by itself while the console is open: it would take the caret mid-line.
-  const tutorial = useGameTutorial(config.gameView.tutorial, configKnown && !game.open);
+  // Shut, or none under the view in its own window.
+  const consoleOpen = game.console?.open === true;
+  const tutorial = useGameTutorial(config.gameView.tutorial, configKnown && !consoleOpen);
   // A frame later, once the tutorial and its hold on the caret are gone.
   const focusHome = useCallback(
-    () => window.requestAnimationFrame(() => game.home.current?.focus()),
+    () => viewOf(game.home.current).requestAnimationFrame(() => game.home.current?.focus()),
     [game.home]
   );
   const [fired, setFired] = useState<{ key: string; at: number } | null>(null);
@@ -195,9 +203,10 @@ function GameView({
     (open: boolean) => {
       setTalking(open);
       setStart((was) => readTo(was, newest));
+      const home = game.home.current;
       if (open)
-        window.requestAnimationFrame(() =>
-          document
+        viewOf(home).requestAnimationFrame(() =>
+          documentOf(home)
             .querySelector<HTMLElement>('.gv-talk-panel input, .gv-talk-panel textarea')
             ?.focus()
         );
@@ -282,14 +291,14 @@ function GameView({
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>): void => {
     if (event.ctrlKey || event.altKey || event.metaKey) return;
     // The Talk panel's composer types; its Escape goes back to the map.
-    if (event.target instanceof Element && event.target.closest('.gv-talk-panel')) {
+    if (isElement(event.target) && event.target.closest('.gv-talk-panel')) {
       if (event.key === GAME_KEYS.back) {
         event.preventDefault();
         closeTalk();
       }
       return;
     }
-    if (event.target instanceof HTMLInputElement) return;
+    if (isHtmlElement(event.target) && event.target.tagName === 'INPUT') return;
     const key = event.key.length === 1 ? event.key.toLowerCase() : event.key;
     // The tutorial reads its own keys; one that reaches here past it acts on nothing.
     if (tutorial.open) {
@@ -403,9 +412,18 @@ function GameView({
     [view.players]
   );
   const candidates = useMemo(() => candidatesOf(character), [character]);
+  // In its own window the switch brings it back here; in this one, it offers the classic view and the own window.
   const viewSwitch = useMemo(
-    () => <ViewSwitch className="gv-chip" game onToggle={game.toggle} />,
-    [game.toggle]
+    () => (
+      <>
+        {!game.windowed && <ViewSwitch className="gv-chip" game onToggle={game.toggle} />}
+        <GameWindowSwitch
+          onToggle={game.windowed ? game.toggle : game.toggleWindow}
+          windowed={game.windowed}
+        />
+      </>
+    ),
+    [game.toggle, game.toggleWindow, game.windowed]
   );
   const bound = useMemo(() => {
     const out: Partial<Record<Direction, string>> = {};
@@ -419,20 +437,17 @@ function GameView({
 
   return (
     <div
-      aria-label={t('game.aria')}
+      aria-label={game.windowed ? t('game.windowAria') : t('game.aria')}
       className="gv-root"
-      data-console={game.open ? 'open' : 'shut'}
+      data-console={consoleOpen ? 'open' : 'shut'}
       data-panel={panel ?? undefined}
       data-talk={talking ? 'open' : undefined}
       data-owns-enter="true"
       onKeyDown={onKeyDown}
       onPointerDownCapture={(event) => {
         // A press on the map goes back to command mode; the console's own bar keeps it open.
-        if (
-          game.open &&
-          !(event.target instanceof Element && event.target.closest('.gv-console-bar'))
-        )
-          game.shutConsole();
+        if (consoleOpen && !(isElement(event.target) && event.target.closest('.gv-console-bar')))
+          game.console?.shutConsole();
       }}
       ref={game.home}
       tabIndex={-1}
@@ -566,13 +581,15 @@ function GameView({
         </div>
       )}
       {tutorial.open && <GameTutorial onClosed={focusHome} tutorial={tutorial} />}
-      <ConsoleBar
-        dock={game.dock}
-        open={game.open}
-        opacity={game.opacity}
-        setDock={game.setDock}
-        setOpacity={game.setOpacity}
-      />
+      {game.console !== null && (
+        <ConsoleBar
+          dock={game.console.dock}
+          open={game.console.open}
+          opacity={game.console.opacity}
+          setDock={game.console.setDock}
+          setOpacity={game.console.setOpacity}
+        />
+      )}
     </div>
   );
 }

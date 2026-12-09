@@ -62,7 +62,7 @@ import { useSettingsApi } from './hooks/useSettingsApi';
 import { useGameView } from './hooks/useGameView';
 import { usePhoneView, withPhoneView } from './hooks/usePhoneView';
 import { useTalkPanel } from './hooks/useTalkPanel';
-import GameView from './components/game/GameView';
+import GameViews from './components/game/GameViews';
 import { useRouteOpeners } from './hooks/useRouteOpeners';
 import { useRoomMarks } from './hooks/useRoomMarks';
 import { useRecentMenu } from './hooks/useRecentMenu';
@@ -822,6 +822,8 @@ export default function App() {
     cycleDensity: cycle,
     gameView: game.on,
     toggleGameView: game.toggle,
+    gameWindow: game.windowed,
+    toggleGameWindow: game.toggleWindow,
     theme: themes,
     toggleThemes: themePicker.toggle,
     ...placement,
@@ -1271,10 +1273,8 @@ export default function App() {
           view={view}
         />
       )}
-      {game.on && !phone && (
-        <GameView
-          // One character's view (todo 20261102-2220-01); its unread mark is kept.
-          key={session}
+      {!phone && (
+        <GameViews
           feedStart={keptFor(session).feed}
           api={api}
           game={game}
