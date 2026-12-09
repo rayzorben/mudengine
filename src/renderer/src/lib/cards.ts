@@ -573,6 +573,11 @@ export interface CardLayoutApi extends CardLayout {
    */
   placeOnRail(id: CardId, box: GridBox, drawn: ReadonlyMap<CardId, GridBox>, rail: RailWidth): void;
   /**
+   * Put a floating card back on the rail, in the highest free cells where it
+   * is wanted. A dragged float stays a float, so this is how it reaches the rail.
+   */
+  dockOnRail(id: CardId): void;
+  /**
    * Stand every rail card named in `boxes` in its box, at once: auto layout.
    * A card not on the rail is left where it is; a rail card not named gives
    * up its spot and takes the highest free cells where it is wanted.

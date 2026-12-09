@@ -1064,7 +1064,7 @@ export default function App() {
             Rendered even while a drag is in flight over an empty strip, so
             there is somewhere to drop.
           */}
-          {(cards.above.length > 0 || drag.state?.live === true) && (
+          {(cards.above.length > 0 || (drag.state?.docks === true && drag.state.live)) && (
             <div
               className="dock dock-above"
               // An empty strip exists only while a drag is running, as somewhere
@@ -1164,7 +1164,7 @@ export default function App() {
             open={searchOpen}
             result={searchResult}
           />
-          {(cards.below.length > 0 || drag.state?.live === true) && (
+          {(cards.below.length > 0 || (drag.state?.docks === true && drag.state.live)) && (
             <div
               className="dock dock-below"
               data-empty={cards.below.length === 0 ? 'true' : undefined}

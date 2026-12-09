@@ -96,7 +96,7 @@ export interface CardChromes {
 }
 
 export function useCardChrome(
-  cards: PinnedLayout & Pick<CardLayoutApi, 'laneOf' | 'lift' | 'raise'>,
+  cards: PinnedLayout & Pick<CardLayoutApi, 'laneOf' | 'lift' | 'raise' | 'dockOnRail'>,
   drag: Pick<CardDrag, 'state' | 'begin'>,
   returnFocus: () => void,
   theme: Theme
@@ -243,7 +243,9 @@ export function useCardChrome(
                 onChange: (solidity: number) => cardsRef.current.setSolidity(id, solidity)
               },
               pinned: floating.pinned === true,
-              onPin: (next: boolean) => cardsRef.current.pin(id, next)
+              onPin: (next: boolean) => cardsRef.current.pin(id, next),
+              // A float stays a float when dragged (user, 2026-12-08); this puts it on the rail.
+              ...(movable ? { onDock: () => cardsRef.current.dockOnRail(id) } : {})
             }
           : {})
       };

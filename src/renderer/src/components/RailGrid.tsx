@@ -69,7 +69,8 @@ function RailGrid({ layout, render, grid, drag }: RailGridProps) {
   const { publish } = grid;
   useLayoutEffect(() => publish(drawn.boxes, drawn.width), [publish, drawn.boxes, drawn.width]);
 
-  const dragging = drag?.live === true;
+  // A float in hand cannot land here, so the rail opens no rows for it.
+  const dragging = drag?.live === true && drag.docks;
   const landing =
     dragging && drag.target.where === 'grid' ? { id: drag.id, box: drag.target.box } : null;
   const own = landing ? drawn.boxes.get(landing.id) : undefined;

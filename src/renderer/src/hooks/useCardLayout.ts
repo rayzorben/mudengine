@@ -130,6 +130,9 @@ export function solidityForFill(fill: number): number {
  */
 const DEFAULT_FLOAT_FILL = 0.9;
 
+/** The activity log's line for a float put on the rail by its Dock button. */
+const DOCKED_ON_RAIL = 'docked: on the rail';
+
 /** A card dropped over the console with no size of its own gets this one. */
 export const DEFAULT_FLOAT = {
   w: 0.26,
@@ -389,6 +392,12 @@ function without(current: CardLayout, id: CardId): CardLayout {
     // The rail its spots and sizes are cells of goes with them.
     columns: current.columns
   };
+}
+
+/** A card joins the rail with no spot, so it takes the highest free cells where it is wanted. */
+function onRail(current: CardLayout, id: CardId): CardLayout {
+  const base = without(current, id);
+  return { ...base, rail: [...base.rail, id] };
 }
 
 /**
@@ -842,8 +851,7 @@ export function useCardLayout(session: SessionId): CardLayoutApi {
       },
       show: (id) => {
         if (!layout.away.includes(id)) return;
-        const base = without(layout, id);
-        store({ ...base, rail: [...base.rail, id] });
+        store(onRail(layout, id));
       },
       dock: (id, strip, index) => {
         if (isFixedCard(id)) return;
@@ -855,6 +863,13 @@ export function useCardLayout(session: SessionId): CardLayoutApi {
         if (isFixedCard(id)) return;
         const next = placed(layout, id, box, drawn, rail);
         if (next !== layout) store(next);
+      },
+      dockOnRail: (id) => {
+        const found = layout.floats.find((entry) => entry.id === id);
+        if (isFixedCard(id) || found === undefined || found.outside !== undefined) return;
+        // Recorded before it is stored, as every change a person makes is.
+        window.mudengine.cardSettings(session, id, DOCKED_ON_RAIL);
+        store(onRail(layout, id));
       },
       placeAll: (boxes, rail) => {
         let next = layout;

@@ -34,6 +34,7 @@ export type IconName =
   | 'users'
   | 'popout'
   | 'popin'
+  | 'dock'
   | 'enlarge'
   | 'reduce'
   | 'route'
@@ -213,6 +214,15 @@ const ICONS: Record<IconName, ReactNode> = {
       <path d="M13.5 4H18a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-4.5" />
       <path d="M9 8l-4 4 4 4" />
       <path d="M5 12h10" />
+    </>
+  ),
+  /* A frame with its right-hand column, and an arrow into it: back on the rail. */
+  dock: (
+    <>
+      <rect x="3" y="4" width="18" height="16" rx="2" />
+      <path d="M15 4v16" />
+      <path d="M6 12h6" />
+      <path d="M9.5 9l2.5 3-2.5 3" />
     </>
   ),
   /* Two arrows out to opposite corners: draw the card large. */

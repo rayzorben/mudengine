@@ -38,6 +38,12 @@ export interface DragState {
   /** True once the pointer has moved far enough that this is a drag, not a click. */
   live: boolean;
   /**
+   * Whether it can land on the rail or in a strip. A card already floating
+   * stays floating wherever it is let go (user, 2026-12-08): the Dock
+   * button puts it back on the rail.
+   */
+  docks: boolean;
+  /**
    * The shape of what was picked up — the card's own box, or a put-away
    * card's chip — so the ghost is that shape and the gap opened for it on a
    * lane is that size. Somebody dragging a card should feel the card move,
@@ -81,6 +87,11 @@ interface Origin {
   size: DragState['size'];
   /** Where inside the grabbed box the pointer took hold. */
   hold: DragState['grab'];
+}
+
+/** Whether what is in hand can land on the rail or in a strip (`DragState.docks`). */
+function docks(at: Origin): boolean {
+  return !at.floating;
 }
 
 /**
@@ -209,39 +220,18 @@ export function useCardDrag(
     return found;
   }, []);
 
-  /** Which lane and index the pointer is over, or a float if it is over none. */
-  const targetFor = useCallback(
-    (x: number, y: number): DropTarget => {
-      const at = origin.current;
-      if (!at) return { where: 'float' };
-      /*
-       * The strips first.
-       *
-       * They overlay the console's edges while a drag is running, so where they
-       * overlap the rail's box the nearer intent is the strip: somebody holding a
-       * card over the foot of the console means the foot of the console.
-       */
-      for (const strip of measure()) {
-        const { box } = strip;
-        if (x < box.left || x > box.right || y < box.top || y > box.bottom) continue;
-        // Between the two cards whose midpoints straddle the pointer. The same
-        // rule the tab rail drags by, stated once in `lib/reorder.ts`: two
-        // copies of it drift into an indicator that points at one gap while the
-        // drop lands in another.
-        return { where: 'lane', lane: strip.lane, index: insertionIndex(strip.slots, x) };
-      }
-      const cells = gridTarget(at, x, y);
-      if (cells !== null) return cells;
-      /*
-       * Then a card already over the console to line up with.
-       *
-       * Hit-tested on the dragged card's **own box** rather than on the
-       * pointer: what the player is lining up is the card's edge, and where
-       * they happen to have grabbed it decides nothing. A float has already
-       * moved under the hand by the time this runs, so the box is computed
-       * from the pointer and the hold rather than read back from the DOM —
-       * one formula for a float that is following and a ghost that is not.
-       */
+  /**
+   * Over the console: a card already there to line up with, else a float.
+   *
+   * Hit-tested on the dragged card's **own box** rather than on the
+   * pointer: what the player is lining up is the card's edge, and where
+   * they happen to have grabbed it decides nothing. A float has already
+   * moved under the hand by the time this runs, so the box is computed
+   * from the pointer and the hold rather than read back from the DOM —
+   * one formula for a float that is following and a ghost that is not.
+   */
+  const floatTarget = useCallback(
+    (at: Origin, x: number, y: number): DropTarget => {
       const dragged: SnapBox = {
         x: x - at.hold.dx,
         y: y - at.hold.dy,
@@ -263,7 +253,37 @@ export function useCardDrag(
       }
       return { where: 'float' };
     },
-    [gridTarget, measure, neighbours]
+    [neighbours]
+  );
+
+  /** Which lane and index the pointer is over, or a float if it is over none. */
+  const targetFor = useCallback(
+    (x: number, y: number): DropTarget => {
+      const at = origin.current;
+      if (!at) return { where: 'float' };
+      // A card already floating stays floating (user, 2026-12-08).
+      if (!docks(at)) return floatTarget(at, x, y);
+      /*
+       * The strips first.
+       *
+       * They overlay the console's edges while a drag is running, so where they
+       * overlap the rail's box the nearer intent is the strip: somebody holding a
+       * card over the foot of the console means the foot of the console.
+       */
+      for (const strip of measure()) {
+        const { box } = strip;
+        if (x < box.left || x > box.right || y < box.top || y > box.bottom) continue;
+        // Between the two cards whose midpoints straddle the pointer. The same
+        // rule the tab rail drags by, stated once in `lib/reorder.ts`: two
+        // copies of it drift into an indicator that points at one gap while the
+        // drop lands in another.
+        return { where: 'lane', lane: strip.lane, index: insertionIndex(strip.slots, x) };
+      }
+      const cells = gridTarget(at, x, y);
+      if (cells !== null) return cells;
+      return floatTarget(at, x, y);
+    },
+    [floatTarget, gridTarget, measure]
   );
 
   const begin = useCallback(
@@ -315,6 +335,7 @@ export function useCardDrag(
         y: event.clientY,
         target: { where: 'float' },
         live: false,
+        docks: docks(origin.current),
         shape,
         size,
         grab: hold
@@ -338,7 +359,7 @@ export function useCardDrag(
         Math.abs(event.clientX - at.x) > tuning().dragSlop ||
         Math.abs(event.clientY - at.y) > tuning().dragSlop;
       const live = far || (latest.current?.live ?? false);
-      if (live) scrollAtEdge(rail, rail.frame()?.cell ?? 0, event.clientY);
+      if (live && docks(at)) scrollAtEdge(rail, rail.frame()?.cell ?? 0, event.clientY);
       // The pointer goes on reporting past the window's edge while its button is held.
       const target: DropTarget = leftTheWindow(event.clientX, event.clientY, viewportNow())
         ? { where: 'outside' }
@@ -349,8 +370,8 @@ export function useCardDrag(
        * being lifted off the rail is represented by a ghost until it is
        * dropped. It goes on following while a snap is offered — the card
        * stays under the hand and the indicator shows where releasing would
-       * put it, which is the whole question the indicator answers. Over a
-       * lane it stops, because there the opened gap is the indicator.
+       * put it, which is the whole question the indicator answers. Past the
+       * window's edge it stops, where it opens in a window of its own.
        */
       if (live && at.floating && (target.where === 'float' || target.where === 'snap')) {
         const workspace = workspaceRef.current?.getBoundingClientRect();
@@ -369,6 +390,7 @@ export function useCardDrag(
         y: event.clientY,
         target,
         live,
+        docks: docks(at),
         shape: at.shape,
         size: at.size,
         grab: at.hold

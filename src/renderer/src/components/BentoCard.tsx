@@ -258,6 +258,11 @@ export interface BentoCardProps {
   outside?: boolean;
   onWindow?(next: boolean): void;
   /**
+   * Put this floating card on the rail. A float stays a float wherever
+   * it is dragged (user, 2026-12-08), so this is how it reaches the rail.
+   */
+  onDock?(): void;
+  /**
    * Whether this card is drawn large over the window, and the control that
    * does it and puts it back. The card keeps its place in the layout, so it
    * comes back to the box it left.
@@ -331,6 +336,7 @@ export type CardChrome = Pick<
   | 'onPin'
   | 'outside'
   | 'onWindow'
+  | 'onDock'
   | 'enlarged'
   | 'onEnlarge'
   | 'rolled'
@@ -369,6 +375,7 @@ export default function BentoCard({
   onPin,
   outside,
   onWindow,
+  onDock,
   enlarged,
   onEnlarge,
   rolled,
@@ -502,6 +509,10 @@ export default function BentoCard({
             run: (anchor: HTMLElement) => setTuner((open) => (open ? null : anchor))
           }
         ]
+      : []),
+    // Under the gear on a float, since a dragged float never docks.
+    ...(onDock
+      ? [{ id: 'dock', label: t('cards.chrome.dock'), icon: 'dock' as const, run: onDock }]
       : []),
     // Under the gear, so it is drawn on all but the shortest card.
     ...(onEnlarge

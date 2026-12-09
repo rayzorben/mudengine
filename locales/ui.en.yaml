@@ -3755,6 +3755,7 @@ cards:
     unpin: 'Unpin: follow the shown character'
     ownWindow: 'Own window: move it to another monitor'
     backInside: 'Back inside: put it over the console'
+    dock: 'Dock: put it on the rail'
     enlarge: 'Enlarge: fill most of the window'
     reduce: 'Reduce: put it back in its place'
     closeEnlarged: 'Close: put it back in its place'

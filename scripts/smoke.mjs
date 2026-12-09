@@ -11652,7 +11652,44 @@ const agree = (rows, pick) => Math.max(...rows.map(pick)) - Math.min(...rows.map
     await waitFor(async () =>
       evaluate(`!!document.querySelector('${liftedFloat} > .card .card-grip')`)
     );
-    const grip = await boxOf(`${liftedFloat} > .card .card-grip`);
+    /*
+     * A float dragged onto the rail and let go there stays a float (user,
+     * 2026-12-08). While it is held there the drag is seen running, which is
+     * the control for the landing box and empty strips not being drawn.
+     */
+    await evaluate(`(document.querySelector('.workspace > .rail').scrollTop = 0, true)`);
+    const floatGrip = await boxOf(`${liftedFloat} > .card .card-grip`);
+    const gridAt = await boxOf('.rail-grid');
+    let heldOverRail = null;
+    await drag(floatGrip, { x: gridAt.x, y: gridAt.top + 6 }, async () => {
+      heldOverRail = await evaluate(`({
+        dragging: !!document.querySelector('.workspace[data-dragging]'),
+        landing: !!document.querySelector('.rail-slot'),
+        strips: document.querySelectorAll('.dock[data-empty]').length
+      })`);
+      return heldOverRail.dragging;
+    });
+    check(
+      heldOverRail?.dragging === true && !heldOverRail.landing && heldOverRail.strips === 0,
+      'a float held over the rail shows no landing box and opens no empty strip',
+      JSON.stringify(heldOverRail)
+    );
+    await waitFor(async () => evaluate(`!document.querySelector('.workspace[data-dragging]')`));
+    check(
+      (await evaluate(`!!document.querySelector('${liftedFloat}')`)) &&
+        !(await railOrder()).includes(lifting[0]),
+      'and let go over the rail, it is still floating'
+    );
+    /*
+     * So the strip is reached from the rail: the float's Dock button puts it
+     * there first.
+     */
+    await evaluate(
+      `document.querySelector('${liftedFloat} .card-action[data-action="dock"]')?.click()`
+    );
+    const railGrip = `.rail [data-card="${lifting[0]}"] .card-grip`;
+    await shown(railGrip);
+    const grip = await boxOf(railGrip);
     /*
      * The bottom edge of the console: the strip appears there mid-drag, which
      * is what gives the drop somewhere to land — and it appears *because* of
@@ -11712,16 +11749,19 @@ const agree = (rows, pick) => Math.max(...rows.map(pick)) - Math.min(...rows.map
     check(floating, 'and the card is floating again');
   }
 
-  // And back. A card that can only be lifted off is a card someone loses.
-  await shown(`${liftedFloat} > .card .card-grip`);
-  const back = await boxOf(`${liftedFloat} > .card .card-grip`);
-  // Onto the grid's top row, under the rail head, which no card drops on.
-  await evaluate(`(document.querySelector('.workspace > .rail').scrollTop = 0, true)`);
-  const gridBox = await boxOf('.rail-grid');
-  await drag(back, { x: gridBox.x, y: gridBox.top + 6 }, gapIn('.rail-grid'));
+  // And back. A card that can only be lifted off is a card someone loses. A
+  // float is not dragged onto the rail (user, 2026-12-08); its Dock button
+  // puts it there.
+  await shown(`${liftedFloat} .card-action[data-action="dock"]`);
+  await evaluate(
+    `document.querySelector('${liftedFloat} .card-action[data-action="dock"]')?.click()`
+  );
   check(
-    (await railOrder()).includes(lifting[0]),
-    'and dragging it back onto the rail docks it again'
+    await readUntil(
+      async () => (await railOrder()).includes(lifting[0]),
+      (found) => found
+    ),
+    'and its Dock button puts it back on the rail'
   );
   check(!(await evaluate(`!!document.querySelector('${liftedFloat}')`)), 'and it no longer floats');
 }
@@ -14697,15 +14737,16 @@ const agree = (rows, pick) => Math.max(...rows.map(pick)) - Math.min(...rows.map
     'and, once that member answered @health, the figure over the maximum',
     JSON.stringify(members.map((m) => m.health))
   );
-  // Party ships floating; its row is measured on the rail, so it is docked.
+  // Party ships floating; its row is measured on the rail, so it is docked,
+  // by its Dock button, since a dragged float stays a float (2026-12-08).
   await evaluate(`(document.querySelector('.workspace > .rail').scrollTop = 0, true)`);
-  await shown('[data-card-float="party"] > .card .card-grip');
-  const partyGrip = await boxOf('[data-card-float="party"] > .card .card-grip');
-  const partyGrid = await boxOf('.rail-grid');
-  await drag(partyGrip, { x: partyGrid.x, y: partyGrid.top + 6 }, gapIn('.rail-grid'));
+  await shown('[data-card-float="party"] .card-action[data-action="dock"]');
+  await evaluate(
+    `document.querySelector('[data-card-float="party"] .card-action[data-action="dock"]')?.click()`
+  );
   check(
     await shown('.rail .party-card'),
-    'the Party card, floating as shipped, docks onto the rail'
+    'the Party card, floating as shipped, docks onto the rail by its Dock button'
   );
   // A number, not a box: a missing rail reads as NaN and fails the checks by
   // name rather than throwing out of the harness.
