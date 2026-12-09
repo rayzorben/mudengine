@@ -57,6 +57,7 @@ import {
 import type { Pace } from '../../shared/walk';
 import type { SessionModule } from './Module';
 import { stoppedByPerson } from './personStop';
+import { QuestParty, type QuestPartyRemotes } from './QuestParty';
 
 export interface QuestRunPlanner {
   /** Where the character stands, or null while unplaced. */
@@ -110,6 +111,8 @@ export interface QuestRunPlanner {
   said(command: string): void;
   /** What this character has been watched doing about each quest. */
   watched(): QuestWatched;
+  /** The remotes the members taken along are asked and told through. */
+  partyRemotes(): QuestPartyRemotes;
 }
 
 export interface QuestRunEvents {
@@ -205,6 +208,8 @@ export class QuestRunner implements SessionModule {
   private lastPublished: string | null = null;
   /** What the last run ended as, so the card can say it after the fact. */
   private idle: QuestRunProgress = IDLE_QUEST_RUN;
+  /** The party members this run takes along. */
+  private readonly party: QuestParty;
 
   constructor(
     private config: QuestsConfig,
@@ -213,7 +218,9 @@ export class QuestRunner implements SessionModule {
     private readonly planner: QuestRunPlanner,
     private readonly events: QuestRunEvents = {},
     private readonly now: () => number = () => Date.now()
-  ) {}
+  ) {
+    this.party = new QuestParty(queue, () => planner.partyRemotes(), events.notice);
+  }
 
   configure(config: QuestsConfig, enabled: boolean): void {
     this.config = config;
@@ -241,9 +248,17 @@ export class QuestRunner implements SessionModule {
    *
    * The switch first, then whatever else has the character: a route the
    * player is walking is theirs and is not superseded, and a lap is held
-   * rather than ended, which is `Supplies`' rule.
+   * rather than ended, which is `Supplies`' rule. `members` are the party
+   * members taken along (`QuestParty`), which only a leader has; null is a
+   * list the window sent that held something other than names.
    */
-  start(plan: QuestPlan, quest: Quest, state: CharacterState): string | null {
+  start(
+    plan: QuestPlan,
+    quest: Quest,
+    state: CharacterState,
+    members: readonly string[] | null = []
+  ): string | null {
+    if (members === null) return this.refuseStart(t('automation.quests.party.refusalNames'));
     if (!this.enabled || !this.config.enabled) {
       return this.refuseStart(t('automation.quests.refusalSwitchedOff'));
     }
@@ -257,7 +272,11 @@ export class QuestRunner implements SessionModule {
       return this.refuseStart(t('automation.quests.refusalWalking'));
     }
     if (this.planner.busy()) return this.refuseStart(t('automation.quests.refusalEscaping'));
+    if (members.length > 0 && state.party.following !== null) {
+      return this.refuseStart(t('automation.quests.party.refusalFollowing'));
+    }
 
+    this.party.start(members);
     this.run = {
       plan,
       quest,
@@ -285,6 +304,12 @@ export class QuestRunner implements SessionModule {
       }),
       'quest-run'
     );
+    if (members.length > 0) {
+      this.events.notice?.(
+        t('automation.quests.party.along', { who: members.join(', ') }),
+        'quest-run'
+      );
+    }
     this.events.decided?.({
       at: this.now(),
       action: ACTION,
@@ -954,6 +979,9 @@ export class QuestRunner implements SessionModule {
     } else {
       command = act.phrase;
     }
+    // The members taken along are asked what the step takes before anyone acts; a retry is the leader's roll alone.
+    const along = run.tries === 0 ? this.party.ready(run.at, realm.takes, state) : [];
+    if (along === null) return;
     const before = new Map<number, number>();
     for (const item of [
       ...realm.takes,
@@ -970,11 +998,10 @@ export class QuestRunner implements SessionModule {
       before,
       pack
     };
-    const sent = this.send(
-      command,
-      t('automation.quests.reasonAct', { nth }),
-      () => void (pack.sentAt = this.now())
-    );
+    const sent = this.send(command, t('automation.quests.reasonAct', { nth }), () => {
+      pack.sentAt = this.now();
+      this.party.relay(command, along, state);
+    });
     if (!sent) return;
     this.events.notice?.(
       run.tries > 0
@@ -1332,6 +1359,7 @@ export class QuestRunner implements SessionModule {
   }
 
   private takeBack(): void {
+    this.party.takeBack();
     this.queue.cancel(
       (intent) => intent.coalesceKey === ACT_KEY || intent.coalesceKey === AFTER_KEY
     );
@@ -1374,7 +1402,8 @@ export class QuestRunner implements SessionModule {
       phase: this.phaseWord(run.phase),
       detail: this.detailOf(run),
       reason: null,
-      tries: run.tries
+      tries: run.tries,
+      party: [...this.party.along]
     };
   }
 

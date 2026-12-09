@@ -13,7 +13,7 @@
  */
 import { t } from '../app/i18n';
 import { tuning } from '../app/tuning';
-import type { PartyStoppers } from '../automation/PartyStoppers';
+import { wayQuestion, type PartyStoppers } from '../automation/PartyStoppers';
 import type { SafetyDecision } from '../../shared/automation';
 import type { Block } from '../../shared/blocks';
 import { partyMembers, packRows, type CharacterState } from '../../shared/character';
@@ -213,7 +213,7 @@ export class StopperOutfit {
     // A member is asked only for what the spell names: a ward is used by this client alone.
     const leading = state.party.following === null && stopper.items.length > 0;
     const members = leading ? partyMembers(state) : [];
-    const { asking, answers } = this.parts.stoppers.settle(stopper, members);
+    const { asking, answers } = this.parts.stoppers.settle(wayQuestion(stopper), members);
     if (asking.length > 0) {
       const said = this.phase.kind === 'asking' ? this.phase.said : null;
       job.held = true;

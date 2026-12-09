@@ -181,8 +181,8 @@ const api: WireApi = {
     ipcRenderer.invoke(Invoke.questErrand, session, step.block, step.to),
   questPlan: (session, step, marked) =>
     ipcRenderer.invoke(Invoke.questPlan, session, step.block, step.to, marked),
-  questRun: (session, step, marked) =>
-    ipcRenderer.invoke(Invoke.questRun, session, step.block, step.to, marked),
+  questRun: (session, step, marked, party) =>
+    ipcRenderer.invoke(Invoke.questRun, session, step.block, step.to, marked, [...party]),
   questReach: (session, marks) => ipcRenderer.invoke(Invoke.questReach, session, marks),
   gearChoices: (session) => ipcRenderer.invoke(Invoke.gearChoices, session),
   gearBlessItems: (session) => ipcRenderer.invoke(Invoke.gearBlessItems, session),

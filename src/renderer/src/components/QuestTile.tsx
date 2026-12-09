@@ -2,6 +2,7 @@ import { memo } from 'react';
 
 import Icon, { type IconName } from './Icon';
 import { Reward } from './QuestName';
+import RunAlong from './RunAlong';
 import StepBar from './viz/StepBar';
 import { useRunPress } from '../hooks/useRunPress';
 import { keepFocus } from '../lib/focus';
@@ -56,7 +57,9 @@ export interface QuestTileProps {
   onOpen(id: number): void;
   onHide(id: number): void;
   onPlan: ((id: number, step: StepRef) => void) | null;
-  onRun: ((id: number, step: StepRef) => Promise<string | null>) | null;
+  onRun: ((id: number, step: StepRef, party: readonly string[]) => Promise<string | null>) | null;
+  /** The members a run may take along: the party this character leads, or none. */
+  party: readonly string[];
   onName?: ((name: string, anchor: HTMLElement) => void) | null;
 }
 
@@ -99,13 +102,15 @@ function QuestTile({
   onHide,
   onPlan,
   onRun,
+  party,
   onName
 }: QuestTileProps): React.JSX.Element {
   const target = next === null ? null : stepRefOf(next);
   const press = useRunPress(
-    onRun === null ? null : (step: StepRef) => onRun(id, step),
+    onRun === null ? null : (step: StepRef, along: readonly string[]) => onRun(id, step, along),
     target,
-    run
+    run,
+    party
   );
   const doing = group === 'open' || group === 'later';
   const act = next === null ? null : askWords(next);
@@ -205,6 +210,7 @@ function QuestTile({
           )}
         </div>
       )}
+      {press.choosing && <RunAlong onCancel={press.cancel} onGo={press.go} party={party} />}
       {press.refused !== null && (
         <p className="quiet-note">{t('cards.quests.plan.runRefused', { reason: press.refused })}</p>
       )}

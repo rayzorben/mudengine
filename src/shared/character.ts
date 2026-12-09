@@ -2105,6 +2105,11 @@ export function partyMembers(state: CharacterState): string[] {
   return joinedMembers(state).map((member) => member.name);
 }
 
+/** The members of the party this character leads: none while it follows somebody. */
+export function ledMembers(state: CharacterState): string[] {
+  return state.party.following === null ? partyMembers(state) : [];
+}
+
 /** Whether anybody besides this character has joined its party. */
 export function inAParty(state: CharacterState): boolean {
   return joinedMembers(state).length > 0;

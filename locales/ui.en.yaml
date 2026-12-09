@@ -1968,6 +1968,7 @@ terminal:
   questRun:
     aria: Quest run
     toRank: to rank {to}
+    along: with {who}
     walkSteps: '{done}/{total} steps'
     stepOf: step {nth} of {count}
     phase:
@@ -3495,6 +3496,16 @@ cards:
     # character stands — steps, never rooms. `by.*` is how each item is got,
     # split around the realm names that are controls; `snag.*` is what the
     # realm states would stop it being carried unattended.
+    # Which party members a run takes along, asked when a leader presses Run it.
+    along:
+      head: Take party members along
+      note: Each member picked is asked whether they carry what each step takes, and says each
+        ask with you.
+      run:
+        one: Run it with 1 member
+        many: 'Run it with {count} members'
+      runAlone: Run it alone
+      cancel: Cancel
     plan:
       back: Back to the steps
       blocked: Blocked
@@ -8286,7 +8297,7 @@ automation:
     refusalNotTaken: 'the game did not confirm handing {item} to {who}'
     refusalWealthSilent: '{who} did not answer @wealth, so whether they can buy {item} is not known'
     refusalMemberPurse: '{who} cannot cover {item} at {price}'
-    lapsed: '{who} did not answer about {spell} in time.'
+    lapsed: '{who} did not answer about {what} in time.'
     abandoned: 'Stopped buying for the party: {reason}'
     abandonedDied: the character died
     abandonedLeftRealm: the character left the realm
@@ -8449,6 +8460,20 @@ automation:
     refusalCounterUnmoved: Step {nth} was sent and the counter stayed at {rank}, short of {to}.
       Check its requirements by hand.
     refusalRollFailed: 'Step {nth} rolled {tries} times and never passed.'
+    # The party members a run takes along (`QuestParty`).
+    party:
+      along: 'Taking {who} along: each ask goes to them too, and they are asked for the items
+        each step takes.'
+      refusalFollowing: This character follows a leader. Only the leader can take members along.
+      refusalNames: The members to take along were not all player names.
+      notInParty: 'Left out of the rest of the quest, no longer in the party: {who}.'
+      lacks: '{who} does not carry {item}, so they are left out of this step.'
+      silent: '{who} did not say whether they carry {item}. They are told the step anyway.'
+      unnamed: Item {id} has no name in the realm data, so the party is not asked for it.
+      reasonRelay: 'telling the party to {command}'
+      relayedParty: 'Told the party to {command} (.@party): {who}.'
+      relayedDo: 'Told {who} to {command} (@do).'
+      relayRefused: 'The command queue would not tell {who} to {command}.'
     refusalRollUnreadable: Step {nth} involves a roll and this realm shows no counter, so whether it
       passed cannot be read. Do it by hand.
     refusalPackUnmoved: Step {nth} was sent and your inventory did not change; this realm shows no

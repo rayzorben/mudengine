@@ -297,7 +297,7 @@ describe('the plan to a step', () => {
         () =>
           manager!.character.abilities?.complete === true && manager!.character.room.number === 2
       );
-      expect(await manager!.questDesk.run({ block: 1, to: 1 }, null)).toBeNull();
+      expect(await manager!.questDesk.run({ block: 1, to: 1 }, null, [])).toBeNull();
       // Step one is this character's to do, not assumed done off the last one's rank.
       expect(manager!.questDesk.progress).toMatchObject({
         status: 'running',

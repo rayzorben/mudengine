@@ -1590,6 +1590,8 @@ export interface QuestRunProgress {
   reason: string | null;
   /** Tries spent on the step's roll so far, where it rolls. */
   tries: number;
+  /** The party members taken along, told each ask; empty for a run alone. */
+  party: string[];
 }
 
 export const IDLE_QUEST_RUN: QuestRunProgress = {
@@ -1601,7 +1603,8 @@ export const IDLE_QUEST_RUN: QuestRunProgress = {
   phase: null,
   detail: null,
   reason: null,
-  tries: 0
+  tries: 0,
+  party: []
 };
 
 /** Whether a run, under way or ended, is the one asked to reach this step. */
@@ -1681,6 +1684,24 @@ export function asStepRef(block: unknown, to: unknown): StepRef | null {
   if (typeof block !== 'number' || !Number.isInteger(block)) return null;
   if (to !== null && (typeof to !== 'number' || !Number.isInteger(to))) return null;
   return { block, to };
+}
+
+/** The most members a run takes along: more than any realm's party holds. */
+const MOST_ALONG = 20;
+
+/**
+ * The party members a run takes along, off the wire, or null where any entry
+ * is not a player's name: each is put into a telepath, so a space or a `;`
+ * would be a second command. Absent is a run alone.
+ */
+export function asMembersAlong(value: unknown): string[] | null {
+  if (value === undefined) return [];
+  if (!Array.isArray(value) || value.length > MOST_ALONG) return null;
+  const names = value.filter((each): each is string => typeof each === 'string');
+  if (names.length !== value.length || names.some((name) => !/^[A-Za-z]{1,30}$/.test(name))) {
+    return null;
+  }
+  return names;
 }
 
 /**

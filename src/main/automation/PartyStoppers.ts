@@ -1,6 +1,7 @@
 /**
- * A leader's question to each party member about what stops a room's spell
- * on the way (todo 20261021-1200-01): `@stoppers 690,691,1181,3609` to a
+ * A leader's question to each party member about what they carry: what stops
+ * a room's spell on the way (todo 20261021-1200-01), or what a quest step
+ * takes (`QuestParty`): `@stoppers 690,691,1181,3609` to a
  * member whose `@version` named this client, answered `{yes: 690}` or
  * `{no}`; `@have <name>` per item, in the realm's order, to anyone else,
  * stopping at the first `{yes: 1}` (the captured shape). An answer is kept
@@ -18,6 +19,18 @@ import { playerKey } from '../../shared/players';
 import type { RemoteReply } from '../../shared/remotes';
 import type { WayStopper } from '../world/navigation/stoppers';
 
+/** Whether a member carries one of `items`, its answer kept under `key`; `name` is what the notices call it. */
+export interface CarryQuestion {
+  key: string;
+  name: string;
+  items: ReadonlyArray<{ id: number; name: string }>;
+}
+
+/** A way's spell as the question its stoppers answer. */
+export function wayQuestion(stopper: WayStopper): CarryQuestion {
+  return { key: `spell:${stopper.spell}`, name: stopper.name, items: stopper.items };
+}
+
 export type StopperAnswer =
   | { kind: 'has'; item: number }
   | { kind: 'lacks' }
@@ -34,7 +47,7 @@ export interface PartyStopperEvents {
 
 interface Pending {
   who: string;
-  question: WayStopper;
+  question: CarryQuestion;
   /** Which of the question's items a `@have` is out for. */
   index: number;
   viaHave: boolean;
@@ -44,8 +57,8 @@ interface Pending {
 }
 
 export class PartyStoppers {
-  /** Each member's answer per spell, by `playerKey`. */
-  private readonly answers = new Map<string, Map<number, StopperAnswer>>();
+  /** Each member's answer per question, by `playerKey`. */
+  private readonly answers = new Map<string, Map<string, StopperAnswer>>();
   private readonly pending = new Map<string, Pending>();
   /** `@wealth` out to a member, by key, since when. */
   private readonly wealthAsked = new Map<string, { who: string; at: number }>();
@@ -58,18 +71,18 @@ export class PartyStoppers {
   ) {}
 
   /**
-   * The members' answers for this spell, asking each who has not answered and
-   * is not being asked. `asking` is who the caller still waits for.
+   * The members' answers to this question, asking each who has not answered
+   * and is not being asked. `asking` is who the caller still waits for.
    */
   settle(
-    question: WayStopper,
+    question: CarryQuestion,
     members: readonly string[]
   ): { asking: string[]; answers: Map<string, StopperAnswer> } {
     const asking: string[] = [];
     const answers = new Map<string, StopperAnswer>();
     for (const who of members) {
       const key = playerKey(who);
-      const known = this.answers.get(key)?.get(question.spell);
+      const known = this.answers.get(key)?.get(question.key);
       if (known !== undefined) {
         answers.set(who, known);
         continue;
@@ -80,7 +93,7 @@ export class PartyStoppers {
       }
       const viaHave = !this.events.runsThisClient(who);
       if (this.send(who, question, 0, viaHave)) asking.push(who);
-      else answers.set(who, this.record(who, question.spell, { kind: 'silent' }));
+      else answers.set(who, this.record(who, question.key, { kind: 'silent' }));
     }
     return { asking, answers };
   }
@@ -108,6 +121,11 @@ export class PartyStoppers {
     this.purses.delete(key);
   }
 
+  /** Forgets one answer, so the next `settle` asks it again: a quest step may have taken the item. */
+  drop(who: string, question: string): void {
+    this.answers.get(playerKey(who))?.delete(question);
+  }
+
   /** A reply from `from`, read against the question out to them. Whether it was read. */
   heard(from: string, reply: RemoteReply): boolean {
     const key = playerKey(from);
@@ -124,16 +142,16 @@ export class PartyStoppers {
       case 'yes': {
         const item = viaHave ? question.items[index]?.id : reply.figure;
         const named = item !== undefined && question.items.some((each) => each.id === item);
-        this.record(from, question.spell, named ? { kind: 'has', item } : { kind: 'silent' });
+        this.record(from, question.key, named ? { kind: 'has', item } : { kind: 'silent' });
         return true;
       }
       case 'no':
         if (viaHave && index + 1 < question.items.length)
           this.send(from, question, index + 1, true);
-        else this.record(from, question.spell, { kind: 'lacks' });
+        else this.record(from, question.key, { kind: 'lacks' });
         return true;
       case 'refused':
-        this.record(from, question.spell, { kind: 'silent' });
+        this.record(from, question.key, { kind: 'silent' });
         return true;
       default:
         return false;
@@ -166,10 +184,10 @@ export class PartyStoppers {
       const lapses = out.deliveredAt === null ? out.at + replyMs : out.deliveredAt + stopperReplyMs;
       if (now < lapses) continue;
       this.events.notice?.(
-        t('automation.stoppers.lapsed', { who: out.who, spell: out.question.name }),
+        t('automation.stoppers.lapsed', { who: out.who, what: out.question.name }),
         'party-stoppers'
       );
-      this.record(out.who, out.question.spell, { kind: 'silent' });
+      this.record(out.who, out.question.key, { kind: 'silent' });
     }
     for (const [key, out] of [...this.wealthAsked]) {
       if (out.at > now - replyMs) continue;
@@ -185,7 +203,7 @@ export class PartyStoppers {
     this.purses.clear();
   }
 
-  private send(who: string, question: WayStopper, index: number, viaHave: boolean): boolean {
+  private send(who: string, question: CarryQuestion, index: number, viaHave: boolean): boolean {
     const taken = viaHave
       ? this.events.ask(who, 'have', question.items[index]!.name)
       : this.events.ask(who, 'stoppers', question.items.map((item) => item.id).join(','));
@@ -196,11 +214,11 @@ export class PartyStoppers {
     return taken;
   }
 
-  private record(who: string, spell: number, answer: StopperAnswer): StopperAnswer {
+  private record(who: string, question: string, answer: StopperAnswer): StopperAnswer {
     const key = playerKey(who);
     this.pending.delete(key);
-    const known = this.answers.get(key) ?? new Map<number, StopperAnswer>();
-    known.set(spell, answer);
+    const known = this.answers.get(key) ?? new Map<string, StopperAnswer>();
+    known.set(question, answer);
     this.answers.set(key, known);
     return answer;
   }

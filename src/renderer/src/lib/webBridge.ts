@@ -343,8 +343,8 @@ export function createWebBridge(onRenewed: () => void, signal: AbortSignal): Ipc
     questErrand: (session, step) => invoke(Invoke.questErrand, session, step.block, step.to),
     questPlan: (session, step, marked) =>
       invoke(Invoke.questPlan, session, step.block, step.to, marked),
-    questRun: (session, step, marked) =>
-      invoke(Invoke.questRun, session, step.block, step.to, marked),
+    questRun: (session, step, marked, party) =>
+      invoke(Invoke.questRun, session, step.block, step.to, marked, [...party]),
     questReach: (session, marks) => invoke(Invoke.questReach, session, marks),
     gearChoices: (session) => invoke(Invoke.gearChoices, session),
     gearBlessItems: (session) => invoke(Invoke.gearBlessItems, session),

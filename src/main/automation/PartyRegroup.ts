@@ -17,6 +17,7 @@ import type { Block } from '../../shared/blocks';
 import { REREAD_ROOM } from '../../shared/commands';
 import type { AutomationConfig } from '../../shared/config';
 import type { DecisionKind, NoticeSink } from '../../shared/decisionSettings';
+import { partyLine } from '../../shared/remotes';
 import {
   roomAddress,
   scatters,
@@ -172,7 +173,7 @@ export class PartyRegroup {
     this.crossing = held;
     if (crossing === 'alone') {
       this.queue.enqueue({
-        command: `.@party ${command}`,
+        command: partyLine(command),
         priority: 'movement',
         reason: t('automation.party.reasonRelay', { command }),
         decision: 'party-relay-portal',

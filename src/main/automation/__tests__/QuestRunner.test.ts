@@ -2,12 +2,14 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { QuestRunner, type QuestRunPlanner } from '../QuestRunner';
 import { CommandQueue } from '../CommandQueue';
+import { PartyStoppers } from '../PartyStoppers';
 import { tuning } from '../../app/tuning';
 import { t } from '../../app/i18n';
 import { personStop } from '../personStop';
 import { ANY, composes } from '../../app/copyMatch';
 import { DEFAULT_CONFIG, type AutomationConfig } from '../../../shared/config';
-import { EMPTY_CHARACTER, type CharacterState } from '../../../shared/character';
+import { EMPTY_CHARACTER, partyMember, type CharacterState } from '../../../shared/character';
+import { parseRemoteReply } from '../../../shared/remotes';
 import type { SafetyDecision } from '../../../shared/automation';
 import type {
   PlanItem,
@@ -179,6 +181,9 @@ let said: string[];
 let watched: QuestWatched;
 let warding: boolean[];
 let clock: number;
+/** Every telepath to a party member, as `/<who> @<word> <argument>`. */
+let telepaths: string[];
+let stoppers: PartyStoppers;
 
 const planner = (over: Partial<QuestRunPlanner> = {}): QuestRunPlanner => ({
   here: () => here,
@@ -212,8 +217,28 @@ const planner = (over: Partial<QuestRunPlanner> = {}): QuestRunPlanner => ({
   warding: (on) => void warding.push(on),
   said: (command) => void said.push(command),
   watched: () => watched,
+  partyRemotes: () => ({
+    stoppers,
+    ask: (who, name, _state, argument) => {
+      telepaths.push(`/${who} @${name} ${argument ?? ''}`);
+      return true;
+    }
+  }),
   ...over
 });
+
+/** The same character leading `members`, all joined. */
+function leading(state: CharacterState, members: string[], following: string | null = null) {
+  return {
+    ...state,
+    name: 'Vaelor',
+    party: {
+      ...state.party,
+      following,
+      members: ['Vaelor', ...members].map((name) => partyMember(name, { health: 1 }))
+    }
+  };
+}
 
 beforeEach(() => {
   vi.useFakeTimers();
@@ -230,12 +255,23 @@ beforeEach(() => {
   said = [];
   watched = {};
   warding = [];
+  telepaths = [];
   here = '1/1';
   // The runner's clock and the queue's `Date.now()` have to agree, or every
   // intent the runner stamps with an expiry is dropped as already stale.
   clock = Date.now();
   queue = new CommandQueue(automation, { send: (command) => sent.push(command) });
   offers = recordOffers(queue);
+  stoppers = new PartyStoppers(
+    {
+      ask: (who, name, argument) => {
+        telepaths.push(`/${who} @${name} ${argument ?? ''}`);
+        return true;
+      },
+      runsThisClient: () => false
+    },
+    () => clock
+  );
 });
 
 afterEach(() => {
@@ -965,5 +1001,95 @@ describe('running a quest plan', () => {
     expect(runner.progress.reason).toBe(
       refusedWith(t('automation.quests.refusalUnwatched', { nth: 1 }))
     );
+  });
+});
+
+describe('taking party members along on a quest run', () => {
+  const members = ['Soul', 'Brakkle'];
+  /** At the sage, leading both members. */
+  const atSage = (): CharacterState => leading(withHere(inRealm(), '1/2', ['Sage']), members);
+  /** At the smith with the torch, at rank 1, leading both members. */
+  const atSmith = (): CharacterState =>
+    leading(
+      withHere(
+        inRealm(['torch'], { abilities: { sums: { 134: 1 }, complete: true, at: 1 } }),
+        '1/3',
+        ['Smith']
+      ),
+      members
+    );
+
+  it('says each ask to the whole party with .@party when every member comes along', () => {
+    const runner = make();
+    expect(runner.start(plan(STEP_ONE), QUEST, atSage(), members)).toBeNull();
+    expect(runner.progress.party).toEqual(members);
+    here = '1/2';
+    runner.onWalkEnded(true, null, atSage());
+    drain();
+    expect(sent).toEqual(['ask Sage hello', '.@party ask Sage hello']);
+    expect(offers.decisionOf('.@party ask Sage hello')).toBe('quest-run');
+    expect(telepaths).toEqual([]);
+  });
+
+  it('tells each picked member with @do when only some of the party comes along', () => {
+    const runner = make();
+    runner.start(plan(STEP_ONE), QUEST, atSage(), ['Soul']);
+    here = '1/2';
+    runner.onWalkEnded(true, null, atSage());
+    drain();
+    expect(sent).toEqual(['ask Sage hello']);
+    expect(telepaths).toEqual(['/Soul @do ask Sage hello']);
+  });
+
+  it('asks each member for what the step takes, and leaves out one who lacks it', () => {
+    const runner = make();
+    here = '1/3';
+    runner.start(plan(STEP_TWO), QUEST, atSmith(), members);
+    drain();
+    // Nobody acts until both have answered.
+    expect(telepaths).toEqual(['/Soul @have torch', '/Brakkle @have torch']);
+    expect(sent).not.toContain('ask Smith forge');
+
+    stoppers.heard('Soul', parseRemoteReply('{yes: 1}')!);
+    runner.onCharacter(atSmith());
+    drain();
+    expect(sent).not.toContain('ask Smith forge');
+
+    stoppers.heard('Brakkle', parseRemoteReply('{no}')!);
+    runner.onCharacter(atSmith());
+    drain();
+    expect(sent).toEqual(['ask Smith forge']);
+    expect(telepaths.at(-1)).toBe('/Soul @do ask Smith forge');
+    expect(notices).toContain(
+      t('automation.quests.party.lacks', { who: 'Brakkle', item: 'torch' })
+    );
+  });
+
+  it('refuses to take members along while this character follows a leader', () => {
+    const runner = make();
+    const following = leading(atSage(), members, 'Rand');
+    expect(runner.start(plan(STEP_ONE), QUEST, following, ['Soul'])).toBe(
+      t('automation.quests.party.refusalFollowing')
+    );
+    expect(runner.running).toBe(false);
+  });
+
+  it('refuses a list of members that held something other than names, on the record', () => {
+    const runner = make();
+    const why = t('automation.quests.party.refusalNames');
+    expect(runner.start(plan(STEP_ONE), QUEST, atSage(), null)).toBe(why);
+    expect(decisions.at(-1)).toMatchObject({ acted: false, refused: why });
+  });
+
+  it('drops a member who left the party from the run, and says so once', () => {
+    const runner = make();
+    runner.start(plan(STEP_ONE), QUEST, atSage(), members);
+    here = '1/2';
+    runner.onWalkEnded(true, null, leading(withHere(inRealm(), '1/2', ['Sage']), ['Soul']));
+    drain();
+    expect(runner.progress.party).toEqual(['Soul']);
+    expect(sent).toEqual(['ask Sage hello', '.@party ask Sage hello']);
+    const left = t('automation.quests.party.notInParty', { who: 'Brakkle' });
+    expect(notices.filter((notice) => notice === left)).toHaveLength(1);
   });
 });

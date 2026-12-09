@@ -6194,6 +6194,40 @@ button.quest-plan-back {
 }
 
 /*
+ * Which party members a run takes along (`RunAlong`): a tinted box under the
+ * press that opened it, a toggle chip per member, then the two presses.
+ */
+.quest-run-along {
+  background: color-mix(in srgb, var(--accent) var(--tone-weak), transparent);
+  border-radius: var(--r-control);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 6px 0;
+  padding: 8px 10px;
+}
+
+.quest-run-along-head {
+  align-items: center;
+  color: var(--text-hi);
+  display: flex;
+  font-weight: 600;
+  gap: 6px;
+  margin: 0;
+}
+
+.quest-run-along-members,
+.quest-run-along-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.quest-run-along-actions > .quest-plan-run {
+  margin-left: 0;
+}
+
+/*
  * The book in figures over a large card (`QuestBookHead`): a ring of the
  * quests done, the shelves as one split bar, the exp the open shelf pays.
  */

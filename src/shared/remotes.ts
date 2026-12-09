@@ -1060,6 +1060,14 @@ export function formatWhat(items: readonly string[]): string {
 }
 
 /**
+ * A leader's line telling every follower to do `command`: said to the room,
+ * read by each follower's client as `@party` (`Remotes`, MegaMUD's the same).
+ */
+export function partyLine(command: string): string {
+  return `.@party ${command}`;
+}
+
+/**
  * `{no}`, or `{yes: N}` with the count carried.
  *
  * `{yes: 1}` and `{no}` are captured (2026-08-29, `captures/217`): one

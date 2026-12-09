@@ -152,7 +152,11 @@ export interface CardContext {
   /** The level wall on the way to each quest's next reward (todo 132), addressed like the plan. */
   loadReach: LoadQuestReach;
   /** Run that plan (todo 102), and stop it. Addressed like the plan. */
-  runPlan(step: StepRef, marked: number | null): ReturnType<IpcApi['questRun']>;
+  runPlan(
+    step: StepRef,
+    marked: number | null,
+    party: readonly string[]
+  ): ReturnType<IpcApi['questRun']>;
   stopRun(): void;
   /** The hunting planner's asks, as the bridge itself: the card's store addresses them. */
   huntApi: HuntApi;
@@ -269,7 +273,11 @@ export interface AddressedActions {
   loadErrand(step: StepRef): ReturnType<IpcApi['questErrand']>;
   loadPlan(step: StepRef, marked: number | null): ReturnType<IpcApi['questPlan']>;
   loadReach: LoadQuestReach;
-  runPlan(step: StepRef, marked: number | null): ReturnType<IpcApi['questRun']>;
+  runPlan(
+    step: StepRef,
+    marked: number | null,
+    party: readonly string[]
+  ): ReturnType<IpcApi['questRun']>;
   stopRun(): void;
   loadGear(): ReturnType<IpcApi['gearChoices']>;
   loadBlessItems(): ReturnType<IpcApi['gearBlessItems']>;
@@ -537,7 +545,7 @@ export function useCardContext({
         loadErrand: (step) => api.questErrand(sid, step),
         loadPlan: (step, marked) => api.questPlan(sid, step, marked),
         loadReach: (marks) => api.questReach(sid, marks),
-        runPlan: (step, marked) => api.questRun(sid, step, marked),
+        runPlan: (step, marked, party) => api.questRun(sid, step, marked, party),
         stopRun: () => void api.questStop(sid),
         loadGear: () => api.gearChoices(sid),
         loadBlessItems: () => api.gearBlessItems(sid),

@@ -47,9 +47,15 @@ export interface QuestDesk {
    * Run the plan to one step (todo 102): the card's *Run it*. The plan is
    * drawn afresh here rather than taken from the card, for the reason
    * `walkPlan` redraws a route: it is true from the room it was drawn in, and
-   * the press may come a minute later. The refusal, or null once under way.
+   * the press may come a minute later. `party` is the members taken along
+   * (`QuestParty`), null where the window sent names that are not. The
+   * refusal, or null once under way.
    */
-  run(step: StepRef, marked: number | null): Promise<string | null>;
+  run(
+    step: StepRef,
+    marked: number | null,
+    party: readonly string[] | null
+  ): Promise<string | null>;
   /** The card's *Stop*: the run and whatever it started, put down out loud. */
   stop(): void;
   /** How the run is going, for a window that has just attached. */
@@ -70,7 +76,7 @@ export function questDesk(parts: QuestDeskParts): QuestDesk {
     errand: (step) => parts.errands.questErrand(step),
     reach: (marks, plan) => reach.ask(marks, plan),
     plan: (step, marked) => parts.errands.questPlan(step, marked),
-    run: async (step, marked) => {
+    run: async (step, marked, party) => {
       const quest = parts
         .world()
         ?.quests()
@@ -80,7 +86,7 @@ export function questDesk(parts: QuestDeskParts): QuestDesk {
       }
       const plan = await parts.errands.questPlan(step, marked);
       if (plan === null) return t('automation.quests.refusalNoPlan');
-      return parts.runner.start(plan, quest, parts.state());
+      return parts.runner.start(plan, quest, parts.state(), party);
     },
     stop: () => parts.runner.stop(t('automation.quests.whyStopped')),
     get progress() {

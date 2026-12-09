@@ -43,7 +43,7 @@ import VitalsCard from './VitalsCard';
 import type { CardContext } from '../hooks/useCardContext';
 import { hidesWhenEmpty, NO_CARD_SETTINGS, type CardId } from '../lib/cards';
 import { huntStamp } from '../lib/huntPanels';
-import { ownGang, packRows } from '@shared/character';
+import { ledMembers, ownGang, packRows } from '@shared/character';
 import { movementOf } from '@shared/movement';
 import { roomAddress } from '@shared/world';
 
@@ -432,6 +432,8 @@ function cardBody(id: CardId, ctx: CardContext): ReactNode {
             realm's own count. See `stepSaid`.
           */
           said={view.questSaid}
+          // The party this character leads, so Run it can ask which members come along.
+          party={ledMembers(character)}
           onGoTo={ctx.goToRoom}
           /*
             Addressed like the Reference card's: the panel it opens is the

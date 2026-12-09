@@ -7,7 +7,7 @@
 import type { Transport } from '../host/Host';
 import type { QuestDesk } from '../session/questDesk';
 import { Invoke, type SessionId } from '../../shared/ipc';
-import { asStepRef } from '../../shared/quests';
+import { asMembersAlong, asStepRef } from '../../shared/quests';
 import { t } from './i18n';
 
 export interface QuestHandlerDeps {
@@ -46,12 +46,16 @@ export function handleQuestSteps({ transport, desk }: QuestHandlerDeps): void {
   );
   handle(
     Invoke.questRun,
-    (_caller, session: SessionId, block: unknown, to: unknown, marked: unknown) => {
+    (_caller, session: SessionId, block: unknown, to: unknown, marked: unknown, party: unknown) => {
       const step = asStepRef(block, to);
       if (step === null) {
         return t('automation.quests.refusalUnknownStep', { block: String(block) });
       }
-      return desk(session)?.run(step, asMark(marked)) ?? t('automation.quests.refusalNotInRealm');
+      // Unreadable names reach the runner as null, which refuses them on the record.
+      const along = asMembersAlong(party);
+      return (
+        desk(session)?.run(step, asMark(marked), along) ?? t('automation.quests.refusalNotInRealm')
+      );
     }
   );
   handle(Invoke.questStop, (_caller, session: SessionId) => {

@@ -140,6 +140,11 @@ export default function QuestRunBanner({ run, walk, onStop, onSettled }: QuestRu
               {t('cards.quests.plan.runTries', { tries: run.tries })}
             </span>
           )}
+          {run.party.length > 0 && (
+            <span className="chip info">
+              {t('terminal.questRun.along', { who: run.party.join(', ') })}
+            </span>
+          )}
         </span>
         {running ? (
           <button

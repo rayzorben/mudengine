@@ -1,21 +1,20 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 
-import { PartyStoppers } from '../PartyStoppers';
+import { PartyStoppers, wayQuestion } from '../PartyStoppers';
 import { t } from '../../app/i18n';
 import type { Block } from '../../../shared/blocks';
 import { DEFAULT_INTERNAL } from '../../../shared/internal';
 import { parseRemoteReply } from '../../../shared/remotes';
-import type { WayStopper } from '../../world/navigation/stoppers';
 
 /* The Silver River's spell, with the two cheapest boats. */
-const RIVER: WayStopper = {
+const RIVER = wayQuestion({
   spell: 753,
   name: 'river damage',
   items: [
     { id: 690, name: 'log raft' },
     { id: 691, name: 'wooden skiff' }
   ]
-};
+});
 
 let asked: string[];
 let notices: string[];
@@ -84,7 +83,7 @@ describe('asking the party what stops the river', () => {
     expect(answers.get('Soul')).toEqual({ kind: 'silent' });
     expect(answers.get('Brakkle')).toEqual({ kind: 'silent' });
     expect(notices).toEqual([
-      t('automation.stoppers.lapsed', { who: 'Soul', spell: 'river damage' })
+      t('automation.stoppers.lapsed', { who: 'Soul', what: 'river damage' })
     ]);
   });
 

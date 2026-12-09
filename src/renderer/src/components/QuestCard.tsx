@@ -8,6 +8,7 @@ import { useListFilter, type Facet } from './ListTools';
 import QuestBookHead from './QuestBookHead';
 import { Name, Reward } from './QuestName';
 import QuestTile from './QuestTile';
+import RunAlong from './RunAlong';
 import { useRemembered, useRememberedRanks } from '../hooks/useRemembered';
 import { useQuestReach } from '../hooks/useQuestReach';
 import { useRunPress } from '../hooks/useRunPress';
@@ -170,7 +171,11 @@ export interface QuestCardProps extends CardChrome {
    * plan, and null on a surface that cannot bind one. `runPlan` answers the
    * refusal for the press, or null once the run is under way.
    */
-  runPlan?: ((step: StepRef, marked: number | null) => Promise<string | null>) | null;
+  runPlan?:
+    | ((step: StepRef, marked: number | null, party: readonly string[]) => Promise<string | null>)
+    | null;
+  /** The members a run may take along: the party this character leads, or none. */
+  party?: readonly string[];
   stopRun?: (() => void) | null;
   /** How the run is going, as main pushes it, or null where nothing carries one. */
   run?: QuestRunProgress | null;
@@ -752,8 +757,12 @@ function QuestCard({
   carrying,
   counters,
   said,
+  party,
   ...chrome
 }: QuestCardProps): React.JSX.Element {
+  // Keyed by value: the list is rebuilt per status line, and every tile takes it.
+  const partyKey = (party ?? []).join('\n');
+  const members = useMemo(() => (partyKey === '' ? [] : partyKey.split('\n')), [partyKey]);
   /*
    * The book, asked for by the card that draws it.
    *
@@ -944,7 +953,10 @@ function QuestCard({
   }, []);
   const runStep = useMemo(
     () =>
-      runPlan ? (id: number, step: StepRef) => runPlan(step, ranks.get(String(id)) ?? null) : null,
+      runPlan
+        ? (id: number, step: StepRef, along: readonly string[]) =>
+            runPlan(step, ranks.get(String(id)) ?? null, along)
+        : null,
     [runPlan, ranks]
   );
 
@@ -1064,6 +1076,7 @@ function QuestCard({
                         onOpen={toggleOpen}
                         onPlan={loadPlan ? planStep : null}
                         onRun={runStep}
+                        party={members}
                         open={open === row.quest.id}
                         pays={row.pays}
                         // Only the tile whose step is running redraws as it moves.
@@ -1098,7 +1111,12 @@ function QuestCard({
               onPlan={loadPlan ? setPlanRef : null}
               onPlanBack={closePlan}
               onRank={(rank) => ranks.set(String(opened.id), rank)}
-              onRun={runPlan ? (step) => runPlan(step, ranks.get(String(opened.id)) ?? null) : null}
+              onRun={
+                runPlan
+                  ? (step, along) => runPlan(step, ranks.get(String(opened.id)) ?? null, along)
+                  : null
+              }
+              party={members}
               onStopRun={stopRun ?? null}
               plan={plan}
               planFailed={planFailed}
@@ -1137,6 +1155,7 @@ function Track({
   planLoading,
   run,
   onRun,
+  party,
   onStopRun,
   characterClass,
   carrying,
@@ -1173,7 +1192,8 @@ function Track({
   planFailed: string | null;
   /** The run of a plan, and the presses that start and stop one. See `Plan`. */
   run: QuestRunProgress | null;
-  onRun: ((step: StepRef) => Promise<string | null>) | null;
+  onRun: ((step: StepRef, party: readonly string[]) => Promise<string | null>) | null;
+  party: readonly string[];
   onStopRun: (() => void) | null;
 }): React.JSX.Element {
   const { rank, held, observed, watched, at } = progress;
@@ -1266,6 +1286,7 @@ function Track({
           onGoTo={onGoTo}
           onName={onName}
           onRun={onRun}
+          party={party}
           onStopRun={onStopRun}
           plan={plan}
           quest={quest}
@@ -1377,6 +1398,7 @@ function Plan({
   failed,
   run,
   onRun,
+  party,
   onStopRun,
   onBack,
   onName,
@@ -1394,14 +1416,20 @@ function Plan({
    * this surface cannot bind them, and the head then offers nothing.
    */
   run: QuestRunProgress | null;
-  onRun: ((step: StepRef) => Promise<string | null>) | null;
+  onRun: ((step: StepRef, party: readonly string[]) => Promise<string | null>) | null;
+  party: readonly string[];
   onStopRun: (() => void) | null;
   onBack: () => void;
   onName?: ((name: string, anchor: HTMLElement) => void) | null;
   onGoTo?: ((room: string) => void) | null;
 }): React.JSX.Element {
   const to = stepAt(quest, target)?.to;
-  const { refused, starting, mine, running, press } = useRunPress(onRun, target, run);
+  const { refused, starting, mine, running, choosing, press, go, cancel } = useRunPress(
+    onRun,
+    target,
+    run,
+    party
+  );
   return (
     <div className="quest-plan-box">
       <p className="quest-plan-head">
@@ -1476,6 +1504,7 @@ function Plan({
           )
         )}
       </p>
+      {choosing && <RunAlong onCancel={cancel} onGo={go} party={party} />}
       {refused !== null && (
         <p className="quiet-note">{t('cards.quests.plan.runRefused', { reason: refused })}</p>
       )}

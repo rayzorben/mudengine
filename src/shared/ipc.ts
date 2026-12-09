@@ -1922,8 +1922,16 @@ export interface IpcApi {
    * plan. Null while no realm is loaded or the character cannot be placed.
    */
   questReach(session: SessionId, marks: QuestMarks): Promise<QuestReachAnswer | null>;
-  /** Run the plan to one step. The refusal for the press, or null once under way. */
-  questRun(session: SessionId, step: StepRef, marked: number | null): Promise<string | null>;
+  /**
+   * Run the plan to one step, taking `party` along (members told each ask).
+   * The refusal for the press, or null once under way.
+   */
+  questRun(
+    session: SessionId,
+    step: StepRef,
+    marked: number | null,
+    party: readonly string[]
+  ): Promise<string | null>;
   /** Stop the run, and everything it started. */
   questStop(session: SessionId): Promise<void>;
   /**

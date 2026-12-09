@@ -1109,10 +1109,9 @@ export class SessionManager {
       reports
     );
     /*
-     * And carrying a quest's plan (todos 102–103): the errands above, the walker
-     * and auto-combat, driven a step at a time by the plan the card drew. Its
-     * legs are an errand's (quiet, held for health, not owed across a lost
-     * connection) and it holds the lap as the errands do. */
+     * And carrying a quest's plan (todos 102–103): the errands, walker and combat,
+     * a step at a time. Its legs are an errand's (quiet, held for health, not owed
+     * across a lost connection) and it holds the lap as the errands do. */
     this.questRunner = new QuestRunner(
       automation.quests,
       automation.enabled,
@@ -1141,7 +1140,8 @@ export class SessionManager {
         combatOn: () => this.combat.switchedOn,
         warding: (on) => this.wards.lend(on),
         said: (command) => this.questWatch.noteSaid(command),
-        watched: () => this.questWatch.watched
+        watched: () => this.questWatch.watched,
+        partyRemotes: () => this.remotes
       },
       { ...reports, progress: (progress) => this.sink.questRun?.(progress) }
     );
