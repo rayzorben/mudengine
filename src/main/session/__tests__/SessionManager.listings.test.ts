@@ -909,8 +909,6 @@ describe('@abil answered off the list it asked for', () => {
     manager = build(sink, {
       automation: {
         ...quiet,
-        // The session's own abil would be on the wire before the one this asks for.
-        asks: { ...quiet.asks, abilities: false },
         remotes: {
           ...DEFAULT_CONFIG.automation.remotes,
           enabled: true,

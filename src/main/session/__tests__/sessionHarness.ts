@@ -171,15 +171,17 @@ export function wire(socket: net.Socket): () => string {
 }
 
 /**
- * Automation on and quiet: no idle tick, no login script, no rules. What
- * reaches the arbiter is then what the module under test decided, and a new
- * default-on automation is kept out of every test that builds on this in one
- * place.
+ * Automation on and quiet: no idle tick, no login script, no rules, no `abil`
+ * on entry. What reaches the command queue is then what the module under test
+ * decided, and a new default-on automation is kept out of every test that
+ * builds on this in one place. A probe these hosts never answer holds one of
+ * the queue's three slots until its three-second lapse.
  */
 export const quiet: AutomationConfig = {
   ...DEFAULT_CONFIG.automation,
   enabled: true,
   idle: { ...DEFAULT_CONFIG.automation.idle, enabled: false },
+  asks: { ...DEFAULT_CONFIG.automation.asks, abilities: false },
   onEnterRealm: [],
   rules: []
 };
