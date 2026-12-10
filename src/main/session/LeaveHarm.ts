@@ -9,7 +9,7 @@
  * a follower's leader decides, and every refusal is said and traced. A
  * member the party waits on here is stayed with until health is under
  * `safety.retreat.belowHealth`, unknown counting as under (the user,
- * 2026-11-05: Rayzor's steps dropped a held Brakkle five times).
+ * 2026-11-05). Off unless `safety.leaveHarm.enabled` (the user, 2026-12-10).
  * `mudengine-automation` › `parts/safety.md`.
  */
 import { t } from '../app/i18n';
@@ -99,7 +99,8 @@ export class LeaveHarm implements SessionModule {
   consider(state: CharacterState): void {
     const here = roomAddress(state.room);
     if (this.leaving !== null && !this.settled(here)) return;
-    if (!this.session.config().enabled || state.phase !== 'in-game' || here === null) return;
+    const config = this.session.config();
+    if (!config.enabled || state.phase !== 'in-game' || here === null) return;
     const spell = this.parts.hazards.roomHurts(here, state);
     if (spell === null) {
       this.said = null;
@@ -114,6 +115,11 @@ export class LeaveHarm implements SessionModule {
 
     const room = state.room.name ?? here;
     const because = t('session.harm.because', { spell });
+    if (!config.safety.leaveHarm.enabled) {
+      // Off is the player's own answer: recorded once per room, not said in the console.
+      this.refuse(here, room, because, t('session.harm.switchedOff'), false);
+      return;
+    }
     const leader = state.party.following;
     if (leader !== null) {
       this.refuse(here, room, because, t('session.safety.escapeFollowingReason', { leader }));
@@ -122,7 +128,7 @@ export class LeaveHarm implements SessionModule {
     const held = this.session.waitedForHere(state);
     const who = held.join(', ');
     const fraction = healthFraction(state);
-    const floor = this.session.config().safety.retreat.belowHealth;
+    const floor = config.safety.retreat.belowHealth;
     if (held.length > 0 && fraction !== null && fraction >= floor) {
       this.refuse(here, room, because, t('session.harm.waitingFor', { who }));
       return;
@@ -209,12 +215,12 @@ export class LeaveHarm implements SessionModule {
     return ways.find((way) => !tried.has(way.direction)) ?? ways[0] ?? null;
   }
 
-  /** Staying in a room that hurts, said and traced once per room and reason. */
-  private refuse(here: RoomId, room: string, because: string, refused: string): void {
+  /** Staying in a room that hurts, said (unless `say` is false) and traced once per room and reason. */
+  private refuse(here: RoomId, room: string, because: string, refused: string, say = true): void {
     const key = `${here}|${refused}`;
     if (this.said === key) return;
     this.said = key;
-    this.session.notice(t('session.harm.staying', { room, because, refused }), DECISION);
+    if (say) this.session.notice(t('session.harm.staying', { room, because, refused }), DECISION);
     this.session.decided({ at: this.now(), action: ACTION, because, acted: false, refused });
   }
 }

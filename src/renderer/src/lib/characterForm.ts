@@ -244,6 +244,8 @@ export interface CharacterFields {
   fleeGotoCommand: string;
   fleeGotoResume: boolean;
   fleeGotoInParty: boolean;
+  /** Stepping out of a room that takes health every tick (`automation.safety.leaveHarm`). */
+  leaveHarm: boolean;
   /**
    * Auto-combat's settings, as the form holds them. Whether it runs is the
    * session's switch, never the form's (todo 20261102-1830-01).
@@ -643,6 +645,7 @@ export function formOf(entry: ProfileEditable): CharacterFields {
     fleeGotoCommand: entry.fleeGoto.command,
     fleeGotoResume: entry.fleeGoto.resume,
     fleeGotoInParty: entry.fleeGoto.inParty,
+    leaveHarm: entry.leaveHarm.enabled,
     hangUp: entry.hangUp.enabled,
     // As a percentage, because that is how somebody thinks about health. The
     // file keeps a fraction, so the whole client holds one representation.
@@ -844,6 +847,7 @@ export function draftOf(form: CharacterFields): ProfileDraft {
       resume: form.fleeGotoResume,
       inParty: form.fleeGotoInParty
     },
+    leaveHarm: { enabled: form.leaveHarm },
     combat: {
       ...combatAttackOf(form),
       mobRules: form.combatMobRules,
@@ -1148,6 +1152,7 @@ export function emptyForm(
   const rewrites = defaults?.ui.rewrites ?? DEFAULT_CONFIG.ui.rewrites;
   const retreat = defaults?.automation.retreat ?? DEFAULT_CONFIG.automation.safety.retreat;
   const fleeGoto = defaults?.automation.fleeGoto ?? DEFAULT_CONFIG.automation.safety.fleeGoto;
+  const leaveHarm = defaults?.automation.leaveHarm ?? DEFAULT_CONFIG.automation.safety.leaveHarm;
   const hangUp = defaults?.automation.hangUp ?? DEFAULT_CONFIG.automation.safety.hangUp;
   const pvp = defaults?.automation.pvp ?? DEFAULT_CONFIG.automation.safety.pvp;
   const loot = defaults?.automation.loot ?? DEFAULT_CONFIG.automation.loot;
@@ -1218,6 +1223,7 @@ export function emptyForm(
     fleeGotoCommand: '',
     fleeGotoResume: fleeGoto.resume,
     fleeGotoInParty: fleeGoto.inParty,
+    leaveHarm: leaveHarm.enabled,
     hangUp: hangUp.enabled,
     hangUpBelow: percent(hangUp.belowHealth),
     // Not the options file's answer copied down: a copy would outrank the

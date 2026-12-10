@@ -6,6 +6,7 @@
  */
 import { CheckField, NumberField } from './FormField';
 import FleeGotoFields, { type FleeGotoForm } from './FleeGotoFields';
+import LeaveHarmField from './LeaveHarmField';
 import RunBetweenRoundsField from './RunBetweenRoundsField';
 import RunToFields from './RunToFields';
 import type { barOf } from '../lib/form';
@@ -22,6 +23,7 @@ type RetreatForm = FleeGotoForm &
     | 'retreatStrategy'
     | 'retreatHaven'
     | 'runBetweenRounds'
+    | 'leaveHarm'
   >;
 
 /** Per vital, from the percent as typed. */
@@ -102,6 +104,13 @@ export default function RetreatFieldset({
           onStrategy={(retreatStrategy) => patch({ retreatStrategy })}
           safeHavenRoom={form.retreatHaven}
           strategy={form.retreatStrategy}
+        />
+      </div>
+      <div className="settings-inline">
+        <LeaveHarmField
+          checked={form.leaveHarm}
+          namePrefix=""
+          onChange={(leaveHarm) => patch({ leaveHarm })}
         />
       </div>
       <FleeGotoFields bar={bar.hp} figure={figure.hp} form={form} patch={patch} />

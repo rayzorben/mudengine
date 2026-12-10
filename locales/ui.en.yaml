@@ -1037,6 +1037,9 @@ notices:
     teleportInPartyStated:
       many: 'Teleport in a Party was added, turned on, to the teleport settings in {count} files: {fileList}'
       one: 'Teleport in a Party was added, turned on, to the teleport settings in {count} file: {fileList}'
+    leaveHarmStated:
+      many: 'Leave Rooms That Hurt was added, turned off, to the Auto-Run settings in {count} files: {fileList}'
+      one: 'Leave Rooms That Hurt was added, turned off, to the Auto-Run settings in {count} file: {fileList}'
     freedomCureStated:
       many: 'A Freedom spell, cast when the character is held in place, was added blank to the cures
         in {count} files: {fileList}'
@@ -6522,6 +6525,8 @@ settings:
       is moving the character.
     retreatLabel: Auto-Run
     retreatLegend: Auto-Run
+    leaveHarmLabel: Leave Rooms That Hurt
+    leaveHarmHint: Out of a fight, steps out of a room that takes health every tick, at any health.
     retreatStrategyHint: One Room Away stops in the next room; Safe Room walks on to the room you
       name once the fight is over.
     retreatStrategyLabel: Where to Run
@@ -7975,6 +7980,7 @@ session:
     staying: 'Staying in {room} though {because}: {refused}.'
     noWay: no room within {steps} steps is free of it
     waitingFor: the party waits here for {who}, who would be left behind
+    switchedOff: Leave Rooms That Hurt is off
     leftBehind: "Health is under Auto-Run's Below Health %, so {who} is left behind in the room."
     unanswered: The step {direction} out of the room got no answer; trying again.
     unansweredReason: the step {direction} got no answer

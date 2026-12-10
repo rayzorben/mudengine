@@ -378,6 +378,7 @@ export class SettingsEditor {
           },
           now
         );
+        patchKeeping(document, ['automation', 'safety', 'leaveHarm'], { ...draft.leaveHarm }, now);
         patchKeeping(
           document,
           ['automation', 'safety', 'hangUp'],
@@ -1198,6 +1199,7 @@ export class SettingsEditor {
         hangUp: { ...config.automation.safety.hangUp },
         retreat: retreatOf(config.automation.safety.retreat),
         fleeGoto: { ...config.automation.safety.fleeGoto },
+        leaveHarm: { ...config.automation.safety.leaveHarm },
         pvp: { ...config.automation.safety.pvp },
         combat: { ...config.automation.combat },
         party: { ...config.automation.party },
@@ -1363,6 +1365,7 @@ export class SettingsEditor {
         patch(['automation', 'safety', 'hangUp'], { ...draft.automation.hangUp });
         patch(['automation', 'safety', 'retreat'], { ...draft.automation.retreat });
         patch(['automation', 'safety', 'fleeGoto'], { ...draft.automation.fleeGoto });
+        patch(['automation', 'safety', 'leaveHarm'], { ...draft.automation.leaveHarm });
         patch(['automation', 'safety', 'pvp'], { ...draft.automation.pvp });
         patch(['automation', 'combat'], { ...draft.automation.combat });
         patch(['automation', 'party'], { ...draft.automation.party });
@@ -1551,6 +1554,7 @@ export class SettingsEditor {
         hangUp: shown.automation.safety.hangUp,
         retreat: retreatOf(shown.automation.safety.retreat),
         fleeGoto: shown.automation.safety.fleeGoto,
+        leaveHarm: shown.automation.safety.leaveHarm,
         pvp: shown.automation.safety.pvp,
         combat: shown.automation.combat,
         party: shown.automation.party,
@@ -1877,6 +1881,7 @@ function blank(id: string): ProfileEditable {
     hangUp: { ...DEFAULT_CONFIG.automation.safety.hangUp, penalties: null },
     retreat: retreatOf(DEFAULT_CONFIG.automation.safety.retreat),
     fleeGoto: DEFAULT_CONFIG.automation.safety.fleeGoto,
+    leaveHarm: DEFAULT_CONFIG.automation.safety.leaveHarm,
     pvp: DEFAULT_CONFIG.automation.safety.pvp,
     combat: DEFAULT_CONFIG.automation.combat,
     party: DEFAULT_CONFIG.automation.party,

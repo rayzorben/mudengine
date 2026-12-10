@@ -2,7 +2,7 @@
  * A room that hurt the character on the wire, whatever the world database says
  * (todo 20261103-0140-01): health lost `tuning.roomHarm.drops` times inside
  * `withinMs` in one room with the same maximum. Not while a fight is here
- * (`fightHere`), inside `MOB_ENGAGED_MS` of a monster's damage line
+ * (`fightHere`), while an uncharmed monster stands in the room, inside `MOB_ENGAGED_MS` of a monster's damage line
  * (`monsterHit`), poisoned, diseased, bleeding on the ground, in a room where it has
  * bashed since it came in (`bashedIn`) or under a spell that takes health each
  * tick (`ticking`). A room the data gives no spell still counts, since unknown
@@ -12,7 +12,12 @@
  */
 import { tuning } from '../app/tuning';
 import type { HangUpWatch } from '../automation/HangUp';
-import { fightHere, type CharacterState, type FightSigns } from '../../shared/character';
+import {
+  fightHere,
+  type CharacterState,
+  type FightSigns,
+  type RoomOccupant
+} from '../../shared/character';
 import type { Block } from '../../shared/blocks';
 import { roomAddress, type RoomId } from '../../shared/world';
 
@@ -118,13 +123,19 @@ export class RoomDamageSeen {
   }
 }
 
+/** A monster that may have cast on the character: one it has charmed does not. */
+const mayHaveCast = (who: RoomOccupant): boolean => who.kind === 'mob' && !who.charmed;
+
 /**
  * No fight, a monster's recent blow, poison, disease or bleeding on the ground
  * accounts for it: what is left is the room. Below 1 the character bleeds a
  * point a tick, so a fall from there is not counted. A disease takes health
  * each tick as a poison does, and `You are diseased!` names no spell for
  * `ticking` to read: a shade's disease took 1 a tick from Festus for 95 seconds (OCI,
- * 2026-11-25).
+ * 2026-11-25). Nor is a fall the room's while a monster stands here: a spell
+ * it cast is no damage line, and `The big fachan lets loose a gutteral roar!`
+ * / `You are demoralized!` took 1 a tick from Festus between a kill's
+ * `*Combat Off*` and the next attack (OCI, 2026-12-10).
  */
 function unexplained(
   state: CharacterState,
@@ -134,6 +145,7 @@ function unexplained(
 ): boolean {
   return (
     !fightHere(state, signs, now) &&
+    !state.room.occupants.some(mayHaveCast) &&
     state.afflictions.poisoned !== 'yes' &&
     state.afflictions.diseased !== 'yes' &&
     !state.mortallyWounded &&

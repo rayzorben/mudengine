@@ -78,6 +78,7 @@ const draft = (over: Partial<ProfileDraft> = {}): ProfileDraft => ({
     safeHavenRoom: ''
   },
   fleeGoto: { enabled: false, belowHealth: 0.2, command: '', resume: true, inParty: true },
+  leaveHarm: { enabled: false },
   pvp: { notifyGang: false, action: 'none' },
   // The shipped defaults, so a draft that says nothing about combat writes no
   // `combat:` block at all -- which is the behaviour the tests below assert.
@@ -685,6 +686,7 @@ describe('a save writes only what the player changed', () => {
       hangUp: entry.hangUp,
       retreat: entry.retreat,
       fleeGoto: entry.fleeGoto,
+      leaveHarm: entry.leaveHarm,
       pvp: entry.pvp,
       combat: entry.combat,
       party: entry.party,

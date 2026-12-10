@@ -52,7 +52,8 @@ describe('which way out', () => {
         belowHealth: 0.3,
         cooldownMs: 3000,
         ...over
-      } as RetreatConfig
+      } as RetreatConfig,
+      leaveHarm: { enabled: true }
     }
   });
 

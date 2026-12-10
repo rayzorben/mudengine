@@ -21,6 +21,7 @@ import WhenToAttackFieldset from './WhenToAttackFieldset';
 import AttacksFieldset from './AttacksFieldset';
 import InvokeFields from './InvokeFields';
 import FleeGotoFields from './FleeGotoFields';
+import LeaveHarmField from './LeaveHarmField';
 import ConditionWaitFields from './ConditionWaitFields';
 import SneakFieldset from './SneakFieldset';
 import LightFieldset from './LightFieldset';
@@ -771,6 +772,13 @@ export default function GlobalSettings({
                   }
                   safeHavenRoom={draft.automation.retreat.safeHavenRoom}
                   strategy={draft.automation.retreat.strategy}
+                />
+              </div>
+              <div className="settings-inline">
+                <LeaveHarmField
+                  checked={draft.automation.leaveHarm.enabled}
+                  namePrefix="global-"
+                  onChange={(enabled) => automation({ leaveHarm: { enabled } })}
                 />
               </div>
               {/* The command is the realm's own, so Global states none (todo 813). */}

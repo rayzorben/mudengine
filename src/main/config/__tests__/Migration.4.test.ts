@@ -2587,6 +2587,54 @@ describe('the teleport resume switch is stated', () => {
 });
 
 /*
+ * `safety.leaveHarm` (`statedLeavingRoomsThatHurt`, the user, 2026-12-10): the
+ * block is stated off in every file that states `safety:`.
+ */
+describe('leaving a room that hurts is stated off', () => {
+  const safety = (file: string): Record<string, unknown> =>
+    (parse(fs.readFileSync(file, 'utf8')) as { automation: { safety: Record<string, unknown> } })
+      .automation.safety;
+
+  const migrate = (): void =>
+    migrateHome({
+      home: at.home,
+      legacyOptions: [],
+      note: (message) => at.said.push(message),
+      template: path.resolve('resources/config/default.yaml')
+    });
+
+  it('adds the block off after fleeGoto, keeps a stated one, and says so', () => {
+    const old = at.home.profile('festus').file;
+    const own = at.home.profile('soul').file;
+    const bare = at.home.profile('yang').file;
+    for (const file of [old, own, bare]) fs.mkdirSync(path.dirname(file), { recursive: true });
+    fs.writeFileSync(
+      old,
+      'automation:\n  safety:\n    fleeGoto:\n      enabled: true\n    hangUp:\n      enabled: false\n',
+      'utf8'
+    );
+    fs.writeFileSync(own, 'automation:\n  safety:\n    leaveHarm:\n      enabled: true\n', 'utf8');
+    fs.writeFileSync(bare, 'name: Yang\n', 'utf8');
+    migrate();
+    expect(safety(old)['leaveHarm']).toEqual({ enabled: false });
+    expect(Object.keys(safety(old)).slice(0, 2)).toEqual(['fleeGoto', 'leaveHarm']);
+    expect(safety(own)['leaveHarm']).toEqual({ enabled: true });
+    // A file stating no `safety:` inherits the options file's and gains no block.
+    expect(fs.readFileSync(bare, 'utf8')).not.toContain('leaveHarm');
+    expect(
+      notesOf(
+        at.said,
+        'notices.migration.leaveHarmStated.one',
+        'notices.migration.leaveHarmStated.many'
+      )
+    ).toHaveLength(1);
+    const before = fs.readFileSync(old, 'utf8');
+    migrate();
+    expect(fs.readFileSync(old, 'utf8')).toBe(before);
+  });
+});
+
+/*
  * `walk.retryFailedLoop` (`statedLoopRetries`, todo 20261105-1440-02): a key
  * added inside a `walk:` block the file already states.
  */

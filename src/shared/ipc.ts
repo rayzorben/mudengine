@@ -563,6 +563,8 @@ export interface ProfileEditable {
     resume: boolean;
     inParty: boolean;
   };
+  /** Stepping out of a room that takes health every tick. Resolved. */
+  leaveHarm: { enabled: boolean };
   /** What to do when a player opens on this character. Resolved, like the two above. */
   pvp: { notifyGang: boolean; action: PvpAction };
   /**

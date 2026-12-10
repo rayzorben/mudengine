@@ -2747,6 +2747,15 @@ automation:
       # stays with its party at low health, and the client says why once per fight.
       inParty: true
 
+    # Leaving a room that takes health every tick: one step out, back the way
+    # you came where that room does not hurt, else towards the nearest room
+    # that does not. Out of a fight only, and at any health. It goes for a
+    # room whose spell the world database lists and nothing you carry stops,
+    # and for a room where health fell twice with no fight, poison or disease
+    # to explain it. Off, the character stays where it is.
+    leaveHarm:
+      enabled: false
+
     # Hanging up to escape.
     #
     # READ THIS BEFORE TURNING IT ON. Every MegaMUD-era client offers

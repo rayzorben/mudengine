@@ -68,6 +68,8 @@ function rig(
     nearest?: Route | null;
     walker?: LeaveHarmParts['walker'];
     held?: readonly string[];
+    /** `safety.leaveHarm.enabled`; on unless the test is about the switch. */
+    enabled?: boolean;
   } = {}
 ) {
   const sent: Intent[] = [];
@@ -96,7 +98,14 @@ function rig(
   };
   const escaping = { now: false };
   const leave = new LeaveHarm(parts, {
-    config: () => ({ ...DEFAULT_CONFIG.automation, enabled: true }),
+    config: () => ({
+      ...DEFAULT_CONFIG.automation,
+      enabled: true,
+      safety: {
+        ...DEFAULT_CONFIG.automation.safety,
+        leaveHarm: { enabled: options.enabled ?? true }
+      }
+    }),
     escaping: () => escaping.now,
     waitedForHere: () => options.held ?? [],
     notice: (message, kind) => {
@@ -278,6 +287,26 @@ describe('leaving a room that hurts every tick', () => {
     expect(sent).toEqual([]);
     expect(notices).toEqual([]);
   });
+
+  /* The user, 2026-12-10: leaving is a setting, and it ships off. */
+  it('stays in a room that hurts while Leave Rooms That Hurt is off', () => {
+    expect(DEFAULT_CONFIG.automation.safety.leaveHarm.enabled).toBe(false);
+    const off = rig({ enabled: false });
+    off.leave.consider(at(RIVER, 63));
+    off.leave.consider(at(RIVER, 60));
+    expect(off.sent).toEqual([]);
+    expect(off.notices).toEqual([]);
+    // Recorded once for the room, with why, and not said in the console.
+    expect(off.decisions).toHaveLength(1);
+    expect(off.decisions[0]).toMatchObject({
+      acted: false,
+      refused: t('session.harm.switchedOff')
+    });
+    // The positive control: the same room and health with it on is left.
+    const on = rig({ enabled: true });
+    on.leave.consider(at(RIVER, 63));
+    expect(on.sent.map((intent) => intent.command)).toEqual(['n']);
+  });
 });
 
 /*
@@ -447,6 +476,60 @@ describe('a room whose damage the world database does not list', () => {
     // The positive control: the window over, the same falls are the room's.
     hit.lately = false;
     feed([90, 85], []);
+    expect(room.hurtsHere(current.state)).toBe(t('session.harm.unlisted'));
+  });
+
+  /*
+   * Festus, 2026-12-10 09:34:59 on OCI: after a kill's `*Combat Off*` in the
+   * Shabby Hovel, `The big fachan lets loose a gutteral roar!` / `You are
+   * demoralized!` took 772 to 771 to 770 before `aa big fachan` went. No
+   * damage line, no fight on the state: the room was marked and left 233 times.
+   */
+  it('does not count health while a monster stands in the room', () => {
+    const current = { state: at(RIVER, 772) };
+    const fachan: RoomOccupant = {
+      name: 'big fachan',
+      kind: 'mob',
+      disposition: null,
+      uncertain: false,
+      costly: 'never',
+      charmed: false,
+      hidden: false,
+      free: false
+    };
+    const room = hazards(current);
+    const feed = (hps: readonly number[], occupants: RoomOccupant[]): void => {
+      for (const hp of hps) {
+        current.state = at(RIVER, hp);
+        current.state = { ...current.state, room: { ...current.state.room, occupants } };
+        room.note(current.state);
+      }
+    };
+    feed([772, 771, 770, 769], [fachan]);
+    expect(room.hurtsHere(current.state)).toBeNull();
+    // The positive control: the monster gone, the same falls are the room's.
+    feed([768, 767], []);
+    expect(room.hurtsHere(current.state)).toBe(t('session.harm.unlisted'));
+  });
+
+  it('counts health lost beside a monster the character has charmed', () => {
+    const current = { state: at(RIVER, 115) };
+    const pet: RoomOccupant = {
+      name: 'wolf',
+      kind: 'mob',
+      disposition: null,
+      uncertain: false,
+      costly: 'never',
+      charmed: true,
+      hidden: false,
+      free: false
+    };
+    const room = hazards(current);
+    for (const hp of [115, 99, 79]) {
+      current.state = at(RIVER, hp);
+      current.state = { ...current.state, room: { ...current.state.room, occupants: [pet] } };
+      room.note(current.state);
+    }
     expect(room.hurtsHere(current.state)).toBe(t('session.harm.unlisted'));
   });
 

@@ -314,6 +314,7 @@ export interface GlobalDraft {
     hangUp: Omit<ProfileDraft['hangUp'], 'penalties'> & { penalties: boolean };
     retreat: ProfileDraft['retreat'];
     fleeGoto: ProfileDraft['fleeGoto'];
+    leaveHarm: ProfileDraft['leaveHarm'];
     pvp: ProfileDraft['pvp'];
     combat: ProfileDraft['combat'];
     party: ProfileDraft['party'];
@@ -510,6 +511,8 @@ export interface ProfileDraft {
     resume: boolean;
     inParty: boolean;
   };
+  /** Stepping out of a room that takes health every tick. See `LeaveHarmConfig`. */
+  leaveHarm: { enabled: boolean };
   /** What to do the moment a player opens on this character — `automation.safety.pvp`. */
   pvp: { notifyGang: boolean; action: PvpAction };
   /**
@@ -979,6 +982,7 @@ export function asProfileDraft(value: unknown): ProfileDraft | null {
   const hangUp = isRecord(value['hangUp']) ? value['hangUp'] : {};
   const retreat = isRecord(value['retreat']) ? value['retreat'] : {};
   const fleeGoto = isRecord(value['fleeGoto']) ? value['fleeGoto'] : {};
+  const leaveHarm = isRecord(value['leaveHarm']) ? value['leaveHarm'] : {};
   const pvp = isRecord(value['pvp']) ? value['pvp'] : {};
   const combat = isRecord(value['combat']) ? value['combat'] : {};
   const health = isRecord(value['health']) ? value['health'] : {};
@@ -1051,6 +1055,7 @@ export function asProfileDraft(value: unknown): ProfileDraft | null {
       resume: fleeGoto['resume'] !== false,
       inParty: fleeGoto['inParty'] !== false
     },
+    leaveHarm: { enabled: leaveHarm['enabled'] === true },
     pvp: {
       notifyGang: pvp['notifyGang'] === true,
       action: oneOf<PvpAction>(pvp['action'], PVP_ACTIONS, 'none')
@@ -1611,6 +1616,7 @@ export function asGlobalDraft(value: unknown): GlobalDraft | null {
       hangUp: { ...asIf.hangUp, penalties: asIf.hangUp.penalties === true },
       retreat: asIf.retreat,
       fleeGoto: asIf.fleeGoto,
+      leaveHarm: asIf.leaveHarm,
       pvp: asIf.pvp,
       combat: asIf.combat,
       party: asIf.party,

@@ -285,6 +285,7 @@ function migrateAll(options: MigrationOptions): void {
   statedTheTeleport(home, note, options.template);
   statedTheTeleportResume(home, note);
   statedTheTeleportInParty(home, note);
+  statedLeavingRoomsThatHurt(home, note, options.template);
   statedTheFreedomCure(home, note);
   statedThePartyPacing(home, note, options.template);
   statedParWhenCleared(home, note, options.template);
@@ -5233,27 +5234,68 @@ function stateTemplateBlock(
   key: string,
   after: string
 ): boolean {
+  return stateTemplateBlockIn([home.options], template, parent, key, after).length > 0;
+}
+
+/** `stateTemplateBlock` over these files; the ones it was written into. */
+function stateTemplateBlockIn(
+  files: readonly string[],
+  template: string | undefined,
+  parent: readonly string[],
+  key: string,
+  after: string
+): string[] {
   const source = templateOf(template)?.getIn(parent, true);
   const shipped = isMap(source)
     ? source.items.find((item) => keyText(item as Pair) === key)
     : undefined;
-  if (shipped === undefined || !(isMap(shipped.value) || isSeq(shipped.value))) return false;
+  if (shipped === undefined || !(isMap(shipped.value) || isSeq(shipped.value))) return [];
 
-  let stated = false;
-  edit(home.options, (document) => {
-    const block = document.getIn(parent, true);
-    if (!isMap(block) || block.has(key)) return false;
-    const pair = document.createPair(key, null) as Pair;
-    pair.value = (shipped.value as YAMLMap | YAMLSeq).clone();
-    const comment = isScalar(shipped.key) ? shipped.key.commentBefore : undefined;
-    if (typeof comment === 'string' && isScalar(pair.key)) pair.key.commentBefore = comment;
-    const at = block.items.findIndex((item) => keyText(item as Pair) === after);
-    if (at === -1) block.items.push(pair);
-    else block.items.splice(at + 1, 0, pair);
-    stated = true;
-    return true;
-  });
+  const stated: string[] = [];
+  for (const file of files) {
+    edit(file, (document) => {
+      const block = document.getIn(parent, true);
+      if (!isMap(block) || block.has(key)) return false;
+      const pair = document.createPair(key, null) as Pair;
+      pair.value = (shipped.value as YAMLMap | YAMLSeq).clone();
+      const comment = isScalar(shipped.key) ? shipped.key.commentBefore : undefined;
+      if (typeof comment === 'string' && isScalar(pair.key)) pair.key.commentBefore = comment;
+      const at = block.items.findIndex((item) => keyText(item as Pair) === after);
+      if (at === -1) block.items.push(pair);
+      else block.items.splice(at + 1, 0, pair);
+      stated.push(file);
+      return true;
+    });
+  }
   return stated;
+}
+
+/**
+ * Leaving a room that hurts became a setting, off (the user, 2026-12-10): the
+ * template's `leaveHarm` block, comments and all, into `automation.safety`
+ * after `fleeGoto` in the options file and in every character's file that
+ * states the block, so each shows the switch and says off. A file stating no
+ * `safety:` inherits it. Idempotent: a map key already there is left alone.
+ */
+function statedLeavingRoomsThatHurt(
+  home: Home,
+  note: (message: string) => void,
+  template: string | undefined
+): void {
+  const stated = stateTemplateBlockIn(
+    everySettingsFile(home),
+    template,
+    ['automation', 'safety'],
+    'leaveHarm',
+    'fleeGoto'
+  );
+  if (stated.length === 0) return;
+  const params = { count: stated.length, fileList: stated.join(', ') };
+  note(
+    stated.length === 1
+      ? t('notices.migration.leaveHarmStated.one', params)
+      : t('notices.migration.leaveHarmStated.many', params)
+  );
 }
 
 /**

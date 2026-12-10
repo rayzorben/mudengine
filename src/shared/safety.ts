@@ -194,10 +194,24 @@ export type RetreatStrategy = (typeof RETREAT_STRATEGIES)[number];
 export const asRetreatStrategy = (value: unknown): RetreatStrategy =>
   RETREAT_STRATEGIES.find((known) => known === value) ?? 'step-back';
 
+/**
+ * One step out of a room that takes health every tick, out of a fight
+ * (`LeaveHarm`): a room whose spell the world database lists and nothing
+ * carried stops, or one where health fell with nothing else to explain it.
+ *
+ * Off by default (the user, 2026-12-10): a monster's spell the client could
+ * not name was read as the room's, and the step out took Festus from the
+ * Shabby Hovel's fachans 233 times in one session.
+ */
+export interface LeaveHarmConfig {
+  enabled: boolean;
+}
+
 export interface SafetyConfig {
   hangUp: HangUpConfig;
   retreat: RetreatConfig;
   fleeGoto: FleeGotoConfig;
+  leaveHarm: LeaveHarmConfig;
   pvp: PvpConfig;
 }
 
@@ -256,6 +270,7 @@ export const DEFAULT_SAFETY: SafetyConfig = {
   // Off, and between the retreat's floor and the hang-up's, so the
   // teleport has its turn before the panic button. See `FleeGotoConfig`.
   fleeGoto: { enabled: false, belowHealth: 0.2, command: '', resume: true, inParty: true },
+  leaveHarm: { enabled: false },
   pvp: { notifyGang: false, action: 'none' }
 };
 
@@ -270,6 +285,7 @@ export function normalizeSafety(value: unknown): SafetyConfig {
   const retreat = isRecord(raw['retreat']) ? raw['retreat'] : {};
   const pvp = isRecord(raw['pvp']) ? raw['pvp'] : {};
   const fleeGoto = isRecord(raw['fleeGoto']) ? raw['fleeGoto'] : {};
+  const leaveHarm = isRecord(raw['leaveHarm']) ? raw['leaveHarm'] : {};
   const f = DEFAULT_SAFETY.retreat;
   const g = DEFAULT_SAFETY.fleeGoto;
   const d = DEFAULT_SAFETY.hangUp;
@@ -294,6 +310,7 @@ export function normalizeSafety(value: unknown): SafetyConfig {
       resume: bool(fleeGoto['resume'], g.resume),
       inParty: bool(fleeGoto['inParty'], g.inParty)
     },
+    leaveHarm: { enabled: bool(leaveHarm['enabled'], DEFAULT_SAFETY.leaveHarm.enabled) },
     hangUp: {
       enabled: bool(hangUp['enabled'], d.enabled),
       belowHealth: fraction(hangUp['belowHealth'], d.belowHealth),
