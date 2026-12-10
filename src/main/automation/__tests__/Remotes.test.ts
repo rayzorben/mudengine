@@ -552,11 +552,20 @@ describe('answering the imperative ones', () => {
    */
   describe.each([
     {
+      // The master switch, heard with it off (Ray, 2026-12-09).
+      remote: 'auto-all',
+      setting: t('toolbar.automation'),
+      at: (on: boolean): AutomationConfig => ({ ...config, enabled: on }),
+      held: (): HeldSwitches => HELD_DEFAULTS,
+      heardOff: true
+    },
+    {
       remote: 'auto-combat',
       setting: t('toolbar.combat'),
       // The session's switch, never the file's (todo 20261102-1830-01).
       at: (): AutomationConfig => config,
-      held: (on: boolean): HeldSwitches => ({ ...HELD_DEFAULTS, combat: on })
+      held: (on: boolean): HeldSwitches => ({ ...HELD_DEFAULTS, combat: on }),
+      heardOff: false
     },
     {
       remote: 'auto-sneak',
@@ -565,7 +574,8 @@ describe('answering the imperative ones', () => {
         ...config,
         movement: { ...config.movement, sneak: on }
       }),
-      held: (): HeldSwitches => HELD_DEFAULTS
+      held: (): HeldSwitches => HELD_DEFAULTS,
+      heardOff: false
     },
     {
       remote: 'attack-last',
@@ -574,9 +584,10 @@ describe('answering the imperative ones', () => {
         ...config,
         party: { ...config.party, attackLast: on }
       }),
-      held: (): HeldSwitches => HELD_DEFAULTS
+      held: (): HeldSwitches => HELD_DEFAULTS,
+      heardOff: false
     }
-  ] as const)('@$remote', ({ remote, setting, at, held }) => {
+  ] as const)('@$remote', ({ remote, setting, at, held, heardOff }) => {
     let switched: Array<[AutomationSwitch, boolean]>;
     let writes: boolean;
     const name = SWITCH_REMOTES[remote];
@@ -680,7 +691,7 @@ describe('answering the imperative ones', () => {
       expect(sent).toEqual(['/Rand {command invalid or not allowed}']);
     });
 
-    it('sends no refusal with automation off, and still says it here', () => {
+    it('refuses out loud with automation off only what is heard then, and says it here', () => {
       const refusing = remotes(true);
       const onlyDo = {
         allow: ['do' as const],
@@ -696,7 +707,7 @@ describe('answering the imperative ones', () => {
       });
       refusing.onBlock(said('conversation-telepath', 'Rand', `@${remote} on`), who());
       drain();
-      expect(sent).toEqual([]);
+      expect(sent).toEqual(heardOff ? ['/Rand {command invalid or not allowed}'] : []);
       expect(notices).toContain(
         t('automation.remotes.refusedNotGranted', {
           from: 'Rand',
@@ -705,12 +716,25 @@ describe('answering the imperative ones', () => {
         })
       );
     });
+
+    it(`is ${heardOff ? 'heard' : 'held'} with automation off`, () => {
+      const off = remotes(true);
+      off.configure({ ...at(true), enabled: false });
+      off.onBlock(said('conversation-telepath', 'Rand', `@${remote} on`), who());
+      drain();
+      expect(sent).toEqual(heardOff ? ['/Rand {ok}'] : []);
+      if (!heardOff)
+        expect(notices).toContain(
+          t('automation.remotes.refusedSwitchedOff', { from: 'Rand', raw: remote })
+        );
+    });
   });
 
   /* Each switch remote is one row, and each row is a remote `REMOTES` says is acted. */
   it('has a test row for every switch remote', () => {
     expect(Object.keys(SWITCH_REMOTES).sort()).toEqual([
       'attack-last',
+      'auto-all',
       'auto-combat',
       'auto-sneak'
     ]);
@@ -850,6 +874,19 @@ describe('joining when invited', () => {
 
   it('joins a leader allowed @join as soon as they invite', () => {
     joining().onBlock(invited('Swampfox'), who());
+    drain();
+    expect(sent).toEqual(['join Swampfox']);
+  });
+
+  // Ray, 2026-12-09: a member with automation off stays in the party.
+  it('joins with automation off', () => {
+    const remotes = joining();
+    remotes.configure({
+      ...config,
+      enabled: false,
+      remotes: { ...config.remotes, autoJoin: true }
+    });
+    remotes.onBlock(invited('Swampfox'), who());
     drain();
     expect(sent).toEqual(['join Swampfox']);
   });
@@ -1179,11 +1216,28 @@ describe('what it will not be driven by', () => {
   /* The master switch holds the answer; the remote is still read, recorded and refused out loud. */
   it('is off with automation off, whatever its own switch says, and says so', () => {
     peers.configure({ ...config, enabled: false });
-    peers.onBlock(said('conversation-telepath', 'Rend', '@join'), who());
+    peers.onBlock(said('conversation-telepath', 'Rend', '@get-all'), who());
     drain();
     expect(sent).toEqual([]);
-    expect(commanded).toEqual(['Rend:join']);
+    expect(commanded).toEqual(['Rend:get-all']);
     expect(notices).toContain(
+      t('automation.remotes.refusedSwitchedOff', { from: 'Rend', raw: 'get-all' })
+    );
+  });
+
+  /*
+   * A member with automation off stays in the party and answers its leader
+   * (Ray, 2026-12-09: Rayzor sent Brakkle `@join` for two minutes while
+   * Brakkle's automation was off). The case above is the control.
+   */
+  it('joins and answers a question with automation off', () => {
+    peers.configure({ ...config, enabled: false });
+    peers.onBlock(said('conversation-telepath', 'Rend', '@join'), who());
+    peers.onBlock(said('conversation-telepath', 'Rend', '@version'), who());
+    drain();
+    expect(sent[0]).toBe('join Rend');
+    expect(sent[1]).toMatch(/^\/Rend \{/);
+    expect(notices).not.toContain(
       t('automation.remotes.refusedSwitchedOff', { from: 'Rend', raw: 'join' })
     );
   });

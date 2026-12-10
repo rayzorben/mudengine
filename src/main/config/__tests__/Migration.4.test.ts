@@ -9,6 +9,7 @@ import { migrateHome, type MigrationOptions } from '../Migration';
 import { homeAt, type Home } from '../../app/home';
 import { DEFAULT_CONFIG } from '../../../shared/config';
 import { DEFAULT_INTERNAL } from '../../../shared/internal';
+import { ACTIONABLE_REMOTES } from '../../../shared/remotes';
 import { t } from '../../app/i18n';
 import { notesOf } from '../../app/copyMatch';
 import { playedKey, playedStamp, realmKey } from '../../world/RealmLore';
@@ -2795,5 +2796,40 @@ describe('the equipment sets lost always and resting', () => {
     expect(setsOf(at.home.options)).toEqual([{ name: 'Moving', when: 'moving', wear: ['boots'] }]);
     expect(notesOf(at.said, 'notices.migration.gearSets.always.one')).toEqual([]);
     expect(notesOf(at.said, 'notices.migration.gearSets.resting.one')).toEqual([]);
+  });
+});
+
+/* Ray, 2026-12-09: `@auto-all` goes into every list that allowed every other remote. */
+describe('auto-all follows allow all', () => {
+  const others = ACTIONABLE_REMOTES.filter((name) => name !== 'auto-all');
+  const remotesIn = (file: string): Record<string, unknown> =>
+    (parse(fs.readFileSync(file, 'utf8')).automation as Record<string, unknown>)[
+      'remotes'
+    ] as Record<string, unknown>;
+
+  it('grants it to a full list once, and leaves a partial list and the flag alone', () => {
+    fs.mkdirSync(path.dirname(at.home.options), { recursive: true });
+    fs.writeFileSync(
+      at.home.options,
+      `automation:\n  remotes:\n    gang: [${others.join(', ')}]\n    party: [health, join]\n`,
+      'utf8'
+    );
+    const file = profile(
+      'rayzor',
+      'name: Rayzor\nautomation:\n  remotes:\n    players:\n' +
+        `      brakkle:\n        allow: [${others.map((name) => `"@${name}"`).join(', ')}]\n` +
+        '      soul:\n        allow: []\n        allowAll: true\n'
+    );
+    migrate();
+    expect(remotesIn(at.home.options)['gang']).toEqual([...others, 'auto-all']);
+    expect(remotesIn(at.home.options)['party']).toEqual(['health', 'join']);
+    const players = remotesIn(file)['players'] as Record<string, { allow: string[] }>;
+    expect(players['brakkle']?.allow.at(-1)).toBe('@auto-all');
+    expect(players['soul']?.allow).toEqual([]);
+    expect(notesOf(at.said, 'notices.migration.autoAllFollowsAllowAll')).toHaveLength(1);
+    const text = fs.readFileSync(file, 'utf8');
+    migrate();
+    expect(fs.readFileSync(file, 'utf8')).toBe(text);
+    expect(notesOf(at.said, 'notices.migration.autoAllFollowsAllowAll')).toEqual([]);
   });
 });

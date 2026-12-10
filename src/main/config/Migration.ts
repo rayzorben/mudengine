@@ -369,6 +369,7 @@ function migrateAll(options: MigrationOptions): void {
   pinTheGoToButton(home, note);
   theSneakGiveUpWent(home, note);
   statedTheSneakWait(home, note, options.template);
+  autoAllFollowsAllowAll(home, note);
 }
 
 /**
@@ -2677,20 +2678,42 @@ function heldAndComebackFollowWait(home: Home, note: (message: string) => void):
 }
 
 /**
- * `add` written into every permission list that grants `had` and not `add`
- * (the gang's, the party's, each player's `allow`), in the list's own
- * spelling: a file that writes `@where` keeps its `@`. How many lists gained it.
+ * `auto-all` granted wherever every other remote this client acts on is
+ * (Ray, 2026-12-09): a list written by the gang's or the party's *Allow all*,
+ * or a player's from before the `allowAll` flag, which covers it already. In
+ * the global options and every character's file.
  */
-function grantBeside(document: Document, had: string, add: string): number {
+function autoAllFollowsAllowAll(home: Home, note: (message: string) => void): void {
+  const others = ACTIONABLE_REMOTES.filter((name) => name !== 'auto-all');
+  let added = 0;
+  for (const file of everySettingsFile(home)) {
+    edit(file, (document) => {
+      const count = grantBeside(document, others, 'auto-all');
+      added += count;
+      return count > 0;
+    });
+  }
+  if (added > 0) note(t('notices.migration.autoAllFollowsAllowAll', { count: added }));
+}
+
+/**
+ * `add` written into every permission list that grants `had` (each of them,
+ * given several) and not `add` (the gang's, the party's, each player's
+ * `allow`), in the list's own spelling: a file that writes `@where` keeps its
+ * `@`. How many lists gained it.
+ */
+function grantBeside(document: Document, had: string | readonly string[], add: string): number {
   const remotes = document.getIn(['automation', 'remotes'], true);
   if (!isMap(remotes)) return 0;
+  const needed = typeof had === 'string' ? [had] : had;
   let added = 0;
   const follow = (node: unknown): void => {
     if (!isSeq(node)) return;
     const words = node.items.map((item) => (isScalar(item) ? String(item.value).trim() : ''));
     const bare = (word: string): string => word.replace(/^@/, '').toLowerCase();
-    const spelling = words.find((word) => bare(word) === had);
+    const spelling = words.find((word) => bare(word) === needed[0]);
     if (spelling === undefined || words.some((word) => bare(word) === add)) return;
+    if (!needed.every((name) => words.some((word) => bare(word) === name))) return;
     node.items.push(document.createNode(spelling.startsWith('@') ? `@${add}` : add));
     added += 1;
   };

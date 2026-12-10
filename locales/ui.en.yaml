@@ -883,6 +883,8 @@ notices:
       nothing ever bought them.'
     heldFollowsWait: '@held and @comeback were added next to @wait in {count} permission lists. All
       three are a member saying it cannot keep up.'
+    autoAllFollowsAllowAll: '@auto-all was added to {count} permission lists that allowed every
+      other @ command. It turns automation on or off, and is heard while automation is off.'
     stoppersFollowHave: '@stoppers was added next to @have in {count} permission lists. Both say
       what the pack holds; a party leader asks it before walking a way a room spell hurts on.'
     whereRoomGone: "@where-room was taken out of {count} permission lists. It is no longer a remote:

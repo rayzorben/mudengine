@@ -39,7 +39,7 @@ beforeEach(() => {
         return true;
       }
     },
-    { enabled: () => enabled, notice: (message) => notices.push(message) }
+    { sendsAgain: () => enabled, notice: (message) => notices.push(message) }
   );
 });
 

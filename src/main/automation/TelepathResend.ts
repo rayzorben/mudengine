@@ -19,8 +19,8 @@ import type { CommandQueue } from './CommandQueue';
 import type { SessionModule } from './Module';
 
 export interface TelepathResendEvents {
-  /** The master switch, read when the telepath would go again. */
-  enabled(): boolean;
+  /** Whether `body` may go again now: the master switch, or an answer heard with it off. */
+  sendsAgain(body: string): boolean;
   notice?: NoticeSink;
 }
 
@@ -83,7 +83,7 @@ export class TelepathResend implements SessionModule {
   private resend(key: string, entry: Refused): void {
     if (this.refused.get(key) !== entry) return;
     const { who, body } = entry;
-    if (!this.events.enabled()) {
+    if (!this.events.sendsAgain(body)) {
       this.refused.delete(key);
       this.events.notice?.(t('automation.remotes.telepathRefusedHeld', { who, body }));
       return;

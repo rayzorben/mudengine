@@ -100,6 +100,7 @@ import {
   readWaitReason,
   walksOnThroughWait,
   REFUSED_REPLY,
+  heardSwitchedOff,
   SWITCH_REMOTES,
   type MoveAnswer,
   type PacingWord,
@@ -431,6 +432,8 @@ const ASK_HEAL: DecisionKind = 'party-ask-heal';
  */
 function switchRemoteLabel(remote: SwitchRemote): string {
   switch (remote) {
+    case 'auto-all':
+      return t('toolbar.automation');
     case 'auto-combat':
       return t('toolbar.combat');
     case 'auto-sneak':
@@ -610,7 +613,11 @@ export class Remotes implements SessionModule {
       runsThisClient: (who) => this.runsThisClient(who),
       notice
     });
-    this.resend = new TelepathResend(queue, { enabled: () => this.config.enabled, notice });
+    this.resend = new TelepathResend(queue, {
+      // An answer goes out with the switch off only for a remote heard then, so it goes again too.
+      sendsAgain: (body) => this.config.enabled || parseRemoteCall(body) === null,
+      notice
+    });
     this.unknown = {
       config: () => this.config,
       reply: (to, body, prefix, decision) => this.reply(to, body, prefix, decision),
@@ -714,7 +721,7 @@ export class Remotes implements SessionModule {
     this.leaderDoors.onBlock(block, state);
     this.hands.onBlock(block, state);
     this.pacing.onBlock(block, state);
-    // Its own switches: a rejoin is the party's, under the master switch alone.
+    // Its own switches: a rejoin is the party's, and goes with the master switch off.
     this.autoJoin.onBlock(block, state);
     this.deaths.onBlock(block);
     this.abilities.onBlock(block);
@@ -724,7 +731,8 @@ export class Remotes implements SessionModule {
      * The master switch holds what is sent (`askJoined`, `answer`), never
      * what is read: a remote is still recorded as commanded, a reply still
      * read, a refusal still said, and `act` gives a notice that automation is
-     * off instead of answering. `HealthAsks.onBlock` only remembers the
+     * off instead of answering anything but a remote heard with it off
+     * (`heardSwitchedOff`). `HealthAsks.onBlock` only remembers the
      * party list. Every telepath here goes at `user`, which the queue's own
      * gate exempts, so this module's guards are the only thing holding them.
      */
@@ -871,8 +879,10 @@ export class Remotes implements SessionModule {
 
   /**
    * A remote past every gate but the master switch: answered, or a notice
-   * that automation is off. A realm-wide channel is never answered whatever
-   * the switch says, so it gets `answer`'s own sentence first.
+   * that automation is off. A question, the party's `@join` and `@invite` and
+   * `@auto-all` are heard with it off (`heardSwitchedOff`). A realm-wide
+   * channel is never answered whatever the switch says, so it gets `answer`'s
+   * own sentence first.
    */
   private act(
     from: string,
@@ -881,7 +891,7 @@ export class Remotes implements SessionModule {
     prefix: string | null,
     channelType: string
   ): void {
-    if (prefix !== null && !this.config.enabled) {
+    if (prefix !== null && !this.answersNow(command.name)) {
       this.events.notice?.(
         t('automation.remotes.refusedSwitchedOff', { from, raw: command.raw }),
         STANDING
@@ -889,6 +899,11 @@ export class Remotes implements SessionModule {
       return;
     }
     this.answer(from, command, state, prefix, channelType);
+  }
+
+  /** Whether `name` is answered with the master switch as it is now (`heardSwitchedOff`). */
+  private answersNow(name: RemoteName): boolean {
+    return this.config.enabled || heardSwitchedOff(name);
   }
 
   /**
@@ -1353,7 +1368,7 @@ export class Remotes implements SessionModule {
    * Somebody already granted a remote, or on a party or gang list, knows a
    * client is here, and their asks are as many as their grants already let
    * them make. The reply is MegaMUD's own, so either client reads it. With the
-   * master switch off nothing is sent, as for every answer (`act`).
+   * master switch off it is sent only for a remote heard then (`act`).
    */
   private refuse(
     from: string,
@@ -1362,7 +1377,8 @@ export class Remotes implements SessionModule {
     prefix: string | null
   ): void {
     if (verdict.allowed) return;
-    if (prefix !== null && this.config.enabled) this.reply(from, REFUSED_REPLY, prefix, GRANT);
+    if (prefix !== null && this.answersNow(command.name))
+      this.reply(from, REFUSED_REPLY, prefix, GRANT);
     if (verdict.because === 'denied') {
       this.events.notice?.(
         t('automation.remotes.refusedDenied', { from, raw: command.raw }),
@@ -1921,6 +1937,7 @@ export class Remotes implements SessionModule {
         return;
       }
 
+      case 'auto-all':
       case 'auto-combat':
       case 'auto-sneak':
       case 'attack-last':
@@ -2011,7 +2028,6 @@ export class Remotes implements SessionModule {
       case 'deposit-all':
       case 'looponce':
       case 'roam':
-      case 'auto-all':
       case 'auto-nuke':
       case 'auto-heal':
       case 'auto-bless':

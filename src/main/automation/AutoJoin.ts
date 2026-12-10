@@ -8,8 +8,10 @@
  * uncaptured. Every refusal is said. The `@join` usually arrives in the same
  * read, after this `join` went and before its answer, so `@join` asks
  * `joining` and no second `join` goes. The leader a hangup took this
- * character away from (`PartyRejoin.owesJoin`) is joined under the master
- * switch alone, refused only by a deny by name. `mudengine-automation` › remotes.
+ * character away from (`PartyRejoin.owesJoin`) is joined with Auto-Join off,
+ * refused only by a deny by name. Both go with the master switch off, as
+ * `@join` does (`heardSwitchedOff`, Ray, 2026-12-09): a member with automation
+ * off stays in the party. `mudengine-automation` › remotes.
  */
 import { isPrompt, type Block } from '../../shared/blocks';
 import { withAParty, type CharacterState } from '../../shared/character';
@@ -74,10 +76,10 @@ export class AutoJoin {
   onBlock(block: Block, state: CharacterState): void {
     if (isPrompt(block.type)) this.sentTo = null;
     if (block.type !== 'party-invited') return;
-    const { enabled, remotes } = this.config;
+    const { remotes } = this.config;
     // `leader` is somebody inviting this character; `player` is this character inviting somebody.
     const leader = block.groups['leader'];
-    if (!enabled || leader === undefined || this.joining(leader)) return;
+    if (leader === undefined || this.joining(leader)) return;
     const rejoining = this.rejoin.owesJoin(leader);
     if (!rejoining && (!remotes.enabled || !remotes.autoJoin)) return;
     const decision = rejoining ? REJOIN : JOIN;

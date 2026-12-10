@@ -371,11 +371,14 @@ export const REMOTES: Readonly<Record<RemoteName, RemoteSpec>> = {
    * Granted by nothing shipped.
    */
   'attack-last': { name: 'attack-last', support: 'acted' },
-  'auto-all': {
-    name: 'auto-all',
-    support: 'unread',
-    because: 'the settings do not map one for one, and no capture shows the reply'
-  },
+  /*
+   * `@auto-all on` and `off`: automation's master switch (Ray, 2026-12-09),
+   * written as `@auto-combat` writes its switch (`SWITCH_REMOTES`). Heard with
+   * the switch off (`heardSwitchedOff`), so a player granted it can turn a
+   * character's automation back on. `{ok}` carried over from `@auto-combat`.
+   * Granted by *Allow all* and by nothing shipped.
+   */
+  'auto-all': { name: 'auto-all', support: 'acted' },
   /*
    * `@auto-combat on` and `off`: the auto-combat switch, written to this
    * character's file as the player's own toggle writes it (todo 02,
@@ -1855,6 +1858,24 @@ export function isActionable(name: RemoteName): boolean {
  */
 export const ACTIONABLE_REMOTES: readonly RemoteName[] = REMOTE_NAMES.filter(isActionable);
 
+/** What a remote heard with the master switch off does beyond a reply (`heardSwitchedOff`). */
+const HEARD_SWITCHED_OFF: ReadonlySet<RemoteName> = new Set<RemoteName>([
+  'join',
+  'invite',
+  'auto-all'
+]);
+
+/**
+ * Whether a granted remote is answered or acted on while automation's master
+ * switch is off (Ray, 2026-12-09): a question, the party's `@join` and
+ * `@invite`, and `@auto-all`, which turns the switch back on. A member with
+ * automation off still answers its leader and stays in the party; a remote
+ * that moves, fights or handles items waits for the switch, and that is said.
+ */
+export function heardSwitchedOff(name: RemoteName): boolean {
+  return REMOTES[name].support === 'answered' || HEARD_SWITCHED_OFF.has(name);
+}
+
 /**
  * What a member who left the party within `tuning.remotes.leftPartyMs` may still
  * send on a party grant (todo 20261023-1950-01): the realm drops a held member
@@ -1911,6 +1932,7 @@ export function judgedByGrant(name: RemoteName, letThrough: boolean): boolean {
  * every key here.
  */
 export const SWITCH_REMOTES = {
+  'auto-all': 'automation',
   'auto-combat': 'combat',
   'auto-sneak': 'sneak',
   'attack-last': 'attackLast'
