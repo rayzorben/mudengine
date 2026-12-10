@@ -2,7 +2,7 @@ import { useEffect, useState, type PointerEvent } from 'react';
 
 import Icon from './Icon';
 import Popup from './Popup';
-import { cardLabel, type CardId } from '../lib/cards';
+import { byCardLabel, cardLabel, type CardId } from '../lib/cards';
 import { keepFocus } from '../lib/focus';
 import { t } from '../lib/i18n';
 
@@ -110,7 +110,7 @@ export default function CardPicker({ cards, onAdd, onFloat, onGrab, dragging }: 
           onDismiss={() => setOpen(null)}
           role="menu"
         >
-          {cards.map((id) => (
+          {byCardLabel(cards).map((id) => (
             /*
               One row, two controls. `role="none"` on the wrapper so the menu's
               children are still its items: the row is a layout, not a thing to

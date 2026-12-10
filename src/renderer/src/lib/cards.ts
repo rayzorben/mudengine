@@ -228,6 +228,14 @@ export function cardLabel(id: CardId): string {
 }
 
 /**
+ * Cards in the order of their labels (user, 2026-12-09): the put-away list is
+ * read by name, so it is sorted by label.
+ */
+export function byCardLabel(ids: readonly CardId[]): CardId[] {
+  return [...ids].sort((a, b) => cardLabel(a).localeCompare(cardLabel(b)));
+}
+
+/**
  * The diagnostics group, toggled together by the rail shortcut and drawn for
  * a character that is not in the realm: a readout of the wire, not of play.
  */
