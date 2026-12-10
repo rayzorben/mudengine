@@ -144,7 +144,7 @@ export function tableOracle(
   };
 }
 
-/** One batch of a lap's legs, planned as `SessionManager.leg(…, { lap: true })` plans each. */
+/** One batch of a lap's legs, planned as `SessionManager.leg(…, { kind: 'lap' })` plans each. */
 export function planLapLegs(world: LapWorld, ask: LapLegsAsk): LapLegsAnswer {
   const realm = planRealmOf(world);
   const traveller: Traveller = { ...ask.traveller, ...lapFunctions(world, ask.traveller) };

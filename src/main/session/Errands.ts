@@ -51,6 +51,8 @@ import { RoomClocks } from './RoomClocks';
 import { OpenedWays } from './OpenedWays';
 import { lairRunner, runRiskOf, type LairRunner, type RunRiskParts } from './runRisk';
 import { KeptRunner } from './KeptRunner';
+import { soughtRooms } from './soughtRooms';
+import { wanderersOf } from './wanderersIn';
 import { withChances } from './routeChances';
 import type { RunRisk } from '../../shared/runPass';
 import type { HuntLearned } from './huntExtra';
@@ -202,6 +204,9 @@ export interface RealmClass extends ProwessClass {
 
 /** What `chooseAttackSpell` is handed about the caster, before a target. */
 export type CastingInput = KillCasting;
+
+/** A route between two rooms, planned as a leg of `kind` (`travellerFor`); a walk when absent. */
+export type LegOptions = RouteOptions & { kind?: WalkKind };
 
 /**
  * The realm's answers these read, and no more: the router's, the catalogue's
@@ -698,7 +703,7 @@ export class Errands implements SessionModule {
     /** A way left out, to ask whether there is another (`ChanceWays`). */
     without?: WayLeftOut
   ): Route | string {
-    const traveller = this.travellerFor(kind, this.tracker.current, allowing);
+    const traveller = this.travellerFor(kind, this.tracker.current, allowing, to);
     const left = without === undefined ? null : edgeKey(without.from, without.direction);
     const avoidEdges =
       left === null ? {} : { avoidEdges: new Set([...(traveller.avoidEdges ?? []), left]) };
@@ -814,17 +819,44 @@ export class Errands implements SessionModule {
    * disposition or standing counts.
    */
   monstersIn(id: RoomId): string[] {
+    return this.attacking(this.residentsIn(id));
+  }
+
+  /**
+   * Every monster a pass through a room may meet, by name: `monstersIn`, the
+   * wanderers the realm may put there (`wanderersOf`) and those the wire timed
+   * walking in (`RoomClocks.wanderers`), which `lairRunner` and the pass share
+   * price.
+   */
+  private threatsIn(id: RoomId): string[] {
+    const world = this.world;
+    const room = world?.byId(id);
+    const wandering =
+      world === undefined || room === undefined
+        ? []
+        : wanderersOf(room, world).map(({ entity }) => entity.name);
+    const came = (this.clocks.wanderers(id) ?? []).map((name) => mobRowName(world, name));
+    return this.attacking([...this.residentsIn(id), ...wandering, ...came]);
+  }
+
+  /** `monstersIn`'s names before those that wait to be struck are left out. */
+  private residentsIn(id: RoomId): string[] {
     const world = this.world;
     const room = world?.byId(id);
     const stated =
       world === undefined || room === undefined
         ? []
         : [...world.lairOf(room), ...world.residentEntities(room)].map((mob) => mob.name);
-    const standing = standingOf(this.tracker.current);
     // A refill seen under a printed name is the realm's row.
     const seen = this.clocks.seenIn(id).map((name) => mobRowName(world, name));
-    return [...new Set([...stated, ...seen])].filter((name) => {
-      const mob = world?.mob(name);
+    return [...stated, ...seen];
+  }
+
+  /** These monsters once each, less those that fight only when hit (`waitsToBeStruck`). */
+  private attacking(names: readonly string[]): string[] {
+    const standing = standingOf(this.tracker.current);
+    return [...new Set(names)].filter((name) => {
+      const mob = this.world?.mob(name);
       return !waitsToBeStruck(
         { disposition: mob?.disposition ?? null, abilities: mob?.abilities },
         standing
@@ -834,14 +866,17 @@ export class Errands implements SessionModule {
 
   /**
    * The traveller a leg of this kind is planned as: a lap's by distance
-   * (`lapTraveller`), a trip's with the rooms run from (`shunned`), and any
-   * other walk as the character stands (`travellerNow`). Todo 19: a lap that
-   * inherited the rooms run from walked a different way for fifteen minutes.
+   * (`lapTraveller`), a trip's with the rooms run from (`shunned`), a way out
+   * to a loop's stop `to` as a walk past the monsters waiting there
+   * (`soughtRooms`), and any other walk as the character stands
+   * (`travellerNow`). Todo 19: a lap that inherited the rooms run from walked
+   * a different way for fifteen minutes.
    */
   private travellerFor(
     kind: WalkKind,
     state: CharacterState,
-    allowing: readonly string[] = []
+    allowing: readonly string[] = [],
+    to: RoomId | null = null
   ): Traveller {
     // A walk nobody is asked about never pays past the fare share, and pays
     // from the purse: it draws no cash (todo 20261024-0804-01).
@@ -855,6 +890,11 @@ export class Errands implements SessionModule {
           shunned: this.shunnedNow(),
           ...fares
         };
+      case 'join': {
+        const walk = this.travellerNow(state, true, allowing);
+        if (to === null) return walk;
+        return { ...walk, sought: soughtRooms((id) => this.threatsIn(id), to) };
+      }
       case 'walk':
         return this.travellerNow(state, true, allowing);
       default: {
@@ -2699,7 +2739,8 @@ export class Errands implements SessionModule {
     kind: WalkKind,
     options: RouteOptions = {}
   ): Route | string {
-    const way = this.legAs(from, to, this.travellerFor(kind, this.tracker.current), options);
+    const traveller = this.travellerFor(kind, this.tracker.current, [], to);
+    const way = this.legAs(from, to, traveller, options);
     if (way === null) return t('session.loop.noRealmData');
     // A route planned to be read carries each way's chance for its buttons (todo 23).
     const parts = options.alternatives === true ? this.runParts(this.tracker.current) : null;

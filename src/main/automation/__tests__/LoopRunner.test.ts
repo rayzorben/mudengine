@@ -116,7 +116,7 @@ describe('starting a loop', () => {
   });
 
   /* 2026-10-23: Festus walked out to the Webbed Lair by distance, through the Graveyard. */
-  it('plans the way out to the loop as a walk, and the lap by distance', () => {
+  it('plans the way out to the loop as a join, and the lap by distance', () => {
     let at = '1/1';
     const kinds: string[] = [];
     const { planner: p } = planner({
@@ -132,9 +132,9 @@ describe('starting a loop', () => {
       }
     });
     const runner = new LoopRunner(p, {});
-    expect(runner.legKind(loop, 0)).toBe('walk');
+    expect(runner.legKind(loop, 0)).toBe('join');
     runner.start(loop, state());
-    expect(kinds).toEqual(['route walk', 'walk walk']);
+    expect(kinds).toEqual(['route join', 'walk join']);
     at = '1/10';
     reachNext(runner);
     expect(kinds.slice(2)).toEqual(['route lap', 'walk lap']);
@@ -167,10 +167,10 @@ describe('starting a loop', () => {
       stops: [{ room: 'Arena' }, { room: 'Road' }, { room: 'Gate' }]
     };
     const runner = new LoopRunner(p, {});
-    expect(runner.legKind(ring, 0)).toBe('walk');
+    expect(runner.legKind(ring, 0)).toBe('join');
     expect(asked).toEqual(['1/12>1/10', '1/11>1/10']);
     asked.length = 0;
-    expect(runner.legKind({ ...ring, bounce: true }, 0)).toBe('walk');
+    expect(runner.legKind({ ...ring, bounce: true }, 0)).toBe('join');
     expect(asked).toEqual(['1/11>1/10']);
   });
 

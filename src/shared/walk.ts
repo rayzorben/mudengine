@@ -137,9 +137,11 @@ export function wayAhead(
  * What a walk is for, which decides how each of its legs is planned (todo 19):
  * a loop's `lap` by distance alone and the same every lap, a `trip` to a shop,
  * bank, trainer or item round a room the character ran from where a way round
- * is survivable, and every other `walk` as the player's own route.
+ * is survivable, a `join` out to a loop's stop as a walk that does not go
+ * round the monsters waiting at that stop, and every other `walk` as the
+ * player's own route.
  */
-export type WalkKind = 'lap' | 'trip' | 'walk';
+export type WalkKind = 'lap' | 'trip' | 'join' | 'walk';
 
 export type WalkStatus =
   /** Nothing planned. */

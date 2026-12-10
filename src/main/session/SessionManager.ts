@@ -99,8 +99,8 @@ import { LinkWatch } from './LinkWatch';
 import { acknowledges, type Block } from '../../shared/blocks';
 import { joinedMembers, type CharacterState, type SessionPhase } from '../../shared/character';
 import { wireItem } from '../../shared/entities';
-import type { RouteOptions, Traveller, WorldGraph } from '../world/WorldGraph';
-import { Errands, type RealmClass } from './Errands';
+import type { Traveller, WorldGraph } from '../world/WorldGraph';
+import { Errands, type LegOptions, type RealmClass } from './Errands';
 import { Claims } from './Claims';
 import { Fumbles } from './Fumbles';
 import { Locating } from './Locating';
@@ -3032,9 +3032,9 @@ export class SessionManager {
     return this.errands.travellerNow(state);
   }
 
-  /** A walk (or with `lap`, a lap's leg) between two rooms. See `Errands.routeBetween`. */
-  leg(from: RoomId, to: RoomId, options: RouteOptions & { lap?: true } = {}): Route | string {
-    return this.errands.routeBetween(from, to, options.lap ? 'lap' : 'walk', options);
+  /** A walk (or a leg of another `kind`) between two rooms. See `Errands.routeBetween`. */
+  leg(from: RoomId, to: RoomId, options: LegOptions = {}): Route | string {
+    return this.errands.routeBetween(from, to, options.kind ?? 'walk', options);
   }
 
   /** What a lap's leg costs to move, and what one is planned with off main's thread. See `Errands.lapTraveller`. */

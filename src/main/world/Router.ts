@@ -321,6 +321,16 @@ export interface Traveller {
    */
   lairDamage?: (room: WorldRoom) => number | null;
   /**
+   * Whether every monster that may meet the character in a room is one the
+   * walk is going to fight anyway, at the loop stop it heads for. Such a room
+   * is priced as a lap prices it, with no run and no pass: from 6/866 the
+   * way to the Marble Stairwell went by `sys go sil` and 60 steps through the
+   * Graveyard instead of eight rooms, four of them corridor rooms of the
+   * barrow wights and tortured spirits the lap fights anyway (Rayzor,
+   * 2026-12-09). The figures still go on the step.
+   */
+  sought?: (room: WorldRoom) => boolean;
+  /**
    * What one pass through a room's **own spell** is expected to take from this
    * character, as a share of the health it has now.
    *
@@ -3194,12 +3204,16 @@ export class Router {
         ? discount
         : 1;
     // And what is waiting in the room being stepped into: a lair priced
-    // against this character, or nothing where nothing can be weighed.
-    const death = into === null ? null : (traveller.runDeath?.(into, from) ?? null);
+    // against this character, or nothing where nothing can be weighed, or
+    // where the walk is going to fight it anyway (`sought`).
+    const weighed = into === null || traveller.sought?.(into) === true ? null : into;
+    const death = weighed === null ? null : (traveller.runDeath?.(weighed, from) ?? null);
     // A lair's pass share only where no run was read: it is the dearer call.
     const { dangerCost, anotherWayPenalty } = routePrices(traveller.prices);
     const risk =
-      into === null ? 0 : roomRisk(into, death, () => traveller.danger?.(into) ?? null, dangerCost);
+      weighed === null
+        ? 0
+        : roomRisk(weighed, death, () => traveller.danger?.(weighed) ?? null, dangerCost);
     /*
      * And what the room itself does to whoever stands in it. Priced on the
      * same slope as a lair and for the same reason — the step from

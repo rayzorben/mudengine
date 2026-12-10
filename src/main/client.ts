@@ -2687,8 +2687,7 @@ function registerIpc(): void {
     const joins = worldFor(session)?.byId(at);
     if (joins === undefined) return { unshown: t('app.route.noRealmData') };
     // Planned as the lap will walk it: the way out to a loop is priced.
-    const lap = manager.loops.legKind(parsed, stop) === 'lap';
-    const route = manager.leg(here, at, lap ? { lap } : {});
+    const route = manager.leg(here, at, { kind: manager.loops.legKind(parsed, stop) });
     return typeof route === 'string' ? { unshown: route } : { joins, route };
   });
   /*

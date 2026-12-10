@@ -1928,8 +1928,9 @@ export class LoopRunner implements SessionModule {
    * priced as the player's own walk (2026-10-23). By distance, Festus walked
    * from the Frozen Cavern through the Graveyard and six Blackwood Forest
    * lairs to the Webbed Lair and died; the priced walk takes MegaMUD's
-   * eastern road. `advance`, the resume's measure and the route panel's
-   * preview ask the same question.
+   * eastern road. The way out (`join`) does not go round the monsters
+   * waiting at `to`, which the lap fights (2026-12-09). `advance`, the
+   * resume's measure and the route panel's preview ask the same question.
    */
   legKind(loop: Loop, to: number): WalkKind {
     return this.kindInto(this.roomsOf(loop), to, loop.bounce === true);
@@ -1944,7 +1945,7 @@ export class LoopRunner implements SessionModule {
   private kindInto(rooms: ReadonlyArray<RoomId | null>, to: number, bounce: boolean): WalkKind {
     const here = this.planner.hereNow();
     const target = rooms[to] ?? null;
-    if (here === null || target === null) return 'walk';
+    if (here === null || target === null) return 'join';
     const count = rooms.length;
     const beside = new Set(
       [to - 1, to + 1]
@@ -1954,7 +1955,7 @@ export class LoopRunner implements SessionModule {
         .filter((room): room is RoomId => room !== null)
     );
     if (beside.has(here)) return 'lap';
-    return [...beside].some((from) => this.planner.onLeg(from, target)) ? 'lap' : 'walk';
+    return [...beside].some((from) => this.planner.onLeg(from, target)) ? 'lap' : 'join';
   }
 
   /** Where each stop of `loop` is, by stop index; null where the realm cannot settle it. */

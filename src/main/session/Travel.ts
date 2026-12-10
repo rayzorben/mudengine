@@ -1030,7 +1030,7 @@ export class Travel implements SessionModule {
    * instead. Whether the fetch started.
    */
   fetchAgain(items: readonly number[], to: RoomId, kind: WalkKind): boolean {
-    if (kind !== 'walk') return false;
+    if (kind !== 'walk' && kind !== 'join') return false;
     const route = this.errands.planFromHere(to, {}, kind);
     if (typeof route === 'string') return false;
     const demanded = itemsDemandedAlong(route);
