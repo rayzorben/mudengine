@@ -11223,27 +11223,41 @@ button.select > svg:last-child {
  * crumb. `ROOM › HOW` says in one line what a title plus a tab row said in two,
  * and does not spend the word "Room" twice to do it.
  *
- * Each crumb is a small tonal pill rather than plain coloured text. Text alone
- * read as a label, not a control — the settings screen's own `Characters ›
- * Servers` was the one place a crumb read as clickable, and purely by
- * accident: its heading happens to be bold and letter-spaced, a property of
- * that one heading's type scale rather than of the control. A pill carries its
- * own affordance wherever it appears, at the tonal strength §9 asks for rather
- * than a filled block — a card's heading is read constantly, and a filled
- * control there would spray the one emphasis this app spends on purpose.
+ * The crumbs are one joined strip (Ray, 2026-12-09, from mockup A): the
+ * rounded pills were too tall, too round, and every tab looked alike. The
+ * strip is 18px with hairline seams, so it reads as one control and takes no
+ * more room than its words. Each crumb wears its own hue by position
+ * (`--crumb-hue-*`): dim ink of that hue when idle, a solid block of it when
+ * taken. That holds for faces and for filters alike, so which channels are
+ * on shows by colour from across the screen (todo 06: "toggled on for any
+ * button should be very visible and bright").
+ */
+/*
+ * The seams are each crumb's outline, laid over the one-rule gap between
+ * neighbours, so a row that wraps (the settings header, a monster's rule
+ * lists) still has one seam between crumbs and between rows, and no frame
+ * around the empty end of a short row.
  */
 .crumbs {
-  align-items: center;
+  align-items: stretch;
   display: flex;
-  gap: 4px;
+  gap: var(--rule);
+  width: fit-content;
+  margin: var(--rule);
 }
 
 .crumb {
-  padding: 2px 9px;
+  --crumb-hue: var(--crumb-hue-1);
+
+  display: inline-flex;
+  align-items: center;
+  height: var(--strip-h);
+  padding: 0 8px;
   border: 0;
-  border-radius: var(--r-pill);
-  background: color-mix(in srgb, var(--text-hi) 7%, transparent);
-  color: var(--text-lo-normal);
+  border-radius: 0;
+  outline: var(--rule) solid var(--ink-line);
+  background: color-mix(in srgb, var(--ink-void) 60%, transparent);
+  color: color-mix(in srgb, var(--crumb-hue) 55%, var(--text-lo-normal));
   font: inherit;
   letter-spacing: inherit;
   text-transform: inherit;
@@ -11253,29 +11267,44 @@ button.select > svg:last-child {
     color var(--dur-tint) var(--ease-out);
 }
 
+.crumb:first-child {
+  border-start-start-radius: var(--r-strip);
+  border-end-start-radius: var(--r-strip);
+}
+
+.crumb:last-child {
+  border-start-end-radius: var(--r-strip);
+  border-end-end-radius: var(--r-strip);
+}
+
+.crumb:focus-visible {
+  outline: var(--focus-ring) solid var(--accent);
+  z-index: 1;
+}
+
+.crumb:nth-child(5n + 2) {
+  --crumb-hue: var(--crumb-hue-2);
+}
+
+.crumb:nth-child(5n + 3) {
+  --crumb-hue: var(--crumb-hue-3);
+}
+
+.crumb:nth-child(5n + 4) {
+  --crumb-hue: var(--crumb-hue-4);
+}
+
+.crumb:nth-child(5n) {
+  --crumb-hue: var(--crumb-hue-5);
+}
+
 .crumb:hover {
-  background: color-mix(in srgb, var(--accent) var(--tone-weak), transparent);
-  color: var(--text-hi);
+  background: color-mix(in srgb, var(--crumb-hue) var(--tone-weak), transparent);
+  color: var(--crumb-hue);
 }
 
 .crumb[data-active='true'] {
-  background: color-mix(in srgb, var(--accent) var(--tone), transparent);
-  color: var(--accent);
-}
-
-/*
- * A heading of **toggles** rather than faces, and the on state has to be loud.
- *
- * Faces answer *which one am I looking at*, and one of a row being tonal is
- * enough to say so. Toggles answer *which of these are on*, with any number of
- * them at once — so the row has to be readable as a pattern from across the
- * screen rather than as one highlighted word (asked for in todo 06: "toggled
- * on for any button should be very visible and bright"). The filled pill is
- * the loudest register the palette has, and it is spent here because the row
- * is the only thing on the card that carries state.
- */
-.crumbs[role='group'] .crumb[data-active='true'] {
-  background: var(--accent);
+  background: var(--crumb-hue);
   color: var(--on-accent);
   font-weight: 600;
 }
@@ -14824,9 +14853,10 @@ button.gear-clear {
   margin: 0 0 8px;
 }
 
-/* On a pill: there is something set behind this face, or in this list. */
+/* On a crumb: there is something set behind this face, or in this list. The
+   crumb's own ink, so it shows on that crumb's hue when the crumb is taken. */
 .face-dot {
-  background: var(--accent);
+  background: currentColor;
   border-radius: 50%;
   display: inline-block;
   height: 6px;
@@ -14853,7 +14883,7 @@ button.gear-clear {
   width: 100%;
 }
 
-/* The three lists wrap as whole pills in a narrow panel; no pill breaks its words. */
+/* The three lists wrap as whole crumbs in a narrow panel; no crumb breaks its words. */
 .mob-rule-face > .crumbs {
   flex-wrap: wrap;
 }
@@ -18405,18 +18435,16 @@ tr:hover .row-action.worn,
 }
 
 /*
- * Four pills now -- MudEngine, Global, Realms, Characters -- so they wrap
- * rather than push the close button off the edge of a narrow window. The row
- * is the sentence explaining how the four relate, and losing the end of it is
- * losing the half that says where a character lives.
+ * Four crumbs now -- MudEngine, Global, Realms, Characters -- on the same
+ * strip as a card's faces (`.crumbs`), and they wrap rather than push the
+ * close button off the edge of a narrow window. The row is the sentence
+ * explaining how the four relate, and losing the end of it is losing the half
+ * that says where a character lives.
  */
 .settings-head h2 {
-  align-items: baseline;
-  display: flex;
   flex-wrap: wrap;
   font-size: var(--font-micro);
   font-weight: 600;
-  gap: 6px;
   letter-spacing: 0.11em;
   margin: 0;
   margin-right: auto;
@@ -19361,21 +19389,6 @@ tr:hover .row-action.worn,
 .settings-form button.select:focus-visible,
 .settings-form button.select[data-open] {
   border-color: color-mix(in srgb, var(--group-hue) var(--tone-strong), transparent);
-}
-
-/*
- * A crumb answers in its own section's hue, and only once it is pointed at or
- * taken. Ten permanently coloured pills would be a legend nobody asked for at
- * the top of every page; the association is learned by using the row, which is
- * the same bargain the card grip makes.
- */
-.settings-sections .crumb:hover {
-  background: color-mix(in srgb, var(--section-hue) var(--tone-weak), transparent);
-}
-
-.settings-sections .crumb[data-active='true'] {
-  background: color-mix(in srgb, var(--section-hue) var(--tone), transparent);
-  color: var(--section-hue);
 }
 
 /* The heading a loose group of fields takes when it is not a fieldset: same

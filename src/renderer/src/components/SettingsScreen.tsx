@@ -925,12 +925,12 @@ export default function SettingsScreen({
             row to get there, which is right -- the row is also the sentence
             that explains how the four relate.
 
-            No separator between them. A pill already has an edge, and a glyph
+            No separator between them. Each crumb already has a seam, and a glyph
             between two of them doubles the seam instead of marking it --
             CLAUDE.md, "A card's faces live in its heading". This heading is
             the same control as a card's faces and had kept its `›`.
           */}
-          <h2>
+          <h2 className="crumbs">
             <button
               className="crumb"
               data-active={tab === 'client' ? 'true' : 'false'}

@@ -815,8 +815,8 @@ export default function BentoCard({
           before; the Navigation card's one face does not — it is `ROUTE`,
           `LOOP` or the card, depending on what the character is doing, and a
           heading reading `NAVIGATION` over it would leave the card's one
-          question unanswered. Not a pill: a crumb with nothing beside it reads
-          as a tab that does nothing when pressed.
+          question unanswered. Plain text, because a crumb with nothing beside
+          it reads as a tab that does nothing when pressed.
         */}
           <h2>
             {filters && filters.length > 0 ? (

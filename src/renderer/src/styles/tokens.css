@@ -116,6 +116,19 @@
   --section-d: var(--marker);
 
   /*
+   * A heading's crumbs, by position (Ray, 2026-12-09, mockup A): each tab in
+   * a row wears its own hue, so the row reads as a pattern and an on filter
+   * is told from its neighbour by colour. Five, because the Talk card's
+   * channel row is five; the fifth is mixed from two accents so every theme
+   * has it without a new theme token.
+   */
+  --crumb-hue-1: var(--pending);
+  --crumb-hue-2: var(--marker);
+  --crumb-hue-3: var(--accent);
+  --crumb-hue-4: var(--ok);
+  --crumb-hue-5: color-mix(in oklch, var(--accent), var(--marker));
+
+  /*
    * The character rail's BBS groups (`RAIL_GROUP_HUES`). Not `--pending` or
    * `--danger`: the tab's status words are drawn in those, and a group in
    * amber would read as a group that is fighting.
@@ -183,6 +196,9 @@
   --r-control: 10px;
   --r-chip: 6px;
   --r-pill: 999px;
+  /* A face or filter row in a heading: one joined strip, nearly square. */
+  --r-strip: 2px;
+  --strip-h: 18px;
 
   /*
    * One cell of the card rail's grid (todo 09, 2026-10-03): square, one
