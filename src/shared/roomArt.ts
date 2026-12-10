@@ -4,12 +4,13 @@
  * 20261021-1417-01), else what the art server draws for the realm's room and
  * its exits from the description the character read. A request carries the
  * realm, the map and room numbers, the room's name and its description as the
- * realm printed it, and nothing about the character. The port main draws
- * through, what the window is told, and what `Routines` asks before looking at
- * a room for it.
+ * realm printed it, and nothing about the character. Once the character stays
+ * in the room, the server paints a still over its drawing and makes an idle
+ * loop from that still (todo 20261209-1800-01). The port main draws through,
+ * what the window is told, and what `Routines` asks before looking at a room.
  */
 import type { RealmFamily } from './character';
-import type { PortraitResult } from './portrait';
+import type { LivingResult, PortraitResult } from './portrait';
 
 export interface RoomArtRequest {
   /** Whose world database the server reads the room's exits from. */
@@ -25,9 +26,22 @@ export interface RoomArtRequest {
 /** The server answers a room as it answers a portrait: a picture, a refusal with its reason, or nothing. */
 export type RoomArtResult = PortraitResult;
 
+/** A drawn room's later stages: a still painted over the drawing, then an idle loop made from it. */
+export const ROOM_STAGES = ['still', 'idle'] as const;
+export type RoomStage = (typeof ROOM_STAGES)[number];
+
+/** A still comes as a WebP picture and a loop as an MP4, as a living portrait's stages do. */
+export type RoomStageResult = LivingResult;
+
 /** What main draws rooms through; a fake server answers it in tests. */
 export interface RoomArtSource {
   roomArtOf(request: RoomArtRequest, cancelled: () => boolean): Promise<RoomArtResult>;
+  /** Refused until the stage before it is drawn: the drawing for a still, the still for a loop. */
+  roomStageOf(
+    request: RoomArtRequest,
+    stage: RoomStage,
+    cancelled: () => boolean
+  ): Promise<RoomStageResult>;
 }
 
 /** Quarter turns clockwise, the closed list beside its type. */
@@ -55,26 +69,30 @@ export function roomTurnOf(code: number): RoomTurn | null {
 
 /**
  * The picture under the arena's tokens: shipped beside the window, drawn for
- * the room's exits and laid on by `turn`; or drawn by the art server from the
- * description alone and kept on disk.
+ * the room's exits and laid on by `turn`; drawn by the art server for the
+ * realm's room and kept on disk; or the still painted over that drawing.
  */
 export type RoomPicture =
   | { kind: 'shipped'; key: string; turn: RoomTurn }
   /** `picture` is a `data:` URL. */
-  | { kind: 'drawn'; key: string; picture: string };
+  | { kind: 'drawn'; key: string; picture: string }
+  /** `picture` is a `data:` URL. */
+  | { kind: 'still'; key: string; picture: string };
 
 export interface RoomArtView {
   picture: RoomPicture | null;
+  /** The idle loop made from the room's still, a `data:` URL; null until it is made. */
+  loop: string | null;
 }
 
-export const NO_ROOM_ART: RoomArtView = { picture: null };
+export const NO_ROOM_ART: RoomArtView = { picture: null, loop: null };
 
 /** Where the window loads a room picture from; the shipped set sits beside it as `room-art/`. */
 export function roomPictureUrl(picture: RoomPicture): string {
   return picture.kind === 'shipped' ? `room-art/${picture.key}.webp` : picture.picture;
 }
 
-/** How the picture is laid on the disc; a drawing from the server is drawn north up. */
+/** How the picture is laid on the disc; what the server draws is drawn north up. */
 export function turnOf(picture: RoomPicture): RoomTurn {
   return picture.kind === 'shipped' ? picture.turn : UNTURNED;
 }

@@ -85,9 +85,16 @@ export function wireArt(deps: ArtDeps): Art {
       shipped,
       source: client,
       cache: new PictureCache(deps.home.state('art', 'rooms'), () => tuning().art.roomsKept),
+      stills: new PictureCache(
+        deps.home.state('art', 'room-stills'),
+        () => tuning().art.roomStillsKept
+      ),
+      loops: new LoopCache(deps.home.state('art', 'room-loops'), () => tuning().art.roomLoopsKept),
       enabled: () => deps.settings().rooms,
+      dwellMs: () => tuning().art.roomDwellMs,
       publish: deps.publishRoom,
-      say: (id, message) => deps.say(id, t('art.roomNot', { message }))
+      say: (id, message) => deps.say(id, t('art.roomNot', { message })),
+      record: deps.record
     })
   };
 }

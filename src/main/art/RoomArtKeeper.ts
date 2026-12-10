@@ -9,7 +9,8 @@
  * room the set has no drawing for waits for the look `BriefLook` offers. A
  * room left while its drawing was under way shows it on the next visit. An
  * unreachable server is asked again on the next entry to the realm, as
- * portraits are.
+ * portraits are. A room drawn, or shipped for the description read, goes on to
+ * its still and idle loop through `RoomStages` (todo 20261209-1800-01).
  */
 import type { CharacterState, RealmFamily, Room } from '../../shared/character';
 import { certainRoom, describedRoom } from '../../shared/descriptions';
@@ -23,14 +24,17 @@ import {
 import { errorMessage } from '../../shared/values';
 import { InFlight } from '../app/inFlight';
 import { AskLedger } from './AskLedger';
-import { dataUrlOf, type Picture, type PictureCache } from './pictureCache';
+import { dataUrlOf, type Loop, type Picture, type PictureCache } from './pictureCache';
 import { drawnRoomKey, roomKey } from './roomKey';
+import { RoomStages, type RoomStagesDeps } from './RoomStages';
 import type { ShippedDrawing, ShippedRoomArt } from './ShippedRoomArt';
 
 export interface RoomArtKeeperDeps {
   shipped: Pick<ShippedRoomArt, 'drawingOf' | 'loaded'>;
   source: RoomArtSource;
   cache: PictureCache;
+  /** The later stages' stores, stay and activity log. */
+  stages: Pick<RoomStagesDeps, 'stills' | 'loops' | 'dwellMs' | 'record'>;
   /** `art.rooms`, read through. */
   enabled(): boolean;
   /** The view changed. */
@@ -54,8 +58,30 @@ export class RoomArtKeeper {
   private disposed = false;
   /** Each decision under way, its look in the store and its draw, so a caller can wait for the disk to go quiet. */
   private readonly working = new InFlight();
+  private readonly stages: RoomStages;
 
-  constructor(private readonly deps: RoomArtKeeperDeps) {}
+  constructor(private readonly deps: RoomArtKeeperDeps) {
+    this.stages = new RoomStages(
+      {
+        ...deps.stages,
+        source: deps.source,
+        drawings: deps.cache,
+        ledger: this.ledger,
+        enabled: () => deps.enabled(),
+        track: (work) => void this.working.track(work)
+      },
+      {
+        // A drawing never takes the place of its own room's still.
+        drawing: (key, picture) => {
+          if (this.view.picture?.kind !== 'still' || this.view.picture.key !== key) {
+            this.set(drawn(key, picture));
+          }
+        },
+        still: (key, picture) => this.set({ kind: 'still', key, picture: dataUrlOf(picture) }),
+        loop: (key, loop) => this.setLoop(key, loop)
+      }
+    );
+  }
 
   current(): RoomArtView {
     return this.view;
@@ -88,6 +114,7 @@ export class RoomArtKeeper {
 
   dispose(): void {
     this.disposed = true;
+    this.stages.stop();
   }
 
   /** Resolves once no decision, read, draw or write is in flight, including one a finished draw started. */
@@ -99,6 +126,7 @@ export class RoomArtKeeper {
     const turn = ++this.turn;
     const certain = certainRoom(room);
     if (certain === null) {
+      this.stages.stop();
       this.set(null);
       return;
     }
@@ -106,43 +134,56 @@ export class RoomArtKeeper {
     if (turn !== this.turn || this.disposed) return;
     const read = describedRoom(room);
     const shipped = this.deps.shipped.drawingOf(realm, certain.map, certain.number);
+    if (read === null || realm === null) {
+      this.stages.stop();
+    }
     if (read === null) {
       this.set(shipped === null ? null : shippedPicture(shipped));
       return;
     }
     // Another description at that number is another room than the one drawn.
-    if (shipped?.described === roomKey(read.text)) {
-      this.set(shippedPicture(shipped));
-      return;
-    }
+    const isShipped = shipped?.described === roomKey(read.text);
     if (realm === null) {
-      this.set(null);
+      this.set(isShipped && shipped !== null ? shippedPicture(shipped) : null);
       return;
     }
     const key = drawnRoomKey(realm, certain.map, certain.number, read.text);
-    if (this.view.picture?.key === key) return;
+    const request = {
+      realm,
+      map: certain.map,
+      room: certain.number,
+      name: certain.name,
+      description: read.text
+    };
+    if (isShipped && shipped !== null) {
+      // The shipped picture is the first stage: shown until the server's drawing replaces it.
+      if (this.view.picture?.key !== key) this.set(shippedPicture(shipped));
+      this.stages.develop(request, key);
+      return;
+    }
+    if (this.view.picture?.key === key) {
+      // Shown already: the stages go on from where they stopped, or stay as they are.
+      this.stages.develop(request, key);
+      return;
+    }
     try {
       const kept = await this.deps.cache.get(key);
       if (turn !== this.turn || this.disposed) return;
       if (kept !== null) {
         this.set(drawn(key, kept));
+        this.stages.develop(request, key);
         return;
       }
     } catch (error) {
       this.deps.say(errorMessage(error));
     }
+    this.stages.stop();
     this.set(null);
     if (!this.deps.enabled() || this.ledger.has(key) || this.inFlight) return;
     this.ledger.begin(key);
     this.inFlight = true;
     try {
-      await this.draw(key, turn, {
-        realm,
-        map: certain.map,
-        room: certain.number,
-        name: certain.name,
-        description: read.text
-      });
+      await this.draw(key, turn, request);
     } finally {
       this.inFlight = false;
       // A room entered while the ask was under way was held off: decided now.
@@ -163,7 +204,10 @@ export class RoomArtKeeper {
       if (result.kind === 'picture') {
         const picture = { bytes: result.bytes, type: result.type };
         await this.deps.cache.put(key, picture);
-        if (turn === this.turn) this.set(drawn(key, picture));
+        if (turn === this.turn && !this.disposed) {
+          this.set(drawn(key, picture));
+          this.stages.develop(request, key);
+        }
         return;
       }
       if (result.kind === 'unreachable') this.ledger.failed(key);
@@ -177,7 +221,16 @@ export class RoomArtKeeper {
 
   private set(picture: RoomPicture | null): void {
     if (sameRoomPicture(picture, this.view.picture)) return;
-    this.view = { picture };
+    // A loop belongs to its room's still: another room's picture, or none, takes it away.
+    const loop = picture !== null && picture.key === this.view.picture?.key ? this.view.loop : null;
+    this.view = { picture, loop };
+    this.deps.publish(this.view);
+  }
+
+  private setLoop(key: string, loop: Loop): void {
+    const url = dataUrlOf(loop);
+    if (this.view.picture?.key !== key || this.view.loop === url) return;
+    this.view = { ...this.view, loop: url };
     this.deps.publish(this.view);
   }
 }

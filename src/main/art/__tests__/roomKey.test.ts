@@ -25,8 +25,8 @@ describe('a room description key', () => {
   });
 
   it('keeps a drawn picture under the realm and room as the gateway does', () => {
-    // The art gateway's picture_key("greatermud", "1/1710", " ".join(text.split())).
-    const gateway = 'a049677297f135e1';
+    // The art gateway's picture_key("greatermud", "1/1710", " ".join(text.split())), "2|" first.
+    const gateway = 'bcff7574c7a0a41a';
     expect(drawnRoomKey('greatermud', 1, 1710, MARBLE_PASSAGE)).toBe(gateway);
     expect(drawnRoomKey('paradigm', 1, 1710, MARBLE_PASSAGE)).not.toBe(gateway);
     expect(drawnRoomKey('greatermud', 1, 1711, MARBLE_PASSAGE)).not.toBe(gateway);

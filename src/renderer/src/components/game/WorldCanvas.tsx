@@ -7,8 +7,9 @@
  * Pointing at a stair's mark opens its peek window.
  *
  * It draws only when something changed or an animation is running: a moving
- * camera, the arena docking, a blow in flight. Nothing runs on a clock, and a
- * hidden page draws nothing, since the browser holds animation frames there.
+ * camera, the arena docking, a blow in flight, a frame of the room's idle loop
+ * (`useRoomLoop`, todo 20261209-1800-01). Nothing runs on a clock, and a hidden
+ * page draws nothing, since the browser holds animation and video frames there.
  */
 import {
   forwardRef,
@@ -45,6 +46,7 @@ import { sizeOf } from '../../lib/measure';
 import { tipPosition, type Size } from '../../lib/menu';
 import type { GameMap } from '../../hooks/useGameMap';
 import { usePeek } from '../../hooks/usePeek';
+import { useRoomLoop } from '../../hooks/useRoomLoop';
 import { floorsReached, inBox, placePeek, type Box } from '../../lib/gameFloors';
 import {
   drawFlights,
@@ -158,6 +160,8 @@ const SETTLED = 0.002;
 function WorldCanvas(props: WorldCanvasProps, ref: ForwardedRef<WorldCanvasHandle>) {
   const { api, session, character, map, here, onDetached } = props;
   const canvas = useRef<HTMLCanvasElement>(null);
+  /** The room's idle loop while it plays, drawn in the still's place. */
+  const roomLoop = useRef<HTMLVideoElement | null>(null);
   const cam = useRef<Camera>({ x: 0, y: 0, z: 1 });
   const follow = useRef(true);
   const disc = useRef<Disc & { dock: number; fight: number }>({
@@ -325,7 +329,10 @@ function WorldCanvas(props: WorldCanvasProps, ref: ForwardedRef<WorldCanvasHandl
           docked: d.dock > 0.5,
           counts: namesakeCounts(p.character),
           detached: d.dock > 0.5 ? t('game.arena.detached') : null,
-          picture: p.picture,
+          picture:
+            p.picture !== null && roomLoop.current !== null
+              ? { ...p.picture, image: roomLoop.current }
+              : p.picture,
           pictureOpacity: p.roomArtOpacity
         },
         fighting
@@ -395,6 +402,7 @@ function WorldCanvas(props: WorldCanvasProps, ref: ForwardedRef<WorldCanvasHandl
 
   // Anything the picture is made of moved, or the ring was just shown and needs placing.
   useEffect(redraw, [redraw, props, tokens, arenaExits, hover, peek]);
+  useRoomLoop(canvas, roomLoop, props.picture?.loop ?? null, redraw);
 
   useEffect(
     () => () => {

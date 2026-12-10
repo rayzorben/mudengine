@@ -4,6 +4,8 @@
  * open, then decoded once outside the draw loop, with the turn that lays it
  * north up (todo 20261021-1417-01). Main alone decides when to ask the art
  * server. A picture that fails to load draws nothing, as the arena looked before.
+ * The room's idle loop (todo 20261209-1800-01) comes with it as a URL; the
+ * arena plays it (`useRoomLoop`), and the Room card keeps the still.
  */
 import { useEffect, useState } from 'react';
 
@@ -44,7 +46,7 @@ export function useRoomArt(api: RoomArtApi, session: SessionId): ArenaPicture | 
   const view = useRoomArtView(api, session);
   const [image, setImage] = useState<ArenaPicture | null>(null);
   useEffect(() => {
-    const { picture } = view;
+    const { picture, loop } = view;
     if (picture === null) {
       setImage(null);
       return;
@@ -55,7 +57,7 @@ export function useRoomArt(api: RoomArtApi, session: SessionId): ArenaPicture | 
     loading.src = roomPictureUrl(picture);
     loading.decode().then(
       () => {
-        if (live) setImage({ image: loading, turn: turnOf(picture) });
+        if (live) setImage({ image: loading, turn: turnOf(picture), loop });
       },
       () => {
         if (live) setImage(null);

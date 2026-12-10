@@ -5,7 +5,9 @@
  * its description (todo 20261020-2015-01, `POST /v1/room`, polled at
  * `/v1/room/<job>` like a portrait) and poll a job the server is still
  * drawing. A drawn portrait's living stages (todo 20261209-1200-01) are asked
- * with the same facts at `/v1/portrait/film` and `/v1/portrait/idle`. Every
+ * with the same facts at `/v1/portrait/film` and `/v1/portrait/idle`, and a
+ * drawn room's (todo 20261209-1800-01) with the same request at
+ * `/v1/room/still` and `/v1/room/idle`. Every
  * answer is parsed here into a picture, a loop or a typed refusal carrying the
  * server's own reason.
  */
@@ -19,7 +21,13 @@ import type {
   PortraitResult,
   PortraitSource
 } from '../../shared/portrait';
-import type { RoomArtRequest, RoomArtResult, RoomArtSource } from '../../shared/roomArt';
+import type {
+  RoomArtRequest,
+  RoomArtResult,
+  RoomArtSource,
+  RoomStage,
+  RoomStageResult
+} from '../../shared/roomArt';
 import { errorMessage, isRecord } from '../../shared/values';
 import { asArtToken, type ArtToken, type ArtTokens } from './artToken';
 
@@ -66,7 +74,8 @@ class Declined extends Error {
 }
 
 /** The drawings the server makes, each at its own path. */
-type Drawing = '/v1/portrait' | '/v1/room' | `/v1/portrait/${LivingStage}`;
+type Drawing =
+  '/v1/portrait' | '/v1/room' | `/v1/portrait/${LivingStage}` | `/v1/room/${RoomStage}`;
 
 /** What a 200 at a path is, or null when it is not what that path draws. */
 type Drawn<R> = (answer: Received) => R | null;
@@ -101,6 +110,17 @@ export class ArtClient implements PortraitSource, RoomArtSource, LivingSource {
     return stage === 'film'
       ? this.drawing('/v1/portrait/film', facts, cancelled, filmOf, livingMs)
       : this.drawing('/v1/portrait/idle', facts, cancelled, loopOf, livingMs);
+  }
+
+  roomStageOf(
+    request: RoomArtRequest,
+    stage: RoomStage,
+    cancelled: () => boolean
+  ): Promise<RoomStageResult> {
+    const { livingMs } = this.deps.limits();
+    return stage === 'still'
+      ? this.drawing('/v1/room/still', request, cancelled, filmOf, livingMs)
+      : this.drawing('/v1/room/idle', request, cancelled, loopOf, livingMs);
   }
 
   /** One drawing asked for under the kept token, registering once more if the server lost it. */
@@ -258,7 +278,7 @@ const pictureOf: Drawn<Extract<PortraitResult, { kind: 'picture' }>> = (answer) 
   return answer.bytes.length > 0 ? { kind: 'picture', bytes: answer.bytes, type } : null;
 };
 
-/** A film still is WebP only. */
+/** A film still, or a room's still, is WebP only. */
 const filmOf: Drawn<Extract<LivingResult, { kind: 'picture' }>> = (answer) =>
   typeOf(answer) === 'image/webp' && answer.bytes.length > 0
     ? { kind: 'picture', bytes: answer.bytes, type: 'image/webp' }

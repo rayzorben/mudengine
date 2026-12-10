@@ -6,9 +6,10 @@
  * once for each drawn portrait; new facts stop what is under way, and the
  * portrait drawn for them starts it again.
  */
-import type { LivingResult, LivingSource, LivingStage, PortraitFacts } from '../../shared/portrait';
+import type { LivingSource, LivingStage, PortraitFacts } from '../../shared/portrait';
 import { errorMessage } from '../../shared/values';
 import type { Drawn, DrawnCache, Loop, LoopCache, Picture, PictureCache } from './pictureCache';
+import { askAndKeep, loopIn, pictureIn, type StageAnswer } from './stagedAsk';
 
 /** Where a character's portrait shows the living stages as they come. */
 export interface LivingShown {
@@ -37,12 +38,6 @@ export interface LivingKeeperDeps {
 }
 
 const SAID: Record<LivingStage, string> = { film: 'film still', idle: 'idle loop' };
-
-/** What each stage keeps of an answer. */
-const pictureIn = (result: LivingResult): Picture | null =>
-  result.kind === 'picture' ? { bytes: result.bytes, type: result.type } : null;
-const loopIn = (result: LivingResult): Loop | null =>
-  result.kind === 'loop' ? { bytes: result.bytes, type: result.type } : null;
 
 export class LivingKeeper implements LivingPortrait {
   /** The portrait's hash being developed or developed, else null. */
@@ -89,28 +84,23 @@ export class LivingKeeper implements LivingPortrait {
     stage: LivingStage,
     gone: () => boolean,
     cache: DrawnCache<T>,
-    keep: (result: LivingResult) => Drawn<T> | null
+    keep: (result: StageAnswer) => Drawn<T> | null
   ): Promise<Drawn<T> | null> {
     const kept = await cache.get(hash);
     if (kept !== null) return kept;
     if (!this.deps.enabled() || gone()) return null;
-    this.deps.record(`${SAID[stage]} ${hash} asked for`);
-    const result = await this.deps.source.livingOf(facts, stage, gone);
-    const drawn = keep(result);
-    if (drawn !== null) {
-      await cache.put(hash, drawn);
-      return drawn;
-    }
-    const why =
-      result.kind === 'unavailable'
-        ? 'this build cannot ask the art server'
-        : result.kind === 'refused' || result.kind === 'unreachable'
-          ? result.reason
-          : `the art server sent a ${result.type} for the ${SAID[stage]}`;
-    this.deps.record(`${SAID[stage]} ${hash} not drawn: ${why}`);
+    const asked = await askAndKeep({
+      said: SAID[stage],
+      key: hash,
+      cache,
+      fetch: () => this.deps.source.livingOf(facts, stage, gone),
+      keep,
+      record: (text) => this.deps.record(text)
+    });
+    if (asked.drawn !== null) return asked.drawn;
     // Not reached: the next portrait drawn for these facts asks again. A refusal is not asked
     // again for this portrait.
-    if (result.kind !== 'refused' && !gone()) this.hash = null;
+    if (asked.result.kind !== 'refused' && !gone()) this.hash = null;
     return null;
   }
 }

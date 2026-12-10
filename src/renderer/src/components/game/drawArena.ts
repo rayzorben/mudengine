@@ -40,6 +40,8 @@ export interface ArenaRoom {
 export interface ArenaPicture {
   image: CanvasImageSource;
   turn: RoomTurn;
+  /** The room's idle loop, a `data:` URL, played in the image's place where it is drawn. */
+  loop: string | null;
 }
 
 export interface Disc {

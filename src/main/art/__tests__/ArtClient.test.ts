@@ -93,7 +93,7 @@ class FakeGateway {
       this.pending -= 1;
       return json(202, { job: 'f'.repeat(24), state: 'queued', retry_after: 5 });
     }
-    if (path.startsWith('/v1/portrait/idle')) {
+    if (path.startsWith('/v1/portrait/idle') || path.startsWith('/v1/room/idle')) {
       return new Response(LOOP, { status: 200, headers: { 'Content-Type': 'video/mp4' } });
     }
     return new Response(PICTURE, { status: 200, headers: { 'Content-Type': 'image/webp' } });
@@ -245,6 +245,30 @@ describe('the art server client', () => {
     expect(await client().livingOf(FACTS, 'film', () => false)).toEqual({
       kind: 'refused',
       reason: 'the portrait is not drawn yet'
+    });
+  });
+
+  it('asks for a drawn room’s still and loop with the room’s request, each at its own path', async () => {
+    gateway.pending = 1;
+    expect(await client().roomStageOf(ROOM, 'still', () => false)).toEqual({
+      kind: 'picture',
+      bytes: PICTURE,
+      type: 'image/webp'
+    });
+    expect(gateway.seen.slice(-2)).toEqual([
+      'POST /v1/room/still',
+      `GET /v1/room/still/${'f'.repeat(24)}`
+    ]);
+    expect(await client().roomStageOf(ROOM, 'idle', () => false)).toEqual({
+      kind: 'loop',
+      bytes: LOOP,
+      type: 'video/mp4'
+    });
+    expect(gateway.seen.at(-1)).toBe('POST /v1/room/idle');
+    gateway.refuse = { status: 409, error: 'the room is not drawn yet' };
+    expect(await client().roomStageOf(ROOM, 'still', () => false)).toEqual({
+      kind: 'refused',
+      reason: 'the room is not drawn yet'
     });
   });
 

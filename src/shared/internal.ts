@@ -696,8 +696,18 @@ const TUNING_DEFAULTS = {
      * the server keeps no character, only 50 a day per install from midnight.
      */
     newPortraitEveryMs: 3_600_000,
-    /** Room drawings kept on disk, the newest, about 20 kB each (todo 20261020-2015-01). */
+    /** Room drawings kept on disk, the newest, about 30 kB each (todo 20261020-2015-01). */
     roomsKept: 1000,
+    /** Room stills kept on disk, the newest, about 65 kB each (todo 20261209-1800-01). */
+    roomStillsKept: 500,
+    /** Room idle loops kept on disk, the newest, about 250 kB each. */
+    roomLoopsKept: 100,
+    /**
+     * How long a character stays in a room before the server's drawing, still and idle loop are
+     * asked for: the Spark paints a still in about 80 s and a loop in about 3 min, one at a time,
+     * so a walk through town asks for nothing.
+     */
+    roomDwellMs: 15_000,
     /**
      * How long the registration's proof of work may take on its worker: 20
      * bits measured a median 3.1 s and at most 5.8 s (todo 20261019-0931-01).

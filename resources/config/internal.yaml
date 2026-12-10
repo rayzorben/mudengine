@@ -615,8 +615,18 @@ tuning:
     # for each install, counted from midnight.
     newPortraitEveryMs: 3600000
 
-    # Room drawings kept on disk, the newest, about 20 kB each.
+    # Room drawings kept on disk, the newest, about 30 kB each.
     roomsKept: 1000
+
+    # Room stills (about 65 kB each) and idle loops (about 250 kB each) kept on
+    # disk, the newest.
+    roomStillsKept: 500
+    roomLoopsKept: 100
+
+    # How long a character stays in a room before the server's drawing, still
+    # and idle loop are asked for, in milliseconds. A walk through town asks
+    # for nothing.
+    roomDwellMs: 15000
 
     # How long registering's proof of work may take, in milliseconds.
     workMs: 60000

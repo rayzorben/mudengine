@@ -1554,6 +1554,15 @@ button.gv-portrait {
   transition: none;
 }
 
+/* The room's idle loop, played beside the arena's canvas and drawn on it (todo 20261209-1800-01). */
+.gv-room-loop {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+  pointer-events: none;
+}
+
 /* The idle loop over the picture, on its box; held still when motion is unwelcome. */
 .gv-portrait-loop {
   position: absolute;

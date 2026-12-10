@@ -5,7 +5,8 @@
  * descriptions in `captures/` hash to keys the set holds. The shipped index
  * names each drawing's description by it. A picture the server draws is drawn
  * for one realm's room and its exits (todo 20261021-1417-01), so it is kept
- * under the realm and the room as well.
+ * under the realm and the room as well, behind "2|" since it is drawn in stages
+ * from the drawings of the rooms next door (todo 20261209-1800-01).
  */
 import { createHash } from 'node:crypto';
 
@@ -17,14 +18,14 @@ export function roomKey(description: string): string {
   return keyOf(collapsed(description));
 }
 
-/** A drawn picture's key, as the gateway keeps it (`picture_key`): realm, map/room, description. */
+/** A drawn picture's key, as the gateway keeps it (`picture_key`): "2|", realm, map/room, description. */
 export function drawnRoomKey(
   realm: RealmFamily,
   map: number,
   room: number,
   description: string
 ): string {
-  return keyOf(`${realm}|${map}/${room}|${collapsed(description)}`);
+  return keyOf(`2|${realm}|${map}/${room}|${collapsed(description)}`);
 }
 
 function collapsed(description: string): string {

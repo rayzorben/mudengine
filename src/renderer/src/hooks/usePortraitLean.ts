@@ -5,10 +5,9 @@
  */
 import { useCallback, useEffect, useRef, type PointerEvent } from 'react';
 
+import { motionReduced } from '../lib/motion';
 import { leanAt, type Lean } from '../lib/portraitLean';
 import { tuning } from '../lib/tuning';
-
-const STILL = '(prefers-reduced-motion: reduce)';
 
 export interface PortraitLean {
   onPointerMove(event: PointerEvent<HTMLElement>): void;
@@ -40,7 +39,7 @@ export function usePortraitLean(): PortraitLean {
   );
   return {
     onPointerMove: (event) => {
-      if (window.matchMedia(STILL).matches) return;
+      if (motionReduced()) return;
       const node = event.currentTarget;
       const rect = node.getBoundingClientRect();
       const at = {
