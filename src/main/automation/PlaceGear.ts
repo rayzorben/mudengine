@@ -1,23 +1,34 @@
 /**
- * The armour the room the character stands in calls for, and putting back
- * what it replaced once the character is somewhere that calls for none
- * (todo 69). Composed into `EquipmentManager`, whose kit it is laid into
- * (`kitFor`'s `place`): above the `always` set, below any set the player
- * wrote for the situation. The choice is `placeChoice`'s and pure.
+ * The armour the room the character stands in calls for, by its own spell
+ * and the monsters standing in it, and putting back what it replaced once
+ * the character is somewhere that calls for none (todo 69). Composed into
+ * `EquipmentManager`, whose kit it is laid into (`kitFor`'s `place`): below
+ * any set the player wrote for the situation. The choice is `placeChoice`'s
+ * and pure.
  *
  * Room-spell areas are contiguous (98% of their rooms have every exit into
  * the same element, `todo/69-element-census.txt`), so dressing room by room
  * swaps at the edge of one and not in the middle.
  */
+import { t } from '../app/i18n';
 import type { CharacterState } from '../../shared/character';
-import type { PlaceLayer } from '../../shared/gear';
+import type { PlaceKept, PlaceLayer, PlaceSource } from '../../shared/gear';
+import { tradeWords, type GearWeighing } from '../../shared/gearWeighing';
 import { sameItem } from '../../shared/items';
-import { placeChoice, type Exposure, type PlaceItem } from '../../shared/placeGear';
+import {
+  placeChoice,
+  sourcesResisted,
+  type PlaceExposure,
+  type PlaceItem,
+  type PlaceMonster
+} from '../../shared/placeGear';
 import { roomAddress, type RoomId } from '../../shared/world';
 
 export interface PlaceGearSources {
-  /** What the room deals by element, or null where the realm cannot place it. */
-  exposureAt(room: RoomId): Exposure | null;
+  /** What the room and the monsters in it deal by element, or null where the realm cannot place the room. */
+  exposureAt(room: RoomId, monsters: readonly PlaceMonster[]): PlaceExposure | null;
+  /** What a swap may not give up: the gear weights as they count for this character. */
+  weighing(): GearWeighing;
   /** A carried item as the choice reads it, or null where the realm has no slot for it. */
   placeItem(item: CharacterState['inventory']['items'][number]): PlaceItem | null;
   /**
@@ -35,8 +46,8 @@ export class PlaceGear {
   private wore = new Map<string, string>();
   /** The pack as last read, kept while the listing is the same object: `onCharacter` runs per line. */
   private read: { pack: CharacterState['inventory']['items']; items: PlaceItem[] } | null = null;
-  /** The last room's exposure: realm data, asked once a room rather than once a line. */
-  private exposed: { room: RoomId; exposure: Exposure | null } | null = null;
+  /** The last room's exposure: realm data, asked once a room and company rather than once a line. */
+  private exposed: { key: string; exposure: PlaceExposure | null } | null = null;
 
   constructor(private readonly sources: PlaceGearSources) {}
 
@@ -58,9 +69,11 @@ export class PlaceGear {
     return this.read.items;
   }
 
-  private exposureAt(room: RoomId): Exposure | null {
-    if (this.exposed?.room !== room) {
-      this.exposed = { room, exposure: this.sources.exposureAt(room) };
+  private exposureAt(room: RoomId, state: CharacterState): PlaceExposure | null {
+    const monsters = monstersIn(state);
+    const key = [room, ...monsters.map((mob) => mob.name)].join('\n');
+    if (this.exposed?.key !== key) {
+      this.exposed = { key, exposure: this.sources.exposureAt(room, monsters) };
     }
     return this.exposed.exposure;
   }
@@ -94,7 +107,7 @@ export class PlaceGear {
    */
   layer(state: CharacterState, fighting: boolean, minSaved: number): PlaceLayer {
     const here = roomAddress(state.room);
-    const exposure = here === null ? null : this.exposureAt(here);
+    const exposure = here === null ? null : this.exposureAt(here, state);
     const items = this.itemsOf(state.inventory.items);
     this.followChanges(items);
     // Chosen against what was on before this module dressed the slot, so the
@@ -103,8 +116,24 @@ export class PlaceGear {
       const was = this.replaced.get(item.slot);
       return was === undefined ? item : { ...item, equipped: sameItem(item.name, was) };
     });
-    const wear =
-      exposure === null ? new Map<string, string>() : placeChoice(exposure, baseline, minSaved);
+    const choice =
+      exposure === null
+        ? { wear: new Map<string, string>(), refused: [] }
+        : placeChoice(exposure.hits, baseline, minSaved, this.sources.weighing());
+    const wear = choice.wear;
+    const chosen = items.filter((item) =>
+      [...wear.values()].some((name) => sameItem(item.name, name))
+    );
+    const against = exposure === null ? [] : sourcesResisted(exposure, chosen);
+    const kept: PlaceKept[] =
+      exposure === null
+        ? []
+        : choice.refused.map(({ item, worn, lost }) => ({
+            item: item.name,
+            worn,
+            lost,
+            against: sourcesResisted(exposure, [item])
+          }));
     for (const [slot] of wear) {
       if (this.replaced.has(slot)) continue;
       const worn = items.find((item) => item.equipped && item.slot === slot);
@@ -112,7 +141,7 @@ export class PlaceGear {
     }
     this.wore = wear;
     // An unplaced room or a running fight keeps what is on: neither undresses.
-    if (exposure === null || fighting) return { wear, putBack: new Map() };
+    if (exposure === null || fighting) return { wear, putBack: new Map(), against, kept };
     const putBack = new Map<string, string>();
     for (const [slot, name] of this.replaced) {
       if (wear.has(slot)) continue;
@@ -120,6 +149,52 @@ export class PlaceGear {
       if (back !== undefined) this.replaced.delete(slot);
       else putBack.set(slot, name);
     }
-    return { wear, putBack };
+    return { wear, putBack, against, kept };
   }
+}
+
+/** Why a resisting item stayed in the pack, as the notice says it. */
+export function placeKeptWords(kept: PlaceKept): string {
+  const against = placeSourcesWords(kept.against);
+  return kept.lost === null
+    ? t('automation.gear.placeKeptUnread', { item: kept.item, worn: kept.worn, against })
+    : t('automation.gear.placeKept', {
+        item: kept.item,
+        worn: kept.worn,
+        against,
+        lost: tradeWords(kept.lost)
+      });
+}
+
+/** Who deals the damage, as a notice names them. */
+export function placeSourcesWords(sources: readonly PlaceSource[]): string {
+  return sources.map(placeSourceWords).join(', ');
+}
+
+/** A source as the notice names it: the monster's name, or the room's spell. */
+function placeSourceWords(source: PlaceSource): string {
+  switch (source.kind) {
+    case 'room':
+      return t('automation.gear.placeRoomSpell', { spell: source.spell });
+    case 'mob':
+      return source.name;
+    default: {
+      const never: never = source;
+      return never;
+    }
+  }
+}
+
+/** The monsters standing in the room as the realm names them; one it cannot name counts nothing. */
+function monstersIn(state: CharacterState): PlaceMonster[] {
+  return state.room.occupants.flatMap((who) =>
+    who.kind === 'mob' && who.mob !== undefined
+      ? [
+          {
+            name: who.name,
+            ...(who.mob.profiles === undefined ? {} : { profiles: who.mob.profiles })
+          }
+        ]
+      : []
+  );
 }

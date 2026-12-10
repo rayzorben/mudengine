@@ -44,7 +44,9 @@ import type { MobEntity } from '../../shared/entities';
 import { nearestCounter } from './supplyCounter';
 import { LairCosts } from '../world/LairCosts';
 import { wearerOf } from '../world/wearer';
+import { weighingOf } from '../world/slotGear';
 import { gearSlotOf, type Wearer } from '../../shared/gear';
+import type { GearWeighing } from '../../shared/gearWeighing';
 import { RoomClocks } from './RoomClocks';
 import { OpenedWays } from './OpenedWays';
 import { lairRunner, runRiskOf, type LairRunner, type RunRiskParts } from './runRisk';
@@ -466,6 +468,11 @@ export class Errands implements SessionModule {
   /** Who this character is, for what it may wield and wear. See `wearerOf`. */
   wearer(): Wearer {
     return wearerOf(this.tracker.current, this.world ?? null);
+  }
+
+  /** What this character's gear weights count, for a swap that may give up nothing. See `weighingOf`. */
+  gearWeighing(): GearWeighing {
+    return weighingOf(this.realmClass(), this.automationConfig);
   }
 
   /**

@@ -24,6 +24,7 @@ import {
 import { bandWithin, type Alignment } from './alignment';
 import type { CarriedItem } from './character';
 import { wornCopy, type ItemEntity, type ItemUseRules } from './entities';
+import type { TradePart } from './gearWeighing';
 import type { UiLookup } from './i18n';
 import {
   ARMOUR_TYPE,
@@ -965,15 +966,31 @@ export function overlayFor(sets: readonly GearSet[], now: GearSituation): GearSe
 export interface PlaceLayer {
   wear: ReadonlyMap<string, string>;
   putBack: ReadonlyMap<string, string>;
+  /** Who deals what `wear` resists, for the notice. */
+  against: readonly PlaceSource[];
+  /** Slots kept as they are though a carried item would have saved enough, for the notice. */
+  kept: readonly PlaceKept[];
 }
+
+/** A resisting item left in the pack: what is kept on, and what the swap would give up (null: the class is unread). */
+export interface PlaceKept {
+  item: string;
+  worn: string;
+  lost: readonly TradePart[] | null;
+  against: readonly PlaceSource[];
+}
+
+/** Who deals a place's damage: the room's own spell, or a monster standing in the room. */
+export type PlaceSource = { kind: 'room'; spell: string } | { kind: 'mob'; name: string };
 
 /** What a layer asks for, as one string: whether the place's ask changed. */
 export function placeKey(layer: PlaceLayer): string {
-  return `${[...layer.wear.values()].join(',')}|${[...layer.putBack.values()].join(',')}`;
+  const kept = layer.kept.map((each) => each.item).join(',');
+  return `${[...layer.wear.values()].join(',')}|${[...layer.putBack.values()].join(',')}|${kept}`;
 }
 
 /** No armour called for: the layer with the place switched off. */
-export const NO_PLACE: PlaceLayer = { wear: new Map(), putBack: new Map() };
+export const NO_PLACE: PlaceLayer = { wear: new Map(), putBack: new Map(), against: [], kept: [] };
 
 /**
  * The kit the character should be in: `base`, what the sets took off

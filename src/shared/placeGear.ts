@@ -1,15 +1,18 @@
 /**
  * What a place hits with, by element, and which carried armour resists it
- * (todo 69). Pure: the realm's lair and room spell in, slot → item out.
+ * (todo 69). Pure: the room spell and the monsters standing in the room in,
+ * slot → item out.
  *
  * `Spell.CheckResistance` takes a cold, fire, stone, lightning or water
  * cast's damage down by the target's resistance to that element, in percent,
  * for every damage spell whoever casts it: a monster's spell attack, its
  * between-round cast and a room's own spell (`ApplyRoomCastSpell`, every
  * `RoomSpellTickTime` = 6 s). Census: `todo/69-element-census.txt`.
- * See `mudengine-automation` › *The kit is a set of sets*.
+ * See `mudengine-automation` › *The room's own armour is a layer of the kit*.
  */
 import { HAZARD_ABILITY } from './abilities';
+import type { PlaceSource } from './gear';
+import { gearFiguresOf, gearTrade, type GearWeighing, type TradePart } from './gearWeighing';
 import { ROUND_SECONDS, spellSlots, woundOf } from './menace';
 import { RESIST_ABILITY, type SpellElement } from './spellDamage';
 import type { MobProfile, WorldSpell } from './world';
@@ -21,6 +24,18 @@ export const RESIST_ELEMENTS = Object.keys(RESIST_ABILITY) as readonly ResistEle
 
 /** Hit points a round the place deals in each element, where it deals any. */
 export type Exposure = Partial<Record<ResistElement, number>>;
+
+/** What a place deals by element, and who deals each element. */
+export interface PlaceExposure {
+  hits: Exposure;
+  from: Partial<Record<ResistElement, readonly PlaceSource[]>>;
+}
+
+/** A monster standing in the room, as the place reads it: its name and its realm rows. */
+export interface PlaceMonster {
+  name: string;
+  profiles?: readonly MobProfile[];
+}
 
 /**
  * `RoomSpellTickTime` (`TimedEvents/TimedEventManager.cs:24`), in seconds.
@@ -54,8 +69,10 @@ function meanWound(spell: WorldSpell, level: number): number {
   return wound === null ? 0 : (wound.low + wound.high) / 2;
 }
 
-function add(into: Exposure, element: ResistElement, hp: number): void {
-  if (hp > 0) into[element] = (into[element] ?? 0) + hp;
+function add(into: PlaceExposure, element: ResistElement, hp: number, by: PlaceSource): void {
+  if (hp <= 0) return;
+  into.hits[element] = (into.hits[element] ?? 0) + hp;
+  into.from[element] = [...(into.from[element] ?? []), by];
 }
 
 /**
@@ -71,38 +88,65 @@ function profileExposure(
   for (const slot of spellSlots(profile, () => 1)) {
     const spell = spellById(slot.spell);
     if (!resistible(spell)) continue;
-    add(out, spell.element, slot.perRound * meanWound(spell, slot.level));
+    const hp = slot.perRound * meanWound(spell, slot.level);
+    if (hp > 0) out[spell.element] = (out[spell.element] ?? 0) + hp;
   }
   return out;
 }
 
 /**
- * What a room deals by element: its own spell, and the worst of each lair
- * monster's rows. The worst rather than an average, because a row the
- * client cannot tell apart from its namesakes is the unsafe case.
+ * What a room deals by element: its own spell, and the worst of each row of
+ * each monster standing in it. The worst rather than an average, because a
+ * row the client cannot tell apart from its namesakes is the unsafe case. A
+ * monster the lair could spawn counts nothing until it is in the room: the
+ * swap is one `wear`, and dressing for an empty lair gave up a priest's
+ * fifty mana for a spirit assassin that was not there (2026-12-09).
  */
 export function exposureAt(
   roomSpell: WorldSpell | null,
-  lair: ReadonlyArray<{ profiles?: readonly MobProfile[] }>,
+  monsters: readonly PlaceMonster[],
   spellById: (id: number) => WorldSpell | null
-): Exposure {
-  const out: Exposure = {};
+): PlaceExposure {
+  const out: PlaceExposure = { hits: {}, from: {} };
   if (resistible(roomSpell))
     add(
       out,
       roomSpell.element,
-      (meanWound(roomSpell, 0) * ROUND_SECONDS) / ROOM_SPELL_TICK_SECONDS
+      (meanWound(roomSpell, 0) * ROUND_SECONDS) / ROOM_SPELL_TICK_SECONDS,
+      { kind: 'room', spell: roomSpell.name }
     );
-  for (const element of RESIST_ELEMENTS) {
-    let worst = 0;
-    for (const mob of lair) {
-      for (const profile of mob.profiles ?? []) {
-        worst = Math.max(worst, profileExposure(profile, spellById)[element] ?? 0);
-      }
+  for (const mob of monsters) {
+    const rows = (mob.profiles ?? []).map((profile) => profileExposure(profile, spellById));
+    for (const element of RESIST_ELEMENTS) {
+      const worst = Math.max(0, ...rows.map((row) => row[element] ?? 0));
+      add(out, element, worst, { kind: 'mob', name: mob.name });
     }
-    add(out, element, worst);
   }
   return out;
+}
+
+/**
+ * Who deals the elements the chosen items resist, each once, in the order
+ * they were added: what the notice names.
+ */
+export function sourcesResisted(
+  exposure: PlaceExposure,
+  chosen: ReadonlyArray<Pick<PlaceItem, 'abilities'>>
+): PlaceSource[] {
+  const out: PlaceSource[] = [];
+  for (const element of RESIST_ELEMENTS) {
+    if (!chosen.some((item) => resistanceTo(item, element) > 0)) continue;
+    for (const source of exposure.from[element] ?? []) {
+      if (!out.some((seen) => samePlaceSource(seen, source))) out.push(source);
+    }
+  }
+  return out;
+}
+
+function samePlaceSource(a: PlaceSource, b: PlaceSource): boolean {
+  return a.kind === 'room'
+    ? b.kind === 'room' && a.spell === b.spell
+    : b.kind === 'mob' && a.name === b.name;
 }
 
 /** A piece of armour as the choice reads it. */
@@ -121,55 +165,95 @@ export interface PlaceItem {
   armour: { ac: number; dr: number } | null;
 }
 
+/** An item's resistance to one element, in per cent, its rows summed. */
+function resistanceTo(item: Pick<PlaceItem, 'abilities'>, element: ResistElement): number {
+  return (item.abilities ?? [])
+    .filter(([ability]) => ability === RESIST_ABILITY[element])
+    .reduce((sum, [, value]) => sum + value, 0);
+}
+
 /** Hit points a round an item saves at a place: each element's damage times its resistance. */
 export function savedBy(item: Pick<PlaceItem, 'abilities'>, exposure: Exposure): number {
   let saved = 0;
   for (const element of RESIST_ELEMENTS) {
     const hp = exposure[element];
     if (hp === undefined) continue;
-    const resist = (item.abilities ?? [])
-      .filter(([ability]) => ability === RESIST_ABILITY[element])
-      .reduce((sum, [, value]) => sum + value, 0);
-    saved += (hp * Math.min(100, resist)) / 100;
+    saved += (hp * Math.min(100, resistanceTo(item, element))) / 100;
   }
   return saved;
 }
 
-/** Whether a swap keeps both armour class and damage resistance; an unknown never does. */
-function holdsUp(
-  next: { ac: number; dr: number },
-  worn: { ac: number; dr: number } | null
-): boolean {
-  return worn !== null && next.ac >= worn.ac && next.dr >= worn.dr;
+/** `PlaceItem` as `gearFiguresOf` reads an item: its armour row, where it has one. */
+function figuresOf(item: PlaceItem): ReturnType<typeof gearFiguresOf> {
+  return gearFiguresOf({
+    ...(item.armour === null ? {} : { armour: item.armour }),
+    ...(item.abilities === undefined ? {} : { abilities: item.abilities })
+  });
+}
+
+/** A carried item that would have saved enough, left in the pack, and what wearing it would give up. */
+export interface PlaceRefused {
+  item: PlaceItem;
+  worn: string;
+  /** Armour class and the abilities the gear weights count, lost; null while the class is unread. */
+  lost: readonly TradePart[] | null;
+}
+
+/** The armour to wear, slot → item, and the slots kept as they are though an item would have saved enough. */
+export interface PlaceChoice {
+  wear: Map<string, string>;
+  refused: PlaceRefused[];
 }
 
 /**
  * For each slot, the carried item that saves the most at this place over what
- * is worn there, by at least `minSaved` hit points a round, and gives up no
- * armour class or damage resistance. A slot whose worn item or candidate
- * states no armour row is left alone: trading known armour for an unknown is
- * the unsafe guess.
+ * is worn there, by at least `minSaved` hit points a round, and gives up
+ * nothing the worn item gives: armour class and every ability the gear
+ * weights count for this character (`gearTrade`, the floor gear's own test).
+ * The head of Goru-Nezar's fifty mana came off a priest for a sapphire
+ * emblem's cold resistance (2026-12-09). While the class is unread a worn
+ * item is never swapped, as the floor gear swaps no armour then: mana would
+ * count nothing. A slot whose worn item or candidate states no armour row is
+ * left alone: trading known armour for an unknown is the unsafe guess.
  */
 export function placeChoice(
   exposure: Exposure,
   items: readonly PlaceItem[],
-  minSaved: number
-): Map<string, string> {
-  const choice = new Map<string, string>();
-  if (RESIST_ELEMENTS.every((element) => exposure[element] === undefined)) return choice;
+  minSaved: number,
+  weighing: GearWeighing
+): PlaceChoice {
+  const out: PlaceChoice = { wear: new Map(), refused: [] };
+  if (RESIST_ELEMENTS.every((element) => exposure[element] === undefined)) return out;
   const worn = new Map(items.filter((item) => item.equipped).map((item) => [item.slot, item]));
   const best = new Map<string, { item: PlaceItem; saved: number }>();
+  const refused = new Map<string, PlaceRefused & { saved: number }>();
   for (const item of items) {
     if (item.equipped || item.abilities === undefined || item.armour === null) continue;
     const saved = savedBy(item, exposure);
     if (saved <= 0) continue;
     const there = worn.get(item.slot);
-    if (there !== undefined && !holdsUp(item.armour, there.armour)) continue;
+    if (there?.armour === null) continue;
     const gain = saved - (there === undefined ? 0 : savedBy(there, exposure));
     if (gain < minSaved) continue;
+    const lost =
+      there === undefined
+        ? []
+        : weighing.casts === null
+          ? null
+          : gearTrade(figuresOf(item), figuresOf(there), weighing).lost;
+    if (there !== undefined && (lost === null || lost.length > 0)) {
+      const held = refused.get(item.slot);
+      if (held === undefined || saved > held.saved) {
+        refused.set(item.slot, { item, worn: there.name, lost, saved });
+      }
+      continue;
+    }
     const held = best.get(item.slot);
     if (held === undefined || saved > held.saved) best.set(item.slot, { item, saved });
   }
-  for (const [slot, { item }] of best) choice.set(slot, item.name);
-  return choice;
+  for (const [slot, { item }] of best) out.wear.set(slot, item.name);
+  for (const [slot, { item, worn: on, lost }] of refused) {
+    if (!out.wear.has(slot)) out.refused.push({ item, worn: on, lost });
+  }
+  return out;
 }

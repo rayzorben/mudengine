@@ -53,7 +53,7 @@ import {
 import { sameItem } from '../../shared/items';
 import { GearAsks } from './GearAsks';
 import type { SessionModule } from './Module';
-import { PlaceGear, type PlaceGearSources } from './PlaceGear';
+import { PlaceGear, placeKeptWords, placeSourcesWords, type PlaceGearSources } from './PlaceGear';
 import { WearRefused } from './WearRefused';
 
 export interface EquipmentSources extends PlaceGearSources {
@@ -275,8 +275,9 @@ export class EquipmentManager implements SessionModule {
     );
     // A weapon wielded for a monster the hand cannot hurt outranks a set's until it goes back.
     if (this.reached !== null && kit.has(WEAPON_KEY)) kit.set(WEAPON_KEY, this.reached.weapon);
-    if (kit.size === 0) return;
+    // Said ahead of the empty kit's return: a slot kept as it is sends nothing.
     this.sayPlace(layer, state);
+    if (kit.size === 0) return;
     const plan = swapPlan(kit, items, tuning().spending.maxGear, handsOf);
     this.send(plan, bandFor(now, set), set, this.kindOf(set));
   }
@@ -402,7 +403,11 @@ export class EquipmentManager implements SessionModule {
     const wear = off(layer.wear.values());
     const back = off(layer.putBack.values());
     if (wear.length > 0) {
-      this.events.notice?.(t('automation.gear.forPlace', { items: wear.join(', ') }), 'place-gear');
+      const against = placeSourcesWords(layer.against);
+      this.events.notice?.(
+        t('automation.gear.forPlace', { items: wear.join(', '), against }),
+        'place-gear'
+      );
     }
     if (back.length > 0) {
       this.events.notice?.(
@@ -410,6 +415,7 @@ export class EquipmentManager implements SessionModule {
         'place-gear'
       );
     }
+    for (const kept of layer.kept) this.events.notice?.(placeKeptWords(kept), 'place-gear');
   }
 
   /** Whether a backstab set is written or derived and the next fight opens with its weapon. */

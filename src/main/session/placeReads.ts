@@ -1,31 +1,32 @@
 /**
  * The realm's half of the armour a room calls for (todo 69): what a room
- * deals by element, off its own spell and its lair, and a carried item's
- * resistances, slot and armour. Out of `Errands` so the session wires one
- * call; the choice is `shared/placeGear.ts`.
+ * deals by element, off its own spell and the monsters standing in it, a
+ * carried item's resistances, slot and armour, and the gear weights a swap
+ * may not give up. Out of `Errands` so the session wires one call; the
+ * choice is `shared/placeGear.ts`.
  */
 import type { PlaceGearSources } from '../automation/PlaceGear';
 import { exposureAt } from '../../shared/placeGear';
 import type { WorldGraph } from '../world/WorldGraph';
 import type { Errands } from './Errands';
 
-type PlaceWorld = Pick<WorldGraph, 'byId' | 'spellById' | 'lairOf' | 'itemsNamed'>;
+type PlaceWorld = Pick<WorldGraph, 'byId' | 'spellById' | 'itemsNamed'>;
 
 export function placeReads(
   world: () => PlaceWorld | undefined,
-  errands: Pick<Errands, 'gearSlotOf'>,
+  errands: Pick<Errands, 'gearSlotOf' | 'gearWeighing'>,
   carrying: () => boolean
 ): PlaceGearSources {
   return {
     carrying,
-    exposureAt: (room) => {
+    exposureAt: (room, monsters) => {
       const realm = world();
       const found = realm?.byId(room);
       if (realm === undefined || found === undefined) return null;
       const spell = found.spell === undefined ? null : realm.spellById(found.spell);
-      const lair = found.lair === undefined ? [] : realm.lairOf(found);
-      return exposureAt(spell, lair, (id) => realm.spellById(id));
+      return exposureAt(spell, monsters, (id) => realm.spellById(id));
     },
+    weighing: () => errands.gearWeighing(),
     placeItem: (item) => {
       const slot = errands.gearSlotOf(item.name);
       const row = world()?.itemsNamed([item.name])[item.name];

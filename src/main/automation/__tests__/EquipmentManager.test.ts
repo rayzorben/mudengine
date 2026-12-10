@@ -10,9 +10,10 @@ import {
   type CharacterState
 } from '../../../shared/character';
 import { DEFAULT_CONFIG, type AutomationConfig, type GearConfig } from '../../../shared/config';
-import { wireItem } from '../../../shared/entities';
+import { wireItem, type MobEntity } from '../../../shared/entities';
 import { OFF_HAND, WEAPON_HAND } from '../../../shared/items';
 import { UNKNOWN_WEARER, type GearSet, type RestFor } from '../../../shared/gear';
+import { DEFAULT_GEAR_WEIGHTS } from '../../../shared/gearWeighing';
 import { classifyOccupant } from '../../../shared/mobs';
 import { domainOf, type Block } from '../../../shared/blocks';
 
@@ -82,7 +83,8 @@ const sources = (over: Partial<EquipmentSources> = {}): EquipmentSources => ({
   handsOf: (name) => (name === 'nexus spear' ? 2 : 1),
   opensWithBackstab: () => false,
   yieldSwap: () => null,
-  exposureAt: () => ({}),
+  exposureAt: () => ({ hits: {}, from: {} }),
+  weighing: () => ({ weights: DEFAULT_GEAR_WEIGHTS, casts: true, sneaks: false }),
   placeItem: () => null,
   restFor: () => null,
   wearer: () => UNKNOWN_WEARER,
@@ -994,7 +996,10 @@ describe('the armour the room calls for', () => {
   };
   const placeSources = (fire: number): Partial<EquipmentSources> => ({
     slotOf: (name) => (name in TUNICS ? 'Torso' : (SLOTS[name] ?? null)),
-    exposureAt: (room) => (room === '1/2' ? { fire } : {}),
+    exposureAt: (room) =>
+      room === '1/2'
+        ? { hits: { fire }, from: { fire: [{ kind: 'room', spell: 'desert heat' }] } }
+        : { hits: {}, from: {} },
     placeItem: (item) => {
       const row = TUNICS[item.name];
       return row === undefined
@@ -1111,5 +1116,71 @@ describe('the armour the room calls for', () => {
       false
     );
     expect(sent.at(-1)).toBe('wear chainmail');
+  });
+
+  it('keeps the worn tunic on where the swap would give up armour, and says so once', () => {
+    const sources = placeSources(20);
+    const manager = make(noSets, {
+      ...sources,
+      placeItem: (item) => {
+        const read = sources.placeItem!(item);
+        return read?.name === 'leather tunic' ? { ...read, armour: { ac: 40, dr: 0 } } : read;
+      }
+    });
+    const pack = [worn('leather tunic', 'Torso'), carried('skirts of flame')];
+    manager.onCharacter(at(1, 2, pack), false);
+    manager.onCharacter(at(1, 2, pack), false);
+    expect(sent).toEqual([]);
+    expect(notices).toHaveLength(1);
+    expect(notices[0]).toMatch(
+      /^Keeping leather tunic on against this room's desert heat: skirts of flame would cost .*-20\.$/
+    );
+  });
+
+  it('names the room’s spell in the notice', () => {
+    make(noSets, placeSources(20)).onCharacter(
+      at(1, 2, [worn('leather tunic', 'Torso'), carried('skirts of flame')]),
+      false
+    );
+    expect(notices).toEqual(["Wearing skirts of flame against this room's desert heat."]);
+  });
+
+  /*
+   * Rayzor, 2026-12-09: a sapphire emblem went on in an empty lair room for a
+   * spirit assassin the lair could spawn. Only a monster standing there counts.
+   */
+  it('dresses for a monster once it is in the room, names it, and undresses when it is gone', () => {
+    const imp = {
+      ...classifyOccupant('fire imp', { players: new Set<string>(), mob: () => undefined }),
+      kind: 'mob' as const,
+      mob: { profiles: [] } as Partial<MobEntity> as MobEntity
+    };
+    const manager = make(noSets, {
+      ...placeSources(0),
+      exposureAt: (_room, monsters) =>
+        monsters.some((mob) => mob.name === 'fire imp')
+          ? { hits: { fire: 20 }, from: { fire: [{ kind: 'mob', name: 'fire imp' }] } }
+          : { hits: {}, from: {} }
+    });
+    const withImp = (items: CarriedItem[]): CharacterState => {
+      const state = at(1, 5, items);
+      return { ...state, room: { ...state.room, occupants: [imp] } };
+    };
+    manager.onCharacter(
+      at(1, 5, [worn('leather tunic', 'Torso'), carried('skirts of flame')]),
+      false
+    );
+    expect(sent).toEqual([]);
+    manager.onCharacter(
+      withImp([worn('leather tunic', 'Torso'), carried('skirts of flame')]),
+      false
+    );
+    expect(sent).toEqual(['wear skirts of flame']);
+    expect(notices).toEqual(['Wearing skirts of flame against fire imp.']);
+    manager.onCharacter(
+      at(1, 5, [carried('leather tunic'), worn('skirts of flame', 'Torso')]),
+      false
+    );
+    expect(sent).toEqual(['wear skirts of flame', 'wear leather tunic']);
   });
 });

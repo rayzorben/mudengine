@@ -9197,7 +9197,11 @@ automation:
     noneRecorded: No worn slot is recorded yet, so there is nothing to put back on. Type i to list
       what you are wearing.
     wearing: 'Changing into {set}.'
-    forPlace: 'Wearing {items} against what this room casts.'
+    forPlace: 'Wearing {items} against {against}.'
+    placeRoomSpell: "this room's {spell}"
+    placeKept: 'Keeping {worn} on against {against}: {item} would cost {lost}.'
+    placeKeptUnread: 'Keeping {worn} on against {against}: what {item} would give up is not known
+      until your class is read.'
     placeBack: 'Putting {items} back on.'
     backstabWeapon: 'your backstab weapon, {item}'
     betterBackstabWeapon: '{item} would backstab harder than {hand}. Turn on Auto-Gear to
