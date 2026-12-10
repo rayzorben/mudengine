@@ -175,6 +175,12 @@ export interface AutoLootDeps {
    * and this block path is ahead of the session's own stand-down (todo 765).
    */
   readonly moveOnly: (state: CharacterState) => boolean;
+  /**
+   * Whether the room being printed answers a look in a direction (`l s`), read
+   * on its name line: the tracker's claim at the head of its queue. Required,
+   * for the reason `onTheGround` is.
+   */
+  readonly looking: () => boolean;
   /** The room read after a kill, shared with `DeathSummons` (todo 57); its `taking` is this module's. */
   readonly floor: FloorAfterKill;
   /**
@@ -228,6 +234,14 @@ export class AutoLoot implements SessionModule {
   private readonly notice: NoticeSink;
   private readonly onTheGround: () => boolean;
   private readonly moveOnly: (state: CharacterState) => boolean;
+  private readonly looking: () => boolean;
+  /**
+   * The room being printed is one the character looked into, so its floor is
+   * somewhere else. Set on each room's name line and kept to the next, since
+   * a listing long enough to wrap arrives as a batch on the line after it,
+   * which can be `Obvious exits:` with the tracker's look already answered.
+   */
+  private elsewhere = false;
   private readonly coinWord: (coin: Denomination) => string;
   private readonly family: () => RealmFamily | null;
   /** The room read again after a kill, since items drop unannounced (todo 814). */
@@ -256,6 +270,7 @@ export class AutoLoot implements SessionModule {
     this.notice = deps.notice ?? (() => {});
     this.onTheGround = deps.onTheGround;
     this.moveOnly = deps.moveOnly;
+    this.looking = deps.looking;
     this.coinWord = (coin) => deps.realm?.coins.word(coin) ?? coin;
     this.family = () => deps.realm?.family ?? null;
     this.taking = () => queue.queued((intent) => intent.coalesceKey?.startsWith(TAKE_KEY) === true);
@@ -338,6 +353,7 @@ export class AutoLoot implements SessionModule {
     this.saidClash.clear();
     this.wanted.clear();
     this.coinsFor = null;
+    this.elsewhere = false;
     this.floor.reset();
     this.found.reset();
     this.foundSupplies.reset();
@@ -413,6 +429,8 @@ export class AutoLoot implements SessionModule {
   onBlock(block: Block, state: CharacterState): void {
     // A new room is a new floor; the memory belongs to the old one.
     if (block.type === 'room-name') {
+      this.elsewhere = this.looking();
+      if (this.elsewhere) return;
       this.attempted.clear();
       this.found.leftRoom(state);
       return;
@@ -474,6 +492,13 @@ export class AutoLoot implements SessionModule {
       return;
     }
 
+    /*
+     * A look into the next room lists that room's floor in the same sentence
+     * (Rayzor, 2026-12-09: `l s` onto his own death pile sent `get runic` and
+     * `get platinum` from the room north of it). A search's finds are always
+     * this room's.
+     */
+    if (block.type === 'room-items' && this.elsewhere) return;
     if (block.type === 'room-items' || block.type === 'room-hidden-items') {
       /*
        * A search's finds are the same sentence and a different floor, and the

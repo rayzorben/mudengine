@@ -924,11 +924,8 @@ export class SessionManager {
     const floor = new FloorAfterKill(this.queue, this.tracker);
     this.loot = new AutoLoot(automation.loot, automation.supplies, automation.enabled, this.queue, {
       realmItem: (name) => this.world?.buildItemEntity(name) ?? wireItem(name),
-      notice,
-      onTheGround,
-      moveOnly,
-      floor,
-      realm: this.vocabulary,
+      ...{ notice, onTheGround, moveOnly, floor, realm: this.vocabulary },
+      looking: () => this.tracker.nextRoom?.kind === 'peek',
       floorGear: floorGearReader(this.world, this.errands, () => this.automationConfig),
       supplyList: { dropSupply: (name) => sink.dropSupply?.(name) ?? false }
     });

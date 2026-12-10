@@ -121,6 +121,7 @@ const make = (config: LootConfig, enabled = true, supplies = NO_SUPPLIES): AutoL
         notice: (m) => notices.push(m),
         onTheGround: () => down,
         moveOnly: () => passage,
+        looking: () => tracker.nextRoom?.kind === 'peek',
         realm: REALM_WORDS,
         floor
       })
@@ -148,6 +149,7 @@ const withRealm = (config: LootConfig): AutoLoot =>
         }),
         onTheGround: () => false,
         moveOnly: () => false,
+        looking: () => tracker.nextRoom?.kind === 'peek',
         realm: REALM_WORDS,
         floor
       })
@@ -170,6 +172,7 @@ describe('coins on the floor', () => {
         new AutoLoot(loot({ coins: true }), NO_SUPPLIES, true, queue, {
           onTheGround: () => false,
           moveOnly: () => false,
+          looking: () => tracker.nextRoom?.kind === 'peek',
           floor,
           realm: { coins: coinReader({ runic: 'dime bag' }), family: 'greatermud' }
         })
@@ -203,6 +206,37 @@ describe('coins on the floor', () => {
       block('room-items', { items: '5 silver nobles, 17 copper farthings, a rusty key' }),
       state()
     );
+    drain();
+    expect(sent).toEqual(['get silver', 'get copper']);
+  });
+
+  /*
+   * Rayzor, 2026-12-09: `l s` onto his death pile sent `get runic` and `get
+   * platinum` in the room north of it. Wrapped, the listing reaches the loot
+   * after `Obvious exits:` has answered the look, so both orders are fed; the
+   * step after is the control.
+   */
+  it('takes nothing a look into the next room lists', () => {
+    const auto = make(loot({ coins: true }));
+    const feed = (read: Block): void => {
+      tracker.apply(read);
+      auto.onBlock(read, state());
+    };
+    const room = (items: Block, exitsFirst: boolean): void => {
+      feed(block('room-name', { name: 'Orc Barracks' }));
+      const exits = block('room-exits', { exits: 'north, south, west' });
+      for (const read of exitsFirst ? [exits, items] : [items, exits]) feed(read);
+    };
+    const floor = (): Block =>
+      block('room-items', { items: '5 silver nobles, 17 copper farthings' });
+    tracker.observeCommand('l s');
+    room(floor(), false);
+    tracker.observeCommand('l s');
+    room(floor(), true);
+    drain();
+    expect(sent).toEqual([]);
+    tracker.observeCommand('s');
+    room(floor(), true);
     drain();
     expect(sent).toEqual(['get silver', 'get copper']);
   });
@@ -1246,6 +1280,7 @@ describe('gear better than what is worn (todo 77)', () => {
           notice: (m) => notices.push(m),
           onTheGround: () => false,
           moveOnly: () => false,
+          looking: () => tracker.nextRoom?.kind === 'peek',
           floor,
           // Leather boots weigh 60, for Max Item Weight.
           realmItem: (name) => ({ ...wireItem(name), encumbrance: 60 }),
