@@ -757,6 +757,32 @@ describe('putting back a command the realm threw away', () => {
     expect(sent).toEqual(['aa brute', 'aa brute']);
   });
 
+  /*
+   * Festus, 2026-12-10: a `grze` held for a stun was dropped while it waited,
+   * the round's cast being spent, and nothing went at the wear-off. A held
+   * command is asked whether it is still wanted when it is due to go.
+   */
+  it('asks a stunned command whether it is still wanted only once it is due', () => {
+    let wanted = true;
+    queue.enqueue({ command: 'grze', priority: 'combat', stillWanted: () => wanted });
+    wanted = false;
+    expect(queue.resendLast('grze', true)).toBe(true);
+    vi.advanceTimersByTime(3000);
+    wanted = true;
+    expect(queue.stunEnded()).toEqual(['grze']);
+    vi.advanceTimersByTime(1);
+    expect(sent).toEqual(['grze', 'grze']);
+
+    // Unwanted when it comes due, it is dropped as any other is.
+    wanted = false;
+    expect(queue.resendLast('grze', true)).toBe(true);
+    vi.advanceTimersByTime(3000);
+    expect(queue.stunEnded()).toEqual(['grze']);
+    vi.advanceTimersByTime(1);
+    expect(queue.snapshot.pending).toEqual([]);
+    expect(sent).toEqual(['grze', 'grze']);
+  });
+
   /* Todo 58: what the send spent is given back once, and spent again by the resend. */
   it('tells the proposer its send was thrown away, then that the resend went', () => {
     const calls: string[] = [];

@@ -38,6 +38,7 @@ import {
   OPEN_CAST_GATE,
   resolveSpell,
   spellCost,
+  stamped,
   type CastGate,
   type SpellTargeting
 } from '../../shared/spellcraft';
@@ -154,9 +155,7 @@ export class Cures implements SessionModule {
         decision: 'cure-self',
         expiresAt: at + tuning().spells.cureExpiresMs,
         reason: t('automation.cure.reason', { cure }),
-        ...gatedCast(this.gate, found.configured, () => {
-          this.lastCastAt.set(cure, this.now());
-        })
+        ...gatedCast(this.gate, found.configured, () => stamped(this.lastCastAt, cure, this.now()))
       });
     }
   }

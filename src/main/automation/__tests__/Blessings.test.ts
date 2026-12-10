@@ -98,6 +98,34 @@ describe('keeping a blessing up on this character', () => {
   });
 
   /*
+   * Festus, 2026-12-10: `grze` went into a stun, was held for the wear-off,
+   * and was dropped on the fumble's own line because the round's cast was
+   * spent. Its retry clock stayed spent, so nothing went for 30 seconds.
+   */
+  it('casts again once a stun that threw the cast away wears off', () => {
+    let open = true;
+    const castGate = { mayCast: () => open, noteCast: () => {}, noteFumbled: () => {} };
+    const blessings = new Blessings(spells([armour]), true, queue, { ...standing, castGate });
+    blessings.onCharacter(state());
+    expect(sent).toEqual(['protection']);
+
+    open = false;
+    expect(queue.resendLast('protection', true)).toBe(true);
+    // Held through the stun, and the clock's own proposals join it.
+    vi.advanceTimersByTime(3000);
+    expect(queue.snapshot.pending.map((intent) => intent.command)).toEqual(['protection']);
+    // Released into a round already spent: dropped at the send, and due again.
+    expect(queue.stunEnded()).toEqual(['protection']);
+    vi.advanceTimersByTime(1500);
+    expect(sent).toEqual(['protection']);
+
+    open = true;
+    vi.advanceTimersByTime(1500);
+    expect(sent).toEqual(['protection', 'protection']);
+    blessings.dispose();
+  });
+
+  /*
    * The clock recasts from the last state it was handed, and a character on
    * the ground is handed none, so it asks (todo 755): nothing goes out while
    * down, and the recast the clock owed goes once the character is up.

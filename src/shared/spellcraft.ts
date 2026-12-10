@@ -711,21 +711,44 @@ export const OPEN_CAST_GATE: CastGate = {
 };
 
 /**
+ * Sets a caster's clock and returns what takes it back: the value it had
+ * before, restored only while the clock still holds this one, so a later
+ * cast's stamp is never undone by an earlier cast's fumble.
+ */
+export function stamped<K, V>(clock: Map<K, V>, key: K, value: V): () => void {
+  const had = clock.has(key);
+  const before = clock.get(key);
+  clock.set(key, value);
+  return () => {
+    if (clock.get(key) !== value) return;
+    if (had) clock.set(key, before as V);
+    else clock.delete(key);
+  };
+}
+
+/**
  * The three hooks a gated cast's intent carries, one spelling for every
  * caster: asked at the send, spent when it leaves (`spend` is the caster's
  * own clocks), given back when the server threw it away unread (todo 58).
+ * `spend` returns what takes its clocks back (2026-12-10, Festus): a blessing
+ * a stun threw away kept its retry clock, and waited 30 seconds to go again.
  */
 export function gatedCast(
   gate: CastGate,
   spell: string,
-  spend: () => void
+  spend: () => () => void
 ): { stillWanted: () => boolean; onSent: () => void; onFumbled: () => void } {
+  let giveBack: (() => void) | null = null;
   return {
     stillWanted: () => gate.mayCast(spell),
     onSent: () => {
-      spend();
+      giveBack = spend();
       gate.noteCast();
     },
-    onFumbled: () => gate.noteFumbled()
+    onFumbled: () => {
+      giveBack?.();
+      giveBack = null;
+      gate.noteFumbled();
+    }
   };
 }

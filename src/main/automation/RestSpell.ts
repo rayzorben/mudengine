@@ -94,7 +94,12 @@ export class RestSpell implements SessionModule {
       expiresAt: at + tuning().spells.buffExpiresMs,
       reason: t('automation.recovery.restSpellReason', { spell: found.configured }),
       ...gatedCast(this.sources.gate ?? OPEN_CAST_GATE, found.configured, () => {
-        this.askedAt = this.now();
+        const sentAt = this.now();
+        this.askedAt = sentAt;
+        // Thrown away unread, the next rest asks again.
+        return () => {
+          if (this.askedAt === sentAt) this.askedAt = 0;
+        };
       })
     });
     // A refused cast is not spent: the next rest asks again.

@@ -994,10 +994,18 @@ export class CommandQueue {
    * Silent: the proposer knows its own reason and says it where it says
    * everything else, and a line per dropped probe is the noise `unavailable`
    * gives the same argument for.
+   *
+   * Only what is due (2026-12-10, Festus): a command put back after a fumble
+   * is asked when it comes due, since it is at no send while it waits. A
+   * `grze` held for a stun was dropped on its fumble's own line, the round's
+   * cast being spent, and nothing went when the stun wore off.
    */
   private dropUnwanted(): void {
+    const now = Date.now();
     for (let i = this.pending.length - 1; i >= 0; i -= 1) {
-      if (this.pending[i]!.stillWanted?.() === false) this.pending.splice(i, 1);
+      const intent = this.pending[i]!;
+      if (dueIn(intent, now) > 0) continue;
+      if (intent.stillWanted?.() === false) this.pending.splice(i, 1);
     }
   }
 

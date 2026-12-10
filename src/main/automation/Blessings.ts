@@ -80,6 +80,7 @@ import {
   resolveSpell,
   sameSpell,
   spellCost,
+  stamped,
   type CastGate
 } from '../../shared/spellcraft';
 import { wornOffSpells } from '../../shared/spell-messages';
@@ -642,20 +643,40 @@ export class Blessings implements SessionModule, BlessingsDue {
       reason: t('automation.blessing.reason', { name: entry.spell }),
       // The clocks are spent when the cast leaves, so one held for the round
       // is proposed again rather than waiting out `blessRetryMs`.
-      ...gatedCast(this.gate, found.configured, () => {
-        const sentAt = this.now();
-        this.proposedAt.set(key, sentAt);
-        this.lastProposalAt = sentAt;
-        // A party clock runs from the send until a confirmation restarts it
-        // or a failure takes it back (`onBlock`).
-        if (target !== null) {
-          this.castAt.set(key, sentAt);
-          this.dueNow.delete(key);
-        }
-        this.lastPartyCast = target === null ? null : { key, spell: entry.spell };
-      })
+      ...gatedCast(this.gate, found.configured, () => this.spend(entry, target, key))
     });
     return true;
+  }
+
+  /**
+   * The cast left: its clocks start. Returns what puts them back as they
+   * were, for a cast the server threw away unread (a stun, 2026-12-10), which
+   * is then due again as if it had never gone.
+   */
+  private spend(entry: BlessingConfig, target: string | null, key: string): () => void {
+    const sentAt = this.now();
+    const before = {
+      lastProposalAt: this.lastProposalAt,
+      lastPartyCast: this.lastPartyCast,
+      dueNow: this.dueNow.has(key)
+    };
+    const proposed = stamped(this.proposedAt, key, sentAt);
+    this.lastProposalAt = sentAt;
+    // A party clock runs from the send until a confirmation restarts it
+    // or a failure takes it back (`onBlock`).
+    const cast = target === null ? null : stamped(this.castAt, key, sentAt);
+    if (target !== null) this.dueNow.delete(key);
+    const sent = target === null ? null : { key, spell: entry.spell };
+    this.lastPartyCast = sent;
+    return () => {
+      proposed();
+      // Due on the peer's word again only while no answer has restarted the clock.
+      if (before.dueNow && this.castAt.get(key) === sentAt) this.dueNow.add(key);
+      cast?.();
+      if (this.lastProposalAt === sentAt) this.lastProposalAt = before.lastProposalAt;
+      // A self cast leaves it cleared: an answer clears it too, and the two read alike.
+      if (sent !== null && this.lastPartyCast === sent) this.lastPartyCast = before.lastPartyCast;
+    };
   }
 
   /**

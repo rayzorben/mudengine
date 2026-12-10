@@ -97,6 +97,7 @@ import {
   resolveSpell,
   spellCost,
   spellTargeting,
+  stamped,
   type CastGate
 } from '../../shared/spellcraft';
 import { canPayFor, manaAtLeast } from './mana';
@@ -436,7 +437,7 @@ export class AutoHeal implements SessionModule {
         state,
         t('automation.heal.reasonArea', { count: reaches }),
         'heal-party',
-        () => askers.forEach((key) => this.asked.delete(key)),
+        askers,
         [AREA, ...reached]
       );
       return true;
@@ -479,14 +480,7 @@ export class AutoHeal implements SessionModule {
         ? t('automation.heal.reasonRequested', { memberName: name })
         : t('automation.heal.reasonParty', { memberName: name, percent: Math.round(share * 100) });
     const decision: DecisionKind = asked ? 'heal-request' : 'heal-party';
-    this.cast(
-      spell,
-      name,
-      state,
-      reason,
-      decision,
-      asked ? () => this.asked.delete(key) : undefined
-    );
+    this.cast(spell, name, state, reason, decision, asked ? [key] : []);
   }
 
   /** Hit points wanted back (`healDeficit`); null while either figure is unread. */
@@ -618,7 +612,7 @@ export class AutoHeal implements SessionModule {
 
   /**
    * A null target is this character: cast bare, and keyed apart from any name.
-   * `onSent` is told when the cast leaves, which is what spends a request.
+   * `askers` are the members whose requests the cast spends when it leaves.
    * `keys` are the cooldowns the cast waits on and spends: a party-wide heal
    * spends everybody's it reached, so neither it nor a single heal lands
    * again on a bar that has not yet shown the last one.
@@ -629,7 +623,7 @@ export class AutoHeal implements SessionModule {
     state: CharacterState,
     reason: string,
     decision: DecisionKind,
-    onSent?: () => void,
+    askers: readonly string[] = [],
     keys: readonly string[] = [target === null ? SELF : target.toLowerCase()]
   ): void {
     const at = this.now();
@@ -664,9 +658,30 @@ export class AutoHeal implements SessionModule {
       expiresAt: at + tuning().spells.healExpiresMs,
       reason,
       ...gatedCast(this.gate, found.configured, () => {
-        for (const key of keys) this.lastCastAt.set(key, this.now());
-        onSent?.();
+        const sentAt = this.now();
+        const cooldowns = keys.map((key) => stamped(this.lastCastAt, key, sentAt));
+        const owed = this.answered(askers);
+        return () => {
+          for (const back of cooldowns) back();
+          owed();
+        };
       })
     });
+  }
+
+  /**
+   * The cast left, so these members' requests are spent. Returns what makes
+   * them owed again, for a cast the server threw away unread; a member who
+   * has asked again since keeps the newer request.
+   */
+  private answered(askers: readonly string[]): () => void {
+    const spent = askers.flatMap((key) => {
+      const request = this.asked.get(key);
+      return request === undefined ? [] : [{ key, request }];
+    });
+    for (const { key } of spent) this.asked.delete(key);
+    return () => {
+      for (const { key, request } of spent) if (!this.asked.has(key)) this.asked.set(key, request);
+    };
   }
 }

@@ -29,6 +29,7 @@ import {
   resolveSpell,
   spellCost,
   spellTargeting,
+  stamped,
   type CastGate
 } from '../../shared/spellcraft';
 import type { WorldSpell } from '../../shared/world';
@@ -139,7 +140,7 @@ export class PartyCures implements SessionModule {
         reason: reasonFor(need),
         ...gatedCast(this.gate, found.configured, () => {
           const wait = waited === undefined ? first : Math.min(waited.wait * 2, most);
-          this.waits.set(key, { at: this.now() + wait, wait });
+          return stamped(this.waits, key, { at: this.now() + wait, wait });
         })
       });
       return;

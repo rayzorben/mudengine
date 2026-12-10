@@ -36,6 +36,7 @@ import {
   OPEN_CAST_GATE,
   sameSpell,
   spellIsUp,
+  stamped,
   type CastGate
 } from '../../shared/spellcraft';
 import { useFromPackSteps, type WornReads } from '../../shared/wornForUse';
@@ -258,12 +259,20 @@ export class AutoInvoke implements SessionModule {
     return this.swapBack.handOver();
   }
 
-  /** The `use` went: the retry floor starts and its answer is read. */
-  private used(name: string, found: Offer): void {
-    this.sentAt.set(name, this.now());
-    this.out = {
+  /**
+   * The `use` went: the retry floor starts and its answer is read. Returns
+   * what undoes both, for a `use` the server threw away unread.
+   */
+  private used(name: string, found: Offer): () => void {
+    const floor = stamped(this.sentAt, name, this.now());
+    const out = {
       use: { item: name, spell: found.spell.name, several: found.several },
       at: this.now()
+    };
+    this.out = out;
+    return () => {
+      floor();
+      if (this.out === out) this.out = null;
     };
   }
 

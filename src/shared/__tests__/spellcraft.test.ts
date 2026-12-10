@@ -6,6 +6,7 @@ import {
   castsOnOthers,
   castsOnSelf,
   cureGates,
+  gatedCast,
   holdsMovement,
   hurtsEachTick,
   resolveSpell,
@@ -14,11 +15,47 @@ import {
   spellCost,
   spellServes,
   spellTargeting,
+  stamped,
   stuns,
   type AbilityPairs,
   type CastableSpell
 } from '../spellcraft';
 import type { WorldSpell } from '../world';
+
+/* Todo 58 and Festus, 2026-12-10: a cast thrown away unread spent nothing. */
+describe('a gated cast the server threw away', () => {
+  it('gives back the round and the caster’s own clock, once', () => {
+    const calls: string[] = [];
+    const gate = {
+      mayCast: () => true,
+      noteCast: () => calls.push('round spent'),
+      noteFumbled: () => calls.push('round back')
+    };
+    const clock = new Map<string, number>([['bless', 100]]);
+    const cast = gatedCast(gate, 'bless', () => stamped(clock, 'bless', 200));
+    cast.onSent();
+    expect(clock.get('bless')).toBe(200);
+    cast.onFumbled();
+    expect(clock.get('bless')).toBe(100);
+    expect(calls).toEqual(['round spent', 'round back']);
+    // A second fumble of the one send has no clock left to take back.
+    clock.set('bless', 300);
+    cast.onFumbled();
+    expect(clock.get('bless')).toBe(300);
+  });
+
+  it('leaves a clock a later cast has set, and removes one that was unset', () => {
+    const clock = new Map<string, number>();
+    const first = stamped(clock, 'bless', 100);
+    first();
+    expect(clock.has('bless')).toBe(false);
+
+    const earlier = stamped(clock, 'bless', 100);
+    stamped(clock, 'bless', 200);
+    earlier();
+    expect(clock.get('bless')).toBe(200);
+  });
+});
 
 /* The live `powers` listing's own rows (2026-09-01), quoted rather than invented. */
 const book: CastableSpell[] = [
