@@ -165,6 +165,8 @@ import { AbilitiesRemote } from './AbilitiesRemote';
 import type { Quest } from '../../shared/quests';
 import type { CastLight } from '../../shared/castLight';
 import { ASK_LIGHT, LightAsk } from './LightAsk';
+import type { PartyUpdate } from '../../shared/partyUpdate';
+import { LeaderUpdateWait, PARTY_UPDATE } from './LeaderUpdateWait';
 import { TelepathResend } from './TelepathResend';
 import { LightGiver } from './LightGiver';
 
@@ -411,6 +413,8 @@ export interface RemoteEvents extends StandingRemoteEvents {
   quests?(): readonly Quest[] | null;
   /** The realm's spells that hand over a light, for `@light` (`world/castLights.ts`). */
   castLights?(): readonly CastLight[];
+  /** The client's update held for a party leader's `@update`; null before it is built. */
+  partyUpdate?(): PartyUpdate | null;
 }
 
 /** The decisions an `@` command's line is about (`DECISION_SETTINGS`). */
@@ -532,6 +536,8 @@ export class Remotes implements SessionModule {
   private readonly lightGiver: LightGiver;
   /** `@light` to a member from a room too dark to read. See `LightAsk`. */
   private readonly lightAsk: LightAsk;
+  /** `@update-available` to the leader, and the leader's `@update`. See `LeaderUpdateWait`. */
+  private readonly leaderUpdate: LeaderUpdateWait;
   /** A remote telepath the server refused, sent again. See `TelepathResend`. */
   private readonly resend: TelepathResend;
 
@@ -613,6 +619,12 @@ export class Remotes implements SessionModule {
       runsThisClient: (who) => this.runsThisClient(who),
       notice
     });
+    this.leaderUpdate = new LeaderUpdateWait(config, {
+      partyUpdate: () => events.partyUpdate?.() ?? null,
+      tell: (leader, build) => this.send(leader, 'update-available', build, PARTY_UPDATE),
+      runsThisClient: (who) => this.runsThisClient(who),
+      notice
+    });
     this.resend = new TelepathResend(queue, {
       // An answer goes out with the switch off only for a remote heard then, so it goes again too.
       sendsAgain: (body) => this.config.enabled || parseRemoteCall(body) === null,
@@ -643,6 +655,7 @@ export class Remotes implements SessionModule {
     this.healthAsks.configure(config);
     this.parOnWord.configure(config);
     this.lightAsk.configure(config);
+    this.leaderUpdate.configure(config);
   }
 
   /** A walk's step is about to be queued: a portal's `@party` goes ahead of it. */
@@ -1075,6 +1088,7 @@ export class Remotes implements SessionModule {
     this.hands.onCharacter(state);
     this.lightGiver.onCharacter(state);
     this.lightAsk.onCharacter(state);
+    this.leaderUpdate.onCharacter(state);
   }
 
   /**
@@ -1339,6 +1353,7 @@ export class Remotes implements SessionModule {
     this.abilities.reset();
     this.lightGiver.reset();
     this.lightAsk.reset();
+    this.leaderUpdate.reset();
     this.resend.reset();
   }
 
@@ -1348,6 +1363,7 @@ export class Remotes implements SessionModule {
     this.invites.dispose();
     this.hands.dispose();
     this.resend.dispose();
+    this.leaderUpdate.dispose();
   }
 
   /**
@@ -2012,6 +2028,22 @@ export class Remotes implements SessionModule {
       case 'light':
         // No reply, as for `@heal`: the light handed over is the answer.
         this.lightGiver.asked(from, state);
+        return;
+
+      case 'update':
+        // No reply: the client restarts, or the refusal is said here.
+        this.leaderUpdate.leaderSaid(from, state);
+        return;
+
+      case 'update-available':
+        // A fact for the leader, like `@wait`: said, and the leader's player decides when.
+        this.events.notice?.(
+          t('automation.remotes.updateAvailableHeard', {
+            from,
+            build: command.argument ?? t('automation.remotes.updateAvailableUnnamed')
+          }),
+          PARTY_UPDATE
+        );
         return;
 
       case 'disarm':

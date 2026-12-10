@@ -196,7 +196,16 @@ export const REMOTE_NAMES = [
    * it carries beyond one it keeps (`LightGiver`). Sent only to a member whose
    * `@version` named this client (`LightAsk`).
    */
-  'light'
+  'light',
+  /*
+   * A party follower with Always Update on keeps a downloaded build waiting
+   * until its leader says when (Ray, 2026-12-09). The follower tells the
+   * leader `@update-available <version>` every
+   * `tuning.remotes.updateAvailableEveryMs`; the leader's `@update` starts the
+   * follower's client on that build (`LeaderUpdateWait`).
+   */
+  'update',
+  'update-available'
 ] as const;
 
 export type RemoteName = (typeof REMOTE_NAMES)[number];
@@ -506,7 +515,15 @@ export const REMOTES: Readonly<Record<RemoteName, RemoteSpec>> = {
    */
   'comeback-room': { name: 'comeback-room', support: 'acted' },
   // Acted and not answered, like `@heal`: the light handed over is the answer.
-  light: { name: 'light', support: 'acted' }
+  light: { name: 'light', support: 'acted' },
+  /*
+   * Acted on only from the leader this character follows, and nothing is
+   * answered: the client restarts. Granted by joining (`PARTY_GRANTS`), so
+   * every character allows it with no file changed (Ray, 2026-12-09).
+   */
+  update: { name: 'update', support: 'acted' },
+  // A fact for the leader, said on its screen, like `@wait`. Granted by joining (`PARTY_GRANTS`).
+  'update-available': { name: 'update-available', support: 'acted' }
 };
 
 /**
@@ -1862,13 +1879,16 @@ export const ACTIONABLE_REMOTES: readonly RemoteName[] = REMOTE_NAMES.filter(isA
 const HEARD_SWITCHED_OFF: ReadonlySet<RemoteName> = new Set<RemoteName>([
   'join',
   'invite',
-  'auto-all'
+  'auto-all',
+  'update',
+  'update-available'
 ]);
 
 /**
  * Whether a granted remote is answered or acted on while automation's master
  * switch is off (Ray, 2026-12-09): a question, the party's `@join` and
- * `@invite`, and `@auto-all`, which turns the switch back on. A member with
+ * `@invite`, `@auto-all`, which turns the switch back on, and the client's
+ * own update (`@update`, `@update-available`). A member with
  * automation off still answers its leader and stays in the party; a remote
  * that moves, fights or handles items waits for the switch, and that is said.
  */
@@ -1894,9 +1914,18 @@ export const PACING_REMOTES: readonly RemoteName[] = [
  * "if the party leader invites someone and it is accepted, it is understood
  * that comeback is allowed"): a held member asking the leader back to it, by
  * the trail or to its room. A deny by name still refuses it. And a light for
- * a member standing in the dark (the user, 2026-12-04).
+ * a member standing in the dark (the user, 2026-12-04). And the client's
+ * update: a member's word that one waits for the leader, and the leader's
+ * word to use it, acted on only from the leader followed (Ray, 2026-12-09:
+ * "backfill to allow all characters").
  */
-export const PARTY_GRANTS: readonly RemoteName[] = ['comeback', 'comeback-room', 'light'];
+export const PARTY_GRANTS: readonly RemoteName[] = [
+  'comeback',
+  'comeback-room',
+  'light',
+  'update',
+  'update-available'
+];
 
 /** What a joined member may ask for: the party list and what joining grants. One reading for the judge and the flyout. */
 export function partyGrant(access: Pick<RemoteAccess, 'party'>): RemoteName[] {

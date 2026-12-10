@@ -19,6 +19,7 @@ import type { KeyBindings } from '../../shared/keys';
 import type { Find } from '../../shared/finds';
 import type { Shelf } from '../../shared/shops';
 import type { Loop, LoopProgress } from '../../shared/loops';
+import type { PartyUpdate } from '../../shared/partyUpdate';
 import type { RefusedLeg } from '../../shared/refusedLeg';
 import type { Discovery } from '../../shared/memory';
 import type { PlayerRegistry } from '../../shared/players';
@@ -200,6 +201,8 @@ export interface SessionSink {
   switchAutomationNow?(name: ConfigSwitch, on: boolean): boolean;
   /** Takes a row off this character's supplies list on disk (`SupplyListWriter`). */
   dropSupply?(name: string): boolean;
+  /** Always Update's hold for this character's party leader; null before the updater is built. */
+  partyUpdate?(): PartyUpdate | null;
   /** The keys this character binds, its own over the options file's, for a macro's `{f2}` (todo 134). */
   keys?(): KeyBindings;
   /** This character's own file, where `alias` writes (todo 134). */

@@ -702,8 +702,7 @@ export class SessionManager {
           this.tracker.observeCommand(command, Date.now(), intent.decision === LOGIN_STEP);
           this.login.observeCommand(command);
           this.safety.noteRealmChoice(command);
-          // The classifier needs it too: the server echoes what we send, and
-          // `You say "<command>"` is only interpretable next to it.
+          // The classifier too: the server echoes what we send, and `You say "<command>"` needs it.
           this.classifier.observeCommand(command);
         } else {
           this.tracker.observeReread();
@@ -1230,6 +1229,7 @@ export class SessionManager {
         shelf: () => sink.loopShelf?.() ?? []
       }).events,
       ...remoteHangUps(() => this.safety, sink),
+      partyUpdate: () => sink.partyUpdate?.() ?? null,
       peer: (who) => recordOf(this.tracker.players, who),
       ...partyRemotes(() => this.travel),
       pacingWord: (who, word, argument) => this.cures.memberSaid(who, word, argument),

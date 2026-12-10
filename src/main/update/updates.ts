@@ -13,6 +13,7 @@ import { BUILD } from '../../shared/build';
 import { Invoke } from '../../shared/ipc';
 import { UPDATE_PUBLIC_KEY, type UpdateState } from '../../shared/update';
 import type { UpdatesConfig } from '../../shared/updateConfig';
+import { PartyUpdates } from './PartyUpdates';
 import { forget, readStarting } from './pointers';
 import { Updater } from './Updater';
 import { updateLayout, updateLogLine } from './updateLayout';
@@ -33,6 +34,8 @@ export interface UpdatesDeps {
 export interface Updates {
   /** A window drew, so the running build started. */
   started(): void;
+  /** Always Update held for a party leader's `@update`. */
+  party: PartyUpdates;
   dispose(): void;
 }
 
@@ -51,8 +54,22 @@ export function startUpdates(deps: UpdatesDeps): Updates {
   const { handle } = deps.transport;
   const { selfUpdate } = deps.host;
   const layout = updateLayout(deps.homeRoot);
+  const record = (text: string): void => {
+    console.log(`update: ${text}`);
+    deps.record(text);
+    appendRotating(layout.log, updateLogLine(text), tuning().update.logBytes).catch(
+      (error: unknown) => {
+        console.error(`update: could not write ${layout.log}`, error);
+      }
+    );
+  };
+  const party: PartyUpdates = new PartyUpdates({
+    updater: () => updater,
+    settings: deps.settings,
+    record
+  });
 
-  const updater =
+  const updater: Updater | null =
     selfUpdate === null
       ? null
       : new Updater({
@@ -91,15 +108,8 @@ export function startUpdates(deps: UpdatesDeps): Updates {
           installedPictures: () => Promise.resolve(picturesOf(selfUpdate.installedRenderer)),
           publish: deps.push,
           restart: () => deps.leave(selfUpdate.relaunch()),
-          record: (text) => {
-            console.log(`update: ${text}`);
-            deps.record(text);
-            appendRotating(layout.log, updateLogLine(text), tuning().update.logBytes).catch(
-              (error: unknown) => {
-                console.error(`update: could not write ${layout.log}`, error);
-              }
-            );
-          }
+          held: () => party.held(),
+          record
         });
 
   handle(Invoke.getUpdate, () => updater?.state() ?? null);
@@ -114,6 +124,7 @@ export function startUpdates(deps: UpdatesDeps): Updates {
   updater?.start();
   return {
     started: () => updater?.started(),
+    party,
     dispose: () => updater?.dispose()
   };
 }

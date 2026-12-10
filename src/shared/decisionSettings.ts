@@ -625,6 +625,7 @@ export const DECISION_SETTINGS = {
   'party-ask-heal': ['automation.party.askForHealBelow'],
   'party-ask-light': ['automation.movement.provideLight'],
   'remote-light': ['automation.remotes.enabled', 'automation.remotes.party'],
+  'party-update': ['automation.remotes.enabled'],
   'afk-reply': ['automation.afk.enabled', 'automation.afk.reply', 'automation.afk.afterMinutes'],
   'party-autojoin': ['automation.remotes.enabled', 'automation.remotes.autoJoin'],
   'party-invite-followup': ['automation.onPartyChange'],

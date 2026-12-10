@@ -1993,6 +1993,11 @@ const TUNING_DEFAULTS = {
      */
     stopperReplyMs: 3_000,
     /**
+     * How often a follower holding an update for its leader says
+     * `@update-available` again (Ray, 2026-12-09: "debounce every 5 minutes").
+     */
+    updateAvailableEveryMs: 300_000,
+    /**
      * How long after `--- Telepath Not Sent ---` a remote telepath (an `@`
      * command or a braced answer) is sent again. MajorBBS refuses one to a
      * player in a burst or walking in, and in OCI's logs (2026-11-28 to

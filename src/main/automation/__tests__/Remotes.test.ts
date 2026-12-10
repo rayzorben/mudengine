@@ -1839,6 +1839,74 @@ describe('the gate: who may ask, and for what', () => {
     });
   });
 
+  /* `@update` and `@update-available` (Ray, 2026-12-09): joining the party grants both. */
+  describe('the client update held for the leader', () => {
+    let updated: string[];
+    let waiting: string | null;
+    let remotes: Remotes;
+    const following = (leader: string): CharacterState =>
+      live({
+        party: {
+          ...EMPTY_CHARACTER.party,
+          members: [member('Vaelor'), member(leader)],
+          following: leader
+        }
+      });
+
+    beforeEach(() => {
+      updated = [];
+      waiting = '0.15.0 1a2b3c4d';
+      remotes = new Remotes(partyOnly(), queue, {
+        notice: (m) => notices.push(m),
+        peer: (who) => recordOf(registry, who),
+        partyUpdate: () => ({
+          following: () => undefined,
+          waiting: () => waiting,
+          updateNow: (from) => (updated.push(from), null)
+        })
+      });
+    });
+
+    it("restarts on the followed leader's @update with nothing on the party list", () => {
+      remotes.onBlock(said('conversation-telepath', 'Rayzor', '@update'), following('Rayzor'));
+      expect(updated).toEqual(['Rayzor']);
+    });
+
+    it('is heard with automation off', () => {
+      remotes.configure({ ...partyOnly(), enabled: false });
+      remotes.onBlock(said('conversation-telepath', 'Rayzor', '@update'), following('Rayzor'));
+      expect(updated).toEqual(['Rayzor']);
+    });
+
+    it('telepaths a leader running this client @update-available with the build', () => {
+      remotes.onCharacter(following('Rayzor'));
+      drain();
+      expect(sent).toEqual([]);
+      registry = {
+        rayzor: {
+          ...(recordOf(NO_PLAYERS, 'Rayzor') ?? {}),
+          name: 'Rayzor',
+          extendedRemotes: 'yes'
+        }
+      } as never;
+      remotes.onCharacter(following('Rayzor'));
+      drain();
+      expect(sent).toEqual(['/Rayzor @update-available 0.15.0 1a2b3c4d']);
+    });
+
+    it("says a member's @update-available on the leader's screen", () => {
+      remotes.onBlock(
+        said('conversation-telepath', 'Yang', '@update-available 0.15.0 1a2b3c4d'),
+        live(withParty(member('Vaelor'), member('Yang')))
+      );
+      drain();
+      expect(sent).toEqual([]);
+      expect(notices).toContain(
+        t('automation.remotes.updateAvailableHeard', { from: 'Yang', build: '0.15.0 1a2b3c4d' })
+      );
+    });
+  });
+
   it('refuses somebody who was only invited, and says what would settle it', () => {
     // An offer nobody accepted is not membership. If it were, `invite` would
     // be the gesture by which anybody handed themselves this list.

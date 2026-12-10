@@ -6217,7 +6217,9 @@ settings:
         release: Release
         commit: Commit
       always: Always Update
-      alwaysHint: Use each downloaded update at the next start without asking.
+      alwaysHint: Use each downloaded update at the next start without asking. While a character
+        follows a party leader, the update waits for that leader's @update and then restarts the
+        client. Until then the character telepaths the leader @update-available now and then.
   combat:
     attackLegend: When to Attack
     attacksLegend: How to Attack
@@ -9779,6 +9781,24 @@ automation:
       was walked.'
     loopUnnamed: '{from} sent @loop without a loop name or map/room, so nothing was started.'
     gotoUnnamed: '{from} sent @goto without a room name or map/room, so nothing was walked.'
+    updateAvailableTold: 'Telepathed {leader} @update-available: update {build} is downloaded and
+      waits for their @update before the client restarts on it.'
+    updateAvailableHeard: '{from} has update {build} downloaded and waiting. Telepath them @update
+      when the party can stop; their client restarts on it and hangs up their characters while it
+      does.'
+    updateAvailableUnnamed: (no version given)
+    updateNotLeader: '{from} sent @update and is not the leader you follow, so the client did not
+      update.'
+    updateRefusedNotUpdating: '{from} sent @update, and this copy of the client does not update
+      itself.'
+    updateRefusedAlwaysOff: '{from} sent @update, and Always Update is off. Use the update panel to
+      choose an update.'
+    updateRefusedNothingWaiting: '{from} sent @update, and no downloaded update is waiting.'
+    updateRefusedOtherLeaders: '{from} sent @update, and other characters on this client follow
+      {leaders}. Restarting would hang them up, so nothing was restarted. To restart anyway, choose
+      the update in the update panel and press Restart Now.'
+    updateAvailableUntold: "An update is waiting for {leader}'s @update, and {leader} has not said
+      with @version that they run mudengine, so they are not told @update-available."
     heardNoPath: '{who} is not on a loop or a route.'
     heardPath: '{who} answered @path: {path}'
     heardOk: '{who} answered @{raw}: ok.'

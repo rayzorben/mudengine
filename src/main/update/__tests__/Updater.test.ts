@@ -25,6 +25,7 @@ describe('the updater', () => {
   let recorded: string[];
   let restarts: number;
   let clock: number;
+  let held: boolean;
   const made: Updater[] = [];
 
   function updater(
@@ -52,6 +53,7 @@ describe('the updater', () => {
       restart: () => {
         restarts += 1;
       },
+      held: () => held,
       fetch: fetching,
       now: () => clock
     });
@@ -72,6 +74,7 @@ describe('the updater', () => {
     recorded = [];
     restarts = 0;
     clock = 1_000;
+    held = false;
   });
   afterEach(() => {
     for (const one of made.splice(0)) one.dispose();
@@ -239,6 +242,42 @@ describe('the updater', () => {
     const state = await updater().check();
     expect(state.offered?.commit).toBe(A);
     expect(state.chosen).toBe(true);
+    expect(readCommit(layout.current)).toBe(A);
+  });
+
+  it('holds the build for a party leader while a character follows one, and uses it after', async () => {
+    settings = { channel: 'commit', always: true };
+    held = true;
+    channel.publish({ channel: 'commit', commit: A });
+    const one = updater();
+    const state = await one.check();
+    expect(state.offered?.commit).toBe(A);
+    expect(state.chosen).toBe(false);
+    expect(readCommit(layout.current)).toBeNull();
+    one.reconsider();
+    const waits = `build ${A} waits for the party leader's @update (updates.always)`;
+    expect(recorded.filter((text) => text === waits)).toHaveLength(1);
+    held = false;
+    one.reconsider();
+    expect(readCommit(layout.current)).toBe(A);
+    expect(published.at(-1)?.chosen).toBe(true);
+  });
+
+  it('takes back the build it chose itself once a character follows, never one the player chose', async () => {
+    settings = { channel: 'commit', always: true };
+    channel.publish({ channel: 'commit', commit: A });
+    const one = updater();
+    await one.check();
+    expect(readCommit(layout.current)).toBe(A);
+    held = true;
+    one.reconsider();
+    expect(readCommit(layout.current)).toBeNull();
+
+    one.choose(true);
+    held = false;
+    one.reconsider();
+    held = true;
+    one.reconsider();
     expect(readCommit(layout.current)).toBe(A);
   });
 

@@ -1874,6 +1874,7 @@ function createHost(): SessionHost {
       return result.ok ? null : result.error;
     },
     loopShelf: () => loopCatalogue().all(),
+    partyUpdateFor: (id) => updates?.party.for(id) ?? null,
     roomCoded: (id, code) => {
       const world = worldFor(id);
       return world === undefined

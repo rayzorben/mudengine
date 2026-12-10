@@ -9798,6 +9798,12 @@ function theTuningBlockGainedKeys(
     addKey('view', 'desktopSettleMs', DEFAULT_INTERNAL.tuning.view.desktopSettleMs);
     // How long a leader waits on a member's @have before walking on without it (2026-12-09).
     addKey('remotes', 'stopperReplyMs', DEFAULT_INTERNAL.tuning.remotes.stopperReplyMs);
+    // How often a follower holding an update tells its leader @update-available (2026-12-09).
+    addKey(
+      'remotes',
+      'updateAvailableEveryMs',
+      DEFAULT_INTERNAL.tuning.remotes.updateAvailableEveryMs
+    );
 
     /** A key this build no longer reads, taken out rather than left to mean nothing. */
     const dropKey = (group: string, key: string): void => {

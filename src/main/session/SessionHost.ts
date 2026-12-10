@@ -91,6 +91,7 @@ import { stampChunk, unstamped } from '../../shared/stamps';
 import { SessionDebug } from './SessionDebug';
 import type { AliasFile } from './aliasAnswers';
 import type { StatedPair } from '../../shared/pairs';
+import type { PartyUpdate } from '../../shared/partyUpdate';
 
 export interface SessionSlot {
   readonly id: SessionId;
@@ -176,6 +177,8 @@ export interface SessionHostOptions {
   roomCoded?(id: SessionId, code: string): RoomReference | null;
   /** Whether the bundled room pictures have one for this realm's map and room (todo 20261020-2015-01). */
   roomArtShipped?(realm: RealmWord | null, map: number, room: number): boolean;
+  /** Always Update's hold for a party leader (`PartyUpdates.for`); null before it is built. */
+  partyUpdateFor?(id: SessionId): PartyUpdate | null;
   /**
    * What is known about the monsters and attack spells on *this character's* realm.
    *
@@ -638,6 +641,7 @@ export class SessionHost {
         statsBase: (base) => this.options.toAll(Push.statsBase, { session: id, payload: base }),
         switchAutomationNow: (name, on) => this.switchNow(id, name, on),
         dropSupply: (name) => this.options.dropSupply?.(id, name) ?? false,
+        partyUpdate: () => this.options.partyUpdateFor?.(id) ?? null,
         keys: () => this.options.configFor(id).keys,
         portraits: () => this.options.configFor(id).art.enabled,
         roomLook: {
@@ -678,6 +682,8 @@ export class SessionHost {
           // had lasted long enough to count as settled.
           reconnect.observe(state);
           if (state.phase === 'closed') this.relog(slot);
+          // The realm took the party with the socket, and no remote hears that state.
+          if (state.phase === 'closed') this.options.partyUpdateFor?.(id)?.following(null);
         },
         // A socket that went without this client asking. Only these are ever
         // dialled again — see `Reconnect` for what the other closes are.

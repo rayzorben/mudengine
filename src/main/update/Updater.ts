@@ -69,6 +69,8 @@ export interface UpdaterDeps extends Pick<InstallDeps, 'installedPictures' | 'fe
   record(text: string): void;
   /** Ends this process so that the program starts again: every character is hung up. */
   restart(): void;
+  /** Whether a character follows a party leader, whose `@update` then decides (`PartyUpdates`). */
+  held?(): boolean;
   now?: () => number;
 }
 
@@ -88,6 +90,10 @@ export class Updater {
   /** The last ask of the channel, answered or not. */
   private asked: { channel: UpdateChannel; at: number } | null = null;
   private problem: string | null = null;
+  /** The build `updates.always` chose in this run, so a hold for a leader takes back only that. */
+  private choseItself: string | null = null;
+  /** The build last said to wait for a leader's `@update`, so it is said once. */
+  private heldNoted: string | null = null;
   private inFlight: Promise<UpdateState> | null = null;
   private timer: NodeJS.Timeout | null = null;
   /** Aborted at `dispose`: a check under way stops at its next step. */
@@ -170,7 +176,7 @@ export class Updater {
 
   /** Use the offered build at the next start, or go back to starting the build that is running. */
   choose(use: boolean): UpdateState {
-    const { layout, running } = this.deps;
+    const { layout } = this.deps;
     if (use) {
       if (this.offered === null || this.offered.needsInstaller) {
         this.deps.record('refused: no downloaded build to use at the next start');
@@ -178,16 +184,35 @@ export class Updater {
         this.deps.record(`build ${this.offered.commit} runs at the next start`);
         writeCommit(layout.current, this.offered.commit);
       }
-    } else if (running.downloaded !== null) {
+    } else {
+      this.startRunning();
+    }
+    this.choseItself = null;
+    const state = this.state();
+    this.deps.publish(state);
+    return state;
+  }
+
+  /**
+   * Whether a character follows a party leader changed: Always Update uses
+   * the offered build now, or holds it for the leader's `@update`.
+   */
+  reconsider(): void {
+    if (this.stopped) return;
+    this.useIfAlways();
+    this.deps.publish(this.state());
+  }
+
+  /** The next start runs the build that is running now. */
+  private startRunning(): void {
+    const { layout, running } = this.deps;
+    if (running.downloaded !== null) {
       this.deps.record(`build ${running.downloaded}, the one running, runs at the next start`);
       writeCommit(layout.current, running.downloaded);
     } else {
       this.deps.record('the installed build runs at the next start');
       forget(layout.current);
     }
-    const state = this.state();
-    this.deps.publish(state);
-    return state;
   }
 
   /**
@@ -389,9 +414,22 @@ export class Updater {
   private useIfAlways(): void {
     if (!this.deps.settings().always) return;
     if (this.offered === null || this.offered.needsInstaller) return;
-    if (readCommit(this.deps.layout.current) === this.offered.commit) return;
-    this.deps.record(`build ${this.offered.commit} runs at the next start (updates.always)`);
-    writeCommit(this.deps.layout.current, this.offered.commit);
+    const { commit } = this.offered;
+    const current = this.deps.layout.current;
+    if (this.deps.held?.() === true) {
+      if (this.heldNoted === commit) return;
+      this.heldNoted = commit;
+      this.deps.record(`build ${commit} waits for the party leader's @update (updates.always)`);
+      // Taken back only where this rule chose it: a build the player chose stays chosen.
+      if (this.choseItself === commit && readCommit(current) === commit) this.startRunning();
+      this.choseItself = null;
+      return;
+    }
+    this.heldNoted = null;
+    if (readCommit(current) === commit) return;
+    this.deps.record(`build ${commit} runs at the next start (updates.always)`);
+    writeCommit(current, commit);
+    this.choseItself = commit;
   }
 
   /** The last run's offer, when its channel is still the one followed and its build is still there. */

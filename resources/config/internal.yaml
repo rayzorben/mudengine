@@ -1576,6 +1576,10 @@ tuning:
     # answers at all.
     stopperReplyMs: 3000
 
+    # How often a follower whose update waits for its leader telepaths that
+    # leader @update-available again.
+    updateAvailableEveryMs: 300000
+
     # How long after "--- Telepath Not Sent ---" a remote telepath (an @ command
     # or a braced answer) is sent again, and how many times. MajorBBS refuses
     # one to a player in a burst or walking in, and in the logs took the next
