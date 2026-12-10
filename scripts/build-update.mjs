@@ -32,7 +32,7 @@ import path from 'node:path';
 import { gzipSync } from 'node:zlib';
 
 import { readSignedManifest } from '../src/main/update/verify.ts';
-import { packTar } from '../src/shared/tar.ts';
+import { packTar } from '../src/main/update/tar.ts';
 import {
   asUpdateManifest,
   buildAssetName,

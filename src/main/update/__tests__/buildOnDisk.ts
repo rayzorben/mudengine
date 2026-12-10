@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 
 import type { UpdateManifest } from '../../../shared/update';
-import { BUILD_FACTS, BUILD_MAIN, type UpdateLayout } from '../updateLayout';
+import { BUILD_FACTS, BUILD_MAIN, type UpdateLayout } from '../../app/updateLayout';
 
 export function buildOnDisk(
   layout: UpdateLayout,

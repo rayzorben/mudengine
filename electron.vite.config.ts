@@ -139,8 +139,8 @@ export default defineConfig({
           artWorker: resolve('src/main/art/artWorker.ts'),
           // The route worker: the lap index's legs (`world/LapPlanner.ts`).
           lapWorker: resolve('src/main/world/lapWorker.ts'),
-          // The hunting planner's workers: lairs priced and gear searched (`app/huntPool.ts`).
-          huntWorker: resolve('src/main/app/huntWorker.ts')
+          // The hunting planner's workers: lairs priced and gear searched (`world/huntPool.ts`).
+          huntWorker: resolve('src/main/world/huntWorker.ts')
         }
       }
     }

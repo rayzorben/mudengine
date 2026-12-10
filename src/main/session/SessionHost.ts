@@ -52,7 +52,7 @@ import type { ShippedSentences } from '../../shared/sentences';
 import type { FightSimulator } from '../../shared/simulator';
 import type { SharedSheet } from '../../shared/peers';
 import { alsoTold, type FightRecord, type FightSink } from '../../shared/fights';
-import { partyRecap } from '../../shared/partyRecap';
+import { partyRecap } from './partyRecapFigures';
 import { recapLines } from './partyRecap';
 import type { HarmSink } from '../../shared/harm';
 import type { RealmMemory } from '../../shared/memory';

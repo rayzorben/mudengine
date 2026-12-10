@@ -29,7 +29,7 @@ import {
 import type { CharacterState } from '../../shared/character';
 import type { TrainConfig } from '../../shared/config';
 import type { NoticeSink } from '../../shared/decisionSettings';
-import { REFRESH } from '../../shared/staleness';
+import { REFRESH } from './staleness';
 import { carriedCount } from '../../shared/supplies';
 import { bestTrainer, pricedOut, walkSurvived } from '../../shared/training';
 import {

@@ -2,7 +2,7 @@ import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 
 import { pictureFileName } from '../../../shared/update';
-import { SHELL_ENV } from '../../update/updateLayout';
+import { SHELL_ENV } from '../../app/updateLayout';
 import { pictureFile, selfUpdateOf, type PictureSources } from '../selfUpdate';
 
 const A = 'a'.repeat(40);

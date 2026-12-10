@@ -157,6 +157,17 @@ export interface ProwessClass {
   poisonImmunity?: number | null;
 }
 
+/** The character's own side of the combat arithmetic. See `Errands.realmClass` (`main/session/Errands.ts`). */
+export interface RealmClass extends ProwessClass {
+  /** `Classes.MageryType`, which stat the mana tick is figured off (`regeneration`). */
+  mageryType: number | null;
+  family: RealmFamily | null;
+  /** The attack fought with (`FightWords.attack`), as the class can make it (`attackFor`). */
+  attack: ProwessAttack;
+  /** Its word, as typed or chosen: what slot rankings and what-ifs price. */
+  verb: string;
+}
+
 /** The class as a fight is priced: its rows, the realm's family, and the attack fought with. */
 export type FightingClass = ProwessClass & {
   family: RealmFamily | null;

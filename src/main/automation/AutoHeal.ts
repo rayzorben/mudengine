@@ -110,7 +110,7 @@ import {
   type HealAim,
   type HealChoice
 } from '../../shared/spellchoice';
-import { healTargets, planHeal } from '../../shared/healplan';
+import { healTargets, planHeal } from './healplan';
 import type { ProwessClass } from '../../shared/prowess';
 import { prowessSheetOf } from '../../shared/verdict';
 import type { RealmFamily } from '../../shared/realm';

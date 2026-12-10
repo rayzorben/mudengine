@@ -13,7 +13,7 @@ import {
   type DebugRecord
 } from '../../shared/debug';
 import type { AutomationSnapshot } from '../../shared/automation';
-import { changedPaths } from '../../shared/changes';
+import { changedPaths } from './changes';
 import type { LoopProgress } from '../../shared/loops';
 import type { WalkProgress } from '../../shared/walk';
 import { NO_PLAYERS, type PlayerRegistry } from '../../shared/players';

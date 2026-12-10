@@ -49,7 +49,7 @@ import { fightHere, type CharacterState, type FightSigns } from '../../shared/ch
 import type { AutomationConfig } from '../../shared/config';
 import { atSpeed, sittingPerSecond, type HuntingSpot } from '../../shared/hunting';
 import type { ChosenItems } from '../../shared/invoke';
-import { measuredManaRate, NO_MANA_WATCH, watchMana, type ManaWatch } from '../../shared/manaregen';
+import { measuredManaRate, NO_MANA_WATCH, watchMana, type ManaWatch } from './manaregen';
 import { statedNow } from '../../shared/stated';
 import type { FightSimulator } from '../../shared/simulator';
 import type { Survival, SurvivalInput } from '../../shared/survival';

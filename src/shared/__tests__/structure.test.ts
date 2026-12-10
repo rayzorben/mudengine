@@ -323,6 +323,78 @@ describe('dependencies point down', () => {
   });
 
   /*
+   * The parts of main (each directory directly under `src/main/`, and each
+   * file there such as `client.ts`) form one downward order: no loop of parts
+   * reads itself, types included. A loop is one unit split in pieces, and
+   * every test of any piece loads all of them. `app/` is the floor, the
+   * utilities every part reads (home, tuning, i18n, file writes); a module
+   * that wires a part to the host is not a utility and lives in `handlers/`,
+   * which only the composition root reads.
+   */
+  const partOf = (file: string): string | null => {
+    const m = /^src\/main\/([^/]+?)(?:\.tsx?$|\/)/.exec(file);
+    return m ? m[1]! : null;
+  };
+  const mainImports = (): Import[] => sources('src/main').flatMap(importsOf);
+
+  it('keeps the parts of main free of any loop, import type included', () => {
+    const reads = new Map<string, Map<string, Import>>();
+    for (const imp of mainImports()) {
+      const from = partOf(imp.from);
+      const to = partOf(imp.target);
+      if (from === null || to === null || from === to) continue;
+      if (!reads.has(from)) reads.set(from, new Map());
+      reads.get(from)!.set(to, imp);
+    }
+    // A depth-first walk; a part met again on the current path closes a loop.
+    const loops: string[] = [];
+    const done = new Set<string>();
+    const walk = (part: string, path: string[]): void => {
+      if (done.has(part)) return;
+      const at = path.indexOf(part);
+      if (at !== -1) {
+        const loop = [...path.slice(at), part];
+        loops.push(
+          loop
+            .slice(1)
+            .map((to, i) => describeImport(reads.get(loop[i]!)!.get(to)!))
+            .join('\n  then ')
+        );
+        return;
+      }
+      for (const to of reads.get(part)?.keys() ?? []) walk(to, [...path, part]);
+      done.add(part);
+    };
+    for (const part of reads.keys()) walk(part, []);
+    expect(loops, loops.join('\n')).toEqual([]);
+    // The walk sees across parts, the composition root's file included.
+    expect(reads.get('client')?.has('session')).toBe(true);
+    expect(reads.get('session')?.has('app')).toBe(true);
+  });
+
+  it('keeps app/ to itself and src/shared/', () => {
+    const read = sources('src/main/app').flatMap(importsOf);
+    const up = read
+      .filter((imp) => imp.target.startsWith('src/') && !into('src/main/app')(imp))
+      .filter((imp) => !into('src/shared')(imp))
+      .map(describeImport);
+    expect(up, up.join('\n')).toEqual([]);
+    // The filter matches where there is something to match: app/ reads src/shared/.
+    expect(read.some(into('src/shared'))).toBe(true);
+  });
+
+  it('lets nothing but the composition root read handlers/', () => {
+    const readers = mainImports()
+      .filter(into('src/main/handlers'))
+      .filter(
+        (imp) => !imp.from.startsWith('src/main/handlers/') && imp.from !== 'src/main/client.ts'
+      )
+      .map(describeImport);
+    expect(readers, readers.join('\n')).toEqual([]);
+    expect(importsOf('src/main/client.ts').some(into('src/main/handlers'))).toBe(true);
+  });
+
+  /*
    * The router and its port read the realm through `RoomIndex` and never the
    * graph that composes it (todo 710), so the router can one day run where
    * the graph is not; the catalogue is read by both and reads neither (todo

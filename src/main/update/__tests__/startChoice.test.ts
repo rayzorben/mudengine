@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { readCommit, readStarting, writeCommit, writeStarting } from '../pointers';
 import { chooseStart, giveUpOn, type InstalledProgram } from '../startChoice';
-import { updateLayout, type UpdateLayout } from '../updateLayout';
+import { updateLayout, type UpdateLayout } from '../../app/updateLayout';
 import { buildOnDisk } from './buildOnDisk';
 
 const A = 'a'.repeat(40);

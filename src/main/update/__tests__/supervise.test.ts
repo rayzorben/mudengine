@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { UpdateHost } from '../../../shared/update';
 import { forget, readCommit, readStarting, writeCommit } from '../pointers';
 import { supervise, type Child } from '../supervise';
-import { BUILD_MAIN, RESTART_EXIT, updateLayout, type UpdateLayout } from '../updateLayout';
+import { BUILD_MAIN, RESTART_EXIT, updateLayout, type UpdateLayout } from '../../app/updateLayout';
 import { buildOnDisk } from './buildOnDisk';
 
 const A = 'a'.repeat(40);

@@ -47,7 +47,7 @@ import { storeUpload } from './web/uploads';
 import { WebLog } from './web/log';
 import { bindFrom, DEFAULT_BIND, portFrom } from './web/port';
 import { pictureFile, pictureSourcesOf, selfUpdateOf } from './selfUpdate';
-import { INSTALLED_ENV, RESTART_EXIT } from '../update/updateLayout';
+import { INSTALLED_ENV, RESTART_EXIT } from '../app/updateLayout';
 import { TabSessions, type Tab } from './web/tabs';
 import { Send } from '../../shared/ipc';
 

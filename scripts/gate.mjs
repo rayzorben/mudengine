@@ -173,8 +173,13 @@ const SMOKE_PATHS = [
   'src/main/config/',
   'src/main/net/',
   'src/main/app/',
+  'src/main/handlers/',
   'src/main/host/Host.ts',
   'src/main/host/ElectronHost.ts',
+  'src/main/host/chosenFile.ts',
+  // The hunting planner's worker, its own build entry, and the pool that loads it.
+  'src/main/world/huntWorker.ts',
+  'src/main/world/huntPool.ts',
   'src/shared/ipc.ts',
   'src/shared/types.ts',
   'src/shared/config.ts',
@@ -196,6 +201,7 @@ const SMOKE_PATHS = [
   'package.json',
   'package-lock.json',
   'scripts/smoke.mjs',
+  'scripts/smoke/',
   'scripts/smoke-baseline.json'
 ];
 const WEB_SMOKE_PATHS = [

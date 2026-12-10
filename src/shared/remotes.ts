@@ -1957,7 +1957,7 @@ export function judgedByGrant(name: RemoteName, letThrough: boolean): boolean {
 /**
  * MegaMUD's `[on / off]` remotes that are an automation switch here, and the
  * switch each writes (`Remotes.switchByRemote`). One row per remote; the
- * remote's row in `REMOTES` says `acted`, which `Remotes.test.ts` holds for
+ * remote's row in `REMOTES` says `acted`, which `Remotes.*.test.ts` holds for
  * every key here.
  */
 export const SWITCH_REMOTES = {

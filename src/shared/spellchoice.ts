@@ -172,7 +172,7 @@ export interface CastWeight {
 /**
  * One cast of `realm` against `target` at `level`, or null where nothing
  * gets through. The single-target choice and the room spell's
- * (`roomspells.ts`) both price a cast here, so the two never drift apart.
+ * (`roomSpellRanks.ts`) both price a cast here, so the two never drift apart.
  */
 export function weighCast(
   realm: WorldSpell,

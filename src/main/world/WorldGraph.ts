@@ -111,7 +111,7 @@ import { roomWays, type CastWay } from './navigation/commandWays';
 import { castChain, commandHit } from './navigation/castChain';
 import { spellLanding } from './navigation/spellLanding';
 
-// Read only by `WorldGraph.test.ts`, which todo 710 kept unchanged; goes when a router-only test exists.
+// Read only by `WorldGraph.*.test.ts`, which todo 710 kept unchanged; goes when a router-only test exists.
 export { dangerPenalty, edgeBlock, edgePenalty, edgeWall, runPenalty } from './Router';
 export type { RouteOptions, Traveller } from './Router';
 

@@ -5,7 +5,7 @@
  */
 import { fileSlug } from '../../shared/files';
 import { Invoke, type SavedFile, type SessionId } from '../../shared/ipc';
-import { writeChosenFile } from '../app/chosenFile';
+import { writeChosenFile } from '../host/chosenFile';
 import { t } from '../app/i18n';
 import type { Host } from '../host/Host';
 import type { Picture } from './pictureCache';

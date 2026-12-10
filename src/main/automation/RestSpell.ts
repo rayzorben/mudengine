@@ -18,7 +18,7 @@ import type { AutomationConfig } from '../../shared/config';
 import { realmLastsSeconds } from '../../shared/menace';
 import { regeneration, type ProwessClass } from '../../shared/prowess';
 import type { RealmFamily } from '../../shared/realm';
-import { restSpellWorth, type RestSpellAnswer } from '../../shared/restspell';
+import { restSpellWorth, type RestSpellAnswer } from './restSpellWorth';
 import {
   gatedCast,
   OPEN_CAST_GATE,

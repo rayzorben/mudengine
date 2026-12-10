@@ -11,7 +11,7 @@ import { isAlive } from '../app/alive';
 import { readPid } from '../app/homeLock';
 import { asUpdateManifest, type UpdateHost, type UpdateManifest } from '../../shared/update';
 import { forget, readCommit, readStarting, writeCommit, writeStarting } from './pointers';
-import { BUILD_FACTS, BUILD_MAIN, updateLogLine, type UpdateLayout } from './updateLayout';
+import { BUILD_FACTS, BUILD_MAIN, updateLogLine, type UpdateLayout } from '../app/updateLayout';
 
 export interface StartChoice {
   /** The downloaded build's directory, or null for the installed program's own. */

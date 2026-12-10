@@ -67,7 +67,7 @@ import {
   unread,
   type StaleFact,
   type StaleSentence
-} from '../../shared/staleness';
+} from './staleness';
 import { SET_STATLINE } from '../../shared/statline';
 import { tuning } from '../app/tuning';
 import type { SessionModule } from './Module';
@@ -695,7 +695,7 @@ export class Routines implements SessionModule {
     }
     /*
      * A sentence that said a number changed without saying what to. The
-     * *what* is `src/shared/staleness.ts`, declared as data; this is the ask.
+     * *what* is `automation/staleness.ts`, declared as data; this is the ask.
      *
      * `Exp needed for next level` comes from `exp` or from the stat sheet, and
      * on this realm the status line carries no `Need=` field to maintain it

@@ -8,7 +8,7 @@ import type { Pictures, UpdateState } from '../../../shared/update';
 import type { UpdatesConfig } from '../../../shared/updateConfig';
 import { readCommit, readStarting, writeCommit, writeStarting } from '../pointers';
 import { Updater, type RunningBuild } from '../Updater';
-import { BUILD_FACTS, BUILD_MAIN, updateLayout, type UpdateLayout } from '../updateLayout';
+import { BUILD_FACTS, BUILD_MAIN, updateLayout, type UpdateLayout } from '../../app/updateLayout';
 import { turnedAway } from '../updates';
 import { ChannelFake, sha256 } from './channelFake';
 

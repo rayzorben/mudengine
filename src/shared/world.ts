@@ -205,7 +205,7 @@ export const REQUIREMENT_KINDS = [
  *
  * Derived from the list rather than declared beside it, for the reason
  * `ROUTE_BLOCK_KINDS` gives: a closed union has two halves and they move
- * together. `WorldGraph.test.ts` walks this list and asserts `edgePenalty` and
+ * together. `WorldGraph.*.test.ts` walks this list and asserts `edgePenalty` and
  * `edgeBlock` agree about every one of them, so a kind added here and priced
  * nowhere is a failing test rather than a corridor nobody can explain.
  */

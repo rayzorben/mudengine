@@ -14,7 +14,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 
 import { homeRoot } from './app/home';
 import { chooseStart, giveUpOn } from './update/startChoice';
-import { BUILD_MAIN, SELF_UPDATE_ENV, SHELL_ENV, updateLayout } from './update/updateLayout';
+import { BUILD_MAIN, SELF_UPDATE_ENV, SHELL_ENV, updateLayout } from './app/updateLayout';
 import { SHELL } from '../shared/update';
 import { errorMessage } from '../shared/values';
 

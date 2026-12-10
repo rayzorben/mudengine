@@ -3,7 +3,7 @@
  * per member, most damage first (todo 20261020-1654-01). The figures are
  * `partyRecap`'s; this only says them, and leaves out what was never measured.
  */
-import type { PartyRecap, RecapRow } from '../../shared/partyRecap';
+import type { PartyRecap, RecapRow } from './partyRecapFigures';
 import { t } from '../app/i18n';
 
 function rowLine(row: RecapRow): string {
