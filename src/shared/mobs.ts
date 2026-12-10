@@ -651,6 +651,42 @@ export function nameLeading(fragment: string, sources: NameSources): string | nu
   return best;
 }
 
+/**
+ * How much of a fragment the server's own article takes: `Also here:` lists a
+ * monster bare and its blow prints `The ` before it. 0 where there is none.
+ */
+function serversThe(fragment: string): number {
+  return /^the /i.test(fragment) ? 4 : 0;
+}
+
+/**
+ * The monster a fragment starts with behind the server's article, and how
+ * much of the fragment the article and the name take.
+ *
+ * `The tortured spirit touches Yang with a ghostly hand` (themajorbbs wire,
+ * 2026-12-10): the room lists a monster bare, so `nameLeading` never names
+ * one that swings, and a monster that came since the last listing is in no
+ * listing at all. The article says a monster leads, which a player's blow
+ * never has, so the realm's table is asked here: the longest run of whole
+ * words behind the article that the room or the realm names, short of the
+ * last word, which is the verb's or the target's.
+ */
+export function monsterLeading(
+  fragment: string,
+  sources: NameSources
+): { name: string; length: number } | null {
+  const article = serversThe(fragment);
+  if (article === 0) return null;
+  const listed = nameLeading(fragment.slice(article), sources);
+  if (listed !== null) return { name: listed, length: article + listed.length };
+  const words = fragment.slice(article).split(' ');
+  for (let count = words.length - 1; count > 0; count -= 1) {
+    const name = words.slice(0, count).join(' ');
+    if (sources.mob(name)) return { name, length: article + name.length };
+  }
+  return null;
+}
+
 export function nameInMessage(middle: string, sources: NameSources): string | null {
   const text = middle.trim();
   if (text.length === 0) return null;
@@ -669,7 +705,8 @@ export function nameInMessage(middle: string, sources: NameSources): string | nu
    * whose *own* name begins with `The` is still found: this offers the room a
    * second place to match, never a shorter answer.
    */
-  const bare = lower.startsWith('the ') ? lower.slice(4) : null;
+  const article = serversThe(lower);
+  const bare = article === 0 ? null : lower.slice(article);
 
   // 1. The room, longest first.
   let best: string | null = null;

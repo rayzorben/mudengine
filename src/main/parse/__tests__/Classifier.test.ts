@@ -4124,6 +4124,24 @@ describe('renamed coins', () => {
 });
 
 /*
+ * themajorbbs wire, 2026-12-10: a monster's hit on another player names the
+ * monster behind the server's article, whether or not the room lists it.
+ */
+describe('a monster’s hit on somebody else', () => {
+  // The player it hit is named by the room or the party, which the tracker's test gives it.
+  it('names the monster the realm knows', () => {
+    expect(
+      expectType('The giant rat bites Fatty with its teeth for 4 damage!', 'user-hits')
+    ).toMatchObject({ attacker: 'giant rat', damage: '4' });
+  });
+
+  it('leaves the attacker out when the realm has no such monster', () => {
+    const g = expectType('The red wyvern bites Fatty for 4 damage!', 'user-hits');
+    expect(g['attacker']).toBeUndefined();
+  });
+});
+
+/*
  * Todo 834: a miss between two others whose verb is two words. No capture or
  * log of ours has one (all of them searched 2026-09-26); the line is the
  * fork author's, `The red wyvern swoops down at Fatty!`, with a monster this

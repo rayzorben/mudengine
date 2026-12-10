@@ -26,6 +26,18 @@ const mob = (name: string): RoomOccupant => ({
   free: false
 });
 
+/** The room's `withOccupant` as these fights need it: a capitalised name is a player's. */
+const withOccupant = (s: CharacterState, name: string): CharacterState['room'] =>
+  s.room.occupants.some((who) => who.name === name)
+    ? s.room
+    : {
+        ...s.room,
+        occupants: [
+          ...s.room.occupants,
+          /^[A-Z]/.test(name) ? { ...mob(name), kind: 'player' } : mob(name)
+        ]
+      };
+
 const state = (over: Partial<CharacterState> = {}): CharacterState => ({
   ...structuredClone(EMPTY_CHARACTER),
   name: 'Vaelor',
@@ -45,10 +57,7 @@ function fight(occupants: RoomOccupant[] = []) {
     lore: NO_LORE,
     fights: { record: (record) => records.push(record) },
     harm: NO_HARM,
-    withOccupant: (s, name) =>
-      s.room.occupants.some((who) => who.name === name)
-        ? s.room
-        : { ...s.room, occupants: [...s.room.occupants, mob(name)] }
+    withOccupant
   });
   return { tracker, records, s: state({ room: { ...EMPTY_CHARACTER.room, occupants } }) };
 }
@@ -67,10 +76,7 @@ function healer(max: number, regen: number | null) {
     },
     fights: { record: (record) => records.push(record) },
     harm: NO_HARM,
-    withOccupant: (s, name) =>
-      s.room.occupants.some((who) => who.name === name)
-        ? s.room
-        : { ...s.room, occupants: [...s.room.occupants, mob(name)] }
+    withOccupant
   });
   return {
     tracker,

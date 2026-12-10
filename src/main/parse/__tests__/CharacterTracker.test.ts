@@ -2097,6 +2097,44 @@ describe('the fight this character is in', () => {
       combatWorld()
     );
 
+  /*
+   * themajorbbs wire, 2026-12-10: `The tortured spirit touches Yang with a
+   * ghostly hand for 6 damage!` in a room whose last listing was `Also here:
+   * Yang.` The spirit came unannounced, so the hit is the only word of it.
+   */
+  it('puts a monster that hits a party member in the room, and files the threat', () => {
+    const tracker = play(
+      [
+        '[HP=98]:',
+        { send: 'party' },
+        'The following people are in your travel party:',
+        '  Vaelor                        (Warrior)             [H:100%]  - Frontrank',
+        '  Soul                          (Paladin)    [M:100%] [H:100%]  - Backrank',
+        '[HP=98]:',
+        'Town Square',
+        'Also here: Soul.',
+        'Obvious exits: north',
+        'The giant rat bites Soul with its teeth for 4 damage!'
+      ],
+      combatWorld()
+    );
+    expect(tracker.current.room.occupants).toContainEqual(
+      expect.objectContaining({ name: 'giant rat', kind: 'mob' })
+    );
+    expect(tracker.current.party.threatened['Soul']?.target).toBe('giant rat');
+    // Somebody else's fight: this character's target and attackers are untouched.
+    expect(tracker.current.combat.target).toBeNull();
+    expect(tracker.current.combat.attackers).toEqual([]);
+  });
+
+  it('puts no player in the room off a blow that lands on a monster', () => {
+    const tracker = play(
+      ['[HP=98]:', 'Town Square', 'Obvious exits: north', 'Rend chops giant rat for 9 damage!'],
+      combatWorld()
+    );
+    expect(names(tracker.current.room.occupants)).not.toContain('Rend');
+  });
+
   it('knows a fight is on, in the server’s own words', () => {
     expect(fighting().current.combat.engaged).toBe(true);
     expect(fighting().current.inCombat).toBe(true);

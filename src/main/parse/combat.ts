@@ -682,12 +682,30 @@ export class FightTracker {
       struckOnce(ledger, striker, { kind: blowKind(this.heardLine), damage });
     if (!mine) {
       // Another's blow moves the gauge of the target or whatever the room lists.
-      if (!judges(s, ledger.key)) return null;
-      return { ...s, combat: this.judged(s, s.combat, at) };
+      const room = this.withMonster(s, attacker);
+      if (!judges(s, ledger.key)) return room === s.room ? null : { ...s, room };
+      return { ...s, room, combat: this.judged(s, s.combat, at) };
     }
 
     const combat = struck(s.combat, at, { at: target });
     return { ...s, combat: this.judged(s, combat, at) };
+  }
+
+  /**
+   * The room with the monster that landed a blow on somebody else in it.
+   *
+   * A monster's hit on another is a fact about this room as its miss is
+   * (`player-misses`): tortured spirits come unannounced, and Rayzor rested
+   * through four rounds of two of them on Yang because no listing had them
+   * (themajorbbs wire, 2026-12-10). Only what the realm names as a monster
+   * joins; a player is kept current by the room's own sentences.
+   */
+  private withMonster(s: CharacterState, attacker: string | undefined): Room {
+    if (attacker === undefined) return s.room;
+    const room = this.sources.withOccupant(s, attacker);
+    const key = mobKey(attacker);
+    const joined = room.occupants.find((who) => mobKey(who.name) === key);
+    return joined?.kind === 'mob' ? room : s.room;
   }
 
   /**

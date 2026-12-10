@@ -14,6 +14,7 @@ import {
   type MobFacts,
   mobNameCandidates,
   nameAtEnd,
+  monsterLeading,
   nameLeading,
   readOccupant,
   type Standing,
@@ -423,6 +424,37 @@ describe('nameLeading', () => {
 
   it('names nobody the room has not listed', () => {
     expect(nameLeading('Forked lightning streaks out', sources(['Cercio']))).toBeNull();
+  });
+});
+
+describe('monsterLeading', () => {
+  const realm = new Set(['orc', 'orc rogue', 'tortured spirit']);
+  const sources = (present: string[] = []) => ({
+    present: () => present,
+    mob: (name: string) =>
+      realm.has(name)
+        ? ({ disposition: 'hostile', uncertain: false, costly: 'never' } as const)
+        : undefined
+  });
+
+  it('names a monster no listing has, behind the article', () => {
+    expect(
+      monsterLeading('The tortured spirit touches Yang with a ghostly hand', sources())
+    ).toEqual({ name: 'tortured spirit', length: 'The tortured spirit'.length });
+  });
+
+  it('takes the longest name, and the room’s spelling first', () => {
+    expect(monsterLeading('The orc rogue stabs Yang', sources())?.name).toBe('orc rogue');
+    expect(monsterLeading('The Orc Rogue stabs Yang', sources(['Orc Rogue']))?.name).toBe(
+      'Orc Rogue'
+    );
+  });
+
+  it('names nothing without the article, and nothing the realm lacks', () => {
+    expect(monsterLeading('orc rogue stabs Yang', sources())).toBeNull();
+    expect(monsterLeading('The red wyvern bites Yang', sources())).toBeNull();
+    // The last word is never the name's: a verb or a target follows it.
+    expect(monsterLeading('The orc', sources())).toBeNull();
   });
 });
 

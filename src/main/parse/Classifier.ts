@@ -13,6 +13,7 @@ import { domainOf, type Block, type BlockType } from '../../shared/blocks';
 import { commandOf } from '../../shared/commands';
 import {
   answersTo,
+  monsterLeading,
   nameAtEnd,
   nameInMessage,
   nameLeading,
@@ -1162,13 +1163,18 @@ export class Classifier {
       return;
     }
 
-    // both: the attacker leads, the target trails, and the realm's table is
-    // consulted only for the target — see `nameLeading`.
+    // both: the attacker leads and the target trails. The realm's table is
+    // consulted for the target (see `nameLeading`), and for a monster behind
+    // the server's article that no listing names yet (`monsterLeading`).
     let rest = middle;
     const leading = this.names ? nameLeading(middle, this.names) : null;
+    const monster = leading === null && this.names ? monsterLeading(middle, this.names) : null;
     if (leading !== null) {
       groups['attacker'] = leading;
       rest = middle.slice(leading.length);
+    } else if (monster !== null) {
+      groups['attacker'] = monster.name;
+      rest = middle.slice(monster.length);
     } else if (rule.nameFallback) {
       const word = CAPITALISED_FIRST_WORD.exec(middle);
       if (word && !NOT_A_NAME.test(word[1] ?? '')) {
