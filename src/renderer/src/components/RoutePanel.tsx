@@ -23,7 +23,9 @@ import {
 } from '../lib/routeFetch';
 import {
   ROUTE_VIEW_LABEL,
+  directSentence,
   factsOf,
+  named,
   openingWay,
   plannedWays,
   roundWay,
@@ -50,7 +52,6 @@ import {
   chosenWay,
   farePaid,
   fareOverShare,
-  crossedWords,
   describeBlock,
   DIRECTION_NAME,
   itemsWanted,
@@ -136,14 +137,9 @@ function alternativesOf(route: Route): ReadonlyArray<Route> {
   return plannedWays(route).flatMap(({ way, route: one }) => (way === 'plan' ? [] : [one]));
 }
 
-/** Every item's name, for the one sentence that names what is fetched. */
 /** The plan walked only as far as its step at `index`: *walk here* and *run here*. */
 function prefixTo(plan: Route, index: number): Route {
   return { ...plan, steps: plan.steps.slice(0, index + 1) };
-}
-
-function named(items: ReadonlyArray<{ name: string }>): string {
-  return items.map((item) => item.name).join(', ');
 }
 
 /**
@@ -324,9 +320,11 @@ export default function RoutePanel({
    *
    * A plan refused for items the engine planned fetched is never on screen
    * itself: it opens on that way (`openingWay`), the fetch a step of it.
+   * Null until the reader picks: the panel opens on the most direct way
+   * where there is one (the user, 2026-12-10), and the plan is then a pick.
    */
-  const [asked, setChosen] = useState<Way>('plan');
-  const chosen: Way = asked === 'plan' ? openingWay(route) : asked;
+  const [asked, setChosen] = useState<Way | null>(null);
+  const chosen: Way = asked ?? openingWay(route);
   /**
    * Which of the two ways a kept-out choice offers the reader has picked
    * (todo 806): through what `movement.keepOutOf` names, or round it. Null
@@ -564,7 +562,7 @@ export default function RoutePanel({
    */
   useEffect(() => {
     setPicked(null);
-    setChosen('plan');
+    setChosen(null);
     setCrossing(null);
     setPaying(false);
     setOffering(false);
@@ -1103,7 +1101,11 @@ export default function RoutePanel({
                   way round it, side by side (todo 806): steps and what each
                   is expected to cost, and nothing walks until one is picked.
                   A choice the client would otherwise make for them. */}
-                  <PlanFights fights={chosen === 'keyed' ? shown.fights : route.fights} />
+                  <PlanFights
+                    fights={
+                      (chosen === 'direct' || shown.needs !== undefined ? shown : route).fights
+                    }
+                  />
                   {route.fare !== undefined && (
                     <FareAsk fare={route.fare} onPay={() => setPaying(true)} paying={paying} />
                   )}
@@ -1190,10 +1192,11 @@ export default function RoutePanel({
                     number it sorted the ways by, not a number anybody walks
                     on, and beside it *57 steps* read as one of a pair. */}
                     <span>{t('cards.route.routeSummary', { stepCount: shown.steps.length })}</span>
-                    {/* Which route this is, when it is not the plan: the reader
-                    chose it from the list below, and the list closes behind
-                    the choice. */}
-                    {chosen !== 'plan' && (
+                    {/* Which route this is, when it is not the plan, or the
+                    plan is not what the panel opened on: the reader chose it
+                    from the list below, and the list closes behind the
+                    choice. */}
+                    {(chosen !== 'plan' || openingWay(route) !== 'plan') && (
                       <span className={chosen === 'direct' ? 'chip direct' : 'chip off'}>
                         {wayName(chosen)}
                       </span>
@@ -1650,29 +1653,13 @@ export default function RoutePanel({
                     );
                     const direct = route.direct;
                     const directRow =
-                      direct !== undefined && chosen !== 'direct'
-                        ? (() => {
-                            const words = crossedWords(direct);
-                            const counts = {
-                              stepCount: direct.steps.length,
-                              savedCount: route.steps.length - direct.steps.length
-                            };
-                            return (
-                              <div className="route-direct" data-way="direct">
-                                <Icon name="route" />
-                                <span>
-                                  {words.length === 0
-                                    ? t('cards.route.alternative.direct', counts)
-                                    : t('cards.route.alternative.directThrough', {
-                                        ...counts,
-                                        wordList: words.join(', ')
-                                      })}
-                                </span>
-                                {showButton('direct')}
-                              </div>
-                            );
-                          })()
-                        : null;
+                      direct !== undefined && chosen !== 'direct' ? (
+                        <div className="route-direct" data-way="direct">
+                          <Icon name="route" />
+                          <span>{directSentence(route, direct)}</span>
+                          {showButton('direct')}
+                        </div>
+                      ) : null;
                     if (items.length === 0 && directRow === null) return null;
                     return (
                       <div className="route-alternatives">

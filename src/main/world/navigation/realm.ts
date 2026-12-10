@@ -42,6 +42,10 @@ export interface PlanWorld extends StandingRealm {
 export function planRealmOf(world: PlanWorld): PlanRealm {
   return {
     route: (from, to, traveller, options) => world.route(from, to, traveller, options),
+    fewest: (from, to, traveller, under = Infinity) => {
+      const way = world.route(from, to, traveller, { fewest: under });
+      return way.blocked || way.steps.length === 0 ? null : way;
+    },
     sweep: (from, rooms, traveller) => world.sweepTo(from, rooms, traveller),
     sources: (item) => world.itemSources(item),
     standing: (room) => standing(world, room),

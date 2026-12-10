@@ -57,6 +57,11 @@ export interface StopperPlace {
 /** What the planner reads of the realm. */
 export interface PlanRealm {
   route(from: RoomId, to: RoomId, traveller: Traveller, options?: RouteOptions): Route;
+  /**
+   * The fewest moves this traveller can walk to `to`, priced on none of the
+   * dangers, or null where none is fewer than `under` (`Router.fewestMoves`).
+   */
+  fewest(from: RoomId, to: RoomId, traveller: Traveller, under?: number): Route | null;
   /** What reaching each of these rooms costs, one search for all (`Router.sweepTo`). */
   sweep(
     from: RoomId,
@@ -451,9 +456,15 @@ export function leg(
   fetching: Fetching = FETCHES_ALL
 ): Route {
   const direct = realm.route(from, to, traveller, options);
+  const reads = options.alternatives === true;
   const made = planAfter(realm, oracle, direct, from, to, traveller, fetching);
-  if (made.kind === 'refused') return refusedLeg(direct, planRefusalsWords(made.refusals, t));
-  const keyed = keyedRoute(realm, made);
+  const keyed = made.kind === 'refused' ? null : keyedRoute(realm, made);
+  // For a reader, the most direct way rides on every answer, a refusal too: it is the way shown.
+  const most = reads ? mostDirect(realm, oracle, from, to, traveller, direct, keyed) : undefined;
+  const shortest = most === undefined ? {} : { direct: most };
+  if (made.kind === 'refused') {
+    return { ...refusedLeg(direct, planRefusalsWords(made.refusals, t)), ...shortest };
+  }
   if (keyed !== null) {
     // A walkable way that fetches first wants a stopper, or keys to a way round
     // its spells; a blocked one, its keys. A stopper's spells ride on the
@@ -462,27 +473,25 @@ export function leg(
     if (walkable(direct)) {
       const needs = keyed.needs ?? [];
       if (goesRound(direct, needs)) {
-        return { ...refusedLeg(direct, roundWords(direct, needs)), unlocks: keyed };
+        return { ...refusedLeg(direct, roundWords(direct, needs)), unlocks: keyed, ...shortest };
       }
       // For a reader, each stopper carries the counter that sells it.
-      const hazards =
-        options.alternatives === true
-          ? withCounters(realm, direct, from, traveller)
-          : direct.hazards;
+      const hazards = reads ? withCounters(realm, direct, from, traveller) : direct.hazards;
       const unlocks = hazards === undefined ? keyed : { ...keyed, hazards };
-      return { ...refusedLeg(direct, stopperWords(direct)), unlocks };
+      return { ...refusedLeg(direct, stopperWords(direct)), unlocks, ...shortest };
     }
-    return { ...refusedLeg(direct, noWayWords(direct)), unlocks: keyed };
+    return { ...refusedLeg(direct, noWayWords(direct)), unlocks: keyed, ...shortest };
   }
   const fights = planFights(made);
-  const fought = fights.length === 0 ? direct : { ...direct, fights };
+  const walked = fights.length === 0 ? direct : { ...direct, fights };
+  const fought = most === direct.direct ? walked : { ...walked, ...shortest };
   // Fetching nothing, the plan walked the direct route as it was. For a
   // reader, the way round what the player keeps out of is planned as a walk
   // too, and a way through a door the walk went round is weighed.
   const keptOut = direct.keptOut;
   const round =
     keptOut?.round.blocked === true ? leg(realm, oracle, from, to, traveller, {}, fetching) : null;
-  const weighed = options.alternatives === true && direct.keysAhead === true;
+  const weighed = reads && direct.keysAhead === true;
   const offered = weighed ? keyedOffer(realm, oracle, from, to, traveller, direct) : null;
   if (round === null && !weighed) return fought;
   return {
@@ -519,6 +528,94 @@ function keyedRoute(realm: PlanRealm, made: Extract<Plan, { kind: 'plan' }>): Ro
     fetches,
     ...(fights.length === 0 ? {} : { fights })
   };
+}
+
+/** A last walk nothing reaches, for a plan whose most direct way on is shut. */
+const NO_WALK: Route = { steps: [], cost: 0, blocked: true };
+
+/** How many moves a way walks once its fetches are done: the whole of a way that fetches nothing. */
+function movesAfterFetches(route: Route): number {
+  return route.steps.length - (route.fetches?.at(-1)?.after ?? 0);
+}
+
+/**
+ * The most direct way through doors the pack holds no key for (the user,
+ * 2026-12-10): the fewest moves holding every key the realm names, where
+ * that is fewer than `under`, with each key it uses fetched first and the
+ * walk on from the last of them the fewest moves again. A key that cannot be
+ * had is left out and the way asked again, `DIRECT_TRIES` times at most, so
+ * one door nobody opens does not hide a longer way whose key is sold. Null
+ * where no such way is shorter or it uses no key the pack lacks.
+ */
+function directOffer(
+  realm: PlanRealm,
+  oracle: NavigationOracle,
+  from: RoomId,
+  to: RoomId,
+  traveller: Traveller,
+  under: number
+): Route | null {
+  const held = traveller.keys ?? [];
+  const named = new Set(realm.keysNamed());
+  for (let tried = 0; tried < DIRECT_TRIES; tried += 1) {
+    const keys = [...new Set([...held, ...named])];
+    const way = realm.fewest(from, to, { ...traveller, keys }, under);
+    if (way === null) return null;
+    const needs = keysUsed(realm, way, held, traveller);
+    if (needs.length === 0) return null;
+    const made = planKeys(
+      realm,
+      oracle,
+      from,
+      to,
+      traveller,
+      needs,
+      FETCHES_ALL,
+      (at, holding) => realm.fewest(at, to, holding) ?? NO_WALK
+    );
+    if (made.kind === 'refused') {
+      const lacking = made.refusals
+        .flatMap((each) => ('item' in each ? [each.item.id] : []))
+        .filter((id) => named.has(id));
+      // Refused for the walk itself, or for something no door on the way asked for.
+      if (lacking.length === 0) return null;
+      for (const id of lacking) named.delete(id);
+      continue;
+    }
+    const keyed = keyedRoute(realm, made);
+    if (keyed === null) return null;
+    // What the rooms of the walk on cast rides with it, so a reader can tick what stops it.
+    const walkOn = made.steps.at(-1);
+    const hazards = walkOn?.kind === 'walk' ? walkOn.route.hazards : undefined;
+    return { ...keyed, fewest: true, ...(hazards === undefined ? {} : { hazards }) };
+  }
+  return null;
+}
+
+/** How many ways the most direct way through doors is asked for, a key that cannot be had left out each time. */
+const DIRECT_TRIES = 3;
+
+/**
+ * The most direct way a reader is shown beside a plan: through doors whose
+ * keys can be had, where that is fewer moves (`directOffer`), else the
+ * router's own fewest moves with what is held (`Route.direct`), if any.
+ * What it has to beat is the fewest moves walked with what is held, else the
+ * plan's walk once its keys are fetched (`keyed`), else nothing. Two rooms
+ * nothing joins are not searched again.
+ */
+function mostDirect(
+  realm: PlanRealm,
+  oracle: NavigationOracle,
+  from: RoomId,
+  to: RoomId,
+  traveller: Traveller,
+  direct: Route,
+  keyed: Route | null
+): Route | undefined {
+  if ((direct.blocks ?? []).some((block) => block.kind === 'unreachable')) return undefined;
+  const beaten = walkable(direct) ? (direct.direct ?? direct) : keyed;
+  const under = beaten === null ? Infinity : movesAfterFetches(beaten);
+  return directOffer(realm, oracle, from, to, traveller, under) ?? direct.direct;
 }
 
 /**
@@ -711,6 +808,9 @@ function unobtainable(refusals: readonly PlanRefusal[]): boolean {
   );
 }
 
+/** The walk on to the goal from where the last key was fetched, holding them all. */
+type LastWalk = (from: RoomId, holding: Traveller) => Route;
+
 /** The plan that fetches these keys, cheapest first, else in every order of a few. */
 function planKeys(
   realm: PlanRealm,
@@ -719,16 +819,17 @@ function planKeys(
   to: RoomId,
   traveller: Traveller,
   needs: readonly PlannedItem[],
-  fetching: Fetching = FETCHES_ALL
+  fetching: Fetching = FETCHES_ALL,
+  last?: LastWalk
 ): Plan {
-  const greedy = acquire(realm, oracle, from, to, traveller, needs, null, fetching);
+  const greedy = acquire(realm, oracle, from, to, traveller, needs, null, fetching, last);
   if (greedy.kind === 'plan' || needs.length > ORDERS_TRIED) return greedy;
   /*
    * The cheapest key first can lead past a one-way move that strands the next
    * one: with a few keys, every order is tried before the way is refused.
    */
   for (const order of orders(needs)) {
-    const fixed = acquire(realm, oracle, from, to, traveller, order, order);
+    const fixed = acquire(realm, oracle, from, to, traveller, order, order, FETCHES_ALL, last);
     if (fixed.kind === 'plan') return fixed;
   }
   return greedy;
@@ -750,7 +851,8 @@ function orders(items: readonly PlannedItem[]): PlannedItem[][] {
  * by then, then walks on. `order` fixes which item comes next; without it the
  * cheapest to get comes next. The pack keeps the traveller's own `packKnown`:
  * a key planned is held for certain, and the rest of the pack is no better
- * known for it.
+ * known for it. `last` plans the walk on from the last fetch where it is not
+ * the router's priced way.
  */
 function acquire(
   realm: PlanRealm,
@@ -760,7 +862,8 @@ function acquire(
   traveller: Traveller,
   needs: readonly PlannedItem[],
   order: readonly PlannedItem[] | null,
-  fetching: Fetching = FETCHES_ALL
+  fetching: Fetching = FETCHES_ALL,
+  last?: LastWalk
 ): Plan {
   const held = [...(traveller.keys ?? [])];
   let at = from;
@@ -876,7 +979,8 @@ function acquire(
     at = chosen.source.room;
     wanted = wanted.filter((item) => item.id !== chosen.item.id);
   }
-  return finish(realm, oracle, at, to, { ...traveller, keys: held }, steps, cost);
+  const holding: Traveller = { ...traveller, keys: held };
+  return finish(realm, oracle, at, to, holding, steps, cost, last?.(at, holding));
 }
 
 /** The last walk, holding everything fetched; `known` where the router already answered it. */

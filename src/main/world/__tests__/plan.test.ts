@@ -50,6 +50,13 @@ const realm: PlanRealm = {
     if (to === 'cave' && !keys.includes(1)) return shut;
     return way(from, to);
   },
+  // One way joins any two rooms here, so it is the fewest moves as well.
+  fewest(from, to, traveller, under = Infinity) {
+    const route = realm.route(from, to, traveller);
+    return !route.blocked && route.steps.length > 0 && route.steps.length < under
+      ? { ...route, fewest: true }
+      : null;
+  },
   sweep(from, rooms, traveller) {
     const reached = new Map<string, { cost: number }>();
     for (const room of rooms) {
@@ -510,6 +517,105 @@ describe('a walk with what is held now', () => {
     expect(leg(keyed, odds(WON), 'here', 'shop', nobody)).toBe(direct);
   });
 
+  /*
+   * The user, 2026-12-10: the most direct way is shown first even where it
+   * wants an item, when the item can be had. The vault is six moves round or
+   * one through the bone key's door, and the key is sold at the shop.
+   */
+  describe('the most direct way through a door whose key can be had', () => {
+    const round: Route = {
+      steps: ['a', 'b', 'c', 'd', 'e', 'vault'].map((to, i, all) =>
+        step(i === 0 ? 'here' : all[i - 1]!, to)
+      ),
+      cost: 6,
+      blocked: false,
+      keysAhead: true
+    };
+    const through = (from: string): Route => ({
+      steps: [step(from, 'vault', 1)],
+      cost: 900,
+      blocked: false,
+      fewest: true
+    });
+    const vaulted = (sources: ItemSource[]): PlanRealm => ({
+      ...realm,
+      route: (from, to, traveller, options) =>
+        to === 'vault' && from === 'here' ? round : realm.route(from, to, traveller, options),
+      fewest: (from, to, traveller, under = Infinity) =>
+        to === 'vault' && (traveller.keys ?? []).includes(1) && under > 1
+          ? through(from)
+          : to === 'vault'
+            ? null
+            : realm.fewest(from, to, traveller, under),
+      sources: () => sources,
+      keysNamed: () => [1]
+    });
+    const sold = vaulted([{ kind: 'buy', room: 'shop' }]);
+
+    it('is carried beside the way round, its key fetched first', () => {
+      const read = leg(sold, odds(WON), 'here', 'vault', nobody, { alternatives: true });
+      // Positive control: the plan itself still walks round.
+      expect(read.steps).toHaveLength(6);
+      expect(read.direct).toMatchObject({
+        fewest: true,
+        blocked: false,
+        needs: [{ id: 1, name: 'bone key' }],
+        fetches: [{ item: { id: 1, name: 'bone key' }, roomName: 'shop', after: 1, how: 'buy' }]
+      });
+      // To the shop, then through the door: the walk on is the fewest moves, not the priced way.
+      expect(read.direct?.steps.map((each) => each.to)).toEqual(['shop', 'vault']);
+    });
+
+    it('is not looked for on a walk nobody reads', () => {
+      expect(leg(sold, odds(WON), 'here', 'vault', nobody).direct).toBeUndefined();
+    });
+
+    it('is not offered where the key cannot be had, or cannot be paid for', () => {
+      const reader = { alternatives: true };
+      // Positive control: the same realm offers it once the key has a source.
+      expect(leg(sold, odds(WON), 'here', 'vault', nobody, reader).direct).toBeDefined();
+      expect(leg(vaulted([]), odds(WON), 'here', 'vault', nobody, reader).direct).toBeUndefined();
+      expect(leg(sold, odds(WON, false), 'here', 'vault', nobody, reader).direct).toBeUndefined();
+    });
+
+    // Mutant: `directOffer` giving up at the first key nobody gives.
+    it('goes by the door whose key is sold where a shorter door has a key nobody gives', () => {
+      const twoDoors: PlanRealm = {
+        ...sold,
+        keysNamed: () => [1, 2],
+        sources: (item) => (item === 1 ? [{ kind: 'buy', room: 'shop' }] : []),
+        fewest: (from, to, traveller, under) =>
+          to === 'vault' && (traveller.keys ?? []).includes(2)
+            ? { steps: [step(from, 'vault', 2)], cost: 900, blocked: false, fewest: true }
+            : sold.fewest(from, to, traveller, under)
+      };
+      const read = leg(twoDoors, odds(WON), 'here', 'vault', nobody, { alternatives: true });
+      expect(read.direct?.needs).toEqual([{ id: 1, name: 'bone key' }]);
+    });
+
+    it('rides on a plan refused for keys nobody gives', () => {
+      const walled: PlanRealm = {
+        ...sold,
+        route: (from, to, traveller, options) =>
+          to === 'vault' && from === 'here' ? shut : sold.route(from, to, traveller, options),
+        keysNamed: () => [1, 2],
+        sources: (item) => (item === 1 ? [{ kind: 'buy', room: 'shop' }] : [])
+      };
+      const read = leg(walled, odds(WON), 'here', 'vault', nobody, { alternatives: true });
+      expect(read.blocked).toBe(true);
+      expect(read.direct?.needs).toEqual([{ id: 1, name: 'bone key' }]);
+      // Nobody reads a walk's refusal, so nothing is looked for beside it.
+      expect(leg(walled, odds(WON), 'here', 'vault', nobody).direct).toBeUndefined();
+    });
+
+    it('is not offered to a character holding the key, whose own way the router found', () => {
+      const holder: Traveller = { keys: [1], packKnown: true };
+      const read = leg(sold, odds(WON), 'here', 'vault', holder, { alternatives: true });
+      expect(read.steps).toHaveLength(6);
+      expect(read.direct).toBeUndefined();
+    });
+  });
+
   it('is refused where keys come first, carrying the planned way, its keys and its fights', () => {
     const walked = leg(realm, odds(WON), 'here', 'goal', nobody);
     expect(walked).toMatchObject({ blocked: true, steps: [], reason: 'locked' });
@@ -701,6 +807,25 @@ describe.skipIf(graph === null)('a key bought on the way, on the shipped realm',
     const { way } = offered(paying(true), traveller)!;
     const shown: Route = { ...weighed, unlocks: way };
     expect(boughtOffer(world(), paying(true), '6/1334', '6/3108', traveller, shown)).not.toBeNull();
+  });
+
+  /* The user, 2026-12-10: the way through the door is the most direct, so it is the one shown. */
+  it('carries the way through the pass door as the most direct way, the pass bought first', () => {
+    const reader = { alternatives: true };
+    const read = leg(world(), paying(true), '6/1334', '6/3108', dwarf([]), reader);
+    // Positive control: the priced way goes round by the crack, refused until a harness is
+    // collected, 513 moves with that fetch.
+    expect(read.blocked).toBe(true);
+    expect(read.unlocks?.needs).toEqual([expect.objectContaining({ id: 930 })]);
+    expect(read.direct?.fewest).toBe(true);
+    expect(read.direct?.needs).toEqual([{ id: 942, name: 'mine pass' }]);
+    expect(read.direct?.steps.some((s) => s.from === '6/1567' && s.to === '6/1568')).toBe(true);
+    expect(read.direct!.steps.length).toBeLessThan(read.unlocks!.steps.length);
+    // Carrying the pass, the plan is that way and nothing is fetched.
+    const held = leg(world(), paying(true), '6/1334', '6/3108', dwarf([942]), reader);
+    expect(held.blocked).toBe(false);
+    expect((held.direct ?? held).needs).toBeUndefined();
+    expect((held.direct ?? held).steps.length).toBeLessThanOrEqual(read.direct!.steps.length);
   });
 
   it('offers nothing to a character carrying the pass, or one who cannot pay', () => {

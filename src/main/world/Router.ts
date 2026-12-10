@@ -406,6 +406,13 @@ export interface RouteOptions {
    */
   within?: number;
   /**
+   * Only the fewest moves are wanted, and only where they are fewer than
+   * this (`Infinity` for any): the way priced on no danger
+   * (`Router.fewestMoves`), refused where there is none. The navigation
+   * engine's most direct way through doors asks it (`directOffer`).
+   */
+  fewest?: number;
+  /**
    * Whether to carry the way off the rooms whose spell wants a stopper
    * (`Route.withoutStopper`), for a loop's refused leg to be traced. Set by
    * the loop's planner alone; nothing else pays for the search.
@@ -1685,6 +1692,10 @@ export class Router {
       };
     }
     if (from === to) return { steps: [], cost: 0, blocked: false };
+    if (options.fewest !== undefined) {
+      const fewest = this.fewestMoves(from, to, traveller, options.fewest);
+      return fewest ?? unrouted(t('cards.route.reasons.noneFewer'));
+    }
     return this.roundRanFrom(from, to, goal, traveller, options);
   }
 
@@ -1887,7 +1898,7 @@ export class Router {
         options.alternatives === true ? this.another(from, to, goal, route, others, draws) : null;
       // And the fewest moves, whenever the plan takes more. See `Route.direct`.
       const direct =
-        options.alternatives === true ? this.direct(from, to, goal, route, traveller, draws) : null;
+        options.alternatives === true ? this.direct(from, to, route, traveller, draws) : null;
       // And what walls the ways that want no stopper, for the refusal's trace.
       const dry =
         options.withoutStopper === true
@@ -2379,33 +2390,40 @@ export class Router {
   }
 
   /**
-   * The fewest moves this character can walk to `to` — `Route.direct` (todo
-   * 145): doors, keys and level gates judged as for the plan, the kept-out
-   * words allowed and flagged, the lair, run and spell prices left out, no
-   * item spent and no draw taken (`countsMoves`). Offered whenever the plan
-   * takes more moves (the user, 2026-10-23); a different way (`another`) with
-   * the same steps is dropped for it. The search stops short of the plan's length, so a
-   * short plan costs little; priced and flagged again on the traveller as it
-   * stands.
+   * The most direct way beside a plan (`Route.direct`, todo 145): the fewest
+   * moves, offered whenever the plan takes more (the user, 2026-10-23); a
+   * different way (`another`) with the same steps is dropped for it. The
+   * search stops short of the plan's length, so a short plan costs little.
    */
   private direct(
     from: RoomId,
     to: RoomId,
-    goal: WorldRoom,
     route: Route,
     traveller: Traveller,
     draws: boolean
   ): Route | null {
-    if (draws) return null;
-    const most = route.steps.length - 1;
-    if (most < 1) return null;
+    return draws ? null : this.fewestMoves(from, to, traveller, route.steps.length);
+  }
+
+  /**
+   * The fewest moves this traveller can walk to `to`, where that is fewer
+   * than `under`: doors, keys and level gates judged as for a plan, the
+   * kept-out words allowed and flagged, the lair, run and spell prices left
+   * out, no item spent and no draw taken (`countsMoves`). Priced and flagged
+   * again on the traveller as it stands, and marked `fewest`. The navigation
+   * engine asks it holding the keys the realm names (`RouteOptions.fewest`,
+   * `plan.ts` › `directOffer`).
+   */
+  private fewestMoves(from: RoomId, to: RoomId, traveller: Traveller, under: number): Route | null {
+    const goal = this.rooms.get(to);
+    if (goal === undefined || !this.rooms.has(from) || under < 2) return null;
     const plain = allowingEvery(traveller);
     const moves: Traveller = { ...plain, preferred: undefined, countsMoves: true };
-    const found = this.search(from, to, goal, moves, false, false, false, most).found;
+    const found = this.search(from, to, goal, moves, false, false, false, under - 1).found;
     if (found === null) return null;
     const cost = this.costAlong(found.cameFrom, to, plain);
     const other = this.buildRoute(found.cameFrom, to, cost, plain, false);
-    return route.steps.length > other.steps.length ? other : null;
+    return other.steps.length > 0 && other.steps.length < under ? { ...other, fewest: true } : null;
   }
 
   /** Whether a walk this traveller's kept-out words prune would arrive with every word allowed. */

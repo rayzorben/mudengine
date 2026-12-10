@@ -3840,8 +3840,19 @@ export interface Route {
    * flags, so the panel shows what it walks through. `another` with the same
    * steps is not carried beside it. Absent where the plan is no longer,
    * and on any route not planned for a reader.
+   *
+   * Where a way through doors the pack holds no key for takes fewer moves
+   * still and the engine can plan every key fetched, this is that way, its
+   * fetches first (`needs`, `fetches`, `fights`), on a refused plan too (the
+   * user, 2026-12-10). The panel opens on it (`openingWay`): the ways priced
+   * for danger and cost are the alternatives.
    */
   direct?: Route;
+  /**
+   * This way is the fewest moves (`Route.direct`): a plan drawn again for a
+   * press on it is walked by its own most direct way (`redrawnWay`).
+   */
+  fewest?: true;
   /**
    * The way through doors this character holds no key for, planned by the
    * navigation engine with each key fetched in order (todo 805): on a walk
@@ -4072,6 +4083,17 @@ export function chosenWay(route: Route): Route {
   return way;
 }
 
+/**
+ * The way of a plan drawn again that a press on `pressed` walks: its most
+ * direct way where the pressed way was the most direct (`Route.fewest`) and
+ * the plan has one, else the plan. That way may fetch first (`Route.needs`),
+ * which the caller asks about or walks round.
+ */
+export function redrawnWay(pressed: Route, drawn: Route): Route {
+  const direct = drawn.direct;
+  return pressed.fewest !== true || direct === undefined || direct.blocked ? drawn : direct;
+}
+
 /** The way with its fare paid: the player said to walk it (`Route.fare`). */
 export function farePaid(route: Route): Route {
   return route.fare === undefined ? route : { ...route, fare: { ...route.fare, accepted: true } };
@@ -4231,6 +4253,8 @@ export function asRoute(value: unknown): Route | null {
   if (candidate.fare !== undefined && !isRouteFare(candidate.fare)) return null;
   // The mark that the keyed way was weighed: absent, or set.
   if (candidate.keysWeighed !== undefined && candidate.keysWeighed !== true) return null;
+  // The mark of the most direct way: absent, or set.
+  if (candidate.fewest !== undefined && candidate.fewest !== true) return null;
 
   return candidate as Route;
 }

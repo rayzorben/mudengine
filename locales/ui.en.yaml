@@ -5175,6 +5175,7 @@ cards:
     noRouteFallback: No route.
     reasons:
       noneCheaper: no cheaper way
+      noneFewer: no way with fewer moves
       unknownDestinationRoom: Unknown destination {roomId}
       unknownStartRoom: Unknown start room {roomId}
     routeSummary: '{stepCount} steps'
@@ -5229,17 +5230,25 @@ cards:
       many: '{count} alternate routes'
       one: 1 alternate route
     alternative:
-      plan: 'The planned way, {stepCount} steps'
+      # The router's own pick: the way that costs least once danger, fares and doors are priced.
+      plan: 'The way weighed for danger and cost, {stepCount} steps'
       round: A way around the worst of it, {stepCount} steps
       carrying: 'Carrying {itemList}, {stepCount} steps'
       viaItem: Using {itemList}, {stepCount} steps, saving {savedCount}
       another: A different way, {stepCount} steps, {freshCount} rooms not on the plan
       direct: The most direct way, {stepCount} steps, {savedCount} fewer
       directThrough: The most direct way, {stepCount} steps, {savedCount} fewer, through {wordList}
+      # Beside a plan that is refused, which has no steps to be fewer than.
+      directPlain: The most direct way, {stepCount} steps
+      directPlainThrough: The most direct way, {stepCount} steps, through {wordList}
+      # Through a door whose key is fetched first: the steps are the whole walk, out to the key and on.
+      directFetching: 'The most direct way, fetching {itemList} first, {stepCount} steps in all'
+      directFetchingThrough: 'The most direct way, fetching {itemList} first, {stepCount} steps in
+        all, through {wordList}'
       keyed: 'Fetching {itemList} first, then {stepCount} steps'
     # A way's name: the head's chip once it is shown, its line, and where it leaves the way on screen.
     showing:
-      plan: the planned way
+      plan: the way weighed for danger and cost
       round: the way around
       carrying: the way with the items
       viaItem: the way using an item
@@ -8268,6 +8277,9 @@ session:
     notResumed: 'Not walking on to {destination}: {reason}'
     replanned: 'That route started in a room you have since left, so it was re-planned from here:
       {steps} steps to {destination}.'
+    # After collecting for the most direct way, the way from here still wants something else.
+    directStillNeeds: 'The most direct way from here still needs {itemList}, so the walk takes the
+      way weighed for danger and cost.'
     automationOn: Automation was off. It is on again so the character can walk there, and it stays
       on.
     automationNotOn: "Not walking: automation is off, and it could not be turned on in the

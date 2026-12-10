@@ -92,6 +92,7 @@ import {
 import {
   asDirection,
   crossedWords,
+  redrawnWay,
   coinWords,
   DIRECTION_NAME,
   fareOverShare,
@@ -1221,7 +1222,8 @@ export class Travel implements SessionModule {
      * to cross is not walked unwatched: the way round is, where there
      * is one (todo 806).
      */
-    const round = drawn.keptOut === undefined ? drawn : drawn.keptOut.round;
+    const round =
+      drawn.keptOut === undefined ? this.directAgain(route, drawn) : drawn.keptOut.round;
     // Still one short of where the press stopped before (todo 157): `owed` is
     // the room before already, so the plan only carries the fact on.
     const plan =
@@ -1232,6 +1234,23 @@ export class Travel implements SessionModule {
     // happened* is the one answer that leaves the player guessing.
     if (plan.steps.length === 0) return t('automation.walk.alreadyThere');
     return this.startAsked(plan, run);
+  }
+
+  /**
+   * The way walked on after collecting for a press on `pressed`: the most
+   * direct way of the plan drawn from here where the press was on one
+   * (`redrawnWay`). Where that way still wants something fetched, the plan
+   * is walked and the player is told why.
+   */
+  private directAgain(pressed: Route, drawn: Route): Route {
+    const again = redrawnWay(pressed, drawn);
+    if (again.needs === undefined) return again;
+    this.session.notice(
+      t('session.walk.directStillNeeds', {
+        itemList: again.needs.map((item) => item.name).join(', ')
+      })
+    );
+    return drawn;
   }
 
   /**
@@ -2793,8 +2812,11 @@ export class Travel implements SessionModule {
       crossedWords(route)
     );
     if (typeof plan === 'string') return { refused: plan };
-    if (plan.blocked) return { refused: plan.reason ?? t('automation.walk.refusalNoRoute') };
-    const walked = stopBefore === null ? plan : stoppedBefore(plan);
+    // The most direct way again, where that is the way the press was on: a
+    // refused plan may still carry one. A key it newly fetches is a demand below.
+    const again = redrawnWay(route, plan);
+    if (again.blocked) return { refused: plan.reason ?? t('automation.walk.refusalNoRoute') };
+    const walked = stopBefore === null ? again : stoppedBefore(again);
     if (walked.steps.length === 0) return { refused: t('automation.walk.alreadyThere') };
 
     const wandered = this.stepsBetween(start, here);

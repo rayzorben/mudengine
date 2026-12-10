@@ -14,6 +14,7 @@ import {
   type SpellHazard,
   newDemands,
   openableHere,
+  redrawnWay,
   lairKey,
   parseLair,
   lairsAlong,
@@ -33,6 +34,32 @@ const good = {
   ]
 };
 
+/* The user, 2026-12-10: a press on the most direct way walks the most direct way of a redraw. */
+describe('the way of a plan drawn again that a press walks', () => {
+  const plan = good as Route;
+  const direct: Route = { ...plan, cost: 1, fewest: true };
+  const drawn: Route = { ...plan, direct };
+
+  it('is its most direct way for a press on the most direct way', () => {
+    expect(redrawnWay({ ...plan, fewest: true }, drawn)).toBe(direct);
+  });
+
+  it('is the plan for a press on any other way, and where no way is more direct', () => {
+    // Positive control: the same redraw answers the direct way to a press on it.
+    expect(redrawnWay(direct, drawn)).toBe(direct);
+    expect(redrawnWay(plan, drawn)).toBe(drawn);
+    expect(redrawnWay(direct, plan)).toBe(plan);
+  });
+
+  it('is the plan where the most direct way is refused, and that way where it fetches first', () => {
+    const fetching: Route = { ...direct, needs: [{ id: 1, name: 'bone key' }] };
+    const refused: Route = { steps: [], cost: 0, blocked: true };
+    const shut: Route = { ...plan, direct: refused };
+    expect(redrawnWay(direct, { ...plan, direct: fetching })).toBe(fetching);
+    expect(redrawnWay(direct, shut)).toBe(shut);
+  });
+});
+
 describe('asRoute', () => {
   it('accepts a route the pathfinder produced', () => {
     expect(asRoute(good)).toEqual(good);
@@ -40,6 +67,11 @@ describe('asRoute', () => {
 
   it('accepts a route that stops before a room', () => {
     expect(asRoute({ ...good, stopsBefore: '1/3' })).not.toBeNull();
+  });
+
+  it('accepts the mark of the most direct way, and refuses any other value for it', () => {
+    expect(asRoute({ ...good, fewest: true })).not.toBeNull();
+    expect(asRoute({ ...good, fewest: 'yes' })).toBeNull();
   });
 
   it('accepts a blocked route with no steps', () => {

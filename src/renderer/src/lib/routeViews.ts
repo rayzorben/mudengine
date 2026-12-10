@@ -6,7 +6,13 @@
  * *The route panel has three views*.
  */
 import { areaWord, mostOf } from '@shared/areas';
-import { lairsAlong, type Direction, type Route, type RouteStep } from '@shared/world';
+import {
+  crossedWords,
+  lairsAlong,
+  type Direction,
+  type Route,
+  type RouteStep
+} from '@shared/world';
 import type { RouteView } from '@shared/config';
 import { t } from './i18n';
 import { gateWord } from './route';
@@ -158,13 +164,65 @@ export function areasBetween(steps: readonly RouteStep[], cuts: readonly number[
 }
 
 /**
- * The way a plan opens on: the plan, or, where it is refused and the engine
+ * The way a plan opens on: the most direct way where main planned one (the
+ * user, 2026-12-10: the fewest moves is shown first, its items fetched where
+ * they can be had, and the ways priced for danger and cost are the
+ * alternatives); else the plan, or, where it is refused and the engine
  * planned its items fetched first, that way (`Route.unlocks`), so the fetch
  * is read as a step of a way and not as a refusal.
+ *
+ * The most direct way is passed over where it crosses something the player
+ * keeps out of that the plan does not, and while the choice between the way
+ * through and the way round is still open (`Route.keptOut`): crossing one is
+ * the player's pick, never the opening.
  */
 export function openingWay(route: Route | null): Way {
-  const keyed = route?.blocked === true ? route.unlocks : undefined;
+  if (route === null) return 'plan';
+  if (opensDirect(route)) return 'direct';
+  const keyed = route.blocked ? route.unlocks : undefined;
   return keyed !== undefined && !keyed.blocked && keyed.steps.length > 0 ? 'keyed' : 'plan';
+}
+
+/** Every item's name, for the one sentence that names what is fetched. */
+export function named(items: ReadonlyArray<{ name: string }>): string {
+  return items.map((item) => item.name).join(', ');
+}
+
+/**
+ * The most direct way's row among the alternatives: its steps and how many
+ * fewer than the plan's, or what it fetches first, and what it crosses that
+ * the player keeps out of.
+ */
+export function directSentence(plan: Route, direct: Route): string {
+  const words = crossedWords(direct);
+  const wordList = words.join(', ');
+  const stepCount = direct.steps.length;
+  const needs = direct.needs ?? [];
+  if (needs.length > 0) {
+    const fetched = { itemList: named(needs), stepCount };
+    return words.length === 0
+      ? t('cards.route.alternative.directFetching', fetched)
+      : t('cards.route.alternative.directFetchingThrough', { ...fetched, wordList });
+  }
+  // A refused plan has no steps to be fewer than.
+  if (plan.blocked) {
+    return words.length === 0
+      ? t('cards.route.alternative.directPlain', { stepCount })
+      : t('cards.route.alternative.directPlainThrough', { stepCount, wordList });
+  }
+  const counts = { stepCount, savedCount: plan.steps.length - stepCount };
+  return words.length === 0
+    ? t('cards.route.alternative.direct', counts)
+    : t('cards.route.alternative.directThrough', { ...counts, wordList });
+}
+
+/** Whether the panel opens on the plan's most direct way (`openingWay`). */
+function opensDirect(route: Route): boolean {
+  const direct = route.direct;
+  if (direct === undefined || direct.blocked || direct.steps.length === 0) return false;
+  if (route.keptOut !== undefined) return false;
+  const planned = new Set(crossedWords(route));
+  return crossedWords(direct).every((word) => planned.has(word));
 }
 
 /** The word most rooms of a leg carry, the first of equals. */

@@ -4,6 +4,7 @@ import { areaWord } from '@shared/areas';
 import {
   areasBetween,
   areasOf,
+  directSentence,
   factsOf,
   forksOf,
   healthAlong,
@@ -113,6 +114,69 @@ describe('the way a plan opens on', () => {
     expect(openingWay(refused())).toBe('plan');
     expect(openingWay(refused({ unlocks: refused() }))).toBe('plan');
     expect(openingWay(null)).toBe('plan');
+  });
+
+  /* The user, 2026-12-10: the fewest moves is shown first, and the priced ways are alternatives. */
+  describe('where main planned a most direct way', () => {
+    const direct = route([step('Gate')], { fewest: true });
+    const long = [step('Road'), step('Road'), step('Road')];
+
+    it('is that way, beside a plan that walks and beside one that is refused', () => {
+      expect(openingWay(route(long, { direct }))).toBe('direct');
+      expect(openingWay(refused({ unlocks: keyed, direct }))).toBe('direct');
+    });
+
+    it('is that way where it fetches a key first', () => {
+      const fetching = route([step('Shop'), step('Gate')], {
+        fewest: true,
+        needs: [{ id: 1, name: 'bone key' }]
+      });
+      expect(openingWay(route(long, { direct: fetching }))).toBe('direct');
+    });
+
+    it('is not a way through something kept out of that the plan does not cross', () => {
+      const through = route([step('Vortex', { keptOut: 'vortex' })], { fewest: true });
+      // Positive control: the same way with no word on it is the opening.
+      expect(openingWay(route(long, { direct }))).toBe('direct');
+      expect(openingWay(route(long, { direct: through }))).toBe('plan');
+      // A plan that crosses the word already, as a walk out of the place does, opens on it.
+      const inside = [step('Vortex', { keptOut: 'vortex' }), ...long];
+      expect(openingWay(route(inside, { direct: through }))).toBe('direct');
+    });
+
+    it('is not opened on while the way through and the way round are still to choose between', () => {
+      const choice = { words: ['vortex'], round: route(long) };
+      expect(openingWay(route(long, { direct, keptOut: choice }))).toBe('plan');
+    });
+
+    it('is not a refused or empty way', () => {
+      expect(openingWay(route(long, { direct: refused() }))).toBe('plan');
+      expect(openingWay(route(long, { direct: route([]) }))).toBe('plan');
+    });
+  });
+});
+
+describe("the most direct way's row", () => {
+  const long = route([step('Road'), step('Road'), step('Road')]);
+
+  it('says how many steps fewer than the plan it is', () => {
+    expect(directSentence(long, route([step('Gate')]))).toBe(
+      'The most direct way, 1 steps, 2 fewer'
+    );
+  });
+
+  it('names what it fetches first, and what it crosses that is kept out of', () => {
+    const fetching = route([step('Shop'), step('Vortex', { keptOut: 'vortex' })], {
+      needs: [{ id: 1, name: 'bone key' }]
+    });
+    expect(directSentence(long, fetching)).toBe(
+      'The most direct way, fetching bone key first, 2 steps in all, through vortex'
+    );
+  });
+
+  it('counts no steps saved against a refused plan', () => {
+    const refusedPlan = route([], { blocked: true });
+    expect(directSentence(refusedPlan, route([step('Gate')]))).toBe('The most direct way, 1 steps');
   });
 });
 
