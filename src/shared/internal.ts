@@ -723,7 +723,14 @@ const TUNING_DEFAULTS = {
     /** The longest wait a server may name before the next ask after a drawing. */
     pollMostMs: 60_000,
     /** The shortest, so a server naming 0 is not asked in a tight loop. */
-    pollLeastMs: 1_000
+    pollLeastMs: 1_000,
+    /**
+     * How long a 429 holds new drawings of its kind where the server names no `retry_after`: the
+     * room limit it answered Brackle with (2026-12-09) counts the last hour.
+     */
+    limitedMs: 3_600_000,
+    /** The longest hold a server may name: a day, its longest limit. */
+    limitedMostMs: 86_400_000
   },
   /** The sharing gateway's client (todo 20261031-1156-01): `PeerLink`, `PeerBook`. */
   peers: {

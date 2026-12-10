@@ -33,10 +33,15 @@ export type PortraitResult =
   /** The server said no (any status below 500 but 429), and why; not asked again this session. */
   | { kind: 'refused'; reason: string }
   /**
-   * No answer, a broken one, the server down, over one of its limits (a 429) or with a full
-   * queue (a 5xx): asked again on the next entry. The reason is ours or its.
+   * No answer, a broken one, the server down or with a full queue (a 5xx): asked again on the
+   * next entry. The reason is ours or its.
    */
   | { kind: 'unreachable'; reason: string }
+  /**
+   * Over one of the server's limits (a 429): no new drawing of this kind is asked of it, for any
+   * character, until `until`, the time it named or `tuning.art.limitedMs`.
+   */
+  | { kind: 'limited'; reason: string; until: number }
   /** This build carries no build secret, so it cannot register. */
   | { kind: 'unavailable' };
 
@@ -78,6 +83,8 @@ export type PortraitStatus =
   | { kind: 'waiting' }
   /** New facts, and this character had a new portrait drawn less than an hour ago: asked at `until`. */
   | { kind: 'held'; until: number }
+  /** New facts, and the server's limit holds new portraits: asked at `until`. */
+  | { kind: 'limited'; reason: string; until: number }
   | { kind: 'refused'; reason: string }
   | { kind: 'unreachable'; reason: string };
 

@@ -264,6 +264,24 @@ describe('the picture of the room the character is in', () => {
     one.dispose();
   });
 
+  it('says the server’s limit once for each hold, and asks a room again on a visit after it', async () => {
+    const one = keeper();
+    const reason = 'new room picture limit reached; try again later';
+    answer = { kind: 'limited', reason, until: 1000 };
+    one.observe(inRoom(room(1, 1710, CRYPT)));
+    await until(() => asked.length === 1);
+    one.observe(inRoom(room(1, 1712, 'Somewhere else.')));
+    await until(() => asked.length === 2);
+    await one.settled();
+    expect(said).toEqual([reason]);
+    // A new hold is said again; the first room, held before, is asked again on its next visit.
+    answer = { kind: 'limited', reason, until: 2000 };
+    one.observe(inRoom(room(1, 1710, CRYPT)));
+    await until(() => said.length === 2);
+    expect(asked).toHaveLength(3);
+    one.dispose();
+  });
+
   it('holds a second room off while one is being drawn, then decides it', async () => {
     let finish: (() => void) | null = null;
     const slow = keeper();

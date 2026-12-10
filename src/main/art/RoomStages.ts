@@ -172,8 +172,9 @@ export class RoomStages {
       throw error;
     }
     if (asked.drawn !== null) return asked.drawn;
-    // Left while it was asked: the server may still draw it, so the next visit asks again.
-    if (gone()) this.deps.ledger.forget(name);
+    // Left while it was asked: the server may still draw it, so the next visit asks again. Held
+    // by the server's limit: the client answers the next visit itself until the hold is over.
+    if (gone() || asked.result.kind === 'limited') this.deps.ledger.forget(name);
     else if (asked.result.kind === 'unreachable') this.deps.ledger.failed(name);
     return null;
   }

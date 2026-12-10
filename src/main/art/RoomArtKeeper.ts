@@ -27,6 +27,7 @@ import { AskLedger } from './AskLedger';
 import { dataUrlOf, type Loop, type Picture, type PictureCache } from './pictureCache';
 import { drawnRoomKey, roomKey } from './roomKey';
 import { RoomStages, type RoomStagesDeps } from './RoomStages';
+import { whyNot } from './stagedAsk';
 import type { ShippedDrawing, ShippedRoomArt } from './ShippedRoomArt';
 
 export interface RoomArtKeeperDeps {
@@ -48,6 +49,8 @@ export class RoomArtKeeper {
   /** The keys asked for, and which the server did not answer. */
   private readonly ledger = new AskLedger();
   private inFlight = false;
+  /** The end of the server's hold last said on this character's console. */
+  private saidUntil: number | null = null;
   /** Whether `art.rooms` was on at the last state: turned back on, everything may be asked again. */
   private wasEnabled = false;
   private latest: Latest | null = null;
@@ -208,6 +211,14 @@ export class RoomArtKeeper {
           this.set(drawn(key, picture));
           this.stages.develop(request, key);
         }
+        return;
+      }
+      if (result.kind === 'limited') {
+        // Asked again on a visit after the hold; said once for each hold, not in every room.
+        this.ledger.forget(key);
+        this.deps.stages.record(`room picture ${key} not drawn: ${whyNot(result, 'room picture')}`);
+        if (result.until !== this.saidUntil) this.deps.say(result.reason);
+        this.saidUntil = result.until;
         return;
       }
       if (result.kind === 'unreachable') this.ledger.failed(key);

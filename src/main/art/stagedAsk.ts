@@ -5,6 +5,7 @@
  * and why one was not drawn, are said the same way for both.
  */
 import type { LivingResult, PortraitResult } from '../../shared/portrait';
+import { clockOf } from '../../shared/values';
 import type { Drawn, DrawnCache, Loop, Picture } from './pictureCache';
 
 /** Any answer to a stage: a drawing's, a still's or a loop's. */
@@ -24,6 +25,8 @@ export function whyNot(result: StageAnswer, said: string): string {
     case 'refused':
     case 'unreachable':
       return result.reason;
+    case 'limited':
+      return `${result.reason}; held until ${clockOf(result.until)}`;
     case 'picture':
     case 'loop':
       return `the art server sent a ${result.type} for the ${said}`;

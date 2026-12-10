@@ -7,9 +7,9 @@
  * drawing. A drawn portrait's living stages (todo 20261209-1200-01) are asked
  * with the same facts at `/v1/portrait/film` and `/v1/portrait/idle`, and a
  * drawn room's (todo 20261209-1800-01) with the same request at
- * `/v1/room/still` and `/v1/room/idle`. Every
- * answer is parsed here into a picture, a loop or a typed refusal carrying the
- * server's own reason.
+ * `/v1/room/still` and `/v1/room/idle`. Every answer is parsed here into a
+ * picture, a loop or a typed refusal with the server's reason; a 429 holds
+ * that drawing for everyone (`ArtHolds`).
  */
 import { createHash, createHmac, randomBytes } from 'node:crypto';
 
@@ -29,6 +29,7 @@ import type {
   RoomStageResult
 } from '../../shared/roomArt';
 import { errorMessage, isRecord } from '../../shared/values';
+import { ArtHolds } from './ArtHolds';
 import { asArtToken, type ArtToken, type ArtTokens } from './artToken';
 
 const JOB_ID = /^[0-9a-f]{24}$/;
@@ -59,6 +60,10 @@ export interface ArtLimits {
   pollMs: number;
   pollMostMs: number;
   pollLeastMs: number;
+  /** How long a 429 holds its drawing where the server names no `retry_after`. */
+  limitedMs: number;
+  /** The longest hold a server may name. */
+  limitedMostMs: number;
 }
 
 type Answer =
@@ -86,11 +91,18 @@ export class ArtClient implements PortraitSource, RoomArtSource, LivingSource {
   private readonly fetch: typeof fetch;
   private readonly now: () => number;
   private readonly wait: (ms: number) => Promise<void>;
+  private readonly holds: ArtHolds<Drawing>;
 
   constructor(private readonly deps: ArtClientDeps) {
     this.fetch = deps.fetch ?? fetch;
     this.now = deps.now ?? Date.now;
     this.wait = deps.wait ?? ((ms) => new Promise((resolve) => setTimeout(resolve, ms)));
+    this.holds = new ArtHolds(this.now);
+  }
+
+  /** Whether new room drawings are held by the server's limit, so a room is not looked at for one. */
+  roomsHeld(): boolean {
+    return this.holds.of('/v1/room') !== null;
   }
 
   portraitOf(facts: PortraitFacts, cancelled: () => boolean): Promise<PortraitResult> {
@@ -132,6 +144,8 @@ export class ArtClient implements PortraitSource, RoomArtSource, LivingSource {
     drawMs: number
   ): Promise<R | NotDrawn> {
     if (this.deps.buildSecret === null) return { kind: 'unavailable' };
+    const held = this.holds.of(path);
+    if (held !== null) return { kind: 'limited', ...held };
     const body = new TextEncoder().encode(JSON.stringify(request));
     try {
       const token = await this.token();
@@ -166,6 +180,11 @@ export class ArtClient implements PortraitSource, RoomArtSource, LivingSource {
       if (picture !== null) return picture;
       const reason = reasonOf(answer);
       if (answer.status === 401 && reason.startsWith(UNKNOWN_TOKEN)) return UNKNOWN_TOKEN;
+      if (answer.status === 429) {
+        const hold = { until: this.now() + limitedFor(answer, this.deps.limits()), reason };
+        this.holds.hold(path, hold);
+        return { kind: 'limited', ...hold };
+      }
       if (answer.status !== 202) {
         return declined(answer.status, reason);
       }
@@ -308,12 +327,27 @@ function reasonOf(answer: Received): string {
 function jobOf(answer: Received, limits: ArtLimits): { id: string; retryMs: number } | null {
   const json = jsonOf(answer);
   if (!isRecord(json) || typeof json['job'] !== 'string' || !JOB_ID.test(json['job'])) return null;
-  const after = json['retry_after'];
-  const named = typeof after === 'number' && Number.isFinite(after) ? after * 1000 : limits.pollMs;
+  const { pollMs, pollLeastMs, pollMostMs } = limits;
   return {
     id: json['job'],
-    retryMs: Math.min(limits.pollMostMs, Math.max(limits.pollLeastMs, named))
+    retryMs: retryAfterMs(json, { otherwise: pollMs, least: pollLeastMs, most: pollMostMs })
   };
+}
+
+/** How long a 429 holds its drawing: the server's `retry_after`, else `limitedMs`. */
+function limitedFor(answer: Received, limits: ArtLimits): number {
+  const { limitedMs, limitedMostMs } = limits;
+  return retryAfterMs(jsonOf(answer), { otherwise: limitedMs, least: 0, most: limitedMostMs });
+}
+
+/** The server's `retry_after`, in seconds, as milliseconds within `least` and `most`, else `otherwise`. */
+function retryAfterMs(
+  json: unknown,
+  wait: { otherwise: number; least: number; most: number }
+): number {
+  const after = isRecord(json) ? json['retry_after'] : null;
+  const named = typeof after === 'number' && Number.isFinite(after) ? after * 1000 : wait.otherwise;
+  return Math.min(wait.most, Math.max(wait.least, named));
 }
 
 function challengeOf(answer: Answer): { challenge: string; bits: number } {
@@ -333,9 +367,9 @@ function challengeOf(answer: Answer): { challenge: string; bits: number } {
 }
 
 /**
- * What a refusal means for asking again. The server's limits (429) and a full queue or spent
- * budget (5xx) pass, so they are asked again on the next entry, like a server that could not be
- * reached. Anything else is the server saying no to these facts.
+ * What a refusal means for asking again. A full queue or spent budget (5xx) passes, and so does
+ * a limit on registering (429), so they are asked again on the next entry, like a server that
+ * could not be reached. Anything else is the server saying no to these facts.
  */
 function declined(
   status: number,

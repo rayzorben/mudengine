@@ -46,6 +46,8 @@ export interface Art {
   portraits: Portraits;
   rooms: RoomArt;
   shipped: ShippedRoomArt;
+  /** Whether the server's limit holds new room drawings, for every character. */
+  roomsHeld(): boolean;
 }
 
 export function wireArt(deps: ArtDeps): Art {
@@ -57,8 +59,9 @@ export function wireArt(deps: ArtDeps): Art {
     solve: (challenge, bits) => solveOnWorker(deps.worker, challenge, bits, tuning().art.workMs),
     limits: () => {
       const { requestMs, drawMs, livingMs, mostBits } = tuning().art;
-      const { pollMs, pollMostMs, pollLeastMs } = tuning().art;
-      return { requestMs, drawMs, livingMs, mostBits, pollMs, pollMostMs, pollLeastMs };
+      const { pollMs, pollMostMs, pollLeastMs, limitedMs, limitedMostMs } = tuning().art;
+      const polls = { pollMs, pollMostMs, pollLeastMs };
+      return { requestMs, drawMs, livingMs, mostBits, ...polls, limitedMs, limitedMostMs };
     }
   });
   const shipped = new ShippedRoomArt(deps.roomIndex, (message) =>
@@ -66,6 +69,7 @@ export function wireArt(deps: ArtDeps): Art {
   );
   return {
     shipped,
+    roomsHeld: () => client.roomsHeld(),
     portraits: new Portraits({
       source: client,
       cache: new PictureCache(

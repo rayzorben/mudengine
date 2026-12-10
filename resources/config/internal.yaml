@@ -641,6 +641,13 @@ tuning:
     pollMostMs: 60000
     pollLeastMs: 1000
 
+    # How long the server's "limit reached" holds new drawings of that kind,
+    # for every character, where it names no wait, and the longest wait it may
+    # name, in milliseconds. While new room pictures are held nothing looks
+    # at a room for one.
+    limitedMs: 3600000
+    limitedMostMs: 86400000
+
   # Sharing characters through the gateway (peers in the options file).
   peers:
     # A shared character's sheet not heard of for this long counts as none,

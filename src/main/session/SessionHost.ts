@@ -177,6 +177,8 @@ export interface SessionHostOptions {
   roomCoded?(id: SessionId, code: string): RoomReference | null;
   /** Whether the bundled room pictures have one for this realm's map and room (todo 20261020-2015-01). */
   roomArtShipped?(realm: RealmWord | null, map: number, room: number): boolean;
+  /** Whether the art server's limit holds new room drawings, for every character. */
+  roomArtHeld?(): boolean;
   /** Always Update's hold for a party leader (`PartyUpdates.for`); null before it is built. */
   partyUpdateFor?(id: SessionId): PartyUpdate | null;
   /**
@@ -646,6 +648,7 @@ export class SessionHost {
         portraits: () => this.options.configFor(id).art.enabled,
         roomLook: {
           wanted: () => this.options.configFor(id).art.rooms,
+          held: () => this.options.roomArtHeld?.() ?? false,
           shipped: (realm, map, room) => this.options.roomArtShipped?.(realm, map, room) ?? false
         },
         aliasFile: () => this.aliasFile(id),

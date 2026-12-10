@@ -209,7 +209,8 @@ export class PortraitKeeper {
         await this.deps.last.write(this.record);
       } else {
         if (got.kind === 'unreachable') this.ledger.failed(hash);
-        if (got.kind === 'held') this.hold(hash, got.until);
+        if (got.kind === 'held') this.hold(hash, got.until, 'one an hour');
+        if (got.kind === 'limited') this.hold(hash, got.until, got.reason);
         this.status(got);
       }
     } catch (error) {
@@ -221,15 +222,18 @@ export class PortraitKeeper {
     }
   }
 
-  /** These facts were not sent: asked for, or the newest since, when the hour ends. */
-  private hold(hash: string, until: number): void {
+  /**
+   * These facts were not drawn: asked for, or the newest since, when the hour ends or the
+   * server's limit is over.
+   */
+  private hold(hash: string, until: number, why: string): void {
     this.ledger.forget(hash);
     this.release();
-    this.deps.record(`new portrait ${hash} held until ${clockOf(until)}: one an hour`);
+    this.deps.record(`new portrait ${hash} held until ${clockOf(until)}: ${why}`);
     const timer = setTimeout(
       () => {
         this.held = null;
-        this.deps.record('the portrait hour is over');
+        this.deps.record(`the portrait hold is over (${why})`);
         this.consider();
       },
       Math.max(0, until - this.now())

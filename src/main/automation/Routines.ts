@@ -211,15 +211,10 @@ export class Routines implements SessionModule {
     this.stale = new StaleFacts(queue);
     this.searcher = new UnlistedSearcher(queue);
     this.arrivals = new ArrivalReread(queue);
-    this.statAll = new StatAllAsk(queue, (message, decision) =>
-      this.events.notice?.(message, decision)
-    );
-    this.selfLook = new SelfLook(
-      queue,
-      () => this.events.portraits?.() ?? false,
-      (message, decision) => this.events.notice?.(message, decision)
-    );
-    this.briefLook = new BriefLook(queue, events.roomLook, () => events.idle?.() ?? false);
+    const notice: NoticeSink = (message, decision) => this.events.notice?.(message, decision);
+    this.statAll = new StatAllAsk(queue, notice);
+    this.selfLook = new SelfLook(queue, () => this.events.portraits?.() ?? false, notice);
+    this.briefLook = new BriefLook(queue, events.roomLook, () => events.idle?.() ?? false, notice);
     this.pause = new PauseAnswer(queue);
   }
 

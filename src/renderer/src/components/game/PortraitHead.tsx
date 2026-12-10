@@ -31,6 +31,11 @@ export function statusLine(status: PortraitStatus): string | null {
       return t('game.sheet.portraitWaiting');
     case 'held':
       return t('game.sheet.portraitHeld', { time: clockOf(status.until) });
+    case 'limited':
+      return t('game.sheet.portraitLimited', {
+        reason: status.reason,
+        time: clockOf(status.until)
+      });
     case 'refused':
       return t('game.sheet.portraitRefused', { reason: status.reason });
     case 'unreachable':

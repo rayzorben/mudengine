@@ -8,6 +8,8 @@ import { EMPTY_CHARACTER, type CharacterState } from '../../../shared/character'
 describe('looking at a room shown without its description', () => {
   let offered: Intent[];
   let wanted: boolean;
+  let held: boolean;
+  let noticed: [string, string | undefined][];
   let idle: boolean;
   let shippedRooms: Set<string>;
   let answer: Offered;
@@ -22,6 +24,8 @@ describe('looking at a room shown without its description', () => {
   beforeEach(() => {
     offered = [];
     wanted = true;
+    held = false;
+    noticed = [];
     idle = true;
     shippedRooms = new Set();
     answer = 'queued';
@@ -34,9 +38,11 @@ describe('looking at a room shown without its description', () => {
       },
       {
         wanted: () => wanted,
+        held: () => held,
         shipped: (_realm, map, number) => shippedRooms.has(`${map}/${number}`)
       },
-      () => idle
+      () => idle,
+      (message, decision) => noticed.push([message, decision])
     );
   });
 
@@ -83,5 +89,17 @@ describe('looking at a room shown without its description', () => {
     answer = 'queued';
     look.onCharacter(at(1, 78));
     expect(offered).toHaveLength(2);
+  });
+
+  it('looks at nothing while the art server holds new room pictures, records each room once, and looks after', () => {
+    held = true;
+    look.onCharacter(at(1, 78));
+    look.onCharacter(at(1, 78));
+    look.onCharacter(at(1, 79));
+    expect(offered).toEqual([]);
+    expect(noticed.map(([, decision]) => decision)).toEqual(['room-art-held', 'room-art-held']);
+    held = false;
+    look.onCharacter(at(1, 78));
+    expect(offered).toHaveLength(1);
   });
 });

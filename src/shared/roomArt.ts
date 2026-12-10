@@ -112,6 +112,8 @@ export function sameRoomPicture(a: RoomPicture | null, b: RoomPicture | null): b
 export interface RoomLook {
   /** `art.rooms`: whether a room the set has no picture for is sent for one. */
   wanted(): boolean;
+  /** Whether the art server's limit holds new room drawings, for every character. */
+  held(): boolean;
   /**
    * Whether the bundled set has a picture for this realm's map and room, so no
    * look is needed; yes while the index is still being read.

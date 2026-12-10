@@ -46,8 +46,8 @@ class FakeGateway {
   readonly seen: string[] = [];
   /** 202s before the picture. */
   pending = 1;
-  /** Answer the next portrait with this status and reason instead. */
-  refuse: { status: number; error: string } | null = null;
+  /** Answer the next portrait with this status and reason, and a `retry_after` when named, instead. */
+  refuse: { status: number; error: string; retryAfter?: number } | null = null;
   /** Answer the next registration with this status and reason instead. */
   refuseRegister: { status: number; error: string } | null = null;
   private issued = 0;
@@ -88,7 +88,13 @@ class FakeGateway {
     ) {
       return json(401, { error: 'bad signature' });
     }
-    if (this.refuse !== null) return json(this.refuse.status, { error: this.refuse.error });
+    if (this.refuse !== null) {
+      const { status, error, retryAfter } = this.refuse;
+      return json(status, {
+        error,
+        ...(retryAfter === undefined ? {} : { retry_after: retryAfter })
+      });
+    }
     if (this.pending > 0) {
       this.pending -= 1;
       return json(202, { job: 'f'.repeat(24), state: 'queued', retry_after: 5 });
@@ -121,9 +127,11 @@ describe('the art server client', () => {
   let gateway: FakeGateway;
   let tokens: ReturnType<typeof memoryTokens>;
   let waited: number[];
+  let clock: number;
 
   const client = (buildSecret: string | null = BUILD) =>
     new ArtClient({
+      now: () => clock,
       server: () => SERVER,
       buildSecret,
       tokens,
@@ -135,7 +143,9 @@ describe('the art server client', () => {
         mostBits: 28,
         pollMs: 5000,
         pollMostMs: 60_000,
-        pollLeastMs: 1000
+        pollLeastMs: 1000,
+        limitedMs: 3_600_000,
+        limitedMostMs: 86_400_000
       }),
       fetch: gateway.fetch as typeof fetch,
       wait: async (ms) => {
@@ -147,6 +157,7 @@ describe('the art server client', () => {
     gateway = new FakeGateway();
     tokens = memoryTokens();
     waited = [];
+    clock = 1_765_000_000_000;
   });
 
   it('registers once, signs the ask, waits out a 202 and keeps the picture', async () => {
@@ -180,14 +191,39 @@ describe('the art server client', () => {
     });
   });
 
-  it('asks again later past a limit or a full queue, rather than giving up', async () => {
-    gateway.refuse = { status: 429, error: 'new portrait limit reached; try again later' };
-    expect(await client().portraitOf(FACTS, () => false)).toEqual({
-      kind: 'unreachable',
-      reason: 'new portrait limit reached; try again later'
-    });
+  it('asks again later past a full queue, rather than giving up', async () => {
     gateway.refuse = { status: 503, error: 'the portrait queue is full; try again shortly' };
     expect((await client().portraitOf(FACTS, () => false)).kind).toBe('unreachable');
+  });
+
+  it('holds that kind of drawing for an hour past a limit that names no wait', async () => {
+    const art = client();
+    const reason = 'new room picture limit reached; try again later';
+    gateway.refuse = { status: 429, error: reason };
+    const limited = { kind: 'limited', reason, until: clock + 3_600_000 };
+    expect(await art.roomArtOf(ROOM, () => false)).toEqual(limited);
+    expect(art.roomsHeld()).toBe(true);
+    // Another room while held is answered here, and sends nothing.
+    gateway.seen.length = 0;
+    expect(await art.roomArtOf({ ...ROOM, room: 2 }, () => false)).toEqual(limited);
+    expect(gateway.seen).toEqual([]);
+    // Another kind of drawing is still asked.
+    gateway.refuse = null;
+    gateway.pending = 0;
+    expect((await art.portraitOf(FACTS, () => false)).kind).toBe('picture');
+    // Once the hold is over, rooms are asked again.
+    clock += 3_600_000;
+    expect(art.roomsHeld()).toBe(false);
+    expect((await art.roomArtOf(ROOM, () => false)).kind).toBe('picture');
+  });
+
+  it('holds for the wait the server names, within the longest', async () => {
+    const art = client();
+    gateway.refuse = { status: 429, error: 'too many requests', retryAfter: 60 };
+    expect(await art.portraitOf(FACTS, () => false)).toMatchObject({ until: clock + 60_000 });
+    clock += 60_000;
+    gateway.refuse = { status: 429, error: 'spent', retryAfter: 10 * 86_400 };
+    expect(await art.portraitOf(FACTS, () => false)).toMatchObject({ until: clock + 86_400_000 });
   });
 
   it('asks again later when registering meets the address limit', async () => {

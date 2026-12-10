@@ -680,6 +680,7 @@ export const DECISION_SETTINGS = {
   'stat-all': ['automation.asks.statAll'],
   'look-at-self': ['art.enabled'],
   'look-for-room-art': ['art.rooms'],
+  'room-art-held': ['art.rooms'],
   'look-at-player': ['automation.talk.lookAtPlayers'],
   'keep-alive': [
     'automation.idle.enabled',
@@ -733,7 +734,10 @@ export const DECISION_KINDS = Object.keys(DECISION_SETTINGS) as readonly Decisio
  * the console (the user, 2026-12-08): the leader's wait for a sneaking member
  * is shorter than a round and was printed after nearly every fight.
  */
-const RECORDED_ONLY: ReadonlySet<DecisionKind> = new Set<DecisionKind>(['walk-sneak-after-fight']);
+const RECORDED_ONLY: ReadonlySet<DecisionKind> = new Set<DecisionKind>([
+  'walk-sneak-after-fight',
+  'room-art-held'
+]);
 
 /** Whether a notice about `decision` is printed in the console as well as recorded. */
 export function isPrinted(decision: DecisionKind | undefined): boolean {
