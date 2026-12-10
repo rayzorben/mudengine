@@ -1705,6 +1705,7 @@ game:
     level: level {level}
     portrait: '{race} {className}'
     portraitOpen: Show the portrait whole
+    slotTitle: '{item} ({slot})'
     portraitViewer: '{name}, drawn by the art server'
     portraitCopy: Copy the picture
     portraitSave: Save the picture

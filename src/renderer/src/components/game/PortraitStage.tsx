@@ -11,6 +11,7 @@ import type { CSSProperties, PointerEvent, RefObject } from 'react';
 
 import { usePortraitLean } from '../../hooks/usePortraitLean';
 import type { PortraitZoomGestures } from '../../hooks/usePortraitZoom';
+import PortraitLoop from './PortraitLoop';
 
 export default function PortraitStage({
   src,
@@ -60,18 +61,7 @@ export default function PortraitStage({
           style={placed}
         />
         {loop !== null && (
-          <video
-            aria-hidden="true"
-            autoPlay
-            className="gv-portrait-picture gv-portrait-loop"
-            disablePictureInPicture
-            loop
-            muted
-            playsInline
-            poster={src}
-            src={loop}
-            style={placed}
-          />
+          <PortraitLoop className="gv-portrait-picture" poster={src} src={loop} style={placed} />
         )}
         <span aria-hidden="true" className="gv-portrait-glare" />
       </div>

@@ -29,10 +29,11 @@ import Icon from './Icon';
 import { InventoryBody, type InventoryBodyProps } from './InventoryCard';
 import SelfAttributes from './SelfAttributes';
 import EntityName, { RoomName } from './EntityName';
-import SelfDoll from './SelfDoll';
+import SelfFigure from './SelfFigure';
 import SelfHero from './SelfHero';
 import SelfLoad from './SelfLoad';
 import SelfVitals from './SelfVitals';
+import SelfWorn from './SelfWorn';
 import StockBar from './viz/StockBar';
 import { findAction } from './findAction';
 import type { CharacterState } from '@shared/character';
@@ -211,41 +212,40 @@ function SelfCard({
    */
   // Small, the sheet is who this is, how far along, its HP and mana, what is
   // on it and what it carries; the trace, the attributes, the skills and the sight wait for
-  // medium, the paper doll for large.
+  // medium; large stands the drawing beside them and the worn tiles under.
   const selfFace = (
     <>
-      <SelfHero
-        className={character.className}
-        inspect={inspect}
-        onView={onViewPortrait}
-        portrait={portrait}
-        progress={progress}
-        race={character.race}
-        title={title}
-      />
-      <SelfVitals
-        character={character}
-        restBelow={vitalMarks.restBelow}
-        runBelow={vitalMarks.runBelow}
-      />
-      <SelfLoad inventory={character.inventory} />
-      <h4 className="self-group from-medium" data-group="1">
-        {t('cards.self.groups.attributes')}
-      </h4>
-      <div className="from-medium">
-        <SelfAttributes progress={progress} spans={spans} />
+      <div className="self-top">
+        <SelfFigure name={title} onView={onViewPortrait} portrait={portrait} />
+        <div className="self-top-facts">
+          <SelfHero
+            className={character.className}
+            inspect={inspect}
+            onView={onViewPortrait}
+            portrait={portrait}
+            progress={progress}
+            race={character.race}
+            title={title}
+          />
+          <SelfVitals
+            character={character}
+            restBelow={vitalMarks.restBelow}
+            runBelow={vitalMarks.runBelow}
+          />
+          <SelfLoad inventory={character.inventory} />
+          <h4 className="self-group from-medium" data-group="1">
+            {t('cards.self.groups.attributes')}
+          </h4>
+          <div className="from-medium">
+            <SelfAttributes progress={progress} spans={spans} />
+          </div>
+        </div>
       </div>
       <h4 className="self-group from-large" data-group="4">
         {t('cards.self.groups.worn')}
       </h4>
       <div className="from-large">
-        <SelfDoll
-          character={character}
-          inspect={inspect}
-          name={title}
-          onView={onViewPortrait}
-          portrait={portrait}
-        />
+        <SelfWorn inspect={inspect} inventory={character.inventory} realm={character.realm} />
       </div>
       <div className="readout-box from-medium">
         <dl className="readout columns">

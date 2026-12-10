@@ -5,12 +5,25 @@
  */
 import type { CarriedItem, Inventory } from '@shared/character';
 import { placesIn, wornOfWord } from '@shared/items';
+import { t } from './i18n';
 
 export interface WornSlots {
   /** `code/place` (`DollSlot.id`) to the item there. */
   bySlot: ReadonlyMap<string, CarriedItem>;
   /** Worn, but under a word no slot has, or past a slot's places: shown under the doll, never dropped. */
   elsewhere: readonly CarriedItem[];
+}
+
+/** A slot as drawn: unknown until the pack is listed, never empty before then. */
+export type WornSlotState = 'unknown' | 'empty' | 'worn';
+
+export function slotStateOf(worn: WornSlots | null, item: CarriedItem | null): WornSlotState {
+  return worn === null ? 'unknown' : item === null ? 'empty' : 'worn';
+}
+
+/** A slot's hover line: its word, and what is in it when anything is. */
+export function slotTitleOf(word: string, item: CarriedItem | null): string {
+  return item === null ? word : t('game.sheet.slotTitle', { item: item.name, slot: word });
 }
 
 /** Null where nobody has listed the pack: every square is unknown then, not empty. */

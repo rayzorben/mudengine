@@ -10,32 +10,22 @@
 import { Fragment, memo, useMemo } from 'react';
 
 import type { RealmFamily } from '@shared/character';
-import { t } from '../../lib/i18n';
 import { pictureOf, type ItemArtIndex } from '../../lib/itemArt';
 import {
   DOLL_BOX as BOX,
   DOLL_GEOMETRY,
-  DOLL_REGIONS,
   DRAWING_BOX,
   DRAWING_GEOMETRY,
   layoutDoll,
   nameBoxOf,
   type DollGeometry,
-  type DollRegion,
   type PlacedSlot
 } from '../../lib/paperDoll';
-import type { WornSlots as Worn } from '../../lib/wornSlots';
+import { slotStateOf, slotTitleOf, type WornSlots as Worn } from '../../lib/wornSlots';
 import EntityName, { type Inspect } from '../EntityName';
-import Sentence, { NameList } from '../Sentence';
+import DollLegend from './DollLegend';
 import ItemPicture from './ItemPicture';
-
-const REGION_LABEL: Record<DollRegion, string> = {
-  head: t('game.sheet.region.head'),
-  torso: t('game.sheet.region.torso'),
-  arms: t('game.sheet.region.arms'),
-  held: t('game.sheet.region.held'),
-  lower: t('game.sheet.region.lower')
-};
+import WornElsewhere from './WornElsewhere';
 
 /** The body, 200 x 400, each part in its region. */
 function Figure() {
@@ -120,14 +110,7 @@ function WornSlots({
   const { figure } = geometry;
   return (
     <div className="gv-doll">
-      <div className="gv-doll-legend">
-        {DOLL_REGIONS.map((region) => (
-          <span data-region={region} key={region}>
-            <i />
-            {REGION_LABEL[region]}
-          </span>
-        ))}
-      </div>
+      <DollLegend />
       <div
         className="gv-doll-box"
         data-drawn={drawing === null ? undefined : 'true'}
@@ -169,7 +152,7 @@ function WornSlots({
         </svg>
         {placed.map((slot) => {
           const item = worn?.bySlot.get(slot.id) ?? null;
-          const state = worn === null ? 'unknown' : item === null ? 'empty' : 'worn';
+          const state = slotStateOf(worn, item);
           return (
             <Fragment key={slot.id}>
               <div
@@ -177,7 +160,7 @@ function WornSlots({
                 data-region={slot.region}
                 data-state={state}
                 style={{ left: slot.x, top: slot.y, width: geometry.size, height: geometry.size }}
-                title={item === null ? slot.word : `${item.name} (${slot.word})`}
+                title={slotTitleOf(slot.word, item)}
               >
                 {item !== null && (
                   <ItemPicture
@@ -195,21 +178,7 @@ function WornSlots({
           );
         })}
       </div>
-      {worn !== null && worn.elsewhere.length > 0 && (
-        <p className="gv-quiet gv-doll-elsewhere">
-          <Sentence
-            parts={{
-              items: (
-                <NameList
-                  draw={(item) => <EntityName inspect={inspect} name={item.name} />}
-                  items={worn.elsewhere}
-                />
-              )
-            }}
-            text={t('game.sheet.elsewhere')}
-          />
-        </p>
-      )}
+      {worn !== null && <WornElsewhere inspect={inspect} items={worn.elsewhere} />}
     </div>
   );
 }

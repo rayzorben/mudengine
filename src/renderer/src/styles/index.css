@@ -22057,14 +22057,118 @@ button.self-portrait {
   margin-bottom: 0;
 }
 
-/* The paper doll, scaled to the card's width (`SelfDoll`). */
-.self-doll {
-  overflow: hidden;
+/*
+ * The sheet's head. Below large, and with nothing drawn, its two boxes are not
+ * there and the sheet runs down the card as before; from large the drawing
+ * (`SelfFigure`) stands in a column beside the rest.
+ */
+.self-top,
+.self-top-facts {
+  display: contents;
 }
 
-/* With the drawing in the doll, the hero's small copy of it is not drawn again. */
-.self-card[data-card-size='large']:has(.gv-doll-box[data-drawn]) .self-portrait {
+.self-top:has(> .self-figure) {
+  align-items: start;
+  display: grid;
+  gap: 12px;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+}
+
+.self-top:has(> .self-figure) > .self-top-facts {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
+/* With the drawing beside it, the hero's small copy of it is not drawn again. */
+.self-top:has(> .self-figure) .self-portrait {
   display: none;
+}
+
+/* The drawing at its own shape, the idle loop over it on the same box. */
+.self-figure {
+  aspect-ratio: 2 / 3;
+  background: var(--ink-slate);
+  border: 0;
+  border-radius: var(--r-control);
+  cursor: zoom-in;
+  overflow: hidden;
+  padding: 0;
+  position: relative;
+  width: 100%;
+}
+
+.self-figure > img,
+.self-figure > video {
+  display: block;
+  height: 100%;
+  object-fit: cover;
+  object-position: top;
+  width: 100%;
+}
+
+/* The worn tiles (`SelfWorn`): tinted by region, an empty or unknown slot dashed. */
+.self-worn-tiles {
+  display: grid;
+  gap: 6px;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 12em), 1fr));
+}
+
+.self-worn-tile {
+  align-items: center;
+  background: color-mix(in srgb, var(--region) var(--tone), transparent);
+  border-radius: var(--r-control);
+  display: flex;
+  gap: 8px;
+  min-width: 0;
+  padding: 4px 8px 4px 4px;
+}
+
+.self-worn-tile:is([data-state='empty'], [data-state='unknown']) {
+  background: transparent;
+  outline: 1px dashed color-mix(in srgb, var(--region) 60%, transparent);
+  outline-offset: -1px;
+}
+
+.self-worn-picture {
+  background: color-mix(in srgb, var(--ink-slate) 40%, transparent);
+  border-radius: var(--r-chip);
+  color: var(--text-lo);
+  display: grid;
+  flex: 0 0 auto;
+  height: 34px;
+  overflow: hidden;
+  place-items: center;
+  width: 34px;
+}
+
+.self-worn-picture .gv-picture {
+  height: 100%;
+  object-fit: contain;
+  width: 100%;
+}
+
+.self-worn-picture .gv-picture-name {
+  display: none;
+}
+
+.self-worn-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.self-worn-name {
+  color: var(--text-hi);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.self-worn-text > small {
+  color: var(--text-lo);
+  font-size: var(--font-micro);
 }
 
 /* A supply's count over its stock bar. */
