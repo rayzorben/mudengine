@@ -299,6 +299,17 @@ export function scrollMovesAnchor(scrolled: unknown, anchor: Enclosing | null): 
   return scrolled.contains(anchor);
 }
 
+/**
+ * Whether a `resize` moved what a popup hangs off: the window, read with
+ * `viewportNow`, is no longer the size it was when the popup opened. A
+ * `resize` at the same size is ignored: a card's own window fires one at its
+ * own size a moment after it opens, which shut the panel opened in it (the
+ * smoke, 2026-12-10). A zoom changes the size and still counts.
+ */
+export function resizedSince(now: Size, since: Size): boolean {
+  return now.width !== since.width || now.height !== since.height;
+}
+
 function isEnclosing(value: unknown): value is Enclosing {
   return (
     typeof value === 'object' &&

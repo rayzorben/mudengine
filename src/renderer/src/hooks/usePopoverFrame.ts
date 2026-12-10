@@ -5,6 +5,7 @@ import {
   anchorNode,
   clampPanel,
   placeAt,
+  resizedSince,
   scrollMovesAnchor,
   widthAt,
   type PopoverSide,
@@ -302,16 +303,19 @@ export function usePopoverFrame({
       if (!scrollMovesAnchor(event.target, anchorNode(anchor))) return;
       onDismiss();
     };
+    // The window the panel is drawn in, which a card in a window of its own makes another.
+    const view = viewOf(ref.current);
+    const opened = viewportNow(ref.current);
     /*
      * A window resize moves the anchor, so an anchored panel goes rather than
      * chasing it. A pinned one has stopped being anchored — it is where
      * somebody put it — so it is kept inside the window instead, or a window
      * dragged narrower would leave it off screen with its own close glyph out
-     * of reach.
+     * of reach. A `resize` at the same size moved nothing (`resizedSince`).
      */
     const resized = (): void => {
       if (!pinned) {
-        onDismiss();
+        if (resizedSince(viewportNow(ref.current), opened)) onDismiss();
         return;
       }
       const node = ref.current;
@@ -325,8 +329,6 @@ export function usePopoverFrame({
         )
       );
     };
-    // The window the panel is drawn in, which a card in a window of its own makes another.
-    const view = viewOf(ref.current);
     const page = documentOf(ref.current);
     page.addEventListener('pointerdown', away, true);
     view.addEventListener('keydown', key, true);

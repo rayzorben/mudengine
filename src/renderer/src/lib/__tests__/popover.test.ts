@@ -6,6 +6,7 @@ import {
   placeAt,
   placePopover,
   popoverWidth,
+  resizedSince,
   scrollMovesAnchor,
   type Enclosing
 } from '../popover';
@@ -251,5 +252,20 @@ describe('where a palette lookup lands', () => {
 
   it('has no box round nothing', () => {
     expect(boxAround([])).toBeNull();
+  });
+});
+
+describe('a resize closes a panel only when the window changed size', () => {
+  const opened = { width: 399, height: 262 };
+
+  it('keeps it through a resize at the size it opened at', () => {
+    // A card's own window fires one at its own size a moment after it opens.
+    expect(resizedSince({ width: 399, height: 262 }, opened)).toBe(false);
+  });
+
+  it('closes it when either side moved, a zoom included', () => {
+    expect(resizedSince({ width: 400, height: 262 }, opened)).toBe(true);
+    expect(resizedSince({ width: 399, height: 200 }, opened)).toBe(true);
+    expect(resizedSince({ width: 332, height: 218 }, opened)).toBe(true);
   });
 });

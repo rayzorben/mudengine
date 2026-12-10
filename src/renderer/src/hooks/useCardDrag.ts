@@ -153,12 +153,20 @@ export function useCardDrag(
   workspaceRef: React.RefObject<HTMLElement>,
   rail: RailGridView
 ): CardDrag {
-  const [state, setState] = useState<DragState | null>(null);
+  const [state, setDrawn] = useState<DragState | null>(null);
   const origin = useRef<Origin | null>(null);
-  // Read by the pointerup listener, which is registered once and must not close
-  // over a stale target.
+  /*
+   * Read by the pointermove and pointerup listeners, which are registered once
+   * per drag and must not close over a stale target. Set with the state rather
+   * than on render: a move and a release can both arrive before React draws
+   * the move, and the release read the drag as not yet started and dropped a
+   * card flicked past the edge.
+   */
   const latest = useRef<DragState | null>(null);
-  latest.current = state;
+  const setState = useCallback((next: DragState | null): void => {
+    latest.current = next;
+    setDrawn(next);
+  }, []);
 
   /**
    * Both strips on screen, measured now.

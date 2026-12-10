@@ -1015,16 +1015,19 @@ if (paletteOpen) {
       const canvas = win?.document.querySelector('.game-window .gv-root .gv-world') ?? null;
       return (${body})(win, canvas);
     })()`);
-  await waitFor(() => inGameWindow(`(win, canvas) => canvas !== null && canvas.clientWidth > 0`));
+  // The whole condition is waited on: a window just opened is still settling to
+  // its size, and the canvas follows it a frame behind.
   check(
-    await inGameWindow(
-      `(win, canvas) =>
-        canvas !== null &&
-        win !== window &&
-        canvas.clientWidth === win.innerWidth &&
-        canvas.width > 0 &&
-        !win.document.querySelector('.gv-console-bar') &&
-        !document.querySelector('.gv-root')`
+    await waitFor(() =>
+      inGameWindow(
+        `(win, canvas) =>
+          canvas !== null &&
+          win !== window &&
+          canvas.clientWidth === win.innerWidth &&
+          canvas.width > 0 &&
+          !win.document.querySelector('.gv-console-bar') &&
+          !document.querySelector('.gv-root')`
+      )
     ),
     'the map is drawn in that window at its size, with no console bar, and not in the client window'
   );
