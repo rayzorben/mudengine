@@ -1275,6 +1275,29 @@ describe('holding while hurt', () => {
   });
 
   /*
+   * Rayzor, OCI 2026-12-09: health fell under the floor mid-leg and came back
+   * on the line a step landed; a second leg was planned over the one still
+   * walking, and each step went twice.
+   */
+  it('plans no second leg over the one still walking when a hold taken mid-leg lets go', () => {
+    let walking = true;
+    const { planner: p, walked } = planner({ walking: () => walking });
+    const runner = new LoopRunner(p, {});
+    runner.start(loop, hurt(100));
+    expect(walked).toEqual(['Arena']);
+    runner.onCharacter(hurt(30));
+    expect(runner.progress.hold).toBe('health');
+    runner.onCharacter(hurt(90));
+    expect(runner.progress.hold).toBeNull();
+    expect(walked).toEqual(['Arena']);
+    // The leg arrives, and the lap goes on from there as it always did.
+    walking = false;
+    runner.onWalkEnded(true, null, hurt(90));
+    vi.advanceTimersByTime(2_100);
+    expect(walked).toEqual(['Arena', 'Road']);
+  });
+
+  /*
    * festus, 2026-10-03 (todo 20): a heal's `*Combat Off*` left three monsters
    * in the room with no fight on the books, and the hold said it was resting.
    * Nothing rests beside a monster; an occupant nobody placed counts as one.

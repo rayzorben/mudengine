@@ -569,23 +569,18 @@ export class Walker implements SessionModule {
     }
 
     /*
-     * Replacing a walk that is still running — a `safe-haven` retreat over a
-     * route held for a fight, in practice, which only became possible when a
-     * fight stopped ending a route. Two things follow from it:
-     *
-     * - **The timers are this walker's**, so the replaced walk's re-ask would
-     *   otherwise wake the *new* one for a decision about the old.
-     * - **It is said**, because the journey the player asked for has just been
-     *   dropped and the console would otherwise only ever mention the one that
-     *   replaced it. Silent for a walk nobody was told about in the first
-     *   place — a loop's leg — which is what `this.quiet` still means here.
-     *
-     * `ended` is deliberately *not* raised: `LoopRunner` reads it, and a leg
-     * booked as failed for a walk that was superseded rather than stopped
-     * would skip a stop nothing went wrong at.
+     * Replacing a walk still running, such as a `safe-haven` retreat over a
+     * route held for a fight. The old walk's timers and its step still queued
+     * are dropped: the re-ask would wake this walk for the old one's decision,
+     * and the step would go out ahead of this walk's first and be read as its
+     * answer (Rayzor, OCI 2026-12-09, `e` twice). The replacement is said, as
+     * the player's journey was dropped, except for a leg (`this.quiet`).
+     * `ended` is not raised: `LoopRunner` would book a superseded leg as
+     * failed and skip a stop nothing went wrong at.
      */
     if (this.status === 'walking') {
       this.clock.clear();
+      this.cancelQueued();
       const dropped = this.route?.steps.at(-1)?.name;
       if (!this.quiet && dropped !== undefined) {
         this.events.notice?.(t('automation.walk.superseded', { destination: dropped }));

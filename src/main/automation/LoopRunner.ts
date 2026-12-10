@@ -1262,6 +1262,16 @@ export class LoopRunner implements SessionModule {
     }
     if (!this.waiting) return;
     this.waiting = false;
+    /*
+     * A hold taken mid-leg (health, mana, a condition) holds between legs, so
+     * the leg under way walks on and its `onWalkEnded` is the next plan. A
+     * leg planned here as the hold lets go is a second one over it: Rayzor,
+     * OCI 2026-12-09, `Fixed; the loop continues.` on the line a step landed,
+     * then `e` twice and `sw` twice, each spare move's `There is no exit`
+     * charged to a real exit, and the lap's detour through the Dirt Path
+     * lairs that killed Brakkle.
+     */
+    if (this.planner.walking()) return;
     this.advance(false);
   }
 

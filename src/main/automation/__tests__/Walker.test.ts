@@ -1022,6 +1022,25 @@ describe('stopping', () => {
     held.dispose();
   });
 
+  /* Rayzor, OCI 2026-12-09: a leg's `e` queued when a second leg was started over it, and both went. */
+  it('drops the superseded walk step still queued when a new walk starts', () => {
+    const held = new CommandQueue(config, { send: (command) => sent.push(command) });
+    const w = new Walker(config, held, {});
+    held.noteTyping(true);
+    w.start(ROUTE, at(1, 1));
+    expect(held.queued((intent) => intent.command === 'e')).toBe(true);
+    w.start(ROUTE, at(1, 1));
+    held.noteTyping(false);
+    // Whatever the queue holds back for a prompt's credit goes too.
+    held.notePrompt();
+    held.notePrompt();
+    vi.advanceTimersByTime(1000);
+    expect(sent).toEqual(['e']);
+    expect(w.progress.status).toBe('walking');
+    w.dispose();
+    held.dispose();
+  });
+
   /*
    * Cretin, 2026-12-07, walking to the Village Store: `sw` landed in 12/1282
    * with a sandworm already biting, so the fight held the step unanswered.
