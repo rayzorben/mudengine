@@ -22099,9 +22099,12 @@ button.self-portrait {
   display: none;
 }
 
-/* The drawing at its own shape, the idle loop over it on the same box. */
+/* The drawing at its own shape, the idle loop over it on the same box. The
+   base `button` height is undone: a fixed height wins over `aspect-ratio`, and
+   held the drawing to one control's height. */
 .self-figure {
   aspect-ratio: 2 / 3;
+  height: auto;
   background: var(--ink-slate);
   border: 0;
   border-radius: var(--r-control);
