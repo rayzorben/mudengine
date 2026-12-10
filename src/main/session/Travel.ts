@@ -32,10 +32,12 @@ import {
   packRows,
   placedByServer,
   fightHere,
+  ledMembers,
   type CharacterState,
   type FightSigns
 } from '../../shared/character';
-import type { WalkKind, WalkOwed } from '../../shared/walk';
+import type { PartyShortChoice, WalkKind, WalkOwed } from '../../shared/walk';
+import { keysAlong, type WayKey } from '../world/navigation/partyKeys';
 import type { WayLeftOut } from '../automation/walk/ports';
 import type { DecisionKind, NoticeSink } from '../../shared/decisionSettings';
 import type { Walker } from '../automation/Walker';
@@ -70,7 +72,14 @@ import { KeyBuying } from './KeyBuying';
 import { lapFetch, retryHeld } from './lapRetry';
 import { roomNameOf } from './roomName';
 import { FareCash, type FareCashStart } from './FareCash';
-import { StopperOutfit, type OutfitVerdict, type StopperOutfitParts } from './StopperOutfit';
+import { GoingRound } from './GoingRound';
+import { PartyKeys, type PartyKeysParts } from './PartyKeys';
+import {
+  StopperOutfit,
+  stopperWant,
+  type OutfitVerdict,
+  type StopperOutfitParts
+} from './StopperOutfit';
 import type { RemoteEvents, Remotes } from '../automation/Remotes';
 import type { RoomHazards } from './RoomHazards';
 import { LeaveHarm } from './LeaveHarm';
@@ -108,6 +117,7 @@ import {
   type Direction,
   type RoomId,
   type Route,
+  type RouteStep,
   type TrailStep,
   type WantedItem
 } from '../../shared/world';
@@ -270,7 +280,7 @@ export interface TravelParts {
     | 'stopRegroup'
     | 'whereUnsettled'
   > & {
-    stoppers: StopperOutfitParts['stoppers'];
+    stoppers: StopperOutfitParts['stoppers'] & PartyKeysParts['stoppers'];
   };
   readonly trainLevel: Pick<TrainErrand, 'busy' | 'abandon'>;
   readonly outgrown: Pick<OutgrownGear, 'busy' | 'abandon'>;
@@ -334,6 +344,12 @@ function reasonFor(held: InPlace): string {
     ? t('session.safety.escapeFollowingReason', { leader: held.leader })
     : t('session.safety.escapeStayingReason');
 }
+
+/** The window's presses that are `Travel`'s alone, as the session hands them out. */
+export type WindowMoves = Pick<
+  Travel,
+  'collectThenWalk' | 'acquireItem' | 'walkOnWithoutParty' | 'answerPartyShort'
+>;
 
 export class Travel implements SessionModule {
   private readonly tracker: TravelParts['tracker'];
@@ -490,6 +506,8 @@ export class Travel implements SessionModule {
    * arrival, and never lent to a lap's leg. See `planFromHere`.
    */
   private crossing: { to: RoomId; words: readonly string[] } | null = null;
+  /** The exits the player chose to walk round for the party, cleared with `crossing`. See `GoingRound`. */
+  private readonly round = new GoingRound();
   /**
    * A route the player asked for that a supply errand went shopping instead of.
    *
@@ -572,6 +590,8 @@ export class Travel implements SessionModule {
   private readonly autoRest: AutoRestBack;
   /** Everyone walking a way carries what stops its room spells first. See `StopperOutfit`. */
   private readonly outfit: StopperOutfit;
+  /** Everyone walking a way carries what its `Item:` exits ask for, or the player chooses. See `PartyKeys`. */
+  private readonly partyKeys: PartyKeys;
   /** A fare the purse is short for, drawn at a bank before the walk. See `FareCash`. */
   private readonly fareCash: FareCash;
   private readonly leaveHarm: LeaveHarm;
@@ -728,6 +748,23 @@ export class Travel implements SessionModule {
       notice: (message, decision) => this.session.notice(message, decision),
       decided: (decision) => this.session.decided(decision)
     });
+    this.partyKeys = new PartyKeys({
+      stoppers: this.remotes.stoppers,
+      getFor: (want, state, retry) => {
+        this.round.clear();
+        const outfitted = this.outfit.consider([want], state, false, retry);
+        // Refused, the outfit said why, and the route is owed no longer.
+        if (outfitted.kind === 'refused') this.errandOwes = null;
+        return outfitted.kind;
+      },
+      goRound: (exits) => {
+        const to = this.errandOwes?.to;
+        if (to !== undefined) this.round.add(to, exits);
+        return to !== undefined;
+      },
+      notice: (message, decision) => this.session.notice(message, decision),
+      decided: (decision) => this.session.decided(decision)
+    });
     this.fareCash = new FareCash({
       queue: this.queue,
       cashFrom: (need, then) => this.errands.cashFrom(need, then),
@@ -777,6 +814,7 @@ export class Travel implements SessionModule {
   /** What a walk waits on, each state: the outfit, the fare's cash, a stopped lap's next try, a waiting run's fight. */
   beforeWalkTick(state: CharacterState): void {
     this.heldCombat.onCharacter(state);
+    this.partyKeys.onCharacter(state);
     this.outfit.onCharacter(state);
     this.fareCash.onCharacter(state);
     this.retry.onCharacter(state);
@@ -784,6 +822,7 @@ export class Travel implements SessionModule {
 
   /** Each second: a party question about the way's stoppers lapses on a quiet wire. */
   beforeWalkClock(state: CharacterState): void {
+    this.partyKeys.onClock(state);
     this.outfit.onClock(state);
   }
 
@@ -804,12 +843,12 @@ export class Travel implements SessionModule {
    * once it is done.
    */
   private outfitFor(rooms: readonly RoomId[], self: boolean, retry: () => void): OutfitVerdict {
-    const way = this.roomHazards.stoppersAlong(rooms);
+    const way = this.roomHazards.stoppersAlong(rooms).map(stopperWant);
     return this.outfit.consider(way, this.tracker.current, self, retry);
   }
 
-  /** A lap's rooms, through every stop from here, as it would walk them (`legsThrough`); null unplanned. */
-  private lapRooms(loop: Loop): RoomId[] | null {
+  /** A lap's steps, through every stop from here, as it would walk them (`legsThrough`); null unplanned. */
+  private lapSteps(loop: Loop): RouteStep[] | null {
     const stops: RoomId[] = [];
     for (const stop of loop.stops) {
       const found = this.errands.findStop(splitStop(stop));
@@ -817,7 +856,16 @@ export class Travel implements SessionModule {
       stops.push(roomId(found.map, found.room));
     }
     const legs = this.errands.legsThrough(stops, true);
-    return legs === null ? null : legs.flatMap((leg) => leg.steps.map((step) => step.to));
+    return legs === null ? null : legs.flatMap((leg) => leg.steps);
+  }
+
+  /** The `Item:` exits' items these steps ask of everyone walking them (`keysAlong`). */
+  private keysAlong(steps: readonly RouteStep[]): WayKey[] {
+    const state = this.tracker.current;
+    // Nobody led, nobody to ask: the traveller is not built for a walk alone.
+    if (ledMembers(state).length === 0) return [];
+    const family = this.errands.travellerNow(state).family ?? null;
+    return keysAlong(steps, (item) => this.world?.item(item)?.name, { family });
   }
 
   private get automationConfig(): AutomationConfig {
@@ -842,6 +890,7 @@ export class Travel implements SessionModule {
     this.saidWaitingToBePlaced = false;
     this.autoRest.backOn('connected');
     this.keyBuying.reset();
+    this.partyKeys.reset();
     this.outfit.reset();
     this.fareCash.reset();
     this.leaveHarm.reset();
@@ -867,6 +916,7 @@ export class Travel implements SessionModule {
     }
     // And the choice to cross and the route stepped off, which were about that realm's rooms.
     this.crossing = null;
+    this.round.clear();
     this.leaveTheBackSteps();
   }
 
@@ -884,6 +934,7 @@ export class Travel implements SessionModule {
     this.leaveTheBackSteps();
     this.fareCash.reset();
     this.crossing = null;
+    this.round.clear();
     /*
      * The rooms run out of belong to the fight they were run out of, and that
      * fight is over: the character has left the realm. Kept per session now
@@ -934,7 +985,11 @@ export class Travel implements SessionModule {
 
   /** What the walk push adds to the walker's progress (`WalkPush`). */
   get walkOwed(): WalkOwed {
-    return { pickUpOwed: this.picksUp, routeBehind: this.steppedOff !== null };
+    return {
+      pickUpOwed: this.picksUp,
+      routeBehind: this.steppedOff !== null,
+      partyShort: this.partyKeys.shortfall
+    };
   }
 
   /**
@@ -955,6 +1010,7 @@ export class Travel implements SessionModule {
       this.comeBack.owes ||
       this.errandOwes !== null ||
       this.keyBuying.holding ||
+      this.partyKeys.holding ||
       this.fareCash.busy ||
       this.journey !== null ||
       this.retry.pending
@@ -1013,13 +1069,11 @@ export class Travel implements SessionModule {
    * for, and never for a lap's leg, which plans by distance.
    */
   replan(to: RoomId, kind: WalkKind, without?: WayLeftOut): Route | string {
-    return this.errands.planFromHere(
-      to,
-      {},
-      kind,
-      this.walkAsked && kind !== 'lap' ? this.allowingFor(to) : [],
-      without
-    );
+    const asked = this.walkAsked && kind !== 'lap';
+    return this.errands.planFromHere(to, {}, kind, asked ? this.allowingFor(to) : [], [
+      ...(without === undefined ? [] : [without]),
+      ...(asked ? this.round.for(to) : [])
+    ]);
   }
 
   /**
@@ -1066,6 +1120,7 @@ export class Travel implements SessionModule {
     }
     // Arrived, the choice to cross is spent: see `crossing`.
     if (arrived && this.walkAsked) this.crossing = null;
+    if (arrived && this.walkAsked) this.round.clear();
     if (arrived && this.walkAsked) this.autoRest.backOn('arrived');
     if (arrived && this.walkAsked) this.combatOnAfterRun(true);
     // Stopped short, auto-combat goes back on where the run turned it off: a run
@@ -1576,7 +1631,7 @@ export class Travel implements SessionModule {
     }
     if (journey !== null) {
       this.journey = null;
-      const route = this.errands.planFromHere(journey.to, {}, 'walk', this.allowingFor(journey.to));
+      const route = this.planAsChosen(journey.to);
       const refused = typeof route === 'string' ? route : this.startAsked(route, journey.run);
       if (refused !== null) {
         this.session.notice(
@@ -1599,6 +1654,11 @@ export class Travel implements SessionModule {
    */
   private allowingFor(to: RoomId): readonly string[] {
     return this.crossing?.to === to ? this.crossing.words : [];
+  }
+
+  /** The player's own journey to `to` planned again from here, as they chose to walk it. */
+  private planAsChosen(to: RoomId, crossing = this.allowingFor(to)): Route | string {
+    return this.errands.planFromHere(to, {}, 'walk', crossing, this.round.for(to));
   }
 
   /**
@@ -2883,6 +2943,8 @@ export class Travel implements SessionModule {
    * returns, so the first room the walk reaches is judged with it off.
    */
   private startAsked(route: Route, run: boolean): string | null {
+    // The party first: held while a member is asked for an exit's item, or the player is.
+    if (this.heldForPartyKeys(route, route, run)) return null;
     const was = { asked: this.walkAsked, run: this.walkRun };
     this.walkAsked = true;
     this.walkRun = run;
@@ -2919,6 +2981,7 @@ export class Travel implements SessionModule {
     // it on the panel over the way round: planned again the same way later.
     const last = route.steps.at(-1);
     this.crossing = last === undefined ? null : { to: last.to, words: crossedWords(route) };
+    this.round.keepFor(last?.to);
     this.clearFor(route);
     if (run) this.session.notice(runStarted(route, this.combatOffForRun()));
     return null;
@@ -3032,7 +3095,7 @@ export class Travel implements SessionModule {
     if (fare === null || short === null || to === undefined) return null;
     const crossing = crossedWords(route);
     const walkOn = (): void => {
-      const plan = this.errands.planFromHere(to.to, {}, 'walk', crossing);
+      const plan = this.planAsChosen(to.to, crossing);
       const answered = route.fare?.accepted === true ? { fare: route.fare } : {};
       const refused =
         typeof plan === 'string' ? plan : this.walkRoute({ ...plan, ...answered }, run, true);
@@ -3054,12 +3117,59 @@ export class Travel implements SessionModule {
       case 'listing':
         return null;
       case 'buy':
+        // A bought way through an exit the player chose to walk round is not taken.
+        if (this.round.crosses(choice.way)) return this.startAsked(route, run);
+        // The party first: nothing is bought while a member is asked, or the player is.
+        if (this.heldForPartyKeys(choice.way, route, run)) return null;
         return this.itemErrand.collect(choice.items, choice.way, this.tracker.current, run);
       default: {
         const never: never = choice;
         return never;
       }
     }
+  }
+
+  /**
+   * Before `way` is walked for the player's `route`: whether its `Item:`
+   * exits hold the walk while each member is asked for the item, or while
+   * the player chooses what to do about one who has none (`PartyKeys`). Held,
+   * the route is owed, and planned again from here once it may go. Asked by
+   * `startAsked`, which every route of the player's starts through, and
+   * before a key is bought for a way.
+   */
+  private heldForPartyKeys(way: Route, route: Route, run: boolean): boolean {
+    const verdict = this.partyKeys.consider(
+      this.keysAlong(way.steps),
+      this.tracker.current,
+      true,
+      () => this.walkOnAfterPartyKeys()
+    );
+    if (verdict.kind === 'go') return false;
+    const last = route.steps.at(-1);
+    if (last !== undefined) {
+      this.errandOwes = { to: last.to, name: last.name, run, crossing: crossedWords(route) };
+    }
+    return true;
+  }
+
+  /** The members answered, or the player chose: the owed route planned again and walked, the keys bought as before. */
+  private walkOnAfterPartyKeys(): void {
+    this.walkOnAfterErrand((route, run) =>
+      route.blocked
+        ? (route.reason ?? t('automation.walk.refusalNoRoute'))
+        : this.walkOrBuy(route, run)
+    );
+  }
+
+  /**
+   * The player's answer on the Navigation card to a member without an item
+   * an exit asks of everyone (`PartyShort`). `get` buys each of them one and
+   * hands it over (`StopperOutfit`), then asks for the walk again;
+   * `another-way` plans round every exit asking for it. Said either way, and
+   * said where nothing waits on an answer.
+   */
+  answerPartyShort(choice: PartyShortChoice): void {
+    this.partyKeys.answer(choice, this.tracker.current);
   }
 
   /**
@@ -3077,7 +3187,7 @@ export class Travel implements SessionModule {
     if (!held.listed || to === undefined || this.holdsEveryKey(held.route, state)) {
       refused = this.startAsked(held.route, held.run);
     } else {
-      const plan = this.errands.planFromHere(to, {}, 'walk', crossedWords(held.route));
+      const plan = this.planAsChosen(to, crossedWords(held.route));
       if (typeof plan === 'string') refused = plan;
       else if (plan.blocked) refused = plan.reason ?? t('automation.walk.refusalNoRoute');
       else refused = this.walkOrBuy(plan, held.run);
@@ -3151,6 +3261,8 @@ export class Travel implements SessionModule {
     // Kept before the step replaces it; a second press keeps the first's.
     const behind = this.playersUnfinished;
     this.errandOwes = null;
+    // And the party's question about the walk stepped away from, or the player's choice.
+    this.partyKeys.letGo();
     // Unasked: a step, so a stopped lap or the route behind is still what Play picks up.
     const refused = this.walker.start(plan, state, { asked: false });
     if (refused !== null) return { refused };
@@ -3232,6 +3344,9 @@ export class Travel implements SessionModule {
     if (held !== null) {
       this.session.notice(t('session.walk.notResumed', { destination: held, reason }));
     }
+    // The members' answers, or the player's choice, were for the walk now stopped.
+    this.partyKeys.letGo();
+    this.round.clear();
     this.fareCash.reset();
     this.journey = null;
     /*
@@ -3355,14 +3470,29 @@ export class Travel implements SessionModule {
      * lacks (the user, 2026-10-21): this character's own copy is bought with
      * the members', and the lap is asked for again once everyone has one.
      */
-    const rooms = this.lapRooms(loop);
+    const steps = this.lapSteps(loop);
+    const again = (): void => {
+      const next = this.startLoop(loop, run);
+      if ('refused' in next) this.session.notice(next.refused, 'loop-advance');
+    };
+    /*
+     * And held at its start for an item an exit on it asks of everyone
+     * (`PartyKeys`): the members are asked, and one without it leaves the
+     * player to get them one. A lap's stops fix its ways, so no other is offered.
+     */
+    const keyed =
+      steps === null
+        ? null
+        : this.partyKeys.consider(this.keysAlong(steps), this.tracker.current, false, again);
+    if (keyed !== null && keyed.kind !== 'go') return { started: true };
     const outfitted: OutfitVerdict =
-      rooms === null
+      steps === null
         ? { kind: 'go' }
-        : this.outfitFor(rooms, true, () => {
-            const again = this.startLoop(loop, run);
-            if ('refused' in again) this.session.notice(again.refused, 'loop-advance');
-          });
+        : this.outfitFor(
+            steps.map((step) => step.to),
+            true,
+            again
+          );
     if (outfitted.kind === 'refused') return { refused: outfitted.why };
     if (outfitted.kind === 'held') return { started: true };
     const refused = this.autoRest.around('loop', () =>
@@ -3447,10 +3577,7 @@ export class Travel implements SessionModule {
     if (owed === null) return { refused: t('session.move.nothingToResume') };
     // The steps the stop kept where nothing has moved since (`KeptResume`), else planned from here.
     const kept = this.keptResume.way(owed.to);
-    const plan =
-      kept.kind === 'kept'
-        ? kept.route
-        : this.errands.planFromHere(owed.to, {}, 'walk', this.allowingFor(owed.to));
+    const plan = kept.kind === 'kept' ? kept.route : this.planAsChosen(owed.to);
     if (typeof plan === 'string') return { refused: plan };
     const wandered = plan.steps.length - this.stepsOwedNow(owed, plan) - this.backSteps;
     if (this.tooFar(wandered, confirmed)) {
@@ -3525,12 +3652,18 @@ export class Travel implements SessionModule {
    * and the way from it is a different set of steps. A refusal is said out
    * loud with the destination in it; the route is not owed twice either way.
    */
-  walkOnAfterErrand(): void {
+  walkOnAfterErrand(
+    start: (route: Route, run: boolean) => string | null = (route, run) =>
+      this.startAsked(route, run)
+  ): void {
     const owed = this.errandOwes;
-    if (owed === null) return;
+    // Owed still while a member is asked for an exit's item, or the player is (`PartyKeys`).
+    if (owed === null || this.partyKeys.holding) return;
     this.errandOwes = null;
-    const route = this.errands.planFromHere(owed.to, {}, 'walk', owed.crossing);
-    const refused = typeof route === 'string' ? route : this.startAsked(route, owed.run);
+    const route = this.planAsChosen(owed.to, owed.crossing);
+    const refused = typeof route === 'string' ? route : start(route, owed.run);
+    // Held again for the party's keys, which said so: the route is owed once more.
+    if (refused === null && this.errandOwes !== null) return;
     this.session.notice(
       refused === null || refused === undefined
         ? t('session.walk.resumed', { destination: owed.name })
@@ -3601,6 +3734,8 @@ export class Travel implements SessionModule {
     this.errandOwes = null;
     // And the choice to cross on the way there: the next journey asks again.
     this.crossing = null;
+    this.round.clear();
+    this.partyKeys.reset();
     this.supplies.abandon(t('session.supplies.abandonedDied'));
     // And the party's outfitting: the counter and the members are elsewhere now.
     this.outfit.abandon(t('automation.stoppers.abandonedDied'));

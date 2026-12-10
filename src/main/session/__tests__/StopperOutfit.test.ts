@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 
-import { StopperOutfit, type StopperOutfitParts } from '../StopperOutfit';
+import { StopperOutfit, stopperWant, type StopperOutfitParts } from '../StopperOutfit';
 import { t } from '../../app/i18n';
 import type { StopperAnswer } from '../../automation/PartyStoppers';
 import type { SafetyDecision } from '../../../shared/automation';
@@ -15,13 +15,12 @@ import { chargedInCopper } from '../../../shared/coins';
 import { wireItem } from '../../../shared/entities';
 import { DEFAULT_INTERNAL } from '../../../shared/internal';
 import { coinWords } from '../../../shared/world';
-import type { WayStopper } from '../../world/navigation/stoppers';
 
-const RIVER: WayStopper = {
+const RIVER = stopperWant({
   spell: 753,
   name: 'river damage',
   items: [{ id: 690, name: 'log raft' }]
-};
+});
 const LAUNCH = {
   room: '1/1814',
   at: { map: 1, room: 1814 },
@@ -337,12 +336,12 @@ describe('outfitting the party against the river', () => {
  * a member is still asked only for what the spell names.
  */
 describe('a spell this character wards off its own pack', () => {
-  const DESERT: WayStopper = {
+  const DESERT = stopperWant({
     spell: 683,
     name: 'desert spell',
     items: [{ id: 1180, name: 'sunstone wristband' }],
     ownItems: [{ id: 283, name: 'waterskin' }]
-  };
+  });
   const STORE = { ...LAUNCH, shop: 'Village Store', item: { id: 283, name: 'waterskin' } };
   const alone = (rows: number[]): CharacterState => {
     const state = leading({ here: [] });

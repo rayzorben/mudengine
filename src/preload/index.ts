@@ -93,6 +93,8 @@ const api: WireApi = {
   treatMonster: (session, mob, treat) =>
     ipcRenderer.invoke(Invoke.treatMonster, session, mob, treat),
   walkOnWithoutParty: (session) => ipcRenderer.invoke(Invoke.walkOnWithoutParty, session),
+  answerPartyShort: (session, choice) =>
+    ipcRenderer.invoke(Invoke.answerPartyShort, session, choice),
   stepBack: (session, confirmed) => ipcRenderer.invoke(Invoke.stepBack, session, confirmed),
   listLoops: (session) => ipcRenderer.invoke(Invoke.listLoops, session),
   startLoop: (session, name) => ipcRenderer.invoke(Invoke.startLoop, session, name),

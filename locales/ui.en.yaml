@@ -4290,6 +4290,8 @@ cards:
       resume: 'Resume: pick up where it left off'
       stop: Stop Moving
       walkOn: Walk On Without the Party
+      getForParty: Get {item} for the Party
+      anotherWay: Walk Another Way
     idle:
       nothing: Not currently moving.
     # The first entry of the picker when something is stopped: what play will
@@ -4349,6 +4351,8 @@ cards:
       badgeBlocked: blocked
       badgeDark: lighting
       badgeRegrouping: waiting for party
+      badgePartyShort: party lacks {item}
+      badgePartyShortTitle: '{who}: no {item}, which the exit into {into} asks of everyone.'
       badgePartyFighting: party fighting
       badgeStopped: stopped
       endedReason: 'Ended: {reason}'
@@ -8309,12 +8313,12 @@ automation:
     self: this character
     busy: Still buying for the party before the last walk.
     refused: 'Not walking: {why}'
-    because: a room spell on the way hurts anyone without an item that stops it
+    because: everyone walking the way carries what it asks for
     walkingOnSilent:
-      '{who} did not say whether they carry {items} against {spell}, so the party walks on.
+      '{who} did not say whether they carry {items} for {spell}, so the party walks on.
       Grant @stoppers or @have to this character on their client and they will be asked next time.'
     refusalStillLacks: '{who} still has none of {items} for {spell} after being given one.'
-    refusalNoCounter: 'nothing within reach sells {items}, which stop {spell}'
+    refusalNoCounter: 'nothing within reach sells {items}, wanted for {spell}'
     refusalUnpriced: 'the price of {item} at {shop} is not known'
     refusalPurse: 'the cash on hand and in the bank does not cover {item} at {price}'
     refusalErrand: 'the walk to buy {item} did not start: {why}'
@@ -8328,6 +8332,27 @@ automation:
     abandonedDied: the character died
     abandonedLeftRealm: the character left the realm
     reasonGive: 'giving {item} to {who} for the way ahead'
+  # An item an exit on the way asks of everyone who walks through it -- `PartyKeys`.
+  # The leader asks each member; one without it leaves the choice to the player.
+  partyKeys:
+    exit: the exit into {into}
+    asking: 'Asking {who} whether they carry {item} before walking: the exit into {into} lets
+      through only those who carry one.'
+    walkingOnSilent:
+      '{who} did not say whether they carry {item}, which the exit into {into} asks of everyone,
+      so the party walks on. Grant @stoppers or @have to this character on their client and they
+      will be asked next time.'
+    short: 'no {item} carried by {who}, and the exit into {into} lets through only those who
+      carry one'
+    choose: 'Not walking: {why}. Choose Get {item} for the Party or Walk Another Way on the
+      Navigation card.'
+    chooseLap: 'Not looping: {why}. Choose Get {item} for the Party on the Navigation card, or
+      stop.'
+    because: an exit on the way lets through only those who carry its item
+    getting: Getting {item} for {who}.
+    goingRound: Walking another way, round the exit into {into}.
+    noOtherWay: No other way round the exit into {into} can be asked for here.
+    nothingWaits: No walk is waiting on a choice about the party.
   # Going and getting what a route needs -- `ItemErrand` (todo 07). The route
   # says what the door wants; the realm says where it comes from.
   collect:

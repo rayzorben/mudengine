@@ -218,6 +218,7 @@ export function createWebBridge(onRenewed: () => void, signal: AbortSignal): Ipc
     roomArt: (session) => invoke(Invoke.roomArt, session),
     treatMonster: (session, mob, treat) => invoke(Invoke.treatMonster, session, mob, treat),
     walkOnWithoutParty: (session) => invoke(Invoke.walkOnWithoutParty, session),
+    answerPartyShort: (session, choice) => invoke(Invoke.answerPartyShort, session, choice),
     stepBack: (session, confirmed) => invoke(Invoke.stepBack, session, confirmed),
     listLoops: (session) => invoke(Invoke.listLoops, session),
     startLoop: (session, name) => invoke(Invoke.startLoop, session, name),

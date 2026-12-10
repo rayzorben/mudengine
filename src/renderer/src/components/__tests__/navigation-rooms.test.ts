@@ -59,6 +59,7 @@ describe('the rooms ahead on the Navigation card', () => {
           onStart: vi.fn(),
           onStop: vi.fn(),
           onWalkOn: vi.fn(),
+          onPartyShort: vi.fn(),
           onReverseLoop: vi.fn()
         })
       )
@@ -71,5 +72,51 @@ describe('the rooms ahead on the Navigation card', () => {
     expect(chosen).toEqual([[1, 2]]);
     expect(ahead[1]!.findAllByType('button')).toHaveLength(0);
     expect(ahead[1]!.children).toEqual(['Somewhere Dark']);
+  });
+});
+
+/* The user, 2026-12-10: a member without an exit's item leaves the choice to the player. */
+describe('a party member without an item an exit asks of everyone', () => {
+  const card = (walk: WalkProgress, onPartyShort: (choice: string) => void) =>
+    probe.render(
+      createElement(
+        CardSizeContext.Provider,
+        { value: 'medium' },
+        createElement(NavigationCard, {
+          ...({} as CardChrome),
+          walk,
+          loop: NO_LOOP,
+          character: EMPTY_CHARACTER,
+          rounds: null,
+          loops: null,
+          onChoose: null,
+          onStart: vi.fn(),
+          onStop: vi.fn(),
+          onWalkOn: vi.fn(),
+          onPartyShort,
+          onReverseLoop: vi.fn()
+        })
+      )
+    );
+  const action = (id: string) =>
+    probe.root().findAll((node) => node.type === 'button' && node.props['data-action'] === id);
+  const short = { who: ['Brackle'], item: 'climbing harness', into: 'Cliff Face' };
+
+  it('offers both answers for a route and sends the one pressed', () => {
+    const answered: string[] = [];
+    card({ ...IDLE_WALK, pickUpOwed: true, partyShort: { ...short, anotherWay: true } }, (choice) =>
+      answered.push(choice)
+    );
+    action('party-get')[0]!.props.onClick({ currentTarget: null });
+    action('party-another-way')[0]!.props.onClick({ currentTarget: null });
+    expect(answered).toEqual(['get', 'another-way']);
+  });
+
+  it('offers no other way for a lap, and neither while nothing waits', () => {
+    card({ ...IDLE_WALK, pickUpOwed: true, partyShort: { ...short, anotherWay: false } }, vi.fn());
+    expect(action('party-get')).toHaveLength(1);
+    expect(action('party-another-way')).toHaveLength(0);
+    card(IDLE_WALK, vi.fn());
+    expect(action('party-get')).toHaveLength(0);
   });
 });

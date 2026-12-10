@@ -113,17 +113,18 @@ export function hurtsUnstopped(
   return hurts(hazardCarried(hazard, pack, spellsUp)) && !hazardAvoided(hazard, pack, spellsUp);
 }
 
+/** The items that stop a spell, and this character's own wards' beside them, as any reader holds them. */
+export interface StoppingItems {
+  readonly items: ReadonlyArray<{ id: number; name: string }>;
+  readonly ownItems?: ReadonlyArray<{ id: number; name: string }>;
+}
+
 /** What stops the spell for this character: the items, then its own wards' (`ownItems`). */
-export function ownStoppers(
-  stopper: Pick<WayStopper, 'items' | 'ownItems'>
-): Array<{ id: number; name: string }> {
+export function ownStoppers(stopper: StoppingItems): Array<{ id: number; name: string }> {
   return [...stopper.items, ...(stopper.ownItems ?? [])];
 }
 
 /** Whether this character's pack stops this stopper's spell; an unlisted pack does not. */
-export function stopperHeld(
-  stopper: Pick<WayStopper, 'items' | 'ownItems'>,
-  carrying: readonly number[] | null
-): boolean {
+export function stopperHeld(stopper: StoppingItems, carrying: readonly number[] | null): boolean {
   return carrying !== null && ownStoppers(stopper).some((item) => carrying.includes(item.id));
 }

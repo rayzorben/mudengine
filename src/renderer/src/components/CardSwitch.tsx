@@ -217,6 +217,7 @@ function cardBody(id: CardId, ctx: CardContext): ReactNode {
           onReverseLoop={ctx.reverseLoop}
           onStart={ctx.startMoving}
           onStop={ctx.stopMoving}
+          onPartyShort={ctx.answerPartyShort}
           onWalkOn={ctx.walkOnWithoutParty}
           rounds={view.automation.rounds}
           walk={view.walk}

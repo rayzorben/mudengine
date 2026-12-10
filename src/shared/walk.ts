@@ -277,6 +277,12 @@ export interface WalkProgress {
    * (`Travel.steppedOff`, the user, 2026-11-07). Also the session's.
    */
   routeBehind: boolean;
+  /**
+   * Leading, the walk stopped before it started because a member answered
+   * that they do not carry an item an exit on the way asks of everyone, until
+   * the player chooses (`PartyShort`). Null otherwise. Also the session's.
+   */
+  partyShort: PartyShort | null;
   /** Walking with auto-combat on, running with it off (todo 129), as the switch stands now. */
   pace: Pace;
   /**
@@ -499,11 +505,37 @@ export function landed(
   return room.name !== before.name || room.map !== before.map || room.number !== before.number;
 }
 
+/**
+ * A party member without an item an `Item:` exit on the way asks of everyone
+ * who walks it (the user, 2026-12-10): the server stops a follower there and
+ * drops them from the party. The walk waits for the player to choose between
+ * getting each of them one and walking another way.
+ */
+export interface PartyShort {
+  /** The members who answered that they carry none. */
+  who: string[];
+  /** The item, by the realm's name. */
+  item: string;
+  /** The room the first exit asking for it leads into. */
+  into: string;
+  /** Whether another way can be asked for: a route's own, never a lap's, whose stops fix its ways. */
+  anotherWay: boolean;
+}
+
+/** The player's answer to a `PartyShort`. */
+export const PARTY_SHORT_CHOICES = ['get', 'another-way'] as const;
+export type PartyShortChoice = (typeof PARTY_SHORT_CHOICES)[number];
+
+/** The choice off the wire, or null for anything else. */
+export function asPartyShortChoice(value: unknown): PartyShortChoice | null {
+  return PARTY_SHORT_CHOICES.find((choice) => choice === value) ?? null;
+}
+
 /** What the walker itself knows: everything but what the session owes past it. */
-export type WalkerProgress = Omit<WalkProgress, 'pickUpOwed' | 'routeBehind'>;
+export type WalkerProgress = Omit<WalkProgress, 'pickUpOwed' | 'routeBehind' | 'partyShort'>;
 
 /** What the session adds to it. */
-export type WalkOwed = Pick<WalkProgress, 'pickUpOwed' | 'routeBehind'>;
+export type WalkOwed = Pick<WalkProgress, 'pickUpOwed' | 'routeBehind' | 'partyShort'>;
 
 export const IDLE_WALK: WalkProgress = {
   status: 'idle',
@@ -520,6 +552,7 @@ export const IDLE_WALK: WalkProgress = {
   hold: null,
   pickUpOwed: false,
   routeBehind: false,
+  partyShort: null,
   pace: 'walking',
   stoppedShort: false,
   arrivalAt: null

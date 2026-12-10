@@ -21,6 +21,8 @@ import {
   waitingForParty,
   walkIsResting,
   type AfflictionHold,
+  type PartyShort,
+  type PartyShortChoice,
   type WalkProgress
 } from '@shared/walk';
 import { tuning } from '../lib/tuning';
@@ -54,6 +56,8 @@ export interface NavigationCardProps extends CardChrome {
   onStop(): void;
   /** Stop waiting for the party behind a portal and walk on (todo 849). */
   onWalkOn(): void;
+  /** The answer to a party member without an item an exit asks of everyone (`WalkProgress.partyShort`). */
+  onPartyShort(choice: PartyShortChoice): void;
   onReverseLoop(): void;
 }
 
@@ -93,6 +97,7 @@ function NavigationCard({
   onStart,
   onStop,
   onWalkOn,
+  onPartyShort,
   onReverseLoop,
   ...chrome
 }: NavigationCardProps) {
@@ -271,6 +276,23 @@ function NavigationCard({
       icon: 'skip',
       run: onWalkOn
     });
+  }
+  // Beside Stop while the walk waits on the player: a member lacks an item an exit asks of everyone.
+  if (walk.partyShort !== null) {
+    controls.push({
+      id: 'party-get',
+      label: t('cards.navigation.actions.getForParty', { item: walk.partyShort.item }),
+      icon: 'download',
+      run: () => onPartyShort('get')
+    });
+    if (walk.partyShort.anotherWay) {
+      controls.push({
+        id: 'party-another-way',
+        label: t('cards.navigation.actions.anotherWay'),
+        icon: 'route',
+        run: () => onPartyShort('another-way')
+      });
+    }
   }
   if (live && loop.bounce) {
     controls.push({
@@ -625,12 +647,39 @@ function NavigationCard({
   return (
     <BentoCard
       {...chrome}
-      badge={face === 'loop' ? loopChip(loop) : face === 'route' ? walkChip(walk) : null}
+      badge={
+        walk.partyShort !== null
+          ? shortChip(walk.partyShort)
+          : face === 'loop'
+            ? loopChip(loop)
+            : face === 'route'
+              ? walkChip(walk)
+              : null
+      }
       className="navigation-card"
       headingActions={controls}
       tabs={tabs}
       title={t('cards.navigation.title')}
     />
+  );
+}
+
+/**
+ * The walk waits on the player: a member lacks an item an exit asks of
+ * everyone. `warn`, with the shut door: only the person can decide it.
+ */
+function shortChip(short: PartyShort) {
+  return (
+    <span
+      className="chip warn"
+      title={t('cards.navigation.route.badgePartyShortTitle', {
+        who: short.who.join(', '),
+        item: short.item,
+        into: short.into
+      })}
+    >
+      {t('cards.navigation.route.badgePartyShort', { item: short.item })}
+    </span>
   );
 }
 

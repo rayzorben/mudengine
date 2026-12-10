@@ -36,6 +36,7 @@ import { LoopCatalogue } from './config/LoopCatalogue';
 import { MegamudMonsters } from './config/MegamudMonsters';
 import { SaneDefaultsFile } from './config/SaneDefaultsFile';
 import { handleMonsterRules } from './app/monsterRuleHandlers';
+import { handlePartyMoves } from './app/partyHandlers';
 import { ShippedList } from './config/ShippedList';
 import { NicknameShelf, type RoomNicknames } from './world/RoomNicknames';
 import { handleRoomSearch } from './app/roomSearchHandlers';
@@ -2586,9 +2587,7 @@ function registerIpc(): void {
       ? art.rooms.view(session)
       : NO_ROOM_ART
   );
-  handle(Invoke.walkOnWithoutParty, (_caller, session: SessionId) => {
-    host?.get(session)?.manager.moves.walkOnWithoutParty();
-  });
+  handlePartyMoves(platform.transport, (session) => host?.get(session)?.manager.moves);
   /*
    * Back: one room the way the character came. `confirmed` is read exactly as
    * `move:start` reads it — the figure the window was shown, never a flag —

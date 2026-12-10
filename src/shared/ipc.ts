@@ -127,7 +127,7 @@ import type { InternalConfig } from './internal';
 import type { UpdateState } from './update';
 import type { ApiStatus } from './apiConfig';
 import type { Loop, LoopProgress, LoopScope, MegamudPath, ScopedLoop } from './loops';
-import type { WalkProgress } from './walk';
+import type { PartyShortChoice, WalkProgress } from './walk';
 import type { LoopJoin, LoopsThrough, MovementStart, WalkStart } from './movement';
 import type { RoomVerdict } from './verdict';
 import type { CombatTally } from './tally';
@@ -894,6 +894,8 @@ export const Invoke = {
   readCardLayout: 'cards:read-layout',
   /** Stop waiting for the party behind a portal and walk on (todo 849). */
   walkOnWithoutParty: 'move:without-party',
+  /** The player's answer to a party member without an item an exit asks of everyone (`PartyShort`). */
+  answerPartyShort: 'move:party-short',
   /**
    * One room back the way the character came, per press.
    *
@@ -1661,6 +1663,12 @@ export interface IpcApi {
   readCardLayout(file: string): Promise<TextFileRead>;
   /** Stop waiting for the party behind a portal and walk on; nothing while not waiting. */
   walkOnWithoutParty(session: SessionId): Promise<void>;
+  /**
+   * The player's answer to a party member without an item an exit on the way
+   * asks of everyone: get each of them one, or walk another way
+   * (`WalkProgress.partyShort`). Said in the session where nothing waits on it.
+   */
+  answerPartyShort(session: SessionId, choice: PartyShortChoice): Promise<void>;
   /**
    * Walk one room back the way the character came.
    *

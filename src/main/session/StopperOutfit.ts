@@ -1,19 +1,19 @@
 /**
  * Everyone walking a way carries what stops its room spells before the walk
- * starts (todo 20261021-1200-01): the Silver River took Rayzor and his
- * follower eight ticks apart. Before a route or a lap the leader asks each
- * joined member (`PartyStoppers`); a member with none is bought one with the
- * leader's own copy where the purse and the banks cover it (`Supplies`) and
- * handed it at the counter; else the member is asked their wealth and told
- * `@do buy <item>` there, and asked again. A member short refuses the walk
- * naming who and what (the user, 2026-10-21); a member silent past
+ * starts (todo 20261021-1200-01). Before a route or a lap the leader asks
+ * each joined member (`PartyStoppers`); a member with none is bought one with
+ * the leader's own copy where the purse and the banks cover it (`Supplies`)
+ * and handed it at the counter; else the member is asked their wealth and
+ * told `@do buy <item>` there, and asked again. A member short refuses the
+ * walk naming who and what (the user, 2026-10-21); a member silent past
  * `remotes.stopperReplyMs` is walked on with, said (the user, 2026-12-09).
- * One spell at a time, then the walk is asked for again (`retry`).
- * `mudengine-automation` › `parts/remotes.md`.
+ * One want at a time, then the walk is asked for again (`retry`). An item an
+ * exit asks of everyone is bought the same way once the player chooses it
+ * (`PartyKeys`). `mudengine-automation` › `parts/remotes.md`.
  */
 import { t } from '../app/i18n';
 import { tuning } from '../app/tuning';
-import { wayQuestion, type PartyStoppers } from '../automation/PartyStoppers';
+import { wayQuestion, type CarryQuestion, type PartyStoppers } from '../automation/PartyStoppers';
 import type { SafetyDecision } from '../../shared/automation';
 import type { Block } from '../../shared/blocks';
 import { partyMembers, packRows, type CharacterState } from '../../shared/character';
@@ -23,8 +23,26 @@ import { BOUGHT_ROW, type SupplyItem } from '../../shared/packConfig';
 import { playerKey } from '../../shared/players';
 import { carriedCount } from '../../shared/supplies';
 import { coinWords, roomAddress, type RoomId } from '../../shared/world';
-import { ownStoppers, stopperHeld, type WayStopper } from '../world/navigation/stoppers';
+import {
+  ownStoppers,
+  stopperHeld,
+  type StoppingItems,
+  type WayStopper
+} from '../world/navigation/stoppers';
 import type { StopperCounter } from './RoomHazards';
+
+/**
+ * What everyone walking a way carries one of: the question each member is
+ * asked, named for the notices by what asks it (a room's spell, an exit),
+ * and the items this character's own wards add (`WayStopper.ownItems`).
+ */
+export type OutfitWant = CarryQuestion & StoppingItems;
+
+/** A room spell's stopper as a want. */
+export function stopperWant(stopper: WayStopper): OutfitWant {
+  const { ownItems } = stopper;
+  return { ...wayQuestion(stopper), ...(ownItems === undefined ? {} : { ownItems }) };
+}
 
 /** What `consider` decided: the walk may go, this has the character, or the walk is refused. */
 export type OutfitVerdict =
@@ -52,19 +70,19 @@ export interface StopperOutfitParts {
 
 interface Job {
   /** The spells still to settle, the first being worked. */
-  way: WayStopper[];
+  way: OutfitWant[];
   /** Whether this character is outfitted too (a lap; a route's own copy is the plan's). */
   self: boolean;
   /** Whether this took the character at all; only then is the walk asked for again. */
   held: boolean;
-  /** The spells whose silent members were said to be walked on with, said once a walk. */
-  readonly silentSaid: Set<number>;
+  /** The wants whose silent members were said to be walked on with, by key, said once a walk. */
+  readonly silentSaid: Set<string>;
   /** Asks for the walk again once everyone carries one. */
   retry(): void;
 }
 
 interface Buying {
-  stopper: WayStopper;
+  stopper: OutfitWant;
   counter: StopperCounter;
   /** Whether one of the copies is this character's own. */
   self: boolean;
@@ -76,7 +94,7 @@ interface Buying {
 
 type Phase =
   | { kind: 'idle' }
-  | { kind: 'asking'; job: Job; said: number | null }
+  | { kind: 'asking'; job: Job; said: string | null }
   | { kind: 'buying'; job: Job; buy: Buying }
   | { kind: 'handing'; job: Job; buy: Buying; given: string | null; since: number }
   | { kind: 'purses'; job: Job; buy: Buying; price: number }
@@ -89,7 +107,7 @@ type Phase =
       told: number | null;
       since: number;
     }
-  | { kind: 'confirming'; job: Job; stopper: WayStopper };
+  | { kind: 'confirming'; job: Job; stopper: OutfitWant };
 
 const ACTION = 'outfit party';
 const KIND: DecisionKind = 'party-stoppers';
@@ -113,7 +131,7 @@ export class StopperOutfit {
    * `retry` never called. `self` outfits this character as well.
    */
   consider(
-    way: readonly WayStopper[],
+    way: readonly OutfitWant[],
     state: CharacterState,
     self: boolean,
     retry: () => void
@@ -213,23 +231,23 @@ export class StopperOutfit {
     // A member is asked only for what the spell names: a ward is used by this client alone.
     const leading = state.party.following === null && stopper.items.length > 0;
     const members = leading ? partyMembers(state) : [];
-    const { asking, answers } = this.parts.stoppers.settle(wayQuestion(stopper), members);
+    const { asking, answers } = this.parts.stoppers.settle(stopper, members);
     if (asking.length > 0) {
       const said = this.phase.kind === 'asking' ? this.phase.said : null;
       job.held = true;
-      this.phase = { kind: 'asking', job, said: said ?? stopper.spell };
+      this.phase = { kind: 'asking', job, said: said ?? stopper.key };
       const line = t('automation.stoppers.asking', {
         who: asking.join(', '),
         spell: stopper.name,
         items: stopper.items.map((item) => item.name).join(', ')
       });
-      if (said !== stopper.spell) this.parts.notice(line, KIND);
+      if (said !== stopper.key) this.parts.notice(line, KIND);
       return line;
     }
     const silent = members.filter((who) => answers.get(who)?.kind === 'silent');
     // A member who never answered is walked on with; only a `{no}` is bought for.
-    if (silent.length > 0 && !job.silentSaid.has(stopper.spell)) {
-      job.silentSaid.add(stopper.spell);
+    if (silent.length > 0 && !job.silentSaid.has(stopper.key)) {
+      job.silentSaid.add(stopper.key);
       this.parts.notice(
         t('automation.stoppers.walkingOnSilent', {
           who: silent.join(', '),

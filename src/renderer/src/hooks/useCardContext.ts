@@ -50,6 +50,7 @@ import { playerKey } from '@shared/players';
 import type { LoadQuestReach } from '@shared/quests';
 import type { RemoteName } from '@shared/remotes';
 import { dialWaits, type TerminalSize } from '@shared/types';
+import type { PartyShortChoice } from '@shared/walk';
 import type { RoomId } from '@shared/world';
 import type { ProfileReaders } from './useProfileReaders';
 import type { VitalMarks } from '../lib/vitalMarks';
@@ -202,6 +203,7 @@ export interface CardContext {
   stopMoving(): void;
   /** Walk on without the party the walk is waiting for, addressed at this card's character. */
   walkOnWithoutParty(): void;
+  answerPartyShort(choice: PartyShortChoice): void;
   /** Treat a monster one way on this card's character's realm, or take its row out (todo 817). */
   treatMonster(name: string, treat: MobTreatment | null): void;
   /** This card's character's monster rules, for a monster's Settings face. */
@@ -288,6 +290,7 @@ export interface AddressedActions {
   startMoving(loop: string | null): void;
   stopMoving(): void;
   walkOnWithoutParty(): void;
+  answerPartyShort(choice: PartyShortChoice): void;
   treatMonster(name: string, treat: MobTreatment | null): void;
   rules: MonsterRuleDoor;
   /** Re-base the Combat Stats card to this character's totals as they stand. */
@@ -348,6 +351,7 @@ export type CardApi = Pick<
   | 'sellStop'
   | 'stopMoving'
   | 'walkOnWithoutParty'
+  | 'answerPartyShort'
   | 'treatMonster'
   | 'monsterRule'
   | 'setMonsterRule'
@@ -570,6 +574,7 @@ export function useCardContext({
         startMoving: (loop) => startMovingRef.current(sid, loop, null),
         stopMoving: () => void api.stopMoving(sid),
         walkOnWithoutParty: () => void api.walkOnWithoutParty(sid),
+        answerPartyShort: (choice) => void api.answerPartyShort(sid, choice),
         treatMonster: (name, treat) =>
           void api.treatMonster(sid, name, treat).then((refused) => sayRefusal(sid)(refused)),
         rules: { session: sid, api },
@@ -822,6 +827,7 @@ export function useCardContext({
         startMoving: shown ? startMoving : bound.startMoving,
         stopMoving: shown ? stopMoving : bound.stopMoving,
         walkOnWithoutParty: bound.walkOnWithoutParty,
+        answerPartyShort: bound.answerPartyShort,
         treatMonster: bound.treatMonster,
         rules: bound.rules,
         // Addressed always: a pinned float's Reset re-bases that character's

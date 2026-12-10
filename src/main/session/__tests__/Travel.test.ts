@@ -196,6 +196,7 @@ function travel(
         askWealth: vi.fn<TravelParts['remotes']['stoppers']['askWealth']>(() => true),
         purseOf: vi.fn<TravelParts['remotes']['stoppers']['purseOf']>(() => undefined),
         forget: vi.fn(),
+        drop: vi.fn(),
         sweep: vi.fn()
       },
       ask: vi.fn(() => true),
@@ -1283,6 +1284,160 @@ describe('a walk that buys its key on the way', () => {
   });
 });
 
+/*
+ * The user, 2026-12-10: Festus bought his own climbing harness for an exit
+ * that then dropped Brackle and Squirrelsp, who had none. The party is asked
+ * before anything is bought, and a member without one leaves the choice to
+ * the player.
+ */
+describe('a walk through an exit that asks its item of everyone', () => {
+  const ROUND = {
+    steps: [
+      { from: '1/1', to: '1/2', direction: 'n', name: 'Path', requirement: null },
+      { from: '1/2', to: '1/9', direction: 'e', name: 'Ledge', requirement: null }
+    ],
+    cost: 30,
+    blocked: false,
+    keysAhead: true
+  } as unknown as Route;
+  const harnessed = { kind: 'item', raw: 'Item: 77', keyId: 77 };
+  const THROUGH = {
+    steps: [{ from: '1/1', to: '1/9', direction: 'd', name: 'Ledge', requirement: harnessed }],
+    cost: 2,
+    blocked: false
+  } as unknown as Route;
+  const harness = { id: 77, name: 'climbing harness' };
+  const buy = { kind: 'buy' as const, item: harness, room: '1/1' };
+  const words = { who: 'Brackle', item: 'climbing harness', into: 'Ledge' };
+
+  /** Festus leading Brackle, the pack listed, the harness sold on the way; Brackle answers `answer`. */
+  function leading(answer: 'has' | 'lacks', settings: AutomationConfig = config) {
+    const state = beside();
+    const led: CharacterState = {
+      ...state,
+      inventory: { ...state.inventory, listedAt: 1, rows: [] },
+      party: {
+        ...state.party,
+        following: null,
+        members: [partyMember('Vaelor', { health: 1 }), partyMember('Brackle', { health: 1 })]
+      }
+    };
+    const world = {
+      byId: () => undefined,
+      item: (id: number) => (id === 77 ? harness : undefined),
+      spellById: () => undefined
+    } as unknown as NonNullable<TravelParts['world']>;
+    const made = travel(led, 'none', false, { on: true, writes: true }, { world, settings });
+    made.parts.walker.start = vi.fn(() => null);
+    vi.mocked(made.parts.errands.boughtTo).mockReturnValue({
+      way: THROUGH,
+      plan: { kind: 'plan', steps: [buy, { kind: 'walk', route: THROUGH }], cost: 2 }
+    });
+    vi.mocked(made.parts.errands.priceAt).mockReturnValue(100);
+    vi.mocked(made.parts.errands.planFromHere).mockReturnValue(ROUND);
+    vi.mocked(made.parts.remotes.stoppers.settle).mockImplementation((_question, members) => ({
+      asking: [],
+      answers: new Map(
+        members.map((who) => [who, answer === 'has' ? { kind: 'has', item: 77 } : { kind: answer }])
+      )
+    }));
+    return made;
+  }
+
+  it('buys the key and walks through where the member carries one', () => {
+    const { travel: moving, parts } = leading('has');
+    expect(moving.walkRoute(ROUND)).toBeNull();
+    expect(vi.mocked(parts.itemErrand.collect).mock.calls[0]?.[1]).toBe(THROUGH);
+    expect(moving.walkOwed.partyShort).toBeNull();
+  });
+
+  it('buys nothing and walks nowhere where a member has none, and says who', () => {
+    const { travel: moving, parts, notices, decisions } = leading('lacks');
+    expect(moving.walkRoute(ROUND)).toBeNull();
+    expect(parts.itemErrand.collect).not.toHaveBeenCalled();
+    expect(parts.walker.start).not.toHaveBeenCalled();
+    const why = t('automation.partyKeys.short', words);
+    expect(notices).toContain(t('automation.partyKeys.choose', { why, item: 'climbing harness' }));
+    expect(decisions.at(-1)).toMatchObject({ acted: false, refused: why });
+    // The card is told, and the transport keeps Stop while the player chooses.
+    expect(moving.walkOwed).toMatchObject({
+      pickUpOwed: true,
+      partyShort: { who: ['Brackle'], item: 'climbing harness', into: 'Ledge', anotherWay: true }
+    });
+  });
+
+  it('walks round the exit on the way planned again when the player chooses another way', () => {
+    const { travel: moving, parts, notices } = leading('lacks');
+    moving.walkRoute(ROUND);
+    moving.answerPartyShort('another-way');
+    expect(notices).toContain(t('automation.partyKeys.goingRound', words));
+    expect(vi.mocked(parts.errands.planFromHere).mock.calls.at(-1)).toEqual([
+      '1/9',
+      {},
+      'walk',
+      [],
+      [{ from: '1/1', direction: 'd' }]
+    ]);
+    // The bought way is still offered, and is not taken: it goes through the exit.
+    expect(parts.itemErrand.collect).not.toHaveBeenCalled();
+    expect(parts.walker.start).toHaveBeenCalledWith(ROUND, expect.anything(), {
+      offRounds: false,
+      startSaid: true
+    });
+    expect(moving.walkOwed.partyShort).toBeNull();
+  });
+
+  it('hands the item to the outfit when the player chooses to get it, which says why it cannot', () => {
+    const { travel: moving, parts, notices } = leading('lacks');
+    moving.walkRoute(ROUND);
+    moving.answerPartyShort('get');
+    expect(notices).toContain(t('automation.partyKeys.getting', words));
+    // No counter within reach in this rig: the outfit refuses, and the route is owed no longer.
+    expect(parts.roomHazards.counterFor).toHaveBeenCalledWith([77]);
+    expect(moving.walkOwed).toMatchObject({ pickUpOwed: false, partyShort: null });
+    expect(parts.walker.start).not.toHaveBeenCalled();
+  });
+
+  it('lets the choice go on Stop, and says so where nothing waits on an answer', () => {
+    const { travel: moving, parts, notices } = leading('lacks');
+    moving.walkRoute(ROUND);
+    moving.stopMoving();
+    expect(moving.walkOwed).toMatchObject({ pickUpOwed: false, partyShort: null });
+    moving.answerPartyShort('another-way');
+    expect(notices.at(-1)).toBe(t('automation.partyKeys.nothingWaits'));
+    expect(parts.walker.start).not.toHaveBeenCalled();
+  });
+
+  /* The leader's own harness in the pack and no key to buy: the walk itself is what asks. */
+  it('asks where the pressed way is the one through the exit, with nothing to buy', () => {
+    const off: AutomationConfig = {
+      ...config,
+      movement: { ...config.movement, buyKeys: false }
+    };
+    const { travel: moving, parts } = leading('lacks', off);
+    expect(moving.walkRoute(THROUGH)).toBeNull();
+    expect(parts.walker.start).not.toHaveBeenCalled();
+    expect(moving.walkOwed.partyShort).toMatchObject({ who: ['Brackle'] });
+    const carried = leading('has', off);
+    carried.travel.walkRoute(THROUGH);
+    expect(carried.parts.walker.start).toHaveBeenCalledWith(THROUGH, expect.anything(), {
+      offRounds: false,
+      startSaid: true
+    });
+  });
+
+  it('keeps the route owed when a trip ends while the player is choosing', () => {
+    const { travel: moving, parts } = leading('lacks');
+    moving.walkRoute(ROUND);
+    moving.walkOnAfterErrand();
+    expect(parts.walker.start).not.toHaveBeenCalled();
+    expect(moving.walkOwed).toMatchObject({
+      pickUpOwed: true,
+      partyShort: { who: ['Brackle'] }
+    });
+  });
+});
+
 /* Todo 02: a walk held while the inventory is checked, and what ends it. */
 describe('a walk held for the inventory', () => {
   const DOOR = {
@@ -1881,7 +2036,7 @@ describe('Play after a Stop walks the steps the stop kept', () => {
     moving.stopMoving();
     vi.mocked(parts.errands.reachKey).mockReturnValue('a key spent');
     moving.startMoving(null, null);
-    expect(parts.errands.planFromHere).toHaveBeenCalledWith('1/9', {}, 'walk', []);
+    expect(parts.errands.planFromHere).toHaveBeenCalledWith('1/9', {}, 'walk', [], []);
   });
 
   it('plans from here where the character has left them', () => {

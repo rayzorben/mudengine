@@ -32,6 +32,7 @@ const main = [
   'src/main/app/findHandlers.ts',
   'src/main/app/huntHandlers.ts',
   'src/main/app/monsterRuleHandlers.ts',
+  'src/main/app/partyHandlers.ts',
   'src/main/app/roomSearchHandlers.ts',
   'src/main/art/portraitFiles.ts',
   'src/main/peers/controlChannels.ts',

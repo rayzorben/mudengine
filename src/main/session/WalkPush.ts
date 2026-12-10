@@ -13,7 +13,7 @@ import type { WalkerProgress, WalkOwed, WalkProgress } from '../../shared/walk';
 import type { SessionSink } from './SessionSink';
 
 export class WalkPush {
-  private told: WalkOwed = { pickUpOwed: false, routeBehind: false };
+  private told: WalkOwed = { pickUpOwed: false, routeBehind: false, partyShort: null };
   private settling = false;
 
   constructor(
@@ -45,14 +45,19 @@ export class WalkPush {
   /** Pushed again only when what the session owes changed since the last push. */
   settle(): void {
     const owed = this.owed();
-    if (owed.pickUpOwed !== this.told.pickUpOwed || owed.routeBehind !== this.told.routeBehind) {
+    if (
+      owed.pickUpOwed !== this.told.pickUpOwed ||
+      owed.routeBehind !== this.told.routeBehind ||
+      owed.partyShort !== this.told.partyShort
+    ) {
       this.push();
     }
   }
 
   private push(): void {
     const progress = this.progress;
-    this.told = { pickUpOwed: progress.pickUpOwed, routeBehind: progress.routeBehind };
+    const { pickUpOwed, routeBehind, partyShort } = progress;
+    this.told = { pickUpOwed, routeBehind, partyShort };
     this.sink.walk?.(progress);
   }
 }

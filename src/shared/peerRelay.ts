@@ -96,6 +96,7 @@ export const RELAY_INVOKE: { readonly [K in keyof typeof Invoke]: RelayRule } = 
   chooseCardLayoutFile: local,
   readCardLayout: local,
   walkOnWithoutParty: forward,
+  answerPartyShort: forward,
   stepBack: forward,
   listLoops: forward,
   startLoop: forward,

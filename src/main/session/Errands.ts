@@ -700,13 +700,16 @@ export class Errands implements SessionModule {
      * planning the player's own journey again (`allowingFor`).
      */
     allowing: readonly string[] = [],
-    /** A way left out, to ask whether there is another (`ChanceWays`). */
-    without?: WayLeftOut
+    /**
+     * Ways left out: one to ask whether there is another (`ChanceWays`), and
+     * the exits the player chose to walk round (`Travel.roundFor`).
+     */
+    without: readonly WayLeftOut[] = []
   ): Route | string {
     const traveller = this.travellerFor(kind, this.tracker.current, allowing, to);
-    const left = without === undefined ? null : edgeKey(without.from, without.direction);
+    const left = without.map((way) => edgeKey(way.from, way.direction));
     const avoidEdges =
-      left === null ? {} : { avoidEdges: new Set([...(traveller.avoidEdges ?? []), left]) };
+      left.length === 0 ? {} : { avoidEdges: new Set([...(traveller.avoidEdges ?? []), ...left]) };
     const plan = this.planFromHereAs(to, { ...traveller, ...avoidEdges }, options);
     return typeof plan === 'string' ? plan : this.withFare(plan, kind, options);
   }
