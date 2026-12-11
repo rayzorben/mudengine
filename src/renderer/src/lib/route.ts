@@ -35,6 +35,13 @@ export function shareGrade(share: number | null, deadly: boolean): LairGrade | n
   return share >= tuning().routeHeavyShare ? 'heavy' : 'light';
 }
 
+/** A grade's tone where it is said in words: red only where main expects it to kill, amber when heavy. */
+export const GRADE_TONE: Record<LairGrade, 'bad' | 'warn' | undefined> = {
+  deadly: 'bad',
+  heavy: 'warn',
+  light: undefined
+};
+
 export function lairGrade(step: RouteStep): LairGrade | null {
   return shareGrade(step.danger ?? null, step.deadly === true);
 }

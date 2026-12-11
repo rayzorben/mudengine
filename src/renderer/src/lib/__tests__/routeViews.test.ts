@@ -4,9 +4,7 @@ import { areaWord } from '@shared/areas';
 import {
   areasBetween,
   areasOf,
-  directSentence,
   factsOf,
-  forksOf,
   healthAlong,
   awaitsKeptOutPick,
   openingWay,
@@ -170,30 +168,6 @@ describe('a walk waiting on the kept-out pick', () => {
   });
 });
 
-describe("the most direct way's row", () => {
-  const long = route([step('Road'), step('Road'), step('Road')]);
-
-  it('says how many steps fewer than the plan it is', () => {
-    expect(directSentence(long, route([step('Gate')]))).toBe(
-      'The most direct way, 1 steps, 2 fewer'
-    );
-  });
-
-  it('names what it fetches first, and what it crosses that is kept out of', () => {
-    const fetching = route([step('Shop'), step('Vortex', { keptOut: 'vortex' })], {
-      needs: [{ id: 1, name: 'bone key' }]
-    });
-    expect(directSentence(long, fetching)).toBe(
-      'The most direct way, fetching bone key first, 2 steps in all, through vortex'
-    );
-  });
-
-  it('counts no steps saved against a refused plan', () => {
-    const refusedPlan = route([], { blocked: true });
-    expect(directSentence(refusedPlan, route([step('Gate')]))).toBe('The most direct way, 1 steps');
-  });
-});
-
 describe('what a leg holds', () => {
   it('counts the lairs and names the worst, the room spells and each gate', () => {
     const facts = factsOf([
@@ -214,36 +188,6 @@ describe('what a leg holds', () => {
       gates: ['toll 5 gold'],
       heading: 'e'
     });
-  });
-});
-
-describe('where another way leaves this one', () => {
-  const shared = [step('Bank of Godfrey'), step('Silver Street'), step('Town Gates')];
-  const ours = [step('Main Road'), step('Main Road'), step('Main Road')];
-  const theirs = [
-    step('Dark Alley'),
-    step('Sewer Tunnel', {
-      requirement: { kind: 'text', raw: 'go manhole' } as RouteStep['requirement']
-    }),
-    step('Underground Tunnel'),
-    step('Grassy Cart Path'),
-    step('Grassy Cart Path'),
-    step('Grassy Cart Path')
-  ];
-  const end = [step('Darkwood Forest'), step('Darkwood Forest')];
-  const plan = route([...shared, ...ours, ...end]);
-  const other = route([...shared, ...theirs, ...end]);
-
-  it('finds the stretch it walks instead, between two rooms both walk', () => {
-    const forks = forksOf(plan, 'another', other);
-    expect(forks).toHaveLength(1);
-    expect(forks[0]).toMatchObject({ way: 'another', from: 3, to: 5 });
-    expect(forks[0]!.theirs.map((one) => one.name)).toEqual(theirs.map((one) => one.name));
-  });
-
-  it('leaves out a detour of a room or two through nothing different', () => {
-    const corner = route([...shared, step('Main Road'), ...end]);
-    expect(forksOf(plan, 'another', corner)).toEqual([]);
   });
 });
 

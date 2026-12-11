@@ -2720,10 +2720,6 @@ tuning:
     # of one name, a square or a gate between two streets, joins the leg before.
     routeAreaRooms: 3
 
-    # How many rooms longer or shorter another way's detour must be before a leg
-    # names it, when it crosses the same gates and lairs.
-    routeForkRooms: 3
-
     # The share of the bar a lair takes for the route panel's views to draw it
     # in amber, and give it its figure on the Line view. Red is only ever a lair
     # the router expects to kill you.

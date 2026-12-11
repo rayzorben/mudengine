@@ -2,7 +2,6 @@ import { Fragment, useCallback, useEffect, useMemo, useRef, useState, type FormE
 
 import MapView from './MapView';
 import ClearField from './ClearField';
-import Icon from './Icon';
 import PlanFights from './PlanFights';
 import FareAsk from './FareAsk';
 import RouteLegs from './RouteLegs';
@@ -10,6 +9,7 @@ import RouteLines from './RouteLines';
 import RouteForecast from './RouteForecast';
 import RouteFetchStep from './RouteFetchStep';
 import RouteRefusal from './RouteRefusal';
+import RouteWays from './RouteWays';
 import { type RouteStepsProps } from './RouteSteps';
 import { keptOutRooms } from '../lib/route';
 import {
@@ -23,7 +23,6 @@ import {
 } from '../lib/routeFetch';
 import {
   ROUTE_VIEW_LABEL,
-  directSentence,
   factsOf,
   named,
   awaitsKeptOutPick,
@@ -34,6 +33,7 @@ import {
   wayRoute,
   type Way
 } from '../lib/routeViews';
+import { wayCards } from '../lib/routeWays';
 import { ROUTE_VIEWS, type RouteView } from '@shared/config';
 import { percent } from '../lib/outlook';
 import { useHotkeys } from '../hooks/useHotkeys';
@@ -371,8 +371,8 @@ export default function RoutePanel({
   /** MegaMUD's name for the destination, off each plan `onRoute` draws to it; a walk's redraw keeps it. */
   const [arrival, setArrival] = useState<RoomNickname | null>(null);
   const stopping = stopShort ?? arrival?.stopBefore === true;
-  /** Whether the alternatives are unfolded under the head. */
-  const [offering, setOffering] = useState(false);
+  /** The ways to choose between, a card each under the head (`RouteWays`). */
+  const ways = useMemo(() => (route === null ? [] : wayCards(route)), [route]);
   /** Folded runs of same-reading rooms that have been opened, by first step. */
   const [unfolded, setUnfolded] = useState<ReadonlySet<number>>(() => new Set());
   const toggleRun = useCallback(
@@ -567,7 +567,6 @@ export default function RoutePanel({
     setChosen(null);
     setCrossing(null);
     setPaying(false);
-    setOffering(false);
     setUnfolded(new Set());
     setFetching(FETCH_ALL);
   }, [route]);
@@ -1030,6 +1029,10 @@ export default function RoutePanel({
                 )}
               </div>
 
+              {/* Which way is on screen and what else main planned, a card
+              each (the user, 2026-12-10, from the route planner mockups). */}
+              <RouteWays cards={ways} chosen={chosen} onChoose={setChosen} />
+
               {/*
                * What the place is like, from its own point of view.
                *
@@ -1196,10 +1199,9 @@ export default function RoutePanel({
                     on, and beside it *57 steps* read as one of a pair. */}
                     <span>{t('cards.route.routeSummary', { stepCount: shown.steps.length })}</span>
                     {/* Which route this is, when it is not the plan, or the
-                    plan is not what the panel opened on: the reader chose it
-                    from the list below, and the list closes behind the
-                    choice. */}
-                    {(chosen !== 'plan' || openingWay(route) !== 'plan') && (
+                    plan is not what the panel opened on. The cards say it
+                    where they are drawn. */}
+                    {ways.length === 0 && (chosen !== 'plan' || openingWay(route) !== 'plan') && (
                       <span className={chosen === 'direct' ? 'chip direct' : 'chip off'}>
                         {wayName(chosen)}
                       </span>
@@ -1534,166 +1536,6 @@ export default function RoutePanel({
                       </div>
                     );
                   })()}
-                  {/* And the other routes main planned beside this one, where
-                  it found any: the way round the worst of it, and the way
-                  with the right items. Offered rather than substituted —
-                  which to walk is a judgement about the character's own state
-                  that this panel cannot make, and the whole reason they are
-                  here is that the client used to make it silently and then
-                  say there was no choice. Folded under one line until asked
-                  for, and the plan itself joins the list once something else
-                  is on screen, so there is always a way back. */}
-                  {(() => {
-                    const items: Array<{ key: Way; sentence: string }> = [];
-                    // The two kept-out cards own the switch between the way
-                    // through and the way round, so neither is listed here.
-                    // Nor a refused plan, which is no way to show.
-                    if (chosen !== 'plan' && route.keptOut === undefined && !route.blocked) {
-                      items.push({
-                        key: 'plan',
-                        sentence: t('cards.route.alternative.plan', {
-                          stepCount: route.steps.length
-                        })
-                      });
-                    }
-                    if (route.otherWay !== undefined && chosen !== 'round') {
-                      items.push({
-                        key: 'round',
-                        sentence: t('cards.route.alternative.round', {
-                          stepCount: route.otherWay.steps.length
-                        })
-                      });
-                    }
-                    if (route.carrying !== undefined && chosen !== 'carrying') {
-                      const named = new Map<number, string>();
-                      for (const hazard of route.carrying.hazards ?? []) {
-                        for (const item of hazard.needs) named.set(item.id, item.name);
-                      }
-                      items.push({
-                        key: 'carrying',
-                        sentence: t('cards.route.alternative.carrying', {
-                          itemList: [...named.values()].join(', '),
-                          stepCount: route.carrying.steps.length
-                        })
-                      });
-                    }
-                    /*
-                     * And the way that spends a charge instead of walking.
-                     * **Named with what it saves**, because that is the whole
-                     * of the choice: Paradigm's seven tokens each land on a
-                     * room the character could walk to, so the question is
-                     * never *can I get there* but *is a hundred and seventy
-                     * rooms of walking worth one of five charges*. A route
-                     * that is the only way in is not offered here at all —
-                     * `route` already is it.
-                     */
-                    if (route.viaItem !== undefined && chosen !== 'viaItem') {
-                      const spent = new Map<number, string>();
-                      for (const step of route.viaItem.steps) {
-                        if (step.invoke !== undefined) spent.set(step.invoke.id, step.invoke.name);
-                      }
-                      items.push({
-                        key: 'viaItem',
-                        sentence: t('cards.route.alternative.viaItem', {
-                          itemList: [...spent.values()].join(', '),
-                          stepCount: route.viaItem.steps.length,
-                          savedCount: route.steps.length - route.viaItem.steps.length
-                        })
-                      });
-                    }
-                    /*
-                     * And a way that is simply not the plan. **Named by how
-                     * much of it is new**, because that is what makes it a
-                     * choice rather than the plan with a corner cut: the
-                     * router offers it only when enough rooms differ, and the
-                     * reader is told how many.
-                     */
-                    if (route.another !== undefined && chosen !== 'another') {
-                      const onPlan = new Set(route.steps.map((step) => step.to));
-                      items.push({
-                        key: 'another',
-                        sentence: t('cards.route.alternative.another', {
-                          stepCount: route.another.steps.length,
-                          freshCount: route.another.steps.filter((step) => !onPlan.has(step.to))
-                            .length
-                        })
-                      });
-                    }
-                    /*
-                     * And through the door, once what opens it is fetched,
-                     * named with what is fetched: its steps are the plan's
-                     * walk whole, out to each key and back.
-                     */
-                    if (route.unlocks !== undefined && chosen !== 'keyed') {
-                      items.push({
-                        key: 'keyed',
-                        sentence: t('cards.route.alternative.keyed', {
-                          itemList: named(route.unlocks.needs ?? []),
-                          stepCount: route.unlocks.steps.length
-                        })
-                      });
-                    }
-                    /*
-                     * And the fewest moves, whenever the plan takes more (the
-                     * user, 2026-10-23): on its own row, outside the fold and
-                     * tinted, with how many moves it saves and what it crosses
-                     * that the player keeps out of.
-                     */
-                    // *Show it*, which puts a way on screen and closes the list behind it.
-                    const showButton = (key: Way) => (
-                      <button
-                        className="quiet"
-                        onClick={() => {
-                          setChosen(key);
-                          setOffering(false);
-                        }}
-                        onMouseDown={keepFocus}
-                        title={t('cards.route.otherWayTooltip')}
-                        type="button"
-                      >
-                        {t('cards.route.otherWayButton')}
-                      </button>
-                    );
-                    const direct = route.direct;
-                    const directRow =
-                      direct !== undefined && chosen !== 'direct' ? (
-                        <div className="route-direct" data-way="direct">
-                          <Icon name="route" />
-                          <span>{directSentence(route, direct)}</span>
-                          {showButton('direct')}
-                        </div>
-                      ) : null;
-                    if (items.length === 0 && directRow === null) return null;
-                    return (
-                      <div className="route-alternatives">
-                        {directRow}
-                        {items.length > 0 && (
-                          <button
-                            aria-expanded={offering}
-                            className="quiet"
-                            onClick={() => setOffering((open) => !open)}
-                            onMouseDown={keepFocus}
-                            type="button"
-                          >
-                            <Icon name={offering ? 'chevronUp' : 'chevronDown'} />
-                            {items.length === 1
-                              ? t('cards.route.alternatives.one')
-                              : t('cards.route.alternatives.many', { count: items.length })}
-                          </button>
-                        )}
-                        {offering && items.length > 0 && (
-                          <ul>
-                            {items.map((item) => (
-                              <li data-way={item.key} key={item.key}>
-                                <span>{item.sentence}</span>
-                                {showButton(item.key)}
-                              </li>
-                            ))}
-                          </ul>
-                        )}
-                      </div>
-                    );
-                  })()}
                   {/*
                    * The way, drawn as the view on the toggle says: by area,
                    * as lines beside the other ways, or as the health it costs.
@@ -1723,15 +1565,7 @@ export default function RoutePanel({
                     );
                     switch (view) {
                       case 'legs':
-                        return (
-                          <RouteLegs
-                            onChoose={setChosen}
-                            plan={route}
-                            shown={shown}
-                            steps={stepList}
-                            stops={fetchRows}
-                          />
-                        );
+                        return <RouteLegs shown={shown} steps={stepList} stops={fetchRows} />;
                       case 'line':
                         return (
                           <>

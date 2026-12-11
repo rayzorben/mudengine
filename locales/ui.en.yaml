@@ -5238,27 +5238,21 @@ cards:
     stepLair: 'lair · {percent}%'
     # A room with no lair where monsters were timed coming in, priced by them.
     stepRoad: 'monsters come through · {percent}%'
-    alternatives:
-      many: '{count} alternate routes'
-      one: 1 alternate route
-    alternative:
-      # The router's own pick: the way that costs least once danger, fares and doors are priced.
-      plan: 'The way weighed for danger and cost, {stepCount} steps'
-      round: A way around the worst of it, {stepCount} steps
-      carrying: 'Carrying {itemList}, {stepCount} steps'
-      viaItem: Using {itemList}, {stepCount} steps, saving {savedCount}
-      another: A different way, {stepCount} steps, {freshCount} rooms not on the plan
-      direct: The most direct way, {stepCount} steps, {savedCount} fewer
-      directThrough: The most direct way, {stepCount} steps, {savedCount} fewer, through {wordList}
-      # Beside a plan that is refused, which has no steps to be fewer than.
-      directPlain: The most direct way, {stepCount} steps
-      directPlainThrough: The most direct way, {stepCount} steps, through {wordList}
-      # Through a door whose key is fetched first: the steps are the whole walk, out to the key and on.
-      directFetching: 'The most direct way, fetching {itemList} first, {stepCount} steps in all'
-      directFetchingThrough: 'The most direct way, fetching {itemList} first, {stepCount} steps in
-        all, through {wordList}'
-      keyed: 'Fetching {itemList} first, then {stepCount} steps'
-    # A way's name: the head's chip once it is shown, its line, and where it leaves the way on screen.
+    # The ways to a room, a card each under the head (`RouteWays`).
+    ways:
+      ask: Choose a way
+      going: Going this way
+      # After the card's large figure.
+      steps:
+        one: step
+        many: steps
+      fewest: fewest steps
+      more:
+        one: 1 more step
+        many: '{count} more steps'
+      worst: 'worst lair {percent}%'
+      uses: 'uses {itemList}'
+    # A way's name: its card, the head's chip where there are no cards, and its line.
     showing:
       plan: the way weighed for danger and cost
       round: the way around
@@ -5330,7 +5324,6 @@ cards:
       turn it off.
     stepSkipped: not walked
     alreadyBefore: You are already in the room before {roomName}.
-    otherWayButton: Show it
     # The three ways the panel draws a route (`ui.routeView`), and the toggle between them.
     view:
       legs: Legs
@@ -5350,12 +5343,6 @@ cards:
       spellMany: room spells in {count} rooms
       nothing: nothing on the way
       worst: 'worst {percent}%'
-      forkOr: '↳ or {wayName}:'
-      forkMore: '{count} more rooms'
-      forkFewer: '{count} fewer rooms'
-      forkSame: as many rooms
-      forkNoLairs: no lairs
-      forkWorst: 'worst lair {percent}%'
     forecast:
       stepTitle: '{roomName} · walking {walking}% · running {running}%'
       walkUnhurt: Walking it costs no health anybody could weigh.

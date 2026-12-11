@@ -1,33 +1,20 @@
 /**
  * The route panel's Legs view: the way on screen split by area (`areasOf`),
- * one line each of what it holds, its worst lair on the right, and under the
- * leg another way leaves from, one line saying what that way walks instead.
- * A leg opens to its rooms, drawn by `RouteSteps`. See `mudengine-ui` ›
- * `parts/map.md`, *The route panel has three views*.
+ * one line each of what it holds and its worst lair on the right. A leg opens
+ * to its rooms, drawn by `RouteSteps`. See `mudengine-ui` › `parts/map.md`,
+ * *The route panel has three views*.
  */
 import { Fragment, useEffect, useMemo, useState, type ReactNode } from 'react';
 import RouteSteps, { type RouteStepsProps } from './RouteSteps';
 import { keepFocus } from '../lib/focus';
-import { shareGrade, type LairGrade } from '../lib/route';
+import { GRADE_TONE, shareGrade } from '../lib/route';
 import { t } from '../lib/i18n';
-import {
-  areasBetween,
-  factsOf,
-  forksOf,
-  wayName,
-  waysOf,
-  type Fork,
-  type StretchFacts,
-  type Way
-} from '../lib/routeViews';
+import { areasBetween, factsOf, type StretchFacts } from '../lib/routeViews';
 import { DIRECTION_NAME, type Route } from '@shared/world';
 
 interface RouteLegsProps {
-  /** The plan, whose ways the forks are read from. */
-  plan: Route;
   /** The way on screen. */
   shown: Route;
-  onChoose(way: Way): void;
   /** What a leg's rooms are drawn with, less the stretch. */
   steps: Omit<RouteStepsProps, 'steps' | 'from' | 'to'>;
   /** What the way stops for, each a row of its own between the legs either side of it. */
@@ -40,13 +27,6 @@ export interface LegStop {
   after: number;
   row: ReactNode;
 }
-
-/** `worst 49%` coloured by its grade: red only where main expects it to kill, amber when heavy. */
-const TONE: Record<LairGrade, 'bad' | 'warn' | undefined> = {
-  deadly: 'bad',
-  heavy: 'warn',
-  light: undefined
-};
 
 /** The leg's one line: lairs, those nobody weighed, room spells, then each gate by its chip's word. */
 function factLine(facts: StretchFacts): string {
@@ -72,71 +52,7 @@ function factLine(facts: StretchFacts): string {
   return said.length === 0 ? t('cards.route.legs.nothing') : said.join(' · ');
 }
 
-function ForkLine({
-  fork,
-  shown,
-  onChoose
-}: {
-  fork: Fork;
-  shown: Route;
-  onChoose(way: Way): void;
-}) {
-  const ours = factsOf(shown.steps.slice(fork.from, fork.to + 1));
-  const theirs = factsOf(fork.theirs);
-  const rooms = fork.theirs.length - (fork.to - fork.from + 1);
-  // Compared only where both sides were weighed whole: an unknown is never the better way.
-  const known =
-    theirs.unweighed === 0 && ours.unweighed === 0 && theirs.worst !== null && ours.worst !== null;
-  const tone = !known
-    ? undefined
-    : theirs.worst! < ours.worst!
-      ? 'better'
-      : theirs.worst! > ours.worst!
-        ? 'worse'
-        : undefined;
-  const lairs =
-    theirs.unweighed > 0
-      ? theirs.unweighed === 1
-        ? t('cards.route.keptOut.unweighed.one')
-        : t('cards.route.keptOut.unweighed.many', { count: theirs.unweighed })
-      : theirs.worst !== null
-        ? t('cards.route.legs.forkWorst', { percent: Math.round(theirs.worst * 100) })
-        : theirs.lairs === 0 && (ours.worst !== null || ours.unweighed > 0)
-          ? t('cards.route.legs.forkNoLairs')
-          : null;
-  return (
-    <div className="route-fork" data-way={fork.way}>
-      <span>
-        {t('cards.route.legs.forkOr', { wayName: wayName(fork.way) })}{' '}
-        <span data-tone={rooms > 0 ? 'worse' : 'better'}>
-          {rooms > 0
-            ? t('cards.route.legs.forkMore', { count: rooms })
-            : rooms < 0
-              ? t('cards.route.legs.forkFewer', { count: -rooms })
-              : t('cards.route.legs.forkSame')}
-        </span>
-        {lairs !== null && (
-          <>
-            {', '}
-            <span data-tone={tone}>{lairs}</span>
-          </>
-        )}
-        {theirs.gates.length > 0 && `, ${theirs.gates.join(', ')}`}
-      </span>
-      <button
-        className="quiet"
-        onClick={() => onChoose(fork.way)}
-        onMouseDown={keepFocus}
-        title={t('cards.route.otherWayTooltip')}
-        type="button"
-      >
-        {t('cards.route.otherWayButton')}
-      </button>
-    </div>
-  );
-}
-
-export default function RouteLegs({ plan, shown, onChoose, steps, stops }: RouteLegsProps) {
+export default function RouteLegs({ shown, steps, stops }: RouteLegsProps) {
   const areas = useMemo(
     () =>
       areasBetween(
@@ -153,13 +69,6 @@ export default function RouteLegs({ plan, shown, onChoose, steps, stops }: Route
           {stop.row}
         </li>
       ));
-  const forks = useMemo(
-    () =>
-      waysOf(plan)
-        .filter(({ route }) => route !== shown)
-        .flatMap(({ way, route }) => forksOf(shown, way, route)),
-    [plan, shown]
-  );
   /** Legs opened to their rooms, by first step; a new way on screen closes them. */
   const [open, setOpen] = useState<ReadonlySet<number>>(() => new Set());
   useEffect(() => setOpen(new Set()), [shown]);
@@ -170,7 +79,7 @@ export default function RouteLegs({ plan, shown, onChoose, steps, stops }: Route
         const facts = factsOf(legSteps);
         const opened = open.has(area.from);
         const grade = shareGrade(facts.worst, facts.deadly);
-        const risk = grade === null ? undefined : TONE[grade];
+        const risk = grade === null ? undefined : GRADE_TONE[grade];
         return (
           <Fragment key={area.from}>
             {stopRows(area.from)}
@@ -208,16 +117,6 @@ export default function RouteLegs({ plan, shown, onChoose, steps, stops }: Route
               {opened && (
                 <RouteSteps {...steps} from={area.from} steps={shown.steps} to={area.to} />
               )}
-              {forks
-                .filter((fork) => fork.from >= area.from && fork.from <= area.to)
-                .map((fork) => (
-                  <ForkLine
-                    fork={fork}
-                    key={`${fork.way}-${fork.from}`}
-                    onChoose={onChoose}
-                    shown={shown}
-                  />
-                ))}
             </li>
           </Fragment>
         );

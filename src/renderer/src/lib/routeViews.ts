@@ -1,18 +1,11 @@
 /**
  * What the route panel's three views read off a planned way: the ways main
  * planned beside the plan, the way split into legs by area, what each leg
- * holds, where another way leaves this one, and the health a way is expected
- * to cost. Pure, so the views only draw. See `mudengine-ui` › `parts/map.md`,
- * *The route panel has three views*.
+ * holds, and the health a way is expected to cost. Pure, so the views only
+ * draw. See `mudengine-ui` › `parts/map.md`, *The route panel has three views*.
  */
 import { areaWord, mostOf } from '@shared/areas';
-import {
-  crossedWords,
-  lairsAlong,
-  type Direction,
-  type Route,
-  type RouteStep
-} from '@shared/world';
+import { lairsAlong, type Direction, type Route, type RouteStep } from '@shared/world';
 import type { RouteView } from '@shared/config';
 import { t } from './i18n';
 import { gateWord } from './route';
@@ -85,7 +78,7 @@ export function waysOf(route: Route): Array<{ way: Way; route: Route }> {
   return plannedWays(route).filter(({ route: one }) => !one.blocked && one.steps.length > 0);
 }
 
-/** A way's name, as the head's chip, a line and a fork all say it: lower case, as in a sentence. */
+/** A way's name, as its card, the head's chip and a line say it: lower case, as in a sentence. */
 export function wayName(way: Way): string {
   switch (way) {
     case 'plan':
@@ -188,34 +181,6 @@ export function named(items: ReadonlyArray<{ name: string }>): string {
   return items.map((item) => item.name).join(', ');
 }
 
-/**
- * The most direct way's row among the alternatives: its steps and how many
- * fewer than the plan's, or what it fetches first, and what it crosses that
- * the player keeps out of.
- */
-export function directSentence(plan: Route, direct: Route): string {
-  const words = crossedWords(direct);
-  const wordList = words.join(', ');
-  const stepCount = direct.steps.length;
-  const needs = direct.needs ?? [];
-  if (needs.length > 0) {
-    const fetched = { itemList: named(needs), stepCount };
-    return words.length === 0
-      ? t('cards.route.alternative.directFetching', fetched)
-      : t('cards.route.alternative.directFetchingThrough', { ...fetched, wordList });
-  }
-  // A refused plan has no steps to be fewer than.
-  if (plan.blocked) {
-    return words.length === 0
-      ? t('cards.route.alternative.directPlain', { stepCount })
-      : t('cards.route.alternative.directPlainThrough', { stepCount, wordList });
-  }
-  const counts = { stepCount, savedCount: plan.steps.length - stepCount };
-  return words.length === 0
-    ? t('cards.route.alternative.direct', counts)
-    : t('cards.route.alternative.directThrough', { ...counts, wordList });
-}
-
 /** Whether the panel opens on the plan's most direct way (`openingWay`). */
 function opensDirect(route: Route): boolean {
   const direct = route.direct;
@@ -226,7 +191,7 @@ function opensDirect(route: Route): boolean {
  * Whether a walk still waits on the pick between the way through what the
  * player keeps out of and the way round (`Route.keptOut`, todo 806). The most
  * direct way on screen is itself the pick: it is neither of the two cards'
- * ways, and its row names what it crosses.
+ * ways, and its card names what it crosses.
  */
 export function awaitsKeptOutPick(route: Route | null, chosen: Way, picked: boolean): boolean {
   return route?.keptOut !== undefined && !picked && chosen !== 'direct';
@@ -281,57 +246,6 @@ export function factsOf(steps: readonly RouteStep[]): StretchFacts {
     }),
     heading
   };
-}
-
-/**
- * Where another way leaves this one and comes back: the rooms it walks
- * between two rooms both ways share, against the ones this way walks there.
- * `from` is the first step of ours it replaces; `to` the last (from − 1 where
- * it replaces none).
- */
-export interface Fork {
-  way: Way;
-  from: number;
-  to: number;
-  theirs: readonly RouteStep[];
-}
-
-export function forksOf(base: Route, way: Way, other: Route): Fork[] {
-  const ours = new Map<string, number>();
-  base.steps.forEach((step, index) => {
-    if (!ours.has(step.to)) ours.set(step.to, index);
-  });
-  const out: Fork[] = [];
-  let left = -1;
-  let start: number | null = null;
-  other.steps.forEach((step, index) => {
-    const at = ours.get(step.to);
-    if (at === undefined) {
-      if (start === null) start = index;
-      return;
-    }
-    if (start !== null) {
-      out.push({ way, from: left + 1, to: at - 1, theirs: other.steps.slice(start, index) });
-      start = null;
-    }
-    left = at;
-  });
-  if (start !== null)
-    out.push({ way, from: left + 1, to: base.steps.length - 1, theirs: other.steps.slice(start) });
-  return out.filter((fork) => worthSaying(base, fork));
-}
-
-/** A fork of a room or two through the same kind of rooms is not a choice worth a line. */
-function worthSaying(base: Route, fork: Fork): boolean {
-  const ours = base.steps.slice(fork.from, fork.to + 1);
-  const theirs = factsOf(fork.theirs);
-  const mine = factsOf(ours);
-  return (
-    Math.abs(fork.theirs.length - ours.length) >= tuning().routeForkRooms ||
-    theirs.gates.join() !== mine.gates.join() ||
-    theirs.worst !== mine.worst ||
-    theirs.unweighed !== mine.unweighed
-  );
 }
 
 /** Health after each step, as a share of the bar, and whether a rest came first. */

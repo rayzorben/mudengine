@@ -1,0 +1,131 @@
+/**
+ * The ways to a room, as cards under the route panel's head: one each, its
+ * steps the largest figure, then how many more that is than the fewest, what
+ * its lairs cost and what it gets or crosses. The card of the way on screen
+ * is pressed and says so; pressing another puts that way on screen. Nothing
+ * is walked by a card. See `mudengine-ui` › `parts/map.md`, *The ways are
+ * cards under the head*.
+ */
+import Icon from './Icon';
+import { keepFocus } from '../lib/focus';
+import { t } from '../lib/i18n';
+import { GRADE_TONE, shareGrade } from '../lib/route';
+import { wayName, type Way } from '../lib/routeViews';
+import type { WayCard } from '../lib/routeWays';
+
+interface RouteWaysProps {
+  cards: readonly WayCard[];
+  /** The way on screen, which may be none of the cards' (a kept-out pick). */
+  chosen: Way;
+  onChoose(way: Way): void;
+}
+
+interface WayChip {
+  key: string;
+  tone: 'bad' | 'warn' | 'off';
+  words: string;
+}
+
+/** A card's chips: the room that kills or its worst lair, its lairs, then what it gets, spends and crosses. */
+function chipsOf({ facts, gets, uses, through }: WayCard): WayChip[] {
+  const chips: WayChip[] = [];
+  const grade = shareGrade(facts.worst, facts.deadly);
+  if (facts.deadly) chips.push({ key: 'worst', tone: 'bad', words: t('cards.route.stepDeadly') });
+  else if (facts.worst !== null)
+    chips.push({
+      key: 'worst',
+      tone: (grade === null ? undefined : GRADE_TONE[grade]) ?? 'off',
+      words: t('cards.route.ways.worst', { percent: Math.round(facts.worst * 100) })
+    });
+  if (facts.lairs > 0)
+    chips.push({
+      key: 'lairs',
+      tone: 'off',
+      words:
+        facts.lairs === 1
+          ? t('cards.route.legs.lairOne')
+          : t('cards.route.legs.lairMany', { count: facts.lairs })
+    });
+  // A lair nobody weighed is said as that, never as no lairs.
+  if (facts.unweighed > 0)
+    chips.push({
+      key: 'unweighed',
+      tone: 'off',
+      words:
+        facts.unweighed === 1
+          ? t('cards.route.keptOut.unweighed.one')
+          : t('cards.route.keptOut.unweighed.many', { count: facts.unweighed })
+    });
+  if (facts.lairs === 0 && facts.unweighed === 0)
+    chips.push({ key: 'lairs', tone: 'off', words: t('cards.route.keptOut.noLairs') });
+  if (gets !== null)
+    chips.push({
+      key: 'gets',
+      tone: 'warn',
+      words: t('cards.route.fetch.title', { itemName: gets })
+    });
+  if (uses !== null)
+    chips.push({ key: 'uses', tone: 'off', words: t('cards.route.ways.uses', { itemList: uses }) });
+  if (through.length > 0)
+    chips.push({
+      key: 'through',
+      tone: 'warn',
+      words: t('cards.route.keptOut.through', { wordList: through.join(', ') })
+    });
+  return chips;
+}
+
+export default function RouteWays({ cards, chosen, onChoose }: RouteWaysProps) {
+  if (cards.length === 0) return null;
+  // *Fewest steps* is said only where another card takes more.
+  const differ = cards.some((card) => card.more > 0);
+  return (
+    <div aria-label={t('cards.route.ways.ask')} className="route-ways" role="group">
+      <span className="route-choice-ask">{t('cards.route.ways.ask')}</span>
+      {cards.map((card) => {
+        const on = card.way === chosen;
+        const steps = card.route.steps.length;
+        return (
+          <button
+            aria-pressed={on}
+            className="route-way route-way-card"
+            data-way={card.way}
+            key={card.way}
+            onClick={() => onChoose(card.way)}
+            onMouseDown={keepFocus}
+            title={on ? undefined : t('cards.route.otherWayTooltip')}
+            type="button"
+          >
+            <span className="route-way-name">{wayName(card.way)}</span>
+            <span className="route-way-steps">
+              <strong>{steps}</strong>{' '}
+              {steps === 1 ? t('cards.route.ways.steps.one') : t('cards.route.ways.steps.many')}
+            </span>
+            {(card.more > 0 || differ) && (
+              <span className="route-way-cost">
+                {card.more === 0
+                  ? t('cards.route.ways.fewest')
+                  : card.more === 1
+                    ? t('cards.route.ways.more.one')
+                    : t('cards.route.ways.more.many', { count: card.more })}
+              </span>
+            )}
+            <span className="route-way-chips">
+              {chipsOf(card).map((chip) => (
+                <span className={`chip ${chip.tone}`} key={chip.key}>
+                  {chip.words}
+                </span>
+              ))}
+            </span>
+            {on && (
+              <span className="route-way-going">
+                <Icon name="check" />
+                {t('cards.route.ways.going')}
+              </span>
+            )}
+          </button>
+        );
+      })}
+    </div>
+  );
+}

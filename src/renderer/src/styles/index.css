@@ -13919,6 +13919,62 @@ button.gear-clear {
 }
 
 /*
+ * The ways to a room, a card each under the head (the user, 2026-12-10, from
+ * the route planner mockups): the same tonal card, narrower, its steps the
+ * largest figure on it. The pressed card is the way on screen and says so in
+ * the accent, under its chips.
+ */
+.route-ways {
+  display: grid;
+  gap: 8px;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  padding: 4px 0 8px;
+}
+
+.route-way-card {
+  gap: 3px;
+}
+
+.route-way-name {
+  color: var(--text-lo);
+  font-size: var(--font-micro);
+}
+
+.route-way-name::first-letter {
+  text-transform: uppercase;
+}
+
+.route-way-card[aria-pressed='true'] > .route-way-name {
+  color: var(--accent);
+}
+
+.route-way-steps {
+  color: var(--text-lo);
+}
+
+.route-way-steps > strong {
+  color: var(--text-hi);
+  font-size: var(--font-title);
+  line-height: 1.1;
+}
+
+.route-way-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.route-way-going {
+  align-items: center;
+  color: var(--accent);
+  display: inline-flex;
+  font-size: var(--font-micro);
+  font-weight: 600;
+  gap: 4px;
+  margin-top: auto;
+}
+
+/*
  * Getting an item, as a step of the way (the user, 2026-12-02): a tonal card
  * in the pending hue, so the one step that leaves the way is the one that
  * stands out of it, with its switch and, for a room spell, the items that
@@ -14020,69 +14076,6 @@ button.gear-clear {
   background: var(--pending);
   border-color: var(--pending);
   box-shadow: inset 0 0 0 2px var(--ink-card);
-}
-
-/*
- * The alternatives, offered rather than substituted: which of the routes to
- * walk is a judgement about the character's own state that the panel cannot
- * make. A disclosure on its own row above the steps — closed, one line
- * saying how many; open, one row per route with its own `Show` — so the plan
- * on screen stays the one the button at the top walks until somebody says
- * otherwise.
- */
-.route-alternatives {
-  color: var(--text-lo);
-  padding: 4px 0 0;
-}
-
-.route-alternatives > button {
-  align-items: center;
-  display: inline-flex;
-  gap: 4px;
-}
-
-.route-alternatives > ul {
-  list-style: none;
-  margin: 0;
-  padding: 2px 0 0 4px;
-}
-
-.route-alternatives > ul > li {
-  align-items: center;
-  display: flex;
-  gap: 8px;
-  padding: 1px 0;
-}
-
-.route-alternatives > ul > li > span {
-  flex: 1 1 auto;
-  min-width: 0;
-}
-
-/*
- * The most direct way, outside the fold whenever the plan takes more moves
- * (the user, 2026-10-23): an accent tint, the one alternative read without
- * opening the list. The same tint marks it in the head once it is shown.
- */
-.route-direct {
-  align-items: center;
-  background: color-mix(in srgb, var(--accent) var(--tone-weak), transparent);
-  border-radius: var(--r-control);
-  color: var(--text-hi);
-  display: flex;
-  gap: 8px;
-  margin: 0 0 4px;
-  padding: 3px 4px 3px 8px;
-}
-
-.route-direct > svg {
-  color: var(--accent);
-  flex: 0 0 auto;
-}
-
-.route-direct > span {
-  flex: 1 1 auto;
-  min-width: 0;
 }
 
 /*
@@ -14215,34 +14208,16 @@ button.gear-clear {
   white-space: nowrap;
 }
 
-:is(.route-legs, .route-fork) [data-tone='warn'] {
+.route-legs [data-tone='warn'] {
   color: var(--pending);
 }
 
-:is(.route-legs, .route-fork) :is([data-tone='bad'], [data-tone='worse']) {
+.route-legs [data-tone='bad'] {
   color: var(--danger);
-}
-
-:is(.route-legs, .route-fork) [data-tone='better'] {
-  color: var(--ok);
 }
 
 .route-leg > .route-steps {
   margin: 2px 0 2px;
-}
-
-.route-fork {
-  align-items: baseline;
-  color: var(--text-lo);
-  display: flex;
-  font-size: var(--font-micro);
-  gap: 8px;
-  padding: 1px 0;
-}
-
-.route-fork > span {
-  flex: 1 1 auto;
-  min-width: 0;
 }
 
 /*

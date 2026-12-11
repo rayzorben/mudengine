@@ -70,36 +70,31 @@ describe('the route panel offering the most direct way', () => {
   const walk = (): void => {
     act(() => button((node) => node.props.className === 'route-run').props.onClick());
   };
-  const directRows = (): ReactTestInstance[] =>
+  /** The ways' cards, in the order drawn, each with whether it is the way on screen. */
+  const cards = (): Array<[string, boolean]> =>
     panel
       .root()
-      .findAll(
-        (node) => node.props.className === 'route-direct' && node.props['data-way'] === 'direct'
-      );
+      .findAll((node) => node.type === 'button' && node.props['data-way'] !== undefined)
+      .map((node) => [node.props['data-way'], node.props['aria-pressed']]);
 
   /* The user, 2026-12-10: the most direct way is the one shown first. */
-  it('opens on it, and walking walks its steps', async () => {
+  it('opens on it, its card first and pressed, and walking walks its steps', async () => {
     const walked = await drawn();
-    // On screen as drawn, so it is no row among the alternatives.
-    expect(directRows()).toHaveLength(0);
-    expect(panel.root().findAll((node) => node.props.className === 'chip direct')).toHaveLength(1);
+    expect(cards()).toEqual([
+      ['direct', true],
+      ['plan', false]
+    ]);
     walk();
     expect(walked.map((route) => route.steps.map((each) => each.to))).toEqual([['3/781', '3/782']]);
   });
 
-  it('lists the priced plan as an alternate, the most direct way outside the fold once it is shown', async () => {
+  it('shows the priced plan when its card is pressed, and walks that', async () => {
     const walked = await drawn();
-    const fold = panel
-      .root()
-      .find((node) => node.props.className === 'route-alternatives')
-      .find((node) => node.type === 'button' && node.props['aria-expanded'] === false);
-    act(() => fold.props.onClick());
-    const row = panel
-      .root()
-      .find((node) => node.type === 'li' && node.props['data-way'] === 'plan');
-    act(() => row.find((node) => node.type === 'button').props.onClick());
-    // No disclosure is opened: the row is on screen as drawn.
-    expect(directRows()).toHaveLength(1);
+    act(() => button((node) => node.props['data-way'] === 'plan').props.onClick());
+    expect(cards()).toEqual([
+      ['direct', false],
+      ['plan', true]
+    ]);
     walk();
     expect(walked.map((route) => route.steps)).toEqual([plan.steps]);
   });

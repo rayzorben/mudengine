@@ -3417,12 +3417,6 @@ const TUNING_DEFAULTS = {
      */
     routeAreaRooms: 3,
     /**
-     * How many rooms longer or shorter another way's detour must be before a
-     * leg names it, when it crosses the same gates and lairs. A room or two
-     * round a corner is the same way.
-     */
-    routeForkRooms: 3,
-    /**
      * The share of the bar a lair takes for the route panel's views to draw
      * it in amber, and give it its figure on the Line view. Red is main's
      * `deadly`, never this.
