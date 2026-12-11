@@ -26,6 +26,7 @@ import {
   directSentence,
   factsOf,
   named,
+  awaitsKeptOutPick,
   openingWay,
   plannedWays,
   roundWay,
@@ -328,8 +329,9 @@ export default function RoutePanel({
   /**
    * Which of the two ways a kept-out choice offers the reader has picked
    * (todo 806): through what `movement.keepOutOf` names, or round it. Null
-   * until they pick, and nothing walks while it is — the choice is theirs,
-   * and a default would be the client making it. Dropped with the plan.
+   * until they pick, and neither walks until then. The most direct way the
+   * panel opens on walks without a pick (`awaitsKeptOutPick`). Dropped with
+   * the plan.
    */
   const [crossing, setCrossing] = useState<'through' | 'round' | null>(null);
   /** Whether the reader said to pay a way's fares over their share (`Route.fare`). */
@@ -671,7 +673,7 @@ export default function RoutePanel({
       }
       // A way through what the player keeps out of is walked only once they
       // have chosen between it and the way round (todo 806).
-      if (route?.keptOut !== undefined && crossing === null) {
+      if (awaitsKeptOutPick(route, chosen, crossing !== null)) {
         setRefused(t('cards.route.keptOut.chooseFirst'));
         return;
       }
@@ -767,6 +769,7 @@ export default function RoutePanel({
     [
       fetches,
       fetching,
+      chosen,
       crossing,
       paying,
       forLoop,
@@ -814,7 +817,7 @@ export default function RoutePanel({
   /** Whether a kept-out choice is still waiting on the reader. See `crossing`. */
   const fare = route?.fare;
   const choosing =
-    (route?.keptOut !== undefined && crossing === null) ||
+    awaitsKeptOutPick(route, chosen, crossing !== null) ||
     (fare !== undefined && fareOverShare(fare) && !paying);
   /** True when there is a plan on screen that could actually be walked. */
   const walkable = shown !== null && !shown.blocked && shown.steps.length > 0 && !choosing;
@@ -1099,8 +1102,8 @@ export default function RoutePanel({
                   )}
                   {/* The way through what the player keeps out of, and the
                   way round it, side by side (todo 806): steps and what each
-                  is expected to cost, and nothing walks until one is picked.
-                  A choice the client would otherwise make for them. */}
+                  is expected to cost. Neither walks until one is picked; the
+                  most direct way the panel opens on walks without it. */}
                   <PlanFights
                     fights={
                       (chosen === 'direct' || shown.needs !== undefined ? shown : route).fights

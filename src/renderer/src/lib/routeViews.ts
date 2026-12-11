@@ -171,10 +171,10 @@ export function areasBetween(steps: readonly RouteStep[], cuts: readonly number[
  * planned its items fetched first, that way (`Route.unlocks`), so the fetch
  * is read as a step of a way and not as a refusal.
  *
- * The most direct way is passed over where it crosses something the player
- * keeps out of that the plan does not, and while the choice between the way
- * through and the way round is still open (`Route.keptOut`): crossing one is
- * the player's pick, never the opening.
+ * It is the opening whatever it crosses (the user, 2026-12-10: the most
+ * direct way all of the time), a way or place the player keeps out of too:
+ * its steps wear the word, and the two kept-out cards stay above it for the
+ * way weighed for danger and the way round.
  */
 export function openingWay(route: Route | null): Way {
   if (route === null) return 'plan';
@@ -219,10 +219,17 @@ export function directSentence(plan: Route, direct: Route): string {
 /** Whether the panel opens on the plan's most direct way (`openingWay`). */
 function opensDirect(route: Route): boolean {
   const direct = route.direct;
-  if (direct === undefined || direct.blocked || direct.steps.length === 0) return false;
-  if (route.keptOut !== undefined) return false;
-  const planned = new Set(crossedWords(route));
-  return crossedWords(direct).every((word) => planned.has(word));
+  return direct !== undefined && !direct.blocked && direct.steps.length > 0;
+}
+
+/**
+ * Whether a walk still waits on the pick between the way through what the
+ * player keeps out of and the way round (`Route.keptOut`, todo 806). The most
+ * direct way on screen is itself the pick: it is neither of the two cards'
+ * ways, and its row names what it crosses.
+ */
+export function awaitsKeptOutPick(route: Route | null, chosen: Way, picked: boolean): boolean {
+  return route?.keptOut !== undefined && !picked && chosen !== 'direct';
 }
 
 /** The word most rooms of a leg carry, the first of equals. */

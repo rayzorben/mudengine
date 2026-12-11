@@ -8,6 +8,7 @@ import {
   factsOf,
   forksOf,
   healthAlong,
+  awaitsKeptOutPick,
   openingWay,
   runDeathAlong,
   waysOf,
@@ -134,25 +135,38 @@ describe('the way a plan opens on', () => {
       expect(openingWay(route(long, { direct: fetching }))).toBe('direct');
     });
 
-    it('is not a way through something kept out of that the plan does not cross', () => {
+    it('is that way where it crosses something kept out of that the plan does not', () => {
       const through = route([step('Vortex', { keptOut: 'vortex' })], { fewest: true });
-      // Positive control: the same way with no word on it is the opening.
-      expect(openingWay(route(long, { direct }))).toBe('direct');
-      expect(openingWay(route(long, { direct: through }))).toBe('plan');
-      // A plan that crosses the word already, as a walk out of the place does, opens on it.
-      const inside = [step('Vortex', { keptOut: 'vortex' }), ...long];
-      expect(openingWay(route(inside, { direct: through }))).toBe('direct');
+      expect(openingWay(route(long, { direct: through }))).toBe('direct');
     });
 
-    it('is not opened on while the way through and the way round are still to choose between', () => {
+    it('is that way while the way through and the way round are still to choose between', () => {
       const choice = { words: ['vortex'], round: route(long) };
-      expect(openingWay(route(long, { direct, keptOut: choice }))).toBe('plan');
+      expect(openingWay(route(long, { direct, keptOut: choice }))).toBe('direct');
     });
 
     it('is not a refused or empty way', () => {
       expect(openingWay(route(long, { direct: refused() }))).toBe('plan');
       expect(openingWay(route(long, { direct: route([]) }))).toBe('plan');
     });
+  });
+});
+
+describe('a walk waiting on the kept-out pick', () => {
+  const long = [step('Road'), step('Road'), step('Road')];
+  const direct = route([step('Vortex', { keptOut: 'vortex' })], { fewest: true });
+  const choosing = route(long, { direct, keptOut: { words: ['vortex'], round: route(long) } });
+
+  it('waits on the plan and its alternatives until a card is picked', () => {
+    expect(awaitsKeptOutPick(choosing, 'plan', false)).toBe(true);
+    expect(awaitsKeptOutPick(choosing, 'another', false)).toBe(true);
+    expect(awaitsKeptOutPick(choosing, 'plan', true)).toBe(false);
+  });
+
+  it('does not wait on the most direct way, or where there is no choice', () => {
+    expect(awaitsKeptOutPick(choosing, 'direct', false)).toBe(false);
+    expect(awaitsKeptOutPick(route(long, { direct }), 'plan', false)).toBe(false);
+    expect(awaitsKeptOutPick(null, 'plan', false)).toBe(false);
   });
 });
 
