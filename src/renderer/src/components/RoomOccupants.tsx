@@ -134,6 +134,11 @@ export default function RoomOccupants({
             {who.charmed && (
               <span className="chip quiet">{t('cards.room.occupant.charmedChip')}</span>
             )}
+            {who.petrified && (
+              <span className="chip quiet" title={t('cards.room.occupant.petrifiedTitle')}>
+                {t('cards.room.occupant.petrifiedChip')}
+              </span>
+            )}
             {odds !== undefined && <OddsChip name={who.name} odds={odds} />}
           </li>
         );

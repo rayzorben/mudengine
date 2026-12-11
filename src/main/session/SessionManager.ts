@@ -40,8 +40,8 @@ import { RestAway } from '../automation/RestAway';
 import { AutoKeys } from '../automation/AutoKeys';
 import { Supplies } from '../automation/Supplies';
 import { Remotes } from '../automation/Remotes';
-import { RecoveredCorpse } from '../automation/RecoveredCorpse';
 import { afterDeath, type AfterDeath } from './afterDeath';
+import { emptied, type Emptied } from './emptied';
 import { Afk } from '../automation/Afk';
 import { Attendance } from '../automation/Attendance';
 import { SessionSwitches } from '../automation/SessionSwitches';
@@ -395,7 +395,7 @@ export class SessionManager {
   private readonly stealth: AutoStealth;
   /** Going back for the kit after a death. See `GearRecovery`. */
   private readonly recoverGear: GearRecovery;
-  private readonly corpse: RecoveredCorpse;
+  private readonly corpse: Emptied;
   private readonly owed: RecoveredLoot;
   /** The saved gear held from a death (todo 82) and the death pile's pick-up (`afterDeath.ts`). */
   private readonly deaths: AfterDeath;
@@ -1053,7 +1053,6 @@ export class SessionManager {
       ...trip,
       busy: escaping
     });
-    this.corpse = new RecoveredCorpse(automation, this.queue, () => this.tracker.current, reports);
     this.owed = new RecoveredLoot(this.queue, () => this.tracker.current, this.vocabulary, notice);
     const publish = () => this.publishCharacter();
     const record = { tracker: this.tracker, vocabulary: this.vocabulary, publish };
@@ -1605,6 +1604,7 @@ export class SessionManager {
     this.safety = new Safety(safetyParts, safetySession);
     this.rowOverrides = new RowOverrides(automation, { notice });
     this.fleeGoto = new FleeGoto(safetyParts, safetySession);
+    this.corpse = emptied(automation, reports, safetyParts, this.vocabulary);
 
     this.publisher.useSecret(login.password);
     this.learner = new LoginLearner(login, deps.learnedLogin, notice);

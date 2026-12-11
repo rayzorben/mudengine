@@ -1321,6 +1321,7 @@ describe('holding while hurt', () => {
             uncertain: true,
             costly: 'never',
             charmed: false,
+            petrified: false,
             hidden: false,
             free: false
           }
@@ -2429,6 +2430,7 @@ describe('a stop that states its own clock', () => {
             uncertain: false,
             costly: 'never',
             charmed: false,
+            petrified: false,
             hidden: false,
             free: false
           }

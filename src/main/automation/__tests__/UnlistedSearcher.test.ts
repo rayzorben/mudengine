@@ -30,6 +30,7 @@ const here = (names: string[], arrival = 1): CharacterState => ({
       uncertain: false,
       costly: 'never',
       charmed: false,
+      petrified: false,
       hidden: false,
       free: false
     }))

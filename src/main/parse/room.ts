@@ -322,6 +322,7 @@ function playerHere(
     uncertain: false,
     costly: 'never',
     charmed: false,
+    petrified: false,
     hidden,
     free: false
   };
@@ -1244,8 +1245,9 @@ export class RoomTracker {
         ...fresh,
         // A charmed monster stays a monster whatever a listing says, and a
         // player marked free-to-attack stays one. Both were read off the line.
-        kind: who.charmed ? 'mob' : who.free || who.hidden ? 'player' : fresh.kind,
+        kind: who.charmed || who.petrified ? 'mob' : who.free || who.hidden ? 'player' : fresh.kind,
         charmed: who.charmed,
+        petrified: who.petrified,
         hidden: who.hidden,
         free: who.free
       };

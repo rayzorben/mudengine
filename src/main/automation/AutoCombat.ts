@@ -82,6 +82,7 @@ import { avoided, fledForgetMs, type FledEntry } from '../../shared/fled';
 import type { Block } from '../../shared/blocks';
 import { NO_ATTACK_SPELL_LORE, type AttackSpellLore } from '../../shared/lore';
 import {
+  canBeFought,
   healthLeft,
   standingOf,
   sameVisit,
@@ -89,6 +90,7 @@ import {
   type RoomOccupant
 } from '../../shared/character';
 import { attackAim, castAimedAt, occupantNamed } from '../../shared/aim';
+import { readTimeLeft } from '../../shared/timeLeft';
 import { PLAIN_ATTACK_VERB } from '../../shared/attackOptions';
 import { commandOf, REREAD_ROOM } from '../../shared/commands';
 import {
@@ -145,6 +147,7 @@ import { mobKey, nameAnswersTo, type WorldSpell } from '../../shared/world';
 import { tuning } from '../app/tuning';
 import type { SessionModule } from './Module';
 import { BrokenFight } from './BrokenFight';
+import { BossFlags } from './BossFlags';
 import { NoEffect } from './NoEffect';
 import { AttackLast, type Reattack } from './AttackLast';
 
@@ -468,6 +471,8 @@ export class AutoCombat implements SessionModule {
   private readonly cannotBackstabWith = new Set<string>();
   /** Monsters the server said the hand cannot hurt (todo 46). */
   private readonly noEffect = new NoEffect();
+  /** Bosses the server said this character is flagged for and cannot fight yet. */
+  private readonly flags = new BossFlags();
   /**
    * Rounds counted **since the last look**, for `refreshRounds`.
    *
@@ -737,6 +742,7 @@ export class AutoCombat implements SessionModule {
     this.refused.clear();
     this.cannotBackstabWith.clear();
     this.noEffect.reset();
+    this.flags.reset();
     this.spell.reset();
     this.last.reset();
     this.sentAttack = null;
@@ -794,7 +800,7 @@ export class AutoCombat implements SessionModule {
   /** Whether a room's listing names something a quest run or the hunt wants dead. */
   private wantedHere(state: CharacterState): boolean {
     if (this.wanted.size === 0 && this.hunted.size === 0) return false;
-    return state.room.occupants.some((who) => who.kind === 'mob' && this.isWanted(who.name));
+    return state.room.occupants.some((who) => canBeFought(who) && this.isWanted(who.name));
   }
 
   private isWanted(name: string): boolean {
@@ -1129,6 +1135,27 @@ export class AutoCombat implements SessionModule {
         this.answeredNo(null);
         return;
       }
+
+      /*
+       * `You cannot engage the ancient dragon again so soon! (42m remaining)`
+       * opens no fight and spends nothing, and the same attack earns the same
+       * line until the flag ends. The monster is declined for the time stated,
+       * and so is every other of its name: the flag is on the type.
+       */
+      case 'boss-flagged':
+      case 'attack-forbidden': {
+        const target = block.groups['target'];
+        const left = readTimeLeft(block.groups['left'] ?? '');
+        if (target === undefined || left === null) return;
+        this.flags.heard(target, left, Date.now());
+        if (block.type === 'boss-flagged') return;
+        this.events.notice?.(
+          t('automation.combat.bossFlagged', { target, left: block.groups['left'] ?? '' }),
+          'boss-flag'
+        );
+        this.answeredNo(target);
+        return;
+      }
       default:
         return;
     }
@@ -1331,7 +1358,7 @@ export class AutoCombat implements SessionModule {
      * a row leaves alone protects is left to `choose`, which says why.
      */
     const standing = state.room.occupants.filter(
-      (who) => who.kind === 'mob' && !swinging.some((hit) => mobKey(hit.name) === mobKey(who.name))
+      (who) => canBeFought(who) && !swinging.some((hit) => mobKey(hit.name) === mobKey(who.name))
     );
     // Nothing swinging is nothing to hit back at; `engage` has the room.
     if (swinging.length === 0) return false;
@@ -1854,7 +1881,10 @@ export class AutoCombat implements SessionModule {
    * rather than leaving somebody to guess between four settings.
    */
   private choose(state: CharacterState): Choice | null {
-    const mobs = state.room.occupants.filter((who) => who.kind === 'mob');
+    const now = Date.now();
+    const mobs = state.room.occupants.filter(
+      (who) => canBeFought(who) && !this.flags.flagged(who.name, now)
+    );
     if (mobs.length === 0) return null;
     const me = standingOf(state);
 

@@ -209,6 +209,8 @@ export interface ServerDraft {
   mobRules: MobRule[];
   /** Whether a hang-up here is charged; null leaves it to the options file. See `Server.hangPenalties`. */
   hangPenalties: boolean | null;
+  /** Whether bosses here drop into lootboxes. See `Server.lootboxes`. */
+  lootboxes: boolean;
   /** How this realm is asked where a character stands. See `Server.locate`. */
   locate: LocateWord;
   /** What this realm calls the coins it renamed. See `Server.coins`. */
@@ -918,6 +920,7 @@ export function asServerDraft(value: unknown): ServerDraft | null {
     // through, so a row means one thing whichever door it arrived at.
     mobRules: normalizeMobRules(value['mobRules']),
     hangPenalties: typeof value['hangPenalties'] === 'boolean' ? value['hangPenalties'] : null,
+    lootboxes: value['lootboxes'] === true,
     locate: asLocateWord(value['locate']) ?? DEFAULT_LOCATE,
     coins: asCoinNames(value['coins']),
     fleeGoto: text(value['fleeGoto']).slice(0, 120)

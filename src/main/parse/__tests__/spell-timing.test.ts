@@ -191,6 +191,39 @@ describe('the stat sheet’s countdowns', () => {
     expect(left).toEqual({ 'protection from evil': 90, bless: 174 });
   });
 
+  /*
+   * The time left past five minutes is minutes, hours or days, rounded down
+   * (the realm's handoff, 2026-12-06, section 7; no capture until 2026-12-20).
+   * Read as seconds only, `(6m)` stayed on the sentence, the sheet named no
+   * buff, and both were taken as ended.
+   */
+  it('read minutes and hours, at the low end of what each states', () => {
+    const { tracker, feed, ask, at } = feeder();
+    feed('[HP=86/MA=18]:', 'flush');
+    feed('Name: Festus Marcus                    Lives/CP:      9/2');
+    feed('[HP=86/MA=18]:', 'flush');
+    feed('You cast protection from evil, and Festus is surrounded in a white glow!');
+    feed('You feel safe from evil!');
+    feed('You cast bless on Festus!');
+    feed('You feel lucky!');
+
+    ask('st');
+    feed('Name: Festus Marcus                    Lives/CP:      9/2');
+    feed('Willpower: 50     Charm:   50          MagicRes:       47');
+    feed('You feel safe from evil! (6m)');
+    feed('You feel lucky! (2h)');
+    feed('[HP=86/MA=6]:', 'flush');
+
+    const now = at();
+    const left = Object.fromEntries(
+      tracker.current.buffs.map((buff) => [
+        buff.spell,
+        buff.expiresAt === undefined ? null : Math.round((buff.expiresAt - now) / 1000)
+      ])
+    );
+    expect(left).toEqual({ 'protection from evil': 360, bless: 7200 });
+  });
+
   /* An effect nothing has taught is left alone rather than guessed at. */
   it('ignore a countdown for an effect never seen after a cast', () => {
     const { tracker, feed, ask } = feeder();

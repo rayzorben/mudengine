@@ -26,6 +26,7 @@ import {
 import { confuses, frightens, holdsMovement, poisons } from '../../shared/spellcraft';
 import type { BelongingsSink } from '../../shared/belongings';
 import type { Block } from '../../shared/blocks';
+import { TIME_LEFT, readTimeLeft, type TimeLeft } from '../../shared/timeLeft';
 import { tuning } from '../app/tuning';
 import type { WorldGraph } from '../world/WorldGraph';
 import type { Expectations } from './expectations';
@@ -67,6 +68,23 @@ interface SelfCast {
 
 /** A list-size bound on the buffs, not a knob: nothing legitimate holds this many. */
 const KEPT_BUFFS = 15;
+
+/** A sheet line that ends in its time left: `You feel safe from evil! (90s)`, `(6m)`. */
+const TIMED_LINE = new RegExp(String.raw`^(?<line>.+?)\s*\((?<left>${TIME_LEFT})\)$`);
+
+/**
+ * When a buff ends, from the time left its sheet line printed. The server
+ * rounds down, so the line states a range, and its low end is taken. A clock
+ * already kept that falls inside the range is finer than the line and stays.
+ */
+function endOf(buff: ActiveBuff, left: TimeLeft, at: number): number {
+  const earliest = at + left.atLeast * 1000;
+  const held = buff.expiresAt;
+  if (held !== undefined && held !== null && held >= earliest && held < at + left.under * 1000) {
+    return held;
+  }
+  return earliest;
+}
 
 /**
  * Whether a line nothing recognised is shaped like an effect sentence: one
@@ -520,14 +538,14 @@ export class EffectTracker {
    */
   private readSheet(s: CharacterState, text: string, at: number): ActiveBuff[] {
     const up = new Set<string>();
-    const timers = new Map<string, number>();
+    const timers = new Map<string, TimeLeft>();
     const printed: string[] = [];
     for (const raw of text.split(/\r?\n/)) {
       const line = raw.trim();
       if (line.length === 0) continue;
-      const timed = /^(?<line>.+?)\s*\((?<seconds>\d+)s\)$/.exec(line);
+      const timed = TIMED_LINE.exec(line);
       const sentence = timed?.groups?.['line'] ?? line;
-      const seconds = timed ? Number(timed.groups?.['seconds']) : null;
+      const left = timed ? readTimeLeft(timed.groups?.['left'] ?? '') : null;
       const names = this.spellsBegunBy(sentence);
       // Only a line that accounted for nothing is a candidate effect: a
       // sentence the frames or the learned onset map already turned into a
@@ -535,9 +553,7 @@ export class EffectTracker {
       if (names.length === 0) printed.push(sentence);
       for (const name of names) {
         up.add(spellKey(name));
-        if (seconds !== null && Number.isFinite(seconds)) {
-          timers.set(spellKey(name), at + seconds * 1000);
-        }
+        if (left !== null) timers.set(spellKey(name), left);
       }
     }
     // Before the keeping below, because it adds to `up`: an effect this sheet
@@ -549,11 +565,8 @@ export class EffectTracker {
       const names = buffNames(buff);
       const listed = names.some((name) => up.has(spellKey(name)));
       if (!listed && this.knowsStart(buff)) continue;
-      const expiresAt = names
-        .map((name) => timers.get(spellKey(name)))
-        .find((v) => v !== undefined);
-      // The server's statement, so it overwrites any earlier `expiresAt`.
-      kept.push(expiresAt === undefined ? { ...buff } : { ...buff, expiresAt });
+      const left = names.map((name) => timers.get(spellKey(name))).find((v) => v !== undefined);
+      kept.push(left === undefined ? { ...buff } : { ...buff, expiresAt: endOf(buff, left, at) });
     }
     this.settlePending(up, at);
     // A newly named effect that nothing on the list already covers. Appended

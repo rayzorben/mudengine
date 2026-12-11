@@ -11,6 +11,7 @@ const occupant = (name: string, mob?: string): RoomOccupant => ({
   uncertain: false,
   costly: 'never',
   charmed: false,
+  petrified: false,
   hidden: false,
   free: false,
   ...(mob === undefined ? {} : { mob: { name: mob, rawName: name } as RoomOccupant['mob'] })

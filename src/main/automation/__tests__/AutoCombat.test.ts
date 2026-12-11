@@ -5440,6 +5440,61 @@ describe('a weapon that cannot hurt the monster', () => {
 });
 
 /*
+ * A boss this character is flagged for (the realm's handoff to client
+ * developers, 2026-12-06, section 3; no capture until 2026-12-20). The room
+ * marks it `(Petrified)`, every attack on it is refused, and the other
+ * monsters in the room are fought as usual.
+ */
+describe('a boss this character is flagged for', () => {
+  const room = (...names: string[]): CharacterState['room'] => ({
+    ...EMPTY_CHARACTER.room,
+    occupants: names.map((name) => mob(name, 'hostile'))
+  });
+
+  it('is not attacked while the room marks it petrified, and the one beside it is', () => {
+    const alone = make(combat());
+    alone.onCharacter(state({ room: room('ancient dragon (Petrified)') }));
+    drain();
+    expect(sent).toEqual([]);
+
+    const auto = make(combat());
+    auto.onCharacter(state({ room: room('ancient dragon (Petrified)', 'orc guard') }));
+    drain();
+    expect(sent).toEqual(['a orc guard']);
+  });
+
+  it('stops attacking a monster the server refuses, for the time it states, and says so', () => {
+    const auto = make(combat());
+    auto.onCharacter(state({ room: room('ancient dragon') }));
+    drain();
+    expect(sent).toEqual(['a ancient dragon']);
+    auto.onBlock(block('attack-forbidden', { target: 'ancient dragon', left: '42m' }));
+    expect(notices).toContain(
+      t('automation.combat.bossFlagged', { target: 'ancient dragon', left: '42m' })
+    );
+
+    vi.advanceTimersByTime(tuning().combat.engageCooldownMs + 1);
+    auto.onCharacter(state({ room: room('ancient dragon') }));
+    drain();
+    expect(sent).toEqual(['a ancient dragon']);
+
+    // Positive control: past the high end of 42m the same monster is attacked again.
+    vi.advanceTimersByTime(43 * 60 * 1000);
+    auto.onCharacter(state({ room: room('ancient dragon') }));
+    drain();
+    expect(sent).toEqual(['a ancient dragon', 'a ancient dragon']);
+  });
+
+  it('does not open on a boss the kill just flagged, before the room shows the tag', () => {
+    const auto = make(combat());
+    auto.onBlock(block('boss-flagged', { target: 'ancient dragon', left: '5h' }));
+    auto.onCharacter(state({ room: room('ancient dragon') }));
+    drain();
+    expect(sent).toEqual([]);
+  });
+});
+
+/*
  * Attacking last in a party (`AttackLast`): a member's attack is answered with
  * the fight's own attack at their monster, and nothing else is sent for it.
  */

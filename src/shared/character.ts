@@ -419,6 +419,8 @@ export interface RoomOccupant {
   costly: AlignmentCost;
   /** `(Charmed)` — a monster under somebody's control. */
   charmed: boolean;
+  /** `(Petrified)`: a boss this character is flagged for. It cannot be attacked and picks no fight with this character. */
+  petrified: boolean;
   /** `(Hidden)` — a player who is hiding. */
   hidden: boolean;
   /** `*` — the realm charges no experience to attack this player. */
@@ -2214,14 +2216,38 @@ export function fightIsRunning(state: CharacterState): boolean {
 /** A monster, or someone unknown: an occupant the client does not know is a player. */
 const notAPlayer = (occupant: RoomOccupant): boolean => occupant.kind !== 'player';
 
-/** Anything in the room that is not a player: a monster, or someone unknown. */
-export function monstersHere(state: CharacterState): boolean {
-  return state.room.occupants.some(notAPlayer);
+/**
+ * A monster this character can fight. One marked `(Petrified)` cannot be
+ * attacked by this character and picks no fight with it (`RoomOccupant.petrified`).
+ */
+export const canBeFought = (occupant: RoomOccupant): boolean =>
+  occupant.kind === 'mob' && !occupant.petrified;
+
+/**
+ * Whether a monster petrified for this character stands in the room. While
+ * one lives there the server refuses a heal on anyone but the caster (`A dark
+ * force prevents your healing magic here!`).
+ */
+export function petrifiedHere(state: CharacterState): boolean {
+  return state.room.occupants.some((occupant) => occupant.petrified);
 }
 
-/** How many in the room are not players, as `monstersHere` reads them. */
+/** Not a player, and not a monster petrified for this character. */
+const couldFight = (occupant: RoomOccupant): boolean => notAPlayer(occupant) && !occupant.petrified;
+
+/** Anything in the room that could be fought: a monster not petrified for this character, or someone unknown. */
+export function monstersHere(state: CharacterState): boolean {
+  return state.room.occupants.some(couldFight);
+}
+
+/** How many in the room could be fought, as `monstersHere` reads them. */
 export function monstersCounted(state: CharacterState): number {
-  return state.room.occupants.filter(notAPlayer).length;
+  return state.room.occupants.filter(couldFight).length;
+}
+
+/** Anything in the room that is not a player, a petrified monster included: its area spells still land. */
+export function anythingHere(state: CharacterState): boolean {
+  return state.room.occupants.some(notAPlayer);
 }
 
 /** What says a fight is here when the state does not: asked of the session, never worked out. */

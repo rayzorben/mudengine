@@ -272,6 +272,18 @@ export function withoutItem(state: CharacterState, item: string, count = 1): Cha
 }
 
 /**
+ * The pack with every one of an item gone. `Your wolf pelt has been returned
+ * to its proper place` is printed once for a weekly quest's whole stack (the
+ * realm's handoff to client developers, 2026-12-06, section 5.5) and once per
+ * item by the nightly cleanup (`GMUDServer.cs:557`), where the first line
+ * takes them all and the rest find none.
+ */
+export function withoutEvery(state: CharacterState, item: string): CharacterState {
+  const held = state.inventory.items.filter((one) => sameItem(one.name, item)).length;
+  return withoutItem(state, item, held);
+}
+
+/**
  * Puts one instance of an item in use, or takes one out of use, without
  * moving it.
  *

@@ -13566,10 +13566,12 @@ describe('a door the room listed changes state without a reprint', () => {
 /*
  * The nightly cleanup takes a `Remove@Maint` item out of the pack and says so
  * once per item (`GMUDServer.DoCleanup`, todo 01, 2026-09-17). Onto no floor:
- * the server poofs it.
+ * the server poofs it. A weekly quest's end prints the same line once for the
+ * whole stack (the realm's handoff, 2026-12-06, section 5.5), so the first
+ * line takes every one and a cleanup's further lines find none.
  */
 describe('the cleanup returning an item to its proper place', () => {
-  it('takes one instance out of the pack, and onto no floor', () => {
+  it('takes every one of the item out of the pack, and onto no floor', () => {
     const tracker = play([
       '[HP=34]:',
       'You are carrying padded helm (Head), black star key, black star key',
@@ -13577,11 +13579,13 @@ describe('the cleanup returning an item to its proper place', () => {
       'Wealth: 0 copper farthings',
       'Encumbrance: 300/3360 - None [8%]',
       '[HP=34]:',
+      'Your black star key has been returned to its proper place',
       'Your black star key has been returned to its proper place'
     ]);
     expect(
       tracker.current.inventory.items.filter((item) => item.name === 'black star key')
-    ).toHaveLength(1);
+    ).toHaveLength(0);
+    expect(tracker.current.inventory.items.map((item) => item.name)).toEqual(['padded helm']);
     expect(tracker.current.room.items).toEqual([]);
   });
 });

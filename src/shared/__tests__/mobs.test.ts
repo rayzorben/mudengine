@@ -240,7 +240,8 @@ describe('the marks the room listing hangs off a name', () => {
       name: 'giant rat',
       free: false,
       hidden: false,
-      charmed: false
+      charmed: false,
+      petrified: false
     });
   });
 
@@ -252,6 +253,20 @@ describe('the marks the room listing hangs off a name', () => {
     expect(readOccupant('giant rat (Charmed)')).toMatchObject({
       name: 'giant rat',
       charmed: true
+    });
+  });
+
+  /* The realm's handoff, 2026-12-06, section 3.2: the tag follows `(Charmed)` when both are there. */
+  it('reads a petrified boss, and one that is charmed too', () => {
+    expect(readOccupant('ancient dragon (Petrified)')).toMatchObject({
+      name: 'ancient dragon',
+      charmed: false,
+      petrified: true
+    });
+    expect(readOccupant('ancient dragon (Charmed) (Petrified)')).toMatchObject({
+      name: 'ancient dragon',
+      charmed: true,
+      petrified: true
     });
   });
 

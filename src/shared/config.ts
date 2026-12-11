@@ -319,11 +319,12 @@ export interface Server {
    */
   mobRules: MobRule[];
   /**
-   * Whether a hang-up here is charged, for every character playing here that
-   * does not say for itself; null leaves it to the options file. See
-   * `HangUpConfig.penalties`.
+   * Whether a hang-up here is charged, for every character playing here that does
+   * not say for itself; null leaves it to the options file. See `HangUpConfig.penalties`.
    */
   hangPenalties: boolean | null;
+  /** Whether bosses here drop into lootboxes the client collects; the realm menu's `Lootboxes On` says so too (`RealmMenu`). */
+  lootboxes: boolean;
   /**
    * How this realm is asked where a character stands: `rm`, or `none` for a
    * realm with no such word. A character may state its own. See `shared/locate.ts`.
@@ -331,10 +332,7 @@ export interface Server {
   locate: LocateWord;
   /** This realm's own words for the coins it renamed; absent, the stock ones. See `CoinNames`. */
   coins: CoinNames;
-  /**
-   * This realm's teleport for the last-ditch escape, literally (`sys go 1
-   * 297`); empty states none. A character's own replaces it. See `FleeGotoConfig`.
-   */
+  /** This realm's teleport for the last-ditch escape, literally (`sys go 1 297`); empty states none. A character's own replaces it. See `FleeGotoConfig`. */
   fleeGoto: string;
 }
 
@@ -3407,6 +3405,7 @@ function normalizeServer(value: unknown): Server | null {
     database: str(value['database'], ''),
     mobRules: normalizeMobRules(value['mobRules']),
     hangPenalties: typeof value['hangPenalties'] === 'boolean' ? value['hangPenalties'] : null,
+    lootboxes: value['lootboxes'] === true,
     locate: asLocateWord(value['locate']) ?? DEFAULT_LOCATE,
     coins: asCoinNames(value['coins']),
     fleeGoto: str(value['fleeGoto'], '').trim()

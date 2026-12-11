@@ -34,6 +34,8 @@ export function emptyServerForm(defaults: GlobalDraft | null): ServerDraft {
     // this realm's own monsters, so there is nothing to carry from Global.
     mobRules: [],
     hangPenalties: null,
+    // Off until the realm menu or the player says this realm has them.
+    lootboxes: false,
     // `rm` until somebody says the realm has none: what every realm was asked before.
     locate: DEFAULT_LOCATE,
     coins: {},

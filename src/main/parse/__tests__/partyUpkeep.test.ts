@@ -26,6 +26,7 @@ const mob = (name: string): RoomOccupant => ({
   uncertain: false,
   costly: 'never',
   charmed: false,
+  petrified: false,
   hidden: false,
   free: false
 });

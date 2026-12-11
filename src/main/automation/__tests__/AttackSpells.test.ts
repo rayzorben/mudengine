@@ -201,6 +201,7 @@ describe('breaking an area spell that has emptied the room', () => {
     uncertain: false,
     costly: 'never',
     charmed: false,
+    petrified: false,
     hidden: false,
     free: false
   });
@@ -284,6 +285,7 @@ describe('a spell the world database says has no effect', () => {
       rawName: 'big zombie',
       source: 'hybrid' as const,
       charmed: false,
+      petrified: false,
       disposition: 'hostile' as const,
       uncertain: false,
       costly: 'never' as const,
@@ -478,6 +480,7 @@ describe('a spell is not held back for a monster worth more of the mana', () => 
     uncertain: false,
     costly: 'never',
     charmed: false,
+    petrified: false,
     hidden: false,
     free: false,
     mob: {
@@ -641,6 +644,7 @@ describe('the next room spell in the book', () => {
       uncertain: false,
       costly: 'never',
       charmed: false,
+      petrified: false,
       hidden: false,
       free: false,
       mob: {
@@ -741,6 +745,7 @@ describe('the next room spell in the book', () => {
       uncertain: false,
       costly: 'never',
       charmed: false,
+      petrified: false,
       hidden: false,
       free: false
     };

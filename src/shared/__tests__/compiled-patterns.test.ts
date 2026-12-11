@@ -19,7 +19,7 @@ import { sourceFiles as sources } from './sources';
  */
 const BUILT_ONCE: Record<string, { count: number; because: string }> = {
   'src/main/parse/patterns.ts': {
-    count: 34,
+    count: 39,
     because:
       'the room-light alternation is built from `ROOM_LIGHTS` so the union the tracker ' +
       'branches on and the pattern that produces it cannot drift, and the five presence and ' +
@@ -36,8 +36,16 @@ const BUILT_ONCE: Record<string, { count: number; because: string }> = {
       'looking or walking into a wall shares `COMPASS` (2026-12-02); ' +
       'the tracking and disarm rows share `ANY_WAY` (todo 53, 2026-10-11); the look ' +
       'description and its folded record share `DESCRIBED_OPENING` and `DESCRIBED_LOOKS` ' +
-      '(todo 20261019-0931-01); module-level, in ' +
+      '(todo 20261019-0931-01); the refused attack, the boss mark and the respawn share ' +
+      '`TIME_LEFT`, the four forms `readTimeLeft` reads, and the lootbox coin rows ' +
+      '`COIN_NOUN` (2026-12-10); module-level, in ' +
       '`RULES` and `BATCH_RULES`'
+  },
+  'src/main/parse/effects.ts': {
+    count: 1,
+    because:
+      '`TIMED_LINE`, the sheet line that ends in its time left, is built from `TIME_LEFT` ' +
+      'so the forms it strips are the ones `readTimeLeft` reads (2026-12-10); module-level'
   },
   'src/main/session/TerminalFeed.ts': {
     count: 2,

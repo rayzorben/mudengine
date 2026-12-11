@@ -11,6 +11,7 @@
 import { PRIORITY, type CommandQueue } from './CommandQueue';
 import type { Block } from '../../shared/blocks';
 import {
+  canBeFought,
   isHostile,
   standingOf,
   type CharacterState,
@@ -38,7 +39,7 @@ const COMBAT_BLOCKS = new Set(['user-hits', 'mob-hits', 'mob-misses', 'combat-st
  * The guard field keeps its meaning and its name; it is only more often right.
  */
 export function countMobs(occupants: readonly RoomOccupant[]): number {
-  return occupants.filter((who) => who.kind === 'mob').length;
+  return occupants.filter(canBeFought).length;
 }
 
 /**
@@ -63,7 +64,7 @@ export function countMobs(occupants: readonly RoomOccupant[]): number {
 export function countThreats(state: CharacterState, rules: readonly MobRule[]): number {
   const standing = standingOf(state);
   return state.room.occupants.filter(
-    (who) => who.kind === 'mob' && attacksFirst(who, standing, rules) === true
+    (who) => canBeFought(who) && attacksFirst(who, standing, rules) === true
   ).length;
 }
 

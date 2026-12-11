@@ -455,6 +455,7 @@ describe('a room whose damage the world database does not list', () => {
       uncertain: false,
       costly: 'never',
       charmed: false,
+      petrified: false,
       hidden: false,
       free: false
     };
@@ -494,6 +495,7 @@ describe('a room whose damage the world database does not list', () => {
       uncertain: false,
       costly: 'never',
       charmed: false,
+      petrified: false,
       hidden: false,
       free: false
     };
@@ -521,6 +523,7 @@ describe('a room whose damage the world database does not list', () => {
       uncertain: false,
       costly: 'never',
       charmed: true,
+      petrified: false,
       hidden: false,
       free: false
     };
@@ -547,6 +550,7 @@ describe('a room whose damage the world database does not list', () => {
       uncertain: false,
       costly: 'never',
       charmed: false,
+      petrified: false,
       hidden: false,
       free: false
     };
@@ -785,6 +789,7 @@ describe('a room whose spell is gated on alignment and an empty room', () => {
     uncertain: false,
     costly: 'never',
     charmed: false,
+    petrified: false,
     hidden: false,
     free: false
   };

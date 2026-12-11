@@ -87,7 +87,8 @@ describe('a run timed to the rounds', () => {
     costly: 'never' as const,
     hidden: false,
     free: false,
-    charmed: false
+    charmed: false,
+    petrified: false
   };
 
   const PERIOD = 5000;

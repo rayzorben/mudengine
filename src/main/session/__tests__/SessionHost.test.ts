@@ -119,7 +119,7 @@ beforeEach(async () => {
       rosterPublishes += 1;
     },
     configFor: () => config,
-    wordsFor: () => ({ locate: 'rm', coins: {} }),
+    wordsFor: () => ({ locate: 'rm', coins: {}, lootboxes: false }),
     autoReconnect: () => autoReconnect,
     reconnectTries: () => 0,
     // Never read, so nothing is held: the low-lives block below says otherwise.

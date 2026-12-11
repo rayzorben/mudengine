@@ -1,8 +1,8 @@
 import { t } from '../app/i18n';
 import type { Block } from '../../shared/blocks';
 import {
+  anythingHere,
   fightIsRunning,
-  monstersHere,
   standingOf,
   type CharacterState,
   type FightSigns,
@@ -303,7 +303,7 @@ export class HangUpWatch implements SessionModule {
    * (OCI, 2026-11-27).
    */
   swungHere(state: CharacterState, now: number): boolean {
-    if (within(this.unplacedBlowAt, now) && monstersHere(state)) return true;
+    if (within(this.unplacedBlowAt, now) && anythingHere(state)) return true;
     return state.room.occupants.some(
       (who) => who.kind !== 'player' && within(this.swings.get(mobKey(who.name)) ?? null, now)
     );
@@ -311,7 +311,7 @@ export class HangUpWatch implements SessionModule {
 
   /** A damage line on this character from no player: a monster's only with one here or a fight on. */
   private hitBy(state: CharacterState, at: number): void {
-    if (monstersHere(state) || fightIsRunning(state)) this.lastMobHitAt = at;
+    if (anythingHere(state) || fightIsRunning(state)) this.lastMobHitAt = at;
   }
 
   /** Whether no reason to expect a charge was found. Never "safe". */

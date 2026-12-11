@@ -990,6 +990,10 @@ export class SettingsEditor {
           setKeeping(document, ['hangPenalties'], draft.hangPenalties);
         else if (document.hasIn(['hangPenalties'])) document.deleteIn(['hangPenalties']);
 
+        // And whether bosses here drop into lootboxes: off is what no key gives.
+        if (draft.lootboxes) setKeeping(document, ['lootboxes'], true);
+        else if (document.hasIn(['lootboxes'])) document.deleteIn(['lootboxes']);
+
         // And how it is asked where you stand: `rm` is what no key gives, so
         // it is removed, and only a word the form could have shown.
         if (draft.locate !== DEFAULT_LOCATE) document.setIn(['locate'], draft.locate);

@@ -973,6 +973,7 @@ describe('servers, one directory each', () => {
     database: '',
     mobRules: [],
     hangPenalties: null,
+    lootboxes: false,
     locate: 'rm',
     coins: {},
     fleeGoto: '',
@@ -1172,6 +1173,7 @@ describe('servers, one directory each', () => {
       database: '',
       mobRules: [],
       hangPenalties: null,
+      lootboxes: false,
       locate: 'rm',
       coins: {},
       fleeGoto: ''
@@ -1357,6 +1359,7 @@ describe('credentials in the messages', () => {
       database: '',
       mobRules: [],
       hangPenalties: null,
+      lootboxes: false,
       locate: 'rm',
       coins: {},
       fleeGoto: ''
@@ -1861,6 +1864,7 @@ describe('the loops a character owns', () => {
       database: '',
       mobRules: [],
       hangPenalties: null,
+      lootboxes: false,
       locate: 'rm',
       coins: {},
       fleeGoto: ''
@@ -1945,6 +1949,7 @@ describe('filing one loop from the Loops modal', () => {
       database: '',
       mobRules: [],
       hangPenalties: null,
+      lootboxes: false,
       locate: 'rm',
       coins: {},
       fleeGoto: ''

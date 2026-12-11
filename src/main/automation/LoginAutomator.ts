@@ -253,7 +253,13 @@ export class LoginAutomator implements SessionModule {
     if (block.type === 'login-failed') {
       this.stopped = true;
       this.why = 'login-refused';
-      this.events.notice?.(t('automation.login.rejected'), STOP);
+      const minutes = block.groups['minutes'];
+      this.events.notice?.(
+        minutes === undefined
+          ? t('automation.login.rejected')
+          : t('automation.login.lockedOut', { minutes }),
+        STOP
+      );
       return;
     }
 

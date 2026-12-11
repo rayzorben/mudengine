@@ -238,6 +238,23 @@ describe('safety', () => {
     expect(notices).toContain(t('automation.login.rejected'));
   });
 
+  /* The realm's handoff, 2026-12-06, section 7: the line, then the connection closes. */
+  it('stands down on a lockout and says how long it lasts', () => {
+    login.onBlock(block('prompt-username', USERNAME));
+    vi.advanceTimersByTime(50);
+    const locked = block(
+      'login-failed',
+      'That account is temporarily locked due to too many failed login attempts. You may try again in 15 minute(s).'
+    );
+    login.onBlock({ ...locked, groups: { minutes: '15' } });
+    login.onBlock(block('prompt-username', USERNAME));
+    vi.advanceTimersByTime(100);
+
+    expect(sent).toEqual(['vaelor']);
+    expect(login.standDown).toBe('login-refused');
+    expect(notices).toContain(t('automation.login.lockedOut', { minutes: '15' }));
+  });
+
   it('stops rather than answering a prompt that came back', () => {
     // A repeated prompt means the answer was refused; answering again loops.
     login.onBlock(block('prompt-username', USERNAME));

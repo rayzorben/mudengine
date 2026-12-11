@@ -136,6 +136,11 @@ export class Vocabulary {
     return name !== null && this.unavailable.has(name) ? null : command;
   }
 
+  /** Whether this realm is set as one with lootboxes (`Server.lootboxes`); its menu can say so too. */
+  get lootboxes(): boolean {
+    return this.words().lootboxes;
+  }
+
   /** This realm's renamed coins, both ways (`coinReader`, todo 830). */
   get coins(): CoinReader {
     const names = this.words().coins;

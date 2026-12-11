@@ -31,6 +31,7 @@ import {
   parseKeyEntries,
   withEquipped,
   withItem,
+  withoutEvery,
   withoutItem,
   withoutRoomItem,
   withRoomItem,
@@ -1791,15 +1792,14 @@ export class CharacterTracker {
         return { ...withoutItem(s, item, hidden), stash };
       }
       /*
-       * The cleanup took a `Remove@Maint` item out of the pack: one instance
-       * (`GMUDServer.DoCleanup` removes the stack an item at a time and prints
-       * once per item), onto no floor — the server poofs it.
+       * A `Remove@Maint` item or a weekly quest's stack left the pack, onto no
+       * floor: the server poofs it. Every one of them goes (`withoutEvery`).
        */
       case 'user-item-returned': {
         const item = g['item'];
         if (!item) return null;
         this.notePack(block.seq, item, false, 1);
-        return withoutItem(s, item, 1);
+        return withoutEvery(s, item);
       }
 
       /*

@@ -49,7 +49,7 @@ function rig(initial: LocateWord, enabled = true) {
       tracker,
       errands: { forgetFitness: vi.fn() },
       world: undefined,
-      words: () => ({ locate: word, coins: {} })
+      words: () => ({ locate: word, coins: {}, lootboxes: false })
     },
     { locateRefused: () => claims?.locateRefused(), notice }
   );

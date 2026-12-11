@@ -85,6 +85,57 @@ describe('what a realm menu says about hanging up', () => {
   });
 });
 
+/*
+ * The realm's handoff to client developers (2026-12-06, section 7): up to four
+ * lines under a realm, one per option it has on. No capture until 2026-12-20,
+ * so the lines are written the way the menu writes the others under a realm.
+ */
+describe('the options the menu lists under a realm', () => {
+  const EXPERIMENT = [
+    ...PARADIGM.slice(0, -2),
+    '[3] . The Experiment (v1.9.2) [ PvE ]',
+    '    . . Character Limit 2',
+    '    . . Personal Monster Spawns On',
+    '    . . Lootboxes On',
+    '    . . Loot Tracking On',
+    '    . . Weekly Quests On',
+    '',
+    'Please select a realm: '
+  ];
+
+  it('keeps those of the realm chosen', () => {
+    const read = menu(EXPERIMENT);
+    read.noteCommand('3');
+    expect(read.options).toEqual([
+      'Personal Monster Spawns',
+      'Lootboxes',
+      'Loot Tracking',
+      'Weekly Quests'
+    ]);
+  });
+
+  /* What lets the session say the options once, at the choice, and not at every command after. */
+  it('awaits a choice from the prompt until the next command, and not after it', () => {
+    const read = menu(EXPERIMENT);
+    expect(read.awaitingChoice).toBe(true);
+    read.noteCommand('3');
+    expect(read.awaitingChoice).toBe(false);
+    read.noteCommand('n');
+    expect(read.options).toContain('Lootboxes');
+  });
+
+  it('keeps none for a realm that lists none, or before a choice, or after a reset', () => {
+    const read = menu(EXPERIMENT);
+    expect(read.options).toEqual([]);
+    read.noteCommand('1');
+    expect(read.options).toEqual([]);
+    const again = menu(EXPERIMENT);
+    again.noteCommand('3');
+    again.reset();
+    expect(again.options).toEqual([]);
+  });
+});
+
 /* Todo 34: the name is half of which game this is, whatever the menu says a hang-up costs. */
 describe('which realm the menu chose', () => {
   it('names every choice it can read, penalty or not, and nothing it cannot', () => {

@@ -92,7 +92,9 @@ function build(
         danger.percent === undefined || danger.percent === null
           ? null
           : { realm: 'Paradigm', percent: danger.percent },
-      noteCommand: () => null
+      noteCommand: () => null,
+      options: [],
+      awaitingChoice: false
     },
     queue: { enqueue: () => true },
     travel: {

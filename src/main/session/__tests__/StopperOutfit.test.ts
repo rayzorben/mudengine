@@ -58,6 +58,7 @@ function leading(
         uncertain: false,
         costly: 'never' as const,
         charmed: false,
+        petrified: false,
         hidden: false,
         free: false
       }))

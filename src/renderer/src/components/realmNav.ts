@@ -17,7 +17,8 @@ const SECTION_FIELDSETS: Record<typeof REALM_SECTION, readonly NavFieldset[]> = 
     { id: 'realm-locate-coins', label: t('settings.realms.locateCoinsLegend') },
     { id: 'loops', label: t('settings.loopSection.heading') },
     { id: 'realm-mob-rules', label: t('settings.combat.mobRuleLegend') },
-    { id: 'realm-run-hangup', label: t('settings.realms.runHangUpLegend') }
+    { id: 'realm-run-hangup', label: t('settings.realms.runHangUpLegend') },
+    { id: 'realm-options', label: t('settings.realms.optionsLegend') }
   ]
 };
 

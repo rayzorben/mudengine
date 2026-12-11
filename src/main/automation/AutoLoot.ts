@@ -80,6 +80,7 @@ import { coinNamed, type Denomination } from '../../shared/character';
 import { coinPile, type CoinReader } from '../../shared/coins';
 import { countedAsks, type RealmFamily, type ServerFamily } from '../../shared/realm';
 import { bareName, countedName } from '../../shared/items';
+import { notAnItem } from '../../shared/lootbox';
 import { nameAnswersTo } from '../../shared/world';
 import { wireItem, type ItemEntity } from '../../shared/entities';
 import type { FloorGearReader } from '../../shared/upgrades';
@@ -549,6 +550,8 @@ export class AutoLoot implements SessionModule {
          * bone key` on GreaterMUD, one bare `get` each on MajorMUD): see `take`.
          */
         const { count: lying, name: bare } = countedName(item);
+        // A corpse, a lootbox and the board are listed here and answer no `get`.
+        if (notAnItem(bare)) continue;
         const answers = (name: string): boolean =>
           bare.toLowerCase().startsWith(name.toLowerCase());
         const listed = this.config.items.find(answers);

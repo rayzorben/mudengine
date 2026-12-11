@@ -8,7 +8,7 @@
  * `mudengine-automation` › `parts/combat.md` › *The room spell*.
  */
 import { t } from '../app/i18n';
-import { standingOf, type CharacterState } from '../../shared/character';
+import { canBeFought, standingOf, type CharacterState } from '../../shared/character';
 import type { SpellsConfig } from '../../shared/config';
 import type { NoticeSink } from '../../shared/decisionSettings';
 import { attacksFirst, type MobRule } from '../../shared/mobRules';
@@ -166,7 +166,7 @@ export class RoomSpells {
     );
     const others = state.room.occupants.filter(
       (who, index) =>
-        who.kind === 'mob' &&
+        canBeFought(who) &&
         index !== own &&
         (attacksFirst(who, standing, rules) === true ||
           state.combat.attackers.some((name) => mobKey(name) === mobKey(who.name)))

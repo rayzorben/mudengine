@@ -103,6 +103,8 @@ export interface Profile {
    * `coins:` over its realm's, coin by coin (todo 830). See `CoinNames`.
    */
   coins: CoinNames;
+  /** Whether this character's realm is set as one with lootboxes. See `Server.lootboxes`. */
+  lootboxes: boolean;
   /** Dial this character when the client starts. */
   autoConnect: boolean;
   /**
@@ -195,6 +197,7 @@ function resolveServer(
   database: string;
   mobRules: MobRule[];
   hangPenalties: boolean | null;
+  lootboxes: boolean;
   locate: LocateWord;
   coins: CoinNames;
   fleeGoto: string;
@@ -209,6 +212,7 @@ function resolveServer(
           database: found.database,
           mobRules: found.mobRules,
           hangPenalties: found.hangPenalties,
+          lootboxes: found.lootboxes,
           locate: found.locate,
           coins: found.coins,
           fleeGoto: found.fleeGoto
@@ -243,6 +247,8 @@ function resolveServer(
       // it. Same reasoning as `login` above.
       mobRules: [],
       hangPenalties: null,
+      // An inline address has no realm file to say so; the realm menu still can.
+      lootboxes: false,
       // The realm declaration, spelled out inline, may say it as `database` may.
       locate: asLocateWord(value['locate']) ?? DEFAULT_LOCATE,
       coins: asCoinNames(value['coins']),
@@ -363,13 +369,17 @@ function ownSafety(raw: Record<string, unknown>, block: string, key: string): un
   return isRecord(found) ? found[key] : undefined;
 }
 
-/** What a realm calls things, read by the session through `Vocabulary`: its locate word and its coins. */
-export type RealmWords = Pick<Profile, 'locate' | 'coins'>;
+/**
+ * What a realm calls things and has, read by the session through `Vocabulary`:
+ * its locate word, its coins, and whether it is set as one with lootboxes.
+ */
+export type RealmWords = Pick<Profile, 'locate' | 'coins' | 'lootboxes'>;
 
 /** A realm that states no words of its own: asked with `rm`, and the stock coins. */
 export const UNSTATED_REALM_WORDS: RealmWords = Object.freeze({
   locate: DEFAULT_LOCATE,
-  coins: {}
+  coins: {},
+  lootboxes: false
 });
 
 /**
@@ -496,6 +506,7 @@ export function resolveProfile(id: string, raw: unknown, baseSource: unknown): P
       database: server.database,
       locate: ownLocate(raw) ?? server.locate,
       coins: { ...server.coins, ...asCoinNames(raw['coins']) },
+      lootboxes: server.lootboxes,
       autoConnect: raw['autoConnect'] === true,
       // `!== false`, not `=== true`: this one is on unless the file says
       // otherwise. See the field.

@@ -252,6 +252,7 @@ describe('keeping a blessing up on this character', () => {
           uncertain: false,
           costly: 'never' as const,
           charmed: false,
+          petrified: false,
           hidden: false,
           free: false
         }

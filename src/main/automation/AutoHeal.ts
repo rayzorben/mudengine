@@ -85,6 +85,7 @@ import { t } from '../app/i18n';
 import {
   inAParty,
   joinedMembers,
+  petrifiedHere,
   type CharacterState,
   type PartyMember
 } from '../../shared/character';
@@ -120,6 +121,8 @@ import type { DecisionKind, NoticeSink } from '../../shared/decisionSettings';
 
 /** The key a target's cooldown and its in-progress heal are filed under. */
 const SELF = '@self';
+/** The key the refusal beside a petrified monster is said once under. */
+const DARK_FORCE = '@dark-force';
 /** The key a party-wide heal's cooldown is filed under: it has no one target. */
 const AREA = '@party';
 /** Whose heal a choice or a cast is, as the settings behind it file it. */
@@ -640,6 +643,16 @@ export class AutoHeal implements SessionModule {
      * waiting costs nothing and needs no timer. See `canPayFor`.
      */
     if (!canPayFor(state, spellCost(found))) return;
+    /*
+     * Beside a monster petrified for this character the server refuses a heal
+     * on anyone else, a party heal included, and spends nothing. The
+     * character's own heal is cast as usual.
+     */
+    const reach = spellTargeting(found.realm?.targets);
+    if (petrifiedHere(state) && (target !== null || reach === 'party')) {
+      this.sayRefusal(DARK_FORCE, t('automation.heal.darkForce'), 'boss-flag');
+      return;
+    }
     const word = found.word;
     /*
      * A party-wide spell takes no name: `healing rain` reaches everybody
@@ -647,7 +660,7 @@ export class AutoHeal implements SessionModule {
      * on one. The realm says which those are; a spell it does not name falls
      * through to the named form, which is what the configuration asked for.
      */
-    const bare = target === null || castsBare(spellTargeting(found.realm?.targets));
+    const bare = target === null || castsBare(reach);
     // The cooldown is spent when the cast leaves: a refused enqueue or a
     // round already cast is *not now*, never a cast (todo 113's rule).
     this.queue.enqueue({

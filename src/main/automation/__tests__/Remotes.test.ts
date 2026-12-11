@@ -374,6 +374,7 @@ describe('answering the questions MegaMUD 2.1 was seen to answer', () => {
         uncertain: false,
         costly: 'never',
         charmed: false,
+        petrified: false,
         free: false
       }) as never;
     asked(
@@ -1066,6 +1067,7 @@ describe('acting on @kill, @hangup, @relog and @panic!', () => {
     uncertain: false,
     costly: 'never',
     charmed: false,
+    petrified: false,
     hidden: false,
     free: false
   });

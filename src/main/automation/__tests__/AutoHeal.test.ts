@@ -11,6 +11,7 @@ import {
   type CharacterState,
   type PartyMember
 } from '../../../shared/character';
+import { classifyOccupant } from '../../../shared/mobs';
 import type { WorldSpell } from '../../../shared/world';
 import type { DecisionKind } from '../../../shared/decisionSettings';
 
@@ -118,6 +119,46 @@ describe('healing by a number', () => {
     auto.onCharacter(state({}, [member('Soul', null), member('Yang', 0.3)]));
     drain();
     expect(sent).toEqual(['minor healing Yang']);
+  });
+
+  /*
+   * `A dark force prevents your healing magic here!` (the realm's handoff,
+   * 2026-12-06, section 3.3): beside a monster petrified for this character a
+   * heal on anyone else is refused, and the character's own is not.
+   */
+  it('heals nobody else beside a petrified monster, says so once, and still heals itself', () => {
+    const notices: string[] = [];
+    const auto = new AutoHeal(
+      spells({ healParty: true, healPartyWith: 'minor healing' }),
+      true,
+      queue,
+      undefined,
+      undefined,
+      { notice: (message) => notices.push(message) }
+    );
+    const beside = (hp: number, members: PartyMember[]): CharacterState => {
+      const here = state({ hp }, members);
+      const dragon = classifyOccupant('ancient dragon (Petrified)', {
+        players: new Set<string>(),
+        mob: () => undefined
+      });
+      return { ...here, room: { ...here.room, occupants: [dragon] } };
+    };
+    auto.onCharacter(beside(90, [member('Yang', 0.3)]));
+    auto.onCharacter(beside(90, [member('Yang', 0.3)]));
+    drain();
+    expect(sent).toEqual([]);
+    expect(notices).toEqual([t('automation.heal.darkForce')]);
+
+    // Positive control: the same member is healed once the monster is not there.
+    auto.onCharacter(state({}, [member('Yang', 0.3)]));
+    drain();
+    expect(sent).toEqual(['minor healing Yang']);
+
+    sent.length = 0;
+    make(spells()).onCharacter(beside(40, []));
+    drain();
+    expect(sent).toEqual(['minor healing']);
   });
 
   it('leaves the party alone unless told', () => {

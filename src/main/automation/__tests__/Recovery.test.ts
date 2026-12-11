@@ -82,6 +82,7 @@ function withMob(name: string, disposition: 'passive' | null = null): CharacterS
       uncertain: false,
       costly: 'never',
       charmed: false,
+      petrified: false,
       hidden: false,
       free: false
     }
@@ -858,6 +859,7 @@ describe('meditating', () => {
       uncertain: false,
       costly: 'never' as const,
       charmed: false,
+      petrified: false,
       hidden: false,
       free: false
     };
@@ -907,6 +909,7 @@ describe('with a threat in the room', () => {
       uncertain: false,
       costly: 'never' as const,
       charmed: false,
+      petrified: false,
       hidden: false,
       free: false
     };
@@ -933,6 +936,7 @@ describe('monsters that follow the character in', () => {
     uncertain: false,
     costly: 'never' as const,
     charmed: false,
+    petrified: false,
     hidden: false,
     free: false
   };

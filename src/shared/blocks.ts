@@ -54,6 +54,8 @@ export type BlockType =
    * for a hang-up. Printed under Paradigm's PvP realm only (todo 01).
    */
   | 'realm-hang-penalty'
+  /** `Lootboxes On` and the three like it under a realm on the menu: `option` is the menu's words (`realmOptions.ts`). */
+  | 'realm-option'
   | 'prompt-character'
   | 'prompt-menu'
   /**
@@ -411,6 +413,20 @@ export type BlockType =
    */
   | 'attack-ineffective'
   /**
+   * `You cannot engage the ancient dragon again so soon! (42m remaining)`: an
+   * attack, or a spell that would reach it, on a boss this character is
+   * flagged for. Nothing was spent. `target` and `left` (`timeLeft.ts`).
+   */
+  | 'attack-forbidden'
+  /** `A dark force prevents your healing magic here!`: a heal on anyone else, refused while a boss this character is flagged for lives in the room. */
+  | 'heal-forbidden'
+  /** `You are marked by the death of the ancient dragon for 6d 23h 14m.`: the flag begins. `target` and `left`. */
+  | 'boss-flagged'
+  /** `Natural kill! ancient dragon can respawn in 5h.`: this kill restarted the boss's own regen. Said, and read by nothing. */
+  | 'boss-respawns'
+  /** `You have earned a summoning charge. (2/3)` and `You expend a summoning charge. (1 remaining)`. Said, and read by nothing. */
+  | 'summon-charge'
+  /**
    * A spell that landed and did nothing — `Your spell has no effect on <name>.`,
    * `… against this monster!`, `… in this room!` (`Player.cs:5919`, `:6195`,
    * `:6249`; captures/041, 059, 078, 105). The spell is never named: what was
@@ -659,6 +675,31 @@ export type BlockType =
   | 'user-recovers-corpse'
   /** `You begin to pick through the corpse of Cretin...`: a `recover` starting; what it takes follows. */
   | 'user-picks-through-corpse'
+  /** `A lootbox for Gandalf materializes on the ground!`: a boss died and `player` has a share to `collect`. */
+  | 'lootbox-appears'
+  /** `You begin to unpack the lootbox for Gandalf...`: a `collect` starting; what it takes follows. */
+  | 'user-unpacks-lootbox'
+  /**
+   * `You have collected the lootbox for Gandalf.`, or `The lootbox for Gandalf
+   * remains.` with `left` set when the load kept some of it in the box.
+   */
+  | 'user-collects-lootbox'
+  /** A `collect` answered no: not this character's box, nothing of that name in it, too heavy, too many wrong passwords. */
+  | 'lootbox-refused'
+  /** `The lootbox for Gandalf crumbles to dust, ...`: its time ran out. `spilled` when the contents went to the floor. */
+  | 'lootbox-crumbles'
+  /** Another player at a lootbox: `Brannoc begins to unpack the lootbox for Gandalf...` and what they took out of it. */
+  | 'player-unpacks-lootbox'
+  /** `You discard 34 silver nobles and 120 copper farthings.`: `set discard` destroyed them in a `collect`. Never carried. */
+  | 'user-discards-coins'
+  /** `You sort through your belongings.`: `sortbags`, and the inventory follows. */
+  | 'user-sorts-pack'
+  /**
+   * A weekly quest's own lines: started, a requirement met, completed, ended,
+   * its rewards (`You receive 2 platinum 50 gold.`) and its buff. Said, and
+   * read by nothing: the pack and the coins are right again at the next `i`.
+   */
+  | 'weekly-quest'
   | 'player-drops'
   | 'user-equipped'
   | 'user-equipped-failed'
@@ -1077,6 +1118,7 @@ const DOMAIN_OF: Record<BlockType, BlockDomain> = {
   'prompt-realm': 'session',
   'realm-listed': 'session',
   'realm-hang-penalty': 'session',
+  'realm-option': 'session',
   'prompt-character': 'session',
   'prompt-menu': 'session',
   'output-paused': 'session',
@@ -1138,6 +1180,11 @@ const DOMAIN_OF: Record<BlockType, BlockDomain> = {
   'mob-wounded': 'combat',
   'attack-refused': 'combat',
   'attack-ineffective': 'combat',
+  'attack-forbidden': 'combat',
+  'heal-forbidden': 'combat',
+  'boss-flagged': 'combat',
+  'boss-respawns': 'combat',
+  'summon-charge': 'combat',
   'spell-ineffective': 'combat',
   'user-gain-experience': 'combat',
   'player-attacks': 'combat',
@@ -1198,6 +1245,15 @@ const DOMAIN_OF: Record<BlockType, BlockDomain> = {
   'player-gets': 'items',
   'user-recovers-corpse': 'items',
   'user-picks-through-corpse': 'items',
+  'lootbox-appears': 'items',
+  'user-unpacks-lootbox': 'items',
+  'user-collects-lootbox': 'items',
+  'lootbox-refused': 'items',
+  'lootbox-crumbles': 'items',
+  'player-unpacks-lootbox': 'items',
+  'user-discards-coins': 'items',
+  'user-sorts-pack': 'items',
+  'weekly-quest': 'session',
   'player-drops': 'items',
   'user-equipped': 'items',
   'user-equipped-failed': 'items',

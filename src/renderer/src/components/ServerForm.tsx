@@ -8,7 +8,7 @@
 import type { FormEvent } from 'react';
 import AddButton from './AddButton';
 import LoginStepRows from './LoginStepRows';
-import FormField, { NumberField, SelectField, TextField } from './FormField';
+import FormField, { CheckField, NumberField, SelectField, TextField } from './FormField';
 import Advanced from './Advanced';
 import CoinNameFields from './CoinNameFields';
 import LoopSection, { type LoopShelf } from './LoopSection';
@@ -287,6 +287,21 @@ export default function ServerForm({
             spellCheck={false}
             value={draft.fleeGoto}
             wide="pair"
+          />
+        </div>
+      </fieldset>
+
+      {/* What the realm has on that its menu would list (`Lootboxes On`). */}
+      <fieldset className="settings-menus" data-fieldset="realm-options">
+        <legend>{t('settings.realms.optionsLegend')}</legend>
+        <div className="settings-inline">
+          <CheckField
+            checked={draft.lootboxes}
+            hint={t('settings.realms.lootboxesHint')}
+            label={t('settings.realms.lootboxesLabel')}
+            name="realm-lootboxes"
+            setting="server.lootboxes"
+            onChange={(checked) => onChange({ ...draft, lootboxes: checked })}
           />
         </div>
       </fieldset>

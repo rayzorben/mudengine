@@ -357,6 +357,13 @@ export interface OccupantMark {
   hidden: boolean;
   /** `(Charmed)` — under somebody's control. Monsters only. */
   charmed: boolean;
+  /**
+   * `(Petrified)`: a boss this character killed and cannot fight again until
+   * its flag ends, printed after `(Charmed)` (the realm's handoff to client
+   * developers, 2026-12-06, section 3.2; no capture until 2026-12-20).
+   * Monsters only, and per viewer.
+   */
+  petrified: boolean;
 }
 
 export function readOccupant(entry: string): OccupantMark {
@@ -364,6 +371,7 @@ export function readOccupant(entry: string): OccupantMark {
   let free = false;
   let hidden = false;
   let charmed = false;
+  let petrified = false;
 
   // Repeated because a player can be both free to attack and hiding, and the
   // server appends them in an order this must not depend on.
@@ -372,6 +380,10 @@ export function readOccupant(entry: string): OccupantMark {
     if (/\(Hidden\)$/i.test(name)) {
       hidden = true;
       name = name.slice(0, -'(Hidden)'.length).trim();
+    }
+    if (/\(Petrified\)$/i.test(name)) {
+      petrified = true;
+      name = name.slice(0, -'(Petrified)'.length).trim();
     }
     if (/\(Charmed\)$/i.test(name)) {
       charmed = true;
@@ -384,7 +396,7 @@ export function readOccupant(entry: string): OccupantMark {
     if (name === before) break;
   }
 
-  return { name, free, hidden, charmed };
+  return { name, free, hidden, charmed, petrified };
 }
 
 /**
@@ -419,6 +431,7 @@ export interface ClassifiedOccupant extends MobFacts {
   name: string;
   kind: 'player' | 'mob' | 'unknown';
   charmed: boolean;
+  petrified: boolean;
   hidden: boolean;
   free: boolean;
 }
@@ -444,7 +457,7 @@ export interface ClassifiedOccupant extends MobFacts {
  * the data left out.
  */
 export function classifyOccupant(entry: string, sources: OccupantSources): ClassifiedOccupant {
-  const { name, free, hidden, charmed } = readOccupant(entry);
+  const { name, free, hidden, charmed, petrified } = readOccupant(entry);
   const blank: ClassifiedOccupant = {
     name,
     kind: 'unknown',
@@ -452,6 +465,7 @@ export function classifyOccupant(entry: string, sources: OccupantSources): Class
     uncertain: false,
     costly: 'never',
     charmed,
+    petrified,
     hidden,
     free
   };
@@ -461,14 +475,14 @@ export function classifyOccupant(entry: string, sources: OccupantSources): Class
   if (sources.players.has(name.toLowerCase())) return { ...blank, kind: 'player' };
 
   // 2. The server's own punctuation. `*` and `(Hidden)` are printed for players
-  //    only and `(Charmed)` for monsters only, so any of them settles it — and
-  //    a charmed monster still gets its realm-data disposition below.
+  //    only, `(Charmed)` and `(Petrified)` for monsters only, so any of them
+  //    settles it — and such a monster still gets its realm-data disposition below.
   if (free || hidden) return { ...blank, kind: 'player' };
 
   // 3. The realm data, exactly and then allowing for a name modifier.
   const known = lookUpMob(name, sources);
   if (known) return { ...blank, kind: 'mob', ...known };
-  if (charmed) return { ...blank, kind: 'mob' };
+  if (charmed || petrified) return { ...blank, kind: 'mob' };
 
   // 4. Capitalisation, which decides only what nothing else would.
   return /[A-Z]/.test(name) ? blank : { ...blank, kind: 'mob' };

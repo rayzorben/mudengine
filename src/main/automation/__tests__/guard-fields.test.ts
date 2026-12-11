@@ -107,6 +107,7 @@ describe('guard fields', () => {
             uncertain: false,
             costly: 'never',
             charmed: false,
+            petrified: false,
             hidden: false,
             free: false,
             mob: {
@@ -148,6 +149,7 @@ describe('what the realm says about this room', () => {
     uncertain: false,
     costly: 'never',
     charmed: false,
+    petrified: false,
     hidden: false,
     free: false,
     mob: {
@@ -188,6 +190,7 @@ describe('what the realm says about this room', () => {
       uncertain: false,
       costly: 'never',
       charmed: false,
+      petrified: false,
       hidden: false,
       free: false
     };

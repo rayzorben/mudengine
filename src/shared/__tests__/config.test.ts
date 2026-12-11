@@ -190,6 +190,7 @@ describe('normalizeConfig', () => {
         // somebody playing it says so.
         mobRules: [],
         hangPenalties: null,
+        lootboxes: false,
         // Asked with `rm` until it says it has no such word (todo 811).
         locate: 'rm',
         coins: {},

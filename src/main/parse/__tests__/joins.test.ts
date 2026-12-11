@@ -97,6 +97,7 @@ describe('what the joins hand back', () => {
       uncertain: false,
       costly: 'never',
       charmed: false,
+      petrified: false,
       hidden: false,
       free: false
     };

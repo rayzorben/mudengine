@@ -44,7 +44,7 @@ const GANG: DecisionKind = 'pvp-gang';
 export interface SafetyParts {
   readonly tracker: Pick<CharacterTracker, 'current'>;
   readonly hangUp: Pick<HangUpWatch, 'assess' | 'threatened' | 'monsterNear'>;
-  readonly realmMenu: Pick<RealmMenu, 'penalty' | 'noteCommand'>;
+  readonly realmMenu: Pick<RealmMenu, 'penalty' | 'noteCommand' | 'options' | 'awaitingChoice'>;
   readonly queue: Pick<CommandQueue, 'enqueue'>;
   readonly travel: Pick<Travel, 'runFromPlayer' | 'escapeUnanswered' | 'landings' | 'hangingUp'>;
   readonly client: Pick<TelnetClient, 'connected'>;
@@ -331,7 +331,15 @@ export class Safety implements SessionModule {
 
   /** A command answering the realm menu: what it said the realm chosen charges, said once. */
   noteRealmChoice(command: string): void {
+    const answering = this.realmMenu.awaitingChoice;
     const chosen = this.realmMenu.noteCommand(command);
+    const options = this.realmMenu.options;
+    if (answering && options.length > 0) {
+      this.session.notice(
+        t('session.safety.realmOptions', { options: options.join(', ') }),
+        'collect-lootbox'
+      );
+    }
     if (chosen === null) return;
     this.session.notice(
       chosen.percent > 0

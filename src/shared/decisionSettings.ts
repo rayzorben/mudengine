@@ -38,7 +38,7 @@ export type SettingPath =
   | `profile.${keyof Pick<Profile, 'lowLives' | 'autoReconnect' | 'reconnectTries' | 'locate'>}`
   | 'profile.login.enabled'
   | 'profile.login.learn'
-  | `server.${keyof Pick<Server, 'login' | 'hangPenalties' | 'fleeGoto'>}`
+  | `server.${keyof Pick<Server, 'login' | 'hangPenalties' | 'fleeGoto' | 'lootboxes'>}`
   | `loop.${keyof Pick<Loop, 'stops' | 'bounce'> | keyof Pick<LoopStop, 'linger' | 'every'>}`;
 
 /**
@@ -104,6 +104,11 @@ export const DECISION_SETTINGS = {
   'engage-cooldown': {
     exempt: 'a timeout against attacking one monster twice in a round',
     since: '2026-10-13'
+  },
+  'boss-flag': {
+    exempt:
+      'the server refuses an attack, and a heal on anyone else, beside a boss the character is flagged for',
+    since: '2026-12-10'
   },
   opener: ['automation.combat.opener', 'automation.combat.mobRules'],
   'attack-verb': ['automation.combat.attack'],
@@ -347,6 +352,7 @@ export const DECISION_SETTINGS = {
   },
   'restore-gear': { exempt: 'the player asked for the saved gear back', since: '2026-10-13' },
   'reequip-on-recover': ['automation.movement.reequipOnRecover'],
+  'collect-lootbox': ['server.lootboxes'],
   'take-floor': ['automation.remotes.maxGets'],
   'gear-recovery-strip': ['automation.movement.recoverGear'],
   'gear-recovery-bounds': [

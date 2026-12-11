@@ -166,6 +166,8 @@ describe('every fact the parser produces reaches something', () => {
       'src/main/automation/Routines.ts',
       // What the realm menu says a hang-up costs (todo 01).
       'src/main/session/RealmMenu.ts',
+      // A boss's lootbox appearing, emptied or refused (2026-12-10).
+      'src/main/automation/Lootboxes.ts',
       // The realm refusing the teleport (todo 766), and its promise (768, 769).
       'src/main/session/FleeGoto.ts',
       // The stat screen standing the arbiter down (todo 02b).
@@ -261,7 +263,23 @@ describe('every fact the parser produces reaches something', () => {
     // `StrReq` already says heavy (`weaponHeavy`) and `prowess.ts` charges it;
     // typed so the line never reaches the effect learning as an unread
     // sentence (todo 33, 2026-10-10).
-    'user-weapon-feel': "the equip reply's second line; the realm's StrReq already says heavy"
+    'user-weapon-feel': "the equip reply's second line; the realm's StrReq already says heavy",
+    /*
+     * A realm with personal monster spawns, lootboxes and weekly quests (the
+     * realm's handoff to client developers, 2026-12-06; exempt since
+     * 2026-12-10, with no capture until the test realm opens on 2026-12-20).
+     * Each is typed so the line is explained and is not learned as a buff's
+     * ending; the reader each names is what the first captures decide.
+     */
+    'heal-forbidden': "the room's petrified monster already holds the heal (`petrifiedHere`)",
+    'boss-respawns': "the boss's own regen restarting; the map's clock would read it",
+    'summon-charge': 'a count of summon charges; nothing spends one',
+    'user-unpacks-lootbox': 'a collect starting; its coins and items follow as pickups',
+    'lootbox-crumbles': "a box's time running out; nothing was owed from it",
+    'player-unpacks-lootbox': "another player's collect, off no floor",
+    'user-discards-coins': 'coins destroyed in a collect, so never added to the purse',
+    'user-sorts-pack': 'sortbags; the inventory that follows is read',
+    'weekly-quest': "a quest's progress and rewards; the next inventory states the pack and purse"
     /*
      * `user-trains` was here — *"the price of a level; wealth is re-read from
      * the next listing"* — and the exemption dissolved on 2026-09-03. An

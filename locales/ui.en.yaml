@@ -4994,6 +4994,9 @@ cards:
       alwaysCostly: attacking it costs you 10 alignment
       avoidChip: avoid
       charmedChip: charmed
+      petrifiedChip: petrified
+      petrifiedTitle: You took part in killing this boss and are flagged for it. It cannot be
+        attacked until the flag ends, and it will not attack you.
       # Todo 818: the character's row says it does not attack first, shown
       # beside the realm's disposition rather than instead of it.
       # Todo 2322-01: the server's Avg/Rnd off a `stat all <number>` sheet,
@@ -7200,6 +7203,10 @@ settings:
       Blank sends Enter. {user} and {password} send this character's own.
     locateCoinsLegend: Locate and Coin Names
     runHangUpLegend: Running and Hanging Up
+    optionsLegend: Realm Options
+    lootboxesLabel: Lootboxes
+    lootboxesHint: Bosses on this realm drop into a lootbox for each player, and the client collects
+      yours. A realm menu that lists Lootboxes On turns this on by itself.
     hostHint: The address the game is at, without telnet://
     portPlaceholder: '23'
     fleeGotoMajorPlaceholder: sys go sil
@@ -8098,6 +8105,7 @@ session:
       to play again.'
     realmCharges: "{realm}'s realm menu says a hangup costs {percent}%."
     realmChargesNothing: "{realm}'s realm menu says a hangup costs nothing."
+    realmOptions: 'The realm menu lists these as on for this realm: {options}.'
     pvpAlertReason: 'safety: telling the gang about {attacker}'
     pvpAlerted: 'Telling the gang: {attacker} is attacking.'
     # Todo 78: MegaMUD's Flee Then Hangup.
@@ -8667,6 +8675,8 @@ automation:
     verbRefusedWeapon: The game refused {verb} because of the weapon in hand, not the character; it
       comes back when you change weapons.
     verbBack: '{verb} is back: the weapon the game refused it with is no longer in hand.'
+    bossFlagged: 'Not attacking {target}: this character is flagged for it and cannot engage it for
+      {left}.'
     whyHitBack: hitting back
     whyHitBackMostDangerous: 'hitting back at the most dangerous of {count} attackers ({perRound} hp a round against you, {costs}{hazards})'
     whyGuardFirst: '{target} protects {ward}, so it goes first'
@@ -8967,6 +8977,14 @@ automation:
     reasonTaking: picking up {item} after the death
     reasonCoins: picking up the {coin} dropped at the death
     reasonDressing: putting the recovered gear back on
+  lootbox:
+    reason: collecting your lootbox
+    remains: Your lootbox still holds something you could not carry. Make room and type "collect
+      lootbox" before it crumbles.
+    realmOff: 'A lootbox for you is here and was not collected: this realm is not set as one with
+      lootboxes. Turn Lootboxes on in the realm''s settings, or type "collect lootbox".'
+    switchedOff: A lootbox for you is here and was not collected because automation is off. Type
+      "collect lootbox" to empty it.
   recoveredCorpse:
     reason: putting the gear from the corpse back on
     dressing: Putting your gear back on.
@@ -9270,6 +9288,8 @@ automation:
       healed. Set Heal If Below HP % on the Spells page.
     requestLapsed: '{from} asked for a heal (@heal) and none went out within {seconds}s.'
     requestLowMana: '{from} asked for a heal (@heal); waiting for mana above the minimum.'
+    darkForce: 'Not healing the party here: a monster this character is flagged for is in the room,
+      and the game refuses a heal on anyone else beside it.'
     requestNoSpell: '{from} asked for a heal (@heal), but no party healing spell is set, so nothing
       is cast.'
     requestNotMember: '{from} asked for a heal (@heal) but is not on the party list, so nothing is
@@ -9307,6 +9327,8 @@ automation:
     reasonMenu: answering "{promptText}"
     rejected: Login rejected. Automatic login stopped; check the username and password in your
       options file.
+    lockedOut: The game locked this login out after too many failed attempts. Automatic login
+      stopped; it can be tried again in {minutes} minutes.
     unknownPlaceholder: The login step for "{promptText}" sends {placeholder}, which the client
       cannot fill in. Automatic login stopped instead of typing it to the game.
     learn:

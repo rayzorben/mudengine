@@ -8,8 +8,14 @@
  * read, and the setting decides. See `mudengine-automation` › *Hanging up is
  * how you die, not how you escape*. The chosen realm's name is also told on,
  * penalty or not: it is half of which game this is (`Realm`, todo 34).
+ *
+ * The same menu lists the options a realm has on (`Lootboxes On`,
+ * `realmOptions.ts`), and those of the realm chosen are kept beside its
+ * penalty. A line read is the realm saying so; none read says nothing, so a
+ * realm's own setting still stands where the menu was silent.
  */
 import type { Block } from '../../shared/blocks';
+import { asRealmOption, type RealmOption } from '../../shared/realmOptions';
 import type { SessionModule } from '../automation/Module';
 
 /** The realm chosen off a menu that said what a hang-up costs there. */
@@ -23,6 +29,7 @@ interface Listed {
   name: string;
   pve: boolean;
   percent: number | null;
+  options: RealmOption[];
 }
 
 export class RealmMenu implements SessionModule {
@@ -30,6 +37,7 @@ export class RealmMenu implements SessionModule {
   private latest: Listed | null = null;
   private asking = false;
   private chosen: RealmHangPenalty | null = null;
+  private on: readonly RealmOption[] = [];
 
   /** `named` hears the name the menu printed for each choice it could read. */
   constructor(private readonly named: (realm: string) => void = () => {}) {}
@@ -37,6 +45,16 @@ export class RealmMenu implements SessionModule {
   /** What the chosen realm charges, or null where no menu said. */
   get penalty(): RealmHangPenalty | null {
     return this.chosen;
+  }
+
+  /** Whether a menu was read and its answer has not gone out yet: the next command is the choice. */
+  get awaitingChoice(): boolean {
+    return this.asking;
+  }
+
+  /** The options the menu listed under the realm chosen; none where it listed none or was not read. */
+  get options(): readonly RealmOption[] {
+    return this.on;
   }
 
   onBlock(block: Block): void {
@@ -47,13 +65,18 @@ export class RealmMenu implements SessionModule {
         if (number === undefined || name === undefined) return;
         // A menu drawn again after it was answered is a new menu.
         if (this.asking) this.forgetMenu();
-        this.latest = { name, pve: block.groups['mode'] === 'PvE', percent: null };
+        this.latest = { name, pve: block.groups['mode'] === 'PvE', percent: null, options: [] };
         this.listed.set(number, this.latest);
         return;
       }
       case 'realm-hang-penalty': {
         const percent = Number(block.groups['percent']);
         if (this.latest !== null && Number.isFinite(percent)) this.latest.percent = percent;
+        return;
+      }
+      case 'realm-option': {
+        const option = asRealmOption(block.groups['option']);
+        if (this.latest !== null && option !== null) this.latest.options.push(option);
         return;
       }
       case 'prompt-realm':
@@ -75,6 +98,7 @@ export class RealmMenu implements SessionModule {
     // Any answer here replaces the last choice: an unlisted one is not read,
     // never the previous realm's figure left standing.
     this.chosen = null;
+    this.on = row?.options ?? [];
     if (row === undefined) return null;
     this.named(row.name);
     const percent = row.percent ?? (row.pve ? 0 : null);
@@ -85,6 +109,7 @@ export class RealmMenu implements SessionModule {
   reset(): void {
     this.forgetMenu();
     this.chosen = null;
+    this.on = [];
   }
 
   private forgetMenu(): void {

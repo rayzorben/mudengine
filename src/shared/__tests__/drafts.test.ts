@@ -90,6 +90,7 @@ describe('a saved server', () => {
       // Absent above: a realm rules nothing until somebody playing it says so.
       mobRules: [],
       hangPenalties: null,
+      lootboxes: false,
       // And asked with `rm`, what every realm was asked before (todo 811).
       locate: 'rm',
       // And the stock coin names: a renamed one is the player's to state (todo 830).

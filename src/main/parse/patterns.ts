@@ -21,6 +21,7 @@ import { ROOM_LIGHTS, type Afflictions } from '../../shared/character';
 import { DIRECTION_NAME } from '../../shared/world';
 import { escapeRegExp } from '../../shared/regex';
 import { STATED_ROW_TITLES } from '../../shared/stated';
+import { TIME_LEFT } from '../../shared/timeLeft';
 import { TITLES_WITH_OF } from '../../shared/titles';
 import { FOUND_HIDING } from '../../shared/players';
 
@@ -340,6 +341,17 @@ export const RULES: Rule[] = [
     pattern: /^\[(?<number>\d+)\] \. (?<name>.+?) \([^)]*\) \[ (?<mode>PvE|PvP Enabled) \]\s*$/
   },
   { type: 'realm-hang-penalty', pattern: /^\s*\. \. Hang Penalties (?<percent>\d+)%\s*$/ },
+  /*
+   * Up to four more lines under a realm, one per option it has on (the realm's
+   * handoff to client developers, 2026-12-06, section 7; no capture until
+   * 2026-12-20, so the lead-in the penalty line has is allowed and not
+   * required). Unread, each is title case and was a room's name.
+   */
+  {
+    type: 'realm-option',
+    pattern:
+      /^\s*(?:\. \. )?(?<option>Personal Monster Spawns|Lootboxes|Loot Tracking|Weekly Quests) On\s*$/
+  },
   { type: 'prompt-character', pattern: /^Please select a character:/ },
   { type: 'prompt-menu', pattern: /^\[(?<realm>MAJORMUD|PARADIGM)\]:/ },
   /*
@@ -351,6 +363,17 @@ export const RULES: Rule[] = [
   // The Major BBS's page prompt (themajorbbs, OCI captures 2026-11, 286 lines).
   { type: 'output-paused', pattern: /^\(N\)onstop, \(Q\)uit, or \(C\)ontinue\?/ },
   { type: 'login-failed', pattern: /^Invalid username\/password!/ },
+  /*
+   * Wrong logins are limited per address and per account, and the connection
+   * closes after the line (the realm's handoff to client developers,
+   * 2026-12-06, section 7; no capture until 2026-12-20). The same refusal as
+   * the one above with a wait stated: dialling again sends the account again.
+   */
+  {
+    type: 'login-failed',
+    pattern:
+      /^(?:Too many failed login attempts from your address|That account is temporarily locked due to too many failed login attempts)\. You may try again in (?<minutes>\d+) minute(?:\(s\)|s)?\./
+  },
   {
     type: 'login-welcome',
     pattern: /^Welcome (?:back, (?<name>\w+)!|to the official (?<realm>\w+) server!)/
@@ -953,6 +976,41 @@ export const RULES: Rule[] = [
   {
     type: 'attack-ineffective',
     pattern: /^Your (?<weapon>weapon|fists) (?:has|have) no effect against this (?<target>.+?)!/
+  },
+  /*
+   * Personal boss spawns, a realm's own option: killing a boss flags the
+   * character for its regen time, and until the flag ends every attack on a
+   * monster of that type is refused and so is a heal on anyone else in its
+   * room. All six from the realm's handoff to client developers (2026-12-06,
+   * section 3), written from its text: no capture until the test realm opens
+   * on 2026-12-20, when each is checked against the wire. The mark and the
+   * respawn line are word-wrapped by the server, and a name long enough to
+   * fold one is read by nothing here.
+   */
+  {
+    type: 'attack-forbidden',
+    pattern: new RegExp(
+      `^You cannot engage the (?<target>.+) again so soon! \\((?<left>${TIME_LEFT}) remaining\\)$`
+    )
+  },
+  { type: 'heal-forbidden', pattern: /^A dark force prevents your healing magic here!$/ },
+  {
+    type: 'boss-flagged',
+    pattern: new RegExp(
+      `^You are marked by the death of the (?<target>.+?)(?: and cannot engage any stage)? for (?<left>${TIME_LEFT})\\.$`
+    )
+  },
+  {
+    type: 'boss-respawns',
+    pattern: new RegExp(`^Natural kill! (?<target>.+) can respawn in (?<left>${TIME_LEFT})\\.$`)
+  },
+  {
+    type: 'summon-charge',
+    pattern: /^You have earned a summoning charge\. \((?<have>\d+)\/(?<max>\d+)\)$/
+  },
+  {
+    type: 'summon-charge',
+    pattern: /^You expend a summoning charge\. \((?<have>\d+) remaining\)$/
   },
   /*
    * A spell that landed and achieved nothing: the monster is immune to it, or
@@ -2430,7 +2488,67 @@ export const RULES: Rule[] = [
    */
   { type: 'player-gets', pattern: /^(?<player>\w+) picks up (?<item>some \w+(?: \w+)?)\.?$/ },
   { type: 'player-gets', pattern: /^(?<player>\w+) picks up (?<item>.+)\./ },
+  /*
+   * A lootbox holds a player's share of a boss's drops and is emptied with
+   * `collect`, as a corpse is with `recover`. Every row from the realm's
+   * handoff to client developers (2026-12-06, section 4), written from its
+   * text: no capture until the test realm opens on 2026-12-20.
+   *
+   * One thing taken out by name says where it came from, and the two rows
+   * stand ahead of `You took`, which read the whole of `1204 gold crowns from
+   * the lootbox for Gandalf` as 1204 items of that name.
+   */
+  {
+    type: 'user-gets-coins',
+    pattern: new RegExp(
+      `^You took (?<count>\\d+) (?<coin>${COIN_NOUN}) from the lootbox for (?<owner>\\w+)\\.$`
+    )
+  },
+  { type: 'player-gets', pattern: /^You took (?<item>.+) from the lootbox for (?<owner>\w+)\.$/ },
   { type: 'player-gets', pattern: /^You took (?:(?<count>\d+) )?(?<item>.+)\./ },
+  {
+    type: 'lootbox-appears',
+    pattern: /^A lootbox for (?<player>\w+) materializes on the ground!$/
+  },
+  {
+    type: 'user-unpacks-lootbox',
+    pattern: /^You begin to unpack the lootbox for (?<player>\w+)\.\.\.$/
+  },
+  {
+    type: 'user-collects-lootbox',
+    pattern: /^You have collected the lootbox for (?<player>\w+)\.$/
+  },
+  { type: 'user-collects-lootbox', pattern: /^The lootbox for (?<player>\w+) (?<left>remains)\.$/ },
+  {
+    type: 'lootbox-crumbles',
+    pattern:
+      /^The lootbox for (?<player>\w+) crumbles to dust, (?:its contents lost forever\.|(?<spilled>spilling) its contents onto the ground!)$/
+  },
+  {
+    type: 'lootbox-refused',
+    pattern:
+      /^(?:You may not collect the lootbox for \w+\.|There is no .+ in the lootbox for \w+\.|You take no .+\.|You cannot carry that much weight!|An unseen force prevents you from grabbing (?:an item|\d+ items)!|Too many wrong passwords\. Try again in \d+ minutes?\.)$/
+  },
+  /* Another player at a box: what they take comes out of it, never off the floor. */
+  {
+    type: 'player-unpacks-lootbox',
+    pattern: new RegExp(
+      `^(?<player>\\w+) (?:begins to unpack the lootbox for \\w+\\.\\.\\.|picked up \\d+ (?:${COIN_NOUN})\\.|took .+\\.)$`
+    )
+  },
+  /* `set discard`: coins of that type and smaller destroyed in a `collect`, so never carried. */
+  { type: 'user-discards-coins', pattern: /^You discard \d+ .+\.$/ },
+  { type: 'user-sorts-pack', pattern: /^You sort through your belongings\.$/ },
+  /*
+   * A weekly quest's lines (the same handoff, section 5; no capture). Most are
+   * word-wrapped by the server, so each is read by how it begins. `You
+   * receive the following:` is a trainer's and has its own rule above.
+   */
+  {
+    type: 'weekly-quest',
+    pattern:
+      /^(?:You have (?:started|completed) the weekly quest "|Weekly quest "|The weekly quest "|Your weekly buff has worn off: "|You receive (?!the following:)|You gain ".+" for \d+ days\.|It replaces ".+"\.|.+ may have a task for you \()/
+  },
   /*
    * The end of a `recover`, from the server's source (`RecoverCommand.cs`; no
    * capture yet): every item already came as `You took`, and the pack is

@@ -2377,7 +2377,8 @@ describe('sneaking before a route', () => {
               costly: 'never',
               hidden: false,
               free: false,
-              charmed: false
+              charmed: false,
+              petrified: false
             }
           ]
         }
@@ -2504,7 +2505,8 @@ describe('sneaking before a route', () => {
               costly: 'never',
               hidden: false,
               free: false,
-              charmed: false
+              charmed: false,
+              petrified: false
             }
           ]
         }
@@ -2715,7 +2717,8 @@ describe('stepping out of a room something may have followed into', () => {
     costly: 'never' as const,
     hidden: false,
     free: false,
-    charmed: false
+    charmed: false,
+    petrified: false
   });
 
   /** A room holding those occupants. */
@@ -4767,7 +4770,8 @@ describe('a fight on the way', () => {
           costly: 'never' as const,
           hidden: false,
           free: false,
-          charmed: false
+          charmed: false,
+          petrified: false
         };
         return { ...hurt, room: { ...hurt.room, occupants: [wolf] } };
       };
