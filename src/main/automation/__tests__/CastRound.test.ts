@@ -5,6 +5,7 @@ import { Blessings } from '../Blessings';
 import { CastRound } from '../CastRound';
 import { CommandQueue } from '../CommandQueue';
 import { Cures } from '../Cures';
+import { t } from '../../app/i18n';
 import { tuning } from '../../app/tuning';
 import type { SafetyDecision } from '../../../shared/automation';
 import type { Block } from '../../../shared/blocks';
@@ -199,14 +200,62 @@ describe('one heal, blessing or cure a round', () => {
 
   it('gives nothing back for a cast the server read and refused', () => {
     gate.onBlock(block('mob-hits'));
-    gate.noteCast();
+    gate.noteCast('protection', () => {});
     gate.onBlock(block('spell-refused'));
     gate.noteFumbled();
     expect(gate.mayCast('protection')).toBe(false);
   });
 
+  /*
+   * Rayzor, 2026-12-11: `gdhe` went 2.2 s after `armr`, the game answered
+   * `You have already cast a spell this round!`, and the heal's cooldown ran
+   * through the next round, where `cure Brakkle` took the cast at 61% health.
+   */
+  it('casts a heal the game refused when the next round opens, ahead of a cure', () => {
+    const healer = heal();
+    const curer = cures();
+    const poisoned = state({
+      inCombat: true,
+      afflictions: { ...NO_AFFLICTIONS, poisoned: 'yes' }
+    });
+    gate.onBlock(block('mob-hits'));
+    healer.onCharacter(poisoned);
+    expect(sent).toEqual(['minor healing']);
+    gate.onBlock(block('spell-refused'));
+    expect(decisions.at(-1)).toMatchObject({
+      action: 'cast',
+      because: 'minor healing',
+      acted: false,
+      refused: t('automation.castRound.refused')
+    });
+
+    // The round is still spent: nothing goes before the next one opens.
+    healer.onCharacter(poisoned);
+    expect(sent).toEqual(['minor healing']);
+
+    nextRound(gate);
+    healer.onCharacter(poisoned);
+    curer.onCharacter(poisoned);
+    expect(sent).toEqual(['minor healing', 'minor healing']);
+  });
+
+  it('gives a cast’s clocks back once, and not for a refusal after the round turned', () => {
+    const refund = vi.fn();
+    gate.onBlock(block('mob-hits'));
+    gate.noteCast('protection', refund);
+    gate.onBlock(block('spell-refused'));
+    gate.onBlock(block('spell-refused'));
+    expect(refund).toHaveBeenCalledOnce();
+
+    const landed = vi.fn();
+    gate.noteCast('protection', landed);
+    nextRound(gate);
+    gate.onBlock(block('spell-refused'));
+    expect(landed).not.toHaveBeenCalled();
+  });
+
   it('opens again on reset', () => {
-    gate.noteCast();
+    gate.noteCast('protection', () => {});
     expect(gate.mayCast('protection')).toBe(false);
     gate.reset();
     expect(gate.mayCast('protection')).toBe(true);
@@ -224,7 +273,7 @@ describe('a cast a round, on a realm that runs faster', () => {
     );
     const hit = (): void => round.onBlock(blockOf('mob-hits', '', {}, at));
     hit();
-    round.noteCast();
+    round.noteCast('protection', () => {});
     expect(round.mayCast('protection')).toBe(false);
     at += 1000;
     hit();
@@ -238,7 +287,7 @@ describe('a cast a round, on a realm that runs faster', () => {
       () => at,
       () => 5
     );
-    round.noteCast();
+    round.noteCast('protection', () => {});
     at += 1000;
     expect(round.mayCast('protection')).toBe(false);
     at += tuning().spells.castSlackMs;

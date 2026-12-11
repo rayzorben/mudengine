@@ -27,6 +27,11 @@ export function ownCastAnswered(block: Block): boolean {
   );
 }
 
+/** A line naming the spell that settles this character's cast: confirmed, resisted, or failed. */
+export function castSettled(block: Block): boolean {
+  return ownCastAnswered(block) || block.type === 'spell-failed';
+}
+
 export class CastsInFlight {
   private out: CastOut[] = [];
 
@@ -74,12 +79,11 @@ export class CastsInFlight {
    * blamed. The wait (`within`) bounds them instead.
    */
   heard(block: Block): void {
-    const said =
-      ownCastAnswered(block) || block.type === 'spell-failed'
-        ? block.groups['spell']
-        : block.type === 'user-hits' && block.groups['attacker'] === 'You'
-          ? this.castOf(block.groups['line'])
-          : undefined;
+    const said = castSettled(block)
+      ? block.groups['spell']
+      : block.type === 'user-hits' && block.groups['attacker'] === 'You'
+        ? this.castOf(block.groups['line'])
+        : undefined;
     if (said !== undefined) this.answer(said);
   }
 

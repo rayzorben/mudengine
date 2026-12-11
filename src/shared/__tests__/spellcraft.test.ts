@@ -44,6 +44,22 @@ describe('a gated cast the server threw away', () => {
     expect(clock.get('bless')).toBe(300);
   });
 
+  /* Rayzor, 2026-12-11: a heal the game refused kept its cooldown through the next round. */
+  it('hands the gate what takes the caster’s clock back, for a cast the game refused', () => {
+    const refunds: Array<() => void> = [];
+    const gate = {
+      mayCast: () => true,
+      noteCast: (_spell: string, refund: () => void) => void refunds.push(refund),
+      noteFumbled: () => {}
+    };
+    const clock = new Map<string, number>([['heal', 100]]);
+    const cast = gatedCast(gate, 'heal', () => stamped(clock, 'heal', 200));
+    cast.onSent();
+    expect(clock.get('heal')).toBe(200);
+    refunds[0]?.();
+    expect(clock.get('heal')).toBe(100);
+  });
+
   it('leaves a clock a later cast has set, and removes one that was unset', () => {
     const clock = new Map<string, number>();
     const first = stamped(clock, 'bless', 100);

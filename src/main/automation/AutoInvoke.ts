@@ -240,7 +240,8 @@ export class AutoInvoke implements SessionModule {
         reason: t('automation.invoke.reason', { item: name, spell: spell.name }),
         // Spent when the `use` leaves, so one held for the round is proposed
         // again rather than waiting out `blessRetryMs`.
-        ...gatedCast(this.gate, spell.name, () => this.used(name, found))
+        // The refusal is read here (`onBlock`): an item of several spells is refused for each after the first.
+        ...gatedCast(this.gate, spell.name, () => this.used(name, found), 'own')
       });
       return;
     }
@@ -341,7 +342,7 @@ export class AutoInvoke implements SessionModule {
           }
         };
       if (index === useAt) {
-        const cast = gatedCast(this.gate, spell, () => this.used(name, found));
+        const cast = gatedCast(this.gate, spell, () => this.used(name, found), 'own');
         return {
           ...step,
           expiresAt,

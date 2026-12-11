@@ -694,8 +694,14 @@ export function healFloor(
 export interface CastGate {
   /** Whether a cast sent now would be this round's only one. Asked at the send. */
   mayCast(spell: string): boolean;
-  /** A heal, blessing or cure went out. */
-  noteCast(): void;
+  /**
+   * A heal, blessing or cure went out. `refund` takes the caster's own clocks
+   * back. A gate that reads the server's answers calls it when that cast is
+   * answered `You have already cast a spell this round!`: it was not cast, so
+   * its cooldown is not owed. A gate that reads none never calls it. Null
+   * for a caster that reads the answer to its own cast (`AutoInvoke`).
+   */
+  noteCast(spell: string, refund: (() => void) | null): void;
   /**
    * The server threw that cast away before reading it (a fumble: confusion,
    * a stun among them), so the round it spent is the character's again.
@@ -703,7 +709,7 @@ export interface CastGate {
   noteFumbled(): void;
 }
 
-/** A gate that never closes, for a caster built with none. */
+/** A gate that never closes and reads no answer, for a caster built with none: its clocks stay as spent. */
 export const OPEN_CAST_GATE: CastGate = {
   mayCast: () => true,
   noteCast: () => {},
@@ -732,18 +738,24 @@ export function stamped<K, V>(clock: Map<K, V>, key: K, value: V): () => void {
  * own clocks), given back when the server threw it away unread (todo 58).
  * `spend` returns what takes its clocks back (2026-12-10, Festus): a blessing
  * a stun threw away kept its retry clock, and waited 30 seconds to go again.
+ * The gate is handed the same give-back for a cast the server refused
+ * (2026-12-11, Rayzor): a refused `gdhe` kept the heal's cooldown through the
+ * next round, and a cure for a party member took that round's cast.
+ * `refusal` is `'own'` for a caster that reads that answer itself.
  */
 export function gatedCast(
   gate: CastGate,
   spell: string,
-  spend: () => () => void
+  spend: () => () => void,
+  refusal: 'refunded' | 'own' = 'refunded'
 ): { stillWanted: () => boolean; onSent: () => void; onFumbled: () => void } {
   let giveBack: (() => void) | null = null;
   return {
     stillWanted: () => gate.mayCast(spell),
     onSent: () => {
-      giveBack = spend();
-      gate.noteCast();
+      const back = spend();
+      giveBack = back;
+      gate.noteCast(spell, refusal === 'refunded' ? back : null);
     },
     onFumbled: () => {
       giveBack?.();

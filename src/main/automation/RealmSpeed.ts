@@ -76,7 +76,11 @@ export class RealmSpeed {
   private opened: number | null = null;
   /** Whether `opened` is the engagement's own round, which comes before the room's next round. */
   private engagedRound = false;
-  private gaps: number[] = [];
+  /** The gaps between a fight's rounds, and between health rises out of one, in ms of the realm's rounds. */
+  private rounds: number[] = [];
+  private rises: number[] = [];
+  /** Whether the rounds alone have read a figure this session (`risesAreRead`). */
+  private byRounds = false;
   /** The figure, worked out when a gap is counted rather than on every read. */
   private figure: number | null = null;
   /** The health on the last line, and when it last rose out of a fight, resting or standing. */
@@ -112,7 +116,7 @@ export class RealmSpeed {
     if (!opens) return;
     const fromEngagement = this.engagedRound && this.opened !== null;
     if (this.opened !== null && !fromEngagement && at - this.opened <= speedGapMostMs) {
-      this.count(at - this.opened);
+      this.count(this.rounds, at - this.opened);
     }
     if (fromEngagement) this.engagedRound = false;
     this.opened = at;
@@ -134,7 +138,8 @@ export class RealmSpeed {
    * splits each tick (a third of `HP Regen` every 10 s standing at speed 1),
    * so a gap is counted in `speedTickParts` of the tick: whole ticks are whole
    * numbers of parts, and paramud reads speed 1. A GreaterMUD realm at speed
-   * 3 reads 1 off rises alone (its 10 s tick is paramud's); its blows correct it.
+   * 3 reads 1 off rises alone (its 10 s tick is paramud's); its blows correct
+   * it, and once they read a figure the rises are left out (`risesAreRead`).
    */
   healthRose(hp: number | null, resting: boolean, fighting: boolean, at: number): void {
     const before = this.lastHp;
@@ -147,15 +152,15 @@ export class RealmSpeed {
     if (last === null) return;
     const tick = (resting || last.resting ? restTickSeconds : passiveTickSeconds) / speedTickParts;
     const gap = ((at - last.at) * roundSeconds) / tick;
-    if (gap <= speedGapMostMs) this.count(gap);
+    if (gap <= speedGapMostMs) this.count(this.rises, gap);
   }
 
   /** One gap in ms of the realm's rounds: kept, and the figure worked out again. */
-  private count(gap: number): void {
+  private count(gaps: number[], gap: number): void {
     const { speedQuietMs, speedKept, roundSeconds } = tuning().hunting;
     const { speedRounds, speedSlack, speedShare } = tuning().hunting;
-    this.gaps.push(gap);
-    if (this.gaps.length > speedKept) this.gaps.splice(0, this.gaps.length - speedKept);
+    gaps.push(gap);
+    if (gaps.length > speedKept) gaps.splice(0, gaps.length - speedKept);
     const serverRoundMs = roundSeconds * 1000;
     const fit = {
       least: speedRounds,
@@ -163,9 +168,27 @@ export class RealmSpeed {
       share: speedShare,
       fastest: Math.max(1, Math.floor(serverRoundMs / speedQuietMs))
     };
-    const read = speedOf(this.gaps, serverRoundMs, fit);
+    const rounds = speedOf(this.rounds, serverRoundMs, fit);
+    if (rounds !== null) this.byRounds = true;
+    const read =
+      rounds ??
+      (this.risesAreRead() ? speedOf([...this.rounds, ...this.rises], serverRoundMs, fit) : null);
     if (read !== null && read !== this.figure) this.kept.remember(read);
     this.figure = read ?? this.figure;
+  }
+
+  /**
+   * Whether health rises still take part. A fight's rounds are the round
+   * itself, so once they read a figure the rises are left out, and a figure
+   * kept for the address stands until rounds read one (Rayzor, 2026-12-11: a
+   * priest on Paradigm PVP heals between fights and gains every 3 s, the
+   * rises read 10 where 403 of 431 rounds came 5 s apart, and the cast gate
+   * opened 1.5 s after a cast). Rises read the figure where nothing is kept,
+   * and go on correcting the one they read this session.
+   */
+  private risesAreRead(): boolean {
+    if (this.byRounds) return false;
+    return this.figure !== null || this.kept.recall() === null;
   }
 
   /** The realm's figure: until enough rounds are seen, the one kept for this server, else 1. */
@@ -176,7 +199,9 @@ export class RealmSpeed {
   reset(): void {
     this.lastBlowAt = Number.NEGATIVE_INFINITY;
     this.opened = null;
-    this.gaps = [];
+    this.rounds = [];
+    this.rises = [];
+    this.byRounds = false;
     this.figure = null;
     this.lastHp = null;
     this.lastRise = null;

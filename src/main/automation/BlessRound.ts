@@ -39,8 +39,8 @@ export class BlessRound implements CastGate {
     return !this.held(spell) && this.inner.mayCast(spell);
   }
 
-  noteCast(): void {
-    this.inner.noteCast();
+  noteCast(spell: string, refund: (() => void) | null): void {
+    this.inner.noteCast(spell, refund);
   }
 
   noteFumbled(): void {

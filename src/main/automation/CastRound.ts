@@ -6,18 +6,21 @@
  * and captures/002 and 056 out of combat). The attack spell is exempt, as
  * `DoMagicRound` refills before casting it. A round begins at the blow that
  * opens it (`RoundBeat`); with no blows it is taken to have passed a round and
- * a margin after the cast. See `mudengine-automation` › parts/recovery.md.
+ * a margin after the cast. A cast the server refused gives its caster's own
+ * clocks back, so it is proposed again when the next round opens. See
+ * `mudengine-automation` › parts/recovery.md.
  */
 import { t } from '../app/i18n';
 import { tuning } from '../app/tuning';
 import { CHUNK_READ, type ChunkGate, type SafetyDecision } from '../../shared/automation';
 import type { Block } from '../../shared/blocks';
 import type { CastGate } from '../../shared/spellcraft';
+import { castSettled } from './CastsInFlight';
 import type { SessionModule } from './Module';
 import { RoundBeat } from './RoundBeat';
 
 export interface CastRoundEvents {
-  /** A cast held for the next round, said once a round. */
+  /** A cast held for the next round, said once a round, and each cast the server refused. */
   decided?(decision: SafetyDecision): void;
 }
 
@@ -26,6 +29,8 @@ export class CastRound implements CastGate, SessionModule {
   private spentAt: number | null = null;
   /** What `spentAt` was before the last cast went; undefined once given back or reset. */
   private before: number | null | undefined = undefined;
+  /** The last cast sent in this round and what gives its caster's clocks back; null once answered. */
+  private last: { spell: string; refund: () => void } | null = null;
   private roundAt = 0;
   private readonly beat: RoundBeat;
   private saidHeld = false;
@@ -41,10 +46,19 @@ export class CastRound implements CastGate, SessionModule {
   }
 
   onBlock(block: Block): void {
-    if (this.beat.onBlock(block)) this.roundAt = block.at;
+    const opens = this.beat.onBlock(block);
+    if (opens) this.roundAt = block.at;
+    /*
+     * A cast that landed or failed was read and answered, and a refusal after
+     * it is a later cast's. A round that opened answers it too: the refusal
+     * comes on the cast's own echo (2026-12-11_02-14-18_rayzor, t=5172269:
+     * `gdhe` and its refusal in one read, 1.8 s before the round's blows).
+     */
+    if (opens || castSettled(block)) this.last = null;
     if (block.type === 'spell-refused') {
-      // The server read that cast and refused it: nothing to give back.
+      // The server read that cast and refused it: the round is spent, and nothing gives it back.
       this.before = undefined;
+      this.refused();
       this.spend();
     }
   }
@@ -73,8 +87,9 @@ export class CastRound implements CastGate, SessionModule {
     return false;
   }
 
-  noteCast(): void {
+  noteCast(spell: string, refund: (() => void) | null): void {
     this.before = this.spentAt;
+    this.last = refund === null ? null : { spell, refund };
     this.spend();
   }
 
@@ -84,6 +99,7 @@ export class CastRound implements CastGate, SessionModule {
    * the round is as it was before that cast went (todo 58).
    */
   noteFumbled(): void {
+    this.last = null;
     if (this.before === undefined) return;
     this.spentAt = this.before;
     this.before = undefined;
@@ -92,9 +108,31 @@ export class CastRound implements CastGate, SessionModule {
   reset(): void {
     this.spentAt = null;
     this.before = undefined;
+    this.last = null;
     this.roundAt = 0;
     this.beat.reset();
     this.saidHeld = false;
+  }
+
+  /**
+   * The refusal answers the last cast sent (Rayzor, 2026-12-11): it was not
+   * cast, so its caster's cooldown comes back and the cast is proposed again
+   * when the next round opens. A refused `gdhe` kept `healCooldownMs` running
+   * through the next round, where a cure for a party member took the cast at
+   * 61% health.
+   */
+  private refused(): void {
+    const last = this.last;
+    if (last === null) return;
+    this.last = null;
+    last.refund();
+    this.events.decided?.({
+      at: this.now(),
+      action: 'cast',
+      because: last.spell,
+      acted: false,
+      refused: t('automation.castRound.refused')
+    });
   }
 
   private open(): boolean {

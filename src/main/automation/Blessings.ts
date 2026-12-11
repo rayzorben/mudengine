@@ -320,12 +320,9 @@ export class Blessings implements SessionModule, BlessingsDue {
      * `lastProposalAt`, so a spell that keeps failing is retried each round,
      * not each status line. A party cast's clock started when it was sent,
      * so a failure takes that start back and the member is due again on the
-     * retry floor.
+     * retry floor. A cast the server refused for the round is given back by
+     * the cast gate (`CastRound`), for every caster alike.
      */
-    if (block.type === 'spell-refused') {
-      this.undoPartyCast(null);
-      return;
-    }
     if (block.type === 'spell-failed') {
       const spell = block.groups['spell']?.trim();
       if (spell === undefined || block.groups['target'] !== undefined) return;
@@ -364,14 +361,13 @@ export class Blessings implements SessionModule, BlessingsDue {
 
   /**
    * Takes back the clock the last party cast started when it was sent, for a
-   * failure of that spell (`spell` given) or a refusal of the round's cast
-   * (null). Once: the next failure is about a later cast.
+   * failure of that spell. Once: the next failure is about a later cast.
    */
-  private undoPartyCast(spell: string | null): void {
+  private undoPartyCast(spell: string): void {
     const last = this.lastPartyCast;
     this.lastPartyCast = null;
     // Another spell's failure is a later cast's: the party cast was answered before it.
-    if (last === null || (spell !== null && !this.same(spell, last.spell))) return;
+    if (last === null || !this.same(spell, last.spell)) return;
     this.castAt.delete(last.key);
   }
 

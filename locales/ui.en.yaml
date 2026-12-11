@@ -8814,6 +8814,7 @@ automation:
     whyOverBudget: the heals would run short of mana
   castRound:
     held: a heal, blessing or cure already went this round; casting it next round
+    refused: the game said a spell was already cast this round; casting it next round
   # A blessing cast in a fight ends the attack, so it waits for the round's
   # blows and goes right after them (2026-11-21).
   blessRound:

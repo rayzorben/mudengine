@@ -118,6 +118,39 @@ describe('the realm’s speed', () => {
     expect(speed.multiplier).toBe(1);
   });
 
+  /*
+   * Rayzor, 2026-12-11, Paradigm PVP: a priest healing between fights gained
+   * every 1 to 3 s, which read 10 where 403 of 431 rounds came 5 s apart.
+   */
+  it('reads the rounds alone once there are enough, whatever health does between fights', () => {
+    const remembered: number[] = [];
+    const speed = new RealmSpeed();
+    speed.useKept({ recall: () => null, remember: (each) => void remembered.push(each) });
+    let at = 0;
+    let hp = 40;
+    for (let lap = 0; lap < 8; lap += 1) {
+      at = fight(speed, at, 3, 5000);
+      speed.onBlock({ type: 'room-name', at });
+      for (const wait of [3000, 1000, 3000, 2000, 3000, 3000]) {
+        at += wait;
+        hp += 5;
+        speed.healthRose(hp, false, false, at);
+      }
+    }
+    expect(speed.multiplier).toBe(1);
+    expect(remembered.at(-1)).toBe(1);
+  });
+
+  it('keeps the figure kept for the address until rounds read one, not rises', () => {
+    const remembered: number[] = [];
+    const speed = new RealmSpeed();
+    speed.useKept({ recall: () => 1, remember: (each) => void remembered.push(each) });
+    for (let tick = 0; tick <= tuning().hunting.speedRounds * 2; tick += 1)
+      speed.healthRose(40 + tick, false, false, tick * 3000);
+    expect(speed.multiplier).toBe(1);
+    expect(remembered).toEqual([]);
+  });
+
   /* 2026-10-06, orohost: a Mage's slimes left no rounds to read in 25 minutes; the standing tick came every 5.8 to 6.1 s. */
   it('reads the realm’s speed off the standing tick out of a fight', () => {
     const { speedRounds } = tuning().hunting;

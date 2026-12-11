@@ -144,7 +144,7 @@ describe('the gate behind it', () => {
     expect(gate.mayCast('mageshield')).toBe(true);
     expect(inner.mayCast).toHaveBeenCalledWith('mageshield');
 
-    gate.noteCast();
+    gate.noteCast('mageshield', () => {});
     gate.noteFumbled();
     expect(inner.noteCast).toHaveBeenCalledOnce();
     expect(inner.noteFumbled).toHaveBeenCalledOnce();

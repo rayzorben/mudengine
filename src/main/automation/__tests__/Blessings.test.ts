@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { Blessings } from '../Blessings';
+import { CastRound } from '../CastRound';
 import { CommandQueue } from '../CommandQueue';
 import { DEFAULT_CONFIG, type AutomationConfig, type SpellsConfig } from '../../../shared/config';
 import type { BlessingConfig, SheetAsk } from '../../../shared/blessings';
@@ -484,33 +485,46 @@ describe('blessing the party', () => {
     blessings.dispose();
   });
 
-  it('takes the clock back when the party cast fails or is refused', () => {
-    for (const outcome of [block('spell-failed', { spell: 'bless' }), block('spell-refused', {})]) {
-      sent.length = 0;
-      const blessings = new Blessings(spells([bless]), true, queue, standing);
-      const roster = state({ party: party('Soul') });
-      blessings.onCharacter(roster);
-      expect(sent).toEqual(['bless Soul']);
-      blessings.onBlock(outcome, roster);
-      // Due again on the 30 s retry floor, not the 60 s clock.
-      vi.advanceTimersByTime(31_000);
-      expect(sent).toEqual(['bless Soul', 'bless Soul']);
-      blessings.dispose();
-    }
-  });
-
-  // The reviewer's case: a later cast's refusal is not the landed blessing's.
-  it('keeps the clock of a party cast that landed when a later cast is refused', () => {
+  it('takes the clock back when the party cast fails', () => {
     const blessings = new Blessings(spells([bless]), true, queue, standing);
     const roster = state({ party: party('Soul') });
     blessings.onCharacter(roster);
     expect(sent).toEqual(['bless Soul']);
-    blessings.onBlock(
-      block('spell-cast', { caster: 'You', spell: 'bless', target: 'Soul' }),
-      roster
-    );
-    blessings.onBlock(block('spell-refused', {}), roster);
+    blessings.onBlock(block('spell-failed', { spell: 'bless' }), roster);
+    // Due again on the 30 s retry floor, not the 60 s clock.
     vi.advanceTimersByTime(31_000);
+    expect(sent).toEqual(['bless Soul', 'bless Soul']);
+    blessings.dispose();
+  });
+
+  /* 2026-12-11: a cast the game refused for the round is given back by the cast gate (`CastRound`). */
+  it('casts a party blessing the game refused when the next round opens', () => {
+    const castGate = new CastRound();
+    const blessings = new Blessings(spells([bless]), true, queue, { ...standing, castGate });
+    const roster = state({ party: party('Soul') });
+    blessings.onCharacter(roster);
+    expect(sent).toEqual(['bless Soul']);
+    castGate.onBlock(block('spell-refused', {}));
+    // A round and its slack on with no blow to open the next: well inside the 30 s retry floor.
+    vi.advanceTimersByTime(7000);
+    blessings.onCharacter(roster);
+    expect(sent).toEqual(['bless Soul', 'bless Soul']);
+    blessings.dispose();
+  });
+
+  // The reviewer's case: a later cast's refusal is not the landed blessing's.
+  it('keeps the clock of a party cast that landed when a later cast is refused', () => {
+    const castGate = new CastRound();
+    const blessings = new Blessings(spells([bless]), true, queue, { ...standing, castGate });
+    const roster = state({ party: party('Soul') });
+    blessings.onCharacter(roster);
+    expect(sent).toEqual(['bless Soul']);
+    const landed = block('spell-cast', { caster: 'You', spell: 'bless', target: 'Soul' });
+    castGate.onBlock(landed);
+    blessings.onBlock(landed, roster);
+    castGate.onBlock(block('spell-refused', {}));
+    vi.advanceTimersByTime(31_000);
+    blessings.onCharacter(roster);
     expect(sent).toEqual(['bless Soul']);
     blessings.dispose();
   });
