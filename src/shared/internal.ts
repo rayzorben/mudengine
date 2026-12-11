@@ -1624,29 +1624,6 @@ const TUNING_DEFAULTS = {
     /** Move answers timed before a run is timed to the rounds; at most `nudgeSamples`. */
     offRoundStepSamples: 3,
     /**
-     * How far the character may have strayed from the room a drawn plan starts
-     * in before pressing Walk asks about the plan it is redrawn as.
-     *
-     * A plan is drawn from where the character stood when it was drawn, and a
-     * lap or a party leader moves it while the panel is open — so the press
-     * used to earn *that route does not start here*, with nothing to do about
-     * it but draw the same plan again. It is redrawn from here instead, and
-     * the only question left is whether the reader is still looking at the
-     * journey they agreed to.
-     *
-     * **Counted in the router's own steps, not in map squares**: how many
-     * moves the character has actually made away from where the plan began.
-     * Ten is a lap's worth of wandering — the case this exists for — and well
-     * inside the distance at which a way somewhere else stops being the same
-     * way. Past it the new plan is put back on screen to be read.
-     *
-     * Its own figure rather than `automation.walk.resumeAskSteps`: that one bounds walking a
-     * *stopped* movement back across the realm, which is a journey nobody
-     * asked for, and this one bounds how far a plan may drift before it is
-     * worth a second look. 0 asks about every redrawn plan.
-     */
-    replanDriftSteps: 10,
-    /**
      * How long a route waits out a fight before it gives up on the journey.
      *
      * A fight normally ends by itself — the monster dies, the character runs,

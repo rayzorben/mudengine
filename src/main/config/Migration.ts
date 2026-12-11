@@ -275,7 +275,6 @@ function migrateAll(options: MigrationOptions): void {
   theToolbarGainedBack(home, note, options.internalTemplate);
   statedTheHunting(home, note);
   theTalkHoldGrew(home, note);
-  statedTheReplanDrift(home, note);
   theActionsBecameAFamily(home, note);
   statedTheLightWait(home, note);
   pinTheBlessSwitch(home, note);
@@ -7175,46 +7174,9 @@ function theActionsBecameAFamily(home: Home, note: (message: string) => void): v
 }
 
 /**
- * How far a drawn plan may drift before the press asks about the redrawn one.
- *
- * `statedTheStepNudge`'s gap one key along again: a key added inside an
- * existing `walk:` block reaches nobody who has already run the client, and
- * this one decides whether pressing Walk on a plan the character has wandered
- * off the start of walks quietly or puts the new plan back on screen. Without
- * it the file has no figure and the behaviour is invisible in the one place
- * the client tells the player to look for it.
- *
- * Beside `maxHolds`, where `resumeAskSteps` stood before it became a setting
- * (todo 118).
- */
-function statedTheReplanDrift(home: Home, note: (message: string) => void): void {
-  let stated = false;
-  edit(home.internal, (document) => {
-    const block = document.getIn(['tuning', 'walk'], true);
-    if (!isMap(block) || block.has('replanDriftSteps')) return false;
-
-    // The default itself, never a copy: `statedTheStepNudge` has the argument.
-    const pair = document.createPair(
-      'replanDriftSteps',
-      DEFAULT_INTERNAL.tuning.walk.replanDriftSteps
-    ) as Pair;
-    const at = block.items.findIndex(
-      (item) => isScalar(item.key) && String(item.key.value) === 'maxHolds'
-    );
-    if (at === -1) block.items.push(pair);
-    else block.items.splice(at + 1, 0, pair);
-    if (isScalar(pair.key)) pair.key.commentBefore = REPLAN_DRIFT_COMMENT;
-    stated = true;
-    return true;
-  });
-
-  if (stated) note(t('notices.migration.replanDriftStated'));
-}
-
-/**
  * How long a walk waits in the dark for the light that fixes it.
  *
- * `statedTheReplanDrift`'s gap, one key along: `reconcileWithTemplate` adds an
+ * `statedTheStepNudge`'s gap, one key along: `reconcileWithTemplate` adds an
  * absent top-level block and never reaches inside one, so a key added under
  * `walk:` reaches nobody who has already run the client.
  *
@@ -8082,18 +8044,6 @@ const NUDGE_SAMPLES_COMMENT = ` How many recent move answers that deadline is me
  not evidence the realm is quick. A window rather than an all-time maximum, so
  one lagged answer ages out instead of standing the fallback down for the
  evening.`;
-
-const REPLAN_DRIFT_COMMENT = ` How far the character may have strayed from the room a drawn plan
- starts in before pressing Walk asks about the plan it is redrawn as.
-
- A plan is drawn from where the character stood when it was drawn, and a lap or
- a party leader moves it while the panel is open -- so the press used to earn
- "that route does not start here", with nothing to do about it but draw the
- same plan again. It is redrawn from here instead, and the only question left
- is whether the reader is still looking at the journey they agreed to.
-
- Counted in the router's own steps, not in map squares. Past this, the new plan
- is put back on screen to be read. 0 asks every time.`;
 
 const SHOW_LOGO_COMMENT = ` The client's own logo, at the head of the character tabs and the size of a
  character's circle. Its tooltip carries the version.
@@ -9932,6 +9882,9 @@ function theTuningBlockGainedKeys(
     dropKey('world', 'directLonger');
     // Retired 2026-11-13: every look owed goes at once, ahead of the next step.
     dropKey('queue', 'lookAskMs');
+    // Retired 2026-12-10: a plan the character has moved off the start of is planned again and
+    // walked however far it has gone, so nothing reads how far that may be.
+    dropKey('walk', 'replanDriftSteps');
     // Retired 2026-11-28 with the survey's own model: the simulator behind the Hunting grounds card
     // prices every spot, so nothing reads the room cost limit (a setting since todo 118, so a
     // figure still here was never moved), the kill's overhead, the engagement's wait, the opener's

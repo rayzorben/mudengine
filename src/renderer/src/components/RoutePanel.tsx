@@ -947,20 +947,12 @@ export default function RoutePanel({
           {/* The plan was drawn again from here, and this is what changed about
             it. Drawn only while the plan on screen is still that one: anything
             planned since makes the sentence a claim about a route nobody is
-            looking at. Both halves are said where both are true — a character
-            that has wandered and a way that now wants a key are two different
-            reasons to look, and naming one hides the other. */}
+            looking at. It comes back only for what the new way needs. */}
           {redrawn !== null && redrawn.route === route && (
             <div className="route-redrawn">
               <div>{t('cards.route.redrawn')}</div>
               <div className="route-redrawn-why">
-                {redrawn.was.wandered === null
-                  ? t('cards.route.redrawnUnmeasured')
-                  : redrawn.was.wandered === 1
-                    ? t('cards.route.redrawnWandered.one')
-                    : t('cards.route.redrawnWandered.many', { steps: redrawn.was.wandered })}
-                {redrawn.was.demands.length > 0 &&
-                  ` ${t('cards.route.redrawnNeeds', { needList: redrawn.was.demands.join(', ') })}`}
+                {t('cards.route.redrawnNeeds', { needList: redrawn.was.demands.join(', ') })}
               </div>
             </div>
           )}

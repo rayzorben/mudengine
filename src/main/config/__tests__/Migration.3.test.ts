@@ -1679,6 +1679,22 @@ describe('the walker’s search count', () => {
     ).tuning.queue;
     expect(queue['fumbleRetryMs']).toBe(DEFAULT_INTERNAL.tuning.queue.fumbleRetryMs);
   });
+
+  /*
+   * 2026-12-10: a plan the character has moved off the start of is planned
+   * again and walked however far it has gone, so nothing reads the distance.
+   */
+  it('takes out how far a drawn plan may drift, and says so', () => {
+    fs.writeFileSync(
+      at.home.internal,
+      'tuning:\n  walk:\n    maxHolds: 4\n    replanDriftSteps: 25\n',
+      'utf8'
+    );
+    migrate();
+    expect(walkBlock()['replanDriftSteps']).toBeUndefined();
+    expect(walkBlock()['maxHolds']).toBe(4);
+    expect(at.said.join(' ')).toContain('replanDriftSteps');
+  });
 });
 
 /*

@@ -1073,9 +1073,6 @@ describe("the walk's nudge interval in an existing tuning file", () => {
     expect(Object.keys(walk())).toEqual([
       'holdMs',
       'maxHolds',
-      // How far a drawn plan may drift before pressing Walk asks about the plan
-      // it is redrawn as, beside the hold budget.
-      'replanDriftSteps',
       'nudgeAfterMs',
       'nudgeSamples',
       'recentSteps',
@@ -1148,7 +1145,6 @@ describe("the walk's nudge interval in an existing tuning file", () => {
       searchRetryMs: DEFAULT_INTERNAL.tuning.walk.searchRetryMs,
       searchSayEveryMs: DEFAULT_INTERNAL.tuning.walk.searchSayEveryMs,
       searchRecheckEvery: DEFAULT_INTERNAL.tuning.walk.searchRecheckEvery,
-      replanDriftSteps: DEFAULT_INTERNAL.tuning.walk.replanDriftSteps,
       trailSteps: DEFAULT_INTERNAL.tuning.walk.trailSteps,
       lightWaitMs: DEFAULT_INTERNAL.tuning.walk.lightWaitMs,
       followSettleMs: DEFAULT_INTERNAL.tuning.walk.followSettleMs,

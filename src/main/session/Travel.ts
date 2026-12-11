@@ -72,6 +72,7 @@ import { KeyBuying } from './KeyBuying';
 import { lapFetch, retryHeld } from './lapRetry';
 import { roomNameOf } from './roomName';
 import { FareCash, type FareCashStart } from './FareCash';
+import { PressOwed } from './PressOwed';
 import { GoingRound } from './GoingRound';
 import { PartyKeys, type PartyKeysParts } from './PartyKeys';
 import {
@@ -594,6 +595,8 @@ export class Travel implements SessionModule {
   private readonly partyKeys: PartyKeys;
   /** A fare the purse is short for, drawn at a bank before the walk. See `FareCash`. */
   private readonly fareCash: FareCash;
+  /** A route asked for with a move unanswered, asked again where the move ends. See `PressOwed`. */
+  private readonly pressOwed: PressOwed;
   private readonly leaveHarm: LeaveHarm;
   /** Auto-combat on while a run waits a condition out. See `CombatWhileHeld`. */
   private readonly heldCombat: CombatWhileHeld;
@@ -775,6 +778,11 @@ export class Travel implements SessionModule {
       escaping: () => this.escaping,
       notice: (message, decision) => this.session.notice(message, decision)
     });
+    this.pressOwed = new PressOwed({
+      moveInFlight: () => this.tracker.pendingMoves > 0,
+      walk: (route, run) => this.walkPlan(route, run),
+      notice: (message) => this.session.notice(message)
+    });
     this.leaveHarm = new LeaveHarm(
       { ...parts, hazards: parts.roomHazards },
       {
@@ -811,6 +819,16 @@ export class Travel implements SessionModule {
     return this.leaveHarm.underWay;
   }
 
+  /**
+   * What is owed before the walk and the lap read this state: a press kept
+   * across a move, on the state that answers it, while the walk or lap still
+   * running has not sent its next step; then what a lost connection left.
+   */
+  owedFirst(state: CharacterState): void {
+    this.pressOwed.settle();
+    this.pickUpAfterLoss(state);
+  }
+
   /** What a walk waits on, each state: the outfit, the fare's cash, a stopped lap's next try, a waiting run's fight. */
   beforeWalkTick(state: CharacterState): void {
     this.heldCombat.onCharacter(state);
@@ -824,6 +842,7 @@ export class Travel implements SessionModule {
   beforeWalkClock(state: CharacterState): void {
     this.partyKeys.onClock(state);
     this.outfit.onClock(state);
+    this.pressOwed.settle();
   }
 
   /** A hand-over or a withdrawal the server echoed, for the same errands; a member leaving or joining. */
@@ -893,6 +912,7 @@ export class Travel implements SessionModule {
     this.partyKeys.reset();
     this.outfit.reset();
     this.fareCash.reset();
+    this.pressOwed.letGo(t('session.walk.stoppedConnectionClosed'));
     this.leaveHarm.reset();
     this.returnToMember.forget();
     this.teleportAt = 0;
@@ -933,6 +953,7 @@ export class Travel implements SessionModule {
     this.errandOwes = null;
     this.leaveTheBackSteps();
     this.fareCash.reset();
+    this.pressOwed.letGo(t('session.walk.stoppedLeftRealm'));
     this.crossing = null;
     this.round.clear();
     /*
@@ -1610,7 +1631,7 @@ export class Travel implements SessionModule {
    * walking, silently, and picking them up the other way round would drop the
    * leg for the route instead.
    */
-  pickUpAfterLoss(state: CharacterState): void {
+  private pickUpAfterLoss(state: CharacterState): void {
     const journey = this.journey;
     if (journey === null && !this.loops.carried) return;
     if (state.phase !== 'in-game') return;
@@ -2822,24 +2843,21 @@ export class Travel implements SessionModule {
    * the reader looking at a panel whose only button had just failed and whose
    * only remedy was to draw the same plan again by hand.
    *
-   * So the plan is redrawn from here, and the only question left is whether
-   * the reader is still being sent on the journey they read. Two things make
-   * it a different one, and they are asked about rather than walked:
+   * So the plan is redrawn from here and walked, however far the character
+   * has gone since it was drawn (the user, 2026-12-10: a press made while a
+   * walk or a lap is moving the character is not held up because the rooms
+   * changed). The router's way from here is the shortest it has, whether that
+   * joins the old way part of the way along or goes back to its start.
    *
-   * - **Distance.** Past `tuning.walk.replanDriftSteps` moves from the room
-   *   the old plan began in — the router's own steps, not map squares — the
-   *   character is somewhere else and the way from it is another journey. An
-   *   unmeasurable drift is asked about too: unknown is never the reassuring
-   *   answer, and a way the router cannot price is not evidence of nearness.
-   * - **What it asks for.** A key, a level, a toll, a door nobody here can
-   *   force, an item a river wants — anything the new way needs that the old
-   *   one did not (`newDemands`). A shorter way that asks for *less* is the
-   *   same journey made easier and is simply walked.
+   * One thing still puts the **new plan** back on screen instead of walking
+   * it: what it asks for. A key, a level, a toll, a door nobody here can
+   * force, an item a river wants, anything the new way needs that the old one
+   * did not (`newDemands`). A way that asks for *less* is the same journey
+   * made easier and is walked. The press on the plan handed back is measured
+   * afresh.
    *
-   * Either way the reader gets the **new plan** rather than a sentence about
-   * the old one, because what they do next is read it and press Walk again —
-   * and that press is measured afresh, exactly as `startMoving`'s `confirmed`
-   * figure is: agreeing to a journey is agreeing to *that* journey.
+   * A press made with a move unanswered is kept until the move is answered and
+   * comes back through here (`walkForPlayer`, `PressOwed`).
    *
    * `run` is *Run it* (todo 06): the same press with auto-combat turned off
    * first and left off. A redrawn plan carries nothing; the next press says it
@@ -2853,6 +2871,8 @@ export class Travel implements SessionModule {
     const stopBefore = route.stopsBefore ?? null;
     const unchosen = this.unchosen(route);
     if (unchosen !== null) return { refused: unchosen };
+    // Before the redraw: a plan made now would start in the room being left.
+    if (this.keptForMove(route, run)) return { started: true };
     const here = roomAddress(this.tracker.current.room);
     const start = route.steps[0]?.from ?? null;
     /*
@@ -2879,7 +2899,6 @@ export class Travel implements SessionModule {
     const walked = stopBefore === null ? again : stoppedBefore(again);
     if (walked.steps.length === 0) return { refused: t('automation.walk.alreadyThere') };
 
-    const wandered = this.stepsBetween(start, here);
     /*
      * And a way from here through something kept out of that the pressed way
      * did not cross is a choice the player has not made (todo 806): the panel
@@ -2889,9 +2908,7 @@ export class Travel implements SessionModule {
       ...newDemands(route, walked),
       ...(plan.keptOut?.words ?? []).map((word) => t('session.walk.keptOutDemand', { word }))
     ];
-    if (demands.length > 0 || wandered === null || wandered > tuning().walk.replanDriftSteps) {
-      return { replanned: { route: plan, wandered, demands } };
-    }
+    if (demands.length > 0) return { replanned: { route: plan, demands } };
     // Said out loud, like every other fallback: the steps about to be walked
     // are not the steps that were read, however small the difference.
     this.session.notice(
@@ -2909,9 +2926,27 @@ export class Travel implements SessionModule {
     return refused === null ? { started: true } : { refused };
   }
 
-  /** A route a person asked for, the master switch turned on for it: the refusal, or null. */
+  /**
+   * A route a person asked for, the master switch turned on for it: the
+   * refusal, or null.
+   *
+   * With a move unanswered the room on the books is the one being left, and
+   * `Walker.start` would refuse this plan (`refusalMoveInFlight`). That is
+   * most presses made while a route or a loop walks, so the press is kept and
+   * asked again from the room the move ends in (the user, 2026-12-10). Only a
+   * person's press is kept: `@goto` comes through `walkRoute` and is refused
+   * to its sender as before.
+   */
   walkForPlayer(route: Route, run = false): string | null {
+    if (this.keptForMove(route, run)) return null;
     return this.switchedOnFor(() => this.walkRoute(route, run));
+  }
+
+  /** Whether a move is unanswered, the press then kept for its answer (`PressOwed`). */
+  private keptForMove(route: Route, run: boolean): boolean {
+    if (this.tracker.pendingMoves === 0) return false;
+    this.pressOwed.keep(route, run);
+    return true;
   }
 
   /** Whether a detour's walk owes the route it interrupted (`walkOnAfterErrand`). */
@@ -2943,6 +2978,8 @@ export class Travel implements SessionModule {
    * returns, so the first room the walk reaches is judged with it off.
    */
   private startAsked(route: Route, run: boolean): string | null {
+    // A press kept for a move's answer is let go for this walk, said.
+    this.pressOwed.letGo(t('session.walk.pressReplaced'));
     // The party first: held while a member is asked for an exit's item, or the player is.
     if (this.heldForPartyKeys(route, route, run)) return null;
     const was = { asked: this.walkAsked, run: this.walkRun };
@@ -3344,6 +3381,7 @@ export class Travel implements SessionModule {
     if (held !== null) {
       this.session.notice(t('session.walk.notResumed', { destination: held, reason }));
     }
+    this.pressOwed.letGo(reason);
     // The members' answers, or the player's choice, were for the walk now stopped.
     this.partyKeys.letGo();
     this.round.clear();
@@ -3732,6 +3770,7 @@ export class Travel implements SessionModule {
     // With it goes the route it was shopping on behalf of — a death is the
     // player's cue to decide what happens next, not the client's.
     this.errandOwes = null;
+    this.pressOwed.letGo(t('session.supplies.abandonedDied'));
     // And the choice to cross on the way there: the next journey asks again.
     this.crossing = null;
     this.round.clear();

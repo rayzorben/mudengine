@@ -853,8 +853,8 @@ describe('starting and stopping a movement', () => {
     const plan = world.route('1/40', '1/30');
     expect(plan.steps).toHaveLength(10);
 
-    // Five rooms down the corridor: inside the ten `replanDriftSteps` allows,
-    // and the way on from here asks for nothing the old way did not.
+    // Five rooms down the corridor, and the way on from here asks for nothing
+    // the old way did not.
     await standIn(socket, 35);
     expect(manager!.walkPlan(plan)).toEqual({ started: true });
     expect(manager!.walker.progress).toMatchObject({
@@ -868,48 +868,32 @@ describe('starting and stopping a movement', () => {
   });
 
   /*
-   * And a character that has gone a long way is asked about rather than walked:
-   * the way from twenty rooms along is another journey, and what the reader
-   * gets back is the plan itself, to read and press again.
+   * And a character that has gone a long way is walked too (the user,
+   * 2026-12-10): a lap moves it twenty rooms while the panel is open, and the
+   * way from there asks for nothing new. It used to come back to be read.
    */
-  it('answers with the new plan when the character has strayed a long way', async () => {
-    const { socket, world } = await atTheNorthEnd();
+  it('walks the plan again from twenty rooms along', async () => {
+    const { socket, world, notices } = await atTheNorthEnd();
     const plan = world.route('1/40', '1/30');
     await standIn(socket, 20);
 
-    const answer = manager!.walkPlan(plan);
-    expect(answer).toMatchObject({ replanned: { wandered: 20, demands: [] } });
-    // Nothing was sent on the strength of a question.
-    expect(manager!.walker.progress.status).toBe('idle');
-
-    expect('replanned' in answer).toBe(true);
-    const redrawn = (answer as { replanned: { route: Route } }).replanned.route;
-    expect(manager!.walkPlan(redrawn)).toEqual({ started: true });
+    expect(manager!.walkPlan(plan)).toEqual({ started: true });
     expect(manager!.walker.progress).toMatchObject({ status: 'walking', total: 10 });
+    expect(notices.some(composes('session.walk.replanned'))).toBe(true);
   });
 
   /*
    * Todo 157: *Stop before entering* hands in the way one short and the room
-   * it stops before. A redraw is drawn to that room, and handed back whole for
-   * the panel's toggle to trim once; drawn to the room before, the next press
-   * trimmed it again and stopped two short.
+   * it stops before. A redraw is drawn to that room and walked one short of
+   * it; drawn to the room before, it stopped two short.
    */
-  it('redraws a stop-short plan to its destination and hands it back whole', async () => {
+  it('walks a stop-short plan redrawn from far along to the room before', async () => {
     const { socket, world } = await atTheNorthEnd();
     const short = stoppedBefore(world.route('1/40', '1/30'));
     await standIn(socket, 20);
 
-    const answer = manager!.walkPlan(short);
-    expect('replanned' in answer).toBe(true);
-    const redrawn = (answer as { replanned: { route: Route } }).replanned.route;
-    expect(redrawn.steps.at(-1)?.to).toBe('1/30');
-    expect(manager!.walker.progress.status).toBe('idle');
-
-    // The panel's next press: trimmed once, and walked to Room 31.
-    expect(manager!.walkPlan(stoppedBefore(redrawn))).toEqual({
-      started: true
-    });
-    // And the walk says it stops short, for its arrival's notification.
+    expect(manager!.walkPlan(short)).toEqual({ started: true });
+    // Room 20 to Room 29: nine steps, and the walk says it stops short.
     expect(manager!.walker.progress).toMatchObject({
       status: 'walking',
       total: 9,
@@ -1488,8 +1472,9 @@ describe('stepping back the way the character came', () => {
     socket: net.Socket;
     world: WorldGraph;
     wire: () => string;
+    notices: string[];
   }> {
-    const { sink } = collect();
+    const { sink, notices } = collect();
     manager = build(sink, { world, automation: quiet });
     await manager.connect({ host: '127.0.0.1', port, encoding: 'cp437' });
     const socket = await client();
@@ -1498,7 +1483,7 @@ describe('stepping back the way the character came', () => {
     socket.write('[HP=100/MA=50]:' + PROMPT_REPAINT);
     socket.write('Location:            1,1\r\nShore\r\nObvious exits: north\r\n');
     await until(() => manager!.character.room.number === 1);
-    return { socket, world, wire: () => Buffer.concat(chunks).toString('latin1') };
+    return { socket, world, wire: () => Buffer.concat(chunks).toString('latin1'), notices };
   }
 
   /**
@@ -1591,6 +1576,53 @@ describe('stepping back the way the character came', () => {
   it('refuses a back press with nothing behind the character', async () => {
     await onTheShore();
     expect(manager!.stepBack(null)).toEqual({ refused: t('session.back.nothingBehind') });
+  });
+
+  /** A route from the Shore to the Dunes pressed, and its first step on the wire unanswered. */
+  async function walkingNorth(world: WorldGraph, wire: () => string): Promise<void> {
+    expect(manager!.walkPlan(world.route('1/1', '1/3'))).toEqual({ started: true });
+    await until(() => /(^|\n)n\r\n/.test(wire()));
+  }
+
+  /** The step's answer: the Beach as an arrival, and its prompt. */
+  async function landsOnTheBeach(socket: net.Socket): Promise<void> {
+    socket.write('Beach\r\nObvious exits: north, south\r\n');
+    socket.write('[HP=100/MA=50]:' + PROMPT_REPAINT);
+    await until(() => manager!.character.room.name === 'Beach');
+  }
+
+  /*
+   * A press made while a route is walking lands on an unanswered step: the
+   * room on the books is the one being left, and `Walker.start` refuses a
+   * plan made from it. The press is kept, and planned from the room the step
+   * ends in (the user, 2026-12-10).
+   */
+  it('keeps a press made across an unanswered step and walks it where the step ends', async () => {
+    const { socket, world, wire, notices } = await onTheShore(beach());
+    await walkingNorth(world, wire);
+
+    // The step north is on the wire, and this plan was drawn on the Shore too.
+    expect(manager!.walkPlan(world.route('1/1', '1/3'))).toEqual({ started: true });
+    expect(notices.some(composes('session.walk.pressKept'))).toBe(true);
+    expect(notices.some(composes('session.walk.replanned'))).toBe(false);
+
+    await landsOnTheBeach(socket);
+    // Planned from the Beach: one step to the Dunes, where the Shore's plan had two.
+    await until(() => notices.some(composes('session.walk.replanned')));
+    expect(manager!.walker.progress).toMatchObject({ status: 'walking', total: 1 });
+  });
+
+  /* A Stop pressed while a press waits on its step drops the press, said. */
+  it('drops a kept press when the player stops', async () => {
+    const { socket, world, wire, notices } = await onTheShore(beach());
+    await walkingNorth(world, wire);
+    expect(manager!.walkPlan(world.route('1/1', '1/3'))).toEqual({ started: true });
+
+    manager!.stopMoving();
+    expect(notices.some(composes('session.walk.notResumed'))).toBe(true);
+    await landsOnTheBeach(socket);
+    expect(manager!.walker.progress.status).toBe('stopped');
+    expect(notices.some(composes('session.walk.replanned'))).toBe(false);
   });
 });
 

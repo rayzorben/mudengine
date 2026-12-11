@@ -2738,8 +2738,8 @@ export class SessionManager {
       this.marks.onCharacter(state);
       // The saved gear's hold after a death: bookkeeping, under no switch (todo 82).
       this.deaths.onCharacter(state);
-      // What a lost connection left owed first, so walk and lap decide on the line placing it.
-      this.travel.pickUpAfterLoss(state);
+      // What a lost connection or an unanswered move left owed first, so walk and lap decide after it.
+      this.travel.owedFirst(state);
       this.extensions.onCharacter(state);
       /*
        * Nothing while the character is on the ground (todo 20): `You drop to

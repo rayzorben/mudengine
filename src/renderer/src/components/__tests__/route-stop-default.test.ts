@@ -131,7 +131,7 @@ describe('the route panel stopping before a room on a redrawn plan', () => {
   it('walks the redrawn plan to the room before the destination, not two short', async () => {
     const presses: Array<{ steps: number; to?: RoomId; stopsBefore?: RoomId }> = [];
     const answers: WalkStart[] = [
-      { replanned: { route: way(1520), wandered: 20, demands: [] } },
+      { replanned: { route: way(1520), demands: ['black serpent key'] } },
       { started: true }
     ];
     const planned = Promise.resolve(way(1522));

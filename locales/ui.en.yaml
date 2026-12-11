@@ -979,11 +979,6 @@ notices:
       light a torch and look again, instead of stopping because it cannot tell where the character
       is. "tuning.walk.lightWaitMs" was added to your tuning file: how long it waits before giving
       up.'
-    replanDriftStated: Pressing Walk on a route you planned before the character moved now re-plans
-      it from where the character is and walks it, instead of refusing because the route starts
-      somewhere else. If the character has moved more than ten rooms, or the new way needs something
-      the old one did not, the new route is shown to you first. "tuning.walk.replanDriftSteps" was
-      added to your tuning file.
     stepNudgeStated: When a walk sends a step and hears nothing back, it now asks the game for a
       prompt after one second instead of waiting out the whole timeout. The interval was added to
       your tuning file with the other walk settings.
@@ -5379,11 +5374,7 @@ cards:
     planning: 'Planning a route to {roomName}…'
     redrawn: You have moved since this plan was made, so this is the way from where you are now.
       Check it and press Walk it again.
-    redrawnWandered:
-      many: 'You are {steps} rooms from where it started.'
-      one: You are one room from where it started.
-    redrawnUnmeasured: How far that is from where it started cannot be measured from here.
-    redrawnNeeds: 'And this way needs something the last one did not: {needList}.'
+    redrawnNeeds: 'This way needs something the last one did not: {needList}.'
     searchPlaceholder: Room name, or 1/2150
     typeMoreChars: Type at least two characters.
     walkButton: Walk it
@@ -8297,6 +8288,12 @@ session:
     notResumed: 'Not walking on to {destination}: {reason}'
     replanned: 'That route started in a room you have since left, so it was re-planned from here:
       {steps} steps to {destination}.'
+    # A route asked for while a step was still unanswered: asked again where the step ends.
+    pressKept: The character is still moving. The route to {destination} will be planned from the
+      room it reaches.
+    pressReplaced: another route was started
+    pressAsksMore: 'the way from here needs something the route you asked for did not ({needList});
+      plan it again'
     # After collecting for the most direct way, the way from here still wants something else.
     directStillNeeds: 'The most direct way from here still needs {itemList}, so the walk takes the
       way weighed for danger and cost.'

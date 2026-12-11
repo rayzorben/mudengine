@@ -181,22 +181,14 @@ export type ConfirmKind = MovementKind | 'back';
 export type WalkStart = { started: true } | { refused: string } | { replanned: Replanned };
 
 /**
- * A plan drawn again from here, and why the old one would not do.
- *
- * **Both halves, never one**: a character that has wandered and a way that now
- * wants a key are two different reasons to look again, they can arrive
- * together, and a sentence naming one hides the other.
+ * A plan drawn again from here, handed back because it asks for something the
+ * old one did not. A plan that asks for nothing new is walked, however far
+ * the character has moved since it was drawn (the user, 2026-12-10).
  */
 export interface Replanned {
   /** The way from where the character now stands. Walkable; never blocked. */
   route: Route;
-  /**
-   * How far the character has strayed from the room the old plan began in, in
-   * steps the router counts — null where the realm cannot price the way back,
-   * which is not zero and is asked about rather than waved through.
-   */
-  wandered: number | null;
-  /** What the new way asks that the old one did not, named. See `newDemands`. */
+  /** What the new way asks that the old one did not, named; never empty. See `newDemands`. */
   demands: string[];
 }
 
