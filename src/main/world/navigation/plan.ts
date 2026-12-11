@@ -39,7 +39,7 @@ import {
   type RouteStep,
   type StopperCounter
 } from '../../../shared/world';
-import { skillOpens, type RouteOptions, type Traveller } from '../Router';
+import { movesOf, skillOpens, type RouteOptions, type Traveller } from '../Router';
 import { routePrices } from '../../../shared/walkChoices';
 import { handsOver, type ItemSource } from './sources';
 import { standingRequirement } from './exitFamily';
@@ -537,7 +537,7 @@ const NO_WALK: Route = { steps: [], cost: 0, blocked: true };
 
 /** How many moves a way walks once its fetches are done: the whole of a way that fetches nothing. */
 function movesAfterFetches(route: Route): number {
-  return route.steps.length - (route.fetches?.at(-1)?.after ?? 0);
+  return movesOf(route.steps.slice(route.fetches?.at(-1)?.after ?? 0));
 }
 
 /**

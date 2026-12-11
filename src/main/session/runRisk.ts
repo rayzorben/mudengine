@@ -217,11 +217,20 @@ export function lairRunner(parts: RunRiskParts): LairRunner {
     kept.set(room, read);
     return read;
   };
+  /*
+   * The answer is kept per room and per count of monsters in the room left,
+   * the one thing the room left changes: a plan asks each room from every
+   * door into it in every search (Festus's hosted client, 2026-12-11: 0.9 s of
+   * a 1.7 s search, a third of it sorting the same horizons again).
+   */
+  const answers = new WeakMap<WorldRoom, Map<number, RunLair>>();
   return (room, from) => {
     const read = own(room);
     if (read === null) return null;
     // The sneak is rolled on the room left (`Exits.cs:144`); players there are not counted, being unknown.
     const others = sneaks ? heldIn(world.byId(from)) : 0;
+    const known = answers.get(room)?.get(others);
+    if (known !== undefined) return known;
     let rounds = 0;
     let death: number | null = 0;
     for (const each of read) {
@@ -242,12 +251,15 @@ export function lairRunner(parts: RunRiskParts): LairRunner {
       // Each is the one met on this pass, so the deaths add at their chances.
       death = lost === null || death === null ? null : death + each.chance * lost;
     }
-    return {
+    const answer: RunLair = {
       room: roomId(room.map, room.room),
       name: room.name,
       rounds,
       death: death === null ? null : Math.max(0, death)
     };
+    const here = answers.get(room) ?? new Map<number, RunLair>();
+    answers.set(room, here.set(others, answer));
+    return answer;
   };
 }
 

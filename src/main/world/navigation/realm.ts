@@ -39,7 +39,29 @@ export interface PlanWorld extends StandingRealm {
   ): Array<BuyingPlace & { item: number }>;
 }
 
+type Stocking = PlanWorld['stockingPlaces'];
+
+/**
+ * `stockingPlaces`, each answer kept for the traveller it was asked for: one
+ * leg asks the same counters for the plan, the refusal and the panel's
+ * hazards, a pair of sweeps of the realm each (two or three asks were 3.5 s
+ * of a 6.4 s leg across the Albion on the hosted client, 2026-12-11). A
+ * traveller is the character as it stands, made again for each plan.
+ */
+function keptStocking(world: PlanWorld): Stocking {
+  const kept = new WeakMap<Traveller, Map<string, ReturnType<Stocking>>>();
+  return (items, from, to, traveller) => {
+    const asked = kept.get(traveller) ?? new Map<string, ReturnType<Stocking>>();
+    kept.set(traveller, asked);
+    const key = `${items.join(',')}|${from}|${to ?? ''}`;
+    const places = asked.get(key) ?? world.stockingPlaces(items, from, to, traveller);
+    asked.set(key, places);
+    return places;
+  };
+}
+
 export function planRealmOf(world: PlanWorld): PlanRealm {
+  const stocking = keptStocking(world);
   return {
     route: (from, to, traveller, options) => world.route(from, to, traveller, options),
     fewest: (from, to, traveller, under = Infinity) => {
@@ -53,9 +75,9 @@ export function planRealmOf(world: PlanWorld): PlanRealm {
     keysNamed: () => world.namedExitItems(),
     itemName: (item) => world.item(item)?.name.trim() || undefined,
     stopperPlace: (spell, from, steps, traveller) =>
-      stopperPlace(world, spell, from, steps, traveller),
+      stopperPlace(world, stocking, spell, from, steps, traveller),
     stopperCounters: (spell, from, steps, traveller) =>
-      stopperCounters(world, spell, from, steps, traveller)
+      stopperCounters(world, stocking, spell, from, steps, traveller)
   };
 }
 
@@ -65,6 +87,7 @@ export function planRealmOf(world: PlanWorld): PlanRealm {
  */
 function stopperShelves(
   world: PlanWorld,
+  stocking: Stocking,
   spell: number,
   from: RoomId,
   steps: ReadonlyArray<{ to: RoomId; scatter?: unknown }>,
@@ -74,7 +97,7 @@ function stopperShelves(
     (step) => step.scatter === undefined && world.byId(step.to)?.spell === spell
   );
   const to = casting?.to ?? steps.at(-1)?.to ?? from;
-  return world.stockingPlaces(
+  return stocking(
     world.stoppersOf(spell, traveller.level).map((item) => item.id),
     from,
     to,
@@ -85,13 +108,14 @@ function stopperShelves(
 /** Each stopper of `spell` a counter sells, with the counter least off the way (`stopperShelves`). */
 function stopperCounters(
   world: PlanWorld,
+  stocking: Stocking,
   spell: number,
   from: RoomId,
   steps: ReadonlyArray<{ to: RoomId; scatter?: unknown }>,
   traveller: Traveller
 ): Map<number, StopperCounter> {
   const counters = new Map<number, StopperCounter>();
-  for (const place of stopperShelves(world, spell, from, steps, traveller)) {
+  for (const place of stopperShelves(world, stocking, spell, from, steps, traveller)) {
     if (counters.has(place.item)) continue;
     counters.set(place.item, { shop: place.shop, roomName: place.roomName, moves: place.moves });
   }
@@ -108,13 +132,14 @@ function stopperCounters(
  */
 function stopperPlace(
   world: PlanWorld,
+  stocking: Stocking,
   spell: number,
   from: RoomId,
   steps: ReadonlyArray<{ to: RoomId; scatter?: unknown }>,
   traveller: Traveller
 ): StopperPlace | null {
   const stoppers = world.stoppersOf(spell, traveller.level);
-  const place = stopperShelves(world, spell, from, steps, traveller)[0];
+  const place = stopperShelves(world, stocking, spell, from, steps, traveller)[0];
   const item = place === undefined ? undefined : stoppers.find((each) => each.id === place.item);
   if (place === undefined || item === undefined) return null;
   return {

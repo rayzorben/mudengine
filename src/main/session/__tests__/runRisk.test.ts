@@ -172,6 +172,49 @@ describe('the risk of running a route', () => {
     const seen = parts({ movement: { sneak: true }, ...holding(seer) }, sheet);
     expect(runRiskOf(ROUTE, seen).death).toBeCloseTo(0.044);
   });
+
+  /* A plan asks each room from every door into it, in every search (Festus, 2026-12-11). */
+  it('reads a room’s fight once, whichever room it is entered from', () => {
+    const odds = run(0.9) as Extract<Odds, { kind: 'run' }>;
+    let reads = 0;
+    const watched: Odds = {
+      kind: 'run',
+      survival: {
+        survives: odds.survival.survives,
+        get horizons() {
+          reads += 1;
+          return odds.survival.horizons;
+        }
+      } as unknown as Survival
+    };
+    const runner = lairRunner(parts({ passOdds: () => watched }));
+    const lair = ROOMS.get('17/4')!;
+    const first = runner(lair, '17/3');
+    // Positive control: the fight is read, and it kills.
+    expect(reads).toBe(1);
+    expect(first?.death).toBeCloseTo(0.044);
+    expect(runner(lair, '17/5')).toBe(first);
+    expect(reads).toBe(1);
+  });
+
+  it('keeps a sneak’s answer apart for each count of monsters in the room left', () => {
+    const sheet = { progress: { ...EMPTY_CHARACTER.progress, stealthSkill: 100 } };
+    const den = room('17/9', '(Max 3): 1,2');
+    const realm = world([hostile(0)], [named('thug')]);
+    const sneaking = parts(
+      {
+        movement: { sneak: true },
+        world: { ...realm, byId: (id) => (id === '17/9' ? den : realm.byId(id)) }
+      },
+      sheet
+    );
+    const runner = lairRunner(sneaking);
+    const camp = ROOMS.get('17/5')!;
+    // Left from an empty room the sneak holds; left from a lair of three it fails 3% of moves.
+    expect(runner(camp, '17/3')?.rounds).toBe(0);
+    expect(runner(camp, '17/9')?.rounds).toBeGreaterThan(0);
+    expect(runner(camp, '17/3')?.rounds).toBe(0);
+  });
 });
 
 describe('the risk of running past a room’s wanderers', () => {

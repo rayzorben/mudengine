@@ -384,9 +384,9 @@ export interface Traveller {
    */
   penalised?: ReadonlySet<string>;
   /**
-   * Price every move this traveller can make at one, and every wall as no
-   * way: the fewest moves, for the most direct way (`Route.direct`, todo
-   * 145). Never set by a caller planning a walk.
+   * Price every move this traveller can make at one, a chance way at its
+   * tries, a passage at the moves its wait would walk, and every wall as no
+   * way: the fewest moves (`Route.direct`). Never set planning a walk.
    */
   countsMoves?: boolean;
 }
@@ -1019,6 +1019,24 @@ export function runPenalty(
   if (!Number.isFinite(death) || death <= 0) return 0;
   const remaining = Math.max(1 - death, 1e-6);
   return Math.min(nearWallCost, Math.round((runDeathCost * death) / remaining));
+}
+
+/** The moves a passage's wait would have walked: its ticks at `walk.passageTickMs` over `world.walkedStepMs`. */
+function waitedMoves(requirement: Requirement | null | undefined): number {
+  const ticks = requirement?.waits?.ticks ?? 0;
+  return (ticks * tuning().walk.passageTickMs) / tuning().world.walkedStepMs;
+}
+
+/**
+ * What steps count as moves (`Traveller.countsMoves`): one a step, a chance
+ * way its tries, a passage the moves its wait would have walked. What the
+ * most direct way is measured in, and the plan it has to beat.
+ */
+export function movesOf(steps: ReadonlyArray<Pick<RouteStep, 'requirement'>>): number {
+  let moves = 0;
+  for (const { requirement } of steps)
+    moves += (requirement?.tries ?? 1) + waitedMoves(requirement);
+  return moves;
 }
 
 /**
@@ -2402,7 +2420,7 @@ export class Router {
     traveller: Traveller,
     draws: boolean
   ): Route | null {
-    return draws ? null : this.fewestMoves(from, to, traveller, route.steps.length);
+    return draws ? null : this.fewestMoves(from, to, traveller, movesOf(route.steps));
   }
 
   /**
@@ -2423,7 +2441,9 @@ export class Router {
     if (found === null) return null;
     const cost = this.costAlong(found.cameFrom, to, plain);
     const other = this.buildRoute(found.cameFrom, to, cost, plain, false);
-    return other.steps.length > 0 && other.steps.length < under ? { ...other, fewest: true } : null;
+    return other.steps.length > 0 && movesOf(other.steps) < under
+      ? { ...other, fewest: true }
+      : null;
   }
 
   /** Whether a walk this traveller's kept-out words prune would arrive with every word allowed. */
@@ -3201,8 +3221,12 @@ export class Router {
     // Sizes first: these keys are strings built per edge, and the sets are nearly always empty.
     const refusedHere =
       (traveller.refused?.size ?? 0) > 0 && traveller.refused!.has(edgeKey(from, exit.direction));
+    // A chance way is said until it lands, each try a step and a portal's surcharge, and a
+    // passage is waited out (format 73). The fewest moves count both, the wait as moves walked.
+    const tries = exit.requirement?.tries ?? 1;
+    const waited = waitedMoves(exit.requirement);
     if (traveller.countsMoves === true)
-      return refusedHere || penalty >= tuning().world.wallCost ? null : 1;
+      return refusedHere || penalty >= tuning().world.wallCost ? null : tries + waited;
 
     // A portal costs its penalty over a plain step, so the router prefers
     // ordinary corridors unless the teleport genuinely shortens the way.
@@ -3251,11 +3275,6 @@ export class Router {
       traveller.penalised!.has(`${from}|${roomId(into.map, into.room)}`)
         ? anotherWayPenalty
         : 1;
-    // A chance way is said until it lands, each try a step and a portal's
-    // surcharge, and a ship's passage is waited out (format 73).
-    const tries = exit.requirement?.tries ?? 1;
-    const ticks = exit.requirement?.waits?.ticks ?? 0;
-    const waited = (ticks * tuning().walk.passageTickMs) / tuning().world.walkedStepMs;
     // And what passing takes, or the tries are expected to break, is fetched
     // again, at what spending an item's charge costs: the sceptre, the shovel.
     const broken = (exit.requirement?.breaks ?? []).reduce((sum, item) => sum + item.chance, 0);

@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { worldOf } from './realmFile';
 import { DEFAULT_MOVEMENT_CHOICES } from '../../../shared/walkChoices';
 import type { WorldRoom } from '../../../shared/world';
+import { WorldGraph } from '../WorldGraph';
 
 /*
  * Todo 145: from inside the Black Wasteland, whose every way in and out is a
@@ -182,5 +183,96 @@ describe('the most direct way', () => {
     // Positive control: the door is two moves and the plan's five go round it.
     expect(route.steps).toHaveLength(5);
     expect(route.direct).toBeUndefined();
+  });
+
+  /*
+   * Festus, 2026-12-11: the most direct way from Harbor Square to the Hidden
+   * Camp went into the Kingsport gaol and said `bribe guard`, 11,111,100
+   * copper and 200 ticks in a cell, because the wait counted as one move.
+   */
+  describe('past a passage that is waited out', () => {
+    /** A cell whose `bribe guard` lands at the goal after `ticks`, or `long` moves round. */
+    const gaol = (ticks: number, long: number) =>
+      worldOf(
+        [
+          {
+            m: 1,
+            r: 1,
+            n: 'Cell',
+            x: { s: { m: 4, r: 1 } },
+            cmd: [
+              {
+                say: ['bribe guard'],
+                landings: [{ to: '1/2', chance: 1, waits: { in: ['1/1'], ticks } }]
+              }
+            ]
+          },
+          ...Array.from({ length: long - 1 }, (_, i) => ({
+            m: 4,
+            r: i + 1,
+            n: 'Long Way',
+            x: { e: i === long - 2 ? { m: 1, r: 2 } : { m: 4, r: i + 2 } }
+          })),
+          { m: 1, r: 2, n: 'Goal', x: {} }
+        ],
+        { v: 73 }
+      );
+    const fewest = (ticks: number) => gaol(ticks, 20).route('1/1', '1/2', {}, { fewest: Infinity });
+
+    it('counts the wait as the moves it would have walked', () => {
+      // Positive control: a wait of two ticks is four moves or so, and the command is the way.
+      expect(fewest(2).steps.map((step) => step.command)).toEqual(['bribe guard']);
+      expect(fewest(200).steps).toHaveLength(20);
+      expect(fewest(200).steps.some((step) => step.command === 'bribe guard')).toBe(false);
+    });
+
+    it('is not offered beside the plan that walks round', () => {
+      const route = gaol(200, 20).route('1/1', '1/2', {}, { alternatives: true });
+      expect(route.steps).toHaveLength(20);
+      expect(route.direct).toBeUndefined();
+    });
+  });
+
+  /* The plan's own passage counts the same, or a shorter way to the same ship is never offered. */
+  it('is offered beside a plan that waits out the same passage', () => {
+    const chain = (map: number, count: number, name: string) =>
+      Array.from({ length: count }, (_, i) => ({
+        m: map,
+        r: i + 1,
+        n: name,
+        x: { e: i === count - 1 ? { m: 1, r: 3 } : { m: map, r: i + 2 } }
+      }));
+    const sail = {
+      say: ['sail'],
+      landings: [{ to: '1/2', chance: 1, waits: { in: ['1/3'], ticks: 100 } }]
+    };
+    const graph = worldOf(
+      [
+        { m: 1, r: 1, n: 'Fork', x: { e: { m: 2, r: 1 }, s: { m: 4, r: 1 } } },
+        ...chain(2, 4, 'Scalding Pool'),
+        ...chain(4, 9, 'Long Way'),
+        { m: 1, r: 3, n: 'Dock', x: {}, cmd: [sail] },
+        { m: 1, r: 2, n: 'Goal', x: {} }
+      ],
+      { v: 73 }
+    );
+    const hazard = (room: WorldRoom): number | null => (room.name === 'Scalding Pool' ? 0.2 : null);
+    const prices = { ...DEFAULT_MOVEMENT_CHOICES, anotherWayPenalty: 1 };
+    const route = graph.route('1/1', '1/2', { hazard, prices }, { alternatives: true });
+    // Positive control: the plan goes the long way to the dock and sails.
+    expect(route.steps).toHaveLength(11);
+    expect(route.steps.at(-1)?.command).toBe('sail');
+    expect(route.direct?.steps).toHaveLength(6);
+  });
+
+  it('does not bribe the Kingsport gaol guard on the way to the Hidden Camp', () => {
+    const paradigm = WorldGraph.load('resources/world/paradigm.jsonl.gz');
+    // Positive control: the cell's command is still a way, waited out for 200 ticks.
+    const cell = paradigm.byId('14/1332');
+    expect(cell?.commands?.[0]?.landings?.[0]?.waits?.ticks).toBe(200);
+    const rich = { level: 61, strength: 200, wealth: 273_490_100, purse: 273_490_100 };
+    const way = paradigm.route('14/1091', '14/9079', rich, { fewest: Infinity });
+    expect(way.blocked).toBe(false);
+    expect(way.steps.some((step) => step.command === 'bribe guard')).toBe(false);
   });
 });

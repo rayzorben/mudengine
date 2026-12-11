@@ -967,3 +967,42 @@ describe.skipIf(stock === null)("the golden egg from Morukai's chambers", () => 
     expect(made.snags).toEqual([]);
   });
 });
+
+/*
+ * Festus on the hosted client, 2026-12-11: a leg across the Albion asked the
+ * raft counters three times over, a pair of sweeps of the realm each, 3.5 s of
+ * a 6.4 s plan.
+ */
+describe.skipIf(graph === null)('the counters a leg across the river asks', () => {
+  const rich = (): Traveller => ({ level: 61, strength: 200, wealth: 273_490_100 });
+  const counting = () => {
+    const asked: Traveller[] = [];
+    const counted: WorldGraph = Object.create(graph!);
+    counted.stockingPlaces = (items, from, to, traveller, taking) => {
+      asked.push(traveller!);
+      return graph!.stockingPlaces(items, from, to, traveller, taking);
+    };
+    return { asked, realm: planRealmOf(counted) };
+  };
+
+  it('asks once for one traveller, the refusal and the hazards read off the same answer', () => {
+    const { asked, realm } = counting();
+    const read = leg(realm, odds(WON), '14/1091', '14/2476', rich(), { alternatives: true });
+    // Positive control: the way is the river's, refused until a raft is collected.
+    expect(read.blocked).toBe(true);
+    expect(read.reason).toContain('log raft');
+    expect(asked).toHaveLength(1);
+  });
+
+  it('asks again for another traveller', () => {
+    const { asked, realm } = counting();
+    const steps = [step('14/1091', '14/2373')];
+    const [first, second] = [rich(), rich()];
+    const spell = graph!.byId('14/2373')!.spell!;
+    expect(realm.stopperPlace(spell, '14/1091', steps, first)).not.toBeNull();
+    realm.stopperCounters(spell, '14/1091', steps, first);
+    expect(asked).toEqual([first]);
+    realm.stopperPlace(spell, '14/1091', steps, second);
+    expect(asked).toEqual([first, second]);
+  });
+});
