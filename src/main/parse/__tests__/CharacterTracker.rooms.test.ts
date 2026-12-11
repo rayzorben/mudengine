@@ -2825,9 +2825,9 @@ describe('a scripted teleport the walker hinted', () => {
       tracker.hintTeleport('sys go far', 2, 1);
       send('sys go far');
       feed([...echo]);
-      expect(tracker.landedUnseen).toBe(true);
+      expect(tracker.landedUnseen).toBe('moved');
       tracker.observeReread();
-      expect(tracker.landedUnseen).toBe(false);
+      expect(tracker.landedUnseen).toBeNull();
       expect(tracker.lastReread?.owed()).toBe(true);
       feed(['', 'Far Cavern', 'Obvious exits: west', '[HP=62]:']);
       expect(tracker.current.room.number).toBe(1);
@@ -2850,7 +2850,7 @@ describe('a scripted teleport the walker hinted', () => {
     send('sys go far');
     feed(['sys go far', 'Far Cavern', 'Obvious exits: west', '[HP=62]:']);
     expect(tracker.pendingMoves).toBe(0);
-    expect(tracker.landedUnseen).toBe(false);
+    expect(tracker.landedUnseen).toBeNull();
     tracker.observeReread();
     expect(tracker.lastReread?.owed()).toBe(true);
     feed(['', 'Far Cavern', 'Obvious exits: west']);
@@ -2864,7 +2864,7 @@ describe('a scripted teleport the walker hinted', () => {
     tracker.hintTeleport('sys go far', 2, 1);
     send('sys go far');
     feed(['[HP=62]:']);
-    expect(tracker.landedUnseen).toBe(false);
+    expect(tracker.landedUnseen).toBeNull();
   });
 
   /*
@@ -2877,15 +2877,60 @@ describe('a scripted teleport the walker hinted', () => {
     tracker.hintTeleport('sys go far', 2, 1);
     send('break');
     feed(['break', '*Combat Off*', '[HP=76/KAI=0]:']);
-    expect(tracker.landedUnseen).toBe(false);
+    expect(tracker.landedUnseen).toBeNull();
     send('sys go far');
     feed(['[HP=76/KAI=0]:sys go far', '[HP=76/KAI=0]:']);
-    expect(tracker.landedUnseen).toBe(true);
+    expect(tracker.landedUnseen).toBe('moved');
     tracker.observeReread();
     feed(['', 'Far Cavern', 'Obvious exits: west', '[HP=76/KAI=0]:']);
     expect(tracker.current.room.number).toBe(1);
     expect(tracker.current.room.resolvedBy).toBe('coordinates');
     expect(tracker.pendingMoves).toBe(0);
+  });
+
+  /*
+   * Rayzor's `sys go khaz` out of the Dark Cave with no light: the echo on the
+   * prompt and a bare prompt, and the Enter Soul sent 46 seconds later printed
+   * Khazarad, Entry Arch (OmniverseBBS,
+   * `2026-12-11_04-25-27_rayzor_cleric.mudcap.jsonl` t=13483910).
+   */
+  it('reads a sys go out of a pitch-black room as moved, and its Enter’s room as the landing', () => {
+    const { tracker, feed, send } = session();
+    feed(["The room is pitch black - you can't see anything", '[HP=62]:']);
+    tracker.hintTeleport('sys go far', 2, 1);
+    send('sys go far');
+    feed(['[HP=62]:sys go far', '[HP=62]:']);
+    expect(tracker.landedUnseen).toBe('moved');
+    tracker.observeReread();
+    expect(tracker.landedUnseen).toBeNull();
+    feed(['', 'Far Cavern', 'Obvious exits: west', '[HP=62]:']);
+    expect(tracker.current.room.number).toBe(1);
+    expect(tracker.current.room.resolvedBy).toBe('coordinates');
+    expect(tracker.pendingMoves).toBe(0);
+  });
+
+  // The hole `unseen` names is a room script's: its bare prompt may be ahead of its room.
+  it('does not read a room script that printed no room as moved', () => {
+    const { tracker, feed, send } = session();
+    tracker.hintTeleport('dive pool', 2, 1);
+    send('dive pool');
+    feed(['[HP=62]:dive pool', '[HP=62]:']);
+    expect(tracker.landedUnseen).toBe('answered');
+  });
+
+  // Refused, the go moved nobody: a dark reprint would place the cave in the town.
+  it('does not read a sys go with a sentence ahead of its prompt as moved', () => {
+    const { tracker, feed, send } = session();
+    tracker.hintTeleport('sys go far', 2, 1);
+    send('sys go far');
+    feed(['[HP=62]:sys go far', 'Your command had no effect.', '[HP=62]:']);
+    expect(tracker.landedUnseen).not.toBe('moved');
+    // Positive control: the same go answered by its echo and prompt alone.
+    const clean = session();
+    clean.tracker.hintTeleport('sys go far', 2, 1);
+    clean.send('sys go far');
+    clean.feed(['[HP=62]:sys go far', '[HP=62]:']);
+    expect(clean.tracker.landedUnseen).toBe('moved');
   });
 
   it('resolves a dark arrival the same way, when the realm agrees it is dark', () => {

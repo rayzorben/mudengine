@@ -126,6 +126,18 @@ export type Expectation = (
 type Claim = Expectation & { at: number; probedAt?: number };
 
 /**
+ * What a portal's echo and bare prompt say of it (`Expectations.unseen`).
+ * `moved`: a `sys` teleport with nothing between the two. The server answers
+ * one it will not run with a sentence (`sys-refused`, `Your command had no
+ * effect.`), so the character is in the town, whatever room was left: Rayzor's
+ * `sys go khaz` out of the Dark Cave (OmniverseBBS,
+ * `2026-12-11_04-25-27_rayzor_cleric.mudcap.jsonl` t=13483910). `answered`: a
+ * room script's, whose room may still be on its way, or a `sys` teleport with
+ * a line between.
+ */
+export type UnseenLanding = 'moved' | 'answered';
+
+/**
  * A scripted teleport the walker hinted (`hintTeleport`), or a room command
  * that draws (`hintCast` with no direction): a move no exit names and no
  * cast exit's second block. One reading for the queue's `portalOwed` and the
@@ -420,6 +432,10 @@ export class Expectations {
    * the next step is sent, would answer that step. No capture shows it.
    */
   private unseen: Claim | null = null;
+  /** Whether `unseen` is `moved`; see `UnseenLanding`. */
+  private unseenMoved = false;
+  /** Whether the last block heard carried a command's echo, so a bare prompt next is that command's whole answer. */
+  private echoedLast = false;
   /**
    * What the last `Location:` settled ahead of itself, until the session
    * takes it to say (`takeSettledByLocate`). An outbox, not a claim about the
@@ -1258,17 +1274,20 @@ export class Expectations {
       asEchoed(this.answering) === asEchoed(head.command)
     ) {
       this.unseen = head;
+      this.unseenMoved = this.echoedLast && movementEffect(head.command) === 'teleports';
     }
     const slot = this.unmodelled;
     if (slot !== null && echoes(answeringAfter(block, null), slot.text)) {
       this.unmodelled = { ...slot, since: Date.now() };
     }
+    this.echoedLast = answeringAfter(block, null) !== null;
     this.answering = answeringAfter(block, this.answering);
   }
 
-  /** Whether a portal landed with no room shown and no Enter has asked for it yet (`unseen`). */
-  get landedUnseen(): boolean {
-    return this.unseen !== null && this.pending.includes(this.unseen);
+  /** The portal that landed with no room shown and no Enter asked for yet (`unseen`), or null. */
+  get landedUnseen(): UnseenLanding | null {
+    if (this.unseen === null || !this.pending.includes(this.unseen)) return null;
+    return this.unseenMoved ? 'moved' : 'answered';
   }
 
   /** Where a `sys go` said it was going, consumed by the room that answers it. */

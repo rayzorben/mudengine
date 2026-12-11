@@ -365,7 +365,7 @@ export class CharacterTracker {
   }
 
   /** A portal landed with no room printed, and no Enter has asked for it. See `Expectations.unseen`. */
-  get landedUnseen(): boolean {
+  get landedUnseen(): Expectations['landedUnseen'] {
     return this.expect.landedUnseen;
   }
 
