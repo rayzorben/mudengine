@@ -1,6 +1,7 @@
 /**
  * A line typed in the terminal that the client reads itself (todo 83), one
- * that opens on an alias (todo 74), or `alias` (todo 134). Typed key by key,
+ * that opens on an alias (todo 74), `alias` (todo 134), or one something is
+ * sent ahead of (a ward, Auto-Sneak on Move's `sn`). Typed key by key,
  * the server already holds `get all` at Enter; GreaterMUD's line editor takes
  * back one character per `\b` and echoes the erase (`TGS.Server/TGSModule.cs`),
  * so the line is erased there instead of committed, and handed to
@@ -40,8 +41,9 @@ const LINE_AT_ENTER = /^([^\x00-\x1f\x7f]*)(?:\r\n?|\n)$/;
  * What to send instead of `chunk` when it ends the line `outbound` (the
  * shadow of the server's line) begins, or null where it goes as is. `erase`
  * is `''` when none of the line is on the wire.
- * `owes` is a move into a room that wants something sent first
- * (`RoomAhead.lineOwes`): the line is taken back so that can go ahead of it.
+ * `owes` is a line something is sent ahead of (`MacroRunner.wants`): a move
+ * into a room that wants a ward used, or one Auto-Sneak on Move asks `sn` for.
+ * The line is taken back so that can go first.
  */
 export function takeBackAtEnter(
   outbound: string,

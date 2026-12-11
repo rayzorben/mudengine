@@ -56,7 +56,12 @@ describe('a macro', () => {
   let wardedMove: string | null;
 
   const parts = (): MacroRunnerParts => ({
-    send: (data) => typed.push(data.trim()),
+    // The session's door: a line the runner wants at Enter is run, any other is on the wire.
+    send: (data) => {
+      const line = data.trim();
+      if (runner.wants(line)) runner.run(line);
+      else typed.push(line);
+    },
     queue,
     connected: () => true,
     notice: (message) => notices.push(message),
@@ -168,6 +173,15 @@ describe('a macro', () => {
       runner.run('e');
       expect(typed).toEqual(['e']);
       expect(sent).toEqual([]);
+    });
+
+    it('sends the move as typed over a waiting macro, said once', () => {
+      wardedMove = 'e';
+      runner.run('{goto 1/297};l');
+      expect(runner.wants('e')).toBe(true);
+      runner.run('e');
+      expect(typed).toEqual(['e']);
+      expect(notices).toEqual([t('session.macro.nothingAhead')]);
     });
   });
 
@@ -540,6 +554,69 @@ describe('a macro', () => {
       runner.run('e');
       expect(typed).toEqual(['e']);
       expect(sent).toEqual([]);
+    });
+
+    // Yang, 2026-12-11: `n` typed in the terminal while resting went out with no `sn`.
+    describe('typed in the terminal', () => {
+      it('takes a move at Enter while seen', () => {
+        expect(runner.wants('n')).toBe(true);
+      });
+
+      it('leaves alone a move while sneaking, a line that is no move, and a ; line', () => {
+        expect(runner.wants('grin')).toBe(false);
+        expect(runner.wants('n;e')).toBe(false);
+        state = { ...state, stealth: 'sneaking' };
+        expect(runner.wants('n')).toBe(false);
+      });
+
+      it('leaves a move alone with automation switched off', () => {
+        enabled = false;
+        expect(runner.wants('n')).toBe(false);
+      });
+
+      it('sends a second move behind the first while its sn is unanswered', () => {
+        runner.run('n');
+        expect(runner.wants('e')).toBe(true);
+        runner.run('e');
+        expect(typed).toEqual([]);
+        expect(sent).toEqual(['sn']);
+        runner.onBlock(block('user-sneak-initiate'));
+        prompts(2);
+        expect(sent).toEqual(['sn', 'n', 'sn']);
+        runner.onBlock(block('user-sneak-initiate'));
+        prompts(1);
+        expect(sent).toEqual(['sn', 'n', 'sn', 'e']);
+      });
+
+      it('sends a line that is no move behind a move still waiting on its sn', () => {
+        runner.run('n');
+        expect(runner.wants('l')).toBe(true);
+        runner.run('l');
+        expect(typed).toEqual([]);
+        runner.onBlock(block('user-sneak-initiate'));
+        prompts(2);
+        expect(sent).toEqual(['sn', 'n', 'l']);
+      });
+
+      it('uses the ward a second move wants at that move’s turn', () => {
+        wardedMove = 'e';
+        runner.run('n');
+        runner.run('e');
+        expect(sent).toEqual(['sn']);
+        runner.onBlock(block('user-sneak-initiate'));
+        prompts(3);
+        expect(sent).toEqual(['sn', 'n', 'use waterskin', 'sn']);
+        runner.onBlock(block('user-sneak-initiate'));
+        prompts(1);
+        expect(sent).toEqual(['sn', 'n', 'use waterskin', 'sn', 'e']);
+      });
+
+      it('takes nothing once the move has gone', () => {
+        runner.run('n');
+        runner.onBlock(block('user-sneak-initiate'));
+        prompts(1);
+        expect(runner.wants('l')).toBe(false);
+      });
     });
   });
 

@@ -2013,7 +2013,7 @@ export class SessionManager {
     this.attendance.note(); // Any key, not only a committed line: the first key ends away (todo 79).
     // A line the client reads itself is erased at Enter, not committed (`takeBack.ts`).
     const reads = this.queue.holding === null && this.tracker.current.phase === 'in-game';
-    const owes = (line: string): boolean => this.ahead.lineOwes(line, this.tracker.current);
+    const owes = (line: string): boolean => this.macros.wants(line);
     const { aliases } = this.automationConfig;
     const back = reads ? takeBackAtEnter(this.outbound, data, aliases, owes) : null;
     if (back !== null) {

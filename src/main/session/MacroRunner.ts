@@ -65,7 +65,38 @@ export interface MacroRunnerParts extends MacroParts {
   };
 }
 
-type Action = Extract<MacroStep, { kind: 'goto' | 'sneak' }> | MoveSneak;
+/** What the room a joined line moves into wants first, asked at the line's turn (`join`). */
+interface RoomAheadAsk {
+  kind: 'room-ahead';
+  command: string;
+}
+
+type Action = Extract<MacroStep, { kind: 'goto' | 'sneak' }> | MoveSneak | RoomAheadAsk;
+
+type SendStep = Extract<MacroStep, { kind: 'send' }>;
+
+/** One plain line as a step. */
+function sendStep(command: string): SendStep {
+  return { kind: 'send', command, times: 1, fills: [] };
+}
+
+/** What an action's turn is called in the queue. */
+function turnWords(step: Action): string {
+  switch (step.kind) {
+    case 'goto':
+      return `{goto ${step.request}}`;
+    case 'room-ahead':
+      // Braced as `{goto}` is, so the queue never shows the line twice or reads this as a move.
+      return `{ahead ${step.command}}`;
+    case 'sneak':
+    case 'move-sneak':
+      return 'sn';
+    default: {
+      const never: never = step;
+      return never;
+    }
+  }
+}
 
 /** What a run waits on before its next steps go. */
 type Waiting =
@@ -80,8 +111,10 @@ type Waiting =
 
 interface Run {
   readonly batch: MacroBatch;
-  rest: RunStep[];
+  rest: Array<RunStep | RoomAheadAsk>;
   waiting: Waiting | null;
+  /** One plain typed line, not a macro: a line typed while it waits goes behind it (`queues`). */
+  readonly typed: boolean;
 }
 
 export class MacroRunner implements SessionModule {
@@ -91,6 +124,8 @@ export class MacroRunner implements SessionModule {
   private telepathFrom: string | null = null;
   /** How long `sn` may go unanswered before the macro is dropped. */
   private sneakDeadline: NodeJS.Timeout | null = null;
+  /** A line is going out as typed, so `wants` leaves it alone. */
+  private passing = false;
 
   constructor(private readonly parts: MacroRunnerParts) {}
 
@@ -118,22 +153,69 @@ export class MacroRunner implements SessionModule {
     const read = typedSteps(line);
     if (read === null) {
       const plain = asTyped(line) ?? line;
-      const step: MacroStep = { kind: 'send', command: plain, times: 1, fills: [] };
+      const step = sendStep(plain);
       // A line marked as typed goes as typed; a move goes behind its `sn` and
       // what the room ahead wants first, but never into a held queue or over
-      // a macro still waiting, as it never has.
-      const queued = asTyped(line) === null && this.running === null && !parts.queue.holding;
-      const owes = parts.ahead.lineOwes(plain, parts.state());
+      // a macro still waiting, as it never has. Behind a typed line still
+      // waiting on its `sn` it is queued, so `n` then `e` go in that order.
+      const queued = asTyped(line) === null && this.queues(plain);
       // Sent as typed over a waiting macro or a held queue: said, since the room ahead wanted something.
-      if (owes && !queued) parts.notice(t('session.macro.nothingAhead'));
-      if (!queued || !(owes || this.sneaksMoves([step]))) return parts.send(`${plain}\r`);
-      return this.start(line, [step]);
+      if (!queued && parts.ahead.lineOwes(plain, parts.state())) {
+        parts.notice(t('session.macro.nothingAhead'));
+      }
+      if (!queued) return this.sendAsTyped(plain);
+      const before = this.running;
+      return before === null ? this.start(line, [step], true) : this.join(before, step);
     }
     const book = macroBook(parts.keys(), parts.automation().aliases);
     const expanded =
       'fault' in read ? read : expandMacros(read.steps, book, tuning().session.macroCommands);
     if ('fault' in expanded) return parts.notice(macroFaultText(expanded.fault));
     this.start(line, expanded.steps);
+  }
+
+  /**
+   * Whether a line typed in the terminal is run here at Enter instead of going
+   * out as typed (`takeBackAtEnter`): a plain line `run` would queue, or one
+   * it says went ahead of what the room wanted. Never the line `run` is
+   * sending as typed, which reaches `SessionManager.send` again.
+   */
+  wants(line: string): boolean {
+    if (this.passing || typedSteps(line) !== null) return false;
+    return this.queues(line) || this.parts.ahead.lineOwes(line, this.parts.state());
+  }
+
+  /**
+   * Whether a plain line is queued: one the room ahead wants something sent
+   * before, a move Auto-Sneak on Move asks `sn` for, or any line while a typed
+   * one still waits on its `sn`, so the two go in the order typed.
+   */
+  private queues(plain: string): boolean {
+    const parts = this.parts;
+    if (parts.queue.holding !== null) return false;
+    if (this.running !== null) return this.running.typed;
+    return parts.ahead.lineOwes(plain, parts.state()) || this.sneaksMoves([sendStep(plain)]);
+  }
+
+  /** A line that goes out as it was typed, and is not taken back on its way (`wants`). */
+  private sendAsTyped(plain: string): void {
+    this.passing = true;
+    try {
+      this.parts.send(`${plain}\r`);
+    } finally {
+      this.passing = false;
+    }
+  }
+
+  /**
+   * A line typed while a typed one still waits on its `sn`: it goes behind
+   * it, a move behind its own `sn`. What the room ahead wants is asked at the
+   * line's turn, since the room it leaves is not known until the lines before it have gone.
+   */
+  private join(run: Run, step: SendStep): void {
+    const steps = this.sneaksMoves([step]) ? sneakBeforeMoves([step]) : [step];
+    run.rest.push({ kind: 'room-ahead', command: step.command }, ...steps);
+    this.parts.published();
   }
 
   /**
@@ -158,7 +240,7 @@ export class MacroRunner implements SessionModule {
     return this.parts.sneakBlocked(state) || noStealth(state.progress);
   }
 
-  private start(line: string, steps: readonly MacroStep[]): void {
+  private start(line: string, steps: readonly MacroStep[], typed = false): void {
     const parts = this.parts;
     const holding = parts.queue.holding;
     if (holding !== null || !parts.connected()) {
@@ -176,7 +258,7 @@ export class MacroRunner implements SessionModule {
     const first = steps[0];
     if (first?.kind === 'send') parts.ahead.beforeLine(first.command, parts.state());
     const rest = this.sneaksMoves(steps) ? sneakBeforeMoves(steps) : [...steps];
-    const run: Run = { batch: this.batchFor(line), rest, waiting: null };
+    const run: Run = { batch: this.batchFor(line), rest, waiting: null, typed };
     this.running = run;
     this.advance(run);
   }
@@ -260,6 +342,7 @@ export class MacroRunner implements SessionModule {
         case 'goto':
         case 'sneak':
         case 'move-sneak':
+        case 'room-ahead':
           return this.queueTurn(run, step);
         case 'call':
           // Flattened when the macro started (`expandMacros`).
@@ -280,7 +363,7 @@ export class MacroRunner implements SessionModule {
    */
   private queueTurn(run: Run, step: Action): void {
     run.waiting = { kind: 'turn' };
-    const command = step.kind === 'goto' ? `{goto ${step.request}}` : 'sn';
+    const command = turnWords(step);
     const taken = this.parts.queue.enqueue({
       command,
       priority: 'user',
@@ -303,6 +386,13 @@ export class MacroRunner implements SessionModule {
       return [];
     }
     const state = this.parts.state();
+    if (step.kind === 'room-ahead') {
+      // Queued here, so it goes ahead of the line, which `advance` queues next.
+      this.parts.ahead.beforeLine(step.command, state);
+      run.waiting = null;
+      this.advance(run);
+      return [];
+    }
     const move = step.kind === 'move-sneak' ? step : null;
     /*
      * Auto-Sneak on Move's `sn` gives way where the server refuses it (a
