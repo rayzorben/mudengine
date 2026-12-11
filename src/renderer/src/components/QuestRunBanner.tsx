@@ -127,12 +127,20 @@ export default function QuestRunBanner({ run, walk, onStop, onSettled }: QuestRu
           {running ? (
             <>
               <span className="chip info">{phaseWord(run.phase, walk?.pace ?? 'walking')}</span>
-              {run.detail !== null && <span className="quest-banner-detail">{run.detail}</span>}
+              {run.detail !== null && (
+                <span className="quest-banner-detail" title={run.detail}>
+                  {run.detail}
+                </span>
+              )}
             </>
           ) : (
             <>
               <span className={run.status === 'done' ? 'chip on' : 'chip bad'}>{ending}</span>
-              {run.reason !== null && <span className="quest-banner-detail">{run.reason}</span>}
+              {run.reason !== null && (
+                <span className="quest-banner-detail" title={run.reason}>
+                  {run.reason}
+                </span>
+              )}
             </>
           )}
           {run.tries > 0 && (

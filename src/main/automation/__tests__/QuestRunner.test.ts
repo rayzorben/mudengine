@@ -300,10 +300,12 @@ const make = (
 
 const drain = (): void => void vi.advanceTimersByTime(500);
 
+/** A reason as the held notice says it: the notice closes the sentence itself. */
+const unclosed = (why: string): string => why.replace(/\.$/, '');
 /** The notice a setback says, built from the same copy the runner reads. */
 const heldUp = (why: string, tries = 1): string =>
   t('automation.quests.heldUp', {
-    why,
+    why: unclosed(why),
     tries,
     max: tuning().quests.setbacks,
     seconds: Math.round(tuning().quests.retryMs / 1000)
@@ -625,6 +627,28 @@ describe('running a quest plan', () => {
   });
 
   /*
+   * Yang's saracen head (2026-12-10): the errand's refusal is a sentence of
+   * its own, and the held notice closed it with a second full stop.
+   */
+  it('holds a hunt the errand refuses, and closes the sentence once', () => {
+    const why = t('automation.collect.refusalCombatOff', { mob: 'orc' });
+    const runner = make({ hunt: () => why });
+    const head: PlanStep = {
+      ...STEP_ONE,
+      items: [
+        { id: 77, name: 'head', held: false, hand: true, source: { how: 'kill', mob: 'orc' } }
+      ]
+    };
+    expect(runner.start(plan(head), QUEST, inRealm())).toBeNull();
+    expect(runner.progress.phase).toBe('held');
+    expect(why.endsWith('.')).toBe(true);
+    expect(notices.at(-1)).toBe(
+      heldUp(t('automation.quests.refusalNotHunted', { item: 'head', why }))
+    );
+    expect(notices.at(-1)).not.toContain('..');
+  });
+
+  /*
    * The reported run (2026-09-21): the plan bought a waterskin against the
    * desert and `useWards` was off in the profile, so nothing would have
    * drunk it. A plan that bought a ward lends the switch for the run, and
@@ -810,7 +834,7 @@ describe('running a quest plan', () => {
     expect(runner.progress.phase).toBe('fetching');
     // No setback over this handover, whatever the item or the count.
     const handoverSetback = composes('automation.quests.heldUp', {
-      why: t('automation.quests.refusalHandoverUnanswered', { item: ANY })
+      why: unclosed(t('automation.quests.refusalHandoverUnanswered', { item: ANY }))
     });
     expect(notices.filter(handoverSetback)).toEqual([]);
     // Somebody else's `i`, sent before the ask and answered after the run's

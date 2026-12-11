@@ -1280,14 +1280,16 @@ export class QuestRunner implements SessionModule {
     // would be watching for its answer.
     this.takeBack();
     const max = tuning().quests.setbacks;
+    // An errand's refusal is a whole sentence, and both notices close it themselves.
+    const said = why.replace(/\.$/, '');
     if (run.setbacks > max) {
-      this.refuse(t('automation.quests.refusalGaveUp', { why, tries: max }));
+      this.refuse(t('automation.quests.refusalGaveUp', { why: said, tries: max }));
       return;
     }
     run.phase = { kind: 'held', since: this.now(), why };
     this.events.notice?.(
       t('automation.quests.heldUp', {
-        why,
+        why: said,
         tries: run.setbacks,
         max,
         seconds: Math.round(tuning().quests.retryMs / 1000)

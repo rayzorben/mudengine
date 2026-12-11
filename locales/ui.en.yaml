@@ -8372,7 +8372,7 @@ automation:
     loopName: 'Collect: {item}'
     refusalBusy: Something is already being collected.
     refusalAlreadyCarried: You already carry {item}.
-    refusalCombatOff: 'Not collecting: it means killing {mob}, and auto-combat is off. Turn auto-combat on and try again.'
+    refusalCombatOff: 'Auto-combat is off, so {mob} is not hunted until it is turned on.'
     replacingLap: Stopping {loopName} to go and get it; it will not restart on its own.
     refusalLapStopped: The hunt for {item} stopped before you had one.
     refusalNoSource: The world data names nowhere this comes from.
