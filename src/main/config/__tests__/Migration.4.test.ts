@@ -2881,3 +2881,38 @@ describe('auto-all follows allow all', () => {
     expect(notesOf(at.said, 'notices.migration.autoAllFollowsAllowAll')).toEqual([]);
   });
 });
+
+/*
+ * `party.preferredRank` became `rank` (`thePartyRankSaysNone`, the user,
+ * 2026-12-11): `mid` sent nothing and now sends `midrank`, so a file that said
+ * `mid` says `none`.
+ */
+describe('the party rank says none', () => {
+  const rankOf = (file: string): Record<string, unknown> =>
+    (parse(fs.readFileSync(file, 'utf8')) as { automation: { party: Record<string, unknown> } })
+      .automation.party;
+  const stating = (rank: string): string =>
+    `automation:\n  party:\n    helpWithDoors: false\n    # Mine.\n    ${rank}\n`;
+
+  it('renames the key once, mid to none and back carried, and keeps a mid chosen after', () => {
+    const quiet = profile('festus', stating('preferredRank: mid'));
+    const behind = profile('yang', stating('preferredRank: back'));
+    migrate(true);
+    expect(rankOf(quiet)).toMatchObject({ rank: 'none' });
+    expect(rankOf(quiet)).not.toHaveProperty('preferredRank');
+    expect(rankOf(behind)).toMatchObject({ rank: 'back' });
+    expect(fs.readFileSync(quiet, 'utf8')).toContain('If the back rank does not take you');
+    expect(notesOf(at.said, 'notices.migration.partyRankSaysNone.many')).toHaveLength(1);
+
+    fs.writeFileSync(quiet, fs.readFileSync(quiet, 'utf8').replace('rank: none', 'rank: mid'));
+    migrate(true);
+    expect(rankOf(quiet)).toMatchObject({ rank: 'mid' });
+    expect(
+      notesOf(
+        at.said,
+        'notices.migration.partyRankSaysNone.one',
+        'notices.migration.partyRankSaysNone.many'
+      )
+    ).toEqual([]);
+  });
+});

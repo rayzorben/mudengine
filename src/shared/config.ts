@@ -47,6 +47,7 @@ import { asRoomNicknames, type RoomNickname } from './roomNicknames';
 import { asCoinNames, type CoinNames } from './coins';
 import { asGearWeights, DEFAULT_GEAR_WEIGHTS, type GearWeights } from './gearWeighing';
 import { asLocateWord, DEFAULT_LOCATE, type LocateWord } from './locate';
+import { PARTY_RANK_CHOICES, type PartyRankChoice } from './partyRank';
 import { DEFAULT_LOGGING, normalizeLogging, type LoggingConfig } from './logging';
 import {
   DEFAULT_EXTENSION_SWITCHES,
@@ -2277,16 +2278,12 @@ export interface PartyConfig {
   helpWithDoors: boolean;
   /**
    * The rank this character stands in once it has joined a party (`AutoRank`, todo 863).
-   * Nothing is sent for `mid`, as MegaMUD sends nothing for it; `front` and `back` send
-   * `frontrank` or `backrank` once per join, when the party list's row for this character says
-   * another rank.
+   * `none` sends nothing. `front`, `mid` and `back` send `frontrank`, `midrank` or `backrank`
+   * once per join, when the party list's row for this character says another rank; a `backrank`
+   * the realm answers without moving the character is followed by `midrank`.
    */
-  preferredRank: PartyRank;
+  rank: PartyRankChoice;
 }
-
-/** The ranks of a party, in the order the party list prints them (`PartyMember.rank`). */
-export const PARTY_RANKS = ['front', 'mid', 'back'] as const;
-export type PartyRank = (typeof PARTY_RANKS)[number];
 
 /**
  * Whether the client owns the prompt's shape.
@@ -2754,7 +2751,7 @@ export const DEFAULT_CONFIG: AppConfig = {
       comebackRooms: 15,
       reinviteMinutes: 1440,
       helpWithDoors: false,
-      preferredRank: 'mid'
+      rank: 'none'
     },
     health: {
       /*
@@ -4248,7 +4245,7 @@ function normalizeParty(value: unknown): PartyConfig {
       ...PARTY_RANGES.reinviteMinutes
     ),
     helpWithDoors: bool(raw['helpWithDoors'], d.helpWithDoors),
-    preferredRank: oneOf(raw['preferredRank'], PARTY_RANKS, d.preferredRank)
+    rank: oneOf(raw['rank'], PARTY_RANK_CHOICES, d.rank)
   };
 }
 

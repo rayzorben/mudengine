@@ -13,7 +13,15 @@ import { t } from '../lib/i18n';
 import type { PartyForm } from '../lib/characterForm';
 import type { VitalThresholds } from '@shared/character';
 import type { SettingPath } from '@shared/decisionSettings';
-import { PARTY_RANKS, type PartyRank } from '@shared/config';
+import { PARTY_RANK_CHOICES, type PartyRankChoice } from '@shared/partyRank';
+
+/** What the rank menu calls each choice: the realm's own command, or staying put. */
+const RANK_LABEL: Record<PartyRankChoice, () => string> = {
+  none: () => t('settings.party.rankNone'),
+  front: () => t('settings.party.rankFront'),
+  mid: () => t('settings.party.rankMid'),
+  back: () => t('settings.party.rankBack')
+};
 
 export interface PartyFieldsProps {
   party: PartyForm;
@@ -182,13 +190,13 @@ export default function PartyFields({
             setting: 'automation.party.attackLast'
           })}
           <SelectField
-            hint={t('settings.party.preferredRankHint')}
-            label={t('settings.party.preferredRankLabel')}
-            name={`${namePrefix}party-preferred-rank`}
-            setting="automation.party.preferredRank"
-            onChange={(value) => set('preferredRank', value as PartyRank)}
-            options={PARTY_RANKS.map((rank) => ({ value: rank, label: rank }))}
-            value={party.preferredRank}
+            hint={t('settings.party.rankHint')}
+            label={t('settings.party.rankLabel')}
+            name={`${namePrefix}party-rank`}
+            setting="automation.party.rank"
+            onChange={(value) => set('rank', value as PartyRankChoice)}
+            options={PARTY_RANK_CHOICES.map((rank) => ({ value: rank, label: RANK_LABEL[rank]() }))}
+            value={party.rank}
           />
           {check({
             key: 'defendParty',

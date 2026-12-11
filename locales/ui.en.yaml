@@ -990,6 +990,11 @@ notices:
         to {count} files: {fileList}'
       one: 'The party settings (Wait If Members Below %, the @party relay and the rest) were added
         to {fileList}'
+    partyRankSaysNone:
+      many: 'Party Rank is now written rank, and a Party Rank of mid, which sent nothing, now
+        reads none, in {count} files: {fileList}'
+      one: 'Party Rank is now written rank, and a Party Rank of mid, which sent nothing, now
+        reads none, in {fileList}'
     parWhenCleared: 'Send Par When Cleared was added, on, to {fileList}'
     parEveryRounds: 'Rounds Between Par went from {from} to {to}, the figure now shipped, in
       {fileList}'
@@ -7122,11 +7127,15 @@ settings:
     helpWithDoorsHint: Following, when the leader fails to bash a door, pick it if your picklocks
       are enough for it, or else bash it if your strength is.
     helpWithDoorsLabel: Help Leader With Doors
-    preferredRankHint:
-      The rank to stand in after joining a party. Nothing is sent for mid. For front
-      or back, frontrank or backrank is sent once after you join, when the party list shows you in
-      another rank.
-    preferredRankLabel: Party Rank
+    rankHint:
+      The rank to stand in after joining a party. Its command is sent once after you join, or
+      when you change this while in a party, if the party list shows you in another rank. If the
+      back rank does not take you, midrank is sent.
+    rankLabel: Party Rank
+    rankNone: Stay as joined
+    rankFront: Frontrank
+    rankMid: Midrank
+    rankBack: Backrank
     regroupMinutesHint:
       After going through a portal, or an exit whose spell lands everyone in one room and
       out of the party, send par, invite back a member who is here but not in it, and hold the walk
@@ -9696,9 +9705,11 @@ automation:
     regroupNobodyLeft: 'Stopped waiting for the party: {who} sent @forget or was uninvited; walking on.'
     # A party a disconnect took apart, formed again (party.reinviteMinutes).
     reasonRejoin: 'joining {leader} again after the party came apart'
-    # Moving to the rank party.preferredRank names, once after joining.
+    # Moving to the rank party.rank names, once after joining.
     reasonRank: 'joined a party in the {listed} rank; standing in the {wanted} rank, as set'
+    reasonRankInstead: 'the back rank did not take this character; standing in the {wanted} rank instead'
     rankRefused: 'Not moving to the {wanted} rank: {why}.'
+    rankNotTaken: 'The realm answered {command} without moving this character to the back rank, so {instead} is sent to stand in the mid rank.'
     memberDropped: '{member} disconnected; inviting them back when they are in the room, for {minutes} min.'
     leaderDropped: '{leader} disconnected; joining them again when they invite this character, for {minutes} min.'
     memberBehind: '{member} was left behind; the lap waits for them, and they are invited back when they are in the room, for {minutes} min.'

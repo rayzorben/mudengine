@@ -491,8 +491,10 @@ export class Remotes implements SessionModule {
   private seen = false;
   /** Answering an invitation as though `@join` had followed it. See `AutoJoin`. */
   private readonly autoJoin: AutoJoin;
-  /** Standing in the preferred party rank once after joining. See `AutoRank`. */
+  /** Standing in the party rank set, once after joining. See `AutoRank`. */
   private readonly autoRank: AutoRank;
+  /** What the session hands each block to, with the command the realm was answering. */
+  readonly rank: Pick<AutoRank, 'onBlock'>;
   /** Inviting a player marked Invite When Seen. See `AutoInvite`. */
   private readonly autoInvite: AutoInvite;
   /** The party a hangup took apart, owed back. See `PartyRejoin`. */
@@ -573,6 +575,7 @@ export class Remotes implements SessionModule {
     });
     this.autoJoin = new AutoJoin(config, queue, this.rejoin, { notice });
     this.autoRank = new AutoRank(config, queue, { notice });
+    this.rank = this.autoRank;
     this.autoInvite = new AutoInvite(config, queue, this.rejoin, { notice });
     this.regroup = new PartyRegroup(config, queue, { notice });
     this.invites = new InviteFollowUp(config, queue, {

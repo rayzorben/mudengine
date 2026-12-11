@@ -2552,16 +2552,15 @@ export class SessionManager {
      * reading that combat is where the client loses the room. Measured, it is
      * not: replaying all 113 recorded sessions through the tracker (2,159
      * rooms, 5,842 commands, no `rm` after the opening fix), the client's room
-     * agreed with every `Location:` the server stated.
-     * The one room it lost was a refused command leaving a move queued that
-     * no room was coming for, which `command-not-understood` takes back where
-     * it is handled. The courtesy reprint the ask guarded against comes on 4
-     * of 574 live `*Combat Off*`s, and the ask went out on all 574.
-     * So the ask is gone, and what is left is `LoopRunner`'s bounded locate,
-     * which asks only when the client cannot tell. MajorMUD has no `rm`
-     * either: there each ask was said out loud to the room, once per fight.
+     * agreed with every `Location:` the server stated. The one room it lost was a refused
+     * command leaving a move queued that no room was coming for, which `command-not-understood`
+     * takes back where it is handled. The courtesy reprint the ask guarded against comes on 4
+     * of 574 live `*Combat Off*`s, and the ask went out on all 574. So the ask is gone, and
+     * what is left is `LoopRunner`'s bounded locate, which asks only when the client cannot
+     * tell. MajorMUD has no `rm` either: there each ask was said out loud, once per fight.
      */
-    for (const each of [this.combat, this.gear]) each.onBlock(block, this.answering);
+    for (const each of [this.combat, this.gear, this.remotes.rank])
+      each.onBlock(block, this.answering);
     // A listing the server wrapped arrives as a batch: a floor long enough to
     // wrap never reached the loot (todo 03), and the party list never reached
     // the rejoin (Rayzor, 2026-10-28: 1,036 `party` sent, Brakkle still owed).

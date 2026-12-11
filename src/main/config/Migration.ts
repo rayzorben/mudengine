@@ -286,6 +286,8 @@ function migrateAll(options: MigrationOptions): void {
   statedTheTeleportInParty(home, note);
   statedLeavingRoomsThatHurt(home, note, options.template);
   statedTheFreedomCure(home, note);
+  // Before the party's keys are stated, so a file renamed here is not handed a second `rank`.
+  thePartyRankSaysNone(home, note, options.template);
   statedThePartyPacing(home, note, options.template);
   statedParWhenCleared(home, note, options.template);
   statedTheHealChoice(home, note, options.template);
@@ -4044,6 +4046,46 @@ function stateInFile(
 }
 
 /**
+ * `automation.party.preferredRank` became `rank` where a file states it (the
+ * user, 2026-12-11): `mid` sent nothing and now sends `midrank`, so sending
+ * nothing has its own word, `none`. A file that said `mid` says `none` and
+ * does what it did; `front` and `back` are carried. The key is renamed in
+ * place under the template's paragraph, so a `mid` chosen afterwards stays.
+ */
+function thePartyRankSaysNone(
+  home: Home,
+  note: (message: string) => void,
+  template: string | undefined
+): void {
+  const comment = templateCommentAt(template, [...PARTY_BLOCK, 'rank']);
+  const renamed: string[] = [];
+  for (const file of everySettingsFile(home)) {
+    edit(file, (document) => {
+      const party = document.getIn(PARTY_BLOCK, true);
+      if (!isMap(party)) return false;
+      const pair = party.items.find((item) => keyText(item as Pair) === 'preferredRank');
+      if (pair === undefined || !isScalar(pair.key)) return false;
+      if (party.has('rank')) party.delete('preferredRank');
+      else {
+        const said = isScalar(pair.value) ? pair.value.value : null;
+        pair.key.value = 'rank';
+        if (comment !== undefined) pair.key.commentBefore = comment;
+        pair.value = document.createNode(said === 'front' || said === 'back' ? said : 'none');
+      }
+      renamed.push(file);
+      return true;
+    });
+  }
+  if (renamed.length === 0) return;
+  const params = { count: renamed.length, fileList: renamed.join(', ') };
+  note(
+    renamed.length === 1
+      ? t('notices.migration.partyRankSaysNone.one', params)
+      : t('notices.migration.partyRankSaysNone.many', params)
+  );
+}
+
+/**
  * MegaMUD's party settings (todo 831), the `@party` relay's pair (todo 839) and
  * helping the leader with doors (todo 03) into every file that states `party:`
  * without them, at the shipped values and with the template's comments, in the
@@ -4069,7 +4111,7 @@ function statedThePartyPacing(
     ['relayPortals', d.relayPortals],
     ['regroupMinutes', d.regroupMinutes],
     ['helpWithDoors', d.helpWithDoors],
-    ['preferredRank', d.preferredRank]
+    ['rank', d.rank]
   ]);
   if (stated.length === 0) return;
   const params = { count: stated.length, fileList: stated.join(', ') };

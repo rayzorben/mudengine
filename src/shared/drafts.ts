@@ -33,7 +33,6 @@ import {
   type PotionWhen,
   type PartyConfig,
   PARTY_RANGES,
-  PARTY_RANKS,
   type EncumbranceGate,
   type TabsPreference,
   CARDS_SIDES,
@@ -126,6 +125,7 @@ import {
   type ThemePreference
 } from './themes';
 import { ENCODINGS, type StreamEncoding } from './types';
+import { PARTY_RANK_CHOICES } from './partyRank';
 import { fraction, int, isRecord, oneOf } from './values';
 import { asStatedPairs, type StatedPair } from './pairs';
 import { normalizeAsks, type AsksConfig } from './asks';
@@ -1150,11 +1150,7 @@ export function asProfileDraft(value: unknown): ProfileDraft | null {
         DEFAULT_CONFIG.automation.party.reinviteMinutes
       ),
       helpWithDoors: party['helpWithDoors'] === true,
-      preferredRank: oneOf(
-        party['preferredRank'],
-        PARTY_RANKS,
-        DEFAULT_CONFIG.automation.party.preferredRank
-      ),
+      rank: oneOf(party['rank'], PARTY_RANK_CHOICES, DEFAULT_CONFIG.automation.party.rank),
       parAtLoss: unit(party['parAtLoss'], DEFAULT_CONFIG.automation.party.parAtLoss)
     },
     health: {

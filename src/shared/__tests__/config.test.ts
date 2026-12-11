@@ -771,15 +771,16 @@ describe('following somebody', () => {
       comebackRooms: 15,
       reinviteMinutes: 1440,
       helpWithDoors: false,
-      // The realm's own default, so nothing is sent.
-      preferredRank: 'mid'
+      // Stands where the party put it, so nothing is sent.
+      rank: 'none'
     });
   });
 
   it('reads a party rank and refuses any other word', () => {
-    expect(party({ preferredRank: 'back' }).preferredRank).toBe('back');
-    expect(party({ preferredRank: 'Front' }).preferredRank).toBe('mid');
-    expect(party({ preferredRank: 2 }).preferredRank).toBe('mid');
+    expect(party({ rank: 'back' }).rank).toBe('back');
+    expect(party({ rank: 'mid' }).rank).toBe('mid');
+    expect(party({ rank: 'Front' }).rank).toBe('none');
+    expect(party({ rank: 2 }).rank).toBe('none');
   });
 
   it('reads the switches', () => {

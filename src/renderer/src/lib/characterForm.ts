@@ -15,7 +15,6 @@ import {
   type EngagePolicy,
   type LootConfig,
   type PartyConfig,
-  type PartyRank,
   type PotionRule,
   type RewritesUiConfig,
   type SearchConfig,
@@ -49,6 +48,7 @@ import { int, sameJson } from '@shared/values';
 import type { MobRule } from '@shared/mobRules';
 import { asReconnectTries, DEFAULT_RECONNECT_TRIES, type ProfileAccent } from '@shared/profiles';
 import type { LocateWord } from '@shared/locate';
+import type { PartyRankChoice } from '@shared/partyRank';
 import type { ThemePreference } from '@shared/themes';
 import {
   profileIdFrom,
@@ -1428,8 +1428,8 @@ export function combatAttackOf(form: CombatAttackForm): CombatAttack {
 export type PartyForm = {
   [K in keyof PartyConfig]: PartyConfig[K] extends boolean
     ? boolean
-    : PartyConfig[K] extends PartyRank
-      ? PartyRank
+    : PartyConfig[K] extends PartyRankChoice
+      ? PartyRankChoice
       : string;
 };
 
