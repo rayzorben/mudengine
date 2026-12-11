@@ -26,6 +26,7 @@ const loop = (over: Partial<LoopProgress>): LoopProgress =>
     laps: 0,
     reason: null,
     hold: null,
+    wait: null,
     ...over
   }) as LoopProgress;
 
@@ -38,6 +39,17 @@ describe('what the activity record holds', () => {
       'loop: running, black-caves, stop 1/4, to Cave, lap 0',
       'loop: running, black-caves, stop 1/4, to Cave, hold mana, lap 0'
     ]);
+  });
+
+  it('records the clock a lap stands still for', () => {
+    debug.loop(
+      loop({
+        wait: { kind: 'stay', stop: 'Small Cavern', until: Date.UTC(2026, 11, 11, 2, 55, 0) }
+      })
+    );
+    expect(records.at(-1)?.text).toBe(
+      'running, black-caves, stop 1/4, to Cave, stay for Small Cavern until 02:55:00, lap 0'
+    );
   });
 
   it('records a refused command once, then counts the repeats', () => {

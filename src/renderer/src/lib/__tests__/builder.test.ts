@@ -105,9 +105,26 @@ describe('the loop a draft saves as', () => {
     // And preferred when the player leaves the toggle on.
     expect(loopFor(draft, ['1/1', '1/5', '1/1'], 'Round', true)).toMatchObject({ prefer: true });
     // A wait typed beside a stop is its linger; none is written for zero.
-    expect(loopFor(draft, ['1/1', '1/5', '1/1'], 'Round', false, { '1/5': 20, '1/1': 0 })).toEqual({
+    expect(
+      loopFor(draft, ['1/1', '1/5', '1/1'], 'Round', false, { lingers: { '1/5': 20, '1/1': 0 } })
+    ).toEqual({
       name: 'Round',
       stops: [{ room: 'A 1/1' }, { room: 'B 1/5', linger: 20 }]
+    });
+    // A regen is the stop's clock, and the other stop can then be stayed at.
+    expect(
+      loopFor(draft, ['1/1', '1/5', '1/1'], 'Round', false, { regens: { '1/1': 120 }, stay: '1/5' })
+    ).toEqual({
+      name: 'Round',
+      stops: [
+        { room: 'A 1/1', every: 120 },
+        { room: 'B 1/5', stay: true }
+      ]
+    });
+    // With no regen anywhere nothing would end a stay, so none is written.
+    expect(loopFor(draft, ['1/1', '1/5', '1/1'], 'Round', false, { stay: '1/5' })).toEqual({
+      name: 'Round',
+      stops: [{ room: 'A 1/1' }, { room: 'B 1/5' }]
     });
   });
 

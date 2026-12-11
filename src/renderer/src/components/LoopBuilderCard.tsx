@@ -59,7 +59,15 @@ import { useKeptState } from '../hooks/useKeptState';
 import { useListNavigation } from '../hooks/useListNavigation';
 import { useRoomMarks } from '../hooks/useRoomMarks';
 import { useRoomSearch } from '../hooks/useRoomSearch';
-import { loopFor, notableSteps, pickRoom, shapeOf, stopParts, suggestedName } from '../lib/builder';
+import {
+  mayStay,
+  loopFor,
+  notableSteps,
+  pickRoom,
+  shapeOf,
+  stopParts,
+  suggestedName
+} from '../lib/builder';
 import { isHtmlElement, viewOf } from '../lib/dom';
 import { keepFocus } from '../lib/focus';
 import type { Kept } from '../lib/sessionMemory';
@@ -147,6 +155,10 @@ export interface BuilderWork {
   prefer: boolean;
   /** Seconds to wait at each waypoint, by room; a stop's `linger`. */
   lingers: Readonly<Record<RoomId, number>>;
+  /** Seconds each waypoint's room takes to fill again, by room; a stop's `every`. */
+  regens: Readonly<Record<RoomId, number>>;
+  /** The waypoint the lap stays at until a regen is due; a stop's `stay`. */
+  stay: RoomId | null;
   seedStamp: number | null;
   /** The palette's import request last taken, so one stamp opens the chooser once. */
   importStamp: number | null;
@@ -158,6 +170,8 @@ const NOTHING_BUILT: BuilderWork = {
   destination: 'profile',
   prefer: true,
   lingers: {},
+  regens: {},
+  stay: null,
   seedStamp: null,
   importStamp: null
 };
@@ -220,7 +234,7 @@ function LoopBuilderCard({
 }: LoopBuilderCardProps) {
   const rooms = useRoomMarks(finds, character.corpses);
   const [work, setWork] = useKeptState(kept, NOTHING_BUILT);
-  const { history, typedName, destination, prefer, lingers } = work;
+  const { history, typedName, destination, prefer, lingers, regens, stay } = work;
   const edit = useCallback(
     <K extends keyof BuilderWork>(key: K, change: (was: BuilderWork[K]) => BuilderWork[K]) =>
       setWork((was) => ({ ...was, [key]: change(was[key]) })),
@@ -483,7 +497,7 @@ function LoopBuilderCard({
     (place) => t('cards.builder.loopName', { place })
   );
   const name = typedName ?? offered;
-  const loop = loopFor(plan, picks, name, prefer, lingers);
+  const loop = loopFor(plan, picks, name, prefer, { lingers, regens, stay });
   const blocked = plan.legs.find((leg) => leg.route.blocked);
 
   /* The legs between consecutive waypoints, read off the planned steps. */
@@ -542,7 +556,9 @@ function LoopBuilderCard({
           setWork((was) => ({
             ...was,
             history: begin([...only.picks]),
-            typedName: only.name
+            typedName: only.name,
+            // A loop file brings its stops' waits, regens and stay; a path file leaves what was typed.
+            ...(only.timing ?? {})
           }));
           const first = only.picks[0];
           if (first !== undefined) setCentre(first);
@@ -556,7 +572,7 @@ function LoopBuilderCard({
         const failures: string[] = [];
         for (const entry of read) {
           const planned = await draft([...entry.picks]);
-          const built = loopFor(planned, entry.picks, entry.name, prefer);
+          const built = loopFor(planned, entry.picks, entry.name, prefer, entry.timing);
           if (built === null) {
             failures.push(`${entry.file}: ${t('cards.builder.importRefused.blocked')}`);
             continue;
@@ -688,7 +704,7 @@ function LoopBuilderCard({
           {t('cards.builder.import')}
         </button>
         <input
-          accept=".mp"
+          accept=".mp,.yaml,.yml"
           aria-label={t('cards.builder.import')}
           hidden
           multiple
@@ -794,6 +810,37 @@ function LoopBuilderCard({
                         value={lingers[stop.id] ?? 0}
                       />
                     </label>
+                    <label className="builder-linger" title={t('cards.builder.regenTitle')}>
+                      <span className="quiet">{t('cards.builder.regen')}</span>
+                      <CountInput
+                        className="number"
+                        label={t('cards.builder.regenAria', { room: stop.name })}
+                        onCommit={(seconds) =>
+                          edit('regens', (held) => ({ ...held, [stop.id]: seconds }))
+                        }
+                        value={regens[stop.id] ?? 0}
+                      />
+                    </label>
+                    {mayStay(
+                      regens,
+                      stop.id,
+                      plan.waypoints.map((waypoint) => waypoint.id)
+                    ) && (
+                      <button
+                        aria-pressed={stay === stop.id}
+                        className="chip toggle"
+                        data-level="ok"
+                        data-on={stay === stop.id ? 'true' : 'false'}
+                        onClick={() =>
+                          edit('stay', (current) => (current === stop.id ? null : stop.id))
+                        }
+                        onMouseDown={keepFocus}
+                        title={t('cards.builder.stayTitle')}
+                        type="button"
+                      >
+                        {t('cards.builder.stay')}
+                      </button>
+                    )}
                   </div>
                 </li>
               );

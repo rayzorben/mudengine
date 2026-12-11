@@ -8,11 +8,13 @@ import {
   matchLoop,
   matchLoopIn,
   matchStop,
+  nextDue,
   nextStop,
   readStop,
   retimed,
   sameLoops,
   splitStop,
+  staysAt,
   UNCATEGORISED,
   type Loop
 } from '../loops';
@@ -533,5 +535,66 @@ describe('picking a loop by its path file, and from several lists', () => {
     });
     expect(matchLoopIn([[], [mine], []], 'Sewer circuit')).toEqual({ kind: 'one', loop: mine });
     expect(matchLoopIn([[mine], [], [caveworm]], 'nothing')).toEqual({ kind: 'none' });
+  });
+});
+
+describe('a stop the lap stays at until a clock comes round', () => {
+  const at = (seconds: number): number => seconds * 1000;
+  // The cave bear's Small Cavern on two minutes, the lair on the way, and the Arena to stay in.
+  const bear: Loop = {
+    name: 'bear',
+    stops: [{ room: 'Cavern', every: 120 }, { room: 'Entrance' }, { room: 'Arena', stay: true }]
+  };
+
+  it('reads stay from a file, and stays only where a clock can end it', () => {
+    const read = asLoops([
+      {
+        name: 'bear',
+        stops: [
+          { room: 'Cavern', every: 120 },
+          { room: 'Arena', stay: true }
+        ]
+      },
+      { name: 'plain', stops: ['Cavern', { room: 'Arena', stay: true }] }
+    ]);
+    expect(read[0]?.stops[1]).toEqual({ room: 'Arena', stay: true });
+    const [stayed, plain] = [read[0]?.stops ?? [], read[1]?.stops ?? []];
+    expect(staysAt(stayed[1]!, stayed)).toBe(true);
+    // No clock anywhere, and a stop on a clock of its own: neither is stayed at.
+    expect(staysAt(plain[1]!, plain)).toBe(false);
+    expect(staysAt({ room: 'Cavern', every: 120, stay: true }, stayed)).toBe(false);
+  });
+
+  it('says when the first clock comes round, and that a stop never cleared is due already', () => {
+    expect(nextDue(bear, new Map())?.at).toBe(0);
+    expect(nextDue(bear, new Map([['Cavern', at(10)]]))).toEqual({
+      at: at(130),
+      stop: bear.stops[0]
+    });
+    expect(nextDue({ name: 'p', stops: [{ room: 'A' }, { room: 'B' }] }, new Map())).toBeNull();
+  });
+
+  /* Leaving the stay for the bear: the lair with no clock sits first in a
+     ring listed the other way round, and is passed over. */
+  it('walks from the stay to the stop with a clock, past one with none', () => {
+    const other: Loop = {
+      name: 'other',
+      stops: [{ room: 'Cavern', every: 120 }, { room: 'Arena', stay: true }, { room: 'Entrance' }]
+    };
+    const cleared = new Map([['Cavern', at(0)]]);
+    expect(dueStop(other, 1, true, cleared, at(120)).index).toBe(2);
+    expect(dueStop(other, 1, true, cleared, at(120), true)).toEqual({
+      index: 0,
+      forward: true,
+      lapped: true
+    });
+  });
+
+  it('is a different loop from the same rooms with no stay', () => {
+    const plain: Loop = {
+      ...bear,
+      stops: bear.stops.map(({ room, every }) => ({ room, ...(every ? { every } : {}) }))
+    };
+    expect(sameLoops([bear], [plain])).toBe(false);
   });
 });

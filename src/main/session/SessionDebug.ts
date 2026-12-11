@@ -298,6 +298,10 @@ export class SessionDebug {
       `stop ${progress.stop}/${progress.stops}`,
       progress.stopName === null ? '' : `to ${progress.stopName}`,
       progress.hold === null ? '' : `hold ${progress.hold}`,
+      // A lap standing on a clock: which wait, the stop it is for, and when it is up (UTC).
+      progress.wait === null
+        ? ''
+        : `${progress.wait.kind} for ${progress.wait.stop} until ${new Date(progress.wait.until).toISOString().slice(11, 19)}`,
       progress.reason === null ? '' : `reason ${progress.reason}`,
       progress.gaveUp ? 'gave up' : '',
       `lap ${progress.laps}`

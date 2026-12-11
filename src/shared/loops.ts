@@ -67,6 +67,30 @@ export interface LoopStop {
    * really happened — a fight that ran long, a retreat, a rest.
    */
   every?: number;
+  /**
+   * The lap stays here until a stop with a clock (`every`) is due, then walks
+   * to that stop, out of a fight if one is running.
+   *
+   * For a room that makes monsters without a pause (the Newhaven Arena) beside
+   * a lair on a clock (the cave bear's Small Cavern, two minutes): a fight
+   * there never ends, so neither the dwell nor the fight hold can time the
+   * visit. `staysAt` says where it stands: the runner walks one that does not
+   * as an ordinary stop and says so.
+   */
+  stay?: true;
+}
+
+/**
+ * Whether the lap stays at `stop`: it says so, states no clock of its own (a
+ * room on a clock is waited in for that clock), and some stop of the loop
+ * states one, since nothing else would end the stay.
+ */
+export function staysAt(stop: LoopStop, stops: readonly LoopStop[]): boolean {
+  return (
+    stop.stay === true &&
+    stop.every === undefined &&
+    stops.some((other) => other.every !== undefined)
+  );
 }
 
 export interface Loop {
@@ -368,7 +392,8 @@ export function sameLoop(loop: Loop, other: Loop): boolean {
       !!twin &&
       stop.room === twin.room &&
       (stop.linger ?? 0) === (twin.linger ?? 0) &&
-      (stop.every ?? 0) === (twin.every ?? 0)
+      (stop.every ?? 0) === (twin.every ?? 0) &&
+      (stop.stay ?? false) === (twin.stay ?? false)
     );
   });
 }
@@ -404,7 +429,8 @@ function asStops(value: unknown, limit?: number): LoopStop[] {
        */
       ...(typeof every === 'number' && Number.isFinite(every) && every > 0
         ? { every: Math.round(every) }
-        : {})
+        : {}),
+      ...(record['stay'] === true ? { stay: true as const } : {})
     });
   }
   return stops;
@@ -599,7 +625,9 @@ export function dueStop(
   index: number,
   forward: boolean,
   cleared: ReadonlyMap<string, number>,
-  now: number
+  now: number,
+  /** Leaving a `stay`: only a stop with a clock is walked to, since the stay ended for one. */
+  clockedOnly = false
 ): { index: number; forward: boolean; lapped: boolean } {
   let at = { index, forward };
   let lapped = false;
@@ -615,7 +643,10 @@ export function dueStop(
     at = next;
     const stop = loop.stops[at.index];
     if (stop === undefined) continue;
-    if (stop.every === undefined) return { ...at, lapped };
+    if (stop.every === undefined) {
+      if (clockedOnly) continue;
+      return { ...at, lapped };
+    }
     const last = cleared.get(stop.room);
     if (last === undefined) return { ...at, lapped };
     const due = last + stop.every * 1000;
@@ -627,6 +658,37 @@ export function dueStop(
   // A loop with no stops at all: there is nowhere to go and the caller's own
   // `reasonStopMissing` is what says so. Every other shape has answered above.
   return { index, forward, lapped: false };
+}
+
+/**
+ * The stop whose clock comes round first and when, in the clock `cleared` is
+ * kept in: what ends a `stay`. A stop never cleared is due already (0), as in
+ * `dueStop`. Null where no stop states a clock.
+ */
+export function nextDue(
+  loop: Loop,
+  cleared: ReadonlyMap<string, number>
+): { at: number; stop: LoopStop } | null {
+  let soonest: { at: number; stop: LoopStop } | null = null;
+  for (const stop of loop.stops) {
+    if (stop.every === undefined) continue;
+    const last = cleared.get(stop.room);
+    const at = last === undefined ? 0 : last + stop.every * 1000;
+    if (soonest === null || at < soonest.at) soonest = { at, stop };
+  }
+  return soonest;
+}
+
+/**
+ * A lap standing still on a clock (`LoopStop.stay`): in the stay's room until
+ * `stop` is due (`stay`), or in `stop`'s own room, reached before its monster
+ * is back (`regen`). `until` is epoch ms.
+ */
+export interface LoopWait {
+  kind: 'stay' | 'regen';
+  until: number;
+  /** The stop waited for, as the loop names it. */
+  stop: string;
 }
 
 /*
@@ -779,6 +841,8 @@ export interface LoopProgress {
    * prices the load against (`shared/loadCost.ts`).
    */
   legSteps: readonly number[];
+  /** The clock a running lap is standing still for, or null. */
+  wait: LoopWait | null;
 }
 
 /**
@@ -833,7 +897,8 @@ export const NO_LOOP: LoopProgress = {
   expected: null,
   rateFrom: null,
   rateGraceMs: 0,
-  legSteps: []
+  legSteps: [],
+  wait: null
 };
 
 /** What one path file came to. */
@@ -848,8 +913,21 @@ export type MegamudPath =
       closed: boolean;
       /** Steps that may have moved the character where the realm cannot follow. */
       unread: number;
+      /** What each stop states beside its room, from one of this client's own loop files; a path file states none. */
+      timing?: StopTimings;
     }
   | { ok: false; file: string; reason: MegamudRefusal };
+
+/**
+ * What the loop builder holds beside its waypoints, by room: the seconds to
+ * wait at each (`LoopStop.linger`), each one's regen (`every`), and the one
+ * the lap stays at (`stay`).
+ */
+export interface StopTimings {
+  lingers: Record<RoomId, number>;
+  regens: Record<RoomId, number>;
+  stay: RoomId | null;
+}
 
 export type MegamudRefusal = 'header' | 'start' | 'steps' | 'tiny';
 

@@ -8,7 +8,7 @@
  * steps of a leg are worth listing — and a decision inside a component can
  * only be tested by rendering it, which this suite has no DOM for.
  */
-import { splitStop, type Loop, type LoopStop } from '@shared/loops';
+import { splitStop, staysAt, type Loop, type LoopStop, type StopTimings } from '@shared/loops';
 import { DIRECTIONS, type LoopDraft, type RoomId, type RouteStep } from '@shared/world';
 
 /**
@@ -50,6 +50,23 @@ export function shapeOf(picks: readonly RoomId[]): DraftShape {
 }
 
 /**
+ * Whether the waypoint at `room` can be the one the lap stays at, given the
+ * regens typed beside the draft's `waypoints`: `staysAt`'s answer for it
+ * marked `stay`. A regen typed for a waypoint since removed counts for nothing.
+ */
+export function mayStay(
+  regens: Readonly<Record<RoomId, number>>,
+  room: RoomId,
+  waypoints: readonly RoomId[]
+): boolean {
+  const clocked = (id: RoomId): LoopStop => {
+    const every = regens[id] ?? 0;
+    return { room: id, ...(every > 0 ? { every } : {}) };
+  };
+  return staysAt({ ...clocked(room), stay: true }, waypoints.map(clocked));
+}
+
+/**
  * The loop the draft would be saved as, or null while there is nothing to save.
  *
  * A **loop** drops its closing waypoint: it is the first one again, and the
@@ -62,7 +79,8 @@ export function shapeOf(picks: readonly RoomId[]): DraftShape {
  * a loop that reduced to one place is a place to stand, which `asLoops`
  * refuses.
  *
- * A stop is written with the seconds typed beside it as its `linger`.
+ * A stop is written with the seconds typed beside it as its `linger`, its
+ * regen as `every`, and `stay` on the one the lap stays at.
  *
  * Every stop is written with its coordinates behind the name
  * (`Town Gates 1/2150`), because thirteen rooms are called Town Gates and a
@@ -75,7 +93,7 @@ export function loopFor(
   picks: readonly RoomId[],
   name: string,
   prefer: boolean,
-  lingers: Readonly<Record<RoomId, number>> = {}
+  { lingers = {}, regens = {}, stay = null }: Partial<StopTimings> = {}
 ): Loop | null {
   const shape = shapeOf(picks);
   if (shape === 'empty' || shape === 'start') return null;
@@ -85,9 +103,16 @@ export function loopFor(
   if (trimmed.length === 0) return null;
 
   // A wait typed beside a waypoint, in seconds; none walks straight on.
+  const rooms = draft.waypoints.map((stop) => stop.id);
   const stops: LoopStop[] = draft.waypoints.map((stop) => {
     const linger = lingers[stop.id] ?? 0;
-    return { room: `${stop.name} ${stop.id}`, ...(linger > 0 ? { linger } : {}) };
+    const every = regens[stop.id] ?? 0;
+    return {
+      room: `${stop.name} ${stop.id}`,
+      ...(linger > 0 ? { linger } : {}),
+      ...(every > 0 ? { every } : {}),
+      ...(stay === stop.id && mayStay(regens, stop.id, rooms) ? { stay: true as const } : {})
+    };
   });
   if (shape === 'loop' && stops.length > 1) stops.pop();
   if (stops.length < 2) return null;

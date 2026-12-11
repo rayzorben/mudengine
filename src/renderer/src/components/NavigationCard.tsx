@@ -490,6 +490,19 @@ function NavigationCard({
               )}
             </span>
           )}
+          {/* A lap standing on a clock says which and how long, since the chip beside it reads running or fighting. */}
+          {running && loop.wait !== null && (
+            <span className="nav-hero-line">
+              {loop.wait.kind === 'stay'
+                ? t('cards.navigation.loop.staying', {
+                    stop: loop.wait.stop,
+                    left: duration(Math.max(0, loop.wait.until - now))
+                  })
+                : t('cards.navigation.loop.awaitingRegen', {
+                    left: duration(Math.max(0, loop.wait.until - now))
+                  })}
+            </span>
+          )}
         </div>
       </div>
 

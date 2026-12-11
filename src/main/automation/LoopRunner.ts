@@ -14,6 +14,7 @@ import {
   expRateSince,
   retimed,
   splitStop,
+  staysAt,
   type Loop,
   type LoopExpected,
   type LoopProgress,
@@ -54,6 +55,7 @@ import { tuning } from '../app/tuning';
 import { manaFraction, percentText } from '../../shared/automation';
 import type { SessionModule } from './Module';
 import { LegSteps } from './LegSteps';
+import { emptyRecheckSeconds, LoopStay } from './LoopStay';
 
 /**
  * The walk failures that are really location-trust failures — the character
@@ -251,6 +253,8 @@ export class LoopRunner implements SessionModule {
   private waiting = false;
   /** Staying put on purpose, rather than waiting out a fight. */
   private lingering = false;
+  /** The waits a `stay` stop brings: how long each dwell is, when it is over, and the fight it leaves. */
+  private readonly stay = new LoopStay();
   private fighting = false;
   /** The lap has said it walks out of the fight running now (`noteWalkingOut`). */
   private walkingOut = false;
@@ -489,7 +493,8 @@ export class LoopRunner implements SessionModule {
       expected: this.expected,
       rateFrom: this.rateSince,
       rateGraceMs: expRateGraceMs(this.walk),
-      legSteps: this.legs.steps
+      legSteps: this.legs.steps,
+      wait: running ? this.stay.current : null
     };
   }
 
@@ -541,6 +546,7 @@ export class LoopRunner implements SessionModule {
     this.status = 'running';
     this.lingerUntil = 0;
     this.lingering = false;
+    this.stay.forget();
     /*
      * Read from the state handed in, never carried over: this used to be
      * whatever the last run left behind, and — worse — a loop *started* in
@@ -569,6 +575,12 @@ export class LoopRunner implements SessionModule {
       t('automation.loops.started', { loopName: loop.name, stopCount: loop.stops.length }),
       'loop-advance'
     );
+    // A `stay` nothing would end is walked as an ordinary stop, and said.
+    for (const stop of loop.stops) {
+      if (stop.stay && !staysAt(stop, loop.stops)) {
+        this.events.notice?.(t('automation.loops.stayIgnored', { room: splitStop(stop).name }));
+      }
+    }
     this.beginIfOnLoop(state);
     this.holdForVitals(state);
     this.publish();
@@ -609,6 +621,7 @@ export class LoopRunner implements SessionModule {
     this.offline = false;
     this.lingering = false;
     this.waiting = false;
+    this.stay.forget();
     this.events.notice?.(t('automation.loops.stopped', { reason }), decision);
     this.publish();
   }
@@ -767,6 +780,7 @@ export class LoopRunner implements SessionModule {
     this.sawMonster = false;
     this.waiting = false;
     this.lingering = false;
+    this.stay.forget();
     this.hurt = false;
     this.drained = false;
     this.afflicted = null;
@@ -1140,6 +1154,8 @@ export class LoopRunner implements SessionModule {
       const monsters = monstersHere(state);
       if (monsters) this.sawMonster = true;
       this.roomClear = !monsters;
+      // The room waited in was filled and is cleared: nothing more to stand here for.
+      if (this.stay.cleared(this.sawMonster, this.roomClear)) this.lingerUntil = this.now();
     }
     // A hold is a fact the card draws, so its edges are published; the value
     // itself changes once per fight, not once per status line.
@@ -1158,12 +1174,13 @@ export class LoopRunner implements SessionModule {
       this.fighting = this.fightHeld(state);
       this.publish();
     }
-    if (this.fightHeld(state)) {
+    if (this.fightHeld(state) && !this.leavesFight()) {
       // Fighting is the point; nothing to decide until it is over.
       this.waiting = true;
       return;
     }
-    this.noteWalkingOut(state);
+    // A stay left for a clock is said by `step`; this is for a fight nothing will fight.
+    if (!this.leavesFight()) this.noteWalkingOut(state);
     /*
      * A lap that has stopped working looks exactly like one that is working
      * for as long as nobody is watching. Judged after the fight, so a kill in
@@ -1307,7 +1324,7 @@ export class LoopRunner implements SessionModule {
      * loop; clearing the room comes first, and `onCharacter` advances the
      * moment the fight ends. Not a failure: nothing about the stop is wrong.
      */
-    if (this.fighting) {
+    if (this.fighting && !this.leavesFight()) {
       // A lap started or played into a fight wants auto-combat first, as it
       // would on reaching the loop: off, nobody hits back and the fight it
       // waits for never ends (2026-10-08, Soul shot at for 49 minutes).
@@ -1384,7 +1401,11 @@ export class LoopRunner implements SessionModule {
     if (route.blocked) {
       this.events.legRefused?.(refusedLegOf(this.planner.hereNow(), stop.room, kind, route));
     }
-    const refused = this.planner.walk(route, kind, this.events.willFight?.() === false);
+    const refused = this.planner.walk(
+      route,
+      kind,
+      this.events.willFight?.() === false || this.leavesFight()
+    );
     if (refused !== null) {
       /*
        * The walker refusing over combat is the fighting guard above losing a
@@ -1568,7 +1589,14 @@ export class LoopRunner implements SessionModule {
     if (!this.beginLap() && this.cameRound) this.events.wantsCombat?.();
     this.cameRound = false;
     const stop = loop.stops[this.index];
-    const dwell = stop?.linger ? stop.linger * 1000 : tuning().loop.dwellMs;
+    const dwell =
+      this.stay.arrive(
+        loop,
+        this.index,
+        this.stopRooms[this.index] ?? null,
+        this.clearedAt,
+        this.now()
+      ) ?? (stop?.linger ? stop.linger * 1000 : tuning().loop.dwellMs);
     this.lingerUntil = this.now() + dwell;
     this.lingering = true;
     this.waiting = true;
@@ -1617,6 +1645,15 @@ export class LoopRunner implements SessionModule {
     this.walkingOut = fighting;
   }
 
+  /**
+   * Whether the fight around the lap no longer holds it: a stay's clock has
+   * come round, and the character still stands in the stay's room. A fight
+   * met once out of that room is the lap's own again.
+   */
+  private leavesFight(): boolean {
+    return this.stay.leavesFight(this.now(), this.planner.hereNow());
+  }
+
   /** The dwell timer fired. A fight in progress keeps holding the loop. */
   private onDwellElapsed(): void {
     if (this.status !== 'running' || !this.lingering) return;
@@ -1626,7 +1663,8 @@ export class LoopRunner implements SessionModule {
     // is done. The errand was missing, and it is the one of the four that is
     // *started* by the character standing still — `Supplies.consider` refuses
     // while anything else has it — so a dwell is where it always begins.
-    if (this.fighting || this.hurt || this.drained || this.escaped || this.standingAside()) return;
+    if (this.fighting && !this.leavesFight()) return;
+    if (this.hurt || this.drained || this.escaped || this.standingAside()) return;
     this.lingering = false;
     this.waiting = false;
     this.step();
@@ -1753,6 +1791,17 @@ export class LoopRunner implements SessionModule {
     // actually cleared it. Before the index moves, because it is about the
     // stop under the character's feet.
     this.noteLeaving();
+    // A stay left is left for the stop whose clock ended it, through whatever is fought there.
+    const dueNow = this.stay.leave();
+    const fromStay = dueNow !== null;
+    if (fromStay) {
+      this.events.notice?.(
+        t('automation.loops.leavingStay', {
+          room: this.stopName() ?? t('automation.loops.fallbackRoom'),
+          stop: dueNow
+        })
+      );
+    }
     /*
      * Which stop to walk to is `dueStop`'s (todo 15), not `nextStop`'s: a
      * lair on a slower clock than the ring around it is standing on only some
@@ -1765,7 +1814,7 @@ export class LoopRunner implements SessionModule {
      * must not count as a visit — a loop of three rooms would otherwise
      * report laps it never walked.
      */
-    const next = dueStop(loop, this.index, this.forward, this.clearedAt, this.now());
+    const next = dueStop(loop, this.index, this.forward, this.clearedAt, this.now(), fromStay);
     this.index = next.index;
     this.forward = next.forward;
     // A lap is the list run through once, however it is walked.
@@ -1791,17 +1840,18 @@ export class LoopRunner implements SessionModule {
    * clear*.
    */
   private noteLeaving(): void {
-    const stop = this.loop?.stops[this.index];
+    const loop = this.loop;
+    const stop = loop?.stops[this.index];
     const saw = this.sawMonster;
     this.sawMonster = false;
     const clear = this.roomClear;
     this.roomClear = false;
-    if (stop === undefined || stop.every === undefined) return;
+    if (!loop || stop === undefined || stop.every === undefined) return;
     if (saw && clear) {
       this.clearedAt.set(stop.room, this.now());
       return;
     }
-    const recheck = tuning().loop.emptyRecheckSeconds;
+    const recheck = emptyRecheckSeconds(loop);
     if (!saw && stop.every > recheck) {
       this.clearedAt.set(stop.room, this.now() - (stop.every - recheck) * 1000);
     }

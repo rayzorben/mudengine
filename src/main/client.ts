@@ -259,7 +259,7 @@ import {
 import { HuntPlanBook } from './world/HuntPlanBook';
 import { LapPlanner, planningReach } from './world/LapPlanner';
 import { LoopDraftCache } from './world/loopDraft';
-import { readMegamudPath } from './world/megamudImport';
+import { readImportedLoop } from './world/loopFileImport';
 import { pagesOf, type RoutePage, type RoutePages, type WalkPages } from '../shared/routeLegs';
 import { errorMessage } from '../shared/values';
 import { BUILD, versionWithCommit } from '../shared/build';
@@ -2392,7 +2392,7 @@ function registerIpc(): void {
       if (typeof text !== 'string' || text.length > MEGAMUD_FILE_LIMIT) {
         return { ok: false, file: name, reason: 'header' };
       }
-      return readMegamudPath(world, name, text, traveller);
+      return readImportedLoop(world, name, text, traveller);
     });
   });
 

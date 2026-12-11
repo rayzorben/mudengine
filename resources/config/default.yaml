@@ -1617,6 +1617,17 @@ automation:
   # written by hand does; the Hunting card puts one on each stop of the loops
   # it builds, from the realm's own regeneration times.
   #
+  # `stay: true` keeps the lap in that room until a stop with an `every` is
+  # due, then walks to that stop, out of a fight if one is running. It is for a
+  # room that makes monsters without a pause beside a lair on a clock: kill the
+  # cave bear, fight in the Newhaven Arena for its two minutes, go back.
+  #
+  #   name: Cave bear and Arena
+  #   stops:
+  #     - { room: 'Small Cavern 1/2156', every: 120 }
+  #     - 'Dungeon, Entrance 1/2152'
+  #     - { room: 'Newhaven, Arena 1/2150', stay: true }
+  #
   # One file looks like this, and its name inside it is what the palette shows:
   #
   #   name: Newhaven arena

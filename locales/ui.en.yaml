@@ -4233,15 +4233,15 @@ cards:
   builder:
     blocked: 'No way through: {reason}'
     import: Import from MegaMUD
-    importTitle: Import MegaMUD path files (.mp). One is drawn here to check; several are filed where the chips say.
+    importTitle: Import MegaMUD path files (.mp) or this client's loop files (.yaml). One is drawn here to check; several are filed where the chips say.
     imported: 'Imported {name}. Check it on the map, then save.'
     importedMany: 'Filed {count} imported loops.'
     importNone: No loop could be made from the file.
     importTooMany: 'Choose at most {max} path files at a time.'
     importTooBig: A path file that large is not a MegaMUD path.
     importRefused:
-      header: not a MegaMUD path file.
-      start: its start room is not in this realm.
+      header: not a MegaMUD path file or a loop file.
+      start: a room it names is not in this realm.
       steps: its steps do not fit this realm's rooms.
       tiny: it walks no further than one room.
       blocked: a leg of it has no way through.
@@ -4249,6 +4249,13 @@ cards:
     lingerAria: Seconds to wait at {room}
     lingerTitle: Seconds to stay in this room before moving on, for a lair to fill again. 0 walks
       straight on.
+    regen: regen
+    regenAria: Seconds {room} takes to fill again
+    regenTitle: Seconds this room's monsters take to come back after a kill, its Regen Time. The
+      lap comes here only once that long has gone since it cleared the room. 0 comes here every lap.
+    stay: Stay
+    stayTitle: The lap fights in this room until a room with a regen is due, then walks to that
+      room, out of a fight if one is running.
     centreHereAria: Center the map on {name}
     destinationLabel: Save To
     destinationCharacter: 'To {name}'
@@ -4338,6 +4345,8 @@ cards:
       pickerLabel: Select Path / Loop
       rateLabel: Exp Rate
       runningForLabel: Running for
+      staying: 'Staying until the regen of {stop} is up, {left}'
+      awaitingRegen: 'Waiting here for the regen, up to {left}'
       statusFighting: fighting
       statusRetreated: recovering
       statusErrand: detouring
@@ -9386,6 +9395,8 @@ automation:
     carriedOver: 'Looping {loopName} from last time; it continues once you are back in the realm.'
     walkingOnAfterReconnect: Back in the realm; the loop continues from here.
     walkingOutOfFight: Auto-combat will not fight this, so the loop walks on out of the room.
+    leavingStay: 'The regen of {stop} is up, so the loop leaves {room} for it.'
+    stayIgnored: '{room} is marked stay, but it has a regen of its own or no other stop has one, so the loop walks on from it as from any stop.'
     fallbackStop: a stop
     fallbackRoom: a room
     fallbackWhy: the walk failed

@@ -1400,4 +1400,160 @@ describe('a stop that states its own clock', () => {
     lap(runner, true);
     expect(walked).toEqual(['Arena', 'Road', 'Arena', 'Road']);
   });
+
+  /*
+   * The cave bear's Small Cavern on two minutes, the lair on the way, and the
+   * Newhaven Arena, where a new monster walks in as the last one dies and the
+   * fight never ends (rayzor_cleric, 2026-12-11: eight minutes, no step sent).
+   */
+  describe('with a stop the lap stays at', () => {
+    const bear: Loop = {
+      name: 'Bear',
+      stops: [{ room: 'Cavern', every: 120 }, { room: 'Entrance' }, { room: 'Arena', stay: true }]
+    };
+    /** A planner that also records whether each leg was started through a fight. */
+    const through = () => {
+      const legs: Array<[string, boolean]> = [];
+      // Where the client places the character: the Arena, as `planner` names its room.
+      const at: { room: string | null } = { room: '1/10' };
+      const { planner: p } = planner({
+        walk: (r, _kind, whileFighting) => {
+          legs.push([r.steps.at(-1)!.name, whileFighting]);
+          return null;
+        },
+        hereNow: () => at.room
+      });
+      return { p, legs, at };
+    };
+    /** Kills the bear, clears the Entrance and reaches the Arena. */
+    const toTheArena = (runner: LoopRunner): void => {
+      lap(runner, true);
+      lap(runner, true);
+      runner.onWalkEnded(true, null, state());
+    };
+
+    it('leaves the bear’s room as soon as it is cleared, and stays in the Arena past the dwell', () => {
+      const { p, legs } = through();
+      const runner = new LoopRunner(p, {});
+      runner.start(bear, state());
+      toTheArena(runner);
+      expect(legs.map(([name]) => name)).toEqual(['Cavern', 'Entrance', 'Arena']);
+      // The control: the stay is on, and the two seconds any other stop dwells have gone.
+      vi.advanceTimersByTime(10_000);
+      expect(runner.progress.wait).toMatchObject({ kind: 'stay', stop: 'Cavern' });
+      expect(legs).toHaveLength(3);
+    });
+
+    it('walks out of the fight for the bear when its clock comes round, and says so', () => {
+      const { p, legs } = through();
+      const notices: string[] = [];
+      const runner = new LoopRunner(p, { notice: (m) => notices.push(m) });
+      runner.start(bear, state());
+      toTheArena(runner);
+      runner.onCharacter(state({ inCombat: true }));
+      expect(runner.progress.hold).toBe('fight');
+      vi.advanceTimersByTime(121_000);
+      // Straight to the Cavern, past the Entrance, with the leg started through the fight.
+      expect(legs.at(-1)).toEqual(['Cavern', true]);
+      expect(runner.progress.wait).toBeNull();
+      expect(notices).toContain(
+        t('automation.loops.leavingStay', { room: 'Arena', stop: 'Cavern' })
+      );
+      // And not as a fight auto-combat will not fight, which is another reason.
+      runner.onCharacter(state({ inCombat: true }));
+      expect(notices).not.toContain(t('automation.loops.walkingOutOfFight'));
+    });
+
+    it('leaves the Arena’s fight for the bear while the client cannot place the character', () => {
+      const { p, legs, at } = through();
+      const runner = new LoopRunner(p, {});
+      runner.start(bear, state());
+      toTheArena(runner);
+      at.room = null;
+      runner.onCharacter(state({ inCombat: true }));
+      vi.advanceTimersByTime(121_000);
+      expect(legs.at(-1)).toEqual(['Cavern', true]);
+    });
+
+    /* The stay's clock lifts the fight hold in the stay's room and nowhere else. */
+    it('is still held by a fight in another room when the clock comes round', () => {
+      const { p, legs, at } = through();
+      const runner = new LoopRunner(p, {});
+      runner.start(bear, state());
+      toTheArena(runner);
+      // Carried one room off, and fighting there.
+      at.room = '1/2';
+      const fighting = state({ inCombat: true });
+      runner.onCharacter(fighting);
+      vi.advanceTimersByTime(121_000);
+      runner.onCharacter(fighting);
+      // The control: the clock has come round, and the wait is still the stay's.
+      expect(runner.progress.wait?.until).toBeLessThanOrEqual(Date.now());
+      expect(legs).toHaveLength(3);
+      runner.onCharacter(state());
+      expect(legs.at(-1)).toEqual(['Cavern', false]);
+    });
+
+    it('says at the start that a stay no clock would end is walked on from', () => {
+      const { p } = through();
+      const notices: string[] = [];
+      const runner = new LoopRunner(p, { notice: (m) => notices.push(m) });
+      runner.start(
+        { name: 'No clock', stops: [{ room: 'Road' }, { room: 'Arena', stay: true }] },
+        state()
+      );
+      expect(notices).toContain(t('automation.loops.stayIgnored', { room: 'Arena' }));
+      runner.onWalkEnded(true, null, state());
+      expect(runner.progress.wait).toBeNull();
+    });
+
+    it('is held by a fight again once it is out of the Arena', () => {
+      const { p, legs, at } = through();
+      const runner = new LoopRunner(p, {});
+      runner.start(bear, state());
+      toTheArena(runner);
+      runner.onCharacter(state({ inCombat: true }));
+      vi.advanceTimersByTime(121_000);
+      expect(legs.at(-1)).toEqual(['Cavern', true]);
+      // The Entrance has refilled and stops the leg there.
+      at.room = '1/2';
+      const fighting = state({ inCombat: true });
+      runner.onWalkEnded(false, t('automation.walk.reasonCombat'), fighting);
+      runner.onCharacter(fighting);
+      expect(legs).toHaveLength(4);
+      runner.onCharacter(state());
+      expect(legs.at(-1)).toEqual(['Cavern', false]);
+    });
+
+    it('waits a minute in the bear’s room when it is not back, then looks again from the Arena', () => {
+      const { p, legs } = through();
+      const runner = new LoopRunner(p, {});
+      runner.start(bear, state());
+      runner.onWalkEnded(true, null, state());
+      vi.advanceTimersByTime(10_000);
+      expect(runner.progress.wait).toMatchObject({ kind: 'regen', stop: 'Cavern' });
+      expect(legs).toHaveLength(1);
+      vi.advanceTimersByTime(51_000);
+      expect(legs.at(-1)?.[0]).toBe('Entrance');
+      lap(runner, false);
+      runner.onWalkEnded(true, null, state());
+      // Thirty seconds from leaving the empty room, less the Entrance's dwell.
+      const wait = runner.progress.wait;
+      expect(wait?.kind).toBe('stay');
+      expect((wait?.until ?? 0) - Date.now()).toBeGreaterThan(20_000);
+      expect((wait?.until ?? 0) - Date.now()).toBeLessThanOrEqual(30_000);
+      vi.advanceTimersByTime(30_100);
+      expect(legs.at(-1)?.[0]).toBe('Cavern');
+    });
+
+    it('drops the wait when the lap is stopped', () => {
+      const { p } = through();
+      const runner = new LoopRunner(p, {});
+      runner.start(bear, state());
+      toTheArena(runner);
+      expect(runner.progress.wait?.kind).toBe('stay');
+      runner.stop('stopped by the player');
+      expect(runner.progress.wait).toBeNull();
+    });
+  });
 });

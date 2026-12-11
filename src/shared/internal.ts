@@ -1934,6 +1934,17 @@ const TUNING_DEFAULTS = {
      */
     emptyRecheckSeconds: 600,
     /**
+     * In a loop with a `stay` stop, how long the lap stands in a clocked room
+     * reached before its monster is back. The stated regen is the earliest a
+     * room refills: the cave bear's Small Cavern (Delay 2) refilled 128 to 160
+     * seconds after two kills, each time a second after a full minute
+     * (session `2026-12-11_02-24-01_rayzor_cleric`, UTC). A `linger` longer
+     * than this is kept.
+     */
+    stayAwaitSeconds: 60,
+    /** And how soon that room is looked at again once the lap has gone back to its stay. */
+    stayRecheckSeconds: 30,
+    /**
      * How long a loop stands still after an escape before it will plan again.
      *
      * An escape leaves the character one room from what it ran from, and the

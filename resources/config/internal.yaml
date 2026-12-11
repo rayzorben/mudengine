@@ -1538,6 +1538,16 @@ tuning:
     # at again after this many seconds.
     emptyRecheckSeconds: 600
 
+    # In a loop with a `stay` stop, how long the lap stands in a room on a
+    # clock that it reached before the monster was back. The stated regen is
+    # the earliest a room refills; the server's next pass comes up to a minute
+    # after it.
+    stayAwaitSeconds: 60
+
+    # And how soon that room is looked at again once the lap has gone back to
+    # its stay.
+    stayRecheckSeconds: 30
+
     # How long a loop stands still after an escape before it will plan again.
     #
     # An escape leaves the character one room from what it ran from, and the
