@@ -5869,7 +5869,13 @@ describe('learning what the realm data does not have', () => {
   function learningWorld(): WorldGraph {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'mudengine-memory-'));
     const file = path.join(dir, 'rooms.jsonl.gz');
-    const header = JSON.stringify({ v: 1, source: 'test', rooms: 3, generatedAt: 'x' });
+    const header = JSON.stringify({
+      v: 4,
+      source: 'test',
+      rooms: 3,
+      generatedAt: 'x',
+      spells: [{ id: 1, n: 'vile ward', short: 'vlwa' }]
+    });
     fs.writeFileSync(
       file,
       zlib.gzipSync(
@@ -6070,6 +6076,46 @@ describe('learning what the realm data does not have', () => {
     send('d');
     feed(AT_LEDGE);
     expect(found[0]).toMatchObject({ reason: 'unknown-exit', command: 'd' });
+  });
+
+  /*
+   * OCI `2026-12-10_21-50-23_festus.mudcap.jsonl`, t=1227370: Festus cast vile
+   * ward aboard the Swiftwind and the boat landed 24 s later.
+   *
+   *     │ Learned: "vlwa" leads from Aboard the Swiftwind, Crew Quarters to Shoreline, Sandy Beach.
+   */
+  it("learns nothing from a spell's own word, whenever the next room arrives", () => {
+    const { found, feed, send } = learner();
+    feed(['Location:            1,10', ...AT_CLIFF]);
+    send('vlwa');
+    feed(['vlwa', 'You cast vile ward, and Festus is surrounded by a dark glow!', '[HP=100]: ']);
+    feed(['A crewman rows you to a deserted beach, where you disembark.', ...AT_LEDGE]);
+    expect(found).toEqual([]);
+  });
+
+  /*
+   * The same landing after a word no spell answers to: a text exit's room
+   * follows its echo within half a second (`parse.textExitMs`), and this one
+   * is the boat's. With no wait it is learned, which is the positive control.
+   */
+  it('learns nothing from a room that arrives long after an unnamed word was answered', () => {
+    vi.useFakeTimers();
+    try {
+      for (const [wait, learned] of [
+        [0, 1],
+        [24_000, 0]
+      ] as const) {
+        const { found, feed, send } = learner();
+        feed(['Location:            1,10', ...AT_CLIFF]);
+        send('pull rope');
+        feed(['pull rope', 'You pull the rope.', '[HP=100]: ']);
+        vi.advanceTimersByTime(wait);
+        feed(['A crewman rows you to a deserted beach, where you disembark.', ...AT_LEDGE]);
+        expect(found).toHaveLength(learned);
+      }
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   /*

@@ -37,6 +37,7 @@ const world = (): WorldGraph => worldOf([SHORE, BEACH, CAVERN, HOLLOW, PIT]);
 const IN_GAME: CommandContext = {
   inGame: true,
   atMenu: false,
+  casts: false,
   typedExit: () => null,
   occupantNamed: () => null
 };

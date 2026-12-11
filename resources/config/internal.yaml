@@ -360,6 +360,12 @@ tuning:
 
     staleMoveMaxMs: 30000
 
+    # How long after its echo a word the command table does not name can still
+    # be learned as a text exit from the room that arrives. A text exit's room
+    # follows its echo within half a second (1,560 measured); a room later than
+    # this came from a boat landing or another command.
+    textExitMs: 4000
+
     # Pack changes held against a listing that has not finished arriving. A
     # listing takes about a second; this covers what a person or a fight can
     # do in one, and no more.

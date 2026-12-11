@@ -23,18 +23,38 @@ const foundWaysForgotten: FileRepair = {
     count === 1
       ? t('notices.world.memory.foundWaysForgotten.one', { count })
       : t('notices.world.memory.foundWaysForgotten.many', { count }),
-  apply(file) {
-    const rows = file['discoveries'];
-    if (!Array.isArray(rows)) return { file, removed: 0 };
-    const kept = rows.filter(
-      (row: unknown) =>
-        typeof row !== 'object' ||
-        row === null ||
-        !WAY_REASONS.has((row as { reason?: unknown }).reason as DiscoveryReason)
-    );
-    return { file: { ...file, discoveries: kept }, removed: rows.length - kept.length };
-  }
+  apply: withoutWays
 };
 
+/**
+ * Every found way again (the user, 2026-12-10). A build without the fix wrote
+ * the next room to arrive as where the last unnamed word led, however long
+ * after: Festus's `vlwa` (vile ward) cast aboard the Swiftwind was written
+ * as a way to the beach the boat landed at 24s later, and `prev`, `grze` and
+ * `gbls` the same. None of the 21 ways in 831 OCI session logs was a real
+ * one, and the file does not say when the room arrived, so all go.
+ */
+const lateWaysForgotten: FileRepair = {
+  id: 'late-ways-forgotten-2026-12',
+  why: (count) =>
+    count === 1
+      ? t('notices.world.memory.lateWaysForgotten.one', { count })
+      : t('notices.world.memory.lateWaysForgotten.many', { count }),
+  apply: withoutWays
+};
+
+/** The file with every found way dropped and the rest kept. */
+function withoutWays(file: Parameters<FileRepair['apply']>[0]): ReturnType<FileRepair['apply']> {
+  const rows = file['discoveries'];
+  if (!Array.isArray(rows)) return { file, removed: 0 };
+  const kept = rows.filter(
+    (row: unknown) =>
+      typeof row !== 'object' ||
+      row === null ||
+      !WAY_REASONS.has((row as { reason?: unknown }).reason as DiscoveryReason)
+  );
+  return { file: { ...file, discoveries: kept }, removed: rows.length - kept.length };
+}
+
 /** In the order they run. A new step goes at the end, with an id never used before. */
-export const MEMORY_REPAIRS: readonly FileRepair[] = [foundWaysForgotten];
+export const MEMORY_REPAIRS: readonly FileRepair[] = [foundWaysForgotten, lateWaysForgotten];

@@ -121,7 +121,7 @@ const CEILINGS: Readonly<Record<string, number>> = {
   // Lowered by the party listing, folded by `Company` with the registry it seeds from (todo 142).
   // Lowered by `leftRoom`, out to `steps.ts` with the step port (todo 20261018-1314-02).
   // Lowered by the refused command's room and fight, out whole (`notHere.ts`), as presence came.
-  'src/main/parse/CharacterTracker.ts': 2448,
+  'src/main/parse/CharacterTracker.ts': 2444,
   // Lowered by handing the settings screen its api whole (todo 03).
   // Lowered by the strips' cards and the drag's marks, out whole (`StripCards`,
   // `DragMarks`), and the rail's grid (`RailGrid`, todo 09).

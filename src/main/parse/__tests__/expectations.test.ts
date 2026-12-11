@@ -18,6 +18,7 @@ import { Expectations, lookTarget, type CommandContext } from '../expectations';
 const inGame: CommandContext = {
   inGame: true,
   atMenu: false,
+  casts: false,
   typedExit: () => null,
   occupantNamed: () => null
 };
@@ -25,6 +26,7 @@ const inGame: CommandContext = {
 const unknownPhase: CommandContext = {
   inGame: false,
   atMenu: false,
+  casts: false,
   typedExit: () => null,
   occupantNamed: () => null
 };
@@ -32,6 +34,7 @@ const unknownPhase: CommandContext = {
 const atMenu: CommandContext = {
   inGame: false,
   atMenu: true,
+  casts: false,
   typedExit: () => null,
   occupantNamed: () => null
 };
@@ -92,6 +95,7 @@ describe('the queue of moves', () => {
     memory.observeCommand('portal', {
       inGame: true,
       atMenu: false,
+      casts: false,
       typedExit: () => 'u',
       occupantNamed: () => null
     });
@@ -218,6 +222,52 @@ describe('the command that might be a text exit', () => {
     memory.observeCommand('l', inGame);
     expect(memory.takeUnmodelled(true)).toBeNull();
     memory.observeCommand('sys go 5 1', inGame);
+    expect(memory.takeUnmodelled(true)).toBeNull();
+  });
+
+  // `vlwa` is in no command table and the server casts it (`Player.cs:1853`).
+  it("is never a spell's own word", () => {
+    const memory = new Expectations();
+    memory.observeCommand('vlwa', { ...inGame, casts: true });
+    expect(memory.takeUnmodelled(true)).toBeNull();
+    expect(memory.mayBeMoving).toBe(false);
+    memory.observeCommand('vlwa', inGame);
+    expect(memory.takeUnmodelled(true)).toBe('vlwa');
+  });
+
+  /*
+   * OCI `2026-12-10_21-50-23_festus.mudcap.jsonl`, t=1227370: a word sent
+   * aboard the Swiftwind, its echo 12 ms later, and the boat's landing 24 s
+   * after that. A text exit's room follows its echo within half a second.
+   */
+  it('is not answered by a room that arrives long after its echo', () => {
+    const { textExitMs } = DEFAULT_INTERNAL.tuning.parse;
+    const memory = new Expectations();
+    memory.observeCommand('pull rope', inGame);
+    vi.advanceTimersByTime(textExitMs + 1);
+    expect(memory.mayBeMoving).toBe(false);
+    expect(memory.takeUnmodelled(true)).toBeNull();
+    // Kept for the session to say, once.
+    expect(memory.takeLateWords()).toEqual([{ command: 'pull rope', afterMs: textExitMs + 1 }]);
+    expect(memory.takeLateWords()).toEqual([]);
+
+    // The clock runs from the echo: a send the realm was slow to reach still counts.
+    memory.observeCommand('pull rope', inGame);
+    vi.advanceTimersByTime(textExitMs);
+    memory.heard({ type: 'command-echo', text: 'pull rope' });
+    vi.advanceTimersByTime(textExitMs);
+    expect(memory.takeUnmodelled(true)).toBe('pull rope');
+    expect(memory.takeLateWords()).toEqual([]);
+
+    // A late room another command answers is not this word's, so nothing is said.
+    memory.observeCommand('pull rope', inGame);
+    vi.advanceTimersByTime(textExitMs + 1);
+    expect(memory.takeUnmodelled(false)).toBeNull();
+    expect(memory.takeLateWords()).toEqual([]);
+
+    memory.observeCommand('pull rope', inGame);
+    memory.heard({ type: 'command-echo', text: 'pull rope' });
+    vi.advanceTimersByTime(textExitMs + 1);
     expect(memory.takeUnmodelled(true)).toBeNull();
   });
 });

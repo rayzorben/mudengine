@@ -26,7 +26,13 @@
  */
 import type { Direction, RoomId } from '../../shared/world';
 import { mobKey } from '../../shared/world';
-import { asEchoed, commandOf, movementEffect, type RereadClaim } from '../../shared/commands';
+import {
+  asEchoed,
+  commandOf,
+  echoes,
+  movementEffect,
+  type RereadClaim
+} from '../../shared/commands';
 import type { Block } from '../../shared/blocks';
 import { AnswerTimes } from '../../shared/answerTimes';
 import { tuning } from '../app/tuning';
@@ -149,6 +155,12 @@ export interface LapsedClaim {
   moved: boolean;
 }
 
+/** A word that might have been a text exit, and how long after it the room came. */
+export interface LateWord {
+  command: string;
+  afterMs: number;
+}
+
 /** Abbreviations of `look`, which the game accepts from one letter up. */
 const LOOK_WORDS = new Set(['l', 'lo', 'loo', 'look']);
 /** Compiled once: `observeCommand` reads every command that goes out. */
@@ -240,6 +252,12 @@ export function lookTarget(command: string): string | null {
 export interface CommandContext {
   /** Whether the character is in the realm; a menu answer is never a text exit. */
   inGame: boolean;
+  /**
+   * Whether the command casts a spell by the spell's own word (`vlwa`). The
+   * command table has no such word and the server casts it all the same
+   * (`Player.cs:1853-1864`), so it is never a text exit.
+   */
+  casts: boolean;
   /**
    * Whether the wire has said this character is standing at a **menu**.
    *
@@ -365,8 +383,12 @@ export class Expectations {
    * One slot, cleared by the room block that consumes it, so a discovery is
    * only ever attributed to a command that was the last thing said before it.
    * Two commands and an arriving room is an attribution nobody can make.
+   *
+   * `since` is when the realm echoed it, or its send until then. The server
+   * prints a text exit's room in the answer it starts with the echo, so a
+   * room later than `parse.textExitMs` is somebody else's (`textExit`).
    */
-  private unmodelled: string | null = null;
+  private unmodelled: { text: string; since: number } | null = null;
   /** A command the walker announced as a move, with the edge's direction. */
   private hinted: { command: string; direction: Direction } | null = null;
   /**
@@ -404,6 +426,8 @@ export class Expectations {
    * next thing the server says, so `forget` leaves it to be said.
    */
   private settled: LapsedClaim[] = [];
+  /** The words a room came too late to answer, until the session says them (`takeLateWords`). */
+  private late: LateWord[] = [];
 
   /**
    * The walker is about to send `command`, and knows it is a move.
@@ -636,9 +660,13 @@ export class Expectations {
         return false;
       }
       // A pasted exit line goes out as a say; the room after it is not its answer.
-      const worth = context.inGame && effect === 'unknown' && !ROOM_EXITS_HEADER.test(trimmed);
+      const worth =
+        context.inGame &&
+        effect === 'unknown' &&
+        !context.casts &&
+        !ROOM_EXITS_HEADER.test(trimmed);
       const text = worth ? command.trim() : '';
-      this.unmodelled = text.length > 0 ? text : null;
+      this.unmodelled = text.length > 0 ? { text, since: Date.now() } : null;
       return false;
     }
     // Walking away invalidates every unanswered look: the wound line that
@@ -752,7 +780,23 @@ export class Expectations {
    * text exit from), which may be one.
    */
   get mayBeMoving(): boolean {
-    return this.moves > 0 || this.unmodelled !== null;
+    return this.moves > 0 || this.textExit !== null;
+  }
+
+  /**
+   * The command that may be a text exit, while a room can still be its
+   * answer. Festus cast `vlwa` aboard the Swiftwind, the boat landed 24s
+   * later, and the beach was written down as where `vlwa` leads (OCI
+   * `2026-12-10_21-50-23_festus.mudcap.jsonl`, t=1227370).
+   */
+  private get textExit(): string | null {
+    const slot = this.unmodelled;
+    return slot === null || this.lateBy(slot) > 0 ? null : slot.text;
+  }
+
+  /** How far past `parse.textExitMs` a room arriving now is for this word; 0 or less is in time. */
+  private lateBy(slot: { since: number }): number {
+    return Date.now() - slot.since - tuning().parse.textExitMs;
   }
 
   /**
@@ -1082,7 +1126,7 @@ export class Expectations {
   refused(command: string): boolean {
     const text = command.trim().toLowerCase();
     if (text.length === 0) return false;
-    if (this.unmodelled !== null && this.unmodelled.trim().toLowerCase() === text) {
+    if (this.unmodelled !== null && asEchoed(this.unmodelled.text) === text) {
       this.unmodelled = null;
     }
     if (this.hinted?.command === text) this.hinted = null;
@@ -1129,12 +1173,23 @@ export class Expectations {
   /**
    * The command that may have been an unwritten way through the realm, and
    * only when the room that just arrived can be its answer: nothing else was
-   * queued ahead of it. Cleared either way — one slot, one room.
+   * queued ahead of it. Cleared either way — one slot, one room. A room that
+   * came too late to be its answer is kept for the session to say.
    */
   takeUnmodelled(answerable: boolean): string | null {
-    const text = answerable && this.pending.length === 0 ? this.unmodelled : null;
+    const slot = answerable && this.pending.length === 0 ? this.unmodelled : null;
     this.unmodelled = null;
-    return text;
+    if (slot === null) return null;
+    if (this.lateBy(slot) <= 0) return slot.text;
+    this.late.push({ command: slot.text, afterMs: Date.now() - slot.since });
+    return null;
+  }
+
+  /** The words a room came too late to answer, taken once. */
+  takeLateWords(): LateWord[] {
+    const late = this.late;
+    this.late = [];
+    return late;
   }
 
   /** Where a `sys go` or a portal said it was going, left in place. */
@@ -1203,6 +1258,10 @@ export class Expectations {
       asEchoed(this.answering) === asEchoed(head.command)
     ) {
       this.unseen = head;
+    }
+    const slot = this.unmodelled;
+    if (slot !== null && echoes(answeringAfter(block, null), slot.text)) {
+      this.unmodelled = { ...slot, since: Date.now() };
     }
     this.answering = answeringAfter(block, this.answering);
   }

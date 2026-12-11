@@ -351,7 +351,10 @@ describe('the repairs a memory file is given once', () => {
     expect(said).toEqual([t('notices.world.memory.foundWaysForgotten.many', { count: 2 })]);
     memory.close();
     const written = JSON.parse(fs.readFileSync(file, 'utf8'));
-    expect(written.repaired).toEqual(['found-ways-forgotten-2026-10']);
+    expect(written.repaired).toEqual([
+      'found-ways-forgotten-2026-10',
+      'late-ways-forgotten-2026-12'
+    ]);
     expect(written.discoveries).toHaveLength(1);
 
     // Positive control: the step ran, so a way learned after it stays put.
@@ -362,6 +365,28 @@ describe('the repairs a memory file is given once', () => {
     const reread = new WorldMemory(file, 'test-realm', undefined, (m) => again.push(m));
     expect(reread.all.map((entry) => entry.command)).toEqual(['rope', 'n']);
     expect(again).toEqual([]);
+  });
+
+  // Festus's file: the first repair had run, then `vlwa` was written as a way.
+  it("forgets a spell's word written as a way after the first repair ran", () => {
+    fs.mkdirSync(path.dirname(file), { recursive: true });
+    fs.writeFileSync(
+      file,
+      JSON.stringify({
+        version: 1,
+        realm: 'test-realm',
+        repaired: ['found-ways-forgotten-2026-10'],
+        discoveries: [
+          discovery({ from: '14/717', command: 'vlwa', to: '14/702' }),
+          discovery({ reason: 'unknown-stock', command: 'rope', to: null })
+        ]
+      })
+    );
+    const said: string[] = [];
+    const memory = new WorldMemory(file, 'test-realm', undefined, (m) => said.push(m));
+    expect(memory.all.map((entry) => entry.command)).toEqual(['rope']);
+    expect(said).toEqual([t('notices.world.memory.lateWaysForgotten.one', { count: 1 })]);
+    memory.close();
   });
 
   it('gives a file written from nothing nothing to repair', () => {

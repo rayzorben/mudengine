@@ -37,6 +37,7 @@ function rig(initial: LocateWord, enabled = true) {
     current: UNPLACED,
     useFamily: vi.fn(),
     takeSettledByLocate: () => [],
+    takeLateWords: () => [],
     staleProbe,
     expireStaleClaims: () => [],
     pendingMoves: 0,

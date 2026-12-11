@@ -25,7 +25,12 @@ import type { Vocabulary } from './Vocabulary';
 export interface ClaimsParts {
   readonly tracker: Pick<
     CharacterTracker,
-    'takeSettledByLocate' | 'staleProbe' | 'expireStaleClaims' | 'pendingMoves' | 'locateRefused'
+    | 'takeSettledByLocate'
+    | 'takeLateWords'
+    | 'staleProbe'
+    | 'expireStaleClaims'
+    | 'pendingMoves'
+    | 'locateRefused'
   >;
   readonly queue: Pick<CommandQueue, 'offer'>;
   readonly combat: Pick<AutoCombat, 'noteMovePending'>;
@@ -170,6 +175,11 @@ export class Claims {
           ? t('session.walk.claimSettledByLocate', { command: lost.command })
           : t('session.walk.readSettledByLocate', { command: lost.command })
       );
+    }
+    // A room too long after a word that might have been a text exit: said, since nothing is learned.
+    for (const late of this.tracker.takeLateWords()) {
+      const seconds = Math.round(late.afterMs / 1000);
+      this.session.notice(t('session.walk.roomTooLateForWord', { command: late.command, seconds }));
     }
     const word = this.vocabulary.locateWord;
     if (by === 'tick' && word !== null) {

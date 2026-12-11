@@ -39,8 +39,8 @@ import {
 import { coinsLetGo, coinsPickedUp, Ledger, takenByAnother, trained, wealthStated } from './ledger';
 import { resolveFromCoordinates } from '../world/resolve';
 import type { WorldGraph } from '../world/WorldGraph';
-import type { Direction, RoomId, TrailStep, WorldRoom } from '../../shared/world';
-import { mobKey, phraseKey, roomId, withoutArticle } from '../../shared/world';
+import type { Direction, RoomId, TrailStep, WorldRoom, WorldSpell } from '../../shared/world';
+import { mobKey, roomId, withoutArticle } from '../../shared/world';
 import { deathNamed, type Block } from '../../shared/blocks';
 import { figure } from '../../shared/values';
 import { surveyed } from './survey';
@@ -60,7 +60,9 @@ import { placeOf, withHidden } from '../../shared/stash';
 import { carriedOver, keepRecord, pickedUp, recalledPlaces, type PileChange } from './record';
 import { isWoundBand } from '../../shared/wounds';
 import { FightTracker, playerDies } from './combat';
-import { Expectations, MOVE_COMMANDS, type LapsedClaim, type StaleProbe } from './expectations';
+import { Expectations, MOVE_COMMANDS } from './expectations';
+import type { LapsedClaim, LateWord, StaleProbe } from './expectations';
+import { exitTyped } from '../../shared/typedWay';
 import { roomsNameCanBe } from './nameLine';
 import {
   coinsDropped,
@@ -107,7 +109,7 @@ import { Kills } from './kills';
 import { keepsProcBinding, readsAsProc } from './proc';
 import { notHere } from './notHere';
 import { withJoinedItems, withPackRows, withSight, withSpans, withTargetEntity } from './joins';
-import { attackAim, occupantNamed } from '../../shared/aim';
+import { attackAim, castAimedAt, occupantNamed } from '../../shared/aim';
 import { commandOf, type RereadClaim } from '../../shared/commands';
 import { wireItem, type ItemEntity } from '../../shared/entities';
 import { Company } from './company';
@@ -428,11 +430,13 @@ export class CharacterTracker {
         : null;
     // And what it costs in stealth before it goes out, and the two that ask for it back.
     this.state = this.stealth.sent(this.state, trimmed, named);
-    const aim = attackAim(trimmed, this.state, (word) => this.world?.spellNamed(word) ?? null);
+    const realmSpell = (word: string): WorldSpell | null => this.world?.spellNamed(word) ?? null;
+    const aim = attackAim(trimmed, this.state, realmSpell);
     if (aim !== undefined && !atBarrier) this.fight.noteAttack(aim, trimmed, at);
     return this.expect.observeCommand(command, {
       inGame: this.state.phase === 'in-game',
       atMenu: menu || this.state.phase === 'authenticating',
+      casts: castAimedAt(trimmed, this.state.spellbook, realmSpell) !== null,
       typedExit: (text) => this.directionOfTypedExit(text),
       occupantNamed: (typed) => occupantNamed(this.state.room.occupants, typed)
     });
@@ -443,20 +447,7 @@ export class CharacterTracker {
     const { map, number } = this.state.room;
     if (map === null || number === null) return null;
     const here = this.world.byId(roomId(map, number));
-    if (!here) return null;
-
-    const typed = phraseKey(command);
-    if (typed.length === 0) return null;
-
-    let found: Direction | null = null;
-    for (const exit of here.exits) {
-      const accepts = exit.requirement?.commands ?? [];
-      if (!accepts.some((phrase) => phraseKey(phrase) === typed)) continue;
-      // A second match is an ambiguity, not a better answer.
-      if (found !== null && found !== exit.direction) return null;
-      found = exit.direction as Direction;
-    }
-    return found;
+    return here ? exitTyped(here, command) : null;
   }
 
   get current(): CharacterState {
@@ -525,6 +516,11 @@ export class CharacterTracker {
   /** The head claim to probe, marked as probed, with its clock; null when none is due. See `Expectations.staleProbe`. */
   staleProbe(now: number): StaleProbe | null {
     return this.expect.staleProbe(now);
+  }
+
+  /** The words a room came too late to answer as a text exit, taken once. */
+  takeLateWords(): LateWord[] {
+    return this.expect.takeLateWords();
   }
 
   /** The player has a half-typed line on the wire, or no longer has. See `Expectations.noteTyping`. */

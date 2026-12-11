@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { t } from '../../app/i18n';
 import { setTuning } from '../../app/tuning';
 import { Claims } from '../Claims';
 import { CommandQueue, type Intent } from '../../automation/CommandQueue';
@@ -30,6 +31,7 @@ function rig(options: { enabled?: boolean; connected?: boolean; unavailable?: bo
     {
       tracker: {
         takeSettledByLocate: () => [],
+        takeLateWords: () => [],
         staleProbe: () => null,
         expireStaleClaims: () => [],
         pendingMoves: 0,
@@ -143,6 +145,7 @@ describe('Claims.settle', () => {
   it('asks the search again when a write-off clears the last move (rayzormajor, 2026-11-28)', () => {
     const tracker = {
       takeSettledByLocate: () => [],
+      takeLateWords: () => [],
       staleProbe: () => null,
       expireStaleClaims: () => [] as { command: string; moved: boolean }[],
       pendingMoves: 2,
@@ -194,6 +197,7 @@ describe('Claims.settle', () => {
       {
         tracker: {
           takeSettledByLocate: () => [],
+          takeLateWords: () => [],
           staleProbe: probed,
           expireStaleClaims: expired,
           pendingMoves: 1,
@@ -217,5 +221,32 @@ describe('Claims.settle', () => {
     timed.settle('tick');
     expect(sent.map((intent) => intent.command)).toEqual(['rm']);
     expect(notices).toHaveLength(2);
+  });
+
+  it('says a room came too late to be the way a typed word led', () => {
+    const notices: string[] = [];
+    const late = [{ command: 'pull rope', afterMs: 24_240 }];
+    const claims = new Claims(
+      {
+        tracker: {
+          takeSettledByLocate: () => [],
+          takeLateWords: () => late.splice(0),
+          staleProbe: () => null,
+          expireStaleClaims: () => [],
+          pendingMoves: 0,
+          locateRefused: () => []
+        },
+        queue: { offer: () => 'queued' },
+        combat: { noteMovePending: () => undefined },
+        search: { movesSettled: () => undefined },
+        vocabulary: { locateWord: 'rm' }
+      },
+      { notice: (message) => void notices.push(message) }
+    );
+    claims.settle('block');
+    claims.settle('block');
+    expect(notices).toEqual([
+      t('session.walk.roomTooLateForWord', { command: 'pull rope', seconds: 24 })
+    ]);
   });
 });

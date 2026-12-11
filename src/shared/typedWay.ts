@@ -7,12 +7,34 @@
 import {
   asSpokenDirection,
   commandMoves,
+  phraseKey,
+  type Direction,
   type RoomCommand,
   type WorldExit,
   type WorldRoom
 } from './world';
 
 export type TypedWay = { exit: WorldExit } | { command: RoomCommand };
+
+/**
+ * The direction of the one exit of `here` whose own words are the whole typed
+ * line, or null: none, or two exits in different directions. The parser asks
+ * this as a command goes out, to credit the room that answers it.
+ */
+export function exitTyped(here: Pick<WorldRoom, 'exits'>, command: string): Direction | null {
+  const typed = phraseKey(command);
+  if (typed.length === 0) return null;
+
+  let found: Direction | null = null;
+  for (const exit of here.exits) {
+    const accepts = exit.requirement?.commands ?? [];
+    if (!accepts.some((phrase) => phraseKey(phrase) === typed)) continue;
+    // A second match is an ambiguity, not a better answer.
+    if (found !== null && found !== exit.direction) return null;
+    found = exit.direction as Direction;
+  }
+  return found;
+}
 
 /** Null for a line that moves nobody from this room, a direction with no exit included. */
 export function wayTyped(

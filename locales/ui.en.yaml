@@ -1246,6 +1246,14 @@ notices:
         many: 'Forgot {count} ways found by walking. Earlier versions could write
           them from the wrong room, so all were removed. A real one is noted again the next time it
           is walked.'
+      # 2026-12-10: the same repair, for a spell's word written as a way (`memoryRepairs.ts`).
+      lateWaysForgotten:
+        one: 'Forgot {count} way found by walking. Earlier versions could write the room a
+          boat landed in as where a spell or other word led, so all were removed. A real one is
+          noted again the next time it is walked.'
+        many: 'Forgot {count} ways found by walking. Earlier versions could write the room a
+          boat landed in as where a spell or other word led, so all were removed. A real one is
+          noted again the next time it is walked.'
     finds:
       invalidFile: '{fileName} is not a find log, so the log starts empty.'
       readError: 'Could not read {fileName}: {message}'
@@ -8251,6 +8259,8 @@ session:
     probeReason: a step went unanswered; asking where you are tells a slow game from a lost step
     readSettledByLocate: The game answered a later question before "{command}", so that re-read is
       not coming. Nothing was held up by it.
+    roomTooLateForWord: This room came {seconds}s after "{command}", too long for it to be the way
+      here. Nothing was noted as found.
     exitBackOpen: The room lists {direction} again, so routes will use it once more.
     roundRanFrom: This trip goes round {rooms}, where you ran from a fight a few minutes ago.
     throughRanFrom: This trip goes through {rooms}, where you ran from a fight a few minutes ago.

@@ -389,6 +389,16 @@ const TUNING_DEFAULTS = {
     staleProbeMs: 3000,
     staleMoveMaxMs: 30_000,
     /**
+     * How long after its echo a command the table does not name can still be
+     * answered by a room, and so be learned as a text exit. The server prints
+     * a text exit's room in the answer the echo starts: over 1,560 of them in
+     * 120 OCI captures (2026-12-07 to 12-10) the room's exits followed the
+     * echo by 6 ms median, 119 ms at p99 and 506 ms at most. Four seconds is
+     * past the longest move delay (3,100 ms, `MoveCommand.cs`). A room later
+     * than this is a timed passage's or another command's.
+     */
+    textExitMs: 4000,
+    /**
      * Pack changes held against a listing that has not finished arriving. A
      * listing takes about a second; this covers what a person or a fight can
      * do in one, and no more.
