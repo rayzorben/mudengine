@@ -113,7 +113,8 @@ const CEILINGS: Readonly<Record<string, number>> = {
   // Lowered by the rows a room names, out to `mobRowsHere.ts` with the wanderers (2026-11-18).
   // Lowered by the wards' room count, read off the router's `roomSpells` (2026-11-30).
   // Lowered by the exit column's reader, out to `roomColumns.ts` with the phrase rule (2026-12-01).
-  'src/main/world/WorldGraph.ts': 2164,
+  // Lowered by the places an item is asked for, out to `ItemSources.asks` (2026-12-10).
+  'src/main/world/WorldGraph.ts': 2150,
   // Lowered by the record's seeding, one helper for `reset` and `forgetBelongings` (todo 05).
   // Lowered by the scroll's comment, shortened as `user-reads-known` came (todo 20).
   // Lowered by the death sentence's name, read by `deathNamed` beside `DeathSummons` (todo 57).

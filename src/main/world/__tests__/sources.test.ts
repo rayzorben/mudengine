@@ -21,6 +21,8 @@ const shaman = mob('shaman', [31]);
 const realm: SourceRealm = {
   everyRoom: () => ROOMS,
   hasRoom: (id) => ROOMS.some((known) => `${known.map}/${known.room}` === id),
+  roomName: (id) => ROOMS.find((known) => `${known.map}/${known.room}` === id)?.name,
+  handoverSteps: () => [],
   sellingRooms: (item) => (item === 7 ? [ROOMS[0]!] : []),
   handovers: (item) =>
     item === 7

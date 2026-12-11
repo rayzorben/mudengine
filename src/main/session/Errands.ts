@@ -40,6 +40,7 @@ import type { OddsPeeker } from './OddsBook';
 import type { CharacterTracker } from '../parse/CharacterTracker';
 import type { RouteOptions, Traveller, WorldGraph } from '../world/WorldGraph';
 import { hitWalls } from '../world/navigation/castChain';
+import { unearned } from '../world/navigation/sources';
 import type { MobEntity } from '../../shared/entities';
 import { nearestCounter } from './supplyCounter';
 import { LairCosts } from '../world/LairCosts';
@@ -231,6 +232,7 @@ export type ErrandsWorld = Pick<
   | 'item'
   | 'itemsCasting'
   | 'itemAsks'
+  | 'itemSources'
   | 'itemIdNamed'
   | 'lairOf'
   | 'itemsNamed'
@@ -2096,6 +2098,7 @@ export class Errands implements SessionModule {
     const shops = world.buyingPlaces(item.id, here, to, traveller);
     // And where saying something gets it, walked as the counter is (todo 806).
     const asks = world.itemAsks(item.id, here, traveller);
+    const shut = unearned(world.itemSources(item.id), traveller) ? { unearned: true as const } : {};
     const { maxLoopRooms, clusterRadius, lonelyLairRadius } = tuning().hunting;
     const lap = this.lapTraveller(state);
     const near = world.droppingPlaces(item, here, lap, {
@@ -2109,7 +2112,7 @@ export class Errands implements SessionModule {
         ? world.droppingPlaces(item, here, lap, { rooms: maxLoopRooms, radius: lonelyLairRadius })
         : near;
     const drops = placedStops(wide) > 1 ? wide : near;
-    return { shops, asks, droppers: drops.droppers, lairs: drops.lairs };
+    return { shops, asks, droppers: drops.droppers, lairs: drops.lairs, ...shut };
   }
 
   /** The grounds behind a level gate from `from` (`GatedGrounds.around`), as the survey lists them. */

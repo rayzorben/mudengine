@@ -6,10 +6,12 @@
  * to and what to do there; what it costs this character and whether they can
  * win the fight is the planner's.
  */
+import { judge, type Gate, type GateFacts } from '../../../shared/gates';
 import {
   asRoomReference,
   commandMoves,
   roomId,
+  type ItemAsk,
   type ItemHandover,
   type RoomId,
   type WorldMob,
@@ -20,10 +22,13 @@ import {
 export interface SourceRealm {
   everyRoom(): Iterable<WorldRoom>;
   hasRoom(id: RoomId): boolean;
+  roomName(id: RoomId): string | undefined;
   /** The rooms whose counter sells the item (`sells`). */
   sellingRooms(item: number): readonly WorldRoom[];
   /** The script handovers of the item (`WorldItem.from`). */
   handovers(item: number): readonly ItemHandover[];
+  /** What each quest step handing the item over there asks first (`handoverSteps.ts`). */
+  handoverSteps(item: number, handover: ItemHandover): ReadonlyArray<readonly Gate[]>;
   /** The monsters whose drop list names the item. */
   droppers(item: number): readonly WorldMob[];
   summonersOf(mob: WorldMob): readonly WorldMob[];
@@ -34,8 +39,13 @@ export interface SourceRealm {
 
 export type ItemSource =
   | { kind: 'buy'; room: RoomId }
-  /** Say `say` in the room: `ask <who> <word>`, or a room's own phrase. */
-  | { kind: 'ask'; room: RoomId; say: string }
+  /**
+   * Say `say` in the room: `ask <who> <word>`, or a room's own phrase.
+   * `gates` is what the quest step behind the words asks of whoever says
+   * them: Orfeo Talespinner answers `dao` with the sunstone wristband only
+   * at rank 11 of the Dao Lord quest.
+   */
+  | { kind: 'ask'; room: RoomId; say: string; gates?: readonly Gate[] }
   /**
    * Kill `monster` in the room for it. `summon` is what brings it there first:
    * a room's words, or the death of the monster that summons it. `certain`
@@ -66,6 +76,27 @@ export function spokenFor(source: ItemSource): string | null {
       return never;
     }
   }
+}
+
+/**
+ * Whether a source gives the item to this character now: every gate of the
+ * quest step behind an ask passes, a roll aside. A rank or a pack nobody has
+ * read keeps it shut, since the words said short of the step get nothing.
+ * So does anything the step wants that is not there yet (an item it takes,
+ * its price, a room to empty): the errand that says the words brings none.
+ */
+export function handsOver(source: ItemSource, facts: GateFacts): boolean {
+  if (source.kind !== 'ask') return true;
+  return (source.gates ?? []).every((gate) => {
+    const verdict = judge(gate, facts);
+    return verdict === 'pass' || (typeof verdict === 'object' && verdict.needs.kind === 'luck');
+  });
+}
+
+/** Whether words give an item only at a quest step this character is not known to be at. */
+export function unearned(sources: readonly ItemSource[], facts: GateFacts): boolean {
+  const asked = sources.filter((source) => source.kind === 'ask');
+  return asked.length > 0 && !asked.some((source) => handsOver(source, facts));
 }
 
 /** What a script handover asks, wherever it is: a death, words to an NPC, or a phrase. */
@@ -123,11 +154,13 @@ export class ItemSources {
           add({ kind: 'kill', monster: asks.monster, room, certain: true });
           break;
         case 'said':
-          add({ kind: 'ask', room, say: asks.word });
+          for (const say of this.gated(item, handover, asks.word)) add({ ...say, room });
           break;
         case 'ask':
-          if (asks.word !== undefined)
-            add({ kind: 'ask', room, say: `ask ${asks.who} ${asks.word}` });
+          if (asks.word === undefined) break;
+          for (const say of this.gated(item, handover, `ask ${asks.who} ${asks.word}`)) {
+            add({ ...say, room });
+          }
           break;
         default: {
           const never: never = asks;
@@ -165,6 +198,39 @@ export class ItemSources {
     }
     return found;
   }
+
+  /**
+   * Every place saying something gets this item for this character, unpriced
+   * (`handsOver`).
+   *
+   * A summoning script counts only where summoning is all it asks: most also
+   * want an item in the pack or on the floor, or a price (`checkitem`,
+   * `roomitem`, `price`). Saying the phrase without them does nothing, so
+   * such a script is left out.
+   */
+  asks(item: number, facts: GateFacts): Array<Omit<ItemAsk, 'steps'>> {
+    return this.of(item).flatMap((source) => {
+      const say = spokenFor(source);
+      const roomName = this.realm.roomName(source.room);
+      if (say === null || roomName === undefined || !handsOver(source, facts)) return [];
+      const summons = source.kind === 'kill' ? { summons: source.monster } : {};
+      return [{ room: source.room, roomName, say, ...summons }];
+    });
+  }
+
+  /** A handover's words as an ask, once for each quest step that hands it over, with that step's gates. */
+  private gated(
+    item: number,
+    handover: ItemHandover,
+    say: string
+  ): Array<{ kind: 'ask'; say: string; gates?: readonly Gate[] }> {
+    const steps = this.realm.handoverSteps(item, handover);
+    if (steps.length === 0) return [{ kind: 'ask', say }];
+    return steps.map((gates) =>
+      gates.length === 0 ? { kind: 'ask', say } : { kind: 'ask', say, gates }
+    );
+  }
+
   /**
    * A room command that summons a monster, asks nothing of whoever says it
    * and moves nobody: most summoning scripts also want an item or a price,

@@ -10638,4 +10638,6 @@ navigation:
   roundTheSpell: 'none of these can be had from here, so the way round needs {keys} first'
   oddsUnread: the fight with {monster} is still being worked out
   outOfReach: everywhere that gives {item} is out of reach
+  unearned: '{item} is handed over only at one step of a quest, and nothing read says this
+    character is at that step'
   purse: '{item} costs more than you carry'

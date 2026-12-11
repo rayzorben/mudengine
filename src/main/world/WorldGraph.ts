@@ -14,7 +14,8 @@ import zlib from 'node:zlib';
 
 import { describeObstacle, leverOpening } from './obstacle';
 import { scriptAfter } from './navigation/scriptWays';
-import { ItemSources, spokenFor, type ItemSource } from './navigation/sources';
+import { handoverSteps } from './navigation/handoverSteps';
+import { ItemSources, type ItemSource } from './navigation/sources';
 import { planRealmOf } from './navigation/realm';
 import { SpawnRooms, type MobSpawnRoom } from './spawnRooms';
 import type { NavigationOracle } from '../../shared/navigation';
@@ -256,8 +257,10 @@ export class WorldGraph {
   private readonly sources = new ItemSources({
     everyRoom: () => this.rooms.values(),
     hasRoom: (id) => this.rooms.has(id),
+    roomName: (id) => this.rooms.get(id)?.name,
     sellingRooms: (item) => this.stockRooms(item, false),
     handovers: (item) => this.catalogue.item(item)?.from ?? [],
+    handoverSteps: handoverSteps(() => this.quests()),
     droppers: (item) => this.sourcesOf({ id: item }).mobs.flatMap((name) => this.mob(name) ?? []),
     summonersOf: (mob) => this.catalogue.summonersOf(mob),
     spawnRoomsOf: (mob) => this.spawnRooms.of(mob),
@@ -1710,10 +1713,11 @@ export class WorldGraph {
    * Where saying something gets this item, nearest first from `from` (todo
    * 806): a script's handover the realm places (`WorldItem.from`, asked or
    * said), and a room script that summons a monster which drops it. Only a
-   * place this traveller can walk to; `steps` in moves, for the sentence.
+   * place this traveller can walk to and be answered at (`ItemSources.asks`);
+   * `steps` in moves, for the sentence.
    */
   itemAsks(item: number, from: RoomId, traveller: Traveller): ItemAsk[] {
-    const places = this.askPlaces(item);
+    const places = this.sources.asks(item, traveller);
     if (places.length === 0) return [];
     const reach = this.router.sweepTo(from, new Set(places.map(({ room }) => room)), traveller);
     return places
@@ -1723,24 +1727,6 @@ export class WorldGraph {
       })
       .sort((a, b) => a.priced.cost - b.priced.cost || a.place.room.localeCompare(b.place.room))
       .map(({ place, priced }) => ({ ...place, steps: priced.moves }));
-  }
-
-  /**
-   * Every place saying something gets this item, unpriced.
-   *
-   * A summoning script counts only where summoning is all it asks: most also
-   * want an item in the pack or on the floor, or a price (`checkitem`,
-   * `roomitem`, `price`), and saying the phrase without them does nothing —
-   * refused rather than guessed at.
-   */
-  private askPlaces(item: number): Array<Omit<ItemAsk, 'steps'>> {
-    return this.sources.of(item).flatMap((source) => {
-      const say = spokenFor(source);
-      const roomName = this.rooms.get(source.room)?.name;
-      if (say === null || roomName === undefined) return [];
-      const summons = source.kind === 'kill' ? { summons: source.monster } : {};
-      return [{ room: source.room, roomName, say, ...summons }];
-    });
   }
 
   /** Where to go and kill for an item, the nearest ring — `QuestPlanner.droppingPlaces`. */

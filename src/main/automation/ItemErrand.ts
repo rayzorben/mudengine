@@ -20,7 +20,7 @@
  * Every refusal is said and traced (`SafetyDecision`, action `collect`). See
  * `mudengine-automation` § *A route that needs an item goes and gets it*.
  */
-import type { PlannedFetch } from '../../shared/navigation';
+import { planRefusalWords, type PlannedFetch } from '../../shared/navigation';
 import { t } from '../app/i18n';
 import { tuning } from '../app/tuning';
 import type { SafetyDecision } from '../../shared/automation';
@@ -53,6 +53,11 @@ export interface ItemSources extends DropSources {
    * or a room script that summons a dropper (todo 806). `WorldGraph.itemAsks`.
    */
   asks: readonly ItemAsk[];
+  /**
+   * Words give it only at a quest step this character is not known to be at
+   * (`unearned`, `navigation/sources.ts`), so `asks` leaves them out.
+   */
+  unearned?: true;
 }
 
 export interface ItemPlanner {
@@ -305,6 +310,11 @@ export class ItemErrand implements SessionModule {
       if (sources.shops.length + sources.asks.length + sources.lairs.length > 0) continue;
       // Placed, so somewhere a route can reach; a summoned one's summoner may be out of reach for good.
       if (sources.droppers.some((dropper) => dropper.placed > 0)) continue;
+      // The plan's own sentence for it, so the errand and the route panel say the same.
+      if (sources.unearned === true && sources.droppers.length === 0) {
+        const { id, name } = item;
+        return { item, why: planRefusalWords({ kind: 'unearned', item: { id, name } }, t) };
+      }
       return {
         item,
         why: t('automation.collect.refusalNoWayToGet', { item: item.name, why: whyNoLair(sources) })

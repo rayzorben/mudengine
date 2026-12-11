@@ -41,7 +41,7 @@ import {
 } from '../../../shared/world';
 import { skillOpens, type RouteOptions, type Traveller } from '../Router';
 import { routePrices } from '../../../shared/walkChoices';
-import type { ItemSource } from './sources';
+import { handsOver, type ItemSource } from './sources';
 import { standingRequirement } from './exitFamily';
 import { hurtsWithout } from './stoppers';
 
@@ -382,8 +382,10 @@ function oddsOf(oracle: NavigationOracle, monsters: readonly string[], room: Roo
 function weight(refusal: PlanRefusal): number {
   switch (refusal.kind) {
     case 'purse':
-      return 3;
+      return 4;
     case 'out-of-reach':
+      return 3;
+    case 'unearned':
       return 2;
     case 'no-way':
       return 1;
@@ -804,7 +806,8 @@ function keyedRound(
  */
 function unobtainable(refusals: readonly PlanRefusal[]): boolean {
   return refusals.every(
-    (refusal) => refusal.kind === 'out-of-reach' || refusal.kind === 'no-source'
+    (refusal) =>
+      refusal.kind === 'out-of-reach' || refusal.kind === 'unearned' || refusal.kind === 'no-source'
   );
 }
 
@@ -897,6 +900,10 @@ function acquire(
       const reach = realm.sweep(at, new Set(sources.map((source) => source.room)), holding);
       const had: typeof candidates = [];
       for (const source of sources) {
+        if (!handsOver(source, holding)) {
+          refuse({ kind: 'unearned', item });
+          continue;
+        }
         const priced = source.room === at ? { cost: 0 } : reach.get(source.room);
         if (priced === undefined || priced.cost >= tuning().world.wallCost) {
           refuse({ kind: 'out-of-reach', item });

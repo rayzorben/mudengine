@@ -104,6 +104,35 @@ describe('a plan made whole before the first step', () => {
   });
 
   /*
+   * Yang, 2026-12-10: the sunstone wristband is asked of Orfeo Talespinner at
+   * rank 11 of the Dao Lord quest, and a character at rank 1 was sent to ask.
+   */
+  it('refuses a key words give only at a quest rank the character is not at', () => {
+    const rank = { kind: 'ability', id: 134, atLeast: 11, atMost: 11 } as const;
+    const asked: PlanRealm = {
+      ...realm,
+      sources: (item): ItemSource[] =>
+        item === 1
+          ? [{ kind: 'ask', room: 'inn', say: 'ask bard dao', gates: [rank] }]
+          : realm.sources(item).slice()
+    };
+    const unread = plan(asked, odds(WON), 'here', 'goal', nobody);
+    expect(unread.kind === 'refused' && unread.refusals).toContainEqual({
+      kind: 'unearned',
+      item: { id: 1, name: 'bone key' }
+    });
+    const ready = { ...nobody, counters: { sums: { 134: 11 }, complete: true } };
+    const made = plan(asked, odds(WON), 'here', 'goal', ready);
+    const acts = made.kind === 'plan' ? made.steps.filter((s) => s.kind !== 'walk') : [];
+    expect(acts[0]).toEqual({
+      kind: 'ask',
+      item: { id: 1, name: 'bone key' },
+      room: 'inn',
+      say: 'ask bard dao'
+    });
+  });
+
+  /*
    * Todo 62: the way to the goal crosses key 1's door, which the walk opened,
    * then key 2's. Only key 2 is fetched; key 1's door stands open.
    */
@@ -706,18 +735,38 @@ describe.skipIf(graph === null)('the trainers soul was sent to, on the shipped r
   /*
    * The Amethyst Cave (todo 02, 2026-09-15): the potion of levitation is the
    * only way into the Catacombs, the fork opens their doors, and the rod is
-   * Morukai's, inside them, so it comes last.
+   * Morukai's, inside them. He hands it over at rank 6 of the Phoenix quest
+   * (block 1452), so the plan is for a character there, and at that rank
+   * `9/1291 go portal` reaches him before the fork is fetched.
    */
-  it('gets the three things the Amethyst Cave wants, the rod from inside last', () => {
-    const able: Traveller = { ...soul(), level: 40, strength: 60, pickSkill: 60, wealth: 1e7 };
-    const made = plan(world(), losesTo([]), '1/834', '9/1431', able);
+  const PHOENIX_QUEST = 133;
+  const able = (): Traveller => ({
+    ...soul(),
+    level: 40,
+    strength: 60,
+    pickSkill: 60,
+    wealth: 1e7
+  });
+  it('gets the three things the Amethyst Cave wants, the rod from Morukai', () => {
+    const atSix = { sums: { [PHOENIX_QUEST]: 6 }, complete: true };
+    const made = plan(world(), losesTo([]), '1/834', '9/1431', { ...able(), counters: atSix });
     const fetched =
       made.kind === 'plan'
         ? made.steps.flatMap((s) => (s.kind === 'ask' ? [s.item.name] : []))
         : [];
-    expect(fetched).toHaveLength(3);
-    expect(fetched.slice(0, 2).sort()).toEqual(['potion of levitation', 'titanium fork']);
-    expect(fetched[2]).toBe('magical quartz rod');
+    expect([...fetched].sort()).toEqual([
+      'magical quartz rod',
+      'potion of levitation',
+      'titanium fork'
+    ]);
+    expect(fetched[0]).toBe('magical quartz rod');
+  });
+
+  it('refuses the rod for a character whose Phoenix quest rank nobody has read', () => {
+    const made = plan(world(), losesTo([]), '1/834', '9/1431', able());
+    expect(made.kind === 'refused' && made.refusals).toContainEqual(
+      expect.objectContaining({ kind: 'unearned', item: expect.objectContaining({ id: 996 }) })
+    );
   });
 
   // Mutant: `itemsDemanded` blind to a room command's `carry` gate, so the dig is refused.

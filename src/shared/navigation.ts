@@ -151,6 +151,8 @@ export type PlanRefusal =
   | { kind: 'no-source'; item: PlannedItem }
   /** Every source is somewhere this character cannot reach with what it holds by then. */
   | { kind: 'out-of-reach'; item: PlannedItem }
+  /** Words give it only at a quest step this character is not known to be at (`handsOver`). */
+  | { kind: 'unearned'; item: PlannedItem }
   /** The only sources are counters the purse does not cover. */
   | { kind: 'purse'; item: PlannedItem };
 
@@ -183,6 +185,8 @@ export function planRefusalWords(refusal: PlanRefusal, t: UiLookup): string {
       return t('navigation.noSource', { item: refusal.item.name });
     case 'out-of-reach':
       return t('navigation.outOfReach', { item: refusal.item.name });
+    case 'unearned':
+      return t('navigation.unearned', { item: refusal.item.name });
     case 'purse':
       return t('navigation.purse', { item: refusal.item.name });
     default: {
