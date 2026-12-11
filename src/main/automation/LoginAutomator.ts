@@ -78,8 +78,30 @@ export interface LoginEvents {
  * - `login-refused` — the realm rejected the credentials. Redialling is how an
  *   automated client walks into a lockout, which is the reason the sequence
  *   stops rather than retries in the first place.
+ * - `LockedOut` — the realm refuses this login for a stated time. Nothing is
+ *   dialled until it has passed, and then the character is dialled back (the
+ *   user, 2026-12-10: a lockout must not leave a character offline).
  */
-export type StandDown = 'left-realm' | 'login-refused';
+export type StandDown = 'left-realm' | 'login-refused' | LockedOut;
+
+/** The realm's own figure: `You may try again in 15 minute(s).` */
+export interface LockedOut {
+  readonly lockedOutMinutes: number;
+}
+
+/** Whether a stand-down ends by itself, where the other two wait for the player. */
+export function isLockout(why: StandDown | null): why is LockedOut {
+  return why !== null && typeof why === 'object';
+}
+
+/**
+ * Whether nothing dials the character back, so the lap ends with the
+ * connection. A lockout is the realm's doing and is dialled back: the lap is
+ * held for it, as for a lost link.
+ */
+export function staysOut(why: StandDown | null): boolean {
+  return why !== null && !isLockout(why);
+}
 
 /** Whether two scripts are the same rows in the same order. */
 function sameScript(before: readonly LoginStep[], after: readonly LoginStep[]): boolean {
@@ -179,7 +201,8 @@ export class LoginAutomator implements SessionModule {
    * saved.`, or the menu arriving after the request. The request is not
    * leaving — the realm refuses one and interrupts another — and read early
    * it stood down a link lost three hours after an exit a kobold had broken
-   * (2026-09-18). It lasts while the character is out of the realm.
+   * (2026-09-18). It lasts while the character is out of the realm. A lockout
+   * is the one that carries its own end (`isLockout`).
    */
   get standDown(): StandDown | null {
     return this.why;
@@ -252,14 +275,14 @@ export class LoginAutomator implements SessionModule {
 
     if (block.type === 'login-failed') {
       this.stopped = true;
-      this.why = 'login-refused';
       const minutes = block.groups['minutes'];
-      this.events.notice?.(
-        minutes === undefined
-          ? t('automation.login.rejected')
-          : t('automation.login.lockedOut', { minutes }),
-        STOP
-      );
+      if (minutes === undefined) {
+        this.why = 'login-refused';
+        this.events.notice?.(t('automation.login.rejected'), STOP);
+      } else {
+        this.why = { lockedOutMinutes: Number(minutes) };
+        this.events.notice?.(t('automation.login.lockedOut', { minutes }), STOP);
+      }
       return;
     }
 

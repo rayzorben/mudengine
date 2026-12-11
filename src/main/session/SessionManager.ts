@@ -17,7 +17,7 @@ import {
   restsInTheShadows
 } from '../../shared/abilities';
 import type { AutomationSnapshot, SafetyDecision } from '../../shared/automation';
-import { LOGIN_STEP, LoginAutomator } from '../automation/LoginAutomator';
+import { LOGIN_STEP, LoginAutomator, staysOut } from '../automation/LoginAutomator';
 import { RuleEngine } from '../automation/RuleEngine';
 import { fightSigns, HangUpWatch } from '../automation/HangUp';
 import { AutoCombat } from '../automation/AutoCombat';
@@ -1724,12 +1724,12 @@ export class SessionManager {
       this.link.reset();
       /*
        * Whether this close is a *loss*: nobody on this side asked for it.
-       * `graceful` is the whole test of who asked, and `login.standDown` is
-       * the latch that says the player typed their way out before the far end
-       * hung up. They are the two facts `Reconnect.lost` reads first; here
-       * they decide only who ended it and what the lease is told.
+       * `graceful` is the whole test of who asked, and `staysOut` says the
+       * player typed their way out or the realm refused the login (a lockout
+       * is dialled back, so it is a loss). `Reconnect.lost` reads both first;
+       * here they decide only who ended it and what the lease is told.
        */
-      const walkedOut = this.login.standDown !== null;
+      const walkedOut = staysOut(this.login.standDown);
       const lost = !graceful && !walkedOut;
       /*
        * Whoever closed it, the lap is held and the route kept (todo 01,

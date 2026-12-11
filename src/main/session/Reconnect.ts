@@ -8,7 +8,7 @@
  * client dialling itself back in is not a convenience — it is the difference
  * between an outage and a death.
  *
- * Three rules shape everything here.
+ * Four rules shape everything here.
  *
  * - **Only a loss is redialled.** Every deliberate close — the player pressing
  *   Disconnect, the low-health hang-up, switching realms from the palette,
@@ -26,6 +26,8 @@
  *   automatic login is on. `LoginAutomator.standDown` is the same latch that
  *   already stops the login sequence for exactly this, read rather than
  *   copied.
+ * - **A lockout is waited out, then dialled once.** The realm states the
+ *   minutes, and `waitOut` dials when they have passed.
  * - **The ladder is per outage, and an outage ends when a connection holds.**
  *   Resetting on every socket that merely *opens* is what turns a server that
  *   accepts and immediately drops — a full BBS, a realm rebooting — into a
@@ -40,8 +42,9 @@
  * link is wrong for another and that must not be a release.
  */
 import { t } from '../app/i18n';
+import { LONGEST_TIMER_MS } from '../app/longestTimer';
 import { tuning } from '../app/tuning';
-import type { StandDown } from '../automation/LoginAutomator';
+import { isLockout, type LockedOut, type StandDown } from '../automation/LoginAutomator';
 import {
   sameTarget,
   type ConnectionPhase,
@@ -97,7 +100,7 @@ export interface ReconnectEvents {
 }
 
 /** One sentence per reason, so the console says which one answered. */
-function standDownNotice(why: StandDown): string {
+function standDownNotice(why: Exclude<StandDown, LockedOut>): string {
   // A switch of literal `t()` calls rather than a reason → key map: literal
   // calls are what `i18n-coverage.test.ts` reads out of the source, and a
   // lookup would be a dynamic one — which it fails the build for, and rightly.
@@ -185,6 +188,10 @@ export class Reconnect {
       // switching this on later starts from the top, not from wherever an
       // outage nobody was retrying happened to have got to.
       this.attempts = 0;
+      return;
+    }
+    if (isLockout(why)) {
+      this.waitOut(why);
       return;
     }
     if (why !== null) {
@@ -299,6 +306,39 @@ export class Reconnect {
   /** Deterministic cleanup: the timer is owned, so it is released here. */
   dispose(): void {
     this.cancel();
+  }
+
+  /**
+   * The realm locked the login out and said for how long: one dial once that
+   * has passed, with `lockoutMarginMs` over it for the two clocks.
+   *
+   * Dialling sooner sends the account into the lockout again, and never
+   * dialling left a character nobody was watching offline until somebody
+   * pressed Connect (the user, 2026-12-10). A redial the realm locks out again
+   * waits again by the realm's new figure; a wrong password is refused in its
+   * own words (`login-refused`) and ends it. Connect dials now and Stop
+   * reconnecting calls it off, as for any rung.
+   */
+  private waitOut(lockout: LockedOut): void {
+    this.attempts = 0;
+    this.flaps = 0;
+    this.connectedAt = null;
+    if (this.target === null) {
+      this.events.notice(t('session.reconnect.noTarget'), 'reconnect');
+      return;
+    }
+    const marginMs = tuning().reconnect.lockoutMarginMs;
+    this.events.notice(
+      t('session.reconnect.lockedOut', {
+        minutes: lockout.lockedOutMinutes,
+        seconds: Math.round(marginMs / 1000)
+      }),
+      'reconnect'
+    );
+    const wait = Math.min(LONGEST_TIMER_MS, lockout.lockedOutMinutes * 60_000 + marginMs);
+    this.timer = setTimeout(() => this.run(), wait);
+    this.timer.unref();
+    this.publish();
   }
 
   private schedule(): void {

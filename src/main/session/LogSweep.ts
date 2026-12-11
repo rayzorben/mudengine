@@ -14,6 +14,7 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 
 import { t } from '../app/i18n';
+import { LONGEST_TIMER_MS } from '../app/longestTimer';
 import { tuning } from '../app/tuning';
 import { isSessionRecord } from './filename';
 import { DAY_MS, errorMessage } from '../../shared/values';
@@ -74,9 +75,6 @@ export async function sweepLogs(
   }
   return swept;
 }
-
-/** The longest delay `setTimeout` keeps: a signed 32-bit count of milliseconds. */
-const LONGEST_TIMER_MS = 2 ** 31 - 1;
 
 export class LogSweep {
   private timer: NodeJS.Timeout | null = null;

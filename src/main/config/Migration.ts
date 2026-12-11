@@ -9575,6 +9575,8 @@ function theTuningBlockGainedKeys(
      * state it is a file in which the feature cannot be turned off.
      */
     addKey('reconnect', 'silentForMs', DEFAULT_INTERNAL.tuning.reconnect.silentForMs);
+    // What a login lockout's wait is given over the stated minutes (2026-12-10).
+    addKey('reconnect', 'lockoutMarginMs', DEFAULT_INTERNAL.tuning.reconnect.lockoutMarginMs);
     /* How much of a realm's find log is kept (2026-09-07, todo 04). */
     addKey('records', 'findLimit', DEFAULT_INTERNAL.tuning.records.findLimit);
     /* How many fights one segment of the fight log holds (todo 13). */

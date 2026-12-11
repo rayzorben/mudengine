@@ -225,6 +225,11 @@ tuning:
     # as fast as TCP allows, for ever.
     settledMs: 30000
 
+    # What is added to a login lockout's stated minutes before the character is
+    # dialled again, so a clock running ahead of the game's does not dial into
+    # the lockout.
+    lockoutMarginMs: 15000
+
     # How long a command may go unanswered before the link is called dead and
     # hung up, so the ladder above can dial back. A socket staying open is not
     # evidence that anything is on the other end of it -- a NAT table that

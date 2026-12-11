@@ -72,7 +72,8 @@ export interface SessionSink {
    *
    * `why` is the reason dialling back would undo something somebody meant —
    * see `LoginAutomator.standDown` — or null when the connection was simply
-   * lost.
+   * lost. A lockout is the one reason that is dialled back, once the realm's
+   * stated minutes have passed.
    *
    * **Required**, unlike the other diagnostics on this sink. It is the only
    * channel auto-reconnect has, and a second implementation that forgot it

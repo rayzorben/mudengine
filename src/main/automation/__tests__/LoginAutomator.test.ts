@@ -251,7 +251,7 @@ describe('safety', () => {
     vi.advanceTimersByTime(100);
 
     expect(sent).toEqual(['vaelor']);
-    expect(login.standDown).toBe('login-refused');
+    expect(login.standDown).toEqual({ lockedOutMinutes: 15 });
     expect(notices).toContain(t('automation.login.lockedOut', { minutes: '15' }));
   });
 

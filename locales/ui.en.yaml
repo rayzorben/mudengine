@@ -7985,6 +7985,8 @@ session:
       has stopped reconnecting. Something is refusing this character, not the connection. Check the
       password and the realm before pressing Connect.
     leftRealm: You left the realm, so the client did not reconnect.
+    lockedOut: The client reconnects {seconds}s after the {minutes} min lockout has passed. Press
+      Connect to try sooner.
     loginRefused: The game refused the login, so the client did not reconnect.
     noTarget: Connection lost, but there is no address to reconnect to.
     now: Connection lost. Reconnecting…
@@ -9336,8 +9338,8 @@ automation:
     reasonMenu: answering "{promptText}"
     rejected: Login rejected. Automatic login stopped; check the username and password in your
       options file.
-    lockedOut: The game locked this login out after too many failed attempts. Automatic login
-      stopped; it can be tried again in {minutes} minutes.
+    lockedOut: The game locked this login out after too many failed attempts. It can be tried
+      again in {minutes} min.
     unknownPlaceholder: The login step for "{promptText}" sends {placeholder}, which the client
       cannot fill in. Automatic login stopped instead of typing it to the game.
     learn:

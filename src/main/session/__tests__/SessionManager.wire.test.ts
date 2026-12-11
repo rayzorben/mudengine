@@ -541,6 +541,31 @@ describe('telling a lost socket from one that was closed', () => {
     await until(() => drops.length > 0);
     expect(drops).toEqual(['login-refused']);
   });
+
+  /* The realm's handoff, 2026-12-06, section 7: the line, then the connection closes. */
+  it('carries the minutes when the realm locked the login out', async () => {
+    const { sink, drops } = collect();
+    manager = build(sink, {
+      login: {
+        enabled: true,
+        learn: false,
+        username: 'vaelor',
+        password: 'secret',
+        steps: []
+      }
+    });
+    await manager.connect({ host: '127.0.0.1', port, encoding: 'cp437' });
+
+    const socket = await client();
+    socket.write(
+      'That account is temporarily locked due to too many failed login attempts. You may try again in 3 minute(s).\r\n'
+    );
+    await until(() => manager!.lines.some((line) => /temporarily locked/.test(line.plain)));
+    socket.destroy();
+
+    await until(() => drops.length > 0);
+    expect(drops).toEqual([{ lockedOutMinutes: 3 }]);
+  });
 });
 
 describe('answering the login', () => {

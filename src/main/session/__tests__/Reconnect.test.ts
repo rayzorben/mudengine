@@ -227,6 +227,70 @@ describe('a connection that ended rather than dropped', () => {
     expect(notices).toContain(t('session.reconnect.loginRefused'));
   });
 
+  it('waits out a lockout and 15s more, then dials once', async () => {
+    answer = state({ phase: 'connected', connectedAt: Date.now() });
+    const reconnect = build();
+    reconnect.observe(state({ phase: 'connected', connectedAt: Date.now() }));
+    reconnect.observe(state({ phase: 'closed' }));
+    reconnect.lost({ lockedOutMinutes: 3 });
+
+    expect(notices).toEqual([t('session.reconnect.lockedOut', { minutes: 3, seconds: 15 })]);
+    expect(reconnect.pending).toBe(true);
+    await vi.advanceTimersByTimeAsync(3 * 60_000 + 14_999);
+    expect(dials).toHaveLength(0);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(dials).toEqual([TARGET]);
+    expect(reconnect.pending).toBe(false);
+  });
+
+  it('waits again by the new figure when the redial is locked out too', async () => {
+    answer = state({ phase: 'connected', connectedAt: Date.now() });
+    const reconnect = build();
+    for (const round of [1, 2, 3, 4, 5, 6]) {
+      reconnect.observe(state({ phase: 'connected', connectedAt: Date.now() }));
+      reconnect.observe(state({ phase: 'closed' }));
+      reconnect.lost({ lockedOutMinutes: 1 });
+      await vi.advanceTimersByTimeAsync(75_000);
+      expect(dials).toHaveLength(round);
+    }
+    expect(notices).not.toContain(t('session.reconnect.keptDropping', { count: 5 }));
+  });
+
+  it('dials a locked-out character at once on Connect, and not again when the wait ends', async () => {
+    answer = state({ phase: 'connected', connectedAt: Date.now() });
+    const reconnect = build();
+    reconnect.observe(state({ phase: 'closed' }));
+    reconnect.lost({ lockedOutMinutes: 15 });
+    expect(reconnect.redials(TARGET)).toBe(true);
+
+    await reconnect.now();
+    reconnect.observe(answer);
+    await vi.advanceTimersByTimeAsync(16 * 60_000);
+    expect(dials).toHaveLength(1);
+  });
+
+  it('is called off through a lockout by Stop reconnecting', async () => {
+    const reconnect = build();
+    reconnect.observe(state({ phase: 'closed' }));
+    reconnect.lost({ lockedOutMinutes: 1 });
+    reconnect.cancel();
+
+    await vi.advanceTimersByTimeAsync(5 * 60_000);
+    expect(dials).toHaveLength(0);
+    expect(reconnect.pending).toBe(false);
+  });
+
+  it('does not wait out a lockout for a character that does not reconnect', async () => {
+    enabled = false;
+    const reconnect = build();
+    reconnect.observe(state({ phase: 'closed' }));
+    reconnect.lost({ lockedOutMinutes: 1 });
+
+    await vi.advanceTimersByTimeAsync(5 * 60_000);
+    expect(dials).toHaveLength(0);
+    expect(notices).toEqual([]);
+  });
+
   it('says nothing at all when the character never asked for this', async () => {
     enabled = false;
     const reconnect = build();

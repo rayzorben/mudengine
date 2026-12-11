@@ -199,6 +199,12 @@ const TUNING_DEFAULTS = {
      */
     settledMs: 30_000,
     /**
+     * What is added to a login lockout's stated minutes before the character
+     * is dialled again (the user, 2026-12-10: fifteen seconds), so the client's
+     * clock running ahead of the realm's does not dial into the lockout.
+     */
+    lockoutMarginMs: 15_000,
+    /**
      * How long a command may go unanswered before the link is called dead.
      *
      * The socket staying open is not evidence that anything is on the other
