@@ -270,7 +270,7 @@ describe('the status line the player designed', () => {
 /*
  * Todo 73: a listing's folded rows stay `unknown` until the batch closes, so
  * the sink is told they belong to a listing and the unread tally skips them.
- * The fold is CharacterTracker.test.ts's, from captures/065:193.
+ * The fold is CharacterTracker.*.test.ts's, from captures/065:193.
  */
 describe('a listing reaching the sink', () => {
   it("marks a pack row the server folded as the listing's, not a line nothing read", async () => {
@@ -909,8 +909,6 @@ describe('@abil answered off the list it asked for', () => {
     manager = build(sink, {
       automation: {
         ...quiet,
-        // The session's own abil would be on the wire before the one this asks for.
-        asks: { ...quiet.asks, abilities: false },
         remotes: {
           ...DEFAULT_CONFIG.automation.remotes,
           enabled: true,

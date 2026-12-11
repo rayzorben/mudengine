@@ -1143,7 +1143,7 @@ export const Invoke = {
   saneDefaults: 'settings:sane-defaults',
   /** Writes the sane defaults the player kept, by path, into the character's own file. */
   adoptSaneDefaults: 'settings:sane-defaults-adopt',
-  /** A picker for a MegaMUD character file (`.ini`), for Import From MegaMUD (`app/megamud.ts`). */
+  /** A picker for a MegaMUD character file (`.ini`), for Import From MegaMUD (`handlers/megamud.ts`). */
   chooseMegamudFile: 'settings:choose-megamud-file',
   /** What a MegaMUD character file would change for a character (`shared/megamudIni.ts`). */
   megamudSettings: 'settings:megamud',

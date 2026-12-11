@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import { t } from '../../app/i18n';
 import { recapLines } from '../partyRecap';
-import type { PartyRecap, RecapRow } from '../../../shared/partyRecap';
+import type { PartyRecap, RecapRow } from '../partyRecapFigures';
 
 const row = (over: Partial<RecapRow>): RecapRow => ({
   name: 'Faramir',

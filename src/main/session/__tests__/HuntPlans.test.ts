@@ -14,7 +14,7 @@ import { DEFAULT_INTERNAL } from '../../../shared/internal';
 import { asHuntSaved, NO_HUNT_SAVED, type HuntSaved } from '../../../shared/huntSaved';
 import { errorMessage } from '../../../shared/values';
 import type { RoomId } from '../../../shared/world';
-import type { HuntAnswer, HuntJob, HuntRunner } from '../../app/huntBench';
+import type { HuntAnswer, HuntJob, HuntRunner } from '../../world/huntBench';
 import { t } from '../../app/i18n';
 import { setTuning } from '../../app/tuning';
 import type { BuiltHunt, BuiltHuntLair } from '../../world/huntIndex';

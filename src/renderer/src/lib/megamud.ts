@@ -1,7 +1,7 @@
 /**
  * From MegaMUD on a new character: the file chosen for it while it is being
  * filled in, and once it is created every setting the file would change is
- * written into it (`app/megamud.ts`).
+ * written into it (`handlers/megamud.ts`).
  */
 import { megamudPatch, type CharacterFields, type MegamudSource } from './characterForm';
 

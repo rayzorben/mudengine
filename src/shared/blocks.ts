@@ -226,7 +226,7 @@ export type BlockType =
    *
    * That paragraph is the fact, wearing somebody else's words. `SetStats` and
    * `BaseMaxHP = CalcMaxHP()` run one line above it, so the sheet the client
-   * is holding is wrong from there on — see `src/shared/staleness.ts`. Leaving
+   * is holding is wrong from there on — see `automation/staleness.ts`. Leaving
    * the screen with `EXIT` changes nothing and prints none of it, which is
    * exactly the discrimination this needs.
    */

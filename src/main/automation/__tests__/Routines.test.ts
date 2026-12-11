@@ -608,7 +608,7 @@ describe('reading the spellbook', () => {
  * client holding a figure nothing will ever correct — *Exp. needed* and *Will
  * level in* read against the level before the one the character is on, for the
  * rest of the session, and the maxima and the purse do the same. What each
- * sentence invalidated is `src/shared/staleness.ts`; this is the asking.
+ * sentence invalidated is `automation/staleness.ts`; this is the asking.
  *
  * The sentences are from the recorded sessions: six trains across five of
  * them, each `You hand over N copper farthings to train to the next level!`,

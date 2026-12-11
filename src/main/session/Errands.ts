@@ -99,13 +99,13 @@ import { matchStop, type RoomMatch } from '../../shared/loops';
 import { sameItem } from '../../shared/items';
 import { type MenacePlayer } from '../../shared/menace';
 import { attacksOnSight, waitsToBeStruck } from '../../shared/mobs';
-import { type ProwessAttack, type ProwessClass, type ProwessSheet } from '../../shared/prowess';
+import { type ProwessSheet, type RealmClass } from '../../shared/prowess';
 import { attackFor } from '../../shared/attackOptions';
 import { fightWords, type FightWords } from './fightWords';
 import { EFFECT_ABILITY } from '../../shared/abilities';
 import { wardOf, type SpellWard } from '../../shared/spellWard';
 import { abilitySum } from '../../shared/light';
-import { chooseByExp } from '../../shared/statGains';
+import { chooseByExp } from './statGains';
 import type { RealmFamily } from '../../shared/realm';
 import type { NoticeSink } from '../../shared/decisionSettings';
 import {
@@ -191,17 +191,6 @@ type MenaceParts = [
   MenaceState['name'],
   MenaceState['fullName']
 ];
-
-/** The character's own side of the combat arithmetic. See `Errands.realmClass`. */
-export interface RealmClass extends ProwessClass {
-  /** `Classes.MageryType`, which stat the mana tick is figured off (`regeneration`). */
-  mageryType: number | null;
-  family: RealmFamily | null;
-  /** The attack fought with (`FightWords.attack`), as the class can make it (`attackFor`). */
-  attack: ProwessAttack;
-  /** Its word, as typed or chosen: what slot rankings and what-ifs price. */
-  verb: string;
-}
 
 /** What `chooseAttackSpell` is handed about the caster, before a target. */
 export type CastingInput = KillCasting;

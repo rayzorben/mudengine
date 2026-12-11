@@ -11,7 +11,7 @@ import { boughtOffer, leg, plan } from '../world/navigation/plan';
 import { planRealmOf } from '../world/navigation/realm';
 import type { RouteOptions, Traveller, WorldGraph } from '../world/WorldGraph';
 import { affordsWith, purseOf } from '../world/navigation/purse';
-import { unfoughtShare } from '../../shared/danger';
+import { unfoughtShare } from './danger';
 import type { CharacterState } from '../../shared/character';
 import type { NavigationOracle, Plan } from '../../shared/navigation';
 import {

@@ -190,7 +190,7 @@ export interface TargetFigures {
  * figure, labelled *at most*, was smaller than the truth for anything in
  * armour: a bound in the wrong direction, which is the confidently wrong
  * answer the ranking exists to avoid. Found reading the code for the
- * `explain()` fix (2026-09-05), not by a fight; `AutoCombat.test.ts` holds the
+ * `explain()` fix (2026-09-05), not by a fight; `AutoCombat.*.test.ts` holds the
  * case.
  */
 export function targetOf(entity: TargetEntity | undefined): TargetFigures {

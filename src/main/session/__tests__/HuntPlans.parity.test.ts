@@ -7,7 +7,7 @@ import { readHuntCharacter, readHuntGear } from '../../../shared/huntCharacter';
 import { evaluate } from '../../../shared/huntLair';
 import { loopResult } from '../../../shared/huntLoop';
 import { hydrate } from '../../../shared/huntPlan';
-import { HuntSlices } from '../../app/huntSlices';
+import { HuntSlices } from '../../world/huntSlices';
 import { NO_HUNT_EXTRA, type ShelfLap } from '../../world/huntLoops';
 import { HuntPlans } from '../HuntPlans';
 

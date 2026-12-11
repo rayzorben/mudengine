@@ -12,7 +12,7 @@ import { homeRoot, platformUserData } from '../app/home';
 import { HEALTH_OK, healthUrl } from '../host/web/port';
 import { SHELL } from '../../shared/update';
 import { supervise, type Child } from './supervise';
-import { INSTALLED_ENV, SHELL_ENV, updateLayout } from './updateLayout';
+import { INSTALLED_ENV, SHELL_ENV, updateLayout } from '../app/updateLayout';
 
 /**
  * How long one ask of `/health` may go unanswered: it answers from memory.

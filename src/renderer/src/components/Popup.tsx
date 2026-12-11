@@ -13,7 +13,7 @@ import { createPortal } from 'react-dom';
 import { documentOf, isHtmlElement, viewOf } from '../lib/dom';
 import { sizeOf, viewportNow } from '../lib/measure';
 import { menuPosition, type MenuAlign } from '../lib/menu';
-import { anchorNode, scrollMovesAnchor } from '../lib/popover';
+import { anchorNode, resizedSince, scrollMovesAnchor } from '../lib/popover';
 import { useOverlayRoot } from '../hooks/useOverlayRoot';
 import { useResizes } from '../hooks/useResizes';
 
@@ -81,9 +81,10 @@ function anchorBox(at: MenuAnchor): {
  * command palette honours (docs/ui-design.md §3.6); the difference from a card
  * tab or a map room is that those are clicked and never navigated.
  *
- * Anything that moves under it — a scroll, a resize — closes it rather than
- * being chased. A popup that follows a moving anchor is more code than one
- * that gets out of the way, and the gesture is over in a second either way.
+ * A scroll that moves its anchor, or a change in the window's size, closes it
+ * rather than being chased. A popup that follows a moving anchor is more code
+ * than one that gets out of the way, and the gesture is over in a second
+ * either way.
  *
  * **It is a component and not a copied block** because everything above had
  * already been got wrong once each: the measure-then-clamp (a menu on the last
@@ -212,12 +213,17 @@ export default function Popup({
     // being swallowed by it.
     const view = viewOf(root);
     const page = documentOf(root);
+    // A `resize` at the same size is ignored; `resizedSince` says why.
+    const opened = viewportNow(root);
+    const resized = (): void => {
+      if (resizedSince(viewportNow(root), opened)) onDismiss();
+    };
     page.addEventListener('pointerdown', away, true);
-    view.addEventListener('resize', onDismiss);
+    view.addEventListener('resize', resized);
     view.addEventListener('scroll', scrolled, true);
     return () => {
       page.removeEventListener('pointerdown', away, true);
-      view.removeEventListener('resize', onDismiss);
+      view.removeEventListener('resize', resized);
       view.removeEventListener('scroll', scrolled, true);
     };
   }, [at, onDismiss, holds, root]);

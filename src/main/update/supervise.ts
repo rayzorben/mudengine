@@ -11,7 +11,7 @@ import path from 'node:path';
 import { readPid, releaseLock } from '../app/homeLock';
 import { forget, readStarting } from './pointers';
 import { chooseStart, giveUpOn, noteStart } from './startChoice';
-import { BUILD_MAIN, RESTART_EXIT, type UpdateLayout } from './updateLayout';
+import { BUILD_MAIN, RESTART_EXIT, type UpdateLayout } from '../app/updateLayout';
 
 /** A started client, as much of it as the start file needs. */
 export interface Child {

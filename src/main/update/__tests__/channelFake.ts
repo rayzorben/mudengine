@@ -6,7 +6,7 @@
 import { createHash, generateKeyPairSync, sign, type KeyObject } from 'node:crypto';
 import { gzipSync } from 'node:zlib';
 
-import { packTar, type TarEntry } from '../../../shared/tar';
+import { packTar, type TarEntry } from '../tar';
 import {
   BUILD_PACKAGE,
   buildUrl,

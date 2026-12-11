@@ -26,7 +26,7 @@ import { castAimedAt, typedCast } from '../../shared/aim';
 import type { Block } from '../../shared/blocks';
 import type { CharacterState } from '../../shared/character';
 import type { DecisionKind, NoticeSink } from '../../shared/decisionSettings';
-import { attackChain } from '../../shared/attackChain';
+import { attackChain } from './attackChain';
 import { BREAK } from '../../shared/commands';
 import type { SpellsConfig } from '../../shared/config';
 import { NO_ATTACK_SPELL_LORE, type AttackSpellLore } from '../../shared/lore';

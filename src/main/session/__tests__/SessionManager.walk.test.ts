@@ -367,10 +367,14 @@ describe('the walk’s own nudge, in a corridor of namesakes', () => {
   };
 
   /*
-   * The three silences are **load-bearing, not tidiness**: the control below
-   * asserts the exact bytes that followed the step, and the idle keep-alive,
-   * the entry probe and the rules all send through the same arbiter. Turning
-   * one on to test something adjacent will read as a nudge regression.
+   * These four silences matter: the control below asserts the exact bytes
+   * that followed the step, and the idle keep-alive, the entry probe, the
+   * rules and the once-a-session `abil` (all off in `quiet`) go through the
+   * command queue. Turning one on to test something adjacent will read as a
+   * nudge regression: `abil` takes one of the queue's three slots and this
+   * host never answers it, so with the step and the nudge also out, the next
+   * step waited the queue's three seconds for that slot, the same as
+   * `until`'s own deadline, and under load it lost.
    */
   const MIDDLE = 'Sewer Tunnel\r\nObvious exits: north, south\r\n';
 

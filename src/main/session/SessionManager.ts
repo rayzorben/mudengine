@@ -100,7 +100,7 @@ import { acknowledges, type Block } from '../../shared/blocks';
 import { joinedMembers, type CharacterState, type SessionPhase } from '../../shared/character';
 import { wireItem } from '../../shared/entities';
 import type { Traveller, WorldGraph } from '../world/WorldGraph';
-import { Errands, type LegOptions, type RealmClass } from './Errands';
+import { Errands, type LegOptions } from './Errands';
 import { Claims, type SettledBy } from './Claims';
 import { Fumbles } from './Fumbles';
 import { Locating } from './Locating';
@@ -1855,7 +1855,7 @@ export class SessionManager {
   }
 
   /** The class row's combat and magery and the wire's family, read once. See `Errands.realmClass`. */
-  get realmClass(): RealmClass {
+  get realmClass(): ReturnType<Errands['realmClass']> {
     return this.errands.realmClass();
   }
 

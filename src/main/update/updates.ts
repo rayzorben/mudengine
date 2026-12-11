@@ -16,7 +16,7 @@ import type { UpdatesConfig } from '../../shared/updateConfig';
 import { PartyUpdates } from './PartyUpdates';
 import { forget, readStarting } from './pointers';
 import { Updater } from './Updater';
-import { updateLayout, updateLogLine } from './updateLayout';
+import { updateLayout, updateLogLine } from '../app/updateLayout';
 
 export interface UpdatesDeps {
   transport: Pick<Transport, 'handle'>;

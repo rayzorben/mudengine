@@ -3,7 +3,7 @@
  * the realm's simulator data with the shelf's loops as their laps are
  * planned, the playing character as the simulator reads it, the lair places
  * it cannot walk to, the saved characters, and each ask run through the pool
- * (`app/huntPool.ts`). A priced answer is kept by what was asked; of swaps,
+ * (`world/huntPool.ts`). A priced answer is kept by what was asked; of swaps,
  * a lair's search, a spot's scores and a pool's search, a newer ask of the
  * same kind replaces the one still running, which is answered null.
  */
@@ -39,7 +39,7 @@ import { lapInReach } from '../../shared/huntSpots';
 import { bestFirst, worthFullSearch } from '../../shared/huntWork';
 import { errorMessage } from '../../shared/values';
 import { roomAddress, type RoomId } from '../../shared/world';
-import type { HuntAnswer, HuntJob, HuntRunner, HuntShelf } from '../app/huntBench';
+import type { HuntAnswer, HuntJob, HuntRunner, HuntShelf } from '../world/huntBench';
 import { t } from '../app/i18n';
 import { nextTurn } from '../app/nextTurn';
 import { tuning } from '../app/tuning';

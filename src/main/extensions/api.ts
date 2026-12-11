@@ -43,7 +43,7 @@ import type { NoticeSink } from '../../shared/decisionSettings';
 import type { SellAsk } from '../automation/SellTrip';
 import type { StashFetchAsk, StashTrip } from '../automation/StashFetch';
 import type { TrainerAhead } from '../automation/TrainErrand';
-import type { RealmClass } from '../session/Errands';
+import type { RealmClass } from '../../shared/prowess';
 import type { WorldGraph } from '../world/WorldGraph';
 
 /** What of the realm an extension reads: the world database, never edited. */

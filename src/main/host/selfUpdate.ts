@@ -17,7 +17,7 @@ import {
   PICTURES_FILE,
   type Pictures
 } from '../../shared/update';
-import { SHELL_ENV, updateLayout } from '../update/updateLayout';
+import { SHELL_ENV, updateLayout } from '../app/updateLayout';
 import type { SelfUpdate } from './Host';
 
 export function selfUpdateOf(from: {

@@ -2619,7 +2619,7 @@ export class Router {
          * the spell states no `TeleportMap`, so one spell fired from two maps
          * would fold two different room sets under one id — and the mean would
          * then be taken over one map's rooms while the chip named the other's.
-         * No spell in either shipped realm does it (`WorldGraph.test.ts` walks
+         * No spell in either shipped realm does it (`WorldGraph.*.test.ts` walks
          * the survey); a realm that did would have the spell dropped rather
          * than priced against the wrong rooms.
          */
@@ -2878,7 +2878,7 @@ export class Router {
    * as *no way*: it is a fixed point, just not the least one. From zero the
    * iterates rise to the true value, which is the standard reading for a
    * stochastic shortest path and the one a Monte-Carlo control agrees with
-   * (`WorldGraph.test.ts`: 20,000 plays of the asylum, 10.007 moves against a
+   * (`WorldGraph.*.test.ts`: 20,000 plays of the asylum, 10.007 moves against a
    * solved 10).
    *
    * Kept per goal and traveller, the door sweeps per traveller (`solved`,

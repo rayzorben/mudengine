@@ -1,5 +1,5 @@
 /**
- * The walk's test fixture, one definition each, for `Walker.test.ts` and the
+ * The walk's test fixture, one definition each, for `Walker.*.test.ts` and the
  * units' tests (todo 740): the configuration, a character standing in a room,
  * a route built a step at a time, a walker on a real queue that records what
  * reached the wire, and the per-test harness that builds and disposes them.
@@ -161,7 +161,7 @@ export interface Rig {
  * sends. `events` is laid over the recording ones; it may be a function of
  * the queue, for an event (a light, a ward) that proposes to it. `send`
  * replaces the recording, for a file that swaps its record mid-test
- * (`Walker.test.ts`). `afterRead` is the socket read's, for a test of a send
+ * (`Walker.*.test.ts`). `afterRead` is the socket read's, for a test of a send
  * held to the end of one (`StepRecall.test.ts`).
  */
 export function rig(

@@ -14,12 +14,7 @@ import type { NoticeSink } from '../../shared/decisionSettings';
 import { attacksFirst, type MobRule } from '../../shared/mobRules';
 import type { ProwessClass } from '../../shared/prowess';
 import type { RealmFamily } from '../../shared/realm';
-import {
-  chooseDebuff,
-  rankRoomSpells,
-  type DebuffChoice,
-  type RoomCaster
-} from '../../shared/roomspells';
+import { chooseDebuff, rankRoomSpells, type DebuffChoice, type RoomCaster } from './roomSpellRanks';
 import type { SpellTarget as ChoiceTarget } from '../../shared/spellchoice';
 import { resolveSpell, spellCost } from '../../shared/spellcraft';
 import { prowessSheetOf } from '../../shared/verdict';

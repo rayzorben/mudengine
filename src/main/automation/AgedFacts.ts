@@ -7,7 +7,7 @@
  * has read yet is the entry batch's to ask, never this. `StaleFacts` owes and
  * asks what this says is due.
  */
-import { readBy, type StaleFact } from '../../shared/staleness';
+import { readBy, type StaleFact } from './staleness';
 import type { BlockType } from '../../shared/blocks';
 import { askEveryMs, type AsksConfig } from '../../shared/asks';
 

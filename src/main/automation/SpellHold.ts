@@ -13,7 +13,7 @@ import type { SpellTarget } from './AttackSpells';
 import { t } from '../app/i18n';
 import type { CharacterState } from '../../shared/character';
 import type { NoticeSink } from '../../shared/decisionSettings';
-import { meleeFinishes, type MeleeFinish } from '../../shared/meleeFinishes';
+import { meleeFinishes, type MeleeFinish } from './meleeFinishes';
 import type { FightingClass } from '../../shared/prowess';
 import { prowessSheetOf, wieldedWeapon } from '../../shared/verdict';
 import { mobKey } from '../../shared/world';

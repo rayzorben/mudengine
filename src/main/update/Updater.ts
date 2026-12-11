@@ -35,7 +35,7 @@ import {
   type InstallLimits
 } from './installBuild';
 import { forget, readCommit, readStarting, writeCommit } from './pointers';
-import { BUILD_RENDERER, type UpdateLayout } from './updateLayout';
+import { BUILD_RENDERER, type UpdateLayout } from '../app/updateLayout';
 import { readSignedManifest } from './verify';
 
 /** `tuning.update`'s share of this. */

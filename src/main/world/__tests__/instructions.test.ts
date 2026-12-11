@@ -277,7 +277,7 @@ describe('a hidden exit that needs levers pulled', () => {
  *
  * Each shape below is one the survey found in *both* realm databases on this
  * machine, not one invented to exercise a regex: the counts are in
- * `WorldGraph.test.ts`'s shipped-realm survey, and a realm that stops holding
+ * `WorldGraph.*.test.ts`'s shipped-realm survey, and a realm that stops holding
  * them fails there.
  */
 describe('the conditions a character is born with or carries', () => {

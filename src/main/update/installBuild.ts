@@ -11,7 +11,7 @@ import { promisify } from 'node:util';
 import { gunzip } from 'node:zlib';
 
 import { writeWhole } from '../app/writeWhole';
-import { unpackTar, type TarEntry } from '../../shared/tar';
+import { unpackTar, type TarEntry } from './tar';
 import {
   asPictures,
   BUILD_FOLDERS,
@@ -25,7 +25,7 @@ import {
 } from '../../shared/update';
 import { errorMessage } from '../../shared/values';
 import { fetchBytes } from './fetchBytes';
-import { BUILD_FACTS, type UpdateLayout } from './updateLayout';
+import { BUILD_FACTS, type UpdateLayout } from '../app/updateLayout';
 import { sha256Hex } from './verify';
 
 const unzip = promisify(gunzip);

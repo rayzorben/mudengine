@@ -15,7 +15,7 @@
  */
 import type { CharacterState } from '../../../shared/character';
 import { gatesWords } from '../../../shared/gateWords';
-import { REFRESH } from '../../../shared/staleness';
+import { REFRESH } from '../staleness';
 import type { WalkHold } from '../../../shared/walk';
 import { roomAddress, type RoomId, type Route, type RouteStep } from '../../../shared/world';
 import { t } from '../../app/i18n';

@@ -1,5 +1,5 @@
 /**
- * The facts a sentence made stale (`src/shared/staleness.ts`), owed until a
+ * The facts a sentence made stale (`automation/staleness.ts`), owed until a
  * send carries their command or an answer reads them.
  *
  * Asked again on every status line while owed, because the stat screen's hold
@@ -8,7 +8,7 @@
  * the next level's price stayed unknown for four hours. A queued ask is the
  * same intent offered again (coalesced), so the re-offer costs nothing.
  */
-import { readBy, REFRESH, type StaleFact } from '../../shared/staleness';
+import { readBy, REFRESH, type StaleFact } from './staleness';
 import type { BlockType } from '../../shared/blocks';
 import type { CommandQueue } from './CommandQueue';
 import type { DecisionKind } from '../../shared/decisionSettings';
