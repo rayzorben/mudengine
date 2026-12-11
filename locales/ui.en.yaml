@@ -1249,6 +1249,14 @@ notices:
         many: 'Forgot {count} ways found by walking. Earlier versions could write the room a
           boat landed in as where a spell or other word led, so all were removed. A real one is
           noted again the next time it is walked.'
+      # 2026-12-11: the same repair, for a step after a sys go written from the room left (`memoryRepairs.ts`).
+      teleportWaysForgotten:
+        one: 'Forgot {count} way found by walking. Earlier versions could write a step taken
+          after a sys go as a way out of the room the sys go left, so all were removed. A real
+          one is noted again the next time it is walked.'
+        many: 'Forgot {count} ways found by walking. Earlier versions could write a step taken
+          after a sys go as a way out of the room the sys go left, so all were removed. A real
+          one is noted again the next time it is walked.'
     finds:
       invalidFile: '{fileName} is not a find log, so the log starts empty.'
       readError: 'Could not read {fileName}: {message}'

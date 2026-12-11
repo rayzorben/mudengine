@@ -353,7 +353,8 @@ describe('the repairs a memory file is given once', () => {
     const written = JSON.parse(fs.readFileSync(file, 'utf8'));
     expect(written.repaired).toEqual([
       'found-ways-forgotten-2026-10',
-      'late-ways-forgotten-2026-12'
+      'late-ways-forgotten-2026-12',
+      'teleport-ways-forgotten-2026-12'
     ]);
     expect(written.discoveries).toHaveLength(1);
 
@@ -386,6 +387,28 @@ describe('the repairs a memory file is given once', () => {
     const memory = new WorldMemory(file, 'test-realm', undefined, (m) => said.push(m));
     expect(memory.all.map((entry) => entry.command)).toEqual(['rope']);
     expect(said).toEqual([t('notices.world.memory.lateWaysForgotten.one', { count: 1 })]);
+    memory.close();
+  });
+
+  // Rayzor's file on OCI, 2026-12-11: both earlier repairs had run, then a step after a `sys go` was written.
+  it('forgets a step after a sys go written as a way after both earlier repairs ran', () => {
+    fs.mkdirSync(path.dirname(file), { recursive: true });
+    fs.writeFileSync(
+      file,
+      JSON.stringify({
+        version: 1,
+        realm: 'test-realm',
+        repaired: ['found-ways-forgotten-2026-10', 'late-ways-forgotten-2026-12'],
+        discoveries: [
+          discovery({ from: '1/863', command: 'u', to: '1/2150' }),
+          discovery({ reason: 'unknown-stock', command: 'rope', to: null })
+        ]
+      })
+    );
+    const said: string[] = [];
+    const memory = new WorldMemory(file, 'test-realm', undefined, (m) => said.push(m));
+    expect(memory.all.map((entry) => entry.command)).toEqual(['rope']);
+    expect(said).toEqual([t('notices.world.memory.teleportWaysForgotten.one', { count: 1 })]);
     memory.close();
   });
 

@@ -86,6 +86,10 @@ function rig(
       log.push('portalOwed');
       return queue.portalOwed;
     },
+    get goOwed() {
+      log.push('goOwed');
+      return queue.goOwed;
+    },
     answerRereadBehind: () => {
       log.push('rereadBehind');
       queue.answerRereadBehind();
@@ -219,6 +223,7 @@ describe('the order a room block spends what it is handed', () => {
       'stealth',
       'portalOwed',
       'teleport',
+      'goOwed',
       'wayBack'
     ]);
   });

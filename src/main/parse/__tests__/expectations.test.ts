@@ -273,13 +273,39 @@ describe('the command that might be a text exit', () => {
 });
 
 describe('a teleport', () => {
-  it('empties the queue and remembers where it said it was going, once', () => {
+  it('queues behind the step sent before it and remembers where it said it was going, once', () => {
     const memory = new Expectations();
     memory.observeCommand('n', inGame);
-    memory.observeCommand('sys go 5 1', inGame);
-    expect(memory.count).toBe(0);
+    // Reported as not a step: no walk is desynchronised by it.
+    expect(memory.observeCommand('sys go 5 1', inGame)).toBe(false);
+    expect(memory.count).toBe(2);
+    expect(memory.head()).toMatchObject({ kind: 'move', direction: 'n' });
+    expect(memory.portalOwed).toBe(true);
     expect(memory.takeTeleport()).toEqual({ map: 5, number: 1 });
     expect(memory.takeTeleport()).toBeNull();
+  });
+
+  // A town by name states no coordinates and is queued the same way.
+  it('queues a go to a town by name', () => {
+    const memory = new Expectations();
+    memory.observeCommand('sys go newh', inGame);
+    expect(memory.head()).toMatchObject({ kind: 'move', direction: null, command: 'sys go newh' });
+    expect(memory.promised).toBeNull();
+  });
+
+  // A menu answers with a menu, never a room.
+  it('queues nothing for a go typed at a menu', () => {
+    const memory = new Expectations();
+    memory.observeCommand('sys go newh', { ...inGame, atMenu: true });
+    expect(memory.count).toBe(0);
+  });
+
+  // What another `sys` command does is not modelled: it queues nothing and trusts nothing before it.
+  it('empties the queue on any other sys command', () => {
+    const memory = new Expectations();
+    memory.observeCommand('n', inGame);
+    memory.observeCommand('sys who', inGame);
+    expect(memory.count).toBe(0);
   });
 });
 
@@ -722,8 +748,8 @@ describe('the claim a bare Enter filed', () => {
 });
 
 /*
- * Todo 768: a `sys go` queues no claim, so the refusals that say it moved
- * nobody disarm its coordinates directly, and a portal's are its own room's.
+ * Todo 768: the refusals that say a typed `sys go` moved nobody disarm its
+ * coordinates and take its claim, and a portal's are its own room's.
  * Todo 769: a player's `Your command had no effect.` too, paired by the echo.
  */
 describe('a sys go the realm refused', () => {
@@ -735,14 +761,18 @@ describe('a sys go the realm refused', () => {
     const memory = new Expectations();
     memory.observeCommand('sys go 2 5', inGame);
     expect(memory.promised).toEqual({ map: 2, number: 5 });
+    expect(memory.count).toBe(1);
     heard(memory, 'sys-refused', 'Incorrect syntax');
     expect(memory.promised).toBeNull();
+    expect(memory.count).toBe(0);
 
     memory.observeCommand('sys go 2 5', inGame);
     memory.refused('st');
     expect(memory.promised).toEqual({ map: 2, number: 5 });
+    expect(memory.count).toBe(1);
     memory.refused('sys go 2 5');
     expect(memory.promised).toBeNull();
+    expect(memory.count).toBe(0);
   });
 
   it('leaves a portal’s coordinates to its own room', () => {

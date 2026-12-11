@@ -84,6 +84,7 @@ export type RoomClaims = Pick<
   | 'clearLooks'
   | 'promised'
   | 'portalOwed'
+  | 'goOwed'
   | 'answerRereadBehind'
 >;
 
@@ -949,8 +950,12 @@ export class RoomTracker {
        * the realm describes in full into the character's file. 49 exits
        * on each shipped realm, and none of them walked until the router
        * learned where they land.
+       *
+       * Nor is a room that arrives while a typed `sys go` is still owed: had
+       * the answer to a step sent ahead of the go been lost, this is the go's
+       * landing, read as that step's.
        */
-      if (answered?.kind !== 'move' || answered.landing === undefined) {
+      if ((answered?.kind !== 'move' || answered.landing === undefined) && !this.expect.goOwed) {
         this.notice(s.room, room, shoved ? null : (moved ?? said), located.candidates.length);
       }
     }

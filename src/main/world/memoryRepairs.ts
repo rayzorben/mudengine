@@ -43,6 +43,24 @@ const lateWaysForgotten: FileRepair = {
   apply: withoutWays
 };
 
+/**
+ * Every found way a third time (the user, 2026-12-11). A build without the fix
+ * filed no claim for a typed `sys go`, which on MajorMUD prints no room, so
+ * the next step's room, or the party leader's, was written as a way out of the
+ * room the go had left: `u` from the Dark Cave to Newhaven, Arena, and `u`
+ * from five rooms to the Temple Healer after a party's `sys go sil`. All seven
+ * ways in the OCI files were of this kind or a look's room read as a step, so
+ * all go.
+ */
+const teleportWaysForgotten: FileRepair = {
+  id: 'teleport-ways-forgotten-2026-12',
+  why: (count) =>
+    count === 1
+      ? t('notices.world.memory.teleportWaysForgotten.one', { count })
+      : t('notices.world.memory.teleportWaysForgotten.many', { count }),
+  apply: withoutWays
+};
+
 /** The file with every found way dropped and the rest kept. */
 function withoutWays(file: Parameters<FileRepair['apply']>[0]): ReturnType<FileRepair['apply']> {
   const rows = file['discoveries'];
@@ -57,4 +75,8 @@ function withoutWays(file: Parameters<FileRepair['apply']>[0]): ReturnType<FileR
 }
 
 /** In the order they run. A new step goes at the end, with an id never used before. */
-export const MEMORY_REPAIRS: readonly FileRepair[] = [foundWaysForgotten, lateWaysForgotten];
+export const MEMORY_REPAIRS: readonly FileRepair[] = [
+  foundWaysForgotten,
+  lateWaysForgotten,
+  teleportWaysForgotten
+];

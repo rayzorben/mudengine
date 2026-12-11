@@ -125,6 +125,9 @@ export type Expectation = (
  */
 type Claim = Expectation & { at: number; probedAt?: number };
 
+/** A typed `sys go` still owed its room: its claim, and the echoes since it went (`Expectations.go`). */
+type TypedGo = { claim: Claim; echo: EchoSince };
+
 /**
  * What a portal's echo and bare prompt say of it (`Expectations.unseen`).
  * `moved`: a `sys` teleport with nothing between the two. The server answers
@@ -178,6 +181,8 @@ const LOOK_WORDS = new Set(['l', 'lo', 'loo', 'look']);
 /** Compiled once: `observeCommand` reads every command that goes out. */
 const SPACES = /\s+/;
 const SYS_GOTO = /^sys\s+go(?:to)?\s+(\d{1,3})\s+(\d{1,6})\b/i;
+/** A `sys go`, to coordinates or to a town by name (`sys go newh`). */
+const SYS_GO = /^sys\s+go(?:to)?\b/i;
 
 /** The ten directions, for recognising a movement command. */
 export const MOVE_COMMANDS: Record<string, Direction> = {
@@ -342,13 +347,14 @@ export class Expectations {
   private typedUntil = 0;
   /** Whether the player asked to leave the realm and nothing has cancelled it. */
   private leaving = false;
+  /** Where the last `sys go` or portal said it was going, until a room answers it. */
+  private teleport: { map: number; number: number } | null = null;
   /**
-   * Where the last `sys go` said it was going, until a room answers it; with
-   * the `sys go` itself and the echoes since it went, since it queues no
-   * claim, so its refusal can disarm it (`refused`, `heard`: todos 768, 769).
-   * A portal's promise carries none.
+   * A typed `sys go`: its claim, and the echoes since it went, which pair it
+   * with a refusal that names nothing (`refused`, `heard`: todos 768, 769).
+   * Read through `owedGo`. A hinted portal has none.
    */
-  private teleport: { map: number; number: number; go?: EchoSince } | null = null;
+  private go: TypedGo | null = null;
   /** Which command the realm's echo says the lines after it answer (`answeringAfter`). */
   private answering: string | null = null;
   /** The walker's word that a command is a scripted teleport. See `hintTeleport`. */
@@ -419,6 +425,8 @@ export class Expectations {
    * sent it: the queue's `onSent` runs straight after the send that filed it.
    */
   private reread: RereadClaim | null = null;
+  /** The claim `reread` asks after, which `heard` moves when a portal's landing takes the Enter. */
+  private rereadFor: { claim: Claim } | null = null;
   /**
    * A portal's claim the realm answered with its echo and a bare prompt and no
    * room. MajorMUD's `sys go rhud` moves the character and prints nothing else
@@ -660,12 +668,27 @@ export class Expectations {
       const effect = movementEffect(command);
       if (effect === 'teleports') {
         this.unmodelled = null;
-        this.pending = [];
         this.looking = [];
         const target = SYS_GOTO.exec(trimmed);
-        this.teleport = target
-          ? { map: Number(target[1]), number: Number(target[2]), go: new EchoSince(trimmed) }
-          : null;
+        this.teleport = target ? { map: Number(target[1]), number: Number(target[2]) } : null;
+        if (SYS_GO.test(trimmed) && !context.atMenu) {
+          /*
+           * Queued behind what was sent before it, as a hinted portal is. The
+           * server answers in order, so a step still in flight is answered
+           * ahead of the go, and the go's room ahead of what was typed after.
+           * The queue used to be emptied here with no claim filed: Rayzor
+           * typed `sys go newh`, Enter and `u` behind a walk's `sw`, the `sw`'s
+           * dark room took the Enter's claim, and the Enter's room, Newhaven,
+           * Arena, was read as `u` out of the Dark Cave and learned (OmniverseBBS,
+           * `2026-12-11_04-25-27_rayzor_cleric.mudcap.jsonl` t=36530829).
+           */
+          const claim = this.push({ kind: 'move', direction: null, command: asEchoed(trimmed) });
+          this.go = { claim, echo: new EchoSince(trimmed) };
+        } else {
+          // Another `sys` command, or a go typed at a menu, which answers with a menu: nothing is filed,
+          // and since what it does is not modelled nothing sent before it is trusted.
+          this.pending = [];
+        }
         /*
          * A teleport moves the character further than any step, but it is not
          * a *step*: nothing in the realm data connects here to there, so a
@@ -751,7 +774,9 @@ export class Expectations {
         ? landing
         : this.push({ kind: 'reread', command: '' });
     // Owed while it is on the queue: whatever takes it off, a room or not, closes it.
-    this.reread = { owed: () => this.pending.includes(claim) };
+    const filed = { claim };
+    this.rereadFor = filed;
+    this.reread = { owed: () => this.pending.includes(filed.claim) };
   }
 
   /** The claim the latest bare Enter filed; null when it filed none. See `reread`. */
@@ -1148,8 +1173,12 @@ export class Expectations {
     if (this.hinted?.command === text) this.hinted = null;
     if (this.hintedTeleport?.command === text) this.hintedTeleport = null;
     if (this.hintedCast?.command === text) this.hintedCast = null;
-    // A `sys go` said out loud moved nobody, and queued no claim to match (todo 768).
-    if (this.teleport?.go?.command === text) this.teleport = null;
+    // A `sys go` said out loud moved nobody (todo 768).
+    const go = this.owedGo;
+    if (go?.echo.command === text) {
+      this.dropGo(go);
+      return true;
+    }
     /*
      * A re-read cannot be refused, so one queued ahead of the command this
      * names is one whose room block never arrived — the same reading
@@ -1237,12 +1266,13 @@ export class Expectations {
   }
 
   /**
-   * Every block, for the two answers that say a `sys go` moved nobody; left
-   * armed, its coordinates placed the next dark room there.
+   * Every block, for the two answers that say a typed `sys go` moved nobody
+   * (`dropGo`); left armed, its coordinates placed the next dark room there,
+   * and its claim would take the next step's room.
    *
    * `sys-refused` (a room it lacks, bad syntax, a live realm; todo 768) only
    * ever answers a `sys` command, and answers come in order, so while a go's
-   * coordinates are armed it is that go's. An earlier `sys` still unanswered
+   * claim is owed it is that go's. An earlier `sys` still unanswered
    * would cost the go its coordinates, never place a wrong room.
    *
    * `Your command had no effect.` is a player's answer to any `sys` (todo 769,
@@ -1256,13 +1286,11 @@ export class Expectations {
    * `autocombat-refused` (stock MajorMUD, an attack still on) is paired the same way.
    */
   heard(block: Pick<Block, 'type' | 'text'>): void {
-    const go = this.teleport?.go;
-    if (go !== undefined) {
-      go.heard(block, this.answering);
+    const go = this.owedGo;
+    if (go !== null) {
+      go.echo.heard(block, this.answering);
       const moments = block.type === 'command-no-effect' || block.type === 'autocombat-refused';
-      if (block.type === 'sys-refused' || (moments && go.answers)) {
-        this.teleport = null;
-      }
+      if (block.type === 'sys-refused' || (moments && go.echo.answers)) this.dropGo(go);
     }
     const head = this.pending[0];
     if (
@@ -1273,8 +1301,17 @@ export class Expectations {
       this.answering !== null &&
       asEchoed(this.answering) === asEchoed(head.command)
     ) {
-      this.unseen = head;
-      this.unseenMoved = this.echoedLast && movementEffect(head.command) === 'teleports';
+      const moved = this.echoedLast && movementEffect(head.command) === 'teleports';
+      const behind = this.pending[1];
+      if (moved && behind?.kind === 'reread') {
+        // An Enter or a look already sent behind a go that moved prints the
+        // landing, so its room is the go's answer and nothing more is asked.
+        this.pending.splice(1, 1);
+        if (this.rereadFor?.claim === behind) this.rereadFor.claim = head;
+      } else {
+        this.unseen = head;
+        this.unseenMoved = moved;
+      }
     }
     const slot = this.unmodelled;
     if (slot !== null && echoes(answeringAfter(block, null), slot.text)) {
@@ -1282,6 +1319,26 @@ export class Expectations {
     }
     this.echoedLast = answeringAfter(block, null) !== null;
     this.answering = answeringAfter(block, this.answering);
+  }
+
+  /** The typed `sys go` whose claim is still on the queue, or null. */
+  private get owedGo(): TypedGo | null {
+    if (this.go !== null && !this.pending.includes(this.go.claim)) this.go = null;
+    return this.go;
+  }
+
+  /** Whether a typed `sys go` is still waiting on its room. */
+  get goOwed(): boolean {
+    return this.owedGo !== null;
+  }
+
+  /** A typed `sys go` the realm refused: its claim and its coordinates go, since no room is coming. */
+  private dropGo(go: Pick<TypedGo, 'claim'>): void {
+    const at = this.pending.indexOf(go.claim);
+    if (at >= 0) this.pending.splice(at, 1);
+    if (at === 0) this.answeredAt = Date.now();
+    this.teleport = null;
+    this.go = null;
   }
 
   /** The portal that landed with no room shown and no Enter asked for yet (`unseen`), or null. */

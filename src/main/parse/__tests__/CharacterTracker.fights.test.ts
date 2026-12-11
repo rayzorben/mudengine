@@ -2252,6 +2252,57 @@ describe('learning what the realm data does not have', () => {
     expect(found).toEqual([]);
   });
 
+  /*
+   * Rayzor typed `sys go newh`, Enter and `u` while a walk's `sw` was still in
+   * flight (OmniverseBBS, `2026-12-11_04-25-27_rayzor_cleric.mudcap.jsonl`
+   * t=36530829). The go emptied the queue, the `sw`'s room took the Enter's
+   * claim, and the Enter's room was read as `u` out of the cave:
+   *
+   *     │ Learned: "u" leads from Dark Cave to Newhaven, Arena.
+   */
+  it('learns nothing from a step typed behind a `sys go` and its Enter', () => {
+    const { tracker, found, feed, send } = learner();
+    feed(['Location:            1,10', ...AT_CLIFF]);
+    send('n');
+    send('sys go ledge');
+    tracker.observeReread();
+    send('u');
+    feed([...AT_NORTH, '[HP=100]:sys go ledge', '[HP=100]:']);
+    // The Enter already sent prints the landing, so no second one is asked for.
+    expect(tracker.landedUnseen).toBeNull();
+    expect(tracker.lastReread?.owed()).toBe(true);
+    feed(['', ...AT_LEDGE]);
+    expect(tracker.lastReread?.owed()).toBe(false);
+    expect(found).toEqual([]);
+    expect(tracker.current.room.number).toBe(12);
+    // Positive control: the `u` is still owed, and its room answers it.
+    expect(tracker.pendingMoves).toBe(1);
+    feed(['[HP=100]:u', ...AT_CLIFF]);
+    expect(found).toEqual([]);
+    expect(tracker.current.room.number).toBe(10);
+    expect(tracker.pendingMoves).toBe(0);
+  });
+
+  /*
+   * Soul typed `sys go newh` and then `u` with no Enter (OmniverseBBS,
+   * `2026-12-11_04-34-32_soulrange.mudcap.jsonl` t=4385062): the echo, a bare
+   * prompt, and the `u`'s room, written as `u` out of the Halls of the Dead.
+   * The bare prompt says the go landed unseen, and the session asks for the room.
+   */
+  it('learns nothing from a step typed after a `sys go` that printed no room', () => {
+    const { tracker, found, feed, send } = learner();
+    feed(['Location:            1,10', ...AT_CLIFF]);
+    send('sys go ledge');
+    feed(['sys go ledge', '[HP=100]:']);
+    expect(tracker.landedUnseen).toBe('moved');
+    tracker.observeReread();
+    send('u');
+    feed(['', ...AT_LEDGE, '[HP=100]:u', ...AT_CLIFF]);
+    expect(found).toEqual([]);
+    expect(tracker.current.room.number).toBe(10);
+    expect(tracker.pendingMoves).toBe(0);
+  });
+
   it('learns a compass exit the data does not have', () => {
     const { found, feed, send } = learner();
     feed(['Location:            1,10', ...AT_CLIFF]);
