@@ -9688,6 +9688,8 @@ automation:
     memberSaysHere: '{member} says they are in this room; reading the room again to find them.'
     memberSaysHereOff: '{member} says they are in this room. Automation is off; not reading the room again.'
     reasonLookForMember: '{member} says they are in this room'
+    memberEntered: '{member} is in the realm and the room has not listed them; reading the room again in case they stand here.'
+    reasonLookForEntered: 'the game prints nothing here when {member} enters the realm'
     memberGaveUp: '{member} was not back in the party within {minutes} min; not inviting them again.'
     leaderGaveUp: '{leader} did not invite this character within {minutes} min; not joining them again.'
     # Todo 67: an exit whose spell lands each member in a room of their own.

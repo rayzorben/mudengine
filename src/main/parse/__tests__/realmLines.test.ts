@@ -209,6 +209,29 @@ describe('who is seen here', () => {
     expect(names(tracker)).toEqual(expect.arrayContaining(['coral lobster', 'Yang']));
   });
 
+  // Rayzor's log, OCI, 2026-12-11 03:19:35 to 03:19:40: Yang came back into the realm beside him.
+  it('puts a player the roster lists in the room when they cast', () => {
+    const { read, tracker } = session('majormud');
+    read('White Marble Corridor');
+    read('Obvious exits: south, west');
+    read('Yang just entered the Realm.');
+    expect(names(tracker)).toEqual([]);
+    expect(read('Yang casts protection from evil on Yang!').type).toBe('spell-cast');
+    expect(names(tracker)).toEqual(['Yang']);
+    read('Yang moves to cast turn undead upon tortured spirit.');
+    expect(names(tracker)).toEqual(['Yang']);
+  });
+
+  // The positive control is the case above: the same line with Yang on the roster.
+  it('leaves a caster the roster does not list, and this character, out of the room', () => {
+    const { read, tracker } = session('majormud');
+    read('White Marble Corridor');
+    read('Obvious exits: south, west');
+    expect(read('Yang casts protection from evil on Yang!').type).toBe('spell-cast');
+    expect(read('You cast illuminate!').type).toBe('spell-cast');
+    expect(names(tracker)).toEqual([]);
+  });
+
   it('reads a bash the room saw work as the door open, not a call for help', () => {
     const { read, tracker } = session('paradigm');
     read('Dark Alley');

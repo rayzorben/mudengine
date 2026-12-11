@@ -267,7 +267,8 @@ describe('picking up after a lost connection', () => {
     const lists = (): number => seen().match(/\bpar(ty)?\r\n/g)?.length ?? 0;
     const prompt = '[HP=114/135,MA=9/123]:' + PROMPT_REPAINT;
     // The bare Enter each walking in asks for (`ArrivalReread`), answered.
-    const rereads = (): number => seen().match(/(^|\n)\r\n/g)?.length ?? 0;
+    // A lookbehind, so two Enters one after the other count as two.
+    const rereads = (): number => seen().match(/(?<=^|\n)\r\n/g)?.length ?? 0;
     const answerReread = async (count: number): Promise<void> => {
       await until(() => rereads() >= count);
       socket.write(prompt);
@@ -307,6 +308,8 @@ describe('picking up after a lost connection', () => {
     await until(() => /invite Brakkle\r\n/.test(seen()));
     expect(manager.character.room.occupants.filter((o) => o.name === 'Brakkle')).toHaveLength(1);
     await answerReread(2);
+    // And the one that goes with the first `@where` to him (`MemberWhere`).
+    await answerReread(3);
 
     const joined = lists();
     socket.write('Brakkle started to follow you.\r\n' + prompt);

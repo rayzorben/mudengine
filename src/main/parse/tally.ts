@@ -28,13 +28,7 @@ import {
 } from '../../shared/tally';
 import { figure } from '../../shared/values';
 import { tuning } from '../app/tuning';
-
-/** `You` and this character's own name are the same swing, said to two audiences. */
-function isSelf(who: string | undefined, state: CharacterState): boolean {
-  if (who === undefined) return false;
-  if (/^you$/i.test(who)) return true;
-  return state.name !== null && who.toLowerCase() === state.name.toLowerCase();
-}
+import { isSelf } from './self';
 
 /** A figure added to a total: one the line did not state adds nothing. */
 function int(value: string | undefined): number {

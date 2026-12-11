@@ -2011,7 +2011,7 @@ export class CharacterTracker {
        * rather than found out the expensive way.
        */
       case 'spell-cast':
-        return this.effects.cast(s, g, block.at);
+        return this.room.afterCast(s, this.effects.cast(s, g, block.at), g['caster']);
 
       /*
        * The per-spell onset sentence, printed the instant a buff lands. Its

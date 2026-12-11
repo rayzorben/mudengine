@@ -8,7 +8,8 @@
  * last seen in without finding them; never twice within
  * `tuning.remotes.whereAgainMs`. The answer's room is where `ReturnToMember`
  * walks, and until it comes that walk waits (`unsettled`). A member who says
- * they stand in this room is looked for by printing the room again.
+ * they stand in this room is looked for by printing the room again, and so is
+ * each member, once per connection, with their first `@where`.
  * `mudengine-automation` › parts/remotes.md.
  */
 import { t } from '../app/i18n';
@@ -44,6 +45,8 @@ export class MemberWhere {
   private readonly asked = new Map<string, Asked>();
   /** Members a command was refused for as not here since they were last asked, lower-cased. */
   private readonly missed = new Set<string>();
+  /** Members the room was printed again for on this connection, lower-cased. */
+  private readonly looked = new Set<string>();
   /** When the realm was entered on this connection, until which nobody's being in it is known. */
   private enteredAt: number | null = null;
 
@@ -63,6 +66,7 @@ export class MemberWhere {
   reset(): void {
     this.asked.clear();
     this.missed.clear();
+    this.looked.clear();
     this.enteredAt = null;
   }
 
@@ -102,7 +106,35 @@ export class MemberWhere {
       this.asked.set(key, { at: now, from: here });
       this.missed.delete(key);
       this.events.notice?.(t('automation.party.askWhere', { member: who }), REJOIN);
+      this.lookOnce(who);
     }
+  }
+
+  /**
+   * The room is printed again for a member the first time they are asked on a
+   * connection. Stock MajorMUD prints nothing to the room when a player comes
+   * back into the realm, and Yang's `@where` answer from a room too dark to
+   * read had no exits or address, so Rayzor did not know Yang stood beside
+   * him and ran south alone at 32% health (OCI, 2026-12-11 03:19:50).
+   */
+  private lookOnce(who: string): void {
+    const key = who.toLowerCase();
+    if (this.looked.has(key)) return;
+    const taken = this.look(t('automation.party.reasonLookForEntered', { member: who }));
+    if (!taken) return;
+    this.looked.add(key);
+    this.events.notice?.(t('automation.party.memberEntered', { member: who }), REJOIN);
+  }
+
+  /** Print the room again, to list who stands in it; whether the queue took it. */
+  private look(reason: string): boolean {
+    return this.queue.enqueue({
+      command: REREAD_ROOM,
+      priority: 'probe',
+      coalesceKey: 'party:where:look',
+      reason,
+      decision: REJOIN
+    });
   }
 
   /**
@@ -133,13 +165,7 @@ export class MemberWhere {
       this.events.notice?.(t('automation.party.memberSaysHereOff', { member: who }), REJOIN);
       return;
     }
-    const taken = this.queue.enqueue({
-      command: REREAD_ROOM,
-      priority: 'probe',
-      coalesceKey: 'party:where:look',
-      reason: t('automation.party.reasonLookForMember', { member: who }),
-      decision: REJOIN
-    });
+    const taken = this.look(t('automation.party.reasonLookForMember', { member: who }));
     if (taken) this.events.notice?.(t('automation.party.memberSaysHere', { member: who }), REJOIN);
   }
 

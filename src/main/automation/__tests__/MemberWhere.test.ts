@@ -112,7 +112,24 @@ describe('asking a member the party is owed back where they are', () => {
     where.onCharacter(at(HALLWAY));
     where.onCharacter(at(HALLWAY));
     expect(asked).toEqual(['Yang']);
-    expect(notices).toEqual([t('automation.party.askWhere', { member: 'Yang' })]);
+    expect(notices).toEqual([
+      t('automation.party.askWhere', { member: 'Yang' }),
+      t('automation.party.memberEntered', { member: 'Yang' })
+    ]);
+  });
+
+  // Rayzor and Yang, OCI, 2026-12-11 03:19:35: both came back into 6/978 and the room listed nobody.
+  it('prints the room again with the first question of a connection, and only then', () => {
+    where.onCharacter(at(HALLWAY));
+    expect(queued).toEqual([REREAD_ROOM]);
+    // Found and gone again: asked afresh, and the room is not printed a second time.
+    where.onCharacter(at(HALLWAY, ['Yang']));
+    where.onCharacter(at(HALLWAY));
+    expect(asked).toEqual(['Yang', 'Yang']);
+    expect(queued).toEqual([REREAD_ROOM]);
+    where.reset();
+    where.onCharacter(at(HALLWAY));
+    expect(queued).toEqual([REREAD_ROOM, REREAD_ROOM]);
   });
 
   // The positive control for each is the case above, on the same rig.

@@ -49,6 +49,7 @@ import { LookArrivals } from './lookArrivals';
 import { moverName } from './movers';
 import { ladderInput, promisedRoom, spendsPromise } from './nameLine';
 import { RoomChain } from './roomChain';
+import { isSelf } from './self';
 import { confirmedBy } from './lastRoom';
 
 /** What the wire observed about one thing, beside its name (`WorldGraph.buildItemEntity`). */
@@ -1205,6 +1206,27 @@ export class RoomTracker {
     const [entry] = this.classify([name], state.online);
     if (entry === undefined) return state.room;
     return { ...state.room, occupants: [...state.room.occupants, entry] };
+  }
+
+  /**
+   * `spell-cast`: what the cast made of the state (`cast`, null for nothing),
+   * with the player who cast in the room. Stock MajorMUD prints nothing to
+   * the room when a player comes back into the realm, so `Yang casts
+   * protection from evil on Yang!` was the room's only word that Yang stood
+   * beside Rayzor (OCI, 2026-12-11 03:19:37). Only a caster the roster
+   * lists: a monster's death spell is printed after its kill.
+   */
+  afterCast(
+    s: CharacterState,
+    cast: CharacterState | null,
+    caster: string | undefined
+  ): CharacterState | null {
+    const state = cast ?? s;
+    if (caster === undefined || isSelf(caster, state)) return cast;
+    const [entry] = this.classify([caster], state.online);
+    if (entry?.kind !== 'player') return cast;
+    const room = this.withOccupant(state, caster);
+    return room === state.room ? cast : { ...state, room };
   }
 
   /**
