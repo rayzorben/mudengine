@@ -143,7 +143,9 @@ describe('a lap through the dark', () => {
 
   /* `AutoLight` casts illuminate at the dark step, so its light ball counts as carried. */
   it('buys nothing where a spell the character knows makes a light that reads the way', () => {
-    castable = [{ spell: 'illuminate', short: 'illu', mana: 4, item: 'light ball', reach: 100 }];
+    castable = [
+      { kind: 'item', spell: 'illuminate', short: 'illu', mana: 4, item: 'light ball', reach: 100 }
+    ];
     const knows = (name: string): CharacterState => ({
       ...character([]),
       spellbook: [{ name, short: null, level: 2, cost: 4 }]
@@ -153,6 +155,23 @@ describe('a lap through the dark', () => {
     expect(notices).toEqual([]);
     // Positive control: the same realm and a spellbook without it buys.
     loopOver(CAVE, knows('magic missile'));
+    expect(collected).toHaveLength(1);
+  });
+
+  /* Starlight is `RoomIllu` 175 on its caster; up, it is already in the sight the way is weighed by. */
+  it('counts a spell that lights its caster once, whether or not it is up', () => {
+    castable = [{ kind: 'self', spell: 'starlight', short: 'star', mana: 4, reach: 175 }];
+    const druid = (lit: boolean): CharacterState => ({
+      ...character([]),
+      spellbook: [{ name: 'starlight', short: 'star', level: 1, cost: 4 }],
+      buffs: lit ? [{ spell: 'starlight', by: null, appliedAt: 0 }] : [],
+      sight: sightOf(lit ? 175 : 0, [], true)
+    });
+    loopOver(CAVE, druid(false));
+    loopOver(CAVE, druid(true));
+    expect(collected).toEqual([]);
+    // −340 is read at −165 with starlight up; counted again it would read as lit, and nothing bought.
+    loopOver([step('1/2'), step('1/3', -340), step('1/4')], druid(true));
     expect(collected).toHaveLength(1);
   });
 

@@ -17,7 +17,7 @@ import type { SafetyDecision } from '../../shared/automation';
 import type { NoticeSink } from '../../shared/decisionSettings';
 import type { CharacterState } from '../../shared/character';
 import type { AutomationConfig } from '../../shared/config';
-import { castAsCarried, knownCastLights, type CastLight } from '../../shared/castLight';
+import { castable, castAsCarried, knownCastLights, type CastLight } from '../../shared/castLight';
 import { carriedLights, type CarriedLight } from '../../shared/light';
 import {
   darkWay,
@@ -35,7 +35,7 @@ import type { Wanted } from './ItemErrand';
 export interface LightPlanner {
   /** The realm's lights a shop stocks, with their reach and uses. */
   lights(): readonly RealmLight[];
-  /** The realm's spells that hand over a light (`world/castLights.ts`). */
+  /** The realm's spells that hand over a light or are one (`world/castLights.ts`). */
   castLights(): readonly CastLight[];
   /** The counters stocking any of `items`, nearest first. */
   counters(items: readonly number[]): ReadonlyArray<BuyingPlace & { item: number }>;
@@ -192,11 +192,13 @@ export class LightAhead {
 
   /**
    * The lights in the pack, and the ones a spell this character knows would
-   * put there: `AutoLight` casts illuminate at the dark step, so no torch is
-   * bought for a way its light ball reads.
+   * make: `AutoLight` casts illuminate or starlight at the dark step, so no
+   * torch is bought for a way that light reads. A starlight already up is in
+   * the sight the way was weighed by, and is not counted again here.
    */
   private lightsHeld(state: CharacterState): CarriedLight[] {
-    const cast = knownCastLights(state.spellbook, this.planner.castLights());
+    const known = knownCastLights(state.spellbook, this.planner.castLights());
+    const cast = castable(known, state.buffs);
     return [...carriedLights(state.inventory.items), ...cast.map(castAsCarried)];
   }
 

@@ -457,12 +457,13 @@ describe('whether a light is coming', () => {
  */
 describe('a light a spell makes', () => {
   const ILLUMINATE = {
+    kind: 'item',
     spell: 'illuminate',
     short: 'illu',
     mana: 4,
     item: 'light ball',
     reach: 100
-  };
+  } as const;
   const casting = (): AutoLight =>
     new AutoLight(movement(), true, queue, {
       decided: (decision) => decisions.push(decision),
@@ -565,6 +566,143 @@ describe('a light a spell makes', () => {
     const lit = ball({ equipped: true, slot: 'Readied', charges: 700 });
     expect(casting().couldReady(mage([lit]))).toBe(false);
     expect(make().couldReady(mage())).toBe(false);
+  });
+});
+
+/*
+ * Starlight, spell 26 in stock MajorMUD and Paradigm: `RoomIllu` 175 on its
+ * caster while it is up, which the tracker adds to `sight.vision`. Realm
+ * databases and GreaterMUD source, 2026-12-10; no capture of the cast.
+ */
+describe('a spell that lights its caster', () => {
+  const STARLIGHT = {
+    kind: 'self',
+    spell: 'starlight',
+    short: 'star',
+    mana: 4,
+    reach: 175
+  } as const;
+  const casting = (): AutoLight =>
+    new AutoLight(movement(), true, queue, {
+      decided: (decision) => decisions.push(decision),
+      castLights: () => [STARLIGHT]
+    });
+  /** A druid; `lit` is starlight up, as the tracker states it. */
+  const druid = (
+    items: ItemEntity[] = [],
+    mana: number | null = 20,
+    lit = false
+  ): CharacterState => {
+    const state = character(items, lit ? STARLIGHT.reach : 0);
+    return {
+      ...state,
+      vitals: { ...state.vitals, mana },
+      spellbook: [{ name: 'starlight', short: 'star', level: 1, cost: 4 }],
+      buffs: lit ? [{ spell: 'starlight', by: null, appliedAt: 0 }] : []
+    };
+  };
+  const SEWER = { name: 'Sewer Tunnel', light: -175 };
+
+  it('casts it ahead of a dark step with nothing carried, and lights nothing behind it', () => {
+    casting().beforeStep(SEWER, druid());
+    drain();
+    expect(sent).toEqual(['star']);
+    expect(offers.decisionOf('star')).toBe('light-lit');
+    expect(decisions).toEqual([expect.objectContaining({ action: 'light', acted: true })]);
+  });
+
+  it('casts nothing while it is up, and casts again once it has faded', () => {
+    const auto = casting();
+    auto.beforeStep(SEWER, druid([], 20, true));
+    drain();
+    expect(sent).toEqual([]);
+    expect(decisions).toEqual([]);
+    auto.beforeStep(SEWER, druid());
+    drain();
+    expect(sent).toEqual(['star']);
+  });
+
+  it('is not cast again over a room still too dark with it up', () => {
+    const auto = casting();
+    auto.beforeStep({ name: 'Black Pit', light: -340 }, druid([], 20, true));
+    drain();
+    expect(sent).toEqual([]);
+    expect(decisions.at(-1)?.refused).toBe(t('automation.light.refusalNothingCarried'));
+    expect(auto.couldReady(druid([], 20, true))).toBe(false);
+  });
+
+  it('lights a carried torch that would do in its place', () => {
+    casting().beforeStep(SEWER, druid([torch()]));
+    drain();
+    expect(sent).toEqual(['light torch']);
+  });
+
+  it('is cast over a lit torch that does not reach, and the torch stays', () => {
+    const lit = torch({ equipped: true, slot: 'Readied', charges: 5 });
+    casting().beforeStep({ name: 'Deep Cave', light: -300 }, druid([lit]));
+    drain();
+    expect(sent).toEqual(['star']);
+  });
+
+  it('is not cast on mana the status line says is short, and says what it costs', () => {
+    casting().beforeStep(SEWER, druid([], 3));
+    drain();
+    expect(sent).toEqual([]);
+    expect(decisions.at(-1)?.refused).toBe(
+      t('automation.light.refusalCastManaSelf', { spell: 'starlight', mana: 4 })
+    );
+  });
+
+  it('looks once it is up in a room the game would not describe', () => {
+    const auto = casting();
+    const base = druid();
+    const dark: CharacterState = { ...base, room: { ...base.room, light: 'pitch black' } };
+    auto.onCharacter(dark, false);
+    drain();
+    expect(sent).toEqual(['star']);
+    // Nothing is looked at until the spell is up.
+    auto.onCharacter({ ...dark, vitals: { ...dark.vitals, mana: 16 } }, false);
+    drain();
+    expect(sent).toEqual(['star']);
+    const lit = druid([], 16, true);
+    const litDark: CharacterState = { ...lit, room: dark.room };
+    auto.onCharacter(litDark, false);
+    drain();
+    expect(sent).toEqual(['star', 'l']);
+    // Once: the phrase is restated until the look is answered.
+    auto.onCharacter(litDark, false);
+    drain();
+    expect(sent).toEqual(['star', 'l']);
+  });
+
+  it('does not look after a cast made ahead of a step from a room already read', () => {
+    const auto = casting();
+    auto.beforeStep(SEWER, druid());
+    auto.onCharacter(druid([], 16, true), false);
+    drain();
+    expect(sent).toEqual(['star']);
+  });
+
+  it('asks again after the cast failed, once the first ask expired', () => {
+    const auto = casting();
+    const base = druid();
+    const dark: CharacterState = { ...base, room: { ...base.room, light: 'very dark' } };
+    auto.onCharacter(dark, false);
+    drain();
+    auto.onBlock(block('spell-failed', { spell: 'starlight' }), dark);
+    expect(decisions.at(-1)?.refused).toBe(
+      t('automation.light.castMissed', { spell: 'starlight' })
+    );
+    vi.advanceTimersByTime(5000);
+    auto.onCharacter(dark, false);
+    drain();
+    expect(sent).toEqual(['star', 'star']);
+  });
+
+  it('tells the walk a light is coming, and not once it is up', () => {
+    expect(casting().couldReady(druid())).toBe(true);
+    expect(casting().couldReady(druid([], 3))).toBe(false);
+    expect(casting().couldReady(druid([], 20, true))).toBe(false);
   });
 });
 

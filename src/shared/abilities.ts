@@ -419,6 +419,9 @@ export const SHOCK_MESSAGE_ABILITY = 137;
  */
 export const DESC_MESSAGE_ABILITY = 115;
 
+/** `StartMsg`: the `Messages` row a cast prints as it lands. */
+export const START_MESSAGE_ABILITY = 120;
+
 /**
  * `Recharge`: the uses a charged item gets back at each cleanup
  * (`ItemManager.RechargeAll` from `GMUDServer.DoCleanup`, `A new day has

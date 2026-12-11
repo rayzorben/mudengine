@@ -53,7 +53,7 @@
  * over a light is cast (illuminate's light ball; `src/shared/castLight.ts`),
  * and `light <item>` goes out behind it, since the server says nothing when
  * the item lands. A cast that fails or is refused is asked again once the
- * first ask has expired.
+ * first ask has expired. Starlight is the cast alone (`castSelf`).
  *
  * Proposes to `CommandQueue`; nothing here touches a socket. `movement` band
  * for the two that must precede a step, `probe` for the look and the
@@ -64,7 +64,16 @@ import { t } from '../app/i18n';
 import { tuning } from '../app/tuning';
 import type { Block } from '../../shared/blocks';
 import type { SafetyDecision } from '../../shared/automation';
-import { chooseCast, hasManaFor, knownCastLights, type CastLight } from '../../shared/castLight';
+import {
+  castable,
+  chooseCast,
+  handsOver,
+  hasManaFor,
+  knownCastLights,
+  spellVision,
+  type CastLight,
+  type SpellLight
+} from '../../shared/castLight';
 import { isBlinding, type CharacterState } from '../../shared/character';
 import type { MovementConfig } from '../../shared/config';
 import {
@@ -88,7 +97,7 @@ export interface LightEvents {
   escaping?(): boolean;
   /** Whether a move is outstanding; see `SearchEvents.moveInFlight`. */
   moveInFlight?(): boolean;
-  /** The realm's spells that hand over a light (`world/castLights.ts`). */
+  /** The realm's spells that hand over a light or are one (`world/castLights.ts`). */
   castLights?(): readonly CastLight[];
 }
 
@@ -127,6 +136,8 @@ export class AutoLight implements SessionModule {
   private castSpell: string | null = null;
   /** When a cast that failed or was refused may be asked again in the same room. */
   private castAgainAt = 0;
+  /** A spell cast to light a room the server would not describe, owed one `l` once it is up. */
+  private lookOwed: SpellLight | null = null;
 
   constructor(
     private config: MovementConfig,
@@ -151,6 +162,7 @@ export class AutoLight implements SessionModule {
     this.asked = null;
     this.castSpell = null;
     this.castAgainAt = 0;
+    this.lookOwed = null;
   }
 
   /**
@@ -186,6 +198,7 @@ export class AutoLight implements SessionModule {
       this.extinguishedIn = null;
       this.lastKey = null;
     }
+    this.lookBy(state);
     const phrase = state.room.light;
 
     if (phrase !== null) {
@@ -234,6 +247,11 @@ export class AutoLight implements SessionModule {
     const item = block.groups['item'];
     if (item === undefined) return;
     if (!carriedLights(state.inventory.items).some((light) => light.name === item)) return;
+    this.look(item);
+  }
+
+  /** One `l` by a light just lit in a room the server would not describe. */
+  private look(item: string): void {
     this.queue.enqueue({
       command: 'l',
       priority: 'probe',
@@ -242,6 +260,18 @@ export class AutoLight implements SessionModule {
       reason: t('automation.light.reasonLook', { item }),
       decision: 'light-lit'
     });
+  }
+
+  /**
+   * The same `l` for a spell that lights its caster, once it is up: the
+   * tracker reads `You are surrounded by a shimmering light!` as the spell,
+   * and nothing reprints the room.
+   */
+  private lookBy(state: CharacterState): void {
+    const cast = this.lookOwed;
+    if (cast === null || spellVision([cast], state.buffs) === 0) return;
+    this.lookOwed = null;
+    if (isBlinding(state.room.light)) this.look(cast.spell);
   }
 
   /**
@@ -277,10 +307,14 @@ export class AutoLight implements SessionModule {
     return cast !== null && hasManaFor(cast, state);
   }
 
-  /** The light spell this character knows that would do for a room at `level`, or null. */
+  /**
+   * The light spell this character knows that would do for a room at `level`,
+   * or null. Never one already up: its light is in `sight.vision`.
+   */
   private castFor(level: number | undefined, state: CharacterState): CastLight | null {
     const known = knownCastLights(state.spellbook, this.events.castLights?.() ?? []);
-    return chooseCast(level, state.sight?.vision ?? 0, known, this.config.lightDimRooms);
+    const casts = castable(known, state.buffs);
+    return chooseCast(level, state.sight?.vision ?? 0, casts, this.config.lightDimRooms);
   }
 
   /**
@@ -474,20 +508,53 @@ export class AutoLight implements SessionModule {
   ): void {
     const key = `${room}|cast|${cast.spell}`;
     if (!hasManaFor(cast, state)) {
-      const short = { spell: cast.spell, item: cast.item, mana: cast.mana ?? 0 };
-      this.decline(`${key}|mana`, where, t('automation.light.refusalCastMana', short));
+      const short = { spell: cast.spell, mana: cast.mana ?? 0 };
+      const refusal = handsOver(cast)
+        ? t('automation.light.refusalCastMana', { ...short, item: cast.item })
+        : t('automation.light.refusalCastManaSelf', short);
+      this.decline(`${key}|mana`, where, refusal);
       return;
     }
     if (this.lastKey === key && this.now() - this.litAt < tuning().light.expiresMs) return;
     this.lastKey = key;
     const command = castWord(cast.spell, state.spellbook, () => cast.short);
-    this.light(cast.item, where, priority, lights, { command, spell: cast.spell });
+    if (handsOver(cast)) {
+      this.light(cast.item, where, priority, lights, { command, spell: cast.spell });
+    } else {
+      this.castSelf(cast, command, where, priority, isBlinding(state.room.light));
+    }
     this.events.decided?.({
       at: this.now(),
       action: 'light',
       because: t('automation.light.becauseDark', { room: where }),
       acted: true
     });
+  }
+
+  /**
+   * A spell that lights its caster: the cast alone. A light still readied
+   * stays, since the server adds both to the room's level. `unread` owes the
+   * `l` for a room standing undescribed.
+   */
+  private castSelf(
+    cast: SpellLight,
+    command: string,
+    where: string,
+    priority: 'movement' | 'probe',
+    unread: boolean
+  ): void {
+    this.queue.enqueue({
+      command,
+      priority,
+      coalesceKey: 'light:cast',
+      expiresAt: this.now() + tuning().light.expiresMs,
+      reason: t('automation.light.reasonCastSelf', { spell: cast.spell, room: where }),
+      decision: 'light-lit'
+    });
+    this.litAt = this.now();
+    this.asked = null;
+    this.castSpell = cast.spell;
+    this.lookOwed = unread ? cast : null;
   }
 
   /** Nothing lit for `where`, recorded once per `key`. */

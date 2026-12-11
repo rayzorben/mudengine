@@ -6,6 +6,7 @@ import { Classifier } from '../Classifier';
 import { actsOf, applyAct, readLine } from '../lineActs';
 import { CharacterTracker } from '../CharacterTracker';
 import { WorldGraph } from '../../world/WorldGraph';
+import { SpellMessageBook, spellLoreOf, type SpellLore } from '../../../shared/spell-messages';
 
 const REALM = path.resolve('resources/world/paradigm.jsonl.gz');
 const realm = fs.existsSync(REALM) ? WorldGraph.load(REALM) : null;
@@ -32,13 +33,16 @@ const PACK_TAIL = [
   '[HP=86/MA=3]:'
 ];
 
-function feeder(world?: WorldGraph): {
+function feeder(
+  world?: WorldGraph,
+  lore?: SpellLore
+): {
   tracker: CharacterTracker;
   feed: (text: string) => void;
   pack: (line: string) => void;
 } {
-  const classifier = new Classifier();
-  const tracker = new CharacterTracker(world);
+  const classifier = new Classifier(undefined, lore && ((text) => lore.match(text)));
+  const tracker = new CharacterTracker(world, undefined, undefined, undefined, undefined, lore);
   let seq = 0;
   const feed = (text: string): void => {
     seq += 1;
@@ -163,6 +167,41 @@ describe.skipIf(realm === null)('what the character sees by', () => {
     expect(tracker.current.sight).toMatchObject({ vision: 200, reach: 100, total: 300 });
     feed('Your torch flickers and goes out.');
     expect(tracker.current.sight).toMatchObject({ vision: 200, reach: 0, lit: null, total: 200 });
+  });
+
+  /*
+   * Starlight (spell 26) is `RoomIllu` 175 on its caster. The two sentences are
+   * its row in `spell-messages.csv`; no capture of the cast is on hand.
+   */
+  it('counts starlight while it is up, for a character whose spellbook lists it', () => {
+    const shipped = SpellMessageBook.fromRows([
+      {
+        spell: 'starlight',
+        start: 'You are surrounded by a shimmering light!',
+        stop: 'Your starlight spell fades away.'
+      }
+    ]);
+    const lore = spellLoreOf(shipped, new SpellMessageBook());
+    const { tracker, feed, pack } = feeder(realm!, lore);
+    for (const line of SHEET) feed(line);
+    pack('You are carrying rope');
+    for (const line of [
+      'You have the following spells:',
+      'Level Mana Short Spell Name',
+      '  1   4    star  starlight',
+      '[HP=86/MA=4]:'
+    ]) {
+      feed(line);
+    }
+    expect(tracker.current.sight).toMatchObject({ vision: 0, total: 0 });
+    feed('You are surrounded by a shimmering light!');
+    feed('[HP=86/MA=0]:');
+    expect(tracker.current.buffs.map((buff) => buff.spell)).toEqual(['starlight']);
+    expect(tracker.current.sight).toMatchObject({ vision: 175, reach: 0, lit: null, total: 175 });
+    feed('Your starlight spell fades away.');
+    feed('[HP=86/MA=0]:');
+    expect(tracker.current.buffs).toEqual([]);
+    expect(tracker.current.sight).toMatchObject({ vision: 0, total: 0 });
   });
 });
 

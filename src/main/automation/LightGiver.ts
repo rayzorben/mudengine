@@ -13,7 +13,13 @@
 import { t } from '../app/i18n';
 import { tuning } from '../app/tuning';
 import type { Block } from '../../shared/blocks';
-import { hasManaFor, knownCastLights, type CastLight } from '../../shared/castLight';
+import {
+  handsOver,
+  hasManaFor,
+  knownCastLights,
+  type CastLight,
+  type HandedLight
+} from '../../shared/castLight';
 import { joinedTheParty, type CharacterState } from '../../shared/character';
 import type { DecisionKind, NoticeSink } from '../../shared/decisionSettings';
 import { sameItem } from '../../shared/items';
@@ -40,7 +46,7 @@ const LIGHT: DecisionKind = 'remote-light';
 /** A cast under way for a member, with the `give` queued behind it. */
 interface Casting {
   from: string;
-  cast: CastLight;
+  cast: HandedLight;
   command: string;
   /** Casts sent. */
   tries: number;
@@ -177,13 +183,17 @@ export class LightGiver implements SessionModule {
     this.say(t('automation.remotes.lightWaiting', words));
   }
 
-  /** The light spell this character knows that makes the weakest light, or null. */
-  private castFor(state: CharacterState): CastLight | null {
+  /**
+   * The light spell this character knows that makes the weakest light to hand
+   * over, or null. A spell that lights only its caster (starlight) gives a
+   * member nothing.
+   */
+  private castFor(state: CharacterState): HandedLight | null {
     const known = knownCastLights(state.spellbook, this.events.castLights?.() ?? []);
-    return [...known].sort((a, b) => a.reach - b.reach)[0] ?? null;
+    return known.filter(handsOver).sort((a, b) => a.reach - b.reach)[0] ?? null;
   }
 
-  private start(from: string, cast: CastLight, state: CharacterState): void {
+  private start(from: string, cast: HandedLight, state: CharacterState): void {
     const command = castWord(cast.spell, state.spellbook, () => cast.short);
     const casting: Casting = {
       from,

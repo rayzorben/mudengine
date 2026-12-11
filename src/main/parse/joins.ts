@@ -8,6 +8,7 @@
  * called from `apply`'s commit point, gated there on the fields it reads: a
  * line in each case that can move them is that many chances to forget one.
  */
+import { knownCastLights, spellVision, type CastLight } from '../../shared/castLight';
 import type { CharacterState } from '../../shared/character';
 import type { ItemEntity } from '../../shared/entities';
 import {
@@ -20,6 +21,7 @@ import {
   wornVision
 } from '../../shared/light';
 import { mobKey, roomAddress } from '../../shared/world';
+import { castLights, type CastLightWorld } from '../world/castLights';
 import type { WorldGraph } from '../world/WorldGraph';
 
 /**
@@ -33,7 +35,8 @@ import type { WorldGraph } from '../world/WorldGraph';
  */
 export function withSight(
   s: CharacterState,
-  world: Pick<WorldGraph, 'raceAbilities'> | undefined
+  world: Pick<WorldGraph, 'raceAbilities'> | undefined,
+  casts: readonly CastLight[] = []
 ): CharacterState {
   const race = s.race === null ? null : (world?.raceAbilities(s.race) ?? null);
   if (race === null && s.inventory.items.length === 0) {
@@ -43,9 +46,29 @@ export function withSight(
     (race === null
       ? 0
       : abilitySum(race, NIGHT_VISION_ABILITY) + abilitySum(race, ROOM_LIGHT_ABILITY)) +
-    wornVision(s.inventory.items);
+    wornVision(s.inventory.items) +
+    // A light spell that is up: starlight's `RoomIllu` is on its caster like a worn item's.
+    spellVision(knownCastLights(s.spellbook, casts), s.buffs);
   const sight = sightOf(vision, carriedLights(s.inventory.items), race !== null);
   return sameSight(s.sight, sight) ? s : { ...s, sight };
+}
+
+/**
+ * `withSight` where a block moved something sight is read from: the pack, the
+ * race, the spells up or the spellbook that says which of them this
+ * character casts.
+ */
+export function sightJoined(
+  before: CharacterState,
+  s: CharacterState,
+  world: (Pick<WorldGraph, 'raceAbilities'> & CastLightWorld) | undefined
+): CharacterState {
+  const moved =
+    s.inventory.items !== before.inventory.items ||
+    s.race !== before.race ||
+    s.buffs !== before.buffs ||
+    s.spellbook !== before.spellbook;
+  return moved ? withSight(s, world, castLights(world)) : s;
 }
 
 /**

@@ -109,7 +109,7 @@ import { DeathSentence } from './deathSentence';
 import { Kills } from './kills';
 import { keepsProcBinding, readsAsProc } from './proc';
 import { notHere } from './notHere';
-import { withJoinedItems, withPackRows, withSight, withSpans, withTargetEntity } from './joins';
+import { sightJoined, withJoinedItems, withPackRows, withSpans, withTargetEntity } from './joins';
 import { attackAim, castAimedAt, occupantNamed } from '../../shared/aim';
 import { commandOf, type RereadClaim } from '../../shared/commands';
 import { wireItem, type ItemEntity } from '../../shared/entities';
@@ -880,9 +880,7 @@ export class CharacterTracker {
       this.state = withJoinedItems(this.state, this.world);
       this.rememberGear(before.loadout, block.at);
     }
-    if (this.state.inventory.items !== before.inventory.items || this.state.race !== before.race) {
-      this.state = withSight(this.state, this.world);
-    }
+    this.state = sightJoined(before, this.state, this.world);
     /*
      * And the realm's row for each thing in it, from the same commit point and
      * for the same reason: five things ask whether the pack holds a row — the

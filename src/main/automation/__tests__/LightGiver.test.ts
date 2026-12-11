@@ -16,7 +16,14 @@ const config: AutomationConfig = {
 };
 
 /** Stock MajorMUD's and GreaterMUD's illuminate: text block 4012, `giveitem 1085`. */
-const ILLUMINATE = { spell: 'illuminate', short: 'illu', mana: 4, item: 'light ball', reach: 100 };
+const ILLUMINATE = {
+  kind: 'item',
+  spell: 'illuminate',
+  short: 'illu',
+  mana: 4,
+  item: 'light ball',
+  reach: 100
+} as const;
 
 const light = (name: string, reach: number, over: Partial<ItemEntity> = {}): ItemEntity => ({
   ...wireItem(name),
@@ -263,5 +270,21 @@ describe('@light from a party member, with a light spell known', () => {
     expect(notices.at(-1)).toBe(
       t('automation.remotes.lightLastOne', { from: 'Soul', items: 'light ball' })
     );
+  });
+
+  /* Starlight lights only its caster, so a cast of it hands a member nothing. */
+  it('does not cast a spell that lights only its caster, and gives a spare light', () => {
+    const queue = new CommandQueue(config, { send: (command) => sent.push(command) });
+    const druids = new LightGiver(queue, {
+      notice: (message) => notices.push(message),
+      castLights: () => [{ kind: 'self', spell: 'starlight', short: 'star', mana: 4, reach: 175 }]
+    });
+    const druid: CharacterState = {
+      ...mage([lamp(), torch()]),
+      spellbook: [{ name: 'starlight', short: 'star', level: 1, cost: 4 }]
+    };
+    druids.asked('Soul', druid);
+    drain();
+    expect(sent).toEqual(['give torch to Soul']);
   });
 });
