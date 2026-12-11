@@ -871,7 +871,7 @@ describe('the run goes before the hang-up', () => {
     expect(manager.state.phase).toBe('connected');
 
     socket.write('Dirt Path\r\nObvious exits: southwest\r\n[HP=94]:\r\n');
-    const refused = t('session.safety.hangUpRunGotOut');
+    const refused = t('session.safety.runGotOut');
     await until(() => notices.includes(t('session.safety.hangUpNotBut', { why, refused })));
     expect(manager.state.phase).toBe('connected');
     expect(notices.some(composes('session.safety.hangUpStaysOff'))).toBe(false);
@@ -894,7 +894,7 @@ describe('the run goes before the hang-up', () => {
 
     // Neither room is placed, so the run takes the first exit the room lists.
     socket.write('Dirt Path\r\nObvious exits: north, southwest\r\n[HP=94]:\r\n');
-    const refused = t('session.safety.hangUpRunGotOut');
+    const refused = t('session.safety.runGotOut');
     await until(() => notices.includes(t('session.safety.hangUpNotBut', { why, refused })));
     socket.write('big stitched zombie moves into the room from the southwest.\r\n[HP=94]:\r\n');
 

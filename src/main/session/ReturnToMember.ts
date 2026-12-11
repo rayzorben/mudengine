@@ -4,9 +4,9 @@
  * 2026-11-04: Rayzor stepped out of Brakkle's room and waited next door, so
  * Brakkle could not be invited). While the party waits on nobody else and
  * nothing moves or fights, one walk there through `ComeBack.askedTo`, which
- * plans it within `party.comebackRooms` steps, invites them on arrival and
- * leaves the resume to the wait. Not into a room that hurts. Once a room per
- * member until this character has stood in it.
+ * plans it within `party.comebackRooms` steps (any number for a member this
+ * character's teleport left), invites them on arrival and leaves the resume to
+ * the wait. Not into a room that hurts. Once a room per member until stood in.
  * `mudengine-automation` › parts/remotes.md.
  */
 import { t } from '../app/i18n';
@@ -39,6 +39,13 @@ export interface ReturnToMemberPort {
   moving(): boolean;
   /** `RoomHazards.roomHurts`, as a yes or no. */
   hurts(room: RoomId): boolean;
+  /**
+   * Whether this character is still under its own rest limits (`stillFor`, as
+   * one already resting): a teleport's landing is rested in before the walk
+   * back (the user, 2026-11-26: after a teleport, on once health and mana are
+   * back to the rest limits).
+   */
+  recovering(state: CharacterState): boolean;
   /** `party.comebackRooms`: 0 never walks back. */
   rooms(): number;
   /** The one leg there within `limit` steps, invited on arrival, refusals said (`ComeBack.askedTo`). */
@@ -51,6 +58,10 @@ export class ReturnToMember {
   private readonly done = new Map<string, RoomId>();
   /** Each member, lower-cased, whose walk is said to wait for their `@where` answer. */
   private readonly waiting = new Set<string>();
+  /** Each member, lower-cased, this character's own teleport left, while the lap waits for them. */
+  private readonly far = new Set<string>();
+  /** Each of those whose walk is said to wait for this character's own rest. */
+  private readonly resting = new Set<string>();
 
   constructor(private readonly port: ReturnToMemberPort) {}
 
@@ -62,6 +73,11 @@ export class ReturnToMember {
       if (!owed.has(key) || room === here) this.done.delete(key);
     }
     for (const key of [...this.waiting]) if (!owed.has(key)) this.waiting.delete(key);
+    for (const key of [...this.far]) {
+      if (owed.has(key)) continue;
+      this.far.delete(key);
+      this.resting.delete(key);
+    }
     // Before the realm the room is the one remembered from the last session: no walk is spent on it.
     if (state.phase !== 'in-game') return;
     if (here === null || state.party.following !== null || this.port.fighting(state)) return;
@@ -72,6 +88,13 @@ export class ReturnToMember {
       const key = who.toLowerCase();
       const to = this.port.lastSeen(who);
       if (to === null || to === here || standing.has(key) || this.done.get(key) === to) continue;
+      // Out of a teleport the walk is back into what was left, so the rest comes first; said once.
+      if (this.far.has(key) && this.port.recovering(state)) {
+        if (!this.resting.has(key))
+          this.port.notice(t('session.comeBack.returnRestsFirst', { who, address: to }), COMEBACK);
+        this.resting.add(key);
+        continue;
+      }
       if (this.port.asking(who)) {
         if (!this.waiting.has(key))
           this.port.notice(
@@ -87,14 +110,26 @@ export class ReturnToMember {
         this.port.notice(t('session.comeBack.returnHurts', { who, address: to }), COMEBACK);
         continue;
       }
-      this.port.walkTo(who, to, rooms);
+      this.port.walkTo(who, to, this.far.has(key) ? Number.POSITIVE_INFINITY : rooms);
       // One walk at a time: the next member waits for this one to land.
       return;
     }
   }
 
+  /**
+   * This character's own teleport left `members` where they stood: each is
+   * walked back for however far it is, since a town teleport lands further
+   * off than any `comebackRooms`. Rayzor walked back from Silvermere alone
+   * into a barrow wight, with Yang still in the corridor (MajorBBS, 2026-12-11).
+   */
+  teleportedFrom(members: readonly string[]): void {
+    for (const who of members) this.far.add(who.toLowerCase());
+  }
+
   forget(): void {
     this.done.clear();
     this.waiting.clear();
+    this.far.clear();
+    this.resting.clear();
   }
 }

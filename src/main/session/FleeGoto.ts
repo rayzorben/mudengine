@@ -3,15 +3,14 @@
  * the literal `safety.fleeGoto.command` the realm's `server.yaml` states (a
  * character may state its own; stated nowhere, the family's town teleport,
  * `townTeleportOf`), sent mid-fight in the emergency band once the
- * walked escape has had its word. The fight is broken off on the sent clock
- * until the answer (`Travel.teleportSent`): a new room is the escape landing,
- * `Your command had no effect.` or `sys-refused` (a bad room) echoed against
- * it a refusal kept for the connection (the clock released), a death or
- * leaving the realm drops it, silence gives it up. In a fight it always goes
- * behind `break` (stock MajorMUD refuses it with the attack on), and a refusal
- * for an attack still on sends it again behind one. A stopped character
- * teleports as one on a walk does; `inParty` off keeps a party member put.
- * Never on the ground. See `mudengine-automation` › `parts/safety.md`.
+ * walked escape has had its word, and not while a run that landed is still
+ * clear (`runLanding`). The fight is broken off on the sent clock until the
+ * answer (`Travel.teleportSent`): a new room is the landing, a refusal echoed
+ * against it is kept for the connection, a death or leaving the realm drops
+ * it, silence gives it up. In a fight it goes behind `break`. `inParty` off
+ * keeps a party member put; a leader's `@panic!` sends a follower's at any
+ * health (`asked`). Never on the ground. See `mudengine-automation` ›
+ * `parts/safety.md`.
  */
 import { t } from '../app/i18n';
 import { tuning } from '../app/tuning';
@@ -27,6 +26,7 @@ import { healthFraction, percentText } from '../../shared/automation';
 import type { Block, BlockType } from '../../shared/blocks';
 import {
   fightIsRunning,
+  partyMembers,
   withAParty,
   type CharacterState,
   type RealmFamily
@@ -37,6 +37,7 @@ import type { NoticeSink } from '../../shared/decisionSettings';
 import { sysGoWayOf, townTeleportOf } from '../../shared/sysGo';
 import { landed } from '../../shared/walk';
 import { panicCall } from './panicCall';
+import { RunLanding } from './runLanding';
 
 /** The action every decision here is traced under. */
 const ACTION = 'teleport';
@@ -64,7 +65,12 @@ export interface FleeGotoParts {
   readonly queue: Pick<CommandQueue, 'enqueue'>;
   readonly travel: Pick<
     Travel,
-    'escapeUnanswered' | 'leavingHarm' | 'teleportSent' | 'teleportRefused' | 'teleportLanded'
+    | 'escapeUnanswered'
+    | 'leavingHarm'
+    | 'landings'
+    | 'teleportSent'
+    | 'teleportRefused'
+    | 'teleportLanded'
   >;
   readonly publisher: Pick<Publisher, 'noteSafety'>;
   readonly grounded: Pick<Grounded, 'down'>;
@@ -105,7 +111,18 @@ export class FleeGoto implements SessionModule {
     echo: EchoSince;
     /** Whether `break` went ahead of it: refused for the attack again, it is not sent a third time. */
     broke: boolean;
+    /** The members this character led at the send, whom the realm drops as it lands. */
+    led: readonly string[];
   } | null = null;
+  /** How many walked escapes had landed when last looked (`Travel.landings`). */
+  private landingsSeen = 0;
+  /**
+   * Where the last walked escape landed, while the character stands there:
+   * the teleport stays off while that run is still clear. Rayzor ran east at
+   * 26% into a room with no monster, his healer behind him, and teleported out
+   * of the party from it (MajorBBS, 2026-12-11).
+   */
+  private readonly gotOut = new RunLanding();
   /** The retry floor, the retreat's own `cooldownMs`. */
   private lastAsked = 0;
   /**
@@ -143,6 +160,8 @@ export class FleeGoto implements SessionModule {
     this.lastAsked = 0;
     this.refused = null;
     this.saidThisFight = false;
+    this.landingsSeen = this.travel.landings;
+    this.gotOut.drop();
   }
 
   /**
@@ -159,6 +178,7 @@ export class FleeGoto implements SessionModule {
       this.giveUpIfLate(now);
       return;
     }
+    this.readLanding(state, automation);
     const harmed = this.roomHazards.hurtsHere(state) !== null;
     if (!fightIsRunning(state) && !harmed) {
       this.saidThisFight = false;
@@ -179,32 +199,110 @@ export class FleeGoto implements SessionModule {
     if (now - this.lastAsked < retreat.cooldownMs) return;
 
     const why = t('session.safety.whyHealth', { percent: percentText(fraction) });
-    // Stated nowhere, stock MajorMUD's own `sys go sil` goes: the switch is on.
-    const stated = setting.command.length > 0;
-    const command = stated ? setting.command : (townTeleportOf(this.session.family()) ?? '');
+    // A room that hurts takes health wherever the run landed, so only a fight waits on it.
+    if (!harmed && this.theRunGotOut(state, automation, why)) return;
+    const command = this.command(automation);
     // It goes whether or not anything is taking the character anywhere (the
     // user, 2026-11-30); only a party keeps it, and only where the setting says so.
     const staying =
       !setting.inParty && withAParty(state) ? t('session.safety.teleportInParty') : null;
-    if (staying !== null || command.length === 0 || command === this.refused) {
+    const refused = staying ?? this.commandRefusal(command);
+    if (refused !== null) {
       if (this.saidThisFight) return;
       this.saidThisFight = true;
-      const refused =
-        staying ??
-        (command.length === 0
-          ? t('session.safety.teleportUnstated')
-          : t('session.safety.teleportRefusedBefore', { command }));
-      this.session.notice(t('session.safety.teleportNot', { why, refused }), 'teleport');
-      this.decided(why, false, refused);
+      this.notGoing(why, refused);
       return;
     }
+    this.go(state, automation, command, why);
+  }
 
+  /**
+   * The leader's `@panic!`, let through (`StandingRemotes`): MegaMUD's manual
+   * has the leader say it so *party followers* can *do the same*, so the
+   * follower's own teleport goes at any health, whatever `inParty` says, since
+   * the party it would keep is leaving. It does not wait on a move still out:
+   * the leader goes now, and the realm runs what was sent in order. False,
+   * said and traced, where no teleport can go: the switch off, no command, one
+   * the realm refused, or on the ground. With automation off or out of the
+   * realm it says nothing, as the hang-up asked next does (`Safety.mayAct`).
+   */
+  asked(why: string): boolean {
+    const automation = this.session.config();
+    const state = this.tracker.current;
+    if (!automation.enabled || state.phase !== 'in-game') return false;
+    if (this.awaiting !== null) return true;
+    const command = this.command(automation);
+    const refused = !automation.safety.fleeGoto.enabled
+      ? t('session.safety.teleportSwitchedOff')
+      : this.grounded.down || state.mortallyWounded
+        ? t('session.safety.teleportOnTheGround')
+        : this.commandRefusal(command);
+    if (refused !== null) {
+      this.notGoing(why, refused);
+      return false;
+    }
+    this.go(state, automation, command, why);
+    return true;
+  }
+
+  /** Why `command` cannot be sent, or null where it can: none stated, or one the realm refused this connection. */
+  private commandRefusal(command: string): string | null {
+    if (command.length === 0) return t('session.safety.teleportUnstated');
+    return command === this.refused ? t('session.safety.teleportRefusedBefore', { command }) : null;
+  }
+
+  /** The stated command, else the family's town teleport, else nothing. */
+  private command(automation: AutomationConfig): string {
+    // Stated nowhere, stock MajorMUD's own `sys go sil` goes: the switch is on.
+    const stated = automation.safety.fleeGoto.command;
+    return stated.length > 0 ? stated : (townTeleportOf(this.session.family()) ?? '');
+  }
+
+  /** A walked escape has landed since last looked: the health and the room it landed with. */
+  private readLanding(state: CharacterState, automation: AutomationConfig): void {
+    const landings = this.travel.landings;
+    if (landings === this.landingsSeen) return;
+    this.landingsSeen = landings;
+    this.gotOut.land(state, automation.combat.mobRules);
+  }
+
+  /**
+   * Whether the teleport stays off because the run before it got out: still
+   * in the room it landed in, nothing attacks, no monster is here and health
+   * has not fallen since (`RunLanding`, the hang-up's own reading). Said
+   * once. A monster that walks in, a blow or another room ends it.
+   */
+  private theRunGotOut(state: CharacterState, automation: AutomationConfig, why: string): boolean {
+    const read = this.gotOut.read(state, automation.combat.mobRules);
+    if (read !== 'clear') {
+      this.gotOut.drop();
+      return false;
+    }
+    if (this.gotOut.sayOnce()) this.notGoing(why, t('session.safety.runGotOut'));
+    return true;
+  }
+
+  /** Said and traced: the teleport is not sent for `why`, because `refused`. */
+  private notGoing(why: string, refused: string): void {
+    this.session.notice(t('session.safety.teleportNot', { why, refused }), 'teleport');
+    this.decided(why, false, refused);
+  }
+
+  /** Sends it: the sent clock, the notice, `@panic!` to the members, then the command. */
+  private go(
+    state: CharacterState,
+    automation: AutomationConfig,
+    command: string,
+    why: string
+  ): void {
+    const now = Date.now();
     this.lastAsked = now;
     this.travel.teleportSent(now);
     // A command nobody stated is said to be the client's pick, so the log tells the two apart.
-    const saying = stated
-      ? t('session.safety.teleporting', { command, why })
-      : t('session.safety.teleportingTown', { command, why });
+    const saying =
+      automation.safety.fleeGoto.command.length > 0
+        ? t('session.safety.teleporting', { command, why })
+        : t('session.safety.teleportingTown', { command, why });
     this.session.notice(saying, 'teleport');
     const awaiting = {
       command,
@@ -214,7 +312,8 @@ export class FleeGoto implements SessionModule {
       sent: false,
       deadline: now + tuning().session.retreatPatienceMs,
       echo: new EchoSince(command),
-      broke: false
+      broke: false,
+      led: state.party.following === null ? partyMembers(state) : []
     };
     this.awaiting = awaiting;
     // The members are told first: one emergency band, sent in the order proposed.
@@ -294,7 +393,7 @@ export class FleeGoto implements SessionModule {
     const now = Date.now();
     if (landed(this.tracker.current.room, waiting.from)) {
       this.awaiting = null;
-      this.travel.teleportLanded(waiting.from, now);
+      this.travel.teleportLanded(waiting.from, now, waiting.led);
       this.decided(waiting.why, true);
       return;
     }

@@ -1227,7 +1227,7 @@ export class SessionManager {
         own: () => this.automationConfig.loops,
         shelf: () => sink.loopShelf?.() ?? []
       }).events,
-      ...remoteHangUps(() => this.safety, sink),
+      ...remoteHangUps(() => ({ safety: this.safety, teleport: this.fleeGoto }), sink),
       partyUpdate: () => sink.partyUpdate?.() ?? null,
       peer: (who) => recordOf(this.tracker.players, who),
       ...partyRemotes(() => this.travel),

@@ -56,6 +56,7 @@ import type { AutomationConfig, ConfigSwitch, HeldSwitchPort } from '../../share
 import { fledForgetMs, withFled, type FledEntry } from '../../shared/fled';
 import { mobListed, rowName, stanceHere } from '../../shared/mobRules';
 import { manaRunFloor, type AfterRun } from '../../shared/safety';
+import { stillForEither } from '../../shared/stillness';
 import { splitSpells } from '../../shared/spell-messages';
 import { splitStop, type Loop, type LoopProgress, type ResumedBy } from '../../shared/loops';
 import { AutoRestBack } from './AutoRestBack';
@@ -691,6 +692,13 @@ export class Travel implements SessionModule {
         this.leaveHarm.underWay ||
         this.steppingBack !== null,
       hurts: (room) => this.roomHazards.roomHurts(room) !== null,
+      recovering: (state) =>
+        stillForEither(
+          state.vitals,
+          this.automationConfig.health,
+          true,
+          tuning().loop.resumeMarginWhenUncapped
+        ),
       rooms: () => this.automationConfig.party.comebackRooms,
       walkTo: (who, to, limit) =>
         this.comeBack.askedTo(who, to, this.tracker.current, () => {}, { limit }),
@@ -2319,10 +2327,15 @@ export class Travel implements SessionModule {
   /**
    * It landed: the room left is fled and the loop and route are held, by the
    * walked escape's own bookkeeping. No safe-haven walk: the landing is one.
+   * The realm drops the party of a leader who teleports and prints no leave
+   * line (MajorBBS, 2026-12-11), so each member `led` is owed back as one left
+   * behind is, and walked back for however far (`ReturnToMember`).
    */
-  teleportLanded(from: CharacterState['room'], now: number): void {
+  teleportLanded(from: CharacterState['room'], now: number, led: readonly string[]): void {
     this.teleportAt = 0;
     this.leaving(roomAddress(from), now, 0, this.automationConfig.safety.fleeGoto.resume);
+    for (const who of led) this.remotes.leftBehind(who, this.tracker.current, true);
+    this.returnToMember.teleportedFrom(led);
   }
 
   /**

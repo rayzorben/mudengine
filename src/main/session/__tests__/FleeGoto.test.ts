@@ -79,6 +79,7 @@ function rig(config: AutomationConfig = settings()) {
   };
   const travel = {
     escapeUnanswered: false,
+    landings: 0,
     leavingHarm: false,
     teleportSent: vi.fn(),
     teleportRefused: vi.fn(),
@@ -290,7 +291,7 @@ describe('FleeGoto', () => {
       expect.objectContaining({ action: 'teleport', acted: true })
     );
     // The fight left behind is fled, by the walked escape's own bookkeeping.
-    expect(travel.teleportLanded).toHaveBeenCalledWith(LAIR, Date.now());
+    expect(travel.teleportLanded).toHaveBeenCalledWith(LAIR, Date.now(), []);
     expect(travel.teleportRefused).not.toHaveBeenCalled();
     // Settled: nothing further is said when the deadline would have passed.
     vi.advanceTimersByTime(tuning().session.retreatPatienceMs + 1);
@@ -504,7 +505,7 @@ describe('FleeGoto', () => {
       leave();
       answer('command-echo', 'sys go s', undefined, 'break');
       answer('room-exits', 'Obvious exits: north', BANK, 'sys go s');
-      expect(travel.teleportLanded).toHaveBeenCalledWith(LAIR, Date.now());
+      expect(travel.teleportLanded).toHaveBeenCalledWith(LAIR, Date.now(), []);
     });
 
     it('is refused as any other once break went ahead of it, and tried again after the cooldown', () => {
@@ -671,5 +672,145 @@ describe('FleeGoto', () => {
     reconfigure(settings());
     flee.consider(tracker.current);
     expect(sent).toHaveLength(1);
+  });
+
+  /*
+   * Rayzor on MajorBBS, 2026-12-11 08:57:22: 27 of 104 hp, ran east into a
+   * White Marble Corridor room that printed no monster, Yang walking in behind
+   * him, his own attack still on; `sys go sil` went on the next status line
+   * and the realm dropped the party.
+   */
+  describe('after a run that landed', () => {
+    const NEXT = { ...EMPTY_CHARACTER.room, name: 'White Marble Corridor', map: 6, number: 946 };
+    const spirit = {
+      ...{ name: 'tortured spirit', kind: 'mob' as const, disposition: null, uncertain: false },
+      ...{ costly: 'never' as const, charmed: false, petrified: false, hidden: false, free: false }
+    };
+    /** In the landing room with the attack still on and nothing attacking. */
+    const landedAt = (hp: number, occupants = NEXT.occupants): CharacterState =>
+      fighting(hp, {
+        room: { ...NEXT, occupants },
+        combat: { ...EMPTY_CHARACTER.combat, attackers: [] }
+      });
+    const refusal = (percent: string): string =>
+      t('session.safety.teleportNot', {
+        why: t('session.safety.whyHealth', { percent }),
+        refused: t('session.safety.runGotOut')
+      });
+
+    it('stays off while no monster is in the room it landed in, said once, and goes when health falls', () => {
+      const { flee, travel, sent, notice, noteSafety } = rig();
+      travel.landings = 1;
+      flee.consider(landedAt(15));
+      flee.consider(landedAt(15));
+      expect(sent).toEqual([]);
+      expect(notice.mock.calls).toEqual([[refusal('15%'), 'teleport']]);
+      expect(noteSafety).toHaveBeenCalledTimes(1);
+      expect(noteSafety).toHaveBeenCalledWith(
+        expect.objectContaining({ action: 'teleport', acted: false })
+      );
+      flee.consider(landedAt(12));
+      expect(sent.map((intent) => intent.command)).toEqual(['sys go 1 297']);
+    });
+
+    it('goes when a monster stood where it landed, walks in afterwards, or the character has moved on', () => {
+      const beside = rig();
+      beside.travel.landings = 1;
+      beside.flee.consider(landedAt(15, [spirit]));
+      expect(beside.sent).toHaveLength(1);
+
+      const followed = rig();
+      followed.travel.landings = 1;
+      followed.flee.consider(landedAt(15));
+      expect(followed.sent).toEqual([]);
+      followed.flee.consider(landedAt(15, [spirit]));
+      expect(followed.sent).toHaveLength(1);
+
+      const moved = rig();
+      moved.travel.landings = 1;
+      moved.flee.consider(landedAt(15));
+      expect(moved.sent).toEqual([]);
+      moved.flee.consider(fighting(15, { combat: { ...EMPTY_CHARACTER.combat, attackers: [] } }));
+      expect(moved.sent).toHaveLength(1);
+    });
+
+    it('goes from a room that hurts every tick, wherever the run landed', () => {
+      const { flee, travel, sent, harm } = rig();
+      travel.landings = 1;
+      harm.spell = 'toxic fumes';
+      flee.consider(landedAt(15));
+      expect(sent).toHaveLength(1);
+    });
+  });
+
+  it('hands the landing the members it led, and nobody while following', () => {
+    const member = partyMember('Yang', { health: 0.6 });
+    const party = { ...EMPTY_CHARACTER.party, members: [partyMember('Rayzor'), member] };
+    const led = rig();
+    led.tracker.current = fighting(15, { name: 'Rayzor', party });
+    led.flee.consider(led.tracker.current);
+    led.leave();
+    led.answer('room-name', 'Bank of Godfrey', BANK);
+    expect(led.travel.teleportLanded).toHaveBeenCalledWith(LAIR, Date.now(), ['Yang']);
+
+    const following = rig();
+    following.tracker.current = fighting(15, {
+      name: 'Yang',
+      party: { ...party, following: 'Rayzor' }
+    });
+    following.flee.consider(following.tracker.current);
+    following.leave();
+    following.answer('room-name', 'Bank of Godfrey', BANK);
+    expect(following.travel.teleportLanded).toHaveBeenCalledWith(LAIR, Date.now(), []);
+  });
+
+  /* MegaMUD's manual: the leader says `@panic!` so *party followers* can *do the same*. */
+  describe('asked by the leader’s @panic!', () => {
+    const why = 'Rayzor sent @panic!';
+    const following = (hp: number): CharacterState =>
+      fighting(hp, { name: 'Yang', party: { ...EMPTY_CHARACTER.party, following: 'Rayzor' } });
+
+    it('teleports at any health behind break, with Teleport in a Party off too', () => {
+      const { flee, tracker, order, notice } = rig(settings({ inParty: false }));
+      tracker.current = following(67);
+      expect(flee.asked(why)).toBe(true);
+      expect(order).toEqual([BREAK, 'sys go 1 297']);
+      expect(notice).toHaveBeenCalledWith(
+        t('session.safety.teleporting', { command: 'sys go 1 297', why }),
+        'teleport'
+      );
+      // One teleport: a second ask while it flies sends nothing more.
+      expect(flee.asked(why)).toBe(true);
+      expect(order).toEqual([BREAK, 'sys go 1 297']);
+    });
+
+    it('answers false, said and traced, where no teleport can go: switched off, no command, or on the ground', () => {
+      const off = rig(settings({ enabled: false }));
+      off.tracker.current = following(67);
+      const unstated = rig(settings({ command: '' }));
+      unstated.tracker.current = following(67);
+      const down = rig();
+      down.tracker.current = following(67);
+      down.grounded.down = true;
+      const cases = [
+        [off, t('session.safety.teleportSwitchedOff')],
+        [unstated, t('session.safety.teleportUnstated')],
+        [down, t('session.safety.teleportOnTheGround')]
+      ] as const;
+      for (const [{ flee, order, notice, noteSafety }, refused] of cases) {
+        expect(flee.asked(why)).toBe(false);
+        expect(order).toEqual([]);
+        expect(notice.mock.calls).toEqual([
+          [t('session.safety.teleportNot', { why, refused }), 'teleport']
+        ]);
+        expect(noteSafety).toHaveBeenCalledWith(
+          expect.objectContaining({ action: 'teleport', acted: false, refused })
+        );
+      }
+      // Positive control: the same follower standing teleports.
+      down.grounded.down = false;
+      expect(down.flee.asked(why)).toBe(true);
+      expect(down.order).toEqual([BREAK, 'sys go 1 297']);
+    });
   });
 });

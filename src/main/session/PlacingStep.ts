@@ -23,7 +23,8 @@ import {
   type CharacterState,
   type Room
 } from '../../shared/character';
-import { stillFor, type HealthConfig } from '../../shared/config';
+import type { HealthConfig } from '../../shared/config';
+import { stillForEither } from '../../shared/stillness';
 import { asDirection, OPPOSITE, roomId, type Direction } from '../../shared/world';
 import type { ResolveGraph } from '../world/resolve';
 import { tellingExit } from '../world/tellingExit';
@@ -174,11 +175,7 @@ export class PlacingStep implements SessionModule {
     if (state.vitals.resting || state.vitals.meditating) return true;
     if (this.parts.tracker.pendingMoves > 0 || this.parts.recovery.restInFlight) return true;
     const margin = tuning().loop.resumeMarginWhenUncapped;
-    const health = this.parts.health();
-    return (
-      stillFor('health', state.vitals, health, false, margin) ||
-      stillFor('mana', state.vitals, health, false, margin)
-    );
+    return stillForEither(state.vitals, this.parts.health(), false, margin);
   }
 }
 

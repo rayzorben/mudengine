@@ -4,14 +4,23 @@ import { remoteHangUps } from '../remoteHangUps';
 
 /* Todo 118: `@relog` dials back only after a hang-up that happened. */
 describe('the hang-ups a remote asks for', () => {
-  const ports = (hangsUp: boolean) => {
+  const ports = (hangsUp: boolean, teleports = false) => {
     const asked: Array<{ why: string; redials: boolean }> = [];
+    const teleportsAsked: string[] = [];
     const counts = { redials: 0 };
-    const { hangUp, relog } = remoteHangUps(
+    const { hangUp, relog, panic } = remoteHangUps(
       () => ({
-        hangUpAsked: (why, redials = false) => {
-          asked.push({ why, redials });
-          return hangsUp;
+        safety: {
+          hangUpAsked: (why, redials = false) => {
+            asked.push({ why, redials });
+            return hangsUp;
+          }
+        },
+        teleport: {
+          asked: (why) => {
+            teleportsAsked.push(why);
+            return teleports;
+          }
         }
       }),
       { redial: () => void (counts.redials += 1) }
@@ -21,8 +30,10 @@ describe('the hang-ups a remote asks for', () => {
         return counts.redials;
       },
       asked,
+      teleportsAsked,
       hangUp,
-      relog
+      relog,
+      panic
     };
   };
 
@@ -47,5 +58,18 @@ describe('the hang-ups a remote asks for', () => {
     expect(hung.hangUp('Sirkilla sent @hangup')).toBe(true);
     expect(hung.asked).toEqual([{ why: 'Sirkilla sent @hangup', redials: false }]);
     expect(hung.redials).toBe(0);
+  });
+
+  /* Yang refused Rayzor's `@panic!` and stood in the corridor as he teleported (MajorBBS, 2026-12-11). */
+  it('teleports on @panic!, and hangs up only where no teleport can go', () => {
+    const teleported = ports(true, true);
+    expect(teleported.panic('Rayzor sent @panic!')).toBe(true);
+    expect(teleported.teleportsAsked).toEqual(['Rayzor sent @panic!']);
+    expect(teleported.asked).toEqual([]);
+
+    const hung = ports(true, false);
+    expect(hung.panic('Rayzor sent @panic!')).toBe(true);
+    expect(hung.teleportsAsked).toEqual(['Rayzor sent @panic!']);
+    expect(hung.asked).toEqual([{ why: 'Rayzor sent @panic!', redials: false }]);
   });
 });

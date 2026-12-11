@@ -337,7 +337,7 @@ describe('one decision for a health drop: the run, then the hang-up', () => {
     safety.considerHangingUp(landed(94));
     safety.considerHangingUp(landed(96));
     expect(hungUp).toEqual([]);
-    const refused = t('session.safety.hangUpRunGotOut');
+    const refused = t('session.safety.runGotOut');
     expect(notices).toEqual([
       t('session.safety.hangUpAfterRun', { why }),
       t('session.safety.hangUpNotBut', { why, refused })
@@ -420,7 +420,7 @@ describe('one decision for a health drop: the run, then the hang-up', () => {
       run.landings = 2;
       safety.considerHangingUp(landed(94));
       expect(notices.at(-1)).toBe(
-        t('session.safety.hangUpNotBut', { why, refused: t('session.safety.hangUpRunGotOut') })
+        t('session.safety.hangUpNotBut', { why, refused: t('session.safety.runGotOut') })
       );
       expect(hungUp).toEqual([]);
     });
@@ -463,7 +463,7 @@ describe('one decision for a health drop: the run, then the hang-up', () => {
     expect(safety.afterRun(at(94))).toBeNull();
     safety.considerHangingUp(at(94));
     expect(hungUp).toEqual([]);
-    const refused = t('session.safety.hangUpRunGotOut');
+    const refused = t('session.safety.runGotOut');
     expect(notices).toContain(t('session.safety.hangUpNotBut', { why, refused }));
   });
 

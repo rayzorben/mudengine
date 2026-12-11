@@ -35,8 +35,8 @@
  *
  * ## Two things are refused rather than unimplemented
  *
- * `@relog` and `@panic!` hang this character up. They are answered with a
- * refusal rather than ignored, because a safety feature that silently declines
+ * `@relog` hangs this character up, and `@panic!` teleports it out or hangs
+ * it up. They are answered with a refusal rather than ignored, because a safety feature that silently declines
  * is worse than one never offered. `remotes.allowRelogAndPanic` (off) lets
  * them through to whoever is granted them (todo 118).
  *

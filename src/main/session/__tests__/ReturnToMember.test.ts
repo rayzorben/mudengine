@@ -50,6 +50,7 @@ function rig(over: Partial<ReturnToMemberPort> = {}) {
     fighting: () => false,
     moving: () => false,
     hurts: () => false,
+    recovering: () => false,
     rooms: () => ROOMS,
     walkTo,
     notice: (message) => notices.push(message),
@@ -66,6 +67,39 @@ describe('waiting for a member in the room they were last seen in', () => {
     expect(walkTo).not.toHaveBeenCalled();
     back.onCharacter(at(NEXT_DOOR), ['Brakkle']);
     expect(walkTo.mock.calls).toEqual([['Brakkle', BEHIND, ROOMS]]);
+  });
+
+  /* Rayzor, MajorBBS, 2026-12-11: `sys go sil` out of White Marble Corridor, Yang left in it. */
+  it('walks back however far for a member this character’s teleport left, while they are waited for', () => {
+    const { back, walkTo } = rig();
+    back.teleportedFrom(['Yang']);
+    back.onCharacter(at(NEXT_DOOR), ['Yang', 'Brakkle']);
+    expect(walkTo.mock.calls).toEqual([['Yang', BEHIND, Number.POSITIVE_INFINITY]]);
+    // Back in the party and left behind again by a step: the setting's rooms, as for anyone.
+    back.onCharacter(at(BEHIND), []);
+    back.onCharacter(at(NEXT_DOOR), ['Yang']);
+    expect(walkTo.mock.calls.at(-1)).toEqual(['Yang', BEHIND, ROOMS]);
+  });
+
+  /* He landed in Silvermere at 26%: the walk back is into the room he teleported out of. */
+  it('rests first after its own teleport, said once, and anyone else is walked for at once', () => {
+    const hurt = { now: true };
+    const { back, walkTo, notices } = rig({ recovering: () => hurt.now });
+    back.teleportedFrom(['Yang']);
+    back.onCharacter(at(NEXT_DOOR), ['Yang']);
+    back.onCharacter(at(NEXT_DOOR), ['Yang']);
+    expect(walkTo).not.toHaveBeenCalled();
+    expect(notices).toEqual([
+      t('session.comeBack.returnRestsFirst', { who: 'Yang', address: BEHIND })
+    ]);
+    // Positive control: rested, the same state walks.
+    hurt.now = false;
+    back.onCharacter(at(NEXT_DOOR), ['Yang']);
+    expect(walkTo.mock.calls).toEqual([['Yang', BEHIND, Number.POSITIVE_INFINITY]]);
+
+    const stepped = rig({ recovering: () => true });
+    stepped.back.onCharacter(at(NEXT_DOOR), ['Brakkle']);
+    expect(stepped.walkTo.mock.calls).toEqual([['Brakkle', BEHIND, ROOMS]]);
   });
 
   it('walks there once while the party waits, within Walk Back For a Member, and again only after standing in it', () => {

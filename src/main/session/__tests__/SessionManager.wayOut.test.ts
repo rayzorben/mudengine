@@ -605,6 +605,50 @@ describe('which way out', () => {
   });
 
   /*
+   * Rayzor on MajorBBS, 2026-12-11 08:57:21: two blows in one round took him
+   * under the run's floor and the teleport's together. `e` went, the room it
+   * landed in printed no monster, and `sys go sil` went on the next status
+   * line with his attack still on, out of the party with his healer.
+   */
+  it('does not teleport from a room a run landed in with no monster, until health falls there', async () => {
+    const { sink, notices } = collect();
+    const both = teleporting();
+    // The run's own pause after a landing, as shipped: a second run is not what holds the teleport here.
+    const retreat = { ...both.safety.retreat, enabled: true, belowHealth: 0.45, cooldownMs: 3000 };
+    const fleeGoto = { ...both.safety.fleeGoto, belowHealth: 0.35 };
+    manager = build(sink, {
+      world: haven(),
+      automation: { ...both, safety: { ...both.safety, retreat, fleeGoto } }
+    });
+    underWay(manager);
+    await manager.connect({ host: '127.0.0.1', port, encoding: 'cp437' });
+    const socket = await client();
+    const seen = wire(socket);
+    socket.write('Health: 100/100 [100%]\r\n');
+    socket.write('Location:            1,2\r\nMiddle Road\r\nObvious exits: north, south\r\n');
+    await until(() => manager!.character.room.number === 2);
+    manager.send('n\r\n');
+    socket.write('Rat Lair\r\nObvious exits: south\r\n');
+    await until(() => manager!.character.room.number === 3);
+    socket.write('*Combat Engaged*\r\n');
+    await until(() => manager!.character.inCombat);
+
+    socket.write('[HP=27]:\r\n');
+    await until(() => /\bs\r\n/.test(seen()));
+    socket.write('Middle Road\r\nObvious exits: north, south\r\n[HP=27]:\r\n');
+    await until(() =>
+      notices.some(
+        composes('session.safety.teleportNot', { refused: t('session.safety.runGotOut') })
+      )
+    );
+    expect(seen()).not.toContain('sys go');
+
+    // Positive control: the same room, health lower than it landed with, teleports.
+    socket.write('[HP=20]:\r\n');
+    await until(() => /sys go 1 297\r\n/.test(seen()));
+  });
+
+  /*
    * yang on the Omniverse BBS, 2026-11-12: following Nito, with no route of
    * its own, at 17% under a 25% floor, refused and dead five seconds later.
    * A follower teleports (the user, 2026-11-12); it still does not run.

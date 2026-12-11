@@ -47,6 +47,8 @@ export class PartyRejoin implements PartyCarrier {
   private leader: CarriedMember | null = null;
   /** Members, or the leader, just told to have stopped following, by lower-cased name. */
   private readonly leaving = new Map<string, Leaving>();
+  /** Following: the leader who just said `@panic!`, until they are gone or `leaderDroppedMs` passes. */
+  private panicked: { name: string; at: number } | null = null;
   /** A party list arrived: the next state's joined members are the whole party. */
   private listed = false;
   /** When the party list was last asked for a member back, until it comes. */
@@ -80,6 +82,7 @@ export class PartyRejoin implements PartyCarrier {
     this.members.clear();
     this.leader = null;
     this.leaving.clear();
+    this.panicked = null;
     this.listAskedAt = null;
     const at = this.now();
     const lost = (member: CarriedMember): CarriedMember => ({
@@ -136,6 +139,36 @@ export class PartyRejoin implements PartyCarrier {
     this.write();
   }
 
+  /**
+   * Following, `who` said `@panic!`: their teleport is coming, and the realm
+   * drops this character from their party with a leave line and no hangup.
+   * Once they are gone they are owed a join as after a hangup, whether or not
+   * this character teleports too (Yang stood out of Rayzor's party from the
+   * teleport until the player invited by hand, MajorBBS, 2026-12-11).
+   */
+  leaderPanicked(who: string): void {
+    const leader = this.leader;
+    if (leader === null || !this.inIt(leader) || key(leader.name) !== key(who)) return;
+    this.panicked = { name: leader.name, at: this.now() };
+  }
+
+  /** The leader is out from over this character: owed a join if they just panicked. Whether they had. */
+  private leaderTeleported(name: string): boolean {
+    const panicked = this.panicked;
+    if (panicked === null || key(panicked.name) !== key(name)) return false;
+    this.panicked = null;
+    const now = this.now();
+    if (now - panicked.at > tuning().remotes.leaderDroppedMs) return false;
+    this.leader = { name: panicked.name, droppedAt: now, quit: false };
+    const minutes = this.config.party.reinviteMinutes;
+    if (minutes > 0)
+      this.events.notice?.(
+        t('automation.party.leaderTeleported', { leader: panicked.name, minutes }),
+        REJOIN
+      );
+    return true;
+  }
+
   /** Whether `leader` is the leader a hangup or a quit took this character away from. */
   owesJoin(leader: string): boolean {
     return this.leader !== null && key(this.leader.name) === key(leader) && this.owed(this.leader);
@@ -167,6 +200,9 @@ export class PartyRejoin implements PartyCarrier {
       this.leader = { name: following, droppedAt: null, quit: false };
       this.leaving.clear();
     } else {
+      // This character's own teleport landed first, and the party list is what says the leader is gone.
+      if (this.leader !== null && this.inIt(this.leader))
+        moved = this.leaderTeleported(this.leader.name) || moved;
       const joined = joinedMembers(state);
       // The party list is the authority: somebody in the party it no longer
       // prints left by a line this client did not read. One the link dropped
@@ -208,8 +244,10 @@ export class PartyRejoin implements PartyCarrier {
     if (player !== undefined) this.memberLeft(player);
     if (leader === undefined || this.leader === null || key(this.leader.name) !== key(leader))
       return;
-    this.leave(this.leader.name, true);
-    this.leader = null;
+    if (!this.leaderTeleported(this.leader.name)) {
+      this.leave(this.leader.name, true);
+      this.leader = null;
+    }
     this.write();
   }
 

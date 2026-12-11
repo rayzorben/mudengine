@@ -6,9 +6,10 @@
  * absent or ambiguous name is said with its candidates and never guessed at,
  * since the other character is a real person. `@hangup` hangs up,
  * `@relog` hangs up and dials the realm back, and `@panic!`, the leader about
- * to teleport or hang up (MegaMUD's party protocol), hangs this character up
- * too; each hang-up is refused where the realm charges for one, as the
- * client's own is (`Safety`). See `mudengine-automation` › `parts/remotes.md`.
+ * to teleport or hang up (MegaMUD's party protocol), teleports this character
+ * out too, or hangs it up where it has no teleport; each hang-up is refused
+ * where the realm charges for one, as the client's own is (`Safety`). See
+ * `mudengine-automation` › `parts/remotes.md`.
  */
 import { t } from '../app/i18n';
 import type { RemoteName } from '../../shared/remotes';
@@ -29,6 +30,8 @@ export interface StandingRemoteEvents {
   hangUp?(why: string): boolean;
   /** Hang up as `hangUp` does, then dial back the realm it left. True when it hung up. */
   relog?(why: string): boolean;
+  /** Teleport out for `why` as the leader is, or hang up as `hangUp` does where no teleport can go. True when either went. */
+  panic?(why: string): boolean;
 }
 
 export class StandingRemotes {
@@ -77,8 +80,10 @@ export class StandingRemotes {
         return;
       }
       case 'hangup':
-      case 'panic!':
         this.events.hangUp?.(why);
+        return;
+      case 'panic!':
+        this.events.panic?.(why);
         return;
       case 'relog':
         this.events.relog?.(why);

@@ -7014,7 +7014,8 @@ settings:
     relogAndPanicLabel: Allow @relog and @panic!
     relogAndPanicHint: Lets @relog and @panic! through to whoever they are granted to, by name, gang
       or party; off, both are refused to everyone.
-    relogAndPanicWarning: On, a player granted these can hang this character up.
+    relogAndPanicWarning: On, a player granted these can hang this character up. A leader's @panic!
+      sends this character's own Auto-Teleport, and hangs it up where no teleport can go.
     enabledLabel: Allow Remote Control
     gangLegend: Gang Permissions
     gangWarning: "Membership is read from the who list: this character's row and the asker's must
@@ -7857,6 +7858,7 @@ session:
     waitingThere: Walked back to the room {who} was last seen in; waiting here for them.
     returnHurts: 'Not walking back to {address}, where {who} was last seen: the room hurts this character.'
     returnTooFar: 'Not walking back to {address}, where {who} was last seen: it is {steps} steps away, past Walk Back Up To ({rooms} rooms).'
+    returnRestsFirst: "Walking back to {address} for {who}, left there by this character's teleport, once it has rested."
     returnWaitsForWhere: '{who} was last seen in {address}; waiting for their @where answer before walking there.'
   macro:
     dropped:
@@ -8078,6 +8080,9 @@ session:
       no teleport command is stated for this realm or character, and the realm has no
       town teleport the client knows
     teleportRefusedBefore: the game refused {command} earlier this session
+    # A leader's @panic! found no teleport to send; the hang-up is asked next.
+    teleportSwitchedOff: Auto-Teleport is off
+    teleportOnTheGround: this character is on the ground
     teleportDropped: 'Not waiting on {command} any longer: the character was killed or left the realm.'
     teleportDroppedReason: left the realm before it was answered
     teleportGaveUp: No room came back from {command} within {seconds}s; giving up on the teleport.
@@ -8092,7 +8097,7 @@ session:
       again first; hanging up if this run fails, or if a monster is in the room where it lands or
       you lose health on the way.'
     hangUpNotBut: 'Not hanging up: {why}, but {refused}.'
-    hangUpRunGotOut: the run got out and no monster is here
+    runGotOut: the run got out and no monster is here
     hangUpNoMonster: no monster is here and nothing is attacking
     hangUpRoomUnseen: the room has not been seen since connecting and nothing is attacking
     # Todo 79: low health waits while somebody is at the keyboard.
@@ -9690,7 +9695,7 @@ automation:
     regroupDropped: '{who} sent @forget or was uninvited, and is not waited for; still waiting for {members}.'
     regroupNobodyLeft: 'Stopped waiting for the party: {who} sent @forget or was uninvited; walking on.'
     # A party a disconnect took apart, formed again (party.reinviteMinutes).
-    reasonRejoin: 'joining {leader} again after the disconnect'
+    reasonRejoin: 'joining {leader} again after the party came apart'
     # Moving to the rank party.preferredRank names, once after joining.
     reasonRank: 'joined a party in the {listed} rank; standing in the {wanted} rank, as set'
     rankRefused: 'Not moving to the {wanted} rank: {why}.'
@@ -9699,6 +9704,7 @@ automation:
     memberBehind: '{member} was left behind; the lap waits for them, and they are invited back when they are in the room, for {minutes} min.'
     memberQuit: '{member} left the Realm; inviting them back when they are in the room, for {minutes} min. The lap does not wait for them.'
     leaderQuit: '{leader} left the Realm; joining them again when they invite this character, for {minutes} min.'
+    leaderTeleported: '{leader} said @panic! and left the party; joining them again when they invite this character, for {minutes} min.'
     reformLeading: 'Reconnected; inviting {members} back when each is in the room, for {minutes} min.'
     reformFollowing: 'Reconnected; joining {leader} again when they invite this character, for {minutes} min.'
     askInvite: '{leader} is in the room; asked them to @invite this character.'
@@ -9927,8 +9933,8 @@ automation:
     reasonAutoJoin: 'invited by {from}'
     reasonParty: '@party from {from}'
     refusal:
-      panic: the leader is about to teleport or hang up, and a follower never runs or hangs up;
-        this character stays where it is
+      panic: the leader is about to teleport or hang up, and this follower is not set to do the
+        same; this character stays where it is
       relog: it hangs up and dials back, and an unclean disconnect can kill at low health
     refusedDenied: '{from} sent @{raw}; ignored, because @{raw} is denied to {from} by name.'
     refusedGangpathOff: '{from} sent @{raw} on the gangpath; ignored, because this character does

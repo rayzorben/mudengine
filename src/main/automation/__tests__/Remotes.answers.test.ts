@@ -895,10 +895,12 @@ describe('the two it refuses', () => {
 describe('acting on @kill, @hangup, @relog and @panic!', () => {
   let hangUps: string[];
   let relogs: string[];
+  let panics: string[];
   /** Sirkilla granted all four by name; Ardren Allow all; Rend nothing past the answerable ones. */
   const standing = (allowRelogAndPanic: boolean): Remotes => {
     hangUps = [];
     relogs = [];
+    panics = [];
     const standingTwo: RemoteName[] = ['relog', 'panic!'];
     const remotes: AutomationConfig['remotes'] = {
       ...config.remotes,
@@ -929,6 +931,10 @@ describe('acting on @kill, @hangup, @relog and @panic!', () => {
       },
       relog: (why) => {
         relogs.push(why);
+        return true;
+      },
+      panic: (why) => {
+        panics.push(why);
         return true;
       }
     });
@@ -1017,13 +1023,15 @@ describe('acting on @kill, @hangup, @relog and @panic!', () => {
     );
   });
 
-  it('hangs up for @hangup and @panic!, and relogs for @relog', () => {
+  it('hangs up for @hangup, panics for @panic!, and relogs for @relog', () => {
     const peers = standing(true);
     for (const raw of ['@hangup', '@panic!', '@relog']) {
       peers.onBlock(said('conversation-telepath', 'Sirkilla', raw), who());
     }
     expect(hangUps).toEqual([
-      t('automation.remotes.whyRemote', { from: 'Sirkilla', raw: 'hangup' }),
+      t('automation.remotes.whyRemote', { from: 'Sirkilla', raw: 'hangup' })
+    ]);
+    expect(panics).toEqual([
       t('automation.remotes.whyRemote', { from: 'Sirkilla', raw: 'panic!' })
     ]);
     expect(relogs).toEqual([t('automation.remotes.whyRemote', { from: 'Sirkilla', raw: 'relog' })]);

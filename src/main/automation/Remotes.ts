@@ -295,7 +295,7 @@ function followerPaced(name: PacingWord, from: string): string {
   }
 }
 
-/** `hangUp` and `relog` are `@hangup`, `@relog` and `@panic!` let through (`StandingRemotes`). */
+/** `hangUp`, `relog` and `panic` are `@hangup`, `@relog` and `@panic!` let through (`StandingRemotes`). */
 export interface RemoteEvents extends StandingRemoteEvents {
   notice?: NoticeSink;
   /**
@@ -876,6 +876,8 @@ export class Remotes implements SessionModule {
      * Except the two standing refusals while `allowRelogAndPanic` is on
      * (todo 118): then a grant decides them like any other.
      */
+    // Refused or let through, a leader who said it is leaving: owed a join (`PartyRejoin`).
+    if (command.name === 'panic!') this.rejoin.leaderPanicked(from);
     if (!judgedByGrant(command.name, this.config.remotes.allowRelogAndPanic)) {
       if (reachable) this.act(from, command, state, prefix, block.type);
       return;

@@ -27,13 +27,14 @@ import type { Grounded } from './Grounded';
 import type { Publisher } from './Publisher';
 import type { RealmMenu } from './RealmMenu';
 import type { RoomHazards } from './RoomHazards';
+import { RunLanding, type Landing, type LandingRead } from './runLanding';
 import type { Travel } from './Travel';
 import { healthFraction, percentText } from '../../shared/automation';
 import type { CharacterState } from '../../shared/character';
 import type { AutomationConfig } from '../../shared/config';
 import type { DecisionKind, NoticeSink } from '../../shared/decisionSettings';
 import { nakedAfterDeath } from '../../shared/gearLocks';
-import { rowPeaceFor, stanceHere, type MobRule } from '../../shared/mobRules';
+import { stanceHere } from '../../shared/mobRules';
 import type { AfterRun } from '../../shared/safety';
 import type { ConnectionEnd } from '../../shared/types';
 
@@ -104,9 +105,9 @@ export class Safety implements SessionModule {
   } | null = null;
   /**
    * The run the hang-up waited on got out (`Landing`): the hang-up stays off
-   * while nothing attacks, no monster is here and health holds. Null otherwise.
+   * while nothing attacks, no monster is here and health holds (`RunLanding`).
    */
-  private gotOut: (Landing & { said: boolean }) | null = null;
+  private readonly gotOut = new RunLanding();
   /**
    * The monster a `hangup` row names that the switch left standing in the
    * room, by key, so the refusal is said once while it stays (818).
@@ -158,7 +159,7 @@ export class Safety implements SessionModule {
     this.stalkerSaid = null;
     this.protectedSaid = null;
     this.runWaited = null;
-    this.gotOut = null;
+    this.gotOut.drop();
     this.nothingHereSaid = null;
     this.attendedSaid = false;
     this.pvpHangUp = null;
@@ -418,7 +419,7 @@ export class Safety implements SessionModule {
     const hurt = fraction !== null && this.belowTheLine(fraction);
     const company = safety.onPlayerInRoom && playersHere(state).length > 0;
     if (!hurt && !company && stalker === null) {
-      this.gotOut = null;
+      this.gotOut.drop();
       this.nothingHereSaid = null;
       this.attendedSaid = false;
       return;
@@ -576,8 +577,7 @@ export class Safety implements SessionModule {
     if (!this.travel.escapeUnanswered) return false;
     const now = Date.now();
     if (this.runWaited === null) {
-      const out = this.gotOut;
-      const from = out !== null && this.sinceLanding(out, state) === 'followed' ? out : null;
+      const from = this.landingRead(state) === 'followed' ? this.gotOut.landing : null;
       this.runWaited = { since: now, landings: this.travel.landings, from };
       const refused =
         from === null
@@ -607,15 +607,9 @@ export class Safety implements SessionModule {
     const waited = this.runWaited;
     if (waited === null || this.travel.escapeUnanswered) return;
     this.runWaited = null;
-    const hp = state.vitals.hp;
-    this.gotOut =
-      this.travel.landings > waited.landings && hp !== null
-        ? {
-            hp: Math.max(hp, waited.from?.hp ?? hp),
-            beside: monsterHere(state, this.automationConfig.combat.mobRules),
-            said: false
-          }
-        : null;
+    if (this.travel.landings > waited.landings)
+      this.gotOut.land(state, this.automationConfig.combat.mobRules, waited.from?.hp ?? null);
+    else this.gotOut.drop();
   }
 
   /**
@@ -626,16 +620,13 @@ export class Safety implements SessionModule {
    * (`waitForTheRun` is asked first).
    */
   private theRunGotOut(state: CharacterState, why: string): boolean {
-    const out = this.gotOut;
-    if (out === null) return false;
-    if (this.sinceLanding(out, state) === null) {
-      if (!out.said) {
-        out.said = true;
-        this.sayNotHangingUp(why, t('session.safety.hangUpRunGotOut'));
-      }
+    const read = this.landingRead(state);
+    if (read === 'none') return false;
+    if (read === 'clear') {
+      if (this.gotOut.sayOnce()) this.sayNotHangingUp(why, t('session.safety.runGotOut'));
       return true;
     }
-    this.gotOut = null;
+    this.gotOut.drop();
     this.session.notice(t('session.safety.hangUpRunCaught', { why }), HANG_UP);
     return false;
   }
@@ -649,8 +640,8 @@ export class Safety implements SessionModule {
   afterRun(state: CharacterState): AfterRun | null {
     // Hung up: nothing runs on the lines still arriving while the link closes.
     if (this.publisher.state.phase === 'closing') return 'caught';
-    const since = this.gotOut === null ? null : this.sinceLanding(this.gotOut, state);
-    if (since === null) return null;
+    const since = this.landingRead(state);
+    if (since === 'none' || since === 'clear') return null;
     if (!this.mayAct(state) || !this.automationConfig.safety.hangUp.enabled) return null;
     // Low health waits for a player at the keyboard, so the run is not held for it (todo 79).
     if (!this.attendance.away) return null;
@@ -659,9 +650,9 @@ export class Safety implements SessionModule {
     return this.refusedHere(state) === null ? since : null;
   }
 
-  /** `sinceLanding` under this character's monster rows. */
-  private sinceLanding(landing: Landing, state: CharacterState): AfterRun | null {
-    return sinceLanding(landing, state, this.automationConfig.combat.mobRules);
+  /** What has become of the run that got out, under this character's monster rows. */
+  private landingRead(state: CharacterState): LandingRead {
+    return this.gotOut.read(state, this.automationConfig.combat.mobRules);
   }
 
   /**
@@ -753,40 +744,6 @@ function whyStalker(state: CharacterState, name: string): string {
   return player
     ? t('session.safety.whyMarkedPlayer', { player: name })
     : t('session.safety.whyStalker', { mob: name });
-}
-
-/** Where a run landed: the health it had there, and whether a monster stood in the room. */
-interface Landing {
-  readonly hp: number;
-  readonly beside: boolean;
-}
-
-/** A monster in the room that no `friend` or *Not Hostile* row excuses. An unplaced name counts. */
-function monsterHere(state: CharacterState, rules: readonly MobRule[]): boolean {
-  return state.room.occupants.some(
-    (who) => who.kind !== 'player' && rowPeaceFor(rules, who) === null
-  );
-}
-
-/**
- * What has happened since a run landed, or null while it is still clear.
- * Attacked there, hurt since, or a monster that stood in the room when it
- * printed is the run caught: Rayzor landed beside an angry salamander at 24%
- * and was told nothing attacked there (2026-11-12). A monster in a room that
- * printed without it walked in afterwards, since the server lists what
- * follows a move after the room (`Exits.cs:165`), and that is followed: Rayzor
- * at 31% was hung up on one before a second run was tried (2026-11-16), and
- * Cretin at 14% on the one behind his second (2026-11-27).
- */
-function sinceLanding(
-  landing: Landing,
-  state: CharacterState,
-  rules: readonly MobRule[]
-): AfterRun | null {
-  const hp = state.vitals.hp;
-  if (state.combat.attackers.length > 0 || hp === null || hp < landing.hp) return 'caught';
-  if (!monsterHere(state, rules)) return null;
-  return landing.beside ? 'caught' : 'followed';
 }
 
 /**

@@ -459,6 +459,69 @@ describe('following, when the leader hangs up or quits', () => {
   });
 });
 
+/*
+ * MajorBBS, 2026-12-11 08:57:22: Rayzor said `@panic!` and went `sys go sil`.
+ * Yang read `Rayzor says "@panic!"` then `You are no longer following Rayzor.`;
+ * Rayzor read no leave line, only `You are not in a party at the present time.`
+ * Neither owed the other anything, and they stood apart until invited by hand.
+ */
+describe('when the leader teleports out on low health', () => {
+  const panic = (from: string): Block =>
+    ({
+      ...block('conversation-local', { player: from, message: '@panic!' }),
+      domain: 'conversation'
+    }) as Block;
+  // `@panic!` is read under the remotes switch, as `@comeback` is.
+  beforeEach(() => {
+    remotes = new Remotes({ ...config, remotes: { ...config.remotes, enabled: true } }, queue, {
+      notice: (m) => notices.push(m)
+    });
+  });
+
+  it('following, joins the leader again when they invite, refused or not', () => {
+    const following = state(946, ['Rand'], { following: 'Rand' });
+    remotes.onCharacter(following);
+    remotes.onBlock(panic('Rand'), following);
+    remotes.onBlock(block('party-left', { leader: 'Rand' }), state(946, []));
+    remotes.onCharacter(state(946, []));
+    expect(notices).toContain(
+      t('automation.party.leaderTeleported', { leader: 'Rand', minutes: MINUTES })
+    );
+    remotes.onBlock(block('party-invited', { leader: 'Rand' }), state(946, ['Rand']));
+    drain();
+    expect(sent).toContain('join Rand');
+  });
+
+  it('following, owes nothing to a leader who left long after saying it, or to anyone else who said it', () => {
+    const following = state(946, ['Rand', 'Soul'], { following: 'Rand' });
+    remotes.onCharacter(following);
+    remotes.onBlock(panic('Soul'), following);
+    remotes.onBlock(panic('Rand'), following);
+    vi.advanceTimersByTime(LEADER_GAP + 1);
+    remotes.onBlock(block('party-left', { leader: 'Rand' }), state(946, []));
+    remotes.onCharacter(state(946, []));
+    remotes.onBlock(block('party-invited', { leader: 'Rand' }), state(946, ['Rand']));
+    drain();
+    expect(sent).not.toContain('join Rand');
+    expect(remotes.party.carried).toBeNull();
+  });
+
+  it('leading, owes a member the teleport dropped with no leave line, and invites them on meeting', () => {
+    remotes.onCharacter(state(946, ['Yang'], { members: ['Yang'] }));
+    remotes.leftBehind('Yang', state(2189, [], { members: ['Yang'] }), true);
+    expect(remotes.away).toEqual(['Yang']);
+    expect(notices).toEqual([
+      t('automation.party.memberBehind', { member: 'Yang', minutes: MINUTES })
+    ]);
+    remotes.onBlock(block('party-alone', {}), state(2189, []));
+    remotes.onCharacter(state(2189, []));
+    expect(remotes.away).toEqual(['Yang']);
+    remotes.onCharacter(state(2189, ['Yang']));
+    drain();
+    expect(sent).toContain('invite Yang');
+  });
+});
+
 /* 2026-11-13: Yang came back in the Dragon Nest with Nito gone and stood until `/nito @comeback` was typed. */
 describe('following, the first room after this character reconnects', () => {
   const read = (here: string[]): CharacterState => {
