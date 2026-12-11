@@ -34,6 +34,8 @@
  * anyway, because the step was queued behind the `sn` unanswered. A refusal
  * asks again, however many came before it (the user, 2026-12-06: "it should
  * keep trying to sneak"); the bare `Attempting to sneak...` lets the step go.
+ * `You may not sneak right now!` with no monster here asks again after a beat
+ * (`SneakWait`, the user, 2026-12-11).
  */
 import { taken, type CommandQueue, type Intent } from '../CommandQueue';
 import type { Block, BlockType } from '../../../shared/blocks';
@@ -41,6 +43,7 @@ import { noStealth, type CharacterState } from '../../../shared/character';
 import { PRIORITY } from '../../../shared/automation';
 import { breaksStealth } from '../../../shared/commands';
 import type { MovementConfig } from '../../../shared/config';
+import { SneakWait } from '../../../shared/sneakWait';
 import type { RouteStep } from '../../../shared/world';
 import { t } from '../../app/i18n';
 import { tuning } from '../../app/tuning';
@@ -65,10 +68,12 @@ export class SneakBeforeStep {
    * in flight (the walk stopped or moved on) is waiting on nothing.
    */
   private answer: { step: RouteStep; heard: boolean } | null = null;
+  /** The step `You may not sneak right now!` is holding in a room with no monster. */
+  private readonly refusedHere = new SneakWait<RouteStep>();
 
   constructor(
     private readonly queue: Pick<CommandQueue, 'offer' | 'queued'>,
-    private readonly events: Pick<WalkerEvents, 'notice'>,
+    private readonly events: Pick<WalkerEvents, 'notice' | 'stateNow'>,
     /** A room the server refuses `sn` in (`cannotSneakHere`). */
     private readonly blocked: (state: CharacterState) => boolean,
     private readonly inFlight: Pick<WalkInFlight, 'walking' | 'step' | 'stepWhenFree'>,
@@ -78,11 +83,14 @@ export class SneakBeforeStep {
   /** A new connection, possibly another server: no step is waiting on an answer. */
   reset(): void {
     this.answer = null;
+    this.refusedHere.forget();
   }
 
   /** True for an answer to `sn`, which is all the walk does with it. */
   onBlock(block: Block): boolean {
     if (!isSneakAnswer(block.type)) return false;
+    // An `sn` the game took, whoever sent it: the next refusal is waited out again.
+    if (block.type !== 'user-cant-sneak') this.refusedHere.forget();
     this.answered(block.type);
     return true;
   }
@@ -186,8 +194,49 @@ export class SneakBeforeStep {
    * refusal that asks once more, otherwise it steps.
    */
   answered(type: SneakAnswer): void {
-    if (this.held() === null) return;
+    const held = this.held();
+    if (held === null) return;
+    if (type === 'user-cant-sneak') return this.refused(held.step);
     this.goOn(type !== 'user-sneak-failed');
+  }
+
+  /**
+   * `You may not sneak right now!`. With a monster here or a fight the step
+   * goes; in a room with neither the refusal ends on its own, so `sn` is
+   * asked again after a beat and the step waits (`SneakWait`).
+   */
+  private refused(step: RouteStep): void {
+    const state = this.events.stateNow?.();
+    const { sneakAgainMs, sneakRefusedMs } = tuning().walk;
+    // With no state to read the room from, the step goes.
+    const monsterHere = state === undefined || this.blocked(state);
+    const refusal = this.refusedHere.refused(step, monsterHere, Date.now(), sneakRefusedMs);
+    switch (refusal) {
+      case 'go':
+        return this.goOn(true);
+      case 'spent':
+        this.events.notice?.(
+          t('automation.walk.sneakRefusedSpent', { seconds: Math.round(sneakRefusedMs / 1000) }),
+          'walk-sneak'
+        );
+        return this.goOn(true);
+      case 'first':
+        this.events.notice?.(t('automation.walk.sneakRefusedAgain'), 'walk-sneak');
+        return this.askAgainAfter(sneakAgainMs, step);
+      case 'again':
+        return this.askAgainAfter(sneakAgainMs, step);
+      default: {
+        const never: never = refusal;
+        return never;
+      }
+    }
+  }
+
+  /** The step through the holds again after `ms`, where it asks for `sn` once more. */
+  private askAgainAfter(ms: number, step: RouteStep): void {
+    this.clock.afterStep(ms, () => {
+      if (this.held()?.step === step) this.goOn(false);
+    });
   }
 
   /** The step held on an `sn`, or null. */

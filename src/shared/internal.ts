@@ -1542,6 +1542,19 @@ const TUNING_DEFAULTS = {
      */
     sneakAnswerMs: 5_000,
     /**
+     * The beat before `sn` is asked again after `You may not sneak right now!`
+     * in a room with no monster (`SneakWait`). The refusal ends on its own
+     * within about a round, so a few asks fit before it does.
+     */
+    sneakAgainMs: 1_000,
+    /**
+     * How long those refusals are asked through before the move goes without
+     * sneaking. The longest measured was 5.1 seconds (Yang, three captures,
+     * 2026-12-10 and 12-11); past three times that, something the client
+     * cannot see refuses it.
+     */
+    sneakRefusedMs: 15_000,
+    /**
      * How long a step waits, from the send, for `disarm trap <dir>` to say it
      * held before counting the try as failed (todo 53). A failure has no
      * fixed line, so this is the failure's answer as well as a lost line's.

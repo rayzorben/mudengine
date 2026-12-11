@@ -1249,6 +1249,13 @@ tuning:
     # How long a step waits, from the send, for the answer to the sn ahead of
     # it before it goes without knowing whether the character is sneaking.
     sneakAnswerMs: 5000
+    # The beat before sn is asked again after "You may not sneak right now!"
+    # in a room with no monster. The refusal ends on its own within about a
+    # round.
+    sneakAgainMs: 1000
+    # How long those refusals are asked through before the move goes without
+    # sneaking. The longest measured was 5.1 seconds.
+    sneakRefusedMs: 15000
     # How long a step waits, from the send, for disarm trap to say it held
     # before counting the try as failed. A failure has no fixed line.
     disarmAnswerMs: 3000

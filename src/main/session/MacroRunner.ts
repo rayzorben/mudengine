@@ -20,6 +20,7 @@ import { macroBook } from '../../shared/macroBook';
 import { expandMacros, typedSteps, type MacroStep } from '../../shared/macroSteps';
 import type { RoomMatch } from '../../shared/loops';
 import { returnCommandOf, type ReturnCommand } from '../../shared/returnCommand';
+import { SneakWait } from '../../shared/sneakWait';
 import { roomAddress, roomId, type RoomId, type RoomReference } from '../../shared/world';
 import { t } from '../app/i18n';
 import { tuning } from '../app/tuning';
@@ -122,8 +123,10 @@ export class MacroRunner implements SessionModule {
   private running: Run | null = null;
   /** The last player to telepath this character, for `{telepath}`. */
   private telepathFrom: string | null = null;
-  /** How long `sn` may go unanswered before the macro is dropped. */
+  /** How long `sn` may go unanswered before the macro is dropped, or the beat before it is asked again. */
   private sneakDeadline: NodeJS.Timeout | null = null;
+  /** The move `You may not sneak right now!` is holding in a room with no monster. */
+  private readonly refusedHere = new SneakWait<MoveSneak>();
   /** A line is going out as typed, so `wants` leaves it alone. */
   private passing = false;
 
@@ -133,6 +136,7 @@ export class MacroRunner implements SessionModule {
     this.clearDeadline();
     this.running = null;
     this.telepathFrom = null;
+    this.refusedHere.forget();
   }
 
   dispose(): void {
@@ -291,6 +295,8 @@ export class MacroRunner implements SessionModule {
     if (block.type === 'conversation-telepath' && block.groups['message'] !== undefined) {
       this.telepathFrom = block.groups['player'] ?? this.telepathFrom;
     }
+    // An `sn` the game took, whoever sent it: the next refusal is waited out again.
+    if (isSneakAnswer(block.type) && block.type !== 'user-cant-sneak') this.refusedHere.forget();
     const run = this.running;
     const waiting = run?.waiting;
     if (run === null || waiting === null || waiting === undefined) return;
@@ -310,14 +316,49 @@ export class MacroRunner implements SessionModule {
   /**
    * Auto-Sneak on Move's `sn` refused: asked again until it is not
    * refused, unless the room or the sheet now refuses `sn`
-   * (`moveSneakRefused`), and then the move goes. `You may not sneak right now!` goes at once, said.
+   * (`moveSneakRefused`), and then the move goes. `rolled` is the failed
+   * roll, asked again at once; `You may not sneak right now!` with no monster
+   * here is asked again after a beat (`SneakWait`).
    */
-  private moveRefused(run: Run, move: MoveSneak, again: boolean): void {
+  private moveRefused(run: Run, move: MoveSneak, rolled: boolean): void {
     this.clearDeadline();
+    const blocked = this.moveSneakRefused(this.parts.state());
+    if (rolled) {
+      run.waiting = null;
+      return blocked ? this.advance(run) : this.queueTurn(run, move);
+    }
+    const { sneakAgainMs, sneakRefusedMs } = tuning().walk;
+    const refusal = this.refusedHere.refused(move, blocked, Date.now(), sneakRefusedMs);
+    switch (refusal) {
+      case 'go':
+        this.parts.notice(t('session.macro.movingRefused'));
+        break;
+      case 'spent':
+        this.parts.notice(
+          t('session.macro.moveSneakSpent', { seconds: Math.round(sneakRefusedMs / 1000) })
+        );
+        break;
+      case 'first':
+        this.parts.notice(t('session.macro.moveSneakAgain'));
+        return this.sneakAgainAfter(sneakAgainMs, run, move);
+      case 'again':
+        return this.sneakAgainAfter(sneakAgainMs, run, move);
+      default: {
+        const never: never = refusal;
+        return never;
+      }
+    }
     run.waiting = null;
-    if (again && !this.moveSneakRefused(this.parts.state())) return this.queueTurn(run, move);
-    if (!again) this.parts.notice(t('session.macro.movingRefused'));
     this.advance(run);
+  }
+
+  /** `sn` once more after `ms`. The run still waits on the sneak, so an answer before then is read. */
+  private sneakAgainAfter(ms: number, run: Run, move: MoveSneak): void {
+    this.sneakDeadline = setTimeout(() => {
+      this.sneakDeadline = null;
+      if (this.running !== run || run.waiting?.kind !== 'sneak') return;
+      this.queueTurn(run, move);
+    }, ms);
   }
 
   /** The Talk box's Drop, a death or a closed connection: the rest of a waiting macro goes too. */

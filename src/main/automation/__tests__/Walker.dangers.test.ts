@@ -43,6 +43,19 @@ import {
 
 useWalkerHarness();
 
+/** A monster on the room's `Also here:` line, which the game refuses `sn` beside. */
+const giantRat: CharacterState['room']['occupants'][number] = {
+  name: 'giant rat',
+  kind: 'mob',
+  disposition: 'hostile',
+  uncertain: false,
+  costly: 'never',
+  hidden: false,
+  free: false,
+  charmed: false,
+  petrified: false
+};
+
 describe('sneaking before a route', () => {
   it('sneaks first when asked to', () => {
     const walk = sneaking();
@@ -210,6 +223,81 @@ describe('sneaking before a route', () => {
   });
 
   /*
+   * The user, 2026-12-11: "you dont fail sneak, then move a room and try
+   * again. you try again unless there is a mob in there." Yang stepped south
+   * out of an orc lieutenant's room, was told `You may not sneak right now!`
+   * in two empty rooms running, and walked on unsneaked each time
+   * (`2026-12-11_16-02-26_yang`, 23:28:18 UTC).
+   */
+  describe('You may not sneak right now', () => {
+    /** One refusal with its prompt, then the beat before the next ask. */
+    const refuse = (walk: Walker): void => {
+      queue.notePrompt();
+      walk.onBlock(block('user-cant-sneak'));
+      vi.advanceTimersByTime(TUNING.walk.sneakAgainMs);
+      turn();
+    };
+
+    it('asks again in a room with no monster, and steps once sn is not refused', () => {
+      const walk = sneaking(() => at(1, 1));
+      walk.start(ROUTE, at(1, 1));
+      vi.advanceTimersByTime(200);
+      expect(sent).toEqual(['sn']);
+      queue.notePrompt();
+      walk.onBlock(block('user-cant-sneak'));
+      // The step has not gone, and the next ask waits out the beat.
+      vi.advanceTimersByTime(TUNING.walk.sneakAgainMs - 1);
+      expect(sent).toEqual(['sn']);
+      vi.advanceTimersByTime(1);
+      turn();
+      expect(sent).toEqual(['sn', 'sn']);
+      refuse(walk);
+      expect(sent).toEqual(['sn', 'sn', 'sn']);
+      queue.notePrompt();
+      walk.onBlock(block('user-sneak-initiate'));
+      vi.advanceTimersByTime(200);
+      expect(sent).toEqual(['sn', 'sn', 'sn', 'e']);
+      // Said at the first refusal only.
+      expect(
+        notices.filter((line) => line === t('automation.walk.sneakRefusedAgain'))
+      ).toHaveLength(1);
+      walk.dispose();
+    });
+
+    it('steps at once when a monster is here by then', () => {
+      let current = at(1, 1);
+      const walk = sneaking(() => current);
+      walk.start(ROUTE, current);
+      vi.advanceTimersByTime(200);
+      expect(sent).toEqual(['sn']);
+      current = at(1, 1, { room: { ...current.room, occupants: [giantRat] } });
+      queue.notePrompt();
+      walk.onBlock(block('user-cant-sneak'));
+      vi.advanceTimersByTime(200);
+      expect(sent).toEqual(['sn', 'e']);
+      expect(notices).not.toContain(t('automation.walk.sneakRefusedAgain'));
+      walk.dispose();
+    });
+
+    it('steps unsneaked, said, once refused for the whole bound with no monster listed', () => {
+      const walk = sneaking(() => at(1, 1));
+      walk.start(ROUTE, at(1, 1));
+      vi.advanceTimersByTime(200);
+      const { sneakAgainMs, sneakRefusedMs } = TUNING.walk;
+      const asks = sneakRefusedMs / sneakAgainMs;
+      for (let i = 0; i < asks; i += 1) refuse(walk);
+      // Positive control: every refusal so far asked again, and the step waited.
+      expect(sent).toEqual(Array<string>(asks + 1).fill('sn'));
+      refuse(walk);
+      expect(sent).toEqual([...Array<string>(asks + 1).fill('sn'), 'e']);
+      expect(notices).toContain(
+        t('automation.walk.sneakRefusedSpent', { seconds: sneakRefusedMs / 1000 })
+      );
+      walk.dispose();
+    });
+  });
+
+  /*
    * Todo 120: the room's search goes out from `beforeStep` on an idle queue and
    * breaks the stealth the walk had, so the `sn` is asked after it, not skipped.
    */
@@ -308,19 +396,7 @@ describe('sneaking before a route', () => {
           ...structuredClone(EMPTY_CHARACTER.room),
           map: 1,
           number: 1,
-          occupants: [
-            {
-              name: 'giant rat',
-              kind: 'mob',
-              disposition: 'hostile',
-              uncertain: false,
-              costly: 'never',
-              hidden: false,
-              free: false,
-              charmed: false,
-              petrified: false
-            }
-          ]
+          occupants: [giantRat]
         }
       })
     );

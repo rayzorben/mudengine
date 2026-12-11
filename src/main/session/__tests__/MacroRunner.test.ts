@@ -5,6 +5,7 @@ import { MacroRunner, type MacroRunnerParts } from '../MacroRunner';
 import type { AliasFile } from '../aliasAnswers';
 import { aliasRefusalText } from '../../../shared/aliases';
 import { t } from '../../app/i18n';
+import { tuning } from '../../app/tuning';
 import { domainOf, type Block, type BlockType } from '../../../shared/blocks';
 import { DEFAULT_CONFIG } from '../../../shared/config';
 import { EMPTY_CHARACTER, type CharacterState } from '../../../shared/character';
@@ -512,12 +513,55 @@ describe('a macro', () => {
       expect(notices).toEqual([]);
     });
 
-    it('steps at once on You may not sneak right now, said', () => {
+    it('steps at once on You may not sneak right now with a monster here, said', () => {
       runner.run('e');
+      blocked = true;
       runner.onBlock(block('user-cant-sneak'));
       prompts(1);
       expect(sent).toEqual(['sn', 'e']);
       expect(notices).toEqual([t('session.macro.movingRefused')]);
+    });
+
+    // The user, 2026-12-11: "you try again unless there is a mob in there".
+    it('asks again on You may not sneak right now with no monster here, and steps at the attempt', () => {
+      const { sneakAgainMs } = tuning().walk;
+      runner.run('e');
+      runner.onBlock(block('user-cant-sneak'));
+      prompts(1);
+      // The move has not gone, and the next ask waits out the beat.
+      expect(sent).toEqual(['sn']);
+      vi.advanceTimersByTime(sneakAgainMs);
+      prompts(1);
+      expect(sent).toEqual(['sn', 'sn']);
+      runner.onBlock(block('user-cant-sneak'));
+      vi.advanceTimersByTime(sneakAgainMs);
+      prompts(1);
+      expect(sent).toEqual(['sn', 'sn', 'sn']);
+      runner.onBlock(block('user-sneak-initiate'));
+      prompts(1);
+      expect(sent).toEqual(['sn', 'sn', 'sn', 'e']);
+      // Said at the first refusal only.
+      expect(notices).toEqual([t('session.macro.moveSneakAgain')]);
+    });
+
+    it('moves unsneaked, said, once refused for the whole bound with no monster listed', () => {
+      const { sneakAgainMs, sneakRefusedMs } = tuning().walk;
+      const refuse = (): void => {
+        runner.onBlock(block('user-cant-sneak'));
+        vi.advanceTimersByTime(sneakAgainMs);
+        prompts(1);
+      };
+      runner.run('e');
+      const since = Date.now();
+      let asks = 0;
+      for (; Date.now() - since < sneakRefusedMs; asks += 1) refuse();
+      // Positive control: every refusal so far asked again, and the move waited.
+      expect(sent).toEqual(Array<string>(asks + 1).fill('sn'));
+      refuse();
+      expect(sent).toEqual([...Array<string>(asks + 1).fill('sn'), 'e']);
+      expect(notices).toContain(
+        t('session.macro.moveSneakSpent', { seconds: sneakRefusedMs / 1000 })
+      );
     });
 
     it('sends a move as it always has while another macro waits', () => {

@@ -7901,6 +7901,11 @@ session:
     moveSneakUnanswered: Nothing answered the sn, so the move goes without knowing whether this
       character is sneaking.
     movingRefused: 'Moving without sneaking: the game says you may not sneak right now.'
+    # The user, 2026-12-11: asked again while no monster is here.
+    moveSneakAgain: The game says you may not sneak right now and no monster is here, so sn is
+      asked again before the move.
+    moveSneakSpent: The game has refused sn for {seconds} seconds with no monster here, so the
+      move goes without sneaking. Moves stop waiting on a refused sn until the game takes one.
     nothingAhead: That move went as typed, so what the room ahead wants was not sent first; it goes
       on arrival.
     gotoNone: 'Dropped the rest of that macro: no room matches {request}.'
@@ -10174,6 +10179,11 @@ automation:
     # Todo 104: the sheet's own figure decides, from `SneakCommand.cs`'s roll.
     sneakUnanswered: No answer to sn, so the step goes without knowing whether this character is
       sneaking.
+    # The user, 2026-12-11: asked again while no monster is here.
+    sneakRefusedAgain: The game says you may not sneak right now and no monster is here, so sn is
+      asked again before the step.
+    sneakRefusedSpent: The game has refused sn for {seconds} seconds with no monster here, so the
+      step goes without sneaking. Steps stop waiting on a refused sn until the game takes one.
     sneakNoSkill: 'Not sneaking before steps: this character has no Stealth (the stats say 0 or
       less), so the game refuses every attempt. Sneaking starts again when the stats show Stealth above 0.'
     reasonStepping: walking to {stepName}
