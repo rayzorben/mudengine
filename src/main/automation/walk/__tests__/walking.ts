@@ -206,6 +206,21 @@ export function rig(
 }
 
 /**
+ * The turn after a step deadline, where it is judged once the waiting input is
+ * read (`deadline`, `WalkClock.afterStep`). Called with that deadline just
+ * reached: the judgement is then the next thing the fake clock holds.
+ */
+export function turn(): void {
+  vi.advanceTimersToNextTimer();
+}
+
+/**
+ * Fake-clock milliseconds added to a wait that spans several step deadlines:
+ * each is judged a turn later, and the fake clock runs that turn a millisecond on.
+ */
+export const TURNS = 10;
+
+/**
  * The per-test harness, registered where it is called (a test file's top
  * level): fake timers before each test, and every rig the returned function
  * built disposed after it, then real timers again.

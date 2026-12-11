@@ -116,7 +116,7 @@ describe('the realm’s word for where am I', () => {
   it('probes a stale step with the word, and not at all under `none`', () => {
     const positive = rig('rm');
     vi.advanceTimersByTime(1);
-    positive.claims.settle();
+    positive.claims.settle('tick');
     expect(positive.sent).toContainEqual(
       expect.objectContaining({ command: 'rm', coalesceKey: 'stale-probe' })
     );
@@ -125,7 +125,7 @@ describe('the realm’s word for where am I', () => {
     );
 
     const { claims, sent, staleProbe } = rig('none');
-    claims.settle();
+    claims.settle('tick');
     expect(sent).toEqual([]);
     // Not even marked probed: a probe that cannot be sent is not one owed.
     expect(staleProbe).not.toHaveBeenCalled();

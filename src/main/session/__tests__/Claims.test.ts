@@ -166,7 +166,7 @@ describe('Claims.settle', () => {
     );
 
     // Moves still owed: nothing to ask yet.
-    claims.settle();
+    claims.settle('tick');
     expect(movesSettled).not.toHaveBeenCalled();
 
     tracker.expireStaleClaims = () => {
@@ -176,12 +176,46 @@ describe('Claims.settle', () => {
         { command: 's', moved: true }
       ];
     };
-    claims.settle();
+    claims.settle('tick');
     expect(movesSettled).toHaveBeenCalledTimes(1);
 
-    // Nothing owed and nothing written off: the block path's settle asks nothing.
+    // Nothing owed and nothing written off: the settle asks nothing.
     tracker.expireStaleClaims = () => [];
-    claims.settle();
+    claims.settle('tick');
     expect(movesSettled).toHaveBeenCalledTimes(1);
+  });
+
+  it('reads neither clock behind a block, which may be the answer (yang, 2026-12-11)', () => {
+    const probed = vi.fn(() => ({ command: 'e', afterMs: 3000 }));
+    const expired = vi.fn(() => [{ command: 'e', moved: true }]);
+    const notices: string[] = [];
+    const sent: Intent[] = [];
+    const timed = new Claims(
+      {
+        tracker: {
+          takeSettledByLocate: () => [],
+          staleProbe: probed,
+          expireStaleClaims: expired,
+          pendingMoves: 1,
+          locateRefused: () => []
+        },
+        queue: { offer: (intent) => (sent.push(intent as Intent), 'queued') },
+        combat: { noteMovePending: () => undefined },
+        search: { movesSettled: () => undefined },
+        vocabulary: { locateWord: 'rm' }
+      },
+      { notice: (message) => void notices.push(message) }
+    );
+
+    timed.settle('block');
+    expect(probed).not.toHaveBeenCalled();
+    expect(expired).not.toHaveBeenCalled();
+    expect(sent).toEqual([]);
+    expect(notices).toEqual([]);
+
+    // The same claims on the reconsider: the probe goes and the write-off is said.
+    timed.settle('tick');
+    expect(sent.map((intent) => intent.command)).toEqual(['rm']);
+    expect(notices).toHaveLength(2);
   });
 });

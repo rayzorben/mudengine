@@ -3,7 +3,7 @@
  * locate gives, the probe sent after a step left unanswered, and the
  * write-off on the claim's own clock, each said out loud once; and the one
  * question, `rm`, that a lost lap and a scattered walk both ask. Settled off
- * every line and off the session's reconsider tick, and owning no state of
+ * every line, its clocks off the session's reconsider tick, and owning no state of
  * its own: the claims are the tracker's. See `mudengine-wire` ›
  * `parts/room.md`, and `mudengine-session` › *The rest of the session's
  * decisions are units beside it*.
@@ -39,6 +39,12 @@ export interface ClaimsParts {
  * realm with no word as well as one the queue retired untried.
  */
 export type LocateAsk = { readonly asked: string } | { readonly refused: QueueRefusal };
+
+/**
+ * What `settle` runs behind: the session's tick, or a block the server sent.
+ * A chunk's end counts as a block, since the next read may hold the answer.
+ */
+export type SettledBy = 'block' | 'tick';
 
 /** What the session that built this answers for it. */
 export interface ClaimsSession {
@@ -117,15 +123,16 @@ export class Claims {
   }
 
   /**
-   * What the server still owes, settled: the probe, the ordered answer and the
-   * write-off. Run on every block and on the session's reconsider tick,
-   * because both of its clocks are clocks: a probe asked only when the next
-   * line arrived went out after a silence long enough to have written the
-   * step off, and the probe then kept alive a claim the arriving room was
-   * then credited to. `mudengine-wire` § A step unanswered is probed has the
-   * rule.
+   * What the server still owes, settled: the ordered answer on every block,
+   * and on the session's reconsider tick the probe and the write-off as well.
+   * Both clocks are read on the tick alone. The tick runs after the input
+   * waiting at it is read (`repeating`), and a block is that input: with main
+   * held for 12.7 seconds by a route plan, Yang's `e` was written off on the
+   * first line of the chunk whose next line was the room answering it, and
+   * the walk went on one room behind (OCI, 2026-12-11 01:23:48 UTC).
+   * `mudengine-wire` § A step unanswered is probed has the rule.
    */
-  settle(): void {
+  settle(by: SettledBy): void {
     const movesOwed = this.tracker.pendingMoves > 0;
     /*
      * **What the server still owes this client is a fact about the wire, so it
@@ -165,7 +172,7 @@ export class Claims {
       );
     }
     const word = this.vocabulary.locateWord;
-    if (word !== null) {
+    if (by === 'tick' && word !== null) {
       const probed = this.tracker.staleProbe(Date.now());
       if (probed !== null) {
         this.queue.offer({
@@ -186,7 +193,7 @@ export class Claims {
         );
       }
     }
-    const lapsed = this.tracker.expireStaleClaims(Date.now());
+    const lapsed = by === 'tick' ? this.tracker.expireStaleClaims(Date.now()) : [];
     // Several bare re-reads lapsing together are one sentence, not one each.
     const bareReads = lapsed.filter((lost) => !lost.moved && lost.command.length === 0).length;
     for (const lost of lapsed) {

@@ -656,7 +656,9 @@ describe('a step the server never answers', () => {
   beforeEach(() => {
     setTuning({
       ...DEFAULT_INTERNAL.tuning,
-      parse: { ...DEFAULT_INTERNAL.tuning.parse, staleMoveMs: life }
+      parse: { ...DEFAULT_INTERNAL.tuning.parse, staleMoveMs: life },
+      // The write-off is read on the reconsider tick, so the tick is inside the wait below.
+      session: { ...DEFAULT_INTERNAL.tuning.session, reconsiderMs: 25 }
     });
   });
   afterEach(() => setTuning(DEFAULT_INTERNAL.tuning));

@@ -101,7 +101,7 @@ import { joinedMembers, type CharacterState, type SessionPhase } from '../../sha
 import { wireItem } from '../../shared/entities';
 import type { Traveller, WorldGraph } from '../world/WorldGraph';
 import { Errands, type LegOptions, type RealmClass } from './Errands';
-import { Claims } from './Claims';
+import { Claims, type SettledBy } from './Claims';
 import { Fumbles } from './Fumbles';
 import { Locating } from './Locating';
 import { PlacingStep } from './PlacingStep';
@@ -660,7 +660,7 @@ export class SessionManager {
           this.sink.decoded?.(text);
         },
         publish: (framed, at) => this.publishLine(framed, at),
-        settle: () => this.reconsider()
+        settle: () => this.reconsider('block')
       }
     );
 
@@ -2718,7 +2718,7 @@ export class SessionManager {
       this.vocabulary.noteNoEffectMissing(this.answering);
     }
     this.fumbles.onBlock(block, this.answering);
-    this.claims.settle(); // After every act, as `replayLine` replays it.
+    this.claims.settle('block'); // After every act, as `replayLine` replays it.
     // Republish only on a real change: during a combat burst most lines say
     // nothing new, and a HUD re-render per line is exactly the stall the
     // architecture exists to prevent. The registry is its own (todo 730).
@@ -2965,12 +2965,12 @@ export class SessionManager {
    * block path's, less those; `blessings.urgent`'s priority means nothing on
    * a tick with nothing else being decided.
    */
-  private reconsider(): void {
+  private reconsider(behind: SettledBy = 'tick'): void {
     const state = this.acting();
     if (state.phase !== 'in-game') return;
     // Before the retreat's early return: a running escape is a step owed, and
     // its probe is the one that most needs to go out on time.
-    this.claims.settle();
+    this.claims.settle(behind);
     if (this.grounded.standsDown(state) || this.travel.isRetreating()) return;
     // Clocks that lapse on a quiet wire; the quest run's first, as its leg walks a passage alone.
     this.questRunner.onCharacter(state);

@@ -9,12 +9,14 @@ import type { WalkerEvents } from '../walk/ports';
 import type { WalkKind, WalkerProgress } from '../../../shared/walk';
 import {
   CONFIG as config,
+  TURNS,
   ROUTE,
   at,
   hurt,
   moves,
   routeOf,
   stepOf,
+  turn,
   useRigs,
   type Rig
 } from '../walk/__tests__/walking';
@@ -876,11 +878,13 @@ describe('stopping', () => {
     expect(moves(sent)).toEqual(['e']);
 
     vi.advanceTimersByTime(1000);
+    turn();
     expect(sent).toEqual(['e', '']);
     // The nudge is not the walk ending: the whole patience runs behind it.
     expect(walker.progress.status).toBe('walking');
 
     vi.advanceTimersByTime(5000);
+    turn();
     expect(walker.progress.status).toBe('stopped');
     const reason = t('automation.walk.reasonTimeout', { command: 'e' });
     expect(walker.progress.reason).toBe(reason);
@@ -907,7 +911,7 @@ describe('stopping', () => {
     walker.start(ROUTE, at(1, 1));
     expect(moves(sent)).toEqual(['e']);
     down = true;
-    vi.advanceTimersByTime(6000);
+    vi.advanceTimersByTime(6000 + TURNS);
     expect(sent).toEqual(['e']);
     expect(walker.progress.status).toBe('stopped');
     expect(walker.progress.reason).toBe(t('automation.walk.reasonGrounded', { command: 'e' }));
@@ -917,7 +921,7 @@ describe('stopping', () => {
   it('sends no nudge on a character nobody said is standing', () => {
     walker = new Walker(config, queue, { notice: (m) => notices.push(m) });
     walker.start(ROUTE, at(1, 1));
-    vi.advanceTimersByTime(6000);
+    vi.advanceTimersByTime(6000 + TURNS);
     expect(sent).toEqual(['e']);
     expect(walker.progress.reason).toBe(t('automation.walk.reasonTimeout', { command: 'e' }));
   });
@@ -967,7 +971,7 @@ describe('stopping', () => {
     w.start(ROUTE, at(1, 1));
     expect(sent).toEqual([]);
 
-    vi.advanceTimersByTime(5000);
+    vi.advanceTimersByTime(5000 + TURNS);
     expect(w.progress.status).toBe('stopped');
     expect(w.progress.reason).toBe(t('automation.walk.reasonNotSent', { command: 'e' }));
     w.dispose();
@@ -1112,6 +1116,7 @@ describe('stopping', () => {
     // step goes out, and the wait becomes the ordinary wait on the server —
     // nudge and all.
     vi.advanceTimersByTime(21_000);
+    turn();
     expect(sent).toEqual(['e', NUDGE]);
     expect(w.progress.status).toBe('walking');
     w.dispose();
@@ -2139,6 +2144,7 @@ describe('sneaking before a route', () => {
     expect(sent).not.toContain('sn');
     queue.hold('train stats');
     vi.advanceTimersByTime(tuning().walk.sneakAnswerMs);
+    turn();
     expect(sent).not.toContain('sn');
     expect(notices).toContain(t('automation.walk.sneakUnanswered'));
     // The step itself is refused by the same hold, and the walk stops on it.
@@ -2152,6 +2158,7 @@ describe('sneaking before a route', () => {
     vi.advanceTimersByTime(tuning().walk.sneakAnswerMs - 1);
     expect(sent).toEqual(['sn']);
     vi.advanceTimersByTime(1);
+    turn();
     expect(sent).toEqual(['sn', 'e']);
     expect(notices).toContain(t('automation.walk.sneakUnanswered'));
     walk.dispose();

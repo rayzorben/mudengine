@@ -10,8 +10,10 @@
  * `Walker.dispose` disposes it once. See `mudengine-automation` ›
  * `parts/walking.md`.
  */
+import { deadline, type Deadline } from '../../app/deadline';
+
 export class WalkClock {
-  private step: NodeJS.Timeout | null = null;
+  private step: Deadline | null = null;
   private hold: NodeJS.Timeout | null = null;
 
   /**
@@ -22,14 +24,21 @@ export class WalkClock {
    * fired rooms later, emptied the slot under the step then in flight, and
    * stopped Yang's walk with *nothing came back after se* for a step the
    * server had answered (`2026-11-20_16-05-02_yang.mudcap.jsonl`, t=29394008).
+   *
+   * Judged after the input waiting at it is read (`deadline`): with main held
+   * for 12.7 seconds, the nudge for Yang's `e` went out 12 ms before the room
+   * answering it was read (OCI, 2026-12-11 01:23:48 UTC).
    */
   afterStep(ms: number, then: () => void): void {
-    if (this.step !== null) clearTimeout(this.step);
-    this.step = setTimeout(() => {
-      this.step = null;
-      then();
-    }, ms);
-    this.step.unref?.();
+    this.step?.clear();
+    this.step = deadline(
+      ms,
+      () => {
+        this.step = null;
+        then();
+      },
+      false
+    );
   }
 
   /** Arms the hold's re-ask: a beat standing still, then the question again. */
@@ -52,8 +61,7 @@ export class WalkClock {
       clearTimeout(this.hold);
       this.hold = null;
     }
-    if (this.step === null) return;
-    clearTimeout(this.step);
+    this.step?.clear();
     this.step = null;
   }
 
