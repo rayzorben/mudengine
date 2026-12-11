@@ -6272,6 +6272,35 @@ describe('a way something else opens', () => {
       walk.dispose();
     });
 
+    /*
+     * themajorbbs, 2026-12-10: the fight began as Rayzor reached the lever
+     * room, the loop ended the leg with `pull lever` still queued, and the
+     * next leg walked back to the shut gate with the lever never pulled.
+     */
+    it('pulls the lever on the next leg when a fight ended the leg as it arrived there', () => {
+      const { walk, arrive } = withLevers(LEVERS, WALKABLE);
+      walk.start(SET, at(1, 1));
+      walk.onBlock(block('direction-failed'));
+      vi.advanceTimersByTime(200);
+      // The queue is out of credit, as it was behind the attack: held, as a typed line holds it.
+      queue.noteTyping(true);
+      arrive(8);
+      walk.stop('combat', true);
+      queue.noteTyping(false);
+      vi.advanceTimersByTime(config.pacing.ackTimeoutMs + 200);
+      // Positive control: the stop took the lever out of the queue.
+      expect(moves(sent)).toEqual(['e', 'n']);
+
+      walk.start(SET, at(1, 1));
+      vi.advanceTimersByTime(200);
+      // Back to the first lever room, which the errand still owes its pull.
+      expect(moves(sent)).toEqual(['e', 'n', 'n']);
+      arrive(8);
+      vi.advanceTimersByTime(config.pacing.ackTimeoutMs + 200);
+      expect(moves(sent)).toEqual(['e', 'n', 'n', 'pull lever', 'e']);
+      walk.dispose();
+    });
+
     it('says so, and lets the gate send for its levers again, when the way back to them is gone', () => {
       const ways: Record<string, Route | string> = { ...WALKABLE };
       const { walk } = withLevers(LEVERS, ways);

@@ -119,6 +119,26 @@ export class Levers {
     detoured: Set<string>;
     at: number;
   } | null = null;
+  /**
+   * The errand levers queued and not yet sent, oldest first, each with the
+   * errand it was pulled for. A walk that stops cancels what is queued, so
+   * `drop` puts these back on the stack: Rayzor reached the lever room 6/889
+   * as a fight began, the loop ended the leg, `pull lever` never went and the
+   * errand had already counted the room as done (themajorbbs, 2026-12-10).
+   * Read only at a stop; an errand given up takes its own with it.
+   */
+  private owed: Array<{
+    lever: Levers['errands'][number]['rooms'][number];
+    errand: Levers['errands'][number];
+  }> = [];
+  /**
+   * Whether a gate refused the step after its one errand this journey. The
+   * walk stops there, and `drop` then keeps nothing, so the next walk to the
+   * same place is a new journey that may go for the lever again. Kept, the
+   * same refusal met every retry a loop made: five in five minutes at 6/878,
+   * and the party stood there for three hours (themajorbbs, 2026-12-10).
+   */
+  private spent = false;
   /** Whether this step's unreachable levers have been reported. Said once. */
   private leverSaid = false;
   /** Whether this step's lever has been said to work only some of the time. Said once. */
@@ -140,6 +160,8 @@ export class Levers {
     this.suspended = null;
     this.errands = [];
     this.detoured.clear();
+    this.owed = [];
+    this.spent = false;
     this.leverSaid = false;
     this.chanceSaid = false;
     if (kept === null || destination === undefined || kept.destination !== destination)
@@ -153,10 +175,25 @@ export class Levers {
   /**
    * The walk stopped. The errand is kept for a walk to the same journey
    * (`begin`), and only for that one: left armed, another walk's arrival would
-   * pull a lever for a gate nobody is going through.
+   * pull a lever for a gate nobody is going through. A lever the stop took out
+   * of the queue goes back on its errand (`owed`), and a gate that refused
+   * after its errand keeps nothing (`spent`). Both are said, quiet leg or not:
+   * they are why the next walk goes where it does.
    */
   drop(): void {
-    const journey = this.errands[0]?.back;
+    // Newest first, so the lever queued first ends on top and is walked to first.
+    for (const { lever, errand } of this.owed.reverse()) {
+      if (this.errands.includes(errand)) errand.rooms.unshift(lever);
+      else this.errands.push({ ...errand, rooms: [lever] });
+      this.events.notice?.(
+        t('automation.walk.leverOwed', { phrase: lever.say.join('", "') }),
+        'lever-pull'
+      );
+    }
+    this.owed = [];
+    if (this.spent) this.events.notice?.(t('automation.walk.leverAfresh'), 'lever-pull');
+    const journey = this.spent ? undefined : this.errands[0]?.back;
+    this.spent = false;
     this.suspended =
       journey === undefined
         ? null
@@ -207,6 +244,7 @@ export class Levers {
    * times is the chrome talking over the game.
    */
   landed(): void {
+    this.spent = false;
     this.leverSaid = false;
     this.chanceSaid = false;
   }
@@ -222,6 +260,8 @@ export class Levers {
     this.errands = [];
     this.suspended = null;
     this.detoured.clear();
+    this.owed = [];
+    this.spent = false;
     this.leverSaid = false;
     this.chanceSaid = false;
   }
@@ -368,7 +408,10 @@ export class Levers {
      */
     if (this.errands.length >= tuning().walk.leverErrandDepth) return false;
     const key = `${step.from}|${step.direction}`;
-    if (this.detoured.has(key)) return false;
+    if (this.detoured.has(key)) {
+      this.spent = true;
+      return false;
+    }
     const levers = this.events.leversFor?.(step.from, step.direction) ?? [];
     if (levers.length === 0 || this.leversOff(step)) return false;
 
@@ -454,16 +497,17 @@ export class Levers {
   }
 
   /** Queues each lever phrase, in order, in the room the character is standing in. */
-  private pull(phrases: readonly string[], stepName: string): void {
-    for (const phrase of phrases) {
+  private pull(phrases: readonly string[], stepName: string, onLast?: () => void): void {
+    phrases.forEach((phrase, index) => {
       this.queue.enqueue({
         command: phrase,
         priority: 'movement',
         coalesceKey: `${LEVER_PULL}${(this.pulls += 1)}`,
         reason: t('automation.walk.reasonLever', { stepName, phrase }),
-        decision: 'lever-pull'
+        decision: 'lever-pull',
+        ...(onLast !== undefined && index === phrases.length - 1 ? { onSent: onLast } : {})
       });
-    }
+    });
   }
 
   /**
@@ -498,7 +542,14 @@ export class Levers {
      * strictly worse than one command spent mid-round. The **step** that
      * follows is held the ordinary way, by `Walker.carryOn`.
      */
-    const pull = (): void => this.pull(done.say, errand.backName);
+    const pull = (): void => {
+      // Owed until the last phrase is sent: a stop before then puts the room back (`drop`).
+      const owed = { lever: done, errand };
+      this.owed.push(owed);
+      this.pull(done.say, errand.backName, () => {
+        this.owed = this.owed.filter((one) => one !== owed);
+      });
+    };
 
     /*
      * The next lever room, or the journey the errand interrupted. Both are
@@ -519,11 +570,13 @@ export class Levers {
     const on = this.events.replan?.(to, this.walk.kind());
     if (on === undefined || typeof on === 'string') {
       this.errands = [];
+      this.owed = [];
       this.walk.stop(on ?? t('automation.walk.refusalNoRoute'));
       return true;
     }
     if (on.blocked) {
       this.errands = [];
+      this.owed = [];
       this.walk.stop(on.reason ?? t('automation.walk.refusalNoRoute'));
       return true;
     }

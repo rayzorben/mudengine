@@ -10060,6 +10060,8 @@ automation:
     leverNext: Lever pulled; {roomCount} more to go.
     leverResumed: Back to the levers the fight interrupted; {roomCount} to go.
     leverResumeRefused: 'Not going back for the levers the fight interrupted: {reason}'
+    leverOwed: The walk stopped before "{phrase}" was sent. The next walk there goes back to do it.
+    leverAfresh: The way was still shut after its lever. The next walk there goes for the lever again.
     leverPulled: Lever pulled; walking on to {destination}.
     leverRun: The way to {stepName} needs levers in {roomCount} rooms. Walking to them in the game's
       own order, then continuing.

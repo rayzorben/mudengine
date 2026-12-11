@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 
 import { Levers, type LeversWalk } from '../Levers';
+import { t } from '../../../app/i18n';
 import { DEFAULT_INTERNAL } from '../../../../shared/internal';
 import { DEFAULT_CONFIG } from '../../../../shared/config';
 import type { RemoteLever, Requirement } from '../../../../shared/world';
@@ -272,5 +273,74 @@ describe('Levers, put down', () => {
     const dropped = onAnErrand();
     dropped.drop();
     expect(dropped.finishErrand(at(1, 9))).toBe(false);
+  });
+
+  /*
+   * themajorbbs, 2026-12-10: Rayzor reached the lever room 6/889 as a fight
+   * began, the loop ended the leg, and the stop cancelled `pull lever` unsent.
+   * The errand had counted the room as done, so the next leg walked back to
+   * the shut alcove at 6/878 and was refused there on every retry.
+   */
+  describe('a walk that stops around the lever', () => {
+    /** An errand for the gate, with what it queued and where it replanned to. */
+    const errandFor = () => {
+      const walk = walkOf();
+      const queued: Array<{ command: string; onSent?: () => void }> = [];
+      const replanned: string[] = [];
+      const said: string[] = [];
+      const levers = new Levers(
+        { enqueue: (intent) => queued.push(intent) > 0 },
+        {
+          notice: (message) => said.push(message),
+          leversFor: () => [LEVER],
+          stateNow: () => at(1, 1),
+          replan: (to) => {
+            replanned.push(to);
+            return routeOf(to === '1/9' ? stepOf(1, 9, 'w') : stepOf(9, 3, 'e'));
+          }
+        },
+        walk
+      );
+      const gate = stepOf(1, 2, 'e', { requirement: GATE });
+      expect(levers.fetchLever(gate)).toBe(true);
+      return { levers, queued, replanned, said, gate, journey: walk.destination()!.to };
+    };
+
+    // Mutant: drop forgets the lever that never went.
+    it('goes back for a lever the stop took out of the queue', () => {
+      const { levers, queued, replanned, said, journey } = errandFor();
+      expect(levers.finishErrand(at(1, 9))).toBe(true);
+      expect(queued.map((intent) => intent.command)).toEqual(['pull lever']);
+      levers.drop();
+      // Said on a loop's quiet leg too: it is why the next walk goes back.
+      expect(said).toEqual([t('automation.walk.leverOwed', { phrase: 'pull lever' })]);
+      expect(levers.begin(journey)).toBe(true);
+      replanned.length = 0;
+      expect(levers.resume(at(1, 2))).toBe(true);
+      expect(replanned).toEqual(['1/9']);
+    });
+
+    it('keeps no errand for a lever that was sent', () => {
+      const { levers, queued, journey } = errandFor();
+      expect(levers.finishErrand(at(1, 9))).toBe(true);
+      queued[0]!.onSent?.();
+      levers.drop();
+      expect(levers.begin(journey)).toBe(false);
+    });
+
+    // Mutant: the refusal after the errand is carried into the next walk.
+    it('starts the next walk afresh once the gate refuses after its errand', () => {
+      // Positive control: stopped on the way to the lever, the errand is taken back.
+      const kept = errandFor();
+      kept.levers.drop();
+      expect(kept.levers.begin(kept.journey)).toBe(true);
+
+      const { levers, said, gate, journey } = errandFor();
+      expect(levers.fetchLever(gate)).toBe(false);
+      levers.drop();
+      expect(said).toEqual([t('automation.walk.leverAfresh')]);
+      expect(levers.begin(journey)).toBe(false);
+      expect(levers.fetchLever(gate)).toBe(true);
+    });
   });
 });
