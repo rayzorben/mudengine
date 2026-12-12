@@ -2061,11 +2061,7 @@ export class WorldGraph {
     return this.router.beyond(exit);
   }
 
-  /**
-   * Every room, in the order the file listed them: what the shipped-realm
-   * survey in the tests reads, since each price in `edgePenalty` is a claim
-   * about a file, and a file changing under one should fail loudly.
-   */
+  /** Every room, in the order the file listed them, as the tests' shipped-realm survey reads them. */
   everyRoom(): IterableIterator<WorldRoom> {
     return this.rooms.values();
   }
@@ -2088,6 +2084,11 @@ export class WorldGraph {
   /** A* from one room to another — `Router.route`. */
   route(from: RoomId, to: RoomId, traveller?: Traveller, options?: RouteOptions): Route {
     return this.router.route(from, to, traveller, options);
+  }
+
+  /** One ask, its searches sharing what the traveller's functions answer (`Router.asking`). */
+  asking<T>(run: () => T): T {
+    return this.router.asking(run);
   }
 
   /** `run` with its searches held to `ms`, or null where they spent it (`Router.budgeted`). */
@@ -2115,10 +2116,8 @@ export class WorldGraph {
  *
  * A character walks through rooms and meets names, so the pair is what grows;
  * a thousand of them is more rooms than a loop visits and a few tens of
- * kilobytes. Cleared rather than evicted one at a time: the next room re-asks
- * for what it needs, and the answer is a breadth-first sweep that has already
- * been paid for once — an LRU here would be bookkeeping for a table that is
- * cheap to refill and never hot after a walk has moved on.
+ * kilobytes. Cleared whole: the next room asks again for what it needs, and a
+ * table cheap to refill and never hot after a walk moved on wants no LRU.
  */
 const RESOLVED_ROW_CACHE = 1000;
 

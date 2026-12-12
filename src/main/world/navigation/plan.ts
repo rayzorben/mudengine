@@ -58,6 +58,11 @@ export interface StopperPlace {
 export interface PlanRealm {
   route(from: RoomId, to: RoomId, traveller: Traveller, options?: RouteOptions): Route;
   /**
+   * Runs one ask of the realm, synchronously: its searches share what the
+   * traveller's own functions answer about a room (`Router.asking`).
+   */
+  asking<T>(run: () => T): T;
+  /**
    * The fewest moves this traveller can walk to `to`, priced on none of the
    * dangers, or null where none is fewer than `under` (`Router.fewestMoves`).
    */
@@ -446,8 +451,10 @@ export function plan(
   options: RouteOptions = {},
   fetching: Fetching = FETCHES_ALL
 ): Plan {
-  const direct = realm.route(from, to, traveller, options);
-  return planAfter(realm, oracle, direct, from, to, traveller, fetching);
+  return realm.asking(() => {
+    const direct = realm.route(from, to, traveller, options);
+    return planAfter(realm, oracle, direct, from, to, traveller, fetching);
+  });
 }
 
 /**
@@ -466,6 +473,19 @@ export function leg(
   traveller: Traveller,
   options: RouteOptions = {},
   fetching: Fetching = FETCHES_ALL
+): Route {
+  return realm.asking(() => legAsked(realm, oracle, from, to, traveller, options, fetching));
+}
+
+/** `leg`, inside its one ask of the realm. */
+function legAsked(
+  realm: PlanRealm,
+  oracle: NavigationOracle,
+  from: RoomId,
+  to: RoomId,
+  traveller: Traveller,
+  options: RouteOptions,
+  fetching: Fetching
 ): Route {
   const direct = realm.route(from, to, traveller, options);
   const reads = options.alternatives === true;
@@ -779,7 +799,6 @@ function planAfter(
     if (stoppers.length === 0) return finish(realm, oracle, from, to, traveller, [], 0, direct);
     const fetched = planKeys(realm, oracle, from, to, traveller, stoppers);
     if (fetched.kind !== 'refused' || !unobtainable(fetched.refusals)) return fetched;
-    if (direct.keysAhead !== true) return fetched;
     return keyedRound(realm, oracle, from, to, traveller) ?? fetched;
   }
   const needs = keysWanted(realm, from, to, traveller, direct);

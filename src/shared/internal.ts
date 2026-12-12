@@ -2848,7 +2848,13 @@ const TUNING_DEFAULTS = {
      * for nobody, and the quest reach for each goal at up to
      * `questReachTries` levels; sixteen covers both.
      */
-    scatterSolvesKept: 16
+    scatterSolvesKept: 16,
+    /**
+     * How many goals keep their fewest-moves table, the searches' heuristic
+     * (`Router.movesTo`): one ask plans to the same room several times, a lap
+     * to each of its stops.
+     */
+    movesToKept: 32
   },
   /** The process itself. */
   app: {

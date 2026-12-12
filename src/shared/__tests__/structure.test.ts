@@ -120,7 +120,8 @@ const CEILINGS: Readonly<Record<string, number>> = {
   // Lowered by the places an item is asked for, out to `ItemSources.asks` (2026-12-10).
   // Held by the lair descriptor's comment, a line shorter as the room on a timer came (format 91).
   // Lowered by the name search, out to `roomSearch.ts` over `roomsByName` (2026-12-11).
-  'src/main/world/WorldGraph.ts': 2139,
+  // Lowered by the row table's comment, condensed as the one ask of the realm came (2026-12-11).
+  'src/main/world/WorldGraph.ts': 2138,
   // Lowered by the record's seeding, one helper for `reset` and `forgetBelongings` (todo 05).
   // Lowered by the scroll's comment, shortened as `user-reads-known` came (todo 20).
   // Lowered by the death sentence's name, read by `deathNamed` beside `DeathSummons` (todo 57).
@@ -687,10 +688,12 @@ describe('one navigation engine', () => {
    * queue (`exitWalks`). The router and the engine's sweep walk them, each
    * walk counted as a ceiling is; the map's drawing floods an island to lay
    * it out and label it, which is a picture of the realm and no way through
-   * it (exempt 2026-11-03).
+   * it (exempt 2026-11-03). The router's priced searches read a room's ways
+   * by number (`navigation/flatRealm.ts`, 2026-12-11), which this does not
+   * see: its count is the walks left reading `.exits`.
    */
   const walkers: Readonly<Record<string, number>> = {
-    'src/main/world/Router.ts': 4,
+    'src/main/world/Router.ts': 3,
     'src/main/world/navigation/sweep.ts': 1,
     'src/main/world/GameMaps.ts': 1,
     'src/main/world/flatPlacement.ts': 1

@@ -15,6 +15,9 @@ import { describeObstacle, leverOpening } from './obstacle';
 import { exitGates, gateRequirement, tollCharge } from './navigation/exitGates';
 import { familyOpens, searchCost, standingRequirement } from './navigation/exitFamily';
 import { sweep, type SweepRooms, type SweepRules } from './navigation/sweep';
+import { CostHeap } from './navigation/costHeap';
+import { AskMemo, MoveAnswers, RoomAnswers } from './navigation/askMemo';
+import { flatRealm, GoalMoves, type FlatRealm } from './navigation/flatRealm';
 import { passagesOn } from './navigation/passages';
 import { hurtsWithout } from './navigation/stoppers';
 import { hitWalls } from './navigation/castChain';
@@ -467,12 +470,6 @@ interface ScatterSpell {
   doors: Array<{ at: RoomId; exit: WorldExit | PortalExit }>;
 }
 
-/** One move, seen from the room it arrives in. */
-interface ReverseEdge {
-  from: RoomId;
-  exit: WorldExit | PortalExit;
-}
-
 /** One A* pass: the tree where there was a way, and what it walked past. */
 interface SearchResult {
   found: {
@@ -501,8 +498,9 @@ interface SearchResult {
   landingsAhead: boolean;
   /**
    * Whether a room the pass expanded has an exit demanding an item the
-   * traveller does not hold. A* expands every room cheaper than the answer,
-   * and holding an item only ever makes its own edges cheaper, so where this
+   * traveller does not hold. A* expands every room whose cost so far plus its
+   * fewest moves to the goal is under the answer, which is every room on a
+   * cheaper way, and holding an item only ever makes its own edges cheaper, so where this
    * is false no keyed way can beat the plan and the engine does not plan one
    * (`Route.keysAhead`): the extra search cost a panel route a fifth again on
    * Paradigm.
@@ -643,6 +641,22 @@ interface KeepOutWords {
   all: ReadonlyArray<{ word: string; plain: string }>;
   /** Those not allowed: the ones that prune. */
   pruning: ReadonlyArray<{ word: string; plain: string }>;
+}
+
+/** What `Router.pricing` reads of a traveller once for a search (`stepCost`). */
+interface Pricing {
+  readonly traveller: Traveller;
+  /** Whether a gate this traveller cannot pass is priced as a wall or is no way. */
+  readonly openGates: boolean;
+  /** What a step along a preferred route costs, 1 where none is preferred. */
+  readonly discount: number;
+  readonly realm: FlatRealm;
+  /** By room number, 1 for a room a kept-out word names; null with no words. */
+  readonly named: Uint8Array | null;
+  readonly sought: RoomAnswers<boolean> | null;
+  readonly danger: RoomAnswers<number | null> | null;
+  readonly hazard: RoomAnswers<number | null> | null;
+  readonly runDeath: MoveAnswers<number | null> | null;
 }
 
 /** `Traveller.forcing` absent: every barrier switch is the walker's to spend. */
@@ -1158,7 +1172,9 @@ function hitCost(requirement: Requirement | null, traveller: Traveller): number 
 
 /** Whether this traveller ran out of the room for its health a short while ago (todo 73). */
 function ranFrom(traveller: Traveller, room: WorldRoom): boolean {
-  return traveller.shunned?.has(roomId(room.map, room.room)) === true;
+  // The size first: the id is a string built per way, and the set is nearly always empty.
+  const shunned = traveller.shunned;
+  return shunned !== undefined && shunned.size > 0 && shunned.has(roomId(room.map, room.room));
 }
 
 /**
@@ -1379,58 +1395,6 @@ function statedPenalty(requirement: Requirement | null, traveller: Traveller): n
 }
 
 /**
- * Binary min-heap. The original re-sorted the open list every iteration.
- * Equal keys pop in room order, so a tie between two ways is settled by the
- * rooms and never by what else was pushed: a portal added at the far end of
- * the realm must not change which of two equal ways a route takes.
- */
-class MinHeap<T extends string> {
-  private readonly items: Array<{ key: number; value: T }> = [];
-
-  get size(): number {
-    return this.items.length;
-  }
-
-  private before(a: number, b: number): boolean {
-    const left = this.items[a]!;
-    const right = this.items[b]!;
-    return left.key < right.key || (left.key === right.key && left.value < right.value);
-  }
-
-  push(key: number, value: T): void {
-    this.items.push({ key, value });
-    let i = this.items.length - 1;
-    while (i > 0) {
-      const parent = (i - 1) >> 1;
-      if (!this.before(i, parent)) break;
-      [this.items[parent], this.items[i]] = [this.items[i]!, this.items[parent]!];
-      i = parent;
-    }
-  }
-
-  pop(): T | undefined {
-    if (this.items.length === 0) return undefined;
-    const top = this.items[0]!;
-    const last = this.items.pop()!;
-    if (this.items.length > 0) {
-      this.items[0] = last;
-      let i = 0;
-      for (;;) {
-        const left = 2 * i + 1;
-        const right = left + 1;
-        let smallest = i;
-        if (left < this.items.length && this.before(left, smallest)) smallest = left;
-        if (right < this.items.length && this.before(right, smallest)) smallest = right;
-        if (smallest === i) break;
-        [this.items[smallest], this.items[i]] = [this.items[i]!, this.items[smallest]!];
-        i = smallest;
-      }
-    }
-    return top.value;
-  }
-}
-
-/**
  * A* and the sweeps beside it over one realm's rooms, with what each caches.
  * One per graph, which hands over its tables and the catalogue's rows as the index.
  */
@@ -1440,6 +1404,9 @@ export class Router {
   private readonly spends: ReadonlyMap<PortalExit, Omit<RouteInvocation, 'at'>>;
   /** What `sweep` reads: the rooms, their portals and where an exit lands. */
   private readonly sweepRooms: SweepRooms;
+  /** The rooms by number for the priced searches, built on the first one (`flatRealm.ts`). */
+  private flat: FlatRealm | null = null;
+  private readonly goalMoves = new GoalMoves(() => tuning().world.movesToKept);
   /**
    * The three the scatter solve works from, all built on first use and none of
    * them on load: a realm's rooms are read at startup and most sessions never
@@ -1448,7 +1415,6 @@ export class Router {
    * to no other. See `scatterDoors`, `reverse` and `scatterCosts`.
    */
   private draws: Map<number, ScatterSpell> | null = null;
-  private backward: Map<RoomId, ReverseEdge[]> | null = null;
   /** Every room something leads into, a draw's landings included: `hasWayIn`. */
   private entered: Set<RoomId> | null = null;
   /**
@@ -1489,6 +1455,9 @@ export class Router {
   private casting: ReadonlyMap<number, ReadonlySet<RoomId>> | null = null;
   /** A traveller's kept-out words, prepared once per list — `keepOutOf`. */
   private keepOuts = new WeakMap<object, KeepOutWords>();
+  private namedByList = new WeakMap<KeepOutWords, Uint8Array>();
+  /** What the traveller's own functions answered in the ask under way (`asking`); null outside one. */
+  private memo: AskMemo | null = null;
   /** An exit's script phrases in matchable form, per phrase list — `keptOut`. */
   private plainPhrases = new WeakMap<readonly string[], readonly string[]>();
   /**
@@ -1551,7 +1520,8 @@ export class Router {
    */
   hasWayIn(id: RoomId): boolean {
     if (this.entered === null) {
-      this.entered = new Set(this.reverse().keys());
+      const flat = this.flatRooms();
+      this.entered = new Set(flat.ids.filter((_, room) => flat.waysIn[room]!.length > 0));
       for (const draw of this.scatterDoors().values())
         for (const room of draw.rooms) this.entered.add(room);
     }
@@ -1714,6 +1684,32 @@ export class Router {
     }
   }
 
+  /**
+   * Runs one ask, however many searches and sweeps it makes, keeping what the
+   * traveller's own functions answer about a room until it returns
+   * (`AskMemo`). An ask inside another shares the outer one's answers. The
+   * work is synchronous: a promise would keep answers past the facts they
+   * were read from, so one is refused.
+   */
+  asking<T>(run: () => T): T {
+    if (this.memo !== null) return run();
+    this.memo = new AskMemo();
+    try {
+      const answer = run();
+      if (answer instanceof Promise) throw new Error('Router.asking was handed asynchronous work');
+      return answer;
+    } finally {
+      this.memo = null;
+    }
+  }
+
+  private flatRooms(): FlatRealm {
+    return (this.flat ??= flatRealm({
+      ...this.sweepRooms,
+      draws: () => [...this.scatterDoors()].map(([spell, { rooms }]) => ({ spell, rooms }))
+    }));
+  }
+
   /** One room settled under a budget: past its time, the search stops (`budgeted`). */
   private spend(): void {
     if (this.spendBy === null) return;
@@ -1726,11 +1722,9 @@ export class Router {
   /**
    * A* from one room to another.
    *
-   * The heuristic is deliberately weak: rooms carry no coordinates, only
-   * `map/room` identifiers, so there is no geometry to exploit. Same-map is
-   * nearer than cross-map and that is all that can honestly be claimed —
-   * anything stronger would be a guess that breaks admissibility and returns
-   * routes that are not shortest.
+   * Rooms carry no coordinates, only `map/room` identifiers, so the heuristic
+   * is the fewest moves from each room to the goal with every gate open
+   * (`search`, `movesTo`), which no way can cost less than.
    */
   route(from: RoomId, to: RoomId, traveller: Traveller = {}, options: RouteOptions = {}): Route {
     const start = this.rooms.get(from);
@@ -2553,6 +2547,44 @@ export class Router {
     return pruned !== null || !every ? pruned : find(prepared.all);
   }
 
+  /** By room number, 1 for a room one of these kept-out words names, allowed or not; made once per list. */
+  private namedByAny(prepared: KeepOutWords, realm: FlatRealm): Uint8Array {
+    let named = this.namedByList.get(prepared);
+    if (named === undefined) {
+      named = new Uint8Array(realm.rooms.length);
+      for (const { plain } of prepared.all)
+        for (const room of this.roomsNamed(plain))
+          named[realm.numbers.get(roomId(room.map, room.room))!] = 1;
+      this.namedByList.set(prepared, named);
+    }
+    return named;
+  }
+
+  /**
+   * A traveller as one search prices its steps: what does not change from one
+   * way to the next, read once, and the traveller's own functions answered
+   * once a room, for the whole ask where there is one (`asking`).
+   */
+  private pricing(traveller: Traveller, openGates: boolean): Pricing {
+    const realm = this.flatRooms();
+    const memo = this.memo;
+    const words = this.keepOutOf(traveller);
+    const ofRoom = <T>(ask: ((room: WorldRoom) => T) | undefined): RoomAnswers<T> | null =>
+      ask === undefined ? null : (memo?.ofRoom(ask, realm) ?? new RoomAnswers(ask, realm));
+    const run = traveller.runDeath;
+    return {
+      traveller,
+      openGates,
+      discount: this.discountFor(traveller),
+      realm,
+      named: words === null ? null : this.namedByAny(words, realm),
+      sought: ofRoom(traveller.sought),
+      danger: ofRoom(traveller.danger),
+      hazard: ofRoom<number | null>(traveller.hazard),
+      runDeath: run === undefined ? null : (memo?.ofMove(run, realm) ?? new MoveAnswers(run, realm))
+    };
+  }
+
   /** Whether this move crosses a kept-out word: into a room named by it, or by a phrase saying it. */
   private crosses(plain: string, exit: WorldExit | PortalExit, into: WorldRoom | null): boolean {
     if (into !== null && this.roomsNamed(plain).has(into)) return true;
@@ -2648,14 +2680,14 @@ export class Router {
     to: RoomId,
     traveller: Traveller
   ): number {
-    const discount = this.discountFor(traveller);
+    const pricing = this.pricing(traveller, false);
     let cost = 0;
     let cursor = to;
     while (cameFrom.has(cursor)) {
       const { prev, exit } = cameFrom.get(cursor)!;
-      const into = this.rooms.get(cursor) ?? null;
+      const into = pricing.realm.numbers.get(cursor) ?? -1;
       const invoked = this.spends.has(exit as PortalExit);
-      cost += this.stepCost(prev, exit, into, traveller, false, discount, invoked) ?? 0;
+      cost += this.stepCost(pricing, prev, exit, into, invoked) ?? 0;
       cursor = prev;
     }
     return cost;
@@ -2710,35 +2742,6 @@ export class Router {
   }
 
   /**
-   * Rooms that lead to each room by a move that always arrives — built once.
-   *
-   * The scatter solve asks *what does it cost from here to the goal*, and
-   * the game view's map asks whether anything leads into a room (`hasWayIn`):
-   * both are questions about edges pointing the other way. Built on the first
-   * ask and kept, as a pure function of the file. A draw is left out, because
-   * it leads to no particular room and that is the whole of what makes it one.
-   */
-  private reverse(): ReadonlyMap<RoomId, ReadonlyArray<ReverseEdge>> {
-    if (this.backward !== null) return this.backward;
-    const into = new Map<RoomId, ReverseEdge[]>();
-    const add = (to: RoomId, edge: ReverseEdge): void => {
-      if (!this.rooms.has(to)) return;
-      const bucket = into.get(to);
-      if (bucket === undefined) into.set(to, [edge]);
-      else bucket.push(edge);
-    };
-    for (const [from, room] of this.rooms) {
-      for (const exit of room.exits) {
-        if (exit.requirement?.spellEffect === 'scatters') continue;
-        add(this.beyond(exit), { from, exit });
-      }
-      for (const portal of this.portalsFrom(from)) add(this.beyond(portal), { from, exit: portal });
-    }
-    this.backward = into;
-    return into;
-  }
-
-  /**
    * What it costs to reach each of `wanted` from one room, and in how many
    * moves — `sweepBack` walked forwards, for the errand solver (todo 01).
    *
@@ -2774,39 +2777,48 @@ export class Router {
   ): Map<RoomId, { cost: number; moves: number }> {
     traveller = this.insideOf(traveller, [from]);
     const found = new Map<RoomId, { cost: number; moves: number }>();
-    const best = new Map<RoomId, number>([[from, 0]]);
-    const moves = new Map<RoomId, number>([[from, 0]]);
-    const settled = new Set<RoomId>();
+    const flat = this.flatRooms();
+    const start = flat.numbers.get(from);
+    // By room number (`flatRealm.ts`): the cheapest way found to each room and its moves.
+    const best = new Float64Array(flat.ids.length).fill(Infinity);
+    const moves = new Int32Array(flat.ids.length);
+    const settled = new Uint8Array(flat.ids.length);
+    let settledRooms = 0;
     // A room the realm does not join to `from` is never settled, and waiting on one swept the
     // whole of what the character can reach (2026-10-02: the gear upgrades' shops, every brief).
     const outstanding = new Set([...wanted].filter((id) => this.joined(from, id, traveller)));
-    const open = new MinHeap<RoomId>();
-    open.push(0, from);
+    const open = new CostHeap();
+    if (start !== undefined) {
+      best[start] = 0;
+      open.push(0, start);
+    }
     const ceiling = tuning().world.errandSweepRooms;
-    const discount = this.discountFor(traveller);
+    const pricing = this.pricing(traveller, false);
     // The `sys go` towns, as `search` takes them, so a shop is ranked by the walk that goes there.
     for (const exit of this.sysGoWays.of(traveller.sysGo)) {
-      const nextId = roomId(exit.map, exit.room);
-      const next = this.rooms.get(nextId);
-      if (next === undefined || nextId === from) continue;
-      const price = this.stepCost(from, exit, next, traveller, false, discount);
-      if (price === null || price >= (best.get(nextId) ?? Infinity)) continue;
-      best.set(nextId, price);
-      moves.set(nextId, 1);
-      open.push(price, nextId);
+      const next = flat.numbers.get(roomId(exit.map, exit.room));
+      if (next === undefined || next === start) continue;
+      const price = this.stepCost(pricing, from, exit, next);
+      if (price === null || price >= best[next]!) continue;
+      best[next] = price;
+      moves[next] = 1;
+      open.push(price, next);
     }
 
-    while (open.size > 0 && outstanding.size > 0 && settled.size < ceiling) {
+    while (open.size > 0 && outstanding.size > 0 && settledRooms < ceiling) {
       this.spend();
-      const id = open.pop()!;
-      if (settled.has(id)) continue;
-      settled.add(id);
-      if (outstanding.delete(id)) found.set(id, { cost: best.get(id)!, moves: moves.get(id)! });
-      const here = this.rooms.get(id);
-      if (here === undefined) continue;
-      const cost = best.get(id)!;
-      const step = moves.get(id)!;
-      for (const exit of [...here.exits, ...this.portalsFrom(id)]) {
+      const at = open.pop();
+      if (settled[at] === 1) continue;
+      settled[at] = 1;
+      settledRooms += 1;
+      const id = flat.ids[at]!;
+      const cost = best[at]!;
+      const step = moves[at]!;
+      if (outstanding.delete(id)) found.set(id, { cost, moves: step });
+      const ways = flat.ways[at]!;
+      const leads = flat.leads[at]!;
+      for (let way = 0; way < ways.length; way += 1) {
+        const exit = ways[way]!;
         /*
          * A draw is not an edge — the character picks the door and the realm
          * picks the room — and an errand is a walk somebody follows with a
@@ -2814,16 +2826,15 @@ export class Router {
          * about one; this is not it.
          */
         if (exit.requirement?.spellEffect === 'scatters') continue;
-        const nextId = this.beyond(exit);
-        const next = this.rooms.get(nextId);
-        if (next === undefined || settled.has(nextId)) continue;
-        const price = this.stepCost(id, exit, next, traveller, false, discount);
+        const next = leads[way]!;
+        if (next === -1 || settled[next] === 1) continue;
+        const price = this.stepCost(pricing, id, exit, next);
         if (price === null) continue;
         const tentative = cost + price;
-        if (tentative >= (best.get(nextId) ?? Infinity)) continue;
-        best.set(nextId, tentative);
-        moves.set(nextId, step + 1);
-        open.push(tentative, nextId);
+        if (tentative >= best[next]!) continue;
+        best[next] = tentative;
+        moves[next] = step + 1;
+        open.push(tentative, next);
       }
     }
     return found;
@@ -2832,7 +2843,7 @@ export class Router {
   /**
    * What it costs each of `wanted` to reach any of `seeds`, walking backwards.
    *
-   * Dijkstra over `reverse()`, stopped the moment every room asked about has
+   * Dijkstra over the ways into each room (`FlatRealm.waysIn`), stopped the moment every room asked about has
    * been settled — which is what keeps it cheap: the rooms asked about are a
    * scatter's landings, they sit inside the maze the scatter closes, and a
    * sweep seeded from the doors of that maze settles all of them in a few
@@ -2863,28 +2874,35 @@ export class Router {
     priceWalls = false
   ): Map<RoomId, number> {
     traveller = this.insideOf(traveller, [], [...seeds.keys()]);
-    const best = new Map<RoomId, number>(seeds);
-    const open = new MinHeap<RoomId>();
-    for (const [id, cost] of seeds) open.push(cost, id);
+    const flat = this.flatRooms();
+    // By room number (`flatRealm.ts`), and the rooms a way was first found from, in that order.
+    const best = new Float64Array(flat.ids.length).fill(Infinity);
+    const settled = new Uint8Array(flat.ids.length);
+    const reached: number[] = [];
+    const open = new CostHeap();
+    for (const [id, cost] of seeds) {
+      const seed = flat.numbers.get(id);
+      if (seed === undefined) continue;
+      best[seed] = cost;
+      open.push(cost, seed);
+    }
     const outstanding = new Set(wanted);
     for (const id of seeds.keys()) outstanding.delete(id);
     const ceiling = tuning().world.scatterSweepRooms;
-    const settled = new Set<RoomId>();
-    const reverse = this.reverse();
-    const discount = this.discountFor(traveller);
+    let settledRooms = 0;
+    const pricing = this.pricing(traveller, false);
 
-    while (open.size > 0 && outstanding.size > 0 && settled.size < ceiling) {
+    while (open.size > 0 && outstanding.size > 0 && settledRooms < ceiling) {
       this.spend();
-      const id = open.pop()!;
-      if (settled.has(id)) continue;
-      settled.add(id);
-      outstanding.delete(id);
-      const here = this.rooms.get(id);
-      if (here === undefined) continue;
-      const cost = best.get(id)!;
-      for (const { from, exit } of reverse.get(id) ?? []) {
-        if (settled.has(from)) continue;
-        const price = this.stepCost(from, exit, here, traveller, false, discount);
+      const at = open.pop();
+      if (settled[at] === 1) continue;
+      settled[at] = 1;
+      settledRooms += 1;
+      outstanding.delete(flat.ids[at]!);
+      const cost = best[at]!;
+      for (const { from, exit } of flat.waysIn[at]!) {
+        if (settled[from] === 1) continue;
+        const price = this.stepCost(pricing, flat.ids[from]!, exit, at);
         /*
          * **A wall is not a number of moves.** The router walks one when
          * nothing else leads anywhere, and says so on the plan — but what this
@@ -2905,12 +2923,20 @@ export class Router {
          */
         if (price === null || (!priceWalls && price >= tuning().world.wallCost)) continue;
         const tentative = cost + price;
-        if (tentative >= (best.get(from) ?? Infinity)) continue;
-        best.set(from, tentative);
+        if (tentative >= best[from]!) continue;
+        if (best[from] === Infinity) reached.push(from);
+        best[from] = tentative;
         open.push(tentative, from);
       }
     }
-    return best;
+    // The seeds first, as they were handed in, then each room in the order a way was found from it.
+    const costs = new Map<RoomId, number>(seeds);
+    for (const id of seeds.keys()) {
+      const seed = flat.numbers.get(id);
+      if (seed !== undefined) costs.set(id, best[seed]!);
+    }
+    for (const room of reached) costs.set(flat.ids[room]!, best[room]!);
+    return costs;
   }
 
   /**
@@ -3089,11 +3115,11 @@ export class Router {
     if (kept !== undefined) return kept;
     const landings = this.scatterLandings();
     const reach = new Map<number, Map<RoomId, number>>();
-    const discount = this.discountFor(traveller);
+    const pricing = this.pricing(traveller, false);
     for (const [id, spell] of this.scatterDoors()) {
       const seeds = new Map<RoomId, number>();
       for (const { at, exit } of spell.doors) {
-        const price = this.stepCost(at, exit, null, traveller, false, discount);
+        const price = this.stepCost(pricing, at, exit, -1);
         if (price === null) continue;
         if (price < (seeds.get(at) ?? Infinity)) seeds.set(at, price);
       }
@@ -3189,12 +3215,11 @@ export class Router {
    * is a fact about the move and is charged either way.
    */
   private stepCost(
+    pricing: Pricing,
     from: RoomId,
     exit: WorldExit | PortalExit,
-    into: WorldRoom | null,
-    traveller: Traveller,
-    openGates: boolean,
-    discount: number,
+    /** The number of the room stepped into (`flatRealm.ts`), -1 for a draw, which lands in none. */
+    entered: number,
     /**
      * Whether this step is an item being used rather than a move being made,
      * in which case it pays `itemLandingCost` **instead of** the portal's own
@@ -3208,9 +3233,24 @@ export class Router {
     // A way or a place kept out of is no way, gates open or not: `otherWay`
     // holds them open to find a way somebody may walk. A refusal's own
     // explanation lifts the words instead (`route`). See `Traveller.keepOut`.
-    if (into !== null && this.keptOut(traveller, exit, into) !== null) return null;
+    const { traveller, openGates, discount } = pricing;
+    const into = entered === -1 ? null : pricing.realm.rooms[entered]!;
+    // Nearly every way crosses no word at all: into a room no word names, by a way with no phrase.
+    if (
+      into !== null &&
+      pricing.named !== null &&
+      (pricing.named[entered] === 1 || exit.requirement?.commands !== undefined) &&
+      this.keptOut(traveller, exit, into) !== null
+    )
+      return null;
     if (into !== null && !openGates && ranFrom(traveller, into)) return null;
-    if (into !== null && traveller.walled?.has(roomId(into.map, into.room)) === true) return null;
+    if (
+      into !== null &&
+      traveller.walled !== undefined &&
+      traveller.walled.size > 0 &&
+      traveller.walled.has(roomId(into.map, into.room))
+    )
+      return null;
     /*
      * **A draw costs a move here, whatever it costs everywhere else.**
      * `edgePenalty` walls one, and that is the right answer for every reader
@@ -3293,14 +3333,14 @@ export class Router {
     // And what is waiting in the room being stepped into: a lair priced
     // against this character, or nothing where nothing can be weighed, or
     // where the walk is going to fight it anyway (`sought`).
-    const weighed = into === null || traveller.sought?.(into) === true ? null : into;
-    const death = weighed === null ? null : (traveller.runDeath?.(weighed, from) ?? null);
+    const weighed = into === null || pricing.sought?.at(entered) === true ? null : into;
+    const death = weighed === null ? null : (pricing.runDeath?.at(entered, from) ?? null);
     // A lair's pass share only where no run was read: it is the dearer call.
     const { dangerCost, anotherWayPenalty } = routePrices(traveller.prices);
     const risk =
       weighed === null
         ? 0
-        : roomRisk(weighed, death, () => traveller.danger?.(weighed) ?? null, dangerCost);
+        : roomRisk(weighed, death, () => pricing.danger?.at(entered) ?? null, dangerCost);
     /*
      * And what the room itself does to whoever stands in it. Priced on the
      * same slope as a lair and for the same reason — the step from
@@ -3309,9 +3349,9 @@ export class Router {
      * than taken as the worse of the two: a poisoned lair is both.
      */
     const room =
-      into === null || traveller.hazard === undefined
+      into === null || pricing.hazard === null
         ? 0
-        : dangerPenalty(traveller.hazard(into), tuning().world.wallCost, dangerCost);
+        : dangerPenalty(pricing.hazard.at(entered), tuning().world.wallCost, dangerCost);
     // And a step along the plan a different way is being asked for, priced
     // over rather than pruned (`another`). Never for a walk.
     const dearer =
@@ -3322,7 +3362,8 @@ export class Router {
         : 1;
     // And what passing takes, or the tries are expected to break, is fetched
     // again, at what spending an item's charge costs: the sceptre, the shovel.
-    const broken = (exit.requirement?.breaks ?? []).reduce((sum, item) => sum + item.chance, 0);
+    const breaks = exit.requirement?.breaks;
+    const broken = breaks === undefined ? 0 : breaks.reduce((sum, item) => sum + item.chance, 0);
     const spent =
       ((exit.requirement?.takes?.length ?? 0) + broken * tries) * tuning().world.itemLandingCost;
     return (
@@ -3352,15 +3393,26 @@ export class Router {
     /** A cost past which no answer is wanted (`RouteOptions.within`). */
     ceiling = Infinity
   ): SearchResult {
+    const pricing = this.pricing(traveller, openGates);
+    const { discount, realm: flat } = pricing;
+    const start = flat.numbers.get(from)!;
+    const end = flat.numbers.get(to)!;
     /*
-     * A step along a preferred route costs a fraction of an ordinary one. The
-     * cross-map heuristic is that same fraction while any route is preferred,
-     * because the one edge it stands for may be a preferred one: a heuristic
-     * above the cheapest possible step is no longer admissible, and A* would
-     * pop the goal before the cheaper way had been relaxed.
+     * The least a way on from a room can cost: its fewest moves to the goal
+     * with every gate open (`movesTo`), each at the cheapest a step can be.
+     * That is one move, or the preferred fraction while any route is
+     * preferred, since the step may be along one. It is never above the true
+     * cost, so the first time the goal is popped its way is the cheapest, and
+     * the search walks toward the goal where it once walked every room nearer
+     * than it (2026-12-11). A room no way joins to the goal waits behind every
+     * other.
      */
-    const discount = this.discountFor(traveller);
-    const heuristic = (room: WorldRoom): number => (room.map === goal.map ? 0 : discount);
+    const floor = traveller.countsMoves === true ? 1 : discount;
+    const lower = this.goalMoves.to(flat, end);
+    const heuristic = (room: number): number => {
+      const moves = lower[room]!;
+      return moves === -1 ? Infinity : moves * floor;
+    };
     /*
      * What a draw is worth from here, where there is one to take. Solved once
      * per search rather than per expansion: it is a property of the goal and
@@ -3375,13 +3427,18 @@ export class Router {
       return solved.get(spell);
     };
 
-    const cameFrom = new Map<RoomId, { prev: RoomId; exit: WorldExit | PortalExit }>();
-    const best = new Map<RoomId, number>([[from, 0]]);
-    const open = new MinHeap<RoomId>();
+    // By room number (`flatRealm.ts`): the cheapest way found to each room, and the room and way it came by.
+    const best = new Float64Array(flat.ids.length).fill(Infinity);
+    const cameBy = new Array<{ prev: number; exit: WorldExit | PortalExit } | undefined>(
+      flat.ids.length
+    );
+    const settled = new Uint8Array(flat.ids.length);
+    const open = new CostHeap();
     let drawsAhead = false;
     let keysAhead = false;
     let wordsAhead = false;
-    open.push(heuristic(this.rooms.get(from)!), from);
+    best[start] = 0;
+    open.push(heuristic(start), start);
 
     /*
      * **An item that works wherever you stand is relaxed once, from where the
@@ -3410,49 +3467,64 @@ export class Router {
      */
     const fromHere = (exit: PortalExit, invoked: boolean): void => {
       const nextId = roomId(exit.map, exit.room);
-      const next = this.rooms.get(nextId);
-      if (next === undefined || nextId === from) return;
+      const next = flat.numbers.get(nextId);
+      if (next === undefined || next === start) return;
       if (traveller.avoid?.has(nextId) === true) return;
-      const price = this.stepCost(from, exit, next, traveller, openGates, discount, invoked);
-      if (price === null || price >= (best.get(nextId) ?? Infinity)) return;
-      best.set(nextId, price);
-      cameFrom.set(nextId, { prev: from, exit });
-      open.push(price + heuristic(next), nextId);
+      const price = this.stepCost(pricing, from, exit, next, invoked);
+      if (price === null || price >= best[next]!) return;
+      best[next] = price;
+      cameBy[next] = { prev: start, exit };
+      open.push(price + heuristic(next), next);
     };
+    /*
+     * **Of two ways of one cost into a room, the one from the room reached
+     * more cheaply is kept, and of two such the lower-numbered**, and the
+     * search goes on past the goal through every room that could still be on
+     * a way of the same cost. Every room on a cheapest way is then walked on
+     * from, whatever the heuristic said of it, so which of two equal ways is
+     * answered is settled by the rooms and their costs alone. A portal added
+     * at the far end of the realm changes the fewest moves from rooms it
+     * never serves, and must not change which of two equal ways a route
+     * takes. It is the way the search took while it walked rooms cheapest
+     * first, before it had a direction (2026-12-11).
+     */
+    const equalWay = (next: number, prev: number, exit: WorldExit | PortalExit): void => {
+      const by = cameBy[next];
+      if (by === undefined) return;
+      const sooner = best[prev]! - best[by.prev]!;
+      if (sooner < 0 || (sooner === 0 && prev < by.prev)) cameBy[next] = { prev, exit };
+    };
+    let arrived = false;
     for (const exit of this.sysGoWays.of(traveller.sysGo)) fromHere(exit, false);
     if (useLandings) for (const exit of this.index.itemLandings()) fromHere(exit, true);
 
-    while (open.size > 0) {
+    // Once arrived, only rooms that may be on a way of the same cost are left to walk.
+    while (open.size > 0 && !(arrived && open.least > best[end]!)) {
       this.spend();
-      const currentId = open.pop()!;
-      if (currentId === to) {
-        // A pass that arrived asks nothing further: the flag is read only on
-        // the failure path, and computing it here would price eight lookups
-        // onto every successful route in the realm.
-        return {
-          found: { cameFrom, cost: best.get(to) ?? 0 },
-          drawsAhead,
-          landingsAhead: false,
-          keysAhead,
-          wordsAhead
-        };
+      const current = open.pop();
+      // A room is walked on from once, at its cheapest: a dearer copy of it
+      // still on the heap is passed over.
+      if (settled[current] === 1) continue;
+      settled[current] = 1;
+      if (current === end) {
+        arrived = true;
+        continue;
       }
 
-      const current = this.rooms.get(currentId);
-      if (!current) continue;
-      const currentCost = best.get(currentId) ?? Infinity;
+      const currentId = flat.ids[current]!;
+      const currentCost = best[current]!;
       // The heap pops in order, so the first room past the ceiling means every
       // way left is past it too.
       if (currentCost + heuristic(current) > ceiling) break;
 
       // The room's exits, and any scripted teleports the router may walk —
       // one relaxation, because a portal is priced like any other gated edge.
-      const scripted = this.portals.get(currentId);
-      const ways: ReadonlyArray<WorldExit | PortalExit> = scripted
-        ? [...current.exits, ...scripted]
-        : current.exits;
-      for (const exit of ways) {
-        if (!keysAhead) {
+      const ways = flat.ways[current]!;
+      const leads = flat.leads[current]!;
+      for (let way = 0; way < ways.length; way += 1) {
+        const exit = ways[way]!;
+        // A way with no requirement demands nothing, and most have none.
+        if (!keysAhead && exit.requirement !== null && exit.requirement !== undefined) {
           const items = itemsDemanded(
             standingRequirement(exit.requirement ?? null, currentId, exit.direction, traveller)
           );
@@ -3472,45 +3544,62 @@ export class Router {
           if (landing !== undefined) drawsAhead = true;
           const expected = landing === undefined ? undefined : draw(landing.spell);
           if (expected === undefined) continue;
-          const price = this.stepCost(currentId, exit, null, traveller, openGates, discount);
+          const price = this.stepCost(pricing, currentId, exit, -1);
           if (price === null) continue;
           const tentative = currentCost + price + expected;
-          if (tentative >= (best.get(to) ?? Infinity)) continue;
-          best.set(to, tentative);
-          cameFrom.set(to, { prev: currentId, exit });
-          open.push(tentative, to);
+          if (tentative === best[end]) equalWay(end, current, exit);
+          if (tentative >= best[end]!) continue;
+          best[end] = tentative;
+          cameBy[end] = { prev: current, exit };
+          open.push(tentative, end);
           continue;
         }
 
-        const nextId = this.beyond(exit);
-        const next = this.rooms.get(nextId);
+        const next = leads[way]!;
         // An exit pointing outside the dataset is a hole in the data, not a
         // route; following it would produce a step that cannot be walked.
-        if (!next) continue;
+        if (next === -1) continue;
         // The one pruning this router does on the traveller's account, and
         // only while it is answering *is there another way*. See `avoid`.
-        if (traveller.avoid?.has(nextId) === true) continue;
+        if (traveller.avoid !== undefined && traveller.avoid.has(flat.ids[next]!)) continue;
         if (traveller.avoidEdges?.has(`${currentId}|${exit.direction}`) === true) continue;
 
-        const price = this.stepCost(currentId, exit, next, traveller, openGates, discount);
+        const price = this.stepCost(pricing, currentId, exit, next);
         if (price === null) {
-          wordsAhead ||= this.keptOut(traveller, exit, next) !== null;
+          wordsAhead ||= this.keptOut(traveller, exit, flat.rooms[next]!) !== null;
           continue;
         }
         const tentative = currentCost + price;
-        if (tentative >= (best.get(nextId) ?? Infinity)) continue;
+        if (tentative === best[next]) equalWay(next, current, exit);
+        if (tentative >= best[next]!) continue;
 
-        best.set(nextId, tentative);
-        cameFrom.set(nextId, { prev: currentId, exit });
-        open.push(tentative + heuristic(next), nextId);
+        best[next] = tentative;
+        cameBy[next] = { prev: current, exit };
+        open.push(tentative + heuristic(next), next);
       }
+    }
+    if (arrived) {
+      // A pass that arrived asks nothing further: `landingsAhead` is read only
+      // on the failure path, and computing it here would price eight lookups
+      // onto every successful route in the realm.
+      const cameFrom = new Map<RoomId, { prev: RoomId; exit: WorldExit | PortalExit }>();
+      for (let at = end, by = cameBy[at]; by !== undefined; at = by.prev, by = cameBy[at])
+        cameFrom.set(flat.ids[at]!, { prev: flat.ids[by.prev]!, exit: by.exit });
+      return {
+        found: { cameFrom, cost: best[end]! },
+        drawsAhead,
+        landingsAhead: false,
+        keysAhead,
+        wordsAhead
+      };
     }
     return {
       found: null,
       drawsAhead,
-      landingsAhead: this.index
-        .itemLandings()
-        .some((exit) => !best.has(roomId(exit.map, exit.room))),
+      landingsAhead: this.index.itemLandings().some((exit) => {
+        const landed = flat.numbers.get(roomId(exit.map, exit.room));
+        return landed === undefined || best[landed] === Infinity;
+      }),
       keysAhead,
       wordsAhead
     };

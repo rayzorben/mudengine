@@ -32,6 +32,7 @@ export interface NavigationParts {
     | Pick<
         WorldGraph,
         | 'route'
+        | 'asking'
         | 'budgeted'
         | 'sweepTo'
         | 'itemSources'

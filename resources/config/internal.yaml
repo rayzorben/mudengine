@@ -2245,6 +2245,11 @@ tuning:
     # and the quest reach for each goal at up to questReachTries levels.
     scatterSolvesKept: 16
 
+    # How many destinations keep their table of fewest moves from every room,
+    # which tells a search which way the destination lies. One plan searches
+    # to the same room several times, and a lap to each of its stops.
+    movesToKept: 32
+
   # The process itself.
   app:
     # How long a quitting client waits for its last message to reach a pipe

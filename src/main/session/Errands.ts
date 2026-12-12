@@ -206,6 +206,7 @@ export type LegOptions = RouteOptions & { kind?: WalkKind };
  */
 export type ErrandsWorld = Pick<
   WorldGraph,
+  | 'asking'
   | 'budgeted'
   | 'buildMobEntity'
   | 'buyingPlaces'

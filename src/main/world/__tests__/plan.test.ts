@@ -41,6 +41,7 @@ const KEYS: Record<number, string> = { 1: 'bone key', 2: 'iron key' };
  * dropped by a monster in a room behind key 1's door.
  */
 const realm: PlanRealm = {
+  asking: (run) => run(),
   route: (from, to, traveller: Traveller) => {
     const keys = traveller.keys ?? [];
     if (to === 'goal') {
@@ -575,6 +576,20 @@ describe('a way through a room spell an item stops', () => {
         t('navigation.roundTheSpell', { keys: 'bone key' })
       ].join('; ')
     );
+    // And where the search toward the river met no door: the way round may be the dearer one,
+    // off the way the search walked, so it is planned whatever the search passed.
+    const unseen: PlanRealm = {
+      ...round,
+      route: (from, to, traveller, options) => {
+        const found = { ...round.route(from, to, traveller, options) };
+        delete found.keysAhead;
+        return found;
+      }
+    };
+    const blind = plan(unseen, odds(WON), 'here', 'water', nobody);
+    expect(blind.kind === 'plan' && blind.steps.filter((s) => s.kind !== 'walk')).toMatchObject([
+      { kind: 'kill', item: DOOR, room: 'cave' }
+    ]);
     // With the raft still on sale somewhere reachable, the raft is fetched as before.
     const reachable = { ...round, stopperPlace: wet.stopperPlace, sources: wet.sources };
     const rafted = plan(reachable, odds(WON), 'here', 'water', nobody);

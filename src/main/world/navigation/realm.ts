@@ -17,6 +17,7 @@ import { standing, type StandingRealm } from './standing';
 /** The world's answers the engine reads. */
 export interface PlanWorld extends StandingRealm {
   route(from: RoomId, to: RoomId, traveller: Traveller, options?: RouteOptions): Route;
+  asking<T>(run: () => T): T;
   sweepTo(
     from: RoomId,
     rooms: ReadonlySet<RoomId>,
@@ -64,6 +65,7 @@ export function planRealmOf(world: PlanWorld): PlanRealm {
   const stocking = keptStocking(world);
   return {
     route: (from, to, traveller, options) => world.route(from, to, traveller, options),
+    asking: (run) => world.asking(run),
     fewest: (from, to, traveller, under = Infinity) => {
       const way = world.route(from, to, traveller, { fewest: under });
       return way.blocked || way.steps.length === 0 ? null : way;
