@@ -104,6 +104,8 @@ export interface RoutineEvents {
   roomLook?: RoomLook;
   /** Whether the client is taking the character nowhere; absent reads as busy, so no room look goes. */
   idle?(): boolean;
+  /** Whether a move is unanswered (`CharacterTracker.pendingMoves`); absent reads as none (`ArrivalReread`). */
+  moveInFlight?(): boolean;
 }
 
 export class Routines implements SessionModule {
@@ -210,8 +212,8 @@ export class Routines implements SessionModule {
     this.partyListing = new PartyListing(queue, () => this.config);
     this.stale = new StaleFacts(queue);
     this.searcher = new UnlistedSearcher(queue);
-    this.arrivals = new ArrivalReread(queue);
     const notice: NoticeSink = (message, decision) => this.events.notice?.(message, decision);
+    this.arrivals = new ArrivalReread(queue, () => events.moveInFlight?.() ?? false, notice);
     this.statAll = new StatAllAsk(queue, notice);
     this.selfLook = new SelfLook(queue, () => this.events.portraits?.() ?? false, notice);
     this.briefLook = new BriefLook(queue, events.roomLook, () => events.idle?.() ?? false, notice);

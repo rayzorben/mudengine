@@ -17,8 +17,10 @@ import type { MobEntity } from '../../../shared/entities';
 import type { RealmFamily } from '../../../shared/realm';
 import type { WorldSpell } from '../../../shared/world';
 import { RealmLore } from '../../world/RealmLore';
+import { CommandQueue } from '../CommandQueue';
 import {
   PLAYED,
+  automation,
   bite,
   block,
   combat,
@@ -35,6 +37,7 @@ import {
   sent,
   setDown,
   setNotices,
+  setQueue,
   setSent,
   state,
   useAutoCombatHarness
@@ -1063,6 +1066,19 @@ describe('an attack spell opens the fight', () => {
 
     it('opens a crowded room on the precast, the room spell right behind it', () => {
       opened('flas');
+      expect(sent).toEqual(['flas', 'fbal']);
+    });
+
+    // Cretin on OCI, 2026-12-12 06:00:54 UTC: `msto` went a prompt behind `flas`, after the bats' round.
+    it('sends the room spell in the precast’s own write, with no prompt between', () => {
+      queue.dispose();
+      const pacing = { window: 1, minGapMs: 350, ackTimeoutMs: 1000 };
+      setQueue(
+        new CommandQueue({ ...automation, pacing }, { send: (command) => sent.push(command) })
+      );
+      const auto = make(fights(), true, mage('flas'));
+      auto.onCharacter(state({ room: cave(3), vitals: vitals(80) }));
+      // No timer run and no prompt read: both are on the wire, past a window of one.
       expect(sent).toEqual(['flas', 'fbal']);
     });
 

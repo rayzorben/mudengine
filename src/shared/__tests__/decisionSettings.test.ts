@@ -77,9 +77,18 @@ describe('a decision recorded and not printed (the user, 2026-12-08)', () => {
     expect(isPrinted('line-filtered')).toBe(false);
   });
 
+  it('keeps the Enter not sent for an arrival during a step, most steps into a lair, out of the console', () => {
+    expect(isPrinted('arrival-reread-held')).toBe(false);
+  });
+
   it('prints every other notice, with a decision or without', () => {
     expect(isPrinted(undefined)).toBe(true);
     const unprinted = DECISION_KINDS.filter((kind) => !isPrinted(kind));
-    expect(unprinted).toEqual(['walk-sneak-after-fight', 'room-art-held', 'line-filtered']);
+    expect(unprinted).toEqual([
+      'walk-sneak-after-fight',
+      'room-art-held',
+      'line-filtered',
+      'arrival-reread-held'
+    ]);
   });
 });

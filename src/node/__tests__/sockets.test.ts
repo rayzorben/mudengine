@@ -226,6 +226,40 @@ function masked(opcode: number, payload: Buffer, fin = true, deflated = false): 
   return Buffer.concat([head, mask, body]);
 }
 
+/** The code running has returned, so what it wrote has been passed to the stream (`gather`). */
+const turnEnded = (): Promise<void> => new Promise((resolve) => setImmediate(resolve));
+
+describe('what one turn of the loop writes', () => {
+  /*
+   * OCI, 2026-12-12: a read of the game socket queued a frame for each line
+   * and each change of the character, and each was its own write to the tab's
+   * socket ahead of the command the read decided.
+   */
+  it('reaches the socket as one write, after the code that wrote it has returned', async () => {
+    const { Duplex } = await import('node:stream');
+    const writes: number[] = [];
+    const tab = new Duplex({
+      read() {},
+      writev(chunks, callback) {
+        writes.push(chunks.length);
+        callback();
+      }
+    });
+    const connection = new WebSocketConnection(tab, GENEROUS);
+    for (const line of ['one', 'two', 'three']) connection.send(line);
+    // Nothing has been written while the sender is still running.
+    expect(writes).toEqual([]);
+    await turnEnded();
+    expect(writes).toEqual([3]);
+    // The next turn's frames are a write of their own.
+    connection.send('four');
+    await turnEnded();
+    expect(writes).toEqual([3, 1]);
+    expect(connection.left).toBe(connection.sent);
+    tab.destroy();
+  });
+});
+
 describe('a peer that stops reading', () => {
   it('is closed with 1008 once the cap is reached, rather than buffered for', async () => {
     /*
@@ -274,6 +308,9 @@ describe('a peer that stops reading', () => {
     connection.ping();
     // A 100-byte text frame and an empty ping, two bytes of header each.
     expect([connection.sent, connection.left]).toEqual([104, 0]);
+    // Both wait in the stream until the code that wrote them has returned.
+    expect(taken).toHaveLength(0);
+    await turnEnded();
     taken.shift()!();
     expect(connection.left).toBe(102);
     taken.shift()!();
@@ -295,6 +332,7 @@ describe('a peer that stops reading', () => {
     const connection = new WebSocketConnection(slow, GENEROUS);
     connection.send('x'.repeat(1_000_000), true);
     connection.ping();
+    await turnEnded();
     const lefts: number[] = [];
     while (taken.length > 0) {
       taken.shift()!();

@@ -778,7 +778,10 @@ describe('running away', () => {
 
     // South, the other printed exit — inside the cooldown, not after it.
     expect(await seen).toMatch(/\bn\r\ns\r\n/);
-    const refused = traces.flatMap((trace) => trace.safety).find((d) => d.acted === false);
+    // The escape waits no gap behind the refused move, so the trace's push can come after it.
+    const refusals = () => traces.flatMap((trace) => trace.safety).filter((d) => !d.acted);
+    await until(() => refusals().length > 0);
+    const [refused] = refusals();
     expect(refused).toMatchObject({ action: 'retreat', acted: false });
     expect(refused?.refused).toMatch(/no exit in that direction/);
     expect(notices.some(composes(RUNNING, { direction: 's' }))).toBe(true);

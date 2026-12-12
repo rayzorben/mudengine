@@ -231,6 +231,12 @@ export interface AutoCombatEvents extends AttackSpellEvents {
   reach?(state: CharacterState, target: string, handRefused: boolean): WeaponReach;
   /** Put `weapon` in hand ahead of the attack on `target` (`EquipmentManager.wieldFor`). */
   wield?(state: CharacterState, weapon: string, target: string): void;
+  /**
+   * An attack that is no backstab is about to go at `target`: the fight's
+   * set goes on ahead of it (`EquipmentManager.fightOpens`). A backstab keeps
+   * the backstab set, which a `wear` would break the stealth of.
+   */
+  opens?(state: CharacterState, target: string): void;
 }
 
 /**
@@ -1682,7 +1688,8 @@ export class AutoCombat implements SessionModule {
     // A room under `minMobs` is declined monster by monster in `choose`, which
     // keeps a `stopToKill` one: missing, a room too small to open in held a
     // walk's beat and held `AutoSearch` for as long as the monster stood.
-    return this.pick(state) !== null;
+    // Unweighed: every fight sign asks this on every line, and which monster is not its question.
+    return (this.choose(state, false)?.target ?? null) !== null;
   }
 
   /**
@@ -1903,8 +1910,11 @@ export class AutoCombat implements SessionModule {
    * will take none of them, the first one's own reason comes back with it, so
    * the trace can say *`thug` — the realm does not say it attacks first*
    * rather than leaving somebody to guess between four settings.
+   *
+   * With `weighed` false the answer is whether a monster would be opened on:
+   * the target is the first candidate and nothing is weighed (`quarry`).
    */
-  private choose(state: CharacterState): Choice | null {
+  private choose(state: CharacterState, weighed = true): Choice | null {
     const now = Date.now();
     const mobs = state.room.occupants.filter(
       (who) => canBeFought(who) && !this.flags.flagged(who.name, now)
@@ -2113,9 +2123,6 @@ export class AutoCombat implements SessionModule {
       (who) => willing.includes(who),
       (who) => bystanders.has(who)
     );
-    const entities = pool.map((who) => who.mob);
-    const menaces = this.weigh(state, entities);
-    const verdicts = this.verdicts(state, menaces, entities);
     /*
      * A monster that something refused outright protects cannot be attacked
      * without fighting that one, so it is declined with the guard's reason,
@@ -2151,6 +2158,8 @@ export class AutoCombat implements SessionModule {
     if (candidates.length === 0) {
       return none();
     }
+    // `quarry` asks whether, which no weighing changes.
+    if (!weighed) return { target: candidates[0]!.name, because: '' };
     // The fight already committed to, while it stands. See `focus`.
     const held = this.focusHere(state);
     const committed = candidates.find((who) => who.name === held);
@@ -2160,7 +2169,6 @@ export class AutoCombat implements SessionModule {
         because: t('automation.combat.whyStillOn', { target: committed.name })
       };
     }
-    const kept = candidates.map((who) => verdicts[pool.indexOf(who)]!);
     /*
      * The player's own order, where they stated one for something in this
      * room. It replaces the weighing rather than ranking against it — see
@@ -2169,6 +2177,8 @@ export class AutoCombat implements SessionModule {
      * figure that did not make the decision.
      */
     const ranked = rankByPriority(candidates, this.config.mobRules);
+    // Weighed only where the order is the weighing's: the whole pool, guards included.
+    const kept = ranked === null ? this.verdictsOf(state, pool, candidates) : [];
     /*
      * The realm's guards outrank either order: the server hands the blow to
      * the guard whichever is named, so what it protects waits for it.
@@ -2204,10 +2214,20 @@ export class AutoCombat implements SessionModule {
     };
   }
 
+  /** Each of `candidates`' verdicts, weighed in the `pool` it would be fought in. */
+  private verdictsOf(
+    state: CharacterState,
+    pool: readonly RoomOccupant[],
+    candidates: readonly RoomOccupant[]
+  ): Verdict[] {
+    const entities = pool.map((who) => who.mob);
+    const verdicts = this.verdicts(state, this.weigh(state, entities), entities);
+    return candidates.map((who) => verdicts[pool.indexOf(who)]!);
+  }
+
   /**
-   * The monster `choose` would open on here, or nothing: `quarry`'s question,
-   * and a macro's `{mob}` (todo 83), which the player asked for and so skips
-   * the gates `quarry` adds.
+   * The monster `choose` would open on here, or nothing: a macro's `{mob}`
+   * (todo 83), which the player asked for and so skips the gates `quarry` adds.
    */
   pick(state: CharacterState): string | null {
     return this.choose(state)?.target ?? null;
@@ -2435,6 +2455,9 @@ export class AutoCombat implements SessionModule {
     this.focus = key;
     this.openerSpent = true;
     if (reach.kind === 'swap' && state !== null) this.events.wield?.(state, reach.weapon, target);
+    // By the word that goes, whatever decided it: a reattack can owe the fight its backstab.
+    const backstab = answersTo('backstab', proposal.command.split(' ')[0] ?? '');
+    if (state !== null && !backstab) this.events.opens?.(state, target);
     /*
      * Not announced, unlike an escape.
      *
@@ -2524,17 +2547,21 @@ export class AutoCombat implements SessionModule {
     // The room spell behind its precast, the same round: owed from the moment the precast leaves.
     if (proposal.then === undefined) return;
     this.spell.owedBehind(proposal.then.action);
-    this.queueRound(proposal.then);
+    this.queueRound(proposal.then, true);
   }
 
-  /** The round's one command: a change of attack, or the room spell behind its precast. */
-  private queueRound(proposal: Proposal): void {
+  /**
+   * The round's one command: a change of attack, or the room spell behind its
+   * precast, which goes in the precast's own write (`Intent.rightBehind`).
+   */
+  private queueRound(proposal: Proposal, rightBehind = false): void {
     this.queue.enqueue({
       // The realm's short name is itself the command (`castWord`), and a room
       // spell goes bare, as the wire shows it (captures/131).
       command: proposal.command,
       priority: 'combat',
       coalesceKey: 'round-attack',
+      ...(rightBehind ? { rightBehind } : {}),
       expiresAt: Date.now() + tuning().combat.roundCommandExpiryMs,
       reason: proposal.reason,
       decision: proposal.decision,

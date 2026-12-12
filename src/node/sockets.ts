@@ -182,6 +182,8 @@ export class WebSocketConnection {
   private waitingAt = 0;
   private waitingBytes = 0;
   private endSent = false;
+  /** The stream is corked until this turn's code has returned (`gather`). */
+  private gathering = false;
 
   constructor(
     private readonly socket: Duplex,
@@ -247,6 +249,7 @@ export class WebSocketConnection {
       this.waitingBytes = 0;
       return;
     }
+    if (this.waitingAt < this.waiting.length) this.gather();
     while (this.waitingAt < this.waiting.length && this.socket.writableLength < SLICE_BYTES) {
       const next = this.waiting[this.waitingAt]!;
       this.waitingAt += 1;
@@ -273,6 +276,23 @@ export class WebSocketConnection {
       this.socket.end();
     }
   };
+
+  /**
+   * Holds what is written in this turn of the loop in the stream, and passes
+   * it on as one write once the code running has returned. A read of the game
+   * socket queues a frame for each line and each change of the character, and
+   * a write for each held main ahead of the command that read decided (OCI,
+   * 2026-12-12: the socket's own write was 12% of main's time reading).
+   */
+  private gather(): void {
+    if (this.gathering) return;
+    this.gathering = true;
+    this.socket.cork();
+    process.nextTick(() => {
+      this.gathering = false;
+      this.socket.uncork();
+    });
+  }
 
   /**
    * A reply the tab asked for (`requested`) does not count against the cap

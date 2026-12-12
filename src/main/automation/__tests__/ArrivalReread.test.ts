@@ -4,6 +4,7 @@ import { ArrivalReread } from '../ArrivalReread';
 import { domainOf, type Block, type BlockType } from '../../../shared/blocks';
 import { EMPTY_CHARACTER, partyMember, type CharacterState } from '../../../shared/character';
 import { REREAD_ROOM } from '../../../shared/commands';
+import type { DecisionKind } from '../../../shared/decisionSettings';
 import type { Intent } from '../CommandQueue';
 
 const block = (type: BlockType, groups: Record<string, string>, text: string): Block => ({
@@ -35,10 +36,19 @@ const standing = (arrival: number): CharacterState => ({
   room: { ...structuredClone(EMPTY_CHARACTER.room), arrival }
 });
 
-function reread(): { module: ArrivalReread; sent: Intent[] } {
+function reread(moveInFlight = false): {
+  module: ArrivalReread;
+  sent: Intent[];
+  recorded: Array<DecisionKind | undefined>;
+} {
   const sent: Intent[] = [];
-  const module = new ArrivalReread({ enqueue: (intent) => sent.push(intent) > 0 });
-  return { module, sent };
+  const recorded: Array<DecisionKind | undefined> = [];
+  const module = new ArrivalReread(
+    { enqueue: (intent) => sent.push(intent) > 0 },
+    () => moveInFlight,
+    (_message, decision) => recorded.push(decision)
+  );
+  return { module, sent, recorded };
 }
 
 describe('something walking into the room', () => {
@@ -91,6 +101,23 @@ describe('something walking into the room', () => {
     module.onCharacter(standing(1));
     module.onBlock(block('player-leaves-room', { player: 'Brakkle' }, 'Brakkle left.'));
     expect(sent).toEqual([]);
+  });
+
+  // Cretin on OCI, 2026-12-12 06:00:54 UTC: ten bats swooped in ahead of the step's own room.
+  it('asks nothing while a step is unanswered, since its room lists whoever walked in', () => {
+    const walking = reread(true);
+    walking.module.onCharacter(standing(1));
+    walking.module.onBlock(rubicant);
+    walking.module.onBlock(rubicant);
+    expect(walking.sent).toEqual([]);
+    // Recorded once for the room, however many walk in.
+    expect(walking.recorded).toEqual(['arrival-reread-held']);
+    // The same arrival with no step out is asked about.
+    const still = reread(false);
+    still.module.onCharacter(standing(1));
+    still.module.onBlock(rubicant);
+    expect(still.sent).toHaveLength(1);
+    expect(still.recorded).toEqual([]);
   });
 
   it('asks nothing before a room is known', () => {

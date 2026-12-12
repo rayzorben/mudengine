@@ -17,7 +17,16 @@ import { ABANDON_MS } from '../TerminalFeed';
 import { DEFAULT_INTERNAL } from '../../../shared/internal';
 import { setTuning } from '../../app/tuning';
 import { SHIPPED_WORLD_LABEL } from '../../../shared/worlds';
-import { build, client, collect, haven, port, until, useSessionServer } from './sessionHarness';
+import {
+  build,
+  client,
+  collect,
+  haven,
+  port,
+  quiet,
+  until,
+  useSessionServer
+} from './sessionHarness';
 
 useSessionServer();
 
@@ -1355,5 +1364,34 @@ describe('losing the connection', () => {
     socket.destroy();
     await until(() => manager!.walker.progress.status === 'stopped');
     expect(manager.walker.progress.reason).toBe(t('session.walk.stoppedConnectionClosed'));
+  });
+});
+
+/*
+ * Cretin on OCI, 2026-12-12 06:00:54 UTC: ten bats walked in on ten lines of
+ * one read and the room was appraised on each, ahead of the room spell that
+ * read's last line sent. The appraisal is of the state as it stands, so one
+ * a read says the same.
+ */
+describe('the room appraised once a socket read', () => {
+  it('reads the verdict once for a read of three lines that each changed the character', async () => {
+    const { sink } = collect();
+    manager = build(sink, { automation: quiet });
+    await manager.connect({ host: '127.0.0.1', port, encoding: 'cp437' });
+    const socket = await client();
+    socket.write('Rat Cellar\r\nAlso here: Gorgo.\r\nObvious exits: north, south\r\n[HP=100]:\r\n');
+    await until(() => manager!.character.vitals.hp === 100);
+    const read = vi.spyOn(manager.appraisal, 'verdict', 'get');
+
+    socket.write('[HP=90]:\r\n[HP=80]:\r\n[HP=70]:\r\n');
+    await until(() => manager!.character.vitals.hp === 70);
+    expect(read).toHaveBeenCalledTimes(1);
+
+    // Positive control: the same three changes in three reads are three appraisals.
+    for (const hp of [60, 50, 40]) {
+      socket.write(`[HP=${hp}]:\r\n`);
+      await until(() => manager!.character.vitals.hp === hp);
+    }
+    expect(read).toHaveBeenCalledTimes(4);
   });
 });

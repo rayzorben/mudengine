@@ -766,8 +766,9 @@ export class SessionManager {
     const fled = (): readonly FledEntry[] => this.belongings.recallFled();
     // Under a timed spell the way in cast, the walk moves and nothing else does (todo 104).
     const moveOnly = (state: CharacterState): boolean => this.passage.over(state) !== null;
+    const moveInFlight = (): boolean => this.tracker.pendingMoves > 0;
     this.routines = new Routines(automation, this.queue, {
-      ...{ notice, onTheGround, portraits, roomLook: sink.roomLook },
+      ...{ notice, onTheGround, portraits, roomLook: sink.roomLook, moveInFlight },
       idle: () => !this.travel.goingSomewhere()
     });
 
@@ -781,7 +782,6 @@ export class SessionManager {
     });
 
     // What the light, errands, travel and remote control tell it: a console line, a safety decision.
-    const moveInFlight = (): boolean => this.tracker.pendingMoves > 0;
     this.switches = new SessionSwitches({
       notice,
       changed: () => this.publisher.publishAutomation()
@@ -899,6 +899,7 @@ export class SessionManager {
           () => ({ reads: this.gearDesk.reads, refusals: this.gear })
         ),
         wield: (state, weapon, target) => this.gear.wieldFor(state, weapon, target),
+        opens: (state, target) => this.gear.fightOpens(state, target),
         // The class row's `ClassStealth` (a Thief also has `Stealth`, todo 28); null never refuses.
         canHide: () => holdsAbility(this.errands.capabilities(), CLASS_STEALTH_ABILITY),
         menacePlayer: (state) => this.errands.menacePlayer(state),
@@ -1535,7 +1536,8 @@ export class SessionManager {
       },
       {
         ...{ config: () => this.automationConfig, extensions: () => this.extensions },
-        ...{ tasks: () => this.tasks, own: () => this.configured[0] }
+        ...{ tasks: () => this.tasks, own: () => this.configured[0] },
+        afterSends: (then) => this.chunk.afterSends(then)
       },
       sink
     );
@@ -2870,8 +2872,7 @@ export class SessionManager {
           this.walker.walking || this.loops.progress.status === 'running'
         );
       }
-      // The kit is dressed above the rest, so a resting set's `wear` goes ahead of
-      // the `rest` in `probe` (todo 60). Not while a route marches: see `mayRest`.
+      // Dressed above the rest: a resting set's `wear` goes ahead of the `rest` (todo 60, `mayRest`).
       /*
        * The shadows before the rest: `hide` then `rest` is the order a
        * backstabber wants, since a class with `ShadowHome` keeps its stealth
@@ -3092,7 +3093,6 @@ export class SessionManager {
   private publishCharacter(): void {
     this.odds.refresh(this.tracker.current);
     this.publisher.character();
-    this.publisher.publishAsks();
     this.resetWatch.watch();
     for (const it of [this.locating, this.placing]) it.onCharacter(this.tracker.current);
   }

@@ -640,6 +640,67 @@ describe('the gap and what it is for', () => {
     vi.advanceTimersByTime(100);
     expect(sent).toEqual(['a', 'b']);
   });
+
+  /*
+   * Cretin on OCI, 2026-12-12 06:00:54 UTC: `msto` went 29 ms behind `flas`,
+   * on the next prompt, and the bats' round began in between.
+   */
+  it("sends a fight's command behind one in flight without the gap", () => {
+    queue.enqueue({ command: 'wear crimson earrings', priority: 'combat' });
+    queue.enqueue({ command: 'flas', priority: 'combat' });
+    expect(sent).toEqual(['wear crimson earrings', 'flas']);
+  });
+
+  it('sends an escape behind one in flight without the gap', () => {
+    queue.enqueue({ command: 'st', priority: 'probe' });
+    queue.enqueue({ command: 'n', priority: 'emergency' });
+    expect(sent).toEqual(['st', 'n']);
+  });
+
+  it('asks the second of two whether it is still wanted behind the first', () => {
+    let wanted = true;
+    queue.enqueue({
+      command: 'flas',
+      priority: 'combat',
+      onSent: () => {
+        wanted = false;
+      }
+    });
+    queue.enqueue({ command: 'heal', priority: 'combat', stillWanted: () => wanted });
+    queue.enqueue({ command: 'msto', priority: 'combat' });
+    // The typing hold kept all three; released, they go in one pass, and the heal is dropped in it.
+    expect(sent).toEqual(['flas', 'msto']);
+  });
+
+  it("still holds a fight's command at the window", () => {
+    for (const command of ['a', 'b', 'c']) queue.enqueue({ command, priority: 'combat' });
+    expect(sent).toEqual(['a', 'b']);
+    queue.notePrompt();
+    expect(sent).toEqual(['a', 'b', 'c']);
+  });
+
+  it("sends what goes right behind a command in that command's write, past the window", () => {
+    queue.enqueue({ command: 'wear crimson earrings', priority: 'combat' });
+    queue.enqueue({
+      command: 'flas',
+      priority: 'combat',
+      onSent: () => queue.enqueue({ command: 'msto', priority: 'combat', rightBehind: true })
+    });
+    // The window is two: the wear and the precast fill it, and the room spell goes with them.
+    expect(sent).toEqual(['wear crimson earrings', 'flas', 'msto']);
+    // A probe behind them waits for the window as before.
+    queue.enqueue({ command: 'st', priority: 'probe' });
+    vi.advanceTimersByTime(500);
+    expect(sent).toHaveLength(3);
+  });
+
+  it('holds what goes right behind a command while the player is typing', () => {
+    queue.noteTyping(true);
+    queue.enqueue({ command: 'msto', priority: 'combat', rightBehind: true });
+    expect(sent).toEqual([]);
+    queue.noteTyping(false);
+    expect(sent).toEqual(['msto']);
+  });
 });
 
 /*

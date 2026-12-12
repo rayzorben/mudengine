@@ -10117,6 +10117,8 @@ automation:
     reasonRosterUnknown: a name appeared that the who list does not explain
     reasonSearcherUnlisted: '{player} is searching here and the room did not list them'
     reasonArrival: something walked into the room
+    arrivalHeld: Something walked in while a step was still waiting for its room. No Enter was sent,
+      since the room the step lands in lists who is there.
     reasonSpellbook: reading the spellbook
     reasonTrained: trained, so your stats, the exp table and your cash have all changed
     reasonStatsTrained: stats were trained, so the stat display changed

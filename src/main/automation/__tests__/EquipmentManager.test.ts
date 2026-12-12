@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { EquipmentManager, type EquipmentSources } from '../EquipmentManager';
 import { CommandQueue } from './../CommandQueue';
+import { tuning } from '../../app/tuning';
 import type { DecisionKind } from '../../../shared/decisionSettings';
 import {
   EMPTY_CHARACTER,
@@ -409,6 +410,89 @@ describe('the fight a wear breaks', () => {
       swinging('angry fachan', [...sneaking, carried('plate boots')], 'angry fachan'),
       true
     );
+    expect(sent).toEqual(['wear plate boots']);
+  });
+
+  /*
+   * Cretin on OCI, 2026-12-12 06:00:54 UTC: `msto`, `*Combat Engaged*`, `wear
+   * crimson earrings`, `*Combat Off*`, `wear Crest of Arlysia`, `msto`. The set
+   * was chosen on the first swing, behind the attack the room's listing sent.
+   */
+  it('puts the fighting set on ahead of the attack that opens the fight', () => {
+    const manager = make(gear({ sets: boots }), { signs });
+    const walking = [worn('brown leather boots', 'Feet'), carried('plate boots')];
+    const arrived = standing(walking, occupants('angry fachan'));
+    // The room's own update, with nothing fighting yet, changes nothing.
+    manager.onCharacter(arrived, true);
+    expect(sent).toEqual([]);
+    manager.fightOpens(arrived, 'angry fachan');
+    queue.enqueue({ command: 'attack angry fachan', priority: 'combat' });
+    expect(sent).toEqual(['wear plate boots', 'attack angry fachan']);
+    // Still unanswered on the next line, with the fachan the quarry: the set stays.
+    const dressed = [worn('plate boots', 'Feet'), carried('brown leather boots')];
+    manager.onCharacter(standing(dressed, occupants('angry fachan')), true);
+    manager.onCharacter(swinging('angry fachan', dressed, 'angry fachan'), true);
+    expect(sent).toEqual(['wear plate boots', 'attack angry fachan']);
+  });
+
+  it('holds the set while the attack is unanswered with no sign of a fight, and no longer', () => {
+    quarry = false;
+    const manager = make(gear({ sets: boots }), { signs });
+    const walking = [worn('brown leather boots', 'Feet'), carried('plate boots')];
+    manager.fightOpens(standing(walking, occupants('angry fachan')), 'angry fachan');
+    expect(sent).toEqual(['wear plate boots']);
+    const dressed = [worn('plate boots', 'Feet'), carried('brown leather boots')];
+    // The same line's own update, and the next: nothing says a fight, and the set stays on.
+    manager.onCharacter(standing(dressed, occupants('angry fachan')), true);
+    expect(sent).toEqual(['wear plate boots']);
+    // The wait for the attack's answer over and still no fight: the walking boots go back on.
+    clock += tuning().combat.engageCooldownMs;
+    manager.onCharacter(standing(dressed, occupants('angry fachan')), true);
+    expect(sent).toEqual(['wear plate boots', 'wear brown leather boots']);
+  });
+
+  it('lets the set go at once when the monster the attack opened on has left', () => {
+    quarry = false;
+    const manager = make(gear({ sets: boots }), { signs });
+    const walking = [worn('brown leather boots', 'Feet'), carried('plate boots')];
+    manager.fightOpens(standing(walking, occupants('angry fachan')), 'angry fachan');
+    const dressed = [worn('plate boots', 'Feet'), carried('brown leather boots')];
+    manager.onCharacter(standing(dressed), true);
+    expect(sent).toEqual(['wear plate boots', 'wear brown leather boots']);
+  });
+
+  it('puts on a set naming the monster the attack opens on', () => {
+    const manager = make(gear(), { signs });
+    const pack = [worn('lifestealer', WEAPON_HAND), carried('nexus spear')];
+    manager.fightOpens(standing(pack, occupants('nasty sandworm')), 'nasty sandworm');
+    expect(sent).toEqual(['wear nexus spear']);
+  });
+
+  it('stands a resting character up for the fight that opens', () => {
+    const manager = make(gear({ sets: boots }), { signs });
+    const pack = [worn('brown leather boots', 'Feet'), carried('plate boots')];
+    const base = structuredClone(EMPTY_CHARACTER);
+    const resting = standing(pack, {
+      ...occupants('angry fachan'),
+      vitals: { ...base.vitals, resting: true }
+    });
+    // Resting with nothing opening: no `wear`, which would stand the character up.
+    manager.onCharacter(resting, false);
+    expect(sent).toEqual([]);
+    manager.fightOpens(resting, 'angry fachan');
+    expect(sent).toEqual(['wear plate boots']);
+  });
+
+  it('sends nothing at an opening with the sets off', () => {
+    const pack = [worn('brown leather boots', 'Feet'), carried('plate boots')];
+    const arrived = standing(pack, occupants('angry fachan'));
+    make(gear({ sets: boots, enabled: false, resists: false }), { signs }).fightOpens(
+      arrived,
+      'angry fachan'
+    );
+    expect(sent).toEqual([]);
+    // Positive control: the same opening with the sets on.
+    make(gear({ sets: boots }), { signs }).fightOpens(arrived, 'angry fachan');
     expect(sent).toEqual(['wear plate boots']);
   });
 });

@@ -689,6 +689,10 @@ export const DECISION_SETTINGS = {
   'look-for-room-art': ['art.rooms'],
   'room-art-held': ['art.rooms'],
   'line-filtered': ['filters'],
+  'arrival-reread-held': {
+    exempt: 'the server runs the step first, so the Enter would print the next room a second time',
+    since: '2026-12-12'
+  },
   'look-at-player': ['automation.talk.lookAtPlayers'],
   'keep-alive': [
     'automation.idle.enabled',
@@ -746,7 +750,8 @@ export const DECISION_KINDS = Object.keys(DECISION_SETTINGS) as readonly Decisio
 const RECORDED_ONLY: ReadonlySet<DecisionKind> = new Set<DecisionKind>([
   'walk-sneak-after-fight',
   'room-art-held',
-  'line-filtered'
+  'line-filtered',
+  'arrival-reread-held'
 ]);
 
 /** Whether a notice about `decision` is printed in the console as well as recorded. */

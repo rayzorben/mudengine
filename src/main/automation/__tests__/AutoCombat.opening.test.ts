@@ -17,6 +17,7 @@ import { laidFromTable, mergeMobRules } from '../../../shared/mobRules';
 import type { ItemEntity, MobEntity } from '../../../shared/entities';
 import { GUARDED_BY_ABILITY } from '../../../shared/guards';
 import { WEAPON_HAND } from '../../../shared/items';
+import { menacePlayerOf } from '../../../shared/verdict';
 import {
   automation,
   bite,
@@ -674,6 +675,28 @@ describe('the beat a walk takes for it', () => {
   it('is not asked for in a room with nothing in it worth stopping for', () => {
     const auto = make(combat());
     expect(auto.quarry(state())).toBe(false);
+  });
+
+  /*
+   * Every fight sign asks on every line (the gear, the rest, the search, the
+   * blessings). Weighed each time, ten bats cost Cretin's client 82 ms of a
+   * 443 ms read on OCI (2026-12-12 06:00:54 UTC).
+   */
+  it('weighs nothing to answer, where opening on the same room does', () => {
+    let weighings = 0;
+    const two = { ...room, occupants: [...room.occupants, mob('kobold', 'hostile')] };
+    const auto = make(combat(), true, undefined, undefined, undefined, undefined, undefined, {
+      menacePlayer: (now) => {
+        weighings += 1;
+        const unread = { combat: null, magery: null, crits: 0, family: null };
+        return menacePlayerOf(now, unread, () => null);
+      }
+    });
+    expect(auto.quarry(state({ room: two }))).toBe(true);
+    expect(weighings).toBe(0);
+    // Positive control: the opening itself ranks the two by the weighing.
+    auto.onCharacter(state({ room: two }));
+    expect(weighings).toBeGreaterThan(0);
   });
 });
 
@@ -2024,5 +2047,49 @@ describe('a weapon that cannot hurt the monster', () => {
     auto.onCharacter(holding('golden pike'));
     drain();
     expect(sent).toEqual(['a stone golem', 'a stone golem']);
+  });
+});
+
+/*
+ * Cretin on OCI, 2026-12-12 06:00:54 UTC: the fighting set's two `wear`s went
+ * behind `msto` and broke the fight it had begun. The gear is told of the
+ * attack before the attack is queued, so its `wear`s are ahead in the band.
+ */
+describe('telling the gear a fight is about to open', () => {
+  const room = { ...EMPTY_CHARACTER.room, occupants: [mob('giant rat', 'hostile')] };
+  /** What had reached the wire when the gear was told, and for which monster. */
+  const told = (opens: string[]) => ({
+    opens: (_state: CharacterState, target: string) => {
+      opens.push(`${target}, with ${sent.length} sent`);
+    }
+  });
+
+  it('says so ahead of the attack', () => {
+    const opens: string[] = [];
+    const auto = make(combat(), true, undefined, undefined, undefined, undefined, undefined, {
+      ...told(opens)
+    });
+    auto.onCharacter(state({ room }));
+    drain();
+    expect(opens).toEqual(['giant rat, with 0 sent']);
+    expect(sent).toEqual(['a giant rat']);
+  });
+
+  it('says nothing ahead of a backstab, whose set a wear would break the stealth of', () => {
+    const opens: string[] = [];
+    const auto = make(
+      combat({ opener: 'bs' }),
+      true,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      { ...told(opens) }
+    );
+    auto.onCharacter(state({ room }));
+    drain();
+    expect(sent).toEqual(['bs giant rat']);
+    expect(opens).toEqual([]);
   });
 });

@@ -168,6 +168,14 @@ export interface Intent {
    */
   typed?: boolean;
   /**
+   * Sent with the command before it, without a place in the window: the room
+   * spell behind its precast, one decision in two commands
+   * (`AutoCombat.queueRound`). The server reads what is typed ahead in one
+   * pass (Cretin on OCI, 2026-12-12: `flas`, `msto` and a `wear` answered in
+   * one chunk), and a spell held back for a prompt can miss the round.
+   */
+  rightBehind?: boolean;
+  /**
    * The command has just been written to the socket.
    *
    * For a proposer whose own deadline measures the **server's** silence. The
@@ -801,13 +809,15 @@ export class CommandQueue {
     // the drop: a cast asked mid-read is unwanted there (`CastRound`), and its caster asks again.
     if (this.events.afterRead?.(this.afterRead) === true) return;
 
-    const now = Date.now();
-    const wait = this.blockedFor(now);
-    if (wait > 0) {
-      this.schedule(wait);
-      return;
-    }
+    // One send a pass, and another pass while the next may go at once (`blockedFor`),
+    // each asked `stillWanted` behind the send before it.
+    while (this.sendNext()) this.dropUnwanted();
+  }
 
+  /** Sends the next intent that may go now; false once nothing may, with the wake scheduled. */
+  private sendNext(): boolean {
+    if (this.pending.length === 0) return false;
+    const now = Date.now();
     // Highest priority first, then oldest — so a burst of equal-priority
     // intents keeps the order they were decided in.
     this.pending.sort((a, b) => PRIORITY[b.priority] - PRIORITY[a.priority] || a.seq - b.seq);
@@ -821,9 +831,14 @@ export class CommandQueue {
      * sits in the queue waiting for another intent to arrive and drain it.
      */
     const at = this.pending.findIndex((intent) => dueIn(intent, now) <= 0);
+    const wait = this.blockedFor(now, this.pending[at] ?? null);
+    if (wait > 0) {
+      this.schedule(wait);
+      return false;
+    }
     if (at === -1) {
       this.schedule(Math.max(1, Math.min(...this.pending.map((intent) => dueIn(intent, now)))));
-      return;
+      return false;
     }
     const due = this.pending.splice(at, 1)[0]!;
     // Still set at the ceiling, with no wear-off read (`resendLast`).
@@ -832,7 +847,7 @@ export class CommandQueue {
     const next = this.resolved(due);
     if (next === null) {
       this.schedule(10);
-      return;
+      return false;
     }
     if (stunUnread) {
       this.events.notice?.(t('automation.queue.stunUnread', { command: shownCommand(next) }));
@@ -873,15 +888,8 @@ export class CommandQueue {
     // on the socket and whatever answers now is answering this.
     next.onSent?.();
 
-    /*
-     * Anything left is either due — and waits `minGapMs` — or held back, and
-     * that wake is the `at === -1` branch above: this schedule brings the
-     * drain round, that one re-schedules for the remainder. A second wake
-     * computed here would be a filter per drain feeding a branch that cannot
-     * be reached, since `next` is due by construction and therefore never one
-     * of the held.
-     */
-    if (this.pending.length > 0) this.schedule(this.config.pacing.minGapMs);
+    // Anything left is asked on the next pass, which sends it or schedules its wake.
+    return true;
   }
 
   /**
@@ -899,8 +907,8 @@ export class CommandQueue {
     return { ...plain, command: first };
   }
 
-  /** Milliseconds until a send is allowed, or 0 if one is allowed now. */
-  private blockedFor(now: number): number {
+  /** Milliseconds until `next`, the intent that would go, may be sent; 0 if it may go now. */
+  private blockedFor(now: number, next: Queued | null): number {
     if (this.typingHeld) {
       const lapse = this.typingHeldUntil - now;
       /*
@@ -930,6 +938,9 @@ export class CommandQueue {
       this.alone = null;
     }
 
+    // Behind the command just sent, the window not asked (`Intent.rightBehind`).
+    if (next?.rightBehind === true) return 0;
+
     if (this.inFlight >= this.config.pacing.window) {
       // Waiting on an acknowledgement. The stall reclaim below is what stops
       // this becoming a deadlock when a command produces no prompt.
@@ -943,6 +954,14 @@ export class CommandQueue {
      * login. Waiting there is pure latency.
      */
     if (this.inFlight === 0) return 0;
+
+    /*
+     * A fight's command, or an escape, does not wait the gap: the round is
+     * the server's clock, and a command a prompt late for it is a round lost.
+     * The window still bounds what is in flight. Cretin's room spell went 29 ms
+     * behind its precast and his fight began one round late (OCI, 2026-12-12).
+     */
+    if (next !== null && PRIORITY[next.priority] >= PRIORITY.combat) return 0;
 
     const sinceLast = now - this.lastSentAt;
     return sinceLast >= this.config.pacing.minGapMs ? 0 : this.config.pacing.minGapMs - sinceLast;

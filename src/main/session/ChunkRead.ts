@@ -35,6 +35,10 @@ export class ChunkRead implements ChunkGate {
   private owed = false;
   /** What asked to wait for the chunk's end (`afterRead`), each once. */
   private readonly waiting = new Set<() => void>();
+  /** Inside `read`, the tail and the `afterRead` waiters included (`afterSends`). */
+  private within = false;
+  /** What asked to wait until the read's sends have gone (`afterSends`), each once. */
+  private readonly last = new Set<() => void>();
 
   constructor(
     private readonly parts: ChunkParts,
@@ -56,6 +60,7 @@ export class ChunkRead implements ChunkGate {
    */
   read(text: string, at: number): void {
     this.session.arrived(text);
+    this.within = true;
     try {
       this.reading = true;
       try {
@@ -85,10 +90,29 @@ export class ChunkRead implements ChunkGate {
     return this.reading;
   }
 
+  /**
+   * Keeps `then` until the read under way is read through, tail included, and
+   * the queue has sent what the read decided, and answers true; false outside
+   * a read. Run once each. For work that only the window shows, which no
+   * command waits for: with ten bats walking in, the room was appraised on
+   * every line ahead of the attack (Cretin on OCI, 2026-12-12).
+   */
+  afterSends(then: () => void): boolean {
+    if (this.within) this.last.add(then);
+    return this.within;
+  }
+
   private release(): void {
     const waiting = [...this.waiting];
     this.waiting.clear();
-    for (const then of waiting) then();
+    try {
+      for (const then of waiting) then();
+    } finally {
+      this.within = false;
+      const last = [...this.last];
+      this.last.clear();
+      for (const then of last) then();
+    }
   }
 
   /**

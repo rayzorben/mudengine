@@ -93,6 +93,51 @@ describe('reading one chunk off the socket', () => {
     expect(calls).toEqual(['drain']);
   });
 
+  /*
+   * Cretin on OCI, 2026-12-12 06:00:54 UTC: the room's appraisal ran on each
+   * of ten arrival lines, ahead of the attack the last line sent.
+   */
+  it('keeps what waits for the sends until the tail is acted on and the queue has drained', () => {
+    const calls: string[] = [];
+    const appraise = (): number => calls.push('appraise');
+    const drain = (): number => calls.push('drain');
+    const answers: boolean[] = [];
+    const tokenizer = new LineTokenizer();
+    const chunk: ChunkRead = new ChunkRead(
+      {
+        tokenizer,
+        feed: { partial: () => undefined },
+        // The tail's prompt is acted on in here, with the lines read: still inside the read.
+        paint: { afterChunk: () => answers.push(chunk.afterSends(appraise)) }
+      },
+      {
+        arrived: () => undefined,
+        publish: () => {
+          chunk.afterRead(drain);
+          answers.push(chunk.afterSends(appraise));
+        },
+        settle: () => undefined
+      }
+    );
+    chunk.read('one\r\ntwo\r\n[HP=30]:', 0);
+    expect(answers).toEqual([true, true, true]);
+    expect(calls).toEqual(['drain', 'appraise']);
+    // Outside a read nothing is kept: the caller does its work at once.
+    expect(chunk.afterSends(appraise)).toBe(false);
+    expect(calls).toEqual(['drain', 'appraise']);
+  });
+
+  it('runs what waits for the sends of a chunk whose line threw', () => {
+    const calls: string[] = [];
+    const { chunk } = reading((read) => {
+      read.afterSends(() => calls.push('appraise'));
+      throw new Error('a line that broke');
+    });
+    expect(() => chunk.read('one\r\n', 0)).toThrow('a line that broke');
+    expect(calls).toEqual(['appraise']);
+    expect(chunk.afterSends(() => undefined)).toBe(false);
+  });
+
   it('is read through again after a line that threw', () => {
     const { chunk } = reading(() => {
       throw new Error('a line that broke');

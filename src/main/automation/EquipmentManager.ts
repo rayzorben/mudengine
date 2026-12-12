@@ -86,6 +86,12 @@ export interface EquipmentEvents {
   notice?: NoticeSink;
 }
 
+/** The fight dressed for: its monster, and when the attack about to open it went, until it is answered. */
+interface Fight {
+  target: string | null;
+  openedAt: number | null;
+}
+
 /** A carried weapon taken up for a monster the hand cannot hurt, and put back after. */
 const SWAP: DecisionKind = 'weapon-swap';
 const OFF_ROUND: DecisionKind = 'off-round-use';
@@ -114,7 +120,9 @@ export class EquipmentManager implements SessionModule {
     fought: boolean;
   } | null = null;
   /** The fight under way and its monster, kept across the `*Combat Off*` a `wear` causes. */
-  private fight: { target: string | null } | null = null;
+  private fight: Fight | null = null;
+  /** Whether a route or a lap was under way at the last update, for a fight that opens between two. */
+  private moving = false;
   /** The armour the room calls for (todo 69). */
   private readonly place: PlaceGear;
   /** What the place layer last asked for, so its notice is said once a change. */
@@ -162,6 +170,7 @@ export class EquipmentManager implements SessionModule {
     this.roundsSince = 0;
     this.reached = null;
     this.fight = null;
+    this.moving = false;
     this.place.reset();
     this.placeSaid = '';
     this.restedFor = null;
@@ -187,11 +196,32 @@ export class EquipmentManager implements SessionModule {
    */
   onCharacter(state: CharacterState, moving: boolean): void {
     this.wearRefused.atLevel(state.progress.level);
+    this.moving = moving;
     this.dress(state, moving, false);
   }
 
-  /** `stepping` is the walker's next step about to go, which stands a resting character up. */
-  private dress(state: CharacterState, moving: boolean, stepping: boolean): void {
+  /**
+   * An attack that is no backstab is about to go at `target`
+   * (`AutoCombatEvents.opens`): the fight's set goes on now, in `combat` and
+   * so ahead of that attack in the queue. Worn behind it, a `wear` broke the
+   * fight the attack had begun (`EquipCommand.cs:120-123`) and the attack went
+   * again: Cretin's `msto`, two `wear`s and a second `msto` at ten bats (OCI,
+   * 2026-12-12).
+   */
+  fightOpens(state: CharacterState, target: string): void {
+    this.dress(state, this.moving, false, target);
+  }
+
+  /**
+   * `stepping` is the walker's next step about to go, which stands a resting
+   * character up; `opening` is the monster an attack is about to open on.
+   */
+  private dress(
+    state: CharacterState,
+    moving: boolean,
+    stepping: boolean,
+    opening: string | null = null
+  ): void {
     if (state.phase !== 'in-game') return;
     // An unlisted pack shows nothing worn, which is not a `remove` answered.
     if (state.inventory.listedAt !== null) this.asks.settle(state.inventory.items);
@@ -203,7 +233,8 @@ export class EquipmentManager implements SessionModule {
      * return included, waits for the step or the fight that stands it up anyway.
      * A wear leaves meditation alone (orohost wire, todo 860), so nothing waits.
      */
-    const holding = state.vitals.resting && !stepping && !fightIsRunning(state);
+    const leavesRest = stepping || opening !== null || fightIsRunning(state);
+    const holding = state.vitals.resting && !leavesRest;
     if (!holding) this.reachedBack(state);
     if (!this.acting) this.sayBackstabWeapon(state);
     if (!this.acting && !this.placing) return;
@@ -215,7 +246,7 @@ export class EquipmentManager implements SessionModule {
     if (state.inventory.listedAt === null) return;
 
     const sets = this.acting ? this.setsFor(state) : [];
-    const fight = this.fightOn(state);
+    const fight = this.fightOn(state, opening);
     const now: GearSituation = {
       moving,
       resting: stepping ? null : this.restFor(state),
@@ -298,19 +329,34 @@ export class EquipmentManager implements SessionModule {
    * The fight under way and its monster, or null. A `wear` with a target
    * breaks combat (`EquipCommand.cs:120-123`), so once a fight has run, the
    * signs hold it through that `*Combat Off*`; before one has, they do not,
-   * or the backstab set would come off ahead of the `bs`. See `parts/gear.md`.
+   * or the backstab set would come off ahead of the `bs`. An attack about to
+   * open on `opening` is a fight from that line on: while its monster is
+   * listed it is held for the wait auto-combat gives the attack's answer
+   * (`engageCooldownMs`), signs or none. See `parts/gear.md`.
    */
-  private fightOn(state: CharacterState): { target: string | null } | null {
+  private fightOn(state: CharacterState, opening: string | null): Fight | null {
+    if (opening !== null) return (this.fight = { target: opening, openedAt: this.now() });
     const last = this.fight;
     const running = fightIsRunning(state);
-    if (!running && (last === null || !fightSigned(state, this.sources.signs, this.now()))) {
-      this.fight = null;
-      return null;
-    }
     // The monster fought last, while the room still lists it.
     const kept = last?.target ?? null;
     const stays = kept !== null && mobListed(state.room.occupants, kept) !== undefined;
-    this.fight = { target: state.combat.target ?? (stays ? kept : null) };
+    const openedAt = last?.openedAt ?? null;
+    const owed =
+      !running &&
+      stays &&
+      openedAt !== null &&
+      this.now() - openedAt < tuning().combat.engageCooldownMs;
+    const signed = (): boolean =>
+      last !== null && fightSigned(state, this.sources.signs, this.now());
+    if (!running && !owed && !signed()) {
+      this.fight = null;
+      return null;
+    }
+    this.fight = {
+      target: state.combat.target ?? (stays ? kept : null),
+      openedAt: owed ? openedAt : null
+    };
     return this.fight;
   }
 

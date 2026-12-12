@@ -58,6 +58,8 @@ export interface PublisherSession {
   extensions(): Pick<SessionExtensions, 'views' | 'laid'>;
   /** The Automations card's tasks. */
   tasks(): Pick<Tasks, 'views'>;
+  /** Keeps `then` for the end of the socket read under way, after its sends; false outside one (`ChunkRead.afterSends`). */
+  afterSends(then: () => void): boolean;
 }
 
 /** The members of the session's sink this calls, and no more. */
@@ -259,11 +261,23 @@ export class Publisher {
    * never heard. The window's own flush (`chromeFlushMs`) is what bounds the
    * render cost, and it batches *renders* while applying every state in
    * order, which is the half a publisher on this side cannot do.
+   *
+   * The appraisal is of the state as it stands, so it is made once a socket
+   * read, after the queue has sent what the read decided
+   * (`PublisherSession.afterSends`). Made on every change, it ran ten times
+   * ahead of Cretin's room spell as ten bats walked in (OCI, 2026-12-12). The
+   * odds book it reads is started again on each change, by the session.
    */
   character(): void {
     this.sink.character(this.tracker.current);
-    this.publishVerdict();
+    if (!this.session.afterSends(this.appraise)) this.appraise();
   }
+
+  /** The verdict, then the asks. */
+  private readonly appraise = (): void => {
+    this.publishVerdict();
+    this.publishAsks();
+  };
 
   /**
    * The player registry, when it is not the one last pushed — the one test of
@@ -282,7 +296,7 @@ export class Publisher {
    * *What can I ask the things standing here?* (`Appraisal.asks`) — pushed
    * beside the verdict, on change, and keyed the same way.
    */
-  publishAsks(): void {
+  private publishAsks(): void {
     const offers = this.appraisal.asks;
     const key = offers
       .map((ask) => `${ask.who}:${ask.say}:${ask.wants?.join(',') ?? ''}`)
