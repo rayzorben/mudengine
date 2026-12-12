@@ -277,6 +277,12 @@ export interface AbilitySums {
    * it without saying when would be claiming to know something current.
    */
   at: number;
+  /**
+   * Epoch ms at which `abil <id>` last stated one id's `spells:` row by
+   * itself (`user-ability-row`), where that is later than `at`. The id's
+   * figure in `spells` is then that row's, and the list's other rows keep `at`.
+   */
+  rowsAt?: Readonly<Record<number, number>>;
 }
 
 /**

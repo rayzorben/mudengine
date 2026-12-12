@@ -1556,6 +1556,43 @@ describe('the ability listing', () => {
     expect(play(abil).current.abilities?.spells).toEqual({ 111: 10 });
   });
 
+  /*
+   * `abil 145`, the whole answer, from Cretin on Paradigm (OCI,
+   * `2026-12-12_03-15-26_cretin.log`, 03:22 UTC).
+   */
+  const abilOne = [
+    'granted: ManaRegen(145)             0005',
+    'worn:    ManaRegen(145)             0075',
+    'spells:  ManaRegen(145)             0071',
+    'race:    ManaRegen(145)             0010',
+    '[HP=156/MA=4]:'
+  ];
+  const listedFlux = [
+    ...abil.slice(0, 13),
+    'NotEvil(111)               10',
+    'ManaRegen(145)             -84',
+    ...abil.slice(14)
+  ];
+
+  it("takes one ability's spells row over the list's figure, and moves the sum by the difference", () => {
+    const tracker = play([...listedFlux, ...abilOne]);
+    const abilities = tracker.current.abilities;
+    expect(abilities?.spells).toEqual({ 111: 10, 145: 71 });
+    // The list summed 145 to -84 from the spells alone: 71 in its place is 71.
+    expect(abilities?.sums[145]).toBe(71);
+    expect(abilities?.rowsAt?.[145]).toBeGreaterThanOrEqual(abilities?.at ?? Infinity);
+    // The list's other rows are as the list left them.
+    expect(abilities?.sums[2]).toBe(560);
+    expect(abilities?.complete).toBe(true);
+  });
+
+  it("keeps one ability's spells row where no list was read, and enumerates nothing else", () => {
+    const abilities = play(['[HP=156/MA=4]:', ...abilOne]).current.abilities;
+    expect(abilities?.spells).toEqual({ 145: 71 });
+    expect(abilities?.sums).toEqual({});
+    expect(abilities?.complete).toBe(false);
+  });
+
   it('keeps a row printed at zero, which is not the same as an absent id', () => {
     // `failability` turns on whether a modifier exists at all, not on its sum.
     const sums = play(abil).current.abilities?.sums;

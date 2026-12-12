@@ -462,13 +462,18 @@ export class Blessings implements SessionModule, BlessingsDue {
    */
   private propose(state: CharacterState, prioritized: boolean): void {
     const now = this.now();
-    if (now - this.lastProposalAt < tuning().spells.blessCooldownMs) return;
+    // A Cast Until row is attended inside the casting pace too: its roll is
+    // asked for right behind the cast, and a short roll is cast again on the
+    // answer. Cretin's `abil` went 6 to 7s behind each `flux` (OCI, 2026-12-12).
+    const paced = now - this.lastProposalAt < tuning().spells.blessCooldownMs;
 
     for (const entry of this.entries()) {
       if (entry.prioritizeOverHeal !== prioritized) continue;
       if (entry.target !== 'self') continue;
-      if (this.castSelf(entry, state, now)) return;
+      if (paced && entry.until === undefined) continue;
+      if (this.castSelf(entry, state, now, paced)) return;
     }
+    if (paced) return;
     /*
      * Party blessings are strictly below every self blessing, whatever the
      * flags say: they are considered only after both passes' self entries
@@ -516,8 +521,17 @@ export class Blessings implements SessionModule, BlessingsDue {
     return state.buffs.find((buff) => buffNames(buff).some((name) => this.same(name, entry.spell)));
   }
 
-  /** Proposes one self recast if this entry is due; true when it did. */
-  private castSelf(entry: BlessingConfig, state: CharacterState, now: number): boolean {
+  /**
+   * Proposes one self recast if this entry is due; true when it did. `paced`
+   * is inside `blessCooldownMs` of the last cast, where only a roll read short
+   * is cast: the server's one cast a round (`CastRound`) is what holds it.
+   */
+  private castSelf(
+    entry: BlessingConfig,
+    state: CharacterState,
+    now: number,
+    paced: boolean
+  ): boolean {
     const fighting = fightHere(state, this.signs, now);
     // `@self`, not this character's name: a self cast goes out bare, so it
     // needs no name at all, and `@` keeps the clock apart from any party
@@ -535,6 +549,7 @@ export class Blessings implements SessionModule, BlessingsDue {
     if (held !== undefined && this.rolledShort(entry, held, state)) {
       return this.enqueue(entry, null, state, key, now);
     }
+    if (paced) return false;
 
     const proposed = this.proposedAt.get(key) ?? 0;
     // The last proposal may still be queued, in flight, or refused; a

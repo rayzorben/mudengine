@@ -493,7 +493,8 @@ export class Belongings
     this.abilities = {
       ...abilities,
       sums: { ...abilities.sums },
-      ...(abilities.spells !== undefined ? { spells: { ...abilities.spells } } : {})
+      ...(abilities.spells !== undefined ? { spells: { ...abilities.spells } } : {}),
+      ...(abilities.rowsAt !== undefined ? { rowsAt: { ...abilities.rowsAt } } : {})
     };
     this.schedule();
   }
@@ -967,7 +968,9 @@ function isAbilitySums(value: unknown): value is AbilitySums {
   if (typeof sums.sums !== 'object' || sums.sums === null) return false;
   if (sums.spells !== undefined && (typeof sums.spells !== 'object' || sums.spells === null))
     return false;
-  return [sums.sums, sums.spells ?? {}].every((section) =>
+  if (sums.rowsAt !== undefined && (typeof sums.rowsAt !== 'object' || sums.rowsAt === null))
+    return false;
+  return [sums.sums, sums.spells ?? {}, sums.rowsAt ?? {}].every((section) =>
     Object.values(section as Record<string, unknown>).every(
       (entry) => typeof entry === 'number' && Number.isFinite(entry)
     )

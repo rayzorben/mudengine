@@ -78,6 +78,7 @@ import {
 } from './room';
 import {
   abilitiesListed,
+  abilityRowStated,
   afflicted,
   derivedExperience,
   died,
@@ -2073,23 +2074,16 @@ export class CharacterTracker {
         return spellbookEmpty(s, g['book']);
 
       /*
-       * `abil` — GreaterMUD's ability listing, and the only thing on any of
-       * the three realms that states a quest counter.
-       *
-       * The listing is authoritative and replaces what is there, like every
-       * other listing here; nothing volunteers a counter between two of them,
-       * so unlike the roster and the pack there is nothing to maintain it with
-       * and the figure is only ever as fresh as the last `abil`. `at` is kept
-       * and **drawn**, because a figure with no clock on it reads as current.
-       *
-       * A listing with not one readable row is nothing said, and says nothing:
-       * that is the classifier having matched a block whose every row failed
-       * its own qualifier, which is a bug rather than a fact about the
-       * character, and overwriting a good listing with it would lose real
-       * counters.
+       * `abil`: the only statement of a quest counter on any realm. The list
+       * replaces what is held, and nothing maintains it between two asks, so
+       * `at` is kept and drawn. A list with no readable row changes nothing.
+       * `abil <id>` prints one ability by source, and its `spells:` row
+       * replaces that id's Spell effects figure alone.
        */
       case 'user-abilities':
         return abilitiesListed(s, rows ?? [], block.at, this.belongings);
+      case 'user-ability-row':
+        return abilityRowStated(s, g, block.at, this.belongings);
 
       /*
        * `stat all` — the server's own arithmetic, kept with what it was

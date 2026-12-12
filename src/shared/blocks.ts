@@ -296,6 +296,13 @@ export type BlockType =
    */
   | 'user-abilities'
   /**
+   * One row of `abil <id>`, which prints an ability once per source that
+   * gives it: `spells:  ManaRegen(145)             0071`. Captured from
+   * Cretin on Paradigm (OCI, 2026-12-12 03:22 UTC) with `granted`, `worn`,
+   * `spells` and `race`. The row carries `source`, `name`, `id` and `value`.
+   */
+  | 'user-ability-row'
+  /**
    * `stat all` — the server's own arithmetic for this character
    * (`Player.ShowStatAll`): a three-column sheet, then the attack table,
    * `Attacks:` or `Attacks against <monster>:`, then the spells cast in the
@@ -1157,6 +1164,7 @@ const DOMAIN_OF: Record<BlockType, BlockDomain> = {
   'spellbook-empty': 'status',
   'user-mortally-wounded': 'status',
   'user-abilities': 'status',
+  'user-ability-row': 'status',
   'user-stat-all': 'status',
   'user-inventory': 'status',
   'user-wealth': 'status',

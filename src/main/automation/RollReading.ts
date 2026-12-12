@@ -3,10 +3,12 @@
  * whether the bless spell a self row keeps up rolled the figure the row asks
  * for, read off the `abil` list's Spell effects section.
  *
- * A cast is judged only by a list read after it was sent, so `abil` is asked
- * once behind each cast and the row waits for the answer. `Blessings` owns
- * the casting and asks here whether a row's roll is short. A realm with no
- * `abil` never answers, and the row is then cast once like any other.
+ * A cast is judged only by a reading taken after it was sent, so the one
+ * ability is asked (`abil 145`) once behind each cast and the row waits for
+ * the answer; an ask left unanswered is made of the whole `abil` list from
+ * then on. `Blessings` owns the casting and asks here whether a row's roll is
+ * short. A realm with no `abil` never answers, and the row is then cast once
+ * like any other.
  * See `mudengine-automation` > `parts/recovery.md`.
  */
 import type { CommandQueue } from './CommandQueue';
@@ -16,7 +18,14 @@ import { t } from '../app/i18n';
 import { tuning } from '../app/tuning';
 import { abilityName } from '../../shared/abilities';
 import type { BlessingConfig } from '../../shared/blessings';
-import { mostRolled, readsAbility, spellEffectSum } from '../../shared/castUntil';
+import {
+  abilityAsk,
+  mostRolled,
+  readsAbility,
+  spellEffectAt,
+  spellEffectSum,
+  type CastUntil
+} from '../../shared/castUntil';
 import type { ActiveBuff, CharacterState } from '../../shared/character';
 import type { NoticeSink } from '../../shared/decisionSettings';
 import type { WorldSpell } from '../../shared/world';
@@ -38,8 +47,15 @@ function abilityWord(id: number): string {
 export class RollReading {
   /** When each row's cast last left (`clockKey` → epoch ms): a list older than this says nothing of it. */
   private readonly sentAt = new Map<string, number>();
-  /** When `abil` was last sent for each row. */
+  /** When the roll was last asked for each row. */
   private readonly askedAt = new Map<string, number>();
+  /**
+   * One `abil <id>` went a `blessRetryMs` with nothing read, so the whole list
+   * is asked for the rest of the session. The short form is captured on
+   * Paradigm alone, with no figure under zero, and a row this client cannot
+   * read would otherwise hold a bad roll for as long as the spell lasts.
+   */
+  private wholeList = false;
   /** What was last said of each row, so a result is said once. */
   private readonly said = new Map<string, string>();
   /** The realm refused `abil` as a word it does not have. */
@@ -54,6 +70,7 @@ export class RollReading {
     this.sentAt.clear();
     this.askedAt.clear();
     this.said.clear();
+    this.wholeList = false;
     this.noList = false;
   }
 
@@ -80,7 +97,10 @@ export class RollReading {
     const until = entry.until;
     if (until === undefined || !readsAbility(until)) return 'met';
     const list = state.abilities;
-    if (list === null || list.at <= Math.max(held.appliedAt, this.lastSent(key))) return 'unread';
+    if (list === null) return 'unread';
+    if (spellEffectAt(list, until.ability) <= Math.max(held.appliedAt, this.lastSent(key))) {
+      return 'unread';
+    }
     const value = spellEffectSum(list, until.ability);
     if (value === null) return 'unread';
     return value >= until.atLeast ? 'met' : 'short';
@@ -103,9 +123,9 @@ export class RollReading {
   }
 
   /**
-   * One pass over a row with `until`: asks `abil` where the cast has no list
-   * behind it yet, and says each result once. `mayAsk` is false in a fight
-   * the row is not cast in.
+   * One pass over a row with `until`: asks for the roll where the cast has no
+   * reading behind it yet, and says each result once. `mayAsk` is false in a
+   * fight the row is not cast in.
    */
   attend(
     entry: BlessingConfig,
@@ -129,10 +149,11 @@ export class RollReading {
     if (held === undefined) return;
     const roll = this.roll(entry, key, held, state);
     if (roll === 'unread') {
-      if (mayAsk) this.ask(entry, key);
+      if (mayAsk) this.ask(entry, until, key, Math.max(held.appliedAt, this.lastSent(key)));
       return;
     }
-    const at = state.abilities?.at ?? 0;
+    const list = state.abilities;
+    const at = list === null ? 0 : spellEffectAt(list, until.ability);
     const value = spellEffectSum(state.abilities, until.ability) ?? 0;
     if (roll === 'met') {
       // Once a cast, not once a list: a later `abil` says the same of the same roll.
@@ -150,16 +171,30 @@ export class RollReading {
     }
   }
 
-  private ask(entry: BlessingConfig, key: string): void {
+  /** Asks for the roll of the cast that landed or left at `cast`, once a `blessRetryMs`. */
+  private ask(entry: BlessingConfig, until: CastUntil, key: string, cast: number): void {
     if (this.noList) return;
     const now = this.deps.now();
-    if (now - (this.askedAt.get(key) ?? 0) < tuning().spells.blessRetryMs) return;
+    const asked = this.askedAt.get(key);
+    if (asked !== undefined && now - asked < tuning().spells.blessRetryMs) return;
+    const command = abilityAsk(until.ability);
+    // Asked behind this cast already and still unread: the short form was not answered.
+    if (asked !== undefined && asked > cast && !this.wholeList) {
+      this.wholeList = true;
+      this.deps.notice?.(
+        t('automation.blessing.rollWholeList', { spell: entry.spell, command }),
+        'bless'
+      );
+    }
+    const intent = this.wholeList
+      ? REFRESH.abilities
+      : { command, coalesceKey: `probe:${command}` };
     const offered = this.queue.offer({
-      ...REFRESH.abilities,
+      ...intent,
       priority: 'probe',
       decision: 'bless',
       expiresAt: now + tuning().spells.buffExpiresMs,
-      reason: t('automation.blessing.rollAsk', { spell: entry.spell }),
+      reason: t('automation.blessing.rollAsk', { spell: entry.spell, command: intent.command }),
       onSent: () => this.askedAt.set(key, this.deps.now())
     });
     if (offered !== 'unavailable') return;

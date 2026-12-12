@@ -10,8 +10,8 @@ import type { WorldSpell } from '../../../shared/world';
 /*
  * Cast Until (the user, 2026-12-11): Cretin's `mana flux` rolls `ManaRgn`
  * -89 to 179 at level 26 and rolled 71 on the one cast in the log (OCI,
- * 2026-12-12 03:22:31). The server's answer to a second cast while the first
- * is up is not captured; these hold the client's side only.
+ * 2026-12-12 03:22:31). A cast while the flux is up rolls again: five casts
+ * from 05:15:14 read -84, 52, -22, 24 and 99 in the same day's log.
  */
 const automation: AutomationConfig = {
   ...DEFAULT_CONFIG.automation,
@@ -92,7 +92,7 @@ beforeEach(() => {
   noAbil = false;
   queue = new CommandQueue(automation, {
     send: (command) => sent.push(command),
-    unavailable: (command) => noAbil && command === 'abil'
+    unavailable: (command) => noAbil && command.startsWith('abil')
   });
 });
 afterEach(() => {
@@ -106,22 +106,22 @@ describe('a bless row with Cast Until', () => {
     blessings.onCharacter(state(270));
     expect(sent).toEqual(['flux']);
 
-    // The flux landed. No list is newer than the cast, so abil is asked on the
-    // next pass the casting pace allows, and nothing is cast.
+    // The flux landed. Nothing read is newer than the cast, so the one ability
+    // is asked at once, inside the casting pace, and nothing is cast.
     const landed = Date.now() + 500;
     vi.advanceTimersByTime(1000);
     blessings.onCharacter(state(250, up(landed)));
-    vi.advanceTimersByTime(6000);
-    expect(sent).toEqual(['flux', 'abil']);
-    vi.advanceTimersByTime(20_000);
+    expect(sent).toEqual(['flux', 'abil 145']);
+    vi.advanceTimersByTime(26_000);
     expect(sent).toHaveLength(2);
 
-    // 71 is short of 100: cast again though the flux is up, and abil asked behind it.
+    // 71 is short of 100: cast again though the flux is up, and the ability asked behind it.
     blessings.onCharacter(state(260, up(landed, { at: Date.now(), rolled: 71 })));
-    expect(sent).toEqual(['flux', 'abil', 'flux']);
+    expect(sent).toEqual(['flux', 'abil 145', 'flux']);
     expect(said.at(-1)).toContain('71');
-    vi.advanceTimersByTime(7000);
-    expect(sent).toEqual(['flux', 'abil', 'flux', 'abil']);
+    vi.advanceTimersByTime(1000);
+    blessings.onCharacter(state(240, up(landed, { at: Date.now() - 2000, rolled: 71 })));
+    expect(sent).toEqual(['flux', 'abil 145', 'flux', 'abil 145']);
 
     // The list read before the second cast still says 71 and is not its answer.
     vi.advanceTimersByTime(20_000);
@@ -132,6 +132,71 @@ describe('a bless row with Cast Until', () => {
     vi.advanceTimersByTime(20_000);
     expect(sent).toHaveLength(4);
     expect(said.at(-1)).toContain('Keeping it');
+    blessings.dispose();
+  });
+
+  it("judges a cast by the ability's own spells row, and casts again inside the casting pace", () => {
+    const blessings = build();
+    blessings.onCharacter(state(270));
+    const landed = Date.now() + 500;
+    const listed = Date.now() - 60_000;
+    vi.advanceTimersByTime(1000);
+    // The whole list is a minute older than the cast and says 148: not this cast's roll.
+    const old = up(landed, { at: listed, rolled: 148 });
+    blessings.onCharacter(state(250, old));
+    expect(sent).toEqual(['flux', 'abil 145']);
+
+    // `spells:  ManaRegen(145)  -084` a second behind the cast, six seconds
+    // inside `blessCooldownMs`: read as this cast's roll and cast again.
+    vi.advanceTimersByTime(1000);
+    const rows = (rolled: number): Partial<CharacterState> => ({
+      ...old,
+      abilities: {
+        sums: { 145: 90 + rolled },
+        spells: { 145: rolled },
+        complete: true,
+        at: listed,
+        rowsAt: { 145: Date.now() }
+      }
+    });
+    const short = rows(-84);
+    blessings.onCharacter(state(250, short));
+    expect(sent).toEqual(['flux', 'abil 145', 'flux']);
+    expect(said.at(-1)).toContain('-84');
+
+    // The same row is older than the second cast and says nothing of it.
+    vi.advanceTimersByTime(1000);
+    blessings.onCharacter(state(230, short));
+    expect(sent).toEqual(['flux', 'abil 145', 'flux', 'abil 145']);
+    vi.advanceTimersByTime(1000);
+    blessings.onCharacter(state(230, rows(155)));
+    vi.advanceTimersByTime(60_000);
+    expect(sent).toHaveLength(4);
+    expect(said.at(-1)).toContain('Keeping it');
+    blessings.dispose();
+  });
+
+  it('asks the whole abil list once the one ability goes unanswered', () => {
+    const blessings = build();
+    blessings.onCharacter(state(270));
+    const landed = Date.now() + 500;
+    vi.advanceTimersByTime(1000);
+    blessings.onCharacter(state(250, up(landed)));
+    expect(sent).toEqual(['flux', 'abil 145']);
+
+    // `blessRetryMs` on and nothing read: the realm did not answer the short form.
+    vi.advanceTimersByTime(31_000);
+    blessings.onCharacter(state(250, up(landed)));
+    expect(sent).toEqual(['flux', 'abil 145', 'abil']);
+    expect(said.at(-1)).toContain('whole abil list');
+
+    // The list answers, short: the next cast is asked of the whole list too.
+    vi.advanceTimersByTime(1000);
+    blessings.onCharacter(state(250, up(landed, { at: Date.now(), rolled: 12 })));
+    expect(sent.at(-1)).toBe('flux');
+    vi.advanceTimersByTime(1000);
+    blessings.onCharacter(state(230, up(landed, { at: Date.now() - 2000, rolled: 12 })));
+    expect(sent.at(-1)).toBe('abil');
     blessings.dispose();
   });
 

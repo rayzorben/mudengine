@@ -432,6 +432,25 @@ export const RULES: Rule[] = [
     pattern: /^(?:Recent Deaths:|Location:\s+(?<map>\d{1,3}),(?<room>\d{1,6}))/
   },
   /*
+   * A row of `abil <id>`: the ability once per source that gives it. Cretin's
+   * `abil 145` on Paradigm (OCI, 2026-12-12 03:22 UTC), the whole answer:
+   *
+   *     granted: ManaRegen(145)             0005
+   *     worn:    ManaRegen(145)             0075
+   *     spells:  ManaRegen(145)             0071
+   *     race:    ManaRegen(145)             0010
+   *
+   * The four sources are the captured ones; a class's row is not captured and
+   * is not read. The figure is padded to four digits. A figure under zero is
+   * not captured either, and the minus sign is read where the whole list
+   * prints it, ahead of the digits.
+   */
+  {
+    type: 'user-ability-row',
+    pattern:
+      /^(?<source>granted|worn|spells|race):\s+(?<name>.+)\((?<id>\d+)\)\s+(?<value>-?\d+)\s*$/
+  },
+  /*
    * A row under `Recent Deaths:`, from `death` or the end of `pro`. Captured on
    * Paradigm (2026-09-12): `9/9/2026 9:55 PM - Festus - 1/2372`. `None! :)`
    * stands for no rows (`DeathsCommand.cs`, not yet on the wire here).

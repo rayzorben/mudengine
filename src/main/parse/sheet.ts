@@ -36,6 +36,7 @@ import {
   type StatlineReading
 } from '../../shared/statline';
 import type { BelongingsSink } from '../../shared/belongings';
+import { spellEffectSum } from '../../shared/castUntil';
 import { listsSpell, taughtBy, withSpell } from '../../shared/learning';
 import { bareName } from '../../shared/items';
 import { lockLoadout } from '../../shared/gearLocks';
@@ -479,6 +480,40 @@ export function abilitiesListed(
   const { sums, spells, complete } = readAbilityListing(rows);
   if (Object.keys(sums).length === 0) return null;
   const abilities = { sums, spells, complete, at };
+  record.rememberAbilities(abilities);
+  return { ...s, abilities };
+}
+
+/** The source `abil <id>` prints a spell's share of an ability under. */
+const SPELL_ABILITY_SOURCE = 'spells';
+
+/**
+ * `user-ability-row`: one row of `abil <id>`. Only the `spells:` row is kept,
+ * as the id's Spell effects figure, stamped in `rowsAt`; the id's sum moves by
+ * the difference where the list held both. The other sources' rows state
+ * nothing the list does not hold already. Null for a row of another source or
+ * an unreadable one.
+ */
+export function abilityRowStated(
+  s: CharacterState,
+  g: Record<string, string>,
+  at: number,
+  record: Pick<BelongingsSink, 'rememberAbilities'>
+): CharacterState | null {
+  const id = figure(g['id']);
+  const value = figure(g['value']);
+  if (g['source'] !== SPELL_ABILITY_SOURCE || id === null || value === null) return null;
+  // No list yet: the row alone is kept, as a list that enumerated nothing else.
+  const list = s.abilities ?? { sums: {}, spells: {}, complete: false, at };
+  const before = spellEffectSum(list, id);
+  const sum = list.sums[id] ?? (list.complete ? 0 : null);
+  const abilities = {
+    ...list,
+    sums:
+      before === null || sum === null ? list.sums : { ...list.sums, [id]: sum + value - before },
+    spells: { ...list.spells, [id]: value },
+    rowsAt: { ...list.rowsAt, [id]: at }
+  };
   record.rememberAbilities(abilities);
   return { ...s, abilities };
 }

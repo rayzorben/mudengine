@@ -8848,7 +8848,9 @@ automation:
   blessing:
     reason: 'bless: {name}'
     notifyReason: 'telling {caster} their {spell} wore off'
-    rollAsk: 'abil: what {spell} rolled'
+    rollAsk: '{command}: what {spell} rolled'
+    rollWholeList: '{command} was not answered, so what {spell} rolled is read from the whole abil
+      list from here on.'
     rollMet: '{spell} has {ability} at {value}, and Cast Until wants {wanted} or more. Keeping it.'
     rollShort: '{spell} has {ability} at {value}, and Cast Until wants {wanted} or more. Casting it
       again.'
