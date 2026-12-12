@@ -13707,6 +13707,55 @@ button.gear-clear {
 }
 
 /*
+ * A bless row's Cast Until line (`CastUntilFields`): the two fields, then the
+ * spell's range as a strip, short of the wanted figure in `--danger` and at
+ * or past it in `--ok`, with a pin where the figure sits.
+ */
+.cast-until {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding-left: calc(var(--row-grip-w) + 6px);
+}
+
+.settings-blessings .cast-until .blessing-detail {
+  padding-left: 0;
+}
+
+.cast-until-track {
+  position: relative;
+  height: var(--strip-h);
+  border-radius: var(--r-strip);
+  background: linear-gradient(
+    to right,
+    color-mix(in srgb, var(--danger) var(--tone-strong), var(--ink-raised)) var(--cast-until-pin),
+    color-mix(in srgb, var(--ok) var(--tone-strong), var(--ink-raised)) var(--cast-until-pin)
+  );
+}
+
+.cast-until-pin {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: var(--cast-until-pin);
+  width: var(--focus-ring);
+  background: var(--text-hi);
+}
+
+.cast-until-odds {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  margin: 0;
+  font-size: 0.85em;
+  color: var(--text-lo);
+}
+
+.cast-until-odds > span:first-child {
+  color: var(--text);
+}
+
+/*
  * The circuits a character walks, and the shelf of shipped ones they are
  * chosen from.
  *

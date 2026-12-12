@@ -1551,6 +1551,11 @@ describe('the ability listing', () => {
     expect(play(abil).current.abilities?.sums[2]).toBe(560);
   });
 
+  it('keeps the Spell effects section beside the sums, for a rolled spell', () => {
+    // Cast Until reads what the spells alone add (`spellEffectSum`), not the 560-style sum.
+    expect(play(abil).current.abilities?.spells).toEqual({ 111: 10 });
+  });
+
   it('keeps a row printed at zero, which is not the same as an absent id', () => {
     // `failability` turns on whether a modifier exists at all, not on its sum.
     const sums = play(abil).current.abilities?.sums;

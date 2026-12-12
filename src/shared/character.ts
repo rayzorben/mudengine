@@ -246,6 +246,13 @@ export interface AbilitySums {
   /** Every id the listing named, and what it summed to. */
   sums: Readonly<Record<number, number>>;
   /**
+   * The `Spell effects` section alone: what the spells on the character add
+   * to each id, which is the figure a rolled spell's cast is judged by
+   * (`spellEffectSum`). Absent where the `abil` list was kept without its sections,
+   * which reads as unknown.
+   */
+  spells?: Readonly<Record<number, number>>;
+  /**
    * Whether the listing ran to its last section, and so whether an id it does
    * not name reads as **zero** or as *unknown*.
    *

@@ -2286,12 +2286,20 @@ automation:
     # its wear-off prints on the member's screen, not yours. `target` is
     # `self` or `party`; `inCombat` allows the recast mid-fight (defaults on
     # for self, off for party); `prioritizeOverHeal` recasts it ahead of the
-    # heal when both are due. For example:
+    # heal when both are due. `until`, on a self row, is for a spell whose
+    # effect is rolled each cast: the row is cast again while the `abil` list's
+    # Spell effects show `ability` under `atLeast`, and waits under `minMana`.
+    # A row asking for more than its spell rolls at your level is not cast.
+    # For example:
     #
     #   blessings:
     #     - spell: protection
     #       target: self
     #       minMana: 0.3
+    #     - spell: mana flux
+    #       target: self
+    #       minMana: 0.6
+    #       until: { ability: 145, atLeast: 100 }
     #     - spell: bless
     #       target: party
     #       fallbackSeconds: 600

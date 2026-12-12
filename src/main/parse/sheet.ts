@@ -94,6 +94,8 @@ function statusFields(fields: string | undefined): {
  * *absence* is only readable as zero in a listing that ran to its end.
  */
 const LAST_ABILITY_SECTION = 'GrantedAbilities';
+/** The section a spell on the character is listed under, kept beside the sums (`AbilitySums.spells`). */
+const SPELL_ABILITY_SECTION = 'Spell effects';
 
 /**
  * The `abil` listing, read into one sum per ability id.
@@ -116,13 +118,17 @@ const LAST_ABILITY_SECTION = 'GrantedAbilities';
  */
 function readAbilityListing(rows: Rows): {
   sums: Record<number, number>;
+  spells: Record<number, number>;
   complete: boolean;
 } {
   const sums: Record<number, number> = {};
+  const spells: Record<number, number> = {};
   let complete = false;
+  let section: string | null = null;
   for (const row of rows) {
     const source = row['source'];
     if (source !== undefined) {
+      section = source;
       if (source === LAST_ABILITY_SECTION) complete = true;
       continue;
     }
@@ -130,8 +136,9 @@ function readAbilityListing(rows: Rows): {
     const value = figure(row['value']);
     if (id === null || value === null) continue;
     sums[id] = (sums[id] ?? 0) + value;
+    if (section === SPELL_ABILITY_SECTION) spells[id] = (spells[id] ?? 0) + value;
   }
-  return { sums, complete };
+  return { sums, spells, complete };
 }
 
 /** One affliction flag moved, or null when the server said what was already known. */
@@ -469,9 +476,9 @@ export function abilitiesListed(
   at: number,
   record: Pick<BelongingsSink, 'rememberAbilities'>
 ): CharacterState | null {
-  const { sums, complete } = readAbilityListing(rows);
+  const { sums, spells, complete } = readAbilityListing(rows);
   if (Object.keys(sums).length === 0) return null;
-  const abilities = { sums, complete, at };
+  const abilities = { sums, spells, complete, at };
   record.rememberAbilities(abilities);
   return { ...s, abilities };
 }

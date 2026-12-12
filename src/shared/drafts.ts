@@ -73,6 +73,7 @@ import {
   type PvpAction
 } from './safety';
 import type { BlessingTarget } from './blessings';
+import { asCastUntil, type CastUntil } from './castUntil';
 import { normalizeMobRules, type MobRule } from './mobRules';
 import { DENOMINATIONS, type Denomination } from './character';
 import {
@@ -429,6 +430,8 @@ export interface BlessingDraft {
   inCombat: boolean;
   /** Party rows only, as in the config; a self row carries none. */
   fallbackSeconds?: number;
+  /** Self rows only; see `BlessingConfig.until`. */
+  until?: CastUntil;
 }
 
 export interface ProfileDraft {
@@ -1818,6 +1821,7 @@ function asBlessings(value: unknown): BlessingDraft[] {
     const spell = text(row['spell']).slice(0, 40);
     if (spell.length === 0) continue;
     const target: BlessingTarget = row['target'] === 'party' ? 'party' : 'self';
+    const until = target === 'self' ? asCastUntil(row['until']) : undefined;
     if (
       rows.some(
         (seen) => seen.spell.toLowerCase() === spell.toLowerCase() && seen.target === target
@@ -1837,7 +1841,8 @@ function asBlessings(value: unknown): BlessingDraft[] {
               Math.max(30, Math.trunc(Number(row['fallbackSeconds']) || 300))
             )
           }
-        : {})
+        : {}),
+      ...(until !== undefined ? { until } : {})
     });
   }
   return rows;

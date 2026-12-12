@@ -113,6 +113,7 @@ import type {
 } from './mobRules';
 import type { RemoteGrant, RemoteName } from './remotes';
 import type { CureGates, SpellTargeting, SpellUses } from './spellcraft';
+import type { SpellRolls } from './castUntil';
 import type { InvokeChoice } from './invoke';
 import type { GearSetChoices } from './gearSetChoices';
 import type { BlessingChoiceView } from './blessingchoice';
@@ -502,6 +503,8 @@ export interface SpellOption {
    * reader treats as *offer it anyway*: unknown must never empty a picker.
    */
   serves?: SpellUses;
+  /** What the spell rolls each cast, for Cast Until on a bless row (`rollsOf`); absent where it rolls nothing or the realm has no row. */
+  rolls?: SpellRolls;
 }
 
 export interface ProfileEditable {

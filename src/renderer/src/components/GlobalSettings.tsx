@@ -1028,7 +1028,6 @@ export default function GlobalSettings({
 
             <fieldset className="settings-menus" data-fieldset="spells-blessings">
               <legend>{t('settings.spells.blessingsLegend')}</legend>
-              <p className="settings-note">{t('settings.spells.blessingsNote')}</p>
               <BlessingFields
                 namePrefix="global-"
                 onBlessings={(blessings) =>

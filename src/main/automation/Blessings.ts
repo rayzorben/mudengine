@@ -53,6 +53,11 @@
  * `mihe` bare (`castWord`). In the `probe` band out of combat and `combat` when the
  * entry allows it mid-fight, coalesced by the entry's spell — which is the
  * row's identity: the list holds one row per spell.
+ *
+ * ## Cast Until
+ *
+ * A self row with `until` is also cast while its spell is up, when the `abil`
+ * list read behind the last cast shows the roll short (`RollReading`).
  */
 import type { CommandQueue } from './CommandQueue';
 import { canPayFor, manaAtLeast } from './mana';
@@ -88,6 +93,7 @@ import type { WorldSpell } from '../../shared/world';
 import type { NoticeSink } from '../../shared/decisionSettings';
 import { tuning } from '../app/tuning';
 import type { SessionModule } from './Module';
+import { RollReading } from './RollReading';
 
 /** Whether a cast confirmation's target is this character: `yourself`, `you` or its own name. */
 function aimedAtSelf(target: string | undefined, before: CharacterState): boolean {
@@ -222,6 +228,8 @@ export class Blessings implements SessionModule, BlessingsDue {
   private readonly gate: CastGate;
   private readonly source: BlessingSource | null;
   private readonly signs: FightSigns;
+  /** Whether a row's spell rolled what its `until` asks for. */
+  private readonly rolls: RollReading;
 
   constructor(
     private config: SpellsConfig,
@@ -240,6 +248,11 @@ export class Blessings implements SessionModule, BlessingsDue {
     this.gate = deps.castGate ?? OPEN_CAST_GATE;
     this.source = deps.source ?? null;
     this.signs = deps.signs ?? NO_FIGHT_SIGNS;
+    this.rolls = new RollReading(queue, {
+      now: this.now,
+      notice: this.notice,
+      realmSpell: this.realmSpell
+    });
     // The toolbar's Auto-Bless switch, under the master one — as `configure`
     // folds it, so the first pass and every later one agree.
     this.enabled = enabled && config.autoBless;
@@ -294,6 +307,7 @@ export class Blessings implements SessionModule, BlessingsDue {
     this.dueNow.clear();
     this.lastPartyCast = null;
     this.lastProposalAt = 0;
+    this.rolls.reset();
     this.source?.reset();
     this.stop();
   }
@@ -476,11 +490,21 @@ export class Blessings implements SessionModule, BlessingsDue {
       .map((entry) => entry.spell);
   }
 
-  /** Whether a self row's mana floor is met and its blessing is down or lapsed. */
+  /**
+   * Whether a self row's mana floor is met and its blessing is down, lapsed,
+   * or up with a roll short of the row's `until`. A row asking for more than
+   * its spell rolls is never due.
+   */
   private selfRowDue(entry: BlessingConfig, state: CharacterState, now: number): boolean {
-    if (!manaAtLeast(state, entry.minMana)) return false;
+    if (!manaAtLeast(state, entry.minMana) || this.rolls.outOfReach(entry, state)) return false;
     const held = this.heldAs(entry, state);
-    return held === undefined || this.lapsed(held, entry, now);
+    return (
+      held === undefined || this.lapsed(held, entry, now) || this.rolledShort(entry, held, state)
+    );
+  }
+
+  private rolledShort(entry: BlessingConfig, held: ActiveBuff, state: CharacterState): boolean {
+    return this.rolls.roll(entry, clockKey(entry, '@self'), held, state) === 'short';
   }
 
   /**
@@ -495,15 +519,23 @@ export class Blessings implements SessionModule, BlessingsDue {
   /** Proposes one self recast if this entry is due; true when it did. */
   private castSelf(entry: BlessingConfig, state: CharacterState, now: number): boolean {
     const fighting = fightHere(state, this.signs, now);
-    if (fighting && !entry.inCombat) return false;
-    // Negate magic lands on this character only; mid-fight the round's blessing goes as ever.
-    if (!fighting && this.due.negateDue) return false;
-    if (!this.selfRowDue(entry, state, now)) return false;
-
     // `@self`, not this character's name: a self cast goes out bare, so it
     // needs no name at all, and `@` keeps the clock apart from any party
     // member's — a player name cannot start with it.
     const key = clockKey(entry, '@self');
+    const held = this.heldAs(entry, state);
+    this.rolls.attend(entry, key, held, state, !fighting || entry.inCombat);
+    if (fighting && !entry.inCombat) return false;
+    // Negate magic lands on this character only; mid-fight the round's blessing goes as ever.
+    if (!fighting && this.due.negateDue) return false;
+    if (!this.selfRowDue(entry, state, now)) return false;
+    // A short roll was read off a list newer than the last cast, so that cast
+    // is answered: neither its retry floor nor the sheet's word on a buff
+    // still listed holds the next one.
+    if (held !== undefined && this.rolledShort(entry, held, state)) {
+      return this.enqueue(entry, null, state, key, now);
+    }
+
     const proposed = this.proposedAt.get(key) ?? 0;
     // The last proposal may still be queued, in flight, or refused; a
     // confirmation resets nothing here — the buff appearing on the list is
@@ -586,14 +618,17 @@ export class Blessings implements SessionModule, BlessingsDue {
      * outright: the recast goes out within a second of the real expiry. This
      * is what the todo asked for — *use the st time if available.*
      */
-    if (buff.expiresAt !== undefined) return now >= buff.expiresAt;
+    // Cast again while up (`until`), the buff keeps the first cast's start and
+    // countdown, so the watchdog runs from the send instead.
+    const recast = this.rolls.lastSent(clockKey(entry, '@self'));
+    if (buff.expiresAt !== undefined && recast <= buff.appliedAt) return now >= buff.expiresAt;
     const learned = this.learnedDuration(buff.spell) ?? this.learnedDuration(entry.spell);
     const watchdogMs =
       learned !== null && learned > 0
         ? learned * 1000 * (1 + tuning().spells.blessSlack)
         : tuning().spells.blessWatchdogMs;
     const asked = this.sheetAskedAt.get(clockKey(entry, '@self')) ?? 0;
-    return now - Math.max(buff.appliedAt, asked) >= watchdogMs;
+    return now - Math.max(buff.appliedAt, asked, recast) >= watchdogMs;
   }
 
   /**
@@ -657,6 +692,8 @@ export class Blessings implements SessionModule, BlessingsDue {
       dueNow: this.dueNow.has(key)
     };
     const proposed = stamped(this.proposedAt, key, sentAt);
+    const rolled =
+      target === null && entry.until !== undefined ? this.rolls.castSent(key, sentAt) : null;
     this.lastProposalAt = sentAt;
     // A party clock runs from the send until a confirmation restarts it
     // or a failure takes it back (`onBlock`).
@@ -666,6 +703,7 @@ export class Blessings implements SessionModule, BlessingsDue {
     this.lastPartyCast = sent;
     return () => {
       proposed();
+      rolled?.();
       // Due on the peer's word again only while no answer has restarted the clock.
       if (before.dueNow && this.castAt.get(key) === sentAt) this.dueNow.add(key);
       cast?.();

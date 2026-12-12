@@ -409,6 +409,9 @@ export function expectedBlow(
   return { damage: total / width, lands: count / width };
 }
 
+/** The columns a spell's power is scaled by, which is all `scaledPower` reads of a row. */
+export type SpellScaling = Pick<WorldSpell, 'power' | 'cap' | 'minGrowth' | 'maxGrowth'>;
+
 /**
  * A spell's power at a cast level — `Spell.RollAndApplySpellAbilities`:
  * the level is capped at `Cap`, and each end grows by `Inc` per `IncLVLs`
@@ -417,7 +420,7 @@ export function expectedBlow(
  * it for a monster.
  */
 export function scaledPower(
-  spell: WorldSpell,
+  spell: SpellScaling,
   level: number,
   caster: 'player' | 'mob' = 'player'
 ): [number, number] {

@@ -32,6 +32,8 @@ export interface BlessingFieldsProps {
   spells: readonly SpellOption[];
   /** Prefixed to each field's name, so the two pages' fields stay apart. */
   namePrefix: string;
+  /** The character, for a Cast Until row's odds at its level; omitted on the Global page, which has none. */
+  caster?: { level: number | null };
 }
 
 export default function BlessingFields({
@@ -40,7 +42,8 @@ export default function BlessingFields({
   onChange,
   onBlessings,
   spells,
-  namePrefix
+  namePrefix,
+  caster
 }: BlessingFieldsProps): React.JSX.Element {
   const weight = ({
     field,
@@ -66,6 +69,7 @@ export default function BlessingFields({
   );
   return (
     <>
+      <p className="settings-note">{t('settings.spells.blessingsNote')}</p>
       <div className="settings-inline">
         <CheckField
           checked={values.autoBless}
@@ -122,6 +126,7 @@ export default function BlessingFields({
       <BlessingList
         setting="automation.spells.blessings"
         blessings={values.blessings}
+        level={caster?.level ?? null}
         namePrefix={`${namePrefix}blessing`}
         onChange={onBlessings}
         spells={spells}

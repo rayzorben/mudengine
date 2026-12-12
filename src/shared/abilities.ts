@@ -192,7 +192,8 @@ export const ABILITY: Readonly<Record<number, AbilityMeaning>> = {
   142: { name: 'HitMagic' },
   143: { name: 'ClearItem' },
   144: { name: 'NonMagicalSpell' },
-  145: { name: 'ManaRgn' },
+  // `abil` prints `ManaRegen(145)` on Paradigm (Cretin, OCI, 2026-12-12).
+  145: { name: 'ManaRgn', greatermud: 'ManaRegen' },
   146: { name: 'MonsGuards' },
   147: { name: 'Resist-Water' },
   148: { name: 'TextBlock' },

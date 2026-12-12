@@ -223,8 +223,8 @@ describe('a spell’s power at a cast level', () => {
   });
 
   it('is the base where the realm states no growth, and nothing where it states no power', () => {
-    expect(scaledPower({ id: 1, name: 'x', power: [3, 3] }, 50)).toEqual([3, 3]);
-    expect(scaledPower({ id: 1, name: 'x' }, 50)).toEqual([0, 0]);
+    expect(scaledPower({ power: [3, 3] }, 50)).toEqual([3, 3]);
+    expect(scaledPower({}, 50)).toEqual([0, 0]);
   });
 });
 

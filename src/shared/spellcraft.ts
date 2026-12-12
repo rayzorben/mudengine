@@ -105,6 +105,14 @@ export function spellCost(spell: ResolvedSpell): number | null {
   return spell.known?.cost ?? spell.realm?.mana ?? null;
 }
 
+/** Whether a lower-cased word names a spell: its whole name, or the realm's short word for it. */
+export function namesSpell(
+  spell: { name: string; short?: string | null },
+  needle: string
+): boolean {
+  return spell.name.toLowerCase() === needle || spell.short?.toLowerCase() === needle;
+}
+
 /**
  * The spell a configured name means, with everything either source knows.
  *
@@ -129,10 +137,7 @@ export function resolveSpell(
   const kept = byName.get(wanted);
   if (kept !== undefined && kept.realm === realm) return kept;
   const needle = wanted.toLowerCase();
-  const known =
-    (spellbook ?? []).find(
-      (spell) => spell.name.toLowerCase() === needle || spell.short?.toLowerCase() === needle
-    ) ?? null;
+  const known = (spellbook ?? []).find((spell) => namesSpell(spell, needle)) ?? null;
   const resolved: ResolvedSpell = {
     configured: wanted,
     word: castWord(wanted, spellbook, () => realm?.short ?? null),
@@ -262,7 +267,7 @@ export function castWord(
   if (wanted.length === 0) return wanted;
   const needle = wanted.toLowerCase();
   for (const spell of spellbook ?? []) {
-    if (spell.name.toLowerCase() === needle || spell.short?.toLowerCase() === needle) {
+    if (namesSpell(spell, needle)) {
       if (spell.short !== null && spell.short.length > 0) return spell.short;
       // Known to the listing but unabbreviated there — let the realm data try.
       break;

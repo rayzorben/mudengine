@@ -524,8 +524,8 @@ export default function CharacterForm({
 
           <fieldset className="settings-menus" data-fieldset="spells-blessings">
             <legend>{t('settings.spells.blessingsLegend')}</legend>
-            <p className="settings-note">{t('settings.spells.blessingsNote')}</p>
             <BlessingFields
+              caster={sheet}
               namePrefix=""
               onBlessings={(spellBlessings) => patch({ spellBlessings })}
               onChange={(field, value) => patch({ [BLESSING_KEYS[field]]: value })}

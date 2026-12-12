@@ -4,7 +4,7 @@ import FormField from './FormField';
 import { useListNavigation } from '../hooks/useListNavigation';
 import { t } from '../lib/i18n';
 import type { SpellOption } from '@shared/ipc';
-import type { SpellTargeting, SpellUses } from '@shared/spellcraft';
+import { namesSpell, type SpellTargeting, type SpellUses } from '@shared/spellcraft';
 import type { SettingPath } from '@shared/decisionSettings';
 
 /**
@@ -84,9 +84,7 @@ export function refusesTarget(
 ): boolean {
   const needle = configured.trim().toLowerCase();
   if (needle.length === 0) return false;
-  const found = all.find(
-    (spell) => spell.name.toLowerCase() === needle || spell.short?.toLowerCase() === needle
-  );
+  const found = all.find((spell) => namesSpell(spell, needle));
   return found !== undefined && !allows(found.targeting);
 }
 

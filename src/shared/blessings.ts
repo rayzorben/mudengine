@@ -6,6 +6,7 @@
  *
  * Dependency-free like everything in `shared/`.
  */
+import { asCastUntil, type CastUntil } from './castUntil';
 import type { CharacterState } from './character';
 import { bool, fraction, int, isRecord, str } from './values';
 
@@ -49,6 +50,12 @@ export interface BlessingConfig {
    * units nothing on hand establishes, and never a number typed here.
    */
   fallbackSeconds?: number;
+  /**
+   * Self rows only: cast again while the `abil` list's Spell effects show
+   * this ability under the figure (*Cast Until*, `castUntil.ts`). A party
+   * row carries none, since a member's list is on their screen.
+   */
+  until?: CastUntil;
 }
 
 /** The floor on a blessing's fallback clock: a typo must not cast every tick. */
@@ -78,6 +85,7 @@ export function normalizeBlessings(value: unknown): BlessingConfig[] {
     const spell = str(entry['spell'], '').trim();
     if (spell.length === 0) continue;
     const target: BlessingTarget = entry['target'] === 'party' ? 'party' : 'self';
+    const until = target === 'self' ? asCastUntil(entry['until']) : undefined;
     if (
       blessings.some(
         (row) => row.spell.toLowerCase() === spell.toLowerCase() && row.target === target
@@ -92,7 +100,8 @@ export function normalizeBlessings(value: unknown): BlessingConfig[] {
       inCombat: bool(entry['inCombat'], target === 'self'),
       ...(target === 'party'
         ? { fallbackSeconds: int(entry['fallbackSeconds'], 300, BLESSING_FALLBACK_MIN_S, 86_400) }
-        : {})
+        : {}),
+      ...(until !== undefined ? { until } : {})
     });
   }
   return blessings;

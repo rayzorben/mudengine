@@ -16,6 +16,7 @@ import { t } from './i18n';
 export interface LiveSheet {
   hpMax: number | null;
   manaMax: number | null;
+  level: number | null;
   /** The stat sheet's `Picklocks`. */
   picklocks: number | null;
   /** Whether an `abil` list shows Meditate (`holdsMeditate`). */
@@ -29,6 +30,7 @@ export interface LiveSheet {
 export const NO_SHEET: LiveSheet = {
   hpMax: null,
   manaMax: null,
+  level: null,
   picklocks: null,
   meditate: null,
   laid: [],
@@ -43,6 +45,7 @@ export function liveSheetOf(
   return {
     hpMax: character.vitals.hpMax,
     manaMax: character.vitals.manaMax,
+    level: character.progress.level,
     picklocks: character.progress.picklocks,
     meditate: holdsMeditate(character.abilities),
     laid: automation.laid,

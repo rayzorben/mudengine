@@ -50,7 +50,8 @@ import {
   sells
 } from '../../shared/world';
 import type { TrainerRow } from '../../shared/training';
-import { servesOf, spellServes, spellTargeting, type SpellServes } from '../../shared/spellcraft';
+import { spellServes, type SpellServes } from '../../shared/spellcraft';
+import { spellOptionOf } from '../../shared/spellOption';
 import {
   ARMOUR_TYPE,
   WEAPON_CLASS,
@@ -1610,14 +1611,11 @@ export class Catalogue {
   castableSpells(): SpellOption[] {
     return this.spells
       .filter(isCastable)
-      .map((spell) => ({
-        name: spell.name,
-        short: spell.short ?? null,
-        targeting: spellTargeting(spell.targets),
-        // What the realm says it serves, so the cure fields can each
-        // offer the spells that answer their own question (todo 00).
-        serves: servesOf(spell, (id) => this.spellById(id))
-      }))
+      .map((spell) =>
+        spellOptionOf({ name: spell.name, short: spell.short ?? null }, spell, (id) =>
+          this.spellById(id)
+        )
+      )
       .sort((a, b) => a.name.localeCompare(b.name));
   }
 

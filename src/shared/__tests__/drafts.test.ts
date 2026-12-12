@@ -225,6 +225,20 @@ describe('a character', () => {
     ]);
   });
 
+  it('keeps Cast Until on a self blessing and drops it from a party one', () => {
+    const until = { ability: 145, atLeast: 100 };
+    const draft = asProfileDraft({
+      ...good,
+      spells: {
+        blessings: [
+          { spell: 'mana flux', until },
+          { spell: 'bless', target: 'party', until }
+        ]
+      }
+    });
+    expect(draft?.spells.blessings.map((row) => row.until)).toEqual([until, undefined]);
+  });
+
   it('keeps every PvP reaction it is handed (todo 78)', () => {
     const draft = asProfileDraft({ ...good, pvp: { action: 'retreat-then-hangup' } });
     expect(draft?.pvp.action).toBe('retreat-then-hangup');

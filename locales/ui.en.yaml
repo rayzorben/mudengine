@@ -7382,6 +7382,20 @@ settings:
     blessingTargetAria: Blessing {number} target
     blessingTargetParty: Party
     blessingTargetSelf: Self
+    castUntil: Cast Until
+    castUntilTitle: Cast this spell again while the ability it rolls is under a number you set.
+    castUntilAbility: Ability
+    castUntilAbilityAria: Blessing {number} ability
+    castUntilAtLeast: At Least
+    castUntilAtLeastAria: Blessing {number} at least
+    castUntilRange: '{spell} rolls {low} to {high} at level {level}.'
+    castUntilOdds: '{chance}% of casts reach it, about {casts} casts each time it wears off.'
+    castUntilMana: About {mana} mana.
+    castUntilOutOfReach: '{spell} rolls {most} at most at your level, so this row is not cast.
+      Lower At Least.'
+    castUntilAlways: Every cast reaches {wanted}, so Cast Until does nothing on this row.
+    castUntilNoFloor: With Not Below Mana % at 0, a run of low rolls takes your mana to nothing.
+    castUntilNoAbility: Type the ability's number, as abil prints it after the name.
     blessingsLegend: Bless Spells
     blessingsNote: Spells the client keeps up for you. When the game says one has worn off, it is
       cast again right away. The top of the list is cast first, and blesses on yourself always come
@@ -8834,6 +8848,16 @@ automation:
   blessing:
     reason: 'bless: {name}'
     notifyReason: 'telling {caster} their {spell} wore off'
+    rollAsk: 'abil: what {spell} rolled'
+    rollMet: '{spell} has {ability} at {value}, and Cast Until wants {wanted} or more. Keeping it.'
+    rollShort: '{spell} has {ability} at {value}, and Cast Until wants {wanted} or more. Casting it
+      again.'
+    rollWaitsMana: '{spell} has {ability} at {value}, and Cast Until wants {wanted} or more. Mana
+      is under {floor}%, so it is cast again when mana is back.'
+    rollOutOfReach: 'Not casting {spell}: it rolls {ability} {most} at most at your level, and Cast
+      Until wants {wanted} or more.'
+    rollNoList: 'This realm has no abil command, so what {spell} rolled cannot be read. It is cast
+      once and kept.'
     leftToSheet: 'Not casting {spell} again yet: it is still on the buff list past the time it lasts and no wear-off message came, so st is asked and the stats will show whether it is up.'
     # Auto-Choose Bless Spells (todo 10): what is kept up for the fight being
     # hunted, and why; a refusal names what is cast instead.

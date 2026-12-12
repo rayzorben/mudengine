@@ -490,7 +490,11 @@ export class Belongings
     if (this.suspended) return;
     // Copied for the reason the balances are: the caller hands over what is on
     // live state, and a held reference would write whatever it became.
-    this.abilities = { ...abilities, sums: { ...abilities.sums } };
+    this.abilities = {
+      ...abilities,
+      sums: { ...abilities.sums },
+      ...(abilities.spells !== undefined ? { spells: { ...abilities.spells } } : {})
+    };
     this.schedule();
   }
 
@@ -961,8 +965,12 @@ function isAbilitySums(value: unknown): value is AbilitySums {
   const sums = value as Partial<AbilitySums>;
   if (typeof sums.complete !== 'boolean' || typeof sums.at !== 'number') return false;
   if (typeof sums.sums !== 'object' || sums.sums === null) return false;
-  return Object.values(sums.sums as Record<string, unknown>).every(
-    (entry) => typeof entry === 'number' && Number.isFinite(entry)
+  if (sums.spells !== undefined && (typeof sums.spells !== 'object' || sums.spells === null))
+    return false;
+  return [sums.sums, sums.spells ?? {}].every((section) =>
+    Object.values(section as Record<string, unknown>).every(
+      (entry) => typeof entry === 'number' && Number.isFinite(entry)
+    )
   );
 }
 

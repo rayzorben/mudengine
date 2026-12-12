@@ -1,6 +1,7 @@
 import { useMemo } from 'react';
 
 import AddButton from './AddButton';
+import CastUntilFields from './CastUntilFields';
 import Icon from './Icon';
 import RowGrip from './RowGrip';
 import Select from './Select';
@@ -11,6 +12,7 @@ import { t } from '../lib/i18n';
 import type { BlessingDraft } from '@shared/drafts';
 import type { SpellOption } from '@shared/ipc';
 import type { SettingPath } from '@shared/decisionSettings';
+import { namesSpell } from '@shared/spellcraft';
 
 export interface BlessingListProps {
   /** The setting the list edits whole, for a console line's gear (todo 119). */
@@ -20,6 +22,8 @@ export interface BlessingListProps {
   spells: readonly SpellOption[];
   /** Distinguishes the two forms' controls for the harnesses and for labels. */
   namePrefix: string;
+  /** The character's level, for a Cast Until row's odds; null where not known. */
+  level: number | null;
   onChange(blessings: BlessingDraft[]): void;
 }
 
@@ -45,13 +49,15 @@ export interface BlessingListProps {
  * draft, like every threshold field. The recast clock is drawn only on a
  * party row — a self blessing recasts on the wear-off frame, with a watchdog
  * measured from earlier casts, and a field for a number the client refuses
- * to use would be a control that does nothing.
+ * to use would be a control that does nothing. Cast Until is drawn only on a
+ * self row, for the same reason: a member's `abil` list is on their screen.
  */
 export default function BlessingList({
   setting,
   blessings,
   spells,
   namePrefix,
+  level,
   onChange
 }: BlessingListProps) {
   const offered = useMemo(() => usedFor(spells, 'blesses'), [spells]);
@@ -76,6 +82,9 @@ export default function BlessingList({
   };
 
   const reorder = useRowReorder(blessings, onChange);
+  /** What the realm says a row's spell rolls, by the name or the short word the row states. */
+  const rollsFor = (spell: string) =>
+    spells.find((each) => namesSpell(each, spell.trim().toLowerCase()))?.rolls;
 
   return (
     <div className="settings-list" data-setting={setting}>
@@ -110,7 +119,8 @@ export default function BlessingList({
                       // becoming a party one needs the clock a self row does
                       // not carry.
                       inCombat: !party,
-                      fallbackSeconds: party ? (blessing.fallbackSeconds ?? 300) : undefined
+                      fallbackSeconds: party ? (blessing.fallbackSeconds ?? 300) : undefined,
+                      ...(party ? { until: undefined } : {})
                     });
                   }}
                   options={[
@@ -184,7 +194,34 @@ export default function BlessingList({
                   name={`${namePrefix}-${index}-over-heal`}
                   onChange={(prioritizeOverHeal) => update(index, { prioritizeOverHeal })}
                 />
+                {blessing.target === 'self' && (
+                  <ToggleChip
+                    checked={blessing.until !== undefined}
+                    label={t('settings.spells.castUntil')}
+                    name={`${namePrefix}-${index}-until`}
+                    onChange={(on) =>
+                      update(index, {
+                        until: on
+                          ? { ability: rollsFor(blessing.spell)?.abilities[0] ?? 0, atLeast: 0 }
+                          : undefined
+                      })
+                    }
+                    title={t('settings.spells.castUntilTitle')}
+                  />
+                )}
               </div>
+              {blessing.target === 'self' && blessing.until !== undefined && (
+                <CastUntilFields
+                  level={level}
+                  minMana={blessing.minMana}
+                  name={`${namePrefix}-${index}`}
+                  number={index + 1}
+                  onChange={(until) => update(index, { until })}
+                  rolls={rollsFor(blessing.spell)}
+                  spell={blessing.spell}
+                  until={blessing.until}
+                />
+              )}
             </li>
           ))}
         </ul>

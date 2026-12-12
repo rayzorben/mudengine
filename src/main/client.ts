@@ -71,7 +71,8 @@ import type { RealmMemory } from '../shared/memory';
 import { RealmLore, playedKey, playedStamp, realmKey } from './world/RealmLore';
 import { PlayerBook } from './world/PlayerBook';
 import { UnreadTally } from './session/UnreadTally';
-import { cureGates, servesOf, spellTargeting } from '../shared/spellcraft';
+import { cureGates } from '../shared/spellcraft';
+import { spellOptionOf } from '../shared/spellOption';
 import { DestinationBook, type RealmDestinations } from './world/DestinationBook';
 import { LoopHistory } from './session/LoopHistory';
 import { LearnedLoginFile } from './session/LearnedLoginFile';
@@ -3539,23 +3540,9 @@ function registerIpc(): void {
          * offers rather than hides — a derivative realm must not empty the
          * field. See `spellTargeting`.
          */
-        spellbook: book.map((spell) => {
-          const row = world?.spellNamed(spell.name);
-          return {
-            name: spell.name,
-            short: spell.short,
-            targeting: spellTargeting(row?.targets),
-            /*
-             * What the realm says it serves, so each cure field offers the
-             * spells that answer its own question (todo 00). Left absent
-             * where the realm has no row: unknown offers everything, the
-             * same rule `targeting` keeps one line up.
-             */
-            ...(row === undefined || row === null
-              ? {}
-              : { serves: servesOf(row, (id) => world?.spellById(id)) })
-          };
-        }),
+        spellbook: book.map((spell) =>
+          spellOptionOf(spell, world?.spellNamed(spell.name) ?? null, (id) => world?.spellById(id))
+        ),
         // No realm to ask means no gates, never closed ones: unknown must
         // not disable a cure.
         cureGates:
