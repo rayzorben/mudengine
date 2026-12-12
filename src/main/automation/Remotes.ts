@@ -97,6 +97,7 @@ import {
   parseRoomAddress,
   plainRemote,
   reachableBy,
+  keptMovingThroughWait,
   readWaitReason,
   walksOnThroughWait,
   REFUSED_REPLY,
@@ -140,6 +141,7 @@ import { PartyRegroup, inviteIntent } from './PartyRegroup';
 import { PartyRejoin, REJOIN } from './PartyRejoin';
 import { partyListingIntent } from './PartyListing';
 import type { PartyCarrier } from '../../shared/underway';
+import { keepsMoving } from '../../shared/stillness';
 import { LeaderDoors } from './LeaderDoors';
 import { BarrierRemotes } from './BarrierRemotes';
 import {
@@ -2018,6 +2020,10 @@ export class Remotes implements SessionModule {
           this.parOnWord.said(from, 'wait', state);
           return;
         }
+        if (command.name === 'wait' && this.keptMoving(command, state)) {
+          this.events.notice?.(t('automation.remotes.keptMovingWait', { from }), WAIT);
+          return;
+        }
         // A `@wait` can land after the realm dropped its sender behind the step (`PartyLeavers`).
         const left = this.leavers.within(from, tuning().remotes.leftPartyMs);
         this.events.pace?.(from, command.name === 'ok', left);
@@ -2128,6 +2134,12 @@ export class Remotes implements SessionModule {
     if (!this.config.party.manageParty || state.party.following !== null) return false;
     const member = joinedMember(state, from);
     return walksOnThroughWait(member, readWaitReason(command.argument));
+  }
+
+  /** Whether this leader, in a room on a timer, walks on through the `@wait`. */
+  private keptMoving(command: RemoteCall, state: CharacterState): boolean {
+    if (state.party.following !== null || !keepsMoving(state)) return false;
+    return keptMovingThroughWait(readWaitReason(command.argument));
   }
 
   /**

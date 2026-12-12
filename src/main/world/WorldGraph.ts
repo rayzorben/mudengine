@@ -1976,8 +1976,7 @@ export class WorldGraph {
      * so a realm a player has already converted is fixed too: `REALM_FORMAT` is
      * in the cache key and this changes no column.
      *
-     * A descriptor naming ids this table lacks is a different answer and is
-     * kept — that is a derivative adding monsters, which the lair face reports.
+     * Ids this table lacks are kept: a derivative's monsters, which the lair face reports.
      */
     if (typeof raw['lair'] === 'string' && parseLair(raw['lair']).ids.length > 0)
       result.lair = raw['lair'];
@@ -1986,6 +1985,7 @@ export class WorldGraph {
     if (typeof raw['dl'] === 'number' && raw['dl'] !== 0) result.delay = raw['dl'];
     if (raw['nf'] === 1) result.noFollow = true;
     if (raw['pt'] === 1) result.safe = true;
+    if (raw['km'] === 1) result.keepMoving = true; // a room on a timer (91)
     if (typeof raw['pn'] === 'string' && raw['pn'].length > 0) result.paradigmName = raw['pn'];
     const wanderers = readRows(raw['wd'], this.rowLists);
     if (wanderers !== null) result.wanderers = wanderers;

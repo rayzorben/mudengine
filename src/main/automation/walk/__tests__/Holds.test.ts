@@ -527,3 +527,22 @@ describe('a leader standing while the party fights', () => {
     expect(walker.progress.hold).toBe('health');
   });
 });
+
+/* The user, 2026-12-11: the Great Pyramid's first floor is on a timer, and a walk there never stops to rest. */
+describe('a room kept moving through', () => {
+  it('is walked at any health, where an ordinary room holds the walk', () => {
+    const tired = hurt(at(1, 1), 10);
+    const ordinary = walkerOn(
+      { stateNow: () => tired },
+      configWith({ health: { restBelow: 0.5 } })
+    );
+    ordinary.walker.start(ROUTE, tired);
+    expect(ordinary.walker.progress.hold).toBe('health');
+
+    const kept = { ...tired, room: { ...tired.room, keepMoving: true as const } };
+    const timed = walkerOn({ stateNow: () => kept }, configWith({ health: { restBelow: 0.5 } }));
+    timed.walker.start(ROUTE, kept);
+    expect(timed.walker.progress.hold).toBeNull();
+    expect(moves(timed.sent)).toHaveLength(1);
+  });
+});

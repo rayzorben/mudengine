@@ -56,7 +56,7 @@ import type { AutomationConfig, ConfigSwitch, HeldSwitchPort } from '../../share
 import { fledForgetMs, withFled, type FledEntry } from '../../shared/fled';
 import { mobListed, rowName, stanceHere } from '../../shared/mobRules';
 import { manaRunFloor, type AfterRun } from '../../shared/safety';
-import { stillForEither } from '../../shared/stillness';
+import { keepsMoving, stillForEither } from '../../shared/stillness';
 import { splitSpells } from '../../shared/spell-messages';
 import { splitStop, type Loop, type LoopProgress, type ResumedBy } from '../../shared/loops';
 import { AutoRestBack } from './AutoRestBack';
@@ -692,7 +692,9 @@ export class Travel implements SessionModule {
         this.leaveHarm.underWay ||
         this.steppingBack !== null,
       hurts: (room) => this.roomHazards.roomHurts(room) !== null,
+      // Never in a room on a timer, where no rest is taken to recover with (`keepsMoving`).
       recovering: (state) =>
+        !keepsMoving(state) &&
         stillForEither(
           state.vitals,
           this.automationConfig.health,

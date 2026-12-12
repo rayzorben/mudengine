@@ -702,6 +702,23 @@ export function readWaitReason(argument: string | null): WaitReason | 'unstated'
   return WAIT_REASONS.find((reason) => WAIT_WORDS[reason].toLowerCase() === said) ?? 'other';
 }
 
+type SaidWaitReason = ReturnType<typeof readWaitReason>;
+
+/** A `@wait` about health or mana, a bare one included (mudengine before 0.8.6 waited only on those). */
+function waitIsForABar(reason: SaidWaitReason): boolean {
+  return reason === 'health' || reason === 'mana' || reason === 'unstated';
+}
+
+/**
+ * Whether a leader in a room on a timer (`keepsMoving`) walks on
+ * through this `@wait`: one about a bar, or a poisoning, which costs health
+ * and is cured on the way. A member who cannot follow (held, blind, confused,
+ * afraid) and a bracket nobody here wrote still stop the walk.
+ */
+export function keptMovingThroughWait(reason: SaidWaitReason): boolean {
+  return waitIsForABar(reason) || reason === 'poisoned';
+}
+
 /**
  * Whether a leader under `party.manageParty` walks on through this `@wait`:
  * one about health or mana, or a bare one (mudengine before 0.8.6 said no
@@ -713,9 +730,9 @@ export function readWaitReason(argument: string | null): WaitReason | 'unstated'
  */
 export function walksOnThroughWait(
   member: PartyMember | undefined,
-  reason: ReturnType<typeof readWaitReason>
+  reason: SaidWaitReason
 ): boolean {
-  if (reason !== 'health' && reason !== 'mana' && reason !== 'unstated') return false;
+  if (!waitIsForABar(reason)) return false;
   if (member === undefined || member.health === null) return false;
   if (member.activity === null) return true;
   switch (member.activity.state) {

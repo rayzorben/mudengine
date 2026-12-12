@@ -1,4 +1,7 @@
 import { describe, expect, it } from 'vitest';
+import fs from 'node:fs';
+import path from 'node:path';
+import { roomId } from '../../../shared/world';
 
 import {
   RealmBuildError,
@@ -20,6 +23,7 @@ import { DISPELL_MAGIC_ABILITY, HAZARD_ABILITY } from '../../../shared/abilities
 import { realmKind } from '../RealmSource';
 import { slotRestocks } from '../supplyIndex';
 import { parseProtectedRooms } from '../protectedRooms';
+import { KEEP_MOVING_ROOMS_FILE, parseKeepMovingRooms } from '../keepMovingRooms';
 import type { RealmSource, RealmTable } from '../RealmSource';
 
 /** A realm database made of literals, so the converter can be tested alone. */
@@ -212,6 +216,37 @@ describe('converting a realm', () => {
     expect(buildRealm(fake({ Rooms: rooms }), today).lines.some((l) => l.includes('"pt"'))).toBe(
       false
     );
+  });
+
+  /* Format 91: the Great Pyramid's first floor is on a timer, named by the shipped table. */
+  it('marks a room kept moving through where the table names it by number and name', () => {
+    const rooms = [
+      room({ 'Map Number': 12, 'Room Number': 1800, Name: 'Great Pyramid' }),
+      room({ 'Map Number': 12, 'Room Number': 1801, Name: 'Scorched Cavern' }),
+      room({ 'Map Number': 12, 'Room Number': 1921, Name: 'Great Pyramid' })
+    ];
+    const table = parseKeepMovingRooms(
+      'map,room,name\n12,1800,"Great Pyramid"\n12,1801,"Great Pyramid"\n'
+    );
+    const built = buildRealm(fake({ Rooms: rooms }), today, undefined, undefined, undefined, table);
+    expect(built.lines.map((line) => (JSON.parse(line) as Record<string, unknown>)['km'])).toEqual([
+      1,
+      undefined,
+      undefined
+    ]);
+    expect(buildRealm(fake({ Rooms: rooms }), today).lines.some((l) => l.includes('"km"'))).toBe(
+      false
+    );
+  });
+
+  it('ships the whole first floor of the Great Pyramid, 12/1800 to 12/1920', () => {
+    const shipped = parseKeepMovingRooms(
+      fs.readFileSync(path.resolve('resources/world', KEEP_MOVING_ROOMS_FILE), 'utf8')
+    );
+    expect(shipped.size).toBe(121);
+    expect([...shipped.values()].every((name) => name === 'Great Pyramid')).toBe(true);
+    expect(shipped.has(roomId(12, 1800)) && shipped.has(roomId(12, 1920))).toBe(true);
+    expect(shipped.has(roomId(12, 1921))).toBe(false);
   });
 
   /*

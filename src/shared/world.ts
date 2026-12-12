@@ -2668,6 +2668,12 @@ export interface WorldRoom {
    */
   safe?: true;
   /**
+   * On a timer (format 91): the shipped table names this room, by
+   * number and name, as one the realm runs a timer on. No rest is taken here
+   * and nothing waits for the party's health or mana. Absent is an ordinary room.
+   */
+  keepMoving?: true;
+  /**
    * The monster rows this room's group may put in it as a player walks in
    * (format 61): `Room.Regen` draws one of them at `WANDERER_CHANCE` a
    * player a pass, in a room with no lair. Absent where the realm lists none.

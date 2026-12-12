@@ -84,6 +84,7 @@ import { Safety } from './Safety';
 import { StatsBaseline } from './StatsBaseline';
 import { FleeGoto } from './FleeGoto';
 import { TimedPassage } from './TimedPassage';
+import { KeptMoving } from './KeptMoving';
 import { Events } from '../automation/Events';
 import type { SessionModule } from '../automation/Module';
 import type { Loop } from '../../shared/loops';
@@ -141,6 +142,7 @@ import type { SessionExtensions } from '../extensions/SessionExtensions';
 import { NO_LORE, type RealmLoreView } from '../../shared/lore';
 import { NO_SPELL_LORE, type SpellLore } from '../../shared/spell-messages';
 import { spellHeals, stuns } from '../../shared/spellcraft';
+import { keepsMoving } from '../../shared/stillness';
 import { NO_SHIPPED_SENTENCES, type ShippedSentences } from '../../shared/sentences';
 import {
   NO_REALM_PLAYERS,
@@ -496,6 +498,8 @@ export class SessionManager {
   private readonly carryOver: CarryOver;
   /** The timed passage the character stands in, said going in and coming out. */
   private readonly passage: TimedPassage;
+  /** The room on a timer the character stands in, said the same way. */
+  private readonly keptMoving: KeptMoving;
   /** What the modules act on: the tracker's state, shared sheets on its party (`withPeerSheets`). */
   private readonly acting: () => CharacterState;
 
@@ -611,6 +615,7 @@ export class SessionManager {
     );
     this.world = world;
     this.passage = new TimedPassage(world, notice);
+    this.keptMoving = new KeptMoving(notice);
     this.realmWord = new RealmWordWatch(world, sink);
     this.promptDesign = new PromptDesign(
       { tracker: this.tracker, rewriter: this.rewriter },
@@ -2750,14 +2755,14 @@ export class SessionManager {
       this.tasks.onCharacter(state);
       this.statlineReport.noteStatline(state);
       /*
-       * Under a timed spell the way in put on the character — the dive into
-       * the underwater passage — nothing below but the walk, the escapes and
-       * the quest run gets a say (todo 104): a rest, a heal, a search or a
-       * fight opened there is a round not spent walking out, and the spell is
-       * the deadline. Said once going in and once coming out.
+       * Under a timed spell the way in put on the character (the dive into the
+       * underwater passage), nothing below but the walk, the escapes and the
+       * quest run gets a say (todo 104): a rest, a heal, a search or a fight
+       * there is a round not spent walking out. Said once in and once out.
        */
       const passage = this.passage.over(state);
       this.passage.note(passage);
+      this.keptMoving.note(state);
       const moveOnly = passage !== null;
       this.combat.noteMoveOnly(moveOnly);
       this.routines.onCharacter(state);
@@ -2927,21 +2932,16 @@ export class SessionManager {
     if (this.travel.isRetreating()) return false;
     // Under a timed spell the way in cast, sitting down is drowning (todo 104).
     if (this.passage.over(this.tracker.current) !== null) return false;
-    // An escape whose answer has not come is a room the character may still
-    // be standing in — the one it just tried to leave (todo 06).
+    if (keepsMoving(this.tracker.current)) return false; // a room on a timer (`KeptMoving`)
+    // An escape unanswered may still be standing in the room it tried to leave (todo 06).
     if (this.travel.escapeUnanswered) return false;
     /*
-     * A walk that is *marching* refuses, and a walk that is standing still for
-     * health does not — those were one condition until a route learned to wait
-     * (`Holds.holdForHealth`, 2026-09-02). Marching and resting undo each
-     * other; a held walk is standing still precisely so this can happen, and
-     * refusing there would recreate the reported bug from the other side, with
-     * the walk waiting for a rest that was waiting for the walk.
-     *
-     * And a held walk answers for the loop too: a leg standing still before a
-     * trap (`Holds.holdForTrap`, 2026-09-10) is a lap that is not marching,
-     * and the loop's own holds cannot see inside a leg — read the loop's
-     * clause alone, the leg waited for a rest that this refused, for ever.
+     * A walk that is marching refuses, and a walk standing still for health
+     * does not (`Holds.holdForHealth`, 2026-09-02): it stands still so this
+     * can happen, and refusing there leaves the walk waiting for a rest that
+     * waits for the walk. A held walk answers for the loop too: a leg held
+     * before a trap (`Holds.holdForTrap`, 2026-09-10) is a lap not marching,
+     * and the loop's own holds cannot see inside a leg.
      */
     if (this.walker.walking) return this.walker.holding !== null;
     const loop = this.loops.progress;

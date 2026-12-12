@@ -80,6 +80,7 @@ import {
   paradigmNameOf,
   type BlankRoomNames
 } from './blankRoomNames';
+import { NO_KEEP_MOVING_ROOMS, type KeepMovingRooms } from './keepMovingRooms';
 import { NO_PROTECTED_ROOMS, type ProtectedRooms } from './protectedRooms';
 
 /**
@@ -197,8 +198,9 @@ import { NO_PROTECTED_ROOMS, type ProtectedRooms } from './protectedRooms';
  * | 88 | **The monsters and rooms the hunting simulator had no row for.** The header's `hunt` listed only the monsters a lair makes, and only lair places, so a room's own monster and a room timed refilling with no lair (the Newhaven Arena) could not be rated beside the lairs. `hunt.monsters` is every monster in the game, and after the lair places `hunt.lairs` has a row for each room that places a monster paying experience on a stated clock (`huntOneRoom.ts`, `via: 'resident'`, `g` `npc-<map>-<room>`, its `RegenTime` in minutes). A header older than this is not read for the simulator (`HUNT_FORMAT`) |
  * | 89 | **What a player's own spell makes.** The supply's runs held a monster's spell and an item's, and no spell a player casts, so the light ball (`Items` 1085) had a name and no row: its one source is illuminate, whose text block 4012 is `giveitem 1085`, in stock MajorMUD and gmud.zip. A carried one had no kind and no reach, and `AutoLight` answered *no light source in your inventory* over it. A spell with a magery type and a casting word (`BuiltSpell.mt` and `short`, the spells a class learns) is a run `{ k: 'cast', sp }` with what one cast makes, which gives each item it hands over a row and a source |
  * | 90 | **What a script takes before it hands an item over.** `BuiltItem.from` carried the owner, the words and the price, and no item the line asks for first, so a plan sent Festus to `ask sleazy shopkeeper brooch` for the glowing key without the opal brooch the line takes (`takeitem 811 1368:giveitem 808`, Paradigm 8/486, 2026-12-11). `BuiltItemFrom.t` is the items taken ahead of the first handing over and `c` the items only checked for; the plan fetches them first (`navigation/sources.ts`, `wantedFirst`) |
+ * | 91 | **A room on a timer.** The realm runs a timer on the first floor of the Great Pyramid (12/1800 to 12/1920, 121 rooms, the same in stock MajorMUD and Paradigm), and a walk led through it stopped for a rest and for a member's `@wait` (Festus leading Cretin, 2026-12-12). `resources/world/keep-moving-rooms.csv` (`keepMovingRooms.ts`) names them, joined by map, room and name as the protected rooms are: `WorldRoom.keepMoving`, where no rest is taken and nothing waits for the party's health or mana |
  */
-export const REALM_FORMAT = 90;
+export const REALM_FORMAT = 91;
 
 /**
  * The slowest room-spell way the file keeps (format 77), in ticks expected:
@@ -1340,7 +1342,8 @@ export function buildRealm(
   today: string,
   shipped?: ShippedBuild,
   protectedRooms: ProtectedRooms = NO_PROTECTED_ROOMS,
-  blankNames: BlankRoomNames = NO_BLANK_ROOM_NAMES
+  blankNames: BlankRoomNames = NO_BLANK_ROOM_NAMES,
+  keepMoving: KeepMovingRooms = NO_KEEP_MOVING_ROOMS
 ): BuiltRealm {
   const rooms = source.table('Rooms');
   if (rooms === null) {
@@ -1479,6 +1482,8 @@ export function buildRealm(
     if (grouped !== null && !grouped.has(roomId(map, roomNumber))) room['nf'] = 1;
     // Protected (`RM_PROTECTED`), where the official realm's room of this number has this name (format 66).
     if (protectedRooms.get(roomId(map, roomNumber)) === text(row['Name']).trim()) room['pt'] = 1;
+    // On a timer, where the shipped table names this room by number and name (format 91).
+    if (keepMoving.get(roomId(map, roomNumber)) === text(row['Name']).trim()) room['km'] = 1;
     // A room with regen slots never draws from its group (`Room.Regen`), so only a lair-less one.
     const wander = wanderers.get(roomId(map, roomNumber));
     if (wander !== undefined && text(row['Lair']).trim() === '') room['wd'] = wander;

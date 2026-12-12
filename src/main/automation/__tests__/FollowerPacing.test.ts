@@ -125,3 +125,52 @@ describe('an @ok nobody was told to wait for', () => {
     expect(told).toEqual(['Rayzor @wait', 'Rayzor @held', 'Rayzor @ok']);
   });
 });
+
+/* The user, 2026-12-11: nobody stops on the Great Pyramid's first floor for a bar. */
+describe('a follower in a room on a timer', () => {
+  const hurt = (keepMoving: boolean, held: 'yes' | 'no' = 'no'): CharacterState => {
+    const base = state('Rayzor', held);
+    return {
+      ...base,
+      vitals: { ...base.vitals, hp: 10, hpMax: 100 },
+      room: keepMoving ? { ...base.room, keepMoving: true } : base.room
+    };
+  };
+  const resting: AutomationConfig = { ...config, health: { ...config.health, restBelow: 0.5 } };
+  const made = (): { told: string[]; pacing: FollowerPacing } => {
+    const told: string[] = [];
+    return {
+      told,
+      pacing: new FollowerPacing(resting, {
+        tell: (leader, name) => told.push(`${leader} @${name}`)
+      })
+    };
+  };
+
+  it('asks no wait for its health there, and does in an ordinary room', () => {
+    const { told, pacing: p } = made();
+    p.onCharacter(hurt(false));
+    expect(told).toEqual(['Rayzor @wait']);
+    // Walking in ends the wait it asked outside.
+    p.onCharacter(hurt(true));
+    expect(told).toEqual(['Rayzor @wait', 'Rayzor @ok']);
+  });
+
+  it('still says it is held there', () => {
+    const { told, pacing: p } = made();
+    p.onCharacter(hurt(true, 'yes'));
+    expect(told).toEqual(['Rayzor @wait', 'Rayzor @held']);
+  });
+
+  // The leader may have walked on through a wait said there, so it is said again once out.
+  it('says a wait again on leaving, where the condition it said there still stands', () => {
+    const { told, pacing: p } = made();
+    p.onCharacter(hurt(true, 'yes'));
+    p.onCharacter(hurt(true, 'yes'));
+    expect(told).toHaveLength(2);
+    p.onCharacter(hurt(false, 'yes'));
+    expect(told).toEqual(['Rayzor @wait', 'Rayzor @held', 'Rayzor @wait', 'Rayzor @held']);
+    p.onCharacter(hurt(false, 'yes'));
+    expect(told).toHaveLength(4);
+  });
+});

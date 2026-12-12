@@ -9,6 +9,7 @@ import { WorldGraph } from './WorldGraph';
 import { buildRealm, REALM_FORMAT } from './buildRealm';
 import { archiveWorldOf, databasePath, shippedArchives, shippedWorldPath } from './bundledArchive';
 import { loadBlankRoomNames } from './blankRoomNames';
+import { loadKeepMovingRooms } from './keepMovingRooms';
 import { loadProtectedRooms } from './protectedRooms';
 import { correctedSource, loadRoomCorrections } from './roomCorrections';
 import { openRealm } from './RealmSource';
@@ -386,7 +387,8 @@ export class RealmLibrary {
         new Date().toISOString().slice(0, 10),
         undefined,
         loadProtectedRooms(this.options.shippedDir, (message) => this.options.notify?.(message)),
-        loadBlankRoomNames(this.options.shippedDir, (message) => this.options.notify?.(message))
+        loadBlankRoomNames(this.options.shippedDir, (message) => this.options.notify?.(message)),
+        loadKeepMovingRooms(this.options.shippedDir, (message) => this.options.notify?.(message))
       );
       source.close();
 

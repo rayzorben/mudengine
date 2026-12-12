@@ -1374,6 +1374,7 @@ export class RoomTracker {
     room.passage = world.spellOver(roomId(room.map, room.number));
     if (placed.light !== undefined) room.lightLevel = placed.light;
     if (placed.safe === true) room.safe = true;
+    if (placed.keepMoving === true) room.keepMoving = true;
     room.npc = world.buildNpcEntity(placed);
     // Now that the room is placed, its exits can say where they go.
     room.exits = world.buildExitEntities(room.exits, placed);

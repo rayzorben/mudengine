@@ -622,6 +622,8 @@ export interface Room {
   lightLevel?: number;
   /** Protected in the realm data (`WorldRoom.safe`): nobody can attack here. Absent is unknown. */
   safe?: true;
+  /** On a timer in the realm data (`WorldRoom.keepMoving`): no rest, no wait for the party's bars. */
+  keepMoving?: true;
   /** The creature the realm ties to this room — `Rooms.NPC`. */
   npc?: NpcEntity | null;
 }

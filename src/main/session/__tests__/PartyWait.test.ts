@@ -228,6 +228,20 @@ describe('a leader waiting for its party', () => {
       expect(moves).toEqual([HURT('Soul')]);
     });
 
+    /* The user, 2026-12-11: the Great Pyramid's first floor is on a timer. */
+    it('stops for no hurt member in a room kept moving through, and ends a wait brought in', () => {
+      const kept = (soul: number): CharacterState => {
+        const state = leading(soul);
+        return { ...state, room: { ...state.room, keepMoving: true } };
+      };
+      wait.onCharacter(leading(0.3), 0.5, null, []);
+      expect(moves).toEqual([HURT('Soul')]);
+      wait.onCharacter(kept(0.3), 0.5, null, []);
+      expect(moves).toEqual([HURT('Soul'), 'resume:Soul']);
+      wait.onCharacter(kept(0.2), 0.5, null, []);
+      expect(moves).toHaveLength(2);
+    });
+
     it('walks on for good when the player resumes the lap by hand, until the member recovers', () => {
       wait.onCharacter(leading(0.3), 0.5, null, []);
       running = true;

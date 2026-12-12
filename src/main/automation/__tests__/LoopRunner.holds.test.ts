@@ -436,6 +436,21 @@ describe('holding while hurt', () => {
    * on the line a step landed; a second leg was planned over the one still
    * walking, and each step went twice.
    */
+  /* The user, 2026-12-11: the Great Pyramid's first floor is on a timer. */
+  it('holds no lap for health in a room kept moving through, and lets a held one go', () => {
+    const { planner: p } = planner({ walking: () => true });
+    const runner = new LoopRunner(p, {});
+    const kept = (hp: number): CharacterState => {
+      const state = hurt(hp);
+      return { ...state, room: { ...state.room, keepMoving: true } };
+    };
+    runner.start(loop, hurt(100));
+    runner.onCharacter(hurt(30));
+    expect(runner.progress.hold).toBe('health');
+    runner.onCharacter(kept(30));
+    expect(runner.progress.hold).toBeNull();
+  });
+
   it('plans no second leg over the one still walking when a hold taken mid-leg lets go', () => {
     let walking = true;
     const { planner: p, walked } = planner({ walking: () => walking });

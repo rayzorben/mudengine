@@ -96,6 +96,7 @@ const CEILINGS: Readonly<Record<string, number>> = {
   // Lowered by the `rm` ask's comment, condensed as the rank's answer came (2026-12-11).
   // Lowered by the feed's and `publishLine`'s comments, condensed as the line filters came (2026-12-11).
   // Lowered by the pack listing's comment, condensed as the look at a token's uses came (2026-12-11).
+  // Held by the passage's, the escape's and the marching walk's comments, condensed as the rooms on a timer came (2026-12-11).
   'src/main/session/SessionManager.ts': 3116,
   // Lowered by `mobRow`, read by nothing but a test, gone as `itemsOfKind` came (todo 11).
   // Lowered by the lever cell's reader, out with the row lists' (`roomColumns.ts`, todo 25).
@@ -117,6 +118,7 @@ const CEILINGS: Readonly<Record<string, number>> = {
   // Lowered by the wards' room count, read off the router's `roomSpells` (2026-11-30).
   // Lowered by the exit column's reader, out to `roomColumns.ts` with the phrase rule (2026-12-01).
   // Lowered by the places an item is asked for, out to `ItemSources.asks` (2026-12-10).
+  // Held by the lair descriptor's comment, a line shorter as the room on a timer came (format 91).
   'src/main/world/WorldGraph.ts': 2150,
   // Lowered by the record's seeding, one helper for `reset` and `forgetBelongings` (todo 05).
   // Lowered by the scroll's comment, shortened as `user-reads-known` came (todo 20).

@@ -15,6 +15,7 @@ import {
   type CharacterState
 } from '../../shared/character';
 import { membersStill, type HealthConfig } from '../../shared/config';
+import { keepsMoving } from '../../shared/stillness';
 import type { LoopProgress } from '../../shared/loops';
 import type { NoticeSink } from '../../shared/decisionSettings';
 import type { Block } from '../../shared/blocks';
@@ -134,12 +135,14 @@ export class PartyWait {
     }
     const leading = state.party.following === null;
     const behind = leading ? membersBehind(state) : NOBODY;
+    // Nobody's bar is waited for in a room on a timer (`keepsMoving`), and a wait brought in ends.
+    const bars = leading && !keepsMoving(state);
     this.still =
-      leading && managed !== null
+      bars && managed !== null
         ? membersStill(state, managed.health, this.still, managed.marginWhenUncapped)
         : new Map();
     const low = [...new Set(this.still.values())];
-    this.track('hurt', leading ? membersBelow(state, waitBelow) : [], behind);
+    this.track('hurt', bars ? membersBelow(state, waitBelow) : [], behind);
     this.track('low', low, behind);
     this.track('away', leading ? away : [], NOBODY);
   }

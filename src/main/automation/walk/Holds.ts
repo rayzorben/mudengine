@@ -20,6 +20,7 @@ import { roomAddress, trapOn, type RoomId, type RouteStep } from '../../../share
 import type { Block } from '../../../shared/blocks';
 import { fightIsRunning, type CharacterState } from '../../../shared/character';
 import { stillFor, type AutomationConfig } from '../../../shared/config';
+import { keepsMoving } from '../../../shared/stillness';
 import { waitShort, type MobWait, type MobWaited } from '../../../shared/mobRules';
 import { partyFightHere } from '../../../shared/partyEngaged';
 import { splitSpells } from '../../../shared/spell-messages';
@@ -1248,7 +1249,8 @@ export class Holds {
 
   /** Which vital this character is below the figure it may travel at, health first, or null. */
   private wantsVitalHold(state: CharacterState): 'health' | 'mana' | null {
-    if (!this.holdWhenHurt) return null;
+    // A room on a timer is walked whatever the bars are (`keepsMoving`).
+    if (!this.holdWhenHurt || keepsMoving(state)) return null;
     const { health } = this.config;
     const margin = tuning().loop.resumeMarginWhenUncapped;
     for (const vital of ['health', 'mana'] as const) {
@@ -1425,7 +1427,8 @@ export class Holds {
    */
   private trapFloorFor(step: RouteStep, state: CharacterState): number | null {
     const share = this.config.health.restBeforeTraps;
-    if (share <= 0) return null;
+    // No rest is taken in a room on a timer, so a hold for one would never end.
+    if (share <= 0 || keepsMoving(state)) return null;
     const trap = trapOn(step);
     if (trap === null || trap.damage === null || this.walk.trapDisarmed(step)) return null;
     const { hpMax } = state.vitals;

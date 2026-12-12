@@ -552,6 +552,30 @@ describe('party pacing', () => {
     expect(wait('', member('Soul', 0.6), { manageParty: false })).toEqual(['Soul:wait']);
   });
 
+  /* Festus leading Cretin over the Great Pyramid's first floor, 2026-12-12: `@wait (poisoned)` stopped the walk on the timer. */
+  it('walks on through a @wait about health, mana or poison in a room kept moving through', () => {
+    const wait = (argument: string, keepMoving = true): string[] => {
+      const base = who({ party: { engaged: {}, threatened: {}, following: null, members: [] } });
+      const state = keepMoving
+        ? { ...base, room: { ...base.room, keepMoving: true as const } }
+        : base;
+      make({ manageParty: false }).onBlock(
+        said('conversation-telepath', 'Soul', `@wait${argument}`),
+        state
+      );
+      return paced;
+    };
+    expect(wait(' (poisoned)', false)).toEqual(['Soul:wait']);
+    expect(wait(' (poisoned)')).toEqual([]);
+    expect(notices).toContain(t('automation.remotes.keptMovingWait', { from: 'Soul' }));
+    expect(wait('')).toEqual([]);
+    expect(wait(" (HP's too low)")).toEqual([]);
+    expect(wait(' (Mana/Kai too low)')).toEqual([]);
+    // A member who cannot follow still stops the walk.
+    expect(wait(" (can't move)")).toEqual(['Soul:wait']);
+    expect(wait(' (blinded)')).toEqual(['Soul:wait']);
+  });
+
   /* Todo 142: nine minutes down the Silver River on one listing, Brackle saying he was low. */
   it('asks for the party listing when it walks on through a @wait', () => {
     const leading = who({

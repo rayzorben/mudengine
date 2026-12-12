@@ -1230,6 +1230,9 @@ notices:
     blankRoomNames:
       readError: 'could not read the room name table {file}: {message}; rooms the database leaves
         unnamed stay unnamed'
+    keepMovingRooms:
+      readError: 'could not read the table of rooms on a timer {file}: {message}; the character
+        rests and waits for the party in them as anywhere else'
     roomCorrections:
       readError: 'could not read the room correction table {file}: {message}; rooms are read as the
         database has them'
@@ -7775,6 +7778,12 @@ session:
     entered: 'Under {spell}: moving only, {rooms} rooms to the way out. No resting, healing,
       looting, searching or fighting until it wears off.'
     left: No longer under {spell}.
+  # A room the realm runs a timer on (the Great Pyramid's first floor): said
+  # once coming in and once going out.
+  keptMoving:
+    entered: "These rooms are on a timer: not resting, and not waiting for the party's health,
+      mana or poison, until you are out of them. Heals are still cast."
+    left: Out of the rooms on a timer; resting and waiting for the party as usual.
   supplies:
     abandonedDied: the character died
     beforeRoute: 'Short of {item}: going to {shop} first, then on to {destination}.'
@@ -9826,6 +9835,7 @@ automation:
     ignoredWait: 'Walking on through @wait from {from}: Ignore @wait If Leading is on.'
     managedWait: 'Walking on through @wait from {from}: Hold Party to My Rest holds them to
       your own rest settings.'
+    keptMovingWait: 'Walking on through @wait from {from}: these rooms are on a timer.'
     parOnWord: 'Sent par: {from} said {word} and their bar may be out of date.'
     parOnWordNotSent: 'Did not send par after {from} said {word}: the command queue did not take it.'
     dropAllCapped: '{from} sent @drop-all; dropped the first {max} of {total} carried.'

@@ -41,6 +41,7 @@ import {
   type WalkConfig
 } from '../../shared/config';
 import { expRateGraceMs } from '../../shared/walkChoices';
+import { keepsMoving } from '../../shared/stillness';
 import {
   afflictionHolding,
   type AfflictionHold,
@@ -1742,8 +1743,9 @@ export class LoopRunner implements SessionModule {
   private holdForVital(vital: 'health' | 'mana', state: CharacterState): boolean {
     const was = vital === 'health' ? this.hurt : this.drained;
     const margin = tuning().loop.resumeMarginWhenUncapped;
-    const held =
-      (was || this.status === 'running') && stillFor(vital, state.vitals, this.health, was, margin);
+    // Never in a room on a timer (`keepsMoving`), and a lap held coming in goes on.
+    const still = !keepsMoving(state) && stillFor(vital, state.vitals, this.health, was, margin);
+    const held = (was || this.status === 'running') && still;
     if (held === was) return held;
     if (vital === 'health') this.hurt = held;
     else this.drained = held;

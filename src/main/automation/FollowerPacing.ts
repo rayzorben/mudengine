@@ -14,6 +14,7 @@ import type { Block } from '../../shared/blocks';
 import { follows, leaderOf, type CharacterState } from '../../shared/character';
 import { stillFor, type AutomationConfig } from '../../shared/config';
 import { waitArgument, type PacingWord, type WaitReason } from '../../shared/remotes';
+import { keepsMoving } from '../../shared/stillness';
 import { afflictionHolding, isAfflictionHold } from '../../shared/walk';
 
 export interface FollowerPacingEvents {
@@ -35,6 +36,8 @@ export class FollowerPacing {
   private askedBack = false;
   /** The leader told the last `@wait`, until it hears `@ok`: a wait that ends out of the party is owed to them. */
   private toldWait: string | null = null;
+  /** Whether the last `@wait` was said in a room on a timer (`keepsMoving`), where a leader may walk on through it. */
+  private saidOnTimer = false;
   /** Whether that leader is owed an `@ok` the moment this character follows them again. */
   private owedOk = false;
 
@@ -51,6 +54,7 @@ export class FollowerPacing {
     this.reason = null;
     this.askedBack = false;
     this.toldWait = null;
+    this.saidOnTimer = false;
     this.owedOk = false;
     this.still.health = false;
     this.still.mana = false;
@@ -86,13 +90,17 @@ export class FollowerPacing {
       this.tellOk(told, state);
       return;
     }
-    if (was === reason || !this.sending()) return;
+    // A leader walks on through a poisoned `@wait` in a room on a timer, so one said there is said again once out.
+    const onTimer = keepsMoving(state);
+    const again = this.saidOnTimer && reason !== null && !onTimer;
+    if ((was === reason && !again) || !this.sending()) return;
     if (leader === null) return;
     if (reason === null) {
       this.tellOk(leader, state);
       return;
     }
     this.toldWait = leader;
+    this.saidOnTimer = onTimer;
     this.events.tell(leader, 'wait', state, waitArgument(reason));
     if (reason === 'held') this.events.tell(leader, 'held', state);
   }
@@ -110,6 +118,7 @@ export class FollowerPacing {
 
   private tellOk(leader: string, state: CharacterState): void {
     this.toldWait = null;
+    this.saidOnTimer = false;
     this.owedOk = false;
     this.events.tell(leader, 'ok', state);
   }
@@ -121,6 +130,8 @@ export class FollowerPacing {
   private reasonFor(state: CharacterState): WaitReason | null {
     const condition = afflictionHolding(state.afflictions, this.config.movement);
     if (condition !== null) return condition;
+    // No `@wait` for this character's own bar in a room on a timer (`keepsMoving`).
+    if (keepsMoving(state)) return null;
     if (this.still.health) return 'health';
     return this.still.mana ? 'mana' : null;
   }
