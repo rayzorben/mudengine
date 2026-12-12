@@ -10105,6 +10105,7 @@ automation:
     darkLightSpent: '{stepName} is dark and your {lightName} is burned out.'
     barrierHeld: Door bash failed (door held).
     barrierHolding: The {barrier} is still closed; waiting here and trying again. {detail}
+    barrierOpensItself: The {barrier} is closed. The doors here open by themselves, so the walk waits here and tries it again until it opens.
     barrierNotAllowed: Door locked (forcing/picking disabled).
     barrierTooHard: Requires {wanted}; this character has {picklocks} picklocks and {strength} strength.
     barrierTooHurt: Too hurt to spend a bash on it.

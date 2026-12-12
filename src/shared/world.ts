@@ -543,6 +543,14 @@ export interface Requirement {
   tries?: number;
   /** A ship's passage's wait before it lands (`CommandWait`). */
   waits?: CommandWait;
+  /**
+   * A door the room's own spell opens (format 92): the share of the spell's
+   * ticks that open it for whoever stands on this side. The Great Pyramid's
+   * door floor prints `Doors on this level creak and thump!` each tick and
+   * nothing when a door opens, so a walk the door refuses waits and tries it
+   * again (`Barriers.holdAtBarrier`).
+   */
+  spellOpens?: { chance: number };
   /** What a try that moves nobody can take, and on what share of tries: the shovel, 2%. */
   breaks?: readonly CommandBreak[];
   /** Items passing it takes for good: the sceptre at the nexus. */

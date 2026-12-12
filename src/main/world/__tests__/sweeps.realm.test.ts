@@ -26,10 +26,13 @@ import { WorldGraph } from '../WorldGraph';
  * `go alley` at Rhudaur's Massive Doors 2/2519 is the east exit's alone
  * (`roomColumns.ts`, 2026-12-01), so on pmud the sweeps from 2/170 and 2/2570
  * reach the west alley's rooms later or not within twelve moves.
+ * The Great Pyramid's door floor is crossed by the doors its own spell opens
+ * (format 92, 2026-12-11), so on gmud the sweep from 12/2031 reaches 43 rooms
+ * where it reached 8; no other sampled sweep moved.
  */
 const MEASURED = {
   gmud: {
-    within: '4df39121086b6a3a',
+    within: '3b1388946b8a87d4',
     rows: { asked: 1638, resolved: 388, digest: '6d468d89b3de62ce' }
   },
   pmud: {

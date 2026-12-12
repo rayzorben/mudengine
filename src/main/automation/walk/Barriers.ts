@@ -1031,6 +1031,8 @@ export class Barriers {
    *   this is `fightHoldMs`'s argument in another shape: a floor under a hold
    *   whose end nobody here can bring about. Past `walk.barrierRetries` the
    *   walk stops the way it always did, saying which door and what it wanted.
+   *   The one door with no bound is one the room's own spell opens (below):
+   *   there the realm is working on the door.
    *
    * Said out loud once per barrier rather than once per round: a line every
    * five seconds about the same shut door is the chrome talking over the room.
@@ -1044,13 +1046,22 @@ export class Barriers {
      * at once, which is why it is here rather than beside each of them.
      */
     if (this.levers.fetchLever(step)) return;
-    if (this.barrierRounds >= tuning().walk.barrierRetries) {
+    /*
+     * A door the room's own spell opens (format 92) has no last round: the
+     * realm says it opens, the room prints nothing when it does, and the step
+     * sent each round is the one test of it. The Great Pyramid's door floor
+     * (Festus, 2026-12-11).
+     */
+    const opensItself = step.requirement?.spellOpens !== undefined;
+    if (!opensItself && this.barrierRounds >= tuning().walk.barrierRetries) {
       this.stopRefused(step, barrier);
       return;
     }
     if (this.barrierRounds === 0 && !this.walk.quiet()) {
       this.events.notice?.(
-        t('automation.walk.barrierHolding', { barrier, detail: this.barrierDetail(step) }),
+        opensItself
+          ? t('automation.walk.barrierOpensItself', { barrier })
+          : t('automation.walk.barrierHolding', { barrier, detail: this.barrierDetail(step) }),
         'door-stop'
       );
     }

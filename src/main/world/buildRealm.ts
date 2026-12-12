@@ -42,6 +42,7 @@ import { scriptLines } from './navigation/scriptWays';
 import { spellNegates, type NegateRow } from './navigation/scriptNegates';
 import { readTextblocks } from './navigation/textblock';
 import { spellWaysOf, type LandingSpell } from './navigation/scriptLandings';
+import { markSpellDoors } from './navigation/spellDoors';
 import { AskWays, askingMonsters } from './askWays';
 import { ItemWays, usedItems } from './itemWays';
 import { askTable, type BuiltAsk } from './mobAsks';
@@ -199,8 +200,9 @@ import { NO_PROTECTED_ROOMS, type ProtectedRooms } from './protectedRooms';
  * | 89 | **What a player's own spell makes.** The supply's runs held a monster's spell and an item's, and no spell a player casts, so the light ball (`Items` 1085) had a name and no row: its one source is illuminate, whose text block 4012 is `giveitem 1085`, in stock MajorMUD and gmud.zip. A carried one had no kind and no reach, and `AutoLight` answered *no light source in your inventory* over it. A spell with a magery type and a casting word (`BuiltSpell.mt` and `short`, the spells a class learns) is a run `{ k: 'cast', sp }` with what one cast makes, which gives each item it hands over a row and a source |
  * | 90 | **What a script takes before it hands an item over.** `BuiltItem.from` carried the owner, the words and the price, and no item the line asks for first, so a plan sent Festus to `ask sleazy shopkeeper brooch` for the glowing key without the opal brooch the line takes (`takeitem 811 1368:giveitem 808`, Paradigm 8/486, 2026-12-11). `BuiltItemFrom.t` is the items taken ahead of the first handing over and `c` the items only checked for; the plan fetches them first (`navigation/sources.ts`, `wantedFirst`) |
  * | 91 | **A room on a timer.** The realm runs a timer on the first floor of the Great Pyramid (12/1800 to 12/1920, 121 rooms, the same in stock MajorMUD and Paradigm), and a walk led through it stopped for a rest and for a member's `@wait` (Festus leading Cretin, 2026-12-12). `resources/world/keep-moving-rooms.csv` (`keepMovingRooms.ts`) names them, joined by map, room and name as the protected rooms are: `WorldRoom.keepMoving`, where no rest is taken and nothing waits for the party's health or mana |
+ * | 92 | **A door the room's own spell opens.** On the Great Pyramid's door floor (12/2002 to 12/2051, the same in stock MajorMUD and Paradigm) every `Door [1000 picklocks/strength]` was read as a wall, so a walk from 12/2002 to the room above the sphinx (12/2052) was planned through 12/2004's south door, which nothing opens, and refused as locked (Festus, 2026-12-11). The floor's spell 700 runs `random 2529` ten times a tick, a table of 53 `remoteaction <room> 0 0 <exit>` lines, and the server opens a `Door` a `remoteaction` names outright, from both sides. `BuiltExit.o` is the share of ticks that open the door for whoever stands on that side (`navigation/spellDoors.ts`, 104 sides in 49 rooms), read as `Requirement.spellOpens`; the router prices the wait and the walk tries the door again until it opens |
  */
-export const REALM_FORMAT = 91;
+export const REALM_FORMAT = 92;
 
 /**
  * The slowest room-spell way the file keeps (format 77), in ticks expected:
@@ -997,6 +999,8 @@ export interface BuiltExit {
   r: number;
   i?: string;
   a?: RequirementAction[];
+  /** The share of the room's own spell's ticks that open this door (format 92, `markSpellDoors`). */
+  o?: number;
 }
 
 /**
@@ -1770,6 +1774,12 @@ export function buildRealm(
   // The realm's own order where it numbers them, and the order the rows were
   // read in otherwise — which is what `any order` makes harmless.
   for (const found of byExit.values()) found.sort((a, b) => (a.index ?? 0) - (b.index ?? 0));
+
+  // The doors a room's own spell opens, marked on both sides (format 92).
+  markSpellDoors(
+    drafts.map((draft) => draft.room),
+    { blocks, spell: (id) => landingSpells.get(id) }
+  );
 
   const lines: string[] = [];
   let scripted = 0;

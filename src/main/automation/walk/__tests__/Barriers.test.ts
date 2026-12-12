@@ -618,3 +618,61 @@ describe('the ways the walk opens, told to the session (todo 62)', () => {
     expect(plain).not.toHaveBeenCalled();
   });
 });
+
+/*
+ * The Great Pyramid's door floor (Paradigm 12/2002, Festus, 2026-12-11): the
+ * room's own spell opens its locked doors and prints nothing when one opens.
+ */
+describe("a door the room's own spell opens (format 92)", () => {
+  const FLOOR = routeOf(
+    stepOf(1, 2, 'e', {
+      requirement: {
+        kind: 'door',
+        raw: 'Door [1000 picklocks/strength]',
+        pickDifficulty: 1000,
+        bashDifficulty: 1000,
+        spellOpens: { chance: 0.335 }
+      }
+    }),
+    stepOf(2, 3, 'e')
+  );
+  const OPENING = configWith({ movement: { openDoors: true, openTries: 1 } });
+  /** One round at the locked door: the step refused, then the wait. */
+  const round = (walker: ReturnType<typeof walkerOn>['walker']): void => {
+    walker.onBlock(wire('direction-failed', { barrier: 'door' }));
+    vi.advanceTimersByTime(TUNING.walk.barrierRetryMs + 200);
+  };
+
+  // Mutant: the rounds are counted against `barrierRetries` at this door too.
+  it('tries the door every round past the rounds another door gets, and walks on when it opens', () => {
+    const { walker, sent, notices } = walkerOn({}, OPENING);
+    walker.start(FLOOR, at(1, 1));
+    walker.onBlock(wire('direction-failed', { barrier: 'door' }));
+    vi.advanceTimersByTime(200);
+    walker.onBlock(wire('open-failed', { barrier: 'door', reason: 'locked' }));
+    vi.advanceTimersByTime(TUNING.walk.barrierRetryMs + 200);
+    for (let rounds = 0; rounds < TUNING.walk.barrierRetries + 3; rounds += 1) round(walker);
+    expect(walker.progress).toMatchObject({ status: 'walking' });
+    // The lock is asked once and the step is the test of every round after.
+    expect(moves(sent).filter((command) => command === 'open e')).toHaveLength(1);
+    expect(moves(sent).filter((command) => command === 'e').length).toBeGreaterThan(
+      TUNING.walk.barrierRetries + 3
+    );
+    expect(notices).toContain(t('automation.walk.barrierOpensItself', { barrier: 'door' }));
+    walker.onCharacter(at(1, 2));
+    settle();
+    expect(walker.progress).toMatchObject({ status: 'walking', done: 1 });
+  });
+
+  // Positive control for the test above: the same door without the mark stops.
+  it('still gives up on a locked door nothing opens', () => {
+    const { walker } = walkerOn({}, OPENING);
+    walker.start(GATED, at(1, 1));
+    walker.onBlock(wire('direction-failed', { barrier: 'door' }));
+    vi.advanceTimersByTime(200);
+    walker.onBlock(wire('open-failed', { barrier: 'door', reason: 'locked' }));
+    vi.advanceTimersByTime(TUNING.walk.barrierRetryMs + 200);
+    for (let rounds = 0; rounds < TUNING.walk.barrierRetries + 3; rounds += 1) round(walker);
+    expect(walker.progress.status).toBe('stopped');
+  });
+});

@@ -37,10 +37,18 @@ export function readExits(
      */
     const levers = readActions(exit.a);
     if (requirement !== null && levers.length > 0) requirement.actions = levers;
+    // The room's own spell opens this door on that share of its ticks (format 92).
+    const opens = requirement?.kind === 'door' ? asShare(exit.o) : null;
+    if (requirement !== null && opens !== null) requirement.spellOpens = { chance: opens };
     if (requirement !== null) join(requirement, exit.m);
     exits.push({ direction, map: exit.m, room: exit.r, requirement });
   }
   return firstTakesPhrase(exits);
+}
+
+/** A share of tries as the file states one: above 0 and at most 1, else null. */
+function asShare(raw: unknown): number | null {
+  return typeof raw === 'number' && raw > 0 && raw <= 1 ? raw : null;
 }
 
 /**

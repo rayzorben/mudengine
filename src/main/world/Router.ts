@@ -567,6 +567,26 @@ function forcedDoorCost(requirement: Requirement, traveller: Traveller): number 
 }
 
 /**
+ * What a door costs this traveller: nothing where a skill it may spend opens
+ * it, and where none does and the room's own spell opens it (format 92), the
+ * moves the wait would have walked, one tick over the share of ticks that
+ * open it. A door slower than `world.spellWayTicks` stays the wall, as a
+ * room spell that slow is no way (`spellWays`).
+ */
+function doorCost(requirement: Requirement, traveller: Traveller): number {
+  const forced = forcedDoorCost(requirement, traveller);
+  const ticks = openingTicks(requirement);
+  if (ticks === null || forced < tuning().world.wallCost) return forced;
+  return ticks > tuning().world.spellWayTicks ? forced : ticksAsMoves(ticks);
+}
+
+/** The ticks a door the room's own spell opens is expected to take, null where none does. */
+function openingTicks(requirement: Requirement | null | undefined): number | null {
+  const chance = requirement?.spellOpens?.chance;
+  return chance === undefined ? null : Math.ceil(1 / chance);
+}
+
+/**
  * Whether a skill this traveller may spend opens a keyed lock without its key,
  * so a plan fetches no key for it (the user, 2026-11-05: Rayzor was sent for
  * the rusty iron key at a `Key: 569 [or 41 picklocks/strength]` door with 43
@@ -1029,21 +1049,36 @@ export function runPenalty(
   return Math.min(nearWallCost, Math.round((runDeathCost * death) / remaining));
 }
 
-/** The moves a passage's wait would have walked: its ticks at `walk.passageTickMs` over `world.walkedStepMs`. */
-function waitedMoves(requirement: Requirement | null | undefined): number {
-  const ticks = requirement?.waits?.ticks ?? 0;
+/** The moves a wait of spell ticks would have walked: each at `walk.passageTickMs` over `world.walkedStepMs`. */
+function ticksAsMoves(ticks: number): number {
   return (ticks * tuning().walk.passageTickMs) / tuning().world.walkedStepMs;
 }
 
+/** The moves a passage's wait would have walked. */
+function waitedMoves(requirement: Requirement | null | undefined): number {
+  return ticksAsMoves(requirement?.waits?.ticks ?? 0);
+}
+
 /**
- * What steps count as moves (`Traveller.countsMoves`): one a step, a chance
- * way its tries, a passage the moves its wait would have walked. What the
+ * What one step counts as in moves: a chance way its tries, a passage the
+ * moves its wait would have walked, and a door the room's own spell opens
+ * the moves of its wait, whoever walks it: the count grades no skill.
+ */
+function stepMoves(requirement: Requirement | null | undefined): number {
+  return (
+    (requirement?.tries ?? 1) +
+    waitedMoves(requirement) +
+    ticksAsMoves(openingTicks(requirement) ?? 0)
+  );
+}
+
+/**
+ * What steps count as moves (`Traveller.countsMoves`, `stepMoves`). What the
  * most direct way is measured in, and the plan it has to beat.
  */
 export function movesOf(steps: ReadonlyArray<Pick<RouteStep, 'requirement'>>): number {
   let moves = 0;
-  for (const { requirement } of steps)
-    moves += (requirement?.tries ?? 1) + waitedMoves(requirement);
+  for (const { requirement } of steps) moves += stepMoves(requirement);
   return moves;
 }
 
@@ -1160,7 +1195,7 @@ function statedPenalty(requirement: Requirement | null, traveller: Traveller): n
       return gatedPrice(requirement, requirement.kind, traveller);
 
     case 'door':
-      return forcedDoorCost(requirement, traveller);
+      return doorCost(requirement, traveller);
 
     case 'key': {
       const has = requirement.keyId !== undefined && traveller.keys?.includes(requirement.keyId);
@@ -3236,7 +3271,7 @@ export class Router {
     const tries = exit.requirement?.tries ?? 1;
     const waited = waitedMoves(exit.requirement);
     if (traveller.countsMoves === true)
-      return refusedHere || penalty >= tuning().world.wallCost ? null : tries + waited;
+      return refusedHere || penalty >= tuning().world.wallCost ? null : stepMoves(exit.requirement);
 
     // A portal costs its penalty over a plain step, so the router prefers
     // ordinary corridors unless the teleport genuinely shortens the way.
