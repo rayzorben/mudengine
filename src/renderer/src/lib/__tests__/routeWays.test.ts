@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { wayCards } from '../routeWays';
+import { roundRefusal, wayCards } from '../routeWays';
 import type { Route, RouteStep } from '@shared/world';
 
 let room = 0;
@@ -65,9 +65,35 @@ describe('the cards the ways are offered on', () => {
     expect(wayCards(route([], { blocked: true, unlocks: route(road(2)) }))).toEqual([]);
   });
 
-  it('leaves the plan to the kept-out cards, and still offers the way back to the most direct', () => {
-    const choice = { words: ['vortex'], round: route(road(9)) };
-    const cards = wayCards(route(road(5), { direct, keptOut: choice }));
-    expect(cards.map((card) => card.way)).toEqual(['direct']);
+  /* The user, 2026-12-11: the way through and the way round are cards, with no ask. */
+  it('offers the way through what is kept out of and the way round it as cards', () => {
+    const through = route([step('Hills'), step('Vortex', { keptOut: 'vortex' })]);
+    const cards = wayCards({ ...through, keptOut: { words: ['vortex'], round: route(road(9)) } });
+    expect(cards.map((card) => card.way)).toEqual(['plan', 'keptOut']);
+    expect(cards[0]).toMatchObject({ through: ['vortex'], throughAt: ['Hills'] });
+    expect(cards[1]!.through).toEqual([]);
+  });
+
+  it('offers the one way with why nothing goes round it', () => {
+    const refused = route([], { blocked: true, reason: 'no way round' });
+    const plan = route(road(5), { keptOut: { words: ['vortex'], round: refused } });
+    expect(wayCards(plan).map((card) => card.way)).toEqual(['plan']);
+    expect(roundRefusal(plan)).toEqual(['no way round']);
+    expect(roundRefusal(route(road(5)))).toBeNull();
+    expect(
+      roundRefusal(route(road(5), { keptOut: { words: [], round: route(road(9)) } }))
+    ).toBeNull();
+  });
+
+  it('reads a way by its chance of coming through, deadly where a room on it kills', () => {
+    const chances = { run: 1, walk: 0.9, level: 'safe' as const };
+    const deadly = route([step('Pit', { lair: true, danger: 1, deadly: true })], { chances });
+    const cards = wayCards(route(road(5), { chances, another: route(road(7)), direct: deadly }));
+    expect(cards.map((card) => [card.way, card.level, card.survives])).toEqual([
+      ['direct', 'deadly', 0.9],
+      ['plan', 'safe', 0.9],
+      // A way whose fights have not run is unknown, never safe.
+      ['another', null, null]
+    ]);
   });
 });

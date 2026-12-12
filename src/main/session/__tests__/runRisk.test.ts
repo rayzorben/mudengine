@@ -297,29 +297,37 @@ describe('the risk of running past a room’s wanderers', () => {
   });
 });
 
+const LEVELS = { safeAbove: 0.6, riskyAbove: 0.25 };
+
 describe('a route’s chances, run and walked', () => {
   it('runs past and fights through every lair that attacks on sight', () => {
-    expect(chancesOf(ROUTE, parts())).toEqual({
+    expect(chancesOf(ROUTE, parts(), LEVELS)).toEqual({
       run: expect.closeTo(0.956),
-      walk: 0.5
+      walk: 0.5,
+      level: 'risky'
     });
   });
 
   it('walks past a lair whose monsters do not attack on sight', () => {
     const polite = { name: 'trader', disposition: 'passive' } as unknown as MobEntity;
-    expect(chancesOf(ROUTE, parts(holding(polite))).walk).toBe(1);
+    expect(chancesOf(ROUTE, parts(holding(polite)), LEVELS).walk).toBe(1);
   });
 
   it('fights a wanderer at its chance', () => {
-    const walk = chancesOf(ROUTE, parts({ ...wandering(named('thug')), mobOdds: () => run(0.9) }));
+    const walk = chancesOf(
+      ROUTE,
+      parts({ ...wandering(named('thug')), mobOdds: () => run(0.9) }),
+      LEVELS
+    );
     expect(walk.walk).toBeCloseTo(0.5 * (1 - 0.1 * 0.5));
   });
 
   it('is unread while a fight has not run', () => {
     const pending = (): Odds => ({ kind: 'pending' });
-    expect(chancesOf(ROUTE, parts({ lairOdds: pending, passOdds: pending }))).toEqual({
+    expect(chancesOf(ROUTE, parts({ lairOdds: pending, passOdds: pending }), LEVELS)).toEqual({
       run: null,
-      walk: null
+      walk: null,
+      level: null
     });
   });
 
@@ -327,11 +335,12 @@ describe('a route’s chances, run and walked', () => {
     const bare: Route = { steps: [step('17/3', '17/5')], cost: 1, blocked: false } as Route;
     const laid = withChances(
       { ...ROUTE, otherWay: bare, keptOut: { words: ['vortex'], round: bare } },
-      parts()
+      parts(),
+      LEVELS
     );
     expect(laid.chances?.walk).toBe(0.5);
-    expect(laid.otherWay?.chances).toEqual({ run: 1, walk: 1 });
-    expect(laid.keptOut?.round.chances).toEqual({ run: 1, walk: 1 });
+    expect(laid.otherWay?.chances).toEqual({ run: 1, walk: 1, level: 'safe' });
+    expect(laid.keptOut?.round.chances).toEqual({ run: 1, walk: 1, level: 'safe' });
   });
 });
 

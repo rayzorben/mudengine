@@ -31,6 +31,7 @@ export {
 } from './routeBlocks';
 import type { Verdict } from './verdict';
 import type { RoomNickname } from './roomNicknames';
+import type { SurvivalLevel } from './survival';
 import type { RowPeace } from './mobRules';
 import type { Denomination } from './character';
 import type { CoinMaxima } from './coins';
@@ -4217,6 +4218,8 @@ export function asRoomIds(value: unknown, limit: number): RoomId[] | null {
 export interface RouteChances {
   run: number | null;
   walk: number | null;
+  /** How `walk` reads on the character's own scale (`automation.combat`); null with it. */
+  level: SurvivalLevel | null;
 }
 
 /** An item a window asks main to fetch: the realm's id and name for it. */

@@ -117,6 +117,14 @@ export interface SurvivalLevels {
   riskyAbove: number;
 }
 
+/** The levels a character's own settings draw (`automation.combat`). */
+export function oddsLevels(combat: {
+  safeOddsAbove: number;
+  riskyOddsAbove: number;
+}): SurvivalLevels {
+  return { safeAbove: combat.safeOddsAbove, riskyAbove: combat.riskyOddsAbove };
+}
+
 export interface SurvivalInput {
   hp: number;
   hpMax: number;

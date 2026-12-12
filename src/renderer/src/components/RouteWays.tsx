@@ -1,33 +1,39 @@
 /**
- * The ways to a room, as cards under the route panel's head: one each, its
- * steps the largest figure, then how many more that is than the fewest, what
- * its lairs cost and what it gets or crosses. The card of the way on screen
- * is pressed and says so; pressing another puts that way on screen. Nothing
- * is walked by a card. See `mudengine-ui` › `parts/map.md`, *The ways are
- * cards under the head*.
+ * The ways to a room, as a rail of cards down the route panel's left side:
+ * one each, tinted by how survivable walking it is, its steps the largest
+ * figure, then how many more that is than the fewest, its chance of coming
+ * through, what its lairs cost and what it gets or crosses. The card of the
+ * way on screen is pressed and says so; pressing another puts that way on
+ * screen. Nothing is walked by a card. See `mudengine-ui` › `parts/map.md`,
+ * *The ways are a rail of cards*.
  */
-import Icon from './Icon';
+import Icon, { type IconName } from './Icon';
 import { keepFocus } from '../lib/focus';
 import { t } from '../lib/i18n';
+import { percent } from '../lib/outlook';
 import { GRADE_TONE, shareGrade } from '../lib/route';
 import { wayName, type Way } from '../lib/routeViews';
 import type { WayCard } from '../lib/routeWays';
 
 interface RouteWaysProps {
   cards: readonly WayCard[];
-  /** The way on screen, which may be none of the cards' (a kept-out pick). */
+  /** The way on screen. */
   chosen: Way;
   onChoose(way: Way): void;
+  /** Why no way goes round what the plan crosses (`roundRefusal`); null where one does. */
+  noRound: readonly string[] | null;
 }
 
 interface WayChip {
   key: string;
   tone: 'bad' | 'warn' | 'off';
   words: string;
+  icon?: IconName;
+  title?: string;
 }
 
 /** A card's chips: the room that kills or its worst lair, its lairs, then what it gets, spends and crosses. */
-function chipsOf({ facts, gets, uses, through }: WayCard): WayChip[] {
+function chipsOf({ facts, gets, uses, through, throughAt }: WayCard): WayChip[] {
   const chips: WayChip[] = [];
   const grade = shareGrade(facts.worst, facts.deadly);
   if (facts.deadly) chips.push({ key: 'worst', tone: 'bad', words: t('cards.route.stepDeadly') });
@@ -51,6 +57,7 @@ function chipsOf({ facts, gets, uses, through }: WayCard): WayChip[] {
     chips.push({
       key: 'unweighed',
       tone: 'off',
+      icon: 'help',
       words:
         facts.unweighed === 1
           ? t('cards.route.keptOut.unweighed.one')
@@ -62,20 +69,31 @@ function chipsOf({ facts, gets, uses, through }: WayCard): WayChip[] {
     chips.push({
       key: 'gets',
       tone: 'warn',
+      icon: 'key',
       words: t('cards.route.fetch.title', { itemName: gets })
     });
   if (uses !== null)
-    chips.push({ key: 'uses', tone: 'off', words: t('cards.route.ways.uses', { itemList: uses }) });
+    chips.push({
+      key: 'uses',
+      tone: 'off',
+      icon: 'bolt',
+      words: t('cards.route.ways.uses', { itemList: uses })
+    });
   if (through.length > 0)
     chips.push({
       key: 'through',
-      tone: 'warn',
-      words: t('cards.route.keptOut.through', { wordList: through.join(', ') })
+      tone: 'bad',
+      icon: 'alertTriangle',
+      words: t('cards.route.keptOut.through', { wordList: through.join(', ') }),
+      // The room each way in leaves, so a crossing at an unexpected vortex is in view (todo 806).
+      title: t('cards.route.keptOut.crossesAt', {
+        roomList: throughAt.map((room) => room ?? t('cards.route.keptOut.hereRoom')).join(', ')
+      })
     });
   return chips;
 }
 
-export default function RouteWays({ cards, chosen, onChoose }: RouteWaysProps) {
+export default function RouteWays({ cards, chosen, onChoose, noRound }: RouteWaysProps) {
   if (cards.length === 0) return null;
   // *Fewest steps* is said only where another card takes more.
   const differ = cards.some((card) => card.more > 0);
@@ -89,6 +107,7 @@ export default function RouteWays({ cards, chosen, onChoose }: RouteWaysProps) {
           <button
             aria-pressed={on}
             className="route-way route-way-card"
+            data-level={card.level ?? 'unread'}
             data-way={card.way}
             key={card.way}
             onClick={() => onChoose(card.way)}
@@ -100,19 +119,31 @@ export default function RouteWays({ cards, chosen, onChoose }: RouteWaysProps) {
             <span className="route-way-steps">
               <strong>{steps}</strong>{' '}
               {steps === 1 ? t('cards.route.ways.steps.one') : t('cards.route.ways.steps.many')}
+              {(card.more > 0 || differ) && (
+                <span className="route-way-cost">
+                  {card.more === 0
+                    ? t('cards.route.ways.fewest')
+                    : card.more === 1
+                      ? t('cards.route.ways.more.one')
+                      : t('cards.route.ways.more.many', { count: card.more })}
+                </span>
+              )}
             </span>
-            {(card.more > 0 || differ) && (
-              <span className="route-way-cost">
-                {card.more === 0
-                  ? t('cards.route.ways.fewest')
-                  : card.more === 1
-                    ? t('cards.route.ways.more.one')
-                    : t('cards.route.ways.more.many', { count: card.more })}
+            {/* The chance of coming through, as the bar every card is tinted by. */}
+            <span className="route-way-odds">
+              <span aria-hidden="true" className="route-way-meter">
+                {card.survives !== null && (
+                  <span style={{ inlineSize: `${percent(card.survives)}%` }} />
+                )}
               </span>
-            )}
+              {card.survives === null
+                ? t('cards.route.ways.survivesUnread')
+                : t('cards.route.ways.survives', { percent: percent(card.survives) })}
+            </span>
             <span className="route-way-chips">
               {chipsOf(card).map((chip) => (
-                <span className={`chip ${chip.tone}`} key={chip.key}>
+                <span className={`chip ${chip.tone}`} key={chip.key} title={chip.title}>
+                  {chip.icon !== undefined && <Icon name={chip.icon} />}
                   {chip.words}
                 </span>
               ))}
@@ -126,6 +157,12 @@ export default function RouteWays({ cards, chosen, onChoose }: RouteWaysProps) {
           </button>
         );
       })}
+      {noRound !== null && (
+        <div className="route-no-round">
+          <strong>{t('cards.route.keptOut.noRound')}</strong>
+          {noRound.length > 0 && <span>{noRound.join('; ')}</span>}
+        </div>
+      )}
     </div>
   );
 }

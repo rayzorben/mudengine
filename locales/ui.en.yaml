@@ -5276,10 +5276,13 @@ cards:
     stepLair: 'lair · {percent}%'
     # A room with no lair where monsters were timed coming in, priced by them.
     stepRoad: 'monsters come through · {percent}%'
-    # The ways to a room, a card each under the head (`RouteWays`).
+    # The ways to a room, a card each down the panel's left side (`RouteWays`).
     ways:
       ask: Choose a way
       going: Going this way
+      # The chance of coming through alive, walked; the second while a fight on it has not run.
+      survives: '{percent}% survivable'
+      survivesUnread: '?% survivable'
       # After the card's large figure.
       steps:
         one: step
@@ -5299,7 +5302,7 @@ cards:
       another: the different way
       direct: the most direct way
       keyed: the way through, after fetching the item
-      keptOut: the way around
+      keptOut: the way around what you avoid
     usedHere: 'here, in {roomName}'
     spendsOnce: single use
     spendsUses: '{useCount} uses'
@@ -5314,26 +5317,14 @@ cards:
       drawFirst: 'The fare is taken from what you carry, {purse}: the walk goes to a bank first to
         withdraw {short}.'
     keptOut:
-      ask: 'This way crosses {wordList}, which you avoid. Choose a way:'
-      groupAria: The way through {wordList}, or the way around it
       through: 'Through {wordList}'
       crossesAt: 'at {roomList}'
       hereRoom: where you stand
-      round: Around it
-      roundFetching: Around it, fetching {itemList} first
-      noRound: No way around
-      chooseFirst: Choose the way through or the way around first.
-      deadly: 'expected to kill you at {roomName}'
+      noRound: No way around what you avoid
       noLairs: no lairs on the way
       unweighed:
         one: 1 lair not weighed
         many: '{count} lairs not weighed'
-      wanderersUnweighed:
-        one: 1 room of wanderers not weighed
-        many: '{count} rooms of wanderers not weighed'
-      spells:
-        one: 1 room spell
-        many: '{count} room spells'
     stepKeptOut: 'avoided: {word}'
     stepKeptOutTitle: On your Places to Avoid list
     collectRequiredTooltip: This way assumes you carry it, so it is fetched first.

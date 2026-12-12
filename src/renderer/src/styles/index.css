@@ -13907,10 +13907,9 @@ button.gear-clear {
 }
 
 /*
- * The way through what the player keeps out of and the way round it (todo
- * 806): two cards side by side, one question, the pick drawn tonal — never a
- * fill, since Walk is the panel's one filled control — and never a border
- * colour.
+ * A question about the way with its answer as cards (`FareAsk`), and the
+ * card the ways share. The pick is drawn tonal: never a fill, since Walk is
+ * the panel's one filled control, and never a border colour.
  */
 .route-choice {
   display: grid;
@@ -13951,24 +13950,118 @@ button.gear-clear {
 }
 
 /*
- * The ways to a room, a card each under the head (the user, 2026-12-10, from
- * the route planner mockups): the same tonal card, narrower, its steps the
- * largest figure on it. The pressed card is the way on screen and says so in
- * the accent, under its chips.
+ * A plan on screen (the user, 2026-12-11, from mockup B): the ways are a rail
+ * of cards down the left, and the head, the map and the way's detail take the
+ * rest. The panel is a fixed box then, so pressing a card moves nothing: the
+ * rail scrolls by itself, the map keeps three fifths of the height and the
+ * detail under it scrolls with the summary and its presses held at its foot.
+ */
+.route-panel[data-plan='true'] {
+  height: 80vh;
+  max-height: 80vh;
+}
+
+.route-panel[data-plan='true'] .route-body {
+  flex: 1 1 0;
+  overflow: hidden;
+  padding: 0;
+}
+
+.route-panel[data-plan='true'] .route-body > :not(.route-result) {
+  margin: 8px var(--gap) 0;
+}
+
+.route-result {
+  display: flex;
+  flex: 1 1 0;
+  min-height: 0;
+}
+
+.route-main {
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column;
+  min-height: 0;
+  min-width: 0;
+  padding: 8px var(--gap) 0;
+}
+
+.route-main > .route-map {
+  flex: 3 1 0;
+  height: auto;
+  min-height: 120px;
+}
+
+.route-detail {
+  display: flex;
+  flex: 2 1 0;
+  flex-direction: column;
+  min-height: 0;
+  overflow-y: auto;
+}
+
+.route-detail > * {
+  flex: 0 0 auto;
+}
+
+/* Drawn last and held at the foot; opaque, since the steps scroll under it. */
+.route-detail > .route-summary {
+  background: var(--ink-card);
+  border-top: var(--rule) solid var(--ink-line);
+  bottom: 0;
+  margin: auto 0 0;
+  order: 1;
+  padding: 8px 0;
+  position: sticky;
+}
+
+/*
+ * The ways to a room, a card each (the user, 2026-12-10), down the left and
+ * tinted by how survivable walking each is (2026-12-11): green safe, amber
+ * risky, red deadly on the character's own scale, and no hue where a fight
+ * on it has not run. The steps are the largest figure. The pressed card is
+ * the way on screen: a deeper tint of its own hue, and it says so.
  */
 .route-ways {
-  display: grid;
+  background: color-mix(in srgb, var(--ink-void) 55%, transparent);
+  display: flex;
+  flex: 0 0 270px;
+  flex-direction: column;
   gap: 8px;
-  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
-  padding: 4px 0 8px;
+  overflow-y: auto;
+  padding: var(--gap);
 }
 
 .route-way-card {
-  gap: 3px;
+  --way-hue: var(--text-lo);
+  background: color-mix(in srgb, var(--way-hue) var(--tone-weak), var(--ink-raised));
+  flex: 0 0 auto;
+  gap: 4px;
+}
+
+.route-way-card[data-level='safe'] {
+  --way-hue: var(--ok);
+}
+
+.route-way-card[data-level='risky'] {
+  --way-hue: var(--pending);
+}
+
+.route-way-card[data-level='deadly'] {
+  --way-hue: var(--danger);
+}
+
+.route-way-card:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--way-hue) var(--tone), var(--ink-raised));
+}
+
+.route-way-card[aria-pressed='true'],
+.route-way-card[aria-pressed='true']:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--way-hue) var(--tone-strong), var(--ink-raised));
 }
 
 .route-way-name {
-  color: var(--text-lo);
+  color: var(--text);
   font-size: var(--font-micro);
 }
 
@@ -13977,7 +14070,8 @@ button.gear-clear {
 }
 
 .route-way-card[aria-pressed='true'] > .route-way-name {
-  color: var(--accent);
+  color: var(--text-hi);
+  font-weight: 600;
 }
 
 .route-way-steps {
@@ -13990,20 +14084,147 @@ button.gear-clear {
   line-height: 1.1;
 }
 
+.route-way-steps > .route-way-cost::before {
+  content: ' · ';
+}
+
+/* The chance of coming through, as a bar in the card's hue and the figure. */
+.route-way-odds {
+  align-items: center;
+  align-self: stretch;
+  color: var(--way-hue);
+  display: flex;
+  font-size: var(--font-micro);
+  font-weight: 600;
+  gap: 8px;
+}
+
+.route-way-meter {
+  background: var(--ink-void);
+  border-radius: var(--r-pill);
+  flex: 1 1 0;
+  height: 6px;
+  overflow: hidden;
+}
+
+.route-way-meter > span {
+  background: var(--way-hue);
+  border-radius: inherit;
+  display: block;
+  height: 100%;
+}
+
 .route-way-chips {
   display: flex;
   flex-wrap: wrap;
   gap: 4px;
 }
 
+/* Sentences on a card, so in sentence case; an icon sits at the words' size. */
+.route-way-chips > .chip {
+  align-items: center;
+  display: inline-flex;
+  font-weight: 500;
+  gap: 4px;
+  letter-spacing: 0;
+  text-align: left;
+  text-transform: none;
+}
+
+.route-way-chips > .chip.off {
+  background: color-mix(in srgb, var(--ink-void) 45%, transparent);
+  border-color: transparent;
+  color: var(--text);
+}
+
+.route-way-chips > .chip > svg {
+  flex: 0 0 auto;
+  height: 1em;
+  width: 1em;
+}
+
 .route-way-going {
   align-items: center;
-  color: var(--accent);
+  color: var(--text-hi);
   display: inline-flex;
   font-size: var(--font-micro);
   font-weight: 600;
   gap: 4px;
-  margin-top: auto;
+}
+
+/* Why nothing goes round what the plan crosses: a card that is not a way. */
+.route-no-round {
+  background: color-mix(in srgb, var(--danger) var(--tone-weak), transparent);
+  border-radius: var(--r-card);
+  color: var(--text);
+  display: grid;
+  font-size: var(--font-micro);
+  gap: 2px;
+  padding: 8px 12px;
+}
+
+.route-no-round > strong {
+  color: var(--danger);
+}
+
+/*
+ * A window too narrow for the rail beside a map: the cards go back to a row
+ * above the head and the panel scrolls as one, as it did.
+ */
+@media (max-width: 1100px) {
+  .route-panel[data-plan='true'] {
+    height: auto;
+  }
+
+  .route-panel[data-plan='true'] .route-body {
+    flex: 0 1 auto;
+    overflow-y: auto;
+    padding: 8px var(--gap);
+  }
+
+  .route-panel[data-plan='true'] .route-body > :not(.route-result) {
+    margin: 0;
+  }
+
+  .route-result {
+    flex: 0 0 auto;
+    flex-direction: column;
+  }
+
+  .route-ways {
+    background: none;
+    flex: 0 0 auto;
+    flex-flow: row wrap;
+    overflow: visible;
+    padding: 0 0 8px;
+  }
+
+  .route-ways > .route-choice-ask {
+    flex: 1 0 100%;
+  }
+
+  .route-way-card {
+    flex: 1 1 150px;
+  }
+
+  .route-main {
+    flex: 0 0 auto;
+    padding: 0;
+  }
+
+  .route-main > .route-map {
+    flex: 0 0 auto;
+    height: clamp(120px, calc(60vh - 440px), 210px);
+  }
+
+  .route-detail {
+    flex: 0 0 auto;
+    overflow: visible;
+  }
+
+  .route-detail > .route-summary {
+    position: static;
+  }
 }
 
 /*

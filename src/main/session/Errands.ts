@@ -55,6 +55,7 @@ import { KeptRunner } from './KeptRunner';
 import { soughtRooms } from './soughtRooms';
 import { wanderersOf } from './wanderersIn';
 import { withChances } from './routeChances';
+import { oddsLevels } from '../../shared/survival';
 import type { RunRisk } from '../../shared/runPass';
 import type { HuntLearned } from './huntExtra';
 import type { HuntRating } from './huntRater';
@@ -2769,7 +2770,9 @@ export class Errands implements SessionModule {
     // A route planned to be read carries each way's chance for its buttons (todo 23).
     const parts = options.alternatives === true ? this.runParts(this.tracker.current) : null;
     const read = this.withFare(way, kind, options);
-    return parts === null ? read : withChances(read, parts);
+    return parts === null
+      ? read
+      : withChances(read, parts, oddsLevels(this.automationConfig.combat));
   }
 }
 

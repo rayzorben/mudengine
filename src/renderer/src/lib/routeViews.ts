@@ -68,7 +68,10 @@ export function plannedWays(route: Route): Array<{ way: Way; route: Route }> {
     { way: 'another', route: route.another },
     { way: 'carrying', route: route.carrying },
     { way: 'viaItem', route: route.viaItem },
-    { way: 'keyed', route: route.unlocks }
+    { way: 'keyed', route: route.unlocks },
+    // The way round what the plan crosses, as it would be walked. Where none
+    // is, `roundRefusal` says why: a refusal with no steps avoids nothing.
+    { way: 'keptOut', route: roundWay(route) ?? undefined }
   ];
   return all.flatMap(({ way, route: one }) => (one === undefined ? [] : [{ way, route: one }]));
 }
@@ -166,8 +169,8 @@ export function areasBetween(steps: readonly RouteStep[], cuts: readonly number[
  *
  * It is the opening whatever it crosses (the user, 2026-12-10: the most
  * direct way all of the time), a way or place the player keeps out of too:
- * its steps wear the word, and the two kept-out cards stay above it for the
- * way weighed for danger and the way round.
+ * its steps wear the word, its card says what it crosses, and the way round
+ * is another card (`wayCards`).
  */
 export function openingWay(route: Route | null): Way {
   if (route === null) return 'plan';
@@ -185,16 +188,6 @@ export function named(items: ReadonlyArray<{ name: string }>): string {
 function opensDirect(route: Route): boolean {
   const direct = route.direct;
   return direct !== undefined && !direct.blocked && direct.steps.length > 0;
-}
-
-/**
- * Whether a walk still waits on the pick between the way through what the
- * player keeps out of and the way round (`Route.keptOut`, todo 806). The most
- * direct way on screen is itself the pick: it is neither of the two cards'
- * ways, and its card names what it crosses.
- */
-export function awaitsKeptOutPick(route: Route | null, chosen: Way, picked: boolean): boolean {
-  return route?.keptOut !== undefined && !picked && chosen !== 'direct';
 }
 
 /** The word most rooms of a leg carry, the first of equals. */

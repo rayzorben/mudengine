@@ -11,7 +11,6 @@ import RouteFetchStep from './RouteFetchStep';
 import RouteRefusal from './RouteRefusal';
 import RouteWays from './RouteWays';
 import { type RouteStepsProps } from './RouteSteps';
-import { keptOutRooms } from '../lib/route';
 import {
   FETCH_ALL,
   fetchedItems,
@@ -23,17 +22,13 @@ import {
 } from '../lib/routeFetch';
 import {
   ROUTE_VIEW_LABEL,
-  factsOf,
-  named,
-  awaitsKeptOutPick,
   openingWay,
   plannedWays,
-  roundWay,
   wayName,
   wayRoute,
   type Way
 } from '../lib/routeViews';
-import { wayCards } from '../lib/routeWays';
+import { roundRefusal, wayCards } from '../lib/routeWays';
 import { ROUTE_VIEWS, type RouteView } from '@shared/config';
 import { percent } from '../lib/outlook';
 import { useHotkeys } from '../hooks/useHotkeys';
@@ -55,7 +50,6 @@ import {
   fareOverShare,
   describeBlock,
   DIRECTION_NAME,
-  itemsWanted,
   lairsAlong,
   needsAlong,
   roomId,
@@ -76,62 +70,6 @@ import type { PlannedHere } from '../hooks/useSlideOuts';
 import type { FoundRoom } from '@shared/destinations';
 import type { RoomNickname } from '@shared/roomNicknames';
 import { nicknamedLabel, nicknameMarks } from '../lib/nicknames';
-
-/**
- * What walking a way is expected to cost, in words, for the two ways a kept-out
- * choice sets side by side (todo 806): the lairs the router priced it by — a
- * room expected to kill named outright, else how many and the worst share of
- * the bar — then the traps and the room spells. The figures the head draws for
- * the way on screen, for both ways at once.
- */
-function survival(way: Route): string {
-  const lairs = lairsAlong(way.steps);
-  const traps = trapsAlong(way.steps);
-  const spells = (way.hazards ?? []).filter((hazard) => hazard.corridor === undefined).length;
-  // A lair nobody could weigh is not a lair that costs nothing.
-  const unweighed = factsOf(way.steps).unweighed;
-  // Nor are wanderers whose fights have not run (todo 25).
-  const wandering = way.steps.filter((step) => step.wanderersUnweighed === true).length;
-  const parts = [
-    lairs.deadly !== null
-      ? t('cards.route.keptOut.deadly', { roomName: lairs.deadly.name })
-      : lairs.count === 0
-        ? unweighed > 0
-          ? null
-          : t('cards.route.keptOut.noLairs')
-        : [
-            lairs.count === 1
-              ? t('cards.route.lairs.one')
-              : t('cards.route.lairs.many', { lairCount: lairs.count }),
-            lairs.worst === null
-              ? null
-              : t('cards.route.lairWorst', { percent: Math.round(lairs.worst * 100) })
-          ]
-            .filter((part) => part !== null)
-            .join(' · '),
-    unweighed === 0
-      ? null
-      : unweighed === 1
-        ? t('cards.route.keptOut.unweighed.one')
-        : t('cards.route.keptOut.unweighed.many', { count: unweighed }),
-    wandering === 0
-      ? null
-      : wandering === 1
-        ? t('cards.route.keptOut.wanderersUnweighed.one')
-        : t('cards.route.keptOut.wanderersUnweighed.many', { count: wandering }),
-    traps.count === 0
-      ? null
-      : traps.count === 1
-        ? t('cards.route.traps.one')
-        : t('cards.route.traps.many', { trapCount: traps.count }),
-    spells === 0
-      ? null
-      : spells === 1
-        ? t('cards.route.keptOut.spells.one')
-        : t('cards.route.keptOut.spells.many', { count: spells })
-  ];
-  return parts.filter((part) => part !== null).join(' · ');
-}
 
 /** The ways main planned beside the plan, any of which may be on screen (`plannedWays`). */
 function alternativesOf(route: Route): ReadonlyArray<Route> {
@@ -326,14 +264,6 @@ export default function RoutePanel({
    */
   const [asked, setChosen] = useState<Way | null>(null);
   const chosen: Way = asked ?? openingWay(route);
-  /**
-   * Which of the two ways a kept-out choice offers the reader has picked
-   * (todo 806): through what `movement.keepOutOf` names, or round it. Null
-   * until they pick, and neither walks until then. The most direct way the
-   * panel opens on walks without a pick (`awaitsKeptOutPick`). Dropped with
-   * the plan.
-   */
-  const [crossing, setCrossing] = useState<'through' | 'round' | null>(null);
   /** Whether the reader said to pay a way's fares over their share (`Route.fare`). */
   const [paying, setPaying] = useState(false);
   /**
@@ -373,6 +303,7 @@ export default function RoutePanel({
   const stopping = stopShort ?? arrival?.stopBefore === true;
   /** The ways to choose between, a card each under the head (`RouteWays`). */
   const ways = useMemo(() => (route === null ? [] : wayCards(route)), [route]);
+  const noRound = useMemo(() => (route === null ? null : roundRefusal(route)), [route]);
   /** Folded runs of same-reading rooms that have been opened, by first step. */
   const [unfolded, setUnfolded] = useState<ReadonlySet<number>>(() => new Set());
   const toggleRun = useCallback(
@@ -565,7 +496,6 @@ export default function RoutePanel({
   useEffect(() => {
     setPicked(null);
     setChosen(null);
-    setCrossing(null);
     setPaying(false);
     setUnfolded(new Set());
     setFetching(FETCH_ALL);
@@ -670,12 +600,6 @@ export default function RoutePanel({
         onClose();
         return;
       }
-      // A way through what the player keeps out of is walked only once they
-      // have chosen between it and the way round (todo 806).
-      if (awaitsKeptOutPick(route, chosen, crossing !== null)) {
-        setRefused(t('cards.route.keptOut.chooseFirst'));
-        return;
-      }
       if (route?.fare !== undefined && fareOverShare(route.fare) && !paying) {
         setRefused(t('cards.route.fare.payFirst'));
         return;
@@ -727,8 +651,8 @@ export default function RoutePanel({
        * it once on the next press. Drawn to the room before, it stopped two
        * short (todo 157).
        */
-      // And the kept-out choice taken off: it has been made, and main walks
-      // no route still carrying one (todo 806).
+      // And the kept-out choice taken off: the way on screen is the choice,
+      // and main walks no route still carrying one (todo 806).
       // And the fare's answer with it: main walks no way over the share unanswered.
       const way = chosenWay(trimmed ?? plan);
       const walked: Route = paying ? farePaid(way) : way;
@@ -765,20 +689,7 @@ export default function RoutePanel({
         })
         .catch((error) => setRefused(errorMessage(error)));
     },
-    [
-      fetches,
-      fetching,
-      chosen,
-      crossing,
-      paying,
-      forLoop,
-      stopping,
-      onCollectThenWalk,
-      onWalk,
-      onClose,
-      route,
-      shown
-    ]
+    [fetches, fetching, paying, forLoop, stopping, onCollectThenWalk, onWalk, onClose, route, shown]
   );
 
   /**
@@ -813,11 +724,9 @@ export default function RoutePanel({
     [forLoop, onPeek, shown, walk]
   );
 
-  /** Whether a kept-out choice is still waiting on the reader. See `crossing`. */
+  /** Whether a fare over the share is still waiting on the reader's answer. */
   const fare = route?.fare;
-  const choosing =
-    awaitsKeptOutPick(route, chosen, crossing !== null) ||
-    (fare !== undefined && fareOverShare(fare) && !paying);
+  const choosing = fare !== undefined && fareOverShare(fare) && !paying;
   /** True when there is a plan on screen that could actually be walked. */
   const walkable = shown !== null && !shown.blocked && shown.steps.length > 0 && !choosing;
 
@@ -847,6 +756,7 @@ export default function RoutePanel({
         aria-label={t('cards.route.dialogLabel')}
         aria-modal="true"
         className="surface route-panel"
+        data-plan={route !== null && shown !== null}
         onMouseDown={(event) => event.stopPropagation()}
         role="dialog"
         onSubmit={(event: FormEvent) => {
@@ -959,246 +869,170 @@ export default function RoutePanel({
 
           {route !== null && shown !== null ? (
             <div className="route-result">
-              <div className="route-head">
-                <strong>
-                  {target === null
-                    ? null
-                    : nicknamedLabel({ name: target.name, nickname: arrival })}
-                </strong>
-                <span className="chip off">
-                  {target?.map}/{target?.room}
-                </span>
-                {nicknameMarks(arrival).map((mark) => (
-                  <span className="chip off" key={mark}>
-                    {mark}
+              {/* Which way is on screen and what else main planned, a card
+              each down the left (the user, 2026-12-11, from mockup B). The
+              way through what is kept out of and the way round it are two
+              of them, so nothing is asked before a walk. */}
+              <RouteWays cards={ways} chosen={chosen} noRound={noRound} onChoose={setChosen} />
+              <div className="route-main">
+                <div className="route-head">
+                  <strong>
+                    {target === null
+                      ? null
+                      : nicknamedLabel({ name: target.name, nickname: arrival })}
+                  </strong>
+                  <span className="chip off">
+                    {target?.map}/{target?.room}
                   </span>
-                ))}
-                {/*
+                  {nicknameMarks(arrival).map((mark) => (
+                    <span className="chip off" key={mark}>
+                      {mark}
+                    </span>
+                  ))}
+                  {/*
               What the realm data says about the room being planned to, so a
               room clicked on the map or picked from the search says what it
               is before anybody walks there -- a shop, a lair, and which ways
               lead out of it. A room elsewhere has no card; this is the place
               its facts were missing from.
             */}
-                {target?.shop !== undefined && (
-                  <span className="chip quiet">{t('cards.route.destination.shopChip')}</span>
-                )}
-                {target?.lair !== undefined && (
-                  <span className="chip warn">{t('cards.route.destination.lairChip')}</span>
-                )}
-                {target !== null && target.exits.length > 0 && (
-                  <span className="quiet">
-                    {t('cards.route.destination.exits', {
-                      exitList: target.exits
-                        .map(
-                          (exit) => DIRECTION_NAME[exit.direction as Direction] ?? exit.direction
-                        )
-                        .join(', ')
-                    })}
-                  </span>
-                )}
-                {/* How the way below is drawn; the setting picks the first (`ui.routeView`). */}
-                {shown !== null && shown.steps.length > 0 && (
-                  <span
-                    aria-label={t('cards.route.view.toggleAria')}
-                    className="route-view-toggle"
-                    role="group"
-                    title={t('cards.route.view.toggleTooltip')}
-                  >
-                    {ROUTE_VIEWS.map((key) => (
-                      <button
-                        aria-pressed={view === key}
-                        data-view={key}
-                        key={key}
-                        onClick={() => setView(key)}
-                        onMouseDown={keepFocus}
-                        type="button"
-                      >
-                        {ROUTE_VIEW_LABEL[key]}
-                      </button>
-                    ))}
-                  </span>
-                )}
-              </div>
-
-              {/* Which way is on screen and what else main planned, a card
-              each (the user, 2026-12-10, from the route planner mockups). */}
-              <RouteWays cards={ways} chosen={chosen} onChoose={setChosen} />
-
-              {/*
-               * What the place is like, from its own point of view.
-               *
-               * Under the head rather than beside the steps, and drawn for a
-               * blocked route as well as a walkable one — for a blocked route
-               * it is often the *answer*, because the door that stopped it is
-               * drawn on the corridor it is on.
-               *
-               * **The same map as the Map card, in every respect**: the same
-               * window (`MapView`), so the wheel zooms it, the hand pans it
-               * and the legend under it keys what is drawn; the same quick
-               * view, so a room pointed at or clicked answers for itself
-               * beside the picture, with the walk a button on that panel.
-               *
-               * Never a chooser: this panel exists so a route is read before
-               * it is walked, and a click that quietly re-planned to the room
-               * next door would swap the steps under a `Walk it` button
-               * somebody is already reaching for — so no `onChoose`, and the
-               * click settles the panel as it does on the card. A room on the
-               * plan offers *walk here*, the list's action; a neighbour the
-               * plan does not pass through offers *plan route*, which re-plans
-               * in the open, by name.
-               *
-               * Drawn as soon as there is a room to centre on. The realm
-               * having nothing for it says so inside the frame, which is a
-               * different claim from a picture of a place with no neighbours.
-               *
-               * No `you` ring: the loud ring here is the destination's, which
-               * is what this picture is of. `MapPlan` spends exactly one on a
-               * map, and a second saying *and here is where you are standing*
-               * would be two answers to the one question it is asked under
-               * pressure.
-               */}
-              {centre !== null && (
-                <div className="route-map">
-                  <MapView
-                    centre={centre}
-                    empty={empty}
-                    fit={fit}
-                    walker={null}
-                    fitKeep="end"
-                    focus="destination"
-                    load={onLoadMap}
-                    name="route"
-                    onPeek={onPeek === null ? undefined : peek}
-                    onPeekEnd={onPeekEnd ?? undefined}
-                    onZoom={setZoom}
-                    rooms={rooms}
-                    {...(trail === null ? {} : { path: trail })}
-                    zoom={zoom}
-                  />
-                </div>
-              )}
-
-              {route.blocked && shown === route ? (
-                // A refusal with a way its items open is not drawn here: it
-                // opens on that way (`openingWay`), the fetch a step of it.
-                <RouteRefusal route={route} />
-              ) : shown.steps.length === 0 ? (
-                <div className="empty">{t('cards.route.alreadyHere')}</div>
-              ) : (
-                <>
-                  {/* Why the way on screen fetches first: what refused the
-                  plan without it, in the plan's own words. */}
-                  {route.blocked && (
-                    <div className="route-needs">
-                      <span>{t('cards.route.fetch.refusedWithout')}</span>
-                      <RouteRefusal route={route} />
-                    </div>
+                  {target?.shop !== undefined && (
+                    <span className="chip quiet">{t('cards.route.destination.shopChip')}</span>
                   )}
-                  {/* The way through what the player keeps out of, and the
-                  way round it, side by side (todo 806): steps and what each
-                  is expected to cost. Neither walks until one is picked; the
-                  most direct way the panel opens on walks without it. */}
-                  <PlanFights
-                    fights={
-                      (chosen === 'direct' || shown.needs !== undefined ? shown : route).fights
-                    }
-                  />
-                  {route.fare !== undefined && (
-                    <FareAsk fare={route.fare} onPay={() => setPaying(true)} paying={paying} />
+                  {target?.lair !== undefined && (
+                    <span className="chip warn">{t('cards.route.destination.lairChip')}</span>
                   )}
-                  {route.keptOut !== undefined &&
-                    (() => {
-                      const { words, round } = route.keptOut;
-                      const wordList = words.join(', ');
-                      const way = roundWay(route);
-                      const fetching = way === null ? [] : itemsWanted(way);
-                      return (
-                        <div
-                          aria-label={t('cards.route.keptOut.groupAria', { wordList })}
-                          className="route-choice"
-                          role="group"
+                  {target !== null && target.exits.length > 0 && (
+                    <span className="quiet">
+                      {t('cards.route.destination.exits', {
+                        exitList: target.exits
+                          .map(
+                            (exit) => DIRECTION_NAME[exit.direction as Direction] ?? exit.direction
+                          )
+                          .join(', ')
+                      })}
+                    </span>
+                  )}
+                  {/* How the way below is drawn; the setting picks the first (`ui.routeView`). */}
+                  {shown !== null && shown.steps.length > 0 && (
+                    <span
+                      aria-label={t('cards.route.view.toggleAria')}
+                      className="route-view-toggle"
+                      role="group"
+                      title={t('cards.route.view.toggleTooltip')}
+                    >
+                      {ROUTE_VIEWS.map((key) => (
+                        <button
+                          aria-pressed={view === key}
+                          data-view={key}
+                          key={key}
+                          onClick={() => setView(key)}
+                          onMouseDown={keepFocus}
+                          type="button"
                         >
-                          <span className="route-choice-ask">
-                            {t('cards.route.keptOut.ask', { wordList })}
-                          </span>
-                          <button
-                            aria-pressed={crossing === 'through' && chosen === 'plan'}
-                            className="route-way"
-                            onClick={() => {
-                              setCrossing('through');
-                              setChosen('plan');
-                            }}
-                            onMouseDown={keepFocus}
-                            type="button"
-                          >
-                            <strong>{t('cards.route.keptOut.through', { wordList })}</strong>
-                            <span>
-                              {t('cards.route.keptOut.crossesAt', {
-                                roomList: keptOutRooms(route.steps)
-                                  .map((room) => room ?? t('cards.route.keptOut.hereRoom'))
-                                  .join(', ')
-                              })}
-                            </span>
-                            <span>
-                              {t('cards.route.routeSummary', { stepCount: route.steps.length })}
-                            </span>
-                            <span className="route-way-cost">{survival(route)}</span>
-                          </button>
-                          <button
-                            aria-pressed={chosen === 'keptOut'}
-                            className="route-way"
-                            disabled={way === null}
-                            onClick={() => {
-                              setCrossing('round');
-                              setChosen('keptOut');
-                            }}
-                            onMouseDown={keepFocus}
-                            type="button"
-                          >
-                            <strong>
-                              {way === null
-                                ? t('cards.route.keptOut.noRound')
-                                : fetching.length > 0
-                                  ? t('cards.route.keptOut.roundFetching', {
-                                      itemList: named(fetching)
-                                    })
-                                  : t('cards.route.keptOut.round')}
-                            </strong>
-                            {way === null ? (
-                              <span className="route-way-cost">
-                                {(round.blocks ?? []).length > 0
-                                  ? round.blocks!.map(describeBlock).join('; ')
-                                  : (round.reason ?? t('cards.route.noRouteFallback'))}
-                              </span>
-                            ) : (
-                              <>
-                                <span>
-                                  {t('cards.route.routeSummary', {
-                                    stepCount: way.steps.length
-                                  })}
-                                </span>
-                                <span className="route-way-cost">{survival(way)}</span>
-                              </>
-                            )}
-                          </button>
-                        </div>
-                      );
-                    })()}
-                  <div className="route-summary">
-                    {/* How far, and nothing else. The router's cost is the
+                          {ROUTE_VIEW_LABEL[key]}
+                        </button>
+                      ))}
+                    </span>
+                  )}
+                </div>
+
+                {/*
+                 * What the place is like, from its own point of view.
+                 *
+                 * Under the head rather than beside the steps, and drawn for a
+                 * blocked route as well as a walkable one — for a blocked route
+                 * it is often the *answer*, because the door that stopped it is
+                 * drawn on the corridor it is on.
+                 *
+                 * **The same map as the Map card, in every respect**: the same
+                 * window (`MapView`), so the wheel zooms it, the hand pans it
+                 * and the legend under it keys what is drawn; the same quick
+                 * view, so a room pointed at or clicked answers for itself
+                 * beside the picture, with the walk a button on that panel.
+                 *
+                 * Never a chooser: this panel exists so a route is read before
+                 * it is walked, and a click that quietly re-planned to the room
+                 * next door would swap the steps under a `Walk it` button
+                 * somebody is already reaching for — so no `onChoose`, and the
+                 * click settles the panel as it does on the card. A room on the
+                 * plan offers *walk here*, the list's action; a neighbour the
+                 * plan does not pass through offers *plan route*, which re-plans
+                 * in the open, by name.
+                 *
+                 * Drawn as soon as there is a room to centre on. The realm
+                 * having nothing for it says so inside the frame, which is a
+                 * different claim from a picture of a place with no neighbours.
+                 *
+                 * No `you` ring: the loud ring here is the destination's, which
+                 * is what this picture is of. `MapPlan` spends exactly one on a
+                 * map, and a second saying *and here is where you are standing*
+                 * would be two answers to the one question it is asked under
+                 * pressure.
+                 */}
+                {centre !== null && (
+                  <div className="route-map">
+                    <MapView
+                      centre={centre}
+                      empty={empty}
+                      fit={fit}
+                      walker={null}
+                      fitKeep="end"
+                      focus="destination"
+                      load={onLoadMap}
+                      name="route"
+                      onPeek={onPeek === null ? undefined : peek}
+                      onPeekEnd={onPeekEnd ?? undefined}
+                      onZoom={setZoom}
+                      rooms={rooms}
+                      {...(trail === null ? {} : { path: trail })}
+                      zoom={zoom}
+                    />
+                  </div>
+                )}
+
+                {route.blocked && shown === route ? (
+                  // A refusal with a way its items open is not drawn here: it
+                  // opens on that way (`openingWay`), the fetch a step of it.
+                  <RouteRefusal route={route} />
+                ) : shown.steps.length === 0 ? (
+                  <div className="empty">{t('cards.route.alreadyHere')}</div>
+                ) : (
+                  // One scroller under the map; the summary and its presses are
+                  // drawn last in it and stay at its foot (`.route-detail`).
+                  <div className="route-detail">
+                    {/* Why the way on screen fetches first: what refused the
+                  plan without it, in the plan's own words. */}
+                    {route.blocked && (
+                      <div className="route-needs">
+                        <span>{t('cards.route.fetch.refusedWithout')}</span>
+                        <RouteRefusal route={route} />
+                      </div>
+                    )}
+                    <PlanFights
+                      fights={
+                        (chosen === 'direct' || shown.needs !== undefined ? shown : route).fights
+                      }
+                    />
+                    {route.fare !== undefined && (
+                      <FareAsk fare={route.fare} onPay={() => setPaying(true)} paying={paying} />
+                    )}
+                    <div className="route-summary">
+                      {/* How far, and nothing else. The router's cost is the
                     number it sorted the ways by, not a number anybody walks
                     on, and beside it *57 steps* read as one of a pair. */}
-                    <span>{t('cards.route.routeSummary', { stepCount: shown.steps.length })}</span>
-                    {/* Which route this is, when it is not the plan, or the
+                      <span>
+                        {t('cards.route.routeSummary', { stepCount: shown.steps.length })}
+                      </span>
+                      {/* Which route this is, when it is not the plan, or the
                     plan is not what the panel opened on. The cards say it
                     where they are drawn. */}
-                    {ways.length === 0 && (chosen !== 'plan' || openingWay(route) !== 'plan') && (
-                      <span className={chosen === 'direct' ? 'chip direct' : 'chip off'}>
-                        {wayName(chosen)}
-                      </span>
-                    )}
-                    {/* The traps, counted at the head of the list where the
+                      {ways.length === 0 && (chosen !== 'plan' || openingWay(route) !== 'plan') && (
+                        <span className={chosen === 'direct' ? 'chip direct' : 'chip off'}>
+                          {wayName(chosen)}
+                        </span>
+                      )}
+                      {/* The traps, counted at the head of the list where the
                     reader is. Each trapped step wears its own chip below, and
                     on a forty-step route that chip sits under the fold while
                     the `Walk it` button does not — a route that hurts should
@@ -1206,171 +1040,173 @@ export default function RoutePanel({
                     the number that decides; nothing is said about damage when
                     no trap states one, because *up to 0* is a figure the data
                     never gave. */}
-                    {(() => {
-                      const traps = trapsAlong(shown.steps);
-                      if (traps.count === 0) return null;
-                      const count =
-                        traps.count === 1
-                          ? t('cards.route.traps.one')
-                          : t('cards.route.traps.many', { trapCount: traps.count });
-                      return (
-                        <span className="chip bad" data-traps={traps.count}>
-                          {traps.worst === null
-                            ? count
-                            : `${count} · ${t('cards.route.trapDamage', { damage: traps.worst })}`}
-                        </span>
-                      );
-                    })()}
-                    {/* And the draw, where the way ends in one. Beside the
+                      {(() => {
+                        const traps = trapsAlong(shown.steps);
+                        if (traps.count === 0) return null;
+                        const count =
+                          traps.count === 1
+                            ? t('cards.route.traps.one')
+                            : t('cards.route.traps.many', { trapCount: traps.count });
+                        return (
+                          <span className="chip bad" data-traps={traps.count}>
+                            {traps.worst === null
+                              ? count
+                              : `${count} · ${t('cards.route.trapDamage', { damage: traps.worst })}`}
+                          </span>
+                        );
+                      })()}
+                      {/* And the draw, where the way ends in one. Beside the
                     button rather than only on its step, because it changes
                     what pressing the button means: the plan stops at the
                     scatter, the client carries on from wherever the realm
                     puts the character, and the figure is how much walking
                     that is expected to take. */}
-                    {(() => {
-                      const drawn = shown.steps.at(-1)?.scatter;
-                      if (drawn === undefined) return null;
-                      return (
-                        <span className="chip warn">
-                          {t('cards.route.scatter', {
-                            spellName: drawn.landing.name,
-                            roomCount: drawn.rooms,
-                            moves: Math.round(drawn.moves)
-                          })}
-                        </span>
-                      );
-                    })()}
-                    {/* And the lairs, by the same rule: what the router priced
+                      {(() => {
+                        const drawn = shown.steps.at(-1)?.scatter;
+                        if (drawn === undefined) return null;
+                        return (
+                          <span className="chip warn">
+                            {t('cards.route.scatter', {
+                              spellName: drawn.landing.name,
+                              roomCount: drawn.rooms,
+                              moves: Math.round(drawn.moves)
+                            })}
+                          </span>
+                        );
+                      })()}
+                      {/* And the lairs, by the same rule: what the router priced
                     the walk by, said where the button is. The worst share of
                     the health bar is the number that decides; a deadly one
                     says so, because the router walks it only when there is no
                     other way, and that is the one fact the reader needs. */}
-                    {(() => {
-                      const lairs = lairsAlong(shown.steps);
-                      if (lairs.count === 0 && lairs.deadly === null) return null;
-                      // A room deadly by its own spell is named with no lair
-                      // counted: the count is the lairs', the death is either's.
-                      const count =
-                        lairs.count === 0
-                          ? null
-                          : lairs.count === 1
-                            ? t('cards.route.lairs.one')
-                            : t('cards.route.lairs.many', { lairCount: lairs.count });
-                      const worst =
-                        lairs.worst === null
-                          ? null
-                          : t('cards.route.lairWorst', { percent: Math.round(lairs.worst * 100) });
-                      /*
-                       * **Which room**, not merely that there is one. On a
-                       * hundred-and-four-step route *one is expected to kill
-                       * you* left the reader to scroll for a chip; the room is
-                       * named here and is the control that opens its quick
-                       * view, so what is in it is one point away.
-                       *
-                       * And *there is no other way* is said only where the
-                       * router looked and found none — none of the routes it
-                       * planned beside this one avoids the room. It used to be
-                       * asserted off the price of a single search, which is
-                       * an absolute drawn from a relative result.
-                       */
-                      const deadly = lairs.deadly;
-                      const avoided =
-                        deadly !== null &&
-                        alternativesOf(route).some(
-                          (other) =>
-                            other !== undefined &&
-                            other !== shown &&
-                            !other.steps.some((step) => step.to === deadly.room)
+                      {(() => {
+                        const lairs = lairsAlong(shown.steps);
+                        if (lairs.count === 0 && lairs.deadly === null) return null;
+                        // A room deadly by its own spell is named with no lair
+                        // counted: the count is the lairs', the death is either's.
+                        const count =
+                          lairs.count === 0
+                            ? null
+                            : lairs.count === 1
+                              ? t('cards.route.lairs.one')
+                              : t('cards.route.lairs.many', { lairCount: lairs.count });
+                        const worst =
+                          lairs.worst === null
+                            ? null
+                            : t('cards.route.lairWorst', {
+                                percent: Math.round(lairs.worst * 100)
+                              });
+                        /*
+                         * **Which room**, not merely that there is one. On a
+                         * hundred-and-four-step route *one is expected to kill
+                         * you* left the reader to scroll for a chip; the room is
+                         * named here and is the control that opens its quick
+                         * view, so what is in it is one point away.
+                         *
+                         * And *there is no other way* is said only where the
+                         * router looked and found none — none of the routes it
+                         * planned beside this one avoids the room. It used to be
+                         * asserted off the price of a single search, which is
+                         * an absolute drawn from a relative result.
+                         */
+                        const deadly = lairs.deadly;
+                        const avoided =
+                          deadly !== null &&
+                          alternativesOf(route).some(
+                            (other) =>
+                              other !== undefined &&
+                              other !== shown &&
+                              !other.steps.some((step) => step.to === deadly.room)
+                          );
+                        return (
+                          <span
+                            className={deadly !== null ? 'chip bad' : 'chip warn'}
+                            data-lairs={lairs.count}
+                          >
+                            {count}
+                            {deadly === null ? (
+                              worst === null ? null : (
+                                ` · ${worst}`
+                              )
+                            ) : (
+                              <>
+                                {count === null ? null : ' · '}
+                                {t('cards.route.lairDeadlyAt')}{' '}
+                                <button
+                                  className="lookup"
+                                  onClick={(event) => peek(deadly.room, event.currentTarget, true)}
+                                  onMouseDown={keepFocus}
+                                  type="button"
+                                >
+                                  {deadly.name}
+                                </button>
+                                {avoided ? '' : `, ${t('cards.route.lairDeadly')}`}
+                              </>
+                            )}
+                          </span>
                         );
-                      return (
-                        <span
-                          className={deadly !== null ? 'chip bad' : 'chip warn'}
-                          data-lairs={lairs.count}
-                        >
-                          {count}
-                          {deadly === null ? (
-                            worst === null ? null : (
-                              ` · ${worst}`
-                            )
-                          ) : (
-                            <>
-                              {count === null ? null : ' · '}
-                              {t('cards.route.lairDeadlyAt')}{' '}
-                              <button
-                                className="lookup"
-                                onClick={(event) => peek(deadly.room, event.currentTarget, true)}
-                                onMouseDown={keepFocus}
-                                type="button"
-                              >
-                                {deadly.name}
-                              </button>
-                              {avoided ? '' : `, ${t('cards.route.lairDeadly')}`}
-                            </>
-                          )}
-                        </span>
-                      );
-                    })()}
-                    {/* What the rooms on the way do to whoever walks through
+                      })()}
+                      {/* What the rooms on the way do to whoever walks through
                     them, and — the half that decides what to do — what would
                     stop it. A hundred rooms of the Silver River are a corridor
                     if you fetch a log raft first and a wall of damage if you
                     do not, and the client has known which items those are all
                     along and never said. */}
-                    {(shown.hazards ?? []).map((hazard) =>
-                      hazard.corridor !== undefined ? (
-                        /* A passage the way in puts a timed spell on you for:
+                      {(shown.hazards ?? []).map((hazard) =>
+                        hazard.corridor !== undefined ? (
+                          /* A passage the way in puts a timed spell on you for:
                            nothing carried stops it, and the chip says to keep
                            moving — or that this way has no way out of it. */
-                        <span
-                          className={hazard.corridor.ends ? 'chip info' : 'chip warn'}
-                          key={`corridor:${hazard.spell}`}
-                          title={corridorTitle(hazard.corridor)}
-                        >
-                          {hazard.corridor.ends
-                            ? t('cards.route.corridor', {
-                                spellName: hazard.spell,
-                                roomCount: hazard.rooms
-                              })
-                            : t('cards.route.corridorOpen', {
-                                spellName: hazard.spell,
-                                roomCount: hazard.rooms
-                              })}
-                        </span>
-                      ) : (
-                        <span
-                          className={hazard.unread || hazard.summons ? 'chip warn' : 'chip bad'}
-                          key={hazard.spell}
-                          title={
-                            hazard.needsSpell.length > 0
-                              ? t('cards.route.hazardSpell', {
-                                  spellList: hazard.needsSpell.join(', ')
-                                })
-                              : undefined
-                          }
-                        >
-                          {[
-                            hazard.rooms === 1
-                              ? t('cards.route.hazardRooms.one', { spellName: hazard.spell })
-                              : t('cards.route.hazardRooms.many', {
+                          <span
+                            className={hazard.corridor.ends ? 'chip info' : 'chip warn'}
+                            key={`corridor:${hazard.spell}`}
+                            title={corridorTitle(hazard.corridor)}
+                          >
+                            {hazard.corridor.ends
+                              ? t('cards.route.corridor', {
                                   spellName: hazard.spell,
                                   roomCount: hazard.rooms
-                                }),
-                            hazard.unread
-                              ? t('cards.route.hazardUnread')
-                              : hazard.summons && hazard.share === null
-                                ? t('cards.route.hazardSummons')
-                                : hazard.share === null
-                                  ? null
-                                  : healthShareWords(hazard.share)
-                          ]
-                            .filter((part) => part !== null)
-                            .join(' · ')}
-                        </span>
-                      )
-                    )}
-                    {/* A loop's leg is the lap's to walk: neither the tick
+                                })
+                              : t('cards.route.corridorOpen', {
+                                  spellName: hazard.spell,
+                                  roomCount: hazard.rooms
+                                })}
+                          </span>
+                        ) : (
+                          <span
+                            className={hazard.unread || hazard.summons ? 'chip warn' : 'chip bad'}
+                            key={hazard.spell}
+                            title={
+                              hazard.needsSpell.length > 0
+                                ? t('cards.route.hazardSpell', {
+                                    spellList: hazard.needsSpell.join(', ')
+                                  })
+                                : undefined
+                            }
+                          >
+                            {[
+                              hazard.rooms === 1
+                                ? t('cards.route.hazardRooms.one', { spellName: hazard.spell })
+                                : t('cards.route.hazardRooms.many', {
+                                    spellName: hazard.spell,
+                                    roomCount: hazard.rooms
+                                  }),
+                              hazard.unread
+                                ? t('cards.route.hazardUnread')
+                                : hazard.summons && hazard.share === null
+                                  ? t('cards.route.hazardSummons')
+                                  : hazard.share === null
+                                    ? null
+                                    : healthShareWords(hazard.share)
+                            ]
+                              .filter((part) => part !== null)
+                              .join(' · ')}
+                          </span>
+                        )
+                      )}
+                      {/* A loop's leg is the lap's to walk: neither the tick
                     below, nor *Run it*, reaches it. */}
-                    {/* And the toggle that says *walk up to it, not into it*.
+                      {/* And the toggle that says *walk up to it, not into it*.
                     Beside the press it changes: walking to a boss is walking to the doorway, and
                     the reader wants to be at the keyboard — or to have a
                     party standing with them — before the step that starts
@@ -1384,126 +1220,126 @@ export default function RoutePanel({
                     tooltip. Offered on any walkable plan, one step included —
                     there the answer is *you are already in the room before*,
                     which is a fact worth having and not nothing. */}
-                    {(() => {
-                      const into = shown.steps.at(-1);
-                      if (into === undefined || forLoop !== null) return null;
-                      const before = shown.steps.at(-2);
-                      return (
-                        <button
-                          aria-pressed={stopping}
-                          className="chip pick route-stop"
-                          onClick={() => setStopShort(!stopping)}
-                          onMouseDown={keepFocus}
-                          title={
-                            [
-                              before === undefined
-                                ? null
-                                : t('cards.route.stopShortTooltip', { roomName: before.name }),
-                              arrival?.stopBefore === true
-                                ? t('cards.route.stopShortMegamud', { nickname: arrival.name })
-                                : null
-                            ]
-                              .filter((line) => line !== null)
-                              .join('\n') || undefined
-                          }
-                          type="button"
-                        >
-                          {t('cards.route.stopShort')}
-                        </button>
-                      );
-                    })()}
-                    {/* The two presses, in one box so the head can wrap
+                      {(() => {
+                        const into = shown.steps.at(-1);
+                        if (into === undefined || forLoop !== null) return null;
+                        const before = shown.steps.at(-2);
+                        return (
+                          <button
+                            aria-pressed={stopping}
+                            className="chip pick route-stop"
+                            onClick={() => setStopShort(!stopping)}
+                            onMouseDown={keepFocus}
+                            title={
+                              [
+                                before === undefined
+                                  ? null
+                                  : t('cards.route.stopShortTooltip', { roomName: before.name }),
+                                arrival?.stopBefore === true
+                                  ? t('cards.route.stopShortMegamud', { nickname: arrival.name })
+                                  : null
+                              ]
+                                .filter((line) => line !== null)
+                                .join('\n') || undefined
+                            }
+                            type="button"
+                          >
+                            {t('cards.route.stopShort')}
+                          </button>
+                        );
+                      })()}
+                      {/* The two presses, in one box so the head can wrap
                     without wrapping *between them*. They are one choice —
                     walk this way, or run it — and a head wearing three chips
                     put *Run it* at the end of one line and *Walk it* at the
                     start of the next, which reads as two unrelated controls
                     and costs a row nothing is in. */}
-                    <div className="route-presses">
-                      {/* *Run it* (todo 06): the same press with auto-combat
+                      <div className="route-presses">
+                        {/* *Run it* (todo 06): the same press with auto-combat
                       turned off first and left off — turn off, go.
                       `type="button"` because Enter is *Walk it*, and not
                       `.primary` because the panel spends its one filled
                       control on that. */}
-                      {forLoop === null && (
-                        <button
-                          className="route-run"
-                          disabled={choosing}
-                          onClick={() => walk(shown, true)}
-                          title={t('cards.route.runTooltip')}
-                          type="button"
-                        >
-                          {shown.chances === undefined
-                            ? t('cards.route.runButton')
-                            : shown.chances.run === null
-                              ? t('cards.route.runButtonUnread')
-                              : t('cards.route.runButtonChance', {
-                                  percent: percent(shown.chances.run)
-                                })}
-                        </button>
-                      )}
-                      {/* The one filled control in this panel, per §3.3: walking
+                        {forLoop === null && (
+                          <button
+                            className="route-run"
+                            disabled={choosing}
+                            onClick={() => walk(shown, true)}
+                            title={t('cards.route.runTooltip')}
+                            type="button"
+                          >
+                            {shown.chances === undefined
+                              ? t('cards.route.runButton')
+                              : shown.chances.run === null
+                                ? t('cards.route.runButtonUnread')
+                                : t('cards.route.runButtonChance', {
+                                    percent: percent(shown.chances.run)
+                                  })}
+                          </button>
+                        )}
+                        {/* The one filled control in this panel, per §3.3: walking
                       is the action, everything else here is reading. */}
-                      {/* Also the form's default action, so Enter walks it. */}
-                      <button
-                        className="primary"
-                        data-joins={forLoop?.loopName}
-                        disabled={choosing}
-                        title={
-                          forLoop === null
-                            ? t('cards.route.walkTooltip')
-                            : t('cards.route.startLoopTooltip', { roomName: forLoop.at.name })
-                        }
-                        type="submit"
-                      >
-                        {forLoop !== null
-                          ? t('cards.route.startLoopButton', { loopName: forLoop.loopName })
-                          : shown.chances === undefined
-                            ? t('cards.route.walkButton')
-                            : shown.chances.walk === null
-                              ? t('cards.route.walkButtonUnread')
-                              : t('cards.route.walkButtonChance', {
-                                  percent: percent(shown.chances.walk)
-                                })}
-                      </button>
+                        {/* Also the form's default action, so Enter walks it. */}
+                        <button
+                          className="primary"
+                          data-joins={forLoop?.loopName}
+                          disabled={choosing}
+                          title={
+                            forLoop === null
+                              ? t('cards.route.walkTooltip')
+                              : t('cards.route.startLoopTooltip', { roomName: forLoop.at.name })
+                          }
+                          type="submit"
+                        >
+                          {forLoop !== null
+                            ? t('cards.route.startLoopButton', { loopName: forLoop.loopName })
+                            : shown.chances === undefined
+                              ? t('cards.route.walkButton')
+                              : shown.chances.walk === null
+                                ? t('cards.route.walkButtonUnread')
+                                : t('cards.route.walkButtonChance', {
+                                    percent: percent(shown.chances.walk)
+                                  })}
+                        </button>
+                      </div>
                     </div>
-                  </div>
-                  {/* What this way itself crosses that the character cannot
+                    {/* What this way itself crosses that the character cannot
                   pass: a door below both skills, walked because nothing else
                   leads there. Said at the head, because the walker will stop
                   at that door and somebody about to walk eighty steps to it
                   should know first; and *there is no other way* only where
                   the router looked and none of the routes it planned beside
                   this one avoids the door. */}
-                  {(shown.walls ?? []).length > 0 && (
-                    <div className="route-needs">
-                      <span>{t('cards.route.crossesWalls')}</span>
-                      <ul className="route-blocked">
-                        {shown.walls!.map((block, index) => (
-                          <li key={`${block.kind}-${index}`}>{describeBlock(block)}</li>
-                        ))}
-                      </ul>
-                      {shown === route &&
-                        !alternativesOf(route).some(
-                          (other) => other !== undefined && avoidsWalls(other, route.walls!)
-                        ) && <span>{t('cards.route.noOtherWay')}</span>}
-                    </div>
-                  )}
-                  {/* A walkable route that crosses a wall carries what the
+                    {(shown.walls ?? []).length > 0 && (
+                      <div className="route-needs">
+                        <span>{t('cards.route.crossesWalls')}</span>
+                        <ul className="route-blocked">
+                          {shown.walls!.map((block, index) => (
+                            <li key={`${block.kind}-${index}`}>{describeBlock(block)}</li>
+                          ))}
+                        </ul>
+                        {shown === route &&
+                          !alternativesOf(route).some(
+                            (other) => other !== undefined && avoidsWalls(other, route.walls!)
+                          ) && <span>{t('cards.route.noOtherWay')}</span>}
+                      </div>
+                    )}
+                    {/* A walkable route that crosses a wall carries what the
                   cheaper way needed. Said before the steps, one condition per
                   line as the refusal says them, because the reader deciding
                   between four hundred steps through doors that will not open
                   and fetching a talisman needs the second half of that choice. */}
-                  {(shown.blocks ?? []).length > 0 && (
-                    <div className="route-needs">
-                      <span>{t('cards.route.shorterNeeds')}</span>
-                      <ul className="route-blocked">
-                        {shown.blocks!.map((block, index) => (
-                          <li key={`${block.kind}-${index}`}>{describeBlock(block)}</li>
-                        ))}
-                      </ul>
-                    </div>
-                  )}
-                  {/* What to carry so the rooms on the way stop hurting. At
+                    {(shown.blocks ?? []).length > 0 && (
+                      <div className="route-needs">
+                        <span>{t('cards.route.shorterNeeds')}</span>
+                        <ul className="route-blocked">
+                          {shown.blocks!.map((block, index) => (
+                            <li key={`${block.kind}-${index}`}>{describeBlock(block)}</li>
+                          ))}
+                        </ul>
+                      </div>
+                    )}
+                    {/* What to carry so the rooms on the way stop hurting. At
                   the top, where the decision is made: a route that says *carry
                   a log raft* before its first step is a route somebody walks
                   once, and the same route without the sentence is one they
@@ -1511,81 +1347,82 @@ export default function RoutePanel({
                   not already hold — the router has already stopped pricing
                   what it does. Said by the fetch steps where the way has
                   them, so here only for a loop's leg, which draws none. */}
-                  {(() => {
-                    const needs = new Map<number, string>();
-                    for (const hazard of shown.hazards ?? []) {
-                      for (const item of hazard.needs) needs.set(item.id, item.name);
-                    }
-                    if (needs.size === 0 || fetches.length > 0) return null;
-                    return (
-                      <div className="route-needs">
-                        <span>{t('cards.route.hazardCarry')}</span>
-                        <ul className="route-blocked">
-                          {[...needs].map(([id, name]) => (
-                            <li key={id}>{name}</li>
-                          ))}
-                        </ul>
-                      </div>
-                    );
-                  })()}
-                  {/*
-                   * The way, drawn as the view on the toggle says: by area,
-                   * as lines beside the other ways, or as the health it costs.
-                   * A room in any of them can be picked, for *Walk here*.
-                   */}
-                  {(() => {
-                    const stepList: Omit<RouteStepsProps, 'steps' | 'from' | 'to'> = {
-                      skipped: stopping && shown.steps.length > 0 ? shown.steps.length - 1 : -1,
-                      picked,
-                      onPick: setPicked,
-                      unfolded,
-                      onToggleRun: toggleRun,
-                      walkHere: (index) => walk(prefixTo(shown, index)),
-                      // A loop's leg has no *Run it* in the head, so no *run here* either.
-                      runHere:
-                        forLoop === null ? (index) => walk(prefixTo(shown, index), true) : null,
-                      disabled: choosing,
-                      onPeek: (room, at) => peek(room, at, false),
-                      onPeekEnd: onPeekEnd ?? undefined
-                    };
-                    const above = fetchRows.length > 0 && (
-                      <div className="route-fetches">
-                        {fetchRows.map(({ key, row }) => (
-                          <Fragment key={key}>{row}</Fragment>
-                        ))}
-                      </div>
-                    );
-                    switch (view) {
-                      case 'legs':
-                        return <RouteLegs shown={shown} steps={stepList} stops={fetchRows} />;
-                      case 'line':
-                        return (
-                          <>
-                            {above}
-                            <RouteLines
-                              chosen={chosen}
-                              onChoose={setChosen}
-                              plan={route}
-                              shown={shown}
-                              steps={stepList}
-                            />
-                          </>
-                        );
-                      case 'forecast':
-                        return (
-                          <>
-                            {above}
-                            <RouteForecast plan={route} shown={shown} steps={stepList} />
-                          </>
-                        );
-                      default: {
-                        const never: never = view;
-                        return never;
+                    {(() => {
+                      const needs = new Map<number, string>();
+                      for (const hazard of shown.hazards ?? []) {
+                        for (const item of hazard.needs) needs.set(item.id, item.name);
                       }
-                    }
-                  })()}
-                </>
-              )}
+                      if (needs.size === 0 || fetches.length > 0) return null;
+                      return (
+                        <div className="route-needs">
+                          <span>{t('cards.route.hazardCarry')}</span>
+                          <ul className="route-blocked">
+                            {[...needs].map(([id, name]) => (
+                              <li key={id}>{name}</li>
+                            ))}
+                          </ul>
+                        </div>
+                      );
+                    })()}
+                    {/*
+                     * The way, drawn as the view on the toggle says: by area,
+                     * as lines beside the other ways, or as the health it costs.
+                     * A room in any of them can be picked, for *Walk here*.
+                     */}
+                    {(() => {
+                      const stepList: Omit<RouteStepsProps, 'steps' | 'from' | 'to'> = {
+                        skipped: stopping && shown.steps.length > 0 ? shown.steps.length - 1 : -1,
+                        picked,
+                        onPick: setPicked,
+                        unfolded,
+                        onToggleRun: toggleRun,
+                        walkHere: (index) => walk(prefixTo(shown, index)),
+                        // A loop's leg has no *Run it* in the head, so no *run here* either.
+                        runHere:
+                          forLoop === null ? (index) => walk(prefixTo(shown, index), true) : null,
+                        disabled: choosing,
+                        onPeek: (room, at) => peek(room, at, false),
+                        onPeekEnd: onPeekEnd ?? undefined
+                      };
+                      const above = fetchRows.length > 0 && (
+                        <div className="route-fetches">
+                          {fetchRows.map(({ key, row }) => (
+                            <Fragment key={key}>{row}</Fragment>
+                          ))}
+                        </div>
+                      );
+                      switch (view) {
+                        case 'legs':
+                          return <RouteLegs shown={shown} steps={stepList} stops={fetchRows} />;
+                        case 'line':
+                          return (
+                            <>
+                              {above}
+                              <RouteLines
+                                chosen={chosen}
+                                onChoose={setChosen}
+                                plan={route}
+                                shown={shown}
+                                steps={stepList}
+                              />
+                            </>
+                          );
+                        case 'forecast':
+                          return (
+                            <>
+                              {above}
+                              <RouteForecast plan={route} shown={shown} steps={stepList} />
+                            </>
+                          );
+                        default: {
+                          const never: never = view;
+                          return never;
+                        }
+                      }
+                    })()}
+                  </div>
+                )}
+              </div>
             </div>
           ) : (
             <RoomMatches

@@ -5,6 +5,7 @@
  * fights them, and of each wanderer that does at its chance (todo 25). Laid on
  * each way the panel can show.
  */
+import { survivalLevel, type SurvivalLevels } from '../../shared/survival';
 import type { Route, RouteChances, WorldRoom } from '../../shared/world';
 import { lostFight, noneOpens, opensOn, runRiskOf, type RunRiskParts } from './runRisk';
 import { wanderersOf } from './wanderersIn';
@@ -40,9 +41,14 @@ function walkChance(route: Route, parts: RunRiskParts): number | null {
   return lives;
 }
 
-export function chancesOf(route: Route, parts: RunRiskParts): RouteChances {
+export function chancesOf(route: Route, parts: RunRiskParts, levels: SurvivalLevels): RouteChances {
   const { death } = runRiskOf(route, parts);
-  return { run: death === null ? null : 1 - death, walk: walkChance(route, parts) };
+  const walk = walkChance(route, parts);
+  return {
+    run: death === null ? null : 1 - death,
+    walk,
+    level: walk === null ? null : survivalLevel(walk, levels)
+  };
 }
 
 /** Every field of a route that is itself a way the panel can show. */
@@ -62,13 +68,13 @@ const ALTERNATIVES: Record<Alternative, true> = {
 };
 
 /** The route and every alternative it carries, each with its own chances. */
-export function withChances(route: Route, parts: RunRiskParts): Route {
-  const laid: Route = { ...route, chances: chancesOf(route, parts) };
+export function withChances(route: Route, parts: RunRiskParts, levels: SurvivalLevels): Route {
+  const laid: Route = { ...route, chances: chancesOf(route, parts, levels) };
   for (const key of Object.keys(ALTERNATIVES) as Alternative[]) {
     const way = route[key];
-    if (way !== undefined) laid[key] = withChances(way, parts);
+    if (way !== undefined) laid[key] = withChances(way, parts, levels);
   }
   if (route.keptOut !== undefined)
-    laid.keptOut = { ...route.keptOut, round: withChances(route.keptOut.round, parts) };
+    laid.keptOut = { ...route.keptOut, round: withChances(route.keptOut.round, parts, levels) };
   return laid;
 }

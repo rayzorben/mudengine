@@ -32,6 +32,7 @@ import { healFloor, resolveSpell, spellCost } from '../../shared/spellcraft';
 import { castsToKill, thresholdHeal } from '../../shared/spellchoice';
 import {
   SURVIVAL_HORIZONS,
+  oddsLevels,
   type Recast,
   type SurvivalFoe,
   type SurvivalHeal,
@@ -182,10 +183,7 @@ export class FightSetup {
           : (regen.health.value * ROUND_SECONDS) / tuning().hunting.passiveTickSeconds,
       recasts: at === 'rested' ? [] : this.recasts(state, roundCap),
       retreat: this.retreat(state, family, at),
-      levels: {
-        safeAbove: this.session.config().combat.safeOddsAbove,
-        riskyAbove: this.session.config().combat.riskyOddsAbove
-      },
+      levels: oddsLevels(this.session.config().combat),
       trials: tuning().menace.survivalTrials,
       roundCap,
       horizons: SURVIVAL_HORIZONS

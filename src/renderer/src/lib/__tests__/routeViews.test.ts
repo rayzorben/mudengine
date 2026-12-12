@@ -6,7 +6,6 @@ import {
   areasOf,
   factsOf,
   healthAlong,
-  awaitsKeptOutPick,
   openingWay,
   runDeathAlong,
   waysOf,
@@ -150,21 +149,26 @@ describe('the way a plan opens on', () => {
   });
 });
 
-describe('a walk waiting on the kept-out pick', () => {
+/* The user, 2026-12-11: the way round is one of the ways, and nothing is asked. */
+describe('the way round what the plan crosses', () => {
   const long = [step('Road'), step('Road'), step('Road')];
-  const direct = route([step('Vortex', { keptOut: 'vortex' })], { fewest: true });
-  const choosing = route(long, { direct, keptOut: { words: ['vortex'], round: route(long) } });
+  const keyed = route(long);
 
-  it('waits on the plan and its alternatives until a card is picked', () => {
-    expect(awaitsKeptOutPick(choosing, 'plan', false)).toBe(true);
-    expect(awaitsKeptOutPick(choosing, 'another', false)).toBe(true);
-    expect(awaitsKeptOutPick(choosing, 'plan', true)).toBe(false);
+  it('is one of the ways where it walks, fetching first where it must', () => {
+    const round = route(long);
+    const plan = route(long, { keptOut: { words: ['vortex'], round } });
+    expect(waysOf(plan).map(({ way }) => way)).toEqual(['plan', 'keptOut']);
+    expect(wayRoute(plan, 'keptOut')).toBe(round);
+    const locked = route([], { blocked: true, unlocks: keyed });
+    expect(
+      wayRoute(route(long, { keptOut: { words: ['vortex'], round: locked } }), 'keptOut')
+    ).toBe(keyed);
   });
 
-  it('does not wait on the most direct way, or where there is no choice', () => {
-    expect(awaitsKeptOutPick(choosing, 'direct', false)).toBe(false);
-    expect(awaitsKeptOutPick(route(long, { direct }), 'plan', false)).toBe(false);
-    expect(awaitsKeptOutPick(null, 'plan', false)).toBe(false);
+  it('is not one where it is refused', () => {
+    const refused = route([], { blocked: true });
+    const plan = route(long, { keptOut: { words: ['vortex'], round: refused } });
+    expect(waysOf(plan).map(({ way }) => way)).toEqual(['plan']);
   });
 });
 
