@@ -343,6 +343,72 @@ describe('learning the way in', () => {
     );
   });
 
+  /** Rayzor's record on Omniverse, 2026-12-12: Enter taught once at Who's Online, the script's `Q` retired. */
+  it('sends an answer learned once at a prompt the script pages on every screenful', () => {
+    const paged: LoginConfig = {
+      ...account,
+      steps: [...SCRIPT, { when: PAGER, send: 'Q', repeat: true }]
+    };
+    record.held = {
+      rows: [{ when: PAGER, send: '', missed: 0, seenAgain: true, learned: '2026-12-11' }],
+      retired: [PAGER]
+    };
+    connect(paged);
+    line('unknown', PAGER);
+    line('unknown', PAGER);
+    line('unknown', PAGER);
+    line('prompt-menu', REALM_MENU);
+    expect(sent).toEqual(['', '', '', 'E']);
+  });
+
+  it('sends a learned account row once, whatever the script pages', () => {
+    record.held = {
+      rows: [{ when: USER_ID.trim(), send: '{user}', missed: 0, seenAgain: true, learned: '' }],
+      retired: []
+    };
+    connect({ ...account, steps: [{ when: 'User-ID', send: 'x', repeat: true }] });
+    expect(learner.rows()).toMatchObject([{ send: '{user}' }]);
+    expect(learner.rows()[0]?.repeat).toBeUndefined();
+  });
+
+  /** `q` at Omniverse's pager, which takes the key alone; the Enter after it reached the menu. */
+  it('learns nothing from a line a prompt came up in the middle of, and says so', () => {
+    const selection = 'Please make your selection: ';
+    connect();
+    line('unknown', PAGER);
+    learner.noteKeys('q');
+    line('unknown', selection);
+    learner.noteKeys('q\r');
+    typed('q');
+    line('prompt-menu', REALM_MENU);
+    expect(record.held).toEqual(NOTHING_LEARNED);
+    expect(notices).toContain(
+      t('automation.login.learn.midLine', { promptText: selection.trim() })
+    );
+  });
+
+  it('learns a line typed key by key at the prompt it began at', () => {
+    connect();
+    line('unknown', TOP);
+    learner.noteKeys('G');
+    learner.noteKeys('G\r');
+    typed('G');
+    line('prompt-menu', REALM_MENU);
+    expect(record.held.rows).toMatchObject([{ when: TOP.trim(), send: 'G' }]);
+  });
+
+  it('learns a line begun again at the next prompt after the first was erased', () => {
+    connect();
+    line('unknown', PAGER);
+    learner.noteKeys('q');
+    learner.noteKeys('');
+    line('unknown', TOP);
+    learner.noteKeys('G\r');
+    typed('G');
+    line('prompt-menu', REALM_MENU);
+    expect(record.held.rows).toMatchObject([{ when: TOP.trim(), send: 'G' }]);
+  });
+
   it('keeps nothing and answers nothing learned with learning off', () => {
     record.held = {
       rows: [{ when: TOP.trim(), send: 'G', missed: 0, seenAgain: false, learned: '' }],

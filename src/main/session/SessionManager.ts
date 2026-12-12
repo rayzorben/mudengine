@@ -2065,9 +2065,9 @@ export class SessionManager {
      */
     let committed = false;
 
-    // A chunk can carry a whole command and its terminator at once — a paste,
-    // or a caller sending `who\r` in one go — so this loops rather than
-    // assuming one keystroke per call.
+    this.learner.noteKeys(this.outbound);
+    // A chunk can carry a whole command and its terminator at once (a paste, or a caller
+    // sending `who\r` in one go), so this loops rather than assuming one keystroke per call.
     for (;;) {
       const newline = this.outbound.search(/[\r\n]/);
       if (newline === -1) break;

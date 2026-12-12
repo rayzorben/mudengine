@@ -16,6 +16,7 @@ import type { NoticeSink } from '../../shared/decisionSettings';
 import { credentialsNamed, stepMatches } from '../../shared/login';
 import { dayOf } from '../../shared/values';
 import {
+  asAnswered,
   asksForPassword,
   learn,
   lessonOf,
@@ -75,6 +76,8 @@ export class LoginLearner implements SessionModule, LearnedWayIn {
   private seen = new Set<string>();
   /** How many times the player answered each prompt alike on this login. */
   private answeredAlike = new Map<string, { send: string; times: number }>();
+  /** The prompt on screen when the line being typed began; `undefined` with no line begun. */
+  private begunAt: Screen | null | undefined = undefined;
   /** The realm's menu or the game was reached: nothing more is the login. */
   private done = false;
 
@@ -102,11 +105,12 @@ export class LoginLearner implements SessionModule, LearnedWayIn {
     this.creating = false;
     this.seen = new Set();
     this.answeredAlike = new Map();
+    this.begunAt = undefined;
     this.done = false;
   }
 
   rows(): readonly LoginStep[] {
-    return this.using.rows;
+    return asAnswered(this.using.rows, this.config.steps);
   }
 
   retires(step: LoginStep): boolean {
@@ -142,8 +146,16 @@ export class LoginLearner implements SessionModule, LearnedWayIn {
     this.building = fresh();
   }
 
+  /** The line being typed as it stands after a key, empty once erased: where it began is kept. */
+  noteKeys(pending: string): void {
+    if (pending.length === 0) this.begunAt = undefined;
+    else if (this.begunAt === undefined) this.begunAt = this.screen;
+  }
+
   /** A line the player typed, a bare Enter included. Never written down unless it is learned. */
   noteTyped(typed: string): void {
+    const began = this.begunAt;
+    this.begunAt = undefined;
     if (!this.config.learn || this.done) return;
     const screen = this.screen;
     // One answer per prompt: a second line before the next prompt answers nothing.
@@ -155,6 +167,21 @@ export class LoginLearner implements SessionModule, LearnedWayIn {
       return;
     }
     if (screen === null) return;
+    /*
+     * A prompt came up between the line's first key and its Enter. A prompt
+     * that takes one key without Enter (the BBS's pager) had the key already,
+     * and the Enter reached the menu drawn after it: `q` at Omniverse's pager
+     * was kept as the answer to `Please make your selection:` and retired the
+     * script's `M` there (OCI, `logs/2026-12-12_01-26-12_rayzor_cleric.log`).
+     * Which prompt each key answered is not known, so it is said.
+     */
+    if (began !== undefined && began !== screen) {
+      this.notice(
+        t('automation.login.learn.midLine', { promptText: promptWhen(screen.text) }),
+        'login-learn'
+      );
+      return;
+    }
     /*
      * The automator's answer to this screen went out first, so this line
      * reaches whatever the realm draws next: which prompt it answers is not

@@ -9412,6 +9412,8 @@ automation:
       kept: 'Keeping the login answer {answer} for "{promptText}" for good: that prompt came up
         again on a later login, so it is part of the way in even when it is missing for a while.'
       learned: 'Learned for the next login: at "{promptText}", send {answer}.'
+      midLine: 'Not learned: "{promptText}" came up after you began typing that line, so which
+        prompt each key answered is not known.'
       newAccount: A new account is being made. Its questions (name, password, birth date and the
         rest) are asked once, so their answers are not learned.
       oneTime: 'Not learned: "{promptText}" is a question asked when an account is made.'

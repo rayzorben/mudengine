@@ -138,6 +138,20 @@ export function lessonOf(answer: TypedAnswer): Lesson {
   return { kind: 'learned', row: { when: promptWhen(prompt), send } };
 }
 
+/**
+ * The learned rows as the automator answers them. A prompt the realm's script
+ * answers on every screenful is a pager whoever answers it, so the player's
+ * answer there goes out every time as well: Enter taught once at Omniverse's
+ * Who's Online left every later login at the list's second screen (OCI,
+ * `logs/2026-12-12_03-06-44_rayzor_cleric.mudcap.jsonl`). Never a credential.
+ */
+export function asAnswered(rows: readonly LoginStep[], script: readonly LoginStep[]): LoginStep[] {
+  const paged = (row: LoginStep): boolean =>
+    credentialsNamed(row.send).length === 0 &&
+    script.some((step) => step.repeat === true && stepMatches(step, row.when));
+  return rows.map((row) => (row.repeat !== true && paged(row) ? { ...row, repeat: true } : row));
+}
+
 /** The record with this row learned, replacing a learned row for the same prompt. */
 export function learn(record: LearnedLogin, row: LoginStep, today: string): LearnedLogin {
   const kept: LearnedRow = {
