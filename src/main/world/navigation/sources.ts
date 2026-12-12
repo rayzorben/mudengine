@@ -7,6 +7,7 @@
  * win the fight is the planner's.
  */
 import { judge, type Gate, type GateFacts } from '../../../shared/gates';
+import type { PlannedItem, PlanRefusal } from '../../../shared/navigation';
 import {
   asRoomReference,
   commandMoves,
@@ -43,9 +44,17 @@ export type ItemSource =
    * Say `say` in the room: `ask <who> <word>`, or a room's own phrase.
    * `gates` is what the quest step behind the words asks of whoever says
    * them: Orfeo Talespinner answers `dao` with the sunstone wristband only
-   * at rank 11 of the Dao Lord quest.
+   * at rank 11 of the Dao Lord quest. An item the script asks for first is
+   * a `carry` gate among them, and `takes` the ones it does not give back:
+   * the sleazy shopkeeper takes the opal brooch for the glowing key.
    */
-  | { kind: 'ask'; room: RoomId; say: string; gates?: readonly Gate[] }
+  | {
+      kind: 'ask';
+      room: RoomId;
+      say: string;
+      gates?: readonly Gate[];
+      takes?: readonly number[];
+    }
   /**
    * Kill `monster` in the room for it. `summon` is what brings it there first:
    * a room's words, or the death of the monster that summons it. `certain`
@@ -79,24 +88,86 @@ export function spokenFor(source: ItemSource): string | null {
 }
 
 /**
- * Whether a source gives the item to this character now: every gate of the
- * quest step behind an ask passes, a roll aside. A rank or a pack nobody has
- * read keeps it shut, since the words said short of the step get nothing.
- * So does anything the step wants that is not there yet (an item it takes,
- * its price, a room to empty): the errand that says the words brings none.
+ * The items a source wants carried that this character is not known to
+ * hold, where nothing else keeps it shut; null where something else does.
+ * None is a source that gives the item now: every gate of the script behind
+ * an ask passes, a roll aside. A rank nobody has read keeps it shut, since
+ * the words said short of the step get nothing, and so does a price or a
+ * room to empty. An item is the one gate a plan can meet first, by fetching
+ * it, and a pack nobody has read is taken to lack it.
  */
-export function handsOver(source: ItemSource, facts: GateFacts): boolean {
-  if (source.kind !== 'ask') return true;
-  return (source.gates ?? []).every((gate) => {
+export function wantedFirst(source: ItemSource, facts: GateFacts): number[] | null {
+  if (source.kind !== 'ask') return [];
+  const wanted = new Set<number>();
+  for (const gate of source.gates ?? []) {
     const verdict = judge(gate, facts);
-    return verdict === 'pass' || (typeof verdict === 'object' && verdict.needs.kind === 'luck');
-  });
+    if (verdict === 'pass') continue;
+    if (typeof verdict === 'object' && verdict.needs.kind === 'luck') continue;
+    if (gate.kind !== 'carry') return null;
+    wanted.add(gate.item);
+  }
+  return [...wanted];
 }
 
-/** Whether words give an item only at a quest step this character is not known to be at. */
-export function unearned(sources: readonly ItemSource[], facts: GateFacts): boolean {
-  const asked = sources.filter((source) => source.kind === 'ask');
-  return asked.length > 0 && !asked.some((source) => handsOver(source, facts));
+/** Every item an ask wants carried when its words are said, each once. */
+export function carriedFor(source: Extract<ItemSource, { kind: 'ask' }>): number[] {
+  return [
+    ...new Set((source.gates ?? []).flatMap((gate) => (gate.kind === 'carry' ? [gate.item] : [])))
+  ];
+}
+
+/** Whether a source gives the item to this character now (`wantedFirst`). */
+export function handsOver(source: ItemSource, facts: GateFacts): boolean {
+  return wantedFirst(source, facts)?.length === 0;
+}
+
+/** The realm's name for an item, for a reader. */
+export interface ItemNames {
+  itemName(item: number): string | undefined;
+}
+
+/** An item by its row, named for a reader. */
+export function namedItem(names: ItemNames, id: number): PlannedItem {
+  return { id, name: names.itemName(id) ?? `#${id}` };
+}
+
+/** Why words give an item to this character not at all: the plan's two refusals for it. */
+export type AskRefusal = Extract<PlanRefusal, { kind: 'unearned' | 'wants' }>;
+
+/**
+ * Why a source gives `item` to this character not at all now, or null where
+ * it gives it: the items it wants first (`wantedFirst`), else a quest step
+ * the character is not known to be at.
+ */
+export function shutBy(
+  source: ItemSource,
+  facts: GateFacts,
+  item: PlannedItem,
+  names: ItemNames
+): AskRefusal | null {
+  const lacking = wantedFirst(source, facts);
+  if (lacking === null) return { kind: 'unearned', item };
+  if (lacking.length === 0) return null;
+  return { kind: 'wants', item, wants: lacking.map((id) => namedItem(names, id)) };
+}
+
+/**
+ * Why the words that give an item give this character none now; null where
+ * some do, or no words give it. The first that only wants items is said,
+ * since that is the one something can be done about.
+ */
+export function asksShut(
+  sources: readonly ItemSource[],
+  facts: GateFacts,
+  item: PlannedItem,
+  names: ItemNames
+): AskRefusal | null {
+  const refusals = sources
+    .filter((source) => source.kind === 'ask')
+    .map((source) => shutBy(source, facts, item, names));
+  const first = refusals[0];
+  if (first === undefined || first === null || refusals.includes(null)) return null;
+  return refusals.find((refusal) => refusal?.kind === 'wants') ?? first;
 }
 
 /** What a script handover asks, wherever it is: a death, words to an NPC, or a phrase. */
@@ -218,17 +289,31 @@ export class ItemSources {
     });
   }
 
-  /** A handover's words as an ask, once for each quest step that hands it over, with that step's gates. */
+  /**
+   * A handover's words as an ask, once for each quest step that hands it
+   * over, with that step's gates and the items the handover's own line asks
+   * for (`ItemHandover.takes`, `checks`), each item once.
+   */
   private gated(
     item: number,
     handover: ItemHandover,
     say: string
-  ): Array<{ kind: 'ask'; say: string; gates?: readonly Gate[] }> {
-    const steps = this.realm.handoverSteps(item, handover);
-    if (steps.length === 0) return [{ kind: 'ask', say }];
-    return steps.map((gates) =>
-      gates.length === 0 ? { kind: 'ask', say } : { kind: 'ask', say, gates }
+  ): Array<Omit<Extract<ItemSource, { kind: 'ask' }>, 'room'>> {
+    const takes = handover.takes ?? [];
+    const carried = [...takes, ...(handover.checks ?? [])].map(
+      (each): Extract<Gate, { kind: 'carry' }> => ({ kind: 'carry', item: each })
     );
+    const taken = takes.length === 0 ? {} : { takes };
+    const steps = this.realm.handoverSteps(item, handover);
+    return (steps.length === 0 ? [[]] : steps).map((step) => {
+      const gates = [
+        ...step,
+        ...carried.filter(
+          (gate) => !step.some((asked) => asked.kind === 'carry' && asked.item === gate.item)
+        )
+      ];
+      return { kind: 'ask', say, ...(gates.length === 0 ? {} : { gates }), ...taken };
+    });
   }
 
   /**

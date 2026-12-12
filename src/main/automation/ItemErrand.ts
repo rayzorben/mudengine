@@ -20,7 +20,7 @@
  * Every refusal is said and traced (`SafetyDecision`, action `collect`). See
  * `mudengine-automation` § *A route that needs an item goes and gets it*.
  */
-import { planRefusalWords, type PlannedFetch } from '../../shared/navigation';
+import { planRefusalWords, type PlannedFetch, type PlanRefusal } from '../../shared/navigation';
 import { t } from '../app/i18n';
 import { tuning } from '../app/tuning';
 import type { SafetyDecision } from '../../shared/automation';
@@ -54,10 +54,11 @@ export interface ItemSources extends DropSources {
    */
   asks: readonly ItemAsk[];
   /**
-   * Words give it only at a quest step this character is not known to be at
-   * (`unearned`, `navigation/sources.ts`), so `asks` leaves them out.
+   * Why the words that give it give this character none, so `asks` leaves
+   * them out: a quest step it is not known to be at, or an item they take
+   * that is not carried (`asksShut`, `navigation/sources.ts`).
    */
-  unearned?: true;
+  shut?: Extract<PlanRefusal, { kind: 'unearned' | 'wants' }>;
 }
 
 export interface ItemPlanner {
@@ -311,9 +312,8 @@ export class ItemErrand implements SessionModule {
       // Placed, so somewhere a route can reach; a summoned one's summoner may be out of reach for good.
       if (sources.droppers.some((dropper) => dropper.placed > 0)) continue;
       // The plan's own sentence for it, so the errand and the route panel say the same.
-      if (sources.unearned === true && sources.droppers.length === 0) {
-        const { id, name } = item;
-        return { item, why: planRefusalWords({ kind: 'unearned', item: { id, name } }, t) };
+      if (sources.shut !== undefined && sources.droppers.length === 0) {
+        return { item, why: planRefusalWords(sources.shut, t) };
       }
       return {
         item,

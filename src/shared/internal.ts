@@ -2659,6 +2659,14 @@ const TUNING_DEFAULTS = {
      */
     alternativeMinSteps: 10,
     /**
+     * How many of the places an item is had are asked for the keys to the way
+     * there, when the item is wanted to be given for another and every place
+     * is shut off (`doorKeys`, `navigation/plan.ts`): the dark blue orb behind
+     * the glowing key's door on Paradigm. Each is up to three searches of the
+     * realm, on a plan that is otherwise refused.
+     */
+    doorsTried: 2,
+    /**
      * The most a walk to a door's lever in another room and back may cost
      * before the door is priced as the wall it was (todo 837). The Grand
      * Stair door's detour to 7/152 prices at about 57, with a hidden exit and

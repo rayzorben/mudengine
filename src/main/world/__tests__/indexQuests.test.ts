@@ -325,6 +325,38 @@ describe('where a script hands an item over', () => {
   });
 
   /*
+   * Paradigm's sleazy shopkeeper (8/486), as pmud.zip states blocks 838 and
+   * 842: the line takes the opal brooch (811) before the glowing key (808).
+   */
+  it('keeps what a line takes and checks for ahead of the handing over', () => {
+    const SHOPKEEPER = {
+      ...COMPONENTS,
+      Monsters: [
+        {
+          Number: 348,
+          Name: 'sleazy shopkeeper',
+          GreetTXT: 838,
+          DeathSpell: 0,
+          'Summoned By': 'Room 8/486'
+        }
+      ],
+      Rooms: [],
+      TBInfo: [
+        { Number: 838, Action: 'brooch:842\npass:850', LinkTo: 0 },
+        { Number: 842, Action: 'takeitem 811 1368:giveitem 808:text 843', LinkTo: 0 },
+        { Number: 850, Action: 'checkitem 811:checkitem 812:takeitem 812:giveitem 809', LinkTo: 0 }
+      ]
+    };
+    const from = itemsInReach(blocksInReach(fake(SHOPKEEPER), [])).from;
+    expect(from.get(808)).toEqual([
+      { k: 'npc', w: 'sleazy shopkeeper', at: '8/486', say: ['brooch'], t: [811] }
+    ]);
+    expect(from.get(809)).toEqual([
+      { k: 'npc', w: 'sleazy shopkeeper', at: '8/486', say: ['pass'], t: [812], c: [811] }
+    ]);
+  });
+
+  /*
    * A block nothing can run is not a place to go. The realm keeps blocks its
    * own editor orphaned, and offering one as an errand would be the client
    * inventing a way to get something.
@@ -382,7 +414,7 @@ describe('where a script teaches a spell', () => {
 
   it('places a room’s spell on the room, with its words', () => {
     expect(taught().get(838)).toEqual([
-      { k: 'room', at: '16/2667', say: ['give crane totem to kuel'] }
+      { k: 'room', at: '16/2667', say: ['give crane totem to kuel'], t: [1276] }
     ]);
   });
 

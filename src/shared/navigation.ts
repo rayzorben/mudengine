@@ -26,7 +26,12 @@ export interface PlannedItem {
 export type PlanStep =
   | { kind: 'walk'; route: Route }
   | { kind: 'buy'; item: PlannedItem; room: RoomId }
-  | { kind: 'ask'; item: PlannedItem; room: RoomId; say: string }
+  /**
+   * Say `say` here for the item. `wants` is what the words hand it over for,
+   * carried when they are said: the plan fetches each ahead of this step
+   * where the pack lacks it.
+   */
+  | { kind: 'ask'; item: PlannedItem; room: RoomId; say: string; wants?: PlannedItem[] }
   /** Kill `monster` here for the item; `summon` brings it first. `odds` is the worse of the two. */
   | {
       kind: 'kill';
@@ -153,6 +158,8 @@ export type PlanRefusal =
   | { kind: 'out-of-reach'; item: PlannedItem }
   /** Words give it only at a quest step this character is not known to be at (`handsOver`). */
   | { kind: 'unearned'; item: PlannedItem }
+  /** Words hand it over for `wants`, which the pack lacks and the plan could not fetch first. */
+  | { kind: 'wants'; item: PlannedItem; wants: PlannedItem[] }
   /** The only sources are counters the purse does not cover. */
   | { kind: 'purse'; item: PlannedItem };
 
@@ -187,6 +194,11 @@ export function planRefusalWords(refusal: PlanRefusal, t: UiLookup): string {
       return t('navigation.outOfReach', { item: refusal.item.name });
     case 'unearned':
       return t('navigation.unearned', { item: refusal.item.name });
+    case 'wants':
+      return t('navigation.handedOverFor', {
+        item: refusal.item.name,
+        wants: refusal.wants.map((item) => item.name).join(', ')
+      });
     case 'purse':
       return t('navigation.purse', { item: refusal.item.name });
     default: {

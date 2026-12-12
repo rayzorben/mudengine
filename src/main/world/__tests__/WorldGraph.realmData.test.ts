@@ -11,7 +11,7 @@ import { leg } from '../navigation/plan';
 import { Router } from '../Router';
 import { planRealmOf } from '../navigation/realm';
 import type { Landing, RoomId } from '../../../shared/world';
-import { landingRooms } from '../../../shared/world';
+import { itemsWanted, landingRooms } from '../../../shared/world';
 import { roomId } from '../../../shared/world';
 import { DEFAULT_HUNT_CHOICES } from '../../../shared/huntChoices';
 import { tuning } from '../../app/tuning';
@@ -780,7 +780,11 @@ describe('the shipped realm data', () => {
     expect(found.droppers).toEqual([{ mob: 'dying slaver leader', placed: 0 }]);
     expect(found.lairs.length).toBeGreaterThan(0);
     expect(found.lairs[0]).toMatchObject({ mob: 'dying slaver leader', via: 'slaver leader' });
-    const moldy = realm!.itemAsks(realm!.itemIdNamed('moldy key')!, roomId(1, 1076), festus);
+    // The shopkeeper takes the dark blue orb for it (Festus, 2026-12-11).
+    const key = realm!.itemIdNamed('moldy key')!;
+    const orb = realm!.itemIdNamed('dark blue orb')!;
+    expect(realm!.itemAsks(key, roomId(1, 1076), festus)).toEqual([]);
+    const moldy = realm!.itemAsks(key, roomId(1, 1076), { ...festus, keys: [orb] });
     expect(moldy[0]).toMatchObject({ room: '8/486', say: 'ask sleazy shopkeeper orb' });
     const gate = realm!.itemAsks(realm!.itemIdNamed('gate key')!, roomId(1, 1076), festus);
     expect(gate[0]).toMatchObject({
@@ -814,6 +818,15 @@ describe('the shipped realm data', () => {
     expect(moat.needs?.map((item) => item.name)).toEqual(
       expect.arrayContaining(['gate key', 'moldy key'])
     );
+    /*
+     * The moldy key is given for the dark blue orb, which drops behind the
+     * glowing key's door, and that key is given for the opal brooch: each is
+     * fetched ahead of what it is given for (Festus, 2026-12-11).
+     */
+    const order = (moat.fetches ?? []).map((fetch) => fetch.item.name);
+    const chain = ['opal brooch', 'glowing key', 'dark blue orb', 'moldy key'];
+    expect(order.filter((name) => chain.includes(name))).toEqual(chain);
+    expect(itemsWanted(moat).map((item) => item.name)).toEqual(expect.arrayContaining(chain));
     // Unwatched, the walk is refused rather than sent through the Plane.
     const unwatched = realm!.route(roomId(1, 1076), roomId(8, 560), traveller);
     expect(unwatched.blocked).toBe(true);

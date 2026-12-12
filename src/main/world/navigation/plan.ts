@@ -41,7 +41,7 @@ import {
 } from '../../../shared/world';
 import { movesOf, skillOpens, type RouteOptions, type Traveller } from '../Router';
 import { routePrices } from '../../../shared/walkChoices';
-import { handsOver, type ItemSource } from './sources';
+import { carriedFor, namedItem, shutBy, type ItemSource } from './sources';
 import { standingRequirement } from './exitFamily';
 import { hurtsWithout } from './stoppers';
 
@@ -283,7 +283,7 @@ function keysUsed(
     const ids = itemsDemanded(standing);
     for (const id of ids) {
       if (held.includes(id) || needs.has(id)) continue;
-      needs.set(id, { id, name: realm.itemName(id) ?? `#${id}` });
+      needs.set(id, namedItem(realm, id));
     }
   }
   return [...needs.values()];
@@ -382,8 +382,10 @@ function oddsOf(oracle: NavigationOracle, monsters: readonly string[], room: Roo
 function weight(refusal: PlanRefusal): number {
   switch (refusal.kind) {
     case 'purse':
-      return 4;
+      return 5;
     case 'out-of-reach':
+      return 4;
+    case 'wants':
       return 3;
     case 'unearned':
       return 2;
@@ -408,8 +410,16 @@ function actionAt(
   switch (source.kind) {
     case 'buy':
       return { kind: 'buy', item, room: source.room };
-    case 'ask':
-      return { kind: 'ask', item, room: source.room, say: source.say };
+    case 'ask': {
+      const wants = carriedFor(source).map((id) => namedItem(realm, id));
+      return {
+        kind: 'ask',
+        item,
+        room: source.room,
+        say: source.say,
+        ...(wants.length === 0 ? {} : { wants })
+      };
+    }
     case 'kill':
       return {
         kind: 'kill',
@@ -519,6 +529,9 @@ function keyedRoute(realm: PlanRealm, made: Extract<Plan, { kind: 'plan' }>): Ro
       item: { id: step.item.id, name: step.item.name },
       roomName: realm.roomName(step.room),
       after,
+      ...(step.kind === 'ask' && step.wants !== undefined
+        ? { wants: step.wants.map((item) => item.id) }
+        : {}),
       ...(step.kind === 'kill' ? { how: step.kind, monster: step.monster } : { how: step.kind })
     };
   });
@@ -807,7 +820,10 @@ function keyedRound(
 function unobtainable(refusals: readonly PlanRefusal[]): boolean {
   return refusals.every(
     (refusal) =>
-      refusal.kind === 'out-of-reach' || refusal.kind === 'unearned' || refusal.kind === 'no-source'
+      refusal.kind === 'out-of-reach' ||
+      refusal.kind === 'unearned' ||
+      refusal.kind === 'wants' ||
+      refusal.kind === 'no-source'
   );
 }
 
@@ -849,6 +865,27 @@ function orders(items: readonly PlannedItem[]): PlannedItem[][] {
   );
 }
 
+/** The keys to the way to the first of these rooms that names any not already wanted. */
+function doorKeys(
+  realm: PlanRealm,
+  from: RoomId,
+  traveller: Traveller,
+  rooms: readonly RoomId[],
+  wanted: readonly PlannedItem[]
+): PlannedItem[] {
+  for (const room of rooms.slice(0, tuning().world.doorsTried)) {
+    const keys = keysWanted(
+      realm,
+      from,
+      room,
+      traveller,
+      realm.route(from, room, traveller)
+    ).filter((key) => !wanted.some((item) => item.id === key.id));
+    if (keys.length > 0) return keys;
+  }
+  return [];
+}
+
 /**
  * Fetches every wanted item, from where each can be had holding what is held
  * by then, then walks on. `order` fixes which item comes next; without it the
@@ -873,6 +910,8 @@ function acquire(
   let cost = 0;
   const steps: PlanStep[] = [];
   let wanted: PlannedItem[] = [...needs];
+  // The items fetched only to be given for another, and the keys to the way to one.
+  const givenFor = new Set<number>();
   while (wanted.length > 0) {
     const holding: Traveller = { ...traveller, keys: [...held] };
     const why = new Map<number, PlanRefusal>();
@@ -888,6 +927,14 @@ function acquire(
       price: number;
       step: PlanStep;
     }> = [];
+    /*
+     * What an ask hands an item over for that is not held, fetched in a later
+     * round: the opal brooch before the sleazy shopkeeper's glowing key
+     * (Festus, 2026-12-11).
+     */
+    const firsts: PlannedItem[] = [];
+    // Where such an item is had and the way there is shut.
+    const behind: RoomId[] = [];
     // In a fixed order, the item at the position of how many are fetched so far.
     const fetched = needs.length - wanted.length;
     const next = order === null ? wanted : wanted.filter((item) => item.id === order[fetched]?.id);
@@ -900,13 +947,19 @@ function acquire(
       const reach = realm.sweep(at, new Set(sources.map((source) => source.room)), holding);
       const had: typeof candidates = [];
       for (const source of sources) {
-        if (!handsOver(source, holding)) {
-          refuse({ kind: 'unearned', item });
+        const shut = shutBy(source, holding, item, realm);
+        if (shut !== null) {
+          refuse(shut);
+          const wants = shut.kind === 'wants' ? shut.wants : [];
+          firsts.push(
+            ...wants.filter((each) => ![...wanted, ...firsts].some((known) => known.id === each.id))
+          );
           continue;
         }
         const priced = source.room === at ? { cost: 0 } : reach.get(source.room);
         if (priced === undefined || priced.cost >= tuning().world.wallCost) {
           refuse({ kind: 'out-of-reach', item });
+          if (givenFor.has(item.id)) behind.push(source.room);
           continue;
         }
         if (source.kind === 'buy' && oracle.affords(item.id, source.room) === false) {
@@ -970,8 +1023,21 @@ function acquire(
       break;
     }
     if (best === null) {
-      if (stoppers.length > 0 && order === null) {
-        wanted = [...wanted, ...stoppers];
+      const ahead = [
+        ...stoppers,
+        ...firsts.filter((item) => !stoppers.some((each) => each.id === item.id))
+      ];
+      /*
+       * An item to be given that lies behind a door wants that door's keys
+       * first: the dark blue orb the sleazy shopkeeper takes for the moldy
+       * key drops in the archmage's tower, behind the glowing key's door.
+       * Only for such an item, since each way asked is a search of the realm.
+       */
+      const keys =
+        ahead.length > 0 || order !== null ? [] : doorKeys(realm, at, holding, behind, wanted);
+      if (ahead.length + keys.length > 0 && order === null) {
+        for (const item of [...firsts, ...keys]) givenFor.add(item.id);
+        wanted = [...wanted, ...ahead, ...keys];
         continue;
       }
       return {
@@ -982,6 +1048,11 @@ function acquire(
     const chosen = best;
     steps.push(...chosen.leg.steps, chosen.step);
     cost += chosen.price;
+    // What the words take is gone once they are said: one of each.
+    for (const taken of chosen.source.kind === 'ask' ? (chosen.source.takes ?? []) : []) {
+      const index = held.indexOf(taken);
+      if (index >= 0) held.splice(index, 1);
+    }
     held.push(chosen.item.id);
     at = chosen.source.room;
     wanted = wanted.filter((item) => item.id !== chosen.item.id);

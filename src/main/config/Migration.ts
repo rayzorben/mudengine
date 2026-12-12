@@ -9879,6 +9879,8 @@ function theTuningBlockGainedKeys(
     );
     // A kept map placement is checked over as many rooms as the window holds, up to this (2026-12-11).
     addKey('world', 'mapNearRoomsMost', DEFAULT_INTERNAL.tuning.world.mapNearRoomsMost);
+    // How many shut-off places of an item to be given are asked for their door keys (2026-12-11).
+    addKey('world', 'doorsTried', DEFAULT_INTERNAL.tuning.world.doorsTried);
 
     /** A key this build no longer reads, taken out rather than left to mean nothing. */
     const dropKey = (group: string, key: string): void => {

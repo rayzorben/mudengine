@@ -996,6 +996,10 @@ export type ItemHandover = {
   say?: string[];
   /** The copper the script takes before it hands over (format 68). */
   price?: number;
+  /** The items the script takes before it hands over, by row (format 90). */
+  takes?: number[];
+  /** The items it wants carried and leaves, by row (format 90). */
+  checks?: number[];
 };
 
 /**
@@ -3554,6 +3558,8 @@ export type RouteFetch = {
   roomName: string;
   /** How many of the way's steps are walked before it. */
   after: number;
+  /** The items its words hand it over for, by row: carried when they are said (`PlanStep` `ask`). */
+  wants?: number[];
 } & ({ how: 'buy' | 'ask' } | { how: 'kill'; monster: string });
 
 export interface RouteHazard {
@@ -4057,10 +4063,16 @@ export function itemsWanted(route: Route): Array<{ id: number; name: string }> {
 
 /**
  * What `Route.needs` wants for a door among the way's **own** steps (a *Walk here* prefix short
- * of the door wants nothing): required, where `itemsWanted`'s walls and spells are ticked. */
+ * of the door wants nothing): required, where `itemsWanted`'s walls and spells are ticked.
+ * With each, what the plan fetches ahead to be given it (`RouteFetch.wants`): the opal brooch
+ * the sleazy shopkeeper takes for the glowing key. */
 export function needsAlong(route: Route): Array<{ id: number; name: string }> {
-  const demanded = itemsDemandedAlong(route);
-  return (route.needs ?? []).filter((item) => demanded.has(item.id));
+  const kept = itemsDemandedAlong(route);
+  // A fetch comes after everything it is given for, so the last is read first.
+  for (const fetch of [...(route.fetches ?? [])].reverse()) {
+    if (kept.has(fetch.item.id)) for (const item of fetch.wants ?? []) kept.add(item);
+  }
+  return (route.needs ?? []).filter((item) => kept.has(item.id));
 }
 
 /** Every item a route's own steps demand be carried (`itemsDemanded`, step by step). */

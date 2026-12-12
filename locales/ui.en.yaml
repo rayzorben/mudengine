@@ -10743,4 +10743,6 @@ navigation:
   outOfReach: everywhere that gives {item} is out of reach
   unearned: '{item} is handed over only at one step of a quest, and nothing read says this
     character is at that step'
+  # The words that give an item take another first: the sleazy shopkeeper's glowing key for the opal brooch.
+  handedOverFor: '{item} is given only for {wants}, which this character is not known to carry'
   purse: '{item} costs more than you carry'

@@ -40,7 +40,7 @@ import type { OddsPeeker } from './OddsBook';
 import type { CharacterTracker } from '../parse/CharacterTracker';
 import type { RouteOptions, Traveller, WorldGraph } from '../world/WorldGraph';
 import { hitWalls } from '../world/navigation/castChain';
-import { unearned } from '../world/navigation/sources';
+import { asksShut } from '../world/navigation/sources';
 import type { MobEntity } from '../../shared/entities';
 import { nearestCounter } from './supplyCounter';
 import { LairCosts } from '../world/LairCosts';
@@ -2092,7 +2092,13 @@ export class Errands implements SessionModule {
     const shops = world.buyingPlaces(item.id, here, to, traveller);
     // And where saying something gets it, walked as the counter is (todo 806).
     const asks = world.itemAsks(item.id, here, traveller);
-    const shut = unearned(world.itemSources(item.id), traveller) ? { unearned: true as const } : {};
+    const why = asksShut(
+      world.itemSources(item.id),
+      traveller,
+      { id: item.id, name: item.name },
+      { itemName: (id) => world.item(id)?.name }
+    );
+    const shut = why === null ? {} : { shut: why };
     const { maxLoopRooms, clusterRadius, lonelyLairRadius } = tuning().hunting;
     const lap = this.lapTraveller(state);
     const near = world.droppingPlaces(item, here, lap, {

@@ -133,6 +133,74 @@ describe('a plan made whole before the first step', () => {
   });
 
   /*
+   * Festus, 2026-12-11: the sleazy shopkeeper takes the opal brooch for the
+   * glowing key, and the plan sent him to ask without one.
+   */
+  describe('a key that words give in exchange for another item', () => {
+    const NAMES: Record<number, string> = { ...KEYS, 3: 'opal brooch' };
+    const brooch = { kind: 'carry', item: 3 } as const;
+    const exchanged = (broochFrom: ItemSource[]): PlanRealm => ({
+      ...realm,
+      itemName: (item) => NAMES[item],
+      sources: (item): ItemSource[] =>
+        item === 1
+          ? [{ kind: 'ask', room: 'store', say: 'ask keeper brooch', gates: [brooch], takes: [3] }]
+          : item === 3
+            ? broochFrom
+            : realm.sources(item).slice()
+    });
+    const acts = (made: ReturnType<typeof plan>) =>
+      made.kind === 'plan' ? made.steps.filter((s) => s.kind !== 'walk') : [];
+
+    it('fetches that item first, then says the words', () => {
+      const dropped = exchanged([{ kind: 'kill', monster: 'captain', room: 'barracks' }]);
+      const made = plan(dropped, odds(WON), 'here', 'goal', nobody);
+      expect(acts(made).slice(0, 2)).toEqual([
+        {
+          kind: 'kill',
+          item: { id: 3, name: 'opal brooch' },
+          monster: 'captain',
+          room: 'barracks',
+          roomName: 'barracks',
+          odds: WON
+        },
+        {
+          kind: 'ask',
+          item: { id: 1, name: 'bone key' },
+          room: 'store',
+          say: 'ask keeper brooch',
+          wants: [{ id: 3, name: 'opal brooch' }]
+        }
+      ]);
+      const route = leg(dropped, odds(WON), 'here', 'goal', nobody);
+      const names = ['opal brooch', 'bone key', 'iron key'];
+      expect(route.unlocks?.needs?.map((item) => item.name)).toEqual(names);
+      // The brooch is on no step of the way, and is still collected first.
+      expect(itemsWanted(route.unlocks!).map((item) => item.name)).toEqual(names);
+    });
+
+    it('says the words at once where the item is carried', () => {
+      const dropped = exchanged([{ kind: 'kill', monster: 'captain', room: 'barracks' }]);
+      const made = plan(dropped, odds(WON), 'here', 'goal', { keys: [3], packKnown: true });
+      expect(acts(made)[0]).toMatchObject({ kind: 'ask', say: 'ask keeper brooch' });
+    });
+
+    it('refuses naming the item where nothing gives it', () => {
+      const made = plan(exchanged([]), odds(WON), 'here', 'goal', nobody);
+      expect(made.kind === 'refused' && made.refusals).toEqual(
+        expect.arrayContaining([
+          {
+            kind: 'wants',
+            item: { id: 1, name: 'bone key' },
+            wants: [{ id: 3, name: 'opal brooch' }]
+          },
+          { kind: 'no-source', item: { id: 3, name: 'opal brooch' } }
+        ])
+      );
+    });
+  });
+
+  /*
    * Todo 62: the way to the goal crosses key 1's door, which the walk opened,
    * then key 2's. Only key 2 is fetched; key 1's door stands open.
    */
@@ -795,6 +863,40 @@ describe.skipIf(graph === null)('the trainers soul was sent to, on the shipped r
     expect(made.kind === 'plan' && made.steps).toContainEqual(
       expect.objectContaining({ kind: 'clear', monsters: ['hydra'] })
     );
+  });
+});
+
+/*
+ * Festus, 2026-12-11, in the dark-elf city: the Tower Antechamber's door
+ * (8/531 west) wants the glowing key, which the sleazy shopkeeper in the
+ * Musty Store (8/486) gives for the opal brooch the captain of the guard
+ * drops in the Officer's Quarters (8/530). He was sent to ask three times
+ * with no brooch.
+ */
+describe.skipIf(graph === null)("the archmage's tower from the Musty Store", () => {
+  const festus: Traveller = { level: 70, strength: 100, packKnown: true, keys: [] };
+  const won: NavigationOracle = { fight: () => WON, affords: () => true };
+
+  it('kills the captain of the guard for the brooch before asking for the key', () => {
+    const route = leg(planRealmOf(graph!), won, '8/486', '8/532', festus);
+    expect(route.unlocks?.fetches).toMatchObject([
+      {
+        item: { id: 811, name: 'opal brooch' },
+        roomName: "Officer's Quarters",
+        how: 'kill',
+        monster: 'captain of the guard'
+      },
+      { item: { id: 808, name: 'glowing key' }, roomName: 'Musty Store', how: 'ask', wants: [811] }
+    ]);
+    expect(itemsWanted(route.unlocks!).map((item) => item.name)).toEqual([
+      'opal brooch',
+      'glowing key'
+    ]);
+  });
+
+  it('asks at once where the brooch is carried', () => {
+    const route = leg(planRealmOf(graph!), won, '8/486', '8/532', { ...festus, keys: [811] });
+    expect(route.unlocks?.fetches?.map((fetch) => fetch.item.name)).toEqual(['glowing key']);
   });
 });
 

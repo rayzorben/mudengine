@@ -88,6 +88,43 @@ describe('itemsWanted', () => {
     expect(needsAlong({ ...keyed, steps: keyed.steps.slice(0, 1) })).toEqual([]);
   });
 
+  /* Festus, 2026-12-11: the opal brooch is on no step, and the glowing key is given for it. */
+  it('asks for what a key is given for, ahead of the key', () => {
+    const keyed = route({
+      steps: [
+        { from: '8/1', to: '8/2', requirement: null },
+        { from: '8/2', to: '8/3', requirement: { kind: 'key', raw: 'Key: 808', keyId: 808 } }
+      ] as unknown as Route['steps'],
+      needs: [
+        { id: 811, name: 'opal brooch' },
+        { id: 808, name: 'glowing key' },
+        { id: 7, name: 'something for another way' }
+      ],
+      fetches: [
+        {
+          item: { id: 811, name: 'opal brooch' },
+          roomName: 'Barracks',
+          after: 0,
+          how: 'kill',
+          monster: 'captain of the guard'
+        },
+        {
+          item: { id: 808, name: 'glowing key' },
+          roomName: 'Musty Store',
+          after: 0,
+          how: 'ask',
+          wants: [811]
+        }
+      ]
+    });
+    expect(needsAlong(keyed)).toEqual([
+      { id: 811, name: 'opal brooch' },
+      { id: 808, name: 'glowing key' }
+    ]);
+    expect(itemsWanted(keyed).map((item) => item.id)).toEqual([811, 808]);
+    expect(needsAlong({ ...keyed, steps: keyed.steps.slice(0, 1) })).toEqual([]);
+  });
+
   it('reads a hazard when nothing walls the way', () => {
     expect(itemsWanted(route({ hazards: [raft] }))).toEqual([{ id: 41, name: 'log raft' }]);
   });

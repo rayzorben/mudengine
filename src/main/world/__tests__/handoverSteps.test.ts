@@ -4,7 +4,7 @@ import type { Gate } from '../../../shared/gates';
 import type { Quest, QuestStep } from '../../../shared/quests';
 import type { ItemHandover } from '../../../shared/world';
 import { handoverSteps } from '../navigation/handoverSteps';
-import { handsOver, unearned, type ItemSource } from '../navigation/sources';
+import { asksShut, handsOver, wantedFirst, type ItemSource } from '../navigation/sources';
 import { WorldGraph } from '../WorldGraph';
 
 const AT_ELEVEN: Gate = {
@@ -84,18 +84,20 @@ describe('the quest steps behind a handover', () => {
 describe('whether an ask hands the item over to this character', () => {
   const ask: ItemSource = { kind: 'ask', room: '6/126', say: 'ask Orfeo dao', gates: [AT_ELEVEN] };
   const at = (rank: number) => ({ counters: { sums: { 134: rank }, complete: true } });
+  const BAND_ITEM = { id: BAND, name: 'sunstone wristband' };
+  const NAMES = { itemName: (item: number) => (item === 811 ? 'opal brooch' : undefined) };
 
   it('is shut while nobody has read the rank, and short of it or past it', () => {
     expect(handsOver(ask, {})).toBe(false);
     expect(handsOver(ask, { counters: null })).toBe(false);
     expect(handsOver(ask, at(1))).toBe(false);
     expect(handsOver(ask, at(12))).toBe(false);
-    expect(unearned([ask], at(1))).toBe(true);
+    expect(asksShut([ask], at(1), BAND_ITEM, NAMES)).toEqual({ kind: 'unearned', item: BAND_ITEM });
   });
 
   it('is open at the rank, and for an ask no step stands behind', () => {
     expect(handsOver(ask, at(11))).toBe(true);
-    expect(unearned([ask], at(11))).toBe(false);
+    expect(asksShut([ask], at(11), BAND_ITEM, NAMES)).toBeNull();
     expect(handsOver({ kind: 'ask', room: '1/2', say: 'ask smith key' }, {})).toBe(true);
   });
 
@@ -109,8 +111,40 @@ describe('whether an ask hands the item over to this character', () => {
     expect(handsOver(rolled, { stats: { intellect: 60 } })).toBe(true);
   });
 
+  /*
+   * Festus, 2026-12-11: `ask sleazy shopkeeper brooch` takes the opal brooch
+   * for the glowing key, and he was sent to ask without one.
+   */
+  it('is shut for an item the words take, which is named as what to fetch first', () => {
+    const brooch: ItemSource = {
+      kind: 'ask',
+      room: '8/486',
+      say: 'ask sleazy shopkeeper brooch',
+      gates: [{ kind: 'carry', item: 811 }],
+      takes: [811]
+    };
+    const without = { keys: [] as number[], packKnown: true };
+    expect(handsOver(brooch, without)).toBe(false);
+    expect(wantedFirst(brooch, without)).toEqual([811]);
+    // A pack nobody has listed is taken to lack it.
+    expect(wantedFirst(brooch, {})).toEqual([811]);
+    const key = { id: 808, name: 'glowing key' };
+    expect(asksShut([brooch], without, key, NAMES)).toEqual({
+      kind: 'wants',
+      item: key,
+      wants: [{ id: 811, name: 'opal brooch' }]
+    });
+    expect(handsOver(brooch, { keys: [811], packKnown: true })).toBe(true);
+    // A rank short as well is nothing a fetch mends.
+    const ranked: ItemSource = { ...brooch, gates: [...brooch.gates!, AT_ELEVEN] };
+    expect(wantedFirst(ranked, without)).toBeNull();
+    expect(asksShut([ranked], without, key, NAMES)).toEqual({ kind: 'unearned', item: key });
+    // Of two asks, the one a fetch mends is the one said.
+    expect(asksShut([ranked, brooch], without, key, NAMES)).toMatchObject({ kind: 'wants' });
+  });
+
   it('says nothing is unearned of an item no words give', () => {
-    expect(unearned([{ kind: 'buy', room: '1/1' }], {})).toBe(false);
+    expect(asksShut([{ kind: 'buy', room: '1/1' }], {}, BAND_ITEM, NAMES)).toBeNull();
   });
 });
 
@@ -152,5 +186,30 @@ describe('the sunstone wristband on the shipped MajorMUD world', () => {
       say: 'ask gnome inventor forks'
     });
     expect(world.itemAsks(fork, '6/645', walker)).toMatchObject([{ room: '6/644' }]);
+  });
+});
+
+describe("the sleazy shopkeeper's glowing key on the shipped Paradigm world", () => {
+  const world = WorldGraph.load('resources/world/paradigm.jsonl.gz');
+  const KEY = 808;
+  const BROOCH = 811;
+
+  it('carries the opal brooch the words take', () => {
+    expect(world.itemSources(KEY)).toEqual([
+      {
+        kind: 'ask',
+        room: '8/486',
+        say: 'ask sleazy shopkeeper brooch',
+        gates: [{ kind: 'carry', item: BROOCH }],
+        takes: [BROOCH]
+      }
+    ]);
+  });
+
+  it('is asked for only by a character carrying the brooch', () => {
+    expect(world.itemAsks(KEY, '8/481', { keys: [], packKnown: true })).toEqual([]);
+    expect(world.itemAsks(KEY, '8/481', { keys: [BROOCH], packKnown: true })).toMatchObject([
+      { room: '8/486', say: 'ask sleazy shopkeeper brooch' }
+    ]);
   });
 });

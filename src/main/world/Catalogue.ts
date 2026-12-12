@@ -2565,12 +2565,20 @@ function readHandovers(raw: unknown): ItemHandover[] {
       .map((word) => String(word).trim())
       .filter((word) => word.length > 0);
     const price = Number(record['p']);
+    const items = (key: string): number[] =>
+      (Array.isArray(record[key]) ? record[key] : [])
+        .map(Number)
+        .filter((item) => Number.isInteger(item) && item > 0);
+    const takes = items('t');
+    const checks = items('c');
     found.push({
       kind,
       ...(who.length > 0 ? { who } : {}),
       ...(/^\d+\/\d+$/.test(room) ? { room } : {}),
       ...(say.length > 0 ? { say } : {}),
-      ...(Number.isInteger(price) && price > 0 ? { price } : {})
+      ...(Number.isInteger(price) && price > 0 ? { price } : {}),
+      ...(takes.length > 0 ? { takes } : {}),
+      ...(checks.length > 0 ? { checks } : {})
     });
   }
   return found;

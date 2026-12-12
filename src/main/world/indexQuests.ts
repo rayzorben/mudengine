@@ -203,6 +203,14 @@ export interface BuiltItemFrom {
   say?: string[];
   /** The copper the line's `price` steps take first (`TextBlockPart.cs:863`). */
   p?: number;
+  /**
+   * The items the line takes before it hands over (`takeitem`), format 90:
+   * the sleazy shopkeeper's `brooch` is `takeitem 811 1368:giveitem 808`,
+   * and without the opal brooch block 1368 is all he says.
+   */
+  t?: number[];
+  /** The items the line wants carried and leaves (`checkitem`), format 90. */
+  c?: number[];
 }
 
 /**
@@ -285,12 +293,15 @@ function handoversInReach(
             ? [phrase]
             : [];
       const fee = priceOfLine(line);
+      const asked = itemsAskedInLine(line);
       const place: BuiltItemFrom = {
         k: owner.kind,
         ...maybe('w', owner.kind === 'room' ? undefined : owner.who),
         ...maybe('at', owner.room),
         ...maybe('say', say.length > 0 ? say : undefined),
-        ...maybe('p', fee > 0 ? fee : undefined)
+        ...maybe('p', fee > 0 ? fee : undefined),
+        ...maybe('t', asked.takes.length > 0 ? asked.takes : undefined),
+        ...maybe('c', asked.checks.length > 0 ? asked.checks : undefined)
       };
       for (const row of rows) {
         const held = from.get(row);
@@ -302,13 +313,15 @@ function handoversInReach(
         // over: block 1446 says `get roots`, `pick roots`, `pull roots`, `cut
         // roots` and `grab roots`, and they are one errand with five spellings.
         // A different price is a different offer: Naram Fireblade's `learn 1`
-        // and `learn 3` each charge their own.
+        // and `learn 3` each charge their own. So is a different item taken.
         const twin = held.find(
           (entry) =>
             entry.k === place.k &&
             entry.w === place.w &&
             entry.at === place.at &&
-            entry.p === place.p
+            entry.p === place.p &&
+            sameJson(entry.t, place.t) &&
+            sameJson(entry.c, place.c)
         );
         if (twin === undefined) {
           held.push(place);
@@ -533,6 +546,24 @@ function priceOfLine(line: TbLine): number {
     (sum, step) => (step.verb === 'price' ? sum + (step.copper ?? 0) : sum),
     0
   );
+}
+
+/**
+ * The items a line asks for ahead of its first handing over: taken
+ * (`takeitem`), or only checked for (`checkitem`). Either missing fails the
+ * line there (`TextBlockPart.cs`), so nothing is handed over.
+ */
+function itemsAskedInLine(line: TbLine): { takes: number[]; checks: number[] } {
+  const first = line.steps.findIndex(
+    (step) => step.verb === 'giveitem' || step.verb === 'droproomitem' || step.verb === 'learnspell'
+  );
+  const takes = new Set<number>();
+  const checks = new Set<number>();
+  for (const step of line.steps.slice(0, Math.max(first, 0))) {
+    if (step.verb === 'takeitem' && step.item > 0) takes.add(step.item);
+    else if (step.verb === 'checkitem' && step.item > 0) checks.add(step.item);
+  }
+  return { takes: [...takes], checks: [...checks].filter((item) => !takes.has(item)) };
 }
 
 /** The spells a line's `learnspell` steps put in the reader's spellbook. */
