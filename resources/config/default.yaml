@@ -1216,6 +1216,9 @@ automation:
   #     - { name: torch, min: 3, max: 7 }
   #     - { name: rations, min: 2, max: 5, shop: General Store, at: { map: 1, room: 2147 } }
   #     - { name: black star key, max: 1, buy: false, doneOnFound: true }
+  #
+  # `stash: true` on a row hides what the pack holds above `max` at a loop's
+  # stash points (see `stash` below).
   supplies:
     enabled: true
     items: []
@@ -1228,6 +1231,22 @@ automation:
     # breaks the tie. This is what one doubling of the price is worth in steps
     # out of the way. 0 lets the detour decide alone.
     dearerSteps: 20
+
+  # What a loop's stash points hide: MegaMUD's Auto-Stash on an item and its
+  # Stash Point step. A stop with `stash: true` hides each row here marked
+  # `where: every`, keeping `keep` in the pack; a stop with a list,
+  # `stash: [giant crab shell]`, hides the rows it names, `where: named` or
+  # not. Supplies rows with `stash: true` add their extra above `max`.
+  # `coinsUpTo` hides coin from copper up to that coin (copper, silver, gold,
+  # platinum, runic) at every `stash: true` stop; leave it out to hide none.
+  # A character's own list replaces this one, as supplies do.
+  #
+  #   items:
+  #     - { name: giant crab shell, keep: 0, where: every }
+  #     - { name: red chitin, keep: 2, where: named }
+  #   coinsUpTo: silver
+  stash:
+    items: []
 
   # Picking things up, unasked -- MegaMUD's auto-get.
   #
@@ -1631,6 +1650,26 @@ automation:
   #     - { room: 'Small Cavern 1/2156', every: 120 }
   #     - 'Dungeon, Entrance 1/2152'
   #     - { room: 'Newhaven, Arena 1/2150', stay: true }
+  #
+  # MegaMUD's path step options are keys on a stop. `stash: true` is a stash
+  # point: everything marked to stash (automation.stash, and supplies rows with
+  # `stash: true`) is hidden there before the lap walks on; a list,
+  # `stash: [giant crab shell]`, hides only those. `rest: full` rests to full
+  # before leaving (Rest Up Here); `rest: never` never rests in that room
+  # (Don't Rest Here). `attack: false` opens no fight there, though one the
+  # room starts is still fought (Don't Attack Here). `stopBefore: true` stops
+  # the loop in the room before this one until you press Resume (Stop Before
+  # Entering Room). `commands` are sent on arrival, and none may move you.
+  # `avoid`, on the loop, lists rooms its legs go round where another way
+  # exists (Avoid This Room).
+  #
+  #   name: Sandbar crabs
+  #   stops:
+  #     - { room: 'Sandbar 16/272', rest: full }
+  #     - 'Sandbar 16/296'
+  #     - { room: 'Sandbar 16/289', stash: true, commands: [search] }
+  #   avoid:
+  #     - 'Sandbar 16/287'
   #
   # One file looks like this, and its name inside it is what the palette shows:
   #

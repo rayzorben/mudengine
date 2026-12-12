@@ -1,9 +1,11 @@
 /**
- * What the pack keeps and sheds: junk to drop (`automation.drop`), outgrown
- * gear to stash, sell or drop (`automation.outgrown`) and the supplies list
- * (`automation.supplies`). Carved out of `config.ts` whole (todo 118); the
- * reasoning is in `mudengine-automation` › `parts/gear.md` and `parts/errands.md`.
+ * What the pack keeps and sheds, and where the purse goes: junk to drop
+ * (`automation.drop`), the bank (`automation.banking`), what a stash point
+ * hides (`automation.stash`), outgrown gear to stash, sell or drop
+ * (`automation.outgrown`) and the supplies list (`automation.supplies`).
+ * Carved out of `config.ts` whole (todo 118); the reasoning is in `mudengine-automation` › `parts/gear.md` and `parts/errands.md`.
  */
+import { DENOMINATIONS, type Denomination } from './character';
 import { bool, int, isRecord, str } from './values';
 
 export interface DropConfig {
@@ -91,6 +93,8 @@ export interface SupplyItem {
   at: { map: number; room: number } | null;
   buy: boolean;
   doneOnFound: boolean;
+  /** Hide what the pack holds above `max` at a loop's stash points (`stashPlan`). */
+  stash?: true;
 }
 
 /** A row made to buy something now: bought, and kept when found. */
@@ -140,8 +144,17 @@ export function asSupplyItems(value: unknown): SupplyItem[] | null {
     // Absent is the file's default: bought, and kept when found.
     const buy = row['buy'] ?? true;
     const doneOnFound = row['doneOnFound'] ?? false;
-    if (typeof buy !== 'boolean' || typeof doneOnFound !== 'boolean') return null;
-    items.push(settledSupply({ name, min, max, shop, at, buy, doneOnFound }));
+    const stash = row['stash'] ?? false;
+    if (
+      typeof buy !== 'boolean' ||
+      typeof doneOnFound !== 'boolean' ||
+      typeof stash !== 'boolean'
+    ) {
+      return null;
+    }
+    items.push(
+      settledSupply({ name, min, max, shop, at, buy, doneOnFound, ...(stash ? { stash } : {}) })
+    );
   }
   return items;
 }
@@ -169,6 +182,119 @@ export interface SuppliesConfig {
    * names no shop: the detour decides and the price breaks the tie.
    */
   dearerSteps: number;
+}
+
+/**
+ * Where a stash-list row is hidden: at every stash point (`every`), or only
+ * at a stop whose `stash:` names it (`named`).
+ */
+export const STASH_WHERE = ['every', 'named'] as const;
+export type StashWhere = (typeof STASH_WHERE)[number];
+const isStashWhere = (value: unknown): value is StashWhere =>
+  (STASH_WHERE as readonly unknown[]).includes(value);
+
+/** One thing to hide at a loop's stash points, keeping `keep` in the pack. */
+export interface StashItem {
+  name: string;
+  keep: number;
+  where: StashWhere;
+}
+
+/**
+ * What a loop's stash points hide — `automation.stash`, MegaMUD's Auto-Stash
+ * on an item and its coin rule. Supplies rows that say `stash` add their
+ * extra above the maximum; `stashPlan` reads both.
+ */
+export interface StashConfig {
+  items: StashItem[];
+  /** Hide every coin from copper up to and including this one; null hides none. */
+  coinsUpTo: Denomination | null;
+}
+
+export const DEFAULT_STASH: StashConfig = { items: [], coinsUpTo: null };
+
+export const STASH_ITEMS_MAX = 200;
+
+/** A stash list off the wire or out of a file. Malformed rows are dropped. */
+export function normalizeStash(value: unknown): StashConfig {
+  const raw = isRecord(value) ? value : {};
+  const items: StashItem[] = [];
+  if (Array.isArray(raw['items'])) {
+    for (const entry of raw['items']) {
+      if (items.length >= STASH_ITEMS_MAX) break;
+      const row = typeof entry === 'string' ? { name: entry } : entry;
+      if (!isRecord(row)) continue;
+      const name = str(row['name'], '').trim().slice(0, 60);
+      if (name.length === 0) continue;
+      const where = isStashWhere(row['where']) ? row['where'] : 'every';
+      items.push({ name, keep: int(row['keep'], 0, 0, SUPPLY_COUNT_MAX), where });
+    }
+  }
+  const coins = raw['coinsUpTo'];
+  return {
+    items,
+    coinsUpTo: (DENOMINATIONS as readonly unknown[]).includes(coins)
+      ? (coins as Denomination)
+      : null
+  };
+}
+
+/**
+ * Banking the purse, unasked — MegaMUD's StashCoin.
+ *
+ * Coins carried are coins a death can scatter and an encumbrance the walker
+ * carries; coins on deposit are neither. The deposit itself follows the
+ * Deposit All button's own settled shape: the figure sent is the maintained
+ * purse, the sampled verb (`deposit <n>`, in copper — `depo 10000` captured
+ * live), and a `bank` behind it so the vault's own figure is established the
+ * first time and maintained for free afterwards.
+ */
+export interface BankingConfig {
+  autoDeposit: boolean;
+  /**
+   * Deposit only once the purse exceeds this, in copper. Walking to a counter
+   * for pocket change spends the budget the loop walks on, so the threshold
+   * is deliberately well above `keepCopper`.
+   */
+  depositThresholdCopper: number;
+  /** What stays in the purse for tolls and shops, in copper. */
+  keepCopper: number;
+  /**
+   * The bank this character banks at — a `Shops` row id, or 0 for *whichever
+   * counter it is standing at* (todo 00).
+   *
+   * The threshold has always fired at any counter the realm grades `bank`,
+   * which is right for a character that passes several and wrong for one
+   * whose vault is somewhere particular: a balance spread across four vaults
+   * is four figures nobody can add up, and the realm states each separately.
+   *
+   * Keyed by the row, not the shop's name, for `trainersTaking`'s reason: two
+   * rows can share a name and be different counters. A row the realm no
+   * longer places, or one on another realm, deposits nowhere and says so —
+   * never silently at the nearest one instead, which would be the client
+   * choosing a vault the player did not.
+   *
+   * **It does not walk anywhere.** Which bank is the question this answers;
+   * going to one is `automation.loops` and the player's own route.
+   */
+  bank: number;
+}
+
+export function normalizeBanking(value: unknown, d: BankingConfig): BankingConfig {
+  const raw = isRecord(value) ? value : {};
+  return {
+    autoDeposit: bool(raw['autoDeposit'], d.autoDeposit),
+    depositThresholdCopper: int(
+      raw['depositThresholdCopper'],
+      d.depositThresholdCopper,
+      0,
+      1_000_000_000
+    ),
+    keepCopper: int(raw['keepCopper'], d.keepCopper, 0, 1_000_000_000),
+    // A shop row id. 0 is *whichever counter it is standing at*, which is what
+    // a file predating the setting was doing.
+    bank: int(raw['bank'], d.bank, 0, 1_000_000)
+  };
 }
 
 /** The outgrown block's figures and the rare-gear switch, as the file and both pages read them. */
@@ -301,7 +427,8 @@ export function normalizeSupplies(value: unknown): SuppliesConfig {
           shop,
           at: map !== null && room !== null && map >= 0 && room >= 0 ? { map, room } : null,
           buy,
-          doneOnFound: bool(entry['doneOnFound'], false)
+          doneOnFound: bool(entry['doneOnFound'], false),
+          ...(entry['stash'] === true ? { stash: true as const } : {})
         })
       );
     }

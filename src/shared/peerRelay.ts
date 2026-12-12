@@ -109,6 +109,8 @@ export const RELAY_INVOKE: { readonly [K in keyof typeof Invoke]: RelayRule } = 
   loopCatalogue: local,
   draftLoop: forward,
   importMegamud: forward,
+  editableLoops: forward,
+  openLoop: forward,
   getWalk: forward,
   getAutomation: forward,
   listExtensions: local,
@@ -165,6 +167,7 @@ export const RELAY_INVOKE: { readonly [K in keyof typeof Invoke]: RelayRule } = 
   megamudSettings: local,
   adoptMegamudSettings: local,
   setSupplies: forward,
+  setStash: forward,
   setAutoDrop: forward,
   deleteServer: local,
   // A loop saved for the shared character goes into its own file, never the sharer's shared folders.

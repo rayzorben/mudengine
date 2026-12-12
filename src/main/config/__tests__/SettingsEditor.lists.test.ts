@@ -598,6 +598,34 @@ describe('filing one loop from the Loops modal', () => {
     );
   });
 
+  /*
+   * Every stop option survives the file, `stay` included: the old writer put
+   * down room, linger and every and nothing else, so a Stay chip saved nothing.
+   */
+  it('writes every stop option and reads it back the same', () => {
+    const options: Loop = {
+      name: 'Sandbar crabs',
+      stops: [
+        { room: 'Sandbar 16/272', rest: 'full', stay: true },
+        { room: 'Sandbar 16/296', attack: false, stopBefore: true, commands: ['search'] },
+        { room: 'Sandbar 16/289', stash: ['giant crab shell'], linger: 30 },
+        { room: 'Sandbar 16/299', stash: true, rest: 'never' }
+      ],
+      avoid: ['Sandbar 16/287']
+    };
+    expect(editor.addLoop('profile', 'vaelor', options)).toEqual({ ok: true });
+    const [read] = owned('vaelor');
+    expect(read?.stops).toEqual(options.stops);
+    expect(read?.avoid).toEqual(['Sandbar 16/287']);
+  });
+
+  it('takes an option turned off out of the file', () => {
+    editor.addLoop('profile', 'vaelor', { ...sewers, prefer: true, avoid: ['Sewer Tunnel 1/605'] });
+    expect(editor.addLoop('profile', 'vaelor', sewers)).toEqual({ ok: true });
+    const text = fs.readFileSync(path.join(home.profile('vaelor').loops, 'sewer-loop.yaml'), 'utf8');
+    expect(text).not.toMatch(/prefer|avoid/);
+  });
+
   it('puts a realm loop where every character on that realm reads it', () => {
     editor.saveServer(null, {
       name: 'GreaterMUD (local)',

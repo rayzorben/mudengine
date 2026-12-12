@@ -373,6 +373,7 @@ function migrateAll(options: MigrationOptions): void {
   theSneakGiveUpWent(home, note);
   statedTheSneakWait(home, note, options.template);
   autoAllFollowsAllowAll(home, note);
+  statedTheStashList(home, note, options.template);
 }
 
 /**
@@ -5817,6 +5818,29 @@ function statedTheSneakWait(
       ? t('notices.migration.sneakWait.one', params)
       : t('notices.migration.sneakWait.many', params)
   );
+}
+
+/**
+ * `automation.stash` (2026-12-12, issue 11: what a loop's stash points hide)
+ * into the options file after `supplies`, empty as the template ships it.
+ * The options file only, as `statedTheNewAutomation` put its whole blocks: a
+ * profile stating an empty list would hide the shared one from it.
+ */
+function statedTheStashList(
+  home: Home,
+  note: (message: string) => void,
+  template: string | undefined
+): void {
+  const comment = templateCommentAt(template, ['automation', 'stash']);
+  const stated = stateInFile(
+    home.options,
+    ['automation'],
+    'stash',
+    () => ({ items: [] }),
+    'supplies',
+    comment
+  );
+  if (stated) note(t('notices.migration.stashList', { fileList: home.options }));
 }
 
 /**

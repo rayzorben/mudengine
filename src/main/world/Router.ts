@@ -255,6 +255,13 @@ export interface Traveller {
    */
   shunned?: ReadonlySet<RoomId>;
   /**
+   * Rooms the player asked a loop to go round (MegaMUD's Avoid This Room,
+   * issue 11): gone round as `shunned` is, where a survivable way round
+   * exists, and through where none does. Not a room run from, so a route
+   * never reports one as `ranFrom`.
+   */
+  avoided?: ReadonlySet<RoomId>;
+  /**
    * Rooms this traveller never walks into, with no way round them or not: the
    * area search's rooms whose fight is lost or not yet weighed, which it left
    * out and so may not walk through either. Pruned in the route and in
@@ -404,6 +411,12 @@ export interface Traveller {
 
 /** What a caller wants beyond the plan itself. */
 export interface RouteOptions {
+  /**
+   * Rooms to go round where another way exists: a loop's `avoid`. Laid on the
+   * traveller (`Traveller.avoided`) by `Errands.planFromHere`; the router reads
+   * it there.
+   */
+  avoided?: ReadonlySet<RoomId>;
   /**
    * Whether to look for the alternatives a reader chooses between —
    * `Route.carrying`, one more A* — as the route panel does. A loop's leg and
@@ -1180,9 +1193,16 @@ function hitCost(requirement: Requirement | null, traveller: Traveller): number 
 
 /** Whether this traveller ran out of the room for its health a short while ago (todo 73). */
 function ranFrom(traveller: Traveller, room: WorldRoom): boolean {
-  // The size first: the id is a string built per way, and the set is nearly always empty.
-  const shunned = traveller.shunned;
-  return shunned !== undefined && shunned.size > 0 && shunned.has(roomId(room.map, room.room));
+  // The size first: the id is a string built per way, and the sets are nearly always empty.
+  const { shunned, avoided } = traveller;
+  if (
+    (shunned === undefined || shunned.size === 0) &&
+    (avoided === undefined || avoided.size === 0)
+  ) {
+    return false;
+  }
+  const id = roomId(room.map, room.room);
+  return shunned?.has(id) === true || avoided?.has(id) === true;
 }
 
 /**
@@ -1781,23 +1801,33 @@ export class Router {
     traveller: Traveller,
     options: RouteOptions
   ): Route {
-    const fled = new Set(traveller.shunned);
+    const fled = new Set([...(traveller.shunned ?? []), ...(traveller.avoided ?? [])]);
     fled.delete(from);
     fled.delete(to);
-    const plain: Traveller = { ...traveller, shunned: undefined };
+    const plain: Traveller = { ...traveller, shunned: undefined, avoided: undefined };
     const through = this.wayFor(from, to, goal, plain, options);
     if (fled.size === 0 || through.blocked) return through;
     const met = new Map<RoomId, string>();
     for (const step of through.steps) if (fled.has(step.to)) met.set(step.to, step.name);
     if (met.size === 0) return through;
-    const rooms = [...met].map(([id, name]) => ({ id, name }));
+    // A room run from and an avoided one are told apart: the second is the player's choice.
+    const rooms = [...met]
+      .filter(([id]) => traveller.shunned?.has(id) === true)
+      .map(([id, name]) => ({ id, name }));
+    const avoided = [...met]
+      .filter(([id]) => traveller.shunned?.has(id) !== true)
+      .map(([id, name]) => ({ id, name }));
+    const said = (round: boolean): Pick<Route, 'ranFrom' | 'avoidedThrough'> => ({
+      ...(rooms.length > 0 ? { ranFrom: { round, rooms } } : {}),
+      ...(!round && avoided.length > 0 ? { avoidedThrough: avoided } : {})
+    });
     const round = this.wayFor(from, to, goal, { ...plain, shunned: fled }, options);
     // Survivable: nothing walled and no step the character is expected to die on.
     return !round.blocked &&
       round.cost < tuning().world.wallCost &&
       !round.steps.some((step) => step.deadly === true)
-      ? { ...round, ranFrom: { round: true, rooms } }
-      : { ...through, ranFrom: { round: false, rooms } };
+      ? { ...round, ...said(true) }
+      : { ...through, ...said(false) };
   }
 
   /** `route` past its checks and the rooms run from: the kept-out choice, then the plan. */

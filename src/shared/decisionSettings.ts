@@ -39,7 +39,7 @@ export type SettingPath =
   | 'profile.login.enabled'
   | 'profile.login.learn'
   | `server.${keyof Pick<Server, 'login' | 'hangPenalties' | 'fleeGoto' | 'lootboxes'>}`
-  | `loop.${keyof Pick<Loop, 'stops' | 'bounce'> | keyof Pick<LoopStop, 'linger' | 'every'>}`;
+  | `loop.${keyof Pick<Loop, 'stops' | 'bounce' | 'avoid'> | Exclude<keyof LoopStop, 'room'>}`;
 
 /**
  * The settings behind a decision, or why it has none and since when
@@ -506,6 +506,17 @@ export const DECISION_SETTINGS = {
   'loop-advance': ['loop.stops', 'loop.bounce'],
   'loop-dwell': ['loop.linger'],
   'loop-skip-empty': ['loop.every'],
+  // A stop's own options (issue 11): rest to full, never rest, no fight opened, stop short.
+  'loop-stop-option': ['loop.rest', 'loop.attack', 'loop.stopBefore', 'loop.commands'],
+  // A leg walked through a room the loop avoids, there being no way round.
+  'loop-avoid': ['loop.avoid'],
+  // What a stash point hides, from the stash list and the supplies rows marked `stash`.
+  'loop-stash': [
+    'loop.stash',
+    'automation.stash.items',
+    'automation.stash.coinsUpTo',
+    'automation.supplies.items'
+  ],
   'loop-vitals-hold': [
     'automation.health.autoRest',
     'automation.health.restBelow',
@@ -790,6 +801,14 @@ export const FIELDLESS_SETTINGS: Readonly<Partial<Record<GoverningPath, string>>
   'loop.bounce': "a loop's file, drawn on the loop builder card, not a settings page (2026-10-14)",
   'loop.linger': "a loop's file, drawn on the loop builder card, not a settings page (2026-10-14)",
   'loop.every': "a line in a loop's file only (2026-10-14)",
+  'loop.rest': "a stop option in a loop's file (2026-12-12)",
+  'loop.attack': "a stop option in a loop's file (2026-12-12)",
+  'loop.stopBefore': "a stop option in a loop's file (2026-12-12)",
+  'loop.commands': "a stop option in a loop's file (2026-12-12)",
+  'loop.stash': "a stop option in a loop's file (2026-12-12)",
+  'loop.avoid': "a list in a loop's file (2026-12-12)",
+  'automation.stash.items': 'a list of rows, not a field (2026-12-12)',
+  'automation.stash.coinsUpTo': 'beside the stash list, not on a settings page (2026-12-12)',
   'automation.health.autoRest':
     "the toolbar's switch, put back on at each walk, loop and connection (2026-10-16)",
   filters: "a list on the Global page's Rewrites section, drawn as rows, not a field (2026-12-11)"

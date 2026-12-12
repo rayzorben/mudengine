@@ -15,6 +15,8 @@
 app:
   supplies:
     invalidList: The supplies list could not be read, so nothing was saved.
+  stash:
+    invalidList: The stash list could not be read, so nothing was saved.
   # One item on or off the auto-drop list, from the item panel or the pack rewrite.
   drop:
     invalidItem: That item name could not be read, so nothing was saved.
@@ -571,6 +573,7 @@ notices:
     reinviteMinutes:
       many: 'Re-form After Hangup ({minutes} min) was added to {count} files: {fileList}'
       one: 'Re-form After Hangup ({minutes} min) was added to {fileList}'
+    stashList: 'Items to stash (automation.stash) was added to {fileList}'
     sneakWait:
       many: 'Wait For Sneak ({ms} ms) was added to {count} files: {fileList}'
       one: 'Wait For Sneak ({ms} ms) was added to {fileList}'
@@ -5565,6 +5568,8 @@ cards:
         picked up where it is found, up to the maximum.
       doneOnFound: Once only
       doneOnFoundTooltip: Take the item off this list once you carry its maximum.
+      stash: Stash extra
+      stashTooltip: Hide what you carry above the maximum at a loop's stash points.
       # The item panel's three switches; none pressed leaves the item alone.
       automaticLabel: Automatically
       autoCollect: Auto-collect
@@ -8744,6 +8749,7 @@ automation:
     refusedCostly: Attacking {target} costs alignment (-10).
     refusedCannotHurt: 'no weapon you carry can hurt {target}'
     refusedEngageNone: Attack Target Selection is Retaliate Only, so no fight is started
+    refusedNoAttackHere: 'the loop opens no fight at {stop}'
     refusedTooTough: '{target} has {hp} health, over the Max Target Health of {cap}'
     refusedFled: 'you ran from {target} at level {level}; it is left alone until level {until}'
     refusedFledUnknown: you ran from {target}; it is left alone until your level is read
@@ -9478,6 +9484,17 @@ automation:
     giveUpReason: 'could not reach {stopName}: {why}'
     giveUpFrom: 'could not reach {stopName} from {from}: {why}'
     mended: Fixed; the loop continues.
+    restedHere: Rested to full; the loop continues.
+    stopCommand: 'sent on arriving at {stop}, as the loop says'
+    stashNothing: 'Stash point {stop}: nothing marked to stash is over what you keep.'
+    stashing: 'Stash point {stop}: hiding what is marked to stash before walking on.'
+    stashReason: 'hiding {item} at the stash point {stop}'
+    stashed: 'Stash point {stop}: hid {items} of what is marked to stash.'
+    stashRefused: 'Stash point {stop}: could not hide {items}; kept in the pack.'
+    stashCoinUnread: 'Stash point {stop}: not hiding {coins} yet; how the server takes a coin hide has not been captured.'
+    notRestingHere: 'Not resting at {stop}: the loop never rests there, so it walks on to rest elsewhere.'
+    avoidedThrough: 'No way round {rooms}, so the loop walks through.'
+    reasonStopBefore: 'stopped before {stop}, as the loop says; press Resume to go in'
     reasonLeftRealm: the character left the realm
     reasonLowExp: the exp rate dropped to {rate}/hr, below the {floor}/hr minimum
     reasonStopMissing: that stop is not in the loop

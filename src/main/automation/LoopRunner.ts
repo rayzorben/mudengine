@@ -16,6 +16,7 @@ import {
   splitStop,
   staysAt,
   type Loop,
+  type LoopStop,
   type LoopExpected,
   type LoopProgress,
   type LoopStatus,
@@ -56,6 +57,8 @@ import { tuning } from '../app/tuning';
 import { manaFraction, percentText } from '../../shared/automation';
 import type { SessionModule } from './Module';
 import { LegSteps } from './LegSteps';
+import { StopOptions } from './StopOptions';
+import type { MobWaited } from '../../shared/mobRules';
 import { emptyRecheckSeconds, LoopStay } from './LoopStay';
 
 /**
@@ -110,13 +113,25 @@ export interface LoopEvents {
   gaveUp?(reason: string): void;
   /** Whether nothing will try that lap again (`LoopProgress.gaveUp`). Unanswered is no. */
   givenUp?(): boolean;
+  /**
+   * Arrived at a stop, before its dwell: its `commands` go out and a stash
+   * point hides what is marked (issue 11). Whatever holds the lap for that
+   * takes the errand (`noteErrand`), as a supply trip does.
+   */
+  arrivedAt?(stop: LoopStop): void;
+  /** The lap stopped, for whatever it had started at a stop to be put down. */
+  stopped?(): void;
 }
 
 export interface LoopPlanner {
-  /** A route from where the character is to this stop, planned as `kind`, or a reason there is none. */
+  /**
+   * A route from where the character is to this stop, planned as `kind`, or a
+   * reason there is none; going round `avoided` where another way exists.
+   */
   routeTo(
     stop: { name: string; at: { map: number; room: number } | null },
-    kind: WalkKind
+    kind: WalkKind,
+    avoided: ReadonlySet<RoomId>
   ): Route | string;
   /** Hand a route to the walker, re-planned as `kind`. Returns the walker's refusal, or null. */
   walk(route: Route, kind: WalkKind, whileFighting: boolean): string | null;
@@ -196,6 +211,16 @@ export class LoopRunner implements SessionModule {
    * move the index over it without invalidating anything.
    */
   private stopRooms: Array<RoomId | null> = [];
+  /** The loop's avoided, restless and peaceful rooms, resolved with `stopRooms`. */
+  private readonly options = new StopOptions();
+  /** At a `rest: full` stop, held until health and mana are full (Rest Up Here). */
+  private restingFull = false;
+  /** The leg under way stops a step short of a `stopBefore` stop. */
+  private stoppingBefore = false;
+  /** The stop the lap last stopped short of, so Resume walks into it rather than stopping again. */
+  private passedBefore: number | null = null;
+  /** The restless stop last said as not rested at, so it is said once a visit. */
+  private saidRestless: string | null = null;
   private index = 0;
   /** Steps each leg took as walked, for the Loop card's load line (`LoopProgress.legSteps`). */
   private readonly legs = new LegSteps();
@@ -461,7 +486,7 @@ export class LoopRunner implements SessionModule {
           ? 'offline'
           : this.fighting
             ? 'fight'
-            : this.hurt
+            : this.hurt || this.restingFull
               ? 'health'
               : this.drained
                 ? 'mana'
@@ -517,6 +542,7 @@ export class LoopRunner implements SessionModule {
     const next = this.loop === null || this.status !== 'running' ? null : retimed(this.loop, loop);
     if (next === null) return false;
     this.loop = next;
+    this.loadOptions(next);
     this.publish();
     return true;
   }
@@ -527,6 +553,8 @@ export class LoopRunner implements SessionModule {
     this.run = run;
     this.loop = loop;
     this.stopRooms = this.roomsOf(loop);
+    this.loadOptions(loop);
+    this.passedBefore = null;
     this.offTheLoopIn = null;
     this.legs.reset();
     this.legs.seen(state.room.arrival);
@@ -621,8 +649,11 @@ export class LoopRunner implements SessionModule {
     this.errand = false;
     this.offline = false;
     this.lingering = false;
+    this.restingFull = false;
+    this.stoppingBefore = false;
     this.waiting = false;
     this.stay.forget();
+    this.events.stopped?.();
     this.events.notice?.(t('automation.loops.stopped', { reason }), decision);
     this.publish();
   }
@@ -768,6 +799,7 @@ export class LoopRunner implements SessionModule {
     this.clearTimer();
     this.loop = null;
     this.stopRooms = [];
+    this.loadOptions(null);
     this.offTheLoopIn = null;
     this.legs.reset();
     this.status = 'idle';
@@ -943,6 +975,7 @@ export class LoopRunner implements SessionModule {
     if (this.status !== 'idle') return;
     this.loop = lap.loop;
     this.stopRooms = this.roomsOf(lap.loop);
+    this.loadOptions(lap.loop);
     this.offTheLoopIn = null;
     this.legs.reset();
     this.index = lap.index;
@@ -1077,7 +1110,8 @@ export class LoopRunner implements SessionModule {
     }
     if (ok) {
       this.failures = 0;
-      this.arrive();
+      if (this.stoppingBefore) this.stopShortOf(this.index);
+      else this.arrive();
       return;
     }
     /*
@@ -1232,6 +1266,12 @@ export class LoopRunner implements SessionModule {
     const fraction =
       state.vitals.hp !== null && state.vitals.hpMax ? state.vitals.hp / state.vitals.hpMax : null;
     if (this.holdForVitals(state)) return;
+    if (this.restingFull) {
+      if (!restedFull(state)) return;
+      this.restingFull = false;
+      this.events.notice?.(t('automation.loops.restedHere'), 'loop-vitals-hold');
+      this.publish();
+    }
     if (this.escaped) {
       /*
        * Three facts, and every one of them is *the reason for running away is
@@ -1380,7 +1420,25 @@ export class LoopRunner implements SessionModule {
       return null;
     }
     const kind = this.kindInto(this.stopRooms, this.index, loop.bounce === true);
-    const route = this.planner.routeTo(target, kind);
+    const planned = this.planner.routeTo(target, kind, this.options.avoided);
+    /*
+     * Stop Before Entering Room: the leg ends a step short and the lap stops
+     * there until Resume, which walks the last step in (`passedBefore`).
+     */
+    const short = stop.stopBefore === true && this.passedBefore !== this.index;
+    if (short && typeof planned !== 'string' && !planned.blocked && planned.steps.length === 1) {
+      this.stopShortOf(this.index);
+      return null;
+    }
+    const route =
+      short && typeof planned !== 'string' && !planned.blocked
+        ? { ...planned, steps: planned.steps.slice(0, -1) }
+        : planned;
+    this.stoppingBefore = short;
+    if (typeof route !== 'string' && route.avoidedThrough !== undefined) {
+      const rooms = route.avoidedThrough.map((room) => room.name).join(', ');
+      this.events.notice?.(t('automation.loops.avoidedThrough', { rooms }), 'loop-avoid');
+    }
     if (typeof route === 'string') {
       /*
        * Lost, not blocked: the plan failed for want of a location, which is a
@@ -1590,6 +1648,9 @@ export class LoopRunner implements SessionModule {
     if (!this.beginLap() && this.cameRound) this.events.wantsCombat?.();
     this.cameRound = false;
     const stop = loop.stops[this.index];
+    // Rest Up Here holds the dwell until full; Recovery rests to it (`restFullWait`).
+    this.restingFull = stop?.rest === 'full';
+    if (stop !== undefined) this.events.arrivedAt?.(stop);
     const dwell =
       this.stay.arrive(
         loop,
@@ -1665,7 +1726,9 @@ export class LoopRunner implements SessionModule {
     // *started* by the character standing still — `Supplies.consider` refuses
     // while anything else has it — so a dwell is where it always begins.
     if (this.fighting && !this.leavesFight()) return;
-    if (this.hurt || this.drained || this.escaped || this.standingAside()) return;
+    if (this.hurt || this.drained || this.restingFull || this.escaped || this.standingAside()) {
+      return;
+    }
     this.lingering = false;
     this.waiting = false;
     this.step();
@@ -1744,7 +1807,22 @@ export class LoopRunner implements SessionModule {
     const was = vital === 'health' ? this.hurt : this.drained;
     const margin = tuning().loop.resumeMarginWhenUncapped;
     // Never in a room on a timer (`keepsMoving`), and a lap held coming in goes on.
-    const still = !keepsMoving(state) && stillFor(vital, state.vitals, this.health, was, margin);
+    // Nor in a room the loop never rests in (`rest: never`): the lap walks on to rest elsewhere.
+    const restless = this.options.restRefusedAt(this.planner.hereNow());
+    const wanted = !keepsMoving(state) && stillFor(vital, state.vitals, this.health, was, margin);
+    if (
+      wanted &&
+      restless !== null &&
+      this.status === 'running' &&
+      this.saidRestless !== restless
+    ) {
+      this.saidRestless = restless;
+      this.events.notice?.(
+        t('automation.loops.notRestingHere', { stop: restless }),
+        'loop-stop-option'
+      );
+    }
+    const still = wanted && restless === null;
     const held = (was || this.status === 'running') && still;
     if (held === was) return held;
     if (vital === 'health') this.hurt = held;
@@ -1789,6 +1867,9 @@ export class LoopRunner implements SessionModule {
     if (!loop) return;
     if (reached) this.legs.leaving(this.index);
     else this.legs.lost();
+    this.restingFull = false;
+    this.passedBefore = null;
+    this.saidRestless = null;
     // Leaving: the clock on the stop being left starts now, if this visit
     // actually cleared it. Before the index moves, because it is about the
     // stop under the character's feet.
@@ -2011,6 +2092,38 @@ export class LoopRunner implements SessionModule {
   }
 
   /** Where each stop of `loop` is, by stop index; null where the realm cannot settle it. */
+  private loadOptions(loop: Loop | null): void {
+    this.options.load(loop, (stop) => this.roomOf(stop));
+  }
+
+  /** Stopped a step short of a `stopBefore` stop; Resume walks into it. */
+  private stopShortOf(index: number): void {
+    this.stoppingBefore = false;
+    this.passedBefore = index;
+    const stop = this.loop?.stops[index];
+    const name = stop === undefined ? '' : splitStop(stop).name;
+    this.stop(t('automation.loops.reasonStopBefore', { stop: name }), 'loop-stop-option');
+  }
+
+  /**
+   * What Recovery rests up to at a Rest Up Here stop: full health and mana,
+   * named for the stop, the way a monster's wait is (`AutoCombat.waitingOn`).
+   */
+  restFullWait(): MobWaited | null {
+    if (!this.restingFull || this.status !== 'running') return null;
+    return { name: this.stopName() ?? '', wait: { health: 1, mana: 1 } };
+  }
+
+  /** The stop's name where the running lap never rests in the room the character is in. */
+  restRefusedHere(): string | null {
+    return this.status === 'running' ? this.options.restRefusedAt(this.planner.hereNow()) : null;
+  }
+
+  /** The stop's name where the running lap opens no fight in the room the character is in. */
+  noAttackHere(): string | null {
+    return this.status === 'running' ? this.options.noAttackAt(this.planner.hereNow()) : null;
+  }
+
   private roomsOf(loop: Loop): Array<RoomId | null> {
     return loop.stops.map((stop) => this.roomOf(splitStop(stop)));
   }
@@ -2025,4 +2138,12 @@ export class LoopRunner implements SessionModule {
   roomOf(stop: Parameters<LoopPlanner['roomOf']>[0]): RoomId | null {
     return this.planner.roomOf(stop);
   }
+}
+
+/** Health and mana at their maxima; an unknown figure counts as full, as unknown is not low. */
+function restedFull(state: CharacterState): boolean {
+  const { hp, hpMax, mana, manaMax } = state.vitals;
+  const short = (value: number | null, max: number | null): boolean =>
+    value !== null && max !== null && max > 0 && value < max;
+  return !short(hp, hpMax) && !short(mana, manaMax);
 }

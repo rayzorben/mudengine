@@ -95,7 +95,8 @@ import {
   type Loop,
   type LoopScope,
   type MegamudPath,
-  type MegamudRefusal
+  type MegamudRefusal,
+  type StopTimings
 } from '@shared/loops';
 import { EMPTY_MAP, type LocalMap, type MapAway, type MapLoader } from '@shared/map';
 import { errorMessage } from '@shared/values';
@@ -159,6 +160,10 @@ export interface BuilderWork {
   regens: Readonly<Record<RoomId, number>>;
   /** The waypoint the lap stays at until a regen is due; a stop's `stay`. */
   stay: RoomId | null;
+  /** Each waypoint's other stop options, by room, as the file stated them. */
+  options: StopTimings['options'];
+  /** What the loop file states beside its stops, kept through a save. */
+  beside: StopTimings['beside'];
   seedStamp: number | null;
   /** The palette's import request last taken, so one stamp opens the chooser once. */
   importStamp: number | null;
@@ -172,6 +177,8 @@ const NOTHING_BUILT: BuilderWork = {
   lingers: {},
   regens: {},
   stay: null,
+  options: {},
+  beside: {},
   seedStamp: null,
   importStamp: null
 };
@@ -234,7 +241,7 @@ function LoopBuilderCard({
 }: LoopBuilderCardProps) {
   const rooms = useRoomMarks(finds, character.corpses);
   const [work, setWork] = useKeptState(kept, NOTHING_BUILT);
-  const { history, typedName, destination, prefer, lingers, regens, stay } = work;
+  const { history, typedName, destination, prefer, lingers, regens, stay, options, beside } = work;
   const edit = useCallback(
     <K extends keyof BuilderWork>(key: K, change: (was: BuilderWork[K]) => BuilderWork[K]) =>
       setWork((was) => ({ ...was, [key]: change(was[key]) })),
@@ -497,7 +504,7 @@ function LoopBuilderCard({
     (place) => t('cards.builder.loopName', { place })
   );
   const name = typedName ?? offered;
-  const loop = loopFor(plan, picks, name, prefer, { lingers, regens, stay });
+  const loop = loopFor(plan, picks, name, prefer, { lingers, regens, stay, options, beside });
   const blocked = plan.legs.find((leg) => leg.route.blocked);
 
   /* The legs between consecutive waypoints, read off the planned steps. */

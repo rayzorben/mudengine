@@ -3926,6 +3926,12 @@ export interface Route {
    */
   ranFrom?: { round: boolean; rooms: Array<{ id: RoomId; name: string }> };
   /**
+   * The avoided rooms (`Traveller.avoided`, a loop's `avoid`) this way walks
+   * through because no survivable way round them exists. Absent where it
+   * meets none, or went round them.
+   */
+  avoidedThrough?: Array<{ id: RoomId; name: string }>;
+  /**
    * What this way's fares come to where that is over the player's share
    * (`movement.fareShare`), more than the purse holds, or their cash is
    * unread: the panel says so before it is walked, and `accepted` is the

@@ -15,13 +15,20 @@ import { nameAnswersTo, type RoomId } from './world';
  * too: `i` lists keys on their own line (`2 black star key`), so a key row read
  * only from the carried list was never held and was picked up off every floor.
  */
-export function carriedCount(state: CharacterState, name: string): number {
+export function carriedCount(
+  state: CharacterState,
+  name: string,
+  { unworn = false }: { unworn?: boolean } = {}
+): number {
   const typed = bareName(name);
   if (typed.length === 0) return 0;
   let count = 0;
   for (const item of state.inventory.items) {
+    if (unworn && item.equipped) continue;
     if (nameAnswersTo(bareName(item.name), typed)) count += 1;
   }
+  // `unworn` asks what `hide` would take, and a key on the ring is not in the pack.
+  if (unworn) return count;
   for (const key of state.inventory.keys) {
     if (nameAnswersTo(bareName(key), typed)) count += 1;
   }
@@ -86,3 +93,9 @@ export type SupplyCounter =
 
 /** Each supply row's counter, by the row's name, as the Supplies face shows it. */
 export type SupplyCounters = Readonly<Record<string, SupplyCounter>>;
+
+/** A row with its stash mark on or off: off leaves the key out, as the file does. */
+export function withStashMark(row: SupplyItem, on: boolean): SupplyItem {
+  const { stash: _was, ...rest } = row;
+  return on ? { ...rest, stash: true } : rest;
+}

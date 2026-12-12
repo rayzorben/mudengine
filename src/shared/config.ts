@@ -29,14 +29,20 @@ import { DEFAULT_SAFETY, normalizeSafety, type SafetyConfig } from './safety';
 import {
   DEFAULT_DROP,
   DEFAULT_OUTGROWN,
+  DEFAULT_STASH,
   DEFAULT_SUPPLIES,
+  normalizeBanking,
   normalizeDrop,
   normalizeOutgrown,
+  normalizeStash,
   normalizeSupplies,
+  type BankingConfig,
   type DropConfig,
   type OutgrownConfig,
+  type StashConfig,
   type SuppliesConfig
 } from './packConfig';
+export type { BankingConfig } from './packConfig';
 import { DEFAULT_HUNT_CHOICES, huntChoices, type HuntChoices } from './huntChoices';
 import { DEFAULT_ASKS, normalizeAsks, type AsksConfig } from './asks';
 import { normalizeBlessings, type BlessingConfig } from './blessings';
@@ -1207,47 +1213,6 @@ export interface SearchConfig {
 }
 
 /**
- * Banking the purse, unasked — MegaMUD's StashCoin.
- *
- * Coins carried are coins a death can scatter and an encumbrance the walker
- * carries; coins on deposit are neither. The deposit itself follows the
- * Deposit All button's own settled shape: the figure sent is the maintained
- * purse, the sampled verb (`deposit <n>`, in copper — `depo 10000` captured
- * live), and a `bank` behind it so the vault's own figure is established the
- * first time and maintained for free afterwards.
- */
-export interface BankingConfig {
-  autoDeposit: boolean;
-  /**
-   * Deposit only once the purse exceeds this, in copper. Walking to a counter
-   * for pocket change spends the budget the loop walks on, so the threshold
-   * is deliberately well above `keepCopper`.
-   */
-  depositThresholdCopper: number;
-  /** What stays in the purse for tolls and shops, in copper. */
-  keepCopper: number;
-  /**
-   * The bank this character banks at — a `Shops` row id, or 0 for *whichever
-   * counter it is standing at* (todo 00).
-   *
-   * The threshold has always fired at any counter the realm grades `bank`,
-   * which is right for a character that passes several and wrong for one
-   * whose vault is somewhere particular: a balance spread across four vaults
-   * is four figures nobody can add up, and the realm states each separately.
-   *
-   * Keyed by the row, not the shop's name, for `trainersTaking`'s reason: two
-   * rows can share a name and be different counters. A row the realm no
-   * longer places, or one on another realm, deposits nowhere and says so —
-   * never silently at the nearest one instead, which would be the client
-   * choosing a vault the player did not.
-   *
-   * **It does not walk anywhere.** Which bank is the question this answers;
-   * going to one is `automation.loops` and the player's own route.
-   */
-  bank: number;
-}
-
-/**
  * Getting a character's numbers back up, which is MegaMUD's **Health** tab.
  *
  * Separate from `SafetyConfig` because they answer different questions with the
@@ -2362,6 +2327,8 @@ export interface AutomationConfig {
   afk: AfkConfig;
   /** Keeping the pack stocked. See `SuppliesConfig`. */
   supplies: SuppliesConfig;
+  /** What a loop's stash points hide. See `StashConfig`. */
+  stash: StashConfig;
   /** Answering another player's `@` commands — MegaMUD's remote control. */
   remotes: RemotesConfig;
   /** What this character does about other people, short of talking to them. */
@@ -2808,6 +2775,7 @@ export const DEFAULT_CONFIG: AppConfig = {
     // list is what the Self card and the item panel fill. An empty list does
     // nothing, so the default is safe and the first item added starts working.
     supplies: DEFAULT_SUPPLIES,
+    stash: DEFAULT_STASH,
     remotes: {
       enabled: true,
       gangpath: false,
@@ -3665,8 +3633,9 @@ function normalizeAutomation(value: unknown, looping: ReadonlySet<string>): Auto
     drop: normalizeDrop(raw['drop']),
     outgrown: normalizeOutgrown(raw['outgrown']),
     search: normalizeSearch(raw['search']),
-    banking: normalizeBanking(raw['banking']),
+    banking: normalizeBanking(raw['banking'], DEFAULT_CONFIG.automation.banking),
     supplies: normalizeSupplies(raw['supplies']),
+    stash: normalizeStash(raw['stash']),
     remotes: normalizeRemotes(raw['remotes'], d.remotes),
     afk: {
       enabled: bool(isRecord(raw['afk']) ? raw['afk']['enabled'] : undefined, d.afk.enabled),
@@ -3967,24 +3936,6 @@ export function areaBounds(
   return {
     areaMaxSteps: int(raw['areaMaxSteps'], d.areaMaxSteps, 1, 50),
     areaMaxSearches: int(raw['areaMaxSearches'], d.areaMaxSearches, 1, 20)
-  };
-}
-
-function normalizeBanking(value: unknown): BankingConfig {
-  const raw = isRecord(value) ? value : {};
-  const d = DEFAULT_CONFIG.automation.banking;
-  return {
-    autoDeposit: bool(raw['autoDeposit'], d.autoDeposit),
-    depositThresholdCopper: int(
-      raw['depositThresholdCopper'],
-      d.depositThresholdCopper,
-      0,
-      1_000_000_000
-    ),
-    keepCopper: int(raw['keepCopper'], d.keepCopper, 0, 1_000_000_000),
-    // A shop row id. 0 is *whichever counter it is standing at*, which is what
-    // a file predating the setting was doing.
-    bank: int(raw['bank'], d.bank, 0, 1_000_000)
   };
 }
 

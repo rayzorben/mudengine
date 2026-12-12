@@ -702,11 +702,13 @@ export class Errands implements SessionModule {
      */
     without: readonly WayLeftOut[] = []
   ): Route | string {
+    const { avoided, ...routeOptions } = options;
     const traveller = this.travellerFor(kind, this.tracker.current, allowing, to);
     const left = without.map((way) => edgeKey(way.from, way.direction));
     const avoidEdges =
       left.length === 0 ? {} : { avoidEdges: new Set([...(traveller.avoidEdges ?? []), ...left]) };
-    const plan = this.planFromHereAs(to, { ...traveller, ...avoidEdges }, options);
+    const rooms = avoided === undefined ? {} : { avoided };
+    const plan = this.planFromHereAs(to, { ...traveller, ...avoidEdges, ...rooms }, routeOptions);
     return typeof plan === 'string' ? plan : this.withFare(plan, kind, options);
   }
 

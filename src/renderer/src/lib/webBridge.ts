@@ -240,6 +240,7 @@ export function createWebBridge(onRenewed: () => void, signal: AbortSignal): Ipc
     adoptMegamudSettings: (character, file, paths) =>
       invoke(Invoke.adoptMegamudSettings, character, file, paths),
     setSupplies: (session, items) => invoke(Invoke.setSupplies, session, items),
+    setStash: (session, stash) => invoke(Invoke.setStash, session, stash),
     setAutoDrop: (session, item, on) => invoke(Invoke.setAutoDrop, session, item, on),
     addLoop: (scope, owner, loop) => invoke(Invoke.addLoop, scope, owner, loop),
     runLoop: (session, loop) => invoke(Invoke.runLoop, session, loop),
@@ -381,6 +382,8 @@ export function createWebBridge(onRenewed: () => void, signal: AbortSignal): Ipc
     gearSetChoices: (session) => invoke(Invoke.gearSetChoices, session),
     draftLoop: (session, rooms) => invoke(Invoke.draftLoop, session, rooms),
     importMegamud: (session, files) => invoke(Invoke.importMegamud, session, files),
+    editableLoops: (session) => invoke(Invoke.editableLoops, session),
+    openLoop: (session, loop) => invoke(Invoke.openLoop, session, loop),
     wearer: (session) => invoke(Invoke.wearer, session),
     lookup: (session, query) => invoke(Invoke.lookup, session, query),
     forget: (session, discovery) => invoke(Invoke.forget, session, discovery),

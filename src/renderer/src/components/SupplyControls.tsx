@@ -21,7 +21,7 @@ import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
 
 import { BOUGHT_ROW, type SupplyItem } from '@shared/packConfig';
 import { dropListNames } from '@shared/dropList';
-import { stockCeiling, supplyFor, type SupplyCounters } from '@shared/supplies';
+import { stockCeiling, supplyFor, withStashMark, type SupplyCounters } from '@shared/supplies';
 import type { ShopPlace } from '@shared/world';
 import Select from './Select';
 import { keepFocus } from '../lib/focus';
@@ -316,7 +316,16 @@ export function SupplyControl({
         </span>
       </dd>
       {on.collect && row !== null && (
-        <CollectRows name={name} places={places} row={row} shops={shops} write={write} />
+        <CollectRows
+          mark={(on) =>
+            supplies.edit(name, (current) => withStashMark(current ?? newRow(name, false), on))
+          }
+          name={name}
+          places={places}
+          row={row}
+          shops={shops}
+          write={write}
+        />
       )}
     </>
   );
@@ -328,13 +337,16 @@ function CollectRows({
   shops,
   places,
   row,
-  write
+  write,
+  mark
 }: {
   name: string;
   shops: readonly string[];
   places: Record<string, ShopPlace>;
   row: SupplyItem;
   write(patch: Partial<SupplyItem>): void;
+  /** Turns the row's stash mark on or off (`withStashMark`). */
+  mark(on: boolean): void;
 }) {
   const choices = shopChoices(shops, places);
   const current = choiceKey(row);
@@ -367,6 +379,15 @@ function CollectRows({
             type="checkbox"
           />
           <span>{t('cards.self.supplies.doneOnFound')}</span>
+        </label>
+        <label title={t('cards.self.supplies.stashTooltip')}>
+          <input
+            checked={row.stash === true}
+            name={`supply-stash-${name}`}
+            onChange={(event) => mark(event.target.checked)}
+            type="checkbox"
+          />
+          <span>{t('cards.self.supplies.stash')}</span>
         </label>
       </dd>
       {row.buy && (

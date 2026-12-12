@@ -93,7 +93,7 @@ export function loopFor(
   picks: readonly RoomId[],
   name: string,
   prefer: boolean,
-  { lingers = {}, regens = {}, stay = null }: Partial<StopTimings> = {}
+  { lingers = {}, regens = {}, stay = null, options = {}, beside = {} }: Partial<StopTimings> = {}
 ): Loop | null {
   const shape = shapeOf(picks);
   if (shape === 'empty' || shape === 'start') return null;
@@ -111,7 +111,9 @@ export function loopFor(
       room: `${stop.name} ${stop.id}`,
       ...(linger > 0 ? { linger } : {}),
       ...(every > 0 ? { every } : {}),
-      ...(stay === stop.id && mayStay(regens, stop.id, rooms) ? { stay: true as const } : {})
+      ...(stay === stop.id && mayStay(regens, stop.id, rooms) ? { stay: true as const } : {}),
+      // Options set on a room no longer a waypoint are dropped with it.
+      ...(options[stop.id] ?? {})
     };
   });
   if (shape === 'loop' && stops.length > 1) stops.pop();
@@ -125,7 +127,8 @@ export function loopFor(
     // the router then follows its corridors for every route this character
     // plans afterwards, which is what saving a way somebody drew is for, and
     // what makes the way drawn the way walked (`loopDraft.ts`).
-    ...(prefer ? { prefer: true } : {})
+    ...(prefer ? { prefer: true } : {}),
+    ...beside
   };
 }
 

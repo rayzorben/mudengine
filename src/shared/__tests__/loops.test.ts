@@ -10,8 +10,10 @@ import {
   matchStop,
   nextDue,
   nextStop,
+  readLoop,
   readStop,
   retimed,
+  sameLoop,
   sameLoops,
   splitStop,
   staysAt,
@@ -596,5 +598,73 @@ describe('a stop the lap stays at until a clock comes round', () => {
       stops: bear.stops.map(({ room, every }) => ({ room, ...(every ? { every } : {}) }))
     };
     expect(sameLoops([bear], [plain])).toBe(false);
+  });
+});
+
+describe('a loop file read for the builder', () => {
+  const codes = (value: unknown): string[] => readLoop(value).problems.map((p) => `${p.path.join('.')}:${p.code}`);
+
+  it('reads every stop option', () => {
+    const { loop, problems } = readLoop({
+      name: 'Sandbar crabs',
+      stops: [
+        { room: 'Sandbar 16/272', rest: 'full' },
+        { room: 'Sandbar 16/289', stash: ['giant crab shell'], attack: false, stopBefore: true, commands: ['search'] }
+      ],
+      avoid: ['Sandbar 16/287']
+    });
+    expect(problems).toEqual([]);
+    expect(loop?.stops[1]).toEqual({
+      room: 'Sandbar 16/289',
+      stash: ['giant crab shell'],
+      attack: false,
+      stopBefore: true,
+      commands: ['search']
+    });
+    expect(loop?.avoid).toEqual(['Sandbar 16/287']);
+  });
+
+  it('says what is wrong, by key, and keeps only what it can read', () => {
+    const value = {
+      name: 'x',
+      stopz: [],
+      stops: [{ room: 'A 1/1', rest: 'sometimes', lingr: 5, linger: 900 }, { room: 'B 1/2', commands: ['north', 'search'] }]
+    };
+    expect(codes(value)).toEqual([
+      'stopz:unknownKey',
+      'stops.0.lingr:unknownKey',
+      'stops.0.linger:linger',
+      'stops.0.rest:rest',
+      'stops.1.commands.0:commandMoves'
+    ]);
+    const { loop } = readLoop(value);
+    expect(loop?.stops[0]?.rest).toBeUndefined();
+    expect(loop?.stops[1]?.commands).toEqual(['search']);
+  });
+
+  it('warns where a value restates what every room does', () => {
+    expect(codes({ name: 'x', stops: ['A 1/1', { room: 'A 1/1', attack: true }] })).toEqual([
+      'stops.1.attack:restatesDefault',
+      'stops.1.room:sameRoom'
+    ]);
+  });
+
+  it('refuses a file that is not a loop', () => {
+    expect(codes(['A 1/1'])).toEqual([':notLoop']);
+    expect(codes({ stops: [] })).toEqual(['name:name', 'stops:stops']);
+  });
+
+  it('loads what it reads, silently, through asLoops', () => {
+    expect(asLoops([{ name: 'x', stops: [{ room: 'A 1/1', stash: true, rest: 'never' }] }])[0]?.stops).toEqual([
+      { room: 'A 1/1', stash: true, rest: 'never' }
+    ]);
+  });
+
+  it('calls two loops different when only a stop option differs', () => {
+    const a: Loop = { name: 'x', stops: [{ room: 'A 1/1' }] };
+    expect(sameLoop(a, { ...a, stops: [{ room: 'A 1/1', stash: true }] })).toBe(false);
+    expect(sameLoop(a, { ...a, stops: [{ room: 'A 1/1', stay: true }] })).toBe(false);
+    expect(sameLoop(a, { ...a, avoid: ['B 1/2'] })).toBe(false);
+    expect(sameLoop(a, { ...a })).toBe(true);
   });
 });
