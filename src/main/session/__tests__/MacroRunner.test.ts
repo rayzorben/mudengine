@@ -92,6 +92,8 @@ describe('a macro', () => {
       beforeLine: (line) => {
         if (line !== wardedMove) return;
         queue.enqueue({ command: 'use waterskin', priority: 'user', coalesceKey: 'ward:711' });
+        // A ward asked for is not owed again inside its retry floor (`Wards.choose`).
+        wardedMove = null;
       }
     }
   });
@@ -141,7 +143,11 @@ describe('a macro', () => {
     state = { ...structuredClone(EMPTY_CHARACTER), phase: 'in-game' };
     queue = new CommandQueue(
       { ...DEFAULT_CONFIG.automation, pacing: { window: 1, minGapMs: 10, ackTimeoutMs: 30_000 } },
-      { send: (command) => sent.push(command), connected: () => true }
+      {
+        // As the session sends a typed line at its turn (`SessionManager`'s queue).
+        send: (command) => runner.turnCame(command, () => sent.push(command)),
+        connected: () => true
+      }
     );
     runner = new MacroRunner(parts());
   });
@@ -183,6 +189,15 @@ describe('a macro', () => {
       runner.run('e');
       expect(typed).toEqual(['e']);
       expect(notices).toEqual([t('session.macro.nothingAhead')]);
+    });
+
+    it('sends a macro’s later move at its turn, said once, and takes nothing back', () => {
+      wardedMove = 'e';
+      runner.run('n;e');
+      prompts(2);
+      expect(sent).toEqual(['n', 'e']);
+      expect(notices).toEqual([t('session.macro.nothingAhead')]);
+      expect(queue.snapshot.depth).toBe(0);
     });
   });
 

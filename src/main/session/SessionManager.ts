@@ -688,7 +688,7 @@ export class SessionManager {
          * `noteTyping(false)` returns at once.
          */
         if (intent.typed === true) {
-          this.send(`${command}\r`);
+          this.macros.turnCame(command, () => this.send(`${command}\r`));
           return;
         }
         /*

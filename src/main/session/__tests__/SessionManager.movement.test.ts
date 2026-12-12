@@ -1771,6 +1771,30 @@ describe('a talk-box line of several commands', () => {
     await until(() => written().includes('\r\n'));
     expect(written()).toBe('smile\r\n');
   });
+
+  // Cretin, 2026-12-12: the queue's own send of the `sn` was taken back at Enter and queued again, for ever.
+  it('sends the sn ahead of a typed move, then the move and the line typed behind it', async () => {
+    const { socket, sent } = await inTheRealm({
+      ...paced,
+      enabled: true,
+      movement: { ...paced.movement, sneak: true }
+    });
+    // The master switch is on, so automation asks its own; only the player's lines are read here.
+    const typed = (): typeof sent => sent.filter((entry) => entry.source === 'user');
+    manager!.send('u\r');
+    await until(() => typed().length === 1);
+    manager!.send('list\r');
+    socket.write('Attempting to sneak...\r\n[HP=100]:' + PROMPT_REPAINT);
+    await until(() => typed().length === 2);
+    // The window is two, so the line behind the move waits for the realm to answer.
+    socket.write('[HP=100]:' + PROMPT_REPAINT);
+    await until(() => typed().length === 3);
+    expect(typed()).toEqual([
+      { command: 'sn', source: 'user' },
+      { command: 'u', source: 'user' },
+      { command: 'list', source: 'user' }
+    ]);
+  });
 });
 
 /* 2026-10-02: every settings reload planned the preferred loops' legs again, 184ms each time. */

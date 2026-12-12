@@ -127,7 +127,7 @@ export class MacroRunner implements SessionModule {
   private sneakDeadline: NodeJS.Timeout | null = null;
   /** The move `You may not sneak right now!` is holding in a room with no monster. */
   private readonly refusedHere = new SneakWait<MoveSneak>();
-  /** A line is going out as typed, so `wants` leaves it alone. */
+  /** A line is going out as typed or on its turn in the queue, so `wants` leaves it alone. */
   private passing = false;
 
   constructor(private readonly parts: MacroRunnerParts) {}
@@ -164,9 +164,7 @@ export class MacroRunner implements SessionModule {
       // waiting on its `sn` it is queued, so `n` then `e` go in that order.
       const queued = asTyped(line) === null && this.queues(plain);
       // Sent as typed over a waiting macro or a held queue: said, since the room ahead wanted something.
-      if (!queued && parts.ahead.lineOwes(plain, parts.state())) {
-        parts.notice(t('session.macro.nothingAhead'));
-      }
+      if (!queued) this.sayNothingAhead(plain);
       if (!queued) return this.sendAsTyped(plain);
       const before = this.running;
       return before === null ? this.start(line, [step], true) : this.join(before, step);
@@ -182,7 +180,8 @@ export class MacroRunner implements SessionModule {
    * Whether a line typed in the terminal is run here at Enter instead of going
    * out as typed (`takeBackAtEnter`): a plain line `run` would queue, or one
    * it says went ahead of what the room wanted. Never the line `run` is
-   * sending as typed, which reaches `SessionManager.send` again.
+   * sending as typed or the queue is sending on its turn (`turnCame`), which
+   * reaches `SessionManager.send` again.
    */
   wants(line: string): boolean {
     if (this.passing || typedSteps(line) !== null) return false;
@@ -203,11 +202,34 @@ export class MacroRunner implements SessionModule {
 
   /** A line that goes out as it was typed, and is not taken back on its way (`wants`). */
   private sendAsTyped(plain: string): void {
+    this.passes(() => this.parts.send(`${plain}\r`));
+  }
+
+  /**
+   * A queued line's turn has come, and `send` writes it: it is not taken back
+   * on its way (`wants`). The queue's own send of a typed move's `sn` was
+   * taken back and queued again behind the run it belonged to, so nothing
+   * typed went out (Cretin, 2026-12-12). A move nothing was asked ahead of (a
+   * macro's later move) says so, as one typed over a waiting macro does.
+   */
+  turnCame(command: string, send: () => void): void {
+    this.sayNothingAhead(command);
+    this.passes(send);
+  }
+
+  /** Said for a move going as typed into a room that wants something first. */
+  private sayNothingAhead(plain: string): void {
+    const parts = this.parts;
+    if (parts.ahead.lineOwes(plain, parts.state())) parts.notice(t('session.macro.nothingAhead'));
+  }
+
+  private passes(send: () => void): void {
+    const before = this.passing;
     this.passing = true;
     try {
-      this.parts.send(`${plain}\r`);
+      send();
     } finally {
-      this.passing = false;
+      this.passing = before;
     }
   }
 
