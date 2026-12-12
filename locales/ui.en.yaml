@@ -4202,6 +4202,9 @@ cards:
     # The exit compass: a ray from the tile for each way out, and one where no exit is drawn dim.
     legendExits: ways out
     legendHidden: hidden way out
+    # A corridor between two rooms that are joined where the far one does not
+    # sit the way the exit runs, because the realm does not fit a flat map.
+    legendBent: way out, bent to fit
     legendSteps: where you came from
     legendBossDue: boss, should be up
     legendBossKilled: boss, killed, its clock running

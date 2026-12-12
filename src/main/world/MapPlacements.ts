@@ -4,12 +4,14 @@
  * rooms is answered on that placement, at its own position, so a step, a
  * pan or a zoom inside it places nothing again and moves no cell, as long as
  * it draws the rooms nearest the centre where a placement from the centre
- * would; otherwise the centre is placed afresh. Each placement is
+ * would, checked over as many rooms as the asked window holds; otherwise the
+ * centre is placed afresh. Each placement is
  * numbered (`frame`) so a tab can say which one the cells it holds are in.
  * A world loaded afresh is a new key, so its old placements go with it.
  */
 import { tuning } from '../app/tuning';
-import type { MapAt } from '../../shared/mapPiece';
+import { inWindow, type MapWindow } from '../../shared/map';
+import { shiftWindow, type MapAsk, type MapAt } from '../../shared/mapPiece';
 import { roomId, type RoomId } from '../../shared/world';
 import { placeFlat, type FlatPlacement } from './flatPlacement';
 import type { PlaneGraph } from './planeSteps';
@@ -40,21 +42,29 @@ export class MapPlacements {
   constructor(private readonly place: typeof placeFlat = placeFlat) {}
 
   /**
-   * The placement `centre` is drawn on in `graph`: the tab's `prefer` when
-   * it holds the centre, else the latest kept one that does, else a new one;
-   * a kept one only while it draws the `world.mapNearRooms` rooms nearest
-   * the centre as a placement from the centre does. Null for a room the
-   * realm lacks.
+   * The placement `centre` is drawn on in `graph`: the one the ask says its
+   * tab holds when that holds the centre, else the latest kept one that
+   * does, else a new one; a kept one only while it draws the rooms nearest
+   * the centre as a placement from the centre does, as many of them as it
+   * has inside the asked window (`nearRooms`). With no ask, the fewest are
+   * checked. Null for a room the realm lacks.
    */
-  of(graph: PlaneGraph, centre: RoomId, prefer: number | null = null): PlacedMap | null {
+  of(graph: PlaneGraph, centre: RoomId, ask: MapAsk | null = null): PlacedMap | null {
+    const prefer = ask?.held?.frame ?? null;
+    const shown = ask?.window ?? null;
     const list = this.kept.get(graph) ?? [];
     const holding = list.filter((kept) => kept.where.has(centre));
     const candidates = [
       ...holding.filter((kept) => kept.frame === prefer),
       ...holding.filter((kept) => kept.frame !== prefer).reverse()
     ];
-    const near = candidates.length === 0 ? null : this.place(graph, centre, nearRooms());
-    const found = near === null ? undefined : candidates.find((kept) => drawsAlike(kept, near));
+    const checked = candidates.map((kept) => nearRooms(roomsShown(kept, centre, shown)));
+    // One placement, as far as the widest check: a shorter check reads its first rooms.
+    const near = candidates.length === 0 ? null : this.place(graph, centre, Math.max(...checked));
+    const found =
+      near === null
+        ? undefined
+        : candidates.find((kept, index) => drawsAlike(kept, near, checked[index]!));
     if (found !== undefined) {
       // Most recently used last, so the limit drops the one unused longest.
       this.kept.set(graph, [...list.filter((kept) => kept !== found), found]);
@@ -73,23 +83,39 @@ export class MapPlacements {
   }
 }
 
-/** No more than a placement holds, or no kept one could ever draw them all. */
-function nearRooms(): number {
-  const { mapNearRooms, mapCells } = tuning().world;
-  return Math.max(1, Math.min(mapNearRooms, mapCells));
+/** How many of a kept placement's rooms sit inside `shown`, a window in cells from `centre`. */
+function roomsShown(kept: Kept, centre: RoomId, shown: MapWindow | null): number {
+  const at = kept.where.get(centre);
+  if (shown === null || at === undefined) return 0;
+  const window = shiftWindow(shown, at);
+  let count = 0;
+  for (const { gx, gy } of kept.placement.rooms) if (inWindow(window, gx, gy)) count += 1;
+  return count;
+}
+
+/**
+ * How many of the nearest rooms a kept placement is checked over: the rooms
+ * it has in the asked window, since a break anywhere among them is on the
+ * card, between `world.mapNearRooms` and `world.mapNearRoomsMost`. No more
+ * than a placement holds, or no kept one could ever draw them all.
+ */
+function nearRooms(shown: number): number {
+  const { mapNearRooms, mapNearRoomsMost, mapCells } = tuning().world;
+  const most = Math.max(mapNearRooms, mapNearRoomsMost);
+  return Math.max(1, Math.min(Math.max(shown, mapNearRooms), most, mapCells));
 }
 
 /*
- * A kept placement is reused only where it draws the rooms nearest the centre
- * where a placement from the centre would. A realm is not flat: placed from
- * far away (Silvermere's Main Road from map 2), the two halves of a street can
- * be reached by different ways and land a row apart, and walking there on the
- * kept placement drew the road broken beside the character.
+ * A kept placement is reused only where it draws the `rooms` rooms nearest
+ * the centre where a placement from the centre would. A realm is not flat:
+ * placed from far away (Silvermere's Main Road from map 2), the two halves of
+ * a street can be reached by different ways and land a row apart, and walking
+ * there on the kept placement drew the road broken beside the character.
  */
-function drawsAlike(kept: Kept, near: FlatPlacement): boolean {
+function drawsAlike(kept: Kept, near: FlatPlacement, rooms: number): boolean {
   const at = kept.where.get(near.centre);
   if (at === undefined) return false;
-  return near.rooms.every(({ room, gx, gy }) => {
+  return near.rooms.slice(0, rooms).every(({ room, gx, gy }) => {
     const there = kept.where.get(roomId(room.map, room.room));
     return there !== undefined && there.gx === at.gx + gx && there.gy === at.gy + gy;
   });

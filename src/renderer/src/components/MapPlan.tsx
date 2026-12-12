@@ -31,6 +31,7 @@ import { memo, useCallback, useEffect, useMemo, useRef, useState, type KeyboardE
 
 import { CorpseKey, CorpseMark } from './CorpseMark';
 import { AreaNames, AreaRibbons } from './MapAreas';
+import { BentKey } from './MapBentKey';
 import { CompassKeys, CompassPicture } from './MapCompass';
 import { EdgeArrow } from './MapWalker';
 import Popup from './Popup';
@@ -456,6 +457,7 @@ export const Picture = memo(function Picture({
       <g className="map-links">
         {drawing.links.map((link, index) => (
           <line
+            data-bent={link.bent}
             data-kind={plain ? undefined : link.obstacle?.kind}
             key={index}
             x1={link.x1}
@@ -1042,6 +1044,7 @@ function LegendKeys({ builder }: { builder: boolean }) {
         </svg>
         {t('cards.map.legendShut')}
       </span>
+      <BentKey />
       <span data-kind="trap">
         <svg aria-hidden="true" className="key" viewBox="-6 -6 12 12">
           <g className="map-blocks">

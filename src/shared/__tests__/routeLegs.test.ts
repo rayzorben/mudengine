@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { legsOf, pageSteps, pageWalking, pagesOf, wayIn, type PageMaps } from '../routeLegs';
 import { inWindow, NO_EXTENT, type LocalMap, type MapCell } from '../map';
 import type { Route, RouteStep } from '../world';
+import { flatCells } from './flatCells';
 
 const step = (from: string, to: string, over: Partial<RouteStep> = {}): RouteStep => ({
   from,
@@ -68,16 +69,18 @@ describe('cutting a route into legs', () => {
 /* A map that places its centre and the two rooms east of it, in a row. */
 const row = (centre: string): LocalMap => {
   const first = Number(centre.split('/')[1]);
-  const cells: MapCell[] = [0, 1, 2].map((offset) => ({
-    id: `1/${first + offset}`,
-    name: `1/${first + offset}`,
-    gx: offset,
-    gy: 0,
-    exits: ['e', 'w'],
-    vertical: null,
-    shop: false,
-    lair: false
-  }));
+  const cells: MapCell[] = flatCells(
+    [0, 1, 2].map((offset) => ({
+      id: `1/${first + offset}`,
+      name: `1/${first + offset}`,
+      gx: offset,
+      gy: 0,
+      exits: ['e', 'w'],
+      vertical: null,
+      shop: false,
+      lair: false
+    }))
+  );
   return {
     centre,
     cells,
@@ -140,9 +143,8 @@ const corridor =
   (length: number) =>
   (centre: string): LocalMap => {
     const first = Number(centre.split('/')[1]);
-    const cells: MapCell[] = Array.from(
-      { length: Math.max(1, length - first + 1) },
-      (_, offset) => ({
+    const cells: MapCell[] = flatCells(
+      Array.from({ length: Math.max(1, length - first + 1) }, (_, offset) => ({
         id: `1/${first + offset}`,
         name: `1/${first + offset}`,
         gx: offset,
@@ -151,7 +153,7 @@ const corridor =
         vertical: null,
         shop: false,
         lair: false
-      })
+      }))
     );
     return {
       centre,

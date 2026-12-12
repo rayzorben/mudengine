@@ -23,7 +23,7 @@ import type { PageMaps } from '../../shared/routeLegs';
 import type { SurvivalLevel } from '../../shared/survival';
 import { roomId, type Direction, type RoomId, type WorldRoom } from '../../shared/world';
 import { describeObstacle, leverOpening } from './obstacle';
-import { landsInOneRoom, offPlaneWays, type PlaneGraph } from './planeSteps';
+import { landsInOneRoom, offPlaneWays, planeSteps, type PlaneGraph } from './planeSteps';
 import type { WorldGraph } from './WorldGraph';
 import { placeFlat, type FlatPlacement } from './flatPlacement';
 import type { PlacedMap } from './MapPlacements';
@@ -113,18 +113,22 @@ export async function pieceNotes(
 }
 
 /**
- * A room's cell with only what the realm row states: its name, exits and
- * kind. What the route preview cuts its pages by (`plainMapOf`), where
- * nothing is drawn.
+ * A room's cell with only what the realm row states: its name, exits, the
+ * room each compass exit leads to and its kind. What the route preview cuts
+ * its pages by (`plainMapOf`), where nothing is drawn.
  */
-function plainCellOf(room: WorldRoom, gx: number, gy: number): MapCell {
+function plainCellOf(graph: PlaneGraph, room: WorldRoom, gx: number, gy: number): MapCell {
   const directions = room.exits.map((exit) => exit.direction);
+  // The ways the placement follows, so a cast that scatters joins nothing.
+  const to: MapCell['to'] = {};
+  for (const step of planeSteps(graph, room)) to[step.exit.direction] = step.to;
   return {
     id: roomId(room.map, room.room),
     name: room.name,
     gx,
     gy,
     exits: directions,
+    to,
     vertical: verticalOf(directions),
     shop: room.shop !== undefined,
     lair: room.lair !== undefined
@@ -138,7 +142,7 @@ export function mapCellOf(
   gy: number,
   lairLevel: LairLevel = () => null
 ): MapCell {
-  const cell = plainCellOf(room, gx, gy);
+  const cell = plainCellOf(graph, room, gx, gy);
   const place = room.shop === undefined ? undefined : graph.shop(room.shop)?.kind;
   if (place !== undefined) cell.place = place;
   const odds = room.lair === undefined ? null : lairLevel(room);
@@ -279,10 +283,10 @@ export function pieceOf(
 }
 
 /** Every placed room with only its plain cell: geometry, for cutting route pages. */
-function plainMapOf(placement: FlatPlacement): LocalMap {
+function plainMapOf(graph: PlaneGraph, placement: FlatPlacement): LocalMap {
   return {
     centre: placement.centre,
-    cells: placement.rooms.map(({ room, gx, gy }) => plainCellOf(room, gx, gy)),
+    cells: placement.rooms.map(({ room, gx, gy }) => plainCellOf(graph, room, gx, gy)),
     dropped: placement.dropped,
     placed: placement.rooms.length,
     extent: placement.extent
@@ -303,7 +307,7 @@ export function pageMapsOf(graph: MapCellGraph & PlaneGraph, lairLevel: LairLeve
   return {
     placed: (centre) => {
       const placement = placementOf(centre);
-      return placement === null ? EMPTY_MAP : plainMapOf(placement);
+      return placement === null ? EMPTY_MAP : plainMapOf(graph, placement);
     },
     window: (centre, window) => {
       const placement = placementOf(centre);

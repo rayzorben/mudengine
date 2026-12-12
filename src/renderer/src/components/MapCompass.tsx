@@ -18,6 +18,7 @@ import { memo, useEffect, useMemo, useRef, type KeyboardEvent } from 'react';
 
 import BossBadge, { BossMark } from './BossBadge';
 import { CorpseKey, CorpseMark } from './CorpseMark';
+import { BentKey } from './MapBentKey';
 import MapGlyph from './MapGlyph';
 import { NameFlag } from './MapWalker';
 import {
@@ -142,6 +143,7 @@ export const CompassPicture = memo(function CompassPicture({
         {!plain &&
           drawing.links.map((link, index) => (
             <line
+              data-bent={link.bent}
               data-kind={link.obstacle?.kind}
               key={index}
               x1={link.x1}
@@ -798,6 +800,7 @@ export function CompassKeys({ builder }: { builder: boolean }) {
         </svg>
         {t('cards.map.legendHidden')}
       </span>
+      <BentKey />
       <span data-kind="trap">
         <svg aria-hidden="true" className="key" viewBox="-6 -6 12 12">
           <polygon className="map-trap" points={trapPoints(0, 0.6, 2.2)} />

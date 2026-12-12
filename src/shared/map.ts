@@ -59,8 +59,15 @@ export interface MapCell {
   gx: number;
   /** Cells south of the centre. Negative is north. */
   gy: number;
-  /** Directions the realm data gives this room, for drawing the links. */
+  /** Directions the realm data gives this room, each drawn as a way out. */
   exits: Direction[];
+  /**
+   * The room each exit leads to, which is what a corridor is drawn by: the
+   * square an exit points at can hold a room it does not lead to. An exit
+   * whose cast scatters is absent, since it reaches no particular room, as is
+   * one into a room the realm lacks.
+   */
+  to: Partial<Record<Direction, RoomId>>;
   /** What stands in the way, per direction. Absent where the way is open. */
   blocked?: Partial<Record<Direction, MapObstacle>>;
   /**
@@ -322,12 +329,55 @@ export interface MapLink {
   x2: number;
   y2: number;
   /**
+   * The exit of `from` the corridor is, and the exit of `to` that leads back
+   * along it, absent for a one-way passage. Which ray of each room the
+   * corridor leaves by, since a bent one is not drawn the way its exits run.
+   */
+  way: Direction;
+  back?: Direction;
+  /**
    * What stands in the way, if anything.
    *
    * Drawn on the corridor rather than on either room, because a door belongs to
    * the passage: the rooms on both sides are ordinary.
    */
   obstacle?: MapObstacle;
+  /**
+   * The two rooms are joined and the far one does not sit the way the exit
+   * runs: the realm is not flat, and this is where the placement gave. Drawn
+   * as a line between them all the same, in its own stroke. A far room that
+   * sits further along the exit's own way is a longer corridor, unmarked.
+   */
+  bent?: true;
+}
+
+/**
+ * How many cells apart two joined rooms may sit and still have their corridor
+ * drawn, where the placement did not set them side by side. Of those pairs in
+ * MajorMUD, 2,560 are within three cells and 2,444 are further, up to the
+ * width of the region. A line that long crosses rooms it has nothing to do
+ * with, so the exit keeps its ray and gets no corridor.
+ */
+export const MAP_CORRIDOR_CELLS = 3;
+
+/**
+ * Whether a straight line between two cells runs over a room placed between
+ * them: only a line along a row, a column or a diagonal passes through the
+ * middle of a square.
+ */
+function crossesRoom(
+  taken: ReadonlySet<string>,
+  from: { gx: number; gy: number },
+  dx: number,
+  dy: number
+): boolean {
+  if (dx !== 0 && dy !== 0 && Math.abs(dx) !== Math.abs(dy)) return false;
+  const cells = Math.max(Math.abs(dx), Math.abs(dy));
+  for (let step = 1; step < cells; step += 1) {
+    if (taken.has(`${from.gx + Math.sign(dx) * step},${from.gy + Math.sign(dy) * step}`))
+      return true;
+  }
+  return false;
 }
 
 export interface MapDrawing {
@@ -360,32 +410,47 @@ export function layoutMap(map: LocalMap): MapDrawing {
     y: (cell.gy - minY) * MAP_CELL
   });
 
-  const placed = new Map(map.cells.map((cell) => [`${cell.gx},${cell.gy}`, cell]));
+  const cellOf = new Map(map.cells.map((cell) => [cell.id, cell]));
+  const taken = new Set(map.cells.map((cell) => `${cell.gx},${cell.gy}`));
   const links: MapLink[] = [];
   const seen = new Set<string>();
 
   for (const cell of map.cells) {
     for (const direction of cell.exits) {
-      const step = STEP[direction as Direction];
+      const step = STEP[direction];
       // Up and down are not on this plane; the room's own mark says so instead.
       if (!step) continue;
-      const neighbour = placed.get(`${cell.gx + step.dx},${cell.gy + step.dy}`);
-      // Only join rooms the map actually shows. An exit into the dark would
-      // otherwise read as a corridor to a room that is not there.
+      // Only join rooms the map actually shows, and only the room the exit
+      // leads to: the square it points at can hold another room, placed there
+      // by a nearer way, and a line to that one is a passage nobody can walk.
+      const leads = cell.to[direction];
+      const neighbour = leads === undefined || leads === cell.id ? undefined : cellOf.get(leads);
       if (!neighbour) continue;
+      const dx = neighbour.gx - cell.gx;
+      const dy = neighbour.gy - cell.gy;
+      const apart = Math.max(Math.abs(dx), Math.abs(dy));
+      // Further along the way the exit runs is a longer corridor; any other way is a bent one.
+      const bent = dx !== step.dx * apart || dy !== step.dy * apart;
+      if (apart > 1 && (apart > MAP_CORRIDOR_CELLS || crossesRoom(taken, cell, dx, dy))) continue;
 
       // One line per pair. Exits are usually reciprocal, and drawing both would
       // stack two strokes and read heavier than a one-way passage beside it.
-      const key = [cell.id, neighbour.id].sort().join('|');
+      const key = pairKey(cell.id, neighbour.id);
       if (seen.has(key)) continue;
       seen.add(key);
 
       const from = at(cell);
       const to = at(neighbour);
+      // The far room's way back: the opposite exit where that leads here, else any that does.
+      const opposite = OPPOSITE[direction];
+      const back =
+        neighbour.to[opposite] === cell.id
+          ? opposite
+          : neighbour.exits.find((exit) => neighbour.to[exit] === cell.id);
       const obstacle =
-        cell.blocked?.[direction as Direction] ??
+        cell.blocked?.[direction] ??
         // The far side may describe the same doorway when this side does not.
-        neighbour.blocked?.[OPPOSITE[direction as Direction]];
+        (back === undefined ? undefined : neighbour.blocked?.[back]);
       links.push({
         from: cell.id,
         to: neighbour.id,
@@ -393,7 +458,10 @@ export function layoutMap(map: LocalMap): MapDrawing {
         y1: from.y,
         x2: to.x,
         y2: to.y,
-        ...(obstacle ? { obstacle } : {})
+        way: direction,
+        ...(back === undefined ? {} : { back }),
+        ...(obstacle ? { obstacle } : {}),
+        ...(bent ? { bent: true as const } : {})
       });
     }
   }

@@ -4889,6 +4889,19 @@ button.select.loop-card-picker {
 }
 
 /*
+ * Two joined rooms the placement could not set side by side (`MapLink.bent`):
+ * dots, so the line is not read as a corridor running the way it is drawn.
+ */
+.map-links line[data-bent] {
+  stroke-dasharray: 0.1 1.5;
+}
+
+.map-legend .key .map-links line[data-bent] {
+  stroke-dasharray: 0.1 2.6;
+  stroke-width: 1.4;
+}
+
+/*
  * The way ahead, over the corridors it walks.
  *
  * The accent, and deliberately the same accent the `you` ring wears: they are
@@ -8172,6 +8185,10 @@ button.gear-fold:hover:not(:disabled) {
 
 .map-plan[data-style='compass'] .map-links line[data-kind='hidden'] {
   stroke-dasharray: 1.2 1.2;
+}
+
+.map-plan[data-style='compass'] .map-links line[data-bent] {
+  stroke-dasharray: 0.1 2.6;
 }
 
 .map-lit line {

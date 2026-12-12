@@ -124,8 +124,8 @@ function asHeld(value: unknown, maxHeld: number): MapHeld | null {
 
 /**
  * An answer off the wire, or null when it is unreadable. A shared character's
- * answer comes from its sharer's install, whose build may predate a field: odds
- * or kills it does not send are none known, never a map left undrawn.
+ * answer comes from its sharer's install, whose build may predate a field: odds,
+ * kills or exits' rooms it does not send are none known, never a map left undrawn.
  */
 export function asMapPiece(value: unknown): MapPiece | null {
   if (!isRecord(value)) return null;
@@ -145,7 +145,8 @@ export function asMapPiece(value: unknown): MapPiece | null {
     centre: centre as RoomId,
     at: where,
     window: asked,
-    cells,
+    // Where an exit leads is not known from a build that does not say: no corridor is drawn for it.
+    cells: cells.map((cell) => (isRecord(cell.to) ? cell : { ...cell, to: {} })),
     odds: isRecord(odds) ? (odds as MapPiece['odds']) : {},
     kills: isRecord(kills) ? (kills as MapPiece['kills']) : {},
     dropped: dropped as number,

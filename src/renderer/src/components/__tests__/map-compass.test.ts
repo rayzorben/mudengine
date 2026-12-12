@@ -6,6 +6,7 @@ import MapPlan from '../MapPlan';
 import { mount } from '../../hooks/__tests__/mount';
 import type { MapDetail } from '../../lib/mapView';
 import type { MapStyle } from '@shared/config';
+import { flatCells } from '@shared/__tests__/flatCells';
 
 /*
  * The user, 2026-12-06, choosing the C3 mockup: every map draws each room as a
@@ -20,7 +21,12 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-const cell = (id: string, gx: number, gy: number, extra: Partial<MapCell> = {}): MapCell => ({
+const cell = (
+  id: string,
+  gx: number,
+  gy: number,
+  extra: Partial<MapCell> = {}
+): Omit<MapCell, 'to'> => ({
   id,
   name: id,
   gx,
@@ -38,7 +44,7 @@ const map: LocalMap = {
   dropped: 0,
   placed: 3,
   extent: NO_EXTENT,
-  cells: [
+  cells: flatCells([
     cell('1/1', 0, 0, {
       exits: ['e', 'ne', 'w', 'u'],
       blocked: { e: { kind: 'door', label: 'door', detail: 'A door: open door', raw: '' } },
@@ -46,7 +52,7 @@ const map: LocalMap = {
     }),
     cell('1/2', 1, 0, { exits: ['w'], shop: true, place: 'temple' }),
     cell('1/3', 1, -1, { exits: ['sw'], lair: true, lairOdds: 'risky' })
-  ]
+  ])
 };
 
 const draw = (style: MapStyle, detail: MapDetail = 'full'): void =>
@@ -138,7 +144,7 @@ describe('the compass marking bosses and the character', () => {
     dropped: 0,
     placed: 6,
     extent: NO_EXTENT,
-    cells: [
+    cells: flatCells([
       street('1/0', -1),
       street('1/1', 0),
       street('1/2', 1, {
@@ -151,7 +157,7 @@ describe('the compass marking bosses and the character', () => {
       }),
       street('1/4', 3, { boss: { name: 'Bone Lich', regenHours: 2 } }),
       street('1/5', 4)
-    ]
+    ])
   };
   const home = vi.fn();
   const walker = { name: 'Rayzor', steps: ['1/0'], home };

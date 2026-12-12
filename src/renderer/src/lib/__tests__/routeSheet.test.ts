@@ -4,8 +4,9 @@ import { layoutSheet } from '../routeSheet';
 import { NO_EXTENT, type LocalMap, type MapCell } from '@shared/map';
 import type { JoinKind, RouteSheet } from '@shared/routeLegs';
 import type { RouteStep } from '@shared/world';
+import { flatCells } from '@shared/__tests__/flatCells';
 
-const cell = (id: string, gx: number, gy = 0): MapCell => ({
+const cell = (id: string, gx: number, gy = 0): Omit<MapCell, 'to'> => ({
   id,
   name: id,
   gx,
@@ -16,8 +17,17 @@ const cell = (id: string, gx: number, gy = 0): MapCell => ({
   lair: false
 });
 
-const floor = (level: number, ...cells: MapCell[]): { map: LocalMap; level: number } => ({
-  map: { centre: null, cells, dropped: 0, placed: cells.length, extent: NO_EXTENT },
+const floor = (
+  level: number,
+  ...cells: Array<Omit<MapCell, 'to'>>
+): { map: LocalMap; level: number } => ({
+  map: {
+    centre: null,
+    cells: flatCells(cells),
+    dropped: 0,
+    placed: cells.length,
+    extent: NO_EXTENT
+  },
   level
 });
 

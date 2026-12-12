@@ -8,7 +8,16 @@ const piece: MapPiece = {
   centre: '1/2693',
   at: { gx: 0, gy: 0 },
   window: { minX: -2, maxX: 2, minY: -2, maxY: 2 },
-  cells: [{ id: '1/2693', name: 'Camp Site', gx: 0, gy: 0, exits: ['e', 'w'] } as never],
+  cells: [
+    {
+      id: '1/2693',
+      name: 'Camp Site',
+      gx: 0,
+      gy: 0,
+      exits: ['e', 'w'],
+      to: { e: '1/2694', w: '1/2692' }
+    } as never
+  ],
   odds: {},
   kills: {},
   dropped: 0,
@@ -33,6 +42,13 @@ describe('a map answer off the wire', () => {
     const store = new MapCellStore(() => ({ frames: 4, windows: 4 }));
     const ask = { window: piece.window, held: null };
     expect(store.take(read!, ask)?.cells.map((cell) => cell.id)).toEqual(['1/2693']);
+  });
+
+  /* A build from before `to` (2026-12-11) says where no exit leads, so no corridor is drawn. */
+  it('reads a cell that does not say where its exits lead as leading nowhere known', () => {
+    const { to: _to, ...older } = piece.cells[0]!;
+    const read = asMapPiece({ ...piece, cells: [older] });
+    expect(read?.cells).toEqual([{ ...older, to: {} }]);
   });
 
   it('reads no placement as no piece', () => {

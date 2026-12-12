@@ -9840,6 +9840,8 @@ function theTuningBlockGainedKeys(
       'updateAvailableEveryMs',
       DEFAULT_INTERNAL.tuning.remotes.updateAvailableEveryMs
     );
+    // A kept map placement is checked over as many rooms as the window holds, up to this (2026-12-11).
+    addKey('world', 'mapNearRoomsMost', DEFAULT_INTERNAL.tuning.world.mapNearRoomsMost);
 
     /** A key this build no longer reads, taken out rather than left to mean nothing. */
     const dropKey = (group: string, key: string): void => {

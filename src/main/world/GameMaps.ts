@@ -187,12 +187,13 @@ export class GameMaps {
         const id = plane.cells.get(floorCellKey(floor, gx, gy));
         if (id === undefined || !shown(id)) continue;
         const room = this.graph.byId(id)!;
-        const to: GameCell['to'] = {};
+        const cell = mapCellOf(this.graph, room, gx, gy, lairLevel);
+        // The cell's compass exits, and the ways up and down beside them.
+        const to: GameCell['to'] = { ...cell.to };
         const otherMap: NonNullable<GameCell['otherMap']> = {};
         const oneWay: Direction[] = [];
         // The ways the plane follows, so a cast that scatters draws no line.
-        for (const { exit, to: there, destination } of planeSteps(this.graph, room)) {
-          to[exit.direction] = there;
+        for (const { exit, destination } of planeSteps(this.graph, room)) {
           if (destination.map !== room.map) otherMap[exit.direction] = destination.map;
           else if (!leadsTo(this.graph, destination, id)) oneWay.push(exit.direction);
         }
@@ -201,7 +202,7 @@ export class GameMaps {
         const stairs = plane.stairs.get(id);
         const icon = room.shop === undefined ? null : this.pack.iconOf(room.shop);
         cells.push({
-          ...mapCellOf(this.graph, room, gx, gy, lairLevel),
+          ...cell,
           area: areaIndex(this.areaKeyOf(room)),
           to,
           ...(icon === null ? {} : { icon }),

@@ -1938,8 +1938,17 @@ tuning:
 
     # The rooms nearest the centre a kept placement must draw where a placement
     # from the centre would, or the centre is placed again. Placed from map 2,
-    # Silvermere's Main Road broke a row up three rooms east of the gates.
+    # Silvermere's Main Road broke a row up three rooms east of the gates. This
+    # is the fewest checked: a window that holds more rooms has that many
+    # checked, up to mapNearRoomsMost.
     mapNearRooms: 150
+
+    # The most rooms that check covers, however many the asked window holds. At
+    # 150 a placement made from the east Orc Barracks column (MajorMUD 15/2106)
+    # set the west column a square east at 15/2261, nine steps from the
+    # character, on a card showing about 200 rooms. Past this, a wide window
+    # over a region that is not flat is placed again on every step.
+    mapNearRoomsMost: 600
 
     # How the Map card's route preview gathers stretches onto one page: up to
     # `routePageStretches` of them, while they walk `routePageSteps` flat

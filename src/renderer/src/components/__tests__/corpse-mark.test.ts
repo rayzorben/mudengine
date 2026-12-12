@@ -35,6 +35,7 @@ const map: LocalMap = {
     gx: gx as number,
     gy: gy as number,
     exits: [],
+    to: {},
     vertical: null,
     shop: false,
     lair: false

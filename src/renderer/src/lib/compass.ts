@@ -40,20 +40,18 @@ export function directionTo(from: { x: number; y: number }, to: { x: number; y: 
  * out wears the obstacle's hue, the same door the chip on the corridor names.
  */
 export function blockedWays(drawing: MapDrawing): Map<string, Map<Direction, RequirementKind>> {
-  const at = new Map(drawing.nodes.map((node) => [node.id, node]));
   const ways = new Map<string, Map<Direction, RequirementKind>>();
-  const note = (from: MapNode | undefined, to: MapNode | undefined, kind: RequirementKind) => {
-    if (from === undefined || to === undefined) return;
-    const dir = directionTo(from, to);
-    if (dir === null) return;
-    const own = ways.get(from.id) ?? new Map<Direction, RequirementKind>();
+  // By the exit the corridor is, never by how it is drawn: a bent one runs another way.
+  const note = (room: string, dir: Direction | undefined, kind: RequirementKind) => {
+    if (dir === undefined) return;
+    const own = ways.get(room) ?? new Map<Direction, RequirementKind>();
     own.set(dir, kind);
-    ways.set(from.id, own);
+    ways.set(room, own);
   };
   for (const link of drawing.links) {
     if (link.obstacle === undefined) continue;
-    note(at.get(link.from), at.get(link.to), link.obstacle.kind);
-    note(at.get(link.to), at.get(link.from), link.obstacle.kind);
+    note(link.from, link.way, link.obstacle.kind);
+    note(link.to, link.back, link.obstacle.kind);
   }
   return ways;
 }

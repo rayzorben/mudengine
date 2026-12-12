@@ -3038,7 +3038,7 @@ function registerIpc(): void {
       const world = worldFor(session);
       const ask = asMapAsk(asked, tuning().view.mapHeldWindows);
       if (!world || world.size === 0 || ask === null) return NO_PIECE;
-      const placed = mapPlacements.of(world, roomId(map, room), ask.held?.frame ?? null);
+      const placed = mapPlacements.of(world, roomId(map, room), ask);
       if (placed === null) return NO_PIECE;
       // Each boss's last kill off this character's fight log; MegaMUD's area names.
       const kills = killsFrom(fightLogs.get(session), world);

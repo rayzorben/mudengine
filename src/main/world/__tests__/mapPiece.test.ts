@@ -1,10 +1,12 @@
 import { describe, expect, it, vi } from 'vitest';
+import fs from 'node:fs';
+import path from 'node:path';
 
 import { worldOf } from './realmFile';
 import { decorate, pieceOf, type LairLevel } from '../localMap';
 import { MapPlacements } from '../MapPlacements';
 import { placeFlat } from '../flatPlacement';
-import type { WorldGraph } from '../WorldGraph';
+import { WorldGraph } from '../WorldGraph';
 import { MapCellStore } from '../../../shared/mapCells';
 import type { MapWindow } from '../../../shared/map';
 import { asMapAsk, type MapAsk } from '../../../shared/mapPiece';
@@ -53,7 +55,7 @@ function answer(
   ask: MapAsk,
   lairLevel: LairLevel = rated
 ) {
-  const placed = placements.of(graph, centre, ask.held?.frame ?? null);
+  const placed = placements.of(graph, centre, ask);
   if (placed === null) throw new Error(`no placement for ${centre}`);
   return pieceOf(graph, placed, ask, lairLevel);
 }
@@ -112,6 +114,46 @@ describe('the placements the maps are drawn on', () => {
     expect(road?.frame).not.toBe(far?.frame);
     expect(cellOf(road, '1/3')).toEqual({ gx: 1, gy: 0 });
   });
+
+  /*
+   * The user's map, 2026-12-11: the ring of Orc Barracks round the Huge
+   * Cavern (15/2261) does not close on a grid. Placed from 15/2106 in its
+   * east column, the west column is set a square east beside 15/2261, nine
+   * steps from 15/2195 in the cavern and past the 150 rooms nearest it.
+   */
+  const REALM = path.resolve('resources/world/paradigm.jsonl.gz');
+  const realm = fs.existsSync(REALM) ? WorldGraph.load(REALM) : null;
+
+  it.runIf(realm !== null && realm.size > 0)(
+    'places again where the kept placement breaks a row inside the asked window',
+    () => {
+      const place = vi.fn(placeFlat);
+      const placements = new MapPlacements(place);
+      const east = placements.of(realm!, '15/2106');
+      const offset = (placed: typeof east, from: string, to: string) => {
+        const at = (id: string) =>
+          placed?.placement.rooms.find(({ room }) => `${room.map}/${room.room}` === id);
+        const [a, b] = [at(from), at(to)];
+        return a && b ? { gx: b.gx - a.gx, gy: b.gy - a.gy } : null;
+      };
+      // 15/2261's way north is 15/2260, which the far placement sets a square west of north.
+      expect(offset(east, '15/2261', '15/2260')).toEqual({ gx: -1, gy: -1 });
+
+      // The positive control: with no window the 150 nearest rooms agree, and it is kept.
+      const kept = placements.of(realm!, '15/2195');
+      expect(kept?.frame).toBe(east?.frame);
+      expect(wholePlacements(place)).toBe(1);
+
+      // A window that holds the break is checked as far as the break.
+      const shown = placements.of(realm!, '15/2195', {
+        window: square(12),
+        held: east ? { frame: east.frame, windows: [] } : null
+      });
+      expect(shown?.frame).not.toBe(east?.frame);
+      expect(wholePlacements(place)).toBe(2);
+      expect(offset(shown, '15/2261', '15/2260')).toEqual({ gx: 0, gy: -1 });
+    }
+  );
 
   it('places a world loaded afresh again', () => {
     const rooms = [{ m: 1, r: 1, n: 'Here', x: {} }];

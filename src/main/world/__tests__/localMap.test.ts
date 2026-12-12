@@ -223,6 +223,37 @@ describe('against the shipped realm data', () => {
     }
   });
 
+  it.runIf(realm !== null && realm.size > 0)(
+    'draws a corridor only between rooms an exit joins, where the realm is not flat',
+    () => {
+      /*
+       * The Orc Barracks round the Huge Cavern, placed from its east column:
+       * the west column is set a square east from 15/2261 down, so the square
+       * south of 15/2260 holds a room it has no exit to (the user's map,
+       * 2026-12-11).
+       */
+      const map = localMap(realm!, '15/2106', square(40));
+      const drawing = layoutMap(map);
+      const cellOf = new Map(map.cells.map((cell) => [cell.id, cell]));
+      const leadsTo = (from: string, to: string): boolean =>
+        Object.values(cellOf.get(from)!.to).includes(to);
+      for (const link of drawing.links) {
+        expect(leadsTo(link.from, link.to) || leadsTo(link.to, link.from)).toBe(true);
+      }
+      // The positive control: the break is in this window, drawn as a bent corridor.
+      const bent = drawing.links.filter((link) => link.bent === true);
+      const between = (a: string, b: string) =>
+        bent.some((link) => [link.from, link.to].sort().join() === [a, b].sort().join());
+      expect(between('15/2260', '15/2261')).toBe(true);
+      // And 15/2260's way south is the realm's, which is not the room placed south of it.
+      const above = cellOf.get('15/2260')!;
+      expect(above.to.s).toBe('15/2261');
+      const south = map.cells.find((cell) => cell.gx === above.gx && cell.gy === above.gy + 1);
+      expect(south).toBeDefined();
+      expect(south?.id).not.toBe('15/2261');
+    }
+  );
+
   it.runIf(realm !== null && realm.size > 0)('maps the streets around Newhaven', () => {
     // The Adventurer's Guild, where a fresh character starts. A synthetic graph
     // proves the algorithm; this proves it survives real exits.

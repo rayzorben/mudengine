@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import {
   DEFAULT_MAP_DENSITY,
   layoutMap,
+  MAP_CORRIDOR_CELLS,
   MAP_CELL,
   NO_EXTENT,
   roomPixelsFor,
@@ -10,6 +11,7 @@ import {
   type LocalMap,
   type MapNode
 } from '../map';
+import { flatCells } from './flatCells';
 
 /** A map built by hand, so a test says what it means without a world file. */
 function cells(...entries: Array<[string, number, number, string[]]>): LocalMap {
@@ -18,16 +20,18 @@ function cells(...entries: Array<[string, number, number, string[]]>): LocalMap 
     dropped: 0,
     placed: entries.length,
     extent: NO_EXTENT,
-    cells: entries.map(([id, gx, gy, exits]) => ({
-      id,
-      name: id,
-      gx,
-      gy,
-      exits: exits as never,
-      vertical: null,
-      shop: false,
-      lair: false
-    }))
+    cells: flatCells(
+      entries.map(([id, gx, gy, exits]) => ({
+        id,
+        name: id,
+        gx,
+        gy,
+        exits: exits as never,
+        vertical: null,
+        shop: false,
+        lair: false
+      }))
+    )
   };
 }
 
@@ -80,6 +84,83 @@ describe('laying out a map', () => {
     // An exit into the dark would read as a corridor to a room that is not
     // there.
     expect(layoutMap(cells(['1/1', 0, 0, ['e', 'n', 's', 'w']])).links).toEqual([]);
+  });
+
+  /*
+   * MajorMUD's Orc Barracks, 15/2261: the ring of rooms round the Huge Cavern
+   * does not close on a grid, so somewhere a room's way south leads to a room
+   * one square over, and the square under it holds a room it is not joined to.
+   */
+  describe('where the realm is not flat', () => {
+    const torn = (): LocalMap => {
+      const map = cells(['1/1', 0, 0, ['s']], ['1/2', 0, 1, ['n']], ['1/3', 1, 1, ['n']]);
+      map.cells[0]!.to = { s: '1/3' };
+      map.cells[1]!.to = {};
+      map.cells[2]!.to = { n: '1/1' };
+      return map;
+    };
+
+    it('draws no corridor to the room in the square an exit points at when it leads elsewhere', () => {
+      const { links } = layoutMap(torn());
+      // The positive control: the exit is drawn, to the room it leads to.
+      expect(links).toHaveLength(1);
+      expect(links.some((link) => link.from === '1/2' || link.to === '1/2')).toBe(false);
+    });
+
+    it('joins the two rooms the exit does join, and says the corridor is bent', () => {
+      const [link] = layoutMap(torn()).links;
+      expect(link).toMatchObject({ from: '1/1', to: '1/3', bent: true, way: 's', back: 'n' });
+      expect([link?.x2, link?.y2]).toEqual([MAP_CELL, MAP_CELL]);
+    });
+
+    it('leaves a straight corridor unmarked', () => {
+      const map = cells(['1/1', 0, 0, ['e']], ['1/2', 1, 0, ['w']]);
+      expect(layoutMap(map).links[0]).not.toHaveProperty('bent');
+    });
+
+    it('draws no corridor to a joined room further off than a corridor reaches', () => {
+      const map = cells(['1/1', 0, 0, ['s']], ['1/2', 2, MAP_CORRIDOR_CELLS + 1, []]);
+      map.cells[0]!.to = { s: '1/2' };
+      expect(layoutMap(map).links).toEqual([]);
+      // The positive control: one square nearer it is drawn.
+      map.cells[1]!.gy = MAP_CORRIDOR_CELLS;
+      expect(layoutMap(map).links).toHaveLength(1);
+    });
+
+    it('draws no corridor over a room standing between its two ends', () => {
+      const map = cells(['1/1', 0, 0, ['e']], ['1/2', 1, 0, []], ['1/3', 2, 0, []]);
+      map.cells[0]!.to = { e: '1/3' };
+      expect(layoutMap(map).links).toEqual([]);
+      // The positive control: with the square between empty it is drawn.
+      map.cells[1]!.gy = 5;
+      expect(layoutMap(map).links).toHaveLength(1);
+    });
+
+    it('draws a room further along the exit’s own way as a longer corridor, unmarked', () => {
+      const map = cells(['1/1', 0, 0, ['e']], ['1/2', 2, 0, ['w']]);
+      map.cells[0]!.to = { e: '1/2' };
+      map.cells[1]!.to = { w: '1/1' };
+      const { links } = layoutMap(map);
+      expect(links).toHaveLength(1);
+      expect(links[0]).not.toHaveProperty('bent');
+    });
+
+    it('draws no corridor from a room to itself', () => {
+      const map = cells(['1/1', 0, 0, ['n']]);
+      map.cells[0]!.to = { n: '1/1' };
+      expect(layoutMap(map).links).toEqual([]);
+    });
+
+    it('takes a door from the far side only where the far side leads back', () => {
+      const door = { kind: 'door' as const, label: 'door', detail: 'A door', raw: '' };
+      const map = torn();
+      // 1/3's way north leads to 1/1, so its door is this corridor's.
+      map.cells[2]!.blocked = { n: door };
+      expect(layoutMap(map).links[0]?.obstacle).toEqual(door);
+      // A door on a way that leads elsewhere is another corridor's.
+      map.cells[2]!.to = { n: '9/9' };
+      expect(layoutMap(map).links[0]).not.toHaveProperty('obstacle');
+    });
   });
 
   it('does not put a link on the plane for up or down', () => {
