@@ -1410,7 +1410,7 @@ export interface HealthConfig {
    * had no effect.` goes back to `rest` for the session.
    */
   useMeditate: boolean;
-  /** Under `useMeditate`, both low: `med` first, else `rest` first (the user, 2026-10-03). */
+  /** `med` until mana is full ahead of every rest for health, whatever `useMeditate` and the mana pair say (the user, 2026-12-11). */
   meditateFirst: boolean;
   /** Cast just before a `rest` for health, MegaMUD's `RegenCmd`; empty none (`RestSpell`). */
   restSpell: string;

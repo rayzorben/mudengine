@@ -556,8 +556,7 @@ export class Recovery implements SessionModule {
       if (meditating) this.restingForMana = true;
       /*
        * Down, and the one thing still done is switching over between `rest`
-       * and `med` (`switchTo`), in the order `meditateFirst` says (the user,
-       * 2026-10-03). Neither stands the character up.
+       * and `med` (`switchTo`). Neither stands the character up.
        */
       const other = this.switchTo(state, resting);
       if (other === null) {
@@ -570,9 +569,11 @@ export class Recovery implements SessionModule {
       // Not with something here that attacks on sight: the switch would be broken by it.
       if (Date.now() < this.askedUntil || broken) return;
       const reason =
-        other === 'med'
-          ? t('automation.recovery.reasonMana')
-          : t('automation.recovery.reasonHealth');
+        other === 'rest'
+          ? t('automation.recovery.reasonHealth')
+          : this.medBeforeRest(state)
+            ? t('automation.recovery.reasonMedBeforeRest')
+            : t('automation.recovery.reasonMana');
       this.propose(other, reason, 'rest-med-switch');
       return;
     }
@@ -621,12 +622,17 @@ export class Recovery implements SessionModule {
     /*
      * Mana, and only for a class that has any. A warrior's status line carries
      * no `MA=` at all — `manaMax` is null and `below` refuses. Rested for with
-     * `med` under `useMeditate`, first where `meditateFirst` says, else once
-     * health needs no rest; otherwise with `rest`, which is how a class
-     * without the Meditate ability gets its mana back (the user, 2026-10-03).
+     * `med` under `useMeditate` once health needs no rest; otherwise with
+     * `rest`, which is how a class without the Meditate ability gets its mana
+     * back (the user, 2026-10-03). `meditateFirst` meditates ahead of a rest
+     * for health whatever the mana settings say (`medBeforeRest`).
      */
+    if (restWanted && this.medBeforeRest(state)) {
+      this.propose('med', t('automation.recovery.reasonMedBeforeRest'), 'med-before-rest');
+      return;
+    }
     const manaWanted = this.wantsMana(mana, manaMax, wait.mana);
-    if (manaWanted && this.meditates(state) && (this.config.meditateFirst || !restTakes)) {
+    if (manaWanted && this.meditates(state) && !restTakes) {
       this.propose('med', t('automation.recovery.reasonMana'), 'med-mana');
       return;
     }
@@ -799,33 +805,50 @@ export class Recovery implements SessionModule {
 
   /**
    * Down already: the other of `rest` and `med` to switch to, or null to stay
-   * as it is. Resting goes to `med` once health needs no more rest, or at once
-   * under `meditateFirst`, where mana is rested for with `med`; meditating
-   * goes to `rest` only for health, once mana is back or at once without
-   * `meditateFirst`. A `med` the player typed is never swapped for a rest
+   * as it is. Resting goes to `med` once health needs no more rest and mana is
+   * short, or at once under `meditateFirst` (`medBeforeRest`); meditating goes
+   * to `rest` only for health, once mana is full under `meditateFirst` or at
+   * once without it. A `med` the player typed is never swapped for a rest
    * for mana, which adds none. A poisoned character is not switched to a rest
    * it cannot take.
    */
   private switchTo(state: CharacterState, resting: boolean): 'rest' | 'med' | null {
     const { hp, hpMax, mana, manaMax } = state.vitals;
-    const canRest = !this.refused.has('rest') && !this.restIsPoisoned(state);
     const wait = this.waitOf(state);
-    const rest = this.wantsRest(hp, hpMax, wait.health) && canRest;
-    const short = this.wantsMana(mana, manaMax, wait.mana);
-    const med = short && this.meditates(state);
-    if (resting) return med && (!rest || this.config.meditateFirst) ? 'med' : null;
-    return rest && (!med || !this.config.meditateFirst) ? 'rest' : null;
+    const wanted = this.wantsRest(hp, hpMax, wait.health) && !this.refused.has('rest');
+    const first = wanted && this.medBeforeRest(state);
+    const rest = wanted && !this.restIsPoisoned(state);
+    const med = this.wantsMana(mana, manaMax, wait.mana) && this.meditates(state);
+    if (resting) return first || (med && !rest) ? 'med' : null;
+    return rest && !first ? 'rest' : null;
   }
 
   /**
-   * Whether mana is rested for with `med`: `useMeditate`, unless an `abil`
-   * listing says the character lacks Meditate, and until the realm refuses
-   * it. Unknown tries `med`, since the refusal is one command and is said
-   * (todo 50).
+   * Whether mana is rested for with `med`: `useMeditate`, where the character
+   * can meditate.
    */
   private meditates(state: CharacterState): boolean {
-    if (!this.config.useMeditate || this.refused.has('med')) return false;
-    return holdsMeditate(state.abilities) !== false;
+    return this.config.useMeditate && this.canMeditate(state);
+  }
+
+  /**
+   * Whether `med` is worth sending: not once an `abil` listing says the
+   * character lacks Meditate, nor once the realm has refused it. Unknown
+   * tries `med`, since the refusal is one command and is said (todo 50).
+   */
+  private canMeditate(state: CharacterState): boolean {
+    return !this.refused.has('med') && holdsMeditate(state.abilities) !== false;
+  }
+
+  /**
+   * Whether a rest for health waits behind a `med`: `meditateFirst`, with mana
+   * short of full. `useMeditate` and the mana pair do not apply to it (the
+   * user, 2026-12-11): the mana meditated back is what the heal spells are
+   * cast from. An unknown mana figure meditates for nothing.
+   */
+  private medBeforeRest(state: CharacterState): boolean {
+    if (!this.config.meditateFirst || !this.canMeditate(state)) return false;
+    return this.below(state.vitals.mana, state.vitals.manaMax, 1);
   }
 
   /** `wantsRest` for mana: `restBelowMana` starts a stretch and `restToMana` carries it (todo 825). */

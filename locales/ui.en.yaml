@@ -6693,14 +6693,15 @@ settings:
       door to. A rest takes minutes and would outlast it.
     useMeditate: Use Meditate
     useMeditateHint: Rests for mana with med when the character has the Meditate ability, which is
-      faster. Off never meditates.
+      faster. Off meditates only under Meditate Before Resting.
     meditateSays:
       held: The abil list shows Meditate, so the character rests for mana with med.
       lacking: The abil list has no Meditate, so the character rests for mana with rest.
       unknown: 'Meditate not known yet: the character tries med, and rests instead if the game refuses.'
     meditateFirst: Meditate Before Resting
-    meditateFirstHint: With Use Meditate and health and mana both low, meditates first and then
-      rests; when off, it rests first and meditates after.
+    meditateFirstHint: Before every rest for health, meditates until mana is full and then rests,
+      whatever Use Meditate and the mana percentages say. The mana pays for heal spells. When off,
+      it rests first.
     restSpell: Cast Before Resting
     restSpellHint: A spell that speeds up regeneration, cast just before resting for health when the
       rest time it saves is more than its mana takes to come back. Casting stands a resting
@@ -10047,6 +10048,7 @@ automation:
     becauseMovedIn: a monster moved in or a fight began before it was sent
     refusalMovedIn: a fight here breaks the rest
     reasonMana: 'recovery: mana is low'
+    reasonMedBeforeRest: 'recovery: meditating before resting'
     verbRefused: The game answered {verb} with "Your command had no effect."; not trying it again
       this session.
     restSpellReason: 'casting {spell} before resting'

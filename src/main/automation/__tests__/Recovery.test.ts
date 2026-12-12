@@ -885,7 +885,61 @@ describe('meditating', () => {
     recovery.onCharacter(state({ hp: 10, hpMax: 100, mana: 50, manaMax: 100, meditating: true }));
     drain();
     expect(sent).toEqual([]);
+    // Past restToMana and short of full: Meditate Before Resting goes on to full.
     recovery.onCharacter(state({ hp: 10, hpMax: 100, mana: 95, manaMax: 100, meditating: true }));
+    drain();
+    expect(sent).toEqual([]);
+    recovery.onCharacter(state({ hp: 10, hpMax: 100, mana: 100, manaMax: 100, meditating: true }));
+    drain();
+    expect(sent).toEqual(['rest']);
+  });
+
+  /*
+   * The user, 2026-12-11: Meditate Before Resting asks neither Use Meditate
+   * nor the mana pair. The mana meditated back is what heal spells are cast from.
+   */
+  it('meditates before a rest for health with Use Meditate off and no mana line set', () => {
+    make(health({ useMeditate: false, restBelow: 0.5, meditateFirst: true })).onCharacter(
+      state({ hp: 10, hpMax: 100, mana: 90, manaMax: 100 })
+    );
+    drain();
+    expect(sent).toEqual(['med']);
+  });
+
+  it('rests at once with mana full, and never meditates with health above its line', () => {
+    const recovery = make(health({ useMeditate: false, restBelow: 0.5, meditateFirst: true }));
+    recovery.onCharacter(state({ hp: 90, hpMax: 100, mana: 10, manaMax: 100 }));
+    drain();
+    expect(sent).toEqual([]);
+    // Positive control: health under its line and mana full, the rest goes.
+    recovery.onCharacter(state({ hp: 10, hpMax: 100, mana: 100, manaMax: 100 }));
+    drain();
+    expect(sent).toEqual(['rest']);
+  });
+
+  it('switches a rest for health over to meditating while mana is short of full', () => {
+    const recovery = make(health({ useMeditate: false, restBelow: 0.5, meditateFirst: true }));
+    recovery.onCharacter(state({ hp: 10, hpMax: 100, mana: 90, manaMax: 100, resting: true }));
+    drain();
+    expect(sent).toEqual(['med']);
+  });
+
+  it('rests where mana is unknown or the abil list has no Meditate', () => {
+    make(health({ restBelow: 0.5, meditateFirst: true })).onCharacter(
+      state({ hp: 10, hpMax: 100 })
+    );
+    drain();
+    expect(sent).toEqual(['rest']);
+    sent.length = 0;
+    make(health({ restBelow: 0.5, meditateFirst: true })).onCharacter(
+      state({
+        hp: 10,
+        hpMax: 100,
+        mana: 10,
+        manaMax: 100,
+        abilities: { sums: { 31: 0 }, complete: true, at: 1 }
+      })
+    );
     drain();
     expect(sent).toEqual(['rest']);
   });

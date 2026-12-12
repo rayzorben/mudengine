@@ -1758,12 +1758,14 @@ automation:
     # Rest for mana with `med` rather than `rest` when the character has the
     # Meditate ability, which ticks mana faster. On GreaterMUD `abil` lists it;
     # elsewhere `med` is tried, and one the game answers "Your command had no
-    # effect." goes back to `rest` for the session. Off never meditates.
+    # effect." goes back to `rest` for the session. Off meditates only under
+    # meditateFirst.
     useMeditate: true
 
-    # With useMeditate, and health and mana both below their lines, meditate
-    # first and rest after. Off rests first. Either way the other follows once
-    # the first is back, switching from one to the other without standing up.
+    # Before every rest for health, meditate until mana is full, then rest.
+    # The mana pays for the heal spells. useMeditate and the mana lines above
+    # do not apply to it. Off rests first, and meditates after only where those
+    # say so. The switch from one to the other is made without standing up.
     meditateFirst: false
 
     # A spell cast just before sitting down to rest for health, MegaMUD's

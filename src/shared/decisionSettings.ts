@@ -185,8 +185,12 @@ export const DECISION_SETTINGS = {
   'med-mana': [
     'automation.health.restBelowMana',
     'automation.health.restToMana',
-    'automation.health.useMeditate',
-    'automation.health.meditateFirst'
+    'automation.health.useMeditate'
+  ],
+  'med-before-rest': [
+    'automation.health.meditateFirst',
+    'automation.health.restBelow',
+    'automation.health.restTo'
   ],
   'rest-for-mana': [
     'automation.health.restBelowMana',
