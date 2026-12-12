@@ -43,7 +43,7 @@ import { namedStoppers } from '../world/stoppers';
 import type { WorldGraph } from '../world/WorldGraph';
 import { RoomDraft } from './draft';
 import { isPortalClaim, MOVE_COMMANDS, type Expectations } from './expectations';
-import { floorEntries, list } from './inventory';
+import { floorEntries, list, mostSeen } from './inventory';
 import { leavesRoom } from './departs';
 import { LookArrivals } from './lookArrivals';
 import { moverName } from './movers';
@@ -341,16 +341,17 @@ export function playerLeaves(s: CharacterState, player: string | undefined): Cha
 }
 
 /**
- * `user-search-failed`: `Your search revealed nothing.` — the same listing,
- * empty, clearing what `hidden` set and `exits` carries across a reprint.
+ * `user-search-failed`: `Your search revealed nothing.` — a search whose rolls
+ * showed no item, in a room with no hidden coins. The coins are not rolled, so
+ * they are cleared; the items an earlier search showed stay (`mostSeen`).
  */
 export function searchFoundNothing(
   s: CharacterState,
   direction: string | undefined
 ): CharacterState | null {
   if (direction !== undefined) return null;
-  if (s.room.hidden.length === 0 && s.room.hiddenCash === null) return null;
-  return { ...s, room: { ...s.room, hidden: [], hiddenCash: null } };
+  if (s.room.hiddenCash === null && s.room.searchShowed.length === 0) return null;
+  return { ...s, room: { ...s.room, searchShowed: [], hiddenCash: null } };
 }
 
 /**
@@ -474,10 +475,18 @@ export class RoomTracker {
     this.draft.cash(floor.cash);
   }
 
-  /** `room-hidden-items`: a search's finds, onto the published room. */
+  /**
+   * `room-hidden-items`: a search's finds, onto the published room. The items
+   * join what earlier searches here showed (`mostSeen`); the coins are stated
+   * whole each time, so the listing replaces them.
+   */
   hidden(s: CharacterState, text: string | undefined): CharacterState {
     const floor = this.floorListing(text);
-    return { ...s, room: { ...s.room, hidden: floor.items, hiddenCash: floor.cash } };
+    const hidden = mostSeen(s.room.hidden, floor.items);
+    return {
+      ...s,
+      room: { ...s.room, hidden, searchShowed: floor.items, hiddenCash: floor.cash }
+    };
   }
 
   /** `room-also-here`: the occupants, classified and hydrated, into the draft. */

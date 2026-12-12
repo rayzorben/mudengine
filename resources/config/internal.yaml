@@ -1120,7 +1120,8 @@ tuning:
   # `wandMaxDamage` or less is a wand. At most `maxLaps` laps of the house,
   # each filling the pack to `loadShare` of its weight limit; a `get` or
   # `drop` the pack does not show in `confirmMs` is refused; a room's search
-  # answer is waited for `searchMs`; a running sort reads those deadlines
+  # answer is waited for `searchMs`; a room is searched `searches` times,
+  # since each search can miss a hidden copy; a running sort reads those deadlines
   # every `pollMs`. A keyed door with more than `openRealm` rooms reached
   # behind it opens onto the realm, not a house.
   houseSort:
@@ -1131,6 +1132,7 @@ tuning:
     loadShare: 0.9
     confirmMs: 5000
     searchMs: 3000
+    searches: 2
     pollMs: 500
     openRealm: 64
 

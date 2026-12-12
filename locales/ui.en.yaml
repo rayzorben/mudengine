@@ -9262,6 +9262,7 @@ automation:
     waitingForRoom: 'Waiting for {place} to print again before searching it.'
     reasonSearch: what is hidden in this room
     reasonTake: '{item} belongs in another room'
+    reasonUncover: '{item} is hidden in the room it belongs in'
     reasonDrop: '{item} belongs in {place}'
     reasonDump: "{item} is the ganghouse's"
     took: 'Picked up {items} in {place}.'

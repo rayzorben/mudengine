@@ -25,6 +25,7 @@ import type { SafetyDecision } from '../../shared/automation';
 import type { Block } from '../../shared/blocks';
 import { fightIsRunning, type CharacterState } from '../../shared/character';
 import { sameItem } from '../../shared/items';
+import { lyingCount } from '../../shared/lying';
 import {
   planSales,
   type SellChoice,
@@ -93,9 +94,7 @@ function unworn(state: CharacterState, name: string): number {
 
 /** How many of `name` the room's floors list: in the open, or turned up by a search. */
 function listed(state: CharacterState, name: string): number {
-  return [...state.room.items, ...state.room.hidden]
-    .filter((pile) => sameItem(pile.name, name))
-    .reduce((sum, pile) => sum + (pile.count ?? 1), 0);
+  return lyingCount(state.room, name);
 }
 
 export class SellRun implements SessionModule {

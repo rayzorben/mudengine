@@ -1534,10 +1534,9 @@ export class CharacterTracker {
         return this.room.hidden(s, g['items']);
 
       /*
-       * `Your search revealed nothing.` — the same listing, empty.
-       *
-       * A search is a listing and a listing is authoritative, so this clears
-       * what the last one found. Only the **bare** search: the directional
+       * `Your search revealed nothing.` — no hidden coins, and no item
+       * this search's rolls showed; what an earlier search showed stays
+       * (`searchFoundNothing`). Only the **bare** search: the directional
        * form (`You notice nothing different to the north`) is a question about
        * an exit and says nothing about the floor, and `Walker` sends one at
        * every `Hidden/Searchable` edge it is refused by.

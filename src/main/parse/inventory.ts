@@ -552,6 +552,27 @@ function lessOf(floor: readonly ItemEntity[], item: string, count: number): Item
   return items;
 }
 
+/**
+ * What a search's listing adds to the finds of the searches before it in this
+ * room: the most of each item any of them showed. The server rolls every
+ * hidden copy against Perception at each search and keeps the most it showed
+ * this character until an exit (`Player.TrySearch`, server source; Festus's
+ * wire, 2026-12-12 03:29:43: `3 dragon key`, then `2 dragon key` a search
+ * later with nothing taken), so each listing is one roll of the pile.
+ */
+export function mostSeen(
+  before: readonly ItemEntity[],
+  found: readonly ItemEntity[]
+): ItemEntity[] {
+  const seen = [...before];
+  for (const item of found) {
+    const index = seen.findIndex((there) => sameItem(there.name, item.name));
+    if (index < 0) seen.push(item);
+    else if ((item.count ?? 1) > (seen[index]!.count ?? 1)) seen[index] = item;
+  }
+  return seen;
+}
+
 /** One thing a floor listing names: the bare name and how many, absent meaning one. */
 export interface FloorEntry {
   name: string;

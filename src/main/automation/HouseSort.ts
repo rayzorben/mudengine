@@ -1,10 +1,12 @@
 /**
  * Sorting the ganghouse (the user's ask, 2026-12-05): laps of the house's
- * storage rooms in walking order (`RoomRound`). In each room one bare
- * `search`, a `drop` for each item this run carried in for that room, then a
+ * storage rooms in walking order (`RoomRound`). In each room `searches` bare
+ * searches, a `drop` for each item this run carried in for that room, then a
  * `get` for each item lying there whose category's room is another, as many
  * as fit under `loadShare` of the weight limit by the realm's own weights
- * (`Handover`, the pack the confirmation). A lap that moves nothing ends it.
+ * (`Handover`, the pack the confirmation). What a search turned up in its own
+ * room is picked up and dropped there, so it lies in the open (the user,
+ * 2026-12-11). A lap that moves nothing ends it.
  * Only what a run picked up is ever dropped, and every ending in the realm
  * drops it all where the character stands; what an ending could not drop is
  * kept in the character's record and dropped first by the next sort. Started
@@ -26,7 +28,8 @@ import type { CharacterState } from '../../shared/character';
 import type { ItemEntity } from '../../shared/entities';
 import type { ReportItem } from '../../shared/houseReport';
 import { homeOf, type HouseSortPlan, type SortPlace } from '../../shared/houseSort';
-import { countedEntries, countedList, sameItem } from '../../shared/items';
+import { countedEntries, countedList } from '../../shared/items';
+import { lyingIn } from '../../shared/lying';
 import { carriedCount } from '../../shared/supplies';
 import { SORT_OFF, type SortView } from '../../shared/tasks';
 import type { RoomId } from '../../shared/world';
@@ -84,8 +87,23 @@ interface Carried {
 /** Where a copy asked for in a room's take goes, and its weight. */
 type Taking = Omit<Carried, 'name'>;
 
-/** `arriving` waits out a room still owed before the search; `dumping` drops everything held. */
-type Stage = 'between' | 'arriving' | 'searching' | 'dropping' | 'taking' | 'dumping';
+/**
+ * `arriving` waits out a room still owed before the search; `uncovering` drops
+ * what a search turned up in its own room; `dumping` drops everything held.
+ */
+type Stage =
+  'between' | 'arriving' | 'searching' | 'dropping' | 'taking' | 'uncovering' | 'dumping';
+
+/** The view's word for each stage: the card draws a walk, a search, a drop or a pick-up. */
+const STATUS: Record<Stage, SortView['status']> = {
+  between: 'walking',
+  arriving: 'walking',
+  searching: 'searching',
+  dropping: 'dropping',
+  taking: 'taking',
+  uncovering: 'dropping',
+  dumping: 'dumping'
+};
 
 interface Run {
   plan: HouseSortPlan;
@@ -195,11 +213,10 @@ export class HouseSort implements SessionModule {
   get view(): SortView {
     const run = this.run;
     if (run === null) return SORT_OFF;
-    const { stage } = run;
     return {
       id: 'house-sort',
       on: true,
-      status: stage === 'between' || stage === 'arriving' ? 'walking' : stage,
+      status: STATUS[run.stage],
       lap: run.lap,
       moved: run.moved,
       carried: run.carried.length
@@ -270,6 +287,7 @@ export class HouseSort implements SessionModule {
         break;
       case 'dropping':
       case 'taking':
+      case 'uncovering':
       case 'dumping':
         this.handover.onCharacter(state);
         break;
@@ -384,15 +402,19 @@ export class HouseSort implements SessionModule {
     this.say(t('automation.houseSort.waitingForRoom', { place: this.planner.nameOf(room) }));
   }
 
-  /** One bare search first, since a hidden pile is listed only by one. */
+  /**
+   * The bare searches first, since a hidden pile is listed only by one and
+   * each rolls every hidden copy (`Collect.search`): Festus's key room showed
+   * `3 dragon key`, then `2 dragon key` (2026-12-12 03:29:43).
+   */
   private search(run: Run, room: RoomId): void {
     this.enter(run, 'searching');
-    const { searchMs } = tuning().houseSort;
+    const { searchMs, searches } = tuning().houseSort;
     const started = this.collect.start(
       {
         to: room,
         items: [],
-        search: { times: 1, reason: t('automation.houseSort.reasonSearch') },
+        search: { times: searches, reason: t('automation.houseSort.reasonSearch') },
         key: `${KEY}-search`,
         reason: (item) => t('automation.houseSort.reasonTake', { item }),
         collectMs: searchMs,
@@ -414,13 +436,20 @@ export class HouseSort implements SessionModule {
       this.roomDone(run, run.room);
       return;
     }
-    const drops = run.carried.filter((each) => each.to === run.room).map((each) => each.name);
-    if (drops.length === 0) {
-      this.take(run, run.room, state);
-      return;
-    }
-    this.enter(run, 'dropping');
-    const place = this.planner.nameOf(run.room);
+    if (!this.drop(run, run.room, 'dropping', state)) this.take(run, run.room, state);
+  }
+
+  /** A `drop` for each copy the run carries for this room; false where it carries none. */
+  private drop(
+    run: Run,
+    room: RoomId,
+    stage: 'dropping' | 'uncovering',
+    state: CharacterState
+  ): boolean {
+    const drops = run.carried.filter((each) => each.to === room).map((each) => each.name);
+    if (drops.length === 0) return false;
+    this.enter(run, stage);
+    const place = this.planner.nameOf(room);
     this.handover.start(
       {
         at: null,
@@ -432,6 +461,7 @@ export class HouseSort implements SessionModule {
       },
       state
     );
+    return true;
   }
 
   /**
@@ -440,6 +470,11 @@ export class HouseSort implements SessionModule {
    * weights; the rest waits for a later lap, once what is carried has been put
    * down. A weight the realm does not state caps nothing, and the first `get`
    * the server refuses ends the room's take.
+   *
+   * What a search turned up and this room keeps is taken too, to be dropped
+   * here in the open (`uncovering`). A `get` takes the open copies of a name
+   * first, so where the room lists the name in the open as well, every copy
+   * is taken or none: fewer would pick up and put down open copies each lap.
    */
   private take(run: Run, room: RoomId, state: CharacterState): void {
     this.enter(run, 'taking');
@@ -449,14 +484,16 @@ export class HouseSort implements SessionModule {
     let load = this.load(run, state);
     const max = state.inventory.encumbranceMax;
     const limit = max === null ? null : Math.floor(max * tuning().houseSort.loadShare);
-    for (const pile of [...state.room.items, ...state.room.hidden]) {
-      const to = this.destination(run, pile, room);
-      if (to === null || wanted.some((each) => sameItem(each.name, pile.name))) continue;
-      const lying = pile.count ?? 1;
+    for (const { pile, open, found } of lyingIn(state.room)) {
+      const to = this.destination(run, pile, room, found > 0);
+      if (to === null) continue;
+      const lying = open + found;
       const weight = this.planner.weightOf(pile) ?? pile.encumbrance ?? null;
       const fits = countThatFits(load, limit, weight);
-      const count = fits === null ? lying : Math.min(lying, fits);
-      waiting += lying - count;
+      const whole = to === room && open > 0;
+      const fitting = fits === null ? lying : Math.min(lying, fits);
+      const count = whole && fitting < lying ? 0 : fitting;
+      waiting += whole && count === 0 ? found : lying - count;
       if (count === 0) continue;
       if (load !== null && weight !== null) load += count * weight;
       wanted.push({ name: pile.name, count });
@@ -476,7 +513,10 @@ export class HouseSort implements SessionModule {
         verb: 'get',
         items: copies(wanted),
         key: `${KEY}-get`,
-        reason: (item) => t('automation.houseSort.reasonTake', { item }),
+        reason: (item) =>
+          run.taking.get(item)?.to === room
+            ? t('automation.houseSort.reasonUncover', { item })
+            : t('automation.houseSort.reasonTake', { item }),
         receives: true,
         endsAtRefusal: true,
         confirmMs: tuning().houseSort.confirmMs
@@ -500,23 +540,31 @@ export class HouseSort implements SessionModule {
     this.events.changed?.();
   }
 
-  /** The room a pile here goes to, or null where it stays; an unknown one said once. */
-  private destination(run: Run, pile: ItemEntity, room: RoomId): RoomId | null {
+  /**
+   * The room a pile here goes to, or null where it is left as it lies; an
+   * unknown one said once. `found`, a search turned copies of it up, and this
+   * room is the answer wherever no other is: they are put down in the open.
+   * What the realm places in the room is left hidden.
+   */
+  private destination(run: Run, pile: ItemEntity, room: RoomId, found: boolean): RoomId | null {
     if (pile.gettable === false) return null;
+    const here = found ? room : null;
     const place = this.planner.placeOf(pile, room);
     switch (place.kind) {
       case 'stays':
         return null;
       case 'unknown':
-        this.once(run, pile.name, t('automation.houseSort.unknown', { item: pile.name }));
-        return null;
+        if (!found)
+          this.once(run, pile.name, t('automation.houseSort.unknown', { item: pile.name }));
+        return here;
       case 'home': {
         const home = homeOf(run.plan.layout, place.category);
         if (home === null) {
-          this.once(run, pile.name, t('automation.houseSort.noRoom', { item: pile.name }));
-          return null;
+          if (!found)
+            this.once(run, pile.name, t('automation.houseSort.noRoom', { item: pile.name }));
+          return here;
         }
-        return home === room ? null : home;
+        return home === room ? here : home;
       }
       default: {
         const never: never = place;
@@ -537,7 +585,8 @@ export class HouseSort implements SessionModule {
     if (run.room === null) return;
     const room = run.room;
     const place = this.planner.nameOf(room);
-    if (run.stage === 'dropping') {
+    if (run.stage === 'dropping' || run.stage === 'uncovering') {
+      const uncovered = run.stage === 'uncovering';
       for (const name of [...end.gone, ...failed]) {
         const at = run.carried.findIndex((each) => each.name === name && each.to === room);
         if (at === -1) continue;
@@ -553,7 +602,8 @@ export class HouseSort implements SessionModule {
         this.say(t('automation.houseSort.notDropped', { items: this.listed(failed), place }));
       }
       this.keep(run);
-      this.take(run, room, state);
+      if (uncovered) this.roomDone(run, room);
+      else this.take(run, room, state);
       return;
     }
     if (run.stage !== 'taking') return;
@@ -571,7 +621,8 @@ export class HouseSort implements SessionModule {
     if (failed.length > 0) {
       this.say(t('automation.houseSort.notTaken', { items: this.listed(failed), place }));
     }
-    this.roomDone(run, room);
+    // What a search turned up in its own room goes down again here, in the open.
+    if (!this.drop(run, room, 'uncovering', state)) this.roomDone(run, room);
   }
 
   private moved(run: Run, count: number): void {

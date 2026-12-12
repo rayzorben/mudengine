@@ -2156,17 +2156,47 @@ describe('what a search turns up', () => {
     expect(tracker.current.room.hiddenCash?.copper).toBe(4);
   });
 
-  /* A search is a listing, and a listing replaces what is there. */
-  it('is cleared by a search that finds nothing', () => {
+  /*
+   * Each search rolls each hidden copy, and the server keeps the most it
+   * showed until an exit: Festus's key room, 2026-12-12 03:29:43.
+   */
+  it('keeps the most of each item any search here showed', () => {
     const tracker = play([
       ...inTheShop,
       { send: 'search' },
-      'You notice 4 copper farthings here.',
+      'You notice 4 ancient obsidian key, skull key, moldy key, diamond, 3 dragon key here.',
+      { send: 'search' },
+      'You notice 4 ancient obsidian key, skull key, diamond, 2 dragon key, runic key here.'
+    ]);
+
+    expect(tracker.current.room.hidden.map((item) => `${item.count ?? 1} ${item.name}`)).toEqual([
+      '4 ancient obsidian key',
+      '1 skull key',
+      '1 moldy key',
+      '1 diamond',
+      '3 dragon key',
+      '1 runic key'
+    ]);
+    // The find record counts each search by its own rolls.
+    expect(
+      tracker.current.room.searchShowed.map((item) => `${item.count ?? 1} ${item.name}`)
+    ).toContain('2 dragon key');
+    expect(tracker.current.room.searchShowed).toHaveLength(5);
+  });
+
+  /* The coins are not rolled, so a search that shows none says there are none. */
+  it('keeps the items and loses the coins at a search that finds nothing', () => {
+    const tracker = play([
+      ...inTheShop,
+      { send: 'search' },
+      'You notice 4 copper farthings, scroll of minor healing here.',
       { send: 'search' },
       'Your search revealed nothing.'
     ]);
 
-    expect(tracker.current.room.hidden).toEqual([]);
+    expect(tracker.current.room.hidden.map((item) => item.name)).toEqual([
+      'scroll of minor healing'
+    ]);
     expect(tracker.current.room.hiddenCash).toBeNull();
   });
 

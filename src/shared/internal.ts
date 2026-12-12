@@ -1402,6 +1402,8 @@ const TUNING_DEFAULTS = {
     confirmMs: 5000,
     /** How long a room's search answer is waited for. */
     searchMs: 3000,
+    /** Bare searches in each room; each rolls every hidden copy, so one can miss what the next shows. */
+    searches: 2,
     /** How often a running sort reads its deadlines with no line arriving. */
     pollMs: 500,
     /** More rooms than any house has: a door with this many behind it opens onto the realm. */

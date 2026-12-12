@@ -16,6 +16,7 @@ import type { CharacterState } from '../../shared/character';
 import { soldForCopper } from '../../shared/coins';
 import { entityNumber, type ItemEntity } from '../../shared/entities';
 import { sameItem } from '../../shared/items';
+import { lyingIn } from '../../shared/lying';
 import type { QuestKeep } from '../../shared/questKeep';
 import type {
   SellChoice,
@@ -62,8 +63,8 @@ function piles(state: CharacterState): Pile[] {
   };
   // A worn copy is not for sale: `sell` takes an unworn one first and the worn one after.
   for (const item of state.inventory.items) if (!item.equipped) add(item, 'pack', 1);
-  for (const item of [...state.room.items, ...state.room.hidden]) {
-    add(item, 'floor', item.count ?? 1);
+  for (const { pile, open, found: searched } of lyingIn(state.room)) {
+    add(pile, 'floor', open + searched);
   }
   return found;
 }

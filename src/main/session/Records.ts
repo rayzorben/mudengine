@@ -140,7 +140,8 @@ export class Records {
      */
     const roomName = room.name ?? this.world?.byId(where)?.name ?? where;
     const at = Date.now();
-    const found: Sighting[] = room.hidden.map((item) => ({
+    // This search's own rolls: `room.hidden` also holds what earlier searches here showed.
+    const found: Sighting[] = room.searchShowed.map((item) => ({
       roomName,
       name: item.name,
       // Absent is *not one*: the server counts stacks and says nothing about

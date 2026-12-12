@@ -1478,9 +1478,9 @@ export function partyNotices(
  * line that says `You notice a rusty key here.` is the same sentence a look
  * prints, and what tells them apart is which command it answers — a fact
  * `CharacterTracker` has already settled by the time this state arrives.
- * `room.hidden` and `room.hiddenCash` are set only by a search's answer and
- * cleared by walking out and by `Your search revealed nothing.`, so a change
- * *into* something is the find, once.
+ * `room.hidden` and `room.hiddenCash` are set only by a search's answer;
+ * `room.hidden` holds the most of each item the searches here showed and is
+ * cleared by walking out, so a change *into* something is the find, once.
  *
  * `critical`, and deliberately louder than the `user-search-succeeded` line
  * already in `NOTABLE`: that one is *a search worked*, which is common and

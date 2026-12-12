@@ -67,6 +67,11 @@ function standing(floor: readonly string[], pack: readonly string[]): CharacterS
   };
 }
 
+/** `state` with a search having turned up `hidden` in the room. */
+function found(state: CharacterState, hidden: readonly string[]): CharacterState {
+  return { ...state, room: { ...state.room, hidden: hidden.map((name) => wireItem(name)) } };
+}
+
 let sent: string[];
 let notices: string[];
 let decisions: SafetyDecision[];
@@ -150,10 +155,12 @@ const see = (sort: HouseSort, state: CharacterState): void => {
   sort.onCharacter(state);
   drain();
 };
-/** The search's answer, then the room as it stands. */
+/** Each of the room's searches answered, then the room as it stands. */
 const searchedHere = (sort: HouseSort, state: CharacterState): void => {
-  sort.onBlock(block('user-search-failed'));
-  see(sort, state);
+  for (let search = 0; search < tuning().houseSort.searches; search += 1) {
+    sort.onBlock(block('user-search-failed'));
+    see(sort, state);
+  }
 };
 const arrive = (sort: HouseSort, room: RoomId): void => {
   here = room;
@@ -170,7 +177,7 @@ describe('sorting the ganghouse', () => {
     expect(sent).toEqual(['search']);
 
     searchedHere(sort, current);
-    expect(sent.slice(1)).toEqual(['get adamantite key']);
+    expect(sent.slice(2)).toEqual(['get adamantite key']);
     see(sort, standing(['aegis shield'], ['adamantite key']));
     expect(sent.at(-1)).toBe('get aegis shield');
     see(sort, standing([], ['adamantite key', 'aegis shield']));
@@ -209,7 +216,7 @@ describe('sorting the ganghouse', () => {
     sort.start(current);
     drain();
     searchedHere(sort, current);
-    expect(sent).toEqual(['search']);
+    expect(sent).toEqual(['search', 'search']);
     expect(notices).toContain(t('automation.houseSort.unknown', { item: 'moldy key' }));
     expect(walks).toEqual(['1/2']);
   });
@@ -333,7 +340,7 @@ describe('sorting the ganghouse', () => {
     drain();
     searchedHere(sort, current);
     // Both would fit under 100; a lap stops short of 90, so one goes, and the listing's 0 still stands.
-    expect(sent.slice(1)).toEqual(['get adamantite key']);
+    expect(sent.slice(2)).toEqual(['get adamantite key']);
     expect(notices).toContain(t('automation.houseSort.tooHeavy', { count: 1, place: 'room 1/1' }));
     see(sort, heavy(standing(['aegis shield'], ['adamantite key'])));
     arrive(sort, '1/2');
@@ -415,6 +422,65 @@ describe('sorting the ganghouse', () => {
         ]
       }
     ]);
+  });
+
+  /* Festus, 2026-12-12 03:29: glowing vine, bubbling blue potion and the keys stayed hidden in their own rooms. */
+  it('picks up what a search turned up in its own room and drops it there in the open', () => {
+    const sort = make();
+    sort.start(current);
+    drain();
+    searchedHere(sort, current);
+    arrive(sort, '1/2');
+    searchedHere(sort, found(standing([], []), ['adamantite key']));
+    expect(sent.at(-1)).toBe('get adamantite key');
+    see(sort, standing([], ['adamantite key']));
+    expect(sent.at(-1)).toBe('drop adamantite key');
+    expect(sort.view.status).toBe('dropping');
+    see(sort, standing(['adamantite key'], []));
+    expect(walks).toEqual(['1/2', '1/3']);
+    expect(reported.at(-1)).toEqual({
+      room: '1/2',
+      items: [{ name: 'adamantite key', count: 1, hidden: false, belongs: null, unknown: false }]
+    });
+    expect(notices).toContain(
+      t('automation.houseSort.dropped', { items: 'adamantite key', place: 'room 1/2' })
+    );
+  });
+
+  it('carries what a search turned up in the wrong room to its room', () => {
+    const sort = make();
+    sort.start(current);
+    drain();
+    searchedHere(sort, found(standing(['adamantite key'], []), ['adamantite key', 'moldy key']));
+    // Both copies of the key, open and found; the name no row answers to is uncovered here.
+    expect(sent.slice(2)).toEqual(['get adamantite key']);
+    see(sort, found(standing([], ['adamantite key']), ['adamantite key', 'moldy key']));
+    see(sort, found(standing([], ['adamantite key', 'adamantite key']), ['moldy key']));
+    expect(sent.at(-1)).toBe('get moldy key');
+    see(sort, standing([], ['adamantite key', 'adamantite key', 'moldy key']));
+    expect(sent.at(-1)).toBe('drop moldy key');
+    see(sort, standing(['moldy key'], ['adamantite key', 'adamantite key']));
+    expect(walks).toEqual(['1/2']);
+    expect(sort.view.carried).toBe(2);
+  });
+
+  /* A `get` takes the open copies of a name first, so fewer than all would move only those. */
+  it('takes every copy of a name its room also lists in the open, or none of them', () => {
+    weights = { 'adamantite key': 50 };
+    const sort = make();
+    sort.start(current);
+    drain();
+    searchedHere(sort, current);
+    arrive(sort, '1/2');
+    const light = (state: CharacterState): CharacterState => ({
+      ...state,
+      inventory: { ...state.inventory, encumbrance: 0, encumbranceMax: 100 }
+    });
+    // One fits under 90 and two do not, so neither is asked for.
+    searchedHere(sort, light(found(standing(['adamantite key'], []), ['adamantite key'])));
+    expect(sent.filter((command) => command.startsWith('get'))).toEqual([]);
+    expect(notices).toContain(t('automation.houseSort.tooHeavy', { count: 1, place: 'room 1/2' }));
+    expect(walks).toEqual(['1/2', '1/3']);
   });
 
   it('shows where it stands on the card', () => {

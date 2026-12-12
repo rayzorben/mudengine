@@ -519,11 +519,14 @@ export interface Room {
    * hidden coins refuse a bare `get` and want the quantity (see
    * `room-hidden-items`), which is what `AutoLoot` reads it for.
    *
-   * Emptied by walking out, like the rest of the room, and by
-   * `Your search revealed nothing.` — a search is a listing and a listing is
-   * authoritative.
+   * The most of each item any search here showed: the server rolls every
+   * hidden copy at each search and lets a `get` take what any of them showed
+   * until an exit (`mostSeen`). Emptied by walking out, like the rest of the
+   * room.
    */
   hidden: ItemEntity[];
+  /** What the last bare search here showed by itself, for the find record's rates. */
+  searchShowed: ItemEntity[];
   /** Coins a `search` turned up. Null is *nothing has said*, never zero. */
   hiddenCash: CurrencyEntity | null;
   /** From `Location: map,room` in the profile, when it has been seen. */
@@ -1379,6 +1382,7 @@ export function emptyRoom(): Room {
     items: [],
     cash: null,
     hidden: [],
+    searchShowed: [],
     hiddenCash: null,
     map: null,
     number: null,

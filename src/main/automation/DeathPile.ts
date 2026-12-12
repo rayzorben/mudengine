@@ -25,7 +25,7 @@ import {
   type DeathPile as Pile,
   type PileItem
 } from '../../shared/deathPile';
-import { sameItem } from '../../shared/items';
+import { lyingCount } from '../../shared/lying';
 import { countedAsks, type RealmFamily } from '../../shared/realm';
 import type { RoomId } from '../../shared/world';
 import { listedEntries as listed } from './PileUpkeep';
@@ -82,9 +82,7 @@ const entryOf = (item: PileItem): string =>
 /** How many of an entry the floor here lists, in the open or turned up by a search. */
 function onFloor(state: CharacterState, item: PileItem): number {
   if (item.coin !== undefined) return state.room.cash?.[item.coin] ?? 0;
-  return [...state.room.items, ...state.room.hidden]
-    .filter((floor) => sameItem(floor.name, item.name))
-    .reduce((sum, floor) => sum + (floor.count ?? 1), 0);
+  return lyingCount(state.room, item.name);
 }
 
 export class DeathPile implements SessionModule {
