@@ -46,6 +46,8 @@ describe('the route panel while a route is planned', () => {
       onClose: () => undefined,
       onSearch: () => Promise.resolve([]),
       onRoute,
+      // The other ways never land here: these cases are about the first read.
+      onWays: () => new Promise<Route>(() => undefined),
       onWalk: () => Promise.resolve(null),
       onCollectThenWalk: () => Promise.resolve(null),
       destination,

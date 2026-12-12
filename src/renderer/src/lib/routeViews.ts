@@ -179,6 +179,27 @@ export function openingWay(route: Route | null): Way {
   return keyed !== undefined && !keyed.blocked && keyed.steps.length > 0 ? 'keyed' : 'plan';
 }
 
+/**
+ * Whether two reads of one plan show the same ways first: the plan, the most
+ * direct way, the way round what is kept out of and the way through fetched
+ * items, each a way the first read carries. The read with every other way
+ * lands over the one the panel opened on (`IpcApi.routeWays`), and what the
+ * reader picked on the first stays only while it is still a pick on the same
+ * steps.
+ */
+export function sameOpening(first: Route, whole: Route): boolean {
+  const walked = (route: Route | undefined): string =>
+    route === undefined ? '' : route.steps.map((step) => `${step.to} ${step.command}`).join('|');
+  return (
+    first.blocked === whole.blocked &&
+    walked(first) === walked(whole) &&
+    walked(first.direct) === walked(whole.direct) &&
+    walked(first.keptOut?.round) === walked(whole.keptOut?.round) &&
+    // A walkable plan's way through keys is weighed by the whole read alone, and opens nothing.
+    (!first.blocked || walked(first.unlocks) === walked(whole.unlocks))
+  );
+}
+
 /** Every item's name, for the one sentence that names what is fetched. */
 export function named(items: ReadonlyArray<{ name: string }>): string {
   return items.map((item) => item.name).join(', ');

@@ -34,6 +34,7 @@ describe('the route panel drawing the way in', () => {
         onClose: () => undefined,
         onSearch: () => Promise.resolve([]),
         onRoute: () => answer,
+        onWays: () => answer,
         onWalk: () => new Promise(() => undefined),
         onCollectThenWalk: () => Promise.resolve(null),
         destination: hall,

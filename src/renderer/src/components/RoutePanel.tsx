@@ -24,6 +24,7 @@ import {
   ROUTE_VIEW_LABEL,
   openingWay,
   plannedWays,
+  sameOpening,
   wayName,
   wayRoute,
   type Way
@@ -98,7 +99,10 @@ export interface RoutePanelProps {
   open: boolean;
   onClose(): void;
   onSearch(query: string): Promise<FoundRoom[]>;
+  /** The route as the panel opens on it: the way and the most direct way. */
   onRoute(room: WorldRoom): Promise<Route>;
+  /** The same route with every other way beside it, asked once the first is drawn. */
+  onWays(room: WorldRoom): Promise<Route>;
   /**
    * Walks the route that is on screen.
    *
@@ -206,6 +210,7 @@ export default function RoutePanel({
   onClose,
   onSearch,
   onRoute,
+  onWays,
   onWalk,
   onCollectThenWalk,
   destination = null,
@@ -227,6 +232,14 @@ export default function RoutePanel({
    * says it is working; `--delay-planning` keeps a quick one from flashing.
    */
   const [planningTo, setPlanningTo] = useState<WorldRoom | null>(null);
+  /** Whether the other ways of the plan on screen are still being planned (`onWays`). */
+  const [planningWays, setPlanningWays] = useState(false);
+  /** Why the other ways of the plan on screen could not be planned; null while they can or have been. */
+  const [waysFailed, setWaysFailed] = useState<string | null>(null);
+  /** The plan read first whose other ways are being planned, until they land or another plan is on screen. */
+  const awaiting = useRef<Route | null>(null);
+  /** The plan with its other ways, landed over the same plan as first read: the reader's picks stay. */
+  const filled = useRef<Route | null>(null);
   /**
    * The plan main drew again, and which plan it was drawn to replace.
    *
@@ -428,6 +441,28 @@ export default function RoutePanel({
           setRoute(answer);
           setArrival(answer.arrival ?? null);
           setPlanningTo(null);
+          // The loop's own leg has no other ways. Any other plan's ways take
+          // longer to make, and land over the way already on screen.
+          if (joins) return;
+          awaiting.current = answer;
+          setPlanningWays(true);
+          void onWays(room)
+            .then((whole) => {
+              // Disowned as a plan is, and by a plan drawn again from here since.
+              if (planning.current !== mine || awaiting.current !== answer) return;
+              awaiting.current = null;
+              if (sameOpening(answer, whole)) filled.current = whole;
+              setRoute(whole);
+              setArrival(whole.arrival ?? null);
+              setPlanningWays(false);
+            })
+            .catch((error) => {
+              if (planning.current !== mine || awaiting.current !== answer) return;
+              awaiting.current = null;
+              // The way on screen stands and is no refusal: the rail says the others did not come.
+              setWaysFailed(errorMessage(error));
+              setPlanningWays(false);
+            });
         })
         .catch((error) => {
           if (planning.current !== mine) return;
@@ -435,7 +470,7 @@ export default function RoutePanel({
           setPlanningTo(null);
         });
     },
-    [joining, onRoute]
+    [joining, onRoute, onWays]
   );
 
   /*
@@ -455,6 +490,7 @@ export default function RoutePanel({
     return () => {
       planning.current += 1;
       setPlanningTo(null);
+      setPlanningWays(false);
     };
   }, [open, destination, plan]);
 
@@ -480,6 +516,7 @@ export default function RoutePanel({
       setTarget(null);
       setRefused(null);
       setPlanningTo(null);
+      setPlanningWays(false);
     }
   }, [open]);
 
@@ -494,6 +531,17 @@ export default function RoutePanel({
    * thirtieth step of a route that is no longer on screen.
    */
   useEffect(() => {
+    const kept = filled.current === route && route !== null;
+    filled.current = null;
+    // Another plan on screen is one the ways being planned do not belong to.
+    if (!kept && route !== awaiting.current) {
+      awaiting.current = null;
+      setPlanningWays(false);
+    }
+    // And why a plan's other ways did not come is said of that plan alone.
+    if (route !== awaiting.current) setWaysFailed(null);
+    // The same plan with its other ways landed: what was picked on it stays.
+    if (kept) return;
     setPicked(null);
     setChosen(null);
     setPaying(false);
@@ -873,7 +921,14 @@ export default function RoutePanel({
               each down the left (the user, 2026-12-11, from mockup B). The
               way through what is kept out of and the way round it are two
               of them, so nothing is asked before a walk. */}
-              <RouteWays cards={ways} chosen={chosen} noRound={noRound} onChoose={setChosen} />
+              <RouteWays
+                cards={ways}
+                chosen={chosen}
+                noRound={noRound}
+                onChoose={setChosen}
+                failed={waysFailed}
+                planning={planningWays}
+              />
               <div className="route-main">
                 <div className="route-head">
                   <strong>

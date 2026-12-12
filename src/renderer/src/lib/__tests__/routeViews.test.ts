@@ -8,6 +8,7 @@ import {
   healthAlong,
   openingWay,
   runDeathAlong,
+  sameOpening,
   waysOf,
   wayRoute
 } from '../routeViews';
@@ -261,5 +262,42 @@ describe('how a lair is graded', () => {
       unweighed: 0,
       wanderers: 1
     });
+  });
+});
+
+describe('two reads of one plan', () => {
+  const way = (...names: string[]): Route => ({
+    steps: names.map((name) => step(name)),
+    cost: names.length,
+    blocked: false
+  });
+
+  it('open the same where the plan and the most direct way walk the same steps', () => {
+    const plan = way('Pier', 'Shore Road');
+    const direct = way('Black Wasteland');
+    const first: Route = { ...plan, direct };
+    // The whole read carries more ways and the same two.
+    const whole: Route = { ...plan, direct, another: way('Low Road'), keysWeighed: true };
+    expect(sameOpening(first, whole)).toBe(true);
+    expect(sameOpening(plan, { ...plan })).toBe(true);
+  });
+
+  it('differ where either way moved, or the plan was refused since', () => {
+    const plan = way('Pier', 'Shore Road');
+    const direct = way('Black Wasteland');
+    const first: Route = { ...plan, direct };
+    expect(sameOpening(first, { ...way('Pier', 'Low Road'), direct })).toBe(false);
+    expect(sameOpening(first, { ...plan, direct: way('Hazy Swamp') })).toBe(false);
+    expect(sameOpening(first, plan)).toBe(false);
+    expect(sameOpening(first, { ...first, blocked: true })).toBe(false);
+    // The way round what is kept out of, and a refused plan's way through fetched items.
+    const kept = (round: Route): Route =>
+      ({ ...first, keptOut: { words: ['vortex'], round } }) as unknown as Route;
+    expect(sameOpening(kept(way('Shore Road')), kept(way('Low Road')))).toBe(false);
+    const refused = (unlocks: Route): Route => ({ ...plan, blocked: true, unlocks });
+    expect(sameOpening(refused(direct), refused(way('Hazy Swamp')))).toBe(false);
+    expect(sameOpening(refused(direct), refused(direct))).toBe(true);
+    // A walkable plan gains its way through keys on the whole read, and opens the same.
+    expect(sameOpening(first, { ...first, unlocks: way('Vault') })).toBe(true);
   });
 });

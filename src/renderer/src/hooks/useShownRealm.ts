@@ -27,6 +27,7 @@ export interface ShownRealmInputs {
     | 'ask'
     | 'forget'
     | 'routeTo'
+    | 'routeWays'
   >;
   /** The character on screen. */
   session: SessionId;
@@ -97,6 +98,11 @@ export function useShownRealm({ api, session }: ShownRealmInputs) {
     [api, session]
   );
 
+  const routeWays = useCallback(
+    (room: { map: number; room: number }) => api.routeWays(session, room.map, room.room),
+    [api, session]
+  );
+
   return {
     searchRooms,
     walkRoute,
@@ -107,6 +113,7 @@ export function useShownRealm({ api, session }: ShownRealmInputs) {
     lookupName,
     ask,
     forget,
-    routeTo
+    routeTo,
+    routeWays
   };
 }

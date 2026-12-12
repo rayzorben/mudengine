@@ -802,8 +802,13 @@ export const Invoke = {
   saveDebug: 'session:save-debug',
   /** Current character and room state, for a renderer that mounted mid-session. */
   getCharacter: 'session:get-character',
-  /** A* route from where the character is to a chosen room. */
+  /**
+   * The route from where the character is to a chosen room, as the route
+   * panel opens on it: the way and the most direct way (`RouteOptions.first`).
+   */
   routeTo: 'world:route',
+  /** The same route with every other way a reader chooses between, asked once the first is drawn. */
+  routeWays: 'world:route-ways',
   /**
    * A* route between two rooms named by the reader, neither of them where the
    * character stands. The Map card's preview: read, never walked, so it asks
@@ -1537,6 +1542,8 @@ export interface IpcApi {
   saveDebug(session: SessionId): Promise<DebugSave>;
   getCharacter(session: SessionId): Promise<CharacterState>;
   routeTo(session: SessionId, map: number, room: number): Promise<Route>;
+  /** `routeTo` with every other way planned beside it: slower, and asked after it. */
+  routeWays(session: SessionId, map: number, room: number): Promise<Route>;
   /**
    * A preview route between two rooms, priced for this character, with the
    * pages the Map card shows it in. See `Invoke.routeBetween`.

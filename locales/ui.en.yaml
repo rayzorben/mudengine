@@ -5280,6 +5280,10 @@ cards:
     ways:
       ask: Choose a way
       going: Going this way
+      # Under the cards while the other ways are still being planned.
+      planning: Planning other ways…
+      # Under the cards where the other ways could not be planned; the ways shown can still be walked.
+      failed: 'Other ways could not be planned: {reason}'
       # The chance of coming through alive, walked; the second while a fight on it has not run.
       survives: '{percent}% survivable'
       survivesUnread: '?% survivable'

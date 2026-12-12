@@ -474,7 +474,8 @@ export default function App() {
     lookupName,
     ask,
     forget,
-    routeTo
+    routeTo,
+    routeWays
   } = useShownRealm({ api, session });
   /** The route panel opened on a room pointed at, by a map, a name or a quest step. */
   const { chooseOnMap, chooseRoomNamed, goToRoom } = useRouteOpeners({ api, session, openRouteOn });
@@ -1323,11 +1324,8 @@ export default function App() {
         pinned={pins.pinned}
       />
 
-      {/*
-        Find a room, read the way there, walk it. Beside the palette and the loops modal rather
-        than inside the console column, because it floats over the console on the palette's own
-        scrim now: a strip docked under the terminal took rows from it, and taking rows resizes it.
-      */}
+      {/* Find a room, read the way there, walk it. Over the console on the palette's own scrim:
+        a strip docked under the terminal took rows from it, and taking rows resizes it. */}
       <RoutePanel
         destination={routeTarget}
         /* The loud ring on this picture is the destination's, so no `you`: see the panel. */
@@ -1340,6 +1338,7 @@ export default function App() {
         onPeek={peekPlanned}
         onPeekEnd={endPeek}
         onRoute={routeTo}
+        onWays={routeWays}
         onSearch={searchRooms}
         onCollectThenWalk={collectThenWalk}
         joining={routeJoining}

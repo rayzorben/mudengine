@@ -60,6 +60,7 @@ describe('the route panel stopping before a boss room', () => {
         onClose: () => undefined,
         onSearch: () => Promise.resolve([]),
         onRoute: () => answer,
+        onWays: () => answer,
         onWalk,
         onCollectThenWalk: () => Promise.resolve(null),
         destination,
@@ -141,6 +142,7 @@ describe('the route panel stopping before a room on a redrawn plan', () => {
         onClose: () => undefined,
         onSearch: () => Promise.resolve([]),
         onRoute: () => planned,
+        onWays: () => planned,
         onWalk: (route: Route) => {
           presses.push({
             steps: route.steps.length,

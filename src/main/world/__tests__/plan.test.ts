@@ -461,6 +461,12 @@ describe('a way through a room spell an item stops', () => {
     const sold: PlanRealm = { ...wet, stopperCounters: () => new Map([[690, counter]]) };
     const read = leg(sold, odds(WON), 'here', 'water', nobody, { alternatives: true });
     expect(read.unlocks?.hazards?.[0]?.needs).toEqual([{ ...RAFT, counter }]);
+    // The read the panel opens on leaves them to the next.
+    const opening = leg(sold, odds(WON), 'here', 'water', nobody, {
+      alternatives: true,
+      first: true
+    });
+    expect(opening.unlocks?.hazards?.[0]?.needs).toEqual([RAFT]);
     // A leg nobody reads asks for no counters.
     const unread = leg(sold, odds(WON), 'here', 'water', nobody);
     expect(unread.unlocks?.hazards?.[0]?.needs).toEqual([RAFT]);
@@ -626,6 +632,10 @@ describe('a walk with what is held now', () => {
     const read = leg(keyed, odds(WON), 'here', 'shop', nobody, { alternatives: true });
     // No key the realm names opens a shorter way: weighed, and nothing offered.
     expect(read).toEqual({ ...direct, keysWeighed: true });
+    // The read the panel opens on weighs none: the next one does.
+    expect(leg(keyed, odds(WON), 'here', 'shop', nobody, { alternatives: true, first: true })).toBe(
+      direct
+    );
     expect(leg(keyed, odds(WON), 'here', 'shop', nobody)).toBe(direct);
   });
 

@@ -411,6 +411,14 @@ export interface RouteOptions {
    */
   alternatives?: boolean;
   /**
+   * With `alternatives`, only the ways the route panel opens on: the way
+   * itself, the way round what is kept out of and the most direct way. The
+   * way round a danger, with items, by an item, a different way, a way through
+   * keys and the stoppers' counters are left for a second ask without it
+   * (2026-12-11: they were nine tenths of a route read across Paradigm).
+   */
+  first?: boolean;
+  /**
    * Only a way cheaper than this is wanted: where none is found, the route is
    * refused without the searches that explain a refusal (the engine's keyed
    * offer, bounded by what it would have to beat).
@@ -1937,20 +1945,18 @@ export class Router {
        * say it.
        */
       // Both alternatives only for a route planned to be read: a loop's leg
-      // and a walk home are walked, and neither reads a way round.
-      const other =
-        options.alternatives === true ? this.otherWay(from, to, goal, route, others, draws) : null;
-      const equipped =
-        options.alternatives === true ? this.carrying(from, to, goal, route, others, draws) : null;
+      // and a walk home are walked, and neither reads a way round. And none
+      // of the four for the read the panel opens on (`RouteOptions.first`).
+      const rest = options.alternatives === true && options.first !== true;
+      const other = rest ? this.otherWay(from, to, goal, route, others, draws) : null;
+      const equipped = rest ? this.carrying(from, to, goal, route, others, draws) : null;
       // And the way that spends a charge to skip the walk — offered, never
       // planned. See `Route.viaItem`.
-      const invoked =
-        options.alternatives === true ? this.viaItem(from, to, goal, route, others, draws) : null;
+      const invoked = rest ? this.viaItem(from, to, goal, route, others, draws) : null;
       // And a way that is simply not this one — asked for by name, over and
       // over, and defined by what it is not rather than by what it assumes.
       // See `Route.another`.
-      const different =
-        options.alternatives === true ? this.another(from, to, goal, route, others, draws) : null;
+      const different = rest ? this.another(from, to, goal, route, others, draws) : null;
       // And the fewest moves, whenever the plan takes more. See `Route.direct`.
       const direct =
         options.alternatives === true ? this.direct(from, to, route, traveller, draws) : null;

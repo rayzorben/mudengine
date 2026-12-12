@@ -46,6 +46,7 @@ describe('the route panel offering the most direct way', () => {
         onClose: () => undefined,
         onSearch: () => Promise.resolve([]),
         onRoute: () => answer,
+        onWays: () => answer,
         onWalk: (route: Route) => {
           walked.push(route);
           return new Promise(() => undefined);

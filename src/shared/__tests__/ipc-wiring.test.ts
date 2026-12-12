@@ -34,6 +34,7 @@ const main = [
   'src/main/handlers/monsterRuleHandlers.ts',
   'src/main/handlers/partyHandlers.ts',
   'src/main/handlers/roomSearchHandlers.ts',
+  'src/main/handlers/routeReadHandlers.ts',
   'src/main/art/portraitFiles.ts',
   'src/main/peers/controlChannels.ts',
   'src/main/peers/sharedSettings.ts',

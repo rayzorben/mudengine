@@ -2848,6 +2848,16 @@ describe('a way that is materially different from the plan', () => {
     expect(route.another!.steps.filter((step) => !onPlan.has(step.to))).toHaveLength(20);
     // An alternative is read, never used to plan a third.
     expect(route.another?.another).toBeUndefined();
+    // The read the panel opens on is the same way with none of the others beside it.
+    const first = roads(20).route(
+      roomId(1, 1),
+      roomId(1, 21),
+      {},
+      { alternatives: true, first: true }
+    );
+    expect(first.steps).toEqual(route.steps);
+    expect(first.direct).toEqual(route.direct);
+    expect(first.another).toBeUndefined();
   });
 
   it('does not offer a corner cut', () => {

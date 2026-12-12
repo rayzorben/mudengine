@@ -62,6 +62,7 @@ export const RELAY_INVOKE: { readonly [K in keyof typeof Invoke]: RelayRule } = 
   saveDebug: refused,
   getCharacter: forward,
   routeTo: forward,
+  routeWays: forward,
   routeBetween: forward,
   walkPages: forward,
   walkPage: forward,

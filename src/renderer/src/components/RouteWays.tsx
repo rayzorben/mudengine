@@ -22,6 +22,10 @@ interface RouteWaysProps {
   onChoose(way: Way): void;
   /** Why no way goes round what the plan crosses (`roundRefusal`); null where one does. */
   noRound: readonly string[] | null;
+  /** Whether main is still planning the other ways, which land as more cards. */
+  planning: boolean;
+  /** Why the other ways could not be planned; null where they could, or are still being. */
+  failed: string | null;
 }
 
 interface WayChip {
@@ -93,7 +97,14 @@ function chipsOf({ facts, gets, uses, through, throughAt }: WayCard): WayChip[] 
   return chips;
 }
 
-export default function RouteWays({ cards, chosen, onChoose, noRound }: RouteWaysProps) {
+export default function RouteWays({
+  cards,
+  chosen,
+  onChoose,
+  noRound,
+  planning,
+  failed
+}: RouteWaysProps) {
   if (cards.length === 0) return null;
   // *Fewest steps* is said only where another card takes more.
   const differ = cards.some((card) => card.more > 0);
@@ -157,6 +168,18 @@ export default function RouteWays({ cards, chosen, onChoose, noRound }: RouteWay
           </button>
         );
       })}
+      {/* The other ways land as more cards; said only once the wait is long enough to see. */}
+      {planning && (
+        <span className="route-planning route-ways-planning" role="status">
+          <span aria-hidden="true" className="dot planning" />
+          {t('cards.route.ways.planning')}
+        </span>
+      )}
+      {failed !== null && (
+        <span className="route-ways-failed" role="status">
+          {t('cards.route.ways.failed', { reason: failed })}
+        </span>
+      )}
       {noRound !== null && (
         <div className="route-no-round">
           <strong>{t('cards.route.keptOut.noRound')}</strong>

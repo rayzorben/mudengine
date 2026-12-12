@@ -40,6 +40,7 @@ import { handlePartyMoves } from './handlers/partyHandlers';
 import { ShippedList } from './config/ShippedList';
 import { NicknameShelf, type RoomNicknames } from './world/RoomNicknames';
 import { handleRoomSearch } from './handlers/roomSearchHandlers';
+import { handleRouteReads } from './handlers/routeReadHandlers';
 import {
   asRoomNicknames,
   refusedEntryName,
@@ -2302,27 +2303,14 @@ function registerIpc(): void {
     return pagesOf(route, start, maps, packing);
   };
 
-  handle(Invoke.routeTo, async (_caller, session: SessionId, map: number, room: number) => {
-    // This character's realm, not the client's: routing against the wrong one
-    // sends somebody to a room that does not exist.
-    const world = worldFor(session);
-    if (!world || world.size === 0) return unrouted(t('app.route.noRealmData'));
-    const manager = (await placedFirst(session))?.manager;
-    const here = manager?.character.room;
-    if (!manager || !here || here.map === null || here.number === null) {
-      // Routing from an unknown position would be a guess dressed as a plan.
-      return unrouted(t('app.route.unknownRoom'));
+  handleRouteReads({
+    transport: platform.transport,
+    hasRooms: (id) => (worldFor(id)?.size ?? 0) > 0,
+    placed: async (id) => (await placedFirst(id))?.manager,
+    nameOf: (id, room) => {
+      const world = worldFor(id);
+      return world === undefined ? null : nicknamesOf(world).nameOf(room);
     }
-    // With the alternatives a reader chooses between: this is the one route
-    // planned to be read rather than walked. The session's own statement of
-    // what its character costs to move, so a door graded one way on the panel
-    // and another way in a loop's leg cannot happen.
-    const route = manager.leg(roomId(here.map, here.number), roomId(map, room), {
-      alternatives: true
-    });
-    if (typeof route === 'string') return unrouted(route);
-    const arrival = nicknamesOf(world).nameOf(roomId(map, room));
-    return arrival === null ? route : { ...route, arrival };
   });
 
   /*

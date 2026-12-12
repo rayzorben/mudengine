@@ -57,6 +57,7 @@ const QUIET: ReadonlySet<string> = new Set([
   Invoke.shares,
   Invoke.houseReport,
   Invoke.routeTo,
+  Invoke.routeWays,
   Invoke.routeBetween,
   Invoke.walkPages,
   Invoke.walkPage,

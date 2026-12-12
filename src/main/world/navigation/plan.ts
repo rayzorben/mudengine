@@ -489,6 +489,8 @@ function legAsked(
 ): Route {
   const direct = realm.route(from, to, traveller, options);
   const reads = options.alternatives === true;
+  // The read the panel opens on leaves the counters and the way through keys to the next.
+  const whole = reads && options.first !== true;
   const made = planAfter(realm, oracle, direct, from, to, traveller, fetching);
   const keyed = made.kind === 'refused' ? null : keyedRoute(realm, made);
   // For a reader, the most direct way rides on every answer, a refusal too: it is the way shown.
@@ -508,7 +510,7 @@ function legAsked(
         return { ...refusedLeg(direct, roundWords(direct, needs)), unlocks: keyed, ...shortest };
       }
       // For a reader, each stopper carries the counter that sells it.
-      const hazards = reads ? withCounters(realm, direct, from, traveller) : direct.hazards;
+      const hazards = whole ? withCounters(realm, direct, from, traveller) : direct.hazards;
       const unlocks = hazards === undefined ? keyed : { ...keyed, hazards };
       return { ...refusedLeg(direct, stopperWords(direct)), unlocks, ...shortest };
     }
@@ -523,7 +525,7 @@ function legAsked(
   const keptOut = direct.keptOut;
   const round =
     keptOut?.round.blocked === true ? leg(realm, oracle, from, to, traveller, {}, fetching) : null;
-  const weighed = reads && direct.keysAhead === true;
+  const weighed = whole && direct.keysAhead === true;
   const offered = weighed ? keyedOffer(realm, oracle, from, to, traveller, direct) : null;
   if (round === null && !weighed) return fought;
   return {

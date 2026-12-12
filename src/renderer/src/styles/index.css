@@ -14216,6 +14216,11 @@ button.gear-clear {
   color: var(--danger);
 }
 
+.route-ways-failed {
+  color: var(--text-lo);
+  font-size: var(--font-micro);
+}
+
 /*
  * A window too narrow for the rail beside a map: the cards go back to a row
  * above the head and the panel scrolls as one, as it did.
