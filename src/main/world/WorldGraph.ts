@@ -2075,20 +2075,9 @@ export class WorldGraph {
     return this.byName.get(name.trim().toLowerCase()) ?? [];
   }
 
-  /** Substring search, for a room picker, the first `limit` in build order (`records.roomsShown`). */
-  searchByName(query: string, limit: number): WorldRoom[] {
-    const needle = query.trim().toLowerCase();
-    if (needle.length === 0) return [];
-
-    const results: WorldRoom[] = [];
-    for (const [name, bucket] of this.byName) {
-      if (!name.includes(needle)) continue;
-      for (const room of bucket) {
-        results.push(room);
-        if (results.length >= limit) return results;
-      }
-    }
-    return results;
+  /** Every room under its trimmed, lower-cased name, which a room search scores (`roomSearch.ts`). */
+  roomsByName(): ReadonlyMap<string, readonly WorldRoom[]> {
+    return this.byName;
   }
 
   /** Every item an exit demands, named — `Router.namedExitItems`. */

@@ -1,9 +1,9 @@
 /**
  * Where a character has actually been told to go, and when it last went there.
  *
- * The realm holds 55,806 rooms and `searchByName` is a capped substring match
- * in build order, so typing `forest` answers with whichever hundred forests the
- * world file happens to list first. Most of them are places nobody has ever
+ * The realm holds 55,806 rooms and a room search lists so many of the rooms a
+ * name matches (`world/roomSearch.ts`), so typing `forest` answers with a few
+ * of hundreds of forests. Most of them are places nobody has ever
  * been. The one the player means is almost always one they have walked to
  * before — `Forest Cavern`, not the two hundred `Darkwood Forest`s ahead of it
  * — and the client already knows which those are, because it planned the route.
@@ -121,31 +121,4 @@ export function rememberVisit(
   };
 
   return latestFirst(list, entry, (other) => other.id === id);
-}
-
-/**
- * The destinations matching what somebody has typed, newest first; with
- * nothing typed, the latest ones.
- *
- * The same two-word rule the card tables use (`lib/table.ts`): every term, from
- * anywhere in the name, so `bank god` finds `Bank of Godfrey`. Anything else
- * would be a second search vocabulary in a client that already has one.
- */
-export function matchVisits(
-  list: readonly VisitedDestination[],
-  query: string,
-  limit: number
-): VisitedDestination[] {
-  const terms = query
-    .trim()
-    .toLowerCase()
-    .split(/\s+/)
-    .filter((term) => term.length > 0);
-  if (terms.length === 0) return list.slice(0, Math.max(0, limit));
-  return list
-    .filter((entry) => {
-      const name = entry.name.toLowerCase();
-      return terms.every((term) => name.includes(term));
-    })
-    .slice(0, Math.max(0, limit));
 }

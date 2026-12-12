@@ -494,7 +494,7 @@ export type LoopMatch =
  * name with case ignored and its area optional (`Overgrown Forest Trail` for
  * `Blackwood Forest: Overgrown Forest Trail`); then every word of the request
  * among the name's words. Several at that reading are kept, never one picked.
- * Whole words, unlike `matchVisits`' substrings: this moves a character on
+ * Whole words, unlike a room search's loose match (`nameMatch.ts`): this moves a character on
  * somebody else's word, and `rat` must not pick a `Pirate` loop.
  */
 export function matchLoop(loops: readonly Loop[], request: string): LoopMatch {

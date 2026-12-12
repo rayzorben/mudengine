@@ -67,11 +67,9 @@ describe('name lookup', () => {
     expect(graph.findByName('bank of godfrey')).toHaveLength(1);
   });
 
-  it('searches by substring, capped', () => {
-    expect(graph.searchByName('mossy', 25)).toHaveLength(2);
-    expect(graph.searchByName('mossy', 1)).toHaveLength(1);
-    expect(graph.searchByName('godfrey', 25)[0]?.room).toBe(9);
-    expect(graph.searchByName('', 25)).toEqual([]);
+  it('lists every room under its lower-cased name', () => {
+    expect(graph.roomsByName().get('mossy tunnel')).toHaveLength(2);
+    expect(graph.roomsByName().get('bank of godfrey')?.[0]?.room).toBe(9);
   });
 });
 

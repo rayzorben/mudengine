@@ -105,7 +105,7 @@ beforeEach(async () => {
     talkFor: () => NO_TALK,
     backscrollFor: (id) => path.join(backscrollDir, id),
     playersFor: () => NO_REALM_PLAYERS,
-    destinationsFor: () => ({ remember: () => {}, matching: () => [] }),
+    destinationsFor: () => ({ remember: () => {}, latest: () => [] }),
     realmAt: (_id, target) => realmOf(target),
     playersAt: (realm) => {
       dialledRealms.push(realm);

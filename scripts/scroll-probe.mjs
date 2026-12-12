@@ -92,8 +92,8 @@ const hereId = () => {
 /** The nearest room whose counter sells every scroll, by steps from here. */
 function counter(from) {
   let best = null;
-  for (const room of world.searchByName('shop', 400)) {
-    if (room.shop === undefined) continue;
+  for (const room of world.everyRoom()) {
+    if (room.shop === undefined || !room.name.toLowerCase().includes('shop')) continue;
     const stock = new Set(
       (world.shop(room.shop)?.items ?? []).map((item) => item.name.toLowerCase())
     );

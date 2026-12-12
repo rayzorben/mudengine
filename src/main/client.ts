@@ -605,7 +605,7 @@ function destinationsFor(id: SessionId): RealmDestinations {
   return (
     destinations?.forCharacter(id, world?.info.source ?? 'none') ?? {
       remember: () => {},
-      matching: () => []
+      latest: () => []
     }
   );
 }
@@ -2960,7 +2960,7 @@ function registerIpc(): void {
       const world = worldFor(id);
       return world === undefined ? undefined : { world, nicknames: nicknamesOf(world) };
     },
-    recent: (id, typed, limit) => destinationsFor(id).matching(typed, limit),
+    recent: (id, limit) => destinationsFor(id).latest(limit),
     session: (id) => host?.get(id)?.manager
   });
   handle(Invoke.worldInfo, (_caller, session: SessionId) => {

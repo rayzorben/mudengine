@@ -24,8 +24,8 @@ export interface RoomSearchHandlerDeps {
   realm(
     id: SessionId
   ): { world: SearchedWorld; nicknames: RoomSearchParts['nicknames'] } | undefined;
-  /** The character's destinations matching `query`, newest first, at most `limit`. */
-  recent(id: SessionId, query: string, limit: number): readonly VisitedDestination[];
+  /** The character's destinations, newest first, at most `limit`. */
+  recent(id: SessionId, limit: number): readonly VisitedDestination[];
   /** The character's session, or undefined where it is not loaded. */
   session(id: SessionId): { readonly character: Pick<CharacterState, 'room'> } | undefined;
 }
@@ -51,10 +51,12 @@ export function handleRoomSearch(deps: RoomSearchHandlerDeps): void {
       const here = loaded === undefined ? null : roomAddress(loaded.character.room);
       return findRooms(query, {
         ...realm,
-        recent: (typed, limit) => deps.recent(id, typed, limit),
+        recent: (limit) => deps.recent(id, limit),
         recentShown: destinationsShown,
         nicknameRows: nicknamesShown,
         nameRows: roomsShown,
+        scoreFloor: tuning().records.roomScoreFloor,
+        recentWithin: tuning().records.recentScoreWithin,
         steps: here === null ? null : stepsFrom(realm.world, here)
       });
     }

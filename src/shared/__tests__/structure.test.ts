@@ -119,7 +119,8 @@ const CEILINGS: Readonly<Record<string, number>> = {
   // Lowered by the exit column's reader, out to `roomColumns.ts` with the phrase rule (2026-12-01).
   // Lowered by the places an item is asked for, out to `ItemSources.asks` (2026-12-10).
   // Held by the lair descriptor's comment, a line shorter as the room on a timer came (format 91).
-  'src/main/world/WorldGraph.ts': 2150,
+  // Lowered by the name search, out to `roomSearch.ts` over `roomsByName` (2026-12-11).
+  'src/main/world/WorldGraph.ts': 2139,
   // Lowered by the record's seeding, one helper for `reset` and `forgetBelongings` (todo 05).
   // Lowered by the scroll's comment, shortened as `user-reads-known` came (todo 20).
   // Lowered by the death sentence's name, read by `deathNamed` beside `DeathSummons` (todo 57).

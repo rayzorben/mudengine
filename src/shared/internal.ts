@@ -2389,10 +2389,21 @@ const TUNING_DEFAULTS = {
     /** Rooms MegaMUD's room names add to a search, after the recent ones (todo 144). */
     nicknamesShown: 25,
     /**
-     * Rooms the realm's own names add to a search: the first so many it lists,
-     * or the nearest so many once the client knows where the character stands.
+     * Rooms the realm's own names add to a search: the best so many by score,
+     * equal scores nearest first once the client knows where the character stands.
      */
     roomsShown: 25,
+    /**
+     * The lowest score, out of 1, at which a room search lists a name.
+     * `nameMatch.ts` has what a typo, an abbreviation and a whole word score.
+     */
+    roomScoreFloor: 0.35,
+    /**
+     * How far under the best score a room walked to before is still listed
+     * on top. Past it the room is left out, so one matching only by a typo
+     * does not sit above the room typed in full.
+     */
+    recentScoreWithin: 0.2,
     /**
      * How long after the window opens MegaMUD's room names are read, so the
      * first room search does not pay for it (a 60ms parse cold, 2026-10-16).

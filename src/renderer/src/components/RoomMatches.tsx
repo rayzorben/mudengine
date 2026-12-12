@@ -1,8 +1,8 @@
 /**
  * The rooms a room search found, as the list under its field: the rooms walked
- * to before under *Recent*, newest first and saying when, then the realm's
- * other rooms nearest first, each row ending in how many steps away it is
- * (user, 2026-10-10 and 2026-12-06). Main orders them so (`Invoke.searchRooms`);
+ * to before under *Recent*, saying when, then the realm's other rooms, each
+ * group best match first and each row ending in how many steps away it is
+ * (user, 2026-10-10, 2026-12-06 and 2026-12-11). Main orders them so (`Invoke.searchRooms`);
  * the route panel, the Map card's fields and the loop builder all draw this.
  * MegaMUD's name for a room goes before the realm's (`lib/nicknames.ts`).
  */

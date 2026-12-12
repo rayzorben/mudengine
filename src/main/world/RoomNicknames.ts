@@ -8,6 +8,7 @@
  * ever produces a room id; the walk there is the navigation engine's. See
  * `mudengine-world` › `parts/realm.md`.
  */
+import { nameWords } from '../../shared/nameMatch';
 import { codeKey, type RoomNickname } from '../../shared/roomNicknames';
 import { sameJson } from '../../shared/values';
 import { roomId, type RoomId, type WorldRoom } from '../../shared/world';
@@ -26,8 +27,7 @@ export interface NamedRoom {
 export class RoomNicknames {
   private readonly codes = new Map<string, NamedRoom>();
   private readonly rooms = new Map<RoomId, RoomNickname[]>();
-  /** The names a search finds: every one not hidden, lower-cased once. */
-  private readonly listed: Array<{ folded: string; named: NamedRoom }> = [];
+  private readonly names: Array<{ words: readonly string[]; named: NamedRoom }> = [];
   /** How many of the shipped entries this realm kept. */
   readonly shippedKept: number;
   /** The player's codes whose room this realm does not have under that name. */
@@ -72,7 +72,7 @@ export class RoomNicknames {
     this.codes.set(codeKey(nickname.code), named);
     const id = roomId(nickname.room.at.map, nickname.room.at.room);
     this.rooms.set(id, [...(this.rooms.get(id) ?? []), nickname]);
-    if (!nickname.hidden) this.listed.push({ folded: nickname.name.toLowerCase(), named });
+    if (!nickname.hidden) this.names.push({ words: nameWords(nickname.name), named });
     return true;
   }
 
@@ -86,17 +86,9 @@ export class RoomNicknames {
     return this.codes.get(codeKey(code)) ?? null;
   }
 
-  /** The rooms whose listed name holds `query`, in the file's order, up to `limit`. */
-  search(query: string, limit: number): NamedRoom[] {
-    const needle = query.trim().toLowerCase();
-    if (needle.length === 0) return [];
-    const found: NamedRoom[] = [];
-    for (const { folded, named } of this.listed) {
-      if (!folded.includes(needle)) continue;
-      found.push(named);
-      if (found.length >= limit) break;
-    }
-    return found;
+  /** The names a search scores, in the file's order: every one not hidden, as its words. */
+  get listed(): ReadonlyArray<{ words: readonly string[]; named: NamedRoom }> {
+    return this.names;
   }
 
   /**

@@ -25,18 +25,16 @@ describe('DestinationBook', () => {
     expect(
       destinations
         .forCharacter('rayzor', 'paradigm')
-        .matching('', 10)
+        .latest(10)
         .map((r) => r.id)
     ).toEqual(['1/1']);
     expect(
       destinations
         .forCharacter('soul', 'paradigm')
-        .matching('', 10)
+        .latest(10)
         .map((r) => r.id)
     ).toEqual(['1/2']);
-    // Positive control: the search does find Soul's own row by name.
-    expect(destinations.forCharacter('soul', 'paradigm').matching('town', 10)).toEqual([]);
-    expect(destinations.forCharacter('soul', 'paradigm').matching('bank', 10)).toHaveLength(1);
+    expect(destinations.forCharacter('soul', 'paradigm').latest(0)).toEqual([]);
   });
 
   it("writes each character's list to its own file, filed by world, and reads it back", () => {
@@ -57,13 +55,13 @@ describe('DestinationBook', () => {
     expect(
       again
         .forCharacter('rayzor', 'paradigm')
-        .matching('', 10)
+        .latest(10)
         .map((r) => r.id)
     ).toEqual(['1/1']);
     expect(
       again
         .forCharacter('rayzor', 'majormud')
-        .matching('', 10)
+        .latest(10)
         .map((r) => r.id)
     ).toEqual(['2/7']);
   });

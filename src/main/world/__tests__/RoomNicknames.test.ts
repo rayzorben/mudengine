@@ -48,8 +48,14 @@ const ROOMS = [
 
 const realm = (rooms: readonly WorldRoom[]): NicknameRooms & RoomSearchParts['world'] => ({
   get: (map, number) => rooms.find((each) => each.map === map && each.room === number),
-  searchByName: (query, limit = 25) =>
-    rooms.filter((each) => each.name.toLowerCase().includes(query.toLowerCase())).slice(0, limit)
+  roomsByName: () => {
+    const named = new Map<string, WorldRoom[]>();
+    for (const each of rooms) {
+      const name = each.name.trim().toLowerCase();
+      named.set(name, [...(named.get(name) ?? []), each]);
+    }
+    return named;
+  }
 });
 
 describe('MegaMUD room names on a realm', () => {
@@ -60,13 +66,11 @@ describe('MegaMUD room names on a realm', () => {
     expect(names.byCode('VXDF')?.nickname.name).toBe('Darkwood Forest Vortex');
   });
 
-  it('finds a room by part of its MegaMUD name', () => {
-    expect(names.search('forest vortex', 25).map((each) => each.nickname.code)).toEqual(['VXDF']);
-  });
-
-  it('finds a hidden name by its code and never by its name', () => {
+  it('lists a name for a search by its words, and a hidden name only under its code', () => {
     expect(names.byCode('gcsf')?.room.room).toBe(10);
-    expect(names.search('slavemaster', 25)).toEqual([]);
+    expect(names.listed.map((each) => [each.named.nickname.code, each.words])).toEqual([
+      ['VXDF', ['darkwood', 'forest', 'vortex']]
+    ]);
   });
 
   it('keeps an entry only where the realm has its room under the same name', () => {
@@ -133,7 +137,7 @@ describe("the player's own room names", () => {
   it('go in front of the shipped ones, and a code of theirs takes the shipped place', () => {
     const names = new RoomNicknames([VORTEX, FORK], realm(ROOMS), [mine]);
     expect(names.byCode('VXDF')?.nickname.name).toBe('My vortex');
-    expect(names.search('vortex', 25).map((each) => each.nickname.name)).toEqual(['My vortex']);
+    expect(names.listed.map((each) => each.named.nickname.name)).toEqual(['My vortex']);
     expect(names.nameOf('3/784')).toBeNull();
     expect(names.nameOf('4/10')?.name).toBe('My vortex');
     expect(names.overrides).toEqual(['VXDF']);
@@ -180,15 +184,12 @@ describe('a room search', () => {
     ...measured,
     world,
     nicknames: new RoomNicknames([VORTEX, FORK], world),
-    recent: (query, limit) =>
-      visited
-        .map((id) => ({ id, name: 'Darkwood Forest', at: 1, visits: 1 }))
-        .filter(
-          (entry) => query.trim() === '' || entry.name.toLowerCase().includes(query.toLowerCase())
-        )
-        .slice(0, limit),
+    recent: (limit) =>
+      visited.map((id) => ({ id, name: 'Darkwood Forest', at: 1, visits: 1 })).slice(0, limit),
     recentShown: 5,
-    nicknameRows: 25
+    nicknameRows: 25,
+    scoreFloor: 0.35,
+    recentWithin: 0.2
   });
   const ids = (query: string, visited?: string[]): string[] =>
     findRooms(query, parts(visited)).map((each) => `${each.map}/${each.room}`);
@@ -197,9 +198,12 @@ describe('a room search', () => {
     expect(ids('vxdf')[0]).toBe('3/784');
     expect(ids('darkwood forest vortex')).toEqual(['3/784']);
     expect(findRooms('vxdf', parts())[0]?.nickname?.code).toBe('VXDF');
+    // The hidden name is found by its code and by nothing it says.
+    expect(ids('gcsf')).toEqual(['4/10']);
+    expect(ids('slavemaster')).toEqual([]);
   });
 
-  it('still lists the realm rows after the MegaMUD ones, each room once', () => {
+  it('lists the realm rows with the MegaMUD ones, each room once', () => {
     expect(ids('darkwood')).toEqual(['3/784', '3/785']);
     expect(ids('darkwood', ['3/785'])).toEqual(['3/785', '3/784']);
   });
@@ -221,11 +225,57 @@ describe('a room search', () => {
       findRooms(query, { ...parts(), world: roads, nicknames: new RoomNicknames([], roads) }).map(
         (each) => `${each.map}/${each.room}`
       );
-    expect(on('forest')).toEqual(['5/1', '5/2', '6/1', '6/2']);
-    expect(on('6 forest')).toEqual(['6/1', '6/2']);
+    // A name the word starts, then the shorter of the names it only ends or sits in.
+    expect(on('forest')).toEqual(['6/2', '5/1', '6/1', '5/2']);
+    expect(on('6 forest')).toEqual(['6/2', '6/1']);
     // No map 9 has a forest, so the line is only the name it also is.
     expect(on('9 forest')).toEqual(['5/2']);
     expect(on('6 1')).toEqual(['6/1']);
+  });
+
+  describe('by score', () => {
+    const banks = realm([
+      room(1, 1, 'Bank of Godfrey'),
+      room(1, 2, 'Bank'),
+      room(1, 3, 'River Bank'),
+      room(1, 4, 'Back Room'),
+      room(1, 5, 'Bank')
+    ]);
+    const on = (query: string, visited: string[] = [], steps: [string, number][] = []) =>
+      findRooms(query, {
+        ...parts(visited, { steps: new Map(steps), nameRows: 25 }),
+        world: banks,
+        nicknames: new RoomNicknames([], banks)
+      }).map((each) => `${each.map}/${each.room}`);
+
+    it('finds a name through a typo, a missing letter and words out of order', () => {
+      expect(on('bnk godfry')).toEqual(['1/1']);
+      expect(on('godfrey bank')).toEqual(['1/1']);
+      expect(on('bank of godfery')).toEqual(['1/1']);
+      expect(on('tavern')).toEqual([]);
+    });
+
+    it('lists the name typed in full first and a loose match last', () => {
+      expect(on('bank')).toEqual(['1/2', '1/5', '1/1', '1/3', '1/4']);
+    });
+
+    it('lists equal scores nearest first', () => {
+      const steps: [string, number][] = [
+        ['1/5', 2],
+        ['1/2', 9],
+        ['1/4', 1]
+      ];
+      expect(on('bank', [], steps).slice(0, 2)).toEqual(['1/5', '1/2']);
+      // The nearest room of all matches by a typo, and stays last.
+      expect(on('bank', [], steps).at(-1)).toBe('1/4');
+    });
+
+    it('lists a room walked to before on top only when it scores near the best', () => {
+      expect(on('bank', ['1/1'])[0]).toBe('1/1');
+      // Walked to and found by its name: the positive control for the line after.
+      expect(on('back room', ['1/4'])).toEqual(['1/4']);
+      expect(on('bank', ['1/4'])).toEqual(['1/2', '1/5', '1/1', '1/3']);
+    });
   });
 
   describe('once the character is placed', () => {

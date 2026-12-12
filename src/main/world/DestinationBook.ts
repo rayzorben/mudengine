@@ -1,4 +1,4 @@
-import { matchVisits, rememberVisit, type VisitedDestination } from '../../shared/destinations';
+import { rememberVisit, type VisitedDestination } from '../../shared/destinations';
 import { newestFirst } from '../../shared/recent';
 import { errorMessage } from '../../shared/values';
 import { t } from '../app/i18n';
@@ -10,9 +10,9 @@ import { readJsonRecord } from './readJsonRecord';
 /**
  * Where each character on this machine has walked, one list per character.
  *
- * The reason the list exists is in `src/shared/destinations.ts`: the realm's
- * own room search is a capped substring match in build order, so the one place
- * a character has been sits below the cap and is never shown.
+ * The reason the list exists is in `src/shared/destinations.ts`: a room search
+ * lists so many of the rooms a name matches, and the one place a character
+ * has been can sit below that cap.
  *
  * One list per character (the user, 2026-11-03): four characters on one realm
  * buried each one's own places under the others' walks.
@@ -46,8 +46,8 @@ interface DestinationFile {
 export interface RealmDestinations {
   /** Note that a walk has been started toward this room. */
   remember(room: { id: string; name: string }): void;
-  /** The destinations matching a query, newest first; the latest with none. */
-  matching(query: string, limit: number): VisitedDestination[];
+  /** The destinations, newest first, at most `limit`. A room search scores them (`roomSearch.ts`). */
+  latest(limit: number): VisitedDestination[];
 }
 
 export class DestinationBook {
@@ -66,7 +66,7 @@ export class DestinationBook {
     const held = list;
     return {
       remember: (room) => held.remember(key, room),
-      matching: (query, limit) => held.matching(key, query, limit)
+      latest: (limit) => held.latest(key, limit)
     };
   }
 
@@ -90,9 +90,9 @@ class DestinationList {
     private readonly options: Pick<DestinationBookOptions, 'saveDelayMs' | 'notify'>
   ) {}
 
-  matching(realm: string, query: string, limit: number): VisitedDestination[] {
+  latest(realm: string, limit: number): VisitedDestination[] {
     this.load();
-    return matchVisits(this.visited.get(realm) ?? [], query, limit);
+    return (this.visited.get(realm) ?? []).slice(0, Math.max(0, limit));
   }
 
   remember(realm: string, room: { id: string; name: string }): void {

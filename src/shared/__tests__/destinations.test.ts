@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { matchVisits, rememberVisit, type VisitedDestination } from '../destinations';
+import { rememberVisit, type VisitedDestination } from '../destinations';
 
 const row = (id: string, name: string, at: number, visits = 1): VisitedDestination => ({
   id,
@@ -65,40 +65,5 @@ describe('rememberVisit', () => {
     const before = [row('1/2', 'Bank of Godfrey', 100)];
     expect(rememberVisit(before, { id: '', name: 'Nowhere', at: 200 })).toEqual(before);
     expect(rememberVisit(before, { id: '1/3', name: '   ', at: 200 })).toEqual(before);
-  });
-});
-
-describe('matchVisits', () => {
-  const list = [
-    row('1/9', 'Forest Cavern', 300),
-    row('1/2', 'Bank of Godfrey', 200),
-    row('1/7', 'Darkwood Forest', 100)
-  ];
-
-  it('matches anywhere in the name, newest first', () => {
-    expect(matchVisits(list, 'forest', 5).map((entry) => entry.name)).toEqual([
-      'Forest Cavern',
-      'Darkwood Forest'
-    ]);
-  });
-
-  /* The card tables' own rule: every term, from anywhere in the row. */
-  it('requires every term of a two-word query', () => {
-    expect(matchVisits(list, 'bank god', 5).map((entry) => entry.name)).toEqual([
-      'Bank of Godfrey'
-    ]);
-    expect(matchVisits(list, 'bank forest', 5)).toEqual([]);
-  });
-
-  it('takes no more than it is asked for', () => {
-    expect(matchVisits(list, 'forest', 1).map((entry) => entry.name)).toEqual(['Forest Cavern']);
-  });
-
-  /* Before anything is typed the route panel offers the latest few (user, 2026-10-10). */
-  it('answers the latest for an empty query', () => {
-    expect(matchVisits(list, '   ', 2).map((entry) => entry.name)).toEqual([
-      'Forest Cavern',
-      'Bank of Godfrey'
-    ]);
   });
 });

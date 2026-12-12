@@ -1211,7 +1211,7 @@ export const Invoke = {
   gearSetChoices: 'world:gear-set-choices',
   /** What Auto Choose Blessings last decided, for the Spells page (todo 41). */
   blessingChoice: 'automation:blessing-choice',
-  /** Realm rooms matching a name fragment, for the destination picker. */
+  /** Realm rooms whose names match what was typed, best match first, for a room search field. */
   searchRooms: 'world:search',
   /** Every monster this realm names, for the priority list's picker. */
   mobNames: 'world:mobs',
