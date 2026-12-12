@@ -738,6 +738,33 @@ connection:
     expect(parse(after)['automation']['health']['autoRest']).toBe(true);
   });
 
+  it('shows the shipped line filters, leaves them as written, and writes a change', () => {
+    fs.copyFileSync(path.resolve('resources/config/default.yaml'), configPath);
+    // The block as the file words it, from its key to the blank line under it.
+    const block = (): string =>
+      /^filters:\n(?:.+\n)*/m.exec(fs.readFileSync(configPath, 'utf8'))?.[0] ?? '';
+    const before = block();
+    expect(before).toContain("above: '^\\*\\*\\*$'");
+    const sent = global();
+    expect(sent.filters.map((filter) => filter.name)).toEqual(['WorldLink']);
+    expect(editor.saveGlobal(sent)).toEqual({ ok: true });
+    expect(block()).toBe(before);
+
+    sent.filters = [
+      { ...sent.filters[0]!, enabled: false },
+      { name: 'Sky', enabled: true, line: '^The sky darkens\\.$', above: '' },
+      { name: 'Half typed', enabled: true, line: '^(open', above: '' },
+      { name: '', enabled: true, line: '', above: '' }
+    ];
+    expect(editor.saveGlobal(sent)).toEqual({ ok: true });
+    const written = parse(fs.readFileSync(configPath, 'utf8'))['filters'];
+    // The row with nothing typed is not written; the one that does not compile is kept as typed.
+    expect(written).toHaveLength(3);
+    expect(written[0]).toMatchObject({ name: 'WorldLink', enabled: false, above: '^\\*\\*\\*$' });
+    expect(written[1]).toEqual({ name: 'Sky', enabled: true, line: '^The sky darkens\\.$' });
+    expect(normalizeConfig(parse(fs.readFileSync(configPath, 'utf8'))).filters).toHaveLength(2);
+  });
+
   it('keeps Auto-Rest off through a save of the page', () => {
     fs.writeFileSync(configPath, `${OPTIONS}automation:\n  health:\n    autoRest: false\n`);
     const sent = global();

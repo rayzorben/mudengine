@@ -1035,7 +1035,8 @@ export class SessionHost {
   reconfigure(): void {
     for (const slot of this.slots.values()) {
       const config = this.options.configFor(slot.id);
-      slot.manager.configure(config.automation, config.connection.login, config.ui.rewrites);
+      const { automation, connection, ui, filters } = config;
+      slot.manager.configure(automation, connection.login, ui.rewrites, filters);
       slot.debug.settings(config.automation, uiWords(config.ui));
       slot.manager.configureInternal(this.options.internal());
       slot.backscroll.setLimit(config.terminal.scrollback);

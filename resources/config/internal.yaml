@@ -1726,6 +1726,12 @@ tuning:
     # the middle of one.
     rewriteHoldMs: 2000
 
+    # How long a line that a filter names as the one above its own (filters: in
+    # the options file, the *** over a WorldLink notice) waits for the line
+    # under it before it is painted as sent. The notice follows its stars by
+    # 10ms as a rule and 90ms at most.
+    filterHoldMs: 500
+
     # How long a Goto or a Loop pressed where the client cannot place the
     # character waits for the answer to the locate word (rm) before it plans
     # anyway, and is refused as before. The probe can wait behind the three

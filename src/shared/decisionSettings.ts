@@ -33,7 +33,7 @@ type PathsOf<T, Depth extends readonly unknown[] = []> = Depth['length'] extends
 export type SettingPath =
   | `automation.${PathsOf<AppConfig['automation']>}`
   | `connection.login.${PathsOf<AppConfig['connection']['login']>}`
-  | keyof Pick<AppConfig, 'extensions'>
+  | keyof Pick<AppConfig, 'extensions' | 'filters'>
   | `art.${keyof AppConfig['art']}`
   | `profile.${keyof Pick<Profile, 'lowLives' | 'autoReconnect' | 'reconnectTries' | 'locate'>}`
   | 'profile.login.enabled'
@@ -684,6 +684,7 @@ export const DECISION_SETTINGS = {
   'look-at-self': ['art.enabled'],
   'look-for-room-art': ['art.rooms'],
   'room-art-held': ['art.rooms'],
+  'line-filtered': ['filters'],
   'look-at-player': ['automation.talk.lookAtPlayers'],
   'keep-alive': [
     'automation.idle.enabled',
@@ -735,11 +736,13 @@ export const DECISION_KINDS = Object.keys(DECISION_SETTINGS) as readonly Decisio
 /**
  * Decisions written to the activity log and the capture and not printed in
  * the console (the user, 2026-12-08): the leader's wait for a sneaking member
- * is shorter than a round and was printed after nearly every fight.
+ * is shorter than a round and was printed after nearly every fight. A line a
+ * filter left out is one a minute on a board with WorldLink (2026-12-11).
  */
 const RECORDED_ONLY: ReadonlySet<DecisionKind> = new Set<DecisionKind>([
   'walk-sneak-after-fight',
-  'room-art-held'
+  'room-art-held',
+  'line-filtered'
 ]);
 
 /** Whether a notice about `decision` is printed in the console as well as recorded. */
@@ -779,7 +782,8 @@ export const FIELDLESS_SETTINGS: Readonly<Partial<Record<GoverningPath, string>>
   'loop.linger': "a loop's file, drawn on the loop builder card, not a settings page (2026-10-14)",
   'loop.every': "a line in a loop's file only (2026-10-14)",
   'automation.health.autoRest':
-    "the toolbar's switch, put back on at each walk, loop and connection (2026-10-16)"
+    "the toolbar's switch, put back on at each walk, loop and connection (2026-10-16)",
+  filters: "a list on the Global page's Rewrites section, drawn as rows, not a field (2026-12-11)"
 };
 
 /** The settings behind `kind` that a settings page draws a field for. */

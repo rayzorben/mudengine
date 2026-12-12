@@ -163,6 +163,7 @@ import { STATUS_LINE } from '../parse/patterns';
 import { answeringAfter } from '../parse/echo';
 import { TerminalFeed } from './TerminalFeed';
 import { Paint } from './Paint';
+import { LineFilters } from './LineFilters';
 import { ChunkRead } from './ChunkRead';
 import { PlayerSteering } from './PlayerSteering';
 import { Appraisal } from './Appraisal';
@@ -293,10 +294,7 @@ export class SessionManager {
   private readonly tokenizer = new LineTokenizer();
   private readonly classifier: Classifier;
   private readonly tracker: CharacterTracker;
-  /**
-   * What the terminal is shown, line by line. See `TerminalFeed` for why the
-   * terminal is fed framed lines now and what that costs.
-   */
+  /** What the terminal is shown, line by line, and why it is fed framed lines. See `TerminalFeed`. */
   private readonly feed: TerminalFeed;
   private readonly world: WorldGraph | undefined;
   /** Whether the realm's word for its data matches the world loaded. See `RealmWordWatch`. */
@@ -306,6 +304,8 @@ export class SessionManager {
   private lineSeq = 0;
   /** When the feed is painted and the tail framed on silence. See `Paint`. */
   private readonly paint: Paint;
+  /** The player's line filters, in front of every framed line. See `LineFilters`. */
+  private readonly filters: LineFilters;
   /** The chunk being read, and what waits for its last line. See `ChunkRead`. */
   private readonly chunk: ChunkRead;
   /** Keystrokes since the last committed command. */
@@ -646,12 +646,14 @@ export class SessionManager {
     this.paint = new Paint(
       { tokenizer: this.tokenizer, feed: this.feed, quietMs: IDLE_FLUSH_MS },
       {
-        publish: (framed, at) => this.publishLine(framed, at),
+        publish: (framed, at) => this.filters.line(framed, at),
         data: (chunk) => this.sink.data(chunk)
       }
     );
+    const parts = { tokenizer: this.tokenizer, feed: this.feed, paint: this.paint };
+    this.filters = new LineFilters(parts, (line, at) => this.publishLine(line, at), notice);
     this.chunk = new ChunkRead(
-      { tokenizer: this.tokenizer, feed: this.feed, paint: this.paint },
+      { ...parts, feed: this.filters },
       {
         // Every byte counts for the link, unlike the keep-alive: a status-line repaint is an answer.
         arrived: (text) => {
@@ -659,7 +661,7 @@ export class SessionManager {
           this.feed.arrived();
           this.sink.decoded?.(text);
         },
-        publish: (framed, at) => this.publishLine(framed, at),
+        publish: (framed, at) => this.filters.line(framed, at),
         settle: () => this.reconsider('block')
       }
     );
@@ -1897,6 +1899,7 @@ export class SessionManager {
     this.lineSeq = 0;
     this.tokenizer.reset();
     this.paint.reset();
+    this.filters.reset();
     this.feed.reset();
     this.classifier.reset();
     this.tracker.reset();
@@ -2304,9 +2307,11 @@ export class SessionManager {
   configure(
     own: AutomationConfig,
     login: LoginConfig,
-    rewrites: RewritesUiConfig = DEFAULT_CONFIG.ui.rewrites
+    rewrites: RewritesUiConfig = DEFAULT_CONFIG.ui.rewrites,
+    filters: typeof DEFAULT_CONFIG.filters = DEFAULT_CONFIG.filters
   ): void {
-    this.configured = [own, login, rewrites];
+    this.configured = [own, login, rewrites, filters];
+    this.filters.configure(filters);
     // Every extension's settings over the character's own, while they are laid.
     const automation = this.extensions.over(own);
     this.automationConfig = automation;
@@ -2379,6 +2384,7 @@ export class SessionManager {
   dispose(): void {
     this.carryOver.dispose();
     this.paint.dispose();
+    this.filters.dispose();
     this.forgetPlayers();
     this.feed.dispose();
     this.reconsiderTimer?.clear();
@@ -2392,23 +2398,16 @@ export class SessionManager {
   }
 
   /**
-   * Stamps a framed line with identity, publishes it, feeds the terminal, and
-   * only then acts on what it was.
+   * Stamps a framed line no filter took (`LineFilters`) with identity,
+   * publishes it, feeds the terminal, and only then acts on what it was.
    *
    * **The feed sees the line before anything acts on it**, and that order is
-   * load-bearing. Acting on a status line is what sends the next queued
-   * command — the entry probe's `rm` goes out from inside the handling of the
-   * prompt that acknowledged the realm — and a command sent *before* the
-   * feed has seen that prompt is popped by it, as though the prompt had
-   * answered it. It had not; it preceded it. Classify, feed, then act.
-   *
-   * A classifier fault costs the line its type and never its paint, and is
-   * reported once: a parser defect must not cost a paint or the raw stream.
+   * load-bearing: acting on a status line sends the next queued command (the
+   * entry probe's `rm`), and a command sent before the feed has seen that
+   * prompt is popped by it as though answered. Classify, feed, then act. A
+   * classifier fault costs the line its type, never its paint, said once.
    */
-  private publishLine(
-    framed: { text: string; terminator: StreamLine['terminator'] },
-    at: number
-  ): void {
+  private publishLine(framed: Pick<StreamLine, 'text' | 'terminator'>, at: number): void {
     this.paint.lineFramed();
     this.lineSeq += 1;
     const line = this.promptDesign.drawnOn({

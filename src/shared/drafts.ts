@@ -93,6 +93,7 @@ import { DEFAULT_PEERS, type PeersConfig } from './peersConfig';
 import { normalizeUpdates, type UpdatesConfig } from './updateConfig';
 import { apiSwitches, type ApiSwitches } from './apiConfig';
 import { statedRoomNames, type StatedRoomName } from './roomNicknames';
+import { statedFilters, type StatedFilter } from './filters';
 import { asCoinNames, type CoinNames } from './coins';
 import { asGearWeights, type GearWeights } from './gearWeighing';
 import { asLowLives } from './lives';
@@ -305,6 +306,8 @@ export interface GlobalDraft {
   api: ApiSwitches;
   /** The player's own room names as the file states them, refused entries included (todo 153). */
   rooms: StatedRoomName[];
+  /** The line filters as the file states them, refused entries included. */
+  filters: StatedFilter[];
   automation: {
     enabled: boolean;
     onEnterRealm: string[];
@@ -1591,6 +1594,7 @@ export function asGlobalDraft(value: unknown): GlobalDraft | null {
     updates: normalizeUpdates(value['updates']),
     api: apiSwitches(value['api']),
     rooms: statedRoomNames(value['rooms']),
+    filters: statedFilters(value['filters']),
     automation: {
       enabled: automation['enabled'] === true,
       onEnterRealm: words(automation['onEnterRealm'], 16),

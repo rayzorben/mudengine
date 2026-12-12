@@ -94,7 +94,8 @@ const CEILINGS: Readonly<Record<string, number>> = {
   // Lowered by the gear locks' release, out to `afterDeath.ts` as the death pile came (2026-12-01).
   // Held by the sheet request's comment, condensed as the landing's ask came (2026-12-01).
   // Lowered by the `rm` ask's comment, condensed as the rank's answer came (2026-12-11).
-  'src/main/session/SessionManager.ts': 3119,
+  // Lowered by the feed's and `publishLine`'s comments, condensed as the line filters came (2026-12-11).
+  'src/main/session/SessionManager.ts': 3118,
   // Lowered by `mobRow`, read by nothing but a test, gone as `itemsOfKind` came (todo 11).
   // Lowered by the lever cell's reader, out with the row lists' (`roomColumns.ts`, todo 25).
   // Lowered by shortening the portals' comment, as `sparedItems` came (todo 31).

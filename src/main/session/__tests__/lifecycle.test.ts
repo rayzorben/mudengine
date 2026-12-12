@@ -28,6 +28,7 @@ const EXCEPTIONS: Readonly<Record<string, string>> = {
   tokenizer: 'the line pipeline: put down on connect only, never on leaving the realm',
   feed: 'the line pipeline: put down on connect only, never on leaving the realm',
   paint: 'the line pipeline: put down on connect only, never on leaving the realm',
+  filters: 'the line pipeline: put down on connect only, never on leaving the realm',
   classifier: 'the line pipeline: put down on connect only, never on leaving the realm',
   tracker: 'the line pipeline: put down on connect only, never on leaving the realm',
   link: 'the line pipeline: put down on connect only, never on leaving the realm',

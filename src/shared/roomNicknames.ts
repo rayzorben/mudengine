@@ -8,6 +8,7 @@
  */
 import type { UiLookup } from './i18n';
 import { splitStop } from './loops';
+import { rowFaults } from './statedRows';
 import { isRecord } from './values';
 import type { RoomReference } from './world';
 
@@ -114,8 +115,8 @@ export function roomNameFaultText(fault: RoomNameFault, t: UiLookup): string {
   }
 }
 
-/** An entry left out, as a notice names it: its code, or its place where it has none. */
-export const refusedEntryName = ({ at, code }: RoomNameRefusal): string =>
+/** An entry left out of a list, as a notice names it: its code or name, or its place where it has none. */
+export const refusedEntryName = ({ at, code }: Pick<RoomNameRefusal, 'at' | 'code'>): string =>
   code.trim().length > 0 ? code.trim() : `#${at + 1}`;
 
 /**
@@ -172,10 +173,9 @@ export function writtenRoomNames(rows: readonly StatedRoomName[]): Array<Record<
 
 /** Why each row is not loaded, by its place among `rows`, as the client reads the file. */
 export function roomNameFaults(rows: readonly StatedRoomName[]): Map<number, RoomNameFault> {
-  const kept = rows.flatMap((row, at) => (typed(row) ? [at] : []));
-  const faults = new Map<number, RoomNameFault>();
-  asRoomNicknames(writtenRoomNames(rows), ({ at, fault }) => faults.set(kept[at]!, fault));
-  return faults;
+  return rowFaults(rows, typed, (typedRows, refused) =>
+    asRoomNicknames(writtenRoomNames(typedRows), ({ at, fault }) => refused(at, fault))
+  );
 }
 
 /** A row as the file holds it: the three names, then only the marks it has. */

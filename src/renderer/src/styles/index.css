@@ -12842,6 +12842,11 @@ button.shelf-tile:hover {
   flex: 0 0 5ch;
 }
 
+/* The line filters: the switch and name on one line, the two patterns on the next. */
+.settings-line-filters .blessing-line {
+  flex: 1 0 100%;
+}
+
 /*
  * A macro's line, one command a line (todo 134): drawn as the settings
  * fields are, growing a row per command rather than scrolling.

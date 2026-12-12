@@ -2187,6 +2187,14 @@ const TUNING_DEFAULTS = {
      */
     rewriteHoldMs: 2000,
     /**
+     * How long a line that a filter names as the one above its own (`filters:`,
+     * the `***` over a WorldLink notice) waits for the line under it before it
+     * is painted as sent. Measured on the OCI captures of 2026-12-11: the
+     * notice follows its stars by 10ms at the median and 90ms at most (1,387
+     * pairs).
+     */
+    filterHoldMs: 500,
+    /**
      * How long a Goto or a Loop pressed in an unplaced room waits for the
      * locate word's answer before it plans anyway, and is refused as it always
      * was (todo 812, `Locating`). Derived, not measured for `rm` itself: the

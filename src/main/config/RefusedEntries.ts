@@ -3,11 +3,13 @@
  * said when the file is read (todo 74): an alias the realm's own word
  * shadows, a key the client already uses, two entries on one key, a list
  * that is not lines, or a macro that reaches itself, a character's through
- * Global's too (todo 134), and a room name of the options file's `rooms:`
- * list (todo 153). Said once per change of what is refused, so the
- * twice-a-second reload of an unchanged file says nothing again.
+ * Global's too (todo 134), a room name of the options file's `rooms:`
+ * list (todo 153), and a line filter of either file's `filters:` list. Said
+ * once per change of what is refused, so the twice-a-second reload of an
+ * unchanged file says nothing again.
  */
 import { aliasRefusalText, refusedAliases } from '../../shared/aliases';
+import { asLineFilters, filterFaultText } from '../../shared/filters';
 import { keyRefusalText, readKeys } from '../../shared/keys';
 import { macroBlocks } from '../../shared/profiles';
 import { loopingIn } from '../../shared/macroBook';
@@ -43,6 +45,9 @@ export class RefusedEntries {
           code: refusedEntryName(refusal),
           reason: roomNameFaultText(refusal.fault, t)
         })
+      ),
+      ...refusedFilters(file['filters'], (name, reason) =>
+        t('app.config.refusedFilter', { name, reason })
       )
     ]);
   }
@@ -79,7 +84,10 @@ export class RefusedEntries {
         .map((name) => key(name, keyRefusalText('loops', t))),
       ...theirs
         .filter((name) => Object.hasOwn(asMap(blocks.aliases), name))
-        .map((name) => alias(name, aliasRefusalText('loops', t)))
+        .map((name) => alias(name, aliasRefusalText('loops', t))),
+      ...refusedFilters(file['filters'], (name, reason) =>
+        t('app.config.refusedCharacterFilter', { character, name, reason })
+      )
     ]);
   }
 
@@ -89,6 +97,13 @@ export class RefusedEntries {
     this.said.set(file, key);
     return messages;
   }
+}
+
+/** A notice for each entry of a parsed `filters:` list that is not loaded. */
+function refusedFilters(list: unknown, say: (name: string, reason: string) => string): string[] {
+  const said: string[] = [];
+  asLineFilters(list, ({ name, fault }) => said.push(say(name, filterFaultText(fault, t))));
+  return said;
 }
 
 function asMap(block: unknown): Record<string, unknown> {

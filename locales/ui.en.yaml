@@ -36,6 +36,11 @@ app:
     refusedRoomName: 'The room name {code} in your options file is not loaded: {reason}.'
     refusedCharacterAlias: "{character}'s alias {name} is not loaded: {reason}."
     refusedCharacterKey: "{character}'s key {name} is not loaded: {reason}."
+    refusedFilter: 'The filter {name} in your options file is not loaded: {reason}.'
+    refusedCharacterFilter: "{character}'s filter {name} is not loaded: {reason}."
+    filterRefusal:
+      line: its line is missing or is not a regular expression
+      above: its pattern for the line above is not a regular expression
   debug:
     globalOwner: the Global settings
     noSession: There is no session to write a report for.
@@ -1126,6 +1131,10 @@ notices:
         arrives from now on, and nothing there is overwritten. Fix or remove it before the next launch.
       saveError: 'Could not write the backscroll in {dir}: {message}. The console still works, but
         nothing more is saved for the next launch, and scrolling back reaches only the newest lines.'
+    # A line a filter took out (filters: in the options file), written to the activity log only.
+    filters:
+      leftOut: 'A line was left out by the filter {name}.'
+      heldShown: A line held for a filter was shown, because the line under it did not come.
     # The pictures and buttons beside room names in the console, kept beside the backscroll (todo 143).
     marks:
       readError: Could not read {file} ({message}). Room names already in the console come back
@@ -5887,6 +5896,22 @@ settings:
       name: it has no name
       room: the room is its name then map/room, like Town Gates 1/1
       repeated: an earlier entry has this code
+  # Line filters, `filters:`: lines the realm prints that are left out of the console.
+  filters:
+    legend: Line Filters
+    note: Lines the game prints that you do not want to see, like a board joining WorldLink. A
+      filtered line is left out of the console and the client does not read it. The session log
+      still records it. Each pattern is a regular expression. The second one is optional, for a
+      line directly above that goes with it.
+    enabled: 'On'
+    nameAria: 'Filter {number}: name'
+    lineAria: 'Filter {number}: line to leave out'
+    aboveAria: 'Filter {number}: line above it'
+    namePlaceholder: WorldLink
+    linePlaceholder: '^The sky darkens\.$'
+    abovePlaceholder: Line above, if any
+    add: Add a filter
+    removeAria: 'Remove filter {number}'
   # Aliases, `automation.aliases` (todo 74): a word that stands for a line.
   aliases:
     legend: Aliases

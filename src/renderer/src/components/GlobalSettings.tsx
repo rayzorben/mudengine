@@ -40,6 +40,7 @@ import OffRoundFields from './OffRoundFields';
 import EquipmentSetsFieldset from './EquipmentSetsFieldset';
 import PotionList from './PotionList';
 import RoomNameList from './RoomNameList';
+import LineFilterList from './LineFilterList';
 import SettingsNav, { type NavFieldset } from './SettingsNav';
 import {
   AFK_FIELDSET,
@@ -268,7 +269,7 @@ const SECTION_FIELDSETS: Record<Section, readonly NavFieldset[]> = {
   remotes: REMOTES_FIELDSETS,
   alerts: ALERTS_FIELDSETS,
   statline: STATLINE_FIELDSETS,
-  rewrites: REWRITES_FIELDSETS
+  rewrites: [...REWRITES_FIELDSETS, { id: 'rewrites-filters', label: t('settings.filters.legend') }]
 };
 
 const SECTION_LABEL: Record<Section, string> = {
@@ -1550,6 +1551,15 @@ export default function GlobalSettings({
               palette={palette}
               value={draft.ui.rewrites}
             />
+            <fieldset className="settings-menus" data-fieldset="rewrites-filters">
+              <legend>{t('settings.filters.legend')}</legend>
+              <p className="settings-note">{t('settings.filters.note')}</p>
+              <LineFilterList
+                namePrefix="global"
+                onChange={(filters) => onChange({ ...draft, filters })}
+                rows={draft.filters}
+              />
+            </fieldset>
           </SettingsSection>
         )}
 

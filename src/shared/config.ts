@@ -44,6 +44,7 @@ import { asEvents, type ScheduledEvent } from './events';
 import { GEAR_WHENS, type GearSet, type GearWhen } from './gear';
 import { asLoops, mergeNamed, type Loop } from './loops';
 import { asRoomNicknames, type RoomNickname } from './roomNicknames';
+import { lineFiltersOf, type LineFilter } from './filters';
 import { asCoinNames, type CoinNames } from './coins';
 import { asGearWeights, DEFAULT_GEAR_WEIGHTS, type GearWeights } from './gearWeighing';
 import { asLocateWord, DEFAULT_LOCATE, type LocateWord } from './locate';
@@ -2476,6 +2477,7 @@ export interface AppConfig {
   api: ApiConfig;
   /** The player's own room names, in front of MegaMUD's shipped ones, global only (todo 153). */
   rooms: RoomNickname[];
+  filters: LineFilter[];
 }
 
 /**
@@ -2924,7 +2926,8 @@ export const DEFAULT_CONFIG: AppConfig = {
   peers: DEFAULT_PEERS,
   updates: DEFAULT_UPDATES,
   api: DEFAULT_API,
-  rooms: []
+  rooms: [],
+  filters: lineFiltersOf(undefined)
 };
 
 // The toolbar's switches, by their paths under `automation` (moved out, todo 140).
@@ -3138,7 +3141,8 @@ export function normalizeConfig(input: unknown): AppConfig {
     peers: normalizePeers(raw['peers']),
     updates: normalizeUpdates(raw['updates']),
     api: normalizeApi(raw['api']),
-    rooms: asRoomNicknames(raw['rooms'])
+    rooms: asRoomNicknames(raw['rooms']),
+    filters: lineFiltersOf(raw['filters'])
   };
 }
 

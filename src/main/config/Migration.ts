@@ -9583,6 +9583,8 @@ function theTuningBlockGainedKeys(
     addKey('session', 'sentenceHoldMs', DEFAULT_INTERNAL.tuning.session.sentenceHoldMs);
     /* How long a listing the client redraws waits for its prompt (2026-09-10, todo 99). */
     addKey('session', 'rewriteHoldMs', DEFAULT_INTERNAL.tuning.session.rewriteHoldMs);
+    /* How long the line above a filtered one waits for it (2026-12-11). */
+    addKey('session', 'filterHoldMs', DEFAULT_INTERNAL.tuning.session.filterHoldMs);
     /* How long a Goto or a Loop waits for the locate word's answer (todo 812). */
     addKey('session', 'locateResolveMs', DEFAULT_INTERNAL.tuning.session.locateResolveMs);
     /* And how long its ask is worth sending, once a literal in `Claims` (todo 762). */

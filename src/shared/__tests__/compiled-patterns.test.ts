@@ -90,6 +90,13 @@ const BUILT_ONCE: Record<string, { count: number; because: string }> = {
       'one pattern that reads them back is built from the words when `coinReader` is made, ' +
       'once per realm, and held by `Vocabulary`'
   },
+  'src/shared/filters.ts': {
+    count: 1,
+    because:
+      "a line filter's patterns are the player's (`filters:`, 2026-12-11), so each is built " +
+      'when the list loads or changes (`asLineFilters`, `activeFilters`) and the per-line ' +
+      'path tests the compiled ones `LineFilters` holds'
+  },
   'src/shared/huntPaste.ts': {
     count: 3,
     because:

@@ -36,6 +36,19 @@ describe('the entries the options file states and does not load', () => {
     expect(notesOf(said, 'app.config.refusedRoomName')).toHaveLength(2);
     expect(said).toHaveLength(2);
   });
+
+  it('say a filter whose pattern is not a regular expression, and not one that loads', () => {
+    const filters = [
+      { name: 'Weather', line: '^The sky darkens\\.$' },
+      { name: 'Half typed', line: '^(open' },
+      { line: 'kept', above: '[' }
+    ];
+    const said = new RefusedEntries().fresh({ filters });
+    expect(notesOf(said, 'app.config.refusedFilter')).toHaveLength(2);
+    expect(said).toHaveLength(2);
+    const theirs = new RefusedEntries().freshFor('vaelor', 'Vaelor', { filters }, {});
+    expect(notesOf(theirs, 'app.config.refusedCharacterFilter')).toHaveLength(2);
+  });
 });
 
 // Todo 134: a character's own file, and a loop through Global's macros.

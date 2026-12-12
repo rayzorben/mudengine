@@ -416,6 +416,8 @@ export class TerminalFeed {
   private received = 0;
   /** The packet the unframed tail began in, or null with no tail. */
   private tailSince: number | null = null;
+  /** The packet a held line was framed in, while it is fed: see `heldSince`. */
+  private since: number | null = null;
 
   constructor(
     private readonly source: FeedSource,
@@ -435,6 +437,29 @@ export class TerminalFeed {
    */
   arrived(): void {
     this.received += 1;
+  }
+
+  /** The packet being read now, for a line that is framed in it and fed later (`heldSince`). */
+  get packet(): number {
+    return this.received;
+  }
+
+  /**
+   * Feeds a line framed in `packet` and held since (`LineFilters`): it answers
+   * only a command sent before that packet, however many came while it waited.
+   */
+  heldSince(packet: number, feed: () => void): void {
+    this.since = packet;
+    try {
+      feed();
+    } finally {
+      this.since = null;
+    }
+  }
+
+  /** The packet the line being fed arrived in. */
+  private get reading(): number {
+    return this.since ?? this.received;
   }
 
   /**
@@ -467,7 +492,7 @@ export class TerminalFeed {
   private moveUpTo(echo: string): boolean {
     this.expire();
     const echoes = (sent: Sent): boolean =>
-      this.received > sent.after && sent.command.trim() === echo.trim();
+      this.reading > sent.after && sent.command.trim() === echo.trim();
     const index = this.queue.findIndex(echoes);
     if (index > 0) this.queue.splice(0, index);
     if (index >= 0) {
@@ -518,7 +543,7 @@ export class TerminalFeed {
   /** Whether what is being read now could answer the head: it arrived after the head was sent. */
   private answerable(): boolean {
     const head = this.queue[0];
-    return head !== undefined && this.received > head.after;
+    return head !== undefined && this.reading > head.after;
   }
 
   /**
@@ -537,7 +562,7 @@ export class TerminalFeed {
     this.cancelHold();
     const already = this.forwarded;
     // The packet this line began in: an earlier one's when it was the tail.
-    const began = this.tailSince ?? this.received;
+    const began = this.tailSince ?? this.reading;
     this.forwarded = 0;
     this.tail = '';
     this.tailSince = null;
@@ -675,6 +700,27 @@ export class TerminalFeed {
       return;
     }
 
+    this.withhold(text, terminator, id);
+  }
+
+  /**
+   * A framed line a filter took out (`LineFilters`): nothing has read it and
+   * none of it is painted. One whose head already went out as a tail is
+   * finished as sent, since xterm has no unprint.
+   */
+  filtered(text: string, terminator: LineTerminator): void {
+    this.drawUnread();
+    this.cancelHold();
+    const already = this.forwarded;
+    this.forwarded = 0;
+    this.tail = '';
+    this.tailSince = null;
+    if (already > 0) this.paintAsSent(text.slice(already), terminator, false);
+    else this.withhold(text, terminator);
+  }
+
+  /** A whole line kept off the console. */
+  private withhold(text: string, terminator: LineTerminator, id?: LineId): void {
     this.swallowed = true;
     this.drop(id);
     // Withheld — but the repaint marker is the prompt row being erased, and

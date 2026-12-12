@@ -3176,6 +3176,25 @@ gameView:
 #   - { code: 'GATE', name: 'The first gates', room: 'Town Gates 1/1' }
 rooms: []
 
+# Line filters: lines the realm prints that the client leaves out of the
+# console and does not read, so they cannot break up a room or a who list. The
+# session log and the capture still record them. Each entry has a name, enabled,
+# and line, a regular expression tested against the line's text without its
+# colours. above is optional: a pattern for the line directly above, which is
+# left out with it when it is there (the *** a board prints over a notice). A
+# line whose first part is already on the console when the rest arrives is
+# finished there, and still not read. A character's file may state its own
+# list, which replaces this one. The entry below takes out
+# "<board> just connected to WorldLink!" and "... just disconnected from
+# WorldLink!", which a MajorBBS board prints to everybody and no command turns
+# off. Another example:
+#   - { name: 'Weather', enabled: true, line: '^The sky (darkens|clears)\.$' }
+filters:
+  - name: WorldLink
+    enabled: true
+    line: '^\S* \(.*\) just (connected to|disconnected from) WorldLink!$'
+    above: '^\*\*\*$'
+
 # Portraits (the character panel, c in the game view): the art server draws
 # your character from what a look at it says, its race, class, build, hair and
 # eyes, and the gear it is wearing. The client asks once, and again only when

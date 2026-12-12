@@ -73,9 +73,13 @@ describe('a decision recorded and not printed (the user, 2026-12-08)', () => {
     expect(isPrinted('room-art-held')).toBe(false);
   });
 
+  it('keeps a line a filter left out, one a minute on a board with WorldLink, out of the console', () => {
+    expect(isPrinted('line-filtered')).toBe(false);
+  });
+
   it('prints every other notice, with a decision or without', () => {
     expect(isPrinted(undefined)).toBe(true);
     const unprinted = DECISION_KINDS.filter((kind) => !isPrinted(kind));
-    expect(unprinted).toEqual(['walk-sneak-after-fight', 'room-art-held']);
+    expect(unprinted).toEqual(['walk-sneak-after-fight', 'room-art-held', 'line-filtered']);
   });
 });

@@ -65,6 +65,7 @@ import type { CureGates } from '../../shared/spellcraft';
 import type { ConnectionTarget } from '../../shared/types';
 import { isRecord, sameJson, splitNames, valueAt } from '../../shared/values';
 import { statedRoomNames, writtenRoomNames } from '../../shared/roomNicknames';
+import { DEFAULT_FILTERS, statedFilters, writtenFilters } from '../../shared/filters';
 import { pairsRecord, statedPairs, type StatedPair } from '../../shared/pairs';
 import { aliasRefusal, aliasRefusalText, aliasWord } from '../../shared/aliases';
 import { statedKeys } from '../../shared/keys';
@@ -1181,6 +1182,7 @@ export class SettingsEditor {
       updates: { ...config.updates },
       api: apiSwitches(config.api),
       rooms: statedRoomNames(stated['rooms']),
+      filters: statedFilters(stated['filters'] ?? DEFAULT_FILTERS),
       logging: {
         enabled: config.logging.enabled,
         directory: config.logging.directory,
@@ -1350,6 +1352,13 @@ export class SettingsEditor {
         const written = writtenRoomNames(draft.rooms);
         const stated = writtenRoomNames(statedRoomNames(isSeq(rooms) ? rooms.toJSON() : null));
         if (!sameJson(stated, written)) set(['rooms'], written);
+        // The same for the line filters; a file that states none holds the shipped list.
+        const filters = document.get('filters', true);
+        const filtersNow = writtenFilters(draft.filters);
+        const filtersWere = writtenFilters(
+          statedFilters(isSeq(filters) ? filters.toJSON() : DEFAULT_FILTERS)
+        );
+        if (!sameJson(filtersWere, filtersNow)) set(['filters'], filtersNow);
         set(['logging', 'enabled'], draft.logging.enabled);
         set(['logging', 'directory'], draft.logging.directory);
         set(['logging', 'capture'], draft.logging.capture);
