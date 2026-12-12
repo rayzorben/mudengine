@@ -284,10 +284,14 @@ export class EquipmentManager implements SessionModule {
 
   /**
    * The vital a rest now is for. Meditation is for mana, so a mana set goes
-   * on while meditating where no meditating set is written.
+   * on while meditating where no meditating set is written. A `med` sent
+   * ahead of a rest for health (`meditateFirst`) is part of that rest: health
+   * comes first there too, or the mana set's own maximum mana is meditated
+   * for and four `wear`s go out around every rest (Cretin, 2026-12-12).
    */
   private restFor(state: CharacterState): RestFor | null {
-    return state.vitals.meditating ? 'mana' : this.sources.restFor(state);
+    const wanted = this.sources.restFor(state);
+    return state.vitals.meditating ? (wanted ?? 'mana') : wanted;
   }
 
   /**

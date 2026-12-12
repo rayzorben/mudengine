@@ -1933,7 +1933,8 @@ automation:
   # short the mana set goes on in its place: that stands you up once, and
   # `rest` is sent again. Otherwise nothing is worn while you are resting,
   # because wearing anything stands you up. The mana set goes on while you
-  # meditate too, where no `meditating` set is written.
+  # meditate too, where no `meditating` set is written and HP is not short:
+  # meditating ahead of a rest for HP keeps the HP set on.
   #
   # A `meditating` set does what MegaMUD's Pre/Post Meditate did. Wearing
   # does not stop meditation, so it goes on once you are meditating and

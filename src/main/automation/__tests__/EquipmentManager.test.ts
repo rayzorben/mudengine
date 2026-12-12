@@ -640,6 +640,33 @@ describe('the meditating set', () => {
     expect(sent).toEqual([]);
   });
 
+  /*
+   * Meditate Before Resting: the `med` is the first part of a rest for health
+   * (Cretin, 2026-12-12: the mana set went on for every one and came off for
+   * the `rest` behind it).
+   */
+  it('keeps the health set on while meditating ahead of a rest for health', () => {
+    const both = gear({
+      sets: [
+        { name: 'Health', when: 'resting-hp', mob: '', wear: ['lightstone ring'] },
+        { name: 'Mana', when: 'resting-mana', mob: '', wear: ['sapphire ring'] }
+      ]
+    });
+    const slots = (name: string): string | null =>
+      name === 'sapphire ring' ? 'Finger' : slotOf(name);
+    const state = as({ meditating: true });
+    const carrying = {
+      ...state,
+      inventory: { ...state.inventory, items: [...pack, carried('sapphire ring')] }
+    };
+    make(both, { slotOf: slots, restFor: () => 'hp' }).onCharacter(carrying, false);
+    expect(sent).toEqual(['wear lightstone ring']);
+    // Health no longer short and still meditating: the mana set, as before.
+    sent.length = 0;
+    make(both, { slotOf: slots, restFor: () => null }).onCharacter(carrying, false);
+    expect(sent).toEqual(['wear sapphire ring']);
+  });
+
   it('comes off once the character is awake', () => {
     const manager = make(withMed, { slotOf });
     manager.onCharacter(as({ meditating: true }), false);
