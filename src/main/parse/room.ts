@@ -17,6 +17,7 @@ import {
   type Adventurer,
   type Afflictions,
   type CharacterState,
+  type Combat,
   type Room,
   type RoomExit,
   type RoomLight,
@@ -128,6 +129,31 @@ function targetGone(s: CharacterState, occupants: readonly RoomOccupant[]): stri
   if (target === null || s.inCombat || s.combat.engaged || s.combat.attackers.length > 0)
     return null;
   return firstAnswering(occupants, target) === undefined ? target : null;
+}
+
+/**
+ * The fight without the attackers the room listed before and does not list
+ * now, on a listing of the room the character is still standing in. A death
+ * sentence several monsters answer to takes nobody out (`diedAmong`), so the
+ * five bats a mana storm killed stayed in `attackers` beside the one left,
+ * and the room spell's crowd counts attackers (Cretin, OCI
+ * `2026-12-12_03-15-26_cretin.log`, 04:16:54). An attacker no listing held
+ * stays, since it may be one the room cannot show; and a listing with nobody
+ * in it takes none out, since a room too dark to list anyone prints the same.
+ */
+function withoutTheDeparted(
+  combat: Combat,
+  was: readonly RoomOccupant[],
+  now: readonly RoomOccupant[]
+): Combat {
+  if (combat.attackers.length === 0 || now.length === 0) return combat;
+  const before = new Set(was.map((who) => mobKey(who.name)));
+  const here = new Set(now.map((who) => mobKey(who.name)));
+  const attackers = combat.attackers.filter((name) => {
+    const key = mobKey(name);
+    return !before.has(key) || here.has(key);
+  });
+  return attackers.length === combat.attackers.length ? combat : { ...combat, attackers };
 }
 
 /**
@@ -742,7 +768,7 @@ export class RoomTracker {
           ? { ...s.combat, healthHere: {} }
           : gone !== null
             ? { ...s.combat, target: null, targetEntity: null, health: null }
-            : s.combat;
+            : withoutTheDeparted(s.combat, s.room.occupants, room.occupants);
     if (gone !== null) this.sources.onTargetGone?.(gone);
     // The same move, read for the other thing it proves — see `stoodUp`.
     const afflictions = movedSomehow ? stoodUp(s) : s.afflictions;

@@ -460,6 +460,52 @@ describe('what to swing with', () => {
     expect(sent).toEqual(['']);
   });
 
+  /*
+   * Cretin, OCI 2026-12-12: `The vampire bat … falls dead!` beside a big, a
+   * small and an angry vampire bat takes nobody off the list, and only the
+   * room can say which is left.
+   */
+  it('re-reads the room at once when a death sentence names none of several', () => {
+    const auto = make(combat({ engage: 'none', refreshRounds: 3 }));
+    const fighting = state({
+      room,
+      inCombat: true,
+      combat: { ...EMPTY_CHARACTER.combat, engaged: true, target: 'giant rat' }
+    });
+    auto.onCharacter(fighting);
+    // The control: a sentence the room settled asks for nothing.
+    auto.onBlock(block('mob-dies', { mob: 'giant rat' }));
+    drain();
+    expect(sent).toEqual([]);
+    auto.onBlock(block('mob-dies', { mobs: 'giant rat|fat giant rat' }));
+    auto.onBlock(block('mob-dies', { mobs: 'giant rat|fat giant rat' }));
+    drain();
+    expect(sent).toEqual(['']);
+    expect(kinds).toEqual(['room-refresh']);
+  });
+
+  it('takes no such look at a room the sentences emptied, or with the looks switched off', () => {
+    const fighting = state({
+      room,
+      inCombat: true,
+      combat: { ...EMPTY_CHARACTER.combat, engaged: true, target: 'giant rat' }
+    });
+    const off = make(combat({ engage: 'none', refreshRounds: 0 }));
+    off.onCharacter(fighting);
+    off.onBlock(block('mob-dies', { mobs: 'giant rat|fat giant rat' }));
+    drain();
+    expect(sent).toEqual([]);
+    const auto = make(combat({ engage: 'none', refreshRounds: 3 }));
+    auto.onCharacter(fighting);
+    // Held behind the player's half-typed line, the room empties before it goes.
+    queue.noteTyping(true);
+    auto.onBlock(block('mob-dies', { mobs: 'giant rat|fat giant rat' }));
+    auto.onCharacter({ ...fighting, room: { ...fighting.room, occupants: [] } });
+    queue.noteTyping(false);
+    drain();
+    expect(sent).toEqual([]);
+  });
+
   it('never re-reads the room when it was not asked to', () => {
     const auto = make(combat({ engage: 'none', refreshRounds: 0 }));
     auto.onCharacter(

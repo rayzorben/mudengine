@@ -49,6 +49,7 @@ import {
   type Direction,
   type RoomId
 } from '../../shared/world';
+import { splitSpells } from '../../shared/spell-messages';
 import { blowKind, type BlowKind } from '../../shared/tally';
 import { anchorToBand, type WoundBand } from '../../shared/wounds';
 import { tuning } from '../app/tuning';
@@ -58,6 +59,7 @@ import { listedMobs, vouchedFor } from './engagements';
 import { LeftOff, type Resumed } from './leftOff';
 import { OwedAttacks } from './owed';
 import { Pursuit } from './pursuit';
+import { UnsettledDeaths } from './unsettledDeaths';
 
 /**
  * What one monster has taken in the fight currently running.
@@ -281,6 +283,9 @@ export class FightTracker {
    */
   private fell: { key: string; target: string | null } | null = null;
 
+  /** The death sentences the room could not name, until they number the monsters they are about. */
+  private readonly unsettled = new UnsettledDeaths();
+
   /**
    * The last blow this character landed that the *sentence* attributed, and
    * when.
@@ -440,6 +445,7 @@ export class FightTracker {
     this.harm.forget();
     this.owed.forget();
     this.leftOff.forget();
+    this.unsettled.forget();
     this.landed = null;
     this.fell = null;
   }
@@ -782,6 +788,21 @@ export class FightTracker {
     const target = s.combat.target;
     this.fell = { key, target: target !== null && mobKey(target) === key ? target : null };
     return leavesRoom(s, key, true);
+  }
+
+  /**
+   * A death sentence several monsters here answer to (`mobs`, `|`-separated in
+   * the room's spellings): nobody leaves on one, and all of them leave once
+   * the sentences number them (`UnsettledDeaths`). Null while it is not known
+   * which died: the list and the attackers stay as they are, and the next
+   * listing says who is left (`RoomTracker`, `withoutTheDeparted`). No ledger
+   * settles and no kill is noted, since none is named.
+   */
+  diedAmong(s: CharacterState, mobs: string | undefined): CharacterState | null {
+    const dead = this.unsettled.among(s.room.occupants, splitSpells(mobs));
+    if (dead.length === 0) return null;
+    this.fell = null;
+    return dead.reduce((after, key) => leavesRoom(after, key, false), s);
   }
 
   /**

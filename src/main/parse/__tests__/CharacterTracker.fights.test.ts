@@ -762,6 +762,105 @@ describe('the fight this character is in', () => {
         expect(names(tracker.current.room.occupants)).toEqual(['wild dog']);
       });
 
+      /*
+       * Cretin's mana storm, OCI 2026-12-12 04:05:40: `The vampire bat utters
+       * a heart-wrenching shriek, and falls dead!` four times for a big, two
+       * small and an angry vampire bat. All four stayed listed and the next
+       * mana storm went into an empty room.
+       */
+      const KOBOLDS = [
+        '[HP=98/MA=50]:',
+        'Also here: thin kobold, fat kobold, fat kobold, cave rat.',
+        'Obvious exits: north',
+        'The thin kobold lunges at you with a short sword!',
+        'The fat kobold lunges at you with a short sword!'
+      ];
+      const KOBOLD_DIES = 'The kobold falls to the ground with a shriek!';
+
+      it('takes nobody out on a sentence several here answer to', () => {
+        const tracker = play(
+          [...KOBOLDS, KOBOLD_DIES, 'You gain 80 experience.', KOBOLD_DIES],
+          tableWorld(),
+          undefined,
+          undefined,
+          undefined,
+          undefined,
+          shipped()
+        );
+        expect(names(tracker.current.room.occupants)).toEqual([
+          'thin kobold',
+          'fat kobold',
+          'fat kobold',
+          'cave rat'
+        ]);
+        expect(tracker.current.combat.attackers).toEqual(['fat kobold', 'thin kobold']);
+      });
+
+      it('and the next listing takes the ones it no longer holds out of the attackers', () => {
+        const tracker = play(
+          [...KOBOLDS, KOBOLD_DIES, 'Also here: fat kobold, cave rat.', 'Obvious exits: north'],
+          tableWorld(),
+          undefined,
+          undefined,
+          undefined,
+          undefined,
+          shipped()
+        );
+        expect(tracker.current.combat.attackers).toEqual(['fat kobold']);
+      });
+
+      it('keeps the attackers through a listing with nobody in it, as a dark room prints', () => {
+        const tracker = play(
+          [...KOBOLDS, 'Obvious exits: north'],
+          tableWorld(),
+          undefined,
+          undefined,
+          undefined,
+          undefined,
+          shipped()
+        );
+        expect(tracker.current.combat.attackers).toEqual(['fat kobold', 'thin kobold']);
+      });
+
+      it('takes them all out once the sentences number them', () => {
+        const dies = [KOBOLD_DIES, 'You gain 80 experience.'];
+        const tracker = play(
+          [...KOBOLDS, ...dies, ...dies, ...dies],
+          tableWorld(),
+          undefined,
+          undefined,
+          undefined,
+          undefined,
+          shipped()
+        );
+        expect(names(tracker.current.room.occupants)).toEqual(['cave rat']);
+        expect(tracker.current.combat.attackers).toEqual([]);
+      });
+
+      it('counts again from a new listing', () => {
+        const tracker = play(
+          [
+            ...KOBOLDS,
+            KOBOLD_DIES,
+            KOBOLD_DIES,
+            'Also here: thin kobold, fat kobold, cave rat.',
+            'Obvious exits: north',
+            KOBOLD_DIES
+          ],
+          tableWorld(),
+          undefined,
+          undefined,
+          undefined,
+          undefined,
+          shipped()
+        );
+        expect(names(tracker.current.room.occupants)).toEqual([
+          'thin kobold',
+          'fat kobold',
+          'cave rat'
+        ]);
+      });
+
       it('learns nothing from a sentence naming a shorter name the realm gives its own row', () => {
         // The thief's own sentence, the kobold thief the target: `kobold thief`
         // is a row, so its leading word is no modifier and the lesson is refused.

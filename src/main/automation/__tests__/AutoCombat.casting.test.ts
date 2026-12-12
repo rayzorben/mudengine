@@ -1113,6 +1113,59 @@ describe('an attack spell opens the fight', () => {
       expect(sent).toEqual(['flas', 'fbal', 'sbol vampire bat']);
     });
 
+    it('changes as a look lists fewer, without waiting for the next round', () => {
+      const auto = flashed();
+      auto.onBlock(block('combat-status', { status: 'Engaged' }), 'fbal');
+      auto.onCharacter(inCave(null, 3, true));
+      auto.onBlock(block('mob-hits'));
+      round();
+      expect(sent).toEqual(['flas', 'fbal']);
+      auto.onCharacter(inCave(null, 1, true));
+      drain();
+      expect(sent).toEqual(['flas', 'fbal', 'sbol vampire bat']);
+    });
+
+    it('casts the single-target spell at an attacker the room still lists', () => {
+      const auto = flashed();
+      auto.onBlock(block('combat-status', { status: 'Engaged' }), 'fbal');
+      auto.onCharacter(inCave(null, 3, true));
+      // The look lists one bat; the two dead ones still stand in `attackers`.
+      const left = inCave(null, 3, true);
+      auto.onCharacter({
+        ...left,
+        room: { ...left.room, occupants: [mob('fat vampire bat', 'hostile')] },
+        combat: { ...left.combat, attackers: ['angry vampire bat', 'fat vampire bat'] }
+      });
+      drain();
+      expect(sent).toEqual(['flas', 'fbal', 'sbol fat vampire bat']);
+    });
+
+    it('casts the room spell at the next pack after one refused in a room already empty', () => {
+      // Cretin, OCI 2026-12-12: no fight was engaged, so no Off closed the book.
+      const auto = opened('');
+      expect(sent).toEqual(['fbal']);
+      auto.onBlock(block('spell-ineffective'), 'fbal');
+      vi.advanceTimersByTime(tuning().combat.engageCooldownMs + 1);
+      auto.onCharacter(inCave(null, 3, false));
+      drain();
+      // The control: refused, it stays out while the room lists the same monsters.
+      expect(sent).toEqual(['fbal', 'sbol vampire bat']);
+      auto.onCharacter(state({ room: cave(0), vitals: vitals(80) }));
+      vi.advanceTimersByTime(tuning().combat.engageCooldownMs + 1);
+      auto.onCharacter(state({ room: cave(3), vitals: vitals(80) }));
+      drain();
+      expect(sent).toEqual(['fbal', 'sbol vampire bat', 'fbal']);
+    });
+
+    it('and in another room, whatever the last one still listed', () => {
+      const auto = opened('');
+      auto.onBlock(block('spell-ineffective'), 'fbal');
+      vi.advanceTimersByTime(tuning().combat.engageCooldownMs + 1);
+      auto.onCharacter(state({ room: { ...cave(3), arrival: 7 }, vitals: vitals(80) }));
+      drain();
+      expect(sent).toEqual(['fbal', 'fbal']);
+    });
+
     it('hits a fight a cast broke back with the room spell', () => {
       const auto = opened('');
       expect(sent).toEqual(['fbal']);

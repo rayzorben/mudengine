@@ -1667,7 +1667,7 @@ export class CharacterTracker {
        */
       case 'mob-dies': {
         const named = deathNamed(block);
-        if (named === null) return null;
+        if (named === null) return this.fight.diedAmong(s, block.groups['mobs']);
         const after = this.fight.diedNamed(s, named, block.at);
         if (after === s) return null;
         this.kills.noted(named);

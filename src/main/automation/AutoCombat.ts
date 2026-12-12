@@ -79,7 +79,7 @@ import { t } from '../app/i18n';
 import type { EngageDecision } from '../../shared/automation';
 import type { DecisionKind } from '../../shared/decisionSettings';
 import { avoided, fledForgetMs, type FledEntry } from '../../shared/fled';
-import type { Block } from '../../shared/blocks';
+import { deathNamed, type Block } from '../../shared/blocks';
 import { NO_ATTACK_SPELL_LORE, type AttackSpellLore } from '../../shared/lore';
 import {
   canBeFought,
@@ -486,6 +486,8 @@ export class AutoCombat implements SessionModule {
    * states the occupants afresh (`onCharacter`).
    */
   private rounds = 0;
+  /** The listing the last look went out over, by identity: its answer replaces it (`deathUnnamed`). */
+  private lookedAt: readonly RoomOccupant[] | null = null;
   private roundTimer: NodeJS.Timeout | null = null;
   private state: CharacterState | null = null;
   /**
@@ -1063,6 +1065,9 @@ export class AutoCombat implements SessionModule {
         else this.noEffectBroke();
         return;
       }
+      case 'mob-dies':
+        if (deathNamed(block) === null) this.deathUnnamed();
+        return;
       // A fizzle answers a cast too (`TryInvokeSpell`, `Player.cs:6250`): the player's stops holding the fight.
       case 'spell-cast':
       case 'spell-resisted':
@@ -1178,6 +1183,7 @@ export class AutoCombat implements SessionModule {
      * front of the character, and the next one may well take the spell the
      * last one shrugged off. MegaMUD's `ClearOnceEngaged`, read literally.
      */
+    this.spell.roomSeen(was, state);
     this.spell.onTarget(state.combat.target);
     this.broken.observe(state);
     this.last.observe(state);
@@ -1245,9 +1251,27 @@ export class AutoCombat implements SessionModule {
       // Dead or gone: the next fight is chosen afresh. A namesake still
       // standing keeps it, since `aa` switches to that one by itself.
       if (this.focus !== null && !present.has(this.focus)) this.focus = null;
+      // The round's command has been chosen again: nothing is hit back or opened behind it.
+      if (this.crowdChanged(was, state)) return;
     }
 
     this.decide(state);
+  }
+
+  /**
+   * The room lists a different number of monsters while the server repeats
+   * this module's room spell: the round's choice is made again now. The round
+   * tick runs once, behind the round's own lines, and a look that corrects
+   * the list arrives after it, so Cretin's mana storm went on for 50 mana at
+   * the one bat left of six (OCI, 2026-12-12 04:16:54). Nothing is cast into
+   * a room listed empty. True where a command was proposed.
+   */
+  private crowdChanged(was: CharacterState, state: CharacterState): boolean {
+    if (!this.spell.repeatsArea) return false;
+    const here = countMobs(state.room.occupants);
+    if (here === 0 || here === countMobs(was.room.occupants)) return false;
+    const fighting = this.inAFight();
+    return fighting !== null && this.roundChange(fighting);
   }
 
   /** Hit back at what is swinging, or else open a fight on what the room offers. */
@@ -2782,7 +2806,8 @@ export class AutoCombat implements SessionModule {
 
   /**
    * The one command a round owes the attack spell: a change of action, and
-   * nothing while the server is already doing what is wanted.
+   * nothing while the server is already doing what is wanted. True where one
+   * was proposed.
    *
    * Only when something has been named to cast at: a bare cast falls back to
    * the server's `LastTarget`, which after a monster dies is whatever the room
@@ -2798,11 +2823,16 @@ export class AutoCombat implements SessionModule {
    * went on 2026-09-02 for the same reason: one engage verb starts a fight
    * and the server rolls it.
    */
-  private roundChange(state: CharacterState): void {
-    // A room spell cast bare names nobody (`opening`), so its fight is on what is swinging.
-    const target =
-      state.combat.target ?? (this.spell.repeatsArea ? (state.combat.attackers[0] ?? null) : null);
-    if (target === null) return;
+  private roundChange(state: CharacterState): boolean {
+    // A room spell cast bare names nobody (`opening`), so its fight is on what is swinging:
+    // an attacker the room still lists first, since a death nobody could name leaves its entry.
+    const listed = mobCounts(state.room.occupants);
+    const swinging =
+      state.combat.attackers.find((name) => listed.has(mobKey(name))) ??
+      state.combat.attackers[0] ??
+      null;
+    const target = state.combat.target ?? (this.spell.repeatsArea ? swinging : null);
+    if (target === null) return false;
     const verb = this.attackVerb(target);
     const change = this.spell.change(
       state,
@@ -2810,9 +2840,10 @@ export class AutoCombat implements SessionModule {
       verb,
       this.swingFor(state, target)
     );
-    if (change === null) return;
+    if (change === null) return false;
     if (change.action?.kind === 'melee') this.lastChosen = this.fightWord(target);
     this.queueRound(change);
+    return true;
   }
 
   /**
@@ -2971,6 +3002,27 @@ export class AutoCombat implements SessionModule {
   private refresh(): void {
     const every = this.config.refreshRounds;
     if (every <= 0 || this.rounds < every) return;
+    this.reread();
+  }
+
+  /**
+   * A death sentence the room could not put a name to (`mob-dies` with
+   * `mobs`): the list holds a monster that is dead, and only the room can say
+   * which, so in a fight the look is taken now instead of at its round. Not
+   * with `refreshRounds` 0, which is the player's word that no look is taken,
+   * and not once the sentences have emptied the list, which is all a cast
+   * that engaged nothing gets (`UnsettledDeaths`).
+   */
+  private deathUnnamed(): void {
+    const state = this.inAFight();
+    if (this.config.refreshRounds <= 0 || state === null) return;
+    // One look a listing: a room spell's kills are a sentence each, in one burst.
+    if (state.room.occupants === this.lookedAt) return;
+    this.reread(() => this.state !== null && countMobs(this.state.room.occupants) > 0);
+  }
+
+  /** The fight's look at the room, one however many ask. */
+  private reread(stillWanted?: () => boolean): void {
     this.queue.enqueue({
       command: REREAD_ROOM,
       priority: 'probe',
@@ -2985,7 +3037,9 @@ export class AutoCombat implements SessionModule {
       // still rounds without a look.
       onSent: () => {
         this.rounds = 0;
-      }
+        this.lookedAt = this.state?.room.occupants ?? null;
+      },
+      ...(stillWanted === undefined ? {} : { stillWanted })
     });
   }
 

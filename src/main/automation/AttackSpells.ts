@@ -24,7 +24,7 @@ import { UnnamedCasts, type UnnamedSpell } from './UnnamedCasts';
 import { t } from '../app/i18n';
 import { castAimedAt, typedCast } from '../../shared/aim';
 import type { Block } from '../../shared/blocks';
-import type { CharacterState } from '../../shared/character';
+import { sameVisit, type CharacterState } from '../../shared/character';
 import type { DecisionKind, NoticeSink } from '../../shared/decisionSettings';
 import { attackChain } from './attackChain';
 import { BREAK } from '../../shared/commands';
@@ -261,12 +261,31 @@ export class AttackSpells {
   fightEnded(): void {
     this.repeating = null;
     this.awaiting = null;
-    this.bookFor = null;
     this.hold.fightEnded();
-    this.ineffective.clear();
-    this.casts.clear();
+    this.closeBook();
     this.unnamed.clear();
     this.room.fightEnded();
+  }
+
+  /** The casts counted and the spells refused are about a fight that is over. */
+  private closeBook(): void {
+    this.bookFor = null;
+    this.ineffective.clear();
+    this.casts.clear();
+  }
+
+  /**
+   * The room, as each state has it. The book is one fight's, and a fight that
+   * never engaged prints no `*Combat Off*` to end it: a mana storm cast at
+   * bats already dead was answered `Your spell has no effect in this room!`,
+   * and eleven minutes later the next pack, opened on a bat of the same name,
+   * got a sunbolt each (Cretin, OCI, 2026-12-12 04:05 and 04:16). Another
+   * room, or this one with no monster and no fight, is no longer that fight.
+   */
+  roomSeen(was: CharacterState | null, state: CharacterState): void {
+    const moved = was !== null && !sameVisit(was.room, state.room);
+    const empty = !state.inCombat && countMobs(state.room.occupants) === 0;
+    if (moved || empty) this.closeBook();
   }
 
   /**
@@ -497,8 +516,8 @@ export class AttackSpells {
   ): Pick<Proposal, 'command' | 'reason'> | null {
     const cast = this.repeated;
     // The same room: a new one listed empty is a move, which ends the fight on its own.
-    const sameRoom = was.room.name === state.room.name && was.room.arrival === state.room.arrival;
-    if (cast === null || !sameRoom || countMobs(was.room.occupants) === 0) return null;
+    if (cast === null || !sameVisit(was.room, state.room) || countMobs(was.room.occupants) === 0)
+      return null;
     if (!this.breakWanted(state)) return null;
     return {
       command: BREAK,
