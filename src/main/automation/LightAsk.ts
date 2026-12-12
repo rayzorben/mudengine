@@ -1,11 +1,13 @@
 /**
- * Asking the party for a light (the user, 2026-12-04). With a party, a room
+ * Asking the party for a light (the user, 2026-12-04). With a party, rooms
  * the server has not described for `tuning.light.expiresMs`, the time
- * `AutoLight`'s own `light` or cast is good for, has a member whose `@version`
- * named this client telepathed `@light`. One member at a time, the next after
- * `askPartyAgainMs`, each once per stay in the room. A telepath, since a say
- * breaks stealth (`Remotes.askForHeal`). Under `movement.provideLight` and
- * the master switch. Composed by `Remotes`, which sends for it.
+ * `AutoLight`'s own `light` or cast is good for, have a member whose
+ * `@version` named this client telepathed `@light`. The time runs across the
+ * dark rooms a leader walks the character through (2026-12-11). One member at
+ * a time, the next after `askPartyAgainMs`, each once until the character is
+ * in another room. A telepath, since a say breaks stealth
+ * (`Remotes.askForHeal`). Under `movement.provideLight` and the master
+ * switch. Composed by `Remotes`, which sends for it.
  * `mudengine-automation` › parts/remotes.md.
  */
 import { t } from '../app/i18n';
@@ -28,20 +30,20 @@ export interface LightAskEvents {
 
 export const ASK_LIGHT: DecisionKind = 'party-ask-light';
 
-/** One stay in a room too dark to see in. */
-interface Stay {
-  /** The room's address, or null for one the client has not placed. */
-  room: string | null;
+/** One stretch of rooms too dark to see in, ended by a room the server describes. */
+interface Stretch {
   since: number;
   askedAt: number | null;
-  /** Who has been asked, by `playerKey`. */
+  /** Who has been asked this round, by `playerKey`. */
   asked: Set<string>;
-  /** Whether the stay's one line about nobody left to ask has been said. */
+  /** The address of the room the round began in, or null for one the client has not placed. */
+  askedFrom: string | null;
+  /** Whether the round's one line about nobody left to ask has been said. */
   saidNobody: boolean;
 }
 
 export class LightAsk implements SessionModule {
-  private stay: Stay | null = null;
+  private stretch: Stretch | null = null;
 
   constructor(
     private config: AutomationConfig,
@@ -55,23 +57,40 @@ export class LightAsk implements SessionModule {
 
   onCharacter(state: CharacterState): void {
     if (!this.inTheDark(state)) {
-      this.stay = null;
+      this.stretch = null;
       return;
     }
     const now = this.now();
     const room = roomAddress(state.room);
-    if (this.stay === null || this.stay.room !== room) {
-      this.stay = { room, since: now, askedAt: null, asked: new Set(), saidNobody: false };
-    }
-    const stay = this.stay;
+    /*
+     * The time runs from the first dark room, not from each one: Yang followed
+     * Rayzor through sixteen dark rooms of the tomb in 25 s, about a second
+     * in each, and a wait begun again in every room never ended.
+     */
+    this.stretch ??= {
+      since: now,
+      askedAt: null,
+      asked: new Set(),
+      askedFrom: room,
+      saidNobody: false
+    };
+    const stretch = this.stretch;
     const { expiresMs, askPartyAgainMs } = tuning().light;
-    if (now - stay.since < expiresMs) return;
-    if (stay.askedAt !== null && now - stay.askedAt < askPartyAgainMs) return;
+    if (now - stretch.since < expiresMs) return;
+    if (stretch.askedAt !== null && now - stretch.askedAt < askPartyAgainMs) return;
     const ours = company(state).filter((who) => this.events.runsThisClient(who));
-    const next = ours.find((who) => !stay.asked.has(playerKey(who)));
+    const everybodyAsked =
+      ours.length > 0 && ours.every((who) => stretch.asked.has(playerKey(who)));
+    // Still dark in another room: what the members carry or can cast may have changed, so the round begins again.
+    if (everybodyAsked && stretch.askedFrom !== room) {
+      stretch.asked.clear();
+      stretch.saidNobody = false;
+    }
+    if (stretch.asked.size === 0) stretch.askedFrom = room;
+    const next = ours.find((who) => !stretch.asked.has(playerKey(who)));
     if (next === undefined) {
-      if (stay.saidNobody) return;
-      stay.saidNobody = true;
+      if (stretch.saidNobody) return;
+      stretch.saidNobody = true;
       const said =
         ours.length === 0
           ? t('automation.light.askPartyNobody')
@@ -80,13 +99,13 @@ export class LightAsk implements SessionModule {
       return;
     }
     if (!this.events.ask(next)) return;
-    stay.asked.add(playerKey(next));
-    stay.askedAt = now;
+    stretch.asked.add(playerKey(next));
+    stretch.askedAt = now;
     this.events.notice?.(t('automation.light.askedParty', { who: next }), ASK_LIGHT);
   }
 
   reset(): void {
-    this.stay = null;
+    this.stretch = null;
   }
 
   /** With a party, in a room the server will not describe and a light could still read. */

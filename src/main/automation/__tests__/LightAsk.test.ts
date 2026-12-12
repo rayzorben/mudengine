@@ -30,6 +30,12 @@ function dark(over: Partial<CharacterState> = {}): CharacterState {
   };
 }
 
+/** The same party in another dark room. */
+const inRoom = (number: number): CharacterState => {
+  const state = dark();
+  return { ...state, room: { ...state.room, number } };
+};
+
 const lit = (): CharacterState => {
   const state = dark();
   return { ...state, room: { ...state.room, light: null } };
@@ -117,6 +123,38 @@ describe('asking the party for a light', () => {
     vi.advanceTimersByTime(askPartyAfterMs);
     ask.onCharacter(following);
     expect(asked).toEqual(['Soul']);
+  });
+
+  /* Yang behind Rayzor in the Tomb Vaults, 2026-12-12 03:49: sixteen dark rooms in 25 s and no ask. */
+  it('asks while a leader walks it through dark rooms, a second in each', () => {
+    const ask = make();
+    const step = 1000;
+    for (let room = 7; room * step < 7 * step + askPartyAfterMs; room++) {
+      ask.onCharacter(inRoom(room));
+      expect(asked).toEqual([]);
+      vi.advanceTimersByTime(step);
+    }
+    ask.onCharacter(inRoom(99));
+    expect(asked).toEqual(['Soul']);
+  });
+
+  it('asks everybody again in another dark room, and nobody twice in the same one', () => {
+    const ask = make();
+    ask.onCharacter(dark());
+    vi.advanceTimersByTime(askPartyAfterMs);
+    ask.onCharacter(dark());
+    vi.advanceTimersByTime(askPartyAgainMs);
+    ask.onCharacter(dark());
+    vi.advanceTimersByTime(askPartyAgainMs);
+    ask.onCharacter(dark());
+    expect(asked).toEqual(['Soul', 'Rand']);
+    ask.onCharacter(inRoom(8));
+    expect(asked).toEqual(['Soul', 'Rand', 'Soul']);
+    ask.onCharacter(inRoom(9));
+    expect(asked).toEqual(['Soul', 'Rand', 'Soul']);
+    vi.advanceTimersByTime(askPartyAgainMs);
+    ask.onCharacter(inRoom(9));
+    expect(asked).toEqual(['Soul', 'Rand', 'Soul', 'Rand']);
   });
 
   it('starts over once the room has been read', () => {
