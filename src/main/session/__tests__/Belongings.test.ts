@@ -220,6 +220,30 @@ describe('what the banks told this character', () => {
     ]);
   });
 
+  /* Totals written before the HP and mana ranges were kept (2026-12-11) still read. */
+  it('reads totals and a baseline written before the ranges, with none read yet', () => {
+    const { vitals: _vitals, ...older } = { ...NO_TALLY, kills: 4 };
+    fs.mkdirSync(path.dirname(file), { recursive: true });
+    fs.writeFileSync(
+      file,
+      JSON.stringify({
+        version: 1,
+        realm: REALM,
+        banks: [],
+        stats: { savedAt: 1, tally: older },
+        statsBase: older
+      }),
+      'utf8'
+    );
+    const said: string[] = [];
+
+    const store = new Belongings({ file, realm: REALM, notify: (m: string) => said.push(m) });
+    expect(said).toEqual([]);
+    expect(store.recallStats()?.tally.kills).toBe(4);
+    expect(store.recallStats()?.tally.vitals).toEqual(NO_TALLY.vitals);
+    expect(store.recallStatsBase()?.vitals).toEqual(NO_TALLY.vitals);
+  });
+
   /* Nothing kept is not nothing banked, and a missing file is the first case. */
   it('starts empty and silent when there is no file yet', () => {
     const said: string[] = [];

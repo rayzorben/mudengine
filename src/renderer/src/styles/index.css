@@ -2522,42 +2522,42 @@ kbd {
    its parts; a level of caution or critical outranks it. */
 
 :where(.ring, .split, .histogram) [data-tone],
-:where(.sparkline, .stat-cell, .kpi, .viz-dot, .recency)[data-tone] {
+:where(.sparkline, .stat-cell, .kpi, .viz-dot, .recency, .range)[data-tone] {
   --viz: var(--accent);
 }
 
 :where(.ring, .split, .histogram) [data-tone='hp'],
-:where(.sparkline, .stat-cell, .kpi, .viz-dot, .recency)[data-tone='hp'],
+:where(.sparkline, .stat-cell, .kpi, .viz-dot, .recency, .range)[data-tone='hp'],
 :where(.ring, .split, .histogram) [data-tone='ok'],
-:where(.sparkline, .stat-cell, .kpi, .viz-dot, .recency)[data-tone='ok'],
+:where(.sparkline, .stat-cell, .kpi, .viz-dot, .recency, .range)[data-tone='ok'],
 :where(.ring, .split, .histogram) [data-tone='b'],
-:where(.sparkline, .stat-cell, .kpi, .viz-dot, .recency)[data-tone='b'] {
+:where(.sparkline, .stat-cell, .kpi, .viz-dot, .recency, .range)[data-tone='b'] {
   --viz: var(--ok);
 }
 
 :where(.ring, .split, .histogram) [data-tone='kai'],
-:where(.sparkline, .stat-cell, .kpi, .viz-dot, .recency)[data-tone='kai'],
+:where(.sparkline, .stat-cell, .kpi, .viz-dot, .recency, .range)[data-tone='kai'],
 :where(.ring, .split, .histogram) [data-tone='d'],
-:where(.sparkline, .stat-cell, .kpi, .viz-dot, .recency)[data-tone='d'] {
+:where(.sparkline, .stat-cell, .kpi, .viz-dot, .recency, .range)[data-tone='d'] {
   --viz: var(--marker);
 }
 
 :where(.ring, .split, .histogram) [data-tone='foe'],
-:where(.sparkline, .stat-cell, .kpi, .viz-dot, .recency)[data-tone='foe'],
+:where(.sparkline, .stat-cell, .kpi, .viz-dot, .recency, .range)[data-tone='foe'],
 :where(.ring, .split, .histogram) [data-tone='bad'],
-:where(.sparkline, .stat-cell, .kpi, .viz-dot, .recency)[data-tone='bad'] {
+:where(.sparkline, .stat-cell, .kpi, .viz-dot, .recency, .range)[data-tone='bad'] {
   --viz: var(--danger);
 }
 
 :where(.ring, .split, .histogram) [data-tone='warn'],
-:where(.sparkline, .stat-cell, .kpi, .viz-dot, .recency)[data-tone='warn'],
+:where(.sparkline, .stat-cell, .kpi, .viz-dot, .recency, .range)[data-tone='warn'],
 :where(.ring, .split, .histogram) [data-tone='c'],
-:where(.sparkline, .stat-cell, .kpi, .viz-dot, .recency)[data-tone='c'] {
+:where(.sparkline, .stat-cell, .kpi, .viz-dot, .recency, .range)[data-tone='c'] {
   --viz: var(--pending);
 }
 
 :where(.ring, .split, .histogram) [data-tone='quiet'],
-:where(.sparkline, .stat-cell, .kpi, .viz-dot, .recency)[data-tone='quiet'] {
+:where(.sparkline, .stat-cell, .kpi, .viz-dot, .recency, .range)[data-tone='quiet'] {
   --viz: var(--text-lo-quiet);
 }
 
@@ -3164,6 +3164,80 @@ kbd {
   flex-direction: column;
   gap: 3px;
   margin-bottom: 10px;
+}
+
+/* Where a figure has been on its scale (`RangeBar`): the band runs from the
+   least to the most, the mark is the mean. The mark stands past the track, so
+   the track clips nothing. */
+.range {
+  background: color-mix(in srgb, var(--text-lo) var(--tone-weak), transparent);
+  border-radius: var(--r-pill);
+  height: 8px;
+  min-width: 0;
+  position: relative;
+}
+
+.range-band {
+  background: color-mix(in srgb, var(--viz) 60%, transparent);
+  border-radius: inherit;
+  inset-block: 0;
+  min-width: 4px;
+  position: absolute;
+}
+
+.range-mean {
+  background: var(--text-hi);
+  border-radius: 1px;
+  inset-block: -3px;
+  position: absolute;
+  translate: -50% 0;
+  width: 2px;
+}
+
+/* The More face's HP and mana ranges: the statline's word and the bar on one
+   line, the three figures under the bar. */
+.vital-range {
+  align-items: center;
+  column-gap: 8px;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  padding-block: 3px;
+  row-gap: 4px;
+}
+
+.vital-range-word {
+  color: var(--text-hi);
+  font-family: var(--font-mono);
+  font-size: var(--font-micro);
+  font-weight: 600;
+}
+
+.vital-range-figures {
+  color: var(--text-lo);
+  display: flex;
+  font-size: var(--font-micro);
+  gap: 2px 12px;
+  grid-column: 2;
+  justify-content: space-between;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.vital-range-figures li {
+  display: flex;
+  gap: 5px;
+  white-space: nowrap;
+}
+
+.vital-range-figures em {
+  font-style: normal;
+}
+
+.vital-range-figures b {
+  color: var(--text-hi);
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
 }
 
 /* The Time face's split: one bar of the time in the realm, its slices in

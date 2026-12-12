@@ -41,6 +41,7 @@ import Icon from './Icon';
 import { tuning } from '../lib/tuning';
 import { duration, figure, percent } from '../lib/stats';
 import TimeFace, { timeCopyText } from './TimeFace';
+import VitalRanges, { vitalRows, vitalSpan, vitalText } from './VitalRanges';
 import LevelMeter, { levelPercent, levelReading } from './LevelMeter';
 import Kpi from './viz/Kpi';
 import Ring from './viz/Ring';
@@ -446,6 +447,7 @@ function StatsCard({ baseline, character, onReset, session, ...chrome }: StatsCa
   const { standing, owed } = experienceOf(progress);
   const levelInMs = levelIn(owed.value, expRate);
   const size = useCardSize();
+  const vitals = vitalRows(shown.vitals, character.vitals, now);
 
   /*
    * **Which rows exist is read from the session, not from the reset.**
@@ -585,6 +587,13 @@ function StatsCard({ baseline, character, onReset, session, ...chrome }: StatsCa
         second: average(shown.taken.damage, shown.taken.hits) ?? undefined,
         when: everHappened(tally.taken.hits)
       },
+      // HP and mana over the scope: least to most, and the mean over time.
+      ...vitals.map((row) => ({
+        key: row.key,
+        label: row.label,
+        value: vitalSpan(row),
+        second: t('cards.stats.avg', { mean: figure(row.mean, 1) })
+      })),
       {
         key: 'deflected',
         label: t('cards.stats.deflectedLabel'),
@@ -676,6 +685,7 @@ function StatsCard({ baseline, character, onReset, session, ...chrome }: StatsCa
   const copyMore = useCallback((): string => {
     return [
       ...rowLines(moreRows),
+      ...vitals.map(vitalText),
       ...(exchange === null
         ? []
         : [
@@ -685,7 +695,7 @@ function StatsCard({ baseline, character, onReset, session, ...chrome }: StatsCa
             })}`
           ])
     ].join('\n');
-  }, [moreRows, exchange, dealt, shown.taken.damage]);
+  }, [moreRows, vitals, exchange, dealt, shown.taken.damage]);
 
   const copyTime = useCallback((): string => timeCopyText(shown, Date.now()), [shown]);
 
@@ -812,6 +822,7 @@ function StatsCard({ baseline, character, onReset, session, ...chrome }: StatsCa
                   />
                 </div>
               )}
+              <VitalRanges rows={vitals} />
               {/* The shares that are a skill, once the thing has happened. */}
               {(everHappened(tally.sneakTried) || everHappened(tally.dealt.critical.hits)) && (
                 <div className="stats-rings from-medium">

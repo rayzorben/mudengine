@@ -6,7 +6,9 @@
  * player started being reached (`LoopEvents.lapBegun`), and a party member's
  * `@reset`. It is held in main beside the
  * totals, so a reset sent while no window is open still takes. See
- * `mudengine-automation` › *parts/remotes.md* for `@reset`.
+ * `mudengine-automation` › *parts/remotes.md* for `@reset`. The HP and mana
+ * ranges cannot be subtracted, so a reset starts them again in the totals
+ * themselves (`rebased`, `vitalRange.ts`).
  */
 import { t } from '../app/i18n';
 import { NO_BELONGINGS, type BelongingsSink } from '../../shared/belongings';
@@ -23,7 +25,8 @@ export class StatsBaseline implements CombatStatsBaseline {
   private held: CombatTally | null = null;
 
   constructor(
-    private readonly tally: () => CombatTally,
+    /** The totals to base on, their HP and mana ranges started again. Called once per reset. */
+    private readonly rebased: () => CombatTally,
     private readonly publish: (base: CombatTally | null) => void,
     private readonly notice: (message: string) => void
   ) {}
@@ -40,7 +43,7 @@ export class StatsBaseline implements CombatStatsBaseline {
   }
 
   rebase(): void {
-    this.held = this.tally();
+    this.held = this.rebased();
     this.store.rememberStatsBase(this.held);
     this.publish(this.held);
   }

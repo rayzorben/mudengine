@@ -5677,6 +5677,19 @@ cards:
       resting: Resting
     timeCaption: Time Analysis
     title: Combat Stats
+    # HP and mana since the last reset: the least and most the statline read
+    # and the average over time. The three vital words are the statline's own.
+    vital:
+      hp: HP
+      kai: KAI
+      mana: MA
+    vitalAvg: avg
+    vitalFigure: '{vital}: min {least}, avg {mean}, max {most}'
+    vitalMax: max
+    vitalMin: min
+    vitalsLabel:
+      one: '{vital}, min to max'
+      many: '{first} and {second}, min to max'
     willLevelLabel: Will level in
   stream:
     empty: No lines framed yet.

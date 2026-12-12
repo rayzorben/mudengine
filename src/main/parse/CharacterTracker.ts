@@ -118,9 +118,9 @@ import { Company } from './company';
 import { claimedBy, engagedBy, swingingAtMe, threatenedBy, vouchedFor } from './engagements';
 import { keepCurrent } from './keepCurrent';
 import { leftRoom, toldOfSteps } from './steps';
-import { freshTally, pastimeOf, trackTally } from './tally';
+import { freshTally, pastimeOf, recalledTally, trackTally } from './tally';
 import { KillRun } from './killRun';
-import { NO_TALLY, settleClocks, withPastime, type CombatTally } from '../../shared/tally';
+import { restartedVitals, settleClocks, withPastime, type CombatTally } from '../../shared/tally';
 import {
   withArrival,
   withFollowing,
@@ -561,7 +561,7 @@ export class CharacterTracker {
        * launch hands back the tally `leaveRealm` settled; a launch hands back
        * the file's, with any clock it left open closed at the write.
        */
-      tally: this.recalledTally(),
+      tally: recalledTally(this.belongings.recallStats()),
       room: lastRoom.recalledRoom(this.belongings.recallRoom(), this.world)
     };
     // A new connection is a new journey. Nothing on the old trail is known to
@@ -597,6 +597,12 @@ export class CharacterTracker {
   noteMoving(moving: boolean, at = Date.now()): void {
     this.moving = moving;
     this.keepTally(withPastime(this.state.tally, pastimeOf(this.state, moving), at));
+  }
+
+  /** The Combat Stats card's reset: the HP and mana ranges start again, and these are the totals to base on. */
+  rebasedTally(at = Date.now()): CombatTally {
+    this.keepTally(restartedVitals(this.state.tally, at));
+    return this.state.tally;
   }
 
   /** A tally moved outside `apply`, committed and written down; whether it moved. */
@@ -1069,17 +1075,6 @@ export class CharacterTracker {
       spellbook: this.belongings.recallSpellbook()?.map((spell) => ({ ...spell })) ?? null,
       abilities: this.belongings.recallAbilities()
     };
-  }
-
-  /**
-   * The totals as the record last kept them, with any clock it left open
-   * closed at the moment it was written: a launch that ended without the
-   * socket closing left `onlineSince` running, and the write is the last
-   * moment the client is known to have been in the realm.
-   */
-  private recalledTally(): CombatTally {
-    const kept = this.belongings.recallStats();
-    return kept === null ? NO_TALLY : settleClocks(kept.tally, kept.savedAt);
   }
 
   useBelongings(belongings: BelongingsSink): void {

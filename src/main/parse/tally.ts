@@ -16,13 +16,16 @@
 import type { Block } from '../../shared/blocks';
 import { coinNamed, type CharacterState } from '../../shared/character';
 import { COPPER_PER } from '../../shared/coins';
+import type { StatsRecord } from '../../shared/belongings';
 import {
   NO_TALLY,
   blowKind,
+  settleClocks,
   withArrival,
   withBlow,
   withPastime,
   withSample,
+  withVitals,
   type CombatTally,
   type Pastime
 } from '../../shared/tally';
@@ -251,7 +254,30 @@ export function trackTally(
     };
   }
 
-  return withPastime(next, pastimeOf(after, moving), block.at);
+  return withPastime(
+    withVitals(next, vitalsOf(after), block.at),
+    pastimeOf(after, moving),
+    block.at
+  );
+}
+
+/**
+ * HP and mana as the statline last gave them, for the ranges the card draws
+ * (`vitalRange.ts`), or null off the realm, where their clocks stop. Read off
+ * the state after every block, so no reducer that moves a vital is missed.
+ */
+function vitalsOf(state: CharacterState): Pick<CharacterState['vitals'], 'hp' | 'mana'> | null {
+  return state.phase === 'in-game' ? state.vitals : null;
+}
+
+/**
+ * The totals as the record last kept them, with any clock it left open
+ * closed at the moment it was written: a launch that ended without the
+ * socket closing left `onlineSince` running, and the write is the last
+ * moment the client is known to have been in the realm.
+ */
+export function recalledTally(kept: StatsRecord | null): CombatTally {
+  return kept === null ? NO_TALLY : settleClocks(kept.tally, kept.savedAt);
 }
 
 /**
@@ -282,5 +308,5 @@ export function freshTally(state: CharacterState, at: number, moving: boolean): 
     onlineSince: at,
     engagedSince: state.inCombat ? at : null
   };
-  return withPastime(opened, pastimeOf(state, moving), at);
+  return withPastime(withVitals(opened, vitalsOf(state), at), pastimeOf(state, moving), at);
 }

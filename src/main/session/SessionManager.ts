@@ -569,7 +569,7 @@ export class SessionManager {
         notice
       }
     );
-    const tally = () => this.tracker.current.tally;
+    const tally = () => this.tracker.rebasedTally();
     this.statsBaseline = new StatsBaseline(tally, (base) => this.sink.statsBase?.(base), notice);
     this.useRealm(players);
     // One interval for the session, armed here: `useRealm` runs on every dial, and a timer per

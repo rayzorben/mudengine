@@ -60,6 +60,7 @@ import {
 import { asQuestWatched, NOTHING_WATCHED, type QuestWatchedSink } from '../../shared/questWatched';
 import type { QuestWatched } from '../../shared/quests';
 import { combatTallyFault, settleClocks, type CombatTally } from '../../shared/tally';
+import { NO_VITAL_RANGES } from '../../shared/vitalRange';
 import type { GearLock, Loadout, WornSlot } from '../../shared/gear';
 import { isStashEntry, type Stash, type StashEntry } from '../../shared/stash';
 import { isCorpse, type Corpse, type Corpses } from '../../shared/corpses';
@@ -562,7 +563,8 @@ export class Belongings
     const fileName = path.basename(file);
     try {
       if (!fs.existsSync(file)) return null;
-      const mended = withoutZeroDurations(JSON.parse(fs.readFileSync(file, 'utf8')));
+      const read: unknown = JSON.parse(fs.readFileSync(file, 'utf8'));
+      const mended = withoutZeroDurations(withVitalRanges(read));
       const parsed = mended.value;
       const fault = belongingsFault(parsed);
       if (fault === null && mended.removed > 0) {
@@ -1027,6 +1029,31 @@ function withoutZeroDurations(parsed: unknown): { value: unknown; removed: numbe
   return {
     value: { ...(parsed as object), spellDurations: Object.fromEntries(kept) },
     removed: entries.length - kept.length
+  };
+}
+
+/**
+ * The parsed file with empty HP and mana ranges added to totals written before
+ * the ranges were kept, which `combatTallyFault` refuses, so the whole record
+ * would stop saving. The players' records are on a host this change cannot
+ * reach. Exemption from the no-legacy rule, 2026-12-11: remove it once every
+ * character's record has been loaded under this version.
+ */
+function withVitalRanges(parsed: unknown): unknown {
+  if (typeof parsed !== 'object' || parsed === null) return parsed;
+  const ranged = (tally: unknown): unknown =>
+    typeof tally === 'object' && tally !== null && !('vitals' in tally)
+      ? { ...tally, vitals: NO_VITAL_RANGES }
+      : tally;
+  const file = parsed as { stats?: unknown; statsBase?: unknown };
+  const stats =
+    typeof file.stats === 'object' && file.stats !== null
+      ? { ...file.stats, tally: ranged((file.stats as { tally?: unknown }).tally) }
+      : file.stats;
+  return {
+    ...file,
+    ...(stats === undefined ? {} : { stats }),
+    ...(file.statsBase === undefined ? {} : { statsBase: ranged(file.statsBase) })
   };
 }
 

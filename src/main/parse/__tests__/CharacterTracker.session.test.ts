@@ -87,6 +87,32 @@ describe('vitals', () => {
     expect(tracker.current.tally.doing).toBeNull();
   });
 
+  /* The Combat Stats card's HP and mana ranges, read off each statline. */
+  it('keeps the least and most of HP and mana, and starts them again at a reset', () => {
+    const tracker = play([
+      '[HP=100/MA=50]: ',
+      { wait: 2_000 },
+      '[HP=40/MA=50]: ',
+      { wait: 1_000 },
+      '[HP=70/MA=20]: '
+    ]);
+    expect(tracker.current.tally.vitals.hp).toMatchObject({ least: 40, most: 100, last: 70 });
+    expect(tracker.current.tally.vitals.mana).toMatchObject({ least: 20, most: 50, last: 20 });
+
+    const at = (tracker.current.updatedAt ?? 0) + 5_000;
+    const based = tracker.rebasedTally(at);
+    expect(based).toBe(tracker.current.tally);
+    expect(based.vitals.hp).toMatchObject({ from: at, least: 70, most: 70, ms: 0 });
+    expect(based.vitals.mana).toMatchObject({ from: at, least: 20, most: 20, ms: 0 });
+  });
+
+  it('stops the ranges when the socket closes, and reads no range for a class with no mana', () => {
+    const tracker = play(['[HP=31]: ']);
+    expect(tracker.current.tally.vitals.mana).toBeNull();
+    tracker.leaveRealm((tracker.current.updatedAt ?? 0) + 4_000);
+    expect(tracker.current.tally.vitals.hp).toMatchObject({ least: 31, ms: 4_000, since: null });
+  });
+
   it('counts a fight on the way, or a rest, as that rather than moving', () => {
     const here = play(['[HP=50]: ']).current;
     expect(pastimeOf(here, true)).toBe('moving');

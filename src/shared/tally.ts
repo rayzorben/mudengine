@@ -32,10 +32,22 @@
  * it, `settleClocks` closes what a gap left open), and only a reset noticed
  * and confirmed empties it. The Reset control is a *baseline* the reader
  * subtracts (`sinceBaseline`), which is what lets one published figure serve
- * both "since I arrived" and "since the last reset".
+ * both "since I arrived" and "since the last reset". The HP and mana ranges
+ * (`vitals`) are the one part restarted at a reset; `vitalRange.ts` says why.
  *
  * Dependency-free like everything in `shared/`.
  */
+import {
+  NO_VITAL_RANGES,
+  VITALS,
+  isVitalRanges,
+  rangeSince,
+  pausedRange,
+  restartedRange,
+  withReading,
+  type Vital,
+  type VitalRanges
+} from './vitalRange';
 
 /**
  * The kinds of landed blow this server's own text distinguishes.
@@ -117,7 +129,7 @@ export interface CombatTally {
   since: number | null;
   /**
    * Epoch ms the tally last moved: a blow, a coin, a fight or a visit
-   * beginning or ending. The moment a baseline dates the scope from.
+   * beginning or ending, or a reset. The moment a baseline dates the scope from.
    */
   at: number | null;
   /**
@@ -225,6 +237,11 @@ export interface CombatTally {
   away: readonly AwaySpell[];
   /** When the character left the realm, or null while in it and before the first visit. */
   leftAt: number | null;
+  /**
+   * The least, most and mean of HP and of mana since the last reset, or since
+   * the series began. Restarted at a reset, never subtracted (`vitalRange.ts`).
+   */
+  vitals: VitalRanges;
 }
 
 export const NO_TALLY: CombatTally = {
@@ -254,7 +271,8 @@ export const NO_TALLY: CombatTally = {
   onlineMs: 0,
   onlineSince: null,
   away: [],
-  leftAt: null
+  leftAt: null,
+  vitals: NO_VITAL_RANGES
 };
 
 /**
@@ -385,8 +403,55 @@ export function sinceBaseline(now: CombatTally, baseline: CombatTally | null): C
         : now.away
             .filter((spell) => spell.to > since)
             .map((spell) => ({ from: Math.max(spell.from, since), to: spell.to })),
-    leftAt: now.leftAt
+    leftAt: now.leftAt,
+    // Restarted at the reset, so never subtracted: the one that belongs to this scope.
+    vitals: mapVitals(now.vitals, (range, vital) =>
+      rangeSince(range, baseline.vitals[vital], since)
+    )
   };
+}
+
+/** The ranges with each one changed, and the same object when none moved. */
+function mapVitals(
+  ranges: VitalRanges,
+  change: (range: VitalRanges[Vital], vital: Vital) => VitalRanges[Vital]
+): VitalRanges {
+  const next = Object.fromEntries(
+    VITALS.map((vital) => [vital, change(ranges[vital], vital)])
+  ) as VitalRanges;
+  return VITALS.every((vital) => next[vital] === ranges[vital]) ? ranges : next;
+}
+
+/** The tally with its ranges changed, and the same tally when none moved. */
+function withRanges(tally: CombatTally, vitals: VitalRanges): CombatTally {
+  return vitals === tally.vitals ? tally : { ...tally, vitals };
+}
+
+/**
+ * The tally after the statline's figures at `at`. Null for both is a moment
+ * off the realm, which stops the ranges' clocks.
+ */
+export function withVitals(
+  tally: CombatTally,
+  read: Record<Vital, number | null> | null,
+  at: number
+): CombatTally {
+  return withRanges(
+    tally,
+    mapVitals(tally.vitals, (range, vital) => withReading(range, read?.[vital] ?? null, at))
+  );
+}
+
+/**
+ * The tally with its HP and mana ranges started again at `at`: the Combat
+ * Stats card's reset. A series that has begun is dated to the reset, since
+ * `at` is the moment a baseline's scope runs from, and `rangeSince` drops a
+ * range that began before it. Nothing to restart before the series begins.
+ */
+export function restartedVitals(tally: CombatTally, at: number): CombatTally {
+  if (tally.since === null) return tally;
+  const vitals = mapVitals(tally.vitals, (range) => restartedRange(range, at));
+  return { ...tally, at: Math.max(tally.at ?? at, at), vitals };
 }
 
 /** A running total of intervals: the settled ones, and when the open one began. */
@@ -637,11 +702,13 @@ export function onlineFor(tally: CombatTally, now: number): number {
  * hours the client sat disconnected as time in the realm, or in a fight.
  */
 export function settleClocks(tally: CombatTally, at: number): CombatTally {
+  const vitals = mapVitals(tally.vitals, (range) => pausedRange(range, at));
   if (tally.engagedSince === null && tally.onlineSince === null && tally.doing === null) {
-    return tally;
+    return withRanges(tally, vitals);
   }
   return {
     ...withPastime(tally, null, at),
+    vitals,
     at: tally.at,
     engagedMs:
       tally.engagedMs + (tally.engagedSince === null ? 0 : Math.max(0, at - tally.engagedSince)),
@@ -691,6 +758,7 @@ export function combatTallyFault(value: unknown): string | null {
   if (!isBlowTally(tally['taken'])) return 'taken';
   if (!isSpent(tally['spent'])) return 'spent';
   if (!(tally['doing'] === null || isDoing(tally['doing']))) return 'doing';
+  if (!isVitalRanges(tally['vitals'])) return 'vitals';
   const dealt = tally['dealt'];
   if (typeof dealt !== 'object' || dealt === null) return 'dealt';
   const kind = BLOW_KINDS.find((blow) => !isBlowTally((dealt as Record<string, unknown>)[blow]));
