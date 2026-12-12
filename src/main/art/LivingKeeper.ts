@@ -4,7 +4,8 @@
  * loop made from that still, each from disk when kept there, else asked of
  * the art server, which draws them on another machine one at a time. Asked
  * once for each drawn portrait; new facts stop what is under way, and the
- * portrait drawn for them starts it again.
+ * portrait drawn for them starts it again. While a stand-in's loop plays
+ * (todo 20261210-2329-01), the film still waits for its own loop.
  */
 import type {
   LivingSource,
@@ -13,6 +14,7 @@ import type {
   PortraitFacts
 } from '../../shared/portrait';
 import { errorMessage } from '../../shared/values';
+import type { FilmFacts } from './filmFacts';
 import type { Drawn, DrawnCache, Loop, LoopCache, Picture, PictureCache } from './pictureCache';
 import { askAndKeep, loopIn, pictureIn, type StageAnswer } from './stagedAsk';
 
@@ -24,8 +26,11 @@ export interface LivingShown {
 
 /** What a character's portrait keeper hands its drawn portraits to. */
 export interface LivingPortrait {
-  /** The portrait for these facts is shown: its film still and idle loop are wanted, for this asker. */
-  develop(facts: PortraitFacts, hash: string, asker: PortraitAsker | null): void;
+  /**
+   * The portrait for these facts is shown: its film still and idle loop are wanted, for this
+   * asker. `playing`: a stand-in's loop is playing, so the film still waits for its own loop.
+   */
+  develop(facts: PortraitFacts, hash: string, asker: PortraitAsker | null, playing?: boolean): void;
   /** Another portrait is wanted, or none: what was under way is not. */
   stop(): void;
 }
@@ -34,6 +39,8 @@ export interface LivingKeeperDeps {
   source: LivingSource;
   films: PictureCache;
   loops: LoopCache;
+  /** The facts each kept film was drawn from. */
+  filmFacts: FilmFacts;
   /** `art.enabled`, read through. */
   enabled(): boolean;
   /** A line in the session's activity log: a stage asked for, refused or not reached. */
@@ -47,6 +54,7 @@ interface Developing {
   facts: PortraitFacts;
   hash: string;
   asker: PortraitAsker | null;
+  playing: boolean;
 }
 
 const SAID: Record<LivingStage, string> = { film: 'film still', idle: 'idle loop' };
@@ -62,11 +70,11 @@ export class LivingKeeper implements LivingPortrait {
     private readonly shown: LivingShown
   ) {}
 
-  develop(facts: PortraitFacts, hash: string, asker: PortraitAsker | null): void {
+  develop(facts: PortraitFacts, hash: string, asker: PortraitAsker | null, playing = false): void {
     if (hash === this.hash) return;
     this.hash = hash;
     const mine = ++this.generation;
-    this.deps.track(this.run({ facts, hash, asker }, () => mine !== this.generation));
+    this.deps.track(this.run({ facts, hash, asker, playing }, () => mine !== this.generation));
   }
 
   stop(): void {
@@ -75,13 +83,26 @@ export class LivingKeeper implements LivingPortrait {
   }
 
   private async run(portrait: Developing, gone: () => boolean): Promise<void> {
-    const { hash } = portrait;
+    const { facts, hash, playing } = portrait;
     try {
       const film = await this.stage(portrait, 'film', gone, this.deps.films, pictureIn);
       if (film === null || gone()) return;
-      this.shown.film(film);
+      await this.deps.filmFacts
+        .note(hash, facts)
+        .catch((error: unknown) =>
+          this.deps.record(`living portrait ${hash}: facts not noted: ${errorMessage(error)}`)
+        );
+      if (gone()) return;
+      if (playing) this.deps.record(`film still ${hash} held until its loop: a stand-in plays`);
+      else this.shown.film(film);
       const loop = await this.stage(portrait, 'idle', gone, this.deps.loops, loopIn);
-      if (loop === null || gone()) return;
+      if (gone()) return;
+      // A stand-in's loop played until now; without a loop of its own the film shows still.
+      if (playing) this.shown.film(film);
+      if (loop === null) {
+        if (playing) this.deps.record(`film still ${hash} shown without its loop`);
+        return;
+      }
       this.shown.loop(loop);
     } catch (error) {
       // A disk error: recorded, and tried again for the next portrait drawn.

@@ -15,6 +15,7 @@ import type { Home } from '../app/home';
 import { t } from '../app/i18n';
 import { ArtClient } from './ArtClient';
 import { ART_TOKEN_FILE, artTokensAt } from './artToken';
+import { FilmFacts } from './filmFacts';
 import { lastPortraitAt, LoopCache, PictureCache } from './pictureCache';
 import { Portraits } from './Portraits';
 import { solveOnWorker } from './proofOfWork';
@@ -78,6 +79,7 @@ export function wireArt(deps: ArtDeps): Art {
       ),
       films: new PictureCache(deps.home.state('art', 'films'), () => tuning().art.filmsKept),
       loops: new LoopCache(deps.home.state('art', 'loops'), () => tuning().art.loopsKept),
+      filmFacts: new FilmFacts(deps.home.state('art', 'film-facts')),
       lastFor: (id) => lastPortraitAt(deps.home.record('portrait', id)),
       enabled: () => deps.settings().enabled,
       everyMs: () => tuning().art.newPortraitEveryMs,

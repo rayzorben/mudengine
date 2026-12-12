@@ -3,6 +3,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
+import type { StandIn } from '../filmFacts';
 import type { LivingShown } from '../LivingKeeper';
 import { PortraitKeeper } from '../PortraitKeeper';
 import { lastPortraitAt, PictureCache } from '../pictureCache';
@@ -155,6 +156,10 @@ describe('when a portrait is asked for', () => {
   let living: string[];
   /** Where that living portrait shows its stages. */
   let shown: LivingShown;
+  /** What the living portrait offers to stand in for a drawn one. */
+  let standIn: StandIn | null;
+  /** Each develop's `playing`. */
+  let playing: (boolean | undefined)[];
 
   /** Each keeper writes into its own test's lists. */
   const keeper = () => {
@@ -174,13 +179,15 @@ describe('when a portrait is asked for', () => {
       publish: (view) => ownPublished.push(view),
       say: (message) => ownSaid.push(message),
       record: (text) => ownRecorded.push(text),
+      standIn: async () => standIn,
       living: (into) => {
         shown = into;
         const ownLiving = living;
         return {
-          develop: (_facts, hash, asker) => {
+          develop: (_facts, hash, asker, isPlaying) => {
             ownLiving.push(hash);
             askers.push(asker);
+            playing.push(isPlaying);
           },
           stop: () => void ownLiving.push('stop')
         };
@@ -214,6 +221,8 @@ describe('when a portrait is asked for', () => {
     everyMs = 0;
     made = [];
     living = [];
+    standIn = null;
+    playing = [];
   });
   // A draw writes the last portrait after it shows; removing the folder before that
   // write landed failed with ENOTEMPTY (CI, 2026-11-03).
@@ -286,6 +295,44 @@ describe('when a portrait is asked for', () => {
     expect(published.slice(pushes)).toEqual([
       { status: { kind: 'drawn' }, loop: one.current().loop }
     ]);
+    one.dispose();
+  });
+
+  it('shows the closest living portrait in place of the drawn one, its loop playing', async () => {
+    const film = new Uint8Array([0x52, 0x49, 0x46, 0x46, 7]);
+    const loop = new Uint8Array([0, 0, 0, 8, 0x66, 0x74, 0x79, 0x70]);
+    standIn = {
+      film: { bytes: film, type: 'image/webp' },
+      loop: { bytes: loop, type: 'video/mp4' }
+    };
+    const one = keeper();
+    one.observe(PROBE);
+    await until(drawn(one));
+    expect(one.current().picture).toBe(
+      `data:image/webp;base64,${Buffer.from(film).toString('base64')}`
+    );
+    expect(one.current().loop).toBe(
+      `data:video/mp4;base64,${Buffer.from(loop).toString('base64')}`
+    );
+    expect(playing).toEqual([true]);
+    // A save is of the drawn portrait, not the stand-in.
+    expect(one.picture()?.bytes).toEqual(PICTURE);
+    // The same film shown again keeps its loop; its own film still drops it.
+    shown.film({ bytes: film, type: 'image/webp' });
+    expect(one.current().loop).not.toBeNull();
+    shown.film({ bytes: new Uint8Array([0x52, 0x49, 0x46, 0x46, 8]), type: 'image/webp' });
+    expect(one.current().loop).toBeNull();
+    one.dispose();
+  });
+
+  it('shows the drawn portrait when nothing stands in', async () => {
+    const one = keeper();
+    one.observe(PROBE);
+    await until(drawn(one));
+    expect(one.current().picture).toBe(
+      `data:image/webp;base64,${Buffer.from(PICTURE).toString('base64')}`
+    );
+    expect(playing).toEqual([false]);
     one.dispose();
   });
 

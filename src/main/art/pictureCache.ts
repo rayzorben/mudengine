@@ -29,7 +29,8 @@ const LOOPS: Record<Loop['type'], string> = { 'video/mp4': '.mp4' };
 export function dataUrlOf(drawn: Drawn<string>): string {
   return `data:${drawn.type};base64,${Buffer.from(drawn.bytes).toString('base64')}`;
 }
-const HASH = /^[0-9a-f]{32}$/;
+/** A portrait's facts hash, as each drawing of it is kept under. */
+export const HASH = /^[0-9a-f]{32}$/;
 
 /** Drawings of one kind on disk, each under its hash, the newest `kept`. */
 export class DrawnCache<T extends string> {
@@ -51,6 +52,24 @@ export class DrawnCache<T extends string> {
       }
     }
     return null;
+  }
+
+  /** The hash of every drawing kept. */
+  async hashes(): Promise<Set<string>> {
+    let names: string[];
+    try {
+      names = await fs.promises.readdir(this.dir);
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code === 'ENOENT') return new Set();
+      throw new Error(`the kept pictures could not be listed: ${errorMessage(error)}`);
+    }
+    const extensions: string[] = Object.values(this.extensions);
+    return new Set(
+      names.flatMap((name) => {
+        const extension = extensions.find((one) => name.endsWith(one));
+        return extension === undefined ? [] : [name.slice(0, -extension.length)];
+      })
+    );
   }
 
   async put(hash: string, drawn: Drawn<T>): Promise<void> {

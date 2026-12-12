@@ -12,6 +12,7 @@ import type {
   PortraitSource,
   PortraitView
 } from '../../shared/portrait';
+import { closestKept, type FilmFacts } from './filmFacts';
 import { LivingKeeper } from './LivingKeeper';
 import type { LastPortrait, LoopCache, Picture, PictureCache } from './pictureCache';
 import { PortraitKeeper } from './PortraitKeeper';
@@ -24,6 +25,8 @@ export interface PortraitsDeps {
   films: PictureCache;
   /** Idle loops, the same. */
   loops: LoopCache;
+  /** The facts each kept film was drawn from, for the closest to stand in. */
+  filmFacts: FilmFacts;
   /** The character's own record of its last portrait. */
   lastFor(id: SessionId): LastPortrait;
   enabled(): boolean;
@@ -49,12 +52,24 @@ export class Portraits {
           publish: (change) => deps.publish(id, change),
           say: (message) => deps.say(id, message),
           record: (text) => deps.record(id, text),
+          standIn: (facts, hash) =>
+            closestKept(
+              {
+                films: deps.films,
+                loops: deps.loops,
+                filmFacts: deps.filmFacts,
+                record: (text) => deps.record(id, text)
+              },
+              facts,
+              hash
+            ),
           living: (shown, track) =>
             new LivingKeeper(
               {
                 source: deps.source,
                 films: deps.films,
                 loops: deps.loops,
+                filmFacts: deps.filmFacts,
                 enabled: () => deps.enabled(),
                 record: (text) => deps.record(id, text),
                 track

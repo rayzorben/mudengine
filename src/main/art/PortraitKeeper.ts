@@ -23,6 +23,7 @@ import {
 import { clockOf, errorMessage } from '../../shared/values';
 import { InFlight } from '../app/inFlight';
 import { AskLedger } from './AskLedger';
+import type { StandIn } from './filmFacts';
 import type { LivingPortrait, LivingShown } from './LivingKeeper';
 import {
   dataUrlOf,
@@ -49,6 +50,11 @@ export interface PortraitKeeperDeps {
   say(message: string): void;
   /** A line in the session's activity log: an ask sent, held or let go. */
   record(text: string): void;
+  /**
+   * The kept film and loop to show for these facts in place of the drawn portrait while their
+   * own are made (todo 20261210-2329-01), else null.
+   */
+  standIn(facts: PortraitFacts, hash: string): Promise<StandIn | null>;
   /** The living portrait shown portraits become, showing its stages here. */
   living(shown: LivingShown, track: (work: Promise<void>) => void): LivingPortrait;
 }
@@ -80,8 +86,12 @@ export class PortraitKeeper {
     this.now = deps.now ?? Date.now;
     this.living = deps.living(
       {
-        // The film still changes the picture, never why it is the one shown.
-        film: (picture) => this.show(picture, false, this.view.loop),
+        // The film still changes the picture, never why it is the one shown. A loop plays on
+        // only over the picture it was made from.
+        film: (picture) => {
+          const same = dataUrlOf(picture) === this.view.picture;
+          this.show(picture, false, same ? this.view.loop : null);
+        },
         loop: (loop) => this.set({ ...this.view, loop: dataUrlOf(loop) })
       },
       (work) => void this.working.track(work)
@@ -205,10 +215,19 @@ export class PortraitKeeper {
       const got = await get();
       if (this.disposed) return;
       if ('bytes' in got) {
-        this.show(got);
+        // The closest living portrait kept stays up rather than the drawn one while this one's
+        // film still and loop are made (todo 20261210-2329-01).
+        const standIn = await this.deps.standIn(facts, hash);
+        if (this.disposed) return;
+        if (standIn === null) this.show(got);
+        else {
+          this.show(standIn.film, true, standIn.loop === null ? null : dataUrlOf(standIn.loop));
+          // A save is of this character's portrait, not of the one standing in for it.
+          this.shown = got;
+        }
         // Another portrait's film still or loop still under way is let go here, not when new
         // facts are first seen: those may be held for the hour while this portrait stays shown.
-        this.living.develop(facts, hash, this.asker());
+        this.living.develop(facts, hash, this.asker(), standIn?.loop != null);
         this.record = { ...this.record, hash };
         await this.deps.last.write(this.record);
       } else {

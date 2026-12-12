@@ -1,9 +1,13 @@
-/* Todo 20261209-1200-01: a drawn portrait becomes a film still, then an idle loop. */
+/*
+ * Todo 20261209-1200-01: a drawn portrait becomes a film still, then an idle loop. Todo
+ * 20261210-2329-01: the closest kept ones stand in while they are made.
+ */
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { closestKept, FilmFacts } from '../filmFacts';
 import { LivingKeeper } from '../LivingKeeper';
 import { LoopCache, PictureCache, type Loop, type Picture } from '../pictureCache';
 import type { LivingResult, LivingStage, PortraitFacts } from '../../../shared/portrait';
@@ -12,9 +16,19 @@ const FACTS = {
   race: 'Nekojin',
   class: 'Ninja',
   gender: 'androgynous',
-  gear: []
+  gear: [
+    { slot: 'Head', item: 'runed cowl' },
+    { slot: 'Torso', item: 'runed robes' },
+    { slot: 'Hands', item: 'silver gloves' }
+  ]
 } as unknown as PortraitFacts;
+/** The same character in another hat. */
+const MITRE = {
+  ...FACTS,
+  gear: [{ slot: 'Head', item: 'holy miter' }, ...FACTS.gear.slice(1)]
+} as PortraitFacts;
 const HASH = '0123456789abcdef0123456789abcdef';
+const OTHER = `${HASH.slice(0, 31)}1`;
 const FILM = new Uint8Array([0x52, 0x49, 0x46, 0x46, 1]);
 const LOOP = new Uint8Array([0, 0, 0, 8, 0x66, 0x74, 0x79, 0x70]);
 
@@ -31,6 +45,8 @@ describe('a living portrait', () => {
   let enabled: boolean;
   /** Each answer waits on it: a test that stops mid-ask holds it. */
   let held: Promise<void>;
+  /** Each ask and each stage shown, in order. */
+  let events: string[];
 
   const keeper = () =>
     new LivingKeeper(
@@ -38,6 +54,7 @@ describe('a living portrait', () => {
         source: {
           livingOf: async (_facts, stage, _gone, asker) => {
             asked.push(stage);
+            events.push(`ask ${stage}`);
             askers.push(asker?.name ?? null);
             await held;
             return answers[stage];
@@ -45,13 +62,35 @@ describe('a living portrait', () => {
         },
         films: new PictureCache(path.join(dir, 'films'), () => 10),
         loops: new LoopCache(path.join(dir, 'loops'), () => 10),
+        filmFacts: new FilmFacts(path.join(dir, 'film-facts')),
         enabled: () => enabled,
         record: (text) => recorded.push(text),
         track: (one) => work.push(one)
       },
-      { film: (picture) => films.push(picture), loop: (loop) => loops.push(loop) }
+      {
+        film: (picture) => {
+          films.push(picture);
+          events.push('film');
+        },
+        loop: (loop) => {
+          loops.push(loop);
+          events.push('loop');
+        }
+      }
     );
   const settled = () => Promise.all(work);
+  /** The closest kept film for these facts, from the same folders the keepers keep in. */
+  const standIn = (facts: PortraitFacts, hash: string) =>
+    closestKept(
+      {
+        films: new PictureCache(path.join(dir, 'films'), () => 10),
+        loops: new LoopCache(path.join(dir, 'loops'), () => 10),
+        filmFacts: new FilmFacts(path.join(dir, 'film-facts')),
+        record: (text) => recorded.push(text)
+      },
+      facts,
+      hash
+    );
 
   beforeEach(() => {
     dir = fs.mkdtempSync(path.join(os.tmpdir(), 'living-'));
@@ -67,6 +106,7 @@ describe('a living portrait', () => {
     work = [];
     enabled = true;
     held = Promise.resolve();
+    events = [];
   });
   afterEach(async () => {
     await settled();
@@ -155,5 +195,77 @@ describe('a living portrait', () => {
     await settled();
     expect(asked).toEqual([]);
     expect(films).toHaveLength(1);
+  });
+
+  it('stands in the closest film and loop kept for the same race, class and gender', async () => {
+    keeper().develop(FACTS, HASH, null);
+    await settled();
+    const kept = await standIn(MITRE, OTHER);
+    expect(kept?.film.bytes).toEqual(FILM);
+    expect(kept?.loop?.bytes).toEqual(LOOP);
+    expect(
+      recorded.some((line) => line.startsWith(`living portrait ${OTHER}: ${HASH} stands in,`))
+    ).toBe(true);
+    expect(await standIn({ ...MITRE, class: 'Priest' } as PortraitFacts, OTHER)).toBeNull();
+    expect(await standIn({ ...MITRE, gender: 'male' } as PortraitFacts, OTHER)).toBeNull();
+  });
+
+  it('stands in the film sharing the most gear', async () => {
+    const far = { ...FACTS, gear: [{ slot: 'Head', item: 'holy miter' }] } as PortraitFacts;
+    answers.film = { kind: 'picture', bytes: new Uint8Array([1]), type: 'image/webp' };
+    keeper().develop(far, OTHER, null);
+    await settled();
+    answers.film = { kind: 'picture', bytes: FILM, type: 'image/webp' };
+    keeper().develop(FACTS, HASH, null);
+    await settled();
+    const mitreHash = `${HASH.slice(0, 31)}2`;
+    expect((await standIn(MITRE, mitreHash))?.film.bytes).toEqual(FILM);
+  });
+
+  it('drops the facts of a film no longer kept', async () => {
+    keeper().develop(FACTS, HASH, null);
+    await settled();
+    // The positive control: the film's facts were noted.
+    expect(fs.existsSync(path.join(dir, 'film-facts', `${HASH}.json`))).toBe(true);
+    fs.rmSync(path.join(dir, 'films', `${HASH}.webp`));
+    // Past the minute a fresh note is left for.
+    const old = new Date(Date.now() - 120_000);
+    fs.utimesSync(path.join(dir, 'film-facts', `${HASH}.json`), old, old);
+    expect(await standIn(MITRE, OTHER)).toBeNull();
+    expect(fs.existsSync(path.join(dir, 'film-facts', `${HASH}.json`))).toBe(false);
+  });
+
+  it('holds the new film still until its loop while a stand-in plays', async () => {
+    keeper().develop(MITRE, OTHER, null, true);
+    await settled();
+    expect(events).toEqual(['ask film', 'ask idle', 'film', 'loop']);
+  });
+
+  it('shows the film still at once with nothing playing', async () => {
+    keeper().develop(MITRE, OTHER, null);
+    await settled();
+    expect(events).toEqual(['ask film', 'film', 'ask idle', 'loop']);
+  });
+
+  it('shows the new film still alone when its loop is refused while a stand-in plays', async () => {
+    answers.idle = { kind: 'refused', reason: 'the queue is full' };
+    keeper().develop(MITRE, OTHER, null, true);
+    await settled();
+    expect(events).toEqual(['ask film', 'ask idle', 'film']);
+  });
+
+  it('stands in one with its loop over an equally close one without', async () => {
+    const twin = `${HASH.slice(0, 31)}3`;
+    keeper().develop(FACTS, HASH, null);
+    await settled();
+    // The one without its loop is the newer, so the loop alone puts the other first.
+    answers.idle = { kind: 'refused', reason: 'the queue is full' };
+    keeper().develop(FACTS, twin, null);
+    await settled();
+    const later = new Date(Date.now() + 60_000);
+    fs.utimesSync(path.join(dir, 'film-facts', `${twin}.json`), later, later);
+    // The positive control: only one of the two has its loop.
+    expect(fs.existsSync(path.join(dir, 'loops', `${twin}.mp4`))).toBe(false);
+    expect((await standIn(MITRE, OTHER))?.loop?.bytes).toEqual(LOOP);
   });
 });
