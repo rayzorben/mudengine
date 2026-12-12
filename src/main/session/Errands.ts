@@ -79,6 +79,7 @@ import {
   type CarriedItem,
   type CharacterState
 } from '../../shared/character';
+import { copiesCarried } from '../../shared/charges';
 import { chargedInCopper, wealthOf } from '../../shared/coins';
 import { type AutomationConfig } from '../../shared/config';
 import { type SupplyItem } from '../../shared/packConfig';
@@ -291,6 +292,8 @@ export interface ErrandsSession {
   rated(state: CharacterState): HuntRating;
   /** The carried weapon the gear sets wear for a backstab, or null (`EquipmentManager.backstabWeapon`). */
   backstabWeapon(): CarriedItem | null;
+  /** The items the wire said have no uses left, by bare name (`ItemCharges.spent`). */
+  spent(): readonly string[];
   /** The room a MegaMUD code names on this realm (`RoomNicknames`), or null. */
   roomCoded(code: string): RoomReference | null;
   notice: NoticeSink;
@@ -1038,6 +1041,8 @@ export class Errands implements SessionModule {
       // And the room spells a worn item negates, which cost nothing.
       ward,
       ...pack,
+      // And the carried items the wire said have no uses left, which no way uses.
+      usedUp: this.usedUpNow(state),
       refused: this.refusedNow(),
       ...(preferring ? { preferred: this.preferredEdges() } : {}),
       // What waits in each room, against this character as they stand now.
@@ -2241,6 +2246,24 @@ export class Errands implements SessionModule {
    */
   packContents(state: CharacterState): { keys: number[]; packKnown: boolean } {
     return { keys: state.inventory.rows, packKnown: state.inventory.listedAt !== null };
+  }
+
+  /**
+   * The rows of the carried items whose uses the wire said are gone
+   * (`ItemCharges.spent`), for `Traveller.usedUp`. By the pack's own rows, so
+   * a name two rows share names neither. With two copies carried the count
+   * read is one copy's and nothing says which, so the item is left out and
+   * its way is offered as with the count unread.
+   */
+  private usedUpNow(state: CharacterState): number[] {
+    const spent = this.session.spent();
+    if (spent.length === 0 || this.world === undefined) return [];
+    const named = this.world.itemsNamed(spent);
+    return spent.flatMap((name) => {
+      const id = named[name]?.id;
+      if (id === undefined || !state.inventory.rows.includes(id)) return [];
+      return copiesCarried(state.inventory.items, name) === 1 ? [id] : [];
+    });
   }
 
   /**

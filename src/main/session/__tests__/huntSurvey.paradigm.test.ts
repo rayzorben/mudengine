@@ -76,6 +76,7 @@ describe.skipIf(!fs.existsSync(file))('the hunting survey on the shipped Paradig
           mobKnown: () => unrun,
           fightsRun: '-'
         }),
+        spent: () => [],
         notice: () => undefined
       } as unknown as ErrandsSession
     );

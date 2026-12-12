@@ -23,6 +23,7 @@ function errands(notices: string[]): Errands {
     {
       config: () => DEFAULT_CONFIG.automation,
       family: () => 'greatermud',
+      spent: () => [],
       notice: (text: string) => notices.push(text)
     } as unknown as ErrandsSession
   );

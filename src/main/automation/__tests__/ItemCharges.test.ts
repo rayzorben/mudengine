@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 
 import { domainOf, type Block, type BlockType } from '../../../shared/blocks';
+import { EMPTY_CHARACTER, type CharacterState } from '../../../shared/character';
 import type { WorldItem } from '../../../shared/world';
 import type { Intent } from '../CommandQueue';
 import { ItemCharges } from '../ItemCharges';
@@ -14,7 +15,16 @@ const ITEMS: Record<string, WorldItem> = {
     retains: true,
     abilities: [[121, 3]]
   },
-  'bone necklace': { id: 2, name: 'bone necklace', uses: 10, retains: true, abilities: [[121, 5]] }
+  'bone necklace': { id: 2, name: 'bone necklace', uses: 10, retains: true, abilities: [[121, 5]] },
+  // Paradigm's token (5 uses, kept at none, lands in a room) and a potion destroyed at none.
+  'token of silvermere': {
+    id: 3,
+    name: 'token of Silvermere',
+    uses: 5,
+    retains: true,
+    lands: '1/9'
+  },
+  'potion of levitation': { id: 4, name: 'potion of levitation', uses: 1, lands: '9/1' }
 };
 
 let seq = 0;
@@ -36,10 +46,21 @@ let queued: Intent[];
 let charges: ItemCharges;
 /** `automation.asks.itemUses`, as the session's settings say it. */
 let itemUses: boolean;
+/** `automation.asks.itemUsesMinutes`, and the clock it is read against. */
+let itemUsesMinutes: number;
+let now: number;
+
+/** A character carrying `names`, as a pack listing leaves the state. */
+function carrying(names: string[], inCombat = false): CharacterState {
+  const items = names.map((name) => ({ name })) as CharacterState['inventory']['items'];
+  return { ...EMPTY_CHARACTER, inCombat, inventory: { ...EMPTY_CHARACTER.inventory, items } };
+}
 
 beforeEach(() => {
   queued = [];
   itemUses = true;
+  itemUsesMinutes = 180;
+  now = 1_000_000;
   charges = new ItemCharges(
     {
       enqueue: (intent) => {
@@ -48,7 +69,8 @@ beforeEach(() => {
       }
     },
     () => ({ itemsNamed: (names) => Object.fromEntries(names.map((name) => [name, ITEMS[name]])) }),
-    () => ({ asks: { itemUses } })
+    () => ({ asks: { itemUses, itemUsesMinutes } }),
+    () => now
   );
 });
 
@@ -120,6 +142,79 @@ describe('the uses left on a charged item', () => {
     charges.reset();
     charges.lookOnce('cloak of faith', 'test');
     expect(queued).toHaveLength(2);
+  });
+
+  it('looks at a carried token on a pack listing, and again once the look is three hours old', () => {
+    const pack = carrying(['token of Silvermere', 'cloak of faith', 'potion of levitation']);
+    charges.onListing(pack);
+    // Only the item kept at none whose use lands in a room: the cloak blesses, the potion is destroyed.
+    expect(queued.map((intent) => intent.command)).toEqual(['look token of Silvermere']);
+    sendAll();
+    charges.onBlock(block('item-uses-left', { uses: '0' }));
+    expect(charges.spent()).toEqual(['token of silvermere']);
+    now += 179 * 60_000;
+    charges.onListing(pack);
+    expect(queued).toEqual([]);
+    now += 60_000;
+    charges.onListing(pack);
+    expect(queued.map((intent) => intent.command)).toEqual(['look token of Silvermere']);
+  });
+
+  it('offers the look again at the next listing when the queue did not send it', () => {
+    const pack = carrying(['token of Silvermere']);
+    charges.onListing(pack);
+    queued = [];
+    charges.onListing(pack);
+    expect(queued).toHaveLength(1);
+    sendAll();
+    charges.onListing(pack);
+    expect(queued).toEqual([]);
+  });
+
+  it('looks at no token during a fight, with the setting off, or again at 0 minutes', () => {
+    const pack = carrying(['token of Silvermere']);
+    charges.onListing(carrying(['token of Silvermere'], true));
+    itemUses = false;
+    charges.onListing(pack);
+    expect(queued).toEqual([]);
+    // The positive control: the same pack out of the fight, the setting on.
+    itemUses = true;
+    itemUsesMinutes = 0;
+    charges.onListing(pack);
+    expect(queued).toHaveLength(1);
+    sendAll();
+    now += 24 * 60 * 60_000;
+    charges.onListing(pack);
+    expect(queued).toEqual([]);
+  });
+
+  it('counts a use a walk sent down, and looks again at the next listing', () => {
+    const pack = carrying(['token of Silvermere']);
+    charges.onListing(pack);
+    sendAll();
+    charges.onBlock(block('item-uses-left', { uses: '1' }));
+    expect(charges.spent()).toEqual([]);
+    charges.stepping('n');
+    expect(charges.usesLeft('token of Silvermere')).toBe(1);
+    charges.stepping('use token of Silvermere');
+    expect(charges.spent()).toEqual(['token of silvermere']);
+    charges.onListing(pack);
+    expect(queued.map((intent) => intent.command)).toEqual(['look token of Silvermere']);
+  });
+
+  it('forgets a count when a copy comes or goes, and looks again', () => {
+    const one = carrying(['token of Silvermere']);
+    charges.onListing(one);
+    sendAll();
+    charges.onBlock(block('item-uses-left', { uses: '0' }));
+    // The positive control: the same pack listed again keeps the count and asks nothing.
+    charges.onListing(one);
+    expect(charges.spent()).toEqual(['token of silvermere']);
+    expect(queued).toEqual([]);
+    // A second token bought: the 0 was one copy's.
+    charges.onListing(carrying(['token of Silvermere', 'token of Silvermere']));
+    expect(charges.spent()).toEqual([]);
+    expect(queued.map((intent) => intent.command)).toEqual(['look token of Silvermere']);
   });
 
   it('looks at nothing while Look at Charged Items is off', () => {

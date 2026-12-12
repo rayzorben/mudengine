@@ -1470,6 +1470,7 @@ describe('describeBlock', () => {
    */
   const sample: Record<(typeof ROUTE_BLOCK_KINDS)[number], RouteBlock> = {
     key: { kind: 'key', at: '1/1', to: '1/2', name: 'Vault', keyId: 3 },
+    usedUp: { kind: 'usedUp', at: '1/1', to: '1/2', name: 'token of Silvermere' },
     level: { kind: 'level', at: '1/1', to: '1/2', name: 'Vault', level: 9, minLevel: 12 },
     toll: { kind: 'toll', at: '1/1', to: '1/2', name: 'Bridge' },
     carry: {
@@ -2545,6 +2546,33 @@ describe('an item that teleports is an edge the router may walk', () => {
     expect(route.viaItem?.steps).toHaveLength(1);
     expect(route.viaItem?.steps[0]?.invoke?.name).toBe('token of Kingsport');
     expect(route.viaItem?.steps[0]?.invoke?.uses).toBe(5);
+  });
+
+  it('offers no way using a token the wire said has no uses left', () => {
+    // The offer with uses unread is the test above; `Uses remaining: 0` takes it away.
+    const route = shortcut().route(
+      roomId(1, 1),
+      roomId(1, 60),
+      { keys: [8], packKnown: true, usedUp: [8] },
+      { alternatives: true }
+    );
+    expect(route.blocked).toBe(false);
+    expect(route.steps).toHaveLength(59);
+    expect(route.viaItem).toBeUndefined();
+  });
+
+  it('refuses the only way in by naming the item with no uses left', () => {
+    // Walked with a use left (`walks the only way in`, above); the same pack, the item spent.
+    const route = sealed(5).route(roomId(1, 1), roomId(2, 1), {
+      keys: [7],
+      packKnown: true,
+      usedUp: [7]
+    });
+    expect(route.blocked).toBe(true);
+    expect(route.blocks).toEqual([
+      expect.objectContaining({ kind: 'usedUp', name: 'potion of levitation' })
+    ]);
+    expect(route.reason).toBe('potion of levitation has no uses left');
   });
 
   it('offers nothing to a walk that is not worth a charge', () => {

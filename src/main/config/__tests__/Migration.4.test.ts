@@ -1047,6 +1047,30 @@ describe('Ask ? exp Each Level is stated beside the other asks (2026-12-03)', ()
     migrate();
     expect(fs.readFileSync(home.options, 'utf8')).toBe(text);
   });
+
+  it('writes Look at Item Uses Every after itemUses, once, and leaves a stated one alone', () => {
+    fs.writeFileSync(
+      home.options,
+      'automation:\n  statline:\n    control: false\n  asks:\n    itemUses: true\n    expTable: true\n',
+      'utf8'
+    );
+    const soul = home.profile('soul').file;
+    fs.mkdirSync(path.dirname(soul), { recursive: true });
+    fs.writeFileSync(soul, 'name: Soul\nautomation:\n  asks:\n    itemUsesMinutes: 0\n', 'utf8');
+    migrate();
+    const text = fs.readFileSync(home.options, 'utf8');
+    const asks = (parse(text).automation as Record<string, Record<string, unknown>>)['asks']!;
+    const keys = Object.keys(asks);
+    expect(keys[keys.indexOf('itemUses') + 1]).toBe('itemUsesMinutes');
+    expect(asks['itemUsesMinutes']).toBe(180);
+    expect(text).toMatch(/#[^\n]*minutes old the uses of an item a route uses/);
+    expect(fs.readFileSync(soul, 'utf8')).toContain('itemUsesMinutes: 0');
+    expect(
+      notesOf(said, 'notices.migration.itemUsesClock.one', 'notices.migration.itemUsesClock.many')
+    ).toHaveLength(1);
+    migrate();
+    expect(fs.readFileSync(home.options, 'utf8')).toBe(text);
+  });
 });
 
 describe('the gear weights are stated and Auto-Get Better Gear goes off once (todo 117)', () => {
@@ -2153,8 +2177,12 @@ describe('what the client asks on its own becomes a block, and its periods leave
     );
     fs.writeFileSync(home.internal, 'tuning:\n  queue:\n    packRefreshMs: 600000\n', 'utf8');
     migrate();
-    // What they wrote, and the one key a later step states (`statedTheExpTableAsk`).
-    expect(automationOf(home.options)['asks']).toEqual({ inventoryMinutes: 3, expTable: true });
+    // What they wrote, and the keys later steps state (`statedTheExpTableAsk`, `statedTheItemUsesClock`).
+    expect(automationOf(home.options)['asks']).toEqual({
+      inventoryMinutes: 3,
+      expTable: true,
+      itemUsesMinutes: 180
+    });
     expect(notesOf(said, 'notices.migration.asksStated')).toHaveLength(0);
   });
 });

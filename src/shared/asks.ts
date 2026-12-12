@@ -3,9 +3,10 @@
  * settings (todo 118): `i`, `st` and `exp` again once their answer is old,
  * `who` while the who list is out of date, `abil` each session and again once
  * it is old, `? exp` for the level held, the spell list, `st` when a
- * buff is ending, `stat a`, and a look at a charged item. A fact never asked
- * stays unknown on the cards. The options file, the character file and both
- * settings pages read it through `normalizeAsks`. The why is in
+ * buff is ending, `stat a`, and a look at a charged item, again once its
+ * count is old. A fact never asked stays unknown on the cards. The options
+ * file, the character file and both settings pages read it through
+ * `normalizeAsks`. The why is in
  * `mudengine-automation` › *A routine reacts to what happens*.
  */
 import { bool, int, isRecord, minutesMs } from './values';
@@ -33,6 +34,11 @@ export interface AsksConfig {
   statAll: boolean;
   /** `look` at a charged item whose uses are unknown, once a session. */
   itemUses: boolean;
+  /**
+   * Minutes the count of an item a route uses (a token) may get before it is
+   * looked at again. 0 never looks again.
+   */
+  itemUsesMinutes: number;
 }
 
 /** Each at what the client did before it was a setting. */
@@ -48,7 +54,9 @@ export const DEFAULT_ASKS: AsksConfig = {
   spellbook: true,
   statsOnBuffEnding: true,
   statAll: true,
-  itemUses: true
+  itemUses: true,
+  // Every three hours (the user, 2026-12-11).
+  itemUsesMinutes: 180
 };
 
 /** The minute figures' bounds: a day at most. */
@@ -57,7 +65,8 @@ export const ASKS_RANGES = {
   statsMinutes: [0, 1440],
   expMinutes: [0, 1440],
   whoMinutes: [0, 1440],
-  abilitiesMinutes: [0, 1440]
+  abilitiesMinutes: [0, 1440],
+  itemUsesMinutes: [0, 1440]
 } as const satisfies Partial<Record<keyof AsksConfig, readonly [number, number]>>;
 
 /** The block out of whatever the file or the window holds, each key defaulted and bounded. */
@@ -77,7 +86,8 @@ export function normalizeAsks(value: unknown): AsksConfig {
     spellbook: bool(raw['spellbook'], d.spellbook),
     statsOnBuffEnding: bool(raw['statsOnBuffEnding'], d.statsOnBuffEnding),
     statAll: bool(raw['statAll'], d.statAll),
-    itemUses: bool(raw['itemUses'], d.itemUses)
+    itemUses: bool(raw['itemUses'], d.itemUses),
+    itemUsesMinutes: minutes('itemUsesMinutes')
   };
 }
 

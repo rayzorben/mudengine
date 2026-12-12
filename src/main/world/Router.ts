@@ -122,6 +122,14 @@ export interface Traveller {
    */
   keys?: number[];
   /**
+   * The `Items` rows in the pack whose uses the wire said are gone: a look's
+   * `Uses remaining: 0`, `There are no more uses in X.`, or the last use
+   * counted down (`ItemCharges.spent`). A way that uses one is a wall
+   * (`Router.usesSpent`). A count nobody has read is not here: unknown is
+   * planned as it was, and the look that reads it follows the pack listing.
+   */
+  usedUp?: readonly number[];
+  /**
    * Whether an `i` listing has ever landed, so `keys` above means *this is
    * what is carried* rather than *nobody has looked*.
    *
@@ -3181,9 +3189,11 @@ export class Router {
     const requirement = standingRequirement(exit.requirement, from, exit.direction, traveller);
     // A room command's draw keeps its own gates, a fare or an item (format 73).
     const priced =
-      requirement?.spellEffect === 'scatters' && requirement.kind !== 'text'
-        ? 0
-        : edgePenalty(requirement, traveller);
+      this.usesSpent(exit, traveller) !== null
+        ? null
+        : requirement?.spellEffect === 'scatters' && requirement.kind !== 'text'
+          ? 0
+          : edgePenalty(requirement, traveller);
     // A gate held open is still the worst edge on the map, so the path this
     // finds is the one that was *nearly* walkable rather than a detour
     // through every locked door in the realm.
@@ -3471,6 +3481,20 @@ export class Router {
     };
   }
 
+  /**
+   * The item this edge uses, by name, where the wire said the pack's copy has
+   * no uses left (`Traveller.usedUp`); null for any other edge. Read off what
+   * the edge spends, so a gate that only asks for an item carried is not one.
+   * `withinSteps` does not ask this: the only items kept at none are used
+   * from anywhere, and those edges are not in the graph it sweeps.
+   */
+  private usesSpent(exit: WorldExit | PortalExit, traveller: Traveller): string | null {
+    // The size first: the list is nearly always empty, and this is asked per edge.
+    if ((traveller.usedUp?.length ?? 0) === 0) return null;
+    const spends = this.spends.get(exit as PortalExit);
+    return spends !== undefined && traveller.usedUp!.includes(spends.id) ? spends.name : null;
+  }
+
   /** Every gate on a found path this traveller cannot pass, in walking order. */
   private blocksAlong(
     cameFrom: Map<RoomId, { prev: RoomId; exit: WorldExit | PortalExit }>,
@@ -3487,6 +3511,8 @@ export class Router {
       if (kept !== null) {
         blocks.unshift({ kind: 'keptOut', at: prev, to: cursor, name: into!.name, word: kept });
       }
+      const spent = this.usesSpent(exit, traveller);
+      if (spent !== null) blocks.unshift({ kind: 'usedUp', at: prev, to: cursor, name: spent });
       const standing = standingRequirement(exit.requirement, prev, exit.direction, traveller);
       const blocked = edgeBlock(standing, traveller);
       if (blocked) {

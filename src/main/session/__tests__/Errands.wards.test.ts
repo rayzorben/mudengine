@@ -43,7 +43,7 @@ function desert(): WorldGraph {
 }
 
 const world = desert();
-const errands = (wardsUsed: boolean): Errands =>
+const errands = (wardsUsed: boolean, spent: string[] = []): Errands =>
   new Errands(
     {
       world,
@@ -57,6 +57,7 @@ const errands = (wardsUsed: boolean): Errands =>
       family: () => 'majormud',
       // As the odds book with the character's figures unread: nothing run.
       odds: () => ({ fightsRun: '-' }),
+      spent: () => spent,
       notice: () => undefined
     } as unknown as ErrandsSession
   );
@@ -84,5 +85,29 @@ describe('a ward a carried item casts', () => {
     expect(lap(true)).toBeNull();
     expect(lap(false)).toBe(tuning().world.deadlyShare);
     expect(errands(true).travellerNow(state).usesWards).toBe(true);
+  });
+});
+
+describe('a carried item the wire said has no uses left', () => {
+  const carrying = (names: string[]): CharacterState => ({
+    ...state,
+    inventory: {
+      ...state.inventory,
+      rows: names.length === 0 ? [] : [283],
+      items: names.map((name) => ({ name })) as CharacterState['inventory']['items']
+    }
+  });
+  const usedUp = (spent: string[], names: string[]): readonly number[] | undefined =>
+    errands(true, spent).travellerNow(carrying(names)).usedUp;
+
+  it('is on the traveller by its row while one copy is carried', () => {
+    expect(usedUp(['waterskin'], ['waterskin'])).toEqual([283]);
+    expect(usedUp([], ['waterskin'])).toEqual([]);
+  });
+
+  it('is left off with two copies carried, or none', () => {
+    // One copy is the test above; a look reads one copy and does not say which.
+    expect(usedUp(['waterskin'], ['waterskin', 'waterskin'])).toEqual([]);
+    expect(usedUp(['waterskin'], [])).toEqual([]);
   });
 });

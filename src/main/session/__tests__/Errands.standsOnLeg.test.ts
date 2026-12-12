@@ -69,6 +69,7 @@ function book(): {
       rates: () => new Map(),
       watched: () => ({}),
       backstabWeapon: () => null,
+      spent: () => [],
       roomCoded: () => null
     } as unknown as ErrandsSession
   );

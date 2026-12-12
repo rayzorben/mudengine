@@ -108,6 +108,7 @@ function book() {
         // As `OddsBook.fightsRun`: it moves when a fight comes in.
         fightsRun: inputs.goblin.kind
       }),
+      spent: () => [],
       notice: () => undefined
     } as unknown as ErrandsSession
   );

@@ -254,6 +254,17 @@ export type RouteBlock =
       spellName: string;
       most: number;
     }
+  | {
+      /**
+       * A way that uses a carried item the wire said has no uses left
+       * (`Uses remaining: 0` on a token of Silvermere, `Traveller.usedUp`).
+       * `name` is the item's, which is what the way spends.
+       */
+      kind: 'usedUp';
+      at: RoomId;
+      to: RoomId;
+      name: string;
+    }
   /** No path at all, gates ignored: the two rooms are not joined in the data. */
   | { kind: 'unreachable' };
 
@@ -275,6 +286,7 @@ export const ROUTE_BLOCK_KINDS = [
   'keptOut',
   'switchedOff',
   'hit',
+  'usedUp',
   'unreachable'
 ] as const;
 
@@ -461,6 +473,8 @@ export function describeBlock(block: RouteBlock): string {
         .join(', ');
       return `${block.name} is locked — needs ${opens.join(' or ')}; ${mine}`;
     }
+    case 'usedUp':
+      return `${block.name} has no uses left`;
     case 'keptOut':
       return `${block.name} is kept out of — "${block.word}" is on your Keep Out Of list`;
     case 'switchedOff':
@@ -502,6 +516,8 @@ export function blockItem(block: RouteBlock): { id: number; name: string } | nul
     case 'keptOut':
     case 'switchedOff':
     case 'hit':
+    // Carried already; another copy is not what the block asks for.
+    case 'usedUp':
     case 'unreachable':
       return null;
   }

@@ -549,6 +549,7 @@ export class SessionManager {
         watched: () => this.questWatch.watched,
         odds: () => this.odds,
         backstabWeapon: () => this.gear.backstabWeapon(this.tracker.current),
+        spent: () => this.charges.spent(),
         roomCoded: (code) => sink.roomCoded?.(code) ?? null,
         notice
       }
@@ -801,6 +802,7 @@ export class SessionManager {
       },
       stepping: (command, direction, to, landing) => {
         this.remotes.stepping(command, direction, to, this.tracker.current, landing);
+        this.charges.stepping(command);
         hintStep(this.tracker, command, direction, to, landing);
       },
       ...this.errands.walkFacts(),
@@ -2659,16 +2661,12 @@ export class SessionManager {
     // Likewise a prompt that stopped fitting what `pro` said the line was.
     if (this.tracker.takeStatlineRequest()) this.routines.askProfile();
     askLanding(this.tracker, this.queue); // A portal that printed no room, whoever sent it.
-    /*
-     * A pack listing is the fact a requested deposit is waiting on: it is what
-     * restates the purse, and the figure the deposit names is composed from it
-     * *here* rather than beside the `i` that asked for it. After `apply`, which
-     * is what makes `current` the listing's own figure rather than the one the
-     * client believed a moment ago — the whole of the bug this shape replaced.
-     */
+    // A pack listing restates the purse, so a requested deposit is composed from it here, after
+    // `apply` made `current` the listing's own figure (`AutoDeposit`). A token's uses are read off it.
     if (batch?.type === 'user-inventory') {
       this.deposit.onListing(this.tracker.current);
       this.chest.onListing(this.tracker.current);
+      this.charges.onListing(this.tracker.current);
       this.light.onListing();
       // And the quest run and the item errand: each reads only the listing its ask answered.
       this.questRunner.noteListing(this.answering);

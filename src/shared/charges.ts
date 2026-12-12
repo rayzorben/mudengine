@@ -7,6 +7,7 @@
  * and the cleanup gives back the item's `Recharge`. Unknown is null, never full.
  */
 import { abilityValues, RECHARGE_ABILITY } from './abilities';
+import { bareName } from './items';
 import type { WorldItem } from './world';
 
 /** What the realm says a copy can hold. */
@@ -48,6 +49,34 @@ export function chargeCapacity(
  */
 export function renews(capacity: ChargeCapacity): boolean {
   return capacity.kind === 'unlimited' || (capacity.retains && capacity.daily > 0);
+}
+
+/**
+ * Whether a copy's count is read on a clock (`asks.itemUsesMinutes`): a
+ * charged item kept at none left whose use lands in a room, a token of
+ * Silvermere. A route spends its uses, and a copy destroyed at none has one
+ * left for as long as it is carried.
+ */
+export function countDecidesAWay(
+  item: Pick<WorldItem, 'uses' | 'abilities' | 'retains' | 'lands'>
+): boolean {
+  const capacity = chargeCapacity(item);
+  return capacity?.kind === 'charged' && capacity.retains && item.lands !== undefined;
+}
+
+/**
+ * How many copies of the item `key` (its `bareName`) a pack holds. A look
+ * reads one copy's uses and the line does not say which, so a count is the
+ * pack's only while this is 1.
+ */
+export function copiesCarried(
+  items: readonly { name: string; count?: number }[],
+  key: string
+): number {
+  return items.reduce(
+    (copies, item) => (bareName(item.name) === key ? copies + (item.count ?? 1) : copies),
+    0
+  );
 }
 
 /** What the wire said about one copy. */

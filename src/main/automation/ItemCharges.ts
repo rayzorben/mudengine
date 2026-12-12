@@ -8,16 +8,25 @@
  * its uses, or at one gone from the pack (`You don't see X here.`, which drops
  * that look). A `look` the player types at a charged item while one of these
  * is out is not told apart. `asks.itemUses` off, nothing is looked at
- * (todo 118). The arithmetic is `shared/charges.ts`. See `mudengine-automation`
+ * (todo 118). An item a route uses is looked at on each pack listing past
+ * `asks.itemUsesMinutes`, and `spent` is what a route may not use. The
+ * arithmetic is `shared/charges.ts`. See `mudengine-automation`
  * › parts/recovery.md, *A charged bless item is used when its uses come back*.
  */
 import type { Block } from '../../shared/blocks';
-import type { AsksConfig } from '../../shared/asks';
-import { chargesAfter, type ChargeEvent } from '../../shared/charges';
+import { askEveryMs, type AsksConfig } from '../../shared/asks';
+import { fightIsRunning, type CharacterState } from '../../shared/character';
+import {
+  chargesAfter,
+  copiesCarried,
+  countDecidesAWay,
+  type ChargeEvent
+} from '../../shared/charges';
 import { capacityNamed, type BlessingRealm } from '../../shared/invoke';
 import { bareName } from '../../shared/items';
 import type { CommandQueue, Intent } from './CommandQueue';
 import type { SessionModule } from './Module';
+import { t } from '../app/i18n';
 
 /** How a look is asked: what an `Intent` carries besides the command. */
 export type LookAsk = Pick<Intent, 'reason'> &
@@ -33,7 +42,12 @@ export interface ChargeLedger {
   lookOnce(item: string, reason: string): void;
   /** A `use` of `item` whose spell landed. */
   used(item: string): void;
+  /** The items the wire said have no uses left, each by its `bareName`. */
+  spent(): readonly string[];
 }
+
+/** `use <item>`, the realm's verb and the command a route's item step sends. */
+const USE_COMMAND = /^use (?<item>.+)$/;
 
 interface LookOut {
   item: string;
@@ -45,34 +59,41 @@ export class ItemCharges implements SessionModule, ChargeLedger {
   private readonly left = new Map<string, number | null>();
   /** Looks sent and not yet answered, oldest first. */
   private out: LookOut[] = [];
-  /** Items looked at once this session (`lookOnce`). */
-  private readonly asked = new Set<string>();
+  /** When each item was last looked at for its count (`lookOnce`, `onListing`). */
+  private readonly asked = new Map<string, number>();
+  /** How many copies of each item read on the clock the last pack listing held. */
+  private readonly copies = new Map<string, number>();
 
   constructor(
     private readonly queue: Pick<CommandQueue, 'enqueue'>,
     /** The realm the items are read in, at the point of use; undefined while none is loaded. */
     private readonly realm: () => Pick<BlessingRealm, 'itemsNamed'> | undefined,
-    /** The settings as last loaded: `asks.itemUses` says whether a count is looked for. */
-    private readonly config: () => { readonly asks: Pick<AsksConfig, 'itemUses'> }
+    /** The settings as last loaded: whether a count is looked for, and how old one may get. */
+    private readonly config: () => {
+      readonly asks: Pick<AsksConfig, 'itemUses' | 'itemUsesMinutes'>;
+    },
+    private readonly now: () => number = () => Date.now()
   ) {}
 
   reset(): void {
     this.left.clear();
     this.out = [];
     this.asked.clear();
+    this.copies.clear();
   }
 
   usesLeft(item: string): number | null {
     return this.left.get(bareName(item)) ?? null;
   }
 
-  look(item: string, ask: LookAsk, answered?: (uses: number) => void): void {
+  look(item: string, ask: LookAsk, answered?: (uses: number) => void, sent?: () => void): void {
     this.queue.enqueue({
       priority: 'probe',
       ...ask,
       command: `look ${item}`,
       onSent: () => {
         this.out.push(answered === undefined ? { item } : { item, answered });
+        sent?.();
       }
     });
   }
@@ -81,12 +102,64 @@ export class ItemCharges implements SessionModule, ChargeLedger {
     const key = bareName(item);
     if (!this.config().asks.itemUses) return;
     if (this.asked.has(key) || this.usesLeft(item) !== null) return;
-    this.asked.add(key);
+    this.asked.set(key, this.now());
     this.look(item, { reason, coalesceKey: `charges:look:${key}`, decision: 'item-charges-look' });
+  }
+
+  /**
+   * A pack listing landed: each carried item a route uses (`countDecidesAWay`)
+   * is looked at once, and again once its look is `asks.itemUsesMinutes` old.
+   * Never during a fight; the next listing asks.
+   */
+  onListing(state: CharacterState): void {
+    const { itemUses, itemUsesMinutes } = this.config().asks;
+    if (!itemUses || fightIsRunning(state)) return;
+    const carried = new Map(state.inventory.items.map((item) => [bareName(item.name), item.name]));
+    const rows = this.realm()?.itemsNamed([...carried.keys()]) ?? {};
+    for (const [key, name] of carried) {
+      const row = rows[key];
+      if (row === undefined || !countDecidesAWay(row)) continue;
+      // A copy came or went: the count read was one copy's, so it is unknown and looked at again.
+      const copies = copiesCarried(state.inventory.items, key);
+      if (copies !== (this.copies.get(key) ?? copies)) {
+        this.left.delete(key);
+        this.asked.delete(key);
+      }
+      this.copies.set(key, copies);
+      const at = this.asked.get(key);
+      if (at !== undefined && this.now() - at < askEveryMs(itemUsesMinutes)) continue;
+      this.look(
+        name,
+        {
+          reason: t('automation.invoke.lookReason', { item: name }),
+          coalesceKey: `charges:look:${key}`,
+          decision: 'item-charges-look'
+        },
+        undefined,
+        // Stamped when it goes, so a look the queue refused is offered at the next listing.
+        () => this.asked.set(key, this.now())
+      );
+    }
   }
 
   used(item: string): void {
     this.apply(item, { kind: 'used' });
+  }
+
+  /**
+   * A walk's step went out. One that uses an item spends a use where it
+   * lands, which nothing here reads, so the count is taken as one less and
+   * looked at again on the next listing.
+   */
+  stepping(command: string): void {
+    const item = USE_COMMAND.exec(command)?.groups?.['item'];
+    if (item === undefined) return;
+    this.used(item);
+    this.asked.delete(bareName(item));
+  }
+
+  spent(): readonly string[] {
+    return [...this.left].flatMap(([key, left]) => (left === 0 ? [key] : []));
   }
 
   onBlock(block: Block): void {

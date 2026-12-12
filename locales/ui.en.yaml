@@ -492,6 +492,9 @@ notices:
     expTableAsk:
       many: 'Ask ? exp Each Level was added, on, to {count} files: {fileList}'
       one: 'Ask ? exp Each Level was added, on, to {fileList}'
+    itemUsesClock:
+      many: 'Look at Item Uses Every was added, at {minutes} minutes, to {count} files: {fileList}'
+      one: 'Look at Item Uses Every was added, at {minutes} minutes, to {fileList}'
     extensionSwitches: '"extensions" was added to {file}: a switch for each installed extension,
       all on as they were. One can be switched off from the MudEngine settings page.'
     combatZoom:
@@ -7581,7 +7584,10 @@ settings:
       the regeneration figures.
     itemUses: Look at Charged Items
     itemUsesHint: Looks once a session at a charged item whose uses are unknown, before using it to
-      bless.
+      bless, and at an item a route uses, such as a token of Silvermere.
+    itemUsesEvery: Look at Item Uses Every, min
+    itemUsesEveryHint: Looks again at an item a route uses once its uses were read this many minutes
+      ago, never during a fight. A route uses no item with no uses left. 0 never looks again.
   statline:
     legend: Statline
     controlLabel: Set the Statline

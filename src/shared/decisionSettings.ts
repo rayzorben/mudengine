@@ -386,7 +386,7 @@ export const DECISION_SETTINGS = {
     exempt: 'the player typed the open, and its listing is part of that command',
     since: '2026-10-13'
   },
-  'item-charges-look': ['automation.asks.itemUses'],
+  'item-charges-look': ['automation.asks.itemUses', 'automation.asks.itemUsesMinutes'],
   'auto-deposit': [
     'automation.banking.autoDeposit',
     'automation.banking.depositThresholdCopper',

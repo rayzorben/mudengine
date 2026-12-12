@@ -4,7 +4,7 @@ import path from 'node:path';
 import zlib from 'node:zlib';
 
 import { wireItem } from '../../../shared/entities';
-import { chargeCapacity } from '../../../shared/charges';
+import { chargeCapacity, countDecidesAWay } from '../../../shared/charges';
 import { invokeChoices } from '../../../shared/invoke';
 import { itemHitProcs, itemInvocation, useNegates } from '../../../shared/items';
 import { WorldGraph } from '../WorldGraph';
@@ -186,5 +186,30 @@ describe.skipIf(!available)('a use that takes every spell off, on the shipped re
     const spell = (id: number) => graph!.spellById(id);
     expect(useNegates(named['token of silvermere']!, spell)).toBe(true);
     expect(useNegates(named['shimmering longsword']!, spell)).toBe(false);
+  });
+});
+
+/*
+ * The items looked at on a clock for their uses (`asks.itemUsesMinutes`): the
+ * seven tokens, kept at none left with a use that lands in a room. The potion
+ * of levitation lands too and is destroyed at none, so carrying one says it
+ * has its use.
+ */
+describe.skipIf(!available)('an item whose count decides a route, on the shipped realm', () => {
+  it('is each of the seven tokens, and neither the potion nor a bless item', () => {
+    const names = ['token of silvermere', 'potion of levitation', 'cloak of faith'];
+    const named = graph!.itemsNamed(names);
+    expect(names.map((name) => countDecidesAWay(named[name]!))).toEqual([true, false, false]);
+    const towns = [
+      'rhudaur',
+      'khazarad',
+      'the lost city',
+      'arlysia',
+      'port blackwater',
+      'kingsport'
+    ];
+    const tokens = towns.map((town) => `token of ${town}`);
+    const rows = graph!.itemsNamed(tokens);
+    expect(tokens.filter((token) => !countDecidesAWay(rows[token]!))).toEqual([]);
   });
 });

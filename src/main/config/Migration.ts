@@ -317,6 +317,7 @@ function migrateAll(options: MigrationOptions): void {
   statedTheCarryChoices(home, note, options.template, carried);
   statedTheAsks(home, note, options.template, carried);
   statedTheExpTableAsk(home, note, options.template);
+  statedTheItemUsesClock(home, note, options.template);
   theKillSwitchIsRelogAndPanic(home, note, options.template);
   statedRelogAndPanic(home, note, options.template);
   statedTheExtensionSwitches(home, note, options.template);
@@ -6211,21 +6212,55 @@ function statedTheExpTableAsk(
   note: (message: string) => void,
   template: string | undefined
 ): void {
+  const stated = statedAnAsk(home, template, 'expTable', 'abilitiesMinutes');
+  if (stated === null) return;
+  note(
+    stated.count === 1
+      ? t('notices.migration.expTableAsk.one', stated)
+      : t('notices.migration.expTableAsk.many', stated)
+  );
+}
+
+/**
+ * `automation.asks.itemUsesMinutes` (the user, 2026-12-11) into every file
+ * that states `asks:` without it, at the 180 it ships with, after `itemUses`
+ * and with the template's paragraph. Idempotent, as `statedTheExpTableAsk` is.
+ */
+function statedTheItemUsesClock(
+  home: Home,
+  note: (message: string) => void,
+  template: string | undefined
+): void {
+  const stated = statedAnAsk(home, template, 'itemUsesMinutes', 'itemUses');
+  if (stated === null) return;
+  const params = { ...stated, minutes: DEFAULT_CONFIG.automation.asks.itemUsesMinutes };
+  note(
+    stated.count === 1
+      ? t('notices.migration.itemUsesClock.one', params)
+      : t('notices.migration.itemUsesClock.many', params)
+  );
+}
+
+/**
+ * One `automation.asks` key into every file that states `asks:` without it,
+ * as it ships, after `after` and with the template's paragraph. The files it
+ * went into for the notice, or null where it went into none.
+ */
+function statedAnAsk(
+  home: Home,
+  template: string | undefined,
+  key: keyof typeof DEFAULT_CONFIG.automation.asks,
+  after: keyof typeof DEFAULT_CONFIG.automation.asks
+): { count: number; fileList: string } | null {
   const stated = stateIn(
     home,
     ASKS_BLOCK,
-    'expTable',
-    DEFAULT_CONFIG.automation.asks.expTable,
-    'abilitiesMinutes',
-    templateComments(template, 'automation').get('automation.asks.expTable')
+    key,
+    DEFAULT_CONFIG.automation.asks[key],
+    after,
+    templateComments(template, 'automation').get(`automation.asks.${key}`)
   );
-  if (stated.length === 0) return;
-  const params = { count: stated.length, fileList: stated.join(', ') };
-  note(
-    stated.length === 1
-      ? t('notices.migration.expTableAsk.one', params)
-      : t('notices.migration.expTableAsk.many', params)
-  );
+  return stated.length === 0 ? null : { count: stated.length, fileList: stated.join(', ') };
 }
 
 /**

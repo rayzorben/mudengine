@@ -1,11 +1,11 @@
 /**
  * What the client asks the realm on its own (`automation.asks`, todo 118), one
  * fieldset for the character form and the options page: how often `i`, `st`,
- * `exp`, `who` and `abil` are asked again, then the switches in the order of
- * those counts: `st` when a buff ends, `stat a`, `abil` each session and
- * `spells`. The look at a charged item is under Spells › Items That Bless
- * (`ItemUsesField`). Said in the open: a fact never asked stays unknown on the
- * cards.
+ * `exp`, `who` and `abil` are asked again and an item a route uses is looked
+ * at again, then the switches in the order of those counts: `st` when a buff
+ * ends, `stat a`, `abil` each session and `spells`. The switch for the look at
+ * a charged item is under Spells › Items That Bless (`ItemUsesField`). Said in
+ * the open: a fact never asked stays unknown on the cards.
  */
 import ChoiceFields, { type ChoiceRow } from './ChoiceFields';
 import { CheckField } from './FormField';
@@ -21,7 +21,12 @@ export interface AsksFieldsetProps {
 }
 
 type Period =
-  'inventoryMinutes' | 'statsMinutes' | 'expMinutes' | 'whoMinutes' | 'abilitiesMinutes';
+  | 'inventoryMinutes'
+  | 'statsMinutes'
+  | 'expMinutes'
+  | 'whoMinutes'
+  | 'abilitiesMinutes'
+  | 'itemUsesMinutes';
 type Switch = 'abilities' | 'expTable' | 'spellbook' | 'statsOnBuffEnding' | 'statAll';
 
 function periods(): ReadonlyArray<ChoiceRow<Period>> {
@@ -60,6 +65,13 @@ function periods(): ReadonlyArray<ChoiceRow<Period>> {
       setting: 'automation.asks.abilitiesMinutes',
       label: t('settings.asks.abilitiesEvery'),
       hint: t('settings.asks.abilitiesEveryHint')
+    },
+    {
+      field: 'itemUsesMinutes',
+      name: 'asks-item-uses-every',
+      setting: 'automation.asks.itemUsesMinutes',
+      label: t('settings.asks.itemUsesEvery'),
+      hint: t('settings.asks.itemUsesEveryHint')
     }
   ];
 }

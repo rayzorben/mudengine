@@ -55,6 +55,7 @@ const book = new Errands(
     family: () => 'greatermud',
     // As the odds book with the character's figures unread: nothing run.
     odds: () => ({ fightsRun: '-' }),
+    spent: () => [],
     notice: () => undefined
   } as unknown as ErrandsSession
 );

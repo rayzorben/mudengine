@@ -784,9 +784,13 @@ automation:
     # stat a once for each mix of level, worn gear and buffs, out of a fight:
     # the regeneration figures resting is planned on.
     statAll: true
-    # A look at a charged item whose uses are unknown, once a session, before
-    # it is used to bless.
+    # A look at a charged item whose uses are unknown, once a session: before
+    # it is used to bless, and at an item a route uses, a token of Silvermere.
     itemUses: true
+    # How many minutes old the uses of an item a route uses may be before it
+    # is looked at again, never during a fight. A route uses no item with no
+    # uses left. 180 is every three hours. 0 never looks again.
+    itemUsesMinutes: 180
 
   idle:
     # After a quiet spell, send something. Empty is a bare Enter, which re-reads
