@@ -4059,7 +4059,7 @@ kbd {
   /*
    * Taller than the 150px the fitted strip took, because the map here is now
    * the map everywhere — `MapView`, with the legend under it — and the legend
-   * wraps to about two rows at this width. The picture keeps what it had.
+   * wraps to about two rows at the narrowest panel. The picture keeps what it had.
    *
    * And shorter on a short window: the panel is at most 60vh, and the view
    * under the head (Legs, Line, Forecast) needs about 250px of it to show
@@ -9041,7 +9041,17 @@ button.gear-fold:hover:not(:disabled) {
   flex-direction: column;
   max-height: 60vh;
   overflow: hidden;
-  width: min(560px, 92vw);
+  --palette-width: min(560px, 92vw);
+  width: var(--palette-width);
+}
+
+/*
+ * The route panel is about two thirds of the window (the user, 2026-12-11):
+ * at the palette's width the four ways took two rows. A window too narrow for
+ * that keeps the palette's width.
+ */
+.route-panel {
+  width: max(65vw, var(--palette-width));
 }
 
 @keyframes palette-in {
