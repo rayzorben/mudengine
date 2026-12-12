@@ -1684,6 +1684,14 @@ const TUNING_DEFAULTS = {
      */
     errandAskMs: 180_000,
     /**
+     * How many times a hunt for a room resident's drop steps out and walks back
+     * in after a pass that did not get the item. The floating key's golden
+     * lion key can be gone before it is picked up, and a player walks out and
+     * in and kills the key again, sometimes several times (the user,
+     * 2026-12-12). Past this the hunt stops and says so.
+     */
+    stepOutTries: 8,
+    /**
      * How late a script's `giveitem` can land after its phrase, which bounds
      * how long a handover's own listing is asked again for (todo 765): the
      * longest `adddelay` before a `giveitem` in GreaterMUD's official

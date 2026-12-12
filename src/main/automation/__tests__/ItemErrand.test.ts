@@ -60,6 +60,7 @@ let sentHooks: Array<() => void>;
 let listed: number;
 let takenBack: number;
 let stillQueued: boolean;
+let laps: number;
 
 function errand(over: Partial<ItemPlanner> = {}, now?: () => number): ItemErrand {
   const planner: ItemPlanner = {
@@ -76,6 +77,8 @@ function errand(over: Partial<ItemPlanner> = {}, now?: () => number): ItemErrand
       buying = false;
       stoppedBuying.push(reason);
     },
+    stepOut: () => null,
+    laps: () => laps,
     runLoop: (loop) => {
       loops.push(loop);
       looping = true;
@@ -148,6 +151,7 @@ beforeEach(() => {
   listed = 0;
   takenBack = 0;
   stillQueued = true;
+  laps = 0;
   sources = { shops: [], ...dropped([]) };
 });
 
@@ -735,6 +739,111 @@ describe('collecting what a route needs', () => {
     auto.abandon('the character died');
     expect(taking).toEqual([]);
     expect(walked).toHaveLength(0);
+  });
+});
+
+/*
+ * The user, 2026-12-12: the floating key in 12/2005 is the room's resident and
+ * drops the golden lion key, which can be gone before it is picked up. The
+ * player steps back a room, walks in again and kills it again, sometimes
+ * several times.
+ */
+describe("hunting a room resident's drop", () => {
+  const LION = { id: 1175, name: 'golden lion key' };
+  // The real room next door: it shares the camp's name, so the move is said too.
+  const OUT = { id: '12/2032', name: 'Great Pyramid', way: 'e' };
+  const words = { item: LION.name, mob: 'floating key', room: 'Great Pyramid' };
+  let here: string;
+  const resident = (): ItemErrand => {
+    sources = {
+      shops: [],
+      ...dropped([{ id: '12/2005', name: 'Great Pyramid', mob: 'floating key', steps: 0 }])
+    };
+    return errand({
+      here: () => here,
+      stepOut: (room, mob) => (room === '12/2005' && mob === 'floating key' ? OUT : null)
+    });
+  };
+  beforeEach(() => {
+    here = '12/2005';
+  });
+
+  it('steps out to the room next door and back in, and says so', () => {
+    resident().collect([LION], OWED, ready());
+    expect(loops[0]!.stops).toEqual([
+      { room: 'Great Pyramid 12/2005' },
+      { room: 'Great Pyramid 12/2032' }
+    ]);
+    expect(notices).toContain(
+      t('automation.collect.steppingOut', { ...words, out: OUT.name, way: 'e' })
+    );
+    expect(notesOf(notices, 'automation.collect.campingHere')).toEqual([]);
+  });
+
+  it('counts each walk back in without the key as a failed pass, and walks on once it has it', () => {
+    const auto = resident();
+    auto.collect([LION], OWED, ready());
+    auto.onCharacter(ready());
+    expect(notesOf(notices, 'automation.collect.steppingBackIn')).toEqual([]);
+
+    laps = 1;
+    auto.onCharacter(ready());
+    auto.onCharacter(ready());
+    expect(notesOf(notices, 'automation.collect.steppingBackIn')).toEqual([
+      t('automation.collect.steppingBackIn', {
+        ...words,
+        tries: 1,
+        most: tuning().walk.stepOutTries
+      })
+    ]);
+
+    auto.onCharacter(carrying(LION.name));
+    expect(looping).toBe(false);
+    expect(walked).toEqual([OWED]);
+  });
+
+  /* The reviewer's case: the lap joins at the step-out room, and its first walk in wraps the list. */
+  it('counts nothing before the camp is first reached, when it starts next door', () => {
+    here = '12/2032';
+    const auto = resident();
+    auto.collect([LION], OWED, ready());
+    auto.onCharacter(ready());
+    laps = 1;
+    here = '12/2005';
+    auto.onCharacter(ready());
+    expect(notesOf(notices, 'automation.collect.steppingBackIn')).toEqual([]);
+
+    laps = 2;
+    auto.onCharacter(ready());
+    expect(notesOf(notices, 'automation.collect.steppingBackIn')).toHaveLength(1);
+  });
+
+  it('gives up out loud once the passes are spent', () => {
+    const auto = resident();
+    auto.collect([LION], OWED, ready());
+    auto.onCharacter(ready());
+    const most = tuning().walk.stepOutTries;
+    for (laps = 1; laps <= most; laps += 1) auto.onCharacter(ready());
+    expect(auto.running).toBe(true);
+    expect(notesOf(notices, 'automation.collect.steppingBackIn')).toHaveLength(most);
+
+    laps = most + 1;
+    auto.onCharacter(ready());
+    expect(auto.running).toBe(false);
+    expect(looping).toBe(false);
+    expect(taking).toEqual([]);
+    expect(walked).toEqual([]);
+    expect(notices).toContain(t('automation.collect.refusalTriesSpent', { ...words, tries: most }));
+    expect(notesOf(notices, 'automation.collect.refusalLapStopped')).toEqual([]);
+  });
+
+  it('camps as before where the room has no resident to walk back in on', () => {
+    sources = {
+      shops: [],
+      ...dropped([{ id: '1/816', name: 'Graveyard', mob: 'zombie', steps: 0 }])
+    };
+    errand({ stepOut: () => null }).collect([KEY], OWED, ready());
+    expect(loops[0]!.stops).toEqual([{ room: 'Graveyard 1/816' }]);
   });
 });
 

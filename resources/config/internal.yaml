@@ -1352,6 +1352,11 @@ tuning:
     # handover's own wait is handoverDelayMs, below.
     errandAskMs: 180000
 
+    # How many times a hunt for a room resident's drop steps out and walks back
+    # in after a pass that did not get the item: the floating key's golden lion
+    # key can be gone before it is picked up. Past this the hunt stops and says so.
+    stepOutTries: 8
+
     # How late a script's giveitem can land after its phrase, and so how long a
     # handover's pack listing is asked again for: the longest adddelay before a
     # giveitem in GreaterMUD's own scripts (mine, ten seconds; five others wait

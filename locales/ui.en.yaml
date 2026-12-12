@@ -8475,12 +8475,15 @@ automation:
     huntingHere: 'Looking for {item}: {mob} drops it, starting here in {room}.'
     campingHere: 'Looking for {item}: {mob} drops it, and {room} is the only room in reach where it spawns, so the loop waits here for it.'
     huntingNextDoor: 'Looking for {item}: {mob} drops it, starting next door in {room}.'
+    steppingOut: 'Looking for {item}: {mob} drops it and lives in {room}, and it comes back when someone walks in, so the loop steps out {way} to {out} and back in until you have {item}.'
+    steppingBackIn: '{item} is not in your inventory yet: walking back in to {room} for {mob}, try {tries} of {most}.'
     loopName: 'Collect: {item}'
     refusalBusy: Something is already being collected.
     refusalAlreadyCarried: You already carry {item}.
     refusalCombatOff: 'Auto-combat is off, so {mob} is not hunted until it is turned on.'
     replacingLap: Stopping {loopName} to go and get it; it will not restart on its own.
     refusalLapStopped: The hunt for {item} stopped before you had one.
+    refusalTriesSpent: 'Gave up on {item}: walked back in to {room} for {mob} {tries} times and never got it.'
     refusalNoSource: The world data names nowhere this comes from.
     refusalDropperUnplaced: Dropped only by {mobs}, which the game summons instead of placing
       anywhere.
