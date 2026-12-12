@@ -8,7 +8,15 @@
  * steps of a leg are worth listing — and a decision inside a component can
  * only be tested by rendering it, which this suite has no DOM for.
  */
-import { splitStop, staysAt, type Loop, type LoopStop, type StopTimings } from '@shared/loops';
+import {
+  splitStop,
+  staysAt,
+  takesOff,
+  type Loop,
+  type LoopStop,
+  type StopOptions,
+  type StopTimings
+} from '@shared/loops';
 import { DIRECTIONS, type LoopDraft, type RoomId, type RouteStep } from '@shared/world';
 
 /**
@@ -187,4 +195,78 @@ function isBareDirection(command: string): boolean {
 export function stopParts(stop: LoopStop): { name: string; at: string | null } {
   const { name, at } = splitStop(stop);
   return { name, at: at === null ? null : `${at.map}/${at.room}` };
+}
+
+/**
+ * The stop options the builder draws as chips, MegaMUD's room flags by their
+ * names there (issue 11): a stash point, Rest Up Here, Don't Rest Here,
+ * Don't Attack Here, Stop Before Entering. The two rests are one key, so
+ * turning one on turns the other off.
+ */
+export const STOP_FLAGS = ['stash', 'restFull', 'restNever', 'noAttack', 'stopBefore'] as const;
+export type StopFlag = (typeof STOP_FLAGS)[number];
+
+/** Whether `flag` is on in a stop's options. */
+export function flagOn(options: StopOptions | undefined, flag: StopFlag): boolean {
+  switch (flag) {
+    case 'stash':
+      return options?.stash !== undefined;
+    case 'restFull':
+      return options?.rest === 'full';
+    case 'restNever':
+      return options?.rest === 'never';
+    case 'noAttack':
+      return options?.attack === false;
+    case 'stopBefore':
+      return options?.stopBefore === true;
+  }
+}
+
+/** A stop's options with `flag` turned on or off; a key turned off is absent, as a file states it. */
+export function withFlag(
+  options: StopOptions | undefined,
+  flag: StopFlag,
+  on: boolean
+): StopOptions {
+  // Every key the stop states is kept; only the flag's own key changes.
+  const next: { -readonly [K in keyof StopOptions]: StopOptions[K] } = { ...options };
+  const stash = options?.stash;
+  switch (flag) {
+    case 'stash':
+      if (on) next.stash = stash ?? true;
+      else delete next.stash;
+      break;
+    case 'restFull':
+    case 'restNever':
+      if (on) next.rest = flag === 'restFull' ? 'full' : 'never';
+      else if (flagOn(options, flag)) delete next.rest;
+      break;
+    case 'noAttack':
+      if (on) next.attack = false;
+      else delete next.attack;
+      break;
+    case 'stopBefore':
+      if (on) next.stopBefore = true;
+      else delete next.stopBefore;
+      break;
+  }
+  return next;
+}
+
+/** A stop's commands as one line, `;` between them, the way the talk box takes several. */
+export function commandsLine(options: StopOptions | undefined): string {
+  return (options?.commands ?? []).join('; ');
+}
+
+/**
+ * A stop's options with its commands read off one line; an empty line states
+ * none. A command that walks is left out, as reading the file would drop it.
+ */
+export function withCommands(options: StopOptions | undefined, line: string): StopOptions {
+  const commands = line
+    .split(';')
+    .map((command) => command.trim())
+    .filter((command) => command.length > 0 && !takesOff(command));
+  const { commands: _was, ...rest } = options ?? {};
+  return commands.length > 0 ? { ...rest, commands } : rest;
 }

@@ -4261,6 +4261,101 @@ cards:
   # whose routes reproduce it.
   builder:
     blocked: 'No way through: {reason}'
+    flags:
+      stash: Stash point
+      stashTitle: Hide the items marked to stash here before walking on.
+      restFull: Rest up here
+      restFullTitle: Rest to full health and mana before leaving this stop, for a room ahead that hits hard.
+      restNever: Don't rest here
+      restNeverTitle: Never stop to rest in this room, whatever health says; the loop rests in the next room that allows it.
+      noAttack: Don't attack here
+      noAttackTitle: Auto-combat starts no fight in this room. A monster that attacks first is still fought.
+      stopBefore: Stop before entering
+      stopBeforeTitle: The loop stops in the room before this one and waits for you to press Resume.
+    commandsAria: 'Commands to send on arriving at {room}'
+    yaml:
+      viewLabel: How the loop is shown
+      stops: Stops
+      yaml: YAML
+      faults: 'YAML ({count} to fix)'
+      title: The loop's file, to type in directly. Ctrl+Space offers keys, rooms and items; the map follows once it reads cleanly.
+      aria: The loop's file
+      loading: Opening the file…
+      syntax: 'Not YAML here: {reason}'
+      fix: 'Change to {fix}'
+      refused: 'The map cannot draw this: {reason}'
+      key:
+        name: What the loop is called, and the name its file takes.
+        category: The shelf a shipped loop sits on.
+        pathFile: The MegaMUD path file this loop came from.
+        bounce: Walk the stops back the way they came.
+        prefer: Routes this character plans afterwards follow this loop's way where they can.
+        stops: The rooms the loop visits, in order. Each is a room, or a room with options.
+        avoid: Rooms this loop's legs go round wherever another way exists.
+        room: The room, by name with its map and room number behind it.
+        linger: Seconds to wait here on each lap.
+        every: Seconds this room's lair takes to fill again.
+        stay: Wait here until a room's regen is due.
+    problem:
+      notLoop: A loop file is a set of keys, with a name and stops.
+      name: The loop needs a name.
+      stops: The loop needs a list of stops.
+      unknownKey: '{key} is not a key a loop understands.'
+      boolean: '{key} is true or left out.'
+      text: '{key} is a line of text.'
+      stopShape: A stop is a room, or a set of keys with a room.
+      room: A stop needs a room.
+      linger: 'Linger is a number of seconds, at most {max}.'
+      every: Every is a number of seconds.
+      stay: Stay is true or left out.
+      stayNoClock: Stay waits for a regen, and no stop says how long one takes.
+      rest: Rest is full or never.
+      attack: Attack is false or left out.
+      restatesDefault: '{key} says what the loop does anyway; leave it out.'
+      stopBefore: Stop before is true or left out.
+      stash: Stash is true, or a list of items.
+      stashEmpty: An empty stash list hides nothing; use true for everything marked.
+      stashNothing: Nothing is marked to stash, so this stash point hides nothing.
+      stashLair: A stash point in a lair hides the pile where monsters stand.
+      commands: Commands are a list of lines to send.
+      commandMoves: '{command} would walk you away; a stop cannot send a move.'
+      avoid: Avoid is a list of rooms.
+      avoidStop: '{room} is one of the stops, so it cannot be avoided.'
+      avoidWalked: Every way between two stops goes through this room.
+      sameRoom: 'Stop {stop} is the same room as the one before it.'
+      roomSeveral: Several rooms have this name; add its map and room number.
+      roomNone: No room in this realm has this name.
+      itemNone: No item in this realm has this name.
+    commandsPlaceholder: 'On arrival, send…'
+    commandsTitle: Commands sent each time the loop arrives here, separated by semicolons.
+    open:
+      button: Open a loop
+      title: Open a saved loop here to change it. Saving puts it back where it came from.
+      find: Find a loop
+      none: No loop matches.
+      profile: This character's
+      server: This realm's
+      global: Everybody's
+      stops:
+        one: '{count} stop'
+        many: '{count} stops'
+      opened: 'Opened {name}. Change it, then save.'
+      refused: '{name} could not be drawn: {reason}'
+    drawer:
+      items: 'Items to stash ({count})'
+      avoid: 'Avoided rooms ({count})'
+      itemsNote: This character's list, used by every loop with a stash point. Each keeps as many as you say in the pack and hides the rest. A supplies row marked Stash extra is hidden down to its maximum too.
+      keep: Keep
+      keepTitle: How many stay in the pack; the rest are hidden.
+      keepAria: 'How many {item} to keep in the pack'
+      whereAria: 'Where {item} is hidden'
+      whereEvery: at every stash point
+      whereNamed: only where a stop names it
+      remove: 'Stop stashing {item}'
+      add: Mark another item to stash…
+      avoidNote: This loop's legs go round these rooms wherever another way exists. Centre the map on a room to avoid it.
+      avoidHere: 'Avoid {room}'
+      unavoid: 'Stop avoiding {room}'
     import: Import from MegaMUD
     importTitle: Import MegaMUD path files (.mp) or this client's loop files (.yaml). One is drawn here to check; several are filed where the chips say.
     imported: 'Imported {name}. Check it on the map, then save.'
@@ -4272,7 +4367,7 @@ cards:
       header: not a MegaMUD path file or a loop file.
       start: a room it names is not in this realm.
       steps: its steps do not fit this realm's rooms.
-      tiny: it walks no further than one room.
+      tiny: the builder draws a loop of two stops or more; a one-room camp is changed in its file.
       blocked: a leg of it has no way through.
     linger: wait
     lingerAria: Seconds to wait at {room}

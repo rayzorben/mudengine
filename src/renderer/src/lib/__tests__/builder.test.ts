@@ -1,6 +1,16 @@
 import { describe, expect, it } from 'vitest';
 
-import { loopFor, notableSteps, pickRoom, shapeOf, suggestedName } from '../builder';
+import {
+  commandsLine,
+  flagOn,
+  loopFor,
+  notableSteps,
+  pickRoom,
+  shapeOf,
+  suggestedName,
+  withCommands,
+  withFlag
+} from '../builder';
 import type { LoopDraft, RouteStep } from '@shared/world';
 
 const step = (over: Partial<RouteStep> = {}): RouteStep => ({
@@ -210,5 +220,40 @@ describe('the steps worth listing', () => {
       { at: 3, step: phrase },
       { at: 4, step: portal }
     ]);
+  });
+});
+
+describe("a stop's option chips", () => {
+  it('turns one rest off when the other goes on, and states nothing turned off', () => {
+    const full = withFlag(undefined, 'restFull', true);
+    expect(full).toEqual({ rest: 'full' });
+    expect(withFlag(full, 'restNever', true)).toEqual({ rest: 'never' });
+    expect(withFlag(full, 'restNever', false)).toEqual({ rest: 'full' });
+    expect(withFlag(full, 'restFull', false)).toEqual({});
+  });
+
+  it('keeps a stash point naming its own items when other chips change', () => {
+    const named = { stash: ['giant crab shell'] };
+    const both = withFlag(named, 'noAttack', true);
+    expect(both).toEqual({ stash: ['giant crab shell'], attack: false });
+    expect(flagOn(both, 'stash')).toBe(true);
+    expect(withFlag(both, 'stash', false)).toEqual({ attack: false });
+  });
+
+  it('reads arrival commands off one line and writes none for an empty one', () => {
+    const sent = withCommands({ stopBefore: true }, ' search ;  ; open chest ');
+    expect(sent).toEqual({ stopBefore: true, commands: ['search', 'open chest'] });
+    expect(commandsLine(sent)).toBe('search; open chest');
+    expect(withCommands(sent, '  ')).toEqual({ stopBefore: true });
+  });
+});
+
+describe('a chip change keeps what it does not touch', () => {
+  it('keeps commands when a flag changes, and leaves out a command that walks', () => {
+    expect(withFlag({ commands: ['search'] }, 'stash', true)).toEqual({
+      commands: ['search'],
+      stash: true
+    });
+    expect(withCommands(undefined, 'search; north; n')).toEqual({ commands: ['search'] });
   });
 });

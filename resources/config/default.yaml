@@ -1237,14 +1237,14 @@ automation:
   # `where: every`, keeping `keep` in the pack; a stop with a list,
   # `stash: [giant crab shell]`, hides the rows it names, `where: named` or
   # not. Supplies rows with `stash: true` add their extra above `max`.
-  # `coinsUpTo` hides coin from copper up to that coin (copper, silver, gold,
-  # platinum, runic) at every `stash: true` stop; leave it out to hide none.
-  # A character's own list replaces this one, as supplies do.
+  # `coinsUpTo` names the coin to hide up to (copper, silver, gold, platinum,
+  # runic); coin is not hidden yet, and a stash point says so. A character's
+  # own list replaces this one, as supplies do; the loop builder's Items to
+  # stash drawer edits it.
   #
   #   items:
   #     - { name: giant crab shell, keep: 0, where: every }
   #     - { name: red chitin, keep: 2, where: named }
-  #   coinsUpTo: silver
   stash:
     items: []
 
@@ -1661,7 +1661,8 @@ automation:
   # the loop in the room before this one until you press Resume (Stop Before
   # Entering Room). `commands` are sent on arrival, and none may move you.
   # `avoid`, on the loop, lists rooms its legs go round where another way
-  # exists (Avoid This Room).
+  # exists (Avoid This Room). The loop builder sets each of these as chips on
+  # a stop, and Open a loop brings a saved one back to change.
   #
   #   name: Sandbar crabs
   #   stops:

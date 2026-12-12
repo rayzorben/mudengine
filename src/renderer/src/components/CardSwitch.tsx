@@ -196,6 +196,10 @@ function cardBody(id: CardId, ctx: CardContext): ReactNode {
           save={ctx.builder.save}
           importPaths={ctx.builder.importPaths}
           importAsked={ctx.builder.importAsked}
+          editableLoops={ctx.builder.editableLoops}
+          openLoop={ctx.builder.openLoop}
+          stash={ctx.builder.stash}
+          saveStash={ctx.builder.saveStash}
           search={ctx.builder.search}
           seed={ctx.builder.seed}
           kept={ctx.kept.builder}

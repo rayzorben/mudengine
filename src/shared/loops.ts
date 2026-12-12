@@ -711,7 +711,8 @@ function stashOf(
   return items.length > 0 ? items : null;
 }
 
-function takesOff(command: string): boolean {
+/** Whether a stop's arrival command would walk the character off: such a command is refused. */
+export function takesOff(command: string): boolean {
   const effect = movementEffect(command);
   return effect === 'moves' || effect === 'teleports' || asSpokenDirection(command) !== null;
 }

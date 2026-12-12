@@ -1636,6 +1636,26 @@ const joinedRooms = async () =>
     JSON.stringify(state)
   );
 
+  // A stop's option chips: the second stop made a stash point (issue 11).
+  const chipped = await evaluate(`
+    (() => {
+      const rows = document.querySelectorAll('.loop-builder-card .builder-waypoints > li');
+      const chip = rows[1]?.querySelector('.builder-flags [data-flag="stash"]');
+      if (!chip) return false;
+      chip.click();
+      return true;
+    })()
+  `);
+  check(chipped, 'each stop carries its option chips');
+  check(
+    await waitFor(() =>
+      evaluate(
+        `document.querySelectorAll('.loop-builder-card .builder-flags [data-flag="stash"][aria-pressed="true"]').length === 1`
+      )
+    ),
+    'and the stash point chip turns on for that stop alone'
+  );
+
   // Save it to the character, under a name typed into the field.
   const NAME = 'Smoke builder loop';
   await evaluate(`
@@ -1677,6 +1697,19 @@ const joinedRooms = async () =>
     JSON.parse(listed).includes(NAME),
     'and the character’s own loop list has it without a restart',
     listed
+  );
+  check(
+    /stash: true/.test(builtBody),
+    'and the file states the stop it made a stash point',
+    builtBody
+  );
+  const offered = await evaluate(
+    `window.mudengine.editableLoops('${SESSION}').then((loops) => JSON.stringify(loops.filter((l) => l.scope === 'profile').map((l) => l.loop.name)))`
+  );
+  check(
+    JSON.parse(offered).includes(NAME),
+    'and the builder offers it to open again as the character’s own',
+    offered
   );
   await capture('smoke-builder.png', 'the loop builder, a two-room loop drawn and saved');
 

@@ -13,7 +13,8 @@ import { t } from '../lib/i18n';
 import { loopOwner } from '../lib/loops';
 import { centredFloat, floatSizeOf } from './useCardLayout';
 import { NO_SESSION, type IpcApi, type ProfileSummary, type SessionId } from '@shared/ipc';
-import type { Loop, MegamudPath } from '@shared/loops';
+import type { Loop, MegamudPath, ScopedLoop } from '@shared/loops';
+import { DEFAULT_STASH, type StashConfig } from '@shared/packConfig';
 import type { MapLoader } from '@shared/map';
 import type { LoopDraft, RoomId } from '@shared/world';
 import type { FoundRoom } from '@shared/destinations';
@@ -30,15 +31,26 @@ export interface BuilderApi {
   importPaths(files: ReadonlyArray<{ name: string; text: string }>): Promise<MegamudPath[]>;
   /** Stamps the palette's *Import MegaMUD paths* asked at; the card opens its file chooser once per stamp. */
   importAsked: number | null;
+  /** Every loop this character can open: its own, its realm's, everybody's. */
+  editableLoops(): Promise<ScopedLoop[]>;
+  /** One of those read against this character's realm into picks. */
+  openLoop(loop: Loop): Promise<MegamudPath>;
+  /** This character's items to stash, resolved. */
+  stash: StashConfig;
+  /** Writes this character's items to stash. Resolves to why it could not, or null. */
+  saveStash(stash: StashConfig): Promise<string | null>;
   /** A loop to open drawn — the Hunting card's — or null for an empty map. */
   seed: BuilderSeed | null;
 }
 
 export interface LoopBuilderInputs {
-  api: Pick<IpcApi, 'draftLoop' | 'addLoop' | 'importMegamud'>;
+  api: Pick<
+    IpcApi,
+    'draftLoop' | 'addLoop' | 'importMegamud' | 'editableLoops' | 'openLoop' | 'setStash'
+  >;
   /** The character on screen, or `NO_SESSION`. */
   session: SessionId;
-  profiles: readonly Pick<ProfileSummary, 'id' | 'serverName'>[];
+  profiles: readonly Pick<ProfileSummary, 'id' | 'serverName' | 'stash'>[];
   /** The shown character's arrangement, where the builder is brought out. */
   cards: Pick<CardLayoutApi, 'isShown' | 'lift' | 'floatOf' | 'raise'>;
   /** The name the realm knows the character by, once the sheet has said. */
@@ -121,6 +133,14 @@ export function useLoopBuilder({
     [api, session]
   );
 
+  const editableLoops = useCallback(() => api.editableLoops(session), [api, session]);
+  const openLoop = useCallback((loop: Loop) => api.openLoop(session, loop), [api, session]);
+  const saveStash = useCallback(
+    (stash: StashConfig) => api.setStash(session, stash),
+    [api, session]
+  );
+  const stash = profiles.find((profile) => profile.id === session)?.stash ?? DEFAULT_STASH;
+
   const builderSeed = seeded !== null && seeded.for === session ? seeded.seed : null;
 
   /**
@@ -158,6 +178,10 @@ export function useLoopBuilder({
       save: saveDraftLoop,
       importPaths,
       importAsked,
+      editableLoops,
+      openLoop,
+      stash,
+      saveStash,
       seed: builderSeed
     }),
     [
@@ -169,6 +193,10 @@ export function useLoopBuilder({
       saveDraftLoop,
       importPaths,
       importAsked,
+      editableLoops,
+      openLoop,
+      stash,
+      saveStash,
       builderSeed
     ]
   );
