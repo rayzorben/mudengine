@@ -7,7 +7,13 @@
  */
 import { parse } from 'yaml';
 
-import { asLoops, readStop, type Loop, type MegamudPath, type StopTimings } from '../../shared/loops';
+import {
+  asLoops,
+  readStop,
+  type Loop,
+  type MegamudPath,
+  type StopTimings
+} from '../../shared/loops';
 import { roomId, type RoomId } from '../../shared/world';
 import { readMegamudPath } from './megamudImport';
 import type { RoomIndex } from './RoomIndex';

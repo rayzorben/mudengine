@@ -622,7 +622,10 @@ describe('filing one loop from the Loops modal', () => {
   it('takes an option turned off out of the file', () => {
     editor.addLoop('profile', 'vaelor', { ...sewers, prefer: true, avoid: ['Sewer Tunnel 1/605'] });
     expect(editor.addLoop('profile', 'vaelor', sewers)).toEqual({ ok: true });
-    const text = fs.readFileSync(path.join(home.profile('vaelor').loops, 'sewer-loop.yaml'), 'utf8');
+    const text = fs.readFileSync(
+      path.join(home.profile('vaelor').loops, 'sewer-loop.yaml'),
+      'utf8'
+    );
     expect(text).not.toMatch(/prefer|avoid/);
   });
 

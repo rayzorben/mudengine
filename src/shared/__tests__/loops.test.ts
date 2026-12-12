@@ -602,14 +602,21 @@ describe('a stop the lap stays at until a clock comes round', () => {
 });
 
 describe('a loop file read for the builder', () => {
-  const codes = (value: unknown): string[] => readLoop(value).problems.map((p) => `${p.path.join('.')}:${p.code}`);
+  const codes = (value: unknown): string[] =>
+    readLoop(value).problems.map((p) => `${p.path.join('.')}:${p.code}`);
 
   it('reads every stop option', () => {
     const { loop, problems } = readLoop({
       name: 'Sandbar crabs',
       stops: [
         { room: 'Sandbar 16/272', rest: 'full' },
-        { room: 'Sandbar 16/289', stash: ['giant crab shell'], attack: false, stopBefore: true, commands: ['search'] }
+        {
+          room: 'Sandbar 16/289',
+          stash: ['giant crab shell'],
+          attack: false,
+          stopBefore: true,
+          commands: ['search']
+        }
       ],
       avoid: ['Sandbar 16/287']
     });
@@ -628,7 +635,10 @@ describe('a loop file read for the builder', () => {
     const value = {
       name: 'x',
       stopz: [],
-      stops: [{ room: 'A 1/1', rest: 'sometimes', lingr: 5, linger: 900 }, { room: 'B 1/2', commands: ['north', 'search'] }]
+      stops: [
+        { room: 'A 1/1', rest: 'sometimes', lingr: 5, linger: 900 },
+        { room: 'B 1/2', commands: ['north', 'search'] }
+      ]
     };
     expect(codes(value)).toEqual([
       'stopz:unknownKey',
@@ -655,9 +665,9 @@ describe('a loop file read for the builder', () => {
   });
 
   it('loads what it reads, silently, through asLoops', () => {
-    expect(asLoops([{ name: 'x', stops: [{ room: 'A 1/1', stash: true, rest: 'never' }] }])[0]?.stops).toEqual([
-      { room: 'A 1/1', stash: true, rest: 'never' }
-    ]);
+    expect(
+      asLoops([{ name: 'x', stops: [{ room: 'A 1/1', stash: true, rest: 'never' }] }])[0]?.stops
+    ).toEqual([{ room: 'A 1/1', stash: true, rest: 'never' }]);
   });
 
   it('calls two loops different when only a stop option differs', () => {
