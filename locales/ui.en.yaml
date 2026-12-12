@@ -1270,6 +1270,11 @@ notices:
     keepMovingRooms:
       readError: 'could not read the table of rooms on a timer {file}: {message}; the character
         rests and waits for the party in them as anywhere else'
+    pinnedWays:
+      readError:
+        "could not read the table of ways walked one fixed way {file}: {message}; routes through the
+        Great Pyramid's fourth floor take the shortest way, and its way in sends the character to a
+        random room"
     roomCorrections:
       readError: 'could not read the room correction table {file}: {message}; rooms are read as the
         database has them'
@@ -9787,7 +9792,7 @@ automation:
     passingCheapOne: '{name} ({perHour} an hour)'
     leavingForClockEarly: '{stop} is back in {minutes} min, so the loop leaves now to be there just after.'
     clockFromKill: 'The fight log has {stop} last killed at {killed}, so its regen is due at {due}.'
-    killsUnread: 'The fight log could not be read for when this loop''s bosses were last killed, so their clocks start at the first visit: {why}'
+    killsUnread: "The fight log could not be read for when this loop's bosses were last killed, so their clocks start at the first visit: {why}"
     stayIgnored: '{room} is marked stay, but it has a regen of its own or no other stop has one, so the loop walks on from it as from any stop.'
     fallbackStop: a stop
     fallbackRoom: a room

@@ -148,7 +148,11 @@ export function scriptLines(
     const steps = untilUnrun(stepsRun(line, 'steps'));
     for (const [index, step] of steps.entries()) {
       const moves = stepMoves(step, abilities, blocks, 0);
-      if (moves !== false) return { gates: gatesOf(steps.slice(0, index)), moves };
+      // A spell check moves only by its fallback, which runs while the spell is off
+      // (`TextBlockPart.cs:479`, `:505`), so its own gate is on the line too.
+      const fallback = step.verb === 'checkspell' || step.verb === 'failspell';
+      if (moves !== false)
+        return { gates: gatesOf(steps.slice(0, index + (fallback ? 1 : 0))), moves };
     }
     return { gates: gatesOf(steps), moves: false };
   });

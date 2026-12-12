@@ -82,6 +82,7 @@ import {
   type BlankRoomNames
 } from './blankRoomNames';
 import { NO_KEEP_MOVING_ROOMS, type KeepMovingRooms } from './keepMovingRooms';
+import { NO_PINNED_WAYS, type PinnedWays } from './pinnedWays';
 import { NO_PROTECTED_ROOMS, type ProtectedRooms } from './protectedRooms';
 
 /**
@@ -204,8 +205,9 @@ import { NO_PROTECTED_ROOMS, type ProtectedRooms } from './protectedRooms';
  * | 93 | **A spell cast on another player only.** `Spells.Targets` 0 is the server's `User`, and it was left out like every zero, so `annointed hands` read as a spell the realm cannot name, which a self heal may use: Auto Choose sent a bare `anno` and the server answered `You must specify a target for that spell!` each time (GitHub #17, 2026-12-17). `BuiltSpell.tg` keeps 0, read as `player` (`spellTargeting`); 65 rows in stock MajorMUD and 73 in Paradigm hold it |
  * | 94 | **A fare a text exit takes.** Stock 16/637's `go wellspring` and `go fountain` read as free, and the router sent Soul through the wellspring to the king crab, though it takes a runic coin each trip (the user, 2026-12-18). `room-corrections.csv` writes `[Toll: 10000]` after the words and `parseInstruction` reads it as a copper gate, judged against the fare share as any fare is |
  * | 95 | **Where a script always lands whoever it is cast on.** The vine bridge's trap (16/1206 east, spell 851) runs `random 2776`, six lines each a `teleport` to a mud pit and `cast 850`, `fall from bridge` at 80–150, and a script that moves anybody was read as a wall, so the walk from the wreck to the Large Mound bought a skiff and went through Tasloi Village, where Cretin hung up at 12% health (2026-12-18). `BuiltSpell.dw` is the map, each room with its share of tries and the spells the run casts (`scriptDraw`), read as a draw with its hit (`drawAfter`), or a teleport where it is one room; 12 spells in Paradigm on 42 exits (the bridge, the Great Pyramid's fourth floor, 14/10023's `study`), 5 in stock on 41 |
+ * | 96 | **A way walked one fixed way.** On the Great Pyramid's fourth floor (12/2052 to 12/2076, the same in stock MajorMUD and Paradigm) the way in (12/2058 w, spell 735, block 2687) lets through only a character carrying spell 734, which the way out (12/2072 s, spell 733) casts, and sends anybody else to a random room; no exit can say what the character carries, so the router walked `e,e,n,n,n,w,s,u` from 12/2052. `resources/world/pinned-ways.csv` (`pinnedWays.ts`) names the first room and its moves, joined by map, room and name as the protected rooms are: `WorldRoom.pinnedWays` (`pw`), walked as one way by the router (`navigation/pinnedWays.ts`) |
  */
-export const REALM_FORMAT = 95;
+export const REALM_FORMAT = 96;
 
 /**
  * The slowest room-spell way the file keeps (format 77), in ticks expected:
@@ -1356,7 +1358,8 @@ export function buildRealm(
   shipped?: ShippedBuild,
   protectedRooms: ProtectedRooms = NO_PROTECTED_ROOMS,
   blankNames: BlankRoomNames = NO_BLANK_ROOM_NAMES,
-  keepMoving: KeepMovingRooms = NO_KEEP_MOVING_ROOMS
+  keepMoving: KeepMovingRooms = NO_KEEP_MOVING_ROOMS,
+  pinned: PinnedWays = NO_PINNED_WAYS
 ): BuiltRealm {
   const rooms = source.table('Rooms');
   if (rooms === null) {
@@ -1497,6 +1500,11 @@ export function buildRealm(
     if (protectedRooms.get(roomId(map, roomNumber)) === text(row['Name']).trim()) room['pt'] = 1;
     // On a timer, where the shipped table names this room by number and name (format 91).
     if (keepMoving.get(roomId(map, roomNumber)) === text(row['Name']).trim()) room['km'] = 1;
+    // Walked one fixed way from here, where the shipped table names this room by number and name (format 96).
+    const pins = pinned
+      .get(roomId(map, roomNumber))
+      ?.filter((way) => way.name === text(row['Name']).trim());
+    if (pins !== undefined && pins.length > 0) room['pw'] = pins.map((way) => way.steps);
     // A room with regen slots never draws from its group (`Room.Regen`), so only a lair-less one.
     const wander = wanderers.get(roomId(map, roomNumber));
     if (wander !== undefined && text(row['Lair']).trim() === '') room['wd'] = wander;

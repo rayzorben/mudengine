@@ -25,6 +25,7 @@ import {
   asRoomCommand,
   asSpellWays,
   roomId,
+  roomMarks,
   type Requirement,
   type ItemUseGate,
   type Route,
@@ -1979,12 +1980,7 @@ export class WorldGraph {
     if (typeof raw['lair'] === 'string' && parseLair(raw['lair']).ids.length > 0)
       result.lair = raw['lair'];
     if (typeof raw['li'] === 'number') result.light = raw['li'];
-    // Respawn clock (format 33), no monster follows in (58), nobody can attack (66), Paradigm's name (83).
-    if (typeof raw['dl'] === 'number' && raw['dl'] !== 0) result.delay = raw['dl'];
-    if (raw['nf'] === 1) result.noFollow = true;
-    if (raw['pt'] === 1) result.safe = true;
-    if (raw['km'] === 1) result.keepMoving = true; // a room on a timer (91)
-    if (typeof raw['pn'] === 'string' && raw['pn'].length > 0) result.paradigmName = raw['pn'];
+    Object.assign(result, roomMarks(raw));
     const wanderers = readRows(raw['wd'], this.rowLists);
     if (wanderers !== null) result.wanderers = wanderers;
     if (typeof raw['sp'] === 'number' && raw['sp'] > 0) result.spell = raw['sp'];

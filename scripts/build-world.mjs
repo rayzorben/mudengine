@@ -39,6 +39,7 @@ import { openRealm } from '../src/main/world/RealmSource.ts';
 import { buildRealm, identityOfArchive } from '../src/main/world/buildRealm.ts';
 import { loadBlankRoomNames } from '../src/main/world/blankRoomNames.ts';
 import { loadKeepMovingRooms } from '../src/main/world/keepMovingRooms.ts';
+import { loadPinnedWays } from '../src/main/world/pinnedWays.ts';
 import { loadProtectedRooms } from '../src/main/world/protectedRooms.ts';
 import { correctedSource, loadRoomCorrections } from '../src/main/world/roomCorrections.ts';
 import { asShippedWorld, SHIPPED_WORLDS, shippedWorldFile } from '../src/shared/worlds.ts';
@@ -90,6 +91,9 @@ for (const { world, source } of jobs) {
       throw new Error(message);
     }),
     loadKeepMovingRooms(outDir, (message) => {
+      throw new Error(message);
+    }),
+    loadPinnedWays(outDir, (message) => {
       throw new Error(message);
     })
   );

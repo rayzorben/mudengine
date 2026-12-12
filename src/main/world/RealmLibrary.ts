@@ -10,6 +10,7 @@ import { buildRealm, REALM_FORMAT } from './buildRealm';
 import { archiveWorldOf, databasePath, shippedArchives, shippedWorldPath } from './bundledArchive';
 import { loadBlankRoomNames } from './blankRoomNames';
 import { loadKeepMovingRooms } from './keepMovingRooms';
+import { loadPinnedWays } from './pinnedWays';
 import { loadProtectedRooms } from './protectedRooms';
 import { correctedSource, loadRoomCorrections } from './roomCorrections';
 import { openRealm } from './RealmSource';
@@ -388,7 +389,8 @@ export class RealmLibrary {
         undefined,
         loadProtectedRooms(this.options.shippedDir, (message) => this.options.notify?.(message)),
         loadBlankRoomNames(this.options.shippedDir, (message) => this.options.notify?.(message)),
-        loadKeepMovingRooms(this.options.shippedDir, (message) => this.options.notify?.(message))
+        loadKeepMovingRooms(this.options.shippedDir, (message) => this.options.notify?.(message)),
+        loadPinnedWays(this.options.shippedDir, (message) => this.options.notify?.(message))
       );
       source.close();
 

@@ -2728,6 +2728,15 @@ export interface WorldRoom {
    */
   keepMoving?: true;
   /**
+   * Ways walked one fixed way from this room (format 96): each the moves the
+   * shipped table names, in order, for a stretch whose exits let a character
+   * through only in that order (the Great Pyramid's fourth floor). The
+   * router takes each as one way and the exits on it that carry a
+   * requirement only as part of it (`navigation/pinnedWays.ts`). Absent
+   * where the table names none.
+   */
+  pinnedWays?: ReadonlyArray<readonly Direction[]>;
+  /**
    * The monster rows this room's group may put in it as a player walks in
    * (format 61): `Room.Regen` draws one of them at `WANDERER_CHANCE` a
    * player a pass, in a room with no lair. Absent where the realm lists none.
@@ -3081,6 +3090,38 @@ export function asSpellWays(value: unknown): SpellWays | null {
     ...(landings === undefined ? {} : { landings }),
     ...(draws === undefined ? {} : { draws })
   };
+}
+
+/**
+ * A room's marks as written: its respawn clock (format 33), no monster
+ * follows in (58), nobody can attack (66), on a timer (91), walked one fixed
+ * way from here (96) and Paradigm's name (83). Each absent where not written.
+ */
+export function roomMarks(
+  raw: Record<string, unknown>
+): Pick<WorldRoom, 'delay' | 'noFollow' | 'safe' | 'keepMoving' | 'pinnedWays' | 'paradigmName'> {
+  const pinned = asPinnedWays(raw['pw']);
+  const { dl, pn } = raw;
+  return {
+    ...(typeof dl === 'number' && dl !== 0 ? { delay: dl } : {}),
+    ...(raw['nf'] === 1 ? { noFollow: true as const } : {}),
+    ...(raw['pt'] === 1 ? { safe: true as const } : {}),
+    ...(raw['km'] === 1 ? { keepMoving: true as const } : {}),
+    ...(pinned === null ? {} : { pinnedWays: pinned }),
+    ...(typeof pn === 'string' && pn.length > 0 ? { paradigmName: pn } : {})
+  };
+}
+
+/** A room's `pw` as written (format 96), or null where it is not that shape. */
+export function asPinnedWays(value: unknown): Direction[][] | null {
+  return asList(value, (way) => {
+    const steps = Array.isArray(way)
+      ? way.map((step) => (typeof step === 'string' ? asDirection(step) : null))
+      : null;
+    return steps !== null && steps.length > 0 && steps.every((step) => step !== null)
+      ? (steps as Direction[])
+      : null;
+  });
 }
 
 function asList<T>(value: unknown, each: (entry: unknown) => T | null): T[] | null {
