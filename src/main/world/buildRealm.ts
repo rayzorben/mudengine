@@ -82,6 +82,7 @@ import {
   type BlankRoomNames
 } from './blankRoomNames';
 import { NO_KEEP_MOVING_ROOMS, type KeepMovingRooms } from './keepMovingRooms';
+import { NO_PINNED_WAYS, type PinnedWays } from './pinnedWays';
 import { NO_PROTECTED_ROOMS, type ProtectedRooms } from './protectedRooms';
 
 /**
@@ -201,8 +202,9 @@ import { NO_PROTECTED_ROOMS, type ProtectedRooms } from './protectedRooms';
  * | 90 | **What a script takes before it hands an item over.** `BuiltItem.from` carried the owner, the words and the price, and no item the line asks for first, so a plan sent Festus to `ask sleazy shopkeeper brooch` for the glowing key without the opal brooch the line takes (`takeitem 811 1368:giveitem 808`, Paradigm 8/486, 2026-12-11). `BuiltItemFrom.t` is the items taken ahead of the first handing over and `c` the items only checked for; the plan fetches them first (`navigation/sources.ts`, `wantedFirst`) |
  * | 91 | **A room on a timer.** The realm runs a timer on the first floor of the Great Pyramid (12/1800 to 12/1920, 121 rooms, the same in stock MajorMUD and Paradigm), and a walk led through it stopped for a rest and for a member's `@wait` (Festus leading Cretin, 2026-12-12). `resources/world/keep-moving-rooms.csv` (`keepMovingRooms.ts`) names them, joined by map, room and name as the protected rooms are: `WorldRoom.keepMoving`, where no rest is taken and nothing waits for the party's health or mana |
  * | 92 | **A door the room's own spell opens.** On the Great Pyramid's door floor (12/2002 to 12/2051, the same in stock MajorMUD and Paradigm) every `Door [1000 picklocks/strength]` was read as a wall, so a walk from 12/2002 to the room above the sphinx (12/2052) was planned through 12/2004's south door, which nothing opens, and refused as locked (Festus, 2026-12-11). The floor's spell 700 runs `random 2529` ten times a tick, a table of 53 `remoteaction <room> 0 0 <exit>` lines, and the server opens a `Door` a `remoteaction` names outright, from both sides. `BuiltExit.o` is the share of ticks that open the door for whoever stands on that side (`navigation/spellDoors.ts`, 104 sides in 49 rooms), read as `Requirement.spellOpens`; the router prices the wait and the walk tries the door again until it opens |
+ * | 93 | **A way walked one fixed way.** On the Great Pyramid's fourth floor (12/2052 to 12/2076, the same in stock MajorMUD and Paradigm) the way in (12/2058 w, spell 735, block 2687) lets through only a character carrying spell 734, which the way out (12/2072 s, spell 733) casts, and sends anybody else to a random room; no exit can say what the character carries, so the router walked `e,e,n,n,n,w,s,u` from 12/2052. `resources/world/pinned-ways.csv` (`pinnedWays.ts`) names the first room and its moves, joined by map, room and name as the protected rooms are: `WorldRoom.pinnedWays` (`pw`), walked as one way by the router (`navigation/pinnedWays.ts`) |
  */
-export const REALM_FORMAT = 92;
+export const REALM_FORMAT = 93;
 
 /**
  * The slowest room-spell way the file keeps (format 77), in ticks expected:
@@ -1347,7 +1349,8 @@ export function buildRealm(
   shipped?: ShippedBuild,
   protectedRooms: ProtectedRooms = NO_PROTECTED_ROOMS,
   blankNames: BlankRoomNames = NO_BLANK_ROOM_NAMES,
-  keepMoving: KeepMovingRooms = NO_KEEP_MOVING_ROOMS
+  keepMoving: KeepMovingRooms = NO_KEEP_MOVING_ROOMS,
+  pinned: PinnedWays = NO_PINNED_WAYS
 ): BuiltRealm {
   const rooms = source.table('Rooms');
   if (rooms === null) {
@@ -1488,6 +1491,11 @@ export function buildRealm(
     if (protectedRooms.get(roomId(map, roomNumber)) === text(row['Name']).trim()) room['pt'] = 1;
     // On a timer, where the shipped table names this room by number and name (format 91).
     if (keepMoving.get(roomId(map, roomNumber)) === text(row['Name']).trim()) room['km'] = 1;
+    // Walked one fixed way from here, where the shipped table names this room by number and name (format 93).
+    const pins = pinned
+      .get(roomId(map, roomNumber))
+      ?.filter((way) => way.name === text(row['Name']).trim());
+    if (pins !== undefined && pins.length > 0) room['pw'] = pins.map((way) => way.steps);
     // A room with regen slots never draws from its group (`Room.Regen`), so only a lair-less one.
     const wander = wanderers.get(roomId(map, roomNumber));
     if (wander !== undefined && text(row['Lair']).trim() === '') room['wd'] = wander;

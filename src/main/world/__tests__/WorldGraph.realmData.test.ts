@@ -877,6 +877,24 @@ describe('the shipped realm data', () => {
   });
 
   /*
+   * The Great Pyramid's fourth floor (format 93): its way in at 12/2058 w lets
+   * through only a character its way out at 12/2072 s has cast `out archway
+   * temp` on, so the shipped table pins the footpath (the user, 2026-12-12).
+   */
+  it.runIf(has)("walks the Great Pyramid's fourth floor by its pinned footpath", () => {
+    const daoLord = { counters: { sums: { 134: 9 }, complete: true } };
+    const route = realm!.route(roomId(12, 2051), roomId(12, 2085), daoLord);
+    expect(route.blocked).toBe(false);
+    expect(route.steps.map((step) => step.command).join(',')).toBe(
+      'u,w,w,n,n,n,n,e,e,s,w,s,s,e,s,e,e,n,n,n,w,s,u,s,w,w,n,e'
+    );
+    expect(route.steps[14]).toMatchObject({ from: roomId(12, 2072), to: roomId(12, 2052) });
+    // The ring alone is walked as ever.
+    const ring = realm!.route(roomId(12, 2052), roomId(12, 2058), daoLord);
+    expect(ring.steps.map((step) => step.command)).toEqual(['e', 'e', 'n', 'n', 'n']);
+  });
+
+  /*
    * The monster index, on the file that actually ships. Around 1,450 names, and
    * the ones spot-checked here are the two the wound-band arithmetic was worked
    * out against — a build that quietly stopped emitting them would otherwise

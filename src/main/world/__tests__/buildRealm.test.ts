@@ -24,6 +24,7 @@ import { realmKind } from '../RealmSource';
 import { slotRestocks } from '../supplyIndex';
 import { parseProtectedRooms } from '../protectedRooms';
 import { KEEP_MOVING_ROOMS_FILE, parseKeepMovingRooms } from '../keepMovingRooms';
+import { PINNED_WAYS_FILE, parsePinnedWays } from '../pinnedWays';
 import type { RealmSource, RealmTable } from '../RealmSource';
 
 /** A realm database made of literals, so the converter can be tested alone. */
@@ -247,6 +248,43 @@ describe('converting a realm', () => {
     expect([...shipped.values()].every((name) => name === 'Great Pyramid')).toBe(true);
     expect(shipped.has(roomId(12, 1800)) && shipped.has(roomId(12, 1920))).toBe(true);
     expect(shipped.has(roomId(12, 1921))).toBe(false);
+  });
+
+  /* Format 93: the Great Pyramid's fourth floor is walked one fixed way, named by the shipped table. */
+  it('writes a pinned way on its first room where the table names it by number and name', () => {
+    const rooms = [
+      room({ 'Map Number': 12, 'Room Number': 2052, Name: 'Great Pyramid' }),
+      room({ 'Map Number': 12, 'Room Number': 2053, Name: 'Scorched Cavern' })
+    ];
+    const table = parsePinnedWays(
+      'map,room,name,steps\n12,2052,"Great Pyramid","w,n,u"\n12,2053,"Great Pyramid","e"\n12,2054,"x","nowhere"\n'
+    );
+    expect(table.size).toBe(2);
+    const built = buildRealm(
+      fake({ Rooms: rooms }),
+      today,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      table
+    );
+    expect(built.lines.map((line) => (JSON.parse(line) as Record<string, unknown>)['pw'])).toEqual([
+      [['w', 'n', 'u']],
+      undefined
+    ]);
+    expect(buildRealm(fake({ Rooms: rooms }), today).lines.some((l) => l.includes('"pw"'))).toBe(
+      false
+    );
+  });
+
+  it("ships the Great Pyramid's fourth-floor footpath, 12/2052 up to 12/2077", () => {
+    const shipped = parsePinnedWays(
+      fs.readFileSync(path.resolve('resources/world', PINNED_WAYS_FILE), 'utf8')
+    );
+    expect(shipped.get(roomId(12, 2052))).toEqual([
+      { name: 'Great Pyramid', steps: 'w,w,n,n,n,n,e,e,s,w,s,s,e,s,e,e,n,n,n,w,s,u'.split(',') }
+    ]);
   });
 
   /*

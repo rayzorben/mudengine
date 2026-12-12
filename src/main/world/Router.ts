@@ -70,6 +70,16 @@ import {
 import type { SpellWard } from '../../shared/spellWard';
 import type { SysGoWay } from '../../shared/sysGo';
 import { SysGoWays } from './navigation/sysGoWays';
+import {
+  isPinned,
+  linksOf,
+  pinnedPrice,
+  pinnedRealmOf,
+  spellsUnjudged,
+  type Edge,
+  type PinnedEdge,
+  type PinnedRealm
+} from './navigation/pinnedWays';
 
 /** What the traveller can and cannot do, for edge evaluation. */
 export interface Traveller {
@@ -481,7 +491,7 @@ interface ScatterSpell {
 /** One A* pass: the tree where there was a way, and what it walked past. */
 interface SearchResult {
   found: {
-    cameFrom: Map<RoomId, { prev: RoomId; exit: WorldExit | PortalExit }>;
+    cameFrom: Map<RoomId, { prev: RoomId; exit: Edge }>;
     cost: number;
   } | null;
   /**
@@ -1414,6 +1424,9 @@ export class Router {
   private readonly sweepRooms: SweepRooms;
   /** The rooms by number for the priced searches, built on the first one (`flatRealm.ts`). */
   private flat: FlatRealm | null = null;
+  /** The pinned ways, read on the first search (`pinnedWays.ts`), and each pricing along one. */
+  private pinned: PinnedRealm | null = null;
+  private readonly pinnedPricings = new WeakMap<Pricing, Pricing>();
   private readonly goalMoves = new GoalMoves(() => tuning().world.movesToKept);
   /**
    * The three the scatter solve works from, all built on first use and none of
@@ -1709,6 +1722,18 @@ export class Router {
     } finally {
       this.memo = null;
     }
+  }
+
+  private pins(): PinnedRealm {
+    return (this.pinned ??= pinnedRealmOf(this.rooms, (exit) => this.beyond(exit)));
+  }
+
+  /** A pinned way's price (`pinnedPrice`), with what spells are up not judged (`spellsUnjudged`). */
+  private pinnedCost(pricing: Pricing, edge: PinnedEdge): number | null {
+    const along = spellsUnjudged(pricing, this.pinnedPricings);
+    return pinnedPrice(edge, along.traveller, ({ from, exit, to }) =>
+      this.priceStep(along, from, exit, along.realm.numbers.get(to) ?? -1)
+    );
   }
 
   private flatRooms(): FlatRealm {
@@ -2682,7 +2707,7 @@ export class Router {
    * figure for a search that ran under a penalty (`another`).
    */
   private costAlong(
-    cameFrom: Map<RoomId, { prev: RoomId; exit: WorldExit | PortalExit }>,
+    cameFrom: Map<RoomId, { prev: RoomId; exit: Edge }>,
     to: RoomId,
     traveller: Traveller
   ): number {
@@ -2692,8 +2717,9 @@ export class Router {
     while (cameFrom.has(cursor)) {
       const { prev, exit } = cameFrom.get(cursor)!;
       const into = pricing.realm.numbers.get(cursor) ?? -1;
-      const invoked = this.spends.has(exit as PortalExit);
-      cost += this.stepCost(pricing, prev, exit, into, invoked) ?? 0;
+      if (isPinned(exit)) cost += this.pinnedCost(pricing, exit) ?? 0;
+      else
+        cost += this.stepCost(pricing, prev, exit, into, this.spends.has(exit as PortalExit)) ?? 0;
       cursor = prev;
     }
     return cost;
@@ -2841,6 +2867,16 @@ export class Router {
         best[next] = tentative;
         moves[next] = step + 1;
         open.push(tentative, next);
+      }
+      // And the ways walked one fixed way from here, as `search` takes them.
+      for (const edge of this.pins().from.get(id) ?? []) {
+        const next = flat.numbers.get(edge.to);
+        if (next === undefined || settled[next] === 1) continue;
+        const price = this.pinnedCost(pricing, edge);
+        if (price === null || cost + price >= best[next]!) continue;
+        best[next] = cost + price;
+        moves[next] = step + edge.steps.length;
+        open.push(cost + price, next);
       }
     }
     return found;
@@ -3224,6 +3260,19 @@ export class Router {
     pricing: Pricing,
     from: RoomId,
     exit: WorldExit | PortalExit,
+    entered: number,
+    invoked = false
+  ): number | null {
+    // An exit a pinned way guards is taken only as part of it: alone, it can send you anywhere.
+    if (this.pins().only.has(exit as WorldExit)) return null;
+    return this.priceStep(pricing, from, exit, entered, invoked);
+  }
+
+  /** What one move costs this traveller, with no regard for pinned ways (`stepCost`). */
+  private priceStep(
+    pricing: Pricing,
+    from: RoomId,
+    exit: WorldExit | PortalExit,
     /** The number of the room stepped into (`flatRealm.ts`), -1 for a draw, which lands in none. */
     entered: number,
     /**
@@ -3435,9 +3484,7 @@ export class Router {
 
     // By room number (`flatRealm.ts`): the cheapest way found to each room, and the room and way it came by.
     const best = new Float64Array(flat.ids.length).fill(Infinity);
-    const cameBy = new Array<{ prev: number; exit: WorldExit | PortalExit } | undefined>(
-      flat.ids.length
-    );
+    const cameBy = new Array<{ prev: number; exit: Edge } | undefined>(flat.ids.length);
     const settled = new Uint8Array(flat.ids.length);
     const open = new CostHeap();
     let drawsAhead = false;
@@ -3494,7 +3541,7 @@ export class Router {
      * takes. It is the way the search took while it walked rooms cheapest
      * first, before it had a direction (2026-12-11).
      */
-    const equalWay = (next: number, prev: number, exit: WorldExit | PortalExit): void => {
+    const equalWay = (next: number, prev: number, exit: Edge): void => {
       const by = cameBy[next];
       if (by === undefined) return;
       const sooner = best[prev]! - best[by.prev]!;
@@ -3583,12 +3630,26 @@ export class Router {
         cameBy[next] = { prev: current, exit };
         open.push(tentative + heuristic(next), next);
       }
+
+      // And the ways walked one fixed way from here, each one edge to its last room.
+      for (const edge of this.pins().from.get(currentId) ?? []) {
+        const next = flat.numbers.get(edge.to);
+        if (next === undefined) continue;
+        const price = this.pinnedCost(pricing, edge);
+        if (price === null) continue;
+        const tentative = currentCost + price;
+        if (tentative === best[next]) equalWay(next, current, edge);
+        if (tentative >= best[next]!) continue;
+        best[next] = tentative;
+        cameBy[next] = { prev: current, exit: edge };
+        open.push(tentative + heuristic(next), next);
+      }
     }
     if (arrived) {
       // A pass that arrived asks nothing further: `landingsAhead` is read only
       // on the failure path, and computing it here would price eight lookups
       // onto every successful route in the realm.
-      const cameFrom = new Map<RoomId, { prev: RoomId; exit: WorldExit | PortalExit }>();
+      const cameFrom = new Map<RoomId, { prev: RoomId; exit: Edge }>();
       for (let at = end, by = cameBy[at]; by !== undefined; at = by.prev, by = cameBy[at])
         cameFrom.set(flat.ids[at]!, { prev: flat.ids[by.prev]!, exit: by.exit });
       return {
@@ -3627,14 +3688,12 @@ export class Router {
 
   /** Every gate on a found path this traveller cannot pass, in walking order. */
   private blocksAlong(
-    cameFrom: Map<RoomId, { prev: RoomId; exit: WorldExit | PortalExit }>,
+    cameFrom: Map<RoomId, { prev: RoomId; exit: Edge }>,
     to: RoomId,
     traveller: Traveller
   ): RouteBlock[] {
     const blocks: RouteBlock[] = [];
-    let cursor = to;
-    while (cameFrom.has(cursor)) {
-      const { prev, exit } = cameFrom.get(cursor)!;
+    for (const { prev, at: cursor, exit } of linksOf(cameFrom, to).reverse()) {
       // A way or place kept out of, which only a gates-open search crosses.
       const into = this.rooms.get(cursor);
       const kept = into === undefined ? null : this.keptOut(traveller, exit, into);
@@ -3845,7 +3904,6 @@ export class Router {
           });
         }
       }
-      cursor = prev;
     }
     // A way or place kept out of is named where the way enters it, once: the
     // Plane is four hundred rooms of one word.
@@ -3859,17 +3917,14 @@ export class Router {
   }
 
   private buildRoute(
-    cameFrom: Map<RoomId, { prev: RoomId; exit: WorldExit | PortalExit }>,
+    cameFrom: Map<RoomId, { prev: RoomId; exit: Edge }>,
     to: RoomId,
     cost: number,
     traveller: Traveller,
     useDraws = false
   ): Route {
     const steps: RouteStep[] = [];
-    let cursor = to;
-
-    while (cameFrom.has(cursor)) {
-      const { prev, exit } = cameFrom.get(cursor)!;
+    for (const { prev, at: cursor, exit } of linksOf(cameFrom, to).reverse()) {
       const destination = this.rooms.get(cursor);
       /*
        * **Nothing about the room, where the room is a draw.**
@@ -4014,7 +4069,6 @@ export class Router {
          */
         ...drawn
       });
-      cursor = prev;
     }
 
     const hazards = this.hazardsAlong(steps, traveller);
