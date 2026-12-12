@@ -10118,6 +10118,8 @@ automation:
       and exits; finding out where it is.'
     unplacedAsking: This room cannot be identified from its name and exits; finding out
       where it is before walking on.
+    refusedAsking: The game refused a step this walk was not waiting on, so this may not
+      be the room the route expected; finding out where it is before walking on.
     landedElsewhere: '"{command}" put you in {roomName}, not {stepName} where the world database
       says it leads; planning again from here.'
     trapHolding: The way into {stepName} has a trap of up to {damage} damage; resting here to

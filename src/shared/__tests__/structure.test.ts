@@ -163,6 +163,7 @@ const CEILINGS: Readonly<Record<string, number>> = {
   // Lowered by `FoughtPath`'s fight-only keep, replaced by `KeptWay` (2026-12-07).
   // Lowered by the `unfinished` comment, condensed as the kept route came for Play (2026-12-07).
   // Lowered by the supersede comment, condensed as `start` came to drop the old walk's queued step (2026-12-09).
+  // Held as the ask for a lost room came (`walk/Lost.ts`), by the cast exit's, the dark room's and `start`'s comments condensed (2026-12-11).
   'src/main/automation/Walker.ts': 1831,
   // Lowered by the live sheet beside Pick Locks and Use Meditate (todo 50).
   // Lowered by `sameJson`, read from `@shared/values` with the error helper (todo 143).

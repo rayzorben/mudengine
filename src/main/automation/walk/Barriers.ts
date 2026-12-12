@@ -92,6 +92,8 @@ export interface BarriersWalk extends Pick<
   nudgeAfter(): number;
   /** One bare Enter on the nudge's own key: the room reprinted. */
   reprint(reason: string, decision: DecisionKind): void;
+  /** The realm asked where the character is after a refusal nobody owns (`Lost.refused`); false when it cannot be. */
+  askWhere(): boolean;
 }
 
 export type BarriersEvents = Pick<
@@ -371,13 +373,14 @@ export class Barriers {
      */
     if (!this.refusalIsOurs()) {
       /*
-       * And it stops as *lost*, not as a refused route: one of the moves out
-       * there landed and one did not, so which room this is standing in is
-       * exactly the thing nobody knows. That is the reason a loop answers
-       * with one `rm` and the same stop again, rather than by giving up on
-       * a stop that was never the problem.
+       * Which room this is standing in is the thing nobody knows: with two
+       * moves out, one landed and one did not, and with none out the room
+       * taken as the step's answer was something else's (a fear's move, Festus
+       * 2026-12-11). The realm is asked and the journey planned again from
+       * its answer (`Lost`). Where nothing can be asked, or nothing answers,
+       * it stops as *lost* and not as a refused route.
        */
-      this.walk.stop(t('automation.walk.reasonAmbiguous'));
+      if (!this.walk.askWhere()) this.walk.stop(t('automation.walk.reasonAmbiguous'));
       return;
     }
 

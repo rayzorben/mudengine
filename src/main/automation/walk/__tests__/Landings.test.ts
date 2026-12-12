@@ -83,20 +83,20 @@ describe('a landing the client cannot place', () => {
     );
   });
 
-  // Positive control for the ask: a plain step into a room 44 share stops as before.
-  it('stops a plain step into a room several share, as before', () => {
+  // A plain step into a room 44 share stops where the realm cannot be asked (`Lost.test.ts` has the ask).
+  it('stops a plain step into a room several share, where nothing can be asked', () => {
     let asks = 0;
     const { walker } = walkerOn({
       stateNow: () => at(1, 1),
       locate: () => {
         asks += 1;
-        return true;
+        return false;
       }
     });
     walker.start(routeOf(stepOf(1, 2, 'e')), at(1, 1));
     vi.advanceTimersByTime(50);
     walker.onCharacter(unplaced(44));
-    expect(asks).toBe(0);
+    expect(asks).toBe(1);
     expect(walker.progress.status).toBe('stopped');
     expect(walker.progress.reason).toBe(t('automation.walk.reasonAmbiguous'));
   });

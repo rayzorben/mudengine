@@ -498,7 +498,8 @@ describe('Barriers, put down', () => {
         },
         onWire: () => true,
         nudgeAfter: () => TUNING.walk.nudgeAfterMs,
-        reprint: () => {}
+        reprint: () => {},
+        askWhere: () => false
       },
       clock,
       {

@@ -40,6 +40,29 @@ export function askWhere(
   return true;
 }
 
+/** When the realm was asked where the character is, and in which arrival. */
+export interface ArrivalAsk {
+  readonly at: number;
+  readonly arrival: number;
+}
+
+/**
+ * One ask an arrival: `rm` places the room, and where the realm has none
+ * each step taken to find out is a new arrival. `prior` stands for the
+ * arrival it asked about; another arrival is asked about without a word,
+ * and the first by `first`. Null where the ask did not go out.
+ */
+export function askForArrival(
+  events: Pick<WalkerEvents, 'locate'>,
+  prior: ArrivalAsk | null,
+  arrival: number,
+  first: () => boolean
+): ArrivalAsk | null {
+  if (prior?.arrival === arrival) return prior;
+  const went = prior !== null ? events.locate?.() === true : first();
+  return went ? { at: Date.now(), arrival } : null;
+}
+
 /** Whether the step is answered by the room a script or spell puts the character in. */
 function movesByScript(step: RouteStep): boolean {
   return step.direction === 'portal' || landsUnpromised(step);
@@ -53,7 +76,7 @@ export class Landings {
    * before `rm` was answered). One ask an arrival: `rm` places the room, and
    * where the realm has none each step taken to find out is a new arrival.
    */
-  private asked: { at: number; arrival: number } | null = null;
+  private asked: ArrivalAsk | null = null;
 
   constructor(
     private readonly events: Pick<WalkerEvents, 'locate' | 'notice'>,
@@ -75,9 +98,11 @@ export class Landings {
     const step = this.walk.step();
     if (step === undefined) return false;
     if (!movesByScript(step) || roomAddress(state.room) !== null) return false;
-    if (this.asked?.arrival === state.room.arrival) return true;
-    if (this.asked !== null ? this.events.locate?.() !== true : !this.askFirst(step)) return false;
-    this.asked = { at: Date.now(), arrival: state.room.arrival };
+    const asked = askForArrival(this.events, this.asked, state.room.arrival, () =>
+      this.askFirst(step)
+    );
+    if (asked === null) return false;
+    this.asked = asked;
     return true;
   }
 

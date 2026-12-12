@@ -86,6 +86,7 @@ import { Levers } from './walk/Levers';
 import { Barriers } from './walk/Barriers';
 import { RoomCommands } from './walk/RoomCommands';
 import { Landings, landsUnpromised } from './walk/Landings';
+import { Lost } from './walk/Lost';
 import type { ChanceWaysWalk } from './walk/ChanceWays';
 import type { StepTimes } from './walk/StepTimes';
 import type { ArrivalClock } from './walk/ArrivalClock';
@@ -218,6 +219,7 @@ export class Walker implements SessionModule {
   private readonly roomCommands: RoomCommands;
   /** The one `rm` for a landing the client cannot place (`walk/Landings.ts`). */
   private readonly landings: Landings;
+  private readonly lost: Lost; // the room asked for when the walk cannot tell it
 
   constructor(
     private config: AutomationConfig,
@@ -270,7 +272,8 @@ export class Walker implements SessionModule {
         dispatch: (...args) => this.dispatch(...args),
         onWire: (step) => this.onWire(step),
         nudgeAfter: () => this.nudgeAfter(),
-        reprint: (reason, decision) => this.reprint(reason, decision)
+        reprint: (reason, decision) => this.reprint(reason, decision),
+        askWhere: () => this.lost.refused()
       },
       this.clock,
       this.holds,
@@ -282,6 +285,12 @@ export class Walker implements SessionModule {
     const commands = { ...inFlight, onward, chanceTries };
     this.roomCommands = new RoomCommands(queue, events, commands, this.clock);
     this.landings = new Landings(events, inFlight);
+    this.lost = new Lost(events, this.clock, {
+      ...commands,
+      recheck: (state) => this.onCharacter(state),
+      cancelQueued: () => this.cancelQueued(),
+      waitMs: () => this.config.walk.stepTimeoutMs
+    });
   }
 
   configure(config: AutomationConfig): void {
@@ -594,13 +603,11 @@ export class Walker implements SessionModule {
     this.reason = null;
     this.status = 'walking';
     this.kept.clear();
-    // A fresh walk gets the whole patience. `quarryHolds` is otherwise only
-    // cleared by a confirmed step, so a route that ended mid-hold — which is
-    // what combat does to a loop's leg — would leave the next one starting
-    // with the budget already spent and its first step unheld.
+    this.lost.drop();
+    // A fresh walk gets the whole patience: a confirmed step is all that clears
+    // `quarryHolds` otherwise, and a leg ended mid-hold would spend the next one's.
     this.quarryHolds = 0;
-    // And the room behind is the last walk's, not this one's: `sendCurrent`
-    // reads it again from the state this route is planned from.
+    // The room behind is the last walk's: `sendCurrent` reads it again from this route's state.
     this.leftMobsBehind = false;
     /*
      * A door another walk found locked says nothing about this one's, which
@@ -849,6 +856,7 @@ export class Walker implements SessionModule {
       this.stop(t('automation.walk.reasonDied'));
       return;
     }
+    if (this.lost.heard(block)) return; // waiting to be told the room: only `Location:` is read
 
     /*
      * Every rung below answers the step in flight by **sending another
@@ -929,6 +937,8 @@ export class Walker implements SessionModule {
     this.holds.noteRoom(state);
     if (this.status !== 'walking' && this.kept.follow(roomAddress(state.room))) this.publish();
     if (this.status !== 'walking' || this.route === null) return;
+    // Asked where it is: ahead of the fight's hold, which plans from a room no longer believed.
+    if (this.lost.settle(state)) return;
 
     if (fightIsRunning(state)) {
       this.holds.fightGoesOn();
@@ -992,16 +1002,12 @@ export class Walker implements SessionModule {
     if (!step) return;
 
     /*
-     * **An exit whose cast moves the character answers twice**, and the first
-     * answer is the room the exit table names — a room it is in for no time at
-     * all. Acting on it would replan from somewhere the spell is about to take
-     * the character out of, and on a `teleports` step it would stop the walk
-     * outright, because that room is not `step.to`.
-     *
-     * The second block is still on the wire, so the client's own move count is
-     * the test — the same one `Holds.resumeFromFight` makes about a step it has not
-     * seen answered. The step's deadline is armed underneath and stops the
-     * walk if the second block never comes.
+     * An exit whose cast moves the character answers twice, and the first
+     * answer is the room the exit table names, stood in for no time at all:
+     * acting on it would replan from there, or stop a `teleports` step whose
+     * room is not `step.to`. The client's own move count says the second
+     * block is still coming (`Holds.resumeFromFight`'s test), and the step's
+     * deadline stops the walk if it never does.
      */
     if (movesTwice(step) && (this.movesInFlight() ?? 0) > 0) return;
 
@@ -1017,25 +1023,18 @@ export class Walker implements SessionModule {
        */
       if (this.landings.ask(state)) return;
       /*
-       * A room the server would not describe, and dead reckoning could not
-       * place either — the realm data disagreed that the destination is dark,
-       * or there was no known room to reckon from.
-       *
-       * Stopped here rather than left to the deadline, which reported
-       * `nothing came back after d` — a sentence that blames the server for a
-       * silence that never happened. Plenty came back; it said the room was
-       * dark.
-       *
-       * **Unless a light is coming**, which is the ordinary case and was
-       * stopping the walk a tenth of a second before the fix arrived: see
-       * `Holds.holdForLight`.
+       * A room the server would not describe and dead reckoning could not
+       * place: stopped here, since the deadline's *nothing came back* is
+       * false of a room that said it was dark. A light coming is waited for
+       * first (`Holds.holdForLight`).
        */
       if (isBlinding(state.room.light)) {
         if (this.holds.holdForLight(state)) return;
         this.stop(t('automation.walk.reasonDarkUnresolved', { lightLevel: state.room.light }));
         return;
       }
-      if (state.room.ambiguous > 1) this.stop(t('automation.walk.reasonAmbiguous'));
+      if (state.room.ambiguous > 1 && !this.lost.unplaced(state))
+        this.stop(t('automation.walk.reasonAmbiguous'));
       return;
     }
     /*
@@ -1406,6 +1405,7 @@ export class Walker implements SessionModule {
   /** A fresh plan in place of this one, from its first step: the old one's queued step goes, `ahead` before the new. */
   private redraw(route: Route, state: CharacterState, ahead?: () => void): void {
     this.cancelQueued();
+    this.lost.drop();
     this.stepSent = false; // a step met by a fight is never answered (Cretin, 2026-12-07)
     ahead?.();
     this.walked += this.index;
