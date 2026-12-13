@@ -28,9 +28,17 @@ import type { CharacterState } from '../../shared/character';
 import { BOUGHT_ROW, type SupplyItem } from '../../shared/packConfig';
 import type { Loop } from '../../shared/loops';
 import { carriedCount } from '../../shared/supplies';
-import type { BuyingPlace, DropSources, ItemAsk, RoomId, Route } from '../../shared/world';
+import type {
+  BuyingPlace,
+  DropSources,
+  ItemAsk,
+  NextDoor,
+  RoomId,
+  Route
+} from '../../shared/world';
 import { noteListing, packAfter, packAgain, packCheck, type PackCheck } from './PackAfter';
 import type { SessionModule } from './Module';
+import { Retries } from './Retries';
 
 /**
  * Where the realm says an item comes from: the counters, and the lairs with
@@ -83,9 +91,16 @@ export interface ItemPlanner {
   buying(): boolean;
   /** End the shopping errand: the pack got the item on the way, so the counter is not needed. */
   stopBuying(reason: string): void;
+  /**
+   * The room next door a hunt steps out to and back from, where `mob` is
+   * `room`'s own resident: walking in is what brings it back. Null otherwise.
+   */
+  stepOut(room: RoomId, mob: string): NextDoor | null;
   /** Run a loop filed nowhere, as the hunt does. */
   runLoop(loop: Loop): string | null;
   looping(): boolean;
+  /** How many times the running lap has come round its list (`LoopProgress.laps`). */
+  laps(): number;
   /**
    * The lap is stopped for the party (a member's `@wait`, a member resting, a
    * walk back), which walks it on by itself once the party is ready.
@@ -179,7 +194,18 @@ function short(state: CharacterState, item: Wanted): boolean {
 type Phase =
   | { kind: 'idle' }
   | { kind: 'buying'; item: Wanted; rest: Wanted[]; owes: Route | null; run: boolean }
-  | { kind: 'hunting'; item: Wanted; rest: Wanted[]; owes: Route | null; run: boolean }
+  | {
+      kind: 'hunting';
+      item: Wanted;
+      rest: Wanted[];
+      owes: Route | null;
+      run: boolean;
+      /**
+       * A resident's room, stepped out of and walked back into: each time the
+       * lap comes round (`laps` seen so far) is one pass that did not get it.
+       */
+      stepOut: ResidentHunt | null;
+    }
   /**
    * Going to say something for it (todo 806): walking to `place`, then —
    * `said` — waiting for the pack to hold it: a handover read off listings
@@ -208,6 +234,22 @@ type Phase =
    * across it. The last refusal is said only if the window runs out.
    */
   | { kind: 'delivering'; item: Wanted; owes: Route; run: boolean; until: number };
+
+/**
+ * The hunt at a resident's room: the room next door, the passes left, and the
+ * laps seen since the camp was first reached. Counted only from there: a hunt
+ * started next door joins the lap at the step-out room, and its first walk in
+ * comes round the list before anything has been fought.
+ */
+interface ResidentHunt {
+  mob: string;
+  camp: RoomId;
+  room: string;
+  out: NextDoor;
+  /** The lap count when the camp was first reached; null until then. */
+  laps: number | null;
+  tries: Retries;
+}
 
 const ACTION = 'collect';
 
@@ -442,12 +484,34 @@ export class ItemErrand implements SessionModule {
      * within reach that holds a dropper, nearest first.
      */
     const stops = sources.lairs.map((room) => ({ room: `${room.name} ${room.id}` }));
+    /*
+     * One room whose own resident drops it: standing there brings nothing
+     * back, so the lap is that room and the room next door, and every time
+     * it comes round is a pass that did not get the item (the floating key's
+     * golden lion key, the user, 2026-12-12).
+     */
+    const out =
+      sources.lairs.length === 1 && lair.via === undefined
+        ? this.planner.stepOut(lair.id, lair.mob)
+        : null;
+    if (out !== null) stops.push({ room: `${out.name} ${out.id}` });
     const loop: Loop = { name: t('automation.collect.loopName', { item: item.name }), stops };
     // Picked up while the errand runs, and only while it runs.
     this.planner.alsoTake(item.name);
+    const stepOut =
+      out === null
+        ? null
+        : {
+            mob: lair.mob,
+            camp: lair.id,
+            room: lair.name,
+            out,
+            laps: null,
+            tries: new Retries(tuning().walk.stepOutTries)
+          };
     // Running before the lap starts, so what a starting lap sets off (a light
     // bought for its rooms, `LightAhead.beforeLap`) sees this trip under way.
-    this.phase = { kind: 'hunting', item, rest, owes, run };
+    this.phase = { kind: 'hunting', item, rest, owes, run, stepOut };
     this.fightPlanned(item, [lair.via, lair.mob]);
     const refused = this.planner.runLoop(loop);
     if (refused !== null) {
@@ -463,6 +527,12 @@ export class ItemErrand implements SessionModule {
         ? lair.mob
         : t('automation.collect.summonedBy', { mob: lair.mob, summoner: lair.via });
     const where = { item: item.name, mob, room: lair.name };
+    if (out !== null) {
+      this.events.notice?.(
+        t('automation.collect.steppingOut', { ...where, out: out.name, way: out.way })
+      );
+      return null;
+    }
     this.events.notice?.(
       lair.steps === 0
         ? sources.lairs.length === 1
@@ -541,6 +611,7 @@ export class ItemErrand implements SessionModule {
       this.refuse(item, t('automation.collect.refusalNotBought', { item: item.name }));
       return;
     }
+    if (this.passMissed(item)) return;
     /*
      * And the lap stopping means the fights are over one way or another,
      * unless the party stopped it: that stop walks the lap on by itself, and
@@ -552,6 +623,41 @@ export class ItemErrand implements SessionModule {
       this.phase = { kind: 'idle' };
       this.refuse(item, t('automation.collect.refusalLapStopped', { item: item.name }));
     }
+  }
+
+  /**
+   * A resident's hunt: the lap came round again with the pack still short,
+   * so the pass through the room failed and the walk back in is the retry.
+   * Said each time, and past `walk.stepOutTries` the hunt ends out loud.
+   * Whether it ended.
+   */
+  private passMissed(item: Wanted): boolean {
+    if (this.phase.kind !== 'hunting' || this.phase.stepOut === null) return false;
+    const stepOut = this.phase.stepOut;
+    const laps = this.planner.laps();
+    if (stepOut.laps === null) {
+      if (this.planner.here() === stepOut.camp) stepOut.laps = laps;
+      return false;
+    }
+    if (laps <= stepOut.laps) return false;
+    stepOut.laps = laps;
+    const words = { item: item.name, mob: stepOut.mob, room: stepOut.room };
+    if (stepOut.tries.fail() === 'again') {
+      this.events.notice?.(
+        t('automation.collect.steppingBackIn', {
+          ...words,
+          tries: stepOut.tries.failed,
+          most: stepOut.tries.most
+        })
+      );
+      return false;
+    }
+    this.give();
+    this.phase = { kind: 'idle' };
+    const why = t('automation.collect.refusalTriesSpent', { ...words, tries: stepOut.tries.most });
+    this.planner.stopLoop(why);
+    this.refuse(item, why);
+    return true;
   }
 
   /**
