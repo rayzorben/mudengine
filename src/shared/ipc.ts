@@ -100,6 +100,7 @@ import {
   type DropConfig,
   type OutgrownConfig,
   type SuppliesConfig,
+  type StashConfig,
   type SupplyItem
 } from './packConfig';
 import type { RetreatStrategy, PvpAction } from './safety';
@@ -464,6 +465,8 @@ export interface ProfileSummary {
   supplies: SuppliesConfig;
   /** `automation.drop.items`, resolved, for the item panel's Auto-drop choice; read the same way. */
   drop: Pick<DropConfig, 'items'>;
+  /** `automation.stash`, resolved, for the loop builder's Items to stash list; read the same way. */
+  stash: StashConfig;
 }
 
 /**
@@ -947,6 +950,10 @@ export const Invoke = {
   draftLoop: 'loop:draft',
   /** MegaMUD path files read against a character's realm, into picks for the builder. */
   importMegamud: 'loop:import-megamud',
+  /** The loops a character can open in the builder, with their scopes. */
+  editableLoops: 'loop:editable',
+  /** One of those loops read against the character's realm, into picks for the builder. */
+  openLoop: 'loop:open',
   /** Walk progress, for a renderer that mounted mid-walk. */
   getWalk: 'walk:get',
   /** The decision trace, for a renderer that mounted mid-session. */
@@ -1164,6 +1171,7 @@ export const Invoke = {
    * row is one write rather than a race between two.
    */
   setSupplies: 'settings:supplies',
+  setStash: 'settings:stash',
   /**
    * One item on or off this character's auto-drop list (`automation.drop.items`),
    * from the item panel or the pack rewrite's `{item.action.autoDrop}`. On also
@@ -1747,6 +1755,10 @@ export interface IpcApi {
     session: SessionId,
     files: ReadonlyArray<{ name: string; text: string }>
   ): Promise<MegamudPath[]>;
+  /** Every loop this character can open in the builder: its own, its realm's, everybody's. */
+  editableLoops(session: SessionId): Promise<ScopedLoop[]>;
+  /** A loop read against this character's realm into picks, as an import is. Nothing is saved. */
+  openLoop(session: SessionId, loop: Loop): Promise<MegamudPath>;
   getWalk(session: SessionId): Promise<WalkProgress>;
   getAutomation(session: SessionId): Promise<AutomationSnapshot>;
   listExtensions(): Promise<ExtensionInfo[]>;
@@ -1854,6 +1866,8 @@ export interface IpcApi {
   ): Promise<string | null>;
   /** Writes this character's whole supplies list. See `Invoke.setSupplies`. */
   setSupplies(session: SessionId, items: SupplyItem[]): Promise<string | null>;
+  /** Writes this character's whole stash list, `automation.stash`. Null, or why it was refused. */
+  setStash(session: SessionId, stash: StashConfig): Promise<string | null>;
   /** Puts one item on this character's auto-drop list or takes it off. See `Invoke.setAutoDrop`. */
   setAutoDrop(session: SessionId, item: string, on: boolean): Promise<string | null>;
   /** Sets Run or Rest, a fraction of health, in a character's own file; the refusal or null. */

@@ -166,6 +166,8 @@ export interface OpeningGuard {
 }
 
 export interface AutoCombatEvents extends AttackSpellEvents {
+  /** The running loop's stop name where it opens no fight in this room (`attack: false`), else null. */
+  noAttackHere?(): string | null;
   /**
    * A fight opened, or declined, and what decided it.
    *
@@ -1834,6 +1836,10 @@ export class AutoCombat implements SessionModule {
     if (this.config.engage === 'none' && !joining && !this.wantedHere(state)) {
       return t('automation.combat.refusedEngageNone');
     }
+    // A loop stop that opens no fight (`attack: false`); one the room starts is still fought.
+    const peaceful =
+      joining || this.wantedHere(state) ? null : (this.events.noAttackHere?.() ?? null);
+    if (peaceful !== null) return t('automation.combat.refusedNoAttackHere', { stop: peaceful });
     if (this.retreating) return t('automation.combat.refusedRetreating');
     const beside = this.besideStance(state);
     if (beside !== null) return besideRefusal(beside.stance, beside.name);

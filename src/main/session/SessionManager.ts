@@ -121,10 +121,11 @@ import { remoteRegistry } from './remoteRegistry';
 import { trainTrip } from './trainPlanner';
 import { huntPlanner } from './huntPlanner';
 import { legPlanner, stopErrandLeg } from './legPlanner';
-import { stopLeg } from './stopLeg';
+import { lapWalk, stopLeg } from './stopLeg';
 import { lightEvents, lightRemoteEvents } from './lightEvents';
 import { lightPlanner } from './lightPlanner';
 import { outgrownTrip } from './outgrownPlanner';
+import { StopArrival } from '../automation/StopArrival';
 import { questKeep } from './questKeep';
 import { floorGearReader } from './floorGearReader';
 import { areaSearchTrip, gearRecoveryTrip } from './collectPlanner';
@@ -408,6 +409,8 @@ export class SessionManager {
   private readonly trainLevel: TrainErrand;
   /** Stashing, selling or dropping gear the character has outgrown — todo 12. */
   private readonly outgrown: OutgrownGear;
+  /** A loop stop's commands and stash point, on arrival (issue 11). */
+  private readonly stopArrival: StopArrival;
   readonly hostTrips: HostTrips;
   /** The Gear and Quests cards' questions, and the places that take this character (todo 70). */
   readonly gearDesk: GearDesk;
@@ -892,6 +895,7 @@ export class SessionManager {
       this.queue,
       {
         notice,
+        noAttackHere: () => this.loops.noAttackHere(), // a loop's Don't Attack Here
         // The choice found no book read: the routines ask once (todo 09).
         needBook: () => this.routines.askBook(this.tracker.current),
         // The round beat: the gear's off-round invocation (todo 00), the party listing (831).
@@ -928,7 +932,9 @@ export class SessionManager {
         poisonRefusesRest(this.errands.capabilities(), this.vocabulary.family),
       beforeRest: (state, restTo) => this.restSpell.beforeRest(state, restTo),
       roomHurts: (state) => this.roomHazards.hurtsHere(state),
-      waitingOn: (state) => this.combat.waitingOn(state) ?? this.walker.waitingFor,
+      // A Rest Up Here stop first (`LoopRunner.restFullWait`), then a monster's wait.
+      waitingOn: (state) =>
+        this.loops.restFullWait() ?? this.combat.waitingOn(state) ?? this.walker.waitingFor,
       decided: reports.decided,
       chunk: this.chunk,
       ...{ signs, stateNow: () => this.tracker.current, followed: () => this.restAway.followed },
@@ -1073,6 +1079,8 @@ export class SessionManager {
     this.outgrown = outgrownTrip(automation, this.queue, reports, {
       ...{ ...trip, busy: held }
     });
+    const arrival = { state: () => this.tracker.current, config, release: releaseErrand };
+    this.stopArrival = new StopArrival(this.queue, { ...legPlanner(legs), ...arrival }, reports);
     // Where the character should be at all (todo 05): the survey's best spot, walked to as a route
     // the card draws, since a lair three maps away is a journey, and then run as its loop.
     const hunting = { modules: () => ({ ...legs(), belongings: this.belongings }), stopLap };
@@ -1335,51 +1343,11 @@ export class SessionManager {
      */
     this.loops = new LoopRunner(
       {
-        routeTo: (stop, kind) =>
-          stopLeg({ tracker: this.tracker, errands: this.errands }, stop, kind),
+        routeTo: (stop, kind, avoided) =>
+          stopLeg({ tracker: this.tracker, errands: this.errands }, stop, kind, avoided),
         onLeg: (from, to) => this.errands.standsOnLeg(from, to),
-        /*
-         * Quietly: a leg is one or two steps between stops the player chose,
-         * two a minute, so `Walking 1 step to …` and `Arrived at …` said
-         * nothing the Loop card was not showing. What the loop decides (a stop
-         * skipped and why, a hold for health, the loop ending) is still said.
-         * The walker's card is unaffected: `quiet` is about the console only.
-         */
-        /*
-         * `holdWhenHurt: false` because the loop already decides this: it
-         * holds its lap off `restBelow`/`restTo` and reports it as a `health`
-         * hold. Deciding it in the walker too is two halves of one gate in two
-         * files, and `npm run smoke` caught it — its fixture runs a lap at
-         * 98/400, and the leg was held here so the lap never took a step.
-         *
-         * `resumeAfterFight: false` is the same sentence about the other hold.
-         * A fight is what the loop is *for*, and it is the loop that waits it
-         * out — reading `ended` to know the leg is over, then planning the next
-         * one from wherever the fight left the character. A leg that held
-         * instead would never call `ended`, and the lap would stand in the room
-         * it won and never take another step.
-         */
         walk: (route, kind, whileFighting) =>
-          this.walker.start(route, this.tracker.current, {
-            quiet: true,
-            asked: false,
-            holdWhenHurt: false,
-            resumeAfterFight: false,
-            /*
-             * And a leg is never started mid-fight. This is the refusal a
-             * route the *player* asked for no longer gets: nobody chose to
-             * leave the room, automation did, and can wait. `LoopRunner.advance`
-             * reads the refusal by name to tell a lost race with the wire from
-             * a stop that cannot be reached. Captured live 2026-09-01: a lap
-             * started among two swinging monsters, sent its opening `n` and
-             * walked out over its coins. Not where nothing fights (2026-11-26).
-             */
-            whileFighting,
-            // Planned again from wherever the character is when it is back, as after a fight.
-            resumeAfterLoss: false,
-            // And as the loop planned it, however the walker comes to re-plan it.
-            kind
-          }),
+          lapWalk(this.walker, this.tracker.current, route, kind, whileFighting),
         moveInFlight,
         // A rest this client asked for a millisecond ago. The lap waits a beat
         // rather than stepping into it — see `Recovery.restInFlight`, todo 14.
@@ -1431,7 +1399,9 @@ export class SessionManager {
         legRefused: (leg) => this.sink.legRefused?.(leg),
         legPlanned: (from) => this.travel.retry.legPlanned(from),
         gaveUp: (reason) => this.travel.retry.gaveUp(reason),
-        givenUp: () => this.travel.retry.givenUp()
+        givenUp: () => this.travel.retry.givenUp(),
+        arrivedAt: (stop) => this.stopArrival.arrived(stop),
+        stopped: () => this.stopArrival.reset()
       }
     );
     /*
@@ -1661,6 +1631,7 @@ export class SessionManager {
       { module: this.deaths, configure: (a) => this.deaths.configure(a) },
       { module: this.trainLevel, configure: (a) => this.trainLevel.configure(a.train, a.enabled) },
       { module: this.outgrown, configure: (a) => this.outgrown.configure(a.outgrown, a.enabled) },
+      { module: this.stopArrival, configure: (a) => this.stopArrival.configure(a.enabled) },
       { module: this.hostTrips, configure: (a) => this.hostTrips.configure(a.enabled) },
       { module: this.areaSearch, configure: (a) => this.areaSearch.configure(a) },
       {
@@ -2799,6 +2770,7 @@ export class SessionManager {
         this.recoverGear.onCharacter(state);
         this.trainLevel.onCharacter(state);
         this.outgrown.onCharacter(state);
+        this.stopArrival.onCharacter(state);
         for (const trip of [this.hostTrips, this.areaSearch]) trip.onCharacter(state);
         /*
          * And where the character should be at all, which is the last of the
@@ -2933,6 +2905,7 @@ export class SessionManager {
     // Under a timed spell the way in cast, sitting down is drowning (todo 104).
     if (this.passage.over(this.tracker.current) !== null) return false;
     if (keepsMoving(this.tracker.current)) return false; // a room on a timer (`KeptMoving`)
+    if (this.loops.restRefusedHere() !== null) return false; // a loop's Don't Rest Here
     // An escape unanswered may still be standing in the room it tried to leave (todo 06).
     if (this.travel.escapeUnanswered) return false;
     /*

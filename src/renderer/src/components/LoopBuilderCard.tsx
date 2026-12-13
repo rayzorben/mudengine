@@ -45,7 +45,7 @@
  * means, and nothing else. A panel identical everywhere but for its one
  * control is two panels.
  */
-import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { lazy, memo, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import BentoCard, { type CardChrome } from './BentoCard';
 import ClearField from './ClearField';
@@ -55,6 +55,7 @@ import type { BuilderMarks, TeleportPress } from '../lib/mapPicture';
 import MapView from './MapView';
 import RoomMatches from './RoomMatches';
 import { CountInput } from './SupplyControls';
+import { BuilderDrawer, LoopOpener, StopFlagChips } from './LoopBuilderParts';
 import { useKeptState } from '../hooks/useKeptState';
 import { useListNavigation } from '../hooks/useListNavigation';
 import { useRoomMarks } from '../hooks/useRoomMarks';
@@ -95,8 +96,11 @@ import {
   type Loop,
   type LoopScope,
   type MegamudPath,
-  type MegamudRefusal
+  type MegamudRefusal,
+  type ScopedLoop,
+  type StopTimings
 } from '@shared/loops';
+import type { StashConfig } from '@shared/packConfig';
 import { EMPTY_MAP, type LocalMap, type MapAway, type MapLoader } from '@shared/map';
 import { errorMessage } from '@shared/values';
 import {
@@ -108,6 +112,12 @@ import {
   type RouteStep,
   type WorldRoom
 } from '@shared/world';
+
+/*
+ * The YAML view, loaded the first time it is shown: CodeMirror and the YAML
+ * reader are most of a megabyte that a player who never opens it never needs.
+ */
+const LoopYamlEditor = lazy(() => import('./LoopYamlEditor'));
 
 /**
  * Where a built loop may be filed: the character, its realm, or everybody.
@@ -159,6 +169,10 @@ export interface BuilderWork {
   regens: Readonly<Record<RoomId, number>>;
   /** The waypoint the lap stays at until a regen is due; a stop's `stay`. */
   stay: RoomId | null;
+  /** Each waypoint's other stop options, by room, as the file stated them. */
+  options: StopTimings['options'];
+  /** What the loop file states beside its stops, kept through a save. */
+  beside: StopTimings['beside'];
   seedStamp: number | null;
   /** The palette's import request last taken, so one stamp opens the chooser once. */
   importStamp: number | null;
@@ -172,6 +186,8 @@ const NOTHING_BUILT: BuilderWork = {
   lingers: {},
   regens: {},
   stay: null,
+  options: {},
+  beside: {},
   seedStamp: null,
   importStamp: null
 };
@@ -208,6 +224,13 @@ export interface LoopBuilderCardProps extends CardChrome {
   importPaths(files: ReadonlyArray<{ name: string; text: string }>): Promise<MegamudPath[]>;
   /** The palette's import request, stamped; null when none was made. */
   importAsked?: number | null;
+  /** Every loop this character can open: its own, its realm's, everybody's. */
+  editableLoops(): Promise<ScopedLoop[]>;
+  /** One of those read against this character's realm into picks. */
+  openLoop(loop: Loop): Promise<MegamudPath>;
+  /** This character's items to stash, for the drawer. */
+  stash: StashConfig;
+  saveStash(stash: StashConfig): Promise<string | null>;
   /** A loop to open on, drawn; null opens empty. */
   seed?: BuilderSeed | null;
   /** This character's half-built loop. */
@@ -228,13 +251,17 @@ function LoopBuilderCard({
   save,
   importPaths,
   importAsked = null,
+  editableLoops,
+  openLoop,
+  stash,
+  saveStash,
   seed = null,
   kept,
   ...chrome
 }: LoopBuilderCardProps) {
   const rooms = useRoomMarks(finds, character.corpses);
   const [work, setWork] = useKeptState(kept, NOTHING_BUILT);
-  const { history, typedName, destination, prefer, lingers, regens, stay } = work;
+  const { history, typedName, destination, prefer, lingers, regens, stay, options, beside } = work;
   const edit = useCallback(
     <K extends keyof BuilderWork>(key: K, change: (was: BuilderWork[K]) => BuilderWork[K]) =>
       setWork((was) => ({ ...was, [key]: change(was[key]) })),
@@ -497,8 +524,100 @@ function LoopBuilderCard({
     (place) => t('cards.builder.loopName', { place })
   );
   const name = typedName ?? offered;
-  const loop = loopFor(plan, picks, name, prefer, { lingers, regens, stay });
+  // Kept while nothing it reads moves, so the YAML view is not rewritten on every render.
+  const loop = useMemo(
+    () => loopFor(plan, picks, name, prefer, { lingers, regens, stay, options, beside }),
+    [plan, picks, name, prefer, lingers, regens, stay, options, beside]
+  );
   const blocked = plan.legs.find((leg) => leg.route.blocked);
+
+  /**
+   * A saved loop opened to change: drawn as a single import is, with every
+   * option its file states, and the save chip set to where it came from so
+   * saving puts it back there under its name.
+   */
+  const openSaved = (entry: ScopedLoop): void => {
+    void openLoop(entry.loop).then(
+      (read) => {
+        if (!read.ok) {
+          setStatus({
+            text: t('cards.builder.open.refused', {
+              name: entry.loop.name,
+              reason: refusalText(read.reason)
+            }),
+            failed: true
+          });
+          return;
+        }
+        setTyped(null);
+        setWork((was) => ({
+          ...was,
+          // A step of the history, so a half-drawn loop is one undo away.
+          history: record(was.history, [...read.picks], samePicks),
+          typedName: entry.loop.name,
+          destination: entry.scope,
+          lingers: {},
+          regens: {},
+          stay: null,
+          options: {},
+          beside: {},
+          ...(read.timing ?? {})
+        }));
+        const first = read.picks[0];
+        if (first !== undefined) setCentre(first);
+        setStatus({
+          text: t('cards.builder.open.opened', { name: entry.loop.name }),
+          failed: false
+        });
+      },
+      (error: unknown) => setStatus({ text: errorMessage(error), failed: true })
+    );
+  };
+  /**
+   * The YAML view's loop, drawn: read against the realm as an opened loop is,
+   * and recorded as one step of the history, so undo takes a typed change
+   * back as it takes back a click.
+   */
+  const [typed, setTyped] = useState<string | null>(null);
+  const drawTyped = useCallback(
+    (wanted: Loop): void => {
+      void openLoop(wanted).then(
+        (read) => {
+          if (!read.ok) {
+            setTyped(t('cards.builder.yaml.refused', { reason: refusalText(read.reason) }));
+            return;
+          }
+          setTyped(null);
+          setWork((was) => ({
+            ...was,
+            history: record(was.history, [...read.picks], samePicks),
+            typedName: wanted.name,
+            lingers: {},
+            regens: {},
+            stay: null,
+            options: {},
+            beside: {},
+            ...(read.timing ?? {})
+          }));
+        },
+        (error: unknown) => setTyped(errorMessage(error))
+      );
+    },
+    [openLoop, setWork]
+  );
+  const [view, setView] = useState<'builder' | 'yaml'>('builder');
+  const [faults, setFaults] = useState(0);
+  const countFaults = useCallback((errors: number) => setFaults(errors), []);
+  const stopNames = useMemo(
+    () => plan.waypoints.map((stop) => `${stop.name} ${stop.id}`),
+    [plan.waypoints]
+  );
+  const stashNames = useMemo(() => stash.items.map((row) => row.name), [stash.items]);
+  const centreRoom = map.cells.find((cell) => cell.id === centre);
+  const avoidHere =
+    centreRoom === undefined || picks.includes(centreRoom.id)
+      ? null
+      : `${centreRoom.name} ${centreRoom.id}`;
 
   /* The legs between consecutive waypoints, read off the planned steps. */
   const legs = useMemo(() => legsBetweenWaypoints(plan), [plan]);
@@ -535,15 +654,9 @@ function LoopBuilderCard({
           (entry): entry is Extract<MegamudPath, { ok: false }> => !entry.ok
         );
         // Literal calls, which is what the i18n coverage test reads.
-        const why = (reason: MegamudRefusal): string =>
-          reason === 'header'
-            ? t('cards.builder.importRefused.header')
-            : reason === 'start'
-              ? t('cards.builder.importRefused.start')
-              : reason === 'steps'
-                ? t('cards.builder.importRefused.steps')
-                : t('cards.builder.importRefused.tiny');
-        const refusedText = refused.map((entry) => `${entry.file}: ${why(entry.reason)}`).join(' ');
+        const refusedText = refused
+          .map((entry) => `${entry.file}: ${refusalText(entry.reason)}`)
+          .join(' ');
         if (read.length === 0) {
           setStatus({
             text: `${t('cards.builder.importNone')} ${refusedText}`.trim(),
@@ -693,6 +806,32 @@ function LoopBuilderCard({
         >
           <Icon name="reset" />
         </button>
+        <div aria-label={t('cards.builder.yaml.viewLabel')} className="builder-view" role="group">
+          <button
+            aria-pressed={view === 'builder'}
+            className="chip toggle"
+            data-on={view === 'builder' ? 'true' : 'false'}
+            onClick={() => setView('builder')}
+            onMouseDown={keepFocus}
+            type="button"
+          >
+            {t('cards.builder.yaml.stops')}
+          </button>
+          <button
+            aria-pressed={view === 'yaml'}
+            className="chip toggle"
+            data-on={view === 'yaml' ? 'true' : 'false'}
+            onClick={() => setView('yaml')}
+            onMouseDown={keepFocus}
+            title={t('cards.builder.yaml.title')}
+            type="button"
+          >
+            {faults > 0
+              ? t('cards.builder.yaml.faults', { count: faults })
+              : t('cards.builder.yaml.yaml')}
+          </button>
+        </div>
+        <LoopOpener list={editableLoops} onOpen={openSaved} />
         <button
           className="quiet builder-import"
           onClick={() => chooser.current?.click()}
@@ -754,114 +893,154 @@ function LoopBuilderCard({
         />
       </div>
 
-      <div className="scroller builder-list">
-        {shape === 'empty' ? (
-          <div className="empty">{t('cards.builder.emptyHint')}</div>
-        ) : (
-          <ol className="builder-waypoints">
-            {plan.waypoints.map((stop, index) => {
-              const leg = legs[index - 1];
-              return (
-                <li key={`${stop.id}-${index}`}>
-                  {leg !== undefined && (
-                    <div className="builder-leg">
-                      <span className="quiet">
-                        {leg.length === 1
-                          ? t('cards.builder.legSteps.one', { count: leg.length })
-                          : t('cards.builder.legSteps.many', { count: leg.length })}
-                      </span>
-                      {notableSteps(leg).map(({ at, step }) => (
-                        <span className="builder-note" key={at}>
-                          <span className="quiet">{t('cards.builder.stepAt', { at })}</span>
-                          <span className="step-command">{step.command}</span>
-                          {step.requirement && (
-                            <span
-                              className={
-                                step.requirement.kind === 'trap' ? 'chip bad' : 'chip warn'
-                              }
-                              title={step.obstacle?.detail ?? step.requirement.raw}
-                            >
-                              {step.obstacle?.label ?? step.requirement.kind}
+      {view === 'yaml' ? (
+        <div className="builder-yaml">
+          <Suspense fallback={<div className="quiet">{t('cards.builder.yaml.loading')}</div>}>
+            <LoopYamlEditor
+              items={stashNames}
+              loop={loop}
+              onCounts={countFaults}
+              onLoop={drawTyped}
+              refused={typed}
+              rooms={stopNames}
+            />
+          </Suspense>
+        </div>
+      ) : (
+        <>
+          <div className="scroller builder-list">
+            {shape === 'empty' ? (
+              <div className="empty">{t('cards.builder.emptyHint')}</div>
+            ) : (
+              <ol className="builder-waypoints">
+                {plan.waypoints.map((stop, index) => {
+                  const leg = legs[index - 1];
+                  return (
+                    <li key={`${stop.id}-${index}`}>
+                      {leg !== undefined && (
+                        <div className="builder-leg">
+                          <span className="quiet">
+                            {leg.length === 1
+                              ? t('cards.builder.legSteps.one', { count: leg.length })
+                              : t('cards.builder.legSteps.many', { count: leg.length })}
+                          </span>
+                          {notableSteps(leg).map(({ at, step }) => (
+                            <span className="builder-note" key={at}>
+                              <span className="quiet">{t('cards.builder.stepAt', { at })}</span>
+                              <span className="step-command">{step.command}</span>
+                              {step.requirement && (
+                                <span
+                                  className={
+                                    step.requirement.kind === 'trap' ? 'chip bad' : 'chip warn'
+                                  }
+                                  title={step.obstacle?.detail ?? step.requirement.raw}
+                                >
+                                  {step.obstacle?.label ?? step.requirement.kind}
+                                </span>
+                              )}
                             </span>
-                          )}
-                        </span>
-                      ))}
-                    </div>
-                  )}
-                  <div className="builder-waypoint" data-kind={index === 0 ? 'start' : 'waypoint'}>
-                    <span className="builder-index">{index + 1}</span>
-                    <RoomName className="step-name" open={goToRoom} room={stop.id}>
-                      {stop.name}
-                    </RoomName>
-                    <span className="chip off">
-                      {stopParts({ room: `${stop.name} ${stop.id}` }).at}
-                    </span>
-                    <label className="builder-linger" title={t('cards.builder.lingerTitle')}>
-                      <span className="quiet">{t('cards.builder.linger')}</span>
-                      <CountInput
-                        className="number"
-                        label={t('cards.builder.lingerAria', { room: stop.name })}
-                        onCommit={(seconds) =>
-                          edit('lingers', (held) => ({
-                            ...held,
-                            [stop.id]: Math.min(LINGER_MAX_SECONDS, seconds)
-                          }))
-                        }
-                        value={lingers[stop.id] ?? 0}
-                      />
-                    </label>
-                    <label className="builder-linger" title={t('cards.builder.regenTitle')}>
-                      <span className="quiet">{t('cards.builder.regen')}</span>
-                      <CountInput
-                        className="number"
-                        label={t('cards.builder.regenAria', { room: stop.name })}
-                        onCommit={(seconds) =>
-                          edit('regens', (held) => ({ ...held, [stop.id]: seconds }))
-                        }
-                        value={regens[stop.id] ?? 0}
-                      />
-                    </label>
-                    {mayStay(
-                      regens,
-                      stop.id,
-                      plan.waypoints.map((waypoint) => waypoint.id)
-                    ) && (
-                      <button
-                        aria-pressed={stay === stop.id}
-                        className="chip toggle"
-                        data-level="ok"
-                        data-on={stay === stop.id ? 'true' : 'false'}
-                        onClick={() =>
-                          edit('stay', (current) => (current === stop.id ? null : stop.id))
-                        }
-                        onMouseDown={keepFocus}
-                        title={t('cards.builder.stayTitle')}
-                        type="button"
+                          ))}
+                        </div>
+                      )}
+                      <div
+                        className="builder-waypoint"
+                        data-kind={index === 0 ? 'start' : 'waypoint'}
                       >
-                        {t('cards.builder.stay')}
-                      </button>
-                    )}
-                  </div>
-                </li>
-              );
-            })}
-          </ol>
-        )}
-        {shape === 'start' && (
-          <div className="quiet builder-hint">{t('cards.builder.startHint')}</div>
-        )}
-        {blocked !== undefined && (
-          <div className="route-refused">
-            {t('cards.builder.blocked', {
-              reason:
-                (blocked.route.blocks ?? []).length > 0
-                  ? blocked.route.blocks!.map(describeBlock).join('; ')
-                  : (blocked.route.reason ?? t('cards.route.noRouteFallback'))
-            })}
+                        <span className="builder-index">{index + 1}</span>
+                        <RoomName className="step-name" open={goToRoom} room={stop.id}>
+                          {stop.name}
+                        </RoomName>
+                        <span className="chip off">
+                          {stopParts({ room: `${stop.name} ${stop.id}` }).at}
+                        </span>
+                        <label className="builder-linger" title={t('cards.builder.lingerTitle')}>
+                          <span className="quiet">{t('cards.builder.linger')}</span>
+                          <CountInput
+                            className="number"
+                            label={t('cards.builder.lingerAria', { room: stop.name })}
+                            onCommit={(seconds) =>
+                              edit('lingers', (held) => ({
+                                ...held,
+                                [stop.id]: Math.min(LINGER_MAX_SECONDS, seconds)
+                              }))
+                            }
+                            value={lingers[stop.id] ?? 0}
+                          />
+                        </label>
+                        <label className="builder-linger" title={t('cards.builder.regenTitle')}>
+                          <span className="quiet">{t('cards.builder.regen')}</span>
+                          <CountInput
+                            className="number"
+                            label={t('cards.builder.regenAria', { room: stop.name })}
+                            onCommit={(seconds) =>
+                              edit('regens', (held) => ({ ...held, [stop.id]: seconds }))
+                            }
+                            value={regens[stop.id] ?? 0}
+                          />
+                        </label>
+                        {mayStay(
+                          regens,
+                          stop.id,
+                          plan.waypoints.map((waypoint) => waypoint.id)
+                        ) && (
+                          <button
+                            aria-pressed={stay === stop.id}
+                            className="chip toggle"
+                            data-level="ok"
+                            data-on={stay === stop.id ? 'true' : 'false'}
+                            onClick={() =>
+                              edit('stay', (current) => (current === stop.id ? null : stop.id))
+                            }
+                            onMouseDown={keepFocus}
+                            title={t('cards.builder.stayTitle')}
+                            type="button"
+                          >
+                            {t('cards.builder.stay')}
+                          </button>
+                        )}
+                      </div>
+                      <StopFlagChips
+                        onChange={(next) =>
+                          edit('options', (held) => ({ ...held, [stop.id]: next }))
+                        }
+                        options={options[stop.id]}
+                        room={stop.name}
+                      />
+                    </li>
+                  );
+                })}
+              </ol>
+            )}
+            {shape === 'start' && (
+              <div className="quiet builder-hint">{t('cards.builder.startHint')}</div>
+            )}
+            {blocked !== undefined && (
+              <div className="route-refused">
+                {t('cards.builder.blocked', {
+                  reason:
+                    (blocked.route.blocks ?? []).length > 0
+                      ? blocked.route.blocks!.map(describeBlock).join('; ')
+                      : (blocked.route.reason ?? t('cards.route.noRouteFallback'))
+                })}
+              </div>
+            )}
+            {planFailed !== null && <div className="route-refused">{planFailed}</div>}
           </div>
-        )}
-        {planFailed !== null && <div className="route-refused">{planFailed}</div>}
-      </div>
+
+          <BuilderDrawer
+            avoid={beside.avoid ?? []}
+            here={avoidHere}
+            onAvoid={(next) =>
+              edit('beside', (held) => {
+                const { avoid: _was, ...rest } = held;
+                return next.length > 0 ? { ...rest, avoid: next } : rest;
+              })
+            }
+            saveStash={saveStash}
+            stash={stash}
+          />
+        </>
+      )}
 
       <div className="builder-foot">
         <input
@@ -965,6 +1144,20 @@ function LoopBuilderCard({
       </div>
     </BentoCard>
   );
+}
+
+/** Why a file or a loop could not be drawn, in the words an import says it. Literal calls, for the i18n coverage test. */
+function refusalText(reason: MegamudRefusal): string {
+  switch (reason) {
+    case 'header':
+      return t('cards.builder.importRefused.header');
+    case 'start':
+      return t('cards.builder.importRefused.start');
+    case 'steps':
+      return t('cards.builder.importRefused.steps');
+    case 'tiny':
+      return t('cards.builder.importRefused.tiny');
+  }
 }
 
 const samePicks = (a: readonly RoomId[], b: readonly RoomId[]): boolean =>

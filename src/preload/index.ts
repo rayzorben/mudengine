@@ -119,6 +119,7 @@ const api: WireApi = {
   adoptMegamudSettings: (character, file, paths) =>
     ipcRenderer.invoke(Invoke.adoptMegamudSettings, character, file, paths),
   setSupplies: (session, items) => ipcRenderer.invoke(Invoke.setSupplies, session, items),
+  setStash: (session, stash) => ipcRenderer.invoke(Invoke.setStash, session, stash),
   setAutoDrop: (session, item, on) => ipcRenderer.invoke(Invoke.setAutoDrop, session, item, on),
   addLoop: (scope, owner, loop) => ipcRenderer.invoke(Invoke.addLoop, scope, owner, loop),
   runLoop: (session, loop) => ipcRenderer.invoke(Invoke.runLoop, session, loop),
@@ -221,6 +222,8 @@ const api: WireApi = {
   gearSetChoices: (session) => ipcRenderer.invoke(Invoke.gearSetChoices, session),
   draftLoop: (session, rooms) => ipcRenderer.invoke(Invoke.draftLoop, session, rooms),
   importMegamud: (session, files) => ipcRenderer.invoke(Invoke.importMegamud, session, files),
+  editableLoops: (session) => ipcRenderer.invoke(Invoke.editableLoops, session),
+  openLoop: (session, loop) => ipcRenderer.invoke(Invoke.openLoop, session, loop),
   wearer: (session) => ipcRenderer.invoke(Invoke.wearer, session),
   lookup: (session, query) => ipcRenderer.invoke(Invoke.lookup, session, query),
   forget: (session, discovery) => ipcRenderer.invoke(Invoke.forget, session, discovery),

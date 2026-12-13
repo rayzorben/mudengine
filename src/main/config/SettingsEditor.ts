@@ -29,7 +29,12 @@ import {
   type ConfigSwitch,
   type LoginStep
 } from '../../shared/config';
-import { type DropConfig, type SuppliesConfig, type SupplyItem } from '../../shared/packConfig';
+import {
+  type DropConfig,
+  type StashConfig,
+  type SuppliesConfig,
+  type SupplyItem
+} from '../../shared/packConfig';
 import { withDropped } from '../../shared/dropList';
 import { supplyFor, withSupply } from '../../shared/supplies';
 import { type RetreatConfig } from '../../shared/safety';
@@ -37,7 +42,9 @@ import { asServiceAddress } from '../../shared/serviceAddress';
 import { API_PASSWORD_MOST, apiSwitches } from '../../shared/apiConfig';
 import { fileSlug, isLoopFileName } from '../../shared/files';
 import {
+  LOOP_OPTIONAL_KEYS,
   loopFileName,
+  loopRecord,
   sameLoop,
   type Loop,
   type LoopScope,
@@ -227,6 +234,28 @@ export class SettingsEditor {
     return this.isOneCharacter(id) && this.exists(this.profilePath(id))
       ? null
       : { ok: false, error: t('errors.settings.characterNotFound', { id }) };
+  }
+
+  /**
+   * Every loop this character can open in the loop builder, with its scope:
+   * its own, its realm's and everybody's (`inheritedLoops`). Read as the
+   * settings snapshot reads them, without building the rest of it.
+   */
+  scopedLoops(id: string): ScopedLoop[] {
+    if (this.missing(id) !== null) return [];
+    let record: Record<string, unknown> = {};
+    try {
+      const raw = parseOwned(this.files.read(this.home.profile(id).file) ?? '');
+      if (isRecord(raw)) record = raw;
+    } catch {
+      // An unreadable file has no realm to name; its own loops are still its own.
+    }
+    const tree = this.tree();
+    const server = typeof record['server'] === 'string' ? record['server'] : null;
+    return [
+      ...tree.loops.forProfile(id).map((loop) => ({ loop, scope: 'profile' as const, owner: id })),
+      ...inheritedLoops(tree, server)
+    ];
   }
 
   /** The realms and loops, as the live stores resolved them. */
@@ -620,6 +649,29 @@ export class SettingsEditor {
   }
 
   /**
+   * This character's whole stash list, `automation.stash`: the loop builder's
+   * Items to stash. Rows as flow maps, one item per line, as supplies are; a
+   * `coinsUpTo` of none is written as null.
+   */
+  setStash(id: string, stash: StashConfig): EditResult {
+    const file = this.profilePath(id);
+    const missing = this.missing(id);
+    if (missing !== null) return missing;
+    return this.files.edit(file, {
+      mutate: (document) => {
+        const list = document.createNode(stash.items.map((row) => ({ ...row })));
+        if (isSeq(list)) {
+          list.flow = false;
+          for (const row of list.items) if (isMap(row)) row.flow = true;
+        }
+        document.setIn(['automation', 'stash', 'items'], list);
+        // Null written out, not removed, so the options file's coin rule does not show through.
+        document.setIn(['automation', 'stash', 'coinsUpTo'], stash.coinsUpTo);
+      }
+    });
+  }
+
+  /**
    * One item on or off this character's auto-drop list, in one write.
    *
    * `current` is the block in effect, since the list a character drops may be
@@ -796,13 +848,7 @@ export class SettingsEditor {
 
     return this.files.edit(path.join(dir, `${slug}.yaml`), {
       // Key by key, like every other edit to a file the user owns.
-      mutate: (document) => {
-        const node = loopNode(loop);
-        for (const [key, value] of Object.entries(node)) document.setIn([key], value);
-        if (node['bounce'] === undefined && document.hasIn(['bounce'])) {
-          document.deleteIn(['bounce']);
-        }
-      }
+      mutate: (document) => setLoop(document, loop)
     });
   }
 
@@ -1785,7 +1831,8 @@ function writeSupplyItems(document: Document, items: readonly SupplyItem[]): voi
     shop: item.shop,
     ...(item.at === null ? {} : { at: { map: item.at.map, room: item.at.room } }),
     ...(item.buy ? {} : { buy: false }),
-    ...(item.doneOnFound ? { doneOnFound: true } : {})
+    ...(item.doneOnFound ? { doneOnFound: true } : {}),
+    ...(item.stash ? { stash: true } : {})
   }));
   // A node made here, so the rows are styled whether or not a list was there.
   const list = document.createNode(rows);
@@ -1929,31 +1976,17 @@ function blank(id: string): ProfileEditable {
 }
 
 /**
- * One loop as it should read in a file somebody may open afterwards.
- *
- * A stop with no `linger` and no clock is written as the bare room name, which
- * is what the template shows and what anybody writing one by hand types; only
- * a stop that waits or states its own regeneration clock (`every`, todo 15)
- * needs the mapping form. `bounce` is omitted when false rather than written
- * out, for the same reason every other default is: a key restating a default
- * is noise in a file people read.
+ * Writes one loop into its file key by key, so a comment somebody wrote above
+ * `stops:` survives, and removes an optional key the loop no longer states, so
+ * an option turned off on the screen leaves the file. The record is the shared
+ * one (`loopRecord`), with each room in the quotes the template uses.
  */
-function loopNode(loop: Loop): Record<string, unknown> {
-  return {
-    name: loop.name,
-    ...(loop.bounce === true ? { bounce: true } : {}),
-    ...(loop.prefer === true ? { prefer: true } : {}),
-    ...(loop.pathFile === undefined ? {} : { pathFile: loop.pathFile }),
-    stops: loop.stops.map((stop) =>
-      stop.linger === undefined && stop.every === undefined
-        ? quoted(stop.room)
-        : {
-            room: quoted(stop.room),
-            ...(stop.linger === undefined ? {} : { linger: stop.linger }),
-            ...(stop.every === undefined ? {} : { every: stop.every })
-          }
-    )
-  };
+function setLoop(document: Document, loop: Loop): void {
+  const node = loopRecord(loop, quoted);
+  for (const [key, value] of Object.entries(node)) document.setIn([key], value);
+  for (const key of LOOP_OPTIONAL_KEYS) {
+    if (node[key] === undefined && document.hasIn([key])) document.deleteIn([key]);
+  }
 }
 
 /**
@@ -2018,13 +2051,7 @@ export function writeLoops(files: YamlFiles, dir: string, loops: readonly Loop[]
        * somebody wrote above `stops:` survives an edit made on the screen —
        * the same rule every other file the user owns is edited under.
        */
-      mutate: (document) => {
-        const node = loopNode(loop);
-        for (const [key, value] of Object.entries(node)) document.setIn([key], value);
-        if (node['bounce'] === undefined && document.hasIn(['bounce'])) {
-          document.deleteIn(['bounce']);
-        }
-      }
+      mutate: (document) => setLoop(document, loop)
     });
     if (!written.ok) return written;
   }

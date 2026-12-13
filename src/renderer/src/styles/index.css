@@ -8098,6 +8098,157 @@ button.gear-fold:hover:not(:disabled) {
   width: 5ch;
 }
 
+/* A stop's option chips and its arrival commands, under its row (issue 11). */
+.builder-flags {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  padding: 2px 0 6px 26px;
+}
+
+.builder-flags .chip {
+  font-size: var(--font-micro);
+}
+
+.builder-commands {
+  flex: 1 1 14ch;
+  font-family: var(--font-mono);
+  font-size: var(--font-micro);
+  min-width: 10ch;
+}
+
+/* The saved loops, opened over the tools row. */
+.builder-opener {
+  position: relative;
+}
+
+.builder-opener-pop {
+  backdrop-filter: saturate(1.2);
+  background: var(--glass-fill-strong);
+  border-radius: var(--r-control);
+  box-shadow: var(--elev-2);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-height: 50vh;
+  padding: 8px;
+  position: absolute;
+  right: 0;
+  top: calc(100% + 4px);
+  width: min(360px, 80vw);
+  z-index: 20;
+}
+
+.builder-opener-list {
+  min-height: 0;
+}
+
+.builder-opener-list h6 {
+  color: var(--text-lo);
+  font-size: var(--font-micro);
+  margin: 6px 0 2px;
+}
+
+.builder-opener-row {
+  align-items: baseline;
+  background: none;
+  border: 0;
+  border-radius: var(--r-chip);
+  color: inherit;
+  display: flex;
+  gap: 8px;
+  justify-content: space-between;
+  padding: 3px 6px;
+  text-align: left;
+  width: 100%;
+}
+
+.builder-opener-row:hover,
+.builder-opener-row:focus-visible {
+  background: color-mix(in srgb, var(--accent) 14%, transparent);
+}
+
+/* Stops or YAML, beside the find field. */
+.builder-view {
+  display: inline-flex;
+  flex: 0 0 auto;
+  gap: 4px;
+}
+
+/* The YAML view, in place of the stops and the drawer. */
+.builder-yaml {
+  display: flex;
+  flex: 2 1 0;
+  flex-direction: column;
+  min-height: 80px;
+}
+
+.loop-yaml {
+  flex: 1 1 0;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.loop-yaml .cm-editor {
+  height: 100%;
+}
+
+/* Under the stops: the items to stash and the avoided rooms. */
+.builder-drawer {
+  display: flex;
+  flex: 0 0 auto;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.builder-drawer[data-open='true'] {
+  flex: 1 1 0;
+  max-height: 40%;
+}
+
+.builder-drawer-tabs {
+  display: flex;
+  gap: 4px;
+}
+
+.builder-drawer-tabs button {
+  background: none;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  color: var(--text-lo);
+  font-size: var(--font-micro);
+  padding: 4px 8px;
+}
+
+.builder-drawer-tabs button[aria-selected='true'] {
+  border-bottom-color: var(--accent);
+  color: inherit;
+}
+
+.builder-drawer-body {
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column;
+  gap: 4px;
+  min-height: 0;
+  padding: 4px 0;
+}
+
+.builder-drawer-row {
+  align-items: center;
+  display: flex;
+  gap: 8px;
+}
+
+.builder-drawer-name {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 /* What a leg needs, indented under the waypoint it leads to. */
 .builder-leg {
   display: flex;

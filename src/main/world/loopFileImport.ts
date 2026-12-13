@@ -7,7 +7,13 @@
  */
 import { parse } from 'yaml';
 
-import { asLoops, readStop, type MegamudPath, type StopTimings } from '../../shared/loops';
+import {
+  asLoops,
+  readStop,
+  type Loop,
+  type MegamudPath,
+  type StopTimings
+} from '../../shared/loops';
 import { roomId, type RoomId } from '../../shared/world';
 import { readMegamudPath } from './megamudImport';
 import type { RoomIndex } from './RoomIndex';
@@ -44,10 +50,27 @@ export function readLoopFile(
   }
   const loop = asLoops([stated])[0];
   if (loop === undefined) return { ok: false, file, reason: 'header' };
+  return loopPath(world, file, loop);
+}
+
+/**
+ * A loop already read, as picks for the builder to draw: an imported file's,
+ * or one of the character's own opened to edit (`Invoke.openLoop`).
+ */
+export function loopPath(world: Pick<RoomIndex, 'byId'>, file: string, loop: Loop): MegamudPath {
   if (loop.stops.length < 2) return { ok: false, file, reason: 'tiny' };
 
   const picks: RoomId[] = [];
-  const timing: StopTimings = { lingers: {}, regens: {}, stay: null };
+  const timing: StopTimings = {
+    lingers: {},
+    regens: {},
+    stay: null,
+    options: {},
+    beside: {
+      ...(loop.avoid === undefined ? {} : { avoid: loop.avoid }),
+      ...(loop.pathFile === undefined ? {} : { pathFile: loop.pathFile })
+    }
+  };
   for (const stop of loop.stops) {
     // A stop named without its `map/room` may be one of several rooms; the builder's own files always state it.
     const at = readStop(stop.room).at;
@@ -57,6 +80,8 @@ export function readLoopFile(
     if (stop.linger !== undefined) timing.lingers[id] = stop.linger;
     if (stop.every !== undefined) timing.regens[id] = stop.every;
     if (stop.stay) timing.stay = id;
+    const { room: _room, linger: _linger, every: _every, stay: _stay, ...options } = stop;
+    if (Object.keys(options).length > 0) timing.options[id] = options;
   }
   const closed = loop.bounce !== true;
   const first = picks[0];

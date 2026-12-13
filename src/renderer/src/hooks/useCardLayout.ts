@@ -151,12 +151,18 @@ export const DEFAULT_FLOAT = {
  * The cards a float's shipped size is too small for, each with its own, in
  * fractions of the workspace: the quest book wide and short, for the book and
  * the opened quest's steps side by side (user, 2026-12-01), and the loop
- * builder most of the workspace, for a map somebody clicks rooms on.
+ * builder three quarters of the workspace each way, centred (issue 11,
+ * 2026-12-12), for a map somebody clicks rooms on beside its stops.
  */
 const FLOAT_SIZES: Partial<Record<CardId, { w: number; h: number }>> = {
   quests: { w: 0.6, h: 0.45 },
-  builder: { w: 0.6, h: 0.9 }
+  builder: { w: 0.75, h: 0.75 }
 };
+
+/** Where a float of this size sits centred on the workspace. */
+export function centredFloat(size: { w: number; h: number }): { x: number; y: number } {
+  return { x: (1 - size.w) / 2, y: (1 - size.h) / 2 };
+}
 
 /** How big a card dropped over the console with no size of its own is. */
 export function floatSizeOf(id: CardId): { w: number; h: number } {
@@ -985,7 +991,7 @@ export function useCardLayout(
         window.mudengine.cardSettings(session, id, describeOutside(outside));
         const existing = layout.floats.find((entry) => entry.id === id);
         const size = existing ?? floatSizeOf(id);
-        const at = back ?? existing ?? { x: (1 - size.w) / 2, y: (1 - size.h) / 2 };
+        const at = back ?? existing ?? centredFloat(size);
         const base = without(layout, id);
         store({ ...base, floats: [...base.floats, { ...lifted(id, existing, at), outside }] });
       },

@@ -222,7 +222,7 @@ import {
   type ConfigSnapshot
 } from '../shared/config';
 import { hidingApiPassword } from '../shared/apiConfig';
-import { asSupplyItems } from '../shared/packConfig';
+import { asSupplyItems, normalizeStash } from '../shared/packConfig';
 import { withSupply } from '../shared/supplies';
 import { DEFAULT_INTERNAL } from '../shared/internal';
 import { isRemoteName, REMOTE_NAMES, type RemoteGrant, type RemoteName } from '../shared/remotes';
@@ -261,7 +261,7 @@ import {
 import { HuntPlanBook } from './world/HuntPlanBook';
 import { LapPlanner, planningReach } from './world/LapPlanner';
 import { LoopDraftCache } from './world/loopDraft';
-import { readImportedLoop } from './world/loopFileImport';
+import { loopPath, readImportedLoop } from './world/loopFileImport';
 import { pagesOf, type RoutePage, type RoutePages, type WalkPages } from '../shared/routeLegs';
 import { errorMessage } from '../shared/values';
 import { BUILD, versionWithCommit } from '../shared/build';
@@ -1567,6 +1567,7 @@ function profileSummaries(): ProfileSummary[] {
     runBelow: profile.config.automation.safety.retreat.belowHealth,
     supplies: profile.config.automation.supplies,
     drop: { items: profile.config.automation.drop.items },
+    stash: profile.config.automation.stash,
     keys: profile.config.keys
   }));
 }
@@ -2383,6 +2384,18 @@ function registerIpc(): void {
       }
       return readImportedLoop(world, name, text, traveller);
     });
+  });
+
+  handle(Invoke.editableLoops, (_caller, session: SessionId) =>
+    typeof session === 'string' ? editor().scopedLoops(session) : []
+  );
+
+  handle(Invoke.openLoop, (_caller, session: SessionId, value: unknown) => {
+    const world = worldFor(session);
+    if (!world || world.size === 0) throw new Error(t('app.loop.importNoRealm'));
+    const loop = asLoop(value);
+    if (loop === null) return { ok: false, file: '', reason: 'header' } satisfies MegamudPath;
+    return loopPath(world, loop.name, loop);
   });
 
   handle(Invoke.draftLoop, (_caller, session: SessionId, rooms: unknown) => {
@@ -3738,6 +3751,14 @@ function registerIpc(): void {
     const parsed = asSupplyItems(items);
     if (parsed === null) return t('app.supplies.invalidList');
     const result = editor().setSupplies(session, parsed);
+    return result.ok ? null : result.error;
+  });
+
+  /* This character's stash list, from the loop builder's Items to stash. */
+  handle(Invoke.setStash, (_caller, session: unknown, stash: unknown) => {
+    if (typeof session !== 'string') return t('app.profiles.noSuchCharacter');
+    if (typeof stash !== 'object' || stash === null) return t('app.stash.invalidList');
+    const result = editor().setStash(session, normalizeStash(stash));
     return result.ok ? null : result.error;
   });
 

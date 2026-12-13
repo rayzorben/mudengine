@@ -665,6 +665,51 @@ describe('the aliases are stated', () => {
   });
 });
 
+// The stash list (2026-12-12, issue 11): empty after supplies, options file only, once.
+describe('the stash list is stated', () => {
+  let home: Home;
+  let dir: string;
+  const said: string[] = [];
+
+  const migrate = (): void =>
+    migrateHome({
+      home,
+      legacyOptions: [],
+      note: (message) => said.push(message),
+      template: path.resolve('resources/config/default.yaml')
+    });
+
+  beforeEach(() => {
+    said.length = 0;
+    dir = fs.mkdtempSync(path.join(os.tmpdir(), 'mudengine-stash-'));
+    home = homeAt(dir);
+    fs.mkdirSync(path.dirname(home.options), { recursive: true });
+  });
+
+  afterEach(() => fs.rmSync(dir, { recursive: true, force: true }));
+
+  it('writes an empty list after supplies in the options file, once', () => {
+    fs.writeFileSync(
+      home.options,
+      'automation:\n  supplies:\n    enabled: true\n  loot:\n    coins: false\n',
+      'utf8'
+    );
+    const soul = home.profile('soul').file;
+    fs.mkdirSync(path.dirname(soul), { recursive: true });
+    fs.writeFileSync(soul, 'name: Soul\nautomation:\n  supplies:\n    enabled: true\n', 'utf8');
+    migrate();
+    const text = fs.readFileSync(home.options, 'utf8');
+    const automation = parse(text).automation as Record<string, unknown>;
+    const keys = Object.keys(automation);
+    expect(keys[keys.indexOf('supplies') + 1]).toBe('stash');
+    expect(automation['stash']).toEqual({ items: [] });
+    expect(parse(fs.readFileSync(soul, 'utf8')).automation).not.toHaveProperty('stash');
+    expect(notesOf(said, 'notices.migration.stashList')).toHaveLength(1);
+    migrate();
+    expect(fs.readFileSync(home.options, 'utf8')).toBe(text);
+  });
+});
+
 // Run between rounds (2026-10-04): on after sneak, with the template's paragraph, once.
 describe('running between rounds is stated', () => {
   let home: Home;

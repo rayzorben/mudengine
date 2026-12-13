@@ -21,20 +21,44 @@
  *   rooms, in the options file with everything else — no recorder, no binary,
  *   no per-step flags to learn.
  *
- * What is deliberately *not* here: MegaMUD's per-step flags (dark room, pick
- * lock, disarm trap, stash point). Every one of them is a property of a room
- * or an edge, and the realm data already carries them — the route planner
- * grades a door against the character (CLAUDE.md), the walker opens what it
- * can. A flag on a step would be a second copy of the realm, kept by hand.
+ * MegaMUD's per-step flags split two ways. Dark room, pick lock and disarm
+ * trap are properties of a room or an edge the realm data already carries:
+ * the route planner grades a door against the character (CLAUDE.md) and the
+ * walker opens what it can, so a flag would be a second copy of the realm.
+ * The rest say what the *player* wants at a stop, which no realm states, and
+ * are keys on the stop (issue 11, 2026-12-12): `stash` (Stash Point), `rest`
+ * (Rest Up Here / Don't Rest Here), `attack: false` (Don't Attack Here),
+ * `stopBefore` (Stop Before Entering Room), `commands` sent on arrival, and on
+ * the loop `avoid` (Avoid This Room). `readLoop` reads them with every
+ * problem said by key, for the builder's YAML view; `asLoops` reads them
+ * silently, the same reader.
  */
 
+import { movementEffect } from './commands';
 import { fileSlug } from './files';
-import { asRoomReference, type RoomId, type RoomReference } from './world';
+import { loopProblem, UNREPORTED, type LoopProblem, type ProblemReport } from './loopProblems';
+import { asRoomReference, asSpokenDirection, type RoomId, type RoomReference } from './world';
 import type { AfflictionHold, NamedRoom } from './walk';
 import { ratePerHour } from './tally';
 
 /** The longest a stop's `linger` may be, in seconds. */
 export const LINGER_MAX_SECONDS = 600;
+
+/**
+ * MegaMUD's Rest Up Here (`full`: rest to full before leaving the stop) and
+ * Don't Rest Here (`never`: no rest in this room whatever health says).
+ */
+export const REST_HERE = ['full', 'never'] as const;
+export type RestHere = (typeof REST_HERE)[number];
+export const isRestHere = (value: unknown): value is RestHere =>
+  (REST_HERE as readonly unknown[]).includes(value);
+
+/**
+ * What a stash point hides: every item marked to stash (`true`), or only the
+ * items it names. MegaMUD's Stash Point; the marks are the character's
+ * `automation.stash` list and the supplies rows that say `stash`.
+ */
+export type StashAt = true | readonly string[];
 
 /** One place a loop visits, named the way a person would say it. */
 export interface LoopStop {
@@ -78,6 +102,20 @@ export interface LoopStop {
    * as an ordinary stop and says so.
    */
   stay?: true;
+  /** Hide what is marked to stash here before walking on (MegaMUD's Stash Point). */
+  stash?: StashAt;
+  /** Rest to full before leaving, or never rest in this room. */
+  rest?: RestHere;
+  /** `false`: no fight is opened in this room; one the room starts is still fought (Don't Attack Here). */
+  attack?: false;
+  /** The lap halts in the room before this one and waits for Resume (Stop Before Entering Room). */
+  stopBefore?: true;
+  /**
+   * Commands sent on arrival, before anything else at the stop. None moves the
+   * character: a direction there would take it off the stop, so the reader
+   * drops one (`commandMoves`) and the lap never sees it.
+   */
+  commands?: readonly string[];
 }
 
 /**
@@ -141,7 +179,46 @@ export interface Loop {
    * player wrote, whose name stands in (todo 32).
    */
   pathFile?: string;
+  /**
+   * Rooms this loop's legs go round where another way exists, by the same
+   * spelling as a stop (MegaMUD's Avoid This Room, kept on the loop rather
+   * than the realm). Where no other way exists, the leg walks through.
+   */
+  avoid?: readonly string[];
 }
+
+/** A stop's options beside its room and clock, as the builder holds them by room. */
+export type StopOptions = Pick<LoopStop, 'rest' | 'stash' | 'attack' | 'stopBefore' | 'commands'>;
+
+/** The keys a loop file may state; anything else is `unknownKey`. */
+export const LOOP_KEYS = [
+  'name',
+  'category',
+  'pathFile',
+  'bounce',
+  'prefer',
+  'stops',
+  'avoid'
+] as const;
+/** The keys a stop may state, in the order a file writes them. */
+export const STOP_KEYS = [
+  'room',
+  'linger',
+  'every',
+  'stay',
+  'rest',
+  'stash',
+  'attack',
+  'stopBefore',
+  'commands'
+] as const;
+
+// Both lists name every field, so a field added to the type and not the list fails here.
+type Every<T, K> = Exclude<keyof T, K> extends never ? true : never;
+const STOP_KEYS_COMPLETE: Every<LoopStop, (typeof STOP_KEYS)[number]> = true;
+const LOOP_KEYS_COMPLETE: Every<Loop, (typeof LOOP_KEYS)[number]> = true;
+void STOP_KEYS_COMPLETE;
+void LOOP_KEYS_COMPLETE;
 
 /**
  * The group a loop with no area in its name belongs to.
@@ -276,38 +353,120 @@ export function asLoops(value: unknown, limits?: LoopLimits): Loop[] {
   for (const entry of value) {
     if (limits && loops.length >= limits.loops) break;
     if (typeof entry !== 'object' || entry === null) continue;
-    const record = entry as Record<string, unknown>;
-    const name = typeof record['name'] === 'string' ? record['name'].trim() : '';
-    const stops = asStops(record['stops'], limits?.stops);
-    /*
-     * A loop with one stop is a **camp**: stand in the lair, fight what the
-     * clock brings, rest, and dwell again — MegaMUD's advice for every
-     * instant-regen lair, and what *Loop it* on a one-room spot means (todo
-     * 108, 2026-09-13). The runner dwells, steps to the same stop and dwells
-     * again without a command leaving; it used to be dropped here as a place
-     * the walker would arrive at and never leave, which is exactly the point.
-     */
-    if (name.length === 0 || stops.length < 1) continue;
-    /*
-     * The category is derived here rather than migrated into the files on
-     * disk, which is what makes this a fallback and not a rewrite: every loop
-     * that has ever been written — the 420 shipped, and the ones the player
-     * typed by hand — gets its group the moment it is parsed, with nothing
-     * asked of the user and no file touched. A file that states `category:`
-     * outright wins, for the loop whose area is not in its name.
-     */
-    const stated = typeof record['category'] === 'string' ? record['category'].trim() : '';
-    const pathFile = typeof record['pathFile'] === 'string' ? record['pathFile'].trim() : '';
-    loops.push({
-      name,
-      stops,
-      ...(record['bounce'] === true ? { bounce: true } : {}),
-      ...(record['prefer'] === true ? { prefer: true } : {}),
-      category: stated.length > 0 ? stated : loopCategory(name),
-      ...(pathFile.length > 0 ? { pathFile } : {})
-    });
+    const loop = loopFrom(entry as Record<string, unknown>, limits, UNREPORTED);
+    if (loop !== null) loops.push(loop);
   }
   return loops;
+}
+
+/**
+ * One loop file, with everything wrong with it said by key: the loop builder's
+ * YAML view. The same reader as `asLoops`, so what the view accepts is what a
+ * load accepts; only the reporting differs. Problems that need the realm (a
+ * room shared by several) are main's `checkLoop`.
+ */
+export function readLoop(
+  value: unknown,
+  limits?: LoopLimits
+): { loop: Loop | null; problems: LoopProblem[] } {
+  const problems: LoopProblem[] = [];
+  const report: ProblemReport = (problem) => problems.push(problem);
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) {
+    return { loop: null, problems: [loopProblem([], 'notLoop')] };
+  }
+  const record = value as Record<string, unknown>;
+  for (const key of Object.keys(record)) {
+    if (!(LOOP_KEYS as readonly string[]).includes(key))
+      report(loopProblem([key], 'unknownKey', { key }));
+  }
+  const loop = loopFrom(record, limits, report);
+  if (loop !== null) crossChecks(loop, report);
+  return { loop, problems };
+}
+
+/** What one stop says about its neighbours, which no single stop can. */
+function crossChecks(loop: Loop, report: ProblemReport): void {
+  if (
+    loop.stops.some((stop) => stop.stay) &&
+    !loop.stops.some((stop) => stop.every !== undefined)
+  ) {
+    const at = loop.stops.findIndex((stop) => stop.stay);
+    report(loopProblem(['stops', at, 'stay'], 'stayNoClock'));
+  }
+  const stopRooms = new Set(loop.stops.map((stop) => stop.room));
+  (loop.avoid ?? []).forEach((room, at) => {
+    if (stopRooms.has(room)) report(loopProblem(['avoid', at], 'avoidStop', { room }));
+  });
+  loop.stops.forEach((stop, at) => {
+    if (at > 0 && loop.stops[at - 1]?.room === stop.room) {
+      report(loopProblem(['stops', at, 'room'], 'sameRoom', { stop: at + 1 }));
+    }
+  });
+}
+
+function loopFrom(
+  record: Record<string, unknown>,
+  limits: LoopLimits | undefined,
+  report: ProblemReport
+): Loop | null {
+  const name = typeof record['name'] === 'string' ? record['name'].trim() : '';
+  if (name.length === 0) report(loopProblem(['name'], 'name'));
+  if (!Array.isArray(record['stops']) || record['stops'].length === 0)
+    report(loopProblem(['stops'], 'stops'));
+  const stops = asStops(record['stops'], limits?.stops, report);
+  /*
+   * A loop with one stop is a camp: stand in the lair, fight what the
+   * clock brings, rest, and dwell again, MegaMUD's advice for every
+   * instant-regen lair, and what *Loop it* on a one-room spot means (todo
+   * 108, 2026-09-13). The runner dwells, steps to the same stop and dwells
+   * again without a command leaving.
+   */
+  if (name.length === 0 || stops.length < 1) return null;
+  /*
+   * The category is derived here rather than migrated into the files on
+   * disk, so every loop gets its group the moment it is parsed. A file that
+   * states `category:` outright wins, for the loop whose area is not in its name.
+   */
+  const stated = text(record, 'category', report);
+  const pathFile = text(record, 'pathFile', report);
+  const avoid = rooms(record['avoid'], report);
+  return {
+    name,
+    stops,
+    ...(flag(record, 'bounce', report) ? { bounce: true } : {}),
+    ...(flag(record, 'prefer', report) ? { prefer: true } : {}),
+    category: stated.length > 0 ? stated : loopCategory(name),
+    ...(pathFile.length > 0 ? { pathFile } : {}),
+    ...(avoid.length > 0 ? { avoid } : {})
+  };
+}
+
+function flag(record: Record<string, unknown>, key: string, report: ProblemReport): boolean {
+  const value = record[key];
+  if (value !== undefined && typeof value !== 'boolean')
+    report(loopProblem([key], 'boolean', { key }));
+  return value === true;
+}
+
+function text(record: Record<string, unknown>, key: string, report: ProblemReport): string {
+  const value = record[key];
+  if (value !== undefined && typeof value !== 'string') report(loopProblem([key], 'text', { key }));
+  return typeof value === 'string' ? value.trim() : '';
+}
+
+function rooms(value: unknown, report: ProblemReport): string[] {
+  if (value === undefined) return [];
+  if (!Array.isArray(value)) {
+    report(loopProblem(['avoid'], 'avoid'));
+    return [];
+  }
+  const found: string[] = [];
+  value.forEach((entry, at) => {
+    const room = typeof entry === 'string' ? entry.trim() : '';
+    if (room.length === 0) report(loopProblem(['avoid', at], 'avoid'));
+    else found.push(room);
+  });
+  return found;
 }
 
 /**
@@ -385,55 +544,198 @@ export function sameLoop(loop: Loop, other: Loop): boolean {
    */
   if (loop.category !== other.category) return false;
   if (loop.pathFile !== other.pathFile) return false;
+  if ((loop.avoid ?? []).join('\n') !== (other.avoid ?? []).join('\n')) return false;
   if (loop.stops.length !== other.stops.length) return false;
+  // Every key a stop states, through the record a file is written from, so a
+  // new key is compared the moment it is written (`writeLoops` skips a file
+  // this calls the same, and an edit to an uncompared key was never saved).
   return loop.stops.every((stop, at) => {
     const twin = other.stops[at];
-    return (
-      !!twin &&
-      stop.room === twin.room &&
-      (stop.linger ?? 0) === (twin.linger ?? 0) &&
-      (stop.every ?? 0) === (twin.every ?? 0) &&
-      (stop.stay ?? false) === (twin.stay ?? false)
-    );
+    return !!twin && JSON.stringify(stopRecord(stop)) === JSON.stringify(stopRecord(twin));
   });
 }
 
-function asStops(value: unknown, limit?: number): LoopStop[] {
+/**
+ * One loop as a file states it, for both writers: main's (which quotes each
+ * room through `room`) and the builder's YAML view. A stop with nothing but its
+ * room is the bare name, as the template and anybody typing one writes it.
+ * `category` is never written: it is derived from the name, and a value the
+ * client derived does not belong in a file the user owns.
+ */
+export function loopRecord<R = string>(
+  loop: Loop,
+  room: (text: string) => R | string = (value) => value
+): Record<string, unknown> {
+  return {
+    name: loop.name,
+    ...(loop.bounce === true ? { bounce: true } : {}),
+    ...(loop.prefer === true ? { prefer: true } : {}),
+    ...(loop.pathFile === undefined ? {} : { pathFile: loop.pathFile }),
+    stops: loop.stops.map((stop) => {
+      const record = stopRecord(stop);
+      return typeof record === 'string' ? room(record) : { ...record, room: room(stop.room) };
+    }),
+    ...(loop.avoid === undefined || loop.avoid.length === 0 ? {} : { avoid: loop.avoid.map(room) })
+  };
+}
+
+/**
+ * The keys a writer sets when present and removes when absent, so an option
+ * turned off leaves the file: every loop key but the name and stops, which
+ * are always written, and the category, which never is.
+ */
+export const LOOP_OPTIONAL_KEYS = LOOP_KEYS.filter(
+  (key) => key !== 'name' && key !== 'stops' && key !== 'category'
+);
+
+function stopRecord(stop: LoopStop): string | Record<string, unknown> {
+  const options: Record<string, unknown> = {};
+  for (const key of STOP_KEYS) {
+    if (key === 'room') continue;
+    const value = stop[key];
+    // A zero linger or clock is the same as none, as the reader takes it.
+    if (value === undefined || value === 0) continue;
+    options[key] = Array.isArray(value) ? [...value] : value;
+  }
+  return Object.keys(options).length === 0 ? stop.room : { room: stop.room, ...options };
+}
+
+function asStops(value: unknown, limit: number | undefined, report: ProblemReport): LoopStop[] {
   if (!Array.isArray(value)) return [];
   const stops: LoopStop[] = [];
-  for (const entry of value) {
-    if (limit !== undefined && stops.length >= limit) break;
-    // `- Newhaven, Arena` is the ordinary case and needs no key.
-    if (typeof entry === 'string') {
-      const room = entry.trim();
-      if (room.length > 0) stops.push({ room });
-      continue;
-    }
-    if (typeof entry !== 'object' || entry === null) continue;
-    const record = entry as Record<string, unknown>;
-    const room = typeof record['room'] === 'string' ? record['room'].trim() : '';
-    if (room.length === 0) continue;
-    const linger = record['linger'];
-    const every = record['every'];
-    stops.push({
-      room,
-      ...(typeof linger === 'number' && Number.isFinite(linger) && linger > 0
-        ? { linger: Math.min(LINGER_MAX_SECONDS, Math.round(linger)) }
-        : {}),
-      /*
-       * No ceiling, unlike `linger`: a linger is time the character stands
-       * still and 600 seconds of that is already absurd, where a clock is a
-       * fact about the room and the realm states some in hours (a boss's
-       * `RegenTime`). A stop nobody reaches within its clock is simply one the
-       * lap walks whenever nothing else is due.
-       */
-      ...(typeof every === 'number' && Number.isFinite(every) && every > 0
-        ? { every: Math.round(every) }
-        : {}),
-      ...(record['stay'] === true ? { stay: true as const } : {})
-    });
-  }
+  value.forEach((entry, at) => {
+    if (limit !== undefined && stops.length >= limit) return;
+    const stop = stopFrom(entry, at, report);
+    if (stop !== null) stops.push(stop);
+  });
   return stops;
+}
+
+function stopFrom(entry: unknown, at: number, report: ProblemReport): LoopStop | null {
+  const here = (key?: string | number, more?: number): (string | number)[] => [
+    'stops',
+    at,
+    ...(key === undefined ? [] : [key]),
+    ...(more === undefined ? [] : [more])
+  ];
+  // `- Newhaven, Arena` is the ordinary case and needs no key.
+  if (typeof entry === 'string') {
+    const room = entry.trim();
+    if (room.length === 0) report(loopProblem(here(), 'room'));
+    return room.length > 0 ? { room } : null;
+  }
+  if (typeof entry !== 'object' || entry === null || Array.isArray(entry)) {
+    report(loopProblem(here(), 'stopShape'));
+    return null;
+  }
+  const record = entry as Record<string, unknown>;
+  for (const key of Object.keys(record)) {
+    if (!(STOP_KEYS as readonly string[]).includes(key))
+      report(loopProblem(here(key), 'unknownKey', { key }));
+  }
+  const room = typeof record['room'] === 'string' ? record['room'].trim() : '';
+  if (room.length === 0) {
+    report(loopProblem(here('room'), 'room'));
+    return null;
+  }
+  const { linger, every, stay, rest, stash, attack, stopBefore, commands } = record;
+  const seconds = (key: string, value: unknown, ceiling: number): number | undefined => {
+    if (value === undefined) return undefined;
+    if (typeof value !== 'number' || !Number.isFinite(value) || value < 0 || value > ceiling) {
+      report(
+        key === 'linger'
+          ? loopProblem(here(key), 'linger', { max: ceiling })
+          : loopProblem(here(key), 'every')
+      );
+    }
+    return typeof value === 'number' && Number.isFinite(value) && value > 0
+      ? Math.min(ceiling, Math.round(value))
+      : undefined;
+  };
+  const lingerSeconds = seconds('linger', linger, LINGER_MAX_SECONDS);
+  /*
+   * No useful ceiling on `every`: a clock is a fact about the room and the
+   * realm states some in hours (a boss's `RegenTime`). A stop nobody reaches
+   * within its clock is simply one the lap walks whenever nothing else is due.
+   */
+  const everySeconds = seconds('every', every, Number.MAX_SAFE_INTEGER);
+  if (stay !== undefined && typeof stay !== 'boolean') report(loopProblem(here('stay'), 'stay'));
+  if (rest !== undefined && !isRestHere(rest)) report(loopProblem(here('rest'), 'rest'));
+  // A true-only key stated off, or attack stated on, restates what every room does.
+  if (attack === true) report(loopProblem(here('attack'), 'restatesDefault', { key: 'attack' }));
+  else if (attack !== undefined && attack !== false) report(loopProblem(here('attack'), 'attack'));
+  for (const [key, value] of [
+    ['stopBefore', stopBefore],
+    ['stay', stay],
+    ['stash', stash]
+  ] as const) {
+    if (value === false) report(loopProblem(here(key), 'restatesDefault', { key }));
+  }
+  if (stopBefore !== undefined && typeof stopBefore !== 'boolean') {
+    report(loopProblem(here('stopBefore'), 'stopBefore'));
+  }
+  const stashAt = stashOf(stash, (more, code) => report(loopProblem(here('stash', more), code)));
+  const sent = commandsOf(commands, (more, code, command) =>
+    report(loopProblem(here('commands', more), code, command === undefined ? {} : { command }))
+  );
+  return {
+    room,
+    ...(lingerSeconds === undefined ? {} : { linger: lingerSeconds }),
+    ...(everySeconds === undefined ? {} : { every: everySeconds }),
+    ...(stay === true ? { stay: true as const } : {}),
+    ...(isRestHere(rest) ? { rest } : {}),
+    ...(stashAt === null ? {} : { stash: stashAt }),
+    ...(attack === false ? { attack: false as const } : {}),
+    ...(stopBefore === true ? { stopBefore: true as const } : {}),
+    ...(sent.length > 0 ? { commands: sent } : {})
+  };
+}
+
+function stashOf(
+  value: unknown,
+  report: (at: number | undefined, code: 'stash' | 'stashEmpty') => void
+): StashAt | null {
+  if (value === undefined || value === false) return null;
+  if (value === true) return true;
+  if (!Array.isArray(value)) {
+    report(undefined, 'stash');
+    return null;
+  }
+  const items: string[] = [];
+  value.forEach((entry, at) => {
+    const item = typeof entry === 'string' ? entry.trim() : '';
+    if (item.length === 0) report(at, 'stash');
+    else items.push(item);
+  });
+  if (items.length === 0) report(undefined, 'stashEmpty');
+  return items.length > 0 ? items : null;
+}
+
+/** Whether a stop's arrival command would walk the character off: such a command is refused. */
+export function takesOff(command: string): boolean {
+  const effect = movementEffect(command);
+  return effect === 'moves' || effect === 'teleports' || asSpokenDirection(command) !== null;
+}
+
+function commandsOf(
+  value: unknown,
+  report: (at: number | undefined, code: 'commands' | 'commandMoves', command?: string) => void
+): string[] {
+  if (value === undefined) return [];
+  if (!Array.isArray(value)) {
+    report(undefined, 'commands');
+    return [];
+  }
+  const sent: string[] = [];
+  value.forEach((entry, at) => {
+    const command = typeof entry === 'string' ? entry.trim() : '';
+    if (command.length === 0) report(at, 'commands');
+    // A command that moves or teleports would take the character off the stop.
+    else if (takesOff(command)) {
+      report(at, 'commandMoves', command);
+    } else sent.push(command);
+  });
+  return sent;
 }
 
 /**
@@ -927,6 +1229,10 @@ export interface StopTimings {
   lingers: Record<RoomId, number>;
   regens: Record<RoomId, number>;
   stay: RoomId | null;
+  /** Each stop's other options, by room (`StopOptions`). */
+  options: Record<RoomId, StopOptions>;
+  /** What the loop states beside its stops that the builder keeps as read. */
+  beside: Pick<Loop, 'avoid' | 'pathFile'>;
 }
 
 export type MegamudRefusal = 'header' | 'start' | 'steps' | 'tiny';

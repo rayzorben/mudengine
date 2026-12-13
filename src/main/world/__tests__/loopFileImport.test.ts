@@ -39,7 +39,7 @@ describe('reading one of this client’s loop files', () => {
       picks: ['1/2156', '1/2152', '1/2150', '1/2156'],
       closed: true,
       unread: 0,
-      timing: { lingers: {}, regens: { '1/2156': 120 }, stay: '1/2150' }
+      timing: { lingers: {}, regens: { '1/2156': 120 }, stay: '1/2150', options: {}, beside: {} }
     });
   });
 
@@ -51,6 +51,16 @@ describe('reading one of this client’s loop files', () => {
     );
     expect(read.ok && read.picks).toEqual(['1/2156', '1/2150']);
     expect(read.ok && read.timing?.lingers).toEqual({ '1/2150': 20 });
+  });
+
+  it("keeps each stop's options and the loop's avoid list for the builder to save back", () => {
+    const read = readLoopFile(
+      rooms(),
+      'crabs.yaml',
+      "name: Crabs\nstops:\n  - { room: 'Small Cavern 1/2156', stash: true, rest: never }\n  - 'Dungeon, Entrance 1/2152'\navoid: ['Newhaven, Arena 1/2150']\n"
+    );
+    expect(read.ok && read.timing?.options).toEqual({ '1/2156': { stash: true, rest: 'never' } });
+    expect(read.ok && read.timing?.beside).toEqual({ avoid: ['Newhaven, Arena 1/2150'] });
   });
 
   it('refuses with a reason rather than guessing', () => {

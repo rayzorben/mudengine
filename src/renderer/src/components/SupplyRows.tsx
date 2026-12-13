@@ -3,6 +3,7 @@ import ChoiceFields, { type ChoiceRow } from './ChoiceFields';
 import Icon from './Icon';
 import { CheckField } from './FormField';
 import ToggleChip from './ToggleChip';
+import { withStashMark } from '@shared/supplies';
 import { wholeOf } from '../lib/form';
 import { t } from '../lib/i18n';
 import {
@@ -150,6 +151,15 @@ export default function SupplyRows({ supplies, idPrefix, onChange }: SupplyRowsP
                 name={`${idPrefix}supplies-${index}-done`}
                 onChange={(doneOnFound) => update(index, { doneOnFound })}
                 title={t('cards.self.supplies.doneOnFoundTooltip')}
+              />
+              <ToggleChip
+                checked={row.stash === true}
+                label={t('cards.self.supplies.stash')}
+                name={`${idPrefix}supplies-${index}-stash`}
+                onChange={(on) =>
+                  setItems(items.map((each, at) => (at === index ? withStashMark(each, on) : each)))
+                }
+                title={t('cards.self.supplies.stashTooltip')}
               />
               <button
                 aria-label={t('cards.self.supplies.removeTooltip', { item: row.name })}
