@@ -1248,6 +1248,20 @@ automation:
   stash:
     items: []
 
+  # What is sold unasked: MegaMUD's Auto-Sell on an item. Standing in a room
+  # whose shop buys a listed item (the shop's own list has it), every copy
+  # you carry and are not wearing is sold, one `sell` each, keeping `keep` of
+  # them. A walk or loop that passes the shop stops there while it sells; it
+  # never goes out of its way to one. Nothing a quest you can still do needs
+  # is sold, and nothing during a fight or a rest. A character's own list
+  # replaces this one, as supplies do; an item's Auto-sell switch edits it.
+  #
+  #   items:
+  #     - { name: rusty dagger, keep: 0 }
+  #     - { name: torch, keep: 2 }
+  sell:
+    items: []
+
   # Picking things up, unasked -- MegaMUD's auto-get.
   #
   # `coins` takes coins the moment they land (`18 gold drop to the ground.`)

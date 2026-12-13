@@ -29,16 +29,19 @@ import { DEFAULT_SAFETY, normalizeSafety, type SafetyConfig } from './safety';
 import {
   DEFAULT_DROP,
   DEFAULT_OUTGROWN,
+  DEFAULT_SELL,
   DEFAULT_STASH,
   DEFAULT_SUPPLIES,
   normalizeBanking,
   normalizeDrop,
   normalizeOutgrown,
+  normalizeSell,
   normalizeStash,
   normalizeSupplies,
   type BankingConfig,
   type DropConfig,
   type OutgrownConfig,
+  type SellConfig,
   type StashConfig,
   type SuppliesConfig
 } from './packConfig';
@@ -2340,6 +2343,8 @@ export interface AutomationConfig {
   supplies: SuppliesConfig;
   /** What a loop's stash points hide. See `StashConfig`. */
   stash: StashConfig;
+  /** What is sold at a counter that buys it, unasked. See `SellConfig`. */
+  sell: SellConfig;
   /** Answering another player's `@` commands — MegaMUD's remote control. */
   remotes: RemotesConfig;
   /** What this character does about other people, short of talking to them. */
@@ -2787,6 +2792,7 @@ export const DEFAULT_CONFIG: AppConfig = {
     // nothing, so the default is safe and the first item added starts working.
     supplies: DEFAULT_SUPPLIES,
     stash: DEFAULT_STASH,
+    sell: DEFAULT_SELL,
     remotes: {
       enabled: true,
       gangpath: false,
@@ -3648,6 +3654,7 @@ function normalizeAutomation(value: unknown, looping: ReadonlySet<string>): Auto
     banking: normalizeBanking(raw['banking'], DEFAULT_CONFIG.automation.banking),
     supplies: normalizeSupplies(raw['supplies']),
     stash: normalizeStash(raw['stash']),
+    sell: normalizeSell(raw['sell']),
     remotes: normalizeRemotes(raw['remotes'], d.remotes),
     afk: {
       enabled: bool(isRecord(raw['afk']) ? raw['afk']['enabled'] : undefined, d.afk.enabled),

@@ -215,6 +215,21 @@ export const DEFAULT_STASH: StashConfig = { items: [], coinsUpTo: null };
 
 export const STASH_ITEMS_MAX = 200;
 
+/**
+ * One row of a list that keeps a count (`automation.stash`, `automation.sell`),
+ * read from a bare name or a `{ name, keep }` map: the name trimmed and
+ * bounded, the count whole and absent as none. Null for a row with no name.
+ */
+function keptRow(
+  entry: unknown
+): (Record<string, unknown> & { name: string; keep: number }) | null {
+  const row = typeof entry === 'string' ? { name: entry } : entry;
+  if (!isRecord(row)) return null;
+  const name = str(row['name'], '').trim().slice(0, 60);
+  if (name.length === 0) return null;
+  return { ...row, name, keep: int(row['keep'], 0, 0, SUPPLY_COUNT_MAX) };
+}
+
 /** A stash list off the wire or out of a file. Malformed rows are dropped. */
 export function normalizeStash(value: unknown): StashConfig {
   const raw = isRecord(value) ? value : {};
@@ -222,12 +237,10 @@ export function normalizeStash(value: unknown): StashConfig {
   if (Array.isArray(raw['items'])) {
     for (const entry of raw['items']) {
       if (items.length >= STASH_ITEMS_MAX) break;
-      const row = typeof entry === 'string' ? { name: entry } : entry;
-      if (!isRecord(row)) continue;
-      const name = str(row['name'], '').trim().slice(0, 60);
-      if (name.length === 0) continue;
+      const row = keptRow(entry);
+      if (row === null) continue;
       const where = isStashWhere(row['where']) ? row['where'] : 'every';
-      items.push({ name, keep: int(row['keep'], 0, 0, SUPPLY_COUNT_MAX), where });
+      items.push({ name: row.name, keep: row.keep, where });
     }
   }
   const coins = raw['coinsUpTo'];
@@ -237,6 +250,40 @@ export function normalizeStash(value: unknown): StashConfig {
       ? (coins as Denomination)
       : null
   };
+}
+
+/** One thing sold at any shop that buys it, keeping `keep` unworn copies in the pack. */
+export interface SellRow {
+  name: string;
+  keep: number;
+}
+
+/**
+ * Selling named items unasked, MegaMUD's Auto-Sell on an item: standing in a
+ * room whose shop buys a listed item, every unworn copy over its `keep`
+ * is sold, one `sell` each (`AutoSell`). It never walks to a shop. The
+ * list is the switch, as the stash list is: empty, as shipped, sells nothing.
+ */
+export interface SellConfig {
+  items: SellRow[];
+}
+
+export const DEFAULT_SELL: SellConfig = { items: [] };
+
+export const SELL_ITEMS_MAX = 200;
+
+/** A sell list off the wire or out of a file. A bare name keeps none; a row with no name is dropped. */
+export function normalizeSell(value: unknown): SellConfig {
+  const raw = isRecord(value) ? value : {};
+  const items: SellRow[] = [];
+  if (Array.isArray(raw['items'])) {
+    for (const entry of raw['items']) {
+      if (items.length >= SELL_ITEMS_MAX) break;
+      const row = keptRow(entry);
+      if (row !== null) items.push({ name: row.name, keep: row.keep });
+    }
+  }
+  return { items };
 }
 
 /**

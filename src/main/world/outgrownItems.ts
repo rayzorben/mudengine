@@ -9,7 +9,7 @@
 import { placesIn } from '../../shared/items';
 import type { CharacterState } from '../../shared/character';
 import { counterPriceInCopper } from '../../shared/coins';
-import type { ItemEntity } from '../../shared/entities';
+import { entityCandidates, type ItemEntity } from '../../shared/entities';
 import type { OutgrownItem } from '../../shared/outgrown';
 import type { Rarity } from '../../shared/rarity';
 import type { WorldItem } from '../../shared/world';
@@ -22,23 +22,16 @@ export interface OutgrownRealm {
   rarity(id: number): Rarity;
 }
 
-/** The realm rows a carried name may be. */
-function idsOf(item: ItemEntity): readonly number[] {
-  return item.row !== undefined
-    ? [item.row.id]
-    : (item.ids ?? (item.id === undefined ? [] : [item.id]));
-}
-
 /** One rarity for the name: `unknown` where it names no row or its rows differ. */
 export function rarityOf(item: ItemEntity, realm: Pick<OutgrownRealm, 'rarity'>): Rarity {
-  const rarities = idsOf(item).map((id) => realm.rarity(id));
+  const rarities = entityCandidates(item).map((id) => realm.rarity(id));
   const first = rarities[0];
   return first === undefined || rarities.some((rarity) => rarity !== first) ? 'unknown' : first;
 }
 
 /** One price for the name, in copper, or null: a shared name whose rows differ has no one worth. */
 export function copperOf(item: ItemEntity, realm: Pick<OutgrownRealm, 'item'>): number | null {
-  const prices = idsOf(item).map((id) => {
+  const prices = entityCandidates(item).map((id) => {
     const row = realm.item(id);
     return row?.price === undefined || row.currency === undefined
       ? null

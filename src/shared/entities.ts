@@ -594,6 +594,16 @@ export function entityRows(of: Numbered): number | null {
 }
 
 /**
+ * Every realm row this thing may be: the settled row, else each row its name
+ * names, else its looked-up `id`. Empty where the realm knows none. A reader
+ * that must be sure asks the same question of all of them.
+ */
+export function entityCandidates(of: Numbered): readonly number[] {
+  if (of.row !== undefined) return [of.row.id];
+  return of.ids ?? (of.id === undefined ? [] : [of.id]);
+}
+
+/**
  * An exit from the wire alone — a direction and maybe a note, going nowhere
  * the client can name.
  *

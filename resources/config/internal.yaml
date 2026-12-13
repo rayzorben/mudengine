@@ -1034,6 +1034,13 @@ tuning:
   drop:
     expiresMs: 5000
 
+  # Selling listed items at a shop that buys them (`AutoSell`). A queued sell is dropped
+  # after expiresMs; a walk waits up to answerMs after each sell for the pack
+  # to change before stepping on.
+  sell:
+    expiresMs: 5000
+    answerMs: 4000
+
   # Getting rid of outgrown gear — `OutgrownGear`. A hide, sell or drop the
   # pack does not confirm within confirmMs is refused.
   outgrown:

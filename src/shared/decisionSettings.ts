@@ -379,6 +379,7 @@ export const DECISION_SETTINGS = {
   ],
   'drop-worthless': ['automation.drop.worthless', 'automation.drop.enabled'],
   'drop-quest-keep': ['automation.drop.keepQuestItems'],
+  'sell-listed': ['automation.sell.items'],
   'outgrown-pick': ['automation.outgrown.enabled', 'automation.loot.gearWeights'],
   'outgrown-kept': ['automation.supplies.items', 'automation.gear.sets'],
   'outgrown-rarity': ['automation.outgrown.keepRare'],
@@ -815,6 +816,7 @@ export const FIELDLESS_SETTINGS: Readonly<Partial<Record<GoverningPath, string>>
   'loop.avoid': "a list in a loop's file (2026-12-12)",
   'automation.stash.items': 'a list of rows, not a field (2026-12-12)',
   'automation.stash.coinsUpTo': 'beside the stash list, not on a settings page (2026-12-12)',
+  'automation.sell.items': "a list of rows set on an item's panel, not a field (2026-12-13)",
   'automation.health.autoRest':
     "the toolbar's switch, put back on at each walk, loop and connection (2026-10-16)",
   filters: "a list on the Global page's Rewrites section, drawn as rows, not a field (2026-12-11)"

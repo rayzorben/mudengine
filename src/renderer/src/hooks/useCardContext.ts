@@ -34,7 +34,7 @@ import type { PopoverAnchor } from '../lib/popover';
 import type { ToolbarSubject } from '../lib/toolbar';
 import type { CharacterState } from '@shared/character';
 import { tracedSwitches, type AppConfig, type RemotesConfig } from '@shared/config';
-import { type SupplyItem } from '@shared/packConfig';
+import { type SellRow, type SupplyItem } from '@shared/packConfig';
 import { canRestore, type GearAction } from '@shared/gear';
 import { stockCeiling, supplyFor, withSupply } from '@shared/supplies';
 import type { Find } from '@shared/finds';
@@ -304,6 +304,7 @@ export interface AddressedActions {
   setGangpath(on: boolean): void;
   setSupplies(items: SupplyItem[]): void;
   setAutoDrop(item: string, on: boolean): void;
+  setAutoSell(item: string, keep: number | null): void;
   send(line: string): void;
   macro(line: string): void;
   dropMacro(): void;
@@ -361,6 +362,7 @@ export type CardApi = Pick<
   | 'setRemoteGangpath'
   | 'setSupplies'
   | 'setAutoDrop'
+  | 'setAutoSell'
   | 'supplyCounters'
   | 'input'
   | 'macro'
@@ -419,7 +421,7 @@ export interface CardContextInputs
   /** Each character's own resolved settings, off its profile. */
   readers: Pick<
     ProfileReaders,
-    'remotesFor' | 'suppliesFor' | 'dropFor' | 'profileNameFor' | 'marksFor'
+    'remotesFor' | 'suppliesFor' | 'dropFor' | 'sellFor' | 'profileNameFor' | 'marksFor'
   >;
   /** The Loops modal, which is the shown character's. */
   openLoops(): void;
@@ -462,7 +464,7 @@ export function useCardContext({
   nameIndexes,
   loops,
   toolbarPins,
-  readers: { remotesFor, suppliesFor, dropFor, profileNameFor, marksFor },
+  readers: { remotesFor, suppliesFor, dropFor, sellFor, profileNameFor, marksFor },
   ask,
   forget,
   inspect,
@@ -594,6 +596,7 @@ export function useCardContext({
           void api.setSupplies(sid, items).then((refused) => sayRefusal(sid)(refused)),
         // Main says both the change and a refusal in the console (`Invoke.setAutoDrop`).
         setAutoDrop: (item, on) => void api.setAutoDrop(sid, item, on),
+        setAutoSell: (item, keep) => void api.setAutoSell(sid, item, keep),
         // `api.input`, as typing it would: main assembles it into a command there,
         // so the tracker sees it, a walk stops, the capture records it and a
         // password is redacted. Addressed at `sid`, the card's own character.
@@ -633,6 +636,7 @@ export function useCardContext({
       {
         items: SupplyItem[];
         dropped: string[];
+        sold: SellRow[];
         save: AddressedActions['setSupplies'];
         bundle: SupplyList;
         /** The last list written, until the next list arrives. */
@@ -644,19 +648,35 @@ export function useCardContext({
     (sid: SessionId): SupplyList => {
       const items = suppliesFor(sid);
       const dropped = dropFor(sid);
-      const { setSupplies: save, setAutoDrop } = boundFor(sid);
+      const sold = sellFor(sid);
+      const { setSupplies: save, setAutoDrop, setAutoSell } = boundFor(sid);
       const cached = suppliesCache.current.get(sid);
-      if (cached && cached.items === items && cached.dropped === dropped && cached.save === save) {
+      if (
+        cached &&
+        cached.items === items &&
+        cached.dropped === dropped &&
+        cached.sold === sold &&
+        cached.save === save
+      ) {
         return cached.bundle;
       }
+      // Auto-drop and Auto-sell on take the row off supplies in main's same write;
+      // a later edit here must not put it back from the list this window last wrote.
+      const unsupplied = (name: string): void => {
+        const entry = suppliesCache.current.get(sid);
+        if (entry?.written) entry.written = withSupply(entry.written, name, null);
+      };
       const bundle: SupplyList = {
         items,
         dropped,
-        // Main takes the row off supplies in the same write; a later edit here
-        // must not put it back from the list this window last wrote.
+        sold,
+        // Main says the change and a refusal in the console (`Invoke.setAutoSell`).
+        autoSell: (name, keep) => {
+          if (keep !== null) unsupplied(name);
+          setAutoSell(name, keep);
+        },
         autoDrop: (name, on) => {
-          const entry = suppliesCache.current.get(sid);
-          if (on && entry?.written) entry.written = withSupply(entry.written, name, null);
+          if (on) unsupplied(name);
           setAutoDrop(name, on);
         },
         // The newest list and not this bundle's: a count field closed after a
@@ -682,10 +702,10 @@ export function useCardContext({
         },
         counters: () => api.supplyCounters(sid)
       };
-      suppliesCache.current.set(sid, { items, dropped, save, bundle, written: null });
+      suppliesCache.current.set(sid, { items, dropped, sold, save, bundle, written: null });
       return bundle;
     },
-    [api, boundFor, dropFor, sayRefusal, suppliesFor]
+    [api, boundFor, dropFor, sellFor, sayRefusal, suppliesFor]
   );
 
   /**

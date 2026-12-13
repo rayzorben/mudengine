@@ -55,7 +55,9 @@ function supplyList(): { list: SupplyList; changes: (SupplyItem | null)[] } {
     edit: (name, change) => changes.push(change(name === torch.name ? torch : null)),
     counters: () => new Promise(() => undefined),
     dropped: [],
-    autoDrop: () => undefined
+    autoDrop: () => undefined,
+    sold: [],
+    autoSell: () => undefined
   };
   return { list, changes };
 }

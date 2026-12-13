@@ -1,6 +1,6 @@
 /**
  * One character's own resolved settings, read off its profile summary: its
- * remotes, its supplies and auto-drop list, its tab name, the ceiling it
+ * remotes, its supplies, auto-drop and auto-sell lists, its tab name, the ceiling it
  * rests to, and its Run and Rest. Per character, never off the options file's
  * global block, since a pinned float and the tab rail report on characters
  * nobody is looking at. Its automation switches ride on its trace
@@ -11,7 +11,7 @@
 import { useCallback } from 'react';
 
 import { DEFAULT_CONFIG, type RemotesConfig } from '@shared/config';
-import { type SupplyItem } from '@shared/packConfig';
+import { type SellRow, type SupplyItem } from '@shared/packConfig';
 import type { ProfileSummary, SessionId } from '@shared/ipc';
 import { UNKNOWN_MARKS, type VitalMarks } from '../lib/vitalMarks';
 
@@ -19,11 +19,13 @@ import { UNKNOWN_MARKS, type VitalMarks } from '../lib/vitalMarks';
 const NO_SUPPLIES: SupplyItem[] = [];
 /** A character whose file names nothing to drop, for the same reason. */
 const NO_DROPS: string[] = [];
+/** A character whose file names nothing to sell, for the same reason. */
+const NO_SALES: SellRow[] = [];
 
 export function useProfileReaders(
   profiles: readonly Pick<
     ProfileSummary,
-    'id' | 'name' | 'remotes' | 'supplies' | 'drop' | 'restTo' | 'runBelow' | 'restBelow'
+    'id' | 'name' | 'remotes' | 'supplies' | 'drop' | 'sell' | 'restTo' | 'runBelow' | 'restBelow'
   >[]
 ) {
   /**
@@ -60,6 +62,12 @@ export function useProfileReaders(
       profiles.find((profile) => profile.id === id)?.drop.items ?? NO_DROPS,
     [profiles]
   );
+  /** This character's auto-sell list, resolved, read the same way and for the same reason. */
+  const sellFor = useCallback(
+    (id: SessionId): SellRow[] =>
+      profiles.find((profile) => profile.id === id)?.sell.items ?? NO_SALES,
+    [profiles]
+  );
   const profileNameFor = useCallback(
     (id: SessionId): string => profiles.find((profile) => profile.id === id)?.name ?? id,
     [profiles]
@@ -93,7 +101,7 @@ export function useProfileReaders(
     [profiles]
   );
 
-  return { remotesFor, suppliesFor, dropFor, profileNameFor, restToFor, marksFor };
+  return { remotesFor, suppliesFor, dropFor, sellFor, profileNameFor, restToFor, marksFor };
 }
 
 /** Every character's own resolved settings, as the card context reads them. */

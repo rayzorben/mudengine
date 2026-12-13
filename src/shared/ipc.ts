@@ -99,6 +99,7 @@ import {
 import {
   type DropConfig,
   type OutgrownConfig,
+  type SellConfig,
   type SuppliesConfig,
   type StashConfig,
   type SupplyItem
@@ -465,6 +466,8 @@ export interface ProfileSummary {
   supplies: SuppliesConfig;
   /** `automation.drop.items`, resolved, for the item panel's Auto-drop choice; read the same way. */
   drop: Pick<DropConfig, 'items'>;
+  /** `automation.sell`, resolved, for the item panel's Auto-sell choice; read the same way. */
+  sell: SellConfig;
   /** `automation.stash`, resolved, for the loop builder's Items to stash list; read the same way. */
   stash: StashConfig;
 }
@@ -1179,6 +1182,12 @@ export const Invoke = {
    * toolbar's Auto-drop on, said in the console.
    */
   setAutoDrop: 'settings:auto-drop',
+  /**
+   * One item on this character's auto-sell list keeping a count, or off it
+   * (`automation.sell.items`), from the item panel. On also takes it off the
+   * auto-drop list, which would drop it before a counter; said in the console.
+   */
+  setAutoSell: 'settings:auto-sell',
   deleteServer: 'settings:delete-server',
   /**
    * Files one loop in one scope's directory, from the Loops modal.
@@ -1870,6 +1879,8 @@ export interface IpcApi {
   setStash(session: SessionId, stash: StashConfig): Promise<string | null>;
   /** Puts one item on this character's auto-drop list or takes it off. See `Invoke.setAutoDrop`. */
   setAutoDrop(session: SessionId, item: string, on: boolean): Promise<string | null>;
+  /** Puts one item on this character's auto-sell list keeping `keep`, or off it with null. See `Invoke.setAutoSell`. */
+  setAutoSell(session: SessionId, item: string, keep: number | null): Promise<string | null>;
   /** Sets Run or Rest, a fraction of health, in a character's own file; the refusal or null. */
   setThreshold(session: SessionId, which: HudThreshold, value: number): Promise<string | null>;
   /** What the sane defaults would change for this character, or why there is nothing to show. */

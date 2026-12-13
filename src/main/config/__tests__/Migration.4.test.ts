@@ -708,6 +708,19 @@ describe('the stash list is stated', () => {
     migrate();
     expect(fs.readFileSync(home.options, 'utf8')).toBe(text);
   });
+
+  it('writes an empty sell list after the stash list, with the template paragraph, once', () => {
+    fs.writeFileSync(home.options, 'automation:\n  stash:\n    items: []\n', 'utf8');
+    migrate();
+    const text = fs.readFileSync(home.options, 'utf8');
+    const keys = Object.keys(parse(text).automation as Record<string, unknown>);
+    expect(keys[keys.indexOf('stash') + 1]).toBe('sell');
+    expect(parse(text).automation.sell).toEqual({ items: [] });
+    expect(text).toContain("MegaMUD's Auto-Sell on an item");
+    expect(notesOf(said, 'notices.migration.sellList')).toHaveLength(1);
+    migrate();
+    expect(fs.readFileSync(home.options, 'utf8')).toBe(text);
+  });
 });
 
 // Run between rounds (2026-10-04): on after sneak, with the template's paragraph, once.

@@ -18,7 +18,10 @@ import { AutoCombat } from '../automation/AutoCombat';
 import { Recovery } from '../automation/Recovery';
 import { AutoDeposit } from '../automation/AutoDeposit';
 import { ChestOpening } from '../automation/ChestOpening';
-import { AutoDrop } from '../automation/AutoDrop';
+import type { AutoDrop } from '../automation/AutoDrop';
+import type { AutoSell } from '../automation/AutoSell';
+import { bankHere } from './counterHere';
+import { packSheds } from './packSheds';
 import { AutoSearch } from '../automation/AutoSearch';
 import { Tasks } from '../automation/Tasks';
 import { AutoLoot } from '../automation/AutoLoot';
@@ -384,6 +387,7 @@ export class SessionManager {
   private readonly loot: AutoLoot;
   private readonly deathSummons: DeathSummons;
   private readonly drop: AutoDrop;
+  private readonly sell: AutoSell;
   /** Looking for what a room did not print. See `AutoSearch`. */
   private readonly search: AutoSearch;
   private readonly deposit: AutoDeposit;
@@ -820,9 +824,9 @@ export class SessionManager {
       },
       // The tracker's queue: the typed moves and leftover legs a route cannot see.
       pendingMoves: () => this.tracker.pendingMoves,
-      // A rest or a floor read asked and unanswered is a move in flight (todo 14; 814).
+      // A rest, a floor read or a sale asked and unanswered is a move in flight (todo 14; 814).
       restInFlight: () => this.recovery.restInFlight,
-      floorInFlight: () => this.loot.floorInFlight || this.search.inFlight,
+      floorInFlight: () => this.loot.floorInFlight || this.search.inFlight || this.sell.selling(),
       // A replan (a fight moved the character) and a refetch need the realm, the purse, the refusals.
       replan: (to, kind, without) => this.travel.replan(to, kind, without),
       fetchAgain: (items, to, kind) => this.travel.fetchAgain(items, to, kind),
@@ -1187,15 +1191,13 @@ export class SessionManager {
       },
       reports
     );
-    // And its opposite number: what the loot hoarded, the drop list sheds.
-    this.drop = new AutoDrop(
-      automation.drop,
-      automation.enabled,
-      this.queue,
-      trip.kept,
-      this.vocabulary,
-      { ...reports, carrying: () => this.hostTrips.houseSort.busy }
-    );
+    // And its opposite numbers: what the loot hoarded, the drop list sheds and the sell list sells.
+    const sheds = packSheds(automation, {
+      ...{ queue: this.queue, kept: trip.kept, realm: this.vocabulary, reports },
+      ...{ world: () => this.world, trips: this.hostTrips }
+    });
+    this.drop = sheds.drop;
+    this.sell = sheds.sell;
     this.search = new AutoSearch(automation.search, automation.enabled, this.queue, {
       stateNow: () => this.tracker.current,
       signs,
@@ -1210,13 +1212,7 @@ export class SessionManager {
       automation.banking,
       automation.enabled,
       this.queue,
-      // The counter here as the realm's shop row, null off a bank, so *not your bank* can be said.
-      (state) => {
-        const at = roomAddress(state.room);
-        const here = at === null ? undefined : this.world?.byId(at);
-        if (!here || here.shop === undefined) return null;
-        return this.world?.shop(here.shop)?.kind === 'bank' ? here.shop : null;
-      },
+      (state) => bankHere(this.world, state),
       // A press that banks nothing has to say why, or it is indistinguishable
       // from a button that does not work — which is what it was.
       { notice }
@@ -1609,6 +1605,7 @@ export class SessionManager {
       { module: this.restSpell, configure: (a) => this.restSpell.configure(a) },
       { module: this.loot, configure: (a) => this.loot.configure(a.loot, a.supplies, a.enabled) },
       { module: this.drop, configure: (a) => this.drop.configure(a.drop, a.enabled) },
+      { module: this.sell, configure: (a) => this.sell.configure(a) },
       { module: this.search, configure: (a) => this.search.configure(a.search, a.enabled) },
       { module: this.deposit, configure: (a) => this.deposit.configure(a.banking, a.enabled) },
       { module: this.chest },

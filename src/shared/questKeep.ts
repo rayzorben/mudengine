@@ -1,11 +1,11 @@
 /**
  * Which carried items a quest the character has not finished still needs
- * (todo 52), so the paths that part with an item (`AutoDrop`, `OutgrownGear`,
+ * (todo 52), so the paths that part with an item (`AutoDrop`, `AutoSell`, `OutgrownGear`,
  * `SellTrip`) keep it and say why. Pure; `session/questKeep.ts` binds it to
  * the realm's quests and the character's counters. See `mudengine-automation`
  * › `parts/gear.md`.
  */
-import type { Numbered } from './entities';
+import { entityCandidates, type Numbered } from './entities';
 import {
   classKnown,
   ownWay,
@@ -88,9 +88,7 @@ export function itemsQuestsWant(
  * item and another row is kept, since which one is carried is unknown.
  */
 export function keptFor(wanted: ReadonlyMap<number, string>, item: Numbered): string | null {
-  const rows =
-    item.row !== undefined ? [item.row.id] : (item.ids ?? (item.id === undefined ? [] : [item.id]));
-  for (const row of rows) {
+  for (const row of entityCandidates(item)) {
     const quest = wanted.get(row);
     if (quest !== undefined) return quest;
   }

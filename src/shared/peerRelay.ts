@@ -169,6 +169,7 @@ export const RELAY_INVOKE: { readonly [K in keyof typeof Invoke]: RelayRule } = 
   setSupplies: forward,
   setStash: forward,
   setAutoDrop: forward,
+  setAutoSell: forward,
   deleteServer: local,
   // A loop saved for the shared character goes into its own file, never the sharer's shared folders.
   addLoop: { kind: 'forward', at: 1, requires: { at: 0, value: 'profile' } },

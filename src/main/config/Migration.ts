@@ -375,6 +375,7 @@ function migrateAll(options: MigrationOptions): void {
   autoAllFollowsAllowAll(home, note);
   statedTheStashList(home, note, options.template);
   statedTheCombatHealFloor(home, note, options.template);
+  statedTheSellList(home, note, options.template);
 }
 
 /**
@@ -5865,6 +5866,28 @@ function statedTheStashList(
     comment
   );
   if (stated) note(t('notices.migration.stashList', { fileList: home.options }));
+}
+
+/**
+ * `automation.sell` (2026-12-13, Ray: auto-sell an item at a shop that buys
+ * it, keeping a count) into the options file after `stash`, empty as the
+ * template ships it, for `statedTheStashList`'s reason: the options file only.
+ */
+function statedTheSellList(
+  home: Home,
+  note: (message: string) => void,
+  template: string | undefined
+): void {
+  const comment = templateCommentAt(template, ['automation', 'sell']);
+  const stated = stateInFile(
+    home.options,
+    ['automation'],
+    'sell',
+    () => ({ items: [] }),
+    'stash',
+    comment
+  );
+  if (stated) note(t('notices.migration.sellList', { fileList: home.options }));
 }
 
 /**

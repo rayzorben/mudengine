@@ -24,6 +24,12 @@ app:
     unlisted: '{item} is off the auto-drop list.'
     switchedOn: Auto-Drop Junk was off, so it is now on.
     notSaved: "{item}'s auto-drop was not saved: {error}"
+  # One item on or off the auto-sell list, with how many to keep, from the item panel.
+  sell:
+    invalidItem: That item name or keep count could not be read, so nothing was saved.
+    listed: '{item} is on the auto-sell list: sold at any shop that buys it, keeping {keep}.'
+    unlisted: '{item} is off the auto-sell list.'
+    notSaved: "{item}'s auto-sell was not saved: {error}"
   automation:
     unknownSwitch: Unrecognized automation switch.
     noSession: 'Not switched: this character is not open.'
@@ -574,6 +580,7 @@ notices:
       many: 'Re-form After Hangup ({minutes} min) was added to {count} files: {fileList}'
       one: 'Re-form After Hangup ({minutes} min) was added to {fileList}'
     stashList: 'Items to stash (automation.stash) was added to {fileList}'
+    sellList: 'Auto-sell (automation.sell) was added to {fileList}'
     combatHealFloor:
       many: 'Combat Heals Not Below Mana % (0, the same floor in a fight) was added to {count} files: {fileList}'
       one: 'Combat Heals Not Below Mana % (0, the same floor in a fight) was added to {fileList}'
@@ -5672,16 +5679,21 @@ cards:
       doneOnFoundTooltip: Take the item off this list once you carry its maximum.
       stash: Stash extra
       stashTooltip: Hide what you carry above the maximum at a loop's stash points.
-      # The item panel's three switches; none pressed leaves the item alone.
+      # The item panel's four switches; none pressed leaves the item alone.
       automaticLabel: Automatically
       autoCollect: Auto-collect
       autoCollectTooltip: Picked up from the floor when found, up to the maximum.
       autoBuy: Auto-buy
       autoBuyTooltip: Bought at a shop when you have fewer than the minimum, up to the maximum.
         Also picks it up when found.
+      autoSell: Auto-sell
+      autoSellTooltip: Sold at any shop you stand in that buys it, keeping the count below, unless
+        a quest still needs it. Turns Auto-collect, Auto-buy and Auto-drop off.
+      sellLabel: When sold
+      sellKeep: keep
       autoDrop: Auto-drop
       autoDropTooltip: Dropped whenever you carry it and are not fighting or resting, unless a
-        quest still needs it. Turns Auto-Drop Junk on, and Auto-collect and Auto-buy off.
+        quest still needs it. Turns Auto-Drop Junk on, and Auto-collect, Auto-buy and Auto-sell off.
       collectOnly: picked up only
       collectOnlyTooltip: Never bought. Picked up from the floor when one is here and you have
         fewer than the maximum.
@@ -9712,6 +9724,10 @@ automation:
     reasonWorthless: 'drop: the world data values {item} at nothing'
     kept: 'Not dropping: {why}.'
     heldForTrip: 'Auto-drop waits while the ganghouse is sorted.'
+  # Selling listed items at a shop that buys them (`AutoSell`).
+  sell:
+    reason: 'sell: {item} is on the auto-sell list and {shop} buys it'
+    kept: 'Not selling: {why}.'
   # Getting rid of outgrown gear -- `OutgrownGear` (todo 12). {verb} is the
   # command sent: hide, sell or drop.
   outgrown:

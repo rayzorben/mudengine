@@ -1297,6 +1297,12 @@ const TUNING_DEFAULTS = {
   drop: {
     expiresMs: 5000
   },
+  /** Selling listed items at a shop that buys them (`AutoSell`). */
+  sell: {
+    expiresMs: 5000,
+    /** How long a walk stands still after a `sell` for the pack to answer it. */
+    answerMs: 4000
+  },
   /** Getting rid of outgrown gear — `OutgrownGear` (todo 12). */
   outgrown: {
     /** A `hide`, `sell` or `drop` that leaves the pack holding as many after this is refused. */

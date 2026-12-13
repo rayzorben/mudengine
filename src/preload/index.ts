@@ -121,6 +121,7 @@ const api: WireApi = {
   setSupplies: (session, items) => ipcRenderer.invoke(Invoke.setSupplies, session, items),
   setStash: (session, stash) => ipcRenderer.invoke(Invoke.setStash, session, stash),
   setAutoDrop: (session, item, on) => ipcRenderer.invoke(Invoke.setAutoDrop, session, item, on),
+  setAutoSell: (session, item, keep) => ipcRenderer.invoke(Invoke.setAutoSell, session, item, keep),
   addLoop: (scope, owner, loop) => ipcRenderer.invoke(Invoke.addLoop, scope, owner, loop),
   runLoop: (session, loop) => ipcRenderer.invoke(Invoke.runLoop, session, loop),
   loopJoin: (session, loop) => ipcRenderer.invoke(Invoke.loopJoin, session, loop),

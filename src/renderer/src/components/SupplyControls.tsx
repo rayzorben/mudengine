@@ -19,8 +19,9 @@
  */
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
 
-import { BOUGHT_ROW, type SupplyItem } from '@shared/packConfig';
+import { BOUGHT_ROW, type SellRow, type SupplyItem } from '@shared/packConfig';
 import { dropListNames } from '@shared/dropList';
+import { sellRowFor } from '@shared/sellList';
 import { stockCeiling, supplyFor, withStashMark, type SupplyCounters } from '@shared/supplies';
 import type { ShopPlace } from '@shared/world';
 import Select from './Select';
@@ -42,6 +43,10 @@ export interface SupplyList {
   dropped: readonly string[];
   /** Puts `name` on the auto-drop list or takes it off (`Invoke.setAutoDrop`). */
   autoDrop(name: string, on: boolean): void;
+  /** `automation.sell.items`, as the item panel's Auto-sell choice reads it (`sellRowFor`). */
+  sold: readonly SellRow[];
+  /** Puts `name` on the auto-sell list keeping `keep`, or off it with null (`Invoke.setAutoSell`). */
+  autoSell(name: string, keep: number | null): void;
 }
 
 /** One place a shop of this name is, as the dropdown offers it. */
@@ -203,8 +208,11 @@ function CountField({
  * it below the minimum, and a bought row is collected too, so it turns
  * collecting on. Auto-drop sheds it whenever carried, so it turns both off:
  * an item on both lists would be picked up by one and dropped by the other.
+ * Auto-sell sells it at a shop that buys it, keeping a count, and turns the
+ * other three off: a dropped item never reaches a shop, and a collected or
+ * bought one would be sold back on every lap.
  */
-const AUTOMATIONS = ['collect', 'buy', 'drop'] as const;
+const AUTOMATIONS = ['collect', 'buy', 'sell', 'drop'] as const;
 type Automation = (typeof AUTOMATIONS)[number];
 
 /** Each switch's word and tooltip, looked up when drawn so the dictionary is loaded. */
@@ -216,6 +224,10 @@ const AUTOMATION_WORDS: Record<Automation, () => { word: string; tooltip: string
   buy: () => ({
     word: t('cards.self.supplies.autoBuy'),
     tooltip: t('cards.self.supplies.autoBuyTooltip')
+  }),
+  sell: () => ({
+    word: t('cards.self.supplies.autoSell'),
+    tooltip: t('cards.self.supplies.autoSellTooltip')
   }),
   drop: () => ({
     word: t('cards.self.supplies.autoDrop'),
@@ -251,10 +263,12 @@ export function SupplyControl({
 }) {
   const row = supplyFor(supplies.items, name);
   const dropped = dropListNames(supplies.dropped, name);
+  const sale = sellRowFor(supplies.sold, name);
   // The drop list wins a hand-edited file that names both: it is what `AutoDrop` does.
   const on: Record<Automation, boolean> = {
     collect: !dropped && row !== null,
     buy: !dropped && row !== null && row.buy,
+    sell: !dropped && sale !== null,
     drop: dropped
   };
   const write = (patch: Partial<SupplyItem>): void =>
@@ -267,6 +281,7 @@ export function SupplyControl({
           return;
         }
         if (dropped) supplies.autoDrop(name, false);
+        if (on.sell) supplies.autoSell(name, null);
         supplies.edit(name, (current) => current ?? newRow(name, false));
         return;
       case 'buy':
@@ -275,14 +290,19 @@ export function SupplyControl({
           return;
         }
         if (dropped) supplies.autoDrop(name, false);
+        if (on.sell) supplies.autoSell(name, null);
         supplies.edit(name, (current) =>
           current === null
             ? newRow(name, true)
             : { ...current, buy: true, min: Math.max(1, current.min) }
         );
         return;
+      case 'sell':
+        // On sells every copy; main takes it off the auto-drop and supplies lists in the same write.
+        supplies.autoSell(name, on.sell ? null : 0);
+        return;
       case 'drop':
-        // On, main takes it off the supplies list in the same write.
+        // On, main takes it off the supplies and the sell list in the same write.
         supplies.autoDrop(name, !dropped);
         return;
       default: {
@@ -326,6 +346,19 @@ export function SupplyControl({
           shops={shops}
           write={write}
         />
+      )}
+      {on.sell && sale !== null && (
+        <>
+          <dt>{t('cards.self.supplies.sellLabel')}</dt>
+          <dd className="supply-control">
+            <CountField
+              label={t('cards.self.supplies.sellKeep')}
+              name={`sell-keep-${name}`}
+              onCommit={(keep) => supplies.autoSell(name, keep)}
+              value={sale.keep}
+            />
+          </dd>
+        </>
       )}
     </>
   );

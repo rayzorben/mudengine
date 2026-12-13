@@ -1568,15 +1568,17 @@ describe('the auto-drop list', () => {
   };
   const current = (items: string[], enabled: boolean) => ({
     drop: { ...DEFAULT_CONFIG.automation.drop, items, enabled },
-    supplies: { ...DEFAULT_CONFIG.automation.supplies, items: [torch] }
+    supplies: { ...DEFAULT_CONFIG.automation.supplies, items: [torch] },
+    sell: { items: [{ name: 'torch', keep: 1 }] }
   });
 
-  it('lists the item, takes it off the supplies and turns Auto-drop on, in one write', () => {
+  it('lists the item, takes it off the supplies and the sell list and turns Auto-drop on, in one write', () => {
     editor.saveProfile('vaelor', draft());
     const result = editor.setAutoDrop('vaelor', 'torch', true, current(['rusty'], false));
     expect(result).toMatchObject({ ok: true, switchedOn: true });
     expect(blockOf('vaelor', 'drop')).toMatchObject({ enabled: true, items: ['rusty', 'torch'] });
     expect(blockOf('vaelor', 'supplies')?.['items']).toEqual([]);
+    expect(blockOf('vaelor', 'sell')?.['items']).toEqual([]);
   });
 
   it('takes it off without touching the switch or the supplies', () => {
@@ -1591,5 +1593,54 @@ describe('the auto-drop list', () => {
 
   it('refuses a character that does not exist', () => {
     expect(editor.setAutoDrop('nobody-at-all', 'torch', true, current([], true)).ok).toBe(false);
+  });
+});
+
+describe('the auto-sell list', () => {
+  const sellOf = (id: string): unknown =>
+    (
+      (read(id)['automation'] as Record<string, unknown> | undefined)?.['sell'] as
+        Record<string, unknown> | undefined
+    )?.['items'];
+  const dagger = {
+    name: 'rusty dagger',
+    min: 1,
+    max: 1,
+    shop: '',
+    at: null,
+    buy: true,
+    doneOnFound: false
+  };
+  const current = (sell: Array<{ name: string; keep: number }>, drop: string[] = []) => ({
+    sell: { items: sell },
+    drop: { ...DEFAULT_CONFIG.automation.drop, items: drop },
+    supplies: { ...DEFAULT_CONFIG.automation.supplies, items: [dagger] }
+  });
+
+  it('lists the item keeping a count, and takes it off the auto-drop and supplies lists', () => {
+    editor.saveProfile('vaelor', draft());
+    const result = editor.setAutoSell('vaelor', 'rusty dagger', 2, current([], ['rusty', 'torch']));
+    expect(result.ok).toBe(true);
+    expect(sellOf('vaelor')).toEqual([{ name: 'rusty dagger', keep: 2 }]);
+    const blocks = read('vaelor')['automation'] as Record<string, Record<string, unknown>>;
+    expect(blocks['drop']?.['items']).toEqual(['torch']);
+    expect(blocks['supplies']?.['items']).toEqual([]);
+    // One item a line, as supplies are written.
+    expect(fs.readFileSync(home.profile('vaelor').file, 'utf8')).toContain(
+      '- { name: rusty dagger, keep: 2 }'
+    );
+  });
+
+  it('changes the kept count on the row that names it, and takes it off with null', () => {
+    editor.saveProfile('vaelor', draft());
+    const listed = [{ name: 'rusty dagger', keep: 0 }];
+    editor.setAutoSell('vaelor', 'rusty dagger', 3, current(listed));
+    expect(sellOf('vaelor')).toEqual([{ name: 'rusty dagger', keep: 3 }]);
+    editor.setAutoSell('vaelor', 'rusty dagger', null, current(listed));
+    expect(sellOf('vaelor')).toEqual([]);
+  });
+
+  it('refuses a character that does not exist', () => {
+    expect(editor.setAutoSell('nobody-at-all', 'torch', 0, current([])).ok).toBe(false);
   });
 });

@@ -35,6 +35,7 @@ export function cardInputs(
       remotesFor: () => ({}) as ReturnType<CardContextInputs['readers']['remotesFor']>,
       suppliesFor: () => [],
       dropFor: () => [],
+      sellFor: () => [],
       profileNameFor: () => '',
       marksFor: () => UNKNOWN_MARKS
     },

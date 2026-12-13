@@ -31,11 +31,14 @@ import {
 } from '../../shared/config';
 import {
   type DropConfig,
+  type SellConfig,
+  type SellRow,
   type StashConfig,
   type SuppliesConfig,
   type SupplyItem
 } from '../../shared/packConfig';
-import { withDropped } from '../../shared/dropList';
+import { dropListNames, withDropped } from '../../shared/dropList';
+import { sellRowFor, withSold } from '../../shared/sellList';
 import { supplyFor, withSupply } from '../../shared/supplies';
 import { type RetreatConfig } from '../../shared/safety';
 import { asServiceAddress } from '../../shared/serviceAddress';
@@ -659,12 +662,11 @@ export class SettingsEditor {
     if (missing !== null) return missing;
     return this.files.edit(file, {
       mutate: (document) => {
-        const list = document.createNode(stash.items.map((row) => ({ ...row })));
-        if (isSeq(list)) {
-          list.flow = false;
-          for (const row of list.items) if (isMap(row)) row.flow = true;
-        }
-        document.setIn(['automation', 'stash', 'items'], list);
+        writeRows(
+          document,
+          ['automation', 'stash', 'items'],
+          stash.items.map((row) => ({ ...row }))
+        );
         // Null written out, not removed, so the options file's coin rule does not show through.
         document.setIn(['automation', 'stash', 'coinsUpTo'], stash.coinsUpTo);
       }
@@ -684,21 +686,54 @@ export class SettingsEditor {
     id: string,
     item: string,
     on: boolean,
-    current: { drop: DropConfig; supplies: SuppliesConfig }
+    current: { drop: DropConfig; supplies: SuppliesConfig; sell: SellConfig }
   ): EditResult & { switchedOn: boolean } {
     const file = this.profilePath(id);
     const missing = this.missing(id);
     if (missing !== null) return { ...missing, switchedOn: false };
     const supplied = on && supplyFor(current.supplies.items, item) !== null;
+    const sold = on && sellRowFor(current.sell.items, item) !== null;
     const switchedOn = on && !current.drop.enabled;
     const result = this.files.edit(file, {
       mutate: (document) => {
         document.setIn([...DROP, 'items'], withDropped(current.drop.items, item, on));
         if (supplied) writeSupplyItems(document, withSupply(current.supplies.items, item, null));
+        if (sold) writeSellRows(document, withSold(current.sell.items, item, null));
         if (switchedOn) document.setIn([...DROP, 'enabled'], true);
       }
     });
     return { ...result, switchedOn: result.ok && switchedOn };
+  }
+
+  /**
+   * One item on this character's auto-sell list keeping `keep`, or off it
+   * with null, in one write.
+   *
+   * `current` is the block in effect, since the list a character sells by
+   * may be the global one, and the new list is written into the character's
+   * file. On also takes the item off the auto-drop list, which would drop it
+   * before any shop was reached, and off the supplies list, which would buy
+   * it back.
+   */
+  setAutoSell(
+    id: string,
+    item: string,
+    keep: number | null,
+    current: { sell: SellConfig; drop: DropConfig; supplies: SuppliesConfig }
+  ): EditResult {
+    const file = this.profilePath(id);
+    const missing = this.missing(id);
+    if (missing !== null) return missing;
+    const dropped = keep !== null && dropListNames(current.drop.items, item);
+    const supplied = keep !== null && supplyFor(current.supplies.items, item) !== null;
+    return this.files.edit(file, {
+      mutate: (document) => {
+        writeSellRows(document, withSold(current.sell.items, item, keep));
+        if (dropped)
+          document.setIn([...DROP, 'items'], withDropped(current.drop.items, item, false));
+        if (supplied) writeSupplyItems(document, withSupply(current.supplies.items, item, null));
+      }
+    });
   }
 
   /**
@@ -1834,13 +1869,30 @@ function writeSupplyItems(document: Document, items: readonly SupplyItem[]): voi
     ...(item.doneOnFound ? { doneOnFound: true } : {}),
     ...(item.stash ? { stash: true } : {})
   }));
-  // A node made here, so the rows are styled whether or not a list was there.
+  writeRows(document, [...SUPPLIES, 'items'], rows);
+}
+
+/** The auto-sell list as written: `{ name, keep }` a line. */
+function writeSellRows(document: Document, rows: readonly SellRow[]): void {
+  writeRows(
+    document,
+    ['automation', 'sell', 'items'],
+    rows.map((row) => ({ name: row.name, keep: row.keep }))
+  );
+}
+
+/**
+ * A list written as a block sequence of flow-style rows, so a file somebody
+ * reads by hand says one item per line. A node made here, so the rows are
+ * styled whether or not a list was there.
+ */
+function writeRows(document: Document, at: readonly string[], rows: readonly object[]): void {
   const list = document.createNode(rows);
   if (isSeq(list)) {
     list.flow = false;
     for (const row of list.items) if (isMap(row)) row.flow = true;
   }
-  document.setIn(['automation', 'supplies', 'items'], list);
+  document.setIn(at, list);
 }
 
 /**
