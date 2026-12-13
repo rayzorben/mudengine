@@ -28,7 +28,7 @@ import { regeneration, type ProwessSheet } from '../../shared/prowess';
 import type { RealmFamily } from '../../shared/realm';
 import { atSpeed } from '../../shared/hunting';
 import { passCaught } from '../../shared/runPass';
-import { healFloor, resolveSpell, spellCost } from '../../shared/spellcraft';
+import { healFloor, healManaFloor, resolveSpell, spellCost } from '../../shared/spellcraft';
 import { castsToKill, thresholdHeal } from '../../shared/spellchoice';
 import {
   SURVIVAL_HORIZONS,
@@ -263,7 +263,7 @@ export class FightSetup {
       spells.autoChooseHeal,
       spells.healTo,
       spells.minMana,
-      spells.healMinMana,
+      healManaFloor(spells, true),
       healFloor(spells, true),
       spells.attack,
       spells.autoChoose,
@@ -311,7 +311,7 @@ export class FightSetup {
       to: spells.healTo,
       restores: heal.restores,
       cost: heal.cost,
-      minMana: spells.healMinMana
+      minMana: healManaFloor(spells, true)
     };
   }
 

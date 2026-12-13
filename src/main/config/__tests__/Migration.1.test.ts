@@ -2252,3 +2252,30 @@ describe('the wait for a sneaking member', () => {
     expect(notesOf(at.said, 'notices.migration.sneakWait.one')).toEqual([]);
   });
 });
+
+/* 2026-12-13, issue 11: the heal's mana floor in a fight. */
+describe('the combat heal floor', () => {
+  const stated = (file: string): Record<string, unknown> =>
+    (parse(fs.readFileSync(file, 'utf8')) as Record<string, Record<string, unknown>>)[
+      'automation'
+    ]?.['spells'] as Record<string, unknown>;
+
+  beforeEach(() => {
+    fs.mkdirSync(at.home.globalDir, { recursive: true });
+  });
+
+  it('is written after healMinMana where spells is stated, said once, and a figure stays', () => {
+    fs.writeFileSync(at.home.options, 'automation:\n  spells:\n    healMinMana: 0.9\n', 'utf8');
+    const chosen = profile('vaelor', 'automation:\n  spells:\n    healMinManaInCombat: 0.05\n');
+    migrate(true);
+    const options = stated(at.home.options);
+    expect(options['healMinManaInCombat']).toBe(0);
+    expect(Object.keys(options).indexOf('healMinManaInCombat')).toBe(
+      Object.keys(options).indexOf('healMinMana') + 1
+    );
+    expect(stated(chosen)['healMinManaInCombat']).toBe(0.05);
+    expect(notesOf(at.said, 'notices.migration.combatHealFloor.one')).toHaveLength(1);
+    migrate(true);
+    expect(notesOf(at.said, 'notices.migration.combatHealFloor.one')).toEqual([]);
+  });
+});

@@ -361,6 +361,7 @@ export interface GlobalDraft {
       autoChooseHeal: boolean;
       minMana: number;
       healMinMana: number;
+      healMinManaInCombat: number;
       cures: CuresDraft;
       blessings: BlessingDraft[];
       notifyPartyOnWearOff: boolean;
@@ -723,6 +724,7 @@ export interface ProfileDraft {
     autoChooseHeal: boolean;
     minMana: number;
     healMinMana: number;
+    healMinManaInCombat: number;
     cures: CuresDraft;
     blessings: BlessingDraft[];
     notifyPartyOnWearOff: boolean;
@@ -1402,6 +1404,7 @@ export function asProfileDraft(value: unknown): ProfileDraft | null {
       autoChooseHeal: spells['autoChooseHeal'] === true,
       minMana: unit(spells['minMana']),
       healMinMana: unit(spells['healMinMana']),
+      healMinManaInCombat: unit(spells['healMinManaInCombat']),
       cures: asCures(spells['cures']),
       blessings: asBlessings(spells['blessings']),
       notifyPartyOnWearOff: spells['notifyPartyOnWearOff'] === true,
@@ -1662,6 +1665,7 @@ export function asGlobalDraft(value: unknown): GlobalDraft | null {
         autoChooseHeal: spells['autoChooseHeal'] === true,
         minMana: unit(spells['minMana']),
         healMinMana: unit(spells['healMinMana']),
+        healMinManaInCombat: unit(spells['healMinManaInCombat']),
         cures: asCures(spells['cures']),
         blessings: asBlessings(spells['blessings']),
         notifyPartyOnWearOff: spells['notifyPartyOnWearOff'] === true,

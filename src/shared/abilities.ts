@@ -515,12 +515,31 @@ export const PICKLOCKS_ABILITY = 1003;
 /** `GrantTraps` — the same two classes, and a Gnome and a Dwarf by race. */
 export const TRAPS_ABILITY = 1002;
 /**
- * `ClassStealth` — what the class row grants, and the test for *can this
- * character get into the shadows at all*. A Thief carries `Stealth` (27)
- * beside it; `RaceStealth` (102) is the race's own and several races have it,
- * so this is deliberately the class's.
+ * `ClassStealth` — what the class row grants (a Thief carries `Stealth` (27)
+ * beside it). The party's count of who will backstab reads it alone, since
+ * the party listing shows a member's class and never their race.
  */
 export const CLASS_STEALTH_ABILITY = 103;
+/** `RaceStealth`, the race row's own grant: Elf, Dark-Elf, Halfling, Goblin, Nekojin in MajorMUD. */
+export const RACE_STEALTH_ABILITY = 102;
+
+/**
+ * Whether this character can get into the shadows at all, by the class row
+ * or the race row (issue 12, 2026-12-13): `sn` and `bs` work for either, as
+ * `AttackCommand.cs` asks only the weapon and the stealth state, and a
+ * race-only backstab does three quarters of the damage (`huntSwing`). No only
+ * where both rows are known and neither grants it: a race not yet read is not
+ * a race without it.
+ */
+export function stealthByRow(
+  classAbilities: ReadonlyArray<readonly [number, number]> | null,
+  raceAbilities: ReadonlyArray<readonly [number, number]> | null
+): boolean | null {
+  const byClass = holdsAbility(capabilitiesOf(classAbilities, null), CLASS_STEALTH_ABILITY);
+  const byRace = holdsAbility(capabilitiesOf(null, raceAbilities), RACE_STEALTH_ABILITY);
+  if (byClass === true || byRace === true) return true;
+  return byClass === false && byRace === false ? false : null;
+}
 
 /** `Stealth` (27): points on the sneak roll, `Player.BonusStealth` (`Player.cs:3792`); armour often carries a loss. */
 export const STEALTH_ABILITY = 27;

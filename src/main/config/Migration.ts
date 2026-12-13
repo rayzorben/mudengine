@@ -374,6 +374,7 @@ function migrateAll(options: MigrationOptions): void {
   statedTheSneakWait(home, note, options.template);
   autoAllFollowsAllowAll(home, note);
   statedTheStashList(home, note, options.template);
+  statedTheCombatHealFloor(home, note, options.template);
 }
 
 /**
@@ -5796,6 +5797,29 @@ function statedReinviteMinutes(
     stated.length === 1
       ? t('notices.migration.reinviteMinutes.one', params)
       : t('notices.migration.reinviteMinutes.many', params)
+  );
+}
+
+/**
+ * `automation.spells.healMinManaInCombat` (2026-12-13, issue 11: the heal's
+ * mana floor in a fight) into every file stating `spells:` without it, after
+ * `healMinMana`, at 0, which uses `healMinMana` for both, so no heal changes.
+ */
+function statedTheCombatHealFloor(
+  home: Home,
+  note: (message: string) => void,
+  template: string | undefined
+): void {
+  const floor = DEFAULT_CONFIG.automation.spells.healMinManaInCombat;
+  const stated = stateKeysIn(home, template, SPELLS_BLOCK, 'healMinMana', [
+    ['healMinManaInCombat', floor]
+  ]);
+  if (stated.length === 0) return;
+  const params = { count: stated.length, fileList: stated.join(', ') };
+  note(
+    stated.length === 1
+      ? t('notices.migration.combatHealFloor.one', params)
+      : t('notices.migration.combatHealFloor.many', params)
   );
 }
 

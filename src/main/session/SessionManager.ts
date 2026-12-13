@@ -9,12 +9,7 @@ import { LoginLearner } from '../automation/LoginLearner';
 import type { LearnedLoginRecord } from '../../shared/loginLearning';
 import { Walker, cannotSneakHere } from '../automation/Walker';
 import { splitOntoChannel } from '../../shared/talk';
-import {
-  CLASS_STEALTH_ABILITY,
-  CONFUSE_MESSAGE_ABILITY,
-  holdsAbility,
-  poisonRefusesRest
-} from '../../shared/abilities';
+import { CONFUSE_MESSAGE_ABILITY, poisonRefusesRest } from '../../shared/abilities';
 import type { AutomationSnapshot, SafetyDecision } from '../../shared/automation';
 import { LOGIN_STEP, LoginAutomator, staysOut } from '../automation/LoginAutomator';
 import { RuleEngine } from '../automation/RuleEngine';
@@ -909,8 +904,8 @@ export class SessionManager {
         ),
         wield: (state, weapon, target) => this.gear.wieldFor(state, weapon, target),
         opens: (state, target) => this.gear.fightOpens(state, target),
-        // The class row's `ClassStealth` (a Thief also has `Stealth`, todo 28); null never refuses.
-        canHide: () => holdsAbility(this.errands.capabilities(), CLASS_STEALTH_ABILITY),
+        // The class row's `ClassStealth` or the race row's `RaceStealth` (issue 12); null never refuses.
+        canHide: () => this.errands.canHide(),
         menacePlayer: (state) => this.errands.menacePlayer(state),
         // The attack fought with, typed or chosen (todo 47).
         attackWord: (target) => this.errands.words.attack([target]).verb,

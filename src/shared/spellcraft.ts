@@ -692,6 +692,21 @@ export function healFloor(
 }
 
 /**
+ * The share of mana a heal may not go below, in a fight or out of one: the
+ * health pair's shape, applied to mana (issue 11). 0 in combat means *use the
+ * ordinary floor for both*, so the default changes nothing. Read by `AutoHeal`
+ * and by the fight the room appraisal runs.
+ */
+export function healManaFloor(
+  spells: Pick<SpellsConfig, 'healMinMana' | 'healMinManaInCombat'>,
+  inCombat: boolean
+): number {
+  return inCombat && spells.healMinManaInCombat > 0
+    ? spells.healMinManaInCombat
+    : spells.healMinMana;
+}
+
+/**
  * The one heal, blessing or cure a round the server allows (todo 823), as the
  * casters see it. `CastRound` keeps it; see `mudengine-automation` ›
  * *One heal, blessing or cure a round*.

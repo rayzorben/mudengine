@@ -1008,7 +1008,8 @@ export default function GlobalSettings({
                   healBelow: percent(draft.automation.spells.healBelow),
                   healBelowInCombat: percent(draft.automation.spells.healBelowInCombat),
                   healTo: percent(draft.automation.spells.healTo),
-                  healMinMana: percent(draft.automation.spells.healMinMana)
+                  healMinMana: percent(draft.automation.spells.healMinMana),
+                  healMinManaInCombat: percent(draft.automation.spells.healMinManaInCombat)
                 }}
               />
             </fieldset>

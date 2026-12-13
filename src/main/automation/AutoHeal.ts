@@ -59,7 +59,8 @@
  *   rule every threshold in this client follows, and it holds for *continuing*
  *   a heal as well as for starting one.
  * - **Cast below the mana floor.** `healMinMana`, the heal's own, apart from
- *   the attack spell's `minMana`; a healer at empty is a healer that cannot
+ *   the attack spell's `minMana`, and `healMinManaInCombat` in a fight
+ *   (`healManaFloor`, issue 11); a healer at empty is a healer that cannot
  *   heal the next one either.
  * - **Ask twice while the last cast is still in flight.** One proposal per
  *   target, coalesced, and not again for `tuning.spells.healCooldownMs` — a
@@ -93,6 +94,7 @@ import type { SpellsConfig } from '../../shared/config';
 import {
   castsBare,
   healFloor,
+  healManaFloor,
   gatedCast,
   OPEN_CAST_GATE,
   resolveSpell,
@@ -609,8 +611,9 @@ export class AutoHeal implements SessionModule {
     return false;
   }
 
+  /** Above the heal's mana floor, the in-combat one in a fight, as `wants` reads the health pair. */
   private hasMana(state: CharacterState): boolean {
-    return manaAtLeast(state, this.config.healMinMana);
+    return manaAtLeast(state, healManaFloor(this.config, state.inCombat));
   }
 
   /**

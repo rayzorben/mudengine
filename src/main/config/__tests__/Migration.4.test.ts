@@ -1822,7 +1822,11 @@ describe('the heal kept its own mana floor', () => {
     expect(keys[keys.indexOf('minMana') + 1]).toBe('healMinMana');
     expect(spells['healMinMana']).toBe(0.2);
     expect(text).toContain('# Do not heal below this fraction of maximum mana.');
-    expect(fs.readFileSync(soul, 'utf8')).not.toContain('healMinMana');
+    // The key, not the text: the combat floor's comment names `healMinMana` in its example.
+    const soulSpells = (parse(fs.readFileSync(soul, 'utf8')).automation as Record<string, unknown>)[
+      'spells'
+    ] as Record<string, unknown>;
+    expect(soulSpells).not.toHaveProperty('healMinMana');
     const own = (parse(fs.readFileSync(yang, 'utf8')).automation as Record<string, unknown>)[
       'spells'
     ] as Record<string, unknown>;
