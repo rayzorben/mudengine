@@ -8,6 +8,7 @@
 import { Fragment } from 'react';
 
 import EntityName from './EntityName';
+import { useAgoNow } from '../hooks/useNow';
 import { signed } from '../lib/figures';
 import { t } from '../lib/i18n';
 import { ago } from '../lib/players';
@@ -113,13 +114,14 @@ function Names({
 export default function SurveyFace({ survey, inspect }: SurveyFaceProps) {
   const { light, spawn, group, lair, type, flags, trap } = survey;
   const shop = shopText(survey.shop);
+  const now = useAgoNow();
   return (
     <dl className="readout">
       <dt>{t('cards.room.survey.location')}</dt>
       <dd>{`${survey.map},${survey.room}`}</dd>
       {/* `Spawn:` moves while nobody asks, so the answer says how old it is. */}
       <dt>{t('cards.room.survey.asked')}</dt>
-      <dd>{ago(survey.at, Date.now())}</dd>
+      <dd>{ago(survey.at, now)}</dd>
       {light !== null && (
         <>
           <dt>{t('cards.room.survey.light')}</dt>

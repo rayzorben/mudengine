@@ -6,6 +6,7 @@ import ItemThumb from './ItemThumb';
 import ShelfStrip from './ShelfStrip';
 import EntityName, { RoomName } from './EntityName';
 import { useItemArt } from '../hooks/useItemArt';
+import { useAgoNow } from '../hooks/useNow';
 import { t } from '../lib/i18n';
 import { ago } from '../lib/players';
 import { isOwnName } from '@shared/players';
@@ -46,8 +47,8 @@ function ShopsCard({
 }: ShopsCardProps): React.JSX.Element {
   const lines = useMemo(() => shelfLines(shelves), [shelves]);
   const art = useItemArt();
-  // Once per render, so two rows listed in the same second print the same age.
-  const now = Date.now();
+  // One clock for the table, so two rows listed in the same second print the same age.
+  const now = useAgoNow();
 
   const columns = useMemo<ReadonlyArray<Column<ShelfLine>>>(
     () => [

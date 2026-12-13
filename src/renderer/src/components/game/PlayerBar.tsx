@@ -10,6 +10,7 @@ import { memo } from 'react';
 import type { CharacterState } from '@shared/character';
 import { experienceOf, levelShare } from '@shared/experience';
 import { levelIn, type CombatTally } from '@shared/tally';
+import { useNow } from '../../hooks/useNow';
 import { coinText } from '../../lib/coins';
 import { t } from '../../lib/i18n';
 import { compact, statsExpRate } from '../../lib/rates';
@@ -31,7 +32,8 @@ function PlayerBar({ character, statsBase, runBelow, restBelow, profileName }: P
   const name = character.name ?? profileName;
   const { vitals, progress } = character;
   const { standing, owed } = experienceOf(progress);
-  const now = Date.now();
+  // The rate falls between kills, when no push redraws the bar.
+  const now = useNow();
   const perHour = statsExpRate(character.tally, statsBase, now);
   const toLevel = levelIn(owed.value, perHour);
   const nextAt = standing?.next ?? null;

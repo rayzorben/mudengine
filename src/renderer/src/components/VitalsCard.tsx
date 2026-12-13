@@ -12,6 +12,7 @@ import {
 } from '@shared/character';
 import { experienceOf, workedOut, type ExperienceLevel } from '@shared/experience';
 import type { SessionId } from '@shared/ipc';
+import { useNow } from '../hooks/useNow';
 import { useRememberedChoice } from '../hooks/useRemembered';
 import { afflictedWords } from '../lib/afflictions';
 import { t } from '../lib/i18n';
@@ -145,8 +146,9 @@ function VitalsCard({
 }: VitalsCardProps) {
   const { vitals, progress, phase, inCombat, stealth, afflictions } = character;
   const [face, chooseFace] = useRememberedChoice(session, 'vitals-tab', FACE_IDS, FACE_IDS[0]!);
-  const elapsed =
-    progress.realmEnteredAt === null ? 0 : Math.max(0, Date.now() - progress.realmEnteredAt);
+  // The rate falls while nothing is killed, so it steps on the card's own clock.
+  const now = useNow({ ticking: progress.realmEnteredAt !== null });
+  const elapsed = progress.realmEnteredAt === null ? 0 : Math.max(0, now - progress.realmEnteredAt);
   const rate =
     elapsed < EXP_RATE_SETTLE_MS || progress.expThisSession === 0
       ? null

@@ -10,6 +10,7 @@ import type { ReactNode } from 'react';
 
 import StepsAway from './StepsAway';
 import type { ListNavigation } from '../hooks/useListNavigation';
+import { useAgoNow } from '../hooks/useNow';
 import { t } from '../lib/i18n';
 import { foundRoomHint } from '../lib/visited';
 import { nicknamedLabel, withMarks } from '../lib/nicknames';
@@ -31,7 +32,7 @@ export default function RoomMatches({
   onChoose,
   empty
 }: RoomMatchesProps) {
-  const now = Date.now();
+  const now = useAgoNow();
   const recent = matches.some(wasVisited);
   /* A heading opens each group, once any room listed was walked to before. */
   const heading = (room: FoundRoom, index: number): ReactNode => {

@@ -1,9 +1,10 @@
-import { memo, useCallback, useEffect, useMemo, useState } from 'react';
+import { memo, useCallback, useMemo, useState } from 'react';
 
 import { t } from '../lib/i18n';
 import { GangName } from '../lib/gangs';
-import { ago, AGO_GRAIN_SECONDS, place, PlayerName, standingRank } from '../lib/players';
+import { ago, place, PlayerName, standingRank } from '../lib/players';
 import type { PopoverAnchor } from '../lib/popover';
+import { useAgoNow } from '../hooks/useNow';
 import { useShares, type SharedControlApi } from '../hooks/useShares';
 
 import BentoCard, { type CardChrome } from './BentoCard';
@@ -191,17 +192,11 @@ function PlayersCard({
   );
   /*
    * The ages are this card's own clock, since nothing it is handed moves on a
-   * status line (`mudengine-ui` › *a number that ticks is not state*): read
-   * afresh when a record moves, and stepped at `ago`'s finest grain between,
-   * so `just now` does not stand for minutes through a quiet fight.
+   * status line (`mudengine-ui` › *a number that ticks is not state*),
+   * stepped at `ago`'s finest grain so `just now` does not stand for minutes
+   * through a quiet fight.
    */
-  const [tick, setTick] = useState(0);
-  useEffect(() => {
-    if (!inGame) return;
-    const timer = window.setInterval(() => setTick((n) => n + 1), AGO_GRAIN_SECONDS * 1000);
-    return () => window.clearInterval(timer);
-  }, [inGame]);
-  const now = useMemo(() => Date.now(), [registry, tick]);
+  const now = useAgoNow(inGame);
   const asking = players.filter((record) => record.commandsSent > 0).length;
   const spread = useMemo(() => levelSpread(players), [players]);
   const spreadSeries = useMemo(

@@ -5,6 +5,7 @@
  * `parts/lore.md` › *What lies on a floor is kept per realm*.
  */
 import { useState } from 'react';
+import { useAgoNow } from '../hooks/useNow';
 import { t } from '../lib/i18n';
 import { ago } from '../lib/players';
 import { tuning } from '../lib/tuning';
@@ -40,8 +41,7 @@ export function SeenIn({
   onResize: (() => void) | null;
 }) {
   const [all, setAll] = useState(false);
-  // Ages read against the moment the panel opened; the panel does not tick.
-  const [now] = useState(() => Date.now());
+  const now = useAgoNow();
   const rows = tuning().itemSeenRows;
   const shown = all ? seen : seen.slice(0, rows);
   return (

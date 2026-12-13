@@ -10,6 +10,7 @@ import { lightNote } from '../lib/room';
 import Icon from './Icon';
 import { nicknameMarks } from '../lib/nicknames';
 import { useCardSize } from '../hooks/useCardSize';
+import { useAgoNow } from '../hooks/useNow';
 import { useRoomNickname } from '../hooks/useRoomNickname';
 import ExitCompass, { ExitNotes, exitWords, sortExits } from './RoomExits';
 import RoomFight, { FightChip } from './RoomFight';
@@ -555,6 +556,8 @@ function RoomBody({
    */
   const vault = shop?.kind === 'bank' ? balanceHere(shop, character.banks) : null;
   const inBank = shop?.kind === 'bank';
+  // Stepped only while a balance's age is on the face, so no other room redraws for it.
+  const now = useAgoNow(vault !== null);
   // The floors' coins in the purse's own words (`lib/coins.ts`), the longest tier: this row wraps.
   const floorCoins = coinText(room.cash);
   const hiddenCoins = coinText(room.hiddenCash);
@@ -754,7 +757,7 @@ function RoomBody({
                 ) : (
                   <>
                     {t('cards.room.bank.copper', { copper: vault.copper.toLocaleString() })}{' '}
-                    <span className="quiet-note">({ago(vault.at, Date.now())})</span>
+                    <span className="quiet-note">({ago(vault.at, now)})</span>
                   </>
                 )}
               </dd>

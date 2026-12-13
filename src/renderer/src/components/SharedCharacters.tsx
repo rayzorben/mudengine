@@ -8,9 +8,10 @@
  * name opens the Player flyout, where the share itself is kept; a sharer
  * that gives remote control has the terminal icon, which opens its console.
  */
-import { memo, useMemo } from 'react';
+import { memo } from 'react';
 
 import Icon from './Icon';
+import { useAgoNow } from '../hooks/useNow';
 import { afflictedWords } from '../lib/afflictions';
 import { keepFocus } from '../lib/focus';
 import { t } from '../lib/i18n';
@@ -51,8 +52,8 @@ function conditionsOf(sheet: PeerSheet): { words: string[]; unknown: boolean } {
 }
 
 function SharedCharacters({ sheets, onSelect, onControl, refused }: SharedCharactersProps) {
-  // The ages step when main pushes the view again, at least once a sharer's beat.
-  const now = useMemo(() => Date.now(), [sheets]);
+  // The list's own clock, held while no sharer is listed.
+  const now = useAgoNow(sheets.length > 0);
   if (sheets.length === 0) return null;
   return (
     <section aria-label={t('cards.players.shared.heading')} className="shared-characters">

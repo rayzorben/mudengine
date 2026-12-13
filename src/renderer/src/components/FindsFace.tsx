@@ -4,6 +4,7 @@ import CardTable, { type Column } from './CardTable';
 import type { Facet } from './ListTools';
 import Icon from './Icon';
 import EntityName, { RoomName, type Inspect } from './EntityName';
+import { useAgoNow } from '../hooks/useNow';
 import { keepFocus } from '../lib/focus';
 import { t } from '../lib/i18n';
 import { coinText } from '../lib/coins';
@@ -77,12 +78,13 @@ export default function FindsFace({
   returnFocus
 }: FindsFaceProps): React.JSX.Element {
   /*
-   * The window and the sort in one pass, and `Date.now()` read once per render
-   * rather than per row: a table of two hundred rows each asking the clock is
-   * two hundred different "now"s, and the relative times would disagree with
-   * each other down the column.
+   * The window and the sort in one pass, against one "now" for the whole
+   * table: a table of two hundred rows each asking the clock is two hundred
+   * different "now"s, and the relative times would disagree with each other
+   * down the column. The card's own clock steps it, so a find's age moves
+   * while nothing new is found.
    */
-  const now = Date.now();
+  const now = useAgoNow();
   const rows = useMemo(() => within(finds, days, now), [finds, days, now]);
 
   const columns = useMemo<ReadonlyArray<Column<Find>>>(

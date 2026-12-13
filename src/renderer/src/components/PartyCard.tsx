@@ -12,6 +12,7 @@ import {
   type PartyMember
 } from '@shared/character';
 import type { VitalsUiConfig } from '@shared/config';
+import { useNow } from '../hooks/useNow';
 import { t } from '../lib/i18n';
 import { isKnownPlayer, isSelf } from '../lib/players';
 import { playerKey, recordOf, type PlayerRegistry } from '@shared/players';
@@ -149,7 +150,10 @@ function PartyCard({
   const sheets = sheetsKey(members);
   const best = useMemo(() => partyBest(members), [sheets]);
 
-  const fights = new Map(members.map((m) => [m.name, fightingOf(character, m.name)]));
+  // A sighting goes stale on the clock, with no push to redraw the card when it does.
+  const sighted = Object.keys(party.engaged).length > 0 || Object.keys(party.threatened).length > 0;
+  const now = useNow({ ticking: sighted });
+  const fights = new Map(members.map((m) => [m.name, fightingOf(character, m.name, now)]));
   const shared = sharedFight(fights);
 
   return (
@@ -201,7 +205,7 @@ function PartyCard({
                           shared !== null && fights.get(member.name)?.said === shared.said
                         }
                         head={isHead(member)}
-                        hitBy={hitByOf(character, member.name)}
+                        hitBy={hitByOf(character, member.name, now)}
                         inspect={inspect}
                         key={member.name}
                         member={member}
@@ -345,16 +349,17 @@ function BestHands({ best, person }: { best: PartyBest; person: PersonOpener | n
  */
 function freshSighting<T extends { at: number }>(
   seen: Readonly<Record<string, T>>,
-  name: string
+  name: string,
+  now: number
 ): T | undefined {
   const key = Object.keys(seen).find((entry) => entry.toLowerCase() === name.toLowerCase());
   const entry = key === undefined ? undefined : seen[key];
-  return entry && Date.now() - entry.at <= tuning().fightingFreshMs ? entry : undefined;
+  return entry && now - entry.at <= tuning().fightingFreshMs ? entry : undefined;
 }
 
 /** What a member was last seen fighting, or null once the sighting is stale. */
-function fightingOf(character: CharacterState, name: string): PartySighting | null {
-  const seen = freshSighting(character.party.engaged, name);
+function fightingOf(character: CharacterState, name: string, now: number): PartySighting | null {
+  const seen = freshSighting(character.party.engaged, name, now);
   if (!seen) return null;
   return seen.kind === 'room'
     ? { name: t('cards.party.everyone'), said: t('cards.party.fightingRoom'), monster: false }
@@ -390,8 +395,8 @@ function sharedFight(fights: ReadonlyMap<string, PartySighting | null>): PartySi
 }
 
 /** The monster last seen hitting a member, or null once the sighting is stale. */
-function hitByOf(character: CharacterState, name: string): PartySighting | null {
-  const seen = freshSighting(character.party.threatened, name);
+function hitByOf(character: CharacterState, name: string, now: number): PartySighting | null {
+  const seen = freshSighting(character.party.threatened, name, now);
   return seen
     ? { name: seen.target, said: t('cards.party.hitBy', { target: seen.target }), monster: true }
     : null;
