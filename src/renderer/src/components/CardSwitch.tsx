@@ -7,12 +7,13 @@
  * when it is drawn is `useCardRenderers`'. See `mudengine-ui` ›
  * `parts/cards.md`.
  */
-import { Fragment, type ReactNode } from 'react';
+import type { ReactNode } from 'react';
 
 import AutomationCard from './AutomationCard';
 import AutomationsCard from './AutomationsCard';
 import BanksCard from './BanksCard';
 import type { CardChrome } from './BentoCard';
+import CardFault from './CardFault';
 import CombatCard from './CombatCard';
 import ConversationCard from './ConversationCard';
 import GameMapCard from './GameMapCard';
@@ -39,6 +40,7 @@ import StatsCard from './StatsCard';
 import StreamCard from './StreamCard';
 import ToolbarCard from './ToolbarCard';
 import ConsoleCard from './ConsoleCard';
+import { ErrorBoundary } from './ErrorBoundary';
 import VitalsCard from './VitalsCard';
 import type { CardContext } from '../hooks/useCardContext';
 import { hidesWhenEmpty, NO_CARD_SETTINGS, type CardId } from '../lib/cards';
@@ -70,11 +72,20 @@ function emptyCardHidden(chrome: CardChrome, id: CardId, hasSomethingToSay: bool
  * character's props and kept the last one's state: a half-typed Talk line, a
  * gear trip, a half-built loop (todo 20261102-2220-01). Keyed here, the one
  * place every host draws a card through, so a card is drawn for one character
- * and dropped when the tab changes.
+ * and dropped when the tab changes. A card that throws is drawn broken in its
+ * own place (`CardFault`) and the rest of the window carries on.
  */
 export function cardElement(id: CardId, ctx: CardContext): ReactNode {
   const body = cardBody(id, ctx);
-  return body === null ? null : <Fragment key={ctx.session}>{body}</Fragment>;
+  if (body === null) return null;
+  const fault = (message: string, retry: () => void): ReactNode => (
+    <CardFault chrome={ctx.chrome} id={id} message={message} retry={retry} />
+  );
+  return (
+    <ErrorBoundary fallback={fault} key={ctx.session}>
+      {body}
+    </ErrorBoundary>
+  );
 }
 
 /** The card for an id, drawn from a context. Exhaustive over the vocabulary. */

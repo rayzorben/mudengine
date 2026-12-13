@@ -22023,13 +22023,31 @@ tr:hover .row-action.worn,
   margin: 0 0 12px;
 }
 
-.crash-panel pre {
+.crash-panel pre,
+.card-fault-body pre {
   color: var(--text-lo);
   font-family: var(--font-mono);
   margin: 0 0 16px;
   max-height: 30vh;
   overflow: auto;
   white-space: pre-wrap;
+}
+
+/* A card that threw while drawing, in its own frame (`CardFault`). */
+.card-fault-body {
+  background: color-mix(in srgb, var(--danger) 14%, transparent);
+  border-radius: 8px;
+  margin: 6px;
+  padding: 10px 12px;
+}
+
+.card-fault-body p {
+  color: var(--text-hi);
+  margin: 0 0 8px;
+}
+
+.card-fault-body pre {
+  margin: 0 0 10px;
 }
 
 /* ------------------------------------------------------------------ toolbar */

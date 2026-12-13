@@ -292,7 +292,8 @@ export const RELAY_PUSH: { readonly [K in keyof typeof Push]: boolean } = {
   huntSearch: true
 };
 
-const byWire = <T>(
+/** A table over channel names, looked up by wire name. */
+export const byWire = <T>(
   channels: Readonly<Record<string, string>>,
   table: Readonly<Record<string, T>>
 ): ReadonlyMap<string, T> =>

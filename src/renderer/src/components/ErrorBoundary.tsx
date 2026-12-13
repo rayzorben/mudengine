@@ -10,6 +10,10 @@
  * browser tab also sends it to `logs/web.log` (`reportCrash`), since a phone's
  * console is out of reach.
  *
+ * A card is drawn inside one too (`cardElement`), with `fallback` saying the
+ * card broke in the card's place, so one card that throws on a value it did
+ * not expect leaves the rail, the tabs and every other card working.
+ *
  * A class component because error boundaries still have no hook equivalent.
  */
 import { Component, type ErrorInfo, type ReactNode } from 'react';
@@ -19,6 +23,8 @@ import { t } from '../lib/i18n';
 
 interface ErrorBoundaryProps {
   children: ReactNode;
+  /** What is drawn in place of what threw, given a way to draw it again; the whole-window screen when absent. */
+  fallback?: (message: string, retry: () => void) => ReactNode;
 }
 
 interface ErrorBoundaryState {
@@ -37,14 +43,18 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
     reportCrash(error, info.componentStack ?? '');
   }
 
+  private readonly retry = (): void => this.setState({ message: null });
+
   override render(): ReactNode {
-    if (this.state.message === null) return this.props.children;
+    const { message } = this.state;
+    if (message === null) return this.props.children;
+    if (this.props.fallback !== undefined) return this.props.fallback(message, this.retry);
     return (
       <div className="crash-screen" role="alert">
         <div className="crash-panel">
           <h1>{t('app.errorBoundary.heading')}</h1>
           <p>{t('app.errorBoundary.body')}</p>
-          <pre>{this.state.message}</pre>
+          <pre>{message}</pre>
           <button type="button" onClick={() => window.location.reload()}>
             {t('app.errorBoundary.reload')}
           </button>

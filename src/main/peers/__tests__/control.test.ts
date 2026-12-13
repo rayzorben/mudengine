@@ -6,6 +6,8 @@ import { Invoke, Push, Send, type Addressed } from '../../../shared/ipc';
 import type { PeerGrant } from '../../../shared/peerGrant';
 import { remoteSessionId } from '../../../shared/peerRelay';
 import type { ShareLevel } from '../../../shared/peers';
+import { RELAY_CONTRACT } from '../../../shared/relayContract';
+import { NO_TALLY } from '../../../shared/tally';
 import type { Caller, Handler } from '../../host/Host';
 import { WindowRegistry } from '../../windows/WindowRegistry';
 import { ControlDesk } from '../ControlDesk';
@@ -33,6 +35,7 @@ function controlled(level: Exclude<ShareLevel, 'off'>) {
   const soulPair = newEd25519Pair();
   const grant: PeerGrant = { share: level, receive: false, keys: [soulPair.publicKey] };
   const notices: string[] = [];
+  const records: string[] = [];
   const refusals: SafetyDecision[] = [];
   const calls: Array<{ args: unknown[]; windowId: number }> = [];
   const sharerHooks: ControlHooks = {};
@@ -128,6 +131,7 @@ function controlled(level: Exclude<ShareLevel, 'off'>) {
     notice: (_id, message) => notices.push(message),
     changed: controller.wake,
     say: (message) => notices.push(message),
+    record: (id, tag, text) => records.push(`${id} ${tag} ${text}`),
     answerMs: () => 5000
   });
   controllerHooks.controlling = (frame) => remotes.heard(frame);
@@ -160,6 +164,7 @@ function controlled(level: Exclude<ShareLevel, 'off'>) {
     grant,
     calls,
     notices,
+    records,
     refusals,
     pushed,
     call,
@@ -188,6 +193,18 @@ describe('remote control between two installs', () => {
         remote: { via: 's', viaName: 'Soul' }
       })
     ]);
+  });
+
+  it('refuses to open a character whose client speaks another remote-control contract', async () => {
+    const set = controlled('control');
+    set.sharer.link.observe(brakkle, { ...peerSheetOf(state(70)), relay: RELAY_CONTRACT + 1 });
+    await until(
+      () => set.sheets().some((shared) => shared.sheet.relay === RELAY_CONTRACT + 1),
+      set.controller.changed
+    );
+    expect(set.remotes.open('s', 'Brakkle')).toMatch(/remote-control version/);
+    expect(set.remotes.summaries()).toEqual([]);
+    expect(set.records).toEqual([expect.stringMatching(/^s refused remote control of Brakkle: /)]);
   });
 
   it("runs a call through the sharer's handler under its own session, and answers it", async () => {
@@ -220,9 +237,19 @@ describe('remote control between two installs', () => {
       set.controller.changed
     );
     // Positive control above; the push about another character and the global one never came.
+    // The character is read as this build's, so what the sharer's build lacks is unknown.
     expect(set.pushed).toEqual([
-      { channel: Push.character, payload: { session: REMOTE, payload: { hp: 3 } } },
+      {
+        channel: Push.character,
+        payload: { session: REMOTE, payload: expect.objectContaining({ hp: 3, tally: NO_TALLY }) }
+      },
       { channel: Push.data, payload: { session: REMOTE, payload: { hp: 4 } } }
+    ]);
+    // What the sharer's build did not send is recorded once, not on every push.
+    set.sharerWindows.toAll(Push.character, message('b', 5));
+    await until(() => set.pushed.length === 3, set.controller.changed);
+    expect(set.records.filter((text) => text.includes(`${Push.character} came without`))).toEqual([
+      expect.stringMatching(/^s fallback remote control of Brakkle: .*tally/)
     ]);
   });
 

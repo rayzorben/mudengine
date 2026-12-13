@@ -39,7 +39,8 @@ const whole = {
     name: 'Town Square',
     candidates: [{ map: 1, room: 2, name: 'Town Square', chosen: true }]
   },
-  leader: 'Rayzor'
+  leader: 'Rayzor',
+  relay: 1
 };
 
 describe('peer keys', () => {

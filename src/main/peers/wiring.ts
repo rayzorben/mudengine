@@ -64,6 +64,8 @@ export interface PeersDeps {
   refused(id: SessionId, decision: SafetyDecision): void;
   /** `id`'s name on the rail. */
   nameOf(id: SessionId): string;
+  /** `id`'s activity record (`.activity.log`). */
+  record(id: SessionId, tag: string, text: string): void;
   /** The characters controlled from here changed: the rosters go out again. */
   rostersChanged(): void;
 }
@@ -193,6 +195,7 @@ export function wirePeers(deps: PeersDeps): Peers {
       deps.rostersChanged();
     },
     say: (message) => deps.announce(t('peers.trouble', { message })),
+    record: deps.record,
     answerMs: () => tuning().peers.controlAnswerMs
   });
   const sharing: Sharing = new Sharing({

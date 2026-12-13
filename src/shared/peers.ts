@@ -64,6 +64,8 @@ export interface PeerSheet {
   readonly expNeeded: number | null;
   readonly room: PeerRoom | null;
   readonly leader: string | null;
+  /** The remote-control contract the sender's build speaks (`relayContract.ts`). */
+  readonly relay: number | null;
 }
 
 /** A sheet that says nothing: every figure unknown, for a character controlled whose sheet is not fresh. */
@@ -79,7 +81,8 @@ export const UNKNOWN_PEER_SHEET: PeerSheet = {
   exp: null,
   expNeeded: null,
   room: null,
-  leader: null
+  leader: null,
+  relay: null
 };
 
 export interface PeerRoom {
@@ -227,7 +230,8 @@ export function asPeerSheet(value: unknown): PeerSheet | null {
     exp: count(value['exp']),
     expNeeded: count(value['expNeeded']),
     room: asRoom(value['room']),
-    leader: text(value['leader'])
+    leader: text(value['leader']),
+    relay: count(value['relay'])
   };
 }
 

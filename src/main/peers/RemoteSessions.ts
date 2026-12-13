@@ -39,6 +39,13 @@ import {
   type SharedSheet
 } from '../../shared/peers';
 import { playerKey } from '../../shared/players';
+import {
+  relayContractOf,
+  relayedAnswer,
+  relayedPush,
+  RELAY_CONTRACT,
+  type Relayed
+} from '../../shared/relayContract';
 import { asRpcFrame, trimArgs, type RpcInvoke, type RpcSend } from '../../shared/rpc';
 import { CONNECTION_PHASES, IDLE_CONNECTION, type ConnectionState } from '../../shared/types';
 import { isRecord, memberOf } from '../../shared/values';
@@ -63,6 +70,8 @@ export interface RemoteSessionsDeps {
   changed(): void;
   /** The client's log, for a message from the sharer that could not be read. */
   say(message: string): void;
+  /** `id`'s activity record: a refusal, or what an older sharer's build did not send. */
+  record(id: SessionId, tag: string, text: string): void;
   answerMs(): number;
 }
 
@@ -80,6 +89,8 @@ interface Remote {
   readonly join: RelayJoin;
   readonly patches: PushPatches;
   readonly pending: Map<number, Pending>;
+  /** The fields filled in for the sharer's build already recorded, by channel and path. */
+  readonly filled: Set<string>;
   state: ConnectionState;
   /** The next call's id and message number. */
   next: number;
@@ -93,12 +104,22 @@ export class RemoteSessions implements RelayIntercept {
 
   constructor(private readonly deps: RemoteSessionsDeps) {}
 
-  /** `via` opens `name`, a character shared with it; the refusal, or null. */
+  /** `via` opens `name`, a character shared with it; the refusal, recorded, or null. */
   open(via: SessionId, name: string): string | null {
+    const refusal = this.opened(via, name);
+    if (refusal !== null) this.deps.record(via, 'refused', `remote control of ${name}: ${refusal}`);
+    return refusal;
+  }
+
+  private opened(via: SessionId, name: string): string | null {
     const peer = this.deps.peerOf(via);
     if (peer === null) return t('peers.control.notSharing');
     const shared = newestSheets(this.deps.sheetsFor(via)).get(playerKey(name));
     if (shared === undefined || !shared.control) return t('peers.control.notOffered', { name });
+    const theirs = relayContractOf(shared.sheet);
+    if (theirs !== RELAY_CONTRACT) {
+      return t('peers.control.otherContract', { name, theirs, ours: RELAY_CONTRACT });
+    }
     const id = remoteSessionId(via, shared.from.name);
     if (this.remotes.has(id)) return null;
     const watched = { from: shared.from, key: shared.key };
@@ -115,6 +136,7 @@ export class RemoteSessions implements RelayIntercept {
       join: new RelayJoin(),
       patches: new PushPatches(),
       pending: new Map(),
+      filled: new Set(),
       state: IDLE_CONNECTION,
       next: 1
     });
@@ -273,7 +295,11 @@ export class RemoteSessions implements RelayIntercept {
         fail(new Error(t('peers.control.noAnswer')));
       }, this.deps.answerMs());
       timer.unref?.();
-      remote.pending.set(n, { settle, fail, timer });
+      remote.pending.set(n, {
+        settle: (value) => settle(this.read(remote, channel, relayedAnswer(channel, value))),
+        fail,
+        timer
+      });
     });
   }
 
@@ -318,7 +344,11 @@ export class RemoteSessions implements RelayIntercept {
   /** A push about the controlled character, pushed here under its session. */
   private pushed(remote: Remote, channel: string, payload: unknown): void {
     if (!isRecord(payload) || payload['session'] !== SHARED_SESSION) return;
-    const here = { ...payload, session: remote.id };
+    const here = {
+      ...payload,
+      session: remote.id,
+      payload: this.read(remote, channel, relayedPush(channel, payload['payload']))
+    };
     // The rail's summary reads the phase alone; the whole state goes on to the windows as pushed.
     const state =
       channel === Push.state && isRecord(payload['payload']) ? payload['payload'] : null;
@@ -330,6 +360,20 @@ export class RemoteSessions implements RelayIntercept {
     if (ATTACHED_PUSHES.has(channel)) {
       this.deps.windows.toAttached(channel, here as { session: SessionId; payload: unknown });
     } else this.deps.windows.toAll(channel, here);
+  }
+
+  /** A relayed value, each field the sharer's build did not send recorded once. */
+  private read(remote: Remote, channel: string, relayed: Relayed): unknown {
+    const fresh = relayed.filled.filter((path) => !remote.filled.has(`${channel} ${path}`));
+    if (fresh.length > 0) {
+      for (const path of fresh) remote.filled.add(`${channel} ${path}`);
+      this.deps.record(
+        remote.via,
+        'fallback',
+        `remote control of ${remote.watched.from.name}: ${channel} came without ${fresh.join(', ')}; read as unknown`
+      );
+    }
+    return relayed.value;
   }
 
   private drop(remote: Remote, why: string): void {

@@ -2638,6 +2638,10 @@ extensions:
   loadingFailed: 'The extensions folder could not be read, so none was started: {error}'
 
 cards:
+  # A card that threw while drawing, in its own place (`CardFault`).
+  fault:
+    body: This card could not be drawn. The rest of the window and the character are unaffected.
+    retry: Draw it again
   # The game view's map alone, for the classic view (`GameMapCard`).
   gameMap:
     title: Game Map
@@ -10530,6 +10534,8 @@ peers:
     notSharing: Sharing is off for this character, or the realm has not named it yet.
     notOffered: '{name} does not give this character remote control.'
     otherControls: 'Another of your characters is controlling {name}.'
+    otherContract: "{name}'s client runs remote-control version {theirs} and this one runs {ours}.
+      The older of the two has to update before {name} can be controlled from here."
     noLink: The sharing server is out of reach.
     noAnswer: No answer came from the other client.
     closed: Remote control was closed.

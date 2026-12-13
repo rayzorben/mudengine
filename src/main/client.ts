@@ -1847,7 +1847,8 @@ function createPeers(): Peers {
     phaseOf: (id) => host?.get(id)?.manager.state.phase ?? null,
     refused: (id, decision) => host?.get(id)?.manager.reports.decided(decision),
     nameOf: nameOfCharacter,
-    rostersChanged: publishRosters
+    rostersChanged: publishRosters,
+    record: recordAction
   });
 }
 

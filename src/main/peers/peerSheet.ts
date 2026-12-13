@@ -8,6 +8,7 @@
 import type { CharacterState } from '../../shared/character';
 import { PEER_SHEET_VERSION, type PeerSheet } from '../../shared/peers';
 import type { SheetPatch } from '../../shared/peerWire';
+import { RELAY_CONTRACT } from '../../shared/relayContract';
 
 export function peerSheetOf(state: CharacterState): PeerSheet {
   const { room, progress } = state;
@@ -28,7 +29,8 @@ export function peerSheetOf(state: CharacterState): PeerSheet {
       name: room.name,
       candidates: room.candidates
     },
-    leader: state.party.following
+    leader: state.party.following,
+    relay: RELAY_CONTRACT
   };
 }
 
