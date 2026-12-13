@@ -28,6 +28,7 @@ import PortraitLightbox from './components/PortraitLightbox';
 import { TOOLBAR_ACTIONS } from './lib/toolbar';
 import { liveSheetOf } from './lib/liveSheet';
 import { useToolbarPins } from './hooks/useToolbarPins';
+import { useCaretHome } from './hooks/useCaretHome';
 import { type TerminalHandle } from './components/TerminalView';
 import { useConfig } from './hooks/useConfig';
 import { useConnection } from './hooks/useConnection';
@@ -531,19 +532,8 @@ export default function App() {
     patchView
   });
 
-  /**
-   * Reclaim focus when the window comes back, but only if nothing in the
-   * chrome holds it. Leaving focus in the host field, alt-tabbing away and
-   * coming back should not silently move the caret.
-   */
-  useEffect(() => {
-    const onWindowFocus = (): void => {
-      const active = document.activeElement;
-      if (!active || active === document.body) returnFocus();
-    };
-    window.addEventListener('focus', onWindowFocus);
-    return () => window.removeEventListener('focus', onWindowFocus);
-  }, [returnFocus]);
+  // The caret comes back when the window does, and after a click on chrome nobody types in.
+  useCaretHome(returnFocus);
 
   // The lists of tabs and characters; `useSessionViews` keeps each character's facts.
   useEffect(() => {

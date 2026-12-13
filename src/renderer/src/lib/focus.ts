@@ -1,5 +1,7 @@
 import type { MouseEvent } from 'react';
 
+import { takesText } from './history';
+
 /**
  * Stops a click from taking the caret out of the terminal.
  *
@@ -42,9 +44,43 @@ export function caretIsFree(
   return active === null || active.tagName.toUpperCase() === 'BODY' || active.matches('.gv-root');
 }
 
+/** What `clickStrandsCaret` reads of a finished click and the page after it. */
+export interface ClickAftermath {
+  pointerType: string;
+  button: number;
+  /** Where the click landed. */
+  target: KeyTarget | null;
+  /** What holds the caret a frame later. */
+  active: (KeyTarget & { matches(selector: string): boolean }) | null;
+  /** Whether that holder is the element clicked or encloses it: the click put it there. */
+  activeHoldsTarget: boolean;
+  selectionCollapsed: boolean;
+  modalOpen: boolean;
+}
+
+/**
+ * Whether a mouse click left the caret somewhere that takes no typed input
+ * (Ray, 2026-12-13): a card's bare background drops it on the page, and a
+ * button without `keepFocus` keeps it, so the next Enter never reached the
+ * game. A checkbox takes no typed input either. A click inside a surface
+ * that owns its keys or a console is that surface's own, and a dialog's
+ * controls keep the caret they take; a modal open anywhere, or text just
+ * selected for a copy, keeps it where it is.
+ */
+export function clickStrandsCaret(click: ClickAftermath): boolean {
+  if (click.pointerType !== 'mouse' || click.button !== 0) return false;
+  if (click.modalOpen || !click.selectionCollapsed || click.target === null) return false;
+  if (click.target.closest('[data-owns-keys], [data-owns-enter], .xterm') !== null) return false;
+  // A slide-out's bare background drops the caret on the page as a card's does.
+  if (caretIsFree(click.active)) return true;
+  return click.active !== null && click.activeHoldsTarget && !ownsItsEnter(click.active);
+}
+
 /** What `ownsItsEnter` and `describeElement` read of an element. */
 export interface KeyTarget {
   tagName: string;
+  /** An `<input>`'s type. Absent for anything else. */
+  type?: string | undefined;
   isContentEditable: boolean;
   textContent: string | null;
   closest(selector: string): unknown;
@@ -53,20 +89,17 @@ export interface KeyTarget {
 
 /**
  * Whether chrome outside the console takes a plain Enter as its own: a text
- * field, a dropdown's control (Enter opens its list), a surface marked
- * `data-owns-keys`, or anything inside a dialog. The
- * game view's command layer is `data-owns-enter`: Enter opens its console, and
+ * field (a checkbox is none), a dropdown's control (Enter opens its list), a
+ * surface marked `data-owns-keys`, or anything inside a dialog. The game
+ * view's command layer is `data-owns-enter`: Enter opens its console, and
  * every other key it leaves to the bindings (todo 140).
  * Anything else holding the caret is somewhere an Enter for the game went
  * astray (todo 00).
  */
 export function ownsItsEnter(target: KeyTarget): boolean {
-  const tag = target.tagName.toUpperCase();
   return (
-    tag === 'INPUT' ||
-    tag === 'TEXTAREA' ||
+    takesText(target) ||
     target.getAttribute('role') === 'combobox' ||
-    target.isContentEditable ||
     target.closest('[data-owns-keys], [data-owns-enter], [role="dialog"]') !== null
   );
 }
