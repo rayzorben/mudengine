@@ -23,7 +23,7 @@ import { t } from '../lib/i18n';
 export type HealText = 'heal' | 'healPartyWith';
 export type HealThreshold = 'healBelow' | 'healBelowInCombat' | 'healTo';
 export type HealSwitch = 'autoChooseHeal' | 'healParty';
-export type HealFloor = 'healMinMana';
+export type HealFloor = 'healMinMana' | 'healMinManaInCombat';
 /** How steeply a low bar outweighs a high one under Auto-Choose Heal (todo 118). */
 export type HealCount = 'healUrgency';
 export type HealField = HealText | HealThreshold | HealFloor | HealCount;
@@ -71,8 +71,8 @@ export default function HealFields({
     setting: SettingPath;
   }) => {
     const typed = Number.parseInt(String(values[field]), 10) || 0;
-    // The floor is a share of mana; every other threshold is a share of health.
-    const vital = field === 'healMinMana' ? 'mana' : 'hp';
+    // The floors are a share of mana; every other threshold is a share of health.
+    const vital = field === 'healMinMana' || field === 'healMinManaInCombat' ? 'mana' : 'hp';
     const max = vital === 'mana' ? maxima?.manaMax : maxima?.hpMax;
     return (
       <NumberField
@@ -151,6 +151,13 @@ export default function HealFields({
           label: t('settings.spells.healMinManaLabel'),
           hint: t('settings.spells.healMinManaHint'),
           setting: 'automation.spells.healMinMana'
+        })}
+        {threshold({
+          field: 'healMinManaInCombat',
+          name: 'heal-min-mana-combat',
+          label: t('settings.spells.healMinManaInCombatLabel'),
+          hint: t('settings.spells.healMinManaInCombatHint'),
+          setting: 'automation.spells.healMinManaInCombat'
         })}
       </div>
       <CheckField

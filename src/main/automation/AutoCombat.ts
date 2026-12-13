@@ -177,9 +177,9 @@ export interface AutoCombatEvents extends AttackSpellEvents {
    */
   decided?(decision: EngageDecision): void;
   /**
-   * Whether this character's class can get into the shadows at all — the
-   * realm's own `ClassStealth` row, through `Errands.capabilities()`
-   * (todo 28).
+   * Whether this character can get into the shadows at all: the class row's
+   * `ClassStealth` or the race row's `RaceStealth` (todo 28; issue 12, an Elf
+   * Druid), through `Errands.canHide()`.
    *
    * `undefined` or `null` is *unknown* and never refuses, the rule every
    * threshold here follows: a class the realm cannot place keeps its opener,
@@ -2632,19 +2632,20 @@ export class AutoCombat implements SessionModule {
       const row = mobRuleFor(this.config.mobRules, this.named(state, target));
       if (row !== undefined && isBanded(row) && row.noBackstab === true) return { held: 'row' };
       /*
-       * **A class that cannot hide will never land one** (todo 28,
+       * **A character that cannot hide will never land one** (todo 28,
        * 2026-09-12). `combat.opener` survives a reroll — a profile set up for
        * a Ninja was still asking for `bs` as a Mage, a Priest and a
        * Witchunter — and the notice below told each of them *why it was
        * withheld this time*, which implies it could work next time. It cannot:
-       * the realm grants stealth to three classes by row, and this reads that
-       * row rather than the character's momentary state.
+       * the realm grants stealth by the class row or the race row, and this
+       * reads those rows rather than the character's momentary state. Reading
+       * the class alone dropped an Elf Druid's `bs` (issue 12, 2026-12-13).
        *
        * Said once and the opener dropped for the session, exactly as a verb
        * the server refuses is, because the answer will not change until the
        * player edits the setting.
        */
-      if (this.classCannotHide()) {
+      if (this.neverHides()) {
         this.sayOpenerNeedsClass(opener);
         return { held: 'other' };
       }
@@ -2657,7 +2658,7 @@ export class AutoCombat implements SessionModule {
   }
 
   /**
-   * The opener a class can never use, said once a session.
+   * The opener a character can never use, said once a session.
    *
    * Its own sentence rather than the stealth one: *get into the shadows first*
    * is advice a Mage cannot take, and a refusal that describes a fixable
@@ -2694,7 +2695,7 @@ export class AutoCombat implements SessionModule {
 
   /**
    * Whether the next fight opens with a backstab made with `weapons` in hand:
-   * auto-combat is fighting, the opener is a backstab, the class can hide, the
+   * auto-combat is fighting, the opener is a backstab, the character can hide, the
    * server has not refused it for the character, and has not refused it with
    * one of `weapons`. A refusal blamed on some other weapon still answers yes,
    * because changing the weapon is what the backstab gear set does
@@ -2702,7 +2703,7 @@ export class AutoCombat implements SessionModule {
    */
   opensWithBackstab(weapons: readonly string[]): boolean {
     const opener = this.openerWord();
-    if (!this.acting || !answersTo('backstab', opener) || this.classCannotHide()) return false;
+    if (!this.acting || !answersTo('backstab', opener) || this.neverHides()) return false;
     if (weapons.some((weapon) => this.refusesBackstabWith(weapon))) return false;
     return !this.isRefused(opener, 'character');
   }
@@ -2736,8 +2737,8 @@ export class AutoCombat implements SessionModule {
     return this.spell.opening(state, this.spellTarget(state, target), '', '') !== null;
   }
 
-  /** The realm's class row says this character never hides (todo 28); unknown is not never. */
-  private classCannotHide(): boolean {
+  /** The realm's class and race rows say this character never hides (todo 28); unknown is not never. */
+  private neverHides(): boolean {
     return this.events.canHide?.() === false;
   }
 

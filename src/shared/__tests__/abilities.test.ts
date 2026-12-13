@@ -15,6 +15,7 @@ import {
   abilityWords,
   abilityShape,
   capabilitiesOf,
+  stealthByRow,
   holdsMeditate,
   MEDITATE_ABILITY,
   holdsAbility,
@@ -689,5 +690,30 @@ describe('a spell column of 0', () => {
     expect(abilityHurts(18, 0, [5, 20])).toBe(false);
     expect(spellWounds({ abilities: [[18, 0]], power: [-10, -1] })).toBe(true);
     expect(spellWounds({ abilities: [[18, 0]], power: [8, 20] })).toBe(false);
+  });
+});
+
+describe('getting into the shadows by class or race (issue 12)', () => {
+  const druid: [number, number][] = [[1, 0]];
+  const ninja: [number, number][] = [[103, 0]];
+  const elf: [number, number][] = [[102, 0]];
+  const human: [number, number][] = [];
+
+  it('lets an Elf Druid sneak and backstab by its race row', () => {
+    expect(stealthByRow(druid, elf)).toBe(true);
+  });
+
+  it('lets a Human Ninja by its class row', () => {
+    expect(stealthByRow(ninja, human)).toBe(true);
+  });
+
+  it('says no only when both rows are known and neither grants it', () => {
+    expect(stealthByRow(druid, human)).toBe(false);
+  });
+
+  it('keeps a Druid whose race is unread unknown, never no', () => {
+    expect(stealthByRow(druid, null)).toBeNull();
+    expect(stealthByRow(null, human)).toBeNull();
+    expect(stealthByRow(null, null)).toBeNull();
   });
 });

@@ -574,6 +574,9 @@ notices:
       many: 'Re-form After Hangup ({minutes} min) was added to {count} files: {fileList}'
       one: 'Re-form After Hangup ({minutes} min) was added to {fileList}'
     stashList: 'Items to stash (automation.stash) was added to {fileList}'
+    combatHealFloor:
+      many: 'Combat Heals Not Below Mana % (0, the same floor in a fight) was added to {count} files: {fileList}'
+      one: 'Combat Heals Not Below Mana % (0, the same floor in a fight) was added to {fileList}'
     sneakWait:
       many: 'Wait For Sneak ({ms} ms) was added to {count} files: {fileList}'
       one: 'Wait For Sneak ({ms} ms) was added to {fileList}'
@@ -7656,6 +7659,9 @@ settings:
     healMinManaHint: No heal goes out, on you or a member, below this share of your mana. 0 always
       heals.
     healMinManaLabel: Heals Not Below Mana %
+    healMinManaInCombatHint: A separate mana floor while fighting. 0 uses the one next to it for
+      both; set that one high and this one low to heal resting only on near-full mana.
+    healMinManaInCombatLabel: Combat Heals Not Below Mana %
     healNoSelfCast: This spell cannot be cast on yourself.
     healNoPartyCast: This spell cannot be cast on another character.
     healParty: Auto-Heal Party Members
@@ -8870,10 +8876,10 @@ automation:
     refusedUncertain: the world data contradicts itself about {target}, and Attack Target Selection
       is Hostile / Aggressive Only
     standDown: Auto-combat is paused after break; it resumes when you move or attack.
-    # An opener the class can never land -- `combat.opener` survives a reroll,
-    # and a Mage was being told why its backstab was withheld (todo 28).
-    openerWrongClass: This class cannot sneak, so {verb} will never work. Change the opener under
-      Combat; nothing else is affected.
+    # An opener the class and race can never land -- `combat.opener` survives a
+    # reroll, and a Mage was being told why its backstab was withheld (todo 28).
+    openerWrongClass: Neither this class nor this race can sneak, so {verb} will never work. Change
+      the opener under Combat; nothing else is affected.
     openerNeedsStealth: '{verb} only works while this character is sneaking, so fights where it has
       been seen start with the normal attack instead.'
     verbRefused: The game refused {verb}; dropping it from this character's attacks for this

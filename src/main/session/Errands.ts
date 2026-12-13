@@ -67,6 +67,7 @@ import {
   CLASS_STEALTH_ABILITY,
   holdsAbility,
   IMMUNE_TO_POISON_ABILITY,
+  stealthByRow,
   type Capabilities
 } from '../../shared/abilities';
 import type { Block } from '../../shared/blocks';
@@ -2535,12 +2536,27 @@ export class Errands implements SessionModule {
    * rather than *no* (todo 22).
    */
   capabilities(): Capabilities {
+    const rows = this.rows();
+    return capabilitiesOf(rows.classRow, rows.raceRow);
+  }
+
+  /** Whether the class or race row lets this character sneak and backstab (`stealthByRow`). */
+  canHide(): boolean | null {
+    const rows = this.rows();
+    return stealthByRow(rows.classRow, rows.raceRow);
+  }
+
+  /** This character's class and race rows, each null until read and placed in the realm. */
+  private rows(): {
+    classRow: ReadonlyArray<readonly [number, number]> | null;
+    raceRow: ReadonlyArray<readonly [number, number]> | null;
+  } {
     const world = this.world;
     const state = this.tracker.current;
-    return capabilitiesOf(
-      state.className ? (world?.classNamed(state.className)?.abilities ?? null) : null,
-      state.race ? (world?.raceAbilities(state.race) ?? null) : null
-    );
+    return {
+      classRow: state.className ? (world?.classNamed(state.className)?.abilities ?? null) : null,
+      raceRow: state.race ? (world?.raceAbilities(state.race) ?? null) : null
+    };
   }
 
   /** Leading, the members here whose class row grants `ClassStealth`; a class with no row never counts. */

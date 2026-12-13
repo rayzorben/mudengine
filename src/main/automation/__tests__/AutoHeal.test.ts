@@ -108,6 +108,36 @@ describe('healing by a number', () => {
     expect(sent).toEqual([]);
   });
 
+  describe('a mana floor of its own in combat (issue 11)', () => {
+    // Resting, heal only on near-full mana; fighting, down to the last of it.
+    const pair = spells({ healMinMana: 0.9, healMinManaInCombat: 0.01 });
+
+    it('holds a heal out of combat under the ordinary floor', () => {
+      make(pair).onCharacter(state({ hp: 10, mana: 49 }));
+      drain();
+      expect(sent).toEqual(['minor healing']);
+      sent.length = 0;
+      make(pair).onCharacter(state({ hp: 10, mana: 10 }));
+      drain();
+      expect(sent).toEqual([]);
+    });
+
+    it('heals in a fight on what the ordinary floor would hold back', () => {
+      make(pair).onCharacter({ ...state({ hp: 10, mana: 10 }), inCombat: true });
+      drain();
+      expect(sent).toEqual(['minor healing']);
+    });
+
+    it('uses the ordinary floor for both at 0', () => {
+      make(spells({ healMinMana: 0.9 })).onCharacter({
+        ...state({ hp: 10, mana: 10 }),
+        inCombat: true
+      });
+      drain();
+      expect(sent).toEqual([]);
+    });
+  });
+
   it("heals under the attack spell's floor when its own is lower", () => {
     make(spells({ minMana: 0.5, healMinMana: 0.05 })).onCharacter(state({ hp: 10, mana: 10 }));
     drain();

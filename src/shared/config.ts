@@ -2054,6 +2054,17 @@ export interface SpellsConfig {
    */
   healMinMana: number;
   /**
+   * The mana floor for a heal **in combat**, when it differs. 0 uses
+   * `healMinMana` for both (`healManaFloor`).
+   *
+   * Asked for on issue 11 (2026-12-12): in a fight a heal may spend the pool
+   * to nothing to keep the character alive, while resting a heal is worth
+   * casting only when mana is near full, since a rest refills it anyway. So
+   * `healMinMana` at 90% and this at 1%. Not clamped against `healMinMana`,
+   * for `healBelowInCombat`'s reason.
+   */
+  healMinManaInCombat: number;
+  /**
    * One curative spell per affliction the client can see. Cast bare once per
    * onset (a targetless cast lands on the caster), and again after thirty seconds while the server
    * still says the condition is on — a cure it answers with nothing leaves the
@@ -2875,6 +2886,7 @@ export const DEFAULT_CONFIG: AppConfig = {
       invokeWith: [],
       minMana: 0.15,
       healMinMana: 0.15,
+      healMinManaInCombat: 0,
       cures: { blindness: '', poison: '', disease: '', freedom: '' },
       blessings: [],
       notifyPartyOnWearOff: false,
@@ -4103,6 +4115,7 @@ function normalizeSpells(value: unknown): SpellsConfig {
     invokeWith: uniqueWords(stringList(raw['invokeWith'], d.invokeWith)),
     minMana: fraction(raw['minMana'], d.minMana),
     healMinMana: fraction(raw['healMinMana'], d.healMinMana),
+    healMinManaInCombat: fraction(raw['healMinManaInCombat'], d.healMinManaInCombat),
     cures: normalizeCures(raw['cures']),
     blessings: normalizeBlessings(raw['blessings']),
     notifyPartyOnWearOff: bool(raw['notifyPartyOnWearOff'], d.notifyPartyOnWearOff),

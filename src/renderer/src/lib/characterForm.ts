@@ -344,6 +344,8 @@ export interface CharacterFields {
   spellMinMana: string;
   /** The heal's own mana floor, apart from the attack spell's. */
   spellHealMinMana: string;
+  /** The heal's mana floor in a fight; 0 uses the one above. */
+  spellHealMinManaInCombat: string;
   /** Cures by affliction, and the blessings kept up by events. */
   spellCures: CuresDraft;
   spellBlessings: BlessingDraft[];
@@ -503,6 +505,7 @@ export const HEAL_KEYS = {
   healBelowInCombat: 'spellHealBelowInCombat',
   healTo: 'spellHealTo',
   healMinMana: 'spellHealMinMana',
+  healMinManaInCombat: 'spellHealMinManaInCombat',
   autoChooseHeal: 'spellAutoChooseHeal',
   healParty: 'spellHealParty',
   healUrgency: 'spellHealUrgency'
@@ -701,6 +704,7 @@ export function formOf(entry: ProfileEditable): CharacterFields {
     spellAutoChooseHeal: entry.spells.autoChooseHeal,
     spellMinMana: percent(entry.spells.minMana),
     spellHealMinMana: percent(entry.spells.healMinMana),
+    spellHealMinManaInCombat: percent(entry.spells.healMinManaInCombat),
     spellCures: { ...entry.spells.cures },
     spellBlessings: entry.spells.blessings.map((blessing) => ({ ...blessing })),
     spellNotifyWearOff: entry.spells.notifyPartyOnWearOff,
@@ -915,6 +919,7 @@ export function draftOf(form: CharacterFields): ProfileDraft {
       autoChooseHeal: form.spellAutoChooseHeal,
       minMana: fractionOf(form.spellMinMana),
       healMinMana: fractionOf(form.spellHealMinMana),
+      healMinManaInCombat: fractionOf(form.spellHealMinManaInCombat),
       cures: {
         blindness: form.spellCures.blindness.trim(),
         poison: form.spellCures.poison.trim(),
@@ -1279,6 +1284,7 @@ export function emptyForm(
     spellAutoChooseHeal: spells.autoChooseHeal,
     spellMinMana: percent(spells.minMana),
     spellHealMinMana: percent(spells.healMinMana),
+    spellHealMinManaInCombat: percent(spells.healMinManaInCombat),
     spellCures: { ...spells.cures },
     spellBlessings: spells.blessings.map((blessing) => ({ ...blessing })),
     spellNotifyWearOff: spells.notifyPartyOnWearOff,

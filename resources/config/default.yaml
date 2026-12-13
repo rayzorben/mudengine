@@ -2298,6 +2298,15 @@ automation:
     # the pool on attacks. A member's @heal stops here too.
     healMinMana: 0.15
 
+    # The heal's mana floor while in combat, when it differs. 0 uses
+    # `healMinMana` for both.
+    #
+    # In a fight a heal may spend the last of the mana to keep the character
+    # alive; resting, a heal is worth its mana only when the pool is near full,
+    # since the rest refills it anyway. For that, `healMinMana: 0.9` and this
+    # at 0.01.
+    healMinManaInCombat: 0
+
     # Curative spells, one per condition the client can see -- each is a pair
     # of sentences in the capture corpus, on and off: `You are blind.` /
     # `You can see again!`, `You are dizzy and disoriented from poison!` /

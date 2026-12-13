@@ -217,7 +217,8 @@ export const DECISION_SETTINGS = {
     'automation.spells.healTo',
     'automation.spells.autoChooseHeal',
     'automation.spells.healUrgency',
-    'automation.spells.healMinMana'
+    'automation.spells.healMinMana',
+    'automation.spells.healMinManaInCombat'
   ],
   'heal-party': [
     'automation.spells.healParty',
@@ -226,7 +227,8 @@ export const DECISION_SETTINGS = {
     'automation.spells.healBelowInCombat',
     'automation.spells.autoChooseHeal',
     'automation.spells.healUrgency',
-    'automation.spells.healMinMana'
+    'automation.spells.healMinMana',
+    'automation.spells.healMinManaInCombat'
   ],
   'heal-request': [
     'automation.spells.healBelow',
@@ -257,7 +259,11 @@ export const DECISION_SETTINGS = {
   ],
   'bless-expired-notify': ['automation.spells.notifyPartyOnWearOff'],
   'invoke-item': ['automation.spells.invokeItems', 'automation.spells.invokeWith'],
-  'mana-floor': ['automation.spells.minMana', 'automation.spells.healMinMana'],
+  'mana-floor': [
+    'automation.spells.minMana',
+    'automation.spells.healMinMana',
+    'automation.spells.healMinManaInCombat'
+  ],
   rules: ['automation.rules'],
   event: ['automation.events'],
   // Safety
