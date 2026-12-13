@@ -133,6 +133,7 @@ import { trainingCost, type StatLimits, type TrainedAttribute } from '../../shar
 import { keptByParts } from '../../shared/keptByParts';
 import { counterLine, priceAt, purseOf } from '../world/navigation/purse';
 import { relocatingShare } from '../world/relocating';
+import { stepOutOf } from '../world/navigation/stepOut';
 import {
   healthShare,
   lapFunctions,
@@ -167,6 +168,7 @@ import {
   type BuyingPlace,
   type CashPlace,
   type FightOdds,
+  type NextDoor,
   type RoomId,
   type RoomReference,
   type Route,
@@ -2021,6 +2023,12 @@ export class Errands implements SessionModule {
       }
     }
     return { steps: priced, cash };
+  }
+
+  /** The room next door a hunt for `mob`'s drop steps out to and back from (`stepOut.ts`). */
+  stepOutOf(room: RoomId, mob: string): NextDoor | null {
+    const leg = (from: RoomId, to: RoomId): Route | string => this.routeBetween(from, to, 'lap');
+    return stepOutOf({ world: this.world, leg }, room, mob);
   }
 
   /**

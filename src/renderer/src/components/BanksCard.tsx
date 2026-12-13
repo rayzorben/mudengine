@@ -3,6 +3,7 @@ import { memo, useMemo, type CSSProperties } from 'react';
 import BentoCard, { type CardChrome } from './BentoCard';
 import Kpi from './viz/Kpi';
 import SplitBar, { type SplitPart } from './viz/SplitBar';
+import { useAgoNow } from '../hooks/useNow';
 import { t } from '../lib/i18n';
 import { ago } from '../lib/players';
 import { bankKey, type BankBalance, type CharacterState } from '@shared/character';
@@ -76,11 +77,8 @@ export function banksCopyText(banks: readonly BankBalance[]): string {
 
 function BanksCard({ character, ...chrome }: BanksCardProps): React.JSX.Element {
   const banks = useMemo(() => ordered(character.banks), [character.banks]);
-  /*
-   * Read once for the whole render rather than per row, so two vaults read in
-   * the same second cannot print different ages for the same instant.
-   */
-  const now = Date.now();
+  // One clock for the whole card, so two vaults read in the same second print the same age.
+  const now = useAgoNow();
 
   const total = bankedCopper(banks);
   const wealth = character.inventory.wealth;

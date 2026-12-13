@@ -1104,6 +1104,13 @@ export function counterIn(
   };
 }
 
+/**
+ * The room one move from a resident's room that a hunt steps out to and back
+ * from, and the move into it (`e`): it may share the camp's name, as the Great
+ * Pyramid's rooms all do. `world/navigation/stepOut.ts`.
+ */
+export type NextDoor = Pick<DropPlace, 'id' | 'name'> & { way: string };
+
 /** One stop of the ring to go and kill in for an item — `WorldGraph.droppingPlaces`. */
 export interface DropPlace {
   id: RoomId;

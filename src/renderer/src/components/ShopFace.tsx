@@ -1,6 +1,7 @@
 import CardTable, { type Column } from './CardTable';
 import EntityNumber from './EntityNumber';
 import EntityName from './EntityName';
+import { useAgoNow } from '../hooks/useNow';
 import { t } from '../lib/i18n';
 import { ago } from '../lib/players';
 import { affordable, mergeStock, priceValue, type StockRow } from '../lib/shop';
@@ -180,6 +181,7 @@ export default function ShopFace({
   returnFocus
 }: ShopFaceProps): React.JSX.Element {
   const rows = mergeStock(shop, listing);
+  const now = useAgoNow();
   /**
    * Two columns and no filters: the stock has no kind in the realm data — the
    * shop table carries a name and a price and nothing that says a sword is a
@@ -298,7 +300,7 @@ export default function ShopFace({
                 shown as though it were live is the readout claiming to know
                 something it does not.
               */}
-              <span className="quiet-note">({ago(held.at, Date.now())})</span>
+              <span className="quiet-note">({ago(held.at, now)})</span>
             </dd>
           </dl>
         )}

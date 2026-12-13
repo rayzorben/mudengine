@@ -222,6 +222,31 @@ describe('sneaking before a route', () => {
     walk.dispose();
   });
 
+  // The user, 2026-12-12: a log raft in the pack, give up after 3 tries (`SneakGiveUp`).
+  it('steps unsneaked on a refusal once sneaking is given up, and asks nothing at the next step', () => {
+    const base = at(1, 1);
+    let givenUp = false;
+    const walk = sneaking(() => base, { sneakGivenUp: () => givenUp });
+    walk.start(ROUTE, base);
+    vi.advanceTimersByTime(200);
+    queue.notePrompt();
+    walk.onBlock(block('user-sneak-failed'));
+    vi.advanceTimersByTime(200);
+    // Positive control: a refusal before the give-up asks again.
+    expect(sent).toEqual(['sn', 'sn']);
+    givenUp = true;
+    queue.notePrompt();
+    walk.onBlock(block('user-sneak-failed'));
+    vi.advanceTimersByTime(200);
+    expect(sent).toEqual(['sn', 'sn', 'e']);
+    queue.notePrompt();
+    walk.onCharacter({ ...base, room: { ...base.room, number: 2 } });
+    vi.advanceTimersByTime(200);
+    expect(sent.slice(3)).not.toContain('sn');
+    expect(sent.slice(3)).toContain('e');
+    walk.dispose();
+  });
+
   /*
    * The user, 2026-12-11: "you dont fail sneak, then move a room and try
    * again. you try again unless there is a mob in there." Yang stepped south

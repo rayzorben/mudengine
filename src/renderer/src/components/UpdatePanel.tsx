@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef, useState } from 'react';
 
 import UpdateAlways from './UpdateAlways';
+import { useAgoNow } from '../hooks/useNow';
 import { keepFocus } from '../lib/focus';
 import { t } from '../lib/i18n';
 import {
@@ -80,6 +81,7 @@ function OfferedBuild({
   chosen: boolean;
   checkedAt: number | null;
 }) {
+  const now = useAgoNow(checkedAt !== null);
   return (
     <>
       {/* When the channel last answered, so a check pressed inside its minute shows why nothing moved. */}
@@ -88,7 +90,7 @@ function OfferedBuild({
         data-update-summary
         title={`${offeredLine(offered)} ${checkedLine(checkedAt)}`}
       >
-        {offeredSummary(offered, checkedAt, Date.now())}
+        {offeredSummary(offered, checkedAt, now)}
       </p>
       <UpdateNotes notes={offered.notes} />
       {offered.needsInstaller && (

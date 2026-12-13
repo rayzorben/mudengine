@@ -8,6 +8,7 @@ import { memo, type CSSProperties } from 'react';
 
 import type { CombatTally } from '@shared/tally';
 import type { LoopProgress } from '@shared/loops';
+import { useNow } from '../../hooks/useNow';
 import { t } from '../../lib/i18n';
 import { rate, statsExpRate } from '../../lib/rates';
 
@@ -25,8 +26,11 @@ export interface PhoneLoopCardProps extends LoopFacts {
 }
 
 function PhoneLoopCard({ progress, tally, statsBase, art, stop }: PhoneLoopCardProps) {
-  if (progress.status !== 'running') return null;
-  const perHour = statsExpRate(tally, statsBase, Date.now());
+  const running = progress.status === 'running';
+  // The rate falls between kills, when no push redraws the card.
+  const now = useNow({ ticking: running });
+  if (!running) return null;
+  const perHour = statsExpRate(tally, statsBase, now);
   const stops = Math.max(1, progress.stops);
   return (
     <section

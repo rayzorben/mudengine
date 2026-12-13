@@ -53,6 +53,8 @@ export interface MacroRunnerParts extends MacroParts {
   movesPending(): boolean;
   /** A room the server refuses `sn` in (`cannotSneakHere`). */
   sneakBlocked(state: CharacterState): boolean;
+  /** Whether sneaking is given up while the pack holds a heavy Stealth loss (`SneakGiveUp`). */
+  sneakGivenUp(state: CharacterState): boolean;
   /** The room a request names (`roomNamed`). */
   roomNamed(request: string): RoomMatch;
   /** The player's own route to `at`, auto-combat on as a walk asked for has it: the refusal, or the walk. */
@@ -263,7 +265,8 @@ export class MacroRunner implements SessionModule {
 
   /** Where Auto-Sneak on Move's `sn` would be refused or is no longer asked. */
   private moveSneakRefused(state: CharacterState): boolean {
-    return this.parts.sneakBlocked(state) || noStealth(state.progress);
+    const { parts } = this;
+    return parts.sneakBlocked(state) || noStealth(state.progress) || parts.sneakGivenUp(state);
   }
 
   private start(line: string, steps: readonly MacroStep[], typed = false): void {
@@ -459,8 +462,9 @@ export class MacroRunner implements SessionModule {
     const move = step.kind === 'move-sneak' ? step : null;
     /*
      * Auto-Sneak on Move's `sn` gives way where the server refuses it (a
-     * monster here, a fight, no Stealth), as the walk's does; `AutoStealth`
-     * says the Stealth 0 case once. The move is what the player asked for.
+     * monster here, a fight, no Stealth) or has been given up (`SneakGiveUp`),
+     * as the walk's does; `AutoStealth` says the Stealth 0 case once. The move
+     * is what the player asked for.
      */
     if (state.stealth === 'sneaking' || (move !== null && this.moveSneakRefused(state))) {
       run.waiting = null;

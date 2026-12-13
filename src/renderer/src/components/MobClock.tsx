@@ -5,14 +5,14 @@
  * hours and counts from the kill (`RegenSlot`), so the due time is the last
  * recorded kill plus the clock. See `mudengine-ui` › `parts/tables.md`.
  */
-import { useEffect, useState, type CSSProperties } from 'react';
+import type { CSSProperties } from 'react';
 
+import { useNow } from '../hooks/useNow';
 import { clockText, hoursClockText, regenClockText, residentClockText } from '../lib/clockText';
 import { t } from '../lib/i18n';
 import { foughtText } from '../lib/mobRecord';
 import { ago } from '../lib/players';
 import { respawnOf } from '../lib/respawn';
-import { tuning } from '../lib/tuning';
 import type { FightSummary } from '@shared/fights';
 import type { WorldMob } from '@shared/world';
 
@@ -58,13 +58,7 @@ export default function MobClock({ mob, fights }: { mob: ClockMob; fights: Fight
   const killed = fights?.latestKill ?? null;
 
   // The band owns its clock, and only while there is a fight to count from.
-  const [now, setNow] = useState(Date.now);
-  const counting = fights !== null;
-  useEffect(() => {
-    if (!counting) return;
-    const timer = setInterval(() => setNow(Date.now()), tuning().clockTickMs);
-    return () => clearInterval(timer);
-  }, [counting]);
+  const now = useNow({ ticking: fights !== null });
 
   const respawn = respawnOf(killed, hours, now);
   const due = respawn?.due ?? null;

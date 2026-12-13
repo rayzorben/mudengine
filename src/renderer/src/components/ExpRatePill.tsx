@@ -1,9 +1,9 @@
-import { memo, useEffect, useState } from 'react';
+import { memo } from 'react';
 
 import type { CombatTally } from '@shared/tally';
+import { useNow } from '../hooks/useNow';
 import { t } from '../lib/i18n';
 import { brief, rate, statsExpRate } from '../lib/rates';
-import { tuning } from '../lib/tuning';
 
 /**
  * A character's exp/hr on its portrait in the rail (user, 2026-11-28): the
@@ -22,12 +22,7 @@ function ExpRatePill({
   baseline: CombatTally | null;
   ticking: boolean;
 }) {
-  const [now, setNow] = useState(Date.now);
-  useEffect(() => {
-    if (!ticking) return;
-    const timer = window.setInterval(() => setNow(Date.now()), tuning().clockTickMs);
-    return () => window.clearInterval(timer);
-  }, [ticking]);
+  const now = useNow({ ticking });
 
   const perHour = statsExpRate(tally, baseline, now);
   return (

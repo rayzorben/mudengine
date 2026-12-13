@@ -1205,7 +1205,16 @@ const TUNING_DEFAULTS = {
      */
     askEveryMs: 4000,
     /** A `hide` or `sn` still queued after this is for a room already left. */
-    expiresMs: 5000
+    expiresMs: 5000,
+    /**
+     * A carried item whose Stealth is this far below zero or further makes
+     * sneaking a lost cause (the user, 2026-12-12: "a major -stealth item
+     * like log raft"). The log raft is -125, the wooden skiff -100, the
+     * silverbark canoe -75, the wooden ladder and river punt -50.
+     */
+    heavyLoss: 50,
+    /** Refused `sn`s in a row, carrying such an item, before sneaking stops (`SneakGiveUp`). */
+    giveUpTries: 3
   },
   /** Readying a light before a dark step — `AutoLight`. */
   light: {
@@ -1683,6 +1692,14 @@ const TUNING_DEFAULTS = {
      * own wait is `handoverDelayMs`.
      */
     errandAskMs: 180_000,
+    /**
+     * How many times a hunt for a room resident's drop steps out and walks back
+     * in after a pass that did not get the item. The floating key's golden
+     * lion key can be gone before it is picked up, and a player walks out and
+     * in and kills the key again, sometimes several times (the user,
+     * 2026-12-12). Past this the hunt stops and says so.
+     */
+    stepOutTries: 8,
     /**
      * How late a script's `giveitem` can land after its phrase, which bounds
      * how long a handover's own listing is asked again for (todo 765): the

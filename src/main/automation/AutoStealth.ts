@@ -56,6 +56,8 @@ export interface StealthEvents {
    * direction and a resting character may be asked for the shadows.
    */
   restsHidden?(): boolean;
+  /** Whether sneaking is given up while the pack holds a heavy Stealth loss (`SneakGiveUp`). */
+  sneakGivenUp?(state: CharacterState): boolean;
   /** Whether auto-combat is switched on for this session (`SessionSwitches`). */
   combatOn(): boolean;
 }
@@ -177,6 +179,8 @@ export class AutoStealth implements SessionModule {
      */
     const following = state.party.following !== null;
     const sneaks = moving || (forMove && (!forOpener || following));
+    // A heavy Stealth loss in the pack and the tries spent: said by `SneakGiveUp`.
+    if (sneaks && this.events.sneakGivenUp?.(state) === true) return;
     /*
      * The floor spaces retries within one room. A move that prints no
      * `Sneaking...` leaves the character seen in the new room, and the leader

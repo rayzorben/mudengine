@@ -134,6 +134,20 @@ describe('vitals', () => {
     expect(tracker.current.race).toBe('Human');
     expect(tracker.current.progress.level).toBe(4);
   });
+
+  it('reads a Stealth below zero, as a carried log raft prints it', () => {
+    // Cretin's sheet with a log raft in the pack (OCI, 2026-12-13 04:54:56 UTC).
+    const tracker = play([
+      'Name: Cretin                           Lives/CP:      7/0',
+      'Race: Elf         Exp: 82619294        Perception:    127',
+      'Class: Mage       Level: 27            Stealth:       -40',
+      'Hits:   265/265   Armour Class:  59/4  Thievery:        0',
+      '[HP=265]: '
+    ]);
+    expect(tracker.current.progress.stealthSkill).toBe(-40);
+    expect(tracker.current.className).toBe('Mage');
+    expect(tracker.current.progress.level).toBe(27);
+  });
 });
 
 describe('progress and combat', () => {

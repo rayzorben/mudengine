@@ -7,6 +7,7 @@ import { CheckField } from './FormField';
 import PopupMenu from './PopupMenu';
 import PopoverHead, { PopoverSizer } from './PopoverHead';
 import { useCopyMenu } from '../hooks/useCopyMenu';
+import { useAgoNow } from '../hooks/useNow';
 import { usePopoverFrame } from '../hooks/usePopoverFrame';
 import { keepFocus } from '../lib/focus';
 import { t } from '../lib/i18n';
@@ -194,8 +195,8 @@ export default function PlayerFlyout({
   const copy = useCopyMenu();
 
   const record = recordOf(players, asked.name);
-  // Read at the draw, which follows the character's pushes and the registry's alike.
-  const now = Date.now();
+  // The panel's own clock: a sighting's age moves while the panel stays open on a quiet record.
+  const now = useAgoNow();
 
   /*
    * Whether this person shares this character's gang, read **once** and handed

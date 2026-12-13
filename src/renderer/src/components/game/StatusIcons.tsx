@@ -7,6 +7,7 @@
 import { memo } from 'react';
 
 import { AFFLICTION_NAMES, type Afflictions, type CharacterState } from '@shared/character';
+import { useNow } from '../../hooks/useNow';
 import { t } from '../../lib/i18n';
 import Icon, { type IconName } from '../Icon';
 
@@ -41,7 +42,8 @@ function afflictionLabel(name: keyof Afflictions): string {
 }
 
 function StatusIcons({ character }: { character: CharacterState }) {
-  const now = Date.now();
+  // A buff's seconds left count down between pushes, only while one has an end.
+  const now = useNow({ ticking: character.buffs.some((buff) => buff.expiresAt !== undefined) });
   const unknown = AFFLICTION_NAMES.filter((name) => character.afflictions[name] === 'unknown');
   return (
     <div className="gv-status">

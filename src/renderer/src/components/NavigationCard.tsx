@@ -1,4 +1,4 @@
-import { memo, useEffect, useMemo, useState, type CSSProperties } from 'react';
+import { memo, useMemo, useState, type CSSProperties } from 'react';
 
 import BentoCard, { type CardAction, type CardChrome, type CardTab } from './BentoCard';
 import { keepFocus } from '../lib/focus';
@@ -25,7 +25,7 @@ import {
   type PartyShortChoice,
   type WalkProgress
 } from '@shared/walk';
-import { tuning } from '../lib/tuning';
+import { useNow } from '../hooks/useNow';
 
 export interface NavigationCardProps extends CardChrome {
   walk: WalkProgress;
@@ -114,14 +114,7 @@ function NavigationCard({
    * stops with the movement, so a character standing still shows no clock
    * counting.
    */
-  const ticking = running || walking;
-  const [now, setNow] = useState(() => Date.now());
-  useEffect(() => {
-    if (!ticking) return;
-    setNow(Date.now());
-    const id = window.setInterval(() => setNow(Date.now()), tuning().clockTickMs);
-    return () => window.clearInterval(id);
-  }, [ticking]);
+  const now = useNow({ ticking: running || walking });
 
   /*
    * Held by value: the card redraws on every tick, the steps far less often.

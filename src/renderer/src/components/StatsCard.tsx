@@ -32,6 +32,7 @@ import {
 } from '@shared/tally';
 import type { SessionId } from '@shared/ipc';
 import { useCardSize } from '../hooks/useCardSize';
+import { useNow } from '../hooks/useNow';
 import { statsHoursChange } from '../lib/cards';
 import { clockMinutes } from '../lib/clock';
 import { t } from '../lib/i18n';
@@ -425,9 +426,10 @@ function StatsCard({ baseline, character, onReset, session, ...chrome }: StatsCa
    */
   const shown = statsScope(tally, baseline);
 
-  // Read once per render rather than per figure, so every number on the card
-  // is taken at the same instant — two clocks in one readout disagree.
-  const now = Date.now();
+  // One clock for the card, so every number on it is taken at the same
+  // instant, and the time online and the rates move between fights, when
+  // nothing else redraws the card.
+  const now = useNow();
   const total = swings(shown);
   const dealt = damageDealt(shown);
   const landed = hitsDealt(shown);

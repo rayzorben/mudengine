@@ -33,7 +33,9 @@
  * `sn`, got `You don't think you're sneaking.` and stepped east into a goblin
  * anyway, because the step was queued behind the `sn` unanswered. A refusal
  * asks again, however many came before it (the user, 2026-12-06: "it should
- * keep trying to sneak"); the bare `Attempting to sneak...` lets the step go.
+ * keep trying to sneak"), unless a heavy Stealth loss in the pack has used up
+ * its tries (`SneakGiveUp`, the user, 2026-12-12); the bare `Attempting to
+ * sneak...` lets the step go.
  * `You may not sneak right now!` with no monster here asks again after a beat
  * (`SneakWait`, the user, 2026-12-11).
  */
@@ -73,7 +75,7 @@ export class SneakBeforeStep {
 
   constructor(
     private readonly queue: Pick<CommandQueue, 'offer' | 'queued'>,
-    private readonly events: Pick<WalkerEvents, 'notice' | 'stateNow'>,
+    private readonly events: Pick<WalkerEvents, 'notice' | 'stateNow' | 'sneakGivenUp'>,
     /** A room the server refuses `sn` in (`cannotSneakHere`). */
     private readonly blocked: (state: CharacterState) => boolean,
     private readonly inFlight: Pick<WalkInFlight, 'walking' | 'step' | 'stepWhenFree'>,
@@ -125,7 +127,8 @@ export class SneakBeforeStep {
       }
       return false;
     }
-    if (this.blocked(state)) return false;
+    // A heavy Stealth loss in the pack and the tries spent: said by `SneakGiveUp`.
+    if (this.blocked(state) || this.events.sneakGivenUp?.(state) === true) return false;
     const step = this.inFlight.step();
     if (step === undefined) return false;
     // Ahead of the offer: an idle queue sends inside it, and `onSent` reads this.

@@ -3934,7 +3934,13 @@ export const BATCH_RULES: BatchRule[] = [
        * widened past its evidence is the guess this file exists to refuse.
        */
       /^Race:\s+(?<race>[\w-]+(?: [\w-]+)*?)\s+Exp:\s+(?<exp>\d+)\s+Perception:\s+(?<perception>\d+)/,
-      /^Class:\s+(?<class>\w+)\s+Level:\s+(?<level>\d+)\s+Stealth:\s+(?<stealth>\d+)/,
+      /*
+       * Stealth goes below zero: a carried log raft (-125) took Cretin's 88 to
+       * `Stealth:       -40` (OCI, 2026-12-13 04:54:56 UTC). Read as digits
+       * alone the row failed whole, and class, level and Stealth kept their
+       * old figures.
+       */
+      /^Class:\s+(?<class>\w+)\s+Level:\s+(?<level>\d+)\s+Stealth:\s+(?<stealth>-?\d+)/,
       /^Hits:\s+(?<hp>\d+)\/(?<hpMax>\d+)\s+Armour Class:\s+(?<ac>\d+)\/(?<dr>\d+)\s+Thievery:\s+(?<thievery>\d+)/,
       /*
        * Which word carries the resource is kept, not just the numbers: `Kai:`

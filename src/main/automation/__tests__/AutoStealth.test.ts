@@ -286,6 +286,18 @@ describe('Auto-Sneak on Move', () => {
     expect(notices).toHaveLength(1);
   });
 
+  // The user, 2026-12-12: a log raft in the pack, give up after 3 tries (`SneakGiveUp`).
+  it('asks nothing once sneaking is given up, and hides a backstabber still', () => {
+    const base = seen();
+    sneaker({ sneakGivenUp: () => true }).onCharacter(base);
+    drain();
+    expect(sent).toEqual([]);
+    make(combat(), { sneakGivenUp: () => true }, true, true).onCharacter(base);
+    drain();
+    // Positive control: the same state still asks for the shadows standing alone.
+    expect(sent).toEqual(['hide']);
+  });
+
   it('hides a backstabber standing on its own, the better roll', () => {
     make(combat(), {}, true, true).onCharacter(seen());
     drain();

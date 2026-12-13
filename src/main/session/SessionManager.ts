@@ -13,8 +13,7 @@ import {
   CLASS_STEALTH_ABILITY,
   CONFUSE_MESSAGE_ABILITY,
   holdsAbility,
-  poisonRefusesRest,
-  restsInTheShadows
+  poisonRefusesRest
 } from '../../shared/abilities';
 import type { AutomationSnapshot, SafetyDecision } from '../../shared/automation';
 import { LOGIN_STEP, LoginAutomator, staysOut } from '../automation/LoginAutomator';
@@ -33,6 +32,8 @@ import { FloorAfterKill } from '../automation/FloorAfterKill';
 import { AutoLight } from '../automation/AutoLight';
 import { LightAhead } from '../automation/LightAhead';
 import { AutoStealth } from '../automation/AutoStealth';
+import { SneakGiveUp } from '../automation/SneakGiveUp';
+import { stealthEvents } from './stealthEvents';
 import type { GearRecovery } from '../automation/GearRecovery';
 import type { TrainErrand } from '../automation/TrainErrand';
 import { StatScreen } from '../automation/StatScreen';
@@ -396,6 +397,8 @@ export class SessionManager {
   private readonly light: AutoLight;
   /** Getting back into the shadows between fights. See `AutoStealth`. */
   private readonly stealth: AutoStealth;
+  /** Sneaking given up under a heavy Stealth loss. See `SneakGiveUp`. */
+  private readonly sneakGiveUp: SneakGiveUp;
   /** Going back for the kit after a death. See `GearRecovery`. */
   private readonly recoverGear: GearRecovery;
   private readonly corpse: Emptied;
@@ -529,6 +532,7 @@ export class SessionManager {
       marks = new MarkBook({ lines: DEFAULT_CONFIG.terminal.scrollback })
     } = deps;
     const notice: SessionSink['notice'] = (message, decision) => sink.notice(message, decision);
+    const sneakGivenUp = (state: CharacterState): boolean => this.sneakGiveUp.gaveUp(state);
     this.probeEntry = deps.entersRealmWithAutomationOff === true;
     this.tracker = new CharacterTracker(
       world,
@@ -873,6 +877,7 @@ export class SessionManager {
       lightComing: (state) => this.light.couldReady(state),
       regrouping: (state) => this.travel.waitsForParty(state),
       sneakersHere: (state) => this.errands.sneakers(state),
+      sneakGivenUp,
       keyToUse: (keyId) => this.errands.keyToUse(keyId),
       askHand: (name, job, direction) => this.remotes.askHand(name, job, direction),
       notice,
@@ -957,23 +962,14 @@ export class SessionManager {
       ...reports,
       ...lightEvents(this.world, () => this.travel.isRetreating(), moveInFlight)
     });
-    /*
-     * The shadows, asked for between fights and, with Auto-Sneak on Move, before
-     * any move. Told whether a lap or a route has the character, because the
-     * answer is a different command: `sn` for the step ahead, `hide` standing.
-     */
+    this.sneakGiveUp = new SneakGiveUp(this.world, this.tracker, notice);
+    // Told whether a lap or a route has the character: `sn` for the step ahead, `hide` standing.
     this.stealth = new AutoStealth(automation, automation.enabled, this.queue, {
-      ...{ notice, moveInFlight, combatOn },
+      ...{ notice, moveInFlight, combatOn, sneakGivenUp },
       escaping: () => this.travel.isRetreating(),
       moving: () => this.walker.walking || this.loops.progress.status === 'running',
       openerRefused: () => this.combat.openerRefused(),
-      // Whether resting and hiding undo each other, off the realm's class row (Paradigm grants
-      // `ShadowHome` to seven classes, MajorMUD none); the family gates GreaterMUD's behaviour.
-      restsHidden: () =>
-        restsInTheShadows(
-          this.world?.classNamed(this.tracker.current.className ?? '')?.abilities,
-          this.vocabulary.family
-        )
+      ...stealthEvents(this.world, this.tracker, this.vocabulary)
     });
     /*
      * And the key to the door in front of the character, which is the other
@@ -1524,7 +1520,7 @@ export class SessionManager {
       keys: () => sink.keys?.() ?? {},
       aliasFile: () => sink.aliasFile?.() ?? null,
       giveBack: (command) => this.owed.answer(command),
-      ...{ movesPending: moveInFlight, sneakBlocked: cannotSneakHere },
+      ...{ movesPending: moveInFlight, sneakBlocked: cannotSneakHere, sneakGivenUp },
       roomNamed: (request) => roomNamed(request, this.errands),
       // The player's own route, as the palette's Go to walks it.
       walkTo: (at) => walkTo(at, this.errands, (way) => this.travel.walkForPlayer(way)),
@@ -1626,6 +1622,7 @@ export class SessionManager {
       { module: this.ahead },
       { module: this.gear, configure: (a) => this.gear.configure(a.gear, a.enabled) },
       { module: this.stealth, configure: (a) => this.stealth.configure(a, a.enabled) },
+      { module: this.sneakGiveUp },
       {
         module: this.recoverGear,
         configure: (a) => this.recoverGear.configure(a.movement, a.enabled)
@@ -2523,6 +2520,8 @@ export class SessionManager {
 
     this.noticeRealmMismatch(block);
     this.rules.onBlock(block);
+    // Ahead of the walk and the macros, which ask it again on the same refusal.
+    this.sneakGiveUp.onBlock(block);
     this.walker.onBlock(block);
     this.macros.onBlock(block);
     this.wards.onBlock(block, this.tracker.current);
