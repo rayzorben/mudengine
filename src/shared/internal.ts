@@ -1205,7 +1205,16 @@ const TUNING_DEFAULTS = {
      */
     askEveryMs: 4000,
     /** A `hide` or `sn` still queued after this is for a room already left. */
-    expiresMs: 5000
+    expiresMs: 5000,
+    /**
+     * A carried item whose Stealth is this far below zero or further makes
+     * sneaking a lost cause (the user, 2026-12-12: "a major -stealth item
+     * like log raft"). The log raft is -125, the wooden skiff -100, the
+     * silverbark canoe -75, the wooden ladder and river punt -50.
+     */
+    heavyLoss: 50,
+    /** Refused `sn`s in a row, carrying such an item, before sneaking stops (`SneakGiveUp`). */
+    giveUpTries: 3
   },
   /** Readying a light before a dark step — `AutoLight`. */
   light: {

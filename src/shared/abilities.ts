@@ -627,6 +627,18 @@ export function poisonRefusesRest(
 /** `PerfectStealth`: `ActionFigure.cs` reads it for a sneak nothing notices. */
 export const PERFECT_STEALTH_ABILITY = 186;
 
+/**
+ * Whether the character holds PerfectStealth, with which `sn` never rolls
+ * (`SneakCommand.cs`). The quest grants it at a figure of zero (`stepDone`),
+ * so the listing naming it is what counts, at whatever figure. Null before an
+ * `abil` listing or where an incomplete one leaves it out.
+ */
+export function holdsPerfectStealth(listing: AbilitySums | null): boolean | null {
+  if (listing === null) return null;
+  if (Object.hasOwn(listing.sums, PERFECT_STEALTH_ABILITY)) return true;
+  return listing.complete ? false : null;
+}
+
 /** `Meditate`: `MeditateCommand.cs` refuses `meditate` without it. */
 export const MEDITATE_ABILITY = 187;
 

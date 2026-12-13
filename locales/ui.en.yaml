@@ -8690,6 +8690,10 @@ automation:
       0 or less), so the game refuses every attempt.'
     noSkillMove: 'Not sneaking for Auto-Sneak on Move: this character has no Stealth (the stats say
       0 or less), so the game refuses every attempt.'
+    # The user, 2026-12-12: a log raft in the pack and no PerfectStealth, give up after 3 tries.
+    giveUp: 'Not sneaking while carrying {item} (Stealth {stealth}): the last {tries} tries failed.
+      Sneaking starts again when it leaves your inventory.'
+    giveUpEnded: 'Sneaking again: {item} has left your inventory.'
     ceiling: 'Stealth {skill} is above {ceiling}: moving rolls at most {ceiling} and sneaking at
       most 95, while hiding uses the full value, so Stealth above {ceiling} only helps while
       standing still.'

@@ -44,6 +44,7 @@ describe('a macro', () => {
   let aliases: Record<string, string>;
   let pending: boolean;
   let blocked: boolean;
+  let givenUp: boolean;
   let match: RoomMatch;
   let walks: RoomReference[];
   let walkAnswer: { stepCount: number; room: string } | string;
@@ -80,6 +81,7 @@ describe('a macro', () => {
     giveBack: (command) => void returns.push(command),
     movesPending: () => pending,
     sneakBlocked: () => blocked,
+    sneakGivenUp: () => givenUp,
     roomNamed: () => match,
     walkTo: (at) => {
       walks.push(at);
@@ -127,6 +129,7 @@ describe('a macro', () => {
     aliases = {};
     pending = false;
     blocked = false;
+    givenUp = false;
     match = { kind: 'one', at: { map: 1, room: 297 } };
     walks = [];
     walkAnswer = { stepCount: 4, room: 'Town Square' };
@@ -526,6 +529,21 @@ describe('a macro', () => {
       prompts(1);
       expect(sent).toEqual([...asked, 'e']);
       expect(notices).toEqual([]);
+    });
+
+    // The user, 2026-12-12: a log raft in the pack, give up after 3 tries.
+    it('moves unsneaked on a refusal once sneaking is given up', () => {
+      runner.run('e');
+      runner.onBlock(block('user-sneak-failed'));
+      prompts(1);
+      // Positive control: a refusal before the give-up asks again.
+      expect(sent).toEqual(['sn', 'sn']);
+      givenUp = true;
+      runner.onBlock(block('user-sneak-failed'));
+      prompts(1);
+      expect(sent).toEqual(['sn', 'sn', 'e']);
+      // And the next move goes as typed, with no `sn` ahead of it.
+      expect(runner.wants('w')).toBe(false);
     });
 
     it('steps at once on You may not sneak right now with a monster here, said', () => {

@@ -4,6 +4,7 @@
 import { afterEach, beforeEach } from 'vitest';
 import { CommandQueue } from '../CommandQueue';
 import { Walker } from '../Walker';
+import type { WalkerEvents } from '../walk/ports';
 import { CONFIG as config, useRigs, type Rig } from '../walk/__tests__/walking';
 import { type CharacterState } from '../../../shared/character';
 import type { Block } from '../../../shared/blocks';
@@ -47,11 +48,12 @@ export let decisionOf: Rig['decisionOf'];
  */
 export const walkerOn = useRigs();
 
-/* A walker with sneak on, reading the world through `now` when given. */
-export const sneaking = (now?: () => CharacterState): Walker =>
+/* A walker with sneak on, reading the world through `now` when given, and any other events. */
+export const sneaking = (now?: () => CharacterState, events: WalkerEvents = {}): Walker =>
   new Walker({ ...config, movement: { ...config.movement, sneak: true } }, queue, {
     notice: (m) => notices.push(m),
-    ...(now === undefined ? {} : { stateNow: now })
+    ...(now === undefined ? {} : { stateNow: now }),
+    ...events
   });
 
 /** The hooks every Walker test file runs under. */

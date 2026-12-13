@@ -147,6 +147,8 @@ export interface WalkerEvents {
   regrouping?(state: CharacterState): boolean;
   /** Leading, the members here whose class can sneak (`sneakersHere`), whom a step after a fight waits for. */
   sneakersHere?(state: CharacterState): string[];
+  /** Whether sneaking is given up while the pack holds a heavy Stealth loss (`SneakGiveUp`). */
+  sneakGivenUp?(state: CharacterState): boolean;
   /**
    * The name to type for the key an exit demands, when this character is
    * carrying it — and null when it is not, or when the realm cannot name the
