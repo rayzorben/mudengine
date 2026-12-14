@@ -368,10 +368,20 @@ export class Barriers {
    * captures which is which: `There is no exit in that direction!` says the
    * realm data was wrong, and no amount of opening or forcing helps. Only a
    * `door` or a `gate` is worth a command.
+   *
+   * With the step not yet sent (`sent` false), the refusal is for another
+   * command's move and is only recorded: Yang's rest step `sw` ended a walk
+   * as "the game refused u" with `u` never sent (2026-12-14). If such a move
+   * lands, `Walker.onward` plans on from the room.
    */
-  onRefusedStep(block: Block): void {
+  onRefusedStep(block: Block, sent: boolean): void {
     const step = this.walk.step();
     const barrier = block.groups['barrier'];
+    if (!sent) {
+      const command = step?.command ?? t('automation.walk.fallbackMove');
+      this.events.notice?.(t('automation.walk.refusalUnsent', { command }), 'walk-refusal-unsent');
+      return;
+    }
 
     /*
      * A refusal is only this step's while this step's move is the only one

@@ -1431,12 +1431,15 @@ describe('a hidden exit a lever opens', () => {
     setWalker(new Walker(config, queue, { pendingMoves: () => pending }));
     walker.start(levered([{ say: ['pull lever'] }]), at(1, 1));
     for (let attempt = 0; attempt < 3; attempt += 1) {
+      // Each refusal answers an `e` on the wire: the prompts free the window for it.
+      queue.notePrompt();
+      queue.notePrompt();
       vi.advanceTimersByTime(50);
       pending = 1;
       walker.onBlock(block('direction-failed'));
     }
 
-    expect(sent.filter((command) => command === 'pull lever')).toHaveLength(2);
+    expect(sent).toEqual(['e', 'pull lever', 'e', 'pull lever', 'e']);
     expect(walker.progress.status).toBe('stopped');
   });
 });

@@ -70,6 +70,28 @@ describe('sneaking before a route', () => {
   });
 
   /*
+   * Yang, 2026-12-14: the walk sent `sn`, a rest's step back sent `sw`, and
+   * that step's `There is no exit in that direction!` stopped the walk as
+   * "the game refused u" with `u` never sent.
+   */
+  it("leaves a refusal alone while its own step is unsent, and reads the step's", () => {
+    const walk = sneaking(() => at(1, 1));
+    walk.start(ROUTE, at(1, 1));
+    vi.advanceTimersByTime(200);
+    expect(sent).toEqual(['sn']);
+    walk.onBlock(block('direction-failed'));
+    expect(walk.progress.status).toBe('walking');
+    expect(notices.at(-1)).toBe(t('automation.walk.refusalUnsent', { command: 'e' }));
+    walk.onBlock(block('user-sneak-initiate'));
+    vi.advanceTimersByTime(200);
+    expect(sent).toEqual(['sn', 'e']);
+    // Positive control: once `e` is on the wire, the same sentence is its answer.
+    walk.onBlock(block('direction-failed'));
+    expect(walk.progress.status).toBe('stopped');
+    walk.dispose();
+  });
+
+  /*
    * Reported 2026-10-07: `sn`, `You don't think you're sneaking.`, and the
    * loop stepped east into a goblin in plain sight. A refusal asks again and
    * the step waits for an attempt the server did not refuse.

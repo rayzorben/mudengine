@@ -82,7 +82,7 @@ const planner = (over: Partial<RestAwayPlanner> = {}): RestAwayPlanner => ({
       : [],
   roomHurts: () => null,
   moveInFlight: () => false,
-  walking: () => false,
+  walk: () => null,
   looping: () => looping,
   busy: () => false,
   stayingReason: () => null,
@@ -154,7 +154,7 @@ describe('resting in a lair with a short clock', () => {
    */
   it('lets a walk that began during the look keep the character', () => {
     let walking = false;
-    const auto = make(health(), { walking: () => walking });
+    const auto = make(health(), { walk: () => (walking ? 'marching' : null) });
     auto.consider(hurtInTheLair(), true);
     drain();
     walking = true;
@@ -291,6 +291,56 @@ describe('resting in a lair with a short clock', () => {
     expect(kinds).toEqual(['rest-away', 'rest-away', 'rest-away-back']);
   });
 
+  /*
+   * Yang, 2026-12-14: rested in Lagoon, Reef, was moved to the Temple by
+   * `sys go sil` during the rest, and stepped `sw` there once rested.
+   */
+  it('does not step back from a room it was moved to during the rest', () => {
+    const auto = make();
+    auto.consider(hurtInTheLair(), true);
+    drain();
+    auto.consider(peeked(hurtInTheLair(), 'n', [], Date.now()), true);
+    drain();
+    here = '8/914';
+    auto.consider(hurtInTheLair(), true);
+    here = '1/2189';
+    auto.consider(hurtInTheLair({ vitals: { ...hurtInTheLair().vitals, hp: 250 } }), false);
+    drain();
+    // The step-back test above is the positive control: from 8/914 it sends `s`.
+    expect(sent).toEqual(['l n', 'n']);
+    expect(notices.at(-1)).toBe(t('automation.restAway.backMoved', { direction: 's' }));
+    expect(noticeKinds.at(-1)).toBe('rest-away-back-dropped');
+  });
+
+  it('does not step back from a room it cannot place, and says the room is unknown', () => {
+    const auto = make();
+    auto.consider(hurtInTheLair(), true);
+    drain();
+    auto.consider(peeked(hurtInTheLair(), 'n', [], Date.now()), true);
+    drain();
+    here = '8/914';
+    auto.consider(hurtInTheLair(), true);
+    here = null;
+    auto.consider(hurtInTheLair({ vitals: { ...hurtInTheLair().vitals, hp: 250 } }), false);
+    drain();
+    expect(sent).toEqual(['l n', 'n']);
+    expect(notices.at(-1)).toBe(t('automation.restAway.backUnknown', { direction: 's' }));
+  });
+
+  it('leaves the way on to a walk held for the rest', () => {
+    const auto = make(health(), { walk: () => 'held' });
+    auto.consider(hurtInTheLair(), true);
+    drain();
+    auto.consider(peeked(hurtInTheLair(), 'n', [], Date.now()), true);
+    drain();
+    here = '8/914';
+    auto.consider(hurtInTheLair(), true);
+    auto.consider(hurtInTheLair({ vitals: { ...hurtInTheLair().vitals, hp: 250 } }), false);
+    drain();
+    expect(sent).toEqual(['l n', 'n']);
+    expect(notices.at(-1)).toBe(t('automation.restAway.backWalk', { direction: 's' }));
+  });
+
   it('leaves the walk to a lap that is running', () => {
     looping = true;
     const auto = make();
@@ -388,7 +438,7 @@ describe('everywhere else', () => {
   it('waits out a move in flight, a marching walk and an escape rather than stepping', () => {
     for (const over of [
       { moveInFlight: () => true },
-      { walking: () => true },
+      { walk: () => 'marching' as const },
       { busy: () => true }
     ]) {
       expect(make(health(), over).consider(hurtInTheLair(), true)).toBe('took-over');

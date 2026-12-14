@@ -39,8 +39,12 @@ export interface RestAwayPlanner {
    */
   roomHurts(room: RoomId): string | null;
   moveInFlight(): boolean;
-  /** The walker marching. */
-  walking(): boolean;
+  /**
+   * The walk: `marching`, `held` (for the rest, say), or null for none. A
+   * held walk may step out to rest, and plans on from wherever the rest ends
+   * (`Walker.onward`), so a step back would race the walk's first step.
+   */
+  walk(): 'marching' | 'held' | null;
   /** A lap running, held or not: it plans its own leg from wherever the rest ends. */
   looping(): boolean;
   /** An escape in flight or awaiting its answer. */
@@ -66,7 +70,7 @@ type Phase =
   | { kind: 'idle' }
   | { kind: 'peeking'; from: RoomId; direction: Direction; to: RoomId; name: string; since: number }
   | { kind: 'moving'; from: RoomId; direction: Direction; to: RoomId; since: number }
-  | { kind: 'resting'; from: RoomId; back: Direction };
+  | { kind: 'resting'; from: RoomId; at: RoomId; back: Direction };
 
 const ACTION = 'rest away';
 const AWAY: DecisionKind = 'rest-away';
@@ -257,7 +261,8 @@ export class RestAway implements SessionModule {
    * (2026-10-01: a lap's `n` read the room a rest step reached).
    */
   private walkedOn(): boolean {
-    return this.planner.moveInFlight() || this.planner.walking() || this.planner.busy();
+    const marching = this.planner.walk() === 'marching';
+    return this.planner.moveInFlight() || marching || this.planner.busy();
   }
 
   /** The peek's answer: a room read as a different room, and whether anything is in it. */
@@ -321,7 +326,7 @@ export class RestAway implements SessionModule {
     if (this.phase.kind !== 'moving') return 'not-mine';
     const { from, direction, to, since } = this.phase;
     if (here === to) {
-      this.phase = { kind: 'resting', from, back: OPPOSITE[direction] };
+      this.phase = { kind: 'resting', from, at: to, back: OPPOSITE[direction] };
       this.events.decided?.({
         at: this.now(),
         action: ACTION,
@@ -352,15 +357,25 @@ export class RestAway implements SessionModule {
    */
   private resting(state: CharacterState, wantsRest: boolean, here: RoomId | null): RestAwayVerdict {
     if (this.phase.kind !== 'resting') return 'not-mine';
-    const { from, back } = this.phase;
+    const { from, at, back } = this.phase;
     if (wantsRest || state.vitals.resting) return 'not-mine';
     this.phase = { kind: 'idle' };
     if (this.planner.roomHurts(from) !== null) return 'not-mine';
-    if (this.planner.looping() || this.planner.walking() || this.planner.moveInFlight()) {
-      return 'not-mine';
+    /*
+     * The way back leads out of the room rested in and nowhere else. Yang
+     * rested in Lagoon, Reef, was moved to the Temple by `sys go sil` during
+     * the rest, and stepped `sw` there; the refusal ended a walk (2026-12-14).
+     */
+    if (here === null) {
+      return this.notBack(t('automation.restAway.backUnknown', { direction: back }));
     }
+    if (here !== at) return this.notBack(t('automation.restAway.backMoved', { direction: back }));
+    if (this.planner.walk() !== null) {
+      return this.notBack(t('automation.restAway.backWalk', { direction: back }));
+    }
+    if (this.planner.looping() || this.planner.moveInFlight()) return 'not-mine';
     if (this.planner.stayingReason() !== null) return 'not-mine';
-    if (here === null || fightIsHere(state)) return 'not-mine';
+    if (fightIsHere(state)) return 'not-mine';
     this.events.notice?.(
       t('automation.restAway.steppingBack', { direction: back }),
       'rest-away-back'
@@ -388,6 +403,12 @@ export class RestAway implements SessionModule {
     if (here === this.lastHere) return;
     this.cameFrom = here === null ? null : this.lastHere;
     this.lastHere = here;
+  }
+
+  /** The step back not taken, recorded with why. */
+  private notBack(why: string): RestAwayVerdict {
+    this.events.notice?.(why, 'rest-away-back-dropped');
+    return 'not-mine';
   }
 
   private sayStaying(here: RoomId, clock: number, why: string): void {

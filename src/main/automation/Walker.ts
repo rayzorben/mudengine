@@ -881,7 +881,7 @@ export class Walker implements SessionModule {
 
     switch (block.type) {
       case 'direction-failed':
-        this.barriers.onRefusedStep(block);
+        this.barriers.onRefusedStep(block, this.stepSent);
         return;
       case 'open-failed':
         this.barriers.onOpenRefused(block);

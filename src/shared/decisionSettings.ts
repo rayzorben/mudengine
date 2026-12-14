@@ -207,6 +207,7 @@ export const DECISION_SETTINGS = {
   'rest-with-leader': ['automation.party.restWithLeader', 'automation.health.useMeditate'],
   'rest-away': ['automation.health.restNextDoor', 'automation.health.restNextDoorMinutes'],
   'rest-away-back': ['automation.health.restNextDoor'],
+  'rest-away-back-dropped': ['automation.health.restNextDoor'],
   'leave-harm': ['automation.safety.leaveHarm.enabled'],
   'rest-spell': ['automation.health.restSpell'],
   'auto-rest-back': ['automation.health.autoRest'],
@@ -452,6 +453,10 @@ export const DECISION_SETTINGS = {
   'walk-dark-hold': ['automation.movement.provideLight'],
   'walk-follow-settle': { exempt: "a timeout: the leader's move lands first", since: '2026-10-13' },
   'walk-sneak-after-fight': ['automation.party.sneakWaitMs'],
+  'walk-refusal-unsent': {
+    exempt: 'the refusal answers a move this walk did not send',
+    since: '2026-12-14'
+  },
   'walk-step-taken-back': {
     exempt: 'a monster came into the room before the step went',
     since: '2026-12-07'
@@ -767,6 +772,8 @@ export const DECISION_KINDS = Object.keys(DECISION_SETTINGS) as readonly Decisio
  */
 const RECORDED_ONLY: ReadonlySet<DecisionKind> = new Set<DecisionKind>([
   'walk-sneak-after-fight',
+  'walk-refusal-unsent',
+  'rest-away-back-dropped',
   'room-art-held',
   'line-filtered',
   'arrival-reread-held'

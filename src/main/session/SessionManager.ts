@@ -1163,7 +1163,7 @@ export class SessionManager {
         neighbours: (room) => this.errands.neighbours(room),
         roomHurts: (room) => this.roomHazards.roomHurts(room),
         moveInFlight,
-        walking: () => this.walker.walking && this.walker.holding === null,
+        walk: () => (this.walker.walking ? (this.walker.holding ? 'held' : 'marching') : null),
         looping: () => this.loops.progress.status === 'running',
         stayingReason: () => this.travel.stayingReason(this.tracker.current),
         busy: () => this.travel.escaping

@@ -10235,6 +10235,10 @@ automation:
     stepping: 'Stepping {direction} into {name} to rest, out of the lair.'
     stepUnanswered: The step {direction} got no answer; resting where the character is.
     steppingBack: 'Rested; stepping {direction} back.'
+    backMoved: 'Rested; not stepping {direction} back: the character is no longer in the room it
+      rested in.'
+    backWalk: 'Rested; not stepping {direction} back: the walk goes on from here.'
+    backUnknown: 'Rested; not stepping {direction} back: the room the character is in is unknown.'
     reasonPeek: 'looking into {name} before resting there'
     reasonStep: 'stepping into {name} to rest'
     reasonBack: stepping back after resting next door
@@ -10389,6 +10393,8 @@ automation:
     leversSwitchedOff: The way to {stepName} opens with a lever, and Auto-Pull Levers is off. The
       route stops here.
     reasonAmbiguous: the client can no longer tell which room you are in
+    refusalUnsent: The game refused a move while the step {command} was still waiting to be sent;
+      the refusal is for another command's move, so the walk goes on.
     reasonBarrier: '{barrier} blocked {command}. {detail}'
     reasonBashing: bashing the {barrier} to {stepName}
     reasonCombat: a fight started

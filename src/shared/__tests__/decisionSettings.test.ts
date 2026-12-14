@@ -81,11 +81,18 @@ describe('a decision recorded and not printed (the user, 2026-12-08)', () => {
     expect(isPrinted('arrival-reread-held')).toBe(false);
   });
 
+  it("keeps a refusal heard while the walk's own step waits, and a rest step back not taken, out of the console", () => {
+    expect(isPrinted('walk-refusal-unsent')).toBe(false);
+    expect(isPrinted('rest-away-back-dropped')).toBe(false);
+  });
+
   it('prints every other notice, with a decision or without', () => {
     expect(isPrinted(undefined)).toBe(true);
     const unprinted = DECISION_KINDS.filter((kind) => !isPrinted(kind));
     expect(unprinted).toEqual([
+      'rest-away-back-dropped',
       'walk-sneak-after-fight',
+      'walk-refusal-unsent',
       'room-art-held',
       'line-filtered',
       'arrival-reread-held'

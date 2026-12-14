@@ -539,10 +539,10 @@ describe('Barriers, put down', () => {
   // Mutant: reset keeps the rounds.
   it('gives the next door its rounds again', () => {
     const { barriers, notices, clock } = ladder();
-    barriers.onRefusedStep(wire('direction-failed', { barrier: 'door' }));
+    barriers.onRefusedStep(wire('direction-failed', { barrier: 'door' }), true);
     expect(notices).toHaveLength(1);
     barriers.reset();
-    barriers.onRefusedStep(wire('direction-failed', { barrier: 'door' }));
+    barriers.onRefusedStep(wire('direction-failed', { barrier: 'door' }), true);
     expect(notices).toHaveLength(2);
     clock.dispose();
   });
@@ -552,10 +552,10 @@ describe('Barriers, put down', () => {
     const { barriers, dispatched, clock } = ladder(
       configWith({ movement: { openDoors: true, openTries: 3 } })
     );
-    barriers.onRefusedStep(wire('direction-failed', { barrier: 'door' }));
+    barriers.onRefusedStep(wire('direction-failed', { barrier: 'door' }), true);
     barriers.onOpenRefused(wire('open-failed', { barrier: 'door', reason: 'locked' }));
     barriers.reset();
-    barriers.onRefusedStep(wire('direction-failed', { barrier: 'door' }));
+    barriers.onRefusedStep(wire('direction-failed', { barrier: 'door' }), true);
     expect(dispatched).toEqual(['open e', 'open e']);
     clock.dispose();
   });
