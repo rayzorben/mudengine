@@ -3,13 +3,13 @@
  *
  * Before a lap, the lap's dark steps (`darkWay`, the realm's level against
  * this character's sight) are weighed against the inventory and the realm's
- * lights (`planLight`); short of one, the item trip buys it at the nearest
- * counter and the lap waits. A route or a trainer's trip buys nothing (the
- * user, 2026-11-13): light is for looping, and a route goes on through the
- * dark. Only rooms too dark to read and not past lighting are bought
- * for; a dim one under `lightDimRooms` is said once, never shopped for. Every
- * reason it is not bought is said. See `mudengine-automation` › *A light is
- * bought before the dark*.
+ * lights (`planLight`); short of one, the item trip buys it at the counter
+ * with the least walk for its burn (`lightCounter`) and the lap waits. A
+ * route or a trainer's trip buys nothing (the user, 2026-11-13): light is for
+ * looping, and a route goes on through the dark. Only rooms too dark to read
+ * and not past lighting are bought for; a dim one under `lightDimRooms` is
+ * said once, never shopped for. Every reason it is not bought is said. See
+ * `mudengine-automation` › *A light is bought before the dark*.
  */
 import { t } from '../app/i18n';
 import { tuning } from '../app/tuning';
@@ -21,6 +21,7 @@ import { castable, castAsCarried, knownCastLights, type CastLight } from '../../
 import { carriedLights, type CarriedLight } from '../../shared/light';
 import {
   darkWay,
+  lightCounter,
   lightsToCarry,
   planLight,
   type DarkWay,
@@ -31,6 +32,7 @@ import type { Loop } from '../../shared/loops';
 import { carriedCount } from '../../shared/supplies';
 import type { BuyingPlace, RouteStep } from '../../shared/world';
 import type { Wanted } from './ItemErrand';
+import { MoveOwed } from './MoveOwed';
 
 export interface LightPlanner {
   /** The realm's lights a shop stocks, with their reach and uses. */
@@ -45,6 +47,10 @@ export interface LightPlanner {
   collect(items: readonly Wanted[]): string | null;
   /** Whether the item trip is already fetching something. */
   collecting(): boolean;
+  /** Whether a move is unanswered, so the room on the books is the one being left. */
+  moveInFlight(): boolean;
+  /** The lap running, or null: a stopped one walks nothing and buys nothing. */
+  lap(): Loop | null;
 }
 
 export interface LightAheadEvents {
@@ -63,23 +69,77 @@ const ACTION = 'buy light';
 export class LightAhead {
   /** The last dim-rooms sentence said, so a lap after lap does not repeat it. */
   private dimSaid: string | null = null;
+  /** A lap started with a move unanswered, looked at once it is (`settle`). */
+  private readonly owed: MoveOwed<Loop>;
 
   constructor(
     private readonly config: () => AutomationConfig,
     private readonly planner: LightPlanner,
     private readonly events: LightAheadEvents = {},
     private readonly now: () => number = () => Date.now()
-  ) {}
+  ) {
+    this.owed = new MoveOwed(() => planner.moveInFlight(), now);
+  }
 
-  /** A lap just started: buy the light its rooms want, the lap held while the shop is walked to. */
+  /**
+   * A lap just started: buy the light its rooms want, the lap held while the
+   * shop is walked to. With its first step unanswered (`sys go rhud`, 2026-12-13)
+   * the room on the books is the one being left, so the counter would be
+   * chosen from there and the walk to it refused: it is asked again by
+   * `settle` on the state that answers the move.
+   */
   beforeLap(loop: Loop, state: CharacterState): void {
+    this.owed.take();
     // The item trip's own lap round a lair: it is the trip, and has nothing to spare.
     if (this.planner.collecting()) return;
+    if (this.planner.moveInFlight()) {
+      this.owed.keep(loop);
+      this.events.notice?.(
+        t('automation.lightAhead.keptForMove', { loop: loop.name }),
+        'light-buy'
+      );
+      return;
+    }
     const fetch = this.plan(this.planner.lapSteps(loop), state);
     if (fetch === null) return;
     const refused = this.planner.collect(fetch.items);
     if (refused === null) this.say(fetch.said, true);
     else this.say(t('automation.lightAhead.refusalCollect', { why: refused }), false);
+  }
+
+  /**
+   * Each state, before the lap sends its next step: the light kept for a move
+   * is looked at once the move is answered, while that lap still runs (by
+   * name: a lap read again from its file is a new object). Past the item
+   * trip's handover window, the move is given up and the client says so.
+   */
+  settle(state: CharacterState): void {
+    const kept = this.owed.kept;
+    if (kept === null) return;
+    if (this.planner.lap()?.name !== kept.name) {
+      this.owed.take();
+      const why = t('automation.lightAhead.lapEnded');
+      this.say(t('automation.lightAhead.refusalCollect', { why }), false);
+      return;
+    }
+    const settled = this.owed.settle();
+    switch (settled.kind) {
+      case 'none':
+      case 'waiting':
+        return;
+      case 'answered':
+        this.beforeLap(settled.kept, state);
+        return;
+      case 'expired': {
+        const why = t('automation.walk.refusalMoveInFlight');
+        this.say(t('automation.lightAhead.refusalCollect', { why }), false);
+        return;
+      }
+      default: {
+        const unhandled: never = settled;
+        return unhandled;
+      }
+    }
   }
 
   /** The light this lap wants bought, or null: said where one is wanted and none can be had. */
@@ -117,7 +177,10 @@ export class LightAhead {
         return unhandled;
       }
     }
-    const place = this.planner.counters(answer.lights.map((light) => light.id))[0];
+    const place = lightCounter(
+      this.planner.counters(answer.lights.map((light) => light.id)),
+      answer.lights
+    );
     const light = answer.lights.find((each) => each.id === place?.item);
     if (place === undefined || light === undefined) {
       const items = answer.lights.map((each) => each.name).join(', ');

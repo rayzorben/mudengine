@@ -215,7 +215,7 @@ function travel(
       abandon: vi.fn()
     },
     questRunner: { running: false, abandon: vi.fn() },
-    light: { beforeLap: vi.fn() },
+    light: { beforeLap: vi.fn(), settle: vi.fn() },
     signs: NO_FIGHT_SIGNS
   };
   const settings = overrides.settings ?? config;

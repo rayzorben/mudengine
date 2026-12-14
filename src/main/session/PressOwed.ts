@@ -9,7 +9,7 @@
  * Every ending is said. See `mudengine-automation` › parts/walking.md.
  */
 import { t } from '../app/i18n';
-import { tuning } from '../app/tuning';
+import { MoveOwed } from '../automation/MoveOwed';
 import type { NoticeSink } from '../../shared/decisionSettings';
 import type { WalkStart } from '../../shared/movement';
 import type { Route } from '../../shared/world';
@@ -26,46 +26,51 @@ interface Owed {
   readonly run: boolean;
   /** The room the route ends in, by name. */
   readonly destination: string;
-  /** Past this with the move still unanswered, the press is given up, said. */
-  readonly until: number;
 }
 
 export class PressOwed {
-  private owed: Owed | null = null;
+  private readonly owed: MoveOwed<Owed>;
 
   constructor(
     private readonly parts: PressOwedParts,
-    private readonly now: () => number = () => Date.now()
-  ) {}
+    now: () => number = () => Date.now()
+  ) {
+    this.owed = new MoveOwed(() => parts.moveInFlight(), now);
+  }
 
   /** Keeps the press for the move's answer, said. A press already kept is let go for it, said. */
   keep(route: Route, run: boolean): void {
     this.letGo(t('session.walk.pressReplaced'));
     const destination = route.steps.at(-1)?.name ?? '';
-    // The errand's window for the same wait: a move of the client's own still on the wire.
-    const until = this.now() + tuning().walk.errandHandoverMs;
-    this.owed = { route, run, destination, until };
+    this.owed.keep({ route, run, destination });
     this.parts.notice(t('session.walk.pressKept', { destination }));
   }
 
   /** Put down without walking, said with `reason`. Nothing kept, nothing said. */
   letGo(reason: string): void {
-    const owed = this.owed;
-    if (owed === null) return;
-    this.owed = null;
-    this.notWalked(owed, reason);
+    const owed = this.owed.take();
+    if (owed !== null) this.notWalked(owed, reason);
   }
 
   /** Each state and each second: the press again once no move is unanswered. */
   settle(): void {
-    const owed = this.owed;
-    if (owed === null) return;
-    if (this.parts.moveInFlight()) {
-      if (this.now() >= owed.until) this.letGo(t('automation.walk.refusalMoveInFlight'));
-      return;
+    const settled = this.owed.settle();
+    switch (settled.kind) {
+      case 'none':
+      case 'waiting':
+        return;
+      case 'expired':
+        this.notWalked(settled.kept, t('automation.walk.refusalMoveInFlight'));
+        return;
+      case 'answered':
+        break;
+      default: {
+        const unhandled: never = settled;
+        return unhandled;
+      }
     }
-    // Let go first: the walk below comes back through `Travel.walkForPlayer`.
-    this.owed = null;
+    // Put down before the walk, which comes back through `Travel.walkForPlayer`.
+    const owed = settled.kept;
     const answer = this.parts.walk(owed.route, owed.run);
     if ('started' in answer) return;
     this.notWalked(

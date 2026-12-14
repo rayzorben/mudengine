@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { LightAhead, type LightPlanner } from '../LightAhead';
 import type { Wanted } from '../ItemErrand';
 import { t } from '../../app/i18n';
+import { tuning } from '../../app/tuning';
 import { DEFAULT_CONFIG, type AutomationConfig } from '../../../shared/config';
 import type { CastLight } from '../../../shared/castLight';
 import { EMPTY_CHARACTER, type CharacterState } from '../../../shared/character';
@@ -79,6 +80,9 @@ let lap: readonly RouteStep[];
 let notices: string[];
 let log: NoticeLog;
 let decisions: SafetyDecision[];
+let inFlight: boolean;
+let running: Loop | null;
+let clock: number;
 
 const planner: LightPlanner = {
   lights: () => sold,
@@ -89,14 +93,21 @@ const planner: LightPlanner = {
     collected.push(items);
     return collectRefusal;
   },
-  collecting: () => collecting
+  collecting: () => collecting,
+  moveInFlight: () => inFlight,
+  lap: () => running
 };
 
 const ahead = (): LightAhead =>
-  new LightAhead(() => settings, planner, {
-    notice: log.notice,
-    decided: (decision) => decisions.push(decision)
-  });
+  new LightAhead(
+    () => settings,
+    planner,
+    {
+      notice: log.notice,
+      decided: (decision) => decisions.push(decision)
+    },
+    () => clock
+  );
 
 /** One lap over `steps` starting with `state`. */
 const loopOver = (steps: readonly RouteStep[], state: CharacterState, light = ahead()): void => {
@@ -116,6 +127,95 @@ beforeEach(() => {
   log = noticeLog();
   notices = log.notices;
   decisions = [];
+  inFlight = false;
+  running = LOOP;
+  clock = 0;
+});
+
+describe('which light, at which counter', () => {
+  const BRASS_LAMP: RealmLight = { id: 286, name: 'brass lamp', reach: 175, uses: 1800 };
+  const at = (item: number, detour: number, shopName: string): BuyingPlace & { item: number } => ({
+    ...shop(item),
+    shop: shopName,
+    detour,
+    moves: detour
+  });
+
+  /* Rayzor at the Temple, Halls of the Dead, 2026-12-13: `sys go khaz` put the torch 5 moves off. */
+  it('buys the brass lamp 13 moves off over the torch 5 moves off, for the longer burn', () => {
+    sold = [TORCH, BRASS_LAMP];
+    counters = [at(175, 8, 'Dwarven General Store'), at(286, 13, 'Curio Store')];
+    loopOver(CAVE, character([]));
+    expect(collected).toEqual([[{ id: 286, name: 'brass lamp', count: 1, dark: true }]]);
+  });
+
+  it('still buys the torch where the lamp is a long walk past it', () => {
+    sold = [TORCH, BRASS_LAMP];
+    counters = [at(175, 8, 'Dwarven General Store'), at(286, 40, 'Curio Store')];
+    loopOver(CAVE, character([]));
+    expect(collected[0]).toEqual([{ id: 175, name: 'torch', count: 1, dark: true }]);
+  });
+
+  it('puts a light with no stated uses after one that states them', () => {
+    sold = [{ ...LANTERN, uses: null }, TORCH];
+    counters = [at(176, 1, 'Near'), at(175, 30, 'Far')];
+    loopOver(CAVE, character([]));
+    expect(collected[0]?.[0]?.name).toBe('torch');
+  });
+});
+
+describe('a lap started with its first step unanswered', () => {
+  it('looks for the light once the move is answered, from the room it ended in', () => {
+    const light = ahead();
+    inFlight = true;
+    loopOver(CAVE, character([]), light);
+    expect(collected).toEqual([]);
+    expect(notices).toEqual([t('automation.lightAhead.keptForMove', { loop: 'crypt' })]);
+    light.settle(character([]));
+    expect(collected).toEqual([]);
+    inFlight = false;
+    light.settle(character([]));
+    expect(collected).toHaveLength(1);
+    // Once: the next state asks nothing again.
+    light.settle(character([]));
+    expect(collected).toHaveLength(1);
+  });
+
+  it('drops it, said, when the lap is stopped before the move is answered', () => {
+    const light = ahead();
+    inFlight = true;
+    loopOver(CAVE, character([]), light);
+    running = null;
+    inFlight = false;
+    light.settle(character([]));
+    expect(collected).toEqual([]);
+    const why = t('automation.lightAhead.lapEnded');
+    expect(notices.at(-1)).toBe(t('automation.lightAhead.refusalCollect', { why }));
+    // Said once: the next state has nothing kept.
+    light.settle(character([]));
+    expect(notices).toHaveLength(2);
+  });
+
+  it('keeps it for the same lap read again from its file', () => {
+    const light = ahead();
+    inFlight = true;
+    loopOver(CAVE, character([]), light);
+    running = { ...LOOP };
+    inFlight = false;
+    light.settle(character([]));
+    expect(collected).toHaveLength(1);
+  });
+
+  it('says so when the move is never answered', () => {
+    const light = ahead();
+    inFlight = true;
+    loopOver(CAVE, character([]), light);
+    clock = tuning().walk.errandHandoverMs;
+    light.settle(character([]));
+    const why = t('automation.walk.refusalMoveInFlight');
+    expect(notices.at(-1)).toBe(t('automation.lightAhead.refusalCollect', { why }));
+    expect(collected).toEqual([]);
+  });
 });
 
 describe('a lap through the dark', () => {

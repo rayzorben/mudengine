@@ -59,6 +59,35 @@ export function burnSeconds(uses: number | null): number | null {
   return uses === null ? null : Math.ceil(uses / USES_BURNT_PER_TICK) * BURN_TICK_SECONDS;
 }
 
+/**
+ * The counter to buy a light at, of `places` (nearest first): the least walk
+ * for each second of light bought. The nearest alone sent Rayzor to Khazarad
+ * for a torch (800 uses, 5 moves by `sys go khaz`) past the Curio Store's
+ * brass lamp (1,800 uses, 13 moves), 2026-12-13. A light the realm states no
+ * uses for comes after every one it does, nearest first.
+ */
+export function lightCounter<P extends { item: number; detour: number }>(
+  places: readonly P[],
+  lights: readonly RealmLight[]
+): P | undefined {
+  const priced = places.flatMap((place, order) => {
+    const light = lights.find((each) => each.id === place.item);
+    if (light === undefined) return [];
+    const burn = burnSeconds(light.uses);
+    return [{ place, burn: burn === null || burn <= 0 ? null : burn, order }];
+  });
+  priced.sort((a, b) => {
+    if (a.burn === null || b.burn === null) {
+      return (a.burn === null ? 1 : 0) - (b.burn === null ? 1 : 0) || a.order - b.order;
+    }
+    // detour per second, compared without dividing: a counter on the way is 0 for any light.
+    return (
+      a.place.detour * b.burn - b.place.detour * a.burn || b.burn - a.burn || a.order - b.order
+    );
+  });
+  return priced[0]?.place;
+}
+
 /** The steps of a way this character cannot see in, as the reach each wants. */
 export interface DarkWay {
   /** The reach each dark step wants, in route order. */

@@ -7,6 +7,7 @@
  */
 import type { ItemErrand } from '../automation/ItemErrand';
 import type { LightPlanner } from '../automation/LightAhead';
+import type { LoopRunner } from '../automation/LoopRunner';
 import type { CharacterTracker } from '../parse/CharacterTracker';
 import { castLights, type CastLightWorld } from '../world/castLights';
 import type { WorldGraph } from '../world/WorldGraph';
@@ -17,9 +18,10 @@ import type { Errands } from './Errands';
 
 /** The modules, read when a walk asks: several are built after it. */
 export interface LightPlannerModules {
-  tracker: Pick<CharacterTracker, 'current'>;
+  tracker: Pick<CharacterTracker, 'current' | 'pendingMoves'>;
   errands: Pick<Errands, 'travellerNow' | 'routeBetween' | 'stopRoom'>;
   itemErrand: Pick<ItemErrand, 'collect' | 'running'>;
+  loops: Pick<LoopRunner, 'place'>;
   world: (Pick<WorldGraph, 'itemsWhere' | 'stockingPlaces'> & CastLightWorld) | undefined;
 }
 
@@ -59,6 +61,11 @@ export function lightPlanner(modules: () => LightPlannerModules): LightPlanner {
       const { itemErrand, tracker } = modules();
       return itemErrand.collect(items, null, tracker.current);
     },
-    collecting: () => modules().itemErrand.running
+    collecting: () => modules().itemErrand.running,
+    moveInFlight: () => modules().tracker.pendingMoves > 0,
+    lap: () => {
+      const place = modules().loops.place;
+      return place?.running === true ? place.loop : null;
+    }
   };
 }

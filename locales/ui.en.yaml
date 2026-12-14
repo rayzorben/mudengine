@@ -9814,6 +9814,10 @@ automation:
     refusalNoShop: 'Dark rooms on the lap: {dark}, and no shop selling {items} can be reached.
       Looping without one.'
     refusalCollect: 'Not buying a light, looping without one: {why}'
+    # A lap started with its first step unanswered (`sys go rhud`, 2026-12-13).
+    keptForMove: The character is still moving. Whether {loop} needs a light is worked out once
+      the move is answered.
+    lapEnded: the loop stopped before the move was answered
   supplies:
     # A row marked done once found, at its maximum (todo 20261024-1810-01).
     doneOnFound: 'Found {item} ({count}): taken off the supplies list.'

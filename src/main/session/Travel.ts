@@ -293,7 +293,7 @@ export interface TravelParts {
   readonly itemErrand: Pick<ItemErrand, 'running' | 'collect' | 'acquire' | 'abandon'>;
   readonly questRunner: Pick<QuestRunner, 'running' | 'abandon'>;
   /** A light bought before a dark lap (todo 11). */
-  readonly light: Pick<LightAhead, 'beforeLap'>;
+  readonly light: Pick<LightAhead, 'beforeLap' | 'settle'>;
   /** A monster's blow the state does not show as a fight yet (`fightHere`). */
   readonly signs: FightSigns;
 }
@@ -832,10 +832,12 @@ export class Travel implements SessionModule {
   /**
    * What is owed before the walk and the lap read this state: a press kept
    * across a move, on the state that answers it, while the walk or lap still
-   * running has not sent its next step; then what a lost connection left.
+   * running has not sent its next step; a lap's light kept the same way; then
+   * what a lost connection left.
    */
   owedFirst(state: CharacterState): void {
     this.pressOwed.settle();
+    this.light.settle(state);
     this.pickUpAfterLoss(state);
   }
 
@@ -853,6 +855,7 @@ export class Travel implements SessionModule {
     this.partyKeys.onClock(state);
     this.outfit.onClock(state);
     this.pressOwed.settle();
+    this.light.settle(state);
   }
 
   /** A hand-over or a withdrawal the server echoed, for the same errands; a member leaving or joining. */
