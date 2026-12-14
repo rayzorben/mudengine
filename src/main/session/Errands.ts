@@ -17,7 +17,7 @@ import {
 import { KeptUnder } from './keptUnder';
 import { Navigation } from './navigation';
 import { itemsAsked, tollCharge } from '../world/navigation/exitGates';
-import { rollPercent, type GateFacts, type TbStat } from '../../shared/gates';
+import { packHolds, rollPercent, type GateFacts, type TbStat } from '../../shared/gates';
 import { median } from '../../shared/median';
 import { keyJson, minutesMs } from '../../shared/values';
 import { partyFigure, walkersThrough } from '../../shared/barrierHands';
@@ -50,6 +50,7 @@ import { gearSlotOf, type Wearer } from '../../shared/gear';
 import type { GearWeighing } from '../../shared/gearWeighing';
 import { RoomClocks } from './RoomClocks';
 import { OpenedWays } from './OpenedWays';
+import { KeyDoubts } from './KeyDoubts';
 import { lairRunner, runRiskOf, type LairRunner, type RunRiskParts } from './runRisk';
 import { KeptRunner } from './KeptRunner';
 import { soughtRooms } from './soughtRooms';
@@ -324,6 +325,13 @@ export class Errands implements SessionModule {
   private readonly measuredRounds: () => ReturnType<RoundLore['measuredRounds']>;
   /** The doors and hidden exits the walk opened, inside their close timers (todo 62). */
   private readonly openedWays = new OpenedWays(() => this.world ?? null);
+  /** Shared key names tried at a door and refused (`KeyDoubts`). */
+  private readonly keyDoubts = new KeyDoubts();
+  /** The walk's two key questions, bound for the walker's events. */
+  readonly keyHands: Pick<WalkerEvents, 'keyToUse' | 'keyRefused'> = {
+    keyToUse: (keyId) => this.keyToUse(keyId),
+    keyRefused: (keyId, name) => this.keyRefused(keyId, name)
+  };
   /** The last `fitness` answer and the state it was for; dropped when the family moves. */
   private fitted: { state: CharacterState; key: string } | null = null;
   /**
@@ -1121,7 +1129,7 @@ export class Errands implements SessionModule {
 
   /** `reachKey` for a traveller already made; a fare ceiling counts as the tolls it covers. */
   private reachKeyOf(traveller: Traveller, state: CharacterState): string {
-    const { wealth, purse, keys, fareCeiling, ...reach } = traveller;
+    const { wealth, purse, keys, maybeKeys, fareCeiling, ...reach } = traveller;
     const tollsPaid = this.tollsWithin(wealth);
     const faresPaid = this.tollsWithin(fareCeiling);
     // A toll the purse pays costs nothing, so which ones it pays is part of the reach too.
@@ -1136,6 +1144,7 @@ export class Errands implements SessionModule {
     return keyJson({
       ...reach,
       keys: carried,
+      maybeKeys: maybeKeys?.filter((id) => opens.has(id)),
       tollsPaid,
       tollsCarried,
       faresPaid,
@@ -2223,10 +2232,15 @@ export class Errands implements SessionModule {
    * two agree for a key, and the realm's is the one the row is keyed by.
    */
   keyToUse(keyId: number): string | null {
-    const state = this.tracker.current;
-    const pack = this.packContents(state);
-    if (!pack.packKnown || !pack.keys.includes(keyId)) return null;
+    const pack = this.packContents(this.tracker.current);
+    // A shared name that may be the key is tried too: the server says if it is not.
+    if (!pack.packKnown || packHolds(pack, keyId) === 'absent') return null;
     return this.world?.item(keyId)?.name ?? null;
+  }
+
+  /** The key a walk tried at a door had no effect; true when a shared name's row is ruled out. */
+  keyRefused(keyId: number, name: string): boolean {
+    return this.keyDoubts.refuse(this.tracker.current, keyId, name);
   }
 
   /**
@@ -2263,8 +2277,16 @@ export class Errands implements SessionModule {
    * halves of one gate in two files" failure at its worst — the client would
    * bend down for a key it already had, or stand on one it needed.
    */
-  packContents(state: CharacterState): { keys: number[]; packKnown: boolean } {
-    return { keys: state.inventory.rows, packKnown: state.inventory.listedAt !== null };
+  packContents(state: CharacterState): {
+    keys: number[];
+    maybeKeys: number[];
+    packKnown: boolean;
+  } {
+    return {
+      keys: state.inventory.rows,
+      maybeKeys: this.keyDoubts.open(state),
+      packKnown: state.inventory.listedAt !== null
+    };
   }
 
   /**

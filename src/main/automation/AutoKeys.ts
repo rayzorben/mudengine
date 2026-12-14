@@ -75,6 +75,7 @@ import { t } from '../app/i18n';
 import type { CharacterState } from '../../shared/character';
 import type { MovementConfig } from '../../shared/config';
 import type { NoticeSink } from '../../shared/decisionSettings';
+import { packHolds } from '../../shared/gates';
 import { sameItem } from '../../shared/items';
 import { tuning } from '../app/tuning';
 import type { SessionModule } from './Module';
@@ -121,7 +122,7 @@ export interface KeySources {
    * The `Items` rows the pack holds, and whether anything has listed it —
    * the router's own answer, not a second reading of it.
    */
-  carried(state: CharacterState): { keys: number[]; packKnown: boolean };
+  carried(state: CharacterState): { keys: number[]; maybeKeys: number[]; packKnown: boolean };
   /** The one row a floor entry's name can mean, or null. */
   idOf(name: string): number | null;
 }
@@ -202,7 +203,7 @@ export class AutoKeys implements SessionModule {
     if (!pack.packKnown) return;
 
     for (const way of ways) {
-      if (pack.keys.includes(way.keyId) || this.asked.has(way.keyId)) continue;
+      if (packHolds(pack, way.keyId) !== 'absent' || this.asked.has(way.keyId)) continue;
       const lying = state.room.items.find((item) => this.sources.idOf(item.name) === way.keyId);
       if (lying === undefined) {
         this.sayIfAmbiguous(way, state);

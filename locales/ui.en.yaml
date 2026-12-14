@@ -10399,6 +10399,7 @@ automation:
     reasonRefused: the game refused {command}
     reasonToll: '{command}: the toll is {toll} and the purse does not cover it'
     reasonUnlocking: unlocking the {barrier} to {stepName} with the key you are carrying
+    keyNotThisOne: 'The {name} you carry did not unlock this door, so routes stop going through it until your keys change'
     reasonLever: '"{phrase}" to open the hidden way to {stepName}'
     reasonRereading: reading the room again for the hidden way to {stepName}
     reasonSearching: searching for the hidden way to {stepName}

@@ -41,9 +41,9 @@ describe('what the joins hand back', () => {
   it('pack rows: both halves asked, and the same state for the same rows', () => {
     const asked: string[][] = [];
     const world = {
-      itemIdsCarried: (items: ReadonlyArray<{ name: string }>) => {
+      packRows: (items: ReadonlyArray<{ name: string }>) => {
         asked.push(items.map((item) => item.name));
-        return [7];
+        return { rows: [7], maybeRows: [338, 1945] };
       }
     };
     const s = {
@@ -52,6 +52,7 @@ describe('what the joins hand back', () => {
     };
     const joined = withPackRows(s, world);
     expect(joined.inventory.rows).toEqual([7]);
+    expect(joined.inventory.maybeRows).toEqual([338, 1945]);
     expect(withPackRows(joined, world)).toBe(joined);
     expect(asked).toEqual([
       ['rope', 'bone key'],

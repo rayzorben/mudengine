@@ -29,7 +29,14 @@ import { abilityName } from '../../shared/abilities';
 import type { Alignment } from '../../shared/alignment';
 import type { RealmFamily } from '../../shared/realm';
 import { equipBlock, UNKNOWN_WEARER, type Wearer } from '../../shared/gear';
-import { judge, type Gate, type GateKind, type Verdict } from '../../shared/gates';
+import {
+  judge,
+  packHolds,
+  type Gate,
+  type GateKind,
+  type PackAnswer,
+  type Verdict
+} from '../../shared/gates';
 import { gateWords } from '../../shared/gateWords';
 import { disarmOdds, trapHurt } from '../../shared/walk';
 import { routePrices, type RoutePrices } from '../../shared/walkChoices';
@@ -124,6 +131,8 @@ export interface Traveller {
    * *not carried*.
    */
   keys?: number[];
+  /** Rows a shared listed name may be (`Inventory.maybeRows`); a door keyed to one is tried. */
+  maybeKeys?: readonly number[];
   /**
    * The `Items` rows in the pack whose uses the wire said are gone: a look's
    * `Uses remaining: 0`, `There are no more uses in X.`, or the last use
@@ -778,11 +787,10 @@ export function edgeBlock(
       return { kind: 'item', requirement, ...(missing === null ? {} : { itemId: missing }) };
     }
     case 'key': {
-      const has = requirement.keyId !== undefined && traveller.keys?.includes(requirement.keyId);
-      if (has || requirement.pickDifficulty !== undefined) return null;
-      // A pack nobody has listed does not say the key is missing, so it does
-      // not block — the mirror of the price above.
-      return traveller.packKnown === true ? { kind: 'key', requirement } : null;
+      if (requirement.pickDifficulty !== undefined) return null;
+      // A pack nobody has listed, or a shared name that may be the key, does
+      // not say the key is missing, so it does not block: the mirror of the price.
+      return keyHeld(requirement, traveller) === 'absent' ? { kind: 'key', requirement } : null;
     }
     case 'item': {
       // An item the character may not use blocks whatever the pack holds, and says which half.
@@ -978,6 +986,12 @@ function paidFromPurse(requirement: Requirement, traveller: Traveller): boolean 
   const purse = traveller.purse;
   if (purse === null || purse === undefined || purse < tollCharge(requirement)) return false;
   return wayOf(requirement, traveller) === 'pass';
+}
+
+/** Whether the pack holds a lock's key; a lock naming no key is opened by nothing carried. */
+function keyHeld(requirement: Requirement, traveller: Traveller): PackAnswer {
+  if (requirement.keyId !== undefined) return packHolds(traveller, requirement.keyId);
+  return traveller.packKnown === true ? 'absent' : 'unknown';
 }
 
 /** What walls a gated exit to this character, on the way `gatedPrice` reads: null when it is open or unread. */
@@ -1242,9 +1256,9 @@ function statedPenalty(requirement: Requirement | null, traveller: Traveller): n
       return doorCost(requirement, traveller);
 
     case 'key': {
-      const has = requirement.keyId !== undefined && traveller.keys?.includes(requirement.keyId);
+      const held = keyHeld(requirement, traveller);
       // A key held opens it, as a lock picked does: neither costs past the step.
-      if (has) return 0;
+      if (held === 'held') return 0;
       if (requirement.pickDifficulty !== undefined) return forcedDoorCost(requirement, traveller);
       /*
        * No key, and no skill the realm accepts instead — a wall, but only once
@@ -1255,9 +1269,10 @@ function statedPenalty(requirement: Requirement | null, traveller: Traveller): n
        * evidence at all: the answer was always *you do not have the key*,
        * because the question had never been asked. Now that the pack answers,
        * the silence has to be told from the answer, or the fix would keep the
-       * old behaviour under a better name.
+       * old behaviour under a better name. A shared name on the ring that may
+       * be the key is the same silence: the walk tries it (`Barriers`).
        */
-      return traveller.packKnown === true ? null : UNEVALUATED;
+      return held === 'absent' ? null : UNEVALUATED;
     }
 
     case 'level':
@@ -4247,8 +4262,9 @@ export class Router {
     const wanted = walk.pulled
       .map((lever) => lever.item)
       .filter((item): item is number => item !== undefined);
-    if (wanted.length === 0 || wanted.every((item) => traveller.keys?.includes(item))) return open;
-    return traveller.packKnown === true ? null : open + UNEVALUATED;
+    const held = wanted.map((item) => packHolds(traveller, item));
+    if (held.every((answer) => answer === 'held')) return open;
+    return held.includes('absent') ? null : open + UNEVALUATED;
   }
 
   /**

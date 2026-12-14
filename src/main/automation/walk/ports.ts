@@ -163,6 +163,12 @@ export interface WalkerEvents {
    */
   keyToUse?(keyId: number): string | null;
   /**
+   * The key `keyToUse` named had no effect at the door. True when that rules
+   * the row out for a shared name on the ring (`KeyDoubts`), so the next plan
+   * goes round the door or fetches the key.
+   */
+  keyRefused?(keyId: number, name: string): boolean;
+  /**
    * Leading, sends a party member at the way ahead (`PartyHands`, todo 86):
    * `@disarm`, `@pick` or `@bash` to a mudengine member, `@do` with the
    * command to another client. False when nothing went. The answer comes back

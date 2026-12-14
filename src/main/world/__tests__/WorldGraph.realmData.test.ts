@@ -569,7 +569,7 @@ describe('the real realm data', () => {
    * why the other half cannot be written yet.
    */
   it.runIf(available)('waves a character carrying the rope through the rope gates', () => {
-    const rope = graph!.itemIdsCarried([{ name: 'rope and grapple' }]);
+    const rope = graph!.packRows([{ name: 'rope and grapple' }]).rows;
     expect(rope).toEqual([191]);
     const gated = [...graph!.everyRoom()]
       .flatMap((room) => room.exits)
@@ -588,9 +588,9 @@ describe('the real realm data', () => {
 
     // A name two rows share says which *kind* of thing is in the pack and not
     // which row, so it says nothing at all rather than picking one.
-    expect(graph!.itemIdsCarried([{ name: 'iron key' }])).toEqual([]);
+    expect(graph!.packRows([{ name: 'iron key' }]).rows).toEqual([]);
     // And the listing's own marks come off first.
-    expect(graph!.itemIdsCarried([{ name: 'rope and grapple (Readied)' }])).toEqual([191]);
+    expect(graph!.packRows([{ name: 'rope and grapple (Readied)' }]).rows).toEqual([191]);
   });
 
   /*
@@ -630,7 +630,7 @@ describe('the real realm data', () => {
     const north = graph!.get(1, 1309)?.exits.find((exit) => exit.direction === 'n');
     expect(north?.requirement?.raw).toBe('Key: 177');
 
-    const carried = graph!.itemIdsCarried([{ name: 'bone key' }, { name: 'bone key' }]);
+    const carried = graph!.packRows([{ name: 'bone key' }, { name: 'bone key' }]).rows;
     expect(carried).toEqual([177]);
     expect(edgePenalty(north!.requirement, { keys: carried, packKnown: true })).toBe(0);
 
@@ -640,7 +640,7 @@ describe('the real realm data', () => {
      * as a wall — which is the whole of *unable to route because missing key
      * but I have the key*.
      */
-    expect(graph!.itemIdsCarried([{ name: '2 bone key' }])).toEqual([]);
+    expect(graph!.packRows([{ name: '2 bone key' }]).rows).toEqual([]);
     expect(edgePenalty(north!.requirement, { keys: [], packKnown: true })).toBeNull();
     expect(edgeBlock(north!.requirement, { keys: [], packKnown: true })?.kind).toBe('key');
   });

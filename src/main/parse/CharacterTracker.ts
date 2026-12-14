@@ -1863,6 +1863,8 @@ export class CharacterTracker {
         return {
           ...s,
           inventory: {
+            // The rows are re-joined at the commit point, like the gear and the sight.
+            ...s.inventory,
             items: this.replayPack(block.seq, carried),
             /*
              * The keys, counted the same way the carried half is: `2 bone key`
@@ -1880,10 +1882,7 @@ export class CharacterTracker {
             encumbranceWord: g['encumbranceWord']?.trim() || null,
             // The listing landed: from here the pack is a fact rather than a
             // silence, and an exit that wants something in it can be judged.
-            listedAt: block.at,
-            // Re-joined at the commit point, like the gear and the sight: the
-            // rows this listing's own names resolve to are not known here.
-            rows: s.inventory.rows
+            listedAt: block.at
           }
         };
       }

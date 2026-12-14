@@ -98,7 +98,7 @@ export interface BarriersWalk extends Pick<
 
 export type BarriersEvents = Pick<
   WalkerEvents,
-  'notice' | 'keyToUse' | 'refused' | 'opened' | 'stateNow' | 'pendingMoves'
+  'notice' | 'keyToUse' | 'keyRefused' | 'refused' | 'opened' | 'stateNow' | 'pendingMoves'
 >;
 
 /** The lever rungs, which are the last on the ladder, and the pulls spent at the step. */
@@ -140,6 +140,8 @@ export class Barriers {
    * re-locks behind the character on its own timer.
    */
   private keyed = false;
+  /** The row the key on the wire was sent as, so a refusal can say which row it was not. */
+  private keyTried: { id: number; name: string } | null = null;
   private locked = false;
   /**
    * The doors this session has heard `The door is locked.` at, by `from|direction`
@@ -289,7 +291,16 @@ export class Barriers {
    *   that was not there.
    */
   onForcingFailed(kind: Exclude<Forcing, 'open'>): void {
-    if (this.forcing === kind) this.forceAgainOrHold();
+    if (this.forcing !== kind) return;
+    if (kind === 'key' && this.keyTried !== null) {
+      // Said before the next rung goes out, and only where a shared name's row was ruled out.
+      const { id, name } = this.keyTried;
+      this.keyTried = null;
+      if (this.events.keyRefused?.(id, name) === true) {
+        this.events.notice?.(t('automation.walk.keyNotThisOne', { name }));
+      }
+    }
+    this.forceAgainOrHold();
   }
 
   /**
@@ -950,6 +961,7 @@ export class Barriers {
       const name = this.events.keyToUse?.(need.keyId);
       if (name !== null && name !== undefined) {
         this.keyed = true;
+        this.keyTried = { id: need.keyId, name };
         this.sendForcing('key', `use ${name} ${step.direction}`, step, barrier);
         return true;
       }
@@ -1228,6 +1240,7 @@ export class Barriers {
     this.bashed = 0;
     this.picked = 0;
     this.keyed = false;
+    this.keyTried = null;
     this.searched = 0;
     this.searchSaidAt = 0;
     this.searchOffSaid = false;

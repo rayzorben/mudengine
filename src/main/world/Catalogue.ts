@@ -316,11 +316,37 @@ export class Catalogue {
    * confirmation, not the guess `lost()` makes for want of an index.
    */
   itemIdNamed(name: string): number | null {
-    const key = bareName(name);
-    if (key.length === 0) return null;
-    const exact = this.oneRowNamed(key);
-    if (exact !== null) return exact;
-    return key.endsWith('s') ? this.oneRowNamed(key.slice(0, -1)) : null;
+    for (const key of spellingsOf(bareName(name))) {
+      const row = this.oneRowNamed(key);
+      if (row !== null) return row;
+    }
+    return null;
+  }
+
+  /**
+   * What a listed pack holds: the rows its names settle (`itemIdsCarried`)
+   * and the rows a shared name may be (`itemIdsMaybeCarried`), for
+   * `Inventory.rows` and `Inventory.maybeRows`.
+   */
+  packRows(items: readonly { name: string }[]): { rows: number[]; maybeRows: number[] } {
+    return { rows: this.itemIdsCarried(items), maybeRows: this.itemIdsMaybeCarried(items) };
+  }
+
+  /**
+   * The rows a carried name may be where it is not one row: the candidates
+   * `itemIdsCarried` refuses to pick between, kept so a door whose key is one
+   * of them is tried. `iron key` on a character's ring walled Marble Passage
+   * (2026-12-13): the troll's key shares its name with two inquisitors'.
+   */
+  itemIdsMaybeCarried(items: readonly { name: string }[]): number[] {
+    const ids: number[] = [];
+    for (const item of items) {
+      if (this.itemIdNamed(item.name) !== null) continue;
+      const key = spellingsOf(bareName(item.name)).find((k) => this.itemRowsByName.has(k));
+      const shared = key === undefined ? [] : this.itemRowsByName.get(key)!;
+      for (const id of this.holdableAmong(shared)) if (!ids.includes(id)) ids.push(id);
+    }
+    return ids;
   }
 
   /** One row for this exact spelling, or null for absent and for shared. */
@@ -337,8 +363,13 @@ export class Catalogue {
      * a fixed twin. Only among several: `acid gland` is `Gettable` 0 and a
      * script hands it over, so the flag alone says nothing about a pack.
      */
-    const holdable = rows.filter((id) => this.holdable(id));
+    const holdable = this.holdableAmong(rows);
     return holdable.length === 1 ? holdable[0]! : null;
+  }
+
+  /** The rows among these the realm offers some way to be holding. */
+  private holdableAmong(rows: readonly number[]): number[] {
+    return rows.filter((id) => this.holdable(id));
   }
 
   /** Whether the realm offers any way to be holding this row. See `oneRowNamed`. */
@@ -2651,4 +2682,13 @@ function readItemKind(record: Record<string, unknown>, item: WorldItem): void {
     if (Number.isInteger(armourType)) armour.kind = armourType;
     item.armour = armour;
   }
+}
+
+/**
+ * The spellings a listed name may be filed under: as printed, then without a
+ * trailing `s` (a counted `2 black star keys` against the row `black star key`).
+ * See `itemIdNamed` for why the shorter one is only ever a fallback.
+ */
+function spellingsOf(key: string): string[] {
+  return key.endsWith('s') ? [key, key.slice(0, -1)] : [key];
 }

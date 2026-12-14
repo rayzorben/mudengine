@@ -74,10 +74,10 @@ export function sightJoined(
 /**
  * The realm's rows for what is in the pack. See `Inventory.rows`.
  *
- * The join is `itemIdsCarried`'s, which is the rule that refuses a shared
- * name — so this states rows the pack can only be holding, and says nothing
- * about the rest. A realm with no data joins nothing, which reads exactly as
- * a pack of things the realm has never heard of.
+ * The join is `packRows`'s, which refuses to pick a row for a shared name:
+ * `rows` are the rows the pack can only be holding and `maybeRows` the
+ * candidates of a shared name. A realm with no data joins nothing, which
+ * reads exactly as a pack of things the realm has never heard of.
  *
  * The equality check is what keeps the state stable: `replayPack` rebuilds
  * the array on every listing and a fresh `rows` beside an unchanged pack
@@ -85,15 +85,17 @@ export function sightJoined(
  */
 export function withPackRows(
   s: CharacterState,
-  world: Pick<WorldGraph, 'itemIdsCarried'> | undefined
+  world: Pick<WorldGraph, 'packRows'> | undefined
 ): CharacterState {
-  const rows =
-    world === undefined
-      ? []
-      : world.itemIdsCarried([...s.inventory.items, ...s.inventory.keys.map((name) => ({ name }))]);
-  const held = s.inventory.rows;
-  if (rows.length === held.length && rows.every((id, at) => id === held[at])) return s;
-  return { ...s, inventory: { ...s.inventory, rows } };
+  const listed = [...s.inventory.items, ...s.inventory.keys.map((name) => ({ name }))];
+  const { rows, maybeRows } =
+    world === undefined ? { rows: [], maybeRows: [] } : world.packRows(listed);
+  if (sameRows(rows, s.inventory.rows) && sameRows(maybeRows, s.inventory.maybeRows)) return s;
+  return { ...s, inventory: { ...s.inventory, rows, maybeRows } };
+}
+
+function sameRows(a: readonly number[], b: readonly number[]): boolean {
+  return a.length === b.length && a.every((id, at) => id === b[at]);
 }
 
 /**

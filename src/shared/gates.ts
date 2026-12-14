@@ -240,6 +240,8 @@ export interface GateFacts {
   evil?: number | null;
   /** Item row ids carried; `packKnown` once a listing has said what that is. */
   keys?: readonly number[];
+  /** Rows a shared listed name may be (`Inventory.maybeRows`); none of them is `absent`. */
+  maybeKeys?: readonly number[];
   packKnown?: boolean;
   counters?: { sums: Readonly<Record<number, number>>; complete: boolean } | null;
   spellsUp?: readonly number[];
@@ -260,6 +262,23 @@ export interface GateFacts {
    * `Room.cs:126`). None listed settles nothing: a hidden one still counts.
    */
   monstersHere?: boolean;
+}
+
+export type PackAnswer = 'held' | 'absent' | 'unknown';
+
+/**
+ * Whether the pack holds an item row: `held`, `absent` only for a listed
+ * pack with no listed name that could be the row, and `unknown` for an
+ * unlisted pack or a shared name that may be it (`Inventory.maybeRows`).
+ * The one reading of the pack every keyed door and item gate asks.
+ */
+export function packHolds(
+  facts: Pick<GateFacts, 'keys' | 'maybeKeys' | 'packKnown'>,
+  item: number
+): PackAnswer {
+  if (facts.keys?.includes(item) === true) return 'held';
+  if (facts.packKnown !== true || facts.maybeKeys?.includes(item) === true) return 'unknown';
+  return 'absent';
 }
 
 /**
@@ -321,10 +340,10 @@ export function judge(gate: Gate, facts: GateFacts): Verdict {
     }
     case 'carry':
     case 'lack': {
-      const held = facts.keys?.includes(gate.item) === true;
-      if (held)
+      const held = packHolds(facts, gate.item);
+      if (held === 'held')
         return gate.kind === 'carry' ? 'pass' : { needs: { kind: 'drop', item: gate.item } };
-      if (facts.packKnown !== true) return 'unknown';
+      if (held === 'unknown') return 'unknown';
       return gate.kind === 'lack' ? 'pass' : { needs: { kind: 'item', item: gate.item } };
     }
     case 'floor':

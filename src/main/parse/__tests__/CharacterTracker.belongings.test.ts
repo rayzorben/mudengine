@@ -662,7 +662,7 @@ describe.runIf(realm !== null && realm.size > 0)('the pack, as realm rows', () =
   /* The refusal the whole join is built on: a name several rows share says
      which *kind* of thing is carried, never which row. */
   it('says nothing about a name the realm places more than once', () => {
-    const shared = realm!.itemIdsCarried([{ name: 'iron key' }]);
+    const shared = realm!.packRows([{ name: 'iron key' }]).rows;
     expect(shared).toEqual([]);
   });
 });

@@ -79,6 +79,7 @@ function make(
     ways: () => [NORTH],
     carried: (state) => ({
       keys: state.inventory.items.flatMap((item) => (item.name === 'bone key' ? [BONE_KEY] : [])),
+      maybeKeys: [],
       packKnown: state.inventory.listedAt !== null
     }),
     // The realm places the key and nothing else on that floor.

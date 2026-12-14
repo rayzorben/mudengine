@@ -359,8 +359,8 @@ export class WorldGraph {
   // each reads, and why, is `Catalogue.ts`, under the section it belongs to.
   // ---------------------------------------------------------------------
 
-  itemIdsCarried(items: Parameters<Catalogue['itemIdsCarried']>[0]): number[] {
-    return this.catalogue.itemIdsCarried(items);
+  packRows(items: Parameters<Catalogue['packRows']>[0]): ReturnType<Catalogue['packRows']> {
+    return this.catalogue.packRows(items);
   }
 
   itemIdNamed(name: string): number | null {

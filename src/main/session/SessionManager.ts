@@ -877,7 +877,7 @@ export class SessionManager {
       regrouping: (state) => this.travel.waitsForParty(state),
       sneakersHere: (state) => this.errands.sneakers(state),
       sneakGivenUp,
-      keyToUse: (keyId) => this.errands.keyToUse(keyId),
+      ...this.errands.keyHands,
       askHand: (name, job, direction) => this.remotes.askHand(name, job, direction),
       notice,
       progress: (progress) => {

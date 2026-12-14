@@ -804,7 +804,7 @@ export interface Inventory {
    * By *name*, because a name is all the wire ever gives, and refused where
    * the name is shared: `iron key` is three rows and saying which one is in
    * the pack would be the coin toss the router declines everywhere else
-   * (`WorldGraph.itemIdsCarried`). Joined at the one place a state is
+   * (`WorldGraph.packRows`). Joined at the one place a state is
    * committed, the way `sight` and `loadout` are, so a thing picked up counts
    * from the sentence that announced it rather than from the next `i`.
    *
@@ -814,6 +814,13 @@ export interface Inventory {
    * absence would be taken as *not carried*.
    */
   rows: number[];
+  /**
+   * The rows a listed name may be where the name is shared, the candidates
+   * `rows` refuses to pick between. One of them is perhaps carried, which is
+   * neither yes nor no: a door keyed to one of them is tried
+   * (`packHolds`).
+   */
+  maybeRows: number[];
 }
 
 /**
@@ -1882,7 +1889,8 @@ export const EMPTY_CHARACTER: CharacterState = {
     encumbranceMax: null,
     encumbranceWord: null,
     listedAt: null,
-    rows: []
+    rows: [],
+    maybeRows: []
   },
   online: [],
   shopListing: null,

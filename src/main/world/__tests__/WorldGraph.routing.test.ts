@@ -165,6 +165,22 @@ describe('edgePenalty', () => {
     expect(edgeBlock(req, {})).toBeNull();
   });
 
+  /*
+   * `iron key` on the ring is three rows, one of them the troll's that Marble
+   * Passage asks for (2026-12-13): the door is tried until the
+   * server says that ring's key is not this one.
+   */
+  it('tries a keyed door whose key a shared name on the ring may be', () => {
+    const req = { kind: 'key' as const, raw: 'Key: 338', keyId: 338 };
+    const ring = { keys: [], maybeKeys: [338, 1532, 1945], packKnown: true };
+    expect(edgePenalty(req, ring)).toBe(60);
+    expect(edgeBlock(req, ring)).toBeNull();
+    expect(edgeBlock(req, { ...ring, maybeKeys: [1532, 1945] })).toEqual({
+      kind: 'key',
+      requirement: req
+    });
+  });
+
   it('allows a keyed door when the key is carried', () => {
     const req = { kind: 'key' as const, raw: 'Key: 1124', keyId: 1124 };
     expect(edgePenalty(req, { keys: [1124] })).toBe(0);

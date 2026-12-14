@@ -184,7 +184,7 @@ export interface HostTripParts extends CollectParts {
   modules(): CollectModules & {
     errands: SaleModules['errands'] & ReturnType<SellDeskParts['modules']>['errands'];
     world:
-      | (Pick<WorldGraph, 'byId' | 'shop' | 'item' | 'banks' | 'itemIdsCarried' | 'spellById'> &
+      | (Pick<WorldGraph, 'byId' | 'shop' | 'item' | 'banks' | 'packRows' | 'spellById'> &
           Pick<WorldGraph, 'mob' | 'lairRoomsOf' | 'sweepTo' | 'beyond'> &
           NonNullable<OutgrownPlannerModules['world']>)
       | undefined;
@@ -382,7 +382,7 @@ function cashRunPlanner(parts: HostTripParts): CashRunPlanner {
     tokens: (state) => {
       const graph = world();
       if (graph === undefined) return [];
-      return graph.itemIdsCarried(state.inventory.items).flatMap((id) => {
+      return graph.packRows(state.inventory.items).rows.flatMap((id) => {
         const item = graph.item(id);
         // A landing outside the dataset is a hole in the data, as for the router's portal.
         const lands =

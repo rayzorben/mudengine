@@ -209,6 +209,14 @@ describe('the one judge', () => {
     expect(judge({ kind: 'carry', item: 1 }, { keys: [1] })).toBe('pass');
   });
 
+  it('leaves an item a shared name in a listed pack may be unread', () => {
+    const facts = { packKnown: true, keys: [], maybeKeys: [338, 1945] };
+    expect(judge({ kind: 'carry', item: 338 }, facts)).toBe('unknown');
+    expect(judge({ kind: 'carry', item: 1532 }, facts)).toEqual({
+      needs: { kind: 'item', item: 1532 }
+    });
+  });
+
   it('judges a way by all its gates: a failure first, then a need, then unread', () => {
     const level: Gate = { kind: 'level', min: 20 };
     const cls: Gate = { kind: 'class', id: 1, is: true };

@@ -132,7 +132,7 @@ const CEILINGS: Readonly<Record<string, number>> = {
   // Lowered by the refused command's room and fight, out whole (`notHere.ts`), as presence came.
   // Lowered by the sight join's gate, out to `joins.sightJoined` as starlight came (2026-12-10).
   // Lowered by the record's totals, read by `recalledTally` in `parse/tally.ts` (2026-12-11).
-  'src/main/parse/CharacterTracker.ts': 2430,
+  'src/main/parse/CharacterTracker.ts': 2429,
   // Lowered by handing the settings screen its api whole (todo 03).
   // Lowered by the strips' cards and the drag's marks, out whole (`StripCards`,
   // `DragMarks`), and the rail's grid (`RailGrid`, todo 09).
