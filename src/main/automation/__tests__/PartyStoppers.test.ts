@@ -114,6 +114,37 @@ describe('asking the party what stops the river', () => {
     expect(asked).toEqual(['Rand @have log raft', 'Rand @have log raft']);
   });
 
+  it('holds a member carrying what they were handed, never asking MegaMUD again', () => {
+    // Festus and Killa, 2026-12-13: Killa's MegaMUD said {no} behind each of four rafts handed over.
+    party.settle(RIVER, ['Killa']);
+    heard('Killa', '{no}');
+    heard('Killa', '{no}');
+    expect(party.settle(RIVER, ['Killa']).answers.get('Killa')).toEqual({ kind: 'lacks' });
+    party.gave('Killa', 690);
+    const asks = asked.length;
+    expect(party.settle(RIVER, ['Killa']).answers.get('Killa')).toEqual({ kind: 'has', item: 690 });
+    // Another spell the raft stops is answered by the same hand-over.
+    const rapids = wayQuestion({
+      spell: 754,
+      name: 'rapids',
+      items: [{ id: 690, name: 'log raft' }]
+    });
+    expect(party.settle(rapids, ['Killa'])).toEqual({
+      asking: [],
+      answers: new Map([['Killa', { kind: 'has', item: 690 }]])
+    });
+    // A walk asking again after the Get (`PartyKeys.consider`) keeps the hand-over.
+    party.drop('Killa', RIVER.key);
+    expect(party.settle(RIVER, ['Killa']).answers.get('Killa')).toEqual({ kind: 'has', item: 690 });
+    expect(asked).toHaveLength(asks);
+    // A quest step may have taken it, and leaving the party forgets it.
+    party.used('Killa', rapids);
+    expect(party.settle(RIVER, ['Killa']).asking).toEqual(['Killa']);
+    party.gave('Killa', 690);
+    party.forget('Killa');
+    expect(party.settle(RIVER, ['Killa']).asking).toEqual(['Killa']);
+  });
+
   it('records silence where the queue would not ask', () => {
     const held = new PartyStoppers({ ask: () => false, runsThisClient: () => false });
     expect(held.settle(RIVER, ['Rand']).answers.get('Rand')).toEqual({ kind: 'silent' });

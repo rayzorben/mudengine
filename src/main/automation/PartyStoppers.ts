@@ -1,15 +1,15 @@
 /**
  * A leader's question to each party member about what they carry: what stops
  * a room's spell on the way (todo 20261021-1200-01), or what a quest step
- * takes (`QuestParty`): `@stoppers 690,691,1181,3609` to a
- * member whose `@version` named this client, answered `{yes: 690}` or
- * `{no}`; `@have <name>` per item, in the realm's order, to anyone else,
- * stopping at the first `{yes: 1}` (the captured shape). An answer is kept
- * until the member leaves the party or is handed a copy (`forget`); silence
- * past `tuning.remotes.stopperReplyMs` from the server's `Telepath Sent` is
- * `silent`, never read as carried or lacking. `@wealth` is asked the same
- * way, lapsing at `remotes.replyMs`. Composed by `Remotes`, which sends and
- * reads for it. `mudengine-automation` › `parts/remotes.md`.
+ * takes (`QuestParty`): `@stoppers 690,691,1181,3609` to a member whose
+ * `@version` named this client, answered `{yes: 690}` or `{no}`; `@have
+ * <name>` per item, in the realm's order, to anyone else, stopping at the
+ * first `{yes: 1}` (captured). An answer is kept until the member leaves the
+ * party (`forget`); a copy handed over is carried and never asked about
+ * (`gave`), since MegaMUD answers `@have` from its last `i`. Silence past
+ * `tuning.remotes.stopperReplyMs` from the server's `Telepath Sent` is
+ * `silent`, never carried or lacking. `@wealth` lapses at `remotes.replyMs`.
+ * Composed by `Remotes`. `mudengine-automation` › `parts/remotes.md`.
  */
 import { t } from '../app/i18n';
 import { tuning } from '../app/tuning';
@@ -59,6 +59,8 @@ interface Pending {
 export class PartyStoppers {
   /** Each member's answer per question, by `playerKey`. */
   private readonly answers = new Map<string, Map<string, StopperAnswer>>();
+  /** The items each member was handed by this character, by `playerKey`. */
+  private readonly handed = new Map<string, Set<number>>();
   private readonly pending = new Map<string, Pending>();
   /** `@wealth` out to a member, by key, since when. */
   private readonly wealthAsked = new Map<string, { who: string; at: number }>();
@@ -82,6 +84,12 @@ export class PartyStoppers {
     const answers = new Map<string, StopperAnswer>();
     for (const who of members) {
       const key = playerKey(who);
+      const given = this.handed.get(key);
+      const held = question.items.find((item) => given?.has(item.id) === true);
+      if (held !== undefined) {
+        answers.set(who, { kind: 'has', item: held.id });
+        continue;
+      }
       const known = this.answers.get(key)?.get(question.key);
       if (known !== undefined) {
         answers.set(who, known);
@@ -112,18 +120,34 @@ export class PartyStoppers {
     return this.purses.get(playerKey(who));
   }
 
-  /** Forgets what a member answered, so the next `settle` asks again: they left, or were handed a copy. */
+  /** Forgets what a member answered and was handed, so the next `settle` asks again: they left. */
   forget(who: string): void {
     const key = playerKey(who);
     this.answers.delete(key);
+    this.handed.delete(key);
     this.pending.delete(key);
     this.wealthAsked.delete(key);
     this.purses.delete(key);
   }
 
-  /** Forgets one answer, so the next `settle` asks it again: a quest step may have taken the item. */
+  /** `You give <item> to <who>.`: the member carries it, whatever their own client last listed. */
+  gave(who: string, item: number): void {
+    const key = playerKey(who);
+    const given = this.handed.get(key) ?? new Set<number>();
+    given.add(item);
+    this.handed.set(key, given);
+  }
+
+  /** Forgets one answer, so the next `settle` asks again unless the member was handed one. */
   drop(who: string, question: string): void {
     this.answers.get(playerKey(who))?.delete(question);
+  }
+
+  /** Forgets one answer and the hand-overs it names: a quest step may have taken the item. */
+  used(who: string, question: CarryQuestion): void {
+    this.drop(who, question.key);
+    const given = this.handed.get(playerKey(who));
+    for (const item of question.items) given?.delete(item.id);
   }
 
   /** A reply from `from`, read against the question out to them. Whether it was read. */
@@ -198,6 +222,7 @@ export class PartyStoppers {
 
   reset(): void {
     this.answers.clear();
+    this.handed.clear();
     this.pending.clear();
     this.wealthAsked.clear();
     this.purses.clear();

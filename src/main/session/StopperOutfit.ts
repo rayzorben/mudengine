@@ -3,9 +3,10 @@
  * starts (todo 20261021-1200-01). Before a route or a lap the leader asks
  * each joined member (`PartyStoppers`); a member with none is bought one with
  * the leader's own copy where the purse and the banks cover it (`Supplies`)
- * and handed it at the counter; else the member is asked their wealth and
- * told `@do buy <item>` there, and asked again. A member short refuses the
- * walk naming who and what (the user, 2026-10-21); a member silent past
+ * and handed it at the counter, carried from then on; else the member is
+ * asked their wealth and told `@do buy <item>` there, and asked again. A
+ * member short refuses the walk naming who and what (the user, 2026-10-21);
+ * a member silent past
  * `remotes.stopperReplyMs` is walked on with, said (the user, 2026-12-09).
  * One want at a time, then the walk is asked for again (`retry`). An item an
  * exit asks of everyone is bought the same way once the player chooses it
@@ -49,7 +50,7 @@ export type OutfitVerdict =
   { kind: 'go' } | { kind: 'held'; said: string } | { kind: 'refused'; why: string };
 
 export interface StopperOutfitParts {
-  stoppers: Pick<PartyStoppers, 'settle' | 'askWealth' | 'purseOf' | 'forget' | 'sweep'>;
+  stoppers: Pick<PartyStoppers, 'settle' | 'askWealth' | 'purseOf' | 'forget' | 'gave' | 'sweep'>;
   /** The nearest counter selling any of these items from where the character stands, or null. */
   counterFor(items: readonly number[]): StopperCounter | null;
   /** What one costs at that counter in copper before charm; null where unsaid. */
@@ -193,7 +194,10 @@ export class StopperOutfit {
     if (phase.kind !== 'handing' || phase.given === null || block.type !== 'user-gives') return;
     const target = block.groups['target'];
     if (target === undefined || playerKey(target) !== playerKey(phase.given)) return;
-    this.parts.stoppers.forget(phase.given);
+    // `You give 20 gold to Killa.` is a give too, and hands over no raft.
+    const item = block.groups['item']?.toLowerCase();
+    if (item !== phase.buy.counter.item.name.toLowerCase()) return;
+    this.parts.stoppers.gave(phase.given, phase.buy.counter.item.id);
     this.parts.notice(
       t('automation.stoppers.handed', { who: phase.given, item: phase.buy.counter.item.name }),
       KIND

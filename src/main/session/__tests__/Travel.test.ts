@@ -196,6 +196,7 @@ function travel(
         askWealth: vi.fn<TravelParts['remotes']['stoppers']['askWealth']>(() => true),
         purseOf: vi.fn<TravelParts['remotes']['stoppers']['purseOf']>(() => undefined),
         forget: vi.fn(),
+        gave: vi.fn(),
         drop: vi.fn(),
         sweep: vi.fn()
       },

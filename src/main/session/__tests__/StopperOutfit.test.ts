@@ -89,6 +89,7 @@ let fetching: boolean;
 let retried: number;
 let now: number;
 let forgotten: string[];
+let given: string[];
 let outfit: StopperOutfit;
 let parts: StopperOutfitParts;
 
@@ -104,6 +105,7 @@ beforeEach(() => {
   retried = 0;
   now = START;
   forgotten = [];
+  given = [];
   parts = {
     stoppers: {
       settle: (_question, members) => ({
@@ -116,6 +118,11 @@ beforeEach(() => {
       },
       purseOf: (who) => purses.get(who),
       forget: (who) => void forgotten.push(who),
+      // A copy handed over is carried from then on, as `PartyStoppers.settle` answers it.
+      gave: (who, item) => {
+        given.push(`${who} ${item}`);
+        answers.set(who, { kind: 'has', item });
+      },
       // Past the deadline everyone still asked has lapsed, as `PartyStoppers.sweep` does.
       sweep: (at) => {
         if (at - START <= DEFAULT_INTERNAL.tuning.remotes.stopperReplyMs) return;
@@ -206,7 +213,7 @@ describe('outfitting the party against the river', () => {
     expect(fetched).toEqual([{ name: 'log raft', min: 2, max: 2, shop: 'Boat Launch' }]);
   });
 
-  it('buys a raft for a member who lacks one, hands it over here, and walks on once they say so', () => {
+  it('buys a raft for a member who lacks one, hands it over here, and walks on without asking again', () => {
     answers.set('Brakkle', { kind: 'lacks' });
     const price = chargedInCopper(RAFT_COPPER, EMPTY_CHARACTER.progress.charm);
     expect(outfit.consider([RIVER], leading({ rafts: 1 }), false, retry)).toEqual({
@@ -226,11 +233,17 @@ describe('outfitting the party against the river', () => {
     fetching = false;
     outfit.onCharacter(leading({ rafts: 2 }));
     expect(sent).toEqual(['give log raft to Brakkle']);
+    // Coins given in the window hand over no raft.
+    outfit.onBlock({
+      type: 'user-gives',
+      groups: { count: '20', coin: 'gold', target: 'Brakkle' }
+    } as unknown as Block);
+    expect(given).toEqual([]);
     outfit.onBlock(gave('Brakkle'));
-    expect(forgotten).toEqual(['Brakkle']);
-    // Asked again after the hand-over, and now carrying one.
-    answers.set('Brakkle', { kind: 'has', item: 690 });
+    expect(given).toEqual([`Brakkle ${LAUNCH.item.id}`]);
+    expect(forgotten).toEqual([]);
     outfit.onCharacter(leading({ rafts: 1 }));
+    expect(sent).toEqual(['give log raft to Brakkle']);
     expect(retried).toBe(1);
     expect(outfit.busy).toBe(false);
     expect(notices.at(-1)).toBe(t('automation.stoppers.settled'));

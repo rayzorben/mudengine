@@ -20,7 +20,7 @@ import type { Remotes } from './Remotes';
 
 /** What the run needs of the remotes: the carry question and a member's `@do`. */
 export type QuestPartyRemotes = Pick<Remotes, 'ask'> & {
-  readonly stoppers: Pick<Remotes['stoppers'], 'settle' | 'drop'>;
+  readonly stoppers: Pick<Remotes['stoppers'], 'settle' | 'used'>;
 };
 
 /** The key every relayed line goes out under, so a run that stops can take them back. */
@@ -82,7 +82,7 @@ export class QuestParty {
     const { stoppers } = this.remotes();
     if (this.asked !== step) {
       // The last step may have taken the item, so what a member said before is stale.
-      for (const question of questions) for (const who of present) stoppers.drop(who, question.key);
+      for (const question of questions) for (const who of present) stoppers.used(who, question);
       this.asked = step;
       this.told.clear();
     }
