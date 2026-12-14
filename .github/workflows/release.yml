@@ -343,7 +343,7 @@ jobs:
         run: ls -lh artifacts
 
       # `gh` is on the runner and needs no third-party action. Published
-      # outright: it was `--draft` so somebody read the notes before it was
+      # once the assets are up: it was `--draft` so somebody read the notes before it was
       # announced, and the cost was that a draft never appears on the
       # repository's front page — v0.5.0 sat there as one, and the front page
       # showed no release at all. The page opens with
@@ -389,6 +389,25 @@ jobs:
           nothing else reads it.
           NOTES
 
-          gh release create "$tag" artifacts/* \
+          # uploads.github.com drops an upload that stalls with "HTTP 408:
+          # Upload body timed out due to inactivity" (v0.14.7's win-x64.zip,
+          # 2026-12-14). One `gh release create` with every asset lost the
+          # whole release to it, so each asset is uploaded and retried on its
+          # own. The draft lasts only until the last upload, and a rerun finds
+          # it (or the published release) and uploads over what is there.
+          if ! gh release view "$tag" >/dev/null 2>&1; then
+            gh release create "$tag" --draft \
+              --title "mudengine $version" \
+              --notes-file notes.md
+          fi
+          for asset in artifacts/*; do
+            for try in 1 2 3; do
+              gh release upload "$tag" "$asset" --clobber && break
+              [ "$try" = 3 ] && exit 1
+              echo "::warning::upload of ${asset} failed (try ${try}), retrying"
+              sleep $((try * 20))
+            done
+          done
+          gh release edit "$tag" --draft=false \
             --title "mudengine $version" \
             --notes-file notes.md
