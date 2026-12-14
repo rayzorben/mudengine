@@ -570,19 +570,16 @@ function keyedRoute(realm: PlanRealm, made: Extract<Plan, { kind: 'plan' }>): Ro
 /** A last walk nothing reaches, for a plan whose most direct way on is shut. */
 const NO_WALK: Route = { steps: [], cost: 0, blocked: true };
 
-/** How many moves a way walks once its fetches are done: the whole of a way that fetches nothing. */
-function movesAfterFetches(route: Route): number {
-  return movesOf(route.steps.slice(route.fetches?.at(-1)?.after ?? 0));
-}
-
 /**
  * The most direct way through doors the pack holds no key for (the user,
- * 2026-12-10): the fewest moves holding every key the realm names, where
- * that is fewer than `under`, with each key it uses fetched first and the
- * walk on from the last of them the fewest moves again. A key that cannot be
- * had is left out and the way asked again, `DIRECT_TRIES` times at most, so
- * one door nobody opens does not hide a longer way whose key is sold. Null
- * where no such way is shorter or it uses no key the pack lacks.
+ * 2026-12-10): the fewest moves holding every key the realm names, with each
+ * key it uses fetched first and the walk on from the last of them the fewest
+ * moves again, where all of that together is fewer than `under` (Ray,
+ * 2026-12-14: 292 steps with the fetches was shown as more direct than 157).
+ * A key that cannot be had is left out and the way asked again,
+ * `DIRECT_TRIES` times at most, so one door nobody opens does not hide a
+ * longer way whose key is sold. Null where no such way is shorter or it uses
+ * no key the pack lacks.
  */
 function directOffer(
   realm: PlanRealm,
@@ -620,7 +617,8 @@ function directOffer(
       continue;
     }
     const keyed = keyedRoute(realm, made);
-    if (keyed === null) return null;
+    // The fetches walked count: the way itself was fewer, the walk to its keys may not be.
+    if (keyed === null || movesOf(keyed.steps) >= under) return null;
     // What the rooms of the walk on cast rides with it, so a reader can tick what stops it.
     const walkOn = made.steps.at(-1);
     const hazards = walkOn?.kind === 'walk' ? walkOn.route.hazards : undefined;
@@ -637,7 +635,7 @@ const DIRECT_TRIES = 3;
  * keys can be had, where that is fewer moves (`directOffer`), else the
  * router's own fewest moves with what is held (`Route.direct`), if any.
  * What it has to beat is the fewest moves walked with what is held, else the
- * plan's walk once its keys are fetched (`keyed`), else nothing. Two rooms
+ * plan's walk with its fetches (`keyed`), else nothing. Two rooms
  * nothing joins are not searched again.
  */
 function mostDirect(
@@ -651,7 +649,7 @@ function mostDirect(
 ): Route | undefined {
   if ((direct.blocks ?? []).some((block) => block.kind === 'unreachable')) return undefined;
   const beaten = walkable(direct) ? (direct.direct ?? direct) : keyed;
-  const under = beaten === null ? Infinity : movesAfterFetches(beaten);
+  const under = beaten === null ? Infinity : movesOf(beaten.steps);
   return directOffer(realm, oracle, from, to, traveller, under) ?? direct.direct;
 }
 

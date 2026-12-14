@@ -688,6 +688,32 @@ describe('a walk with what is held now', () => {
       expect(read.direct?.steps.map((each) => each.to)).toEqual(['shop', 'vault']);
     });
 
+    /*
+     * Ray, 2026-12-14: a most direct way of 292 steps beside a plan of 157.
+     * The walk on from the key was the shorter, the walk to fetch it was not.
+     */
+    it('is not offered where the walk to fetch the key makes it the longer way', () => {
+      const far: PlanRealm = {
+        ...sold,
+        route: (from, to, traveller, options) =>
+          to === 'shop'
+            ? {
+                steps: ['f1', 'f2', 'f3', 'f4', 'f5', 'shop'].map((each, i, all) =>
+                  step(i === 0 ? from : all[i - 1]!, each)
+                ),
+                cost: 6,
+                blocked: false
+              }
+            : sold.route(from, to, traveller, options)
+      };
+      const reader = { alternatives: true };
+      // Positive control: with the shop next door, the way through the door is offered.
+      expect(leg(sold, odds(WON), 'here', 'vault', nobody, reader).direct).toBeDefined();
+      const read = leg(far, odds(WON), 'here', 'vault', nobody, reader);
+      expect(read.steps).toHaveLength(6);
+      expect(read.direct).toBeUndefined();
+    });
+
     it('is not looked for on a walk nobody reads', () => {
       expect(leg(sold, odds(WON), 'here', 'vault', nobody).direct).toBeUndefined();
     });
