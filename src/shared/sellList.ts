@@ -41,9 +41,10 @@ export interface SellPick {
  * to, the unworn copies over that row's `keep`. Worn copies are never counted
  * or sold, as for a stash point (`stashPlan`): `sell <name>` takes an unworn
  * copy first and a worn one after. A row naming a prefix several carried
- * names answer to keeps its count of each. A name the supplies list also
- * keeps is never sold below that row's maximum, or a shop trip would buy it
- * and this sell it back on every lap.
+ * names answer to keeps its count of each. A name the supplies list buys is
+ * never sold below that row's maximum, or a shop trip would buy it and this
+ * sell it back on every lap; a row that only collects keeps nothing, since
+ * collecting it to sell is the point.
  */
 export function sellPicks(
   state: CharacterState,
@@ -64,7 +65,7 @@ export function sellPicks(
     const row = sellRowFor(list, item.name);
     if (row === null) continue;
     const supplied = supplyFor(supplies, item.name);
-    const keep = Math.max(row.keep, supplied === null ? 0 : stockCeiling(supplied));
+    const keep = Math.max(row.keep, supplied?.buy === true ? stockCeiling(supplied) : 0);
     if (count > keep) picks.push({ item, count: count - keep });
   }
   return picks;

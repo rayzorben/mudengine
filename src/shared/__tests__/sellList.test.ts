@@ -65,10 +65,25 @@ describe('the auto-sell list', () => {
     expect(sellPicks(state, [{ name: 'torch', keep: 3 }], [])).toEqual([]);
   });
 
-  it('keeps at least the maximum a supplies row names', () => {
+  it('keeps at least the maximum a supplies row buys up to', () => {
     const state = holding([carried('torch'), carried('torch'), carried('torch')]);
     const torches = { ...BOUGHT_ROW, name: 'torch', min: 1, max: 2, shop: '', at: null };
     const picks = sellPicks(state, [{ name: 'torch', keep: 0 }], [torches]);
     expect(picks.map((pick) => pick.count)).toEqual([1]);
+  });
+
+  it('sells what a supplies row only collects, down to the row it is sold by', () => {
+    // Soul's crimson helms, 2026-12-13: collected up to 99 to be sold at Skali's.
+    const state = holding([
+      carried('crimson helm'),
+      carried('crimson helm'),
+      carried('crimson helm')
+    ]);
+    const helms = {
+      ...{ name: 'crimson helm', min: 0, max: 99, shop: '', at: null },
+      ...{ buy: false, doneOnFound: false }
+    };
+    expect(sellPicks(state, [{ name: 'crimson helm', keep: 0 }], [helms])[0]?.count).toBe(3);
+    expect(sellPicks(state, [{ name: 'crimson helm', keep: 1 }], [helms])[0]?.count).toBe(2);
   });
 });

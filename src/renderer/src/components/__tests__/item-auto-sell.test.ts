@@ -62,6 +62,13 @@ describe("the item panel's Auto-sell", () => {
     ]);
   });
 
+  it('stays on when Auto-collect is pressed, so what is picked up is sold', () => {
+    const { sales } = list([{ name: 'rusty sword', keep: 0 }]);
+    act(() => chip('collect').props['onClick']());
+    expect(sales).toEqual([]);
+    expect(chip('sell').props['aria-pressed']).toBe(true);
+  });
+
   it('reads as off where the drop list names the item too', () => {
     list([{ name: 'rusty sword', keep: 0 }], ['rusty sword']);
     expect(chip('sell').props['aria-pressed']).toBe(false);

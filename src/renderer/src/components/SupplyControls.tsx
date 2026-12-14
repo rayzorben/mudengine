@@ -208,9 +208,10 @@ function CountField({
  * it below the minimum, and a bought row is collected too, so it turns
  * collecting on. Auto-drop sheds it whenever carried, so it turns both off:
  * an item on both lists would be picked up by one and dropped by the other.
- * Auto-sell sells it at a shop that buys it, keeping a count, and turns the
- * other three off: a dropped item never reaches a shop, and a collected or
- * bought one would be sold back on every lap.
+ * Auto-sell sells it at a shop that buys it, keeping a count, and turns
+ * Auto-buy and Auto-drop off: a dropped item never reaches a shop, and a
+ * bought one would be sold back on every lap. Auto-collect stays on beside
+ * it, so what is picked up is sold at the next shop.
  */
 const AUTOMATIONS = ['collect', 'buy', 'sell', 'drop'] as const;
 type Automation = (typeof AUTOMATIONS)[number];
@@ -281,7 +282,6 @@ export function SupplyControl({
           return;
         }
         if (dropped) supplies.autoDrop(name, false);
-        if (on.sell) supplies.autoSell(name, null);
         supplies.edit(name, (current) => current ?? newRow(name, false));
         return;
       case 'buy':
@@ -298,7 +298,7 @@ export function SupplyControl({
         );
         return;
       case 'sell':
-        // On sells every copy; main takes it off the auto-drop and supplies lists in the same write.
+        // On sells every copy; main takes it off the auto-drop list and stops buying it in the same write.
         supplies.autoSell(name, on.sell ? null : 0);
         return;
       case 'drop':

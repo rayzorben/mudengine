@@ -2812,8 +2812,8 @@ export class SessionManager {
         this.blessings.onCharacter(state);
         // The pack's blesses, after the casts: the book's bless is the one configured.
         this.invoke.consider(state);
-        // Shedding named junk off the pack listing; it refuses combat and rest itself.
-        this.drop.onCharacter(state);
+        // Drop list, then sell list at a shop here; each refuses combat and rest itself.
+        for (const shed of [this.drop, this.sell]) shed.onCharacter(state);
         // And the coins the player asked to be rid of, off the listing that counts them.
         this.loot.onCharacter(state);
         /*

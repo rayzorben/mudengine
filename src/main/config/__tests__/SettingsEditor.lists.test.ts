@@ -1617,14 +1617,15 @@ describe('the auto-sell list', () => {
     supplies: { ...DEFAULT_CONFIG.automation.supplies, items: [dagger] }
   });
 
-  it('lists the item keeping a count, and takes it off the auto-drop and supplies lists', () => {
+  it('lists the item keeping a count, takes it off the auto-drop list and stops buying it', () => {
     editor.saveProfile('vaelor', draft());
     const result = editor.setAutoSell('vaelor', 'rusty dagger', 2, current([], ['rusty', 'torch']));
     expect(result.ok).toBe(true);
     expect(sellOf('vaelor')).toEqual([{ name: 'rusty dagger', keep: 2 }]);
     const blocks = read('vaelor')['automation'] as Record<string, Record<string, unknown>>;
     expect(blocks['drop']?.['items']).toEqual(['torch']);
-    expect(blocks['supplies']?.['items']).toEqual([]);
+    // Still collected, to be sold: only the buying would sell it back every lap.
+    expect(blocks['supplies']?.['items']).toMatchObject([{ name: 'rusty dagger', buy: false }]);
     // One item a line, as supplies are written.
     expect(fs.readFileSync(home.profile('vaelor').file, 'utf8')).toContain(
       '- { name: rusty dagger, keep: 2 }'

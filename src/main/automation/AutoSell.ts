@@ -48,7 +48,7 @@ export class AutoSell implements SessionModule {
   private kept = new Set<string>();
 
   constructor(
-    /** The sell list, the supplies list for the maximum each row keeps (`sellPicks`), the master switch. */
+    /** The sell list, the supplies list for the maximum each buying row keeps (`sellPicks`), the master switch. */
     private automation: SellBlocks,
     private readonly queue: CommandQueue,
     private readonly counter: SellCounterHere,

@@ -712,8 +712,8 @@ export class SettingsEditor {
    * `current` is the block in effect, since the list a character sells by
    * may be the global one, and the new list is written into the character's
    * file. On also takes the item off the auto-drop list, which would drop it
-   * before any shop was reached, and off the supplies list, which would buy
-   * it back.
+   * before any shop was reached, and turns its supplies row's buying off,
+   * which would buy it back; collecting it stays on, to be sold.
    */
   setAutoSell(
     id: string,
@@ -725,13 +725,16 @@ export class SettingsEditor {
     const missing = this.missing(id);
     if (missing !== null) return missing;
     const dropped = keep !== null && dropListNames(current.drop.items, item);
-    const supplied = keep !== null && supplyFor(current.supplies.items, item) !== null;
+    const bought = keep === null ? null : supplyFor(current.supplies.items, item);
     return this.files.edit(file, {
       mutate: (document) => {
         writeSellRows(document, withSold(current.sell.items, item, keep));
         if (dropped)
           document.setIn([...DROP, 'items'], withDropped(current.drop.items, item, false));
-        if (supplied) writeSupplyItems(document, withSupply(current.supplies.items, item, null));
+        if (bought?.buy === true) {
+          const collected = { ...bought, buy: false };
+          writeSupplyItems(document, withSupply(current.supplies.items, item, collected));
+        }
       }
     });
   }

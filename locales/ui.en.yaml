@@ -5688,7 +5688,8 @@ cards:
         Also picks it up when found.
       autoSell: Auto-sell
       autoSellTooltip: Sold at any shop you stand in that buys it, keeping the count below, unless
-        a quest still needs it. Turns Auto-collect, Auto-buy and Auto-drop off.
+        a quest still needs it. Turns Auto-buy and Auto-drop off; with Auto-collect, what you pick up
+        is sold.
       sellLabel: When sold
       sellKeep: keep
       autoDrop: Auto-drop
