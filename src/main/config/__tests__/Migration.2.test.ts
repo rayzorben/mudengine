@@ -1,11 +1,9 @@
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it } from 'vitest';
 import fs from 'node:fs';
-import os from 'node:os';
 import path from 'node:path';
 import { isMap, isScalar, parse, parseDocument } from 'yaml';
 import { migrateHome } from '../Migration';
 import { DEFAULT_INTERNAL } from '../../../shared/internal';
-import { homeAt, type Home } from '../../app/home';
 import { ACTIONABLE_REMOTES } from '../../../shared/remotes';
 import { DEFAULT_CONFIG } from '../../../shared/config';
 import type { Loop } from '../../../shared/loops';
@@ -1563,11 +1561,10 @@ describe('peers became remotes', () => {
   it('converts a file with the switch off too, because the rename is not optional', () => {
     fs.writeFileSync(at.home.options, 'automation:\n  peers:\n    enabled: false\n', 'utf8');
     migrate();
-    // `statedPartyRemotes` and `statedTheAutoJoin` run behind this one and state their keys into
+    // `statedTheAutoJoin` runs behind this one and states its key into
     // the block it just produced, which is the whole point of running it after.
     expect(remotes()).toEqual({
       enabled: false,
-      party: [...DEFAULT_CONFIG.automation.remotes.party],
       autoJoin: false,
       maxGets: DEFAULT_CONFIG.automation.remotes.maxGets,
       allowRelogAndPanic: false
@@ -1626,114 +1623,10 @@ describe('peers became remotes', () => {
     expect(automation.peers).toBeUndefined();
     expect(automation.remotes).toEqual({
       enabled: false,
-      party: [...DEFAULT_CONFIG.automation.remotes.party],
       autoJoin: false,
       maxGets: DEFAULT_CONFIG.automation.remotes.maxGets,
       allowRelogAndPanic: false
     });
-  });
-});
-
-/*
- * The party list ships non-empty, so a file that predates it takes the default
- * and says nothing about why. `reconcileWithTemplate` fills an absent top-level
- * block and never reaches inside one, so nothing else would ever put it there.
- */
-describe('the party remotes list is stated in the options file', () => {
-  let home: Home;
-  let dir: string;
-  const said: string[] = [];
-
-  const migrate = (): void =>
-    migrateHome({ home, legacyOptions: [], note: (message) => said.push(message) });
-
-  const remotes = (): Record<string, unknown> =>
-    (parse(fs.readFileSync(home.options, 'utf8')).automation as Record<string, unknown>)[
-      'remotes'
-    ] as Record<string, unknown>;
-
-  beforeEach(() => {
-    said.length = 0;
-    dir = fs.mkdtempSync(path.join(os.tmpdir(), 'mudengine-party-remotes-'));
-    home = homeAt(dir);
-    fs.mkdirSync(path.dirname(home.options), { recursive: true });
-  });
-
-  afterEach(() => fs.rmSync(dir, { recursive: true, force: true }));
-
-  it('writes the shipped list into a block that has everything else', () => {
-    fs.writeFileSync(
-      home.options,
-      'automation:\n  remotes:\n    enabled: true\n    gangpath: false\n    gang: []\n    players: {}\n',
-      'utf8'
-    );
-    migrate();
-    expect(remotes()['party']).toEqual([...DEFAULT_CONFIG.automation.remotes.party]);
-    expect(notesOf(said, 'notices.migration.partyRemotesStated')).toHaveLength(1);
-  });
-
-  it('puts it where the template does — after the gang, before the players', () => {
-    fs.writeFileSync(
-      home.options,
-      'automation:\n  remotes:\n    enabled: true\n    gang: []\n    players: {}\n',
-      'utf8'
-    );
-    migrate();
-    const text = fs.readFileSync(home.options, 'utf8');
-    expect(text.indexOf('gang:')).toBeLessThan(text.indexOf('party:'));
-    expect(text.indexOf('party:')).toBeLessThan(text.indexOf('players:'));
-  });
-
-  it('carries the paragraph that says why a permission list ships non-empty', () => {
-    fs.writeFileSync(home.options, 'automation:\n  remotes:\n    enabled: true\n', 'utf8');
-    migrate();
-    expect(fs.readFileSync(home.options, 'utf8')).toContain('invitation nobody accepted');
-  });
-
-  it('leaves a list somebody pruned on purpose alone, and is safe to run again', () => {
-    /*
-     * Absence is the only thing filled. An empty list is a decision — *my
-     * party gets nothing* — and a migration that grew it back every launch
-     * would be the "a list the user pruned would grow back" failure
-     * `reconcileWithTemplate` refuses by design.
-     */
-    fs.writeFileSync(
-      home.options,
-      'automation:\n  remotes:\n    enabled: true\n    party: []\n',
-      'utf8'
-    );
-    migrate();
-    expect(remotes()['party']).toEqual([]);
-    const after = fs.readFileSync(home.options, 'utf8');
-    migrate();
-    expect(fs.readFileSync(home.options, 'utf8')).toBe(after);
-    expect(notesOf(said, 'notices.migration.partyRemotesStated')).toEqual([]);
-  });
-
-  it('never states it in a character file, which is a sparse overlay', () => {
-    /*
-     * Writing today's default into an overlay pins it against every later
-     * change to the list — `peersBecameRemotes`' own rule, a key the old block
-     * did not state is not stated by the new one, applied to a value.
-     */
-    const scope = home.profile('vaelor');
-    fs.mkdirSync(scope.dir, { recursive: true });
-    fs.writeFileSync(scope.file, 'automation:\n  remotes:\n    enabled: true\n', 'utf8');
-    fs.writeFileSync(home.options, 'ui: {}\n', 'utf8');
-    migrate();
-    expect(fs.readFileSync(scope.file, 'utf8')).not.toContain('party:');
-  });
-
-  it('does nothing to a file with no remotes block at all', () => {
-    // That one is `reconcileWithTemplate`'s: it copies the whole block, party
-    // key and comments and all.
-    fs.writeFileSync(home.options, 'ui: {}\n', 'utf8');
-    migrate();
-    // `ui.rewrites.party` is another migration's and another block's.
-    const file = parse(fs.readFileSync(home.options, 'utf8')) as Record<string, unknown>;
-    expect(
-      (file['automation'] as Record<string, unknown> | undefined)?.['remotes']
-    ).toBeUndefined();
   });
 });
 

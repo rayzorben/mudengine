@@ -978,41 +978,18 @@ export interface RemotesConfig {
   /**
    * Remotes anybody who has **joined this character's party** may use.
    *
-   * The one grant that ships non-empty, and the first two names on it survive
-   * the test: **they say nothing the party listing does not already say, and
-   * they do nothing to this character.**
+   * Ships empty: the pacing words and questions a member's client sends the
+   * party on its own (`@wait`, `@ok`, `@held`, `@heal`, `@health` and the
+   * others in `PARTY_GRANTS`) are granted by joining, whatever this list says
+   * (Ray, 2026-12-14). A member's `@wait` is bounded by `party.waitMinutes` and
+   * dropped with the stop it made (`PartyWait`), so a follower who says it
+   * and logs off no longer leaves the lap standing.
    *
-   * - `@health` is the absolute figures behind the percentage the listing
-   *   already shows — the same fact, to more decimal places, and the one
-   *   `automation.spells.healParty` needs to decide whether a cast will cover
-   *   the gap.
-   * - `@bless-expired` is a member telling this character their blessing ran
-   *   out. It sends nothing; what to do about it is `Blessings`' decision,
-   *   made against this character's own configuration.
-   * - `@heal` (2026-09-19) does do something: one party heal, for a member the
-   *   thresholds had not reached. Nothing while `healParty` or `healBelow` is
-   *   off; while on, what it adds is that a member — the uninvited follower
-   *   below included — can spend this character's mana down to `healMinMana`, one
-   *   cast per `healCooldownMs`, by asking. A `deny` by name takes it back.
-   *
-   * **Four more were on this list and were taken off** (2026-09-02, review),
-   * because the sentence that justified them was false:
-   *
-   * - `@where` answers with the room **and its exits**, and `PartyMember`
-   *   carries no location at all. On a realm with PvP that is *where to find
-   *   me*, granted to whoever is following.
-   * - `@status` answers with the walk's destination or the loop's stop **and
-   *   the stealth flag**, neither of which the listing carries.
-   * - `@wait` is not a fact, it is a **stop**: it pauses a running loop
-   *   (`SessionManager`'s `pace`) with no deadline, released only by `@ok` or
-   *   a reconnect — so a follower who says it and then logs off leaves the lap
-   *   standing still for the rest of the evening.
-   * - `@ok` went with it, because releasing a hold nothing can place is a
-   *   grant that cannot take effect, which is what `isActionable` refuses.
-   *
-   * All four are still one click away on the Party page, by name, on a screen
-   * that says whose typing this lets move the character. Widening is the
-   * player's to do; shipping it is not.
+   * `@where` and `@status` stay off it (2026-09-02, review): `@where` answers
+   * with the room and its exits, which on a realm with PvP is where to find
+   * this character, and `@status` with the walk's destination and the stealth
+   * flag, neither of which the party listing carries. Both are one click away
+   * on the Party page.
    *
    * ## Membership is the realm's word, and it is weaker than it looks
    *
@@ -1029,9 +1006,9 @@ export interface RemotesConfig {
    * along. **Nobody has asked the wire** — the corpus has one capture with an
    * `invite` before every join and one that starts mid-session — and
    * `npm run probe:party -- --pair soul,yang` is where to ask. Until it
-   * answers, the defence is the list above being two facts about this
-   * character's own body and one heal bounded by the heal's own limits,
-   * rather than the membership test.
+   * answers, an uninvited follower could stop the lap with `@wait` for up to
+   * `party.waitMinutes`, ask for a heal within the heal's own limits, and read
+   * this character's figures; a `deny` by name takes any of it back.
    */
   party: RemoteName[];
   /**
@@ -2798,12 +2775,8 @@ export const DEFAULT_CONFIG: AppConfig = {
       gangpath: false,
       autoJoin: false,
       gang: [],
-      /*
-       * The one grant that ships non-empty, and it is three names: see
-       * `RemotesConfig.party` for why these and for the four that were on it
-       * and are not.
-       */
-      party: ['health', 'bless-expired', 'heal'],
+      // Joining grants the party's own words (`PARTY_GRANTS`); see `RemotesConfig.party`.
+      party: [],
       players: {},
       maxGets: 10,
       allowRelogAndPanic: false

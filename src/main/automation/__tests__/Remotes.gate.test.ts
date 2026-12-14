@@ -351,13 +351,13 @@ describe('the gate: who may ask, and for what', () => {
    */
   it('says a refusal to its own player and sends nothing to the asker', () => {
     peers.configure(grant({}));
-    peers.onBlock(said('conversation-telepath', 'Rend', '@health'), live());
+    peers.onBlock(said('conversation-telepath', 'Rend', '@exp'), live());
     drain();
     expect(sent).toEqual([]);
     expect(notices).toContain(
       t('automation.remotes.refusedNotGranted', {
         from: 'Rend',
-        raw: 'health',
+        raw: 'exp',
         unresolvedClause: ''
       })
     );
@@ -415,7 +415,7 @@ describe('the gate: who may ask, and for what', () => {
   function listed(name: string, gang: string | null, provisional = false) {
     return { name, alignment: null, title: null, flags: null, gang, provisional };
   }
-  const gangOnly = (): AutomationConfig => grant({}, ['health']);
+  const gangOnly = (): AutomationConfig => grant({}, ['health', 'exp']);
 
   it('answers somebody whose who row names the same gang as this character', () => {
     peers.configure(gangOnly());
@@ -430,7 +430,7 @@ describe('the gate: who may ask, and for what', () => {
   it('refuses somebody a listing put in a different gang, and does not call it unresolved', () => {
     peers.configure(gangOnly());
     peers.onBlock(
-      said('conversation-gangpath', 'Spike', '@health'),
+      said('conversation-gangpath', 'Spike', '@exp'),
       live({ online: [listed('Vaelor', 'Old Guard'), listed('Spike', 'Rivals')] })
     );
     drain();
@@ -438,7 +438,7 @@ describe('the gate: who may ask, and for what', () => {
     expect(notices).toContain(
       t('automation.remotes.refusedNotGranted', {
         from: 'Spike',
-        raw: 'health',
+        raw: 'exp',
         unresolvedClause: ''
       })
     );
@@ -447,7 +447,7 @@ describe('the gate: who may ask, and for what', () => {
   it('refuses somebody a listing wrote with no gang at all', () => {
     peers.configure(gangOnly());
     peers.onBlock(
-      said('conversation-gangpath', 'Spike', '@health'),
+      said('conversation-gangpath', 'Spike', '@exp'),
       live({ online: [listed('Vaelor', 'Old Guard'), listed('Spike', null)] })
     );
     drain();
@@ -455,7 +455,7 @@ describe('the gate: who may ask, and for what', () => {
     expect(notices).toContain(
       t('automation.remotes.refusedNotGranted', {
         from: 'Spike',
-        raw: 'health',
+        raw: 'exp',
         unresolvedClause: ''
       })
     );
@@ -563,6 +563,43 @@ describe('the gate: who may ask, and for what', () => {
       peers.onCharacter(state);
       drain();
       expect(sent).toEqual(['/Soul @light']);
+    });
+  });
+
+  /* Ray, 2026-12-14: Yang's `@wait (HP's too low)` and `@ok` to Rayzor were refused as not granted. */
+  describe("a follower's @wait and @ok", () => {
+    let paced: string[];
+    const leader = (): Remotes =>
+      new Remotes(partyOnly(), queue, {
+        notice: (m) => notices.push(m),
+        pace: (from, ready) => paced.push(`${from}:${ready ? 'ok' : 'wait'}`),
+        peer: (from) => recordOf(registry, from)
+      });
+
+    beforeEach(() => {
+      paced = [];
+    });
+
+    it('stops for and walks on from a joined member with nothing on the party list', () => {
+      const remotes = leader();
+      const state = live(withParty(member('Vaelor'), member('Yang')));
+      remotes.onBlock(said('conversation-telepath', 'Yang', "@wait (can't move)"), state);
+      remotes.onBlock(said('conversation-telepath', 'Yang', '@ok'), state);
+      expect(paced).toEqual(['Yang:wait', 'Yang:ok']);
+    });
+
+    it('stops for nobody who was only invited', () => {
+      const remotes = leader();
+      const state = live(withParty(member('Vaelor'), member('Rend', true)));
+      remotes.onBlock(said('conversation-telepath', 'Rend', "@wait (can't move)"), state);
+      expect(notices).toContain(
+        t('automation.remotes.refusedNotGranted', {
+          from: 'Rend',
+          raw: 'wait',
+          unresolvedClause: t('automation.remotes.notInParty')
+        })
+      );
+      expect(paced).toEqual([]);
     });
   });
 
@@ -835,12 +872,12 @@ describe('a channel this client never answers on, from somebody with no grant', 
 
   it('still refuses an addressed channel out loud, so the refusal is visible', () => {
     peers.configure(ungranted());
-    peers.onBlock(said('conversation-telepath', 'Rend', '@health'), live());
+    peers.onBlock(said('conversation-telepath', 'Rend', '@exp'), live());
     drain();
     expect(notices).toContain(
       t('automation.remotes.refusedNotGranted', {
         from: 'Rend',
-        raw: 'health',
+        raw: 'exp',
         unresolvedClause: ''
       })
     );

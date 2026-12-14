@@ -35,13 +35,9 @@ describe('what one player may ask for', () => {
   it('grants nobody anything by default, which is what the shipped config states', () => {
     expect(DEFAULT_CONFIG.automation.remotes.gang).toEqual([]);
     expect(DEFAULT_CONFIG.automation.remotes.players).toEqual({});
-    /*
-     * The party list is the one exception, and it is only reached by somebody
-     * on this character's own party listing — so "nobody" still holds for a
-     * stranger, which is what this case is about.
-     */
-    expect(DEFAULT_CONFIG.automation.remotes.party).not.toEqual([]);
-    expect(judgeRemote('Rend', 'health', access(), stranger)).toEqual({
+    // Joining grants the party's own words (`PARTY_GRANTS`), so the list ships empty.
+    expect(DEFAULT_CONFIG.automation.remotes.party).toEqual([]);
+    expect(judgeRemote('Rend', 'where', access(), stranger)).toEqual({
       allowed: false,
       because: 'not-granted',
       gangUnresolved: false,
@@ -96,7 +92,7 @@ describe('the gang grants, and only to somebody the roster puts in it', () => {
   });
 
   it('refuses somebody the roster puts in another gang, without calling it unresolved', () => {
-    expect(judgeRemote('Spike', 'health', settings, notInGang)).toEqual({
+    expect(judgeRemote('Spike', 'where', settings, notInGang)).toEqual({
       allowed: false,
       because: 'not-granted',
       gangUnresolved: false,
@@ -108,10 +104,10 @@ describe('the gang grants, and only to somebody the roster puts in it', () => {
     /*
      * Unknown is never the reassuring answer, and here the reassuring answer is
      * the one that lets a stranger through. The refusal has to say *why*, or
-     * somebody who granted their gang `@health` watches it be refused with no
+     * somebody who granted their gang `@where` watches it be refused with no
      * way to tell that a `who` would settle it.
      */
-    expect(judgeRemote('Spike', 'health', settings, stranger)).toEqual({
+    expect(judgeRemote('Spike', 'where', settings, stranger)).toEqual({
       allowed: false,
       because: 'not-granted',
       gangUnresolved: true,

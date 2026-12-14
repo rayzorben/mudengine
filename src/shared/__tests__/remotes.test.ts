@@ -270,15 +270,15 @@ describe('answering with this character’s own numbers', () => {
 });
 
 describe('the gang grant, once the roster can answer it', () => {
-  const gang = { gang: ['health' as const], party: [], players: {} };
+  const gang = { gang: ['exp' as const], party: [], players: {} };
   it('allows on a shared gang', () => {
-    expect(judgeRemote('spike', 'health', gang, { inGang: true, inParty: false })).toEqual({
+    expect(judgeRemote('spike', 'exp', gang, { inGang: true, inParty: false })).toEqual({
       allowed: true,
       because: 'gang'
     });
   });
   it('refuses a different gang without calling it unresolved', () => {
-    expect(judgeRemote('spike', 'health', gang, { inGang: false, inParty: false })).toEqual({
+    expect(judgeRemote('spike', 'exp', gang, { inGang: false, inParty: false })).toEqual({
       allowed: false,
       because: 'not-granted',
       gangUnresolved: false,

@@ -194,7 +194,6 @@ function migrateAll(options: MigrationOptions): void {
   dropDiagnosticsPreference(home, note);
   pinTheLoopShelf(home, note);
   peersBecameRemotes(options);
-  statedPartyRemotes(home, note);
   dropAnonymousConnection(home, note);
   statedDoorForcing(home, note);
   keptTheConversationLog(home, note);
@@ -8563,74 +8562,6 @@ function peersBecameRemotes(options: MigrationOptions): void {
   // and somebody relying on it needs to know rather than to discover it.
   if (droppedParty) note(t('notices.migration.remotes.partyGroundDropped'));
 }
-
-/**
- * `automation.remotes.party`, stated in the options file it governs.
- *
- * The party list ships **non-empty** — two facts about this character's own
- * body — so a file that predates it takes the default and behaves correctly
- * while saying nothing about why. That is the gap this closes:
- * `reconcileWithTemplate` fills an absent *top-level* block and deliberately
- * never reaches inside one, so a key added under `automation:` reaches nobody
- * who has already run the client, and the one grant with anything in it would
- * be the one grant invisible in the file the player reads.
- *
- * **The options file only, and never a profile.** A profile is a sparse
- * overlay: writing the default into one would pin today's list against every
- * later change to it, which is `peersBecameRemotes`' own rule — a key the old
- * block did not state is not stated by the new one — applied to a value rather
- * than to a switch. The character screens write the key when somebody actually
- * chooses something.
- *
- * Nothing changes behaviour: what is written is exactly what
- * `normalizeConfig` was already answering with. What changes is that it is
- * now visible, editable by hand, and carries the paragraph explaining why a
- * permission list ships with anything in it at all.
- */
-function statedPartyRemotes(home: Home, note: (message: string) => void): void {
-  let stated = false;
-  editOptions(home, (document) => {
-    const remotes = document.getIn(['automation', 'remotes'], true);
-    if (!isMap(remotes)) return false;
-    // Already there — a hand-edited file, an empty list somebody pruned on
-    // purpose, or a second run of this. Absence is the only thing filled.
-    if (remotes.has('party')) return false;
-
-    const pair = document.createPair('party', [...DEFAULT_CONFIG.automation.remotes.party]) as Pair;
-    if (isScalar(pair.key)) pair.key.commentBefore = PARTY_REMOTES_COMMENT;
-    /*
-     * Where the template puts it: after `gang`, before `players`. A migrated
-     * file reads as a fresh one, and appending would have put the list after
-     * the per-player map, which is the block it falls through *to*.
-     */
-    const at = remotes.items.findIndex((item) => keyText(item) === 'players');
-    if (at === -1) remotes.items.push(pair);
-    else remotes.items.splice(at, 0, pair);
-    stated = true;
-    return true;
-  });
-
-  if (stated) note(t('notices.migration.partyRemotesStated', { file: home.options }));
-}
-
-/** The template's own words for the list, so the two files read alike. */
-const PARTY_REMOTES_COMMENT = ` What anybody who has **joined** this character's party may ask for, and
- the one list that ships with anything in it. The first two names say nothing
- the party listing does not already say and do nothing to this character:
- @health is the absolute figures behind the percentage the listing shows, and
- @bless-expired is a member telling this character their blessing ran out.
- @heal is a member asking for one party heal: nothing while spells.healParty
- is off, and while it is on, one cast per request, no oftener than the heal's
- cooldown and never below minMana.
-
- @where, @status, @wait and @ok are not on it. The first two name the room
- and the stealth flag, which the listing does not carry; @wait pauses a
- running loop with no deadline. All four are one click away on the Party
- page, by name.
-
- Membership only -- an invitation nobody accepted is not a party, or
- \`invite\` would be the gesture that hands somebody this list. A \`deny\` on a
- player still beats it.`;
 
 /**
  * The shipped template's `automation.remotes` entry, its comment included.

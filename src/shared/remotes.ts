@@ -1934,14 +1934,28 @@ export const PACING_REMOTES: readonly RemoteName[] = [
  * a member standing in the dark (the user, 2026-12-04). And the client's
  * update: a member's word that one waits for the leader, and the leader's
  * word to use it, acted on only from the leader followed (Ray, 2026-12-09:
- * "backfill to allow all characters").
+ * "backfill to allow all characters"). And the words a member's client sends
+ * the party on its own that only pace, ask or answer (Ray, 2026-12-14: "@wait
+ * should automatically be granted to the party"): a follower's `@wait`,
+ * `@held` and `@ok`, a member's `@heal` and `@bless-expired`, and the
+ * leader's questions on a join and before a stopper is handed (`@health`,
+ * `@version`, `@stats`, `@stoppers`, `@have`, `@wealth`). Off it: the door
+ * hands (`BarrierRemotes`), `@where` (`MemberWhere`), and `@do` and `@party`,
+ * which run any command.
  */
 export const PARTY_GRANTS: readonly RemoteName[] = [
-  'comeback',
-  'comeback-room',
+  ...PACING_REMOTES,
   'light',
   'update',
-  'update-available'
+  'update-available',
+  'heal',
+  'bless-expired',
+  'health',
+  'version',
+  'stats',
+  'stoppers',
+  'have',
+  'wealth'
 ];
 
 /** What a joined member may ask for: the party list and what joining grants. One reading for the judge and the flyout. */
