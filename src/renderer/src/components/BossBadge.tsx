@@ -9,10 +9,11 @@
 import { useEffect, useState } from 'react';
 
 import MapGlyph from './MapGlyph';
-import { clockText } from '../lib/clockText';
+import { clockText } from '@shared/clockText';
 import { t } from '../lib/i18n';
 import { round } from '../lib/mapPicture';
-import { bossState, respawnOf, type BossState } from '../lib/respawn';
+import { bossState, type BossState } from '../lib/respawn';
+import { respawnOf } from '@shared/respawn';
 import { tuning } from '../lib/tuning';
 import type { MapBoss } from '@shared/map';
 

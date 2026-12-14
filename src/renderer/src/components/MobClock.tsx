@@ -8,11 +8,12 @@
 import type { CSSProperties } from 'react';
 
 import { useNow } from '../hooks/useNow';
-import { clockText, hoursClockText, regenClockText, residentClockText } from '../lib/clockText';
+import { hoursClockText, regenClockText, residentClockText } from '../lib/clockText';
+import { clockText } from '@shared/clockText';
 import { t } from '../lib/i18n';
 import { foughtText } from '../lib/mobRecord';
 import { ago } from '../lib/players';
-import { respawnOf } from '../lib/respawn';
+import { respawnOf } from '@shared/respawn';
 import type { FightSummary } from '@shared/fights';
 import type { WorldMob } from '@shared/world';
 

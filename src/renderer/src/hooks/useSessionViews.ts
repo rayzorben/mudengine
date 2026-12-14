@@ -9,6 +9,7 @@
  */
 import type { GearTripProgress } from '@shared/gearTrip';
 import type { SellRunProgress } from '@shared/sellRun';
+import type { BossWarning } from '@shared/bossDue';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import { keepRoster } from '../lib/roster';
@@ -144,6 +145,8 @@ export interface SessionView extends TalkBacklog {
   gearTrip: GearTripProgress | null;
   /** The sell run under way, or the last one as it ended; null before any. */
   sellRun: SellRunProgress | null;
+  /** The newest boss warning, or null before any. See `BossWatch`. */
+  bossDue: BossWarning | null;
   /**
    * Whether this window's attach for the character has answered. Until then
    * the view holds only what was pushed; what is asked for a character
@@ -174,6 +177,7 @@ export const EMPTY_VIEW: SessionView = {
   questRun: IDLE_QUEST_RUN,
   gearTrip: null,
   sellRun: null,
+  bossDue: null,
   attached: false
 };
 
@@ -219,6 +223,7 @@ export type ViewFeeds = Pick<
   | 'onQuestRun'
   | 'onGearTrip'
   | 'onSellRun'
+  | 'onBossDue'
   | 'onAutomation'
   | 'onVerdict'
   | 'onAsks'
@@ -354,6 +359,7 @@ export function useSessionViews(
         questRun: snapshot.questRun,
         gearTrip: snapshot.gearTrip,
         sellRun: snapshot.sellRun,
+        bossDue: snapshot.bossDue,
         attached: true
       }));
     },
@@ -472,6 +478,12 @@ export function useSessionViews(
         patchView(id, (v) => {
           const raised = alerts.trip(id, v.sellRun, payload);
           return { ...v, sellRun: payload, ...heard(v, raised, shownRef.current.has(id)) };
+        })
+      ),
+      feeds.onBossDue(({ session: id, payload }) =>
+        patchView(id, (v) => {
+          const raised = alerts.boss(id, v.bossDue, payload);
+          return { ...v, bossDue: payload, ...heard(v, raised, shownRef.current.has(id)) };
         })
       ),
       feeds.onAutomation(({ session: id, payload }) =>

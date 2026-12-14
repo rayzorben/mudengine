@@ -163,6 +163,7 @@ import { asCashRunAsk, type CashRunToken } from '../shared/cashRun';
 import type { FightSummary } from '../shared/fights';
 import { pageMapsOf, pieceNotes, pieceOf, type LairLevel } from './world/localMap';
 import { killsFrom } from './session/mapKills';
+import { BossWatch } from './session/BossWatch';
 import { MapPlacements } from './world/MapPlacements';
 import { WalkPaging } from './session/walkPaging';
 import { GameMaps } from './world/GameMaps';
@@ -871,6 +872,15 @@ const laps = new SessionLaps({
   world: (id) => worldFor(id),
   fileOf: (world) => realms?.fileOf(world) ?? null,
   shipped: () => loopCatalogue().all()
+});
+/** Each loaded character's bosses, warned about as their regen time nears its end. */
+const bossWatch = new BossWatch({
+  sessions: () => host?.ids ?? [],
+  world: (id) => worldFor(id),
+  kills: (id, world) => killsFrom(fightLogs.get(id), world),
+  publish: (id, warning) => windows.toAll(Push.bossDue, { session: id, payload: warning }),
+  record: (id, text) => recordAction(id, 'boss', text),
+  fault: (id, message) => announce('boss clock', message, 'warn', id)
 });
 /**
  * The startup split of every old one-file fight log into segments (todo 13).
@@ -1937,6 +1947,7 @@ function createHost(): SessionHost {
       art?.rooms.remove(id);
       walkPaging.forget(id);
       laps.forget(id);
+      bossWatch.forget(id);
       hunting?.forget(id);
       peers?.forget(id);
       saneDefaults().forget(id);
@@ -2870,7 +2881,8 @@ function registerIpc(): void {
         register: (id) => windows.attach(caller.windowId, id),
         shops: (id) => [...(shopsFor(id)?.all ?? [])],
         // The Talk card's history; asked only for a session that exists.
-        talk: (id) => talkFor(id).backlog()
+        talk: (id) => talkFor(id).backlog(),
+        bossDue: (id) => bossWatch.last(id)
       },
       session,
       // A short scroll up, drawn at once; the copy of the backscroll reads further (todo 120).
@@ -4195,6 +4207,7 @@ function build(): void {
     logDirectory
   });
   connectOnLaunch();
+  bossWatch.start();
   // Once the window is up, so the first room search does not pay for the parse.
   setTimeout(shippedNicknames, tuning().records.nicknamesReadAfterMs).unref();
 }
@@ -4293,6 +4306,7 @@ function teardown(): void {
   settle('log sweep', () => logSweep?.dispose());
   settle('simulator', () => simulators?.dispose());
   settle('routes', () => lapPlanner?.dispose());
+  settle('boss clock', () => bossWatch.dispose());
   settle('hunt plans', () => hunting?.dispose());
   settle('updates', () => updates?.dispose());
   settle('control api', () => controlApi?.dispose());

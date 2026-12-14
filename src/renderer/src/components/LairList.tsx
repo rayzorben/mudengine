@@ -14,7 +14,8 @@ import { Fragment, type CSSProperties } from 'react';
 
 import EntityNumber, { entityNumberText } from './EntityNumber';
 import EntityName from './EntityName';
-import { clockText, regenClockText } from '../lib/clockText';
+import { regenClockText } from '../lib/clockText';
+import { clockText } from '@shared/clockText';
 import { t } from '../lib/i18n';
 import { attacksOnSight, DISPOSITION_WORD, type Standing } from '@shared/mobs';
 import type { WorldLair, WorldMob } from '@shared/world';

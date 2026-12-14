@@ -228,6 +228,9 @@ notices:
   simulator:
     workerFailed: 'Fight odds now take longer to work out, and the terminal can lag while they do
       ({error}).'
+  bossClock:
+    failed: 'A boss warning for {name} could not be raised ({error}). The others still are.'
+    passFailed: 'The boss clock stopped partway ({error}). Boss warnings wait for its next pass.'
   huntPlans:
     workerFailed: 'The hunting planner now takes longer to price lairs and search gear, and the
       terminal can lag while it does ({error}).'
@@ -996,6 +999,10 @@ notices:
     mentionRowAdded: 'Somebody writing @ and your name on any channel now raises a desktop
       notification. A row for it, turned on, was added to the alert lists in {count} file(s):
       {fileList}. Turn it off under Alerts rather than deleting it, or it is added again.'
+    bossRowAdded: 'A boss you killed now raises an alert, a sound and a desktop notification
+      about 1% of its regen time before it is back. A row for it, turned on, was added to the
+      alert lists in {count} file(s): {fileList}. Turn it off under Alerts rather than deleting
+      it, or it is added again.'
     lightWaitStated: 'When a walk enters a room too dark to see, it now waits for Auto-Light to
       light a torch and look again, instead of stopping because it cannot tell where the character
       is. "tuning.walk.lightWaitMs" was added to your tuning file: how long it waits before giving
@@ -2755,6 +2762,10 @@ cards:
     # Todo 80: {level} is the highest the experience pays for.
     level:
       ready: You can train to level {level}.
+    # A boss this character killed, near the end of its regen time (`BossWatch`).
+    # {clock} is what is left of it, as 10m or 1h 5m.
+    boss:
+      due: '{name} is back in about {clock}.'
     severity:
       info: info
       warning: warning
@@ -6233,6 +6244,7 @@ settings:
       hostileArrives: a hostile player walks in
       monsterArrives: a monster that attacks on sight walks in
       hostileInRealm: a hostile player is in the realm
+      bossDue: a boss you killed is nearly back
       partyHurt: a party member is hurt
       vitalsCrossing: your health or mana falls a band
       mentioned: somebody writes @ and your name

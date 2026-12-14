@@ -65,6 +65,8 @@ export interface AttachSources {
   register(session: SessionId): void;
   shops(session: SessionId): AttachSnapshot['shops'];
   talk(session: SessionId): AttachSnapshot['talk'];
+  /** The newest boss warning for the character (`BossWatch.last`). */
+  bossDue(session: SessionId): AttachSnapshot['bossDue'];
 }
 
 export async function attachSnapshot(
@@ -102,6 +104,7 @@ export async function attachSnapshot(
     questRun: manager?.questDesk.progress ?? IDLE_QUEST_RUN,
     gearTrip: manager?.gearDesk.progress ?? null,
     sellRun: manager?.hostTrips.sale.progress ?? null,
+    bossDue: slot ? sources.bossDue(session) : null,
     talk: slot ? sources.talk(session) : NO_TALK_PAGE
   };
 }

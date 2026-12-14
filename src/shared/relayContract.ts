@@ -70,10 +70,13 @@ const walk = filledAs(IDLE_WALK);
 const loop = filledAs(NO_LOOP);
 const automation = filledAs(EMPTY_AUTOMATION);
 
+/** The snapshot's own fields a fresh session starts with, where a sharer's build may predate them. */
+const SNAPSHOT_EMPTY = { bossDue: null };
+
 const snapshot: Fill = (sent, filled) =>
   isRecord(sent)
     ? {
-        ...sent,
+        ...(fillFrom(SNAPSHOT_EMPTY, sent, '', filled) as Record<string, unknown>),
         character: filledAs(EMPTY_CHARACTER, 'character')(sent['character'], filled),
         statsBase: filledAs(NO_TALLY, 'statsBase')(sent['statsBase'], filled),
         walk: filledAs(IDLE_WALK, 'walk')(sent['walk'], filled),
@@ -294,6 +297,7 @@ const PUSH_FILLS: { readonly [K in keyof typeof Push]: Fill } = {
   questRun: asSent,
   gearTrip: asSent,
   sellRun: asSent,
+  bossDue: asSent,
   huntSearch: asSent
 };
 

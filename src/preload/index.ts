@@ -269,6 +269,7 @@ const api: WireApi = {
   onQuestRun: (handler) => subscribe(Push.questRun, handler),
   onGearTrip: (handler) => subscribe(Push.gearTrip, handler),
   onSellRun: (handler) => subscribe(Push.sellRun, handler),
+  onBossDue: (handler) => subscribe(Push.bossDue, handler),
   onHuntSearch: (handler) => subscribe(Push.huntSearch, handler),
   onConfig: (handler) => subscribe(Push.config, handler),
   onInternal: (handler) => subscribe(Push.internal, handler),

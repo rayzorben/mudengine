@@ -27,7 +27,7 @@ import { occupantAttacksOnSight } from './mobRules';
 import type { Block, BlockType } from './blocks';
 import type { UiLookup } from './i18n';
 import type { WalkProgress } from './walk';
-import { roomId, type RoomId } from './world';
+import { roomId } from './world';
 import type { ConnectionState } from './types';
 
 /**
@@ -145,11 +145,12 @@ export interface Notice {
    */
   event?: AlertEvent;
   /**
-   * What this notice is about, where one event covers several things: the
-   * room an arrival reached. A row's quiet time and the desktop gap rest per
-   * thing (`restsOn`), so arriving somewhere else is news (todo 157).
+   * What this notice is about, where one event covers several things: a room
+   * id for the room an arrival reached, a boss's name for a regen warning. A
+   * row's quiet time and the desktop gap rest per thing (`restsOn`), so
+   * arriving somewhere else is news (todo 157).
    */
-  about?: RoomId;
+  about?: string;
   /**
    * An arrival at the room before a destination the player chose to stop
    * short of (*Stop before entering*, todo 157). It raises while the window
@@ -538,6 +539,8 @@ export const ALERT_EVENTS = {
   'hostile-arrives': { channel: 'room', types: [] },
   'monster-arrives': { channel: 'room', types: [] },
   'hostile-in-realm': { channel: 'realm', types: [] },
+  // A boss this character killed, nearly back (`bossNotices`, main's `BossWatch`).
+  'boss-due': { channel: 'realm', types: [] },
   'party-hurt': { channel: 'party', types: [] },
   'vitals-crossing': { channel: 'vitals', types: [] },
   // Somebody's line with `@name` in it (`mentionNotice`, `src/shared/mentions.ts`).
@@ -796,7 +799,7 @@ export function watchOf(on: AlertEvent): AlertWatch | undefined {
  * on it — nothing to read, nothing to copy, and no way to learn what a row can
  * say without writing one blind.
  *
- * **Five rows**, the first four in the two categories the ask named, and every one of them a
+ * **Six rows**, the first four in the two categories the ask named, and every one of them a
  * thing somebody would otherwise have had to discover:
  *
  * - the two vitals, as the crossings a player actually watches for, with the
@@ -807,7 +810,9 @@ export function watchOf(on: AlertEvent): AlertWatch | undefined {
  * - arriving where you asked to go, which is `info` in the ranking and is the
  *   reason somebody walked away from the keyboard;
  * - somebody writing `@name` (todo 29, 2026-10-10), notified because the user
- *   asked for exactly that.
+ *   asked for exactly that;
+ * - a boss this character killed coming back (2026-12-14), shown, sounded and
+ *   notified, because the user asked for all three.
  *
  * Low health also sounds (todo 80, MegaMUD's `[Alerts]`); any row can.
  *
@@ -891,6 +896,23 @@ export const STARTER_ALERTS: readonly AlertRule[] = [
     whileFocused: true,
     onlyAway: false,
     sound: false,
+    side: 'below',
+    value: 0,
+    percent: false,
+    name: '',
+    quietSeconds: DEFAULT_ALERT_DEBOUNCE_SECONDS
+  },
+  // A boss this character killed, nearly back (user, 2026-12-14): shown, sounded and
+  // notified, in front too, so a player can be at the lair when it comes back.
+  {
+    on: 'boss-due',
+    enabled: true,
+    level: null,
+    alert: true,
+    notify: true,
+    whileFocused: true,
+    onlyAway: false,
+    sound: true,
     side: 'below',
     value: 0,
     percent: false,

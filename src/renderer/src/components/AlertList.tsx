@@ -387,6 +387,7 @@ const EVENT_WORD: Record<AlertEvent, () => string> = {
   'hostile-arrives': () => t('settings.alerts.event.hostileArrives'),
   'monster-arrives': () => t('settings.alerts.event.monsterArrives'),
   'hostile-in-realm': () => t('settings.alerts.event.hostileInRealm'),
+  'boss-due': () => t('settings.alerts.event.bossDue'),
   'party-hurt': () => t('settings.alerts.event.partyHurt'),
   'vitals-crossing': () => t('settings.alerts.event.vitalsCrossing'),
   'level-ready': () => t('settings.alerts.event.levelReady'),

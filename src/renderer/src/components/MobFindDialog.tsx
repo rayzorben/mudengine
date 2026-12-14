@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 
-import { clockText } from '../lib/clockText';
+import { clockText } from '@shared/clockText';
 import { keepFocus } from '../lib/focus';
 import { t } from '../lib/i18n';
 import { tuning } from '../lib/tuning';

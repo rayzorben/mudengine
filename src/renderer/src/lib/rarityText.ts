@@ -1,6 +1,6 @@
 import type { ItemRarity } from '@shared/rarity';
 import { t } from './i18n';
-import { clockText } from './clockText';
+import { clockText } from '@shared/clockText';
 
 /** Hours to one copy: the lair clock's letters, and days past two of them. */
 export function rarityClock(hours: number): string {

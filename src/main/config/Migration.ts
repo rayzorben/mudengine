@@ -51,6 +51,7 @@ import { DEFAULT_ART } from '../../shared/artConfig';
 import {
   DEFAULT_ALERT_DEBOUNCE_SECONDS,
   NOTICE_CHANNELS,
+  type AlertEvent,
   type AlertRule
 } from '../../shared/notifications';
 import { DEFAULT_REWRITES, type RewriteDesign, type RewriteEntity } from '../../shared/rewrites';
@@ -271,6 +272,7 @@ function migrateAll(options: MigrationOptions): void {
   alertRowsBecameEvents(home, note);
   // Before the switches are carried, so one that said off turns this row's `notify` off too.
   theMentionRowWasShipped(home, note);
+  theBossRowWasShipped(home, note);
   theDesktopSwitchesBecameRows(home, note);
   theToolbarGainedBack(home, note, options.internalTemplate);
   statedTheHunting(home, note);
@@ -1191,17 +1193,30 @@ function aListEntryWasShipped(
  * off keeps it off.
  */
 function theMentionRowWasShipped(home: Home, note: (message: string) => void): void {
-  const shipped = DEFAULT_CONFIG.ui.alerts.rules.find((rule) => rule.on === 'mentioned');
-  if (shipped === undefined) throw new Error('STARTER_ALERTS has no `mentioned` row to ship');
-  const added = aListEntryWasShipped(
-    home,
-    ['ui', 'alerts', 'rules'],
-    'on',
-    shipped.on,
-    (document) => document.createNode({ ...shipped })
-  );
+  const added = anAlertRowWasShipped(home, 'mentioned');
   if (added.length === 0) return;
   note(t('notices.migration.mentionRowAdded', { count: added.length, fileList: added.join(', ') }));
+}
+
+/**
+ * The `boss-due` row joined the shipped alerts on 2026-12-14 (the user asked
+ * for a sound and a desktop notification as a boss comes back), and a stated
+ * list without it would raise the warning on the card only. Added the way the
+ * `mentioned` row is: deleted, it returns; turned off, it stays off.
+ */
+function theBossRowWasShipped(home: Home, note: (message: string) => void): void {
+  const added = anAlertRowWasShipped(home, 'boss-due');
+  if (added.length === 0) return;
+  note(t('notices.migration.bossRowAdded', { count: added.length, fileList: added.join(', ') }));
+}
+
+/** Adds the shipped row on `on` to every stated alert list with no row on it; the files changed. */
+function anAlertRowWasShipped(home: Home, on: AlertEvent): string[] {
+  const shipped = DEFAULT_CONFIG.ui.alerts.rules.find((rule) => rule.on === on);
+  if (shipped === undefined) throw new Error(`STARTER_ALERTS has no \`${on}\` row to ship`);
+  return aListEntryWasShipped(home, ['ui', 'alerts', 'rules'], 'on', shipped.on, (document) =>
+    document.createNode({ ...shipped })
+  );
 }
 
 /**

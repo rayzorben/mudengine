@@ -1543,6 +1543,13 @@ const TUNING_DEFAULTS = {
     /** How far the nearest room that does not hurt is looked for. */
     searchSteps: 10
   },
+  /** A boss this character killed, nearly back —`BossWatch`. */
+  bossClock: {
+    /** How far through its regen time a boss is warned about: 0.99 is about 10 minutes of 17 hours. */
+    warnShare: 0.99,
+    /** How often the kills are read and the warnings checked; under 1% of the shortest boss clock (1h). */
+    periodMs: 15_000
+  },
   /** Commands on a clock — `Events`. */
   events: {
     tickMs: 1000,

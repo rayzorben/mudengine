@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 
 import { lairCopyText } from '../LairList';
-import { clockText, regenClockText } from '../../lib/clockText';
+import { clockText } from '@shared/clockText';
+import { regenClockText } from '../../lib/clockText';
 import type { WorldLair, WorldMob } from '@shared/world';
 import { t } from '../../lib/i18n';
 

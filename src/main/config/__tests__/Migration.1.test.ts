@@ -1174,10 +1174,10 @@ describe('the old alert settings becoming rows', () => {
 
   const alertsIn = (text: string): Record<string, unknown> =>
     ((parse(text).ui as Record<string, unknown>)['alerts'] as Record<string, unknown>) ?? {};
-  // Without the `mentioned` row `theMentionRowWasShipped` adds, which has its own test.
+  // Without the `mentioned` and `boss-due` rows the migration ships, which have their own test.
   const rulesIn = (text: string): Record<string, unknown>[] =>
     ((alertsIn(text)['rules'] as Record<string, unknown>[]) ?? []).filter(
-      (rule) => rule['on'] !== 'mentioned'
+      (rule) => rule['on'] !== 'mentioned' && rule['on'] !== 'boss-due'
     );
 
   it('turns a muted channel into a row that does not alert', () => {
@@ -1292,10 +1292,10 @@ describe('the desktop switches becoming the rows\u2019 own', () => {
 
   const alertsIn = (text: string): Record<string, unknown> =>
     ((parse(text).ui as Record<string, unknown>)['alerts'] as Record<string, unknown>) ?? {};
-  // The rows the file stated; the `mentioned` row added beside them is asserted on its own.
+  // The rows the file stated; the `mentioned` and `boss-due` rows added beside them are asserted on their own.
   const rulesIn = (text: string): Record<string, unknown>[] =>
     ((alertsIn(text)['rules'] as Record<string, unknown>[]) ?? []).filter(
-      (rule) => rule['on'] !== 'mentioned'
+      (rule) => rule['on'] !== 'mentioned' && rule['on'] !== 'boss-due'
     );
   const mentionedIn = (text: string): Record<string, unknown> | undefined =>
     (alertsIn(text)['rules'] as Record<string, unknown>[]).find(
@@ -1717,20 +1717,56 @@ describe('owning the status line', () => {
       ['ui:', '  alerts:', '    rules:', ...rows, ''].join('\n');
     fs.writeFileSync(at.home.options, stated(row('died', true)), 'utf8');
     migrate();
-    expect(rules().map((rule) => rule['on'])).toEqual(['died', 'mentioned']);
+    expect(rules().map((rule) => rule['on'])).toEqual(['died', 'mentioned', 'boss-due']);
     expect(rules()[1]).toEqual(
       DEFAULT_CONFIG.ui.alerts.rules.find((rule) => rule.on === 'mentioned')
     );
     expect(notesOf(at.said, 'notices.migration.mentionRowAdded')).toHaveLength(1);
     at.said = [];
     migrate();
-    expect(rules()).toHaveLength(2);
+    expect(rules()).toHaveLength(3);
     expect(notesOf(at.said, 'notices.migration.mentionRowAdded')).toEqual([]);
     // A row the player turned off is theirs: it is not added beside.
-    fs.writeFileSync(at.home.options, stated(row('mentioned', false)), 'utf8');
+    fs.writeFileSync(
+      at.home.options,
+      stated([...row('mentioned', false), ...row('boss-due', true)]),
+      'utf8'
+    );
     migrate();
-    expect(rules().map((rule) => rule['enabled'])).toEqual([false]);
+    expect(rules().map((rule) => rule['enabled'])).toEqual([false, true]);
     expect(notesOf(at.said, 'notices.migration.mentionRowAdded')).toEqual([]);
+  });
+
+  it('adds the boss-due row, sounded and notified, to a stated alert list without one, and only once', () => {
+    const rules = (): Record<string, unknown>[] =>
+      (parse(fs.readFileSync(at.home.options, 'utf8')) as { ui: { alerts: { rules: [] } } }).ui
+        .alerts.rules;
+    const stated = (on: string, enabled: boolean): string =>
+      [
+        'ui:',
+        '  alerts:',
+        '    rules:',
+        `      - on: ${on}`,
+        `        enabled: ${enabled}`,
+        ''
+      ].join('\n');
+    fs.writeFileSync(at.home.options, stated('mentioned', true), 'utf8');
+    migrate();
+    expect(rules().map((rule) => rule['on'])).toEqual(['mentioned', 'boss-due']);
+    expect(rules()[1]).toMatchObject({ alert: true, notify: true, sound: true, enabled: true });
+    expect(notesOf(at.said, 'notices.migration.bossRowAdded')).toHaveLength(1);
+    at.said = [];
+    migrate();
+    expect(rules()).toHaveLength(2);
+    expect(notesOf(at.said, 'notices.migration.bossRowAdded')).toEqual([]);
+    fs.writeFileSync(at.home.options, stated('boss-due', false), 'utf8');
+    migrate();
+    expect(
+      rules()
+        .filter((rule) => rule['on'] === 'boss-due')
+        .map((rule) => rule['enabled'])
+    ).toEqual([false]);
+    expect(notesOf(at.said, 'notices.migration.bossRowAdded')).toEqual([]);
   });
 
   it('takes the unplaced-room mark out of every exits design, and only once', () => {
@@ -2088,9 +2124,9 @@ describe('the alert rules', () => {
     );
     migrate();
     const rules = alertsIn()['rules'] as Record<string, unknown>[];
-    // The other shipped rows are not added over a list somebody wrote.
+    // The other shipped rows are not added over a list somebody wrote; `mentioned` and `boss-due` are.
     // The first `on` is the event the `items` channel was carried to (todo 03).
-    expect(rules.map((rule) => rule['on'])).toEqual(['item-found', 'mentioned']);
+    expect(rules.map((rule) => rule['on'])).toEqual(['item-found', 'mentioned', 'boss-due']);
   });
 
   it('leaves a file with no alerts block alone', () => {

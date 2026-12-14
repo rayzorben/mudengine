@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
-import { clockText, regenClockText, residentClockText } from '../clockText';
+import { clockText } from '@shared/clockText';
+import { regenClockText, residentClockText } from '../clockText';
 
 describe('a clock as text', () => {
   it('keeps the reading each length had', () => {

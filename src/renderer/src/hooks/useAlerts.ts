@@ -32,6 +32,7 @@ import {
   type Notice
 } from '@shared/notifications';
 import { questRunNotices, tripNotices, type TripEnd } from '@shared/planNotices';
+import { bossNotices, type BossWarning } from '@shared/bossDue';
 import { levelReadyNotices, telepathNotice } from '@shared/characterNotices';
 import { loopNotices } from '@shared/loopNotices';
 import type { LoopProgress } from '@shared/loops';
@@ -57,6 +58,8 @@ export interface AlertRaiser {
   questRun(id: SessionId, was: QuestRunProgress, now: QuestRunProgress): Notice[];
   /** A gear trip or a sell run, finishing. */
   trip(id: SessionId, was: TripEnd | null, now: TripEnd | null): Notice[];
+  /** A boss this character killed, nearly back (`BossWatch`). */
+  boss(id: SessionId, was: BossWarning | null, now: BossWarning): Notice[];
   /** A block, read against the character it happened to. */
   block(id: SessionId, block: Block, character: CharacterState): Notice[];
 }
@@ -162,6 +165,7 @@ export function useAlerts(vitals: VitalsUiConfig, alerts: AlertsUiConfig): Alert
       loop: (id, was, now) => worth(id, loopNotices(was, now, Date.now(), t)),
       questRun: (id, was, now) => worth(id, questRunNotices(was, now, Date.now())),
       trip: (id, was, now) => worth(id, tripNotices(was, now, Date.now())),
+      boss: (id, was, now) => worth(id, bossNotices(was, now, t)),
       // Telepaths and `@name` mentions (todo 29) each only while a row asks.
       block: (id, block, character) =>
         worth(id, [
