@@ -5,7 +5,8 @@
  * its description (todo 20261020-2015-01, `POST /v1/room`, polled at
  * `/v1/room/<job>` like a portrait) and poll a job the server is still
  * drawing. A drawn portrait's living stages (todo 20261209-1200-01) are asked
- * with the same facts at `/v1/portrait/film` and `/v1/portrait/idle`, and a
+ * with the same facts at `/v1/portrait/film` and `/v1/portrait/idle`, then its one-shot clips
+ * at `/v1/portrait/attack` and `/v1/portrait/cast` (todo 20261212-0111-01), and a
  * drawn room's (todo 20261209-1800-01) with the same request at
  * `/v1/room/still` and `/v1/room/idle`. Every answer is parsed here into a
  * picture, a loop or a typed refusal with the server's reason; a 429 holds
@@ -128,9 +129,10 @@ export class ArtClient implements PortraitSource, RoomArtSource, LivingSource {
     asker: PortraitAsker | null
   ): Promise<LivingResult> {
     const { livingMs } = this.deps.limits();
+    // The idle loop and the attack and cast clips are each one MP4.
     return stage === 'film'
       ? this.drawing('/v1/portrait/film', facts, cancelled, filmOf, livingMs, asker)
-      : this.drawing('/v1/portrait/idle', facts, cancelled, loopOf, livingMs, asker);
+      : this.drawing(`/v1/portrait/${stage}`, facts, cancelled, loopOf, livingMs, asker);
   }
 
   roomStageOf(

@@ -87,6 +87,7 @@ import type { KeptSpeed } from '../../shared/hunting';
 import type { LowLivesAnswer } from '../../shared/lives';
 import type { TalkSink } from './TalkLog';
 import { isTalkBlock } from '../../shared/talk';
+import type { Block } from '../../shared/blocks';
 import { stampChunk, unstamped } from '../../shared/stamps';
 import { SessionDebug } from './SessionDebug';
 import type { AliasFile } from './aliasAnswers';
@@ -350,6 +351,8 @@ export interface SessionHostOptions {
   removed?(id: SessionId): void;
   /** Each state the character publishes, for what main keeps beside the window (the portrait). */
   characterSeen?(id: SessionId, state: CharacterState): void;
+  /** Each line read live, outside a listing: the living portrait's clips (todo 20261212-0111-01). */
+  blockSeen?(id: SessionId, block: Block): void;
   /**
    * Republishes the character roster.
    *
@@ -592,6 +595,7 @@ export class SessionHost {
             this.options.unreadAt(slot.realm).observe(block, { name, map, number }, block.at);
           }
           this.options.toAll(Push.block, { session: id, payload: block });
+          if (!collecting) this.options.blockSeen?.(id, block);
           // What was said outlives the socket: the Talk card's history is
           // written down and seeded back into the next attach's snapshot.
           if (isTalkBlock(block)) this.options.talkFor(id).append(block);

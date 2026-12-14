@@ -1,6 +1,7 @@
 /*
  * Todo 20261209-1200-01: a drawn portrait becomes a film still, then an idle loop. Todo
- * 20261210-2329-01: the closest kept ones stand in while they are made.
+ * 20261210-2329-01: the closest kept ones stand in while they are made. Todo 20261212-0111-01:
+ * then its attack and cast clips.
  */
 import fs from 'node:fs';
 import os from 'node:os';
@@ -10,7 +11,12 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { closestKept, FilmFacts } from '../filmFacts';
 import { LivingKeeper } from '../LivingKeeper';
 import { LoopCache, PictureCache, type Loop, type Picture } from '../pictureCache';
-import type { LivingResult, LivingStage, PortraitFacts } from '../../../shared/portrait';
+import type {
+  ActionClip,
+  LivingResult,
+  LivingStage,
+  PortraitFacts
+} from '../../../shared/portrait';
 
 const FACTS = {
   race: 'Nekojin',
@@ -31,6 +37,8 @@ const HASH = '0123456789abcdef0123456789abcdef';
 const OTHER = `${HASH.slice(0, 31)}1`;
 const FILM = new Uint8Array([0x52, 0x49, 0x46, 0x46, 1]);
 const LOOP = new Uint8Array([0, 0, 0, 8, 0x66, 0x74, 0x79, 0x70]);
+const ATTACK = new Uint8Array([0, 0, 0, 8, 0x66, 0x74, 0x79, 0x70, 1]);
+const NO_SPELLS = 'this class casts no spells';
 
 describe('a living portrait', () => {
   let dir: string;
@@ -40,6 +48,8 @@ describe('a living portrait', () => {
   let answers: Record<LivingStage, LivingResult>;
   let films: Picture[];
   let loops: Loop[];
+  /** Each clip shown, as `kind`. */
+  let clips: ActionClip[];
   let recorded: string[];
   let work: Promise<void>[];
   let enabled: boolean;
@@ -62,6 +72,7 @@ describe('a living portrait', () => {
         },
         films: new PictureCache(path.join(dir, 'films'), () => 10),
         loops: new LoopCache(path.join(dir, 'loops'), () => 10),
+        clips: clipCaches(),
         filmFacts: new FilmFacts(path.join(dir, 'film-facts')),
         enabled: () => enabled,
         record: (text) => recorded.push(text),
@@ -75,9 +86,17 @@ describe('a living portrait', () => {
         loop: (loop) => {
           loops.push(loop);
           events.push('loop');
+        },
+        clip: (kind) => {
+          clips.push(kind);
+          events.push(kind);
         }
       }
     );
+  const clipCaches = () => ({
+    attack: new LoopCache(path.join(dir, 'attacks'), () => 10),
+    cast: new LoopCache(path.join(dir, 'casts'), () => 10)
+  });
   const settled = () => Promise.all(work);
   /** The closest kept film for these facts, from the same folders the keepers keep in. */
   const standIn = (facts: PortraitFacts, hash: string) =>
@@ -85,6 +104,7 @@ describe('a living portrait', () => {
       {
         films: new PictureCache(path.join(dir, 'films'), () => 10),
         loops: new LoopCache(path.join(dir, 'loops'), () => 10),
+        clips: clipCaches(),
         filmFacts: new FilmFacts(path.join(dir, 'film-facts')),
         record: (text) => recorded.push(text)
       },
@@ -98,10 +118,14 @@ describe('a living portrait', () => {
     askers = [];
     answers = {
       film: { kind: 'picture', bytes: FILM, type: 'image/webp' },
-      idle: { kind: 'loop', bytes: LOOP, type: 'video/mp4' }
+      idle: { kind: 'loop', bytes: LOOP, type: 'video/mp4' },
+      attack: { kind: 'loop', bytes: ATTACK, type: 'video/mp4' },
+      // A Ninja casts nothing.
+      cast: { kind: 'refused', reason: NO_SPELLS }
     };
     films = [];
     loops = [];
+    clips = [];
     recorded = [];
     work = [];
     enabled = true;
@@ -116,20 +140,21 @@ describe('a living portrait', () => {
   it('shows the film still, then the loop, and keeps both', async () => {
     keeper().develop(FACTS, HASH, null);
     await settled();
-    expect(asked).toEqual(['film', 'idle']);
+    expect(asked).toEqual(['film', 'idle', 'attack', 'cast']);
     expect(films.map((one) => one.bytes)).toEqual([FILM]);
     expect(loops.map((one) => one.bytes)).toEqual([LOOP]);
     expect(fs.existsSync(path.join(dir, 'films', `${HASH}.webp`))).toBe(true);
     expect(fs.existsSync(path.join(dir, 'loops', `${HASH}.mp4`))).toBe(true);
   });
 
-  it('asks both stages under the name it was handed', async () => {
+  it('asks every stage under the name it was handed', async () => {
     keeper().develop(FACTS, HASH, { name: 'Probe', realm: 'greatermud' });
     await settled();
-    expect(askers).toEqual(['Probe', 'Probe']);
+    expect(askers).toEqual(['Probe', 'Probe', 'Probe', 'Probe']);
   });
 
   it('asks nothing for stages already on disk', async () => {
+    answers.cast = { kind: 'loop', bytes: ATTACK, type: 'video/mp4' };
     keeper().develop(FACTS, HASH, null);
     await settled();
     asked = [];
@@ -137,6 +162,7 @@ describe('a living portrait', () => {
     await settled();
     expect(asked).toEqual([]);
     expect(loops).toHaveLength(2);
+    expect(clips).toEqual(['attack', 'cast', 'attack', 'cast']);
   });
 
   it('asks once for the same portrait', async () => {
@@ -144,7 +170,7 @@ describe('a living portrait', () => {
     one.develop(FACTS, HASH, null);
     one.develop(FACTS, HASH, null);
     await settled();
-    expect(asked).toEqual(['film', 'idle']);
+    expect(asked).toEqual(['film', 'idle', 'attack', 'cast']);
   });
 
   it('shows nothing for a portrait no longer wanted while it was asked for', async () => {
@@ -180,7 +206,7 @@ describe('a living portrait', () => {
     answers.idle = { kind: 'loop', bytes: LOOP, type: 'video/mp4' };
     one.develop(FACTS, HASH, null);
     await settled();
-    expect(asked).toEqual(['film', 'idle', 'idle']);
+    expect(asked).toEqual(['film', 'idle', 'idle', 'attack', 'cast']);
     expect(loops).toHaveLength(1);
   });
 
@@ -238,13 +264,29 @@ describe('a living portrait', () => {
   it('holds the new film still until its loop while a stand-in plays', async () => {
     keeper().develop(MITRE, OTHER, null, true);
     await settled();
-    expect(events).toEqual(['ask film', 'ask idle', 'film', 'loop']);
+    expect(events).toEqual([
+      'ask film',
+      'ask idle',
+      'film',
+      'loop',
+      'ask attack',
+      'attack',
+      'ask cast'
+    ]);
   });
 
   it('shows the film still at once with nothing playing', async () => {
     keeper().develop(MITRE, OTHER, null);
     await settled();
-    expect(events).toEqual(['ask film', 'film', 'ask idle', 'loop']);
+    expect(events).toEqual([
+      'ask film',
+      'film',
+      'ask idle',
+      'loop',
+      'ask attack',
+      'attack',
+      'ask cast'
+    ]);
   });
 
   it('shows the new film still alone when its loop is refused while a stand-in plays', async () => {
@@ -267,5 +309,33 @@ describe('a living portrait', () => {
     // The positive control: only one of the two has its loop.
     expect(fs.existsSync(path.join(dir, 'loops', `${twin}.mp4`))).toBe(false);
     expect((await standIn(MITRE, OTHER))?.loop?.bytes).toEqual(LOOP);
+  });
+
+  it('plays the loop alone for a class that casts nothing, and asks no clip without a loop', async () => {
+    keeper().develop(FACTS, HASH, null);
+    await settled();
+    expect(clips).toEqual(['attack']);
+    expect(recorded).toContain(`cast clip ${HASH} not drawn: ${NO_SPELLS}`);
+    expect(fs.existsSync(path.join(dir, 'attacks', `${HASH}.mp4`))).toBe(true);
+    asked = [];
+    answers.idle = { kind: 'refused', reason: 'the queue is full' };
+    keeper().develop(MITRE, OTHER, null);
+    await settled();
+    expect(asked).toEqual(['film', 'idle']);
+  });
+
+  it('asks for no cast clip when the attack clip was not reached', async () => {
+    answers.attack = { kind: 'unreachable', reason: 'no answer' };
+    keeper().develop(FACTS, HASH, null);
+    await settled();
+    expect(asked).toEqual(['film', 'idle', 'attack']);
+  });
+
+  it("stands in a kept film's clips with it", async () => {
+    keeper().develop(FACTS, HASH, null);
+    await settled();
+    const kept = await standIn(MITRE, OTHER);
+    expect(kept?.clips.attack?.bytes).toEqual(ATTACK);
+    expect(kept?.clips.cast).toBeNull();
   });
 });

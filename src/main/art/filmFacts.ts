@@ -1,7 +1,8 @@
 /**
  * The closest kept living portrait (todo 20261210-2329-01): when a character's
  * facts change, the film still and loop kept for the most alike facts of the
- * same race, class and gender stand in until its own are made. Each kept film's
+ * same race, class and gender stand in until its own are made, with its clips
+ * (todo 20261212-0111-01). Each kept film's
  * facts are noted, one JSON file per portrait hash beside the films' folder; a
  * film kept before this is noted the next time it is shown, and a note whose
  * film was trimmed goes the next time the notes are read.
@@ -10,7 +11,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 
 import { LOOK_STATS } from '../../shared/lookBands';
-import type { PortraitFacts } from '../../shared/portrait';
+import type { ActionClip, PortraitFacts } from '../../shared/portrait';
 import { errorMessage, isRecord } from '../../shared/values';
 import { writeWhole } from '../app/writeWhole';
 import { HASH, type Loop, type LoopCache, type Picture, type PictureCache } from './pictureCache';
@@ -130,15 +131,17 @@ function traits(facts: PortraitFacts): Map<string, number> {
   return counted;
 }
 
-/** A kept film still and its loop, if kept, shown in place of a drawn portrait. */
+/** A kept film still and its loop and clips, those kept, shown in place of a drawn portrait. */
 export interface StandIn {
   film: Picture;
   loop: Loop | null;
+  clips: Record<ActionClip, Loop | null>;
 }
 
 export interface KeptLiving {
   films: PictureCache;
   loops: LoopCache;
+  clips: Record<ActionClip, LoopCache>;
   filmFacts: FilmFacts;
   /** A line in the session's activity log: what stood in, or why nothing could. */
   record(text: string): void;
@@ -149,15 +152,22 @@ export interface KeptLiving {
  * those of the closest facts kept, else null. Of equally close films, one with its loop wins,
  * then the newest.
  */
+const NO_CLIPS: StandIn['clips'] = { attack: null, cast: null };
+
 export async function closestKept(
   kept: KeptLiving,
   facts: PortraitFacts,
   hash: string
 ): Promise<StandIn | null> {
   const { films, loops, filmFacts, record } = kept;
+  // A film's clips are made from it, so they go wherever it stands.
+  const clipsOf = async (of: string): Promise<StandIn['clips']> => ({
+    attack: await kept.clips.attack.get(of),
+    cast: await kept.clips.cast.get(of)
+  });
   try {
     const own = await films.get(hash);
-    if (own !== null) return { film: own, loop: await loops.get(hash) };
+    if (own !== null) return { film: own, loop: await loops.get(hash), clips: await clipsOf(hash) };
     const ranked = (await filmFacts.notes(await films.hashes()))
       .map((note) => ({ ...note, score: likeness(facts, note.facts) }))
       .filter((note): note is typeof note & { score: number } => note.score !== null)
@@ -170,16 +180,19 @@ export async function closestKept(
       if (film === null) continue;
       const loop = await loops.get(note.hash);
       if (loop !== null) {
-        best = { hash: note.hash, standIn: { film, loop }, score: note.score };
+        best = { hash: note.hash, standIn: { film, loop, clips: NO_CLIPS }, score: note.score };
         break;
       }
-      best ??= { hash: note.hash, standIn: { film, loop: null }, score: note.score };
+      best ??= {
+        hash: note.hash,
+        standIn: { film, loop: null, clips: NO_CLIPS },
+        score: note.score
+      };
     }
-    if (best !== null) {
-      const share = Math.round(best.score * 100);
-      record(`living portrait ${hash}: ${best.hash} stands in, ${share}% alike`);
-    }
-    return best?.standIn ?? null;
+    if (best === null) return null;
+    const share = Math.round(best.score * 100);
+    record(`living portrait ${hash}: ${best.hash} stands in, ${share}% alike`);
+    return { ...best.standIn, clips: await clipsOf(best.hash) };
   } catch (error) {
     // The disk: the drawn portrait shows instead.
     record(`living portrait ${hash}: nothing stands in: ${errorMessage(error)}`);

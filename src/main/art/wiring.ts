@@ -79,6 +79,11 @@ export function wireArt(deps: ArtDeps): Art {
       ),
       films: new PictureCache(deps.home.state('art', 'films'), () => tuning().art.filmsKept),
       loops: new LoopCache(deps.home.state('art', 'loops'), () => tuning().art.loopsKept),
+      // As many of each clip as of loops: a portrait has at most one of each.
+      clips: {
+        attack: new LoopCache(deps.home.state('art', 'attacks'), () => tuning().art.loopsKept),
+        cast: new LoopCache(deps.home.state('art', 'casts'), () => tuning().art.loopsKept)
+      },
       filmFacts: new FilmFacts(deps.home.state('art', 'film-facts')),
       lastFor: (id) => lastPortraitAt(deps.home.record('portrait', id)),
       enabled: () => deps.settings().enabled,

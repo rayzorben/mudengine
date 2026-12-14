@@ -303,7 +303,8 @@ describe('when a portrait is asked for', () => {
     const loop = new Uint8Array([0, 0, 0, 8, 0x66, 0x74, 0x79, 0x70]);
     standIn = {
       film: { bytes: film, type: 'image/webp' },
-      loop: { bytes: loop, type: 'video/mp4' }
+      loop: { bytes: loop, type: 'video/mp4' },
+      clips: { attack: { bytes: loop, type: 'video/mp4' }, cast: null }
     };
     const one = keeper();
     one.observe(PROBE);
@@ -315,6 +316,8 @@ describe('when a portrait is asked for', () => {
       `data:video/mp4;base64,${Buffer.from(loop).toString('base64')}`
     );
     expect(playing).toEqual([true]);
+    expect(one.current().attack).toBe(one.current().loop);
+    expect(one.current().cast).toBeNull();
     // A save is of the drawn portrait, not the stand-in.
     expect(one.picture()?.bytes).toEqual(PICTURE);
     // The same film shown again keeps its loop; its own film still drops it.
@@ -322,6 +325,28 @@ describe('when a portrait is asked for', () => {
     expect(one.current().loop).not.toBeNull();
     shown.film({ bytes: new Uint8Array([0x52, 0x49, 0x46, 0x46, 8]), type: 'image/webp' });
     expect(one.current().loop).toBeNull();
+    expect(one.current().attack).toBeNull();
+    one.dispose();
+  });
+
+  /* Todo 20261212-0111-01. */
+  it("tells the character's own action only while its clip is shown", async () => {
+    const one = keeper();
+    one.observe(PROBE);
+    await until(drawn(one));
+    const pushes = published.length;
+    one.acted('attack');
+    expect(published.length).toBe(pushes);
+    const clip = new Uint8Array([0, 0, 0, 8, 0x66, 0x74, 0x79, 0x70, 2]);
+    shown.clip('attack', { bytes: clip, type: 'video/mp4' });
+    expect(published.at(-1)).toEqual({ status: { kind: 'drawn' }, attack: one.current().attack });
+    one.acted('cast');
+    one.acted('attack');
+    one.acted('attack');
+    expect(published.slice(-2)).toEqual([
+      { status: { kind: 'drawn' }, action: { kind: 'attack', n: 1 } },
+      { status: { kind: 'drawn' }, action: { kind: 'attack', n: 2 } }
+    ]);
     one.dispose();
   });
 

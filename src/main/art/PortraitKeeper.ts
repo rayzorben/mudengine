@@ -8,11 +8,14 @@
  * the hour are held, and the newest is asked for when it ends. Facts already
  * on disk are shown at once. A portrait shown is handed on to become a living
  * one (`LivingKeeper`, todo 20261209-1200-01): its film still takes the
- * picture's place and its idle loop plays over it.
+ * picture's place and its idle loop plays over it, and its attack and cast
+ * clips play once over the loop at the character's own swing or cast (todo
+ * 20261212-0111-01).
  */
 import type { CharacterState } from '../../shared/character';
 import {
   NO_PORTRAIT,
+  type ActionClip,
   type PortraitAsker,
   type PortraitChange,
   type PortraitFacts,
@@ -70,6 +73,8 @@ export class PortraitKeeper {
   /** The parts of the state the facts are made of, as last seen, so a line that moved none of them costs nothing. */
   private seen: readonly unknown[] = [];
   private disposed = false;
+  /** The character's own swings and casts told, to number each `action`. */
+  private acts = 0;
   /** The last portrait shown and when this character last had one drawn, as kept on disk. */
   private record: PortraitRecord = NO_PORTRAIT_RECORD;
   /** The record has been read: until then whether the hour has passed is unknown. */
@@ -90,9 +95,10 @@ export class PortraitKeeper {
         // only over the picture it was made from.
         film: (picture) => {
           const same = dataUrlOf(picture) === this.view.picture;
-          this.show(picture, false, same ? this.view.loop : null);
+          this.show(picture, false, same ? this.view : NOT_LIVING);
         },
-        loop: (loop) => this.set({ ...this.view, loop: dataUrlOf(loop) })
+        loop: (loop) => this.set({ ...this.view, loop: dataUrlOf(loop) }),
+        clip: (kind, clip) => this.set({ ...this.view, [kind]: dataUrlOf(clip) })
       },
       (work) => void this.working.track(work)
     );
@@ -129,6 +135,12 @@ export class PortraitKeeper {
     this.seen = parts;
     this.latest = state;
     this.consider();
+  }
+
+  /** The character's own swing or cast: its clip plays once, when there is one. */
+  acted(kind: ActionClip): void {
+    if (this.disposed || this.view[kind] === null) return;
+    this.set({ ...this.view, action: { kind, n: ++this.acts } });
   }
 
   dispose(): void {
@@ -221,7 +233,12 @@ export class PortraitKeeper {
         if (this.disposed) return;
         if (standIn === null) this.show(got);
         else {
-          this.show(standIn.film, true, standIn.loop === null ? null : dataUrlOf(standIn.loop));
+          const { film, loop, clips } = standIn;
+          this.show(film, true, {
+            loop: loop === null ? null : dataUrlOf(loop),
+            attack: clips.attack === null ? null : dataUrlOf(clips.attack),
+            cast: clips.cast === null ? null : dataUrlOf(clips.cast)
+          });
           // A save is of this character's portrait, not of the one standing in for it.
           this.shown = got;
         }
@@ -288,11 +305,12 @@ export class PortraitKeeper {
     }
   }
 
-  /** A picture in the portrait's place; a new portrait's loop is not made yet. */
-  private show(picture: Picture, drawn = true, loop: string | null = null): void {
+  /** A picture in the portrait's place; a new portrait's loop and clips are not made yet. */
+  private show(picture: Picture, drawn = true, living: Living = NOT_LIVING): void {
     this.shown = picture;
     const status: PortraitStatus = drawn ? { kind: 'drawn' } : this.view.status;
-    this.set({ picture: dataUrlOf(picture), loop, status });
+    const { loop, attack, cast } = living;
+    this.set({ ...this.view, picture: dataUrlOf(picture), loop, attack, cast, status });
   }
 
   private status(status: PortraitStatus): void {
@@ -300,18 +318,25 @@ export class PortraitKeeper {
   }
 
   private set(view: PortraitView): void {
-    const newPicture = view.picture !== this.view.picture;
-    const newLoop = view.loop !== this.view.loop;
-    if (!newPicture && !newLoop && sameStatus(view.status, this.view.status)) return;
+    const changed = SENT_ONCE.filter((part) => view[part] !== this.view[part]);
+    if (changed.length === 0 && sameStatus(view.status, this.view.status)) return;
     this.view = view;
-    // A status alone is a few bytes; a picture is most of a megabyte and a loop more, each sent once.
+    // A status alone is a few bytes; a picture is most of a megabyte and a loop or a clip more,
+    // each sent once.
     this.deps.publish({
       status: view.status,
-      ...(newPicture ? { picture: view.picture } : {}),
-      ...(newLoop ? { loop: view.loop } : {})
+      ...Object.fromEntries(changed.map((part) => [part, view[part]]))
     });
   }
 }
+
+/** What plays over a picture, each a `data:` URL or null. */
+type Living = Pick<PortraitView, 'loop' | 'attack' | 'cast'>;
+
+const NOT_LIVING: Living = { loop: null, attack: null, cast: null };
+
+/** The parts of the view sent only when each changes; the status goes every time. */
+const SENT_ONCE = ['picture', 'loop', 'attack', 'cast', 'action'] as const;
 
 function sameStatus(a: PortraitStatus, b: PortraitStatus): boolean {
   return JSON.stringify(a) === JSON.stringify(b);

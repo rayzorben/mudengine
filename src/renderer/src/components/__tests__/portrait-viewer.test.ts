@@ -3,7 +3,9 @@ import { act } from 'react-test-renderer';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { EMPTY_CHARACTER } from '@shared/character';
+import { NO_PORTRAIT, type PortraitAction, type PortraitLiving } from '@shared/portrait';
 import PortraitHead from '../game/PortraitHead';
+import PortraitLoop from '../game/PortraitLoop';
 import PortraitViewer from '../game/PortraitViewer';
 import PortraitLightbox from '../PortraitLightbox';
 import SelfHero from '../SelfHero';
@@ -26,7 +28,7 @@ describe('the portrait in the character panel', () => {
       createElement(PortraitHead, {
         character: EMPTY_CHARACTER,
         art: null,
-        portrait: { picture: DRAWN, loop: null, status: { kind: 'drawn' } },
+        portrait: { ...NO_PORTRAIT, picture: DRAWN, status: { kind: 'drawn' } },
         onOpen
       })
     );
@@ -40,7 +42,7 @@ describe('the portrait in the character panel', () => {
       createElement(PortraitHead, {
         character: EMPTY_CHARACTER,
         art: null,
-        portrait: { picture: null, loop: null, status: { kind: 'waiting' } },
+        portrait: { ...NO_PORTRAIT, status: { kind: 'waiting' } },
         onOpen: vi.fn()
       })
     );
@@ -54,7 +56,7 @@ describe('the portrait in the character panel', () => {
     probe.render(
       createElement(PortraitViewer, {
         src: DRAWN,
-        loop: null,
+        living: NO_PORTRAIT,
         name: 'Probe',
         api: { copyImage: vi.fn(async () => true), savePortrait },
         session: 'probe',
@@ -93,8 +95,8 @@ describe('the portrait outside the game view', () => {
       className: null,
       title: 'Probe',
       portrait: {
+        ...NO_PORTRAIT,
         picture,
-        loop: null,
         status: picture === null ? { kind: 'waiting' } : { kind: 'drawn' }
       },
       onView
@@ -120,11 +122,7 @@ describe('the portrait outside the game view', () => {
       probe.render(
         createElement(PortraitLightbox, {
           api: {
-            portrait: async () => ({
-              picture: null,
-              loop: null,
-              status: { kind: 'waiting' as const }
-            }),
+            portrait: async () => ({ ...NO_PORTRAIT, status: { kind: 'waiting' as const } }),
             onPortrait: () => () => undefined,
             copyImage: vi.fn(async () => true),
             savePortrait: vi.fn(async () => ({ kind: 'dismissed' as const }))
@@ -145,5 +143,67 @@ describe('the portrait outside the game view', () => {
       dialog.props.onKeyDown({ key: 'Escape', preventDefault: vi.fn(), stopPropagation: vi.fn() })
     );
     expect(onClose).toHaveBeenCalledOnce();
+  });
+});
+
+/* Todo 20261212-0111-01: the character's own swing or cast plays its clip once over the loop. */
+describe("a living portrait's clips", () => {
+  const LOOP = 'data:video/mp4;base64,bG9vcA==';
+  const ATTACK = 'data:video/mp4;base64,YXR0YWNr';
+  const living = (
+    action: PortraitAction | null,
+    more: Partial<PortraitLiving> & { loop?: string } = {}
+  ) => {
+    const { loop = LOOP, ...clips } = more;
+    return createElement(PortraitLoop, {
+      loop,
+      living: { loop, attack: ATTACK, cast: null, action, ...clips },
+      poster: DRAWN
+    });
+  };
+  const clips = (): string[] =>
+    probe
+      .root()
+      .findAllByType('video')
+      .filter((video) => video.props['data-clip'] !== undefined)
+      .map((video) => video.props.src as string);
+
+  it('plays the clip of a new action once, then the loop again', () => {
+    probe.render(living(null));
+    expect(clips()).toEqual([]);
+    probe.render(living({ kind: 'attack', n: 1 }));
+    expect(clips()).toEqual([ATTACK]);
+    const clip = probe.root().find((node) => node.props['data-clip'] !== undefined);
+    act(() => clip.props.onEnded());
+    expect(clips()).toEqual([]);
+  });
+
+  it('plays nothing for an action told before it was shown', () => {
+    probe.render(living({ kind: 'attack', n: 4 }));
+    expect(clips()).toEqual([]);
+  });
+
+  it('lets an action go while a clip plays', () => {
+    const cast = { cast: 'data:video/mp4;base64,Y2FzdA==' };
+    probe.render(living(null, cast));
+    probe.render(living({ kind: 'attack', n: 1 }, cast));
+    probe.render(living({ kind: 'cast', n: 2 }, cast));
+    expect(clips()).toEqual([ATTACK]);
+    const clip = probe.root().find((node) => node.props['data-clip'] !== undefined);
+    act(() => clip.props.onEnded());
+    expect(clips()).toEqual([]);
+  });
+
+  it('keeps the loop for an action without its clip', () => {
+    probe.render(living(null));
+    probe.render(living({ kind: 'cast', n: 1 }));
+    expect(clips()).toEqual([]);
+  });
+
+  it("drops a clip when another portrait's loop comes", () => {
+    probe.render(living(null));
+    probe.render(living({ kind: 'attack', n: 1 }));
+    probe.render(living({ kind: 'attack', n: 1 }, { loop: 'data:video/mp4;base64,bmV3' }));
+    expect(clips()).toEqual([]);
   });
 });

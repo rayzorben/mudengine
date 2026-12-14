@@ -9,21 +9,23 @@
  */
 import type { CSSProperties, PointerEvent, RefObject } from 'react';
 
+import type { PortraitLiving } from '@shared/portrait';
+
 import { usePortraitLean } from '../../hooks/usePortraitLean';
 import type { PortraitZoomGestures } from '../../hooks/usePortraitZoom';
 import PortraitLoop from './PortraitLoop';
 
 export default function PortraitStage({
   src,
-  loop,
+  living,
   name,
   zoom,
   stage,
   picture
 }: {
   src: string;
-  /** The idle loop, or null until it is made. */
-  loop: string | null;
+  /** The idle loop, null until it is made, and the clips played over it. */
+  living: PortraitLiving;
   name: string;
   zoom: PortraitZoomGestures;
   stage(node: HTMLDivElement | null): void;
@@ -31,6 +33,7 @@ export default function PortraitStage({
 }) {
   const lean = usePortraitLean();
   const { view } = zoom;
+  const { loop } = living;
   const placed: CSSProperties = {
     transform: `translate(${view.x}px, ${view.y}px) scale(${view.scale})`
   };
@@ -61,7 +64,13 @@ export default function PortraitStage({
           style={placed}
         />
         {loop !== null && (
-          <PortraitLoop className="gv-portrait-picture" poster={src} src={loop} style={placed} />
+          <PortraitLoop
+            className="gv-portrait-picture"
+            living={living}
+            loop={loop}
+            poster={src}
+            style={placed}
+          />
         )}
         <span aria-hidden="true" className="gv-portrait-glare" />
       </div>

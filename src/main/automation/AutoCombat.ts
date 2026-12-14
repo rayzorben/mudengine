@@ -68,13 +68,13 @@
  */
 import {
   AttackSpells,
-  isCastResult,
   type AttackSpellEvents,
   type Proposal,
   type SpellTarget
 } from './AttackSpells';
 import type { CommandQueue } from './CommandQueue';
 import { countMobs } from './RuleEngine';
+import { isCastResult } from '../../shared/spellcraft';
 import { t } from '../app/i18n';
 import type { EngageDecision } from '../../shared/automation';
 import type { DecisionKind } from '../../shared/decisionSettings';

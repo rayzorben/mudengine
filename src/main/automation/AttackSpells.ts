@@ -12,7 +12,7 @@
  * `mudengine-automation` › `parts/combat.md` › *An attack spell opens the
  * fight, and the server casts it every round*.
  */
-import { CastsInFlight, ownCastAnswered } from './CastsInFlight';
+import { CastsInFlight } from './CastsInFlight';
 import { canPayFor } from './mana';
 import { countMobs, countThreats } from './RuleEngine';
 import { DrainWhenHurt } from './DrainWhenHurt';
@@ -33,7 +33,6 @@ import { NO_ATTACK_SPELL_LORE, type AttackSpellLore } from '../../shared/lore';
 import { isBanded, mobRuleFor, type MobCast, type MobRule } from '../../shared/mobRules';
 import type { MobEntity } from '../../shared/entities';
 import {
-  castLine,
   castNamed,
   resolveSpell,
   sameSpell,
@@ -90,21 +89,6 @@ export interface AttackSpellEvents {
   needBook?(): void;
   /** The message record of the caster's line as `spell`'s cast begins (`SpellLore.castStartOf`). */
   castStartOf?(spell: string): number | null;
-}
-
-/**
- * Whether a line is a cast's own result — what an instant spell prints where a
- * combat spell prints `*Combat Engaged*` (`TryInvokeSpell`, `Player.cs:6225`):
- * the confirmation, the resist, the fizzle, the immunity, or the blow it lands.
- */
-export function isCastResult(block: Block): boolean {
-  if (block.type === 'spell-failed' || block.type === 'spell-ineffective') return true;
-  if (block.type === 'spell-cast' || block.type === 'spell-resisted') return ownCastAnswered(block);
-  return (
-    block.type === 'user-hits' &&
-    block.groups['attacker'] === 'You' &&
-    castLine(block.groups['line']) !== null
-  );
 }
 
 /** What *Auto Choose Best Spell* says about its pick or its refusal is under its own settings. */

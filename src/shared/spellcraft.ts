@@ -37,6 +37,7 @@ import {
   HAZARD_ABILITY,
   spellWounds
 } from './abilities';
+import type { Block } from './blocks';
 import { CURES, type Cure, type SpellsConfig } from './config';
 import { buffNames, type ActiveBuff, type KnownSpell } from './character';
 import type { WorldSpell } from './world';
@@ -179,6 +180,40 @@ export function spellingsOf(
 export function castLine(line: string | undefined): string | null {
   const read = (line ?? '').trim().toLowerCase();
   return read.startsWith('cast ') ? read : null;
+}
+
+/** A line read for which cast it answers: its type and groups. */
+type CastBlock = Pick<Block, 'type' | 'groups'>;
+
+/** This character's own cast answered by a line naming its spell: confirmed, or resisted. */
+export function ownCastAnswered(block: CastBlock): boolean {
+  return (
+    (block.type === 'spell-cast' || block.type === 'spell-resisted') &&
+    block.groups['caster'] === 'You'
+  );
+}
+
+/** A line naming the spell that settles this character's cast: confirmed, resisted, or failed. */
+export function castSettled(block: CastBlock): boolean {
+  return ownCastAnswered(block) || block.type === 'spell-failed';
+}
+
+/** This character's own blow that a spell landed: `You cast harm at … for 15 damage!`. */
+export function ownCastBlow(block: CastBlock): boolean {
+  return (
+    block.type === 'user-hits' &&
+    block.groups['attacker'] === 'You' &&
+    castLine(block.groups['line']) !== null
+  );
+}
+
+/**
+ * Whether a line is a cast's own result — what an instant spell prints where a
+ * combat spell prints `*Combat Engaged*` (`TryInvokeSpell`, `Player.cs:6225`):
+ * the confirmation, the resist, the fizzle, the immunity, or the blow it lands.
+ */
+export function isCastResult(block: CastBlock): boolean {
+  return castSettled(block) || block.type === 'spell-ineffective' || ownCastBlow(block);
 }
 
 /**

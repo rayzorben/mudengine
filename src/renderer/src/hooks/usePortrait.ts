@@ -31,6 +31,9 @@ export function usePortrait(
             ? {
                 picture: before.picture ?? current.picture,
                 loop: before.loop ?? current.loop,
+                attack: before.attack ?? current.attack,
+                cast: before.cast ?? current.cast,
+                action: before.action,
                 status: before.status
               }
             : current

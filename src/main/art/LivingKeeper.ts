@@ -1,17 +1,20 @@
 /**
  * One character's living portrait (todo 20261209-1200-01): once its portrait
  * is drawn and shown, the film still made from the same facts, then the idle
- * loop made from that still, each from disk when kept there, else asked of
- * the art server, which draws them on another machine one at a time. Asked
+ * loop made from that still, then its attack and cast clips (todo
+ * 20261212-0111-01), each from disk when kept there, else asked of the art
+ * server, which draws them on another machine one at a time. Asked
  * once for each drawn portrait; new facts stop what is under way, and the
  * portrait drawn for them starts it again. While a stand-in's loop plays
  * (todo 20261210-2329-01), the film still waits for its own loop.
  */
-import type {
-  LivingSource,
-  LivingStage,
-  PortraitAsker,
-  PortraitFacts
+import {
+  ACTION_CLIPS,
+  type ActionClip,
+  type LivingSource,
+  type LivingStage,
+  type PortraitAsker,
+  type PortraitFacts
 } from '../../shared/portrait';
 import { errorMessage } from '../../shared/values';
 import type { FilmFacts } from './filmFacts';
@@ -22,6 +25,8 @@ import { askAndKeep, loopIn, pictureIn, type StageAnswer } from './stagedAsk';
 export interface LivingShown {
   film(picture: Picture): void;
   loop(loop: Loop): void;
+  /** A one-shot clip made from the film still shown, played over its loop when the character acts. */
+  clip(kind: ActionClip, clip: Loop): void;
 }
 
 /** What a character's portrait keeper hands its drawn portraits to. */
@@ -39,6 +44,8 @@ export interface LivingKeeperDeps {
   source: LivingSource;
   films: PictureCache;
   loops: LoopCache;
+  /** Attack and cast clips, under the same hash. */
+  clips: Record<ActionClip, LoopCache>;
   /** The facts each kept film was drawn from. */
   filmFacts: FilmFacts;
   /** `art.enabled`, read through. */
@@ -57,7 +64,12 @@ interface Developing {
   playing: boolean;
 }
 
-const SAID: Record<LivingStage, string> = { film: 'film still', idle: 'idle loop' };
+const SAID: Record<LivingStage, string> = {
+  film: 'film still',
+  idle: 'idle loop',
+  attack: 'attack clip',
+  cast: 'cast clip'
+};
 
 export class LivingKeeper implements LivingPortrait {
   /** The portrait's hash being developed or developed, else null. */
@@ -104,6 +116,15 @@ export class LivingKeeper implements LivingPortrait {
         return;
       }
       this.shown.loop(loop);
+      // Each is made from the film still and cut in over the loop; a class that casts nothing
+      // is refused its cast clip, and the loop plays on alone.
+      for (const kind of ACTION_CLIPS) {
+        const clip = await this.stage(portrait, kind, gone, this.deps.clips[kind], loopIn);
+        if (gone()) return;
+        if (clip !== null) this.shown.clip(kind, clip);
+        // Not reached: the next clip would not be either, and the next develop asks again.
+        else if (this.hash === null) return;
+      }
     } catch (error) {
       // A disk error: recorded, and tried again for the next portrait drawn.
       this.deps.record(`living portrait ${hash}: ${errorMessage(error)}`);

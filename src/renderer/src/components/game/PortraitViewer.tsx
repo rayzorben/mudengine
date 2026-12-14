@@ -8,7 +8,7 @@
 import { memo, useCallback, useEffect, useRef, useState, type KeyboardEvent } from 'react';
 
 import type { IpcApi, SessionId } from '@shared/ipc';
-import { PNG_DATA_URL } from '@shared/portrait';
+import { PNG_DATA_URL, type PortraitLiving } from '@shared/portrait';
 import { errorMessage } from '@shared/values';
 import { usePortraitZoom } from '../../hooks/usePortraitZoom';
 import { documentOf, viewOf } from '../../lib/dom';
@@ -40,13 +40,13 @@ async function pngOf(src: string): Promise<string | null> {
 /** The drawing, or before one is drawn why not, said in its place with nothing to copy or save. */
 type Shown = { src: string; why?: string } | { src: null; why: string };
 
-/** The idle loop played over the drawing, or null. */
-type Living = { loop: string | null };
+/** The idle loop played over the drawing, or null, and its clips. */
+type Living = { living: PortraitLiving };
 
 function PortraitViewer({
   src,
   why,
-  loop,
+  living,
   name,
   api,
   session,
@@ -138,7 +138,7 @@ function PortraitViewer({
         <p className="gv-quiet">{why}</p>
       ) : (
         <PortraitStage
-          loop={loop}
+          living={living}
           name={name}
           picture={picture}
           src={src}

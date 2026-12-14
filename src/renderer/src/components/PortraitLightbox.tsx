@@ -29,7 +29,7 @@ function PortraitLightbox({
       <div className="portrait-lightbox-frame" onMouseDown={(event) => event.stopPropagation()}>
         <PortraitViewer
           api={api}
-          loop={portrait.loop}
+          living={portrait}
           name={name}
           onClose={onClose}
           session={session}

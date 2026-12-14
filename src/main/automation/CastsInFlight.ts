@@ -8,7 +8,7 @@
  * server says has no effect is not cast again this fight*.
  */
 import type { Block } from '../../shared/blocks';
-import { castNamed } from '../../shared/spellcraft';
+import { castNamed, castSettled, ownCastBlow } from '../../shared/spellcraft';
 
 /** One cast on its way to the server, or answered by nothing yet. */
 export interface CastOut {
@@ -17,19 +17,6 @@ export interface CastOut {
   area: boolean;
   by: 'module' | 'player';
   at: number;
-}
-
-/** This character's own cast answered by a line naming its spell: confirmed, or resisted. */
-export function ownCastAnswered(block: Block): boolean {
-  return (
-    (block.type === 'spell-cast' || block.type === 'spell-resisted') &&
-    block.groups['caster'] === 'You'
-  );
-}
-
-/** A line naming the spell that settles this character's cast: confirmed, resisted, or failed. */
-export function castSettled(block: Block): boolean {
-  return ownCastAnswered(block) || block.type === 'spell-failed';
 }
 
 export class CastsInFlight {
@@ -81,7 +68,7 @@ export class CastsInFlight {
   heard(block: Block): void {
     const said = castSettled(block)
       ? block.groups['spell']
-      : block.type === 'user-hits' && block.groups['attacker'] === 'You'
+      : ownCastBlow(block)
         ? this.castOf(block.groups['line'])
         : undefined;
     if (said !== undefined) this.answer(said);

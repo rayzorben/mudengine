@@ -37,7 +37,7 @@ function SelfFigure({
       type="button"
     >
       <img alt={name} draggable={false} src={picture} />
-      {loop !== null && <PortraitLoop poster={picture} src={loop} />}
+      {loop !== null && <PortraitLoop living={portrait} loop={loop} poster={picture} />}
     </button>
   );
 }

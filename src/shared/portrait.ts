@@ -64,11 +64,27 @@ export interface PortraitSource {
 }
 
 /**
- * A living portrait's two stages after the drawn one (todo 20261209-1200-01): a film still
- * (photographic, `image/webp`), then an idle loop made from it (`video/mp4`). The server keys
- * both on the portrait's facts with each stat as low, mid or high, so many portraits share one.
+ * A living portrait's stages after the drawn one (todo 20261209-1200-01): a film still
+ * (photographic, `image/webp`), then an idle loop made from it (`video/mp4`), then an attack and
+ * a cast clip (`video/mp4`, todo 20261212-0111-01), each played once over the loop when
+ * the character swings or casts. The server keys them on the portrait's facts with each stat as
+ * low, mid or high, so many portraits share one. A class that casts nothing has no cast clip.
  */
-export type LivingStage = 'film' | 'idle';
+export type LivingStage = 'film' | 'idle' | ActionClip;
+
+/** The one-shot clips: each starts and ends in the loop's own pose, so it cuts in at any frame. */
+export type ActionClip = 'attack' | 'cast';
+
+export const ACTION_CLIPS: readonly ActionClip[] = ['attack', 'cast'];
+
+/**
+ * The character's own swing or cast, the n-th this session, for the portrait to play its clip
+ * once. Only told while that clip is made.
+ */
+export interface PortraitAction {
+  kind: ActionClip;
+  n: number;
+}
 
 export type LivingResult =
   | Exclude<PortraitResult, { kind: 'picture' }>
@@ -107,19 +123,29 @@ export type PortraitStatus =
  * picture is what an `<img>` loads: a `data:` URL in a desktop window, and in
  * a browser tab the address it is served from (`host/web/pictures.ts`). Once
  * the film still is drawn it is the picture; the loop is the idle loop made
- * from it, what a `<video>` plays, or null until it is made.
+ * from it, what a `<video>` plays, or null until it is made. `attack` and `cast` are the clips
+ * made from the same still, played once each over the loop at the newest `action`.
  */
 export interface PortraitView {
   picture: string | null;
   loop: string | null;
+  attack: string | null;
+  cast: string | null;
+  action: PortraitAction | null;
   status: PortraitStatus;
 }
 
-/** What changed: the status, and the picture and the loop only when each is new. */
+/** What plays over the picture: the loop, its clips and the newest action. */
+export type PortraitLiving = Pick<PortraitView, 'loop' | 'attack' | 'cast' | 'action'>;
+
+/** What changed: the status, and the rest only when each is new. */
 export type PortraitChange = {
   status: PortraitStatus;
   picture?: string | null;
   loop?: string | null;
+  attack?: string | null;
+  cast?: string | null;
+  action?: PortraitAction | null;
 };
 
 /** The view after a change. */
@@ -127,6 +153,9 @@ export function withChange(view: PortraitView, change: PortraitChange): Portrait
   return {
     picture: change.picture === undefined ? view.picture : change.picture,
     loop: change.loop === undefined ? view.loop : change.loop,
+    attack: change.attack === undefined ? view.attack : change.attack,
+    cast: change.cast === undefined ? view.cast : change.cast,
+    action: change.action === undefined ? view.action : change.action,
     status: change.status
   };
 }
@@ -137,5 +166,8 @@ export const PNG_DATA_URL = 'data:image/png;base64,';
 export const NO_PORTRAIT: PortraitView = {
   picture: null,
   loop: null,
+  attack: null,
+  cast: null,
+  action: null,
   status: { kind: 'incomplete' }
 };

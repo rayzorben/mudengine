@@ -14,8 +14,7 @@ import { t } from '../app/i18n';
 import { tuning } from '../app/tuning';
 import { CHUNK_READ, type ChunkGate, type SafetyDecision } from '../../shared/automation';
 import type { Block } from '../../shared/blocks';
-import type { CastGate } from '../../shared/spellcraft';
-import { castSettled } from './CastsInFlight';
+import { castSettled, type CastGate } from '../../shared/spellcraft';
 import type { SessionModule } from './Module';
 import { RoundBeat } from './RoundBeat';
 

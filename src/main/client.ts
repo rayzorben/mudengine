@@ -1950,6 +1950,7 @@ function createHost(): SessionHost {
       peers?.observe(id, state);
       saneDefaults().observe(id, state);
     },
+    blockSeen: (id, block) => art?.portraits.saw(id, block),
     // Before the index is read it is taken to have the room, so no look is spent on one it has.
     roomArtShipped: (realm, map, room) =>
       art !== null && (!art.shipped.ready || art.shipped.drawingOf(realm, map, room) !== null),

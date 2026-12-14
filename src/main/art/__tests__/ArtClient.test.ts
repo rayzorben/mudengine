@@ -104,7 +104,7 @@ class FakeGateway {
       this.pending -= 1;
       return json(202, { job: 'f'.repeat(24), state: 'queued', retry_after: 5 });
     }
-    if (path.startsWith('/v1/portrait/idle') || path.startsWith('/v1/room/idle')) {
+    if (/^\/v1\/(?:portrait\/(?:idle|attack|cast)|room\/idle)/.test(path)) {
       return new Response(LOOP, { status: 200, headers: { 'Content-Type': 'video/mp4' } });
     }
     return new Response(PICTURE, { status: 200, headers: { 'Content-Type': 'image/webp' } });
@@ -290,6 +290,27 @@ describe('the art server client', () => {
     expect(await client().livingOf(FACTS, 'film', () => false, null)).toEqual({
       kind: 'refused',
       reason: 'the portrait is not drawn yet'
+    });
+  });
+
+  /* Todo 20261212-0111-01. */
+  it('asks for the attack and cast clips at their own paths, and hears a class with no spells', async () => {
+    gateway.pending = 1;
+    expect(await client().livingOf(FACTS, 'attack', () => false, null)).toEqual({
+      kind: 'loop',
+      bytes: LOOP,
+      type: 'video/mp4'
+    });
+    expect(gateway.seen.slice(-2)).toEqual([
+      'POST /v1/portrait/attack',
+      `GET /v1/portrait/attack/${'f'.repeat(24)}`
+    ]);
+    expect((await client().livingOf(FACTS, 'cast', () => false, null)).kind).toBe('loop');
+    expect(gateway.seen.at(-1)).toBe('POST /v1/portrait/cast');
+    gateway.refuse = { status: 404, error: 'this class casts no spells' };
+    expect(await client().livingOf(FACTS, 'cast', () => false, null)).toEqual({
+      kind: 'refused',
+      reason: 'this class casts no spells'
     });
   });
 
