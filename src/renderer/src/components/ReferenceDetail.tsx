@@ -5,12 +5,9 @@ import EffectRows, { type EffectNames } from './EffectRows';
 import EntityName, { type Inspect } from './EntityName';
 import { NameList } from './Sentence';
 import EntityNumber from './EntityNumber';
-import MobAsks from './MobAsks';
-import MobClock from './MobClock';
-import MobFaces from './MobFaces';
-import MobFactRow from './MobFactRow';
-import MobFight from './MobFight';
-import ReadoutSection from './ReadoutSection';
+import MobAnswer from './MobAnswer';
+import PlacesIn from './PlacesIn';
+import RealmNames from './RealmNames';
 import ItemFaceTabs from './ItemFaceTabs';
 import { RarityBand, RaritySources } from './RarityRows';
 import ReferenceFacts from './ReferenceFacts';
@@ -19,409 +16,28 @@ import { itemStrip } from '../lib/itemStrip';
 import { tuning } from '../lib/tuning';
 import { spreadText } from '../lib/figures';
 import { t } from '../lib/i18n';
-import { learnedText } from '../lib/mobRecord';
 import type { MonsterRuleDoor } from '../lib/monsterRule';
-import { DISPOSITION_WORD, STATIONARY_TYPE, UNCHARMABLE_LEVEL } from '@shared/mobs';
-import { avoidNote } from '../lib/avoid';
-import type { RowPeace } from '@shared/mobRules';
+import type { AlertRule } from '@shared/notifications';
 import { NO_REFERRED_NAMES, type ReferredNames } from '@shared/abilities';
 import type { RealmFamily } from '@shared/character';
 import { classesListed } from '@shared/gear';
-import type { Verdict } from '@shared/verdict';
-import { roomId } from '@shared/world';
 import { GivenBy, SoldBy } from './ReferenceSources';
 import { SeenIn } from './ReferenceSeen';
 import { BesideCards } from './ReferenceBeside';
 import SpellLearning from './SpellLearning';
 import type { ItemSeen } from '@shared/itemSeen';
-import type {
-  MobPlaces,
-  MobSpawn,
-  PlaceGroup,
-  ShopPlace,
-  WorldClass,
-  WorldItem,
-  WorldMob,
-  WorldRace,
-  WorldSpell
-} from '@shared/world';
-import type { MobLoreEntry } from '@shared/lore';
+import type { ShopPlace, WorldClass, WorldItem, WorldRace, WorldSpell } from '@shared/world';
 import type { ItemRarity } from '@shared/rarity';
 import {
-  cashText,
   entryNumber,
   entryWord,
-  mobHealth,
   statesOwnMagnitude,
   usesText,
   type ReferenceEntry
 } from '../lib/reference';
 
-/**
- * Where the realm puts a monster or an item, as places you can plan a walk to.
- *
- * The answer to *where do I find one of these*, which until now the client
- * held and could not draw: `Rooms.NPC` and `Rooms.Lair` were read forwards
- * only, so the Room card could say what a lair holds and nothing could say
- * where a monster is (`WorldGraph.mobPlaces`); `Rooms.Placed` likewise for an
- * item (`WorldGraph.itemPlaces`).
- *
- * **A group of one room is a place; a group of several is a choice.** One room
- * is a button that opens the route panel on it, exactly as a shop's name in
- * `Sold by` is. Several rooms of one name open *in place* into their addresses,
- * each its own button — never a button that walks to the first of them, which
- * is the guess this project refuses everywhere a walk is at the end of it. It
- * discloses rather than opening a second panel, because the panel a room opens
- * is the one this row is a way into.
- */
-function PlacesIn({
-  spawns,
-  more,
-  choose,
-  onRoom,
-  onResize
-}: {
-  spawns: ReadonlyArray<PlaceGroup & Partial<Pick<MobSpawn, 'via' | 'max'>>>;
-  more: number;
-  /** The title on a group of several: what opening it shows. */
-  choose: (room: string) => string;
-  onRoom: ((map: number, room: number) => void) | null;
-  onResize: (() => void) | null;
-}) {
-  /*
-   * Which group is open, by its own identity rather than its index: the answer
-   * is re-fetched as the query narrows, and an index would keep a *different*
-   * group open under the pointer.
-   */
-  const [open, setOpen] = useState<string | null>(null);
-  return (
-    <dd>
-      {spawns.map((spawn, index) => {
-        const key = `${spawn.via ?? ''}:${spawn.roomName}`;
-        const only = spawn.count === 1 ? spawn.rooms[0] : undefined;
-        const showing = open === key;
-        return (
-          <Fragment key={key}>
-            {index > 0 && ', '}
-            {onRoom === null ? (
-              spawn.roomName
-            ) : only !== undefined ? (
-              <button
-                className="lookup"
-                onClick={() => onRoom(only.map, only.room)}
-                title={t('cards.reference.item.shopRouteTitle', { room: spawn.roomName })}
-                type="button"
-              >
-                {spawn.roomName}
-              </button>
-            ) : (
-              <button
-                aria-expanded={showing}
-                className="lookup"
-                onClick={() => {
-                  setOpen(showing ? null : key);
-                  // The panel this may be drawn in is placed against its
-                  // measured size, so a disclosure that makes it taller has to
-                  // say so or it is left hanging off the bottom of the window.
-                  // The Player flyout's faces are the same shape.
-                  onResize?.();
-                }}
-                title={choose(spawn.roomName)}
-                type="button"
-              >
-                {spawn.roomName}
-              </button>
-            )}
-            {spawn.count > 1 && (
-              <span className="quiet">
-                {' '}
-                {t('cards.reference.mob.spawnCount', { count: spawn.count })}
-              </span>
-            )}
-            {/* The lair's slot count, where every room in the group agrees on
-                one — see `MobSpawn.max`. Worded *to a room* rather than *at
-                once*, because a group is several rooms and the figure is each
-                room's: `Snowy Plains ×3 (up to 2 at once)` reads as two across
-                the three, which is not what the realm said about any of them. */}
-            {spawn.max !== undefined &&
-              spawn.max !== null &&
-              (spawn.max === 1 ? (
-                <span className="quiet"> {t('cards.reference.mob.spawnMax.one')}</span>
-              ) : (
-                <span className="quiet">
-                  {' '}
-                  {t('cards.reference.mob.spawnMax.many', { max: spawn.max })}
-                </span>
-              ))}
-            {showing && onRoom !== null && (
-              <span className="spawn-rooms">
-                {spawn.rooms.map((room) => (
-                  <button
-                    className="lookup"
-                    key={`${room.map}/${room.room}`}
-                    onClick={() => onRoom(room.map, room.room)}
-                    title={t('cards.reference.item.shopRouteTitle', { room: spawn.roomName })}
-                    type="button"
-                  >
-                    {roomId(room.map, room.room)}
-                  </button>
-                ))}
-                {/* The group is capped, so a group with more rooms than it
-                    lists says so rather than reading as the whole set. */}
-                {spawn.rooms.length < spawn.count && (
-                  <span className="quiet">
-                    {t('cards.reference.mob.spawnRoomsMore', {
-                      count: spawn.count - spawn.rooms.length
-                    })}
-                  </span>
-                )}
-              </span>
-            )}
-          </Fragment>
-        );
-      })}
-      {/* And so does the list of groups. A truncated answer that reads as a
-          whole one is the lie a cap is otherwise free to tell. */}
-      {more > 0 && (
-        <span className="quiet">{t('cards.reference.mob.spawnMore', { count: more })}</span>
-      )}
-    </dd>
-  );
-}
-
-function spawnChoose(room: string): string {
-  return t('cards.reference.mob.spawnChooseTitle', { room });
-}
-
 function placedChoose(room: string): string {
   return t('cards.reference.item.placedChooseTitle', { room });
-}
-
-/** The Reference card's words for each claim a row can make (todo 818); a new claim must be worded. */
-const TEMPER_ROW: Record<RowPeace, () => string> = {
-  friend: () => t('cards.reference.mob.temperRowFriend'),
-  'not-hostile': () => t('cards.reference.mob.temperRowNotHostile')
-};
-
-/**
- * What one monster is, spelled out. The same facts the Room card compresses
- * into chips, given the space to be sentences — this is the detail.
- */
-function MobDetail({
-  mob,
-  learned,
-  spells,
-  verdict,
-  places,
-  peace,
-  realm,
-  names,
-  onRoom,
-  onResize,
-  onAsk
-}: {
-  mob: WorldMob;
-  learned: MobLoreEntry | null;
-  /** The rows of the spells it fights with. See `WorldLookup.fightSpells`. */
-  spells: Readonly<Record<number, WorldSpell>>;
-  verdict: Verdict | null;
-  places: MobPlaces | null;
-  peace: RowPeace | null;
-  realm: RealmFamily | null;
-  names: EffectNames;
-  onRoom: ((map: number, room: number) => void) | null;
-  onResize: (() => void) | null;
-  onAsk: ((word: string) => void) | null;
-}) {
-  const word = mob.disposition === null ? null : DISPOSITION_WORD[mob.disposition];
-  /*
-   * Seen to survive more than the realm says it has: against the low end of a
-   * range, because the bar works from the high end and a monster the rows
-   * disagree about is the one whose figure is least to be trusted.
-   */
-  const outlived = learned !== null && learned.survived > (mob.span?.[0] ?? mob.hp);
-  const cash = cashText(mob.coins);
-  const pays = cash !== null || mob.drops !== undefined || mob.asks !== undefined;
-  /*
-   * Split at the point of display rather than in two fields on the wire: it is
-   * one index and one cap over the realm's placements, and which of the two
-   * claims each carries is `via`. The overflow count belongs to the list as a
-   * whole and the ranking puts every resident ahead of every lair, so it can
-   * only ever have come off the lair end.
-   */
-  const residents = places?.spawns.filter((spawn) => spawn.via === 'npc') ?? [];
-  const lairs = places?.spawns.filter((spawn) => spawn.via === 'lair') ?? [];
-  return (
-    <dl className="readout">
-      {/*
-        *Can I fight this?* — first, because it is the question the dossier
-        below exists to answer, and it is the same `Verdict` auto-combat ranks
-        on (`src/shared/verdict.ts`), so this row and the engine's choice
-        cannot disagree. Three figures with the provenance in the words: what
-        it costs to leave standing, what it costs to kill, and the health the
-        fight is expected to take -- *up to*, because each is a bound in the
-        honest direction. A missing half reads as unknown, never as a number,
-        and on the MajorMUD lineage every half is missing until captures fill
-        the arithmetic in.
-      */}
-      <dt>{t('cards.verdict.label')}</dt>
-      <dd>
-        {verdict === null || verdict.menace === null ? (
-          <span className="quiet-note">{t('cards.verdict.unknown')}</span>
-        ) : (
-          <>
-            {t('cards.verdict.perRound', { hp: Math.round(verdict.menace.perRound) })}
-            {/* The two halves are one line; without this they ran together as "youup to". */}
-            {', '}
-            <span className="quiet">
-              {verdict.rounds === null
-                ? t('cards.verdict.roundsUnknown')
-                : verdict.rounds.from === 'bound'
-                  ? t('cards.verdict.roundsBound', { rounds: Math.ceil(verdict.rounds.value) })
-                  : t('cards.verdict.roundsAbout', { rounds: Math.round(verdict.rounds.value) })}
-            </span>
-            {verdict.cost !== null && (
-              <span className="chip">
-                {verdict.cost.from === 'bound'
-                  ? t('cards.verdict.costBound', { hp: Math.round(verdict.cost.value) })
-                  : t('cards.verdict.costAbout', { hp: Math.round(verdict.cost.value) })}
-              </span>
-            )}
-          </>
-        )}
-      </dd>
-      {/*
-        The health tile states the figure. This row is here only where there is
-        something to say against it: the rows sharing the name disagree, the
-        figures are one row's of several, or this character's fights have seen
-        it survive more. What else fighting taught is on a hover.
-      */}
-      {(mob.span !== undefined || mob.row !== undefined || outlived) && (
-        <>
-          <dt>{t('cards.player.detail.health')}</dt>
-          <dd title={learned === null ? undefined : learnedText(learned)}>
-            {mobHealth(mob)}
-            {mob.span && <span className="quiet">{t('cards.reference.mob.healthRangeNote')}</span>}
-            {/*
-              And which of the realm's rows these figures are, where the room the
-              reader is standing in resolved the name to one of several. A card
-              showing one row's numbers under a name that holds two is making a
-              claim, so it says which row and on what evidence -- the room's own
-              lair, or the next row sharing the name being a long way off.
-            */}
-            {mob.row !== undefined && (
-              <span className="quiet">
-                {mob.row.how === 'here'
-                  ? t('cards.reference.mob.rowHere', { id: mob.row.id })
-                  : t('cards.reference.mob.rowNearest', {
-                      id: mob.row.id,
-                      steps: mob.row.steps,
-                      far: mob.row.beyond ?? 0
-                    })}
-              </span>
-            )}
-            {outlived && learned !== null && (
-              <span className="chip warn">
-                {t('cards.reference.mob.learnedSurvived', { hp: learned.survived })}
-              </span>
-            )}
-          </dd>
-        </>
-      )}
-      <dt>{t('cards.reference.mob.temperLabel')}</dt>
-      <dd>
-        {word === null ? t('cards.reference.mob.temperUnknown') : word}
-        {mob.uncertain && (
-          <span className="quiet">{t('cards.reference.mob.temperUncertainNote')}</span>
-        )}
-        {/* The character's own row, beside the realm's word (todo 818). */}
-        {peace !== null && <span className="quiet">{TEMPER_ROW[peace]()}</span>}
-        {mob.avoid !== undefined && <span className="quiet">{avoidNote(mob.avoid)}</span>}
-        {mob.realmTypes?.every((type) => type === STATIONARY_TYPE) === true && (
-          <span className="quiet">{t('cards.reference.mob.stationaryNote')}</span>
-        )}
-        {mob.charmLevel !== undefined && mob.charmLevel >= UNCHARMABLE_LEVEL && (
-          <span className="quiet">{t('cards.reference.mob.charmNeverNote')}</span>
-        )}
-      </dd>
-      {mob.costly !== 'never' && (
-        <>
-          <dt>{t('cards.reference.mob.costLabel')}</dt>
-          <dd>
-            {mob.costly === 'always'
-              ? t('cards.reference.mob.costAlways')
-              : t('cards.reference.mob.costMaybe')}
-          </dd>
-        </>
-      )}
-      <MobFactRow fact="undead" mob={mob} />
-      {/*
-        What it resists and ignores — format 14, and the rows that decide
-        whether a spell is worth casting at it. Above the drop table, which is
-        the reward: what it takes to kill the thing comes before what killing
-        it pays. The realm file carries every value every row sharing the name
-        states, and `effectValues` reduces here: the cautious end of a
-        magnitude, every member of a set — see `WorldMob.abilities`.
-      */}
-      <EffectRows names={names} pairs={mob.abilities ?? []} realm={realm} table="mob" />
-      <MobFight mob={mob} names={names} realm={realm} spells={spells} />
-      {pays && <ReadoutSection label={t('cards.reference.mob.paysLabel')} />}
-      {cash !== null && (
-        <>
-          <dt>{t('cards.reference.mob.cashLabel')}</dt>
-          <dd>{cash}</dd>
-        </>
-      )}
-      {mob.drops !== undefined && (
-        <>
-          <dt>{t('cards.reference.mob.dropsLabel')}</dt>
-          {/*
-            The reverse of an item's "dropped by", and the other of the two
-            questions anybody asks about a monster. Capped at six by the build,
-            so this is a lead rather than a drop table.
-          */}
-          <RealmNames names={mob.drops} onName={names.onName} />
-        </>
-      )}
-      {mob.asks !== undefined && <MobAsks asks={mob.asks} onAsk={onAsk} />}
-      {/*
-        And where to go for one — last, beside the drop table, because these
-        are the two rows somebody acts on rather than reads: what killing it
-        pays, and where it is. The realm's two placements are two different
-        claims and are two rows: `Rooms.NPC` says this creature *lives* here,
-        while a lair says it is one candidate for a regeneration slot. Stating
-        the second as the first would promise a monster that is one of five the
-        room might have up.
-      */}
-      {residents.length + lairs.length > 0 && (
-        <ReadoutSection label={t('cards.reference.mob.whereLabel')} />
-      )}
-      {residents.length > 0 && (
-        <>
-          <dt>{t('cards.reference.mob.livesLabel')}</dt>
-          <PlacesIn
-            choose={spawnChoose}
-            more={0}
-            onResize={onResize}
-            onRoom={onRoom}
-            spawns={residents}
-          />
-        </>
-      )}
-      {lairs.length > 0 && (
-        <>
-          <dt>{t('cards.reference.mob.spawnsLabel')}</dt>
-          <PlacesIn
-            choose={spawnChoose}
-            more={places?.more ?? 0}
-            onResize={onResize}
-            onRoom={onRoom}
-            spawns={lairs}
-          />
-        </>
-      )}
-    </dl>
-  );
 }
 
 /**
@@ -500,18 +116,6 @@ function ArmourRows({ armour }: { armour: NonNullable<WorldItem['armour']> }) {
  * weight, where it comes from — follow. A kind the realm did not name shows
  * only those, and says so rather than inventing a heading.
  */
-/**
- * Realm names in a row, each one a control that opens its answer: the
- * monsters that drop an item, and the items a monster drops.
- */
-function RealmNames({ names, onName }: { names: readonly string[]; onName: Inspect | null }) {
-  return (
-    <dd>
-      <NameList draw={(name) => <EntityName inspect={onName} name={name} />} items={names} />
-    </dd>
-  );
-}
-
 /**
  * The classes or races an item names as the only ones that may use it
  * (`WorldItem.classes`, `races`), each a way into its own row. An id the
@@ -1027,6 +631,8 @@ export interface ReferenceDetailProps {
    * Settings face. Null for `supplies`' reason, and the face is not offered.
    */
   rules?: MonsterRuleDoor | null;
+  /** The alert rows in force, for the bell on a boss's regen time. Null draws none. */
+  alertRules?: readonly AlertRule[] | null;
   /**
    * Go and get this item (*Acquire item*). Null where there is no shown
    * character to send, for `supplies`' reason, and the button is not drawn.
@@ -1070,6 +676,7 @@ export default function ReferenceDetail({
   onAsk = null,
   supplies = null,
   rules = null,
+  alertRules = null,
   onAcquire = null,
   heading = true,
   besideInline = true
@@ -1087,27 +694,6 @@ export default function ReferenceDetail({
   );
   const stripped =
     entry.kind === 'item' && itemStrip(entry.item, entry.blocked, strip, t).length > 0;
-  // A monster's Monster face: the regen band, the tiles and the readout.
-  const mobFace =
-    entry.kind === 'mob' ? (
-      <>
-        <MobClock fights={entry.fights} mob={entry.mob} />
-        <ReferenceFacts entry={entry} names={strip} />
-        <MobDetail
-          spells={entry.spells}
-          learned={entry.learned}
-          mob={entry.mob}
-          names={names}
-          onAsk={onAsk}
-          onResize={onResize}
-          onRoom={onRoom}
-          peace={entry.peace}
-          places={entry.places}
-          realm={realm}
-          verdict={entry.verdict}
-        />
-      </>
-    ) : null;
   return (
     <div
       className="reference-detail"
@@ -1123,13 +709,20 @@ export default function ReferenceDetail({
           <EntityNumber of={entryNumber(entry)} />
         </div>
       )}
-      {entry.kind === 'mob' && rules !== null ? (
-        // Keyed by the monster, so another one opens on its Monster face.
-        <MobFaces door={rules} key={entry.name} mob={entry.name}>
-          {mobFace}
-        </MobFaces>
+      {entry.kind === 'mob' ? (
+        <MobAnswer
+          alertRules={alertRules}
+          door={rules}
+          entry={entry}
+          names={names}
+          onAsk={onAsk}
+          onResize={onResize}
+          onRoom={onRoom}
+          realm={realm}
+          strip={strip}
+        />
       ) : (
-        (mobFace ?? <ReferenceFacts entry={entry} names={strip} />)
+        <ReferenceFacts entry={entry} names={strip} />
       )}
       {entry.kind === 'item' && (
         <ItemDetail

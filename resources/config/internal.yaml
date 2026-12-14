@@ -1253,9 +1253,6 @@ tuning:
 
   # A boss this character killed, nearly back —`BossWatch`.
   bossClock:
-    # How far through its regen time a boss is warned about. 0.99 is about
-    # 10 minutes ahead of a 17-hour boss (the user, 2026-12-14).
-    warnShare: 0.99
     # How often the kills are read and the warnings checked. Under 1% of the
     # shortest boss clock, one hour.
     periodMs: 15000
@@ -2461,6 +2458,11 @@ tuning:
   view:
     # Diagnostics log kept in renderer memory.
     telnetLogLimit: 500
+
+    # How far through its regen time a boss is warned about, by the alert and
+    # the monster card's bell alike. 0.99 is about 10 minutes ahead of a
+    # 17-hour boss (the user, 2026-12-14).
+    bossWarnShare: 0.99
 
     # How long a browser tab that lost its socket waits between tries at the
     # client. The first try is at once. Web mode only.

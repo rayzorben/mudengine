@@ -20,7 +20,10 @@ export function cardInputs(
     session,
     sessions: sessions.map((id) => ({ id })),
     config: {
-      ui: { vitals: {} as CardContextInputs['config']['ui']['vitals'] },
+      ui: {
+        vitals: {} as CardContextInputs['config']['ui']['vitals'],
+        alerts: { rules: [] }
+      },
       gameView: {} as CardContextInputs['config']['gameView']
     },
     navigationVisible: false,

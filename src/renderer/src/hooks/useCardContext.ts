@@ -20,6 +20,7 @@ import { useKeptWork, type KeptWork } from './useKeptWork';
 import type { BuilderApi } from './useLoopBuilder';
 import type { SessionView, ViewAsks } from './useSessionViews';
 import type { MobTreatment } from '@shared/mobRules';
+import type { AlertRule } from '@shared/notifications';
 import { ZERO_METER, type Pressure, type StreamMeter } from './useStreamPressure';
 import type { PinnedToolbar } from './useToolbarPins';
 import { refusalSayer } from '../lib/heldNotices';
@@ -208,6 +209,8 @@ export interface CardContext {
   treatMonster(name: string, treat: MobTreatment | null): void;
   /** This card's character's monster rules, for a monster's Settings face. */
   rules: MonsterRuleDoor;
+  /** The alert rows in force, for the bell on a boss's regen time (`bossBell`). */
+  alertRules: readonly AlertRule[];
   startLoop(name: string): void;
   reverseLoop(): void;
   /** Whose Player flyout is open from one of this character's listings, lower-cased, or null. */
@@ -408,7 +411,7 @@ export interface CardContextInputs
     > {
   api: CardApi;
   /** The vital bars' thresholds and the game view's map options, from the options file. */
-  config: { ui: Pick<AppConfig['ui'], 'vitals'>; gameView: CardContext['gameView'] };
+  config: { ui: Pick<AppConfig['ui'], 'vitals' | 'alerts'>; gameView: CardContext['gameView'] };
   /** The character on screen. */
   session: SessionId;
   /** The roster: a closed character's bundle goes with it. */
@@ -498,6 +501,7 @@ export function useCardContext({
   cardAsks
 }: CardContextInputs): CardContexts {
   const thresholds = config.ui.vitals;
+  const alertRules = config.ui.alerts.rules;
   const { gameView } = config;
   /*
    * Read through refs by the cached bundles below, so a bundle built on the
@@ -850,6 +854,7 @@ export function useCardContext({
         answerPartyShort: bound.answerPartyShort,
         treatMonster: bound.treatMonster,
         rules: bound.rules,
+        alertRules,
         // Addressed always: a pinned float's Reset re-bases that character's
         // card, never the one being watched.
         resetStats: bound.resetStats,
@@ -910,6 +915,7 @@ export function useCardContext({
       marksFor,
       suppliesBundle,
       thresholds,
+      alertRules,
       gameView,
       forget,
       inspect,

@@ -1,13 +1,16 @@
 /**
- * A monster's regen time, as the first thing its card states: how long after
- * a kill it comes back, how many the realm keeps up, and, where this character
- * has killed one, how long ago and when it is due. `Monsters.RegenTime` is in
+ * A monster's regen time, as the first thing its card states, in one row
+ * (user, 2026-12-14): a ring of how much of the clock has run since this
+ * character's last kill, the time left as the large figure, and under it the
+ * kill, the clock and how many the realm keeps. `Monsters.RegenTime` is in
  * hours and counts from the kill (`RegenSlot`), so the due time is the last
- * recorded kill plus the clock. See `mudengine-ui` › `parts/tables.md`.
+ * recorded kill plus the clock. A boss's bell sits at the end (`MobBell`).
+ * See `mudengine-ui` › `parts/tables.md`.
  */
-import type { CSSProperties } from 'react';
-
+import Ring from './viz/Ring';
+import MobBell from './MobBell';
 import { useNow } from '../hooks/useNow';
+import type { BossBell } from '../lib/bossBell';
 import { hoursClockText, regenClockText, residentClockText } from '../lib/clockText';
 import { clockText } from '@shared/clockText';
 import { t } from '../lib/i18n';
@@ -54,53 +57,70 @@ function clockOf(mob: ClockMob): { figure: string | null; what: string; hours: n
   return { figure: null, what: t('cards.reference.mob.clock.none'), hours: null };
 }
 
-export default function MobClock({ mob, fights }: { mob: ClockMob; fights: FightSummary | null }) {
+export default function MobClock({
+  mob,
+  fights,
+  bell
+}: {
+  mob: ClockMob;
+  fights: FightSummary | null;
+  /** The boss alert's bell; null for a monster with no clock of its own, or no rows to read. */
+  bell: BossBell | null;
+}) {
   const { figure, what, hours } = clockOf(mob);
   const killed = fights?.latestKill ?? null;
 
-  // The band owns its clock, and only while there is a fight to count from.
+  // The row owns its clock, and only while there is a fight to count from.
   const now = useNow({ ticking: fights !== null });
 
   const respawn = respawnOf(killed, hours, now);
-  const due = respawn?.due ?? null;
-  const share = respawn?.share ?? null;
+  const limit =
+    mob.gameLimit === undefined || mob.gameLimit <= 0
+      ? null
+      : mob.gameLimit === 1
+        ? t('cards.reference.mob.clock.limit.one')
+        : t('cards.reference.mob.clock.limit.many', { count: mob.gameLimit });
+  const fought =
+    fights === null
+      ? null
+      : killed === null
+        ? t('cards.reference.mob.clock.notKilled', { agoText: ago(fights.latest, now) })
+        : t('cards.reference.mob.clock.killed', { agoText: ago(killed, now) });
+  // Once the time left is the large figure, the clock itself joins the line under it.
+  const parts = [
+    fought,
+    respawn === null || figure === null ? what : `${figure} ${what}`,
+    limit
+  ].filter((part): part is string => part !== null);
   return (
-    <div className="mob-clock">
-      {figure !== null && <b className="mob-clock-figure">{figure}</b>}
-      <div className="mob-clock-what">
-        <em>{t('cards.reference.mob.respawnLabel')}</em>
-        <span>
-          {what}
-          {mob.gameLimit !== undefined && mob.gameLimit > 0 && (
-            <span className="quiet">
-              {' · '}
-              {mob.gameLimit === 1
-                ? t('cards.reference.mob.clock.limit.one')
-                : t('cards.reference.mob.clock.limit.many', { count: mob.gameLimit })}
-            </span>
-          )}
+    // The whole fight record on a hover: fights, kills and what a fight took.
+    <div className="mob-clock" title={fights === null ? undefined : foughtText(fights, now)}>
+      {respawn !== null && (
+        <span className="mob-clock-ring" data-share={respawn.share.toFixed(2)}>
+          <Ring arcs={[{ fraction: respawn.share, tone: 'accent' }]}>
+            {Math.floor(respawn.share * 100)}%
+          </Ring>
         </span>
-      </div>
-      {fights !== null && (
-        // The whole fight record on a hover: fights, kills and what a fight took.
-        <div className="mob-clock-due" title={foughtText(fights, now)}>
-          {due !== null && (
-            <b>
-              {due > now
-                ? t('cards.reference.mob.clock.back', { clock: clockText((due - now) / 1000) })
-                : t('cards.reference.mob.clock.due')}
-            </b>
-          )}
-          <small>
-            {killed === null
-              ? t('cards.reference.mob.clock.notKilled', { agoText: ago(fights.latest, now) })
-              : t('cards.reference.mob.clock.killed', { agoText: ago(killed, now) })}
-          </small>
-          {share !== null && (
-            <span className="mob-clock-bar" style={{ '--share': share } as CSSProperties} />
+      )}
+      <div className="mob-clock-main">
+        <div className="mob-clock-due">
+          {respawn === null ? (
+            <>
+              {figure !== null && <b className="mob-clock-figure">{figure}</b>}
+              <em>{t('cards.reference.mob.respawnLabel')}</em>
+            </>
+          ) : respawn.due > now ? (
+            <>
+              <b>{clockText((respawn.due - now) / 1000)}</b>
+              <em>{t('cards.reference.mob.clock.untilBack')}</em>
+            </>
+          ) : (
+            <b>{t('cards.reference.mob.clock.due')}</b>
           )}
         </div>
-      )}
+        <div className="mob-clock-what">{parts.join(' · ')}</div>
+      </div>
+      {bell !== null && <MobBell bell={bell} />}
     </div>
   );
 }

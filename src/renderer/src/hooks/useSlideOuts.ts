@@ -24,6 +24,7 @@ import { tuning } from '../lib/tuning';
 import { walkTo as walkNow, type WalkToDeps } from '../lib/walkTo';
 import type { ReferredTable } from '@shared/abilities';
 import type { SessionId } from '@shared/ipc';
+import type { AlertRule } from '@shared/notifications';
 import { asRoomReference, type RoomId } from '@shared/world';
 
 /**
@@ -45,6 +46,8 @@ export interface SlideOutSlot {
   reading: boolean;
   /** The shown character's monster rules, for the Settings face of a monster's panel. */
   rules: MonsterRuleDoor;
+  /** The alert rows in force, for the bell on a boss's panel (`bossBell`). */
+  alertRules: readonly AlertRule[];
   /**
    * The Player flyout: whose it is about, which character's listing it was
    * opened from, and where on screen.
@@ -110,11 +113,13 @@ function roomAnchor(at: Element): PopoverAnchor {
  * @param chooseOnMap The route panel on a room, the quick view's *plan route*.
  * @param api Plans and walks for the quick view's *Walk* and *Run*, and reads
  *   and writes a monster's rule for its panel's Settings face.
+ * @param alertRules The alert rows in force, for a boss panel's bell.
  */
 export function useSlideOuts(
   session: SessionId,
   chooseOnMap: (map: number, room: number) => void,
-  api: WalkToDeps['api'] & MonsterRuleDoor['api']
+  api: WalkToDeps['api'] & MonsterRuleDoor['api'],
+  alertRules: readonly AlertRule[]
 ): SlideOutSlot {
   const [asked, setAsked] = useState<Asked | null>(null);
   const rules = useMemo(() => ({ session, api }), [session, api]);
@@ -450,6 +455,7 @@ export function useSlideOuts(
     row,
     reading: asked !== null || row.lookups.length > 0,
     rules,
+    alertRules,
     flyout,
     gangFlyout,
     peek,

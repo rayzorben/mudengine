@@ -1,6 +1,6 @@
 /**
  * The boss clock: for every loaded character, each boss it has killed is
- * warned about once, `tuning.bossClock.warnShare` of the way through its regen
+ * warned about once, `tuning.view.bossWarnShare` of the way through its regen
  * time (user, 2026-12-14: about 1% before it is back). The warning is a fact
  * pushed to the windows (`Push.bossDue`), which raise the `boss-due` alert row
  * off it (`bossNotices`), and it is written to the activity log first.
@@ -122,7 +122,7 @@ export class BossWatch<W extends BossGraph> {
 
   private warn(id: SessionId, bosses: readonly RealmBoss[], kills: ReadonlyMap<string, number>) {
     const now = this.now();
-    const { warnShare } = tuning().bossClock;
+    const warnShare = tuning().view.bossWarnShare;
     const warned = this.warnedFor(id);
     for (const boss of bosses) {
       const killed = kills.get(boss.name);

@@ -25,7 +25,12 @@ export function respawnOf(
   return { due, share: Math.min(1, Math.max(0, (now - killed) / (due - killed))) };
 }
 
+/** How long before it is back a warning at `share` of an `hours` clock comes, ms. */
+export function warnLeadMs(hours: number, share: number): number {
+  return hours * HOUR_MS * (1 - share);
+}
+
 /** When `share` of the clock from `killed` has run, ms since the epoch. */
 export function warnAt(killed: number, hours: number, share: number): number {
-  return killed + hours * HOUR_MS * share;
+  return killed + hours * HOUR_MS - warnLeadMs(hours, share);
 }

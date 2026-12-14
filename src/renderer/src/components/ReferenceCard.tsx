@@ -1,5 +1,6 @@
 import type { AcquireItem } from '../lib/acquire';
 import type { MonsterRuleDoor } from '../lib/monsterRule';
+import type { AlertRule } from '@shared/notifications';
 import type { SupplyList } from './SupplyControls';
 import { memo, useEffect, useMemo, useState } from 'react';
 
@@ -49,6 +50,8 @@ export interface ReferenceCardProps extends CardChrome {
   supplies?: SupplyList | null;
   /** This character's monster rules, for a monster's Settings face. See `ReferenceDetailProps`. */
   rules?: MonsterRuleDoor | null;
+  /** The alert rows in force, for a boss's bell. See `ReferenceDetailProps`. */
+  alertRules?: readonly AlertRule[] | null;
   /** *Acquire item* on an item. Null for a character not shown. See `ReferenceDetailProps`. */
   onAcquire?: AcquireItem | null;
 }
@@ -101,6 +104,7 @@ function ReferenceCard({
   onName = null,
   supplies = null,
   rules = null,
+  alertRules = null,
   onAcquire = null,
   ...chrome
 }: ReferenceCardProps) {
@@ -182,6 +186,7 @@ function ReferenceCard({
             shopPlaces={found.shopPlaces ?? {}}
             supplies={supplies}
             rules={rules}
+            alertRules={alertRules}
             onAcquire={onAcquire}
           />
         )}

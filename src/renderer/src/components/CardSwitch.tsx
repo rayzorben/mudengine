@@ -561,6 +561,7 @@ function cardBody(id: CardId, ctx: CardContext): ReactNode {
           realm={character.realm}
           supplies={ctx.chooseOnMap === null ? null : ctx.supplies}
           rules={ctx.chooseOnMap === null ? null : ctx.rules}
+          alertRules={ctx.alertRules}
           onAcquire={ctx.acquireItem}
         />
       );

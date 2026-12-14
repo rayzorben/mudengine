@@ -15169,85 +15169,173 @@ button.gear-clear {
 
 /*
  * A monster's regen time, the first and largest thing its card states
- * (`MobClock`): the clock, what it counts from, and on the right when this
- * character last killed one and when it is due. Tinted with the accent so it
- * reads apart from the tiles under it.
+ * (`MobClock`), as one row: the ring of the clock run since the last kill,
+ * the time left large with the kill, the clock and the realm's count under
+ * it, and a boss's bell at the end. Tinted with the accent so it reads apart
+ * from the verdict under it.
  */
 .mob-clock {
   align-items: center;
   background: color-mix(in srgb, var(--accent) var(--tone-weak), transparent);
   border-radius: var(--r-control);
   display: flex;
-  flex-wrap: wrap;
-  gap: 4px 12px;
+  gap: 12px;
   margin: 2px 0 6px;
   padding: 8px 12px;
 }
 
-.mob-clock-figure {
-  color: var(--text-hi);
-  font-size: calc(var(--font-ui) * 2);
-  font-variant-numeric: tabular-nums;
-  font-weight: 600;
-  line-height: 1;
+/* 48px: `100%` at the centre's 13px is 31px wide, inside the 37px the track leaves. */
+.mob-clock-ring > .ring {
+  --ring-d: 48px;
+  --viz: var(--accent);
 }
 
-/* Grows from nothing, so a long sentence wraps beside the figure instead of under it. */
-.mob-clock-what {
+.mob-clock-ring .ring-centre {
+  font-size: calc(var(--ring-d) * 0.27);
+}
+
+/* Grows from nothing, so a long line wraps beside the ring instead of under it. */
+.mob-clock-main {
   display: flex;
   flex: 1 1 0;
   flex-direction: column;
+  gap: 2px;
   min-width: 14ch;
 }
 
-.mob-clock-what > em {
-  color: var(--text-lo);
-  font-size: var(--font-micro);
-  font-style: normal;
-  letter-spacing: 0.04em;
-}
-
-.mob-clock-what .quiet,
-.mob-clock-due > small {
-  color: var(--text-lo);
-}
-
 .mob-clock-due {
-  align-items: flex-end;
+  align-items: baseline;
   display: flex;
-  flex-direction: column;
-  gap: 1px;
+  flex-wrap: wrap;
+  gap: 0 8px;
 }
 
 .mob-clock-due > b {
-  color: var(--accent);
+  color: var(--text-hi);
+  font-size: calc(var(--font-ui) * 1.6);
   font-variant-numeric: tabular-nums;
+  font-weight: 600;
+  line-height: 1.1;
+}
+
+.mob-clock-due > em {
+  color: var(--accent);
+  font-style: normal;
   font-weight: 600;
 }
 
-.mob-clock-due > small {
+.mob-clock-what {
+  color: var(--text-lo);
   font-size: var(--font-micro);
 }
 
-/* How much of the regen time has passed since the kill (`--share`, 0 to 1). */
-.mob-clock-bar {
-  background: color-mix(in srgb, var(--text-lo) var(--tone), transparent);
-  border-radius: 2px;
-  /* As wide as the lines over it, which the column stretches it to. */
-  align-self: stretch;
-  height: 4px;
-  margin-top: 3px;
-  overflow: hidden;
-  position: relative;
+/* The boss alert's bell: tinted while the row is on, quiet while it is off. */
+.mob-bell {
+  align-items: center;
+  align-self: center;
+  background: color-mix(in srgb, var(--accent) var(--tone), transparent);
+  border-radius: var(--r-chip);
+  color: var(--text-hi);
+  display: inline-flex;
+  flex: 0 0 auto;
+  font-size: var(--font-micro);
+  font-weight: 600;
+  gap: 5px;
+  padding: 3px 8px;
+  white-space: nowrap;
 }
 
-.mob-clock-bar::after {
-  background: var(--accent);
-  content: '';
-  inset: 0;
-  position: absolute;
-  transform: scaleX(var(--share));
-  transform-origin: left;
+.mob-bell[data-on='false'] {
+  background: color-mix(in srgb, var(--text-lo) var(--tone-weak), transparent);
+  color: var(--text-lo);
+}
+
+.mob-bell .icon {
+  height: 13px;
+  width: 13px;
+}
+
+/*
+ * *Can I fight this?*, under the regen time on every tab (`MobVerdict`),
+ * tinted as the danger it states; an unrated monster is quiet.
+ */
+.mob-verdict {
+  align-items: center;
+  background: color-mix(in srgb, var(--danger) var(--tone), transparent);
+  border-radius: var(--r-control);
+  display: flex;
+  gap: 10px;
+  margin: 0 0 8px;
+  padding: 7px 12px;
+}
+
+.mob-verdict[data-known='false'] {
+  background: color-mix(in srgb, var(--text-lo) var(--tone-wash), transparent);
+}
+
+.mob-verdict[data-known='false'] > .icon {
+  color: var(--text-lo-quiet);
+}
+
+.mob-verdict > .icon {
+  color: var(--danger);
+  flex: 0 0 auto;
+  height: 18px;
+  width: 18px;
+}
+
+.mob-verdict-text {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 8px;
+}
+
+.mob-verdict-label {
+  color: var(--text-lo);
+  font-size: var(--font-micro);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.mob-verdict-text > b {
+  color: var(--danger);
+  font-weight: 600;
+}
+
+/* The tab on screen, under the strip (`MobTabs`). */
+.mob-pane {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.mob-pane > .readout {
+  margin: 0;
+}
+
+.mob-traits {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+/* Words and whole sentences, so not the uppercase a chip's code word wears. */
+.mob-traits > .chip {
+  font-family: inherit;
+  letter-spacing: normal;
+  text-transform: none;
+}
+
+.mob-record-lines {
+  color: var(--text-lo);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.mob-record-lines > p {
+  margin: 0;
 }
 
 /*
@@ -15360,6 +15448,12 @@ button.gear-clear {
   margin: 0 0 8px;
 }
 
+/* A monster's six tabs wrap on a narrow card rather than scroll it sideways. */
+.reference-detail[data-kind='mob'] > .item-faces {
+  flex-wrap: wrap;
+  max-width: 100%;
+}
+
 /* On a crumb: there is something set behind this face, or in this list. The
    crumb's own ink, so it shows on that crumb's hue when the crumb is taken. */
 .face-dot {
@@ -15426,6 +15520,7 @@ button.gear-clear {
 
 .card[data-card-size='small'] .reference-detail > .readout,
 .card[data-card-size='small'] .reference-detail > .item-faces,
+.card[data-card-size='small'] .reference-detail > .mob-pane > .readout,
 .card[data-card-size='small'] .reference-detail > .reference-beside {
   display: none;
 }
@@ -15803,6 +15898,25 @@ button.gear-clear {
   border-bottom: 0;
   margin-bottom: 0;
   padding: 0;
+}
+
+/*
+ * The panel a clicked name opens is opaque (user, 2026-12-14): read over the
+ * Exp card, a monster's tiles and that card's words showed through the glass
+ * and read as one.
+ */
+.popover.reference-popover {
+  background: var(--ink-card);
+}
+
+/*
+ * Tall enough for a monster's Fight tab whole (measured 2026-12-14: 745px of
+ * head, regen time, verdict, tabs and the ancient gypsy woman's tiles and
+ * attacks), so no tab of the card scrolls on a window that has the room. A
+ * panel the player sized keeps their size.
+ */
+.popover.reference-popover:not([data-sized='true']) {
+  max-height: min(90vh, 800px);
 }
 
 /*

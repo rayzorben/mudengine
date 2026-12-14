@@ -1,4 +1,5 @@
 import { createElement } from 'react';
+import { act } from 'react-test-renderer';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { EMPTY_CHARACTER, type CharacterState } from '@shared/character';
@@ -56,6 +57,11 @@ describe('a monster’s drops in the reference panel', () => {
         onName
       })
     );
+    // What it drops is on the Pays tab.
+    const pays = probe
+      .root()
+      .find((node) => node.type === 'button' && node.props['data-tab'] === 'pays');
+    act(() => pays.props.onClick());
     expect(buttonsNamed('ogre hide')).toHaveLength(1);
     buttonsNamed('club')[0]!.props.onClick({ currentTarget: 'anchor' });
     expect(onName).toHaveBeenCalledWith('club', 'anchor');

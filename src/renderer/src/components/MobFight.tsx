@@ -14,7 +14,8 @@ import { damageRangeText, spreadText } from '../lib/figures';
 import { t } from '../lib/i18n';
 import { statesOwnMagnitude } from '../lib/reference';
 import type { RealmFamily } from '@shared/character';
-import { EFFECT_TICK_SECONDS, mobSwingsPerRound } from '@shared/menace';
+import { EFFECT_TICK_SECONDS } from '@shared/menace';
+import { swingsOf } from '../lib/mobSwings';
 import { attackFitsRound, readCast } from '@shared/mobCasts';
 import type { MobAttack, MobCast, WorldMob, WorldSpell } from '@shared/world';
 
@@ -180,7 +181,7 @@ export default function MobFight({
                 count: profiles.length
               })} · `
             : '';
-        const swings = Math.round(mobSwingsPerRound(profile.attacks) * 10) / 10;
+        const swings = swingsOf(profile.attacks);
         const casting = Math.round(profile.casts.reduce((sum, cast) => sum + cast.chance, 0) * 100);
         return (
           // Profiles are de-duplicated and carry no id of their own; their order is the realm's.

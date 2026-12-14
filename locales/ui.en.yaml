@@ -4900,7 +4900,6 @@ cards:
       mageryLabel: Magery
     mob:
       costAlways: 'Alignment penalty: -10 per attack (the game does not tell you)'
-      costLabel: Cost
       costMaybe: 'Alignment penalty: -10 per attack, possibly (the game does not tell you)'
       defenceFigure: '{ac} AC, {dr} DR'
       defenceLabel: Defence
@@ -4933,21 +4932,34 @@ cards:
         limit:
           one: one in the realm
           many: '{count} in the realm'
-        back: back in about {clock}
+        untilBack: until it is back
         due: due back
         killed: you killed it {agoText}
         notKilled: you fought it {agoText}
+      # The bell on a boss's regen time: the `boss-due` alert row, as Settings › Alerts has it.
+      bell:
+        on: '{clock} early'
+        off: 'off'
+        onTitle: 'The alert rings {clock} before it is back. Change it in Settings, Alerts: {row}.'
+        offTitle: 'No alert rings before it is back. Turn it on in Settings, Alerts: {row}.'
       damageLabel: Damage
       damageUnit: a round
       expPerHpLabel: Exp per hp
-      stationaryNote: ' · stationary'
-      charmNeverNote: ' · cannot be charmed'
-      paysLabel: What it pays
-      whereLabel: Where
-      # The card's two faces, and the Settings face: this monster's row of the monster rules.
-      faces:
-        monster: Monster
+      stationaryNote: stationary
+      charmNeverNote: cannot be charmed
+      # The card's tabs under its regen time; Settings is this monster's row of the monster rules.
+      tabs:
+        fight: Fight
+        traits: Traits
+        pays: Pays
+        where: Where
+        record: Record
         settings: Settings
+      # The Record tab's tiles: this character's own fights with it.
+      record:
+        fights: Fights
+        kills: Kills
+        last: Last fought
       rule:
         loading: Reading the monster rules.
         scopeLabel: Saved for
@@ -5018,12 +5030,11 @@ cards:
       spawnMore: ' — and {count} more places'
       spawnRoomsMore: ' — and {count} more'
       spawnsLabel: Spawns in
-      temperLabel: Disposition / Aggression
-      temperUncertainNote: ' — the world data contradicts itself'
-      # Todo 818: the character's own row, beside the realm's word.
-      temperRowFriend: ' — your monster rule calls it a friend, and automation follows your rule'
-      temperRowNotHostile: ' — your monster rule says it does not attack first, and automation
-        follows your rule'
+      temperUncertainNote: the world data contradicts itself
+      # Todo 818: the character's own row, beside the realm's word, as a chip on the Traits tab.
+      temperRowFriend: your monster rule calls it a friend, and automation follows your rule
+      temperRowNotHostile: your monster rule says it does not attack first, and automation follows
+        your rule
       temperUnknown: not stated in the world data
     notFound: The world data does not name it.
     race:

@@ -1,7 +1,7 @@
 /**
  * A boss this character killed, close to the end of its regen time: the fact
  * main's boss clock pushes (`BossWatch`, `Push.bossDue`), and the alert read
- * off it. The warning falls `tuning.bossClock.warnShare` of the way through
+ * off it. The warning falls `tuning.view.bossWarnShare` of the way through
  * `Monsters.RegenTime` counted from the last kill (`warnAt`), so a 17-hour
  * boss warns about ten minutes before it is back.
  */

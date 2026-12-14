@@ -1783,6 +1783,17 @@ import {
     );
   };
 
+  /** Turns the Reference card's monster to one of its tabs (`MobTabs`), and returns its text. */
+  const mobTab = async (which) => {
+    const scope = '.reference-card .reference-detail';
+    await shown(`${scope} .item-faces [data-tab="${which}"]`);
+    await evaluate(`document.querySelector('${scope} .item-faces [data-tab="${which}"]').click()`);
+    await shown(`${scope} .mob-pane[data-tab="${which}"]`);
+    return await evaluate(
+      `document.querySelector('${scope}')?.innerText?.replace(/\\s+/g, ' ') ?? ''`
+    );
+  };
+
   /** Turns the item detail inside `scope` to one of its faces, and returns its text. */
   const itemFace = async (scope, which) => {
     await shown(`${scope} .item-faces [data-tab="${which}"]`);
@@ -1990,12 +2001,15 @@ import {
     'a monster states its defence and whether it follows you out',
     rat.slice(0, 220)
   );
+  await capture('smoke-monster-card-fight.png', 'a monster card on its Fight tab');
+  // Both are tiles since 2026-12-01; experience is on the Pays tab since 2026-12-14
+  // and wears the race card's label.
+  const ratPays = await mobTab('pays');
   check(
-    // Both are tiles since 2026-12-01; the experience tile wears the race card's label.
     copyRx('cards.reference.mob.regenLabel').test(rat) &&
-      copyRx('cards.reference.race.expLabel').test(rat),
+      copyRx('cards.reference.race.expLabel').test(ratPays),
     'and its regeneration and experience value',
-    rat.slice(0, 220)
+    `${rat.slice(0, 160)} | ${ratPays.slice(0, 160)}`
   );
 
   /*
@@ -2010,7 +2024,8 @@ import {
    * rather than a disclosure.
    */
   {
-    const messenger = await detail('wounded messenger');
+    await detail('wounded messenger');
+    const messenger = await mobTab('where');
     check(
       copyRx('cards.reference.mob.livesLabel').test(messenger) && /Temple Healer/.test(messenger),
       'a monster names the room the realm puts it in',
@@ -2060,7 +2075,8 @@ import {
    * to open would satisfy "no button that guesses" perfectly.
    */
   {
-    const scattered = await detail('giant rat');
+    await detail('giant rat');
+    const scattered = await mobTab('where');
     check(
       copyRx('cards.reference.mob.spawnsLabel').test(scattered),
       'a monster the realm scatters names the places it spawns in',

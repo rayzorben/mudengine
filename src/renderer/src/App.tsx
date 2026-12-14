@@ -484,7 +484,7 @@ export default function App() {
   const roomMarks = useRoomMarks(view.finds, view.character.corpses);
 
   /** The panels that hang off a name, and the lookups chosen in the palette. */
-  const slideOuts = useSlideOuts(session, chooseOnMap, api);
+  const slideOuts = useSlideOuts(session, chooseOnMap, api, config.ui.alerts.rules);
   const { flyout, inspect, selectPlayer, peekRoom, peekPlanned, endPeek } = slideOuts;
 
   const { browsing, close: closeBrowser, reveal } = useHomeBrowser(returnFocus);

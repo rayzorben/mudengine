@@ -17,6 +17,7 @@ import EntityNumber from './EntityNumber';
 import PopoverHead, { PopoverSizer } from './PopoverHead';
 import type { RealmFamily } from '@shared/character';
 import type { MonsterRuleDoor } from '../lib/monsterRule';
+import type { AlertRule } from '@shared/notifications';
 import { LOOKUP_PANEL, overlayRoot, type PopoverSpot } from '../lib/popover';
 import { usePopoverFrame } from '../hooks/usePopoverFrame';
 import { t } from '../lib/i18n';
@@ -79,6 +80,8 @@ export interface ReferencePopoverProps {
   supplies?: SupplyList | null;
   /** This character's monster rules, for a monster's Settings face. See `ReferenceDetailProps`. */
   rules?: MonsterRuleDoor | null;
+  /** The alert rows in force, for a boss's bell. See `ReferenceDetailProps`. */
+  alertRules?: readonly AlertRule[] | null;
   /** *Acquire item* on an item. Null for a character not shown. See `ReferenceDetailProps`. */
   onAcquire?: AcquireItem | null;
   /** Asks the monster about a word, by the name that was clicked. See `ReferenceDetailProps`. */
@@ -117,6 +120,7 @@ export default function ReferencePopover({
   onDismiss,
   supplies = null,
   rules = null,
+  alertRules = null,
   onAcquire = null,
   onAsk = null,
   inRow = false
@@ -253,6 +257,7 @@ export default function ReferencePopover({
             shopPlaces={shopPlaces}
             supplies={supplies}
             rules={rules}
+            alertRules={alertRules}
             onAcquire={onAcquire}
           />
         )}

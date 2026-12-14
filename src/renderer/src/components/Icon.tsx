@@ -109,7 +109,8 @@ export type IconName =
   | 'bag'
   | 'flag'
   | 'stopwatch'
-  | 'footsteps';
+  | 'footsteps'
+  | 'bell';
 
 const ICONS: Record<IconName, ReactNode> = {
   /*
@@ -644,6 +645,13 @@ const ICONS: Record<IconName, ReactNode> = {
     <>
       <circle cx="12" cy="13.5" r="7.5" />
       <path d="M10 2.5h4M12 2.5V6M12 13.5V9.5M18 6.5l1.5-1.5" />
+    </>
+  ),
+  // A bell: an alert row that rings before a boss is back.
+  bell: (
+    <>
+      <path d="M6 16.5V11a6 6 0 0 1 12 0v5.5l1.5 1.5h-15L6 16.5Z" />
+      <path d="M10 21h4" />
     </>
   ),
   // Two footprints, one ahead of the other: a count of steps to a room.

@@ -121,6 +121,7 @@ export default function SlideOuts({
           realm={character.realm}
           supplies={supplies}
           rules={slot.rules}
+          alertRules={slot.alertRules}
           onAcquire={acquire}
         />
       ))}
@@ -151,6 +152,7 @@ export default function SlideOuts({
           realm={character.realm}
           supplies={supplies}
           rules={slot.rules}
+          alertRules={slot.alertRules}
           onAcquire={acquire}
         />
       )}

@@ -6,7 +6,7 @@ import { useItemArt } from '../hooks/useItemArt';
 import { t } from '../lib/i18n';
 import { pictureOf } from '../lib/itemArt';
 import { itemStrip, type StripNames } from '../lib/itemStrip';
-import { meanText } from '../lib/figures';
+import { swingsText } from '../lib/mobSwings';
 import { mobDefence, mobHealth, type ReferenceEntry } from '../lib/reference';
 import type { WorldMob } from '@shared/world';
 
@@ -30,7 +30,8 @@ interface Figure {
 /**
  * The second row of a monster's tiles, each only where the world database
  * states it: its average damage a round, what it heals a tick, the chance it
- * follows, and experience for each hit point, the figure monsters are compared by.
+ * follows, and how many blows a round it swings. What it pays is the Pays
+ * tab's (`MobPaysTab`).
  */
 function mobSecondRow(mob: WorldMob): Figure[] {
   const row: Figure[] = [];
@@ -59,12 +60,13 @@ function mobSecondRow(mob: WorldMob): Figure[] {
       ...(mob.follows >= 100 ? { tone: 'warn' as const } : {})
     });
   }
-  if (mob.experience !== undefined && mob.hp > 0) {
+  const swings = swingsText(mob);
+  if (swings !== null) {
     row.push({
-      key: 'exp-per-hp',
-      label: t('cards.reference.mob.expPerHpLabel'),
-      // `hp` is the most the name's rows state, the end that flatters it least.
-      value: meanText(mob.experience / mob.hp)
+      key: 'swings',
+      label: t('cards.reference.mob.fight.attacksLabel'),
+      value: swings,
+      unit: t('cards.reference.mob.damageUnit')
     });
   }
   return row;
@@ -78,11 +80,6 @@ function figures(entry: ReferenceEntry): Figure[] {
         key: 'hp',
         label: t('cards.player.detail.health'),
         value: mobHealth(mob)
-      },
-      {
-        key: 'exp',
-        label: t('cards.reference.race.expLabel'),
-        value: mob.experience === undefined ? null : mob.experience.toLocaleString()
       },
       {
         key: 'ac',

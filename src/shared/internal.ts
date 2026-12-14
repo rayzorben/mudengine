@@ -1545,8 +1545,6 @@ const TUNING_DEFAULTS = {
   },
   /** A boss this character killed, nearly back —`BossWatch`. */
   bossClock: {
-    /** How far through its regen time a boss is warned about: 0.99 is about 10 minutes of 17 hours. */
-    warnShare: 0.99,
     /** How often the kills are read and the warnings checked; under 1% of the shortest boss clock (1h). */
     periodMs: 15_000
   },
@@ -3097,6 +3095,12 @@ const TUNING_DEFAULTS = {
   view: {
     /** Diagnostics log kept in renderer memory. */
     telnetLogLimit: 500,
+    /**
+     * How far through its regen time a boss is warned about (`BossWatch`), and
+     * what the monster card's bell says: 0.99 is about 10 minutes of 17 hours.
+     * Main and the window both read it, so it sits in `view`.
+     */
+    bossWarnShare: 0.99,
     /**
      * How long a browser tab that lost its socket waits between tries at the
      * client; the first try is at once. Web mode only; the desktop window has
