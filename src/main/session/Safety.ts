@@ -47,7 +47,10 @@ export interface SafetyParts {
   readonly hangUp: Pick<HangUpWatch, 'assess' | 'threatened' | 'monsterNear'>;
   readonly realmMenu: Pick<RealmMenu, 'penalty' | 'noteCommand' | 'options' | 'awaitingChoice'>;
   readonly queue: Pick<CommandQueue, 'enqueue'>;
-  readonly travel: Pick<Travel, 'runFromPlayer' | 'escapeUnanswered' | 'landings' | 'hangingUp'>;
+  readonly travel: Pick<
+    Travel,
+    'runFromPlayer' | 'escapeUnanswered' | 'landings' | 'hangingUp' | 'healingFirst'
+  >;
   readonly client: Pick<TelnetClient, 'connected'>;
   readonly publisher: Pick<Publisher, 'state' | 'noteSafety'>;
   /** The ground: a player's blows reach this ahead of the session's gate. */
@@ -122,6 +125,8 @@ export class Safety implements SessionModule {
   private nothingHereSaid: string | null = null;
   /** Whether low health held for the player at the keyboard has been said this stretch (todo 79). */
   private attendedSaid = false;
+  /** Whether the wait on the heal before the run has been said this hold (`HealFirst`). */
+  private healWaitSaid = false;
   /**
    * `retreat-then-hangup`: the attacker and when the latest blow stops
    * counting (`PVP_WINDOW_MS`), after which the hangup goes (todo 78). Null
@@ -162,6 +167,7 @@ export class Safety implements SessionModule {
     this.gotOut.drop();
     this.nothingHereSaid = null;
     this.attendedSaid = false;
+    this.healWaitSaid = false;
     this.pvpHangUp = null;
   }
 
@@ -430,11 +436,14 @@ export class Safety implements SessionModule {
       : company || stalker === null
         ? t('session.safety.whyCompany')
         : whyStalker(state, stalker);
+    const healthAlone = hurt && !company && stalker === null;
     // Health alone is a reason only beside a monster, in a fight or in a room that hurts (todo 01).
-    if (hurt && !company && stalker === null && this.nothingHere(state, why)) return;
+    if (healthAlone && this.nothingHere(state, why)) return;
     this.nothingHereSaid = null;
     // MegaMUD's HangupNotAfk off, for health alone: company and a `hangup` row still go (todo 79).
-    if (hurt && !company && stalker === null && this.playerIsHere(why)) return;
+    if (healthAlone && this.playerIsHere(why)) return;
+    // And the heal a run for health waits on, which a player or a `hangup` row does not.
+    if (healthAlone && this.waitForTheHeal(why)) return;
     if (this.waitForTheRun(state, why)) return;
     // Health alone: a player or a `hangup` row is a reason the run did not answer.
     if (!company && stalker === null && this.theRunGotOut(state, why)) return;
@@ -562,6 +571,25 @@ export class Safety implements SessionModule {
     if (!this.attendedSaid) {
       this.attendedSaid = true;
       this.sayNotHangingUp(why, t('session.safety.hangUpAttended'));
+    }
+    return true;
+  }
+
+  /**
+   * Whether the hang-up waits on the heal the run waits on (`HealFirst`), so
+   * both decide on the health it leaves. Said and traced once a hold.
+   */
+  private waitForTheHeal(why: string): boolean {
+    if (!this.travel.healingFirst()) {
+      this.healWaitSaid = false;
+      return false;
+    }
+    if (!this.healWaitSaid) {
+      this.healWaitSaid = true;
+      const refused = t('session.safety.hangUpAfterHeal', { why });
+      this.session.notice(refused, HANG_UP);
+      const at = Date.now();
+      this.publisher.noteSafety({ at, action: 'hang up', because: why, acted: false, refused });
     }
     return true;
   }

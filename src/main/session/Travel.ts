@@ -85,6 +85,7 @@ import {
 import type { RemoteEvents, Remotes } from '../automation/Remotes';
 import type { RoomHazards } from './RoomHazards';
 import { LeaveHarm } from './LeaveHarm';
+import { HealFirst, type HealFirstParts, type HealHold } from './HealFirst';
 import { ReturnToMember } from './ReturnToMember';
 import { describedRoom } from './DescribedRoom';
 import { AimedHold } from './AimedHold';
@@ -295,6 +296,9 @@ export interface TravelParts {
   readonly light: Pick<LightAhead, 'beforeLap' | 'settle'>;
   /** A monster's blow the state does not show as a fight yet (`fightHere`). */
   readonly signs: FightSigns;
+  /** The heal a run for health waits for. See `HealFirst`. */
+  readonly heal: HealFirstParts['heal'];
+  readonly castRound: HealFirstParts['round'];
 }
 
 /** What the session that built this answers for it. */
@@ -322,6 +326,8 @@ export interface TravelSession {
    * `followed` is the next run at once.
    */
   hangUpAfterRun(state: CharacterState): AfterRun | null;
+  /** The hang-up asked again, after the run, when the heal before them ran out of time (`HealFirst`). */
+  askHangUp(state: CharacterState): void;
   /** A step out of an unplaced room, where the realm has no locate word (`PlacingStep`). */
   stepToBePlaced(): void;
   /** The monsters this character ran from, and the list as it stands after a run (`Belongings`). */
@@ -579,6 +585,8 @@ export class Travel implements SessionModule {
   private readonly returnToMember: ReturnToMember;
   private readonly aimedHold: AimedHold;
   private readonly signs: FightSigns;
+  /** One heal before a run for health. See `HealFirst`. */
+  private readonly healFirst: HealFirst;
   /** Auto-Rest put back on at each walk, loop, arrival and connection (todo 148). */
   private readonly autoRest: AutoRestBack;
   /** Everyone walking a way carries what stops its room spells first. See `StopperOutfit`. */
@@ -621,6 +629,15 @@ export class Travel implements SessionModule {
     this.questRunner = parts.questRunner;
     this.light = parts.light;
     this.signs = parts.signs;
+    this.healFirst = new HealFirst({
+      heal: parts.heal,
+      round: parts.castRound,
+      // As `act()` asks them: the run, then the hang-up, which a caught run leaves to go.
+      lapse: () => {
+        this.considerEscape(this.tracker.current);
+        this.session.askHangUp(this.tracker.current);
+      }
+    });
     this.partyWait = new PartyWait({
       pauseMoving: (why) => this.pauseMoving(why, 'party-wait'),
       stopped: () => this.movementStopped(),
@@ -904,6 +921,7 @@ export class Travel implements SessionModule {
     this.hangUpKept = null;
     this.heldTrip = false;
     this.lastAskedToEscape = 0;
+    this.healFirst.drop();
     this.landedAt = 0;
     this.ranThisFight = false;
     this.lastEscapeSent = 0;
@@ -1405,6 +1423,7 @@ export class Travel implements SessionModule {
   /** The session is closing: nothing may walk on for a wait it held. */
   dispose(): void {
     this.partyWait.forget();
+    this.healFirst.drop();
     this.parWhileWaiting.reset();
     this.heldTrip = false;
     this.aimedHold.forget();
@@ -1731,6 +1750,7 @@ export class Travel implements SessionModule {
       this.forgetRanFrom(Date.now());
       this.escapeRefusalSaid = null;
       this.ranThisFight = false;
+      this.healFirst.drop();
       return;
     }
 
@@ -1790,6 +1810,7 @@ export class Travel implements SessionModule {
     const manaShare = manaFraction(state);
     const manaFloor = manaRunFloor(safety);
     const drained = manaFloor > 0 && manaShare !== null && manaShare <= manaFloor;
+    if (!hurt) this.healFirst.drop();
     if (!hurt && !outnumbered && !drained && dread === null) return;
 
     const why = hurt
@@ -1799,12 +1820,43 @@ export class Travel implements SessionModule {
         : outnumbered || dread === null
           ? t('session.safety.whyAttackers', { count: state.combat.attackers.length })
           : t('session.safety.whyDreaded', { mob: dread });
-    if (this.staysToFight(state, why, fighting, now, RUN)) return;
+    if (this.staysToFight(state, why, fighting, now, RUN)) {
+      this.healFirst.drop();
+      return;
+    }
+    // One heal before a run for health alone; the run, or the hang-up, decides on what it leaves.
+    const healOnly = hurt && !outnumbered && !drained && dread === null;
+    if (healOnly && this.heldForHeal(state, why, now, afterRun !== 'caught')) return;
     // The run went first and got out; caught again, the hang-up is next (todo 21).
     if (afterRun === 'caught') return;
 
     this.lastAskedToEscape = now;
     this.escape(state, why, now, undefined, hurt);
+    this.healFirst.drop();
+  }
+
+  /** The hang-up waits on the heal a run for health waits on (`HealFirst`). */
+  healingFirst(): boolean {
+    return this.healFirst.holding(Date.now());
+  }
+
+  /**
+   * Whether the run waits on the heal, said and traced once a hold where a run
+   * would follow; a heal unanswered in its time is said as the run goes.
+   */
+  private heldForHeal(state: CharacterState, why: string, now: number, runs: boolean): boolean {
+    const hold: HealHold = this.healFirst.holds(state, now);
+    if (hold === 'began' && runs) {
+      const percent = percentText(this.automationConfig.safety.retreat.belowHealth);
+      const refused = t('session.safety.healFirst', { why, percent });
+      this.session.notice(refused, RUN);
+      this.session.decided({ at: now, action: 'retreat', because: why, acted: false, refused });
+    }
+    if (hold === 'lapsed') {
+      const seconds = tuning().session.healFirstMs / 1000;
+      this.session.notice(t('session.safety.healFirstLapsed', { why, seconds }), RUN);
+    }
+    return hold === 'began' || hold === 'held';
   }
 
   /**

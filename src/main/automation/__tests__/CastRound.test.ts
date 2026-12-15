@@ -263,6 +263,30 @@ describe('one heal, blessing or cure a round', () => {
 });
 
 /* orohost runs at 5 (`GameSpeed`): a round a second, and a heal was held five of them because the beat read the fight as one round. */
+/* What a run for health reads before it goes (`HealFirst`, 2026-12-15). */
+describe('the round as the run reads it', () => {
+  it('says the cast is unspent mid-chunk, then waiting for its answer once sent', () => {
+    const mid = new CastRound({}, undefined, undefined, { over: () => false });
+    expect(mid.unspent()).toBe(true);
+    expect(mid.mayCast('minor healing')).toBe(false);
+
+    const healer = heal();
+    gate.onBlock(block('mob-hits'));
+    expect(gate.answering).toBe(false);
+    healer.onCharacter(state({ inCombat: true }));
+    vi.advanceTimersByTime(500);
+    expect(sent).toEqual(['minor healing']);
+    expect(gate.answering).toBe(true);
+    expect(gate.unspent()).toBe(false);
+    const answer = {
+      ...block('spell-cast'),
+      groups: { caster: 'You', spell: 'minor healing' }
+    } as unknown as Block;
+    gate.onBlock(answer);
+    expect(gate.answering).toBe(false);
+  });
+});
+
 describe('a cast a round, on a realm that runs faster', () => {
   it('opens the next cast on the next round, a second on', () => {
     let at = 1_000_000;

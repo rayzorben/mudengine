@@ -363,6 +363,35 @@ describe('healing by a number', () => {
  * documentation says why: a heal cast at 80% mid-fight is a round spent not
  * hitting anything, and the round is what the fight is made of.
  */
+/* What a run for health waits on (`HealFirst`, 2026-12-15): asked often, so it says nothing. */
+describe('whether a heal is due before a run', () => {
+  it('is due under the floor with mana, and says nothing', () => {
+    const heal = make(spells());
+    expect(heal.selfHealDue(state({ hp: 40 }))).toBe(true);
+    drain();
+    expect(sent).toEqual([]);
+  });
+
+  it('is not due over the floor, switched off, or with no mana for the spell', () => {
+    expect(make(spells()).selfHealDue(state({ hp: 60 }))).toBe(false);
+    expect(make(spells(), false).selfHealDue(state({ hp: 40 }))).toBe(false);
+    const broke = state({ hp: 40, mana: 0 });
+    broke.spellbook = [{ name: 'minor healing', short: 'mihe', level: null, cost: 2 }];
+    expect(make(spells()).selfHealDue(broke)).toBe(false);
+  });
+
+  it('is not due inside the heal cooldown, which would hold the cast back', () => {
+    const heal = make(spells());
+    const low = state({ hp: 40 });
+    heal.onCharacter(low);
+    drain();
+    expect(sent).toEqual(['minor healing']);
+    expect(heal.selfHealDue(low)).toBe(false);
+    vi.advanceTimersByTime(tuning().spells.healCooldownMs);
+    expect(heal.selfHealDue(low)).toBe(true);
+  });
+});
+
 describe('healing in a fight', () => {
   const fighting = (hp: number): CharacterState => ({ ...state({ hp }), inCombat: true });
 

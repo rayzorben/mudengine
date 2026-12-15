@@ -1828,6 +1828,10 @@ tuning:
     # How long a `safe-haven` retreat waits for the escape move to land.
     retreatSettleMs: 5000
 
+    # Longest a run for health waits on the heal that goes first. Rayzor's
+    # heals on Paradigm were answered in 1.6 s at p99, 1,630 ms at most.
+    healFirstMs: 2000
+
     # Minimum gap between decision-trace publishes. The queue changes several
     # times a second in combat and every change interests a diagnostics card
     # and nothing else.

@@ -238,17 +238,16 @@ describe('the per-line order in act()', () => {
   });
 
   /*
-   * No heal, potion or cure while retreating: a move in flight is the escape,
-   * and a cast or a drink queued behind it is spent in whatever room it lands
-   * in, a round after it was wanted. Held, not dropped — the window lapsing
-   * is the positive control, and the same figure is cast and drunk then.
+   * No potion or cure while retreating: a move in flight is the escape, and a
+   * drink queued behind it is spent in whatever room it lands in, a round
+   * after it was wanted. Held, not dropped — the window lapsing is the
+   * positive control. The heal is not held (2026-12-15, below).
    */
-  it('casts no heal and drinks no potion in the tick an escape goes out, and does once it has lapsed', async () => {
+  it('drinks no potion in the tick an escape goes out, and does once it has lapsed', async () => {
     const { sink, notices } = collect();
     manager = build(sink, {
       automation: automation({
         safety: running(1000),
-        spells: mending,
         health: {
           ...resting(0),
           potions: [{ name: 'healing potion', when: 'hp', below: 0.5, verb: 'drink' }]
@@ -275,27 +274,51 @@ describe('the per-line order in act()', () => {
 
     socket.write('[HP=10]:\r\n');
     await until(() => notices.some(composes(RUNNING, { direction: 'n' })));
-    const healing = (command: string): boolean =>
-      command === 'mend' || command.startsWith('drink ');
-    expect(proposed().filter(healing)).toEqual([]);
+    const drinking = (command: string): boolean => command.startsWith('drink ');
+    expect(proposed().filter(drinking)).toEqual([]);
     await until(() => /\bn\r\n/.test(seen()));
-    expect(seen()).not.toMatch(/\bmend\r\n|\bdrink /);
+    expect(seen()).not.toMatch(/\bdrink /);
 
     // The window lapses at `cooldownMs`, and with the wire silent it is the
     // once-a-second re-decision that notices: up to two seconds.
-    await until(
-      () => proposed().includes('mend') && proposed().includes('drink healing potion'),
-      5000
-    );
+    await until(() => proposed().includes('drink healing potion'), 5000);
   }, 15_000);
 
   /*
-   * A refused teleport stands nothing down (todo 813). A player's `sys` is
-   * answered `Your command had no effect.` in ~90ms (`probe:goto`), and the
-   * heal it held while the teleport was in flight is free at once, well inside
-   * the retreat's `cooldownMs` the sent clock would otherwise have run for.
+   * Rayzor, 2026-12-15: a round took 273 to 90 of 293, the run went from the
+   * middle of the chunk and the godheal never did. The heal goes first, and
+   * the run is decided on the health it left (the user).
    */
-  it('frees the heal the moment the realm refuses the teleport', async () => {
+  it('heals before running at low health, and runs on what the heal left', async () => {
+    const { sink, notices } = collect();
+    manager = build(sink, {
+      automation: automation({ safety: running(1000), spells: mending })
+    });
+    underWay(manager);
+    await manager.connect({ host: '127.0.0.1', port, encoding: 'cp437' });
+    const socket = await client();
+    const seen = wire(socket);
+    socket.write('Health: 100/100 [100%]\r\n');
+    socket.write('Rat Cellar\r\nObvious exits: north, south\r\n');
+    socket.write('*Combat Engaged*\r\n');
+    await until(() => manager!.character.inCombat);
+
+    socket.write('[HP=10]:\r\n');
+    await until(() => /\bmend\r\n/.test(seen()));
+    expect(seen()).not.toMatch(/\bn\r\n/);
+    expect(notices.some(composes(RUNNING, { direction: 'n' }))).toBe(false);
+
+    socket.write('mend\r\nYou cast mend on yourself, healing 5 damage!\r\n[HP=15]:\r\n');
+    await until(() => /\bn\r\n/.test(seen()));
+    expect(seen().indexOf('mend\r\n')).toBeLessThan(seen().lastIndexOf('n\r\n'));
+  }, 15_000);
+
+  /*
+   * The teleport goes first (todo 813): it is `emergency`, the heal `combat`.
+   * Since 2026-12-15 the heal is not held behind a way out, so it follows the
+   * teleport on the wire rather than waiting for the realm's answer.
+   */
+  it('sends the heal behind the realm teleport, never ahead of it', async () => {
     const { sink } = collect();
     manager = build(sink, {
       automation: automation({
@@ -321,13 +344,8 @@ describe('the per-line order in act()', () => {
     socket.write('*Combat Engaged*\r\n');
     await until(() => manager!.character.inCombat);
     socket.write('[HP=10]:\r\n');
-    await until(() => /sys go 1 297\r\n/.test(seen()));
-    // Positive control: in flight, the heal is stood down.
-    expect(proposed()).not.toContain('mend');
-
-    socket.write('sys go 1 297\r\nYour command had no effect.\r\n[HP=10]:\r\n');
-    await until(() => proposed().includes('mend'), 1000);
-    expect(DEFAULT_CONFIG.automation.safety.retreat.cooldownMs).toBeGreaterThan(1000);
+    await until(() => /sys go 1 297\r\n/.test(seen()) && /\bmend\r\n/.test(seen()));
+    expect(seen().indexOf('sys go 1 297\r\n')).toBeLessThan(seen().indexOf('mend\r\n'));
   });
 
   /*

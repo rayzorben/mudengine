@@ -1,11 +1,12 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { t } from '../../app/i18n';
+import { tuning } from '../../app/tuning';
 import { followStop, personStop, stoppedByPerson } from '../../automation/personStop';
 import { SessionSwitches } from '../../automation/SessionSwitches';
 import { runStarted } from '../../automation/walk/startWords';
 import { Travel, type TravelParts, type TravelSession } from '../Travel';
-import type { SafetyDecision } from '../../../shared/automation';
+import { percentText, type SafetyDecision } from '../../../shared/automation';
 import type { Block } from '../../../shared/blocks';
 import type { DecisionKind } from '../../../shared/decisionSettings';
 import {
@@ -79,6 +80,8 @@ function travel(
     world?: TravelParts['world'];
     /** The room's spell that hurts the character, by room (`RoomHazards.roomHurts`). */
     hurts?: (room: string) => string | null;
+    heal?: TravelParts['heal'];
+    castRound?: TravelParts['castRound'];
   } = {}
 ) {
   const sent: string[] = [];
@@ -217,7 +220,10 @@ function travel(
     },
     questRunner: { running: false, abandon: vi.fn() },
     light: { beforeLap: vi.fn(), settle: vi.fn() },
-    signs: NO_FIGHT_SIGNS
+    signs: NO_FIGHT_SIGNS,
+    // No heal due unless a test says so (`HealFirst`).
+    heal: overrides.heal ?? { selfHealDue: () => false, selfHealSentSince: () => false },
+    castRound: overrides.castRound ?? { unspent: () => true, answering: false }
   };
   const settings = overrides.settings ?? config;
   // The session's auto-combat switch, on unless said, and every flip of it.
@@ -248,6 +254,7 @@ function travel(
     notice: (message) => void notices.push(message),
     decided: (decision) => void decisions.push(decision),
     hangUpAfterRun: overrides.hangUpAfterRun ?? (() => null),
+    askHangUp: overrides.askHangUp ?? (() => {}),
     stepToBePlaced: overrides.stepToBePlaced ?? (() => undefined),
     fled: overrides.fled ?? (() => []),
     keepFled: overrides.keepFled ?? (() => {}),
@@ -409,6 +416,156 @@ describe('running from a fight', () => {
     moving.settleEscape({ type: 'room' } as never, first.room);
     moving.considerEscape(next);
     expect(sent).toEqual(['n', 'n']);
+  });
+
+  /*
+   * Rayzor, 2026-12-15 (the user): a round took him from 273 to 90 of 293, the
+   * run went from the middle of the chunk and the godheal chosen never did.
+   * One heal goes first, and the run decides on the health it leaves.
+   */
+  describe('with a heal due', () => {
+    const round = { open: true, answering: false, healedAt: null as number | null };
+    const castRound = {
+      unspent: () => round.open,
+      get answering() {
+        return round.answering;
+      }
+    };
+    // Due until it goes; its cooldown then holds it back, as `AutoHeal.selfHealDue` does.
+    const heal = {
+      selfHealDue: () => round.healedAt === null,
+      selfHealSentSince: (at: number) => round.healedAt !== null && round.healedAt >= at
+    };
+    /** A cast leaves and waits for its answer; `heals` says whether it is this character's heal. */
+    const cast = (heals = true): void => {
+      round.open = false;
+      round.answering = true;
+      if (heals) round.healedAt = Date.now();
+    };
+    const line = percentText(plain.safety.retreat.belowHealth);
+    const build = (state: CharacterState) =>
+      travel(state, 'none', true, undefined, { settings: plain, heal, castRound });
+    beforeEach(() => {
+      round.open = true;
+      round.answering = false;
+      round.healedAt = null;
+    });
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
+    it('heals first, then runs when the heal left health under the line', () => {
+      const low = hit(8, 'Dank Room', 1);
+      const { travel: moving, sent, notices, decisions } = build(low);
+      moving.considerEscape(low);
+      expect(sent).toEqual([]);
+      expect(moving.healingFirst()).toBe(true);
+      const why = t('session.safety.whyHealth', { percent: '24%' });
+      expect(notices).toEqual([t('session.safety.healFirst', { why, percent: line })]);
+      expect(decisions.map((d) => d.acted)).toEqual([false]);
+      // The heal went and waits for its answer.
+      cast();
+      moving.considerEscape(low);
+      expect(sent).toEqual([]);
+      // Answered, and health is still under the line.
+      round.answering = false;
+      moving.considerEscape(low);
+      expect(sent).toEqual(['n']);
+      expect(moving.healingFirst()).toBe(false);
+    });
+
+    it('stays in the fight when the heal lifts health over the line', () => {
+      const low = hit(8, 'Dank Room', 1);
+      const { travel: moving, sent, parts } = build(low);
+      moving.considerEscape(low);
+      cast();
+      moving.considerEscape(low);
+      round.answering = false;
+      const healed = hit(30, 'Dank Room', 1);
+      (parts.tracker as { current: CharacterState }).current = healed;
+      moving.considerEscape(healed);
+      expect(sent).toEqual([]);
+      expect(moving.healingFirst()).toBe(false);
+    });
+
+    it('runs at once when the round has no cast left', () => {
+      round.open = false;
+      const low = hit(8, 'Dank Room', 1);
+      const { travel: moving, sent, notices } = build(low);
+      moving.considerEscape(low);
+      expect(sent).toEqual(['n']);
+      expect(notices).not.toContain(
+        t('session.safety.healFirst', {
+          why: t('session.safety.whyHealth', { percent: '24%' }),
+          percent: line
+        })
+      );
+    });
+
+    it('runs once the heal has had its time, answered or not', () => {
+      vi.useFakeTimers();
+      const low = hit(8, 'Dank Room', 1);
+      const { travel: moving, sent, notices } = build(low);
+      moving.considerEscape(low);
+      cast();
+      vi.advanceTimersByTime(tuning().session.healFirstMs - 1);
+      moving.considerEscape(low);
+      expect(sent).toEqual([]);
+      // No line comes: the hold's own clock asks the run again, and says why it went.
+      vi.advanceTimersByTime(1);
+      expect(sent).toEqual(['n']);
+      const why = t('session.safety.whyHealth', { percent: '24%' });
+      const seconds = tuning().session.healFirstMs / 1000;
+      expect(notices).toContain(t('session.safety.healFirstLapsed', { why, seconds }));
+    });
+
+    it('asks the hang-up again when the heal runs out of time after a caught run', () => {
+      vi.useFakeTimers();
+      const low = hit(8, 'Dank Room', 1);
+      const asked: CharacterState[] = [];
+      const { travel: moving, sent } = travel(low, 'none', true, undefined, {
+        settings: plain,
+        heal,
+        castRound,
+        hangUpAfterRun: () => 'caught',
+        askHangUp: (state) => void asked.push(state)
+      });
+      moving.considerEscape(low);
+      expect(moving.healingFirst()).toBe(true);
+      cast();
+      vi.advanceTimersByTime(tuning().session.healFirstMs - 1);
+      expect(asked).toEqual([]);
+      // No line comes: the clock asks the run, which a caught run leaves, then the hang-up.
+      vi.advanceTimersByTime(1);
+      expect(sent).toEqual([]);
+      expect(asked).toEqual([low]);
+    });
+
+    it('lets the run go on another cast taking the round, never on its answer as the heal', () => {
+      const low = hit(8, 'Dank Room', 1);
+      const { travel: moving, sent } = build(low);
+      moving.considerEscape(low);
+      // A blessing took the round: no heal can go now, so the run goes.
+      cast(false);
+      moving.considerEscape(low);
+      expect(sent).toEqual(['n']);
+    });
+
+    it('heals first again in the room a monster followed it into', () => {
+      const first = hit(8, 'Dank Room', 1);
+      round.open = false;
+      const { travel: moving, sent, parts } = build(first);
+      moving.considerEscape(first);
+      expect(sent).toEqual(['n']);
+      // Landed next door, the monster followed, and a new round has its cast.
+      round.open = true;
+      const next = hit(8, 'Sewer Tunnel', 2);
+      (parts.tracker as { current: CharacterState }).current = next;
+      moving.settleEscape({ type: 'room' } as never, first.room);
+      moving.considerEscape(next);
+      expect(sent).toEqual(['n']);
+      expect(moving.healingFirst()).toBe(true);
+    });
   });
 
   it('waits out the cooldown in a room nothing followed it into', () => {

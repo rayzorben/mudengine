@@ -8356,6 +8356,14 @@ session:
     hangUpAfterFollowed: 'Not hanging up yet: {why}. A monster followed the run in, so running
       again first; hanging up if this run fails, or if a monster is in the room where it lands or
       you lose health on the way.'
+    # The heal goes before the run and the hang-up, and both are decided on the health it leaves.
+    hangUpAfterHeal: 'Not hanging up yet: {why}. Healing first, then deciding on the health the
+      heal leaves.'
+    healFirst: 'Not running yet: {why}. Healing first, then running if health is still at or under
+      {percent} once the heal is answered.'
+    # The heal before the run went unanswered, or never went, in its time.
+    healFirstLapsed: 'No heal answered in {seconds} s: {why}. Deciding the run on health as it
+      stands.'
     hangUpNotBut: 'Not hanging up: {why}, but {refused}.'
     runGotOut: the run got out and no monster is here
     hangUpNoMonster: no monster is here and nothing is attacking

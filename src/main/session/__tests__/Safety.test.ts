@@ -68,7 +68,7 @@ function build(
   state: CharacterState,
   assessment: HangUpAssessment = { clean: true, reasons: [], clearInMs: null },
   danger: { fight?: Survival | null; percent?: number | null } = {},
-  run: { unanswered: boolean; landings?: number } = { unanswered: false },
+  run: { unanswered: boolean; landings?: number; healing?: boolean } = { unanswered: false },
   attendance: { away: boolean } = { away: true },
   recoverGear: SafetyParts['recoverGear'] = { busy: false, deciding: () => false },
   hurts: string | null = null
@@ -105,7 +105,8 @@ function build(
       },
       get landings() {
         return run.landings ?? 0;
-      }
+      },
+      healingFirst: () => run.healing ?? false
     },
     client: { connected: true },
     publisher: { state: LINK, noteSafety: (decision) => void decisions.push(decision) },
@@ -297,6 +298,24 @@ describe('hanging up with a run on the wire', () => {
     safety.considerHangingUp(state);
     expect(hungUp).toEqual([]);
     vi.advanceTimersByTime(config.safety.hangUp.afterRunSeconds * 1000);
+    safety.considerHangingUp(state);
+    expect(hungUp).toEqual(['client']);
+  });
+
+  /*
+   * Rayzor, 2026-12-15: the round left 31%, and the hang-up went at 32% with
+   * mana for six heals. The heal the run waits on comes first for both.
+   */
+  it('waits for the heal before the run, says so once, then hangs up on what it left', () => {
+    const run = { unanswered: false, healing: true };
+    const state = hurt();
+    const { safety, notices, hungUp } = build(config, state, undefined, {}, run);
+    safety.considerHangingUp(state);
+    safety.considerHangingUp(state);
+    expect(hungUp).toEqual([]);
+    const why = t('session.safety.whyHealth', { percent: '27%' });
+    expect(notices).toEqual([t('session.safety.hangUpAfterHeal', { why })]);
+    run.healing = false;
     safety.considerHangingUp(state);
     expect(hungUp).toEqual(['client']);
   });

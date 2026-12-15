@@ -1247,8 +1247,7 @@ export class SessionManager {
       healRequested: (from) => {
         const state = this.acting();
         this.heal.request(from, state);
-        if (!this.grounded.standsDown(state) && !this.travel.isRetreating())
-          this.heal.onCharacter(state);
+        if (!this.grounded.standsDown(state)) this.heal.onCharacter(state);
       },
       handAnswered: (from, answer) => this.walker.handAnswered(from, answer)
     });
@@ -1419,7 +1418,7 @@ export class SessionManager {
         hunt: this.hunt,
         itemErrand: this.itemErrand,
         questRunner: this.questRunner,
-        ...{ light, signs }
+        ...{ light, signs, heal: this.heal, castRound: this.castRound }
       },
       {
         config: () => this.automationConfig,
@@ -1430,6 +1429,7 @@ export class SessionManager {
         keepFled: (entries) => this.belongings.rememberFled(entries),
         driven: () => this.extensions.driving,
         hangUpAfterRun: (state) => this.safety.afterRun(state),
+        askHangUp: (state) => this.safety.considerHangingUp(state),
         stepToBePlaced: () => this.placing.step(),
         ...{ switchAutomation: switchNow, switches: this.switches },
         ...reports
@@ -2784,9 +2784,8 @@ export class SessionManager {
        * the fight. `retreating` holds for the escape's cooldown, its window.
        */
       this.combat.noteRetreating(this.travel.isRetreating());
-      // A step still waiting for its room stands auto-combat down: a fight
-      // opened now lands in the room being left. Observed above, off every
-      // line, because it is a fact about the wire rather than about the state.
+      // A step still waiting for its room stands auto-combat down: a fight opened now lands in
+      // the room being left. Observed above, off every line, as a fact about the wire.
       this.combat.onCharacter(state);
       // Under the passage's spell every routine below stands down: the walk
       // is the one thing that helps, and the walker is already told so.
@@ -2800,8 +2799,8 @@ export class SessionManager {
        */
       // A blessing marked prioritizeOverHeal goes ahead of the heal: a caster's shield first.
       if (!this.travel.isRetreating()) this.blessings.urgent(state);
-      // Healing before resting: a number a spell can fix now is not one to sit down over.
-      if (!this.travel.isRetreating()) this.heal.onCharacter(state);
+      // Healing before resting, and on the way out: a run for health waits for it (`HealFirst`).
+      this.heal.onCharacter(state);
       // A potion beside the spell; nothing drunk on the way out (the move is the escape).
       if (!this.travel.isRetreating()) this.potions.onCharacter(state);
       // A cure is a heal chosen by a sentence; a buff refuses combat itself. Not on the way out.
@@ -2912,17 +2911,13 @@ export class SessionManager {
   }
 
   /**
-   * Re-decide, with nothing new to decide from: the modules whose answer
-   * changes on a clock of their own (a heal or potion off cooldown, a cure's
-   * thirty seconds, a `rest` whose in-flight window lapsed). Each re-derives
-   * from the state and refuses for itself, so a tick where nothing moved
-   * proposes nothing. Not driven here: `Blessings`, which owns this clock
-   * already (two would recast twice as often); the walker, the loop, the
-   * rules, auto-combat and both escapes, which decide from a fact the wire
-   * delivers, so a re-run against a stale state acts twice on one event; and
-   * shedding, searching and banking, driven by a listing. The order is the
-   * block path's, less those; `blessings.urgent`'s priority means nothing on
-   * a tick with nothing else being decided.
+   * Re-decide what changes on a clock of its own (a heal or potion off
+   * cooldown, a cure's thirty seconds, a lapsed `rest`); each refuses for
+   * itself, so a quiet tick proposes nothing. Not here: `Blessings`, which owns
+   * this clock; the walker, the loop, the rules, auto-combat and both escapes,
+   * which decide from a fact the wire delivers and would act twice on one
+   * event; shedding, searching and banking, driven by a listing. The order is
+   * the block path's, less those.
    */
   private reconsider(behind: SettledBy = 'tick'): void {
     const state = this.acting();
@@ -2930,7 +2925,11 @@ export class SessionManager {
     // Before the retreat's early return: a running escape is a step owed, and
     // its probe is the one that most needs to go out on time.
     this.claims.settle(behind);
-    if (this.grounded.standsDown(state) || this.travel.isRetreating()) return;
+    if (this.grounded.standsDown(state)) return;
+    // On the way out only the heal goes (`HealFirst`), and never under a passage's spell.
+    const out = this.travel.isRetreating();
+    if (out && this.passage.over(state) === null) this.heal.onCharacter(state);
+    if (out) return;
     // Clocks that lapse on a quiet wire; the quest run's first, as its leg walks a passage alone.
     this.questRunner.onCharacter(state);
     this.travel.beforeWalkClock(state);

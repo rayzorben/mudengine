@@ -86,6 +86,16 @@ export class CastRound implements CastGate, SessionModule {
     return false;
   }
 
+  /** This round's cast is unspent, whatever the chunk: the run asks before the heal does (`HealFirst`). */
+  unspent(): boolean {
+    return this.open();
+  }
+
+  /** A cast went that the server has not yet answered, landed, failed or refused. */
+  get answering(): boolean {
+    return this.last !== null;
+  }
+
   noteCast(spell: string, refund: (() => void) | null): void {
     this.before = this.spentAt;
     this.last = refund === null ? null : { spell, refund };

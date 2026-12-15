@@ -110,7 +110,8 @@ import {
   healDeficit,
   pickHeal,
   type HealAim,
-  type HealChoice
+  type HealChoice,
+  type HealPick
 } from '../../shared/spellchoice';
 import { healTargets, planHeal } from './healplan';
 import type { ProwessClass } from '../../shared/prowess';
@@ -277,14 +278,11 @@ export class AutoHeal implements SessionModule {
       return;
     }
     this.forgetStaleRequests();
-    if (state.phase !== 'in-game' || !this.hasMana(state)) return;
+    if (!this.mayHeal(state)) return;
     if (this.config.autoChooseHeal && this.planned(state)) return;
 
-    const self = this.config.heal.trim();
     const selfShare = this.selfFraction(state);
-    const selfWanted =
-      (self.length > 0 || this.config.autoChooseHeal) &&
-      this.wants(SELF, selfShare, state.inCombat);
+    const selfWanted = this.healsSelf() && this.wants(SELF, selfShare, state.inCombat);
     const members = this.membersWanting(state);
     /*
      * The lowest bar first (todo 61, MegaMUD's *Heal Party over self, IF
@@ -504,20 +502,7 @@ export class AutoHeal implements SessionModule {
     deficit: number | null,
     configured: string
   ): string {
-    const pick = pickHeal(this.config.autoChooseHeal, deficit, (wanted) => {
-      if (state.spellbook === null) return chooseHealSpell({ book: null });
-      const { combat, magery, crits, rounds, family } = this.realmClass();
-      return chooseHealSpell({
-        book: state.spellbook,
-        realm: this.realmSpell,
-        level: state.progress.level,
-        mana: state.vitals.mana,
-        deficit: wanted,
-        aim,
-        sheet: prowessSheetOf(state, { combat, magery, crits, rounds }),
-        family
-      });
-    });
+    const pick = this.pick(state, aim, deficit);
     switch (pick.kind) {
       case 'configured':
         if (pick.why === 'no-figures') {
@@ -543,6 +528,58 @@ export class AutoHeal implements SessionModule {
         return unreachable;
       }
     }
+  }
+
+  /** `pickHeal` over the book as it stands, saying nothing. */
+  private pick(state: CharacterState, aim: HealAim, deficit: number | null): HealPick {
+    return pickHeal(this.config.autoChooseHeal, deficit, (wanted) => {
+      if (state.spellbook === null) return chooseHealSpell({ book: null });
+      const { combat, magery, crits, rounds, family } = this.realmClass();
+      return chooseHealSpell({
+        book: state.spellbook,
+        realm: this.realmSpell,
+        level: state.progress.level,
+        mana: state.vitals.mana,
+        deficit: wanted,
+        aim,
+        sheet: prowessSheetOf(state, { combat, magery, crits, rounds }),
+        family
+      });
+    });
+  }
+
+  /**
+   * Whether this character's own heal goes once the round has a cast: on,
+   * under the floor, above the heal's mana floor, off its cooldown, with a
+   * spell it can pay for. The run reads it (`HealFirst`), so it says nothing and
+   * keeps nothing; the round is the run's to ask.
+   */
+  selfHealDue(state: CharacterState): boolean {
+    if (!this.mayHeal(state) || !this.healsSelf() || this.coolingDown(SELF, this.now()))
+      return false;
+    const share = this.selfFraction(state);
+    if (share === null || share >= healFloor(this.config, state.inCombat)) return false;
+    const pick = this.pick(state, 'self', this.deficit(state.vitals.hp, state.vitals.hpMax));
+    const spell = pick.kind === 'chosen' ? pick.chosen.spell.name : this.config.heal.trim();
+    if (spell.length === 0) return false;
+    return canPayFor(state, spellCost(resolveSpell(spell, state.spellbook, this.realmSpell)));
+  }
+
+  /** This character's own heal left at or after `at` (`HealFirst`: the heal went, not another cast). */
+  selfHealSentSince(at: number): boolean {
+    const last = this.lastCastAt.get(SELF);
+    return last !== undefined && last >= at;
+  }
+
+  /** Any heal may go: on, with a threshold, in the game and above the heal's mana floor. */
+  private mayHeal(state: CharacterState): boolean {
+    if (!this.enabled || this.config.healBelow <= 0) return false;
+    return state.phase === 'in-game' && this.hasMana(state);
+  }
+
+  /** A self heal is set up: a spell named, or the book's choice. */
+  private healsSelf(): boolean {
+    return this.config.heal.trim().length > 0 || this.config.autoChooseHeal;
   }
 
   /** The derivation, said when it changes — the round spell's own rule. */
@@ -633,11 +670,7 @@ export class AutoHeal implements SessionModule {
     keys: readonly string[] = [target === null ? SELF : target.toLowerCase()]
   ): void {
     const at = this.now();
-    const recent = (key: string): boolean => {
-      const last = this.lastCastAt.get(key);
-      return last !== undefined && at - last < tuning().spells.healCooldownMs;
-    };
-    if (keys.some(recent)) return;
+    if (keys.some((key) => this.coolingDown(key, at))) return;
     const found = resolveSpell(spell, state.spellbook, this.realmSpell);
     /*
      * A cast that cannot be paid for is not sent, and no cooldown is spent on
@@ -683,6 +716,12 @@ export class AutoHeal implements SessionModule {
         };
       })
     });
+  }
+
+  /** A heal on this target left inside `healCooldownMs`. */
+  private coolingDown(key: string, at: number): boolean {
+    const last = this.lastCastAt.get(key);
+    return last !== undefined && at - last < tuning().spells.healCooldownMs;
   }
 
   /**
