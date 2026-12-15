@@ -20,7 +20,7 @@ export const ROUTE_VIEW_LABEL: Record<RouteView, string> = {
 
 /** Which of the plan's routes is on screen — see `RoutePanel`'s `chosen`. */
 export type Way =
-  'plan' | 'round' | 'carrying' | 'viaItem' | 'another' | 'direct' | 'keyed' | 'keptOut';
+  'plan' | 'round' | 'carrying' | 'viaItem' | 'another' | 'direct' | 'keyed' | 'keptOut' | 'closed';
 
 /**
  * The way round what the player keeps out of, as it would be walked: the way
@@ -52,6 +52,8 @@ export function wayRoute(route: Route, way: Way): Route {
       return route.unlocks ?? route;
     case 'keptOut':
       return roundWay(route) ?? route;
+    case 'closed':
+      return route.closed ?? route;
     default: {
       const never: never = way;
       return never;
@@ -71,7 +73,9 @@ export function plannedWays(route: Route): Array<{ way: Way; route: Route }> {
     { way: 'keyed', route: route.unlocks },
     // The way round what the plan crosses, as it would be walked. Where none
     // is, `roundRefusal` says why: a refusal with no steps avoids nothing.
-    { way: 'keptOut', route: roundWay(route) ?? undefined }
+    { way: 'keptOut', route: roundWay(route) ?? undefined },
+    // The shorter way a gate keeps the character off: shown, never walked.
+    { way: 'closed', route: route.closed }
   ];
   return all.flatMap(({ way, route: one }) => (one === undefined ? [] : [{ way, route: one }]));
 }
@@ -100,6 +104,8 @@ export function wayName(way: Way): string {
       return t('cards.route.showing.keyed');
     case 'keptOut':
       return t('cards.route.showing.keptOut');
+    case 'closed':
+      return t('cards.route.showing.closed');
     default: {
       const never: never = way;
       return never;

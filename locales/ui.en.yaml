@@ -5372,6 +5372,7 @@ cards:
       one: one lair on the way
     lairWorst: the worst takes about {percent}% of your health
     shorterNeeds: 'A cheaper way exists, but it needs:'
+    closedNeeds: 'This way is closed to you:'
     crossesWalls: 'This way crosses places you cannot pass:'
     noOtherWay: and there is no other way
     lairDeadly: and there is no other way
@@ -5412,6 +5413,10 @@ cards:
     ways:
       ask: Choose a way
       going: Going this way
+      # Pressed on the card of a way a gate keeps the character off: on the map, never walked.
+      shown: On the map only
+      # In place of the chance on that card.
+      closed: You cannot walk this way
       # Under the cards while the other ways are still being planned.
       planning: Planning other ways…
       # Under the cards where the other ways could not be planned; the ways shown can still be walked.
@@ -5439,6 +5444,7 @@ cards:
       direct: the most direct way
       keyed: the way through, after fetching the item
       keptOut: the way around what you avoid
+      closed: the shorter way you cannot take
     usedHere: 'here, in {roomName}'
     spendsOnce: single use
     spendsUses: '{useCount} uses'

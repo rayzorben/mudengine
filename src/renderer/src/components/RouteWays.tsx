@@ -36,9 +36,17 @@ interface WayChip {
   title?: string;
 }
 
-/** A card's chips: the room that kills or its worst lair, its lairs, then what it gets, spends and crosses. */
-function chipsOf({ facts, gets, uses, through, throughAt }: WayCard): WayChip[] {
-  const chips: WayChip[] = [];
+/**
+ * A card's chips: what keeps the character off it, the room that kills or its
+ * worst lair, its lairs, then what it gets, spends and crosses.
+ */
+function chipsOf({ facts, gets, uses, through, throughAt, closedBy }: WayCard): WayChip[] {
+  const chips: WayChip[] = (closedBy ?? []).map((words, index) => ({
+    key: `closed-${index}`,
+    tone: 'bad',
+    icon: 'alertOctagon',
+    words
+  }));
   const grade = shareGrade(facts.worst, facts.deadly);
   if (facts.deadly) chips.push({ key: 'worst', tone: 'bad', words: t('cards.route.stepDeadly') });
   else if (facts.worst !== null)
@@ -114,11 +122,12 @@ export default function RouteWays({
       {cards.map((card) => {
         const on = card.way === chosen;
         const steps = card.route.steps.length;
+        const closed = card.closedBy !== null;
         return (
           <button
             aria-pressed={on}
             className="route-way route-way-card"
-            data-level={card.level ?? 'unread'}
+            data-level={closed ? 'closed' : (card.level ?? 'unread')}
             data-way={card.way}
             key={card.way}
             onClick={() => onChoose(card.way)}
@@ -130,7 +139,7 @@ export default function RouteWays({
             <span className="route-way-steps">
               <strong>{steps}</strong>{' '}
               {steps === 1 ? t('cards.route.ways.steps.one') : t('cards.route.ways.steps.many')}
-              {(card.more > 0 || differ) && (
+              {!closed && (card.more > 0 || differ) && (
                 <span className="route-way-cost">
                   {card.more === 0
                     ? t('cards.route.ways.fewest')
@@ -140,17 +149,22 @@ export default function RouteWays({
                 </span>
               )}
             </span>
-            {/* The chance of coming through, as the bar every card is tinted by. */}
-            <span className="route-way-odds">
-              <span aria-hidden="true" className="route-way-meter">
-                {card.survives !== null && (
-                  <span style={{ inlineSize: `${percent(card.survives)}%` }} />
-                )}
+            {/* A way nothing walks has no chance to show; it says so instead. */}
+            {closed ? (
+              <span className="route-way-closed">{t('cards.route.ways.closed')}</span>
+            ) : (
+              // The chance of coming through, as the bar every card is tinted by.
+              <span className="route-way-odds">
+                <span aria-hidden="true" className="route-way-meter">
+                  {card.survives !== null && (
+                    <span style={{ inlineSize: `${percent(card.survives)}%` }} />
+                  )}
+                </span>
+                {card.survives === null
+                  ? t('cards.route.ways.survivesUnread')
+                  : t('cards.route.ways.survives', { percent: percent(card.survives) })}
               </span>
-              {card.survives === null
-                ? t('cards.route.ways.survivesUnread')
-                : t('cards.route.ways.survives', { percent: percent(card.survives) })}
-            </span>
+            )}
             <span className="route-way-chips">
               {chipsOf(card).map((chip) => (
                 <span className={`chip ${chip.tone}`} key={chip.key} title={chip.title}>
@@ -161,8 +175,8 @@ export default function RouteWays({
             </span>
             {on && (
               <span className="route-way-going">
-                <Icon name="check" />
-                {t('cards.route.ways.going')}
+                <Icon name={closed ? 'eye' : 'check'} />
+                {closed ? t('cards.route.ways.shown') : t('cards.route.ways.going')}
               </span>
             )}
           </button>

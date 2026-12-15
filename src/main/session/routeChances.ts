@@ -64,7 +64,8 @@ const ALTERNATIVES: Record<Alternative, true> = {
   another: true,
   direct: true,
   unlocks: true,
-  withoutStopper: true
+  withoutStopper: true,
+  closed: true
 };
 
 /** The route and every alternative it carries, each with its own chances. */

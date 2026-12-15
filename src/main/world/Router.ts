@@ -77,6 +77,7 @@ import {
 import type { SpellWard } from '../../shared/spellWard';
 import type { SysGoWay } from '../../shared/sysGo';
 import { SysGoWays } from './navigation/sysGoWays';
+import { closedWay } from './navigation/closedWay';
 
 /** What the traveller can and cannot do, for edge evaluation. */
 export interface Traveller {
@@ -1971,27 +1972,12 @@ export class Router {
     const found = drawn ?? landed;
     if (found) {
       const route = this.buildRoute(found.cameFrom, to, found.cost, traveller, draws);
-      /*
-       * A route that crosses a wall — a door the character cannot force, a
-       * deadly lair — is offered because refusing outright would hide the only
-       * way there is, but it is not the way anybody would choose. So the gates
-       * are opened as they are for a refusal, and what the way through them
-       * needed is carried on the route: *the shorter way needs amber talisman*
-       * is the sentence somebody stopped at a wall can act on, and it is the
-       * one the refusal already knows how to say (todo 13). Nothing when the
-       * opened way is no shorter, or needs nothing the route lacks.
-       */
-      /*
-       * The way round the worst of it, and what the gates-open way would have
-       * needed. **Both, never one instead of the other.** A route holding a
-       * deadly lair is already at or above `wallCost`, so it takes the branch
-       * below every time — and returning there skipped the search that makes
-       * *and there is no other way* checkable, on precisely the routes that
-       * say it.
-       */
-      // Both alternatives only for a route planned to be read: a loop's leg
-      // and a walk home are walked, and neither reads a way round. And none
-      // of the four for the read the panel opens on (`RouteOptions.first`).
+      // A route that crosses a wall (a door the character cannot force, a deadly
+      // lair) carries what the gates-open way needed, *the shorter way needs
+      // amber talisman* (todo 13), beside the way round the worst of it: both,
+      // since a deadly lair always takes the walled branch below. The other
+      // ways only for a route planned to be read, and not on the read the
+      // panel opens on (`RouteOptions.first`).
       const rest = options.alternatives === true && options.first !== true;
       const other = rest ? this.otherWay(from, to, goal, route, others, draws) : null;
       const equipped = rest ? this.carrying(from, to, goal, route, others, draws) : null;
@@ -2005,6 +1991,20 @@ export class Router {
       // And the fewest moves, whenever the plan takes more. See `Route.direct`.
       const direct =
         options.alternatives === true ? this.direct(from, to, route, traveller, draws) : null;
+      // And the shorter way a gate keeps the character off. See `Route.closed`.
+      const closed =
+        rest && found.cost < tuning().world.wallCost
+          ? closedWay(
+              {
+                fewest: (unread, under) =>
+                  this.search(from, to, goal, unread, false, false, false, under - 1).found,
+                blocks: (one) => this.blocksAlong(one.cameFrom, to, traveller),
+                way: (one) => this.buildRoute(one.cameFrom, to, 0, traveller, false)
+              },
+              traveller,
+              movesOf((direct ?? route).steps)
+            )
+          : null;
       // And what walls the ways that want no stopper, for the refusal's trace.
       const dry =
         options.withoutStopper === true
@@ -2021,6 +2021,7 @@ export class Router {
         ...(invoked === null ? {} : { viaItem: invoked }),
         ...(differing === null ? {} : { another: differing }),
         ...(direct === null ? {} : { direct }),
+        ...(closed === null ? {} : { closed }),
         ...(dry === null ? {} : { withoutStopper: dry }),
         // A door it holds no key for, which the engine may plan a way through.
         ...(walkable.keysAhead ? { keysAhead: true as const } : {})
@@ -2060,15 +2061,9 @@ export class Router {
      * when the first has already failed, which is the case where there is
      * nothing else to spend the time on.
      */
-    /*
-     * **And the explanation looks through the pack too.** With the gates held
-     * open an item landing is passable like any other gate, so `blocksAlong`
-     * reports the item it wants — which turns *the realm data joins no path*,
-     * about a cave the realm does have a way into, back into *needs potion of
-     * levitation*. That first sentence is what this whole change began as a
-     * report of, and leaving it on the refusal would have fixed the route and
-     * kept the lie for anybody who had not fetched the potion yet.
-     */
+    // And the explanation looks through the pack too: an item landing is a gate
+    // held open like any other, so a cave the realm has a way into *needs potion
+    // of levitation* where it said *the realm data joins no path*.
     /*
      * **The walk is explained first, and the item beside it.** One search
      * with the gates open and the pack enabled explained the cheapest opened

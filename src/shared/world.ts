@@ -3860,6 +3860,19 @@ export interface Route {
    */
   another?: Route;
   /**
+   * The way a gate keeps this character off, where it is shorter than every
+   * way that walks by `tuning.world.alternativeMinSteps` (Ray, 2026-12-14:
+   * Festus at level 62 was shown 219 steps from the Redstone Tunnel to
+   * Blackwood Forest, never the 8 through the Negative Power Plane whose last
+   * portal wants level 70). The fewest moves with the character's level,
+   * class, race, alignment and counters unread (`closedWay`), `blocked`, its
+   * `blocks` what each gate on it needs. Only where one of them is no item, since a key or a stopper
+   * that can be had is fetched by the most direct way, `unlocks` or `carrying`.
+   * Absent on a route that is walled itself, which says the same in `blocks`,
+   * and on any route not planned for a reader.
+   */
+  closed?: Route;
+  /**
    * The most direct way, wherever the plan takes more moves (todo 145; every
    * time, the user, 2026-10-23): the fewest moves the
    * character can walk, doors, keys and level gates judged as for the plan,

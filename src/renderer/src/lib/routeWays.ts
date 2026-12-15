@@ -32,19 +32,28 @@ export interface WayCard {
   through: readonly string[];
   /** The room each way in to one of them leaves, null for the room stood in (`keptOutRooms`). */
   throughAt: ReadonlyArray<string | null>;
+  /** What keeps the character off it, each as said (`Route.closed`); null on a way that walks. */
+  closedBy: readonly string[] | null;
 }
 
 /**
  * The ways to choose between, the opening way first. The way through what the
  * player keeps out of and the way round it are two of them (the user,
  * 2026-12-11): the press on a card is the choice. Empty where there is one
- * way and it crosses nothing kept out of.
+ * way and it crosses nothing kept out of. The shorter way a gate keeps the
+ * character off is the last card (Ray, 2026-12-14): pressed, it is shown and
+ * says what it needs, and nothing walks it.
  */
 export function wayCards(route: Route): WayCard[] {
   const opening = openingWay(route);
-  const ways = waysOf(route).sort((a, b) => Number(b.way === opening) - Number(a.way === opening));
+  const walked = waysOf(route).sort(
+    (a, b) => Number(b.way === opening) - Number(a.way === opening)
+  );
+  const closed = route.closed;
+  const ways =
+    closed === undefined ? walked : [...walked, { way: 'closed' as const, route: closed }];
   if (ways.length < 2 && route.keptOut === undefined) return [];
-  const fewest = Math.min(...ways.map(({ route: one }) => one.steps.length));
+  const fewest = Math.min(...walked.map(({ route: one }) => one.steps.length));
   return ways.map(({ way, route: one }) => {
     const spent = new Set(
       one.steps.flatMap((step) => (step.invoke === undefined ? [] : [step.invoke.name]))
@@ -54,14 +63,15 @@ export function wayCards(route: Route): WayCard[] {
     return {
       way,
       route: one,
-      more: one.steps.length - fewest,
+      more: Math.max(0, one.steps.length - fewest),
       facts,
       level: facts.deadly ? 'deadly' : (one.chances?.level ?? null),
       survives: one.chances?.walk ?? null,
       gets: wanted.length === 0 ? null : named(wanted),
       uses: spent.size === 0 ? null : [...spent].join(', '),
       through: crossedWords(one),
-      throughAt: keptOutRooms(one.steps)
+      throughAt: keptOutRooms(one.steps),
+      closedBy: way === 'closed' ? (one.blocks ?? []).map(describeBlock) : null
     };
   });
 }

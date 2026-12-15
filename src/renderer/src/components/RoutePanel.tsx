@@ -589,7 +589,8 @@ export default function RoutePanel({
    */
   const walked = useMemo(
     () =>
-      shown === null || shown.blocked || centre === null
+      // A refusal has no steps; the way a gate keeps the character off is drawn, though never walked.
+      shown === null || shown.steps.length === 0 || centre === null
         ? null
         : { way: stopping ? stoppedBefore(shown) : shown, from: shown.steps[0]?.from ?? centre },
     [shown, stopping, centre]
@@ -758,7 +759,8 @@ export default function RoutePanel({
     (room: RoomId, at: Element, settled: boolean): void => {
       if (onPeek === null || shown === null) return;
       const index = shown.steps.findIndex((step) => step.to === room);
-      if (index < 0) {
+      if (index < 0 || shown.blocked) {
+        // A way nothing walks (`Route.closed`) is peeked at without a walk.
         onPeek(room, at, settled, null);
         return;
       }
@@ -1318,7 +1320,7 @@ export default function RoutePanel({
                         {forLoop === null && (
                           <button
                             className="route-run"
-                            disabled={choosing}
+                            disabled={!walkable}
                             onClick={() => walk(shown, true)}
                             title={t('cards.route.runTooltip')}
                             type="button"
@@ -1338,7 +1340,7 @@ export default function RoutePanel({
                         <button
                           className="primary"
                           data-joins={forLoop?.loopName}
-                          disabled={choosing}
+                          disabled={!walkable}
                           title={
                             forLoop === null
                               ? t('cards.route.walkTooltip')
@@ -1386,7 +1388,11 @@ export default function RoutePanel({
                   and fetching a talisman needs the second half of that choice. */}
                     {(shown.blocks ?? []).length > 0 && (
                       <div className="route-needs">
-                        <span>{t('cards.route.shorterNeeds')}</span>
+                        <span>
+                          {chosen === 'closed'
+                            ? t('cards.route.closedNeeds')
+                            : t('cards.route.shorterNeeds')}
+                        </span>
                         <ul className="route-blocked">
                           {shown.blocks!.map((block, index) => (
                             <li key={`${block.kind}-${index}`}>{describeBlock(block)}</li>
@@ -1435,7 +1441,8 @@ export default function RoutePanel({
                         // A loop's leg has no *Run it* in the head, so no *run here* either.
                         runHere:
                           forLoop === null ? (index) => walk(prefixTo(shown, index), true) : null,
-                        disabled: choosing,
+                        // Nothing walks the way a gate keeps the character off, any part of it.
+                        disabled: !walkable,
                         onPeek: (room, at) => peek(room, at, false),
                         onPeekEnd: onPeekEnd ?? undefined
                       };

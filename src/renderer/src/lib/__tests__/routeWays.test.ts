@@ -96,4 +96,24 @@ describe('the cards the ways are offered on', () => {
       ['another', null, null]
     ]);
   });
+
+  /* Ray, 2026-12-14: 219 steps to Blackwood Forest, never the 8 the level 70 portal keeps Festus off. */
+  it('offers the shorter way a gate keeps the character off as the last card, saying what it needs', () => {
+    const blocks: Route['blocks'] = [
+      {
+        kind: 'level',
+        at: '8/1292',
+        to: '17/9506',
+        name: 'Blackwood Forest',
+        level: 62,
+        minLevel: 70
+      }
+    ];
+    const closed = route(road(8), { blocked: true, blocks });
+    const cards = wayCards(route(road(219), { closed }));
+    expect(cards.map((card) => [card.way, card.more, card.closedBy])).toEqual([
+      ['plan', 0, null],
+      ['closed', 0, ['Blackwood Forest needs level 70, at level 62']]
+    ]);
+  });
 });

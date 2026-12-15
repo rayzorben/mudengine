@@ -14378,6 +14378,17 @@ button.gear-clear {
   --way-hue: var(--danger);
 }
 
+/* A way a gate keeps the character off: shown, never walked (`Route.closed`). */
+.route-way-card[data-level='closed'] {
+  --way-hue: var(--text-lo);
+}
+
+.route-way-closed {
+  color: var(--danger);
+  font-size: var(--font-micro);
+  font-weight: 600;
+}
+
 .route-way-card:hover:not(:disabled) {
   background: color-mix(in srgb, var(--way-hue) var(--tone), var(--ink-raised));
 }
