@@ -746,7 +746,11 @@ check(frontmost === 'picker', 'in front of the settings screen', String(frontmos
 check(
   (await waitFor(() => first.evaluate(`!!document.activeElement?.closest('.home-browser')`))) ===
     true,
-  'and holds the keyboard'
+  'and holds the keyboard',
+  // What held it instead, when it fails: the dialog the caret is in, else the element.
+  await first.evaluate(
+    `String(document.activeElement?.closest('[role="dialog"]')?.className ?? document.activeElement?.tagName ?? 'nothing')`
+  )
 );
 await first.press('Escape', 'Escape', 27);
 const answer = await waitFor(() =>

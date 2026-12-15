@@ -23,6 +23,15 @@ export function useSettingsCaret(
   useEffect(() => {
     if (page === null) return;
     const id = window.requestAnimationFrame(() => {
+      /*
+       * A dialog opened over the screen meanwhile keeps the caret it took.
+       * The first character is chosen when the settings arrive, which is a
+       * change of page, and a file picker asked for before that was left
+       * without the keys: its Escape went to the find field (the web smoke
+       * failed two runs in five, 2026-12-15).
+       */
+      const held = document.activeElement?.closest('[role="dialog"]') ?? null;
+      if (held !== null && body.current !== null && !held.contains(body.current)) return;
       // `SettingsNav`'s `FindField`, by the classes `npm run smoke` finds it by.
       const find = firstFieldFirst
         ? null

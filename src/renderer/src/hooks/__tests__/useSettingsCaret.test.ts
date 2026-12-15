@@ -45,7 +45,14 @@ describe('useSettingsCaret', () => {
         frames = [];
       }
     });
+    holdCaretIn(null);
   });
+  /** Puts the caret in a dialog, the settings screen's own (`holds` the body) or one over it. */
+  const holdCaretIn = (dialog: { contains(node: unknown): boolean } | null): void => {
+    vi.stubGlobal('document', {
+      activeElement: dialog === null ? null : { closest: () => dialog }
+    });
+  };
   afterEach(() => {
     view.unmount();
     vi.unstubAllGlobals();
@@ -81,6 +88,31 @@ describe('useSettingsCaret', () => {
     frame();
     expect(find.focus).toHaveBeenCalledTimes(1);
     expect(first.focus).not.toHaveBeenCalled();
+    probe('global:vaelor', body);
+    frame();
+    expect(find.focus).toHaveBeenCalledTimes(2);
+  });
+
+  /*
+   * The first character is chosen when the settings arrive, a change of page.
+   * A file picker opened before that lost the caret to the find field, and
+   * its Escape with it (the web smoke, two runs in five, 2026-12-15).
+   */
+  it('leaves the caret with a dialog opened over the screen meanwhile', () => {
+    const body = bodyWith(find);
+    probe('characters:null', body);
+    frame();
+    // Positive control: with the caret nowhere, the screen takes it.
+    expect(find.focus).toHaveBeenCalledTimes(1);
+
+    holdCaretIn({ contains: () => false });
+    probe('characters:vaelor', body);
+    frame();
+    expect(find.focus).toHaveBeenCalledTimes(1);
+    expect(first.focus).not.toHaveBeenCalled();
+
+    // The screen's own dialog holding it is no reason to stand down.
+    holdCaretIn({ contains: (node) => node === body.current });
     probe('global:vaelor', body);
     frame();
     expect(find.focus).toHaveBeenCalledTimes(2);
