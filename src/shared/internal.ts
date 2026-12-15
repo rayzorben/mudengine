@@ -2442,8 +2442,13 @@ const TUNING_DEFAULTS = {
      * actually explored.
      */
     findLimit: 2000,
-    /** How long learned monster health waits before it is written. */
-    loreSaveDelayMs: 5_000,
+    /**
+     * How long what was learned of the monsters waits before it is written.
+     * The file is written whole and every kill moves it: nine characters kept
+     * it always owed, so the hosted client wrote its 1.18 MB nine times a
+     * minute at 5 s (2026-12-15). A quit writes it at once.
+     */
+    loreSaveDelayMs: 60_000,
     /**
      * Learned monsters per realm. The shipped realm names about 1,450 and
      * learning is only for the ones it does not, so a file past this is keyed
@@ -2484,8 +2489,14 @@ const TUNING_DEFAULTS = {
     recentLoopsShown: 5,
     /** Loops started by name one character's record keeps, newest first. */
     recentLoopsKept: 25,
-    /** How long a change to the player book waits before it is written. */
-    playersSaveDelayMs: 5_000,
+    /**
+     * How long a change to the player book waits before it is written. The
+     * file is written whole, and a party member's room moves its record on
+     * every step: 3,618 changes in 103 minutes of a party leader, and 528 KB
+     * written eleven times a minute on the hosted client at 5 s (2026-12-15).
+     * A quit writes it at once.
+     */
+    playersSaveDelayMs: 60_000,
     /**
      * Players per realm. Low deliberately: the registry rides on
      * `CharacterState`, which is structured-cloned to the window on every

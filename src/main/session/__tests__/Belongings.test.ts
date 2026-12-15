@@ -707,6 +707,66 @@ describe('who the record is about', () => {
     expect(new Belongings({ file, realm: REALM }).recallIdentity()).toBeNull();
   });
 
+  /*
+   * The watch that asks is run with every state of the character: 20,896 asks
+   * in 96 minutes of Festus, each of which had the 250 KB record written two
+   * seconds later for a clock that moved (2026-12-15).
+   */
+  it('writes nothing for the same character seen again, and its clock at a quit', async () => {
+    vi.useFakeTimers();
+    try {
+      const store = new Belongings({ file, realm: REALM });
+      store.rememberIdentity(identity);
+      vi.advanceTimersByTime(2_500);
+      // Positive control: who the character is was written as a balance is.
+      await vi.waitFor(() => expect(fs.existsSync(file)).toBe(true));
+      const written = fs.statSync(file).mtimeMs;
+      const first = fs.readFileSync(file, 'utf8');
+
+      store.rememberIdentity({ ...identity, at: identity.at + 60_000 });
+      // No write waits for it; the next test has one waiting for experience.
+      expect(vi.getTimerCount()).toBe(0);
+      vi.advanceTimersByTime(120_000);
+      expect(fs.readFileSync(file, 'utf8')).toBe(first);
+      expect(fs.statSync(file).mtimeMs).toBe(written);
+      // Held meanwhile, and landed by the quit.
+      expect(store.recallIdentity()?.at).toBe(identity.at + 60_000);
+      store.close();
+      expect(new Belongings({ file, realm: REALM }).recallIdentity()?.at).toBe(
+        identity.at + 60_000
+      );
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('waits with the totals to write experience, and writes a level as a balance is', async () => {
+    vi.useFakeTimers();
+    try {
+      const store = new Belongings({ file, realm: REALM });
+      store.rememberIdentity(identity);
+      vi.advanceTimersByTime(2_500);
+      await vi.waitFor(() => expect(fs.existsSync(file)).toBe(true));
+      const kept = (): { exp: number | null; level: number | null } | undefined =>
+        (JSON.parse(fs.readFileSync(file, 'utf8')) as { identity?: never }).identity;
+
+      store.rememberIdentity({ ...identity, exp: 1_000_500 });
+      expect(vi.getTimerCount()).toBe(1);
+      vi.advanceTimersByTime(2_500);
+      // Not yet: a kill's experience waits as the running totals do.
+      expect(kept()?.exp).toBe(1_000_000);
+      vi.advanceTimersByTime(30_000);
+      await vi.waitFor(() => expect(kept()?.exp).toBe(1_000_500));
+
+      store.rememberIdentity({ ...identity, exp: 1_000_500, level: 35 });
+      vi.advanceTimersByTime(2_500);
+      await vi.waitFor(() => expect(kept()?.level).toBe(35));
+      store.close();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('throws the whole record away at the word, and only what is about a character', () => {
     const store = new Belongings({ file, realm: REALM });
     store.rememberIdentity(identity);

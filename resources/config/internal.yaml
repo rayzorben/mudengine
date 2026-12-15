@@ -1931,8 +1931,11 @@ tuning:
     # every lap is one row whose count climbs.
     findLimit: 2000
 
-    # How long learned monster health waits before it is written.
-    loreSaveDelayMs: 5000
+    # How long what was learned of the monsters waits before it is written.
+    # The file is written whole, over a megabyte for a realm played a while,
+    # and every kill moves it. A quit writes it at once; a crash loses at most
+    # this much.
+    loreSaveDelayMs: 60000
 
     # Learned monsters per realm. The shipped realm names about 1,450 and
     # learning is only for the ones it does not, so a file past this is keyed
@@ -1972,8 +1975,10 @@ tuning:
     # Loops started by name one character's record keeps, newest first.
     recentLoopsKept: 25
 
-    # How long a change to the player book waits before it is written.
-    playersSaveDelayMs: 5000
+    # How long a change to the player book waits before it is written. The
+    # file is written whole, and a party member's room moves it on every
+    # step. A quit writes it at once; a crash loses at most this much.
+    playersSaveDelayMs: 60000
 
     # Players per realm. Low deliberately: the registry rides on
     # `CharacterState`, which is structured-cloned to the window on every

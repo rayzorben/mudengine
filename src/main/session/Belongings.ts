@@ -481,10 +481,27 @@ export class Belongings
     this.schedule();
   }
 
+  /**
+   * Asked with every state of the character (`ResetWatch`), 20,896 times in
+   * 96 minutes of Festus, and each asked for the whole record to be written
+   * in two seconds: 16 writes a minute of 250 KB for a clock that had moved
+   * (2026-12-15). The same character seen again moves only `at`, which rides
+   * with the next write and is written at a quit. Experience moves with
+   * every kill, so it waits with the totals; a race, class or level is
+   * written as a balance is.
+   */
   rememberIdentity(identity: CharacterIdentity): void {
     if (this.suspended) return;
+    const was = this.identity;
     this.identity = { ...identity };
-    this.schedule();
+    const who =
+      was !== null &&
+      was.race === identity.race &&
+      was.className === identity.className &&
+      was.level === identity.level;
+    if (!who) this.schedule();
+    else if (was.exp !== identity.exp) this.schedule(tuning().records.statsWriteDelayMs);
+    else this.dirty = true;
   }
 
   rememberAbilities(abilities: AbilitySums): void {
