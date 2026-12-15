@@ -1,6 +1,7 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 import type { WorldGraph } from '../../world/WorldGraph';
+import { DEFAULT_INTERNAL } from '../../../shared/internal';
 import { worldOf } from '../../world/__tests__/realmFile';
 import {
   EMPTY_CHARACTER,
@@ -66,9 +67,9 @@ function rig(
       log.push('owes');
       return queue.owes(claim);
     },
-    takeUnmodelled: (answerable) => {
+    takeUnmodelled: (answerable, reprint) => {
       log.push(`unmodelled(${answerable})`);
-      return queue.takeUnmodelled(answerable);
+      return queue.takeUnmodelled(answerable, reprint);
     },
     takeTeleport: () => {
       log.push('teleport');
@@ -198,6 +199,33 @@ describe('the order a room block spends what it is handed', () => {
     expect(log).toEqual(['head', 'promised', 'rereadBehind', 'unmodelled(true)', 'portalOwed']);
     expect(queue.count).toBe(1);
     expect(queue.promised).toEqual({ map: 2, number: 1 });
+  });
+
+  /*
+   * OCI `2026-12-14_23-55-12_festus.mudcap.jsonl`, t=858928: `nod`, then a
+   * bare Enter 7.5 s later whose room came in 20 ms, and the client said the
+   * room came 7 s after `nod`.
+   */
+  it('a reprint an Enter asked for says nothing about a word sent long before', () => {
+    vi.useFakeTimers();
+    try {
+      const late = DEFAULT_INTERNAL.tuning.parse.textExitMs + 7000;
+      const { queue, room } = rig();
+      queue.observeCommand('nod', IN_GAME);
+      vi.advanceTimersByTime(late);
+      queue.noteReread(true);
+      room.begin('Shore');
+      room.exits(at(1, 1, 'Shore'), 'east', 5);
+      expect(queue.takeLateWords()).toEqual([]);
+      // Control: the same room with no Enter asking for it is said to be late.
+      queue.observeCommand('nod', IN_GAME);
+      vi.advanceTimersByTime(late);
+      room.begin('Shore');
+      room.exits(at(1, 1, 'Shore'), 'east', 6);
+      expect(queue.takeLateWords()).toEqual([{ command: 'nod', afterMs: late }]);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('a nameless reprint keeps the place and drops its draft', () => {

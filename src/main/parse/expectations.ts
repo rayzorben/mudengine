@@ -1219,14 +1219,19 @@ export class Expectations {
    * The command that may have been an unwritten way through the realm, and
    * only when the room that just arrived can be its answer: nothing else was
    * queued ahead of it. Cleared either way — one slot, one room. A room that
-   * came too late to be its answer is kept for the session to say.
+   * came too late to be its answer is kept for the session to say, unless a
+   * bare Enter asked for it (`reprint`): then the room is the Enter's answer.
+   * Festus's `nod`, then Enter 7.5 s later, drew a room in 20 ms and was told
+   * it came 7 s after `nod` (OCI `2026-12-14_23-55-12_festus.mudcap.jsonl`,
+   * t=858928). A late room that comes after an Enter was queued behind the
+   * word is not reported either.
    */
-  takeUnmodelled(answerable: boolean): string | null {
+  takeUnmodelled(answerable: boolean, reprint = false): string | null {
     const slot = answerable && this.pending.length === 0 ? this.unmodelled : null;
     this.unmodelled = null;
     if (slot === null) return null;
     if (this.lateBy(slot) <= 0) return slot.text;
-    this.late.push({ command: slot.text, afterMs: Date.now() - slot.since });
+    if (!reprint) this.late.push({ command: slot.text, afterMs: Date.now() - slot.since });
     return null;
   }
 

@@ -548,7 +548,8 @@ export class RoomTracker {
      * character from then on. Consumed here and then treated exactly as an
      * unattributed reprint, which is what it is.
      */
-    if (expectation?.kind === 'reread') {
+    const reprint = expectation?.kind === 'reread';
+    if (reprint) {
       this.expect.shift();
       expectation = null;
     }
@@ -646,7 +647,7 @@ export class RoomTracker {
      * expectation queue is empty — a room that answers a queued direction
      * was caused by that direction, not by the `pull lever` before it.
      */
-    const said = this.expect.takeUnmodelled(expectation === null);
+    const said = this.expect.takeUnmodelled(expectation === null, reprint);
 
     /*
      * A look in a direction describes somewhere else.
