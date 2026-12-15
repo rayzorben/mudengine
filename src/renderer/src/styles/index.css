@@ -12038,10 +12038,14 @@ button.shelf-tile:hover {
   transition-delay: var(--dur-card-side-open);
 }
 
-/* The column overlays the right edge, so the heading and body keep clear of it. */
-.card > header,
-.card > .body {
-  padding-right: calc(var(--card-side-width) + 8px);
+/*
+ * The column overlays the right edge, so the card keeps that width clear on
+ * its own box. Set on the heading and body it was undone by every card that
+ * pads its body itself: the Talk card's lines ran under the strip (Ray,
+ * 2026-12-15). The heading and body keep their own padding beside it.
+ */
+.card:has(> .card-side:not(:empty)) {
+  padding-right: var(--card-side-width);
 }
 
 .card-side .card-action {
@@ -22357,8 +22361,7 @@ tr:hover .row-action.worn,
   display: flex;
   flex: 1 1 auto;
   min-width: 0;
-  /* The right inset is the action column's, which still overlays this edge. */
-  padding: 0 calc(var(--pad-card) + 16px) 0 0;
+  padding: 0 var(--pad-card) 0 0;
 }
 
 /*

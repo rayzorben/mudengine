@@ -166,6 +166,42 @@ import {
   check(/meet me at the docks/.test(said), 'across every channel, not just one', said.slice(0, 90));
 
   /*
+   * The action strip overlays each card's right edge, so the heading and the
+   * body end where it begins. The Talk card padded its own body and its lines
+   * ran under the strip (Ray, 2026-12-15). Measured on every card drawn, on
+   * the rail, docked or floating; the Talk card being among them is the
+   * positive control.
+   */
+  const underStrip = JSON.parse(
+    await evaluate(`JSON.stringify(
+      [...document.querySelectorAll('.card')].flatMap((card) => {
+        const side = card.querySelector(':scope > .card-side');
+        if (!side || side.childElementCount === 0 || side.getClientRects().length === 0) return [];
+        const edge = side.getBoundingClientRect().left;
+        return [...card.querySelectorAll(':scope > header, :scope > .body')].map((part) => ({
+          card: card.className,
+          part: part.tagName === 'HEADER' ? 'header' : 'body',
+          // The content box, where the text is drawn.
+          over: Math.round(
+            part.getBoundingClientRect().right - parseFloat(getComputedStyle(part).paddingRight) - edge
+          )
+        }));
+      })
+    )`)
+  );
+  check(
+    underStrip.some((row) => row.card.includes('conversation-card') && row.part === 'body'),
+    'the Talk card is among the cards measured against their action strip',
+    JSON.stringify(underStrip.map((row) => row.card))
+  );
+  const overlaps = underStrip.filter((row) => row.over > 0);
+  check(
+    overlaps.length === 0,
+    "no card's heading or body runs under its action strip",
+    JSON.stringify(overlaps)
+  );
+
+  /*
    * The channels are the heading's **toggles** (todo 06), not its faces. A
    * face means exactly one is showing, so watching gossip *and* the gang meant
    * watching everything and *these two and not the rest* could not be said at
