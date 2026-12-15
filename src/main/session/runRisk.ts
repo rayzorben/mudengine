@@ -26,7 +26,7 @@ import {
   type RunLair,
   type RunRisk
 } from '../../shared/runPass';
-import type { Odds } from '../../shared/survival';
+import { oddsOwed, type Odds } from '../../shared/survival';
 import { parseLair, roomId, type RoomId, type Route, type WorldRoom } from '../../shared/world';
 import { tuning } from '../app/tuning';
 import { wanderersOf, type WandererWorld } from './wanderersIn';
@@ -214,17 +214,18 @@ export function lairRunner(parts: RunRiskParts): LairRunner {
    * (`wandererEntities`). Kept per room, one search across Paradigm held 96 MB
    * and read each list again for every room sharing it (2026-12-14). A fight
    * the odds hold never changes, so monsters whose fights were all in are
-   * read once; read with a fight pending, again when another has run.
+   * read once; read with a fight pending, or answered with an earlier run
+   * (`oddsOwed`), again when another has run.
    */
   const lairs = new Map<string, MonstersRead>();
   const lists = new WeakMap<readonly MobEntity[], MonstersRead>();
   const holds = (known: MonstersRead | undefined): known is MonstersRead =>
     known !== undefined && (known.pendingAt === null || known.pendingAt === parts.fightsRun?.());
-  /** Monsters read now; `build` asks each fight through `asked`, which notes one still pending. */
+  /** Monsters read now; `build` asks each fight through `asked`, which notes one the book still owes. */
   const readNow = (build: (asked: (odds: Odds) => Odds) => Exposure[]): MonstersRead => {
     let pending = false;
     const read = build((odds) => {
-      if (odds.kind === 'pending') pending = true;
+      if (oddsOwed(odds)) pending = true;
       return odds;
     });
     return { read, answers: new Map(), pendingAt: pending ? (parts.fightsRun?.() ?? null) : null };

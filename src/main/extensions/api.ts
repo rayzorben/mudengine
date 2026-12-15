@@ -143,9 +143,11 @@ export interface ExtensionSessionHost {
    */
   fightOdds(monster: string, as?: CharacterState, attack?: string): Odds;
   /**
-   * The lairs, realm-wide, whose fight the simulator has not run yet, and one
-   * more while the character's hunting rating is still being worked out (the
-   * survey then answers `pending` with no spots): a count read while waiting.
+   * The lairs read or asked for (`lairOdds`, a route, the map) whose fight the
+   * simulator has not run yet, and one more while the character's hunting
+   * rating is still being worked out (the survey then answers `pending` with
+   * no spots): a count read while waiting. A lair nothing has read is not
+   * counted, since its fight is not run until something does.
    */
   lairsUnrun(): number;
   /**

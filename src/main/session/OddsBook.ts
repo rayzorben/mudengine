@@ -1,15 +1,15 @@
 /**
- * Every monster and every lair's fight run for this character at full health
- * (todo 03), in the background: each fight is set up here, in slices of
- * `survivalSliceMs`, and run by the simulator (`FightSimulator`: worker
- * threads in the app), one at a time. Run again from the start
- * when the character's fitness or its heal and casting settings move (a level
- * gained, a helm put on); the last `survivalBooksKept` books are kept, so
- * figures that move back (a blessing lapsing and cast again) pick theirs up
- * where it was. What a reader asks for goes to the front, and what a route
- * search read while it was pending runs next, in every later book too. The Map
- * card's lair colours, the hunting grounds and the Combat card read it. See
- * mudengine-automation › *The verdict is also run as a fight*.
+ * The fights of monsters and lairs run for this character at full health
+ * (todo 03), in the background, each once something reads or asks for it: set
+ * up here in slices of `survivalSliceMs` and run by the simulator
+ * (`FightSimulator`: worker threads in the app), one at a time. A book is for
+ * one set of the character's figures and another is opened when they move (a
+ * level gained, a helm put on, a blessing lapsed); the last
+ * `survivalBooksKept` are kept for figures that move back. A fight the open
+ * book has not run answers with its last run under any book, marked
+ * `earlier`. What a reader asks for runs first, then what was read, the last
+ * read first. See mudengine-automation › `parts/combat.md` › *The odds book
+ * runs what is read*.
  */
 import { mobRowName } from '../world/rowNames';
 import { tuning } from '../app/tuning';
@@ -27,19 +27,14 @@ import {
 } from './FightSetup';
 import { standingOf, type CharacterState } from '../../shared/character';
 import { waitsToBeStruck, type Standing } from '../../shared/mobs';
-import { realmLairs } from './realmLairs';
 import { SlicedSimulator } from './slicedSimulator';
 import type { FightSimulator } from '../../shared/simulator';
 import type { HarmOdds, HarmPrediction } from '../../shared/harm';
 import { mobTerms, worstModel } from '../../shared/mobRound';
 import { simulateFight, type Odds, type SurvivalInput } from '../../shared/survival';
 import { lairKey, parseLair, roomAddress, type WorldRoom } from '../../shared/world';
-import { keptByParts } from '../../shared/keptByParts';
 
-export type OddsWorld = Pick<
-  WorldGraph,
-  'mobNames' | 'buildMobEntity' | 'everyRoom' | 'lairEntities' | 'mobAsPrinted'
->;
+export type OddsWorld = Pick<WorldGraph, 'buildMobEntity' | 'lairEntities' | 'mobAsPrinted'>;
 
 export interface OddsBookParts {
   readonly tracker: Pick<CharacterTracker, 'current'>;
@@ -118,12 +113,8 @@ type LairWay = 'hunt' | 'pass';
 type Job =
   { kind: 'mob'; name: string } | { kind: 'lair'; key: string; room: WorldRoom; way: LairWay };
 
-/**
- * A fight a search read while it was pending, as every book can be asked it:
- * a lair's key hangs on the standing (`lairJob`), so a lair is kept as the
- * room and the way it is met.
- */
-type Wanted = { kind: 'mob'; name: string } | { kind: 'lair'; room: WorldRoom; way: LairWay };
+/** A fight's last run under any book, as a book that has not run it answers. */
+type Earlier = Extract<Odds, { kind: 'run' }> & { earlier: true };
 
 /** What is run for one set of figures, and what is still owed it. */
 interface Book {
@@ -138,15 +129,16 @@ interface Book {
   rested?: FightCharacter | null;
   readonly mobs: Map<string, Odds>;
   readonly lairs: Map<string, Odds>;
+  /**
+   * Asked for by a reader, the last asked first: run before anything read. A
+   * fight the simulator had when the book was put down is handed back to its
+   * head, whoever wanted it.
+   */
   queue: Job[];
-  /** Asked for by a reader: run first. A monster's is said when done; the verdict carries it. */
+  /** What `queue` has held. A monster's is said when done; the verdict carries it. */
   readonly asked: Set<string>;
   readonly told: Set<string>;
-  /**
-   * Read by a search while pending: run after what a reader asked for and
-   * before the rest of the realm, the last read first. Each is in `queue`
-   * too, and nobody is told when one is done.
-   */
+  /** Read by a search before it was run: run after what was asked for, the last read first, and nobody is told. */
   readonly soon: Job[];
   /** What `soon` has held, so a fight read again is not put there again. */
   readonly readPending: Set<string>;
@@ -169,14 +161,14 @@ export class OddsBook implements SessionModule {
   /** How many times a book has been opened or taken up, for a new book's number. */
   private opens = 0;
   /**
-   * The fights a search read while they were pending, the last read last:
-   * what each new book runs first. Held on a host, the odds were started
-   * again 79 times in 96 minutes and each time from the realm's first lair, so
-   * the fights along a route were rarely in (2026-12-14). At most one entry
-   * for each lair's way and each monster a search reads: a route search reads
-   * the realm's own lairs and wanderers, so the realm bounds it.
+   * Each fight's last run under any book, by what it is asked by (`idOf`). A
+   * book was opened 81 times in Festus's 96 minutes, for 53 sets of figures,
+   * and stayed open a median 25 seconds: the load band, a blessing, the
+   * resting set (2026-12-15). Run from the realm's first lair each time, no
+   * book was ever finished and a reader was mostly told pending. At most one
+   * entry for each fight read or asked for, so the realm bounds it.
    */
-  private readonly wanted = new Map<string, Wanted>();
+  private readonly latest = new Map<string, Earlier>();
   private slice: NodeJS.Immediate | null = null;
   /** The fight with the simulator, and how to drop it. */
   private running: { book: Book; job: Job; drop: () => void } | null = null;
@@ -199,15 +191,14 @@ export class OddsBook implements SessionModule {
    * character change; it costs a string comparison when nothing did.
    */
   refresh(state: CharacterState): void {
-    const world = this.world;
-    if (world === undefined || state.phase !== 'in-game') return;
+    if (this.world === undefined || state.phase !== 'in-game') return;
     if (!this.setup.readable(state)) {
       // Nothing is run for a character nobody has read, and nothing kept from one that was.
       if (this.book !== null) this.reset();
       return;
     }
     const key = this.keyOf(state);
-    if (key !== this.book?.key) this.open(key, world);
+    if (key !== this.book?.key) this.open(key);
     this.schedule();
   }
 
@@ -219,14 +210,13 @@ export class OddsBook implements SessionModule {
     if (known !== undefined) return known;
     const job: Job = { kind: 'mob', name: row };
     this.promote(idOf(job), job, true);
-    return PENDING;
+    return this.untilRun(job);
   }
 
   /**
-   * One monster fought alone as the book holds it, queueing nothing new: a
-   * route search weighs the wanderers of every room it expands (todo 25).
-   * Every monster is owed from the book's start, so pending until its turn,
-   * which a read brings forward (`readPending`).
+   * One monster fought alone as the book holds it, telling nobody when it is
+   * run: a route search weighs the wanderers of every room it expands (todo
+   * 25). A read is what puts the fight in the book (`readPending`).
    */
   mobKnown(name: string): Odds {
     if (this.book === null) return UNREAD;
@@ -234,24 +224,28 @@ export class OddsBook implements SessionModule {
     const known = this.book.mobs.get(row);
     if (known !== undefined) return known;
     const job: Job = { kind: 'mob', name: row };
-    this.readPending(this.book, job, job);
-    return PENDING;
+    this.readPending(this.book, job);
+    return this.untilRun(job);
   }
 
   /**
-   * A fight owed that a search read before it was run: it runs after what a
-   * reader asked for and before the rest of the realm, in this book and in
-   * each opened after. Nothing is added to what is owed, and nobody is told.
+   * A fight a search read before the book had run it: it runs after what a
+   * reader asked for, the last read first, and nobody is told.
    */
-  private readPending(book: Book, job: Job, wanted: Wanted): void {
-    // Read again, so the last to go: a book opened after starts with what was read last.
-    const lasting = wantedId(wanted);
-    this.wanted.delete(lasting);
-    this.wanted.set(lasting, wanted);
+  private readPending(book: Book, job: Job): void {
     const id = idOf(job);
     if (book.readPending.has(id)) return;
     book.readPending.add(id);
     book.soon.push(job);
+    this.schedule();
+  }
+
+  /**
+   * What a fight the open book has not run answers with: its last run under
+   * any book (`earlier`), for figures the character had before, else pending.
+   */
+  private untilRun(job: Job): Odds {
+    return this.latest.get(idOf(job)) ?? PENDING;
   }
 
   /** The realm's row behind a printed name, so one fight is run for every spelling. */
@@ -296,9 +290,9 @@ export class OddsBook implements SessionModule {
   }
 
   /**
-   * A lair's fight as the book holds it, queueing nothing: a route search
-   * touches every lair it expands, and queueing each would run fights for
-   * rooms nobody walks (todo 23). Pending until `lair` has asked for it.
+   * A lair's fight as the book holds it, telling nobody when it is run: a
+   * route search reads every lair it expands, and each is run behind what a
+   * reader asked for (todo 23, `readPending`).
    */
   lairKnown(room: WorldRoom): Odds {
     return this.known(room, 'hunt');
@@ -329,8 +323,8 @@ export class OddsBook implements SessionModule {
     const job = this.lairJob(room, way);
     const known = this.book.lairs.get(job.key);
     if (known !== undefined) return known;
-    this.readPending(this.book, job, { kind: 'lair', room, way });
-    return PENDING;
+    this.readPending(this.book, job);
+    return this.untilRun(job);
   }
 
   private asked(room: WorldRoom, way: LairWay): Odds {
@@ -340,7 +334,7 @@ export class OddsBook implements SessionModule {
     const known = this.book.lairs.get(job.key);
     if (known !== undefined) return known;
     this.promote(idOf(job), job, false);
-    return PENDING;
+    return this.untilRun(job);
   }
 
   /**
@@ -364,12 +358,21 @@ export class OddsBook implements SessionModule {
     );
   }
 
-  /** The lair fights not yet run for the character as it stands (hunts and passes): those queued and the one part way. */
+  /**
+   * The lair fights asked for or read and not yet run for the character as it
+   * stands (hunts and passes), the one part way among them.
+   */
   get lairsLeft(): number {
     const book = this.book;
     if (book === null) return 0;
-    const running = this.running?.book === book && this.running.job.kind === 'lair' ? 1 : 0;
-    return running + book.queue.filter((job) => job.kind === 'lair' && !done(book, job)).length;
+    const left = new Set<string>();
+    for (const job of [...book.queue, ...book.soon]) {
+      if (job.kind === 'lair' && !done(book, job)) left.add(job.key);
+    }
+    if (this.running?.book === book && this.running.job.kind === 'lair') {
+      left.add(this.running.job.key);
+    }
+    return left.size;
   }
 
   /**
@@ -409,7 +412,7 @@ export class OddsBook implements SessionModule {
     this.book = null;
     this.keyed = null;
     this.kept.clear();
-    this.wanted.clear();
+    this.latest.clear();
   }
 
   /** The settings moved: the key is built again, though the state did not move. */
@@ -429,11 +432,11 @@ export class OddsBook implements SessionModule {
   }
 
   /**
-   * The book for `key`: one kept from before, else a new one owing every lair
-   * and monster. The book put down is kept, part-run fight and all, the
-   * oldest past `survivalBooksKept` forgotten.
+   * The book for `key`: one kept from before, else a new one owing nothing
+   * until something reads or asks. The book put down is kept, part-run fight
+   * and all, the oldest past `survivalBooksKept` forgotten.
    */
-  private open(key: string, world: OddsWorld): void {
+  private open(key: string): void {
     this.cancel();
     const kept = this.kept.get(key);
     this.kept.delete(key);
@@ -445,41 +448,12 @@ export class OddsBook implements SessionModule {
       }
     }
     this.opens += 1;
-    this.book = kept ?? { ...this.owed(world), key, opened: this.opens };
-    this.takeUpReads(this.book);
-  }
-
-  /**
-   * Puts what a search read pending, under any book, next in `book`, the last
-   * read on top: a book taken up again has the reads made while it was put
-   * down. Each is keyed as this book keys it; one already in is passed over
-   * when its turn comes (`next`).
-   */
-  private takeUpReads(book: Book): void {
-    book.soon.length = 0;
-    book.readPending.clear();
-    for (const wanted of this.wanted.values()) {
-      const job: Job = wanted.kind === 'mob' ? wanted : this.lairJob(wanted.room, wanted.way);
-      const id = idOf(job);
-      // A pass where nothing waits is the hunt's fight: one job for the two reads.
-      if (book.readPending.has(id)) continue;
-      book.readPending.add(id);
-      book.soon.push(job);
-    }
-  }
-
-  /**
-   * A new book's queue: every lair hunted, once per spawn list, then each run
-   * past where some of it waits to be struck (the router prices a pass off
-   * the book without queueing it), then every monster.
-   */
-  private owed(world: OddsWorld): Omit<Book, 'key' | 'opened'> {
-    const state = this.tracker.current;
-    return {
+    this.book = kept ?? {
+      key,
+      opened: this.opens,
       mobs: new Map(),
       lairs: new Map(),
-      // Its own copy: a book puts what is asked for at the front of its queue.
-      queue: [...this.owedJobs(world, standingOf(state).alignment, state.inventory)],
+      queue: [],
       asked: new Set(),
       told: new Set(),
       soon: [],
@@ -489,41 +463,16 @@ export class OddsBook implements SessionModule {
 
   /**
    * The next fight to set up: what a reader asked for, then what a search
-   * read while it was pending, the last read first, then the rest of the realm
-   * in its order.
+   * read, the last read first.
    */
   private next(book: Book): Job | undefined {
-    const head = book.queue[0];
-    if (head !== undefined && book.asked.has(idOf(head))) return book.queue.shift();
-    for (let job = book.soon.pop(); job !== undefined; job = book.soon.pop()) {
-      if (!done(book, job)) return job;
-    }
-    return book.queue.shift();
+    return book.queue.shift() ?? book.soon.pop();
   }
 
-  /**
-   * Every lair hunted, its pass, then every monster, for a realm and what the
-   * lairs' monsters read of the character (`waitsToBeStruck`: the alignment
-   * and the pack). A buff that lapses moves the book's key and not these, and
-   * walking every room again for each new book was a tenth of a status line
-   * (2026-11-04). The lairs are the realm's and read once per world
-   * (`realmLairs`); only which of them is run past is the character's.
-   */
-  private readonly owedJobs = keptByParts(
-    2,
-    (world: OddsWorld, _alignment: unknown, _pack: unknown): readonly Job[] => {
-      const standing = standingOf(this.tracker.current);
-      const lairs = realmLairs(world);
-      return [
-        ...lairs.map(({ key, room }): Job => huntJob(key, room)),
-        // Its pass where some of it waits to be struck; the hunt's own fight where none does.
-        ...lairs
-          .filter(({ room }) => this.someWait(room, standing))
-          .map(({ key, room }): Job => passJob(key, room)),
-        ...world.mobNames().map((name): Job => ({ kind: 'mob', name }))
-      ];
-    }
-  );
+  /** Whether a fight asked for or read is still to be set up. */
+  private owes(book: Book): boolean {
+    return book.queue.length > 0 || book.soon.length > 0;
+  }
 
   private promote(id: string, job: Job, tell: boolean): void {
     const book = this.book;
@@ -537,7 +486,7 @@ export class OddsBook implements SessionModule {
   private schedule(): void {
     const book = this.book;
     if (this.slice !== null || this.running !== null || book === null) return;
-    if (book.queue.length === 0) return;
+    if (!this.owes(book)) return;
     this.slice = setImmediate(() => {
       this.slice = null;
       this.work();
@@ -566,7 +515,7 @@ export class OddsBook implements SessionModule {
     const began = performance.now();
     const budget = tuning().menace.survivalSliceMs;
     let told = false;
-    while (book.queue.length > 0 && performance.now() - began < budget) {
+    while (this.owes(book) && performance.now() - began < budget) {
       const state = this.tracker.current;
       // The character moved under the book: open the one for the character there now.
       if (this.keyOf(state) !== book.key) {
@@ -598,11 +547,15 @@ export class OddsBook implements SessionModule {
     this.schedule();
   }
 
-  /** Writes a job's odds into its book: whether a reader asked to be told. */
+  /** Writes a job's odds into its book, and a run as the fight's latest: whether a reader asked to be told. */
   private record(book: Book, job: Job, odds: Odds): boolean {
     if (job.kind === 'mob') book.mobs.set(job.name, odds);
     else book.lairs.set(job.key, odds);
-    return book.told.delete(idOf(job));
+    const id = idOf(job);
+    if (odds.kind === 'run') this.latest.set(id, { ...odds, earlier: true });
+    // One that can no longer be fought has no earlier run to answer with.
+    else this.latest.delete(id);
+    return book.told.delete(id);
   }
 
   /**
@@ -662,12 +615,6 @@ function passJob(key: string, room: WorldRoom): Job & { kind: 'lair' } {
 function idOf(job: Job): string {
   if (job.kind === 'mob') return `mob:${job.name}`;
   return `lair:${job.key}`;
-}
-
-/** What a read is remembered by across books: the standing moves a lair's key, never its room's spawn list or the way it is met. */
-function wantedId(wanted: Wanted): string {
-  if (wanted.kind === 'mob') return `mob:${wanted.name}`;
-  return `${wanted.way}:${lairKey(wanted.room.lair ?? '')}`;
 }
 
 /** Whether a job's odds are in its book. */

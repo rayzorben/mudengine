@@ -228,13 +228,20 @@ export interface Survival {
 /**
  * A fight the odds book holds: waiting for the character's own figures to be
  * read, queued to be run, one `simulateFight` cannot run (it answered null),
- * or the run.
+ * or the run. A run marked `earlier` was made for figures the character had
+ * before they last moved, and the fight is queued to be run for the figures
+ * it has now: the answer in place of pending where there is one.
  */
 export type Odds =
   | { kind: 'unread' }
   | { kind: 'pending' }
   | { kind: 'unrun' }
-  | { kind: 'run'; survival: Survival };
+  | { kind: 'run'; survival: Survival; earlier?: true };
+
+/** Whether the book will answer this fight differently once it has run it: pending, or an earlier run. */
+export function oddsOwed(odds: Odds): boolean {
+  return odds.kind === 'pending' || (odds.kind === 'run' && odds.earlier === true);
+}
 
 /** The level a share of fights survived reads as. */
 export function survivalLevel(survives: number, levels: SurvivalLevels): SurvivalLevel {
