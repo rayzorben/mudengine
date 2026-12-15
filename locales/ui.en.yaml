@@ -2132,6 +2132,8 @@ tabs:
     editAria: Edit {characterName}…
     # The pill on the portrait: the Stats card's exp/hr, since its last reset.
     expRateTooltip: "{characterName}'s exp, {rate}, since the Stats card was last reset"
+    # The badge on the portrait: the highest level the experience pays for.
+    levelWaitingTooltip: '{characterName} can train to level {level}'
     markError: error
     markFighting: fighting
     markPartyFighting: party fighting

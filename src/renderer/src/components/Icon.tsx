@@ -71,6 +71,7 @@ export type IconName =
   | 'chevronDown'
   | 'chevronRight'
   | 'chevronUp'
+  | 'chevronsUp'
   | 'undo'
   | 'redo'
   | 'link'
@@ -270,6 +271,13 @@ const ICONS: Record<IconName, ReactNode> = {
   chevronRight: <path d="M9 6l6 6-6 6" />,
   // And upward, for reordering a priority list: the row moves the way it points.
   chevronUp: <path d="M6 15l6-6 6 6" />,
+  // Two of them: more than one level waiting at a trainer (`LevelWaitingBadge`).
+  chevronsUp: (
+    <>
+      <path d="M6 12l6-6 6 6" />
+      <path d="M6 18l6-6 6 6" />
+    </>
+  ),
   /*
    * Stepping back and forward: an arrow that turns round on itself, mirrored.
    * The pair has to read as one control seen twice, so they are the same curve

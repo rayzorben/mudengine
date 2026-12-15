@@ -8,6 +8,7 @@ import ExpRatePill from './ExpRatePill';
 import TabGroups from './TabGroups';
 import HpTrack from './HpTrack';
 import Icon from './Icon';
+import LevelWaitingBadge from './LevelWaitingBadge';
 import NewCharacterButton from './NewCharacterButton';
 import RemoteTabs, { type RemoteTabsApi } from './RemoteTabs';
 import { useRemoteCharacters } from '../hooks/useRemoteCharacters';
@@ -593,6 +594,9 @@ function TabRail({
                       ticking={phase === 'connected'}
                     />
                   )}
+                  {stacked && view !== undefined && (
+                    <LevelWaitingBadge name={session.name} progress={view.character.progress} />
+                  )}
 
                   <span
                     className="who"
@@ -610,6 +614,10 @@ function TabRail({
                     }
                   >
                     <span className="name">{session.name}</span>
+                    {/* Across the top there is no circle to carry it. */}
+                    {!stacked && view !== undefined && (
+                      <LevelWaitingBadge name={session.name} progress={view.character.progress} />
+                    )}
                     {/*
                 Then the two right-aligned facts, in this order: what the
                 character is doing, and which realm it is doing it on.
