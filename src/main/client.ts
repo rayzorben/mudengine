@@ -186,6 +186,7 @@ import { ClosedTabs } from './windows/ClosedTabs';
 import { Workspace } from './windows/Workspace';
 import { quitGuard, type QuitAnswer } from './app/quit';
 import { Recorders } from './app/Recorders';
+import { putOffMarking } from './app/markingDelay';
 import { t } from './app/i18n';
 import { listHome } from './app/browse';
 import { handleCharacterTransfer } from './handlers/transfer';
@@ -2173,7 +2174,7 @@ function registerIpc(): void {
   handle(Invoke.getDebug, (_caller, session: SessionId) => {
     const slot = host?.get(session);
     if (!slot) return { records: [], dropped: 0 };
-    return { records: [...slot.debug.all], dropped: slot.debug.lost };
+    return { records: slot.debug.all, dropped: slot.debug.lost };
   });
 
   /*
@@ -4153,6 +4154,9 @@ function build(): void {
   );
   // As soon as the tuning is read, so the start of the client is sampled under the player's numbers.
   recorders.recordMain();
+  // The web host's V8 marks on its helper threads first (`markingDelay.ts`).
+  if (platform.kind === 'web')
+    console.log(`collector: ${putOffMarking(tuning().web.markingDelayMs)}.`);
   // Before any session, which asks it for every fight its odds book runs.
   simulators = new SimulatorPool(
     simulatorWorker,

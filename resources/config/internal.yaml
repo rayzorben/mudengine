@@ -1781,6 +1781,11 @@ tuning:
     # catches it. 10000 is about six minutes of a fight.
     debugLogLimit: 10000
 
+    # The most bytes one character's debug records are held in. A record is
+    # about 130 bytes, so 10000 are about 1.3 MB; where these run out before
+    # debugLogLimit records are held, the oldest go.
+    debugLogBytes: 3145728
+
     # How long a repeat of one refused command is counted instead of recorded in
     # the session's activity file, and how many distinct refusals are tracked at
     # once. A proposer on a tick offers the same command every status line.
@@ -2432,6 +2437,14 @@ tuning:
     # ones sent longest ago go. A portrait is about 1.1 MB, and the browser
     # keeps each one it has loaded.
     picturesBytes: 67108864
+
+    # How long V8 puts off the main thread's own share of marking when it
+    # collects the whole heap, so its helper threads mark first. At 0 V8 is
+    # left as it is, and the main thread marks most of the heap itself while
+    # every character waits: about half a second a time on a four-core host.
+    # Read when the client starts, and only where the client is served to a
+    # browser.
+    markingDelayMs: 5
 
   # The control API (`api:` in the options file).
   api:

@@ -55,8 +55,8 @@ class SentParts {
     return sent;
   }
 
-  /** A record's members by name, for the top of a push, which is never sent as one text. */
-  members(value: Record<string, unknown>, depth: number): ReadonlyMap<string, Sent> {
+  /** A record's members by name, each as sent. */
+  private members(value: Record<string, unknown>, depth: number): ReadonlyMap<string, Sent> {
     const members = new Map<string, Sent>();
     for (const [field, inner] of Object.entries(value)) {
       const sent = this.of(inner, depth);
@@ -153,9 +153,55 @@ function headOf(before: readonly string[], now: readonly string[]): string | nul
   return `{"k":"head","head":[${now.slice(0, at).join(',')}],"keep":${keep}}`;
 }
 
+/**
+ * The top of a push against the values the tab was last sent, `held`, which is
+ * brought up to `state` as it goes: the inside of the patch, or null when
+ * nothing differs. A field that is the value it was costs a lookup and makes
+ * nothing: a push made a map of every field and the JSON of every number and
+ * word in it for each tab, 12% of what a line allocated and a quarter of what
+ * outlived the young generation (Festus's 96 minutes, 2026-12-14).
+ */
+function topFieldsText(held: Map<string, unknown>, state: Record<string, unknown>): string | null {
+  const set: string[] = [];
+  const deep: string[] = [];
+  // How many fields the state has that JSON carries: each is in `held` once the loop is done.
+  let carried = 0;
+  for (const field in state) {
+    if (!Object.hasOwn(state, field)) continue;
+    const value = state[field];
+    const had = held.has(field);
+    const was = held.get(field);
+    if (had && was === value) {
+      carried += 1;
+      continue;
+    }
+    const sent = PARTS.of(value, PATCH_DEPTH);
+    // Nothing JSON carries (undefined, a function): the tab holds no such field.
+    if (sent === undefined) continue;
+    carried += 1;
+    held.set(field, value);
+    const before = had ? PARTS.of(was, PATCH_DEPTH) : undefined;
+    if (before?.text === sent.text) continue;
+    const change = before === undefined ? null : changeOf(before, sent);
+    if (change === null) set.push(`${JSON.stringify(field)}:${sent.text}`);
+    else deep.push(`${JSON.stringify(field)}:${change}`);
+  }
+  const drop: string[] = [];
+  if (carried < held.size) {
+    for (const field of held.keys()) {
+      if (Object.hasOwn(state, field) && PARTS.of(state[field], PATCH_DEPTH) !== undefined)
+        continue;
+      drop.push(field);
+    }
+    for (const field of drop) held.delete(field);
+  }
+  if (set.length === 0 && deep.length === 0 && drop.length === 0) return null;
+  return `"set":{${set.join(',')}},"deep":{${deep.join(',')}},"drop":${JSON.stringify(drop)}`;
+}
+
 export class PushPatcher {
-  /** What the tab was last sent, by channel and character, as each field's parts. */
-  private readonly sent = new Map<string, ReadonlyMap<string, Sent>>();
+  /** The values the tab was last sent, by channel and character and then by field. */
+  private readonly sent = new Map<string, Map<string, unknown>>();
 
   /**
    * `message` for this tab: a push that is not patched goes whole; one that
@@ -170,12 +216,15 @@ export class PushPatcher {
     const session = addressed.session;
 
     const key = `${message.c}\u0000${session}`;
-    const before = this.sent.get(key);
-    const now = PARTS.members(state, PATCH_DEPTH);
-    this.sent.set(key, now);
-    const fields = fieldsText(before ?? new Map<string, Sent>(), now);
+    let held = this.sent.get(key);
+    const first = held === undefined;
+    if (held === undefined) {
+      held = new Map();
+      this.sent.set(key, held);
+    }
+    const fields = topFieldsText(held, state);
     // The first push for a character goes even when it is empty: the tab holds nothing for it yet.
-    const body = fields ?? (before === undefined ? `"set":{},"deep":{},"drop":[]` : null);
+    const body = fields ?? (first ? `"set":{},"deep":{},"drop":[]` : null);
     if (body === null) return { k: 'same' };
     // Written out rather than stringified, since each field's JSON is already
     // in hand; the head is checked against the type.

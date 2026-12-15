@@ -139,6 +139,10 @@ describe('the tuning block', () => {
     expect(
       normalizeInternal({ tuning: { reconnect: { silentForMs: -5 } } }).tuning.reconnect.silentForMs
     ).toBe(0);
+    // V8 left as it is, where a floor of 1 would still set the delay.
+    expect(
+      normalizeInternal({ tuning: { web: { markingDelayMs: 0 } } }).tuning.web.markingDelayMs
+    ).toBe(0);
   });
 
   /* A count may be zero — "no holds", "nothing quiet" — and is a whole number. */

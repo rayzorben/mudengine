@@ -2254,6 +2254,15 @@ const TUNING_DEFAULTS = {
      */
     debugLogLimit: 10000,
     /**
+     * The most bytes one character's debug records are held in
+     * (`session/debugRing.ts`), in 64 KB pages and never less than one. The
+     * records are kept as bytes so the collector does not mark them; where these run out
+     * before `debugLogLimit` records are held, the oldest page goes. A record
+     * is 132 bytes on average and 506 at the 99th in a hundred (Festus's 96
+     * minutes, 105,664 records, 2026-12-14), so 10,000 are 1.3 MB.
+     */
+    debugLogBytes: 3_145_728,
+    /**
      * How long a repeat of one refused command is counted instead of recorded
      * in the session's activity file, and how many distinct refusals are
      * tracked at once. A proposer on a tick offers the same command every
@@ -3077,7 +3086,15 @@ const TUNING_DEFAULTS = {
      * sent longest ago go. A portrait is about 1.1 MB and a tab loads each
      * once, after which its browser keeps it.
      */
-    picturesBytes: 67_108_864
+    picturesBytes: 67_108_864,
+    /**
+     * How long V8 puts off main's own share of marking in a collection of
+     * the whole heap, so its helper threads mark first (`app/markingDelay.ts`).
+     * At 0, V8's own way, main marked most of the heap itself: 560 ms of
+     * collector a time on the hosted client's four cores. 0 leaves V8 as it
+     * is. Read when the client starts.
+     */
+    markingDelayMs: 5
   },
   /** The control API (`api:` in the options file). */
   api: {
@@ -3831,9 +3848,10 @@ export const DEFAULT_INTERNAL: InternalConfig = {
  * Floored at 1 like every other duration, `reconnect.silentForMs: 0` became a
  * one-millisecond deadline: the client called every connection dead a
  * millisecond after its first command and dialled again for ever. Its reader
- * (`LinkWatch`) arms no timer at 0, so nothing spins.
+ * (`LinkWatch`) arms no timer at 0, so nothing spins. `web.markingDelayMs: 0`
+ * leaves V8 as it is; floored, it set a delay of a millisecond.
  */
-const OFF_AT_ZERO: ReadonlySet<string> = new Set(['reconnect.silentForMs']);
+const OFF_AT_ZERO: ReadonlySet<string> = new Set(['reconnect.silentForMs', 'web.markingDelayMs']);
 
 /**
  * One number out of the file, bounded by the shape of its default.

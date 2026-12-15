@@ -22,7 +22,17 @@ import type { PlayerRegistry } from './players';
  * | `link` | the socket and the Telnet negotiation |
  * | `notice` | the client speaking for itself |
  */
-export type DebugKind = 'in' | 'out' | 'line' | 'block' | 'state' | 'event' | 'link' | 'notice';
+export const DEBUG_KINDS = [
+  'in',
+  'out',
+  'line',
+  'block',
+  'state',
+  'event',
+  'link',
+  'notice'
+] as const;
+export type DebugKind = (typeof DEBUG_KINDS)[number];
 
 export interface DebugRecord {
   /** Monotonic within a session, so a report can be read in order. */

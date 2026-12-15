@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 
-import type { DebugKind } from '@shared/debug';
+import { DEBUG_KINDS, type DebugKind } from '@shared/debug';
 
 /**
  * The third half of a closed union, which is the one a compiler cannot see.
@@ -22,12 +22,9 @@ import type { DebugKind } from '@shared/debug';
 const root = path.resolve(__dirname, '..', '..', '..', '..', '..');
 const read = (file: string): string => fs.readFileSync(path.join(root, file), 'utf8');
 
-/** The union, off its own declaration. */
+/** The union, off the list it is declared from. */
 function declaredKinds(): string[] {
-  const source = read('src/shared/debug.ts');
-  const declaration = /export type DebugKind =([^;]+);/.exec(source);
-  if (!declaration) throw new Error('DebugKind is not declared the way this test reads it');
-  return [...declaration[1]!.matchAll(/'([a-z]+)'/g)].map((match) => match[1]!).sort();
+  return [...DEBUG_KINDS].sort();
 }
 
 /** The hues, off the stylesheet's own rules. */

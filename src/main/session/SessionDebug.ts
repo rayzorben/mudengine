@@ -14,6 +14,7 @@ import {
 } from '../../shared/debug';
 import type { AutomationSnapshot } from '../../shared/automation';
 import { changedPaths } from './changes';
+import { DebugRing } from './debugRing';
 import type { LoopProgress } from '../../shared/loops';
 import type { WalkProgress } from '../../shared/walk';
 import { NO_PLAYERS, type PlayerRegistry } from '../../shared/players';
@@ -47,15 +48,19 @@ import { tuning } from '../app/tuning';
  * is written after the surprise. So the ring fills from the moment the session
  * exists, bounded by `tuning.session.debugLogLimit` records and by
  * `DEBUG_TEXT_LIMIT` characters each, and what costs something — the IPC push —
- * happens only for a window that has said it is showing the view.
+ * happens only for a window that has said it is showing the view. The ring
+ * is bytes (`DebugRing`), so the collector does not mark records nobody
+ * reads.
  *
- * `dropped` counts what the ring threw away, because a report that silently
+ * `lost` counts what the ring threw away, because a report that silently
  * begins in the middle reads as a session that began there.
  */
 export class SessionDebug {
-  private readonly records: DebugRecord[] = [];
+  private readonly ring = new DebugRing(() => {
+    const { debugLogLimit, debugLogBytes } = tuning().session;
+    return { records: debugLogLimit, bytes: debugLogBytes };
+  });
   private seq = 0;
-  private dropped = 0;
   /**
    * The character as of the last record, so a change can be described rather
    * than restated. `EMPTY_CHARACTER` is the honest starting point: the first
@@ -67,12 +72,13 @@ export class SessionDebug {
 
   constructor(private readonly emit: (record: DebugRecord) => void) {}
 
+  /** The records held, oldest first, read out of the ring: for the debug window opening and a report. */
   get all(): readonly DebugRecord[] {
-    return this.records;
+    return this.ring.all();
   }
 
   get lost(): number {
-    return this.dropped;
+    return this.ring.lost;
   }
 
   private push(kind: DebugKind, tag: string, text: string, detail?: string): void {
@@ -85,11 +91,7 @@ export class SessionDebug {
       text,
       ...(detail === undefined || detail.length === 0 ? {} : { detail })
     };
-    this.records.push(record);
-    while (this.records.length > tuning().session.debugLogLimit) {
-      this.records.shift();
-      this.dropped += 1;
-    }
+    this.ring.add(record);
     this.emit(record);
   }
 

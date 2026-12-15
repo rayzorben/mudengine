@@ -4,8 +4,11 @@
  * Main's says its heap beside its stalls (`HeapWatch`); a window's thread has
  * no memory this process can read.
  */
+import v8 from 'node:v8';
+
 import { FlightRecorder } from './FlightRecorder';
 import { HeapWatch } from './HeapWatch';
+import { mainCollections } from './mainCollections';
 import { mainHeapSampler } from './mainHeapSampler';
 import { mainThreadProfiler } from './mainProfiler';
 import type { ProfilerPort, StallMemoryPort } from '../../shared/profiler';
@@ -33,7 +36,11 @@ export class Recorders {
   recordMain(): { dispose(): void } {
     const memory = new HeapWatch({
       sampler: mainHeapSampler(),
-      memory: () => process.memoryUsage()
+      collections: mainCollections(),
+      memory: () => ({
+        ...process.memoryUsage(),
+        heapLimit: v8.getHeapStatistics().heap_size_limit
+      })
     });
     return this.record('main', mainThreadProfiler(), memory);
   }

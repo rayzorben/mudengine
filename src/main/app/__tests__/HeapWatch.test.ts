@@ -6,7 +6,12 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { HeapWatch } from '../HeapWatch';
 import { setTuning } from '../tuning';
 import { DEFAULT_INTERNAL } from '../../../shared/internal';
-import type { HeapProfile, HeapSamplerPort } from '../../../shared/profiler';
+import type {
+  CollectionCounts,
+  CollectionsPort,
+  HeapProfile,
+  HeapSamplerPort
+} from '../../../shared/profiler';
 
 const MB = 1_048_576;
 const PROFILE: HeapProfile = { head: { selfSize: 0, children: [] } };
@@ -31,20 +36,48 @@ function sampler(over: Partial<HeapSamplerPort> = {}): HeapSamplerPort & { start
   };
 }
 
-function watch(port: HeapSamplerPort, clock = { now: 1_000_000 }) {
+/** Collections counted as the test says them, and whether the count was started and stopped. */
+function collections(): CollectionsPort & { seen: CollectionCounts; running: boolean } {
+  const port = {
+    seen: { major: 0, minor: 0 },
+    running: false,
+    start: () => void (port.running = true),
+    counts: () => ({ ...port.seen }),
+    stop: () => void (port.running = false)
+  };
+  return port;
+}
+
+function watch(port: HeapSamplerPort, clock = { now: 1_000_000 }, counted = collections()) {
   directory = fs.mkdtempSync(path.join(os.tmpdir(), 'heap-watch-'));
   const heap = new HeapWatch({
     sampler: port,
-    memory: () => ({ heapUsed: 812 * MB, heapTotal: 1004 * MB, external: 43 * MB, rss: 1880 * MB }),
+    collections: counted,
+    memory: () => ({
+      heapUsed: 812 * MB,
+      heapTotal: 1004 * MB,
+      heapLimit: 2096 * MB,
+      external: 43 * MB,
+      rss: 1880 * MB
+    }),
     now: () => clock.now
   });
-  return { heap, clock, directory };
+  return { heap, clock, directory, counted };
 }
 
 describe('main’s heap beside its stalls', () => {
-  it('says the heap’s size in megabytes', () => {
-    const { heap } = watch(sampler());
-    expect(heap.figures()).toBe('heap 812 MB of 1004 MB, 43 MB outside it, 1880 MB resident');
+  it('says the heap’s size in megabytes, and the collections since it last said', async () => {
+    const { heap, counted } = watch(sampler());
+    await heap.start();
+    expect(counted.running).toBe(true);
+    counted.seen = { major: 2, minor: 41 };
+    expect(heap.figures()).toBe(
+      'heap 812 MB of 1004 MB (limit 2096 MB), 43 MB outside it, 1880 MB resident; 2 major and 41 minor collections since the last line'
+    );
+    counted.seen = { major: 3, minor: 50 };
+    expect(heap.figures()).toContain('; 1 major and 9 minor collections since the last line');
+    heap.dispose();
+    expect(counted.running).toBe(false);
   });
 
   it('samples allocations at the tuned interval, and none at 0', async () => {

@@ -1,8 +1,9 @@
 /**
  * Main's heap beside its stalls (2026-12-14): on the hosted client the
  * collector's pause grew from 0.3 s to 1.2 s over a day of running, and
- * nothing said how large the heap was or what was alive in it. The size is
- * the words of a line the flight recorder writes each chunk. Allocations are
+ * nothing said how large the heap was or what was alive in it. The size, and
+ * how many collections ran since the last line, are the words of a line the
+ * flight recorder writes each chunk. Allocations are
  * sampled from the start (`heapSampleBytes`, read then), and where the
  * collector ran for `heapProfileGcShare` of a kept chunk's stall, what is alive
  * is written beside the chunk by where it was allocated, at most once each
@@ -13,7 +14,12 @@ import path from 'node:path';
 
 import { keepNewest } from './keepNewest';
 import { tuning } from './tuning';
-import type { HeapSamplerPort, StallMemoryPort } from '../../shared/profiler';
+import type {
+  CollectionCounts,
+  CollectionsPort,
+  HeapSamplerPort,
+  StallMemoryPort
+} from '../../shared/profiler';
 import { errorMessage } from '../../shared/values';
 
 /** A heap profile's file name ends in this, after the chunk's own stem. */
@@ -21,8 +27,15 @@ const HEAP_PROFILE = '.heapprofile';
 
 export interface HeapWatchParts {
   sampler: HeapSamplerPort;
-  /** The process's memory now, in bytes (`process.memoryUsage`). */
-  memory(): { heapUsed: number; heapTotal: number; external: number; rss: number };
+  collections: CollectionsPort;
+  /** The process's memory now, in bytes (`process.memoryUsage`), and the most V8 lets the heap reach. */
+  memory(): {
+    heapUsed: number;
+    heapTotal: number;
+    heapLimit: number;
+    external: number;
+    rss: number;
+  };
   now?: () => number;
 }
 
@@ -36,12 +49,16 @@ export class HeapWatch implements StallMemoryPort {
   /** When the last heap profile was written; null before the first. */
   private wroteAt: number | null = null;
   private readonly now: () => number;
+  /** The collections counted when the last line was said. */
+  private said: CollectionCounts = { major: 0, minor: 0 };
 
   constructor(private readonly parts: HeapWatchParts) {
     this.now = parts.now ?? (() => Date.now());
   }
 
   async start(): Promise<string | null> {
+    // Counted whether or not allocations are sampled: it costs a callback per collection.
+    this.parts.collections.start();
     const every = tuning().diagnostics.heapSampleBytes;
     if (every <= 0) return null;
     try {
@@ -54,8 +71,12 @@ export class HeapWatch implements StallMemoryPort {
   }
 
   figures(): string {
-    const { heapUsed, heapTotal, external, rss } = this.parts.memory();
-    return `heap ${megabytes(heapUsed)} MB of ${megabytes(heapTotal)} MB, ${megabytes(external)} MB outside it, ${megabytes(rss)} MB resident`;
+    const { heapUsed, heapTotal, heapLimit, external, rss } = this.parts.memory();
+    const counted = this.parts.collections.counts();
+    const major = counted.major - this.said.major;
+    const minor = counted.minor - this.said.minor;
+    this.said = counted;
+    return `heap ${megabytes(heapUsed)} MB of ${megabytes(heapTotal)} MB (limit ${megabytes(heapLimit)} MB), ${megabytes(external)} MB outside it, ${megabytes(rss)} MB resident; ${major} major and ${minor} minor collections since the last line`;
   }
 
   async kept(collectorShare: number, directory: string, stem: string): Promise<string | null> {
@@ -83,6 +104,7 @@ export class HeapWatch implements StallMemoryPort {
 
   dispose(): void {
     this.sampling = false;
+    this.parts.collections.stop();
     this.parts.sampler.stop();
   }
 }

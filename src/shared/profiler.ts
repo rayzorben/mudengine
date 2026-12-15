@@ -43,6 +43,22 @@ export interface HeapSamplerPort {
   stop(): void;
 }
 
+/** How many collections a thread has run since it began counting, by kind. */
+export interface CollectionCounts {
+  /** Of the whole heap: everything alive is marked again. */
+  major: number;
+  /** Of the young generation alone. */
+  minor: number;
+}
+
+/** Counting one thread's collections from `start` on. */
+export interface CollectionsPort {
+  start(): void;
+  counts(): CollectionCounts;
+  /** Counts nothing more; safe where it never started. */
+  stop(): void;
+}
+
 /**
  * A thread's memory as the recorder of its stalls says it: main's is
  * `HeapWatch`, and a window's thread has none.

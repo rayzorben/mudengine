@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { PushPatcher, type Patched } from '../web/patches';
+import { PushPatches } from '../../../shared/patches';
 import { asRpcFrame, type RpcPatch, type RpcPush } from '../../../shared/rpc';
 import { Push } from '../../../shared/ipc';
 
@@ -170,5 +171,49 @@ describe('a character push sent as what changed', () => {
       items: grown,
       hp: 5
     });
+  });
+
+  it('drops a field once JSON carries nothing for it, and sets it when it is back', () => {
+    const patcher = new PushPatcher();
+    patcher.patch(character('festus', { hp: 1, target: 'orc' }));
+    const gone = onTheWire(patcher.patch(character('festus', { hp: 1, target: undefined })));
+    expect(gone.drop).toEqual(['target']);
+    expect(gone.set).toEqual({});
+    expect(patcher.patch(character('festus', { hp: 1, target: undefined })).k).toBe('same');
+    expect(onTheWire(patcher.patch(character('festus', { hp: 1, target: 'orc' }))).set).toEqual({
+      target: 'orc'
+    });
+  });
+
+  /* The patcher holds the values a tab was sent and compares the next state with them field by field. */
+  it('leaves the tab holding each state in turn, whatever came, went or moved between them', () => {
+    const patcher = new PushPatcher();
+    const tab = new PushPatches();
+    const room = { name: 'Town Square', exits: ['n', 's'] };
+    const pack = [{ name: 'torch' }, { name: 'rope' }];
+    const states: Record<string, unknown>[] = [
+      { hp: 10, room, pack, resting: false },
+      { hp: 9, room, pack, resting: false },
+      {
+        hp: 9,
+        room: { ...room, exits: ['n'] },
+        pack: [...pack, { name: 'lantern' }],
+        target: 'orc'
+      },
+      { hp: 9, room: { ...room, exits: ['n'] }, pack: [pack[1]], target: null },
+      { room, pack: [], resting: true, hp: 10 },
+      { room, pack: [], resting: true, hp: 10, seen: undefined },
+      {}
+    ];
+    let holds: unknown = null;
+    for (const state of states) {
+      const patched = patcher.patch(character('festus', state));
+      // A push that is the same leaves the tab what it holds.
+      if (patched.k !== 'same') {
+        holds = (tab.apply(onTheWire(patched)).p as { payload: unknown }).payload;
+      }
+      // What JSON carries of the state: an undefined field is none.
+      expect(holds).toEqual(JSON.parse(JSON.stringify(state)));
+    }
   });
 });
