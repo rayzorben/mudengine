@@ -611,8 +611,6 @@ export interface ProfileDraft {
     walkWhileBlind: boolean;
     walkWhilePoisoned: boolean;
     walkWhileConfused: boolean;
-    /** Ways and places routes keep out of. See `MovementConfig`. */
-    keepOutOf: string[];
     /** Bend down for a key an exit here needs. See `MovementConfig`. */
     collectKeys: boolean;
   } & MovementChoices;
@@ -1236,15 +1234,6 @@ export function asProfileDraft(value: unknown): ProfileDraft | null {
       walkWhileBlind: movement['walkWhileBlind'] === true,
       walkWhilePoisoned: movement['walkWhilePoisoned'] === true,
       walkWhileConfused: movement['walkWhileConfused'] === true,
-      // A list or nothing: a payload that failed to send it keeps the shipped
-      // words, as `useWards` keeps the shipped answer — an empty list is a
-      // choice, and a missing one is not.
-      keepOutOf: Array.isArray(movement['keepOutOf'])
-        ? (movement['keepOutOf'] as unknown[])
-            .filter((word): word is string => typeof word === 'string')
-            .map((word) => word.trim())
-            .filter((word) => word.length > 0)
-        : [...DEFAULT_CONFIG.automation.movement.keepOutOf],
       lightDimRooms: movement['lightDimRooms'] === true,
       extinguishInLight: movement['extinguishInLight'] === true,
       // On unless it was turned off, as shipped. See the field.

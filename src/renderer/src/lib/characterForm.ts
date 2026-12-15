@@ -380,8 +380,6 @@ export interface CharacterFields {
   walkWhileBlind: boolean;
   walkWhilePoisoned: boolean;
   walkWhileConfused: boolean;
-  /** Ways and places routes keep out of. See `MovementConfig`. */
-  keepOutOf: string[];
   /** Bend down for a key an exit of this room needs. */
   collectKeys: boolean;
   /** The walk's own figures and the three barrier switches (todo 118), held whole as the file has them. */
@@ -733,7 +731,6 @@ export function formOf(entry: ProfileEditable): CharacterFields {
     walkWhileBlind: entry.movement.walkWhileBlind,
     walkWhilePoisoned: entry.movement.walkWhilePoisoned,
     walkWhileConfused: entry.movement.walkWhileConfused,
-    keepOutOf: [...entry.movement.keepOutOf],
     collectKeys: entry.movement.collectKeys,
     moveChoices: movementChoices({ ...entry.movement }),
     huntAuto: entry.hunting.enabled,
@@ -965,7 +962,6 @@ export function draftOf(form: CharacterFields): ProfileDraft {
       walkWhileBlind: form.walkWhileBlind,
       walkWhilePoisoned: form.walkWhilePoisoned,
       walkWhileConfused: form.walkWhileConfused,
-      keepOutOf: form.keepOutOf,
       collectKeys: form.collectKeys,
       ...form.moveChoices
     },
@@ -1313,7 +1309,6 @@ export function emptyForm(
     walkWhileBlind: movement.walkWhileBlind,
     walkWhilePoisoned: movement.walkWhilePoisoned,
     walkWhileConfused: movement.walkWhileConfused,
-    keepOutOf: [...movement.keepOutOf],
     collectKeys: movement.collectKeys,
     moveChoices: movementChoices({ ...movement }),
     huntAuto: hunting.enabled,

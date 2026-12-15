@@ -333,14 +333,9 @@ describe('a route’s chances, run and walked', () => {
 
   it('lays each way the panel can show with its own', () => {
     const bare: Route = { steps: [step('17/3', '17/5')], cost: 1, blocked: false } as Route;
-    const laid = withChances(
-      { ...ROUTE, otherWay: bare, keptOut: { words: ['vortex'], round: bare } },
-      parts(),
-      LEVELS
-    );
+    const laid = withChances({ ...ROUTE, otherWay: bare }, parts(), LEVELS);
     expect(laid.chances?.walk).toBe(0.5);
     expect(laid.otherWay?.chances).toEqual({ run: 1, walk: 1, level: 'safe' });
-    expect(laid.keptOut?.round.chances).toEqual({ run: 1, walk: 1, level: 'safe' });
   });
 });
 

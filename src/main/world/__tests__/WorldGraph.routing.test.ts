@@ -7,7 +7,7 @@ import { WorldGraph, edgeBlock, edgePenalty, edgeWall } from '../WorldGraph';
 import type { RouteOptions, Traveller } from '../WorldGraph';
 import { leg } from '../navigation/plan';
 import { planRealmOf } from '../navigation/realm';
-import type { Requirement, Route, RouteBlock, WorldRoom } from '../../../shared/world';
+import type { Requirement, Route, RouteBlock } from '../../../shared/world';
 import {
   REQUIREMENT_KINDS,
   ROUTE_BLOCK_KINDS,
@@ -1528,13 +1528,6 @@ describe('describeBlock', () => {
       atLeast: 1,
       atMost: 999
     },
-    keptOut: {
-      kind: 'keptOut',
-      at: '3/731',
-      to: '8/978',
-      name: 'Negative Power Plane',
-      word: 'Negative Power Plane'
-    },
     switchedOff: {
       kind: 'switchedOff',
       at: '1/1368',
@@ -1717,194 +1710,7 @@ describe('a way only a key opens', () => {
   });
 });
 
-/*
- * The ways and places a player keeps out of (todo 806): a word a way's script
- * phrase says, or a room's name does. Walked unwatched, they prune; planned
- * for a reader, the way through and the way round are offered side by side.
- */
-describe('ways and places kept out of', () => {
-  const vortex = { words: ['vortex'] };
-  /**
-   * From the Mossy Tunnel, `go vortex` reaches the goal in two moves through
-   * the Black Wasteland; the way round is thirteen. `round` false drops it.
-   */
-  const tunnel = (round = true): WorldGraph => {
-    const rooms: Array<Record<string, unknown>> = [
-      {
-        m: 1,
-        r: 1,
-        n: 'Mossy Tunnel',
-        x: round ? { s: { m: 1, r: 100 } } : {},
-        cmd: [{ say: ['go vortex', 'enter vortex'], to: '3/1' }]
-      },
-      { m: 3, r: 1, n: 'Black Wasteland', x: { e: { m: 1, r: 2 } } },
-      { m: 1, r: 2, n: 'Goal', x: {} }
-    ];
-    if (round) {
-      for (let i = 0; i < 12; i += 1) {
-        rooms.push({
-          m: 1,
-          r: 100 + i,
-          n: 'Long Way',
-          x: {
-            n: { m: 1, r: i === 0 ? 1 : 100 + i - 1 },
-            s: i === 11 ? { m: 1, r: 2 } : { m: 1, r: 100 + i + 1 }
-          }
-        });
-      }
-    }
-    return makeWorld(rooms);
-  };
-
-  it('plans round a way kept out of, for a walk nobody is watching', () => {
-    const route = tunnel().route('1/1', '1/2', { keepOut: vortex });
-    expect(route.blocked).toBe(false);
-    expect(route.steps).toHaveLength(13);
-    expect(route.steps.some((step) => step.command === 'go vortex')).toBe(false);
-    // Without the list, the vortex is two moves.
-    expect(tunnel().route('1/1', '1/2').steps).toHaveLength(2);
-  });
-
-  it('offers the way through beside the way round, for a reader', () => {
-    const route = tunnel().route('1/1', '1/2', { keepOut: vortex }, { alternatives: true });
-    expect(route.steps.map((step) => step.command)).toEqual(['go vortex', 'e']);
-    expect(route.steps[0]!.keptOut).toBe('vortex');
-    expect(route.keptOut?.words).toEqual(['vortex']);
-    expect(route.keptOut?.round.steps).toHaveLength(13);
-  });
-
-  /*
-   * The way through is priced past its moves (lairs, hazards), so it can cross
-   * the vortex where the way round is no longer: no choice is asked then.
-   */
-  it('walks round without asking where the way round is no more moves', () => {
-    const graph = makeWorld([
-      {
-        m: 1,
-        r: 1,
-        n: 'Mossy Tunnel',
-        x: { s: { m: 1, r: 4 } },
-        cmd: [{ say: ['go vortex'], to: '3/1' }]
-      },
-      { m: 3, r: 1, n: 'Black Wasteland', x: { e: { m: 1, r: 2 } } },
-      { m: 1, r: 4, n: 'Scalding Pool', x: { e: { m: 1, r: 2 } } },
-      { m: 1, r: 2, n: 'Goal', x: {} }
-    ]);
-    const hazard = (room: WorldRoom): number | null =>
-      room.name === 'Scalding Pool' ? 0.05 : null;
-    // Unlisted, the price takes the vortex over the pool at the same moves.
-    expect(graph.route('1/1', '1/2', { hazard }).steps[0]?.command).toBe('go vortex');
-    const route = graph.route('1/1', '1/2', { keepOut: vortex, hazard }, { alternatives: true });
-    expect(route.keptOut).toBeUndefined();
-    expect(route.steps.map((step) => step.to)).toEqual(['1/4', '1/2']);
-  });
-
-  it('still asks where the way round crosses a door the character cannot force', () => {
-    const graph = makeWorld([
-      {
-        m: 1,
-        r: 1,
-        n: 'Mossy Tunnel',
-        x: { s: { m: 1, r: 4, i: 'Door [1000 picklocks/strength]' } },
-        cmd: [{ say: ['go vortex'], to: '3/1' }]
-      },
-      { m: 3, r: 1, n: 'Black Wasteland', x: { e: { m: 1, r: 2 } } },
-      { m: 1, r: 4, n: 'Warehouse', x: { e: { m: 1, r: 2 } } },
-      { m: 1, r: 2, n: 'Goal', x: {} }
-    ]);
-    const route = graph.route(
-      '1/1',
-      '1/2',
-      { keepOut: vortex, packKnown: true, keys: [] },
-      { alternatives: true }
-    );
-    expect(route.steps[0]?.command).toBe('go vortex');
-    expect(route.keptOut?.round.walls?.length).toBe(1);
-  });
-
-  it('walks through where the player chose to, and still says so on the step', () => {
-    const route = tunnel().route('1/1', '1/2', {
-      keepOut: { words: ['vortex'], allowed: ['vortex'] }
-    });
-    expect(route.steps).toHaveLength(2);
-    expect(route.keptOut).toBeUndefined();
-    expect(route.steps[0]!.keptOut).toBe('vortex');
-  });
-
-  it('refuses out loud where there is no way round, naming the word once', () => {
-    const refused = tunnel(false).route('1/1', '1/2', { keepOut: vortex });
-    expect(refused.blocked).toBe(true);
-    expect(refused.blocks?.filter((block) => block.kind === 'keptOut')).toEqual([
-      { kind: 'keptOut', at: '1/1', to: '3/1', name: 'Black Wasteland', word: 'vortex' }
-    ]);
-    // And the reader is shown the only way, with no way round beside it.
-    const read = tunnel(false).route('1/1', '1/2', { keepOut: vortex }, { alternatives: true });
-    expect(read.blocked).toBe(false);
-    expect(read.keptOut?.round.blocked).toBe(true);
-  });
-
-  it('lets a walk that starts or ends inside a place cross it', () => {
-    const plane = makeWorld([
-      { m: 1, r: 1, n: 'Portal Cave', x: { e: { m: 8, r: 1 } } },
-      { m: 8, r: 1, n: 'Negative Power Plane', x: { e: { m: 8, r: 2 } } },
-      { m: 8, r: 2, n: 'Negative Power Plane', x: { e: { m: 1, r: 2 } } },
-      { m: 1, r: 2, n: 'Far Side', x: {} }
-    ]);
-    const keepOut = { words: ['Negative Power Plane'] };
-    expect(plane.route('1/1', '8/2', { keepOut }).blocked).toBe(false);
-    expect(plane.route('8/1', '1/2', { keepOut }).blocked).toBe(false);
-    expect(plane.route('1/1', '1/2', { keepOut }).blocked).toBe(true);
-  });
-
-  /*
-   * The way through's alternatives are offered without the two cards, so none
-   * of them may cross what the player keeps out of (on review): the way round
-   * a deadly lair on the plan went through the vortex.
-   */
-  it('keeps the alternatives out of it', () => {
-    // Through a room whose spell hurts is two steps; round it by the vortex,
-    // twenty-one; round it the long way, thirty.
-    const chain = (map: number, from: number, count: number, name: string, end: string) =>
-      Array.from({ length: count }, (_, i) => ({
-        m: map,
-        r: from + i,
-        n: name,
-        x: {
-          e:
-            i === count - 1
-              ? { m: Number(end.split('/')[0]), r: Number(end.split('/')[1]) }
-              : { m: map, r: from + i + 1 }
-        }
-      }));
-    const graph = makeWorld([
-      {
-        m: 1,
-        r: 1,
-        n: 'Mossy Tunnel',
-        x: { e: { m: 1, r: 2 }, s: { m: 1, r: 100 } },
-        cmd: [{ say: ['go vortex'], to: '3/1' }]
-      },
-      ...chain(3, 1, 20, 'Black Wasteland', '1/3'),
-      { m: 1, r: 2, n: 'Scalding Pool', x: { e: { m: 1, r: 3 } } },
-      { m: 1, r: 3, n: 'Goal', x: {} },
-      ...chain(1, 100, 29, 'Long Way', '1/3')
-    ]);
-    const hazard = (room: WorldRoom): number | null =>
-      room.name === 'Scalding Pool' ? 0.05 : null;
-    const plain = graph.route('1/1', '1/3', { hazard }, { alternatives: true });
-    expect(plain.steps.map((step) => step.to)).toEqual(['1/2', '1/3']);
-    // Without the list, the way round the pool is the vortex.
-    expect(plain.otherWay?.steps[0]?.command).toBe('go vortex');
-    const kept = graph.route('1/1', '1/3', { keepOut: vortex, hazard }, { alternatives: true });
-    // The plan crosses nothing kept out of, and its way round keeps out too.
-    expect(kept.steps.map((step) => step.to)).toEqual(['1/2', '1/3']);
-    expect(kept.keptOut).toBeUndefined();
-    expect(kept.otherWay?.steps).toHaveLength(30);
-    for (const other of [kept.otherWay, kept.another, kept.carrying, kept.viaItem]) {
-      expect(other?.steps.some((step) => step.command === 'go vortex') ?? false).toBe(false);
-    }
-  });
-
+describe('a lair the router could not weigh', () => {
   it('says a lair it could not weigh is not weighed', () => {
     const graph = makeWorld([
       { m: 1, r: 1, n: 'A', x: { e: { m: 1, r: 2 } } },
@@ -1913,11 +1719,6 @@ describe('ways and places kept out of', () => {
     const step = graph.route('1/1', '1/2', { danger: () => null }).steps[0]!;
     expect(step.lairUnweighed).toBe(true);
     expect(step.danger).toBeUndefined();
-  });
-
-  it('keeps the neighbourhood out of it too', () => {
-    expect(tunnel().withinSteps('1/1', 3, { keepOut: vortex }).has('3/1')).toBe(false);
-    expect(tunnel().withinSteps('1/1', 3, {}).has('3/1')).toBe(true);
   });
 });
 

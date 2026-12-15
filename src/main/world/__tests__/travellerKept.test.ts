@@ -10,7 +10,6 @@ describe('travellers equal in value', () => {
       level: 20,
       keys: [3, 4],
       opened: new Set(['1/2 n']),
-      keepOut: { words: ['vortex'], allowed: [] },
       counters: { sums: { 204: 1 }, complete: true },
       danger
     };
@@ -19,11 +18,11 @@ describe('travellers equal in value', () => {
     expect(sameTraveller({ ...one, shunned: undefined }, one)).toBe(true);
   });
 
-  it('differ by a level, a key, a word, a counter or a fresh closure', () => {
-    const one = { level: 20, keys: [3], keepOut: { words: ['vortex'] }, danger };
+  it('differ by a level, a key, an opened way, a counter or a fresh closure', () => {
+    const one = { level: 20, keys: [3], opened: new Set(['1/2 n']), danger };
     expect(sameTraveller(one, { ...one, level: 21 })).toBe(false);
     expect(sameTraveller(one, { ...one, keys: [3, 4] })).toBe(false);
-    expect(sameTraveller(one, { ...one, keepOut: { words: ['plane'] } })).toBe(false);
+    expect(sameTraveller(one, { ...one, opened: new Set(['1/3 s']) })).toBe(false);
     expect(sameTraveller(one, { ...one, danger: () => 0 })).toBe(false);
     expect(sameTraveller(one, { ...one, shunned: new Set(['1/1']) })).toBe(false);
     expect(

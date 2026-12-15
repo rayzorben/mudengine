@@ -21,7 +21,6 @@ import { flatRealm, GoalMoves, type FlatRealm } from './navigation/flatRealm';
 import { passagesOn } from './navigation/passages';
 import { hurtsWithout } from './navigation/stoppers';
 import { hitWalls } from './navigation/castChain';
-import { closedPlaces } from './closedPlaces';
 import { RealmJoins } from './RealmJoins';
 import { TravellerKept } from './travellerKept';
 import type { PortalExit, RoomIndex } from './RoomIndex';
@@ -56,7 +55,6 @@ import {
   openableHere,
   roomId,
   sameLanding,
-  walkable,
   wardsUpCarrying,
   type Direction,
   type Landing,
@@ -244,18 +242,6 @@ export interface Traveller {
    */
   opened?: ReadonlySet<string>;
   /**
-   * The ways and places this traveller keeps out of (`movement.keepOutOf`,
-   * todo 806): a word a way's script phrase says, or a room's name does.
-   * `allowed` are the words this walk may cross anyway — ones the player chose
-   * to walk through, and ones the route starts or ends inside. The rest prune
-   * an edge outright rather than price it, because a price is walked when
-   * nothing else leads there — with the gates open too, since `otherWay` holds
-   * them open to find a walkable way; only a refusal's explanation lifts them,
-   * to name one. Every word, allowed or not, flags the step that crosses it
-   * (`RouteStep.keptOut`). Absent keeps out of nothing.
-   */
-  keepOut?: { words: readonly string[]; allowed?: readonly string[] };
-  /**
    * Rooms this character ran out of for its health a short while ago (todo 73),
    * set on a trip's traveller alone (todo 19): the route goes round one until
    * `movement.avoidRanFromMinutes` has passed, where a way round is survivable, and
@@ -435,7 +421,7 @@ export interface RouteOptions {
   alternatives?: boolean;
   /**
    * With `alternatives`, only the ways the route panel opens on: the way
-   * itself, the way round what is kept out of and the most direct way. The
+   * itself and the most direct way. The
    * way round a danger, with items, by an item, a different way, a way through
    * keys and the stoppers' counters are left for a second ask without it
    * (2026-12-11: they were nine tenths of a route read across Paradigm).
@@ -537,12 +523,6 @@ interface SearchResult {
    * Paradigm.
    */
   keysAhead: boolean;
-  /**
-   * Whether the pass pruned a move for a kept-out word: only then can the
-   * same search with the words allowed arrive where this one did not
-   * (`wordsAloneStop`).
-   */
-  wordsAhead: boolean;
 }
 
 /**
@@ -631,17 +611,6 @@ export function skillOpens(requirement: Requirement | null, traveller: Traveller
   );
 }
 
-/**
- * Lower case and words only, padded: how a kept-out word is matched against
- * the realm's own text, so `vortex` finds `go vortex` and not `vortexes`.
- */
-function plainWords(text: string): string {
-  return ` ${text
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, ' ')
-    .trim()} `;
-}
-
 /** Whether two ways walk the same moves. */
 function sameSteps(a: Route, b: Route): boolean {
   return (
@@ -655,23 +624,10 @@ function sameSteps(a: Route, b: Route): boolean {
   );
 }
 
-/** This traveller with every kept-out word allowed: still flagged on each step, pruning none. */
-function allowingEvery(traveller: Traveller): Traveller {
-  const words = traveller.keepOut?.words;
-  return words === undefined ? traveller : { ...traveller, keepOut: { words, allowed: words } };
-}
-
 /** The levers a walk to a door's levers pulls, and the walk's cost there and back. */
 interface LeverWalk {
   pulled: readonly RemoteLever[];
   detour: number;
-}
-
-/** A traveller's kept-out words, each with its matchable form. */
-interface KeepOutWords {
-  all: ReadonlyArray<{ word: string; plain: string }>;
-  /** Those not allowed: the ones that prune. */
-  pruning: ReadonlyArray<{ word: string; plain: string }>;
 }
 
 /** What `Router.pricing` reads of a traveller once for a search (`stepCost`). */
@@ -682,8 +638,6 @@ interface Pricing {
   /** What a step along a preferred route costs, 1 where none is preferred. */
   readonly discount: number;
   readonly realm: FlatRealm;
-  /** By room number, 1 for a room a kept-out word names; null with no words. */
-  readonly named: Uint8Array | null;
   readonly sought: RoomAnswers<boolean> | null;
   readonly danger: RoomAnswers<number | null> | null;
   readonly hazard: RoomAnswers<number | null> | null;
@@ -1491,19 +1445,10 @@ export class Router {
   private plainDraws = new Map<RoomId, ReadonlyMap<number, number>>();
   /** Every item the realm demands on an exit and names — `namedExitItems`. */
   private exitItems: readonly number[] | null = null;
-  /** The rooms whose name says a kept-out word, per word — `roomsNamed`. */
-  private namedRooms = new Map<string, ReadonlySet<WorldRoom>>();
-  /** The rooms every way into which crosses a kept-out word, per word — `closedBehind`. */
-  private closedRooms = new Map<string, ReadonlySet<RoomId>>();
   /** The rooms casting each spell, per spell id, built on first ask — `roomSpells`. */
   private casting: ReadonlyMap<number, ReadonlySet<RoomId>> | null = null;
-  /** A traveller's kept-out words, prepared once per list — `keepOutOf`. */
-  private keepOuts = new WeakMap<object, KeepOutWords>();
-  private namedByList = new WeakMap<KeepOutWords, Uint8Array>();
   /** What the traveller's own functions answered in the ask under way (`asking`); null outside one. */
   private memo: AskMemo | null = null;
-  /** An exit's script phrases in matchable form, per phrase list — `keptOut`. */
-  private plainPhrases = new WeakMap<readonly string[], readonly string[]>();
   /**
    * Every room any landing can reach, ignoring the traveller — built once.
    *
@@ -1615,14 +1560,8 @@ export class Router {
    */
   withinSteps(from: RoomId, steps: number, traveller?: Traveller): Map<RoomId, number> {
     if (!this.rooms.has(from)) return new Map();
-    // Kept out of, from wherever this is asked: see `Traveller.keepOut`.
-    const who = traveller === undefined ? undefined : this.insideOf(traveller, [from]);
-    const open = (exit: WorldExit | PortalExit): boolean => {
-      if (who === undefined) return true;
-      if (who.walled?.has(this.beyond(exit)) === true) return false;
-      const next = this.rooms.get(this.beyond(exit));
-      return next === undefined || this.keptOut(who, exit, next) === null;
-    };
+    const open = (exit: WorldExit | PortalExit): boolean =>
+      traveller?.walled?.has(this.beyond(exit)) !== true;
     const wall = tuning().world.wallCost;
     const passable = (requirement: Requirement | null): boolean => {
       if (traveller === undefined) return true;
@@ -1821,7 +1760,7 @@ export class Router {
     fled.delete(from);
     fled.delete(to);
     const plain: Traveller = { ...traveller, shunned: undefined, avoided: undefined };
-    const through = this.wayFor(from, to, goal, plain, options);
+    const through = this.plan(from, to, goal, plain, options);
     if (fled.size === 0 || through.blocked) return through;
     const met = new Map<RoomId, string>();
     for (const step of through.steps) if (fled.has(step.to)) met.set(step.to, step.name);
@@ -1837,7 +1776,7 @@ export class Router {
       ...(rooms.length > 0 ? { ranFrom: { round, rooms } } : {}),
       ...(!round && avoided.length > 0 ? { avoidedThrough: avoided } : {})
     });
-    const round = this.wayFor(from, to, goal, { ...plain, shunned: fled }, options);
+    const round = this.plan(from, to, goal, { ...plain, shunned: fled }, options);
     // Survivable: nothing walled and no step the character is expected to die on.
     return !round.blocked &&
       round.cost < tuning().world.wallCost &&
@@ -1846,66 +1785,16 @@ export class Router {
       : { ...through, ...said(false) };
   }
 
-  /** `route` past its checks and the rooms run from: the kept-out choice, then the plan. */
-  private wayFor(
-    from: RoomId,
-    to: RoomId,
-    goal: WorldRoom,
-    traveller: Traveller,
-    options: RouteOptions
-  ): Route {
-    /*
-     * **The ways and places kept out of** (todo 806). A walk that starts or
-     * ends inside one may cross it. For a reader, the way through is planned
-     * with every word allowed and flagged, and where it crosses one the way
-     * round is planned too and carried beside it: the player chooses. Walked
-     * unwatched, the words prune.
-     */
-    if ((this.keepOutOf(traveller)?.pruning.length ?? 0) > 0) {
-      traveller = this.insideOf(traveller, [from], [to]);
-      const pruning = this.keepOutOf(traveller)?.pruning ?? [];
-      if (options.alternatives === true && pruning.length > 0) {
-        // Through them, with its alternatives kept out: those are offered
-        // without the two cards, so none of them may cross a word unasked.
-        const through = this.plan(from, to, goal, allowingEvery(traveller), options, traveller);
-        const crossed = [
-          ...new Set(
-            through.steps.flatMap((step) =>
-              step.keptOut !== undefined && pruning.some(({ word }) => word === step.keptOut)
-                ? [step.keptOut]
-                : []
-            )
-          )
-        ];
-        if (through.blocked || crossed.length === 0) return through;
-        // The way round's keys, where it wants some, are the navigation engine's.
-        const round = this.plan(from, to, goal, traveller, {}, traveller);
-        // No choice to make where the way round is walkable and no more
-        // moves: it is walked, with its own alternatives (the user, 2026-10-09).
-        if (walkable(round) && round.steps.length <= through.steps.length)
-          return this.plan(from, to, goal, traveller, options, traveller);
-        // The most direct way is not offered a second time as the way round.
-        const { direct, ...rest } = through;
-        const shown = direct !== undefined && !sameSteps(direct, round) ? { direct } : {};
-        return { ...rest, ...shown, keptOut: { words: crossed, round } };
-      }
-    }
-    return this.plan(from, to, goal, traveller, options, traveller);
-  }
-
   /**
-   * `route` past its checks and the kept-out choice: the plan for `traveller`,
-   * and the alternatives a reader chooses between planned for `others` — the
-   * same traveller, except on the way through what the player keeps out of,
-   * whose alternatives keep out of it (todo 806).
+   * `route` past its checks and the rooms run from: the plan for `traveller`,
+   * and the alternatives a reader chooses between.
    */
   private plan(
     from: RoomId,
     to: RoomId,
     goal: WorldRoom,
     traveller: Traveller,
-    options: RouteOptions,
-    others: Traveller
+    options: RouteOptions
   ): Route {
     /*
      * **A room nothing joins is answered before any search.** Every search
@@ -1954,22 +1843,11 @@ export class Router {
      * Costs nothing where the realm holds no such item, which is every realm
      * but these two and most pairs of rooms in both.
      */
-    /*
-     * **A walk only the kept-out words stop is refused, naming the word**
-     * (todo 145): the item is a way past what the player keeps out of, and
-     * the default list promises that walk is refused out loud. From inside
-     * the Black Wasteland the token of Silvermere was planned as the route,
-     * 290 steps where the vortex 14 rooms away is 15.
-     */
     const item =
       drawn === null && walkable.landingsAhead && this.landingsReach().has(to)
         ? this.search(from, to, goal, traveller, false, draws, true).found
         : null;
-    const landed =
-      item !== null && walkable.wordsAhead && this.wordsAloneStop(from, to, goal, traveller, draws)
-        ? null
-        : item;
-    const found = drawn ?? landed;
+    const found = drawn ?? item;
     if (found) {
       const route = this.buildRoute(found.cameFrom, to, found.cost, traveller, draws);
       // A route that crosses a wall (a door the character cannot force, a deadly
@@ -1979,15 +1857,15 @@ export class Router {
       // ways only for a route planned to be read, and not on the read the
       // panel opens on (`RouteOptions.first`).
       const rest = options.alternatives === true && options.first !== true;
-      const other = rest ? this.otherWay(from, to, goal, route, others, draws) : null;
-      const equipped = rest ? this.carrying(from, to, goal, route, others, draws) : null;
+      const other = rest ? this.otherWay(from, to, goal, route, traveller, draws) : null;
+      const equipped = rest ? this.carrying(from, to, goal, route, traveller, draws) : null;
       // And the way that spends a charge to skip the walk — offered, never
       // planned. See `Route.viaItem`.
-      const invoked = rest ? this.viaItem(from, to, goal, route, others, draws) : null;
+      const invoked = rest ? this.viaItem(from, to, goal, route, traveller, draws) : null;
       // And a way that is simply not this one — asked for by name, over and
       // over, and defined by what it is not rather than by what it assumes.
       // See `Route.another`.
-      const different = rest ? this.another(from, to, goal, route, others, draws) : null;
+      const different = rest ? this.another(from, to, goal, route, traveller, draws) : null;
       // And the fewest moves, whenever the plan takes more. See `Route.direct`.
       const direct =
         options.alternatives === true ? this.direct(from, to, route, traveller, draws) : null;
@@ -2074,25 +1952,11 @@ export class Router {
      * blocks are named, and the item's are added where an item lands
      * somewhere the walk could not reach; a refusal keeps its candidates.
      */
-    /*
-     * The explanation crosses what the player keeps out of, so a refusal on
-     * its account names the word (`keptOut` blocks) rather than calling two
-     * joined rooms unjoined; `blocksAlong` reads the words that prune.
-     */
-    const explaining = allowingEvery(traveller);
-    const ignoring = this.search(
-      from,
-      to,
-      goal,
-      explaining,
-      true,
-      walkable.drawsAhead,
-      false
-    ).found;
+    const ignoring = this.search(from, to, goal, traveller, true, walkable.drawsAhead, false).found;
     const blocks = ignoring ? this.blocksAlong(ignoring.cameFrom, to, traveller) : [];
     const invoked =
       walkable.landingsAhead && this.landingsReach().has(to)
-        ? this.search(from, to, goal, explaining, true, walkable.drawsAhead, true).found
+        ? this.search(from, to, goal, traveller, true, walkable.drawsAhead, true).found
         : null;
     const seen = new Set(blocks.map((block) => blockKey(block)));
     const spent =
@@ -2508,102 +2372,24 @@ export class Router {
 
   /**
    * The fewest moves this traveller can walk to `to`, where that is fewer
-   * than `under`: doors, keys and level gates judged as for a plan, the
-   * kept-out words allowed and flagged, the lair, run and spell prices left
-   * out, no item spent and no draw taken (`countsMoves`). Priced and flagged
-   * again on the traveller as it stands, and marked `fewest`. The navigation
+   * than `under`: doors, keys and level gates judged as for a plan, the lair,
+   * run and spell prices left out, no item spent and no draw taken
+   * (`countsMoves`). Priced again on the traveller as it stands, and marked
+   * `fewest`. The navigation
    * engine asks it holding the keys the realm names (`RouteOptions.fewest`,
    * `plan.ts` › `directOffer`).
    */
   private fewestMoves(from: RoomId, to: RoomId, traveller: Traveller, under: number): Route | null {
     const goal = this.rooms.get(to);
     if (goal === undefined || !this.rooms.has(from) || under < 2) return null;
-    const plain = allowingEvery(traveller);
-    const moves: Traveller = { ...plain, preferred: undefined, countsMoves: true };
+    const moves: Traveller = { ...traveller, preferred: undefined, countsMoves: true };
     const found = this.search(from, to, goal, moves, false, false, false, under - 1).found;
     if (found === null) return null;
-    const cost = this.costAlong(found.cameFrom, to, plain);
-    const other = this.buildRoute(found.cameFrom, to, cost, plain, false);
+    const cost = this.costAlong(found.cameFrom, to, traveller);
+    const other = this.buildRoute(found.cameFrom, to, cost, traveller, false);
     return other.steps.length > 0 && movesOf(other.steps) < under
       ? { ...other, fewest: true }
       : null;
-  }
-
-  /** Whether a walk this traveller's kept-out words prune would arrive with every word allowed. */
-  private wordsAloneStop(
-    from: RoomId,
-    to: RoomId,
-    goal: WorldRoom,
-    traveller: Traveller,
-    draws: boolean
-  ): boolean {
-    return this.search(from, to, goal, allowingEvery(traveller), false, draws).found !== null;
-  }
-
-  /** A traveller's kept-out words, prepared once per list. See `Traveller.keepOut`. */
-  private keepOutOf(traveller: Traveller): KeepOutWords | null {
-    const keepOut = traveller.keepOut;
-    if (keepOut === undefined || keepOut.words.length === 0) return null;
-    let prepared = this.keepOuts.get(keepOut);
-    if (prepared === undefined) {
-      const allowed = new Set((keepOut.allowed ?? []).map(plainWords));
-      const all = keepOut.words
-        .map((word) => ({ word, plain: plainWords(word) }))
-        .filter(({ plain }) => plain.trim().length > 0);
-      prepared = { all, pruning: all.filter(({ plain }) => !allowed.has(plain)) };
-      this.keepOuts.set(keepOut, prepared);
-    }
-    return prepared;
-  }
-
-  /** Every room whose name says this word — built once per word. */
-  private roomsNamed(plain: string): ReadonlySet<WorldRoom> {
-    let found = this.namedRooms.get(plain);
-    if (found === undefined) {
-      const rooms = new Set<WorldRoom>();
-      for (const room of this.rooms.values()) {
-        if (plainWords(room.name).includes(plain)) rooms.add(room);
-      }
-      found = rooms;
-      this.namedRooms.set(plain, found);
-    }
-    return found;
-  }
-
-  /**
-   * The kept-out word this step crosses — into a room whose name says it, or
-   * by a way whose script phrase does — of the words that prune, or of all of
-   * them (`every`). Null for none.
-   */
-  private keptOut(
-    traveller: Traveller,
-    exit: WorldExit | PortalExit,
-    into: WorldRoom,
-    every = false
-  ): string | null {
-    const prepared = this.keepOutOf(traveller);
-    if (prepared === null) return null;
-    const find = (words: KeepOutWords['all']): string | null => {
-      for (const { word, plain } of words) if (this.crosses(plain, exit, into)) return word;
-      return null;
-    };
-    // A word that still prunes first, so a step crossing two says the one
-    // this walk may not cross whatever order the list is in.
-    const pruned = find(prepared.pruning);
-    return pruned !== null || !every ? pruned : find(prepared.all);
-  }
-
-  /** By room number, 1 for a room one of these kept-out words names, allowed or not; made once per list. */
-  private namedByAny(prepared: KeepOutWords, realm: FlatRealm): Uint8Array {
-    let named = this.namedByList.get(prepared);
-    if (named === undefined) {
-      named = new Uint8Array(realm.rooms.length);
-      for (const { plain } of prepared.all)
-        for (const room of this.roomsNamed(plain))
-          named[realm.numbers.get(roomId(room.map, room.room))!] = 1;
-      this.namedByList.set(prepared, named);
-    }
-    return named;
   }
 
   /**
@@ -2614,7 +2400,6 @@ export class Router {
   private pricing(traveller: Traveller, openGates: boolean): Pricing {
     const realm = this.flatRooms();
     const memo = this.memo;
-    const words = this.keepOutOf(traveller);
     const ofRoom = <T>(ask: ((room: WorldRoom) => T) | undefined): RoomAnswers<T> | null =>
       ask === undefined ? null : (memo?.ofRoom(ask, realm) ?? new RoomAnswers(ask, realm));
     const run = traveller.runDeath;
@@ -2623,82 +2408,10 @@ export class Router {
       openGates,
       discount: this.discountFor(traveller),
       realm,
-      named: words === null ? null : this.namedByAny(words, realm),
       sought: ofRoom(traveller.sought),
       danger: ofRoom(traveller.danger),
       hazard: ofRoom<number | null>(traveller.hazard),
       runDeath: run === undefined ? null : (memo?.ofMove(run, realm) ?? new MoveAnswers(run, realm))
-    };
-  }
-
-  /** Whether this move crosses a kept-out word: into a room named by it, or by a phrase saying it. */
-  private crosses(plain: string, exit: WorldExit | PortalExit, into: WorldRoom | null): boolean {
-    if (into !== null && this.roomsNamed(plain).has(into)) return true;
-    const commands = exit.requirement?.commands;
-    if (commands === undefined) return false;
-    let phrases = this.plainPhrases.get(commands);
-    if (phrases === undefined) {
-      phrases = commands.map(plainWords);
-      this.plainPhrases.set(commands, phrases);
-    }
-    return phrases.some((phrase) => phrase.includes(plain));
-  }
-
-  /**
-   * The rooms every way into which crosses this word (`closedPlaces`), built
-   * once per word over `movesFrom`: the Black Wasteland for `vortex`. A draw
-   * is left out: it puts the character in one of its rooms by chance, so it is
-   * no way into a place, and a character standing in the wasteland still
-   * leaves by the vortex (the obsidian talisman lands in 1/2426).
-   */
-  private closedBehind(plain: string): ReadonlySet<RoomId> {
-    let found = this.closedRooms.get(plain);
-    if (found !== undefined) return found;
-    found = closedPlaces({
-      rooms: () => this.rooms.keys(),
-      next: (id) =>
-        this.movesFrom(id).flatMap(({ exit, to }) =>
-          exit.requirement?.spellEffect === 'scatters'
-            ? []
-            : [{ to, crosses: this.crosses(plain, exit, this.rooms.get(to) ?? null) }]
-        ),
-      landings: () => this.landedRooms()
-    });
-    this.closedRooms.set(plain, found);
-    return found;
-  }
-
-  /**
-   * This traveller allowed whatever these rooms are inside: a walk that
-   * starts or ends in a place named by a word kept out of may cross it, since
-   * the character is there or asked to go, and so may a walk that starts in
-   * a place every way into crosses the word (todo 145). A walk that ends in
-   * one is still asked about, since walking in is what the word keeps out.
-   */
-  private insideOf(
-    traveller: Traveller,
-    starts: readonly RoomId[],
-    ends: readonly RoomId[] = []
-  ): Traveller {
-    const prepared = this.keepOutOf(traveller);
-    if (prepared === null || prepared.pruning.length === 0) return traveller;
-    const places = [...starts, ...ends].flatMap((id) => {
-      const room = this.rooms.get(id);
-      return room === undefined ? [] : [room];
-    });
-    const inside = prepared.pruning.filter(
-      ({ plain }) =>
-        places.some((room) => this.roomsNamed(plain).has(room)) ||
-        starts.some((id) => this.closedBehind(plain).has(id))
-    );
-    if (inside.length === 0) return traveller;
-    const keepOut = traveller.keepOut!;
-    return {
-      ...traveller,
-      keepOut: {
-        words: keepOut.words,
-        allowed: [...(keepOut.allowed ?? []), ...inside.map(({ word }) => word)]
-      }
     };
   }
 
@@ -2821,7 +2534,6 @@ export class Router {
     wanted: ReadonlySet<RoomId>,
     traveller: Traveller
   ): Map<RoomId, { cost: number; moves: number }> {
-    traveller = this.insideOf(traveller, [from]);
     const found = new Map<RoomId, { cost: number; moves: number }>();
     const flat = this.flatRooms();
     const start = flat.numbers.get(from);
@@ -2919,7 +2631,6 @@ export class Router {
      */
     priceWalls = false
   ): Map<RoomId, number> {
-    traveller = this.insideOf(traveller, [], [...seeds.keys()]);
     const flat = this.flatRooms();
     // By room number (`flatRealm.ts`), and the rooms a way was first found from, in that order.
     const best = new Float64Array(flat.ids.length).fill(Infinity);
@@ -3276,19 +2987,8 @@ export class Router {
      */
     invoked = false
   ): number | null {
-    // A way or a place kept out of is no way, gates open or not: `otherWay`
-    // holds them open to find a way somebody may walk. A refusal's own
-    // explanation lifts the words instead (`route`). See `Traveller.keepOut`.
     const { traveller, openGates, discount } = pricing;
     const into = entered === -1 ? null : pricing.realm.rooms[entered]!;
-    // Nearly every way crosses no word at all: into a room no word names, by a way with no phrase.
-    if (
-      into !== null &&
-      pricing.named !== null &&
-      (pricing.named[entered] === 1 || exit.requirement?.commands !== undefined) &&
-      this.keptOut(traveller, exit, into) !== null
-    )
-      return null;
     if (into !== null && !openGates && ranFrom(traveller, into)) return null;
     if (
       into !== null &&
@@ -3482,7 +3182,6 @@ export class Router {
     const open = new CostHeap();
     let drawsAhead = false;
     let keysAhead = false;
-    let wordsAhead = false;
     best[start] = 0;
     open.push(heuristic(start), start);
 
@@ -3611,10 +3310,7 @@ export class Router {
         if (traveller.avoidEdges?.has(`${currentId}|${exit.direction}`) === true) continue;
 
         const price = this.stepCost(pricing, currentId, exit, next);
-        if (price === null) {
-          wordsAhead ||= this.keptOut(traveller, exit, flat.rooms[next]!) !== null;
-          continue;
-        }
+        if (price === null) continue;
         const tentative = currentCost + price;
         if (tentative === best[next]) equalWay(next, current, exit);
         if (tentative >= best[next]!) continue;
@@ -3635,8 +3331,7 @@ export class Router {
         found: { cameFrom, cost: best[end]! },
         drawsAhead,
         landingsAhead: false,
-        keysAhead,
-        wordsAhead
+        keysAhead
       };
     }
     return {
@@ -3646,8 +3341,7 @@ export class Router {
         const landed = flat.numbers.get(roomId(exit.map, exit.room));
         return landed === undefined || best[landed] === Infinity;
       }),
-      keysAhead,
-      wordsAhead
+      keysAhead
     };
   }
 
@@ -3675,12 +3369,6 @@ export class Router {
     let cursor = to;
     while (cameFrom.has(cursor)) {
       const { prev, exit } = cameFrom.get(cursor)!;
-      // A way or place kept out of, which only a gates-open search crosses.
-      const into = this.rooms.get(cursor);
-      const kept = into === undefined ? null : this.keptOut(traveller, exit, into);
-      if (kept !== null) {
-        blocks.unshift({ kind: 'keptOut', at: prev, to: cursor, name: into!.name, word: kept });
-      }
       const spent = this.usesSpent(exit, traveller);
       if (spent !== null) blocks.unshift({ kind: 'usedUp', at: prev, to: cursor, name: spent });
       const standing = standingRequirement(exit.requirement, prev, exit.direction, traveller);
@@ -3887,15 +3575,7 @@ export class Router {
       }
       cursor = prev;
     }
-    // A way or place kept out of is named where the way enters it, once: the
-    // Plane is four hundred rooms of one word.
-    const said = new Set<string>();
-    return blocks.filter((block) => {
-      if (block.kind !== 'keptOut') return true;
-      if (said.has(block.word)) return false;
-      said.add(block.word);
-      return true;
-    });
+    return blocks;
   }
 
   private buildRoute(
@@ -4006,7 +3686,7 @@ export class Router {
         /*
          * And a lair the router could not weigh (an unread bar, a monster the
          * arithmetic cannot price), which is not a lair that costs nothing:
-         * the kept-out cards say so rather than *no lairs* (todo 806).
+         * the route cards say so rather than *no lairs* (todo 806).
          */
         ...(arriving?.lair !== undefined &&
         traveller.danger !== undefined &&
@@ -4020,14 +3700,6 @@ export class Router {
         runDeath === null
           ? { wanderersUnweighed: true }
           : {}),
-        // And the kept-out word it crosses, allowed or not, for the chip and
-        // for what a walk the player chose may cross again (`crossing`).
-        ...(destination === undefined
-          ? {}
-          : (() => {
-              const word = this.keptOut(traveller, exit, destination, true);
-              return word === null ? {} : { keptOut: word };
-            })()),
         /*
          * And what the step spends, where the step is an item being used
          * rather than a move being made. Keyed on the exit object, which is
@@ -4352,7 +4024,7 @@ export class Router {
   /**
    * Every move from a room with every gate open: the exits and portals as
    * `search` follows them, a draw as each room its range holds. What
-   * `RealmJoins` and `closedPlaces` read the realm by.
+   * `RealmJoins` reads the realm by.
    */
   private movesFrom(id: RoomId): Array<{ exit: WorldExit | PortalExit; to: RoomId }> {
     const room = this.rooms.get(id);

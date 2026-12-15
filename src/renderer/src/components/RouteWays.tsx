@@ -20,8 +20,6 @@ interface RouteWaysProps {
   /** The way on screen. */
   chosen: Way;
   onChoose(way: Way): void;
-  /** Why no way goes round what the plan crosses (`roundRefusal`); null where one does. */
-  noRound: readonly string[] | null;
   /** Whether main is still planning the other ways, which land as more cards. */
   planning: boolean;
   /** Why the other ways could not be planned; null where they could, or are still being. */
@@ -38,9 +36,9 @@ interface WayChip {
 
 /**
  * A card's chips: what keeps the character off it, the room that kills or its
- * worst lair, its lairs, then what it gets, spends and crosses.
+ * worst lair, its lairs, then what it gets and spends.
  */
-function chipsOf({ facts, gets, uses, through, throughAt, closedBy }: WayCard): WayChip[] {
+function chipsOf({ facts, gets, uses, closedBy }: WayCard): WayChip[] {
   const chips: WayChip[] = (closedBy ?? []).map((words, index) => ({
     key: `closed-${index}`,
     tone: 'bad',
@@ -72,11 +70,11 @@ function chipsOf({ facts, gets, uses, through, throughAt, closedBy }: WayCard): 
       icon: 'help',
       words:
         facts.unweighed === 1
-          ? t('cards.route.keptOut.unweighed.one')
-          : t('cards.route.keptOut.unweighed.many', { count: facts.unweighed })
+          ? t('cards.route.legs.unweighed.one')
+          : t('cards.route.legs.unweighed.many', { count: facts.unweighed })
     });
   if (facts.lairs === 0 && facts.unweighed === 0)
-    chips.push({ key: 'lairs', tone: 'off', words: t('cards.route.keptOut.noLairs') });
+    chips.push({ key: 'lairs', tone: 'off', words: t('cards.route.legs.noLairs') });
   if (gets !== null)
     chips.push({
       key: 'gets',
@@ -91,28 +89,10 @@ function chipsOf({ facts, gets, uses, through, throughAt, closedBy }: WayCard): 
       icon: 'bolt',
       words: t('cards.route.ways.uses', { itemList: uses })
     });
-  if (through.length > 0)
-    chips.push({
-      key: 'through',
-      tone: 'bad',
-      icon: 'alertTriangle',
-      words: t('cards.route.keptOut.through', { wordList: through.join(', ') }),
-      // The room each way in leaves, so a crossing at an unexpected vortex is in view (todo 806).
-      title: t('cards.route.keptOut.crossesAt', {
-        roomList: throughAt.map((room) => room ?? t('cards.route.keptOut.hereRoom')).join(', ')
-      })
-    });
   return chips;
 }
 
-export default function RouteWays({
-  cards,
-  chosen,
-  onChoose,
-  noRound,
-  planning,
-  failed
-}: RouteWaysProps) {
+export default function RouteWays({ cards, chosen, onChoose, planning, failed }: RouteWaysProps) {
   if (cards.length === 0) return null;
   // *Fewest steps* is said only where another card takes more.
   const differ = cards.some((card) => card.more > 0);
@@ -193,12 +173,6 @@ export default function RouteWays({
         <span className="route-ways-failed" role="status">
           {t('cards.route.ways.failed', { reason: failed })}
         </span>
-      )}
-      {noRound !== null && (
-        <div className="route-no-round">
-          <strong>{t('cards.route.keptOut.noRound')}</strong>
-          {noRound.length > 0 && <span>{noRound.join('; ')}</span>}
-        </div>
       )}
     </div>
   );

@@ -91,22 +91,36 @@ describe('the new automation settings', () => {
   });
 
   /*
-   * The ways and places routes keep out of (todo 806): the shipped words into
-   * a stated `movement:` block, with the paragraph, and a list the user has
-   * written — an empty one included — left as it is.
+   * *Places to Avoid* is retired (the user, 2026-12-14): the list leaves every
+   * file that states it, with its paragraph, said once per file.
    */
-  it('states what routes keep out of in a movement block, and keeps a stated list', () => {
-    fs.writeFileSync(at.home.options, 'automation:\n  movement:\n    sneak: false\n', 'utf8');
+  it('takes the places to avoid out of every file, once', () => {
+    fs.writeFileSync(
+      at.home.options,
+      [
+        'automation:',
+        '  movement:',
+        '    sneak: false',
+        '    # Ways and places routes keep out of, in the realm own words.',
+        '    keepOutOf:',
+        '      - vortex',
+        ''
+      ].join('\n'),
+      'utf8'
+    );
     const profile = at.home.profile('vaelor');
     fs.mkdirSync(profile.dir, { recursive: true });
     fs.writeFileSync(profile.file, 'automation:\n  movement:\n    keepOutOf: []\n', 'utf8');
     migrate();
-    expect(read(at.home.options)['movement']?.['keepOutOf']).toEqual([
-      'vortex',
-      'Negative Power Plane'
-    ]);
-    expect(fs.readFileSync(at.home.options, 'utf8')).toContain('routes keep out of');
-    expect(read(profile.file)['movement']?.['keepOutOf']).toEqual([]);
+    const options = fs.readFileSync(at.home.options, 'utf8');
+    expect(options).not.toContain('keepOutOf');
+    expect(options).not.toContain('routes keep out of');
+    expect(read(at.home.options)['movement']?.['sneak']).toBe(false);
+    expect(fs.readFileSync(profile.file, 'utf8')).not.toContain('keepOutOf');
+    expect(notesOf(at.said, 'notices.migration.placesToAvoidWent')).toHaveLength(2);
+    at.said = [];
+    migrate();
+    expect(notesOf(at.said, 'notices.migration.placesToAvoidWent')).toEqual([]);
   });
 
   it('keeps the notes the user wrote, says so once, and is idempotent', () => {

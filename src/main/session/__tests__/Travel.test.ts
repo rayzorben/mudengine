@@ -1376,7 +1376,6 @@ describe('a walk through an exit that asks its item of everyone', () => {
       '1/9',
       {},
       'walk',
-      [],
       [{ from: '1/1', direction: 'd' }]
     ]);
     // The bought way is still offered, and is not taken: it goes through the exit.
@@ -2037,7 +2036,7 @@ describe('Play after a Stop walks the steps the stop kept', () => {
     moving.stopMoving();
     vi.mocked(parts.errands.reachKey).mockReturnValue('a key spent');
     moving.startMoving(null, null);
-    expect(parts.errands.planFromHere).toHaveBeenCalledWith('1/9', {}, 'walk', [], []);
+    expect(parts.errands.planFromHere).toHaveBeenCalledWith('1/9', {}, 'walk', []);
   });
 
   it('plans from here where the character has left them', () => {

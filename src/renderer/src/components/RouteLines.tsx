@@ -54,7 +54,7 @@ function title(step: RouteStep): string {
 export default function RouteLines({ plan, shown, chosen, onChoose, steps }: RouteLinesProps) {
   const lanes = useMemo(() => {
     const ways = waysOf(plan);
-    // A way picked through a kept-out choice is on screen without being one of the plan's.
+    // A way on screen that is not one of the walkable ways (the closed way) still gets a lane.
     return ways.some(({ route }) => route === shown)
       ? ways
       : [{ way: chosen, route: shown }, ...ways];
@@ -99,8 +99,8 @@ export default function RouteLines({ plan, shown, chosen, onChoose, steps }: Rou
             facts.unweighed === 0
               ? null
               : facts.unweighed === 1
-                ? t('cards.route.keptOut.unweighed.one')
-                : t('cards.route.keptOut.unweighed.many', { count: facts.unweighed })
+                ? t('cards.route.legs.unweighed.one')
+                : t('cards.route.legs.unweighed.many', { count: facts.unweighed })
           ]
             .filter((part) => part !== null)
             .join(' · ')}

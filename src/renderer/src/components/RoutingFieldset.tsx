@@ -10,9 +10,8 @@
  * figures price its own routes.
  */
 import ChoiceFields, { type ChoiceRow } from './ChoiceFields';
-import { CheckField, TextField } from './FormField';
+import { CheckField } from './FormField';
 import { t } from '../lib/i18n';
-import { joinNames, splitNames } from '@shared/values';
 import { movementChoices, type MovementChoices } from '@shared/walkChoices';
 
 type Longer =
@@ -26,9 +25,6 @@ export interface RoutingFieldsetProps {
   /** `automation.movement.collectKeys`: pick up a key the way out needs. */
   collectKeys: boolean;
   onCollectKeys(checked: boolean): void;
-  /** `automation.movement.keepOutOf`: words for the paths and places a route goes round. */
-  keepOutOf: readonly string[];
-  onKeepOutOf(keepOutOf: string[]): void;
   /** Put before each field's name, so the two pages' fields keep apart. */
   namePrefix: string;
 }
@@ -112,8 +108,6 @@ export default function RoutingFieldset({
   onChoice,
   collectKeys,
   onCollectKeys,
-  keepOutOf,
-  onKeepOutOf,
   namePrefix
 }: RoutingFieldsetProps): React.JSX.Element {
   return (
@@ -160,16 +154,6 @@ export default function RoutingFieldset({
         name={`${namePrefix}collect-keys`}
         setting="automation.movement.collectKeys"
         onChange={onCollectKeys}
-      />
-      <TextField
-        hint={t('settings.movement.keepOutOfHint')}
-        label={t('settings.movement.keepOutOf')}
-        name={`${namePrefix}keep-out-of`}
-        setting="automation.movement.keepOutOf"
-        onChange={(typed) => onKeepOutOf(splitNames(typed))}
-        placeholder={t('settings.movement.keepOutOfPlaceholder')}
-        value={joinNames(keepOutOf)}
-        wide
       />
     </fieldset>
   );

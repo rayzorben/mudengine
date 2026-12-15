@@ -103,13 +103,6 @@ export function StepChips({ step }: { step: RouteStep }) {
                 : t('cards.route.stepHazard', { percent: Math.round(step.hazard * 100) })}
         </span>
       )}
-      {/* And a way or place the player keeps out of (todo 806), named by the
-      word on their list, so the reader sees where the way through goes. */}
-      {step.keptOut !== undefined && (
-        <span className="chip bad" title={t('cards.route.stepKeptOutTitle')}>
-          {t('cards.route.stepKeptOut', { word: step.keptOut })}
-        </span>
-      )}
       {/* And the lair the router priced this step by. The head says how many
       and names the worst; **this is where the reader finds out which rooms
       they are**, which is the half that was missing — a count at the top of

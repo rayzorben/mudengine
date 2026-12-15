@@ -207,7 +207,7 @@ export class TrainErrand implements SessionModule {
   configure(config: TrainConfig, enabled: boolean): void {
     this.config = config;
     this.enabled = enabled;
-    // `ahead` stays: the doors a walk may force and the places it keeps out of are in its key.
+    // `ahead` stays: the doors a walk may force are in its key.
   }
 
   reset(): void {

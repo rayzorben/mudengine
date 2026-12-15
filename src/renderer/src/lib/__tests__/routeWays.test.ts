@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { roundRefusal, wayCards } from '../routeWays';
+import { wayCards } from '../routeWays';
 import type { Route, RouteStep } from '@shared/world';
 
 let room = 0;
@@ -28,7 +28,7 @@ const road = (count: number): RouteStep[] => Array.from({ length: count }, () =>
 /* The user, 2026-12-10, from the route planner mockups: each way is a card. */
 describe('the cards the ways are offered on', () => {
   const direct = route(
-    [step('Vortex', { keptOut: 'vortex', lair: true, danger: 0.3 }), step('Gate')],
+    [step('Vortex', { lair: true, danger: 0.3 }), step('Gate')],
     // A room spell on it that a log raft stops, which the way gets first.
     { fewest: true, hazards: [{ needs: [{ id: 690, name: 'log raft' }] }] as Route['hazards'] }
   );
@@ -43,14 +43,9 @@ describe('the cards the ways are offered on', () => {
     ]);
   });
 
-  it('says what a way gets, what it crosses and what its lairs cost', () => {
+  it('says what a way gets and what its lairs cost', () => {
     const [card] = wayCards(route(road(5), { direct }));
-    expect(card).toMatchObject({
-      way: 'direct',
-      gets: 'log raft',
-      uses: null,
-      through: ['vortex']
-    });
+    expect(card).toMatchObject({ way: 'direct', gets: 'log raft', uses: null });
     expect(card!.facts).toMatchObject({ lairs: 1, worst: 0.3 });
   });
 
@@ -63,26 +58,6 @@ describe('the cards the ways are offered on', () => {
   it('is empty where there is one way and nothing to choose', () => {
     expect(wayCards(route(road(5)))).toEqual([]);
     expect(wayCards(route([], { blocked: true, unlocks: route(road(2)) }))).toEqual([]);
-  });
-
-  /* The user, 2026-12-11: the way through and the way round are cards, with no ask. */
-  it('offers the way through what is kept out of and the way round it as cards', () => {
-    const through = route([step('Hills'), step('Vortex', { keptOut: 'vortex' })]);
-    const cards = wayCards({ ...through, keptOut: { words: ['vortex'], round: route(road(9)) } });
-    expect(cards.map((card) => card.way)).toEqual(['plan', 'keptOut']);
-    expect(cards[0]).toMatchObject({ through: ['vortex'], throughAt: ['Hills'] });
-    expect(cards[1]!.through).toEqual([]);
-  });
-
-  it('offers the one way with why nothing goes round it', () => {
-    const refused = route([], { blocked: true, reason: 'no way round' });
-    const plan = route(road(5), { keptOut: { words: ['vortex'], round: refused } });
-    expect(wayCards(plan).map((card) => card.way)).toEqual(['plan']);
-    expect(roundRefusal(plan)).toEqual(['no way round']);
-    expect(roundRefusal(route(road(5)))).toBeNull();
-    expect(
-      roundRefusal(route(road(5), { keptOut: { words: [], round: route(road(9)) } }))
-    ).toBeNull();
   });
 
   it('reads a way by its chance of coming through, deadly where a room on it kills', () => {

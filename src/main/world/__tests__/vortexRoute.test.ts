@@ -7,11 +7,10 @@ import { WorldGraph } from '../WorldGraph';
 
 /*
  * Todo 145: from inside the Black Wasteland, whose every way in and out is a
- * `go vortex` and whose rooms' names do not say it, a route to the Hazy Swamp
- * planned the token of Silvermere instead of the vortex two rooms away.
+ * `go vortex`, a route to the Hazy Swamp planned the token of Silvermere
+ * instead of the vortex two rooms away.
  */
-describe('a place every way into crosses a kept-out word', () => {
-  const keepOut = { words: ['vortex'] };
+describe('a place every way into is a vortex', () => {
   const vortex = (to: string): Record<string, unknown> => ({ say: ['go vortex'], to });
   /** The wasteland (3/1–3/3), the town and swamp outside it, the Pier the token lands on 30 rooms from the swamp, an isle a vortex or a token reaches, and a cellar only a token reaches. */
   const world = () =>
@@ -59,52 +58,23 @@ describe('a place every way into crosses a kept-out word', () => {
 
   it('walks out by the vortex from inside, whoever reads the route', () => {
     const graph = world();
-    const traveller = { keepOut, keys: [8], packKnown: true };
+    const traveller = { keys: [8], packKnown: true };
     for (const alternatives of [false, true]) {
       const route = graph.route('3/1', '7/1', traveller, { alternatives });
       expect(route.steps.map((step) => step.command)).toEqual(['e', 'e', 'go vortex']);
       expect(route.steps.some((step) => step.invoke !== undefined)).toBe(false);
-      expect(route.keptOut).toBeUndefined();
     }
-    // Without the token the walk was refused, not 33 steps from the Pier.
-    expect(graph.route('3/1', '7/1', { ...traveller, keys: [] }).steps).toHaveLength(3);
   });
 
-  it('still keeps a walk from outside out of it', () => {
-    const graph = world();
-    const refused = graph.route('1/1', '3/2', { keepOut, keys: [8], packKnown: true });
-    expect(refused.blocked).toBe(true);
-    expect(refused.blocks?.some((block) => block.kind === 'keptOut')).toBe(true);
-    const read = graph.route('1/1', '3/2', { keepOut }, { alternatives: true });
-    expect(read.steps[0]?.command).toBe('go vortex');
-    expect(read.keptOut?.round.blocked).toBe(true);
+  it('walks by the vortex rather than spend an item past it', () => {
+    const route = world().route('1/1', '5/1', { keys: [9], packKnown: true });
+    expect(route.steps.map((step) => step.command)).toEqual(['e', 'enter vortex']);
   });
 
-  it('refuses a walk only the word stops rather than spend an item past it', () => {
-    const graph = world();
-    const traveller = { keepOut, keys: [9], packKnown: true };
-    // Unlisted, the vortex is the way and no charge is spent.
-    expect(graph.route('1/1', '5/1', { keys: [9], packKnown: true }).steps).toHaveLength(2);
-    const refused = graph.route('1/1', '5/1', traveller);
-    expect(refused.blocked).toBe(true);
-    expect(refused.blocks?.filter((block) => block.kind === 'keptOut')).toEqual([
-      { kind: 'keptOut', at: '1/2', to: '5/1', name: 'Isle', word: 'vortex' }
-    ]);
-    const read = graph.route('1/1', '5/1', traveller, { alternatives: true });
-    expect(read.steps.map((step) => step.command)).toEqual(['e', 'enter vortex']);
-    expect(read.keptOut?.round.blocked).toBe(true);
-  });
-
-  it('still uses an item where nothing walks there at all', () => {
-    const route = world().route('1/1', '6/1', { keepOut, keys: [10], packKnown: true });
+  it('uses an item where nothing walks there at all', () => {
+    const route = world().route('1/1', '6/1', { keys: [10], packKnown: true });
     expect(route.blocked).toBe(false);
     expect(route.steps.map((step) => step.invoke?.name)).toEqual(['potion of levitation']);
-  });
-
-  it('lets the neighbourhood of a room inside it leave by the word', () => {
-    const near = world().withinSteps('3/1', 3, { keepOut });
-    expect(near.has('1/1')).toBe(true);
-    expect(world().withinSteps('1/1', 3, { keepOut }).has('3/1')).toBe(false);
   });
 });
 

@@ -14490,21 +14490,6 @@ button.gear-clear {
   gap: 4px;
 }
 
-/* Why nothing goes round what the plan crosses: a card that is not a way. */
-.route-no-round {
-  background: color-mix(in srgb, var(--danger) var(--tone-weak), transparent);
-  border-radius: var(--r-card);
-  color: var(--text);
-  display: grid;
-  font-size: var(--font-micro);
-  gap: 2px;
-  padding: 8px 12px;
-}
-
-.route-no-round > strong {
-  color: var(--danger);
-}
-
 .route-ways-failed {
   color: var(--text-lo);
   font-size: var(--font-micro);

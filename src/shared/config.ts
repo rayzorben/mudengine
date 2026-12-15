@@ -1626,16 +1626,6 @@ export interface MovementConfig extends MovementChoices {
    */
   walkWhileBlind: boolean;
   /**
-   * Ways and places routes keep out of, in the realm's own words (todo 806):
-   * a word a way's script phrase says (`go vortex`), or a room's name does
-   * (the Negative Power Plane). Configuration, not code: which places a
-   * player shuns is theirs, and a realm's name for one is data. The route
-   * panel offers a way that crosses one beside the way round it and the
-   * player picks; a walk nobody is watching is planned round them
-   * (`Traveller.keepOut`) unless it starts or ends inside one.
-   */
-  keepOutOf: string[];
-  /**
    * Walk on while poisoned. Off, the walk waits the poison out — MegaMUD's
    * `IgnorePoison` default. A cure under `spells.cures` ends the wait sooner.
    * Disease is not a movement matter and has no switch.
@@ -2806,7 +2796,6 @@ export const DEFAULT_CONFIG: AppConfig = {
       walkWhileBlind: false,
       walkWhilePoisoned: false,
       walkWhileConfused: false,
-      keepOutOf: ['vortex', 'Negative Power Plane'],
       collectKeys: true,
       ...DEFAULT_MOVEMENT_CHOICES
     },
@@ -3972,7 +3961,6 @@ function normalizeMovement(value: unknown): MovementConfig {
     walkWhileConfused: bool(raw['walkWhileConfused'], d.walkWhileConfused),
     // One word once, however it was spelt: two spellings of one word are one
     // place kept out of.
-    keepOutOf: uniqueWords(stringList(raw['keepOutOf'], d.keepOutOf)),
     collectKeys: bool(raw['collectKeys'], d.collectKeys),
     ...movementChoices(raw)
   };

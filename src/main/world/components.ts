@@ -1,8 +1,7 @@
 /**
  * A graph of numbered nodes: Tarjan's strongly connected components,
- * iteratively, since a realm's corridors are deeper than the call stack, and
- * the flood from a set of nodes. Read by `RealmJoins` (every move) and
- * `closedPlaces` (the moves that cross no kept-out word).
+ * iteratively, since a realm's corridors are deeper than the call stack.
+ * Read by `RealmJoins` (every move).
  */
 
 /** Each node's component, numbered from 0, and how many there are. */
@@ -56,19 +55,4 @@ export function stronglyConnected(out: ReadonlyArray<readonly number[]>): Compon
     }
   }
   return { owner, count: components };
-}
-
-/** Every node `seeds` reach over `out`, marked 1. */
-export function flood(out: ReadonlyArray<readonly number[]>, seeds: readonly number[]): Uint8Array {
-  const seen = new Uint8Array(out.length);
-  const stack = [...seeds];
-  for (const each of stack) seen[each] = 1;
-  while (stack.length > 0) {
-    for (const next of out[stack.pop()!]!) {
-      if (seen[next] === 1) continue;
-      seen[next] = 1;
-      stack.push(next);
-    }
-  }
-  return seen;
 }

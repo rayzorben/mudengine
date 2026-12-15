@@ -289,9 +289,6 @@ export function travellerFingerprint(traveller: Traveller): string {
     traveller.prices === undefined
       ? ''
       : `${traveller.prices.fightCost}/${traveller.prices.dangerCost}`,
-    // And what it keeps out of: a word added changes which ways a draft walks.
-    (traveller.keepOut?.words ?? []).join('\n'),
-    (traveller.keepOut?.allowed ?? []).join('\n'),
     traveller.classId ?? '',
     traveller.raceId ?? '',
     traveller.alignment ?? ''

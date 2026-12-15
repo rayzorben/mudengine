@@ -20,18 +20,7 @@ export const ROUTE_VIEW_LABEL: Record<RouteView, string> = {
 
 /** Which of the plan's routes is on screen — see `RoutePanel`'s `chosen`. */
 export type Way =
-  'plan' | 'round' | 'carrying' | 'viaItem' | 'another' | 'direct' | 'keyed' | 'keptOut' | 'closed';
-
-/**
- * The way round what the player keeps out of, as it would be walked: the way
- * itself, or where there is none without a key the pack lacks, the way once
- * it is fetched (`Route.unlocks`). Null where there is no way round at all.
- */
-export function roundWay(route: Route): Route | null {
-  const round = route.keptOut?.round;
-  if (round === undefined) return null;
-  return round.blocked ? (round.unlocks ?? null) : round;
-}
+  'plan' | 'round' | 'carrying' | 'viaItem' | 'another' | 'direct' | 'keyed' | 'closed';
 
 /** The route a way names, or the plan where the plan has no such way. */
 export function wayRoute(route: Route, way: Way): Route {
@@ -50,8 +39,6 @@ export function wayRoute(route: Route, way: Way): Route {
       return route.direct ?? route;
     case 'keyed':
       return route.unlocks ?? route;
-    case 'keptOut':
-      return roundWay(route) ?? route;
     case 'closed':
       return route.closed ?? route;
     default: {
@@ -71,9 +58,6 @@ export function plannedWays(route: Route): Array<{ way: Way; route: Route }> {
     { way: 'carrying', route: route.carrying },
     { way: 'viaItem', route: route.viaItem },
     { way: 'keyed', route: route.unlocks },
-    // The way round what the plan crosses, as it would be walked. Where none
-    // is, `roundRefusal` says why: a refusal with no steps avoids nothing.
-    { way: 'keptOut', route: roundWay(route) ?? undefined },
     // The shorter way a gate keeps the character off: shown, never walked.
     { way: 'closed', route: route.closed }
   ];
@@ -102,8 +86,6 @@ export function wayName(way: Way): string {
       return t('cards.route.showing.direct');
     case 'keyed':
       return t('cards.route.showing.keyed');
-    case 'keptOut':
-      return t('cards.route.showing.keptOut');
     case 'closed':
       return t('cards.route.showing.closed');
     default: {
@@ -187,11 +169,10 @@ export function openingWay(route: Route | null): Way {
 
 /**
  * Whether two reads of one plan show the same ways first: the plan, the most
- * direct way, the way round what is kept out of and the way through fetched
- * items, each a way the first read carries. The read with every other way
- * lands over the one the panel opened on (`IpcApi.routeWays`), and what the
- * reader picked on the first stays only while it is still a pick on the same
- * steps.
+ * direct way and the way through fetched items, each a way the first read
+ * carries. The read with every other way lands over the one the panel opened
+ * on (`IpcApi.routeWays`), and what the reader picked on the first stays only
+ * while it is still a pick on the same steps.
  */
 export function sameOpening(first: Route, whole: Route): boolean {
   const walked = (route: Route | undefined): string =>
@@ -200,7 +181,6 @@ export function sameOpening(first: Route, whole: Route): boolean {
     first.blocked === whole.blocked &&
     walked(first) === walked(whole) &&
     walked(first.direct) === walked(whole.direct) &&
-    walked(first.keptOut?.round) === walked(whole.keptOut?.round) &&
     // A walkable plan's way through keys is weighed by the whole read alone, and opens nothing.
     (!first.blocked || walked(first.unlocks) === walked(whole.unlocks))
   );

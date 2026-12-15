@@ -14,7 +14,6 @@ const { WorldGraph } = await import('../../src/main/world/WorldGraph.ts');
 const { Classifier } = await import('../../src/main/parse/Classifier.ts');
 const { mainThreadProfiler } = await import('../../src/main/app/mainProfiler.ts');
 const { worldLeg } = await import('../../src/main/session/navigation.ts');
-const { DEFAULT_CONFIG } = await import('../../src/shared/config.ts');
 const { heldWeapon } = await import('../../src/shared/gear.ts');
 const { WORN_SLOT } = await import('../../src/shared/items.ts');
 const { sameSpell } = await import('../../src/shared/spellcraft.ts');
@@ -145,7 +144,7 @@ export async function microBenches({ worldFile, capturesDirectory }) {
     seen.add(next);
     last = next;
   }
-  const traveller = { keepOut: { words: DEFAULT_CONFIG.automation.movement.keepOutOf } };
+  const traveller = {};
   const route = (graph) =>
     worldLeg(graph, roomId(first.map, first.room), roomId(last.map, last.room), traveller);
   rows.push({

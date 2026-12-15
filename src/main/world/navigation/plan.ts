@@ -520,18 +520,12 @@ function legAsked(
   const walked = fights.length === 0 ? direct : { ...direct, fights };
   const fought = most === direct.direct ? walked : { ...walked, ...shortest };
   // Fetching nothing, the plan walked the direct route as it was. For a
-  // reader, the way round what the player keeps out of is planned as a walk
-  // too, and a way through a door the walk went round is weighed.
-  const keptOut = direct.keptOut;
-  const round =
-    keptOut?.round.blocked === true ? leg(realm, oracle, from, to, traveller, {}, fetching) : null;
-  const weighed = whole && direct.keysAhead === true;
-  const offered = weighed ? keyedOffer(realm, oracle, from, to, traveller, direct) : null;
-  if (round === null && !weighed) return fought;
+  // reader, a way through a door the walk went round is weighed.
+  if (!(whole && direct.keysAhead === true)) return fought;
+  const offered = keyedOffer(realm, oracle, from, to, traveller, direct);
   return {
     ...fought,
-    ...(weighed ? { keysWeighed: true as const } : {}),
-    ...(round === null || keptOut === undefined ? {} : { keptOut: { ...keptOut, round } }),
+    keysWeighed: true as const,
     ...(offered === null ? {} : { unlocks: offered })
   };
 }

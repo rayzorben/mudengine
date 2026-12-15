@@ -1189,11 +1189,9 @@ export default function GlobalSettings({
             <RoutingFieldset
               choices={draft.automation.movement}
               collectKeys={draft.automation.movement.collectKeys}
-              keepOutOf={draft.automation.movement.keepOutOf}
               namePrefix="global-"
               onChoice={moveChoice}
               onCollectKeys={(collectKeys) => moveChoice({ collectKeys })}
-              onKeepOutOf={(keepOutOf) => moveChoice({ keepOutOf })}
             />
 
             <fieldset className="settings-menus" data-fieldset="movement-rooms">

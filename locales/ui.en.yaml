@@ -980,6 +980,9 @@ notices:
       kills too often.
     sneakGiveUpWent: The "Stop After Failures" setting was removed from {file}. Auto-Sneak on Move
       now asks again after every failed sneak.
+    placesToAvoidWent: The "Places to Avoid" setting was removed from {file}. Loops, errands and
+      quest runs take the way the route planner picks, and a route you ask for shows its ways for
+      you to choose from.
     unplacedExitsUnmarked: 'In {file}, the exits design no longer adds "?" to the line: where
       the client does not know which room it is, the game''s own line is shown instead.'
     shelfStrikesLearned: The shipped shop design in {file} now strikes out a scroll whose spell
@@ -5443,7 +5446,6 @@ cards:
       another: the different way
       direct: the most direct way
       keyed: the way through, after fetching the item
-      keptOut: the way around what you avoid
       closed: the shorter way you cannot take
     usedHere: 'here, in {roomName}'
     spendsOnce: single use
@@ -5458,17 +5460,6 @@ cards:
       payFirst: Say to pay the fare first.
       drawFirst: 'The fare is taken from what you carry, {purse}: the walk goes to a bank first to
         withdraw {short}.'
-    keptOut:
-      through: 'Through {wordList}'
-      crossesAt: 'at {roomList}'
-      hereRoom: where you stand
-      noRound: No way around what you avoid
-      noLairs: no lairs on the way
-      unweighed:
-        one: 1 lair not weighed
-        many: '{count} lairs not weighed'
-    stepKeptOut: 'avoided: {word}'
-    stepKeptOutTitle: On your Places to Avoid list
     collectRequiredTooltip: This way assumes you carry it, so it is fetched first.
     fightsAlong: 'Fights on the way, with your odds:'
     # Getting an item, drawn as a step of the way (`RouteFetchStep`).
@@ -5510,6 +5501,10 @@ cards:
       roomMany: '{count} rooms'
       lairOne: one lair
       lairMany: '{count} lairs'
+      noLairs: no lairs on the way
+      unweighed:
+        one: 1 lair not weighed
+        many: '{count} lairs not weighed'
       spellOne: a room spell
       spellMany: room spells in {count} rooms
       nothing: nothing on the way
@@ -7043,9 +7038,6 @@ settings:
     stealthLegend: Sneaking
     lightLegend: Light
     afflictionsLegend: Afflictions
-    keepOutOf: Places to Avoid
-    keepOutOfHint: "Paths and places, in the game's words, that loops, detours and quest runs go around, and that a route you ask for shows a way around."
-    keepOutOfPlaceholder: 'vortex, Negative Power Plane'
     corpseLegend: Recovering Your Corpse
     loopsNote: These belong to this character alone. Loops for everyone on a realm go on that
       realm's page; loops for every character go on the Global page.
@@ -8458,7 +8450,6 @@ session:
       unpriced: Not buying {item} on the way, since the world data gives no price for it.
       overCeiling: 'Not buying {items} on the way: {price} is more than your {ceiling} gold for keys.'
       buying: 'Buying {items} on the way for {price}: {moves} moves instead of {instead}.'
-    keptOutDemand: crossing {word}, which you avoid
     fareOverShare: This way pays {fare} in fares, more than {share}% of the {wealth} you carry and
       have in banks. Open it on the route panel and say to pay it, or raise Highest Fare.
     fareDrawFirst:
@@ -8480,8 +8471,6 @@ session:
     fareUnread: This way pays {fare} in fares, and your cash has not been read yet to weigh it
       against {share}%. Look at your inventory first, or open it on the route panel and say to pay
       it.
-    keptOutChoose: This way crosses {wordList}, which you avoid. Choose the way through or the way
-      around in the route panel.
     claimLapsed: Nothing answered "{command}" in {seconds}s, so the client stopped waiting and is
       treating the room on screen as where you are. Running away, walking a route and walking a loop
       all wait for a step, so they were held until now.

@@ -215,18 +215,6 @@ export type RouteBlock =
     }
   | {
       /**
-       * A way or a place `movement.keepOutOf` keeps walks out of (todo 806),
-       * on the only way there. `word` is the list's own, as the player wrote
-       * it, because that is what they would change.
-       */
-      kind: 'keptOut';
-      at: RoomId;
-      to: RoomId;
-      name: string;
-      word: string;
-    }
-  | {
-      /**
        * A hidden exit only a switched-off barrier switch opens (todo 118):
        * *Auto-Search Hidden Exits* for one a search finds, *Auto-Pull Levers*
        * for one the levers in its room open. Priced as a wall, so the walk
@@ -283,7 +271,6 @@ export const ROUTE_BLOCK_KINDS = [
   'born',
   'quest',
   'door',
-  'keptOut',
   'switchedOff',
   'hit',
   'usedUp',
@@ -475,8 +462,6 @@ export function describeBlock(block: RouteBlock): string {
     }
     case 'usedUp':
       return `${block.name} has no uses left`;
-    case 'keptOut':
-      return `${block.name} is kept out of — "${block.word}" is on your Keep Out Of list`;
     case 'switchedOff':
       return block.barrier === 'search'
         ? `${block.name} is through a hidden exit, and Auto-Search Hidden Exits is switched off`
@@ -513,7 +498,6 @@ export function blockItem(block: RouteBlock): { id: number; name: string } | nul
     case 'toll':
     case 'born':
     case 'quest':
-    case 'keptOut':
     case 'switchedOff':
     case 'hit':
     // Carried already; another copy is not what the block asks for.

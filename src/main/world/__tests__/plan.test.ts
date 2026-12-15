@@ -1049,7 +1049,6 @@ describe.skipIf(stock === null)('the Bank of Godfrey from the Shadow Fist Temple
       own: { picklocks: 0, strength: 143 },
       keys: [],
       packKnown: true,
-      keepOut: { words: ['vortex'] },
       hazard: (room) => {
         const damage = world.hazardOf(room, { level: 29 })?.damage;
         return damage === undefined ? null : damage / 310;

@@ -796,41 +796,28 @@ describe('the shipped realm data', () => {
 
   /*
    * And the way there (todo 806): the way through two vortexes and the Plane
-   * ends at the Gatehouse door, a wall without its key, so the walk the player
-   * keeps out of the vortexes is the engine's plan round by the moat, with
-   * those keys fetched (2026-10-02).
+   * ends at the Gatehouse door, a wall without its key, so the walk is the
+   * engine's plan with that key fetched (2026-10-02).
    */
-  it.runIf(has)('plans the moat with its keys to the Dark-Elf Castle, not the vortexes', () => {
+  it.runIf(has)('plans the Dark-Elf Castle with its keys fetched in order', () => {
     const traveller: Traveller = {
       level: 45,
       packKnown: true,
       keys: [],
       strength: 80,
-      pickSkill: 0,
-      keepOut: { words: ['vortex', 'Negative Power Plane'] }
+      pickSkill: 0
     };
     const read = leg(planRealmOf(realm!), WINS, roomId(1, 1076), roomId(8, 560), traveller, {
       alternatives: true
     });
     expect(read.blocked).toBe(true);
     const moat = read.unlocks!;
-    expect(moat.steps.some((step) => step.keptOut !== undefined)).toBe(false);
-    expect(moat.needs?.map((item) => item.name)).toEqual(
-      expect.arrayContaining(['gate key', 'moldy key'])
-    );
-    /*
-     * The moldy key is given for the dark blue orb, which drops behind the
-     * glowing key's door, and that key is given for the opal brooch: each is
-     * fetched ahead of what it is given for (Festus, 2026-12-11).
-     */
+    expect(moat.needs?.map((item) => item.name)).toEqual(expect.arrayContaining(['moldy key']));
+    // The moldy key is given for the dark blue orb, so the orb is fetched first (Festus, 2026-12-11).
     const order = (moat.fetches ?? []).map((fetch) => fetch.item.name);
-    const chain = ['opal brooch', 'glowing key', 'dark blue orb', 'moldy key'];
+    const chain = ['dark blue orb', 'moldy key'];
     expect(order.filter((name) => chain.includes(name))).toEqual(chain);
     expect(itemsWanted(moat).map((item) => item.name)).toEqual(expect.arrayContaining(chain));
-    // Unwatched, the walk is refused rather than sent through the Plane.
-    const unwatched = realm!.route(roomId(1, 1076), roomId(8, 560), traveller);
-    expect(unwatched.blocked).toBe(true);
-    expect(unwatched.blocks?.some((block) => block.kind === 'keptOut')).toBe(true);
   });
 
   it.runIf(has)('keeps the stops within one ring of the nearest placement', () => {

@@ -377,6 +377,7 @@ function migrateAll(options: MigrationOptions): void {
   statedTheStashList(home, note, options.template);
   statedTheCombatHealFloor(home, note, options.template);
   statedTheSellList(home, note, options.template);
+  thePlacesToAvoidWent(home, note);
 }
 
 /**
@@ -1039,6 +1040,18 @@ function theRoomCostLimitWent(home: Home, note: (message: string) => void): void
 function theSneakGiveUpWent(home: Home, note: (message: string) => void): void {
   retireSetting(home, MOVEMENT_BLOCK, 'sneakGiveUp', (file) =>
     note(t('notices.migration.sneakGiveUpWent', { file }))
+  );
+}
+
+/**
+ * *Places to Avoid* is retired (the user, 2026-12-14: "a route is presented,
+ * the player can choose it or not"): no walk is planned round a word, so
+ * nothing reads `keepOutOf`. Taken out of every file that states it, with its
+ * paragraph, and an emptied `movement:` with it.
+ */
+function thePlacesToAvoidWent(home: Home, note: (message: string) => void): void {
+  retireSetting(home, MOVEMENT_BLOCK, 'keepOutOf', (file) =>
+    note(t('notices.migration.placesToAvoidWent', { file }))
   );
 }
 
@@ -6187,7 +6200,7 @@ function statedTheWalkChoices(
       'leverTries'
     ]),
     ...promoted(MOVEMENT_BLOCK, movement, 'buyLight', ['carryLights']),
-    ...promoted(MOVEMENT_BLOCK, movement, 'keepOutOf', [
+    ...promoted(MOVEMENT_BLOCK, movement, 'walkWhileConfused', [
       'fightCost',
       'dangerCost',
       'anotherWayPenalty',
@@ -7786,16 +7799,6 @@ function statedTheNewAutomation(home: Home, note: (message: string) => void): vo
       if (addKeys(document, ['automation', 'health'], [['useWards', true]], USE_WARDS_COMMENT)) {
         changed = true;
       }
-      if (
-        addKeys(
-          document,
-          ['automation', 'movement'],
-          [['keepOutOf', [...DEFAULT_CONFIG.automation.movement.keepOutOf]]],
-          KEEP_OUT_OF_COMMENT
-        )
-      ) {
-        changed = true;
-      }
       if (changed) stated.push(file);
       return changed;
     });
@@ -8083,12 +8086,6 @@ const NOTIFY_WEAR_OFF_COMMENT = ` Tell the party member who blessed you when the
  \`/<caster> @bless-expired <spell>\` -- so their client recasts on the event
  instead of its clock. Both ends must run mudengine. Off: it speaks on
  somebody's telepath channel unasked.`;
-
-const KEEP_OUT_OF_COMMENT = ` Ways and places routes keep out of, in the realm's own words: a way whose
- script phrase says one (\`go vortex\`), or a room whose name does. A route
- you ask for that crosses one is shown beside the way round it, and you
- choose; a walk nobody is watching is planned round them, and refused out
- loud where there is no way round, unless it starts or ends inside one.`;
 
 const HANG_PENALTIES_COMMENT = ` Whether this realm charges for a hang-up at all. Off: below belowHealth
  the client simply hangs up. Paradigm's realm menu states it, and that

@@ -102,7 +102,6 @@ import {
 } from '../../shared/walk';
 import {
   asDirection,
-  crossedWords,
   redrawnWay,
   coinWords,
   DIRECTION_NAME,
@@ -500,15 +499,9 @@ export class Travel implements SessionModule {
   /** The record's writer, set at composition (`writeWith`). */
   private writeRecord: () => void = () => {};
   /**
-   * The kept-out words the player chose to cross to reach one room (todo 806):
-   * a route asked for through a way `movement.keepOutOf` names, picked on the
-   * panel over the way round. Tied to the destination rather than the walk,
-   * so a stop, a resume, an errand or a lost connection plans the way again
-   * as the player chose it; replaced by the next route asked for, cleared on
-   * arrival, and never lent to a lap's leg. See `planFromHere`.
+   * The exits the player chose to walk round for the party, tied to the
+   * destination, cleared on arrival and never lent to a lap's leg. See `GoingRound`.
    */
-  private crossing: { to: RoomId; words: readonly string[] } | null = null;
-  /** The exits the player chose to walk round for the party, cleared with `crossing`. See `GoingRound`. */
   private readonly round = new GoingRound();
   /**
    * A route the player asked for that a supply errand went shopping instead of.
@@ -528,8 +521,6 @@ export class Travel implements SessionModule {
     to: RoomId;
     name: string;
     run: boolean;
-    /** The kept-out words the owed route crossed, which the player chose. */
-    crossing: readonly string[];
   } | null = null;
   /**
    * A back press that is being walked: the trail entry it is walking back over.
@@ -947,8 +938,7 @@ export class Travel implements SessionModule {
       );
       this.journey = null;
     }
-    // And the choice to cross and the route stepped off, which were about that realm's rooms.
-    this.crossing = null;
+    // And the route stepped off, which was about that realm's rooms.
     this.round.clear();
     this.leaveTheBackSteps();
   }
@@ -961,13 +951,12 @@ export class Travel implements SessionModule {
   leftTheRealm(): void {
     // A journey owed across a loss is owed to a character standing in the
     // realm; one who walked out to the menu has ended it. So is a route a
-    // supply errand is shopping on behalf of, and the choice to cross it.
+    // supply errand is shopping on behalf of.
     this.journey = null;
     this.errandOwes = null;
     this.leaveTheBackSteps();
     this.fareCash.reset();
     this.pressOwed.letGo(t('session.walk.stoppedLeftRealm'));
-    this.crossing = null;
     this.round.clear();
     /*
      * The rooms run out of belong to the fight they were run out of, and that
@@ -1099,12 +1088,12 @@ export class Travel implements SessionModule {
 
   /**
    * The walker's own redraw of the walk under way, from wherever a fight left
-   * the character: lent the choice to cross only for a walk the player asked
-   * for, and never for a lap's leg, which plans by distance.
+   * the character: lent the exits walked round only for a walk the player
+   * asked for, and never for a lap's leg, which plans by distance.
    */
   replan(to: RoomId, kind: WalkKind, without?: WayLeftOut): Route | string {
     const asked = this.walkAsked && kind !== 'lap';
-    return this.errands.planFromHere(to, {}, kind, asked ? this.allowingFor(to) : [], [
+    return this.errands.planFromHere(to, {}, kind, [
       ...(without === undefined ? [] : [without]),
       ...(asked ? this.round.for(to) : [])
     ]);
@@ -1152,8 +1141,7 @@ export class Travel implements SessionModule {
         from: map !== null && number !== null ? roomId(map, number) : null
       };
     }
-    // Arrived, the choice to cross is spent: see `crossing`.
-    if (arrived && this.walkAsked) this.crossing = null;
+    // Arrived, the exits walked round are spent: see `round`.
     if (arrived && this.walkAsked) this.round.clear();
     if (arrived && this.walkAsked) this.autoRest.backOn('arrived');
     if (arrived && this.walkAsked) this.combatOnAfterRun(true);
@@ -1299,20 +1287,9 @@ export class Travel implements SessionModule {
      */
     const owed = route.steps.at(-1);
     if (owed === undefined) return null;
-    const drawn = this.errands.planFromHere(
-      owed.to,
-      { alternatives: true },
-      'walk',
-      crossedWords(route)
-    );
+    const drawn = this.errands.planFromHere(owed.to, { alternatives: true }, 'walk');
     if (typeof drawn === 'string') return drawn;
-    /*
-     * A way through something the player kept out of and did not choose
-     * to cross is not walked unwatched: the way round is, where there
-     * is one (todo 806).
-     */
-    const round =
-      drawn.keptOut === undefined ? this.directAgain(route, drawn) : drawn.keptOut.round;
+    const round = this.directAgain(route, drawn);
     // Still one short of where the press stopped before (todo 157): `owed` is
     // the room before already, so the plan only carries the fact on.
     const plan =
@@ -1680,19 +1657,9 @@ export class Travel implements SessionModule {
     this.loops.noteOnline();
   }
 
-  /**
-   * What the player chose to cross to reach `to` (`crossing`), for the plans
-   * that are their journey again — a stop resumed, a connection picked back
-   * up, the walker's own redraws of an asked walk. Nothing else is lent it:
-   * a quest leg or an errand bound for the same room is still unwatched.
-   */
-  private allowingFor(to: RoomId): readonly string[] {
-    return this.crossing?.to === to ? this.crossing.words : [];
-  }
-
   /** The player's own journey to `to` planned again from here, as they chose to walk it. */
-  private planAsChosen(to: RoomId, crossing = this.allowingFor(to)): Route | string {
-    return this.errands.planFromHere(to, {}, 'walk', crossing, this.round.for(to));
+  private planAsChosen(to: RoomId): Route | string {
+    return this.errands.planFromHere(to, {}, 'walk', this.round.for(to));
   }
 
   /**
@@ -2667,21 +2634,18 @@ export class Travel implements SessionModule {
     run = false
   ): string | null {
     const wanted = this.fetchesFor(items, route.steps.at(-1)?.to);
-    return (
-      this.unchosen(route) ??
-      this.switchedOnFor(() => {
-        const destination = route.steps.at(-1)?.name;
-        return this.collectOutfitted(wanted, walkedWay(route), route, run, () => {
-          const refused = this.collectThenWalk(items, route, run);
-          if (refused === null) return;
-          this.session.notice(
-            destination === undefined
-              ? refused
-              : t('session.walk.notResumed', { destination, reason: refused })
-          );
-        });
-      })
-    );
+    return this.switchedOnFor(() => {
+      const destination = route.steps.at(-1)?.name;
+      return this.collectOutfitted(wanted, walkedWay(route), route, run, () => {
+        const refused = this.collectThenWalk(items, route, run);
+        if (refused === null) return;
+        this.session.notice(
+          destination === undefined
+            ? refused
+            : t('session.walk.notResumed', { destination, reason: refused })
+        );
+      });
+    });
   }
 
   /** A way's items, each fetched where the engine's plan to `to` gets it, else as named. */
@@ -2838,18 +2802,6 @@ export class Travel implements SessionModule {
   }
 
   /**
-   * Why a way through what the player keeps out of cannot be walked yet, or
-   * null (todo 806). The panel drops `keptOut` once the player picks between
-   * the way through and the way round, so a route still carrying it is one
-   * nobody chose — the palette's *Go to*, or anything else that walks a plan
-   * it did not read — and walking it would make the choice for them.
-   */
-  private unchosen(route: Route): string | null {
-    if (route.keptOut === undefined) return null;
-    return t('session.walk.keptOutChoose', { wordList: route.keptOut.words.join(', ') });
-  }
-
-  /**
    * The press on the plan the panel is showing — the one door a person's own
    * route comes through (`Invoke.walkRoute`).
    *
@@ -2887,8 +2839,6 @@ export class Travel implements SessionModule {
    */
   walkPlan(route: Route, run = false): WalkStart {
     const stopBefore = route.stopsBefore ?? null;
-    const unchosen = this.unchosen(route);
-    if (unchosen !== null) return { refused: unchosen };
     // Before the redraw: a plan made now would start in the room being left.
     if (this.keptForMove(route, run)) return { started: true };
     const here = roomAddress(this.tracker.current.room);
@@ -2903,12 +2853,7 @@ export class Travel implements SessionModule {
     const destination = stopBefore ?? route.steps[route.steps.length - 1]!.to;
     // Drawn for a reader, like the plan it replaces: the panel shows this one,
     // and a plan without its walls and hazards would compare as asking less.
-    const plan = this.errands.planFromHere(
-      destination,
-      { alternatives: true },
-      'walk',
-      crossedWords(route)
-    );
+    const plan = this.errands.planFromHere(destination, { alternatives: true }, 'walk');
     if (typeof plan === 'string') return { refused: plan };
     // The most direct way again, where that is the way the press was on: a
     // refused plan may still carry one. A key it newly fetches is a demand below.
@@ -2917,15 +2862,7 @@ export class Travel implements SessionModule {
     const walked = stopBefore === null ? again : stoppedBefore(again);
     if (walked.steps.length === 0) return { refused: t('automation.walk.alreadyThere') };
 
-    /*
-     * And a way from here through something kept out of that the pressed way
-     * did not cross is a choice the player has not made (todo 806): the panel
-     * shows both again.
-     */
-    const demands = [
-      ...newDemands(route, walked),
-      ...(plan.keptOut?.words ?? []).map((word) => t('session.walk.keptOutDemand', { word }))
-    ];
+    const demands = newDemands(route, walked);
     if (demands.length > 0) return { replanned: { route: plan, demands } };
     // Said out loud, like every other fallback: the steps about to be walked
     // are not the steps that were read, however small the difference.
@@ -3032,11 +2969,7 @@ export class Travel implements SessionModule {
       this.walkRun = false;
       return stopped;
     }
-    // What this route crosses that `keepOutOf` names, the player having chosen
-    // it on the panel over the way round: planned again the same way later.
-    const last = route.steps.at(-1);
-    this.crossing = last === undefined ? null : { to: last.to, words: crossedWords(route) };
-    this.round.keepFor(last?.to);
+    this.round.keepFor(route.steps.at(-1)?.to);
     this.clearFor(route);
     if (run) this.session.notice(runStarted(route, this.combatOffForRun()));
     return null;
@@ -3119,14 +3052,14 @@ export class Travel implements SessionModule {
     if (outfitted.kind === 'refused') return outfitted.why;
     if (outfitted.kind === 'held') {
       if (last !== undefined) {
-        this.errandOwes = { to: last.to, name: last.name, run, crossing: crossedWords(route) };
+        this.errandOwes = { to: last.to, name: last.name, run };
       }
       return null;
     }
     const errand = this.supplies.considerBeforeRoute(this.tracker.current);
     if (errand === null) return this.walkOrBuy(route, run);
     if (last !== undefined) {
-      this.errandOwes = { to: last.to, name: last.name, run, crossing: crossedWords(route) };
+      this.errandOwes = { to: last.to, name: last.name, run };
     }
     this.session.notice(
       t('session.supplies.beforeRoute', {
@@ -3148,9 +3081,8 @@ export class Travel implements SessionModule {
     const to = route.steps.at(-1);
     const short = fare === null ? null : fareShortfall(fare);
     if (fare === null || short === null || to === undefined) return null;
-    const crossing = crossedWords(route);
     const walkOn = (): void => {
-      const plan = this.planAsChosen(to.to, crossing);
+      const plan = this.planAsChosen(to.to);
       const answered = route.fare?.accepted === true ? { fare: route.fare } : {};
       const refused =
         typeof plan === 'string' ? plan : this.walkRoute({ ...plan, ...answered }, run, true);
@@ -3202,7 +3134,7 @@ export class Travel implements SessionModule {
     if (verdict.kind === 'go') return false;
     const last = route.steps.at(-1);
     if (last !== undefined) {
-      this.errandOwes = { to: last.to, name: last.name, run, crossing: crossedWords(route) };
+      this.errandOwes = { to: last.to, name: last.name, run };
     }
     return true;
   }
@@ -3242,7 +3174,7 @@ export class Travel implements SessionModule {
     if (!held.listed || to === undefined || this.holdsEveryKey(held.route, state)) {
       refused = this.startAsked(held.route, held.run);
     } else {
-      const plan = this.planAsChosen(to, crossedWords(held.route));
+      const plan = this.planAsChosen(to);
       if (typeof plan === 'string') refused = plan;
       else if (plan.blocked) refused = plan.reason ?? t('automation.walk.refusalNoRoute');
       else refused = this.walkOrBuy(plan, held.run);
@@ -3716,7 +3648,7 @@ export class Travel implements SessionModule {
     // Owed still while a member is asked for an exit's item, or the player is (`PartyKeys`).
     if (owed === null || this.partyKeys.holding) return;
     this.errandOwes = null;
-    const route = this.planAsChosen(owed.to, owed.crossing);
+    const route = this.planAsChosen(owed.to);
     const refused = typeof route === 'string' ? route : start(route, owed.run);
     // Held again for the party's keys, which said so: the route is owed once more.
     if (refused === null && this.errandOwes !== null) return;
@@ -3789,8 +3721,7 @@ export class Travel implements SessionModule {
     // player's cue to decide what happens next, not the client's.
     this.errandOwes = null;
     this.pressOwed.letGo(t('session.supplies.abandonedDied'));
-    // And the choice to cross on the way there: the next journey asks again.
-    this.crossing = null;
+    // And the exits walked round on the way there: the next journey asks again.
     this.round.clear();
     this.partyKeys.reset();
     this.supplies.abandon(t('session.supplies.abandonedDied'));

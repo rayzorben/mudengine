@@ -133,43 +133,10 @@ describe('the way a plan opens on', () => {
       expect(openingWay(route(long, { direct: fetching }))).toBe('direct');
     });
 
-    it('is that way where it crosses something kept out of that the plan does not', () => {
-      const through = route([step('Vortex', { keptOut: 'vortex' })], { fewest: true });
-      expect(openingWay(route(long, { direct: through }))).toBe('direct');
-    });
-
-    it('is that way while the way through and the way round are still to choose between', () => {
-      const choice = { words: ['vortex'], round: route(long) };
-      expect(openingWay(route(long, { direct, keptOut: choice }))).toBe('direct');
-    });
-
     it('is not a refused or empty way', () => {
       expect(openingWay(route(long, { direct: refused() }))).toBe('plan');
       expect(openingWay(route(long, { direct: route([]) }))).toBe('plan');
     });
-  });
-});
-
-/* The user, 2026-12-11: the way round is one of the ways, and nothing is asked. */
-describe('the way round what the plan crosses', () => {
-  const long = [step('Road'), step('Road'), step('Road')];
-  const keyed = route(long);
-
-  it('is one of the ways where it walks, fetching first where it must', () => {
-    const round = route(long);
-    const plan = route(long, { keptOut: { words: ['vortex'], round } });
-    expect(waysOf(plan).map(({ way }) => way)).toEqual(['plan', 'keptOut']);
-    expect(wayRoute(plan, 'keptOut')).toBe(round);
-    const locked = route([], { blocked: true, unlocks: keyed });
-    expect(
-      wayRoute(route(long, { keptOut: { words: ['vortex'], round: locked } }), 'keptOut')
-    ).toBe(keyed);
-  });
-
-  it('is not one where it is refused', () => {
-    const refused = route([], { blocked: true });
-    const plan = route(long, { keptOut: { words: ['vortex'], round: refused } });
-    expect(waysOf(plan).map(({ way }) => way)).toEqual(['plan']);
   });
 });
 
@@ -290,10 +257,7 @@ describe('two reads of one plan', () => {
     expect(sameOpening(first, { ...plan, direct: way('Hazy Swamp') })).toBe(false);
     expect(sameOpening(first, plan)).toBe(false);
     expect(sameOpening(first, { ...first, blocked: true })).toBe(false);
-    // The way round what is kept out of, and a refused plan's way through fetched items.
-    const kept = (round: Route): Route =>
-      ({ ...first, keptOut: { words: ['vortex'], round } }) as unknown as Route;
-    expect(sameOpening(kept(way('Shore Road')), kept(way('Low Road')))).toBe(false);
+    // A refused plan's way through fetched items.
     const refused = (unlocks: Route): Route => ({ ...plan, blocked: true, unlocks });
     expect(sameOpening(refused(direct), refused(way('Hazy Swamp')))).toBe(false);
     expect(sameOpening(refused(direct), refused(direct))).toBe(true);

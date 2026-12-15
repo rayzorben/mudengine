@@ -39,8 +39,8 @@ function factLine(facts: StretchFacts): string {
     facts.unweighed === 0
       ? null
       : facts.unweighed === 1
-        ? t('cards.route.keptOut.unweighed.one')
-        : t('cards.route.keptOut.unweighed.many', { count: facts.unweighed }),
+        ? t('cards.route.legs.unweighed.one')
+        : t('cards.route.legs.unweighed.many', { count: facts.unweighed }),
     facts.spells === 0
       ? null
       : facts.spells === 1

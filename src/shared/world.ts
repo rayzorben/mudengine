@@ -3384,13 +3384,6 @@ export interface RouteStep {
    */
   deadly?: boolean;
   /**
-   * The word from `movement.keepOutOf` this step crosses (todo 806) — into a
-   * room whose name says it, or by a way whose script phrase does — as the
-   * player wrote it. Set whether or not this walk may cross it, so the step
-   * says so and a walk the player chose can cross it again after a redraw.
-   */
-  keptOut?: string;
-  /**
    * Whether the realm marks the room this step enters as a lair. A run times
    * only such a step to the rounds (`walk/OffRounds.ts`). Absent on a scatter
    * step, whose landing the plan cannot name.
@@ -3876,11 +3869,10 @@ export interface Route {
    * The most direct way, wherever the plan takes more moves (todo 145; every
    * time, the user, 2026-10-23): the fewest moves the
    * character can walk, doors, keys and level gates judged as for the plan,
-   * the `movement.keepOutOf` words allowed, the lair, run and spell prices left
-   * out and no item spent. Its steps carry their `keptOut`, lair and danger
-   * flags, so the panel shows what it walks through. `another` with the same
-   * steps is not carried beside it. Absent where the plan is no longer,
-   * and on any route not planned for a reader.
+   * the lair, run and spell prices left out and no item spent. Its steps
+   * carry their lair and danger flags, so the panel shows what it walks
+   * through. `another` with the same steps is not carried beside it. Absent
+   * where the plan is no longer, and on any route not planned for a reader.
    *
    * Where a way through doors the pack holds no key for takes fewer moves
    * still and the engine can plan every key fetched, this is that way, its
@@ -3930,14 +3922,6 @@ export interface Route {
    * any odds; never a reason to refuse the way (the user, 2026-10-03).
    */
   fights?: PlanFight[];
-  /**
-   * What this way crosses that `movement.keepOutOf` names, and the way round
-   * it (todo 806) — set on a route planned for a reader whose way through
-   * crosses a word this walk may not. The two are offered side by side and
-   * the player picks one; nothing walks until they have. `round` is refused
-   * where there is no way round.
-   */
-  keptOut?: { words: string[]; round: Route };
   /**
    * The rooms run from a short while ago that this trip's shortest way meets
    * (`Traveller.shunned`, todo 19): `round` when this way goes round them,
@@ -4126,17 +4110,6 @@ export function walkable(route: Route): boolean {
 }
 
 /**
- * The way the player picked, with the choice taken off it (todo 806): main
- * walks no route still carrying `keptOut`, since that is a choice nobody made.
- */
-export function chosenWay(route: Route): Route {
-  if (route.keptOut === undefined) return route;
-  const way = { ...route };
-  delete way.keptOut;
-  return way;
-}
-
-/**
  * The way of a plan drawn again that a press on `pressed` walks: its most
  * direct way where the pressed way was the most direct (`Route.fewest`) and
  * the plan has one, else the plan. That way may fetch first (`Route.needs`),
@@ -4150,16 +4123,6 @@ export function redrawnWay(pressed: Route, drawn: Route): Route {
 /** The way with its fare paid: the player said to walk it (`Route.fare`). */
 export function farePaid(route: Route): Route {
   return route.fare === undefined ? route : { ...route, fare: { ...route.fare, accepted: true } };
-}
-
-/**
- * The `movement.keepOutOf` words this way crosses, each once (todo 806) —
- * what a walk the player chose may cross again when it is planned afresh.
- */
-export function crossedWords(route: Route): string[] {
-  return [
-    ...new Set(route.steps.flatMap((step) => (step.keptOut === undefined ? [] : [step.keptOut])))
-  ];
 }
 
 /**

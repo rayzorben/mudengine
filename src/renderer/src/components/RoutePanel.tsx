@@ -29,7 +29,7 @@ import {
   wayRoute,
   type Way
 } from '../lib/routeViews';
-import { roundRefusal, wayCards } from '../lib/routeWays';
+import { wayCards } from '../lib/routeWays';
 import { ROUTE_VIEWS, type RouteView } from '@shared/config';
 import { percent } from '../lib/outlook';
 import { useHotkeys } from '../hooks/useHotkeys';
@@ -46,7 +46,6 @@ import { errorMessage } from '@shared/values';
 import { CLIENT_KEYS } from '@shared/keys';
 import {
   asRoomReference,
-  chosenWay,
   farePaid,
   fareOverShare,
   describeBlock,
@@ -316,7 +315,6 @@ export default function RoutePanel({
   const stopping = stopShort ?? arrival?.stopBefore === true;
   /** The ways to choose between, a card each under the head (`RouteWays`). */
   const ways = useMemo(() => (route === null ? [] : wayCards(route)), [route]);
-  const noRound = useMemo(() => (route === null ? null : roundRefusal(route)), [route]);
   /** Folded runs of same-reading rooms that have been opened, by first step. */
   const [unfolded, setUnfolded] = useState<ReadonlySet<number>>(() => new Set());
   const toggleRun = useCallback(
@@ -700,10 +698,8 @@ export default function RoutePanel({
        * it once on the next press. Drawn to the room before, it stopped two
        * short (todo 157).
        */
-      // And the kept-out choice taken off: the way on screen is the choice,
-      // and main walks no route still carrying one (todo 806).
       // And the fare's answer with it: main walks no way over the share unanswered.
-      const way = chosenWay(trimmed ?? plan);
+      const way = trimmed ?? plan;
       const walked: Route = paying ? farePaid(way) : way;
       /*
        * The errand answers in the older shape: it walks to a shop and plans the
@@ -926,7 +922,6 @@ export default function RoutePanel({
               <RouteWays
                 cards={ways}
                 chosen={chosen}
-                noRound={noRound}
                 onChoose={setChosen}
                 failed={waysFailed}
                 planning={planningWays}

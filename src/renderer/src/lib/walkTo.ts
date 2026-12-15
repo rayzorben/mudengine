@@ -31,9 +31,6 @@ export function walkTo(
       // already stood in says so, and it is the surface every other
       // room click reaches.
       if (route.blocked || route.steps.length === 0) return route;
-      // And a way through what the player keeps out of: the panel is
-      // where the way through and the way round are chosen between.
-      if (route.keptOut !== undefined) return route;
       // The plan was drawn from here a moment ago. If the character moved
       // since, main answers with a new plan, and the route panel shows it.
       // A plain walk makes the one-argument call every caller's test expects.

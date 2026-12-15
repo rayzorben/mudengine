@@ -703,18 +703,13 @@ export class Errands implements SessionModule {
     options: RouteOptions = {},
     kind: WalkKind = 'walk',
     /**
-     * The kept-out words this plan may cross: nothing, unless the caller is
-     * planning the player's own journey again (`allowingFor`).
-     */
-    allowing: readonly string[] = [],
-    /**
      * Ways left out: one to ask whether there is another (`ChanceWays`), and
      * the exits the player chose to walk round (`Travel.roundFor`).
      */
     without: readonly WayLeftOut[] = []
   ): Route | string {
     const { avoided, ...routeOptions } = options;
-    const traveller = this.travellerFor(kind, this.tracker.current, allowing, to);
+    const traveller = this.travellerFor(kind, this.tracker.current, to);
     const left = without.map((way) => edgeKey(way.from, way.direction));
     const avoidEdges =
       left.length === 0 ? {} : { avoidEdges: new Set([...(traveller.avoidEdges ?? []), ...left]) };
@@ -884,12 +879,7 @@ export class Errands implements SessionModule {
    * (`travellerNow`). Todo 19: a lap that inherited the rooms run from walked
    * a different way for fifteen minutes.
    */
-  private travellerFor(
-    kind: WalkKind,
-    state: CharacterState,
-    allowing: readonly string[] = [],
-    to: RoomId | null = null
-  ): Traveller {
+  private travellerFor(kind: WalkKind, state: CharacterState, to: RoomId | null = null): Traveller {
     // A walk nobody is asked about never pays past the fare share, and pays
     // from the purse: it draws no cash (todo 20261024-0804-01).
     const fares = { fareCeiling: this.fareCeiling(state), wealth: state.inventory.wealth };
@@ -898,17 +888,17 @@ export class Errands implements SessionModule {
         return { ...this.lapTraveller(state), ...fares };
       case 'trip':
         return {
-          ...this.travellerNow(state, true, allowing),
+          ...this.travellerNow(state),
           shunned: this.shunnedNow(),
           ...fares
         };
       case 'join': {
-        const walk = this.travellerNow(state, true, allowing);
+        const walk = this.travellerNow(state);
         if (to === null) return walk;
         return { ...walk, sought: soughtRooms((id) => this.threatsIn(id), to) };
       }
       case 'walk':
-        return this.travellerNow(state, true, allowing);
+        return this.travellerNow(state);
       default: {
         const unreached: never = kind;
         return unreached;
@@ -991,12 +981,7 @@ export class Errands implements SessionModule {
    * the builder, whose drafts plan plainly so what is drawn is what the
    * reduction reproduces.
    */
-  travellerNow(
-    state: CharacterState,
-    preferring = true,
-    /** Kept-out words this walk may cross anyway. See `planFromHere`. */
-    allowing: readonly string[] = []
-  ): Traveller {
+  travellerNow(state: CharacterState, preferring = true): Traveller {
     const pack = this.packContents(state);
     const up = this.spellsUp(state);
     const usesWards = this.wardsUsed();
@@ -1041,9 +1026,6 @@ export class Errands implements SessionModule {
       prices: routePricesOf(this.automationConfig.movement),
       // And what a doubling of a counter's price is worth in steps, choosing where to buy.
       dearerSteps: this.automationConfig.supplies.dearerSteps,
-      // And the ways and places routes keep out of (todo 806): pruned for a
-      // walk nobody watches, offered beside the way round on the panel.
-      keepOut: { words: this.automationConfig.movement.keepOutOf, allowed: allowing },
       // Cash and banks, so a player's walk is offered; one the purse cannot pay is refused until the cash is drawn.
       wealth: wealthOf(state),
       // And the cash carried, which pays a toll without a stop at the bank.
@@ -1224,8 +1206,7 @@ export class Errands implements SessionModule {
    *
    * A loop is walked for the monsters on it, so pricing them re-routes the
    * lap around its own purpose. Kept: the gates (doors, keys, levels, class,
-   * counters), the purse for a toll, the edges the server refused, the
-   * keep-out words the loop was drafted with, and a room whose spell moves the
+   * counters), the purse for a toll, the edges the server refused, and a room whose spell moves the
    * character, which is not a way to arrive anywhere. Dropped: the lair, the
    * room's damage and a fall's, the preferred corridors, and the rooms run from (todo 19,
    * never on `travellerNow`). See `mudengine-automation` › *A lap walks the
@@ -2813,7 +2794,7 @@ export class Errands implements SessionModule {
     kind: WalkKind,
     options: RouteOptions = {}
   ): Route | string {
-    const traveller = this.travellerFor(kind, this.tracker.current, [], to);
+    const traveller = this.travellerFor(kind, this.tracker.current, to);
     const way = this.legAs(from, to, traveller, options);
     if (way === null) return t('session.loop.noRealmData');
     // A route planned to be read carries each way's chance for its buttons (todo 23).

@@ -12,7 +12,7 @@ import { personStop } from '../../automation/personStop';
 import { composes } from '../../app/copyMatch';
 import { PROMPT_REPAINT } from '../../net/stream-quirks';
 import { tuning } from '../../app/tuning';
-import { stoppedBefore, type Route } from '../../../shared/world';
+import { stoppedBefore } from '../../../shared/world';
 import type { Errands } from '../Errands';
 import { NO_PEER_GRANT } from '../../../shared/peerGrant';
 import {
@@ -527,74 +527,6 @@ describe('what this character costs to move', () => {
     expect(errands.reachKey({ ...base, inventory: { ...base.inventory, rows: [1923] } })).not.toBe(
       key
     );
-  });
-
-  /*
-   * And the ways and places routes keep out of (todo 806), from the file, with
-   * nothing allowed: only a route the player chose on the panel may cross one,
-   * and never a lap's leg.
-   */
-  /*
-   * A way through what the player keeps out of is walked only once they have
-   * picked it over the way round (todo 806, on review): the palette's *Go to*
-   * walked the way through unasked. The panel takes `keptOut` off the way it
-   * walks; anything still carrying it is a choice nobody made.
-   */
-  it('refuses to walk a way through what is kept out of that nobody chose', () => {
-    const world = tabled();
-    const { sink } = collect();
-    manager = build(sink, {
-      world,
-      automation: {
-        ...DEFAULT_CONFIG.automation,
-        enabled: false,
-        onEnterRealm: [],
-        rules: []
-      }
-    });
-    const round: Route = { steps: [], cost: 0, blocked: true };
-    const through: Route = {
-      steps: [
-        {
-          from: '1/1',
-          to: '3/1',
-          direction: 'portal',
-          command: 'go vortex',
-          name: 'Black Wasteland',
-          requirement: null,
-          dark: false,
-          keptOut: 'vortex'
-        }
-      ],
-      cost: 1,
-      blocked: false,
-      keptOut: { words: ['vortex'], round }
-    };
-    expect(manager.walkPlan(through)).toEqual({ refused: expect.stringContaining('vortex') });
-    expect(manager.moves.collectThenWalk([{ id: 1, name: 'rope' }], through)).toContain('vortex');
-  });
-
-  it('tells the router what to keep out of', () => {
-    const world = tabled();
-    const { sink } = collect();
-    manager = build(sink, {
-      world,
-      automation: {
-        ...DEFAULT_CONFIG.automation,
-        enabled: false,
-        onEnterRealm: [],
-        rules: [],
-        movement: { ...DEFAULT_CONFIG.automation.movement, keepOutOf: ['vortex'] }
-      }
-    });
-    expect(manager.travellerNow(manager.character).keepOut).toEqual({
-      words: ['vortex'],
-      allowed: []
-    });
-    expect(manager.lap.lapTraveller(manager.character).keepOut).toEqual({
-      words: ['vortex'],
-      allowed: []
-    });
   });
 });
 

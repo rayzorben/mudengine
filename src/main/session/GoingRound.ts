@@ -1,10 +1,9 @@
 /**
  * The exits the player chose to walk round to reach one room, because a party
  * member lacks the item they ask of everyone (`PartyKeys`, the user,
- * 2026-12-10). Tied to the destination, as the choice to cross a kept-out
- * way is (`Travel.crossing`): a fight's redraw, a resume or a lost connection
- * plans the way round again, and arriving, a Stop or a route to another room
- * ends it. `mudengine-automation` › `parts/remotes.md`.
+ * 2026-12-10). Tied to the destination: a fight's redraw, a resume or a lost
+ * connection plans the way round again, and arriving, a Stop or a route to
+ * another room ends it. `mudengine-automation` › `parts/remotes.md`.
  */
 import type { WayLeftOut } from '../automation/walk/ports';
 import { edgeKey, type RoomId, type Route } from '../../shared/world';

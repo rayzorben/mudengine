@@ -1505,7 +1505,7 @@ describe('the walk and route figures and three barrier switches become settings 
         '    bashTries: 3',
         '    sneak: false',
         '    buyLight: true',
-        '    keepOutOf: []',
+        '    walkWhileConfused: false',
         '  health:',
         '    restNextDoor: true',
         '  search:',
@@ -1549,7 +1549,7 @@ describe('the walk and route figures and three barrier switches become settings 
       'leverTries'
     ]);
     expect(after(movement!, 'buyLight', 1)).toEqual(['carryLights']);
-    expect(after(movement!, 'keepOutOf', 5)).toEqual([
+    expect(after(movement!, 'walkWhileConfused', 5)).toEqual([
       'fightCost',
       'dangerCost',
       'anotherWayPenalty',

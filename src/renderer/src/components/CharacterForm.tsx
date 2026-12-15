@@ -642,11 +642,9 @@ export default function CharacterForm({
           <RoutingFieldset
             choices={form.moveChoices}
             collectKeys={form.collectKeys}
-            keepOutOf={form.keepOutOf}
             namePrefix=""
             onChoice={moveChoice}
             onCollectKeys={(collectKeys) => patch({ collectKeys })}
-            onKeepOutOf={(keepOutOf) => patch({ keepOutOf })}
           />
         </SettingsSection>
       )}

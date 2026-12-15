@@ -75,7 +75,5 @@ export function withChances(route: Route, parts: RunRiskParts, levels: SurvivalL
     const way = route[key];
     if (way !== undefined) laid[key] = withChances(way, parts, levels);
   }
-  if (route.keptOut !== undefined)
-    laid.keptOut = { ...route.keptOut, round: withChances(route.keptOut.round, parts, levels) };
   return laid;
 }
