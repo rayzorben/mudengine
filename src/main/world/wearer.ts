@@ -12,11 +12,26 @@ import type { WorldGraph } from './WorldGraph';
 /** What of the realm the join reads. */
 export type WearerRealm = Pick<WorldGraph, 'classNamed' | 'raceId' | 'namedClasses' | 'namedRaces'>;
 
+/** The parts of the state the join reads. */
+export type WearerState = Pick<
+  CharacterState,
+  'className' | 'race' | 'progress' | 'name' | 'online'
+>;
+
+/**
+ * Those parts by name, for an answer made from a wearer to be kept by them
+ * (`keptByFields`): a part read here is one named here, and the type says so.
+ */
+export const WEARER_READS: { readonly [Field in keyof WearerState]: true } = {
+  className: true,
+  race: true,
+  progress: true,
+  name: true,
+  online: true
+};
+
 /** Null throughout until a stat sheet has printed, and null is unknown. */
-export function wearerOf(
-  state: Pick<CharacterState, 'className' | 'race' | 'progress' | 'name' | 'online'>,
-  world: WearerRealm | null
-): Wearer {
+export function wearerOf(state: WearerState, world: WearerRealm | null): Wearer {
   const row = world && state.className ? world.classNamed(state.className) : null;
   return {
     classId: row?.id ?? null,

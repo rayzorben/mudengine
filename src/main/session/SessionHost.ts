@@ -28,7 +28,7 @@ import { errorMessage } from '../../shared/values';
 import { shownCommand } from '../automation/CommandQueue';
 import { WIRE_KINDS, activityLine } from '../../shared/debug';
 import type { Loop } from '../../shared/loops';
-import type { CharacterState } from '../../shared/character';
+import { saysMore, type CharacterState } from '../../shared/character';
 import { RATING_PENDING, type HuntRating } from './huntRater';
 import type { RoomReference } from '../../shared/world';
 import { hasSettingField, isPrinted, type DecisionKind } from '../../shared/decisionSettings';
@@ -150,6 +150,8 @@ export interface SessionSlot {
   readonly debug: SessionDebug;
   /** The last character name published, so the roster is republished on change. */
   named: string | null;
+  /** The character as the windows were last sent it, so one that says no more is not sent (`saysMore`). */
+  shown: CharacterState | null;
   /** Where `@relog` dials once its hang-up has closed the socket (todo 118); null otherwise. */
   redialTo: ConnectionTarget | null;
 }
@@ -608,8 +610,17 @@ export class SessionHost {
           if (isTalkBlock(block)) this.options.talkFor(id).append(block);
         },
         character: (state) => {
-          debug.characterState(state);
-          this.options.toAll(Push.character, { session: id, payload: state });
+          /*
+           * A state that says no more than the windows hold is not sent them: a
+           * status line restating the last one moves when it was read and
+           * nothing else, and it is over half of a character's updates. The
+           * session's modules are still told of each (`SessionManager.act`).
+           */
+          if (slot.shown === null || saysMore(slot.shown, state)) {
+            slot.shown = state;
+            debug.characterState(state);
+            this.options.toAll(Push.character, { session: id, payload: state });
+          }
           // What the room said, for the next pass over the world's look (todo 140).
           descriptions?.saw(state.room, Date.now());
           // And what lay on its floor, for an item's lookup.
@@ -783,6 +794,7 @@ export class SessionHost {
       unanswered: null,
       debug,
       named: null,
+      shown: null,
       realm: null,
       redialTo: null
     };

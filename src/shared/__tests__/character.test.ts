@@ -7,6 +7,7 @@ import {
   noStealth,
   partyMember,
   ratio,
+  saysMore,
   sneakersHere,
   vitalLevel,
   type CharacterState,
@@ -189,5 +190,36 @@ describe('noStealth', () => {
     expect(noStealth({ stealthSkill: 0 })).toBe(true);
     expect(noStealth({ stealthSkill: 1 })).toBe(false);
     expect(noStealth({ stealthSkill: null })).toBe(false);
+  });
+});
+
+/* A status line restating the last one moves when the character was read and nothing else. */
+describe('whether a state says more than another', () => {
+  const read: CharacterState = { ...EMPTY_CHARACTER, lastStatusAt: 1_000, updatedAt: 1_000 };
+
+  it('says no more where only when it was read moved', () => {
+    expect(saysMore(read, read)).toBe(false);
+    expect(saysMore(read, { ...read, lastStatusAt: 2_000, updatedAt: 2_000 })).toBe(false);
+  });
+
+  it('says more where any part is another object, whatever that part says', () => {
+    expect(saysMore(read, { ...read, updatedAt: 2_000, vitals: { ...read.vitals, hp: 9 } })).toBe(
+      true
+    );
+    // Each part is compared as the object it is: one built again counts as moved.
+    expect(saysMore(read, { ...read, vitals: { ...read.vitals } })).toBe(true);
+    expect(saysMore(read, { ...read, name: 'Festus' })).toBe(true);
+  });
+
+  /* Out of the realm the last status line is unknown again, and the first prompt back may restate the last. */
+  it('says more where a stamp is read for the first time, or no longer read', () => {
+    const unread: CharacterState = { ...read, lastStatusAt: null };
+    expect(saysMore(unread, read)).toBe(true);
+    expect(saysMore(read, unread)).toBe(true);
+  });
+
+  it('says more where a part is gone', () => {
+    const { realm: _gone, ...without } = read;
+    expect(saysMore(read, without as CharacterState)).toBe(true);
   });
 });

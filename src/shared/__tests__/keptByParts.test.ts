@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 
-import { keptByFields, keptByParts, unmoved } from '../keptByParts';
+import { keptByFields, keptByParts, keptByText, unmoved } from '../keptByParts';
 
 describe('an answer kept by the parts it was asked with', () => {
   it('is computed once for the same parts, and again when one is another object', () => {
@@ -51,6 +51,37 @@ describe('an answer kept by some fields of one value', () => {
     });
     kept({ pack: [], level: 3, health: 40 } as State);
     expect(Object.keys(seen[0]!).sort()).toEqual(['level', 'pack']);
+  });
+});
+
+describe('an answer kept for each spelling', () => {
+  it('is computed once for a spelling, and for another spelling on its own', () => {
+    const compute = vi.fn((text: string) => text.trim().toLowerCase());
+    const kept = keptByText(8, compute);
+    expect(kept(' Rusty Sword')).toBe('rusty sword');
+    expect(kept(' Rusty Sword')).toBe('rusty sword');
+    expect(compute).toHaveBeenCalledTimes(1);
+    expect(kept('rusty sword')).toBe('rusty sword');
+    expect(compute).toHaveBeenCalledTimes(2);
+  });
+
+  it('keeps an empty answer as it keeps any other', () => {
+    const compute = vi.fn(() => '');
+    const kept = keptByText(8, compute);
+    expect(kept('the')).toBe('');
+    expect(kept('the')).toBe('');
+    expect(compute).toHaveBeenCalledTimes(1);
+  });
+
+  it('is emptied whole at its size, and answers the same after', () => {
+    const compute = vi.fn((text: string) => text.toUpperCase());
+    const kept = keptByText(2, compute);
+    kept('a');
+    kept('b');
+    // The third spelling empties it, so the first is computed again.
+    kept('c');
+    expect(kept('a')).toBe('A');
+    expect(compute).toHaveBeenCalledTimes(4);
   });
 });
 

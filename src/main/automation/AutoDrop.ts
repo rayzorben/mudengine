@@ -63,8 +63,9 @@
 import type { CommandQueue } from './CommandQueue';
 import { t } from '../app/i18n';
 import type { SafetyDecision } from '../../shared/automation';
-import type { CharacterState } from '../../shared/character';
+import type { CarriedItem, CharacterState } from '../../shared/character';
 import type { NoticeSink } from '../../shared/decisionSettings';
+import { keptByParts } from '../../shared/keptByParts';
 import { type DropConfig } from '../../shared/packConfig';
 import { dropListNames } from '../../shared/dropList';
 import { bareName } from '../../shared/items';
@@ -92,6 +93,13 @@ export class AutoDrop implements SessionModule {
   private kept = new Set<string>();
   /** The hold for a trip carrying items was said; said again at the next one. */
   private saidHeld = false;
+  /**
+   * The pack read against the list, kept by the two: every unworn item was
+   * compared with every entry on each update, and the pack moves on few of
+   * them (Festus's 96 minutes, 2026-12-14: 5% of what the modules did).
+   */
+  private readonly sparesOf = keptByParts(2, unwornCounts);
+  private readonly shedOf = keptByParts(2, shedFrom);
 
   constructor(
     private config: DropConfig,
@@ -119,7 +127,7 @@ export class AutoDrop implements SessionModule {
     // any gate: a name no longer listed is free to be asked about again the
     // next time it is picked up, whether or not this is currently allowed to
     // act at all.
-    const spares = unwornCounts(state);
+    const spares = this.sparesOf(state.inventory.items);
     for (const [key, count] of this.asked) {
       if ((spares.get(key) ?? 0) === count) continue;
       this.asked.delete(key);
@@ -150,25 +158,8 @@ export class AutoDrop implements SessionModule {
 
     const held = this.events.carrying?.() === true;
     if (!held) this.saidHeld = false;
-    for (const item of state.inventory.items) {
-      // Worn, wielded or lit stays exactly where it is.
-      if (item.equipped) continue;
-      const carried = bareName(item.name);
-      const named = dropListNames(this.config.items, carried);
-      /*
-       * The realm's own explicit zero, and never its silence.
-       *
-       * `price === 0` is the realm saying the thing is worth nothing;
-       * `price === undefined` is nobody having said, which on a derivative
-       * realm is every item in the pack. Dropping on absence would empty a
-       * character's kit into the road the first time they played somewhere
-       * this client has no data for.
-       *
-       * `Not Droppable` is the realm refusing outright, and it outranks the
-       * price — the server would answer the `drop` out loud in the room.
-       */
-      const worthless = this.config.worthless && item.price === 0 && item.notDroppable !== true;
-      if (!named && !worthless) continue;
+    const shed = this.shedOf(state.inventory.items, this.config.items, this.config.worthless);
+    for (const { item, carried, named } of shed) {
       if (this.asked.has(carried)) continue;
       if (held) {
         if (!this.saidHeld) this.events.notice?.(t('automation.drop.heldForTrip'), 'drop-junk');
@@ -227,12 +218,48 @@ function dropKey(name: string): string {
  * `2 crimson scale gauntlets` is two entries, and a worn copy is listed on its
  * own, so this is a count of entries.
  */
-function unwornCounts(state: CharacterState): Map<string, number> {
+function unwornCounts(items: readonly CarriedItem[]): ReadonlyMap<string, number> {
   const counts = new Map<string, number>();
-  for (const item of state.inventory.items) {
+  for (const item of items) {
     if (item.equipped) continue;
     const key = bareName(item.name);
     counts.set(key, (counts.get(key) ?? 0) + 1);
   }
   return counts;
+}
+
+/** An unworn item the list names or the realm prices at nothing, and which of the two. */
+interface Shed {
+  item: CarriedItem;
+  /** Its bare name, which a drop is asked and counted under. */
+  carried: string;
+  named: boolean;
+}
+
+/**
+ * What of the pack is to be shed, in pack order. Worn, wielded or lit stays
+ * exactly where it is.
+ *
+ * Worthless is the realm's own explicit zero, and never its silence.
+ * `price === 0` is the realm saying the thing is worth nothing;
+ * `price === undefined` is nobody having said, which on a derivative realm is
+ * every item in the pack. Dropping on absence would empty a character's kit
+ * into the road the first time they played somewhere this client has no data
+ * for. `Not Droppable` is the realm refusing outright, and it outranks the
+ * price: the server would answer the `drop` out loud in the room.
+ */
+function shedFrom(
+  items: readonly CarriedItem[],
+  list: readonly string[],
+  worthless: boolean
+): readonly Shed[] {
+  const shed: Shed[] = [];
+  for (const item of items) {
+    if (item.equipped) continue;
+    const carried = bareName(item.name);
+    const named = dropListNames(list, carried);
+    const zero = worthless && item.price === 0 && item.notDroppable !== true;
+    if (named || zero) shed.push({ item, carried, named });
+  }
+  return shed;
 }

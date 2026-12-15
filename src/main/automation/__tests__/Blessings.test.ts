@@ -177,6 +177,21 @@ describe('keeping a blessing up on this character', () => {
    * sentence alone is named for one and carries the rest: a configured
    * blessing among the rest is up, and is not recast on the retry floor.
    */
+  /* The buff a row is up as is kept by the buffs, the row's spell and the book its words are read from. */
+  it('reads buffs it has read before against the book once the book is listed', () => {
+    const blessings = new Blessings(spells([{ ...armour, spell: 'prot' }]), true, queue, standing);
+    const buffs = [{ spell: 'protection', by: null, appliedAt: Date.now() }];
+    blessings.onCharacter(state({ buffs }));
+    // Positive control: with no book, nothing says `prot` is the protection that is up.
+    expect(sent).toEqual(['prot']);
+    blessings.onCharacter(
+      state({ buffs, spellbook: [{ name: 'protection', short: 'prot', level: null, cost: null }] })
+    );
+    vi.advanceTimersByTime(30_000);
+    expect(sent).toHaveLength(1);
+    blessings.dispose();
+  });
+
   it('is held by a buff that names the blessing only as a candidate', () => {
     const blessings = new Blessings(spells([armour]), true, queue, standing);
     blessings.onCharacter(

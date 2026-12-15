@@ -7,7 +7,10 @@
  * character goes to every window (`WindowRegistry.toAll`), so what a window
  * was last sent for a session is what it holds once it has attached: a push
  * it missed while loading is covered by the attach snapshot. Every push to
- * that window, a replay included, goes through the same filter.
+ * that window, a replay included, goes through the same filter. Ahead of it,
+ * `SessionHost` sends no window a state that says no more than the last one
+ * sent (`saysMore`): that one is by the state's parts and leaves when it was
+ * read aside, this one by the text and per window.
  */
 import { addressedOf, Push } from '../../shared/ipc';
 

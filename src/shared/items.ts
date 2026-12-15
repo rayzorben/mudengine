@@ -16,9 +16,11 @@
  * and the legacy CoffeeScript client (`src/classes/worn.coffee`) used for the
  * same numbers. A value the sample did not contain is not named.
  *
- * Dependency-free: the build script writes the numbers, `WorldGraph` reads them
- * back, and the renderer chooses a card by them.
+ * It imports `keptByParts.ts` alone, which imports nothing: the build script
+ * writes the numbers, `WorldGraph` reads them back, and the renderer chooses a
+ * card by them.
  */
+import { keptByText, SPELLINGS_KEPT } from './keptByParts';
 
 /** `Items.ItemType`, as words. */
 export type ItemKind =
@@ -322,15 +324,19 @@ export const ARMOUR_TYPE: Readonly<Record<number, string>> = {
  * answer: a card that offers to put an item back on has to compare the pack's
  * spelling against a remembered one, and a second copy of this rule is how the
  * button and the command come to disagree about whether an item is held.
+ *
+ * The answer for a spelling is kept (`keptByText`): the pack and the drop
+ * list are read against each other on every update, and the two replaces
+ * were 14% of what the modules did with one (Festus's 96 minutes, 2026-12-14).
  */
-export function bareName(name: string): string {
-  return name
+export const bareName: (name: string) => string = keptByText(SPELLINGS_KEPT, (name) =>
+  name
     .trim()
     .toLowerCase()
     .replace(/\s*\([^()]*\)\s*$/, '')
     .replace(/^(?:an?|the|some)\s+/, '')
-    .trim();
-}
+    .trim()
+);
 
 /**
  * Whether two spellings name the same item.

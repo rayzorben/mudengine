@@ -142,6 +142,23 @@ describe('shedding named junk', () => {
     expect(sent).toEqual(['drop rusty sword']);
   });
 
+  /* What of the pack is shed is kept by the pack and the list, and either may move alone. */
+  it('reads a pack it has read before against the list as the list now is', () => {
+    const auto = make({ items: ['torch'] });
+    const state = carrying([
+      item('rusty sword'),
+      item('torch', { equipped: true, slot: 'Off-hand' })
+    ]);
+    auto.onCharacter(state);
+    drain();
+    // Positive control: the one thing the list names in this pack is worn.
+    expect(sent).toEqual([]);
+    auto.configure(config({ items: ['rusty sword'] }), true);
+    auto.onCharacter(state);
+    drain();
+    expect(sent).toEqual(['drop rusty sword']);
+  });
+
   it('drops nothing the player did not name', () => {
     const auto = make();
     auto.onCharacter(carrying([item('ancient amulet'), item('torch')]));

@@ -19,6 +19,7 @@ import type { MonsterNature } from './spellReach';
 import type { FightSummary } from './fights';
 import type { MobLoreEntry } from './lore';
 import type { ItemKind } from './items';
+import { keptByText, SPELLINGS_KEPT } from './keptByParts';
 import type { AlignmentCost, MobAvoid, MobDisposition, RowShare } from './mobs';
 import { blockItem, describeBlock, type RouteBlock } from './routeBlocks';
 // The route's blocks moved out whole (2026-11-03); every importer still reads them here.
@@ -2541,13 +2542,13 @@ export interface WorldMob {
  * thing` is a monster called `thing`, and `the` on its own is a monster called
  * `the`, which is not a case worth losing a name over.
  */
-export function mobKey(name: string): string {
-  return name
+export const mobKey: (name: string) => string = keptByText(SPELLINGS_KEPT, (name) =>
+  name
     .trim()
     .toLowerCase()
     .replace(/^(?:the|a|an)\s+(?=\S)/, '')
-    .replace(/\s+/g, ' ');
-}
+    .replace(/\s+/g, ' ')
+);
 
 /** A name as the server spelled it with its leading article dropped, case kept: `The thief` is `thief`. */
 export function withoutArticle(name: string): string {

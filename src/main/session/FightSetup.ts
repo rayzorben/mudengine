@@ -256,10 +256,12 @@ export class FightSetup {
    */
   settingsKey(state: CharacterState): string {
     const { spells, combat } = this.session.config();
+    // Read once: it is built from the class and race rows each time it is asked.
+    const { family, verb } = this.errands.realmClass();
     return [
       this.upOf(state.buffs, state.progress.level).key,
-      JSON.stringify(this.retreat(state, this.errands.realmClass().family, 'rested')),
-      this.errands.realmClass().verb,
+      JSON.stringify(this.retreat(state, family, 'rested')),
+      verb,
       spells.heal,
       spells.autoChooseHeal,
       spells.healTo,

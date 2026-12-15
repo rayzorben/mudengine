@@ -48,6 +48,35 @@ export function keptByFields<Read extends object, Rest extends readonly unknown[
 }
 
 /**
+ * A pure function of one spelling, its answer kept for each spelling asked:
+ * a name is put in the form it is compared by (`bareName`, `mobKey`) for every
+ * item of the pack and every name in the room on each update, and the
+ * spellings are a realm's items, monsters and players. Emptied whole at
+ * `size`, which is set well past them.
+ */
+export function keptByText(
+  size: number,
+  compute: (text: string) => string
+): (text: string) => string {
+  const kept = new Map<string, string>();
+  return (text) => {
+    const held = kept.get(text);
+    if (held !== undefined) return held;
+    const answer = compute(text);
+    if (kept.size >= size) kept.clear();
+    kept.set(text, answer);
+    return answer;
+  };
+}
+
+/**
+ * The most spellings `keptByText` keeps for a name's form: a realm lists
+ * 2,342 items and 1,514 monsters (Paradigm, format 92), a listing adds a slot
+ * to some, and the players seen in a session are some hundreds.
+ */
+export const SPELLINGS_KEPT = 16_384;
+
+/**
  * `next`, or `was` itself where every field of the two is the same. A part of
  * the state a line states again with nothing moved stays the object it was,
  * which is what `keptByParts` keeps an answer by: the statline restated the

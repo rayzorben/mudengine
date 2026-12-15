@@ -101,4 +101,70 @@ describe('handReach', () => {
       kind: 'cannot'
     });
   });
+
+  /*
+   * The hand and the weapons the character may wield are kept while the pack,
+   * the spells up and the character's own rows are the objects they were.
+   */
+  it('asks what the server refused on each ask, on a state it has read before', () => {
+    const refused: string[] = [];
+    const ask = reach({ ...paladin, level: 50 }, refused);
+    expect(ask(festus, 'big crowned spider', true)).toEqual({ kind: 'swap', weapon: 'Darkbane' });
+    refused.push('Darkbane');
+    expect(ask(festus, 'big crowned spider', true)).toEqual({
+      kind: 'swap',
+      weapon: 'ethereal dagger'
+    });
+  });
+
+  it('reads the spells up again once the realm that names them is there', () => {
+    let realm: { spellNamed: () => { abilities: [] } } | undefined;
+    const errands = {
+      capabilities: () => ({ abilities: [] }),
+      wearer: () => paladin
+    } as unknown as Pick<Errands, 'capabilities' | 'wearer'>;
+    const ask = handReach(
+      errands,
+      () => realm as never,
+      () => ({
+        reads: { wearing: () => ({ worn: [] }), attacks: () => [] } as never,
+        refusals: { refusesWield: () => false }
+      })
+    );
+    const blessed: CharacterState = {
+      ...festus,
+      buffs: [{ spell: 'bless', by: null, appliedAt: 0 }]
+    };
+    // A spell no realm names may grant hit magic: unknown, never a refusal.
+    expect(ask(blessed, 'big crowned spider', true)).toEqual({ kind: 'unknown' });
+    realm = { spellNamed: () => ({ abilities: [] }) };
+    expect(ask(blessed, 'big crowned spider', true)).toEqual({
+      kind: 'swap',
+      weapon: 'ethereal dagger'
+    });
+  });
+
+  it('reads the character again once a part its rows are read from has moved', () => {
+    let wearer = paladin;
+    const errands = {
+      capabilities: () => ({ abilities: [] }),
+      wearer: () => wearer
+    } as unknown as Pick<Errands, 'capabilities' | 'wearer'>;
+    const ask = handReach(
+      errands,
+      () => undefined,
+      () => ({
+        reads: { wearing: () => ({ worn: [] }), attacks: () => [] } as never,
+        refusals: { refusesWield: () => false }
+      })
+    );
+    expect(ask(festus, 'big crowned spider', true)).toEqual({
+      kind: 'swap',
+      weapon: 'ethereal dagger'
+    });
+    // Level 50, on a sheet that is another object: Darkbane may be wielded now.
+    wearer = { ...paladin, level: 50 };
+    const trained: CharacterState = { ...festus, progress: { ...festus.progress, level: 50 } };
+    expect(ask(trained, 'big crowned spider', true)).toEqual({ kind: 'swap', weapon: 'Darkbane' });
+  });
 });

@@ -9,6 +9,7 @@ import {
   type RoomOccupant
 } from '../../shared/character';
 import { occupantAttacksOnSight } from '../../shared/mobRules';
+import { keptByParts } from '../../shared/keptByParts';
 import { mobKey } from '../../shared/world';
 import type { SessionModule } from './Module';
 
@@ -371,9 +372,21 @@ function isMonsterNamed(who: RoomOccupant, key: string): boolean {
 function kindOf(state: CharacterState, name: string): RoomOccupant['kind'] {
   const key = mobKey(name);
   const named = (entry: { name: string }): boolean => mobKey(entry.name) === key;
-  if (state.online.some(named) || state.party.members.some(named)) return 'player';
+  if (rosterKeys(state.online).has(key) || state.party.members.some(named)) return 'player';
   return state.room.occupants.find(named)?.kind ?? 'unknown';
 }
+
+/**
+ * The roster's names as `mobKey` spells them, kept by the roster: every name
+ * in the fight was compared with every player in the realm on each update,
+ * 6% of what a line cost in a fight (Festus's 96 minutes, 2026-12-14). One
+ * roster for each character the client runs.
+ */
+const rosterKeys = keptByParts(
+  16,
+  (online: CharacterState['online']): ReadonlySet<string> =>
+    new Set(online.map((entry) => mobKey(entry.name)))
+);
 
 /**
  * Who in the fight may be a player, by the name the fight holds, or null: a

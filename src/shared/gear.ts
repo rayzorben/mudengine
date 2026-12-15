@@ -26,6 +26,7 @@ import type { CarriedItem } from './character';
 import { wornCopy, type ItemEntity, type ItemUseRules } from './entities';
 import type { TradePart } from './gearWeighing';
 import type { UiLookup } from './i18n';
+import { keptByParts } from './keptByParts';
 import {
   ARMOUR_TYPE,
   OFF_HAND,
@@ -1262,8 +1263,15 @@ export function inOffHand(items: readonly CarriedItem[]): CarriedItem | undefine
 
 /** What is in the weapon hand, or undefined while nothing listed says. */
 export function heldWeapon(items: readonly CarriedItem[]): CarriedItem | undefined {
-  return wornIn(items, WEAPON_HAND);
+  return weaponOf(items);
 }
+
+/**
+ * `heldWeapon` kept by the list it was asked of: the attack choice, the kit
+ * and the reach each ask on every update, and the pack moves on few of them.
+ * A list for each character the client runs, and the kits it tries on.
+ */
+const weaponOf = keptByParts(16, (items: readonly CarriedItem[]) => wornIn(items, WEAPON_HAND));
 
 /** A bought item to put on: what it must replace where its kind is full, and its hands. */
 export interface WearWanted {

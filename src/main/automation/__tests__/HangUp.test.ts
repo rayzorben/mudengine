@@ -303,6 +303,24 @@ describe('whether hanging up would be penalised', () => {
     expect(watch.assess(state(), T0 + 60_000).clean).toBe(false);
   });
 
+  /* The roster's names are kept by the roster, and a roster that gained a name is another one. */
+  it('places a fighter as a player once the roster lists the name', () => {
+    const watch = new HangUpWatch();
+    const combat = { ...EMPTY_CHARACTER.combat, target: 'Grimjaw' };
+    const unlisted = state({ online: [who('Thorn')], combat });
+    expect(watch.assess(unlisted, T0).reasons).toEqual([
+      t('automation.hangUp.reasonPvpUnplaced', { name: 'Grimjaw' })
+    ]);
+    const listed = state({ online: [...unlisted.online, who('Grimjaw')], combat });
+    expect(watch.assess(listed, T0).reasons).toEqual([
+      t('automation.hangUp.reasonPvpNow', { name: 'Grimjaw' })
+    ]);
+    // And the first roster still answers as it did.
+    expect(watch.assess(unlisted, T0).reasons).toEqual([
+      t('automation.hangUp.reasonPvpUnplaced', { name: 'Grimjaw' })
+    ]);
+  });
+
   it('reports every reason at once rather than only the first', () => {
     const watch = new HangUpWatch();
     watch.observe(

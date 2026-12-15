@@ -88,6 +88,7 @@ import {
   stamped,
   type CastGate
 } from '../../shared/spellcraft';
+import { keptByParts } from '../../shared/keptByParts';
 import { wornOffSpells } from '../../shared/spell-messages';
 import type { WorldSpell } from '../../shared/world';
 import type { NoticeSink } from '../../shared/decisionSettings';
@@ -296,10 +297,12 @@ export class Blessings implements SessionModule, BlessingsDue {
     // The toolbar's Auto-Bless switch, under the master one: off, nothing
     // here is proposed, and the list stays as the player wrote it.
     this.enabled = enabled && config.autoBless;
+    this.heldBuff = this.keptHeld();
     this.arm();
   }
 
   reset(): void {
+    this.heldBuff = this.keptHeld();
     this.proposedAt.clear();
     this.castAt.clear();
     this.sheetAskedAt.clear();
@@ -518,7 +521,26 @@ export class Blessings implements SessionModule, BlessingsDue {
    * and a configured `bless` is up whichever of them the server applied.
    */
   private heldAs(entry: BlessingConfig, state: CharacterState): ActiveBuff | undefined {
-    return state.buffs.find((buff) => buffNames(buff).some((name) => this.same(name, entry.spell)));
+    return this.heldBuff(state.buffs, entry.spell, this.state?.spellbook);
+  }
+
+  /**
+   * `heldAs` for a list of buffs, a row's spell and the book `same` reads,
+   * kept by them: asked three times a row on every update, each a walk of the
+   * book for every name of every buff, it was 9% of what the modules did with
+   * one (Festus's 96 minutes, 2026-12-14). A row for each self blessing; made
+   * again on `reset` and `configure`, since the realm `same` reads is no part.
+   */
+  private heldBuff = this.keptHeld();
+
+  private keptHeld(): (
+    buffs: CharacterState['buffs'],
+    spell: string,
+    book: CharacterState['spellbook'] | undefined
+  ) => ActiveBuff | undefined {
+    return keptByParts(16, (buffs, spell, _book) =>
+      buffs.find((buff) => buffNames(buff).some((name) => this.same(name, spell)))
+    );
   }
 
   /**

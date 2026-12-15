@@ -5,6 +5,7 @@ import { NO_REALM_PLAYERS } from '../../../shared/players';
 import { NO_RECORD, type KeptLives } from '../../../shared/belongings';
 import { NO_LORE } from '../../../shared/lore';
 import type { Block } from '../../../shared/blocks';
+import type { CharacterState } from '../../../shared/character';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import fs from 'node:fs';
 import net from 'node:net';
@@ -288,6 +289,32 @@ describe('SessionHost', () => {
     expect(prompt).toMatchObject({ channel: Push.block, readByAll: false });
     // And no block goes the way the coalesced facts do.
     expect(allSends.some((sent) => sent.channel === Push.block)).toBe(false);
+  });
+
+  /*
+   * A status line restating the last one moves when the character was read and
+   * nothing else: 11,476 of Festus's 20,909 updates in 96 minutes (2026-12-14).
+   */
+  it('sends the windows a character only when it says more than the one they hold', async () => {
+    await host!.connect('thorn', target());
+    await until(() => accepted.length === 1);
+    const characters = (): Sent[] => allSends.filter((sent) => sent.channel === Push.character);
+    const prompts = (): number =>
+      blockSends.filter((sent) => (sent.message.payload as Block).type === 'status-line').length;
+
+    accepted[0]!.write('[HP=30]:\r\n');
+    await until(() => prompts() === 1 && characters().length > 0);
+    const held = characters().length;
+    accepted[0]!.write('[HP=30]:\r\n');
+    // Positive control: the second prompt was read, and it is a block like the first.
+    await until(() => prompts() === 2);
+    expect(characters()).toHaveLength(held);
+
+    accepted[0]!.write('[HP=29]:\r\n');
+    await until(() => prompts() === 3);
+    expect(characters()).toHaveLength(held + 1);
+    const last = characters()[held]!.message.payload as CharacterState;
+    expect(last.vitals.hp).toBe(29);
   });
 
   it('gives each session its own output, and never the other one', async () => {
