@@ -15,7 +15,7 @@ import {
   AS_PRINTED,
   foldFight,
   mergeFolds,
-  summarizeFolds,
+  summarizeFoldsOf,
   type FightFolds,
   type FightRecord,
   type FightSink,
@@ -197,12 +197,7 @@ export class FightLog implements FightSink {
     resolve: MobResolver = AS_PRINTED
   ): Promise<Map<string, FightSummary>> {
     const before = (await this.pastRecord()).folds;
-    const out = new Map<string, FightSummary>();
-    for (const name of names) {
-      const summary = summarizeFolds([before, this.recorded], name, resolve);
-      if (summary !== null) out.set(name, summary);
-    }
-    return out;
+    return summarizeFoldsOf([before, this.recorded], names, resolve);
   }
 
   /** Resolves once the record as it stood has been folded. */

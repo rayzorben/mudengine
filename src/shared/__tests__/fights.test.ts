@@ -8,6 +8,7 @@ import {
   foldFight,
   mergeFolds,
   summarizeFolds,
+  summarizeFoldsOf,
   type FightFolds,
   type FightRecord
 } from '../fights';
@@ -133,5 +134,47 @@ describe('merging folds', () => {
     }
     expect(merged).toEqual(whole);
     expect(summarizeFolds([merged], 'rat')).toEqual(summarizeFolds([whole], 'rat'));
+  });
+});
+
+describe('asking about many monsters at once', () => {
+  const fight = (mob: string, at: number): FightRecord =>
+    ({
+      at,
+      ms: 1000,
+      mob,
+      killed: true,
+      mine: 10,
+      others: 0,
+      blows: 2,
+      wound: null,
+      opened: true
+    }) as FightRecord;
+  const realm: Readonly<Record<string, string>> = {
+    'small giant rat': 'giant rat',
+    'large giant rat': 'giant rat'
+  };
+
+  it('resolves each printed name once and answers as one name at a time does', () => {
+    const before: FightFolds = new Map();
+    const now: FightFolds = new Map();
+    foldFight(before, fight('small giant rat', 1));
+    foldFight(before, fight('giant rat king', 2));
+    foldFight(now, fight('large giant rat', 3));
+    foldFight(now, fight('orc', 4));
+    const asked: string[] = [];
+    const resolve = (printed: string): string => {
+      asked.push(printed);
+      return realm[printed] ?? printed;
+    };
+    const names = ['giant rat', 'giant rat king', 'orc', 'cave bear', 'kobold', 'dragon'];
+    const all = summarizeFoldsOf([before, now], names, resolve);
+    // Four printed names in the record and six asked make ten calls.
+    expect(asked).toHaveLength(4 + names.length);
+    expect([...all.keys()]).toEqual(['giant rat', 'giant rat king', 'orc']);
+    expect(all.get('giant rat')).toMatchObject({ fights: 2, latestKill: 3 });
+    for (const name of names) {
+      expect(all.get(name) ?? null).toEqual(summarizeFolds([before, now], name, resolve));
+    }
   });
 });

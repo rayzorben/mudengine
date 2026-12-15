@@ -245,14 +245,6 @@ export type MobResolver = (printed: string) => string;
 export const AS_PRINTED: MobResolver = (printed) => printed;
 
 /**
- * Adds up every record about the asked monster. Records are keyed by the name
- * the server printed, modifier and all (`small elite guardsman`), and a card
- * asks by the table's bare name — so a record counts when its printed name
- * *resolves* to the same realm monster as the asked one. `small giant rat`
- * and `large giant rat` fold onto `giant rat`; `giant rat king` does not,
- * because the realm names it.
- */
-/**
  * The sums a summary is made of, per printed name.
  *
  * A record is read once and asked about many times, so what is kept is the
@@ -318,17 +310,24 @@ function mergeInto<K, T extends { [P in keyof T]: number }>(
   from: ReadonlyMap<K, T>,
   fields: Readonly<Record<keyof T, Combine>>
 ): void {
-  for (const [key, figures] of from) {
-    const sum = into.get(key);
-    if (sum === undefined) {
-      into.set(key, { ...figures });
-      continue;
-    }
-    for (const field of Object.keys(fields) as Array<keyof T>) {
-      const held: number = sum[field];
-      const value: number = figures[field];
-      sum[field] = (fields[field] === 'sum' ? held + value : Math.max(held, value)) as T[keyof T];
-    }
+  for (const [key, figures] of from) addInto(into, key, figures, fields);
+}
+
+function addInto<K, T extends { [P in keyof T]: number }>(
+  into: Map<K, T>,
+  key: K,
+  figures: T,
+  fields: Readonly<Record<keyof T, Combine>>
+): void {
+  const sum = into.get(key);
+  if (sum === undefined) {
+    into.set(key, { ...figures });
+    return;
+  }
+  for (const field of Object.keys(fields) as Array<keyof T>) {
+    const held: number = sum[field];
+    const value: number = figures[field];
+    sum[field] = (fields[field] === 'sum' ? held + value : Math.max(held, value)) as T[keyof T];
   }
 }
 
@@ -363,58 +362,57 @@ export function foldFight(into: FightFolds, record: FightRecord): void {
   into.set(record.mob, fold);
 }
 
-/**
- * What several folds say about one monster, or null when none names it.
- *
- * `resolve` is asked once per printed name rather than once per fight, which
- * is what makes a question against forty thousand fights cost a walk of a
- * few hundred names.
- */
+/** What several folds say about one monster, or null when none names it. */
 export function summarizeFolds(
   folds: ReadonlyArray<ReadonlyMap<string, FightFold>>,
   name: string,
   resolve: MobResolver = AS_PRINTED
 ): FightSummary | null {
-  const wanted = mobKey(name);
-  if (wanted.length === 0) return null;
-  const target = resolve(wanted);
-  let fights = 0;
-  let kills = 0;
-  let mine = 0;
-  let blows = 0;
-  let timed = 0;
-  let ms = 0;
-  let opened = 0;
-  let followed = 0;
-  let latest = -Infinity;
-  let latestKill = 0;
+  return summarizeFoldsOf(folds, [name], resolve).get(name) ?? null;
+}
+
+/**
+ * What several folds say about each of several monsters; a name none of them
+ * names is left out. Records are keyed by the name the server printed,
+ * modifier and all (`small elite guardsman`), and a card asks by the table's
+ * bare name, so a record counts when its printed name *resolves* to the same
+ * realm monster as the asked one. `small giant rat` and `large giant rat`
+ * fold onto `giant rat`; `giant rat king` does not, because the realm names it.
+ *
+ * `resolve` is asked once per printed name, however many monsters are asked
+ * about: the folds are added up under the monster each name resolves to, then
+ * each asked name is one lookup. The boss clock asks every boss in the realm
+ * every pass, and resolving the record once per boss held main for three
+ * seconds in every fifteen across eight characters (OCI stalls, 2026-12-14).
+ */
+export function summarizeFoldsOf(
+  folds: ReadonlyArray<ReadonlyMap<string, FightFold>>,
+  names: readonly string[],
+  resolve: MobResolver = AS_PRINTED
+): Map<string, FightSummary> {
+  const byMonster: FightFolds = new Map();
   for (const table of folds) {
-    for (const [mob, fold] of table) {
-      if (mob !== wanted && resolve(mob) !== target) continue;
-      fights += fold.fights;
-      kills += fold.kills;
-      mine += fold.mine;
-      blows += fold.blows;
-      timed += fold.timed;
-      ms += fold.ms;
-      opened += fold.opened;
-      followed += fold.followed;
-      if (fold.latest > latest) latest = fold.latest;
-      if (fold.latestKill > latestKill) latestKill = fold.latestKill;
-    }
+    for (const [mob, fold] of table) addInto(byMonster, resolve(mob), fold, FOLD_FIELDS);
   }
-  if (fights === 0) return null;
-  return {
-    fights,
-    kills,
-    meanMine: mine / fights,
-    meanBlows: blows / fights,
-    meanMs: timed === 0 ? null : ms / timed,
-    opened,
-    followed,
-    latest,
-    latestKill: latestKill > 0 ? latestKill : null
-  };
+  const out = new Map<string, FightSummary>();
+  for (const name of names) {
+    const wanted = mobKey(name);
+    if (wanted.length === 0) continue;
+    const fold = byMonster.get(resolve(wanted));
+    if (fold === undefined || fold.fights === 0) continue;
+    out.set(name, {
+      fights: fold.fights,
+      kills: fold.kills,
+      meanMine: fold.mine / fold.fights,
+      meanBlows: fold.blows / fold.fights,
+      meanMs: fold.timed === 0 ? null : fold.ms / fold.timed,
+      opened: fold.opened,
+      followed: fold.followed,
+      latest: fold.latest,
+      latestKill: fold.latestKill > 0 ? fold.latestKill : null
+    });
+  }
+  return out;
 }
 
 /** The same answer read straight off the records, for a caller holding them. */
