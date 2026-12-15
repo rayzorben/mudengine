@@ -1587,3 +1587,160 @@ describe('no rest while a monster here is still swinging', () => {
     expect(sent).toEqual(['rest']);
   });
 });
+
+/*
+ * Standing still, the figure further from full is rested for (the user,
+ * 2026-12-15): Festus stood at the Vaulted Chamber altar at 694/756 and
+ * 23/150, above restBelow 0.75 with mana resting off, and sent nothing.
+ */
+describe('standing still, the bigger gap is rested for', () => {
+  const meditator = { sums: { [MEDITATE_ABILITY]: 1 }, complete: true, at: 1 };
+  const festus = health({ restBelow: 0.75, restTo: 0.8, useMeditate: true, meditateFirst: true });
+  const idleMake = (config: HealthConfig, idle: () => boolean = () => true): Recovery =>
+    new Recovery(settings(config), queue, { idle });
+
+  it('meditates where mana is further from full', () => {
+    idleMake(festus).onCharacter(
+      state({ hp: 694, hpMax: 756, mana: 23, manaMax: 150, abilities: meditator })
+    );
+    drain();
+    expect(sent).toEqual(['med']);
+    expect(kinds).toEqual(['rest-idle']);
+  });
+
+  it('rests where health is further from full', () => {
+    idleMake(festus).onCharacter(
+      state({ hp: 600, hpMax: 756, mana: 140, manaMax: 150, abilities: meditator })
+    );
+    drain();
+    expect(sent).toEqual(['rest']);
+  });
+
+  it('sends nothing while a walk or loop has the character', () => {
+    const recovery = idleMake(festus, () => false);
+    recovery.onCharacter(
+      state({ hp: 694, hpMax: 756, mana: 23, manaMax: 150, abilities: meditator })
+    );
+    drain();
+    expect(sent).toEqual([]);
+    // Positive control: the same line once nothing has the character.
+    idleMake(festus).onCharacter(
+      state({ hp: 694, hpMax: 756, mana: 23, manaMax: 150, abilities: meditator })
+    );
+    drain();
+    expect(sent).toEqual(['med']);
+  });
+
+  it('keeps meditating until mana is full, then rests for health', () => {
+    const recovery = idleMake(festus);
+    // Health's gap is now the bigger one, but mana is not full: no swap.
+    recovery.onCharacter(
+      state({
+        hp: 600,
+        hpMax: 756,
+        mana: 140,
+        manaMax: 150,
+        meditating: true,
+        abilities: meditator
+      })
+    );
+    drain();
+    expect(sent).toEqual([]);
+    recovery.onCharacter(
+      state({
+        hp: 600,
+        hpMax: 756,
+        mana: 150,
+        manaMax: 150,
+        meditating: true,
+        abilities: meditator
+      })
+    );
+    drain();
+    expect(sent).toEqual(['rest']);
+  });
+
+  it('keeps resting until health is full, then meditates', () => {
+    const recovery = idleMake(festus);
+    recovery.onCharacter(
+      state({ hp: 700, hpMax: 756, mana: 20, manaMax: 150, resting: true, abilities: meditator })
+    );
+    drain();
+    expect(sent).toEqual([]);
+    recovery.onCharacter(
+      state({ hp: 756, hpMax: 756, mana: 20, manaMax: 150, resting: true, abilities: meditator })
+    );
+    drain();
+    expect(sent).toEqual(['med']);
+  });
+
+  it('rests for mana without the meditate switches, and not at all with every rest off', () => {
+    const plain = health({ restBelow: 0.5, restTo: 0.8, restBelowMana: 0.2, useMeditate: false });
+    idleMake(plain).onCharacter(state({ hp: 100, hpMax: 100, mana: 50, manaMax: 100 }));
+    drain();
+    expect(sent).toEqual(['rest']);
+    sent.length = 0;
+    idleMake(health({ restBelow: 0, restBelowMana: 0, useMeditate: false })).onCharacter(
+      state({ hp: 50, hpMax: 100, mana: 50, manaMax: 100, abilities: meditator })
+    );
+    drain();
+    expect(sent).toEqual([]);
+  });
+
+  it('keeps a med the player typed with the meditate switches off', () => {
+    const plain = health({ restBelow: 0.5, restTo: 0.8, restBelowMana: 0.2, useMeditate: false });
+    const recovery = idleMake(plain);
+    recovery.onCharacter(
+      state({ hp: 100, hpMax: 100, mana: 50, manaMax: 100, meditating: true, abilities: meditator })
+    );
+    drain();
+    expect(sent).toEqual([]);
+    // Positive control: standing, the same figures rest for mana.
+    recovery.onCharacter(state({ hp: 100, hpMax: 100, mana: 50, manaMax: 100 }));
+    drain();
+    expect(sent).toEqual(['rest']);
+  });
+
+  it('says once that the poison refuses the idle rest', () => {
+    const said: string[] = [];
+    const recovery = new Recovery(
+      settings(health({ restBelow: 0.75, useMeditate: false })),
+      queue,
+      { idle: () => true, notice: (m) => void said.push(m), poisonRefusesRest: () => true }
+    );
+    const sick = {
+      blind: 'no',
+      poisoned: 'yes',
+      diseased: 'no',
+      held: 'no',
+      confused: 'no',
+      afraid: 'no'
+    } as const;
+    recovery.onCharacter(state({ hp: 90, hpMax: 100, afflictions: sick }));
+    recovery.onCharacter(state({ hp: 91, hpMax: 100, afflictions: sick }));
+    drain();
+    expect(sent).toEqual([]);
+    expect(said).toEqual([t('automation.recovery.restPoisoned')]);
+  });
+
+  it('sits nobody down on unknown figures', () => {
+    idleMake(festus).onCharacter(state({ hp: 694, hpMax: null, mana: 23, manaMax: null }));
+    drain();
+    expect(sent).toEqual([]);
+    // Positive control: the maxima arrive.
+    idleMake(festus).onCharacter(
+      state({ hp: 694, hpMax: 756, mana: 23, manaMax: 150, abilities: meditator })
+    );
+    drain();
+    expect(sent).toEqual(['med']);
+  });
+
+  it('leaves a character under a floor to the floor rules', () => {
+    // Under restBelow with Meditate Before Resting: `med-before-rest`, not the idle ask.
+    idleMake(festus).onCharacter(
+      state({ hp: 500, hpMax: 756, mana: 140, manaMax: 150, abilities: meditator })
+    );
+    drain();
+    expect(kinds).toEqual(['med-before-rest']);
+  });
+});

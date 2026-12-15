@@ -203,6 +203,12 @@ export const DECISION_SETTINGS = {
     'automation.health.restBelow',
     'automation.health.restBelowMana'
   ],
+  'rest-idle': [
+    'automation.health.restBelow',
+    'automation.health.restBelowMana',
+    'automation.health.useMeditate',
+    'automation.health.meditateFirst'
+  ],
   'rest-for-members': ['automation.party.manageParty', 'automation.health.restTo'],
   'rest-with-leader': ['automation.party.restWithLeader', 'automation.health.useMeditate'],
   'rest-away': ['automation.health.restNextDoor', 'automation.health.restNextDoorMinutes'],

@@ -35,6 +35,8 @@ describe('picking up after a lost connection', () => {
     ...DEFAULT_CONFIG.automation,
     enabled: true,
     idle: { ...DEFAULT_CONFIG.automation.idle, enabled: false },
+    // No rest: a lap paused for a rejoin is standing still, and this server answers no `med`.
+    health: { ...DEFAULT_CONFIG.automation.health, restBelow: 0, useMeditate: false },
     onEnterRealm: [],
     rules: []
   });

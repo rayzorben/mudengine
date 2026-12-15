@@ -10268,6 +10268,9 @@ automation:
     refusalMovedIn: a fight here breaks the rest
     reasonMana: 'recovery: mana is low'
     reasonMedBeforeRest: 'recovery: meditating before resting'
+    # Standing still with nowhere to go: the figure further from full is rested for.
+    reasonIdleHealth: 'recovery: standing still, health is further from full'
+    reasonIdleMana: 'recovery: standing still, mana is further from full'
     verbRefused: The game answered {verb} with "Your command had no effect."; not trying it again
       this session.
     restSpellReason: 'casting {spell} before resting'

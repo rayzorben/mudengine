@@ -96,6 +96,7 @@
  */
 import { taken, type CommandQueue } from './CommandQueue';
 import { countThreats } from './RuleEngine';
+import { gapOf, idleVerb, type DownVerb } from './IdleRest';
 import { t } from '../app/i18n';
 import {
   fightSigned,
@@ -490,12 +491,18 @@ export class Recovery implements SessionModule {
   /**
    * The vital a rest on this line would be for, or null where none is wanted.
    * Health first where both are short, so the equipment sets dress for health
-   * and then for mana (`EquipmentManager`).
+   * and then for mana (`EquipmentManager`). Standing still, the idle `rest` or
+   * `med` answers too (`idleChoice`).
    */
   restFor(state: CharacterState): RestFor | null {
     if (!this.enabled || state.phase !== 'in-game') return null;
     if (this.fighting(state) || this.refused.has('rest')) return null;
-    const { hp, hpMax, mana, manaMax, resting } = state.vitals;
+    const { hp, hpMax, mana, manaMax, resting, meditating } = state.vitals;
+    const idle = this.idleChoice(state, resting ? 'rest' : meditating ? 'med' : null);
+    if (idle !== undefined) {
+      if (idle === null) return null;
+      return idle === 'rest' && this.below(hp, hpMax, 1) ? 'hp' : 'mana';
+    }
     const wait = this.waitOf(state);
     if (this.needed !== null && hp !== null && hp < this.needed) return 'hp';
     if (this.below(hp, hpMax, this.config.restBelow)) return 'hp';
@@ -558,7 +565,9 @@ export class Recovery implements SessionModule {
        * Down, and the one thing still done is switching over between `rest`
        * and `med` (`switchTo`). Neither stands the character up.
        */
-      const other = this.switchTo(state, resting);
+      const now: DownVerb = resting ? 'rest' : 'med';
+      const idle = this.idleChoice(state, now);
+      const other = idle === undefined ? this.switchTo(state, resting) : idle === now ? null : idle;
       if (other === null) {
         // The postcondition met: what was asked for has happened, so the memory
         // of having asked has nothing left to suppress. A rest broken on the
@@ -568,6 +577,10 @@ export class Recovery implements SessionModule {
       }
       // Not with something here that attacks on sight: the switch would be broken by it.
       if (Date.now() < this.askedUntil || broken) return;
+      if (idle !== undefined) {
+        this.proposeIdle(other, state);
+        return;
+      }
       const reason =
         other === 'rest'
           ? t('automation.recovery.reasonHealth')
@@ -592,6 +605,7 @@ export class Recovery implements SessionModule {
      */
     if (broken) return;
 
+    const idle = this.idleChoice(state, null);
     const wait = this.waitOf(state);
     const restWanted = this.wantsRest(hp, hpMax, wait.health) && !this.refused.has('rest');
     /*
@@ -602,7 +616,7 @@ export class Recovery implements SessionModule {
      * and the player's where it is not.
      */
     const hurts = this.events.roomHurts?.(state) ?? null;
-    if (hurts !== null && (restWanted || this.wantsMana(mana, manaMax, wait.mana))) {
+    if (hurts !== null && (idle || restWanted || this.wantsMana(mana, manaMax, wait.mana))) {
       const room = roomAddress(state.room) ?? UNPLACED;
       if (this.saidHurtsIn !== room) {
         this.saidHurtsIn = room;
@@ -615,6 +629,15 @@ export class Recovery implements SessionModule {
           refused: t('automation.recovery.refusalHurts')
         });
       }
+      return;
+    }
+    if (idle) {
+      this.proposeIdle(idle, state);
+      return;
+    }
+    // The idle rest the poison refuses is said like any other.
+    if (idle === null && this.restIsPoisoned(state) && this.idleChoice(state, null, false)) {
+      this.sayPoisoned('rest-idle');
       return;
     }
     // A rest the poison refuses does not stand in mana's way.
@@ -658,10 +681,7 @@ export class Recovery implements SessionModule {
        * change that.
        */
       if (this.restIsPoisoned(state)) {
-        if (!this.saidPoisoned) {
-          this.saidPoisoned = true;
-          this.events.notice?.(t('automation.recovery.restPoisoned'), restKind);
-        }
+        this.sayPoisoned(restKind);
         return;
       }
       // The regeneration spell waits with the rest: its retry clock starts at the offer.
@@ -812,7 +832,7 @@ export class Recovery implements SessionModule {
    * for mana, which adds none. A poisoned character is not switched to a rest
    * it cannot take.
    */
-  private switchTo(state: CharacterState, resting: boolean): 'rest' | 'med' | null {
+  private switchTo(state: CharacterState, resting: boolean): DownVerb | null {
     const { hp, hpMax, mana, manaMax } = state.vitals;
     const wait = this.waitOf(state);
     const wanted = this.wantsRest(hp, hpMax, wait.health) && !this.refused.has('rest');
@@ -849,6 +869,70 @@ export class Recovery implements SessionModule {
   private medBeforeRest(state: CharacterState): boolean {
     if (!this.config.meditateFirst || !this.canMeditate(state)) return false;
     return this.below(state.vitals.mana, state.vitals.manaMax, 1);
+  }
+
+  /**
+   * Standing still and above every floor, the verb to be down with by the
+   * bigger gap (`idleVerb`), or null with nothing to rest for or no verb to
+   * rest with; undefined where the floors and stretches decide (the user,
+   * 2026-12-15). Health counts with `restBelow` on, mana with `restBelowMana`
+   * or meditating on. `med` is sent under either meditate switch, and a `med`
+   * already down (the player's) is kept. `heedPoison` false asks what the
+   * choice would be if the poison let the character rest.
+   */
+  private idleChoice(
+    state: CharacterState,
+    down: DownVerb | null,
+    heedPoison = true
+  ): DownVerb | null | undefined {
+    if (this.events.idle?.() !== true || this.belowAFloor(state)) return undefined;
+    const { hp, hpMax, mana, manaMax } = state.vitals;
+    const { restBelow, restBelowMana, useMeditate, meditateFirst } = this.config;
+    const restable = !this.refused.has('rest') && !(heedPoison && this.restIsPoisoned(state));
+    const switchedOn = useMeditate || meditateFirst || down === 'med';
+    const meditates = switchedOn && this.canMeditate(state);
+    const verb = idleVerb(
+      {
+        hp: restable && restBelow > 0 ? gapOf(hp, hpMax) : 0,
+        mana: meditates || restBelowMana > 0 ? gapOf(mana, manaMax) : 0,
+        meditates
+      },
+      down
+    );
+    return verb === 'rest' && !restable ? null : verb;
+  }
+
+  /** Under a figure that starts a stretch: `restBelow`, `restBelowMana`, a walk's or a monster's wait. */
+  private belowAFloor(state: CharacterState): boolean {
+    const { hp, hpMax, mana, manaMax } = state.vitals;
+    const wait = this.waitOf(state);
+    if (this.needed !== null && hp !== null && hp < this.needed) return true;
+    return (
+      this.below(hp, hpMax, this.config.restBelow) ||
+      this.below(hp, hpMax, wait.health) ||
+      this.below(mana, manaMax, this.config.restBelowMana) ||
+      this.below(mana, manaMax, wait.mana)
+    );
+  }
+
+  /** That the server refuses a poisoned character's rest, once per stretch of poison. */
+  private sayPoisoned(kind: DecisionKind): void {
+    if (this.saidPoisoned) return;
+    this.saidPoisoned = true;
+    this.events.notice?.(t('automation.recovery.restPoisoned'), kind);
+  }
+
+  /** The idle rest's ask; a rest for health lets the regeneration spell go first. */
+  private proposeIdle(verb: DownVerb, state: CharacterState): void {
+    const forHealth = verb === 'rest' && this.below(state.vitals.hp, state.vitals.hpMax, 1);
+    if (forHealth && !state.vitals.meditating) {
+      if (this.midChunk()) return;
+      this.events.beforeRest?.(state, this.ceiling());
+    }
+    const reason = forHealth
+      ? t('automation.recovery.reasonIdleHealth')
+      : t('automation.recovery.reasonIdleMana');
+    this.propose(verb, reason, 'rest-idle');
   }
 
   /** `wantsRest` for mana: `restBelowMana` starts a stretch and `restToMana` carries it (todo 825). */
