@@ -10027,6 +10027,9 @@ automation:
     followerWait: '{from} asked the party to wait.'
     followerHeld: '{from} is held and asked the party to wait.'
     ignoredParty: 'Not running @party from {from}: Ignore @party If Following is on.'
+    # An @do or @party whose text was only ^M (MegaMUD's Enter) and spaces.
+    emptyDo: 'Nothing to run in the @do from {from}.'
+    emptyParty: 'Nothing to run in the @party from {from}.'
     autoJoinInParty: '{from} invited this character; not joining, because it is already in a party.'
     autoJoinDenied: '{from} invited this character; not joining, because @join is denied to {from} by name.'
     autoJoinNotGranted:

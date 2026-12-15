@@ -2,17 +2,17 @@
  * A talk-box line that stands for several commands (todo 04), and a macro's
  * own text (todo 134).
  *
- * `;` separates commands, `6s` is `s` six times, and `2d,6s,3u` is three of
- * those in one piece. A comma only joins repeats: a piece whose every
- * comma-separated part is `<count><command>` is split, and anything else —
- * `say hi, all` — is one command with its comma. A `;` that opens a wink
- * (`;)`, and on a line that opens on a channel `;D` and `;P` too) is text,
- * never a separator (user, 2026-10-17). A macro written as a list holds one
- * command an entry (`pairs.ts` joins them a line each), and nothing in an
- * entry is split on `;`, so `gos gg ;)` stays one command. Pure, so the box
- * can decide with it which path a line takes and main can parse the same
- * line again rather than trust a list off the wire. `mudengine-ui` › *The
- * Talk card*.
+ * `;` and MegaMUD's `^M` separate commands, `6s` is `s` six times, and
+ * `2d,6s,3u` is three of those in one piece. A comma only joins repeats: a
+ * piece whose every comma-separated part is `<count><command>` is split, and
+ * anything else — `say hi, all` — is one command with its comma. A `;` that
+ * opens a wink (`;)`, and on a line that opens on a channel `;D` and `;P`
+ * too) is text, never a separator (user, 2026-10-17). A macro written as a
+ * list holds one command an entry (`pairs.ts` joins them a line each), and
+ * nothing in an entry is split on `;`, so `gos gg ;)` stays one command;
+ * `^M` still is. Pure, so the box can decide with it which path a line takes
+ * and main can parse the same line again rather than trust a list off the
+ * wire. `mudengine-ui` › *The Talk card*.
  */
 
 import { GUARD_FIELDS } from './rules';
@@ -66,14 +66,43 @@ function splitCommands(line: string): string[] {
   return pieces;
 }
 
+/** MegaMUD's Enter written into a macro or an `@do`: `enter portal^Mspit` is two commands. */
+const ENTER = '^M';
+
+/**
+ * A piece cut at every `^M`, up to a piece that opens on a channel, which
+ * keeps the rest: in `/myrd @do enter portal^Mspit` the `^M` is for Myrd's
+ * client to cut (Ray, 2026-12-14).
+ */
+function enterLines(piece: string): string[] {
+  const lines: string[] = [];
+  let rest = piece;
+  let at = rest.indexOf(ENTER);
+  while (at !== -1 && channelPrefix(rest.trimStart()) === null) {
+    lines.push(rest.slice(0, at));
+    rest = rest.slice(at + ENTER.length);
+    at = rest.indexOf(ENTER);
+  }
+  lines.push(rest);
+  return lines;
+}
+
+/** The commands an `@do` or `@party` asks for, cut at `^M` as MegaMUD cuts them; empty for none. */
+export function enteredCommands(text: string): string[] {
+  return enterLines(text)
+    .map((line) => line.trim())
+    .filter((line) => line.length > 0);
+}
+
 /**
  * The commands a line stands for, in order, or null where it is one command
  * with no directive in it, which the box sends exactly as typed. A line that
  * opens on a channel is split like any other: `.@do enter arch;par` says the
- * first and sends the second (user, 2026-10-17).
+ * first and sends the second (user, 2026-10-17). `^M` separates as `;` does,
+ * except in a piece that opens on a channel, which keeps its `^M`s.
  */
 export function parseMacro(line: string): MacroPiece[] | null {
-  const parts = splitCommands(line);
+  const parts = splitCommands(line).flatMap(enterLines);
   let directive = parts.length > 1;
   const steps: MacroPiece[] = [];
   for (const piece of parts) {
@@ -92,11 +121,7 @@ export function parseMacro(line: string): MacroPiece[] | null {
  */
 export function macroLines(text: string): MacroPiece[] {
   if (text.includes('\n')) {
-    return text
-      .split('\n')
-      .map((line) => line.trim())
-      .filter((line) => line.length > 0)
-      .flatMap(piecesOf);
+    return text.split('\n').flatMap(enteredCommands).flatMap(piecesOf);
   }
   const line = text.trim();
   if (line.length === 0) return [];

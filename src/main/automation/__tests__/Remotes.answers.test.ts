@@ -673,6 +673,35 @@ describe('answering the imperative ones', () => {
     expect(sent).toEqual(['go rift']);
   });
 
+  /* Ray, 2026-12-14: `/myrd @do enter portal^Mspit^Ma lich^M`, MegaMUD's Enter between commands. */
+  it('runs each command an @do or @party cuts at ^M, and answers the @do once', () => {
+    peers.onBlock(
+      said('conversation-telepath', 'Sesub', '@do enter portal^Mspit^Ma lich^M'),
+      who()
+    );
+    drain();
+    expect(sent).toEqual(['enter portal', 'spit', 'a lich', '/Sesub {ok}']);
+    sent.length = 0;
+    peers.onBlock(said('conversation-local', 'Swampfox', '@party go rift^Mn'), who());
+    drain();
+    expect(sent).toEqual(['go rift', 'n']);
+  });
+
+  it('says an @do or @party of nothing but ^M, and sends nothing', () => {
+    peers.onBlock(said('conversation-telepath', 'Sesub', '@do ^M ^M'), who());
+    peers.onBlock(said('conversation-local', 'Swampfox', '@party ^M'), who());
+    drain();
+    expect(sent).toEqual([]);
+    expect(notices).toContain(t('automation.remotes.emptyDo', { from: 'Sesub' }));
+    expect(notices).toContain(t('automation.remotes.emptyParty', { from: 'Swampfox' }));
+  });
+
+  it('keeps the ^M in an @do that telepaths an @do on, for the other client to cut', () => {
+    peers.onBlock(said('conversation-telepath', 'Sesub', '@do /Brakkle @do n^Ms'), who());
+    drain();
+    expect(sent).toEqual(['/Brakkle @do n^Ms', '/Sesub {ok}']);
+  });
+
   /*
    * The user, 2026-11-25: a grant is passed on. Rayzor's `/brakk @do .@ok`
    * has Brakkle say `@ok` in the room, and `@do /rayz @ok` telepaths it.

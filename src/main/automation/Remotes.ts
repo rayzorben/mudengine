@@ -124,6 +124,7 @@ import { RemoteAnswers } from './RemoteAnswers';
 import { answerUnknown, namesAPlayer, type UnknownRemoteDeps } from './UnknownRemote';
 import { tuning } from '../app/tuning';
 import { experienceOf } from '../../shared/experience';
+import { enteredCommands } from '../../shared/macro';
 import {
   experienceRate,
   statsScope,
@@ -1722,17 +1723,25 @@ export class Remotes implements SessionModule {
 
       case 'do': {
         if (command.argument === null) return;
+        const commands = enteredCommands(command.argument);
+        if (commands.length === 0) {
+          this.events.notice?.(t('automation.remotes.emptyDo', { from }), 'remote-do');
+          return;
+        }
         /*
          * Run as though typed, which is what the command means — so it goes in
          * at the band a typed command uses, and is never coalesced: two `@do`s
-         * are two decisions somebody made, however alike they look.
+         * are two decisions somebody made, however alike they look. `^M` is
+         * MegaMUD's Enter, so `@do enter portal^Mspit` is two commands.
          */
-        this.queue.enqueue({
-          command: command.argument,
-          priority: 'user',
-          reason: t('automation.remotes.reasonDo', { from }),
-          decision: 'remote-do'
-        });
+        for (const each of commands) {
+          this.queue.enqueue({
+            command: each,
+            priority: 'user',
+            reason: t('automation.remotes.reasonDo', { from }),
+            decision: 'remote-do'
+          });
+        }
         this.reply(from, '{ok}', prefix, 'remote-do');
         this.events.notice?.(
           t('automation.remotes.ranDo', { from, command: command.argument }),
@@ -1750,12 +1759,19 @@ export class Remotes implements SessionModule {
           this.events.notice?.(t('automation.remotes.ignoredParty', { from }), PARTY_CMD);
           return;
         }
-        this.queue.enqueue({
-          command: command.argument,
-          priority: 'movement',
-          reason: t('automation.remotes.reasonParty', { from }),
-          decision: PARTY_CMD
-        });
+        const commands = enteredCommands(command.argument);
+        if (commands.length === 0) {
+          this.events.notice?.(t('automation.remotes.emptyParty', { from }), PARTY_CMD);
+          return;
+        }
+        for (const each of commands) {
+          this.queue.enqueue({
+            command: each,
+            priority: 'movement',
+            reason: t('automation.remotes.reasonParty', { from }),
+            decision: PARTY_CMD
+          });
+        }
         this.events.notice?.(
           t('automation.remotes.ranParty', { from, command: command.argument }),
           PARTY_CMD
