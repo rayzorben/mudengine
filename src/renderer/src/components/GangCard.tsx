@@ -510,6 +510,7 @@ function GangCard({
               {
                 id: 'bg',
                 label: t('cards.gang.actions.askMembersTooltip'),
+                name: t('cards.gang.actions.askMembers'),
                 icon: 'users',
                 run: () => ask('bg')
               }

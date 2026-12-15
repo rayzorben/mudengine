@@ -1,6 +1,6 @@
 import { memo, useMemo, useState, type CSSProperties } from 'react';
 
-import BentoCard, { type CardAction, type CardChrome, type CardTab } from './BentoCard';
+import BentoCard, { type CardChrome, type CardTab, type HeadingAction } from './BentoCard';
 import { keepFocus } from '../lib/focus';
 import { t } from '../lib/i18n';
 import { checkedExp, type CharacterState } from '@shared/character';
@@ -242,7 +242,7 @@ function NavigationCard({
    * `nextStop` ignores the direction.
    */
   // On track, not moving: a party wait or an errand the client walks on from keeps Stop.
-  const controls: CardAction[] = [];
+  const controls: HeadingAction[] = [];
   if (movement.onTrack) {
     controls.push({
       id: 'stop',

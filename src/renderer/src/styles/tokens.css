@@ -253,6 +253,9 @@
   --dur-tint: 120ms;
   --dur-control: 180ms;
   --dur-surface: 260ms;
+  /* How long the pointer rests on a card's action column before it opens with
+     each control's name (Ray, 2026-12-14). */
+  --dur-card-side-open: 350ms;
   --dur-enter: 420ms;
   /* How long the Self card shows a figure's last move before it fades out. */
   --dur-change: 4s;

@@ -165,6 +165,7 @@ function PartyCard({
               {
                 id: 'leave',
                 label: t('cards.party.leaveAction'),
+                name: t('cards.party.leaveName'),
                 icon: 'popout',
                 run: () => ask('leave'),
                 danger: true

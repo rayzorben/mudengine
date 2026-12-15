@@ -1,4 +1,5 @@
 import type { CardAction } from './BentoCard';
+import { t } from '../lib/i18n';
 
 /**
  * The search glyph that folds a card's find row out and back.
@@ -19,6 +20,8 @@ export function findAction(
   return {
     id: 'find',
     label,
+    name: t('cards.chrome.name.find'),
+    tone: 'find',
     icon: 'search',
     pressed: finding || holding,
     run: () => {

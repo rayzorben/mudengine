@@ -102,6 +102,12 @@ export interface CardTab {
 export interface CardAction {
   id: string;
   label: string;
+  /**
+   * One or two words, shown beside the key when the action column opens
+   * (Ray, 2026-12-14): a player who does not know the glyph reads this, and
+   * `label` stays the tooltip.
+   */
+  name: string;
   icon: IconName;
   /**
    * @param anchor The control that ran it, for an action that opens something
@@ -119,7 +125,18 @@ export interface CardAction {
    * visible on the glyph that put it there and not only in what it hides.
    */
   pressed?: boolean;
+  /**
+   * What kind of control it is, which picks its key's hue in the action
+   * column (`data-tone`). None is the quiet grey; `danger` is red on its own.
+   */
+  tone?: CardTone;
 }
+
+/** The kinds of control a key's hue tells apart (`.card-side` in the stylesheet). */
+export type CardTone = 'close' | 'settings' | 'find' | 'size' | 'pin' | 'place';
+
+/** A control in the heading, drawn as a glyph with no name beside it. */
+export type HeadingAction = Omit<CardAction, 'name'>;
 
 export interface BentoCardProps {
   title: string;
@@ -218,7 +235,7 @@ export interface BentoCardProps {
    * beside the chip saying `running` or `stopped` (todo 05). They never fold,
    * and a rolled card keeps them, since the heading is all a rolled card is.
    */
-  headingActions?: CardAction[];
+  headingActions?: HeadingAction[];
   /**
    * Which card this is, for the layout to address it by.
    *
@@ -491,12 +508,23 @@ export default function BentoCard({
           {
             id: 'close',
             label: t('cards.chrome.closeEnlarged'),
+            name: t('cards.chrome.name.close'),
             icon: 'close' as const,
+            tone: 'close' as const,
             run: reduce
           }
         ]
       : onClose
-        ? [{ id: 'close', label: t('cards.chrome.close'), icon: 'close' as const, run: onClose }]
+        ? [
+            {
+              id: 'close',
+              label: t('cards.chrome.close'),
+              name: t('cards.chrome.name.close'),
+              icon: 'close' as const,
+              tone: 'close' as const,
+              run: onClose
+            }
+          ]
         : []),
     /*
      * Directly under the close, on every card, so it is learned once — and
@@ -510,7 +538,9 @@ export default function BentoCard({
           {
             id: 'settings',
             label: t('cards.chrome.settings'),
+            name: t('cards.chrome.name.settings'),
             icon: 'settings' as const,
+            tone: 'settings' as const,
             // Toggled, like the kebab: the gear is the way out of the panel as
             // well as the way in, and `Popup` deliberately does not count a
             // press on its own anchor as a click-away.
@@ -520,10 +550,28 @@ export default function BentoCard({
       : []),
     // Under the gear on a float, since a dragged float never docks.
     ...(onDock
-      ? [{ id: 'dock', label: t('cards.chrome.dock'), icon: 'dock' as const, run: onDock }]
+      ? [
+          {
+            id: 'dock',
+            label: t('cards.chrome.dock'),
+            name: t('cards.chrome.name.dock'),
+            icon: 'dock' as const,
+            tone: 'place' as const,
+            run: onDock
+          }
+        ]
       : []),
     ...(onFloat
-      ? [{ id: 'float', label: t('cards.chrome.float'), icon: 'popout' as const, run: onFloat }]
+      ? [
+          {
+            id: 'float',
+            label: t('cards.chrome.float'),
+            name: t('cards.chrome.name.float'),
+            icon: 'popout' as const,
+            tone: 'place' as const,
+            run: onFloat
+          }
+        ]
       : []),
     // Under the gear, so it is drawn on all but the shortest card.
     ...(onEnlarge
@@ -531,6 +579,8 @@ export default function BentoCard({
           {
             id: 'enlarge',
             label: enlarged ? t('cards.chrome.reduce') : t('cards.chrome.enlarge'),
+            name: enlarged ? t('cards.chrome.name.reduce') : t('cards.chrome.name.enlarge'),
+            tone: 'size' as const,
             // The glyph states which way the press goes, as the pin's does.
             icon: enlarged ? ('reduce' as const) : ('enlarge' as const),
             run: () => onEnlarge(!enlarged)
@@ -542,6 +592,8 @@ export default function BentoCard({
           {
             id: 'pin',
             label: pinned ? t('cards.chrome.unpin') : t('cards.chrome.pin'),
+            name: pinned ? t('cards.chrome.name.unpin') : t('cards.chrome.name.pin'),
+            tone: 'pin' as const,
             // The glyph states which way the press goes, as the label does.
             icon: pinned ? ('unpin' as const) : ('pin' as const),
             run: () => onPin(!pinned)
@@ -553,6 +605,8 @@ export default function BentoCard({
           {
             id: 'window',
             label: outside ? t('cards.chrome.backInside') : t('cards.chrome.ownWindow'),
+            name: outside ? t('cards.chrome.name.backInside') : t('cards.chrome.name.ownWindow'),
+            tone: 'place' as const,
             // The glyph states which way the press goes, as the pin's does.
             icon: outside ? ('popin' as const) : ('popout' as const),
             run: () => onWindow(!outside)
@@ -560,7 +614,15 @@ export default function BentoCard({
         ]
       : []),
     ...(copyable
-      ? [{ id: 'copy', label: t('cards.chrome.copy'), icon: 'copy' as const, run: copyCard }]
+      ? [
+          {
+            id: 'copy',
+            label: t('cards.chrome.copy'),
+            name: t('cards.chrome.name.copy'),
+            icon: 'copy' as const,
+            run: copyCard
+          }
+        ]
       : []),
     ...(actions ?? []),
     // And the shown face's own, last: the card's offer is about the card and
@@ -602,7 +664,8 @@ export default function BentoCard({
     if (step <= 0) return;
     const gap = Number.parseFloat(getComputedStyle(column).rowGap) || 0;
     const box = card.getBoundingClientRect();
-    const inset = column.getBoundingClientRect().top - box.top;
+    // The strip runs the card's height; the keys start an inset below its top.
+    const inset = button.getBoundingClientRect().top - box.top;
     const room = box.height - inset * 2;
     /*
      * Nothing to measure is not "no room": a card that is put away, on another
@@ -633,9 +696,9 @@ export default function BentoCard({
 
   /*
    * Unmeasured — the first paint, and a test environment with no layout — draws
-   * them all. The column is invisible until the card is pointed at, so a fold
-   * decided one frame later is never seen; erring the other way would hide
-   * controls on every card that was never measured.
+   * them all. A fold decided one frame later is one frame of keys drawn past
+   * the card's foot, which its own `overflow` clips; erring the other way
+   * would hide controls on every card that was never measured.
    */
   const visible = fits ?? column.length;
   const folded = column.length > visible;
@@ -872,7 +935,9 @@ export default function BentoCard({
               role="toolbar"
             >
               {headingActions.map((action) => (
-                <ActionGlyph action={action} className="card-heading-action" key={action.id} />
+                <ActionButton action={action} className="card-heading-action" key={action.id}>
+                  <Icon name={action.icon} />
+                </ActionButton>
               ))}
             </span>
           )}
@@ -944,31 +1009,24 @@ export default function BentoCard({
         </div>
 
         {/*
-        The action column. Quiet until the card is hovered, like the close was:
-        the rail is read far more often than it is operated on, and a column
-        of glyphs down every card is a toolbar. `card-close` keeps its class so
-        the smoke run and the styles that know it still find it.
+        The action column, drawn always and opened with each control's name
+        while pointed at (`.card-side` in the stylesheet says why).
       */}
         <div
           className="card-side"
           ref={side}
-          /*
-           * Held visible while something it opened is on screen. The column is
-           * quiet until the card is pointed at, and `:focus-within` cannot see a
-           * caret that has moved into a portal — so opening the settings panel or
-           * the kebab faded out the very control that closes it again.
-           * And while the card is enlarged, so its close is seen without a hover.
-           */
-          data-open={tuner !== null || more !== null || enlarged ? 'true' : undefined}
           role="toolbar"
           aria-label={t('cards.chrome.toolbarLabel', { cardTitle: title })}
         >
+          {/* `card-close` keeps its class so the smoke run and the styles that know it still find it. */}
           {drawn.map((action) => (
-            <ActionGlyph
+            <ActionButton
               action={action}
               className={`card-action${action.id === 'close' ? ' card-close' : ''}`}
               key={action.id}
-            />
+            >
+              <SideFace icon={action.icon} name={action.name} />
+            </ActionButton>
           ))}
           {showMore && (
             <button
@@ -991,7 +1049,7 @@ export default function BentoCard({
               title={t('cards.chrome.more')}
               type="button"
             >
-              <Icon name="more" />
+              <SideFace icon="more" name={t('cards.chrome.name.more')} />
             </button>
           )}
         </div>
@@ -1059,8 +1117,32 @@ export default function BentoCard({
   );
 }
 
-/** One `CardAction` as a glyph, in the action column or the heading. */
-function ActionGlyph({ action, className }: { action: CardAction; className: string }) {
+/**
+ * A control's name, hidden until the action column opens, then its tinted
+ * key. The name comes first so the key keeps its place at the right edge as
+ * the column widens to the left. The kebab wears it too.
+ */
+function SideFace({ name, icon }: { name: string; icon: IconName }) {
+  return (
+    <>
+      <span className="card-action-name">{name}</span>
+      <span className="card-key">
+        <Icon name={icon} />
+      </span>
+    </>
+  );
+}
+
+/** One action as a button, in the action column or the heading. */
+function ActionButton({
+  action,
+  className,
+  children
+}: {
+  action: HeadingAction;
+  className: string;
+  children: ReactNode;
+}) {
   return (
     <button
       aria-label={action.label}
@@ -1068,13 +1150,14 @@ function ActionGlyph({ action, className }: { action: CardAction; className: str
       className={className}
       data-action={action.id}
       data-danger={action.danger ? 'true' : undefined}
+      data-tone={action.tone}
       onClick={(event) => action.run(event.currentTarget)}
       // Chrome is read, not typed into.
       onMouseDown={keepFocus}
       title={action.label}
       type="button"
     >
-      <Icon name={action.icon} />
+      {children}
     </button>
   );
 }

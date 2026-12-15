@@ -1008,6 +1008,9 @@ function QuestCard({
                 label: showHidden
                   ? t('cards.quests.hideHidden')
                   : t('cards.quests.showHidden', { count: hiddenCount }),
+                name: showHidden
+                  ? t('cards.quests.hideHiddenName')
+                  : t('cards.quests.showHiddenName'),
                 run: () => setShowHidden(!showHidden)
               }
             ]

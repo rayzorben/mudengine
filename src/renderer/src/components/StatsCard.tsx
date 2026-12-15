@@ -854,6 +854,7 @@ function StatsCard({ baseline, character, onReset, session, ...chrome }: StatsCa
         {
           id: 'reset',
           label: t('cards.stats.resetAction'),
+          name: t('cards.stats.resetName'),
           icon: 'reset',
           // Nothing is lost by it — main's totals are untouched — so it is not
           // toned as danger. What it costs is the reading, and that comes back

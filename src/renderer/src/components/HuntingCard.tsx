@@ -172,7 +172,13 @@ function HuntingCard({
   ];
   const actions = useMemo(
     () => [
-      { id: 'notes', icon: 'help' as const, label: t('cards.hunting.notes.open'), run: openNotes }
+      {
+        id: 'notes',
+        icon: 'help' as const,
+        label: t('cards.hunting.notes.open'),
+        name: t('cards.hunting.notes.openName'),
+        run: openNotes
+      }
     ],
     [openNotes]
   );

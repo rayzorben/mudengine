@@ -302,6 +302,7 @@ function MapCard({
             {
               id: 'locate',
               label: t('cards.map.finder.locate'),
+              name: t('cards.map.finder.locateName'),
               icon: 'crosshair',
               run: locate,
               pressed: held
@@ -310,7 +311,15 @@ function MapCard({
     const build: CardAction[] =
       onBuild === null
         ? []
-        : [{ id: 'build', label: t('cards.map.buildAction'), icon: 'flag', run: onBuild }];
+        : [
+            {
+              id: 'build',
+              label: t('cards.map.buildAction'),
+              name: t('cards.map.buildName'),
+              icon: 'flag',
+              run: onBuild
+            }
+          ];
     return [find, ...recentre, ...build];
   }, [finding, held, here, locate, onBuild, openFinder, returnFocus]);
 

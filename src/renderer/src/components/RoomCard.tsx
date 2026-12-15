@@ -329,6 +329,7 @@ function RoomCard({
               {
                 id: 'locate',
                 label: t('cards.room.actions.askLocationTooltip'),
+                name: t('cards.room.actions.askLocation'),
                 icon: 'search',
                 run: () => locate()
               }

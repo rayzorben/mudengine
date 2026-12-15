@@ -1367,6 +1367,8 @@ function ConversationCard({
         {
           id: 'find',
           label: t('cards.talk.find'),
+          name: t('cards.chrome.name.find'),
+          tone: 'find',
           icon: 'search',
           run: () => {
             if (finding) {

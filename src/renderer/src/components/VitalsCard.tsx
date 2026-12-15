@@ -482,6 +482,7 @@ function VitalsCard({
               {
                 id: 'exp',
                 label: t('cards.vitals.askExpTooltip'),
+                name: t('cards.vitals.askExp'),
                 icon: 'reset',
                 run: () => ask('exp')
               }

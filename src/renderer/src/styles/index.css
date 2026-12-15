@@ -1155,6 +1155,10 @@ button.quest-banner-dismiss {
   --card-action: 18px;
   --card-side-gap: 2px;
   --card-side-inset: 6px;
+  /* The action column's keys (Ray, 2026-12-14, mockup B with A's colours). */
+  --card-key: 22px;
+  --card-key-gap: 4px;
+  --card-side-width: 32px;
 }
 
 /* A card with a font of its own declares the face and size again, since text
@@ -1210,7 +1214,7 @@ button.quest-banner-dismiss {
  * two cannot drift.
  */
 .card[data-rolled='true'] {
-  min-height: calc(var(--card-action) * 2 + var(--card-side-gap) + var(--card-side-inset) * 2);
+  min-height: calc(var(--card-key) * 2 + var(--card-key-gap) + var(--card-side-inset) * 2);
 }
 
 /* And the heading takes the floor's whole height, so its one row sits in the
@@ -11994,38 +11998,139 @@ button.shelf-tile:hover {
 /*
  * The action column: every card's controls, down its right edge.
  *
- * Close at the top, copy under it, then whatever the card itself can do, and a
- * kebab when there are more than fit. One place, the same place on every card,
- * so a control is learned once — the close used to sit in the header and copy
- * lived only on the right-click menu, which is an affordance you have to know
- * about. Quiet until the card is hovered, like the close was: the rail is read
- * far more often than it is operated on, and a column of glyphs down every
- * card is a toolbar.
+ * Close at the top, the gear under it, then whatever the card itself can do,
+ * and a kebab when there are more than fit. One place, the same place on every
+ * card, so a control is learned once.
+ *
+ * Drawn always, on a strip of its own, each control on a key tinted by what
+ * it does (Ray, 2026-12-14, mockup B with A's colours): players kept asking
+ * where a card's settings were, because the column was invisible until the
+ * card was pointed at and then drawn in the dimmest ink on the card. Pointing
+ * at the strip widens it to the left after `--dur-card-side-open`, and each
+ * key's name, one or two words, appears beside it on the same line; the key
+ * stays where it was. The delay keeps a pointer crossing the rail from opening
+ * every card it passes.
  */
 .card-side {
+  align-items: stretch;
+  background: var(--ink-raised);
+  border-left: 1px solid var(--ink-edge);
+  bottom: 0;
   display: flex;
   flex-direction: column;
-  gap: var(--card-side-gap);
-  opacity: 0;
+  gap: var(--card-key-gap);
+  min-width: var(--card-side-width);
+  padding: var(--card-side-inset) calc((var(--card-side-width) - var(--card-key) - 1px) / 2);
   position: absolute;
-  right: 4px;
-  top: var(--card-side-inset);
-  transition: opacity var(--dur-tint) var(--ease-out);
+  right: 0;
+  top: 0;
+  transition: box-shadow var(--dur-control) var(--ease-out);
   z-index: 2;
 }
 
-.card:hover .card-side,
-.card-side:focus-within,
-/* Its own panel is open, and that panel's caret is in a portal this cannot
-   see -- so the control that closes it again would fade out under the pointer. */
-.card-side[data-open='true'] {
-  opacity: 1;
+.card-side:empty {
+  display: none;
+}
+
+.card-side:hover,
+.card-side:focus-within {
+  box-shadow: var(--glass-shadow);
+  transition-delay: var(--dur-card-side-open);
 }
 
 /* The column overlays the right edge, so the heading and body keep clear of it. */
 .card > header,
 .card > .body {
-  padding-right: calc(var(--pad-card) + 16px);
+  padding-right: calc(var(--card-side-width) + 8px);
+}
+
+.card-side .card-action {
+  --hue: var(--text-lo);
+  background: transparent;
+  /* The base button's lift reads as a grey row once the column opens. */
+  box-shadow: none;
+  color: var(--text-hi);
+  font-size: var(--font-ui);
+  height: var(--card-key);
+  justify-content: flex-end;
+  width: auto;
+}
+
+.card-side .card-action-name {
+  max-width: 0;
+  opacity: 0;
+  overflow: hidden;
+  text-align: right;
+  transition:
+    max-width var(--dur-control) var(--ease-out),
+    margin var(--dur-control) var(--ease-out),
+    opacity var(--dur-control) var(--ease-out);
+  white-space: nowrap;
+}
+
+.card-side:hover .card-action-name,
+.card-side:focus-within .card-action-name {
+  margin-inline: 10px 8px;
+  max-width: 12em;
+  opacity: 1;
+  transition-delay: var(--dur-card-side-open);
+}
+
+.card-side .card-key {
+  align-items: center;
+  background: color-mix(in srgb, var(--hue) var(--tone-weak), var(--ink-card));
+  border: 1px solid color-mix(in srgb, var(--hue) var(--tone-strong), transparent);
+  border-radius: var(--r-chip);
+  color: color-mix(in srgb, var(--hue) 85%, var(--text));
+  display: flex;
+  flex: 0 0 auto;
+  height: var(--card-key);
+  justify-content: center;
+  transition:
+    background var(--dur-tint) var(--ease-out),
+    color var(--dur-tint) var(--ease-out);
+  width: var(--card-key);
+}
+
+.card-side .card-key .icon {
+  height: 13px;
+  stroke-width: 2;
+  width: 13px;
+}
+
+/* Each key's hue says what it does (`CardTone`); a control with no tone is grey. */
+.card-side .card-action:is([data-tone='close'], [data-danger='true']) {
+  --hue: var(--danger);
+}
+.card-side .card-action:is([data-tone='settings'], [data-tone='find']) {
+  --hue: var(--accent);
+}
+.card-side .card-action[data-tone='size'] {
+  --hue: var(--ok);
+}
+.card-side .card-action[data-tone='pin'] {
+  --hue: var(--marker);
+}
+.card-side .card-action[data-tone='place'] {
+  --hue: var(--pending);
+}
+
+.card-side .card-action[aria-pressed='true'] .card-key {
+  background: color-mix(in srgb, var(--hue) var(--tone-strong), var(--ink-card));
+}
+
+/* Under the pointer the key fills with its hue and its row takes a wash of it. */
+.card-side .card-action:hover,
+.card-side .card-action:focus-visible {
+  background: color-mix(in srgb, var(--hue) var(--tone), var(--ink-raised));
+  color: var(--text-hi);
+}
+
+.card-side .card-action:hover .card-key,
+.card-side .card-action:focus-visible .card-key {
+  background: var(--hue);
+  border-color: var(--hue);
+  color: var(--on-accent);
 }
 
 /* A card's glyph, in the action column, the heading, or as the roll toggle. */

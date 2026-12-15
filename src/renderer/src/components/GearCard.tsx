@@ -188,7 +188,15 @@ function GearCard({
 
   const refresh = useCallback(() => setAsked((n) => n + 1), []);
   const actions = useMemo(
-    () => [{ id: 'refresh', icon: 'reset' as const, label: t('cards.gear.refresh'), run: refresh }],
+    () => [
+      {
+        id: 'refresh',
+        icon: 'reset' as const,
+        label: t('cards.gear.refresh'),
+        name: t('cards.gear.refresh'),
+        run: refresh
+      }
+    ],
     [refresh]
   );
   const copyText = useCallback(() => gearCopyText(choices), [choices]);

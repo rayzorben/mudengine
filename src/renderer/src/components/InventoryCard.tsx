@@ -172,12 +172,14 @@ function InventoryCard({
     actions.push({
       id: 'equip-all',
       label: t('cards.inventory.equipAll'),
+      name: t('cards.inventory.equipAll'),
       icon: 'shirt',
       run: () => gear('equip-all')
     });
     actions.push({
       id: 'drop-all',
       label: t('cards.inventory.dropAll'),
+      name: t('cards.inventory.dropAll'),
       icon: 'trash',
       danger: true,
       run: () => gear('drop-all')

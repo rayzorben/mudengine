@@ -3297,6 +3297,7 @@ cards:
         stealth: 'Stealth'
     notes:
       open: 'How the numbers are made'
+      openName: Notes
       title: 'How the numbers are made, and where they can be wrong'
       priced:
         heading: 'What is priced'
@@ -3555,6 +3556,7 @@ cards:
       open: Open
       openTitle: Quests this character can do now; no step ahead wants a higher level
     hideHidden: Hide them again
+    hideHiddenName: Hide again
     hideOne: Hide {name}
     none: This realm has no quests the client can read. A realm converted before quests were
       supported shows none until it is converted again.
@@ -3692,6 +3694,7 @@ cards:
       # for the copy text and the find field.
       spellVerb: teaches
     showHidden: Show {count} hidden
+    showHiddenName: Show hidden
     showOne: Show {name} again
     # A quest tile (todo 38): the step further on that wants more levels, how
     # far off that is, and the foot when the quest pays this character nothing
@@ -3880,6 +3883,22 @@ cards:
     reduce: 'Reduce: put it back in its place'
     closeEnlarged: 'Close: put it back in its place'
     windowTitle: '{cardTitle}: {characterName}'
+    # The names beside the action column's keys while it is open: one or two
+    # words each, the tooltip above saying the rest.
+    name:
+      backInside: Back inside
+      close: Close
+      copy: Copy
+      dock: Dock
+      enlarge: Enlarge
+      find: Find
+      float: Float
+      more: More
+      ownWindow: Own window
+      pin: Pin
+      reduce: Reduce
+      settings: Settings
+      unpin: Unpin
   combat:
     badge:
       clear: clear
@@ -3954,6 +3973,7 @@ cards:
   gang:
     actions:
       askMembersTooltip: Request the gang member list (bg)
+      askMembers: Members
     badge:
       allowed: '{count} allowed'
       none: nothing shared
@@ -4189,6 +4209,7 @@ cards:
       fromAria: Route from
       fromPlaceholder: Route from which room?
       locate: Center on my room
+      locateName: My room
     # A route between the two rooms, shown a page at a time. The route is
     # cut where the map cannot draw the next step flat (up, down, a typed
     # exit, a portal or another map, or the line running off the map), and
@@ -4233,6 +4254,7 @@ cards:
     back: Back
     backTo: Back to {roomName}
     buildAction: Build a loop or route
+    buildName: Build
     centreFallback: the center
     legendBank: bank
     legendGated: gated
@@ -4567,6 +4589,7 @@ cards:
     hitBy: 'hit by {target}'
     level: 'level {level}'
     leaveAction: Leave Party
+    leaveName: Leave
     notYetListed: not yet listed
     ofMax: '{current}/{max}'
     sheetUnknown: '?'
@@ -5078,6 +5101,7 @@ cards:
   room:
     actions:
       askLocationTooltip: Ask the game where you are, quietly
+      askLocation: Locate
     badge:
       ambiguousMatches: '{count} matches'
       ambiguousTooltip: several rooms share this name and exit set
@@ -5801,6 +5825,7 @@ cards:
     perRoundLabel: Damage a round
     ratePerHour: '{value}/hr'
     resetAction: Reset Combat Statistics
+    resetName: Reset
     roundsPerKillLabel: Rounds per kill
     sneakLabel: Sneak
     swingsPerKillLabel: Swings per kill
@@ -5922,6 +5947,7 @@ cards:
       sneaking: sneaking
     emptyNotInRealm: Not in the realm yet.
     askExpTooltip: Read the experience table
+    askExp: Exp table
     expCaption: What each level costs
     expColumn:
       experience: Experience
