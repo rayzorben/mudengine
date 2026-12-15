@@ -3,16 +3,13 @@ import { describe, expect, it } from 'vitest';
 import { applyQuirks, splitTrailingEscape, DEFAULT_QUIRKS } from '../stream-quirks';
 
 describe('applyQuirks', () => {
-  it('pre-scrolls and homes the cursor around a clear-screen', () => {
-    const out = applyQuirks('before\x1b[2Jafter', DEFAULT_QUIRKS);
-    expect(out).toContain('\n\x1b[2J\x1b[H');
-    expect(out.startsWith('before\n')).toBe(true);
-    expect(out.endsWith('after')).toBe(true);
+  it('homes the cursor after a clear-screen and writes nothing before it', () => {
+    expect(applyQuirks('before\x1b[2Jafter', DEFAULT_QUIRKS)).toBe('before\x1b[2J\x1b[Hafter');
   });
 
   it('is a no-op when the quirk is disabled', () => {
     const input = 'a\x1b[2Jb';
-    expect(applyQuirks(input, { ...DEFAULT_QUIRKS, preScrollOnClear: false })).toBe(input);
+    expect(applyQuirks(input, { ...DEFAULT_QUIRKS, homeOnClear: false })).toBe(input);
   });
 });
 

@@ -460,6 +460,10 @@ export default function TerminalView({
       // the DOM and the rest in a circular buffer, so 100k lines costs memory
       // proportional to content, not to rendered nodes.
       scrollback: initial.current.scrollback,
+      // The realm's `ESC[2J` (the logo on entry, train stats) pushes the screen
+      // into the backscroll instead of erasing it: a relog kept nothing of the
+      // screen before it (Ray, 2026-12-15).
+      scrollOnEraseInDisplay: true,
       fontFamily: initial.current.fontStack,
       fontSize: initial.current.settings.font.size,
       lineHeight: 1,
