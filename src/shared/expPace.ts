@@ -86,6 +86,19 @@ export function expPace(
   return { kind, rate, normal, since, gainedAt: last.at, windowMs: tune.windowMs };
 }
 
+/** Whether two paces say the same: the watch reads a new one every minute, most of them equal. */
+export function samePace(a: ExpPace, b: ExpPace): boolean {
+  if (a.kind === 'unknown' || b.kind === 'unknown') return a.kind === b.kind;
+  return (
+    a.kind === b.kind &&
+    a.rate === b.rate &&
+    a.normal === b.normal &&
+    a.since === b.since &&
+    a.gainedAt === b.gainedAt &&
+    a.windowMs === b.windowMs
+  );
+}
+
 /** The rate now as a whole percent of the usual: the pill's tooltip and the alert say the same. */
 export function pacePercent(pace: Exclude<ExpPace, { kind: 'unknown' }>): number {
   return Math.round((pace.rate / pace.normal) * 100);

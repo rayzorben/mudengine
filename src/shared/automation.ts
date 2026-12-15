@@ -11,7 +11,7 @@
  */
 import { HELD_DEFAULTS, type ConfigSwitches, type HeldSwitches } from './automationSwitches';
 import type { CharacterState } from './character';
-import { UNKNOWN_PACE, type ExpPace } from './expPace';
+import { samePace, UNKNOWN_PACE, type ExpPace } from './expPace';
 import type { LaidSetting } from './extensions';
 import type { RoundTiming } from './roundTiming';
 import type { RuleFiring } from './rules';
@@ -241,6 +241,17 @@ export interface AutomationSnapshot {
   file: ConfigSwitches | null;
   /** The room's rounds and off-rounds (todo 154); null before a round is seen this connection. */
   rounds: RoundTiming | null;
+}
+
+/**
+ * Whether a trace says something a window reads of a character it does not
+ * have on screen: `pace` for the tab's exp/hr pill and the `exp-slow` alert,
+ * `away` for the desktop alerts. The rest of a trace is drawn by the
+ * character's own cards, so main sends it only where those are up
+ * (`WindowRegistry.toShowing`).
+ */
+export function readOffScreen(was: AutomationSnapshot | null, now: AutomationSnapshot): boolean {
+  return was === null || was.away !== now.away || !samePace(was.pace, now.pace);
 }
 
 export const EMPTY_AUTOMATION: AutomationSnapshot = {

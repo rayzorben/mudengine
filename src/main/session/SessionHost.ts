@@ -29,6 +29,7 @@ import { shownCommand } from '../automation/CommandQueue';
 import { WIRE_KINDS, activityLine } from '../../shared/debug';
 import type { Loop } from '../../shared/loops';
 import { saysMore, type CharacterState } from '../../shared/character';
+import { readOffScreen, type AutomationSnapshot } from '../../shared/automation';
 import { RATING_PENDING, type HuntRating } from './huntRater';
 import type { RoomReference } from '../../shared/world';
 import { hasSettingField, isPrinted, type DecisionKind } from '../../shared/decisionSettings';
@@ -66,7 +67,8 @@ import {
   type Addressed,
   type Notice,
   type SessionId,
-  type SessionSummary
+  type SessionSummary,
+  type ShownPush
 } from '../../shared/ipc';
 import { uiWords, type AppConfig, type ConfigSwitch } from '../../shared/config';
 import type { RealmWords } from '../../shared/profiles';
@@ -152,6 +154,8 @@ export interface SessionSlot {
   named: string | null;
   /** The character as the windows were last sent it, so one that says no more is not sent (`saysMore`). */
   shown: CharacterState | null;
+  /** The trace every window was last sent, so one moving nothing they read goes only where the character is on screen (`readOffScreen`). */
+  traced: AutomationSnapshot | null;
   /** Where `@relog` dials once its hang-up has closed the socket (todo 118); null otherwise. */
   redialTo: ConnectionTarget | null;
 }
@@ -430,6 +434,11 @@ export interface SessionHostOptions {
    * windows showing a view that reads every block of the character.
    */
   toBlockReaders: <T>(channel: string, message: Addressed<T>, readByAll: boolean) => void;
+  /**
+   * What only a character's own cards draw (`SHOWN_PUSHES`): the windows with
+   * it on screen, and every window when each reads what moved (`readByAll`).
+   */
+  toShowing: <T>(channel: ShownPush, message: Addressed<T>, readByAll: boolean) => void;
   /** Coalesced facts: routed to every window, which may render a tab for it. */
   toAll: (channel: string, payload: unknown) => void;
   notice: (notice: Notice) => void;
@@ -657,10 +666,13 @@ export class SessionHost {
         },
         automation: (snapshot) => {
           debug.automation(snapshot);
-          this.options.toAll(Push.automation, { session: id, payload: snapshot });
+          // Every window reads the pace and whether anyone is at the keyboard; the rest is the cards'.
+          const all = readOffScreen(slot.traced, snapshot);
+          if (all) slot.traced = snapshot;
+          this.options.toShowing(Push.automation, { session: id, payload: snapshot }, all);
         },
         verdict: (appraisal) =>
-          this.options.toAll(Push.verdict, { session: id, payload: appraisal }),
+          this.options.toShowing(Push.verdict, { session: id, payload: appraisal }, false),
         asks: (offers) => this.options.toAll(Push.asks, { session: id, payload: [...offers] }),
         statsBase: (base) => this.options.toAll(Push.statsBase, { session: id, payload: base }),
         switchAutomationNow: (name, on) => this.switchNow(id, name, on),
@@ -729,7 +741,8 @@ export class SessionHost {
         legRefused: (leg) => this.slots.get(id)?.capture?.legRefused(leg),
         learned: (discoveries) =>
           this.options.toAll(Push.learned, { session: id, payload: discoveries }),
-        finds: (finds) => this.options.toAll(Push.finds, { session: id, payload: finds }),
+        finds: (finds) =>
+          this.options.toShowing(Push.finds, { session: id, payload: finds }, false),
         shops: (shelves) => this.options.toAll(Push.shops, { session: id, payload: shelves }),
         reset: (notice) =>
           this.options.toAll(Push.characterReset, { session: id, payload: notice }),
@@ -795,6 +808,7 @@ export class SessionHost {
       debug,
       named: null,
       shown: null,
+      traced: null,
       realm: null,
       redialTo: null
     };
@@ -1027,7 +1041,9 @@ export class SessionHost {
     // the cards need telling: what they hold is the last realm's.
     const finds = this.options.findsFor?.(slot.id);
     const shops = this.options.shopsFor?.(slot.id);
-    if (finds) this.options.toAll(Push.finds, { session: slot.id, payload: [...finds.all] });
+    if (finds) {
+      this.options.toShowing(Push.finds, { session: slot.id, payload: [...finds.all] }, false);
+    }
     if (shops) this.options.toAll(Push.shops, { session: slot.id, payload: [...shops.all] });
   }
 

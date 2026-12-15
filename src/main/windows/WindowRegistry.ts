@@ -5,12 +5,14 @@
  * here, in tiers: `toAttached` for the byte stream; `toDiagnostics` and
  * `toDebugging` for the per-line feeds, each behind a flag of its own that the
  * window sets; `toBlockReaders` for a block, to every window where every
- * window reads it and else to those that said they read them all; `toAll` for
- * the coalesced facts the tab rail draws for every character. Not typed
+ * window reads it and else to those that said they read them all; `toShowing`
+ * for what only a character's own cards draw, to the windows with it on
+ * screen; `toAll` for the coalesced facts the tab rail draws for every
+ * character. Not typed
  * against Electron's `BrowserWindow`, so cross-talk between sessions is tested
  * without a browser. See mudengine-session › `parts/hosts.md` › *Who is sent a push*.
  */
-import type { Addressed, SessionId } from '../../shared/ipc';
+import type { Addressed, SessionId, ShownPush } from '../../shared/ipc';
 
 /** The part of a window this registry needs. `BrowserWindow` satisfies it. */
 export interface WindowLike {
@@ -28,6 +30,10 @@ interface Entry {
   debugging: boolean;
   /** The characters this window reads every block of (`Send.everyBlock`). */
   everyBlock: Set<SessionId>;
+  /** The characters this window has on screen (`Send.showing`). */
+  showing: Set<SessionId>;
+  /** Per character off screen, the channels of `toShowing` this window was not sent since it last held them. */
+  missed: Map<SessionId, Set<ShownPush>>;
 }
 
 export class WindowRegistry {
@@ -39,7 +45,9 @@ export class WindowRegistry {
       attached: new Set(),
       diagnostics: false,
       debugging: false,
-      everyBlock: new Set()
+      everyBlock: new Set(),
+      showing: new Set(),
+      missed: new Map()
     });
   }
 
@@ -74,12 +82,17 @@ export class WindowRegistry {
     return [...(this.entries.get(windowId)?.attached ?? [])];
   }
 
+  /** The attach that follows hands the window everything as it stands, so it has missed nothing. */
   attach(windowId: number, session: SessionId): void {
-    this.entries.get(windowId)?.attached.add(session);
+    const entry = this.entries.get(windowId);
+    entry?.attached.add(session);
+    entry?.missed.delete(session);
   }
 
   detach(windowId: number, session: SessionId): void {
-    this.entries.get(windowId)?.attached.delete(session);
+    const entry = this.entries.get(windowId);
+    entry?.attached.delete(session);
+    entry?.missed.delete(session);
   }
 
   /** Every window showing a session, so a pop-out knows whether it is the last. */
@@ -142,6 +155,46 @@ export class WindowRegistry {
   toBlockReaders<T>(channel: string, message: Addressed<T>, readByAll: boolean): void {
     for (const entry of this.live()) {
       if (readByAll || entry.everyBlock.has(message.session)) entry.window.send(channel, message);
+    }
+  }
+
+  /**
+   * A window put a character on screen, or took it off. Putting it on answers
+   * the channels of `toShowing` the window missed while it was off, which its
+   * caller sends as they stand now: a window that missed nothing is sent
+   * nothing, and a finds list of 500 KB is not sent again per change of tab.
+   */
+  setShowing(windowId: number, session: SessionId, on: boolean): readonly ShownPush[] {
+    const entry = this.entries.get(windowId);
+    if (entry === undefined) return [];
+    if (!on) {
+      entry.showing.delete(session);
+      return [];
+    }
+    entry.showing.add(session);
+    const owed = entry.missed.get(session);
+    entry.missed.delete(session);
+    return owed === undefined ? [] : [...owed];
+  }
+
+  /**
+   * What only a character's own cards draw (`SHOWN_PUSHES`): to the windows
+   * with it on screen, and to every window when `readByAll`. A window passed
+   * over is owed the channel when it puts the character on screen
+   * (`setShowing`). Nine characters' traces, fight results and finds went to
+   * every tab, each of which draws one character's (2026-12-15).
+   */
+  toShowing<T>(channel: ShownPush, message: Addressed<T>, readByAll: boolean): void {
+    const { session } = message;
+    for (const entry of this.live()) {
+      if (readByAll || entry.showing.has(session)) {
+        entry.window.send(channel, message);
+        entry.missed.get(session)?.delete(channel);
+        continue;
+      }
+      const missed = entry.missed.get(session);
+      if (missed === undefined) entry.missed.set(session, new Set([channel]));
+      else missed.add(channel);
     }
   }
 

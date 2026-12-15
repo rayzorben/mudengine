@@ -44,6 +44,7 @@ const api: WireApi = {
   diagnostics: (on: boolean) => ipcRenderer.send(Send.diagnostics, on),
   debugFeed: (on: boolean) => ipcRenderer.send(Send.debugFeed, on),
   everyBlock: (session: SessionId, on: boolean) => ipcRenderer.send(Send.everyBlock, session, on),
+  showing: (session: SessionId, on: boolean) => ipcRenderer.send(Send.showing, session, on),
 
   connect: (session, target?: ConnectionTarget) =>
     ipcRenderer.invoke(Invoke.connect, session, target),

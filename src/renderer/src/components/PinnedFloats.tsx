@@ -8,7 +8,10 @@ import FloatLayer from './FloatLayer';
 import { useCardLayout } from '../hooks/useCardLayout';
 import type { PinnedRenderer } from '../hooks/useCardRenderers';
 import { staysInView } from '../lib/cards';
+import { useShowing } from '../hooks/useShowing';
 import type { SessionId } from '@shared/ipc';
+
+const NOBODY: readonly SessionId[] = [];
 
 /**
  * Another character's pinned floats, drawn over the console beside the shown
@@ -41,6 +44,8 @@ function PinnedFloats({
     onStreamFloat(sid, hasStream);
     return () => onStreamFloat(sid, false);
   }, [sid, hasStream, onStreamFloat]);
+  // A card kept in view is this character on screen: main sends what its cards draw (`lib/showing.ts`).
+  useShowing(window.mudengine, layout.floats.some(staysInView) ? [sid] : NOBODY);
   return (
     <FloatLayer
       boxRef={boxRef}

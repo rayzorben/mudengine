@@ -31,6 +31,7 @@ const main = [
   'src/main/handlers/gearSetHandlers.ts',
   'src/main/handlers/questHandlers.ts',
   'src/main/handlers/findHandlers.ts',
+  'src/main/handlers/feedHandlers.ts',
   'src/main/handlers/huntHandlers.ts',
   'src/main/handlers/monsterRuleHandlers.ts',
   'src/main/handlers/partyHandlers.ts',

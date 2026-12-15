@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import { EMPTY_CHARACTER } from '../../../shared/character';
 import { EMPTY_AUTOMATION } from '../../../shared/automation';
-import { NO_BACKSCROLL, type BackscrollText } from '../../../shared/ipc';
+import { NO_BACKSCROLL, SHOWN_PUSHES, type BackscrollText } from '../../../shared/ipc';
 import { NO_LOOP } from '../../../shared/loops';
 import { NO_PLAYERS } from '../../../shared/players';
 import { IDLE_QUEST_RUN } from '../../../shared/quests';
@@ -11,7 +11,7 @@ import { EMPTY_ROOM_VERDICT } from '../../../shared/verdict';
 import { IDLE_WALK } from '../../../shared/walk';
 import { IDLE_CONNECTION, type ConnectionState, type TerminalMark } from '../../../shared/types';
 import { lineIdOf } from '../../../shared/stamps';
-import { attachSnapshot, type AttachSlot, type AttachSources } from '../attach';
+import { attachSnapshot, onScreen, type AttachSlot, type AttachSources } from '../attach';
 import { MarkBook } from '../MarkBook';
 
 const book = new MarkBook({ lines: 10 });
@@ -139,5 +139,20 @@ describe('attachSnapshot', () => {
     const answer = attachSnapshot(src, 'rayzor', 40);
     char.resolve(PAGE);
     expect((await answer).lowLives).toEqual(ask);
+  });
+
+  /* A window is kept sent these three only for a character it has on screen (`SHOWN_PUSHES`). */
+  it('reads a window putting the character on screen the three an attach reads it', async () => {
+    const char = loaded();
+    const { src } = sources(() => char.slot);
+    const answer = attachSnapshot(src, 'rayzor', 40);
+    char.resolve(PAGE);
+    const snapshot = await answer;
+
+    const shown = onScreen(char.manager);
+    expect(Object.keys(shown).sort()).toEqual(Object.keys(SHOWN_PUSHES).sort());
+    for (const [field, value] of Object.entries(shown)) {
+      expect(snapshot[field as keyof typeof shown]).toBe(value);
+    }
   });
 });

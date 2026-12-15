@@ -16,6 +16,7 @@ import { keepRoster } from '../lib/roster';
 import { NO_TALK_BACKLOG, talkAttached, withSaid, type TalkBacklog } from '../lib/talkBacklog';
 import { tuning } from '../lib/tuning';
 import { useTalkPages, type EarlierTalk } from './useTalkPages';
+import { useShowing } from './useShowing';
 import { talkKeepOf, type TalkKeep } from '@shared/talkLog';
 import { EMPTY_UNSEEN, mentionMissed, missed, nothingUnseen, type Unseen } from '../lib/unseen';
 import type { AlertRaiser } from './useAlerts';
@@ -208,7 +209,7 @@ function heard(
   };
 }
 
-/** The pushes the views are folded from: the bridge's subscriptions, and nothing it sends. */
+/** The pushes the views are folded from, and the three things the views ask of main. */
 export type ViewFeeds = Pick<
   IpcApi,
   | 'onState'
@@ -234,6 +235,7 @@ export type ViewFeeds = Pick<
   | 'onStatsBase'
   | 'resetStats'
   | 'talkPage'
+  | 'showing'
 >;
 
 /** What a card asks of the views, addressed at one character. */
@@ -378,6 +380,8 @@ export function useSessionViews(
       patchView(id, (v) => (nothingUnseen(v.unseen) ? v : { ...v, unseen: EMPTY_UNSEEN }));
     }
   }, [shown, patchView]);
+  // And main is told, which sends this window what only a shown character's cards draw.
+  useShowing(feeds, shown);
 
   const earlierTalk = useTalkPages(feeds, patchView);
   const cardAsks = useMemo<ViewAsks>(

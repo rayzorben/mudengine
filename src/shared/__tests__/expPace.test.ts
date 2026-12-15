@@ -1,6 +1,14 @@
 import { describe, expect, it } from 'vitest';
 
-import { expPace, normalRate, paceBehind, UNKNOWN_PACE, type ExpPaceTuning } from '../expPace';
+import {
+  expPace,
+  normalRate,
+  paceBehind,
+  samePace,
+  UNKNOWN_PACE,
+  type ExpPaceTuning
+} from '../expPace';
+import { EMPTY_AUTOMATION, readOffScreen } from '../automation';
 import { paceNotices } from '../characterNotices';
 import { NO_TALLY, type CombatTally, type ExperienceSample } from '../tally';
 
@@ -110,5 +118,27 @@ describe('paceNotices', () => {
   it('says nothing for a pace that is unknown or back to usual', () => {
     expect(paceNotices(slow, UNKNOWN_PACE, at(650), t)).toEqual([]);
     expect(paceNotices(slow, ok, at(650), t)).toEqual([]);
+  });
+});
+
+/* The tab's pill and the alerts read these two for a character the window does not have on screen. */
+describe('readOffScreen', () => {
+  const night = tally(yang(600, 120));
+  const ok = expPace(night, at(600), true, TUNE);
+  const slow = expPace(night, at(640), true, TUNE, ok);
+  const trace = { ...EMPTY_AUTOMATION, pace: ok };
+
+  it('is so for the first trace, a pace that moved, and anyone leaving the keyboard', () => {
+    expect(readOffScreen(null, trace)).toBe(true);
+    expect(readOffScreen(trace, { ...trace, pace: slow })).toBe(true);
+    expect(readOffScreen(trace, { ...trace, away: true })).toBe(true);
+    expect(readOffScreen({ ...trace, pace: UNKNOWN_PACE }, trace)).toBe(true);
+  });
+
+  it('is not so for a trace that moved only what the cards draw', () => {
+    const sent = [{ at: at(601), command: 'a rat', priority: 'combat' as const }];
+    // The same pace read again a minute later is a new object that says the same.
+    expect(readOffScreen(trace, { ...trace, sent, pace: { ...ok } })).toBe(false);
+    expect(samePace(UNKNOWN_PACE, { kind: 'unknown' })).toBe(true);
   });
 });

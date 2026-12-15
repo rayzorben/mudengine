@@ -793,7 +793,17 @@ export const Send = {
    * of an evening's play. Main sends a window the rest only while it says so
    * here, per character.
    */
-  everyBlock: 'client:every-block'
+  everyBlock: 'client:every-block',
+  /**
+   * Whether this window has a character on screen: in a pane, or with a card
+   * pinned or in a window of its own.
+   *
+   * Every window keeps a view of every character for the tab rail, but only
+   * a character's own cards draw its fight results, finds and decision trace
+   * (`SHOWN_PUSHES`). Main sends those to a window while it says so here, and
+   * sends them as they stand when it starts to.
+   */
+  showing: 'client:showing'
 } as const;
 
 /** Renderer -> main, request/response. */
@@ -1512,10 +1522,30 @@ export const Push = {
 
 /**
  * The pushes sent only to windows showing the session (`WindowRegistry.toAttached`),
- * the byte stream. A block goes to its readers (`toBlockReaders`), and every
- * other addressed push to every window.
+ * the byte stream. A block goes to its readers (`toBlockReaders`), what only a
+ * character's own cards draw to the windows with it on screen (`SHOWN_PUSHES`),
+ * and every other addressed push to every window.
  */
 export const ATTACHED_PUSHES: ReadonlySet<string> = new Set([Push.data, Push.marks]);
+
+/**
+ * The pushes only a window with the character on screen is sent
+ * (`WindowRegistry.toShowing`, `Send.showing`), by the attach field each
+ * fills: a window is sent all three as they stand when it puts a character on
+ * screen. The trace also goes to every window when it moves what the tab rail
+ * reads (`readOffScreen`).
+ */
+export const SHOWN_PUSHES = {
+  automation: Push.automation,
+  verdict: Push.verdict,
+  finds: Push.finds
+} as const satisfies Partial<Record<keyof AttachSnapshot, string>>;
+
+/** One of the three channels: what `toShowing` takes, so a fourth is added to the list first. */
+export type ShownPush = (typeof SHOWN_PUSHES)[keyof typeof SHOWN_PUSHES];
+
+/** What a window putting a character on screen is sent: each of `SHOWN_PUSHES` as it stands. */
+export type OnScreen = Pick<AttachSnapshot, keyof typeof SHOWN_PUSHES>;
 
 /** The lives the record last read, when, and the floor they are at. See `Push.lowLives`. */
 export interface LowLivesAsk {
@@ -1556,6 +1586,8 @@ export interface IpcApi {
   debugFeed(on: boolean): void;
   /** This window started or stopped showing a view that reads every block of a character. */
   everyBlock(session: SessionId, on: boolean): void;
+  /** This window put a character on screen, or took it off. */
+  showing(session: SessionId, on: boolean): void;
 
   /**
    * Dial a character.

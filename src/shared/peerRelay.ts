@@ -249,7 +249,9 @@ export const RELAY_SEND: { readonly [K in keyof typeof Send]: RelayRule } = {
   diagnostics: local,
   debugFeed: local,
   // The controller's own client sends its windows the blocks each reads; the sharer relays them all.
-  everyBlock: local
+  everyBlock: local,
+  // The same of what only a character's own cards draw (`SHOWN_PUSHES`).
+  showing: local
 };
 
 /**

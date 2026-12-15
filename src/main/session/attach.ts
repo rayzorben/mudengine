@@ -10,6 +10,7 @@ import {
   type AttachSnapshot,
   type BackscrollPage,
   type BackscrollText,
+  type OnScreen,
   type SessionId
 } from '../../shared/ipc';
 import { NO_TALK_PAGE } from '../../shared/talkLog';
@@ -69,6 +70,21 @@ export interface AttachSources {
   bossDue(session: SessionId): AttachSnapshot['bossDue'];
 }
 
+/**
+ * What only a window with the character on screen is kept sent
+ * (`SHOWN_PUSHES`), as it stands: part of an attach, and what a window is
+ * sent again when it puts the character on screen.
+ */
+export function onScreen(
+  manager: Pick<AttachView, 'automation' | 'appraisal' | 'foundHere'> | undefined
+): OnScreen {
+  return {
+    automation: manager?.automation ?? EMPTY_AUTOMATION,
+    verdict: manager?.appraisal.verdict ?? EMPTY_ROOM_VERDICT,
+    finds: manager?.foundHere ?? []
+  };
+}
+
 export async function attachSnapshot(
   sources: AttachSources,
   session: SessionId,
@@ -91,13 +107,11 @@ export async function attachSnapshot(
     players: manager?.players ?? NO_PLAYERS,
     walk: manager?.walkPush.progress ?? IDLE_WALK,
     loop: manager?.loops.progress ?? NO_LOOP,
-    automation: manager?.automation ?? EMPTY_AUTOMATION,
-    verdict: manager?.appraisal.verdict ?? EMPTY_ROOM_VERDICT,
+    ...onScreen(manager),
     asks: [...(manager?.appraisal.asks ?? [])],
     statsBase: manager?.statsBaseline.base ?? null,
     telnet: manager?.log ?? [],
     learned: manager?.learned ?? [],
-    finds: manager?.foundHere ?? [],
     shops: slot ? sources.shops(session) : [],
     lowLives: slot?.lowLives.open ?? null,
     questSaid: { ...(manager?.questProgress ?? {}) },

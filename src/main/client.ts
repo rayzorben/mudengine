@@ -180,7 +180,7 @@ import { SessionLaps } from './session/sessionLaps';
 import { SaneDefaultsWatch } from './session/SaneDefaultsWatch';
 import { handleSaneDefaults } from './session/saneDefaultsChannels';
 import { SessionHost, type SessionSlot } from './session/SessionHost';
-import { attachSnapshot } from './session/attach';
+import { attachSnapshot, onScreen } from './session/attach';
 import { WindowRegistry } from './windows/WindowRegistry';
 import { ClosedTabs } from './windows/ClosedTabs';
 import { Workspace } from './windows/Workspace';
@@ -198,6 +198,7 @@ import { handleQuestSteps } from './handlers/questHandlers';
 import { startUpdates, turnedAway, type Updates } from './update/updates';
 import { startControlApi, type ControlApi } from './api/ControlApi';
 import { handleFinds } from './handlers/findHandlers';
+import { handleFeeds } from './handlers/feedHandlers';
 import { claimHome, type HomeLock } from './app/homeLock';
 import type { Caller, Host } from './host/Host';
 import {
@@ -1998,6 +1999,7 @@ function createHost(): SessionHost {
     toDiagnostics: (channel, message) => windows.toDiagnostics(channel, message),
     toDebugging: (channel, message) => windows.toDebugging(channel, message),
     toBlockReaders: (channel, message, all) => windows.toBlockReaders(channel, message, all),
+    toShowing: (channel, message, all) => windows.toShowing(channel, message, all),
     toAll: (channel, payload) => windows.toAll(channel, payload),
     notice: pushNotice
   });
@@ -2097,23 +2099,14 @@ function registerIpc(): void {
     if (lost !== null) host?.get(session)?.capture?.lostEnter(lost);
   });
 
-  // Whether this window is showing the per-line diagnostics feed. Per window,
-  // like attachment: the flag lives in the registry so a destroyed window
-  // takes its interest with it.
-  on(Send.diagnostics, (caller, showing: boolean) => {
-    windows.setDiagnostics(caller.windowId, showing === true);
-  });
-
-  // The debug view's own feed. See `Send.debugFeed` for why it is not this
-  // window's diagnostics flag.
-  on(Send.debugFeed, (caller, showing: boolean) => {
-    windows.setDebugging(caller.windowId, showing === true);
-  });
-
-  // Which characters this window reads every block of: per window, as its feeds are.
-  on(Send.everyBlock, (caller, session: SessionId, reading: boolean) => {
-    if (typeof session === 'string')
-      windows.setEveryBlock(caller.windowId, session, reading === true);
+  // Which feeds and characters this window says it reads, and so which pushes it is sent.
+  handleFeeds({
+    transport: platform.transport,
+    windows,
+    onScreen: (id) => {
+      const manager = host?.get(id)?.manager;
+      return manager === undefined ? null : onScreen(manager);
+    }
   });
 
   // ------------------------------------------------------------- per session

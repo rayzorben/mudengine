@@ -110,6 +110,70 @@ describe('WindowRegistry', () => {
     expect(gameView.sent).toHaveLength(2);
   });
 
+  /* A tab was sent nine characters' traces, fight results and finds and draws one's (2026-12-15). */
+  it('sends what a character’s cards draw to the windows with it on screen', () => {
+    const registry = new WindowRegistry();
+    const showing = fakeWindow(1);
+    const elsewhere = fakeWindow(2);
+    registry.add(showing);
+    registry.add(elsewhere);
+    registry.setShowing(showing.id, 'thorn', true);
+
+    registry.toShowing('session:verdict', { session: 'thorn', payload: 'a fight' }, false);
+    registry.toShowing('session:verdict', { session: 'mara', payload: 'a fight' }, false);
+    // Positive control: the window with thorn on screen got thorn's, and nobody mara's.
+    expect(showing.sent).toEqual([
+      { channel: 'session:verdict', payload: { session: 'thorn', payload: 'a fight' } }
+    ]);
+    expect(elsewhere.sent).toHaveLength(0);
+
+    // A trace that moves what the tab rail reads is every window's.
+    registry.toShowing('automation:trace', { session: 'mara', payload: 'slow' }, true);
+    expect(showing.sent).toHaveLength(2);
+    expect(elsewhere.sent).toHaveLength(1);
+
+    // A window reading every block of a character does not have it on screen by that.
+    registry.setEveryBlock(elsewhere.id, 'thorn', true);
+    registry.toShowing('session:verdict', { session: 'thorn', payload: 'a fight' }, false);
+    expect(showing.sent).toHaveLength(3);
+    expect(elsewhere.sent).toHaveLength(1);
+
+    // And a character taken off screen stops them.
+    registry.setShowing(showing.id, 'thorn', false);
+    registry.toShowing('session:verdict', { session: 'thorn', payload: 'a fight' }, false);
+    expect(showing.sent).toHaveLength(3);
+  });
+
+  /* Festus's finds are 500 KB: sent on every change of tab they would cost more than they did. */
+  it('answers a window putting a character on screen only the channels it missed', () => {
+    const registry = new WindowRegistry();
+    const window = fakeWindow(1);
+    registry.add(window);
+
+    // Nothing was pushed while thorn was off screen, so nothing is owed.
+    expect(registry.setShowing(window.id, 'thorn', true)).toEqual([]);
+    registry.setShowing(window.id, 'thorn', false);
+
+    registry.toShowing('session:verdict', { session: 'thorn', payload: 'a fight' }, false);
+    registry.toShowing('session:verdict', { session: 'thorn', payload: 'another' }, false);
+    registry.toShowing('automation:trace', { session: 'thorn', payload: 'a cast' }, false);
+    registry.toShowing('world:finds', { session: 'mara', payload: [] }, false);
+    // A trace sent to every window is one this window holds.
+    registry.toShowing('automation:trace', { session: 'thorn', payload: 'slow' }, true);
+    expect(window.sent).toHaveLength(1);
+    expect(registry.setShowing(window.id, 'thorn', true)).toEqual(['session:verdict']);
+    // Owed once: on screen it is sent each as it comes.
+    registry.setShowing(window.id, 'thorn', false);
+    expect(registry.setShowing(window.id, 'thorn', true)).toEqual([]);
+
+    // An attach hands everything over as it stands, and a detach drops the view.
+    expect(registry.setShowing(window.id, 'mara', false)).toEqual([]);
+    registry.attach(window.id, 'mara');
+    expect(registry.setShowing(window.id, 'mara', true)).toEqual([]);
+    // And a window that is gone is owed nothing.
+    expect(registry.setShowing(99, 'thorn', true)).toEqual([]);
+  });
+
   it('stops delivering once a window detaches', () => {
     const registry = new WindowRegistry();
     const window = fakeWindow(1);

@@ -53,6 +53,8 @@ let attachedSends: Sent[] = [];
 let allSends: Sent[] = [];
 /** Each block pushed, and whether it was for every window or for those reading them all. */
 let blockSends: Array<Sent & { readByAll: boolean }> = [];
+/** Each push of what only a character's own cards draw, and whether it was for every window too. */
+let shownSends: Array<Sent & { readByAll: boolean }> = [];
 /**
  * How many times the roster was republished.
  *
@@ -82,6 +84,7 @@ beforeEach(async () => {
   attachedSends = [];
   allSends = [];
   blockSends = [];
+  shownSends = [];
   rosterPublishes = 0;
   notices = [];
   dialledRealms = [];
@@ -138,6 +141,7 @@ beforeEach(async () => {
     toDebugging: (channel, message) => attachedSends.push({ channel, message }),
     toBlockReaders: (channel, message, readByAll) =>
       blockSends.push({ channel, message, readByAll }),
+    toShowing: (channel, message, readByAll) => shownSends.push({ channel, message, readByAll }),
     toAll: (channel, payload) => {
       if (payload && typeof payload === 'object' && 'session' in payload) {
         allSends.push({ channel, message: payload as Addressed<unknown> });
@@ -315,6 +319,34 @@ describe('SessionHost', () => {
     expect(characters()).toHaveLength(held + 1);
     const last = characters()[held]!.message.payload as CharacterState;
     expect(last.vitals.hp).toBe(29);
+  });
+
+  /*
+   * A tab draws one character's trace, fight results and finds, and was sent
+   * nine characters' (2026-12-15). The tab rail reads the pace and whether
+   * anyone is at the keyboard for every character, so a trace moving those
+   * still goes to every window.
+   */
+  it('sends a trace to every window only when it moves what the tab rail reads', async () => {
+    await host!.connect('thorn', target());
+    await until(() => accepted.length === 1);
+    const traces = (): typeof shownSends =>
+      shownSends.filter((sent) => sent.channel === Push.automation);
+
+    // Dropping the typed lines publishes the trace, and moves nothing the tab rail reads.
+    host!.get('thorn')!.manager.dropTyped();
+    await until(() => traces().length >= 1);
+    // The first the windows hear of the character is every window's.
+    expect(traces()[0]).toMatchObject({ readByAll: true });
+    expect(traces()[0]!.message.session).toBe('thorn');
+
+    const before = traces().length;
+    host!.get('thorn')!.manager.dropTyped();
+    // Positive control: the trace was published again.
+    await until(() => traces().length > before);
+    expect(traces().at(-1)!.readByAll).toBe(false);
+    // And neither went the way the coalesced facts do.
+    expect(allSends.some((sent) => sent.channel === Push.automation)).toBe(false);
   });
 
   it('gives each session its own output, and never the other one', async () => {
