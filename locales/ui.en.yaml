@@ -8608,6 +8608,8 @@ automation:
     walkingOnSilent:
       '{who} did not say whether they carry {items} for {spell}, so the party walks on.
       Grant @stoppers or @have to this character on their client and they will be asked next time.'
+    walkingOnUnasked: '{who} is on another client and is not asked to use {items} against {spell}.
+      Walking on with them.'
     refusalStillLacks: '{who} still has none of {items} for {spell} after being given one.'
     refusalNoCounter: 'nothing within reach sells {items}, wanted for {spell}'
     refusalUnpriced: 'the price of {item} at {shop} is not known'

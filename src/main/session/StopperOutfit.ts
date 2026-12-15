@@ -41,8 +41,7 @@ export type OutfitWant = CarryQuestion & StoppingItems;
 
 /** A room spell's stopper as a want. */
 export function stopperWant(stopper: WayStopper): OutfitWant {
-  const { ownItems } = stopper;
-  return { ...wayQuestion(stopper), ...(ownItems === undefined ? {} : { ownItems }) };
+  return wayQuestion(stopper);
 }
 
 /** What `consider` decided: the walk may go, this has the character, or the walk is refused. */
@@ -78,6 +77,8 @@ interface Job {
   held: boolean;
   /** The wants whose silent members were said to be walked on with, by key, said once a walk. */
   readonly silentSaid: Set<string>;
+  /** The wants whose members on another client were said to be walked on with (`unasked`). */
+  readonly unaskedSaid: Set<string>;
   /** Asks for the walk again once everyone carries one. */
   retry(): void;
 }
@@ -139,7 +140,14 @@ export class StopperOutfit {
   ): OutfitVerdict {
     if (way.length === 0) return { kind: 'go' };
     if (this.busy) return { kind: 'refused', why: t('automation.stoppers.busy') };
-    const job: Job = { way: [...way], self, held: false, silentSaid: new Set(), retry };
+    const job: Job = {
+      way: [...way],
+      self,
+      held: false,
+      silentSaid: new Set(),
+      unaskedSaid: new Set(),
+      retry
+    };
     const said = this.decide(job, state);
     if (said === null) return { kind: 'go' };
     return this.busy ? { kind: 'held', said } : { kind: 'refused', why: said };
@@ -232,10 +240,13 @@ export class StopperOutfit {
     if (stopper === undefined) return this.done(job);
     const carrying = packRows(state.inventory);
     const selfLacks = job.self && !stopperHeld(stopper, carrying);
-    // A member is asked only for what the spell names: a ward is used by this client alone.
-    const leading = state.party.following === null && stopper.items.length > 0;
+    // Ward items are asked of members on this client, who answer by their own wards.
+    const leading = state.party.following === null && ownStoppers(stopper).length > 0;
     const members = leading ? partyMembers(state) : [];
-    const { asking, answers } = this.parts.stoppers.settle(stopper, members);
+    const { asking, answers, unasked } = this.parts.stoppers.settle(stopper, members);
+    const stopping = ownStoppers(stopper)
+      .map((item) => item.name)
+      .join(', ');
     if (asking.length > 0) {
       const said = this.phase.kind === 'asking' ? this.phase.said : null;
       job.held = true;
@@ -243,7 +254,7 @@ export class StopperOutfit {
       const line = t('automation.stoppers.asking', {
         who: asking.join(', '),
         spell: stopper.name,
-        items: stopper.items.map((item) => item.name).join(', ')
+        items: stopping
       });
       if (said !== stopper.key) this.parts.notice(line, KIND);
       return line;
@@ -256,14 +267,30 @@ export class StopperOutfit {
         t('automation.stoppers.walkingOnSilent', {
           who: silent.join(', '),
           spell: stopper.name,
-          items: stopper.items.map((item) => item.name).join(', ')
+          items: stopping
         }),
         KIND
       );
     }
-    const lacking = members.filter((who) => answers.get(who)?.kind === 'lacks');
-    // One copy for everybody where a member lacks one; this character's own ward otherwise.
-    const wanted = lacking.length > 0 ? stopper.items : ownStoppers(stopper);
+    // Only a ward stops it, and another client is never told to use one.
+    if (unasked.length > 0 && !job.unaskedSaid.has(stopper.key)) {
+      job.unaskedSaid.add(stopper.key);
+      this.parts.notice(
+        t('automation.stoppers.walkingOnUnasked', {
+          who: unasked.join(', '),
+          spell: stopper.name,
+          items: stopping
+        }),
+        KIND
+      );
+    }
+    const short = members.flatMap((who) => {
+      const answer = answers.get(who);
+      return answer?.kind === 'lacks' ? [{ who, wards: answer.wards }] : [];
+    });
+    const lacking = short.map((each) => each.who);
+    // One copy for everybody: a ward item only where it stops the spell for every member short.
+    const wanted = short.every((each) => each.wards) ? ownStoppers(stopper) : stopper.items;
     const items = wanted.map((item) => item.name).join(', ');
     if (this.phase.kind === 'confirming' && (selfLacks || lacking.length > 0)) {
       return this.refuse(

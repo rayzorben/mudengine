@@ -416,6 +416,11 @@ export interface RemoteEvents extends StandingRemoteEvents {
   quests?(): readonly Quest[] | null;
   /** The realm's spells that hand over a light, for `@light` (`world/castLights.ts`). */
   castLights?(): readonly CastLight[];
+  /**
+   * Whether `Wards` uses a carried ward item before the step in (`Wards.using`),
+   * for `@stoppers`' ward items; absent counts none.
+   */
+  wardsUsed?(): boolean;
   /** The client's update held for a party leader's `@update`; null before it is built. */
   partyUpdate?(): PartyUpdate | null;
 }
@@ -1605,7 +1610,9 @@ export class Remotes implements SessionModule {
         const asked = readStoppersAsked(command.argument);
         if (asked === null) return;
         // Which of the rows the listed pack holds; an unlisted pack is said, not `{no}`.
-        const body = formatStoppers(packRows(state.inventory), asked);
+        // A waterskin stops the desert only where `Wards` drinks it before the step in.
+        const wardsUsed = this.events.wardsUsed?.() ?? false;
+        const body = formatStoppers(packRows(state.inventory), asked, wardsUsed);
         if (body === null) {
           this.events.notice?.(t('automation.remotes.stoppersUnlisted', { from }), ANSWER);
           return;

@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { t } from '../../app/i18n';
 import { tuning } from '../../app/tuning';
+import type { StopperAnswer } from '../../automation/PartyStoppers';
 import { followStop, personStop, stoppedByPerson } from '../../automation/personStop';
 import { SessionSwitches } from '../../automation/SessionSwitches';
 import { runStarted } from '../../automation/walk/startWords';
@@ -194,7 +195,8 @@ function travel(
       stoppers: {
         settle: vi.fn<TravelParts['remotes']['stoppers']['settle']>(() => ({
           asking: [],
-          answers: new Map()
+          answers: new Map(),
+          unasked: []
         })),
         askWealth: vi.fn<TravelParts['remotes']['stoppers']['askWealth']>(() => true),
         purseOf: vi.fn<TravelParts['remotes']['stoppers']['purseOf']>(() => undefined),
@@ -883,7 +885,8 @@ describe('collecting before a walk', () => {
     vi.mocked(parts.roomHazards.stoppersAlong).mockReturnValue([river]);
     vi.mocked(parts.remotes.stoppers.settle).mockReturnValue({
       asking: ['Brakkle'],
-      answers: new Map()
+      answers: new Map(),
+      unasked: []
     });
     const route: Route = {
       steps: [
@@ -914,7 +917,8 @@ describe('collecting before a walk', () => {
     // Brakkle answers that he carries one: the leader's own is fetched.
     vi.mocked(parts.remotes.stoppers.settle).mockReturnValue({
       asking: [],
-      answers: new Map([['Brakkle', { kind: 'has', item: 690 } as const]])
+      answers: new Map([['Brakkle', { kind: 'has', item: 690 } as const]]),
+      unasked: []
     });
     moving.beforeWalkTick(state);
     expect(parts.itemErrand.collect).toHaveBeenCalledTimes(1);
@@ -1496,8 +1500,12 @@ describe('a walk through an exit that asks its item of everyone', () => {
     vi.mocked(made.parts.remotes.stoppers.settle).mockImplementation((_question, members) => ({
       asking: [],
       answers: new Map(
-        members.map((who) => [who, answer === 'has' ? { kind: 'has', item: 77 } : { kind: answer }])
-      )
+        members.map((who): [string, StopperAnswer] => [
+          who,
+          answer === 'has' ? { kind: 'has', item: 77 } : { kind: answer, wards: false }
+        ])
+      ),
+      unasked: []
     }));
     return made;
   }

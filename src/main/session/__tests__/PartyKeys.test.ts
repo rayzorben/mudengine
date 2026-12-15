@@ -62,7 +62,8 @@ beforeEach(() => {
     stoppers: {
       settle: (_question, members) => ({
         asking: asking.filter((who) => members.includes(who)),
-        answers: new Map([...answers].filter(([who]) => members.includes(who)))
+        answers: new Map([...answers].filter(([who]) => members.includes(who))),
+        unasked: []
       }),
       // A dropped answer is asked again, as `PartyStoppers.settle` does for one it no longer holds.
       drop: (who, question) => {
@@ -99,7 +100,7 @@ const has = (who: string): void => {
   asking = asking.filter((each) => each !== who);
 };
 const lacks = (who: string): void => {
-  answers.set(who, { kind: 'lacks' });
+  answers.set(who, { kind: 'lacks', wards: false });
   asking = asking.filter((each) => each !== who);
 };
 

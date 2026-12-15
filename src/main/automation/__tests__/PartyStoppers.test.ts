@@ -45,9 +45,74 @@ const heard = (from: string, text: string): boolean => party.heard(from, parseRe
 const went = (to: string, sent: string): Block =>
   ({ type: 'conversation-telepath', groups: { player: to, sent } }) as unknown as Block;
 
+/* Soul leading Rayzor and Yang, 2026-12-15: asked `@stoppers 1180`, the waterskins they carried left out. */
+describe('asking the party what stops the desert', () => {
+  const DESERT = wayQuestion({
+    spell: 683,
+    name: 'desert spell',
+    items: [{ id: 1180, name: 'sunstone wristband' }],
+    ownItems: [{ id: 283, name: 'waterskin' }]
+  });
+
+  it('asks a member on this client for the waterskin after the wristband, and reads it', () => {
+    party.settle(DESERT, ['Brakkle']);
+    expect(asked).toEqual(['Brakkle @stoppers 1180;283']);
+    heard('Brakkle', '{yes: 283}');
+    expect(party.settle(DESERT, ['Brakkle']).answers.get('Brakkle')).toEqual({
+      kind: 'has',
+      item: 283
+    });
+  });
+
+  it('reads {no} as a waterskin helping, and {no wards} as it not', () => {
+    party.settle(DESERT, ['Brakkle']);
+    heard('Brakkle', '{no}');
+    expect(party.settle(DESERT, ['Brakkle']).answers.get('Brakkle')).toEqual({
+      kind: 'lacks',
+      wards: true
+    });
+    party.forget('Brakkle');
+    party.settle(DESERT, ['Brakkle']);
+    heard('Brakkle', '{no wards}');
+    expect(party.settle(DESERT, ['Brakkle']).answers.get('Brakkle')).toEqual({
+      kind: 'lacks',
+      wards: false
+    });
+  });
+
+  it('asks anyone else for the wristband alone', () => {
+    party.settle(DESERT, ['Rand']);
+    expect(asked).toEqual(['Rand @have sunstone wristband']);
+  });
+
+  it('asks nobody else where only a ward stops it, and says who', () => {
+    const ward = { ...DESERT, items: [] };
+    expect(party.settle(ward, ['Rand'])).toEqual({
+      asking: [],
+      answers: new Map(),
+      unasked: ['Rand']
+    });
+    party.settle(ward, ['Brakkle']);
+    expect(asked).toEqual(['Brakkle @stoppers ;283']);
+  });
+
+  it('counts a waterskin handed to a member on this client as carried', () => {
+    party.gave('Brakkle', 283);
+    expect(party.settle(DESERT, ['Brakkle']).answers.get('Brakkle')).toEqual({
+      kind: 'has',
+      item: 283
+    });
+    expect(asked).toEqual([]);
+  });
+});
+
 describe('asking the party what stops the river', () => {
   it('asks a member on this client by row id, and reads which they carry', () => {
-    expect(party.settle(RIVER, ['Brakkle'])).toEqual({ asking: ['Brakkle'], answers: new Map() });
+    expect(party.settle(RIVER, ['Brakkle'])).toEqual({
+      asking: ['Brakkle'],
+      answers: new Map(),
+      unasked: []
+    });
     expect(asked).toEqual(['Brakkle @stoppers 690,691']);
     // Asked once while the question is out.
     expect(party.settle(RIVER, ['Brakkle']).asking).toEqual(['Brakkle']);
@@ -55,7 +120,8 @@ describe('asking the party what stops the river', () => {
     expect(heard('Brakkle', '{yes: 691}')).toBe(true);
     expect(party.settle(RIVER, ['Brakkle'])).toEqual({
       asking: [],
-      answers: new Map([['Brakkle', { kind: 'has', item: 691 }]])
+      answers: new Map([['Brakkle', { kind: 'has', item: 691 }]]),
+      unasked: []
     });
   });
 
@@ -79,7 +145,7 @@ describe('asking the party what stops the river', () => {
     now += DEFAULT_INTERNAL.tuning.remotes.stopperReplyMs;
     party.sweep(now);
     const { answers } = party.settle(RIVER, ['Rand', 'Soul', 'Brakkle']);
-    expect(answers.get('Rand')).toEqual({ kind: 'lacks' });
+    expect(answers.get('Rand')).toEqual({ kind: 'lacks', wards: false });
     expect(answers.get('Soul')).toEqual({ kind: 'silent' });
     expect(answers.get('Brakkle')).toEqual({ kind: 'silent' });
     expect(notices).toEqual([
@@ -119,7 +185,10 @@ describe('asking the party what stops the river', () => {
     party.settle(RIVER, ['Killa']);
     heard('Killa', '{no}');
     heard('Killa', '{no}');
-    expect(party.settle(RIVER, ['Killa']).answers.get('Killa')).toEqual({ kind: 'lacks' });
+    expect(party.settle(RIVER, ['Killa']).answers.get('Killa')).toEqual({
+      kind: 'lacks',
+      wards: false
+    });
     party.gave('Killa', 690);
     const asks = asked.length;
     expect(party.settle(RIVER, ['Killa']).answers.get('Killa')).toEqual({ kind: 'has', item: 690 });
@@ -131,7 +200,8 @@ describe('asking the party what stops the river', () => {
     });
     expect(party.settle(rapids, ['Killa'])).toEqual({
       asking: [],
-      answers: new Map([['Killa', { kind: 'has', item: 690 }]])
+      answers: new Map([['Killa', { kind: 'has', item: 690 }]]),
+      unasked: []
     });
     // A walk asking again after the Get (`PartyKeys.consider`) keeps the hand-over.
     party.drop('Killa', RIVER.key);

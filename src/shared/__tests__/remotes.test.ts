@@ -28,6 +28,7 @@ import {
   isRemoteTalk,
   parseRemoteReply,
   formatStoppers,
+  formatStoppersAsked,
   readStoppersAsked,
   readWhere,
   parseRoomAddress,
@@ -190,12 +191,29 @@ describe('reading another client’s reply', () => {
     expect(parseRemoteReply('{yes: 1}')).toEqual({ kind: 'yes', figure: 1 });
     expect(parseRemoteReply('{yes: 690}')).toEqual({ kind: 'yes', figure: 690 });
     expect(parseRemoteReply('{1234 copper}')).toEqual({ kind: 'wealth', copper: 1234 });
-    expect(formatStoppers([5, 1181, 690], [690, 691, 1181])).toBe('{yes: 690}');
-    expect(formatStoppers([5], [690])).toBe('{no}');
-    expect(formatStoppers(null, [690])).toBeNull();
-    expect(readStoppersAsked('690, 691,1181')).toEqual([690, 691, 1181]);
+    const river = { items: [690, 691, 1181], wards: [] };
+    expect(formatStoppers([5, 1181, 690], river, true)).toBe('{yes: 690}');
+    expect(formatStoppers([5], { items: [690], wards: [] }, true)).toBe('{no}');
+    expect(formatStoppers(null, river, true)).toBeNull();
+    expect(readStoppersAsked('690, 691,1181')).toEqual(river);
     expect(readStoppersAsked('raft')).toBeNull();
     expect(readStoppersAsked(null)).toBeNull();
+  });
+
+  /* Soul leading Rayzor and Yang into the desert, 2026-12-15: the waterskin after the `;`. */
+  it('counts a ward item only where wards are used', () => {
+    const desert = { items: [1180], wards: [283] };
+    expect(formatStoppersAsked(desert)).toBe('1180;283');
+    expect(formatStoppersAsked({ items: [690], wards: [] })).toBe('690');
+    expect(readStoppersAsked('1180;283')).toEqual(desert);
+    expect(readStoppersAsked(';283')).toEqual({ items: [], wards: [283] });
+    expect(readStoppersAsked('1180;283;5')).toBeNull();
+    expect(readStoppersAsked(';')).toBeNull();
+    expect(formatStoppers([283], desert, true)).toBe('{yes: 283}');
+    expect(formatStoppers([283], desert, false)).toBe('{no wards}');
+    expect(formatStoppers([], desert, true)).toBe('{no}');
+    expect(parseRemoteReply('{no wards}')).toEqual({ kind: 'no-wards' });
+    expect(formatStoppers([1180, 283], desert, false)).toBe('{yes: 1180}');
   });
 
   /* The mana field is optional for the same reason it is in the status line. */

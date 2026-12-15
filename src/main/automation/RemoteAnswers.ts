@@ -210,6 +210,7 @@ export class RemoteAnswers {
       case 'version':
       case 'where':
       case 'no':
+      case 'no-wards':
       case 'yes':
       case 'wealth':
         return null;

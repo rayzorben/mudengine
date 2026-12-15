@@ -306,6 +306,26 @@ describe('answering the questions MegaMUD 2.1 was seen to answer', () => {
     expect(notices).toContain(t('automation.remotes.stoppersUnlisted', { from: 'Rand' }));
   });
 
+  /* Soul's desert ask, 2026-12-15: a waterskin stops it only where this client's wards drink it. */
+  it('answers a ward item after the ; only where its wards are used', () => {
+    const listed = { ...EMPTY_CHARACTER.inventory, listedAt: 1, rows: [283] };
+    let used = true;
+    const warded = new Remotes(config, queue, { wardsUsed: () => used });
+    const ask = (): void => {
+      warded.onBlock(
+        said('conversation-telepath', 'Rand', '@stoppers 1180;283'),
+        who({ inventory: listed })
+      );
+      drain();
+    };
+    ask();
+    expect(sent).toEqual(['/Rand {yes: 283}']);
+    sent.length = 0;
+    used = false;
+    ask();
+    expect(sent).toEqual(['/Rand {no wards}']);
+  });
+
   it("answers @settings with this client's switches, on then off", () => {
     asked('@settings', who());
     expect(sent).toHaveLength(2);

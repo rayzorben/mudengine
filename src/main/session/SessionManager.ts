@@ -1231,7 +1231,7 @@ export class SessionManager {
       ...remoteHangUps(() => ({ safety: this.safety, teleport: this.fleeGoto }), sink),
       partyUpdate: () => sink.partyUpdate?.() ?? null,
       peer: (who) => recordOf(this.tracker.players, who),
-      ...partyRemotes(() => this.travel),
+      ...{ stats: this.statsBaseline, ...partyRemotes(() => this.travel) },
       pacingWord: (who, word, argument) => this.cures.memberSaid(who, word, argument),
       ...{ switchAutomation: (name, on) => this.switches.flip(name, on, switchNow) },
       ...{ heldSwitches: () => this.switches.snapshot, quests: () => this.world?.quests() ?? null },
@@ -1242,7 +1242,7 @@ export class SessionManager {
       ),
       // A blessed party member says the spell wore off; recast on the event.
       blessExpired: (from, spell) => this.blessings.onPeerExpired(from, spell),
-      ...{ stats: this.statsBaseline, ...lightRemoteEvents(() => this.world) },
+      ...{ ...lightRemoteEvents(() => this.world), wardsUsed: () => this.wards.using() },
       // A member's heal, decided now (a status line may be far off), under the heal's own guard.
       healRequested: (from) => {
         const state = this.acting();

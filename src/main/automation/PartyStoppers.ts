@@ -16,24 +16,45 @@ import { tuning } from '../app/tuning';
 import type { Block } from '../../shared/blocks';
 import type { NoticeSink } from '../../shared/decisionSettings';
 import { playerKey } from '../../shared/players';
-import type { RemoteReply } from '../../shared/remotes';
-import type { WayStopper } from '../world/navigation/stoppers';
+import { formatStoppersAsked, type RemoteReply } from '../../shared/remotes';
+import { ownStoppers, type WayStopper } from '../world/navigation/stoppers';
 
 /** Whether a member carries one of `items`, its answer kept under `key`; `name` is what the notices call it. */
 export interface CarryQuestion {
   key: string;
   name: string;
   items: ReadonlyArray<{ id: number; name: string }>;
+  /**
+   * The items whose use casts a ward against it (`WayStopper.ownItems`),
+   * asked only of a member who runs this client, whose own `Wards` uses one
+   * before the step in: the waterskin against the desert. Absent is none.
+   */
+  ownItems?: ReadonlyArray<{ id: number; name: string }>;
 }
 
 /** A way's spell as the question its stoppers answer. */
 export function wayQuestion(stopper: WayStopper): CarryQuestion {
-  return { key: `spell:${stopper.spell}`, name: stopper.name, items: stopper.items };
+  const { ownItems } = stopper;
+  return {
+    key: `spell:${stopper.spell}`,
+    name: stopper.name,
+    items: stopper.items,
+    ...(ownItems === undefined ? {} : { ownItems })
+  };
+}
+
+/** What stops the question's spell for a member: the items, and the ward items where `wards`. */
+function stoppingFor(question: CarryQuestion, wards: boolean): CarryQuestion['items'] {
+  return wards ? ownStoppers(question) : question.items;
 }
 
 export type StopperAnswer =
   | { kind: 'has'; item: number }
-  | { kind: 'lacks' }
+  /**
+   * `wards`: a ward item would stop it for them too, since they run this
+   * client and its wards are used (`{no}`, not `{no wards}`).
+   */
+  | { kind: 'lacks'; wards: boolean }
   /** No answer in time, the word refused, or the queue would not ask: not carried, as far as anyone knows. */
   | { kind: 'silent' };
 
@@ -74,18 +95,27 @@ export class PartyStoppers {
 
   /**
    * The members' answers to this question, asking each who has not answered
-   * and is not being asked. `asking` is who the caller still waits for.
+   * and is not being asked. `asking` is who the caller still waits for;
+   * `unasked` the members on another client where only a ward item stops it,
+   * since nothing tells that client to use one.
    */
   settle(
     question: CarryQuestion,
     members: readonly string[]
-  ): { asking: string[]; answers: Map<string, StopperAnswer> } {
+  ): { asking: string[]; answers: Map<string, StopperAnswer>; unasked: string[] } {
     const asking: string[] = [];
+    const unasked: string[] = [];
     const answers = new Map<string, StopperAnswer>();
     for (const who of members) {
       const key = playerKey(who);
+      const viaHave = !this.events.runsThisClient(who);
+      const stopping = stoppingFor(question, !viaHave);
+      if (stopping.length === 0) {
+        unasked.push(who);
+        continue;
+      }
       const given = this.handed.get(key);
-      const held = question.items.find((item) => given?.has(item.id) === true);
+      const held = stopping.find((item) => given?.has(item.id) === true);
       if (held !== undefined) {
         answers.set(who, { kind: 'has', item: held.id });
         continue;
@@ -99,11 +129,10 @@ export class PartyStoppers {
         asking.push(who);
         continue;
       }
-      const viaHave = !this.events.runsThisClient(who);
       if (this.send(who, question, 0, viaHave)) asking.push(who);
       else answers.set(who, this.record(who, question.key, { kind: 'silent' }));
     }
-    return { asking, answers };
+    return { asking, answers, unasked };
   }
 
   /** `@wealth` to a member, once per answer; whether it went or is out. */
@@ -147,7 +176,7 @@ export class PartyStoppers {
   used(who: string, question: CarryQuestion): void {
     this.drop(who, question.key);
     const given = this.handed.get(playerKey(who));
-    for (const item of question.items) given?.delete(item.id);
+    for (const item of stoppingFor(question, true)) given?.delete(item.id);
   }
 
   /** A reply from `from`, read against the question out to them. Whether it was read. */
@@ -165,14 +194,18 @@ export class PartyStoppers {
     switch (reply.kind) {
       case 'yes': {
         const item = viaHave ? question.items[index]?.id : reply.figure;
-        const named = item !== undefined && question.items.some((each) => each.id === item);
+        const named =
+          item !== undefined && stoppingFor(question, !viaHave).some((each) => each.id === item);
         this.record(from, question.key, named ? { kind: 'has', item } : { kind: 'silent' });
         return true;
       }
       case 'no':
         if (viaHave && index + 1 < question.items.length)
           this.send(from, question, index + 1, true);
-        else this.record(from, question.key, { kind: 'lacks' });
+        else this.record(from, question.key, { kind: 'lacks', wards: !viaHave });
+        return true;
+      case 'no-wards':
+        this.record(from, question.key, { kind: 'lacks', wards: false });
         return true;
       case 'refused':
         this.record(from, question.key, { kind: 'silent' });
@@ -231,7 +264,14 @@ export class PartyStoppers {
   private send(who: string, question: CarryQuestion, index: number, viaHave: boolean): boolean {
     const taken = viaHave
       ? this.events.ask(who, 'have', question.items[index]!.name)
-      : this.events.ask(who, 'stoppers', question.items.map((item) => item.id).join(','));
+      : this.events.ask(
+          who,
+          'stoppers',
+          formatStoppersAsked({
+            items: question.items.map((item) => item.id),
+            wards: (question.ownItems ?? []).map((item) => item.id)
+          })
+        );
     if (taken) {
       const out = { who, question, index, viaHave, at: this.now(), deliveredAt: null };
       this.pending.set(playerKey(who), out);

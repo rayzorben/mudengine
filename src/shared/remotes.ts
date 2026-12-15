@@ -147,7 +147,10 @@ export const REMOTE_NAMES = [
    * whether they carry any of the items that stop a room's spell on the way,
    * by realm row id: `@stoppers 690,691,1181,3609` for the Silver River's
    * raft, skiff, canoe and punt. `{yes: 690}` names the first carried,
-   * `{no}` none. A MegaMUD member is asked `@have <name>` per item instead.
+   * `{no}` none. After a `;`, the items whose use casts the ward, counted
+   * only by a member whose own wards are used: `@stoppers 1180;710`, the
+   * sunstone wristband, then the waterskin. A MegaMUD member is asked
+   * `@have <name>` per worn or carried item instead.
    */
   'stoppers',
   /*
@@ -801,6 +804,12 @@ export type RemoteReply =
   /** `{no}`: the answer to `@have` and `@stoppers` for nothing carried (captures/217). */
   | { kind: 'no' }
   /**
+   * `{no wards}`: `@stoppers`' answer from a member whose own wards are not
+   * used, asked about ward items too: nothing carried stops it, and a ward
+   * item would not either (`formatStoppers`).
+   */
+  | { kind: 'no-wards' }
+  /**
    * `{yes: 1}`: `@have`'s captured answer, the count; `{yes: 690}`:
    * `@stoppers`' answer, the item's row id (`formatStoppers`). Which it is
    * is the question's, so the reader keeps the figure and the asker reads it.
@@ -895,6 +904,7 @@ export function parseRemoteReply(message: string): RemoteReply | null {
   if (/^\{\s*none\s*\}$/i.test(text)) return { kind: 'none' };
   if (/^\{\s*failed\s*\}$/i.test(text)) return { kind: 'failed' };
   if (/^\{\s*no\s*\}$/i.test(text)) return { kind: 'no' };
+  if (/^\{\s*no wards\s*\}$/i.test(text)) return { kind: 'no-wards' };
   const yes = /^\{\s*yes:\s*(?<figure>\d+)\s*\}$/i.exec(text);
   if (yes?.groups) return { kind: 'yes', figure: Number(yes.groups['figure']) };
   const wealth = /^\{\s*(?<copper>\d+)\s+copper\s*\}$/i.exec(text);
@@ -1119,29 +1129,58 @@ export function formatHave(count: number): string {
 }
 
 /**
- * `@stoppers 690,691,1181,3609` read: the realm row ids asked about, in the
- * asker's order, or null where the argument is not a list of numbers.
+ * What `@stoppers` asks about, by realm row id in the asker's order: the
+ * items that stop the spell carried, and the items whose use casts its ward,
+ * which stop it only for a member whose own wards are used.
  */
-export function readStoppersAsked(argument: string | null): number[] | null {
+export interface StoppersAsked {
+  items: number[];
+  wards: number[];
+}
+
+/** `@stoppers 1180;710` written: the ward items after a `;`, left off where there are none. */
+export function formatStoppersAsked(asked: StoppersAsked): string {
+  const items = asked.items.join(',');
+  return asked.wards.length === 0 ? items : `${items};${asked.wards.join(',')}`;
+}
+
+/**
+ * `@stoppers 690,691,1181,3609` or `@stoppers 1180;710` read, or null where
+ * either list is not a list of numbers or the two are empty.
+ */
+export function readStoppersAsked(argument: string | null): StoppersAsked | null {
   if (argument === null) return null;
-  const ids = argument.split(',').map((word) => word.trim());
-  if (ids.length === 0 || ids.some((word) => !/^\d+$/.test(word))) return null;
-  return [...new Set(ids.map(Number))];
+  const [items = '', wards = '', ...rest] = argument.split(';');
+  if (rest.length > 0) return null;
+  const ids = (list: string): number[] | null => {
+    if (list.trim() === '') return [];
+    const words = list.split(',').map((word) => word.trim());
+    return words.some((word) => !/^\d+$/.test(word)) ? null : [...new Set(words.map(Number))];
+  };
+  const asked = { items: ids(items), wards: ids(wards) };
+  if (asked.items === null || asked.wards === null) return null;
+  if (asked.items.length + asked.wards.length === 0) return null;
+  return { items: asked.items, wards: asked.wards };
 }
 
 /**
  * `{yes: 690}` for the first of the asked rows a listed pack holds, in the
- * asker's order, else `{no}`: `@have`'s frame with the row id in place of the
- * count, since the asker wants to know which. Null for a pack nobody has
- * listed, which is not `{no}`: the responder says so instead.
+ * asker's order, the ward items only where `wardsUsed`, else `{no}`:
+ * `@have`'s frame with the row id in place of the count, since the asker
+ * wants to know which. `{no wards}` where ward items were asked and are not
+ * used, so the asker buys a worn one rather than a ward item. Null for a
+ * pack nobody has listed, which is not `{no}`: the responder says so instead.
  */
 export function formatStoppers(
   carrying: readonly number[] | null,
-  asked: readonly number[]
+  asked: StoppersAsked,
+  wardsUsed: boolean
 ): string | null {
   if (carrying === null) return null;
-  const held = asked.find((id) => carrying.includes(id));
-  return held === undefined ? '{no}' : `{yes: ${held}}`;
+  const counted = wardsUsed ? [...asked.items, ...asked.wards] : asked.items;
+  const held = counted.find((id) => carrying.includes(id));
+  if (held !== undefined) return `{yes: ${held}}`;
+  return wardsUsed || asked.wards.length === 0 ? '{no}' : '{no wards}';
 }
 
 /** How many of the realm's recent deaths `@death` tells (the user, 2026-10-29). */

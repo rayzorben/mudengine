@@ -90,6 +90,8 @@ let retried: number;
 let now: number;
 let forgotten: string[];
 let given: string[];
+/** The members on another client where only a ward stops the spell. */
+let unasked: string[];
 let outfit: StopperOutfit;
 let parts: StopperOutfitParts;
 
@@ -106,11 +108,13 @@ beforeEach(() => {
   now = START;
   forgotten = [];
   given = [];
+  unasked = [];
   parts = {
     stoppers: {
       settle: (_question, members) => ({
         asking: asking.filter((who) => members.includes(who)),
-        answers: new Map([...answers].filter(([who]) => members.includes(who)))
+        answers: new Map([...answers].filter(([who]) => members.includes(who))),
+        unasked: unasked.filter((who) => members.includes(who))
       }),
       askWealth: (who) => {
         sent.push(`${who} @wealth`);
@@ -203,7 +207,7 @@ describe('outfitting the party against the river', () => {
 
   it('walks on with a silent member while buying for one who said no', () => {
     answers.set('Brakkle', { kind: 'silent' });
-    answers.set('Soul', { kind: 'lacks' });
+    answers.set('Soul', { kind: 'lacks', wards: false });
     const party = leading({ rafts: 1 });
     const both = {
       ...party,
@@ -214,7 +218,7 @@ describe('outfitting the party against the river', () => {
   });
 
   it('buys a raft for a member who lacks one, hands it over here, and walks on without asking again', () => {
-    answers.set('Brakkle', { kind: 'lacks' });
+    answers.set('Brakkle', { kind: 'lacks', wards: false });
     const price = chargedInCopper(RAFT_COPPER, EMPTY_CHARACTER.progress.charm);
     expect(outfit.consider([RIVER], leading({ rafts: 1 }), false, retry)).toEqual({
       kind: 'held',
@@ -250,7 +254,7 @@ describe('outfitting the party against the river', () => {
   });
 
   it("buys this character's own copy too for a lap, and refuses where the purse is short", () => {
-    answers.set('Brakkle', { kind: 'lacks' });
+    answers.set('Brakkle', { kind: 'lacks', wards: false });
     outfit.consider([RIVER], leading(), true, retry);
     expect(fetched).toEqual([{ name: 'log raft', min: 2, max: 2, shop: 'Boat Launch' }]);
     outfit.abandon('test');
@@ -267,7 +271,7 @@ describe('outfitting the party against the river', () => {
   });
 
   it('waits for a member who is not here, and gives up naming them', () => {
-    answers.set('Brakkle', { kind: 'lacks' });
+    answers.set('Brakkle', { kind: 'lacks', wards: false });
     outfit.consider([RIVER], leading({ rafts: 1 }), false, retry);
     fetching = false;
     outfit.onCharacter(leading({ rafts: 2, here: [] }));
@@ -281,7 +285,7 @@ describe('outfitting the party against the river', () => {
   });
 
   it('has a member buy their own where this character cannot pay, at the counter, by @do', () => {
-    answers.set('Brakkle', { kind: 'lacks' });
+    answers.set('Brakkle', { kind: 'lacks', wards: false });
     const price = chargedInCopper(RAFT_COPPER, EMPTY_CHARACTER.progress.charm);
     const poor = leading({ rafts: 1, wealth: 10 });
     expect(outfit.consider([RIVER], poor, false, retry)).toEqual({
@@ -310,7 +314,7 @@ describe('outfitting the party against the river', () => {
   });
 
   it('refuses naming a member whose purse is short, or who never said', () => {
-    answers.set('Brakkle', { kind: 'lacks' });
+    answers.set('Brakkle', { kind: 'lacks', wards: false });
     const poor = leading({ rafts: 1, wealth: 10 });
     outfit.consider([RIVER], poor, false, retry);
     purses.set('Brakkle', 5);
@@ -346,8 +350,10 @@ describe('outfitting the party against the river', () => {
 /*
  * Soul, 2026-11-30: two waterskins bought for the saracen fortress, then
  * "nothing within reach sells sunstone wristband, which stop desert spell".
- * The skin is this character's own stopper, since its own `Wards` uses it;
- * a member is still asked only for what the spell names.
+ * The skin is this character's own stopper, since its own `Wards` uses it,
+ * and a member's who runs this client (Soul leading Rayzor and Yang,
+ * 2026-12-15: "nothing within reach sells sunstone wristband" at the General
+ * Store, all three carrying waterskins); a MegaMUD member's never.
  */
 describe('a spell this character wards off its own pack', () => {
   const DESERT = stopperWant({
@@ -385,10 +391,45 @@ describe('a spell this character wards off its own pack', () => {
     expect(fetched).toEqual([{ name: 'waterskin', min: 1, max: 1, shop: 'Village Store' }]);
   });
 
-  it('asks a member for the wristband alone, and refuses where nobody sells one', () => {
-    answers.set('Brakkle', { kind: 'lacks' });
-    const state = { ...leading(), inventory: { ...leading().inventory, rows: [283] } };
-    expect(outfit.consider([DESERT], state, true, retry).kind).toBe('refused');
+  const skinned = (): CharacterState => ({
+    ...leading(),
+    inventory: { ...leading().inventory, rows: [283] }
+  });
+
+  it('wants the wristband alone for a member no waterskin helps, and refuses where nobody sells one', () => {
+    // A MegaMUD member's last `@have`, or `{no wards}` from this client with Use Wards off.
+    answers.set('Brakkle', { kind: 'lacks', wards: false });
+    expect(outfit.consider([DESERT], skinned(), true, retry).kind).toBe('refused');
     expect(wanted).toEqual([[1180]]);
+  });
+
+  it('walks with a member of this client who carries a waterskin', () => {
+    answers.set('Brakkle', { kind: 'has', item: 283 });
+    expect(outfit.consider([DESERT], skinned(), true, retry)).toEqual({ kind: 'go' });
+  });
+
+  it('buys a waterskin for a member of this client who has none and uses wards', () => {
+    answers.set('Brakkle', { kind: 'lacks', wards: true });
+    expect(outfit.consider([DESERT], skinned(), true, retry).kind).toBe('held');
+    expect(wanted).toEqual([[1180, 283]]);
+    expect(fetched).toEqual([{ name: 'waterskin', min: 1, max: 1, shop: 'Village Store' }]);
+  });
+
+  it('names a member on another client only a ward would help, and walks on', () => {
+    const WARD = stopperWant({
+      spell: 683,
+      name: 'desert spell',
+      items: [],
+      ownItems: [{ id: 283, name: 'waterskin' }]
+    });
+    unasked = ['Brakkle'];
+    expect(outfit.consider([WARD], skinned(), true, retry)).toEqual({ kind: 'go' });
+    expect(notices).toEqual([
+      t('automation.stoppers.walkingOnUnasked', {
+        who: 'Brakkle',
+        spell: 'desert spell',
+        items: 'waterskin'
+      })
+    ]);
   });
 });
