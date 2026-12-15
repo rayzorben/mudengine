@@ -198,6 +198,10 @@ type MenaceParts = [
   MenaceState['fullName']
 ];
 
+/** What `weighVerdicts` weighs monsters against: its arguments after the monsters (`Errands.weighing`). */
+type Weighing =
+  Parameters<typeof weighVerdicts> extends [unknown, ...infer Against] ? Against : never;
+
 /** What `chooseAttackSpell` is handed about the caster, before a target. */
 export type CastingInput = KillCasting;
 
@@ -1074,15 +1078,34 @@ export class Errands implements SessionModule {
    * holds (`KeptRunner`). It prices the wanderers auto-combat would fight as
    * fights, and one the odds book has not run off the realm's numbers (the
    * user, 2026-11-03). Null while worldless.
+   *
+   * What it reads of the character is named by value: the state is a new
+   * object on every line that moves anything, 3.6 times a second for Festus,
+   * so a pricer kept by the state was made again for each of a route panel's
+   * reads (2026-12-14, 11.3 s for one on the hosted client). `fitness` is who
+   * the character is to a monster (`RunCharacter`'s standing); the weighing
+   * and the health are what an unrun fight is guessed from; the load and the
+   * Stealth are the run's own. The odds are named by the book they are read
+   * from (`opened`), and a fight that comes in is the pricer's to read
+   * (`fightsRun`).
    */
   private runnerNow(state: CharacterState): LairRunner | null {
     const parts = this.runParts(state, 'lairKnown');
     if (parts === null) return null;
     const fights = this.combatOn();
-    const read = [state, parts.world, tuning(), parts.movement, fights, parts.family];
-    const book = this.session.odds().fightsRun;
-    return this.runner.under([...read, parts.stepMs, parts.roundSeconds, book], () =>
-      lairRunner({ ...parts, fights, guess: this.fightGuesser(state) })
+    const weighing = this.weighing(state);
+    const health = state.vitals.hp;
+    const { encumbrance, encumbranceMax } = state.inventory;
+    const character = [this.fitness(state), keyJson(weighing), health, encumbrance, encumbranceMax];
+    const read = [parts.world, tuning(), parts.movement, fights, parts.family];
+    const run = [state.progress.stealthSkill, parts.stepMs, parts.roundSeconds];
+    return this.runner.under([...character, ...read, ...run, this.session.odds().opened], () =>
+      lairRunner({
+        ...parts,
+        fights,
+        guess: this.fightGuesser(health, weighing),
+        fightsRun: () => this.session.odds().fightsRun
+      })
     );
   }
 
@@ -1517,17 +1540,21 @@ export class Errands implements SessionModule {
   }
 
   /**
-   * The room appraisal's arithmetic on monsters, against the character as it
-   * stands: the sheet, the weapon and the class row read once, for every
-   * monster asked about after.
+   * What monsters are weighed against for the character as it stands: the
+   * sheet, the weapon and the class row, read once for every monster asked
+   * about after.
    */
-  private verdictsFor(state: CharacterState): (entities: readonly MobEntity[]) => Verdict[] {
+  private weighing(state: CharacterState): Weighing {
     const { combat, magery, crits, rounds, family, attack } = this.realmClass();
-    const menace = this.menacePlayer(state);
     const sheet = prowessSheetOf(state, { combat, magery, crits, rounds });
     const weapon = wieldedWeapon(state.inventory.items);
-    return (entities) =>
-      weighVerdicts(entities, menace, tuning().menace, sheet, weapon, family, attack);
+    return [this.menacePlayer(state), tuning().menace, sheet, weapon, family, attack];
+  }
+
+  /** The room appraisal's arithmetic on monsters, against the character as it stands (`weighing`). */
+  private verdictsFor(state: CharacterState): (entities: readonly MobEntity[]) => Verdict[] {
+    const weighing = this.weighing(state);
+    return (entities) => weighVerdicts(entities, ...weighing);
   }
 
   /**
@@ -1536,12 +1563,13 @@ export class Errands implements SessionModule {
    * (`Verdict.cost`, a bound, so it errs toward danger) over the health the
    * character has now, at most one. Null where either is unread.
    */
-  private fightGuesser(state: CharacterState): (mob: MobEntity) => number | null {
-    const health = state.vitals.hp;
+  private fightGuesser(
+    health: number | null,
+    weighing: Weighing
+  ): (mob: MobEntity) => number | null {
     if (health === null || !(health > 0)) return () => null;
-    const verdicts = this.verdictsFor(state);
     return (mob) => {
-      const cost = verdicts([mob])[0]?.cost?.value ?? null;
+      const cost = weighVerdicts([mob], ...weighing)[0]?.cost?.value ?? null;
       return cost === null ? null : Math.min(1, Math.max(0, cost / health));
     };
   }

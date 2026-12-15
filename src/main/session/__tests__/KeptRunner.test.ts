@@ -19,7 +19,7 @@ describe('the run pricer kept while what it reads holds', () => {
     const kept = new KeptRunner();
     const make = vi.fn(pricer);
     const first = kept.under([state, true, 'book|3'], make);
-    // A state equal in every field is still a new state: something it holds may have moved.
+    // An object equal in every field is still another object: something it holds may have moved.
     expect(kept.under([{ ...state }, true, 'book|3'], make)).not.toBe(first);
     expect(kept.under([{ ...state }, true, 'book|4'], make)).not.toBe(first);
     expect(make).toHaveBeenCalledTimes(3);

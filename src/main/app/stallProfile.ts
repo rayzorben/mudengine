@@ -21,6 +21,13 @@ export interface Stall {
 
 const BREAKS = new Set(['(idle)']);
 const NOT_WORK = new Set(['(root)', '(program)', '(idle)']);
+/** V8's name for its collector's samples: a frame of its own, in no file. */
+const COLLECTOR = '(garbage collector)';
+
+/** The share of a stall's samples the collector ran in; 0 where it is not among the stall's top frames. */
+export function collectorShare(stall: Stall): number {
+  return stall.top.find((each) => each.frame === COLLECTOR)?.share ?? 0;
+}
 
 /** A frame as a summary line names it: the function, the file and the line. */
 function frameLabel(callFrame: CpuProfile['nodes'][number]['callFrame']): string {

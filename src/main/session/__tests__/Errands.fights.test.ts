@@ -105,8 +105,10 @@ function book() {
           inputs.asked += 1;
           return inputs.goblin;
         },
+        // As `OddsBook.opened`: one book, open throughout.
+        opened: 1,
         // As `OddsBook.fightsRun`: it moves when a fight comes in.
-        fightsRun: inputs.goblin.kind
+        fightsRun: inputs.goblin.kind === 'run' ? 1 : 0
       }),
       spent: () => [],
       notice: () => undefined
@@ -190,23 +192,47 @@ describe('fights on a route, through `Errands`', () => {
     expect(roadDeath(health(1))).toBe(WANDERER_CHANCE);
   });
 
-  /* Each search a press ran read every room's monsters again (2026-12-07). */
-  it('reads a room’s monsters once while the state, the switch and the book hold', () => {
+  /*
+   * Each search a press ran read every room's monsters again (2026-12-07), and
+   * so did each read of the route panel, the state being a new object on every
+   * line that moves anything (2026-12-14).
+   */
+  it('reads a room’s monsters once while what the run reads of the character, the switch and the book hold', () => {
     const { inputs, roadDeath } = book();
-    const unrun = roadDeath(STANDING);
+    inputs.goblin = { kind: 'pending' };
+    const pending = roadDeath(STANDING);
     expect(inputs.asked).toBe(1);
-    expect(roadDeath(STANDING)).toBe(unrun);
+    expect(roadDeath(STANDING)).toBe(pending);
+    // Another state object with the same figures, and one a line moved nothing the run reads on.
+    expect(roadDeath({ ...STANDING })).toBe(pending);
+    expect(roadDeath({ ...STANDING, vitals: { ...STANDING.vitals, mana: 3 } })).toBe(pending);
     expect(inputs.asked).toBe(1);
-    // The book takes the goblin's fight: read again, and priced by it.
+    // The book takes the goblin's fight: the room is read again, and priced by it.
     inputs.goblin = RUN;
-    expect(roadDeath(STANDING)).toBeCloseTo(WANDERER_CHANCE * 0.5);
+    expect(roadDeath({ ...STANDING })).toBeCloseTo(WANDERER_CHANCE * 0.5);
     expect(inputs.asked).toBe(2);
-    // A new state, equal or not, and the switch: read again each time.
-    roadDeath({ ...STANDING });
+    // A fight the book holds does not change: another coming in reads this room no more.
+    expect(roadDeath({ ...STANDING })).toBeCloseTo(WANDERER_CHANCE * 0.5);
+    expect(inputs.asked).toBe(2);
+    // The health, the load, the Stealth and the switch: read again each time.
+    roadDeath(health(100));
     expect(inputs.asked).toBe(3);
+    roadDeath({ ...STANDING, inventory: { ...STANDING.inventory, encumbrance: 500 } });
+    expect(inputs.asked).toBe(4);
+    roadDeath({ ...STANDING, progress: { ...STANDING.progress, stealthSkill: 40 } });
+    expect(inputs.asked).toBe(5);
     inputs.combat = false;
     roadDeath(STANDING);
-    expect(inputs.asked).toBe(4);
+    expect(inputs.asked).toBe(6);
+  });
+
+  it('reads a room again for a character a monster or a fight weighs differently', () => {
+    const { inputs, roadDeath } = book();
+    roadDeath(STANDING);
+    expect(inputs.asked).toBe(1);
+    // A level gained moves what a fight costs (`fitness`).
+    roadDeath({ ...STANDING, progress: { ...STANDING.progress, level: 11 } });
+    expect(inputs.asked).toBe(2);
   });
 
   it('guesses nothing for health at nought or unread', () => {

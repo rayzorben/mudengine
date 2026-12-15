@@ -1284,10 +1284,16 @@ export class Travel implements SessionModule {
      * better half of this: the pack holds what the door wanted, so the
      * router no longer walls it and the plan it draws may be the short
      * one the player was refused before.
+     *
+     * Read as the panel's first read is (`RouteOptions.first`): the way and
+     * the most direct way are all that is read of it below, and this runs
+     * inside the line that ended the errand (441 ms on the hosted client for
+     * the ways nobody was shown, 2026-12-14).
      */
     const owed = route.steps.at(-1);
     if (owed === undefined) return null;
-    const drawn = this.errands.planFromHere(owed.to, { alternatives: true }, 'walk');
+    const first = { alternatives: true, first: true };
+    const drawn = this.errands.planFromHere(owed.to, first, 'walk');
     if (typeof drawn === 'string') return drawn;
     const round = this.directAgain(route, drawn);
     // Still one short of where the press stopped before (todo 157): `owed` is
@@ -2851,9 +2857,13 @@ export class Travel implements SessionModule {
     if (here === null || start === null || here === start) return this.started(route, run);
 
     const destination = stopBefore ?? route.steps[route.steps.length - 1]!.to;
-    // Drawn for a reader, like the plan it replaces: the panel shows this one,
-    // and a plan without its walls and hazards would compare as asking less.
-    const plan = this.errands.planFromHere(destination, { alternatives: true }, 'walk');
+    const read = (first: boolean): Route | string =>
+      this.errands.planFromHere(destination, { alternatives: true, first }, 'walk');
+    // Drawn for a reader, like the plan it replaces: a plan without its walls
+    // and hazards would compare as asking less. As the panel's first read
+    // (`RouteOptions.first`), which is all a walk reads; the ways beside it
+    // are planned below, only where the panel shows the plan again.
+    const plan = read(true);
     if (typeof plan === 'string') return { refused: plan };
     // The most direct way again, where that is the way the press was on: a
     // refused plan may still carry one. A key it newly fetches is a demand below.
@@ -2863,7 +2873,11 @@ export class Travel implements SessionModule {
     if (walked.steps.length === 0) return { refused: t('automation.walk.alreadyThere') };
 
     const demands = newDemands(route, walked);
-    if (demands.length > 0) return { replanned: { route: plan, demands } };
+    if (demands.length > 0) {
+      // The panel shows this one: every way beside it, as its whole read has them.
+      const whole = read(false);
+      return { replanned: { route: typeof whole === 'string' ? plan : whole, demands } };
+    }
     // Said out loud, like every other fallback: the steps about to be walked
     // are not the steps that were read, however small the difference.
     this.session.notice(

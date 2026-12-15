@@ -56,7 +56,7 @@ const errands = (wardsUsed: boolean, spent: string[] = []): Errands =>
       config: () => DEFAULT_CONFIG.automation,
       family: () => 'majormud',
       // As the odds book with the character's figures unread: nothing run.
-      odds: () => ({ fightsRun: '-' }),
+      odds: () => ({ opened: 0, fightsRun: 0 }),
       spent: () => spent,
       notice: () => undefined
     } as unknown as ErrandsSession

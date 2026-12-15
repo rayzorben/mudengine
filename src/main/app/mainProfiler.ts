@@ -12,15 +12,9 @@
  */
 import { Session, console as inspectorConsole } from 'node:inspector';
 
+import { ask } from './inspectorAsk';
 import { tuning } from './tuning';
 import type { CpuProfile, ProfilerPort } from '../../shared/profiler';
-
-/** One inspector command, awaited: its failure is the caller's. */
-function post(session: Session, method: string, params?: object): Promise<void> {
-  return new Promise((resolve, reject) => {
-    session.post(method, params, (error) => (error ? reject(error) : resolve()));
-  });
-}
 
 /** The profile a finished console profile carries, or null where the announcement is not one. */
 function profileOf(params: unknown): CpuProfile | null {
@@ -73,7 +67,7 @@ export function mainThreadProfiler(): ProfilerPort {
       if (ending !== null && params.title === ending.title) ending.profile = profileOf(params);
     });
     try {
-      await post(opened, 'Profiler.enable');
+      await ask(opened, 'Profiler.enable');
     } catch (error) {
       opened.disconnect();
       throw error;
@@ -88,7 +82,7 @@ export function mainThreadProfiler(): ProfilerPort {
       if (wantedUs !== intervalUs) {
         // The interval is the sampler's, and it changes only while nothing runs.
         release();
-        await post(inspector, 'Profiler.setSamplingInterval', { interval: wantedUs });
+        await ask(inspector, 'Profiler.setSamplingInterval', { interval: wantedUs });
         intervalUs = wantedUs;
       }
       const unread = chunk;

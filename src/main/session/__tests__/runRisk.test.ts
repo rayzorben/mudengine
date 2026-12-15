@@ -197,6 +197,39 @@ describe('the risk of running a route', () => {
     expect(reads).toBe(1);
   });
 
+  /* A pricer is kept from one search to the next while the odds are being run (2026-12-14). */
+  it('reads a room again once a fight has come in, where a fight of its was pending', () => {
+    let fightsRun = 0;
+    let odds: Odds = { kind: 'pending' };
+    let asked = 0;
+    const runner = lairRunner(
+      parts({
+        fightsRun: () => fightsRun,
+        passOdds: () => {
+          asked += 1;
+          return odds;
+        }
+      })
+    );
+    const lair = ROOMS.get('17/4')!;
+    expect(runner(lair, '17/3')?.death).toBeNull();
+    expect(runner(lair, '17/5')?.death).toBeNull();
+    // Pending, and no fight has come in since: the room is not read again.
+    expect(asked).toBe(1);
+    // Another room's fight comes in: this one is asked after again, and is pending still.
+    fightsRun = 1;
+    expect(runner(lair, '17/3')?.death).toBeNull();
+    expect(asked).toBe(2);
+    // Its own comes in: read, priced, and kept from then on whatever else is run.
+    odds = run(0.9);
+    fightsRun = 2;
+    expect(runner(lair, '17/3')?.death).toBeCloseTo(0.044);
+    expect(asked).toBe(3);
+    fightsRun = 3;
+    expect(runner(lair, '17/5')?.death).toBeCloseTo(0.044);
+    expect(asked).toBe(3);
+  });
+
   it('keeps a sneak’s answer apart for each count of monsters in the room left', () => {
     const sheet = { progress: { ...EMPTY_CHARACTER.progress, stealthSkill: 100 } };
     const den = room('17/9', '(Max 3): 1,2');
@@ -237,6 +270,38 @@ describe('the risk of running past a room’s wanderers', () => {
     expect(follower.lairs[1]!.rounds).toBeCloseTo(0.176);
   });
 
+  /* Kept per room, a search across Paradigm read each list for every room sharing it (2026-12-14). */
+  it('reads a list of wanderers once for every room of its group', () => {
+    const group = [named('thug'), named('orc rogue')];
+    const other = [named('thug')];
+    let asked = 0;
+    const runner = lairRunner(
+      parts({
+        // As `Catalogue.wandererEntities`: one array for each list the realm holds.
+        world: {
+          byId: (id) => ROOMS.get(id),
+          lairEntities: () => [],
+          wandererEntities: (at) => (at.room === 9 ? other : at.room === 3 ? [] : group)
+        },
+        mobOdds: () => {
+          asked += 1;
+          return run(0.9);
+        }
+      })
+    );
+    const first = runner(room('17/5'), '17/3');
+    expect(first?.death).toBeCloseTo(0.1 * lair);
+    // Positive control: the two wanderers' fights were asked for.
+    expect(asked).toBe(2);
+    expect(runner(room('17/6'), '17/5')).toBe(first);
+    expect(runner(room('17/7'), '17/6')).toBe(first);
+    expect(asked).toBe(2);
+    // Another list is its own reading, and a room with none has nothing to run past.
+    expect(runner(room('17/9'), '17/7')?.death).toBeCloseTo(0.1 * lair);
+    expect(asked).toBe(3);
+    expect(runner(room('17/3'), '17/9')).toBeNull();
+  });
+
   it('prices a wanderer that waits to be struck at nothing', () => {
     const polite = { name: 'trader', disposition: 'passive' } as unknown as MobEntity;
     expect(runRiskOf(ROUTE, parts(wandering(polite))).lairs[1]).toMatchObject({
@@ -274,22 +339,24 @@ describe('the risk of running past a room’s wanderers', () => {
 
   it('guesses each wandering row on its own when two rows share a name', () => {
     const pending = (): Odds => ({ kind: 'pending' });
-    const asked: string[] = [];
-    const weak = named('thug', { ...hostile(0), ids: [1] } as MobEntity);
-    const strong = named('thug', { ...hostile(0), ids: [2] } as MobEntity);
-    runRiskOf(
+    const asked: number[] = [];
+    // As `Catalogue.rowEntity`: each row carries every row of its name as `ids`, and its own as `row`.
+    const row = (id: number): MobEntity =>
+      named('thug', { ...hostile(0), ids: [1, 2], row: { id } } as unknown as MobEntity);
+    const risk = runRiskOf(
       ROUTE,
       parts({
-        ...wandering(weak, strong),
+        ...wandering(row(1), row(2)),
         mobOdds: pending,
         guess: (mob) => {
-          asked.push(String(mob.ids?.[0]));
-          return mob.ids?.[0] === 1 ? 0.1 : 0.9;
+          asked.push(mob.row!.id);
+          return mob.row!.id === 1 ? 0.1 : 0.9;
         }
       })
     );
-    expect(asked).toContain('1');
-    expect(asked).toContain('2');
+    expect(asked).toEqual([1, 2]);
+    // Each at half the one draw a pass: the weak row's guess is not the strong row's.
+    expect(risk.lairs[1]!.death).toBeCloseTo(0.1 * (0.1 + 0.9) * 0.5);
   });
 
   it('leaves a room whose rows the realm file lacks unpriced, never safe', () => {

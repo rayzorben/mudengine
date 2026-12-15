@@ -2914,7 +2914,20 @@ const TUNING_DEFAULTS = {
     /** Kept profiles. */
     kept: 30,
     /** Past this, `logs/stalls/stalls.log` is moved to `stalls.log.1` and started again. */
-    logBytes: 5_242_880
+    logBytes: 5_242_880,
+    /**
+     * Main's allocations are sampled about once in this many bytes, so that
+     * what is alive can be written by where it was allocated; 0 samples none.
+     * Read when the client starts.
+     */
+    heapSampleBytes: 524_288,
+    /**
+     * The share of a kept stall the garbage collector ran in at which what is
+     * alive is written beside the chunk, as a `.heapprofile`.
+     */
+    heapProfileGcShare: 0.5,
+    /** The least time between two of those files. */
+    heapProfileEveryMs: 600_000
   },
   /** Watching the files the client owns. */
   files: {

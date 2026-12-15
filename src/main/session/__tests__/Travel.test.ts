@@ -2119,3 +2119,73 @@ describe('Play after a Stop walks the steps the stop kept', () => {
     });
   });
 });
+
+/*
+ * A walk planned again reads the way and the most direct way, which is the
+ * route panel's first read. The ways beside them were planned too and read by
+ * nobody: 441 ms inside a socket read on the hosted client (2026-12-14).
+ */
+describe('a walk planned again from where the character stands', () => {
+  const FIRST = { alternatives: true, first: true };
+  const pressed = {
+    steps: [
+      { from: '1/1', to: '1/2', command: 'n', name: 'Town Gates' },
+      { from: '1/2', to: '1/3', command: 'n', name: 'Square' }
+    ],
+    cost: 2,
+    blocked: false
+  } as unknown as Route;
+  const redrawn = {
+    steps: [{ from: '1/5', to: '1/3', command: 's', name: 'Square' }],
+    cost: 1,
+    blocked: false
+  } as unknown as Route;
+  /** Standing three rooms from where the pressed route was drawn, alone. */
+  const moved = (): CharacterState => {
+    const state = beside();
+    return { ...state, room: { ...state.room, map: 1, number: 5, occupants: [] } };
+  };
+
+  it('asks for the first read where the redraw is walked', () => {
+    // The walker double answers that a walk is stepping once started, as `startAsked` asks.
+    const { travel: moving, parts } = travel(moved(), 'stepping');
+    vi.mocked(parts.errands.planFromHere).mockReturnValue(redrawn);
+    expect(moving.walkPlan(pressed)).toEqual({ started: true });
+    expect(vi.mocked(parts.errands.planFromHere).mock.calls).toEqual([['1/3', FIRST, 'walk']]);
+    expect(parts.walker.start).toHaveBeenCalledWith(redrawn, expect.anything(), expect.anything());
+  });
+
+  it('hands the panel the whole read where the redraw asks for something new', () => {
+    // The walker double answers that a walk is stepping once started, as `startAsked` asks.
+    const { travel: moving, parts } = travel(moved(), 'stepping');
+    const door = {
+      ...redrawn,
+      steps: [
+        {
+          ...redrawn.steps[0]!,
+          requirement: { kind: 'door', raw: 'Door' },
+          obstacle: { label: 'a locked door' }
+        }
+      ]
+    } as unknown as Route;
+    const whole = { ...door, another: redrawn } as unknown as Route;
+    vi.mocked(parts.errands.planFromHere).mockReturnValueOnce(door).mockReturnValueOnce(whole);
+    expect(moving.walkPlan(pressed)).toEqual({
+      replanned: { route: whole, demands: ['a locked door'] }
+    });
+    expect(vi.mocked(parts.errands.planFromHere).mock.calls).toEqual([
+      ['1/3', FIRST, 'walk'],
+      ['1/3', { alternatives: true, first: false }, 'walk']
+    ]);
+    expect(parts.walker.start).not.toHaveBeenCalled();
+  });
+
+  it('asks for the first read to walk on after collecting', () => {
+    // The walker double answers that a walk is stepping once started, as `startAsked` asks.
+    const { travel: moving, parts } = travel(moved(), 'stepping');
+    vi.mocked(parts.errands.planFromHere).mockReturnValue(redrawn);
+    expect(moving.walkAfterCollecting(pressed, false)).toBeNull();
+    expect(vi.mocked(parts.errands.planFromHere).mock.calls).toEqual([['1/3', FIRST, 'walk']]);
+    expect(parts.walker.start).toHaveBeenCalledWith(redrawn, expect.anything(), expect.anything());
+  });
+});

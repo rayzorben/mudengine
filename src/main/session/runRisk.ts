@@ -31,8 +31,20 @@ import { parseLair, roomId, type RoomId, type Route, type WorldRoom } from '../.
 import { tuning } from '../app/tuning';
 import { wanderersOf, type WandererWorld } from './wanderersIn';
 
+/** Who the character is to a monster deciding whether to open on it (`standingOf`). */
+type StandingState = Parameters<typeof standingOf>[0];
+
+/**
+ * What a run reads of the character: its standing, its load and its Stealth.
+ * A pricer kept between searches is kept by these (`Errands.runnerNow`), so
+ * a field read here is one named there.
+ */
+export type RunCharacter = StandingState & {
+  progress: Pick<CharacterState['progress'], 'stealthSkill'>;
+};
+
 export interface RunRiskParts {
-  state: CharacterState;
+  state: RunCharacter;
   movement: Pick<MovementConfig, 'sneak'>;
   family: RealmFamily | null;
   world: WandererWorld & {
@@ -57,6 +69,13 @@ export interface RunRiskParts {
    * an unrun fight with no figure, as the panel's chances want.
    */
   guess?: (mob: MobEntity) => number | null;
+  /**
+   * How many fights the odds hold now (`OddsBook.fightsRun`), for a pricer
+   * kept from one search to the next: a room read while a fight of its was
+   * pending is read again once the count has moved. Absent, a pricer is made
+   * for one reading and keeps every room.
+   */
+  fightsRun?: () => number;
   /** `tuning.hunting` at the realm's speed (`atSpeed`): the round, and the step where the family states no move delay. */
   roundSeconds: number;
   stepMs: number;
@@ -80,7 +99,7 @@ function heldIn(room: WorldRoom | undefined): number {
  */
 export function openingOn(
   mobs: readonly MobEntity[],
-  state: CharacterState
+  state: StandingState
 ): readonly MobEntity[] | null {
   if (mobs.length === 0) return null;
   const standing = standingOf(state);
@@ -88,12 +107,12 @@ export function openingOn(
 }
 
 /** Whether every monster named waits to be struck: none opens, and none is unweighed. */
-export function noneOpens(mobs: readonly MobEntity[], state: CharacterState): boolean {
+export function noneOpens(mobs: readonly MobEntity[], state: StandingState): boolean {
   return openingOn(mobs, state)?.length === 0;
 }
 
 /** Whether one monster may open on the character (`openingOn`). */
-export function opensOn(mob: MobEntity, state: CharacterState): boolean {
+export function opensOn(mob: MobEntity, state: StandingState): boolean {
   return openingOn([mob], state)?.length === 1;
 }
 
@@ -102,7 +121,7 @@ export function opensOn(mob: MobEntity, state: CharacterState): boolean {
  * the highest `follows`, unread counted as following every move. None where
  * every monster is settled not to attack; every move where none is known.
  */
-function followsOf(mobs: readonly MobEntity[], state: CharacterState): number | null {
+function followsOf(mobs: readonly MobEntity[], state: StandingState): number | null {
   const opening = openingOn(mobs, state);
   if (opening === null) return null;
   let most = 0;
@@ -113,11 +132,14 @@ function followsOf(mobs: readonly MobEntity[], state: CharacterState): number | 
   return most;
 }
 
+/** What a run past a room comes to: a `RunLair` less the room, which every room of the same monsters shares. */
+export type RunPast = Pick<RunLair, 'rounds' | 'death'>;
+
 /**
  * A run past one lair, or a room's wanderers, stepping into `room` from
  * `from`; null where the room has neither.
  */
-export type LairRunner = (room: WorldRoom, from: RoomId) => RunLair | null;
+export type LairRunner = (room: WorldRoom, from: RoomId) => RunPast | null;
 
 /**
  * What may get at a runner in one room: the lair whole, or one of the room's
@@ -135,11 +157,24 @@ interface Exposure {
 }
 
 /**
+ * A lair's monsters, or a list of wanderers, as a pricer keeps them for every
+ * room holding the same: what may get at a runner (empty where each waits to
+ * be struck), the answers worked from that per count of monsters in the room
+ * left, and, where a fight of theirs was pending, the count of fights run
+ * they were read at.
+ */
+interface MonstersRead {
+  read: readonly Exposure[];
+  answers: Map<number, RunPast>;
+  pendingAt: number | null;
+}
+
+/**
  * Runs past lairs and wanderers for one character as it stands: their rounds
  * and the chance they kill, a fight that has not run with no death figure.
- * Everything that does not hang on the room is read once, and each room's
- * answer is kept, because the router asks for every room it expands (todo 23
- * measured a plan at 2.7 times as long reading them per edge).
+ * Everything that does not hang on the room is read once, and each answer is
+ * kept, because the router asks for every room it expands (todo 23 measured a
+ * plan at 2.7 times as long reading them per edge).
  */
 export function lairRunner(parts: RunRiskParts): LairRunner {
   const { state, world } = parts;
@@ -173,63 +208,91 @@ export function lairRunner(parts: RunRiskParts): LairRunner {
       odds.kind === 'run' ? standingAfter(odds.survival.horizons, rounds) : null
   });
   /*
-   * The room's own half, kept per room: only the sneak reads the room left.
-   * Null where nothing is in the room; empty where what is waits to be struck.
+   * Kept per lair as the realm writes it and per list of wanderers, never per
+   * room: nothing read here is the room's own but the room left, and the
+   * realm holds each list once for every room of its group
+   * (`wandererEntities`). Kept per room, one search across Paradigm held 96 MB
+   * and read each list again for every room sharing it (2026-12-14). A fight
+   * the odds hold never changes, so monsters whose fights were all in are
+   * read once; read with a fight pending, again when another has run.
    */
-  const kept = new WeakMap<WorldRoom, readonly Exposure[] | null>();
-  // One guess per monster row, never per name: two rows of one name differ in health and damage.
-  const guesses = new Map<string, number | null>();
+  const lairs = new Map<string, MonstersRead>();
+  const lists = new WeakMap<readonly MobEntity[], MonstersRead>();
+  const holds = (known: MonstersRead | undefined): known is MonstersRead =>
+    known !== undefined && (known.pendingAt === null || known.pendingAt === parts.fightsRun?.());
+  /** Monsters read now; `build` asks each fight through `asked`, which notes one still pending. */
+  const readNow = (build: (asked: (odds: Odds) => Odds) => Exposure[]): MonstersRead => {
+    let pending = false;
+    const read = build((odds) => {
+      if (odds.kind === 'pending') pending = true;
+      return odds;
+    });
+    return { read, answers: new Map(), pendingAt: pending ? (parts.fightsRun?.() ?? null) : null };
+  };
+  /*
+   * One guess per monster row, never per name: two rows of one name differ in
+   * health and damage. A row's entity carries its name's `ids`, every row of
+   * the name, and its own number as `row` (`Catalogue.rowEntity`), so the row
+   * is the key where there is one. By `ids` alone the first row guessed
+   * answered for its twins, and which was first hung on the rooms a search
+   * reached first (2026-12-14).
+   */
+  const guesses = new Map<number | string, number | null>();
   const guessOf = (mob: MobEntity): number | null => {
     if (parts.guess === undefined) return null;
-    const key = mob.ids?.join(',') ?? mob.name;
+    const key = mob.row?.id ?? mob.ids?.join(',') ?? mob.name;
     const known = guesses.get(key);
     if (known !== undefined) return known;
     const guessed = parts.guess(mob);
     guesses.set(key, guessed);
     return guessed;
   };
-  const own = (room: WorldRoom): readonly Exposure[] | null => {
-    const known = kept.get(room);
-    if (known !== undefined) return known;
-    let read: Exposure[] | null;
+  /** What the room holds, read; null where nothing is in it. */
+  const own = (room: WorldRoom): MonstersRead | null => {
     if (room.lair !== undefined) {
+      const known = lairs.get(room.lair);
+      if (holds(known)) return known;
       const mobs = world.lairEntities(room);
-      // A lair where every monster waits to be struck gets no round in on a runner (todo 31).
-      read = noneOpens(mobs, state)
-        ? []
-        : [exposed(mobs, 1, parts.passOdds(room), followsOf(mobs, state))];
-    } else {
-      const met = wanderersOf(room, world);
-      // A wanderer that waits to be struck gets no round in on a runner.
-      read =
-        met.length === 0
-          ? null
-          : met.flatMap(({ entity, chance }) => {
-              if (!opensOn(entity, state)) return [];
-              const odds = parts.mobOdds(entity.name);
-              const run = exposed([entity], chance, odds, followsOf([entity], state));
-              // An unrun fight takes the realm's numbers (`guess`).
-              if (parts.fights === true)
-                return [{ ...run, fought: lostFight(odds) ?? guessOf(entity) }];
-              return [odds.kind === 'run' ? run : { ...run, guessed: guessOf(entity) }];
-            });
+      const here = readNow((asked) =>
+        // A lair where every monster waits to be struck gets no round in on a runner (todo 31).
+        noneOpens(mobs, state)
+          ? []
+          : [exposed(mobs, 1, asked(parts.passOdds(room)), followsOf(mobs, state))]
+      );
+      lairs.set(room.lair, here);
+      return here;
     }
-    kept.set(room, read);
-    return read;
+    const list = world.wandererEntities(room);
+    if (list.length === 0) return null;
+    const known = lists.get(list);
+    if (holds(known)) return known;
+    const here = readNow((asked) =>
+      // A wanderer that waits to be struck gets no round in on a runner.
+      wanderersOf(room, world).flatMap(({ entity, chance }) => {
+        if (!opensOn(entity, state)) return [];
+        const odds = asked(parts.mobOdds(entity.name));
+        const run = exposed([entity], chance, odds, followsOf([entity], state));
+        // An unrun fight takes the realm's numbers (`guess`).
+        if (parts.fights === true) return [{ ...run, fought: lostFight(odds) ?? guessOf(entity) }];
+        return [odds.kind === 'run' ? run : { ...run, guessed: guessOf(entity) }];
+      })
+    );
+    lists.set(list, here);
+    return here;
   };
   /*
-   * The answer is kept per room and per count of monsters in the room left,
-   * the one thing the room left changes: a plan asks each room from every
-   * door into it in every search (Festus's hosted client, 2026-12-11: 0.9 s of
-   * a 1.7 s search, a third of it sorting the same horizons again).
+   * The answer is kept per count of monsters in the room left, the one thing
+   * the room left changes: a plan asks each room from every door into it in
+   * every search (Festus's hosted client, 2026-12-11: 0.9 s of a 1.7 s
+   * search, a third of it sorting the same horizons again).
    */
-  const answers = new WeakMap<WorldRoom, Map<number, RunLair>>();
   return (room, from) => {
-    const read = own(room);
-    if (read === null) return null;
+    const here = own(room);
+    if (here === null) return null;
+    const { read, answers } = here;
     // The sneak is rolled on the room left (`Exits.cs:144`); players there are not counted, being unknown.
     const others = sneaks ? heldIn(world.byId(from)) : 0;
-    const known = answers.get(room)?.get(others);
+    const known = answers.get(others);
     if (known !== undefined) return known;
     let rounds = 0;
     let death: number | null = 0;
@@ -251,14 +314,8 @@ export function lairRunner(parts: RunRiskParts): LairRunner {
       // Each is the one met on this pass, so the deaths add at their chances.
       death = lost === null || death === null ? null : death + each.chance * lost;
     }
-    const answer: RunLair = {
-      room: roomId(room.map, room.room),
-      name: room.name,
-      rounds,
-      death: death === null ? null : Math.max(0, death)
-    };
-    const here = answers.get(room) ?? new Map<number, RunLair>();
-    answers.set(room, here.set(others, answer));
+    const answer: RunPast = { rounds, death: death === null ? null : Math.max(0, death) };
+    answers.set(others, answer);
     return answer;
   };
 }
@@ -270,10 +327,11 @@ export function runRiskOf(route: Route, parts: RunRiskParts): RunRisk {
    * lair pricing (a lap's) carries no figure on its steps, so their absence
    * is no answer.
    */
-  const lairs = route.steps.flatMap((step) => {
+  const lairs = route.steps.flatMap((step): RunLair[] => {
     const room = parts.world.byId(step.to);
-    const lair = room === undefined ? null : run(room, step.from);
-    return lair === null ? [] : [{ ...lair, name: step.name }];
+    if (room === undefined) return [];
+    const past = run(room, step.from);
+    return past === null ? [] : [{ room: roomId(room.map, room.room), name: step.name, ...past }];
   });
   return { death: runDeath(lairs), lairs };
 }

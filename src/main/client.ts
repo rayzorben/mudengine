@@ -185,9 +185,7 @@ import { WindowRegistry } from './windows/WindowRegistry';
 import { ClosedTabs } from './windows/ClosedTabs';
 import { Workspace } from './windows/Workspace';
 import { quitGuard, type QuitAnswer } from './app/quit';
-import { FlightRecorder } from './app/FlightRecorder';
-import { mainThreadProfiler } from './app/mainProfiler';
-import type { ProfilerPort } from '../shared/profiler';
+import { Recorders } from './app/Recorders';
 import { t } from './app/i18n';
 import { listHome } from './app/browse';
 import { handleCharacterTransfer } from './handlers/transfer';
@@ -398,8 +396,8 @@ const walkPaging = new WalkPaging();
 let extensions: readonly LoadedExtension[] = [];
 /** Installed and switched off in the options file, so never loaded (todo 118). */
 let extensionsOff: readonly ExtensionManifest[] = [];
-/** Main's flight recorder and each window's (`FlightRecorder`), stopped at teardown. */
-const recorders = new Set<FlightRecorder>();
+/** Main's flight recorder and each window's, stopped at teardown; what stalled is kept in `stalls/` under the log directory. */
+const recorders = new Recorders(() => path.join(logDirectory(), 'stalls'));
 /** Deletes session logs past `logging.keepDays` (todo 04). */
 let logSweep: LogSweep | null = null;
 /** The worker threads every session's fight trials run on (`SimulatorPool`). */
@@ -4147,7 +4145,7 @@ function build(): void {
     (message) => announce('home', message, 'log')
   );
   // As soon as the tuning is read, so the start of the client is sampled under the player's numbers.
-  record('main', mainThreadProfiler());
+  recorders.recordMain();
   // Before any session, which asks it for every fight its odds book runs.
   simulators = new SimulatorPool(
     simulatorWorker,
@@ -4203,7 +4201,7 @@ function build(): void {
     quitting,
     appIcon,
     abort,
-    record,
+    record: (thread, port) => recorders.record(thread, port),
     logDirectory
   });
   connectOnLaunch();
@@ -4241,24 +4239,6 @@ function connectOnLaunch(): void {
     recordAction(profile.id, 'refused', said);
     notice(said, profile.id);
   }
-}
-
-/** Where the flight recorders keep what stalled: `stalls/` under the log directory. */
-function stallsDirectory(): string {
-  return path.join(logDirectory(), 'stalls');
-}
-
-/** A thread sampled for stalls from now until it is disposed or the client quits. */
-function record(thread: string, port: ProfilerPort): { dispose(): void } {
-  const recorder = new FlightRecorder({ thread, port, directory: stallsDirectory });
-  recorders.add(recorder);
-  recorder.start();
-  return {
-    dispose: () => {
-      recorder.dispose();
-      recorders.delete(recorder);
-    }
-  };
 }
 
 /**
@@ -4301,8 +4281,7 @@ function teardown(): void {
   // stopped somewhere, and this is the line that says where.
   console.log('shutdown: disconnecting and flushing what is deferred…');
   settle('workspace', () => workspace?.save());
-  for (const recorder of recorders) settle('flight recorder', () => recorder.dispose());
-  recorders.clear();
+  for (const putDown of recorders.takeAll()) settle('flight recorder', putDown);
   settle('log sweep', () => logSweep?.dispose());
   settle('simulator', () => simulators?.dispose());
   settle('routes', () => lapPlanner?.dispose());

@@ -63,7 +63,14 @@ export type OddsReader = Pick<OddsBook, 'mob' | 'lair'>;
 export type OddsPeeker = OddsReader &
   Pick<
     OddsBook,
-    'pass' | 'mobKnown' | 'lairKnown' | 'passKnown' | 'lairsLeft' | 'lairsRun' | 'fightsRun'
+    | 'pass'
+    | 'mobKnown'
+    | 'lairKnown'
+    | 'passKnown'
+    | 'lairsLeft'
+    | 'lairsRun'
+    | 'opened'
+    | 'fightsRun'
   >;
 
 /** What the session holds of the book: the readers, the what-if, and its life. */
@@ -80,6 +87,7 @@ export type SessionOdds = Pick<
   | 'passKnown'
   | 'lairsLeft'
   | 'lairsRun'
+  | 'opened'
   | 'fightsRun'
   | 'reset'
   | 'configure'
@@ -113,6 +121,8 @@ type Job =
 interface Book {
   /** The fitness and settings it is run for. */
   readonly key: string;
+  /** Which opening of a book this one is, from 1: its own for the session (`OddsBook.opened`). */
+  readonly opened: number;
   /**
    * The character rested, built for the book's first plain fight and kept:
    * the key stands for this character, so every fight in it meets the same one.
@@ -140,6 +150,8 @@ export class OddsBook implements SessionModule {
   private book: Book | null = null;
   /** Books for figures the character had before, oldest first. */
   private readonly kept = new Map<string, Book>();
+  /** How many times a book has been opened or taken up, for a new book's number. */
+  private opens = 0;
   private slice: NodeJS.Immediate | null = null;
   /** The fight with the simulator, and how to drop it. */
   private running: { book: Book; job: Job; drop: () => void } | null = null;
@@ -320,9 +332,25 @@ export class OddsBook implements SessionModule {
     return `${book.key}|${book.lairs.size}`;
   }
 
-  /** `lairsRun` with the monsters fought alone counted in: every fight a route's run prices reads. */
-  get fightsRun(): string {
-    return `${this.lairsRun}|${this.book?.mobs.size ?? 0}`;
+  /**
+   * Which book the fights are read from: a number of its own for each book
+   * opened, 0 while none is. A book put down and taken up again
+   * (`survivalBooksKept`) is the same book; one opened afresh for the same
+   * figures, after a reset or once the kept one was forgotten, is another,
+   * and its fights are run again.
+   */
+  get opened(): number {
+    return this.book?.opened ?? 0;
+  }
+
+  /**
+   * How many fights the book holds, lairs and monsters fought alone: every
+   * fight a route's run prices reads. A run only adds one, so within one book
+   * (`opened`) a fight pending at one count may be in at the next, and one the
+   * book holds never changes.
+   */
+  get fightsRun(): number {
+    return (this.book?.lairs.size ?? 0) + (this.book?.mobs.size ?? 0);
   }
 
   reset(): void {
@@ -364,7 +392,8 @@ export class OddsBook implements SessionModule {
         this.kept.delete(oldest);
       }
     }
-    this.book = kept ?? { ...this.owed(world), key };
+    this.opens += 1;
+    this.book = kept ?? { ...this.owed(world), key, opened: this.opens };
   }
 
   /**
@@ -372,7 +401,7 @@ export class OddsBook implements SessionModule {
    * past where some of it waits to be struck (the router prices a pass off
    * the book without queueing it), then every monster.
    */
-  private owed(world: OddsWorld): Omit<Book, 'key'> {
+  private owed(world: OddsWorld): Omit<Book, 'key' | 'opened'> {
     const state = this.tracker.current;
     return {
       mobs: new Map(),

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { sameTraveller, TravellerKept } from '../travellerKept';
+import { sameTraveller, TravellerKept, type WeakHold } from '../travellerKept';
 
 describe('travellers equal in value', () => {
   const danger = (): number => 0;
@@ -69,5 +69,64 @@ describe('answers kept per traveller', () => {
     refused.add('1/2 s');
     expect(kept.get('a', { refused })).toBeUndefined();
     expect(kept.get('a', { refused: new Set(['1/1 n']) })).toBe('one');
+  });
+
+  describe('a traveller that prices with functions', () => {
+    type Pricing = { level: number; runDeath?: () => number };
+    /** Holds as `WeakRef` does, until the test says the collector took everything held so far. */
+    const collectable = (): { hold: (held: object) => WeakHold; collect(): void } => {
+      const gone = new Set<object>();
+      const made: object[] = [];
+      return {
+        hold: (held) => {
+          made.push(held);
+          return { deref: () => (gone.has(held) ? undefined : held) };
+        },
+        collect: () => made.forEach((held) => gone.add(held))
+      };
+    };
+
+    it('is answered by the same functions, held weakly', () => {
+      const kept = new TravellerKept<string, Pricing, string>(
+        () => 4,
+        () => 0
+      );
+      const runDeath = (): number => 0;
+      kept.set('a', { level: 1, runDeath }, 'one');
+      expect(kept.get('a', { level: 1, runDeath })).toBe('one');
+      expect(kept.get('a', { level: 1, runDeath: () => 0 })).toBeUndefined();
+    });
+
+    it('is answered by nobody once a function it priced with is gone', () => {
+      const { hold, collect } = collectable();
+      const kept = new TravellerKept<string, Pricing, string>(
+        () => 4,
+        () => 0,
+        hold
+      );
+      const runDeath = (): number => 0;
+      kept.set('a', { level: 1, runDeath }, 'one');
+      expect(kept.get('a', { level: 1, runDeath })).toBe('one');
+      collect();
+      expect(kept.get('a', { level: 1, runDeath })).toBeUndefined();
+      // Nor by a traveller with no such function: gone is not absent.
+      expect(kept.get('a', { level: 1 })).toBeUndefined();
+    });
+
+    it('gives its place up before an older answer that can still be asked for', () => {
+      const { hold, collect } = collectable();
+      const kept = new TravellerKept<string, Pricing, string>(
+        () => 2,
+        () => 0,
+        hold
+      );
+      kept.set('a', { level: 1 }, 'plain');
+      kept.set('a', { level: 2, runDeath: () => 0 }, 'priced');
+      collect();
+      kept.set('a', { level: 3 }, 'next');
+      // Two are kept: the newest and the plain one, though the priced one was newer.
+      expect(kept.get('a', { level: 3 })).toBe('next');
+      expect(kept.get('a', { level: 1 })).toBe('plain');
+    });
   });
 });

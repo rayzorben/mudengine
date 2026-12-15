@@ -202,6 +202,36 @@ describe('the odds book', () => {
     odds.dispose();
   });
 
+  /* What a route's run pricer keeps its reads by (`Errands.runnerNow`, 2026-12-14). */
+  it('numbers each book it opens, and counts the fights the open one holds', async () => {
+    const { odds, tracker } = book();
+    expect(odds.opened).toBe(0);
+    expect(odds.fightsRun).toBe(0);
+    odds.refresh(tracker.current);
+    const first = odds.opened;
+    expect(first).toBeGreaterThan(0);
+    // The ogre alone and its lair: a fight in is counted, and the book is the same book.
+    await vi.waitFor(() => expect(odds.fightsRun).toBe(2));
+    expect(odds.opened).toBe(first);
+    // Other figures are another book, and going back takes up the first with its fights.
+    tracker.current = inGame(11);
+    odds.refresh(tracker.current);
+    expect(odds.opened).not.toBe(first);
+    expect(odds.fightsRun).toBe(0);
+    tracker.current = inGame(10);
+    odds.refresh(tracker.current);
+    expect(odds.opened).toBe(first);
+    expect(odds.fightsRun).toBe(2);
+    // Opened afresh for the same figures after a reset, it is another: its fights are run again.
+    odds.reset();
+    expect(odds.opened).toBe(0);
+    odds.refresh(tracker.current);
+    expect(odds.opened).not.toBe(first);
+    expect(odds.opened).toBeGreaterThan(0);
+    expect(odds.fightsRun).toBe(0);
+    odds.dispose();
+  });
+
   it('answers a room with no lair as not run, and a monster the realm lacks likewise', async () => {
     const { odds, tracker } = book();
     odds.refresh(tracker.current);
