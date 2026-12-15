@@ -70,6 +70,17 @@ describe('a realm numbered for the priced searches', () => {
     expect(realm.landsHere[number('1/1')]).toBeUndefined();
   });
 
+  /* `movesTo` sweeps a whole realm for each goal, off these numbers and no way's object. */
+  it('lists the rooms each room is entered from as one run of numbers, in the same order', () => {
+    const entered = realm.ids.map((_, room) => [
+      ...realm.enteredFrom.subarray(realm.enteredAt[room], realm.enteredAt[room + 1])
+    ]);
+    expect(entered).toEqual(realm.waysIn.map((ways) => ways.map((way) => way.from)));
+    // Some room is entered, or the comparison above compared nothing.
+    expect(realm.enteredFrom.length).toBeGreaterThan(0);
+    expect(realm.enteredAt).toHaveLength(realm.ids.length + 1);
+  });
+
   it('counts the fewest moves to a goal from every room, gates open', () => {
     const moves = movesTo(realm, number('1/10'));
     expect(realm.ids.map((id) => [id, moves[number(id)]])).toEqual([

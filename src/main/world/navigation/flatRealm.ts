@@ -26,6 +26,13 @@ export interface FlatRealm {
   readonly leads: readonly Int32Array[];
   /** The ways into each room, a draw's left out: its table room is not where it lands. */
   readonly waysIn: ReadonlyArray<readonly WayIn[]>;
+  /**
+   * The rooms those ways leave, in one run of numbers: room `n` is entered
+   * from `enteredFrom[enteredAt[n]]` up to `enteredFrom[enteredAt[n + 1]]`,
+   * in `waysIn[n]`'s order. `movesTo` reads these and no way's object.
+   */
+  readonly enteredAt: Int32Array;
+  readonly enteredFrom: Int32Array;
   /** Each draw's doors, the rooms it is stepped through from. */
   readonly doors: readonly Int32Array[];
   /** By room number, the draws (as indexes into `doors`) that may land there; undefined for most. */
@@ -77,7 +84,13 @@ export function flatRealm(source: FlatSource): FlatRealm {
     });
   }
   const doors = doorsOf.map((list) => Int32Array.from(list));
-  return { ids, rooms, numbers, ways, leads, waysIn, doors, landsHere };
+  const enteredAt = new Int32Array(rooms.length + 1);
+  waysIn.forEach((list, room) => (enteredAt[room + 1] = enteredAt[room]! + list.length));
+  const enteredFrom = new Int32Array(enteredAt[rooms.length]!);
+  waysIn.forEach((list, room) =>
+    list.forEach((way, index) => (enteredFrom[enteredAt[room]! + index] = way.from))
+  );
+  return { ids, rooms, numbers, ways, leads, waysIn, enteredAt, enteredFrom, doors, landsHere };
 }
 
 /**
@@ -85,9 +98,12 @@ export function flatRealm(source: FlatSource): FlatRealm {
  * room no way joins to it. A draw's door is one move from the nearest room the
  * draw may land in: stepping through costs a move and lands no nearer than
  * that. No step of any search costs less than a move, so this is the least
- * any way on from that room can cost: the searches' heuristic.
+ * any way on from that room can cost: the searches' heuristic. It sweeps the
+ * whole realm for each goal, and one read of the route panel asks it of some
+ * sixty goals, so it reads the ways in as plain numbers (`enteredFrom`).
  */
 export function movesTo(realm: FlatRealm, goal: number): Int32Array {
+  const { enteredAt, enteredFrom, landsHere } = realm;
   const moves = new Int32Array(realm.ids.length).fill(-1);
   const queue = new Int32Array(realm.ids.length);
   const drawn = new Uint8Array(realm.doors.length);
@@ -98,13 +114,16 @@ export function movesTo(realm: FlatRealm, goal: number): Int32Array {
   while (head < tail) {
     const at = queue[head++]!;
     const next = moves[at]! + 1;
-    for (const { from } of realm.waysIn[at]!) {
+    for (let way = enteredAt[at]!, end = enteredAt[at + 1]!; way < end; way += 1) {
+      const from = enteredFrom[way]!;
       if (moves[from] !== -1) continue;
       moves[from] = next;
       queue[tail++] = from;
     }
+    const lands = landsHere[at];
+    if (lands === undefined) continue;
     // The rooms come off the queue nearest first, so this is the draw's nearest landing.
-    for (const draw of realm.landsHere[at] ?? []) {
+    for (const draw of lands) {
       if (drawn[draw] === 1) continue;
       drawn[draw] = 1;
       for (const door of realm.doors[draw]!) {
