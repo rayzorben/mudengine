@@ -386,10 +386,12 @@ ui:
     # 0 means every occurrence. It is per ROW, so two rows on one event at two
     # figures keep separate clocks.
     #
-    # These six are what a fresh client ships with. Every one is removable, and
+    # These seven are what a fresh client ships with. Every one is removable, and
     # a list with nothing in it is not silence -- it is the client's own ranking.
     # `mentioned` is somebody else writing @ and your name on any channel.
     # `boss-due` is a boss you killed, about 1% of its regen time before it is back.
+    # `exp-slow` is a character on a loop, with nobody at the keyboard, earning
+    # under half its usual exp an hour, or nothing for 15 minutes.
     rules:
       - 'on': health
         side: below
@@ -431,6 +433,11 @@ ui:
         notify: true
         whileFocused: true
         sound: true
+        quietSeconds: 30
+      - 'on': exp-slow
+        alert: true
+        notify: true
+        whileFocused: true
         quietSeconds: 30
 
   # Show the HUD rail beside the console.

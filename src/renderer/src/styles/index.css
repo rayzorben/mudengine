@@ -9947,7 +9947,8 @@ button.gear-fold:hover:not(:disabled) {
  * The exp/hr pill on the bottom edge of the circle (`ExpRatePill`). Out of
  * flow in the circle's own grid area, so it takes no track and the circle's
  * placement on each side is left as it is; the circle is centred in that
- * area, so its bottom edge is half a circle below the middle.
+ * area, so its bottom edge is half a circle below the middle. Across the top
+ * it follows the name, and only while behind its usual pace.
  */
 .tab-rail .tab > .exp-pill {
   position: absolute;
@@ -9957,6 +9958,14 @@ button.gear-fold:hover:not(:disabled) {
   top: calc(50% + var(--badge-d) / 2);
   left: 50%;
   translate: -50% -80%;
+  pointer-events: none;
+}
+
+.tab-rail .who > .exp-pill {
+  flex: none;
+}
+
+.tab-rail .exp-pill {
   padding: 0 5px;
   border: 1px solid color-mix(in srgb, var(--accent) var(--tone-strong), transparent);
   border-radius: var(--r-pill);
@@ -9967,7 +9976,6 @@ button.gear-fold:hover:not(:disabled) {
   font-variant-numeric: tabular-nums;
   line-height: 1.4;
   white-space: nowrap;
-  pointer-events: none;
 }
 
 .tab-rail .tab > .exp-pill[data-known='false'] {
@@ -10034,6 +10042,38 @@ button.gear-fold:hover:not(:disabled) {
   grid-column: 2 / 3;
   left: calc(50% - var(--badge-d) / 2 - var(--badge-gap) / 2);
   translate: 0 -35%;
+}
+
+/*
+ * Exp behind its usual pace (`ExpRatePill`, `AutomationSnapshot.pace`): the
+ * pill goes red, solid with no exp at all, and leads with a chevron down or a
+ * dash. It takes the pointer, as the level badge does, for the tooltip that
+ * says against what.
+ */
+.tab-rail .exp-pill[data-pace] {
+  display: inline-flex;
+  align-items: center;
+  gap: 1px;
+  font-weight: 700;
+  pointer-events: auto;
+}
+
+.tab-rail .exp-pill[data-pace] > .icon {
+  width: 1.1em;
+  height: 1.1em;
+  stroke-width: 3;
+}
+
+.tab-rail .exp-pill[data-pace='slow'] {
+  border-color: color-mix(in srgb, var(--danger) 55%, transparent);
+  background: color-mix(in srgb, var(--danger) var(--tone-strong), var(--ink-raised));
+  color: var(--danger);
+}
+
+.tab-rail .exp-pill[data-pace='none'] {
+  border-color: var(--danger);
+  background: var(--danger);
+  color: var(--on-accent);
 }
 
 /*

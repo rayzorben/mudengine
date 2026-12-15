@@ -19,6 +19,8 @@ import { vitalLevel, type CharacterState, type VitalThresholds } from '@shared/c
 import type { VitalsUiConfig } from '@shared/config';
 import type { ProfileSummary, SessionId, SessionSummary } from '@shared/ipc';
 import { doingOf, type Doing } from '@shared/doing';
+import type { AutomationSnapshot } from '@shared/automation';
+import { paceBehind } from '@shared/expPace';
 import type { WalkProgress } from '@shared/walk';
 import type { LoopProgress } from '@shared/loops';
 import type { CombatTally } from '@shared/tally';
@@ -60,6 +62,8 @@ export interface RailView {
   unseen: Unseen;
   /** The Stats card's baseline, so the portrait's exp/hr is the card's figure. */
   statsBase: CombatTally | null;
+  /** Its exp against its usual pace, for the pill (`AutomationSnapshot.pace`). */
+  automation: Pick<AutomationSnapshot, 'pace'>;
 }
 
 export interface TabRailProps {
@@ -590,6 +594,7 @@ function TabRail({
                     <ExpRatePill
                       baseline={view.statsBase}
                       name={session.name}
+                      pace={view.automation.pace}
                       tally={view.character.tally}
                       ticking={phase === 'connected'}
                     />
@@ -614,9 +619,18 @@ function TabRail({
                     }
                   >
                     <span className="name">{session.name}</span>
-                    {/* Across the top there is no circle to carry it. */}
+                    {/* Across the top there is no circle to carry them; the pill only while behind. */}
                     {!stacked && view !== undefined && (
                       <LevelWaitingBadge name={session.name} progress={view.character.progress} />
+                    )}
+                    {!stacked && view !== undefined && paceBehind(view.automation.pace) && (
+                      <ExpRatePill
+                        baseline={view.statsBase}
+                        name={session.name}
+                        pace={view.automation.pace}
+                        tally={view.character.tally}
+                        ticking={false}
+                      />
                     )}
                     {/*
                 Then the two right-aligned facts, in this order: what the

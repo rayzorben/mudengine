@@ -1002,6 +1002,10 @@ notices:
       about 1% of its regen time before it is back. A row for it, turned on, was added to the
       alert lists in {count} file(s): {fileList}. Turn it off under Alerts rather than deleting
       it, or it is added again.'
+    expRowAdded: 'A character on a loop that earns under half its usual exp an hour, or nothing
+      for 15 minutes, while nobody is at the keyboard, now raises an alert and a desktop
+      notification. A row for it, turned on, was added to the alert lists in {count} file(s):
+      {fileList}. Turn it off under Alerts rather than deleting it, or it is added again.'
     lightWaitStated: 'When a walk enters a room too dark to see, it now waits for Auto-Light to
       light a torch and look again, instead of stopping because it cannot tell where the character
       is. "tuning.walk.lightWaitMs" was added to your tuning file: how long it waits before giving
@@ -2135,6 +2139,8 @@ tabs:
     editAria: Edit {characterName}…
     # The pill on the portrait: the Stats card's exp/hr, since its last reset.
     expRateTooltip: "{characterName}'s exp, {rate}, since the Stats card was last reset"
+    # Red, behind its usual pace: the last {minutes} against the day's usual.
+    expBehindTooltip: '{characterName}: {rate} over the last {minutes} minutes, {percent}% of the usual {normal}'
     # The badge on the portrait: the highest level the experience pays for.
     levelWaitingTooltip: '{characterName} can train to level {level}'
     markError: error
@@ -2763,6 +2769,11 @@ cards:
     # Todo 80: {level} is the highest the experience pays for.
     level:
       ready: You can train to level {level}.
+    # Exp against the usual pace (`expPace`), said as it falls behind.
+    # {percent} is the last half hour's exp an hour as a share of the usual.
+    pace:
+      slow: 'Exp is at {percent}% of the usual pace.'
+      none: 'No exp for {minutes} minutes.'
     # A boss this character killed, near the end of its regen time (`BossWatch`).
     # {clock} is what is left of it, as 10m or 1h 5m.
     boss:
@@ -6286,6 +6297,7 @@ settings:
       mentioned: somebody writes @ and your name
       # Todo 80: the two composed for a row's sound.
       levelReady: you can train a level
+      expSlow: exp falls behind its usual pace
       levelled: you gain a level
       learned: you learn something
       learnRefused: a scroll cannot teach you its spell

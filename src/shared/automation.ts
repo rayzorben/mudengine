@@ -11,6 +11,7 @@
  */
 import { HELD_DEFAULTS, type ConfigSwitches, type HeldSwitches } from './automationSwitches';
 import type { CharacterState } from './character';
+import { UNKNOWN_PACE, type ExpPace } from './expPace';
 import type { LaidSetting } from './extensions';
 import type { RoundTiming } from './roundTiming';
 import type { RuleFiring } from './rules';
@@ -228,6 +229,8 @@ export interface AutomationSnapshot {
   tasks: TaskView[];
   /** Nobody has pressed a key for `automation.afk.afterMinutes` (`Attendance`, todo 79). */
   away: boolean;
+  /** Exp against the character's usual pace while nobody plays it (`ExpPaceWatch`). */
+  pace: ExpPace;
   /** The switches the session holds, as the toolbar draws them (`SessionSwitches`). */
   held: HeldSwitches;
   /**
@@ -243,6 +246,7 @@ export interface AutomationSnapshot {
 export const EMPTY_AUTOMATION: AutomationSnapshot = {
   enabled: false,
   away: false,
+  pace: UNKNOWN_PACE,
   queue: EMPTY_QUEUE,
   sent: [],
   firings: [],

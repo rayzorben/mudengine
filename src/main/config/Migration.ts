@@ -272,6 +272,7 @@ function migrateAll(options: MigrationOptions): void {
   // Before the switches are carried, so one that said off turns this row's `notify` off too.
   theMentionRowWasShipped(home, note);
   theBossRowWasShipped(home, note);
+  theExpRowWasShipped(home, note);
   theDesktopSwitchesBecameRows(home, note);
   theToolbarGainedBack(home, note, options.internalTemplate);
   statedTheHunting(home, note);
@@ -1220,6 +1221,17 @@ function theBossRowWasShipped(home: Home, note: (message: string) => void): void
   const added = anAlertRowWasShipped(home, 'boss-due');
   if (added.length === 0) return;
   note(t('notices.migration.bossRowAdded', { count: added.length, fileList: added.join(', ') }));
+}
+
+/**
+ * The `exp-slow` row joined the shipped alerts on 2026-12-15 (Yang stood eight
+ * hours in one room at a tenth of his exp an hour), notified so it reaches a
+ * player who is away. Added the way the `boss-due` row is.
+ */
+function theExpRowWasShipped(home: Home, note: (message: string) => void): void {
+  const added = anAlertRowWasShipped(home, 'exp-slow');
+  if (added.length === 0) return;
+  note(t('notices.migration.expRowAdded', { count: added.length, fileList: added.join(', ') }));
 }
 
 /** Adds the shipped row on `on` to every stated alert list with no row on it; the files changed. */

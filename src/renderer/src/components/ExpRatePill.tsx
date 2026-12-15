@@ -1,6 +1,8 @@
 import { memo } from 'react';
 
+import { paceBehind, pacePercent, type ExpPace } from '@shared/expPace';
 import type { CombatTally } from '@shared/tally';
+import Icon from './Icon';
 import { useNow } from '../hooks/useNow';
 import { t } from '../lib/i18n';
 import { brief, rate, statsExpRate } from '../lib/rates';
@@ -10,19 +12,46 @@ import { brief, rate, statsExpRate } from '../lib/rates';
  * Stats card's figure, written short. It owns its clock, like the status
  * rail's uptime, so the rail does not redraw once a second; the rate only
  * moves while the character is in the realm.
+ *
+ * Red when the exp falls behind its usual pace (user, 2026-12-15, mockup A),
+ * solid with none at all: then it shows the last half hour's rate, which is
+ * the figure the judgement is on, and the tooltip says against what.
  */
 function ExpRatePill({
   name,
   tally,
   baseline,
-  ticking
+  ticking,
+  pace
 }: {
   name: string;
   tally: CombatTally;
   baseline: CombatTally | null;
   ticking: boolean;
+  pace: ExpPace;
 }) {
   const now = useNow({ ticking });
+
+  if (paceBehind(pace)) {
+    return (
+      <span
+        className="exp-pill"
+        data-known="true"
+        data-pace={pace.kind}
+        title={t('tabs.tab.expBehindTooltip', {
+          characterName: name,
+          rate: rate(pace.rate, brief),
+          minutes: Math.round(pace.windowMs / 60_000),
+          percent: pacePercent(pace),
+          normal: rate(pace.normal, brief)
+        })}
+      >
+        <Icon name={pace.kind === 'none' ? 'minus' : 'chevronDown'} />
+        {/* Without `/hr`, which the tooltip says: the chevron took its room in the hidden column. */}
+        {brief(pace.rate)}
+      </span>
+    );
+  }
 
   const perHour = statsExpRate(tally, baseline, now);
   return (

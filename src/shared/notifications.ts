@@ -549,6 +549,7 @@ export const ALERT_EVENTS = {
 
   /* The character itself, and the connection under it. */
   'level-ready': { channel: 'session', types: [] },
+  'exp-slow': { channel: 'session', types: [] },
   levelled: { channel: 'session', types: ['user-levels'] },
   learned: { channel: 'session', types: ['user-learns', 'user-reads-spell'] },
   'learn-refused': { channel: 'session', types: ['user-reads-refused'] },
@@ -914,6 +915,24 @@ export const STARTER_ALERTS: readonly AlertRule[] = [
     whileFocused: true,
     onlyAway: false,
     sound: true,
+    side: 'below',
+    value: 0,
+    percent: false,
+    name: '',
+    quietSeconds: DEFAULT_ALERT_DEBOUNCE_SECONDS
+  },
+  // A character earning far below its usual pace while nobody plays it (user, 2026-12-15):
+  // Yang stood eight hours in one room at a tenth of his rate. Notified, so it reaches a
+  // player who is away, which is the only time it is judged.
+  {
+    on: 'exp-slow',
+    enabled: true,
+    level: null,
+    alert: true,
+    notify: true,
+    whileFocused: true,
+    onlyAway: false,
+    sound: false,
     side: 'below',
     value: 0,
     percent: false,

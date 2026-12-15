@@ -43,6 +43,7 @@ import { afterDeath, type AfterDeath } from './afterDeath';
 import { emptied, type Emptied } from './emptied';
 import { Afk } from '../automation/Afk';
 import { Attendance } from '../automation/Attendance';
+import { ExpPaceWatch } from '../automation/ExpPaceWatch';
 import { SessionSwitches } from '../automation/SessionSwitches';
 import type { RemoteName } from '../../shared/remotes';
 import { AutoHeal } from '../automation/AutoHeal';
@@ -788,10 +789,8 @@ export class SessionManager {
     });
 
     // What the light, errands, travel and remote control tell it: a console line, a safety decision.
-    this.switches = new SessionSwitches({
-      notice,
-      changed: () => this.publisher.publishAutomation()
-    });
+    const changed = (): void => this.publisher.publishAutomation();
+    this.switches = new SessionSwitches({ notice, changed });
     const reports = (this.reports = {
       notice,
       decided: (decision: SafetyDecision): void => this.publisher.noteSafety(decision)
@@ -1070,7 +1069,6 @@ export class SessionManager {
     const pile = { ...trip, ...record, busy: () => this.recoverGear.busy };
     this.deaths = afterDeath(automation, this.queue, reports, pile);
     const held = () => this.errandHeld();
-    const changed = (): void => this.publisher.publishAutomation();
     const tripReports = { ...reports, ...tripPushes(sink), changed };
     this.hostTrips = hostTrips(automation, this.queue, tripReports, { ...trip, busy: held });
     this.areaSearch = areaSearchTrip(automation, this.queue, reports, { ...trip, busy: held });
@@ -1219,9 +1217,7 @@ export class SessionManager {
     );
     this.chest = new ChestOpening(this.queue, { notice });
     // Whether anybody is at the keyboard: the telepath reply, the hang-up and the trace (todo 79).
-    this.attendance = new Attendance(automation.afk.afterMinutes, () =>
-      this.publisher.publishAutomation()
-    );
+    this.attendance = new Attendance(automation.afk.afterMinutes, changed);
     this.afk = new Afk(automation.afk, automation.enabled, this.queue, this.attendance, this.sink);
     // Write a switch to the character's file and read it back (`switchAutomationNow`).
     const switchNow = (name: ConfigSwitch, on: boolean): boolean =>
@@ -1485,10 +1481,11 @@ export class SessionManager {
       record: () => this.belongings,
       sink
     });
+    const pace = new ExpPaceWatch(this.tracker, this.attendance, this.loops, changed);
     this.publisher = new Publisher(
       {
         ...{ tracker: this.tracker, appraisal: this.appraisal, switches: this.switches },
-        ...{ queue: this.queue, times: this.walker.times },
+        ...{ queue: this.queue, times: this.walker.times, pace },
         ...{ rules: this.rules, client: this.client, attendance: this.attendance }
       },
       {
@@ -1504,7 +1501,7 @@ export class SessionManager {
       queue: this.queue,
       connected: () => this.client.connected,
       notice,
-      published: () => this.publisher.publishAutomation(),
+      published: changed,
       state: () => this.tracker.current,
       mob: (state) => this.combat.pick(state),
       automation: () => this.automationConfig,
@@ -1643,6 +1640,7 @@ export class SessionManager {
       { module: this.supplies, configure: (a) => this.supplies.configure(a.supplies, a.enabled) },
       { module: this.remotes, configure: (a) => this.remotes.configure(a) },
       { module: this.attendance, configure: (a) => this.attendance.configure(a.afk.afterMinutes) },
+      { module: pace },
       { module: this.afk, configure: (a) => this.afk.configure(a.afk, a.enabled) },
       { module: this.heal, configure: (a) => this.heal.configure(a.spells, a.enabled) },
       { module: this.castRound },

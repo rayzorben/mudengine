@@ -99,7 +99,8 @@ const CEILINGS: Readonly<Record<string, number>> = {
   // Held by the passage's, the escape's and the marching walk's comments, condensed as the rooms on a timer came (2026-12-11).
   // Held by the resting set's comment, one line, and the appraisal, out to `Publisher`, as the fight's set came ahead of its attack (2026-12-12).
   // Lowered by `restsHidden`, out to `stealthEvents.ts`, as the sneak give-up came (2026-12-12).
-  'src/main/session/SessionManager.ts': 3080,
+  // Lowered by one `changed` for the switches, the attendance and the macros, as the exp pace came (2026-12-15).
+  'src/main/session/SessionManager.ts': 3078,
   // Lowered by `mobRow`, read by nothing but a test, gone as `itemsOfKind` came (todo 11).
   // Lowered by the lever cell's reader, out with the row lists' (`roomColumns.ts`, todo 25).
   // Lowered by shortening the portals' comment, as `sparedItems` came (todo 31).

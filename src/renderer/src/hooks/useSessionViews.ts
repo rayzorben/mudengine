@@ -487,7 +487,10 @@ export function useSessionViews(
         })
       ),
       feeds.onAutomation(({ session: id, payload }) =>
-        patchView(id, (v) => ({ ...v, automation: payload }))
+        patchView(id, (v) => {
+          const raised = alerts.pace(id, v.automation.pace, payload.pace);
+          return { ...v, automation: payload, ...heard(v, raised, shownRef.current.has(id)) };
+        })
       ),
       feeds.onVerdict(({ session: id, payload }) =>
         patchView(id, (v) => ({ ...v, verdict: payload }))

@@ -1,11 +1,13 @@
 /**
- * Two notices no single block is (todo 80): a level waiting at a trainer, and
- * a telepath to this character. Each has its own alert event, so a row can
- * claim it and sound it (MegaMUD's `[Alerts]` train and telepath sounds).
+ * Notices no single block is (todo 80): a level waiting at a trainer, exp
+ * falling behind its usual pace, and a telepath to this character. Each has
+ * its own alert event, so a row can claim it and sound it (MegaMUD's
+ * `[Alerts]` train and telepath sounds).
  */
 import type { Block } from './blocks';
 import type { CharacterState } from './character';
 import { experienceOf } from './experience';
+import { paceBehind, pacePercent, type ExpPace } from './expPace';
 import type { UiLookup } from './i18n';
 import { rowAsks, type AlertRule, type Notice } from './notifications';
 import { isRemoteTalk } from './remotes';
@@ -43,6 +45,23 @@ export function levelReadyNotices(
       event: 'level-ready',
       text: t('cards.alerts.level.ready', { level: now })
     }
+  ];
+}
+
+/**
+ * Said as the exp pace falls behind (`expPace`): once as it turns slow, once
+ * as it stops altogether, and not again until it has been back to its usual
+ * pace or unjudged in between.
+ */
+export function paceNotices(was: ExpPace, now: ExpPace, at: number, t: UiLookup): Notice[] {
+  if (!paceBehind(now) || now.kind === was.kind) return [];
+  if (now.kind === 'slow' && was.kind === 'none') return [];
+  const text =
+    now.kind === 'none'
+      ? t('cards.alerts.pace.none', { minutes: Math.round((at - now.gainedAt) / 60_000) })
+      : t('cards.alerts.pace.slow', { percent: pacePercent(now) });
+  return [
+    { id: `pace${at}`, at, severity: 'warning', channel: 'session', event: 'exp-slow', text }
   ];
 }
 

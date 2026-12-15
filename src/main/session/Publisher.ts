@@ -12,6 +12,7 @@
  */
 import { tuning } from '../app/tuning';
 import type { Attendance } from '../automation/Attendance';
+import type { ExpPaceWatch } from '../automation/ExpPaceWatch';
 import type { SessionSwitches } from '../automation/SessionSwitches';
 import type { CommandQueue } from '../automation/CommandQueue';
 import type { RuleEngine } from '../automation/RuleEngine';
@@ -42,6 +43,8 @@ export interface PublisherParts {
   readonly rules: Pick<RuleEngine, 'firings'>;
   readonly client: Pick<TelnetClient, 'negotiated'>;
   readonly attendance: Pick<Attendance, 'away'>;
+  /** Exp against the usual pace (`AutomationSnapshot.pace`). */
+  readonly pace: Pick<ExpPaceWatch, 'current'>;
   /** The switches the session holds, which the toolbar draws (`AutomationSnapshot.held`). */
   readonly switches: Pick<SessionSwitches, 'snapshot'>;
   /** The walk's clocks, for the ring round the room (`roundTimingAt`). */
@@ -75,6 +78,7 @@ export class Publisher {
   private readonly rules: PublisherParts['rules'];
   private readonly client: PublisherParts['client'];
   private readonly attendance: PublisherParts['attendance'];
+  private readonly pace: PublisherParts['pace'];
   private readonly switches: PublisherParts['switches'];
   private readonly times: PublisherParts['times'];
   private current: ConnectionState = IDLE_CONNECTION;
@@ -141,6 +145,7 @@ export class Publisher {
     this.rules = parts.rules;
     this.client = parts.client;
     this.attendance = parts.attendance;
+    this.pace = parts.pace;
     this.switches = parts.switches;
     this.times = parts.times;
   }
@@ -225,6 +230,7 @@ export class Publisher {
       laid: [...this.session.extensions().laid],
       tasks: this.session.tasks().views(),
       away: this.attendance.away,
+      pace: this.pace.current,
       held: this.switches.snapshot,
       file: configSwitches(this.session.own()),
       rounds: roundTimingAt(this.times, Date.now())

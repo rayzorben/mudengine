@@ -13,6 +13,7 @@ import {
   type DebugRecord
 } from '../../shared/debug';
 import type { AutomationSnapshot } from '../../shared/automation';
+import type { ExpPace } from '../../shared/expPace';
 import { changedPaths } from './changes';
 import { DebugRing } from './debugRing';
 import type { LoopProgress } from '../../shared/loops';
@@ -207,6 +208,7 @@ export class SessionDebug {
    */
   automation(snapshot: AutomationSnapshot): void {
     this.switches(snapshot);
+    this.pace(snapshot.pace);
     this.since('rule', snapshot.firings, (firing) =>
       firing.blockedBy === undefined
         ? `${firing.rule} → ${firing.commands.join('; ')}`
@@ -280,6 +282,21 @@ export class SessionDebug {
   /** The loop's last stated position, so only a change is recorded. */
   /** What each tag last said, so a republish of the same state is recorded as nothing. */
   private readonly said = new Map<string, string>();
+
+  /**
+   * The exp pace, once per change of kind with the figures it changed on: the
+   * figures move every minute, so recording them on each would be a line a
+   * minute for as long as a character is behind.
+   */
+  private pace(pace: ExpPace): void {
+    if (this.said.get('pace') === pace.kind) return;
+    this.said.set('pace', pace.kind);
+    const figures =
+      pace.kind === 'unknown'
+        ? ''
+        : `, ${Math.round(pace.rate)}/h against ${Math.round(pace.normal)}/h usual`;
+    this.push('event', 'pace', `${pace.kind}${figures}`);
+  }
 
   private onChange(tag: string, text: string): void {
     if (this.said.get(tag) === text) return;

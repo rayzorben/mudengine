@@ -33,7 +33,8 @@ import {
 } from '@shared/notifications';
 import { questRunNotices, tripNotices, type TripEnd } from '@shared/planNotices';
 import { bossNotices, type BossWarning } from '@shared/bossDue';
-import { levelReadyNotices, telepathNotice } from '@shared/characterNotices';
+import { levelReadyNotices, paceNotices, telepathNotice } from '@shared/characterNotices';
+import type { ExpPace } from '@shared/expPace';
 import { loopNotices } from '@shared/loopNotices';
 import type { LoopProgress } from '@shared/loops';
 import type { QuestRunProgress } from '@shared/quests';
@@ -62,6 +63,8 @@ export interface AlertRaiser {
   boss(id: SessionId, was: BossWarning | null, now: BossWarning): Notice[];
   /** A block, read against the character it happened to. */
   block(id: SessionId, block: Block, character: CharacterState): Notice[];
+  /** The exp pace, falling behind (`ExpPaceWatch`). */
+  pace(id: SessionId, was: ExpPace, now: ExpPace): Notice[];
 }
 
 export function useAlerts(vitals: VitalsUiConfig, alerts: AlertsUiConfig): AlertRaiser {
@@ -166,6 +169,7 @@ export function useAlerts(vitals: VitalsUiConfig, alerts: AlertsUiConfig): Alert
       questRun: (id, was, now) => worth(id, questRunNotices(was, now, Date.now())),
       trip: (id, was, now) => worth(id, tripNotices(was, now, Date.now())),
       boss: (id, was, now) => worth(id, bossNotices(was, now, t)),
+      pace: (id, was, now) => worth(id, paceNotices(was, now, Date.now(), t)),
       // Telepaths and `@name` mentions (todo 29) each only while a row asks.
       block: (id, block, character) =>
         worth(id, [

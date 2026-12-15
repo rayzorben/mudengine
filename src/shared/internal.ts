@@ -2018,6 +2018,25 @@ const TUNING_DEFAULTS = {
      */
     replyEveryMs: 600_000
   },
+  /**
+   * Exp against the character's usual pace (`expPace`, `ExpPaceWatch`). Set
+   * on Yang's night of 14-15 December: the weakest normal half hour was 82%
+   * of the day's median, the slump 9%.
+   */
+  pace: {
+    /** The rate now is read over this, and the day is cut into slices this long. */
+    windowMs: 1_800_000,
+    /** How far back the usual pace is read. */
+    dayHours: 24,
+    /** Under this share of the usual pace is slow. */
+    slowShare: 0.5,
+    /** No exp for this long marks the tab before the half-hour rate can fall. */
+    quietMs: 900_000,
+    /** Earning half hours the usual pace needs before it is trusted. */
+    historyBins: 4,
+    /** How often the pace is read again; the samples are a minute apart. */
+    stepMs: 60_000
+  },
   /** The `@` conversation with another player's client. */
   remotes: {
     /**

@@ -391,6 +391,7 @@ const EVENT_WORD: Record<AlertEvent, () => string> = {
   'party-hurt': () => t('settings.alerts.event.partyHurt'),
   'vitals-crossing': () => t('settings.alerts.event.vitalsCrossing'),
   'level-ready': () => t('settings.alerts.event.levelReady'),
+  'exp-slow': () => t('settings.alerts.event.expSlow'),
   mentioned: () => t('settings.alerts.event.mentioned'),
   levelled: () => t('settings.alerts.event.levelled'),
   learned: () => t('settings.alerts.event.learned'),
