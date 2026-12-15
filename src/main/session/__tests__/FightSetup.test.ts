@@ -27,6 +27,7 @@ const errands = (over: Partial<FightSetupParts['errands']> = {}): FightSetupPart
     attack: PLAIN_ATTACK,
     verb: PLAIN_ATTACK_VERB
   }),
+  fought: () => ({ family: 'greatermud', verb: PLAIN_ATTACK_VERB }),
   menacePlayer: (s: CharacterState) => ({
     armourClass: s.progress.armourClass,
     damageResist: 0,

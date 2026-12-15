@@ -53,6 +53,17 @@ const WITHOUT_A_PATTERN: Record<string, string> = {
 describe('the block vocabulary', () => {
   const declared = everyBlockType();
 
+  /*
+   * The rules that read a text are kept per text (`Classifier` `readersOf`),
+   * which holds only while a pattern answers for the text alone: a global or
+   * sticky pattern answers from where its last match ended.
+   */
+  it('has no pattern that reads a text by where its last match ended', () => {
+    const stateful = RULES.filter((rule) => rule.pattern.global || rule.pattern.sticky);
+    expect(stateful.map((rule) => `${rule.type} ${String(rule.pattern)}`)).toEqual([]);
+    expect(RULES.length).toBeGreaterThan(200);
+  });
+
   it('reads back as a non-trivial list', () => {
     expect(declared.length).toBeGreaterThan(40);
     expect(declared).toContain('status-line');

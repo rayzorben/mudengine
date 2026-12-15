@@ -27,6 +27,7 @@ import {
   type BatchRule,
   type Rule
 } from './patterns';
+import { keptByText } from '../../shared/keptByParts';
 import type { LineTerminator, StreamLine } from '../../shared/types';
 import type { SpellMessageHit } from '../../shared/spell-messages';
 import type { ActionHit } from '../../shared/actions';
@@ -271,6 +272,28 @@ const TALK_RULES = RULES.filter(
 );
 /** Everything else, in the table's order. */
 const GAME_RULES = RULES.filter((rule) => !TALK_RULES.includes(rule));
+
+const NO_RULES: readonly Rule[] = [];
+
+/**
+ * The rules of `rules` whose pattern reads a text, in the table's order, kept
+ * per text. Which of them wins is still decided per line (`firstMatch`): a
+ * pattern reads a text or does not whatever the classifier holds, and the
+ * guards are what move. Of 167,991 lines in 96 minutes of Festus 7,060 texts
+ * were different (2026-12-15), and each line tried 57 patterns. One table
+ * for every character, since a rule reads a text the same for each.
+ */
+function readersOf(rules: readonly Rule[]): (text: string) => readonly Rule[] {
+  return keptByText(
+    () => tuning().parse.textsKept,
+    (text) => {
+      const found = rules.filter((rule) => rule.pattern.test(text));
+      return found.length === 0 ? NO_RULES : found;
+    }
+  );
+}
+const TALK_READERS = readersOf(TALK_RULES);
+const GAME_READERS = readersOf(GAME_RULES);
 
 /**
  * Whether a line of this type is somebody's quoted words, a player's or a
@@ -674,8 +697,8 @@ export class Classifier {
      * once said on one of those channels. See `mudengine-wire` › *Talk is talk*.
      */
     return (
-      this.firstMatch(TALK_RULES, line, text) ??
-      this.firstMatch(GAME_RULES, line, text) ??
+      this.firstMatch(TALK_READERS(text), line, text) ??
+      this.firstMatch(GAME_READERS(text), line, text) ??
       this.build(line, 'unknown', {}, text, 0)
     );
   }

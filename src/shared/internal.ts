@@ -255,6 +255,13 @@ const TUNING_DEFAULTS = {
      */
     descriptionLines: 20,
     /**
+     * The most texts whose reading rules are kept (`Classifier` `readersOf`),
+     * for each of its two lists and every character together; all are dropped
+     * when the count is reached. 96 minutes of one character printed 7,060
+     * different texts in 167,991 lines (2026-12-15).
+     */
+    textsKept: 32_768,
+    /**
      * Cap on the lines of a `who` listing.
      *
      * A key rather than a constant because it is the only listing whose length

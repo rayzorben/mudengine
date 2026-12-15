@@ -48,22 +48,26 @@ export function keptByFields<Read extends object, Rest extends readonly unknown[
 }
 
 /**
- * A pure function of one spelling, its answer kept for each spelling asked:
- * a name is put in the form it is compared by (`bareName`, `mobKey`) for every
- * item of the pack and every name in the room on each update, and the
- * spellings are a realm's items, monsters and players. Emptied whole at
- * `size`, which is set well past them.
+ * A pure function of one text, its answer kept for each text asked: a name is
+ * put in the form it is compared by (`bareName`, `mobKey`) for every item of
+ * the pack and every name in the room on each update, and the spellings are
+ * a realm's items, monsters and players; a line the server printed is tried
+ * against the rule table, and nearly every line has been printed before
+ * (`Classifier`). Emptied whole at `size`, which is set well past them, and
+ * is read at each new text where it is a function (a tuning number). Every
+ * asker is handed the one answer. An answer of `undefined` is worked out
+ * again each time.
  */
-export function keptByText(
-  size: number,
-  compute: (text: string) => string
-): (text: string) => string {
-  const kept = new Map<string, string>();
+export function keptByText<Answer = string>(
+  size: number | (() => number),
+  compute: (text: string) => Answer
+): (text: string) => Answer {
+  const kept = new Map<string, Answer>();
   return (text) => {
     const held = kept.get(text);
     if (held !== undefined) return held;
     const answer = compute(text);
-    if (kept.size >= size) kept.clear();
+    if (kept.size >= (typeof size === 'number' ? size : size())) kept.clear();
     kept.set(text, answer);
     return answer;
   };

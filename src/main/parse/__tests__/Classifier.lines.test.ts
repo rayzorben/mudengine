@@ -628,6 +628,24 @@ describe('lines that only make sense next to the command that caused them', () =
     expect(afterCommand('Rest', 'Rest')[0]?.type).toBe('command-echo');
   });
 
+  /*
+   * The rules that read a text are kept per text (`readersOf`); which of them
+   * wins is not, since that moves with what the classifier holds.
+   */
+  it('reads one text by what it holds each time, with the rules that read it kept', () => {
+    const one = new Classifier();
+    // A sentence said aloud, the same text three times over.
+    expect(one.classify(line('You say "kept by text"')).block.type).toBe('conversation-local');
+    one.observeCommand('kept by text');
+    // The echo the server sends first, then the command said out loud.
+    one.classify(line('kept by text'));
+    expect(one.classify(line('You say "kept by text"')).block.type).toBe('command-not-understood');
+    // Another classifier, which sent nothing, reads the kept text as talk.
+    expect(new Classifier().classify(line('You say "kept by text"')).block.type).toBe(
+      'conversation-local'
+    );
+  });
+
   it('reports a command the realm said out loud instead of running', () => {
     // Captured live: this server does not refuse an unknown command, it speaks
     // it. `exits`, `time`, `stats` and `gold` all came back this way, which

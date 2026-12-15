@@ -35,6 +35,10 @@ import { t } from '../app/i18n';
 import { RecordWrites } from '../app/recordWrites';
 import type { WorldGraph } from './WorldGraph';
 import { tuning } from '../app/tuning';
+import { keptByText } from '../../shared/keptByParts';
+
+/** Past any client's realms: a key is asked for a world file's name and for each realm played on it. */
+const REALM_KEYS_KEPT = 256;
 
 /**
  * What this client knows about how much health a monster has.
@@ -1136,9 +1140,11 @@ export function playedStamp(world: string, played: string): string {
  * The realm file's own name, which is what `WorldMeta.source` carries and what
  * the Session card shows — so a file somebody opens is readable against the
  * realm they are playing. Lowercased and stripped of anything that is not a
- * plain name so the file cannot grow keys that are really paths.
+ * plain name so the file cannot grow keys that are really paths. Kept per
+ * text (`keptByText`): every read of what a realm played learned asks it
+ * (`playedKey`), the measured rounds among them several times a line.
  */
-export function realmKey(realm: string): string {
+export const realmKey: (realm: string) => string = keptByText(REALM_KEYS_KEPT, (realm) => {
   const name = realm
     .trim()
     .toLowerCase()
@@ -1148,7 +1154,7 @@ export function realmKey(realm: string): string {
     .replace(/[.\-_]{2,}/g, '-')
     .replace(/^[.\-_]+|[.\-_]+$/g, '');
   return name.length > 0 ? name : 'unknown';
-}
+});
 
 /** One entry, or null. Every field is checked; none is coerced to zero. */
 function readEntry(value: unknown): MobLoreEntry | null {

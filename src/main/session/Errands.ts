@@ -2503,6 +2503,15 @@ export class Errands implements SessionModule {
     };
   }
 
+  /**
+   * The server's family and the word fought with, as `realmClass` says them,
+   * for a reader of those two alone: the odds key is asked with every state,
+   * and the class and race rows are read again for each `realmClass`.
+   */
+  fought(): Pick<RealmClass, 'family' | 'verb'> {
+    return { family: this.serverFamily, verb: this.words.attack().verb };
+  }
+
   /** What the worn gear negates, and ImmuPoison off the class and race rows (`wardOf`). */
   wardNow(state: CharacterState): SpellWard {
     return wardOf(state.inventory.items, this.poisonImmunity());

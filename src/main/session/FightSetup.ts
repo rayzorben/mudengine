@@ -48,7 +48,7 @@ export interface FightSetupParts {
   readonly world: Pick<WorldGraph, 'spellNamed'> | undefined;
   readonly errands: Pick<
     Errands,
-    'castingInput' | 'menacePlayer' | 'realmClass' | 'noEffectsKey' | 'realmSpeed'
+    'castingInput' | 'menacePlayer' | 'realmClass' | 'fought' | 'noEffectsKey' | 'realmSpeed'
   >;
   /** Which lapsing blessings are recast mid-fight; built after the book, so asked for at use. */
   readonly blessings: () => Pick<Blessings, 'recastFloor'>;
@@ -256,8 +256,7 @@ export class FightSetup {
    */
   settingsKey(state: CharacterState): string {
     const { spells, combat } = this.session.config();
-    // Read once: it is built from the class and race rows each time it is asked.
-    const { family, verb } = this.errands.realmClass();
+    const { family, verb } = this.errands.fought();
     return [
       this.upOf(state.buffs, state.progress.level).key,
       JSON.stringify(this.retreat(state, family, 'rested')),

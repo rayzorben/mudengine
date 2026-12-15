@@ -275,6 +275,12 @@ tuning:
     # without bound. Comfortably above the longest seen from the live server.
     descriptionLines: 20
 
+    # The most different lines whose matching rules are kept, so a line the
+    # server has printed before is not tried against every pattern again. All
+    # are dropped when the count is reached. One character printed about 7,000
+    # different lines in 96 minutes.
+    textsKept: 32768
+
     # Cap on the lines of a `who` listing -- the one listing whose length is the
     # realm's business rather than the pattern's, because it has one row per
     # person logged in. What actually ends the listing is the status line the
