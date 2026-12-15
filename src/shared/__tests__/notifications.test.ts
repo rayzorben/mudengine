@@ -12,6 +12,7 @@ import {
   heldTillAway,
   raisable,
   raisableWhileFocused,
+  readByEveryWindow,
   roomNotices,
   rosterNotices,
   vitalNotices,
@@ -1200,5 +1201,18 @@ describe('the quiet time after a row fires', () => {
     const rules = [rule({ on: 'died' })];
     expect(wanted({ rules }, [said(0)])).toHaveLength(1);
     expect(wanted({ rules }, [said(1)])).toHaveLength(1);
+  });
+});
+
+/* What main sends every window, whichever character it shows (`WindowRegistry.toBlockReaders`). */
+describe('the blocks every window reads', () => {
+  it('are talk and what may raise a notice', () => {
+    expect(readByEveryWindow(block('conversation-gossip', 'Rayzor gossips: hi'))).toBe(true);
+    expect(readByEveryWindow(block('user-hits', 'You hit orc for 9 damage!'))).toBe(true);
+  });
+
+  it('are not a prompt or a line of scenery, which only a view drawing every block reads', () => {
+    expect(readByEveryWindow(block('status-line', '[HP=30]:'))).toBe(false);
+    expect(readByEveryWindow(block('room-description', 'A dusty path.'))).toBe(false);
   });
 });

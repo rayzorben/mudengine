@@ -26,7 +26,7 @@ import type { Shelf } from '@shared/shops';
 import type { AttachSnapshot, IpcApi, SessionId } from '@shared/ipc';
 import { NO_LOOP, type LoopProgress } from '@shared/loops';
 import type { Discovery } from '@shared/memory';
-import { mayNotice, type Notice } from '@shared/notifications';
+import { readByEveryWindow, type Notice } from '@shared/notifications';
 import { NO_PLAYERS, type PlayerRegistry } from '@shared/players';
 import {
   IDLE_QUEST_RUN,
@@ -502,11 +502,10 @@ export function useSessionViews(
       // Facts, read two more ways. Nothing is asked of the server for either:
       // both are second views of the block feed the terminal already carries.
       feeds.onBlock(({ session: id, payload }) => {
+        // The blocks main sends every window (`readByEveryWindow`); another
+        // reaches here only while a view of this window reads every block.
+        if (!readByEveryWindow(payload)) return;
         const conversation = isTalkBlock(payload);
-        // Cheap first: most lines are neither, and reaching into the character's
-        // state for every one of them would put work on the block feed's hot
-        // path for nothing.
-        if (!conversation && !mayNotice(payload)) return;
         patchView(id, (v) => {
           /*
            * Inside the patch, because one notice depends on who threw the

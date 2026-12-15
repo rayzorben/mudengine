@@ -82,6 +82,34 @@ describe('WindowRegistry', () => {
     expect(reading.sent).toHaveLength(2);
   });
 
+  /* A tab was sent every block of nine characters and read one in twenty (2026-12-14). */
+  it('sends a block to every window where each reads it, else to those reading them all', () => {
+    const registry = new WindowRegistry();
+    const gameView = fakeWindow(1);
+    const console = fakeWindow(2);
+    registry.add(gameView);
+    registry.add(console);
+    registry.setEveryBlock(gameView.id, 'thorn', true);
+
+    registry.toBlockReaders('session:block', { session: 'thorn', payload: 'a blow' }, false);
+    registry.toBlockReaders('session:block', { session: 'mara', payload: 'a blow' }, false);
+    // Positive control: the window reading every block of thorn got thorn's, and nobody mara's.
+    expect(gameView.sent).toEqual([
+      { channel: 'session:block', payload: { session: 'thorn', payload: 'a blow' } }
+    ]);
+    expect(console.sent).toHaveLength(0);
+
+    // Talk, and what may raise a notice, is every window's.
+    registry.toBlockReaders('session:block', { session: 'mara', payload: 'gossip' }, true);
+    expect(gameView.sent).toHaveLength(2);
+    expect(console.sent).toHaveLength(1);
+
+    // And a view put away stops the rest.
+    registry.setEveryBlock(gameView.id, 'thorn', false);
+    registry.toBlockReaders('session:block', { session: 'thorn', payload: 'a blow' }, false);
+    expect(gameView.sent).toHaveLength(2);
+  });
+
   it('stops delivering once a window detaches', () => {
     const registry = new WindowRegistry();
     const window = fakeWindow(1);

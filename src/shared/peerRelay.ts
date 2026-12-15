@@ -247,7 +247,9 @@ export const RELAY_SEND: { readonly [K in keyof typeof Send]: RelayRule } = {
   // A card's settings are the controlling window's own, and so is its record.
   cardSettings: local,
   diagnostics: local,
-  debugFeed: local
+  debugFeed: local,
+  // The controller's own client sends its windows the blocks each reads; the sharer relays them all.
+  everyBlock: local
 };
 
 /**

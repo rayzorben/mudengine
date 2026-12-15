@@ -26,6 +26,7 @@ import { DISPOSITION_WORD } from './mobs';
 import { occupantAttacksOnSight } from './mobRules';
 import type { Block, BlockType } from './blocks';
 import type { UiLookup } from './i18n';
+import { isTalkBlock } from './talk';
 import type { WalkProgress } from './walk';
 import { roomId } from './world';
 import type { ConnectionState } from './types';
@@ -975,6 +976,17 @@ export function rowAsks(rules: readonly AlertRule[], event: AlertEvent): boolean
  */
 export function mayNotice(block: Block): boolean {
   return block.type === 'user-hits' || NOTABLE[block.type] !== undefined;
+}
+
+/**
+ * Whether every window reads a block, whichever character it shows: talk, for
+ * the Talk card and a tab's mark, and what may raise a notice, for the rail.
+ * The rest is read only by a view that draws every block of the character it
+ * shows (`Send.everyBlock`), so main sends it to no other window: 95% of the
+ * blocks of an evening's play (Festus, 2026-12-14: 48,039 blocks, 2,468 read).
+ */
+export function readByEveryWindow(block: Block): boolean {
+  return isTalkBlock(block) || mayNotice(block);
 }
 
 /**

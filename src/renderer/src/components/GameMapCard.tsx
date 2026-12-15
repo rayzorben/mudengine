@@ -26,7 +26,7 @@ import { t } from '../lib/i18n';
 /** The bridge calls the card makes, each addressed at its own character. */
 export type GameMapApi = Pick<
   IpcApi,
-  'gameMap' | 'onBlock' | 'roomArt' | 'onRoomArt' | 'routeTo' | 'walkRoute' | 'input'
+  'gameMap' | 'onBlock' | 'everyBlock' | 'roomArt' | 'onRoomArt' | 'routeTo' | 'walkRoute' | 'input'
 >;
 
 export interface GameMapCardProps extends CardChrome, MapSlices {

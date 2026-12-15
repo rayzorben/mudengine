@@ -47,6 +47,7 @@ import { carried } from './record';
 import { playedFor } from '../../shared/tally';
 import { keepSheet, readStatAll, statedBasis } from '../../shared/stated';
 import type { Block } from '../../shared/blocks';
+import { unmoved } from '../../shared/keptByParts';
 import { figure } from '../../shared/values';
 import type { WorldSpell } from '../../shared/world';
 import type { WorldGraph } from '../world/WorldGraph';
@@ -891,7 +892,13 @@ export class StatusLine {
        */
       mortallyWounded: read.hp !== null && read.hp > 0 ? false : s.mortallyWounded,
       lastStatusAt: block.at,
-      vitals: {
+      /*
+       * Each of the three below is the object it was where the prompt moved
+       * none of its figures (`unmoved`): every prompt states them, and a new
+       * object each time made everything kept by these parts compute again,
+       * the odds key and each tab's patch among them (2026-12-14).
+       */
+      vitals: unmoved(s.vitals, {
         ...s.vitals,
         hp: read.hp,
         mana: read.mana,
@@ -900,8 +907,8 @@ export class StatusLine {
         manaType,
         resting: read.state === 'resting',
         meditating: read.state === 'meditating'
-      },
-      progress: {
+      }),
+      progress: unmoved(s.progress, {
         ...s.progress,
         exp: corrected.exp ?? s.progress.exp,
         // `%X` is an unclamped subtraction and goes negative once the next
@@ -912,8 +919,11 @@ export class StatusLine {
         // The first status line is when the session's clock starts: it is
         // the moment the realm is provably on the other end.
         realmEnteredAt: s.progress.realmEnteredAt ?? block.at
-      },
-      inventory: read.wealth !== null ? { ...s.inventory, wealth: read.wealth } : s.inventory
+      }),
+      inventory:
+        read.wealth !== null
+          ? unmoved(s.inventory, { ...s.inventory, wealth: read.wealth })
+          : s.inventory
     };
   }
 

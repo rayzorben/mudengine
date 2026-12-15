@@ -86,6 +86,7 @@ import type { CharacterRecord, KeptLives, KeptRoom } from '../../shared/belongin
 import type { KeptSpeed } from '../../shared/hunting';
 import type { LowLivesAnswer } from '../../shared/lives';
 import type { TalkSink } from './TalkLog';
+import { readByEveryWindow } from '../../shared/notifications';
 import { isTalkBlock } from '../../shared/talk';
 import type { Block } from '../../shared/blocks';
 import { stampChunk, unstamped } from '../../shared/stamps';
@@ -422,6 +423,11 @@ export interface SessionHostOptions {
    * debug view reads it — see `Send.debugFeed`.
    */
   toDebugging: <T>(channel: string, message: Addressed<T>) => void;
+  /**
+   * A block: every window where each reads it (`readByAll`), else the
+   * windows showing a view that reads every block of the character.
+   */
+  toBlockReaders: <T>(channel: string, message: Addressed<T>, readByAll: boolean) => void;
   /** Coalesced facts: routed to every window, which may render a tab for it. */
   toAll: (channel: string, payload: unknown) => void;
   notice: (notice: Notice) => void;
@@ -594,7 +600,8 @@ export class SessionHost {
             const { name, map, number } = slot.manager.character.room;
             this.options.unreadAt(slot.realm).observe(block, { name, map, number }, block.at);
           }
-          this.options.toAll(Push.block, { session: id, payload: block });
+          const message = { session: id, payload: block };
+          this.options.toBlockReaders(Push.block, message, readByEveryWindow(block));
           if (!collecting) this.options.blockSeen?.(id, block);
           // What was said outlives the socket: the Talk card's history is
           // written down and seeded back into the next attach's snapshot.

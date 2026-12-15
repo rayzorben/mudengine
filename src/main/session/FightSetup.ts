@@ -27,6 +27,7 @@ import { ROUND_SECONDS } from '../../shared/menace';
 import { regeneration, type ProwessSheet } from '../../shared/prowess';
 import type { RealmFamily } from '../../shared/realm';
 import { atSpeed } from '../../shared/hunting';
+import { keptByParts } from '../../shared/keptByParts';
 import { passCaught } from '../../shared/runPass';
 import { healFloor, healManaFloor, resolveSpell, spellCost } from '../../shared/spellcraft';
 import { castsToKill, thresholdHeal } from '../../shared/spellchoice';
@@ -256,7 +257,7 @@ export class FightSetup {
   settingsKey(state: CharacterState): string {
     const { spells, combat } = this.session.config();
     return [
-      JSON.stringify(this.up(state)),
+      this.upOf(state.buffs, state.progress.level).key,
       JSON.stringify(this.retreat(state, this.errands.realmClass().family, 'rested')),
       this.errands.realmClass().verb,
       spells.heal,
@@ -317,9 +318,25 @@ export class FightSetup {
 
   /** What the blessings up add at the character's level; null with none weighed or the level unread. */
   private up(state: CharacterState): BlessingEffect | null {
-    const level = state.progress.level;
-    return level === null ? null : effectsUp(state.buffs, this.spellOf, level);
+    return this.upOf(state.buffs, state.progress.level).effect;
   }
+
+  /**
+   * `up`, and how `settingsKey` spells it, kept by the buffs and the level:
+   * the odds book asks the key with every state, and resolving each buff's
+   * spell again for each was most of 3% of a line's time on the hosted client
+   * (2026-12-14).
+   */
+  private readonly upOf = keptByParts(
+    2,
+    (
+      buffs: CharacterState['buffs'],
+      level: number | null
+    ): { effect: BlessingEffect | null; key: string } => {
+      const effect = level === null ? null : effectsUp(buffs, this.spellOf, level);
+      return { effect, key: JSON.stringify(effect) };
+    }
+  );
 
   /**
    * The run the character makes in a fight (todo 16), as `safety.retreat`

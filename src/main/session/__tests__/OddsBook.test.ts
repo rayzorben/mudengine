@@ -395,8 +395,9 @@ describe('the odds book', () => {
     await vi.waitFor(() => expect(odds.passKnown(lairRoom).kind).toBe('run'));
     expect(odds.passKnown(plainRoom)).toBe(odds.lairKnown(plainRoom));
     expect(odds.passKnown(lairRoom)).not.toBe(odds.lairKnown(lairRoom));
-    // Two hunts and one pass: the plain lair's pass was never run.
-    expect(passing).toEqual([undefined, undefined, true]);
+    // Two hunts and one pass: the plain lair's pass was never run. The pass was
+    // read while pending, so it ran first.
+    expect(passing).toEqual([true, undefined, undefined]);
     odds.dispose();
   });
 
@@ -457,6 +458,109 @@ describe('the odds book', () => {
     expect(odds.mobAs('ogre', tracker.current, 'kic').kind).toBe('run');
     expect(odds.mobAs('ogre', tracker.current).kind).toBe('run');
     expect(asked).toEqual(['kic', undefined]);
+    odds.dispose();
+  });
+});
+
+/*
+ * On the hosted client the odds were started again 79 times in 96 minutes, each
+ * time from the realm's first lair, so the fights along a route were rarely in
+ * when a route was read (2026-12-14).
+ */
+describe('the order the odds book runs its fights in', () => {
+  const REALM = ['ogre', 'troll', 'wyrm', 'bat'];
+
+  /** A book over four monsters and no lair, and the order their fights reach the simulator in. */
+  function ordered(): { odds: OddsBook; tracker: { current: CharacterState }; ran: string[] } {
+    const tracker = { current: inGame(10) };
+    const ran: string[] = [];
+    const world = {
+      mobNames: () => REALM,
+      buildMobEntity: (name: string) => ({ ...ogre, name }),
+      mobAsPrinted: (name: string) => (REALM.includes(name) ? { name } : undefined),
+      everyRoom: function* () {},
+      lairEntities: () => []
+    } as unknown as OddsWorld;
+    const parts: OddsBookParts = {
+      tracker,
+      world,
+      errands: { fitness: (state) => `level ${state.progress.level}`, realmSpeed: 1 },
+      setup: {
+        character: () => CHARACTER,
+        readable: () => true,
+        foes: (_state, _character, met) => ({
+          foes: met.map(({ name, subject }) => ({ name, subject })),
+          casting: met.map(() => null)
+        }),
+        settingsKey: () => 'settings'
+      },
+      // As the worker pool: one fight at a time, answered a turn later. No fight is run here.
+      simulator: {
+        run: (input, done) => {
+          ran.push(input.foes[0]!.name);
+          const answer = setImmediate(() => done(null));
+          return () => clearImmediate(answer);
+        }
+      }
+    };
+    return { odds: new OddsBook(parts, { ran: () => undefined }), tracker, ran };
+  }
+
+  it('runs the realm in its own order where nothing was read or asked for', async () => {
+    const { odds, tracker, ran } = ordered();
+    odds.refresh(tracker.current);
+    await vi.waitFor(() => expect(ran).toHaveLength(4));
+    expect(ran).toEqual(REALM);
+    odds.dispose();
+  });
+
+  it('runs what a search read pending before the rest, the last read first, behind what a reader asked for', async () => {
+    const { odds, tracker, ran } = ordered();
+    odds.refresh(tracker.current);
+    expect(odds.mobKnown('troll')).toEqual({ kind: 'pending' });
+    expect(odds.mobKnown('wyrm')).toEqual({ kind: 'pending' });
+    // Read again: still one fight, in the place it took.
+    expect(odds.mobKnown('troll')).toEqual({ kind: 'pending' });
+    expect(odds.mob('bat')).toEqual({ kind: 'pending' });
+    await vi.waitFor(() => expect(ran).toHaveLength(4));
+    expect(ran).toEqual(['bat', 'wyrm', 'troll', 'ogre']);
+    odds.dispose();
+  });
+
+  it('runs what was read under one book first in the next', async () => {
+    const { odds, tracker, ran } = ordered();
+    odds.refresh(tracker.current);
+    odds.mobKnown('wyrm');
+    await vi.waitFor(() => expect(ran).toHaveLength(4));
+    // Positive control: the first book ran the read fight first.
+    expect(ran[0]).toBe('wyrm');
+    ran.length = 0;
+    tracker.current = inGame(11);
+    odds.refresh(tracker.current);
+    await vi.waitFor(() => expect(ran).toHaveLength(4));
+    expect(ran).toEqual(['wyrm', 'ogre', 'troll', 'bat']);
+    // And a reset forgets it with the books.
+    ran.length = 0;
+    odds.reset();
+    odds.refresh(tracker.current);
+    await vi.waitFor(() => expect(ran).toHaveLength(4));
+    expect(ran).toEqual(REALM);
+    odds.dispose();
+  });
+
+  /* A blessing lapses and is cast again: the book put down is taken up with what was read meanwhile. */
+  it('runs what was read while a book was put down first when it is taken up', async () => {
+    const { odds, tracker, ran } = ordered();
+    const blessed = tracker.current;
+    odds.refresh(blessed);
+    tracker.current = inGame(11);
+    odds.refresh(tracker.current);
+    expect(odds.mobKnown('wyrm')).toEqual({ kind: 'pending' });
+    tracker.current = blessed;
+    odds.refresh(blessed);
+    // No fight was handed over in between, so these four are the first book's.
+    await vi.waitFor(() => expect(ran).toHaveLength(4));
+    expect(ran).toEqual(['wyrm', 'ogre', 'troll', 'bat']);
     odds.dispose();
   });
 });

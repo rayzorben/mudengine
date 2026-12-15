@@ -783,7 +783,17 @@ export const Send = {
    * three or four extra serialisations per line of output for a window that
    * discarded every one of them on arrival.
    */
-  debugFeed: 'client:debug-feed'
+  debugFeed: 'client:debug-feed',
+  /**
+   * Whether this window is showing a view that reads every block of one
+   * character: the game view's blows, the phone's story.
+   *
+   * `Push.block` is per classified line, and every other reader takes only
+   * talk and what may raise a notice (`readByEveryWindow`): 5% of the blocks
+   * of an evening's play. Main sends a window the rest only while it says so
+   * here, per character.
+   */
+  everyBlock: 'client:every-block'
 } as const;
 
 /** Renderer -> main, request/response. */
@@ -1502,7 +1512,8 @@ export const Push = {
 
 /**
  * The pushes sent only to windows showing the session (`WindowRegistry.toAttached`),
- * the byte stream; every other addressed push goes to every window.
+ * the byte stream. A block goes to its readers (`toBlockReaders`), and every
+ * other addressed push to every window.
  */
 export const ATTACHED_PUSHES: ReadonlySet<string> = new Set([Push.data, Push.marks]);
 
@@ -1543,6 +1554,8 @@ export interface IpcApi {
   diagnostics(on: boolean): void;
   /** This window started or stopped showing the debug view. */
   debugFeed(on: boolean): void;
+  /** This window started or stopped showing a view that reads every block of a character. */
+  everyBlock(session: SessionId, on: boolean): void;
 
   /**
    * Dial a character.

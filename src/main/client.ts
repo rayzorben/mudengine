@@ -1996,6 +1996,7 @@ function createHost(): SessionHost {
     toAttached: (channel, message) => windows.toAttached(channel, message),
     toDiagnostics: (channel, message) => windows.toDiagnostics(channel, message),
     toDebugging: (channel, message) => windows.toDebugging(channel, message),
+    toBlockReaders: (channel, message, all) => windows.toBlockReaders(channel, message, all),
     toAll: (channel, payload) => windows.toAll(channel, payload),
     notice: pushNotice
   });
@@ -2106,6 +2107,12 @@ function registerIpc(): void {
   // window's diagnostics flag.
   on(Send.debugFeed, (caller, showing: boolean) => {
     windows.setDebugging(caller.windowId, showing === true);
+  });
+
+  // Which characters this window reads every block of: per window, as its feeds are.
+  on(Send.everyBlock, (caller, session: SessionId, reading: boolean) => {
+    if (typeof session === 'string')
+      windows.setEveryBlock(caller.windowId, session, reading === true);
   });
 
   // ------------------------------------------------------------- per session

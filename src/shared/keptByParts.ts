@@ -26,3 +26,39 @@ export function keptByParts<Parts extends readonly unknown[], Answer>(
     return answer;
   };
 }
+
+/**
+ * `keptByParts` for a function of some fields of one value: asked with the
+ * value and whatever else it reads, kept by those fields and the rest.
+ * `fields` names every field of the type `compute` takes, and `compute` is
+ * handed those alone, so what it reads of the value is what its answer is
+ * kept by.
+ */
+export function keptByFields<Read extends object, Rest extends readonly unknown[], Answer>(
+  size: number,
+  fields: { readonly [Field in keyof Read]-?: true },
+  compute: (state: Read, ...rest: Rest) => Answer
+): (state: Read, ...rest: Rest) => Answer {
+  const names = Object.keys(fields) as Array<keyof Read>;
+  const kept = keptByParts(size, (...parts: unknown[]): Answer => {
+    const state = Object.fromEntries(names.map((name, index) => [name, parts[index]])) as Read;
+    return compute(state, ...(parts.slice(names.length) as unknown as Rest));
+  });
+  return (state, ...rest) => kept(...names.map((name) => state[name]), ...rest);
+}
+
+/**
+ * `next`, or `was` itself where every field of the two is the same. A part of
+ * the state a line states again with nothing moved stays the object it was,
+ * which is what `keptByParts` keeps an answer by: the statline restated the
+ * vitals, the sheet and the purse on every prompt, 97 to 99% of them unmoved
+ * (Festus, 2026-12-14, 20,907 states).
+ */
+export function unmoved<Part extends object>(was: Part, next: Part): Part {
+  if (was === next) return was;
+  const before = was as Record<string, unknown>;
+  const after = next as Record<string, unknown>;
+  for (const key in after) if (after[key] !== before[key]) return next;
+  for (const key in before) if (!(key in after)) return next;
+  return was;
+}

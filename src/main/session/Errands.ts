@@ -53,6 +53,7 @@ import { OpenedWays } from './OpenedWays';
 import { KeyDoubts } from './KeyDoubts';
 import { lairRunner, runRiskOf, type LairRunner, type RunRiskParts } from './runRisk';
 import { KeptRunner } from './KeptRunner';
+import { fitnessKey } from './fitnessKey';
 import { soughtRooms } from './soughtRooms';
 import { wanderersOf } from './wanderersIn';
 import { withChances } from './routeChances';
@@ -129,7 +130,6 @@ import {
 import { castNamed, holdsMovement, resolveSpell, spellingsOf } from '../../shared/spellcraft';
 import { poolOf, type KillCasting } from '../../shared/spellchoice';
 import { statedNow } from '../../shared/stated';
-import { gearEffect } from '../../shared/blessingeffects';
 import { carriedCount, namesNoShop, stockCeiling, type SupplyCounter } from '../../shared/supplies';
 import { trainingCost, type StatLimits, type TrainedAttribute } from '../../shared/training';
 import { keptByParts } from '../../shared/keptByParts';
@@ -1461,38 +1461,14 @@ export class Errands implements SessionModule {
   fitness(state: CharacterState): string {
     // Asked once per lair a search expands; a state is never edited in place.
     if (this.fitted?.state === state) return this.fitted.key;
-    const { progress } = state;
-    const key = [
-      progress.level,
-      ownAlignment(state),
-      progress.armourClass,
-      progress.damageResist,
-      progress.magicRes,
-      progress.agility,
-      progress.intellect,
-      progress.charm,
-      progress.strength,
-      state.className,
-      // The race row's crits and martial rows (`realmClass`).
-      state.race,
-      JSON.stringify(wieldedWeapon(state.inventory.items)),
-      // The martial rows of what is worn (`gearEffect`): gloves move a punch and leave the printed sheet as it is.
-      JSON.stringify(gearEffect(state.inventory.items)),
-      this.serverFamily,
-      JSON.stringify(statedNow(state)),
-      this.words.attack().verb,
-      JSON.stringify(this.sparedHeld(state))
-    ].join('|');
+    const spared = this.world?.sparedItems();
+    const key = this.fitnessOf(state, this.serverFamily, this.words.attack().verb, spared);
     this.fitted = { state, key };
     return key;
   }
 
-  /** The items held that some monster spares their holder for, in row order: who waits moves with them. */
-  private sparedHeld(state: CharacterState): number[] {
-    const spared = this.world?.sparedItems();
-    if (spared === undefined || spared.size === 0) return [];
-    return (packRows(state.inventory) ?? []).filter((id) => spared.has(id)).sort((a, b) => a - b);
-  }
+  /** `fitness` kept by the parts of a state it reads (`fitnessKey`). */
+  private readonly fitnessOf = fitnessKey();
 
   /**
    * One room's lair, weighed: what one pass through it is expected to take,

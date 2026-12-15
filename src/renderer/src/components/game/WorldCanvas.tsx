@@ -25,6 +25,7 @@ import {
   type PointerEvent
 } from 'react';
 
+import type { Block } from '@shared/blocks';
 import type { CharacterState, VitalThresholds } from '@shared/character';
 import { MOTIF_PALETTES, teleportsOf, type GameCell, type MapArea } from '@shared/gameMap';
 import type { IpcApi, SessionId } from '@shared/ipc';
@@ -37,6 +38,7 @@ import {
   placeLabel,
   type ArenaToken
 } from '../../lib/gameArena';
+import { useEveryBlock } from '../../hooks/useEveryBlock';
 import { blowOf } from '../../lib/gameBlows';
 import type { RoundAnchor } from '../../lib/gameRounds';
 import { placeTone } from '../../lib/gameIcons';
@@ -93,7 +95,7 @@ export interface WorldCanvasHandle {
 }
 
 export interface WorldCanvasProps {
-  api: Pick<IpcApi, 'onBlock' | 'gameMap'>;
+  api: Pick<IpcApi, 'onBlock' | 'everyBlock' | 'gameMap'>;
   session: SessionId;
   character: CharacterState;
   map: GameMap;
@@ -428,18 +430,17 @@ function WorldCanvas(props: WorldCanvasProps, ref: ForwardedRef<WorldCanvasHandl
   }, [redraw]);
 
   // The blows, as they arrive: a line in flight, drawn and gone.
-  useEffect(
-    () =>
-      api.onBlock(({ session: from, payload }) => {
-        if (from !== session) return;
-        const blow = blowOf(payload, arenaNames(latest.current.tokens));
-        if (blow === null) return;
-        const kept = flights.current.filter((one) => performance.now() - one.at < FLIGHT_MS);
-        flights.current = [...kept, { ...blow, at: performance.now() }];
-        redraw();
-      }),
-    [api, session, redraw]
+  const fly = useCallback(
+    (block: Block) => {
+      const blow = blowOf(block, arenaNames(latest.current.tokens));
+      if (blow === null) return;
+      const kept = flights.current.filter((one) => performance.now() - one.at < FLIGHT_MS);
+      flights.current = [...kept, { ...blow, at: performance.now() }];
+      redraw();
+    },
+    [redraw]
   );
+  useEveryBlock(api, session, fly);
 
   const setFollow = useCallback(
     (on: boolean) => {

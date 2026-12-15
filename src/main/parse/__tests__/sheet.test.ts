@@ -48,6 +48,40 @@ describe('the status line’s one ask per report', () => {
   });
 });
 
+/*
+ * Every prompt states the vitals, the experience and the purse, and each was a
+ * new object for it: 97 to 99% of them saying what the last said (Festus,
+ * 2026-12-14), so nothing kept by those parts was ever kept.
+ */
+describe('the parts of the state a prompt states again', () => {
+  const said = (text: string): Block =>
+    blockOf('status-line', text, { hp: '10', mana: '5', manaType: 'MA' }, T);
+
+  it('are the objects they were where the prompt moves none of their figures', () => {
+    const line = new StatusLine();
+    const fresh = structuredClone(EMPTY_CHARACTER);
+    const first = line.prompt(fresh, said('[HP=10/MA=5]:'))!;
+    const again = line.prompt(first, { ...said('[HP=10/MA=5]:'), at: T + 1 })!;
+    // Positive control: the prompt was read, and the state is a new one for it.
+    expect(again).not.toBe(first);
+    expect(again.lastStatusAt).toBe(T + 1);
+    expect(again.vitals).toBe(first.vitals);
+    expect(again.progress).toBe(first.progress);
+    expect(again.inventory).toBe(first.inventory);
+  });
+
+  it('are new where a figure moved, and only the part it is in', () => {
+    const line = new StatusLine();
+    const fresh = structuredClone(EMPTY_CHARACTER);
+    const first = line.prompt(fresh, said('[HP=10/MA=5]:'))!;
+    const hurt = line.prompt(first, { ...said('[HP=9/MA=5]:'), at: T + 1 })!;
+    expect(hurt.vitals).not.toBe(first.vitals);
+    expect(hurt.vitals.hp).toBe(9);
+    expect(hurt.progress).toBe(first.progress);
+    expect(hurt.inventory).toBe(first.inventory);
+  });
+});
+
 describe('which pool the status line states', () => {
   const kai = (): CharacterState => {
     const fresh = structuredClone(EMPTY_CHARACTER);

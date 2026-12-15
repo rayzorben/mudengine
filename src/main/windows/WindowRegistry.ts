@@ -1,37 +1,14 @@
 /**
- * Which windows exist, and which sessions each one is showing.
- *
- * Sessions belong to the app, not to a window (docs/profiles.md §4). A window
- * is a *view*: it attaches to the sessions it is displaying and detaches when
- * it stops, and closing one must never reach the socket. This registry is the
- * only thing that knows the mapping, so "who should receive this?" has exactly
- * one answer.
- *
- * Three tiers, and the distinctions are the reason this exists rather than a
- * broadcast:
- *
- * - `toAttached` is for the byte stream — `data`. At four characters
- *   in combat, serialising every chunk once per open window is precisely the
- *   cost that ends with chrome pacing the stream, so a window that is not
- *   showing a session does not pay for it.
- * - `toDiagnostics` is `toAttached` narrowed further, for `line`: per framed
- *   line, and read only by the Stream card, which is hidden by default. A
- *   window says whether it is showing that card (`Send.diagnostics`), so the
- *   common case pays nothing per line at all.
- * - `toDebugging` is the same shape for `debug`, and it is a **second flag
- *   rather than the same one**. That feed produces several records per framed
- *   line and only `DebugView` subscribes to it; riding the diagnostics flag,
- *   opening the Session/Link/Traffic/Stream rail — or leaving a Stream float
- *   pinned — serialised three or four extra messages per line of output to a
- *   window that discarded every one of them on arrival.
- * - `toAll` is for the coalesced, low-rate facts — state, character, walk,
- *   automation. A window renders those for every session in its tab rail
- *   whether or not it is showing that session's terminal, so they go
- *   everywhere.
- *
- * Deliberately not typed against Electron's `BrowserWindow`: cross-talk between
- * sessions is the defining bug of the multi-session refactor, and it has to be
- * testable without standing up a browser.
+ * Which windows exist, and which sessions each one is showing. Sessions belong
+ * to the app (docs/profiles.md §4): a window attaches to what it displays, and
+ * closing one never reaches the socket. Who receives a push has one answer,
+ * here, in tiers: `toAttached` for the byte stream; `toDiagnostics` and
+ * `toDebugging` for the per-line feeds, each behind a flag of its own that the
+ * window sets; `toBlockReaders` for a block, to every window where every
+ * window reads it and else to those that said they read them all; `toAll` for
+ * the coalesced facts the tab rail draws for every character. Not typed
+ * against Electron's `BrowserWindow`, so cross-talk between sessions is tested
+ * without a browser. See mudengine-session › `parts/hosts.md` › *Who is sent a push*.
  */
 import type { Addressed, SessionId } from '../../shared/ipc';
 
@@ -47,8 +24,10 @@ interface Entry {
   attached: Set<SessionId>;
   /** Whether this window asked for the per-line diagnostics feed. */
   diagnostics: boolean;
-  /** Whether this window is showing the debug view. Its own flag; see above. */
+  /** Whether this window is showing the debug view. Its own flag, apart from `diagnostics`. */
   debugging: boolean;
+  /** The characters this window reads every block of (`Send.everyBlock`). */
+  everyBlock: Set<SessionId>;
 }
 
 export class WindowRegistry {
@@ -59,7 +38,8 @@ export class WindowRegistry {
       window,
       attached: new Set(),
       diagnostics: false,
-      debugging: false
+      debugging: false,
+      everyBlock: new Set()
     });
   }
 
@@ -143,6 +123,25 @@ export class WindowRegistry {
       if (entry.debugging && entry.attached.has(message.session)) {
         entry.window.send(channel, message);
       }
+    }
+  }
+
+  /** A window started or stopped showing a view that reads every block of `session`. */
+  setEveryBlock(windowId: number, session: SessionId, on: boolean): void {
+    const reads = this.entries.get(windowId)?.everyBlock;
+    if (on) reads?.add(session);
+    else reads?.delete(session);
+  }
+
+  /**
+   * A block: to every window where every window reads it (`readByAll`), else
+   * to the windows that said they read every block of its character. Nine
+   * characters' blocks, 56 a second, went to every tab, which dropped 95% of
+   * them on arrival (2026-12-14).
+   */
+  toBlockReaders<T>(channel: string, message: Addressed<T>, readByAll: boolean): void {
+    for (const entry of this.live()) {
+      if (readByAll || entry.everyBlock.has(message.session)) entry.window.send(channel, message);
     }
   }
 

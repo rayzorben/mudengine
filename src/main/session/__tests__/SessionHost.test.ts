@@ -4,6 +4,7 @@ import { NO_TALK } from '../TalkLog';
 import { NO_REALM_PLAYERS } from '../../../shared/players';
 import { NO_RECORD, type KeptLives } from '../../../shared/belongings';
 import { NO_LORE } from '../../../shared/lore';
+import type { Block } from '../../../shared/blocks';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import fs from 'node:fs';
 import net from 'node:net';
@@ -49,6 +50,8 @@ interface Sent {
 
 let attachedSends: Sent[] = [];
 let allSends: Sent[] = [];
+/** Each block pushed, and whether it was for every window or for those reading them all. */
+let blockSends: Array<Sent & { readByAll: boolean }> = [];
 /**
  * How many times the roster was republished.
  *
@@ -77,6 +80,7 @@ beforeEach(async () => {
   received = [];
   attachedSends = [];
   allSends = [];
+  blockSends = [];
   rosterPublishes = 0;
   notices = [];
   dialledRealms = [];
@@ -131,6 +135,8 @@ beforeEach(async () => {
     // The tests observe the feed as if every window had asked for it.
     toDiagnostics: (channel, message) => attachedSends.push({ channel, message }),
     toDebugging: (channel, message) => attachedSends.push({ channel, message }),
+    toBlockReaders: (channel, message, readByAll) =>
+      blockSends.push({ channel, message, readByAll }),
     toAll: (channel, payload) => {
       if (payload && typeof payload === 'object' && 'session' in payload) {
         allSends.push({ channel, message: payload as Addressed<unknown> });
@@ -259,6 +265,29 @@ describe('SessionHost', () => {
     expect(removed).toEqual(['thorn']);
     host.remove('thorn');
     expect(removed).toEqual(['thorn']);
+  });
+
+  /*
+   * A window reads talk and what may raise a notice, 5% of an evening's blocks;
+   * every block went to every window (2026-12-14).
+   */
+  it('sends every window the blocks each reads, and the rest only to a window reading them all', async () => {
+    await host!.connect('thorn', target());
+    await until(() => accepted.length === 1);
+    accepted[0]!.write('Rayzor gossips: anyone selling a torch?\r\n[HP=30]:\r\n');
+    await until(() => blockSends.length >= 2);
+
+    const typed = (sent: (typeof blockSends)[number]): string =>
+      (sent.message.payload as Block).type;
+    const talk = blockSends.find(
+      (sent) => (sent.message.payload as Block).domain === 'conversation'
+    );
+    const prompt = blockSends.find((sent) => typed(sent) === 'status-line');
+    expect(talk).toMatchObject({ channel: Push.block, readByAll: true });
+    expect(talk?.message.session).toBe('thorn');
+    expect(prompt).toMatchObject({ channel: Push.block, readByAll: false });
+    // And no block goes the way the coalesced facts do.
+    expect(allSends.some((sent) => sent.channel === Push.block)).toBe(false);
   });
 
   it('gives each session its own output, and never the other one', async () => {

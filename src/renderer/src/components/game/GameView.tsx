@@ -87,6 +87,7 @@ export interface GameViewProps {
     IpcApi,
     | 'gameMap'
     | 'onBlock'
+    | 'everyBlock'
     | 'input'
     | 'routeTo'
     | 'walkRoute'

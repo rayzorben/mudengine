@@ -48,6 +48,8 @@ import {
 } from '../../shared/relayContract';
 import { asRpcFrame, trimArgs, type RpcInvoke, type RpcSend } from '../../shared/rpc';
 import { CONNECTION_PHASES, IDLE_CONNECTION, type ConnectionState } from '../../shared/types';
+import type { Block } from '../../shared/blocks';
+import { readByEveryWindow } from '../../shared/notifications';
 import { isRecord, memberOf } from '../../shared/values';
 import { t } from '../app/i18n';
 import type { Caller } from '../host/Host';
@@ -63,7 +65,7 @@ export interface RemoteSessionsDeps {
   /** `id`'s name on the rail. */
   nameOf(id: SessionId): string;
   link: Pick<PeerLink, 'watch' | 'call'>;
-  windows: Pick<WindowRegistry, 'attach' | 'detach' | 'toAttached' | 'toAll'>;
+  windows: Pick<WindowRegistry, 'attach' | 'detach' | 'toAttached' | 'toBlockReaders' | 'toAll'>;
   /** Said in `id`'s console. */
   notice(id: SessionId, message: string): void;
   /** Which characters are controlled changed: the rosters and the share views. */
@@ -357,9 +359,14 @@ export class RemoteSessions implements RelayIntercept {
       remote.state = { ...remote.state, phase };
       this.deps.changed();
     }
-    if (ATTACHED_PUSHES.has(channel)) {
-      this.deps.windows.toAttached(channel, here as { session: SessionId; payload: unknown });
-    } else this.deps.windows.toAll(channel, here);
+    const message = here as { session: SessionId; payload: unknown };
+    if (channel === Push.block) {
+      // As a character of this client's own: a window is sent the blocks it reads (`SessionHost`).
+      const block = message.payload;
+      const readByAll = !isRecord(block) || readByEveryWindow(block as unknown as Block);
+      this.deps.windows.toBlockReaders(channel, message, readByAll);
+    } else if (ATTACHED_PUSHES.has(channel)) this.deps.windows.toAttached(channel, message);
+    else this.deps.windows.toAll(channel, here);
   }
 
   /** A relayed value, each field the sharer's build did not send recorded once. */

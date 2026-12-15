@@ -169,6 +169,7 @@ export function createWebBridge(onRenewed: () => void, signal: AbortSignal): Ipc
     cardSettings: (session, card, change) => send(Send.cardSettings, session, card, change),
     diagnostics: (on) => send(Send.diagnostics, on),
     debugFeed: (on) => send(Send.debugFeed, on),
+    everyBlock: (session, on) => send(Send.everyBlock, session, on),
 
     connect: (session, target) => invoke(Invoke.connect, session, target),
     disconnect: (session) => invoke(Invoke.disconnect, session),

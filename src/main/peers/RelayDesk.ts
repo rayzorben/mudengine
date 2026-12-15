@@ -44,7 +44,7 @@ const FIRST_RELAY_WINDOW = 1_000_000_000;
 
 export interface RelayDeskDeps {
   handlers: HandlerTable;
-  windows: Pick<WindowRegistry, 'add' | 'remove'>;
+  windows: Pick<WindowRegistry, 'add' | 'remove' | 'setEveryBlock'>;
   link: Pick<PeerLink, 'feed'>;
   /** Why the line typed into `id`'s terminal is not sent, or null to send it. */
   screen(id: SessionId, line: string): string | null;
@@ -103,6 +103,8 @@ export class RelayDesk {
       isDestroyed: () => !relay.open,
       send: (channel, payload) => this.pushed(relay, channel, payload)
     });
+    // Every block of the shared character crosses: the controller's client sends its windows what each reads.
+    this.deps.windows.setEveryBlock(relay.windowId, session, true);
   }
 
   /** `by` no longer controls the character `peer` claims: its window goes. */

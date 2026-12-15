@@ -54,6 +54,7 @@ export interface PhoneShellProps {
     | 'roomArt'
     | 'onRoomArt'
     | 'onBlock'
+    | 'everyBlock'
   >;
   session: SessionId;
   /** Every character in this window, and the choice of which one shows. */
