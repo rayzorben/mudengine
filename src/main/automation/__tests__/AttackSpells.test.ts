@@ -534,6 +534,159 @@ describe('a spell is not held back for a monster worth more of the mana', () => 
 });
 
 /*
+ * Cretin at ten vampire bats (OCI, 2026-12-15): spirit horde opens, and once
+ * the bats are hurt enough that one mana storm finishes them at
+ * `killConfidence`, the cheaper storm takes the round. Rows 287 and 281 of
+ * the Paradigm database at level 29 print 113–316 and 72–205; M.R. 58 lands
+ * 96% of that on a 210-HP bat.
+ */
+describe('a cheaper room spell that finishes the fight', () => {
+  const realm: Record<string, WorldSpell> = {
+    'spirit horde': {
+      id: 287,
+      name: 'spirit horde',
+      level: 28,
+      mana: 60,
+      energy: 1000,
+      targets: 12,
+      abilities: [[17, 0]],
+      power: [55, 55],
+      cap: 45,
+      minGrowth: [1, 2],
+      maxGrowth: [1, 9]
+    },
+    'mana storm': {
+      id: 281,
+      name: 'mana storm',
+      level: 23,
+      mana: 50,
+      energy: 1000,
+      targets: 12,
+      abilities: [[17, 0]],
+      power: [14, 60],
+      cap: 33,
+      minGrowth: [1, 2],
+      maxGrowth: [1, 5]
+    }
+  };
+  const bat = (name: string): RoomOccupant => ({
+    name,
+    kind: 'mob',
+    disposition: 'hostile',
+    uncertain: false,
+    costly: 'never',
+    charmed: false,
+    petrified: false,
+    hidden: false,
+    free: false,
+    mob: {
+      name,
+      rawName: name,
+      source: 'hybrid',
+      charmed: false,
+      disposition: 'hostile',
+      uncertain: false,
+      costly: 'never',
+      magicResist: 58,
+      hp: 210
+    }
+  });
+  const NAMES = ['large vampire bat', 'fat vampire bat', 'small vampire bat'];
+  /** The bats, each name's estimate after a spirit horde printed `shown`, or fresh. */
+  const bats = (shown: number | null): CharacterState => {
+    const left = shown === null ? 210 : 210 - Math.trunc(shown * 0.96);
+    return {
+      ...EMPTY_CHARACTER,
+      vitals: { ...EMPTY_CHARACTER.vitals, mana: 200, manaMax: 293 },
+      progress: { ...EMPTY_CHARACTER.progress, level: 29 },
+      spellbook: [
+        { name: 'spirit horde', short: 'spir', level: 28, cost: 60 },
+        { name: 'mana storm', short: 'msto', level: 23, cost: 50 }
+      ],
+      room: { ...EMPTY_CHARACTER.room, occupants: NAMES.map(bat) },
+      combat: {
+        ...EMPTY_CHARACTER.combat,
+        attackers: NAMES,
+        healthHere:
+          shown === null
+            ? {}
+            : Object.fromEntries(
+                NAMES.map((name) => [
+                  name,
+                  {
+                    name,
+                    max: 210,
+                    source: 'realm' as const,
+                    span: null,
+                    damage: { mine: 210 - left, others: 0 },
+                    remaining: left / 210,
+                    observed: null,
+                    sinceLook: null
+                  }
+                ])
+              )
+      }
+    };
+  };
+  const target = (s: CharacterState) => ({
+    name: 'large vampire bat',
+    entity: s.room.occupants[0]!.mob ?? null,
+    remaining: 210
+  });
+  function unit(autoChoose: boolean): { spells: AttackSpells; notices: string[] } {
+    const notices: string[] = [];
+    const spells = new AttackSpells(
+      {
+        ...DEFAULT_CONFIG.automation.spells,
+        autoChoose,
+        areaAttack: 'spirit horde',
+        areaMinMobs: 3,
+        areaMinMana: 0,
+        minMana: 0,
+        killConfidence: 0.9
+      },
+      { notice: (message) => notices.push(message) },
+      (name) => realm[name] ?? null,
+      () => ({ combat: null, magery: null, crits: 0, family: null })
+    );
+    return { spells, notices };
+  }
+  const roundOf = (spells: AttackSpells, s: CharacterState) =>
+    spells.change(s, target(s), 'a', 'a')?.command;
+
+  it('opens on spirit horde at fresh bats, which no mana storm can finish', () => {
+    const { spells, notices } = unit(true);
+    expect(roundOf(spells, bats(null))).toBe('spir');
+    expect(notesOf(notices, 'automation.spells.roomFinish')).toEqual([]);
+  });
+
+  it('casts mana storm once a spirit horde of 150 has left 66 on each bat, and says so', () => {
+    const { spells, notices } = unit(true);
+    expect(roundOf(spells, bats(150))).toBe('msto');
+    expect(notices).toContain(
+      t('automation.spells.roomFinish', {
+        spell: 'mana storm',
+        first: 'spirit horde',
+        chance: 100,
+        cost: 50,
+        firstCost: 60
+      })
+    );
+  });
+
+  it('keeps spirit horde where a mana storm finishes the bats only three times in four', () => {
+    // A horde of 115 leaves 100: a storm lands 69–196, and 97 of its 128 rolls reach 100.
+    const { spells } = unit(true);
+    expect(roundOf(spells, bats(115))).toBe('spir');
+  });
+
+  it('keeps to the typed spell with Auto Choose Best Spell off', () => {
+    const { spells } = unit(false);
+    expect(roundOf(spells, bats(150))).toBe('spir');
+  });
+});
+
+/*
  * Todo 55: with Auto Choose Best Spell on, the book's room spells follow
  * `areaAttack` by damage per mana, and the next takes over when the first
  * cannot be paid for.

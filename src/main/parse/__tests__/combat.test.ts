@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { FightTracker, playerDies } from '../combat';
+import { areaLanding, FightTracker, playerDies } from '../combat';
 import { leftRoom } from '../steps';
 import { EMPTY_CHARACTER, type CharacterState, type RoomOccupant } from '../../../shared/character';
 import { NO_LORE } from '../../../shared/lore';
@@ -58,7 +58,8 @@ function fight(occupants: RoomOccupant[] = []) {
     lore: NO_LORE,
     fights: { record: (record) => records.push(record) },
     harm: NO_HARM,
-    withOccupant
+    withOccupant,
+    spellById: () => null
   });
   return { tracker, records, s: state({ room: { ...EMPTY_CHARACTER.room, occupants } }) };
 }
@@ -77,7 +78,8 @@ function healer(max: number, regen: number | null) {
     },
     fights: { record: (record) => records.push(record) },
     harm: NO_HARM,
-    withOccupant
+    withOccupant,
+    spellById: () => null
   });
   return {
     tracker,
@@ -139,6 +141,69 @@ describe("this character's own swings", () => {
   });
 });
 
+describe("this character's area spell", () => {
+  // Spirit horde at Cretin's bats: M.R. 58 lands 96% of the printed roll (OCI, 2026-12-15).
+  const horde = { name: 'spirit horde', targets: 12, abilities: [[17, 0]] } as never;
+  const bat = (name: string, magicResist?: number): RoomOccupant => ({
+    ...mob(name),
+    ...(magicResist === undefined ? {} : { mob: { magicResist } as never })
+  });
+
+  it('lands the one roll on every name the room lists, scaled by its own M.R.', () => {
+    const { tracker, s } = healer(210, null);
+    const here = {
+      ...s,
+      room: {
+        ...s.room,
+        occupants: [bat('large vampire bat', 58), bat('large vampire bat', 58), bat('fat bat')]
+      }
+    };
+    const next = tracker.roomHit(here, 1_000, 202, horde);
+    // trunc(202 × 0.96) = 193 once for the namesakes; an unread M.R. moves nothing.
+    expect(next.combat.healthHere['large vampire bat']?.damage).toEqual({ mine: 193, others: 0 });
+    expect(next.combat.healthHere['fat bat']?.damage).toEqual({ mine: 0, others: 0 });
+    expect(next.combat.healthHere['large vampire bat']?.remaining).toBeCloseTo(17 / 210, 5);
+    expect(next.combat.lastBlowAt).toBe(1_000);
+    expect(next.combat.target).toBeNull();
+  });
+
+  it('writes down no fight its estimate is in, and the printed blow beside it (the control)', () => {
+    const { tracker, records, s } = fight([bat('vampire bat', 58), bat('orc', 58)]);
+    let next = tracker.roomHit(s, 1_000, 202, horde);
+    next = tracker.hit(next, 1_100, 'orc', 'Rand', 4) ?? next;
+    const ogre = {
+      ...next,
+      room: { ...next.room, occupants: [...next.room.occupants, mob('ogre')] }
+    };
+    next = tracker.hit(ogre, 1_200, 'ogre', 'You', 9)!;
+    const over = tracker.status(next, false, 3_000);
+    const bind = DEFAULT_INTERNAL.tuning.parse.engageBindMs;
+    tracker.heard({ type: 'status-line', text: '', groups: {}, at: 3_001 + bind }, over);
+    expect(records.map((r) => r.mob)).toEqual(['ogre']);
+  });
+
+  it("is read off the caster's line of a row whose spell is aimed at every enemy", () => {
+    const rows: Record<number, unknown> = { 287: horde, 285: { name: 'meteor swarm', targets: 8 } };
+    const byId = (id: number) => (rows[id] ?? null) as never;
+    const g = { message: '571', role: '1', spells: '287|5024', damage: '202' };
+    expect(areaLanding(g, byId)).toBe(horde);
+    expect(areaLanding({ ...g, role: '3' }, byId)).toBeNull();
+    expect(areaLanding({ ...g, target: 'vampire bat' }, byId)).toBeNull();
+    expect(areaLanding({ ...g, spells: '285' }, byId)).toBeNull();
+  });
+
+  it('leaves a bat at 210 standing at a printed 218 and not at 219', () => {
+    const { tracker, s } = healer(210, null);
+    const here = { ...s, room: { ...s.room, occupants: [bat('vampire bat', 58)] } };
+    const lived = tracker.roomHit(here, 1_000, 218, horde);
+    expect(lived.combat.healthHere['vampire bat']?.remaining).toBeGreaterThan(0);
+    const { tracker: other } = healer(210, null);
+    expect(other.roomHit(here, 1_000, 219, horde).combat.healthHere['vampire bat']?.remaining).toBe(
+      0
+    );
+  });
+});
+
 describe('every monster the room lists', () => {
   it("publishes each name's estimate, the one namesakes share, from whoever's blows", () => {
     const { tracker, s } = healer(100, null);
@@ -185,7 +250,8 @@ describe('a step out of a fight', () => {
       lore: { ...NO_LORE, maximumFor: () => ({ max: 100, source: 'realm', span: null }) },
       fights: { record: (record) => records.push(record) },
       harm: NO_HARM,
-      withOccupant: (s) => s.room
+      withOccupant: (s) => s.room,
+      spellById: () => null
     });
     const orc = { ...mob('orc'), ...(follows === undefined ? {} : { mob: { follows } as never }) };
     const room = { ...EMPTY_CHARACTER.room, name: 'Main Road', occupants: [orc] };

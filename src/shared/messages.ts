@@ -104,9 +104,18 @@ function compile(row: MessageRow, role: 1 | 2 | 3, template: string): Template |
   let source = '^';
   let literal = 0;
   const numeric: boolean[] = [];
-  for (const part of parts) {
+  /*
+   * A `%s` glued to a word on a spell's caster line is a fill the server
+   * leaves empty: an area spell replaces it with nothing (`Spell.cs:1338`),
+   * so `ravages your %sfoe` prints `ravages your foe` (Cretin's wire, OCI
+   * 2026-12-15). Only there: the monsters' attack rows glue theirs too, and
+   * nothing has shown one printed empty.
+   */
+  const mayBeEmpty = role === 1 && row.spells.length > 0;
+  for (const [index, part] of parts.entries()) {
     if (part === '%s') {
-      source += '(.+?)';
+      const glued = /\w$/.test(parts[index - 1] ?? '') || /^\w/.test(parts[index + 1] ?? '');
+      source += mayBeEmpty && glued ? '(.*?)' : '(.+?)';
       numeric.push(false);
     } else if (part === '%d') {
       source += '(-?\\d+)';

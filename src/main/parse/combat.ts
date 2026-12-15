@@ -41,15 +41,19 @@ import {
 } from '../../shared/fights';
 import type { HarmSink } from '../../shared/harm';
 import type { MobLore } from '../../shared/lore';
+import { magicResistance } from '../../shared/menace';
 import {
   mobKey,
   firstAnswering,
   roomAddress,
   withoutArticle,
   type Direction,
-  type RoomId
+  type RoomId,
+  type WorldSpell
 } from '../../shared/world';
 import { splitSpells } from '../../shared/spell-messages';
+import { spellTargeting } from '../../shared/spellcraft';
+import { figure } from '../../shared/values';
 import { blowKind, type BlowKind } from '../../shared/tally';
 import { anchorToBand, type WoundBand } from '../../shared/wounds';
 import { tuning } from '../app/tuning';
@@ -138,6 +142,12 @@ interface Ledger {
    * window counts as the follower (the user, 2026-10-18), and the record says so.
    */
   followed: boolean;
+  /**
+   * Whether an area spell's landing is in the total: worked out from the roll
+   * and the realm's `M.R.` (`roomHit`), never printed, so the fight teaches
+   * the lore nothing and is not recorded.
+   */
+  estimated: boolean;
 }
 
 function newLedger(key: string, byMe: boolean, at = 0): Ledger {
@@ -159,7 +169,8 @@ function newLedger(key: string, byMe: boolean, at = 0): Ledger {
     killedAt: null,
     killedBy: null,
     opened: byMe,
-    followed: false
+    followed: false,
+    estimated: false
   };
 }
 
@@ -227,6 +238,8 @@ export interface FightSources {
    * monster table. Returns the room unchanged when the name is already there.
    */
   withOccupant(state: CharacterState, name: string): Room;
+  /** The realm's spell row by id, to know an area spell's landing (`areaLanding`); null without a realm. */
+  spellById(id: number): WorldSpell | null;
 }
 
 export class FightTracker {
@@ -698,6 +711,53 @@ export class FightTracker {
   }
 
   /**
+   * A `user-hits` block: this character's area spell landing on the room
+   * (`areaLanding`), else one blow with the attacker the caller vouched for.
+   */
+  userHits(
+    s: CharacterState,
+    at: number,
+    groups: Readonly<Record<string, string>>,
+    attacker: string | undefined,
+    proc: boolean
+  ): CharacterState | null {
+    const damage = figure(groups['damage']) ?? 0;
+    const area = areaLanding(groups, (id) => this.sources.spellById(id));
+    if (area !== null) return this.roomHit(s, at, damage, area);
+    return this.hit(s, at, groups['target'], attacker, damage, proc);
+  }
+
+  /**
+   * This character's area spell landed: `A horde of shrieking spirits ravages
+   * your foe for 202 damage!`, one line naming nobody. The server rolls once
+   * and lands that roll on every monster, each scaled by its own `M.R.`, and
+   * prints the caster the roll unscaled (`Spell.cs:570`, `:1320`). So each
+   * monster name the room lists takes the roll through `magicResistance`, once
+   * per name, since namesakes share a ledger and each took the whole roll.
+   * Cretin's bats (`M.R.` 58, 210 HP) lived through 215 and died at 219 (OCI,
+   * 2026-12-15). The figure is worked out, so the ledger is marked
+   * `estimated`; a monster whose `M.R.` is unread, or a spell it may resist
+   * (which the line does not say), moves nothing rather than a guess.
+   */
+  roomHit(s: CharacterState, at: number, shown: number, spell: WorldSpell): CharacterState {
+    this.fell = null;
+    const done = new Set<string>();
+    for (const one of s.room.occupants) {
+      const key = mobKey(one.name);
+      const magicRes = one.mob?.magicResist;
+      if (one.kind !== 'mob' || magicRes === undefined || done.has(key)) continue;
+      done.add(key);
+      const { factor, resist } = magicResistance(spell, magicRes);
+      if (resist > 0) continue;
+      const damage = Math.max(0, Math.trunc(shown * factor));
+      const ledger = this.recordDamage(one.name, damage, true, at);
+      ledger.estimated = true;
+      if (damage > 0) ledger.lastBy = s.name?.toLowerCase() ?? null;
+    }
+    return { ...s, combat: this.judged(s, struck(s.combat, at, {}), at) };
+  }
+
+  /**
    * The room with the monster that landed a blow on somebody else in it.
    *
    * A monster's hit on another is a fact about this room as its miss is
@@ -981,7 +1041,7 @@ export class FightTracker {
   /** One monster's fight written down and taught to the lore; nothing where nothing was dealt to it. */
   private settleLedger(s: CharacterState, ledger: Ledger, at: number): void {
     const total = ledgerTotal(ledger);
-    if (total <= 0) return;
+    if (total <= 0 || ledger.estimated) return;
     const killed = ledger.killedAfter !== null && ledger.killedAfter === total;
     /*
      * Written down before the guard below, deliberately.
@@ -1197,6 +1257,24 @@ export function playerDies(s: CharacterState, who: string | undefined): Characte
   };
 }
 
+/**
+ * The area spell a `user-hits` is this character's landing of, or null: the
+ * caster's line of a message row (role 1) naming no target, printed for a
+ * spell the realm aims at every enemy (`Targets` 12). The row's first such
+ * spell is enough, since `roomHit` reads only whether its damage meets `M.R.`
+ */
+export function areaLanding(
+  groups: Readonly<Record<string, string>>,
+  spellById: (id: number) => WorldSpell | null
+): WorldSpell | null {
+  if (groups['target'] !== undefined || groups['role'] !== '1') return null;
+  for (const id of splitSpells(groups['spells'])) {
+    const row = spellById(Number(id));
+    if (row !== null && spellTargeting(row.targets) === 'enemies') return row;
+  }
+  return null;
+}
+
 /** Whether a monster by this `mobKey` has an estimate shown: the target's, or one the room lists. */
 function judges(s: CharacterState, key: string): boolean {
   return (
@@ -1239,7 +1317,8 @@ function joined(here: Ledger, came: Ledger): Ledger {
       came.lastAt >= here.lastAt ? (came.lastBy ?? here.lastBy) : (here.lastBy ?? came.lastBy),
     startedAt: Math.min(here.startedAt || came.startedAt, came.startedAt || here.startedAt),
     opened: here.opened || came.opened,
-    followed: here.followed || came.followed
+    followed: here.followed || came.followed,
+    estimated: here.estimated || came.estimated
   };
 }
 

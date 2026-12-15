@@ -1142,3 +1142,34 @@ describe('a spell landing that names no caster', () => {
     expect(block.groups['attacker']).toBe('Spiritual');
   });
 });
+
+// An area spell's caster line leaves its glued `%s` empty (`Spell.cs:1338`; Cretin, OCI 2026-12-15).
+describe("an area spell's landing on the caster's screen", () => {
+  const book = MessageBook.fromRows(
+    parseMessagesCsv(
+      [
+        'number,kind,line1,line2,line3,spells',
+        '571,other,"A horde of shrieking spirits ravages your %sfoe for %d damage!","A horde of shrieking spirits ravages you for %d damage!","A horde of shrieking spirits sweeps through the room!",287|5024',
+        '563,other,"A swirling mana storm%s engulfs your foe for %d damage!","A swirling mana storm engulfs you for %d damage!","A swirling mana storm%s engulfs the room for %s damage!",281'
+      ].join('\n')
+    )
+  );
+  const tabled = (): Classifier =>
+    new Classifier(
+      { present: () => ['large vampire bat'], mob: () => undefined } as never,
+      undefined,
+      undefined,
+      undefined,
+      (text) => book.match(text)
+    );
+
+  it.each([
+    ['A horde of shrieking spirits ravages your foe for 202 damage!', '571', '287|5024'],
+    ['A swirling mana storm engulfs your foe for 135 damage!', '563', '281']
+  ])('reads %s as the caster line of its row, naming nobody', (text, message, spells) => {
+    const block = tabled().classify(line(text)).block;
+    expect(block).toMatchObject({ type: 'user-hits', groups: { message, spells, role: '1' } });
+    expect(block.groups['target']).toBeUndefined();
+    expect(block.groups['attacker']).toBeUndefined();
+  });
+});

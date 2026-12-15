@@ -42,7 +42,8 @@ function fight() {
       },
       taken: () => harm
     },
-    withOccupant: (s) => s.room
+    withOccupant: (s) => s.room,
+    spellById: () => null
   });
   const s: CharacterState = {
     ...structuredClone(EMPTY_CHARACTER),

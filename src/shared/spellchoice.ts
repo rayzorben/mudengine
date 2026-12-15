@@ -11,7 +11,7 @@
 import { HAZARD_ABILITY } from './abilities';
 import type { Vitals } from './character';
 import type { SpellsConfig } from './config';
-import { magicResistance, scaledPower } from './menace';
+import { MAGIC_RES_PIVOT, magicResistance, scaledPower } from './menace';
 import { castOdds, castsARound, MAGERY, manaARound, type ProwessSheet } from './prowess';
 import type { NoEffectLore } from './lore';
 import type { RealmFamily } from './realm';
@@ -37,9 +37,6 @@ export function poolOf(
   if (mageryType === undefined || mageryType === 0) return null;
   return mageryType === MAGERY.mystic ? 'KAI' : 'MA';
 }
-
-/** `Spell.GetMagicResModifierByValue`'s pivot: the resistance at which a cast lands as stated. */
-const MAGIC_RES_PIVOT = 50;
 
 /** What the target is, as far as the choice needs. */
 export interface SpellTarget {
@@ -200,6 +197,12 @@ export function weighCast(
   return { min, max, lands, expected: ((min + max) / 2) * lands, casts };
 }
 
+/** The share of a cast's rolls, `min` to `max` evenly, that take `remaining` hit points or more. */
+export function rollFinishes(weight: Pick<CastWeight, 'min' | 'max'>, remaining: number): number {
+  const rolls = weight.max - weight.min + 1;
+  return Math.max(0, Math.min(rolls, weight.max - remaining + 1)) / rolls;
+}
+
 /**
  * The choice. Null `book` is *never read*, which is a different refusal from
  * an empty one — the first asks for the listing, the second says the
@@ -241,12 +244,8 @@ export function chooseAttackSpell(input: SpellChoiceInput | { book: null }): Spe
     if (weight === null) continue;
     const { min, max, lands, expected, casts } = weight;
     const remaining = input.target?.remaining ?? null;
-    let killChance: number | null = null;
-    if (remaining !== null && remaining > 0) {
-      const rolls = max - min + 1;
-      const enough = Math.max(0, Math.min(rolls, max - remaining + 1));
-      killChance = lands * (enough / rolls);
-    }
+    const killChance =
+      remaining !== null && remaining > 0 ? lands * rollFinishes(weight, remaining) : null;
     candidates.push({
       spell,
       realm,

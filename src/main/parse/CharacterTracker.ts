@@ -311,7 +311,7 @@ export class CharacterTracker {
     // Classification asks the realm's monster table and the roster, so a blow
     // that puts its attacker in the room asks the room (`room.ts`) to do it.
     this.fight = new FightTracker({
-      ...{ lore, fights, harm },
+      ...{ lore, fights, harm, spellById: (id: number) => world?.spellById(id) ?? null },
       withOccupant: (state, name) => this.room.withOccupant(state, name)
     });
     // A hold refuses the move at the head of the queue, and a measured
@@ -2264,14 +2264,7 @@ export class CharacterTracker {
         return this.fight.missed(s, block.at, g['target']);
 
       case 'user-hits': {
-        const hit = this.fight.hit(
-          s,
-          block.at,
-          g['target'],
-          vouchedFor(s, g),
-          figure(g['damage']) ?? 0,
-          proc
-        );
+        const hit = this.fight.userHits(s, block.at, g, vouchedFor(s, g), proc);
         // A party member's blow on a monster is what the leader is fighting;
         // a monster's blow on a member is the fight brought to the party; and
         // a stranger's blow on a monster is that monster spoken for.

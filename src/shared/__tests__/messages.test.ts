@@ -85,4 +85,21 @@ describe('the message table', () => {
     ).toMatchObject({ number: 2015, spells: [712] });
     expect(parseMessagesCsv(CSV)[0]?.spells).toEqual([]);
   });
+
+  // Cretin's wire (OCI, 2026-12-15) and `Spell.cs:1338`: an area spell's caster line prints its glued `%s` empty.
+  it("lets a glued placeholder be empty on a spell's caster line, and nowhere else", () => {
+    const book = MessageBook.fromRows(
+      parseMessagesCsv(
+        [
+          'number,kind,line1,line2,line3,spells',
+          '571,other,"A horde of shrieking spirits ravages your %sfoe for %d damage!","A horde of shrieking spirits ravages you for %d damage!","",287',
+          '8294,other,"The %s %slunges at %s, %sbut %s dodges out of the way!","The %s %slunges at %syou!","The %s %slunges at %s! %s",'
+        ].join('\n')
+      )
+    );
+    expect(
+      book.match('A horde of shrieking spirits ravages your foe for 202 damage!')
+    ).toMatchObject({ number: 571, role: 1, fills: ['', '202'] });
+    expect(book.match('The owlbear lunges at you!')).toBeNull();
+  });
 });

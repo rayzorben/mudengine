@@ -8,13 +8,19 @@
  * `mudengine-automation` › `parts/combat.md` › *The room spell*.
  */
 import { t } from '../app/i18n';
-import { canBeFought, standingOf, type CharacterState } from '../../shared/character';
+import { canBeFought, healthLeft, standingOf, type CharacterState } from '../../shared/character';
 import type { SpellsConfig } from '../../shared/config';
 import type { NoticeSink } from '../../shared/decisionSettings';
 import { attacksFirst, type MobRule } from '../../shared/mobRules';
 import type { ProwessClass } from '../../shared/prowess';
 import type { RealmFamily } from '../../shared/realm';
-import { chooseDebuff, rankRoomSpells, type DebuffChoice, type RoomCaster } from './roomSpellRanks';
+import {
+  cheapestRoomKill,
+  chooseDebuff,
+  rankRoomSpells,
+  type DebuffChoice,
+  type RoomCaster
+} from './roomSpellRanks';
 import type { SpellTarget as ChoiceTarget } from '../../shared/spellchoice';
 import { resolveSpell, spellCost } from '../../shared/spellcraft';
 import { prowessSheetOf } from '../../shared/verdict';
@@ -28,15 +34,17 @@ export class RoomSpells {
   private pending: string | null = null;
   /** The take-over last said, so it is said on change only. */
   private saidTakeover: string | null = null;
+  /** The cheaper finishing spell last said, so it is said on change only. */
+  private saidFinish: string | null = null;
 
   constructor(
-    private spells: Pick<SpellsConfig, 'autoChoose'>,
+    private spells: Pick<SpellsConfig, 'autoChoose' | 'killConfidence'>,
     private readonly notice: NoticeSink,
     private readonly realmSpell: (name: string) => WorldSpell | null,
     private readonly realmClass: () => ProwessClass & { family: RealmFamily | null }
   ) {}
 
-  configure(spells: Pick<SpellsConfig, 'autoChoose'>): void {
+  configure(spells: Pick<SpellsConfig, 'autoChoose' | 'killConfidence'>): void {
     this.spells = spells;
   }
 
@@ -44,6 +52,7 @@ export class RoomSpells {
   reset(): void {
     this.fightEnded();
     this.saidTakeover = null;
+    this.saidFinish = null;
   }
 
   fightEnded(): void {
@@ -60,7 +69,10 @@ export class RoomSpells {
   /**
    * The room spells to try in order: `typed` first, then, with *Auto Choose
    * Best Spell* on, the book's by damage per mana. Blank `typed` and the
-   * setting off is none.
+   * setting off is none. Ahead of them all goes a cheaper room spell whose one
+   * cast leaves no monster standing at `killConfidence` (`cheapestRoomKill`):
+   * Cretin's mana storm after a spirit horde has hurt the bats (the user,
+   * 2026-12-15).
    */
   candidates(
     state: CharacterState,
@@ -73,8 +85,49 @@ export class RoomSpells {
     if (!this.spells.autoChoose || caster === null) return first;
     // The book's spelling, so a short `areaAttack` (`fbal`) is not ranked a second time.
     const excluded = new Set(first.map((spell) => bookName(spell, state)));
-    const ranked = rankRoomSpells(caster, this.monstersOf(state, rules, target), excluded);
-    return [...first, ...ranked.map((candidate) => candidate.spell.name)];
+    const monsters = this.monstersOf(state, rules, target);
+    const ranked = [
+      ...first,
+      ...rankRoomSpells(caster, monsters, excluded).map((c) => c.spell.name)
+    ];
+    const finish = this.cheaperFinish(state, caster, monsters, ranked[0]);
+    if (finish === null) return ranked;
+    return [finish, ...ranked.filter((spell) => bookName(spell, state) !== finish)];
+  }
+
+  /**
+   * The cheapest room spell that finishes the fight at `killConfidence`, where
+   * it costs less than `first`, which would be cast otherwise; said on change.
+   */
+  private cheaperFinish(
+    state: CharacterState,
+    caster: RoomCaster,
+    monsters: ChoiceTarget[],
+    first: string | undefined
+  ): string | null {
+    if (first === undefined) return null;
+    const firstCost = spellCost(resolveSpell(first, state.spellbook, this.realmSpell));
+    const kill = cheapestRoomKill(caster, monsters, this.spells.killConfidence, new Set());
+    if (kill === null || firstCost === null || kill.cost >= firstCost) {
+      this.saidFinish = null;
+      return null;
+    }
+    const spell = kill.spell.name;
+    const key = `${spell}\u0000${bookName(first, state)}`;
+    if (key !== this.saidFinish) {
+      this.saidFinish = key;
+      this.notice(
+        t('automation.spells.roomFinish', {
+          spell,
+          first: bookName(first, state),
+          chance: Math.round(kill.chance * 100),
+          cost: kill.cost,
+          firstCost
+        }),
+        'room-spell'
+      );
+    }
+    return spell;
   }
 
   /** Says which room spell took over from the first, once per change. */
@@ -166,6 +219,9 @@ export class RoomSpells {
         (attacksFirst(who, standing, rules) === true ||
           state.combat.attackers.some((name) => mobKey(name) === mobKey(who.name)))
     );
+    // The fight's estimate for the name where it has one: a room spell lands on all of them.
+    const left = (name: string, fallback: number | null): number | null =>
+      healthLeft(state.combat.healthHere[mobKey(name)] ?? null) ?? fallback;
     const of = (entity: SpellTarget['entity'], remaining: number | null): ChoiceTarget => ({
       remaining,
       magicRes: entity?.magicResist ?? null,
@@ -173,8 +229,8 @@ export class RoomSpells {
       nature: entity?.nature
     });
     return [
-      of(target.entity, target.remaining),
-      ...others.map((who) => of(who.mob ?? null, who.mob?.hp ?? null))
+      of(target.entity, left(target.name, target.remaining)),
+      ...others.map((who) => of(who.mob ?? null, left(who.name, who.mob?.hp ?? null)))
     ];
   }
 }

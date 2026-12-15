@@ -923,9 +923,11 @@ export class Classifier {
       return block;
     const hit = this.messages(text);
     if (hit === null || hit.spells.length === 0 || hit.template.startsWith('%')) return block;
+    // `role` 1 is the caster's own line, which an area spell prints once naming nobody.
     const groups: Record<string, string> = {
       ...block.groups,
       message: String(hit.number),
+      role: String(hit.role),
       spells: hit.spells.join('|')
     };
     if (groups['attacker'] !== undefined && hit.template.startsWith(`${groups['attacker']} `)) {

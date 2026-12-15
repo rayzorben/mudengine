@@ -182,7 +182,8 @@ export function effectSeconds(ticks: number, speed: number): number {
   return (ticks * EFFECT_TICK_SECONDS) / speed;
 }
 const MAGIC_RES_CEILING = 150;
-const MAGIC_RES_PIVOT = 50;
+/** `Spell.GetMagicResModifierByValue`'s pivot: the resistance at which a cast lands as stated. */
+export const MAGIC_RES_PIVOT = 50;
 const RESISTED_BY_ANYONE = 2;
 /** MME's `IsSpellResisted` clamps the resistance it halves at 196. */
 export const RESIST_ROLL_CEILING = 196;

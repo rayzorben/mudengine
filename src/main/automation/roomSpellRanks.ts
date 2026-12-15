@@ -16,6 +16,7 @@ import {
   damagesByPower,
   levelNeeded,
   levelReaches,
+  rollFinishes,
   weighCast,
   type SpellChoiceInput,
   type SpellTarget
@@ -64,6 +65,22 @@ export interface RoomCandidate {
   perMana: number | null;
 }
 
+/** The book's room spells the character can cast at its level, with the level each is priced at. */
+function roomSpellsOf(
+  caster: RoomCaster,
+  excluded: ReadonlySet<string>
+): Array<{ spell: CastableSpell; realm: WorldSpell; level: number }> {
+  const found: Array<{ spell: CastableSpell; realm: WorldSpell; level: number }> = [];
+  for (const spell of caster.book) {
+    if (excluded.has(spell.name)) continue;
+    const realm = caster.realm(spell.name);
+    if (realm === null || !weighsAsRoomAttack(realm) || !levelReaches(caster.level, spell, realm))
+      continue;
+    found.push({ spell, realm, level: caster.level ?? levelNeeded(spell, realm) ?? 1 });
+  }
+  return found;
+}
+
 /**
  * The book's room spells the character can cast at its level, best damage
  * per mana first; a spell of unknown cost after every priced one. Whether the
@@ -76,12 +93,7 @@ export function rankRoomSpells(
   excluded: ReadonlySet<string>
 ): RoomCandidate[] {
   const ranked: RoomCandidate[] = [];
-  for (const spell of caster.book) {
-    if (excluded.has(spell.name)) continue;
-    const realm = caster.realm(spell.name);
-    if (realm === null || !weighsAsRoomAttack(realm) || !levelReaches(caster.level, spell, realm))
-      continue;
-    const level = caster.level ?? levelNeeded(spell, realm) ?? 1;
+  for (const { spell, realm, level } of roomSpellsOf(caster, excluded)) {
     const perRound = roomRound(realm, caster, monsters, level);
     if (perRound <= 0) continue;
     const cost = bookCost(spell, realm);
@@ -93,6 +105,65 @@ export function rankRoomSpells(
       (b.perMana ?? Number.NEGATIVE_INFINITY) - (a.perMana ?? Number.NEGATIVE_INFINITY) ||
       b.perRound - a.perRound
   );
+}
+
+/**
+ * The chance one cast of `realm` leaves none of `monsters` standing, or null
+ * where any one's health is unknown. The server rolls once and lands that roll
+ * on each, scaled by its own `M.R.` (`Spell.cs:570`), so the rolls that finish
+ * all are the rolls that finish the one needing most; each resists on its own.
+ * A monster believed dead needs nothing.
+ */
+export function roomKillChance(
+  realm: WorldSpell,
+  caster: RoomCaster,
+  monsters: ReadonlyArray<SpellTarget>,
+  level: number
+): number | null {
+  if (monsters.length === 0) return null;
+  const odds = castChance(realm, caster);
+  let lands = odds;
+  let finishes = 1;
+  for (const monster of monsters) {
+    if (monster.remaining === null) return null;
+    if (monster.remaining <= 0) continue;
+    const weight = weighCast(realm, caster, monster, level);
+    if (weight === null || odds <= 0) return 0;
+    lands *= weight.lands / odds;
+    finishes = Math.min(finishes, rollFinishes(weight, monster.remaining));
+  }
+  return lands * finishes;
+}
+
+/** A room spell that finishes the fight in one cast as surely as asked, and its price. */
+export interface RoomKill {
+  spell: CastableSpell;
+  cost: number;
+  chance: number;
+}
+
+/**
+ * The cheapest of the book's room spells whose one cast leaves no monster
+ * standing at `confidence` or better (`roomKillChance`), the surer first at
+ * one price; null where none does or any health is unknown. A spell of
+ * unknown cost is never the cheap one.
+ */
+export function cheapestRoomKill(
+  caster: RoomCaster,
+  monsters: ReadonlyArray<SpellTarget>,
+  confidence: number,
+  excluded: ReadonlySet<string>
+): RoomKill | null {
+  let best: RoomKill | null = null;
+  for (const { spell, realm, level } of roomSpellsOf(caster, excluded)) {
+    const cost = bookCost(spell, realm);
+    if (cost === null) continue;
+    const chance = roomKillChance(realm, caster, monsters, level);
+    if (chance === null || chance < confidence) continue;
+    if (best === null || cost < best.cost || (cost === best.cost && chance > best.chance))
+      best = { spell, cost, chance };
+  }
+  return best;
 }
 
 /** A debuff worth its round: the spell, whether it is cast at the room, and what it buys. */

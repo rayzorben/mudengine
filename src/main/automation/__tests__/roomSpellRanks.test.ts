@@ -2,8 +2,10 @@ import { describe, expect, it } from 'vitest';
 
 import type { ProwessSheet } from '../../../shared/prowess';
 import {
+  cheapestRoomKill,
   chooseDebuff,
   rankRoomSpells,
+  roomKillChance,
   weighsAsRoomAttack,
   type RoomCaster
 } from '../roomSpellRanks';
@@ -123,6 +125,32 @@ describe('the room spells in a book', () => {
   it('leaves out what the caller excluded, so the next takes over', () => {
     const ranked = rankRoomSpells(caster, [monster(80)], new Set(['fireball']));
     expect(ranked.map((c) => c.spell.name)).toEqual(['swarm']);
+  });
+});
+
+describe('the chance one room cast finishes the fight', () => {
+  // Fireball at level 30, M.R. 50: 26–40 as stated, 15 rolls.
+  const fireball = REALM['fireball']!;
+
+  it('is the share of rolls that finish the monster needing most, the roll being one', () => {
+    expect(roomKillChance(fireball, caster, [monster(50, 30), monster(50, 38)], 30)).toBeCloseTo(
+      3 / 15,
+      5
+    );
+  });
+
+  it('needs nothing of a monster believed dead, and is unknown where any health is', () => {
+    expect(roomKillChance(fireball, caster, [monster(50, 0), monster(50, 26)], 30)).toBe(1);
+    expect(roomKillChance(fireball, caster, [monster(50, 26), monster(50, null)], 30)).toBeNull();
+  });
+
+  it('picks the cheapest room spell that finishes at the confidence asked', () => {
+    // Swarm lands 17–28 for 28 mana, fireball 26–40 for 34.
+    expect(cheapestRoomKill(caster, [monster(50, 17)], 0.9, new Set())?.spell.name).toBe('swarm');
+    expect(cheapestRoomKill(caster, [monster(50, 26)], 0.9, new Set())?.spell.name).toBe(
+      'fireball'
+    );
+    expect(cheapestRoomKill(caster, [monster(50, 41)], 0.9, new Set())).toBeNull();
   });
 });
 

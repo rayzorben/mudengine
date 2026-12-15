@@ -9097,6 +9097,8 @@ automation:
       {cost} mana): the strongest spell your mana can pay for.'
     roomTakeover: "Casting {spell} at the room: {first} can't be cast now, and {spell} is the next
       room spell in your spellbook by damage per mana."
+    roomFinish: 'Casting {spell} at the room ({cost} mana) instead of {first} ({firstCost} mana):
+      one cast kills every monster here {chance}% of the time.'
     precastFirst: 'Casting {spell} before {room}: AE Precast Spell, cast until one succeeds in
       this room.'
     precastGaveUp: 'No cast of {spell} was confirmed in {rounds} rounds in this room; casting the
