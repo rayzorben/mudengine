@@ -84,9 +84,12 @@ describe('pacing', () => {
 });
 
 describe('a socket read in progress', () => {
-  it('sends nothing, the emergency included, until the read is through', () => {
-    const waiting = new Set<() => void>();
-    let reading = true;
+  const waiting = new Set<() => void>();
+  let reading = true;
+
+  beforeEach(() => {
+    waiting.clear();
+    reading = true;
     queue.dispose();
     sent = [];
     queue = new CommandQueue(base, {
@@ -96,16 +99,87 @@ describe('a socket read in progress', () => {
         return reading;
       }
     });
+  });
+
+  function readThrough(): void {
+    reading = false;
+    const then = [...waiting];
+    waiting.clear();
+    for (const each of then) each();
+  }
+
+  it('sends nothing, the emergency included, until the read is through', () => {
     queue.enqueue({ command: 'ne', priority: 'movement' });
     queue.enqueue({ command: 'flee', priority: 'emergency' });
     expect(sent).toEqual([]);
     // The step is taken back on a later line of the same read.
     queue.cancel((intent) => intent.command === 'ne');
 
-    reading = false;
-    for (const then of waiting) then();
     expect(waiting.size).toBe(1);
+    readThrough();
     expect(sent).toEqual(['flee']);
+  });
+
+  // Festus following Meatwad into the Flame Pit: the room, then the party's eight
+  // attack lines in one read; the attack waited 44 ms for them (OCI, 2026-12-14).
+  it('sends what opens a fight at once, the set ahead of the attack', () => {
+    queue.enqueue({ command: 'wear witchblade', priority: 'combat', opensFight: true });
+    queue.enqueue({ command: 'a demoness irikani', priority: 'combat', opensFight: true });
+    queue.enqueue({ command: 'search', priority: 'probe' });
+    expect(sent).toEqual(['wear witchblade', 'a demoness irikani']);
+
+    readThrough();
+    expect(sent).toEqual(['wear witchblade', 'a demoness irikani']);
+  });
+
+  it('holds a step behind the attack to the read end, where it can be taken back', () => {
+    queue.enqueue({ command: 'a demoness irikani', priority: 'combat', opensFight: true });
+    queue.enqueue({ command: 'w', priority: 'movement' });
+    expect(sent).toEqual(['a demoness irikani']);
+    queue.cancel((intent) => intent.command === 'w');
+
+    readThrough();
+    queue.notePrompt();
+    vi.advanceTimersByTime(1000);
+    expect(sent).toEqual(['a demoness irikani']);
+  });
+
+  it('lets a waiting wear go when an attack is about to open behind it', () => {
+    queue.enqueue({ command: 'wear witchblade', priority: 'combat', coalesceKey: 'gear' });
+    expect(sent).toEqual([]);
+    const joined = queue.offer({
+      command: 'wear witchblade',
+      priority: 'combat',
+      coalesceKey: 'gear',
+      opensFight: true
+    });
+    expect(joined).toBe('joined');
+    queue.enqueue({ command: 'a demoness irikani', priority: 'combat', opensFight: true });
+    expect(sent).toEqual(['wear witchblade', 'a demoness irikani']);
+  });
+
+  it('sends no attack past an escape held for the read', () => {
+    queue.enqueue({ command: 'n', priority: 'emergency' });
+    queue.enqueue({ command: 'a demoness irikani', priority: 'combat', opensFight: true });
+    expect(sent).toEqual([]);
+
+    readThrough();
+    expect(sent).toEqual(['n', 'a demoness irikani']);
+  });
+
+  it('credits a send in the read with no prompt from the same read', () => {
+    queue.enqueue({ command: 'a demoness irikani', priority: 'combat', opensFight: true });
+    queue.enqueue({ command: 'a ice wraith', priority: 'combat', opensFight: true });
+    expect(sent).toEqual(['a demoness irikani', 'a ice wraith']);
+    queue.enqueue({ command: 'a fire imp', priority: 'combat', opensFight: true });
+    // The party's prompts behind the attack, written before the server had it.
+    queue.notePrompt();
+    queue.notePrompt();
+    expect(sent).toHaveLength(2);
+
+    readThrough();
+    queue.notePrompt();
+    expect(sent).toEqual(['a demoness irikani', 'a ice wraith', 'a fire imp']);
   });
 });
 

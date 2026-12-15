@@ -176,6 +176,16 @@ export interface Intent {
    */
   rightBehind?: boolean;
   /**
+   * Opens a fight: the attack, and the fighting set's `wear`s queued ahead of
+   * it. Sent in the middle of a socket read, as soon as it is decided, when
+   * it is the next to go (`QueueEvents.afterRead`). Reading a long read
+   * through costs main-thread time: Festus following Meatwad into the Flame
+   * Pit read 48 lines in 54 ms, the attack went 121 ms ahead of the round's
+   * output, and the server ran the round first (OCI, 2026-12-14). A step is
+   * still held to the read's end, where a monster walking in can take it back.
+   */
+  opensFight?: boolean;
+  /**
    * The command has just been written to the socket.
    *
    * For a proposer whose own deadline measures the **server's** silence. The
@@ -231,6 +241,11 @@ export function shownCommand(intent: Pick<Intent, 'command' | 'secret'>): string
 /** Milliseconds until an intent may go out; 0 or less is due now (`Queued.notBefore`). */
 function dueIn(intent: Queued, now: number): number {
   return (intent.notBefore ?? 0) - now;
+}
+
+/** Whether an intent goes before the socket read under way is read through (`Intent.opensFight`). */
+function goesMidRead(intent: Queued | undefined): boolean {
+  return intent?.opensFight === true || intent?.rightBehind === true;
 }
 
 /** Whether an intent's `expiresAt` has passed by the clock alone; the typing hold is the queue's to add. */
@@ -377,8 +392,16 @@ export class CommandQueue {
    * that never comes.
    */
   private alone: { command: string; owed: number; since: number } | null = null;
+  /**
+   * Sent in the socket read under way (`Intent.opensFight`). The read's later
+   * prompts were written before the server had them, so they credit none.
+   */
+  private sentInRead = 0;
   /** The drain a socket read put off, run at its end; one function, so the read keeps it once. */
-  private readonly afterRead = (): void => this.pump();
+  private readonly afterRead = (): void => {
+    this.sentInRead = 0;
+    this.pump();
+  };
 
   constructor(
     private config: AutomationConfig,
@@ -485,6 +508,8 @@ export class CommandQueue {
         if (PRIORITY[intent.priority] > PRIORITY[existing.priority]) {
           existing.priority = intent.priority;
         }
+        // And a fight about to open on it does not wait for the read's end.
+        if (intent.opensFight === true) existing.opensFight = true;
         /*
          * And the later expiry. A re-proposal is the proposer saying the
          * intent still holds, and keeping the original deadline let a
@@ -677,6 +702,7 @@ export class CommandQueue {
     this.held = null;
     this.pending.length = 0;
     this.inFlight = 0;
+    this.sentInRead = 0;
     this.outstanding = [];
     this.alone = null;
     this.typingHeld = false;
@@ -733,7 +759,7 @@ export class CommandQueue {
    * be pacing on a guess.
    */
   notePrompt(): void {
-    if (this.inFlight > 0) {
+    if (this.inFlight > this.sentInRead) {
       this.inFlight -= 1;
       this.outstanding.shift();
     }
@@ -805,17 +831,22 @@ export class CommandQueue {
     this.reclaimStalled();
 
     if (this.pending.length === 0) return;
-    // Nor before the socket read in progress is read through (`QueueEvents.afterRead`). After
-    // the drop: a cast asked mid-read is unwanted there (`CastRound`), and its caster asks again.
-    if (this.events.afterRead?.(this.afterRead) === true) return;
+    // Nor before the socket read in progress is read through (`QueueEvents.afterRead`), except
+    // what opens a fight (`Intent.opensFight`). After the drop: a cast asked mid-read is
+    // unwanted there (`CastRound`), and its caster asks again.
+    const midRead = this.events.afterRead?.(this.afterRead) === true;
 
     // One send a pass, and another pass while the next may go at once (`blockedFor`),
     // each asked `stillWanted` behind the send before it.
-    while (this.sendNext()) this.dropUnwanted();
+    while (this.sendNext(midRead)) this.dropUnwanted();
   }
 
-  /** Sends the next intent that may go now; false once nothing may, with the wake scheduled. */
-  private sendNext(): boolean {
+  /**
+   * Sends the next intent that may go now; false once nothing may, with the
+   * wake scheduled. With `midRead`, only an intent that opens a fight or rides
+   * behind the send before it goes, never past one held for the read's end.
+   */
+  private sendNext(midRead = false): boolean {
     if (this.pending.length === 0) return false;
     const now = Date.now();
     // Highest priority first, then oldest — so a burst of equal-priority
@@ -831,6 +862,8 @@ export class CommandQueue {
      * sits in the queue waiting for another intent to arrive and drain it.
      */
     const at = this.pending.findIndex((intent) => dueIn(intent, now) <= 0);
+    // The read's end drains the rest (`afterRead`), so nothing is scheduled for it.
+    if (midRead && !goesMidRead(this.pending[at])) return false;
     const wait = this.blockedFor(now, this.pending[at] ?? null);
     if (wait > 0) {
       this.schedule(wait);
@@ -867,6 +900,7 @@ export class CommandQueue {
       this.typingHeld = false;
     }
     this.inFlight += 1;
+    if (midRead) this.sentInRead += 1;
     this.outstanding.push({ at: now, key: next.coalesceKey ?? null });
     this.lastSentAt = now;
     /*

@@ -2478,6 +2478,7 @@ export class AutoCombat implements SessionModule {
       command: proposal.command,
       priority: 'combat',
       coalesceKey: `attack:${key}`,
+      opensFight: true,
       // Worthless if it arrives late: by then the thing has moved, died, or is
       // already fighting somebody else, and the command opens a *new* fight.
       expiresAt: now + cooldown,
@@ -2923,6 +2924,7 @@ export class AutoCombat implements SessionModule {
       command: proposal.command,
       priority: 'combat',
       coalesceKey: 'attack-last',
+      ...(opening ? { opensFight: true } : {}),
       expiresAt: Date.now() + tuning().combat.roundCommandExpiryMs,
       stillWanted: () => this.state !== null && canStillHit(this.state, key),
       reason: proposal.reason,

@@ -310,7 +310,8 @@ export class EquipmentManager implements SessionModule {
     this.sayPlace(layer, state);
     if (kit.size === 0) return;
     const plan = swapPlan(kit, items, tuning().spending.maxGear, handsOf);
-    this.send(plan, bandFor(now, set), set, this.kindOf(set));
+    // Worn for an attack about to go, it goes when the attack would (`Intent.opensFight`).
+    this.send(plan, bandFor(now, set), set, this.kindOf(set), opening !== null);
   }
 
   /**
@@ -601,7 +602,8 @@ export class EquipmentManager implements SessionModule {
     plan: GearPlan,
     priority: Priority,
     set: { name: string } | null,
-    decision?: DecisionKind
+    decision?: DecisionKind,
+    opensFight = false
   ): void {
     const at = this.now();
     let asked = 0;
@@ -612,6 +614,7 @@ export class EquipmentManager implements SessionModule {
         command,
         priority,
         coalesceKey: `gear:${command}`,
+        ...(opensFight ? { opensFight } : {}),
         expiresAt: at + tuning().spells.buffExpiresMs,
         decision,
         onSent: () => this.asks.sent(command, this.now())
