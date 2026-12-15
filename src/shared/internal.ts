@@ -2971,7 +2971,14 @@ const TUNING_DEFAULTS = {
      */
     pollIntervalMs: 5000,
     /** Collapses the burst of writes an editor emits into a single reload. */
-    debounceMs: 80
+    debounceMs: 80,
+    /**
+     * The most files whose parsed value is kept, one per file while its text
+     * stands (`parseOwnedAt`); all are dropped when the count is reached. A
+     * tree is the options file, each realm, each character and each loop
+     * file: one save listed 423 loops (todo 854).
+     */
+    parsedKept: 2048
   },
   /** Exporting and importing a character (`config/CharacterTransfer.ts`). */
   transfer: {

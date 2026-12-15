@@ -22,7 +22,7 @@ import {
 } from '../../shared/config';
 import { mergeLoops, sameLoops, type Loop } from '../../shared/loops';
 import { errorMessage } from '../../shared/values';
-import { createYaml, parseOwned, yamlFault } from './YamlFile';
+import { createYaml, parseOwnedAt, yamlFault } from './YamlFile';
 import { HeldFiles, type OwnedFiles } from './HeldFiles';
 import { Poller } from './Poller';
 
@@ -206,7 +206,7 @@ export class ConfigStore extends EventEmitter {
   private absorb(text: string): void {
     let parsed: unknown;
     try {
-      parsed = parseOwned(text);
+      parsed = parseOwnedAt(this.file, text);
     } catch (cause) {
       this.error = `${path.basename(this.file)}: ${yamlFault(cause)}`;
       return;

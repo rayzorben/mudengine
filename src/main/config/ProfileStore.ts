@@ -17,7 +17,7 @@ import { mergeLoops, type Loop } from '../../shared/loops';
 import { laidFromTable, mergeMobRules, type MobRule } from '../../shared/mobRules';
 import { resolveProfile, type Profile } from '../../shared/profiles';
 import { errorMessage } from '../../shared/values';
-import { parseOwned, yamlFault } from './YamlFile';
+import { parseOwnedAt, yamlFault } from './YamlFile';
 import { PROFILE_FILE } from '../app/home';
 import { directoryNames } from './dirs';
 import { HeldFiles, type OwnedFiles } from './HeldFiles';
@@ -218,7 +218,7 @@ export class ProfileStore extends EventEmitter {
     for (const { file, id } of this.held.byDirectory()) {
       let raw: unknown;
       try {
-        raw = parseOwned(this.held.read(file) ?? '');
+        raw = parseOwnedAt(file, this.held.read(file) ?? '');
       } catch (error) {
         errors.push(`${id}: ${yamlFault(error)}`);
         continue;

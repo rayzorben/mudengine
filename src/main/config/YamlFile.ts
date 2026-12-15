@@ -13,6 +13,7 @@ import {
   type YAMLSeq
 } from 'yaml';
 import { t } from '../app/i18n';
+import { tuning } from '../app/tuning';
 import { writeWholeSync } from '../app/writeWhole';
 import { valueAt } from '../../shared/values';
 import { playerKey } from '../../shared/players';
@@ -389,6 +390,30 @@ export function parseOwned(text: string): unknown {
   const fault = document.errors[0] ?? document.warnings[0];
   if (fault !== undefined) throw fault;
   return document.toJS();
+}
+
+/** The text last parsed for each file, and its value. */
+const parsedAt = new Map<string, { text: string; value: unknown }>();
+
+/**
+ * `parseOwned` for the text of the file at `file`, parsed once while that
+ * text stands: a save of one character resolves every character again and the
+ * settings screen then reads them all, and parsing files that had not changed
+ * was four fifths of both (2026-12-15; a 27 KB profile parses in 5.3 ms and
+ * its value is copied in 0.08 ms). One value is kept per file, replaced when
+ * its text moves, so no earlier text of a file is held, and each caller is
+ * handed a copy. A text with a fault is parsed and refused each time. Emptied
+ * whole at `tuning.files.parsedKept` files.
+ */
+export function parseOwnedAt(file: string, text: string): unknown {
+  const held = parsedAt.get(file);
+  if (held !== undefined && held.text === text) return structuredClone(held.value);
+  // Dropped first: a text that does not parse leaves nothing of the last one.
+  parsedAt.delete(file);
+  const value = parseOwned(text);
+  if (parsedAt.size >= tuning().files.parsedKept) parsedAt.clear();
+  parsedAt.set(file, { text, value });
+  return structuredClone(value);
 }
 
 /**
