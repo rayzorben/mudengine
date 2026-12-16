@@ -3602,6 +3602,12 @@ const TUNING_DEFAULTS = {
      */
     routeRestShare: 0.5,
     /**
+     * How many rooms two ways may differ by and still be one way on the route
+     * panel, when they fetch and spend the same items and pass as many lairs, as
+     * deadly. The later one is left out (Ray, 2026-12-16).
+     */
+    routeSameWayRooms: 4,
+    /**
      * How often a card redraws a running clock — the uptime readout, and how
      * long a loop has been going. A second, because that is the unit shown.
      */

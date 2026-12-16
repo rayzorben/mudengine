@@ -7,7 +7,7 @@
  */
 import { describeBlock, itemsWanted, type Route } from '@shared/world';
 import type { SurvivalLevel } from '@shared/survival';
-import { factsOf, named, openingWay, waysOf, type StretchFacts, type Way } from './routeViews';
+import { factsOf, named, spentAlong, waysOf, type StretchFacts, type Way } from './routeViews';
 
 export interface WayCard {
   way: Way;
@@ -32,25 +32,20 @@ export interface WayCard {
 }
 
 /**
- * The ways to choose between, the opening way first: the press on a card is
- * the choice. Empty where there is one way. The shorter way a gate keeps the
+ * The ways to choose between, the opening way first and each once
+ * (`waysOf`): the press on a card is the choice. Empty where there is one way. The shorter way a gate keeps the
  * character off is the last card (Ray, 2026-12-14): pressed, it is shown and
  * says what it needs, and nothing walks it.
  */
 export function wayCards(route: Route): WayCard[] {
-  const opening = openingWay(route);
-  const walked = waysOf(route).sort(
-    (a, b) => Number(b.way === opening) - Number(a.way === opening)
-  );
+  const walked = waysOf(route);
   const closed = route.closed;
   const ways =
     closed === undefined ? walked : [...walked, { way: 'closed' as const, route: closed }];
   if (ways.length < 2) return [];
   const fewest = Math.min(...walked.map(({ route: one }) => one.steps.length));
   return ways.map(({ way, route: one }) => {
-    const spent = new Set(
-      one.steps.flatMap((step) => (step.invoke === undefined ? [] : [step.invoke.name]))
-    );
+    const spent = spentAlong(one);
     const wanted = itemsWanted(one);
     const facts = factsOf(one.steps);
     return {
@@ -61,7 +56,7 @@ export function wayCards(route: Route): WayCard[] {
       level: facts.deadly ? 'deadly' : (one.chances?.level ?? null),
       survives: one.chances?.walk ?? null,
       gets: wanted.length === 0 ? null : named(wanted),
-      uses: spent.size === 0 ? null : [...spent].join(', '),
+      uses: spent.length === 0 ? null : spent.join(', '),
       closedBy: way === 'closed' ? (one.blocks ?? []).map(describeBlock) : null
     };
   });

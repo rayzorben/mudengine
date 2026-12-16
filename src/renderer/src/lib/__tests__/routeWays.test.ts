@@ -91,4 +91,55 @@ describe('the cards the ways are offered on', () => {
       ['closed', 0, ['Blackwood Forest needs level 70, at level 62']]
     ]);
   });
+
+  /* Ray, 2026-12-16: the most direct way and the way through after fetching the king crab claw, both 165 steps. */
+  describe('each way once', () => {
+    const claw = { needs: [{ id: 51, name: 'king crab claw' }] };
+    const keyed = (steps: RouteStep[]) => route(steps, { hazards: [claw] as Route['hazards'] });
+    const shared = road(20);
+
+    it('leaves out a way that walks the same rooms as one before it', () => {
+      const cards = wayCards(
+        route(road(30), { direct: keyed(shared), viaItem: keyed([...shared]) })
+      );
+      expect(cards.map((card) => card.way)).toEqual(['direct', 'plan']);
+    });
+
+    it('leaves out a way a few rooms apart that gets the same items and reads as safe', () => {
+      const bend = [...shared.slice(0, 10), step('Alley'), step('Alley'), ...shared.slice(11)];
+      const cards = wayCards(route(road(30), { direct: keyed(shared), viaItem: keyed(bend) }));
+      expect(cards.map((card) => card.way)).toEqual(['direct', 'plan']);
+    });
+
+    it('keeps a way a few rooms apart that gets other items or reads as deadlier', () => {
+      const bend = [...shared.slice(0, 10), step('Pit', { lair: true, deadly: true })];
+      const cards = wayCards(
+        route(road(30), {
+          direct: keyed(shared),
+          viaItem: route([...shared]),
+          another: keyed([...bend, ...shared.slice(11)])
+        })
+      );
+      expect(cards.map((card) => card.way)).toEqual(['direct', 'plan', 'another', 'viaItem']);
+    });
+
+    it('keeps a way a few rooms round a lair the other walks through', () => {
+      const lair = [...shared.slice(0, 10), step('Den', { lair: true, danger: 0.2 })];
+      const cards = wayCards(
+        route(road(30), { direct: keyed([...lair, ...shared.slice(11)]), viaItem: keyed(shared) })
+      );
+      expect(cards.map((card) => card.way)).toEqual(['direct', 'plan', 'viaItem']);
+    });
+
+    it('keeps two short ways that share hardly a room', () => {
+      const cards = wayCards(route(road(30), { direct: keyed(road(2)), viaItem: keyed(road(2)) }));
+      expect(cards.map((card) => card.way)).toEqual(['direct', 'plan', 'viaItem']);
+    });
+
+    it('keeps a way more rooms apart than the setting', () => {
+      const detour = [...shared.slice(0, 10), ...road(6), ...shared.slice(10)];
+      const cards = wayCards(route(road(30), { direct: keyed(shared), viaItem: keyed(detour) }));
+      expect(cards.map((card) => card.way)).toEqual(['direct', 'plan', 'viaItem']);
+    });
+  });
 });

@@ -6,6 +6,7 @@ import {
   areasOf,
   factsOf,
   healthAlong,
+  keptWay,
   openingWay,
   runDeathAlong,
   sameOpening,
@@ -164,13 +165,24 @@ describe('what a leg holds', () => {
 });
 
 describe('the ways the panel can show', () => {
-  it('lists the plan first and every walkable way once', () => {
-    const direct = route([step('Direct')]);
+  it('lists the way the panel opens on first and every walkable way once', () => {
+    const direct = route(Array.from({ length: 6 }, () => step('Direct')));
     const blocked = route([step('Shut')], { blocked: true });
     const plan = route([step('Plan')], { direct, otherWay: blocked });
-    expect(waysOf(plan).map(({ way }) => way)).toEqual(['plan', 'direct']);
+    expect(waysOf(plan).map(({ way }) => way)).toEqual(['direct', 'plan']);
     expect(wayRoute(plan, 'direct')).toBe(direct);
     expect(wayRoute(plan, 'another')).toBe(plan);
+  });
+
+  it('moves a pick on a way left out as the same to the way kept for it', () => {
+    const direct = route(Array.from({ length: 6 }, () => step('Direct')));
+    const plan = route([step('Plan')], { direct, viaItem: route([...direct.steps]) });
+    expect(waysOf(plan).map(({ way }) => way)).toEqual(['direct', 'plan']);
+    expect(keptWay(plan, 'viaItem')).toBe('direct');
+    expect(keptWay(plan, 'plan')).toBe('plan');
+    // The closed way stays on its own card, whatever it is like.
+    const closed = route([...direct.steps], { blocked: true });
+    expect(keptWay({ ...plan, closed }, 'closed')).toBe('closed');
   });
 });
 

@@ -22,6 +22,7 @@ import {
 } from '../lib/routeFetch';
 import {
   ROUTE_VIEW_LABEL,
+  keptWay,
   openingWay,
   plannedWays,
   sameOpening,
@@ -275,7 +276,10 @@ export default function RoutePanel({
    * where there is one (the user, 2026-12-10), and the plan is then a pick.
    */
   const [asked, setChosen] = useState<Way | null>(null);
-  const chosen: Way = asked ?? openingWay(route);
+  const chosen: Way = useMemo(
+    () => (asked === null || route === null ? openingWay(route) : keptWay(route, asked)),
+    [asked, route]
+  );
   /** Whether the reader said to pay a way's fares over their share (`Route.fare`). */
   const [paying, setPaying] = useState(false);
   /**

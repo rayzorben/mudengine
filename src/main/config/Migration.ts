@@ -10080,6 +10080,8 @@ function theTuningBlockGainedKeys(
     // A room search lists by score: the lowest listed, and how far under the best a walked-to room stays (2026-12-11).
     for (const key of ['roomScoreFloor', 'recentScoreWithin'] as const)
       addKey('records', key, DEFAULT_INTERNAL.tuning.records[key]);
+    // Ways that differ by this few rooms are one card on the route panel (2026-12-16).
+    addKey('view', 'routeSameWayRooms', DEFAULT_INTERNAL.tuning.view.routeSameWayRooms);
 
     /** A key this build no longer reads, taken out rather than left to mean nothing. */
     const dropKey = (group: string, key: string): void => {

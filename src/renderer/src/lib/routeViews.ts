@@ -5,7 +5,7 @@
  * draw. See `mudengine-ui` › `parts/map.md`, *The route panel has three views*.
  */
 import { areaWord, mostOf } from '@shared/areas';
-import { lairsAlong, type Direction, type Route, type RouteStep } from '@shared/world';
+import { itemsWanted, lairsAlong, type Direction, type Route, type RouteStep } from '@shared/world';
 import type { RouteView } from '@shared/config';
 import { t } from './i18n';
 import { gateWord } from './route';
@@ -64,9 +64,75 @@ export function plannedWays(route: Route): Array<{ way: Way; route: Route }> {
   return all.flatMap(({ way, route: one }) => (one === undefined ? [] : [{ way, route: one }]));
 }
 
-/** The ways a view draws: those with steps to walk. */
+/**
+ * The ways a view draws: those with steps to walk, the way the panel opens on
+ * first, each once. A way that walks the same rooms as one before it, or
+ * differs by at most `tuning().routeSameWayRooms` rooms while fetching and
+ * spending the same items and passing as many lairs, as deadly,, is left out (Ray,
+ * 2026-12-16: the most direct way and the way through after fetching the item
+ * were one 165-step way on two cards).
+ */
 export function waysOf(route: Route): Array<{ way: Way; route: Route }> {
-  return plannedWays(route).filter(({ route: one }) => !one.blocked && one.steps.length > 0);
+  const opening = openingWay(route);
+  const walked = plannedWays(route)
+    .filter(({ route: one }) => !one.blocked && one.steps.length > 0)
+    .sort((a, b) => Number(b.way === opening) - Number(a.way === opening));
+  const kept: Array<{ way: Way; route: Route }> = [];
+  for (const one of walked)
+    if (!kept.some((earlier) => sameWay(earlier.route, one.route))) kept.push(one);
+  return kept;
+}
+
+/**
+ * The way `waysOf` keeps for `way`: itself, or the earlier way it was left
+ * out as the same as. A pick made before the plan's other ways landed stays
+ * on its card when one of them is the same way and comes first.
+ */
+export function keptWay(route: Route, way: Way): Way {
+  // The closed way is never in `waysOf`, and never stands in for one that walks.
+  if (way === 'closed') return way;
+  const kept = waysOf(route);
+  if (kept.some((one) => one.way === way)) return way;
+  const picked = wayRoute(route, way);
+  return kept.find((one) => sameWay(one.route, picked))?.way ?? way;
+}
+
+/** The charged items a way's steps spend instead of walking, by name, each once. */
+export function spentAlong(route: Route): string[] {
+  return [
+    ...new Set(route.steps.flatMap((step) => (step.invoke === undefined ? [] : [step.invoke.name])))
+  ];
+}
+
+/** Whether two ways are one to choose between (`waysOf`). */
+function sameWay(a: Route, b: Route): boolean {
+  const within = tuning().routeSameWayRooms;
+  if (Math.abs(a.steps.length - b.steps.length) > within) return false;
+  if (readsAs(a) !== readsAs(b)) return false;
+  const rooms = (one: Route) => new Set(one.steps.map((step) => step.to));
+  const [ofA, ofB] = [rooms(a), rooms(b)];
+  let apart = 0;
+  for (const room of ofA) if (!ofB.has(room)) apart += 1;
+  for (const room of ofB) if (!ofA.has(room)) apart += 1;
+  // Two short ways that share hardly a room are two ways, however few rooms that is.
+  return apart <= within && apart < Math.min(ofA.size, ofB.size);
+}
+
+/** What a way's card says beyond its rooms: what it fetches and spends, its lairs, and how deadly it reads. */
+function readsAs(route: Route): string {
+  const wanted = itemsWanted(route)
+    .map((item) => item.id)
+    .sort((x, y) => x - y);
+  const spent = spentAlong(route).sort();
+  // A way a few rooms round a lair is a way to choose, so the lairs count too.
+  const lairs = lairsAlong(route.steps);
+  return JSON.stringify([
+    wanted,
+    spent,
+    lairs.count,
+    lairs.deadly !== null,
+    route.chances?.level ?? null
+  ]);
 }
 
 /** A way's name, as its card, the head's chip and a line say it: lower case, as in a sentence. */
