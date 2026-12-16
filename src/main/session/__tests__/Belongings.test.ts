@@ -938,6 +938,57 @@ describe('what this character was doing when the app closed', () => {
     expect(back.lap?.loop.stops).toHaveLength(2);
   });
 
+  /*
+   * Every stop moves the lap's place. Soulrange walks a loop of a few rooms,
+   * and its 250 KB record was written 13 times a minute for it on the hosted
+   * client (2026-12-16 UTC).
+   */
+  it('waits with the totals to write the lap’s place, and writes a stopped loop as a balance', async () => {
+    vi.useFakeTimers();
+    try {
+      const underway = { ...NOTHING_UNDERWAY, lap };
+      const book = new Belongings({ file, realm: REALM });
+      book.rememberUnderway(underway);
+      vi.advanceTimersByTime(2_500);
+      await vi.waitFor(() => expect(fs.existsSync(file)).toBe(true));
+      const kept = (): { index: number; laps: number; running: boolean } =>
+        (JSON.parse(fs.readFileSync(file, 'utf8')) as { underway: { lap: never } }).underway.lap;
+
+      // The next stop, and the lap after it.
+      book.rememberUnderway({ ...underway, lap: { ...lap, index: 0, laps: 4 } });
+      expect(vi.getTimerCount()).toBe(1);
+      vi.advanceTimersByTime(2_500);
+      // Not yet: the place waits as the running totals do, its write still owed.
+      expect(vi.getTimerCount()).toBe(1);
+      expect(kept().index).toBe(1);
+      vi.advanceTimersByTime(30_000);
+      await vi.waitFor(() => expect(kept()).toMatchObject({ index: 0, laps: 4 }));
+
+      // Stopped: whether the loop is walked is written at once, and the place with it.
+      book.rememberUnderway({
+        ...underway,
+        lap: { ...lap, index: 1, laps: 4, running: false, reason: 'stopped' }
+      });
+      vi.advanceTimersByTime(2_500);
+      await vi.waitFor(() => expect(kept()).toMatchObject({ index: 1, running: false }));
+      book.close();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('writes the lap’s place exactly at a quit', () => {
+    const underway = { ...NOTHING_UNDERWAY, lap };
+    const book = new Belongings({ file, realm: REALM });
+    book.rememberUnderway(underway);
+    book.rememberUnderway({ ...underway, lap: { ...lap, index: 0, laps: 9 } });
+    book.close();
+    expect(new Belongings({ file, realm: REALM }).recallUnderway().lap).toMatchObject({
+      index: 0,
+      laps: 9
+    });
+  });
+
   it('writes nothing for a session with nothing underway', () => {
     const book = new Belongings({ file, realm: REALM });
     book.rememberBanks([balance()]);

@@ -104,8 +104,27 @@ export const NO_UNDERWAY: UnderwaySink = {
 
 /** Whether two readings say the same; the lap's loop is compared by reference, as the runner holds one. */
 export function sameUnderway(a: Underway, b: Underway): boolean {
+  return sameLap(a.lap, b.lap) && sameBesideTheLap(a, b);
+}
+
+/**
+ * Whether two readings differ only in where the lap is round its loop: the
+ * stop, the direction, the laps walked and when this one began. Every stop
+ * moves those, and a lap taken up a few stops back walks them again; which
+ * loop is walked, and whether it is, is the rest.
+ */
+export function onlyTheLapsPlaceMoved(a: Underway, b: Underway): boolean {
   return (
-    sameLap(a.lap, b.lap) &&
+    a.lap !== null &&
+    b.lap !== null &&
+    sameLapBesideItsPlace(a.lap, b.lap) &&
+    !sameLapPlace(a.lap, b.lap) &&
+    sameBesideTheLap(a, b)
+  );
+}
+
+function sameBesideTheLap(a: Underway, b: Underway): boolean {
+  return (
     sameRoute(a.route, b.route) &&
     sameParty(a.party, b.party) &&
     a.combatOffForRun === b.combatOffForRun &&
@@ -116,16 +135,25 @@ export function sameUnderway(a: Underway, b: Underway): boolean {
 
 function sameLap(a: CarriedLap | null, b: CarriedLap | null): boolean {
   if (a === null || b === null) return a === b;
+  return sameLapBesideItsPlace(a, b) && sameLapPlace(a, b);
+}
+
+function sameLapBesideItsPlace(a: CarriedLap, b: CarriedLap): boolean {
   return (
     a.loop === b.loop &&
-    a.index === b.index &&
-    a.forward === b.forward &&
-    a.laps === b.laps &&
     a.running === b.running &&
     a.reason === b.reason &&
     a.startedAt === b.startedAt &&
-    a.lapBegunAt === b.lapBegunAt &&
     a.expAtStart === b.expAtStart
+  );
+}
+
+function sameLapPlace(a: CarriedLap, b: CarriedLap): boolean {
+  return (
+    a.index === b.index &&
+    a.forward === b.forward &&
+    a.laps === b.laps &&
+    a.lapBegunAt === b.lapBegunAt
   );
 }
 

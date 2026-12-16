@@ -52,6 +52,7 @@ import type { CharacterIdentity } from '../../shared/reset';
 import {
   asUnderway,
   NOTHING_UNDERWAY,
+  onlyTheLapsPlaceMoved,
   sameUnderway,
   type KeptHangUp,
   type Underway,
@@ -369,10 +370,19 @@ export class Belongings
     return this.underway;
   }
 
+  /**
+   * A loop started, stopped or changed, a route, the party and a hangup are
+   * written as a balance is. The lap's place alone waits with the totals:
+   * every stop moves it, and a character walking a loop of a few rooms had
+   * its 250 KB record written 13 times a minute for it (soulrange on the
+   * hosted client, 2026-12-16 UTC). A quit writes the place exactly; after a
+   * crash the lap is taken up at most that delay of stops back.
+   */
   rememberUnderway(underway: Underway): void {
     if (this.suspended || sameUnderway(this.underway, underway)) return;
+    const placeAlone = onlyTheLapsPlaceMoved(this.underway, underway);
     this.underway = underway;
-    this.schedule();
+    this.schedule(placeAlone ? tuning().records.statsWriteDelayMs : undefined);
   }
 
   recallStats(): StatsRecord | null {
