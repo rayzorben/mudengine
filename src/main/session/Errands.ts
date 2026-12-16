@@ -43,7 +43,7 @@ import { hitWalls } from '../world/navigation/castChain';
 import { asksShut } from '../world/navigation/sources';
 import type { MobEntity } from '../../shared/entities';
 import { nearestCounter } from './supplyCounter';
-import { LairCosts } from '../world/LairCosts';
+import { LairCosts, type WeighedLair } from '../world/LairCosts';
 import { wearerOf } from '../world/wearer';
 import { weighingOf } from '../world/slotGear';
 import { gearSlotOf, type Wearer } from '../../shared/gear';
@@ -176,6 +176,7 @@ import {
   type Route,
   type RouteFare,
   type TrainerChoice,
+  type WorldLair,
   type WorldRoom,
   type WorldSpell
 } from '../../shared/world';
@@ -338,6 +339,11 @@ export class Errands implements SessionModule {
   };
   /** The last `fitness` answer and the state it was for; dropped when the family moves. */
   private fitted: { state: CharacterState; key: string } | null = null;
+  /** The last `verdictsFor` answer and the state it was for; dropped with `fitted`. */
+  private verdictsKept: {
+    state: CharacterState;
+    verdicts: (entities: readonly MobEntity[]) => Verdict[];
+  } | null = null;
   /**
    * `menacePlayer`'s answers, by the fields it reads and the class rows as
    * text: six modules ask it of each line's state, and a status line moves
@@ -588,6 +594,7 @@ export class Errands implements SessionModule {
   /** The server's family moved, so every remembered `fitness` is stale. */
   forgetFitness(): void {
     this.fitted = null;
+    this.verdictsKept = null;
   }
 
   /**
@@ -1446,7 +1453,7 @@ export class Errands implements SessionModule {
     if (!this.world) return null;
     const id = roomId(room.map, room.room);
     if (!room.lair && this.clocks.wanderers(id) === null) return null;
-    return this.lairCosts.at(this.fitness(state), id);
+    return this.lairCosts.at(this.fitness(state), id, room.lair);
   }
 
   /**
@@ -1482,13 +1489,24 @@ export class Errands implements SessionModule {
    * adds is the second half of that sentence: counted in, and marked as
    * unevidenced, so the router discourages the room rather than walling it.
    */
-  private weighLair(id: RoomId): LairPass | null {
+  private weighLair(id: RoomId): WeighedLair {
     const world = this.world;
-    if (!world) return null;
-    const room = world.byId(id);
-    if (!room) return null;
+    const room = world?.byId(id);
+    if (!world || !room) return { pass: null, statedLair: false };
     const lair = world.lair(room, this.serverFamily);
+    // A stated lair's pass reads its text and the character; who came into a room is that room's.
     const stated = lair !== null && lair.mobs.length > 0;
+    return { pass: this.passThrough(world, room, id, lair, stated), statedLair: stated };
+  }
+
+  /** `weighLair`'s arithmetic: the stated lair's rows, else who the wire saw come into the room. */
+  private passThrough(
+    world: ErrandsWorld,
+    room: WorldRoom,
+    id: RoomId,
+    lair: WorldLair | null,
+    stated: boolean
+  ): LairPass | null {
     const came = stated ? null : this.clocks.wanderers(id);
     if (!stated && came === null) return null;
     const state = this.tracker.current;
@@ -1527,10 +1545,20 @@ export class Errands implements SessionModule {
     return [this.menacePlayer(state), tuning().menace, sheet, weapon, family, attack];
   }
 
-  /** The room appraisal's arithmetic on monsters, against the character as it stands (`weighing`). */
+  /**
+   * The room appraisal's arithmetic on monsters, against the character as it
+   * stands (`weighing`). Kept for the state: a route read weighs hundreds of
+   * lairs against one character, and reading the sheet, the weapon and the
+   * class row again for each was 30% of the weighing on the hosted client
+   * (2026-12-16 UTC). A state is replaced, never changed (`fightWords`).
+   */
   private verdictsFor(state: CharacterState): (entities: readonly MobEntity[]) => Verdict[] {
+    if (this.verdictsKept?.state === state) return this.verdictsKept.verdicts;
     const weighing = this.weighing(state);
-    return (entities) => weighVerdicts(entities, ...weighing);
+    const verdicts = (entities: readonly MobEntity[]): Verdict[] =>
+      weighVerdicts(entities, ...weighing);
+    this.verdictsKept = { state, verdicts };
+    return verdicts;
   }
 
   /**
