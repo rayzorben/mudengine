@@ -382,6 +382,7 @@ function migrateAll(options: MigrationOptions): void {
   statedTheCombatHealFloor(home, note, options.template);
   statedTheSellList(home, note, options.template);
   thePlacesToAvoidWent(home, note);
+  theLoreAndPlayersWaitAMinute(home, note, options.internalTemplate);
 }
 
 /**
@@ -1446,59 +1447,127 @@ function namesAnAccount(item: unknown): boolean {
  * covered 2.3 minutes of a fight on Paradigm, too short for a bug report.
  */
 function theDebugTraceGrew(home: Home, note: (message: string) => void): void {
-  let changed = false;
-  edit(home.internal, (document) => {
-    const session = document.getIn(['tuning', 'session'], true);
-    if (!isMap(session)) return false;
-    const held = session.get('debugLogLimit', true);
-    if (!isScalar(held) || Number(held.value) !== 4000) return false;
-    held.value = DEFAULT_INTERNAL.tuning.session.debugLogLimit;
-    changed = true;
-    return true;
-  });
-  if (changed) note(t('notices.migration.debugTrace', { file: home.internal }));
+  const { debugLogLimit } = DEFAULT_INTERNAL.tuning.session;
+  const moves = [{ name: 'debugLogLimit', old: 4000, now: debugLogLimit, under: null }];
+  if (!movedTuningDefaults(home, undefined, 'session', moves)) return;
+  note(t('notices.migration.debugTrace', { file: home.internal }));
 }
 
 /**
  * `files.pollIntervalMs` 500 → 5,000 (todo 137, 2026-10-15): the stores watch
  * each directory for a change notification now, and the poll is the fallback
- * for a share that gives none. Only where it still says the old default, as
- * `theDebugTraceGrew`; its old paragraph ("twice a second") becomes the
- * template's where it is still the shipped one.
+ * for a share that gives none. Moved under its old paragraph ("twice a
+ * second"), which becomes the template's (`movedTuningDefaults`).
  */
 function theFilePollBecameAFallback(
   home: Home,
   note: (message: string) => void,
   template: string | undefined
 ): void {
-  const shipped = templateOf(template)?.getIn(['tuning', 'files'], true);
-  const at = isMap(shipped)
-    ? shipped.items.findIndex((item) => keyText(item) === 'pollIntervalMs')
-    : -1;
-  const paragraph = isMap(shipped) && at !== -1 ? commentAbove(shipped, at) : undefined;
-  let changed = false;
-  edit(home.internal, (document) => {
-    const files = document.getIn(['tuning', 'files'], true);
-    if (!isMap(files)) return false;
-    const index = files.items.findIndex((item) => keyText(item) === 'pollIntervalMs');
-    const held = index === -1 ? undefined : files.items[index]!.value;
-    if (!isScalar(held) || Number(held.value) !== 500) return false;
-    held.value = DEFAULT_INTERNAL.tuning.files.pollIntervalMs;
-    const key = files.items[index]!.key as Scalar;
-    if (paragraph !== undefined) {
-      if (key.commentBefore === OLD_POLL_PARAGRAPH) key.commentBefore = paragraph;
-      else if (index === 0 && files.commentBefore === OLD_POLL_PARAGRAPH) {
-        files.commentBefore = paragraph;
-      }
+  const { pollIntervalMs } = DEFAULT_INTERNAL.tuning.files;
+  const moves = [
+    {
+      name: 'pollIntervalMs',
+      old: 500,
+      now: pollIntervalMs,
+      under: ' One listing twice a second costs nothing.'
     }
-    changed = true;
-    return true;
-  });
-  if (changed) note(t('notices.migration.filePollFallback', { file: home.internal }));
+  ];
+  if (!movedTuningDefaults(home, template, 'files', moves)) return;
+  note(t('notices.migration.filePollFallback', { file: home.internal }));
 }
 
-/** What the template said above `files.pollIntervalMs` until todo 137. */
-const OLD_POLL_PARAGRAPH = ' One listing twice a second costs nothing.';
+/**
+ * `records.loreSaveDelayMs` and `records.playersSaveDelayMs` 5 s → 60 s
+ * (2026-12-15). Both files are written whole, every kill moves the first and
+ * a party member's step the second, so nine characters kept both always owed:
+ * the hosted client wrote `mob-lore.json` (1.18 MB) nine times a minute and
+ * `players.json` (528 KB) eleven. The default moved in ae99cd272 and a file
+ * stating the old one kept it, the hosted client's among them. Each is moved
+ * under its old paragraph, which becomes the template's
+ * (`movedTuningDefaults`).
+ */
+function theLoreAndPlayersWaitAMinute(
+  home: Home,
+  note: (message: string) => void,
+  template: string | undefined
+): void {
+  const { loreSaveDelayMs, playersSaveDelayMs } = DEFAULT_INTERNAL.tuning.records;
+  const moves = [
+    {
+      name: 'loreSaveDelayMs',
+      old: 5000,
+      now: loreSaveDelayMs,
+      under: ' How long learned monster health waits before it is written.'
+    },
+    {
+      name: 'playersSaveDelayMs',
+      old: 5000,
+      now: playersSaveDelayMs,
+      under: ' How long a change to the player book waits before it is written.'
+    }
+  ];
+  if (!movedTuningDefaults(home, template, 'records', moves)) return;
+  note(t('notices.migration.recordFilesWait', { file: home.internal }));
+}
+
+/** One default under `tuning.<block>` of `internal.yaml` that changed. */
+interface MovedDefault {
+  name: string;
+  /** What the key said until the default moved, and what it says now. */
+  old: number;
+  now: number;
+  /**
+   * The shipped paragraph the old value sat under. The value moves only under
+   * it, and it becomes the template's in the same edit, so a file is moved
+   * once and a figure set back afterwards stays (`autoQuestOnByDefault`'s
+   * rule, 2026-11-27). Null for a step older than that rule whose paragraph
+   * did not change with the default: the value moves wherever it still says
+   * the old one, again at each launch if a player sets it back.
+   */
+  under: string | null;
+}
+
+/**
+ * Moves each of `block`'s changed defaults in a file that still states the
+ * old one (`MovedDefault.under`); whether any moved. A move under a paragraph
+ * waits for the template that states the new one.
+ */
+function movedTuningDefaults(
+  home: Home,
+  template: string | undefined,
+  block: string,
+  moves: readonly MovedDefault[]
+): boolean {
+  const shipped = templateOf(template)?.getIn(['tuning', block], true);
+  let changed = false;
+  edit(home.internal, (document) => {
+    const map = document.getIn(['tuning', block], true);
+    if (!isMap(map)) return false;
+    let moved = false;
+    for (const { name, old, now, under } of moves) {
+      const index = map.items.findIndex((item) => keyText(item) === name);
+      const held = index === -1 ? undefined : map.items[index]!.value;
+      if (!isScalar(held) || Number(held.value) !== old) continue;
+      if (under !== null) {
+        const at = isMap(shipped) ? shipped.items.findIndex((item) => keyText(item) === name) : -1;
+        const fresh = isMap(shipped) && at !== -1 ? commentAbove(shipped, at) : undefined;
+        // A template still saying the old paragraph would move a figure set back at every launch.
+        if (fresh === undefined || fresh === under) continue;
+        if (commentAbove(map, index) !== under) continue;
+        // The first key's paragraph is the map's to hold (`commentAbove`).
+        const key = map.items[index]!.key as Scalar;
+        if (key.commentBefore === under) key.commentBefore = fresh;
+        else map.commentBefore = fresh;
+      }
+      held.value = now;
+      moved = true;
+    }
+    changed = moved;
+    return moved;
+  });
+  return changed;
+}
 
 /** The template's own words, so a migrated file reads like a shipped one. */
 const ACCOUNT_STEPS_COMMENT = ` The account. \`{user}\` and \`{password}\` send this character's own, from
@@ -1516,17 +1585,10 @@ const ACCOUNT_STEPS_COMMENT = ` The account. \`{user}\` and \`{password}\` send 
  * it would be the client arguing with them.
  */
 function theTalkHoldGrew(home: Home, note: (message: string) => void): void {
-  let changed = false;
-  edit(home.internal, (document) => {
-    const view = document.getIn(['tuning', 'view'], true);
-    if (!isMap(view)) return false;
-    const held = view.get('talkFollowResumeMs', true);
-    if (!isScalar(held) || Number(held.value) !== 15_000) return false;
-    held.value = DEFAULT_INTERNAL.tuning.view.talkFollowResumeMs;
-    changed = true;
-    return true;
-  });
-  if (changed) note(t('notices.migration.talkHold', { file: home.internal }));
+  const { talkFollowResumeMs } = DEFAULT_INTERNAL.tuning.view;
+  const moves = [{ name: 'talkFollowResumeMs', old: 15_000, now: talkFollowResumeMs, under: null }];
+  if (!movedTuningDefaults(home, undefined, 'view', moves)) return;
+  note(t('notices.migration.talkHold', { file: home.internal }));
 }
 
 /**

@@ -839,6 +839,97 @@ describe('the file poll, a fallback since the directory watch (todo 137)', () =>
   });
 });
 
+/*
+ * Both files are written whole and with nine characters were always owed:
+ * 1.18 MB nine times a minute and 528 KB eleven on the hosted client, whose
+ * own file stated the old 5 s and so kept it when the default moved.
+ */
+describe('the lore and player files, written a minute after a change', () => {
+  const OLD = `tuning:
+  records:
+    findLimit: 2000
+
+    # How long learned monster health waits before it is written.
+    loreSaveDelayMs: 5000
+
+    # How long a change to the player book waits before it is written.
+    playersSaveDelayMs: 5000
+`;
+  const records = (): Record<string, number> =>
+    (parse(fs.readFileSync(at.home.internal, 'utf8')) as { tuning: { records: never } }).tuning
+      .records;
+  /** The paragraph above one key of `tuning.records`. */
+  const paragraphOf = (text: string, name: string): unknown => {
+    const map = parseDocument(text).getIn(['tuning', 'records'], true);
+    if (!isMap(map)) return undefined;
+    const key = map.items.find((item) => isScalar(item.key) && item.key.value === name)?.key;
+    return isScalar(key) ? key.commentBefore : undefined;
+  };
+
+  beforeEach(() => {
+    fs.mkdirSync(path.dirname(at.home.internal), { recursive: true });
+  });
+
+  it('carries both old defaults and their paragraphs forward to the template', () => {
+    fs.writeFileSync(at.home.internal, OLD, 'utf8');
+    migrate(true);
+    expect(records()).toMatchObject({
+      findLimit: 2000,
+      loreSaveDelayMs: DEFAULT_INTERNAL.tuning.records.loreSaveDelayMs,
+      playersSaveDelayMs: DEFAULT_INTERNAL.tuning.records.playersSaveDelayMs
+    });
+    expect(DEFAULT_INTERNAL.tuning.records.loreSaveDelayMs).toBe(60_000);
+    const template = fs.readFileSync('resources/config/internal.yaml', 'utf8');
+    const now = fs.readFileSync(at.home.internal, 'utf8');
+    for (const name of ['loreSaveDelayMs', 'playersSaveDelayMs']) {
+      expect(paragraphOf(template, name)).toBeTypeOf('string');
+      expect(paragraphOf(now, name)).toBe(paragraphOf(template, name));
+    }
+    expect(notesOf(at.said, 'notices.migration.recordFilesWait')).toHaveLength(1);
+
+    // A second launch finds nothing to move.
+    migrate(true);
+    expect(notesOf(at.said, 'notices.migration.recordFilesWait')).toHaveLength(0);
+  });
+
+  it('moves the one under its shipped paragraph, and leaves the one under a paragraph the player wrote', () => {
+    fs.writeFileSync(
+      at.home.internal,
+      OLD.replace('# How long a change to the player book waits before it is written.', '# Mine.'),
+      'utf8'
+    );
+    migrate(true);
+    // Positive control: the step ran and moved the key still under the shipped paragraph.
+    expect(records()).toMatchObject({ loreSaveDelayMs: 60000, playersSaveDelayMs: 5000 });
+    expect(paragraphOf(fs.readFileSync(at.home.internal, 'utf8'), 'playersSaveDelayMs')).toBe(
+      ' Mine.'
+    );
+    expect(notesOf(at.said, 'notices.migration.recordFilesWait')).toHaveLength(1);
+  });
+
+  it('leaves a figure the player chose, and one set back to 5 seconds after the move', () => {
+    fs.writeFileSync(
+      at.home.internal,
+      OLD.replace('loreSaveDelayMs: 5000', 'loreSaveDelayMs: 15000'),
+      'utf8'
+    );
+    migrate(true);
+    expect(records()).toMatchObject({ loreSaveDelayMs: 15000, playersSaveDelayMs: 60000 });
+    expect(notesOf(at.said, 'notices.migration.recordFilesWait')).toHaveLength(1);
+
+    // Set back by hand under the paragraph the move left: it stays, and nothing is said.
+    const moved = fs.readFileSync(at.home.internal, 'utf8');
+    fs.writeFileSync(
+      at.home.internal,
+      moved.replace('playersSaveDelayMs: 60000', 'playersSaveDelayMs: 5000'),
+      'utf8'
+    );
+    migrate(true);
+    expect(records()).toMatchObject({ loreSaveDelayMs: 15000, playersSaveDelayMs: 5000 });
+    expect(notesOf(at.said, 'notices.migration.recordFilesWait')).toHaveLength(0);
+  });
+});
+
 describe('the back button on an existing toolbar', () => {
   const ROW = `toolbar:
   pinned:
