@@ -101,7 +101,7 @@ describe('a realm database that ships beside the client', () => {
    *
    * Asserted on the path the library *reached for*, which a refusal names, so
    * these cost nothing: converting a real 57,511-room database belongs in
-   * `RealmLibrary.realm.test.ts`.
+   * `RealmLibrary.convert.realm.test.ts`.
    */
   const shippingLibrary = (resourcesDir: string): RealmLibrary =>
     new RealmLibrary({
@@ -366,7 +366,7 @@ describe('a world asked for only if it is in memory', () => {
 
 /*
  * Everything that needs a real Access database — the conversion itself, the
- * identity-keyed cache and the pruning — is in `RealmLibrary.realm.test.ts`.
+ * identity-keyed cache and the pruning — is in `RealmLibrary.*.realm.test.ts`.
  * Converting 57,511 rooms takes about three seconds and seven of those
  * conversions ran here, which made this one file the wall-clock of the whole
  * unit suite. `npm run test:realm` and the pre-commit gate run them.

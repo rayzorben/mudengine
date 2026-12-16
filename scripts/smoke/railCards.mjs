@@ -533,6 +533,11 @@ import {
      * and deliberately so — the failure it covers is a card that never follows
      * again, which is invisible until somebody has been reading one for a
      * minute. Waited for, not slept through.
+     *
+     * When this wait was shortened to 8s on 2026-12-15, the Map card's vortex
+     * check below failed on every run: the card was not showing the room the character had been
+     * put in, and these 45s were what let it catch up (todo
+     * 20261215-2330-01). Shorten this once that is fixed.
      */
     await wheelAt('.conversation-log', -240, 12);
     await waitFor(async () => (await evaluate(geometry))?.edge === false);
@@ -1542,7 +1547,15 @@ import {
               evaluate(`
                 (() => {
                   const ways = document.querySelectorAll(${JSON.stringify(vortex)});
-                  return { vortices: ways.length };
+                  const card = document.querySelector('.map-card');
+                  const svg = card?.querySelector('svg');
+                  return {
+                    vortices: ways.length,
+                    room: !!card?.querySelector('[data-room="3/613"]'),
+                    aways: card?.querySelectorAll('.map-away').length ?? null,
+                    box: card ? Math.round(card.getBoundingClientRect().width) + 'x' + Math.round(card.getBoundingClientRect().height) : null,
+                    viewBox: svg?.getAttribute('viewBox') ?? null
+                  };
                 })()
               `),
             (state) => state.vortices > 0,

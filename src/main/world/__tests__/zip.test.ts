@@ -124,7 +124,7 @@ describe('what it refuses, and how loudly', () => {
 /*
  * An archive written by a real zip program rather than by the builder above.
  * Only the directory is read here — inflating 11 MB belongs in the realm suite,
- * where `RealmLibrary.realm.test.ts` converts what comes out.
+ * where `RealmLibrary.convert.realm.test.ts` converts what comes out.
  *
  * It sits in `mdb/` rather than in `resources/`: no realm database ships
  * (`shipped.test.ts`), because the two worlds the client bundles are the two

@@ -5,7 +5,14 @@
 # and takes minutes; that is a pre-commit check on a developer's machine, run
 # once against a finished diff. What runs here is the part that is fast, has no
 # display and catches the things a reviewer cannot see: formatting, types, the
-# 1,600 unit tests, and the realm conversion.
+# unit tests, and the realm conversion.
+#
+# Side by side, because one job ran them in turn: lint 81s, the unit tests 271s
+# and the realm tests 133s on a four-core runner, and the commit channel then
+# built from nothing after them, about ten minutes from push to a build a
+# client could fetch (2026-12-15). Each suite is split into shards by
+# `vitest --shard`, the build is made while the tests run, and publishing waits
+# for all of them and only uploads.
 name: CI
 
 on:
@@ -22,49 +29,65 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  check:
-    name: Lint, typecheck and test
+  lint:
+    name: Formatting and types
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-
       - uses: actions/setup-node@v4
         with:
           node-version: 22
           cache: npm
-
       - run: npm ci
-
-      # Formatting, then both tsconfig projects.
+      # Formatting, then the three tsconfig projects.
       - run: npm run lint
 
-      # `test:full` rather than `test`: the realm conversions read the real
-      # Access database in `mdb/` and are the only proof that a derivative
-      # realm's world file still converts. They cost about twenty seconds and
-      # are kept out of the fast loop for exactly that reason — which makes CI
-      # the place they belong.
-      - run: npm run test:full
+  unit:
+    name: Unit tests ${{ matrix.shard }}/4
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npx vitest run --shard=${{ matrix.shard }}/4
+
+  # The realm conversions read the real Access databases in `mdb/` and are the
+  # only proof that a derivative realm's world file still converts. They are
+  # kept out of `npm test` for their time, which makes CI a place they belong.
+  realm:
+    name: Realm tests ${{ matrix.shard }}/2
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npx vitest run --config vitest.realm.config.ts --shard=${{ matrix.shard }}/2
 
   # The commit channel: the build a client following `updates.channel: commit`
-  # downloads (`src/main/update/`, `scripts/build-update.mjs`).
-  #
-  # Only after `check`, and only for a push to main, so a client is never
-  # offered a commit that failed its tests (the user, 2026-12-01). A commit has
-  # no release of its own: the channel is one prerelease, tagged `commit`,
-  # whose two files are replaced on every push. The build is JavaScript and
+  # downloads (`src/main/update/`, `scripts/build-update.mjs`). Built here
+  # while the checks run, and handed to `commit-channel` below, which publishes
+  # only once every check has passed, so a client is never offered a commit
+  # that failed its tests (the user, 2026-12-01). The build is JavaScript and
   # runs on the Electron already installed, so one Linux runner makes it for
   # all three platforms: 7 MB against a 365 MB installer.
-  #
-  # A newer push cancels this run (`concurrency` above). Cancelled between the
-  # two uploads, the release holds a build no `update.json` names, which the
-  # next run's pruning removes.
-  commit-channel:
-    name: Publish the commit channel
-    needs: check
+  build:
+    name: Build the commit channel
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
-    permissions:
-      contents: write
     env:
       # In the job's environment because a step `if` may not name `secrets`
       # (`release.yml` has the account of it). A fork has no key and skips.
@@ -82,7 +105,7 @@ jobs:
 
       - run: npm ci
 
-      # `check` has typechecked this commit, so the build alone.
+      # `lint` typechecks this commit, so the build alone.
       - name: Build
         if: env.UPDATE_SIGNING_KEY != ''
         run: npx electron-vite build
@@ -92,6 +115,39 @@ jobs:
       - name: Pack and sign the build
         if: env.UPDATE_SIGNING_KEY != ''
         run: npm run build:update -- --channel commit --out update
+
+      - name: Hand the build to the publishing job
+        if: env.UPDATE_SIGNING_KEY != ''
+        uses: actions/upload-artifact@v4
+        with:
+          name: commit-channel
+          path: update/
+          retention-days: 1
+
+  # A commit has no release of its own: the channel is one prerelease, tagged
+  # `commit`, whose two files are replaced on every push.
+  #
+  # A newer push cancels this run (`concurrency` above). Cancelled between the
+  # two uploads, the release holds a build no `update.json` names, which the
+  # next run's pruning removes.
+  commit-channel:
+    name: Publish the commit channel
+    needs: [lint, unit, realm, build]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      UPDATE_SIGNING_KEY: ${{ secrets.UPDATE_SIGNING_KEY }}
+    steps:
+      - uses: actions/checkout@v4
+        if: env.UPDATE_SIGNING_KEY != ''
+
+      - uses: actions/download-artifact@v4
+        if: env.UPDATE_SIGNING_KEY != ''
+        with:
+          name: commit-channel
+          path: update
 
       # The build goes up before the `update.json` that names it, so a client
       # never reads a manifest whose build is not there yet. Each build is

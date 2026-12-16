@@ -948,9 +948,14 @@ export async function evaluate(expression) {
  * The default ceiling is generous on purpose — nothing waits it out in the
  * ordinary case, and it exists so a genuinely broken assertion fails as a
  * failed check with its own words rather than as a hung run.
+ *
+ * A wait that runs out is printed with where it was called from. Eight of them
+ * cost three seconds each in a passing run on 2026-12-15: a wait for something
+ * that is never true is the ceiling every time, and nothing else shows it.
  */
 export async function waitFor(probe, tries = 60, every = 50) {
   let last = null;
+  const t0 = Date.now();
   for (let i = 0; i < tries; i += 1) {
     try {
       last = await probe();
@@ -960,6 +965,13 @@ export async function waitFor(probe, tries = 60, every = 50) {
     if (last) return last;
     await sleep(every);
   }
+  // Two frames: a helper such as `settled` and the line that called it.
+  const caller = (new Error().stack ?? '')
+    .split('\n')
+    .slice(2, 4)
+    .map((f) => f.trim().replace(/^at /, ''))
+    .join(' < ');
+  log(`WAIT  ran out after ${Date.now() - t0}ms ${caller}`);
   return last;
 }
 

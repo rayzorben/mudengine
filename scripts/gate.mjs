@@ -16,7 +16,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import crypto from 'node:crypto';
-import { spawnSync } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 
 import { SIZE_LIMIT_FAILS } from './lib/bundle-size.mjs';
 
@@ -238,7 +238,7 @@ const CORPUS_ENTRIES = [
 const CORPUS_PATHS = ['captures/', 'resources/world/', 'scripts/analyse-corpus.mjs'];
 /*
  * `buildRealm.ts` and the built worlds belong here as much as the archives do:
- * `RealmLibrary.realm.test.ts` is the assertion that the shipped files are at
+ * `RealmLibrary.worlds.realm.test.ts` is the assertion that the shipped files are at
  * `REALM_FORMAT` and were built from the archives in `mdb/`, and a format bump
  * touches the converter and the output without touching either path that used
  * to wake it. `buildRealm.ts` is claimed by typecheck, so it was not even
@@ -540,22 +540,25 @@ if (NARROW) {
     )
   );
   plan.push(corpus());
-  plan.push(
-    gated(
+  // Both smokes drive the build in `out/`, so they start once it has passed.
+  plan.push({
+    ...gated(
       'smoke',
       'smoke',
       [NODE, ...REGISTER, 'scripts/smoke.mjs'],
       [...expand([...SMOKE_PATHS, 'scripts/lib']).filter((c) => !isTest(c)), ...CONFIGS]
-    )
-  );
-  plan.push(
-    gated(
+    ),
+    after: 'build'
+  });
+  plan.push({
+    ...gated(
       'web smoke',
       'web-smoke',
       [NODE, ...REGISTER, 'scripts/web-smoke.mjs'],
       [...expand([...WEB_SMOKE_PATHS, 'scripts/lib']).filter((c) => !isTest(c)), ...CONFIGS]
-    )
-  );
+    ),
+    after: 'build'
+  });
 }
 /*
  * What a check would read is a claim on a changed file whether or not this
@@ -625,42 +628,95 @@ delete env.ELECTRON_RUN_AS_NODE;
 env[SIZE_LIMIT_FAILS] = '1';
 fs.mkdirSync(LOGS, { recursive: true });
 const took = [];
+const failed = [];
 const started = Date.now();
 const seconds = (ms) => `${(ms / 1000).toFixed(1)}s`;
-for (const s of plan) {
-  if (!s.run) continue;
+
+/** One step in a child process; resolves with how it ended, never rejects. */
+function runStep(s) {
   const log = path.join(LOGS, `${s.name.replace(/\s+/g, '-')}.log`);
-  process.stdout.write(`── ${s.name}${VERBOSE ? '\n\n' : ' '}`);
+  if (VERBOSE) process.stdout.write(`── ${s.name}\n\n`);
   const t0 = Date.now();
-  let r;
-  if (VERBOSE) r = spawnSync(s.cmd[0], s.cmd.slice(1), { stdio: 'inherit', env });
-  else {
-    // A green run is one line; a failing one is its own tail and a path. The
-    // output of a passing smoke is the largest thing this script can print.
-    const fd = fs.openSync(log, 'w');
-    try {
-      r = spawnSync(s.cmd[0], s.cmd.slice(1), { stdio: ['ignore', fd, fd], env });
-    } finally {
-      fs.closeSync(fd);
-    }
-  }
-  const ms = Date.now() - t0;
+  // A green run is one line; a failing one is its own tail and a path. The
+  // output of a passing smoke is the largest thing this script can print.
+  const fd = VERBOSE ? null : fs.openSync(log, 'w');
+  return new Promise((resolve) => {
+    let ended = false;
+    const end = (status, signal) => {
+      if (ended) return;
+      ended = true;
+      if (fd !== null) fs.closeSync(fd);
+      resolve({ s, log, status, signal, ms: Date.now() - t0 });
+    };
+    const child = spawn(s.cmd[0], s.cmd.slice(1), {
+      stdio: VERBOSE ? 'inherit' : ['ignore', fd, fd],
+      env
+    });
+    child.on('error', (e) => end(null, e.message));
+    child.on('exit', end);
+  });
+}
+
+function report({ s, log, status, signal, ms }) {
   took.push(`${s.name} ${seconds(ms)}`);
-  if (r.status === 0) {
+  if (status === 0) {
     remember(s.record(), s.inputs ?? []);
-    console.log(VERBOSE ? `\n── ${s.name} ${seconds(ms)}\n` : seconds(ms));
-    continue;
+    console.log(`── ${s.name} ${seconds(ms)}`);
+    return;
   }
-  console.log(VERBOSE ? '' : 'failed');
+  failed.push({ name: s.name, code: status ?? signal });
+  console.log(`── ${s.name} failed (exit ${status ?? signal}) after ${seconds(ms)}`);
   if (!VERBOSE) {
     const tail = fs.readFileSync(log, 'utf8').split('\n').slice(-40).join('\n');
     console.log(`\n${tail}\n  … ${log}\n`);
   }
+}
+
+/*
+ * Steps run side by side, each in its own process, and a step with `after`
+ * starts once that step has passed (the smokes drive the build in `out/`). The
+ * run was each step in turn: 300s, of which the smoke was 193s and the realm
+ * tests 62s (2026-12-15), and the smoke spends most of its time waiting on the
+ * app rather than on a core. A failing step is printed when it fails and the
+ * others run on, so their greens are recorded and the next run skips them.
+ * `--verbose` streams, so it runs one step at a time.
+ */
+const limit = VERBOSE ? 1 : Infinity;
+const waiting = plan.filter((s) => s.run);
+const ran = new Map();
+const running = new Set();
+await new Promise((done) => {
+  const pump = () => {
+    for (const s of [...waiting]) {
+      if (running.size >= limit) break;
+      const first = s.after ? plan.find((p) => p.name === s.after && p.run) : undefined;
+      if (first && !ran.has(first.name)) continue;
+      waiting.splice(waiting.indexOf(s), 1);
+      if (first && ran.get(first.name) !== 0) {
+        ran.set(s.name, null);
+        console.log(`── ${s.name} not run: ${first.name} did not pass`);
+        failed.push({ name: s.name, code: 1 });
+        continue;
+      }
+      running.add(s);
+      void runStep(s).then((r) => {
+        running.delete(s);
+        ran.set(s.name, r.status);
+        report(r);
+        pump();
+      });
+    }
+    if (waiting.length === 0 && running.size === 0) done();
+  };
+  pump();
+});
+
+if (failed.length > 0) {
   console.log(
-    `${mode}: ${s.name} failed (exit ${r.status ?? r.signal}) after ${seconds(Date.now() - started)}`
+    `\n${mode}: ${failed.map((f) => `${f.name} (exit ${f.code})`).join(', ')} failed after ${seconds(Date.now() - started)}`
   );
   console.log(`  ${took.join(' · ')}`);
-  process.exit(r.status ?? 1);
+  process.exit(typeof failed[0].code === 'number' && failed[0].code !== 0 ? failed[0].code : 1);
 }
 console.log(`\n${mode}: clean in ${seconds(Date.now() - started)}`);
 if (took.length > 0) console.log(`  ${took.join(' · ')}`);

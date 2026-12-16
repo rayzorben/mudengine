@@ -7,9 +7,9 @@ import { yamlPlugin } from './scripts/lib/yaml-module.mjs';
  * The iteration suite: everything except the tests that convert a real Access
  * database.
  *
- * `RealmLibrary.realm.test.ts` does about twenty seconds of genuine work —
+ * `RealmLibrary.*.realm.test.ts` do about twenty seconds of genuine work —
  * seven conversions of a 57,511-room realm — which is more than the other
- * seventy-five files put together, and it set the wall-clock of every run.
+ * seventy-five files put together, and they set the wall-clock of every run.
  * `vitest.realm.config.ts` runs it; `npm run test:full` runs both, and the
  * pre-commit gate runs that.
  */
