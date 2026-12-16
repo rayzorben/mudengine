@@ -87,6 +87,7 @@ export type HoldsEvents = Pick<
   | 'combatOn'
   | 'restInFlight'
   | 'floorInFlight'
+  | 'teleportDue'
   | 'lightComing'
   | 'regrouping'
   | 'sneakersHere'
@@ -133,6 +134,8 @@ export class Holds {
   private trapFloor: number | null = null;
   /** Whether the step stands still for the floor read after a kill, so its close wakes it. */
   private floorHeld = false;
+  /** Whether the step already stands for the teleport, so the stretch is recorded once. */
+  private teleportHeld = false;
   /**
    * Whether this walk is one the walker itself decides fitness for.
    *
@@ -319,9 +322,11 @@ export class Holds {
    * character. Sent unchanged, a lair's `e` went out of the room the rest
    * step reached and its answer read as a location mismatch (2026-10-01,
    * festus, 17/7002 to 17/17). A landing the client cannot place is waited
-   * on, as after a fight (`placed`).
+   * on, as after a fight (`placed`). The realm's teleport, due or on its
+   * way, is another mover too (`holdForTeleport`).
    */
   holdForOtherMove(state: CharacterState, inFlight: number): boolean {
+    if (this.holdForTeleport(state)) return true;
     const retry = () => this.walk.retryAfter(tuning().walk.holdMs, state);
     if (inFlight > 0) {
       this.otherMove = { landedAt: null };
@@ -423,6 +428,7 @@ export class Holds {
     this.darkSince = null;
     this.onsetAnsweredStep = null;
     this.floorHeld = false;
+    this.teleportHeld = false;
     // An escape belongs to the walk that ran away. A fresh route is the player
     // asking again, from here, with that already taken into account.
     this.escaped = false;
@@ -446,6 +452,7 @@ export class Holds {
     this.darkSince = null;
     this.onsetAnsweredStep = null;
     this.floorHeld = false;
+    this.teleportHeld = false;
     this.escaped = false;
     this.otherMove = null;
     this.locatedFor = null;
@@ -1063,6 +1070,23 @@ export class Holds {
   holdForFloor(state: CharacterState): boolean {
     this.floorHeld = this.events.floorInFlight?.() === true;
     if (!this.floorHeld) return false;
+    this.walk.retryAfter(tuning().walk.holdMs, state);
+    return true;
+  }
+
+  /**
+   * Stand still a beat while the realm's teleport is due (`WalkerEvents.teleportDue`).
+   * No hold word, since the teleport says why it goes and the landing holds
+   * the walk by the escape's own bookkeeping; recorded once a stretch, not printed.
+   */
+  private holdForTeleport(state: CharacterState): boolean {
+    if (this.events.teleportDue?.(state) !== true) {
+      this.teleportHeld = false;
+      return false;
+    }
+    if (!this.teleportHeld)
+      this.events.notice?.(t('automation.walk.teleportHolding'), 'walk-teleport-hold');
+    this.teleportHeld = true;
     this.walk.retryAfter(tuning().walk.holdMs, state);
     return true;
   }

@@ -2,7 +2,7 @@
  * The last-ditch escape below `retreat` (todo 813): the realm's own teleport,
  * the literal `safety.fleeGoto.command` the realm's `server.yaml` states (a
  * character may state its own; stated nowhere, the family's town teleport,
- * `townTeleportOf`), sent mid-fight in the emergency band once the
+ * `townTeleportOf`), sent in the emergency band under a fight or a blow once the
  * walked escape has had its word, and not while a run that landed is still
  * clear (`runLanding`). The fight is broken off on the sent clock until the
  * answer (`Travel.teleportSent`): a new room is the landing, a refusal echoed
@@ -29,6 +29,7 @@ import {
   partyMembers,
   withAParty,
   type CharacterState,
+  type FightSigns,
   type RealmFamily
 } from '../../shared/character';
 import { BREAK } from '../../shared/commands';
@@ -76,6 +77,8 @@ export interface FleeGotoParts {
   readonly grounded: Pick<Grounded, 'down'>;
   /** A room that hurts every tick, which low health is taken out of as out of a fight. */
   readonly roomHazards: Pick<RoomHazards, 'hurtsHere'>;
+  /** A monster here that swung lately: the fight of a run with auto-combat off (`dangerHere`). */
+  readonly signs: Pick<FightSigns, 'monsterSwung'>;
 }
 
 /** What the session that built this answers for it. */
@@ -94,6 +97,7 @@ export class FleeGoto implements SessionModule {
   private readonly publisher: FleeGotoParts['publisher'];
   private readonly grounded: FleeGotoParts['grounded'];
   private readonly roomHazards: FleeGotoParts['roomHazards'];
+  private readonly signs: FleeGotoParts['signs'];
   /**
    * The teleport whose answer has not come: the command, why, the room it was
    * sent from, whether the byte has left, and by when. Only a block after the
@@ -144,6 +148,7 @@ export class FleeGoto implements SessionModule {
     this.publisher = parts.publisher;
     this.grounded = parts.grounded;
     this.roomHazards = parts.roomHazards;
+    this.signs = parts.signs;
   }
 
   /** On connect and on leaving the realm: a teleport still unanswered is dropped out loud. */
@@ -165,14 +170,13 @@ export class FleeGoto implements SessionModule {
   }
 
   /**
-   * Below its floor in a fight or in a room that hurts, after the walked escape has had its word.
+   * Below its floor in a fight, under a blow or in a room that hurts, after the walked escape has had its word.
    * Called after `Travel.considerEscape` on the same line, so an escape it
    * just proposed is already unanswered here, and the teleport waits for it.
    */
   consider(state: CharacterState): void {
     const automation = this.session.config();
-    const setting = automation.safety.fleeGoto;
-    if (!setting.enabled || !automation.enabled || state.phase !== 'in-game') return;
+    if (!this.switchedOn(state, automation)) return;
     const now = Date.now();
     if (this.awaiting !== null) {
       this.giveUpIfLate(now);
@@ -180,33 +184,18 @@ export class FleeGoto implements SessionModule {
     }
     this.readLanding(state, automation);
     const harmed = this.roomHazards.hurtsHere(state) !== null;
-    if (!fightIsRunning(state) && !harmed) {
+    if (!this.dangerHere(state, harmed, now)) {
       this.saidThisFight = false;
       return;
     }
-    // The session's gate returns before this on the line path; the PvP path
-    // and a test do not, and nothing is ever sent from the ground.
-    if (this.grounded.down || state.mortallyWounded) return;
-    const fraction = healthFraction(state);
-    if (fraction === null || fraction > setting.belowHealth) return;
-    // The tier below the retreat: never above its floor while it is on, and
-    // never across its move, which is answered first.
-    const retreat = automation.safety.retreat;
-    if (retreat.enabled && fraction > retreat.belowHealth) return;
-    // And not across a step out of a room that hurts (`LeaveHarm`), which is answered first.
-    if (this.travel.escapeUnanswered || this.travel.leavingHarm) return;
-    if (this.tracker.pendingMoves > 0) return;
-    if (now - this.lastAsked < retreat.cooldownMs) return;
+    const fraction = this.lowEnough(state, automation, now);
+    if (fraction === null || this.tracker.pendingMoves > 0) return;
 
     const why = t('session.safety.whyHealth', { percent: percentText(fraction) });
     // A room that hurts takes health wherever the run landed, so only a fight waits on it.
     if (!harmed && this.theRunGotOut(state, automation, why)) return;
     const command = this.command(automation);
-    // It goes whether or not anything is taking the character anywhere (the
-    // user, 2026-11-30); only a party keeps it, and only where the setting says so.
-    const staying =
-      !setting.inParty && withAParty(state) ? t('session.safety.teleportInParty') : null;
-    const refused = staying ?? this.commandRefusal(command);
+    const refused = this.refusal(state, automation, command);
     if (refused !== null) {
       if (this.saidThisFight) return;
       this.saidThisFight = true;
@@ -214,6 +203,77 @@ export class FleeGoto implements SessionModule {
       return;
     }
     this.go(state, automation, command, why);
+  }
+
+  /**
+   * Whether the teleport is unanswered, or `consider` would send it on
+   * `state` but for a move still unanswered. A walk's step waits on it
+   * (`WalkerEvents.teleportDue`): the walker steps earlier on the same line,
+   * so on a run the teleport found a move on the wire every time and waited
+   * behind it. Yang ran with auto-combat off from 112 to 28 of 285 under
+   * silver cobras that bit and followed, and nothing was weighed (OmniverseBBS,
+   * 2026-12-16 15:59:05). A step behind the teleport is sent from a room the
+   * character is leaving. Reads only: says, keeps and drops nothing.
+   */
+  due(state: CharacterState): boolean {
+    if (this.awaiting !== null) return true;
+    const automation = this.session.config();
+    if (!this.switchedOn(state, automation)) return false;
+    const now = Date.now();
+    const harmed = this.roomHazards.hurtsHere(state) !== null;
+    if (!this.dangerHere(state, harmed, now)) return false;
+    if (this.lowEnough(state, automation, now) === null) return false;
+    if (!harmed && this.gotOut.peek(state, automation.combat.mobRules) === 'clear') return false;
+    return this.refusal(state, automation, this.command(automation)) === null;
+  }
+
+  /** The switch, automation and the realm: nothing below is weighed without all three. */
+  private switchedOn(state: CharacterState, automation: AutomationConfig): boolean {
+    return automation.safety.fleeGoto.enabled && automation.enabled && state.phase === 'in-game';
+  }
+
+  /**
+   * A fight, a room that hurts every tick, or a monster here that swung
+   * lately. A run with auto-combat off is never a fight on the state: each
+   * room clears the attackers, and the monster that follows only walks in.
+   */
+  private dangerHere(state: CharacterState, harmed: boolean, now: number): boolean {
+    return harmed || fightIsRunning(state) || this.signs.monsterSwung(now, state);
+  }
+
+  /** The health under the teleport's floor and the run's, off the ground and out of cooldown; else null. */
+  private lowEnough(
+    state: CharacterState,
+    automation: AutomationConfig,
+    now: number
+  ): number | null {
+    // The session's gate returns before this on the line path; the PvP path
+    // and a test do not, and nothing is ever sent from the ground.
+    if (this.grounded.down || state.mortallyWounded) return null;
+    const fraction = healthFraction(state);
+    if (fraction === null || fraction > automation.safety.fleeGoto.belowHealth) return null;
+    // The tier below the retreat: never above its floor while it is on, and
+    // never across its move, which is answered first.
+    const retreat = automation.safety.retreat;
+    if (retreat.enabled && fraction > retreat.belowHealth) return null;
+    // And not across a step out of a room that hurts (`LeaveHarm`), which is answered first.
+    if (this.travel.escapeUnanswered || this.travel.leavingHarm) return null;
+    if (now - this.lastAsked < retreat.cooldownMs) return null;
+    return fraction;
+  }
+
+  /** Why the teleport stays put with a party or for its command, or null where it goes. */
+  private refusal(
+    state: CharacterState,
+    automation: AutomationConfig,
+    command: string
+  ): string | null {
+    // It goes whether or not anything is taking the character anywhere (the
+    // user, 2026-11-30); only a party keeps it, and only where the setting says so.
+    if (!automation.safety.fleeGoto.inParty && withAParty(state)) {
+      return t('session.safety.teleportInParty');
+    }
+    return this.commandRefusal(command);
   }
 
   /**

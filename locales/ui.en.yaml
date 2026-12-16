@@ -10413,6 +10413,7 @@ automation:
     barrierTooHurt: Too hurt to spend a bash on it.
     barrierUnknownSkill: unknown
     restHolding: Waiting for the rest to land before stepping.
+    teleportHolding: Waiting for the teleport before stepping.
     scattered: '{spellName} dropped you in {roomName}; planning again from here.'
     scatteredUnplaced: '{spellName} dropped you somewhere that cannot be identified from the room
       name and exits; finding out where it is.'

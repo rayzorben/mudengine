@@ -88,6 +88,8 @@ function rig(config: AutomationConfig = settings()) {
   const noteSafety = vi.fn();
   const grounded = { down: false };
   const harm = { spell: null as string | null };
+  /** Whether a monster still here swung lately (`HangUpWatch.swungHere`). */
+  const blows = { swung: false };
   const notice = vi.fn();
   /** The lineage the wire has told; unread until a test says. */
   const realm = { family: null as RealmFamily | null };
@@ -95,7 +97,8 @@ function rig(config: AutomationConfig = settings()) {
   const flee = new FleeGoto(
     {
       ...{ tracker, queue, travel, publisher: { noteSafety }, grounded },
-      roomHazards: { hurtsHere: () => harm.spell }
+      roomHazards: { hurtsHere: () => harm.spell },
+      signs: { monsterSwung: () => blows.swung }
     },
     { config: () => current, family: () => realm.family, notice }
   );
@@ -116,7 +119,7 @@ function rig(config: AutomationConfig = settings()) {
   };
   return {
     ...{ flee, tracker, sent, order, queue, travel, noteSafety, grounded, notice, leave, answer },
-    ...{ reconfigure, harm, realm }
+    ...{ reconfigure, harm, realm, blows }
   };
 }
 
@@ -167,6 +170,59 @@ describe('FleeGoto', () => {
     travel.leavingHarm = false;
     flee.consider(tracker.current);
     expect(sent.map((intent) => intent.command)).toEqual(['sys go 1 297']);
+  });
+
+  /*
+   * Yang on OmniverseBBS, 2026-12-16 15:59:05: a run with auto-combat off,
+   * bitten to 86 of 285 by a silver cobra that followed into the next room.
+   * Each room cleared the attackers and the cobra only walked in, so the state
+   * showed no fight, and the walker's step was on the wire on every line.
+   */
+  describe('a run with auto-combat off', () => {
+    const bitten = (): CharacterState => ({
+      ...fighting(15),
+      inCombat: false,
+      combat: EMPTY_CHARACTER.combat
+    });
+
+    it('goes under a monster here that swung lately, and not without one', () => {
+      const { flee, tracker, sent, blows } = rig();
+      tracker.current = bitten();
+      flee.consider(tracker.current);
+      expect(sent).toEqual([]);
+      blows.swung = true;
+      flee.consider(tracker.current);
+      expect(sent.map((intent) => intent.command)).toEqual(['sys go 1 297']);
+    });
+
+    it('is due across a step on the wire, so the step can wait for it', () => {
+      const { flee, tracker, sent, blows } = rig();
+      tracker.current = bitten();
+      expect(flee.due(tracker.current)).toBe(false);
+      blows.swung = true;
+      tracker.pendingMoves = 1;
+      expect(flee.due(tracker.current)).toBe(true);
+      // The move is answered first: nothing goes across it.
+      flee.consider(tracker.current);
+      expect(sent).toEqual([]);
+      tracker.pendingMoves = 0;
+      flee.consider(tracker.current);
+      expect(sent.map((intent) => intent.command)).toEqual(['sys go 1 297']);
+      // And stays due while it flies, so no step is sent behind it.
+      expect(flee.due(tracker.current)).toBe(true);
+    });
+
+    it('is not due above its floor, or where it would be refused', () => {
+      const { flee, tracker, blows, reconfigure } = rig();
+      blows.swung = true;
+      tracker.current = { ...bitten(), vitals: { ...bitten().vitals, hp: 30 } };
+      expect(flee.due(tracker.current)).toBe(false);
+      tracker.current = bitten();
+      reconfigure(settings({ command: '' }));
+      expect(flee.due(tracker.current)).toBe(false);
+      reconfigure(settings({ enabled: false }));
+      expect(flee.due(tracker.current)).toBe(false);
+    });
   });
 
   /* Todo 61: MegaMUD's `@panic!`, the leader's word to the party it is leaving. */

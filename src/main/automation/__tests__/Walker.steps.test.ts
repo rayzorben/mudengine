@@ -1492,6 +1492,51 @@ describe('a rest whose answer has not come back', () => {
 });
 
 /*
+ * Yang's run with auto-combat off (OmniverseBBS, 2026-12-16): the step went
+ * out ahead of the teleport on every line, and the teleport waits for a move
+ * on the wire, so it never went.
+ */
+describe('a teleport that is due', () => {
+  it('holds the step until it is no longer due', async () => {
+    let due = true;
+    const walk = new Walker(config, queue, {
+      notice: (m) => notices.push(m),
+      stateNow: () => at(1, 1),
+      teleportDue: () => due
+    });
+    walk.start(ROUTE, at(1, 1));
+    await vi.advanceTimersByTimeAsync(TUNING.walk.holdMs * 2);
+    expect(sent).toEqual([]);
+    expect(walk.progress.status).toBe('walking');
+    // Recorded once for the stretch, not once a beat.
+    const holding = t('automation.walk.teleportHolding');
+    expect(notices.filter((said) => said === holding)).toHaveLength(1);
+    // The positive control: no longer due, the step goes on the next beat.
+    due = false;
+    await vi.advanceTimersByTimeAsync(TUNING.walk.holdMs * 2);
+    expect(moves(sent)).toEqual(['e']);
+    walk.dispose();
+  });
+
+  it('records the hold again on the next walk', async () => {
+    const walk = new Walker(config, queue, {
+      notice: (m) => notices.push(m),
+      stateNow: () => at(1, 1),
+      teleportDue: () => true
+    });
+    const holding = t('automation.walk.teleportHolding');
+    walk.start(ROUTE, at(1, 1));
+    await vi.advanceTimersByTimeAsync(TUNING.walk.holdMs * 2);
+    expect(notices.filter((said) => said === holding)).toHaveLength(1);
+    walk.stop('you asked it to');
+    walk.start(ROUTE, at(1, 1));
+    await vi.advanceTimersByTimeAsync(TUNING.walk.holdMs * 2);
+    expect(notices.filter((said) => said === holding)).toHaveLength(2);
+    walk.dispose();
+  });
+});
+
+/*
  * The room read again after a kill, and the step that used to beat it (todo
  * 814). Items drop without a word, so the loot reads the floor off a reprint;
  * a step sent first puts the `get` that reprint earns in the next room.

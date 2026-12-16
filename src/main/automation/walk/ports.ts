@@ -287,6 +287,13 @@ export interface WalkerEvents {
    */
   floorInFlight?(): boolean;
   /**
+   * Whether the realm's teleport would go now but for a move on the wire
+   * (`FleeGoto.due`). The step waits a beat, so the teleport is weighed with
+   * no move unanswered; sent first, it held the teleport on every line of a
+   * run with auto-combat off (yang, 2026-12-16). Absent, no step waits.
+   */
+  teleportDue?(state: CharacterState): boolean;
+  /**
    * Whether the character is on the ground (`Grounded.down`, todo 764). The
    * step's clock runs on a timer, and a character down is handed no state and
    * refused every step (`MoveCommand`). **Only `false` is standing**: absent,

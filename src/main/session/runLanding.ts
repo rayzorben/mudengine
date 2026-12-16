@@ -91,11 +91,14 @@ export class RunLanding {
    * record is dropped, since nothing it says is about where the character is.
    */
   read(state: CharacterState, rules: readonly MobRule[]): LandingRead {
-    if (this.at === null) return 'none';
-    if (roomKey(state.room) !== this.at.room) {
-      this.drop();
-      return 'none';
-    }
+    const seen = this.peek(state, rules);
+    if (seen === 'none') this.drop();
+    return seen;
+  }
+
+  /** `read` that keeps the record, for a question asked ahead of the line's own read. */
+  peek(state: CharacterState, rules: readonly MobRule[]): LandingRead {
+    if (this.at === null || roomKey(state.room) !== this.at.room) return 'none';
     return sinceLanding(this.at, state, rules) ?? 'clear';
   }
 

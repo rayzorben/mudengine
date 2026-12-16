@@ -459,6 +459,7 @@ export const DECISION_SETTINGS = {
   'walk-dark-hold': ['automation.movement.provideLight'],
   'walk-follow-settle': { exempt: "a timeout: the leader's move lands first", since: '2026-10-13' },
   'walk-sneak-after-fight': ['automation.party.sneakWaitMs'],
+  'walk-teleport-hold': ['automation.safety.fleeGoto.enabled'],
   'walk-refusal-unsent': {
     exempt: 'the refusal answers a move this walk did not send',
     since: '2026-12-14'
@@ -777,6 +778,7 @@ export const DECISION_KINDS = Object.keys(DECISION_SETTINGS) as readonly Decisio
  */
 const RECORDED_ONLY: ReadonlySet<DecisionKind> = new Set<DecisionKind>([
   'walk-sneak-after-fight',
+  'walk-teleport-hold',
   'walk-refusal-unsent',
   'rest-away-back-dropped',
   'room-art-held',

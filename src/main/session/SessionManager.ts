@@ -829,7 +829,7 @@ export class SessionManager {
       // A replan (a fight moved the character) and a refetch need the realm, the purse, the refusals.
       replan: (to, kind, without) => this.travel.replan(to, kind, without),
       fetchAgain: (items, to, kind) => this.travel.fetchAgain(items, to, kind),
-      moveOnly,
+      ...{ moveOnly, teleportDue: (state: CharacterState) => this.fleeGoto.due(state) },
       locate: () => this.placing.locateForWalk(), // An unplaced landing (`WalkerEvents.locate`).
       /*
        * What the realm says opens a step the server refused, and where it is
@@ -1558,7 +1558,7 @@ export class SessionManager {
       travel: this.travel,
       client: this.client,
       publisher: this.publisher,
-      ...{ grounded: this.grounded, roomHazards: this.roomHazards },
+      ...{ grounded: this.grounded, roomHazards: this.roomHazards, signs },
       ...{ attendance: this.attendance, recoverGear: this.recoverGear }
     };
     const safetySession = {

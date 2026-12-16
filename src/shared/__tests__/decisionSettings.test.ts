@@ -92,6 +92,7 @@ describe('a decision recorded and not printed (the user, 2026-12-08)', () => {
     expect(unprinted).toEqual([
       'rest-away-back-dropped',
       'walk-sneak-after-fight',
+      'walk-teleport-hold',
       'walk-refusal-unsent',
       'room-art-held',
       'line-filtered',
