@@ -1162,6 +1162,46 @@ describe('an attack spell opens the fight', () => {
       expect(sent).toEqual(['flas', 'fbal', 'sbol fat vampire bat']);
     });
 
+    /*
+     * Cretin on OCI, 2026-12-16 04:52:30: the crowd changed under the room
+     * spell mid-burst, the round's `spir` was queued, and it went out after
+     * `*Combat Off*` into a room the bare Enter then showed empty.
+     */
+    it('drops the round’s change when the fight is over before it goes', () => {
+      const auto = flashed();
+      auto.onBlock(block('combat-status', { status: 'Engaged' }), 'fbal');
+      auto.onCharacter(inCave(null, 3, true));
+      queue.noteTyping(true);
+      auto.onCharacter(inCave(null, 1, true));
+      auto.onCharacter(inCave(null, 0, false));
+      queue.noteTyping(false);
+      drain();
+      expect(sent).toEqual(['flas', 'fbal']);
+    });
+
+    it('waits on the look after deaths nobody could name, then opens on what it lists', () => {
+      const auto = make(fights({ refreshRounds: 3 }), true, mage('flas'));
+      auto.onCharacter(state({ room: cave(3), vitals: vitals(80) }));
+      drain();
+      auto.onBlock(block('combat-status', { status: 'Engaged' }), 'fbal');
+      auto.onCharacter(inCave(null, 3, true));
+      auto.onBlock(block('mob-dies', { mobs: 'vampire bat|angry vampire bat' }));
+      drain();
+      expect(sent).toEqual(['flas', 'fbal', '']);
+      // A group the sentences settled comes off mid-burst: the crowd changes under the room spell.
+      auto.onCharacter(inCave(null, 2, true));
+      drain();
+      auto.onCharacter(inCave(null, 2, false));
+      drain();
+      // The change of spell and a fresh fight both wait for the look's answer.
+      expect(sent).toEqual(['flas', 'fbal', '']);
+      auto.onBlock(block('room-exits'));
+      vi.advanceTimersByTime(tuning().combat.engageCooldownMs + 1);
+      auto.onCharacter(state({ room: cave(2), vitals: vitals(80) }));
+      drain();
+      expect(sent).toEqual(['flas', 'fbal', '', 'sbol vampire bat']);
+    });
+
     it('casts the room spell at the next pack after one refused in a room already empty', () => {
       // Cretin, OCI 2026-12-12: no fight was engaged, so no Off closed the book.
       const auto = opened('');

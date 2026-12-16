@@ -837,6 +837,33 @@ describe('the fight this character is in', () => {
         expect(tracker.current.combat.attackers).toEqual([]);
       });
 
+      /*
+       * Cretin's spirit horde, OCI 2026-12-16 04:52:30: four `green tortoise`
+       * and four `sandworm` sentences, interleaved. The tortoises coming off
+       * started the sandworms' count again, and four stayed listed.
+       */
+      it('keeps counting one group after another comes off', () => {
+        const DOG_DIES = 'The dog yelps loudly, and dies.';
+        const tracker = play(
+          [
+            '[HP=98/MA=50]:',
+            'Also here: thin kobold, fat kobold, wild dog, mangy dog, cave rat.',
+            'Obvious exits: north',
+            KOBOLD_DIES,
+            DOG_DIES,
+            DOG_DIES,
+            KOBOLD_DIES
+          ],
+          tableWorld(),
+          undefined,
+          undefined,
+          undefined,
+          undefined,
+          shipped()
+        );
+        expect(names(tracker.current.room.occupants)).toEqual(['cave rat']);
+      });
+
       it('counts again from a new listing', () => {
         const tracker = play(
           [

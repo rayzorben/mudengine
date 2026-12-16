@@ -862,7 +862,9 @@ export class FightTracker {
     const dead = this.unsettled.among(s.room.occupants, splitSpells(mobs));
     if (dead.length === 0) return null;
     this.fell = null;
-    return dead.reduce((after, key) => leavesRoom(after, key, false), s);
+    const after = dead.reduce((left, key) => leavesRoom(left, key, false), s);
+    this.unsettled.settled(after.room.occupants);
+    return after;
   }
 
   /**

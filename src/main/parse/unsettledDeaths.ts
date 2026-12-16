@@ -9,9 +9,10 @@
  * room (Cretin, OCI `2026-12-12_03-15-26_cretin.log`, 04:05:40). As many
  * sentences as there are monsters they could be about is every one of them.
  *
- * The count is about one listing: anything that changes the occupants (a
- * look, an arrival, a named death) starts it again, read off the list's own
- * identity, since every reducer replaces the list it changes.
+ * The count is about one listing: anything else that changes the occupants
+ * (a look, an arrival, a named death) starts it again, read off the list's
+ * own identity. A group the count takes out hands the others its list
+ * (`settled`).
  */
 import type { RoomOccupant } from '../../shared/character';
 import { mobKey } from '../../shared/world';
@@ -33,8 +34,23 @@ export class UnsettledDeaths {
     if (standing.length === 0) return [];
     const about = keys.join('|');
     const count = (this.deaths.get(about) ?? 0) + 1;
-    this.deaths.set(about, count);
-    return count < standing.length ? [] : keys;
+    if (count < standing.length) {
+      this.deaths.set(about, count);
+      return [];
+    }
+    this.deaths.delete(about);
+    return keys;
+  }
+
+  /**
+   * The list `among`'s keys left behind. The other groups' sentences still
+   * count on it: Cretin's spirit horde killed four `green tortoise` and four
+   * `sandworm`, the tortoises came off at the seventh sentence, and the
+   * eighth counted one sandworm of four, so four stayed listed and `spir`
+   * went into an empty room (OCI `2026-12-16_02-16-34_cretin.log`, 04:52:30).
+   */
+  settled(occupants: readonly RoomOccupant[]): void {
+    this.listed = occupants;
   }
 
   /** A new connection. */

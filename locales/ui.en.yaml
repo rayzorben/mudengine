@@ -8903,6 +8903,8 @@ automation:
     # Todo 828: a MajorMUD server goes on casting the area spell into an empty room.
     reasonBreakEmptyRoom: 'auto-combat: {spell} has no monsters left in the room, breaking'
     reasonRefresh: 'auto-combat: re-reading the room'
+    roundDropped: '{command} not sent: {why}.'
+    roundDroppedOff: the fight is over
     reasonRoundAreaSpell: 'auto-combat: the room is crowded enough for the area spell'
     # Todo 816: the server repeats the spell each round; spent, the round changes to {verb}.
     reasonRoundMelee: 'auto-combat: {spell} is used up or out of reach, back to {verb}'
@@ -8948,6 +8950,7 @@ automation:
     refusedWaitMana: the monster rule for {target} waits for {percent}% mana
     refusedTooRich: '{target} is worth {exp} exp, over the Max Monster Exp of {cap}'
     refusedMovePending: a step is still waiting for its room
+    refusedLookOwed: the room is being looked at after deaths that could be more than one monster
     refusedPlayerCast: your {spell} is still waiting for an answer
     refusedNotHostile: the world data does not say {target} attacks first
     refusedAvoided: '{target} {why}'

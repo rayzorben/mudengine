@@ -513,8 +513,18 @@ describe('the Arena transcript', () => {
     h.feed('You gain 525 experience.');
     h.feed('*Combat Off*');
     h.feed('[HP=200]:');
-    await vi.advanceTimersByTimeAsync(1_000);
     expect(h.tracker.current.room.occupants.map((who) => who.name)).not.toContain(target);
+    // The sentence sent a bare Enter; the next fight waits for the room it prints.
+    expect(h.sent).toContain('');
+    expect(h.sent.filter((command) => command.startsWith('pu '))).toHaveLength(1);
+    const left = ['thin', 'nasty', 'large', 'small']
+      .map((size) => `${size} dark monk`)
+      .filter((name) => name !== target);
+    h.feed('Rhudaur Town Centre');
+    h.feed(`Also here: ${left.join(', ')}.`);
+    h.feed('Obvious exits: north, south, east, west');
+    h.feed('[HP=200]:');
+    await vi.advanceTimersByTimeAsync(1_000);
 
     const swings = h.sent.filter((command) => command.startsWith('pu '));
     expect(swings).toHaveLength(2);

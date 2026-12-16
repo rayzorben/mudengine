@@ -72,7 +72,7 @@ import {
   type Proposal,
   type SpellTarget
 } from './AttackSpells';
-import type { CommandQueue } from './CommandQueue';
+import { taken, type CommandQueue, type Offered } from './CommandQueue';
 import { countMobs } from './RuleEngine';
 import { isCastResult } from '../../shared/spellcraft';
 import { t } from '../app/i18n';
@@ -150,6 +150,7 @@ import { BrokenFight } from './BrokenFight';
 import { BossFlags } from './BossFlags';
 import { NoEffect } from './NoEffect';
 import { AttackLast, type Reattack } from './AttackLast';
+import { DeathLook } from './DeathLook';
 
 /**
  * `notice`, and `needBook` — the spellbook never read while *Auto Choose Best
@@ -494,8 +495,8 @@ export class AutoCombat implements SessionModule {
    * states the occupants afresh (`onCharacter`).
    */
   private rounds = 0;
-  /** The listing the last look went out over, by identity: its answer replaces it (`deathUnnamed`). */
-  private lookedAt: readonly RoomOccupant[] | null = null;
+  /** The fight's looks, and the answer one after unnamed deaths is owed (`deathUnnamed`). */
+  private readonly look = new DeathLook();
   private roundTimer: NodeJS.Timeout | null = null;
   private state: CharacterState | null = null;
   /**
@@ -763,6 +764,7 @@ export class AutoCombat implements SessionModule {
     this.offBy = null;
     this.broken.forget();
     this.rounds = 0;
+    this.look.reset();
     this.state = null;
     this.opened.clear();
     this.focus = null;
@@ -1013,6 +1015,7 @@ export class AutoCombat implements SessionModule {
     if (answering !== null && answering === this.sentAttack?.command) this.sentEchoed = true;
     const owed = this.last.heard(block, this.state);
     if (owed !== null) this.reattack(owed);
+    this.look.heard(block);
     switch (block.type) {
       /*
        * An Off answering an attack is the first half of its own re-engagement
@@ -1849,6 +1852,7 @@ export class AutoCombat implements SessionModule {
     // A step is unanswered: this room is being left, and a fight opened into
     // it lands behind the character.
     if (this.movePending) return t('automation.combat.refusedMovePending');
+    if (this.look.owed) return t('automation.combat.refusedLookOwed');
     // The player's cast is owed its answer, which a cast sent now would share (todo 131).
     const typed = this.spell.playerCastOwed;
     if (typed !== null) return t('automation.combat.refusedPlayerCast', { spell: typed });
@@ -2572,6 +2576,7 @@ export class AutoCombat implements SessionModule {
       expiresAt: Date.now() + tuning().combat.roundCommandExpiryMs,
       reason: proposal.reason,
       decision: proposal.decision,
+      stillWanted: () => this.roundStillWanted(proposal.command, rightBehind),
       onSent: () => this.attackSent(proposal)
     });
   }
@@ -3053,13 +3058,41 @@ export class AutoCombat implements SessionModule {
     const state = this.inAFight();
     if (this.config.refreshRounds <= 0 || state === null) return;
     // One look a listing: a room spell's kills are a sentence each, in one burst.
-    if (state.room.occupants === this.lookedAt) return;
-    this.reread(() => this.state !== null && countMobs(this.state.room.occupants) > 0);
+    if (!this.look.wanted(state.room.occupants)) return;
+    this.look.asked();
+    const offered = this.reread(() => {
+      const wanted = this.state !== null && countMobs(this.state.room.occupants) > 0;
+      if (!wanted) this.look.dropped();
+      return wanted;
+    });
+    if (!taken(offered)) this.look.dropped();
+  }
+
+  /**
+   * Whether the round's command is still the fight's at its send: no look
+   * owed after unnamed deaths (`DeathLook`), and a fight on unless it is the
+   * room spell behind its precast, which goes before the server engages. A
+   * dark room lists nobody through a fight, so the list's length cannot say
+   * it is over. A drop is said, once, since the queue asks only at the send.
+   */
+  private roundStillWanted(command: string, rightBehind: boolean): boolean {
+    const why = this.roundUnwanted(rightBehind);
+    if (why === null) return true;
+    this.events.notice?.(t('automation.combat.roundDropped', { command, why }));
+    return false;
+  }
+
+  private roundUnwanted(rightBehind: boolean): string | null {
+    const state = this.state;
+    if (state === null) return t('automation.combat.roundDroppedOff');
+    if (this.look.owed) return t('automation.combat.refusedLookOwed');
+    if (!rightBehind && !state.inCombat) return t('automation.combat.roundDroppedOff');
+    return null;
   }
 
   /** The fight's look at the room, one however many ask. */
-  private reread(stillWanted?: () => boolean): void {
-    this.queue.enqueue({
+  private reread(stillWanted?: () => boolean): Offered {
+    return this.queue.offer({
       command: REREAD_ROOM,
       priority: 'probe',
       coalesceKey: 'combat-refresh',
@@ -3073,7 +3106,7 @@ export class AutoCombat implements SessionModule {
       // still rounds without a look.
       onSent: () => {
         this.rounds = 0;
-        this.lookedAt = this.state?.room.occupants ?? null;
+        this.look.sent(this.state?.room.occupants ?? null);
       },
       ...(stillWanted === undefined ? {} : { stillWanted })
     });
