@@ -4,6 +4,7 @@
  * gear set names while gear sets are on. Out of `SessionManager` whole.
  */
 import type { AutomationConfig } from '../../shared/config';
+import { setItems } from '../../shared/gear';
 import type { FloorGearReader } from '../../shared/upgrades';
 import { floorGear } from '../world/floorGear';
 import { slotAskerOf } from '../world/slotGear';
@@ -20,7 +21,7 @@ export function floorGearReader(
   if (world === undefined) return undefined;
   return (floor, state) => {
     const config = configNow();
-    const kit = config.gear.enabled ? config.gear.sets.flatMap((set) => set.wear) : [];
+    const kit = config.gear.enabled ? setItems(config.gear.sets) : [];
     const askerOf = () =>
       slotAskerOf(state, world, errands.realmClass(), config.combat.attack, config);
     return floorGear(floor, state, world, askerOf, kit);

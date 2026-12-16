@@ -14,6 +14,7 @@ import {
 } from './abilities';
 import type { AutomationConfig } from './config';
 import type { ItemEntity } from './entities';
+import { setItems } from './gear';
 import { bareName, type ItemKind } from './items';
 import type { Rarity } from './rarity';
 import { nameAnswersTo } from './world';
@@ -85,7 +86,7 @@ export function keptNamesOf(
 ): KeptNames {
   return {
     supplies: automation.supplies.items.map((row) => row.name),
-    sets: automation.gear.sets.flatMap((set) => set.wear),
+    sets: setItems(automation.gear.sets),
     keys,
     blessWith
   };

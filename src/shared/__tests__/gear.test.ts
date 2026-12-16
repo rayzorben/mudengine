@@ -502,6 +502,9 @@ describe('choosing a kit for the situation', () => {
     'ruby ring': 'Finger',
     'brass ring': 'Finger',
     'gold ring': 'Finger',
+    'witchwood bracelet': 'Wrist',
+    'silver bracelet': 'Wrist',
+    'ivory bracelet': 'Wrist',
     'leather belt': 'Waist',
     'silver belt': 'Waist',
     'gold belt': 'Waist'
@@ -841,6 +844,54 @@ describe('choosing a kit for the situation', () => {
       expect([...kitOver(other, fight, rings)]).toEqual([
         ['finger', 'brass ring'],
         ['finger/2', 'ruby ring']
+      ]);
+    });
+  });
+
+  /*
+   * Cretin, 2026-12-16 (OCI log): the default set wears a witchwood bracelet,
+   * the mana set a silver one, and an ivory bracelet in no set stays on. The
+   * mana set took the ivory one off and kept the witchwood.
+   */
+  describe('a set swapping one of two bracelets', () => {
+    const cretin: GearSet[] = [
+      { name: 'Fighting', when: 'default', mob: '', wear: ['witchwood bracelet'] },
+      { name: 'Resting for Mana', when: 'resting-mana', mob: '', wear: ['silver bracelet'] }
+    ];
+    const ofSets = cretin.flatMap((set) => set.wear);
+    const resting: GearSituation = { ...still, resting: 'mana' };
+
+    it('takes off the default set’s bracelet for the resting set’s', () => {
+      const pack = [
+        worn('ivory bracelet', 'Wrist'),
+        worn('witchwood bracelet', 'Wrist'),
+        carried({ name: 'silver bracelet' })
+      ];
+      const displaced = displacedBy(cretin, resting, pack, slotOf);
+      const before = wornBefore([], pack, displaced).map((each) => each.item);
+      const kit = kitOver(cretin, resting, before);
+      expect([...kit.values()]).toEqual(['ivory bracelet', 'silver bracelet']);
+      expect(swapPlan(kit, pack, 10, () => 1, ofSets).commands).toEqual([
+        'remove witchwood bracelet',
+        'wear silver bracelet'
+      ]);
+    });
+
+    it('takes the resting set’s bracelet off when the default set’s goes back', () => {
+      // Listed first, so without `ofSets` the ivory bracelet is the one taken off.
+      const pack = [
+        worn('ivory bracelet', 'Wrist'),
+        worn('silver bracelet', 'Wrist'),
+        carried({ name: 'witchwood bracelet' })
+      ];
+      const kit = kitOver(cretin, still, []);
+      expect(swapPlan(kit, pack, 10, () => 1).commands).toEqual([
+        'remove ivory bracelet',
+        'wear witchwood bracelet'
+      ]);
+      expect(swapPlan(kit, pack, 10, () => 1, ofSets).commands).toEqual([
+        'remove silver bracelet',
+        'wear witchwood bracelet'
       ]);
     });
   });

@@ -39,6 +39,7 @@ import {
   WEAPON_KEY,
   offRoundPlan,
   overlayFor,
+  setItems,
   swapPlan,
   wornBefore,
   type GearSet,
@@ -303,7 +304,7 @@ export class EquipmentManager implements SessionModule {
     // Said ahead of the empty kit's return: a slot kept as it is sends nothing.
     this.sayPlace(layer, state);
     if (kit.size === 0) return;
-    const plan = swapPlan(kit, items, tuning().spending.maxGear, handsOf);
+    const plan = swapPlan(kit, items, tuning().spending.maxGear, handsOf, setItems(sets));
     // With no set applying, what goes on is the default set's.
     const dressed = set ?? defaultSet(sets);
     // Worn for an attack about to go, it goes when the attack would (`Intent.opensFight`).

@@ -957,6 +957,11 @@ export function defaultWear(sets: readonly GearSet[]): readonly string[] {
   return defaultSet(sets)?.wear ?? [];
 }
 
+/** Every item the written sets name, whichever set and situation. */
+export function setItems(sets: readonly GearSet[]): string[] {
+  return sets.flatMap((set) => set.wear);
+}
+
 /**
  * The armour the room calls for (`wear`) and what it replaced, to go back on
  * where the room calls for none (`putBack`), slot → item, slots lowercased as
@@ -1017,7 +1022,9 @@ export function kitFor(
   base: readonly string[] = []
 ): Map<string, string> {
   const kit = new Map<string, string>();
-  const lay = (wear: readonly string[]): Set<string> => {
+  // The places holding what was worn before, not yet claimed by a set.
+  const own = new Set<string>();
+  const lay = (wear: readonly string[], owned = false): Set<string> => {
     const laid = new Set<string>();
     for (const name of wear) {
       const item = name.trim();
@@ -1033,22 +1040,41 @@ export function kitFor(
       const kept = places.find((key) => sameItem(kit.get(key) ?? '', item));
       if (kept !== undefined) {
         laid.add(kept);
+        if (!owned) own.delete(kept);
         continue;
       }
-      // The next finger this set has not filled; a third ring goes over the last.
-      const key = places.find((place) => !laid.has(place)) ?? places[places.length - 1] ?? slot;
+      /*
+       * The next place this set has not filled, one a lower set holds first;
+       * a third ring goes over the last. Cretin's resting set's silver
+       * bracelet had gone over the ivory bracelet he wears in no set and left
+       * the default set's witchwood on (2026-12-16).
+       */
+      const open = places.filter((place) => !laid.has(place));
+      const key =
+        open.find((place) => kit.has(place) && !own.has(place)) ??
+        open[0] ??
+        places[places.length - 1] ??
+        slot;
       kit.set(key, item);
       laid.add(key);
+      if (owned) own.add(key);
+      else own.delete(key);
     }
     return laid;
   };
   // What the place's armour replaced goes back under the base, so a set the
   // player wrote for that slot wins; the place's own armour goes over the
   // default set, or no slot the default names would ever take it.
-  for (const [slot, item] of place.putBack) kit.set(slot, item);
-  lay(base);
+  for (const [slot, item] of place.putBack) {
+    kit.set(slot, item);
+    own.add(slot);
+  }
+  lay(base, true);
   lay(defaultWear(sets));
-  for (const [slot, item] of place.wear) kit.set(slot, item);
+  for (const [slot, item] of place.wear) {
+    kit.set(slot, item);
+    own.delete(slot);
+  }
   const overlay = overlayFor(sets, now);
   // A backstab set holds the weapon for the opening blow, so it is laid over
   // the moving set and the walking boots stay on.
@@ -1160,12 +1186,16 @@ export function wornBefore(
  * gone* is the thing worth knowing. An item already worn anywhere is left
  * alone — `wear` at something already on earns a refusal out of the budget a
  * fight is fought with.
+ *
+ * `ofSets` is every item the written sets name (`setItems`), so full wrists or
+ * fingers give up a set's item before one the player wears in no set (`roomFor`).
  */
 export function swapPlan(
   kit: ReadonlyMap<string, string>,
   items: readonly CarriedItem[],
   max: number,
-  handsOf: (name: string) => 1 | 2 | null
+  handsOf: (name: string) => 1 | 2 | null,
+  ofSets: readonly string[] = []
 ): GearPlan {
   const missing: string[] = [];
   const wanted: Array<{ slot: string; item: string }> = [];
@@ -1194,7 +1224,7 @@ export function swapPlan(
   }
 
   const rest = wanted.filter((row) => row !== weapon);
-  const room = roomFor(kit, items);
+  const room = roomFor(kit, items, ofSets);
   const commands = [
     ...removals,
     ...(weapon === undefined ? [] : [equip(weapon.item)]),
@@ -1214,13 +1244,17 @@ function wearInto(room: (slot: string) => string | null, slot: string, item: str
  * wear. With both rings on, `wear` replaces the first place whatever is there
  * (`EquipCommand.Execute`), which can be a ring the kit names, so the two set
  * rings would take each other off. A worn ring the kit does not name comes off
- * first; one it names never does. Null where a place is free, or the slot has
- * one place and `wear` swaps it.
+ * first; one it names never does. Of those, one another set names (`ofSets`)
+ * comes off before one in no set: Cretin's silver bracelet, not his ivory one,
+ * when the default set's witchwood goes back on (2026-12-16). Null where a
+ * place is free, or the slot has one place and `wear` swaps it.
  */
 function roomFor(
   kit: ReadonlyMap<string, string>,
-  items: readonly CarriedItem[]
+  items: readonly CarriedItem[],
+  ofSets: readonly string[] = []
 ): (slot: string) => string | null {
+  const inASet = (name: string): boolean => ofSets.some((each) => sameItem(each, name));
   const free = new Map<string, number>();
   const spare = new Map<string, string[]>();
   return (slot) => {
@@ -1230,12 +1264,13 @@ function roomFor(
       const named = [...kit].filter(([key]) => slotOfKey(key) === slot).map(([, item]) => item);
       const worn = wornAllIn(items, slot);
       free.set(slot, places - worn.length);
-      spare.set(
-        slot,
-        worn
-          .filter((item) => !named.some((name) => sameItem(item.name, name)))
-          .map((item) => item.name)
-      );
+      const unnamed = worn
+        .filter((item) => !named.some((name) => sameItem(item.name, name)))
+        .map((item) => item.name);
+      spare.set(slot, [
+        ...unnamed.filter((name) => inASet(name)),
+        ...unnamed.filter((name) => !inASet(name))
+      ]);
     }
     const left = free.get(slot) ?? 0;
     if (left > 0) {

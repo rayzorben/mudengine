@@ -6,7 +6,7 @@
 import type { Transport } from '../host/Host';
 import type { CharacterState } from '../../shared/character';
 import type { AppConfig } from '../../shared/config';
-import type { SlotRealm } from '../../shared/gear';
+import { setItems, type SlotRealm } from '../../shared/gear';
 import { gearSetChoicesFor, type GearSetChoices } from '../../shared/gearSetChoices';
 import { Invoke, type SessionId } from '../../shared/ipc';
 
@@ -21,7 +21,7 @@ export function handleGearSets(
     const inventory = manager(session)?.character.inventory;
     return gearSetChoicesFor(
       inventory === undefined || inventory.listedAt === null ? null : inventory.items,
-      configFor(session).automation.gear.sets.flatMap((set) => set.wear),
+      setItems(configFor(session).automation.gear.sets),
       realmFor(session)
     );
   });
