@@ -1999,6 +1999,12 @@ tuning:
     # about 0.7 seconds on Paradigm, off the thread that holds the sockets.
     routeWorkerIdleMs: 120000
 
+    # How long reading a route for the route panel may hold the thread that
+    # holds the sockets. A read that takes longer is planned on the route
+    # worker, and the panel waits for it while every character plays on. Most
+    # reads end well inside this.
+    routeReadMainMs: 50
+
     # Converted realms kept on disk. Editing a realm leaves the old conversion
     # behind, which makes going back free and was unbounded until this.
     keepRealms: 8

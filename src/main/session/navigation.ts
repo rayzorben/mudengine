@@ -11,13 +11,12 @@ import { boughtOffer, leg, plan } from '../world/navigation/plan';
 import { planRealmOf } from '../world/navigation/realm';
 import type { RouteOptions, Traveller, WorldGraph } from '../world/WorldGraph';
 import { affordsWith, purseOf } from '../world/navigation/purse';
-import { unfoughtShare } from './danger';
+import { fightOdds } from '../world/fightOdds';
 import type { CharacterState } from '../../shared/character';
 import type { NavigationOracle, Plan } from '../../shared/navigation';
 import {
   roomAddress,
   roomId,
-  type FightOdds,
   type Requirement,
   type RoomId,
   type Route,
@@ -199,29 +198,4 @@ export function worldNearest(
   through?: (requirement: Requirement) => boolean
 ): Route | null {
   return world.nearest(from, want, limit, through);
-}
-
-/**
- * Whether a fight with a monster where it stands is survived at least
- * `openAbove` of the time (`unfoughtShare`), with the share walked out of
- * wherever the simulator ran it: one of the room's lair is weighed
- * with the whole lair at its cap, as combat meets it there; any other monster
- * (a resident, a summoner, one met away from its lair) on its own.
- */
-export function fightOdds(
-  odds: OddsReader,
-  world: Pick<WorldGraph, 'byId' | 'lairOf'>,
-  monster: string,
-  room: RoomId | null
-): FightOdds {
-  const known = room === null ? undefined : world.byId(room);
-  const inLair = known !== undefined && world.lairOf(known).some((mob) => mob.name === monster);
-  const fight = inLair ? odds.lair(known) : odds.mob(monster);
-  // Not run yet is unread whatever `openAbove` says; only one nobody can run is a win unweighed.
-  if (fight.kind === 'pending' || fight.kind === 'unread') return { kind: 'unread' };
-  const survives = unfoughtShare(fight, tuning().combat.openAbove);
-  if (survives === undefined) {
-    return { kind: 'win', survives: fight.kind === 'run' ? fight.survival.survives : null };
-  }
-  return survives === null ? { kind: 'unread' } : { kind: 'lose', survives };
 }

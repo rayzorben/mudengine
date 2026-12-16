@@ -174,6 +174,7 @@ app:
   remotes:
     invalidName: Unrecognized remote (@) command.
   route:
+    closing: The client is closing.
     invalidPayload: Invalid route.
     noRealmData: No world data loaded
     unknownRoom: Current room unknown. Move or look so the client can find the character.
@@ -224,6 +225,7 @@ notices:
         tries again: {message}'
   routeWorker:
     failed: 'The Loops window and the Quests card now take longer to fill, and the terminal can lag while they do ({error}).'
+    readsFailed: 'A long route in the route panel now makes the terminal lag while it is planned ({error}).'
     wrongKind: 'the route worker answered a {answered} job for a {asked} one'
   simulator:
     workerFailed: 'Fight odds now take longer to work out, and the terminal can lag while they do

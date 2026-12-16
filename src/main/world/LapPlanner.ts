@@ -1,12 +1,14 @@
 /**
- * Where a lap's legs (`lapLegs.ts`) and the quest reach's rooms
- * (`reachLegs.ts`) are planned: on the route worker (`lapWorker.ts`) when the
- * realm came from a file, so neither the Loops window's lap index nor the
- * Quests card holds the thread that reads every socket; on main, a leg a
- * turn, for a realm with no file, or for every batch once the worker failed
- * (said once). The worker exits after `world.routeWorkerIdleMs` with nothing
- * to plan, handing back its copy of the realm. See `mudengine-world` › *The
- * lap index is planned on the route worker*.
+ * Where a lap's legs (`lapLegs.ts`), the quest reach's rooms (`reachLegs.ts`)
+ * and a route read that takes long (`routeRead.ts`) are planned: on the route
+ * worker (`lapWorker.ts`) when the realm came from a file, so neither the
+ * Loops window's lap index, the Quests card nor the route panel holds the
+ * thread that reads every socket; on main, a leg a turn, for a realm with no
+ * file, or for every batch once the worker failed (said once). The worker
+ * exits after `world.routeWorkerIdleMs` with nothing to plan, handing back
+ * its copy of the realm. One planner is one worker: the client keeps a second
+ * for route reads, so a read never waits behind a lap index. See
+ * `mudengine-world` › *The lap index is planned on the route worker*.
  */
 import { Worker } from 'node:worker_threads';
 
@@ -14,7 +16,13 @@ import { t } from '../app/i18n';
 import { nextTurn } from '../app/nextTurn';
 import { tuning } from '../app/tuning';
 import { errorMessage } from '../../shared/values';
-import type { FightOdds } from '../../shared/world';
+import { unrouted, type FightOdds } from '../../shared/world';
+import {
+  planRouteRead,
+  type ReadWorld,
+  type RouteReadAnswer,
+  type RouteReadAsk
+} from './routeRead';
 import {
   fightKey,
   planLapLegs,
@@ -47,6 +55,24 @@ export interface ReachLegPlanner {
   reach(file: string | null, world: ReachWorld, ask: ReachLegsAsk): Promise<ReachLegsAnswer>;
 }
 
+/**
+ * Where one route read was planned: on the worker; on main, because the realm
+ * has no file for the worker to read or the worker failed; or nowhere, at quit.
+ */
+export type ReadPlannedOn = 'worker' | 'no-file' | 'worker-failed' | 'closing';
+
+/** One route read planned, and where. */
+export interface RouteReadPlanned {
+  answer: RouteReadAnswer;
+  on: ReadPlannedOn;
+}
+
+/** What a route read that takes long is planned with. */
+export interface RouteReadPlanner {
+  /** One read, planned over `world`, read from `file` where the realm has one. */
+  read(file: string | null, world: ReadWorld, ask: RouteReadAsk): Promise<RouteReadPlanned>;
+}
+
 /** A batch out on the worker, and how it is answered should the worker go. */
 interface Waiting {
   /** The worker's answer; one of another kind than the batch is a broken invariant. */
@@ -57,7 +83,7 @@ interface Waiting {
   readonly nothing: () => void;
 }
 
-export class LapPlanner implements LapLegPlanner, ReachLegPlanner {
+export class LapPlanner implements LapLegPlanner, ReachLegPlanner, RouteReadPlanner {
   private worker: Worker | null = null;
   private readonly waiting = new Map<number, Waiting>();
   private nextId = 1;
@@ -68,8 +94,25 @@ export class LapPlanner implements LapLegPlanner, ReachLegPlanner {
   constructor(
     /** The worker's built entry (`lapWorker.js` beside `index.js`). */
     private readonly workerFile: string,
-    private readonly say: (message: string) => void
+    private readonly say: (message: string) => void,
+    /** What a failed worker costs the player, for what this planner plans. */
+    private readonly failure: (error: string) => string = (error) =>
+      t('notices.routeWorker.failed', { error })
   ) {}
+
+  read(file: string | null, world: ReadWorld, ask: RouteReadAsk): Promise<RouteReadPlanned> {
+    return this.post<RouteReadPlanned>(
+      file,
+      { kind: 'read', ask },
+      (done) => (done.kind === 'read' ? { answer: done.answer, on: 'worker' } : null),
+      () =>
+        Promise.resolve({
+          answer: planRouteRead(world, ask),
+          on: file === null ? 'no-file' : 'worker-failed'
+        }),
+      () => ({ answer: { route: unrouted(t('app.route.closing')), owed: [] }, on: 'closing' })
+    );
+  }
 
   plan(file: string | null, world: LapWorld, ask: LapLegsAsk): Promise<LapLegsAnswer> {
     return this.post(
@@ -187,12 +230,22 @@ export class LapPlanner implements LapLegPlanner, ReachLegPlanner {
     const worker = this.worker;
     this.worker = null;
     if (worker !== null) void worker.terminate();
-    if (why !== null && !this.failed) this.say(t('notices.routeWorker.failed', { error: why }));
+    if (why !== null && !this.failed) this.say(this.failure(why));
     this.failed = true;
     const owed = [...this.waiting.values()];
     this.waiting.clear();
     for (const waiting of owed) waiting.onMain();
   }
+}
+
+/**
+ * A planner for the route panel's long reads, on a worker of its own: a
+ * failed one says what that costs the panel's reader.
+ */
+export function readPlanner(workerFile: string, say: (message: string) => void): LapPlanner {
+  return new LapPlanner(workerFile, say, (error) =>
+    t('notices.routeWorker.readsFailed', { error })
+  );
 }
 
 /** A batch answered with no way for any leg, for a planner put down at quit. */

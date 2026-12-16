@@ -261,7 +261,7 @@ import {
   type ShopPlace
 } from '../shared/world';
 import { HuntPlanBook } from './world/HuntPlanBook';
-import { LapPlanner, planningReach } from './world/LapPlanner';
+import { LapPlanner, planningReach, readPlanner } from './world/LapPlanner';
 import { LoopDraftCache } from './world/loopDraft';
 import { loopPath, readImportedLoop } from './world/loopFileImport';
 import { pagesOf, type RoutePage, type RoutePages, type WalkPages } from '../shared/routeLegs';
@@ -406,6 +406,8 @@ let logSweep: LogSweep | null = null;
 let simulators: SimulatorPool | null = null;
 /** The route worker the lap index plans its legs on. See `LapPlanner`. */
 let lapPlanner: LapPlanner | null = null;
+/** A second route worker, for the route panel's long reads: one never waits behind a lap index. */
+let routeReader: LapPlanner | null = null;
 /** The hunting planner's channels: its worker threads and a planner for each character. */
 let hunting: HuntChannels | null = null;
 let updates: Updates | null = null;
@@ -2325,7 +2327,13 @@ function registerIpc(): void {
     nameOf: (id, room) => {
       const world = worldFor(id);
       return world === undefined ? null : nicknamesOf(world).nameOf(room);
-    }
+    },
+    plan: (id, ask) => {
+      const world = worldFor(id);
+      if (world === undefined || routeReader === null) return null;
+      return routeReader.read(realms?.fileOf(world) ?? null, world, ask);
+    },
+    record: (id, text) => recordAction(id, 'route', text)
   });
 
   /*
@@ -3971,6 +3979,7 @@ export function startClient(
   simulatorWorker = built.simulatorWorker;
   artWorker = built.artWorker;
   lapPlanner = new LapPlanner(built.lapWorker, (message) => announce('routes', message));
+  routeReader = readPlanner(built.lapWorker, (message) => announce('routes', message));
   huntWorker = built.huntWorker;
   asked = homeRoot(process.env, host.defaultHome);
   home = homeAt(asked.root);
@@ -4289,6 +4298,7 @@ function teardown(): void {
   settle('log sweep', () => logSweep?.dispose());
   settle('simulator', () => simulators?.dispose());
   settle('routes', () => lapPlanner?.dispose());
+  settle('route reads', () => routeReader?.dispose());
   settle('boss clock', () => bossWatch.dispose());
   settle('hunt plans', () => hunting?.dispose());
   settle('updates', () => updates?.dispose());

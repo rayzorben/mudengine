@@ -178,6 +178,16 @@ export class RoomClocks {
     this.came.set(room, answer);
     return answer;
   }
+
+  /** Every room `wanderers` names monsters for, as a table: a route read planned off this thread reads it there. */
+  everyWanderers(): Map<RoomId, string[]> {
+    const rooms = new Map<RoomId, string[]>();
+    for (const room of this.lore.allSpawns().keys()) {
+      const names = this.wanderers(room);
+      if (names !== null) rooms.set(room, names);
+    }
+    return rooms;
+  }
 }
 
 /** Who came into a room, by `mobKey`, commonest first. */

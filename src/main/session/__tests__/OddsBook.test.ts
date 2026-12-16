@@ -3,7 +3,8 @@ import { describe, expect, it, vi } from 'vitest';
 import { OddsBook, type OddsBookParts, type OddsWorld } from '../OddsBook';
 import { SlicedSimulator } from '../slicedSimulator';
 import type { FightCharacter } from '../FightSetup';
-import { EMPTY_CHARACTER, type CharacterState } from '../../../shared/character';
+import { putToBook, tableOdds } from '../../world/oddsTable';
+import { EMPTY_CHARACTER, standingOf, type CharacterState } from '../../../shared/character';
 import type { MobEntity } from '../../../shared/entities';
 import type { WorldRoom } from '../../../shared/world';
 
@@ -175,6 +176,35 @@ describe('the odds book', () => {
     odds.refresh(tracker.current);
     odds.mob('ogre');
     await vi.waitFor(() => expect(ran).toHaveBeenCalled());
+    odds.dispose();
+  });
+
+  /* A route read planned off the thread reads the book as a table and says back what it lacked. */
+  it('answers as its own table answers, and queues what a plan over the table found unrun', async () => {
+    const { odds, tracker } = book();
+    expect(odds.table().open).toBe(false);
+    odds.refresh(tracker.current);
+    await vi.waitFor(() => expect(odds.mob('ogre').kind).toBe('run'));
+    const world = {
+      lairEntities: () => [ogre],
+      mobAsPrinted: (name: string) => (name === 'ogre' ? ({ name: 'ogre' } as never) : undefined)
+    };
+    const standing = standingOf(tracker.current);
+    const table = tableOdds(world, structuredClone(odds.table()), standing);
+    expect(table.readers.mob('ogre')).toEqual(odds.mob('ogre'));
+    // The lair is not run: the table says pending, and the book has not been asked yet.
+    expect(table.readers.lairKnown(lairRoom)).toEqual({ kind: 'pending' });
+    expect(odds.lairsLeft).toBe(0);
+    putToBook(odds, () => lairRoom, table.owed());
+    expect(odds.lairsLeft).toBe(1);
+    await vi.waitFor(() => expect(odds.lairKnown(lairRoom).kind).toBe('run'));
+    // Other figures: the table answers each with its earlier run, as the new book does.
+    tracker.current = inGame(11);
+    odds.refresh(tracker.current);
+    const again = tableOdds(world, structuredClone(odds.table()), standing);
+    const earlier = again.readers.lairKnown(lairRoom);
+    expect(earlier).toMatchObject({ kind: 'run', earlier: true });
+    expect(earlier).toEqual(odds.lairKnown(lairRoom));
     odds.dispose();
   });
 

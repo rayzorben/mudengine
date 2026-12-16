@@ -372,7 +372,7 @@ describe('what this character costs to move', () => {
     socket.write('[HP=148/MA=5]:' + PROMPT_REPAINT);
     await until(() => manager!.character.online.length > 0);
 
-    const traveller = manager.travellerNow(manager.character);
+    const traveller = manager.reach.travellerNow(manager.character);
     expect(traveller.classId).toBe(3);
     expect(traveller.raceId).toBe(13);
     expect(traveller.alignment).toBe('Good');
@@ -404,7 +404,7 @@ describe('what this character costs to move', () => {
         rules: []
       }
     });
-    const traveller = manager.travellerNow(manager.character);
+    const traveller = manager.reach.travellerNow(manager.character);
     expect(traveller.classId).toBeNull();
     expect(traveller.raceId).toBeNull();
     expect(traveller.alignment).toBeNull();
@@ -439,7 +439,7 @@ describe('what this character costs to move', () => {
       }
     });
     const forcing = { pick: false, bash: true, search: true, levers: true, disarm: true };
-    expect(manager.travellerNow(manager.character).forcing).toEqual(forcing);
+    expect(manager.reach.travellerNow(manager.character).forcing).toEqual(forcing);
     expect(manager.lap.lapTraveller(manager.character).forcing).toEqual(forcing);
   });
 
@@ -619,7 +619,7 @@ describe('a lap walks the shortest way', () => {
     );
 
     // Positive control: priced as a person's route is, the den is walked round.
-    const priced = world.route('1/1', '1/3', manager!.travellerNow(manager!.character));
+    const priced = world.route('1/1', '1/3', manager!.reach.travellerNow(manager!.character));
     expect(priced.steps.map((step) => step.command)).toEqual(['e', 'n', 'n', 'w']);
 
     expect(

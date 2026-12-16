@@ -11,7 +11,6 @@
  * read first. See mudengine-automation › `parts/combat.md` › *The odds book
  * runs what is read*.
  */
-import { mobRowName } from '../world/rowNames';
 import { tuning } from '../app/tuning';
 import { roundMsAt } from '../automation/RoundBeat';
 import type { SessionModule } from '../automation/Module';
@@ -26,13 +25,23 @@ import {
   type FightSetupSession
 } from './FightSetup';
 import { standingOf, type CharacterState } from '../../shared/character';
-import { waitsToBeStruck, type Standing } from '../../shared/mobs';
+import { waitsToBeStruck } from '../../shared/mobs';
 import { SlicedSimulator } from './slicedSimulator';
 import type { FightSimulator } from '../../shared/simulator';
 import type { HarmOdds, HarmPrediction } from '../../shared/harm';
 import { mobTerms, worstModel } from '../../shared/mobRound';
 import { simulateFight, type Odds, type SurvivalInput } from '../../shared/survival';
-import { lairKey, parseLair, roomAddress, type WorldRoom } from '../../shared/world';
+import { parseLair, roomAddress, type WorldRoom } from '../../shared/world';
+import {
+  lairFightId,
+  mobFightId,
+  oddsReaders,
+  UNRUN,
+  type FightMissed,
+  type LairWay,
+  type OddsReaders,
+  type OddsTable
+} from '../world/oddsTable';
 
 export type OddsWorld = Pick<WorldGraph, 'buildMobEntity' | 'lairEntities' | 'mobAsPrinted'>;
 
@@ -67,6 +76,7 @@ export type OddsPeeker = OddsReader &
     | 'lairsRun'
     | 'opened'
     | 'fightsRun'
+    | 'table'
   >;
 
 /** What the session holds of the book: the readers, the what-if, and its life. */
@@ -85,6 +95,7 @@ export type SessionOdds = Pick<
   | 'lairsRun'
   | 'opened'
   | 'fightsRun'
+  | 'table'
   | 'reset'
   | 'configure'
   | 'dispose'
@@ -103,12 +114,6 @@ export function fightBook(
   const setup = new FightSetup({ ...parts, joiners: parts.world?.joiners }, session);
   return { setup, odds: new OddsBook({ ...parts, setup, simulator }, session), simulator };
 }
-
-/**
- * How a lair is met: hunted, every monster struck in turn, or run past, where
- * nobody is struck and what waits to be struck stays out of it (todo 31).
- */
-type LairWay = 'hunt' | 'pass';
 
 type Job =
   { kind: 'mob'; name: string } | { kind: 'lair'; key: string; room: WorldRoom; way: LairWay };
@@ -144,9 +149,8 @@ interface Book {
   readonly readPending: Set<string>;
 }
 
-const UNREAD: Odds = { kind: 'unread' };
-const PENDING: Odds = { kind: 'pending' };
-const UNRUN: Odds = { kind: 'unrun' };
+/** No fights: the table of a book that is not open. */
+const NO_ODDS: ReadonlyMap<string, Odds> = new Map();
 
 export class OddsBook implements SessionModule {
   private readonly tracker: OddsBookParts['tracker'];
@@ -174,6 +178,10 @@ export class OddsBook implements SessionModule {
   private running: { book: Book; job: Job; drop: () => void } | null = null;
   /** The last `keyOf` answer and the state it was for; a state is never edited in place. */
   private keyed: { state: CharacterState; key: string } | null = null;
+  /** The last `table` answer and the book it was for. */
+  private tabled: { book: Book | null; table: OddsTable } | null = null;
+  /** The six readers over the book as it stands; a fight it has not run is put to it (`owe`). */
+  private readonly readers: OddsReaders;
 
   constructor(
     parts: OddsBookParts,
@@ -184,6 +192,12 @@ export class OddsBook implements SessionModule {
     this.errands = parts.errands;
     this.setup = parts.setup;
     this.simulator = parts.simulator;
+    this.readers = oddsReaders(
+      parts.world,
+      () => this.table(),
+      () => standingOf(this.tracker.current),
+      (fight) => this.owe(fight)
+    );
   }
 
   /**
@@ -204,13 +218,7 @@ export class OddsBook implements SessionModule {
 
   /** One monster fought alone. */
   mob(name: string): Odds {
-    if (this.book === null) return UNREAD;
-    const row = this.rowOf(name);
-    const known = this.book.mobs.get(row);
-    if (known !== undefined) return known;
-    const job: Job = { kind: 'mob', name: row };
-    this.promote(idOf(job), job, true);
-    return this.untilRun(job);
+    return this.readers.mob(name);
   }
 
   /**
@@ -219,13 +227,23 @@ export class OddsBook implements SessionModule {
    * 25). A read is what puts the fight in the book (`readPending`).
    */
   mobKnown(name: string): Odds {
-    if (this.book === null) return UNREAD;
-    const row = this.rowOf(name);
-    const known = this.book.mobs.get(row);
-    if (known !== undefined) return known;
-    const job: Job = { kind: 'mob', name: row };
-    this.readPending(this.book, job);
-    return this.untilRun(job);
+    return this.readers.mobKnown(name);
+  }
+
+  /**
+   * A fight a reader was asked that the open book has not run (`oddsReaders`).
+   * Asked for, it is run before anything read, and a monster's is said when
+   * done. Read by a search, it is run after and nobody is told.
+   */
+  private owe(fight: FightMissed): void {
+    const book = this.book;
+    if (book === null) return;
+    const job: Job =
+      fight.kind === 'mob'
+        ? { kind: 'mob', name: fight.row }
+        : { kind: 'lair', key: fight.key, room: fight.room, way: fight.way };
+    if (fight.asked) this.promote(idOf(job), job, fight.kind === 'mob');
+    else this.readPending(book, job);
   }
 
   /**
@@ -238,19 +256,6 @@ export class OddsBook implements SessionModule {
     book.readPending.add(id);
     book.soon.push(job);
     this.schedule();
-  }
-
-  /**
-   * What a fight the open book has not run answers with: its last run under
-   * any book (`earlier`), for figures the character had before, else pending.
-   */
-  private untilRun(job: Job): Odds {
-    return this.latest.get(idOf(job)) ?? PENDING;
-  }
-
-  /** The realm's row behind a printed name, so one fight is run for every spelling. */
-  private rowOf(name: string): string {
-    return mobRowName(this.world, name);
   }
 
   /**
@@ -295,67 +300,46 @@ export class OddsBook implements SessionModule {
    * reader asked for (todo 23, `readPending`).
    */
   lairKnown(room: WorldRoom): Odds {
-    return this.known(room, 'hunt');
+    return this.readers.lairKnown(room);
   }
 
   /** A lair's fight: as many as it holds at its cap, drawn from its rows. */
   lair(room: WorldRoom): Odds {
-    return this.asked(room, 'hunt');
+    return this.readers.lair(room);
   }
 
   /** `passKnown`'s queueing twin: a lair run past, as a route about to be read meets it. */
   pass(room: WorldRoom): Odds {
-    return this.asked(room, 'pass');
+    return this.readers.pass(room);
   }
 
   /**
    * A lair run past as the book holds it, queueing nothing (`lairKnown`): the
    * same draw, with only the monsters that attack on sight swinging. Where
-   * none of its monsters waits to be struck, it is the hunt's fight.
+   * none of its monsters waits to be struck, it is the hunt's fight
+   * (`lairFight`). The book is per standing and per item held that a monster
+   * spares its holder for (`Errands.fitness`), so who waits is fixed for its
+   * life.
    */
   passKnown(room: WorldRoom): Odds {
-    return this.known(room, 'pass');
-  }
-
-  private known(room: WorldRoom, way: LairWay): Odds {
-    if (room.lair === undefined) return UNRUN;
-    if (this.book === null) return UNREAD;
-    const job = this.lairJob(room, way);
-    const known = this.book.lairs.get(job.key);
-    if (known !== undefined) return known;
-    this.readPending(this.book, job);
-    return this.untilRun(job);
-  }
-
-  private asked(room: WorldRoom, way: LairWay): Odds {
-    if (room.lair === undefined) return UNRUN;
-    if (this.book === null) return UNREAD;
-    const job = this.lairJob(room, way);
-    const known = this.book.lairs.get(job.key);
-    if (known !== undefined) return known;
-    this.promote(idOf(job), job, false);
-    return this.untilRun(job);
+    return this.readers.passKnown(room);
   }
 
   /**
-   * A lair's job and the key its odds are kept under. A pass where nothing
-   * waits to be struck is the hunt's fight, so it shares the hunt's key and
-   * is never run twice. The book is per standing and per item held that a
-   * monster spares its holder for (`Errands.fitness`), so who waits is fixed
-   * for its life.
+   * The book as a table: the open book's own maps and `latest`, read where
+   * they stand by its readers, or copied by the message that carries them to
+   * a route read planned off this thread (`tableOdds`). One object for each
+   * book, since the readers ask with every fight.
    */
-  private lairJob(room: WorldRoom, way: LairWay): Job & { kind: 'lair' } {
-    const key = lairKey(room.lair ?? '');
-    return way === 'pass' && this.someWait(room, standingOf(this.tracker.current))
-      ? passJob(key, room)
-      : huntJob(key, room);
-  }
-
-  /** Whether some of what a lair spawns waits to be struck by a character of this standing. */
-  private someWait(room: WorldRoom, standing: Standing): boolean {
-    return (this.world?.lairEntities(room) ?? []).some((entity) =>
-      waitsToBeStruck(entity, standing)
-    );
+  table(): OddsTable {
+    const book = this.book;
+    if (this.tabled?.book === book) return this.tabled.table;
+    const table: OddsTable =
+      book === null
+        ? { open: false, mobs: NO_ODDS, lairs: NO_ODDS, latest: NO_ODDS }
+        : { open: true, mobs: book.mobs, lairs: book.lairs, latest: this.latest };
+    this.tabled = { book, table };
+    return table;
   }
 
   /**
@@ -601,20 +585,9 @@ export class OddsBook implements SessionModule {
   }
 }
 
-/** A lair hunted: all of what it spawns, fought. */
-function huntJob(key: string, room: WorldRoom): Job & { kind: 'lair' } {
-  return { kind: 'lair', key, room, way: 'hunt' };
-}
-
-/** A lair run past, kept apart from its hunt. */
-function passJob(key: string, room: WorldRoom): Job & { kind: 'lair' } {
-  return { kind: 'lair', key: `${key}#pass`, room, way: 'pass' };
-}
-
 /** What a job is asked and told by. */
 function idOf(job: Job): string {
-  if (job.kind === 'mob') return `mob:${job.name}`;
-  return `lair:${job.key}`;
+  return job.kind === 'mob' ? mobFightId(job.name) : lairFightId(job.key);
 }
 
 /** Whether a job's odds are in its book. */

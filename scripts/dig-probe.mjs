@@ -210,7 +210,7 @@ async function run() {
     const last = route.steps.at(-1);
     leftOut.push(wayOf(last));
     route = worldLeg(world, from, goal, {
-      ...session.travellerNow(session.character),
+      ...session.reach.travellerNow(session.character),
       avoidEdges: new Set(leftOut)
     });
     if (route.blocked) break;

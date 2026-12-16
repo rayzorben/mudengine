@@ -51,11 +51,15 @@ import type { GearWeighing } from '../../shared/gearWeighing';
 import { RoomClocks } from './RoomClocks';
 import { OpenedWays } from './OpenedWays';
 import { KeyDoubts } from './KeyDoubts';
-import { lairRunner, runRiskOf, type LairRunner, type RunRiskParts } from './runRisk';
+import { lairRunner, runRiskOf, type LairRunner, type RunRiskParts } from '../world/runRisk';
+import { fightGuesser, passHere, weighedLair, type Weighing } from '../world/lairWeigh';
+import { healthOf, roomHazardShare, walkFunctions } from '../world/walkPrices';
+import { putToBook } from '../world/oddsTable';
+import type { RouteReadAnswer, RouteReadAsk } from '../world/routeRead';
 import { KeptRunner } from './KeptRunner';
 import { fitnessKey } from './fitnessKey';
 import { soughtRooms } from './soughtRooms';
-import { wanderersOf } from './wanderersIn';
+import { wanderersOf } from '../world/wanderersIn';
 import { withChances } from './routeChances';
 import { oddsLevels } from '../../shared/survival';
 import type { RunRisk } from '../../shared/runPass';
@@ -103,7 +107,7 @@ import {
 import { matchStop, type RoomMatch } from '../../shared/loops';
 import { sameItem } from '../../shared/items';
 import { type MenacePlayer } from '../../shared/menace';
-import { attacksOnSight, waitsToBeStruck } from '../../shared/mobs';
+import { waitsToBeStruck } from '../../shared/mobs';
 import { type ProwessSheet, type RealmClass } from '../../shared/prowess';
 import { attackFor } from '../../shared/attackOptions';
 import { fightWords, type FightWords } from './fightWords';
@@ -134,19 +138,9 @@ import { carriedCount, namesNoShop, stockCeiling, type SupplyCounter } from '../
 import { trainingCost, type StatLimits, type TrainedAttribute } from '../../shared/training';
 import { keptByParts } from '../../shared/keptByParts';
 import { counterLine, priceAt, purseOf } from '../world/navigation/purse';
-import { relocatingShare } from '../world/relocating';
 import { stepOutOf } from '../world/navigation/stepOut';
+import { lapFunctions, plainTraveller, type FightAsked, type LapLegsAsk } from '../world/lapLegs';
 import {
-  healthShare,
-  lapFunctions,
-  plainTraveller,
-  type FightAsked,
-  type LapLegsAsk
-} from '../world/lapLegs';
-import {
-  lairPass,
-  roadPass,
-  passShare,
   menacePlayerOf,
   type MenaceState,
   prowessSheetOf,
@@ -159,14 +153,11 @@ import {
 import {
   asDirection,
   counterIn,
-  hazardAvoided,
-  hazardCarried,
   edgeKey,
   roomAddress,
   roomId,
   routeFares,
   placedStops,
-  wardsUpCarrying,
   type BuyingPlace,
   type CashPlace,
   type FightOdds,
@@ -176,7 +167,6 @@ import {
   type Route,
   type RouteFare,
   type TrainerChoice,
-  type WorldLair,
   type WorldRoom,
   type WorldSpell
 } from '../../shared/world';
@@ -198,10 +188,6 @@ type MenaceParts = [
   MenaceState['name'],
   MenaceState['fullName']
 ];
-
-/** What `weighVerdicts` weighs monsters against: its arguments after the monsters (`Errands.weighing`). */
-type Weighing =
-  Parameters<typeof weighVerdicts> extends [unknown, ...infer Against] ? Against : never;
 
 /** What `chooseAttackSpell` is handed about the caster, before a target. */
 export type CastingInput = KillCasting;
@@ -1053,30 +1039,24 @@ export class Errands implements SessionModule {
       usedUp: this.usedUpNow(state),
       refused: this.refusedNow(),
       ...(preferring ? { preferred: this.preferredEdges() } : {}),
-      // What waits in each room, against this character as they stand now.
-      danger: (room) => this.lairDanger(room, state),
-      // And the chance of dying running past it, where its fight has run (todo 23).
-      ...(run === null
-        ? {}
-        : { runDeath: (room: WorldRoom, from: RoomId) => run(room, from)?.death ?? null }),
-      // And the same figure before the division, for the walker's rest
-      // before a trap: a reserve in hit points, not a share of a bar that
-      // was read at planning time.
-      lairDamage: (room) => this.lairCost(room, state),
       /*
-       * And what the room itself does to whoever stands in it, with the pack
-       * and the wards resolved once, here, rather than per call: this runs for
-       * every room the A* expands that casts anything, `packContents` walks the
-       * whole listing and normalises every name, and `spellsUp` scans the spell
-       * table per ward (178ms of a 1.25s route, 2026-10-09). `danger` is spared
-       * it because `LairCosts` remembers per room; this has nothing to
-       * remember, so what it depends on is hoisted instead.
+       * What waits in each room, the run past it, the room's own spell and a
+       * one-off hit, against this character as they stand now
+       * (`walkFunctions`). The pack and the wards are resolved once, here,
+       * for the room's spell: it is priced for every room the A* expands
+       * that casts anything, `packContents` walks the whole listing and
+       * normalises every name, and `spellsUp` scans the spell table per ward
+       * (178ms of a 1.25s route, 2026-10-09). A lair is spared that because
+       * `LairCosts` remembers it.
        */
-      hazard: (room, carrying = pack.keys) =>
-        this.roomHazard(room, state, carrying, up, ward, who, usesWards),
-      // And a room command's one-off hit as a share of the health now; null
-      // while health is unread, which `hitCost` walls.
-      shareOfHealth: healthShare(this.healthNow(state, false))
+      ...walkFunctions({
+        pass: (room) => this.lairPassHere(room, state),
+        run,
+        hazard: (room, carrying) =>
+          this.roomHazard(room, state, carrying, up, ward, who, usesWards),
+        health: (maxStandsIn) => this.healthNow(state, maxStandsIn),
+        keys: pack.keys
+      })
     };
   }
 
@@ -1110,7 +1090,7 @@ export class Errands implements SessionModule {
       lairRunner({
         ...parts,
         fights,
-        guess: this.fightGuesser(health, weighing),
+        guess: fightGuesser(health, weighing),
         fightsRun: () => this.session.odds().fightsRun
       })
     );
@@ -1219,15 +1199,9 @@ export class Errands implements SessionModule {
     return this.hits;
   }
 
-  /**
-   * The health the character has now, for a share of it, null while unread.
-   * The maximum stands in for an unread current where a share is a price
-   * (`roomHazard`, `lairDanger`); it does not for a one-off hit, whose wall
-   * is the whole bar and a fall that can kill is not priced on a guess.
-   */
+  /** The health the character has now, for a share of it, null while unread (`healthOf`). */
   healthNow(state: CharacterState, maxStandsIn: boolean): number | null {
-    const health = maxStandsIn ? (state.vitals.hp ?? state.vitals.hpMax) : state.vitals.hp;
-    return health !== null && health > 0 ? health : null;
+    return healthOf(state.vitals, maxStandsIn);
   }
 
   /**
@@ -1297,14 +1271,8 @@ export class Errands implements SessionModule {
 
   /**
    * What a room's own spell is expected to cost this character, as a share of
-   * the health it has now (`Traveller.hazard`, todo 01).
-   *
-   * `lairDanger`'s shape, one column across, and simpler for one reason: the
-   * damage is a figure the realm states rather than one this client computes,
-   * so there is nothing to remember and no fitness string to invalidate. What
-   * varies is the pack — a log raft turns eight hundred and forty-five rooms
-   * of the Silver River from a wall into a corridor — and the bar, and both
-   * are read at the call.
+   * the health it has now (`roomHazardShare`). The pack and the bar are read
+   * at the call.
    */
   roomHazard(
     room: WorldRoom,
@@ -1318,47 +1286,14 @@ export class Errands implements SessionModule {
   ): number | null {
     const world = this.world;
     if (!world) return null;
-    // Who the character is: the realm gates some effects on level and
-    // alignment, and a sandstorm that cannot catch this character is not a
-    // price it pays. A room spell a worn item negates does nothing to it (`hazardOf`).
-    const stated = world.hazardOf(room, who, ward);
-    if (stated === null) return null;
-    // A ward a carried item casts is up by the step in, where `Wards` uses it
-    // first: the waterskin opens desert spell 2's rooms, which teleport.
-    const wards = wardsUpCarrying(stated, carrying, up, usesWards, (spell) =>
-      world.itemsCasting(spell)
+    const wards = { spellsUp: up, ward, usesWards };
+    return roomHazardShare(
+      world,
+      room,
+      { ...who, ...wards },
+      carrying,
+      this.healthNow(state, true)
     );
-    // Carrying what stops it is not *unknown*, it is *free*: the room costs a
-    // plain step, which is what it is for that character.
-    if (hazardAvoided(stated, carrying, wards)) return null;
-    // A room that moves the character is a wall (`relocatingShare`).
-    const relocating = relocatingShare(stated, carrying, wards);
-    if (relocating !== null) return relocating;
-    // And what stops one effect of it takes that effect off the price.
-    const hazard = hazardCarried(stated, carrying, wards);
-    const health = this.healthNow(state, true);
-    if (health === null) return null;
-    /*
-     * A chain the reader could not follow prices as a *discouragement* rather
-     * than as nothing: `graveyard summon` and `fire trigger` end in verbs this
-     * client cannot evaluate, and walking such a room for free is exactly what
-     * put a route down the Silver River. `unreadHazardShare` is what a step
-     * through one is worth as a share of the bar — small, and never zero.
-     */
-    /*
-     * The worse of the two, not one or the other: `unread` means the chain
-     * carried on past what this reader could follow, so a spell that does a
-     * readable ten and then something unreadable is *at least* the ten. Taking
-     * the damage alone would let the unread half read as nothing.
-     */
-    const read = hazard.damage === undefined ? null : hazard.damage / health;
-    // A chain that can put a monster in the room is priced on the same
-    // discouragement: what it does is what a lair does, and how much is a
-    // number this cannot weigh without knowing what turns up.
-    const unread =
-      hazard.unread === true || hazard.summons === true ? tuning().world.unreadHazardShare : null;
-    if (read === null) return unread;
-    return unread === null ? read : Math.max(read, unread);
   }
 
   /**
@@ -1397,63 +1332,14 @@ export class Errands implements SessionModule {
   }
 
   /**
-   * What a room's lair is expected to cost this character, as a share of
-   * maximum health, for the router (`Traveller.danger`, `dangerPenalty`).
-   *
-   * Todo 13: a route was planned through whatever the shortest corridor held,
-   * a boss included, because nothing priced the monsters. The arithmetic is
-   * the room appraisal's (`appraiseRoom`), run on the lair's monsters instead
-   * of the room's occupants, so the Room card and the router cannot disagree
-   * about how hard a monster is. Remembered per room until the character's
-   * own figures move — a level gained, a helm put on — which `fitness` says
-   * (`LairCosts`). Null where nothing can be weighed, and the router prices
-   * null as nothing: an unread sheet must not turn every lair into a wall.
-   */
-  private lairDanger(room: WorldRoom, state: CharacterState): number | null {
-    if (!this.world) return null;
-    /*
-     * The damage is remembered per room; the share is taken against the
-     * health the character has *now*, at every call, because that is the
-     * number a pass is measured against — a route planned at a third of the
-     * bar has to be three times as careful as one planned at the top of it,
-     * and the loop plans every leg afresh. Unread health prices nothing.
-     */
-    /*
-     * **And a pass nobody can say will happen is capped below the wall**
-     * (`passShare`, `tuning.world.unsureShare`). `attacksOnSight` answers
-     * `null` for a conditional monster met by a character whose standing has
-     * not been read; counted in at its full share it reaches `deadlyShare`,
-     * and a corridor is then closed on a fact nobody has read — the one thing
-     * `edgePenalty` was fixed not to do for a gate it cannot evaluate.
-     */
-    return passShare(
-      this.lairPassHere(room, state),
-      this.healthNow(state, true),
-      tuning().world.unsureShare
-    );
-  }
-
-  /**
-   * What one pass through a room's lair is expected to take, in hit points.
-   *
-   * **Uncapped, deliberately**: this is what the walker reserves health
-   * against before a trap, and a reserve shaded by how sure the *router* is
-   * would be the router's caution spent as the walker's safety margin.
-   */
-  private lairCost(room: WorldRoom, state: CharacterState): number | null {
-    return this.lairPassHere(room, state)?.damage ?? null;
-  }
-
-  /**
    * The weighed pass for a room, remembered until the character's fitness
-   * moves: its lair's, or for a room with none, what the wire timed coming
-   * into it (`RoomClocks.wanderers`).
+   * moves (`passHere`, `LairCosts`). The arithmetic is the room appraisal's
+   * (`appraiseRoom`), run on the lair's monsters, so the Room card and the
+   * router cannot disagree about how hard a monster is (todo 13).
    */
   private lairPassHere(room: WorldRoom, state: CharacterState): LairPass | null {
     if (!this.world) return null;
-    const id = roomId(room.map, room.room);
-    if (!room.lair && this.clocks.wanderers(id) === null) return null;
-    return this.lairCosts.at(this.fitness(state), id, room.lair);
+    return passHere(this.lairCosts, this.fitness(state), room, (id) => this.clocks.wanderers(id));
   }
 
   /**
@@ -1477,60 +1363,21 @@ export class Errands implements SessionModule {
   /** `fitness` kept by the parts of a state it reads (`fitnessKey`). */
   private readonly fitnessOf = fitnessKey();
 
-  /**
-   * One room's lair, weighed: what one pass through it is expected to take,
-   * in hit points, **and whether the wire settles that it happens at all**.
-   * See `lairDanger` for what is remembered and why.
-   *
-   * Only what attacks on sight counts (`attacksOnSight`, against the
-   * character's own standing): a passive monster is walked past, a hostile
-   * one gets its round, and one whose disposition nobody has read is priced
-   * as hostile — an unknown is never the reassuring answer. What `lairPass`
-   * adds is the second half of that sentence: counted in, and marked as
-   * unevidenced, so the router discourages the room rather than walling it.
-   */
+  /** One room's lair, weighed against the character as it stands (`weighedLair`). */
   private weighLair(id: RoomId): WeighedLair {
     const world = this.world;
-    const room = world?.byId(id);
-    if (!world || !room) return { pass: null, statedLair: false };
-    const lair = world.lair(room, this.serverFamily);
-    // A stated lair's pass reads its text and the character; who came into a room is that room's.
-    const stated = lair !== null && lair.mobs.length > 0;
-    return { pass: this.passThrough(world, room, id, lair, stated), statedLair: stated };
-  }
-
-  /** `weighLair`'s arithmetic: the stated lair's rows, else who the wire saw come into the room. */
-  private passThrough(
-    world: ErrandsWorld,
-    room: WorldRoom,
-    id: RoomId,
-    lair: WorldLair | null,
-    stated: boolean
-  ): LairPass | null {
-    const came = stated ? null : this.clocks.wanderers(id);
-    if (!stated && came === null) return null;
+    if (!world) return { pass: null, statedLair: false };
     const state = this.tracker.current;
-    /*
-     * By the rows the lair names, never by name (todo 01, 2026-09-10): a name
-     * folds every row sharing it and takes the worst, and the guard post on
-     * the Hillside Path was priced as an 830-HP gnoll scout that swings four
-     * times a round when the row it names is the 100-HP one that lands a blow
-     * in twenty-five. See `WorldGraph.lairEntities`. A room with no lair is
-     * priced by name, which is all the wire gave for who came.
-     */
-    const entities =
-      came === null
-        ? world.lairEntities(room)
-        : came.map((name) => world.buildMobEntity(name, { at: id }));
-    if (entities.length === 0) return null;
-    const verdicts = this.verdictsFor(state)(entities);
-    const standing = standingOf(state);
-    const rounds = tuning().world.passRounds;
-    const opens = (index: number): boolean | null =>
-      attacksOnSight(entities[index]?.disposition ?? null, entities[index]?.abilities, standing);
-    return came === null
-      ? lairPass(verdicts, lair?.max ?? null, rounds, opens)
-      : roadPass(verdicts, tuning().world.wanderersAtOnce, rounds, opens);
+    return weighedLair(
+      {
+        world,
+        family: this.serverFamily,
+        came: (room) => this.clocks.wanderers(room),
+        verdicts: this.verdictsFor(state),
+        standing: standingOf(state)
+      },
+      id
+    );
   }
 
   /**
@@ -1559,23 +1406,6 @@ export class Errands implements SessionModule {
       weighVerdicts(entities, ...weighing);
     this.verdictsKept = { state, verdicts };
     return verdicts;
-  }
-
-  /**
-   * The chance of dying fighting one monster, off the realm's numbers, for a
-   * fight the odds book has not run: the health the fight is expected to cost
-   * (`Verdict.cost`, a bound, so it errs toward danger) over the health the
-   * character has now, at most one. Null where either is unread.
-   */
-  private fightGuesser(
-    health: number | null,
-    weighing: Weighing
-  ): (mob: MobEntity) => number | null {
-    if (health === null || !(health > 0)) return () => null;
-    return (mob) => {
-      const cost = weighVerdicts([mob], ...weighing)[0]?.cost?.value ?? null;
-      return cost === null ? null : Math.min(1, Math.max(0, cost / health));
-    };
   }
 
   /**
@@ -2838,12 +2668,75 @@ export class Errands implements SessionModule {
     const traveller = this.travellerFor(kind, this.tracker.current, to);
     const way = this.legAs(from, to, traveller, options);
     if (way === null) return t('session.loop.noRealmData');
-    // A route planned to be read carries each way's chance for its buttons (todo 23).
+    return this.asRead(way, kind, options);
+  }
+
+  /** A planned way as its reader gets it: the fare it asks about, and each way's chance for its buttons (todo 23). */
+  private asRead(way: Route, kind: WalkKind, options: RouteOptions): Route {
     const parts = options.alternatives === true ? this.runParts(this.tracker.current) : null;
     const read = this.withFare(way, kind, options);
     return parts === null
       ? read
       : withChances(read, parts, oddsLevels(this.automationConfig.combat));
+  }
+
+  /**
+   * A walk between two rooms (`routeBetween`) held to `ms` of the thread:
+   * null where its searches ran past that (`Router.budgeted`), which the
+   * route panel's read then has planned on the route worker (`routeReadAsk`).
+   */
+  routeWithin(from: RoomId, to: RoomId, options: RouteOptions, ms: number): Route | string | null {
+    const world = this.world;
+    if (!world) return this.routeBetween(from, to, 'walk', options);
+    return world.budgeted(ms, () => this.routeBetween(from, to, 'walk', options));
+  }
+
+  /**
+   * What a walk between two rooms is planned with off main's thread, as
+   * plain data (`planRouteRead`): the traveller `routeBetween` plans a walk
+   * with, its functions dropped, the figures they are rebuilt from there, the
+   * purse, and the odds book as a table. Null while worldless.
+   */
+  routeReadAsk(from: RoomId, to: RoomId, options: RouteOptions): RouteReadAsk | null {
+    const state = this.tracker.current;
+    const run = this.runParts(state, 'lairKnown');
+    if (run === null) return null;
+    const { name, online, inventory, vitals } = state;
+    return {
+      from,
+      to,
+      options,
+      traveller: plainTraveller(this.travellerFor('walk', state, to)),
+      purse: purseOf(state),
+      figures: {
+        character: {
+          name,
+          online,
+          inventory,
+          progress: { stealthSkill: state.progress.stealthSkill },
+          vitals: { hp: vitals.hp, hpMax: vitals.hpMax }
+        },
+        family: this.serverFamily,
+        weighing: this.weighing(state),
+        came: this.clocks.everyWanderers(),
+        sneak: run.movement.sneak,
+        fights: this.combatOn(),
+        roundSeconds: run.roundSeconds,
+        stepMs: run.stepMs
+      },
+      odds: this.session.odds().table()
+    };
+  }
+
+  /**
+   * A walk planned off main's thread, as `routeBetween` answers one: the
+   * fights its plan found unrun are put to the odds book as a plan made here
+   * would have put them, then the fare and the chances are read off the
+   * character as it stands now.
+   */
+  routeReadDone(answer: RouteReadAnswer, options: RouteOptions): Route {
+    putToBook(this.session.odds(), (id) => this.world?.byId(id), answer.owed);
+    return this.asRead(answer.route, 'walk', options);
   }
 }
 

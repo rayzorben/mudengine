@@ -8,7 +8,7 @@
  * character is among them as the figures read, never as the state: that is a
  * new object on every line that moves anything (`Errands.runnerNow`).
  */
-import type { LairRunner } from './runRisk';
+import type { LairRunner } from '../world/runRisk';
 
 export class KeptRunner {
   private kept: { under: readonly unknown[]; run: LairRunner } | null = null;

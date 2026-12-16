@@ -10,7 +10,7 @@
 import type { MobEntity } from '../../shared/entities';
 import { WANDERER_CHANCE } from '../../shared/runPass';
 import type { WorldRoom } from '../../shared/world';
-import type { WorldGraph } from '../world/WorldGraph';
+import type { WorldGraph } from './WorldGraph';
 
 export type WandererWorld = Pick<WorldGraph, 'wandererEntities'>;
 

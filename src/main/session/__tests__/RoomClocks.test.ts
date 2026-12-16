@@ -125,6 +125,8 @@ describe('the clocks the wire timed', () => {
     expect(subject.wanderers('1/1392')).toEqual(['fierce thug', 'orc rogue']);
     expect(subject.wanderers('1/8')).toBeNull();
     expect(subject.wanderers('1/77')).toBeNull();
+    // The same answers as a table, the rooms with nobody named left out.
+    expect([...subject.everyWanderers()]).toEqual([['1/1392', ['fierce thug', 'orc rogue']]]);
   });
 
   /* 2026-10-06: the next room's spawn on entry was timed as this one refilling, in every corridor beside a lair. */

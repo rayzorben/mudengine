@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 
 import { KeptRunner } from '../KeptRunner';
-import type { LairRunner } from '../runRisk';
+import type { LairRunner } from '../../world/runRisk';
 
 describe('the run pricer kept while what it reads holds', () => {
   const state = { name: 'Festus' };

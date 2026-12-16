@@ -1,9 +1,9 @@
 /**
- * The route worker (`LapPlanner`): plans batches of a lap's legs, and of the
- * quest reach's rooms, over its own copy of the realm, read from the file
- * main loaded it from, with the tuning main sent, so not one leg holds the
- * thread that reads every socket. Keeps the last realm it read; a batch for
- * another file reads that one instead.
+ * The route worker (`LapPlanner`): plans batches of a lap's legs, of the
+ * quest reach's rooms, and a route read that takes long, over its own copy
+ * of the realm, read from the file main loaded it from, with the tuning main
+ * sent, so not one leg holds the thread that reads every socket. Keeps the
+ * last realm it read; a batch for another file reads that one instead.
  */
 import { parentPort } from 'node:worker_threads';
 
@@ -12,17 +12,23 @@ import { errorMessage } from '../../shared/values';
 import type { TuningConfig } from '../../shared/internal';
 import { planLapLegs, type LapLegsAnswer, type LapLegsAsk } from './lapLegs';
 import { planReachLegs, type ReachLegsAnswer, type ReachLegsAsk } from './reachLegs';
+import { planRouteRead, type RouteReadAnswer, type RouteReadAsk } from './routeRead';
 import { WorldGraph } from './WorldGraph';
 
-/** What one batch plans: a lap's legs, or the quest reach's rooms. */
-export type RouteJob = { kind: 'lap'; ask: LapLegsAsk } | { kind: 'reach'; ask: ReachLegsAsk };
+/** What one batch plans: a lap's legs, the quest reach's rooms, or one route read. */
+export type RouteJob =
+  | { kind: 'lap'; ask: LapLegsAsk }
+  | { kind: 'reach'; ask: ReachLegsAsk }
+  | { kind: 'read'; ask: RouteReadAsk };
 
 /** One batch to plan. */
 export type LapWork = { id: number; file: string; tuning: TuningConfig } & RouteJob;
 
 /** One batch's answer, tagged with the kind of job it answers. */
 export type RouteAnswer =
-  { kind: 'lap'; answer: LapLegsAnswer } | { kind: 'reach'; answer: ReachLegsAnswer };
+  | { kind: 'lap'; answer: LapLegsAnswer }
+  | { kind: 'reach'; answer: ReachLegsAnswer }
+  | { kind: 'read'; answer: RouteReadAnswer };
 
 /** What comes back for one batch. */
 export type LapWorkDone = ({ id: number } & RouteAnswer) | { id: number; error: string };
@@ -35,6 +41,8 @@ function answerOf(graph: WorldGraph, job: RouteJob): RouteAnswer {
       return { kind: 'lap', answer: planLapLegs(graph, job.ask) };
     case 'reach':
       return { kind: 'reach', answer: planReachLegs(graph, job.ask) };
+    case 'read':
+      return { kind: 'read', answer: planRouteRead(graph, job.ask) };
     default: {
       const exhausted: never = job;
       throw new Error(`A route job of no known kind: ${JSON.stringify(exhausted)}`);

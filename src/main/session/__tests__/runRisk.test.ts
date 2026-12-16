@@ -9,7 +9,7 @@ import type { Odds, Survival } from '../../../shared/survival';
 import { roomId, type Route, type RouteStep, type WorldRoom } from '../../../shared/world';
 import type { Traveller } from '../../world/Router';
 import { WorldGraph } from '../../world/WorldGraph';
-import { lairRunner, runRiskOf, type RunRiskParts } from '../runRisk';
+import { lairRunner, runRiskOf, type RunRiskParts } from '../../world/runRisk';
 import { chancesOf, withChances } from '../routeChances';
 
 const room = (id: string, lair?: string): WorldRoom =>

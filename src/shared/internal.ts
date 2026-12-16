@@ -2520,6 +2520,14 @@ const TUNING_DEFAULTS = {
      */
     routeWorkerIdleMs: 120_000,
     /**
+     * How long a route read for the route panel may hold main's thread before
+     * it is planned on the route worker instead (`routeReadHandlers`). Most
+     * reads end inside it and answer with no hop: 1 to 12 ms for the ways the
+     * panel opens on, on orohost. One read held the hosted client's sockets
+     * 8.2 s (2026-12-16 UTC).
+     */
+    routeReadMainMs: 50,
+    /**
      * Converted realms kept on disk. Editing a realm leaves the old conversion
      * behind, which makes going back free and was unbounded until this.
      */

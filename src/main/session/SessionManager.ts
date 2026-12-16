@@ -100,7 +100,7 @@ import { LinkWatch } from './LinkWatch';
 import { acknowledges, type Block } from '../../shared/blocks';
 import { joinedMembers, type CharacterState, type SessionPhase } from '../../shared/character';
 import { wireItem } from '../../shared/entities';
-import type { Traveller, WorldGraph } from '../world/WorldGraph';
+import type { WorldGraph } from '../world/WorldGraph';
 import { Errands, type LegOptions } from './Errands';
 import { Claims, type SettledBy } from './Claims';
 import { Fumbles } from './Fumbles';
@@ -2985,14 +2985,14 @@ export class SessionManager {
     return this.automationConfig.loops;
   }
 
-  /** What this character costs to move, as the router prices it. See `Errands.travellerNow`. */
-  travellerNow(state: CharacterState): Traveller {
-    return this.errands.travellerNow(state);
-  }
-
   /** A walk (or a leg of another `kind`) between two rooms. See `Errands.routeBetween`. */
   leg(from: RoomId, to: RoomId, options: LegOptions = {}): Route | string {
     return this.errands.routeBetween(from, to, options.kind ?? 'walk', options);
+  }
+
+  /** The route panel's read of a walk, held to a time on this thread and planned off it past that. See `Errands.routeWithin`. */
+  get routeReads(): Pick<Errands, 'routeWithin' | 'routeReadAsk' | 'routeReadDone'> {
+    return this.errands;
   }
 
   /** What a lap's leg costs to move, and what one is planned with off main's thread. See `Errands.lapTraveller`. */
