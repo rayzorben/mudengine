@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { EquipmentManager, type EquipmentSources } from '../EquipmentManager';
 import { CommandQueue } from './../CommandQueue';
 import { tuning } from '../../app/tuning';
+import { t } from '../../app/i18n';
 import type { DecisionKind } from '../../../shared/decisionSettings';
 import {
   EMPTY_CHARACTER,
@@ -259,6 +260,44 @@ describe('which kit to be in', () => {
     manager.onCharacter(state, true);
     expect(notices.filter((line) => line.includes('brown leather boots'))).toHaveLength(1);
   });
+
+  /* Cretin's sold sash of the learned, said at every meditation (OCI log of 2026-12-16 UTC). */
+  it('says a missing item once across changes of set, and again only after the pack held it', () => {
+    const manager = make();
+    const said = (): number =>
+      notices.filter((line) => line.includes('brown leather boots')).length;
+    const without = standing([worn('lifestealer', WEAPON_HAND)]);
+    manager.onCharacter(without, true);
+    expect(said()).toBe(1);
+    manager.onCharacter(without, false);
+    manager.onCharacter(without, true);
+    expect(said()).toBe(1);
+    manager.onCharacter(standing([carried('brown leather boots')]), false);
+    manager.onCharacter(without, true);
+    expect(said()).toBe(2);
+  });
+
+  /*
+   * The default set (the user, 2026-12-15): the kit worn in a fight, a lap's
+   * included, and put back once nothing else applies.
+   */
+  it('wears the default set in a lap’s fight and once the moving set no longer applies', () => {
+    const sets: GearSet[] = [
+      { name: 'Moving', when: 'moving', mob: '', wear: ['brown leather boots'] },
+      { name: 'Default', when: 'default', mob: '', wear: ['plate boots', 'lifestealer'] }
+    ];
+    const manager = make(gear({ sets }));
+    const walking = [
+      worn('brown leather boots', 'Feet'),
+      worn('lifestealer', WEAPON_HAND),
+      carried('plate boots')
+    ];
+    manager.onCharacter(standing(walking), true);
+    expect(sent).toEqual([]);
+    manager.onCharacter(fighting('kobold', walking), true);
+    expect(sent).toEqual(['wear plate boots']);
+    expect(notices).toContain(t('automation.gear.wearing', { set: 'Default' }));
+  });
 });
 
 /*
@@ -330,7 +369,7 @@ describe('the fight a wear breaks', () => {
     });
   const boots: GearSet[] = [
     { name: 'Moving', when: 'moving', mob: '', wear: ['brown leather boots'] },
-    { name: 'Fighting', when: 'fighting', mob: '', wear: ['plate boots'] }
+    { name: 'Default', when: 'default', mob: '', wear: ['plate boots'] }
   ];
   let quarry: boolean;
   const signs = { quarry: () => quarry, monsterSwung: () => false };
@@ -338,7 +377,7 @@ describe('the fight a wear breaks', () => {
     quarry = true;
   });
 
-  it('keeps the fighting set on through the Off its own wear causes', () => {
+  it('keeps the default set on through the Off its own wear causes', () => {
     const manager = make(gear({ sets: boots }), { signs });
     const walking = [worn('brown leather boots', 'Feet'), carried('plate boots')];
     manager.onCharacter(swinging('angry fachan', walking, 'angry fachan'), true);
@@ -666,13 +705,13 @@ describe('the resting set', () => {
 });
 
 /*
- * MegaMUD's Pre/Post Meditate as a set (todo 860). A `wear` leaves meditation
+ * Meditating is resting for mana (the user, 2026-12-15). A `wear` leaves meditation
  * alone (orohost wire, Vaelor 2026-11-05), so the set goes on while the
  * character meditates and the ring it replaced comes back once it is awake.
  */
-describe('the meditating set', () => {
+describe('the mana set while meditating', () => {
   const withMed = gear({
-    sets: [{ name: 'Meditating', when: 'meditating', mob: '', wear: ['lightstone ring'] }]
+    sets: [{ name: 'Resting for Mana', when: 'resting-mana', mob: '', wear: ['lightstone ring'] }]
   });
   const ring = { 'lightstone ring': 'Finger', 'copper ring': 'Finger' };
   const slotOf = (name: string): string | null =>
@@ -714,7 +753,7 @@ describe('the meditating set', () => {
   });
 
   /* Meditation is for mana, so the health set stays off (the control). */
-  it('puts a mana resting set on while meditating where no meditating set is written', () => {
+  it('puts a mana resting set on while meditating and not the health set', () => {
     const rest = (when: GearSet['when']): GearConfig =>
       gear({ sets: [{ name: 'Resting', when, mob: '', wear: ['lightstone ring'] }] });
     make(rest('resting-mana'), { slotOf }).onCharacter(as({ meditating: true }), false);
@@ -1176,14 +1215,15 @@ describe('the armour the room calls for', () => {
     expect(sent).toEqual([]);
   });
 
-  it('gives way to a set the player wrote for the slot', () => {
-    const sets: GearSet[] = [{ name: 'Fight', when: 'fighting', mob: '', wear: ['leather tunic'] }];
-    const state = {
-      ...at(1, 2, [worn('leather tunic', 'Torso'), carried('skirts of flame')]),
-      inCombat: true
-    };
-    make(gear({ sets }), placeSources(20)).onCharacter(state, false);
+  it('gives way to a set the player wrote for the slot, and goes over the default set', () => {
+    const tunic = (when: GearSet['when']): GearConfig =>
+      gear({ sets: [{ name: 'Tunic', when, mob: '', wear: ['leather tunic'] }] });
+    const state = at(1, 2, [worn('leather tunic', 'Torso'), carried('skirts of flame')]);
+    make(tunic('moving'), placeSources(20)).onCharacter(state, true);
     expect(sent).toEqual([]);
+    // The room's armour goes over the default set.
+    make(tunic('default'), placeSources(20)).onCharacter(state, true);
+    expect(sent).toEqual(['wear skirts of flame']);
   });
 
   it('dresses for the room with gear sets off, and not with its own switch off', () => {

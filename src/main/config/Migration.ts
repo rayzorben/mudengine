@@ -75,6 +75,7 @@ import { DEFAULT_LOW_LIVES } from '../../shared/lives';
 import { DEFAULT_RECONNECT_TRIES } from '../../shared/profiles';
 import { THEMES, type ThemeId } from '../../shared/themes';
 import { FOUND_HIDING } from '../../shared/players';
+import { sameItem } from '../../shared/items';
 
 export interface MigrationOptions {
   home: Home;
@@ -371,6 +372,8 @@ function migrateAll(options: MigrationOptions): void {
   statedLineOnEnter(home, note, options.template);
   theThemeFollowsTheSystem(home, note, options.template);
   theSetsLostAlways(home, note, options.template);
+  // After `theSetsLostAlways`, which replaces an older paragraph with the template's.
+  theFightingSetBecameTheDefault(home, note, options.template);
   pinTheGoToButton(home, note);
   theSneakGiveUpWent(home, note);
   statedTheSneakWait(home, note, options.template);
@@ -6713,6 +6716,111 @@ function theSetsLostAlways(
       split.length === 1
         ? t('notices.migration.gearSets.resting.one', params)
         : t('notices.migration.gearSets.resting.many', params)
+    );
+  }
+}
+
+/** Only the shipped paragraph above `automation.gear` that still lists a meditating set holds this. */
+const SHIPPED_MEDITATING_SET = '`meditating` or `fighting`';
+
+/**
+ * The Fighting set became the Default set and the Meditating set part of
+ * Resting for Mana (the user, 2026-12-15).
+ *
+ * A `fighting` set naming no monster becomes `default`: it was worn in every
+ * fight, and the default kit is the fighting kit. A `meditating` set's items
+ * join the first `resting-mana` set's, or the set becomes that set where the
+ * file has none. The shipped paragraph above the block is replaced where it
+ * still lists `meditating`. Idempotent: no blank-monster fighting set or
+ * meditating set is left in a file that was moved.
+ */
+function theFightingSetBecameTheDefault(
+  home: Home,
+  note: (message: string) => void,
+  template: string | undefined
+): void {
+  const fresh = templateCommentAt(template, ['automation', 'gear']);
+  const defaulted: string[] = [];
+  const merged: string[] = [];
+  const said = (list: string[], file: string): void => {
+    if (!list.includes(file)) list.push(file);
+  };
+
+  for (const file of everySettingsFile(home)) {
+    edit(file, (document) => {
+      const automation = document.get('automation', true);
+      if (!isMap(automation)) return false;
+      let changed = false;
+      const pair = automation.items.find((item) => keyText(item) === 'gear');
+      if (
+        fresh !== undefined &&
+        pair !== undefined &&
+        isScalar(pair.key) &&
+        pair.key.commentBefore?.includes(SHIPPED_MEDITATING_SET) === true
+      ) {
+        pair.key.commentBefore = fresh;
+        changed = true;
+      }
+      const sets = document.getIn(['automation', 'gear', 'sets'], true);
+      if (!isSeq(sets)) return changed;
+      const maps = sets.items.filter((set): set is YAMLMap => isMap(set));
+      for (const set of maps) {
+        if (set.get('when') !== 'fighting' || String(set.get('mob') ?? '').trim().length > 0) {
+          continue;
+        }
+        set.set('when', 'default');
+        said(defaulted, file);
+      }
+      let mana = maps.find((set) => set.get('when') === 'resting-mana');
+      const kept: unknown[] = [];
+      for (const set of sets.items) {
+        if (!isMap(set) || set.get('when') !== 'meditating') {
+          kept.push(set);
+          continue;
+        }
+        said(merged, file);
+        const into = mana?.get('wear', true);
+        const wear = set.get('wear', true);
+        if (mana === undefined || !isSeq(into)) {
+          set.set('when', 'resting-mana');
+          kept.push(set);
+          mana = set;
+          continue;
+        }
+        // The player's note above the folded set goes with its items.
+        if (set.commentBefore != null) {
+          mana.commentBefore = [mana.commentBefore, set.commentBefore]
+            .filter((each) => each != null)
+            .join('\n');
+        }
+        for (const item of isSeq(wear) ? wear.items : []) {
+          const name = String(isScalar(item) ? item.value : item);
+          const has = into.items.some((each) =>
+            sameItem(String(isScalar(each) ? each.value : each), name)
+          );
+          if (!has) into.add(name);
+        }
+      }
+      if (!defaulted.includes(file) && !merged.includes(file)) return changed;
+      sets.items = kept;
+      return true;
+    });
+  }
+
+  if (defaulted.length > 0) {
+    const params = { count: defaulted.length, fileList: defaulted.join(', ') };
+    note(
+      defaulted.length === 1
+        ? t('notices.migration.gearSets.default.one', params)
+        : t('notices.migration.gearSets.default.many', params)
+    );
+  }
+  if (merged.length > 0) {
+    const params = { count: merged.length, fileList: merged.join(', ') };
+    note(
+      merged.length === 1
+        ? t('notices.migration.gearSets.meditating.one', params)
+        : t('notices.migration.gearSets.meditating.many', params)
     );
   }
 }

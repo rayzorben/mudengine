@@ -14013,12 +14013,6 @@ button.gear-tile {
   text-align: left;
 }
 
-/* Worn Now is read, not pressed: the slots keep their ink. */
-button.gear-tile:disabled {
-  cursor: default;
-  opacity: 1;
-}
-
 button.gear-tile[data-swap='true'] {
   border-color: color-mix(in srgb, var(--accent) 55%, transparent);
   background: color-mix(in srgb, var(--accent) var(--tone-weak), var(--ink-raised));
@@ -14073,11 +14067,45 @@ button.gear-tile[aria-pressed='true'] {
   background: color-mix(in srgb, var(--text-lo) var(--tone-weak), transparent);
 }
 
-button.gear-clear {
+button.gear-clear,
+button.gear-fill {
   display: inline-flex;
   align-items: center;
   align-self: flex-start;
   gap: 4px;
+}
+
+/* An item a set names and the inventory lacks: amber, on the slot, the rail and a line. */
+button.gear-tile[data-missing='true'] {
+  border-color: color-mix(in srgb, var(--pending) 70%, transparent);
+  background: color-mix(in srgb, var(--pending) var(--tone-weak), var(--ink-raised));
+}
+
+.gear-tile-missing,
+.gear-missing-note {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--pending);
+}
+
+.gear-tile-missing {
+  font-size: var(--font-micro);
+}
+
+.gear-missing-note {
+  margin: 0;
+  padding: 6px 10px;
+  border-radius: var(--r-control);
+  background: color-mix(in srgb, var(--pending) var(--tone-weak), transparent);
+}
+
+.gear-count[data-missing='true'] {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  background: color-mix(in srgb, var(--pending) var(--tone-strong), transparent);
+  color: var(--pending);
 }
 
 /* How a banded row fights its monster (todo 816): the spell takes what the

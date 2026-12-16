@@ -3661,7 +3661,8 @@ function normalizeAutomation(value: unknown, looping: ReadonlySet<string>): Auto
  * The kits, parsed at the boundary like every other list here: a set with no
  * name or nothing to wear is dropped (a kit naming nothing dresses nobody), a
  * `when` the table does not know is dropped — the closed union's runtime
- * half — and a blank `mob` is *any monster* rather than a refusal.
+ * half — and so is a fighting set naming no monster, since a fight with any
+ * monster is the default set's (`Migration.theFightingSetBecameTheDefault`).
  */
 /** The gear block's whole-number bounds, for the file and the settings screen. */
 export const GEAR_RANGES = {
@@ -3684,7 +3685,10 @@ export function normalizeGear(value: unknown): GearConfig {
         .map((each) => str(each, ''))
         .filter((each) => each.length > 0);
       if (wear.length === 0) return [];
-      return [{ name, when, mob: str(entry['mob'], ''), wear }];
+      const mob = when === 'fighting' ? str(entry['mob'], '').trim() : '';
+      // A fighting set names its monster; any monster is the default set.
+      if (when === 'fighting' && mob.length === 0) return [];
+      return [{ name, when, mob, wear }];
     }),
     offRound: {
       item: str(offRound['item'], ''),

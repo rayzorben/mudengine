@@ -6,7 +6,10 @@ import NameCombo from './NameCombo';
 import { t } from '../lib/i18n';
 import {
   choicesFor,
+  DEFAULT_SITUATION,
+  filledFromWorn,
   layOut,
+  missingFrom,
   replacedBy,
   sameSituation,
   setFor,
@@ -33,16 +36,19 @@ export interface GearSetBodyProps {
 }
 
 const WHEN_ICON: Record<GearWhen, IconName> = {
+  default: 'shirtWorn',
   moving: 'run',
   backstab: 'eyeOff',
   'resting-hp': 'heart',
   'resting-mana': 'bolt',
-  meditating: 'moon',
-  fighting: 'sword'
+  fighting: 'crosshair'
 };
 
-function whenWord(when: GearWhen): string {
-  switch (when) {
+/** What a situation is called on the rail, and what a set made for it is named in the file. */
+function situationWord(at: Situation): string {
+  switch (at.when) {
+    case 'default':
+      return t('settings.gear.whenDefault');
     case 'moving':
       return t('settings.gear.whenMoving');
     case 'backstab':
@@ -51,31 +57,23 @@ function whenWord(when: GearWhen): string {
       return t('settings.gear.whenRestingHp');
     case 'resting-mana':
       return t('settings.gear.whenRestingMana');
-    case 'meditating':
-      return t('settings.gear.whenMeditating');
     case 'fighting':
-      return t('settings.gear.whenFighting');
+      return t('settings.gear.whenFightingMob', { mob: at.mob });
     default: {
-      const unreachable: never = when;
+      const unreachable: never = at.when;
       return unreachable;
     }
   }
 }
 
-/** What a situation is called on the rail, and what a set made for it is named in the file. */
-function situationWord(at: Situation): string {
-  return at.mob.length > 0
-    ? t('settings.gear.whenFightingMob', { mob: at.mob })
-    : whenWord(at.when);
-}
-
 /**
- * The equipment sets on the body (the user, 2026-12-04): the situations down
- * the side, and the chosen one's set drawn over the slots. A slot the set
- * fills shows its item over what is worn there now; a press on a slot offers
- * the carried items that go in it. There is no set for the rest of the time:
- * Worn Now is the inventory's own reading, and what a set replaces goes back
- * on (`wornBefore`).
+ * The equipment sets on the body (the user, 2026-12-15): the situations down
+ * the side, Default first, and the chosen one's set drawn over the slots. A
+ * slot the set fills shows its item over what is worn there now; a press on a
+ * slot offers the carried items that go in it. Default is the kit worn while
+ * fighting and whenever nothing else applies; a slot it leaves empty shows
+ * what is worn there, and Fill From What I'm Wearing writes those in. An item
+ * a set names and the inventory lacks is marked on its slot.
  *
  * The item field stays typable, as every realm list on this screen does: a
  * character out of the realm has no inventory to pick from.
@@ -91,25 +89,25 @@ export default function GearSetBody({
   const [added, setAdded] = useState<string[]>([]);
   const [newMob, setNewMob] = useState('');
   const situations = useMemo(() => situationsOf(sets, added), [sets, added]);
-  /** The situation shown; null is Worn Now. Opens on the first set written. */
-  const [at, setAt] = useState<Situation | null>(
-    () => situations.find((each) => setFor(sets, each) !== undefined) ?? situations[0] ?? null
-  );
+  /** The situation shown. Opens on Default. */
+  const [at, setAt] = useState<Situation>(DEFAULT_SITUATION);
   /** The slot being filled, with the name typed so far, so a half-typed name keeps its place. */
   const [held, setHeld] = useState<{ key: string; item: string } | null>(null);
 
-  const set = at === null ? undefined : setFor(sets, at);
+  const set = setFor(sets, at);
   const wear = set?.wear ?? [];
   const { tiles, other, read } = layOut(wear, choices, held);
-  const picking = at === null ? undefined : tiles.find((tile) => tile.key === held?.key);
+  const picking = tiles.find((tile) => tile.key === held?.key);
   const back = replacedBy(tiles);
+  const missing = missingFrom(wear, choices);
+  const isDefault = at.when === 'default';
+  const fillable = isDefault && tiles.some((tile) => tile.item === null && tile.worn !== null);
 
-  const show = (next: Situation | null): void => {
+  const show = (next: Situation): void => {
     setAt(next);
     setHeld(null);
   };
   const put = (tile: Tile, value: string): void => {
-    if (at === null) return;
     onChange(withItem(sets, at, situationWord(at), tile.item, value));
     setHeld({ key: tile.key, item: value });
   };
@@ -124,30 +122,24 @@ export default function GearSetBody({
   return (
     <div className="gear-body" data-setting="automation.gear.sets">
       <div aria-label={t('settings.gear.situationsAria')} className="gear-rail" role="group">
-        <button
-          aria-pressed={at === null}
-          className="gear-situation"
-          onClick={() => show(null)}
-          type="button"
-        >
-          <Icon name="shirtWorn" />
-          <span>{t('settings.gear.wornNow')}</span>
-        </button>
         {situations.map((each) => {
-          const count = setFor(sets, each)?.wear.length ?? 0;
+          const named = setFor(sets, each)?.wear ?? [];
+          const lacking = missingFrom(named, choices).length > 0;
           return (
             <button
-              aria-pressed={at !== null && sameSituation(at, each)}
+              aria-pressed={sameSituation(at, each)}
               className="gear-situation"
-              data-when={each.mob.length > 0 ? 'monster' : each.when}
+              data-when={each.when === 'fighting' ? 'monster' : each.when}
               key={`${each.when}:${each.mob}`}
               onClick={() => show(each)}
+              title={lacking ? t('settings.gear.missingTitle') : undefined}
               type="button"
             >
-              <Icon name={each.mob.length > 0 ? 'crosshair' : WHEN_ICON[each.when]} />
+              <Icon name={WHEN_ICON[each.when]} />
               <span>{situationWord(each)}</span>
-              <span className="gear-count" data-empty={count === 0}>
-                {count}
+              <span className="gear-count" data-empty={named.length === 0} data-missing={lacking}>
+                {lacking && <Icon name="alertTriangle" />}
+                {named.length}
               </span>
             </button>
           );
@@ -165,14 +157,12 @@ export default function GearSetBody({
         </div>
       </div>
 
-      <div
-        className="gear-side"
-        data-when={at === null ? 'worn' : at.mob.length > 0 ? 'monster' : at.when}
-      >
+      <div className="gear-side" data-when={at.when === 'fighting' ? 'monster' : at.when}>
         <div className="gear-doll">
           {tiles.map((tile) => {
             const shown = tile.item ?? tile.worn;
             const swapped = tile.item !== null;
+            const lacking = tile.item !== null && missing.includes(tile.item);
             return (
               <button
                 aria-label={t('settings.gear.slotAria', {
@@ -181,9 +171,9 @@ export default function GearSetBody({
                 })}
                 aria-pressed={picking?.key === tile.key}
                 className="gear-tile"
+                data-missing={lacking}
                 data-slot={tile.key}
                 data-swap={swapped}
-                disabled={at === null}
                 key={tile.key}
                 onClick={() => setHeld({ key: tile.key, item: tile.item ?? '' })}
                 type="button"
@@ -194,6 +184,12 @@ export default function GearSetBody({
                 </span>
                 {tile.item !== null && tile.worn !== null && !sameItem(tile.worn, tile.item) && (
                   <s className="gear-tile-was">{tile.worn}</s>
+                )}
+                {lacking && (
+                  <span className="gear-tile-missing">
+                    <Icon name="alertTriangle" />
+                    {t('settings.gear.notCarried')}
+                  </span>
                 )}
               </button>
             );
@@ -228,7 +224,7 @@ export default function GearSetBody({
                 <button
                   aria-label={t('settings.gear.otherRemoveAria', { item })}
                   className="quiet"
-                  onClick={() => at !== null && onChange(withItem(sets, at, '', item, ''))}
+                  onClick={() => onChange(withItem(sets, at, '', item, ''))}
                   type="button"
                 >
                   <Icon name="close" />
@@ -238,9 +234,19 @@ export default function GearSetBody({
           </ul>
         )}
 
+        {missing.length > 0 && (
+          <p className="gear-missing-note" role="status">
+            <Icon name="alertTriangle" />
+            <span>
+              {missing.length === 1
+                ? t('settings.gear.missing.one', { items: joinNames(missing) })
+                : t('settings.gear.missing.many', { items: joinNames(missing) })}
+            </span>
+          </p>
+        )}
         <p className="settings-note">
-          {at === null
-            ? t('settings.gear.wornNowNote')
+          {isDefault
+            ? t('settings.gear.defaultNote')
             : back.length === 1
               ? t('settings.gear.goesBack.one', { items: joinNames(back) })
               : back.length > 1
@@ -248,7 +254,18 @@ export default function GearSetBody({
                 : t('settings.gear.pickHint')}
         </p>
         {!read && <p className="settings-note">{t('settings.gear.noInventory')}</p>}
-        {at !== null && set !== undefined && (
+        {fillable && (
+          <button
+            className="quiet gear-fill"
+            onClick={() => onChange(filledFromWorn(sets, tiles, situationWord(at)))}
+            title={t('settings.gear.fillFromWornHint')}
+            type="button"
+          >
+            <Icon name="shirtWorn" />
+            <span>{t('settings.gear.fillFromWorn')}</span>
+          </button>
+        )}
+        {set !== undefined && (
           <button
             className="quiet gear-clear"
             onClick={() => {

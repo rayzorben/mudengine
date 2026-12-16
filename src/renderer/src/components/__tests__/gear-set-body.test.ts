@@ -18,7 +18,8 @@ const CHOICES: GearSetChoices = {
     { name: 'trollskin belt', slot: 'Waist', worn: false },
     { name: 'padded boots', slot: 'Feet', worn: false }
   ],
-  slots: {}
+  // A saved set's item the pack no longer holds, placed by the realm.
+  slots: { 'sash of the mage': 'Waist' }
 };
 
 const probe = mount();
@@ -76,7 +77,7 @@ describe('the equipment sets on the body', () => {
 
   it('keeps one set per situation and drops it with its last item', () => {
     draw([{ name: 'Moving', when: 'moving', mob: '', wear: ['padded boots'] }]);
-    // Opens on the first set written.
+    press(situation('moving'));
     expect(situation('moving').props['aria-pressed']).toBe(true);
     expect(tile('Feet').props['data-swap']).toBe(true);
     press(tile('Feet'));
@@ -106,19 +107,35 @@ describe('the equipment sets on the body', () => {
     ]);
   });
 
-  it('shows what is worn with no situation chosen, and no slot takes a press', () => {
+  /* Default is the fighting kit and what is worn now in one (the user, 2026-12-15). */
+  it('opens on Default with what is worn, and fills its empty slots from it', () => {
     draw([{ name: 'Moving', when: 'moving', mob: '', wear: ['padded boots'] }]);
-    // The control: a slot takes a press while a situation is chosen.
-    expect(tile('Waist').props['disabled']).toBe(false);
-    const [wornNow] = find(
-      (node) =>
-        node.type === 'button' &&
-        node.props['data-when'] === undefined &&
-        node.props['className'] === 'gear-situation'
+    expect(situation('default').props['aria-pressed']).toBe(true);
+    expect(tile('Waist').props['data-swap']).toBe(false);
+    const fill = (): ReactTestInstance | undefined =>
+      find((node) => node.type === 'button' && node.props['className'] === 'quiet gear-fill')[0];
+    const button = fill();
+    if (button === undefined) throw new Error('no fill button is drawn on Default');
+    press(button);
+    expect(saved).toEqual([
+      { name: 'Moving', when: 'moving', mob: '', wear: ['padded boots'] },
+      expect.objectContaining({ when: 'default', mob: '', wear: ['sash of the learned'] })
+    ]);
+    expect(tile('Waist').props['data-swap']).toBe(true);
+    // Every worn slot is named now, so there is nothing left to fill.
+    expect(fill()).toBeUndefined();
+  });
+
+  it('marks an item a set names and the inventory lacks, on its slot and the rail', () => {
+    draw([{ name: 'Mana', when: 'resting-mana', mob: '', wear: ['sash of the mage'] }]);
+    press(situation('resting-mana'));
+    expect(tile('Waist').props['data-missing']).toBe(true);
+    const [count] = find(
+      (node) => node.props['className'] === 'gear-count' && node.props['data-missing'] === true
     );
-    if (wornNow === undefined) throw new Error('Worn Now is not listed');
-    press(wornNow);
-    expect(tile('Waist').props['disabled']).toBe(true);
-    expect(tile('Feet').props['data-swap']).toBe(false);
+    expect(count).toBeDefined();
+    // The control: a carried item is not marked.
+    draw([{ name: 'Mana', when: 'resting-mana', mob: '', wear: ['trollskin belt'] }]);
+    expect(tile('Waist').props['data-missing']).toBe(false);
   });
 });

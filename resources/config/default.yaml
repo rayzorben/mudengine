@@ -1966,19 +1966,20 @@ automation:
   # which is a decision rather than an action -- and one this client can make,
   # because it already knows which of the two is happening.
   #
-  # A set names only the items it swaps in, so `Moving` is one line about
-  # boots. What you had on in those slots is taken off for it and put back on
-  # when the set no longer applies, so the rest of the time needs no set.
+  # The `default` set is your kit: what you wear while fighting, and what goes
+  # back on whenever no other set applies. The other sets name only the items
+  # they swap in, so `Moving` is one line about boots. In a slot the default
+  # set does not name, what a set took off is put back on when it no longer
+  # applies.
   #
-  # `when` is `moving` (a route or a lap under way), `backstab`, `resting-hp`,
-  # `resting-mana`, `meditating` or `fighting` (anything swinging). A fighting
-  # set may add `mob:` to apply against one monster only -- the lap fought with
-  # throwing hammers and the one boss that wants the magic weapon. Most
-  # specific wins, and two sets that match equally are decided by the order
-  # they are written in.
+  # `when` is checked in this order: `moving` (walking a route or a lap
+  # between fights and rests), `resting-mana` (meditating counts), `resting-hp`,
+  # then the default set. A `fighting` set names one monster with `mob:` and
+  # is worn only against it: the one boss that wants the magic weapon. Two
+  # sets for the same situation: the first written is used.
   #
   # A `backstab` set is MegaMUD's backstab weapon as a set: worn between
-  # fights while your opener is `bs`, and swapped for the fighting set once the
+  # fights while your opener is `bs`, and swapped for the default set once the
   # backstab has started the fight. It goes on before the step's `sn`, because
   # wearing anything breaks sneaking, and it is laid over the moving set, so it
   # only needs the weapon. A weapon the game will not backstab with is not put
@@ -1986,17 +1987,13 @@ automation:
   #
   # A `resting-hp` set does what MegaMUD's PreRestCmd did: a ring that raises
   # HP regen, put on before `rest` is sent and taken off at the next step of
-  # a walk. A `resting-mana` set is the same for a rest that is for mana. HP
-  # comes first where both are short, and when HP fills while mana is still
-  # short the mana set goes on in its place: that stands you up once, and
-  # `rest` is sent again. Otherwise nothing is worn while you are resting,
-  # because wearing anything stands you up. The mana set goes on while you
-  # meditate too, where no `meditating` set is written and HP is not short:
-  # meditating ahead of a rest for HP keeps the HP set on.
-  #
-  # A `meditating` set does what MegaMUD's Pre/Post Meditate did. Wearing
-  # does not stop meditation, so it goes on once you are meditating and
-  # comes off when you wake, move or fight.
+  # a walk. A `resting-mana` set is the same for a rest that is for mana, and
+  # for meditating: wearing does not stop meditation, so it goes on once you
+  # are meditating. HP comes first where both are short, and when HP fills
+  # while mana is still short the mana set goes on in its place: that stands
+  # you up once, and `rest` is sent again. Otherwise nothing is worn while you
+  # are resting, because wearing anything stands you up. Meditating ahead of
+  # a rest for HP keeps the HP set on.
   #
   # The off-hand comes off before a two-handed weapon goes on, and the weapon
   # hand is sent before the rest, so coming back the other way frees the hand
@@ -2004,6 +2001,9 @@ automation:
   # `Items.WeaponType`, not a guess from the name.
   #
   #   sets:
+  #     - name: Default
+  #       when: default
+  #       wear: [plate boots, lifestealer, golden chalice]
   #     - name: Moving
   #       when: moving
   #       wear: [brown leather boots]
@@ -2013,9 +2013,6 @@ automation:
   #     - name: Resting for Mana
   #       when: resting-mana
   #       wear: [sparkling pendant]
-  #     - name: Meditating
-  #       when: meditating
-  #       wear: [lightstone ring]
   #     - name: Backstab
   #       when: backstab
   #       wear: [ice crystal falchion]
@@ -2039,7 +2036,8 @@ automation:
     # water the room you stand in deals, from its own spell or its monsters'
     # spells, when it saves at least `resistMinSaved` hit points a round,
     # and put back what it replaced once you are out of it. Weapons are not
-    # swapped, and a set above that names the slot wins. Apart from `enabled`.
+    # swapped. It goes over the default set, and any other set above that
+    # names the slot wins. Apart from `enabled`.
     resists: true
     # Below this many hit points a round saved, the swap is not worth its two
     # `wear` commands: one going in, one coming back out.

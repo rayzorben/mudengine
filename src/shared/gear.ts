@@ -833,29 +833,26 @@ export function equipVerdict(item: ItemEntity, wearer: Wearer, t: UiLookup): Equ
  * order is the precedence and `GEAR_WHENS.indexOf` is what ranks two sets that
  * both match.
  *
- * Six, because six is what the client can answer without guessing: `moving`
- * is a walk or a lap under way, `backstab` is between fights when the next
- * one opens with a backstab (MegaMUD's `BsWeapon`), `resting-hp` and
- * `resting-mana` are a rest wanted or under way for that vital with no step
- * about to go (MegaMUD's `PreRestCmd`, todo 60; split by `RestFor`, the user,
- * 2026-12-04), `meditating` is the character meditating with no step about to
- * go (MegaMUD's Pre/Post Meditate, todo 860), `fighting` is `fightIsRunning`.
- * Resting outranks moving (a walk or lap held for health rests) and backstab,
- * because the walker's `beforeStep` puts either set on before the next step
- * anyway. A `wear` stands a resting character up (`EquipCommand.cs:135,143`),
- * so a resting set goes on before the `rest`; a wear leaves meditation alone
- * (orohost wire, 2026-11-05), so the meditating set goes on once the
- * character is meditating.
- *
- * There is no set for *otherwise* (the user, 2026-12-04): what the character
- * had on before a set went on is what goes back (`displacedBy`).
+ * `default` is the kit itself (the user, 2026-12-15): what is worn while
+ * fighting and whenever nothing else applies, laid under every other set and
+ * never chosen as one. `moving` is a walk or a lap under way with no fight and
+ * no rest, `backstab` is between fights when the next one opens with a
+ * backstab (MegaMUD's `BsWeapon`), `resting-hp` and `resting-mana` are a rest
+ * wanted or under way for that vital with no step about to go (MegaMUD's
+ * `PreRestCmd`, todo 60), meditation being a rest for mana, and `fighting` is
+ * a fight with the one monster the set names. Resting outranks backstab,
+ * because the walker's `beforeStep` puts the backstab set on before the next
+ * step anyway. A `wear` stands a resting character up
+ * (`EquipCommand.cs:135,143`), so a resting set goes on before the `rest`; a
+ * wear leaves meditation alone (orohost wire, 2026-11-05), so the mana set
+ * goes on once the character is meditating.
  */
 export const GEAR_WHENS = [
+  'default',
   'moving',
   'backstab',
   'resting-hp',
   'resting-mana',
-  'meditating',
   'fighting'
 ] as const;
 
@@ -878,12 +875,10 @@ export interface GearSet {
   /** When it applies. See `GEAR_WHENS`. */
   when: GearWhen;
   /**
-   * Only while fighting this monster, keyed as the wire spells it. Blank is
-   * *any* monster.
-   *
-   * The narrowing todo 00 asks for by name: a lap fought with throwing hammers
-   * and one boss that wants the magic weapon. Meaningless off a fighting set,
-   * where it is ignored rather than refused; the form offers it only there.
+   * The monster a `fighting` set is for, keyed as the wire spells it: a lap
+   * fought in the default kit and one boss that wants the magic weapon
+   * (todo 00). A fighting set without one is not kept (`normalizeGear`);
+   * blank and ignored on every other set.
    */
   mob: string;
   /** The items to have on, as the pack lists them. */
@@ -896,12 +891,11 @@ export interface GearSituation {
   moving: boolean;
   /**
    * The vital a rest `Recovery` would ask for is for, where the client may
-   * sit the character down and no step is about to go. A walk held for health
-   * is one. Null is no rest, or one `Recovery` would not ask for.
+   * sit the character down and no step is about to go, meditation being a
+   * rest for mana. A walk held for health is one. Null is no rest, or one
+   * `Recovery` would not ask for.
    */
   resting: RestFor | null;
-  /** The character is meditating and no step is about to go. */
-  meditating: boolean;
   /** `fightIsRunning`, held through the `*Combat Off*` a `wear` causes (`EquipmentManager.fightOn`). */
   fighting: boolean;
   /** The next fight opens with a backstab (`AutoCombat.opensWithBackstab`). */
@@ -911,45 +905,39 @@ export interface GearSituation {
 }
 
 /**
- * Which set applies now, or null.
+ * Which set applies now over the default kit, or null for the default kit.
  *
- * **Most specific wins, and the tie is the list's own order**, so a player who
- * writes two sets for the same situation gets the first one rather than an
- * answer that depends on how the file was sorted. Specificity is a fighting
- * set naming this monster, then `GEAR_WHENS`' order. A fighting character that
- * is also walking is *fighting*: the fight is the thing that decides what the
- * next round costs. A backstab set applies only while nothing is swinging, so
- * the fighting set takes over once the backstab has opened the fight.
+ * The user's order (2026-12-15): moving, then resting for mana, then for
+ * health, then the default kit, which is also the fighting kit. A lap is under
+ * way through its fights and rests, so moving is only the walking between
+ * them. A set naming the monster being fought is the one exception to the
+ * default kit in a fight. A backstab set applies only while nothing is
+ * swinging, so the default kit takes over once the backstab has opened the
+ * fight. Two sets for the same situation: the first written wins.
  */
 export function overlayFor(sets: readonly GearSet[], now: GearSituation): GearSet | null {
   const matches = (set: GearSet): boolean => {
     switch (set.when) {
+      case 'default':
+        return false;
       case 'moving':
-        return now.moving;
+        return now.moving && !now.fighting && now.resting === null;
       case 'resting-hp':
-        // Over a held walk's moving set; a fight stands the character up anyway.
+        // Over a held walk; a fight stands the character up anyway.
         return now.resting === 'hp' && !now.fighting;
       case 'resting-mana':
         return now.resting === 'mana' && !now.fighting;
-      case 'meditating':
-        return now.meditating && !now.fighting;
       case 'backstab':
         return now.backstab && !now.fighting;
-      case 'fighting': {
-        if (!now.fighting) return false;
-        const mob = set.mob.trim();
-        return mob.length === 0 || (now.target !== null && sameItem(now.target, mob));
-      }
+      case 'fighting':
+        return now.fighting && now.target !== null && sameItem(now.target, set.mob.trim());
       default: {
         const unreachable: never = set.when;
         return unreachable;
       }
     }
   };
-  const rank = (set: GearSet): number =>
-    set.when === 'fighting' && set.mob.trim().length > 0
-      ? GEAR_WHENS.length
-      : GEAR_WHENS.indexOf(set.when);
+  const rank = (set: GearSet): number => GEAR_WHENS.indexOf(set.when);
 
   let best: GearSet | null = null;
   for (const set of sets) {
@@ -957,6 +945,16 @@ export function overlayFor(sets: readonly GearSet[], now: GearSituation): GearSe
     if (best === null || rank(set) > rank(best)) best = set;
   }
   return best;
+}
+
+/** The default set: the first written, as two sets for one situation are decided. */
+export function defaultSet(sets: readonly GearSet[]): GearSet | null {
+  return sets.find((set) => set.when === 'default') ?? null;
+}
+
+/** The default kit's items, or none. */
+export function defaultWear(sets: readonly GearSet[]): readonly string[] {
+  return defaultSet(sets)?.wear ?? [];
 }
 
 /**
@@ -995,7 +993,9 @@ export const NO_PLACE: PlaceLayer = { wear: new Map(), putBack: new Map(), again
 
 /**
  * The kit the character should be in: `base`, what the sets took off
- * (`displacedBy`), overlaid by whichever set applies, as slot → item.
+ * (`displacedBy`), under the default set (`defaultWear`), overlaid by
+ * whichever set applies, as slot → item. The default set names the kit
+ * outright, so a slot it fills never waits for what was worn there before.
  *
  * `slotOf` is the realm's answer for a name (`WorldItem.slot`), because a set
  * is written before anything is worn and the slot is what says which of the
@@ -1043,9 +1043,11 @@ export function kitFor(
     return laid;
   };
   // What the place's armour replaced goes back under the base, so a set the
-  // player wrote for that slot wins; the place's own armour goes over it.
+  // player wrote for that slot wins; the place's own armour goes over the
+  // default set, or no slot the default names would ever take it.
   for (const [slot, item] of place.putBack) kit.set(slot, item);
   lay(base);
+  lay(defaultWear(sets));
   for (const [slot, item] of place.wear) kit.set(slot, item);
   const overlay = overlayFor(sets, now);
   // A backstab set holds the weapon for the opening blow, so it is laid over
@@ -1088,7 +1090,9 @@ export function displacedBy(
   slotOf: (name: string) => string | null,
   handsOf: HandsOf = () => null
 ): TakenOff[] {
-  const kit = kitFor(sets, now, slotOf, NO_PLACE, handsOf);
+  // The default set is the kit itself: what it replaces is never owed back.
+  const overlays = sets.filter((set) => set.when !== 'default');
+  const kit = kitFor(overlays, now, slotOf, NO_PLACE, handsOf);
   const slots = new Set([...kit.keys()].map(slotOfKey));
   const held = kit.get(WEAPON_KEY);
   if (held !== undefined && handsOf(held) === 2) slots.add(OFF_HAND.toLowerCase());
@@ -1108,8 +1112,8 @@ export interface TakenOff {
 }
 
 /**
- * What goes back on when no set fills its slot: the kit's base, with no set
- * written for it (the user, 2026-12-04: what was worn before).
+ * What goes back on when no set fills its slot: what was worn before a set
+ * went on, for a slot the default set does not name.
  *
  * `before` is the answer so far. An item stays until it is seen worn again
  * with nothing taking it off, or the pack no longer lists it. What the sets

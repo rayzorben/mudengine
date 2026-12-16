@@ -3,7 +3,7 @@
  * side, and one set laid over the body's slots. Pure, so the component holds
  * only what is selected. See `mudengine-settings` › `parts/pages.md`.
  */
-import { GEAR_WHENS, type GearSet, type GearWhen } from '@shared/gear';
+import type { GearSet, GearWhen } from '@shared/gear';
 import type { GearSetChoices } from '@shared/gearSetChoices';
 import { WORN_SLOT, placesIn, sameItem, sameSlot } from '@shared/items';
 
@@ -38,6 +38,9 @@ export interface Situation {
   mob: string;
 }
 
+/** The default set's situation, where the page opens. */
+export const DEFAULT_SITUATION: Situation = { when: 'default', mob: '' };
+
 /** A monster's name as two sets are told apart by it. */
 const fold = (text: string): string => text.trim().toLowerCase();
 
@@ -46,11 +49,25 @@ export function sameSituation(a: Situation, b: Situation): boolean {
 }
 
 /**
- * The situations to list: the six, then a fighting set for each monster the
+ * The situations down the rail in the order they are checked (the user,
+ * 2026-12-15): the default set first, since it is the kit the others swap
+ * into, then moving, resting for mana and for HP, and backstab. A fighting
+ * set is listed per monster.
+ */
+const RAIL: readonly Exclude<GearWhen, 'fighting'>[] = [
+  'default',
+  'moving',
+  'resting-mana',
+  'resting-hp',
+  'backstab'
+];
+
+/**
+ * The situations to list: the five, then a fighting set for each monster the
  * sets name or the player has just added, each once.
  */
 export function situationsOf(sets: readonly GearSet[], added: readonly string[]): Situation[] {
-  const listed: Situation[] = GEAR_WHENS.map((when) => ({ when, mob: '' }));
+  const listed: Situation[] = RAIL.map((when) => ({ when, mob: '' }));
   const monsters = [
     ...sets.filter((set) => set.when === 'fighting').map((set) => set.mob),
     ...added
@@ -180,6 +197,40 @@ export function withItem(
 /** The sets without any for a situation, a later one the first shadows included. */
 export function withoutSet(sets: readonly GearSet[], at: Situation): GearSet[] {
   return sets.filter((set) => !sameSituation(set, at));
+}
+
+/**
+ * The set's items the inventory does not hold, as named; none while the
+ * inventory is unread, since an unread pack is not an empty one.
+ */
+export function missingFrom(wear: readonly string[], choices: GearSetChoices | null): string[] {
+  const carried = choices?.carried;
+  if (carried == null) return [];
+  return wear.filter(
+    (name) => name.trim().length > 0 && !carried.some((each) => sameItem(each.name, name))
+  );
+}
+
+/**
+ * The default set with what is worn now in each slot it leaves empty, so the
+ * kit it names is what the character has on. Nothing changes while the
+ * inventory is unread.
+ */
+export function filledFromWorn(
+  sets: readonly GearSet[],
+  tiles: readonly Tile[],
+  name: string
+): GearSet[] {
+  const at = DEFAULT_SITUATION;
+  const wear = setFor(sets, at)?.wear ?? [];
+  const added = tiles.flatMap((tile) =>
+    tile.item === null &&
+    tile.worn !== null &&
+    !wear.some((each) => sameItem(each, tile.worn ?? ''))
+      ? [tile.worn]
+      : []
+  );
+  return added.reduce((next, item) => withItem(next, at, name, null, item), [...sets]);
 }
 
 /** What a set replaces: each tile's worn item under a different set item. */

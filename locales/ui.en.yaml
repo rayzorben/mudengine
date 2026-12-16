@@ -546,6 +546,16 @@ notices:
           resting for HP and one for resting for mana.'
         many: 'Each "resting" equipment set in {count} files ({fileList}) is now two with the same
           items, one for resting for HP and one for resting for mana.'
+      default:
+        one: 'The Fighting equipment set in {fileList} is now the Default set. It is worn while
+          fighting and whenever no other set applies.'
+        many: 'The Fighting equipment sets in {count} files ({fileList}) are now Default sets. A
+          Default set is worn while fighting and whenever no other set applies.'
+      meditating:
+        one: 'The Meditating equipment set in {fileList} is now part of Resting for Mana, since
+          meditating is resting for mana.'
+        many: 'The Meditating equipment sets in {count} files ({fileList}) are now part of Resting
+          for Mana, since meditating is resting for mana.'
     logKeeping: '"logging.keepDays: {days}" was added to {file}. Session logs and raw transcripts
       older than that many days are deleted now, and once a day while the client runs. 0 keeps them
       all.'
@@ -7464,11 +7474,13 @@ settings:
     submit: Add realm
   gear:
     legend: Equipment Sets
-    note: A set swaps in only the items it names, and what they replace goes back on when the set
-      no longer applies.
+    note: Default is the gear you fight in, and it goes back on whenever no other set applies.
+      The other sets swap in only the items they name.
     enabled: Auto-Gear
-    enabledHint: 'When on, the sets below are put on and taken off as the situation changes:
-      walking, resting for HP or mana, fighting, or fighting one named monster. The off-hand item comes off before a
+    enabledHint: 'When on, the sets below are put on and taken off as the situation changes,
+      checked in this order: moving, resting for mana (meditating counts), resting for HP, then
+      Default, which is also what you fight in. A set for one named monster is worn when fighting
+      that monster. The off-hand item comes off before a
       two-handed weapon goes on, and the weapon hand goes first, so switching back frees the hand
       before the shield is equipped. With no backstab set written, the carried weapon that
       backstabs hardest is worn for a bs opener and your own weapon goes back for the fight.'
@@ -7512,15 +7524,21 @@ settings:
     weightShockShieldLabel: Shock Shield
     weightShockShieldHint: Damage done back to a monster that hits you.
     situationsAria: When a set applies
-    wornNow: Worn Now
-    wornNowNote: What you have on. Every set starts from it and puts it back.
+    whenDefault: Default
+    defaultNote: Worn while fighting and whenever no other set applies, and put back after one does.
+      A slot left empty shows what you have on there now.
+    fillFromWorn: Fill From What I'm Wearing
+    fillFromWornHint: Puts what you have on now into each empty slot of Default.
     whenMoving: Moving
     whenBackstab: Backstab
     whenRestingHp: Resting for HP
     whenRestingMana: Resting for Mana
-    whenMeditating: Meditating
-    whenFighting: Fighting
     whenFightingMob: 'Fighting {mob}'
+    notCarried: not carried
+    missingTitle: This set names an item you do not carry.
+    missing:
+      one: '{items} is not in your inventory. Pick another item for its slot, or clear it.'
+      many: '{items} are not in your inventory. Pick other items for their slots, or clear them.'
     addMobPlaceholder: A monster to fight
     addMobAria: A monster to add a fighting set for
     addMob: Add

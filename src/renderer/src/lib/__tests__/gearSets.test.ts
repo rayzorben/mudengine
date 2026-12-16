@@ -4,7 +4,9 @@ import {
   BODY,
   BODY_PLACES,
   choicesFor,
+  filledFromWorn,
   layOut,
+  missingFrom,
   replacedBy,
   setFor,
   situationsOf,
@@ -51,24 +53,59 @@ describe('the body', () => {
 });
 
 describe('the situations listed', () => {
-  it('lists the six, then each monster a fighting set or the player names, once', () => {
+  it('lists Default first and the rest in the order checked, then each monster once', () => {
     const sets: GearSet[] = [
       { name: 'Boss', when: 'fighting', mob: 'nasty sandworm', wear: ['nexus spear'] }
     ];
     const listed = situationsOf(sets, ['Nasty Sandworm', 'ice sorceress']);
-    expect(listed.slice(0, GEAR_WHENS.length).map((each) => each.when)).toEqual([...GEAR_WHENS]);
-    expect(listed.slice(GEAR_WHENS.length)).toEqual([
+    const own = GEAR_WHENS.filter((when) => when !== 'fighting');
+    expect(listed.slice(0, own.length).map((each) => each.when)).toEqual([
+      'default',
+      'moving',
+      'resting-mana',
+      'resting-hp',
+      'backstab'
+    ]);
+    // Every situation but a monster's is on the rail.
+    expect(new Set(listed.slice(0, own.length).map((each) => each.when))).toEqual(new Set(own));
+    expect(listed.slice(own.length)).toEqual([
       { when: 'fighting', mob: 'nasty sandworm' },
       { when: 'fighting', mob: 'ice sorceress' }
     ]);
   });
 
-  it('finds the first set of a situation, and a monster set apart from the plain one', () => {
-    const plain: GearSet = { name: 'Fighting', when: 'fighting', mob: '', wear: ['plate boots'] };
+  it('finds the first set of a situation, and a monster set apart from the default one', () => {
+    const plain: GearSet = { name: 'Default', when: 'default', mob: '', wear: ['plate boots'] };
     const boss: GearSet = { name: 'Boss', when: 'fighting', mob: 'Nasty Sandworm', wear: ['a'] };
-    expect(setFor([plain, boss], { when: 'fighting', mob: '' })).toBe(plain);
+    expect(setFor([plain, boss], { when: 'default', mob: '' })).toBe(plain);
     expect(setFor([plain, boss], { when: 'fighting', mob: 'nasty sandworm' })).toBe(boss);
     expect(setFor([plain, boss], { when: 'moving', mob: '' })).toBeUndefined();
+  });
+
+  it('names what the inventory lacks, and nothing off an unread inventory', () => {
+    expect(missingFrom(['trollskin belt', 'sash of the mage'], CHOICES)).toEqual([
+      'sash of the mage'
+    ]);
+    expect(missingFrom(['sash of the mage'], { carried: null, slots: {} })).toEqual([]);
+  });
+
+  it('fills the default set’s empty slots from what is worn, and keeps what it names', () => {
+    const own: GearSet = { name: 'Default', when: 'default', mob: '', wear: ['trollskin belt'] };
+    const sets = [RESTING, own];
+    const filled = filledFromWorn(sets, layOut(own.wear, CHOICES).tiles, 'Default');
+    expect(filled[0]).toBe(RESTING);
+    expect(filled[1]).toEqual({
+      ...own,
+      wear: ['trollskin belt', 'bone charm', 'ruby ring', 'gold ring']
+    });
+    // With no default set written, one is made from what is worn, head to feet.
+    const made = filledFromWorn([RESTING], layOut([], CHOICES).tiles, 'Default');
+    expect(made[1]).toEqual({
+      name: 'Default',
+      when: 'default',
+      mob: '',
+      wear: ['bone charm', 'sash of the learned', 'ruby ring', 'gold ring']
+    });
   });
 });
 

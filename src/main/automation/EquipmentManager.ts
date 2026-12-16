@@ -7,9 +7,9 @@
  * client is already in a position to make: it knows whether a route is under
  * way, whether anything is swinging, and what is being swung at.
  *
- * A set is partial, so the kit is whichever set applies laid over what the
- * sets took off (`wornBefore`), and the plan is the diff against what is
- * worn. The ordering
+ * The kit is the default set, with whichever set applies laid over it and
+ * what the sets took off from a slot the default does not name put back
+ * (`wornBefore`); the plan is the diff against what is worn. The ordering
  * rules — the off-hand coming off before a two-hander, the weapon hand before
  * the rest — are `swapPlan`'s and pure. See `mudengine-automation` § *The kit
  * is a set of sets, chosen by what is happening*.
@@ -32,6 +32,7 @@ import { mobKey } from '../../shared/world';
 import { mobListed } from '../../shared/mobRules';
 import { backstabWorth, derivedBackstabWeapon, withBackstabWeapon } from '../../shared/backstab';
 import {
+  defaultSet,
   displacedBy,
   heldWeapon,
   kitFor,
@@ -97,11 +98,9 @@ const SWAP: DecisionKind = 'weapon-swap';
 const OFF_ROUND: DecisionKind = 'off-round-use';
 
 export class EquipmentManager implements SessionModule {
-  /** The set last dressed for, by name, so an unchanged situation sends nothing. */
-  private wearing: string | null = null;
   /** The commands sent and not yet answered, so one the server swallowed is not resent per line. */
   private readonly asks = new GearAsks();
-  /** Items said to be missing, once each, until the situation changes. */
+  /** Items said to be missing, once each, until the pack holds them again. */
   private readonly saidMissing = new Set<string>();
   /** When the off-round invocation last went out. */
   private invokedAt = 0;
@@ -163,7 +162,6 @@ export class EquipmentManager implements SessionModule {
    * it has never seen.
    */
   reset(): void {
-    this.wearing = null;
     this.asks.clear();
     this.saidMissing.clear();
     this.invokedAt = 0;
@@ -250,7 +248,6 @@ export class EquipmentManager implements SessionModule {
     const now: GearSituation = {
       moving,
       resting: stepping ? null : this.restFor(state),
-      meditating: !stepping && state.vitals.meditating,
       fighting: fight !== null,
       backstab: this.opensWithBackstab(sets),
       target: fight?.target ?? null
@@ -259,20 +256,17 @@ export class EquipmentManager implements SessionModule {
     const layer = this.placing
       ? this.place.layer(state, now.fighting, this.config.resistMinSaved)
       : NO_PLACE;
-    // The place is part of the situation: walking out of the desert and back
-    // in inside the retry floor must still put the armour back on.
-    const name = `${set?.name ?? ''}|${placeKey(layer)}`;
-    if (name !== this.wearing) {
-      /*
-       * The retry floor is not cleared here. The status line still says
-       * `(Resting)` between the step that puts the base kit back and the
-       * `wear` that stands the character up, so the situation reads step,
-       * rest, step, and a clear resent a `wear` whose answer was on its way
-       * (`GearAsks`). A swap the pack has shown is forgotten there, so a
-       * character that fights, walks and fights again is not held by it.
-       */
-      this.saidMissing.clear();
-      this.wearing = name;
+    /*
+     * A missing item is said again only once the pack has held it since:
+     * cleared at every change of set, Cretin's meditating set said its sold
+     * sash of the learned at each meditation (OCI log of 2026-12-16 UTC, 25 times in
+     * sixteen minutes). The retry floor is not cleared at a change of set
+     * either; `GearAsks` forgets a swap the pack has shown.
+     */
+    for (const item of this.saidMissing) {
+      if (state.inventory.items.some((each) => sameItem(each.name, item))) {
+        this.saidMissing.delete(item);
+      }
     }
 
     /*
@@ -310,13 +304,15 @@ export class EquipmentManager implements SessionModule {
     this.sayPlace(layer, state);
     if (kit.size === 0) return;
     const plan = swapPlan(kit, items, tuning().spending.maxGear, handsOf);
+    // With no set applying, what goes on is the default set's.
+    const dressed = set ?? defaultSet(sets);
     // Worn for an attack about to go, it goes when the attack would (`Intent.opensFight`).
-    this.send(plan, bandFor(now, set), set, this.kindOf(set), opening !== null);
+    this.send(plan, bandFor(now, set), dressed, this.kindOf(dressed), opening !== null);
   }
 
   /**
-   * The vital a rest now is for. Meditation is for mana, so a mana set goes
-   * on while meditating where no meditating set is written. A `med` sent
+   * The vital a rest now is for. Meditation is a rest for mana (the user,
+   * 2026-12-15), so the mana set goes on while meditating. A `med` sent
    * ahead of a rest for health (`meditateFirst`) is part of that rest: health
    * comes first there too, or the mana set's own maximum mana is meditated
    * for and four `wear`s go out around every rest (Cretin, 2026-12-12).
@@ -361,7 +357,7 @@ export class EquipmentManager implements SessionModule {
     return this.fight;
   }
 
-  /** The row behind a dressing: the place's armour, the pack's backstab weapon, or a written set. */
+  /** The row behind a dressing: the place's armour, the pack's backstab weapon, or a written set, the default included. */
   private kindOf(set: GearSet | null): DecisionKind {
     if (set === null) return 'place-gear';
     const written = this.config.sets.some((each) => each.when === 'backstab');

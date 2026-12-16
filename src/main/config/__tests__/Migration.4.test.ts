@@ -2930,10 +2930,100 @@ describe('the equipment sets lost always and resting', () => {
     migrate(true);
     const text = fs.readFileSync(at.home.options, 'utf8');
     expect(text).not.toContain('when: always');
-    expect(text).toContain('# `resting-mana`, `meditating` or `fighting`');
+    expect(text).toContain('# `when` is checked in this order');
     expect(setsOf(at.home.options)).toEqual([{ name: 'Moving', when: 'moving', wear: ['boots'] }]);
     expect(notesOf(at.said, 'notices.migration.gearSets.always.one')).toEqual([]);
     expect(notesOf(at.said, 'notices.migration.gearSets.resting.one')).toEqual([]);
+  });
+});
+
+/* The user, 2026-12-15: the Fighting set is the Default set, and meditating is resting for mana. */
+describe('the fighting set became the default set', () => {
+  const setsOf = (file: string): Array<Record<string, unknown>> =>
+    (
+      parse(fs.readFileSync(file, 'utf8')) as {
+        automation: { gear: { sets: Array<Record<string, unknown>> } };
+      }
+    ).automation.gear.sets;
+
+  it('makes the fighting set the default and folds meditating into resting for mana, once', () => {
+    // Cretin's sets on OCI, in their flow style.
+    const file = profile(
+      'cretin',
+      [
+        'automation:',
+        '  gear:',
+        '    enabled: true',
+        '    sets:',
+        '      [',
+        '        { name: Fighting, when: fighting, mob: "", wear: [ Crest of Arlysia ] },',
+        '        { name: Boss, when: fighting, mob: nasty sandworm, wear: [ nexus spear ] },',
+        '        { name: Meditating, when: meditating, mob: "", wear: [ sash of the learned, Bone Necklace ] },',
+        '        { name: Resting for Mana, when: resting-mana, mob: "", wear: [ bone necklace ] }',
+        '      ]',
+        ''
+      ].join('\n')
+    );
+    migrate(true);
+    expect(setsOf(file)).toEqual([
+      { name: 'Fighting', when: 'default', mob: '', wear: ['Crest of Arlysia'] },
+      { name: 'Boss', when: 'fighting', mob: 'nasty sandworm', wear: ['nexus spear'] },
+      {
+        name: 'Resting for Mana',
+        when: 'resting-mana',
+        mob: '',
+        wear: ['bone necklace', 'sash of the learned']
+      }
+    ]);
+    expect(notesOf(at.said, 'notices.migration.gearSets.default.one')).toHaveLength(1);
+    expect(notesOf(at.said, 'notices.migration.gearSets.meditating.one')).toHaveLength(1);
+    const text = fs.readFileSync(file, 'utf8');
+    migrate(true);
+    expect(fs.readFileSync(file, 'utf8')).toBe(text);
+    expect(notesOf(at.said, 'notices.migration.gearSets.default.one')).toEqual([]);
+  });
+
+  it('makes a meditating set the mana set where the file has none', () => {
+    const file = profile(
+      'vaelor',
+      [
+        'automation:',
+        '  gear:',
+        '    sets:',
+        '      - name: Meditating',
+        '        when: meditating',
+        '        wear: [lightstone ring]',
+        ''
+      ].join('\n')
+    );
+    migrate(true);
+    expect(setsOf(file)).toEqual([
+      { name: 'Meditating', when: 'resting-mana', wear: ['lightstone ring'] }
+    ]);
+  });
+
+  it('keeps the note above a meditating set folded into the mana set', () => {
+    const file = profile(
+      'vaelor',
+      [
+        'automation:',
+        '  gear:',
+        '    sets:',
+        '      - name: Mana',
+        '        when: resting-mana',
+        '        wear: [ruby ring]',
+        '      # the ring Vaelor meditates in',
+        '      - name: Meditating',
+        '        when: meditating',
+        '        wear: [lightstone ring]',
+        ''
+      ].join('\n')
+    );
+    migrate(true);
+    expect(setsOf(file)).toEqual([
+      { name: 'Mana', when: 'resting-mana', wear: ['ruby ring', 'lightstone ring'] }
+    ]);
+    expect(fs.readFileSync(file, 'utf8')).toContain('# the ring Vaelor meditates in');
   });
 });
 

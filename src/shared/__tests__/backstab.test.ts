@@ -102,7 +102,6 @@ describe('laying the backstab weapon into the sets', () => {
   const still: GearSituation = {
     moving: false,
     resting: null,
-    meditating: false,
     fighting: false,
     backstab: false,
     target: null
