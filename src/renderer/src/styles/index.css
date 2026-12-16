@@ -9965,16 +9965,24 @@ button.gear-fold:hover:not(:disabled) {
   flex: none;
 }
 
+/* Named once, since the hidden column sizes its tabs by the pill's height. */
+.tab-rail {
+  --exp-pill-line: 1.4;
+  --exp-pill-rim: 1px;
+  --exp-pill-h: calc(var(--font-micro) * var(--exp-pill-line) + 2 * var(--exp-pill-rim));
+}
+
 .tab-rail .exp-pill {
   padding: 0 5px;
-  border: 1px solid color-mix(in srgb, var(--accent) var(--tone-strong), transparent);
+  border: var(--exp-pill-rim) solid
+    color-mix(in srgb, var(--accent) var(--tone-strong), transparent);
   border-radius: var(--r-pill);
   background: var(--ink-raised);
   color: var(--accent);
   font-family: var(--font-mono);
   font-size: var(--font-micro);
   font-variant-numeric: tabular-nums;
-  line-height: 1.4;
+  line-height: var(--exp-pill-line);
   white-space: nowrap;
 }
 
@@ -9983,8 +9991,28 @@ button.gear-fold:hover:not(:disabled) {
   color: var(--text-lo-quiet);
 }
 
+/*
+ * In the hidden column the pill hangs under the circle, over its rim only: at
+ * -80% it covered the lower third of the portrait (user, 2026-12-15). The
+ * circle's grid area spans the tab's three rows and the circle is centred on
+ * the tab, which left 9.9px under it for the 13.9px of pill below the rim
+ * (smoke, 2026-12-15), so the tab is made tall enough for the pill above and
+ * below the circle, and the circle stays centred. The open rail keeps the
+ * pill higher: the room name runs under the circle there.
+ */
+.workspace[data-tabs-hide] > .tab-rail {
+  /* How much of the pill's height hangs below the circle's rim. */
+  --exp-pill-below: 0.8;
+}
+
+/* Every circle's tab, with a pill yet or not, so the tabs stay one height. */
+.workspace[data-tabs-hide] > .tab-rail .tab:has(> .char-badge) {
+  min-height: calc(var(--badge-d) + 2 * var(--exp-pill-below) * var(--exp-pill-h));
+}
+
 .workspace[data-tabs-hide] > .tab-rail .tab > .exp-pill {
   grid-row: 1 / 4;
+  translate: -50% calc((var(--exp-pill-below) - 1) * 100%);
 }
 
 .workspace[data-tabs-hide] > .tab-rail[data-side='right'] .tab > .exp-pill {

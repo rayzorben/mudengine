@@ -642,7 +642,9 @@ const agree = (rows, pick) => Math.max(...rows.map(pick)) - Math.min(...rows.map
               mark: mark ? box(mark) : null,
               tabs: [...document.querySelectorAll('.tab-rail .tab')].map((tab) => {
                 const circle = tab.querySelector(':scope > .char-badge');
-                return { tab: box(tab), circle: circle ? box(circle) : null };
+                const pill = tab.querySelector(':scope > .exp-pill');
+                return { tab: box(tab), circle: circle ? box(circle) : null,
+                         pill: pill ? box(pill) : null };
               })
             };
           })())`)
@@ -702,6 +704,19 @@ const agree = (rows, pick) => Math.max(...rows.map(pick)) - Math.min(...rows.map
           Math.abs(entry.tab.height - closed.tabs[0].tab.height) <= 1
       ),
       'each circle centred on its tab, and every tab one height, so they step evenly',
+      JSON.stringify(closed.tabs)
+    );
+    // The pill hangs under the circle in the hidden column (index.css, `.exp-pill`).
+    check(
+      closed.tabs.some((entry) => entry.pill !== null) &&
+        closed.tabs.every(
+          (entry) =>
+            entry.pill === null ||
+            (entry.circle !== null &&
+              entry.pill.top >= entry.circle.top + entry.circle.height - 4 &&
+              entry.pill.top + entry.pill.height <= entry.tab.top + entry.tab.height + 0.5)
+        ),
+      'each exp/hr pill hangs under its circle, over the rim only, inside its tab',
       JSON.stringify(closed.tabs)
     );
     /*
