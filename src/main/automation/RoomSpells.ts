@@ -8,7 +8,13 @@
  * `mudengine-automation` › `parts/combat.md` › *The room spell*.
  */
 import { t } from '../app/i18n';
-import { canBeFought, healthLeft, standingOf, type CharacterState } from '../../shared/character';
+import {
+  canBeFought,
+  healthLeft,
+  standingOf,
+  type CharacterState,
+  type RoomOccupant
+} from '../../shared/character';
 import type { SpellsConfig } from '../../shared/config';
 import type { NoticeSink } from '../../shared/decisionSettings';
 import { attacksFirst, type MobRule } from '../../shared/mobRules';
@@ -26,6 +32,28 @@ import { resolveSpell, spellCost } from '../../shared/spellcraft';
 import { prowessSheetOf } from '../../shared/verdict';
 import { mobKey, type WorldSpell } from '../../shared/world';
 import type { SpellTarget } from './AttackSpells';
+
+/**
+ * The monsters a room spell is cast for: every one the attack choice would
+ * take on here (`taken`, so `engage` and a row's band and *Not Hostile* decide
+ * as they do for the target), every one that attacks first and so joins, and
+ * every one swinging now. Six green tortoises Cretin's own row named counted
+ * as one, the realm saying they wait to be attacked (the user, 2026-12-15).
+ */
+export function roomCrowd(
+  state: CharacterState,
+  rules: readonly MobRule[],
+  taken: readonly RoomOccupant[]
+): RoomOccupant[] {
+  const standing = standingOf(state);
+  return state.room.occupants.filter(
+    (who) =>
+      canBeFought(who) &&
+      (taken.includes(who) ||
+        attacksFirst(who, standing, rules) === true ||
+        state.combat.attackers.some((name) => mobKey(name) === mobKey(who.name)))
+  );
+}
 
 export class RoomSpells {
   /** Debuffs cast this fight, by the book's spelling: one cast a fight (`Spell.cs:1046`). */
@@ -72,12 +100,12 @@ export class RoomSpells {
    * setting off is none. Ahead of them all goes a cheaper room spell whose one
    * cast leaves no monster standing at `killConfidence` (`cheapestRoomKill`):
    * Cretin's mana storm after a spirit horde has hurt the bats (the user,
-   * 2026-12-15).
+   * 2026-12-15). `crowd` is `roomCrowd`.
    */
   candidates(
     state: CharacterState,
     typed: string,
-    rules: readonly MobRule[],
+    crowd: readonly RoomOccupant[],
     target: SpellTarget
   ): string[] {
     const first = typed.length > 0 ? [typed] : [];
@@ -85,7 +113,7 @@ export class RoomSpells {
     if (!this.spells.autoChoose || caster === null) return first;
     // The book's spelling, so a short `areaAttack` (`fbal`) is not ranked a second time.
     const excluded = new Set(first.map((spell) => bookName(spell, state)));
-    const monsters = this.monstersOf(state, rules, target);
+    const monsters = monstersOf(state, crowd, target);
     const ranked = [
       ...first,
       ...rankRoomSpells(caster, monsters, excluded).map((c) => c.spell.name)
@@ -152,7 +180,7 @@ export class RoomSpells {
   debuffFirst(
     state: CharacterState,
     room: string,
-    rules: readonly MobRule[],
+    crowd: readonly RoomOccupant[],
     target: SpellTarget,
     allowed: (spell: string) => boolean
   ): DebuffChoice | null {
@@ -165,7 +193,7 @@ export class RoomSpells {
     const choice = chooseDebuff({
       caster,
       room: { realm, cost: spellCost(found) },
-      monsters: this.monstersOf(state, rules, target),
+      monsters: monstersOf(state, crowd, target),
       excluded
     });
     if (choice === null) return null;
@@ -196,43 +224,35 @@ export class RoomSpells {
       family
     };
   }
+}
 
-  /**
-   * The monsters a room spell lands on that count: the target first, then
-   * every other that is in this fight or would join it, as the crowd is
-   * counted (`countThreats`), each with what the realm says of it.
-   */
-  private monstersOf(
-    state: CharacterState,
-    rules: readonly MobRule[],
-    target: SpellTarget
-  ): ChoiceTarget[] {
-    const standing = standingOf(state);
-    // The target's own entry is left out once: a room can list several of the same name.
-    const own = state.room.occupants.findIndex(
-      (who) => who.kind === 'mob' && mobKey(who.name) === mobKey(target.name)
-    );
-    const others = state.room.occupants.filter(
-      (who, index) =>
-        canBeFought(who) &&
-        index !== own &&
-        (attacksFirst(who, standing, rules) === true ||
-          state.combat.attackers.some((name) => mobKey(name) === mobKey(who.name)))
-    );
-    // The fight's estimate for the name where it has one: a room spell lands on all of them.
-    const left = (name: string, fallback: number | null): number | null =>
-      healthLeft(state.combat.healthHere[mobKey(name)] ?? null) ?? fallback;
-    const of = (entity: SpellTarget['entity'], remaining: number | null): ChoiceTarget => ({
-      remaining,
-      magicRes: entity?.magicResist ?? null,
-      abilities: entity?.abilities,
-      nature: entity?.nature
-    });
-    return [
-      of(target.entity, left(target.name, target.remaining)),
-      ...others.map((who) => of(who.mob ?? null, left(who.name, who.mob?.hp ?? null)))
-    ];
-  }
+/**
+ * The monsters a room spell lands on that count: the target first, then every
+ * other in `crowd` (`roomCrowd`), each with what the realm says of it.
+ */
+function monstersOf(
+  state: CharacterState,
+  crowd: readonly RoomOccupant[],
+  target: SpellTarget
+): ChoiceTarget[] {
+  // The target's own entry is left out once: a room can list several of the same name.
+  const own = crowd.findIndex(
+    (who) => who.kind === 'mob' && mobKey(who.name) === mobKey(target.name)
+  );
+  const others = crowd.filter((_, index) => index !== own);
+  // The fight's estimate for the name where it has one: a room spell lands on all of them.
+  const left = (name: string, fallback: number | null): number | null =>
+    healthLeft(state.combat.healthHere[mobKey(name)] ?? null) ?? fallback;
+  const of = (entity: SpellTarget['entity'], remaining: number | null): ChoiceTarget => ({
+    remaining,
+    magicRes: entity?.magicResist ?? null,
+    abilities: entity?.abilities,
+    nature: entity?.nature
+  });
+  return [
+    of(target.entity, left(target.name, target.remaining)),
+    ...others.map((who) => of(who.mob ?? null, left(who.name, who.mob?.hp ?? null)))
+  ];
 }
 
 /** The book's name for a configured spell, or the word as typed when the book has none. */

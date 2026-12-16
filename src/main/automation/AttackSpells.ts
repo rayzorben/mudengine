@@ -14,17 +14,17 @@
  */
 import { CastsInFlight } from './CastsInFlight';
 import { canPayFor } from './mana';
-import { countMobs, countThreats } from './RuleEngine';
+import { countMobs } from './RuleEngine';
 import { DrainWhenHurt } from './DrainWhenHurt';
 import { killCasting } from './killCasting';
 import { RoomPrecast } from './RoomPrecast';
-import { RoomSpells } from './RoomSpells';
+import { roomCrowd, RoomSpells } from './RoomSpells';
 import { SpellHold, spellTargetRow } from './SpellHold';
 import { UnnamedCasts, type UnnamedSpell } from './UnnamedCasts';
 import { t } from '../app/i18n';
 import { castAimedAt, typedCast } from '../../shared/aim';
 import type { Block } from '../../shared/blocks';
-import { sameVisit, type CharacterState } from '../../shared/character';
+import { sameVisit, type CharacterState, type RoomOccupant } from '../../shared/character';
 import type { DecisionKind, NoticeSink } from '../../shared/decisionSettings';
 import { attackChain } from './attackChain';
 import { BREAK } from '../../shared/commands';
@@ -186,7 +186,9 @@ export class AttackSpells {
     private readonly realmLore: AttackSpellLore = NO_ATTACK_SPELL_LORE,
     realmSpellById: (id: number) => WorldSpell | null = () => null,
     /** How long a cast waits for its answer (`AutoCombat.engageCooldown`); omitted, for good. */
-    private readonly answerWithin: () => number = () => Number.POSITIVE_INFINITY
+    private readonly answerWithin: () => number = () => Number.POSITIVE_INFINITY,
+    /** The monsters the attack choice would take on here (`AutoCombat.takenOn`), counted in the room spell's crowd. */
+    private readonly takenOn: (state: CharacterState) => readonly RoomOccupant[] = () => []
   ) {
     this.inFlight = new CastsInFlight(
       (spell) => spellingsOf(spell, this.book, realmSpell),
@@ -774,7 +776,7 @@ export class AttackSpells {
      * MultAttack. Its own mana floor, never below the single-target one; never
      * while a monster the realm is sure is good stands here, since a room
      * spell hits it too and the ten evil points are spent unasked; and the
-     * crowd is threats (what is in this fight or would join it), never
+     * crowd is what this fight takes on or would join it (`roomCrowd`), never
      * `countMobs`, which counts a shopkeeper and a guard dog alike.
      */
     const room = this.roomSpell(
@@ -844,11 +846,12 @@ export class AttackSpells {
     const costly = state.room.occupants.some(
       (who) => who.kind === 'mob' && who.costly === 'always'
     );
-    const crowd = Math.max(countThreats(state, this.rules), state.combat.attackers.length);
+    const crowd = roomCrowd(state, this.rules, this.takenOn(state));
     const floor = Math.max(this.spells.areaMinMana, this.spells.minMana);
-    if (costly || crowd < this.spells.areaMinMobs || !above(floor)) return null;
+    const counted = Math.max(crowd.length, state.combat.attackers.length);
+    if (costly || counted < this.spells.areaMinMobs || !above(floor)) return null;
     const candidates = ranked
-      ? this.room.candidates(state, area, this.rules, target)
+      ? this.room.candidates(state, area, crowd, target)
       : area.length > 0
         ? [area]
         : [];
@@ -864,7 +867,7 @@ export class AttackSpells {
       const debuff = this.room.debuffFirst(
         state,
         spell,
-        this.rules,
+        crowd,
         target,
         // `usable` holds this fight's refusals; the realm's are `chooseDebuff`'s (`spellReaches`).
         (name) =>

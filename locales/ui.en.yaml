@@ -7667,8 +7667,9 @@ settings:
     areaMinManaHint: The area spell costs the most, so its minimum is the higher of this and the
       normal mana minimum. 0 uses the normal minimum alone.
     areaMinManaLabel: AE Not Below %
-    areaMinMobsHint: 'The number of targets at which the area spell is chosen: monsters in this
-      fight or about to join it, never a shopkeeper.'
+    areaMinMobsHint: 'The number of monsters at which the area spell is chosen: every one you would
+      attack, one that attacks on sight, or one fighting you. Monsters to Attack and your monster
+      rows decide, so a shopkeeper never counts.'
     areaMinMobsLabel: AE Min Monsters
     areaPrecastHint: A spell such as flash, cast once a room before the area spell. It is cast each
       round until one succeeds, and again in the next room or once this room has no monsters left.

@@ -2031,6 +2031,32 @@ describe('a weapon that cannot hurt the monster', () => {
     expect(refusals()).toEqual([]);
   });
 
+  /* The room spell's crowd is the attack choice's; asked from the spell path, it must not ask the spell path back. */
+  it('opens three golems the hand cannot hurt on the room spell', () => {
+    const spells = {
+      ...DEFAULT_CONFIG.automation.spells,
+      attack: 'harm',
+      areaAttack: 'pclo',
+      areaMinMobs: 3,
+      areaMinMana: 0,
+      areaPrecast: '',
+      autoChoose: false,
+      minMana: 0
+    };
+    const auto = make(combat(), true, spells, undefined, undefined, undefined, undefined, {
+      reach: () => ({ kind: 'cannot' })
+    });
+    const mana = { ...EMPTY_CHARACTER.vitals, mana: 40, manaMax: 100, manaType: 'MA' as const };
+    const golems = Array.from({ length: 3 }, () => mob('stone golem', 'hostile'));
+    auto.onCharacter({
+      ...holding('club'),
+      vitals: mana,
+      room: { ...EMPTY_CHARACTER.room, occupants: golems }
+    });
+    drain();
+    expect(sent).toEqual(['pclo']);
+  });
+
   it('stops attacking once the server says the hand has no effect, until the hand changes', () => {
     const auto = reaching({ kind: 'unknown' });
     auto.onCharacter(holding('club'));

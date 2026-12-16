@@ -251,15 +251,27 @@ export interface AutoCombatEvents extends AttackSpellEvents {
  * decision to explain — an empty room.
  */
 type Choice =
-  | { target: string; because: string; considered?: undefined; why?: undefined; waited?: undefined }
+  | {
+      target: string;
+      because: string;
+      /** Every monster this fight would take on, guards drawn in included: an unweighed `choose`'s (`ChooseMode`). */
+      taken?: readonly RoomOccupant[];
+      considered?: undefined;
+      why?: undefined;
+      waited?: undefined;
+    }
   | {
       target: null;
       because?: undefined;
+      taken?: undefined;
       considered: string;
       why: string;
       /** The first monster held back only by its row's wait (`waitingOn`). */
       waited?: MobWaited;
     };
+
+/** What `choose` answers: the target weighed, whether one would be opened on, or the fight's crowd. */
+type ChooseMode = 'weighed' | 'quarry' | 'crowd';
 
 /** The leader's fight to join: one monster, or the whole room when the leader attacked everyone in it. */
 type Assist = { kind: 'mob'; name: string; leader: string } | { kind: 'room'; leader: string };
@@ -647,7 +659,8 @@ export class AutoCombat implements SessionModule {
       realmClass,
       spellLore,
       realmSpellById,
-      () => this.engageCooldown
+      () => this.engageCooldown,
+      (state) => this.choose(state, 'crowd')?.taken ?? []
     );
     this.spell.configure(undefined, config.mobRules);
     this.last = new AttackLast(this.party, { notice: (m, d) => this.events.notice?.(m, d) });
@@ -1694,7 +1707,7 @@ export class AutoCombat implements SessionModule {
     // keeps a `stopToKill` one: missing, a room too small to open in held a
     // walk's beat and held `AutoSearch` for as long as the monster stood.
     // Unweighed: every fight sign asks this on every line, and which monster is not its question.
-    return (this.choose(state, false)?.target ?? null) !== null;
+    return (this.choose(state, 'quarry')?.target ?? null) !== null;
   }
 
   /**
@@ -1921,10 +1934,16 @@ export class AutoCombat implements SessionModule {
    * the trace can say *`thug` — the realm does not say it attacks first*
    * rather than leaving somebody to guess between four settings.
    *
-   * With `weighed` false the answer is whether a monster would be opened on:
-   * the target is the first candidate and nothing is weighed (`quarry`).
+   * At `quarry` the answer is whether a monster would be opened on: the
+   * target is the first candidate and nothing is weighed. At `crowd` it is
+   * which monsters this fight takes on (`taken`, the room spell's crowd): the
+   * opening-only gates (a row's wait, `minMobs`, what the kit cannot hurt)
+   * are skipped, since a fight once opened is fought out below them and a
+   * room spell is no weapon swing; the reach gate asks the spell path, which
+   * asks this.
    */
-  private choose(state: CharacterState, weighed = true): Choice | null {
+  private choose(state: CharacterState, mode: ChooseMode = 'weighed'): Choice | null {
+    const crowd = mode === 'crowd';
     const now = Date.now();
     const mobs = state.room.occupants.filter(
       (who) => canBeFought(who) && !this.flags.flagged(who.name, now)
@@ -1971,7 +1990,7 @@ export class AutoCombat implements SessionModule {
      * opened is fought out below it: only opening asks.
      */
     const take = (who: RoomOccupant): void => {
-      const held = this.rowWait(state, who);
+      const held = crowd ? null : this.rowWait(state, who);
       if (held === null) {
         willing.push(who);
         return;
@@ -1986,7 +2005,7 @@ export class AutoCombat implements SessionModule {
      */
     const bystanders = new Set<RoomOccupant>();
     // A room under `minMobs` is opened in only for a `stopToKill` monster.
-    const few = this.tooFew(state);
+    const few = crowd ? null : this.tooFew(state);
     // Opened on only because the player listed it, which the reason says.
     const listed = new Set<RoomOccupant>();
 
@@ -2000,7 +2019,11 @@ export class AutoCombat implements SessionModule {
       const rule = mobRuleFor(this.config.mobRules, who);
       const row = rule !== undefined && isBanded(rule) ? rule : undefined;
       // Nothing carried can hurt it and no attack spell opens on it (todo 46).
-      if (this.reachOf(state, who.name).kind === 'cannot' && !this.spellOpens(state, who.name)) {
+      if (
+        !crowd &&
+        this.reachOf(state, who.name).kind === 'cannot' &&
+        !this.spellOpens(state, who.name)
+      ) {
         decline(who, t('automation.combat.refusedCannotHurt', { target: who.name }));
         continue;
       }
@@ -2169,7 +2192,7 @@ export class AutoCombat implements SessionModule {
       return none();
     }
     // `quarry` asks whether, which no weighing changes.
-    if (!weighed) return { target: candidates[0]!.name, because: '' };
+    if (mode !== 'weighed') return { target: candidates[0]!.name, because: '', taken: candidates };
     // The fight already committed to, while it stands. See `focus`.
     const held = this.focusHere(state);
     const committed = candidates.find((who) => who.name === held);

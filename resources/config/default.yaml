@@ -2137,8 +2137,9 @@ automation:
     attack: ''
 
     # The spell for a crowded room -- MegaMUD's MultAttack. When at least
-    # `areaMinMobs` threats stand in the room -- what is in this fight or
-    # would join it, never a shopkeeper -- and mana is at or above
+    # `areaMinMobs` monsters stand in the room that you would attack, attack
+    # on sight or are fighting you -- `engage` and your monster rows decide,
+    # so a shopkeeper never counts -- and mana is at or above
     # `areaMinMana` (or `minMana`, whichever is higher), this is cast instead
     # of `attack`: bare, with no target, which is how the wire shows an area
     # spell cast (`You cast poison cloud on the room!`). Never while a

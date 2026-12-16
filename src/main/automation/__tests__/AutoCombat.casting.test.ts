@@ -813,6 +813,82 @@ describe('casting in a fight', () => {
     });
 
     /*
+     * Cretin at six green tortoises (the user, 2026-12-15): the realm says a
+     * tortoise waits to be attacked, but his own row names them, so every one
+     * is a monster this fight takes on and the room spell is cast for them.
+     * `engage: all` takes them with no row; a row's *Not Hostile* is the
+     * control, taken by nothing short of `engage: all`.
+     */
+    describe('counts the monsters the attack choice takes on', () => {
+      // The printed name is the row's: `mob` carries no realm row to match `fat green tortoise` by.
+      const tortoises = () => {
+        const room = crowded(1);
+        return {
+          ...room,
+          combat: { ...room.combat, target: 'green tortoise' },
+          room: {
+            ...room.room,
+            occupants: Array.from({ length: 6 }, () => mob('green tortoise', 'passive'))
+          }
+        };
+      };
+      const fightsWith = (
+        over: Partial<CombatConfig>,
+        room: CharacterState = tortoises()
+      ): string[] => {
+        const auto = make(combat({ refreshRounds: 0, ...over }), true, spells());
+        auto.onCharacter(room);
+        auto.onBlock(block('user-hits'));
+        vi.advanceTimersByTime(200);
+        drain();
+        return sent;
+      };
+
+      it('casts the room spell at tortoises a row names', () => {
+        expect(
+          fightsWith({ engage: 'likely', mobRules: [{ mob: 'green tortoise', treat: 'high' }] })
+        ).toEqual(['poison cloud']);
+      });
+
+      it('casts the room spell at engage all with no row', () => {
+        expect(fightsWith({ engage: 'all' })).toEqual(['poison cloud']);
+      });
+
+      it('counts none a Not Hostile row keeps out of the fight (the control)', () => {
+        expect(
+          fightsWith({
+            engage: 'likely',
+            mobRules: [{ mob: 'green tortoise', treat: 'high', notHostile: true }]
+          })
+        ).toEqual(['ma green tortoise']);
+      });
+
+      // Opening-only gates: a fight once on is fought out below a row's wait and `minMobs`.
+      it('keeps counting them below the row’s health wait once the fight is on', () => {
+        const hurt = tortoises();
+        expect(
+          fightsWith(
+            {
+              engage: 'likely',
+              mobRules: [{ mob: 'green tortoise', treat: 'high', waitHealth: 0.9 }]
+            },
+            { ...hurt, vitals: { ...hurt.vitals, hp: 50, hpMax: 100 } }
+          )
+        ).toEqual(['poison cloud']);
+      });
+
+      it('keeps counting the three left in a room under minMobs', () => {
+        const three = tortoises();
+        expect(
+          fightsWith(
+            { engage: 'all', minMobs: 4 },
+            { ...three, room: { ...three.room, occupants: three.room.occupants.slice(0, 3) } }
+          )
+        ).toEqual(['poison cloud']);
+      });
+    });
+
+    /*
      * The ten evil points are a cost to the character and no setting spends
      * them unasked — the refusal `choose` makes one monster at a time, made
      * for the whole room, because a room spell hits everything standing in it.

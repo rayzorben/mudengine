@@ -1806,10 +1806,10 @@ export interface SpellsConfig {
    */
   areaAttack: string;
   /**
-   * Threats in the room at or above which the area spell is chosen over
-   * `attack` — MegaMUD's MultMstrCnt. Counted as what is in this fight or
-   * would join it (`countThreats` plus the attackers), never as bare mobs —
-   * a shopkeeper is not a reason to gas the room. And because a room spell
+   * Monsters in the room at or above which the area spell is chosen over
+   * `attack` — MegaMUD's MultMstrCnt. Counted as what the attack choice
+   * would take on, what attacks first and what is swinging (`roomCrowd`),
+   * never as bare mobs — a shopkeeper is not a reason to gas the room. And because a room spell
    * hits everything standing there, it is refused outright while a monster
    * the realm is sure is good is present: the ten evil points are a cost to
    * the character, and no setting spends them unasked.
