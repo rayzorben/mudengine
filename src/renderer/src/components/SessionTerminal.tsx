@@ -196,13 +196,15 @@ function SessionTerminal({
       /*
        * The window's notices wait behind the backscroll as output does: a
        * console queued behind another's restore waits seconds, and a notice
-       * written first ended up above a hundred thousand older lines.
+       * written first ended up above a hundred thousand older lines. A console
+       * that owes a redraw drops the notice, since the redraw wipes it: one
+       * parked for hours showed only party recaps until its redraw landed.
        */
       onHandle(session, {
         ...handle,
         notice: (message, decision) => {
-          if (attached.current) handle.notice(message, decision);
-          else pending.current.push((to) => to.notice(message, decision));
+          if (!attached.current) pending.current.push((to) => to.notice(message, decision));
+          else if (missedRef.current?.owed() !== true) handle.notice(message, decision);
         },
         ...handOut(handle)
       });

@@ -112,6 +112,24 @@ describe('a console while the page is hidden', () => {
     expect(redraws.count()).toBe(0);
   });
 
+  it('owes a redraw from the first dropped chunk until it is drawn', () => {
+    const shown = page();
+    const redraws = counted();
+    let paned = false;
+    const parked = missedWhileHidden(shown, redraws.redraw, () => paned);
+    shown.hide();
+    // Asked alone, it owes nothing: a notice on a quiet console stays printed.
+    expect(parked.owed()).toBe(false);
+    expect(parked.skip()).toBe(true);
+    expect(parked.owed()).toBe(true);
+    shown.show();
+    expect(parked.owed()).toBe(true);
+    paned = true;
+    parked.cameIntoView();
+    expect(redraws.count()).toBe(1);
+    expect(parked.owed()).toBe(false);
+  });
+
   it('hands a redraw still owed to the listener after it', () => {
     const shown = page();
     const first = counted();

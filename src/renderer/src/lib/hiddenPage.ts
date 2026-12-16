@@ -31,6 +31,11 @@ export function documentVisibility(doc: Document = document): PageVisibility {
 export interface MissedWhileHidden {
   /** Asked per chunk: true drops it, and the console is redrawn once shown. */
   skip(): boolean;
+  /**
+   * Whether a redraw is owed. A notice is printed by the console and is not in
+   * main's backscroll, so the redraw wipes one printed before it.
+   */
+  owed(): boolean;
   /** The console was put in a pane: one that missed something is redrawn now. */
   cameIntoView(): void;
   /** Stops listening. Answers whether a redraw is still owed, for whoever listens next. */
@@ -64,6 +69,7 @@ export function missedWhileHidden(
       missed = true;
       return true;
     },
+    owed: () => missed,
     cameIntoView: catchUp,
     dispose: () => {
       stop();
