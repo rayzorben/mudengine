@@ -313,7 +313,7 @@ export class AttackSpells {
    * of theirs is still owed its answer: theirs to change, and a cast of this
    * module's sent behind it would leave the answer to either.
    */
-  private get playerCasting(): boolean {
+  get playerCasting(): boolean {
     return (
       (this.repeating?.kind === 'spell' && this.repeating.by === 'player') ||
       this.playerCastOwed !== null

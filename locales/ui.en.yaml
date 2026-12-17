@@ -8928,6 +8928,9 @@ automation:
     reasonRefresh: 'auto-combat: re-reading the room'
     roundDropped: '{command} not sent: {why}.'
     roundDroppedOff: the fight is over
+    roundReplaced: '{command} is wanted now'
+    roundUnchanged: the round needs no change now
+    roundPlayerCasting: your own cast has the round
     reasonRoundAreaSpell: 'auto-combat: the room is crowded enough for the area spell'
     # Todo 816: the server repeats the spell each round; spent, the round changes to {verb}.
     reasonRoundMelee: 'auto-combat: {spell} is used up or out of reach, back to {verb}'

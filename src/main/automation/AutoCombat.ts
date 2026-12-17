@@ -300,6 +300,9 @@ const REFUSED_WORDS: Record<string, readonly string[]> = {
   backstab: ['bs']
 };
 
+/** The key every round command is queued under: one waits at a time, the latest choice (`dropWaitingRound`). */
+const ROUND_ATTACK = 'round-attack';
+
 /**
  * What the pack says is in the weapon hand, by name, or null while nothing
  * has said.
@@ -2589,12 +2592,13 @@ export class AutoCombat implements SessionModule {
    * precast, which goes in the precast's own write (`Intent.rightBehind`).
    */
   private queueRound(proposal: Proposal, rightBehind = false): void {
+    this.dropWaitingRound(proposal.command);
     this.queue.enqueue({
       // The realm's short name is itself the command (`castWord`), and a room
       // spell goes bare, as the wire shows it (captures/131).
       command: proposal.command,
       priority: 'combat',
-      coalesceKey: 'round-attack',
+      coalesceKey: ROUND_ATTACK,
       ...(rightBehind ? { rightBehind } : {}),
       expiresAt: Date.now() + tuning().combat.roundCommandExpiryMs,
       reason: proposal.reason,
@@ -2602,6 +2606,31 @@ export class AutoCombat implements SessionModule {
       stillWanted: () => this.roundStillWanted(proposal.command, rightBehind),
       onSent: () => this.attackSent(proposal)
     });
+  }
+
+  /**
+   * Drops a round command still waiting that is not `command` (null: none is
+   * wanted now), said in the activity log. The queue keeps the first proposal
+   * under a key, so the choice made again was thrown away: Cretin's `flas` and
+   * `spir`, chosen with three crabs listed, went out after the deaths left the
+   * king crab alone, and the `mete` chosen then never went (OCI, 2026-12-17).
+   */
+  private dropWaitingRound(command: string | null): void {
+    const dropped: string[] = [];
+    this.queue.cancel((intent) => {
+      const stale = intent.coalesceKey === ROUND_ATTACK && intent.command !== command;
+      if (stale) dropped.push(intent.command);
+      return stale;
+    });
+    const why =
+      command !== null
+        ? t('automation.combat.roundReplaced', { command })
+        : this.spell.playerCasting
+          ? t('automation.combat.roundPlayerCasting')
+          : t('automation.combat.roundUnchanged');
+    for (const old of dropped) {
+      this.events.notice?.(t('automation.combat.roundDropped', { command: old, why }));
+    }
   }
 
   /**
@@ -2903,7 +2932,10 @@ export class AutoCombat implements SessionModule {
       verb,
       this.swingFor(state, target)
     );
-    if (change === null) return false;
+    if (change === null) {
+      this.dropWaitingRound(null);
+      return false;
+    }
     if (change.action?.kind === 'melee') this.lastChosen = this.fightWord(target);
     this.queueRound(change);
     return true;
@@ -2947,7 +2979,7 @@ export class AutoCombat implements SessionModule {
     }
     if (proposal.decision === 'opener') this.openerSpent = true;
     this.note(target, true, undefined, why, proposal.command);
-    this.queue.cancel((intent) => intent.coalesceKey === 'round-attack');
+    this.queue.cancel((intent) => intent.coalesceKey === ROUND_ATTACK);
     this.queue.enqueue({
       command: proposal.command,
       priority: 'combat',
@@ -3031,7 +3063,7 @@ export class AutoCombat implements SessionModule {
     const stop = this.spell.breakEmptied(was, state);
     if (stop === null) return;
     // The break replaces any change of attack still waiting: it would go out at an empty room.
-    this.queue.cancel((intent) => intent.coalesceKey === 'round-attack');
+    this.queue.cancel((intent) => intent.coalesceKey === ROUND_ATTACK);
     this.queue.enqueue({
       command: stop.command,
       priority: 'combat',

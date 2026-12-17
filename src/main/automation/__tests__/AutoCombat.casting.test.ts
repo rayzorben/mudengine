@@ -1255,6 +1255,58 @@ describe('an attack spell opens the fight', () => {
       expect(sent).toEqual(['flas', 'fbal']);
     });
 
+    /*
+     * Cretin on OCI, 2026-12-17 03:29:00: `flas` and `spir` were chosen with
+     * three crabs listed, the deaths read in the same burst left the king crab
+     * alone, and the room spell went at it; the `mete` chosen then was dropped
+     * as joining the waiting one.
+     */
+    describe('a round command still waiting when the choice is made again', () => {
+      const oneLeft = (): CharacterState => {
+        const left = inCave(null, 3, true);
+        return {
+          ...left,
+          room: { ...left.room, occupants: [mob('fat vampire bat', 'hostile')] },
+          combat: { ...left.combat, attackers: ['angry vampire bat', 'fat vampire bat'] }
+        };
+      };
+      const dropped = (why: string): string =>
+        t('automation.combat.roundDropped', { command: 'sbol vampire bat', why });
+      const held = (): AutoCombat => {
+        const auto = flashed();
+        auto.onBlock(block('combat-status', { status: 'Engaged' }), 'fbal');
+        auto.onCharacter(inCave(null, 3, true));
+        queue.noteTyping(true);
+        auto.onCharacter(inCave(null, 2, true));
+        // The trigger: the change chosen at two bats is waiting.
+        expect(queue.queued((intent) => intent.command === 'sbol vampire bat')).toBe(true);
+        return auto;
+      };
+
+      it('sends the later choice in place of the earlier one', () => {
+        const auto = held();
+        auto.onCharacter(oneLeft());
+        queue.noteTyping(false);
+        drain();
+        expect(sent).toEqual(['flas', 'fbal', 'sbol fat vampire bat']);
+        const why = t('automation.combat.roundReplaced', { command: 'sbol fat vampire bat' });
+        expect(notices).toContain(dropped(why));
+      });
+
+      it('drops the waiting change once the round needs none', () => {
+        const auto = held();
+        auto.onCharacter(inCave(null, 3, true));
+        queue.noteTyping(false);
+        drain();
+        expect(sent).toEqual(['flas', 'fbal']);
+        expect(notices).toContain(dropped(t('automation.combat.roundUnchanged')));
+        // The control: the queue is open, and the next change goes.
+        auto.onCharacter(oneLeft());
+        drain();
+        expect(sent).toEqual(['flas', 'fbal', 'sbol fat vampire bat']);
+      });
+    });
+
     it('waits on the look after deaths nobody could name, then opens on what it lists', () => {
       const auto = make(fights({ refreshRounds: 3 }), true, mage('flas'));
       auto.onCharacter(state({ room: cave(3), vitals: vitals(80) }));
