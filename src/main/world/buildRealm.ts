@@ -201,8 +201,9 @@ import { NO_PROTECTED_ROOMS, type ProtectedRooms } from './protectedRooms';
  * | 90 | **What a script takes before it hands an item over.** `BuiltItem.from` carried the owner, the words and the price, and no item the line asks for first, so a plan sent Festus to `ask sleazy shopkeeper brooch` for the glowing key without the opal brooch the line takes (`takeitem 811 1368:giveitem 808`, Paradigm 8/486, 2026-12-11). `BuiltItemFrom.t` is the items taken ahead of the first handing over and `c` the items only checked for; the plan fetches them first (`navigation/sources.ts`, `wantedFirst`) |
  * | 91 | **A room on a timer.** The realm runs a timer on the first floor of the Great Pyramid (12/1800 to 12/1920, 121 rooms, the same in stock MajorMUD and Paradigm), and a walk led through it stopped for a rest and for a member's `@wait` (Festus leading Cretin, 2026-12-12). `resources/world/keep-moving-rooms.csv` (`keepMovingRooms.ts`) names them, joined by map, room and name as the protected rooms are: `WorldRoom.keepMoving`, where no rest is taken and nothing waits for the party's health or mana |
  * | 92 | **A door the room's own spell opens.** On the Great Pyramid's door floor (12/2002 to 12/2051, the same in stock MajorMUD and Paradigm) every `Door [1000 picklocks/strength]` was read as a wall, so a walk from 12/2002 to the room above the sphinx (12/2052) was planned through 12/2004's south door, which nothing opens, and refused as locked (Festus, 2026-12-11). The floor's spell 700 runs `random 2529` ten times a tick, a table of 53 `remoteaction <room> 0 0 <exit>` lines, and the server opens a `Door` a `remoteaction` names outright, from both sides. `BuiltExit.o` is the share of ticks that open the door for whoever stands on that side (`navigation/spellDoors.ts`, 104 sides in 49 rooms), read as `Requirement.spellOpens`; the router prices the wait and the walk tries the door again until it opens |
+ * | 93 | **A spell cast on another player only.** `Spells.Targets` 0 is the server's `User`, and it was left out like every zero, so `annointed hands` read as a spell the realm cannot name, which a self heal may use: Auto Choose sent a bare `anno` and the server answered `You must specify a target for that spell!` each time (GitHub #17, 2026-12-17). `BuiltSpell.tg` keeps 0, read as `player` (`spellTargeting`); 65 rows in stock MajorMUD and 73 in Paradigm hold it |
  */
-export const REALM_FORMAT = 92;
+export const REALM_FORMAT = 93;
 
 /**
  * The slowest room-spell way the file keeps (format 77), in ticks expected:
@@ -570,7 +571,7 @@ export interface BuiltSpell {
    * `ab` is written verbatim: the *reading* of an enum this database
    * writes down nowhere is a claim that may be corrected, and a
    * correction must not require every realm to be converted again.
-   * Omitted for `0`, which is the realm's own empty answer.
+   * Written at `0` too since format 93: the server's `User`, one other player.
    */
   tg?: number;
   /** `[MinIncLVLs, MinInc]`, and the `Max` and `Dur` pairs beside it. */
@@ -2057,15 +2058,10 @@ export function indexSpells(source: RealmSource): BuiltSpell[] {
     if (energy !== null && energy > 0) entry.energy = energy;
     const dur = number(row['Dur']);
     if (dur !== null && dur > 0) entry.dur = dur;
-    /*
-     * Who it may be cast on. Zero is the realm's *no target* answer — every
-     * one of the 72 rows holding it is a monster's breath, a trap or a
-     * caster-only effect — so it is left out like every other zero here and
-     * read back as "the realm does not say", which keeps a picker open
-     * rather than closing it on an absence.
-     */
+    // Who it may be cast on. Kept at zero, unlike the columns around it: zero
+    // is the server's `User`, one other player (format 93, `spellTargeting`).
     const targets = number(row['Targets']);
-    if (targets !== null && targets > 0) entry.tg = targets;
+    if (targets !== null && targets >= 0) entry.tg = targets;
     // Format 20. Zero is the realm's *never resisted* and is left out like
     // every zero here; absent reads back as the cast that lands.
     const resists = number(row['TypeOfResists']);

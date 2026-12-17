@@ -539,6 +539,33 @@ describe('choosing the heal', () => {
     expect(forSelf.considered.map((c) => c.spell.name)).toContain('way of the swan');
   });
 
+  /*
+   * GitHub #17: `annointed hands` is Targets 0, another player only. Offered
+   * for the caster, Auto Choose sent a bare `anno` every cooldown and the
+   * server answered `You must specify a target for that spell!`.
+   */
+  it('offers a spell cast on another player only for somebody else', () => {
+    const anno: WorldSpell = {
+      id: 744,
+      name: 'annointed hands',
+      short: 'anno',
+      level: 10,
+      mana: 1,
+      targets: 0,
+      power: [10, 20],
+      abilities: [[18, 0]]
+    };
+    const paladin = healInput({
+      book: [{ name: 'annointed hands', short: 'anno', level: 10, cost: 1 }],
+      realm: (name) => (name === 'annointed hands' ? anno : null),
+      deficit: 20
+    });
+    expect(chooseHealSpell(paladin).chosen).toBeNull();
+    expect(chooseHealSpell({ ...paladin, aim: 'party' }).chosen?.spell.name).toBe(
+      'annointed hands'
+    );
+  });
+
   it('never offers a spell the pool cannot pay for, or the level cannot reach', () => {
     // Nine mana does not buy the major heal, so the best left is the swan's 20.
     const poor = chooseHealSpell(healInput({ deficit: 60, mana: 9 }));

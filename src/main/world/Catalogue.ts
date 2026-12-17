@@ -1461,10 +1461,6 @@ export class Catalogue {
         ['mana', 'mana'],
         ['energy', 'energy'],
         ['dur', 'duration'],
-        // Who it may be cast on — format 17. The realm's own number; a realm
-        // converted by an older build states none and reads as "does not
-        // say", which keeps every picker open rather than emptying it.
-        ['tg', 'targets'],
         // Whether resistance can refuse it — format 20, the same rule.
         ['res', 'resist'],
         // Who may learn it — format 55; absent is the realm's 0.
@@ -1474,6 +1470,12 @@ export class Catalogue {
         const value = Number(record[key]);
         if (Number.isFinite(value) && value > 0) spell[field] = value;
       }
+      // Who it may be cast on, format 17: read apart from the loop above
+      // because zero is a stated answer, the server's `User` (format 93,
+      // GitHub #17). Absent is a spell the realm does not say about.
+      const targets = record['tg'];
+      if (typeof targets === 'number' && Number.isInteger(targets) && targets >= 0)
+        spell.targets = targets;
       /*
        * How much easier or harder than the caster's own figure — format 22.
        *

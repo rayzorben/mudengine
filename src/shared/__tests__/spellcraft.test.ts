@@ -302,17 +302,27 @@ describe('spellTargeting', () => {
   });
 
   /*
-   * Absent is `unknown` and never `self`. Three things arrive as absent — the
-   * realm's own zero, a pre-v17 conversion, and a spell the realm cannot name
-   * — and reading any of them as `self` would make `castsBare` true, so a
-   * party heal would go out with the member's name dropped and land on the
-   * caster instead of the person who is dying.
+   * Absent is `unknown` and never `self`: reading a spell the realm cannot
+   * name as `self` would make `castsBare` true, so a party heal would go out
+   * with the member's name dropped and land on the caster instead of the
+   * person who is dying.
    */
   it('answers unknown for anything it cannot read, absence included', () => {
     expect(spellTargeting(undefined)).toBe('unknown');
     expect(spellTargeting(null)).toBe('unknown');
-    expect(spellTargeting(0)).toBe('unknown');
     expect(spellTargeting(97)).toBe('unknown');
+  });
+
+  /*
+   * GitHub #17: `annointed hands` is Targets 0, the server's `User`. A bare
+   * `anno` is answered `You must specify a target for that spell!`, and the
+   * caster's own name heals nobody either (the user, 2026-12-17).
+   */
+  it('reads zero as another player, kept out of the self field', () => {
+    expect(spellTargeting(0)).toBe('player');
+    expect(castsOnSelf('player')).toBe(false);
+    expect(castsOnOthers('player')).toBe(true);
+    expect(castsBare('player')).toBe(false);
   });
 
   /* A picker must never empty itself on the client's own ignorance. */
