@@ -419,13 +419,28 @@ export function rollChance(gate: Extract<Gate, { kind: 'roll' }>, facts: GateFac
  * `unknown` if any is unread, else `pass`.
  */
 export function judgeAll(gates: readonly Gate[], facts: GateFacts): Verdict {
-  let unknown = false;
-  let need: Verdict | null = null;
-  for (const gate of gates) {
-    const verdict = judge(gate, facts);
-    if (verdict === 'fail') return 'fail';
-    if (verdict === 'unknown') unknown = true;
-    else if (verdict !== 'pass' && need === null) need = verdict;
-  }
-  return need ?? (unknown ? 'unknown' : 'pass');
+  return worstOf(gates.map((gate) => judge(gate, facts)));
+}
+
+/**
+ * A gate as a party walking through it meets it: a level gate on this
+ * character and on each member behind it (`walkers`, null for one whose level
+ * nobody has stated), any other gate on this character alone. A member read
+ * below the gate shuts it for the party; one unread leaves it unknown.
+ */
+export function judgeWalking(
+  gate: Gate,
+  facts: GateFacts,
+  walkers: readonly (number | null)[]
+): Verdict {
+  const own = judge(gate, facts);
+  if (gate.kind !== 'level' || walkers.length === 0) return own;
+  return worstOf([own, ...walkers.map((level) => judge(gate, { level }))]);
+}
+
+/** `fail` if any verdict fails, else the first need, else `unknown` if any is unread, else `pass`. */
+function worstOf(verdicts: readonly Verdict[]): Verdict {
+  if (verdicts.includes('fail')) return 'fail';
+  const need = verdicts.find((verdict) => typeof verdict === 'object');
+  return need ?? (verdicts.includes('unknown') ? 'unknown' : 'pass');
 }

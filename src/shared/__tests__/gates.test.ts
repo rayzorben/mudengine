@@ -5,6 +5,7 @@ import {
   asGates,
   judge,
   judgeAll,
+  judgeWalking,
   rollChance,
   rollPercent,
   type Gate,
@@ -171,6 +172,23 @@ describe('the one judge', () => {
     expect(judge({ kind: 'level', min: 20 }, { level: 10 })).toEqual({
       needs: { kind: 'level', min: 20 }
     });
+  });
+
+  /* Festus, 2026-12-16: the Negative Power Plane's portal wants level 50 of everyone walking. */
+  it('judges an exit level gate on every member walking behind the leader', () => {
+    const portal: Gate = { kind: 'level', min: 50 };
+    expect(judgeWalking(portal, { level: 62 }, [70, 55])).toBe('pass');
+    expect(judgeWalking(portal, { level: 62 }, [70, 45])).toEqual({
+      needs: { kind: 'level', min: 50 }
+    });
+    expect(judgeWalking(portal, { level: 62 }, [70, null])).toBe('unknown');
+    // A member read below the gate shuts it whatever the others are.
+    expect(judgeWalking(portal, { level: 62 }, [null, 45])).toEqual({
+      needs: { kind: 'level', min: 50 }
+    });
+    expect(judgeWalking({ kind: 'level', max: 20 }, { level: 15 }, [25])).toBe('fail');
+    // Any other gate is this character's own.
+    expect(judgeWalking({ kind: 'class', id: 3, is: true }, { classId: 3 }, [null])).toBe('pass');
   });
 
   /* `testskill`'s chance is clamped 2–98 (`TextBlockPart.cs:1222`), except on current_hp. */

@@ -84,6 +84,7 @@ import {
   sneakersHere,
   standingOf,
   packRows,
+  walkerLevels,
   type CarriedItem,
   type CharacterState
 } from '../../shared/character';
@@ -1010,6 +1011,8 @@ export class Errands implements SessionModule {
       // Leading, the party's best Traps and its size (todo 86): the walk sends the best hand.
       trapSkill: partyFigure(state, 'traps'),
       trapWalkers: walkersThrough(state),
+      // And every member's level, which a level gate is judged on as surely as this character's.
+      walkers: walkerLevels(state),
       // And which of the two the walker will spend: a door planned on a skill
       // whose switch is off is a door the walk stops at, unless a member has it.
       forcing: {

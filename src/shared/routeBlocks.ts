@@ -67,6 +67,8 @@ export type RouteBlock =
       level: number | null;
       minLevel?: number;
       maxLevel?: number;
+      /** A member's level the gate shuts out where it lets this character through. */
+      member?: number;
     }
   | {
       kind: 'toll';
@@ -331,7 +333,11 @@ export function describeBlock(block: RouteBlock): string {
     }
     case 'level': {
       const at =
-        block.level === null ? 'and your level is not known yet' : `at level ${block.level}`;
+        block.member !== undefined
+          ? `and a member of your party is level ${block.member}`
+          : block.level === null
+            ? 'and your level is not known yet'
+            : `at level ${block.level}`;
       if (block.minLevel !== undefined && block.maxLevel !== undefined) {
         return `${block.name} admits levels ${block.minLevel}–${block.maxLevel}, ${at}`;
       }

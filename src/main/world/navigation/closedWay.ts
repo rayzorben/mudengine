@@ -35,6 +35,8 @@ export function closedWay<Found>(
   const unread: Traveller = {
     ...traveller,
     level: null,
+    // The members' levels are unread too, or a member below the gate walls the way it names.
+    walkers: [],
     classId: null,
     raceId: null,
     alignment: null,

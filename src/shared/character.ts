@@ -2143,6 +2143,16 @@ export function joinedMembers(state: Pick<CharacterState, 'name' | 'party'>): Pa
   );
 }
 
+/**
+ * The levels of the joined members walking behind a leading character, null
+ * for one whose own client never answered `@stats`; following, none, since
+ * the leader's walk decides the way.
+ */
+export function walkerLevels(state: Pick<CharacterState, 'name' | 'party'>): (number | null)[] {
+  if (state.party.following !== null) return [];
+  return joinedMembers(state).map((member) => member.sheet?.level ?? null);
+}
+
 /** The joined member called `name`, whatever its case, or undefined. */
 export function joinedMember(
   state: Pick<CharacterState, 'name' | 'party'>,

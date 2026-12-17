@@ -30,6 +30,7 @@ import type { RealmFamily } from '../../shared/realm';
 import { equipBlock, UNKNOWN_WEARER, type Wearer } from '../../shared/gear';
 import {
   judge,
+  judgeWalking,
   packHolds,
   type Gate,
   type GateKind,
@@ -199,6 +200,12 @@ export interface Traveller {
   trapSkill?: number | null;
   /** How many walk a trapped way: the party leading, else one (`walkersThrough`). Absent is one. */
   trapWalkers?: number;
+  /**
+   * The levels of the members walking behind this character, leading; null
+   * for one whose level nobody has stated (`walkerLevels`). An exit's level
+   * gate is judged on each of them too (`judgeWalking`). Absent is nobody.
+   */
+  walkers?: readonly (number | null)[];
   /**
    * Which of those two the walker may spend: *Auto-Pick Locks* and *Auto-Bash
    * Doors* (`movement.pickLocks`, `movement.bashDoors`), and the other
@@ -878,11 +885,35 @@ function wayOf(requirement: Requirement, traveller: Traveller): Way | null {
   return gates === null ? null : wayThrough(gates, traveller);
 }
 
+type LevelGate = Extract<Gate, { kind: 'level' }>;
+
+/** An exit's level gate, stated as its instruction or as a room script's gate. */
+function levelGateOf(requirement: Requirement): LevelGate | null {
+  return exitGates(requirement)?.find((gate): gate is LevelGate => gate.kind === 'level') ?? null;
+}
+
+/**
+ * The level of a member walking behind this character that a level gate
+ * shuts out, where this character is not read outside it too: the lowest
+ * under a floor, else the highest over a ceiling. Null where no member is.
+ */
+function memberShutOut(gate: LevelGate | null, traveller: Traveller): number | null {
+  if (gate === null) return null;
+  const own = judge(gate, traveller);
+  if (own !== 'pass' && own !== 'unknown') return null;
+  const out = (traveller.walkers ?? []).filter(
+    (level): level is number => level !== null && judge(gate, { level }) !== 'pass'
+  );
+  if (out.length === 0) return null;
+  const below = out.filter((level) => gate.min !== undefined && level < gate.min);
+  return below.length > 0 ? Math.min(...below) : Math.max(...out);
+}
+
 /** The way these gates make for this character. */
 function wayThrough(gates: readonly Gate[], traveller: Traveller): Way {
   let unknown = false;
   for (const gate of gates) {
-    const verdict = judge(gate, traveller);
+    const verdict = judgeWalking(gate, traveller, traveller.walkers ?? []);
     if (verdict === 'pass') continue;
     const wall = WALLS[gate.kind];
     if (verdict !== 'unknown' && wall !== undefined) return { wall, gate, verdict };
@@ -2029,7 +2060,9 @@ export class Router {
    * (`otherWayShare`), and a door this character cannot force or a corridor
    * the server refused this session — priced as walls and walked only when
    * nothing else leads there, which is when the reader most wants the way
-   * round. A toll or a plain door is not: those are conditions the reader
+   * round. An exit with a level gate counts too, passed or not: a portal is
+   * where a party member left behind splits the party, and the reader
+   * chooses. A toll or a plain door is not: those are conditions the reader
    * clears by walking. The rooms are avoided as rooms; a door is avoided as
    * the one *edge* it stands on (`Traveller.avoidEdges`), because the room
    * behind it is where the way round has to arrive.
@@ -2069,7 +2102,10 @@ export class Router {
         ) !== null &&
         this.leverPrice(step.from, step.direction, step.requirement?.actionsNeeded, traveller) ===
           null;
-      if (walled || traveller.refused?.has(edge) === true) {
+      // A level gate is offered a way round whatever levels the party has been read at
+      // (Ray, 2026-12-16: the treetops way beside the Negative Power Plane's portals).
+      const levelled = step.requirement != null && levelGateOf(step.requirement) !== null;
+      if (walled || levelled || traveller.refused?.has(edge) === true) {
         walls.add(edge);
       }
     }
@@ -3403,6 +3439,9 @@ export class Router {
           // in: *token of Silvermere needs level 25* is the sentence, and
           // *Pier needs level 25* is a claim about the wrong thing.
           const gate = requirement.usableBy?.minLevel;
+          // A room script's portal states its level as a gate, an exit's as its instruction.
+          const bounds = levelGateOf(requirement);
+          const member = gate === undefined ? memberShutOut(bounds, traveller) : null;
           blocks.unshift({
             kind: 'level',
             at: prev,
@@ -3411,10 +3450,11 @@ export class Router {
             level: traveller.level ?? null,
             ...(gate !== undefined
               ? { minLevel: gate }
-              : requirement.minLevel === undefined
+              : bounds?.min === undefined
                 ? {}
-                : { minLevel: requirement.minLevel }),
-            ...(requirement.maxLevel === undefined ? {} : { maxLevel: requirement.maxLevel })
+                : { minLevel: bounds.min }),
+            ...(bounds?.max === undefined ? {} : { maxLevel: bounds.max }),
+            ...(member === null ? {} : { member })
           });
         } else if (blocked.kind === 'toll') {
           /*
