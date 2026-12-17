@@ -1330,6 +1330,69 @@ describe('an attack spell opens the fight', () => {
       expect(sent).toEqual(['flas', 'fbal', '', 'sbol vampire bat']);
     });
 
+    /*
+     * Cretin on OCI, 2026-12-17 03:47:00: three green tortoises outlived a
+     * spirit horde at 10 HP each. Passive in the realm, their misses named no
+     * attacker, so the round had nothing to aim at and the horde went again.
+     */
+    it('changes the room spell’s round with nothing the room lists swinging', () => {
+      const auto = flashed();
+      auto.onBlock(block('combat-status', { status: 'Engaged' }), 'fbal');
+      const quiet = (count: number): CharacterState => {
+        const s = inCave(null, count, true);
+        return { ...s, combat: { ...s.combat, attackers: [] } };
+      };
+      auto.onCharacter(quiet(3));
+      round();
+      // The control: three bats keep the fireball.
+      expect(sent).toEqual(['flas', 'fbal']);
+      auto.onCharacter(quiet(2));
+      drain();
+      expect(sent).toEqual(['flas', 'fbal', 'sbol vampire bat']);
+    });
+
+    // Cretin, OCI 2026-12-17: 726 finishing spells chosen during the deaths, every one dropped.
+    describe('the look after deaths answered', () => {
+      /** Deaths nobody could name, the sentences leaving one bat listed, the change dropped for the look. */
+      const settled = (): AutoCombat => {
+        const auto = make(fights({ refreshRounds: 3 }), true, mage('flas'));
+        auto.onCharacter(state({ room: cave(3), vitals: vitals(80) }));
+        drain();
+        auto.onBlock(block('combat-status', { status: 'Engaged' }), 'fbal');
+        auto.onCharacter(inCave(null, 3, true));
+        auto.onBlock(block('mob-dies', { mobs: 'vampire bat|angry vampire bat' }));
+        auto.onCharacter(inCave(null, 1, true));
+        drain();
+        expect(sent).toEqual(['flas', 'fbal', '']);
+        expect(notices).toContain(
+          t('automation.combat.roundDropped', {
+            command: 'sbol vampire bat',
+            why: t('automation.combat.refusedLookOwed')
+          })
+        );
+        // The exits line reaches the modules before the tracker commits the list it closes.
+        auto.onBlock(block('room-exits'));
+        drain();
+        expect(sent).toEqual(['flas', 'fbal', '']);
+        return auto;
+      };
+
+      it('makes the round’s choice again on the list the answer commits', () => {
+        const auto = settled();
+        auto.onCharacter(inCave(null, 1, true));
+        drain();
+        expect(sent).toEqual(['flas', 'fbal', '', 'sbol vampire bat']);
+      });
+
+      it('casts nothing when the answer lists nobody', () => {
+        const auto = settled();
+        const empty = inCave(null, 0, true);
+        auto.onCharacter({ ...empty, combat: { ...empty.combat, attackers: ['vampire bat'] } });
+        drain();
+        expect(sent).toEqual(['flas', 'fbal', '']);
+      });
+    });
+
     it('casts the room spell at the next pack after one refused in a room already empty', () => {
       // Cretin, OCI 2026-12-12: no fight was engaged, so no Off closed the book.
       const auto = opened('');

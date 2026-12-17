@@ -112,7 +112,8 @@ export function rankRoomSpells(
  * where any one's health is unknown. The server rolls once and lands that roll
  * on each, scaled by its own `M.R.` (`Spell.cs:570`), so the rolls that finish
  * all are the rolls that finish the one needing most; each resists on its own.
- * A monster believed dead needs nothing.
+ * A monster believed dead needs nothing, and a room of them is null: nothing
+ * is left to finish while the death sentences are still being read.
  */
 export function roomKillChance(
   realm: WorldSpell,
@@ -120,19 +121,20 @@ export function roomKillChance(
   monsters: ReadonlyArray<SpellTarget>,
   level: number
 ): number | null {
-  if (monsters.length === 0) return null;
   const odds = castChance(realm, caster);
   let lands = odds;
   let finishes = 1;
+  let standing = false;
   for (const monster of monsters) {
     if (monster.remaining === null) return null;
     if (monster.remaining <= 0) continue;
+    standing = true;
     const weight = weighCast(realm, caster, monster, level);
     if (weight === null || odds <= 0) return 0;
     lands *= weight.lands / odds;
     finishes = Math.min(finishes, rollFinishes(weight, monster.remaining));
   }
-  return lands * finishes;
+  return standing ? lands * finishes : null;
 }
 
 /** A room spell that finishes the fight in one cast as surely as asked, and its price. */

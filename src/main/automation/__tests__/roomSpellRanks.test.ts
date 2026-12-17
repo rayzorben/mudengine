@@ -144,6 +144,12 @@ describe('the chance one room cast finishes the fight', () => {
     expect(roomKillChance(fireball, caster, [monster(50, 26), monster(50, null)], 30)).toBeNull();
   });
 
+  // Cretin, OCI 2026-12-17: ice storm "kills every monster here 100% of the time" mid-burst of deaths.
+  it('claims nothing of a room where every monster is believed dead', () => {
+    expect(roomKillChance(fireball, caster, [monster(50, 0), monster(50, 0)], 30)).toBeNull();
+    expect(cheapestRoomKill(caster, [monster(50, 0), monster(50, 0)], 0.9, new Set())).toBeNull();
+  });
+
   it('picks the cheapest room spell that finishes at the confidence asked', () => {
     // Swarm lands 17–28 for 28 mana, fireball 26–40 for 34.
     expect(cheapestRoomKill(caster, [monster(50, 17)], 0.9, new Set())?.spell.name).toBe('swarm');

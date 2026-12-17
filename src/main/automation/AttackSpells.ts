@@ -325,6 +325,12 @@ export class AttackSpells {
     return this.repeating?.kind === 'spell' && this.repeating.area;
   }
 
+  /** The first monster the repeating room spell is cast for (`roomCrowd`), or null. */
+  roomAim(state: CharacterState): string | null {
+    if (!this.repeatsArea) return null;
+    return roomCrowd(state, this.rules, this.takenOn(state))[0]?.name ?? null;
+  }
+
   /**
    * Whether this module's room spell has the fight: the server repeating it
    * in a fight, or a cast of it owed its answer, queued behind its precast

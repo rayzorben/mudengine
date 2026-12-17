@@ -42,9 +42,11 @@ export class DeathLook {
     this.owedUntil = 0;
   }
 
-  /** A room display closes on its exits line, which answers the look once it has gone. */
-  heard(block: Block): void {
-    if (block.type === 'room-exits' && this.onTheWire) this.owedUntil = 0;
+  /** A room display closes on its exits line, which answers the look once it has gone. True where it answered one owed. */
+  heard(block: Block): boolean {
+    if (block.type !== 'room-exits' || !this.onTheWire || !this.owed) return false;
+    this.owedUntil = 0;
+    return true;
   }
 
   /** Whether the room's answer is still owed. */

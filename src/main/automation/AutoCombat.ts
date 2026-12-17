@@ -512,6 +512,8 @@ export class AutoCombat implements SessionModule {
   private rounds = 0;
   /** The fight's looks, and the answer one after unnamed deaths is owed (`deathUnnamed`). */
   private readonly look = new DeathLook();
+  /** The look after deaths has its answer, and the round is chosen again on the list it commits (`lookAnswered`). */
+  private lookAnswer = false;
   private roundTimer: NodeJS.Timeout | null = null;
   private state: CharacterState | null = null;
   /**
@@ -781,6 +783,7 @@ export class AutoCombat implements SessionModule {
     this.broken.forget();
     this.rounds = 0;
     this.look.reset();
+    this.lookAnswer = false;
     this.state = null;
     this.opened.clear();
     this.focus = null;
@@ -1031,7 +1034,7 @@ export class AutoCombat implements SessionModule {
     if (answering !== null && answering === this.sentAttack?.command) this.sentEchoed = true;
     const owed = this.last.heard(block, this.state);
     if (owed !== null) this.reattack(owed);
-    this.look.heard(block);
+    if (this.look.heard(block)) this.lookAnswer = true;
     switch (block.type) {
       /*
        * An Off answering an attack is the first half of its own re-engagement
@@ -1279,7 +1282,7 @@ export class AutoCombat implements SessionModule {
       // standing keeps it, since `aa` switches to that one by itself.
       if (this.focus !== null && !present.has(this.focus)) this.focus = null;
       // The round's command has been chosen again: nothing is hit back or opened behind it.
-      if (this.crowdChanged(was, state)) return;
+      if (this.crowdChanged(was, state) || this.lookAnswered(state)) return;
     }
 
     this.decide(state);
@@ -2917,10 +2920,13 @@ export class AutoCombat implements SessionModule {
    */
   private roundChange(state: CharacterState): boolean {
     // A room spell cast bare names nobody (`opening`), so its fight is on what is swinging:
-    // an attacker the room still lists first, since a death nobody could name leaves its entry.
+    // an attacker the room still lists first, since a death nobody could name leaves its entry;
+    // else the first monster it is cast for, since a passive monster's miss names no attacker
+    // (`swingingAtMe`) and Cretin's tortoises left the round unchosen (OCI, 2026-12-17 03:47:00).
     const listed = mobCounts(state.room.occupants);
     const swinging =
       state.combat.attackers.find((name) => listed.has(mobKey(name))) ??
+      this.spell.roomAim(state) ??
       state.combat.attackers[0] ??
       null;
     const target = state.combat.target ?? (this.spell.repeatsArea ? swinging : null);
@@ -3121,6 +3127,24 @@ export class AutoCombat implements SessionModule {
       return wanted;
     });
     if (!taken(offered)) this.look.dropped();
+  }
+
+  /**
+   * The look after unnamed deaths has its answer, so the round's choice is
+   * made again on the list it committed (on its exits line, so after the
+   * block). One made while the look was owed was dropped at its send
+   * (`roundUnwanted`), and where the sentences had already taken the dead
+   * off the list, the answer lists the same count and `crowdChanged` does not
+   * run: 726 cheaper finishing spells were chosen and none went (Cretin, OCI
+   * 2026-12-17). Nothing is cast into a room listed empty. True where a
+   * command was proposed.
+   */
+  private lookAnswered(state: CharacterState): boolean {
+    if (!this.lookAnswer) return false;
+    this.lookAnswer = false;
+    if (countMobs(state.room.occupants) === 0) return false;
+    const fighting = this.inAFight();
+    return fighting !== null && this.roundChange(fighting);
   }
 
   /**
