@@ -439,7 +439,7 @@ export function servesOf(
   byId: (id: number) => WorldSpell | null | undefined
 ): SpellUses {
   const aim = spellTargeting(spell.targets);
-  // A realm's own zero reads `unknown`, and offers the spell to both fields.
+  // A spell the realm cannot name reads `unknown`, and offers the spell to both fields.
   const wounds = spellWounds(spell);
   return {
     ...spellServes(spell.abilities, (id) => byId(id)?.abilities),
@@ -603,7 +603,8 @@ export function hurtsEachTick(
  *
  * | Targets | What is in it | Read as |
  * |---|---|---|
- * | absent/0 | the realm's own zero, a pre-v17 conversion, or a spell it cannot name | `unknown` |
+ * | absent | a spell the realm cannot name | `unknown` |
+ * | 0 | `annointed hands`, `sacrifice`, `song of ugliness` | `player`: another player, never the caster |
  * | 1 | `magic armour`, `barkskin`, `shadowform`, `way of the swan` | `self` |
  * | 2 | `minor healing`, `bless`, `cure poison`, `mend`, `resist fire` | `friendly` — self or another |
  * | 4 | `turn undead`, `enslave`, `charm animal`, `exorcism` | `creature` |
@@ -623,27 +624,25 @@ export function hurtsEachTick(
  * picker that emptied itself on an unrecognised number would be unusable there.
  */
 export type SpellTargeting =
-  'self' | 'friendly' | 'party' | 'creature' | 'enemy' | 'enemies' | 'other' | 'unknown';
+  'self' | 'friendly' | 'player' | 'party' | 'creature' | 'enemy' | 'enemies' | 'other' | 'unknown';
 
 export function spellTargeting(targets: number | undefined | null): SpellTargeting {
   /*
-   * Absent is `unknown`, deliberately, and never `self`.
+   * Absent is `unknown`, deliberately, and never `self`: reading a spell the
+   * realm cannot name as `self` makes `castsBare` true, so a *party* heal
+   * configured with it would be cast with the member's name dropped, healing
+   * the caster instead of the person who is dying. `unknown` keeps every
+   * picker open and sends the name, which is what the configuration asked for.
    *
-   * Three different things arrive as absent and the client cannot tell them
-   * apart: the realm's own zero (left out at build time like every zero here),
-   * a realm converted before v17, and a spell the realm has never heard of.
-   * Reading that as `self` looks harmless and is not — it makes `castsBare`
-   * true, so a *party* heal configured with a spell the realm cannot name
-   * would be cast with the member's name dropped, healing the caster instead
-   * of the person who is dying. `unknown` keeps every picker open and sends
-   * the name, which is what the configuration asked for.
-   *
-   * Nothing is lost on the realm's own zeroes: all 72 are monster breaths,
-   * traps and caster-only effects, none is learnable, and a self cast is bare
-   * anyway because it has no target to name.
+   * Zero is the server's `User`, one other player (menace.ts quotes the enum):
+   * a bare `anno` is answered `You must specify a target for that spell!`
+   * (GitHub #17) and `anno <own name>` heals nobody (the user, 2026-12-17).
+   * Kept in the world file since format 93; five learnable stock rows hold it.
    */
-  if (targets === undefined || targets === null || targets === 0) return 'unknown';
+  if (targets === undefined || targets === null) return 'unknown';
   switch (targets) {
+    case 0:
+      return 'player';
     case 1:
       return 'self';
     case 2:
@@ -689,7 +688,12 @@ export function castsOnSelf(targeting: SpellTargeting): boolean {
  * round to be refused out loud in the room.
  */
 export function castsOnOthers(targeting: SpellTargeting): boolean {
-  return targeting === 'friendly' || targeting === 'party' || targeting === 'unknown';
+  return (
+    targeting === 'friendly' ||
+    targeting === 'player' ||
+    targeting === 'party' ||
+    targeting === 'unknown'
+  );
 }
 
 /** Whether a monster, or every monster in the room, is a target this spell accepts. `unknown` says yes, as above. */

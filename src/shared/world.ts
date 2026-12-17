@@ -1646,9 +1646,8 @@ export interface WorldSpell {
    * The realm's own number, undecoded here for the reason `abilities` is
    * undecoded here: `spellTargeting` in `src/shared/spellcraft.ts` reads it,
    * so a correction to the reading reaches a realm converted before it
-   * without rebuilding the realm. Absent means the realm does not say — a
-   * derivative realm, a row holding the realm's own zero, or a conversion
-   * from before v17 — and absent must never close a picker.
+   * without rebuilding the realm. Zero is written since format 93. Absent
+   * means the realm does not say, and absent must never close a picker.
    */
   targets?: number;
   /**
