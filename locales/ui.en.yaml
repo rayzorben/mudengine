@@ -9148,6 +9148,8 @@ automation:
   cure:
     reason: 'cure: {cure}'
     derived: Casting {spell} as the {cure} cure, the cheapest spell in your book that cures it.
+    cannotEnd: 'Not casting {spell}: it removes none of what is blinding you ({effects}).'
+    notAgain: 'Not casting {spell} again: still blind after it, so it does not end this ({effects}).'
     # Todo 80: a member the party list marks P (poisoned, on GreaterMUD), or
     # whose shared sheet says poisoned; a sharer in the room outside the party too.
     partyReason: 'cure: poison on {member}'
@@ -9879,6 +9881,7 @@ automation:
     refusalNothingReaches: 'no light you carry makes it bright enough: {items}'
     refusalPast: 'its light level is {level}, too dark to light; the route goes on from the room
       before it'
+    refusalBlind: you are blind, and no light lets you see until the blindness wears off
     askedParty: 'It is still too dark to see here, so {who} was asked for a light (@light).'
     askPartyNobody: It is still too dark to see here, and no party member is known to run
       mudengine, so nobody was asked for a light (@light).
@@ -10927,7 +10930,8 @@ remotes:
   byAllowAll: by Allow all
   byAllowAllTitle: Allow all is on for this player, so this is answered without being named. Deny it
     to refuse it.
-  byJoiningTitle: Anyone who has joined this party may send @{remote}; party members' clients send it
+  byJoiningTitle:
+    Anyone who has joined this party may send @{remote}; party members' clients send it
     to each other on their own. Deny it by name on the Player card to refuse one person.
   granted: '{granted} of {total} granted'
   noMatch: No @ command matches "{query}".

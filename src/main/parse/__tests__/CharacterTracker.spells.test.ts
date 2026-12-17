@@ -2483,3 +2483,98 @@ describe.runIf(realm !== null)('a realm spell that poisons', () => {
     ).toBe('no');
   });
 });
+
+/*
+ * GitHub #16 (bdockery81, 2026-12-17): `The big nanati shadow makes a clutching
+ * gesture!`, `You are enveloped in darkness!`, and every room after it `The
+ * room is pitch black - you can't see anything` until `The unnatural darkness
+ * lifts.` The same three lines are in `captures/146-mudcentral-captures-bdrag-cap.txt`:32.
+ * Globe of darkness (440) carries `Illu` -9999 on its target and no
+ * `BlindUser`; the realm's own room line for it is `They are blind!` (message
+ * 1312). Read as a dark room, the client asked the party for light and could
+ * not place the character in the lit room it walked into.
+ */
+describe('a realm spell that takes the character’s sight', () => {
+  const LIT = { m: 1, r: 17, n: 'Shadowed Path', x: { e: { m: 1, r: 18 } } };
+  const BRIGHT = { m: 1, r: 18, n: 'Forest Clearing', x: { w: { m: 1, r: 17 } } };
+
+  function globeRealm(): WorldGraph {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'mudengine-globe-'));
+    const file = path.join(dir, 'rooms.jsonl.gz');
+    const header = {
+      v: 32,
+      source: 'test',
+      rooms: 2,
+      generatedAt: 'x',
+      spells: [
+        {
+          id: 440,
+          n: 'globe of darkness',
+          dur: 40,
+          ab: [
+            [54, -9999],
+            [13, -9999],
+            [115, 1312]
+          ]
+        },
+        {
+          id: 1033,
+          n: 'blind globe',
+          dur: 40,
+          ab: [
+            [107, 0],
+            [115, 1312]
+          ]
+        },
+        // Darker, and still lit by a torch: the plague's -200 is not blindness.
+        { id: 1024, n: 'plague', dur: 20, ab: [[13, -200]] }
+      ]
+    };
+    const lines = [header, LIT, BRIGHT].map((line) => JSON.stringify(line));
+    fs.writeFileSync(file, zlib.gzipSync(lines.join('\n') + '\n'));
+    const graph = WorldGraph.load(file);
+    fs.rmSync(dir, { recursive: true, force: true });
+    return graph;
+  }
+
+  const globeTable = () =>
+    spellLoreOf(
+      SpellMessageBook.fromRows([
+        ...['globe of darkness', 'blind globe'].map((spell) => ({
+          spell,
+          start: 'You are enveloped in darkness!',
+          stop: 'The unnatural darkness lifts.'
+        })),
+        { spell: 'plague', start: 'You feel sick!', stop: 'You feel better.' }
+      ]),
+      new SpellMessageBook()
+    );
+
+  const ONSET = [
+    '[HP=1011/1047]:',
+    'Shadowed Path',
+    'Obvious exits: east',
+    'The big nanati shadow makes a clutching gesture!',
+    'A bubble of pure darkness appears and begins to expand!',
+    'You are enveloped in darkness!'
+  ];
+
+  const run = (lines: Parameters<typeof play>[0]) =>
+    play(lines, globeRealm(), undefined, undefined, undefined, globeTable());
+
+  it('is blindness from the onset until the darkness lifts', () => {
+    expect(run(ONSET).current.afflictions.blind).toBe('yes');
+    expect(run([...ONSET, 'The unnatural darkness lifts.']).current.afflictions.blind).toBe('no');
+  });
+
+  it('places the character in the lit room it walked into', () => {
+    const t = run([...ONSET, { send: 'e' }, "The room is pitch black - you can't see anything"]);
+    expect(t.current.room.number).toBe(18);
+    expect(t.current.room.resolvedBy).toBe('dead-reckoning');
+    expect(t.current.room.light).toBe('pitch black');
+  });
+
+  it('leaves a spell that only darkens alone', () => {
+    expect(run(['[HP=1011/1047]:', 'You feel sick!']).current.afflictions.blind).not.toBe('yes');
+  });
+});

@@ -313,3 +313,68 @@ describe('a cure the pool cannot pay for', () => {
     expect(sent).toEqual(['cpoi']);
   });
 });
+
+/*
+ * GitHub #16: globe of darkness (440) blinds by `Illu` -9999 and carries no
+ * `BlindUser`, so `cure blindness` (87, `DispellMagic` 107) leaves it up
+ * (`Spell.cs`, the `DispellMagic` case; MajorMUD 1.11p and Paradigm rows).
+ * Blind globe (1033) carries 107 and is ended by it. Both start with `You are
+ * enveloped in darkness!`.
+ */
+describe('a cure the realm says does not end what blinds', () => {
+  const ROWS: Record<string, WorldSpell> = {
+    'cure blindness': { id: 87, name: 'cure blindness', short: 'site', abilities: [[73, 107]] },
+    'globe of darkness': { id: 440, name: 'globe of darkness', abilities: [[13, -9999]] },
+    'blind globe': { id: 1033, name: 'blind globe', abilities: [[107, 0]] }
+  };
+  const table = (name: string): WorldSpell | null => ROWS[name.toLowerCase()] ?? null;
+  const under = (spell: string, candidates?: string[]) => ({
+    ...state({ blind: 'yes' }),
+    buffs: [{ spell, by: null, appliedAt: 0, ...(candidates ? { candidates } : {}) }]
+  });
+
+  it('is not cast at a globe of darkness, and says so once', () => {
+    const notices: string[] = [];
+    const cures = new Cures(spells(), true, queue, undefined, table, {
+      notice: (message) => notices.push(message)
+    });
+    cures.onCharacter(under('globe of darkness'));
+    vi.advanceTimersByTime(RETRY_MS + 1);
+    cures.onCharacter(under('globe of darkness'));
+    expect(sent).toEqual([]);
+    expect(notices).toEqual([
+      t('automation.cure.cannotEnd', { spell: 'cure blindness', effects: 'globe of darkness' })
+    ]);
+  });
+
+  it('is cast, and retried, at a blind globe', () => {
+    const cures = new Cures(spells(), true, queue, undefined, table);
+    cures.onCharacter(under('blind globe'));
+    vi.advanceTimersByTime(RETRY_MS + 1);
+    cures.onCharacter(under('blind globe'));
+    expect(sent).toEqual(['site', 'site']);
+  });
+
+  /* One sentence, either spell: still blind once the cure has gone is the answer. */
+  it('is cast once an onset where the sentence could be either, and says why not again', () => {
+    const notices: string[] = [];
+    const cures = new Cures(spells(), true, queue, undefined, table, {
+      notice: (message) => notices.push(message)
+    });
+    cures.onCharacter(under('globe of darkness', ['blind globe']));
+    for (let retry = 0; retry < 2; retry += 1) {
+      vi.advanceTimersByTime(RETRY_MS + 1);
+      cures.onCharacter(under('globe of darkness', ['blind globe']));
+    }
+    expect(sent).toEqual(['site']);
+    expect(notices).toEqual([
+      t('automation.cure.notAgain', { spell: 'cure blindness', effects: 'globe of darkness' })
+    ]);
+  });
+
+  it('is cast as before where nothing up says what blinds', () => {
+    const cures = new Cures(spells(), true, queue, undefined, table);
+    cures.onCharacter(state({ blind: 'yes' }));
+    expect(sent).toEqual(['site']);
+  });
+});

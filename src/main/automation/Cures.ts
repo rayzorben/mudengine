@@ -32,6 +32,7 @@ import { t } from '../app/i18n';
 import type { Affliction, CharacterState } from '../../shared/character';
 import { CURES, type Cure, type SpellsConfig } from '../../shared/config';
 import {
+  blinds,
   cheapestCure,
   CURE_CONDITION,
   gatedCast,
@@ -40,8 +41,10 @@ import {
   spellCost,
   stamped,
   type CastGate,
+  type ResolvedSpell,
   type SpellTargeting
 } from '../../shared/spellcraft';
+import { cureReach } from '../../shared/cureReach';
 import type { WorldSpell } from '../../shared/world';
 import { tuning } from '../app/tuning';
 import type { SessionModule } from './Module';
@@ -57,6 +60,8 @@ export class Cures implements SessionModule {
   private previous = new Map<Cure, Affliction>();
   /** The cures derived from the book and said, once each. */
   private saidDerived = new Map<Cure, string>();
+  /** The cures said to end nothing up, once an onset (`mayEnd`). */
+  private saidCannot = new Set<Cure>();
 
   constructor(
     private config: SpellsConfig,
@@ -95,6 +100,7 @@ export class Cures implements SessionModule {
     this.lastCastAt.clear();
     this.previous.clear();
     this.saidDerived.clear();
+    this.saidCannot.clear();
     this.party?.reset();
   }
 
@@ -128,6 +134,11 @@ export class Cures implements SessionModule {
       const before = this.previous.get(cure);
       this.previous.set(cure, current);
       if (current !== 'yes') continue;
+      // A cast before this onset was for another one, and says nothing about this.
+      if (before !== 'yes') {
+        this.lastCastAt.delete(cure);
+        this.saidCannot.delete(cure);
+      }
 
       // The box, or — under *Auto Choose Best Spell* — the book's own cure.
       const spell = this.config.cures[cure].trim() || this.derived(state, cure);
@@ -136,10 +147,10 @@ export class Cures implements SessionModule {
 
       const at = this.now();
       const last = this.lastCastAt.get(cure);
-      const onset = before !== 'yes';
-      if (!onset && last !== undefined && at - last < RETRY_MS) continue;
+      if (last !== undefined && at - last < RETRY_MS) continue;
 
       const found = resolveSpell(spell, state.spellbook, this.realmSpell);
+      if (!this.mayEnd(cure, found, state, last !== undefined)) continue;
       /*
        * A cure that cannot be paid for is not sent, and the onset is not
        * spent on it: the flag stays `yes`, so the cast goes out on the first
@@ -158,5 +169,33 @@ export class Cures implements SessionModule {
         ...gatedCast(this.gate, found.configured, () => stamped(this.lastCastAt, cure, this.now()))
       });
     }
+  }
+
+  /**
+   * Whether this cure could end what blinds the character, by the realm's rows
+   * (`cureReach`, #16): never cast where it removes none of the effects up
+   * that blind, said once an onset; cast once an onset where it removes only
+   * some of what one sentence could be, since still blind after it lands is
+   * the answer; tried as before where it ends them all or nothing says.
+   */
+  private mayEnd(cure: Cure, found: ResolvedSpell, state: CharacterState, cast: boolean): boolean {
+    if (CURE_CONDITION[cure] !== 'blind') return true;
+    const darkest = tuning().light.ignoreDarkerThan;
+    const { reach, causes } = cureReach(found.realm, state.buffs, this.realmSpell, (spell) =>
+      blinds(spell, darkest)
+    );
+    if (reach === 'may end' && !cast) return true;
+    if (reach !== 'may end' && reach !== 'cannot end') return true;
+    if (!this.saidCannot.has(cure)) {
+      this.saidCannot.add(cure);
+      const said = { spell: found.configured, effects: causes.join(', ') };
+      this.events.notice?.(
+        reach === 'may end'
+          ? t('automation.cure.notAgain', said)
+          : t('automation.cure.cannotEnd', said),
+        'cure-self'
+      );
+    }
+    return false;
   }
 }

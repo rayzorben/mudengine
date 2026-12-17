@@ -138,6 +138,8 @@ export class AutoLight implements SessionModule {
   private castAgainAt = 0;
   /** A spell cast to light a room the server would not describe, owed one `l` once it is up. */
   private lookOwed: SpellLight | null = null;
+  /** Whether the blind refusal was said for the blindness the character is under. */
+  private saidBlind = false;
 
   constructor(
     private config: MovementConfig,
@@ -163,6 +165,7 @@ export class AutoLight implements SessionModule {
     this.castSpell = null;
     this.castAgainAt = 0;
     this.lookOwed = null;
+    this.saidBlind = false;
   }
 
   /**
@@ -183,6 +186,7 @@ export class AutoLight implements SessionModule {
    */
   onCharacter(state: CharacterState, walking: boolean): void {
     if (!this.on(state)) return;
+    if (state.afflictions.blind !== 'yes') this.saidBlind = false;
     const here = roomKey(state);
     /*
      * A room the character has left takes its memories with it. `arrivalLitIn`
@@ -293,7 +297,7 @@ export class AutoLight implements SessionModule {
    * this turning false as the torch lights does not let the hold go.
    */
   couldReady(state: CharacterState): boolean {
-    if (!this.on(state)) return false;
+    if (!this.on(state) || state.afflictions.blind === 'yes') return false;
     const lights = carriedLights(state.inventory.items);
     // After a refusal `provide` lights nothing until the pack is read again.
     if (this.refusedOver === packKey(lights)) return false;
@@ -396,6 +400,13 @@ export class AutoLight implements SessionModule {
     const dim = this.config.lightDimRooms;
     const lights = carriedLights(state.inventory.items);
     if (this.refusedOver === packKey(lights)) return;
+    // Every room prints dark to a blind character, lit or not (globe of darkness, #16).
+    if (state.afflictions.blind === 'yes') {
+      // Once a blindness, not once a step of a walk that goes on blind.
+      if (!this.saidBlind) this.decline('blind', where, t('automation.light.refusalBlind'));
+      this.saidBlind = true;
+      return;
+    }
     let choice: LightChoice;
     if (level === undefined) {
       choice = guessLight(lights);
