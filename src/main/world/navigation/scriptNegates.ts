@@ -7,7 +7,7 @@
  * (format 63). Walked as `scriptWays` walks a move. Read at build, because
  * `TBInfo` does not ship.
  */
-import { DISPELL_MAGIC_ABILITY } from '../../../shared/abilities';
+import { dispelsAll } from '../../../shared/abilities';
 import { castsOnSelf, spellTargeting } from '../../../shared/spellcraft';
 import { spellDoes, type Blocks, type ScriptProbe, type SpellScriptRow } from './scriptWays';
 
@@ -15,8 +15,7 @@ import { spellDoes, type Blocks, type ScriptProbe, type SpellScriptRow } from '.
 export type NegateRow = SpellScriptRow & { targets?: number };
 
 const NEGATES: ScriptProbe<NegateRow> = {
-  own: (row) =>
-    row.abilities.some(([ability, value]) => ability === DISPELL_MAGIC_ABILITY && value === 0),
+  own: (row) => dispelsAll(row.abilities),
   step: () => false,
   follows: (row) => castsOnSelf(spellTargeting(row?.targets))
 };

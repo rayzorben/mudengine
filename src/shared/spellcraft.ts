@@ -41,6 +41,7 @@ import type { Block } from './blocks';
 import { CURES, type Cure, type SpellsConfig } from './config';
 import { buffNames, type ActiveBuff, type KnownSpell } from './character';
 import type { WorldSpell } from './world';
+import { NIGHT_VISION_ABILITY, pastLighting } from './light';
 
 /**
  * One spell as a cast resolver needs it — `KnownSpell` (the `sp`/`pow`
@@ -568,6 +569,27 @@ export function frightens(spell: Pick<WorldSpell, 'abilities'> | null | undefine
  */
 export function poisons(spell: Pick<WorldSpell, 'abilities'> | null | undefined): boolean {
   return carriesAbility(spell?.abilities, HAZARD_ABILITY.poison);
+}
+
+/**
+ * Whether a spell blinds whoever it lands on, two ways the realm states:
+ * `BlindUser` (107), which the server answers with `You are blind.` in place
+ * of every room, and an `Illu` on the target darker than −`darkest`
+ * (`tuning.light.ignoreDarkerThan`), which no light lifts, so every room is
+ * `pitch black`. Globe of darkness (440) is the second: `Illu` −9999, and the
+ * realm's room line for it is `They are blind!` (message 1312, GitHub #16).
+ * A plague's −200 only darkens, and a torch still reads the room.
+ */
+export function blinds(
+  spell: Pick<WorldSpell, 'abilities'> | null | undefined,
+  darkest: number
+): boolean {
+  return (
+    carriesAbility(spell?.abilities, HAZARD_ABILITY.blind) ||
+    abilityValues(spell?.abilities, NIGHT_VISION_ABILITY).some((illu) =>
+      pastLighting(illu, darkest)
+    )
+  );
 }
 
 /**

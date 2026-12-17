@@ -82,6 +82,16 @@ describe('asking the party for a light', () => {
     expect(notices).toEqual([t('automation.light.askedParty', { who: 'Soul' })]);
   });
 
+  /* GitHub #16: a member's light lets nobody under a globe of darkness see. */
+  it('asks nobody for a blind character', () => {
+    const ask = make();
+    const blind = dark({ afflictions: { ...dark().afflictions, blind: 'yes' } });
+    ask.onCharacter(blind);
+    vi.advanceTimersByTime(askPartyAfterMs);
+    ask.onCharacter(blind);
+    expect(asked).toEqual([]);
+  });
+
   it('asks the next member after the first has had time, each once, and says when none is left', () => {
     const ask = make();
     ask.onCharacter(dark());

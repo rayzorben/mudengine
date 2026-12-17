@@ -16,7 +16,15 @@
  *
  * Dependency-free, like everything in `shared/`.
  */
-import { EFFECT_ABILITY, MARTIAL_ACCURACY_ABILITY, MARTIAL_DAMAGE_ABILITY } from './abilities';
+import {
+  abilityValues,
+  carriesAbility,
+  DISPELL_MAGIC_ABILITY,
+  dispelsAll,
+  EFFECT_ABILITY,
+  MARTIAL_ACCURACY_ABILITY,
+  MARTIAL_DAMAGE_ABILITY
+} from './abilities';
 import type { CharacterState } from './character';
 import { abilitySum } from './light';
 import { abilityValueAt, REALM_ARMOUR_SCALE, type MenacePlayer } from './menace';
@@ -253,6 +261,23 @@ export function exclusive(a: WorldSpell, b: WorldSpell): boolean {
 export function takesOff(cast: WorldSpell, other: WorldSpell): boolean {
   return (cast.abilities ?? []).some(
     ([id, value]) => id === EFFECT_ABILITY.removesSpell && value === other.id
+  );
+}
+
+/**
+ * Whether a cast of `cure` ends `effect` on the character it lands on, by the
+ * server's two removals (`Spell.cs`): `RemovesSpell` names the spell
+ * (`takesOff`), and `DispellMagic` (73) names an ability the spell carries, or
+ * 0 for every spell. `cure blindness` is `DispellMagic` 107, so it ends a
+ * blind globe and leaves globe of darkness, which carries no 107, up (#16).
+ */
+export function removesEffect(cure: WorldSpell, effect: WorldSpell): boolean {
+  return (
+    takesOff(cure, effect) ||
+    dispelsAll(cure.abilities) ||
+    abilityValues(cure.abilities, DISPELL_MAGIC_ABILITY).some((ability) =>
+      carriesAbility(effect.abilities, ability)
+    )
   );
 }
 

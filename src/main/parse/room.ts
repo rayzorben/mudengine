@@ -1029,7 +1029,8 @@ export class RoomTracker {
       return { ...s, room: { ...s.room, light } };
     }
 
-    const arrival = this.arrivedUnseen(s, 'dark');
+    // Blind, every room prints dark whatever the realm records it as (globe of darkness, #16).
+    const arrival = this.arrivedUnseen(s, s.afflictions.blind === 'yes' ? 'blind' : 'dark');
     if (arrival === null) {
       // Not an arrival: a `look` in a room already known to be dark, or a
       // repaint. The room stands; only the phrase is news.

@@ -113,6 +113,8 @@ export class LightAsk implements SessionModule {
     if (!this.config.enabled || !this.config.movement.provideLight) return false;
     if (state.phase !== 'in-game' || !isBlinding(state.room.light) || !withAParty(state))
       return false;
+    // A member's light lets nobody blind see (globe of darkness, #16).
+    if (state.afflictions.blind === 'yes') return false;
     const level = state.room.lightLevel;
     return level === undefined || !pastLighting(level, tuning().light.ignoreDarkerThan);
   }

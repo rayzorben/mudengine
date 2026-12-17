@@ -339,6 +339,26 @@ describe('not saying the same thing twice', () => {
     expect(sent).toEqual(['light torch']);
   });
 
+  /* GitHub #16: under a globe of darkness every room prints pitch black, and no torch reads one. */
+  it('lights nothing for a blind character, and says why once', () => {
+    const auto = make();
+    const base = character([torch()]);
+    const blind: CharacterState = {
+      ...base,
+      afflictions: { ...base.afflictions, blind: 'yes' },
+      room: { ...base.room, map: 1, number: 18, light: 'pitch black' }
+    };
+    for (let line = 0; line < 3; line += 1) auto.onCharacter(blind, false);
+    // The next room of a walk that goes on blind says nothing new.
+    auto.onCharacter({ ...blind, room: { ...blind.room, number: 19 } }, true);
+    drain();
+    expect(sent).toEqual([]);
+    expect(auto.couldReady(blind)).toBe(false);
+    expect(decisions.map((decision) => decision.refused)).toEqual([
+      t('automation.light.refusalBlind')
+    ]);
+  });
+
   /*
    * And the other half: a room left is a room whose memory goes with it.
    * `arrivalLitIn` was a single slot cleared only by a new connection, so

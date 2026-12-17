@@ -439,6 +439,13 @@ export const RECHARGE_ABILITY = 121;
  */
 export const DISPELL_MAGIC_ABILITY = 73;
 
+/** Whether a row's `DispellMagic` takes every spell off whoever it lands on: a 0. */
+export function dispelsAll(
+  pairs: ReadonlyArray<readonly [number, number]> | null | undefined
+): boolean {
+  return abilityValues(pairs, DISPELL_MAGIC_ABILITY).includes(0);
+}
+
 /**
  * What a character can *do*, from the realm's own class and race rows
  * (todo 22, 2026-09-12).

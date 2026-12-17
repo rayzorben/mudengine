@@ -2507,8 +2507,25 @@ describe('a realm spell that takes the character’s sight', () => {
       rooms: 2,
       generatedAt: 'x',
       spells: [
-        { id: 440, n: 'globe of darkness', dur: 40, ab: [[54, -9999], [13, -9999], [115, 1312]] },
-        { id: 1033, n: 'blind globe', dur: 40, ab: [[107, 0], [115, 1312]] },
+        {
+          id: 440,
+          n: 'globe of darkness',
+          dur: 40,
+          ab: [
+            [54, -9999],
+            [13, -9999],
+            [115, 1312]
+          ]
+        },
+        {
+          id: 1033,
+          n: 'blind globe',
+          dur: 40,
+          ab: [
+            [107, 0],
+            [115, 1312]
+          ]
+        },
         // Darker, and still lit by a torch: the plague's -200 is not blindness.
         { id: 1024, n: 'plague', dur: 20, ab: [[13, -200]] }
       ]
