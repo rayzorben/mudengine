@@ -1227,6 +1227,33 @@ function Track({
     return below;
   };
 
+  const stepRow = ({ step, at }: { step: QuestStep; at: number }): React.JSX.Element => (
+    <Step
+      at={at}
+      carrying={carrying}
+      characterClass={characterClass}
+      key={`${step.block}:${step.from ?? ''}:${step.to ?? ''}`}
+      onGoTo={onGoTo}
+      onName={onName}
+      /*
+        Only on the step being run. An order is a walk from where the
+        character is standing *now*, which is an answer about the step
+        they are on and only a guess for one four ranks ahead. Each one
+        costs main a sweep of the realm graph per place.
+      */
+      errand={at === next ? errand : null}
+      onErrandAgain={at === next ? again : null}
+      onPlan={onPlan}
+      onRank={observed ? null : () => onRank(toggle(step))}
+      quest={quest}
+      state={done(step) ? 'done' : at === next ? 'next' : 'later'}
+      step={step}
+    />
+  );
+  const rows = quest.steps.map((step, at) => ({ step, at }));
+  const finished = rows.filter(({ step }) => done(step));
+  const open = rows.filter(({ step }) => !done(step));
+
   return (
     <div className="quest-track">
       <div className="quest-track-head">
@@ -1298,29 +1325,28 @@ function Track({
         />
       ) : (
         <ol className="quest-steps">
-          {quest.steps.map((step, at) => (
-            <Step
-              at={at}
-              carrying={carrying}
-              characterClass={characterClass}
-              key={`${step.block}:${step.from ?? ''}:${step.to ?? ''}`}
-              onGoTo={onGoTo}
-              onName={onName}
-              /*
-              Only on the step being run. An order is a walk from where the
-              character is standing *now*, which is an answer about the step
-              they are on and a fiction about one four ranks ahead — and each
-              one costs main a sweep of the realm graph per place.
-            */
-              errand={at === next ? errand : null}
-              onErrandAgain={at === next ? again : null}
-              onPlan={onPlan}
-              onRank={observed ? null : () => onRank(toggle(step))}
-              quest={quest}
-              state={done(step) ? 'done' : at === next ? 'next' : 'later'}
-              step={step}
-            />
-          ))}
+          {/*
+            Done steps fold into one row at the top (Ray, 2026-12-17): on a
+            long chain thirty finished steps pushed the one being worked on
+            off the bottom. They stay in the fold so the chain can still be
+            read back. Gathered wherever they sit, since steps sharing a rank
+            are alternatives and done is not always a prefix.
+          */}
+          {finished.length > 0 && (
+            <li className="quest-done-fold" key={`done:${quest.id}`}>
+              <details>
+                <summary>
+                  <Icon name="chevronRight" />
+                  <Icon name="check" />
+                  {finished.length === 1
+                    ? t('cards.quests.doneFold.one', { count: finished.length })
+                    : t('cards.quests.doneFold.many', { count: finished.length })}
+                </summary>
+                <ol className="quest-done-steps">{finished.map(stepRow)}</ol>
+              </details>
+            </li>
+          )}
+          {open.map(stepRow)}
         </ol>
       )}
     </div>

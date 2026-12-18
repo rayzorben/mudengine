@@ -1416,6 +1416,8 @@ import {
     await evaluate(`
       (() => JSON.stringify({
         done: document.querySelectorAll('.quest-card .quest-step[data-state="done"]').length,
+        folded: document.querySelectorAll('.quest-card .quest-done-fold .quest-step[data-state="done"]').length,
+        foldOpen: document.querySelector('.quest-card .quest-done-fold > details')?.open ?? null,
         clear: !!document.querySelector('.quest-card .quest-track-head button')
       }))()
     `)
@@ -1423,6 +1425,11 @@ import {
   check(
     marked.done >= 1 && marked.clear,
     'marking a step greys it, and says how to take it back',
+    JSON.stringify(marked)
+  );
+  check(
+    marked.folded === marked.done && marked.foldOpen === false,
+    'and folds it into the closed done row at the top of the steps',
     JSON.stringify(marked)
   );
   await evaluate(`document.querySelector('.quest-card .quest-track-head button')?.click() ?? null`);

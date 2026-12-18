@@ -3532,6 +3532,10 @@ cards:
     # is drawn with. It is the number the server's own listing prints.
     counter: '({id})'
     counterTooltip: The ability number the game tracks this quest with, as abil shows it
+    # The fold at the top of a quest's steps that holds the ones already done.
+    doneFold:
+      many: '{count} steps done'
+      one: '{count} step done'
     # The walk a step's several items add up to, solved by main from where the
     # character is standing (todo 01). The realm states a step's items in the
     # order its own opcodes run, which is nobody's walk.

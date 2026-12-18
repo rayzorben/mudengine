@@ -5654,6 +5654,61 @@ span.quest-node {
 }
 
 /*
+ * The done steps, folded into one row at the top of the chain (Ray,
+ * 2026-12-17), so the step being worked on is the first thing under the head.
+ * Closed on opening a quest; opened, it holds the done steps in their own
+ * track. Tinted `--ok` as the run banner's done node is.
+ */
+.quest-done-fold {
+  margin-bottom: 10px;
+}
+
+.quest-done-fold > details {
+  background: color-mix(in srgb, var(--ok) var(--tone-weak), transparent);
+  border: var(--rule) solid color-mix(in srgb, var(--ok) var(--tone-strong), transparent);
+  border-radius: var(--r-control);
+}
+
+.quest-done-fold summary {
+  align-items: center;
+  color: var(--ok);
+  cursor: pointer;
+  display: flex;
+  font-size: var(--font-micro);
+  font-weight: 600;
+  gap: 6px;
+  letter-spacing: 0.06em;
+  list-style: none;
+  padding: 4px 8px;
+  text-transform: uppercase;
+  user-select: none;
+}
+
+.quest-done-fold summary::-webkit-details-marker {
+  display: none;
+}
+
+.quest-done-fold summary svg {
+  flex: 0 0 auto;
+  height: 14px;
+  width: 14px;
+}
+
+.quest-done-fold summary svg:first-child {
+  transition: transform var(--dur-control) var(--ease-out);
+}
+
+.quest-done-fold > details[open] > summary svg:first-child {
+  transform: rotate(90deg);
+}
+
+.quest-done-steps {
+  list-style: none;
+  margin: 0;
+  padding: 4px 8px 0;
+}
+
+/*
  * One step's lines, on a surface of their own.
  *
  * A tonal panel with a hairline seam and the control radius — the material
