@@ -42,6 +42,7 @@ import { disarmOdds, trapHurt } from '../../shared/walk';
 import { routePrices, type RoutePrices } from '../../shared/walkChoices';
 import { DEFAULT_SUPPLIES } from '../../shared/packConfig';
 import {
+  deadlyAlong,
   describeBlock,
   unrouted,
   DIRECTION_COMMAND,
@@ -54,6 +55,7 @@ import {
   landingRooms,
   leverRooms,
   openableHere,
+  phraseKey,
   roomId,
   sameLanding,
   wardsUpCarrying,
@@ -77,6 +79,7 @@ import type { SpellWard } from '../../shared/spellWard';
 import type { SysGoWay } from '../../shared/sysGo';
 import { SysGoWays } from './navigation/sysGoWays';
 import { closedWay } from './navigation/closedWay';
+import { portalRound } from './navigation/portalRound';
 
 /** What the traveller can and cannot do, for edge evaluation. */
 export interface Traveller {
@@ -395,6 +398,13 @@ export interface Traveller {
    * the way round the Massive Doors still ends in the room behind them.
    */
   avoidEdges?: ReadonlySet<string>;
+  /**
+   * Phrases (`phraseKey`) no portal this search takes may say: the plan's own
+   * portal phrases (`go vortex`), set only while asking for the way around
+   * them (`Route.roundPortal`, `navigation/portalRound.ts`). Read only by
+   * `search`'s exit loop; that asker leaves item landings and `sys go` out itself.
+   */
+  unsaid?: ReadonlySet<string>;
   /**
    * Edges of the plan a *different* way is being asked for, as `from|to`
    * room ids — priced `prices.anotherWayPenalty` times over rather than
@@ -1153,6 +1163,12 @@ function hitKnownToKill(requirement: Requirement | null, traveller: Traveller): 
   return typeof most === 'number' && hitWalls(most);
 }
 
+/** Whether a portal says one of these phrases (`Traveller.unsaid`). */
+function saysAny(exit: WorldExit | PortalExit, phrases: ReadonlySet<string>): boolean {
+  if (exit.direction !== 'portal') return false;
+  return exit.requirement?.commands?.some((said) => phrases.has(phraseKey(said))) === true;
+}
+
 /**
  * What is said to take a way: a `Text:` exit is not walked with a direction,
  * so its first listed phrasing, the canonical one; a room's own spell is
@@ -1809,9 +1825,7 @@ export class Router {
     });
     const round = this.plan(from, to, goal, { ...plain, shunned: fled }, options);
     // Survivable: nothing walled and no step the character is expected to die on.
-    return !round.blocked &&
-      round.cost < tuning().world.wallCost &&
-      !round.steps.some((step) => step.deadly === true)
+    return !round.blocked && round.cost < tuning().world.wallCost && !deadlyAlong(round)
       ? { ...round, ...said(true) }
       : { ...through, ...said(false) };
   }
@@ -1897,6 +1911,17 @@ export class Router {
       // over, and defined by what it is not rather than by what it assumes.
       // See `Route.another`.
       const different = rest ? this.another(from, to, goal, route, traveller, draws) : null;
+      // And the way around a portal the plan takes. See `Route.roundPortal`.
+      const roundPortal = rest
+        ? portalRound(
+            {
+              round: (walker) => this.search(from, to, goal, walker, false, false).found,
+              way: (one) => this.buildRoute(one.cameFrom, to, one.cost, traveller, false)
+            },
+            route,
+            traveller
+          )
+        : null;
       // And the fewest moves, whenever the plan takes more. See `Route.direct`.
       const direct =
         options.alternatives === true ? this.direct(from, to, route, traveller, draws) : null;
@@ -1929,6 +1954,7 @@ export class Router {
         ...(equipped === null ? {} : { carrying: equipped }),
         ...(invoked === null ? {} : { viaItem: invoked }),
         ...(differing === null ? {} : { another: differing }),
+        ...(roundPortal === null ? {} : { roundPortal }),
         ...(direct === null ? {} : { direct }),
         ...(closed === null ? {} : { closed }),
         ...(dry === null ? {} : { withoutStopper: dry }),
@@ -2150,7 +2176,7 @@ export class Router {
      * key to is the choice worth putting in front of them, and it is only a
      * choice if the door is named.
      */
-    if (other.steps.some((step) => step.deadly === true)) return null;
+    if (deadlyAlong(other)) return null;
     const walled = this.blocksAlong(round.cameFrom, to, traveller);
     /*
      * Handed back with no `otherWay` of its own: an alternative is read and
@@ -2293,7 +2319,7 @@ export class Router {
     if (route.steps.length - other.steps.length < tuning().world.alternativeMinSteps) return null;
     // By `carrying`'s own rule: a shorter way through a room that is expected
     // to kill the character is not an offer.
-    return other.steps.some((step) => step.deadly === true) ? null : other;
+    return deadlyAlong(other) ? null : other;
   }
 
   private carrying(
@@ -2334,7 +2360,7 @@ export class Router {
     if (found === null) return null;
     const other = this.buildRoute(found.cameFrom, to, found.cost, equipped, draws);
     if (route.steps.length - other.steps.length < tuning().world.alternativeMinSteps) return null;
-    if (other.steps.some((step) => step.deadly === true)) return null;
+    if (deadlyAlong(other)) return null;
     const crosses = other.steps.some((step) => {
       const room = this.rooms.get(step.to);
       return room !== undefined && quietened(room);
@@ -2387,7 +2413,7 @@ export class Router {
     const fresh = other.steps.filter((step) => !onPlan.has(step.to)).length;
     if (fresh < alternativeMinSteps) return null;
     if (other.steps.length > route.steps.length * (1 + anotherWayLonger)) return null;
-    return other.steps.some((step) => step.deadly === true) ? null : other;
+    return deadlyAlong(other) ? null : other;
   }
 
   /**
@@ -3304,6 +3330,7 @@ export class Router {
       const leads = flat.leads[current]!;
       for (let way = 0; way < ways.length; way += 1) {
         const exit = ways[way]!;
+        if (traveller.unsaid !== undefined && saysAny(exit, traveller.unsaid)) continue;
         // A way with no requirement demands nothing, and most have none.
         if (!keysAhead && exit.requirement !== null && exit.requirement !== undefined) {
           const items = itemsDemanded(

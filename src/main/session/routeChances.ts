@@ -62,6 +62,7 @@ const ALTERNATIVES: Record<Alternative, true> = {
   carrying: true,
   viaItem: true,
   another: true,
+  roundPortal: true,
   direct: true,
   unlocks: true,
   withoutStopper: true,

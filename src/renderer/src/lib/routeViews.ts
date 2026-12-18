@@ -20,7 +20,15 @@ export const ROUTE_VIEW_LABEL: Record<RouteView, string> = {
 
 /** Which of the plan's routes is on screen — see `RoutePanel`'s `chosen`. */
 export type Way =
-  'plan' | 'round' | 'carrying' | 'viaItem' | 'another' | 'direct' | 'keyed' | 'closed';
+  | 'plan'
+  | 'round'
+  | 'carrying'
+  | 'viaItem'
+  | 'another'
+  | 'roundPortal'
+  | 'direct'
+  | 'keyed'
+  | 'closed';
 
 /** The route a way names, or the plan where the plan has no such way. */
 export function wayRoute(route: Route, way: Way): Route {
@@ -35,6 +43,8 @@ export function wayRoute(route: Route, way: Way): Route {
       return route.viaItem ?? route;
     case 'another':
       return route.another ?? route;
+    case 'roundPortal':
+      return route.roundPortal ?? route;
     case 'direct':
       return route.direct ?? route;
     case 'keyed':
@@ -53,6 +63,8 @@ export function plannedWays(route: Route): Array<{ way: Way; route: Route }> {
   const all: Array<{ way: Way; route: Route | undefined }> = [
     { way: 'plan', route },
     { way: 'direct', route: route.direct },
+    // Before the way round and the different way, so a walk they share is named for the portal it goes around.
+    { way: 'roundPortal', route: route.roundPortal },
     { way: 'round', route: route.otherWay },
     { way: 'another', route: route.another },
     { way: 'carrying', route: route.carrying },
@@ -148,6 +160,8 @@ export function wayName(way: Way): string {
       return t('cards.route.showing.viaItem');
     case 'another':
       return t('cards.route.showing.another');
+    case 'roundPortal':
+      return t('cards.route.showing.roundPortal');
     case 'direct':
       return t('cards.route.showing.direct');
     case 'keyed':
