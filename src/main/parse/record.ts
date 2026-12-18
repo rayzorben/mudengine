@@ -7,7 +7,8 @@
  */
 import type { BelongingsSink } from '../../shared/belongings';
 import type { CharacterState } from '../../shared/character';
-import { withCorpsesLeft } from '../../shared/corpses';
+import { tuning } from '../app/tuning';
+import { corpsesAfterTaking, withCorpsesLeft } from '../../shared/corpses';
 import {
   withPackListed,
   withPileTaken,
@@ -15,6 +16,7 @@ import {
   type DeathPiles
 } from '../../shared/deathPile';
 import { placeOf, withTaken } from '../../shared/stash';
+import { HOUR_MS } from '../../shared/values';
 import { roomAddress } from '../../shared/world';
 
 type Kept = Pick<CharacterState, 'stash' | 'corpses' | 'deathPiles'>;
@@ -44,24 +46,32 @@ export function carried(inventory: CharacterState['inventory']): Carried {
   };
 }
 
-/** `You took`: the count off the stash of the room stood in and off a death pile in reach. */
+/**
+ * `You took`: the count off the stash of the room stood in and off a death
+ * pile in reach, and the corpse there gone when it held the item.
+ */
 export function pickedUp<S extends CharacterState>(s: S, item: string, count: number): S {
   const stash = withTaken(s.stash, placeOf(s.room), item, count);
   const deathPiles = withPileTaken(s.deathPiles, roomAddress(s.room), item, count);
-  return stash === s.stash && deathPiles === s.deathPiles ? s : { ...s, stash, deathPiles };
+  const corpses = corpsesAfterTaking(s.corpses, s.room, item);
+  return stash === s.stash && deathPiles === s.deathPiles && corpses === s.corpses
+    ? s
+    : { ...s, stash, deathPiles, corpses };
 }
 
 /**
- * The state as committed after `before`, with the corpse of a room walked
- * into gone and a first inventory listing since a death taken off its pile,
- * and each of the record's facts that moved handed to it.
+ * The state as committed at `at` after `before`, with each corpse's hours
+ * started on the first move after its death and a corpse whose hours ran out
+ * gone, a first inventory listing since a death taken off its pile, and each
+ * of the record's facts that moved handed to it.
  */
 export function keepRecord(
   committed: CharacterState,
   before: CharacterState,
-  belongings: BelongingsSink
+  belongings: BelongingsSink,
+  at: number
 ): CharacterState {
-  let state = withCorpsesLeft(committed, before.room);
+  let state = withCorpsesLeft(committed, at, tuning().corpse.hours * HOUR_MS);
   const { inventory } = state;
   if (inventory.listedAt !== null && inventory.listedAt !== before.inventory.listedAt) {
     const deathPiles = withPackListed(state.deathPiles, carried(inventory), inventory.listedAt);

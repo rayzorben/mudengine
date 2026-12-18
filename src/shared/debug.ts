@@ -1,6 +1,7 @@
 import type { EngageDecision, SafetyDecision } from './automation';
 import type { Block } from './blocks';
 import type { CharacterState } from './character';
+import { corpsesText } from './corpses';
 import type { PlayerRegistry } from './players';
 
 /**
@@ -188,6 +189,9 @@ export function describeStateChange(before: CharacterState, after: CharacterStat
    * the line that caused it is two records above.
    */
   note('carried', before.inventory.items.length, after.inventory.items.length);
+  // The gravestones whole: the client takes one off on its own after a day.
+  if (before.corpses !== after.corpses)
+    note('corpses', corpsesText(before.corpses), corpsesText(after.corpses));
   note('in the realm', before.online.length, after.online.length);
   return changes;
 }

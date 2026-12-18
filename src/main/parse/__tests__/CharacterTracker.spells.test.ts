@@ -1921,15 +1921,18 @@ describe('the spellbook and the belongings record', () => {
     next.useBelongings(sink);
     next.reset();
     expect(next.current.corpses).toBe(state.corpses);
-    // And walking into the room takes it off the record too.
+    // And the first move out of the temple starts its clock on the record too.
     feedThrough(next, [
       '[HP=34]:',
-      'Ancient Stronghold, Stable',
+      'Temple',
       'Obvious exits: north',
-      'Location: 8,915',
+      'Location: 1,1',
+      'Temple Road',
+      'Obvious exits: south',
+      'Location: 1,2',
       '[HP=34]:'
     ]);
-    expect(state.corpses).toEqual([]);
+    expect(state.corpses).toMatchObject([{ map: 8, room: 915, movedAt: expect.any(Number) }]);
   });
 
   /* The user, 2026-12-01: a death lists what was carried, and each item is crossed off as it comes back. */

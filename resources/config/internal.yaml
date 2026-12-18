@@ -922,6 +922,12 @@ tuning:
     collectMs: 8000
     expiresMs: 6000
 
+  # The gravestone on a corpse's room. `hours` is how long after the first
+  # move after a death it stays, unless one of the items the character died
+  # holding is taken in that room first.
+  corpse:
+    hours: 24
+
   # Picking the death pile back up — `DeathPile`. `spillMoves` is how many
   # moves from the room died in a full floor is taken to spill its items;
   # `forgetHours` is how long after the pick-up what is still missing is

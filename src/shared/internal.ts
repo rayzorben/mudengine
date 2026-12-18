@@ -1188,6 +1188,11 @@ const TUNING_DEFAULTS = {
     /** A `get` or `wear` still queued after this is for a room already left. */
     expiresMs: 6000
   },
+  /** The gravestone on a corpse's room (`src/shared/corpses.ts`). */
+  corpse: {
+    /** Hours after the first move after a death that its gravestone goes (the user, 2026-12-18). */
+    hours: 24
+  },
   /** Picking the death pile back up — `DeathPile`. */
   deathPile: {
     /**

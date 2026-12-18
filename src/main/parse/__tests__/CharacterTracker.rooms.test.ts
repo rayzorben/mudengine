@@ -207,8 +207,8 @@ describe('room assembly', () => {
   });
 
   /*
-   * The user, 2026-11-30: a gravestone on every corpse, until the character
-   * walks back into its room.
+   * The user, 2026-11-30: a gravestone on every corpse; 2026-12-18: until one
+   * of the items died with is taken in its room, or a day after the first move.
    */
   describe('the corpses', () => {
     const rooms = (tracker: CharacterTracker): string[] =>
@@ -227,11 +227,17 @@ describe('room assembly', () => {
       expect(tracker.current.corpses[0]).toMatchObject({ name: 'Newhaven, Village Entrance' });
     });
 
-    it('takes a corpse off once the character walks into its room, and only that one', () => {
-      const before = play([...diedIn(2150), ...diedIn(2151)]);
-      expect(rooms(before)).toHaveLength(2);
+    it('keeps a corpse when the character walks into its room', () => {
       const after = play([...diedIn(2150), ...diedIn(2151), ...room, 'Location: 1,2150']);
-      expect(rooms(after)).toEqual(['1/2151']);
+      expect(rooms(after)).toEqual(['1/2150', '1/2151']);
+    });
+
+    it('takes a corpse off once an item it held is taken in its room, and only that one', () => {
+      const listed = ['You are carrying torch', 'You have no keys.', '[HP=34]:'];
+      const back = [...room, 'Location: 1,2150'];
+      const lines = [...listed, ...diedIn(2150), ...listed, ...diedIn(2151), ...back];
+      expect(rooms(play([...lines, 'You took newbie manual.']))).toHaveLength(2);
+      expect(rooms(play([...lines, 'You took torch.']))).toEqual(['1/2151']);
     });
 
     it('keeps no corpse for a death in a room the client could not place', () => {

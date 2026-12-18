@@ -1126,7 +1126,31 @@ describe('what this character hid', () => {
 
 /* The user, 2026-11-30: every corpse stays on the map over a restart. */
 describe('where the corpses lie', () => {
-  const corpse = { map: 8, room: 915, name: 'Ancient Stronghold, Stable', at: 1_700_000_000_000 };
+  const at = 1_700_000_000_000;
+  const corpse = {
+    map: 8,
+    room: 915,
+    name: 'Ancient Stronghold, Stable',
+    at,
+    gear: ['torch'],
+    wokeIn: '1/1',
+    movedAt: null
+  };
+
+  /* 2026-12-18: a corpse kept before its gear and hours reads with an unlisted pack, its hours not started. */
+  it('reads a corpse written before it kept its gear and hours', () => {
+    fs.mkdirSync(path.dirname(file), { recursive: true });
+    const { map, room, name } = corpse;
+    const older = { map, room, name, at };
+    fs.writeFileSync(
+      file,
+      JSON.stringify({ version: 1, realm: REALM, banks: [], corpses: [older] })
+    );
+    const notify = vi.fn();
+    const book = new Belongings({ file, realm: REALM, notify });
+    expect(book.recallCorpses()).toEqual([{ ...older, gear: null, wokeIn: null, movedAt: null }]);
+    expect(notify).not.toHaveBeenCalled();
+  });
 
   it('keeps them and hands them back to the next session', () => {
     const first = new Belongings({ file, realm: REALM });

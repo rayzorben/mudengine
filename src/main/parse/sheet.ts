@@ -255,8 +255,14 @@ export function died(s: CharacterState, at: number, family: RealmFamily | null):
       name: s.room.name,
       at
     },
-    // And the corpse lying there, for the Map card's gravestone.
-    corpses: withCorpse(s.corpses, s.room, at),
+    // And the corpse lying there, for the Map card's gravestone, with what it
+    // held, so taking one of those in its room takes the gravestone off.
+    corpses: withCorpse(
+      s.corpses,
+      s.room,
+      s.inventory.listedAt === null ? null : carried(s.inventory).names,
+      at
+    ),
     // And what it carried, by name and count, to cross off as each comes back:
     // only where the death leaves it on the floor and no corpse holds it.
     deathPiles: diesWithoutCorpse(family)

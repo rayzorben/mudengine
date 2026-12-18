@@ -99,6 +99,14 @@ describe('what the state became', () => {
     expect(describeStateChange(EMPTY_CHARACTER, after)).toEqual(['hp — → 300']);
   });
 
+  /* 2026-12-18: a gravestone the client takes off after a day is in the activity log. */
+  it('reports the corpses when one comes or goes', () => {
+    const corpse = { map: 1, room: 5, name: null, at: 0, gear: null, wokeIn: null, movedAt: null };
+    const died = { ...EMPTY_CHARACTER, corpses: [corpse] };
+    expect(describeStateChange(EMPTY_CHARACTER, died)).toEqual(['corpses none → 1/5']);
+    expect(describeStateChange(died, EMPTY_CHARACTER)).toEqual(['corpses 1/5 → none']);
+  });
+
   /*
    * **Null is not zero.** A maximum arriving for the first time is a different
    * event from one that was zero and became 334, and a trace that wrote `0 →

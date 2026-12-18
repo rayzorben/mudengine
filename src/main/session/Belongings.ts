@@ -591,7 +591,7 @@ export class Belongings
     try {
       if (!fs.existsSync(file)) return null;
       const read: unknown = JSON.parse(fs.readFileSync(file, 'utf8'));
-      const mended = withoutZeroDurations(withVitalRanges(read));
+      const mended = withoutZeroDurations(withCorpseHours(withVitalRanges(read)));
       const parsed = mended.value;
       const fault = belongingsFault(parsed);
       if (fault === null && mended.removed > 0) {
@@ -1082,6 +1082,27 @@ function withVitalRanges(parsed: unknown): unknown {
     ...(stats === undefined ? {} : { stats }),
     ...(file.statsBase === undefined ? {} : { statsBase: ranged(file.statsBase) })
   };
+}
+
+/**
+ * The parsed file with each corpse written before a corpse kept its gear and
+ * its hours given an unlisted pack and no room woken in, so its 24 hours start
+ * from the next move as a new death's do. Without them `isCorpse` refuses the
+ * corpse and the whole record stops saving. The players' records are on a
+ * host this change cannot reach. Exemption from the no-legacy rule,
+ * 2026-12-18: remove it once every character's record has been loaded under
+ * this version.
+ */
+function withCorpseHours(parsed: unknown): unknown {
+  if (typeof parsed !== 'object' || parsed === null) return parsed;
+  const file = parsed as { corpses?: unknown };
+  if (!Array.isArray(file.corpses)) return parsed;
+  const corpses = file.corpses.map((corpse: unknown) =>
+    typeof corpse === 'object' && corpse !== null && !('movedAt' in corpse)
+      ? { gear: null, wokeIn: null, movedAt: null, ...corpse }
+      : corpse
+  );
+  return { ...file, corpses };
 }
 
 function isDurationRecord(value: unknown): value is Record<string, number> {

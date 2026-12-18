@@ -22,7 +22,15 @@ function Probe({ finds, corpses }: { finds: readonly Find[]; corpses: Corpses })
   return null;
 }
 
-const corpse = { map: 8, room: 915, name: 'Stable', at: 1 };
+const corpse = {
+  map: 8,
+  room: 915,
+  name: 'Stable',
+  at: 1,
+  gear: null,
+  wokeIn: null,
+  movedAt: null
+};
 const NO_FINDS: readonly Find[] = [];
 
 describe('useRoomMarks', () => {

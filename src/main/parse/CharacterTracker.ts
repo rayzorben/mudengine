@@ -923,7 +923,7 @@ export class CharacterTracker {
     if (this.state.combat.target !== before.combat.target)
       this.state = withTargetEntity(this.state, this.world);
     // The book, stash, corpses, death piles and lives, written down from the one commit point.
-    this.state = keepRecord(this.state, before, this.belongings);
+    this.state = keepRecord(this.state, before, this.belongings, block.at);
     return this.state !== before;
   }
 
