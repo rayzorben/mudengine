@@ -8,6 +8,7 @@
  */
 import type { Block } from '../../shared/blocks';
 import type { CharacterState } from '../../shared/character';
+import { castAnnounced } from '../../shared/spellcraft';
 
 /** The `use` waiting on an answer. */
 export interface UseOut {
@@ -52,9 +53,7 @@ export function answerOf(
     case 'spell-onset':
       return 'landed';
     case 'spell-cast':
-      return block.groups['caster'] === 'You' && block.groups['announced'] === undefined
-        ? 'landed'
-        : null;
+      return block.groups['caster'] === 'You' && !castAnnounced(block) ? 'landed' : null;
     case 'spell-failed': {
       const spell = block.groups['spell'];
       return spell !== undefined && same(spell) ? 'failed' : null;

@@ -85,6 +85,25 @@ describe('AttackLast', () => {
     expect(last.heard(attacks('Flint', 'cave bear.'), idle)?.target).toBe('cave bear');
   });
 
+  // Soul on MajorBBS, 2026-12-17: Rayzor's sunbolt and Yang's agony opened every fight unanswered.
+  it('answers a member casting an attack spell upon a monster, and no cast upon a person', () => {
+    const { last } = helper();
+    const cast = (caster: string, target: string): Block =>
+      block('spell-cast', { caster, announced: 'moves to cast', spell: 'sunbolt', target });
+    expect(last.heard(cast('Flint', DRAGON), state())).toEqual({ target: DRAGON, member: 'Flint' });
+    const withYang = state();
+    const occupants = [
+      ...withYang.room.occupants,
+      { name: 'Yang', kind: 'player' } as RoomOccupant
+    ];
+    const healing = { ...withYang, room: { ...withYang.room, occupants } };
+    expect(last.heard(cast('Flint', 'Yang'), healing)).toBeNull();
+    // The landed cast (`Flint casts sunbolt on ...`) is the same block unannounced, and no new attack.
+    expect(
+      last.heard(block('spell-cast', { caster: 'Flint', target: DRAGON }), state())
+    ).toBeNull();
+  });
+
   it('answers nothing with the setting off', () => {
     const { last } = helper(false);
     expect(last.heard(attacks('Flint', `${DRAGON}.`), state())).toBeNull();

@@ -33,6 +33,7 @@ import { NO_ATTACK_SPELL_LORE, type AttackSpellLore } from '../../shared/lore';
 import { isBanded, mobRuleFor, type MobCast, type MobRule } from '../../shared/mobRules';
 import type { MobEntity } from '../../shared/entities';
 import {
+  castAnnounced,
   castNamed,
   resolveSpell,
   sameSpell,
@@ -1193,7 +1194,7 @@ export class AttackSpells {
    * same round is a different spell. A fizzle confirms nothing.
    */
   private noteCast(block: Block, state: CharacterState | null): void {
-    if (block.groups['caster'] !== 'You' || block.groups['announced'] !== undefined) return;
+    if (block.groups['caster'] !== 'You' || castAnnounced(block)) return;
     const book = state?.spellbook ?? null;
     const said = (block.groups['spell'] ?? '').trim().toLowerCase();
     if (state !== null) this.precast.confirmed(said, state);

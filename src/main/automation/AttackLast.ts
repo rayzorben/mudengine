@@ -1,12 +1,12 @@
 /**
  * Attacking last in a party (`automation.party.attackLast`, MegaMUD's *Attack
- * Last If In Party*). A member's `<Name> moves to attack <monster>.` is the
- * server's word that they have just engaged; an attack sent after it makes
- * that monster turn on this character (`AttackCommand.cs:396`, no roll) and
- * each other monster here with 60% (`:501`). Every attack a member makes is
- * answered, at their monster, whatever this character was fighting (the
- * user, 2026-10-25), so a buff, an attack, a heal and an attack are all
- * followed. This unit says when and at what; `AutoCombat` sends it.
+ * Last If In Party*). A member's `<Name> moves to attack <monster>.`, or their
+ * `<Name> moves to cast <spell> upon <monster>.`, is the server's word that
+ * they have just engaged; an attack sent after it makes that monster turn on
+ * this character (`AttackCommand.cs:396`, no roll) and each other monster here
+ * with 60% (`:501`). Every attack a member makes is answered, at their
+ * monster, whatever this character was fighting (the user, 2026-10-25), so a
+ * buff, an attack, a heal and an attack are all followed. This unit says when and at what; `AutoCombat` sends it.
  *
  * Two characters attacking last answer each other for ever. Past
  * `tuning.combat.attackLastTries` re-attacks with no round between, this
@@ -21,6 +21,7 @@ import type { PartyConfig } from '../../shared/config';
 import type { NoticeSink } from '../../shared/decisionSettings';
 import { mobListed } from '../../shared/mobRules';
 import { partyFight } from '../../shared/partyEngaged';
+import { castAnnounced } from '../../shared/spellcraft';
 import { mobKey } from '../../shared/world';
 
 export interface AttackLastEvents {
@@ -31,6 +32,27 @@ export interface AttackLastEvents {
 export interface Reattack {
   target: string;
   member: string;
+}
+
+interface MemberBlow {
+  attacker: string;
+  aimed: string;
+}
+
+/**
+ * Who attacked what, from a line that turns the monster: `<Name> moves to
+ * attack <monster>.`, or MajorMUD's announced cast `<Name> moves to cast
+ * <spell> upon <monster>.`. The cast turns it as the swing does (MajorBBS
+ * wire, Soul's log 2026-12-17 01:45:00 and :05: the troglodyte clawed
+ * whichever of Rayzor and Yang cast last). A cast upon a person finds no
+ * monster and is answered by nothing.
+ */
+function memberBlow(block: Block): MemberBlow | null {
+  const announcedCast = castAnnounced(block);
+  if (block.type !== 'player-attacks' && !announcedCast) return null;
+  const attacker = block.groups[announcedCast ? 'caster' : 'attacker'];
+  const aimed = block.groups['target'];
+  return attacker === undefined || aimed === undefined ? null : { attacker, aimed };
 }
 
 export class AttackLast {
@@ -65,7 +87,8 @@ export class AttackLast {
    * attack to answer, or null.
    */
   heard(block: Block, state: CharacterState | null): Reattack | null {
-    return block.type === 'player-attacks' && state !== null ? this.member(state, block) : null;
+    const blow = memberBlow(block);
+    return blow !== null && state !== null ? this.member(state, blow, block.at) : null;
   }
 
   /** A round's blow (`AutoCombat`'s round list): a re-attack after it is no answer to the last. */
@@ -90,14 +113,13 @@ export class AttackLast {
     if (stopped.keys.size === 0) this.stopped = null;
   }
 
-  private member(state: CharacterState, block: Block): Reattack | null {
+  private member(state: CharacterState, blow: MemberBlow, at: number): Reattack | null {
     if (!this.party.attackLast) return null;
-    const attacker = block.groups['attacker'];
-    const aimed = block.groups['target'];
-    if (attacker === undefined || aimed === undefined || /^you$/i.test(aimed)) return null;
+    const { attacker, aimed } = blow;
+    if (/^you$/i.test(aimed)) return null;
     const member = joinedMember(state, attacker);
     if (member === undefined) return null;
-    const filed = partyFight(state, aimed, block.at);
+    const filed = partyFight(state, aimed, at);
     if (filed === null) return null;
     // A member's area attack pulls every monster; this character answers on its own.
     const target =

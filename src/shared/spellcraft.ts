@@ -186,6 +186,11 @@ export function castLine(line: string | undefined): string | null {
 /** A line read for which cast it answers: its type and groups. */
 type CastBlock = Pick<Block, 'type' | 'groups'>;
 
+/** MajorMUD's `<caster> moves to cast <spell> upon <target>.`, printed before the roll. */
+export function castAnnounced(block: CastBlock): boolean {
+  return block.type === 'spell-cast' && block.groups['announced'] !== undefined;
+}
+
 /** This character's own cast answered by a line naming its spell: confirmed, or resisted. */
 export function ownCastAnswered(block: CastBlock): boolean {
   return (
