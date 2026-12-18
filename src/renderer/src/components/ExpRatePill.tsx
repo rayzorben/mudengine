@@ -16,21 +16,45 @@ import { brief, rate, statsExpRate } from '../lib/rates';
  * Red when the exp falls behind its usual pace (user, 2026-12-15, mockup A),
  * solid with none at all: then it shows the last half hour's rate, which is
  * the figure the judgement is on, and the tooltip says against what.
+ *
+ * Off the realm it says so (user, 2026-12-18): a disconnected character
+ * earns nothing, and the last rate on its circle read as still earning. The
+ * rate it had stays in the tooltip.
  */
 function ExpRatePill({
   name,
   tally,
   baseline,
   ticking,
-  pace
+  pace,
+  down
 }: {
   name: string;
   tally: CombatTally;
   baseline: CombatTally | null;
   ticking: boolean;
   pace: ExpPace;
+  /** No socket open or opening (`connectionDown`). */
+  down: boolean;
 }) {
   const now = useNow({ ticking });
+
+  if (down) {
+    return (
+      <span
+        className="exp-pill"
+        data-known="true"
+        data-down="true"
+        title={t('tabs.tab.expDownTooltip', {
+          characterName: name,
+          rate: rate(statsExpRate(tally, baseline, now))
+        })}
+      >
+        <Icon name="unplug" />
+        {t('tabs.tab.markOffline')}
+      </span>
+    );
+  }
 
   if (paceBehind(pace)) {
     return (

@@ -33,7 +33,7 @@ import { useTabDrag } from '../hooks/useTabDrag';
 import { afflictionWord } from '../lib/activity';
 import { t } from '../lib/i18n';
 import type { Unseen } from '../lib/unseen';
-import { dialWaits, type ConnectionState } from '@shared/types';
+import { connectionDown, dialWaits, type ConnectionState } from '@shared/types';
 
 /**
  * Which edge the rail takes.
@@ -597,6 +597,7 @@ function TabRail({
                       pace={view.automation.pace}
                       tally={view.character.tally}
                       ticking={phase === 'connected'}
+                      down={connectionDown(phase)}
                     />
                   )}
                   {stacked && view !== undefined && (
@@ -630,6 +631,8 @@ function TabRail({
                         pace={view.automation.pace}
                         tally={view.character.tally}
                         ticking={false}
+                        // The row's own `offline` mark says it there.
+                        down={false}
                       />
                     )}
                     {/*

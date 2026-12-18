@@ -2155,6 +2155,8 @@ tabs:
     expRateTooltip: "{characterName}'s exp, {rate}, since the Stats card was last reset"
     # Red, behind its usual pace: the last {minutes} against the day's usual.
     expBehindTooltip: '{characterName}: {rate} over the last {minutes} minutes, {percent}% of the usual {normal}'
+    # The pill on the portrait while the character is disconnected.
+    expDownTooltip: '{characterName} is disconnected and earning no exp; {rate} since the Stats card was last reset'
     # The badge on the portrait: the highest level the experience pays for.
     levelWaitingTooltip: '{characterName} can train to level {level}'
     markError: error

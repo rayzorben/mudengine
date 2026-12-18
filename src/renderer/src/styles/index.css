@@ -10131,9 +10131,10 @@ button.gear-fold:hover:not(:disabled) {
  * Exp behind its usual pace (`ExpRatePill`, `AutomationSnapshot.pace`): the
  * pill goes red, solid with no exp at all, and leads with a chevron down or a
  * dash. It takes the pointer, as the level badge does, for the tooltip that
- * says against what.
+ * says against what. Disconnected, it leads with an unplugged plug and says
+ * `offline` in place of the rate.
  */
-.tab-rail .exp-pill[data-pace] {
+.tab-rail .exp-pill:is([data-pace], [data-down]) {
   display: inline-flex;
   align-items: center;
   gap: 1px;
@@ -10141,7 +10142,7 @@ button.gear-fold:hover:not(:disabled) {
   pointer-events: auto;
 }
 
-.tab-rail .exp-pill[data-pace] > .icon {
+.tab-rail .exp-pill:is([data-pace], [data-down]) > .icon {
   width: 1.1em;
   height: 1.1em;
   stroke-width: 3;
@@ -10157,6 +10158,14 @@ button.gear-fold:hover:not(:disabled) {
   border-color: var(--danger);
   background: var(--danger);
   color: var(--on-accent);
+}
+
+/* Dashed, so it is not read as the slow pill's red at a glance. */
+.tab-rail .exp-pill[data-down] {
+  border-style: dashed;
+  border-color: var(--danger);
+  background: color-mix(in srgb, var(--danger) var(--tone-strong), var(--ink-raised));
+  color: var(--danger);
 }
 
 /*
