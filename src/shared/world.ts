@@ -3667,6 +3667,11 @@ export function trapOn(step: Pick<RouteStep, 'requirement'>): { damage: number |
   return { damage: gate.damage ?? null };
 }
 
+/** Whether a way walks into a room the character is expected to die in (`RouteStep.deadly`). */
+export function deadlyAlong(way: Pick<Route, 'steps'>): boolean {
+  return way.steps.some((step) => step.deadly === true);
+}
+
 /**
  * The lairs a route walks through, counted, with the worst of them and
  * whether any is one the character is expected to die in.
@@ -3852,6 +3857,14 @@ export interface Route {
    * on any route not planned for a reader.
    */
   another?: Route;
+  /**
+   * The way that says none of the plan's portal phrases and takes no item
+   * landing or `sys go`, where the plan takes a portal (issue 20, 2026-12-18:
+   * Silvermere to Dreary Village was 59 steps by `go vortex` and the 386-step
+   * walk was never shown). Any length; never walled or deadly. Absent on any
+   * route not planned for a reader, and on the read the panel opens on.
+   */
+  roundPortal?: Route;
   /**
    * The way a gate keeps this character off, where it is shorter than every
    * way that walks by `tuning.world.alternativeMinSteps` (Ray, 2026-12-14:

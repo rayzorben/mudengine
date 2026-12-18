@@ -28,6 +28,7 @@ import {
 } from '../../../shared/navigation';
 import {
   blockItem,
+  deadlyAlong,
   describeBlock,
   itemsDemanded,
   walkable,
@@ -755,7 +756,7 @@ function throughNamedKeys(
   const held = wayHolding(realm, from, to, traveller, realm.keysNamed(), within);
   if (held === null || held.needs.length === 0) return null;
   const { way } = held;
-  if (way.steps.some((step) => step.deadly === true) || !takes(way)) return null;
+  if (deadlyAlong(way) || !takes(way)) return null;
   const made = planKeys(realm, oracle, from, to, traveller, held.needs);
   return made.kind === 'refused' ? null : made;
 }

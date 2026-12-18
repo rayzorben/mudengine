@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import { worldOf } from './realmFile';
 import { DEFAULT_MOVEMENT_CHOICES } from '../../../shared/walkChoices';
-import type { WorldRoom } from '../../../shared/world';
+import type { Route, WorldRoom } from '../../../shared/world';
 import { WorldGraph } from '../WorldGraph';
 
 /*
@@ -244,5 +244,121 @@ describe('the most direct way', () => {
     const way = paradigm.route('14/1091', '14/9079', rich, { fewest: Infinity });
     expect(way.blocked).toBe(false);
     expect(way.steps.some((step) => step.command === 'bribe guard')).toBe(false);
+  });
+});
+
+/*
+ * Issue 20, 2026-12-18: Silvermere to Dreary Village planned 59 steps by
+ * `go vortex`, offered 83 by the other `go vortex`, and never the 386-step
+ * walk, which drops down a `go hole`. A plan that takes a portal carries the
+ * way that says none of its portal phrases.
+ */
+describe('the way around the portal', () => {
+  /** A town with two vortexes to the swamp, and a road there past a hole. */
+  const world = () =>
+    worldOf([
+      {
+        m: 1,
+        r: 1,
+        n: 'Town Square',
+        x: { e: { m: 4, r: 1 }, w: { m: 1, r: 2 } },
+        cmd: [{ say: ['go vortex'], to: '7/1' }]
+      },
+      {
+        m: 1,
+        r: 2,
+        n: 'Alley',
+        x: { e: { m: 1, r: 1 } },
+        cmd: [{ say: ['go vortex'], to: '7/1' }]
+      },
+      ...Array.from({ length: 30 }, (_, i) => ({
+        m: 4,
+        r: i + 1,
+        n: 'Long Road',
+        x: i === 29 ? {} : { e: { m: 4, r: i + 2 } },
+        ...(i === 29 ? { cmd: [{ say: ['go hole'], to: '7/1' }] } : {})
+      })),
+      { m: 7, r: 1, n: 'Hazy Swamp', x: {} }
+    ]);
+  const commands = (route: Route | undefined) => route?.steps.map((step) => step.command) ?? [];
+
+  it('is offered beside a plan through the vortex, however long, down any other portal', () => {
+    const route = world().route('1/1', '7/1', {}, { alternatives: true });
+    // Positive control: the plan is the vortex.
+    expect(commands(route)).toEqual(['go vortex']);
+    expect(route.roundPortal?.steps).toHaveLength(31);
+    expect(commands(route.roundPortal).at(-1)).toBe('go hole');
+    expect(commands(route.roundPortal)).not.toContain('go vortex');
+  });
+
+  it('is not looked for on the read the panel opens on, or on a walk nobody reads', () => {
+    const graph = world();
+    const first = graph.route('1/1', '7/1', {}, { alternatives: true, first: true });
+    // Positive control: the same plan, by the vortex.
+    expect(commands(first)).toEqual(['go vortex']);
+    expect(first.roundPortal).toBeUndefined();
+    expect(graph.route('1/1', '7/1', {}).roundPortal).toBeUndefined();
+  });
+
+  it('is absent where nothing else arrives, and on a plan that takes no portal', () => {
+    const route = world().route('4/1', '7/1', {}, { alternatives: true });
+    // The plan's one portal is the hole, and nothing else arrives.
+    expect(commands(route).at(-1)).toBe('go hole');
+    expect(route.roundPortal).toBeUndefined();
+    const walked = world().route('4/1', '4/30', {}, { alternatives: true });
+    expect(walked.steps).toHaveLength(29);
+    expect(walked.roundPortal).toBeUndefined();
+  });
+
+  it('is not looked for beside a sys go, which is no portal in the room', () => {
+    const sysGo = [{ command: 'sys go swamp', map: 7, room: 1 }];
+    const route = world().route('4/1', '7/1', { sysGo }, { alternatives: true });
+    // Positive control: the plan is the sys go, a portal step.
+    expect(commands(route)).toEqual(['sys go swamp']);
+    expect(route.steps[0]?.direction).toBe('portal');
+    expect(route.roundPortal).toBeUndefined();
+  });
+
+  it('walks back out of a room whose own way on is a vortex, and is absent where only a vortex arrives', () => {
+    const route = world().route('1/2', '7/1', {}, { alternatives: true });
+    expect(commands(route)).toEqual(['go vortex']);
+    expect(route.roundPortal?.steps).toHaveLength(32);
+    const island = worldOf([
+      { m: 1, r: 1, n: 'Isle', x: {}, cmd: [{ say: ['go vortex'], to: '7/1' }] },
+      { m: 7, r: 1, n: 'Hazy Swamp', x: {} }
+    ]).route('1/1', '7/1', {}, { alternatives: true });
+    expect(commands(island)).toEqual(['go vortex']);
+    expect(island.roundPortal).toBeUndefined();
+  });
+
+  it('is not offered where the way around is walled', () => {
+    const gated = worldOf([
+      {
+        m: 1,
+        r: 1,
+        n: 'Town Square',
+        x: { e: { m: 4, r: 1, i: 'Door [50 picklocks/strength]' } },
+        cmd: [{ say: ['go vortex'], to: '7/1' }]
+      },
+      ...Array.from({ length: 20 }, (_, i) => ({
+        m: 4,
+        r: i + 1,
+        n: 'Long Road',
+        x: { e: i === 19 ? { m: 7, r: 1 } : { m: 4, r: i + 2 } }
+      })),
+      { m: 7, r: 1, n: 'Hazy Swamp', x: {} }
+    ]);
+    // Positive control: a character who can force the door is offered the road.
+    const strong = gated.route(
+      '1/1',
+      '7/1',
+      { strength: 200, pickSkill: 200 },
+      { alternatives: true }
+    );
+    expect(commands(strong)).toEqual(['go vortex']);
+    expect(strong.roundPortal?.steps).toHaveLength(21);
+    const weak = gated.route('1/1', '7/1', { strength: 0, pickSkill: 0 }, { alternatives: true });
+    expect(commands(weak)).toEqual(['go vortex']);
+    expect(weak.roundPortal).toBeUndefined();
   });
 });
