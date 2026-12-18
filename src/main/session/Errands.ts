@@ -197,6 +197,13 @@ export type CastingInput = KillCasting;
 export type LegOptions = RouteOptions & { kind?: WalkKind };
 
 /**
+ * `planFromHere`'s options. `onFoot` leaves every `sys go` town out, for a
+ * walk counted in rooms: one `sys go sil` was one step of Rayzor's 15-room
+ * walk back for Soul, Goblin caves to Silvermere (OmniverseBBS, 2026-12-18).
+ */
+export type PlanOptions = RouteOptions & { onFoot?: boolean };
+
+/**
  * The realm's answers these read, and no more: the router's, the catalogue's
  * and the quest planner's, which todos 710–712 give homes of their own.
  */
@@ -698,7 +705,7 @@ export class Errands implements SessionModule {
    */
   planFromHere(
     to: RoomId,
-    options: RouteOptions = {},
+    options: PlanOptions = {},
     kind: WalkKind = 'walk',
     /**
      * Ways left out: one to ask whether there is another (`ChanceWays`), and
@@ -706,14 +713,19 @@ export class Errands implements SessionModule {
      */
     without: readonly WayLeftOut[] = []
   ): Route | string {
-    const { avoided, ...routeOptions } = options;
+    const { avoided, onFoot, ...routeOptions } = options;
     const traveller = this.travellerFor(kind, this.tracker.current, to);
     const left = without.map((way) => edgeKey(way.from, way.direction));
     const avoidEdges =
       left.length === 0 ? {} : { avoidEdges: new Set([...(traveller.avoidEdges ?? []), ...left]) };
     const rooms = avoided === undefined ? {} : { avoided };
-    const plan = this.planFromHereAs(to, { ...traveller, ...avoidEdges, ...rooms }, routeOptions);
-    return typeof plan === 'string' ? plan : this.withFare(plan, kind, options);
+    const towns = onFoot === true ? { sysGo: [] } : {};
+    const plan = this.planFromHereAs(
+      to,
+      { ...traveller, ...avoidEdges, ...rooms, ...towns },
+      routeOptions
+    );
+    return typeof plan === 'string' ? plan : this.withFare(plan, kind, routeOptions);
   }
 
   /**

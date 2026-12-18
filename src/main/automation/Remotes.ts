@@ -49,6 +49,7 @@
 import type { LoopProgress } from '../../shared/loops';
 import type { WalkerProgress } from '../../shared/walk';
 import type { Block } from '../../shared/blocks';
+import { commandOf } from '../../shared/commands';
 import {
   follows,
   inAParty,
@@ -698,12 +699,37 @@ export class Remotes implements SessionModule {
    * not asked of the state, which may not have applied the leave line yet.
    */
   leftBehind(who: string, state: CharacterState, dropped: boolean): void {
-    const left =
-      dropped ||
-      (joinedMember(state, who) === undefined &&
-        this.leavers.within(who, tuning().remotes.leftPartyMs));
+    const left = dropped || (joinedMember(state, who) === undefined && this.leftLately(who));
     if (!left) return;
     this.rejoin.behind(who);
+  }
+
+  /** Whether `who` left the party within `leftPartyMs` (`PartyLeavers`). */
+  private leftLately(who: string): boolean {
+    return this.leavers.within(who, tuning().remotes.leftPartyMs);
+  }
+
+  /**
+   * Whether `who` is this character's to walk back for: joined, dropped
+   * within `leftPartyMs`, or owed an invite. A grant alone is not a party
+   * (Rayzor, 2026-12-18: Soul, allowed everything and in no party with him,
+   * said `@comeback` and Rayzor left his loop for Silvermere).
+   */
+  partyOf(who: string, state: CharacterState): boolean {
+    return (
+      joinedMember(state, who) !== undefined || this.leftLately(who) || this.rejoin.owesInvite(who)
+    );
+  }
+
+  /** Members away the player stopped waiting for are owed nothing more (`PartyWait.letGo`). */
+  letGo(names: readonly string[]): void {
+    this.release(names);
+  }
+
+  /** `names` are out of the party for good: owed no invite, and not left lately either. */
+  private release(names: readonly string[]): void {
+    this.rejoin.release(names);
+    this.leavers.release(names);
   }
 
   /** Whether the walk stands still for the party to rejoin (`Holds.holdForParty`). */
@@ -832,9 +858,7 @@ export class Remotes implements SessionModule {
      * them cannot disagree.
      */
     const prefix = channel(from, this.config.remotes);
-    const leftLately =
-      PACING_REMOTES.includes(command.name) &&
-      this.leavers.within(from, tuning().remotes.leftPartyMs);
+    const leftLately = PACING_REMOTES.includes(command.name) && this.leftLately(from);
     const evidence = evidenceAbout(from, state, leftLately);
     /*
      * A channel this client never answers on is not one addressed to this
@@ -942,6 +966,11 @@ export class Remotes implements SessionModule {
    */
   /** A line the player typed, so the answer to a typed `/<name> @path` is read too. */
   noteTyped(command: string): void {
+    // The player's own `disband party` ends the party for good (the user, 2026-12-18).
+    if (commandOf(command) === 'Disband') {
+      this.rejoin.disbanded();
+      this.leavers.disband();
+    }
     const said = this.answers.noteTyped(command, Date.now(), (word) =>
       namesAPlayer(word, null, this.unknown.peer)
     );
@@ -1797,6 +1826,7 @@ export class Remotes implements SessionModule {
         // The realm's own word for dropping somebody from a party this
         // character leads. `disband` ends the whole party and is not this.
         this.regroup.forgo(from);
+        this.release([from]);
         this.queue.enqueue({
           command: `uninvite ${from}`,
           priority: 'user',
@@ -2048,7 +2078,7 @@ export class Remotes implements SessionModule {
           return;
         }
         // A `@wait` can land after the realm dropped its sender behind the step (`PartyLeavers`).
-        const left = this.leavers.within(from, tuning().remotes.leftPartyMs);
+        const left = this.leftLately(from);
         this.events.pace?.(from, command.name === 'ok', left);
         this.events.notice?.(followerPaced(command.name, from), WAIT);
         return;

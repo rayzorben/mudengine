@@ -53,7 +53,7 @@ export class CarryOver {
     if (owed.combatOffForRun) this.travel.combatBackAfterLaunch();
     if (owed.route !== null) this.travel.owe(owed.route);
     if (owed.lap !== null) this.loops.carry(owed.lap);
-    this.company.party.carry(owed.party);
+    this.company.party.carry(owed.party, owed.lap?.running === true || owed.route !== null);
     this.remember();
   }
 

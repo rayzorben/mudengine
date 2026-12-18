@@ -368,6 +368,8 @@ describe('picking up after a lost connection', () => {
       ...NO_RECORD,
       recallUnderway: () => ({
         ...NOTHING_UNDERWAY,
+        // A party is formed again only beside a lap or route it was on (2026-12-18).
+        route: { to: '1/2140', name: 'Home', run: false },
         party: { kind: 'leading', members: [{ name: 'Yang', droppedAt: null, quit: false }] }
       }),
       rememberUnderway: () => {}

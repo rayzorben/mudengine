@@ -76,9 +76,12 @@ export class PartyRejoin implements PartyCarrier {
 
   /**
    * At a dial, what the record carried: everyone in it was lost with the link,
-   * from now unless the party had already lost them earlier.
+   * from now unless the party had already lost them earlier. A party this
+   * character led is formed again only with a lap or route carried beside it
+   * (`underway`): the user, 2026-12-18, Rayzor invited Soul back with nothing
+   * under way.
    */
-  carry(party: CarriedParty | null): void {
+  carry(party: CarriedParty | null, underway: boolean): void {
     this.members.clear();
     this.leader = null;
     this.leaving.clear();
@@ -90,7 +93,10 @@ export class PartyRejoin implements PartyCarrier {
       droppedAt: member.droppedAt ?? at,
       quit: member.quit
     });
-    if (party?.kind === 'leading')
+    if (party?.kind === 'leading' && !underway) {
+      const members = party.members.map((member) => member.name).join(', ');
+      this.events.notice?.(t('automation.party.reformNotUnderway', { members }), REJOIN);
+    } else if (party?.kind === 'leading')
       for (const member of party.members) this.members.set(key(member.name), lost(member));
     else if (party?.kind === 'following') this.leader = lost(party.leader);
     this.expire();
@@ -167,6 +173,33 @@ export class PartyRejoin implements PartyCarrier {
         REJOIN
       );
     return true;
+  }
+
+  /**
+   * The player disbanded the party: nobody in it is owed an invite or a join
+   * any more (the user, 2026-12-18). Said when somebody was.
+   */
+  disbanded(): void {
+    const names = [...this.members.values()].map((member) => member.name);
+    if (this.leader !== null) names.push(this.leader.name);
+    this.members.clear();
+    this.leader = null;
+    this.leaving.clear();
+    this.panicked = null;
+    if (names.length === 0) return;
+    this.events.notice?.(t('automation.party.disbandForgets', { who: names.join(', ') }), REJOIN);
+    this.write();
+  }
+
+  /**
+   * `names` are out of the party for good: a member's `@forget`, or a member
+   * away let go when the player stopped or walked off by hand (the user,
+   * 2026-12-18). Nobody owes them an invite; the caller says so.
+   */
+  release(names: readonly string[]): void {
+    let moved = false;
+    for (const name of names) moved = this.members.delete(key(name)) || moved;
+    if (moved) this.write();
   }
 
   /** Whether `leader` is the leader a hangup or a quit took this character away from. */
@@ -255,7 +288,7 @@ export class PartyRejoin implements PartyCarrier {
     if (who === undefined) return;
     const now = this.now();
     const minutes = this.config.party.reinviteMinutes;
-    const left = this.justLeft(who, now);
+    const left = this.justLeft(who, now) ?? this.leaderGoneUnsaid(who, now);
     if (left?.leader === true) {
       this.leader = { name: left.name, droppedAt: now, quit: how === 'quit' };
       if (minutes > 0) this.events.notice?.(leaderGone(how, left.name, minutes), REJOIN);
@@ -308,6 +341,17 @@ export class PartyRejoin implements PartyCarrier {
     const left = this.leaving.get(key(who));
     this.leaving.delete(key(who));
     return left;
+  }
+
+  /**
+   * The leader followed left the Realm or hung up with no leave line before
+   * it: stock MajorMUD printed Soul only `Rayzor just left the Realm.` when
+   * Rayzor trained, and dropped the party (OmniverseBBS, 2026-12-18 02:41:16).
+   */
+  private leaderGoneUnsaid(who: string, now: number): Leaving | undefined {
+    const leader = this.leader;
+    if (leader === null || !this.inIt(leader) || key(leader.name) !== key(who)) return undefined;
+    return { name: leader.name, at: now, leader: true };
   }
 
   private pruneLeaving(now: number): void {

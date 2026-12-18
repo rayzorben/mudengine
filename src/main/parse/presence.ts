@@ -516,8 +516,19 @@ export function withEquipment(
 export function withoutPlayer(s: CharacterState, name: string | undefined): CharacterState | null {
   if (!name) return null;
   const listed = s.online.some((entry) => entry.name === name);
-  const off = listed ? { ...s, online: s.online.filter((entry) => entry.name !== name) } : s;
-  return playerLeaves(off, name) ?? (listed ? off : null);
+  const online = listed ? { ...s, online: s.online.filter((entry) => entry.name !== name) } : s;
+  /*
+   * The leader followed is out of the realm, and so is the party: stock
+   * MajorMUD printed Soul only `Rayzor just left the Realm.` when Rayzor
+   * trained, no leave line, and Soul's own invite took him at once
+   * (OmniverseBBS, 2026-12-18 02:41:16).
+   */
+  const off = isLeader(online, name) ? { ...online, party: NO_PARTY } : online;
+  return playerLeaves(off, name) ?? (off !== s ? off : null);
+}
+
+function isLeader(s: CharacterState, name: string): boolean {
+  return s.party.following?.toLowerCase() === name.toLowerCase();
 }
 
 /**
@@ -714,6 +725,10 @@ function withMembership(
 ): CharacterState | null {
   if (leader) return { ...s, party: { ...s.party, following: leader } };
   if (!player) return null;
+  // `<Name> started to follow you.` from the leader on the books: this character leads them now.
+  if (isLeader(s, player)) {
+    return { ...s, party: { ...s.party, following: null, members: [partyMember(player)] } };
+  }
   const known = s.party.members.find((entry) => entry.name === player);
   if (known) {
     if (!known.invited) return null;

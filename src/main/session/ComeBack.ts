@@ -23,8 +23,8 @@ export interface ComeBackPort {
   retraced(step: TrailStep): void;
   /** Where `who` was last seen in `Also here:` (`PlayerRecord.lastRoom`). */
   lastSeen(who: string): RoomId | null;
-  /** A route from here to `to`, or why there is none. */
-  plan(to: RoomId): Route | string;
+  /** A route from here to `to`, or why there is none; `onFoot` leaves out every `sys go` town. */
+  plan(to: RoomId, onFoot: boolean): Route | string;
   /**
    * Whether a move is still unanswered (`CharacterTracker.pendingMoves`): the
    * room on the books is the one being left, so no leg is planned until it lands.
@@ -199,7 +199,8 @@ export class ComeBack {
 
   /** The route to a stated room within `limit` steps, or null with why said. */
   private legThere(who: string, to: RoomId, limit: number | null): Route | null {
-    const leg = planned(this.port.plan(to));
+    // A limit counts rooms walked, and a `sys go` crosses the realm in one step.
+    const leg = planned(this.port.plan(to, limit !== null && Number.isFinite(limit)));
     if (leg.kind !== 'walk') {
       this.noWay(who, refusal(leg, who, to));
       return null;
@@ -368,7 +369,7 @@ export class ComeBack {
       this.finish(walk);
       return;
     }
-    const leg = backLeg(this.port.trail(), (to) => this.port.plan(to));
+    const leg = backLeg(this.port.trail(), (to) => this.port.plan(to, true));
     if (leg.kind === 'there') {
       this.port.retraced(leg.step);
       walk.legsLeft -= 1;

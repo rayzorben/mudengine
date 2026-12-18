@@ -1310,6 +1310,15 @@ describe('starting and stopping a movement', () => {
       expect(
         manager!.startLoop({ name: 'lap', stops: [{ room: 'Room 38' }, { room: 'Room 36' }] })
       ).toEqual({ started: true });
+      // Walked back for only somebody in the party (2026-12-18), listed here and standing elsewhere.
+      socket.write(
+        'The following people are in your travel party:\r\n' +
+          '  Rayzor Blade                  (Priest)     [M: 18%] [H: 87%]  - Frontrank\r\n' +
+          '  Brackle                       (Mystic)              [H:100%]  - Frontrank\r\n' +
+          '[HP=100/MA=50]:' +
+          PROMPT_REPAINT
+      );
+      await until(() => manager!.character.party.members.some((m) => m.name === 'Brackle'));
       socket.write('Brackle telepaths: @comeback-room 1/38\r\n');
       await until(() => manager!.walker.progress.destination === 'Room 38');
       await until(() => sent().includes('/Brackle {ok}'));

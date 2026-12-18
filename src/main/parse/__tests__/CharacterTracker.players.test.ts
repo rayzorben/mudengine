@@ -426,6 +426,37 @@ describe('the party this character travels with', () => {
     expect(tracker.current.party.following).toBe('Vaelor');
   });
 
+  /*
+   * Soul's wire on the Omniverse BBS, 2026-12-18 02:41: Rayzor, the leader,
+   * trained and came back. Soul read only these lines, then invited him and
+   * led him, and the client went on saying Soul followed Rayzor for 14 hours.
+   */
+  it('follows nobody once the leader leaves the Realm', () => {
+    const { tracker, feed } = feeder();
+    feed('[HP=129/MA=13]:');
+    feed('You are now following Rayzor');
+    expect(tracker.current.party.following).toBe('Rayzor');
+    feed('Rayzor just left the Realm.');
+    expect(tracker.current.party.following).toBeNull();
+  });
+
+  it('leads the leader on the books who starts to follow this character', () => {
+    const { tracker, feed } = feeder();
+    feed('[HP=129/MA=13]:');
+    feed('You are now following Rayzor');
+    feed('Rayzor started to follow you.');
+    expect(tracker.current.party.following).toBeNull();
+    expect(tracker.current.party.members.map((member) => member.name)).toEqual(['Rayzor']);
+  });
+
+  it('still follows the leader when somebody else leaves the Realm', () => {
+    const { tracker, feed } = feeder();
+    feed('[HP=129/MA=13]:');
+    feed('You are now following Rayzor');
+    feed('Grimor just left the Realm.');
+    expect(tracker.current.party.following).toBe('Rayzor');
+  });
+
   // yang's wire on the Omniverse BBS, 2026-11-12: `join` is answered with no full stop.
   it('knows who it follows from the join answer, full stop or not', () => {
     const { tracker, feed } = feeder();

@@ -277,6 +277,8 @@ export interface TravelParts {
     | 'ask'
     | 'away'
     | 'leftBehind'
+    | 'partyOf'
+    | 'letGo'
     | 'regrouping'
     | 'releaseRegroup'
     | 'stopRegroup'
@@ -646,6 +648,7 @@ export class Travel implements SessionModule {
       notice: (message, decision) => this.session.notice(message, decision),
       waitMinutes: () => this.automationConfig.party.waitMinutes,
       walkingAsked: () => this.walker.walking && this.walker.progress.asked,
+      letGo: (who) => this.remotes.letGo(who),
       leftBehind: (who) => {
         this.session.notice(t('session.comeBack.leftBehind', { who }), COMEBACK);
         this.remotes.leftBehind(who, this.tracker.current, true);
@@ -669,7 +672,7 @@ export class Travel implements SessionModule {
       trail: () => this.tracker.trail,
       retraced: (step) => this.tracker.retraced(step),
       lastSeen: (who) => recordOf(this.tracker.players, who)?.lastRoom ?? null,
-      plan: (to) => this.errands.planFromHere(to),
+      plan: (to, onFoot) => this.errands.planFromHere(to, { onFoot }),
       moveInFlight: () => this.tracker.pendingMoves > 0,
       // Nobody's asked route, so a stopped lap stays the movement play picks up (`movementOf`).
       walk: (route) => this.walker.start(route, this.tracker.current, { asked: false }),
@@ -1377,14 +1380,23 @@ export class Travel implements SessionModule {
 
   /** A member left behind asked to be walked back for (`@comeback`). See `ComeBack`. */
   walkBackFor(who: string): void {
+    if (!this.inPartyToWalkBack(who)) return;
     this.remotes.leftBehind(who, this.tracker.current, false);
     this.comeBack.asked(who, this.tracker.current);
   }
 
   /** A member asked to be walked to where they are (`@comeback-room`); `coming` once it is. */
   walkBackTo(who: string, to: RoomId, coming: () => void): void {
+    if (!this.inPartyToWalkBack(who)) return;
     this.remotes.leftBehind(who, this.tracker.current, false);
     this.comeBack.askedTo(who, to, this.tracker.current, coming);
+  }
+
+  /** Whether `who` is in this character's party to be walked back for (`Remotes.partyOf`); said when not. */
+  private inPartyToWalkBack(who: string): boolean {
+    if (this.remotes.partyOf(who, this.tracker.current)) return true;
+    this.session.notice(t('session.comeBack.notInParty', { who }), COMEBACK);
+    return false;
   }
 
   /** The one room near here a `@where` answer with no address can be. See `describedRoom`. */

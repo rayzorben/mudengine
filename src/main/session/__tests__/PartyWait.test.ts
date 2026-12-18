@@ -52,6 +52,7 @@ describe('a leader waiting for its party', () => {
       release: () => (released += 1),
       notice: (message, decision) => moves.push(`${decision}:${message}`),
       walkingAsked: () => routeAsked,
+      letGo: (who) => moves.push(`letGo:${who.join(',')}`),
       waitMinutes: () => minutes,
       leftBehind: (who) => moves.push(`leftBehind:${who}`)
     });
@@ -427,11 +428,11 @@ describe('a leader waiting for its party', () => {
       running = true;
       wait.onCharacter(leading(1, ['Vaelor']), 0, null, ['Soul']);
       expect(running).toBe(true);
-      expect(moves).toEqual([AWAY, LET_GO]);
+      expect(moves).toEqual([AWAY, LET_GO, 'letGo:Soul']);
       // Back and away again while the route walks: that is a new wait.
       wait.onCharacter(leading(1, ['Vaelor', 'Soul']), 0, null, []);
       wait.onCharacter(leading(1, ['Vaelor']), 0, null, ['Soul']);
-      expect(moves).toEqual([AWAY, LET_GO, AWAY]);
+      expect(moves).toEqual([AWAY, LET_GO, 'letGo:Soul', AWAY]);
     });
 
     it('leaves the lap stopped for good when the player walks a route of their own over the wait', () => {
@@ -453,7 +454,7 @@ describe('a leader waiting for its party', () => {
       wait.onCharacter(leading(1, ['Vaelor']), 0, null, ['Soul']);
       wait.onCharacter(leading(1, ['Vaelor']), 0, null, ['Soul']);
       expect(running).toBe(true);
-      expect(moves).toEqual([LET_GO]);
+      expect(moves).toEqual([LET_GO, 'letGo:Soul']);
     });
 
     it('still stops a route the player walks when a member hangs up on the way', () => {

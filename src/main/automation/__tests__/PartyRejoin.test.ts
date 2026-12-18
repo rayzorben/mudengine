@@ -112,16 +112,74 @@ afterEach(() => {
 /* 2026-10-25: Rayzor led Brakkle, the client restarted, and nobody invited Brakkle back. */
 describe('leading, after this character reconnects', () => {
   it('invites every member the record carried once they are in the room, said', () => {
-    remotes.party.carry({
-      kind: 'leading',
-      members: [{ name: 'Brakkle', droppedAt: null, quit: false }]
-    });
+    remotes.party.carry(
+      {
+        kind: 'leading',
+        members: [{ name: 'Brakkle', droppedAt: null, quit: false }]
+      },
+      true
+    );
     remotes.onCharacter(state(754, ['Brakkle']));
     drain();
     expect(sent).toEqual(['invite Brakkle']);
     expect(notices).toEqual([
       t('automation.party.reformLeading', { members: 'Brakkle', minutes: MINUTES })
     ]);
+  });
+
+  /* The user, 2026-12-18: a party is formed again only for a loop or a route it was on. */
+  it('invites nobody back when no lap or route was carried with the party, said', () => {
+    remotes.party.carry(
+      { kind: 'leading', members: [{ name: 'Soul', droppedAt: null, quit: false }] },
+      false
+    );
+    remotes.onCharacter(state(754, ['Soul']));
+    drain();
+    expect(sent).toEqual([]);
+    expect(remotes.away).toEqual([]);
+    expect(remotes.party.carried).toBeNull();
+    expect(notices).toEqual([t('automation.party.reformNotUnderway', { members: 'Soul' })]);
+  });
+
+  it('owes nobody after the player types disband, said', () => {
+    remotes.party.carry(
+      { kind: 'leading', members: [{ name: 'Soul', droppedAt: null, quit: false }] },
+      true
+    );
+    // Positive control: the member is owed before the disband.
+    expect(remotes.away).toEqual(['Soul']);
+    remotes.noteTyped('disband party');
+    expect(remotes.away).toEqual([]);
+    expect(remotes.party.carried).toBeNull();
+    expect(notices).toContain(t('automation.party.disbandForgets', { who: 'Soul' }));
+    remotes.onCharacter(state(754, ['Soul']));
+    drain();
+    expect(sent).toEqual([]);
+  });
+
+  it('counts nobody the player disbanded as left behind by the leave lines that follow', () => {
+    // A leave line is counted only with the remotes switch on.
+    remotes = new Remotes({ ...config, remotes: { ...config.remotes, enabled: true } }, queue, {
+      notice: (m) => notices.push(m)
+    });
+    // Positive control: a leave line alone counts the member as just left.
+    remotes.onBlock(block('party-left', { player: 'Yang' }), state(754, []));
+    expect(remotes.partyOf('Yang', state(754, []))).toBe(true);
+    remotes.noteTyped('disband party');
+    expect(remotes.partyOf('Yang', state(754, []))).toBe(false);
+    remotes.onBlock(block('party-left', { player: 'Soul' }), state(754, []));
+    expect(remotes.partyOf('Soul', state(754, []))).toBe(false);
+  });
+
+  it('owes nobody the player let go of', () => {
+    remotes.party.carry(
+      { kind: 'leading', members: [{ name: 'Soul', droppedAt: null, quit: false }] },
+      true
+    );
+    expect(remotes.away).toEqual(['Soul']);
+    remotes.letGo(['Soul']);
+    expect(remotes.away).toEqual([]);
+    expect(remotes.party.carried).toBeNull();
   });
 
   it('carries the party it leads, and stops owing a member once they join', () => {
@@ -136,10 +194,13 @@ describe('leading, after this character reconnects', () => {
   });
 
   it('gives a member up after the window, said, and invites nobody', () => {
-    remotes.party.carry({
-      kind: 'leading',
-      members: [{ name: 'Brakkle', droppedAt: null, quit: false }]
-    });
+    remotes.party.carry(
+      {
+        kind: 'leading',
+        members: [{ name: 'Brakkle', droppedAt: null, quit: false }]
+      },
+      true
+    );
     vi.advanceTimersByTime(MINUTES * 60_000 + 1);
     remotes.onCharacter(state(754, ['Brakkle']));
     drain();
@@ -152,10 +213,13 @@ describe('leading, after this character reconnects', () => {
 
   it('owes nobody with the window at 0', () => {
     const off = make({ reinviteMinutes: 0 });
-    off.party.carry({
-      kind: 'leading',
-      members: [{ name: 'Brakkle', droppedAt: null, quit: false }]
-    });
+    off.party.carry(
+      {
+        kind: 'leading',
+        members: [{ name: 'Brakkle', droppedAt: null, quit: false }]
+      },
+      true
+    );
     off.onCharacter(state(754, ['Brakkle']));
     drain();
     expect(sent).toEqual([]);
@@ -269,7 +333,7 @@ describe('leading, when a member hangs up or quits', () => {
     remotes.onCharacter(state(754, ['Brakkle'], { members: ['Brakkle'] }));
     remotes.onBlock(block('party-left', { player: 'Brakkle' }), state(754, ['Brakkle']));
     remotes.onBlock(block('player-exits', { player: 'Brakkle' }), state(754, []));
-    remotes.party.carry(remotes.party.carried);
+    remotes.party.carry(remotes.party.carried, true);
     remotes.onCharacter(state(754, []));
     expect(remotes.away).toEqual([]);
     remotes.onCharacter(state(754, ['Brakkle']));
@@ -434,6 +498,21 @@ describe('following, when the leader hangs up or quits', () => {
     expect(sent).toEqual(['join Rand']);
   });
 
+  /* OmniverseBBS, 2026-12-18 02:41:16: Rayzor trained, and Soul read only `Rayzor just left the Realm.` */
+  it('joins a leader again who left the Realm with no leave line', () => {
+    remotes.onCharacter(state(754, ['Rand'], { following: 'Rand' }));
+    remotes.onBlock(block('player-exits', { player: 'Rand' }), state(754, []));
+    expect(notices).toEqual([
+      t('automation.party.leaderQuit', { leader: 'Rand', minutes: MINUTES })
+    ]);
+    // Inviting the leader back makes this character the leader, and owes nothing more.
+    remotes.onCharacter(state(754, ['Rand'], { members: ['Rand'] }));
+    expect(remotes.party.carried).toEqual({
+      kind: 'leading',
+      members: [{ name: 'Rand', droppedAt: null, quit: false }]
+    });
+  });
+
   it('does not count a leader left long before they disconnect', () => {
     remotes.onCharacter(state(754, ['Rand'], { following: 'Rand' }));
     remotes.onBlock(block('party-left', { leader: 'Rand' }), state(754, ['Rand']));
@@ -446,10 +525,13 @@ describe('following, when the leader hangs up or quits', () => {
   });
 
   it('joins the leader the record carried after this character reconnects', () => {
-    remotes.party.carry({
-      kind: 'following',
-      leader: { name: 'Rand', droppedAt: null, quit: false }
-    });
+    remotes.party.carry(
+      {
+        kind: 'following',
+        leader: { name: 'Rand', droppedAt: null, quit: false }
+      },
+      true
+    );
     expect(notices).toEqual([
       t('automation.party.reformFollowing', { leader: 'Rand', minutes: MINUTES })
     ]);
@@ -529,10 +611,13 @@ describe('following, the first room after this character reconnects', () => {
     return { ...shown, room: { ...shown.room, name: 'Magma River, Dragon Nest' } };
   };
   const carryRand = (): void =>
-    remotes.party.carry({
-      kind: 'following',
-      leader: { name: 'Rand', droppedAt: null, quit: false }
-    });
+    remotes.party.carry(
+      {
+        kind: 'following',
+        leader: { name: 'Rand', droppedAt: null, quit: false }
+      },
+      true
+    );
 
   it('asks the leader to @invite when they are in the room, said', () => {
     carryRand();
@@ -574,10 +659,13 @@ describe('following, the first room after this character reconnects', () => {
     drain();
     expect(sent).toEqual([]);
     // Positive control: out of the party on the next connection's first room, the ask goes.
-    remotes.party.carry({
-      kind: 'following',
-      leader: { name: 'Rand', droppedAt: null, quit: false }
-    });
+    remotes.party.carry(
+      {
+        kind: 'following',
+        leader: { name: 'Rand', droppedAt: null, quit: false }
+      },
+      true
+    );
     remotes.reset();
     remotes.onCharacter(read(['Rand']));
     drain();
@@ -597,7 +685,10 @@ describe('following, the first room after this character reconnects', () => {
     const off = new Remotes({ ...config, enabled: false }, queue, {
       notice: (m) => notices.push(m)
     });
-    off.party.carry({ kind: 'following', leader: { name: 'Rand', droppedAt: null, quit: false } });
+    off.party.carry(
+      { kind: 'following', leader: { name: 'Rand', droppedAt: null, quit: false } },
+      true
+    );
     off.onCharacter(read([]));
     drain();
     expect(sent).toEqual([]);
@@ -621,7 +712,10 @@ describe('the carried party on disk', () => {
 
   it('keeps a member the party had already lost on the clock it lost them', () => {
     const rejoin = new PartyRejoin(config, {}, () => 10 * 60_000);
-    rejoin.carry({ kind: 'leading', members: [{ name: 'Brakkle', droppedAt: 1, quit: false }] });
+    rejoin.carry(
+      { kind: 'leading', members: [{ name: 'Brakkle', droppedAt: 1, quit: false }] },
+      true
+    );
     expect(rejoin.carried).toEqual({
       kind: 'leading',
       members: [{ name: 'Brakkle', droppedAt: 1, quit: false }]

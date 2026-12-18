@@ -25,7 +25,7 @@ import { classifyOccupant } from '../../../shared/mobs';
 import type { FledEntry } from '../../../shared/fled';
 import type { AfterRun } from '../../../shared/safety';
 import { IDLE_WALK } from '../../../shared/walk';
-import type { Route } from '../../../shared/world';
+import type { Route, RoomId } from '../../../shared/world';
 
 const ooze: RoomOccupant = classifyOccupant('black ooze', {
   players: new Set<string>(),
@@ -188,6 +188,8 @@ function travel(
     },
     remotes: {
       leftBehind: vi.fn(),
+      partyOf: vi.fn<TravelParts['remotes']['partyOf']>(() => true),
+      letGo: vi.fn(),
       whereUnsettled: () => false,
       regrouping: () => false,
       releaseRegroup: vi.fn(),
@@ -1874,6 +1876,23 @@ describe('a party wait during a route', () => {
     expect(parts.walker.start).toHaveBeenCalledWith(back, EMPTY_CHARACTER, { asked: false });
     // The walker started the leg, so the only notice is the start line.
     expect(notices).toEqual([t('session.comeBack.started', { who: 'Killa', rooms: 1 })]);
+  });
+
+  /* OmniverseBBS, 2026-12-18: Soul, allowed everything and in no party with Rayzor, said @comeback. */
+  it('walks back for nobody outside the party, said', () => {
+    const { travel: moving, parts, notices } = travel(EMPTY_CHARACTER, 'none', false);
+    const back = { steps: [{ to: '1/1', name: 'Gate' }], blocked: false } as unknown as Route;
+    (parts.tracker as { trail: unknown }).trail = [{ from: '1/1', direction: 'n', to: '1/2' }];
+    vi.mocked(parts.errands.planFromHere).mockReturnValue(back);
+    vi.mocked(parts.remotes.partyOf).mockReturnValue(false);
+    moving.walkBackFor('Soul');
+    moving.walkBackTo('Soul', '1/1' as RoomId, vi.fn());
+    expect(parts.walker.start).not.toHaveBeenCalled();
+    expect(parts.remotes.leftBehind).not.toHaveBeenCalled();
+    expect(notices).toEqual([
+      t('session.comeBack.notInParty', { who: 'Soul' }),
+      t('session.comeBack.notInParty', { who: 'Soul' })
+    ]);
   });
 });
 

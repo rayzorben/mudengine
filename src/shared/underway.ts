@@ -90,8 +90,8 @@ export interface UnderwaySink {
 /** Who keeps the party the record carries (`PartyRejoin`), as `CarryOver` reads and restores it. */
 export interface PartyCarrier {
   readonly carried: CarriedParty | null;
-  /** At a dial: the party the record carried, lost with the link. */
-  carry(party: CarriedParty | null): void;
+  /** At a dial: the party the record carried, lost with the link; `underway` where a lap or route was carried too. */
+  carry(party: CarriedParty | null, underway: boolean): void;
   /** The record's writer, called whenever `carried` moves; one, set at composition, a second replaces it. */
   writeWith(write: () => void): void;
 }

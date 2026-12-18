@@ -8102,7 +8102,7 @@ session:
     tripGoesOn: The party is ready; going on with the trip.
     partyStillWaits: 'Still waiting for {who}.'
     partyWaitGaveUp: 'Waited {minutes} min for {who}; walking on (Wait No Longer Than).'
-    partyWaitLetGo: 'No longer waiting for {who} to rejoin the party; they are still invited back when seen.'
+    partyWaitLetGo: 'No longer waiting for {who} to rejoin the party, and not inviting them back.'
     partyWaitGaveUpStillAway: 'Waited {minutes} min for {who} (Wait No Longer Than); still stopped for {away}, who hung up and is not back.'
   # Play and stop. A character is routing, looping or stopped, so there is one
   # of each rather than one per mechanism -- see `src/shared/movement.ts`.
@@ -8125,6 +8125,7 @@ session:
     leftBehind: '{who} asked the party to wait after it had already moved on.'
     noWay: 'Cannot walk back for {who}: {reason}'
     nothingBehind: 'Not walking back for {who}: there is no confirmed move to walk back over.'
+    notInParty: "Not walking back for {who}: they are not in this character's party."
     tripGivenUp: 'walking back for {who}'
     notNow: 'Not walking back for {who}: {reason}'
     gearFirst: the gear lost at the death is being picked up first, and walking off would leave it
@@ -10059,6 +10060,8 @@ automation:
     leaderTeleported: '{leader} said @panic! and left the party; joining them again when they invite this character, for {minutes} min.'
     reformLeading: 'Reconnected; inviting {members} back when each is in the room, for {minutes} min.'
     reformFollowing: 'Reconnected; joining {leader} again when they invite this character, for {minutes} min.'
+    reformNotUnderway: 'Reconnected with no loop or route under way, so {members} will not be invited back.'
+    disbandForgets: 'Party disbanded; not inviting or joining {who} again.'
     askInvite: '{leader} is in the room; asked them to @invite this character.'
     askComeback: '{leader} is not in the room; asked them to @comeback.'
     askSwitchedOff: 'Automation is off; not asking {leader} to take this character back.'

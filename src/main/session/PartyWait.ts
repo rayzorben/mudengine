@@ -57,6 +57,8 @@ export interface PartyWaitMoves {
   notice: NoticeSink;
   /** Whether a route somebody asked for is walking: a person chose to go. */
   walkingAsked(): boolean;
+  /** Members away the player stopped waiting for, who are owed no invite after it (`PartyRejoin.release`). */
+  letGo(who: readonly string[]): void;
   /** `party.waitMinutes`, read when a wait begins; 0 waits for ever. */
   waitMinutes(): number;
   /** A member the stopped party waits on dropped out of it behind a step already sent. */
@@ -304,8 +306,8 @@ export class PartyWait {
    * A person's Stop (the user, 2026-11-10: Rayzor stopped, ran off by hand,
    * and the run was stopped and walked back for Brakkle): the stop is over,
    * and a member away is waited for only while a lap or route is under way,
-   * so each is let go, and a notice says so. `PartyRejoin` still invites them when met. A
-   * member hurt is still waited for after Play.
+   * so each is let go, and a notice says so. They are not invited back either
+   * (the user, 2026-12-18). A member hurt is still waited for after Play.
    */
   stopByPerson(): void {
     if (this.paused) this.moves.release();
@@ -317,8 +319,9 @@ export class PartyWait {
   private letGo(keys: readonly string[]): void {
     const who = keys.flatMap((key) => this.waiting.get(key) ?? []);
     this.giveUpOnTracked((key) => !keys.includes(key));
-    if (who.length > 0)
-      this.moves.notice(t('session.loop.partyWaitLetGo', { who: who.join(', ') }), 'party-wait');
+    if (who.length === 0) return;
+    this.moves.notice(t('session.loop.partyWaitLetGo', { who: who.join(', ') }), 'party-wait');
+    this.moves.letGo(who);
   }
 
   /**
