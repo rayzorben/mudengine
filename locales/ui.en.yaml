@@ -1404,6 +1404,9 @@ loops:
   started: 'Started {loopName}.'
   joinUnshown: 'No route to show for this loop ({reason}). Starting it anyway.'
   lapsPlanning: Working out which loops pass through this room…
+  lapsChecking:
+    one: Checking 1 loop on other maps…
+    many: 'Checking {count} loops on other maps…'
   lapsLeftOut:
     one: "{name} is left out: one of its stops can't be found in the world database."
     many: "{count} loops are left out: each has a stop that can't be found in the world database."

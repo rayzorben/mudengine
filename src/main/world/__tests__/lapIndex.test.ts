@@ -129,6 +129,56 @@ describe('one session keeps its lap index', () => {
     expect(first).toBe(second);
   });
 
+  it("answers a room once its map's loops are planned, the rest behind it", async () => {
+    const twoMaps = worldOf([
+      ...corridor(3),
+      ...corridor(3).map((room) => ({
+        ...room,
+        m: 2,
+        x: Object.fromEntries(
+          Object.entries(room.x as Record<string, { r: number }>).map(([dir, to]) => [
+            dir,
+            { m: 2, r: to.r }
+          ])
+        )
+      }))
+    ]);
+    const planned: string[] = [];
+    const each = legOf(twoMaps);
+    const planLegs = batchOf((from: string, to: string) => {
+      planned.push(from);
+      return each(from, to);
+    });
+    const shelf = [
+      { name: 'first', stops: [{ room: 'Room 1 1/1' }, { room: 'Room 3 1/3' }] },
+      { name: 'second', stops: [{ room: 'Room 1 2/1' }, { room: 'Room 3 2/3' }] }
+    ];
+    const cache = new LapIndexCache();
+    const ask = { graph: twoMaps, loops: shelf, traveller: { level: 5 }, resolve: byId, planLegs };
+    const soFar = await cache.near(ask, '2/2');
+    expect(soFar?.names).toEqual(['second']);
+    // The map-2 loop went out first; the map-1 loop may already be on its way.
+    expect(planned[0]).toBe('2/1');
+    const index = await cache.index(ask);
+    expect(index?.through('1/2')).toEqual(['first']);
+    expect(await cache.near(ask, '1/2')).toEqual({ names: ['first'], unresolved: [], left: 0 });
+  });
+
+  it('answers a waiting room ask with nothing once disposed', async () => {
+    const cache = new LapIndexCache();
+    let started!: () => void;
+    const out = new Promise<void>((resolve) => (started = resolve));
+    const planLegs: PlanLegs = (legs) => {
+      started();
+      return planOf(graph)(legs);
+    };
+    const ask = { graph, loops, traveller: { level: 5 }, resolve: byId, planLegs };
+    const waiting = cache.near(ask, '1/3');
+    await out;
+    cache.dispose();
+    expect(await waiting).toBeNull();
+  });
+
   it('answers nothing once disposed', async () => {
     const cache = new LapIndexCache();
     const ask = { graph, loops, traveller: { level: 5 }, resolve: byId, planLegs: planOf(graph) };

@@ -14,6 +14,7 @@ import { EMPTY_AUTOMATION } from './automation';
 import { EMPTY_CHARACTER } from './character';
 import { Invoke, Push } from './ipc';
 import { NO_LOOP } from './loops';
+import { NO_LOOPS_THROUGH } from './movement';
 import { byWire } from './peerRelay';
 import type { PeerSheet } from './peers';
 import { NO_TALLY } from './tally';
@@ -137,7 +138,7 @@ const ANSWER_FILLS: { readonly [K in keyof typeof Invoke]: Fill } = {
   recentLoops: asSent,
   runLoop: asSent,
   loopJoin: asSent,
-  loopThrough: asSent,
+  loopThrough: filledAs(NO_LOOPS_THROUGH),
   reverseLoop: asSent,
   loopCatalogue: asSent,
   draftLoop: asSent,

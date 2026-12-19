@@ -332,7 +332,13 @@ export default function LoopsModal({
           seconds: said while it is pending, and said again when a loop was
           left out of it, so an empty section is never a silent one.
         */}
-        {here.laps.planning ? (
+        {here.laps.planning && here.laps.left > 0 ? (
+          <div className="loops-laps hint">
+            {here.laps.left === 1
+              ? t('loops.lapsChecking.one')
+              : t('loops.lapsChecking.many', { count: here.laps.left })}
+          </div>
+        ) : here.laps.planning ? (
           <div className="loops-laps hint">{t('loops.lapsPlanning')}</div>
         ) : here.laps.unresolved.length > 0 ? (
           <div className="loops-laps hint" title={here.laps.unresolved.join('\n')}>

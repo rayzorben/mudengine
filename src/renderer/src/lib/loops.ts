@@ -151,12 +151,14 @@ export interface LapsHere {
   names: ReadonlySet<string>;
   /** True while main is still planning the laps, so the modal can say so. */
   planning: boolean;
+  /** Loops on other maps still being planned once this map's are in; 0 before that and after. */
+  left: number;
   /** Loops left out because a stop the world data cannot pin down leaves the lap unstated. */
   unresolved: readonly string[];
 }
 
 /** No answer yet, or no room to answer for. */
-export const NO_LAPS: LapsHere = { names: new Set(), planning: false, unresolved: [] };
+export const NO_LAPS: LapsHere = { names: new Set(), planning: false, left: 0, unresolved: [] };
 
 /** A group that is nothing here has nothing to say and is not drawn. */
 export const NOWHERE: LoopHere = { recent: null, roomName: null, at: null, laps: NO_LAPS };

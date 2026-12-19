@@ -20,7 +20,7 @@ import {
   type LocalMap,
   type MapWindow
 } from './map';
-import { asRoomReference, type RoomId, type Route, type RouteStep } from './world';
+import { mapOf, type RoomId, type Route, type RouteStep } from './world';
 
 export interface RouteLeg {
   /** The rooms this leg passes through, its first room included: a trail. */
@@ -34,10 +34,6 @@ export interface RouteLeg {
   jump: RouteStep | null;
   /** The step that came into this leg, the last leg's jump; null on the first. */
   entry: RouteStep | null;
-}
-
-function mapOf(room: RoomId): number | null {
-  return asRoomReference(room)?.map ?? null;
 }
 
 /** Whether this step leaves the plane the map is drawing. */

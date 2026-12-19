@@ -151,13 +151,7 @@ import { NO_ROOM_ART } from '../shared/roomArt';
 import { SlicedSimulator } from './session/slicedSimulator';
 import { LogSweep } from './session/LogSweep';
 import type { MobLoreEntry } from '../shared/lore';
-import {
-  NO_LOOPS_THROUGH,
-  type LoopJoin,
-  type LoopsThrough,
-  type MovementStart,
-  type WalkStart
-} from '../shared/movement';
+import type { LoopJoin, LoopsThrough, MovementStart, WalkStart } from '../shared/movement';
 import { areaLimits, type AreaSearchPreview } from '../shared/areaSearch';
 import { asCashRunAsk, type CashRunToken } from '../shared/cashRun';
 import type { FightSummary } from '../shared/fights';
@@ -2722,17 +2716,16 @@ function registerIpc(): void {
    * The loops whose lap walks through the room the character stands in. One
    * index per session over the shelf and the character's own loops, each leg
    * the session's own lap leg, so a room is listed when the running lap would
-   * walk it. Read again after the wait: the build takes seconds, and the
-   * room, like the session, may have moved on.
+   * walk it (`SessionLaps.through`); `mapFirst` answers once the room's map's
+   * loops are planned.
    */
-  handle(Invoke.loopThrough, async (_caller, session: SessionId): Promise<LoopsThrough> => {
-    await placedFirst(session);
-    const index = await laps.index(session);
-    const room = host?.get(session)?.manager.character.room;
-    const here = room === undefined ? null : roomAddress(room);
-    if (index === null || here === null) return NO_LOOPS_THROUGH;
-    return { names: [...index.through(here)], unresolved: [...index.unresolved] };
-  });
+  handle(
+    Invoke.loopThrough,
+    async (_caller, session: SessionId, mapFirst: unknown): Promise<LoopsThrough> => {
+      await placedFirst(session);
+      return laps.through(session, mapFirst === true);
+    }
+  );
   handle(Invoke.reverseLoop, (_caller, session: SessionId) => {
     const slot = host?.get(session);
     if (!slot) return t('app.session.notConnected');

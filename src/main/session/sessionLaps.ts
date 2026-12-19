@@ -9,9 +9,10 @@
 import type { CharacterState } from '../../shared/character';
 import type { SessionId } from '../../shared/ipc';
 import type { Loop } from '../../shared/loops';
-import type { RoomId } from '../../shared/world';
+import { NO_LOOPS_THROUGH, type LoopsThrough } from '../../shared/movement';
+import { roomAddress, type RoomId } from '../../shared/world';
 import type { ShelfLap } from '../world/huntLoops';
-import { LapIndexCache, type LapIndex } from '../world/lapIndex';
+import { LapIndexCache, type LapIndex, type LapIndexAsk } from '../world/lapIndex';
 import { planningLegs, type LapLegPlanner } from '../world/LapPlanner';
 import type { StopPlace } from '../world/loopDraft';
 import type { WorldGraph } from '../world/WorldGraph';
@@ -49,6 +50,38 @@ export class SessionLaps {
    * move. Null with no session, no realm, no route worker, or once forgotten.
    */
   async index(id: SessionId): Promise<LapIndex | null> {
+    const asked = this.asked(id);
+    return asked === null ? null : asked.cache.index(asked.ask);
+  }
+
+  /**
+   * The loops whose lap walks the room the character stands in
+   * (`loop:through`). With `mapFirst`, answered for the room asked from once
+   * the loops with a stop on its map are planned, the rest planning on behind
+   * it (`left`); else once every lap is planned, for the room it stands in
+   * then, since the build takes seconds and the character may have moved on.
+   */
+  async through(id: SessionId, mapFirst: boolean): Promise<LoopsThrough> {
+    const roomNow = (): RoomId | null => {
+      const session = this.parts.session(id);
+      return session === undefined ? null : roomAddress(session.character.room);
+    };
+    const asked = this.asked(id);
+    if (asked === null) return NO_LOOPS_THROUGH;
+    if (mapFirst) {
+      const from = roomNow();
+      const soFar = from === null ? null : await asked.cache.near(asked.ask, from);
+      if (soFar === null) return NO_LOOPS_THROUGH;
+      return { names: [...soFar.names], unresolved: [...soFar.unresolved], left: soFar.left };
+    }
+    const index = await asked.cache.index(asked.ask);
+    const here = roomNow();
+    if (index === null || here === null) return NO_LOOPS_THROUGH;
+    return { names: [...index.through(here)], unresolved: [...index.unresolved], left: 0 };
+  }
+
+  /** The session's cache and what its index is planned over; null where `index` is. */
+  private asked(id: SessionId): { cache: LapIndexCache; ask: LapIndexAsk } | null {
     const session = this.parts.session(id);
     const world = this.parts.world(id);
     const planner = this.parts.planner();
@@ -58,7 +91,7 @@ export class SessionLaps {
       cache = new LapIndexCache();
       this.caches.set(id, cache);
     }
-    return cache.index({
+    const ask: LapIndexAsk = {
       graph: world,
       loops: this.shelf(session),
       traveller: session.lap.lapTraveller(session.character),
@@ -70,7 +103,8 @@ export class SessionLaps {
         session.lap.lapLegAsk(session.character),
         (asked) => session.lap.lapFight(asked)
       )
-    });
+    };
+    return { cache, ask };
   }
 
   /** The shelf's loops with a planned lap, in shelf order; null where `index` is. */

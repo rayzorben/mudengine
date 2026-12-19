@@ -3421,6 +3421,11 @@ export function asRoomReference(value: string): RoomReference | null {
   return { map, room };
 }
 
+/** A room's map; null for a value that is no room address. */
+export function mapOf(room: RoomId): number | null {
+  return asRoomReference(room)?.map ?? null;
+}
+
 /** A route refused for `reason` before any step, in the reader's words. */
 export function unrouted(reason: string): Route {
   return { steps: [], cost: 0, blocked: true, reason };

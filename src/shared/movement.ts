@@ -227,10 +227,14 @@ export type LoopJoin =
  * stop list; main plans every lap once and answers from that. `unresolved`
  * names the loops left out because a stop the world data cannot pin down
  * leaves their lap unstated. Both empty with no realm, no session or no room.
+ * `left` counts the loops not planned yet when the answer was asked with the
+ * room's map first: none of them has a stop on that map, so the answer is
+ * short only of a loop that crosses the map between stops elsewhere.
  */
 export interface LoopsThrough {
   names: string[];
   unresolved: string[];
+  left: number;
 }
 
-export const NO_LOOPS_THROUGH: LoopsThrough = { names: [], unresolved: [] };
+export const NO_LOOPS_THROUGH: LoopsThrough = { names: [], unresolved: [], left: 0 };

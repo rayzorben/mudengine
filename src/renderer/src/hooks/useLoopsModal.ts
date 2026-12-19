@@ -20,6 +20,7 @@ import {
 import type { CharacterState } from '@shared/character';
 import { NO_SESSION, type IpcApi, type SessionId } from '@shared/ipc';
 import type { Loop } from '@shared/loops';
+import type { LoopsThrough } from '@shared/movement';
 
 export interface LoopsModalState {
   open: boolean;
@@ -155,10 +156,11 @@ export function useLoopsModal({
    * Which loops' laps walk through this room, asked of main when the modal
    * opens and again when the room changes under it. A room between two stops
    * is in no stop list, so the renderer cannot tell from the rows. Main's
-   * first answer plans every lap (about 14 s on the shipped shelf) and the
-   * modal says it is still planning until it lands; a later room's ask makes
-   * the earlier one stale, since the answer is for wherever the character
-   * stands when it is read.
+   * first answer plans every lap (about 14 s on the shipped shelf), so the
+   * first ask is for this map's loops, planned ahead of the rest, and the
+   * second for the whole shelf. The modal says what is still being checked
+   * until the second lands. A later room's ask makes the earlier one stale,
+   * since the answer is for wherever the character stands when it is read.
    */
   const [laps, setLaps] = useState<LapsHere>(NO_LAPS);
   useEffect(() => {
@@ -169,22 +171,30 @@ export function useLoopsModal({
     let stale = false;
     // The last room's answer goes first: it would hoist its loops into this room while the ask runs.
     setLaps({ ...NO_LAPS, planning: true });
-    void api
-      .loopThrough(session)
-      .then((answer) => {
-        if (stale) return;
-        setLaps({
-          names: new Set(answer.names.map((name) => name.toLowerCase())),
-          planning: false,
-          unresolved: answer.unresolved
-        });
-      })
-      .catch((error: unknown) => {
-        // Said, like the shelf: a section that stays empty with nothing saying why looks broken.
-        if (stale) return;
-        setLaps(NO_LAPS);
-        say(session, t('loops.throughFailed', { reason: String(error) }));
+    const take = (answer: LoopsThrough): void => {
+      if (stale) return;
+      setLaps({
+        names: new Set(answer.names.map((name) => name.toLowerCase())),
+        planning: answer.left > 0,
+        left: answer.left,
+        unresolved: answer.unresolved
       });
+    };
+    const failed = (error: unknown): void => {
+      // Said, like the shelf: a section that stays empty with nothing saying why looks broken.
+      if (stale) return;
+      setLaps(NO_LAPS);
+      say(session, t('loops.throughFailed', { reason: String(error) }));
+    };
+    // This map's loops first, then the whole shelf for a loop that crosses the map between stops elsewhere.
+    void api
+      .loopThrough(session, true)
+      .then((first) => {
+        take(first);
+        if (stale || first.left === 0) return;
+        return api.loopThrough(session, false).then(take);
+      })
+      .catch(failed);
     return () => {
       stale = true;
     };

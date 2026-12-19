@@ -1784,10 +1784,12 @@ export interface IpcApi {
    * The loops, shipped and this character's own, whose lap walks through the
    * room it stands in. The first ask plans every lap (about 14 s on the
    * shipped shelf, sliced so nothing stalls) and later asks answer at once
-   * until the realm, the loops or the character's stats change. See
+   * until the realm, the loops or the character's stats change. With
+   * `mapFirst` the loops with a stop on the room's map are planned first and
+   * the answer comes once they are, the rest still planning (`left`). See
    * `LoopsThrough`.
    */
-  loopThrough(session: SessionId): Promise<LoopsThrough>;
+  loopThrough(session: SessionId, mapFirst: boolean): Promise<LoopsThrough>;
   /** Resolves to a refusal — nothing looping, or not a bounce loop — or null. */
   reverseLoop(session: SessionId): Promise<string | null>;
   /**
