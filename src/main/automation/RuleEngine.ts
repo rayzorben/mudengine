@@ -18,6 +18,7 @@ import {
   type RoomOccupant
 } from '../../shared/character';
 import { attacksFirst, type MobRule } from '../../shared/mobRules';
+import { mobKey } from '../../shared/world';
 import { playersHere } from './HangUp';
 import type { Guard, Rule, RuleFiring } from '../../shared/rules';
 import { tuning } from '../app/tuning';
@@ -40,6 +41,28 @@ const COMBAT_BLOCKS = new Set(['user-hits', 'mob-hits', 'mob-misses', 'combat-st
  */
 export function countMobs(occupants: readonly RoomOccupant[]): number {
   return occupants.filter(canBeFought).length;
+}
+
+/** How many of each monster stand in a room, by `mobKey`. */
+export function mobCounts(occupants: readonly RoomOccupant[]): Map<string, number> {
+  const counts = new Map<string, number>();
+  for (const who of occupants) {
+    if (who.kind !== 'mob') continue;
+    const key = mobKey(who.name);
+    counts.set(key, (counts.get(key) ?? 0) + 1);
+  }
+  return counts;
+}
+
+/**
+ * The target's name when one of it left the room between `was` and `state`,
+ * as the target's death takes it out (`FightTracker.died`), else null.
+ */
+export function fallenTarget(was: CharacterState, state: CharacterState): string | null {
+  if (was.combat.target === null) return null;
+  const key = mobKey(was.combat.target);
+  const left = mobCounts(state.room.occupants).get(key) ?? 0;
+  return left < (mobCounts(was.room.occupants).get(key) ?? 0) ? key : null;
 }
 
 /**

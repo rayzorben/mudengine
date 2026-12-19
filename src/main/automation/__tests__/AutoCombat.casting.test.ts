@@ -11,7 +11,7 @@ import { t } from '../../app/i18n';
 import { tuning } from '../../app/tuning';
 import { ANY, notesOf, sentence } from '../../app/copyMatch';
 import { DEFAULT_CONFIG, type CombatConfig, type SpellsConfig } from '../../../shared/config';
-import { EMPTY_CHARACTER, type CharacterState } from '../../../shared/character';
+import { EMPTY_CHARACTER, type CharacterState, type RoomOccupant } from '../../../shared/character';
 import type { Block } from '../../../shared/blocks';
 import type { MobEntity } from '../../../shared/entities';
 import type { RealmFamily } from '../../../shared/realm';
@@ -2110,6 +2110,101 @@ describe('a fight a heal broke', () => {
     auto.onCharacter(at({ room: { ...trail, arrival: 1 } }));
     drain();
     expect(sent).toEqual(['aa big stitched zombie']);
+  });
+});
+
+/*
+ * Cretin, Zombie Pen (OCI `2026-12-19_15-55-58_cretin.log`, 17:34:39): the
+ * glacial blades killed one of three severed heads, the server printed
+ * `*Combat Off*`, and the other two went on lunging. The tracker empties the
+ * fight on the Off, so nothing was swinging and the two were weighed as a new
+ * fight, refused under Min Monsters in Room 3 until their next round's blows.
+ */
+describe('the attackers a kill leaves', () => {
+  const pen = (heads: number, also: RoomOccupant[] = []) => ({
+    ...EMPTY_CHARACTER.room,
+    name: 'Zombie Pen',
+    occupants: [...also, ...Array.from({ length: heads }, () => mob('severed head', 'hostile'))]
+  });
+  const vitals = { ...EMPTY_CHARACTER.vitals, mana: 88, manaMax: 321, manaType: 'MA' as const };
+  const glac: SpellsConfig = {
+    ...DEFAULT_CONFIG.automation.spells,
+    attack: 'glac',
+    autoChoose: false,
+    minMana: 0
+  };
+  const at = (
+    room: CharacterState['room'],
+    target: string | null = null,
+    attackers: string[] = []
+  ) =>
+    state({
+      room,
+      vitals,
+      inCombat: target !== null,
+      combat: { ...EMPTY_CHARACTER.combat, engaged: target !== null, target, attackers }
+    });
+
+  it('hits the two heads left back at once, under Min Monsters in Room', () => {
+    const auto = make(combat({ refreshRounds: 0, minMobs: 3 }), true, glac);
+    auto.onCharacter(at(pen(3)));
+    drain();
+    expect(sent).toEqual(['glac severed head']);
+    auto.onBlock(block('combat-status', { status: 'Engaged' }));
+    auto.onCharacter(at(pen(3), 'severed head', ['severed head']));
+    // The death takes one head out; the target stays on a namesake until the Off.
+    auto.onCharacter(at(pen(2), 'severed head', ['severed head']));
+    auto.onBlock(block('combat-status', { status: 'Off' }), 'glac severed head');
+    auto.onCharacter(at(pen(2)));
+    drain();
+    expect(sent).toEqual(['glac severed head', 'glac severed head']);
+  });
+
+  it('hits them back after a melee kill as well', () => {
+    const auto = make(combat({ attack: 'aa', minMobs: 3 }));
+    auto.onCharacter(at(pen(3)));
+    drain();
+    expect(sent).toEqual(['aa severed head']);
+    auto.onCharacter(at(pen(3), 'severed head', ['severed head']));
+    auto.onCharacter(at(pen(2), 'severed head', ['severed head']));
+    auto.onBlock(block('combat-status', { status: 'Off' }), 'aa severed head');
+    auto.onCharacter(at(pen(2)));
+    drain();
+    expect(sent).toEqual(['aa severed head', 'aa severed head']);
+  });
+
+  /* One attacker entry to a name: the blows may all have been the dead one's. */
+  it('leaves a namesake that does not attack on sight to the opening rules', () => {
+    const calm = (n: number) => ({
+      ...pen(0),
+      occupants: Array.from({ length: n }, () => mob('severed head', 'passive'))
+    });
+    const auto = make(combat({ attack: 'aa', engage: 'all', minMobs: 3 }));
+    auto.onCharacter(at(calm(3)));
+    drain();
+    expect(sent).toEqual(['aa severed head']);
+    auto.onCharacter(at(calm(3), 'severed head', ['severed head']));
+    auto.onCharacter(at(calm(2), 'severed head', ['severed head']));
+    auto.onBlock(block('combat-status', { status: 'Off' }), 'aa severed head');
+    auto.onCharacter(at(calm(2)));
+    drain();
+    expect(sent).toEqual(['aa severed head']);
+  });
+
+  it('owes nothing to a monster that never swung (the control)', () => {
+    const zombie = mob('big stitched zombie', 'hostile');
+    const auto = make(combat({ attack: 'aa', minMobs: 3 }));
+    auto.onCharacter(at(pen(2, [zombie])));
+    drain();
+    auto.onCharacter(at(pen(2, [zombie]), 'big stitched zombie', []));
+    auto.onCharacter(at(pen(2)));
+    auto.onBlock(block('combat-status', { status: 'Off' }), 'aa big stitched zombie');
+    auto.onCharacter(at(pen(2)));
+    drain();
+    expect(sent).toEqual(['aa big stitched zombie']);
+    expect(refusals()).toContain(
+      `severed head — ${t('automation.combat.refusedMinMobs', { here: 2, min: 3 })}`
+    );
   });
 });
 

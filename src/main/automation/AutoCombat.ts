@@ -73,7 +73,7 @@ import {
   type SpellTarget
 } from './AttackSpells';
 import { taken, type CommandQueue, type Offered } from './CommandQueue';
-import { countMobs } from './RuleEngine';
+import { countMobs, fallenTarget, mobCounts } from './RuleEngine';
 import { isCastResult } from '../../shared/spellcraft';
 import { t } from '../app/i18n';
 import type { EngageDecision } from '../../shared/automation';
@@ -319,17 +319,6 @@ const ROUND_ATTACK = 'round-attack';
  */
 function weaponInHand(state: CharacterState): string | null {
   return heldWeapon(state.inventory.items)?.name ?? null;
-}
-
-/** How many of each monster stand in a room, by `mobKey`. */
-function mobCounts(occupants: readonly RoomOccupant[]): Map<string, number> {
-  const counts = new Map<string, number>();
-  for (const who of occupants) {
-    if (who.kind !== 'mob') continue;
-    const key = mobKey(who.name);
-    counts.set(key, (counts.get(key) ?? 0) + 1);
-  }
-  return counts;
 }
 
 /**
@@ -583,7 +572,9 @@ export class AutoCombat implements SessionModule {
    */
   private offBy: string | null = null;
   /** The fight a heal or any other command broke, hit back until it is engaged again. */
-  private readonly broken = new BrokenFight();
+  private readonly broken = new BrokenFight(
+    (who, state) => attacksFirst(who, standingOf(state), this.config.mobRules) === true
+  );
   /** Set while an escape is in flight; nothing opens a fight through it. */
   private retreating = false;
   /** True while the character is under a timed spell it must walk out from. See `noteMoveOnly`. */
@@ -1219,7 +1210,8 @@ export class AutoCombat implements SessionModule {
      */
     this.spell.roomSeen(was, state);
     this.spell.onTarget(state.combat.target);
-    this.broken.observe(state);
+    const fallen = was === null ? null : fallenTarget(was, state);
+    this.broken.observe(state, was !== null && sameVisit(was.room, state.room) ? fallen : null);
     this.last.observe(state);
 
     if (!this.acting) return;
@@ -1266,8 +1258,7 @@ export class AutoCombat implements SessionModule {
        * the species.
        */
       const present = mobCounts(state.room.occupants);
-      const fought = was.combat.target === null ? null : mobKey(was.combat.target);
-      for (const [key, count] of mobCounts(was.room.occupants)) {
+      for (const key of mobCounts(was.room.occupants).keys()) {
         const left = present.get(key) ?? 0;
         /*
          * One of the target's name leaving the room in a fight is the target
@@ -1279,7 +1270,7 @@ export class AutoCombat implements SessionModule {
          * an `aa` may still be owed its answer, so a namesake walking out
          * then keeps the cooldown.
          */
-        if (left === 0 || (left < count && key === fought)) this.opened.delete(key);
+        if (left === 0 || key === fallen) this.opened.delete(key);
         if (left === 0) this.queue.cancel((intent) => intent.coalesceKey === `attack:${key}`);
       }
       // Dead or gone: the next fight is chosen afresh. A namesake still
