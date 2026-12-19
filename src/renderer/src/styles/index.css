@@ -16513,15 +16513,21 @@ button.gear-tile[data-missing='true'] {
  * The action, separated from the reading above it by a seam rather than by
  * space alone: everything above is what the room *is*, and this is what to do
  * about it. A route list's *run here* sits unfilled beside the one filled
- * *walk here*, as *Run it* does beside *Walk it*.
+ * *walk here*, as *Run it* does beside *Walk it*. The body above takes every
+ * pixel the panel loses and this row shrinks for nothing; it wraps where the
+ * buttons do not fit on one line. The right padding keeps the filled button
+ * out from under the corner sizer: the grip is 16px and the panel's own
+ * padding 10px, so a press on the button's last 6px started a resize.
  */
 .room-peek .peek-actions {
   border-top: 1px solid var(--ink-line);
   display: flex;
+  flex: 0 0 auto;
+  flex-wrap: wrap;
   gap: 8px;
   justify-content: flex-end;
   margin-top: 12px;
-  padding-top: 10px;
+  padding: 10px 6px 0 0;
 }
 
 /*

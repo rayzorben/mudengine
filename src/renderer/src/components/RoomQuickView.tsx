@@ -208,36 +208,38 @@ export default function RoomQuickView({
         ) : (
           <RoomFacts brief={brief} inspect={inspect} peek={peek} standing={standing} />
         )}
-        {/*
-         * The one action, below the facts and above nothing: what the reader
-         * does *about* a room comes after reading what is in it. The one
-         * filled control on the panel, per §3.3 — everything above it reads.
-         */}
-        {asked.act !== null && (
-          <div className="peek-actions">
-            {asked.also.map((also) => (
-              <button
-                key={also.label}
-                onClick={also.run}
-                onMouseDown={keepFocus}
-                title={also.hint}
-                type="button"
-              >
-                {also.label}
-              </button>
-            ))}
+      </div>
+      {/*
+       * The actions, below the facts: what the reader does *about* a room
+       * comes after reading what is in it. A row of its own under the
+       * scrolling body: inside it, a room with many ways out
+       * (Great Pyramid, five exits with obstacle chips) pushed Walk, Run and
+       * Plan route past the panel's clip (Ray, 2026-12-19).
+       */}
+      {asked.act !== null && (
+        <div className="peek-actions">
+          {asked.also.map((also) => (
             <button
-              className="primary"
-              onClick={asked.act.run}
+              key={also.label}
+              onClick={also.run}
               onMouseDown={keepFocus}
-              title={asked.act.hint}
+              title={also.hint}
               type="button"
             >
-              {asked.act.label}
+              {also.label}
             </button>
-          </div>
-        )}
-      </div>
+          ))}
+          <button
+            className="primary"
+            onClick={asked.act.run}
+            onMouseDown={keepFocus}
+            title={asked.act.hint}
+            type="button"
+          >
+            {asked.act.label}
+          </button>
+        </div>
+      )}
       <PopoverSizer onReset={frame.onSizeReset} onSize={frame.onSize} />
     </div>,
     asked.anchor
