@@ -475,16 +475,14 @@ export const REMOTES: Readonly<Record<RemoteName, RemoteSpec>> = {
    * `AutoHeal.request` decides it against this character's own settings.
    */
   heal: { name: 'heal', support: 'acted' },
-  blind: {
-    name: 'blind',
-    support: 'unread',
-    because: 'nothing here models blindness, and no capture shows a cure'
-  },
-  diseased: {
-    name: 'diseased',
-    support: 'unread',
-    because: 'nothing here models disease, and no capture shows a cure'
-  },
+  /*
+   * Acted and never answered, like `@heal`: the cure landing on the sender is
+   * the answer. MegaMUD's manual: *spoken by a party member as a general
+   * request for a blindness cure* (`Saladin says "@blind"`, captures/120),
+   * and for a disease cure; `PartyCures` casts it (issue 22).
+   */
+  blind: { name: 'blind', support: 'acted' },
+  diseased: { name: 'diseased', support: 'acted' },
   // A `@wait` under another word, released by the same `@ok` (captures/038, 059, 142).
   held: { name: 'held', support: 'acted' },
   share: {
@@ -656,6 +654,18 @@ export function isRemoteTalk(message: string): boolean {
 
 /** What a follower says to its leader about keeping up: it cannot, it is held, it can again. */
 export type PacingWord = Extract<RemoteName, 'wait' | 'held' | 'ok'>;
+
+/**
+ * MegaMUD's spoken requests for a cure (`idh_remotecontrol.htm`): a party
+ * member who is held, blind or diseased says the word, and any member who can
+ * cast the cure answers it (`AskForAid`, `PartyCures`). Each is the
+ * condition's own name in `Afflictions`.
+ */
+export const CURE_ASKS = ['held', 'blind', 'diseased'] as const satisfies readonly RemoteName[];
+export type CureAsk = (typeof CURE_ASKS)[number];
+
+/** A member's word a party healer acts on: pacing, or a request for a cure. */
+export type MemberWord = PacingWord | CureAsk;
 
 /**
  * Why a follower asks its leader to wait, said after `@wait` in brackets the
@@ -1976,8 +1986,9 @@ export const PACING_REMOTES: readonly RemoteName[] = [
  * "backfill to allow all characters"). And the words a member's client sends
  * the party on its own that only pace, ask or answer (Ray, 2026-12-14: "@wait
  * should automatically be granted to the party"): a follower's `@wait`,
- * `@held` and `@ok`, a member's `@heal` and `@bless-expired`, and the
- * leader's questions on a join and before a stopper is handed (`@health`,
+ * `@held` and `@ok`, a member's `@heal`, `@blind`, `@diseased` (issue 22)
+ * and `@bless-expired`, and the leader's questions on a join and before a
+ * stopper is handed (`@health`,
  * `@version`, `@stats`, `@stoppers`, `@have`, `@wealth`). Off it: the door
  * hands (`BarrierRemotes`), `@where` (`MemberWhere`), and `@do` and `@party`,
  * which run any command.
@@ -1988,6 +1999,8 @@ export const PARTY_GRANTS: readonly RemoteName[] = [
   'update',
   'update-available',
   'heal',
+  'blind',
+  'diseased',
   'bless-expired',
   'health',
   'version',

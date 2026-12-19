@@ -52,7 +52,6 @@ import type { Block } from '../../shared/blocks';
 import { commandOf } from '../../shared/commands';
 import {
   follows,
-  inAParty,
   joinedMember,
   packRows,
   partyMembers,
@@ -104,6 +103,7 @@ import {
   REFUSED_REPLY,
   heardSwitchedOff,
   SWITCH_REMOTES,
+  type MemberWord,
   type MoveAnswer,
   type PacingWord,
   type PathReport,
@@ -154,6 +154,7 @@ import {
 } from '../../shared/barrierHands';
 import { SheetReports } from './SheetReports';
 import { STANDING, StandingRemotes, type StandingRemoteEvents } from './StandingRemotes';
+import { AskForAid } from './AskForAid';
 import { FollowerPacing } from './FollowerPacing';
 import { RejoinAsk } from './RejoinAsk';
 import { MemberWhere } from './MemberWhere';
@@ -308,10 +309,11 @@ export interface RemoteEvents extends StandingRemoteEvents {
    */
   pace?(who: string, ready: boolean, left: boolean): void;
   /**
-   * A member's `@wait`, `@held` or `@ok` and what followed it, for whoever can
-   * cure what it names (`@held`, `@wait (poisoned)`).
+   * A member's `@wait`, `@held`, `@ok`, `@blind` or `@diseased` and what
+   * followed it, for whoever can cure what it names (`@held`, `@blind`,
+   * `@diseased`, `@wait (poisoned)`).
    */
-  pacingWord?(who: string, word: PacingWord, argument: string | null): void;
+  memberWord?(who: string, word: MemberWord, argument: string | null): void;
   /** A member left behind asked this character to walk back for it (`@comeback`). */
   walkBackFor?(who: string): void;
   /**
@@ -436,7 +438,6 @@ const SWITCH: DecisionKind = 'remote-switch';
 /** The leader's question about a room's spell, and what came of it (todo 20261021-1200-01). */
 const STOPPERS: DecisionKind = 'party-stoppers';
 const WAIT: DecisionKind = 'remote-wait';
-const ASK_HEAL: DecisionKind = 'party-ask-heal';
 
 /**
  * The switch's name as the toolbar labels it, for the notice. One literal
@@ -492,12 +493,8 @@ export class Remotes implements SessionModule {
   /** The player's own `@path`, `@loop`, `@goto` and switch remotes, whose answers are said here. */
   private readonly answers = new RemoteAnswers();
 
-  /** When this character last asked for a heal. See `askForHeal`. */
-  private askedForHealAt: number | null = null;
-  /** Whether a `@heal` is still worth sending, as of the last state. */
-  private wantsHeal = false;
-  /** Whether the character is known to be seen, so a say costs no stealth. */
-  private seen = false;
+  /** `@heal`, `@held`, `@blind` and `@diseased` asked of the party. See `AskForAid`. */
+  private readonly aid: AskForAid;
   /** Answering an invitation as though `@join` had followed it. See `AutoJoin`. */
   private readonly autoJoin: AutoJoin;
   /** Standing in the party rank set, once after joining. See `AutoRank`. */
@@ -605,6 +602,11 @@ export class Remotes implements SessionModule {
       runsThisClient: (who) => this.runsThisClient(who),
       notice
     });
+    // A request is another question to each member it reaches, so a refusal
+    // from them is not read as the answer to a typed one (`RemoteAnswers`).
+    this.aid = new AskForAid(config, queue, (members, word, at) => {
+      for (const member of members) this.answers.noteAsked(member, word, at);
+    });
     this.pacing = new FollowerPacing(config, {
       tell: (leader, name, state, argument) =>
         void this.ask(leader, name, state, argument, 'follower-wait')
@@ -665,6 +667,7 @@ export class Remotes implements SessionModule {
     this.hands.configure(config);
     this.pacing.configure(config);
     this.healthAsks.configure(config);
+    this.aid.configure(config);
     this.parOnWord.configure(config);
     this.lightAsk.configure(config);
     this.leaderUpdate.configure(config);
@@ -1125,79 +1128,12 @@ export class Remotes implements SessionModule {
       this.sheets.onCharacter(state);
       this.healthAsks.onCharacter(state);
     }
-    this.askForHeal(state);
+    this.aid.onCharacter(state);
     this.pacing.onCharacter(state);
     this.hands.onCharacter(state);
     this.lightGiver.onCharacter(state);
     this.lightAsk.onCharacter(state);
     this.leaderUpdate.onCharacter(state);
-  }
-
-  /**
-   * MegaMUD's *Ask For Healing*: `@heal` below `party.askForHealBelow`, in a
-   * party, at most once per `tuning.remotes.healAskAgainMs` whatever the bar
-   * did in between — a bar bobbing round the line is one ask, not one a dip.
-   *
-   * **Said in the room while the character is known to be seen**, because a
-   * heal reaches only the room and one say reaches every member standing in it
-   * (`Kindred says "@heal"`, captures/167; `.@held` → `You say "@held"` is how a
-   * MegaMUD types one). **Telepathed to each member otherwise**: a say is
-   * `CommType.Talk`, which calls `BreakStealth()` (`CommManager.cs:243`, the
-   * server's source, not the wire), and a telepath does not — so a character
-   * hiding or sneaking, or one nobody has placed either way, is not unhidden at
-   * low health by its own request.
-   *
-   * Counted when sent; dropped unsent if the bar has recovered, or the say's
-   * stealth has changed, by then. Its own setting, not `remotes.enabled`,
-   * which is about answering.
-   */
-  private askForHeal(state: CharacterState): void {
-    const below = this.config.party.askForHealBelow;
-    const { hp, hpMax } = state.vitals;
-    const fraction = hp === null || hpMax === null || hpMax <= 0 ? null : hp / hpMax;
-    this.seen = state.stealth === 'seen';
-    this.wantsHeal =
-      this.config.enabled &&
-      below > 0 &&
-      state.phase === 'in-game' &&
-      fraction !== null &&
-      fraction < below &&
-      inAParty(state);
-    if (!this.wantsHeal || fraction === null) return;
-    const last = this.askedForHealAt;
-    if (last !== null && Date.now() - last < tuning().remotes.healAskAgainMs) return;
-    const reason = t('automation.remotes.reasonAskingHeal', {
-      percent: Math.round(fraction * 100)
-    });
-    // A heal ask is another question to each member it reaches, so a refusal
-    // from them is not read as the answer to a typed one (`RemoteAnswers`).
-    const sentTo = (members: readonly string[]) => (): void => {
-      this.askedForHealAt = Date.now();
-      for (const member of members) this.answers.noteAsked(member, 'heal', Date.now());
-    };
-    if (this.seen) {
-      this.queue.enqueue({
-        command: '.@heal',
-        priority: 'combat',
-        coalesceKey: 'remote:ask-heal',
-        stillWanted: () => this.wantsHeal && this.seen,
-        onSent: sentTo(partyMembers(state)),
-        reason,
-        decision: ASK_HEAL
-      });
-      return;
-    }
-    for (const member of partyMembers(state)) {
-      this.queue.enqueue({
-        command: `/${member} @heal`,
-        priority: 'combat',
-        coalesceKey: `remote:ask-heal:${playerKey(member)}`,
-        stillWanted: () => this.wantsHeal,
-        onSent: sentTo([member]),
-        reason,
-        decision: ASK_HEAL
-      });
-    }
   }
 
   /**
@@ -1372,9 +1308,7 @@ export class Remotes implements SessionModule {
     this.pacing.reset();
     this.asked.clear();
     this.answers.reset();
-    this.askedForHealAt = null;
-    this.wantsHeal = false;
-    this.seen = false;
+    this.aid.reset();
     this.rejoinAsk.reset();
     this.whereAsks.reset();
     this.memberWhere.reset();
@@ -2059,7 +1993,7 @@ export class Remotes implements SessionModule {
          * A hold or a poisoning is told to whoever can cure it, whether or not
          * the wait is kept.
          */
-        this.events.pacingWord?.(from, command.name, command.argument);
+        this.events.memberWord?.(from, command.name, command.argument);
         // MegaMUD's *Ignore @wait If Leading* (todo 831); a hurt member still stops the lap.
         // `@held` is a wait that is a condition, never walked on by `managesWait`.
         if (command.name !== 'ok' && this.config.party.ignoreWait) {
@@ -2110,6 +2044,12 @@ export class Remotes implements SessionModule {
         );
         return;
 
+      case 'blind':
+      case 'diseased':
+        // No reply, as for `@heal`: the cure landing on the sender is the answer.
+        this.events.memberWord?.(from, command.name, command.argument);
+        return;
+
       case 'disarm':
       case 'pick':
       case 'bash':
@@ -2133,8 +2073,6 @@ export class Remotes implements SessionModule {
       case 'auto-hide':
       case 'auto-search':
       case 'divert':
-      case 'blind':
-      case 'diseased':
       case 'share':
         return;
 

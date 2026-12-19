@@ -1,11 +1,12 @@
 /**
  * A party member cured under `healParty`, beside `Cures`, which cures this
- * character: poison where GreaterMUD's listing prints `P` in the member's row
- * (todo 80) or the member's shared sheet says so, disease where the sheet
- * does, a hold where the sheet says held. A joined member standing here who
- * said `@held` or `@wait (poisoned)` is cured on that word, until their `@ok`
- * or `tuning.spells.partyHeldMs`. A sharer outside the party is cured the same
- * way while the room shows them here (`PeerCare`, todo 20261031-1156-01).
+ * character: poison where the party list prints `P` in the member's row
+ * (todo 80; captures 039, 136) or the member's shared sheet says so, and any
+ * condition the sheet says. A joined member standing here who said MegaMUD's
+ * `@held`, `@blind` or `@diseased`, or `@wait (poisoned)` or `(blinded)`, is
+ * cast one cure on that word (issue 22), within `tuning.spells.partyHeldMs`
+ * and short of their `@ok`. A sharer outside the party is cured the same way
+ * while the room shows them here (`PeerCare`, todo 20261031-1156-01).
  * `<word> <member>` with the cure box's spell where it reaches another
  * character, else the book's cheapest that does; a cure that changes nothing
  * waits 15 s, doubling to 120 s, per member and cure. `mudengine-automation` ›
@@ -16,14 +17,14 @@ import { canPayFor, manaAtLeast } from './mana';
 import { t } from '../app/i18n';
 import { tuning } from '../app/tuning';
 import { joinedMembers, standingHere, type CharacterState } from '../../shared/character';
-import type { SpellsConfig } from '../../shared/config';
+import { CURES, type Cure, type SpellsConfig } from '../../shared/config';
 import type { SharedSheet } from '../../shared/peers';
-import type { RealmFamily } from '../../shared/realm';
-import { readWaitReason, type PacingWord } from '../../shared/remotes';
+import { readWaitReason, type MemberWord } from '../../shared/remotes';
 import {
   castsBare,
   castsOnOthers,
   cheapestCure,
+  CURE_CONDITION,
   gatedCast,
   OPEN_CAST_GATE,
   resolveSpell,
@@ -35,13 +36,11 @@ import {
 import type { WorldSpell } from '../../shared/world';
 import type { SessionModule } from './Module';
 import type { NoticeSink } from '../../shared/decisionSettings';
-import { curesFor, OTHER_CURES, peerCareNeeds, type CureNeed, type OtherCure } from './PeerCare';
+import { curesFor, peerCareNeeds, type CureNeed } from './PeerCare';
 
 export interface PartyCureParts {
   queue: CommandQueue;
   realmSpell: (name: string) => WorldSpell | null;
-  /** The family the server's own lines told; null until they have. */
-  family: () => RealmFamily | null;
   gate?: CastGate;
   notice?: NoticeSink;
   now?: () => number;
@@ -56,12 +55,15 @@ interface AskedCure extends CureNeed {
 }
 
 export class PartyCures implements SessionModule {
-  /** Per cure and member, lower-cased: when the next cast may go and the wait after it. */
-  private readonly waits = new Map<string, { at: number; wait: number }>();
+  /**
+   * Per cure and member, lower-cased: when the next cast may go, the wait
+   * after it, and whether a member's word bought the cast it follows.
+   */
+  private readonly waits = new Map<string, { at: number; wait: number; word: boolean }>();
   /** Per cure and member (`keyOf`): the cure a member's own word asked for, and when. */
   private readonly asked = new Map<string, AskedCure>();
   /** The cures no spell in reach answers, each said once a session. */
-  private readonly saidNone = new Set<OtherCure>();
+  private readonly saidNone = new Set<Cure>();
   private readonly now: () => number;
   private readonly gate: CastGate;
 
@@ -86,22 +88,27 @@ export class PartyCures implements SessionModule {
   }
 
   /**
-   * A member's pacing word, from `Remotes`: `@held` asks for the hold's cure,
-   * `@wait (poisoned)` for poison's, and `@ok` ends both. Festus's log,
-   * 2026-12-01: Cretin's `@wait (poisoned)` came out of a fight, no party
-   * listing was asked, and no cure went until the player typed one.
+   * A member's word, from `Remotes`: `@held`, `@blind` and `@diseased` ask for
+   * their cure, `@wait (poisoned)` and `(blinded)` for poison's and
+   * blindness's, and `@ok` ends them all. Festus's log, 2026-12-01: Cretin's
+   * `@wait (poisoned)` came out of a fight, no party list was asked, and no
+   * cure went until the player typed one. A word buys one sent cast, as a
+   * `@heal` does: nothing says `@ok` after `@blind` or `@diseased`, so a word
+   * kept until it lapsed recast on a member already cured (issue 22). The
+   * asker says it again while the condition lasts (`AskForAid`).
    */
-  memberSaid(who: string, word: PacingWord, argument: string | null): void {
+  memberSaid(who: string, word: MemberWord, argument: string | null): void {
     if (word === 'ok') {
-      for (const cure of OTHER_CURES) this.asked.delete(keyOf({ member: who, cure }));
+      for (const cure of CURES) this.asked.delete(keyOf({ member: who, cure }));
       return;
     }
-    const cure: OtherCure = word === 'held' ? 'freedom' : 'poison';
-    const reason = word === 'wait' ? readWaitReason(argument) : null;
-    if (reason !== null && reason !== 'poisoned') {
+    const cure = cureAskedFor(word, argument);
+    if (cure === null) {
       // This client's follower states one reason at a time (`FollowerPacing`), so
       // another stated reason ends a poisoning it said. A bare `@wait` ends nothing.
-      if (reason !== 'unstated') this.asked.delete(keyOf({ member: who, cure }));
+      if (readWaitReason(argument) !== 'unstated') {
+        this.asked.delete(keyOf({ member: who, cure: 'poison' }));
+      }
       return;
     }
     this.asked.set(keyOf({ member: who, cure }), {
@@ -118,7 +125,11 @@ export class PartyCures implements SessionModule {
     const needs = this.needs(state);
     // A member no longer marked or held starts over at the shortest wait.
     const due = new Set(needs.map(keyOf));
-    for (const key of [...this.waits.keys()]) if (!due.has(key)) this.waits.delete(key);
+    // A word is spent on its cast, so a member still asking is no longer due between words;
+    // their wait is kept a wait past its end, and a word said again inside that doubles it.
+    for (const [key, { at, wait, word }] of [...this.waits]) {
+      if (!due.has(key) && !(word && this.now() < at + wait)) this.waits.delete(key);
+    }
     if (needs.length === 0 || !manaAtLeast(state, this.config.minMana)) return;
     const at = this.now();
     for (const need of needs) {
@@ -140,7 +151,13 @@ export class PartyCures implements SessionModule {
         reason: reasonFor(need),
         ...gatedCast(this.gate, found.configured, () => {
           const wait = waited === undefined ? first : Math.min(waited.wait * 2, most);
-          return stamped(this.waits, key, { at: this.now() + wait, wait });
+          const word = this.asked.has(key);
+          const unstamp = stamped(this.waits, key, { at: this.now() + wait, wait, word });
+          const unspend = spent(this.asked, key);
+          return () => {
+            unstamp();
+            unspend();
+          };
         })
       });
       return;
@@ -148,23 +165,24 @@ export class PartyCures implements SessionModule {
   }
 
   /**
-   * Who wants curing of what: a member poisoned or diseased, a joined member
-   * standing here who asked by word lately or whose sheet says held, and a
-   * sharer outside the party standing here (`PeerCare`).
+   * Who wants curing of what: a member the party list or its sheet calls
+   * poisoned, a member whose sheet says another condition, a joined member
+   * standing here who asked by word lately, and a sharer outside the party
+   * standing here (`PeerCare`). The party list's `P` is read on every realm:
+   * MajorMUD prints it as GreaterMUD's source does (captures 039, 136).
    */
   private needs(state: CharacterState): CureNeed[] {
-    const letter = this.parts.family() === 'greatermud';
     const here = standingHere(state);
     // This character's own row is `Cures`'s: the server answers `cure <own name>` with `You don't see`.
     const members = joinedMembers(state).flatMap((member) => {
       const key = member.name.toLowerCase();
       const sheet = curesFor(member.afflictions);
       // The listing's P and a member's own word are said beside the sheet; any one counts.
-      const wants = (cure: OtherCure): boolean =>
+      const wants = (cure: Cure): boolean =>
         sheet.includes(cure) ||
-        (cure === 'poison' && letter && member.activity?.state === 'poisoned') ||
+        (cure === 'poison' && member.activity?.state === 'poisoned') ||
         this.askedHere(member.name, cure, here.has(key));
-      return OTHER_CURES.filter(wants)
+      return CURES.filter(wants)
         .filter((cure) => cure !== 'freedom' || here.has(key))
         .map((cure): CureNeed => ({ member: member.name, cure }));
     });
@@ -175,7 +193,7 @@ export class PartyCures implements SessionModule {
    * Whether a member's word asks for this cure where the cast can reach them.
    * A word from another room is kept, and said once to be waiting.
    */
-  private askedHere(member: string, cure: OtherCure, here: boolean): boolean {
+  private askedHere(member: string, cure: Cure, here: boolean): boolean {
     const word = this.asked.get(keyOf({ member, cure }));
     if (word === undefined || here) return word !== undefined;
     if (!word.saidAway) {
@@ -216,11 +234,35 @@ export class PartyCures implements SessionModule {
 
 const keyOf = (need: CureNeed): string => `${need.cure}:${need.member.toLowerCase()}`;
 
+/**
+ * The cure a member's word asks for (`CURE_CONDITION`, read backwards): a cure
+ * word is its condition's name, and a `@wait` names one by its bracket. Only
+ * `(poisoned)` and `(blinded)` count there, since `(can't move)` is confusion
+ * as well as a hold, and the `@held` after it asks for freedom. Null otherwise.
+ */
+function cureAskedFor(word: Exclude<MemberWord, 'ok'>, argument: string | null): Cure | null {
+  const reason = word === 'wait' ? readWaitReason(argument) : null;
+  const condition =
+    word !== 'wait' ? word : reason === 'poisoned' || reason === 'blind' ? reason : null;
+  return CURES.find((cure) => CURE_CONDITION[cure] === condition) ?? null;
+}
+
+/** A member's word spent on the cast that answers it; the undo gives it back to a refunded cast. */
+function spent<K, V>(words: Map<K, V>, key: K): () => void {
+  const word = words.get(key);
+  words.delete(key);
+  return () => {
+    if (word !== undefined && !words.has(key)) words.set(key, word);
+  };
+}
+
 /** Why a cure is cast. */
 function reasonFor(need: CureNeed): string {
   switch (need.cure) {
     case 'poison':
       return t('automation.cure.partyReason', { member: need.member });
+    case 'blindness':
+      return t('automation.cure.partyBlindReason', { member: need.member });
     case 'disease':
       return t('automation.cure.partyDiseaseReason', { member: need.member });
     case 'freedom':
@@ -237,6 +279,8 @@ function noneFor(cure: CureNeed['cure']): string {
   switch (cure) {
     case 'poison':
       return t('automation.cure.partyNone');
+    case 'blindness':
+      return t('automation.cure.partyBlindNone');
     case 'disease':
       return t('automation.cure.partyDiseaseNone');
     case 'freedom':

@@ -672,9 +672,12 @@ describe('party pacing', () => {
     remotes.onCharacter(follower(100, true));
     remotes.onCharacter(follower(100));
     drain();
+    // The first `@held` is the party's request for freedom (`AskForAid`, issue 22),
+    // telepathed since nobody has placed the character; the second is the leader's.
     expect(sent).toEqual([
       "/Soul @wait (HP's too low)",
       '/Soul @ok',
+      '/Soul @held',
       "/Soul @wait (can't move)",
       '/Soul @held',
       '/Soul @ok'
@@ -702,7 +705,13 @@ describe('party pacing', () => {
       remotes.onBlock(dropped('Soul'), held(true, null));
       remotes.onBlock(dropped('Soul'), held(true, null));
       drain();
-      expect(sent).toEqual(["/Soul @wait (can't move)", '/Soul @held', '/Soul @comeback']);
+      // The first `@held` is the party's request for freedom (`AskForAid`, issue 22).
+      expect(sent).toEqual([
+        '/Soul @held',
+        "/Soul @wait (can't move)",
+        '/Soul @held',
+        '/Soul @comeback'
+      ]);
       // And a fresh follower dropped while free asks nothing.
       sent.length = 0;
       const free = make({});
@@ -741,7 +750,7 @@ describe('a held member: @held and @comeback', () => {
       notice: (m) => notices.push(m),
       pace: (who, ready, left) =>
         paced.push(`${who}:${ready ? 'ok' : 'wait'}${left ? ':left' : ''}`),
-      pacingWord: (who, word, argument) => holds.push(`${who}:${word}${argument ?? ''}`),
+      memberWord: (who, word, argument) => holds.push(`${who}:${word}${argument ?? ''}`),
       walkBackFor: (who) => walkedBack.push(who)
     });
   };
