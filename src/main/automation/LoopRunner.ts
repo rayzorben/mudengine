@@ -1002,6 +1002,9 @@ export class LoopRunner implements SessionModule {
     if (this.status !== 'idle') return;
     this.loop = lap.loop;
     this.stopRooms = this.roomsOf(lap.loop);
+    // A relaunch takes the lap up without a start, and the clocks live only in
+    // memory: unread, every boss would count as due at once.
+    this.seedClocks(lap.loop, this.run);
     this.loadOptions(lap.loop);
     this.offTheLoopIn = null;
     this.legs.reset();
@@ -2021,7 +2024,7 @@ export class LoopRunner implements SessionModule {
   private seedClocks(loop: Loop, run: number): void {
     const ask = this.planner.killedAt;
     if (ask === undefined || !loop.stops.some((stop) => stop.every !== undefined)) return;
-    this.seeding = ask(this.stopRooms)
+    const seeding: Promise<void> = ask(this.stopRooms)
       .then(
         (kills) => {
           if (this.run !== run || this.loop !== loop) return;
@@ -2043,8 +2046,10 @@ export class LoopRunner implements SessionModule {
           this.events.notice?.(t('automation.loops.killsUnread', { why: String(error) }))
       )
       .finally(() => {
-        this.seeding = null;
+        // A later seed (a Play after a carried lap) may have replaced this one.
+        if (this.seeding === seeding) this.seeding = null;
       });
+    this.seeding = seeding;
   }
 
   /** Steps of the leg from here to stop `index`, as the lap would walk it; null where none is planned. */

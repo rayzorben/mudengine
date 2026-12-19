@@ -157,6 +157,20 @@ describe("a stop's rooms the lap treats apart", () => {
     await vi.waitFor(() => expect(said.some((text) => text.includes('Arena'))).toBe(true));
   });
 
+  it('reads the boss clocks for a lap carried over from the last launch', async () => {
+    const said: string[] = [];
+    const killed = Date.UTC(2026, 11, 18, 14, 2);
+    const bosses = { name: 'Bosses', stops: [{ room: 'Arena', every: 3600 }, { room: 'Road' }] };
+    const first = new LoopRunner(planner().planner, {});
+    first.start(bosses, state());
+    const { planner: p } = planner({ killedAt: () => Promise.resolve(new Map([[0, killed]])) });
+    const next = new LoopRunner(p, { notice: (text) => said.push(text) });
+    next.carry(first.place!);
+    await vi.waitFor(() =>
+      expect(said.some((text) => text.includes('Arena') && text.includes(':'))).toBe(true)
+    );
+  });
+
   it('says once a visit that it walks on hurt from a room it never rests in', () => {
     const said: string[] = [];
     const { planner: p } = planner({ hereNow: () => '1/10' });
