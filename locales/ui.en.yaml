@@ -9756,6 +9756,9 @@ automation:
     tooDrained: Mana below the meditate threshold; meditating to recover.
     tooDrainedBeside: Mana below the meditate threshold, with monsters in the room; the loop waits here.
     manaBack: Mana is back; the loop continues.
+    # Why a lap's leg ended partway, on the walk card (`LoopRunner.holdForVital`).
+    reasonHurt: health is below the rest threshold
+    reasonDrained: mana is below the meditate threshold
     afflicted: Waiting out a condition before the next leg.
     afflictionOver: The condition has passed; the loop continues.
     heldAfterEscape: Ran away; the loop waits here until the fight is over and health is back.

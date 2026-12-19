@@ -287,6 +287,7 @@ describe('starting a loop', () => {
         walked.push(r.steps.at(-1)!.name);
         return null;
       },
+      standStill: () => {},
       here: () => false,
       moveInFlight: () => false,
       restInFlight: () => false,

@@ -138,6 +138,8 @@ export interface LoopPlanner {
   ): Route | string;
   /** Hand a route to the walker, re-planned as `kind`. Returns the walker's refusal, or null. */
   walk(route: Route, kind: WalkKind, whileFighting: boolean): string | null;
+  /** End the leg being walked where the character stands, for `reason`; its `ended` still comes. */
+  standStill(reason: string): void;
   /** Whether the character stands on the lap's own leg from `from` to `to`, planned by distance. */
   onLeg(from: RoomId, to: RoomId): boolean;
   /**
@@ -1032,6 +1034,8 @@ export class LoopRunner implements SessionModule {
   noteErrand(): void {
     if (this.status !== 'running' || this.errand) return;
     this.errand = true;
+    // The errand's walk supersedes the leg, and `Walker.start` says no `ended` for it.
+    this.leg = null;
     this.waiting = true;
     this.events.notice?.(t('automation.loops.heldForErrand'));
     this.publish();
@@ -1138,6 +1142,14 @@ export class LoopRunner implements SessionModule {
       this.failures = 0;
       if (this.stoppingBefore) this.stopShortOf(this.index);
       else this.arrive();
+      return;
+    }
+    // A leg the hold for health or mana ended (`holdForVital`): the lap waits where it stands.
+    if (
+      (this.hurt && why === legHeldFor('health')) ||
+      (this.drained && why === legHeldFor('mana'))
+    ) {
+      this.waiting = true;
       return;
     }
     /*
@@ -1881,6 +1893,18 @@ export class LoopRunner implements SessionModule {
         'loop-vitals-hold'
       );
     }
+    /*
+     * A hold that starts with a leg under way ends the leg here. The walker
+     * leaves a lap's vitals to the lap (`lapWalk`), so the leg walked on:
+     * Cretin's gear swap after a fight put 169 mana under the floor of 440, the
+     * hold was said, and three more steps went into the cockatrices' rooms
+     * (OCI, 2026-12-19 02:33:22). `onWalkEnded` waits, and the lap plans again
+     * from here once the figure is back. Never a walk the lap handed over: an
+     * errand's trip or a run home is not the leg (`onWalkEnded`'s first test).
+     */
+    if (held && this.leg !== null && !this.errand && !this.escaped && !this.offline) {
+      this.planner.standStill(legHeldFor(vital));
+    }
     this.publish();
     return held;
   }
@@ -2266,6 +2290,13 @@ export class LoopRunner implements SessionModule {
   roomOf(stop: Parameters<LoopPlanner['roomOf']>[0]): RoomId | null {
     return this.planner.roomOf(stop);
   }
+}
+
+/** Why the hold for `vital` ended a leg: the walker's reason, and what `onWalkEnded` knows it by. */
+function legHeldFor(vital: 'health' | 'mana'): string {
+  return vital === 'health'
+    ? t('automation.loops.reasonHurt')
+    : t('automation.loops.reasonDrained');
 }
 
 /** Health and mana at their maxima; an unknown figure counts as full, as unknown is not low. */

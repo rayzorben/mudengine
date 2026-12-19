@@ -24,12 +24,14 @@ export function state(over: Partial<CharacterState> = {}): CharacterState {
 /** A planner that records what was asked for and answers as told. */
 export function planner(over: Partial<LoopPlanner> = {}) {
   const walked: string[] = [];
+  const stood: string[] = [];
   const base: LoopPlanner = {
     routeTo: (stop) => route(stop.name),
     walk: (r) => {
       walked.push(r.steps.at(-1)!.name);
       return null;
     },
+    standStill: (reason) => stood.push(reason),
     here: () => false,
     moveInFlight: () => false,
     restInFlight: () => false,
@@ -42,7 +44,7 @@ export function planner(over: Partial<LoopPlanner> = {}) {
     onTheGround: () => false,
     ...over
   };
-  return { planner: base, walked };
+  return { planner: base, walked, stood };
 }
 
 /** Reach the stop being walked to and wait out its dwell, so the lap heads for the next. */

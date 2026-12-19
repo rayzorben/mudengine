@@ -1137,6 +1137,46 @@ describe('holding for mana', () => {
     expect(walked).toEqual(['Arena', 'Arena']);
   });
 
+  /* Cretin, OCI 2026-12-19 02:33:22: a gear swap put mana under the floor mid-leg, and the leg walked on. */
+  it('ends the leg under way when the hold starts, and walks it again at the line', () => {
+    const stood: string[] = [];
+    // As the walker does: its stop says `ended` before it returns.
+    const { planner: p, walked } = planner({
+      standStill: (reason) => {
+        stood.push(reason);
+        runner.onWalkEnded(false, reason, vitals(169, 440));
+      }
+    });
+    const notices: string[] = [];
+    const runner = new LoopRunner(p, { notice: (m) => notices.push(m) });
+    runner.configure({ ...DEFAULT_CONFIG.automation.health, restBelowMana: 0.4, restToMana: 0.8 });
+    runner.start(loop, vitals(169, 415));
+    // The control: over the floor, the leg goes and nothing stands it still.
+    expect(walked).toEqual(['Arena']);
+    expect(stood).toEqual([]);
+    // The swap raises the maximum; the same 169 is under the floor now.
+    runner.onCharacter(vitals(169, 440));
+    expect(notices).toContain(t('automation.loops.tooDrained'));
+    expect(stood).toEqual([t('automation.loops.reasonDrained')]);
+    // The leg ending short is a wait, not a stop given up on.
+    expect(runner.progress).toMatchObject({ status: 'running', hold: 'mana' });
+    expect(walked).toEqual(['Arena']);
+    runner.onCharacter(vitals(360, 440));
+    expect(walked).toEqual(['Arena', 'Arena']);
+    expect(stood).toHaveLength(1);
+  });
+
+  it('never stands still a trip an errand took the walker for', () => {
+    const { planner: p, stood } = planner();
+    const runner = new LoopRunner(p, {});
+    runner.configure({ ...DEFAULT_CONFIG.automation.health, restBelowMana: 0.4, restToMana: 0.8 });
+    runner.start(loop, vitals(300, 400));
+    runner.noteErrand();
+    runner.onCharacter(vitals(100, 400));
+    expect(runner.progress.hold).toBe('mana');
+    expect(stood).toEqual([]);
+  });
+
   it('lets the dwell lapse without leaving while drained', () => {
     const { planner: p, walked } = planner();
     const runner = new LoopRunner(p, {});

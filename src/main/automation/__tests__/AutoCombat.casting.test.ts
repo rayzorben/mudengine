@@ -1223,6 +1223,24 @@ describe('an attack spell opens the fight', () => {
       expect(sent).toEqual(['flas', 'fbal', 'sbol vampire bat']);
     });
 
+    /* Cretin, OCI 2026-12-19 02:33:20: spir after the second of eight cockatrices died to dancing blades. */
+    it('chooses nothing again while death sentences shorten the list', () => {
+      const auto = flashed();
+      auto.onBlock(block('combat-status', { status: 'Engaged' }), 'fbal');
+      auto.onCharacter(inCave(null, 3, true));
+      auto.onBlock(block('mob-hits'));
+      round();
+      expect(sent).toEqual(['flas', 'fbal']);
+      auto.onBlock(block('mob-dies', { mob: 'vampire bat' }));
+      auto.onCharacter(inCave(null, 1, true));
+      drain();
+      expect(sent).toEqual(['flas', 'fbal']);
+      // The survivor's round chooses on what is left: the control.
+      auto.onBlock(block('mob-hits'));
+      round();
+      expect(sent).toEqual(['flas', 'fbal', 'sbol vampire bat']);
+    });
+
     it('casts the single-target spell at an attacker the room still lists', () => {
       const auto = flashed();
       auto.onBlock(block('combat-status', { status: 'Engaged' }), 'fbal');
@@ -1353,7 +1371,7 @@ describe('an attack spell opens the fight', () => {
 
     // Cretin, OCI 2026-12-17: 726 finishing spells chosen during the deaths, every one dropped.
     describe('the look after deaths answered', () => {
-      /** Deaths nobody could name, the sentences leaving one bat listed, the change dropped for the look. */
+      /** Deaths nobody could name, the sentences leaving one bat listed, nothing chosen until the look. */
       const settled = (): AutoCombat => {
         const auto = make(fights({ refreshRounds: 3 }), true, mage('flas'));
         auto.onCharacter(state({ room: cave(3), vitals: vitals(80) }));
@@ -1364,12 +1382,7 @@ describe('an attack spell opens the fight', () => {
         auto.onCharacter(inCave(null, 1, true));
         drain();
         expect(sent).toEqual(['flas', 'fbal', '']);
-        expect(notices).toContain(
-          t('automation.combat.roundDropped', {
-            command: 'sbol vampire bat',
-            why: t('automation.combat.refusedLookOwed')
-          })
-        );
+        expect(notices.filter((n) => n.startsWith('sbol'))).toEqual([]);
         // The exits line reaches the modules before the tracker commits the list it closes.
         auto.onBlock(block('room-exits'));
         drain();

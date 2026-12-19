@@ -44,6 +44,8 @@ export function loopPlanner(parts: LoopPlannerParts): LoopPlanner {
     onLeg: (from, to) => errands.standsOnLeg(from, to),
     walk: (route, kind, whileFighting) =>
       lapWalk(walker, tracker.current, route, kind, whileFighting),
+    // Quiet: the lap says why it holds, and hears the leg end through `onWalkEnded`.
+    standStill: (reason) => walker.stop(reason, true),
     moveInFlight: parts.moveInFlight,
     // A rest this client asked for a millisecond ago. The lap waits a beat
     // rather than stepping into it — see `Recovery.restInFlight`, todo 14.

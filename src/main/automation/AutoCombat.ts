@@ -515,6 +515,8 @@ export class AutoCombat implements SessionModule {
   private readonly look = new DeathLook();
   /** The look after deaths has its answer, and the round is chosen again on the list it commits (`lookAnswered`). */
   private lookAnswer = false;
+  /** The line being read is a death sentence, so the list it shortens is not chosen again on (`crowdChanged`). */
+  private deathHeard = false;
   private roundTimer: NodeJS.Timeout | null = null;
   private state: CharacterState | null = null;
   /**
@@ -1036,6 +1038,7 @@ export class AutoCombat implements SessionModule {
     const owed = this.last.heard(block, this.state);
     if (owed !== null) this.reattack(owed);
     if (this.look.heard(block)) this.lookAnswer = true;
+    this.deathHeard = block.type === 'mob-dies';
     switch (block.type) {
       /*
        * An Off answering an attack is the first half of its own re-engagement
@@ -1296,9 +1299,14 @@ export class AutoCombat implements SessionModule {
    * the list arrives after it, so Cretin's mana storm went on for 50 mana at
    * the one bat left of six (OCI, 2026-12-12 04:16:54). Nothing is cast into
    * a room listed empty. True where a command was proposed.
+   *
+   * Not on a death sentence: the deaths after a room spell's landing come as
+   * one burst, ended by `*Combat Off*` or by the next round, which chooses on
+   * what is left. Chosen again at each death, `spir` went after the second of
+   * eight cockatrices a dancing blades had killed (OCI, 2026-12-19 02:33:20).
    */
   private crowdChanged(was: CharacterState, state: CharacterState): boolean {
-    if (!this.spell.repeatsArea) return false;
+    if (!this.spell.repeatsArea || this.deathHeard) return false;
     const here = countMobs(state.room.occupants);
     if (here === 0 || here === countMobs(was.room.occupants)) return false;
     const fighting = this.inAFight();
