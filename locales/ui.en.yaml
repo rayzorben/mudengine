@@ -9180,12 +9180,17 @@ automation:
     derived: Casting {spell} as the {cure} cure, the cheapest spell in your book that cures it.
     cannotEnd: 'Not casting {spell}: it removes none of what is blinding you ({effects}).'
     notAgain: 'Not casting {spell} again: still blind after it, so it does not end this ({effects}).'
-    # Todo 80: a member the party list marks P (poisoned, on GreaterMUD), or
-    # whose shared sheet says poisoned; a sharer in the room outside the party too.
+    # Todo 80: a member the party list marks P (poisoned), or whose shared sheet
+    # says poisoned; a sharer in the room outside the party too.
     partyReason: 'cure: poison on {member}'
     partyNone: A party member or a player sharing with you is poisoned, and no spell in your book
       that cures poison can be cast on another character.
-    # A member or a sharer in the room whose shared sheet says diseased.
+    # A member who said @blind or @wait (blinded) (issue 22), or whose shared sheet says blind.
+    partyBlindReason: 'cure: blindness on {member}'
+    partyBlindNone: A party member or a player sharing with you is blind, and no spell in your book
+      that cures blindness can be cast on another character.
+    # A member who said @diseased (issue 22), or a member or a sharer in the room whose shared
+    # sheet says diseased.
     partyDiseaseReason: 'cure: disease on {member}'
     partyDiseaseNone: A party member or a player sharing with you is diseased, and no spell in your
       book that cures disease can be cast on another character.
@@ -9193,12 +9198,12 @@ automation:
     partyFreeReason: 'cure: freedom on {member}'
     partyFreeNone: A party member or a player sharing with you is held, and no spell in your book
       that frees a held character can be cast on another character.
-    # A member's @held or @wait (poisoned) from another room, said once a word.
+    # A member's @held, @blind, @diseased or @wait (poisoned) from another room, said once a word.
     partyAway: '{member} asked for a cure ({cure}) from another room; it is cast when they stand
       here.'
-    # No @ok came within the time a member's word is acted on.
-    partyLapsed: '{member} asked for a cure ({cure}) and has not said @ok since; nothing more is
-      cast on that word.'
+    # The member neither asked again nor said @ok within the time a word is acted on.
+    partyLapsed: '{member} asked for a cure ({cure}) and has not asked again or said @ok since;
+      nothing more is cast on that word.'
   spells:
     choseKills: 'Casting {spell} ({min}–{max}, {cost} mana): even its lowest roll kills what is left
       of the target.'
@@ -10305,6 +10310,7 @@ automation:
     reasonAsking: asking {who} {body}
     reasonSendingAgain: 'sending again to {who}: {body} (Telepath Not Sent)'
     reasonAskingHeal: 'asking the party for a heal (@heal): health is at {percent}%'
+    reasonAskingCure: 'asking the party for a cure (@{word})'
     reasonDo: '@do from {from}'
     reasonKill: '@kill {player} from {from}'
     killing: '{from} sent @kill {player}; attacking {player}.'

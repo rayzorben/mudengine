@@ -1678,6 +1678,11 @@ tuning:
     # MegaMUD re-reads the party listing every 15s in a fight (ParPeriod).
     healAskAgainMs: 15000
 
+    # How often a character still held, blind or diseased in a party says @held,
+    # @blind or @diseased again. A healer casts one cure a word, so this is how
+    # soon a cure that fumbled or did not take is tried again.
+    cureAskAgainMs: 15000
+
     # How long after a @join to somebody this character invited the party
     # listing is asked again, and so how often the @join is repeated while the
     # listing still prints them [Invited]. Also how often the listing is asked

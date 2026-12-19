@@ -14,7 +14,6 @@ import {
   type PartyMember
 } from '../../../shared/character';
 import type { SharedSheet } from '../../../shared/peers';
-import type { RealmFamily } from '../../../shared/realm';
 import { afflicted, sharedSheet } from '../../../shared/__tests__/sharedSheets';
 import type { DecisionKind } from '../../../shared/decisionSettings';
 
@@ -50,12 +49,10 @@ let sent: string[];
 /** The setting each sent command's decision files under, in send order. */
 let kinds: (DecisionKind | undefined)[];
 let queue: CommandQueue;
-let family: RealmFamily | null;
 beforeEach(() => {
   vi.useFakeTimers();
   sent = [];
   kinds = [];
-  family = 'greatermud';
   queue = new CommandQueue(automation, {
     send: (command, intent) => {
       sent.push(command);
@@ -68,11 +65,10 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-const make = (): PartyCures =>
-  new PartyCures(spells, true, { queue, realmSpell: () => null, family: () => family });
+const make = (): PartyCures => new PartyCures(spells, true, { queue, realmSpell: () => null });
 
 describe("curing a party member's poison (todo 80)", () => {
-  it('casts the poison cure on a member the GreaterMUD listing marks P, and on nobody else', () => {
+  it('casts the poison cure on a member the listing marks P, and on nobody else', () => {
     make().onCharacter(state(member('Soul', 'P'), member('Yang', null)));
     expect(sent).toEqual(['cure poison Soul']);
     expect(kinds).toEqual(['cure-party']);
@@ -84,12 +80,14 @@ describe("curing a party member's poison (todo 80)", () => {
     expect(sent).toEqual(['cure poison Brakkle']);
   });
 
-  it('casts nothing where the server has not told GreaterMUD', () => {
-    family = null;
-    make().onCharacter(state(member('Soul', 'P')));
-    family = 'majormud';
-    make().onCharacter(state(member('Soul', 'P')));
-    expect(sent).toEqual([]);
+  /*
+   * Issue 22: the P was read on GreaterMUD only, so a MajorMUD party's Priest
+   * never cured a member. MajorMUD prints it too: Yang on majorMUD
+   * v1.01-MBBS10, 2026-12-14 19:07:18, `Yang Yin (Mystic) [K: 67%] [H: 60%]P`.
+   */
+  it('reads the P on any realm, before the server has said which', () => {
+    make().onCharacter(state(member('Yang', 'P')));
+    expect(sent).toEqual(['cure poison Yang']);
   });
 
   it('waits 15 s after a cure that left the letter, then doubles the wait', () => {
@@ -138,9 +136,9 @@ describe('freeing a held party member', () => {
     };
   };
   const freer = (config: SpellsConfig = freeing): PartyCures =>
-    new PartyCures(config, true, { queue, realmSpell: () => null, family: () => null });
+    new PartyCures(config, true, { queue, realmSpell: () => null });
 
-  it('casts freedom on a member who said @held and stands here, on any family', () => {
+  it('casts freedom on a member who said @held and stands here', () => {
     const cures = freer();
     const room = standing([member('Killa', null), member('Yang', null)], ['Killa', 'Yang']);
     // Positive control: nothing before the word.
@@ -221,7 +219,6 @@ describe('freeing a held party member', () => {
     const cures = new PartyCures(freeing, true, {
       queue,
       realmSpell: () => null,
-      family: () => null,
       notice: (message) => notices.push(message)
     });
     cures.memberSaid('Cretin', 'wait', '(poisoned)');
@@ -234,24 +231,62 @@ describe('freeing a held party member', () => {
     expect(sent).toEqual(['cure poison Cretin']);
   });
 
-  it('says when a word lapsed with no @ok, and casts no more on it', () => {
+  it('says when a word from another room lapsed uncast, and casts nothing on it', () => {
     const notices: string[] = [];
     const cures = new PartyCures(freeing, true, {
       queue,
       realmSpell: () => null,
-      family: () => null,
       notice: (message) => notices.push(message)
     });
-    const room = standing([member('Cretin', null)], ['Cretin']);
     cures.memberSaid('Cretin', 'wait', '(poisoned)');
-    cures.onCharacter(room);
-    expect(sent).toEqual(['cure poison Cretin']);
+    cures.onCharacter(standing([member('Cretin', null)], []));
     vi.advanceTimersByTime(tuning().spells.partyHeldMs + 1);
-    cures.onCharacter(room);
-    expect(sent).toEqual(['cure poison Cretin']);
+    cures.onCharacter(standing([member('Cretin', null)], ['Cretin']));
+    expect(sent).toEqual([]);
     expect(notices).toEqual([
+      t('automation.cure.partyAway', { member: 'Cretin', cure: 'poison' }),
       t('automation.cure.partyLapsed', { member: 'Cretin', cure: 'poison' })
     ]);
+  });
+
+  /*
+   * Issue 22: nothing says `@ok` after `@blind` or `@diseased`, so a word kept
+   * to its lapse recast twice more on a member the first cast cured.
+   */
+  it('casts once a word, and again on the next word', () => {
+    const cures = freer();
+    const room = standing([member('Killa', null)], ['Killa']);
+    cures.memberSaid('Killa', 'held', null);
+    cures.onCharacter(room);
+    vi.advanceTimersByTime(tuning().spells.partyCureRetryMs * 3);
+    cures.onCharacter(room);
+    expect(sent).toEqual(['freedom Killa']);
+    // Positive control: said again, it is cast again at once.
+    cures.memberSaid('Killa', 'held', null);
+    cures.onCharacter(room);
+    expect(sent).toEqual(['freedom Killa', 'freedom Killa']);
+  });
+
+  // A hold freedom cannot break: the member keeps asking, and the casts back off.
+  it('doubles the wait for a member who keeps asking', () => {
+    const cures = freer();
+    const room = standing([member('Killa', null)], ['Killa']);
+    const first = tuning().spells.partyCureRetryMs;
+    const ask = (): void => {
+      cures.memberSaid('Killa', 'held', null);
+      cures.onCharacter(room);
+    };
+    ask();
+    vi.advanceTimersByTime(first);
+    ask();
+    expect(sent).toHaveLength(2);
+    // The second wait is twice the first: a word inside it waits it out.
+    vi.advanceTimersByTime(first);
+    ask();
+    expect(sent).toHaveLength(2);
+    vi.advanceTimersByTime(first);
+    cures.onCharacter(room);
+    expect(sent).toHaveLength(3);
   });
 
   // A follower states one reason at a time, so its next reason ends the poisoning it said.
@@ -265,6 +300,63 @@ describe('freeing a held party member', () => {
     vi.advanceTimersByTime(tuning().spells.partyCureRetryMs);
     cures.onCharacter(room);
     expect(sent).toEqual(['cure poison Cretin']);
+  });
+});
+
+/*
+ * Issue 22: MegaMUD's members say `@blind` and `@diseased` in the room
+ * (`Saladin says "@blind"`, captures/120; `idh_remotecontrol.htm`), and any
+ * member who can cast the cure answers, leader or not.
+ */
+describe("answering a member's @blind and @diseased", () => {
+  const curing: SpellsConfig = {
+    ...spells,
+    cures: { ...spells.cures, blindness: 'cure blindness', disease: 'cure disease' }
+  };
+  const room = (): CharacterState => {
+    const base = state(member('Entreri', null), member('Drizzt', null));
+    return {
+      ...base,
+      party: { ...base.party, following: 'Drizzt' },
+      room: {
+        ...base.room,
+        occupants: ['Entreri', 'Drizzt'].map((name) => ({ name, kind: 'player' }) as never)
+      }
+    };
+  };
+  const healer = (): PartyCures => new PartyCures(curing, true, { queue, realmSpell: () => null });
+
+  it('cures blindness on @blind and disease on @diseased, as a follower', () => {
+    const cures = healer();
+    // Positive control: nothing before the word.
+    cures.onCharacter(room());
+    expect(sent).toEqual([]);
+    cures.memberSaid('Entreri', 'blind', null);
+    cures.onCharacter(room());
+    expect(sent).toEqual(['cure blindness Entreri']);
+    cures.memberSaid('Entreri', 'diseased', null);
+    cures.onCharacter(room());
+    expect(sent).toEqual(['cure blindness Entreri', 'cure disease Entreri']);
+    expect(kinds).toEqual(['cure-party', 'cure-party']);
+  });
+
+  it('cures blindness on @wait (blinded)', () => {
+    const cures = healer();
+    cures.memberSaid('Entreri', 'wait', '(blinded)');
+    cures.onCharacter(room());
+    expect(sent).toEqual(['cure blindness Entreri']);
+  });
+
+  it('stops at the member’s @ok', () => {
+    const cures = healer();
+    cures.memberSaid('Entreri', 'blind', null);
+    cures.memberSaid('Entreri', 'ok', null);
+    cures.onCharacter(room());
+    expect(sent).toEqual([]);
+    // Positive control: said again, it is cast.
+    cures.memberSaid('Entreri', 'blind', null);
+    cures.onCharacter(room());
+    expect(sent).toEqual(['cure blindness Entreri']);
   });
 });
 
@@ -285,7 +377,6 @@ describe('curing from a shared sheet', () => {
     new PartyCures(config, true, {
       queue,
       realmSpell: () => null,
-      family: () => family,
       sheets: () => sheets
     });
   const sick = (name: string, ...names: (keyof Afflictions)[]): PartyMember =>
@@ -295,8 +386,7 @@ describe('curing from a shared sheet', () => {
     room: { ...s.room, occupants: here.map((name) => ({ name, kind: 'player' }) as never) }
   });
 
-  it('cures a member its sheet says is poisoned on stock MajorMUD, which prints no P', () => {
-    family = 'majormud';
+  it('cures a member its sheet says is poisoned, with no P listed', () => {
     const cures = carer();
     // Positive control for the absence: the sheet saying nothing, the member is left alone.
     cures.onCharacter(state(member('Soul', null)));
@@ -305,7 +395,7 @@ describe('curing from a shared sheet', () => {
     expect(sent).toEqual(['cure poison Soul']);
   });
 
-  it("keeps GreaterMUD's P where the sheet says the member is not poisoned", () => {
+  it("keeps the listing's P where the sheet says the member is not poisoned", () => {
     carer().onCharacter(
       state(partyMember('Soul', { activity: partyActivity('P'), afflictions: afflicted() }))
     );
@@ -315,6 +405,13 @@ describe('curing from a shared sheet', () => {
   it('cures disease where the sheet says it', () => {
     carer().onCharacter(state(sick('Soul', 'diseased')));
     expect(sent).toEqual(['cure disease Soul']);
+  });
+
+  it('cures blindness where the sheet says it', () => {
+    carer({ ...curing, cures: { ...curing.cures, blindness: 'cure blindness' } }).onCharacter(
+      state(sick('Soul', 'blind'))
+    );
+    expect(sent).toEqual(['cure blindness Soul']);
   });
 
   it('cures a sharer outside the party only while the room lists them here', () => {

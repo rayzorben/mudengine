@@ -1236,7 +1236,7 @@ export class SessionManager {
       partyUpdate: () => sink.partyUpdate?.() ?? null,
       peer: (who) => recordOf(this.tracker.players, who),
       ...{ stats: this.statsBaseline, ...partyRemotes(() => this.travel) },
-      pacingWord: (who, word, argument) => this.cures.memberSaid(who, word, argument),
+      memberWord: (who, word, argument) => this.cures.memberSaid(who, word, argument),
       ...{ switchAutomation: (name, on) => this.switches.flip(name, on, switchNow) },
       ...{ heldSwitches: () => this.switches.snapshot, quests: () => this.world?.quests() ?? null },
       ...remoteRegistry(
@@ -1282,7 +1282,6 @@ export class SessionManager {
         realmSpell,
         gate: this.castRound,
         notice,
-        family: () => this.vocabulary.family,
         sheets: peerSheets
       })
     );

@@ -2120,6 +2120,15 @@ const TUNING_DEFAULTS = {
      */
     healAskAgainMs: 15_000,
     /**
+     * How often a character still held, blind or diseased in a party says
+     * `@held`, `@blind` or `@diseased` again (`AskForAid`). A healer casts one
+     * cure a word (`PartyCures`), so this is how soon a cast that fumbled or
+     * did not take is tried again: the party cure's own first retry,
+     * `spells.partyCureRetryMs`. Chosen: MegaMUD says it once, so there is
+     * nothing to measure.
+     */
+    cureAskAgainMs: 15_000,
+    /**
      * How long after a `@join` to somebody this character invited the party
      * listing is asked again, and so how often the `@join` is repeated while
      * the listing still prints them `[Invited]` (todo 01, the user's figure).
