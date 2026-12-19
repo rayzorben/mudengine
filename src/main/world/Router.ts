@@ -522,13 +522,11 @@ function landingsOf(spells: ReadonlyMap<number, ScatterSpell>): Set<RoomId> {
 }
 
 /**
- * The draws a found way passed a door of that might undercut it, and its
- * cost (`SearchResult.doorsBelow`): solved alone, and no further out than
- * that cost (`scatterCosts`).
+ * The draws a found way passed a door of that might undercut it
+ * (`SearchResult.doorsBelow`), solved alone (`scatterCosts`).
  */
 interface DrawsNear {
   only: ReadonlySet<number>;
-  ceiling: number;
 }
 
 /** Whether a search takes draws: none, every one, or only those near a found way. */
@@ -1501,8 +1499,8 @@ export class Router {
   /** Every room something leads into, a draw's landings included: `hasWayIn`. */
   private entered: Set<RoomId> | null = null;
   /**
-   * The scatter solve's answers per goal and traveller, and the per-spell door
-   * sweeps, which no goal changes, per traveller: one route asks the solve for
+   * The scatter solve's answers per goal and traveller, and its door sweeps
+   * (`doorCosts`): one route asks the solve for
    * the traveller and for nobody (`scatterMoves`), and a quest reach asks for
    * hundreds of goals as one traveller. Kept by value (`TravellerKept`).
    */
@@ -1512,6 +1510,11 @@ export class Router {
   );
   private readonly doorSweeps = new TravellerKept<
     null,
+    Traveller,
+    ReadonlyMap<number, Map<RoomId, number>>
+  >(() => tuning().world.scatterSolvesKept, tuning);
+  private readonly nearSweeps = new TravellerKept<
+    string,
     Traveller,
     ReadonlyMap<number, Map<RoomId, number>>
   >(() => tuning().world.scatterSolvesKept, tuning);
@@ -1908,11 +1911,11 @@ export class Router {
      */
     /*
      * And where the way that arrives passed a door whose draw might undercut
-     * it, that draw is weighed too, alone and no further out than the way's
-     * cost, and the cheaper kept (the user, 2026-12-18): the vine bridge's
-     * fall to the Large Mound was never weighed against the boat through
-     * Tasloi Village. Solving every draw for those routes put the median at
-     * 75ms from 18ms over 80 random pairs (the desert's sandstorm has 979 doors).
+     * it, that draw is weighed too, alone, and the cheaper kept (the user,
+     * 2026-12-18): the vine bridge's fall to the Large Mound was never weighed
+     * against the boat through Tasloi Village. Solving every draw for those
+     * routes put the median at 75ms from 18ms over 80 random pairs (the
+     * desert's sandstorm has 979 doors).
      */
     const walkable = this.search(from, to, goal, traveller, false, false);
     const draws: DrawAsk =
@@ -1921,8 +1924,7 @@ export class Router {
         : options.keepWayFound !== true &&
           walkable.doorsBelow.length > 0 &&
           walkable.found.cost < tuning().world.wallCost && {
-            only: new Set(walkable.doorsBelow),
-            ceiling: walkable.found.cost
+            only: new Set(walkable.doorsBelow)
           };
     const drawn =
       draws === false
@@ -2755,9 +2757,7 @@ export class Router {
      * — so this reader prices it, and a counter whose way onward crosses one is
      * ranked behind the others rather than reported as nowhere.
      */
-    priceWalls = false,
-    /** A cost past which no room is wanted: a found way's, for the draws it passed (`DrawsNear`). */
-    most = Infinity
+    priceWalls = false
   ): Map<RoomId, number> {
     const flat = this.flatRooms();
     // By room number (`flatRealm.ts`), and the rooms a way was first found from, in that order.
@@ -2777,7 +2777,7 @@ export class Router {
     let settledRooms = 0;
     const pricing = this.pricing(traveller, false);
 
-    while (open.size > 0 && open.least <= most && outstanding.size > 0 && settledRooms < ceiling) {
+    while (open.size > 0 && outstanding.size > 0 && settledRooms < ceiling) {
       this.spend();
       const at = open.pop();
       if (settled[at] === 1) continue;
@@ -2868,22 +2868,25 @@ export class Router {
     const near = typeof ask === 'object' ? ask : null;
     const spells = near === null ? this.scatterDoors() : this.nearDoors(near);
     if (spells.size === 0) return EMPTY_COSTS;
-    const key = near === null ? to : `${to}|${[...spells.keys()].join(',')}|${near.ceiling}`;
+    /*
+     * The draws a found way passed are keyed by their ids alone, never by the
+     * way's cost: a loop's draft asks hundreds of legs past the same vine
+     * bridge, and a key holding each leg's cost missed every time and pushed
+     * the realm-wide solves out of the cache. Soul's 18-stop boss loop held
+     * main 73 seconds (2026-12-19 UTC).
+     */
+    const drawn = near === null ? null : [...spells.keys()].join(',');
+    const key = drawn === null ? to : `${to}|${drawn}`;
     const kept = this.solved.get(key, traveller);
     if (kept !== undefined) return kept;
 
     const landings = near === null ? this.scatterLandings() : landingsOf(spells);
 
     // `D`: the goal, reached without ever taking a draw.
-    const most = near?.ceiling ?? Infinity;
-    const plain = this.sweepBack(new Map([[to, 0]]), landings, traveller, false, most);
+    const plain = this.sweepBack(new Map([[to, 0]]), landings, traveller, false);
 
     // `B`: the cheapest door of each spell, and what stepping through it costs.
-    // For the draws a found way passed, not kept: the goal's own solve is.
-    const reach =
-      near === null
-        ? this.doorCosts(traveller)
-        : this.doorSweepsOf(spells, landings, traveller, most);
+    const reach = this.doorCosts(traveller, drawn === null ? null : { key: drawn, spells });
 
     /*
      * **Can the goal happen at all from here, allowing draws.**
@@ -3040,31 +3043,33 @@ export class Router {
   /**
    * `B` of `scatterCosts`: from each landing, the cost of reaching a door of
    * each spell and stepping through it. Seeded at the doors, so no goal moves
-   * it, and kept per traveller.
+   * it, and kept per traveller: every spell's in `doorSweeps`, the draws a
+   * found way passed (`DrawsNear`) by their ids in `nearSweeps`, so a draft's
+   * many draw sets never push out the realm-wide sweep.
    */
-  private doorCosts(traveller: Traveller): ReadonlyMap<number, Map<RoomId, number>> {
+  private doorCosts(
+    traveller: Traveller,
+    near: { key: string; spells: ReadonlyMap<number, ScatterSpell> } | null = null
+  ): ReadonlyMap<number, Map<RoomId, number>> {
+    if (near !== null) {
+      const kept = this.nearSweeps.get(near.key, traveller);
+      if (kept !== undefined) return kept;
+      const reach = this.doorSweepsOf(near.spells, landingsOf(near.spells), traveller);
+      this.nearSweeps.set(near.key, traveller, reach);
+      return reach;
+    }
     const kept = this.doorSweeps.get(null, traveller);
     if (kept !== undefined) return kept;
-    const reach = this.doorSweepsOf(
-      this.scatterDoors(),
-      this.scatterLandings(),
-      traveller,
-      Infinity
-    );
+    const reach = this.doorSweepsOf(this.scatterDoors(), this.scatterLandings(), traveller);
     this.doorSweeps.set(null, traveller, reach);
     return reach;
   }
 
-  /**
-   * From each of `spells`' landings, the cost of reaching one of its doors
-   * and stepping through, each sweep stopped at `most`: for the draws a found
-   * way passed (`DrawsNear`), its cost, past which no landing undercuts it.
-   */
+  /** From each of `spells`' landings, the cost of reaching one of its doors and stepping through. */
   private doorSweepsOf(
     spells: ReadonlyMap<number, ScatterSpell>,
     landings: ReadonlySet<RoomId>,
-    traveller: Traveller,
-    most: number
+    traveller: Traveller
   ): Map<number, Map<RoomId, number>> {
     const reach = new Map<number, Map<RoomId, number>>();
     const pricing = this.pricing(traveller, false);
@@ -3077,7 +3082,7 @@ export class Router {
         if (price < (seeds.get(at) ?? Infinity)) seeds.set(at, price);
       }
       if (seeds.size === 0) continue;
-      reach.set(id, this.sweepBack(seeds, landings, traveller, false, most));
+      reach.set(id, this.sweepBack(seeds, landings, traveller, false));
     }
     return reach;
   }

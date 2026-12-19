@@ -4510,6 +4510,8 @@ cards:
     savedNotice: 'Saved the loop {loopName}.'
     startHint: Click the next room, or click the start again to unselect it.
     startOver: 'Start over: back to the start room, nothing else selected'
+    newLoop: New
+    newLoopTitle: 'New loop: an empty builder with the YAML open, to type or paste a loop file'
     lookingUp: Looking up at {roomName}. Click a room here to route to it.
     lookingDown: Looking down at {roomName}. Click a room here to route to it.
     stepAt: step {at}

@@ -8068,7 +8068,8 @@ button.gear-fold:hover:not(:disabled) {
   width: var(--control-h);
 }
 
-/* Import from MegaMUD: the one tool with its name on it. */
+/* New and Import from MegaMUD: the tools with their names on them. */
+.builder-new,
 .builder-import {
   align-items: center;
   display: flex;

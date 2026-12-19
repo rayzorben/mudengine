@@ -579,10 +579,14 @@ function LoopBuilderCard({
    * back as it takes back a click.
    */
   const [typed, setTyped] = useState<string | null>(null);
+  // Bumped by New, so a read of the text from before it never draws the old stops back.
+  const news = useRef(0);
   const drawTyped = useCallback(
     (wanted: Loop): void => {
+      const asked = news.current;
       void openLoop(wanted).then(
         (read) => {
+          if (asked !== news.current) return;
           if (!read.ok) {
             setTyped(t('cards.builder.yaml.refused', { reason: refusalText(read.reason) }));
             return;
@@ -600,12 +604,36 @@ function LoopBuilderCard({
             ...(read.timing ?? {})
           }));
         },
-        (error: unknown) => setTyped(errorMessage(error))
+        (error: unknown) => {
+          if (asked === news.current) setTyped(errorMessage(error));
+        }
       );
     },
     [openLoop, setWork]
   );
   const [view, setView] = useState<'builder' | 'yaml'>('builder');
+  /*
+   * A new loop: nothing picked, no name, saved for the character, and the YAML
+   * view open empty for a loop file to be pasted (Ray, 2026-12-18: adding
+   * Soul's boss loop meant opening another loop and typing over it). The
+   * picks are one history step, so undo brings the last picks back; the
+   * editor is drawn again under a new key, since it only follows a loop
+   * that has stops.
+   */
+  const [fresh, setFresh] = useState(0);
+  const startNew = useCallback((): void => {
+    news.current += 1;
+    setWork((was) => ({
+      ...NOTHING_BUILT,
+      history: record(was.history, [], samePicks),
+      seedStamp: was.seedStamp,
+      importStamp: was.importStamp
+    }));
+    setTyped(null);
+    setStatus(null);
+    setView('yaml');
+    setFresh((count) => count + 1);
+  }, [setWork]);
   const [faults, setFaults] = useState(0);
   const countFaults = useCallback((errors: number) => setFaults(errors), []);
   const stopNames = useMemo(
@@ -831,6 +859,16 @@ function LoopBuilderCard({
               : t('cards.builder.yaml.yaml')}
           </button>
         </div>
+        <button
+          className="quiet builder-new"
+          onClick={startNew}
+          onMouseDown={keepFocus}
+          title={t('cards.builder.newLoopTitle')}
+          type="button"
+        >
+          <Icon name="plus" />
+          {t('cards.builder.newLoop')}
+        </button>
         <LoopOpener list={editableLoops} onOpen={openSaved} />
         <button
           className="quiet builder-import"
@@ -897,7 +935,9 @@ function LoopBuilderCard({
         <div className="builder-yaml">
           <Suspense fallback={<div className="quiet">{t('cards.builder.yaml.loading')}</div>}>
             <LoopYamlEditor
+              focusOnOpen={fresh > 0}
               items={stashNames}
+              key={fresh}
               loop={loop}
               onCounts={countFaults}
               onLoop={drawTyped}

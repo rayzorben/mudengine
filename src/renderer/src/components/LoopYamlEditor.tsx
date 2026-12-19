@@ -36,6 +36,8 @@ export interface LoopYamlEditorProps {
   refused: string | null;
   /** The count of errors and warnings, for the toggle's badge. */
   onCounts?(errors: number, warnings: number): void;
+  /** Whether the caret goes into the text as it opens: a new loop, for a file to be pasted. */
+  focusOnOpen?: boolean;
 }
 
 /* The editor wears the card's own tokens, so a theme change reaches it. */
@@ -85,7 +87,8 @@ export default function LoopYamlEditor({
   items,
   onLoop,
   refused,
-  onCounts
+  onCounts,
+  focusOnOpen = false
 }: LoopYamlEditorProps) {
   const host = useRef<HTMLDivElement>(null);
   const view = useRef<EditorView | null>(null);
@@ -170,6 +173,7 @@ export default function LoopYamlEditor({
       })
     });
     view.current = editor;
+    if (focusOnOpen) editor.focus();
     return () => {
       clearTimeout(settle);
       editor.destroy();
