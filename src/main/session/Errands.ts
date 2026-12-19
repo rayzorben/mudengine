@@ -53,10 +53,10 @@ import { OpenedWays } from './OpenedWays';
 import { KeyDoubts } from './KeyDoubts';
 import { lairRunner, runRiskOf, type LairRunner, type RunRiskParts } from '../world/runRisk';
 import { fightGuesser, passHere, weighedLair, type Weighing } from '../world/lairWeigh';
-import { healthOf, roomHazardShare, walkFunctions } from '../world/walkPrices';
+import { healthOf, roomHazardShare, walkFunctions, type WalkFunctions } from '../world/walkPrices';
 import { putToBook } from '../world/oddsTable';
 import type { RouteReadAnswer, RouteReadAsk } from '../world/routeRead';
-import { KeptRunner } from './KeptRunner';
+import { KeptWhileSame } from './keptWhileSame';
 import { fitnessKey } from './fitnessKey';
 import { soughtRooms } from './soughtRooms';
 import { wanderersOf } from '../world/wanderersIn';
@@ -372,7 +372,9 @@ export class Errands implements SessionModule {
    */
   private readonly lapLegs = new KeptUnder<ReadonlySet<RoomId>>(() => tuning().world.keptLegs);
   /** The run pricer `travellerNow` hands every route, kept while what it reads holds. */
-  private readonly runner = new KeptRunner();
+  private readonly runner = new KeptWhileSame<LairRunner>();
+  /** The walk's prices `travellerNow` hands every route, kept while what they read holds. */
+  private readonly walkPrices = new KeptWhileSame<WalkFunctions>();
   /** Every toll the realm's exits charge, in copper, cheapest first; read once. */
   private tolls: number[] | null = null;
   /** `gateItems`, read once per realm. */
@@ -1064,20 +1066,47 @@ export class Errands implements SessionModule {
        * (178ms of a 1.25s route, 2026-10-09). A lair is spared that because
        * `LairCosts` remembers it.
        */
-      ...walkFunctions({
+      ...this.walkPricesNow(state, run, pack.keys, up, ward, who, usesWards)
+    };
+  }
+
+  /**
+   * The walk's prices (`walkFunctions`), the same functions for every route
+   * while what they read holds (`KeptWhileSame`). The router keeps its draw
+   * solves by the traveller, a function by identity, so functions new on every
+   * ask solved every draw again for each route: legs out of the Lagoon reef
+   * held main 3-9 s at a time on the host (2026-12-19 UTC). They read of the
+   * character only `fitness` and the health, and of the rest what is handed in.
+   */
+  private walkPricesNow(
+    state: CharacterState,
+    run: LairRunner | null,
+    keys: readonly number[],
+    up: readonly number[],
+    ward: SpellWard,
+    who: GateFacts,
+    usesWards: boolean
+  ): WalkFunctions {
+    const { hp, hpMax } = state.vitals;
+    // The health by its own figures, `fitness` through `run` (made again when it moves); with
+    // no world neither prices anything.
+    const read = [run, hp, hpMax, this.world, tuning(), usesWards];
+    const parts = [keyJson(keys), keyJson(up), keyJson(ward), keyJson(who)];
+    return this.walkPrices.under([...read, ...parts], () =>
+      walkFunctions({
         pass: (room) => this.lairPassHere(room, state),
         run,
         hazard: (room, carrying) =>
           this.roomHazard(room, state, carrying, up, ward, who, usesWards),
         health: (maxStandsIn) => this.healthNow(state, maxStandsIn),
-        keys: pack.keys
+        keys
       })
-    };
+    );
   }
 
   /**
    * The run pricer a route is handed, one for every search while what it reads
-   * holds (`KeptRunner`). It prices the wanderers auto-combat would fight as
+   * holds (`KeptWhileSame`). It prices the wanderers auto-combat would fight as
    * fights, and one the odds book has not run off the realm's numbers (the
    * user, 2026-11-03). Null while worldless.
    *

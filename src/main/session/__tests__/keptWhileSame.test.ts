@@ -1,14 +1,14 @@
 import { describe, expect, it, vi } from 'vitest';
 
-import { KeptRunner } from '../KeptRunner';
+import { KeptWhileSame } from '../keptWhileSame';
 import type { LairRunner } from '../../world/runRisk';
 
-describe('the run pricer kept while what it reads holds', () => {
+describe('a value kept while what it reads holds', () => {
   const state = { name: 'Festus' };
   const pricer = (): LairRunner => () => null;
 
   it('is made once for the same values', () => {
-    const kept = new KeptRunner();
+    const kept = new KeptWhileSame<LairRunner>();
     const make = vi.fn(pricer);
     const first = kept.under([state, true, 'book|3'], make);
     expect(kept.under([state, true, 'book|3'], make)).toBe(first);
@@ -16,7 +16,7 @@ describe('the run pricer kept while what it reads holds', () => {
   });
 
   it('is made again when one of them is another object or another value', () => {
-    const kept = new KeptRunner();
+    const kept = new KeptWhileSame<LairRunner>();
     const make = vi.fn(pricer);
     const first = kept.under([state, true, 'book|3'], make);
     // An object equal in every field is still another object: something it holds may have moved.
@@ -26,7 +26,7 @@ describe('the run pricer kept while what it reads holds', () => {
   });
 
   it('is made again when there are more values or fewer', () => {
-    const kept = new KeptRunner();
+    const kept = new KeptWhileSame<LairRunner>();
     const make = vi.fn(pricer);
     kept.under([state], make);
     kept.under([state, undefined], make);

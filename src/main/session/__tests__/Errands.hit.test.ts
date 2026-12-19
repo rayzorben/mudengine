@@ -84,4 +84,21 @@ describe('a fall against the bar', () => {
     expect(edgePenalty(fall, book.lapTraveller(at(15)))).toBe(0);
     expect(edgePenalty(fall, book.lapTraveller(at(null)))).toBe(0);
   });
+
+  /*
+   * The router keeps its draw solves by the traveller, a function by
+   * identity: prices made again for every ask solved every draw again for
+   * every route (Soul's legs out of the Lagoon reef, 2026-12-19 UTC).
+   */
+  it('prices with the same functions while the bar holds, and new ones when it moves', () => {
+    const full = book.travellerNow(at(100));
+    const again = book.travellerNow(at(100));
+    expect(again.shareOfHealth).toBe(full.shareOfHealth);
+    expect(again.danger).toBe(full.danger);
+    expect(again.hazard).toBe(full.hazard);
+    const hurt = book.travellerNow(at(15));
+    expect(hurt.shareOfHealth).not.toBe(full.shareOfHealth);
+    expect(edgePenalty(fall, hurt)).toBe(wall);
+    expect(edgePenalty(fall, book.travellerNow(at(100)))).toBeLessThan(wall);
+  });
 });
