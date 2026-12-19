@@ -59,6 +59,14 @@ export const SNEAK_KEY = 'sneak';
 const breaksAhead = (intent: Intent): boolean =>
   PRIORITY[intent.priority] >= PRIORITY.movement && breaksStealth(intent.command);
 
+/** A step held behind an `sn`: answered or not, whether the game took it, and whether it is the re-ask. */
+interface Held {
+  step: RouteStep;
+  heard: boolean;
+  taken?: boolean;
+  again?: boolean;
+}
+
 export class SneakBeforeStep {
   /** Whether *Stealth 0, not sneaking* has been said this session. */
   private saidNoStealth = false;
@@ -69,15 +77,18 @@ export class SneakBeforeStep {
    * `heard` lets the next ask send the step. A step that is no longer the one
    * in flight (the walk stopped or moved on) is waiting on nothing.
    */
-  private answer: { step: RouteStep; heard: boolean } | null = null;
+  private answer: Held | null = null;
   /** The step `You may not sneak right now!` is holding in a room with no monster. */
   private readonly refusedHere = new SneakWait<RouteStep>();
 
   constructor(
     private readonly queue: Pick<CommandQueue, 'offer' | 'queued'>,
-    private readonly events: Pick<WalkerEvents, 'notice' | 'stateNow' | 'sneakGivenUp'>,
+    private readonly events: Pick<
+      WalkerEvents,
+      'notice' | 'stateNow' | 'sneakGivenUp' | 'monstersFollowing'
+    >,
     /** A room the server refuses `sn` in (`cannotSneakHere`). */
-    private readonly blocked: (state: CharacterState) => boolean,
+    private readonly refusesSneak: (state: CharacterState) => boolean,
     private readonly inFlight: Pick<WalkInFlight, 'walking' | 'step' | 'stepWhenFree'>,
     private readonly clock: Pick<WalkClock, 'afterStep' | 'clear'>
   ) {}
@@ -105,7 +116,16 @@ export class SneakBeforeStep {
     const wanted = movement.sneak;
     // Heard: the step goes. An `sn` still unanswered when the step is sent
     // again (a hold let go, the clock and its deadline cleared) is asked again.
-    const heard = this.held()?.heard === true;
+    const held = this.held();
+    /*
+     * Unless the game took it and a command sent behind it broke it before
+     * the step: Cretin's `armr` went 7 ms after the walk's `sn`, while the
+     * step waited on the answer, and the step went seen (2026-12-19). The
+     * tracker marks the send (`StealthReceipt.sent`), so `seen` here is that.
+     * Once a step: a cast failing and retrying behind every `sn` would hold it.
+     */
+    const again = held?.taken === true && held.again !== true && state.stealth === 'seen';
+    const heard = held?.heard === true && !again;
     this.answer = null;
     if (wanted && !this.wantedBefore) this.switchedOn();
     this.wantedBefore = wanted;
@@ -132,12 +152,12 @@ export class SneakBeforeStep {
     const step = this.inFlight.step();
     if (step === undefined) return false;
     // Ahead of the offer: an idle queue sends inside it, and `onSent` reads this.
-    this.answer = { step, heard: false };
+    this.answer = { step, heard: false, again };
     const offered = this.queue.offer({
       command: 'sn',
       priority: 'movement',
       coalesceKey: SNEAK_KEY,
-      reason: t('automation.walk.reasonSneak'),
+      reason: again ? t('automation.walk.reasonSneakAgain') : t('automation.walk.reasonSneak'),
       decision: 'walk-sneak',
       onSent: () => this.waitForAnswer(step)
     });
@@ -158,6 +178,11 @@ export class SneakBeforeStep {
    */
   private switchedOn(): void {
     this.saidNoStealth = false;
+  }
+
+  /** A monster here, a fight, or monsters from the room behind about to be listed (`MonstersFollowing`). */
+  private blocked(state: CharacterState): boolean {
+    return this.refusesSneak(state) || this.events.monstersFollowing?.(state) === true;
   }
 
   private stillQueued(): boolean {
@@ -200,7 +225,7 @@ export class SneakBeforeStep {
     const held = this.held();
     if (held === null) return;
     if (type === 'user-cant-sneak') return this.refused(held.step);
-    this.goOn(type !== 'user-sneak-failed');
+    this.goOn(type !== 'user-sneak-failed', type === 'user-sneak-initiate');
   }
 
   /**
@@ -243,7 +268,7 @@ export class SneakBeforeStep {
   }
 
   /** The step held on an `sn`, or null. */
-  private held(): { step: RouteStep; heard: boolean } | null {
+  private held(): Held | null {
     const answer = this.answer;
     if (answer === null || !this.inFlight.walking()) return null;
     return answer.step === this.inFlight.step() ? answer : null;
@@ -254,9 +279,9 @@ export class SneakBeforeStep {
    * the `sn` was out takes the walk, and the answer it did not spend is
    * dropped, so the step asks again when the hold lets go.
    */
-  private goOn(heard: boolean): void {
+  private goOn(heard: boolean, taken = false): void {
     this.clock.clear();
-    this.answer = heard && this.answer !== null ? { ...this.answer, heard } : null;
+    this.answer = heard && this.answer !== null ? { ...this.answer, heard, taken } : null;
     this.inFlight.stepWhenFree();
     if (this.answer?.heard === true) this.answer = null;
   }

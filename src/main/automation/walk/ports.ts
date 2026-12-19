@@ -149,6 +149,8 @@ export interface WalkerEvents {
   sneakersHere?(state: CharacterState): string[];
   /** Whether sneaking is given up while the pack holds a heavy Stealth loss (`SneakGiveUp`). */
   sneakGivenUp?(state: CharacterState): boolean;
+  /** Whether monsters after the character in the room it left are about to be listed here (`MonstersFollowing`). */
+  monstersFollowing?(state: CharacterState): boolean;
   /**
    * The name to type for the key an exit demands, when this character is
    * carrying it — and null when it is not, or when the realm cannot name the

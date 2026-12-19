@@ -806,7 +806,7 @@ export class SessionManager {
       sink
     );
     this.walker = new Walker(automation, this.queue, {
-      ...{ realmSpeed, combatOn, onTheGround },
+      ...{ realmSpeed, combatOn, onTheGround, sneakGivenUp },
       ended: (arrived, reason) => {
         this.travel.walkEnded(arrived);
         const trips = [this.loops, this.supplies, this.recoverGear, this.trainLevel, this.outgrown];
@@ -879,7 +879,7 @@ export class SessionManager {
       lightComing: (state) => this.light.couldReady(state),
       regrouping: (state) => this.travel.waitsForParty(state),
       sneakersHere: (state) => this.errands.sneakers(state),
-      sneakGivenUp,
+      monstersFollowing: (state) => this.stealth.monstersFollowing(state),
       ...this.errands.keyHands,
       askHand: (name, job, direction) => this.remotes.askHand(name, job, direction),
       notice,
@@ -967,7 +967,7 @@ export class SessionManager {
     this.sneakGiveUp = new SneakGiveUp(this.world, this.tracker, notice);
     // Told whether a lap or a route has the character: `sn` for the step ahead, `hide` standing.
     this.stealth = new AutoStealth(automation, automation.enabled, this.queue, {
-      ...{ notice, moveInFlight, combatOn, sneakGivenUp },
+      ...{ notice, moveInFlight, combatOn, sneakGivenUp, signs },
       escaping: () => this.travel.isRetreating(),
       moving: () => this.walker.walking || this.loops.progress.status === 'running',
       openerRefused: () => this.combat.openerRefused(),

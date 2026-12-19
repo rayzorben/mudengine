@@ -70,6 +70,29 @@ describe('sneaking before a route', () => {
   });
 
   /*
+   * Cretin, 2026-12-19: `sn`, then a buff's `armr` 7 ms behind it while the
+   * step waited on the answer, then the step, seen. The tracker reads the
+   * cast's send as `seen`, so the taken `sn` is asked again.
+   */
+  it('sneaks again when a cast went out behind the sn', () => {
+    let world: CharacterState = { ...at(1, 1), stealth: 'unknown' };
+    const walk = sneaking(() => world);
+    walk.start(ROUTE, world);
+    vi.advanceTimersByTime(200);
+    expect(sent).toEqual(['sn']);
+    world = { ...world, stealth: 'seen' };
+    walk.onBlock(block('user-sneak-initiate'));
+    vi.advanceTimersByTime(200);
+    expect(sent).toEqual(['sn', 'sn']);
+    expect(decisionOf('sn')).toBe('walk-sneak');
+    // Broken again behind the second: asked once a step, so the step goes.
+    walk.onBlock(block('user-sneak-initiate'));
+    vi.advanceTimersByTime(200);
+    expect(sent).toEqual(['sn', 'sn', 'e']);
+    walk.dispose();
+  });
+
+  /*
    * Yang, 2026-12-14: the walk sent `sn`, a rest's step back sent `sw`, and
    * that step's `There is no exit in that direction!` stopped the walk as
    * "the game refused u" with `u` never sent.
@@ -362,6 +385,8 @@ describe('sneaking before a route', () => {
     walk.start(ROUTE, current);
     vi.advanceTimersByTime(200);
     expect(sent).toEqual(['search', 'sn']);
+    // And at the `sn`'s send (`StealthReceipt.sent`: `attempted`).
+    current = { ...current, stealth: 'unknown' };
     queue.notePrompt();
     walk.onBlock(block('user-sneak-initiate'));
     vi.advanceTimersByTime(200);
@@ -488,6 +513,8 @@ describe('sneaking before a route', () => {
     walk.onBlock(block('door-changed', { barrier: 'door', state: 'open' }));
     vi.advanceTimersByTime(200);
     expect(sent).toEqual(['e', 'open e', 'sn']);
+    // The tracker at the `sn`'s send (`StealthReceipt.sent`).
+    now = at(1, 1, { stealth: 'unknown' });
     walk.onBlock(block('user-sneak-initiate'));
     vi.advanceTimersByTime(200);
     expect(sent).toEqual(['e', 'open e', 'sn', 'e']);
@@ -532,6 +559,7 @@ describe('sneaking before a route', () => {
     expect(sent).toEqual(['e', 'open e']);
     vi.advanceTimersByTime(gapMs);
     expect(sent).toEqual(['e', 'open e', 'sn']);
+    now = at(1, 1, { stealth: 'unknown' });
     paced.notePrompt();
     walk.onBlock(block('user-sneak-initiate'));
 
@@ -815,9 +843,10 @@ describe('stepping out of a room something may have followed into', () => {
    * has to be re-read, and a `holdAt` that answered yes in the start room would
    * assert the ordinary quarry beat instead of this.
    */
-  function walking(world: () => CharacterState): Walker {
+  function walking(world: () => CharacterState, combatOn = true): Walker {
     return new Walker(config, queue, {
       stateNow: world,
+      combatOn: () => combatOn,
       holdAt: (state) => state.room.number === 2 && state.room.occupants.length > 0
     });
   }
@@ -870,7 +899,7 @@ describe('stepping out of a room something may have followed into', () => {
    */
   it('spends no sneak in a room a follower walked into', () => {
     let world: CharacterState = { ...holding(1, 1, 'tall saracen leader'), stealth: 'seen' };
-    setWalker(sneaking(() => world));
+    setWalker(sneaking(() => world, { combatOn: () => true }));
     walker.start(ROUTE, world);
     vi.advanceTimersByTime(50);
     expect(sent).toEqual(['e']);
@@ -886,7 +915,7 @@ describe('stepping out of a room something may have followed into', () => {
 
   it('asks for the sneak where nothing followed', () => {
     let world: CharacterState = { ...holding(1, 1, 'tall saracen leader'), stealth: 'seen' };
-    setWalker(sneaking(() => world));
+    setWalker(sneaking(() => world, { combatOn: () => true }));
     walker.start(ROUTE, world);
     vi.advanceTimersByTime(50);
     expect(sent).toEqual(['e']);
@@ -895,6 +924,7 @@ describe('stepping out of a room something may have followed into', () => {
     walker.onCharacter(world);
     vi.advanceTimersByTime(TUNING.walk.followSettleMs + 10);
     expect(sent).toEqual(['e', 'sn']);
+    world = { ...world, stealth: 'unknown' };
     walker.onBlock(block('user-sneak-initiate'));
     vi.advanceTimersByTime(50);
     expect(sent).toEqual(['e', 'sn', 'e']);
@@ -963,6 +993,47 @@ describe('stepping out of a room something may have followed into', () => {
     world = at(1, 2);
     walker.onCharacter(world);
     expect(sent).toEqual(['e', 'e']);
+  });
+
+  /*
+   * Nor on a run with auto-combat off (Cretin's Run it through the Black
+   * Wasteland, 2026-12-19): nothing fights what followed, and the settle gave
+   * the hordelings 320 ms a room to swing. The test above with combat on is
+   * the positive control.
+   */
+  it('takes no settle on a run with auto-combat off', () => {
+    let world = at(1, 1);
+    setWalker(walking(() => world, false));
+    walker.start(ROUTE, world);
+    vi.advanceTimersByTime(50);
+    expect(sent).toEqual(['e']);
+
+    world = holding(1, 1, 'tall saracen leader');
+    walker.onCharacter(world);
+    world = at(1, 2);
+    walker.onCharacter(world);
+    expect(sent).toEqual(['e', 'e']);
+  });
+
+  /*
+   * Monsters after the character in the room behind are about to be listed
+   * here (`MonstersFollowing`), so the step goes without the `sn` the game
+   * would refuse. The sneak test above with nothing following is the control.
+   */
+  it('spends no sneak while monsters are following in', () => {
+    let world: CharacterState = { ...at(1, 1), stealth: 'seen' };
+    setWalker(sneaking(() => world, { monstersFollowing: (state) => state.room.number === 2 }));
+    walker.start(ROUTE, world);
+    vi.advanceTimersByTime(50);
+    expect(sent).toEqual(['sn']);
+    world = { ...world, stealth: 'unknown' };
+    walker.onBlock(block('user-sneak-initiate'));
+    vi.advanceTimersByTime(50);
+    expect(sent).toEqual(['sn', 'e']);
+
+    world = { ...at(1, 2), stealth: 'seen' };
+    walker.onCharacter(world);
+    expect(sent).toEqual(['sn', 'e', 'e']);
   });
 });
 

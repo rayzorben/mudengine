@@ -442,6 +442,7 @@ export const DECISION_SETTINGS = {
   },
   'walk-step': { exempt: 'the server answers one step at a time', since: '2026-10-13' },
   'walk-sneak': ['automation.movement.sneak'],
+  'sneak-followed': ['automation.movement.sneak'],
   'walk-chance-try': ['automation.movement.chanceTries'],
   'walk-fare': ['automation.movement.fareShare'],
   'walk-off-round': ['automation.movement.runBetweenRounds'],
@@ -775,9 +776,11 @@ export const DECISION_KINDS = Object.keys(DECISION_SETTINGS) as readonly Decisio
  * the console (the user, 2026-12-08): the leader's wait for a sneaking member
  * is shorter than a round and was printed after nearly every fight. A line a
  * filter left out is one a minute on a board with WorldLink (2026-12-11).
+ * An `sn` not sent while monsters follow comes in every room of a chase.
  */
 const RECORDED_ONLY: ReadonlySet<DecisionKind> = new Set<DecisionKind>([
   'walk-sneak-after-fight',
+  'sneak-followed',
   'walk-teleport-hold',
   'walk-refusal-unsent',
   'rest-away-back-dropped',

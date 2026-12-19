@@ -210,6 +210,38 @@ describe('while a lap or a route has the character', () => {
     drain();
     expect(sent).toEqual(['sn']);
   });
+
+  /*
+   * Cretin, 2026-12-19: hordelings that had bitten it followed it room after
+   * room, printed after each room block, and every `sn` sent on the block was
+   * refused. The arrival after a room where something swung is left alone for
+   * `walk.followSettleMs`; the room where nothing swung is the control.
+   */
+  const arrival = (n: number, stealth: CharacterState['stealth'] = 'seen'): CharacterState =>
+    seen({ stealth, room: { ...seen().room, arrival: n } });
+
+  it('sends no sn on arriving with monsters following, and sneaks once the window passes', () => {
+    const stealth = make(combat(), {
+      moving: () => true,
+      signs: { monsterSwung: (_now, state) => state.room.arrival === 1 }
+    });
+    stealth.onCharacter(arrival(1, 'unknown'));
+    stealth.onCharacter(arrival(2));
+    drain();
+    expect(sent).toEqual([]);
+    expect(notesOf(notices, 'automation.stealth.monstersFollowing')).toHaveLength(1);
+    stealth.onCharacter(arrival(2));
+    drain();
+    expect(sent).toEqual(['sn']);
+  });
+
+  it('sneaks at once on arriving from a room where nothing swung', () => {
+    const stealth = make(combat(), { moving: () => true, signs: { monsterSwung: () => false } });
+    stealth.onCharacter(arrival(1, 'unknown'));
+    stealth.onCharacter(arrival(2));
+    drain();
+    expect(sent).toEqual(['sn']);
+  });
 });
 
 describe('the Stealth ceiling', () => {

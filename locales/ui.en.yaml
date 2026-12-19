@@ -8934,6 +8934,9 @@ automation:
     giveUp: 'Not sneaking while carrying {item} (Stealth {stealth}): the last {tries} tries failed.
       Sneaking starts again when it leaves your inventory.'
     giveUpEnded: 'Sneaking again: {item} has left your inventory.'
+    # The user, 2026-12-19: the game refuses sn while a monster that followed is in the room.
+    monstersFollowing: 'Not sneaking or hiding here: monsters after you in the last room are
+      following you in, and the game refuses both while they are here.'
     ceiling: 'Stealth {skill} is above {ceiling}: moving rolls at most {ceiling} and sneaking at
       most 95, while hiding uses the full value, so Stealth above {ceiling} only helps while
       standing still.'
@@ -10564,6 +10567,7 @@ automation:
       The world data says the way to {stepName} is hidden here, and Auto-Search Hidden
       Exits is off. The route stops here.
     reasonSneak: sneaking before the route
+    reasonSneakAgain: sneaking again, since a command sent behind the last sn broke it
     reasonChancePack: checking the inventory, since the last try could have taken what the way needs
     # Todo 104: the sheet's own figure decides, from `SneakCommand.cs`'s roll.
     sneakUnanswered: No answer to sn, so the step goes without knowing whether this character is

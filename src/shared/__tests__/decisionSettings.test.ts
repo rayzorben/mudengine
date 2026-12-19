@@ -86,11 +86,16 @@ describe('a decision recorded and not printed (the user, 2026-12-08)', () => {
     expect(isPrinted('rest-away-back-dropped')).toBe(false);
   });
 
+  it('keeps an sn not sent while monsters follow, one a room in a chase, out of the console', () => {
+    expect(isPrinted('sneak-followed')).toBe(false);
+  });
+
   it('prints every other notice, with a decision or without', () => {
     expect(isPrinted(undefined)).toBe(true);
     const unprinted = DECISION_KINDS.filter((kind) => !isPrinted(kind));
     expect(unprinted).toEqual([
       'rest-away-back-dropped',
+      'sneak-followed',
       'walk-sneak-after-fight',
       'walk-teleport-hold',
       'walk-refusal-unsent',

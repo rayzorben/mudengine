@@ -71,7 +71,6 @@ import { fightIsRunning, isBlinding, type CharacterState } from '../../shared/ch
 import type { AutomationConfig } from '../../shared/config';
 import { t } from '../app/i18n';
 import type { CommandQueue } from './CommandQueue';
-import { countMobs } from './RuleEngine';
 import { tuning } from '../app/tuning';
 import type { SessionModule } from './Module';
 import { WalkClock } from './walk/clock';
@@ -91,6 +90,7 @@ import type { ChanceWaysWalk } from './walk/ChanceWays';
 import type { StepTimes } from './walk/StepTimes';
 import type { ArrivalClock } from './walk/ArrivalClock';
 import { OffRounds } from './walk/OffRounds';
+import { FollowSettle } from './walk/FollowSettle';
 import { SneakAfterFight } from './walk/SneakAfterFight';
 import { StepRecall } from './walk/StepRecall';
 import { walkTimes, type WalkTimesRead } from './walk/WalkTimes';
@@ -117,18 +117,6 @@ export class Walker implements SessionModule {
   private reason: string | null = null;
   /** Consecutive quarry holds at the current step; bounded so nothing pins a walk. */
   private quarryHolds = 0;
-  /**
-   * Whether the room the step in flight is leaving held a monster.
-   *
-   * The one fact that says a follower is possible, and it cannot be read off the room the
-   * character lands in: the server computes the follow inside the move and writes the arrival
-   * sentences *after* the room block (`settleForFollowers`). Kept from the last state seen in
-   * the departure room rather than from the state the step was sent against, because a monster
-   * that charges in while the step is on the wire is the case this exists for — five saracens
-   * did exactly that, 1.3 seconds after `e` had gone out and 0.8 seconds before the room the
-   * client walked them into.
-   */
-  private leftMobsBehind = false;
   /**
    * The spent light this walker has already spoken about, or null.
    *
@@ -161,6 +149,7 @@ export class Walker implements SessionModule {
   private readonly arrival: ArrivalClock = this.clocks.arrival;
   private readonly kept = new KeptWay(); // the steps a stopped walk still owed, for the map
   private readonly offRounds: OffRounds; // a run's steps out of an empty room, timed to the rounds
+  private readonly followSettle: FollowSettle; // the wait for what may follow in
   /** The `sn` before each step, and when not to ask (`walk/Sneak.ts`). */
   private readonly sneak: SneakBeforeStep;
   private readonly disarm: DisarmBeforeStep;
@@ -242,6 +231,7 @@ export class Walker implements SessionModule {
     this.hands = new PartyHands(events, inFlight, this.clock);
     this.disarm = new DisarmBeforeStep(queue, events, inFlight, this.clock, this.hands);
     this.offRounds = new OffRounds(this.stepTimes, this.clocks.rounds, events);
+    this.followSettle = new FollowSettle(events);
     this.holds = new Holds(
       config,
       events,
@@ -608,7 +598,7 @@ export class Walker implements SessionModule {
     // `quarryHolds` otherwise, and a leg ended mid-hold would spend the next one's.
     this.quarryHolds = 0;
     // The room behind is the last walk's: `sendCurrent` reads it again from this route's state.
-    this.leftMobsBehind = false;
+    this.followSettle.forget();
     /*
      * A door another walk found locked says nothing about this one's, which
      * may not even pass the same room; a lever errand is kept only for a walk
@@ -763,7 +753,7 @@ export class Walker implements SessionModule {
     // `kept` stays: a reconnect is no new plan, and the way is still where it was.
     this.asked = true;
     this.stepSent = false;
-    this.leftMobsBehind = false;
+    this.followSettle.forget();
     this.quiet = false;
     this.resumeAfterLoss = true;
     this.kind = 'walk';
@@ -1045,8 +1035,8 @@ export class Walker implements SessionModule {
     if (here === step.from) {
       // Still where the step started, so this is the room anything that
       // follows will follow *out of* — read every time, because a monster can
-      // walk in while the step is on the wire. See `settleForFollowers`.
-      this.noteRoomBehind(state);
+      // walk in while the step is on the wire. See `FollowSettle`.
+      this.followSettle.noteRoomBehind(state);
       return;
     }
 
@@ -1164,49 +1154,16 @@ export class Walker implements SessionModule {
   }
 
   /**
-   * Stand still a moment in the room just arrived in, where something in the
-   * room behind may be about to walk in after the character.
-   *
-   * **A room block is the room as the server described it, not as the read
-   * carrying it leaves it.** The server works the follow out inside the move
-   * (`Exits.cs:165`), so the arrival sentences are composed *after* the room
-   * block and `Also here:` is absent from a room about to hold five monsters
-   * — and the walk read it six milliseconds into the socket read that said
-   * so. The capture, the measurement behind `walk.followSettleMs` and the
-   * chase this deliberately does not cover are in `mudengine-automation`
-   * › *A room block is the room before whatever followed the character in*.
-   *
-   * Decides nothing about the monsters: it only stops the walk deciding
-   * before they are on the list, then re-asks the ordinary holds. Its own
-   * timer and outside `walk.maxHolds`, for `Holds.holdForLight`'s reason — the step
-   * *was* answered. Silent, being shorter than a round and resolving either
-   * into a hold that states its own reason or into the step it was going to
-   * send anyway.
+   * The settle for followers (`FollowSettle`), then the ordinary holds again.
+   * Its own timer and outside `walk.maxHolds`, for `Holds.holdForLight`'s
+   * reason: the step *was* answered. Silent, being shorter than a round.
    */
   private settleForFollowers(state: CharacterState): boolean {
-    if (!this.leftMobsBehind) return false;
-    // Spent by the arrival it was recorded for: the room ahead is the next
-    // step's, and `noteRoomBehind` will read it when the character is in it.
-    this.leftMobsBehind = false;
-    // The live room, which is the whole point of having waited — and the
-    // arrival's own state behind it, as every other hold's re-ask falls
-    // back, so a session that cannot answer holds exactly as it used to.
+    if (!this.followSettle.settles()) return false;
+    // The live room, which is the whole point of having waited, and the
+    // arrival's own state behind it, as every other hold's re-ask falls back.
     this.retryAfter(tuning().walk.followSettleMs, state);
     return true;
-  }
-
-  /**
-   * Whether the room the character is standing in holds a monster.
-   *
-   * `countMobs` and not `countThreats`: what follows is decided by the
-   * server's own `CurrentTarget`, which this client cannot read, so a monster
-   * whose row the realm does not hold — `kind: 'mob'`, no disposition — is
-   * one that may follow. It stops at `kind`, though: an `unknown` is a
-   * capitalised name nobody has listed, which is far likelier to be a person,
-   * and a person walking out behind the character drags nothing.
-   */
-  private noteRoomBehind(state: CharacterState): void {
-    this.leftMobsBehind = countMobs(state.room.occupants) > 0;
   }
 
   /**
@@ -1487,7 +1444,7 @@ export class Walker implements SessionModule {
      * state read again: a search sent above has broken stealth (todo 120).
      */
     const now = this.events.stateNow?.() ?? from;
-    if (now !== undefined) this.noteRoomBehind(now);
+    if (now !== undefined) this.followSettle.noteRoomBehind(now);
     if (fresh && now !== undefined) {
       this.events.beforeStep?.({ name: step.name, light: step.light }, now);
       // And the ward the room ahead wants, in the same band, after the light.

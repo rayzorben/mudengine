@@ -22,11 +22,17 @@ import { cannotSneakHere } from './Walker';
 import { SNEAK_KEY } from './walk/Sneak';
 import { t } from '../app/i18n';
 import { tuning } from '../app/tuning';
-import { fightIsRunning, noStealth, type CharacterState } from '../../shared/character';
+import {
+  fightIsRunning,
+  noStealth,
+  type CharacterState,
+  type FightSigns
+} from '../../shared/character';
 import { commandOf } from '../../shared/commands';
 import type { CombatConfig, MovementConfig } from '../../shared/config';
 import type { DecisionKind, NoticeSink } from '../../shared/decisionSettings';
 import type { SessionModule } from './Module';
+import { MonstersFollowing } from './MonstersFollowing';
 
 export interface StealthEvents {
   notice?: NoticeSink;
@@ -60,6 +66,8 @@ export interface StealthEvents {
   sneakGivenUp?(state: CharacterState): boolean;
   /** Whether auto-combat is switched on for this session (`SessionSwitches`). */
   combatOn(): boolean;
+  /** Whether a monster here swung at this character lately, so it follows the character out. */
+  signs?: Pick<FightSigns, 'monsterSwung'>;
 }
 
 /** What decides whether to ask: the opener's settings and Auto-Sneak on Move. */
@@ -82,6 +90,8 @@ export class AutoStealth implements SessionModule {
   private saidNoSkill = false;
   /** Whether the Stealth ceiling has been said this session. */
   private saidCeiling = false;
+  /** Whether monsters from the room behind are about to be listed here. */
+  private readonly following: MonstersFollowing;
 
   constructor(
     private config: StealthSettings,
@@ -89,7 +99,11 @@ export class AutoStealth implements SessionModule {
     private readonly queue: CommandQueue,
     private readonly events: StealthEvents,
     private readonly now: () => number = () => Date.now()
-  ) {}
+  ) {
+    const swung = (state: CharacterState, at: number): boolean =>
+      events.signs?.monsterSwung(at, state) === true;
+    this.following = new MonstersFollowing(swung, events.notice);
+  }
 
   configure(config: StealthSettings, enabled: boolean): void {
     this.config = config;
@@ -100,11 +114,18 @@ export class AutoStealth implements SessionModule {
     this.askedAt = 0;
     this.askedArrival = null;
     this.saidCeiling = false;
+    this.following.reset();
+  }
+
+  /** Whether an `sn` now is refused for the monsters following in from the last room (`MonstersFollowing`). */
+  monstersFollowing(state: CharacterState): boolean {
+    return this.following.expected(state, this.now());
   }
 
   /** Every state change: is the character standing seen in an empty room? */
   onCharacter(state: CharacterState): void {
     if (state.phase !== 'in-game') return;
+    this.following.note(state, this.now());
     const { combat, movement } = this.config;
     const opener = combat.opener.trim();
     // The command table's own reading: `bs` is `BackStab`, and nothing else is.
@@ -155,9 +176,9 @@ export class AutoStealth implements SessionModule {
      * The server's own precondition, transcribed: both commands sit inside
      * `CurrentTarget == null && Room.Mobs.Count == 0`, so a monster here or a
      * fight running means a refusal, out of the budget the fight is fought
-     * from.
+     * from. So does a monster printed walking in behind the room block.
      */
-    if (cannotSneakHere(state)) return;
+    if (cannotSneakHere(state) || this.monstersFollowing(state)) return;
     /*
      * Both commands clear `Resting` (`HideCommand.cs:20`, `SneakCommand.cs:28`)
      * — unless the class carries `ShadowHome`, which exempts it. Standing a
