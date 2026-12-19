@@ -5,6 +5,7 @@
  */
 import { describe, expect, it, vi } from 'vitest';
 import { LoopRunner } from '../LoopRunner';
+import type { CharacterState } from '../../../shared/character';
 import type { Loop, LoopStop } from '../../../shared/loops';
 import type { RoomId, Route } from '../../../shared/world';
 import { planner, state, useLoopRunnerHarness } from './LoopRunner.harness';
@@ -108,6 +109,52 @@ describe("a stop's rooms the lap treats apart", () => {
     expect([...(avoided[0] ?? [])]).toEqual(['1/11']);
     here = '1/11';
     expect(runner.restRefusedHere()).toBeNull();
+  });
+
+  /* Soul's snake temple (2026-12-18): move-only while the running lap is in it, said once going in. */
+  it('walks straight through a pass-through room while the lap runs, and says so once', () => {
+    const said: string[] = [];
+    const { planner: p } = planner();
+    const runner = new LoopRunner(p, { notice: (text) => said.push(text) });
+    const temple = (number: number): CharacterState =>
+      state({ room: { ...state().room, map: 1, number, name: 'Temple' } });
+    runner.start({ ...options, avoid: [], passThrough: ['Road'] }, state());
+    expect(runner.runsThrough(temple(10))).toBe(false);
+    expect(runner.runsThrough(temple(11))).toBe(true);
+    runner.onCharacter(temple(11));
+    runner.onCharacter(temple(11));
+    expect(said.filter((text) => text.includes('Temple'))).toHaveLength(1);
+    runner.stop('stopped');
+    expect(runner.runsThrough(temple(11))).toBe(false);
+  });
+
+  it('walks past a room on a leg whose monsters all pay under the line, and fights at the stop', () => {
+    const said: string[] = [];
+    const spider = [{ name: 'forest spider', exp: 90, rounds: 2 }];
+    const { planner: p } = planner({ passing: { figures: () => spider, roundSeconds: () => 5 } });
+    const runner = new LoopRunner(p, { notice: (text) => said.push(text) });
+    const room = (number: number, name: string): CharacterState =>
+      state({ room: { ...state().room, map: 1, number, name } });
+    runner.start({ ...options, avoid: [], passBelow: 420_000 }, state());
+    // Positive control: the leg to the first stop is under way, so the wood between is passed.
+    expect(runner.runsThrough(room(12, 'Wood'))).toBe(true);
+    runner.onCharacter(room(12, 'Wood'));
+    expect(said.filter((text) => text.includes('forest spider'))).toHaveLength(1);
+    expect(runner.runsThrough(room(10, 'Arena'))).toBe(false);
+    runner.onWalkEnded(true, null, room(10, 'Arena'));
+    expect(runner.runsThrough(room(12, 'Wood'))).toBe(false);
+  });
+
+  it('says where each boss clock was read from the fight log', async () => {
+    const said: string[] = [];
+    const killed = Date.UTC(2026, 11, 18, 14, 2);
+    const { planner: p } = planner({ killedAt: () => Promise.resolve(new Map([[0, killed]])) });
+    const runner = new LoopRunner(p, { notice: (text) => said.push(text) });
+    runner.start(
+      { name: 'Bosses', stops: [{ room: 'Arena', every: 3600 }, { room: 'Road' }] },
+      state()
+    );
+    await vi.waitFor(() => expect(said.some((text) => text.includes('Arena'))).toBe(true));
   });
 
   it('says once a visit that it walks on hurt from a room it never rests in', () => {

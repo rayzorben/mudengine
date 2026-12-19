@@ -207,23 +207,28 @@ export function LoopOpener({
   );
 }
 
-type DrawerTab = 'items' | 'avoid';
+type DrawerTab = 'items' | 'avoid' | 'through';
 
 /**
  * Under the stops: the character's items to stash, a setting of theirs that
- * every stash point reads, and the rooms this loop avoids, a part of the loop.
+ * every stash point reads, and the rooms this loop avoids and passes through,
+ * parts of the loop.
  */
 export function BuilderDrawer({
   stash,
   saveStash,
   avoid,
   onAvoid,
+  through,
+  onThrough,
   here
 }: {
   stash: StashConfig;
   saveStash(stash: StashConfig): Promise<string | null>;
   avoid: readonly string[];
   onAvoid(next: readonly string[]): void;
+  through: readonly string[];
+  onThrough(next: readonly string[]): void;
   /** The room the map is on, as a stop names it, when it is no stop of the loop. */
   here: string | null;
 }) {
@@ -268,6 +273,15 @@ export function BuilderDrawer({
           type="button"
         >
           {t('cards.builder.drawer.avoid', { count: avoid.length })}
+        </button>
+        <button
+          aria-selected={tab === 'through'}
+          onClick={() => setTab((was) => (was === 'through' ? null : 'through'))}
+          onMouseDown={keepFocus}
+          role="tab"
+          type="button"
+        >
+          {t('cards.builder.drawer.through', { count: through.length })}
         </button>
       </div>
       {tab === 'items' && (
@@ -322,34 +336,72 @@ export function BuilderDrawer({
         </div>
       )}
       {tab === 'avoid' && (
-        <div className="scroller builder-drawer-body">
-          <div className="quiet">{t('cards.builder.drawer.avoidNote')}</div>
-          {avoid.map((room) => (
-            <div className="builder-drawer-row" key={room}>
-              <span className="builder-drawer-name">{room}</span>
-              <button
-                aria-label={t('cards.builder.drawer.unavoid', { room })}
-                className="quiet builder-key"
-                onClick={() => onAvoid(avoid.filter((entry) => entry !== room))}
-                onMouseDown={keepFocus}
-                title={t('cards.builder.drawer.unavoid', { room })}
-                type="button"
-              >
-                <Icon name="close" />
-              </button>
-            </div>
-          ))}
-          {here !== null && !avoid.includes(here) && (
-            <button
-              className="quiet"
-              onClick={() => onAvoid([...avoid, here])}
-              onMouseDown={keepFocus}
-              type="button"
-            >
-              {t('cards.builder.drawer.avoidHere', { room: here })}
-            </button>
-          )}
+        <RoomList
+          here={here}
+          note={t('cards.builder.drawer.avoidNote')}
+          onChange={onAvoid}
+          rooms={avoid}
+          wordsAdd={(room) => t('cards.builder.drawer.avoidHere', { room })}
+          wordsRemove={(room) => t('cards.builder.drawer.unavoid', { room })}
+        />
+      )}
+      {tab === 'through' && (
+        <RoomList
+          here={here}
+          note={t('cards.builder.drawer.throughNote')}
+          onChange={onThrough}
+          rooms={through}
+          wordsAdd={(room) => t('cards.builder.drawer.throughHere', { room })}
+          wordsRemove={(room) => t('cards.builder.drawer.unthrough', { room })}
+        />
+      )}
+    </div>
+  );
+}
+
+/** One of the loop's room lists in the drawer: each room with its remove key, and the map's room to add. */
+function RoomList({
+  note,
+  rooms,
+  onChange,
+  here,
+  wordsAdd,
+  wordsRemove
+}: {
+  note: string;
+  rooms: readonly string[];
+  onChange(next: readonly string[]): void;
+  here: string | null;
+  wordsAdd(room: string): string;
+  wordsRemove(room: string): string;
+}) {
+  return (
+    <div className="scroller builder-drawer-body">
+      <div className="quiet">{note}</div>
+      {rooms.map((room) => (
+        <div className="builder-drawer-row" key={room}>
+          <span className="builder-drawer-name">{room}</span>
+          <button
+            aria-label={wordsRemove(room)}
+            className="quiet builder-key"
+            onClick={() => onChange(rooms.filter((entry) => entry !== room))}
+            onMouseDown={keepFocus}
+            title={wordsRemove(room)}
+            type="button"
+          >
+            <Icon name="close" />
+          </button>
         </div>
+      ))}
+      {here !== null && !rooms.includes(here) && (
+        <button
+          className="quiet"
+          onClick={() => onChange([...rooms, here])}
+          onMouseDown={keepFocus}
+          type="button"
+        >
+          {wordsAdd(here)}
+        </button>
       )}
     </div>
   );

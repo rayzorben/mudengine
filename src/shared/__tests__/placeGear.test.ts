@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { DEFAULT_GEAR_WEIGHTS, type GearWeighing } from '../gearWeighing';
 import {
   exposureAt,
+  negatingChoice,
   placeChoice,
   savedBy,
   sourcesResisted,
@@ -34,6 +35,7 @@ const item = (name: string, over: Partial<PlaceItem>): PlaceItem => ({
   equipped: false,
   abilities: [],
   armour: { ac: 20, dr: 0 },
+  negates: [],
   ...over
 });
 
@@ -71,7 +73,7 @@ describe('what a place deals by element', () => {
 
   // The test above is the positive control: the same monster in the room deals cold.
   it('counts nothing for an empty room, whatever its lair could spawn', () => {
-    expect(exposureAt(null, [], byId)).toEqual({ hits: {}, from: {} });
+    expect(exposureAt(null, [], byId)).toEqual({ hits: {}, from: {}, roomSpell: null });
   });
 
   it('counts nothing for a spell that does no damage', () => {
@@ -174,5 +176,30 @@ describe('which carried armour answers it', () => {
     const items = [item('fur cloak', { abilities: [[RESIST_COLD, 25]] })];
     expect(placeChoice({ fire: 20 }, items, 2, CASTER).wear.size).toBe(0);
     expect(placeChoice({ cold: 20 }, items, 2, CASTER).wear.size).toBe(1);
+  });
+});
+
+/* Soul, 2026-12-18: swamp poison (485) is poison, which no resistance touches; swamp boots negate it. */
+describe('the room spell a carried item negates', () => {
+  const poison = { id: 485, name: 'swamp poison' };
+  const boots = item('swamp boots', { slot: 'feet', armour: { ac: 10, dr: 1 }, negates: [485] });
+  const starsteel = item('starsteel boots', {
+    slot: 'feet',
+    equipped: true,
+    armour: { ac: 40, dr: 3 }
+  });
+
+  it('is read off a room spell that hurts, and not off one that helps', () => {
+    const swamp = { ...spell(485, 'poison', [2, 20]), name: 'swamp poison' };
+    expect(exposureAt(swamp, [], byId).roomSpell).toEqual(poison);
+    expect(exposureAt(SPELLS.get(3)!, [], byId).roomSpell).toBeNull();
+    expect(exposureAt(null, [], byId).roomSpell).toBeNull();
+  });
+
+  it('puts the negating item on over a better one, and nothing where one is worn already', () => {
+    expect([...negatingChoice(poison, [starsteel, boots])]).toEqual([['feet', 'swamp boots']]);
+    expect([...negatingChoice(poison, [{ ...boots, equipped: true }])]).toEqual([]);
+    expect([...negatingChoice(null, [starsteel, boots])]).toEqual([]);
+    expect([...negatingChoice(poison, [starsteel])]).toEqual([]);
   });
 });

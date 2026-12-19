@@ -34,7 +34,11 @@ export type LoopProblemCode =
   | 'commandMoves'
   | 'avoid'
   | 'avoidStop'
+  | 'throughStop'
   | 'avoidWalked'
+  | 'arriveAfter'
+  | 'passThrough'
+  | 'passBelow'
   | 'sameRoom'
   | 'roomSeveral'
   | 'roomNone'
@@ -68,7 +72,11 @@ const SEVERITY: Readonly<Record<LoopProblemCode, ProblemSeverity>> = {
   commandMoves: 'error',
   avoid: 'error',
   avoidStop: 'error',
+  throughStop: 'error',
   avoidWalked: 'warning',
+  arriveAfter: 'error',
+  passThrough: 'error',
+  passBelow: 'error',
   sameRoom: 'warning',
   roomSeveral: 'error',
   roomNone: 'error',

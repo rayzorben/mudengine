@@ -24,6 +24,7 @@ import {
 } from '../../shared/loops';
 
 export { NO_LOOP, type LoopProgress, type LoopStatus };
+import { clockOf } from '../../shared/values';
 import { isSaidBy, t } from '../app/i18n';
 import {
   checkedExp,
@@ -51,7 +52,7 @@ import {
 } from '../../shared/walk';
 import type { CarriedLap } from '../../shared/underway';
 import type { DecisionKind, NoticeSink } from '../../shared/decisionSettings';
-import { asRoomReference, type RoomId, type Route } from '../../shared/world';
+import { asRoomReference, roomAddress, type RoomId, type Route } from '../../shared/world';
 import { refusedLegOf, type RefusedLeg } from '../../shared/refusedLeg';
 import { tuning } from '../app/tuning';
 import { manaFraction, percentText } from '../../shared/automation';
@@ -59,6 +60,8 @@ import type { SessionModule } from './Module';
 import { LegSteps } from './LegSteps';
 import { StopOptions } from './StopOptions';
 import type { MobWaited } from '../../shared/mobRules';
+import { LoopArrival } from './LoopArrival';
+import { LapPassing, type Passing, type PassingFigures } from './LapPassing';
 import { emptyRecheckSeconds, LoopStay } from './LoopStay';
 
 /**
@@ -194,6 +197,15 @@ export interface LoopPlanner {
    * (todo 760); `MoveCommand` refuses every step there.
    */
   onTheGround(): boolean;
+  /**
+   * When this character last killed the boss living in each of these rooms, by
+   * index into `rooms`; a room with no boss, or none killed, is left out. The
+   * fight log keeps it across a restart, which `clearedAt` does not (a loop
+   * with bosses on it, the user, 2026-12-18). Absent where there is no log.
+   */
+  killedAt?(rooms: readonly (RoomId | null)[]): Promise<ReadonlyMap<number, number>>;
+  /** What a room is worth fighting in, for a loop's `passBelow`; absent, no room is passed for it. */
+  passing?: PassingFigures;
 }
 
 export class LoopRunner implements SessionModule {
@@ -281,6 +293,12 @@ export class LoopRunner implements SessionModule {
   private lingering = false;
   /** The waits a `stay` stop brings: how long each dwell is, when it is over, and the fight it leaves. */
   private readonly stay = new LoopStay();
+  private readonly arrival = new LoopArrival();
+  private readonly passing: LapPassing;
+  /** The fight log's answer for the bosses' clocks, while it is awaited (`seedClocks`). */
+  private seeding: Promise<void> | null = null;
+  /** The leg the lap has the walker on, to the stop's room (null: unplaced), until the walk ends. */
+  private leg: { to: RoomId | null } | null = null;
   private fighting = false;
   /** The lap has said it walks out of the fight running now (`noteWalkingOut`). */
   private walkingOut = false;
@@ -435,7 +453,9 @@ export class LoopRunner implements SessionModule {
     private readonly planner: LoopPlanner,
     private readonly events: LoopEvents = {},
     private readonly now: () => number = () => Date.now()
-  ) {}
+  ) {
+    this.passing = new LapPassing(planner.passing);
+  }
 
   /** Applies a config load or reload. Takes effect on the next status line. */
   configure(
@@ -553,6 +573,9 @@ export class LoopRunner implements SessionModule {
     this.run = run;
     this.loop = loop;
     this.stopRooms = this.roomsOf(loop);
+    this.passing.reset();
+    this.leg = null;
+    this.seedClocks(loop, run);
     this.loadOptions(loop);
     this.passedBefore = null;
     this.offTheLoopIn = null;
@@ -639,6 +662,7 @@ export class LoopRunner implements SessionModule {
       return;
     }
     this.clearTimer();
+    this.leg = null;
     // Before anything else moves: where the character is standing *now* is the
     // baseline the resume measures its wander against. See `stoppedIn`.
     this.stoppedIn = this.planner.hereNow();
@@ -719,6 +743,7 @@ export class LoopRunner implements SessionModule {
     // Play is a start for the Combat Stats card (todo 02): the first room of
     // the loop reached from here resets it, as it does after Start. See `ResumedBy`.
     if (by === 'player') this.lapBegunAt = null;
+    this.seedClocks(this.loop, this.run);
     this.beginIfOnLoop(state);
     // A pause of any length is not a lap earning nothing.
     this.anchorRate(state);
@@ -1095,6 +1120,7 @@ export class LoopRunner implements SessionModule {
    * about loops — which is what keeps a plain walk a plain walk.
    */
   onWalkEnded(ok: boolean, why: string | null, state: CharacterState): void {
+    this.leg = null;
     if (this.status !== 'running' || !this.loop) return;
     /*
      * Held after an escape, so this walk is not the loop's: `Walker` stopped the
@@ -1164,6 +1190,7 @@ export class LoopRunner implements SessionModule {
   onCharacter(state: CharacterState): void {
     if (this.status !== 'running' || !this.loop) return;
     this.legs.seen(state.room.arrival);
+    this.passing.say(state, this.passingBy(state), this.events.notice);
     /*
      * Before the phase check, not after: a lost socket leaves the phase
      * `unknown` and the next connection walks it through the login screens,
@@ -1482,6 +1509,7 @@ export class LoopRunner implements SessionModule {
       return this.fail(refused);
     }
     this.locates = 0;
+    this.leg = { to: this.stopRooms[this.index] ?? null };
     this.events.legPlanned?.(this.planner.hereNow());
     return null;
   }
@@ -1865,6 +1893,14 @@ export class LoopRunner implements SessionModule {
   private step(reached = true): void {
     const loop = this.loop;
     if (!loop) return;
+    // Which stop is due reads the bosses' clocks: wait for the fight log's answer.
+    if (this.seeding !== null) {
+      const run = this.run;
+      void this.seeding.then(() => {
+        if (this.run === run && this.loop === loop && this.status === 'running') this.step(reached);
+      });
+      return;
+    }
     if (reached) this.legs.leaving(this.index);
     else this.legs.lost();
     this.restingFull = false;
@@ -1897,7 +1933,16 @@ export class LoopRunner implements SessionModule {
      * must not count as a visit — a loop of three rooms would otherwise
      * report laps it never walked.
      */
-    const next = dueStop(loop, this.index, this.forward, this.clearedAt, this.now(), fromStay);
+    const now = this.now();
+    const timing = this.arrival.timing(loop, this.index, this.clearedAt, now, {
+      stepsTo: (index) => this.stepsTo(loop, index),
+      standsAt: (index) => {
+        const stop = loop.stops[index];
+        return stop !== undefined && this.planner.here(splitStop(stop));
+      }
+    });
+    const next = dueStop(loop, this.index, this.forward, this.clearedAt, now, fromStay, timing);
+    this.sayLeavingEarly(loop, next.index);
     this.index = next.index;
     this.forward = next.forward;
     // A lap is the list run through once, however it is walked.
@@ -1934,10 +1979,73 @@ export class LoopRunner implements SessionModule {
       this.clearedAt.set(stop.room, this.now());
       return;
     }
-    const recheck = emptyRecheckSeconds(loop);
+    // A boss loop's boss somebody else killed is back somewhere inside its clock: half of it, unmeasured.
+    const recheck =
+      loop.arriveAfter === undefined
+        ? emptyRecheckSeconds(loop)
+        : Math.max(emptyRecheckSeconds(loop), stop.every * tuning().loop.missedClockShare);
     if (!saw && stop.every > recheck) {
       this.clearedAt.set(stop.room, this.now() - (stop.every - recheck) * 1000);
     }
+  }
+
+  /**
+   * Seeds each clocked stop's clock from this character's last kill there,
+   * where that is later than the clock held. Asked at a start and at play, and
+   * answered later: a lap stopped or started again meanwhile takes nothing.
+   */
+  private seedClocks(loop: Loop, run: number): void {
+    const ask = this.planner.killedAt;
+    if (ask === undefined || !loop.stops.some((stop) => stop.every !== undefined)) return;
+    this.seeding = ask(this.stopRooms)
+      .then(
+        (kills) => {
+          if (this.run !== run || this.loop !== loop) return;
+          for (const [index, at] of kills) {
+            const stop = loop.stops[index];
+            if (stop?.every === undefined) continue;
+            if (at <= (this.clearedAt.get(stop.room) ?? -Infinity)) continue;
+            this.clearedAt.set(stop.room, at);
+            this.events.notice?.(
+              t('automation.loops.clockFromKill', {
+                stop: splitStop(stop).name,
+                killed: clockOf(at),
+                due: clockOf(at + stop.every * 1000)
+              })
+            );
+          }
+        },
+        (error: unknown) =>
+          this.events.notice?.(t('automation.loops.killsUnread', { why: String(error) }))
+      )
+      .finally(() => {
+        this.seeding = null;
+      });
+  }
+
+  /** Steps of the leg from here to stop `index`, as the lap would walk it; null where none is planned. */
+  private stepsTo(loop: Loop, index: number): number | null {
+    const stop = loop.stops[index];
+    if (stop === undefined) return null;
+    const kind = this.kindInto(this.stopRooms, index, loop.bounce === true);
+    const planned = this.planner.routeTo(splitStop(stop), kind, this.options.avoided);
+    return typeof planned === 'string' || planned.blocked ? null : planned.steps.length;
+  }
+
+  /** A boss loop leaving for a clocked stop before its clock: said, with when it is due. */
+  private sayLeavingEarly(loop: Loop, index: number): void {
+    const stop = loop.stops[index];
+    if (loop.arriveAfter === undefined || stop?.every === undefined) return;
+    const last = this.clearedAt.get(stop.room);
+    const due = last === undefined ? null : last + stop.every * 1000;
+    this.events.notice?.(
+      due === null || due <= this.now()
+        ? t('automation.loops.leavingForClock', { stop: splitStop(stop).name })
+        : t('automation.loops.leavingForClockEarly', {
+            stop: splitStop(stop).name,
+            minutes: Math.ceil((due - this.now()) / 60_000)
+          })
+    );
   }
 
   /**
@@ -2093,6 +2201,7 @@ export class LoopRunner implements SessionModule {
 
   /** Where each stop of `loop` is, by stop index; null where the realm cannot settle it. */
   private loadOptions(loop: Loop | null): void {
+    this.arrival.reset();
     this.options.load(loop, (stop) => this.roomOf(stop));
   }
 
@@ -2122,6 +2231,25 @@ export class LoopRunner implements SessionModule {
   /** The stop's name where the running lap opens no fight in the room the character is in. */
   noAttackHere(): string | null {
     return this.status === 'running' ? this.options.noAttackAt(this.planner.hereNow()) : null;
+  }
+
+  /**
+   * Whether the running lap walks straight past the room the character is in:
+   * a `passThrough` room, or one on a leg whose monsters pay under the loop's
+   * `passBelow`. The session's move-only state, so nothing is fought, rested
+   * or looted there.
+   */
+  runsThrough(state: CharacterState): boolean {
+    return this.passingBy(state) !== null;
+  }
+
+  /** How the running lap passes this room by (`LapPassing`), or null where it stops for it. */
+  private passingBy(state: CharacterState): Passing | null {
+    const loop = this.loop;
+    if (this.status !== 'running' || loop === null) return null;
+    const here = roomAddress(state.room);
+    const onLeg = this.leg !== null && (here === null || here !== this.leg.to);
+    return this.passing.of(state, loop, this.options, onLeg);
   }
 
   private roomsOf(loop: Loop): Array<RoomId | null> {

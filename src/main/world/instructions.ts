@@ -300,15 +300,24 @@ export function parseInstruction(raw: string | undefined): Requirement | null {
      * counted in. `Toll: 0` is a gate that charges nothing and is kept as 0
      * rather than dropped, because zero is an answer and absent is not.
      */
-    const toll = /^Toll:\s*(\d+)/i.exec(text);
-    if (toll) requirement.tollCopper = Number(toll[1]) * COPPER_PER.gold;
+    const toll = tollIn(text);
+    if (toll !== null) requirement.tollCopper = toll.copper;
   }
 
   if (kind === 'text') {
-    // Everything after `Text:` is a comma-separated list of accepted phrasings.
-    // The first is the one typed; the rest are spellings the realm also lists.
-    const commands = phrasesOf(text.slice(text.indexOf(':') + 1));
+    /*
+     * Everything after `Text:` is a comma-separated list of accepted phrasings.
+     * The first is the one typed; the rest are spellings the realm also lists.
+     * A `[Toll: N]` after them is a fare the exit's text block takes, in gold
+     * as a toll cell is. No export carries it; `room-corrections.csv` writes it
+     * where the wire or a player stated it (stock 16/637's wellspring takes a
+     * runic coin, the user, 2026-12-18), and it is judged as any fare is.
+     */
+    const fare = tollIn(text);
+    const said = fare === null ? text : text.replace(fare.written, '');
+    const commands = phrasesOf(said.slice(said.indexOf(':') + 1));
     if (commands.length > 0) requirement.commands = commands;
+    if (fare !== null) requirement.gates = [{ kind: 'copper', copper: fare.copper }];
   }
 
   if (kind === 'trap') {
@@ -423,4 +432,15 @@ export interface ParsedAction {
   /** The room the exit is in, when it is not this one. */
   map?: number;
   room?: number;
+}
+
+/**
+ * A `Toll: N` in an instruction, a toll cell's or one written in brackets
+ * after a text exit's phrasings: N is gold (see the toll branch), returned in
+ * copper with the text it was written as.
+ */
+function tollIn(text: string): { copper: number; written: string } | null {
+  const toll = /\[\s*Toll:\s*(\d+)\s*\]|^Toll:\s*(\d+)/i.exec(text);
+  if (toll === null) return null;
+  return { copper: Number(toll[1] ?? toll[2]) * COPPER_PER.gold, written: toll[0] };
 }

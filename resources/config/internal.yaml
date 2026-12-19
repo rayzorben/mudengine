@@ -1582,6 +1582,19 @@ tuning:
     # its stay.
     stayRecheckSeconds: 30
 
+    # In a loop with arriveAfter (a boss loop), how far ahead of its time a
+    # room on a clock is walked to from another such room and waited in,
+    # rather than walking back to the ring first.
+    clockedWaitSeconds: 600
+
+    # In a boss loop, a walk to a room on a clock is planned only once its
+    # clock is this close, since each plan is a route search.
+    leadWindowSeconds: 3600
+
+    # In a boss loop, a boss found gone is looked for again after this share
+    # of its clock: somebody else killed it at a time nobody saw. A guess.
+    missedClockShare: 0.5
+
     # How long a loop stands still after an escape before it will plan again.
     #
     # An escape leaves the character one room from what it ran from, and the

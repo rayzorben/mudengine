@@ -1907,6 +1907,11 @@ function createHost(): SessionHost {
     simulator: simulators ?? undefined,
     memoryFor: splitMemoryFor,
     fightsFor,
+    // Read when asked: the log opens with the first fight and the realm can change.
+    killsFor: (id) => async (names) => {
+      const world = worldFor(id);
+      return world === undefined ? new Map() : killsFrom(fightLogs.get(id), world)(names);
+    },
     harmFor,
     talkFor,
     // Beside the conversation and for the same reason: what the console

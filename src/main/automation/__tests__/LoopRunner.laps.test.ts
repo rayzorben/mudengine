@@ -1388,6 +1388,35 @@ describe('a stop that states its own clock', () => {
   });
 
   /*
+   * A boss loop (`arriveAfter`, Soul's lobsters and bosses, 2026-12-18): the
+   * boss's clock comes from the fight log's last kill, so a lap started after a
+   * restart stays on the ring rather than walking out to a boss killed an hour
+   * ago; the positive control is the same lap with no kill on record.
+   */
+  it('seeds a boss loop clock from the last kill and stays on the ring meanwhile', async () => {
+    const boss: Loop = {
+      name: 'Ring and boss',
+      arriveAfter: 120,
+      stops: [{ room: 'Arena' }, { room: 'Road' }, { room: 'Throne', every: 10_800 }]
+    };
+    const run = async (killed: boolean): Promise<string[]> => {
+      const { planner: p, walked } = planner({
+        killedAt: async () => new Map(killed ? [[2, Date.now() - 3_600_000]] : [])
+      });
+      const runner = new LoopRunner(p, {});
+      runner.start(boss, state());
+      await Promise.resolve();
+      await Promise.resolve();
+      lap(runner, true);
+      lap(runner, true);
+      return walked;
+    };
+    // No kill on record: the boss is due now and comes before the ring.
+    expect(await run(false)).toEqual(['Arena', 'Throne', 'Arena']);
+    expect(await run(true)).toEqual(['Arena', 'Road', 'Arena']);
+  });
+
+  /*
    * The positive control for both: a loop with no clocks stated anywhere walks
    * the list as written, which is what every loop written by hand does.
    */

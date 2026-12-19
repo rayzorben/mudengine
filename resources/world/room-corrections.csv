@@ -1,2 +1,4 @@
 map,room,name,column,was,now,evidence
 12,2231,"Crumbling Temple, Dais",E,"Action#2 [on the E exit of room 12/2227]: push onyx, move onyx","Action#2 [on the W exit of room 12/2227]: push pearl, move pearl","pmud-20260931.mdb has west lever 2 of 6 missing and east lever 2 twice (E and D); MegaMUD's SDTDCTNS.mp pushes ruby, pearl, emerald, topaz, sapphire, amethyst and walks west from 12/2227 (2026-11-28)"
+16,637,"Damp Cavern, Wellspring",S,16/2666 (Text: go wellspring),16/2666 (Text: go wellspring [Toll: 10000]),"stock v1.11p carries no fare on the exit; the wellspring takes a runic coin (1,000,000 copper) each time on MajorBBS (the user, 2026-12-18)"
+16,637,"Damp Cavern, Wellspring",D,16/2666 (Text: go fountain),16/2666 (Text: go fountain [Toll: 10000]),"same room and landing as go wellspring; taken to charge the same runic coin until a capture shows otherwise (2026-12-18)"

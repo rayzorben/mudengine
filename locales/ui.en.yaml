@@ -4371,6 +4371,9 @@ cards:
         prefer: Routes this character plans afterwards follow this loop's way where they can.
         stops: The rooms the loop visits, in order. Each is a room, or a room with options.
         avoid: Rooms this loop's legs go round wherever another way exists.
+        arriveAfter: Seconds after a room's regen is due to arrive there. The loop leaves its other rooms early enough to make it.
+        passThrough: Rooms this loop's legs walk straight through, fighting, resting and looting nothing.
+        passBelow: Exp an hour of fighting. On this loop's legs, a room whose monsters all pay less is walked past.
         room: The room, by name with its map and room number behind it.
         linger: Seconds to wait here on each lap.
         every: Seconds this room's lair takes to fill again.
@@ -4386,6 +4389,9 @@ cards:
       room: A stop needs a room.
       linger: 'Linger is a number of seconds, at most {max}.'
       every: Every is a number of seconds.
+      arriveAfter: Arrive after is a number of seconds.
+      passThrough: Pass through is a list of rooms.
+      passBelow: Pass below is a number of exp an hour.
       stay: Stay is true or left out.
       stayNoClock: Stay waits for a regen, and no stop says how long one takes.
       rest: Rest is full or never.
@@ -4400,6 +4406,7 @@ cards:
       commandMoves: '{command} would walk you away; a stop cannot send a move.'
       avoid: Avoid is a list of rooms.
       avoidStop: '{room} is one of the stops, so it cannot be avoided.'
+      throughStop: '{room} is one of the stops, so it cannot be passed through.'
       avoidWalked: Every way between two stops goes through this room.
       sameRoom: 'Stop {stop} is the same room as the one before it.'
       roomSeveral: Several rooms have this name; add its map and room number.
@@ -4435,6 +4442,10 @@ cards:
       avoidNote: This loop's legs go round these rooms wherever another way exists. Centre the map on a room to avoid it.
       avoidHere: 'Avoid {room}'
       unavoid: 'Stop avoiding {room}'
+      through: 'Pass-through rooms ({count})'
+      throughNote: This loop's legs walk straight through these rooms, fighting, resting and looting nothing, and walk away from a monster that swings. Centre the map on a room to add it.
+      throughHere: 'Pass through {room}'
+      unthrough: 'Stop passing through {room}'
     import: Import from MegaMUD
     importTitle: Import MegaMUD path files (.mp) or this client's loop files (.yaml). One is drawn here to check; several are filed where the chips say.
     imported: 'Imported {name}. Check it on the map, then save.'
@@ -4454,6 +4465,12 @@ cards:
       straight on.
     regen: regen
     regenAria: Seconds {room} takes to fill again
+    arriveAfter: arrive after regen
+    arriveAfterAria: Seconds after a room's regen is due to arrive there
+    passBelow: walk past under (exp an hour)
+    passBelowAria: Exp an hour of fighting a monster must pay to be fought on the way
+    passBelowTitle: On this loop's legs, a room whose monsters all pay less than this much exp for an hour of fighting them is walked past, as a pass-through room is. A monster whose pay or fight the realm cannot say is fought. 0 fights whatever auto-combat would.
+    arriveAfterTitle: For a loop with bosses on it. The loop leaves its other rooms early enough to reach a room with a regen this many seconds after it is due, and from one such room walks on to the next if it is due soon. 0 walks the rooms in order once their regen is up.
     regenTitle: Seconds this room's monsters take to come back after a kill, its Regen Time. The
       lap comes here only once that long has gone since it cleared the room. 0 comes here every lap.
     stay: Stay
@@ -9751,6 +9768,13 @@ automation:
     walkingOnAfterReconnect: Back in the realm; the loop continues from here.
     walkingOutOfFight: Auto-combat will not fight this, so the loop walks on out of the room.
     leavingStay: 'The regen of {stop} is up, so the loop leaves {room} for it.'
+    leavingForClock: 'The regen of {stop} is up, so the loop walks there next.'
+    passingThrough: '{room} is a room this loop passes through: no fighting, resting or looting until the lap is out of it.'
+    passingCheap: 'Walking past {monsters}: under the exp an hour this loop stops for.'
+    passingCheapOne: '{name} ({perHour} an hour)'
+    leavingForClockEarly: '{stop} is back in {minutes} min, so the loop leaves now to be there just after.'
+    clockFromKill: 'The fight log has {stop} last killed at {killed}, so its regen is due at {due}.'
+    killsUnread: 'The fight log could not be read for when this loop''s bosses were last killed, so their clocks start at the first visit: {why}'
     stayIgnored: '{room} is marked stay, but it has a regen of its own or no other stop has one, so the loop walks on from it as from any stop.'
     fallbackStop: a stop
     fallbackRoom: a room

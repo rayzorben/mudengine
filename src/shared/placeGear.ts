@@ -8,9 +8,13 @@
  * for every damage spell whoever casts it: a monster's spell attack, its
  * between-round cast and a room's own spell (`ApplyRoomCastSpell`, every
  * `RoomSpellTickTime` = 6 s). Census: `todo/69-element-census.txt`.
+ * A carried item that negates the room's own harmful spell is worn there
+ * too, whatever the trade: Misty Bog's swamp poison is poison, which no
+ * resistance takes anything off, and swamp boots negate it (the user,
+ * 2026-12-18, for the giant two-headed troll).
  * See `mudengine-automation` › *The room's own armour is a layer of the kit*.
  */
-import { HAZARD_ABILITY } from './abilities';
+import { HAZARD_ABILITY, HURTS } from './abilities';
 import type { PlaceSource } from './gear';
 import { gearFiguresOf, gearTrade, type GearWeighing, type TradePart } from './gearWeighing';
 import { ROUND_SECONDS, spellSlots, woundOf } from './menace';
@@ -29,6 +33,8 @@ export type Exposure = Partial<Record<ResistElement, number>>;
 export interface PlaceExposure {
   hits: Exposure;
   from: Partial<Record<ResistElement, readonly PlaceSource[]>>;
+  /** The room's own spell where it hurts, which a worn item may negate; null where it has none. */
+  roomSpell: { id: number; name: string } | null;
 }
 
 /** A monster standing in the room, as the place reads it: its name and its realm rows. */
@@ -107,7 +113,12 @@ export function exposureAt(
   monsters: readonly PlaceMonster[],
   spellById: (id: number) => WorldSpell | null
 ): PlaceExposure {
-  const out: PlaceExposure = { hits: {}, from: {} };
+  const hurts = roomSpell !== null && (roomSpell.abilities ?? []).some(([id]) => HURTS.has(id));
+  const out: PlaceExposure = {
+    hits: {},
+    from: {},
+    roomSpell: hurts ? { id: roomSpell.id, name: roomSpell.name } : null
+  };
   if (resistible(roomSpell))
     add(
       out,
@@ -163,6 +174,8 @@ export interface PlaceItem {
    * zero (`Catalogue`), so this is `{ ac: 0, dr: 0 }` and not null for them.
    */
   armour: { ac: number; dr: number } | null;
+  /** Spell ids a worn copy takes off its wearer (`WorldItem.negates`). */
+  negates: readonly number[];
 }
 
 /** An item's resistance to one element, in per cent, its rows summed. */
@@ -255,5 +268,24 @@ export function placeChoice(
   for (const [slot, { item, worn: on, lost }] of refused) {
     if (!out.wear.has(slot)) out.refused.push({ item, worn: on, lost });
   }
+  return out;
+}
+
+/**
+ * The carried item to wear for the room's own spell, slot → item, where no
+ * worn item negates it and a carried one does; none otherwise. The gear trade
+ * is not asked: a negated spell does nothing at all, where a resistance takes
+ * a share off. `items` is the baseline `placeChoice` reads.
+ */
+export function negatingChoice(
+  roomSpell: PlaceExposure['roomSpell'],
+  items: readonly PlaceItem[]
+): Map<string, string> {
+  const out = new Map<string, string>();
+  if (roomSpell === null) return out;
+  const negating = items.filter((item) => item.negates.includes(roomSpell.id));
+  if (negating.some((item) => item.equipped)) return out;
+  const pick = negating[0];
+  if (pick !== undefined) out.set(pick.slot, pick.name);
   return out;
 }

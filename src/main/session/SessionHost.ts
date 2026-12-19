@@ -56,6 +56,7 @@ import { alsoTold, type FightRecord, type FightSink } from '../../shared/fights'
 import { partyRecap } from './partyRecapFigures';
 import { recapLines } from './partyRecap';
 import type { HarmSink } from '../../shared/harm';
+import type { KillsOf } from '../../shared/mapPiece';
 import type { RealmMemory } from '../../shared/memory';
 import type { RealmFinds } from '../../shared/finds';
 import type { RealmShops } from '../../shared/shops';
@@ -229,6 +230,8 @@ export interface SessionHostOptions {
    * that fought it, and mixing two of them into one file makes both unusable.
    */
   fightsFor(id: SessionId): FightSink;
+  /** This character's last kill of each monster, from its fight log; none known when absent. */
+  killsFor?(id: SessionId): KillsOf;
   /** What each monster did to the character, beside its fights (todo 26); kept nowhere when absent. */
   harmFor?(id: SessionId): HarmSink;
   /**
@@ -772,6 +775,7 @@ export class SessionHost {
         memory: this.options.memoryFor(id),
         fights: alsoTold(this.options.fightsFor(id), (fight) => this.recap(id, fight)),
         harm: this.options.harmFor?.(id),
+        kills: this.options.killsFor?.(id),
         players: this.options.playersFor(id),
         spellLore: this.options.spellLoreFor?.(id),
         finds: this.options.findsFor?.(id),

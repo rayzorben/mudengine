@@ -1983,6 +1983,27 @@ const TUNING_DEFAULTS = {
     /** And how soon that room is looked at again once the lap has gone back to its stay. */
     stayRecheckSeconds: 30,
     /**
+     * In a loop with `arriveAfter` (a boss loop), how far ahead of its time a
+     * clocked stop is walked to from another clocked stop and waited at, rather
+     * than walking back to the ring first. Ten minutes is less than the walk
+     * home and out again on Soul's boss loop, where the shortest leg between
+     * two bosses that are not next door is 74 steps, about 90 s each way, and
+     * the walk back to the reef is at least 160 steps (2026-12-18).
+     */
+    clockedWaitSeconds: 600,
+    /**
+     * In a boss loop, a walk to a clocked stop is planned only once its clock is
+     * this close, since each plan is a route search on the socket's thread. An
+     * hour is longer than any walk in the realm at 1.25 s a step.
+     */
+    leadWindowSeconds: 3_600,
+    /**
+     * In a boss loop, a boss found gone is looked for again after this share of
+     * its clock: somebody else killed it at a time nobody saw, so it is back at
+     * some point inside one clock. A guess, to be measured.
+     */
+    missedClockShare: 0.5,
+    /**
      * How long a loop stands still after an escape before it will plan again.
      *
      * An escape leaves the character one room from what it ran from, and the

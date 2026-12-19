@@ -1,12 +1,21 @@
 /*
  * The two waits of a loop with a `stay` stop (`LoopStop.stay`): standing in
  * the stay's room until a stop on a clock is due, and standing in a clocked
- * room reached before its monster is back. `LoopRunner` composes this and
+ * room reached before its monster is back, which a loop with `arriveAfter`
+ * (a boss loop) waits too. `LoopRunner` composes this and
  * keeps the dwell timer; this says how long each wait is, when it is over, and
  * whether the fight in the stay's room still holds the lap.
  * The reasoning is in `mudengine-automation` › `parts/loops.md`.
  */
-import { nextDue, splitStop, staysAt, type Loop, type LoopWait } from '../../shared/loops';
+import {
+  arrivalDue,
+  nextDue,
+  splitStop,
+  staysAt,
+  type Loop,
+  type LoopStop,
+  type LoopWait
+} from '../../shared/loops';
 import type { RoomId } from '../../shared/world';
 import { tuning } from '../app/tuning';
 
@@ -35,7 +44,10 @@ export class LoopStay {
   ): number | null {
     this.forget();
     const stop = loop.stops[index];
-    if (stop === undefined || !hasStay(loop)) return null;
+    if (stop === undefined) return null;
+    if (loop.arriveAfter !== undefined && !hasStay(loop))
+      return this.awaitBoss(loop, stop, cleared, now);
+    if (!hasStay(loop)) return null;
     if (staysAt(stop, loop.stops)) {
       const due = nextDue(loop, cleared);
       if (due === null) return null;
@@ -47,6 +59,27 @@ export class LoopStay {
     if (stop.every === undefined) return null;
     // The stated regen is the earliest the room refills; the server's pass comes up to a minute later.
     const stand = Math.max(tuning().loop.stayAwaitSeconds, stop.linger ?? 0) * 1000;
+    this.wait = { kind: 'regen', until: now + stand, stop: splitStop(stop).name };
+    return stand;
+  }
+
+  /**
+   * A loop with `arriveAfter` at a clocked stop: stand until `arriveAfter` past
+   * its clock, no longer than `loop.clockedWaitSeconds` of it, and then
+   * `loop.stayAwaitSeconds` more, since the stated regen is the earliest the
+   * room refills. A kill there ends the wait (`cleared`).
+   */
+  private awaitBoss(
+    loop: Loop,
+    stop: LoopStop,
+    cleared: ReadonlyMap<string, number>,
+    now: number
+  ): number | null {
+    const due = arrivalDue(stop, cleared, (loop.arriveAfter ?? 0) * 1000);
+    if (due === null) return null;
+    const { stayAwaitSeconds, clockedWaitSeconds } = tuning().loop;
+    const early = Math.min(Math.max(0, due - now), clockedWaitSeconds * 1000);
+    const stand = early + Math.max(stayAwaitSeconds, stop.linger ?? 0) * 1000;
     this.wait = { kind: 'regen', until: now + stand, stop: splitStop(stop).name };
     return stand;
   }

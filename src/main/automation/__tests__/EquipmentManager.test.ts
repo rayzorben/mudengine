@@ -18,6 +18,7 @@ import { UNKNOWN_WEARER, type GearSet, type RestFor } from '../../../shared/gear
 import { DEFAULT_GEAR_WEIGHTS } from '../../../shared/gearWeighing';
 import { classifyOccupant } from '../../../shared/mobs';
 import { domainOf, type Block } from '../../../shared/blocks';
+import type { PlaceItem } from '../../../shared/placeGear';
 
 const automation: AutomationConfig = {
   ...DEFAULT_CONFIG.automation,
@@ -85,7 +86,7 @@ const sources = (over: Partial<EquipmentSources> = {}): EquipmentSources => ({
   handsOf: (name) => (name === 'nexus spear' ? 2 : 1),
   opensWithBackstab: () => false,
   yieldSwap: () => null,
-  exposureAt: () => ({ hits: {}, from: {} }),
+  exposureAt: () => ({ hits: {}, from: {}, roomSpell: null }),
   weighing: () => ({ weights: DEFAULT_GEAR_WEIGHTS, casts: true, sneaks: false }),
   placeItem: () => null,
   restFor: () => null,
@@ -1148,8 +1149,12 @@ describe('the armour the room calls for', () => {
     slotOf: (name) => (name in TUNICS ? 'Torso' : (SLOTS[name] ?? null)),
     exposureAt: (room) =>
       room === '1/2'
-        ? { hits: { fire }, from: { fire: [{ kind: 'room', spell: 'desert heat' }] } }
-        : { hits: {}, from: {} },
+        ? {
+            hits: { fire },
+            from: { fire: [{ kind: 'room', spell: 'desert heat' }] },
+            roomSpell: null
+          }
+        : { hits: {}, from: {}, roomSpell: null },
     placeItem: (item) => {
       const row = TUNICS[item.name];
       return row === undefined
@@ -1159,7 +1164,8 @@ describe('the armour the room calls for', () => {
             slot: 'torso',
             equipped: item.equipped,
             abilities: [[RESIST_FIRE, row.fire]],
-            armour: { ac: row.ac, dr: 0 }
+            armour: { ac: row.ac, dr: 0 },
+            negates: []
           };
     }
   });
@@ -1181,6 +1187,55 @@ describe('the armour the room calls for', () => {
       false
     );
     expect(sent).toEqual(['wear skirts of flame', 'wear leather tunic']);
+  });
+
+  /* Soul, 2026-12-18: Misty Bog's swamp poison, which swamp boots negate, on the way to the giant two-headed troll. */
+  it('wears the boots that negate the bog’s poison there, whatever they give up, and the old pair back outside', () => {
+    const BOOTS: Record<string, PlaceItem> = {
+      'starsteel boots': {
+        name: 'starsteel boots',
+        slot: 'feet',
+        equipped: false,
+        abilities: [],
+        armour: { ac: 40, dr: 3 },
+        negates: []
+      },
+      'swamp boots': {
+        name: 'swamp boots',
+        slot: 'feet',
+        equipped: false,
+        abilities: [],
+        armour: { ac: 10, dr: 1 },
+        negates: [485]
+      }
+    };
+    const manager = make(noSets, {
+      slotOf: (name) => (name in BOOTS ? 'Feet' : (SLOTS[name] ?? null)),
+      exposureAt: (room) => ({
+        hits: {},
+        from: {},
+        roomSpell: room === '6/530' ? { id: 485, name: 'swamp poison' } : null
+      }),
+      placeItem: (item) => {
+        const row = BOOTS[item.name];
+        return row === undefined ? null : { ...row, equipped: item.equipped };
+      }
+    });
+    manager.onCharacter(
+      at(6, 530, [worn('starsteel boots', 'Feet'), carried('swamp boots')]),
+      false
+    );
+    expect(sent).toEqual(['wear swamp boots']);
+    manager.onCharacter(
+      at(6, 530, [carried('starsteel boots'), worn('swamp boots', 'Feet')]),
+      false
+    );
+    expect(sent).toEqual(['wear swamp boots']);
+    manager.onCharacter(
+      at(6, 529, [carried('starsteel boots'), worn('swamp boots', 'Feet')]),
+      false
+    );
+    expect(sent).toEqual(['wear swamp boots', 'wear starsteel boots']);
   });
 
   it('keeps the resisting tunic on while it stands in the room', () => {
@@ -1310,8 +1365,12 @@ describe('the armour the room calls for', () => {
       ...placeSources(0),
       exposureAt: (_room, monsters) =>
         monsters.some((mob) => mob.name === 'fire imp')
-          ? { hits: { fire: 20 }, from: { fire: [{ kind: 'mob', name: 'fire imp' }] } }
-          : { hits: {}, from: {} }
+          ? {
+              hits: { fire: 20 },
+              from: { fire: [{ kind: 'mob', name: 'fire imp' }] },
+              roomSpell: null
+            }
+          : { hits: {}, from: {}, roomSpell: null }
     });
     const withImp = (items: CarriedItem[]): CharacterState => {
       const state = at(1, 5, items);

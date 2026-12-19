@@ -93,6 +93,14 @@ describe('parseInstruction', () => {
     expect(r?.commands).toEqual(['go crimson', 'enter crimson', 'go crimson portal']);
   });
 
+  it('reads a fare written after a Text exit, in gold, and keeps it out of the command', () => {
+    // Stock 16/637's wellspring takes a runic coin a trip (the user, 2026-12-18);
+    // room-corrections.csv writes it, since no export carries it.
+    const r = parseInstruction('Text: go wellspring [Toll: 10000]');
+    expect(r?.commands).toEqual(['go wellspring']);
+    expect(r?.gates).toEqual([{ kind: 'copper', copper: 1_000_000 }]);
+  });
+
   it('reads trap damage', () => {
     expect(parseInstruction('Trap, 30 damage')).toMatchObject({ kind: 'trap', damage: 30 });
   });

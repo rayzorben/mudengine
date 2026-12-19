@@ -614,7 +614,7 @@ function LoopBuilderCard({
   );
   const stashNames = useMemo(() => stash.items.map((row) => row.name), [stash.items]);
   const centreRoom = map.cells.find((cell) => cell.id === centre);
-  const avoidHere =
+  const drawerHere =
     centreRoom === undefined || picks.includes(centreRoom.id)
       ? null
       : `${centreRoom.name} ${centreRoom.id}`;
@@ -1027,13 +1027,50 @@ function LoopBuilderCard({
             {planFailed !== null && <div className="route-refused">{planFailed}</div>}
           </div>
 
+          {Object.values(regens).some((seconds) => seconds > 0) && (
+            <label className="builder-linger" title={t('cards.builder.arriveAfterTitle')}>
+              <span className="quiet">{t('cards.builder.arriveAfter')}</span>
+              <CountInput
+                className="number"
+                label={t('cards.builder.arriveAfterAria')}
+                onCommit={(seconds) =>
+                  edit('beside', (held) => {
+                    const { arriveAfter: _was, ...rest } = held;
+                    return seconds > 0 ? { ...rest, arriveAfter: seconds } : rest;
+                  })
+                }
+                value={beside.arriveAfter ?? 0}
+              />
+            </label>
+          )}
+          <label className="builder-linger" title={t('cards.builder.passBelowTitle')}>
+            <span className="quiet">{t('cards.builder.passBelow')}</span>
+            <CountInput
+              className="number"
+              label={t('cards.builder.passBelowAria')}
+              onCommit={(perHour) =>
+                edit('beside', (held) => {
+                  const { passBelow: _was, ...rest } = held;
+                  return perHour > 0 ? { ...rest, passBelow: perHour } : rest;
+                })
+              }
+              value={beside.passBelow ?? 0}
+            />
+          </label>
           <BuilderDrawer
             avoid={beside.avoid ?? []}
-            here={avoidHere}
+            here={drawerHere}
             onAvoid={(next) =>
               edit('beside', (held) => {
                 const { avoid: _was, ...rest } = held;
                 return next.length > 0 ? { ...rest, avoid: next } : rest;
+              })
+            }
+            through={beside.passThrough ?? []}
+            onThrough={(next) =>
+              edit('beside', (held) => {
+                const { passThrough: _was, ...rest } = held;
+                return next.length > 0 ? { ...rest, passThrough: next } : rest;
               })
             }
             saveStash={saveStash}

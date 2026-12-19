@@ -6,6 +6,9 @@
  * any set the player wrote for the situation. The choice is `placeChoice`'s
  * and pure.
  *
+ * A carried item that negates the room's own spell goes on there as well,
+ * ahead of a resistance in the same slot (`negatingChoice`).
+ *
  * Room-spell areas are contiguous (98% of their rooms have every exit into
  * the same element, `todo/69-element-census.txt`), so dressing room by room
  * swaps at the edge of one and not in the middle.
@@ -16,6 +19,7 @@ import type { PlaceKept, PlaceLayer, PlaceSource } from '../../shared/gear';
 import { tradeWords, type GearWeighing } from '../../shared/gearWeighing';
 import { sameItem } from '../../shared/items';
 import {
+  negatingChoice,
   placeChoice,
   sourcesResisted,
   type PlaceExposure,
@@ -120,11 +124,19 @@ export class PlaceGear {
       exposure === null
         ? { wear: new Map<string, string>(), refused: [] }
         : placeChoice(exposure.hits, baseline, minSaved, this.sources.weighing());
-    const wear = choice.wear;
+    const negating =
+      exposure === null ? new Map<string, string>() : negatingChoice(exposure.roomSpell, baseline);
+    const wear = new Map([...choice.wear, ...negating]);
     const chosen = items.filter((item) =>
       [...wear.values()].some((name) => sameItem(item.name, name))
     );
-    const against = exposure === null ? [] : sourcesResisted(exposure, chosen);
+    const resisted = exposure === null ? [] : sourcesResisted(exposure, chosen);
+    const negated = negating.size > 0 ? (exposure?.roomSpell ?? null) : null;
+    const against =
+      negated === null ||
+      resisted.some((source) => source.kind === 'room' && source.spell === negated.name)
+        ? resisted
+        : [...resisted, { kind: 'room' as const, spell: negated.name }];
     const kept: PlaceKept[] =
       exposure === null
         ? []

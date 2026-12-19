@@ -117,7 +117,11 @@ const PROBLEM_TEXT: Record<LoopProblemCode, (detail: Record<string, string | num
   commandMoves: (d) => t('cards.builder.problem.commandMoves', d),
   avoid: () => t('cards.builder.problem.avoid'),
   avoidStop: (d) => t('cards.builder.problem.avoidStop', d),
+  throughStop: (d) => t('cards.builder.problem.throughStop', d),
   avoidWalked: () => t('cards.builder.problem.avoidWalked'),
+  arriveAfter: () => t('cards.builder.problem.arriveAfter'),
+  passThrough: () => t('cards.builder.problem.passThrough'),
+  passBelow: () => t('cards.builder.problem.passBelow'),
   sameRoom: (d) => t('cards.builder.problem.sameRoom', d),
   roomSeveral: () => t('cards.builder.problem.roomSeveral'),
   roomNone: () => t('cards.builder.problem.roomNone'),
@@ -137,6 +141,9 @@ const KEY_INFO: Record<(typeof LOOP_KEYS)[number] | (typeof STOP_KEYS)[number], 
   prefer: () => t('cards.builder.yaml.key.prefer'),
   stops: () => t('cards.builder.yaml.key.stops'),
   avoid: () => t('cards.builder.yaml.key.avoid'),
+  arriveAfter: () => t('cards.builder.yaml.key.arriveAfter'),
+  passThrough: () => t('cards.builder.yaml.key.passThrough'),
+  passBelow: () => t('cards.builder.yaml.key.passBelow'),
   room: () => t('cards.builder.yaml.key.room'),
   linger: () => t('cards.builder.yaml.key.linger'),
   every: () => t('cards.builder.yaml.key.every'),
@@ -206,12 +213,12 @@ export function offersAt(
       ? null
       : { from, offers: values.map((label) => ({ label, kind: 'value' })) };
   }
-  // A room in a list under `stops:` or `avoid:`, written bare.
+  // A room in a list under `stops:`, `avoid:` or `passThrough:`, written bare.
   const listed = /^\s*-\s+['"]?([^:{}'"]*)$/.exec(before);
   if (listed !== null && /^\s+-/.test(before)) {
     const typed = listed[1] ?? '';
     const parent = parentKey(text, lineStart);
-    if (parent === 'avoid' || parent === 'stops') {
+    if (parent === 'avoid' || parent === 'passThrough' || parent === 'stops') {
       return { from: at - typed.length, offers: rooms(known.rooms) };
     }
   }

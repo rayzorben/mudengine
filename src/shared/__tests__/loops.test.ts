@@ -5,6 +5,7 @@ import {
   dueStop,
   expRateSince,
   loopCategory,
+  loopRecord,
   matchLoop,
   matchLoopIn,
   matchStop,
@@ -194,6 +195,67 @@ describe('which stop is worth walking to', () => {
     const next = dueStop(clocked, 2, true, cleared, at(40));
     expect(next.index).toBe(1);
     expect(next.lapped).toBe(true);
+  });
+
+  /* A boss loop (`arriveAfter`): a lobster ring R1, R2 with two bosses on hour
+     clocks. The lap leaves the ring for a boss once the walk there would land
+     two minutes past its clock, and goes home when the next boss is not near. */
+  describe('in a loop with arriveAfter', () => {
+    const bosses: Loop = {
+      name: 'b',
+      arriveAfter: 120,
+      stops: [
+        { room: 'R1' },
+        { room: 'R2' },
+        { room: 'X', every: 3600 },
+        { room: 'Y', every: 3600 }
+      ]
+    };
+    const timing = (leadSeconds: number, slackSeconds = 600) => ({
+      afterMs: 120_000,
+      slackMs: slackSeconds * 1000,
+      lead: () => leadSeconds * 1000
+    });
+
+    it('stays on the ring while the walk would arrive too early', () => {
+      const cleared = new Map([
+        ['X', at(0)],
+        ['Y', at(0)]
+      ]);
+      // X is due at 3600, to be stood in at 3720; a 300 s walk leaves at 3420.
+      expect(dueStop(bosses, 0, true, cleared, at(3400), false, timing(300)).index).toBe(1);
+    });
+
+    it('leaves the ring for the boss once the walk lands two minutes after its clock', () => {
+      const cleared = new Map([
+        ['X', at(0)],
+        ['Y', at(0)]
+      ]);
+      expect(dueStop(bosses, 0, true, cleared, at(3420), false, timing(300))).toEqual({
+        index: 2,
+        forward: true,
+        lapped: false
+      });
+    });
+
+    it('walks on to the next boss when it is back within the wait, and home when it is not', () => {
+      const soon = new Map([
+        ['X', at(3700)],
+        ['Y', at(500)]
+      ]);
+      // At X at 3800: Y stands at 4220, 100 s away, inside the ten minutes.
+      expect(dueStop(bosses, 2, true, soon, at(3800), false, timing(100)).index).toBe(3);
+      const late = new Map([
+        ['X', at(3700)],
+        ['Y', at(3000)]
+      ]);
+      // Y stands at 6720: home to R1.
+      expect(dueStop(bosses, 2, true, late, at(3800), false, timing(100)).index).toBe(0);
+    });
+
+    it('takes a boss never killed at once, as the first lap does', () => {
+      expect(dueStop(bosses, 0, true, new Map(), at(0), false, timing(300)).index).toBe(2);
+    });
   });
 
   /* A bounce loop still bounces: the walking order is `nextStop`'s own. */
@@ -650,6 +712,36 @@ describe('a loop file read for the builder', () => {
     const { loop } = readLoop(value);
     expect(loop?.stops[0]?.rest).toBeUndefined();
     expect(loop?.stops[1]?.commands).toEqual(['search']);
+  });
+
+  /* Soul's boss loop (2026-12-18): out to each boss two minutes after its
+     clock, and straight through the snake temple on the way home. */
+  it('reads, compares and writes a boss loop', () => {
+    const value = {
+      name: 'Reef bosses',
+      stops: ['Lagoon, Reef 16/585', { room: 'Sandbar 16/287', every: 10_800 }],
+      arriveAfter: 120,
+      passThrough: ['Abandoned Temple, Hallway 16/1407']
+    };
+    const { loop, problems } = readLoop(value);
+    expect(problems).toEqual([]);
+    expect(loop).toMatchObject({
+      arriveAfter: 120,
+      passThrough: ['Abandoned Temple, Hallway 16/1407']
+    });
+    expect(loopRecord(loop!)).toMatchObject({ arriveAfter: 120, passThrough: value.passThrough });
+    expect(sameLoop(loop!, { ...loop!, arriveAfter: 60 })).toBe(false);
+    expect(sameLoop(loop!, { ...loop!, passThrough: [] })).toBe(false);
+    expect(readLoop({ ...value, arriveAfter: 0, passBelow: 0 }).loop).not.toHaveProperty(
+      'arriveAfter'
+    );
+    expect(codes({ ...value, passThrough: ['Sandbar 16/287'] })).toEqual([
+      'passThrough.0:throughStop'
+    ]);
+    expect(codes({ ...value, arriveAfter: -1, passThrough: 'temple' })).toEqual([
+      'passThrough:passThrough',
+      'arriveAfter:arriveAfter'
+    ]);
   });
 
   it('warns where a value restates what every room does', () => {

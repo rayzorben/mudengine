@@ -120,7 +120,7 @@ import { remoteRegistry } from './remoteRegistry';
 import { trainTrip } from './trainPlanner';
 import { huntPlanner } from './huntPlanner';
 import { legPlanner, stopErrandLeg } from './legPlanner';
-import { lapWalk, stopLeg } from './stopLeg';
+import { loopPlanner } from './loopPlanner';
 import { lightEvents, lightRemoteEvents } from './lightEvents';
 import { lightPlanner } from './lightPlanner';
 import { outgrownTrip } from './outgrownPlanner';
@@ -154,6 +154,7 @@ import {
 import { NO_RECORD, type CharacterRecord, type KeptRoom } from '../../shared/belongings';
 import type { FledEntry } from '../../shared/fled';
 import { NO_FIGHTS, type FightSink } from '../../shared/fights';
+import type { KillsOf } from '../../shared/mapPiece';
 import { NO_HARM, type HarmSink } from '../../shared/harm';
 import type { Discovery, RealmMemory } from '../../shared/memory';
 import { NO_FINDS, type Find, type RealmFinds } from '../../shared/finds';
@@ -249,6 +250,8 @@ export interface SessionDeps {
   readonly memory?: RealmMemory;
   /** Where fights are written down; absent in tests and with `logging.fights` off (`shared/fights.ts`). */
   readonly fights?: FightSink;
+  /** This character's last kill of each monster, from the fight log; absent likewise. */
+  readonly kills?: KillsOf;
   /** What each monster did to the character, kept beside the fights and absent likewise (todo 26). */
   readonly harm?: HarmSink;
   /** What the realm knows about its other players, shared by address; knowing nothing in tests. */
@@ -772,7 +775,8 @@ export class SessionManager {
     const realmSpeed = (): number => this.errands.realmSpeed;
     const fled = (): readonly FledEntry[] => this.belongings.recallFled();
     // Under a timed spell the way in cast, the walk moves and nothing else does (todo 104).
-    const moveOnly = (state: CharacterState): boolean => this.passage.over(state) !== null;
+    const moveOnly = (state: CharacterState): boolean =>
+      this.passage.over(state) !== null || this.loops.runsThrough(state);
     const moveInFlight = (): boolean => this.tracker.pendingMoves > 0;
     this.routines = new Routines(automation, this.queue, {
       ...{ notice, onTheGround, portraits, roomLook: sink.roomLook, moveInFlight },
@@ -1328,37 +1332,17 @@ export class SessionManager {
      * command — holds for a loop too. What the loop adds is where to go next.
      */
     this.loops = new LoopRunner(
-      {
-        routeTo: (stop, kind, avoided) =>
-          stopLeg({ tracker: this.tracker, errands: this.errands }, stop, kind, avoided),
-        onLeg: (from, to) => this.errands.standsOnLeg(from, to),
-        walk: (route, kind, whileFighting) =>
-          lapWalk(this.walker, this.tracker.current, route, kind, whileFighting),
+      loopPlanner({
+        tracker: this.tracker,
+        errands: this.errands,
+        walker: this.walker,
+        recovery: this.recovery,
         moveInFlight,
-        // A rest this client asked for a millisecond ago. The lap waits a beat
-        // rather than stepping into it — see `Recovery.restInFlight`, todo 14.
-        restInFlight: () => this.recovery.restInFlight,
-        // Another walk is running this character: a `safe-haven` retreat, the only one while held.
-        walking: () => this.walker.walking,
-        here: (stop) => {
-          const here = this.tracker.current.room;
-          const found = this.errands.findStop(stop);
-          if (typeof found === 'string') return false;
-          return here.map === found.map && here.number === found.room;
-        },
-        /*
-         * Where a stop is, for the map to mark the places the lap still owes.
-         *
-         * The same resolution `routeTo` walks by, so the mark and the walk
-         * cannot disagree about which of the thirteen Town Gates a stop means
-         * — and a name the realm refuses to settle draws nothing rather than
-         * putting a ring on the first candidate.
-         */
-        roomOf: (stop) => this.errands.stopRoom(stop),
-        // Where the character stands as the lap stops (`LoopRunner.stoppedIn`).
-        hereNow: () => roomAddress(this.tracker.current.room),
-        onTheGround
-      },
+        onTheGround,
+        world: () => this.world ?? null,
+        ...{ combat: this.combat, realmSpeed },
+        ...(deps.kills === undefined ? {} : { kills: deps.kills })
+      }),
       {
         /*
          * Where would earn more, for the low-experience stop (todo 05). Asked
@@ -2725,7 +2709,7 @@ export class SessionManager {
       const passage = this.passage.over(state);
       this.passage.note(passage);
       this.keptMoving.note(state);
-      const moveOnly = passage !== null;
+      const moveOnly = passage !== null || this.loops.runsThrough(state);
       this.combat.noteMoveOnly(moveOnly);
       this.routines.onCharacter(state);
       this.rowOverrides.onCharacter(state);

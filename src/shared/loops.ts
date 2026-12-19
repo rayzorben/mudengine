@@ -185,6 +185,34 @@ export interface Loop {
    * than the realm). Where no other way exists, the leg walks through.
    */
   avoid?: readonly string[];
+  /**
+   * Seconds after a clocked stop is due to reach it, for a loop of bosses
+   * round a hunting ring (the user, 2026-12-18: Soul's lobsters, out to each
+   * boss about two minutes after it is back). With it, a clocked stop is left
+   * for as soon as the walk there would land this long after its clock, from
+   * whichever stop the lap stands at, ahead of the stops with no clock; away
+   * from those, a clocked stop due within `loop.clockedWaitSeconds` of the
+   * arrival is walked to and waited at. Absent, the clocks work as `dueStop`
+   * says and a stop is walked to in order once due; 0 is read as absent.
+   */
+  arriveAfter?: number;
+  /**
+   * Rooms this loop's legs walk straight through, by the same spelling as a
+   * stop: nothing is fought, rested, looted or searched there, a monster that
+   * swings is walked away from, and the lap goes on (the user, 2026-12-18: the
+   * snake temple on Soul's way back to the reef, the one way in below level
+   * 50). Auto-combat's move-only state, as in a timed passage.
+   */
+  passThrough?: readonly string[];
+  /**
+   * Experience an hour of fighting: on this loop's legs, a room whose every
+   * monster pays less than this for the rounds it takes is walked past, as a
+   * pass-through room is (the user, 2026-12-18: Soul's way out to his bosses,
+   * where a forest spider costs more time than it pays against the lobsters'
+   * 420k an hour). A monster whose pay or rounds are unknown is fought. The
+   * rest a fight costs is not counted.
+   */
+  passBelow?: number;
 }
 
 /** A stop's options beside its room and clock, as the builder holds them by room. */
@@ -198,7 +226,10 @@ export const LOOP_KEYS = [
   'bounce',
   'prefer',
   'stops',
-  'avoid'
+  'avoid',
+  'arriveAfter',
+  'passThrough',
+  'passBelow'
 ] as const;
 /** The keys a stop may state, in the order a file writes them. */
 export const STOP_KEYS = [
@@ -397,6 +428,9 @@ function crossChecks(loop: Loop, report: ProblemReport): void {
   (loop.avoid ?? []).forEach((room, at) => {
     if (stopRooms.has(room)) report(loopProblem(['avoid', at], 'avoidStop', { room }));
   });
+  (loop.passThrough ?? []).forEach((room, at) => {
+    if (stopRooms.has(room)) report(loopProblem(['passThrough', at], 'throughStop', { room }));
+  });
   loop.stops.forEach((stop, at) => {
     if (at > 0 && loop.stops[at - 1]?.room === stop.room) {
       report(loopProblem(['stops', at, 'room'], 'sameRoom', { stop: at + 1 }));
@@ -429,7 +463,10 @@ function loopFrom(
    */
   const stated = text(record, 'category', report);
   const pathFile = text(record, 'pathFile', report);
-  const avoid = rooms(record['avoid'], report);
+  const avoid = rooms(record, 'avoid', report);
+  const passThrough = rooms(record, 'passThrough', report);
+  const arriveAfter = count(record, 'arriveAfter', report);
+  const passBelow = count(record, 'passBelow', report);
   return {
     name,
     stops,
@@ -437,8 +474,38 @@ function loopFrom(
     ...(flag(record, 'prefer', report) ? { prefer: true } : {}),
     category: stated.length > 0 ? stated : loopCategory(name),
     ...(pathFile.length > 0 ? { pathFile } : {}),
-    ...(avoid.length > 0 ? { avoid } : {})
+    ...(avoid.length > 0 ? { avoid } : {}),
+    ...(arriveAfter === undefined ? {} : { arriveAfter }),
+    ...(passThrough.length > 0 ? { passThrough } : {}),
+    ...(passBelow === undefined ? {} : { passBelow })
   };
+}
+
+/**
+ * A count in a loop file (seconds, exp): well formed when absent or a number
+ * from 0 to `ceiling`; read only above 0, rounded and capped, since 0 is off.
+ */
+function countIn(
+  value: unknown,
+  ceiling = Infinity
+): { wellFormed: boolean; read: number | undefined } {
+  if (value === undefined) return { wellFormed: true, read: undefined };
+  const number = typeof value === 'number' && Number.isFinite(value) ? value : null;
+  return {
+    wellFormed: number !== null && number >= 0 && number <= ceiling,
+    read: number !== null && number > 0 ? Math.min(ceiling, Math.round(number)) : undefined
+  };
+}
+
+/** A loop-wide count (`arriveAfter`, `passBelow`), reported by its own key where malformed. */
+function count(
+  record: Record<string, unknown>,
+  key: 'arriveAfter' | 'passBelow',
+  report: ProblemReport
+): number | undefined {
+  const { wellFormed, read } = countIn(record[key]);
+  if (!wellFormed) report(loopProblem([key], key));
+  return read;
 }
 
 function flag(record: Record<string, unknown>, key: string, report: ProblemReport): boolean {
@@ -454,16 +521,22 @@ function text(record: Record<string, unknown>, key: string, report: ProblemRepor
   return typeof value === 'string' ? value.trim() : '';
 }
 
-function rooms(value: unknown, report: ProblemReport): string[] {
+/** A loop's list of rooms (`avoid`, `passThrough`), each by a stop's spelling. */
+function rooms(
+  record: Record<string, unknown>,
+  key: 'avoid' | 'passThrough',
+  report: ProblemReport
+): string[] {
+  const value = record[key];
   if (value === undefined) return [];
   if (!Array.isArray(value)) {
-    report(loopProblem(['avoid'], 'avoid'));
+    report(loopProblem([key], key));
     return [];
   }
   const found: string[] = [];
   value.forEach((entry, at) => {
     const room = typeof entry === 'string' ? entry.trim() : '';
-    if (room.length === 0) report(loopProblem(['avoid', at], 'avoid'));
+    if (room.length === 0) report(loopProblem([key, at], key));
     else found.push(room);
   });
   return found;
@@ -545,6 +618,9 @@ export function sameLoop(loop: Loop, other: Loop): boolean {
   if (loop.category !== other.category) return false;
   if (loop.pathFile !== other.pathFile) return false;
   if ((loop.avoid ?? []).join('\n') !== (other.avoid ?? []).join('\n')) return false;
+  if (loop.arriveAfter !== other.arriveAfter) return false;
+  if ((loop.passThrough ?? []).join('\n') !== (other.passThrough ?? []).join('\n')) return false;
+  if (loop.passBelow !== other.passBelow) return false;
   if (loop.stops.length !== other.stops.length) return false;
   // Every key a stop states, through the record a file is written from, so a
   // new key is compared the moment it is written (`writeLoops` skips a file
@@ -575,7 +651,12 @@ export function loopRecord<R = string>(
       const record = stopRecord(stop);
       return typeof record === 'string' ? room(record) : { ...record, room: room(stop.room) };
     }),
-    ...(loop.avoid === undefined || loop.avoid.length === 0 ? {} : { avoid: loop.avoid.map(room) })
+    ...(loop.avoid === undefined || loop.avoid.length === 0 ? {} : { avoid: loop.avoid.map(room) }),
+    ...(loop.arriveAfter === undefined ? {} : { arriveAfter: loop.arriveAfter }),
+    ...(loop.passThrough === undefined || loop.passThrough.length === 0
+      ? {}
+      : { passThrough: loop.passThrough.map(room) }),
+    ...(loop.passBelow === undefined ? {} : { passBelow: loop.passBelow })
   };
 }
 
@@ -640,17 +721,15 @@ function stopFrom(entry: unknown, at: number, report: ProblemReport): LoopStop |
   }
   const { linger, every, stay, rest, stash, attack, stopBefore, commands } = record;
   const seconds = (key: string, value: unknown, ceiling: number): number | undefined => {
-    if (value === undefined) return undefined;
-    if (typeof value !== 'number' || !Number.isFinite(value) || value < 0 || value > ceiling) {
+    const { wellFormed, read } = countIn(value, ceiling);
+    if (!wellFormed) {
       report(
         key === 'linger'
           ? loopProblem(here(key), 'linger', { max: ceiling })
           : loopProblem(here(key), 'every')
       );
     }
-    return typeof value === 'number' && Number.isFinite(value) && value > 0
-      ? Math.min(ceiling, Math.round(value))
-      : undefined;
+    return read;
   };
   const lingerSeconds = seconds('linger', linger, LINGER_MAX_SECONDS);
   /*
@@ -921,6 +1000,12 @@ export function nextStop(
  * stop — the lap counter's own question, answered here because a skipped stop
  * must not count as a visit and the scan is the only thing that knows which
  * stops were passed over.
+ *
+ * With `timing` (a loop stating `arriveAfter`), a clocked stop is due once the
+ * walk there would land `afterMs` past its clock, and the first such stop in
+ * walking order comes before any stop with no clock: the lap leaves its ring
+ * for the boss. Standing at a clocked stop, `slackMs` more is allowed, so the
+ * next boss along is walked to and waited at rather than gone home from.
  */
 export function dueStop(
   loop: Loop,
@@ -929,8 +1014,13 @@ export function dueStop(
   cleared: ReadonlyMap<string, number>,
   now: number,
   /** Leaving a `stay`: only a stop with a clock is walked to, since the stay ended for one. */
-  clockedOnly = false
+  clockedOnly = false,
+  timing: StopTiming | null = null
 ): { index: number; forward: boolean; lapped: boolean } {
+  if (timing !== null) {
+    const ahead = clockedAhead(loop, index, forward, cleared, now, timing);
+    if (ahead !== null) return ahead;
+  }
   let at = { index, forward };
   let lapped = false;
   let soonest: { index: number; forward: boolean; lapped: boolean; due: number } | null = null;
@@ -950,9 +1040,10 @@ export function dueStop(
       return { ...at, lapped };
     }
     const last = cleared.get(stop.room);
-    if (last === undefined) return { ...at, lapped };
-    const due = last + stop.every * 1000;
-    if (due <= now) return { ...at, lapped };
+    // Under `timing` a clocked stop that is due was taken above.
+    if (last === undefined && timing === null) return { ...at, lapped };
+    const due = (last ?? now) + stop.every * 1000;
+    if (due <= now && timing === null) return { ...at, lapped };
     if (soonest === null || due < soonest.due) soonest = { ...at, lapped, due };
   }
   if (soonest !== null)
@@ -960,6 +1051,55 @@ export function dueStop(
   // A loop with no stops at all: there is nowhere to go and the caller's own
   // `reasonStopMissing` is what says so. Every other shape has answered above.
   return { index, forward, lapped: false };
+}
+
+/** How a loop with `arriveAfter` times its clocked stops (`dueStop`). */
+export interface StopTiming {
+  /** `Loop.arriveAfter`, in milliseconds. */
+  afterMs: number;
+  /** How long the walk from here to the stop at `index` takes, ms; null where unknown, taken as none. */
+  lead(index: number): number | null;
+  /** How far ahead of its time a clocked stop is walked to from another clocked stop, ms. */
+  slackMs: number;
+}
+
+/** When the lap should be at a clocked stop: `afterMs` past its clock; a stop never cleared is due now. */
+export function arrivalDue(
+  stop: LoopStop,
+  cleared: ReadonlyMap<string, number>,
+  afterMs: number
+): number | null {
+  if (stop.every === undefined) return null;
+  const last = cleared.get(stop.room);
+  return last === undefined ? 0 : last + stop.every * 1000 + afterMs;
+}
+
+/** The first clocked stop in walking order whose walk should start now, or null (`dueStop` under `timing`). */
+function clockedAhead(
+  loop: Loop,
+  index: number,
+  forward: boolean,
+  cleared: ReadonlyMap<string, number>,
+  now: number,
+  timing: StopTiming
+): { index: number; forward: boolean; lapped: boolean } | null {
+  const slack = loop.stops[index]?.every === undefined ? 0 : timing.slackMs;
+  let at = { index, forward };
+  let lapped = false;
+  for (let step = 0; step < loop.stops.length; step += 1) {
+    const was = at.index;
+    const next = nextStop(loop, at.index, at.forward);
+    if ((loop.bounce && was === loop.stops.length - 1) || (!loop.bounce && next.index === 0)) {
+      lapped = true;
+    }
+    at = next;
+    const stop = loop.stops[at.index];
+    if (stop === undefined || at.index === index) continue;
+    const arrive = arrivalDue(stop, cleared, timing.afterMs);
+    if (arrive === null) continue;
+    if (arrive - (timing.lead(at.index) ?? 0) <= now + slack) return { ...at, lapped };
+  }
+  return null;
 }
 
 /**
@@ -1232,7 +1372,7 @@ export interface StopTimings {
   /** Each stop's other options, by room (`StopOptions`). */
   options: Record<RoomId, StopOptions>;
   /** What the loop states beside its stops that the builder keeps as read. */
-  beside: Pick<Loop, 'avoid' | 'pathFile'>;
+  beside: Pick<Loop, 'avoid' | 'pathFile' | 'arriveAfter' | 'passThrough' | 'passBelow'>;
 }
 
 export type MegamudRefusal = 'header' | 'start' | 'steps' | 'tiny';

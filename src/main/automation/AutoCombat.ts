@@ -151,6 +151,7 @@ import { BossFlags } from './BossFlags';
 import { NoEffect } from './NoEffect';
 import { AttackLast, type Reattack } from './AttackLast';
 import { DeathLook } from './DeathLook';
+import type { FightFigures } from '../../shared/runPast';
 
 /**
  * `notice`, and `needBook` — the spellbook never read while *Auto Choose Best
@@ -1677,6 +1678,22 @@ export class AutoCombat implements SessionModule {
     return rounds.from === 'bound'
       ? t('automation.combat.costBound', figures)
       : t('automation.combat.costEstimate', figures);
+  }
+
+  /**
+   * Each monster here that could be fought, with what it pays and the rounds it
+   * takes (`verdicts`, the reading `choose` ranks on): what a loop's leg weighs
+   * a room by to walk past it (`runPast.ts` › `payingUnder`). Asked only on a leg with a line set.
+   */
+  fightFigures(state: CharacterState): FightFigures[] {
+    const mobs = state.room.occupants.filter((who) => canBeFought(who));
+    if (mobs.length === 0) return [];
+    const verdicts = this.verdictsOf(state, mobs, mobs);
+    return mobs.map((who, index) => ({
+      name: who.name,
+      exp: who.mob?.experience ?? null,
+      rounds: verdicts[index]?.rounds?.value ?? null
+    }));
   }
 
   /**

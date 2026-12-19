@@ -1,7 +1,7 @@
 /**
  * The realm's half of the armour a room calls for (todo 69): what a room
  * deals by element, off its own spell and the monsters standing in it, a
- * carried item's resistances, slot and armour, and the gear weights a swap
+ * carried item's resistances, negations, slot and armour, and the gear weights a swap
  * may not give up. Out of `Errands` so the session wires one call; the
  * choice is `shared/placeGear.ts`.
  */
@@ -38,7 +38,9 @@ export function placeReads(
         slot: slot.toLowerCase(),
         equipped: item.equipped,
         abilities: row.abilities,
-        armour: row.armour === undefined ? null : { ac: row.armour.ac ?? 0, dr: row.armour.dr ?? 0 }
+        armour:
+          row.armour === undefined ? null : { ac: row.armour.ac ?? 0, dr: row.armour.dr ?? 0 },
+        negates: row.negates ?? []
       };
     }
   };

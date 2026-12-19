@@ -101,7 +101,7 @@ const CEILINGS: Readonly<Record<string, number>> = {
   // Lowered by `restsHidden`, out to `stealthEvents.ts`, as the sneak give-up came (2026-12-12).
   // Lowered by one `changed` for the switches, the attendance and the macros, as the exp pace came (2026-12-15).
   // Lowered by `reconsider`'s comment, condensed as the heal before a run came (2026-12-15).
-  'src/main/session/SessionManager.ts': 3077,
+  'src/main/session/SessionManager.ts': 3061,
   // Lowered by `mobRow`, read by nothing but a test, gone as `itemsOfKind` came (todo 11).
   // Lowered by the lever cell's reader, out with the row lists' (`roomColumns.ts`, todo 25).
   // Lowered by shortening the portals' comment, as `sparedItems` came (todo 31).
