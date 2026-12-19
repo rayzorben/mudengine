@@ -52,7 +52,8 @@ if (!profile) skip(`no character on ${HOST}:${PORT} with credentials.`);
 fs.mkdirSync(path.dirname(OUT), { recursive: true });
 const out = fs.createWriteStream(OUT, { flags: 'w' });
 function log(kind, text, extra = {}) {
-  out.write(`${JSON.stringify({ t: Date.now(), kind, text, ...extra })}\n`);
+  // A crash leaves the session open, so a line can still arrive while the stream flushes before exit.
+  if (!out.writableEnded) out.write(`${JSON.stringify({ t: Date.now(), kind, text, ...extra })}\n`);
   if (kind !== 'line') console.log(`   [${kind}] ${text}`);
 }
 
@@ -439,11 +440,9 @@ async function main() {
     if (process.env.PLAY_LOOP === '1' && loops.length === 0) {
       const onDisk = loopFilesOf(profile.id);
       if (onDisk.length > 0) {
-        log(
-          'phase',
+        throw new Error(
           `PLAY_LOOP=1 but none of this character's ${onDisk.length} loop files reached the session (${onDisk.join(', ')}); the fold in local-realm.mjs is broken`
         );
-        process.exit(1);
       }
       log('phase', 'PLAY_LOOP=1 but this character has no loops; walking the arena instead');
     }
@@ -731,13 +730,15 @@ async function main() {
   await wait(500);
   session.dispose();
   fights.dispose();
-  out.end();
 }
 
+/** process.exit drops whatever the write stream still buffers, so every exit waits for the JSONL to flush. */
+const exitAfterFlush = (code) => out.end(() => process.exit(code));
+
 main().then(
-  () => process.exit(process.exitCode ?? 0),
+  () => exitAfterFlush(process.exitCode ?? 0),
   (error) => {
     log('phase', `crashed: ${error?.stack ?? error}`);
-    process.exit(1);
+    exitAfterFlush(1);
   }
 );
