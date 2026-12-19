@@ -265,7 +265,9 @@ function wayHolding(
 ): { way: Route; needs: PlannedItem[] } | null {
   const held = traveller.keys ?? [];
   const keys = [...new Set([...held, ...extra])];
-  const options: RouteOptions = within === undefined ? {} : { within };
+  // A draw's steps end at the dice, so the keys its landings' walk uses would not be read.
+  const options: RouteOptions =
+    within === undefined ? { keepWayFound: true } : { within, keepWayFound: true };
   const way = realm.route(from, to, { ...traveller, keys }, options);
   return walkable(way) ? { way, needs: keysUsed(realm, way, held, traveller) } : null;
 }

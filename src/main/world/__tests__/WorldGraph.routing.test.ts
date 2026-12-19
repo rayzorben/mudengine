@@ -622,6 +622,78 @@ describe('a cast exit that moves you', () => {
   });
 
   /*
+   * The vine bridge's shape (format 95): a spell trap whose script always
+   * teleports, to `1/10` on three tries in four and to `1/11`, a move from
+   * it, on the fourth, and casts a fall of 10–30. So E = 0.75 × 0 + 0.25 × 1
+   * = 0.25, and the plain way round, nine moves, loses to it.
+   */
+  const bridge = (): WorldGraph =>
+    makeWorld(
+      [
+        {
+          m: 1,
+          r: 1,
+          n: 'Vine Bridge',
+          x: { e: { m: 1, r: 2, i: 'Spell Trap: 901' }, n: { m: 1, r: 20 } }
+        },
+        { m: 1, r: 2, n: 'Vine Bridge', x: {} },
+        { m: 1, r: 10, n: 'Mud Pit', x: {} },
+        { m: 1, r: 11, n: 'Mud Pit', x: { w: { m: 1, r: 10 } } },
+        ...Array.from({ length: 8 }, (_, index) => ({
+          m: 1,
+          r: 20 + index,
+          n: 'Trail',
+          x: { e: { m: 1, r: index === 7 ? 10 : 21 + index } }
+        }))
+      ],
+      {
+        spells: [
+          {
+            id: 901,
+            n: 'bridge trigger',
+            ab: [[148, 1]],
+            st: [{ gates: [], moves: true }],
+            dw: {
+              m: 1,
+              r: [
+                [10, 0.75],
+                [11, 0.25]
+              ],
+              c: [902]
+            }
+          },
+          { id: 902, n: 'fall', ab: [[1, 0]], pw: [10, 30] }
+        ]
+      },
+      3
+    );
+
+  it('plans to a script that always lands in rooms it names, at their shares, and charges its fall', () => {
+    const graph = bridge();
+    const requirement = graph.get(1, 1)!.exits.find((x) => x.direction === 'e')!.requirement;
+    expect(requirement?.spellEffect).toBe('scatters');
+    expect(requirement?.landing).toMatchObject({ map: 1, low: 10, high: 11 });
+    expect(requirement?.hit).toEqual({ name: 'fall', mean: 20, most: 30 });
+
+    const healthy = { shareOfHealth: (points: number) => points / 1000 };
+    const route = graph.route(roomId(1, 1), roomId(1, 10), healthy);
+    expect(route.blocked).toBe(false);
+    expect(route.steps.map((step) => step.to)).toEqual([roomId(1, 10)]);
+    expect(route.steps[0]!.scatter).toMatchObject({ rooms: 2 });
+    expect(route.steps[0]!.scatter!.moves).toBeCloseTo(0.25, 2);
+  });
+
+  it('weighs a draw against a way that arrives, and walks round a fall that could kill', () => {
+    const graph = bridge();
+    // The plain way round is nine moves; the draw a step and a quarter, and its fall.
+    const healthy = { shareOfHealth: (points: number) => points / 1000 };
+    expect(graph.route(roomId(1, 1), roomId(1, 10), healthy).steps).toHaveLength(1);
+    // A bar the fall's most could empty keeps the door shut: the way round is walked.
+    const frail = { shareOfHealth: (points: number) => points / 25 };
+    expect(graph.route(roomId(1, 1), roomId(1, 10), frail).steps).toHaveLength(9);
+  });
+
+  /*
    * And a roll this reader cannot turn into a room is unread rather than
    * harmless — a zero modifier with no power range is a draw between room
    * zero and room zero, and room zero is not a room.

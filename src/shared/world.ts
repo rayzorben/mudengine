@@ -237,6 +237,18 @@ export interface Landing {
   /** The lowest and highest room the roll can produce; equal for a portal. */
   low: number;
   high: number;
+  /**
+   * The rooms a script's roll table teleports to, each with its share of
+   * tries (format 95, `ScriptDraw`); absent for a spell's own range, where
+   * every room in `low..high` is as likely as the next.
+   */
+  rooms?: readonly LandingRoom[];
+}
+
+/** One room of a roll table's draw, by its number on the landing's map, and its share of tries. */
+export interface LandingRoom {
+  room: number;
+  share: number;
 }
 
 /** Whether a landing is a draw rather than an address. */
@@ -246,7 +258,25 @@ export function scatters(landing: Landing): boolean {
 
 /** Whether two readings of a chain's teleport are the same answer. */
 export function sameLanding(a: Landing, b: Landing): boolean {
-  return a.map === b.map && a.low === b.low && a.high === b.high;
+  return (
+    a.map === b.map &&
+    a.low === b.low &&
+    a.high === b.high &&
+    JSON.stringify(a.rooms ?? null) === JSON.stringify(b.rooms ?? null)
+  );
+}
+
+/**
+ * Each room the landing can produce with its share of tries: a roll table's
+ * as it states them, a range's equal. The range is not filtered against any
+ * realm, as `landingRooms` says.
+ */
+export function landingShares(landing: Landing): Array<{ id: RoomId; share: number }> {
+  if (landing.rooms !== undefined) {
+    return landing.rooms.map(({ room, share }) => ({ id: roomId(landing.map, room), share }));
+  }
+  const rooms = landingRooms(landing);
+  return rooms.map((id) => ({ id, share: 1 / rooms.length }));
 }
 
 /**
@@ -260,6 +290,8 @@ export function sameLanding(a: Landing, b: Landing): boolean {
  * cannot be the one the server just described.
  */
 export function landingRooms(landing: Landing): RoomId[] {
+  if (landing.rooms !== undefined)
+    return landing.rooms.map(({ room }) => roomId(landing.map, room));
   const rooms: RoomId[] = [];
   for (let number = landing.low; number <= landing.high; number += 1) {
     rooms.push(roomId(landing.map, number));
@@ -1692,6 +1724,12 @@ export interface WorldSpell {
    */
   script?: readonly ScriptLine[];
   /**
+   * Where its script always puts whoever it is cast on, for a script whose
+   * every run teleports into a room of one map with nothing asked (format
+   * 95): the vine bridge's trap, a roll of six mud pits.
+   */
+  draw?: ScriptDraw;
+  /**
    * Whether it takes every spell off whoever it is cast on, itself
    * (`DispellMagic` 0) or by a spell its script casts on them (format 63):
    * a recall token's `cast 310`, negate magic, ahead of its teleport.
@@ -2953,6 +2991,41 @@ export type ScriptMoves = boolean | 'unread';
 export interface ScriptLine {
   gates: Gate[];
   moves: ScriptMoves;
+}
+
+/**
+ * Where a spell's script always lands whoever it is cast on (format 95): the
+ * rooms on one map with each one's share of tries, and the spells the run
+ * casts on them, whose one-off hit the way is priced by (`commandHit`).
+ */
+export interface ScriptDraw {
+  map: number;
+  rooms: readonly LandingRoom[];
+  casts?: readonly number[];
+}
+
+/** A spell's script draw read off the world file, or null for a shape that is not one. */
+export function asScriptDraw(value: unknown): ScriptDraw | null {
+  if (typeof value !== 'object' || value === null) return null;
+  const record = value as Record<string, unknown>;
+  const map = record['m'];
+  const rooms = record['r'];
+  const casts = record['c'];
+  if (typeof map !== 'number' || !Array.isArray(rooms) || rooms.length === 0) return null;
+  const read: LandingRoom[] = [];
+  for (const entry of rooms) {
+    if (!Array.isArray(entry)) return null;
+    const [room, share] = entry as unknown[];
+    if (typeof room !== 'number' || typeof share !== 'number' || share <= 0) return null;
+    read.push({ room, share });
+  }
+  if (casts !== undefined && !(Array.isArray(casts) && casts.every((c) => typeof c === 'number')))
+    return null;
+  return {
+    map,
+    rooms: read,
+    ...(casts === undefined || casts.length === 0 ? {} : { casts: casts as number[] })
+  };
 }
 
 /** A spell's script lines read off the world file, or null for a shape that is not one. */

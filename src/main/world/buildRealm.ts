@@ -41,7 +41,7 @@ import type { ScriptLine } from '../../shared/world';
 import { scriptLines } from './navigation/scriptWays';
 import { spellNegates, type NegateRow } from './navigation/scriptNegates';
 import { readTextblocks } from './navigation/textblock';
-import { spellWaysOf, type LandingSpell } from './navigation/scriptLandings';
+import { scriptDraw, spellWaysOf, type LandingSpell } from './navigation/scriptLandings';
 import { markSpellDoors } from './navigation/spellDoors';
 import { AskWays, askingMonsters } from './askWays';
 import { ItemWays, usedItems } from './itemWays';
@@ -203,8 +203,9 @@ import { NO_PROTECTED_ROOMS, type ProtectedRooms } from './protectedRooms';
  * | 92 | **A door the room's own spell opens.** On the Great Pyramid's door floor (12/2002 to 12/2051, the same in stock MajorMUD and Paradigm) every `Door [1000 picklocks/strength]` was read as a wall, so a walk from 12/2002 to the room above the sphinx (12/2052) was planned through 12/2004's south door, which nothing opens, and refused as locked (Festus, 2026-12-11). The floor's spell 700 runs `random 2529` ten times a tick, a table of 53 `remoteaction <room> 0 0 <exit>` lines, and the server opens a `Door` a `remoteaction` names outright, from both sides. `BuiltExit.o` is the share of ticks that open the door for whoever stands on that side (`navigation/spellDoors.ts`, 104 sides in 49 rooms), read as `Requirement.spellOpens`; the router prices the wait and the walk tries the door again until it opens |
  * | 93 | **A spell cast on another player only.** `Spells.Targets` 0 is the server's `User`, and it was left out like every zero, so `annointed hands` read as a spell the realm cannot name, which a self heal may use: Auto Choose sent a bare `anno` and the server answered `You must specify a target for that spell!` each time (GitHub #17, 2026-12-17). `BuiltSpell.tg` keeps 0, read as `player` (`spellTargeting`); 65 rows in stock MajorMUD and 73 in Paradigm hold it |
  * | 94 | **A fare a text exit takes.** Stock 16/637's `go wellspring` and `go fountain` read as free, and the router sent Soul through the wellspring to the king crab, though it takes a runic coin each trip (the user, 2026-12-18). `room-corrections.csv` writes `[Toll: 10000]` after the words and `parseInstruction` reads it as a copper gate, judged against the fare share as any fare is |
+ * | 95 | **Where a script always lands whoever it is cast on.** The vine bridge's trap (16/1206 east, spell 851) runs `random 2776`, six lines each a `teleport` to a mud pit and `cast 850`, `fall from bridge` at 80–150, and a script that moves anybody was read as a wall, so the walk from the wreck to the Large Mound bought a skiff and went through Tasloi Village, where Cretin hung up at 12% health (2026-12-18). `BuiltSpell.dw` is the map, each room with its share of tries and the spells the run casts (`scriptDraw`), read as a draw with its hit (`drawAfter`), or a teleport where it is one room; 12 spells in Paradigm on 42 exits (the bridge, the Great Pyramid's fourth floor, 14/10023's `study`), 5 in stock on 41 |
  */
-export const REALM_FORMAT = 94;
+export const REALM_FORMAT = 95;
 
 /**
  * The slowest room-spell way the file keeps (format 77), in ticks expected:
@@ -597,6 +598,12 @@ export interface BuiltSpell {
    * move whoever it is cast on. Format 54: the pyramid's arches.
    */
   st?: ScriptLine[];
+  /**
+   * Where that script always lands whoever it is cast on (`scriptDraw`,
+   * format 95): the map, each room with its share of tries, and the spells
+   * the run casts on them.
+   */
+  dw?: { m: number; r: Array<[number, number]>; c?: number[] };
   /**
    * `Spells.Magery`, the magery type a class must have to learn it, and
    * `MageryLVL`, the least magery level (format 55). Omitted for 0: type 0
@@ -1722,6 +1729,15 @@ export function buildRealm(
     if (spellNegates(spell.id, (id) => abilitiesOf.get(id), blocks)) spell.ng = 1;
     const lines = scriptLines(spell.id, (id) => abilitiesOf.get(id), blocks);
     if (lines === null) continue;
+    // Where the script always lands whoever it is cast on (format 95).
+    const draw = scriptDraw(spell.id, { here: null, blocks, spell: (id) => landingSpells.get(id) });
+    if (draw !== null) {
+      spell.dw = {
+        m: draw.map,
+        r: draw.rooms.map(({ room, share }) => [room, share]),
+        ...(draw.casts === undefined ? {} : { c: [...draw.casts] })
+      };
+    }
     spell.st = lines.map((line) => ({
       ...line,
       gates: line.gates.map((gate) => nameGate(gate, names))

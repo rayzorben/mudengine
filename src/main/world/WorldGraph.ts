@@ -13,7 +13,7 @@ import fs from 'node:fs';
 import zlib from 'node:zlib';
 
 import { describeObstacle, leverOpening } from './obstacle';
-import { scriptAfter } from './navigation/scriptWays';
+import { drawAfter, scriptAfter } from './navigation/scriptWays';
 import { handoverSteps } from './navigation/handoverSteps';
 import { ItemSources, type ItemSource } from './navigation/sources';
 import { planRealmOf } from './navigation/realm';
@@ -1821,10 +1821,9 @@ export class WorldGraph {
    *   `hallway teleport` or `thievry teleport`, **not one** states a
    *   destination inside its own spell's range. The exit's destination is not
    *   where the character ends up.
-   * - A spell carrying `TextBlock` hands the character a realm script this
-   *   client does not convert, so what it does is genuinely unread — and so is
-   *   a spell the realm's table does not hold at all, which used to fall
-   *   through to *harmless*.
+   * - A spell carrying `TextBlock` runs a script: a landing where every run
+   *   teleports (`drawAfter`), else its lines (`scriptAfter`). A spell the
+   *   realm's table does not hold is unread, never *harmless*.
    * - `EndCast` names another spell to fire when this one ends, so the chain is
    *   followed rather than ignored: `holding breath` says nothing itself and
    *   ends in `drowning`, and `timer` ends in a script.
@@ -1859,12 +1858,7 @@ export class WorldGraph {
     const seen = new Set<number>();
     let effect: 'script' | 'plain' = 'plain';
     let harm = 0;
-    /*
-     * Where the chain puts the character, and whether it says so twice over.
-     * Two different landings are two answers to one question and there is no
-     * honest way to choose between them, so an ambiguous chain is *unread* —
-     * which is what the flag this replaced could never express.
-     */
+    // Where the chain puts the character: two different landings are two answers, so *unread*.
     let landing: Landing | null = null;
     let ambiguous = false;
     while (pending.length > 0) {
@@ -1884,10 +1878,7 @@ export class WorldGraph {
         continue;
       }
       for (const [ability, value] of spell.abilities ?? []) {
-        /*
-         * The map half of a teleport says nothing on its own — `spellLanding`
-         * reads it off the same row when it needs it.
-         */
+        // The map half of a teleport: `spellLanding` reads it off the same row.
         if (ability === HAZARD_ABILITY.teleportMap) continue;
         if (ability === HAZARD_ABILITY.teleportRoom) {
           /*
@@ -1909,6 +1900,13 @@ export class WorldGraph {
           continue;
         }
         if (ability === HAZARD_ABILITY.textBlock) {
+          const drawn = drawAfter(requirement, id, spell, (cast) => this.spellById(cast));
+          if (drawn !== null) {
+            if (landing !== null && !sameLanding(landing, drawn.landing)) ambiguous = true;
+            landing = drawn.landing;
+            if (drawn.hit !== undefined) requirement.hit = drawn.hit;
+            continue;
+          }
           if (effect === 'plain') effect = 'script';
           Object.assign(requirement, scriptAfter(requirement, id, spell));
           continue;

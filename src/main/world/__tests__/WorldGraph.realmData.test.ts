@@ -27,6 +27,34 @@ describe('the real realm data', () => {
     expect(graph!.info.rooms).toBe(graph!.size);
   });
 
+  /*
+   * Cretin, 2026-12-18: from the wreck to the Large Mound the walk bought a
+   * skiff and went through Tasloi Village, where it fought nasty tasloi
+   * hunters and hung up at 12% health. The jungle way is the vine bridge,
+   * whose trap always drops whoever crosses into one of six mud pits.
+   */
+  it.runIf(available)(
+    'drops off the vine bridge into the jungle rather than sail to Tasloi',
+    () => {
+      const trap = graph!.get(16, 1206)!.exits.find((exit) => exit.direction === 'e')!.requirement;
+      expect(trap?.spellEffect).toBe('scatters');
+      expect(landingRooms(trap!.landing!)).toHaveLength(6);
+      expect(trap?.hit).toMatchObject({ name: 'fall from bridge', most: 150 });
+      const village = (room: { name: string; lair?: string }): number | null =>
+        room.lair === undefined ? null : /Tasloi/.test(room.name) ? 0.4 : 0.05;
+      const traveller: Traveller = {
+        packKnown: true,
+        level: 40,
+        shareOfHealth: (points) => points / 318,
+        danger: village
+      };
+      const way = graph!.route(roomId(16, 1514), roomId(16, 1405), traveller);
+      expect(way.blocked).toBe(false);
+      expect(way.steps.at(-1)).toMatchObject({ from: '16/1206', scatter: { rooms: 6 } });
+      expect(way.steps.some((step) => /Tasloi|Ocean/.test(step.name))).toBe(false);
+    }
+  );
+
   it.runIf(available)('knows the room the live server put us in', () => {
     // Verified against gmud-tgs:2427: the client reported "Bank of Godfrey"
     // with exits north, east and a closed gate west.
@@ -195,9 +223,11 @@ describe('the real realm data', () => {
         );
       }
     }
-    expect(effects.get('scatters')).toBe(168);
-    expect(effects.get('teleports')).toBe(49);
-    expect(effects.get('script')).toBe(61);
+    // Since format 95 the pyramid's fourth floor's 40 `arch fail` exits are draws and
+    // 14/10023's `study` a teleport, no longer scripts.
+    expect(effects.get('scatters')).toBe(208);
+    expect(effects.get('teleports')).toBe(50);
+    expect(effects.get('script')).toBe(20);
     expect(effects.get('plain')).toBe(14);
     // `Cast: pre-0, post-0` names no spell, and the server builds a plain exit.
     expect(effects.get('none')).toBe(1);
@@ -503,12 +533,11 @@ describe('the real realm data', () => {
     expect(edgePenalty(darts!.requirement, {})).toBe(36);
     /*
      * The other one, the bridge trigger, runs a script that rolls one of six
-     * teleports (`random 2776`) and keeps nobody where they walked to: no way
-     * stays on course, so it is a scatter's wall (format 54).
+     * teleports (`random 2776`) and keeps nobody where they walked to: a draw
+     * of six mud pits (format 95), so no reader may walk it as an edge.
      */
     const trigger = trapped.find((exit) => exit.requirement?.spellId === 851);
-    expect(trigger?.requirement?.spellEffect).toBe('script');
-    expect(trigger?.requirement?.script).toEqual([{ gates: [], moves: true }]);
+    expect(trigger?.requirement?.spellEffect).toBe('scatters');
     expect(edgePenalty(trigger!.requirement, {})).toBe(tuning().world.wallCost);
   });
 

@@ -9,7 +9,15 @@
  * because `TBInfo` does not ship.
  */
 import { HAZARD_ABILITY } from '../../../shared/abilities';
-import type { Requirement, ScriptLine, ScriptMoves, WorldSpell } from '../../../shared/world';
+import type {
+  CommandHit,
+  Landing,
+  Requirement,
+  ScriptLine,
+  ScriptMoves,
+  WorldSpell
+} from '../../../shared/world';
+import { castChain, commandHit } from './castChain';
 import { gatesOf } from './stepGates';
 import {
   blockRun,
@@ -76,6 +84,46 @@ export function scriptAfter(
 ): { script?: readonly ScriptLine[] } {
   const after = requirement.castPost ?? requirement.spellId;
   return id === after && spell.script !== undefined ? { script: spell.script } : {};
+}
+
+/**
+ * Where an exit's script always puts whoever passes (format 95), from the
+ * spell `scriptAfter` reads: the rooms as a landing, a draw where there are
+ * several, and the one-off hits the run casts on them (`commandHit`), the
+ * bridge's `fall from bridge`. Null for a spell with no such draw.
+ */
+export function drawAfter(
+  requirement: Pick<Requirement, 'castPost' | 'spellId'>,
+  id: number,
+  spell: Pick<WorldSpell, 'draw' | 'name'>,
+  spellById: (id: number) => WorldSpell | null
+): { landing: Landing; hit?: CommandHit } | null {
+  const draw = spell.draw;
+  if (draw === undefined || id !== (requirement.castPost ?? requirement.spellId)) return null;
+  const numbers = draw.rooms.map(({ room }) => room);
+  const landing: Landing = {
+    spell: id,
+    name: spell.name,
+    map: draw.map,
+    low: Math.min(...numbers),
+    high: Math.max(...numbers),
+    ...(draw.rooms.length > 1 ? { rooms: draw.rooms } : {})
+  };
+  // Every hit the run casts lands on one character, so they add, named by the heaviest.
+  let hit: CommandHit | null = null;
+  for (const cast of draw.casts ?? []) {
+    const each = commandHit(castChain(cast, spellById));
+    if (each === null) continue;
+    hit =
+      hit === null
+        ? each
+        : {
+            name: each.most > hit.most ? each.name : hit.name,
+            mean: hit.mean + each.mean,
+            most: hit.most + each.most
+          };
+  }
+  return hit === null ? { landing } : { landing, hit };
 }
 
 /**

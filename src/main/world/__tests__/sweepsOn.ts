@@ -29,14 +29,18 @@ import { WorldGraph } from '../WorldGraph';
  * The Great Pyramid's door floor is crossed by the doors its own spell opens
  * (format 92, 2026-12-11), so on gmud the sweep from 12/2031 reaches 43 rooms
  * where it reached 8; no other sampled sweep moved.
+ * The fourth floor's `arch fail` exits are draws (format 95, 2026-12-18), which
+ * a sweep does not walk, so with no traveller the sweep from 12/2031 on gmud
+ * reaches 270 rooms where it reached 285, and from 12/2056 on pmud 80 where
+ * it reached 119; no other sampled sweep moved.
  */
 const MEASURED = {
   gmud: {
-    within: '3b1388946b8a87d4',
+    within: '7f43cf41d811ffd3',
     rows: { asked: 1638, resolved: 388, digest: '6d468d89b3de62ce' }
   },
   pmud: {
-    within: 'afb2fd1d7519208b',
+    within: '0482c77f969f33ee',
     rows: { asked: 1832, resolved: 451, digest: '7d908ffaeb9b678a' }
   }
 } as const;

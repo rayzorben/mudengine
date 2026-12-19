@@ -52,7 +52,7 @@ import {
   hazardStoppers,
   packWith,
   itemsDemanded,
-  landingRooms,
+  landingShares,
   leverRooms,
   openableHere,
   phraseKey,
@@ -463,6 +463,14 @@ export interface RouteOptions {
    * the loop's planner alone; nothing else pays for the search.
    */
   withoutStopper?: boolean;
+  /**
+   * Whether a way that arrives is kept with no draw weighed against it
+   * (`DrawsNear`): the planner's key probe (`wayHolding`) reads the keys a
+   * way wants off its steps, and a draw's steps end where the dice take over,
+   * so holding every key the uninvited lower portal at 9/1291 answered for
+   * Morukai's rod and the probe found nothing to fetch.
+   */
+  keepWayFound?: boolean;
 }
 
 /** Thrown out of a search when `budgeted`'s time is spent; caught there and nowhere else. */
@@ -501,8 +509,30 @@ interface ScatterSpell {
   landing: Landing;
   /** The rooms in the range that the realm actually holds. */
   rooms: RoomId[];
+  /** Each room's share of tries, beside `rooms`, summing to one over the rooms held. */
+  shares: number[];
   doors: Array<{ at: RoomId; exit: WorldExit | PortalExit }>;
 }
+
+/** Every room `spells` may land in. */
+function landingsOf(spells: ReadonlyMap<number, ScatterSpell>): Set<RoomId> {
+  const landings = new Set<RoomId>();
+  for (const spell of spells.values()) for (const id of spell.rooms) landings.add(id);
+  return landings;
+}
+
+/**
+ * The draws a found way passed a door of that might undercut it, and its
+ * cost (`SearchResult.doorsBelow`): solved alone, and no further out than
+ * that cost (`scatterCosts`).
+ */
+interface DrawsNear {
+  only: ReadonlySet<number>;
+  ceiling: number;
+}
+
+/** Whether a search takes draws: none, every one, or only those near a found way. */
+type DrawAsk = boolean | DrawsNear;
 
 /** One A* pass: the tree where there was a way, and what it walked past. */
 interface SearchResult {
@@ -516,6 +546,12 @@ interface SearchResult {
    * failed pass with `useDraws` already on it is simply true again.
    */
   drawsAhead: boolean;
+  /**
+   * On a pass that arrived without draws, the draws it found a door of,
+   * popped or not, that might undercut its way (`doorsBelow`): the vine
+   * bridge, reached at 80 against the boat's 104 to the Large Mound.
+   */
+  doorsBelow: readonly number[];
   /**
    * Whether a room some item teleports into was left **unreached**. Only
    * meaningful on a failed pass, where it is the whole of whether asking again
@@ -1140,6 +1176,8 @@ export function movesOf(steps: ReadonlyArray<Pick<RouteStep, 'requirement'>>): n
 export function edgePenalty(requirement: Requirement | null, traveller: Traveller): number | null {
   const priced = statedPenalty(requirement, traveller);
   if (priced === null) return null;
+  // An exit's draw is one wall to every reader but the search, which charges its fall (`stepCost`).
+  if (requirement?.spellEffect === 'scatters' && requirement.kind !== 'text') return priced;
   const under = corridorCost(requirement);
   if (under === null) return null;
   return priced + under + hitCost(requirement, traveller);
@@ -1468,7 +1506,7 @@ export class Router {
    * the traveller and for nobody (`scatterMoves`), and a quest reach asks for
    * hundreds of goals as one traveller. Kept by value (`TravellerKept`).
    */
-  private readonly solved = new TravellerKept<RoomId, Traveller, ReadonlyMap<number, number>>(
+  private readonly solved = new TravellerKept<string, Traveller, ReadonlyMap<number, number>>(
     () => tuning().world.scatterSolvesKept,
     tuning
   );
@@ -1868,11 +1906,28 @@ export class Router {
      * man's cell is: the Warped Asylum has one entrance and stepping through
      * it hands you to the dice.
      */
+    /*
+     * And where the way that arrives passed a door whose draw might undercut
+     * it, that draw is weighed too, alone and no further out than the way's
+     * cost, and the cheaper kept (the user, 2026-12-18): the vine bridge's
+     * fall to the Large Mound was never weighed against the boat through
+     * Tasloi Village. Solving every draw for those routes put the median at
+     * 75ms from 18ms over 80 random pairs (the desert's sandstorm has 979 doors).
+     */
     const walkable = this.search(from, to, goal, traveller, false, false);
-    const draws = walkable.found === null && walkable.drawsAhead;
-    const drawn = draws
-      ? this.search(from, to, goal, traveller, false, true).found
-      : walkable.found;
+    const draws: DrawAsk =
+      walkable.found === null
+        ? walkable.drawsAhead
+        : options.keepWayFound !== true &&
+          walkable.doorsBelow.length > 0 &&
+          walkable.found.cost < tuning().world.wallCost && {
+            only: new Set(walkable.doorsBelow),
+            ceiling: walkable.found.cost
+          };
+    const drawn =
+      draws === false
+        ? walkable.found
+        : (this.search(from, to, goal, traveller, false, draws).found ?? walkable.found);
     /*
      * **And after the dice, the pack.**
      *
@@ -1895,6 +1950,12 @@ export class Router {
     const found = drawn ?? item;
     if (found) {
       const route = this.buildRoute(found.cameFrom, to, found.cost, traveller, draws);
+      // The other ways weigh a near draw only where the plan took one: a draw weighed and lost
+      // leaves a walked way, whose most direct and different ways stand.
+      const taken: DrawAsk =
+        typeof draws === 'object' && !route.steps.some((step) => step.scatter !== undefined)
+          ? false
+          : draws;
       // A route that crosses a wall (a door the character cannot force, a deadly
       // lair) carries what the gates-open way needed, *the shorter way needs
       // amber talisman* (todo 13), beside the way round the worst of it: both,
@@ -1902,15 +1963,15 @@ export class Router {
       // ways only for a route planned to be read, and not on the read the
       // panel opens on (`RouteOptions.first`).
       const rest = options.alternatives === true && options.first !== true;
-      const other = rest ? this.otherWay(from, to, goal, route, traveller, draws) : null;
-      const equipped = rest ? this.carrying(from, to, goal, route, traveller, draws) : null;
+      const other = rest ? this.otherWay(from, to, goal, route, traveller, taken) : null;
+      const equipped = rest ? this.carrying(from, to, goal, route, traveller, taken) : null;
       // And the way that spends a charge to skip the walk — offered, never
       // planned. See `Route.viaItem`.
-      const invoked = rest ? this.viaItem(from, to, goal, route, traveller, draws) : null;
+      const invoked = rest ? this.viaItem(from, to, goal, route, traveller, taken) : null;
       // And a way that is simply not this one — asked for by name, over and
       // over, and defined by what it is not rather than by what it assumes.
       // See `Route.another`.
-      const different = rest ? this.another(from, to, goal, route, traveller, draws) : null;
+      const different = rest ? this.another(from, to, goal, route, traveller, taken) : null;
       // And the way around a portal the plan takes. See `Route.roundPortal`.
       const roundPortal = rest
         ? portalRound(
@@ -1924,7 +1985,7 @@ export class Router {
         : null;
       // And the fewest moves, whenever the plan takes more. See `Route.direct`.
       const direct =
-        options.alternatives === true ? this.direct(from, to, route, traveller, draws) : null;
+        options.alternatives === true ? this.direct(from, to, route, traveller, taken) : null;
       // And the shorter way a gate keeps the character off. See `Route.closed`.
       const closed =
         rest && found.cost < tuning().world.wallCost
@@ -1942,7 +2003,7 @@ export class Router {
       // And what walls the ways that want no stopper, for the refusal's trace.
       const dry =
         options.withoutStopper === true
-          ? this.withoutStopper(from, to, goal, route, traveller, draws)
+          ? this.withoutStopper(from, to, goal, route, traveller, taken)
           : null;
       // A different way with the same steps as the most direct way is offered once, as the most
       // direct way. The way round and the way with the items stay: each says why it is walked.
@@ -2105,7 +2166,7 @@ export class Router {
     goal: WorldRoom,
     route: Route,
     traveller: Traveller,
-    draws: boolean
+    draws: DrawAsk
   ): Route | null {
     const { otherWayShare, otherWayRun } = tuning().world;
     const worst = new Set<RoomId>();
@@ -2202,7 +2263,7 @@ export class Router {
     goal: WorldRoom,
     route: Route,
     traveller: Traveller,
-    draws: boolean
+    draws: DrawAsk
   ): Route | null {
     const spells = new Set((route.hazards ?? []).filter(hurtsWithout).map((hazard) => hazard.id));
     if (spells.size === 0) return null;
@@ -2298,7 +2359,7 @@ export class Router {
     goal: WorldRoom,
     route: Route,
     traveller: Traveller,
-    draws: boolean
+    draws: DrawAsk
   ): Route | null {
     if (this.index.itemLandings().length === 0) return null;
     if (route.steps.some((step) => step.invoke !== undefined)) return null;
@@ -2328,7 +2389,7 @@ export class Router {
     goal: WorldRoom,
     route: Route,
     traveller: Traveller,
-    draws: boolean
+    draws: DrawAsk
   ): Route | null {
     const priced = traveller.hazard;
     if (priced === undefined) return null;
@@ -2395,7 +2456,7 @@ export class Router {
     goal: WorldRoom,
     route: Route,
     traveller: Traveller,
-    draws: boolean
+    draws: DrawAsk
   ): Route | null {
     const { alternativeMinSteps, wallCost } = tuning().world;
     const { anotherWayLonger } = routePrices(traveller.prices);
@@ -2427,7 +2488,7 @@ export class Router {
     to: RoomId,
     route: Route,
     traveller: Traveller,
-    draws: boolean
+    draws: DrawAsk
   ): Route | null {
     return draws ? null : this.fewestMoves(from, to, traveller, movesOf(route.steps));
   }
@@ -2551,9 +2612,12 @@ export class Router {
            * a range with a hole in it is priced as though a draw could land
            * the character nowhere.
            */
-          const rooms = landingRooms(landing).filter((id) => this.rooms.has(id));
-          if (rooms.length === 0) continue;
-          found.set(landing.spell, (spell = { landing, rooms, doors: [] }));
+          const held = landingShares(landing).filter(({ id }) => this.rooms.has(id));
+          const total = held.reduce((sum, { share }) => sum + share, 0);
+          if (held.length === 0 || total <= 0) continue;
+          const rooms = held.map(({ id }) => id);
+          const shares = held.map(({ share }) => share / total);
+          found.set(landing.spell, (spell = { landing, rooms, shares, doors: [] }));
         }
         spell.doors.push({ at, exit });
       }
@@ -2691,7 +2755,9 @@ export class Router {
      * — so this reader prices it, and a counter whose way onward crosses one is
      * ranked behind the others rather than reported as nowhere.
      */
-    priceWalls = false
+    priceWalls = false,
+    /** A cost past which no room is wanted: a found way's, for the draws it passed (`DrawsNear`). */
+    most = Infinity
   ): Map<RoomId, number> {
     const flat = this.flatRooms();
     // By room number (`flatRealm.ts`), and the rooms a way was first found from, in that order.
@@ -2711,7 +2777,7 @@ export class Router {
     let settledRooms = 0;
     const pricing = this.pricing(traveller, false);
 
-    while (open.size > 0 && outstanding.size > 0 && settledRooms < ceiling) {
+    while (open.size > 0 && open.least <= most && outstanding.size > 0 && settledRooms < ceiling) {
       this.spend();
       const at = open.pop();
       if (settled[at] === 1) continue;
@@ -2794,19 +2860,30 @@ export class Router {
    * finite figure are left out, so a door nobody could price is a door the
    * router does not offer.
    */
-  private scatterCosts(to: RoomId, traveller: Traveller): ReadonlyMap<number, number> {
-    const spells = this.scatterDoors();
+  private scatterCosts(
+    to: RoomId,
+    traveller: Traveller,
+    ask: DrawAsk = true
+  ): ReadonlyMap<number, number> {
+    const near = typeof ask === 'object' ? ask : null;
+    const spells = near === null ? this.scatterDoors() : this.nearDoors(near);
     if (spells.size === 0) return EMPTY_COSTS;
-    const kept = this.solved.get(to, traveller);
+    const key = near === null ? to : `${to}|${[...spells.keys()].join(',')}|${near.ceiling}`;
+    const kept = this.solved.get(key, traveller);
     if (kept !== undefined) return kept;
 
-    const landings = this.scatterLandings();
+    const landings = near === null ? this.scatterLandings() : landingsOf(spells);
 
     // `D`: the goal, reached without ever taking a draw.
-    const plain = this.sweepBack(new Map([[to, 0]]), landings, traveller);
+    const most = near?.ceiling ?? Infinity;
+    const plain = this.sweepBack(new Map([[to, 0]]), landings, traveller, false, most);
 
     // `B`: the cheapest door of each spell, and what stepping through it costs.
-    const reach = this.doorCosts(traveller);
+    // For the draws a found way passed, not kept: the goal's own solve is.
+    const reach =
+      near === null
+        ? this.doorCosts(traveller)
+        : this.doorSweepsOf(spells, landings, traveller, most);
 
     /*
      * **Can the goal happen at all from here, allowing draws.**
@@ -2865,7 +2942,7 @@ export class Router {
       for (const [id, spell] of spells) {
         if (!expectation.has(id)) continue;
         let total = 0;
-        for (const landing of spell.rooms) {
+        for (const [index, landing] of spell.rooms.entries()) {
           let value = plain.get(landing) ?? Infinity;
           for (const [other, costs] of reach) {
             const priced = expectation.get(other);
@@ -2874,9 +2951,10 @@ export class Router {
             if (door === undefined) continue;
             value = Math.min(value, door + priced);
           }
-          total += value;
+          total += value * spell.shares[index]!;
         }
-        const next = total / spell.rooms.length;
+        // The mean over the landings at their shares: a range's are equal, a roll table's stated.
+        const next = total;
         /*
          * `Infinity - Infinity` is `NaN`, and `NaN < tolerance` is false for
          * ever — so a spell that reaches infinity (the reachability gate above
@@ -2910,18 +2988,53 @@ export class Router {
         costs.set(id, value);
       }
     }
-    this.solved.set(to, traveller, costs);
+    this.solved.set(key, traveller, costs);
     return costs;
+  }
+
+  /** The draws `near` names, as `scatterDoors` holds them. */
+  private nearDoors(near: DrawsNear): ReadonlyMap<number, ScatterSpell> {
+    const all = this.scatterDoors();
+    const out = new Map<number, ScatterSpell>();
+    for (const id of near.only) {
+      const spell = all.get(id);
+      if (spell !== undefined) out.set(id, spell);
+    }
+    return out;
+  }
+
+  /**
+   * The draws a search found a door of, popped or not, that might undercut
+   * the way it arrived by: the cost to the nearest door and a bound on the
+   * walk on from the landings, at their shares, come under it. The walk on
+   * from a landing costs at least the search's own fewest moves, and at least
+   * the way's cost less what reaching that landing cost, since no way through
+   * it beats the cheapest: a draw back toward the start never passes.
+   */
+  private doorsBelow(best: Float64Array, cost: number, bound: (room: number) => number): number[] {
+    const numbers = this.flatRooms().numbers;
+    const below: number[] = [];
+    for (const [id, spell] of this.scatterDoors()) {
+      let door = Infinity;
+      for (const { at } of spell.doors) {
+        door = Math.min(door, best[numbers.get(at) ?? -1] ?? Infinity);
+      }
+      if (door >= cost) continue;
+      let after = 0;
+      for (const [index, landing] of spell.rooms.entries()) {
+        const at = numbers.get(landing);
+        const on = at === undefined ? Infinity : Math.max(bound(at), cost - best[at]!);
+        after += on * spell.shares[index]!;
+      }
+      if (door + after < cost) below.push(id);
+    }
+    return below;
   }
 
   /** Every room a scatter lands in. */
   private scatterLandings(): ReadonlySet<RoomId> {
-    if (this.landed !== null) return this.landed;
-    const landings = new Set<RoomId>();
-    for (const spell of this.scatterDoors().values())
-      for (const id of spell.rooms) landings.add(id);
-    this.landed = landings;
-    return landings;
+    this.landed ??= landingsOf(this.scatterDoors());
+    return this.landed;
   }
 
   /**
@@ -2932,20 +3045,40 @@ export class Router {
   private doorCosts(traveller: Traveller): ReadonlyMap<number, Map<RoomId, number>> {
     const kept = this.doorSweeps.get(null, traveller);
     if (kept !== undefined) return kept;
-    const landings = this.scatterLandings();
+    const reach = this.doorSweepsOf(
+      this.scatterDoors(),
+      this.scatterLandings(),
+      traveller,
+      Infinity
+    );
+    this.doorSweeps.set(null, traveller, reach);
+    return reach;
+  }
+
+  /**
+   * From each of `spells`' landings, the cost of reaching one of its doors
+   * and stepping through, each sweep stopped at `most`: for the draws a found
+   * way passed (`DrawsNear`), its cost, past which no landing undercuts it.
+   */
+  private doorSweepsOf(
+    spells: ReadonlyMap<number, ScatterSpell>,
+    landings: ReadonlySet<RoomId>,
+    traveller: Traveller,
+    most: number
+  ): Map<number, Map<RoomId, number>> {
     const reach = new Map<number, Map<RoomId, number>>();
     const pricing = this.pricing(traveller, false);
-    for (const [id, spell] of this.scatterDoors()) {
+    for (const [id, spell] of spells) {
       const seeds = new Map<RoomId, number>();
       for (const { at, exit } of spell.doors) {
         const price = this.stepCost(pricing, at, exit, -1);
-        if (price === null) continue;
+        // A wall is not a number of moves: a fall that could kill keeps the door shut.
+        if (price === null || price >= tuning().world.wallCost) continue;
         if (price < (seeds.get(at) ?? Infinity)) seeds.set(at, price);
       }
       if (seeds.size === 0) continue;
-      reach.set(id, this.sweepBack(seeds, landings, traveller));
+      reach.set(id, this.sweepBack(seeds, landings, traveller, false, most));
     }
-    this.doorSweeps.set(null, traveller, reach);
     return reach;
   }
 
@@ -2961,7 +3094,7 @@ export class Router {
     exit: WorldExit | PortalExit,
     to: RoomId,
     traveller: Traveller,
-    useDraws: boolean
+    useDraws: DrawAsk
   ): { scatter?: RouteScatter } {
     if (!useDraws || exit.requirement?.spellEffect !== 'scatters') return {};
     const landing = exit.requirement.landing;
@@ -2969,7 +3102,7 @@ export class Router {
     // Priced, so the step is only carried where the search actually had a
     // figure to relax the goal with — and then said in moves, which is a
     // different number. See `scatterMoves`.
-    if (this.scatterCosts(to, traveller).get(landing.spell) === undefined) return {};
+    if (this.scatterCosts(to, traveller, useDraws).get(landing.spell) === undefined) return {};
     const moves = this.scatterMoves(to).get(landing.spell);
     const rooms = this.scatterDoors().get(landing.spell)?.rooms.length;
     if (moves === undefined || rooms === undefined) return {};
@@ -3070,12 +3203,16 @@ export class Router {
      * above the figure that makes a route report itself as crossing a wall.
      */
     const requirement = standingRequirement(exit.requirement, from, exit.direction, traveller);
-    // A room command's draw keeps its own gates, a fare or an item (format 73).
+    // A room command's draw keeps its own gates, a fare or an item (format 73). A
+    // script's draw keeps its fall (format 95), except in the moves-only solve,
+    // which `scatterMoves` alone asks, of this one traveller and no copy of it.
     const priced =
       this.usesSpent(exit, traveller) !== null
         ? null
         : requirement?.spellEffect === 'scatters' && requirement.kind !== 'text'
-          ? 0
+          ? traveller === PLAIN_TRAVELLER
+            ? 0
+            : hitCost(requirement, traveller)
           : edgePenalty(requirement, traveller);
     // A gate held open is still the worst edge on the map, so the path this
     // finds is the one that was *nearly* walkable rather than a detour
@@ -3196,7 +3333,7 @@ export class Router {
     goal: WorldRoom,
     traveller: Traveller,
     openGates: boolean,
-    useDraws: boolean,
+    useDraws: DrawAsk,
     useLandings = false,
     /** A cost past which no answer is wanted (`RouteOptions.within`). */
     ceiling = Infinity
@@ -3231,7 +3368,7 @@ export class Router {
     let solved: ReadonlyMap<number, number> | null = null;
     const draw = (spell: number): number | undefined => {
       if (!useDraws) return undefined;
-      solved ??= this.scatterCosts(to, traveller);
+      solved ??= this.scatterCosts(to, traveller, useDraws);
       return solved.get(spell);
     };
 
@@ -3393,6 +3530,7 @@ export class Router {
       return {
         found: { cameFrom, cost: best[end]! },
         drawsAhead,
+        doorsBelow: useDraws ? [] : this.doorsBelow(best, best[end]!, heuristic),
         landingsAhead: false,
         keysAhead
       };
@@ -3400,6 +3538,7 @@ export class Router {
     return {
       found: null,
       drawsAhead,
+      doorsBelow: [],
       landingsAhead: this.index.itemLandings().some((exit) => {
         const landed = flat.numbers.get(roomId(exit.map, exit.room));
         return landed === undefined || best[landed] === Infinity;
@@ -3650,7 +3789,7 @@ export class Router {
     to: RoomId,
     cost: number,
     traveller: Traveller,
-    useDraws = false
+    useDraws: DrawAsk = false
   ): Route {
     const steps: RouteStep[] = [];
     let cursor = to;

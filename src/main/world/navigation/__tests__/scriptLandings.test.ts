@@ -6,7 +6,7 @@ import { describe, expect, it } from 'vitest';
 import type { GateNames } from '../stepGates';
 import { readLines } from '../textblock';
 import { parseRoomScript } from '../../roomScript';
-import { spellWaysOf, type LandingSpell } from '../scriptLandings';
+import { scriptDraw, spellWaysOf, type LandingSpell } from '../scriptLandings';
 import { WorldGraph } from '../../WorldGraph';
 
 /*
@@ -143,6 +143,56 @@ describe('scriptLandings', () => {
     expect(board?.draws).toEqual([
       { landing: { spell: 5415, name: '', map: 14, low: 715, high: 723 }, chance: 1 }
     ]);
+  });
+
+  /*
+   * The vine bridge's trap, verbatim from `mdb/pmud.zip`: spell 851 runs
+   * `random 2776`, every line of which teleports to a mud pit and casts
+   * `fall from bridge`. Nothing in it leaves the character on the bridge.
+   */
+  it('reads the bridge trigger as a draw of six mud pits that casts the fall', () => {
+    const bridge = new Map([
+      ...blocks,
+      [2775, { lines: readLines('random 2776'), linkTo: null }],
+      [
+        2776,
+        {
+          lines: readLines(
+            '17:message 2475:teleport 1264 16:cast 850\n33:message 2475:teleport 1247 16:cast 850\n' +
+              '49:message 2475:teleport 1248 16:cast 850\n66:message 2475:teleport 1272 16:cast 850\n' +
+              '83:message 2475:teleport 1276 16:cast 850\n100:message 2475:teleport 1283 16:cast 850'
+          ),
+          linkTo: null
+        }
+      ]
+    ]);
+    const spells: Record<number, LandingSpell> = {
+      851: { abilities: [[148, 2775]] },
+      850: { abilities: [[1, 0]], power: [80, 150] }
+    };
+    const draw = scriptDraw(851, { here: null, blocks: bridge, spell: (id) => spells[id] });
+    expect(draw).toEqual({
+      map: 16,
+      rooms: [
+        { room: 1247, share: 0.16 },
+        { room: 1248, share: 0.16 },
+        { room: 1264, share: 0.17 },
+        { room: 1272, share: 0.17 },
+        { room: 1276, share: 0.17 },
+        { room: 1283, share: 0.17 }
+      ],
+      casts: [850]
+    });
+  });
+
+  it('reads no draw where a line can leave the character where it was', () => {
+    // Golden idol teleport with its fallback cut: a run without the idol moves nobody.
+    const latch = new Map([
+      ...blocks,
+      [2871, { lines: readLines('checkitem 1281 66:teleport 2431 16:text 2872'), linkTo: null }]
+    ]);
+    const spells: Record<number, LandingSpell> = { 857: { abilities: [[148, 2871]] } };
+    expect(scriptDraw(857, { here: null, blocks: latch, spell: (id) => spells[id] })).toBeNull();
   });
 
   it('reads the Quicksylver carriage as five landings that add to every try', () => {

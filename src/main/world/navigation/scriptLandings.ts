@@ -18,6 +18,7 @@ import {
   type Landing,
   type RoomCommand,
   type RoomId,
+  type ScriptDraw,
   type SpellWays
 } from '../../../shared/world';
 import { SCRIPT_DEPTH, scriptsOf, type Blocks, type SpellScriptRow } from './scriptWays';
@@ -54,6 +55,8 @@ export interface RunEnd {
   stated?: true;
   /** The rooms are a spell's own roll, `MinBase..MaxBase`: a draw, planned to and never through. */
   drawn?: Landing;
+  /** The spells a `cast` step of the run put on the character: the bridge's `fall from bridge`. */
+  casts?: number[];
 }
 
 /** Where tries end up once identical ways are one: a roll table of loot is one way that stays. */
@@ -140,7 +143,13 @@ function stepOn(
     case 'takeitem':
       return [{ ...here, takes: [...here.takes, step.item] }];
     case 'cast':
-      return castOn(step.spell, here, realm, depth, seen);
+      return castOn(
+        step.spell,
+        { ...here, casts: [...(here.casts ?? []), step.spell] },
+        realm,
+        depth,
+        seen
+      );
     case 'random':
       return rollOn(step.block, here, realm, depth, seen);
     default: {
@@ -289,13 +298,57 @@ function merged(ends: readonly RunEnd[]): RunEnd[] {
     ]);
     const held = byKey.get(key);
     if (held === undefined) byKey.set(key, end);
-    else byKey.set(key, { ...held, chance: held.chance + end.chance });
+    else byKey.set(key, { ...held, chance: held.chance + end.chance, ...castsOf(held, end) });
   }
   const out = [...byKey.values()];
   if (out.length <= MAX_ENDS) return out;
   // Past the bound the likeliest ends are kept: the rest are under a share
   // of a try that no plan would wait for.
   return out.sort((a, b) => b.chance - a.chance).slice(0, MAX_ENDS);
+}
+
+/** The spells either of two merged ends cast, once each; nothing where neither cast one. */
+function castsOf(a: RunEnd, b: RunEnd): Pick<RunEnd, 'casts'> {
+  const casts = [...new Set([...(a.casts ?? []), ...(b.casts ?? [])])];
+  return casts.length === 0 ? {} : { casts };
+}
+
+/**
+ * Where a spell's script always puts whoever it is cast on (format 95): every
+ * end of the run teleports into a room of one map, with no gate, item or wait
+ * on the way. The vine bridge's trap is `random 2776`, six lines each a
+ * `teleport` to a mud pit and `cast 850`. Null for anything else: a run that
+ * may leave the character where it was, roll a spell's own range, or ask for
+ * something is read by `scriptLines` as it always was. A spell that moves by
+ * its own columns is `spellLanding`'s, and this leaves it alone.
+ */
+export function scriptDraw(spell: number, realm: LandingRealm): ScriptDraw | null {
+  const row = realm.spell(spell);
+  if (row === undefined || teleportRoomOf(row.abilities) !== null) return null;
+  if (scriptsOf(row).length === 0) return null;
+  const start: RunEnd = { rooms: [], chance: 1, inner: [], takes: [] };
+  const ends = merged(castOn(spell, start, realm, 0, new Set()));
+  const shares = new Map<number, number>();
+  let map: number | null = null;
+  for (const end of ends) {
+    if (end.rooms.length === 0 || end.inner.length > 0 || end.takes.length > 0) return null;
+    if (end.waits !== undefined || end.drawn !== undefined) return null;
+    for (const id of end.rooms) {
+      const at = asRoomReference(id);
+      if (at === null || (map !== null && at.map !== map)) return null;
+      map = at.map;
+      shares.set(at.room, (shares.get(at.room) ?? 0) + end.chance / end.rooms.length);
+    }
+  }
+  if (map === null) return null;
+  const casts = [...new Set(ends.flatMap((end) => end.casts ?? []))];
+  return {
+    map,
+    rooms: [...shares]
+      .sort(([a], [b]) => a - b)
+      .map(([room, share]) => ({ room, share: roundShare(share) })),
+    ...(casts.length === 0 ? {} : { casts })
+  };
 }
 
 /** The share at which a landing is every try's: what a roll's rounding leaves. */

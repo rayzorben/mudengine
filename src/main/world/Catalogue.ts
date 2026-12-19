@@ -46,6 +46,7 @@ import {
   type WorldShop,
   type WorldShopItem,
   type WorldSpell,
+  asScriptDraw,
   asScriptLines,
   sells
 } from '../../shared/world';
@@ -1523,6 +1524,9 @@ export class Catalogue {
       if (hazard !== null) spell.hazard = hazard;
       const script = asScriptLines(record['st']);
       if (script !== null) spell.script = script;
+      // Where its script always lands whoever it is cast on (format 95): the vine bridge's mud pits.
+      const draw = asScriptDraw(record['dw']);
+      if (draw !== null) spell.draw = draw;
       // Takes every spell off whoever it is cast on (format 63): a token's negate magic.
       if (record['ng'] === 1) spell.negates = true;
       // Who one cast brings into the caster's room (format 60).
