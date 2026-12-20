@@ -2014,6 +2014,14 @@ const TUNING_DEFAULTS = {
      */
     missedClockShare: 0.5,
     /**
+     * In a loop picking by regen (`byRefill`), how long past its clock a stop
+     * may still be empty before it counts as killed by somebody else. A lair
+     * slot comes back some time after its delay: on Yang's reef
+     * (2026-12-20) the coral lobsters came back between 150 and 180 s, and a
+     * room checked at 154 s was called taken and sat out for another clock.
+     */
+    refillLateSeconds: 30,
+    /**
      * How long a loop stands still after an escape before it will plan again.
      *
      * An escape leaves the character one room from what it ran from, and the
