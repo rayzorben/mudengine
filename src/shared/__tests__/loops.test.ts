@@ -197,6 +197,87 @@ describe('which stop is worth walking to', () => {
     expect(next.lapped).toBe(true);
   });
 
+  /* Picking by refill (`byRefill`): three lobster rooms on 150 s clocks. The lap
+     walks to whichever is back soonest once the walk there is counted. */
+  describe('in a loop with byRefill', () => {
+    const reef: Loop = {
+      name: 'r',
+      byRefill: true,
+      stops: [
+        { room: 'A', every: 150 },
+        { room: 'B', every: 150 },
+        { room: 'C', every: 150 }
+      ]
+    };
+    const walks = (seconds: Record<number, number>) => ({
+      afterMs: 0,
+      slackMs: 0,
+      lead: (index: number) => (seconds[index] ?? 0) * 1000
+    });
+
+    it('takes the room back soonest, not the next in the list', () => {
+      const cleared = new Map([
+        ['A', at(0)],
+        ['B', at(100)],
+        ['C', at(10)]
+      ]);
+      // B is back at 250 and C at 160; both walks are 5 s, so C.
+      expect(dueStop(reef, 0, true, cleared, at(150), false, walks({ 1: 5, 2: 5 })).index).toBe(2);
+    });
+
+    it('counts the walk, so a near room back a little later beats a far one back now', () => {
+      const cleared = new Map([
+        ['A', at(0)],
+        ['B', at(0)],
+        ['C', at(20)]
+      ]);
+      // At 160: B is back but 40 s away (200); C is back at 170, 5 s away.
+      expect(dueStop(reef, 0, true, cleared, at(160), false, walks({ 1: 40, 2: 5 })).index).toBe(2);
+    });
+
+    it('ranks a room with no planned walk after every planned one', () => {
+      const cleared = new Map([
+        ['A', at(0)],
+        ['B', at(0)],
+        ['C', at(100)]
+      ]);
+      const blocked = {
+        afterMs: 0,
+        slackMs: 0,
+        lead: (index: number) => (index === 1 ? null : 5_000)
+      };
+      // B is back now but no walk is planned there; C, back at 250, is chosen.
+      expect(dueStop(reef, 0, true, cleared, at(160), false, blocked).index).toBe(2);
+    });
+
+    it('walks only the rooms with a regen, and the list where none has one', () => {
+      const mixed: Loop = {
+        ...reef,
+        stops: [{ room: 'A' }, { room: 'B' }, { room: 'C', every: 150 }]
+      };
+      expect(
+        dueStop(mixed, 0, true, new Map([['C', at(0)]]), at(10), false, walks({ 1: 5, 2: 60 }))
+          .index
+      ).toBe(2);
+      const plain: Loop = {
+        name: 'p',
+        byRefill: true,
+        stops: [{ room: 'A' }, { room: 'B' }, { room: 'C' }]
+      };
+      expect(dueStop(plain, 0, true, new Map(), at(0), false, walks({ 1: 50, 2: 5 })).index).toBe(
+        1
+      );
+    });
+
+    it('goes to a room never cleared first, by the shorter walk, and never stays put', () => {
+      expect(dueStop(reef, 1, true, new Map(), at(0), false, walks({ 0: 9, 2: 3 }))).toEqual({
+        index: 2,
+        forward: true,
+        lapped: false
+      });
+    });
+  });
+
   /* A boss loop (`arriveAfter`): a lobster ring R1, R2 with two bosses on hour
      clocks. The lap leaves the ring for a boss once the walk there would land
      two minutes past its clock, and goes home when the next boss is not near. */

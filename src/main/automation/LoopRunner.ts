@@ -62,7 +62,9 @@ import { StopOptions } from './StopOptions';
 import type { MobWaited } from '../../shared/mobRules';
 import { LoopArrival } from './LoopArrival';
 import { LapPassing, type Passing, type PassingFigures } from './LapPassing';
-import { emptyRecheckSeconds, LoopStay } from './LoopStay';
+import { LoopStay } from './LoopStay';
+import { RefillLaps } from './RefillLaps';
+import { StopClocks } from './StopClocks';
 
 /**
  * The walk failures that are really location-trust failures — the character
@@ -296,6 +298,8 @@ export class LoopRunner implements SessionModule {
   /** The waits a `stay` stop brings: how long each dwell is, when it is over, and the fight it leaves. */
   private readonly stay = new LoopStay();
   private readonly arrival = new LoopArrival();
+  private readonly clocks = new StopClocks();
+  private readonly refillLaps = new RefillLaps();
   private readonly passing: LapPassing;
   /** The fight log's answer for the bosses' clocks, while it is awaited (`seedClocks`). */
   private seeding: Promise<void> | null = null;
@@ -582,6 +586,8 @@ export class LoopRunner implements SessionModule {
     this.loop = loop;
     this.stopRooms = this.roomsOf(loop);
     this.passing.reset();
+    this.clocks.reset();
+    this.refillLaps.reset();
     this.leg = null;
     this.leftFrom = null;
     this.seedClocks(loop, run);
@@ -641,6 +647,8 @@ export class LoopRunner implements SessionModule {
       if (stop.stay && !staysAt(stop, loop.stops)) {
         this.events.notice?.(t('automation.loops.stayIgnored', { room: splitStop(stop).name }));
       }
+      if (loop.byRefill === true && stop.every === undefined)
+        this.events.notice?.(t('automation.loops.refillSkips', { room: splitStop(stop).name }));
     }
     this.beginIfOnLoop(state);
     this.holdForVitals(state);
@@ -845,6 +853,8 @@ export class LoopRunner implements SessionModule {
     this.failures = 0;
     this.clearedAt.clear();
     this.sawMonster = false;
+    this.clocks.reset();
+    this.refillLaps.reset();
     this.waiting = false;
     this.lingering = false;
     this.stay.forget();
@@ -1243,6 +1253,15 @@ export class LoopRunner implements SessionModule {
       // The room waited in was filled and is cleared: nothing more to stand here for.
       if (this.stay.cleared(this.sawMonster, this.roomClear)) this.lingerUntil = this.now();
     }
+    const here = this.lingering ? null : this.planner.hereNow();
+    const at = here === null ? -1 : this.stopRooms.indexOf(here);
+    // A room lost for a line on a leg is not a room walked out of.
+    const lost = !this.lingering && here === null;
+    const leg = lost
+      ? null
+      : this.clocks.onLine(this.loop, at, monstersHere(state), this.clearedAt, this.now());
+    if (leg)
+      this.events.notice?.(t('automation.loops.refillLeg', { stop: leg.room }), 'loop-refill-leg');
     // A hold is a fact the card draws, so its edges are published; the value
     // itself changes once per fight, not once per status line.
     /*
@@ -1985,7 +2004,7 @@ export class LoopRunner implements SessionModule {
     this.index = next.index;
     this.forward = next.forward;
     // A lap is the list run through once, however it is walked.
-    if (next.lapped) {
+    if (this.refillLaps.lapped(loop, next.index, next.lapped)) {
       this.laps += 1;
       this.cameRound = true;
     }
@@ -1993,38 +2012,18 @@ export class LoopRunner implements SessionModule {
     this.advance(false);
   }
 
-  /**
-   * The stop being left: record its clock where this visit cleared it.
-   *
-   * Cleared is two facts and needs both — the room **held** something during
-   * the visit, and holds nothing now. A room that was empty throughout was not
-   * cleared by this character (see `clearedAt`), and one left with a monster
-   * still in it was not cleared at all: the lap is walking out of a fight, and
-   * starting the room's clock there would promise a lair that is still full.
-   *
-   * An occupant the client cannot place counts as a monster. Unknown is never
-   * the reassuring answer, and the reassuring answer here is *the room is
-   * clear*.
-   */
+  /** The stop being left: its clock, from what this visit saw (`StopClocks.leaving`). */
   private noteLeaving(): void {
-    const loop = this.loop;
-    const stop = loop?.stops[this.index];
-    const saw = this.sawMonster;
+    const stop = this.loop?.stops[this.index];
+    const visit = { saw: this.sawMonster, clear: this.roomClear };
     this.sawMonster = false;
-    const clear = this.roomClear;
     this.roomClear = false;
-    if (!loop || stop === undefined || stop.every === undefined) return;
-    if (saw && clear) {
-      this.clearedAt.set(stop.room, this.now());
-      return;
-    }
-    // A boss loop's boss somebody else killed is back somewhere inside its clock: half of it, unmeasured.
-    const recheck =
-      loop.arriveAfter === undefined
-        ? emptyRecheckSeconds(loop)
-        : Math.max(emptyRecheckSeconds(loop), stop.every * tuning().loop.missedClockShare);
-    if (!saw && stop.every > recheck) {
-      this.clearedAt.set(stop.room, this.now() - (stop.every - recheck) * 1000);
+    if (!this.loop || stop === undefined) return;
+    if (this.clocks.leaving(this.loop, stop, visit, this.clearedAt, this.now())) {
+      this.events.notice?.(
+        t('automation.loops.refillTaken', { stop: stop.room }),
+        'loop-refill-taken'
+      );
     }
   }
 

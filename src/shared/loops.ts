@@ -222,6 +222,15 @@ export interface Loop {
    * walking there"). The legs between stops with no clock keep `passBelow`.
    */
   runToBosses?: boolean;
+  /**
+   * Walk to whichever stop with a regen (`every`) will be back soonest,
+   * counting the walk there, instead of the next in the list; a stop with no
+   * regen is not walked to (the user, 2026-12-20: Yang's coral
+   * lobsters, shared with a script running the stock loop). A stop found empty
+   * when its clock said it was back has its clock started again: somebody else
+   * took it, and a lair refills only when entered after its delay.
+   */
+  byRefill?: boolean;
 }
 
 /** A stop's options beside its room and clock, as the builder holds them by room. */
@@ -239,7 +248,8 @@ export const LOOP_KEYS = [
   'arriveAfter',
   'passThrough',
   'passBelow',
-  'runToBosses'
+  'runToBosses',
+  'byRefill'
 ] as const;
 /** The keys a stop may state, in the order a file writes them. */
 export const STOP_KEYS = [
@@ -482,6 +492,7 @@ function loopFrom(
     stops,
     ...(flag(record, 'bounce', report) ? { bounce: true } : {}),
     ...(flag(record, 'prefer', report) ? { prefer: true } : {}),
+    ...(flag(record, 'byRefill', report) ? { byRefill: true } : {}),
     category: stated.length > 0 ? stated : loopCategory(name),
     ...(pathFile.length > 0 ? { pathFile } : {}),
     ...(avoid.length > 0 ? { avoid } : {}),
@@ -633,6 +644,7 @@ export function sameLoop(loop: Loop, other: Loop): boolean {
   if ((loop.passThrough ?? []).join('\n') !== (other.passThrough ?? []).join('\n')) return false;
   if (loop.passBelow !== other.passBelow) return false;
   if (loop.runToBosses !== other.runToBosses) return false;
+  if ((loop.byRefill ?? false) !== (other.byRefill ?? false)) return false;
   if (loop.stops.length !== other.stops.length) return false;
   // Every key a stop states, through the record a file is written from, so a
   // new key is compared the moment it is written (`writeLoops` skips a file
@@ -669,7 +681,8 @@ export function loopRecord<R = string>(
       ? {}
       : { passThrough: loop.passThrough.map(room) }),
     ...(loop.passBelow === undefined ? {} : { passBelow: loop.passBelow }),
-    ...(loop.runToBosses === true ? { runToBosses: true } : {})
+    ...(loop.runToBosses === true ? { runToBosses: true } : {}),
+    ...(loop.byRefill === true ? { byRefill: true } : {})
   };
 }
 
@@ -1030,6 +1043,11 @@ export function dueStop(
   clockedOnly = false,
   timing: StopTiming | null = null
 ): { index: number; forward: boolean; lapped: boolean } {
+  const readiest =
+    timing !== null && loop.byRefill === true
+      ? readiestStop(loop, index, cleared, now, timing)
+      : null;
+  if (readiest !== null) return readiest;
   if (timing !== null) {
     const ahead = clockedAhead(loop, index, forward, cleared, now, timing);
     if (ahead !== null) return ahead;
@@ -1066,7 +1084,52 @@ export function dueStop(
   return { index, forward, lapped: false };
 }
 
-/** How a loop with `arriveAfter` times its clocked stops (`dueStop`). */
+/**
+ * `Loop.byRefill`'s choice: of the stops with a regen, other than the one stood
+ * at, the one whose monster is back soonest once the walk is counted (the later
+ * of its clock and the arrival), the shorter walk between two alike. A stop
+ * with no planned walk (a wall, an avoided room) comes after every planned one;
+ * a stop with no regen is never chosen. Null where no stop has a regen, so the
+ * list's own order answers. The lap count is `RefillLaps`', since a choice
+ * made by clock passes no point that marks a round.
+ */
+function readiestStop(
+  loop: Loop,
+  index: number,
+  cleared: ReadonlyMap<string, number>,
+  now: number,
+  timing: StopTiming
+): { index: number; forward: boolean; lapped: boolean } | null {
+  let best: Readiness | null = null;
+  for (const [at, stop] of loop.stops.entries()) {
+    const back = arrivalDue(stop, cleared, timing.afterMs);
+    if (back === null || (at === index && loop.stops.length > 1)) continue;
+    const lead = timing.lead(at);
+    const walk = lead ?? 0;
+    const candidate = {
+      index: at,
+      planned: lead !== null,
+      ready: Math.max(back, now + walk),
+      walk
+    };
+    if (best === null || readier(candidate, best)) best = candidate;
+  }
+  return best === null ? null : { index: best.index, forward: true, lapped: false };
+}
+
+interface Readiness {
+  index: number;
+  planned: boolean;
+  ready: number;
+  walk: number;
+}
+
+function readier(a: Readiness, b: Readiness): boolean {
+  if (a.planned !== b.planned) return a.planned;
+  return a.ready < b.ready || (a.ready === b.ready && a.walk < b.walk);
+}
+
+/** How a loop with `arriveAfter` or `byRefill` times its clocked stops (`dueStop`). */
 export interface StopTiming {
   /** `Loop.arriveAfter`, in milliseconds. */
   afterMs: number;
@@ -1387,7 +1450,7 @@ export interface StopTimings {
   /** What the loop states beside its stops that the builder keeps as read. */
   beside: Pick<
     Loop,
-    'avoid' | 'pathFile' | 'arriveAfter' | 'passThrough' | 'passBelow' | 'runToBosses'
+    'avoid' | 'pathFile' | 'arriveAfter' | 'passThrough' | 'passBelow' | 'runToBosses' | 'byRefill'
   >;
 }
 

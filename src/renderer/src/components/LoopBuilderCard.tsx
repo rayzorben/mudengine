@@ -1084,6 +1084,25 @@ function LoopBuilderCard({
               />
             </label>
           )}
+          {(beside.byRefill === true || Object.values(regens).some((seconds) => seconds > 0)) && (
+            <button
+              aria-pressed={beside.byRefill === true}
+              className="chip toggle"
+              data-level="ok"
+              data-on={beside.byRefill === true ? 'true' : 'false'}
+              onClick={() =>
+                edit('beside', (held) => {
+                  const { byRefill: was, ...rest } = held;
+                  return was === true ? rest : { ...rest, byRefill: true };
+                })
+              }
+              onMouseDown={keepFocus}
+              title={t('cards.builder.byRefillTitle')}
+              type="button"
+            >
+              {t('cards.builder.byRefill')}
+            </button>
+          )}
           <label className="builder-linger" title={t('cards.builder.passBelowTitle')}>
             <span className="quiet">{t('cards.builder.passBelow')}</span>
             <CountInput

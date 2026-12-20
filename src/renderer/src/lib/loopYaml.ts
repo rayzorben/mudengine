@@ -145,6 +145,7 @@ const KEY_INFO: Record<(typeof LOOP_KEYS)[number] | (typeof STOP_KEYS)[number], 
   passThrough: () => t('cards.builder.yaml.key.passThrough'),
   passBelow: () => t('cards.builder.yaml.key.passBelow'),
   runToBosses: () => t('cards.builder.yaml.key.runToBosses'),
+  byRefill: () => t('cards.builder.yaml.key.byRefill'),
   room: () => t('cards.builder.yaml.key.room'),
   linger: () => t('cards.builder.yaml.key.linger'),
   every: () => t('cards.builder.yaml.key.every'),
@@ -164,6 +165,7 @@ const KEY_VALUES: Partial<Record<string, readonly string[]>> = {
   stay: ['true'],
   bounce: ['true'],
   prefer: ['true'],
+  byRefill: ['true'],
   stash: ['true']
 };
 

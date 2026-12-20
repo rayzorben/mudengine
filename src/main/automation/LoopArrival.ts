@@ -1,6 +1,6 @@
 /*
- * A loop stating `arriveAfter`, a ring with bosses on it: when the lap leaves
- * for each clocked stop, from how long the walk there takes. `LoopRunner`
+ * A loop stating `arriveAfter`, a ring with bosses on it, or `byRefill`: when
+ * the lap leaves for each clocked stop, from how long the walk there takes. `LoopRunner`
  * composes this; the wait at a boss reached early is `LoopStay`'s. The
  * reasoning is in `mudengine-automation` › `parts/loops.md`, *A boss loop
  * leaves its ring to arrive after the clock*.
@@ -26,9 +26,10 @@ export class LoopArrival {
 
   /**
    * How `dueStop` times the loop's clocked stops from stop `from`, or null for a
-   * loop that states no `arriveAfter`. A walk is planned only for a stop due
-   * within `loop.leadWindowSeconds`: one further off leaves later anyway, and
-   * each plan is a route search on this thread.
+   * loop that states neither `arriveAfter` nor `byRefill`. A walk is planned only
+   * for a stop due within `loop.leadWindowSeconds`: one further off leaves later
+   * anyway, and each plan is a route search on this thread. A `byRefill` loop
+   * weighs every stop by its walk, so it plans them all, kept by stop pair.
    */
   timing(
     loop: Loop,
@@ -37,8 +38,9 @@ export class LoopArrival {
     now: number,
     planner: ArrivalPlanner
   ): StopTiming | null {
-    if (loop.arriveAfter === undefined) return null;
-    const afterMs = loop.arriveAfter * 1000;
+    const byRefill = loop.byRefill === true;
+    if (loop.arriveAfter === undefined && !byRefill) return null;
+    const afterMs = (loop.arriveAfter ?? 0) * 1000;
     const { leadWindowSeconds, clockedWaitSeconds } = tuning().loop;
     const stepMs = tuning().hunting.stepMs;
     return {
@@ -47,7 +49,7 @@ export class LoopArrival {
       lead: (index) => {
         const stop = loop.stops[index];
         const due = stop === undefined ? null : arrivalDue(stop, cleared, afterMs);
-        if (due === null || due - now > leadWindowSeconds * 1000) return null;
+        if (!byRefill && (due === null || due - now > leadWindowSeconds * 1000)) return null;
         // Planned from anywhere but stop `from` (a stop given up on, a lap
         // begun off the ring), the walk is this room's alone and is not kept.
         if (!planner.standsAt(from)) return leadMs(planner.stepsTo(index), stepMs);

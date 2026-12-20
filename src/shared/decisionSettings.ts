@@ -39,7 +39,7 @@ export type SettingPath =
   | 'profile.login.enabled'
   | 'profile.login.learn'
   | `server.${keyof Pick<Server, 'login' | 'hangPenalties' | 'fleeGoto' | 'lootboxes'>}`
-  | `loop.${keyof Pick<Loop, 'stops' | 'bounce' | 'avoid'> | Exclude<keyof LoopStop, 'room'>}`;
+  | `loop.${keyof Pick<Loop, 'stops' | 'bounce' | 'avoid' | 'byRefill'> | Exclude<keyof LoopStop, 'room'>}`;
 
 /**
  * The settings behind a decision, or why it has none and since when
@@ -526,6 +526,9 @@ export const DECISION_SETTINGS = {
   'loop-advance': ['loop.stops', 'loop.bounce'],
   'loop-dwell': ['loop.linger'],
   'loop-skip-empty': ['loop.every'],
+  // A refill loop's stop found empty, or cleared on a leg, starting its clock (`StopClocks`).
+  'loop-refill-taken': ['loop.byRefill', 'loop.every'],
+  'loop-refill-leg': ['loop.byRefill', 'loop.every'],
   // A stop's own options (issue 11): rest to full, never rest, no fight opened, stop short.
   'loop-stop-option': ['loop.rest', 'loop.attack', 'loop.stopBefore', 'loop.commands'],
   // A leg walked through a room the loop avoids, there being no way round.
@@ -790,7 +793,8 @@ const RECORDED_ONLY: ReadonlySet<DecisionKind> = new Set<DecisionKind>([
   'rest-away-back-dropped',
   'room-art-held',
   'line-filtered',
-  'arrival-reread-held'
+  'arrival-reread-held',
+  'loop-refill-leg'
 ]);
 
 /** Whether a notice about `decision` is printed in the console as well as recorded. */
@@ -835,6 +839,7 @@ export const FIELDLESS_SETTINGS: Readonly<Partial<Record<GoverningPath, string>>
   'loop.commands': "a stop option in a loop's file (2026-12-12)",
   'loop.stash': "a stop option in a loop's file (2026-12-12)",
   'loop.avoid': "a list in a loop's file (2026-12-12)",
+  'loop.byRefill': "a switch on the loop builder card and in a loop's file (2026-12-20)",
   'automation.stash.items': 'a list of rows, not a field (2026-12-12)',
   'automation.stash.coinsUpTo': 'beside the stash list, not on a settings page (2026-12-12)',
   'automation.sell.items': "a list of rows set on an item's panel, not a field (2026-12-13)",

@@ -1361,6 +1361,40 @@ describe('a stop that states its own clock', () => {
   });
 
   /*
+   * Picking by refill (`byRefill`, Yang's lobsters, 2026-12-20): a room found
+   * empty when its clock said it was back was taken by somebody else, and it
+   * refills only when entered after its delay from that kill, so its clock
+   * starts again; the positive control is the same lap without `byRefill`,
+   * which walks the empty room again at once.
+   */
+  it('starts the clock again on a refill loop room found empty when due', () => {
+    const reef = (byRefill: boolean): Loop => ({
+      name: 'Reef',
+      ...(byRefill ? { byRefill: true } : {}),
+      stops: [
+        { room: 'Arena', every: 150 },
+        { room: 'Road', every: 150 }
+      ]
+    });
+    const said: string[] = [];
+    const { planner: p, walked } = planner();
+    const runner = new LoopRunner(p, { notice: (text) => said.push(text) });
+    runner.start(reef(true), state());
+    lap(runner, true); // Arena cleared
+    lap(runner, false); // Road due (never cleared) and empty: taken
+    // Arena is back at 150 s from its kill and Road at 150 s from now, so Arena.
+    expect(walked).toEqual(['Arena', 'Road', 'Arena']);
+    expect(said.some((text) => text.includes('Road'))).toBe(true);
+
+    const { planner: q, walked: plain } = planner();
+    const control = new LoopRunner(q, {});
+    control.start(reef(false), state());
+    lap(control, true);
+    lap(control, false);
+    expect(plain).toEqual(['Arena', 'Road', 'Road']);
+  });
+
+  /*
    * Except a boss's clock: hours, so a lair found empty (somebody else's
    * kill) is looked at again after `emptyRecheckSeconds`, not every lap.
    */
