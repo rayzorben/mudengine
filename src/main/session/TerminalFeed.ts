@@ -381,6 +381,14 @@ function blank(): Painted {
   return { text: '', lines: [], times: [], prompt: false };
 }
 
+/** Whether `text` ends on a finished status line, read from its last repaint on. */
+function endsOnWholePrompt(text: string): boolean {
+  const repaint = text.lastIndexOf(PROMPT_REPAINT);
+  return isWholePrompt(
+    stripAnsi(repaint === -1 ? text : text.slice(repaint + PROMPT_REPAINT.length))
+  );
+}
+
 export class TerminalFeed {
   private queue: Sent[] = [];
   /** Popped by a prompt before the realm echoed them, for an echo that comes late: see `moveUpTo`. */
@@ -1044,6 +1052,8 @@ export class TerminalFeed {
     if (fresh.length === 0) return;
     this.settle();
     this.append(fresh, this.forwarded === 0 ? kind : 'other');
+    // The head went out with an earlier read (omniversebbs.com writes `]: (Rest` and `ing) `), so the whole tail is judged.
+    if (kind === 'status' && this.forwarded > 0) this.out.prompt = endsOnWholePrompt(this.tail);
     this.forwarded = this.tail.length;
     this.atLineStart = false;
   }
@@ -1086,12 +1096,8 @@ export class TerminalFeed {
   private append(text: string, kind: RowText, decision?: DecisionKind): void {
     const put = this.rows.before(text, kind, decision !== undefined);
     // A finished status line leaves the cursor at the input point; anything visible after moves it on.
-    if (kind === 'status') {
-      const repaint = text.lastIndexOf(PROMPT_REPAINT);
-      this.out.prompt = isWholePrompt(
-        stripAnsi(repaint === -1 ? text : text.slice(repaint + PROMPT_REPAINT.length))
-      );
-    } else if (stripAnsi(text).length > 0) this.out.prompt = false;
+    if (kind === 'status') this.out.prompt = endsOnWholePrompt(text);
+    else if (stripAnsi(text).length > 0) this.out.prompt = false;
     if (put !== null) {
       this.out.times.push({
         offset: this.out.text.length,

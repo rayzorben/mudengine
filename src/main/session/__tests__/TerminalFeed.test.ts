@@ -919,4 +919,18 @@ describe('whether a chunk leaves the cursor at the prompt (todo 20261104-1915-01
     // Glued to the prompt, as the harness frames it: still not the input point.
     expect(h.read('A giant rat bites you for 3 damage!\r\n').prompt).toBe(false);
   });
+
+  /*
+   * omniversebbs.com writes its resting state after the colon, and often in two
+   * packets: `]: (Rest`, then `ing) ` (Yang, 2026-12-20). Read as no prompt, the
+   * console sent every key as typed and drew none of them.
+   */
+  it('says so for a state written after the colon, split across reads or not', () => {
+    const h = harness();
+    const head = `${PROMPT_REPAINT}\x1b[0;36m[HP=\x1b[1;36m316\x1b[0;36m/KAI=\x1b[1;36m2\x1b[0;36m]: (Rest`;
+    expect(h.read(`Basilio stops to rest.\r\n${head}`).prompt).toBe(false);
+    expect(h.read('ing) ').prompt).toBe(true);
+    expect(h.read('g').prompt).toBe(false);
+    expect(h.read(`os hi\r\n${PROMPT_REPAINT}[HP=316/KAI=3]: (Resting) `).prompt).toBe(true);
+  });
 });

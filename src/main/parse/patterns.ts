@@ -111,14 +111,19 @@ export const STATUS_LINE =
 
 /**
  * Whether `plain` is a status line the server has finished: the colon closes
- * it and nothing follows. `STATUS_LINE` accepts `]` alone and a state after
- * the colon, and neither of those is a finished prompt. Read by `Paint` (frame
- * it now) and `TerminalFeed` (the cursor is at the input point).
+ * it, or the state omniversebbs.com writes after the colon does, and nothing
+ * follows. `STATUS_LINE` accepts `]` alone, which is not a finished prompt.
+ * omniversebbs.com prints `[HP=305/KAI=1]: (Resting) ` and the echo of a
+ * typed key lands right after it (Yang, 2026-12-20). Read by `Paint` (frame it
+ * now, unless the realm trails its state) and `TerminalFeed` (the cursor is
+ * at the input point).
  */
 export function isWholePrompt(plain: string): boolean {
   const text = plain.trimStart();
   const match = STATUS_LINE.exec(text);
-  return match !== null && match[0].endsWith(':') && match[0].length === text.trimEnd().length;
+  if (match === null || match[0].length !== text.trimEnd().length) return false;
+  // The fields hold no `]`, so the last one is the bracket the colon must follow.
+  return match[0].charAt(match[0].lastIndexOf(']') + 1) === ':';
 }
 
 /**
