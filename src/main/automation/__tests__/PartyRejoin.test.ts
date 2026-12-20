@@ -154,7 +154,8 @@ describe('leading, after this character reconnects', () => {
     expect(notices).toContain(t('automation.party.disbandForgets', { who: 'Soul' }));
     remotes.onCharacter(state(754, ['Soul']));
     drain();
-    expect(sent).toEqual([]);
+    // Only the listing that says whether the party is gone; no invite.
+    expect(sent).toEqual([config.onPartyChange]);
   });
 
   it('counts nobody the player disbanded as left behind by the leave lines that follow', () => {

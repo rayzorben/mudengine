@@ -493,6 +493,25 @@ describe('leading the party through a portal', () => {
     it.dispose();
   });
 
+  /* Yang, OCI, 2026-12-20 05:10:46: `invite Hog` went a second after the player's disband. */
+  it('stops waiting and invites nobody back once the player disbands, said', () => {
+    const said: string[] = [];
+    const it = new PartyRegroup(config(), queue, { notice: (line) => said.push(line) });
+    it.stepping('go vortex', 'portal', '3/681', state('3/25', ['Hog']));
+    drain();
+    // Positive control: the wait stands, and the member's arrival out of the party is read.
+    expect(it.regrouping(far)).toBe(true);
+    it.onCharacter(state('3/681', [], []));
+    it.onBlock(listing);
+    it.disbanded();
+    expect(said.at(-1)).toBe(t('automation.party.regroupDisbanded'));
+    expect(it.regrouping(far)).toBe(false);
+    it.onCharacter(state('3/681', [], ['Hog']));
+    drain();
+    expect(sent).toEqual(['.@party go vortex', PAR, '']);
+    it.dispose();
+  });
+
   it('keeps waiting through the leave and disband lines the portal itself prints', () => {
     const it = regroup();
     it.stepping('go vortex', 'portal', '3/681', state('3/25', ['Soul']));

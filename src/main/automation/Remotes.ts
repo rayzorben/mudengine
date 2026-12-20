@@ -969,10 +969,15 @@ export class Remotes implements SessionModule {
    */
   /** A line the player typed, so the answer to a typed `/<name> @path` is read too. */
   noteTyped(command: string): void {
-    // The player's own `disband party` ends the party for good (the user, 2026-12-18).
+    // The player's own `disband party` forgets every member (the user, 2026-12-18 and 12-19).
     if (commandOf(command) === 'Disband') {
       this.rejoin.disbanded();
       this.leavers.disband();
+      this.regroup.disbanded();
+      // MajorMUD prints no leave line to the leader, so `onBlock` never forgets them one by one,
+      // and the listing is what says the party is gone (`withDisbanded`).
+      this.stoppers.reset();
+      this.queue.enqueue(partyListingIntent(this.config, REJOIN));
     }
     const said = this.answers.noteTyped(command, Date.now(), (word) =>
       namesAPlayer(word, null, this.unknown.peer)

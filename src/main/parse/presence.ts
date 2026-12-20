@@ -24,6 +24,7 @@ import {
   type RoomOccupant
 } from '../../shared/character';
 import { asAlignment } from '../../shared/alignment';
+import type { CommandName } from '../../shared/commands';
 import { parseRemoteReply } from '../../shared/remotes';
 import { newestSheets, type SharedSheet } from '../../shared/peers';
 import {
@@ -756,6 +757,20 @@ export function withLeft(
   const members = s.party.members.filter((entry) => entry.name !== player);
   const pending = members.some((entry) => entry.invited);
   return { ...s, party: !pending && members.length <= 1 ? NO_PARTY : { ...s.party, members } };
+}
+
+/**
+ * The state after this character sends `named`. A `disband` forgets every
+ * member and invitation (the user, 2026-12-19): MajorMUD prints nothing back
+ * to the leader, Hog following or only invited (Yang, OCI, 2026-12-20 04:57:20
+ * and 05:10:45), so the command is the only sign. A known leader's party is
+ * left to the server's lines, as a follower's `disband` is uncaptured; with
+ * none known (a `par` read since the dial) the `par` sent behind the disband
+ * (`Remotes.noteTyped`) lists the party again if it stood.
+ */
+export function withDisbanded(s: CharacterState, named: CommandName | null): CharacterState {
+  const forgets = s.party.following === null && s.party.members.length > 0;
+  return named === 'Disband' && forgets ? { ...s, party: NO_PARTY } : s;
 }
 
 /**

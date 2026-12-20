@@ -10111,6 +10111,7 @@ automation:
     regroupStopped: 'Stopped waiting for the party: {reason}'
     regroupDropped: '{who} sent @forget or was uninvited, and is not waited for; still waiting for {members}.'
     regroupNobodyLeft: 'Stopped waiting for the party: {who} sent @forget or was uninvited; walking on.'
+    regroupDisbanded: 'Stopped waiting for the party: you disbanded it; walking on.'
     # A party a disconnect took apart, formed again (party.reinviteMinutes).
     reasonRejoin: 'joining {leader} again after the party came apart'
     # Moving to the rank party.rank names, once after joining.

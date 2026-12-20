@@ -233,6 +233,17 @@ export class PartyRegroup {
     this.drop((member) => member.toLowerCase() === who.toLowerCase());
   }
 
+  /**
+   * The player disbanded the party: nobody is waited for or invited back
+   * (Yang, OCI, 2026-12-20 05:10:46: Hog was invited back a second after it).
+   * Said only while waiting.
+   */
+  disbanded(): void {
+    const held = this.held;
+    this.end();
+    if (held) this.events.notice?.(t('automation.party.regroupDisbanded'), REGROUP);
+  }
+
   onBlock(block: Block): void {
     /*
      * The leader's own `uninvite` (`has been removed`). `Your party has been

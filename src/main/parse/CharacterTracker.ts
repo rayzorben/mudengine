@@ -123,6 +123,7 @@ import { KillRun } from './killRun';
 import { restartedVitals, settleClocks, withPastime, type CombatTally } from '../../shared/tally';
 import {
   withArrival,
+  withDisbanded,
   withFollowing,
   withInvited,
   withJoined,
@@ -422,16 +423,15 @@ export class CharacterTracker {
      * Without this the walker's own `bas w` would file `w` as the thing this
      * character is fighting, and the Combat card would name a compass point.
      */
-    // `Object.hasOwn`, not a truthy lookup: every object inherits `toString`
-    // and `constructor`, and `bas constructor` is not a door.
+    // `Object.hasOwn`: every object inherits `constructor`, and `bas constructor` is no door.
     const atBarrier = named === 'Bash' && Object.hasOwn(MOVE_COMMANDS, argument.toLowerCase());
     // Which door the answer will be about, for the sentences that do not say.
     this.barrierAim =
       atBarrier || named === 'Open' || named === 'Close' || named === 'Pick'
         ? (MOVE_COMMANDS[argument.toLowerCase()] ?? null)
         : null;
-    // And what it costs in stealth before it goes out, and the two that ask for it back.
-    this.state = this.stealth.sent(this.state, trimmed, named);
+    // What it costs in stealth, and the two that ask for it back; a disband with no leader known.
+    this.state = withDisbanded(this.stealth.sent(this.state, trimmed, named), named);
     const realmSpell = (word: string): WorldSpell | null => this.world?.spellNamed(word) ?? null;
     const aim = attackAim(trimmed, this.state, realmSpell);
     if (aim !== undefined && !atBarrier) this.fight.noteAttack(aim, trimmed, at);

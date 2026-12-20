@@ -363,6 +363,35 @@ describe('the party this character travels with', () => {
     expect(tracker.current.party.members).toEqual([]);
   });
 
+  /* Yang, OCI, 2026-12-20 05:10:45: MajorMUD answers the leader's `disband party` with nothing. */
+  it('ends the party it leads when this character sends disband', () => {
+    const { tracker, feed } = feeder();
+    feed('[HP=291/KAI=9]:');
+    feed('The following people are in your travel party:');
+    feed('  Hog ForLife                    (Warrior)    [Invited]');
+    feed('  Yang Yin                       (Mystic)     [K: 26%] [H:100%]   - Frontrank');
+    feed('[HP=291/KAI=9]:');
+    expect(tracker.current.party.members).toHaveLength(2);
+    tracker.observeCommand('disband party');
+    expect(tracker.current.party.members).toEqual([]);
+  });
+
+  it('leaves a party it follows to the server after this character sends disband', () => {
+    const { tracker, feed } = feeder();
+    feed('[HP=291/KAI=9]:');
+    feed('The following people are in your travel party:');
+    feed('  Hog ForLife                    (Warrior)             [H:100%]   - Frontrank');
+    feed('  Yang Yin                       (Mystic)     [K: 26%] [H:100%]   - Frontrank');
+    feed('[HP=291/KAI=9]:');
+    feed('You are following Hog.');
+    feed('[HP=291/KAI=9]:');
+    const party = tracker.current.party;
+    expect(party.following).toBe('Hog');
+    expect(party.members).toHaveLength(2);
+    tracker.observeCommand('disband party');
+    expect(tracker.current.party).toBe(party);
+  });
+
   /* Capture 039's rows; `P` is poison by GreaterMUD's `PartyCommand.cs`. A
      letter nothing has established keeps its letter and claims nothing. */
   it('reads P as poisoned and keeps a flag it cannot name as printed', () => {
