@@ -1269,6 +1269,8 @@ export type LoopHold =
   | 'resting'
   /** Waiting out a stated affliction before the next leg — see `afflictionHolding` in `walk.ts`. */
   | AfflictionHold
+  /** A leg blocked only by what the stats, inventory or statline have not said yet (`SheetWait`). */
+  | 'unread'
   | null;
 
 /** A lap waiting for the character to be fit to walk on, drawn as resting. */

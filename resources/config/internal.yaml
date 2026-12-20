@@ -1555,6 +1555,13 @@ tuning:
     # How many times a lost loop asks the realm where it is before giving up.
     maxLocates: 5
 
+    # How many times, sheetWaitMs apart, a leg blocked only by what the stats,
+    # inventory or statline have not said yet is planned again before it is
+    # skipped. A lap back from a reconnect plans before the st it asked for has
+    # answered; ten waits of 2.5 s outlast one unreadRetryMs resend.
+    sheetWaits: 10
+    sheetWaitMs: 2500
+
     # How long to give a fact already on its way before asking for it. Long
     # enough that the answer normally arrives first, short enough that a move
     # the server swallowed does not leave a loop reporting progress it is not

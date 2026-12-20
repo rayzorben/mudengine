@@ -54,6 +54,8 @@ import type { CarriedLap } from '../../shared/underway';
 import type { DecisionKind, NoticeSink } from '../../shared/decisionSettings';
 import { asRoomReference, roomAddress, type RoomId, type Route } from '../../shared/world';
 import { refusedLegOf, type RefusedLeg } from '../../shared/refusedLeg';
+import { describeBlock } from '../../shared/routeBlocks';
+import { SheetWait } from './SheetWait';
 import { tuning } from '../app/tuning';
 import { manaFraction, percentText } from '../../shared/automation';
 import type { SessionModule } from './Module';
@@ -316,6 +318,8 @@ export class LoopRunner implements SessionModule {
   private walkingOut = false;
   /** Consecutive locate requests without a plan; bounded by MAX_LOCATES. */
   private locates = 0;
+  /** The wait for an unread fact a leg is blocked on (`SheetWait`). */
+  private readonly sheetWait = new SheetWait();
   /**
    * A locate is out: while the character is unplaced only its answer (the
    * character placed) or the backstop timer re-plans, never the next status
@@ -541,7 +545,9 @@ export class LoopRunner implements SessionModule {
                          */
                         this.planner.restInFlight()
                         ? 'resting'
-                        : null
+                        : this.sheetWait.holds(this.now())
+                          ? 'unread'
+                          : null
         : null,
       startedAt: this.startedAt,
       expAtStart: this.expAtStart,
@@ -600,6 +606,7 @@ export class LoopRunner implements SessionModule {
     this.cameRound = false;
     this.failures = 0;
     this.locates = 0;
+    this.sheetWait.reset();
     this.hurt = false;
     this.drained = false;
     this.afflicted = null;
@@ -757,6 +764,7 @@ export class LoopRunner implements SessionModule {
     this.escaped = false;
     // And outranks an errand: whoever owns it hears the walk superseded.
     this.errand = false;
+    this.sheetWait.reset();
     // Play is a start for the Combat Stats card (todo 02): the first room of
     // the loop reached from here resets it, as it does after Start. See `ResumedBy`.
     if (by === 'player') this.lapBegunAt = null;
@@ -960,6 +968,7 @@ export class LoopRunner implements SessionModule {
     this.offline = false;
     if (this.status !== 'running') return;
     this.locates = 0;
+    this.sheetWait.reset();
     // An hour offline is not an hour at no experience: the rate starts over
     // from the first state that arrives back in the realm.
     this.reanchor = true;
@@ -1371,6 +1380,7 @@ export class LoopRunner implements SessionModule {
     // sets `waiting` so the line after it plans the next leg.
     if (this.errand) return;
     if (this.lingerUntil > this.now()) return;
+    if (this.sheetWait.holds(this.now())) return;
     if (this.lingering) {
       // The stay is up: on to the next stop, not back to this one.
       this.lingering = false;
@@ -1529,6 +1539,22 @@ export class LoopRunner implements SessionModule {
       }
       return this.fail(route);
     }
+    /*
+     * Blocked only by what has not been read yet (the sheet asked on entry,
+     * the purse, the statline's health): planned again once the answer has had time
+     * to land, rather than skipped. Soul's lap back from a reconnect skipped
+     * the assassin's throne room over a locked door planned 3 s before his
+     * `st` answered (2026-12-20). The budget spent, it is refused as before.
+     */
+    const { sheetWaitMs, sheetWaits } = tuning().loop;
+    const unread = this.sheetWait.take(route, this.now(), sheetWaitMs, sheetWaits);
+    if (unread !== null) {
+      if (unread.first) {
+        const why = (route.blocks ?? []).map(describeBlock).join('; ');
+        this.events.notice?.(t('automation.loops.waitingForSheet', { stop: target.name, why }));
+      }
+      return this.waitThenAdvance(sheetWaitMs);
+    }
     if (route.blocked) {
       this.events.legRefused?.(refusedLegOf(this.planner.hereNow(), stop.room, kind, route));
     }
@@ -1554,6 +1580,7 @@ export class LoopRunner implements SessionModule {
       return this.fail(refused);
     }
     this.locates = 0;
+    this.sheetWait.reset();
     this.leg = { to: this.stopRooms[this.index] ?? null, runs: this.runsLeg(loop, stop) };
     this.events.legPlanned?.(this.planner.hereNow());
     return null;
@@ -1572,6 +1599,11 @@ export class LoopRunner implements SessionModule {
    * ends six ways and five of them call `clearTimer`.
    */
   private waitForRest(): null {
+    return this.waitThenAdvance(tuning().walk.holdMs);
+  }
+
+  /** Waits `ms`, then plans the same stop again unless something else has moved the lap on. */
+  private waitThenAdvance(ms: number): null {
     this.waiting = true;
     this.publish();
     this.clearTimer();
@@ -1580,7 +1612,7 @@ export class LoopRunner implements SessionModule {
       if (this.status !== 'running' || this.fighting || this.offline || !this.waiting) return;
       this.waiting = false;
       this.advance(false);
-    }, tuning().walk.holdMs);
+    }, ms);
     this.timer.unref?.();
     return null;
   }

@@ -835,6 +835,10 @@ function loopChip(loop: LoopProgress) {
   if (loop.status === 'running' && loop.hold === 'errand') {
     return <span className="chip info">{t('cards.navigation.loop.statusErrand')}</span>;
   }
+  // A leg waiting for the stats asked on entry; `info`, held by the client.
+  if (loop.status === 'running' && loop.hold === 'unread') {
+    return <span className="chip info">{t('cards.navigation.loop.statusUnread')}</span>;
+  }
   // Waiting out a stated affliction before the next leg; `warn` for the
   // reason the walk's own chip gives — a condition may want curing.
   if (loop.status === 'running' && isAfflictionHold(loop.hold)) {

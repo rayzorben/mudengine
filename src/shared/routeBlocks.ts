@@ -280,6 +280,47 @@ export const ROUTE_BLOCK_KINDS = [
 ] as const;
 
 /**
+ * Whether a block stands only because a fact is unread: the level, a door's
+ * skill, the purse against a fare, or the statline's health a room spell is
+ * weighed against. Once the stat sheet, inventory or prompt has spoken it may not
+ * block at all, so a lap waits for the answer rather than skip the stop.
+ */
+export function awaitsSheet(block: RouteBlock): boolean {
+  switch (block.kind) {
+    case 'level':
+      return block.level === null;
+    case 'door':
+      // A skill the player switched off is not used however high it reads.
+      return (
+        (block.pickDifficulty !== undefined &&
+          block.picklocks === null &&
+          !(block.switchedOff ?? []).includes('picklocks')) ||
+        (block.bashDifficulty !== undefined &&
+          block.strength === null &&
+          !(block.switchedOff ?? []).includes('strength'))
+      );
+    case 'toll':
+      return block.tollCopper !== undefined && block.purseCopper === undefined;
+    case 'hit':
+      return true;
+    // Built only once what they read is known: a listed pack, a read standing
+    // or roster, `abil`'s counters, a used-up token, the skill switches.
+    case 'key':
+    case 'carry':
+    case 'born':
+    case 'quest':
+    case 'switchedOff':
+    case 'usedUp':
+    case 'unreachable':
+      return false;
+    default: {
+      const unhandled: never = block;
+      return unhandled;
+    }
+  }
+}
+
+/**
  * One block as a sentence, naming the condition and the number it wanted.
  *
  * *Level 12 needed, at level 9* rather than *this character cannot walk it*:

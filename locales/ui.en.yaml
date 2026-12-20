@@ -4606,6 +4606,7 @@ cards:
       statusFighting: fighting
       statusRetreated: recovering
       statusErrand: detouring
+      statusUnread: waiting to read
       statusBlind: blind
       statusHeld: held
       statusPoisoned: poisoned
@@ -9786,6 +9787,7 @@ automation:
     stashCoinUnread: 'Stash point {stop}: not hiding {coins} yet; how the server takes a coin hide has not been captured.'
     notRestingHere: 'Not resting at {stop}: the loop never rests there, so it walks on to rest elsewhere.'
     avoidedThrough: 'No way round {rooms}, so the loop walks through.'
+    waitingForSheet: 'Waiting to read your character before walking to {stop}: {why}.'
     reasonStopBefore: 'stopped before {stop}, as the loop says; press Resume to go in'
     reasonLeftRealm: the character left the realm
     reasonLowExp: the exp rate dropped to {rate}/hr, below the {floor}/hr minimum

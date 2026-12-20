@@ -13,6 +13,8 @@ import { asUnderway } from '../../../shared/underway';
 
 useLoopRunnerHarness();
 
+const loop2: Loop = { name: 'Two', stops: [{ room: 'Arena' }, { room: 'Road' }] };
+
 const twoSteps = (name: string): Route => ({
   steps: [
     {
@@ -225,6 +227,66 @@ describe("a stop's rooms the lap treats apart", () => {
     next.onCharacter(state({ room: { ...state().room, map: 0, number: 0, name: null } }));
     next.onCharacter(state({ ...hall, room: { ...hall.room, number: 3 } }));
     expect(said.filter((text) => text.startsWith('Running to'))).toHaveLength(1);
+  });
+
+  /* Soul back from a reconnect (2026-12-20): the throne room's locked door was
+     planned before the st asked on entry answered, and the stop was skipped. */
+  describe('a leg blocked only by what has not been read yet', () => {
+    const door = (picklocks: number | null): Route => ({
+      steps: [],
+      cost: 0,
+      blocked: true,
+      reason: 'locked',
+      blocks: [
+        {
+          kind: 'door',
+          at: '1/1',
+          to: '1/10',
+          name: 'Darkened Tunnels',
+          pickDifficulty: 1000,
+          bashDifficulty: 1000,
+          picklocks,
+          strength: null
+        }
+      ]
+    });
+
+    it('is planned again once the sheet has had time to answer', () => {
+      const said: string[] = [];
+      let read = false;
+      const { planner: p, walked } = planner({
+        routeTo: (stop) => (read ? twoSteps(stop.name) : door(null)),
+        walk: (r) => {
+          if (r.blocked) return r.reason ?? 'blocked';
+          walked.push(r.steps.at(-1)!.name);
+          return null;
+        }
+      });
+      const runner = new LoopRunner(p, { notice: (text) => said.push(text) });
+      runner.start(loop2, state());
+      runner.onCharacter(state());
+      expect(walked).toEqual([]);
+      expect(runner.progress.hold).toBe('unread');
+      expect(said.filter((text) => text.startsWith('Waiting to read your character'))).toHaveLength(
+        1
+      );
+      read = true;
+      vi.advanceTimersByTime(2_600);
+      expect(walked).toEqual(['Arena']);
+      expect(said.some((text) => text.startsWith('Skipping'))).toBe(false);
+    });
+
+    it('is skipped as before once the wait is spent', () => {
+      const said: string[] = [];
+      const { planner: p } = planner({
+        routeTo: () => door(null),
+        walk: (r) => r.reason ?? null
+      });
+      const runner = new LoopRunner(p, { notice: (text) => said.push(text) });
+      runner.start(loop2, state());
+      vi.advanceTimersByTime(10 * 2_600);
+      expect(said.some((text) => text.startsWith('Skipping Arena'))).toBe(true);
+    });
   });
 
   it('says where each boss clock was read from the fight log', async () => {

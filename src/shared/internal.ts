@@ -1951,6 +1951,16 @@ const TUNING_DEFAULTS = {
     /** How many times a lost loop asks the realm where it is before giving up. */
     maxLocates: 5,
     /**
+     * How many times, `sheetWaitMs` apart, a leg blocked only by what the
+     * stats, inventory or statline have not said yet is planned again before
+     * it is skipped (`SheetWait`). Soul's lap came back from a reconnect and
+     * skipped the assassin's throne room: the locked door was planned 3 s
+     * before the `st` asked on entry answered (2026-12-20). Ten waits of 2.5 s
+     * outlast one `queue.unreadRetryMs` (20 s) resend of an entry ask lost.
+     */
+    sheetWaits: 10,
+    sheetWaitMs: 2_500,
+    /**
      * How long to give a fact already on its way before asking for it. Long
      * enough that the answer normally arrives first, short enough that a move
      * the server swallowed does not leave a loop reporting progress it is not
