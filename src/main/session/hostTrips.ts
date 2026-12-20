@@ -51,6 +51,8 @@ import { legPlanner } from './legPlanner';
 import { nearestOf } from './placeDesk';
 import { wearPlan } from '../../shared/gear';
 import { useNegates } from '../../shared/items';
+import type { GearBuy } from '../../shared/gearTrip';
+import { teaches } from '../../shared/learning';
 import type { QuestKeep } from '../../shared/questKeep';
 import { counterIn, landsFromAnywhere, roomAddress, roomId, type RoomId } from '../../shared/world';
 import { t } from '../app/i18n';
@@ -225,6 +227,11 @@ export function hostTrips(
   parts: HostTripParts
 ): HostTrips {
   const legs = legPlanner(parts.modules);
+  // A scroll is read, never worn; with no world database nothing is known to be one.
+  const reading = (buy: GearBuy): boolean => {
+    const { world } = parts.modules();
+    return world !== undefined && teaches(world.item(buy.item));
+  };
   const gear = new GearTrip(
     automation.enabled,
     queue,
@@ -247,13 +254,16 @@ export function hostTrips(
       combatOnAfterRun: (arrived) => parts.modules().travel.combatOnAfterRun(arrived),
       wearCommands: (bought, state) => {
         const { world } = parts.modules();
-        const wanted = bought.map((buy) => ({
-          name: buy.name,
-          replaces: buy.replaces,
-          hands: world?.item(buy.item)?.weapon?.hands ?? null
-        }));
+        const wanted = bought
+          .filter((buy) => !reading(buy))
+          .map((buy) => ({
+            name: buy.name,
+            replaces: buy.replaces,
+            hands: world?.item(buy.item)?.weapon?.hands ?? null
+          }));
         return wearPlan(wanted, state.inventory.items);
-      }
+      },
+      readCommands: (bought) => bought.filter(reading).map((buy) => `read ${buy.name}`)
     },
     events
   );

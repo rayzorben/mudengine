@@ -167,6 +167,7 @@ export interface CardContext {
   /** The Gear card's slots, its trip planned, walked or run, and stopped — addressed, like the book. */
   loadGear(): ReturnType<IpcApi['gearChoices']>;
   loadBlessItems(): ReturnType<IpcApi['gearBlessItems']>;
+  loadScrolls(): ReturnType<IpcApi['gearScrolls']>;
   planGear(picks: GearPick[]): ReturnType<IpcApi['gearPlan']>;
   goGear(picks: GearPick[], run: boolean): ReturnType<IpcApi['gearTrip']>;
   stopGear(): void;
@@ -286,6 +287,7 @@ export interface AddressedActions {
   stopRun(): void;
   loadGear(): ReturnType<IpcApi['gearChoices']>;
   loadBlessItems(): ReturnType<IpcApi['gearBlessItems']>;
+  loadScrolls(): ReturnType<IpcApi['gearScrolls']>;
   planGear(picks: GearPick[]): ReturnType<IpcApi['gearPlan']>;
   goGear(picks: GearPick[], run: boolean): ReturnType<IpcApi['gearTrip']>;
   stopGear(): void;
@@ -346,6 +348,7 @@ export type CardApi = Pick<
   | keyof HuntApi
   | 'gearChoices'
   | 'gearBlessItems'
+  | 'gearScrolls'
   | 'gearPlan'
   | 'gearTrip'
   | 'gearStop'
@@ -559,6 +562,7 @@ export function useCardContext({
         stopRun: () => void api.questStop(sid),
         loadGear: () => api.gearChoices(sid),
         loadBlessItems: () => api.gearBlessItems(sid),
+        loadScrolls: () => api.gearScrolls(sid),
         planGear: (picks) => api.gearPlan(sid, picks),
         goGear: (picks, run) =>
           api.gearTrip(sid, picks, run).then((refused) => {
@@ -840,6 +844,7 @@ export function useCardContext({
         huntPanel,
         loadGear: bound.loadGear,
         loadBlessItems: bound.loadBlessItems,
+        loadScrolls: bound.loadScrolls,
         planGear: bound.planGear,
         goGear: bound.goGear,
         stopGear: bound.stopGear,

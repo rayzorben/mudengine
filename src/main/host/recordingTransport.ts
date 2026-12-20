@@ -67,6 +67,7 @@ const QUIET: ReadonlySet<string> = new Set([
   Invoke.previewMobFind,
   Invoke.cashRunTokens,
   Invoke.sellChoices,
+  Invoke.gearScrolls,
   Invoke.huntRealm,
   Invoke.huntEvaluate,
   Invoke.huntSwaps,

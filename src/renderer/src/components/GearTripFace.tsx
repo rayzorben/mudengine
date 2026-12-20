@@ -127,7 +127,15 @@ export function Leg({ leg, inspect }: { leg: GearLeg; inspect: Inspect | undefin
 }
 
 /** One figure at the head of the trip: a small label over a large value. */
-export function Figure({ label, value, tone }: { label: string; value: string; tone?: 'warn' }) {
+export function Figure({
+  label,
+  value,
+  tone
+}: {
+  label: string;
+  value: string;
+  tone?: 'ok' | 'warn' | 'bad' | undefined;
+}) {
   return (
     <div className="gear-figure" data-tone={tone}>
       <span className="gear-figure-label">{label}</span>

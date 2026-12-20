@@ -2,13 +2,15 @@
  * The character's gear as the realm ranks it, for the Gear card and for an
  * extension alike: what each slot could hold (`bestInSlot`), what a counter
  * sells (`gearUpgrades`), the character wearing other items (`wearing`) and
- * the attacks it can make (`attackOptions`), each for the character as it
- * stands or as a hypothetical `as`. Out of the extension wiring, so the card
+ * the attacks it can make (`attackOptions`) and the scrolls that teach it a
+ * spell (`spellScrolls`), each for the character as it stands or as a
+ * hypothetical `as`. Out of the extension wiring, so the card
  * reads the same answers an extension does.
  */
 import type { AttackOption } from '../../shared/attackOptions';
 import type { CharacterState } from '../../shared/character';
 import { chargedInCopper } from '../../shared/coins';
+import type { SpellScroll } from '../../shared/learning';
 import { equipBlock, restrictionsOf, type EquipBlock } from '../../shared/gear';
 import { sheetGain } from '../../shared/gearWorth';
 import { placesOf } from '../../shared/items';
@@ -19,7 +21,9 @@ import type { ExtensionWorld } from '../extensions/api';
 import type { CharacterTracker } from '../parse/CharacterTracker';
 import { bestInSlot } from '../world/bestInSlot';
 import { gearUpgrades, type UpgradeRealm } from '../world/gearUpgrades';
+import { learnerIn } from '../world/learning';
 import { slotAskerOf, type SlotAsker, type WeighingSettings } from '../world/slotGear';
+import { spellScrolls } from '../world/spellScrolls';
 import { wearing } from '../world/wearing';
 import { wornBeside } from '../world/wornBeside';
 import type { Errands } from './Errands';
@@ -41,6 +45,8 @@ export interface GearReads {
   /** What stops the character using a realm row; null where nothing known does. */
   blocked(item: WorldItem): EquipBlock | null;
   attacks(as?: CharacterState, against?: readonly string[]): AttackOption[];
+  /** The scrolls a counter sells that teach a spell not in the book and not refused. */
+  spellScrolls(as?: CharacterState): SpellScroll[];
   /**
    * The Gear card's reading: `bestInSlot` with what each item gives on the
    * sheet (a weapon's round measured by the best attack holding it) and what
@@ -93,6 +99,17 @@ export function gearReads(parts: GearReadParts): GearReads {
       if (world === undefined || realm === null) return [];
       const dropsOf = dropsIn(world);
       return bestInSlot(state, { ...realm, dropsOf }, askerOf(state, world), perSlot);
+    },
+    spellScrolls: (as) => {
+      const world = parts.world();
+      const state = as ?? tracker.current;
+      const realm = world === undefined ? null : gearRealm(state, world);
+      if (world === undefined || realm === null) return [];
+      return spellScrolls(state, learnerIn(state, world), {
+        ...realm,
+        itemsWhere: (test) => world.itemsWhere(test),
+        spellById: (id) => world.spellById(id)
+      });
     },
     wearing: (items, as) => {
       const world = parts.world();

@@ -116,7 +116,10 @@ const planner = (over: Partial<GearTripPlanner> = {}): GearTripPlanner => ({
     return true;
   },
   combatOnAfterRun: (arrived) => void log.push(arrived ? 'combat on' : 'combat on, short'),
-  wearCommands: (bought) => bought.map((buy) => `wear ${buy.name}`),
+  wearCommands: (bought) =>
+    bought.filter((buy) => !buy.name.startsWith('scroll')).map((buy) => `wear ${buy.name}`),
+  readCommands: (bought) =>
+    bought.filter((buy) => buy.name.startsWith('scroll')).map((buy) => `read ${buy.name}`),
   ...over
 });
 
@@ -186,6 +189,40 @@ describe('a gear trip', () => {
       bought: ['leather cap', 'copper ring'],
       done: true
     });
+    expect(notices.at(-1)).toBe(t('automation.gearTrip.done', { bought: 2, wanted: 2 }));
+  });
+
+  it('reads each scroll it bought, after putting on the gear', () => {
+    const plan: GearTripPlan = {
+      ...PLAN,
+      stops: [
+        {
+          kind: 'shop',
+          room: STORE,
+          place: 'Magic Shop',
+          shop: 'Magic Shop',
+          items: [
+            { item: 3, name: 'scroll of minor healing', replaces: null, charged: 300 },
+            { item: 1, name: 'leather cap', replaces: null, charged: 900 }
+          ],
+          leg: LEG
+        }
+      ]
+    };
+    here = STORE;
+    const trip = make();
+    expect(trip.start(plan, false, current)).toBeNull();
+    drain();
+    expect(sent.at(-1)).toBe('buy scroll of minor healing');
+    trip.onCharacter(carrying('scroll of minor healing'));
+    drain();
+    expect(sent.at(-1)).toBe('buy leather cap');
+    current = carrying('scroll of minor healing', 'leather cap');
+    trip.onCharacter(current);
+    drain();
+
+    expect(sent.slice(-2)).toEqual(['wear leather cap', 'read scroll of minor healing']);
+    expect(trip.busy).toBe(false);
     expect(notices.at(-1)).toBe(t('automation.gearTrip.done', { bought: 2, wanted: 2 }));
   });
 

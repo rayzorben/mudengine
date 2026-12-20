@@ -3490,6 +3490,26 @@ cards:
       maxHp: '{value} max HP'
       hpRegen: '{value}% HP regen'
       speed: '{value}% speed'
+    # The Spells face: scrolls teaching a spell not in the book, bought and read on the gear trip.
+    spellsFace: Spells
+    spellsLoading: Looking through every scroll the shops sell…
+    spellsUnread: The world database and the room you stand in have to be read first.
+    spellsNone: No shop sells a scroll for a spell you can learn and do not know.
+    spellsFigurePurse: Purse
+    spellsFigureBank: Bank
+    spellsFigureCash: Paid from
+    spellsUnreadValue: not read
+    spellsCashPurse: the purse
+    spellsCashBank: 'bank, {draw}'
+    spellsCashShort: 'short {short}'
+    spellsCashUnread: cash not read
+    spellsMana: '{mana} mana'
+    spellsAt: '{shop}, {place}'
+    spellsMaybe: Your spell list or a level is not read, so the server may refuse it
+    spellsPickedNone: No scroll is checked.
+    spellsPicked:
+      one: '1 scroll for {cost}, read once bought'
+      many: '{count} scrolls for {cost}, each read once bought'
     walkTooltip: Walk to each bank and shop in turn and buy
     copyRow: '{slot}: {worn}; best {best}'
     trip:
@@ -9426,6 +9446,7 @@ automation:
     reasonWithdraw: 'withdrawing {amount} for the gear'
     reasonBuy: 'buying {item} at {shop}'
     reasonWear: putting on the gear just bought
+    reasonRead: reading the scroll just bought to learn its spell
     withdrew: 'Withdrew {amount} at {bank}.'
     bankShort: '{bank} holds {held}, which is not enough; going on to the shops.'
     bankSilent: '{bank} did not answer; going on to the shops.'
@@ -9433,7 +9454,7 @@ automation:
     notSold: 'Not bought: {items}.'
     notReached: 'did not reach {place}: {why}'
     stoppedByPlayer: you pressed Stop
-    notWorn: 'Not put on, the command queue would not take: {commands}'
+    notWorn: 'Not sent, the command queue would not take: {commands}'
     ended: 'Gear trip stopped: {why}'
     done: 'Gear trip done: bought {bought} of {wanted}.'
   sellRun:

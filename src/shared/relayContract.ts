@@ -235,6 +235,7 @@ const ANSWER_FILLS: { readonly [K in keyof typeof Invoke]: Fill } = {
   questStop: asSent,
   gearChoices: asSent,
   gearBlessItems: asSent,
+  gearScrolls: asSent,
   gearPlan: asSent,
   gearTrip: asSent,
   gearStop: asSent,

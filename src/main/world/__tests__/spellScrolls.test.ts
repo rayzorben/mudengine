@@ -5,7 +5,8 @@ import path from 'node:path';
 import { EMPTY_CHARACTER, type CharacterState } from '../../../shared/character';
 import type { WorldItem, WorldSpell } from '../../../shared/world';
 import { learnerOf, learning } from '../learning';
-import { spellScrolls, type ScrollRealm } from '../spellScrolls';
+import type { SpellScroll } from '../../../shared/learning';
+import { scrollOffers, spellScrolls, type ScrollRealm } from '../spellScrolls';
 import { WorldGraph } from '../WorldGraph';
 
 /*
@@ -90,6 +91,50 @@ describe('the scrolls a character may learn from', () => {
   it('keeps an unknown verdict where the class row is not found', () => {
     const scrolls = spellScrolls(mage, learnerOf(mage, null), realm);
     expect(scrolls.map((each) => each.verdict.kind)).toEqual(['unknown', 'unknown']);
+  });
+});
+
+describe("the Spells face's offers", () => {
+  const sold = (
+    item: number,
+    name: string,
+    spell: WorldSpell,
+    moves: number,
+    copper: number | null
+  ): SpellScroll => ({
+    item,
+    name,
+    spell,
+    verdict: { kind: 'learns' },
+    sold: { shop: `Shop ${item}`, at: { map: 1, room: item }, moves, copper }
+  });
+
+  it('keeps one scroll a spell, the nearest, then the cheaper, lowest level first', () => {
+    const offers = scrollOffers(
+      [
+        sold(201, 'heal scroll', { ...HEALING, level: 3 }, 9, 100),
+        sold(119, 'scroll of magic missile', MISSILE, 4, 500),
+        sold(202, 'cheap heal scroll', { ...HEALING, level: 3 }, 9, 50),
+        sold(203, 'far heal scroll', { ...HEALING, level: 3 }, 30, 1)
+      ],
+      50,
+      (room) => `Room ${room}`
+    );
+    expect(offers.map((each) => [each.spell, each.name, each.charged, each.place])).toEqual([
+      ['magic missile', 'scroll of magic missile', 500, 'Room 1/119'],
+      ['minor healing', 'cheap heal scroll', 50, 'Room 1/202']
+    ]);
+  });
+
+  it('prices by charm and keeps an unpriced scroll unpriced', () => {
+    const [missile] = scrollOffers(
+      [sold(119, 'scroll of magic missile', MISSILE, 4, 1000)],
+      100,
+      String
+    );
+    expect(missile?.charged).toBe(900);
+    const [free] = scrollOffers([sold(119, 'scroll', MISSILE, 4, null)], 50, String);
+    expect(free?.charged).toBeNull();
   });
 });
 

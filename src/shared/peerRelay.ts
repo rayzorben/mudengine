@@ -207,6 +207,7 @@ export const RELAY_INVOKE: { readonly [K in keyof typeof Invoke]: RelayRule } = 
   questStop: forward,
   gearChoices: forward,
   gearBlessItems: forward,
+  gearScrolls: forward,
   gearPlan: forward,
   gearTrip: forward,
   gearStop: forward,

@@ -5,6 +5,7 @@ import BentoCard, { type CardChrome, type CardTab } from './BentoCard';
 import GearBlessFace from './GearBlessFace';
 import GearBudget from './GearBudget';
 import GearSlots from './GearSlots';
+import GearSpellsFace from './GearSpellsFace';
 import GearTripFace from './GearTripFace';
 import Icon from './Icon';
 import type { Inspect } from './EntityName';
@@ -40,12 +41,15 @@ import type { GearChoice, GearChoices, GearSlot } from '@shared/upgrades';
  * planner extension), after any item the player chose instead. *Plan the trip*
  * asks main for the banks and shops in the shortest order, each leg with what
  * it meets; the trip face walks or runs it. The Bless Items face lists the
- * realm's items that would bless and where each comes from (`GearBlessFace`).
+ * realm's items that would bless and where each comes from (`GearBlessFace`);
+ * the Spells face the scrolls teaching a spell not in the book, checked to buy
+ * and read on the same trip (`GearSpellsFace`).
  * Put away by default and found in the palette.
  */
 export interface GearCardProps extends CardChrome {
   loadGear(): ReturnType<IpcApi['gearChoices']>;
   loadBlessItems(): ReturnType<IpcApi['gearBlessItems']>;
+  loadScrolls(): ReturnType<IpcApi['gearScrolls']>;
   planGear(picks: GearPick[]): ReturnType<IpcApi['gearPlan']>;
   goGear(picks: GearPick[], run: boolean): ReturnType<IpcApi['gearTrip']>;
   stopGear(): void;
@@ -83,6 +87,7 @@ function inOrder(slots: readonly GearSlot[]): GearSlot[] {
 function GearCard({
   loadGear,
   loadBlessItems,
+  loadScrolls,
   planGear,
   goGear,
   stopGear,
@@ -171,20 +176,28 @@ function GearCard({
     });
   }, []);
 
-  const doPlan = useCallback(() => {
-    setPlanning(true);
-    void planGear(picks).then(
-      (answer) => {
-        setPlan(answer);
-        setPlanning(false);
-        setFace('trip');
-      },
-      (error: unknown) => {
-        setFailed(errorMessage(error));
-        setPlanning(false);
-      }
-    );
-  }, [planGear, picks]);
+  /** The picks the shown plan was made for: the slots' or the Spells face's. */
+  const [planned, setPlanned] = useState<GearPick[]>([]);
+  const planFor = useCallback(
+    (wanted: GearPick[]) => {
+      setPlanning(true);
+      setPlanned(wanted);
+      void planGear(wanted).then(
+        (answer) => {
+          setPlan(answer);
+          setPlanning(false);
+          setFace('trip');
+        },
+        (error: unknown) => {
+          setFailed(errorMessage(error));
+          setPlanning(false);
+        }
+      );
+    },
+    [planGear]
+  );
+  const doPlan = useCallback(() => planFor(picks), [planFor, picks]);
+  const replan = useCallback(() => planFor(planned), [planFor, planned]);
 
   const refresh = useCallback(() => setAsked((n) => n + 1), []);
   const actions = useMemo(
@@ -284,6 +297,24 @@ function GearCard({
         <GearBlessFace askKey={`${kitKey}|${asked}`} inspect={inspect} load={loadBlessItems} />
       )
     },
+    {
+      id: 'spells',
+      label: t('cards.gear.spellsFace'),
+      paned: true,
+      content: (
+        <GearSpellsFace
+          askKey={`${kitKey}|${asked}`}
+          banked={banks.length === 0 ? null : bankedCopper(banks)}
+          goToRoom={goToRoom}
+          inspect={inspect}
+          load={loadScrolls}
+          onPlan={planFor}
+          planning={planning}
+          purse={purse}
+          running={running}
+        />
+      )
+    },
     ...(shown === null
       ? []
       : [
@@ -295,8 +326,8 @@ function GearCard({
               <GearTripFace
                 goToRoom={goToRoom}
                 inspect={inspect}
-                onGo={(run) => void goGear(picks, run)}
-                onReplan={doPlan}
+                onGo={(run) => void goGear(planned, run)}
+                onReplan={replan}
                 onStop={stopGear}
                 plan={shown}
                 trip={trip}

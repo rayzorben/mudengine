@@ -193,6 +193,7 @@ const api: WireApi = {
   questReach: (session, marks) => ipcRenderer.invoke(Invoke.questReach, session, marks),
   gearChoices: (session) => ipcRenderer.invoke(Invoke.gearChoices, session),
   gearBlessItems: (session) => ipcRenderer.invoke(Invoke.gearBlessItems, session),
+  gearScrolls: (session) => ipcRenderer.invoke(Invoke.gearScrolls, session),
   gearPlan: (session, picks) => ipcRenderer.invoke(Invoke.gearPlan, session, picks),
   gearTrip: (session, picks, run) => ipcRenderer.invoke(Invoke.gearTrip, session, picks, run),
   gearStop: (session) => ipcRenderer.invoke(Invoke.gearStop, session),

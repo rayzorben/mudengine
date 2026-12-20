@@ -40,6 +40,7 @@ import type { GearPick, GearTripPlan, GearTripProgress } from './gearTrip';
 import type { SellChoice, SellPick, SellRunPlan, SellRunProgress } from './sellRun';
 import type { BossWarning } from './bossDue';
 import type { BlessItem } from './blessItems';
+import type { ScrollOffer } from './learning';
 import type { GearChoices } from './upgrades';
 import type {
   Quest,
@@ -1285,6 +1286,8 @@ export const Invoke = {
   gearChoices: 'world:gear',
   /** The Gear card's Bless Items: the realm's items that would bless, and where each comes from. */
   gearBlessItems: 'world:gear-bless-items',
+  /** The Gear card's Spells: a scroll for each spell not in the book, its price and its shop. */
+  gearScrolls: 'world:gear-scrolls',
   /** The trip to buy the picked items, from where the character stands. */
   gearPlan: 'world:gear-plan',
   /** Walk or run that trip, planned again from here. The refusal, or null once under way. */
@@ -2045,6 +2048,12 @@ export interface IpcApi {
    * no session, realm data, placed room or read level.
    */
   gearBlessItems(session: SessionId): Promise<BlessItem[] | null>;
+  /**
+   * For each spell not in the book that the server would teach, the scroll
+   * at the counter fewest steps away, its price for this character and the
+   * room. Null while no session, realm data or placed room.
+   */
+  gearScrolls(session: SessionId): Promise<ScrollOffer[] | null>;
   /** The trip to buy `picks`, from here: vaults first where the purse is short, then the counters. */
   gearPlan(session: SessionId, picks: readonly GearPick[]): Promise<GearTripPlan | null>;
   /** Walk (or `run`) the trip, planned again from here. The refusal, or null once under way. */

@@ -20,8 +20,7 @@ import { SessionExtensions } from '../extensions/SessionExtensions';
 import type { CharacterTracker } from '../parse/CharacterTracker';
 import { rarityBook, type RarityWorld } from '../world/itemRarity';
 import { salePlaces } from '../world/salePlaces';
-import { learnerIn, learning } from '../world/learning';
-import { spellScrolls } from '../world/spellScrolls';
+import { learning } from '../world/learning';
 import type { SafetyDecision } from '../../shared/automation';
 import type { AutomationConfig } from '../../shared/config';
 import type { NoticeSink } from '../../shared/decisionSettings';
@@ -143,20 +142,7 @@ export function sessionExtensions(wiring: ExtensionWiring): SessionExtensions {
       bestInSlot: (perSlot, as) => wiring.gear.bestInSlot(perSlot, as),
       wearing: (items, as) => wiring.gear.wearing(items, as),
       attacks: (as, against) => wiring.gear.attacks(as, against),
-      spellScrolls: (as) => {
-        const world = wiring.world();
-        const state = as ?? tracker.current;
-        const here = roomAddress(state.room);
-        if (world === undefined || here === null) return [];
-        const traveller = errands.travellerNow(state);
-        const learner = learnerIn(state, world);
-        return spellScrolls(state, learner, {
-          itemsWhere: (test) => world.itemsWhere(test),
-          spellById: (id) => world.spellById(id),
-          stockingPlaces: (items) => world.stockingPlaces(items, here, null, traveller),
-          priceAt: (name, at) => errands.priceAt(name, at)
-        });
-      },
+      spellScrolls: (as) => wiring.gear.spellScrolls(as),
       learning: (spells, as) => {
         const world = wiring.world();
         const state = as ?? tracker.current;

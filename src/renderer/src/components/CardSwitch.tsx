@@ -520,6 +520,7 @@ function cardBody(id: CardId, ctx: CardContext): ReactNode {
             .map((item) => item.name)
             .join(',')}`}
           loadBlessItems={ctx.loadBlessItems}
+          loadScrolls={ctx.loadScrolls}
           loadGear={ctx.loadGear}
           planGear={ctx.planGear}
           purse={character.inventory.wealth}

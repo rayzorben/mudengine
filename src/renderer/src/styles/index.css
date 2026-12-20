@@ -7922,6 +7922,22 @@ button.gear-fold:hover:not(:disabled) {
   color: var(--pending);
 }
 
+.gear-figure[data-tone='ok'] {
+  background: color-mix(in srgb, var(--ok) var(--tone-weak), var(--ink-raised));
+}
+
+.gear-figure[data-tone='ok'] .gear-figure-value {
+  color: var(--ok);
+}
+
+.gear-figure[data-tone='bad'] {
+  background: color-mix(in srgb, var(--danger) var(--tone-weak), var(--ink-raised));
+}
+
+.gear-figure[data-tone='bad'] .gear-figure-value {
+  color: var(--danger);
+}
+
 .gear-stops.progression {
   --node: 28px;
   gap: 0;
@@ -23481,6 +23497,54 @@ button.self-portrait {
 .bless-item-source {
   color: var(--text-lo);
   font-size: var(--font-micro);
+}
+
+/* The Gear card's Spells face: a tile per spell, green while checked to buy, red once left. */
+.spell-scrolls {
+  transition: opacity var(--dur-surface) var(--ease-out);
+}
+
+.spell-scrolls[data-loading='true'] {
+  opacity: 0.6;
+}
+
+.spell-scroll {
+  --slot-tone: var(--ok);
+  align-items: flex-start;
+  gap: 6px;
+}
+
+.spell-scroll[data-state='declined'] {
+  --slot-tone: var(--danger);
+}
+
+.spell-scroll-head {
+  align-items: center;
+  align-self: stretch;
+  cursor: pointer;
+  display: flex;
+  gap: 8px;
+}
+
+.spell-scroll-head > input {
+  flex: 0 0 auto;
+}
+
+.spell-scroll-facts,
+.spell-scroll-where {
+  color: var(--text-lo);
+  font-size: var(--font-micro);
+}
+
+.spell-scroll-item {
+  color: var(--text-hi);
+}
+
+.spell-scroll-where {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
 }
 
 /*

@@ -53,6 +53,11 @@ export function taughtBy(item: Pick<WorldItem, 'abilities'>): number[] {
   );
 }
 
+/** Whether reading the item teaches anything: a scroll is read, never worn. Unknown rows teach nothing. */
+export function teaches(item: Pick<WorldItem, 'abilities'> | undefined): boolean {
+  return item !== undefined && taughtBy(item).length > 0;
+}
+
 export function learnVerdict(spell: LearnedSpell, learner: Learner): LearnVerdict {
   let unknown = false;
   const type = spell.mageryType ?? 0;
@@ -144,6 +149,30 @@ export interface SpellScroll {
   verdict: Exclude<LearnVerdict, { kind: 'refused' }>;
   /** The counter least out of the way that sells it. */
   sold: GearCounter;
+}
+
+/**
+ * One spell the Gear card's Spells face offers: the scroll teaching it at the
+ * counter least out of the way, and what that counter charges this character.
+ */
+export interface ScrollOffer {
+  /** The scroll's `Items` row and name, as `buy` and `read` take it. */
+  item: number;
+  name: string;
+  spell: string;
+  /** The spell's short word, level and mana, from the realm's row; null where it states none. */
+  short: string | null;
+  level: number | null;
+  mana: number | null;
+  /** `unknown` where the book or a gate was never read, and the server's answer settles it. */
+  verdict: SpellScroll['verdict']['kind'];
+  shop: string;
+  /** `map/room` of the counter, and the room's own name; null where the world database names none. */
+  room: string;
+  place: string | null;
+  moves: number;
+  /** Copper, charm applied; null where the realm does not price it. */
+  charged: number | null;
 }
 
 /** The character with spells added to its book, and the names that went in. */

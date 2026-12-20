@@ -3032,6 +3032,9 @@ function registerIpc(): void {
   handle(Invoke.gearBlessItems, (_caller, session: SessionId) => {
     return host?.get(session)?.manager?.gearDesk.blessItems() ?? null;
   });
+  handle(Invoke.gearScrolls, (_caller, session: SessionId) => {
+    return host?.get(session)?.manager?.gearDesk.scrolls() ?? null;
+  });
   handle(Invoke.chosenWords, (_caller, session: SessionId) => {
     const manager = host?.get(session)?.manager;
     // Out of the realm the sheet is unread, and the field says what blank does instead.

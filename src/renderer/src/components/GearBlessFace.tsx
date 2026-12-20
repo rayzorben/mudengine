@@ -1,12 +1,12 @@
-import { memo, useEffect, useState } from 'react';
+import { memo } from 'react';
 
 import EntityName, { type Inspect } from './EntityName';
+import { useLoaded } from '../hooks/useLoaded';
 import { t } from '../lib/i18n';
 import Sentence from './Sentence';
 import { copperWords, sourceWords } from '../lib/gearPicks';
 import type { BlessAdd, BlessItem } from '@shared/blessItems';
 import type { IpcApi } from '@shared/ipc';
-import { errorMessage } from '@shared/values';
 
 /**
  * The Gear card's Bless Items face (todo 44): every item in the realm that
@@ -23,30 +23,7 @@ export interface GearBlessFaceProps {
 }
 
 function GearBlessFace({ load, askKey, inspect }: GearBlessFaceProps) {
-  const [items, setItems] = useState<BlessItem[] | null>(null);
-  const [loading, setLoading] = useState(false);
-  const [failed, setFailed] = useState<string | null>(null);
-
-  useEffect(() => {
-    let stale = false;
-    setLoading(true);
-    void load().then(
-      (answer) => {
-        if (stale) return;
-        setItems(answer);
-        setFailed(null);
-        setLoading(false);
-      },
-      (error: unknown) => {
-        if (stale) return;
-        setFailed(errorMessage(error));
-        setLoading(false);
-      }
-    );
-    return () => {
-      stale = true;
-    };
-  }, [load, askKey]);
+  const { value: items, loading, failed } = useLoaded(load, askKey);
 
   const said =
     failed !== null

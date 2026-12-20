@@ -51,6 +51,8 @@ export interface GearTripPlanner extends TripPlanner {
   combatOnAfterRun(arrived: boolean): void;
   /** The commands that put the bought items on, the slot's weakest taken off first where it must be. */
   wearCommands(bought: readonly GearBuy[], state: CharacterState): string[];
+  /** The `read` of each bought scroll, which teaches its spell. */
+  readCommands(bought: readonly GearBuy[]): string[];
 }
 
 export interface GearTripEvents {
@@ -360,18 +362,30 @@ export class GearTrip implements SessionModule {
     this.toStop(trip, this.planner.current());
   }
 
-  /** The bought items put on, then the trip is over. */
+  /** The bought items put on and the bought scrolls read, then the trip is over. */
   private wear(trip: Trip, state: CharacterState): void {
     trip.stage = 'wearing';
     const expiresAt = this.now() + tuning().supplies.expiresMs;
     const bought = planBuys(trip.plan).filter((buy) => trip.bought.includes(buy.name));
-    const unsent = offerEach(this.queue, this.planner.wearCommands(bought, state), (command) => ({
-      command,
-      priority: 'probe',
-      coalesceKey: `gear:wear:${command}`,
-      expiresAt,
-      reason: t('automation.gearTrip.reasonWear')
-    }));
+    const offer = (commands: string[], key: string, reason: string): string[] =>
+      offerEach(this.queue, commands, (command) => ({
+        command,
+        priority: 'probe',
+        coalesceKey: `gear:${key}:${command}`,
+        expiresAt,
+        reason
+      }));
+    const unworn = offer(
+      this.planner.wearCommands(bought, state),
+      'wear',
+      t('automation.gearTrip.reasonWear')
+    );
+    const unread = offer(
+      this.planner.readCommands(bought),
+      'read',
+      t('automation.gearTrip.reasonRead')
+    );
+    const unsent = [...unworn, ...unread];
     if (unsent.length > 0) {
       const commands = unsent.join(', ');
       this.say(t('automation.gearTrip.notWorn', { commands }), commands);
