@@ -55,6 +55,7 @@ import type { BuilderMarks, TeleportPress } from '../lib/mapPicture';
 import MapView from './MapView';
 import RoomMatches from './RoomMatches';
 import { CountInput } from './SupplyControls';
+import ToggleChip from './ToggleChip';
 import { BuilderDrawer, LoopOpener, StopFlagChips } from './LoopBuilderParts';
 import { useKeptState } from '../hooks/useKeptState';
 import { useListNavigation } from '../hooks/useListNavigation';
@@ -1097,6 +1098,20 @@ function LoopBuilderCard({
               value={beside.passBelow ?? 0}
             />
           </label>
+          {Object.values(regens).some((seconds) => seconds > 0) && (
+            <ToggleChip
+              checked={beside.runToBosses === true}
+              label={t('cards.builder.runToBosses')}
+              name="runToBosses"
+              onChange={(run) =>
+                edit('beside', (held) => {
+                  const { runToBosses: _was, ...rest } = held;
+                  return run ? { ...rest, runToBosses: true } : rest;
+                })
+              }
+              title={t('cards.builder.runToBossesTitle')}
+            />
+          )}
           <BuilderDrawer
             avoid={beside.avoid ?? []}
             here={drawerHere}

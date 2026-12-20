@@ -1,15 +1,16 @@
 /*
- * How a running lap passes a room by without stopping: a room the loop walks
- * straight through (`Loop.passThrough`), or one on a leg whose every monster
- * pays under the loop's line (`Loop.passBelow`, `payingUnder`). Either is the
- * session's move-only state there. Said once each time the lap goes into one.
+ * How a running lap passes a room by without stopping: any room of a leg the
+ * loop runs (`Loop.runToBosses`), a room the loop walks straight through
+ * (`Loop.passThrough`), or one on a leg whose every monster pays under the
+ * loop's line (`Loop.passBelow`, `payingUnder`). Each is the session's
+ * move-only state there. Said once each time the lap goes into one.
  * `LoopRunner` composes this. The reasoning is in `mudengine-automation` ›
  * `parts/loops.md`, *A boss loop leaves its ring to arrive after the clock*.
  */
 import type { CharacterState } from '../../shared/character';
 import type { NoticeSink } from '../../shared/decisionSettings';
 import type { Loop } from '../../shared/loops';
-import { payingUnder, type FightFigures } from '../../shared/runPast';
+import { payingUnder, type FightFigures, type PaidUnder } from '../../shared/runPast';
 import { roomAddress } from '../../shared/world';
 import { t } from '../app/i18n';
 import type { StopOptions } from './StopOptions';
@@ -23,14 +24,19 @@ export interface PassingFigures {
 }
 
 export type Passing =
-  { kind: 'through' } | { kind: 'cheap'; monsters: readonly { name: string; perHour: number }[] };
+  | { kind: 'run'; stop: string }
+  | { kind: 'through' }
+  | { kind: 'cheap'; monsters: readonly PaidUnder[] };
+
+/** Where the lap stands against its leg: off one, or on one, where `runs` names the stop the loop runs the leg to; null where it is walked. */
+export type LegPlace = { onLeg: false } | { onLeg: true; runs: string | null };
 
 export class LapPassing {
   /** The last state answered, since the session asks several times a line. */
   private memo: {
     state: CharacterState;
     loop: Loop;
-    onLeg: boolean;
+    leg: LegPlace;
     answer: Passing | null;
   } | null = null;
   /** The room last said as passed, so each is said once a visit. */
@@ -40,25 +46,31 @@ export class LapPassing {
 
   /**
    * How the lap passes the room in `state` by, or null where it stops for what
-   * is there. `onLeg`: the lap is walking a leg and this is not its stop.
+   * is there. `leg`: whether the lap is walking a leg and this is not its stop.
    */
   of(
     state: CharacterState,
     loop: Loop,
     options: Pick<StopOptions, 'passesThrough'>,
-    onLeg: boolean
+    leg: LegPlace
   ): Passing | null {
     const memo = this.memo;
-    if (memo?.state === state && memo.loop === loop && memo.onLeg === onLeg) return memo.answer;
-    const answer = this.decide(state, loop, options, onLeg);
-    this.memo = { state, loop, onLeg, answer };
+    if (memo?.state === state && memo.loop === loop && sameLeg(memo.leg, leg)) return memo.answer;
+    const answer = this.decide(state, loop, options, leg);
+    this.memo = { state, loop, leg, answer };
     return answer;
   }
 
   /** Says the lap going into a room it passes by, once a visit; `passing` is `of`'s answer. */
   say(state: CharacterState, passing: Passing | null, notice: NoticeSink | undefined): void {
     const here = roomAddress(state.room);
-    const key = passing === null || here === null ? null : `${here}|${passing.kind}`;
+    // A run is said once each leg, a room lost on the way included.
+    const key =
+      passing?.kind === 'run'
+        ? `run|${passing.stop}`
+        : passing === null || here === null
+          ? null
+          : `${here}|${passing.kind}`;
     if (key !== null && key !== this.said && passing !== null) {
       notice?.(this.words(state.room.name ?? here ?? '', passing));
     }
@@ -75,25 +87,31 @@ export class LapPassing {
     state: CharacterState,
     loop: Loop,
     options: Pick<StopOptions, 'passesThrough'>,
-    onLeg: boolean
+    leg: LegPlace
   ): Passing | null {
+    if (leg.onLeg && leg.runs !== null) return { kind: 'run', stop: leg.runs };
     if (options.passesThrough(roomAddress(state.room))) return { kind: 'through' };
     const line = loop.passBelow;
-    if (!onLeg || line === undefined || this.figures === undefined) return null;
+    if (!leg.onLeg || line === undefined || this.figures === undefined) return null;
     const cheap = payingUnder(this.figures.figures(state), line, this.figures.roundSeconds());
     return cheap === null ? null : { kind: 'cheap', monsters: cheap };
   }
 
   private words(room: string, passing: Passing): string {
     switch (passing.kind) {
+      case 'run':
+        return t('automation.loops.runningLeg', { stop: passing.stop });
       case 'through':
         return t('automation.loops.passingThrough', { room });
       case 'cheap':
         return t('automation.loops.passingCheap', {
           monsters: passing.monsters
-            .map(({ name, perHour }) =>
-              t('automation.loops.passingCheapOne', { name, perHour: Math.round(perHour) })
-            )
+            .map(({ name, perHour, atMost }) => {
+              const figures = { name, perHour: Math.round(perHour) };
+              return atMost
+                ? t('automation.loops.passingCheapAtMost', figures)
+                : t('automation.loops.passingCheapOne', figures);
+            })
             .join(', ')
         });
       default: {
@@ -102,4 +120,8 @@ export class LapPassing {
       }
     }
   }
+}
+
+function sameLeg(a: LegPlace, b: LegPlace): boolean {
+  return a.onLeg === b.onLeg && (!a.onLeg || !b.onLeg || a.runs === b.runs);
 }

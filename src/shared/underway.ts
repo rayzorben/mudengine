@@ -18,6 +18,8 @@ export interface CarriedLap {
   index: number;
   forward: boolean;
   laps: number;
+  /** The stop the lap last arrived at, which a run leg leaves from (`Loop.runToBosses`); absent before the first. */
+  leftFrom?: number;
   /** False for a stopped lap, which is carried with its place kept and walks nothing. */
   running: boolean;
   reason: string | null;
@@ -153,6 +155,7 @@ function sameLapPlace(a: CarriedLap, b: CarriedLap): boolean {
     a.index === b.index &&
     a.forward === b.forward &&
     a.laps === b.laps &&
+    a.leftFrom === b.leftFrom &&
     a.lapBegunAt === b.lapBegunAt
   );
 }
@@ -203,11 +206,17 @@ function asLap(value: unknown): CarriedLap | null {
   if ((index as number) < 0 || (index as number) >= loop.stops.length) return null;
   if (typeof value['forward'] !== 'boolean' || typeof value['running'] !== 'boolean') return null;
   const laps = value['laps'];
+  const leftFrom = value['leftFrom'];
+  const placed =
+    Number.isInteger(leftFrom) &&
+    (leftFrom as number) >= 0 &&
+    (leftFrom as number) < loop.stops.length;
   return {
     loop,
     index: index as number,
     forward: value['forward'],
     laps: Number.isInteger(laps) && (laps as number) >= 0 ? (laps as number) : 0,
+    ...(placed ? { leftFrom: leftFrom as number } : {}),
     running: value['running'],
     reason: typeof value['reason'] === 'string' ? value['reason'] : null,
     startedAt: clock(value['startedAt']),

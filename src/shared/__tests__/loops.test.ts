@@ -732,6 +732,12 @@ describe('a loop file read for the builder', () => {
     expect(loopRecord(loop!)).toMatchObject({ arriveAfter: 120, passThrough: value.passThrough });
     expect(sameLoop(loop!, { ...loop!, arriveAfter: 60 })).toBe(false);
     expect(sameLoop(loop!, { ...loop!, passThrough: [] })).toBe(false);
+    const running = readLoop({ ...value, runToBosses: true });
+    expect(running.loop?.runToBosses).toBe(true);
+    expect(loopRecord(running.loop!)).toMatchObject({ runToBosses: true });
+    expect(sameLoop(loop!, running.loop!)).toBe(false);
+    expect(readLoop({ ...value, runToBosses: false }).loop).not.toHaveProperty('runToBosses');
+    expect(codes({ ...value, runToBosses: 'yes' })).toEqual(['runToBosses:boolean']);
     expect(readLoop({ ...value, arriveAfter: 0, passBelow: 0 }).loop).not.toHaveProperty(
       'arriveAfter'
     );

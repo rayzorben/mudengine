@@ -209,10 +209,19 @@ export interface Loop {
    * monster pays less than this for the rounds it takes is walked past, as a
    * pass-through room is (the user, 2026-12-18: Soul's way out to his bosses,
    * where a forest spider costs more time than it pays against the lobsters'
-   * 420k an hour). A monster whose pay or rounds are unknown is fought. The
-   * rest a fight costs is not counted.
+   * 420k an hour). A monster whose pay is unknown is fought; one whose rounds
+   * are unknown is priced as a one-round kill. The rest a fight costs is not
+   * counted.
    */
   passBelow?: number;
+  /**
+   * Run the legs into and out of a stop with a clock (`every`): every room
+   * between is walked through as a pass-through room is, whatever is in it,
+   * and the stop at the end is fought at (the user, 2026-12-20: Soul's way out
+   * to his bosses and back to the reef, "should be running instead of
+   * walking there"). The legs between stops with no clock keep `passBelow`.
+   */
+  runToBosses?: boolean;
 }
 
 /** A stop's options beside its room and clock, as the builder holds them by room. */
@@ -229,7 +238,8 @@ export const LOOP_KEYS = [
   'avoid',
   'arriveAfter',
   'passThrough',
-  'passBelow'
+  'passBelow',
+  'runToBosses'
 ] as const;
 /** The keys a stop may state, in the order a file writes them. */
 export const STOP_KEYS = [
@@ -477,7 +487,8 @@ function loopFrom(
     ...(avoid.length > 0 ? { avoid } : {}),
     ...(arriveAfter === undefined ? {} : { arriveAfter }),
     ...(passThrough.length > 0 ? { passThrough } : {}),
-    ...(passBelow === undefined ? {} : { passBelow })
+    ...(passBelow === undefined ? {} : { passBelow }),
+    ...(flag(record, 'runToBosses', report) ? { runToBosses: true } : {})
   };
 }
 
@@ -621,6 +632,7 @@ export function sameLoop(loop: Loop, other: Loop): boolean {
   if (loop.arriveAfter !== other.arriveAfter) return false;
   if ((loop.passThrough ?? []).join('\n') !== (other.passThrough ?? []).join('\n')) return false;
   if (loop.passBelow !== other.passBelow) return false;
+  if (loop.runToBosses !== other.runToBosses) return false;
   if (loop.stops.length !== other.stops.length) return false;
   // Every key a stop states, through the record a file is written from, so a
   // new key is compared the moment it is written (`writeLoops` skips a file
@@ -656,7 +668,8 @@ export function loopRecord<R = string>(
     ...(loop.passThrough === undefined || loop.passThrough.length === 0
       ? {}
       : { passThrough: loop.passThrough.map(room) }),
-    ...(loop.passBelow === undefined ? {} : { passBelow: loop.passBelow })
+    ...(loop.passBelow === undefined ? {} : { passBelow: loop.passBelow }),
+    ...(loop.runToBosses === true ? { runToBosses: true } : {})
   };
 }
 
@@ -1372,7 +1385,10 @@ export interface StopTimings {
   /** Each stop's other options, by room (`StopOptions`). */
   options: Record<RoomId, StopOptions>;
   /** What the loop states beside its stops that the builder keeps as read. */
-  beside: Pick<Loop, 'avoid' | 'pathFile' | 'arriveAfter' | 'passThrough' | 'passBelow'>;
+  beside: Pick<
+    Loop,
+    'avoid' | 'pathFile' | 'arriveAfter' | 'passThrough' | 'passBelow' | 'runToBosses'
+  >;
 }
 
 export type MegamudRefusal = 'header' | 'start' | 'steps' | 'tiny';

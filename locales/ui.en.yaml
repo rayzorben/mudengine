@@ -4402,6 +4402,7 @@ cards:
         arriveAfter: Seconds after a room's regen is due to arrive there. The loop leaves its other rooms early enough to make it.
         passThrough: Rooms this loop's legs walk straight through, fighting, resting and looting nothing.
         passBelow: Exp an hour of fighting. On this loop's legs, a room whose monsters all pay less is walked past.
+        runToBosses: Run the legs out to a room with a regen and back, fighting nothing on the way.
         room: The room, by name with its map and room number behind it.
         linger: Seconds to wait here on each lap.
         every: Seconds this room's lair takes to fill again.
@@ -4497,7 +4498,9 @@ cards:
     arriveAfterAria: Seconds after a room's regen is due to arrive there
     passBelow: walk past under (exp an hour)
     passBelowAria: Exp an hour of fighting a monster must pay to be fought on the way
-    passBelowTitle: On this loop's legs, a room whose monsters all pay less than this much exp for an hour of fighting them is walked past, as a pass-through room is. A monster whose pay or fight the realm cannot say is fought. 0 fights whatever auto-combat would.
+    passBelowTitle: On this loop's legs, a room whose monsters all pay less than this much exp for an hour of fighting them is walked past, as a pass-through room is. A monster whose exp the realm cannot say is fought; one whose fight it cannot price is counted as killed in one round. 0 fights whatever auto-combat would.
+    runToBosses: run to bosses
+    runToBossesTitle: Run each leg into and out of a room with a regen as if every room on it were a pass-through room. Nothing on the way is fought, rested or looted. The room with the regen is fought at as usual.
     arriveAfterTitle: For a loop with bosses on it. The loop leaves its other rooms early enough to reach a room with a regen this many seconds after it is due, and from one such room walks on to the next if it is due soon. 0 walks the rooms in order once their regen is up.
     regenTitle: Seconds this room's monsters take to come back after a kill, its Regen Time. The
       lap comes here only once that long has gone since it cleared the room. 0 comes here every lap.
@@ -9814,6 +9817,8 @@ automation:
     passingThrough: '{room} is a room this loop passes through: no fighting, resting or looting until the lap is out of it.'
     passingCheap: 'Walking past {monsters}: under the exp an hour this loop stops for.'
     passingCheapOne: '{name} ({perHour} an hour)'
+    passingCheapAtMost: '{name} (at most {perHour} an hour)'
+    runningLeg: 'Running to {stop}: nothing is fought, rested or looted until it is reached.'
     leavingForClockEarly: '{stop} is back in {minutes} min, so the loop leaves now to be there just after.'
     clockFromKill: 'The fight log has {stop} last killed at {killed}, so its regen is due at {due}.'
     killsUnread: "The fight log could not be read for when this loop's bosses were last killed, so their clocks start at the first visit: {why}"

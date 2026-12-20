@@ -299,8 +299,14 @@ export class LoopRunner implements SessionModule {
   private readonly passing: LapPassing;
   /** The fight log's answer for the bosses' clocks, while it is awaited (`seedClocks`). */
   private seeding: Promise<void> | null = null;
-  /** The leg the lap has the walker on, to the stop's room (null: unplaced), until the walk ends. */
-  private leg: { to: RoomId | null } | null = null;
+  /**
+   * The leg the lap has the walker on, to the stop's room (null: unplaced),
+   * until the walk ends; `runs` names the stop where the loop runs it
+   * (`Loop.runToBosses`).
+   */
+  private leg: { to: RoomId | null; runs: string | null } | null = null;
+  /** The stop the lap last arrived at, which a leg leaves from (`runToBosses`); null before the first. */
+  private leftFrom: number | null = null;
   private fighting = false;
   /** The lap has said it walks out of the fight running now (`noteWalkingOut`). */
   private walkingOut = false;
@@ -577,6 +583,7 @@ export class LoopRunner implements SessionModule {
     this.stopRooms = this.roomsOf(loop);
     this.passing.reset();
     this.leg = null;
+    this.leftFrom = null;
     this.seedClocks(loop, run);
     this.loadOptions(loop);
     this.passedBefore = null;
@@ -984,6 +991,7 @@ export class LoopRunner implements SessionModule {
       index: this.index,
       forward: this.forward,
       laps: this.laps,
+      ...(this.leftFrom === null ? {} : { leftFrom: this.leftFrom }),
       running: this.status === 'running' || this.heldForParty,
       reason: this.heldForParty ? null : this.reason,
       startedAt: this.startedAt,
@@ -1011,6 +1019,7 @@ export class LoopRunner implements SessionModule {
     this.index = lap.index;
     this.forward = lap.forward;
     this.laps = lap.laps;
+    this.leftFrom = lap.leftFrom ?? null;
     this.status = lap.running ? 'running' : 'stopped';
     this.reason = lap.reason;
     this.startedAt = lap.startedAt;
@@ -1457,6 +1466,8 @@ export class LoopRunner implements SessionModule {
       if (!first) this.arrive();
       else {
         this.beginLap();
+        // Begun standing on the stop, the lap has arrived there: a leg out of a boss runs.
+        this.leftFrom = this.index;
         this.step();
       }
       return null;
@@ -1524,7 +1535,7 @@ export class LoopRunner implements SessionModule {
       return this.fail(refused);
     }
     this.locates = 0;
-    this.leg = { to: this.stopRooms[this.index] ?? null };
+    this.leg = { to: this.stopRooms[this.index] ?? null, runs: this.runsLeg(loop, stop) };
     this.events.legPlanned?.(this.planner.hereNow());
     return null;
   }
@@ -1691,6 +1702,7 @@ export class LoopRunner implements SessionModule {
     if (!this.beginLap() && this.cameRound) this.events.wantsCombat?.();
     this.cameRound = false;
     const stop = loop.stops[this.index];
+    this.leftFrom = this.index;
     // Rest Up Here holds the dwell until full; Recovery rests to it (`restFullWait`).
     this.restingFull = stop?.rest === 'full';
     if (stop !== undefined) this.events.arrivedAt?.(stop);
@@ -2277,8 +2289,24 @@ export class LoopRunner implements SessionModule {
     const loop = this.loop;
     if (this.status !== 'running' || loop === null) return null;
     const here = roomAddress(state.room);
-    const onLeg = this.leg !== null && (here === null || here !== this.leg.to);
-    return this.passing.of(state, loop, this.options, onLeg);
+    const leg = this.leg;
+    const onLeg = leg !== null && (here === null || here !== leg.to);
+    return this.passing.of(
+      state,
+      loop,
+      this.options,
+      onLeg && leg !== null ? { onLeg: true, runs: leg.runs } : { onLeg: false }
+    );
+  }
+
+  /**
+   * The stop's name where the loop runs the leg to it (`Loop.runToBosses`):
+   * it, or the stop the leg leaves from, has a clock. Null where it is walked.
+   */
+  private runsLeg(loop: Loop, to: LoopStop): string | null {
+    if (loop.runToBosses !== true) return null;
+    const from = this.leftFrom === null ? undefined : loop.stops[this.leftFrom];
+    return to.every !== undefined || from?.every !== undefined ? splitStop(to).name : null;
   }
 
   private roomsOf(loop: Loop): Array<RoomId | null> {

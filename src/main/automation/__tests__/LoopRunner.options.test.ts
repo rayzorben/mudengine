@@ -8,7 +8,8 @@ import { LoopRunner } from '../LoopRunner';
 import type { CharacterState } from '../../../shared/character';
 import type { Loop, LoopStop } from '../../../shared/loops';
 import type { RoomId, Route } from '../../../shared/world';
-import { planner, state, useLoopRunnerHarness } from './LoopRunner.harness';
+import { planner, reachNext, state, useLoopRunnerHarness } from './LoopRunner.harness';
+import { asUnderway } from '../../../shared/underway';
 
 useLoopRunnerHarness();
 
@@ -143,6 +144,87 @@ describe("a stop's rooms the lap treats apart", () => {
     expect(runner.runsThrough(room(10, 'Arena'))).toBe(false);
     runner.onWalkEnded(true, null, room(10, 'Arena'));
     expect(runner.runsThrough(room(12, 'Wood'))).toBe(false);
+  });
+
+  /* Soul's way out to his bosses (2026-12-20): goblins and wild dogs fought
+     all the way to the torturer. Run to a stop with a clock and back from it;
+     the ring's own legs are walked, fighting what is there. */
+  it('runs the legs into and out of a stop with a clock, and walks the ring between', () => {
+    const said: string[] = [];
+    const { planner: p, walked } = planner({
+      roomOf: (stop) =>
+        ({ Arena: '1/10', Road: '1/11', Lair: '1/12' })[stop.name as 'Arena'] ?? null
+    });
+    const runner = new LoopRunner(p, { notice: (text) => said.push(text) });
+    const hall = state({ room: { ...state().room, map: 1, number: 2, name: 'Hall' } });
+    runner.start(
+      {
+        name: 'Bosses',
+        stops: [{ room: 'Arena' }, { room: 'Road' }, { room: 'Lair', every: 3600 }],
+        runToBosses: true
+      },
+      state()
+    );
+    expect(runner.runsThrough(hall)).toBe(false);
+    reachNext(runner);
+    expect(walked.at(-1)).toBe('Road');
+    expect(runner.runsThrough(hall)).toBe(false);
+    reachNext(runner);
+    expect(walked.at(-1)).toBe('Lair');
+    expect(runner.runsThrough(hall)).toBe(true);
+    runner.onCharacter(hall);
+    runner.onCharacter(state({ ...hall, room: { ...hall.room, number: 3 } }));
+    expect(said.filter((text) => text.startsWith('Running to Lair'))).toHaveLength(1);
+    expect(runner.runsThrough(state({ ...hall, room: { ...hall.room, number: 12 } }))).toBe(false);
+    reachNext(runner);
+    expect(walked.at(-1)).toBe('Arena');
+    expect(runner.runsThrough(hall)).toBe(true);
+  });
+
+  const bossRing: Loop = {
+    name: 'Bosses',
+    stops: [{ room: 'Arena' }, { room: 'Road' }, { room: 'Lair', every: 3600 }],
+    runToBosses: true
+  };
+  const bossRooms = (stop: { name: string }): RoomId | null =>
+    ({ Arena: '1/10', Road: '1/11', Lair: '1/12' })[stop.name as 'Arena'] ?? null;
+
+  it('runs the leg out of a boss when play is pressed standing at it', () => {
+    let atLair = true;
+    const { planner: p, walked } = planner({
+      roomOf: bossRooms,
+      hereNow: () => (atLair ? '1/12' : '1/2'),
+      here: (stop) => atLair && stop.name === 'Lair'
+    });
+    const runner = new LoopRunner(p, {});
+    runner.start(bossRing, state());
+    atLair = false;
+    expect(walked.at(-1)).toBe('Arena');
+    expect(runner.runsThrough(state({ room: { ...state().room, map: 1, number: 2 } }))).toBe(true);
+  });
+
+  it('keeps the stop a run leg left from over a relaunch, and says the run once a leg', () => {
+    const said: string[] = [];
+    const first = new LoopRunner(planner({ roomOf: bossRooms }).planner, {});
+    first.start(bossRing, state());
+    reachNext(first);
+    reachNext(first);
+    reachNext(first);
+    expect(first.place?.leftFrom).toBe(2);
+    const carried = asUnderway(JSON.parse(JSON.stringify({ lap: first.place }))).lap!;
+    expect(carried.leftFrom).toBe(2);
+    const next = new LoopRunner(planner({ roomOf: bossRooms }).planner, {
+      notice: (text) => said.push(text)
+    });
+    next.carry(carried);
+    next.noteOnline();
+    next.onCharacter(state());
+    const hall = state({ room: { ...state().room, map: 1, number: 2, name: 'Hall' } });
+    expect(next.runsThrough(hall)).toBe(true);
+    next.onCharacter(hall);
+    next.onCharacter(state({ room: { ...state().room, map: 0, number: 0, name: null } }));
+    next.onCharacter(state({ ...hall, room: { ...hall.room, number: 3 } }));
+    expect(said.filter((text) => text.startsWith('Running to'))).toHaveLength(1);
   });
 
   it('says where each boss clock was read from the fight log', async () => {
