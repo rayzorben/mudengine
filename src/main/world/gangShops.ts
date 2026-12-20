@@ -9,7 +9,7 @@
  * and `Gang House`. 19 rooms in MajorMUD's world, 27 in Paradigm's, each a
  * type 11 shop number in its database.
  */
-import { roomId, type RoomId, type WorldRoom } from '../../shared/world';
+import { paradigmWording, roomId, type RoomId, type WorldRoom } from '../../shared/world';
 
 export interface GangShopWorld {
   everyRoom(): Iterable<WorldRoom>;
@@ -19,7 +19,7 @@ const GANG_SHOP_NAME = /^(?:\S+ (?:House|Road) Shop|Gang House)$/;
 
 /** Whether the room is a ganghouse shop: a shop room under one of the realm's gang shop names. */
 export function isGangShop(room: Pick<WorldRoom, 'name' | 'paradigmName' | 'shop'>): boolean {
-  return room.shop !== undefined && GANG_SHOP_NAME.test((room.paradigmName ?? room.name).trim());
+  return room.shop !== undefined && GANG_SHOP_NAME.test(paradigmWording(room));
 }
 
 /** Worked out once per realm loaded, on the first ask: a scan of every room. */

@@ -67,3 +67,15 @@ describe('the vaults of the shipped Paradigm world', () => {
     expect(ganghouseVaults(shipped, 8).map((vault) => vault.room)).toEqual(['15/921']);
   });
 });
+
+describe('the vaults of the shipped MajorMUD world', () => {
+  /* The 1.11p server prints `Vault Silver House Room`; 15/921 has a way out that is no door. */
+  it("finds a vault by Paradigm's name where the stock server prints another", () => {
+    const shipped = WorldGraph.load('resources/world/majormud.jsonl.gz');
+    const counts = Array.from({ length: 10 }, (_, n) => ganghouseVaults(shipped, n + 1).length);
+    expect(counts).toEqual([0, 1, 2, 1, 1, 1, 1, 1, 2, 2]);
+    expect(ganghouseVaults(shipped, 8)).toEqual([
+      { room: '15/921', name: 'Vault Silver House Room' }
+    ]);
+  });
+});

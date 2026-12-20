@@ -2683,7 +2683,9 @@ export interface WorldRoom {
    * Paradigm's name for the same room, where the stock database leaves it
    * blank and the server prints another (format 83): the 1.11p Main Road shop
    * `Shop Silver House Room` is Paradigm's `Silver Road Shop`, which MegaMUD's
-   * room list names. Absent everywhere else.
+   * room list names, and `Vault Violet House Room` is `Violet House Vault`
+   * (format 97). The gang shops and vaults are found by it
+   * (`paradigmWording`). Absent everywhere else.
    */
   paradigmName?: string;
   exits: WorldExit[];
@@ -2790,6 +2792,15 @@ export interface WorldRoom {
    * pick up.
    */
   placed?: number[];
+}
+
+/**
+ * The room's name in Paradigm's words, for a test written in them (`<Colour>
+ * House Shop`, `... Vault`): `paradigmName` where the stock server prints
+ * another, else the name.
+ */
+export function paradigmWording(room: Pick<WorldRoom, 'name' | 'paradigmName'>): string {
+  return (room.paradigmName ?? room.name).trim();
 }
 
 /**

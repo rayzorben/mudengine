@@ -6,11 +6,18 @@
  * pmud.zip, stock 1.11p, 2026-10-10). The house's keys carry the number
  * instead (`GHouseItem`/`GShopItem`), and a vault is a room behind one: every
  * exit a door one house's key opens, or named `... Vault` with such a door.
- * 21 vaults over all 14 houses in gmud.zip and pmud.zip; 10 over 7 in stock,
- * whose export names no room. `todo/51-gang-house-census.mjs` measures it.
+ * 21 vaults over all 14 houses in gmud.zip and pmud.zip; 10 over 7 in stock's
+ * export, which names no room, and 12 over 9 in the shipped MajorMUD world
+ * (format 97). `todo/51-gang-house-census.mjs` measures it.
  */
 import { housesOf } from '../../shared/outgrown';
-import { roomId, type RoomId, type WorldItem, type WorldRoom } from '../../shared/world';
+import {
+  paradigmWording,
+  roomId,
+  type RoomId,
+  type WorldItem,
+  type WorldRoom
+} from '../../shared/world';
 
 export interface VaultWorld {
   everyRoom(): Iterable<WorldRoom>;
@@ -22,12 +29,16 @@ export interface Vault {
   name: string;
 }
 
-/** The realm's own word for the room: `Silver House Vault`. */
+/**
+ * The realm's own word for the room: `Silver House Vault`, in Paradigm's
+ * words where the stock server prints another (`Vault Silver House Room`,
+ * format 97).
+ */
 const VAULT_NAME = /\bvault$/i;
 
 /** The house a vault belongs to, or null for any other room. */
 export function vaultHouse(
-  room: Pick<WorldRoom, 'name' | 'exits'>,
+  room: Pick<WorldRoom, 'name' | 'paradigmName' | 'exits'>,
   houseOfKey: (key: number) => number | undefined
 ): number | null {
   const keyed = room.exits.map((exit) => {
@@ -40,7 +51,7 @@ export function vaultHouse(
   const [house] = houses;
   if (house === undefined) return null;
   const deadEnd = keyed.every((each) => each === house);
-  return deadEnd || VAULT_NAME.test(room.name.trim()) ? house : null;
+  return deadEnd || VAULT_NAME.test(paradigmWording(room)) ? house : null;
 }
 
 /** Worked out once per realm loaded, on the first ask: a scan of every room. */

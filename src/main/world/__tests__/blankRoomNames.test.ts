@@ -10,6 +10,7 @@ import {
   parseBlankRoomNames,
   type BlankRoomNames
 } from '../blankRoomNames';
+import { WorldGraph } from '../WorldGraph';
 
 const SHIPPED = path.resolve(__dirname, '../../../../resources/world');
 
@@ -33,7 +34,7 @@ describe('blank room names', () => {
       fs.readFileSync(path.join(SHIPPED, BLANK_ROOM_NAMES_FILE), 'utf8')
     );
     expect(table.printed.size).toBe(134);
-    expect(table.paradigm.size).toBe(18);
+    expect(table.paradigm.size).toBe(124);
     const rooms = (world: string): Map<string, { n: string; pn?: string }> => {
       const lines = zlib
         .gunzipSync(fs.readFileSync(path.join(SHIPPED, `${world}.jsonl.gz`)))
@@ -61,6 +62,17 @@ describe('blank room names', () => {
       n: 'Shop Silver House Room',
       pn: 'Silver Road Shop'
     });
+  });
+
+  it('finds a house room in stock MajorMUD by the name the 1.11p server prints', () => {
+    // Yang on Omniverse, 2026-12-20: the rooms past the Violet entrance and its vault.
+    const stock = WorldGraph.load(path.join(SHIPPED, 'majormud.jsonl.gz'));
+    const rooms = (name: string): string[] =>
+      stock.findByName(name).map((room) => roomId(room.map, room.room));
+    expect(rooms('Normal Violet House Room')).toHaveLength(9);
+    expect(rooms('Normal Violet House Room')).toContain('15/893');
+    expect(rooms('Vault Violet House Room')).toEqual(['15/896']);
+    expect(rooms('Violet House Room')).toEqual([]);
   });
 
   it("gives Paradigm's name only to a room the database leaves blank", () => {

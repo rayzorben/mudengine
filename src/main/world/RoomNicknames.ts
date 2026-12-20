@@ -3,7 +3,7 @@
  * MegaMUD's shipped one (`src/shared/roomNicknames.ts`), each entry kept only
  * where this realm has its room at the same address under the same name, or
  * under Paradigm's name for a room the stock server prints another way
- * (`WorldRoom.paradigmName`, on the 18 gang house shops). Every other entry is
+ * (`WorldRoom.paradigmName`, on 124 gang house rooms). Every other entry is
  * left out, so a different room at the same address never takes it. A name only
  * ever produces a room id; the walk there is the navigation engine's. See
  * `mudengine-world` › `parts/realm.md`.
