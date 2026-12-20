@@ -303,7 +303,9 @@ function lairResultAt(
     sumN = found * rooms;
     maxes = [[found / fill, rooms]];
   }
-  const numMobs = Math.max(1, vbRound(sumN / rooms, 1));
+  // Unrounded: the rounds and the exp of a room come from one count of monsters (Festus,
+  // Vaulted Chamber, 2026-12-19: 11 monsters over 7 rooms were timed as 1.6 and paid as 1.571).
+  const numMobs = Math.max(1, sumN / rooms);
   const liveRooms = fill < 1 ? Math.max(1, Math.min(lair.n, alive / numMobs)) : lair.n;
   const expPerLair = vbRound((avgExp * sumN) / rooms);
   const hpPerLair = vbRound((avgHP * sumN) / rooms);
