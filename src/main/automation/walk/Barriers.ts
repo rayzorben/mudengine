@@ -33,7 +33,7 @@
  */
 import { asSpokenDirection, type RouteStep } from '../../../shared/world';
 import type { Block } from '../../../shared/blocks';
-import { shutBarrier, type CharacterState } from '../../../shared/character';
+import { shutBarrier, standingHere, type CharacterState } from '../../../shared/character';
 import type { AutomationConfig } from '../../../shared/config';
 import { barrierStated, canPick, meetsBarrier, tooHurtToBash } from '../../../shared/walk';
 import { t } from '../../app/i18n';
@@ -43,13 +43,14 @@ import type { WalkClock } from './clock';
 import { wayOf, type OpenedKind, type WalkerEvents, type WalkInFlight } from './ports';
 import type { Holds } from './Holds';
 import type { Levers } from './Levers';
+import type { MemberLook } from './MemberLook';
 import {
   DOOR_JOBS,
   jobCommand,
   type BarrierJob,
   type HandAnswer
 } from '../../../shared/barrierHands';
-import type { PartyHands } from './PartyHands';
+import type { PartyHand, PartyHands } from './PartyHands';
 import type { DecisionKind } from '../../../shared/decisionSettings';
 
 /**
@@ -229,7 +230,9 @@ export class Barriers {
     private readonly hands: Pick<
       PartyHands,
       'best' | 'ask' | 'asking' | 'waitingAt' | 'forget' | 'drop'
-    >
+    >,
+    /** Leading, the room printed again for a member who may be here unlisted. */
+    private readonly look: Pick<MemberLook, 'ask' | 'forget'>
   ) {}
 
   configure(config: AutomationConfig): void {
@@ -258,6 +261,7 @@ export class Barriers {
     this.forgetLock();
     // A member asked at that door is asked no longer (todo 133).
     this.hands.drop();
+    this.look.forget();
   }
 
   /** A new connection: forget everything. */
@@ -266,6 +270,7 @@ export class Barriers {
     this.picklocks = null;
     this.barrierRounds = 0;
     this.lockedDoors.clear();
+    this.look.forget();
     this.forget();
     /*
      * `locked` is here rather than left to `forget`: it stopped being part of
@@ -871,6 +876,8 @@ export class Barriers {
     const order = [null, unread].flatMap((unknown) => jobs.map((each) => ({ ...each, unknown })));
     for (const { job, on, tries, selfDone, unknown } of order) {
       // The switch is this character's own tries; a member is sent either way (the user, 2026-11-05).
+      const ranked = this.hands.best(job, step, state, selfDone || !on, unknown, true);
+      if (ranked !== null && this.lookForMember(step, state, ranked)) return true;
       const hand = this.hands.best(job, step, state, selfDone || !on, unknown);
       if (hand === null) continue;
       if (hand.self) return false;
@@ -880,6 +887,22 @@ export class Barriers {
       return !ownLeft && this.hands.waitingAt(step, DOOR_JOBS);
     }
     return false;
+  }
+
+  /**
+   * The best hand in the whole party is a member the room does not list
+   * (`MemberLook`): the room is printed again, and the ladder runs again on
+   * that room once the walk's measured wait for an answer has passed. Not a
+   * barrier round. True when the queue took the Enter.
+   */
+  private lookForMember(step: RouteStep, state: CharacterState, ranked: PartyHand): boolean {
+    if (ranked.self || standingHere(state).has(ranked.name.toLowerCase())) return false;
+    if (!this.look.ask(step, ranked.name)) return false;
+    this.clock.clear();
+    this.slot.take('barrier');
+    this.walk.publish();
+    this.roundAfter(this.walk.nudgeAfter());
+    return true;
   }
 
   /**

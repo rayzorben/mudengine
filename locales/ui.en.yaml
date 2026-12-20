@@ -10519,6 +10519,7 @@ automation:
     handJobDisarm: disarm the trap
     handJobPick: pick the lock
     handJobBash: bash the door
+    memberLook: Looking at the room again for {who}, in the party and not listed here, before the lock is picked or bashed.
     handAsked: Asked {who} to {job} to the {direction}, at {percent}% a try.
     handAskedUnknown: Asked {who} to {job} to the {direction}; their Picklocks are unknown.
     handUnsent: Could not ask {who} to {job} to the {direction}; asking the next in the party.
@@ -10581,6 +10582,7 @@ automation:
     stoppedAtStart: the walk stopped before its first step went out
     reasonNotSent: '{command} never left the client'
     reasonNudge: forcing an answer after {command}
+    reasonMemberLook: looking for {who} before the lock is picked or bashed
     reasonLanded: asking for the room a teleport landed in, which the realm did not print
     # A portal left from a pitch-black room is not nudged: nothing in a dark reprint
     # tells the Enter's answer from the landing (todo 808).

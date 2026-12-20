@@ -12,6 +12,7 @@
  */
 import {
   candidatesHere,
+  candidatesOf,
   handsFor,
   unknownHands,
   type BarrierJob,
@@ -61,14 +62,16 @@ export class PartyHands {
    * only this character: the leader's walk sends the party. `selfDone` leaves
    * this character out (its own tries are spent or switched off); `unknown`
    * offers a member with no figure once nobody known is left, a bash only at
-   * a health share of `restBelow` or over (`unknownHands`).
+   * a health share of `restBelow` or over (`unknownHands`). `party` ranks every
+   * joined member, listed here or not (`MemberLook`).
    */
   best(
     job: BarrierJob,
     step: RouteStep,
     state: CharacterState,
     selfDone: boolean,
-    unknown: { restBelow: number } | null = null
+    unknown: { restBelow: number } | null = null,
+    party = false
   ): PartyHand | null {
     if (step.direction === 'portal') return null;
     const leading = state.party.following === null;
@@ -76,7 +79,7 @@ export class PartyHands {
     const fresh = (name: string, self: boolean): boolean =>
       self ? !selfDone : leading && !asked.has(playerKey(name));
     const damage = job === 'disarm' ? (trapOn(step)?.damage ?? null) : null;
-    const candidates = candidatesHere(state);
+    const candidates = party ? candidatesOf(state) : candidatesHere(state);
     const known = handsFor(job, step.requirement, damage, candidates).find((hand) =>
       fresh(hand.name, hand.self)
     );

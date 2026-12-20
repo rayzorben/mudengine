@@ -73,17 +73,20 @@ const RAND_BASH = { ...RAND_PICK, job: t('automation.walk.handJobBash') };
  * Leading Rand at GATED's locked door, `own` this character's sheet and
  * `sheet` the figures Rand's client answered: started, told the door is
  * locked, and the ladder run once. `asked` is each `askHand`, `withdrawn`
- * each ask withdrawn.
+ * each ask withdrawn. `listed` false leaves Rand out of the room's list, as a
+ * member sneaking behind is; `list` then puts him in it.
  */
 function askingRand(
   own: CharacterState,
   sheet: { strength?: number; picklocks?: number },
-  config: ReturnType<typeof configWith>
+  config: ReturnType<typeof configWith>,
+  listed = true
 ) {
-  const shut: CharacterState = {
+  const room = printing(1, [['e', 'closed door']]).room;
+  let shut: CharacterState = {
     ...own,
     name: 'Rayzor',
-    room: { ...printing(1, [['e', 'closed door']]).room, occupants: [{ name: 'Rand' } as never] },
+    room: { ...room, occupants: listed ? [{ name: 'Rand' } as never] : [] },
     party: {
       following: null,
       members: [
@@ -113,7 +116,11 @@ function askingRand(
   vi.advanceTimersByTime(50);
   rig.walker.onBlock(wire('open-failed', { barrier: 'door', reason: 'locked' }));
   vi.advanceTimersByTime(200);
-  return { ...rig, asked, withdrawn };
+  const list = (): void => {
+    shut = { ...shut, room: { ...room, occupants: [{ name: 'Rand' } as never] } };
+    rig.walker.onCharacter(shut);
+  };
+  return { ...rig, asked, withdrawn, list };
 }
 
 describe('when Walker asks the ladder', () => {
@@ -380,6 +387,46 @@ describe('what the ladder remembers, let go', () => {
     expect(moves(sent)).toEqual(['open e', 'pi e', 'pi e']);
   });
 
+  /*
+   * Rayzor and Brakkle on Paradigm, 2026-12-20: Brakkle sneaks behind, so the
+   * room Rayzor reaches does not list him, and the ladder bashed ten times
+   * before anybody looked. Mutant: `best` ranks only the members listed here.
+   */
+  it('looks at the room again for a member it does not list, then sends him', () => {
+    const { walker, sent, asked, notices, list } = askingRand(
+      skilled(60, 0),
+      { picklocks: 90 },
+      BASHING,
+      false
+    );
+    expect(sent).toEqual(['open e', '']);
+    expect(asked).toEqual([]);
+    expect(notices).toContain(t('automation.walk.memberLook', { who: 'Rand' }));
+    list();
+    vi.advanceTimersByTime(TUNING.walk.nudgeAfterMs + 200);
+    walker.onBlock(wire('direction-failed', { barrier: 'door' }));
+    vi.advanceTimersByTime(200);
+    expect(asked).toEqual(['Rand pick e']);
+    expect(moves(sent)).toEqual(['open e', 'e', 'bas e']);
+  });
+
+  // Mutant: any unlisted member who could pick is looked for. The test above is the positive control.
+  it('picks itself without a look when it picks better than the member it does not list', () => {
+    const { sent, asked } = askingRand(skilled(0, 95), { picklocks: 40 }, PICKING, false);
+    expect(sent).toEqual(['open e', 'pi e']);
+    expect(asked).toEqual([]);
+  });
+
+  // Mutant: the look is not kept per way, so every round sends another Enter.
+  it('forces the door itself when the look does not find the member, looking once', () => {
+    const { walker, sent, asked } = askingRand(skilled(60, 0), { picklocks: 90 }, BASHING, false);
+    vi.advanceTimersByTime(TUNING.walk.nudgeAfterMs + 200);
+    walker.onBlock(wire('direction-failed', { barrier: 'door' }));
+    vi.advanceTimersByTime(200);
+    expect(sent).toEqual(['open e', '', 'e', 'bas e']);
+    expect(asked).toEqual([]);
+  });
+
   it('waits on the member once its own bash tries are spent', () => {
     const { walker, sent } = askingRand(skilled(60, 0), { strength: 120 }, BASHING_ONCE);
     walker.onBlock(wire('bash-failed'));
@@ -523,7 +570,8 @@ describe('Barriers, put down', () => {
         waitingAt: () => false,
         forget: () => {},
         drop: () => void (drops += 1)
-      }
+      },
+      { ask: () => false, forget: () => {} }
     );
     return { barriers, dispatched, notices, clock, dropped: () => drops };
   };

@@ -70,7 +70,7 @@ import { REREAD_ROOM } from '../../shared/commands';
 import { fightIsRunning, isBlinding, type CharacterState } from '../../shared/character';
 import type { AutomationConfig } from '../../shared/config';
 import { t } from '../app/i18n';
-import type { CommandQueue } from './CommandQueue';
+import { taken, type CommandQueue } from './CommandQueue';
 import { tuning } from '../app/tuning';
 import type { SessionModule } from './Module';
 import { WalkClock } from './walk/clock';
@@ -81,6 +81,7 @@ import { Holds } from './walk/Holds';
 import { SneakBeforeStep } from './walk/Sneak';
 import { DisarmBeforeStep } from './walk/Disarm';
 import { PartyHands } from './walk/PartyHands';
+import { MemberLook } from './walk/MemberLook';
 import { Levers } from './walk/Levers';
 import { Barriers } from './walk/Barriers';
 import { RoomCommands } from './walk/RoomCommands';
@@ -268,7 +269,8 @@ export class Walker implements SessionModule {
       this.clock,
       this.holds,
       this.levers,
-      this.hands
+      this.hands,
+      new MemberLook(events, (reason, decision) => this.reprint(reason, decision))
     );
     const onward = (state: CharacterState, here: RoomId): void => this.onward(state, here);
     const chanceTries: ChanceWaysWalk['chanceTries'] = () => this.config.movement.chanceTries;
@@ -1712,14 +1714,12 @@ export class Walker implements SessionModule {
   }
 
   /**
-   * One bare Enter on the nudge's own key, which is every *make the server
-   * reprint this room* the walk sends — the nudge and a search answered
-   * (`Barriers.onSearchAnswered`): two queued together would be one wasted
-   * and one resolved against a step it does not answer.
+   * Every room reprint the walk sends (the nudge, a search answered, `MemberLook`), on the
+   * nudge's key: two queued together would be one wasted and one read against the wrong step.
    */
-  private reprint(reason: string, decision: DecisionKind): void {
-    const command = REREAD_ROOM;
-    this.queue.enqueue({ command, priority: 'probe', coalesceKey: NUDGE_KEY, reason, decision });
+  private reprint(reason: string, decision: DecisionKind): boolean {
+    const band = { priority: 'probe', coalesceKey: NUDGE_KEY } as const;
+    return taken(this.queue.offer({ command: REREAD_ROOM, ...band, reason, decision }));
   }
 
   /** Drops a nudge that has not gone out; what has gone cannot be recalled. */
