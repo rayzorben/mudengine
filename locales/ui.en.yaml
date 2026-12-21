@@ -10512,6 +10512,9 @@ automation:
     barrierUnknownSkill: unknown
     restHolding: Waiting for the rest to land before stepping.
     teleportHolding: Waiting for the teleport before stepping.
+    teleportBreak: 'Sending break before {command}: the game refuses a teleport while you are attacking.'
+    teleportBreakRefused: 'The game refused {command} with an attack on: sending break, then {command} again.'
+    teleportBreakAgain: 'The game refused {command} again with an attack on; the walk stops if nothing else answers it.'
     scattered: '{spellName} dropped you in {roomName}; planning again from here.'
     scatteredUnplaced: '{spellName} dropped you somewhere that cannot be identified from the room
       name and exits; finding out where it is.'
@@ -10632,6 +10635,7 @@ automation:
     sneakNoSkill: 'Not sneaking before steps: this character has no Stealth (the stats say 0 or
       less), so the game refuses every attempt. Sneaking starts again when the stats show Stealth above 0.'
     reasonStepping: walking to {stepName}
+    reasonTeleportBreak: 'break ahead of {command}, which the game refuses with an attack on'
     reasonTimeout: nothing came back after {command}
     # Todo 65: a room command's own check refused it; once more after a beat, then another way.
     roomCommandRetry: The game would not run {command} here yet; trying it once more.

@@ -2495,7 +2495,7 @@ export class SessionManager {
     this.rules.onBlock(block);
     // Ahead of the walk and the macros, which ask it again on the same refusal.
     this.sneakGiveUp.onBlock(block);
-    this.walker.onBlock(block);
+    this.walker.onBlock(block, this.answering);
     this.macros.onBlock(block);
     this.wards.onBlock(block, this.tracker.current);
     /*

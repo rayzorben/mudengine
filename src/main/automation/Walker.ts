@@ -85,7 +85,8 @@ import { MemberLook } from './walk/MemberLook';
 import { Levers } from './walk/Levers';
 import { Barriers } from './walk/Barriers';
 import { RoomCommands } from './walk/RoomCommands';
-import { Landings, landsUnpromised } from './walk/Landings';
+import { Landings, landsUnpromised, movesTwice } from './walk/Landings';
+import { TeleportBreak } from './walk/TeleportBreak';
 import { Lost } from './walk/Lost';
 import type { ChanceWaysWalk } from './walk/ChanceWays';
 import type { StepTimes } from './walk/StepTimes';
@@ -210,6 +211,7 @@ export class Walker implements SessionModule {
   /** The one `rm` for a landing the client cannot place (`walk/Landings.ts`). */
   private readonly landings: Landings;
   private readonly lost: Lost; // the room asked for when the walk cannot tell it
+  private readonly teleportBreak: TeleportBreak; // `break` ahead of a teleport step in a fight
 
   constructor(
     private config: AutomationConfig,
@@ -277,6 +279,7 @@ export class Walker implements SessionModule {
     const commands = { ...inFlight, onward, chanceTries };
     this.roomCommands = new RoomCommands(queue, events, commands, this.clock);
     this.landings = new Landings(events, inFlight);
+    this.teleportBreak = new TeleportBreak(queue, events, inFlight);
     this.lost = new Lost(events, this.clock, {
       ...commands,
       recheck: (state) => this.onCharacter(state),
@@ -827,9 +830,10 @@ export class Walker implements SessionModule {
    * answer to the walker's own attempts on a barrier in the way — each handed
    * to `Barriers`, whose header has the ladder.
    */
-  onBlock(block: Block): void {
+  onBlock(block: Block, answering: string | null = null): void {
     this.offRounds.onBlock(block);
     if (this.sneak.onBlock(block) || this.status !== 'walking') return;
+    this.teleportBreak.heard(block, answering);
     if (block.type === 'trap-disarmed') return this.disarm.answered(block.groups['direction']);
 
     /*
@@ -894,6 +898,9 @@ export class Walker implements SessionModule {
         return;
       case 'room-command-refused':
         if (this.stepSent) this.roomCommands.onRefused();
+        return;
+      case 'autocombat-refused':
+        if (this.stepSent) this.teleportBreak.refused();
         return;
       case 'user-search-succeeded':
       case 'user-search-failed':
@@ -1470,6 +1477,7 @@ export class Walker implements SessionModule {
     const moves =
       step.requirement?.spellEffect === 'scatters' || step.requirement?.spellEffect === 'teleports';
     if (now !== undefined && this.roomCommands.inPlaceOfSending(step, now)) return;
+    if (ready !== undefined) this.teleportBreak.before(step, ready);
     this.events.stepping?.(step.command, step.direction, step.to, moves ? cast : undefined);
     this.landings.sent();
     this.dispatch(step, step.command, t('automation.walk.reasonStepping', { stepName: step.name }));
@@ -1770,19 +1778,4 @@ export class Walker implements SessionModule {
 export function cannotSneakHere(state: CharacterState): boolean {
   if (fightIsRunning(state)) return true;
   return state.room.occupants.some((occupant) => occupant.kind === 'mob');
-}
-
-/**
- * Whether this step's exit answers with two room blocks rather than one.
- *
- * `CastExit.TryMoveThroughExit` describes the room the exit table names and
- * *then* casts, and a teleport describes the room it lands in — so both a
- * `teleports` step and a `scatters` one print twice for one command. See
- * `Expectations.hintCast`, which queues the pair.
- */
-function movesTwice(step: RouteStep): boolean {
-  const effect = step.requirement?.spellEffect;
-  return (
-    (effect === 'teleports' || effect === 'scatters') && step.requirement?.landing !== undefined
-  );
 }

@@ -461,6 +461,10 @@ export const DECISION_SETTINGS = {
   'walk-follow-settle': { exempt: "a timeout: the leader's move lands first", since: '2026-10-13' },
   'walk-sneak-after-fight': ['automation.party.sneakWaitMs'],
   'walk-teleport-hold': ['automation.safety.fleeGoto.enabled'],
+  'walk-teleport-break': {
+    exempt: 'stock MajorMUD refuses a teleport while the attack is on',
+    since: '2026-12-20'
+  },
   'walk-refusal-unsent': {
     exempt: 'the refusal answers a move this walk did not send',
     since: '2026-12-14'

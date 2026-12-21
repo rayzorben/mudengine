@@ -18,6 +18,21 @@ import type { WalkerEvents, WalkInFlight } from './ports';
 import { scriptGated } from './RoomCommands';
 
 /**
+ * Whether this step's exit answers with two room blocks rather than one.
+ *
+ * `CastExit.TryMoveThroughExit` describes the room the exit table names and
+ * *then* casts, and a teleport describes the room it lands in — so both a
+ * `teleports` step and a `scatters` one print twice for one command. See
+ * `Expectations.hintCast`, which queues the pair.
+ */
+export function movesTwice(step: RouteStep): boolean {
+  const effect = step.requirement?.spellEffect;
+  return (
+    (effect === 'teleports' || effect === 'scatters') && step.requirement?.landing !== undefined
+  );
+}
+
+/**
  * Whether landing somewhere other than `step.to` is the step working rather
  * than the route lost: the plan admitted it could not predict the landing.
  */

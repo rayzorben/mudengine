@@ -32,7 +32,7 @@ import {
   type FightSigns,
   type RealmFamily
 } from '../../shared/character';
-import { BREAK } from '../../shared/commands';
+import { breakAhead } from '../automation/breakAhead';
 import type { AutomationConfig } from '../../shared/config';
 import type { NoticeSink } from '../../shared/decisionSettings';
 import { sysGoWayOf, townTeleportOf } from '../../shared/sysGo';
@@ -392,16 +392,16 @@ export class FleeGoto implements SessionModule {
     const stillWanted = (): boolean => this.stillWanted(awaiting);
     const { command, why } = awaiting;
     // Out of a fight (a room that hurts) there is no attack to end, unless the realm just said so.
-    if (refused || fightIsRunning(this.tracker.current)) {
+    const brk = breakAhead(this.tracker.current, refused, {
+      priority: 'emergency',
+      coalesceKey: 'escape:teleport-break',
+      reason: t('session.safety.teleportBreakReason', { why }),
+      decision: 'teleport',
+      stillWanted
+    });
+    if (brk !== null) {
       awaiting.broke = true;
-      this.queue.enqueue({
-        command: BREAK,
-        priority: 'emergency',
-        coalesceKey: 'escape:teleport-break',
-        reason: t('session.safety.teleportBreakReason', { why }),
-        decision: 'teleport',
-        stillWanted
-      });
+      this.queue.enqueue(brk);
     }
     /*
      * Stock MajorMUD answers a town teleport with its echo and a bare prompt
