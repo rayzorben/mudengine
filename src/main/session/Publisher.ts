@@ -46,7 +46,7 @@ export interface PublisherParts {
   /** Exp against the usual pace (`AutomationSnapshot.pace`). */
   readonly pace: Pick<ExpPaceWatch, 'current'>;
   /** The switches the session holds, which the toolbar draws (`AutomationSnapshot.held`). */
-  readonly switches: Pick<SessionSwitches, 'snapshot'>;
+  readonly switches: Pick<SessionSwitches, 'snapshot' | 'combatPaused'>;
   /** The walk's clocks, for the ring round the room (`roundTimingAt`). */
   readonly times: WalkTimesRead;
 }
@@ -232,6 +232,7 @@ export class Publisher {
       away: this.attendance.away,
       pace: this.pace.current,
       held: this.switches.snapshot,
+      combatPaused: this.switches.combatPaused,
       file: configSwitches(this.session.own()),
       rounds: roundTimingAt(this.times, Date.now())
     };

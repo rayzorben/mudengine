@@ -2096,6 +2096,7 @@ toolbar:
   autoRest: Auto-Rest (Resting)
   bashDoors: Auto-Bash Doors
   combat: Auto-Combat
+  combatPaused: 'Auto-Combat (off on a run leg, a passed room or a passage; on again after)'
   connect: Connect
   defendParty: Auto-Defend Party
   attackLast: Attack Last in Party

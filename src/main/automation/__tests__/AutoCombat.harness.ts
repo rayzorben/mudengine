@@ -166,6 +166,7 @@ export function make(
       onTheGround: () => down,
       realmSpeed: () => speed,
       combatOn: () => true,
+      moveOnly: () => false,
       ...extra
     },
     spells ?? DEFAULT_CONFIG.automation.spells,

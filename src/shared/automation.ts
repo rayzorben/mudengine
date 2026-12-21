@@ -234,6 +234,11 @@ export interface AutomationSnapshot {
   /** The switches the session holds, as the toolbar draws them (`SessionSwitches`). */
   held: HeldSwitches;
   /**
+   * Auto-combat paused with its switch left on: a loop's run leg, a room the lap passes by,
+   * a timed passage (`SessionSwitches.noteMoveOnly`). The toolbar draws the switch off while it holds.
+   */
+  combatPaused: boolean;
+  /**
    * The switches the character's own file states, without an extension's laid over them; null
    * before a session has published. On the trace rather than the profile summary because the
    * trace is what crosses to a controller of a shared character, who has no profile of it.
@@ -267,6 +272,7 @@ export const EMPTY_AUTOMATION: AutomationSnapshot = {
   laid: [],
   tasks: [...NO_TASKS],
   held: HELD_DEFAULTS,
+  combatPaused: false,
   file: null,
   rounds: null
 };

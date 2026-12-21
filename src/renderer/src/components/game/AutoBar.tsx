@@ -10,7 +10,7 @@ import { memo } from 'react';
 import type { AutomationSwitch, AutomationSwitches } from '@shared/config';
 import type { HudThreshold } from '@shared/gameViewConfig';
 import { t } from '../../lib/i18n';
-import { switchLabel } from '../../lib/toolbar';
+import { switchDrawn } from '../../lib/toolbar';
 
 /** The switches the bar offers, in its order, each under the short word the bar has room for. */
 export const GAME_SWITCHES: ReadonlyArray<readonly [AutomationSwitch, () => string]> = [
@@ -27,6 +27,8 @@ export const THRESHOLD_STEP = 0.05;
 
 export interface AutoBarProps {
   switches: AutomationSwitches | null;
+  /** Auto-combat paused with its switch on, drawn off (`switchDrawn`). */
+  combatPaused: boolean;
   runBelow: number | null;
   restBelow: number | null;
   onSwitch(name: AutomationSwitch, on: boolean): void;
@@ -94,23 +96,33 @@ function Stepper({
   );
 }
 
-function AutoBar({ switches, runBelow, restBelow, onSwitch, onThreshold }: AutoBarProps) {
+function AutoBar({
+  switches,
+  combatPaused,
+  runBelow,
+  restBelow,
+  onSwitch,
+  onThreshold
+}: AutoBarProps) {
   return (
     <div className="gv-hud gv-glass gv-autos">
       <span className="gv-quiet">{t('game.auto.label')}</span>
-      {GAME_SWITCHES.map(([name, label]) => (
-        <button
-          aria-pressed={switches?.[name] === true}
-          className="gv-toggle"
-          disabled={switches === null}
-          key={name}
-          title={switchLabel(name)}
-          onClick={() => switches !== null && onSwitch(name, !switches[name])}
-          type="button"
-        >
-          {label()}
-        </button>
-      ))}
+      {GAME_SWITCHES.map(([name, label]) => {
+        const drawn = switchDrawn(switches, name, combatPaused);
+        return (
+          <button
+            aria-pressed={drawn.on}
+            className="gv-toggle"
+            disabled={switches === null}
+            key={name}
+            title={drawn.label}
+            onClick={() => switches !== null && onSwitch(name, !switches[name])}
+            type="button"
+          >
+            {label()}
+          </button>
+        );
+      })}
       <span className="gv-rule" />
       <Stepper
         label={t('game.auto.run')}

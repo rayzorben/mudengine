@@ -585,6 +585,7 @@ describe('a verb the realm refuses', () => {
       },
       onTheGround: () => down,
       combatOn: () => true,
+      moveOnly: () => false,
       realmSpeed: () => speed
     });
     const rat = state({

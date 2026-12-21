@@ -12,10 +12,12 @@ import { DEFAULT_INTERNAL } from '@shared/internal';
 import { NOT_MOVING, type Movement } from '@shared/movement';
 
 import { shippedToolbar } from '../../hooks/useToolbarPins';
+import { t } from '../i18n';
 import { pinnedFirst, TOOLBAR_ACTIONS, toolbarButtons, type ToolbarSubject } from '../toolbar';
 
 const subject = (over: Partial<ToolbarSubject> = {}): ToolbarSubject => ({
   switches: automationSwitches(configSwitches(DEFAULT_CONFIG.automation), HELD_DEFAULTS),
+  combatPaused: false,
   connected: false,
   // Standing in the realm is the ordinary case every test below but the last
   // group is about; out of it is stated where it is the question.
@@ -117,6 +119,27 @@ describe('the toolbar vocabulary', () => {
     expect(setSwitch).toHaveBeenCalledWith('combat', false);
     buttons.find((button) => button.id === 'retreat')!.run();
     expect(setSwitch).toHaveBeenCalledWith('retreat', true);
+  });
+
+  /*
+   * Soul's boss lap, 2026-12-20: on a run leg nothing was fought and the
+   * button stayed lit. Paused, it is drawn off and says why; a press
+   * still flips the switch underneath.
+   */
+  it('draws auto-combat off while it is paused, and a press still flips the switch', () => {
+    const setSwitch = vi.fn();
+    const button = (id: string, over: Partial<ToolbarSubject>) =>
+      toolbarButtons(subject({ setSwitch, ...over })).find((each) => each.id === id)!;
+    // Positive control: not paused, lit under its own name.
+    expect(button('combat', {}).on).toBe(true);
+    expect(button('combat', {}).label).toBe(t('toolbar.combat'));
+    const down = button('combat', { combatPaused: true });
+    expect(down.on).toBe(false);
+    expect(down.label).toBe(t('toolbar.combatPaused'));
+    down.run();
+    expect(setSwitch).toHaveBeenCalledWith('combat', false);
+    // Only auto-combat is paused.
+    expect(button('automation', { combatPaused: true }).on).toBe(button('automation', {}).on);
   });
 
   /*

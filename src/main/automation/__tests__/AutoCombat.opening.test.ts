@@ -483,6 +483,20 @@ describe('refusing to start one', () => {
     expect(sent).toEqual([]);
   });
 
+  it('does nothing while the session only moves, its switch left on', () => {
+    let moveOnly = true;
+    const extra = { moveOnly: () => moveOnly };
+    const auto = make(combat(), true, undefined, undefined, undefined, undefined, undefined, extra);
+    auto.onCharacter(state({ room }));
+    drain();
+    expect(sent).toEqual([]);
+    // Positive control: the same room with the pause over is fought.
+    moveOnly = false;
+    auto.onCharacter(state({ room }));
+    drain();
+    expect(sent).toEqual(['a giant rat']);
+  });
+
   it('does nothing while all automation is switched off', () => {
     const auto = make(combat(), false);
     auto.onCharacter(state({ room }));

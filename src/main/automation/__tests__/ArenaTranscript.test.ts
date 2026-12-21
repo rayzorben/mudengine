@@ -131,7 +131,8 @@ function harness(engage: 'hostile' | 'likely' = 'likely'): Harness {
   });
   const combat = new AutoCombat(config.combat, true, queue, {
     onTheGround: () => false,
-    combatOn: () => true
+    combatOn: () => true,
+    moveOnly: () => false
   });
   let seq = 0;
 

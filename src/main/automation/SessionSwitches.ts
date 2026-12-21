@@ -38,8 +38,26 @@ function dialSaid(name: HeldSwitch): string {
 
 export class SessionSwitches implements HeldSwitchPort {
   private held: HeldSwitches = { ...HELD_DEFAULTS };
+  private paused = false;
 
   constructor(private readonly events: SessionSwitchEvents) {}
+
+  /** Whether auto-combat is paused with its switch left on, for the trace. */
+  get combatPaused(): boolean {
+    return this.paused;
+  }
+
+  /**
+   * A loop's run leg, a room the lap passes by or a timed passage: only the
+   * walk moves, and auto-combat is paused without touching its switch.
+   * `AutoCombat` obeys it and the toolbar draws combat off meanwhile (Soul's
+   * boss lap, 2026-12-20: lit on every run leg with nothing fought).
+   */
+  noteMoveOnly(moveOnly: boolean): void {
+    if (this.paused === moveOnly) return;
+    this.paused = moveOnly;
+    this.events.changed();
+  }
 
   on(name: HeldSwitch): boolean {
     return this.held[name];
@@ -76,6 +94,7 @@ export class SessionSwitches implements HeldSwitchPort {
 
   /** A new dial: every switch turned off for the last connection is back on, each said. */
   dialled(): void {
+    this.noteMoveOnly(false);
     for (const name of Object.keys(this.held) as HeldSwitch[]) this.backOn(name, dialSaid(name));
   }
 }

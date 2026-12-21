@@ -726,6 +726,7 @@ export function useCardContext({
       const shown = sid === session;
       return {
         switches: tracedSwitches(v.automation.file, v.automation.held),
+        combatPaused: v.automation.combatPaused,
         connected: v.state.phase === 'connected',
         // The same reading the cards' `inGame` makes: every card stays
         // through a hang-up, and only what would send a command greys.

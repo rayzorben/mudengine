@@ -454,6 +454,7 @@ function GameView({
       </HudPiece>
       <HudPiece {...pieces} piece="autos">
         <AutoBar
+          combatPaused={view.automation.combatPaused}
           onSwitch={onSwitch}
           onThreshold={onThreshold}
           restBelow={profile?.restBelow ?? null}

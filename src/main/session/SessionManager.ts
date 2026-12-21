@@ -916,7 +916,8 @@ export class SessionManager {
         menacePlayer: (state) => this.errands.menacePlayer(state),
         // The attack fought with, typed or chosen (todo 47).
         attackWord: (target) => this.errands.words.attack([target]).verb,
-        ...{ onTheGround, realmSpeed, combatOn, castStartOf: (s) => spellLore.castStartOf(s) }
+        ...{ onTheGround, realmSpeed, combatOn, castStartOf: (s) => spellLore.castStartOf(s) },
+        moveOnly: () => this.switches.combatPaused
       },
       automation.spells,
       (name) => this.world?.spellNamed(name) ?? null,
@@ -2700,16 +2701,15 @@ export class SessionManager {
       this.tasks.onCharacter(state);
       this.statlineReport.noteStatline(state);
       /*
-       * Under a timed spell the way in put on the character (the dive into the
-       * underwater passage), nothing below but the walk, the escapes and the
-       * quest run gets a say (todo 104): a rest, a heal, a search or a fight
-       * there is a round not spent walking out. Said once in and once out.
+       * Under a timed spell the way in put on the character (todo 104), or on a lap's run leg or
+       * passed room, only the walk, the escapes and the quest run get a say below. The switches
+       * hold it, for auto-combat and the toolbar. A passage is said once in and once out.
        */
       const passage = this.passage.over(state);
       this.passage.note(passage);
       this.keptMoving.note(state);
       const moveOnly = passage !== null || this.loops.runsThrough(state);
-      this.combat.noteMoveOnly(moveOnly);
+      this.switches.noteMoveOnly(moveOnly);
       this.routines.onCharacter(state);
       this.rowOverrides.onCharacter(state);
       this.rules.observe({ hangUpClean: this.hangUp.clean(state, Date.now()) });

@@ -225,6 +225,13 @@ export interface AutoCombatEvents extends AttackSpellEvents {
    * construction cannot leave the switch unread.
    */
   combatOn(): boolean;
+  /**
+   * Whether the session only moves here (`SessionSwitches.combatPaused`):
+   * under a timed spell the way in put on the character (todo 104), on a
+   * lap's run leg or in a room it passes. Nothing here swings, to open a
+   * fight or to hit back, since a round fought is a round not walked.
+   */
+  moveOnly(): boolean;
   /** How many times faster than the server's clocks the realm runs (`RealmSpeed`); 1 where unread. */
   realmSpeed?(): number;
   /**
@@ -577,8 +584,6 @@ export class AutoCombat implements SessionModule {
   );
   /** Set while an escape is in flight; nothing opens a fight through it. */
   private retreating = false;
-  /** True while the character is under a timed spell it must walk out from. See `noteMoveOnly`. */
-  private moveOnly = false;
   /**
    * Monsters a quest run wants dead, by `mobKey` — session-scoped, never the
    * file, and taken off again the moment the step is done. See `alsoFight`.
@@ -761,7 +766,6 @@ export class AutoCombat implements SessionModule {
   /** A new connection. Nothing about the last fight carries over. */
   reset(): void {
     this.wanted.clear();
-    this.moveOnly = false;
     this.refused.clear();
     this.cannotBackstabWith.clear();
     this.noEffect.reset();
@@ -870,18 +874,7 @@ export class AutoCombat implements SessionModule {
    * with the switch off; the switch is the answer whatever the client is doing.
    */
   private get acting(): boolean {
-    return this.switchedOn && !this.moveOnly;
-  }
-
-  /**
-   * Whether the character is under a timed spell the way in put on it (todo
-   * 104). Inside one nothing here swings — not to open a fight and not to
-   * hit back — because a round spent fighting is a round not spent walking
-   * out, and the spell is the deadline. The session reads the fact off the
-   * realm and says it once; this only obeys it.
-   */
-  noteMoveOnly(moveOnly: boolean): void {
-    this.moveOnly = moveOnly;
+    return this.switchedOn && !this.events.moveOnly();
   }
 
   /**

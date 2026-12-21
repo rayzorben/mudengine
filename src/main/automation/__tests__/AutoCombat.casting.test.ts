@@ -96,7 +96,12 @@ describe('casting in a fight', () => {
       combat({ engage: 'none' }),
       true,
       queue,
-      { notice: (m) => notices.push(m), onTheGround: () => down, combatOn: () => true },
+      {
+        notice: (m) => notices.push(m),
+        onTheGround: () => down,
+        combatOn: () => true,
+        moveOnly: () => false
+      },
       { ...DEFAULT_CONFIG.automation.spells, autoChoose: true, minMana: 0 },
       realm
     );
@@ -179,7 +184,12 @@ describe('casting in a fight', () => {
         combat({ engage: 'none' }),
         true,
         queue,
-        { notice: (m) => notices.push(m), onTheGround: () => down, combatOn: () => true },
+        {
+          notice: (m) => notices.push(m),
+          onTheGround: () => down,
+          combatOn: () => true,
+          moveOnly: () => false
+        },
         { ...DEFAULT_CONFIG.automation.spells, autoChoose: true, minMana: 0 },
         realm
       );
@@ -230,7 +240,8 @@ describe('casting in a fight', () => {
         notice: (m) => notices.push(m),
         needBook: () => (asked += 1),
         onTheGround: () => down,
-        combatOn: () => true
+        combatOn: () => true,
+        moveOnly: () => false
       },
       { ...DEFAULT_CONFIG.automation.spells, autoChoose: true, minMana: 0 }
     );
@@ -2376,7 +2387,12 @@ describe('draining when hurt', () => {
         rounds(),
         true,
         queue,
-        { notice: (m) => notices.push(m), onTheGround: () => false, combatOn: () => true },
+        {
+          notice: (m) => notices.push(m),
+          onTheGround: () => false,
+          combatOn: () => true,
+          moveOnly: () => false
+        },
         spells({ attack: '', drain: '', autoChoose: true }),
         (name) => rows[name] ?? null,
         undefined,

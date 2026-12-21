@@ -71,4 +71,18 @@ describe('the switches a session holds', () => {
     expect(switches.flip('sneak', false, write)).toBe(false);
     expect(written).toEqual(['sneak:true', 'sneak:false']);
   });
+
+  it('holds a pause beside the switch, tells the trace once per change, and drops it at a dial', () => {
+    const { switches, changes } = made();
+    expect(switches.combatPaused).toBe(false);
+    switches.noteMoveOnly(true);
+    switches.noteMoveOnly(true);
+    expect(switches.combatPaused).toBe(true);
+    expect(changes()).toBe(1);
+    // The switch itself is untouched: the pause is drawn, not written.
+    expect(switches.on('combat')).toBe(true);
+    switches.dialled();
+    expect(switches.combatPaused).toBe(false);
+    expect(changes()).toBe(2);
+  });
 });

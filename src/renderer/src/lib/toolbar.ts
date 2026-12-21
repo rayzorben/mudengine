@@ -200,6 +200,23 @@ export function switchLabel(name: AutomationSwitch): string {
   }
 }
 
+/**
+ * Whether a switch is drawn lit, and the words on it. Auto-combat paused
+ * with its switch on (`AutomationSnapshot.combatPaused`) is drawn off, since
+ * nothing is fought: Soul's run legs showed it lit (2026-12-20). A press still
+ * flips the switch itself, which is what holds once the pause ends.
+ */
+export function switchDrawn(
+  switches: AutomationSwitches | null,
+  name: AutomationSwitch,
+  combatPaused: boolean
+): { on: boolean; label: string } {
+  const on = switches?.[name] === true;
+  return name === 'combat' && on && combatPaused
+    ? { on: false, label: t('toolbar.combatPaused') }
+    : { on, label: switchLabel(name) };
+}
+
 /** One button, resolved against a character: what it says and what it does. */
 export interface ToolbarButton {
   id: ToolbarItemId;
@@ -224,6 +241,8 @@ export interface ToolbarButton {
 export interface ToolbarSubject {
   /** Null while the character's file switches are unknown (`tracedSwitches`): drawn greyed. */
   switches: AutomationSwitches | null;
+  /** Auto-combat paused with its switch on (`switchDrawn`). */
+  combatPaused: boolean;
   /** Whether the character is connected, and what pressing the dial does. */
   connected: boolean;
   /**
@@ -295,6 +314,7 @@ export interface ToolbarSubject {
 export function toolbarButtons(subject: ToolbarSubject): ToolbarButton[] {
   const {
     switches,
+    combatPaused,
     connected,
     dialWaits,
     inRealm,
@@ -344,9 +364,8 @@ export function toolbarButtons(subject: ToolbarSubject): ToolbarButton[] {
 
   const switches_: ToolbarButton[] = AUTOMATION_SWITCH_NAMES.map((name) => ({
     id: name,
-    label: switchLabel(name),
+    ...switchDrawn(switches, name, combatPaused),
     icon: SWITCH_ICONS[name],
-    on: switches?.[name] === true,
     // Unknown is not off: a press would only write the value the file may already hold.
     ...(switches === null ? { disabled: true } : {}),
     run: () => {
