@@ -61,6 +61,8 @@ let listed: number;
 let takenBack: number;
 let stillQueued: boolean;
 let laps: number;
+/** The session's auto-combat switch, as `SessionSwitches` holds it. */
+let combat: boolean;
 
 function errand(over: Partial<ItemPlanner> = {}, now?: () => number): ItemErrand {
   const planner: ItemPlanner = {
@@ -89,7 +91,12 @@ function errand(over: Partial<ItemPlanner> = {}, now?: () => number): ItemErrand
     stopLoop: () => {
       looping = false;
     },
-    combatOn: () => true,
+    switches: {
+      on: () => combat,
+      set: (_name, on) => {
+        combat = on;
+      }
+    },
     fightFor: () => {},
     stopFighting: () => {},
     alsoTake: (name) => taking.push(name),
@@ -152,6 +159,7 @@ beforeEach(() => {
   takenBack = 0;
   stillQueued = true;
   laps = 0;
+  combat = true;
   sources = { shops: [], ...dropped([]) };
 });
 
@@ -288,16 +296,104 @@ describe('collecting what a route needs', () => {
     expect(walked).toEqual([OWED]);
   });
 
-  /* A lair is a fight, and auto-combat off is the player's answer (2026-10-02). */
-  it('refuses to hunt with auto-combat off, saying so', () => {
-    sources = {
-      shops: [],
-      ...dropped([{ id: '1/816', name: 'Graveyard', mob: 'fierce zombie', steps: 4 }])
-    };
-    const refused = errand({ combatOn: () => false }).collect([KEY], OWED, ready());
-    expect(refused).toBe(t('automation.collect.refusalCombatOff', { mob: 'fierce zombie' }));
-    expect(loops).toEqual([]);
-    expect(taking).toEqual([]);
+  /*
+   * A lair is a fight: with auto-combat off the fetch turns it on for the
+   * kill (Ray, 2026-12-20, the stone hand from the saracen commander), and
+   * Walk it walks the way with it on.
+   */
+  describe('auto-combat off', () => {
+    const ZOMBIES = [{ id: '1/816', name: 'Graveyard', mob: 'fierce zombie', steps: 4 }];
+    const onFor = t('automation.collect.combatOnFor', { mob: 'fierce zombie', item: KEY.name });
+
+    beforeEach(() => {
+      combat = false;
+      sources = { shops: [], ...dropped(ZOMBIES) };
+    });
+
+    it('turns it on to hunt, and leaves it on for Walk it', () => {
+      const auto = errand();
+      expect(auto.collect([KEY], OWED, ready(), false, true)).toBeNull();
+      expect(combat).toBe(true);
+      expect(notices).toContain(onFor);
+      expect(loops).toHaveLength(1);
+      auto.onCharacter(carrying());
+      expect(walked).toEqual([OWED]);
+      expect(combat).toBe(true);
+      expect(notices).toContain(t('automation.collect.combatKeptForWalk'));
+    });
+
+    it('turns it off again before Run it walks the way', () => {
+      let atWalk: boolean | null = null;
+      const auto = errand({
+        walk: (route) => {
+          atWalk = combat;
+          walked.push(route);
+          return null;
+        }
+      });
+      expect(auto.collect([KEY], OWED, ready(), true)).toBeNull();
+      expect(combat).toBe(true);
+      auto.onCharacter(carrying());
+      expect(atWalk).toBe(false);
+      expect(notices).toContain(t('automation.collect.combatOffAfter'));
+    });
+
+    it('turns it off again before a way no Walk it pressed (a trainer trip)', () => {
+      const auto = errand();
+      expect(auto.collect([KEY], OWED, ready())).toBeNull();
+      auto.onCharacter(carrying());
+      expect(walked).toEqual([OWED]);
+      expect(combat).toBe(false);
+      expect(notices).not.toContain(t('automation.collect.combatKeptForWalk'));
+    });
+
+    it('keeps it on for Walk it only once the way is walked, and gives it back when it never is', () => {
+      let refuse = 'a move is on the wire';
+      let clock = 0;
+      const auto = errand(
+        {
+          walk: (route) => {
+            if (refuse !== '') return refuse;
+            walked.push(route);
+            return null;
+          }
+        },
+        () => clock
+      );
+      expect(auto.collect([KEY], OWED, ready(), false, true)).toBeNull();
+      auto.onCharacter(carrying());
+      expect(combat).toBe(true);
+      expect(notices).not.toContain(t('automation.collect.combatKeptForWalk'));
+      clock = tuning().walk.errandHandoverMs;
+      auto.onCharacter(carrying());
+      expect(auto.running).toBe(false);
+      expect(combat).toBe(false);
+      refuse = '';
+      expect(walked).toEqual([]);
+    });
+
+    it('turns it off again after a fetch with nothing owed', () => {
+      const auto = errand();
+      expect(auto.acquire(KEY, ready())).toBeNull();
+      auto.onCharacter(carrying());
+      expect(combat).toBe(false);
+    });
+
+    it('turns it off again when the hunt is refused', () => {
+      const why = 'no loop';
+      expect(errand({ runLoop: () => why }).collect([KEY], OWED, ready())).toBe(why);
+      expect(combat).toBe(false);
+      expect(notices).toEqual([onFor, why, t('automation.collect.combatOffAfter')]);
+    });
+
+    it("leaves the player's own Off during the hunt as it is", () => {
+      const auto = errand();
+      expect(auto.collect([KEY], OWED, ready(), false, true)).toBeNull();
+      combat = false;
+      auto.onCharacter(carrying());
+      expect(combat).toBe(false);
+      expect(notices).not.toContain(t('automation.collect.combatKeptForWalk'));
+    });
   });
 
   /*

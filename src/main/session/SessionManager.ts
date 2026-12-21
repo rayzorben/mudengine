@@ -1111,7 +1111,7 @@ export class SessionManager {
           walker: this.walker,
           queue: this.queue,
           questWatch: this.questWatch,
-          combat: this.combat
+          ...{ combat: this.combat, switches: this.switches }
         }),
         stopLap,
         config: () => this.automationConfig,

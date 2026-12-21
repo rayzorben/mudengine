@@ -631,7 +631,7 @@ describe('running a quest plan', () => {
    * its own, and the held notice closed it with a second full stop.
    */
   it('holds a hunt the errand refuses, and closes the sentence once', () => {
-    const why = t('automation.collect.refusalCombatOff', { mob: 'orc' });
+    const why = t('automation.collect.refusalNoSource');
     const runner = make({ hunt: () => why });
     const head: PlanStep = {
       ...STEP_ONE,

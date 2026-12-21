@@ -1139,7 +1139,7 @@ export class Travel implements SessionModule {
       return name === undefined ? [] : [{ id, name }];
     });
     if (wanted.length !== items.length) return false;
-    return this.collectThenWalk(wanted, walkedWay(route)) === null;
+    return this.fetchThenWalk(wanted, walkedWay(route), false, false) === null;
   }
 
   /**
@@ -2696,18 +2696,30 @@ export class Travel implements SessionModule {
    * *Walk it*, offered on whichever way is on screen where that way names
    * items (`itemsWanted`) — every one of them, fetched in turn. The errand
    * reports its own refusal back to the window that pressed, because a person
-   * is looking at the answer.
+   * is looking at the answer. Walk it keeps auto-combat on for the way where
+   * the fetch turned it on (`CombatForFetch`).
    */
   collectThenWalk(
     items: Array<{ id: number; name: string }>,
     route: Route,
     run = false
   ): string | null {
+    return this.fetchThenWalk(items, route, run, !run);
+  }
+
+  /** `collectThenWalk`, or a way's item fetched again (`fetchAgain`), which no Walk it pressed. */
+  private fetchThenWalk(
+    items: readonly WantedItem[],
+    route: Route,
+    run: boolean,
+    walkIt: boolean
+  ): string | null {
     const wanted = this.fetchesFor(items, route.steps.at(-1)?.to);
     return this.switchedOnFor(() => {
       const destination = route.steps.at(-1)?.name;
-      return this.collectOutfitted(wanted, walkedWay(route), route, run, () => {
-        const refused = this.collectThenWalk(items, route, run);
+      const owed = { route, run, walkIt };
+      return this.collectOutfitted(wanted, walkedWay(route), owed, () => {
+        const refused = this.fetchThenWalk(items, route, run, walkIt);
         if (refused === null) return;
         this.session.notice(
           destination === undefined
@@ -2737,15 +2749,16 @@ export class Travel implements SessionModule {
   private collectOutfitted(
     wanted: Wanted[],
     way: Route,
-    owes: Route | null,
-    run: boolean,
+    owed: { route: Route; run: boolean; walkIt: boolean } | null,
     again: () => void
   ): string | null {
     const rooms = way.steps.map((step) => step.to);
     const outfitted = this.outfitFor(rooms, false, again);
     if (outfitted.kind === 'refused') return outfitted.why;
     if (outfitted.kind === 'held') return null;
-    return this.itemErrand.collect(wanted, owes, this.tracker.current, run);
+    const { current } = this.tracker;
+    if (owed === null) return this.itemErrand.collect(wanted, null, current);
+    return this.itemErrand.collect(wanted, owed.route, current, owed.run, owed.walkIt);
   }
 
   /**
@@ -2759,7 +2772,7 @@ export class Travel implements SessionModule {
     const leg = this.errands.planFromHere(heading, {}, this.loops.headingKind ?? 'lap');
     const fetch = lapFetch(leg, (items) => this.fetchesFor(items, heading));
     if (fetch.kind !== 'fetch') return fetch;
-    const refused = this.collectOutfitted(fetch.wanted, fetch.way, null, false, () => {
+    const refused = this.collectOutfitted(fetch.wanted, fetch.way, null, () => {
       const next = this.collectForLap();
       if (next.kind === 'refused') this.session.notice(next.why, 'loop-retry');
     });

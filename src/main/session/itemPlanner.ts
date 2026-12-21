@@ -17,6 +17,7 @@ import type { Supplies } from '../automation/Supplies';
 import type { Walker } from '../automation/Walker';
 import type { CharacterTracker } from '../parse/CharacterTracker';
 import type { AutomationConfig } from '../../shared/config';
+import type { HeldSwitchPort } from '../../shared/automationSwitches';
 import { nameAnswersTo, roomAddress } from '../../shared/world';
 import type { Errands } from './Errands';
 import { stopErrandLeg } from './legPlanner';
@@ -41,7 +42,8 @@ export interface ItemPlannerModules {
   walker: Pick<Walker, 'walking' | 'stop'>;
   queue: Pick<CommandQueue, 'enqueue' | 'queued' | 'cancel'>;
   questWatch: Pick<QuestWatch, 'noteSaid'>;
-  combat: Pick<AutoCombat, 'switchedOn' | 'alsoFight' | 'stopFighting'>;
+  combat: Pick<AutoCombat, 'alsoFight' | 'stopFighting'>;
+  switches: Pick<HeldSwitchPort, 'on' | 'set'>;
 }
 
 export interface ItemPlannerParts {
@@ -84,7 +86,10 @@ export function itemPlanner(parts: ItemPlannerParts): ItemPlanner {
     laps: () => m().loops.progress.laps,
     partyHolds: () => m().travel.partyHolds(),
     stopLoop: parts.stopLap,
-    combatOn: () => m().combat.switchedOn,
+    switches: {
+      on: (name) => m().switches.on(name),
+      set: (name, on) => m().switches.set(name, on)
+    },
     fightFor: (mob) => m().combat.alsoFight(mob),
     stopFighting: (mob) => m().combat.stopFighting(mob),
     alsoTake: (name) => m().loot.alsoTake(name),

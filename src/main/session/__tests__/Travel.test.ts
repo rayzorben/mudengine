@@ -2034,8 +2034,7 @@ describe('a lap that stopped on failed legs', () => {
     expect(parts.itemErrand.collect).toHaveBeenCalledWith(
       [{ ...raft, from: { step: buy, moves: 0 } }],
       null,
-      state,
-      false
+      state
     );
     expect(notices).toContain(t('automation.loopRetry.collecting', { items: 'log raft' }));
     // Positive control: the trip has the character, so the lap is not walked on yet.

@@ -8753,7 +8753,9 @@ automation:
     loopName: 'Collect: {item}'
     refusalBusy: Something is already being collected.
     refusalAlreadyCarried: You already carry {item}.
-    refusalCombatOff: 'Auto-combat is off, so {mob} is not hunted until it is turned on.'
+    combatOnFor: 'Auto-combat on to kill {mob} for {item}.'
+    combatOffAfter: 'Auto-combat off again, as it was before the fetch.'
+    combatKeptForWalk: 'Auto-combat stays on: Walk it walks the way with it on.'
     replacingLap: Stopping {loopName} to go and get it; it will not restart on its own.
     refusalLapStopped: The hunt for {item} stopped before you had one.
     refusalTriesSpent: 'Gave up on {item}: walked back in to {room} for {mob} {tries} times and never got it.'

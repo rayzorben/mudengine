@@ -24,6 +24,7 @@ import { planRefusalWords, type PlannedFetch, type PlanRefusal } from '../../sha
 import { t } from '../app/i18n';
 import { tuning } from '../app/tuning';
 import type { SafetyDecision } from '../../shared/automation';
+import type { HeldSwitchPort } from '../../shared/automationSwitches';
 import type { CharacterState } from '../../shared/character';
 import { BOUGHT_ROW, type SupplyItem } from '../../shared/packConfig';
 import type { Loop } from '../../shared/loops';
@@ -36,6 +37,7 @@ import type {
   RoomId,
   Route
 } from '../../shared/world';
+import { CombatForFetch } from './CombatForFetch';
 import { noteListing, packAfter, packAgain, packCheck, type PackCheck } from './PackAfter';
 import type { SessionModule } from './Module';
 import { Retries } from './Retries';
@@ -107,8 +109,8 @@ export interface ItemPlanner {
    */
   partyHolds(): boolean;
   stopLoop(reason: string): void;
-  /** Whether auto-combat is on: a lair or a summons is a fight, fought only with it on. */
-  combatOn(): boolean;
+  /** The session's held switches: a lair or a summons is a fight, and auto-combat is turned on for it. */
+  switches: Pick<HeldSwitchPort, 'on' | 'set'>;
   /** Take this by name while the errand runs — session-scoped, never the file. */
   alsoTake(name: string): void;
   /** Fight this by name while the errand runs, whatever the odds: the plan chose it. */
@@ -257,15 +259,19 @@ export class ItemErrand implements SessionModule {
   private phase: Phase = { kind: 'idle' };
   /** The monsters this errand has combat fight whatever the odds: a planned source's. See `give`. */
   private fought: readonly string[] = [];
+  private readonly combat: CombatForFetch;
 
   constructor(
     private readonly planner: ItemPlanner,
     private readonly events: ItemEvents = {},
     private readonly now: () => number = () => Date.now()
-  ) {}
+  ) {
+    this.combat = new CombatForFetch({ switches: planner.switches, notice: events.notice });
+  }
 
   reset(): void {
     this.give();
+    this.combat.forget();
     this.phase = { kind: 'idle' };
   }
 
@@ -294,16 +300,19 @@ export class ItemErrand implements SessionModule {
    * fetched again, and a way whose every item is in the pack is walked now,
    * which is the commonest case for a key collected on an earlier trip. Each
    * item is fetched once: the list is the way's, deduplicated by id. `run` is
-   * *Run it*, carried to the walk the errand ends in.
+   * *Run it*, carried to the walk the errand ends in. `walkIt` is the route
+   * panel's *Walk it*, whose way is walked with auto-combat on.
    */
   collect(
     items: readonly Wanted[],
     owes: Route | null,
     state: CharacterState,
-    run = false
+    run = false,
+    walkIt = false
   ): string | null {
     if (this.phase.kind !== 'idle') return t('automation.collect.refusalBusy');
     if (state.phase !== 'in-game') return t('automation.collect.refusalNotInRealm');
+    this.combat.begin(walkIt);
     const missing = [...new Map(items.map((item) => [item.id, item])).values()].filter((item) =>
       short(state, item)
     );
@@ -446,9 +455,7 @@ export class ItemErrand implements SessionModule {
      */
     const ask = sources.asks[0];
     if (ask !== undefined) {
-      if (ask.summons !== undefined && !this.planner.combatOn()) {
-        return this.refuse(item, t('automation.collect.refusalCombatOff', { mob: ask.summons }));
-      }
+      if (ask.summons !== undefined) this.combat.lend(ask.summons, item.name);
       const refused = this.planner.walkTo(ask.room);
       if (refused !== null) return this.refuse(item, refused);
       // A summoned dropper's loot is picked up for as long as the errand runs.
@@ -475,9 +482,7 @@ export class ItemErrand implements SessionModule {
     }
     const lair = sources.lairs[0];
     if (lair === undefined) return this.refuse(item, whyNoLair(sources));
-    if (!this.planner.combatOn()) {
-      return this.refuse(item, t('automation.collect.refusalCombatOff', { mob: lair.mob }));
-    }
+    this.combat.lend(lair.mob, item.name);
     /*
      * The loop is built from the realm's own rooms for those monsters, as the
      * Hunting card builds one, and filed nowhere. Its stops are every room
@@ -583,11 +588,13 @@ export class ItemErrand implements SessionModule {
       const refused = this.planner.walk(this.phase.owes, run);
       if (refused === null) {
         this.phase = { kind: 'idle' };
+        this.combat.giveBack(true);
         return;
       }
       if (this.now() >= this.phase.until) {
         this.phase = { kind: 'idle' };
         this.events.notice?.(t('automation.collect.refusalRouteRefused', { why: refused }));
+        this.combat.giveBack(false);
         return;
       }
       return;
@@ -711,6 +718,8 @@ export class ItemErrand implements SessionModule {
       this.fetch(next, still.slice(1), owes, run);
       return;
     }
+    // Off again before anything but Walk it's way is walked: a run turning it off would turn it on at the end.
+    if (owes === null || !this.combat.keepsForWalk) this.combat.giveBack(false);
     // Nothing owed: a quest run's fetch, which plans its own next leg.
     if (owes === null) return;
     /*
@@ -728,7 +737,10 @@ export class ItemErrand implements SessionModule {
      */
     const held = this.planner.partyHolds();
     if (held) this.events.notice?.(t('automation.collect.waitingForParty', { item: item.name }));
-    else if (this.planner.walk(owes, run) === null) return;
+    else if (this.planner.walk(owes, run) === null) {
+      this.combat.giveBack(true);
+      return;
+    }
     this.phase = {
       kind: 'delivering',
       item,
@@ -866,6 +878,7 @@ export class ItemErrand implements SessionModule {
 
   private refuse(item: Wanted, why: string): string {
     this.events.notice?.(why);
+    this.combat.giveBack(false);
     this.events.decided?.({
       at: this.now(),
       action: ACTION,
