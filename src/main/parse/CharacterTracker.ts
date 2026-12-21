@@ -1374,7 +1374,7 @@ export class CharacterTracker {
         // And a quest step can be owned by a monster's death, so the name goes
         // where `SessionManager` can read it; `killed` is `FightTracker`
         // saying which target died, by this line or its sentence.
-        if (death.killed !== null) this.kills.killed(s, death.killed, Number(g['exp']), block.at);
+        if (death.killed !== null) this.kills.killed(s, death.killed, figure(g['exp']), block.at);
         return experienceGained(death.state, s, g['exp']);
       }
 

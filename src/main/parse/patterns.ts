@@ -751,6 +751,20 @@ export const RULES: Rule[] = [
   { type: 'combat-status', pattern: /^\*Combat (?<status>Engaged|Off)\*/ },
   { type: 'user-gain-experience', pattern: /^You gain (?<exp>\d+) experience\./ },
   /*
+   * The same line for a character past its level's experience: MajorMUD
+   * prints this where `You gain N experience.` would stand, right after the
+   * death sentence (Ragtop's wire on themajorbbs, 2026-12-21, `acquire`;
+   * captures/152:56, `aquire`, another build's spelling). It is still the
+   * kill's confirmation, and with no figure it pays nothing. Unread, a maxed
+   * character's target stayed in the room after `The dark goblin spits up blood
+   * and dies!`, a sentence four dark goblins answered to, and the round verb
+   * went on naming the fierce one.
+   */
+  {
+    type: 'user-gain-experience',
+    pattern: /^You have progressed too far without training to ac?quire anymore experience!$/
+  },
+  /*
    * A monster's blow — landing, or not — and nothing here says which words it
    * is made of.
    *

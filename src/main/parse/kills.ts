@@ -34,11 +34,13 @@ export class Kills {
   /**
    * This character's kill of its target, `name`: noted, and what it paid kept for the realm where
    * nobody could have shared it (todo 70). The database's experience is not
-   * what the wire pays, and a shared kill pays a share.
+   * what the wire pays, and a shared kill pays a share. `exp` is null when the
+   * line stated no figure: a maxed character's kill pays nothing, and says
+   * nothing about what the monster pays.
    */
-  killed(state: CharacterState, name: string, exp: number, at: number): void {
+  killed(state: CharacterState, name: string, exp: number | null, at: number): void {
     this.noted(name);
-    if (killedAlone(state)) this.lore.observeKillExp?.(name, exp, at);
+    if (exp !== null && killedAlone(state)) this.lore.observeKillExp?.(name, exp, at);
   }
 
   /**

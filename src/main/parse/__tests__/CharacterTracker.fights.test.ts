@@ -541,6 +541,42 @@ describe('the fight this character is in', () => {
       expect(lore.kills).toEqual([['orc rogue', 25]]);
     });
 
+    /*
+     * Ragtop's wire, themajorbbs 2026-12-21: a maxed character's kill, a
+     * sentence all four goblins answer to, and the maxed line where the pay
+     * would be. The target leaves the room; the realm learns no pay of 0.
+     */
+    it.each([
+      ['acquire', "Ragtop's wire"],
+      ['aquire', 'captures/152:56']
+    ])('takes the target out on a maxed kill (%s, %s) and keeps no pay', (spelling) => {
+      const lore = paid();
+      const tracker = play(
+        [
+          '[HP=805/MA=141]:',
+          'Also here: fierce dark goblin, short dark goblin, nasty dark goblin, fat dark',
+          'goblin.',
+          'Obvious exits: open door north',
+          { send: 'attack fierce dark goblin' },
+          '*Combat Engaged*',
+          'You slash fierce dark goblin for 11 damage!',
+          'You hack fierce dark goblin for 29 damage!',
+          'The dark goblin spits up blood and dies!',
+          `You have progressed too far without training to ${spelling} anymore experience!`,
+          '*Combat Off*'
+        ],
+        combatWorld(),
+        lore
+      );
+      expect(tracker.current.combat.target).toBeNull();
+      expect(tracker.current.room.occupants.map((o) => o.name)).toEqual([
+        'short dark goblin',
+        'nasty dark goblin',
+        'fat dark goblin'
+      ]);
+      expect(lore.kills).toEqual([]);
+    });
+
     // captures/075:175-176: the monster's own sentence, then the pay.
     it('is kept when a known death sentence took the target out first', () => {
       const lore = {
