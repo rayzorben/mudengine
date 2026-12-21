@@ -471,7 +471,12 @@ export function splitOntoChannel(typed: string, run: string): string | null {
   const prefix = channelPrefix(typed);
   if (prefix === null) return null;
 
-  const lines = text.split(/\r\n|\r|\n/);
+  /*
+   * A tab between a copied table's cells becomes one space: neither the
+   * statline nor the realm's line editor keeps a tab, so
+   * `Target\tCurrent XP Gap` went out as `TargetCurrent XP Gap`.
+   */
+  const lines = text.replace(/\t+/g, ' ').split(/\r\n|\r|\n/);
   // The first line finishes the line the player has already started, so it
   // carries no prefix of its own -- the prefix is already on the wire.
   const [first = '', ...rest] = lines;

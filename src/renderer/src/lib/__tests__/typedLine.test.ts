@@ -64,6 +64,24 @@ describe('a line typed at the statline', () => {
     // A CR LF is one Enter, not a line and then an empty one.
     expect(type('\r\nw\r\n')).toEqual({ send: 'sea\rw\r', entered: true });
   });
+
+  /* Ray, 2026-12-20: `gb ` at the statline and a pasted table went out as one gangpath and bare lines. */
+  it('sends a run pasted onto a channel a line each on that channel', () => {
+    const { line, type } = atStatline();
+    for (const key of 'gb ') type(key);
+    const table = 'Target\tCurrent XP Gap\r#3 Vile\t2,550,000,000\r#1 Phrixas\t9,787,000,000';
+    expect(type(table)).toEqual({
+      send: 'gb Target Current XP Gap\rgb #3 Vile 2,550,000,000\rgb #1 Phrixas 9,787,000,000\r',
+      entered: true
+    });
+    expect(line.line).toBe('');
+  });
+
+  it('caps each line pasted onto a channel as a typed line is capped', () => {
+    const { type } = atStatline(8);
+    for (const key of '- ') type(key);
+    expect(type('abcdefghij\rklmnopqrst\r').send).toBe('- abcdef\r-klmnopq\r');
+  });
 });
 
 describe('a key with no line kept', () => {

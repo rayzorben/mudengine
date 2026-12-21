@@ -12,6 +12,7 @@
  */
 import { ENTER, ERASE_KEY, visible } from './localEcho';
 import { unstamped } from '@shared/stamps';
+import { splitOntoChannel } from '@shared/talk';
 import { withoutSgr } from '@shared/template';
 
 /** What one key or pasted run came to. */
@@ -48,10 +49,17 @@ export class TypedLine {
     if (data.length > 1 && data.startsWith(ESCAPE)) {
       return { send: this.text === '' ? data : '', entered: false };
     }
+    /*
+     * A run pasted onto a kept `gb ` (or `-`, `gos `, `>Soul `) goes out a
+     * line each on that channel. The kept line never reached the wire, so
+     * main's own split sees no channel named and cannot do it there. Each
+     * prefixed line is kept and capped here as typed keys are.
+     */
+    const run = splitOntoChannel(this.text, data) ?? data;
     let send = '';
     let entered = false;
     let last = '';
-    for (const key of data) {
+    for (const key of run) {
       const lineFeed = key === '\n' && last === '\r';
       last = key;
       // A pasted CR LF is one Enter.

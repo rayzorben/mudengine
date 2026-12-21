@@ -397,6 +397,10 @@ describe('a pasted run split onto that channel', () => {
     expect(splitOntoChannel('-', 'a\rb')).toBe('a\r-b\r');
   });
 
+  it('turns the tabs between a copied table cells into one space', () => {
+    expect(splitOntoChannel('gb ', 'a\tb\nc\t\td')).toBe('a b\rgb c d\r');
+  });
+
   /* Every ordinary keystroke, and every paste that needs nothing done to it. */
   it('answers null where there is nothing to change', () => {
     expect(splitOntoChannel('-', 'a')).toBeNull();
