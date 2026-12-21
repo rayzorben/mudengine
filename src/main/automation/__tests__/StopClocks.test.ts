@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Loop } from '../../../shared/loops';
+import { tuning } from '../../app/tuning';
 import { StopClocks } from '../StopClocks';
 
 const reef = (byRefill: boolean): Loop => ({
@@ -26,13 +27,13 @@ describe('StopClocks.leaving', () => {
     expect(
       new StopClocks().leaving(reef(true), B, { saw: false, clear: true }, cleared, 154_000)
     ).toBe(true);
-    // Due again 20 s from now.
-    expect(cleared.get('B')! + 150_000).toBe(174_000);
+    const again = tuning().loop.refillRecheckSeconds * 1000;
+    expect(cleared.get('B')! + 150_000).toBe(154_000 + again);
     const never = new Map<string, number>();
     expect(new StopClocks().leaving(reef(true), B, { saw: false, clear: true }, never, 1_000)).toBe(
       true
     );
-    expect(never.get('B')! + 150_000).toBe(21_000);
+    expect(never.get('B')! + 150_000).toBe(1_000 + again);
   });
 
   it('keeps a refill stop clock that is not yet up, and any clock on an ordinary loop', () => {

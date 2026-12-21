@@ -1381,8 +1381,8 @@ describe('a stop that states its own clock', () => {
     const runner = new LoopRunner(p, { notice: (text) => said.push(text) });
     runner.start(reef(true), state());
     lap(runner, true); // Arena cleared
-    lap(runner, false); // Road due (never cleared) and empty: looked at again in 20 s
-    // Road is looked at again in 20 s, but the lap stands in it, so it walks on to Arena.
+    lap(runner, false); // Road due (never cleared) and empty: looked at again soon
+    // Road is looked at again soon, but the lap stands in it, so it walks on to Arena.
     expect(walked).toEqual(['Arena', 'Road', 'Arena']);
     expect(said.some((text) => text.includes('Road'))).toBe(true);
 
