@@ -1,9 +1,9 @@
 /**
  * The phone's Pack, as a ledger (Ray's pick, 2026-12-05): the load and the
- * coins, a find field and filters, then a row per thing, grouped worn,
- * carried and keys. Each row has the item's picture, its name as the server
- * printed it, where it is worn or what it is, its damage or its AC and DR in
- * the game's units, and its weight. The tokens fold into one row. Until the
+ * coins, a find field and filters, then a row per kind of thing with its
+ * count, grouped worn, carried and keys. Each row has the item's picture,
+ * its name as the server printed it, where it is worn or what it is, its
+ * damage or its AC and DR in the game's units, and its weight. The tokens fold into one row. Until the
  * pack has been listed it says so, rather than showing an empty pack.
  */
 import { memo, useMemo, useState } from 'react';
@@ -14,12 +14,13 @@ import {
   type CharacterState,
   type RealmFamily
 } from '@shared/character';
+import { countedEntries, countedLabel } from '@shared/items';
 import { useFirstPicture } from '../../hooks/useFirstPicture';
 import { useItemArt } from '../../hooks/useItemArt';
 import { COIN_NAME } from '../../lib/coins';
 import { t } from '../../lib/i18n';
 import { coinPicture, pictureOf, type ItemArtIndex } from '../../lib/itemArt';
-import { loadOf, weightOf, weightText, type Weight } from '../../lib/packGroups';
+import { itemCount, loadOf, weightOf, weightText, type Weight } from '../../lib/packGroups';
 import { LEDGER_FILTERS, ledgerOf, type LedgerFilter } from '../../lib/packLedger';
 import { armourText, figure } from '../../lib/stats';
 import LoadBar from '../game/LoadBar';
@@ -108,7 +109,7 @@ function ItemRow({
     <Row
       chip={item.weapon !== undefined ? t('phone.pack.weapon') : where}
       figures={figuresOf(item)}
-      name={item.count !== undefined && item.count > 1 ? `${item.count} ${item.name}` : item.name}
+      name={countedLabel(item)}
       picture={art === null ? null : pictureOf(art, realm, item)}
       weapon={item.weapon !== undefined}
       weight={weightOf([item])}
@@ -173,7 +174,7 @@ function PhonePack({ character }: { character: CharacterState }) {
       {ledger.worn.length > 0 && (
         <>
           <Group
-            count={ledger.worn.length}
+            count={itemCount(ledger.worn)}
             label={FILTER_LABEL.worn}
             weight={weightText(weightOf(ledger.worn))}
           />
@@ -187,7 +188,7 @@ function PhonePack({ character }: { character: CharacterState }) {
       {(ledger.carried.length > 0 || ledger.tokens.length > 0) && (
         <>
           <Group
-            count={ledger.carried.length + ledger.tokens.length}
+            count={itemCount(ledger.carried) + ledger.tokens.length}
             label={FILTER_LABEL.carried}
             weight={weightText(weightOf([...ledger.carried, ...ledger.tokens]))}
           />
@@ -218,13 +219,13 @@ function PhonePack({ character }: { character: CharacterState }) {
         <>
           <Group count={ledger.keys.length} label={FILTER_LABEL.keys} weight={null} />
           <ul className="phone-ledger-list">
-            {ledger.keys.map((key, index) => (
+            {countedEntries(ledger.keys).map((key) => (
               <Row
                 chip={t('phone.pack.key')}
                 figures={null}
-                key={`${key}-${index}`}
-                name={key}
-                picture={art === null ? null : pictureOf(art, realm, { name: key })}
+                key={key.name}
+                name={countedLabel(key)}
+                picture={art === null ? null : pictureOf(art, realm, { name: key.name })}
                 weapon={false}
                 weight={null}
               />

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { EMPTY_CHARACTER, type CarriedItem, type Inventory } from '@shared/character';
-import { isToken, loadOf, packOf, weightOf } from '../packGroups';
+import { isToken, itemCount, loadOf, packOf, rowWeight, stacked, weightOf } from '../packGroups';
 import { wornSlotsOf } from '../wornSlots';
 
 const item = (name: string, over: Partial<CarriedItem> = {}): CarriedItem =>
@@ -27,6 +27,48 @@ const listed: Inventory = {
   encumbranceMax: 4800,
   encumbranceWord: 'Heavy'
 };
+
+describe('stacked', () => {
+  // Soul's pack, 2026-12-21: `12 black diamond` held as twelve entries, drawn as twelve rows.
+  const diamonds = Array.from({ length: 12 }, () =>
+    item('black diamond', { kind: 'misc', encumbrance: 20 })
+  );
+
+  it('folds alike rows into one with the count, first seen first', () => {
+    const rows = stacked([item('rope and grapple'), ...diamonds, item('rope and grapple')]);
+    expect(rows.map((row) => [row.name, row.count ?? 1])).toEqual([
+      ['rope and grapple', 2],
+      ['black diamond', 12]
+    ]);
+    expect(itemCount(rows)).toBe(14);
+    expect(rowWeight(rows[1]!)).toBe(240);
+  });
+
+  it('keeps apart what a row tells apart: worn, the slot, the charges', () => {
+    const rows = stacked([
+      item('white gold ring', { equipped: true, slot: 'Finger' }),
+      item('white gold ring'),
+      item('wand of fire', { charges: 3 }),
+      item('wand of fire', { charges: 5 }),
+      item('white gold ring')
+    ]);
+    expect(rows.map((row) => [row.name, row.count ?? 1])).toEqual([
+      ['white gold ring', 1],
+      ['white gold ring', 2],
+      ['wand of fire', 1],
+      ['wand of fire', 1]
+    ]);
+  });
+
+  it('adds a counted entry as that many', () => {
+    const rows = stacked([item('turquoise potion', { count: 3 }), item('turquoise potion')]);
+    expect(rows[0]?.count).toBe(4);
+  });
+
+  it('weighs nothing the realm cannot weigh', () => {
+    expect(rowWeight(item('severed head'))).toBeNull();
+  });
+});
 
 describe('the pack', () => {
   it('is unknown, not empty, until it is listed', () => {

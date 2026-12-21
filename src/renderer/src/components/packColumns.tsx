@@ -9,6 +9,7 @@ import EntityName, { type Inspect } from './EntityName';
 import EntityNumber, { entityNumberText } from './EntityNumber';
 import ItemThumb from './ItemThumb';
 import type { ItemArtIndex } from '../lib/itemArt';
+import { rowWeight } from '../lib/packGroups';
 import { t } from '../lib/i18n';
 import type { RealmFamily } from '@shared/character';
 import { entityNumber, type ItemEntity } from '@shared/entities';
@@ -61,14 +62,14 @@ export function numberColumn<Row>(of: (row: Row) => ItemEntity): Column<Row> {
   };
 }
 
-/** What one weighs: absent, never zero, for a name the realm cannot place. */
+/** What the row weighs, a pile as that many: absent, never zero, for a name the realm cannot place. */
 export function weightColumn<Row>(of: (row: Row) => ItemEntity): Column<Row> {
   return {
     id: 'weight',
     label: t('cards.inventory.columns.weight'),
     from: 'medium',
     numeric: true,
-    value: (row) => of(row).encumbrance ?? null,
-    cell: (row) => of(row).encumbrance ?? null
+    value: (row) => rowWeight(of(row)),
+    cell: (row) => rowWeight(of(row))
   };
 }

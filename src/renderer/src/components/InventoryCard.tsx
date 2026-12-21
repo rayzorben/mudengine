@@ -21,10 +21,17 @@ import { useFitTier } from '../hooks/useFitTier';
 import { useItemArt } from '../hooks/useItemArt';
 import { useWearer } from '../hooks/useWearer';
 import { cardLoad } from '../lib/packLoad';
+import { stacked } from '../lib/packGroups';
 import { t } from '../lib/i18n';
 import { coinText } from '../lib/coins';
 import { type CarriedItem, type CharacterState, type Coins } from '@shared/character';
-import { countedEntries, countedList, ITEM_KIND_WORD, type ItemKind } from '@shared/items';
+import {
+  countedEntries,
+  countedLabel,
+  countedList,
+  ITEM_KIND_WORD,
+  type ItemKind
+} from '@shared/items';
 import type { SessionId } from '@shared/ipc';
 import { stashRooms } from '@shared/stash';
 import type { WorldItem } from '@shared/world';
@@ -270,12 +277,12 @@ function packCopyText(character: CharacterState): string {
     ...(keys.length > 0
       ? [t('cards.inventory.copy.keysPrefix', { keyList: countedList(keys).join(', ') })]
       : []),
-    ...items.map((item) =>
+    ...stacked(items).map((item) =>
       item.slot !== null
-        ? `${item.name} (${item.slot})`
+        ? `${countedLabel(item)} (${item.slot})`
         : item.equipped
-          ? `${item.name} (${t('cards.inventory.inUseStatus')})`
-          : item.name
+          ? `${countedLabel(item)} (${t('cards.inventory.inUseStatus')})`
+          : countedLabel(item)
     )
   ].join('\n');
 }
@@ -338,6 +345,8 @@ export function InventoryBody({
   const hasPurse = wealth !== null || coinLine.length > 0;
 
   const load = useMemo(() => cardLoad(character.inventory), [character.inventory]);
+  // One row per kind of thing with its count, as the server lists the pack.
+  const rows = useMemo(() => stacked(items), [items]);
   const art = useItemArt();
   const realm = character.realm;
 
@@ -558,7 +567,7 @@ export function InventoryBody({
             name="inventory"
             returnFocus={returnFocus}
             rowAttrs={(item) => ({ 'data-equipped': item.equipped ? 'true' : 'false' })}
-            rows={items}
+            rows={rows}
             session={session}
           />
         </>

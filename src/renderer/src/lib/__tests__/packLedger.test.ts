@@ -63,6 +63,15 @@ describe('ledgerOf', () => {
     expect(ledger).toEqual({ worn: [], carried: [], tokens: [], keys: ['hydra key'] });
   });
 
+  it('shows alike things carried as one row with the count', () => {
+    const many = { ...inventory, items: [...inventory.items, item('rope and grapple')] };
+    const ledger = ledgerOf(many, 'carried', '');
+    expect(ledger?.carried.map((one) => [one.name, one.count ?? 1])).toEqual([
+      ['anointed morningstar', 1],
+      ['rope and grapple', 2]
+    ]);
+  });
+
   it('is nothing until the pack has been listed', () => {
     expect(ledgerOf({ ...inventory, listedAt: null }, 'all', '')).toBeNull();
   });

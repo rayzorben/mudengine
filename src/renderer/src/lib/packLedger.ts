@@ -1,10 +1,11 @@
 /**
- * The phone's Pack as a ledger (Ray's pick, 2026-12-05): one row per thing,
- * grouped worn, carried and keys, narrowed by a filter and a find field.
- * Tokens fold into one row. What a row says of armour is `armourText`.
+ * The phone's Pack as a ledger (Ray's pick, 2026-12-05): one row per kind of
+ * thing with its count, grouped worn, carried and keys, narrowed by a filter
+ * and a find field. Tokens fold into one row. What a row says of armour is
+ * `armourText`.
  */
 import type { CarriedItem, Inventory } from '@shared/character';
-import { packOf } from './packGroups';
+import { packOf, stacked } from './packGroups';
 
 /** The filters, the closed list beside its type. */
 export const LEDGER_FILTERS = ['all', 'worn', 'carried', 'keys', 'weapons'] as const;
@@ -42,8 +43,8 @@ export function ledgerOf(inventory: Inventory, filter: LedgerFilter, find: strin
   const { worn, gear, use, scroll, other } = pack.groups;
   const has = (group: LedgerGroup) => groups.includes(group);
   return {
-    worn: has('worn') ? worn.filter(shows) : [],
-    carried: has('carried') ? [...gear, ...use, ...scroll, ...other].filter(shows) : [],
+    worn: has('worn') ? stacked(worn.filter(shows)) : [],
+    carried: has('carried') ? stacked([...gear, ...use, ...scroll, ...other].filter(shows)) : [],
     tokens: has('tokens') ? pack.tokens.filter(shows) : [],
     keys: has('keys') ? inventory.keys.filter((key) => matches(key, query)) : []
   };

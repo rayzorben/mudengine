@@ -1,14 +1,15 @@
 /**
  * One section of the pack (todo 20261018-2032-01): its colour, count and
- * weight, then a row per item with its picture, a count and its weight.
+ * weight, then a row per kind of item with its picture, a count and what the
+ * row weighs.
  */
-import { memo } from 'react';
+import { memo, useMemo } from 'react';
 
 import type { CarriedItem, RealmFamily } from '@shared/character';
 import { t } from '../../lib/i18n';
 import { figure } from '../../lib/stats';
 import { pictureOf, type ItemArtIndex } from '../../lib/itemArt';
-import { weightOf, weightText, type PackGroup } from '../../lib/packGroups';
+import { rowWeight, stacked, weightOf, weightText, type PackGroup } from '../../lib/packGroups';
 import EntityName, { type Inspect } from '../EntityName';
 import ItemPicture from './ItemPicture';
 
@@ -52,6 +53,7 @@ function PackCard({
   realm: RealmFamily | null;
   inspect?: Inspect;
 }) {
+  const rows = useMemo(() => stacked(items), [items]);
   return (
     <section className="gv-pack-card" data-group={group}>
       <header>
@@ -65,7 +67,7 @@ function PackCard({
         </span>
       </header>
       <div className="gv-pack-rows">
-        {items.map((item, i) => (
+        {rows.map((item, i) => (
           <div className="gv-pack-row" key={`${item.name}/${i}`} title={item.name}>
             <span className="gv-pack-tile">
               <ItemPicture
@@ -82,7 +84,7 @@ function PackCard({
             ) : (
               <span />
             )}
-            <span className="gv-pack-weight">{figure(item.encumbrance ?? null)}</span>
+            <span className="gv-pack-weight">{figure(rowWeight(item))}</span>
           </div>
         ))}
       </div>

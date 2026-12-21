@@ -10,10 +10,12 @@ import {
   type Inventory,
   type RealmFamily
 } from '@shared/character';
+import { countedEntries } from '@shared/items';
 import { COIN_NAME } from '../../lib/coins';
 import { t } from '../../lib/i18n';
 import { figure } from '../../lib/stats';
 import { coinPicture, pictureOf, type ItemArtIndex } from '../../lib/itemArt';
+import { stacked } from '../../lib/packGroups';
 import EntityName, { type Inspect } from '../EntityName';
 import ItemPicture from './ItemPicture';
 
@@ -60,13 +62,14 @@ function PackTray({
           <span>{inventory.keys.length}</span>
         </header>
         <div className="gv-chips-row">
-          {inventory.keys.map((name, i) => (
-            <span className="gv-thing" key={`${name}/${i}`}>
+          {countedEntries(inventory.keys).map(({ name, count }) => (
+            <span className="gv-thing" key={name}>
               <ItemPicture
                 name={name}
                 src={art === null ? null : pictureOf(art, realm, { name })}
               />
               <EntityName inspect={inspect} name={name} />
+              {count > 1 && <b>×{count}</b>}
             </span>
           ))}
         </div>
@@ -77,7 +80,7 @@ function PackTray({
           <span>{tokens.length}</span>
         </header>
         <div className="gv-chips-row">
-          {tokens.map((item, i) => (
+          {stacked(tokens).map((item, i) => (
             <span className="gv-thing" key={`${item.name}/${i}`}>
               <ItemPicture
                 name={item.name}

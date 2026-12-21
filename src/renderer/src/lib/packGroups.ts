@@ -61,6 +61,34 @@ export function packOf(inventory: Inventory): PackContents | null {
   return { groups, tokens };
 }
 
+/**
+ * The pack is held one entry per item, so `12 black diamond` is twelve rows
+ * (`parseCarriedEntries`); a listing shows them as one row with its count
+ * (Ray, 2026-12-21). Rows fold only where nothing a row shows tells them
+ * apart: name, worn or not, slot, charges and the realm row. First seen first.
+ */
+export function stacked(items: readonly CarriedItem[]): CarriedItem[] {
+  const rows: CarriedItem[] = [];
+  const at = new Map<string, number>();
+  for (const item of items) {
+    const key = JSON.stringify([item.name, item.equipped, item.slot, item.charges, item.row?.id]);
+    const index = at.get(key);
+    if (index === undefined) {
+      at.set(key, rows.length);
+      rows.push(item);
+    } else {
+      const row = rows[index]!;
+      rows[index] = { ...row, count: (row.count ?? 1) + (item.count ?? 1) };
+    }
+  }
+  return rows;
+}
+
+/** How many items some rows hold, a counted row as that many. */
+export function itemCount(items: readonly CarriedItem[]): number {
+  return items.reduce((sum, item) => sum + (item.count ?? 1), 0);
+}
+
 export interface Weight {
   /** What the rows the realm can weigh come to. */
   known: number;
@@ -72,10 +100,17 @@ export interface Weight {
 export function weightOf(items: readonly CarriedItem[]): Weight {
   let known = 0;
   let unknown = 0;
-  for (const item of items)
-    if (item.encumbrance === undefined) unknown++;
-    else known += item.encumbrance * (item.count ?? 1);
+  for (const item of items) {
+    const weight = rowWeight(item);
+    if (weight === null) unknown++;
+    else known += weight;
+  }
   return { known, unknown };
+}
+
+/** What one row weighs, a count as that many: null, never zero, where the realm cannot weigh it. */
+export function rowWeight(item: { encumbrance?: number; count?: number }): number | null {
+  return item.encumbrance === undefined ? null : item.encumbrance * (item.count ?? 1);
 }
 
 /** A lower bound reads as one: `365+` while a row cannot be weighed. */
