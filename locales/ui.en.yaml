@@ -8288,6 +8288,10 @@ session:
   clientCommand:
     getAllEmpty: Nothing is listed on the floor to get.
     getAllCapped: 'Getting the first {max} of the {total} items listed on the floor.'
+    sellAllSelling: 'Selling {count} {name}.'
+    sellAllUnlisted: 'The inventory has not been read yet. Type i, then sell all again.'
+    sellAllNone: 'No unworn {item} is in the pack to sell.'
+    sellAllSeveral: '"{item}" fits {names}. Sell all with the whole name of one.'
   move:
     alreadyMoving: This character is already moving.
     noSuchLoop: There is no loop called {name}.

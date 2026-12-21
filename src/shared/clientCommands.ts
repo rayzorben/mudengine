@@ -1,20 +1,26 @@
 /**
  * Lines the client runs itself instead of sending (todo 83), matched on the
- * whole line in any case. GreaterMUD has no `all` for either verb: `get` and
- * `equip` read it as an item's name (`GetCommand.cs`, `EquipCommand.cs`), so
- * nothing the server does is shadowed. Pure, so the Talk box's line and the
- * terminal's are read by the same rules. Closed: a new one is a member here
- * and a case in `session/clientCommands.ts`. A macro step is one of these
- * (`macroSteps.ts`); `alias` takes words after it and is `aliasCommand.ts`.
+ * whole line in any case. GreaterMUD has no `all` for these verbs: `get` and
+ * `equip` read it as an item's name (`GetCommand.cs`, `EquipCommand.cs`), and
+ * MajorMUD takes no count before a name, so nothing the server does is
+ * shadowed. `sell all` takes an item's name after its words. Pure, so the
+ * Talk box's line and the terminal's are read by the same rules. Closed: a
+ * new one is a member here and a case in `session/clientCommands.ts`. A macro
+ * step is one of these (`macroSteps.ts`); `alias` takes words after it and is
+ * `aliasCommand.ts`.
  */
 
-export type ClientCommand = 'get-all' | 'equip-all';
+export type ClientCommand = 'get-all' | 'equip-all' | 'sell-all';
 
 /** The words each is typed as. Beside the type, so the two change together. */
 export const CLIENT_COMMANDS: Readonly<Record<ClientCommand, string>> = {
   'get-all': 'get all',
-  'equip-all': 'equip all'
+  'equip-all': 'equip all',
+  'sell-all': 'sell all'
 };
+
+/** The ones typed with an item's name after their words. */
+export const NAMED_CLIENT_COMMANDS: ReadonlySet<ClientCommand> = new Set(['sell-all']);
 
 const BY_WORDS = new Map(
   (Object.entries(CLIENT_COMMANDS) as Array<[ClientCommand, string]>).map(([name, words]) => [
@@ -23,9 +29,27 @@ const BY_WORDS = new Map(
   ])
 );
 
+/** A line lower-cased, its spaces single. */
+function spoken(line: string): string {
+  return line.trim().toLowerCase().replace(/\s+/g, ' ');
+}
+
 /** The client command a line is, or null where it goes to the server. */
 export function clientCommandOf(line: string): ClientCommand | null {
-  return BY_WORDS.get(line.trim().toLowerCase().replace(/\s+/g, ' ')) ?? null;
+  const said = spoken(line);
+  const whole = BY_WORDS.get(said);
+  if (whole !== undefined) return NAMED_CLIENT_COMMANDS.has(whole) ? null : whole;
+  for (const name of NAMED_CLIENT_COMMANDS) {
+    if (said.startsWith(`${CLIENT_COMMANDS[name]} `)) return name;
+  }
+  return null;
+}
+
+/** The item's name a line typed after a named command's words, as typed, or '' where none. */
+export function clientCommandItem(command: ClientCommand, line: string): string {
+  if (!NAMED_CLIENT_COMMANDS.has(command)) return '';
+  const words = CLIENT_COMMANDS[command].split(' ').length;
+  return line.trim().split(/\s+/).slice(words).join(' ');
 }
 
 /**

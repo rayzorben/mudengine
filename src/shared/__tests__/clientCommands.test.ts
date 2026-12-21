@@ -1,6 +1,13 @@
 import { describe, expect, it } from 'vitest';
 
-import { CLIENT_COMMANDS, asTyped, clientCommandOf } from '../clientCommands';
+import {
+  CLIENT_COMMANDS,
+  NAMED_CLIENT_COMMANDS,
+  asTyped,
+  clientCommandItem,
+  clientCommandOf,
+  type ClientCommand
+} from '../clientCommands';
 import { fillValue, isMacroValue, placeholdersIn } from '../macro';
 import { typedSteps } from '../macroSteps';
 
@@ -15,8 +22,16 @@ describe('a client command', () => {
 
   it('answers to the words every member is typed as', () => {
     for (const [name, words] of Object.entries(CLIENT_COMMANDS)) {
-      expect(clientCommandOf(words)).toBe(name);
+      const typed = NAMED_CLIENT_COMMANDS.has(name as ClientCommand) ? `${words} torch` : words;
+      expect(clientCommandOf(typed)).toBe(name);
     }
+  });
+
+  it('takes an item after sell all, and leaves a bare sell all to the server', () => {
+    expect(clientCommandOf('Sell  All etched warhammer')).toBe('sell-all');
+    expect(clientCommandItem('sell-all', 'Sell  All etched warhammer')).toBe('etched warhammer');
+    expect(clientCommandOf('sell all')).toBeNull();
+    expect(clientCommandOf('sell allspice')).toBeNull();
   });
 });
 

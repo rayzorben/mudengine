@@ -132,6 +132,7 @@ function lateWords(
       resolve: () =>
         clientCommandWords(
           step.command,
+          step.words,
           parts.state(),
           parts.automation().remotes.maxGets,
           parts.notice

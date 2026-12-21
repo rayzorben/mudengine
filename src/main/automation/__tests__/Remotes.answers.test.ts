@@ -664,6 +664,17 @@ describe('answering the imperative ones', () => {
     expect(sent).toEqual(['get torch', 'get padded helm']);
   });
 
+  it('takes every copy of a counted row on @get-all', () => {
+    peers.onBlock(
+      said('conversation-local', 'Rend', '@get-all'),
+      who({
+        room: { ...EMPTY_CHARACTER.room, items: [wireItem('torch', { count: 3 })] }
+      })
+    );
+    drain();
+    expect(sent).toEqual(['get torch', 'get torch', 'get torch']);
+  });
+
   // The case above takes both at the shipped count: the positive control.
   it('takes no more than the remotes block allows on @get-all, and says so', () => {
     peers.configure({ ...config, remotes: { ...config.remotes, maxGets: 1 } });

@@ -1781,14 +1781,18 @@ export class Remotes implements SessionModule {
          * What is on the floor is what the room listing says is on the floor —
          * the maintained list this client already keeps (`takeFloor`).
          */
-        const { sent, listed, max } = takeFloor(state, this.config.remotes.maxGets, (command) =>
-          this.queue.enqueue({
-            command,
-            priority: 'probe',
-            coalesceKey: `remote:${command.toLowerCase()}`,
-            reason: t('automation.remotes.reasonGetAll', { from }),
-            decision: ITEMS
-          })
+        const { sent, listed, max } = takeFloor(
+          state,
+          this.config.remotes.maxGets,
+          (command, copy) =>
+            this.queue.enqueue({
+              command,
+              priority: 'probe',
+              // Each copy its own key, or the queue folds `get torch` twice into one.
+              coalesceKey: `remote:${command.toLowerCase()}#${copy}`,
+              reason: t('automation.remotes.reasonGetAll', { from }),
+              decision: ITEMS
+            })
         );
         if (sent === 0) {
           this.events.notice?.(t('automation.remotes.getAllEmpty', { from }), ITEMS);

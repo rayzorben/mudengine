@@ -214,6 +214,68 @@ describe('a macro', () => {
       expect(sent).toEqual(['sw', 'get torch', 'get rope']);
     });
 
+    // The Grand Library floor (the user, 2026-12-21): one `get` per copy, MajorMUD taking no count.
+    it('gets every copy of a counted row', () => {
+      const room = {
+        ...state.room,
+        items: [
+          wireItem('etched adamant broadsword', { count: 2 }),
+          wireItem('etched adamant greatsword')
+        ]
+      };
+      state = { ...state, room };
+      runner.run('get all');
+      prompts(3);
+      expect(sent).toEqual([
+        'get etched adamant broadsword',
+        'get etched adamant broadsword',
+        'get etched adamant greatsword'
+      ]);
+    });
+
+    it('sells every unworn copy of the item named, by the starts of its words', () => {
+      const inventory = {
+        ...state.inventory,
+        listedAt: 1,
+        items: [
+          wireItem('etched adamant warhammer'),
+          wireItem('etched adamant warhammer'),
+          wireItem('etched adamant warhammer', { slot: 'Weapon Hand', equipped: true }),
+          wireItem('torch')
+        ]
+      };
+      state = { ...state, inventory };
+      runner.run('sell all etch war');
+      prompts(2);
+      expect(sent).toEqual(['sell etched adamant warhammer', 'sell etched adamant warhammer']);
+    });
+
+    it('sells nothing where the words fit two items, and names both', () => {
+      const inventory = {
+        ...state.inventory,
+        listedAt: 1,
+        items: [wireItem('etched adamant warhammer'), wireItem('etched adamant broadsword')]
+      };
+      state = { ...state, inventory };
+      // Positive control: the command after it goes out, so the sell step has had its turn.
+      runner.run('sell all etched;l');
+      prompts(1);
+      expect(sent).toEqual(['l']);
+      expect(notices).toContain(
+        t('session.clientCommand.sellAllSeveral', {
+          item: 'etched',
+          names: 'etched adamant warhammer, etched adamant broadsword'
+        })
+      );
+    });
+
+    it('sells nothing from a pack nobody has listed', () => {
+      runner.run('sell all torch;l');
+      prompts(1);
+      expect(sent).toEqual(['l']);
+      expect(notices).toContain(t('session.clientCommand.sellAllUnlisted'));
+    });
+
     it('gets no more than the remotes block allows, read at the step’s turn', () => {
       runner.run('sw;get all');
       maxGets = 1;
