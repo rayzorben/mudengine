@@ -9,7 +9,7 @@
  * which the frames in `patterns.ts` cannot be: the realm wrote the whole
  * sentence. See `mudengine-wire` › `parts/room.md`.
  */
-import type { MessageHit } from '../../shared/messages';
+import { nameFills, type MessageHit } from '../../shared/messages';
 import { DIRECTION_NAME } from '../../shared/world';
 
 /** The two blocks a movement row becomes. */
@@ -64,7 +64,7 @@ export function moveOfMessage(
   sources: MoverSources
 ): MoveReading | null {
   if (hit.kind !== 'move') return null;
-  const words = hit.fills.filter((fill, i) => hit.numeric[i] !== true && fill.length > 0);
+  const words = nameFills(hit);
   const way = words.map(wayOf).find((it) => it !== null) ?? null;
   const name = words.find((fill) => wayOf(fill) === null) ?? ownerOf(hit, text, sources);
   if (name === null || name === undefined) return null;

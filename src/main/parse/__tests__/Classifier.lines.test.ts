@@ -862,6 +862,70 @@ describe('the receipt for an addressed message carries what was said', () => {
     });
   });
 
+  describe("a monster's spell row that opens on the realm's words", () => {
+    // Soul's log on themajorbbs, 2026-12-21: rows 2746 and 1061, `messages.csv`.
+    const rows = MessageBook.fromRows(
+      parseMessagesCsv(
+        [
+          'number,kind,line1,line2,line3',
+          '2746,spell,"","An eyestalk of the %s gazes at you!","An eyestalk of the %s gazes at %s!"',
+          '1061,spell,"","The beholder gazes at you with an eyestalk!","The beholder gazes at %s with an eyestalk!"',
+          '2770,other,"A corpse held by the %s punches you for %d damage!","A corpse held by the %s punches %s for %s damage!",""',
+          // Made up, not realm data: a row whose own words carry part of the listed monster's
+          // name. The real one, 775 (`The hideous %s scuttles after you!`), is a move row.
+          '9001,other,"","The hideous %s glares at you!",""'
+        ].join('\n')
+      )
+    );
+    const known = new Set(['beholder', 'spider']);
+    const read = (text: string) =>
+      new Classifier(
+        {
+          present: () => ['beholder', 'hideous spider'],
+          mob: (name: string) =>
+            known.has(name.toLowerCase())
+              ? ({ disposition: 'hostile', uncertain: false, costly: 'never' } as const)
+              : undefined
+        },
+        undefined,
+        undefined,
+        undefined,
+        (said) => rows.match(said)
+      ).classify(line(text)).block;
+
+    it('names the monster in the fill as the caster', () => {
+      const gaze = read('An eyestalk of the beholder gazes at you!');
+      expect(gaze.type).toBe('mob-misses');
+      expect(gaze.groups['attacker']).toBe('beholder');
+      expect(gaze.groups['guessed']).toBeUndefined();
+    });
+
+    it('names no monster from the words in front of an unknown one', () => {
+      expect(read('An eyestalk of the gauth gazes at you!').groups['attacker']).toBeUndefined();
+    });
+
+    it("keeps the room's spelling over a shorter name in the fill", () => {
+      expect(read('The hideous spider glares at you!').groups['attacker']).toBe('hideous spider');
+    });
+
+    it("names the corpse's holder for a blow the corpse lands", () => {
+      const blow = read('A corpse held by the beholder punches you for 9 damage!');
+      expect(blow.type).toBe('mob-hits');
+      expect(blow.groups['attacker']).toBe('beholder');
+    });
+
+    it('names the caster of the gaze at another', () => {
+      const room = read('An eyestalk of the beholder gazes at Yang!');
+      expect(room.groups).toMatchObject({ attacker: 'beholder', target: 'Yang' });
+    });
+
+    it('still names a monster a row spells out whole', () => {
+      expect(read('The beholder gazes at you with an eyestalk!').groups['attacker']).toBe(
+        'beholder'
+      );
+    });
+  });
+
   describe('a send the server threw away', () => {
     const rows = MessageBook.fromRows(
       parseMessagesCsv(

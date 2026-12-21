@@ -31,7 +31,7 @@ import { keptByText } from '../../shared/keptByParts';
 import type { LineTerminator, StreamLine } from '../../shared/types';
 import type { SpellMessageHit } from '../../shared/spell-messages';
 import type { ActionHit } from '../../shared/actions';
-import type { MessageHit } from '../../shared/messages';
+import { nameFills, type MessageHit } from '../../shared/messages';
 import { mobKey } from '../../shared/world';
 import { tuning } from '../app/tuning';
 import { Receipts } from './receipts';
@@ -67,6 +67,8 @@ const CAPITALISED_FIRST_WORD = /^([A-Z][\w'-]*)\s/;
  * each one putting a player called `Your` in the room).
  */
 const NOT_A_NAME = /^(?:The|A|An|Your)$/;
+/** A message template whose first word, past the server's article, is a fill. */
+const LEADS_WITH_FILL = /^(?:(?:the|an?) )?%/i;
 const GRAMMAR_TARGET = /^(?:critically )?\w+ (?:the )?(?<target>[A-Za-z][\w' -]*)$/;
 const POSSESSIVE_LED = /^(?:a|an|your|his|her|its|their) /i;
 /**
@@ -997,7 +999,7 @@ export class Classifier {
     if (moved !== null) return this.build(line, moved.type, moved.groups, text, confidence);
     const struck = spellDamageOf(hit, (id) => this.spellName?.(id));
     if (struck !== null) return this.build(line, 'user-hits', struck, text, confidence);
-    const names = hit.fills.filter((fill, index) => hit.numeric[index] !== true && fill.length > 0);
+    const names = nameFills(hit);
     const figure = hit.fills.find((_, index) => hit.numeric[index] === true);
     const castShaped = hit.kind === 'spell' || hit.kind === 'cast';
     if (castShaped && /\b(casts?|sings?|invokes?|cast)\b/.test(hit.template) && names.length > 0) {
@@ -1162,7 +1164,7 @@ export class Classifier {
     }
 
     if (mode === 'attacker') {
-      const named = this.names ? nameInMessage(middle, this.names) : null;
+      const named = this.names ? this.knownOrCaster(nameInMessage(middle, this.names), text) : null;
       if (named !== null) groups['attacker'] = named;
       else if (
         rule.nameFallback &&
@@ -1219,6 +1221,30 @@ export class Classifier {
   }
 
   /**
+   * The name `nameInMessage` read, or the caster a message row names in a fill
+   * where that name is no monster the room lists or the realm knows exactly.
+   * `An eyestalk of the %s gazes at you!` is row 2746 in `messages.csv`, cast
+   * for spells 395 to 397. `nameInMessage` returned `An eyestalk of the
+   * beholder` as a monster name with a modifier, and once the beholder died
+   * auto-combat sent `smash An eyestalk of the beholder` (Soul, themajorbbs
+   * wire, 2026-12-21). The room's spelling stays first; the row is asked only
+   * when its template opens on the realm's own words, and a fill naming no
+   * monster leaves the name as read (`The sahuagin chases you in from the %s!`).
+   */
+  private knownOrCaster(named: string | null, text: string): string | null {
+    const names = this.names;
+    if (named === null || !names) return named;
+    if (names.present().includes(named) || names.mob(named) !== undefined) return named;
+    const hit = this.messages?.(text) ?? null;
+    if (hit === null || LEADS_WITH_FILL.test(hit.template)) return named;
+    for (const fill of nameFills(hit)) {
+      const caster = nameInMessage(fill, names);
+      if (caster !== null) return caster;
+    }
+    return named;
+  }
+
+  /**
    * Whether the realm's message table composes this whole line with no name in
    * it: `Acid burns you for 1 damage!` and `Lightning strikes you for 7
    * damage!` are a row's target line (`messages.csv` 51, 1150), so the leading
@@ -1227,7 +1253,7 @@ export class Classifier {
    */
   private namesNobody(text: string): boolean {
     const hit = this.messages?.(text) ?? null;
-    return hit !== null && hit.fills.every((_, index) => hit.numeric[index] === true);
+    return hit !== null && nameFills(hit).length === 0;
   }
 
   /**

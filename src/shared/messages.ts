@@ -43,6 +43,11 @@ export interface MessageHit {
   monsters: readonly string[];
 }
 
+/** A fitted row's fills that may hold a name: those not printed as a figure, and not empty. */
+export function nameFills(hit: MessageHit): string[] {
+  return hit.fills.filter((fill, index) => hit.numeric[index] !== true && fill.length > 0);
+}
+
 const KINDS: ReadonlySet<string> = new Set(['spell', 'cast', 'verbs', 'commands', 'move', 'other']);
 
 export function parseMessagesCsv(text: string): MessageRow[] {

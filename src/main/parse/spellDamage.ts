@@ -9,7 +9,7 @@
  * on its ledger as nobody's blow, and `readsAsProc` never takes it for this
  * character's weapon. See `mudengine-wire` › `parts/combat.md`.
  */
-import type { MessageHit } from '../../shared/messages';
+import { nameFills, type MessageHit } from '../../shared/messages';
 
 /** The groups of the blow, or null where the row is not a spell's damage on somebody else. */
 export function spellDamageOf(
@@ -20,7 +20,7 @@ export function spellDamageOf(
   // 22 damage!`) is the caster's confirmation, which `asRealmMessage` reads as `spell-cast`.
   if (hit.kind !== 'other' || hit.spells.length === 0 || hit.role === 2) return null;
   if (!/\bdamage\b/.test(hit.template)) return null;
-  const names = hit.fills.filter((fill, i) => hit.numeric[i] !== true && fill.length > 0);
+  const names = nameFills(hit);
   const figures = hit.fills.filter((_, i) => hit.numeric[i] === true);
   const [target] = names;
   const [damage] = figures;
