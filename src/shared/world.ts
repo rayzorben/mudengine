@@ -1809,6 +1809,12 @@ export interface WorldSpell {
    * each one's price and the shops that sell it. Absent where none does.
    */
   scrolls?: SpellScrollRow[];
+  /**
+   * The `Classes` rows that may learn it by magery (`mageryRefusal`), joined at
+   * the lookup for a spell with a magery type. A class whose magery type the
+   * world file does not state is left out. Absent for a spell of type 0.
+   */
+  casters?: number[];
 }
 
 /** A scroll that teaches a spell, as a spell's detail lists it (`WorldSpell.scrolls`). */

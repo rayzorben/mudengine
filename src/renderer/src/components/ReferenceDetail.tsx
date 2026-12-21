@@ -21,6 +21,7 @@ import type { AlertRule } from '@shared/notifications';
 import { NO_REFERRED_NAMES, type ReferredNames } from '@shared/abilities';
 import type { RealmFamily } from '@shared/character';
 import { classesListed } from '@shared/gear';
+import { MAGERY } from '@shared/prowess';
 import { GivenBy, SoldBy } from './ReferenceSources';
 import { SeenIn } from './ReferenceSeen';
 import { BesideCards } from './ReferenceBeside';
@@ -350,6 +351,37 @@ function spellGrowth(spell: WorldSpell): string | null {
   return null;
 }
 
+/** The word for a magery type; a type the server does not name keeps its number. */
+function mageryWord(type: number): string {
+  switch (type) {
+    case MAGERY.mage:
+      return t('cards.reference.spell.magery.mage');
+    case MAGERY.priest:
+      return t('cards.reference.spell.magery.priest');
+    case MAGERY.druid:
+      return t('cards.reference.spell.magery.druid');
+    case MAGERY.bard:
+      return t('cards.reference.spell.magery.bard');
+    case MAGERY.mystic:
+      return t('cards.reference.spell.magery.mystic');
+    default:
+      return t('cards.reference.spell.magery.other', { type });
+  }
+}
+
+/**
+ * Which kind of caster a spell is for and the least magery level, as `Mage 1`;
+ * null for type 0, which every class passes. Level 0 is the type alone: 153 of
+ * MajorMUD's typed spells (harm, bless) ask none, and every caster has 1.
+ */
+function spellMagery(spell: WorldSpell): string | null {
+  const type = spell.mageryType ?? MAGERY.none;
+  if (type === MAGERY.none) return null;
+  const magery = mageryWord(type);
+  const level = spell.mageryLevel ?? 0;
+  return level === 0 ? magery : t('cards.reference.spell.mageryLevel', { magery, level });
+}
+
 function SpellDetail({
   spell,
   level,
@@ -370,6 +402,7 @@ function SpellDetail({
   const reach = spell.level === undefined || level === null ? null : level >= spell.level;
   const power = spellPower(spell);
   const grows = spellGrowth(spell);
+  const magery = spellMagery(spell);
   return (
     <dl className="readout">
       {/*
@@ -412,6 +445,19 @@ function SpellDetail({
           <dd>{t('cards.reference.spell.castAs', { shortName: spell.short })}</dd>
         </>
       )}
+      {magery !== null && (
+        <>
+          <dt>{t('cards.reference.class.mageryLabel')}</dt>
+          <dd>{magery}</dd>
+        </>
+      )}
+      <AllowedRow
+        hint={t('cards.reference.spell.castersHint')}
+        ids={spell.casters}
+        label={t('cards.reference.item.allowedClassesLabel')}
+        onName={names.onName}
+        table={names.classNames}
+      />
       {spell.level !== undefined && (
         <>
           <dt>{t('cards.vitals.labels.level')}</dt>

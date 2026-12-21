@@ -58,13 +58,24 @@ export function teaches(item: Pick<WorldItem, 'abilities'> | undefined): boolean
   return item !== undefined && taughtBy(item).length > 0;
 }
 
+/** The server's first two questions: the spell's magery type is the class's or 0, and its magery level is no higher. */
+export function mageryRefusal(
+  spell: Pick<WorldSpell, 'mageryType' | 'mageryLevel'>,
+  mageryType: number,
+  mageryLevel: number
+): 'magery' | 'magery-level' | null {
+  const type = spell.mageryType ?? 0;
+  if (type !== 0 && type !== mageryType) return 'magery';
+  return (spell.mageryLevel ?? 0) > mageryLevel ? 'magery-level' : null;
+}
+
 export function learnVerdict(spell: LearnedSpell, learner: Learner): LearnVerdict {
   let unknown = false;
-  const type = spell.mageryType ?? 0;
-  const needs = spell.mageryLevel ?? 0;
   if (learner.mageryType === null || learner.mageryLevel === null) unknown = true;
-  else if (type !== 0 && type !== learner.mageryType) return { kind: 'refused', why: 'magery' };
-  else if (needs > learner.mageryLevel) return { kind: 'refused', why: 'magery-level' };
+  else {
+    const why = mageryRefusal(spell, learner.mageryType, learner.mageryLevel);
+    if (why !== null) return { kind: 'refused', why };
+  }
 
   const abilities = spell.abilities ?? [];
   const has = (id: number): boolean => abilities.some(([ability]) => ability === id);

@@ -470,6 +470,32 @@ describe('looking a name up across everything the realm knows', () => {
     expect(graph.experiencePercent('human', 'thief')).toBe(80);
   });
 
+  it('names the classes whose magery can learn each spell it finds', () => {
+    const graph = withHeader({
+      spells: [
+        { id: 1, n: 'thunderclap', mt: 1, ml: 1 },
+        { id: 2, n: 'thunderstorm', mt: 1, ml: 3 },
+        { id: 3, n: 'thunderous roar' }
+      ],
+      classes: [
+        { id: 4, n: 'Mage', magery: 3, mt: 1 },
+        { id: 5, n: 'Warlock', magery: 2, mt: 1 },
+        { id: 6, n: 'Priest', magery: 3, mt: 2 },
+        { id: 7, n: 'Warrior', mt: 0 },
+        // Converted before format 55: its type is unknown, so it is left out.
+        { id: 8, n: 'Gypsy', magery: 1 }
+      ]
+    });
+    const casters = Object.fromEntries(
+      graph.lookup('thunder').spells.map((spell) => [spell.name, spell.casters])
+    );
+    expect(casters).toEqual({
+      thunderclap: [4, 5],
+      thunderstorm: [4],
+      'thunderous roar': undefined
+    });
+  });
+
   it('refuses a race or a class the realm does not name', () => {
     // Not the base rate. A missing term is not a zero one — a realm converted
     // before v10 names no races at all — and a plausible wrong table is worse

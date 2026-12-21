@@ -12,7 +12,7 @@
 import { tuning } from '../app/tuning';
 import { spellElementOf } from '../../shared/spellDamage';
 import { natureOf } from '../../shared/spellReach';
-import { taughtBy } from '../../shared/learning';
+import { mageryRefusal, taughtBy } from '../../shared/learning';
 import {
   mobKey,
   NO_LOOKUP,
@@ -1571,6 +1571,20 @@ export class Catalogue {
   }
 
   /**
+   * The classes whose magery lets them learn a spell, by row id; empty for a
+   * spell of magery type 0, which every class passes and none is for.
+   */
+  castersOf(spell: Pick<WorldSpell, 'mageryType' | 'mageryLevel'>): number[] {
+    if ((spell.mageryType ?? 0) === 0) return [];
+    return this.classes.flatMap((entry) =>
+      entry.mageryType !== undefined &&
+      mageryRefusal(spell, entry.mageryType, entry.magery ?? 0) === null
+        ? [entry.id]
+        : []
+    );
+  }
+
+  /**
    * The realm's row for a spell id, or null.
    *
    * The room's own `Spell` column holds an id, not a word, so `spellNamed`
@@ -2049,7 +2063,12 @@ export class Catalogue {
     );
     const spells = this.searchSpells(query, limit).map((spell) => {
       const scrolls = this.scrollsOf(spell.id);
-      return scrolls.length === 0 ? spell : { ...spell, scrolls };
+      const casters = this.castersOf(spell);
+      return {
+        ...spell,
+        ...(scrolls.length > 0 && { scrolls }),
+        ...(casters.length > 0 && { casters })
+      };
     });
     /*
      * Two closed vocabularies of thirteen and fifteen, so the same ranking

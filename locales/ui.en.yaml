@@ -5180,8 +5180,17 @@ cards:
       growsPerLevel: '+{amount} a level'
       growsPerLevels: '+{amount} every {levels} levels'
       growsSplit: 'low {low}, high {high}'
+      castersHint: Classes that can learn this spell.
       lastsLabel: Lasts
       levelFigure: L{level}
+      magery:
+        bard: Bard
+        druid: Druid
+        mage: Mage
+        mystic: Mystic
+        other: 'Type {type}'
+        priest: Priest
+      mageryLevel: '{magery} {level}'
       outOfReachNote: ' — not available yet'
       powerLabel: Power
       scrollLabel: Scroll
