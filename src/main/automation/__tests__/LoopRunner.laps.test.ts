@@ -1444,11 +1444,46 @@ describe('a stop that states its own clock', () => {
       await Promise.resolve();
       lap(runner, true);
       lap(runner, true);
+      // Leaving the throne reads its kill again before the next stop is picked.
+      for (let i = 0; i < 10; i++) await Promise.resolve();
       return walked;
     };
     // No kill on record: the boss is due now and comes before the ring.
     expect(await run(false)).toEqual(['Arena', 'Throne', 'Arena']);
     expect(await run(true)).toEqual(['Arena', 'Road', 'Arena']);
+  });
+
+  /*
+   * Soul at the Sandbar (2026-12-21): the king crab killed at 04:01 and the
+   * room left with giant crabs in it, so the visit started no clock and the
+   * next lap walked back at 04:18. Leaving a clocked stop reads its kill again.
+   */
+  it('starts a boss clock from the kill when its room is left with its lair in it', async () => {
+    const boss: Loop = {
+      name: 'Ring and boss',
+      arriveAfter: 120,
+      stops: [{ room: 'Arena' }, { room: 'Road' }, { room: 'Throne', every: 10_800 }]
+    };
+    const flush = async (): Promise<void> => {
+      for (let i = 0; i < 10; i++) await Promise.resolve();
+    };
+    const kills = new Map<number, number>();
+    const { planner: p, walked } = planner({ killedAt: async () => new Map(kills) });
+    const runner = new LoopRunner(p, {});
+    runner.start(boss, state());
+    await flush();
+    lap(runner, true); // Arena
+    expect(walked.at(-1)).toBe('Throne');
+    // The boss dies; its lair stays, so the room is never left empty.
+    runner.onWalkEnded(true, null, state());
+    runner.onCharacter(withMonster());
+    kills.set(2, Date.now());
+    vi.advanceTimersByTime(120_000);
+    await flush();
+    expect(walked.at(-1)).toBe('Arena');
+    lap(runner, true);
+    // Positive control: without the kill read again, Throne is walked again here.
+    expect(walked.slice(-2)).toEqual(['Arena', 'Road']);
   });
 
   /*

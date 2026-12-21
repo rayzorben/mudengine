@@ -1979,15 +1979,30 @@ export class LoopRunner implements SessionModule {
     this.events.progress?.(this.progress);
   }
 
-  /** On to the next stop. `reached` is false for a stop given up on, which no leg was walked to. */
-  private step(reached = true): void {
+  /**
+   * On to the next stop. `reached` is false for a stop given up on, which no
+   * leg was walked to; `reread` is true once the fight log has answered for it.
+   */
+  private step(reached = true, reread = false): void {
     const loop = this.loop;
     if (!loop) return;
+    /*
+     * A clocked stop reached and being left: its boss's clock from the fight
+     * log's kill, read again now. The visit's own reading starts a clock only
+     * on a room left empty, and a boss's room keeps its lair: Soul killed the
+     * king crab at 04:01 and walked out past giant crabs, no clock started, and
+     * the next lap walked back to the Sandbar at 04:18 (2026-12-21).
+     */
+    if (reached && !reread && loop.stops[this.index]?.every !== undefined) {
+      this.seedClocks(loop, this.run);
+    }
     // Which stop is due reads the bosses' clocks: wait for the fight log's answer.
     if (this.seeding !== null) {
       const run = this.run;
       void this.seeding.then(() => {
-        if (this.run === run && this.loop === loop && this.status === 'running') this.step(reached);
+        if (this.run === run && this.loop === loop && this.status === 'running') {
+          this.step(reached, true);
+        }
       });
       return;
     }
@@ -2051,13 +2066,19 @@ export class LoopRunner implements SessionModule {
     this.sawMonster = false;
     this.roomClear = false;
     if (!this.loop || stop === undefined) return;
-    if (this.clocks.leaving(this.loop, stop, visit, this.clearedAt, this.now())) {
+    const set = this.clocks.leaving(this.loop, stop, visit, this.clearedAt, this.now());
+    if (set?.kind === 'refill') {
       this.events.notice?.(
         t('automation.loops.refillEmpty', {
           stop: stop.room,
           seconds: tuning().loop.refillRecheckSeconds
         }),
         'loop-refill-empty'
+      );
+    } else if (set?.kind === 'boss') {
+      this.events.notice?.(
+        t('automation.loops.bossUnmet', { stop: splitStop(stop).name, due: clockOf(set.due) }),
+        'loop-skip-empty'
       );
     }
   }

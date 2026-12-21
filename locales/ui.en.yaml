@@ -9820,6 +9820,7 @@ automation:
     walkingOutOfFight: Auto-combat will not fight this, so the loop walks on out of the room.
     leavingStay: 'The regen of {stop} is up, so the loop leaves {room} for it.'
     leavingForClock: 'The regen of {stop} is up, so the loop walks there next.'
+    bossUnmet: 'No kill of the boss at {stop} since its last regen is on record, so the loop looks there again at {due}.'
     passingThrough: '{room} is a room this loop passes through: no fighting, resting or looting until the lap is out of it.'
     passingCheap: 'Walking past {monsters}: under the exp an hour this loop stops for.'
     passingCheapOne: '{name} ({perHour} an hour)'
