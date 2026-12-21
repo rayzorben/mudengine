@@ -1023,6 +1023,8 @@ export class AutoCombat implements SessionModule {
     if (owed !== null) this.reattack(owed);
     if (this.look.heard(block)) this.lookAnswer = true;
     this.deathHeard = block.type === 'mob-dies';
+    const died = this.deathHeard || block.type === 'user-gain-experience';
+    if (died && this.inAFight() !== null) this.look.killHeard();
     switch (block.type) {
       /*
        * An Off answering an attack is the first half of its own re-engagement
@@ -1036,11 +1038,13 @@ export class AutoCombat implements SessionModule {
         this.broken.off(this.state);
         switch (this.offAnswering(answering)) {
           case 'attack':
+            this.killEnded();
             return;
           case 'cast':
             this.offBy = answering;
             return;
           case 'other':
+            this.killEnded();
             this.fightBroken(answering);
             return;
         }
@@ -2419,7 +2423,10 @@ export class AutoCombat implements SessionModule {
     const movedOn = answering !== null && answering !== by;
     if (!engaged && !isCastResult(block) && !movedOn) return;
     this.offBy = null;
-    if (!engaged) this.fightBroken(by);
+    if (engaged) return;
+    // No engagement followed the cast's Off, so it ended the fight, a kill's Off included.
+    this.killEnded();
+    this.fightBroken(by);
   }
 
   /**
@@ -3129,13 +3136,31 @@ export class AutoCombat implements SessionModule {
     if (this.config.refreshRounds <= 0 || state === null) return;
     // One look a listing: a room spell's kills are a sentence each, in one burst.
     if (!this.look.wanted(state.room.occupants)) return;
-    this.look.asked();
-    const offered = this.reread(() => {
+    this.askLook(() => {
       const wanted = this.state !== null && countMobs(this.state.room.occupants) > 0;
       if (!wanted) this.look.dropped();
       return wanted;
     });
-    if (!taken(offered)) this.look.dropped();
+  }
+
+  /**
+   * The `*Combat Off*` ending a fight this character killed in: the room is
+   * looked at again before the next fight opens, so a monster the client
+   * failed to take off the list is not attacked again (Ray, 2026-12-21).
+   * Ragtop's maxed character went on sending `attack fierce dark goblin`
+   * after `The dark goblin spits up blood and dies!`, which four goblins
+   * answered to (themajorbbs). Not with `refreshRounds` 0, and not over a
+   * look already owed.
+   */
+  private killEnded(): void {
+    if (!this.look.killEnded() || this.config.refreshRounds <= 0 || this.look.owed) return;
+    this.askLook();
+  }
+
+  /** A look whose answer the next fight waits for (`DeathLook.owed`). */
+  private askLook(stillWanted?: () => boolean): void {
+    this.look.asked();
+    if (!taken(this.reread(stillWanted))) this.look.dropped();
   }
 
   /**
@@ -3158,8 +3183,9 @@ export class AutoCombat implements SessionModule {
 
   /**
    * Whether the round's command is still the fight's at its send: no look
-   * owed after unnamed deaths (`DeathLook`), and a fight on unless it is the
-   * room spell behind its precast, which goes before the server engages. A
+   * owed after a kill or deaths the room could not name (`DeathLook`), and a
+   * fight on unless it is the room spell behind its precast, which goes
+   * before the server engages. A
    * dark room lists nobody through a fight, so the list's length cannot say
    * it is over. A drop is said, once, since the queue asks only at the send.
    */

@@ -287,9 +287,16 @@ describe('the Arena transcript', () => {
     h.feed('A small lashworm crawls into the room from the above!');
     h.feed('[HP=34]:');
     await vi.advanceTimersByTimeAsync(1_000);
+    // The kill's Off is answered with a look, and the arrival waits for it.
+    expect(h.sent).toEqual(['pu fierce filthbug', '']);
+    for (const line of ROOM) h.feed(line);
+    h.feed('Also here: small lashworm.');
+    h.feed('Obvious exits: closed door north, up, down');
+    h.feed('[HP=34]:');
+    await vi.advanceTimersByTimeAsync(1_000);
 
     // One attack per monster: the corpse is not attacked again, the arrival is.
-    expect(h.sent).toEqual(['pu fierce filthbug', 'pu small lashworm']);
+    expect(h.sent).toEqual(['pu fierce filthbug', '', 'pu small lashworm']);
   });
 
   /*
@@ -568,7 +575,13 @@ describe('the Arena transcript', () => {
     h.feed('*Combat Off*');
     h.feed('[HP=200]:');
     expect(h.tracker.current.room.occupants).toHaveLength(2);
-    expect(h.sent).toEqual(['pu dark monk', 'pu dark monk']);
+    // The kill's Off is answered with a look, and the namesake is swung at on its answer.
+    expect(h.sent).toEqual(['pu dark monk', '']);
+    h.feed('Rhudaur Town Centre');
+    h.feed('Also here: dark monk, dark monk.');
+    h.feed('Obvious exits: north, south, east, west');
+    h.feed('[HP=200]:');
+    expect(h.sent).toEqual(['pu dark monk', '', 'pu dark monk']);
   });
 
   it('keeps the cooldown when a namesake leaves before the attack is answered', () => {
