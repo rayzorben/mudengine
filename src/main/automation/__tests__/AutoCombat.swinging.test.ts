@@ -507,11 +507,11 @@ describe('what to swing with', () => {
   });
 
   /*
-   * Ragtop, themajorbbs 2026-12-21: a killed monster left listed was attacked
-   * after the kill's Off. The Off is answered with a look, and no fight opens
-   * on the old list before the room display arrives.
+   * Ray, 2026-12-21: a kill's Off is followed at once by the next attack, on
+   * the list the room's lines keep, and a bare Enter goes beside it as the
+   * backstop for what they missed (Ragtop's fierce dark goblin, themajorbbs).
    */
-  it('re-reads the room after a kill’s Off and opens no fight until it is answered', () => {
+  it('re-reads the room after a kill’s Off without holding the next attack', () => {
     const auto = make(combat({ refreshRounds: 3 }));
     const fighting = state({
       room,
@@ -527,15 +527,10 @@ describe('what to swing with', () => {
     auto.onCharacter(fighting);
     auto.onBlock(block('user-gain-experience'));
     auto.onBlock(block('combat-status', { status: 'Off' }), 'a giant rat');
-    // The dead rat still listed: the old list is not fought on.
     auto.onCharacter(state({ room }));
     drain();
-    expect(sent).toEqual(['']);
-    expect(refusals()).toContain(`giant rat — ${t('automation.combat.refusedLookOwed')}`);
-    auto.onBlock(block('room-exits'));
-    auto.onCharacter(state({ room }));
-    drain();
-    expect(sent).toEqual(['', 'a giant rat']);
+    // The attack first, the Enter behind it.
+    expect(sent).toEqual(['a giant rat', '']);
   });
 
   it('never re-reads the room when it was not asked to', () => {

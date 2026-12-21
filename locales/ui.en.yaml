@@ -9056,7 +9056,7 @@ automation:
     refusedWaitMana: the monster rule for {target} waits for {percent}% mana
     refusedTooRich: '{target} is worth {exp} exp, over the Max Monster Exp of {cap}'
     refusedMovePending: a step is still waiting for its room
-    refusedLookOwed: the room is being looked at again after a death
+    refusedLookOwed: the room is being looked at after deaths that could be more than one monster
     refusedPlayerCast: your {spell} is still waiting for an answer
     refusedNotHostile: the world data does not say {target} attacks first
     refusedAvoided: '{target} {why}'
