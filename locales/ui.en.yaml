@@ -4503,7 +4503,7 @@ cards:
     runToBosses: run to bosses
     runToBossesTitle: Run each leg into and out of a room with a regen as if every room on it were a pass-through room. Nothing on the way is fought, rested or looted. The room with the regen is fought at as usual.
     byRefill: pick by regen
-    byRefillTitle: Walk to whichever room will have its monster back soonest, counting the walk there, instead of the next room in the list. A room with no regen is never walked to. A room found empty when its regen was up was taken by somebody else, and its clock starts again. For a lair other players hunt too.
+    byRefillTitle: Walk to whichever room will have its monster back soonest, counting the walk there, instead of the next room in the list. A room with no regen is never walked to. A room found empty after its regen is looked at again in a few seconds, since its monster comes back for whoever walks in first. For a lair other players hunt too.
     arriveAfterTitle: For a loop with bosses on it. The loop leaves its other rooms early enough to reach a room with a regen this many seconds after it is due, and from one such room walks on to the next if it is due soon. 0 walks the rooms in order once their regen is up.
     regenTitle: Seconds this room's monsters take to come back after a kill, its Regen Time. The
       lap comes here only once that long has gone since it cleared the room. 0 comes here every lap.
@@ -9827,7 +9827,7 @@ automation:
     runningLeg: 'Running to {stop}: nothing is fought, rested or looted until it is reached.'
     leavingForClockEarly: '{stop} is back in {minutes} min, so the loop leaves now to be there just after.'
     clockFromKill: 'The fight log has {stop} last killed at {killed}, so its regen is due at {due}.'
-    refillTaken: '{stop} was empty when the lap reached it, so its regen clock starts now.'
+    refillEmpty: '{stop} was empty with its regen up or nearly up, so the loop looks again in {seconds} s.'
     refillSkips: '{room} has no regen, so a loop picking by regen never walks to it.'
     refillLeg: '{stop} was cleared on the way to another room, so its clock starts now.'
     killsUnread: "The fight log could not be read for when this loop's bosses were last killed, so their clocks start at the first visit: {why}"

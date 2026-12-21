@@ -34,9 +34,10 @@ export class StopClocks {
    * somebody else took the kill, and writing *now* would sit the lap out of a
    * lair that is standing. A clock longer than the recheck (a boss's hours) is
    * looked at again after it, half the clock on a boss loop. On a refill loop a
-   * stop still empty `loop.refillLateSeconds` past its clock (or never cleared)
-   * was taken: a slot refills only when entered after its delay, so the clock
-   * starts now. True for that one. Empty sooner, it may not be back yet and its
+   * stop found empty once its clock is up (or never cleared) is looked at
+   * again `loop.refillRecheckSeconds` later: its slot comes back on the first
+   * entry some time after its delay, and another player's lap takes it if they
+   * walk in first. True when that recheck was set; empty before its clock, the
    * clock stands.
    */
   leaving(
@@ -53,9 +54,9 @@ export class StopClocks {
     }
     if (visit.saw) return false;
     if (loop.byRefill === true) {
-      const late = arrivalDue(stop, cleared, tuning().loop.refillLateSeconds * 1000) ?? 0;
-      if (cleared.has(stop.room) && late > now) return false;
-      cleared.set(stop.room, now);
+      const again = tuning().loop.refillRecheckSeconds;
+      if ((arrivalDue(stop, cleared, 0) ?? 0) > now + again * 1000) return false;
+      cleared.set(stop.room, now - (stop.every - again) * 1000);
       return true;
     }
     const recheck =

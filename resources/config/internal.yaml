@@ -1602,10 +1602,10 @@ tuning:
     # of its clock: somebody else killed it at a time nobody saw. A guess.
     missedClockShare: 0.5
 
-    # In a loop picking by regen, how long past its regen a room may still be
-    # empty before it counts as killed by somebody else. A lair comes back some
-    # time after its regen: 150 to 180 s on a 150 s regen (Yang, 2026-12-20).
-    refillLateSeconds: 30
+    # In a loop picking by regen, how soon a room found empty once its regen is
+    # up is looked at again. A lair comes back on the first entry some time
+    # after its regen, so whoever walks back in soonest gets it.
+    refillRecheckSeconds: 20
 
     # How long a loop stands still after an escape before it will plan again.
     #

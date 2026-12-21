@@ -2053,8 +2053,11 @@ export class LoopRunner implements SessionModule {
     if (!this.loop || stop === undefined) return;
     if (this.clocks.leaving(this.loop, stop, visit, this.clearedAt, this.now())) {
       this.events.notice?.(
-        t('automation.loops.refillTaken', { stop: stop.room }),
-        'loop-refill-taken'
+        t('automation.loops.refillEmpty', {
+          stop: stop.room,
+          seconds: tuning().loop.refillRecheckSeconds
+        }),
+        'loop-refill-empty'
       );
     }
   }

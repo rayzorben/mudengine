@@ -1362,12 +1362,12 @@ describe('a stop that states its own clock', () => {
 
   /*
    * Picking by refill (`byRefill`, Yang's lobsters, 2026-12-20): a room found
-   * empty when its clock said it was back was taken by somebody else, and it
-   * refills only when entered after its delay from that kill, so its clock
-   * starts again; the positive control is the same lap without `byRefill`,
-   * which walks the empty room again at once.
+   * empty once its clock is up is looked at again in `refillRecheckSeconds`,
+   * and the lap walks on to another room meanwhile, saying so; the positive
+   * control is the same lap without `byRefill`, which walks the empty room
+   * again at once.
    */
-  it('starts the clock again on a refill loop room found empty when due', () => {
+  it('walks on from a refill loop room found empty and looks at it again soon', () => {
     const reef = (byRefill: boolean): Loop => ({
       name: 'Reef',
       ...(byRefill ? { byRefill: true } : {}),
@@ -1381,8 +1381,8 @@ describe('a stop that states its own clock', () => {
     const runner = new LoopRunner(p, { notice: (text) => said.push(text) });
     runner.start(reef(true), state());
     lap(runner, true); // Arena cleared
-    lap(runner, false); // Road due (never cleared) and empty: taken
-    // Arena is back at 150 s from its kill and Road at 150 s from now, so Arena.
+    lap(runner, false); // Road due (never cleared) and empty: looked at again in 20 s
+    // Road is looked at again in 20 s, but the lap stands in it, so it walks on to Arena.
     expect(walked).toEqual(['Arena', 'Road', 'Arena']);
     expect(said.some((text) => text.includes('Road'))).toBe(true);
 

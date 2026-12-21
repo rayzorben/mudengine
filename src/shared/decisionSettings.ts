@@ -526,8 +526,8 @@ export const DECISION_SETTINGS = {
   'loop-advance': ['loop.stops', 'loop.bounce'],
   'loop-dwell': ['loop.linger'],
   'loop-skip-empty': ['loop.every'],
-  // A refill loop's stop found empty, or cleared on a leg, starting its clock (`StopClocks`).
-  'loop-refill-taken': ['loop.byRefill', 'loop.every'],
+  // A refill loop's stop found empty, looked at again soon; or cleared on a leg (`StopClocks`).
+  'loop-refill-empty': ['loop.byRefill', 'loop.every'],
   'loop-refill-leg': ['loop.byRefill', 'loop.every'],
   // A stop's own options (issue 11): rest to full, never rest, no fight opened, stop short.
   'loop-stop-option': ['loop.rest', 'loop.attack', 'loop.stopBefore', 'loop.commands'],
@@ -794,7 +794,8 @@ const RECORDED_ONLY: ReadonlySet<DecisionKind> = new Set<DecisionKind>([
   'room-art-held',
   'line-filtered',
   'arrival-reread-held',
-  'loop-refill-leg'
+  'loop-refill-leg',
+  'loop-refill-empty'
 ]);
 
 /** Whether a notice about `decision` is printed in the console as well as recorded. */

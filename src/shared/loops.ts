@@ -227,8 +227,8 @@ export interface Loop {
    * counting the walk there, instead of the next in the list; a stop with no
    * regen is not walked to (the user, 2026-12-20: Yang's coral
    * lobsters, shared with a script running the stock loop). A stop found empty
-   * when its clock said it was back has its clock started again: somebody else
-   * took it, and a lair refills only when entered after its delay.
+   * once its clock is up is looked at again soon: a lair refills on the first
+   * entry after its delay, for whoever walks in first.
    */
   byRefill?: boolean;
 }

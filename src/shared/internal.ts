@@ -2014,13 +2014,15 @@ const TUNING_DEFAULTS = {
      */
     missedClockShare: 0.5,
     /**
-     * In a loop picking by regen (`byRefill`), how long past its clock a stop
-     * may still be empty before it counts as killed by somebody else. A lair
-     * slot comes back some time after its delay: on Yang's reef
-     * (2026-12-20) the coral lobsters came back between 150 and 180 s, and a
-     * room checked at 154 s was called taken and sat out for another clock.
+     * In a loop picking by regen (`byRefill`), how soon a stop found empty
+     * once its clock is up is looked at again. A lair slot comes back on the
+     * first entry some time after its delay (125 to 185 s on a 150 s regen on
+     * Yang's reef), and another player's loop takes whatever it finds, so the
+     * player who walks back in soonest gets it. Simulated against Draeven's
+     * stock lap (2026-12-20): 350k an hour at 20 s, 347k at 15, 343k at 30,
+     * 263k at 5, and 304k when an empty room waited out a whole regen.
      */
-    refillLateSeconds: 30,
+    refillRecheckSeconds: 20,
     /**
      * How long a loop stands still after an escape before it will plan again.
      *
