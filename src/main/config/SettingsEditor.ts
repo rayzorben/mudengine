@@ -35,7 +35,8 @@ import {
   type SellRow,
   type StashConfig,
   type SuppliesConfig,
-  type SupplyItem
+  type SupplyItem,
+  supplyRecord
 } from '../../shared/packConfig';
 import { dropListNames, withDropped } from '../../shared/dropList';
 import { sellRowFor, withSold } from '../../shared/sellList';
@@ -1866,18 +1867,7 @@ function writeSupplies(document: Document, supplies: SuppliesConfig, resolved: u
  * where no room was chosen.
  */
 function writeSupplyItems(document: Document, items: readonly SupplyItem[]): void {
-  // A collected-only row has no minimum; each switch is written only off its default.
-  const rows = items.map((item) => ({
-    name: item.name,
-    ...(item.buy ? { min: item.min } : {}),
-    max: item.max,
-    shop: item.shop,
-    ...(item.at === null ? {} : { at: { map: item.at.map, room: item.at.room } }),
-    ...(item.buy ? {} : { buy: false }),
-    ...(item.doneOnFound ? { doneOnFound: true } : {}),
-    ...(item.stash ? { stash: true } : {})
-  }));
-  writeRows(document, [...SUPPLIES, 'items'], rows);
+  writeRows(document, [...SUPPLIES, 'items'], items.map(supplyRecord));
 }
 
 /** The auto-sell list as written: `{ name, keep }` a line. */

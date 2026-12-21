@@ -375,3 +375,47 @@ describe("a stop's rooms the lap treats apart", () => {
     expect(arrived).toEqual([{ room: 'Arena', stash: true }]);
   });
 });
+
+/*
+ * Soul's black diamond loop went shopping for swamp boots only the boss loop
+ * needs (2026-12-21): a loop's own supplies are laid while it runs and leave
+ * when it stops; the positive control is a loop with none, which lays nothing.
+ */
+describe("a loop's own supplies", () => {
+  const boots = {
+    name: 'swamp boots',
+    min: 1,
+    max: 1,
+    shop: '',
+    at: null,
+    buy: true,
+    doneOnFound: false
+  };
+  const own = { supplies: { enabled: true, items: [], cashBuffer: 0, dearerSteps: 0 } };
+
+  it('lays them while the loop runs and takes them off when it stops', () => {
+    const { planner: p } = planner();
+    const changed = vi.fn();
+    const said: string[] = [];
+    const runner = new LoopRunner(p, { suppliesChanged: changed, notice: (x) => said.push(x) });
+    expect(runner.laidOver(own)).toBe(own);
+    runner.start({ ...loop2, supplies: [boots] }, state());
+    expect(changed).toHaveBeenCalledTimes(1);
+    expect(runner.laidOver(own).supplies.items).toEqual([boots]);
+    runner.stop('player');
+    expect(changed).toHaveBeenCalledTimes(2);
+    expect(runner.laidOver(own)).toBe(own);
+    // Both changes reach the record, with the rows they lay and lift.
+    expect(said.filter((x) => x.includes('swamp boots 1-1'))).toHaveLength(2);
+  });
+
+  it('asks for nothing on a loop that lists none', () => {
+    const { planner: p } = planner();
+    const changed = vi.fn();
+    const runner = new LoopRunner(p, { suppliesChanged: changed });
+    runner.laidOver(own);
+    runner.start(loop2, state());
+    runner.stop('player');
+    expect(changed).not.toHaveBeenCalled();
+  });
+});

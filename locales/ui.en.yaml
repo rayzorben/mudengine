@@ -4405,6 +4405,7 @@ cards:
         passBelow: Exp an hour of fighting. On this loop's legs, a room whose monsters all pay less is walked past.
         runToBosses: Run the legs out to a room with a regen and back, fighting nothing on the way.
         byRefill: Walk to whichever room with a regen will be back soonest, counting the walk, instead of the next in the list.
+        supplies: Items this loop needs in the pack, as rows of the supplies list. They are kept only while this loop runs.
         room: The room, by name with its map and room number behind it.
         linger: Seconds to wait here on each lap.
         every: Seconds this room's lair takes to fill again.
@@ -4423,6 +4424,7 @@ cards:
       arriveAfter: Arrive after is a number of seconds.
       passThrough: Pass through is a list of rooms.
       passBelow: Pass below is a number of exp an hour.
+      supplies: 'Supplies is a list of rows, each with a name, min and max.'
       stay: Stay is true or left out.
       stayNoClock: Stay waits for a regen, and no stop says how long one takes.
       rest: Rest is full or never.
@@ -9824,6 +9826,8 @@ automation:
     walkingOutOfFight: Auto-combat will not fight this, so the loop walks on out of the room.
     leavingStay: 'The regen of {stop} is up, so the loop leaves {room} for it.'
     leavingForClock: 'The regen of {stop} is up, so the loop walks there next.'
+    suppliesLaid: 'This loop needs {items} in the pack, so the supplies list keeps them while it runs.'
+    suppliesLifted: 'The loop has stopped, so the supplies list no longer keeps {items}.'
     bossUnmet: 'No kill of the boss at {stop} since its last regen is on record, so the loop looks there again at {due}.'
     passingThrough: '{room} is a room this loop passes through: no fighting, resting or looting until the lap is out of it.'
     passingCheap: 'Walking past {monsters}: under the exp an hour this loop stops for.'

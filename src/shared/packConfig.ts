@@ -160,6 +160,24 @@ export function asSupplyItems(value: unknown): SupplyItem[] | null {
 }
 
 /**
+ * A supplies row as every file states it, the profile's list and a loop's:
+ * a collected-only row has no minimum, and each switch is written only off
+ * its default, with no `at` where no room was chosen.
+ */
+export function supplyRecord(item: SupplyItem): Record<string, unknown> {
+  return {
+    name: item.name,
+    ...(item.buy ? { min: item.min } : {}),
+    max: item.max,
+    shop: item.shop,
+    ...(item.at === null ? {} : { at: { map: item.at.map, room: item.at.room } }),
+    ...(item.buy ? {} : { buy: false }),
+    ...(item.doneOnFound ? { doneOnFound: true } : {}),
+    ...(item.stash ? { stash: true } : {})
+  };
+}
+
+/**
  * Keeping the pack stocked — `automation.supplies`.
  *
  * Per character, because what one keeps is a fact about how it plays: a

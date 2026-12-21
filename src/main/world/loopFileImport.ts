@@ -73,7 +73,8 @@ export function loopPath(world: Pick<RoomIndex, 'byId'>, file: string, loop: Loo
       ...(loop.passThrough === undefined ? {} : { passThrough: loop.passThrough }),
       ...(loop.passBelow === undefined ? {} : { passBelow: loop.passBelow }),
       ...(loop.runToBosses === true ? { runToBosses: true } : {}),
-      ...(loop.byRefill === true ? { byRefill: true } : {})
+      ...(loop.byRefill === true ? { byRefill: true } : {}),
+      ...(loop.supplies === undefined ? {} : { supplies: loop.supplies })
     }
   };
   for (const stop of loop.stops) {

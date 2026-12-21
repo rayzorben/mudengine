@@ -1345,11 +1345,10 @@ export class SessionManager {
       }),
       {
         /*
-         * Where would earn more, for the low-experience stop (todo 05). Asked
-         * at that stop and nowhere else, which is why the hunt is told here:
-         * *the lap earned too little* is exactly the fact that re-opens a
-         * settled answer, and naming the better lair without going to it was
-         * the half this had (todo 05's own last bullet).
+         * Where would earn more, for the low-experience stop (todo 05). Asked at that stop and
+         * nowhere else, which is why the hunt is told here: *the lap earned too little* is exactly
+         * the fact that re-opens a settled answer, and naming the better lair without going to it
+         * was the half this had (todo 05's own last bullet).
          */
         betterSpot: () => {
           this.hunt.noteLapStopped();
@@ -1371,7 +1370,8 @@ export class SessionManager {
         gaveUp: (reason) => this.travel.retry.gaveUp(reason),
         givenUp: () => this.travel.retry.givenUp(),
         arrivedAt: (stop) => this.stopArrival.arrived(stop),
-        stopped: () => this.stopArrival.reset()
+        stopped: () => this.stopArrival.reset(),
+        suppliesChanged: () => this.configure(...this.configured)
       }
     );
     /*
@@ -2263,8 +2263,8 @@ export class SessionManager {
   ): void {
     this.configured = [own, login, rewrites, filters];
     this.filters.configure(filters);
-    // Every extension's settings over the character's own, while they are laid.
-    const automation = this.extensions.over(own);
+    // Every extension's settings over the character's own, then the running loop's supplies.
+    const automation = this.loops.laidOver(this.extensions.over(own));
     this.automationConfig = automation;
     this.rewriter.configure(rewrites, own.drop.items);
     this.promptDesign.noteDesign();

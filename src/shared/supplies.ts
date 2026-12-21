@@ -3,7 +3,7 @@
  * the Self card in the renderer so the two cannot count differently.
  */
 import type { CharacterState } from './character';
-import { settledSupply, type SupplyItem } from './packConfig';
+import { settledSupply, type SuppliesConfig, type SupplyItem } from './packConfig';
 import { bareName } from './items';
 import { nameAnswersTo, type RoomId } from './world';
 
@@ -68,6 +68,40 @@ export function withSupply(
   if (row === null) return rest;
   if (row.buy && row.min <= 0 && row.max <= 0 && row.shop.length === 0) return rest;
   return [...rest, settledSupply(row)];
+}
+
+/**
+ * The supplies list with a running loop's own rows laid over it
+ * (`Loop.supplies`). A row for an item the list already keeps takes the
+ * larger minimum and maximum, and the loop's shop where the loop names one;
+ * either side buying it makes it bought. Names match as the list matches
+ * them (`supplyFor`).
+ */
+export function withLoopSupplies<T extends { supplies: SuppliesConfig }>(
+  config: T,
+  rows: readonly SupplyItem[]
+): T {
+  if (rows.length === 0) return config;
+  const own = config.supplies;
+  const items = [...own.items];
+  for (const row of rows) {
+    const was = supplyFor(items, row.name);
+    if (was === null) {
+      items.push(row);
+      continue;
+    }
+    const named = row.shop.length > 0;
+    items[items.indexOf(was)] = settledSupply({
+      ...was,
+      min: Math.max(was.min, row.min),
+      max: Math.max(was.max, row.max),
+      shop: named ? row.shop : was.shop,
+      at: named ? row.at : was.at,
+      buy: was.buy || row.buy,
+      doneOnFound: was.doneOnFound && row.doneOnFound
+    });
+  }
+  return { ...config, supplies: { ...own, items } };
 }
 
 /** Whether a row leaves the counter to the realm (todo 49): no shop and no room named. */

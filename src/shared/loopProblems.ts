@@ -39,6 +39,7 @@ export type LoopProblemCode =
   | 'arriveAfter'
   | 'passThrough'
   | 'passBelow'
+  | 'supplies'
   | 'sameRoom'
   | 'roomSeveral'
   | 'roomNone'
@@ -77,6 +78,7 @@ const SEVERITY: Readonly<Record<LoopProblemCode, ProblemSeverity>> = {
   arriveAfter: 'error',
   passThrough: 'error',
   passBelow: 'error',
+  supplies: 'error',
   sameRoom: 'warning',
   roomSeveral: 'error',
   roomNone: 'error',

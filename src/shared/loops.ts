@@ -40,6 +40,7 @@ import { loopProblem, UNREPORTED, type LoopProblem, type ProblemReport } from '.
 import { asRoomReference, asSpokenDirection, type RoomId, type RoomReference } from './world';
 import type { AfflictionHold, NamedRoom } from './walk';
 import { ratePerHour } from './tally';
+import { asSupplyItems, supplyRecord, type SupplyItem } from './packConfig';
 
 /** The longest a stop's `linger` may be, in seconds. */
 export const LINGER_MAX_SECONDS = 600;
@@ -231,6 +232,14 @@ export interface Loop {
    * entry after its delay, for whoever walks in first.
    */
   byRefill?: boolean;
+  /**
+   * What this loop needs in the pack, as the supplies list's rows: while it
+   * runs they join the character's own (`withLoopSupplies`), and when it stops
+   * they leave (the user, 2026-12-21: Soul's swamp boots and canoe were on his
+   * profile list for the boss loop, and the black diamond loop went shopping
+   * for the boots he had hidden).
+   */
+  supplies?: readonly SupplyItem[];
 }
 
 /** A stop's options beside its room and clock, as the builder holds them by room. */
@@ -249,7 +258,8 @@ export const LOOP_KEYS = [
   'passThrough',
   'passBelow',
   'runToBosses',
-  'byRefill'
+  'byRefill',
+  'supplies'
 ] as const;
 /** The keys a stop may state, in the order a file writes them. */
 export const STOP_KEYS = [
@@ -487,6 +497,7 @@ function loopFrom(
   const passThrough = rooms(record, 'passThrough', report);
   const arriveAfter = count(record, 'arriveAfter', report);
   const passBelow = count(record, 'passBelow', report);
+  const supplies = loopSupplies(record, report);
   return {
     name,
     stops,
@@ -499,8 +510,18 @@ function loopFrom(
     ...(arriveAfter === undefined ? {} : { arriveAfter }),
     ...(passThrough.length > 0 ? { passThrough } : {}),
     ...(passBelow === undefined ? {} : { passBelow }),
-    ...(flag(record, 'runToBosses', report) ? { runToBosses: true } : {})
+    ...(flag(record, 'runToBosses', report) ? { runToBosses: true } : {}),
+    ...(supplies.length > 0 ? { supplies } : {})
   };
+}
+
+/** A loop's supplies rows, read as the supplies list reads its own (`asSupplyItems`). */
+function loopSupplies(record: Record<string, unknown>, report: ProblemReport): SupplyItem[] {
+  const value = record['supplies'];
+  if (value === undefined) return [];
+  const rows = asSupplyItems(value);
+  if (rows === null) report(loopProblem(['supplies'], 'supplies'));
+  return rows ?? [];
 }
 
 /**
@@ -645,6 +666,7 @@ export function sameLoop(loop: Loop, other: Loop): boolean {
   if (loop.passBelow !== other.passBelow) return false;
   if (loop.runToBosses !== other.runToBosses) return false;
   if ((loop.byRefill ?? false) !== (other.byRefill ?? false)) return false;
+  if (JSON.stringify(loop.supplies ?? []) !== JSON.stringify(other.supplies ?? [])) return false;
   if (loop.stops.length !== other.stops.length) return false;
   // Every key a stop states, through the record a file is written from, so a
   // new key is compared the moment it is written (`writeLoops` skips a file
@@ -682,7 +704,10 @@ export function loopRecord<R = string>(
       : { passThrough: loop.passThrough.map(room) }),
     ...(loop.passBelow === undefined ? {} : { passBelow: loop.passBelow }),
     ...(loop.runToBosses === true ? { runToBosses: true } : {}),
-    ...(loop.byRefill === true ? { byRefill: true } : {})
+    ...(loop.byRefill === true ? { byRefill: true } : {}),
+    ...(loop.supplies === undefined || loop.supplies.length === 0
+      ? {}
+      : { supplies: loop.supplies.map(supplyRecord) })
   };
 }
 
@@ -1452,7 +1477,14 @@ export interface StopTimings {
   /** What the loop states beside its stops that the builder keeps as read. */
   beside: Pick<
     Loop,
-    'avoid' | 'pathFile' | 'arriveAfter' | 'passThrough' | 'passBelow' | 'runToBosses' | 'byRefill'
+    | 'avoid'
+    | 'pathFile'
+    | 'arriveAfter'
+    | 'passThrough'
+    | 'passBelow'
+    | 'runToBosses'
+    | 'byRefill'
+    | 'supplies'
   >;
 }
 

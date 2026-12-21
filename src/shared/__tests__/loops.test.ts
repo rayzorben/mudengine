@@ -21,6 +21,7 @@ import {
   UNCATEGORISED,
   type Loop
 } from '../loops';
+import { withLoopSupplies } from '../supplies';
 
 describe("a run's exp rate", () => {
   it('says nothing inside the grace or while a figure is unread', () => {
@@ -795,6 +796,26 @@ describe('a loop file read for the builder', () => {
     expect(loop?.stops[1]?.commands).toEqual(['search']);
   });
 
+  /* Soul's boss loop (2026-12-21): the swamp boots and canoe it needs live in
+     its own file, not on the character's list every loop reads. */
+  it("reads, compares and writes a loop's own supplies", () => {
+    const value = {
+      name: 'Reef bosses',
+      stops: ['Lagoon, Reef 16/585', 'Sandbar 16/287'],
+      supplies: [{ name: 'swamp boots', min: 1, max: 1, shop: '' }]
+    };
+    const { loop, problems } = readLoop(value);
+    expect(problems).toEqual([]);
+    expect(loop?.supplies).toEqual([
+      { name: 'swamp boots', min: 1, max: 1, shop: '', at: null, buy: true, doneOnFound: false }
+    ]);
+    expect(loopRecord(loop!)).toMatchObject({ supplies: value.supplies });
+    expect(readLoop(loopRecord(loop!)).loop).toEqual(loop);
+    expect(sameLoop(loop!, { ...loop!, supplies: [] })).toBe(false);
+    expect(readLoop({ ...value, supplies: [] }).loop).not.toHaveProperty('supplies');
+    expect(codes({ ...value, supplies: [{ name: 'swamp boots' }] })).toEqual(['supplies:supplies']);
+  });
+
   /* Soul's boss loop (2026-12-18): out to each boss two minutes after its
      clock, and straight through the snake temple on the way home. */
   it('reads, compares and writes a boss loop', () => {
@@ -855,5 +876,33 @@ describe('a loop file read for the builder', () => {
     expect(sameLoop(a, { ...a, stops: [{ room: 'A 1/1', stay: true }] })).toBe(false);
     expect(sameLoop(a, { ...a, avoid: ['B 1/2'] })).toBe(false);
     expect(sameLoop(a, { ...a })).toBe(true);
+  });
+});
+
+describe("a running loop's supplies", () => {
+  const row = (name: string, min: number, max: number, shop = '') => ({
+    name,
+    min,
+    max,
+    shop,
+    at: null,
+    buy: true,
+    doneOnFound: false
+  });
+  const own = {
+    supplies: { enabled: true, items: [row('brass lamp', 2, 6)], cashBuffer: 0, dearerSteps: 0 }
+  };
+
+  it('joins the list while it runs and leaves the list as it was', () => {
+    const laid = withLoopSupplies(own, [row('swamp boots', 1, 1)]);
+    expect(laid.supplies.items.map((item) => item.name)).toEqual(['brass lamp', 'swamp boots']);
+    expect(own.supplies.items).toHaveLength(1);
+    // No rows: the very same settings, so nothing is laid again.
+    expect(withLoopSupplies(own, [])).toBe(own);
+  });
+
+  it('keeps the larger figures and the shop the loop names for an item on both', () => {
+    const laid = withLoopSupplies(own, [row('Brass Lamp', 1, 9, 'General Store')]);
+    expect(laid.supplies.items).toEqual([{ ...row('brass lamp', 2, 9), shop: 'General Store' }]);
   });
 });

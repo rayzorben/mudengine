@@ -67,6 +67,11 @@ import { LapPassing, type Passing, type PassingFigures } from './LapPassing';
 import { LoopStay } from './LoopStay';
 import { RefillLaps } from './RefillLaps';
 import { StopClocks } from './StopClocks';
+import type { SuppliesConfig, SupplyItem } from '../../shared/packConfig';
+import { withLoopSupplies } from '../../shared/supplies';
+
+/** A loop's supplies when it states none, or none runs: one array, compared by identity. */
+const NO_SUPPLIES: readonly SupplyItem[] = [];
 
 /**
  * The walk failures that are really location-trust failures — the character
@@ -128,6 +133,8 @@ export interface LoopEvents {
   arrivedAt?(stop: LoopStop): void;
   /** The lap stopped, for whatever it had started at a stop to be put down. */
   stopped?(): void;
+  /** A loop with supplies of its own started or stopped: the settings are laid again (`laidOver`). */
+  suppliesChanged?(): void;
 }
 
 export interface LoopPlanner {
@@ -284,6 +291,8 @@ export class LoopRunner implements SessionModule {
   private roomClear = false;
   private failures = 0;
   private status: LoopStatus = 'idle';
+  /** The supplies `laidOver` last laid, so a change of loop is told once (`suppliesChanged`). */
+  private laid: readonly SupplyItem[] = NO_SUPPLIES;
   private reason: string | null = null;
   /**
    * Stopped by the party's wait (`party-wait`), which lives in this process
@@ -497,6 +506,22 @@ export class LoopRunner implements SessionModule {
   /** Which run the lap last started is; 0 before any. */
   get lapRun(): number {
     return this.run;
+  }
+
+  /** What the running loop keeps in the pack (`Loop.supplies`); none while no loop runs. */
+  private get supplies(): readonly SupplyItem[] {
+    return this.status === 'running' ? (this.loop?.supplies ?? NO_SUPPLIES) : NO_SUPPLIES;
+  }
+
+  /**
+   * The character's settings with the running loop's supplies laid over them
+   * (`withLoopSupplies`), as the session's `configure` lays them; a loop
+   * started or stopped with rows of its own asks for that again
+   * (`suppliesChanged`).
+   */
+  laidOver<T extends { supplies: SuppliesConfig }>(config: T): T {
+    this.laid = this.supplies;
+    return withLoopSupplies(config, this.laid);
   }
 
   get progress(): LoopProgress {
@@ -1977,6 +2002,21 @@ export class LoopRunner implements SessionModule {
 
   private publish(): void {
     this.events.progress?.(this.progress);
+    if (this.supplies !== this.laid) this.layAgain();
+  }
+
+  /** A loop with supplies of its own started or stopped: said, then the settings laid again. */
+  private layAgain(): void {
+    const laying = this.supplies.length > 0;
+    const items = (laying ? this.supplies : this.laid)
+      .map((row) => `${row.name} ${row.min}-${row.max}`)
+      .join(', ');
+    this.events.notice?.(
+      laying
+        ? t('automation.loops.suppliesLaid', { items })
+        : t('automation.loops.suppliesLifted', { items })
+    );
+    this.events.suppliesChanged?.();
   }
 
   /**
