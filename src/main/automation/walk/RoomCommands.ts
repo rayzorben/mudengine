@@ -44,7 +44,7 @@ export function scriptGated(step: RouteStep): boolean {
 }
 
 /** Whether the realm runs this step's command only in a room no monster stands in. */
-function wantsEmptyRoom(step: RouteStep): boolean {
+export function wantsEmptyRoom(step: RouteStep): boolean {
   return (step.requirement?.gates ?? []).some((gate) => gate.kind === 'empty-room');
 }
 
@@ -76,11 +76,16 @@ function worthRetrying(step: RouteStep): boolean {
   return (step.requirement?.gates ?? []).some((gate) => CAN_PASS_LATER[gate.kind]);
 }
 
-export type RoomCommandsEvents = Pick<WalkerEvents, 'notice' | 'refused' | 'stateNow'> &
+export type RoomCommandsEvents = Pick<
+  WalkerEvents,
+  'notice' | 'refused' | 'keptOutForNow' | 'stateNow'
+> &
   ChanceWaysEvents;
 
 export interface RoomCommandsWalk
-  extends Pick<WalkInFlight, 'walking' | 'quiet' | 'step' | 'stepWhenFree'>, ChanceWaysWalk {}
+  extends
+    Pick<WalkInFlight, 'walking' | 'quiet' | 'step' | 'stepWhenFree' | 'stop'>,
+    ChanceWaysWalk {}
 
 export class RoomCommands {
   /**
@@ -171,6 +176,16 @@ export class RoomCommands {
      * none. A check that can pass later is kept out of for a while only; a
      * level, class or item check for the session.
      */
+    /*
+     * Refused again while still kept out of: the route had no other way and
+     * planned straight back onto it (a refused way costs more to plan through
+     * but stays open to the route), so the walk ends here. Soul's lap planned
+     * onto the throne room's portal 15,024 times in 6¾ hours (2026-12-20).
+     */
+    if (worthRetrying(step) && this.events.keptOutForNow?.(step.from, step.direction) === true) {
+      this.walk.stop(t('automation.walk.roomCommandStuck', { command: step.command }));
+      return;
+    }
     this.events.refused?.(step.from, step.direction, worthRetrying(step) ? 'for-now' : 'checked');
     this.walk.onward(state, step.from);
   }

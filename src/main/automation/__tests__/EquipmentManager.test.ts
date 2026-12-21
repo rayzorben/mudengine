@@ -1189,38 +1189,40 @@ describe('the armour the room calls for', () => {
     expect(sent).toEqual(['wear skirts of flame', 'wear leather tunic']);
   });
 
+  const BOOTS: Record<string, PlaceItem> = {
+    'starsteel boots': {
+      name: 'starsteel boots',
+      slot: 'feet',
+      equipped: false,
+      abilities: [],
+      armour: { ac: 40, dr: 3 },
+      negates: []
+    },
+    'swamp boots': {
+      name: 'swamp boots',
+      slot: 'feet',
+      equipped: false,
+      abilities: [],
+      armour: { ac: 10, dr: 1 },
+      negates: [485]
+    }
+  };
+  const bogSources = (): Partial<EquipmentSources> => ({
+    slotOf: (name) => (name in BOOTS ? 'Feet' : (SLOTS[name] ?? null)),
+    exposureAt: (room) => ({
+      hits: {},
+      from: {},
+      roomSpell: room === '6/530' ? { id: 485, name: 'swamp poison' } : null
+    }),
+    placeItem: (item) => {
+      const row = BOOTS[item.name];
+      return row === undefined ? null : { ...row, equipped: item.equipped };
+    }
+  });
+
   /* Soul, 2026-12-18: Misty Bog's swamp poison, which swamp boots negate, on the way to the giant two-headed troll. */
   it('wears the boots that negate the bog’s poison there, whatever they give up, and the old pair back outside', () => {
-    const BOOTS: Record<string, PlaceItem> = {
-      'starsteel boots': {
-        name: 'starsteel boots',
-        slot: 'feet',
-        equipped: false,
-        abilities: [],
-        armour: { ac: 40, dr: 3 },
-        negates: []
-      },
-      'swamp boots': {
-        name: 'swamp boots',
-        slot: 'feet',
-        equipped: false,
-        abilities: [],
-        armour: { ac: 10, dr: 1 },
-        negates: [485]
-      }
-    };
-    const manager = make(noSets, {
-      slotOf: (name) => (name in BOOTS ? 'Feet' : (SLOTS[name] ?? null)),
-      exposureAt: (room) => ({
-        hits: {},
-        from: {},
-        roomSpell: room === '6/530' ? { id: 485, name: 'swamp poison' } : null
-      }),
-      placeItem: (item) => {
-        const row = BOOTS[item.name];
-        return row === undefined ? null : { ...row, equipped: item.equipped };
-      }
-    });
+    const manager = make(noSets, bogSources());
     manager.onCharacter(
       at(6, 530, [worn('starsteel boots', 'Feet'), carried('swamp boots')]),
       false
@@ -1230,6 +1232,27 @@ describe('the armour the room calls for', () => {
       at(6, 530, [carried('starsteel boots'), worn('swamp boots', 'Feet')]),
       false
     );
+    expect(sent).toEqual(['wear swamp boots']);
+    manager.onCharacter(
+      at(6, 529, [carried('starsteel boots'), worn('swamp boots', 'Feet')]),
+      false
+    );
+    expect(sent).toEqual(['wear swamp boots', 'wear starsteel boots']);
+  });
+
+  /* Soul, 2026-12-20: out of the bog a second before `You are now wearing
+     swamp boots.` came back, and the starsteel pair never went back on. */
+  it('puts the old pair back when the bog is left before the swap lands', () => {
+    const manager = make(noSets, bogSources());
+    manager.onCharacter(
+      at(6, 530, [worn('starsteel boots', 'Feet'), carried('swamp boots')]),
+      false
+    );
+    manager.onCharacter(
+      at(6, 529, [worn('starsteel boots', 'Feet'), carried('swamp boots')]),
+      false
+    );
+    // Positive control: nothing owed while the old pair still reads as on.
     expect(sent).toEqual(['wear swamp boots']);
     manager.onCharacter(
       at(6, 529, [carried('starsteel boots'), worn('swamp boots', 'Feet')]),

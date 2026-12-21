@@ -610,9 +610,11 @@ export class Errands implements SessionModule {
   }
 
   /** What the walk tells the session about the ways it met: refused, or opened (todo 62). */
-  walkFacts(): Required<Pick<WalkerEvents, 'refused' | 'opened'>> {
+  walkFacts(): Required<Pick<WalkerEvents, 'refused' | 'keptOutForNow' | 'opened'>> {
     return {
       refused: (from, direction, why) => this.noteRefused(from, direction, why),
+      keptOutForNow: (from, direction) =>
+        stillKept(this.forNowEdges).includes(edgeKey(from, direction)),
       opened: (from, direction, kind, at) => this.openedWays.noteOpened(from, direction, kind, at)
     };
   }

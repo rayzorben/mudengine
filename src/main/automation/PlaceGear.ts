@@ -48,6 +48,15 @@ export class PlaceGear {
   private readonly replaced = new Map<string, string>();
   /** Slot → what this module last asked to wear there. */
   private wore = new Map<string, string>();
+  /**
+   * Slot → what this module put on there for a place, and whether the pack
+   * has shown it worn since: kept after the place is left, so a `wear` still
+   * on the wire is not taken for the player's own. Soul left the Misty Bog a
+   * second before `You are now wearing swamp boots.` came back; the starsteel
+   * plate boots were read as already back on and never owed again
+   * (2026-12-20).
+   */
+  private readonly dressed = new Map<string, { item: string; seen: boolean }>();
   /** The pack as last read, kept while the listing is the same object: `onCharacter` runs per line. */
   private read: { pack: CharacterState['inventory']['items']; items: PlaceItem[] } | null = null;
   /** The last room's exposure: realm data, asked once a room and company rather than once a line. */
@@ -58,6 +67,7 @@ export class PlaceGear {
   reset(): void {
     this.replaced.clear();
     this.wore = new Map();
+    this.dressed.clear();
     this.exposed = null;
     this.read = null;
   }
@@ -90,7 +100,7 @@ export class PlaceGear {
   private followChanges(items: readonly PlaceItem[]): void {
     for (const [slot, was] of [...this.replaced]) {
       const worn = items.find((item) => item.equipped && item.slot === slot);
-      const ours = this.wore.get(slot);
+      const ours = this.wore.get(slot) ?? this.dressed.get(slot)?.item;
       if (
         worn !== undefined &&
         !sameItem(worn.name, was) &&
@@ -99,6 +109,7 @@ export class PlaceGear {
         this.replaced.set(slot, worn.name);
       } else if (!items.some((item) => sameItem(item.name, was))) {
         this.replaced.delete(slot);
+        this.dressed.delete(slot);
       }
     }
   }
@@ -113,6 +124,13 @@ export class PlaceGear {
     const here = roomAddress(state.room);
     const exposure = here === null ? null : this.exposureAt(here, state);
     const items = this.itemsOf(state.inventory.items);
+    for (const [slot, put] of this.dressed) {
+      if (
+        items.some((item) => item.equipped && item.slot === slot && sameItem(item.name, put.item))
+      ) {
+        put.seen = true;
+      }
+    }
     this.followChanges(items);
     // Chosen against what was on before this module dressed the slot, so the
     // place's armour, once worn, is chosen again rather than swapped back.
@@ -152,14 +170,23 @@ export class PlaceGear {
       if (worn !== undefined) this.replaced.set(slot, worn.name);
     }
     this.wore = wear;
+    for (const [slot, name] of wear) {
+      if (this.replaced.has(slot) && !sameItem(this.dressed.get(slot)?.item ?? '', name)) {
+        this.dressed.set(slot, { item: name, seen: false });
+      }
+    }
     // An unplaced room or a running fight keeps what is on: neither undresses.
     if (exposure === null || fighting) return { wear, putBack: new Map(), against, kept };
     const putBack = new Map<string, string>();
     for (const [slot, name] of this.replaced) {
       if (wear.has(slot)) continue;
       const back = items.find((item) => sameItem(item.name, name) && item.equipped);
-      if (back !== undefined) this.replaced.delete(slot);
-      else putBack.set(slot, name);
+      if (back === undefined) putBack.set(slot, name);
+      // Back on, and nothing of this module's still on its way to the slot.
+      else if (this.dressed.get(slot)?.seen !== false) {
+        this.replaced.delete(slot);
+        this.dressed.delete(slot);
+      }
     }
     return { wear, putBack, against, kept };
   }

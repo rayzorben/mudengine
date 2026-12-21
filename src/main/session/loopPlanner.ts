@@ -11,6 +11,7 @@ import type { AutoCombat } from '../automation/AutoCombat';
 import type { LoopPlanner } from '../automation/LoopRunner';
 import type { Recovery } from '../automation/Recovery';
 import type { Walker } from '../automation/Walker';
+import { wantsEmptyRoom } from '../automation/walk/RoomCommands';
 import type { CharacterTracker } from '../parse/CharacterTracker';
 import { bossOf } from '../world/localMap';
 import type { WorldGraph } from '../world/WorldGraph';
@@ -70,7 +71,11 @@ export function loopPlanner(parts: LoopPlannerParts): LoopPlanner {
     onTheGround: parts.onTheGround,
     passing: {
       figures: (state) => parts.combat.fightFigures(state),
-      roundSeconds: () => atSpeed(tuning().hunting, parts.realmSpeed()).roundSeconds
+      roundSeconds: () => atSpeed(tuning().hunting, parts.realmSpeed()).roundSeconds,
+      clearsRoom: (state) => {
+        const next = walker.remaining[0];
+        return next !== undefined && next.from === roomAddress(state.room) && wantsEmptyRoom(next);
+      }
     },
     ...(kills === undefined ? {} : { killedAt: (rooms) => killedAt(rooms, parts.world(), kills) })
   };

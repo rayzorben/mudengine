@@ -232,6 +232,11 @@ export interface WalkerEvents {
     why: 'missing' | 'shut' | 'checked' | 'for-now'
   ): void;
   /**
+   * Whether a way refused `for-now` is still kept out of: the session's one
+   * window (`Errands.noteRefused`), which a reconnect clears.
+   */
+  keptOutForNow?(from: RoomId, direction: Direction | 'portal'): boolean;
+  /**
    * The walk opened a way at `at`: a door it unlocked or bashed open, or a
    * hidden exit its search found. Each starts the server's close timer (todo 62).
    */

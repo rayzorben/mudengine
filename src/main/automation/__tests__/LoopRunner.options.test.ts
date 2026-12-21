@@ -148,6 +148,34 @@ describe("a stop's rooms the lap treats apart", () => {
     expect(runner.runsThrough(room(12, 'Wood'))).toBe(false);
   });
 
+  /* Soul in the Dark Chamber (2026-12-20): two dark assassins under the line,
+     and the throne room's portal runs only in an empty room. Walking past
+     them stood him there from 19:45 to 02:28. */
+  it('fights in a room whose way on wants it empty, cheap or run', () => {
+    const assassins = [{ name: 'thin dark assassin', exp: 400, rounds: null }];
+    let clears = true;
+    const { planner: p } = planner({
+      passing: { figures: () => assassins, roundSeconds: () => 5, clearsRoom: () => clears }
+    });
+    const said: string[] = [];
+    const runner = new LoopRunner(p, { notice: (text) => said.push(text) });
+    const chamber = state({ room: { ...state().room, map: 1, number: 12, name: 'Dark Chamber' } });
+    runner.start({ ...options, avoid: [], passBelow: 420_000 }, state());
+    expect(runner.runsThrough(chamber)).toBe(false);
+    runner.onCharacter(chamber);
+    runner.onCharacter({ ...chamber });
+    expect(said.filter((text) => text.includes('works only with no monster'))).toHaveLength(1);
+    clears = false;
+    // Positive control: the same room on a plain step is passed.
+    expect(runner.runsThrough({ ...chamber })).toBe(true);
+    clears = true;
+    runner.start(
+      { ...options, avoid: [], runToBosses: true, stops: [{ room: 'Arena', every: 60 }] },
+      state()
+    );
+    expect(runner.runsThrough({ ...chamber })).toBe(false);
+  });
+
   /* Soul's way out to his bosses (2026-12-20): goblins and wild dogs fought
      all the way to the torturer. Run to a stop with a clock and back from it;
      the ring's own legs are walked, fighting what is there. */

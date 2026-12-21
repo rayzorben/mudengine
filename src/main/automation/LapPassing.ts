@@ -3,7 +3,9 @@
  * loop runs (`Loop.runToBosses`), a room the loop walks straight through
  * (`Loop.passThrough`), or one on a leg whose every monster pays under the
  * loop's line (`Loop.passBelow`, `payingUnder`). Each is the session's
- * move-only state there. Said once each time the lap goes into one.
+ * move-only state there. Said once each time the lap goes into one. A room
+ * the leg leaves by a command that needs it empty is not passed
+ * (`clearsRoom`), which is said once a visit too.
  * `LoopRunner` composes this. The reasoning is in `mudengine-automation` ›
  * `parts/loops.md`, *A boss loop leaves its ring to arrive after the clock*.
  */
@@ -21,6 +23,14 @@ export interface PassingFigures {
   figures(state: CharacterState): readonly FightFigures[];
   /** The realm's round, seconds, at its speed. */
   roundSeconds(): number;
+  /**
+   * Whether the leg's next step leaves the room in `state` by a command the
+   * realm runs only with no monster in it (`wantsEmptyRoom`): the monsters
+   * are fought, whatever they pay, or the lap stands there for ever. Soul
+   * walked past two dark assassins in the Dark Chamber and stood in front of
+   * the throne room's portal from 19:45 to 02:28 (2026-12-20).
+   */
+  clearsRoom?(state: CharacterState): boolean;
 }
 
 export type Passing =
@@ -38,6 +48,8 @@ export class LapPassing {
     loop: Loop;
     leg: LegPlace;
     answer: Passing | null;
+    /** Whether the answer is null because the way on needs the room empty. */
+    clears: boolean;
   } | null = null;
   /** The room last said as passed, so each is said once a visit. */
   private said: string | null = null;
@@ -56,8 +68,9 @@ export class LapPassing {
   ): Passing | null {
     const memo = this.memo;
     if (memo?.state === state && memo.loop === loop && sameLeg(memo.leg, leg)) return memo.answer;
-    const answer = this.decide(state, loop, options, leg);
-    this.memo = { state, loop, leg, answer };
+    const clears = leg.onLeg && this.figures?.clearsRoom?.(state) === true;
+    const answer = clears ? null : this.decide(state, loop, options, leg);
+    this.memo = { state, loop, leg, answer, clears };
     return answer;
   }
 
@@ -65,14 +78,20 @@ export class LapPassing {
   say(state: CharacterState, passing: Passing | null, notice: NoticeSink | undefined): void {
     const here = roomAddress(state.room);
     // A run is said once each leg, a room lost on the way included.
+    const clears = passing === null && this.memo?.state === state && this.memo.clears;
     const key =
       passing?.kind === 'run'
         ? `run|${passing.stop}`
-        : passing === null || here === null
+        : here === null || (passing === null && !clears)
           ? null
-          : `${here}|${passing.kind}`;
-    if (key !== null && key !== this.said && passing !== null) {
-      notice?.(this.words(state.room.name ?? here ?? '', passing));
+          : `${here}|${passing?.kind ?? 'clears'}`;
+    if (key !== null && key !== this.said) {
+      const room = state.room.name ?? here ?? '';
+      notice?.(
+        passing === null
+          ? t('automation.loops.clearingForWayOn', { room })
+          : this.words(room, passing)
+      );
     }
     this.said = key;
   }

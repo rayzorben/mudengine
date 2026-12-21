@@ -105,6 +105,36 @@ describe('a room command its check refuses', () => {
     expect(moves(other.sent)).toEqual(['go hole']);
   });
 
+  /* Soul in the Dark Chamber (2026-12-20): the only way into the throne room
+     was re-planned onto at once, refused again, 15,024 times. */
+  // Mutant: the session's window not asked; the second refusal re-planned as the first.
+  it('ends the walk when the only way is refused again while kept out of', () => {
+    const occupied = withWorm();
+    let replans = 0;
+    // The session's window, as `Errands` keeps it: kept out of once refused for now.
+    const kept = new Set<string>();
+    const { walker, sent, notices } = walkerOn({
+      stateNow: () => occupied,
+      refused: (from, direction) => {
+        kept.add(`${from}|${direction}`);
+      },
+      keptOutForNow: (from, direction) => kept.has(`${from}|${direction}`),
+      replan: () => {
+        replans += 1;
+        return HOLE;
+      }
+    });
+    walker.start(HOLE, occupied);
+    vi.advanceTimersByTime(10 * (TUNING.walk.holdMs + 50));
+    expect(moves(sent)).toEqual([]);
+    // Positive control: the first refusal re-planned; the next ended it.
+    expect(replans).toBe(1);
+    expect(walker.walking).toBe(false);
+    expect(notices.join('\n')).toContain(
+      t('automation.walk.roomCommandStuck', { command: 'go hole' })
+    );
+  });
+
   // Mutant: every gated room command retried, whatever its check.
   it('gives a level check up on its first refusal', () => {
     const calm = at(1, 1);

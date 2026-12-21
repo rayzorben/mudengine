@@ -9788,6 +9788,7 @@ automation:
     notRestingHere: 'Not resting at {stop}: the loop never rests there, so it walks on to rest elsewhere.'
     avoidedThrough: 'No way round {rooms}, so the loop walks through.'
     waitingForSheet: 'Waiting to read your character before walking to {stop}: {why}.'
+    clearingForWayOn: 'The way on from {room} works only with no monster in the room, so the loop fights here.'
     reasonStopBefore: 'stopped before {stop}, as the loop says; press Resume to go in'
     reasonLeftRealm: the character left the realm
     reasonLowExp: the exp rate dropped to {rate}/hr, below the {floor}/hr minimum
@@ -10634,6 +10635,7 @@ automation:
     reasonTimeout: nothing came back after {command}
     # Todo 65: a room command's own check refused it; once more after a beat, then another way.
     roomCommandRetry: The game would not run {command} here yet; trying it once more.
+    roomCommandStuck: The game still would not run {command} here, and there is no other way.
     chanceTry: '{command} only works some of the time (about one try in {expected}); saying it
       until it does.'
     chanceGaveUp: '{command} did not work after {count} tries; taking another way.'
