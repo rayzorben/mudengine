@@ -42,6 +42,21 @@ describe("an item's strip of facts", () => {
     expect(keys(chalice)).toEqual(['slot', 'weight', 'level', 'gate-98', 'classes']);
   });
 
+  it('states how many the realm allows of a limited item, after its level', () => {
+    const shield = itemStrip({ ...chalice, limit: 3 }, null, names, t);
+    expect(shield.map((fact) => fact.key)).toEqual([
+      'slot',
+      'weight',
+      'level',
+      'limit',
+      'gate-98',
+      'classes'
+    ]);
+    expect(shield.find((fact) => fact.key === 'limit')?.text).toBe(
+      'cards.reference.item.strip.limit 3'
+    );
+  });
+
   it('counts a long class list and names a short one', () => {
     const strip = itemStrip(chalice, null, names, t);
     expect(strip.find((fact) => fact.key === 'classes')?.text).toBe(

@@ -4985,6 +4985,7 @@ cards:
       strip:
         weight: 'Weight {weight}'
         level: 'Level {level}'
+        limit: 'Limit {count}'
         classes: '{count} classes'
         races: '{count} races'
       acquireLabel: Get it

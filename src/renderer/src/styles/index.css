@@ -15773,6 +15773,12 @@ button.gear-tile[data-missing='true'] {
   text-transform: none;
 }
 
+/* The realm holds only so many of a limited item, so its count is tinted apart. */
+.item-strip > .chip[data-fact='limit'] {
+  background: color-mix(in srgb, var(--pending) var(--tone), transparent);
+  color: var(--pending);
+}
+
 .item-strip > .chip[data-failed] {
   background: color-mix(in srgb, var(--danger) var(--tone), transparent);
   color: var(--danger);

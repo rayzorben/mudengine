@@ -1,6 +1,7 @@
 /**
  * The strip of facts over an item's faces: where it is worn, its figure and
- * weight, and every gate on who may use it, with the one this character fails
+ * weight, how many the realm allows where it limits them (`Items.Limit`, on
+ * MajorMUD), and every gate on who may use it, with the one this character fails
  * marked. Pure, so the Reference card and the slide-out read one answer. See
  * `mudengine-ui` › `parts/tables.md`.
  */
@@ -80,6 +81,13 @@ export function itemStrip(
       key: 'level',
       text: t('cards.reference.item.strip.level', { level: item.minLevel }),
       failed: failedBy('level')
+    });
+  }
+  if (item.limit !== undefined) {
+    facts.push({
+      key: 'limit',
+      text: t('cards.reference.item.strip.limit', { count: item.limit }),
+      failed: null
     });
   }
   // The other gates in the realm's own words, as Effects drew them.
