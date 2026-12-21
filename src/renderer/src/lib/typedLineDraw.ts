@@ -18,6 +18,7 @@ import { RESTORE_CURSOR as RESTORE, SAVE_CURSOR as SAVE } from './console';
 import { visible } from './localEcho';
 import { drawnBelow, terminalSurface, type NoticeSurface } from './screenNotices';
 import { unstamped } from '@shared/stamps';
+import { withoutSgr } from '@shared/template';
 
 /** A buffer line that keeps its place as the console scrolls. */
 export interface LineMark {
@@ -38,8 +39,8 @@ export function typedLineSurface(term: Terminal): TypedLineSurface {
 }
 
 export interface TypedLineDraw {
-  /** The kept line as it is now; `entered` when the line before it was just sent. */
-  show(text: string, entered: boolean): void;
+  /** The kept line as it is now, with the cursor `caret` characters in; `entered` when the line before it was just sent. */
+  show(text: string, entered: boolean, caret: number): void;
   /** Before anything else is written: take the line off the screen. False when none is drawn or kept, and nothing was asked of the writer. */
   lift(): boolean;
   /** After it, where `lift` answered true: draw the line where the cursor was left. */
@@ -57,10 +58,27 @@ const ERASE_BELOW = '\x1b[J';
 /** The cursor to screen row `y`, from 0, in the column it is in. */
 const toRow = (y: number): string => `\x1b[${y + 1}d`;
 
-/** Where the line is drawn: the row its first cell is on, and the statline drawn before it, if any. */
+/** Where the line is drawn: the row its first cell is on, the statline drawn before it, if any, and the column its text starts in. */
 interface Drawn {
   readonly mark: LineMark;
   readonly lead: string;
+  /** From the saved row's start, so past the screen's width where the statline wrapped. */
+  readonly start: number;
+}
+
+/**
+ * The cursor from the end of a line just written back to `caret` characters
+ * into it, by rows up and a column, so a line that wrapped or scrolled the
+ * screen needs nothing of where it was drawn but its starting column.
+ * xterm leaves a row filled to its last cell with the cursor on that cell.
+ */
+function caretMoves(start: number, length: number, caret: number, columns: number): string {
+  if (caret >= length) return '';
+  const end = start + length;
+  const endRow = end % columns === 0 ? end / columns - 1 : Math.floor(end / columns);
+  const target = start + caret;
+  const up = endRow - Math.floor(target / columns);
+  return `${up > 0 ? `\x1b[${up}A` : ''}\x1b[${(target % columns) + 1}G`;
 }
 
 export function typedLineDraw(
@@ -78,6 +96,7 @@ export function typedLineDraw(
 
   /* As parsed: what is on the screen now. */
   let text = '';
+  let caret = 0;
   let drawn: Drawn | null = null;
   /** What is drawn is a line already sent; the line kept since is drawn once it goes. */
   let sent = false;
@@ -104,19 +123,25 @@ export function typedLineDraw(
       // A screen the realm drew with the cursor has rows under it that the erase would clear.
       // Mid-line with no statline before the cursor, the realm is still printing.
       const lead = prompt ? '' : screen.cursorX === 0 ? statline : null;
-      if (lead !== null) at = { mark: screen.mark(), lead };
+      if (lead !== null) {
+        const start = screen.cursorX + [...withoutSgr(lead)].length;
+        at = { mark: screen.mark(), lead, start };
+      }
     }
     if (at !== null && text === '') {
       at.mark.dispose();
       at = null;
     }
-    if (at !== null) bytes += `${SAVE}${at.lead}${text}`;
+    if (at !== null) {
+      const length = [...text].length;
+      bytes += `${SAVE}${at.lead}${text}${caretMoves(at.start, length, caret, screen.columns)}`;
+    }
     drawn = at;
     if (bytes !== '') screen.write(bytes);
   };
 
   return {
-    show: (next, entered) => {
+    show: (next, entered, nextCaret) => {
       handed = next;
       const prompt = atStatline;
       if (entered) {
@@ -134,6 +159,7 @@ export function typedLineDraw(
       }
       settled(() => {
         text = next;
+        caret = nextCaret;
         if (entered && drawn !== null) sent = true;
         if (!sent) redraw(prompt);
       });

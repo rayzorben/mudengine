@@ -6,7 +6,7 @@ const STATLINE = '\x1b[0;36m[HP=36/MA=8]:\x1b[0m';
 
 /** A line at a statline, with every byte it has sent. */
 function atStatline(limit = 250) {
-  const line = new TypedLine(limit);
+  const line = new TypedLine(limit, 100);
   line.arrived(`Obvious exits: north\r\n${STATLINE}`, true);
   let sent = '';
   return {
@@ -49,10 +49,10 @@ describe('a line typed at the statline', () => {
     expect(sent()).toBe('');
   });
 
-  it('drops an arrow while a line is kept, and a key past the limit', () => {
+  it('drops a function key while a line is kept, and a key past the limit', () => {
     const { line, type, sent } = atStatline(3);
     type('abcd');
-    type('\x1b[A');
+    type('\x1bOP');
     expect(line.line).toBe('abc');
     expect(sent()).toBe('');
   });
@@ -85,15 +85,24 @@ describe('a line typed at the statline', () => {
 });
 
 describe('a key with no line kept', () => {
-  it('is sent as typed when it is an Enter, an erase, an arrow or a control key', () => {
+  it('is sent as typed when it is an Enter, an erase, a function key or a control key', () => {
     const { line, type, sent } = atStatline();
-    for (const key of ['\r', '\x7f', '\x1b[A', '\x1b', '\x03']) type(key);
-    expect(sent()).toBe('\r\x7f\x1b[A\x1b\x03');
+    for (const key of ['\r', '\x7f', '\x1bOP', '\x1b', '\x03']) type(key);
+    expect(sent()).toBe('\r\x7f\x1bOP\x1b\x03');
     expect(line.line).toBe('');
   });
 
+  it('is an arrow kept from the realm at the statline, and sent at a menu', () => {
+    const { line, type, sent } = atStatline();
+    for (const key of ['\x1b[A', '\x1b[B', '\x1b[D', '\x1b[C']) type(key);
+    expect(sent()).toBe('');
+    line.arrived('(N)onstop, (Q)uit, or (C)ontinue?', false);
+    type('\x1b[A');
+    expect(sent()).toBe('\x1b[A');
+  });
+
   it('is sent as typed at a prompt that is not a statline', () => {
-    const line = new TypedLine(250);
+    const line = new TypedLine(250, 100);
     line.arrived('Enter your password: ', false);
     expect(line.typed('s')).toEqual({ send: 's', entered: false });
     expect(line.line).toBe('');
@@ -128,6 +137,139 @@ describe('a key with no line kept', () => {
     line.arrived('\x1b[0m', false);
     type('z');
     expect(line.line).toBe('z');
+  });
+});
+
+/* Ray, 2026-12-21: Up recalled on Paradigm (the realm's own, automation's commands included) and not on MajorMUD. */
+describe('Up and Down at the statline', () => {
+  const UP = '\x1b[A';
+  const DOWN = '\x1b[B';
+
+  it("recall the player's own lines, newest first, on any realm", () => {
+    const { line, type, sent } = atStatline();
+    type('look\r');
+    type('cast mmis\r');
+    type(UP);
+    expect(line.line).toBe('cast mmis');
+    expect(line.caret).toBe(9);
+    type(UP);
+    expect(line.line).toBe('look');
+    // Up stops at the oldest line.
+    type(UP);
+    expect(line.line).toBe('look');
+    type(DOWN);
+    expect(line.line).toBe('cast mmis');
+    // Down past the newest empties the line.
+    type(DOWN);
+    expect(line.line).toBe('');
+    expect(sent()).toBe('look\rcast mmis\r');
+  });
+
+  it('remember only lines entered here, once when entered twice running', () => {
+    const { line, type } = atStatline();
+    type('y\r');
+    type('y\r');
+    type('n\r');
+    type(UP);
+    type(UP);
+    expect(line.line).toBe('y');
+    type(UP);
+    expect(line.line).toBe('y');
+  });
+
+  it('send a recalled line as edited, and leave the history on a typed key', () => {
+    const { line, type, sent } = atStatline();
+    type('cast mmis\r');
+    type(UP);
+    type('\x7f\x7f\x7f\x7fbolt');
+    expect(line.line).toBe('cast bolt');
+    // Typing left the history: the line is the player's own again, and Down has nothing newer.
+    type(DOWN);
+    expect(line.line).toBe('cast bolt');
+    expect(type('\r').send).toBe('cast bolt\r');
+    expect(sent()).toBe('cast mmis\rcast bolt\r');
+  });
+
+  it('keep at most the limit', () => {
+    const line = new TypedLine(250, 2);
+    line.arrived(STATLINE, true);
+    for (const said of ['a\r', 'b\r', 'c\r']) line.typed(said);
+    for (const key of [UP, UP, UP]) line.typed(key);
+    expect(line.line).toBe('b');
+  });
+});
+
+describe('the caret in a kept line', () => {
+  it('moves with Left and Right, and a key goes in where it is', () => {
+    const { line, type } = atStatline();
+    type('cat mmis');
+    for (let left = 0; left < 6; left += 1) type('\x1b[D');
+    expect(line.caret).toBe(2);
+    type('s');
+    expect(line.line).toBe('cast mmis');
+    expect(line.caret).toBe(3);
+    type('\x1b[C');
+    expect(line.caret).toBe(4);
+  });
+
+  it('goes to either end with Home and End, in every form xterm sends them', () => {
+    const { line, type } = atStatline();
+    type('look');
+    for (const home of ['\x1b[H', '\x1bOH', '\x1b[1~', '\x1b[7~']) {
+      type('\x1b[F');
+      type(home);
+      expect(line.caret).toBe(0);
+    }
+    for (const end of ['\x1b[F', '\x1bOF', '\x1b[4~', '\x1b[8~']) {
+      type('\x1b[H');
+      type(end);
+      expect(line.caret).toBe(4);
+    }
+  });
+
+  it('moves a word at a time with Ctrl or Alt held', () => {
+    const { line, type } = atStatline();
+    type('gos  hello there');
+    type('\x1b[1;5D');
+    expect(line.caret).toBe('gos  hello '.length);
+    type('\x1b[1;5D');
+    expect(line.caret).toBe('gos  '.length);
+    type('\x1b[1;3D');
+    expect(line.caret).toBe(0);
+    type('\x1b[1;5C');
+    expect(line.caret).toBe('gos'.length);
+    type('\x1b[1;5C');
+    expect(line.caret).toBe('gos  hello'.length);
+    // Option with an arrow on a Mac.
+    type('\x1bb');
+    expect(line.caret).toBe('gos  '.length);
+    type('\x1bf');
+    expect(line.caret).toBe('gos  hello'.length);
+  });
+
+  it('erases before itself with Backspace and after itself with Delete', () => {
+    const { line, type } = atStatline();
+    type('look');
+    type('\x1b[D');
+    type('\x1b[D');
+    type('\x7f');
+    expect(line.line).toBe('lok');
+    expect(line.caret).toBe(1);
+    type('\x1b[3~');
+    expect(line.line).toBe('lk');
+    type('\x1b[H');
+    type('\x7f');
+    expect(line.line).toBe('lk');
+  });
+
+  it('does not move past either end', () => {
+    const { line, type } = atStatline();
+    type('n');
+    type('\x1b[C');
+    expect(line.caret).toBe(1);
+    type('\x1b[D');
+    type('\x1b[D');
+    expect(line.caret).toBe(0);
   });
 });
 

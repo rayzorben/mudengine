@@ -3731,6 +3731,11 @@ const TUNING_DEFAULTS = {
      */
     typedLineMaxChars: 250,
     /**
+     * Lines the console remembers for its Up arrow (`lib/typedLine.ts`): lines
+     * the player entered at the statline, never automation's commands.
+     */
+    typedLineHistoryLimit: 100,
+    /**
      * How long a room search waits after the last keystroke, and the shortest
      * query worth running.
      *

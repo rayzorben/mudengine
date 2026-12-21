@@ -52,8 +52,8 @@ export interface TerminalHandle {
   write(chunk: StreamChunk): void;
   /** Draws what the console guessed the realm will echo, in order with its output (`lib/localEcho.ts`). */
   echo(text: string): void;
-  /** The line kept until Enter as it is now, drawn on the last row; `entered` when the one before it was just sent (`lib/typedLineDraw.ts`). */
-  typedLine(text: string, entered: boolean): void;
+  /** The line kept until Enter as it is now, drawn on the last row with the cursor at `caret`; `entered` when the one before it was just sent (`lib/typedLineDraw.ts`). */
+  typedLine(text: string, entered: boolean, caret: number): void;
   /** Lines already written, marked anew (`Push.marks`): drawn once what came before is parsed. */
   marks(changes: readonly MarkChange[]): void;
   /**

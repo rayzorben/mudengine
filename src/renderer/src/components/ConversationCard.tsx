@@ -17,6 +17,7 @@ import Select from './Select';
 import { watchSize } from '../lib/dom';
 import { keepFocus } from '../lib/focus';
 import { t } from '../lib/i18n';
+import { recalled, remembered } from '../lib/lineHistory';
 import NamedText from './NamedText';
 import type { NameIndex } from '../lib/names';
 import { isKnownPlayer, PlayerName } from '../lib/players';
@@ -609,10 +610,7 @@ function Composer({ picker, send, macro, queued, drop, kept }: ComposerProps) {
     setTyping((was) => ({
       draft: '',
       at: -1,
-      history:
-        was.history[0] === draft
-          ? was.history
-          : [draft, ...was.history].slice(0, tuning().talkHistoryLimit)
+      history: remembered(was.history, draft, tuning().talkHistoryLimit)
     }));
   };
 
@@ -630,7 +628,7 @@ function Composer({ picker, send, macro, queued, drop, kept }: ComposerProps) {
    * a line recalled to be edited is nearly always edited at its end.
    */
   const recall = (step: 1 | -1): void => {
-    const next = Math.min(Math.max(at + step, -1), history.length - 1);
+    const next = recalled(at, step, history.length);
     if (next === at) return;
     setTyping((was) => ({ ...was, at: next, draft: next < 0 ? '' : (history[next] ?? '') }));
     requestAnimationFrame(() => {

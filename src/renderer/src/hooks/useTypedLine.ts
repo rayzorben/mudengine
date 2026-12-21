@@ -30,18 +30,21 @@ export function useTypedLine(
   const out = useRef(send);
   out.current = send;
   return useMemo(() => {
-    const line = new TypedLine(tuning().typedLineMaxChars);
+    const line = new TypedLine(tuning().typedLineMaxChars, tuning().typedLineHistoryLimit);
     return {
       input: (data) => {
         if (!on.current) {
           const kept = line.release();
-          if (kept !== '') handle.current?.typedLine('', false);
+          if (kept !== '') handle.current?.typedLine('', false, 0);
           out.current(kept + data);
           return;
         }
         const before = line.line;
+        const caret = line.caret;
         const { send: bytes, entered } = line.typed(data);
-        if (entered || line.line !== before) handle.current?.typedLine(line.line, entered);
+        if (entered || line.line !== before || line.caret !== caret) {
+          handle.current?.typedLine(line.line, entered, line.caret);
+        }
         if (bytes !== '') out.current(bytes);
       },
       arrived: (chunk) => line.arrived(chunk.text, chunk.prompt === true),
