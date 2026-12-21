@@ -57,6 +57,7 @@ import {
   ARMOUR_TYPE,
   WEAPON_CLASS,
   WEAPON_TYPE,
+  WEAPON_WORN,
   WORN_SLOT,
   bareName,
   itemInvocation,
@@ -2626,7 +2627,7 @@ function readHandovers(raw: unknown): ItemHandover[] {
  * correction to `shared/items.ts` reaches a realm converted before it without a
  * rebuild. Every field is optional and absent means the realm does not say;
  * a zero in the file was already left out at build time, so nothing here has
- * to decide whether zero is a fact.
+ * to decide whether zero is a fact, except a weapon's slot (below).
  */
 function readItemKind(record: Record<string, unknown>, item: WorldItem): void {
   const type = Number(record['type']);
@@ -2634,7 +2635,16 @@ function readItemKind(record: Record<string, unknown>, item: WorldItem): void {
   const kind = itemKind(type);
   if (kind !== null) item.kind = kind;
 
-  const worn = Number(record['worn']);
+  /*
+   * A weapon that states no slot goes in the weapon hand. MajorMUD v1.11p's
+   * export leaves `Worn` at 0 on 340 of its 341 weapons, Paradigm's states 1
+   * on all 475, and the wire shows MajorMUD weapons worn `(Weapon Hand)`
+   * (issue 24's report; `huntIndex` reads `ItemType` 1 as wearable too).
+   * Read as stated, a carried MajorMUD weapon had no slot and the Gear page
+   * called it "not carried".
+   */
+  const stated = Number(record['worn']);
+  const worn = kind === 'weapon' && !(stated > 0) ? WEAPON_WORN : stated;
   if (Number.isInteger(worn) && worn > 0) item.worn = worn;
   const slot = Number.isInteger(worn) ? WORN_SLOT[worn] : undefined;
   if (slot !== undefined) item.slot = slot;

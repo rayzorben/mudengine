@@ -779,7 +779,9 @@ export interface WorldItem {
   /**
    * The realm's `Worn` code itself, kept so that a listing which names this
    * item and its slot can teach what the server prints for the code
-   * (`shared/lore.ts`, `SlotLoreEntry`). Absent when the realm records none.
+   * (`shared/lore.ts`, `SlotLoreEntry`). Absent when the realm records none,
+   * except that a weapon recording none reads as 1, the weapon hand
+   * (`readItemKind`).
    */
   worn?: number;
   /** Only for a weapon: the numbers that decide whether to swing it. */

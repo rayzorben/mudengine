@@ -599,6 +599,12 @@ describe('reading an item kind back off disk', () => {
             worn: 1,
             wpn: { min: 2, max: 12, spd: 1200, str: 30, kind: 1 }
           },
+          {
+            id: 745,
+            n: 'blades of balance',
+            type: 1,
+            wpn: { min: 8, max: 32, spd: 2100, str: 50, kind: 3 }
+          },
           { id: 336, n: 'padded boots', type: 0, worn: 5, arm: { ac: 10, dr: 1, kind: 1 } },
           { id: 500, n: 'scroll of flash', type: 9, uses: 1 },
           { id: 7, n: 'brass key' },
@@ -633,6 +639,12 @@ describe('reading an item kind back off disk', () => {
         kind: 1
       }
     });
+  });
+
+  // MajorMUD v1.11p's export states no `Worn` on any weapon (issue 24).
+  it('puts a weapon that states no slot in the weapon hand', () => {
+    expect(graph.item(745)).toMatchObject({ kind: 'weapon', slot: 'Weapon Hand', worn: 1 });
+    expect(graph.itemsWornIn(1).map((item) => item.name)).toContain('blades of balance');
   });
 
   it('names armour, its slot and its material', () => {
