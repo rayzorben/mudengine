@@ -140,6 +140,10 @@ function bankActions(wealth: number | null, bankBalance: number | null): Termina
   return actions;
 }
 
+/** The room's commands the line has room for, as buttons or as text: the cap `actionsFor` keeps. */
+export const shownRoomCommands = (commands: readonly string[]): string[] =>
+  commands.slice(0, tuning().session.roomActions);
+
 export function actionsFor(
   kind: ShopKind | undefined,
   commands: readonly string[],

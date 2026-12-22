@@ -291,6 +291,13 @@ export interface TerminalMark {
    * take is worse than no button — it broadcasts the text to the room.
    */
   actions?: TerminalAction[];
+  /**
+   * The room's own commands (`go manhole`), written after the line as text
+   * where nothing on it can be pressed: a room looked into with `l n`, and a
+   * room left behind in the backscroll. On the room stood in they are among
+   * `actions`, and the console draws those instead.
+   */
+  roomCommands?: string[];
   /** Glyphs inside the line, on a line the client drew (`ui.rewrites`). */
   inline?: InlineGlyph[];
   /**

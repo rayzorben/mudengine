@@ -17,7 +17,8 @@ const BANK: TerminalMark = {
 const GLYPH: TerminalMark = { icon: 'bank', label: 'Bank of Godfrey' };
 const GRATE: TerminalMark = {
   label: 'Sewer Grate',
-  actions: [{ label: 'go manhole', title: 'go manhole', commands: ['go manhole'] }]
+  actions: [{ label: 'go manhole', title: 'go manhole', commands: ['go manhole'] }],
+  roomCommands: ['go manhole']
 };
 
 let dir = '';
@@ -154,9 +155,12 @@ describe('the marks of the lines in a console', () => {
     ]);
     await vi.waitFor(() => expect(rows()).toHaveLength(2));
     const next = book();
-    // The buttons go and the room stays, on a plain room with nothing drawn as well.
+    // The buttons go, the commands stay as text, and the room stays, on a plain room as well.
     expect(next.marks.painted([grate, road])).toEqual([
-      { id: grate, mark: { label: 'Sewer Grate', room: { map: 1, room: 11 } } },
+      {
+        id: grate,
+        mark: { label: 'Sewer Grate', roomCommands: ['go manhole'], room: { map: 1, room: 11 } }
+      },
       { id: road, mark: { label: 'North Road', room: { map: 1, room: 20 } } }
     ]);
   });

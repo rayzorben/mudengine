@@ -22662,12 +22662,9 @@ tr:hover .row-action.worn,
  * box rather than `--control-h` — the same trap `button.lookup` fell into,
  * where a 32px control around 12px of text made the pack look double-spaced.
  */
-.terminal-action {
-  background: color-mix(in srgb, var(--accent) var(--tone-weak), transparent);
+.terminal-chip {
   border: var(--rule) solid color-mix(in srgb, var(--accent) var(--tone), transparent);
   border-radius: var(--r-chip);
-  color: var(--accent);
-  cursor: pointer;
   font-family: var(--font-mono);
   font-size: var(--font-micro);
   /*
@@ -22679,10 +22676,16 @@ tr:hover .row-action.worn,
   max-height: 100%;
   padding: 0 5px;
   pointer-events: auto;
+  white-space: nowrap;
+}
+
+.terminal-action {
+  background: color-mix(in srgb, var(--accent) var(--tone-weak), transparent);
+  color: var(--accent);
+  cursor: pointer;
   transition:
     background var(--dur-tint) linear,
     border-color var(--dur-tint) linear;
-  white-space: nowrap;
 }
 
 .terminal-action:hover {
@@ -22693,6 +22696,15 @@ tr:hover .row-action.worn,
 .terminal-action:focus-visible {
   outline: var(--focus-ring) solid var(--accent);
   outline-offset: 1px;
+}
+
+/*
+ * A room's command where it cannot be pressed: the button's shape with no
+ * fill, so it reads as words the room takes and not as a control.
+ */
+.terminal-room-command {
+  color: var(--text-lo);
+  cursor: default;
 }
 
 .terminal-mark svg {

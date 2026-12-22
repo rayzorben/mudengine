@@ -2016,6 +2016,7 @@ terminal:
     depositAll: Deposit All
     depositAllTitle: Check your cash and deposit all of it in this bank
     commandTitle: 'Type {command} here'
+    roomCommandTitle: 'This room takes {command}. Type it once you are standing there.'
     withdrawAll: Withdraw All
     withdrawAllTitle: Withdraw all coins from this bank ({amount} copper)
   contextMenu:

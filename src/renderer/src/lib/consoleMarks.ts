@@ -25,6 +25,7 @@ import type {
 } from '@shared/types';
 import type { RoomReference } from '@shared/world';
 import { shownRows } from './consoleShown';
+import { t } from './i18n';
 
 /**
  * What a button beside a line can do: type, or ask main to act. Two callbacks,
@@ -176,10 +177,13 @@ function decorate(
     const decoration = inlineGlyph(term, marker, glyph, dress);
     if (decoration) drawn.push(decoration);
   }
-  if (mark.actions?.length) {
-    const buttons = actionButtons(term, marker, mark.actions, from, dress);
-    if (buttons) drawn.push(buttons);
-  }
+  const { actions, roomCommands } = mark;
+  const row = actions?.length
+    ? chipRow(term, marker, from, () => actions.map((action) => actionButton(action, dress)))
+    : roomCommands?.length
+      ? chipRow(term, marker, from, () => roomCommands.map(roomCommandWord))
+      : undefined;
+  if (row) drawn.push(row);
   return drawn;
 }
 
@@ -224,39 +228,55 @@ function inlineGlyph(
 }
 
 /**
- * The buttons after a marked line's text and glyph, on the decoration layer
- * so nothing the server laid out moves. The width is stated in cells and
- * xterm places it from its own measured cell size, so no pixel constant. A
- * press sends the realm's own commands down the path a keystroke takes, or
- * names an action for main to run.
+ * The row after a marked line's text and glyph, on the decoration layer so
+ * nothing the server laid out moves. The width is stated in cells and xterm
+ * places it from its own measured cell size, so no pixel constant.
  */
-function actionButtons(
+function chipRow(
   term: Terminal,
   marker: IMarker,
-  actions: readonly TerminalAction[],
   from: number,
-  press: MarkPress
+  chips: () => HTMLElement[]
 ): IDecoration | undefined {
   const width = Math.max(1, term.cols - from);
   const decoration = term.registerDecoration({ marker, x: from, width });
   decoration?.onRender((element) => {
-    if (element.dataset['actions'] === 'true') return;
-    element.dataset['actions'] = 'true';
+    if (element.dataset['chips'] === 'true') return;
+    element.dataset['chips'] = 'true';
     element.classList.add('terminal-actions');
-    for (const action of actions) {
-      const button = document.createElement('button');
-      button.type = 'button';
-      button.className = 'terminal-action';
-      button.textContent = action.label;
-      button.title = action.title;
-      // Clicked but never typed into: the caret stays where it was.
-      button.addEventListener('mousedown', (event) => event.preventDefault());
-      button.addEventListener('click', () => {
-        if (action.act !== undefined) press.act(action.act);
-        else for (const command of action.commands) press.send(command);
-      });
-      element.append(button);
-    }
+    element.append(...chips());
   });
   return decoration;
+}
+
+/**
+ * A button on the room stood in. A press sends the realm's own commands down
+ * the path a keystroke takes, or names an action for main to run.
+ */
+function actionButton(action: TerminalAction, press: MarkPress): HTMLElement {
+  const button = document.createElement('button');
+  button.type = 'button';
+  button.className = 'terminal-chip terminal-action';
+  button.textContent = action.label;
+  button.title = action.title;
+  // Clicked but never typed into: the caret stays where it was.
+  button.addEventListener('mousedown', (event) => event.preventDefault());
+  button.addEventListener('click', () => {
+    if (action.act !== undefined) press.act(action.act);
+    else for (const command of action.commands) press.send(command);
+  });
+  return button;
+}
+
+/**
+ * A room's command as text where it cannot be pressed: a room looked into,
+ * or one the character has left. Pressing it there would send it into the
+ * room the character stands in, where it is said out loud.
+ */
+function roomCommandWord(command: string): HTMLElement {
+  const word = document.createElement('span');
+  word.className = 'terminal-chip terminal-room-command';
+  word.textContent = command;
+  word.title = t('terminal.actions.roomCommandTitle', { command });
+  return word;
 }

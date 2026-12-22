@@ -9,7 +9,7 @@
  */
 import type { CharacterTracker } from '../parse/CharacterTracker';
 import type { WorldGraph } from '../world/WorldGraph';
-import { actionsFor } from './actions';
+import { actionsFor, shownRoomCommands } from './actions';
 import { enteredBy, LostLines, type Entered } from './LostLines';
 import type { LineMarks } from './MarkBook';
 import { pressless } from './markFile';
@@ -87,10 +87,11 @@ export class Marks {
    * sends a command the room does not take, and an unrecognised command on
    * this server is *said out loud* to everybody standing in it.
    *
-   * A peeked room gets the glyph and no buttons, and never becomes the live
-   * line: `l n` prints the neighbour in full and nothing in it says the
-   * character is not standing there; pressing a neighbour's button would send
-   * its command into the room the character is actually in.
+   * A peeked room gets the glyph and its commands as text, no buttons, and
+   * never becomes the live line: `l n` prints the neighbour in full and
+   * nothing in it says the character is not standing there; pressing a
+   * neighbour's button would send its command into the room the character is
+   * actually in.
    *
    * `closed` is the listing the line ended: an exit list the server wrapped
    * is read on its last line, whose own block is `unknown`.
@@ -174,7 +175,7 @@ export class Marks {
     this.book.change([{ id: live.id, mark: live.mark }]);
   }
 
-  /** The live line's buttons off; its glyph is a label, sends nothing, and stays, as does its room. */
+  /** The live line's buttons off; its glyph and the room's commands stay as text, as does its room. */
   private retire(): void {
     const live = this.live;
     this.live = null;
@@ -204,19 +205,16 @@ export class Marks {
         ? undefined
         : banks.find((held) => bankKey(held.name) === bankKey(place.shop))) ??
       banks.find((held) => bankKey(held.name) === bankKey(name));
+    const commands = shownRoomCommands(this.world?.roomCommandsAmong(rooms) ?? []);
     const actions = peek
       ? []
-      : actionsFor(
-          kind,
-          this.world?.roomCommandsAmong(rooms) ?? [],
-          this.tracker.current.inventory.wealth,
-          vault?.copper ?? null
-        );
-    if (!kind && actions.length === 0) return null;
+      : actionsFor(kind, commands, this.tracker.current.inventory.wealth, vault?.copper ?? null);
+    if (!kind && actions.length === 0 && commands.length === 0) return null;
     return {
       ...(kind ? { icon: kind } : {}),
       label: place?.shop ?? name,
-      ...(actions.length > 0 ? { actions } : {})
+      ...(actions.length > 0 ? { actions } : {}),
+      ...(commands.length > 0 ? { roomCommands: commands } : {})
     };
   }
 }

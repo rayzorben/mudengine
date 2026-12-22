@@ -69,6 +69,7 @@ function harness() {
   };
   const buttons = (id: string): string[] =>
     (book.painted([id])[0]?.mark?.actions ?? []).map((action) => action.label);
+  const said = (id: string): string[] => book.painted([id])[0]?.mark?.roomCommands ?? [];
   return {
     marks,
     book,
@@ -77,6 +78,7 @@ function harness() {
     standIn,
     exits,
     buttons,
+    said,
     peekNext: () => (peek = true)
   };
 }
@@ -92,9 +94,12 @@ describe('the buttons beside a room name', () => {
     expect(h.buttons(grate)).toEqual([]);
     h.standIn(ROAD);
     expect(h.buttons(road)).toEqual([]);
-    // The buttons come off; the room it was printed for stays, for a click in the backscroll.
+    // The buttons come off; the commands stay as text and the room for a click in the backscroll.
     expect(h.pushed).toContainEqual([
-      { id: grate, mark: { label: 'Sewer Grate', room: { map: 1, room: 10 } } }
+      {
+        id: grate,
+        mark: { label: 'Sewer Grate', roomCommands: ['go manhole'], room: { map: 1, room: 10 } }
+      }
     ]);
   });
 
@@ -152,6 +157,35 @@ describe('the buttons beside a room name', () => {
     const peeked = h.nameLine('Sewer Grate');
     expect(h.buttons(peeked)).toEqual([]);
     expect(h.buttons(grate)).toEqual(['go manhole']);
+  });
+});
+
+describe("a room's commands as text", () => {
+  it('are on a peeked room, which has no buttons', () => {
+    const h = harness();
+    h.peekNext();
+    const peeked = h.nameLine('Sewer Grate');
+    expect(h.buttons(peeked)).toEqual([]);
+    expect(h.said(peeked)).toEqual(['go manhole']);
+  });
+
+  it('stay on a room left behind once its buttons come off', () => {
+    const h = harness();
+    const grate = h.nameLine('Sewer Grate');
+    h.standIn(GRATE);
+    // The positive control: live, the command is a button.
+    expect(h.buttons(grate)).toEqual(['go manhole']);
+    h.nameLine('North Road');
+    h.standIn(ROAD);
+    expect(h.buttons(grate)).toEqual([]);
+    expect(h.said(grate)).toEqual(['go manhole']);
+  });
+
+  it('are never on a peeked name whose rooms disagree', () => {
+    const h = harness();
+    h.peekNext();
+    const drain = h.nameLine('Drain');
+    expect(h.said(drain)).toEqual([]);
   });
 });
 

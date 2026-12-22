@@ -186,19 +186,24 @@ function parsed(line: string): unknown {
 /**
  * A mark as it is kept for the next launch: nothing on it can be pressed.
  * Only the room stood in has live buttons, and a relaunch stands in none of
- * the rooms the backscroll shows, so a kept `go manhole` would be sent into
- * whatever room the character is in. The room a name line was printed for is
- * kept: a click on it opens a route, which sends nothing. Null where nothing
- * is left to draw or route to.
+ * the rooms the backscroll shows, so a kept `go manhole` button would be sent
+ * into whatever room the character is in. The room's commands stay as text,
+ * and the room a name line was printed for is kept: a click on it opens a
+ * route. Neither sends anything. Null where nothing is left to draw or route to.
  */
 export function pressless(mark: TerminalMark): TerminalMark | null {
   const inline = mark.inline?.map(({ x, icon, label }) => ({ x, icon, label }));
-  const drawn = mark.icon !== undefined || (inline !== undefined && inline.length > 0);
+  const { roomCommands } = mark;
+  const drawn =
+    mark.icon !== undefined ||
+    (inline !== undefined && inline.length > 0) ||
+    (roomCommands !== undefined && roomCommands.length > 0);
   if (!drawn && mark.room === undefined) return null;
   return {
     ...(mark.icon !== undefined ? { icon: mark.icon } : {}),
     label: mark.label,
     ...(inline !== undefined ? { inline } : {}),
+    ...(roomCommands !== undefined ? { roomCommands } : {}),
     ...(mark.room !== undefined ? { room: mark.room } : {})
   };
 }
@@ -227,8 +232,9 @@ function asMarkRow(value: unknown): MarkRow | null {
 
 function asTerminalMark(value: unknown): TerminalMark | null {
   if (!isRecord(value) || typeof value['label'] !== 'string') return null;
-  const { icon, actions, inline, room } = value;
+  const { icon, actions, inline, room, roomCommands } = value;
   if (icon !== undefined && !isIcon(icon)) return null;
+  if (roomCommands !== undefined && !isStrings(roomCommands)) return null;
   if (room !== undefined && !isRoomReference(room)) return null;
   if (actions !== undefined && !(Array.isArray(actions) && actions.every(isAction))) return null;
   if (inline !== undefined && !(Array.isArray(inline) && inline.every(isGlyph))) return null;
