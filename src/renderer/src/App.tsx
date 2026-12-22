@@ -1013,6 +1013,7 @@ export default function App() {
           onSelect={showSession}
           onStopRetrying={hangUp}
           onToggleConnection={toggleSessionConnection}
+          panes={arrange}
           profiles={profiles}
           restToFor={restToFor}
           returnFocus={returnFocus}
@@ -1025,8 +1026,7 @@ export default function App() {
 
         {tabSide !== 'top' && !tabsHide && (
           <Splitter
-            // Which way a drag grows the rail; `pane` is where the handle
-            // goes. The two part company the moment the workspace mirrors.
+            // `edge` is the way a drag grows the rail, `pane` where the handle sits.
             edge={tabSide === 'right' ? 'right' : 'left'}
             label={t('splitter.aria.tabRailWidth')}
             measure={measureTabs}

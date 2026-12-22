@@ -46,6 +46,8 @@ export interface Panes {
 /** What the Layout panel reads of the panes and the controls it drives. */
 export interface PaneArrangement {
   panes: readonly SessionId[];
+  /** Whether a pane is left for one more console (`tuning.maxPanes`). */
+  room: boolean;
   flow: PaneFlow;
   /** The character in the focused pane. */
   session: SessionId;
@@ -56,6 +58,7 @@ export interface PaneArrangement {
   /** Keep the focused pane and close the rest. */
   onlyPane(): void;
   closePane(): void;
+  closePaneOf(id: SessionId): void;
   /** How many columns each pane would get `count` across; measures, so only from an event. */
   columnsIfSplit(count: number): number | null;
 }
@@ -105,6 +108,7 @@ export function usePanes(
   }, [panes, paneIds]);
 
   const paneAt = Math.min(focusedPane, Math.max(0, panes.length - 1));
+  const room = panes.length < tuning().maxPanes;
   const session = panes[paneAt] ?? NO_SESSION;
 
   // Nothing is written before the roster arrives, or a reload would forget
@@ -227,7 +231,7 @@ export function usePanes(
    */
   const split = useCallback(
     (flow: PaneFlow, id: SessionId) => {
-      if (panes.length >= tuning().maxPanes || panes.includes(id)) return;
+      if (!room || panes.includes(id)) return;
 
       record(`add=${id} flow=${flow}`);
       if (
@@ -243,7 +247,7 @@ export function usePanes(
       setPaneIds([...panes, id]);
       setFocusedPane(panes.length);
     },
-    [paneFlow, panes, record, refuseNarrowSplit, setPaneFlow]
+    [paneFlow, panes, record, refuseNarrowSplit, room, setPaneFlow]
   );
 
   const addPane = useCallback((id: SessionId) => split(paneFlow, id), [paneFlow, split]);
@@ -278,12 +282,19 @@ export function usePanes(
     [panes.length, record, refuseNarrowSplit, setPaneFlow]
   );
 
-  const closePane = useCallback(() => {
-    if (panes.length < 2) return;
-    record(`close=${session}`);
-    setPaneIds(panes.filter((_, index) => index !== paneAt));
-    setFocusedPane(Math.max(0, paneAt - 1));
-  }, [paneAt, panes, record, session]);
+  /** Take `id` off the screen, the last pane excepted; its tab stays. */
+  const closePaneOf = useCallback(
+    (id: SessionId) => {
+      const at = panes.indexOf(id);
+      if (panes.length < 2 || at < 0) return;
+      record(`close=${id}`);
+      setPaneIds(panes.filter((_, index) => index !== at));
+      setFocusedPane(at > paneAt ? paneAt : Math.max(0, paneAt - 1));
+    },
+    [paneAt, panes, record]
+  );
+
+  const closePane = useCallback(() => closePaneOf(session), [closePaneOf, session]);
 
   const onlyPane = useCallback(() => {
     if (panes.length < 2) return;
@@ -303,6 +314,7 @@ export function usePanes(
   const arrange = useMemo<PaneArrangement>(
     () => ({
       panes,
+      room,
       flow: paneFlow,
       session,
       addPane,
@@ -310,9 +322,22 @@ export function usePanes(
       turnPanes,
       onlyPane,
       closePane,
+      closePaneOf,
       columnsIfSplit
     }),
-    [panes, paneFlow, session, addPane, split, turnPanes, onlyPane, closePane, columnsIfSplit]
+    [
+      panes,
+      room,
+      paneFlow,
+      session,
+      addPane,
+      split,
+      turnPanes,
+      onlyPane,
+      closePane,
+      closePaneOf,
+      columnsIfSplit
+    ]
   );
 
   return {

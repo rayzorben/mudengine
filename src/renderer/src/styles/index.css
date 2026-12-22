@@ -9417,6 +9417,7 @@ button.gear-fold:hover:not(:disabled) {
 
 /* On a button that is nothing but the glyph, it may have the whole box. */
 .tab .edit .icon,
+.tab .place .icon,
 .tab .stop-retrying .icon {
   width: 13px;
   height: 13px;
@@ -10863,6 +10864,7 @@ button.gear-fold:hover:not(:disabled) {
  */
 .tab .dial,
 .tab .stop-retrying,
+.tab .place,
 .tab .edit,
 .tab .close {
   display: grid;
@@ -10960,9 +10962,68 @@ button.gear-fold:hover:not(:disabled) {
 
 .tab .edit:focus-visible,
 .tab .stop-retrying:focus-visible,
+.tab .place:focus-visible,
 .tab .close:focus-visible {
   outline: 2px solid var(--tab-accent);
   outline-offset: 1px;
+}
+
+/*
+ * The keys that move a character (`TabPlaceKeys`, 2026-12-21): always drawn,
+ * quiet until the tab is pointed at or shown, as the pencil is. Each takes the
+ * tint of where it sends the character: its own window, beside, or back.
+ */
+.tab .place {
+  opacity: 0.5;
+}
+
+.tab:hover .place,
+.tab[data-active='true'] .place,
+.tab .place:focus-visible,
+.tab .place[data-place-key='back'] {
+  opacity: 1;
+}
+
+.tab .place:disabled {
+  opacity: 0.3;
+  cursor: default;
+}
+
+/* The empty slot that keeps the controls row one length on the tab showing. */
+.tab .place[data-place-key='none'] {
+  cursor: default;
+}
+
+.tab .place[data-place-key='ownWindow']:hover {
+  background: color-mix(in srgb, var(--marker) var(--tone-strong), transparent);
+  color: var(--text-hi);
+}
+
+.tab .place[data-place-key='beside']:not(:disabled):hover {
+  background: color-mix(in srgb, var(--ok) var(--tone-strong), transparent);
+  color: var(--text-hi);
+}
+
+.tab .place[data-place-key='back'] {
+  background: color-mix(in srgb, var(--accent) var(--tone), transparent);
+  color: var(--text-hi);
+}
+
+.tab .place[data-place-key='back']:hover {
+  background: color-mix(in srgb, var(--accent) var(--tone-strong), transparent);
+}
+
+/* A character in a window of its own: a tab that brings that window forward. */
+.tab.away-tab {
+  background: color-mix(in srgb, var(--marker) var(--tone-weak), transparent);
+}
+
+.tab.away-tab:hover {
+  background: color-mix(in srgb, var(--marker) var(--tone), transparent);
+}
+
+.tab.away-tab .tab-controls {
+  color: var(--marker);
 }
 
 /*

@@ -11,6 +11,9 @@ import Icon from './Icon';
 import LevelWaitingBadge from './LevelWaitingBadge';
 import NewCharacterButton from './NewCharacterButton';
 import RemoteTabs, { type RemoteTabsApi } from './RemoteTabs';
+import AwayTabs from './AwayTabs';
+import TabPlaceKeys from './TabPlaceKeys';
+import { useTabPlaces, type RailPanes, type TabPlacesApi } from '../hooks/useTabPlaces';
 import { useRemoteCharacters } from '../hooks/useRemoteCharacters';
 import type { SharesApi } from '../lib/shares';
 import { reordered } from '../lib/reorder';
@@ -72,7 +75,9 @@ export interface TabRailProps {
   active: SessionId;
   side: RailSide;
   /** Where the circles' portraits come from, and the characters shared with these (`RemoteTabs`). */
-  api: PortraitApi & SharesApi & RemoteTabsApi;
+  api: PortraitApi & SharesApi & RemoteTabsApi & TabPlacesApi;
+  /** This window's panes, for the keys that put a character beside the console or take it out. */
+  panes: RailPanes;
   /** Lead the head with the client's mark (`ui.showLogo`), above the circles; an offered build draws it regardless. */
   showLogo: boolean;
   thresholds: VitalsUiConfig;
@@ -336,6 +341,7 @@ function TabRail({
   active,
   side,
   api,
+  panes,
   showLogo,
   thresholds,
   restToFor,
@@ -366,6 +372,7 @@ function TabRail({
   const sessions = useMemo(() => ownTabs(roster), [roster]);
   const opened = useMemo(() => roster.filter((entry) => entry.remote !== null), [roster]);
   const sharers = useRemoteCharacters(api, sessions);
+  const places = useTabPlaces(api, panes, sessions, profiles);
   /*
    * The rail is the player's arrangement of their characters, exactly as the
    * card rail is their arrangement of what they watch — so it is dragged, and
@@ -552,6 +559,8 @@ function TabRail({
                     }
                   }}
                   onKeyDown={(event) => {
+                    // A key on one of the tab's own keys is that key's press, not a switch.
+                    if (event.target !== event.currentTarget) return;
                     if (event.key === 'Enter' || event.key === ' ') {
                       event.preventDefault();
                       onSelect(session.id);
@@ -761,6 +770,8 @@ function TabRail({
                       thresholds={thresholds.hp}
                     />
 
+                    <TabPlaceKeys places={places} session={session} />
+
                     {/*
                 The character's own settings, one press instead of a menu.
 
@@ -827,6 +838,7 @@ function TabRail({
           stacked={stacked}
           views={views}
         />
+        <AwayTabs api={api} places={places} stacked={stacked} views={views} />
       </div>
     </div>
   );

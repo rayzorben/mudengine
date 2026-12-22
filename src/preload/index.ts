@@ -146,6 +146,7 @@ const api: WireApi = {
   popOut: (session) => ipcRenderer.invoke(Invoke.popOut, session),
   reorderSessions: (order) => ipcRenderer.invoke(Invoke.reorderSessions, order),
   popIn: (session) => ipcRenderer.invoke(Invoke.popIn, session),
+  raiseWindowOf: (session) => ipcRenderer.invoke(Invoke.raiseWindowOf, session),
   gatherWindows: () => ipcRenderer.invoke(Invoke.gatherWindows),
   raiseWindow: () => ipcRenderer.invoke(Invoke.raiseWindow),
 

@@ -161,6 +161,7 @@ const ANSWER_FILLS: { readonly [K in keyof typeof Invoke]: Fill } = {
   reorderSessions: asSent,
   popOut: asSent,
   popIn: asSent,
+  raiseWindowOf: asSent,
   gatherWindows: asSent,
   raiseWindow: asSent,
   getConfig: asSent,

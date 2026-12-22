@@ -127,6 +127,7 @@ export const RELAY_INVOKE: { readonly [K in keyof typeof Invoke]: RelayRule } = 
   reorderSessions: local,
   popOut: refused,
   popIn: refused,
+  raiseWindowOf: refused,
   gatherWindows: local,
   raiseWindow: local,
   getConfig: local,

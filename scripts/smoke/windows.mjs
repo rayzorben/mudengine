@@ -895,7 +895,8 @@ if (jumpShown) {
     JSON.parse(
       (await askWindow(
         page,
-        `JSON.stringify([...document.querySelectorAll('.tab')].map((t) => t.dataset.session))`
+        // The character's own tabs: an away tab names a character in another window.
+        `JSON.stringify([...document.querySelectorAll('.tab[data-session]')].map((t) => t.dataset.session))`
       )) ?? '[]'
     );
   const fresh = after.find((page) => page.id !== target.id);
@@ -922,6 +923,51 @@ if (jumpShown) {
     mainTabs.length === tabsBefore.length - 1,
     'and the window it came from keeps the rest',
     JSON.stringify({ tabsBefore, mainTabs })
+  );
+
+  /*
+   * The tab keys (2026-12-21): the main window lists the character as away,
+   * its back key brings it home, and the window key on a tab sends it out
+   * again. Read off the main window, which is where the keys are.
+   */
+  const listed = async (selector, field) =>
+    JSON.parse(
+      await evaluate(
+        `JSON.stringify([...document.querySelectorAll('${selector}')].map((t) => t.dataset.${field}))`
+      )
+    );
+  const awayTabs = () => listed('[data-away-tab]', 'awayTab');
+  const press = (selector) =>
+    evaluate(`(() => {
+      const key = document.querySelector('${selector}');
+      if (key) key.click();
+      return !!key;
+    })()`);
+  const away = await readUntil(awayTabs, (ids) => ids.length === 1);
+  check(
+    away.length === 1 && away[0] === popOutTabs[0],
+    'the main window lists it as in a window of its own',
+    JSON.stringify({ away, popOutTabs })
+  );
+  await press('[data-away-tab] [data-place-key="back"]');
+  await waitFor(async () => (await pages()).length === 1);
+  check((await pages()).length === 1, "the away tab's back key closes its window");
+  const backHome = await readUntil(
+    () => listed('.tab[data-session]', 'session'),
+    (tabs) => tabs.length === tabsBefore.length
+  );
+  check(
+    backHome.length === tabsBefore.length && (await awayTabs()).length === 0,
+    'and the character has its tab in the main window again',
+    JSON.stringify({ tabsBefore, backHome })
+  );
+  await press('.tab[data-session] [data-place-key="ownWindow"]');
+  await waitFor(async () => (await pages()).length === 2);
+  check((await pages()).length === 2, "a tab's window key opens a window of its own");
+  check(
+    liveSockets.length === socketsBefore,
+    'and the keys touched no socket',
+    `${socketsBefore} -> ${liveSockets.length}`
   );
 
   // And back, which is what makes popping out something somebody will risk.
@@ -977,12 +1023,7 @@ if (jumpShown) {
    * always has here. Waited on the figure actually being asserted, which is
    * the rule the rest of this harness runs on.
    */
-  const homeTabs = async () =>
-    JSON.parse(
-      await evaluate(
-        `JSON.stringify([...document.querySelectorAll('.tab')].map((t) => t.dataset.session))`
-      )
-    );
+  const homeTabs = () => listed('.tab[data-session]', 'session');
   await waitFor(async () => (await homeTabs()).length === tabsBefore.length);
   const home = await homeTabs();
   check(

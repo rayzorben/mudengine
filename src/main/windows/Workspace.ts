@@ -146,6 +146,17 @@ export class Workspace {
     return orphans;
   }
 
+  /**
+   * Whether a character's tab is in a window other than the main one. Never
+   * on a host with one window, which opens none here, nor while no window is
+   * the main one, when there is nothing for it to be away from.
+   */
+  inOwnWindow(session: SessionId): boolean {
+    const main = this.options.mainWindowId();
+    const at = this.windowOf(session);
+    return main !== null && at !== null && at !== main;
+  }
+
   /** Which window a character's tab lives in, or null if none claims it. */
   windowOf(session: SessionId): number | null {
     for (const [windowId, sessions] of this.owned) {

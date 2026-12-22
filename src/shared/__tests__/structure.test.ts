@@ -160,6 +160,7 @@ const CEILINGS: Readonly<Record<string, number>> = {
   // Lowered by the ready effect's comment, condensed as the toolbar's Go To a Room came (2026-12-06).
   // Lowered by the Loops modal's Add To chips, removed (2026-12-07).
   // Lowered by the route panel's comment, condensed as its second read came (2026-12-11).
+  // Held as the rail took the panes for its tab keys, by the rail splitter's comment condensed (2026-12-21).
   'src/renderer/src/App.tsx': 1403,
   // Lowered by the sneak before each step, out whole (`walk/Sneak.ts`), and by
   // the move timing, out whole (`walk/StepTimes.ts`, todo 00).

@@ -1566,6 +1566,7 @@ function profileSummaries(): ProfileSummary[] {
     accent: profile.accent,
     theme: profile.config.ui.theme,
     loaded: host?.has(profile.id) ?? false,
+    ownWindow: workspace?.inOwnWindow(profile.id) ?? false,
     target: profile.target,
     serverName: profile.serverName,
     remotes: profile.config.automation.remotes,
@@ -2778,12 +2779,7 @@ function registerIpc(): void {
    * ran this from a pop-out meant that window, and moving their characters to a
    * window they are not looking at would be the client deciding for them.
    */
-  /*
-   * A window asking to be brought forward, which only ever happens because
-   * somebody clicked a desktop notification about a character in it. Nothing
-   * is refused out loud: a host with no windows to raise is a browser tab,
-   * which raises itself and never reaches this handler.
-   */
+  // A desktop notification clicked; a browser tab raises itself and never asks.
   handle(Invoke.raiseWindow, (caller) => {
     if (platform.windows === null || caller.windowId === -1) return;
     platform.windows.focus(caller.windowId);
@@ -2839,6 +2835,16 @@ function registerIpc(): void {
       platform.windows.close(from);
     }
     platform.windows.focus(main);
+    return null;
+  });
+
+  // An away tab clicked in the main window: the character's own window comes forward.
+  handle(Invoke.raiseWindowOf, (_caller, session: SessionId) => {
+    if (platform.windows === null) return t('app.window.noSecondWindow');
+    if (!workspace || !host?.has(session)) return t('app.profiles.noSuchCharacter');
+    const at = workspace.windowOf(session) ?? platform.mainWindowId();
+    if (at === null) return t('app.window.noMainWindow');
+    platform.windows.focus(at);
     return null;
   });
   handle(Invoke.listProfiles, () => profileSummaries());

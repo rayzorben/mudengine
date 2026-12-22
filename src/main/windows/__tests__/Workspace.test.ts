@@ -85,6 +85,20 @@ describe('a character moved to its own window', () => {
     expect(popped().windowOf('thorn')).toBe(2);
   });
 
+  it('says it is in a window of its own, and the main window characters are not', () => {
+    const space = popped();
+    expect(space.inOwnWindow('thorn')).toBe(true);
+    expect(space.inOwnWindow('vaelor')).toBe(false);
+    space.move('thorn', 1);
+    expect(space.inOwnWindow('thorn')).toBe(false);
+  });
+
+  it('says nobody is in a window of their own while no window is the main one', () => {
+    const space = popped();
+    main = null;
+    expect(space.inOwnWindow('thorn')).toBe(false);
+  });
+
   /* A notice printed by a window without the character's tab went into
      whichever tab that window showed (user, 2026-10-06). */
   it("sends the character's notices only to the window holding its tab", () => {

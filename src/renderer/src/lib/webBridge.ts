@@ -267,6 +267,7 @@ export function createWebBridge(onRenewed: () => void, signal: AbortSignal): Ipc
     popOut: (session) => invoke(Invoke.popOut, session),
     reorderSessions: (order) => invoke(Invoke.reorderSessions, order),
     popIn: (session) => invoke(Invoke.popIn, session),
+    raiseWindowOf: (session) => invoke(Invoke.raiseWindowOf, session),
     gatherWindows: () => invoke(Invoke.gatherWindows),
     // The tab is on the viewer's machine and main is not, so raising *this*
     // window means this window. The browser grants it off a notification click.

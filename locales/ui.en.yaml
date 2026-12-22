@@ -2134,6 +2134,16 @@ tabs:
     noControlTooltip: '{name} shares health and room but not remote control'
     offlineTooltip: '{name} is not connected. Open it and press Connect on the status rail to log it back in.'
     closeAria: 'End remote control of {name}'
+  # Moving a character to a window of its own, beside the console showing, and
+  # back again, one key each on its tab (2026-12-21).
+  place:
+    ownWindow: 'Open {characterName} in a window of its own'
+    beside: 'Show {characterName} beside this console'
+    besideFull: 'A window shows {count} consoles at most'
+    unBeside: 'Take {characterName} out from beside this console'
+    backToMain: 'Move {characterName} back to the main window'
+    awayHeading: Own windows
+    awayTooltip: '{characterName} is in a window of its own. Click to bring that window forward.'
   head:
     newCharacterAria: New character
     newCharacterTooltip: New character…

@@ -413,6 +413,12 @@ export interface ProfileSummary {
   theme: ThemePreference;
   /** Whether a session is open for it. */
   loaded: boolean;
+  /**
+   * Whether its tab is in a window of its own rather than the main window's
+   * rail: the main window draws it there as an away tab (`AwayTabs`), and the
+   * tab in its own window offers the way back.
+   */
+  ownWindow: boolean;
   /** Where it connects, for the palette's hint line. */
   target: ConnectionTarget;
   /**
@@ -1044,6 +1050,8 @@ export const Invoke = {
    */
   popOut: 'windows:pop-out',
   popIn: 'windows:pop-in',
+  /** Bring the window holding this character's tab to the front: an away tab clicked. */
+  raiseWindowOf: 'windows:raise-of',
   /**
    * Bring every character back to the asking window, closing the rest.
    *
@@ -1851,6 +1859,7 @@ export interface IpcApi {
   /** Each resolves to why it refused, or null. */
   popOut(session: SessionId): Promise<string | null>;
   popIn(session: SessionId): Promise<string | null>;
+  raiseWindowOf(session: SessionId): Promise<string | null>;
   gatherWindows(): Promise<string | null>;
   /** Bring this window to the front. See the channel. */
   raiseWindow(): Promise<void>;
