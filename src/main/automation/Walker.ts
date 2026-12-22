@@ -103,9 +103,7 @@ export class Walker implements SessionModule {
   private route: Route | null = null;
   private index = 0;
   /**
-   * Steps confirmed on *this journey* before the plan being walked now
-   * (todo 03).
-   *
+   * Steps confirmed on *this journey* before the plan being walked now (todo 03).
    * `index` is the current plan's own count and it resets every time the
    * route is redrawn — a fight, a scatter, a door, a lever errand — so a
    * ninety-five step walk to the Bank of Khazard reported `2 of 15` after the
@@ -222,6 +220,7 @@ export class Walker implements SessionModule {
       walking: () => this.walking,
       quiet: () => this.quiet,
       step: () => this.route?.steps[this.index],
+      plan: () => (this.route === null ? null : { steps: this.route.steps, index: this.index }),
       publish: () => this.publish(),
       stop: (reason, decision) => this.stop(reason, false, decision),
       stepAgain: () => this.sendCurrent(false),

@@ -1529,6 +1529,16 @@ tuning:
     # the same place. A loop plans its next leg within seconds of the fight; a
     # walk much later finds levers that may have reset.
     leverResumeMs: 120000
+    # The chance a lever's way is already open when the walk gets there and
+    # this client did not open it. Below it, the walk goes to the lever before
+    # the door where the turn off costs less than the walk out from the door
+    # and back would. 0 pulls first wherever the turn costs no more than that
+    # walk out and back; 0.5 only where the lever is close.
+    leverOpenChance: 0.1
+    # What being refused at a shut lever way costs, in moves.
+    leverRefusedCost: 2
+    # How many steps before a lever way the walk looks for a room to turn off at.
+    leverTurnSteps: 30
 
     # How long a walk stands at a shut door it could not force before running
     # the whole ladder — open, pick, bash — again.

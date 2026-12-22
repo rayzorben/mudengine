@@ -22,7 +22,7 @@ import { median } from '../../shared/median';
 import { keyJson, minutesMs } from '../../shared/values';
 import { partyFigure, walkersThrough } from '../../shared/barrierHands';
 import { killShare } from '../../shared/company';
-import type { WalkKind } from '../../shared/walk';
+import type { LeverTurn, WalkKind } from '../../shared/walk';
 import { routePricesOf } from '../../shared/walkChoices';
 import { sysGoWaysOf } from '../../shared/sysGo';
 import { t } from '../app/i18n';
@@ -166,6 +166,7 @@ import {
   type RoomId,
   type RoomReference,
   type Route,
+  type RouteStep,
   type RouteFare,
   type TrainerChoice,
   type WorldRoom,
@@ -230,6 +231,7 @@ export type ErrandsWorld = Pick<
   | 'itemSources'
   | 'itemIdNamed'
   | 'lairOf'
+  | 'leversFor'
   | 'itemsNamed'
   | 'lair'
   | 'lairEntities'
@@ -500,6 +502,12 @@ export class Errands implements SessionModule {
    */
   legAs(from: RoomId, to: RoomId, traveller: Traveller, options: RouteOptions = {}): Route | null {
     return this.navigation.leg(from, to, traveller, options);
+  }
+
+  /** Where a walk of this `kind` turns off for a lever before its way, priced as its replans are. */
+  leverTurns(steps: readonly RouteStep[], kind: WalkKind): LeverTurn[] {
+    const to = steps.at(-1)?.to ?? null;
+    return this.navigation.leverTurns(steps, this.travellerFor(kind, this.tracker.current, to));
   }
 
   /** The nearest room `want` accepts from where the character stands (`Navigation.nearestRoom`). */

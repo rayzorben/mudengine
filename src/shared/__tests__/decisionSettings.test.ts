@@ -86,6 +86,11 @@ describe('a decision recorded and not printed (the user, 2026-12-08)', () => {
     expect(isPrinted('rest-away-back-dropped')).toBe(false);
   });
 
+  it('keeps a lever fetched before its way on a loop’s leg, once a lap, out of the console', () => {
+    expect(isPrinted('lever-ahead')).toBe(false);
+    expect(isPrinted('lever-pull')).toBe(true);
+  });
+
   it('keeps an sn not sent while monsters follow, one a room in a chase, out of the console', () => {
     expect(isPrinted('sneak-followed')).toBe(false);
   });
@@ -99,6 +104,7 @@ describe('a decision recorded and not printed (the user, 2026-12-08)', () => {
       'walk-sneak-after-fight',
       'walk-teleport-hold',
       'walk-refusal-unsent',
+      'lever-ahead',
       'loop-refill-empty',
       'loop-refill-leg',
       'room-art-held',

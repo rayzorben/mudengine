@@ -3321,6 +3321,29 @@ export function leverRooms(
   return { rooms, everyRoom: rooms.size > 1 && actionsNeeded === levers.length };
 }
 
+/**
+ * A set's lever rooms in the realm's order, each with the phrases said in it,
+ * or null where the realm states no order. Only `Requirement.actions` holds
+ * the order (`buildRealm` sorts them by the realm's lever index); two levers
+ * in one room in a row are one visit. Walked by `Levers.runLeverSet` and
+ * weighed by `navigation/leverTurn.ts`, so the turn prices the walk made.
+ */
+export function leverSetChain(
+  actions: readonly RequirementAction[] | undefined
+): Array<{ at: RoomId; say: string[] }> | null {
+  if (actions === undefined || actions.some((act) => act.at === undefined)) return null;
+  const chain: Array<{ at: RoomId; say: string[] }> = [];
+  for (const act of actions) {
+    const at = roomId(act.at!.map, act.at!.room);
+    const phrase = act.say[0];
+    if (phrase === undefined) continue;
+    const last = chain.at(-1);
+    if (last?.at === at) last.say.push(phrase);
+    else chain.push({ at, say: [phrase] });
+  }
+  return chain.length === 0 ? null : chain;
+}
+
 /** `map/room`, the key used everywhere. */
 export type RoomId = string;
 

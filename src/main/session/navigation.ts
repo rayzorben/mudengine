@@ -8,18 +8,21 @@
 import { tuning } from '../app/tuning';
 import type { CharacterTracker } from '../parse/CharacterTracker';
 import { boughtOffer, leg, plan } from '../world/navigation/plan';
+import { leverTurnRealmOf, leverTurns } from '../world/navigation/leverTurn';
 import { planRealmOf } from '../world/navigation/realm';
 import type { RouteOptions, Traveller, WorldGraph } from '../world/WorldGraph';
 import { affordsWith, purseOf } from '../world/navigation/purse';
 import { fightOdds } from '../world/fightOdds';
 import type { CharacterState } from '../../shared/character';
 import type { NavigationOracle, Plan } from '../../shared/navigation';
+import type { LeverTurn } from '../../shared/walk';
 import {
   roomAddress,
   roomId,
   type Requirement,
   type RoomId,
   type Route,
+  type RouteStep,
   type WorldRoom
 } from '../../shared/world';
 import type { Errands } from './Errands';
@@ -46,6 +49,7 @@ export interface NavigationParts {
         | 'stoppersOf'
         | 'stockingPlaces'
         | 'nearest'
+        | 'leversFor'
       >
     | undefined;
   tracker: Pick<CharacterTracker, 'current'>;
@@ -107,6 +111,13 @@ export class Navigation {
    */
   within(from: RoomId, steps: number, traveller: Traveller): ReadonlyMap<RoomId, number> {
     return this.parts.world()?.withinSteps(from, steps, traveller) ?? new Map();
+  }
+
+  /** Where a walk of `steps` turns off for a lever before its way (`leverTurns`); none while worldless. */
+  leverTurns(steps: readonly RouteStep[], traveller: Traveller): LeverTurn[] {
+    const world = this.parts.world();
+    if (world === undefined) return [];
+    return world.asking(() => leverTurns(leverTurnRealmOf(world), steps, traveller));
   }
 
   /**

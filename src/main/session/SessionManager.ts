@@ -836,19 +836,19 @@ export class SessionManager {
       ...{ moveOnly, teleportDue: (state: CharacterState) => this.fleeGoto.due(state) },
       locate: () => this.placing.locateForWalk(), // An unplaced landing (`WalkerEvents.locate`).
       /*
-       * What the realm says opens a step the server refused, and where it is
-       * pulled. Answered here for `replan`'s reason: it is an index over every
-       * room in the realm, and the walker holds a route and a queue and
-       * deliberately not the world.
+       * What the realm says opens a step, and where it is pulled. Answered here
+       * for `replan`'s reason: an index over every room in the realm, which
+       * the walker deliberately does not hold.
        */
       leversFor: (from, direction) => this.world?.leversFor(from, direction) ?? [],
       /*
        * And a route between two rooms the character is standing in neither of,
        * for the one question `planFromHere` cannot answer: whether a set of
-       * levers spread over several rooms can be walked at all. Priced by the
-       * same traveller, so the check and the walk cannot disagree.
+       * levers spread over several rooms can be walked at all, and where a walk
+       * turns off for a lever first; priced by the walk's own traveller.
        */
       routeBetween: (from, to, kind) => this.errands.routeBetween(from, to, kind),
+      leverTurns: (steps, kind) => this.errands.leverTurns(steps, kind),
       // A walk that engages pauses where there is something worth fighting, so
       // the wanderer met mid-corridor is met, not passed — and so is the second
       // monster in a room the first was just killed in. Asked of auto-combat

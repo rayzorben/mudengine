@@ -6,7 +6,7 @@
  * Each unit is handed the `Pick` of either that it calls. The why is
  * `mudengine-automation` › `parts/walking.md`.
  */
-import type { WalkKind, WalkerProgress } from '../../../shared/walk';
+import type { LeverTurn, WalkKind, WalkerProgress } from '../../../shared/walk';
 import type { CharacterState } from '../../../shared/character';
 import type { MobWaited } from '../../../shared/mobRules';
 import type { BarrierJob, HandAsk } from '../../../shared/barrierHands';
@@ -237,8 +237,9 @@ export interface WalkerEvents {
    */
   keptOutForNow?(from: RoomId, direction: Direction | 'portal'): boolean;
   /**
-   * The walk opened a way at `at`: a door it unlocked or bashed open, or a
-   * hidden exit its search found. Each starts the server's close timer (todo 62).
+   * The walk opened a way at `at`: a door it unlocked or bashed open, a hidden
+   * exit its search found, or a way whose levers it pulled. Each starts the
+   * server's close timer (todo 62).
    */
   opened?(from: RoomId, direction: Direction, kind: OpenedKind, at: number): void;
   /**
@@ -367,6 +368,12 @@ export interface WalkerEvents {
    * journey is not one to start. `kind` as for `replan`.
    */
   routeBetween?(from: RoomId, to: RoomId, kind: WalkKind): Route | string;
+  /**
+   * Where a walk of `steps` turns off for a lever before the way it opens,
+   * rather than being refused there first (`navigation/leverTurn.ts`). Asked
+   * once per route; absent or empty, every lever is fetched from its way.
+   */
+  leverTurns?(steps: readonly RouteStep[], kind: WalkKind): readonly LeverTurn[];
 }
 
 /** One way a replan leaves out: the step from `from` by `direction`. */
@@ -383,6 +390,8 @@ export interface WalkInFlight {
   quiet(): boolean;
   /** The step in flight, or undefined. */
   step(): RouteStep | undefined;
+  /** The route being walked and the index of the step in flight, or null. */
+  plan(): { steps: readonly RouteStep[]; index: number } | null;
   publish(): void;
   stop(reason: string, decision?: DecisionKind): void;
   /** The step again, behind what was just answered or queued ahead of it. */

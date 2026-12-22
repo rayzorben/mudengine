@@ -10,9 +10,11 @@
  * every arrival. The why is `mudengine-automation` › `parts/walking.md`.
  */
 import {
+  edgeKey,
   leverRooms,
-  roomId,
+  leverSetChain,
   openableHere,
+  type Direction,
   type RemoteLever,
   type RoomId,
   type Route,
@@ -24,12 +26,12 @@ import type { ErrandJourney } from '../../../shared/walk';
 import { t } from '../../app/i18n';
 import { tuning } from '../../app/tuning';
 import type { CommandQueue } from '../CommandQueue';
-import { LEVER_PULL, type WalkerEvents, type WalkInFlight } from './ports';
+import { LEVER_PULL, type OpenedKind, type WalkerEvents, type WalkInFlight } from './ports';
 
 /** What the lever errand asks of the walk it interrupts, answered by `Walker`. */
 export interface LeversWalk extends Pick<
   WalkInFlight,
-  'quiet' | 'stop' | 'stepAgain' | 'kind' | 'destination' | 'detour'
+  'quiet' | 'stop' | 'stepAgain' | 'kind' | 'destination' | 'detour' | 'plan'
 > {
   /** *Auto-Pull Levers* and its rounds, as the walk's settings stand now. */
   movement(): Pick<MovementConfig, 'pullLevers' | 'leverTries'>;
@@ -37,8 +39,21 @@ export interface LeversWalk extends Pick<
 
 export type LeversEvents = Pick<
   WalkerEvents,
-  'notice' | 'leversFor' | 'replan' | 'routeBetween' | 'stateNow'
+  'notice' | 'leversFor' | 'replan' | 'routeBetween' | 'stateNow' | 'leverTurns' | 'opened'
 >;
+
+/**
+ * What started an errand: the server refusing the way, the engine's turn off
+ * before it (`leverTurns`), or a room that does not list it (`pullLeversFirst`).
+ */
+type ErrandMade = 'refused' | 'turned' | 'unlisted';
+
+/** The way an errand's levers open, noted as opened once they are pulled (`OpenedWays`). */
+interface ErrandWay {
+  from: RoomId;
+  direction: Direction;
+  kind: OpenedKind;
+}
 
 export class Levers {
   /**
@@ -69,7 +84,15 @@ export class Levers {
     rooms: Array<{ at: RoomId; say: string[] }>;
     back: RoomId;
     backName: string;
+    /** The way the levers open; absent for a portal, which no lever opens. */
+    way?: ErrandWay;
   }> = [];
+  /**
+   * The turns off for a lever this route makes before reaching the way
+   * (`WalkerEvents.leverTurns`), by the index of the step turned off at. Asked
+   * once per route, so it is kept with the steps it was asked of.
+   */
+  private turns: { steps: readonly RouteStep[]; at: Map<number, number> } | null = null;
 
   /** The errand in hand: the top of the stack, or null. */
   private get errand(): (typeof this.errands)[number] | null {
@@ -257,6 +280,7 @@ export class Levers {
   /** A new connection: forget everything. */
   reset(): void {
     this.levered = 0;
+    this.turns = null;
     this.errands = [];
     this.suspended = null;
     this.detoured.clear();
@@ -283,11 +307,41 @@ export class Levers {
    * exactly as in `Barriers.mustSearchFirst` and `Barriers.shutAhead`.
    */
   pullLeversFirst(step: RouteStep, state: CharacterState): boolean {
-    if (step.direction === 'portal') return false;
-    if (!openableHere(step.requirement) || !this.walk.movement().pullLevers) return false;
+    if (step.direction === 'portal' || !this.walk.movement().pullLevers) return false;
+    if (this.turnOff()) return true;
     if (state.room.exits.length === 0) return false;
     if (state.room.exits.some((exit) => exit.direction === step.direction)) return false;
-    return this.pullLevers(step);
+    if (openableHere(step.requirement)) return this.pullLevers(step);
+    /*
+     * A hidden exit whose levers are in another room, and the room does not
+     * list it: it is shut, and the step would only be refused. Its lever is
+     * fetched now (todo 20261221-1838-01); an open one is listed
+     * (`HiddenExit.IsVisible`) and walked.
+     */
+    if (step.requirement?.kind !== 'hidden') return false;
+    if (this.detoured.has(edgeKey(step.from, step.direction))) return false;
+    return this.fetchLever(step, 'unlisted');
+  }
+
+  /**
+   * Turns off for a lever before its way, at the step the navigation engine
+   * chose (`WalkerEvents.leverTurns`): where walking to the lever first costs
+   * less, on the odds the way is already open, than being refused at it and
+   * walking out from there. The errand is `fetchLever`'s, said as made ahead.
+   */
+  private turnOff(): boolean {
+    const plan = this.walk.plan();
+    if (plan === null) return false;
+    if (this.turns?.steps !== plan.steps) {
+      const ahead = plan.steps.slice(plan.index);
+      const asked = this.events.leverTurns?.(ahead, this.walk.kind()) ?? [];
+      const at = new Map(asked.map((turn) => [turn.at + plan.index, turn.door + plan.index]));
+      this.turns = { steps: plan.steps, at };
+    }
+    const door = this.turns.at.get(plan.index);
+    if (door === undefined) return false;
+    this.turns.at.delete(plan.index);
+    return this.fetchLever(plan.steps[door]!, 'turned');
   }
 
   /**
@@ -390,10 +444,15 @@ export class Levers {
    * swapped in place and `Walker.carryOn` takes it from there — the same mechanism
    * `Holds.resumeFromFight` uses, and for the same reason.
    */
-  fetchLever(step: RouteStep): boolean {
+  fetchLever(step: RouteStep, made: ErrandMade = 'refused'): boolean {
     const destination = this.walk.destination();
     if (destination === undefined) return false;
     if (step.direction === 'portal') return false;
+    const way: ErrandWay = {
+      from: step.from,
+      direction: step.direction,
+      kind: step.requirement?.kind === 'hidden' ? 'hidden' : 'door'
+    };
     /*
      * **An errand met on an errand's way is pushed, never swapped in** (todo
      * 807). `back` is taken from the route in flight, which during an errand
@@ -407,7 +466,7 @@ export class Levers {
      * rounds ran out. Bounded by depth; `detoured` spends each gate once.
      */
     if (this.errands.length >= tuning().walk.leverErrandDepth) return false;
-    const key = `${step.from}|${step.direction}`;
+    const key = edgeKey(step.from, step.direction);
     if (this.detoured.has(key)) {
       this.spent = true;
       return false;
@@ -417,7 +476,7 @@ export class Levers {
 
     // The set-or-alternatives reading is `leverRooms`; the router prices it the same way.
     const { rooms, everyRoom } = leverRooms(levers, step.requirement?.actionsNeeded);
-    if (everyRoom) return this.runLeverSet(step, key, rooms.size);
+    if (everyRoom) return this.runLeverSet(step, key, rooms.size, way, made);
 
     /*
      * Everything else names **alternatives**, and the realm says so two ways:
@@ -480,20 +539,37 @@ export class Levers {
     this.errands.push({
       rooms: [{ at: best.at, say: pulling.map((lever) => lever.say) }],
       back: destination.to,
-      backName: destination.name
+      backName: destination.name,
+      way
     });
-    if (!this.walk.quiet()) {
-      this.events.notice?.(
-        t('automation.walk.leverFetching', {
-          phrase: pulling[0]!.say,
-          roomName: pulling[0]!.roomName,
-          stepName: step.name
-        }),
-        'lever-pull'
-      );
-    }
+    const words = {
+      phrase: pulling[0]!.say,
+      roomName: pulling[0]!.roomName,
+      stepName: step.name
+    };
+    this.sayErrand(
+      made,
+      made === 'turned'
+        ? t('automation.walk.leverAhead', words)
+        : t('automation.walk.leverFetching', words)
+    );
     this.walk.detour(best.route, state);
     return true;
+  }
+
+  /**
+   * Says an errand made. One the server's refusal started is said as it
+   * always was, and not on a loop's quiet leg, where the refusal is the
+   * record. One made before any refusal (`turned`, `unlisted`) has no other
+   * trace, so it is always recorded: printed on a walk, recorded only on a
+   * loop's leg, where it comes once a lap (`lever-ahead`).
+   */
+  private sayErrand(made: ErrandMade, words: string): void {
+    if (made === 'refused') {
+      if (!this.walk.quiet()) this.events.notice?.(words, 'lever-pull');
+      return;
+    }
+    this.events.notice?.(words, this.walk.quiet() ? 'lever-ahead' : 'lever-pull');
   }
 
   /** Queues each lever phrase, in order, in the room the character is standing in. */
@@ -559,6 +635,16 @@ export class Levers {
      */
     const next = errand.rooms[0];
     const to = next?.at ?? errand.back;
+    /*
+     * The last lever opens the way: noted before the way on is planned, so the
+     * plan walks through it rather than pricing the walk out to its lever
+     * again, and a lap passing within the close timer does not pull it twice
+     * (`OpenedWays`). Still shut when reached, the room says so and the note goes.
+     */
+    if (next === undefined && errand.way !== undefined) {
+      const { from, direction, kind } = errand.way;
+      this.events.opened?.(from, direction, kind, Date.now());
+    }
     if (!this.walk.quiet()) {
       this.events.notice?.(
         next === undefined
@@ -644,31 +730,18 @@ export class Levers {
    *   list. `replan` answers the first leg and `routeBetween` the rest, since
    *   those start somewhere the character is not yet.
    */
-  private runLeverSet(step: RouteStep, key: string, rooms: number): boolean {
+  private runLeverSet(
+    step: RouteStep,
+    key: string,
+    rooms: number,
+    way: ErrandWay,
+    made: ErrandMade
+  ): boolean {
     const destination = this.walk.destination();
     if (destination === undefined) return false;
-    const acts = step.requirement?.actions;
-    if (acts === undefined || acts.some((act) => act.at === undefined)) {
-      this.detoured.add(key);
-      this.sayLeversScattered(step, rooms);
-      return false;
-    }
-
-    /*
-     * The rooms in the realm's order, each with every lever pulled in it — two
-     * levers in one room are one visit, and the realm's order between them is
-     * the order they are queued in.
-     */
-    const chain: Array<{ at: RoomId; say: string[] }> = [];
-    for (const act of acts) {
-      const at = roomId(act.at!.map, act.at!.room);
-      const phrase = act.say[0];
-      if (phrase === undefined) continue;
-      const last = chain.at(-1);
-      if (last?.at === at) last.say.push(phrase);
-      else chain.push({ at, say: [phrase] });
-    }
-    if (chain.length === 0) {
+    // The rooms in the realm's order, each with every lever pulled in it (`leverSetChain`).
+    const chain = leverSetChain(step.requirement?.actions);
+    if (chain === null) {
       this.detoured.add(key);
       this.sayLeversScattered(step, rooms);
       return false;
@@ -714,13 +787,14 @@ export class Levers {
 
     const opening = first as Route;
     this.detoured.add(key);
-    this.errands.push({ rooms: chain, back: destination.to, backName: destination.name });
-    if (!this.walk.quiet()) {
-      this.events.notice?.(
-        t('automation.walk.leverRun', { roomCount: chain.length, stepName: step.name }),
-        'lever-pull'
-      );
-    }
+    this.errands.push({ rooms: chain, back: destination.to, backName: destination.name, way });
+    const words = { roomCount: chain.length, stepName: step.name };
+    this.sayErrand(
+      made,
+      made === 'turned'
+        ? t('automation.walk.leverRunAhead', words)
+        : t('automation.walk.leverRun', words)
+    );
     /*
      * The first room being the one the character is standing in is possible in
      * principle and does not happen in the shipped realm — a set is only a set

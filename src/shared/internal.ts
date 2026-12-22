@@ -1918,6 +1918,18 @@ const TUNING_DEFAULTS = {
      */
     leverResumeMs: 120_000,
     /**
+     * The chance a lever's way is already open when the walk gets there and
+     * this client did not open it (`pullFirstPays`, `navigation/leverTurn.ts`).
+     * Pulling first wastes the turn off when it is open and saves the walk out
+     * from the door and back when it is shut; at 0.1 the shipped realms keep
+     * three quarters of what pulling first could save (todo 20261221-1838-01).
+     */
+    leverOpenChance: 0.1,
+    /** What being refused at a shut lever way costs, in moves: the step and its answer. */
+    leverRefusedCost: 2,
+    /** How many steps before a lever way the walk looks for a room to turn off for its lever. */
+    leverTurnSteps: 30,
+    /**
      * How long a walk stands at a shut door it could not force before running
      * the whole ladder again.
      *

@@ -10586,6 +10586,10 @@ automation:
       {roomName} instead; re-planning from here.
     leverFetching: The way to {stepName} is opened by "{phrase}" in {roomName}. Going there to pull
       it, then continuing.
+    leverAhead: The way to {stepName} is opened by "{phrase}" in {roomName}, which is closer from
+      here than from the way. Pulling it first.
+    leverRunAhead: The way to {stepName} needs levers in {roomCount} rooms. Pulling them first, in
+      the game's own order, before going to the way.
     leverNext: Lever pulled; {roomCount} more to go.
     leverResumed: Back to the levers the fight interrupted; {roomCount} to go.
     leverResumeRefused: 'Not going back for the levers the fight interrupted: {reason}'

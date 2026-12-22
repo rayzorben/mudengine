@@ -696,6 +696,28 @@ export function disarmWorth(odds: number | null, walkers: number): boolean {
 }
 
 /**
+ * Whether to pull a lever before trying its way rather than after being
+ * refused there. `extra` is what turning off for the lever adds over walking
+ * straight to the way; `round` is the walk from the way to the lever and back
+ * plus the refusal. Shut, pulling first saves `round − extra`; open, it wastes
+ * `extra`, since a lever pulled on an open way does nothing
+ * (`HiddenExit.PerformAction`). `openChance` is how likely open is.
+ */
+export function pullFirstPays(extra: number, round: number, openChance: number): boolean {
+  return openChance * extra <= (1 - openChance) * (round - extra);
+}
+
+/**
+ * Where a walk turns off for a lever before reaching its way: `at` is the step
+ * it turns off at and `door` the step through the way, both indexes into the
+ * route's steps (`navigation/leverTurn.ts`, `Levers`).
+ */
+export interface LeverTurn {
+  at: number;
+  door: number;
+}
+
+/**
  * What a trap is expected to take from each of the `walkers` going through:
  * its damage walked into, or where a disarm costs less (`disarmWorth`), the
  * failed disarms before one holds, shared among them. Null damage stays null.

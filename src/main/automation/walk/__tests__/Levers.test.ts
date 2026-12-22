@@ -5,7 +5,7 @@ import { t } from '../../../app/i18n';
 import { DEFAULT_INTERNAL } from '../../../../shared/internal';
 import { DEFAULT_CONFIG } from '../../../../shared/config';
 import type { RemoteLever, Requirement } from '../../../../shared/world';
-import { ROUTE, at, moves, settle, routeOf, stepOf, wire, useRigs } from './walking';
+import { ROUTE, at, moves, printing, settle, routeOf, stepOf, wire, useRigs } from './walking';
 
 /*
  * The lever errand left `Walker` in todo 740. What it remembers — the pulls
@@ -146,6 +146,103 @@ describe('what the errand remembers, let go', () => {
   });
 });
 
+/*
+ * A way whose lever is in another room, before trying it (todo
+ * 20261221-1838-01): the room that does not list it is not stepped into, the
+ * engine's turn sends the walk to the lever first, and the pulled way is
+ * noted as opened before the way on is planned.
+ */
+describe('a lever pulled before its way', () => {
+  /** A hidden exit opened only by a lever in another room. */
+  const REMOTE: Requirement = {
+    kind: 'hidden',
+    raw: 'Hidden/Needs 1 Actions, any order',
+    searchable: false,
+    actionsNeeded: 1
+  };
+
+  // Mutant: the free look sends the step into a way the room does not list.
+  it('goes for the lever when the room does not list the way', () => {
+    const asked: string[] = [];
+    const { walker, sent } = walkerOn({
+      leversFor: () => [LEVER],
+      stateNow: () => printing(1, [['n', null]]),
+      replan: (to) => {
+        asked.push(to);
+        return routeOf(stepOf(1, 9, 'n'));
+      }
+    });
+    walker.start(routeOf(stepOf(1, 2, 's', { requirement: REMOTE })), printing(1, [['n', null]]));
+    settle();
+    expect(asked).toEqual(['1/9']);
+    expect(moves(sent)).toEqual(['n']);
+  });
+
+  // The positive control: a listed way is open, and walked.
+  it('walks a way the room lists', () => {
+    const asked: string[] = [];
+    const listed = printing(1, [['s', null]]);
+    const { walker, sent } = walkerOn({
+      leversFor: () => [LEVER],
+      stateNow: () => listed,
+      replan: (to) => {
+        asked.push(to);
+        return 'no way there';
+      }
+    });
+    walker.start(routeOf(stepOf(1, 2, 's', { requirement: REMOTE })), listed);
+    settle();
+    expect(moves(sent)).toContain('s');
+    expect(asked).toEqual([]);
+  });
+
+  // Mutants: the turn is never asked for; it is made at the wrong step; the pull is not noted.
+  it('turns off for the lever at the step the engine chose, and notes the way opened', () => {
+    let here = 1;
+    const asked: string[] = [];
+    const turnsAsked: number[] = [];
+    const opened: string[] = [];
+    const { walker, sent, notices } = walkerOn({
+      leversFor: () => [{ ...LEVER, at: '1/9' }],
+      stateNow: () => at(1, here),
+      leverTurns: (steps) => {
+        turnsAsked.push(steps.length);
+        return [{ at: 1, door: 2 }];
+      },
+      opened: (from, direction, kind) => opened.push(`${from}|${direction}|${kind}`),
+      replan: (to) => {
+        asked.push(to);
+        return to === '1/9' ? routeOf(stepOf(2, 9, 'w')) : routeOf(stepOf(9, 2, 'e'));
+      }
+    });
+    walker.start(
+      routeOf(
+        stepOf(1, 2, 'e'),
+        stepOf(2, 3, 'e'),
+        stepOf(3, 4, 's', { requirement: REMOTE, name: 'Vault' })
+      ),
+      at(1, 1)
+    );
+    settle();
+    expect(moves(sent)).toEqual(['e']);
+    expect(asked).toEqual([]);
+    here = 2;
+    walker.onCharacter(at(1, 2));
+    settle();
+    expect(asked).toEqual(['1/9']);
+    expect(notices.some((line) => line.includes('Pulling it first'))).toBe(true);
+    expect(moves(sent)).toEqual(['e', 'w']);
+    expect(opened).toEqual([]);
+    here = 9;
+    walker.onCharacter(at(1, 9));
+    settle();
+    expect(opened).toEqual(['1/3|s|hidden']);
+    expect(moves(sent)).toContain('pull lever');
+    // Asked once for the route it was planned for, and again for the errand's own.
+    expect(turnsAsked[0]).toBe(3);
+  });
+});
+
 describe('Levers, put down', () => {
   /** *Pull Levers* as the walk reads it, switched per test. */
   let moving = MOVE;
@@ -158,6 +255,7 @@ describe('Levers, put down', () => {
       stepAgain: () => {},
       kind: () => 'walk' as const,
       destination: () => ROUTE.steps.at(-1),
+      plan: () => null,
       movement: () => moving,
       detour: (_route: unknown, _state: unknown, ahead?: () => void) => {
         ahead?.();

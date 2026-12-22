@@ -508,6 +508,7 @@ export const DECISION_SETTINGS = {
   'door-stop': ['automation.movement.pickLocks', 'automation.movement.bashDoors'],
   'hidden-search': ['automation.movement.searchHidden'],
   'lever-pull': ['automation.movement.pullLevers', 'automation.movement.leverTries'],
+  'lever-ahead': ['automation.movement.pullLevers'],
   'trap-disarm': ['automation.movement.disarmTraps', 'automation.movement.disarmDoubt'],
   'room-command': {
     exempt: "the route needs the room's own command to go on",
@@ -788,8 +789,10 @@ export const DECISION_KINDS = Object.keys(DECISION_SETTINGS) as readonly Decisio
  * is shorter than a round and was printed after nearly every fight. A line a
  * filter left out is one a minute on a board with WorldLink (2026-12-11).
  * An `sn` not sent while monsters follow comes in every room of a chase.
+ * A lever fetched before its way on a loop's leg comes once a lap.
  */
 const RECORDED_ONLY: ReadonlySet<DecisionKind> = new Set<DecisionKind>([
+  'lever-ahead',
   'walk-sneak-after-fight',
   'sneak-followed',
   'walk-teleport-hold',
