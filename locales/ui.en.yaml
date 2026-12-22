@@ -7631,7 +7631,7 @@ settings:
     weightShockShieldLabel: Shock Shield
     weightShockShieldHint: Damage done back to a monster that hits you.
     situationsAria: When a set applies
-    whenDefault: Default
+    whenDefault: Default (Combat)
     defaultNote: Worn while fighting and whenever no other set applies, and put back after one does.
       A slot left empty shows what you have on there now.
     fillFromWorn: Fill From What I'm Wearing
