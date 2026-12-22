@@ -283,6 +283,21 @@ export interface AbilitySums {
    * figure in `spells` is then that row's, and the list's other rows keep `at`.
    */
   rowsAt?: Readonly<Record<number, number>>;
+  /**
+   * What was worn when the list was read (`wornNames`), absent where the
+   * inventory had not been listed. A total from `abil <id>` is split into
+   * the spells' share only while the same gear is worn (`abilityTotalStated`).
+   */
+  worn?: readonly string[];
+}
+
+/** The names of everything worn, wielded or lit, sorted; null before an `i` listing. */
+export function wornNames(inventory: Inventory): readonly string[] | null {
+  if (inventory.listedAt === null) return null;
+  return inventory.items
+    .filter((item) => item.equipped)
+    .map((item) => item.name)
+    .sort();
 }
 
 /**

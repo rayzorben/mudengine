@@ -1593,6 +1593,90 @@ describe('the ability listing', () => {
     expect(abilities?.complete).toBe(false);
   });
 
+  /*
+   * `abil 94` on Paradigm Game 1 PVE answers the total alone, behind a
+   * repaint: Brackle's debug report, 2026-12-22 04:21:44 UTC. His list had
+   * JumpKDmg 10 under Worn Items and viper form's roll under Spell effects.
+   */
+  const wearing = [
+    '[HP=978/KAI=63]:',
+    'You are carrying padded helm (Head), silver ring (Finger)',
+    'You have no keys.',
+    'Wealth: 0 copper farthings',
+    'Encumbrance: 500/3360 - None [14%]'
+  ];
+  const listedViper = [
+    ...wearing,
+    ...abil.slice(0, 9),
+    'JumpKDmg(94)               10',
+    ...abil.slice(9, 13),
+    'JumpKDmg(94)               5',
+    ...abil.slice(13)
+  ];
+  const abilTotal = [
+    { send: 'abil 94' },
+    'abil 94',
+    '',
+    'JumpKDmg(94)               14',
+    '[HP=978/KAI=63]:'
+  ];
+
+  it("reads one ability's total as the spells' share, less the list's other sources", () => {
+    const abilities = play([...listedViper, ...abilTotal]).current.abilities;
+    expect(abilities?.sums[94]).toBe(14);
+    expect(abilities?.spells?.[94]).toBe(4);
+    expect(abilities?.rowsAt?.[94]).toBeGreaterThan(abilities?.at ?? Infinity);
+    expect(abilities?.sums[2]).toBe(560);
+  });
+
+  it('keeps only the sum of a total where no list was read, so the roll stays unread', () => {
+    const abilities = play(['[HP=156/MA=4]:', ...abilTotal]).current.abilities;
+    expect(abilities?.sums).toEqual({ 94: 14 });
+    expect(abilities?.spells?.[94]).toBeUndefined();
+    expect(abilities?.rowsAt).toBeUndefined();
+  });
+
+  it('keeps only the sum of a total where the gear changed since the list', () => {
+    // The ring may have given some of the 10: the list's other sources no longer hold.
+    const abilities = play([...listedViper, 'You have removed silver ring.', ...abilTotal]).current
+      .abilities;
+    expect(abilities?.sums[94]).toBe(14);
+    expect(abilities?.spells?.[94]).toBe(5);
+    expect(abilities?.rowsAt).toBeUndefined();
+  });
+
+  it('splits no later total once one was read under other gear, the ring back on or not', () => {
+    const abilities = play([
+      ...listedViper,
+      'You have removed silver ring.',
+      ...abilTotal,
+      'You are now wearing silver ring.',
+      { send: 'abil 94' },
+      'abil 94',
+      'JumpKDmg(94)               18'
+    ]).current.abilities;
+    expect(abilities?.sums[94]).toBe(18);
+    expect(abilities?.rowsAt).toBeUndefined();
+  });
+
+  it('keeps only the sum of a total where the list was read before any `i`', () => {
+    const abilities = play([...listedViper.slice(wearing.length), ...abilTotal]).current.abilities;
+    expect(abilities?.sums[94]).toBe(14);
+    expect(abilities?.rowsAt).toBeUndefined();
+  });
+
+  it('reads a row of the whole list as the list, with no `abil <id>` before it', () => {
+    const abilities = play([...listedViper, 'JumpKDmg(94)               14']).current.abilities;
+    expect(abilities?.sums[94]).toBe(15);
+    expect(abilities?.rowsAt).toBeUndefined();
+  });
+
+  it('reads a total only for the id the echo asked about', () => {
+    const abilities = play([...listedViper, { send: 'abil 93' }, 'abil 93', 'JumpKDmg(94)  14'])
+      .current.abilities;
+    expect(abilities?.sums[94]).toBe(15);
+  });
+
   it('keeps a row printed at zero, which is not the same as an absent id', () => {
     // `failability` turns on whether a modifier exists at all, not on its sum.
     const sums = play(abil).current.abilities?.sums;

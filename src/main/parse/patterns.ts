@@ -320,6 +320,15 @@ const DESCRIBED_LOOKS = `(?<hair>no|[A-Za-z-]+ [A-Za-z-]+) hair and (?<eyes>[A-Z
 const ENCUMBRANCE =
   /^Encumbe?rance:\s+(?<carried>\d+)\/(?<max>\d+)(?:\s+-\s+(?<encumbranceWord>[A-Za-z][A-Za-z ]*?))?(?:\s+\[|\s*$)/;
 
+/**
+ * An ability with no source in front of it: a row of the `abil` list, and
+ * the whole answer to `abil <id>` on a realm that prints the total alone,
+ * `JumpKDmg(94)               14` (Brackle on Paradigm Game 1 PVE, debug
+ * report 2026-12-22 04:21:44 UTC). Why the id is the last bracket is under
+ * `user-abilities`.
+ */
+export const ABILITY_ROW = /^(?<name>.+)\((?<id>\d+)\)\s+(?<value>-?\d+)\s*$/;
+
 export const RULES: Rule[] = [
   /* ---------------------------------------------------------- session */
   { type: 'prompt-username', pattern: /^Please enter your username or "new":/ },
@@ -448,7 +457,9 @@ export const RULES: Rule[] = [
    * The four sources are the captured ones; a class's row is not captured and
    * is not read. The figure is padded to four digits. A figure under zero is
    * not captured either, and the minus sign is read where the whole list
-   * prints it, ahead of the digits.
+   * prints it, ahead of the digits. Another Paradigm game answers with one
+   * unsourced total instead (`ABILITY_ROW`), which only the echo before it
+   * tells from a row of the whole list (`user-ability-total`, `Classifier`).
    */
   {
     type: 'user-ability-row',
@@ -3858,7 +3869,7 @@ export const BATCH_RULES: BatchRule[] = [
        * failing test — and what would let a disagreement with the shipped
        * table be seen rather than inferred.
        */
-      /^(?<name>.+)\((?<id>\d+)\)\s+(?<value>-?\d+)\s*$/
+      ABILITY_ROW
     ]
   },
   {

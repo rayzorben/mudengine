@@ -107,13 +107,20 @@ export function mostRolled(
 /**
  * The command that states one ability alone, four rows at most against the
  * whole list's sixty: `abil 145` answers `spells:  ManaRegen(145)  0071`
- * (Cretin on Paradigm, OCI 2026-12-12 03:22 UTC).
+ * (Cretin on Paradigm, OCI 2026-12-12 03:22 UTC), or on another Paradigm
+ * game the total alone, `JumpKDmg(94)  14` (Brackle, 2026-12-22).
  */
 export function abilityAsk(id: number): string {
   return `abil ${id}`;
 }
 
-/** When an ability's Spell effects figure was last read: off the whole list, or its own `spells:` row since. */
+/** The id an `abil <id>` command asks about, typed or sent; null for any other command. */
+export function abilityAsked(command: string): number | null {
+  const id = /^abil\s+(\d+)$/i.exec(command.trim())?.[1];
+  return id === undefined ? null : Number(id);
+}
+
+/** When an ability's Spell effects figure was last read: off the whole list, or its own `abil <id>` answer since. */
 export function spellEffectAt(list: AbilitySums, id: number): number {
   return Math.max(list.at, list.rowsAt?.[id] ?? 0);
 }

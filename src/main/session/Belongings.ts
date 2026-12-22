@@ -999,6 +999,12 @@ function isAbilitySums(value: unknown): value is AbilitySums {
     return false;
   if (sums.rowsAt !== undefined && (typeof sums.rowsAt !== 'object' || sums.rowsAt === null))
     return false;
+  const worn: unknown = sums.worn;
+  if (
+    worn !== undefined &&
+    !(Array.isArray(worn) && worn.every((name) => typeof name === 'string'))
+  )
+    return false;
   return [sums.sums, sums.spells ?? {}, sums.rowsAt ?? {}].every((section) =>
     Object.values(section as Record<string, unknown>).every(
       (entry) => typeof entry === 'number' && Number.isFinite(entry)

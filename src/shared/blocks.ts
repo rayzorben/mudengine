@@ -303,6 +303,13 @@ export type BlockType =
    */
   | 'user-ability-row'
   /**
+   * The whole answer to `abil <id>` on a realm that prints one total with no
+   * source: `JumpKDmg(94)               14` (Brackle on Paradigm Game 1 PVE,
+   * 2026-12-22). Retyped from the echo it answers, since a row of the whole
+   * `abil` list reads the same. Carries `name`, `id` and `value`.
+   */
+  | 'user-ability-total'
+  /**
    * `stat all` — the server's own arithmetic for this character
    * (`Player.ShowStatAll`): a three-column sheet, then the attack table,
    * `Attacks:` or `Attacks against <monster>:`, then the spells cast in the
@@ -1165,6 +1172,7 @@ const DOMAIN_OF: Record<BlockType, BlockDomain> = {
   'user-mortally-wounded': 'status',
   'user-abilities': 'status',
   'user-ability-row': 'status',
+  'user-ability-total': 'status',
   'user-stat-all': 'status',
   'user-inventory': 'status',
   'user-wealth': 'status',

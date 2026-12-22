@@ -19,7 +19,9 @@ import {
   nameLeading,
   type NameSources
 } from '../../shared/mobs';
+import { abilityAsked } from '../../shared/castUntil';
 import {
+  ABILITY_ROW,
   BATCH_RULES,
   RULES,
   STATUS_LINE,
@@ -607,22 +609,30 @@ export class Classifier {
   }
 
   private classifyLine(line: StreamLine, text: string): Block {
-    const block = this.answerSearch(
+    const block = this.answerAbility(
       line,
       text,
-      this.asRealmMessage(
+      this.answerSearch(
         line,
         text,
-        this.asDeathSentence(
+        this.asRealmMessage(
           line,
           text,
-          this.asSpellLanding(
+          this.asDeathSentence(
             line,
             text,
-            this.asAimedSpell(
+            this.asSpellLanding(
               line,
               text,
-              this.asAction(line, text, this.asSpellMessage(line, text, this.matchLine(line, text)))
+              this.asAimedSpell(
+                line,
+                text,
+                this.asAction(
+                  line,
+                  text,
+                  this.asSpellMessage(line, text, this.matchLine(line, text))
+                )
+              )
             )
           )
         )
@@ -1312,6 +1322,19 @@ export class Classifier {
     if (block.type !== 'room-items') return block;
     this.searching = false;
     return this.build(line, 'room-hidden-items', block.groups, text, block.confidence);
+  }
+
+  /**
+   * The line straight after an `abil <id>` echo, where the realm printed the
+   * total alone, retyped `user-ability-total`. Only the echo tells it from a
+   * row of the whole `abil` list, which reads the same.
+   */
+  private answerAbility(line: StreamLine, text: string, block: Block): Block {
+    if (block.type !== 'unknown' || this.echoed === null) return block;
+    const asked = abilityAsked(this.echoed);
+    const groups = ABILITY_ROW.exec(text)?.groups;
+    if (asked === null || groups === undefined || Number(groups['id']) !== asked) return block;
+    return this.build(line, 'user-ability-total', groups, text, tuning().parse.baseConfidence);
   }
 
   /** A cast of a spell whose realm row heals, marked `heals` for `castEffect` (todo 20261018-1314-01). */

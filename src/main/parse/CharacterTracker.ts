@@ -79,6 +79,7 @@ import {
 import {
   abilitiesListed,
   abilityRowStated,
+  abilityTotalStated,
   afflicted,
   derivedExperience,
   died,
@@ -2067,17 +2068,13 @@ export class CharacterTracker {
       case 'spellbook-empty':
         return spellbookEmpty(s, g['book']);
 
-      /*
-       * `abil`: the only statement of a quest counter on any realm. The list
-       * replaces what is held, and nothing maintains it between two asks, so
-       * `at` is kept and drawn. A list with no readable row changes nothing.
-       * `abil <id>` prints one ability by source, and its `spells:` row
-       * replaces that id's Spell effects figure alone.
-       */
+      // `abil` replaces the list; `abil <id>`, by source or as a total, moves one id (`sheet.ts`).
       case 'user-abilities':
         return abilitiesListed(s, rows ?? [], block.at, this.belongings);
       case 'user-ability-row':
         return abilityRowStated(s, g, block.at, this.belongings);
+      case 'user-ability-total':
+        return abilityTotalStated(s, g, block.at, this.belongings);
 
       /*
        * `stat all` — the server's own arithmetic, kept with what it was

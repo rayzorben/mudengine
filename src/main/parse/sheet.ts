@@ -13,7 +13,9 @@ import {
   AFFLICTIONS_ENDED,
   NO_COMBAT,
   poolNamed,
+  listedSum,
   promptExpBehind,
+  wornNames,
   type Affliction,
   type Afflictions,
   type CharacterState,
@@ -476,7 +478,9 @@ export function statSheet(
  * `user-abilities`: the listing, written down as well as published — a
  * listing costs a command, and a client that asked for one and then forgot it
  * on the way out is a client that asks again every launch. Null for a listing
- * with not one readable row.
+ * with not one readable row. It is the only statement of a quest counter on
+ * any realm, and nothing maintains it between two asks, so `at` is kept and
+ * drawn.
  */
 export function abilitiesListed(
   s: CharacterState,
@@ -486,7 +490,8 @@ export function abilitiesListed(
 ): CharacterState | null {
   const { sums, spells, complete } = readAbilityListing(rows);
   if (Object.keys(sums).length === 0) return null;
-  const abilities = { sums, spells, complete, at };
+  const worn = wornNames(s.inventory);
+  const abilities = { sums, spells, complete, at, ...(worn === null ? {} : { worn }) };
   record.rememberAbilities(abilities);
   return { ...s, abilities };
 }
@@ -523,6 +528,53 @@ export function abilityRowStated(
   };
   record.rememberAbilities(abilities);
   return { ...s, abilities };
+}
+
+/**
+ * `user-ability-total`: `abil <id>` answered with the id's sum alone. The
+ * Spell effects share is the total less what the last list had from every
+ * other source, which a spell's recast leaves alone: 14 less Brackle's 10
+ * worn is viper form's 4. Only the sum is kept, and the roll stays unread,
+ * without a list that held both figures or with other gear worn than when
+ * it was read: a ring taken off since would move the share by its own
+ * figure. That sum is not the list's, so the list's gear goes with it and
+ * no later total is split until the next `abil`.
+ */
+export function abilityTotalStated(
+  s: CharacterState,
+  g: Record<string, string>,
+  at: number,
+  record: Pick<BelongingsSink, 'rememberAbilities'>
+): CharacterState | null {
+  const id = figure(g['id']);
+  const value = figure(g['value']);
+  if (id === null || value === null) return null;
+  const list = s.abilities ?? { sums: {}, complete: false, at };
+  const spell = spellEffectSum(list, id);
+  const sum = listedSum(list, id);
+  const sums = { ...list.sums, [id]: value };
+  const { worn: _worn, ...unworn } = list;
+  const abilities =
+    spell === null || sum === null || !sameGear(list.worn, wornNames(s.inventory))
+      ? { ...unworn, sums }
+      : {
+          ...list,
+          sums,
+          spells: { ...list.spells, [id]: value - (sum - spell) },
+          rowsAt: { ...list.rowsAt, [id]: at }
+        };
+  record.rememberAbilities(abilities);
+  return { ...s, abilities };
+}
+
+/** Whether two readings of the worn gear are known and name the same items. */
+function sameGear(then: readonly string[] | undefined, now: readonly string[] | null): boolean {
+  return (
+    then !== undefined &&
+    now !== null &&
+    then.length === now.length &&
+    then.every((name, i) => name === now[i])
+  );
 }
 
 /** `user-stat-all`: the server's arithmetic, with what it was computed from. */
