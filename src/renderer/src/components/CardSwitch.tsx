@@ -213,6 +213,7 @@ function cardBody(id: CardId, ctx: CardContext): ReactNode {
           saveStash={ctx.builder.saveStash}
           search={ctx.builder.search}
           seed={ctx.builder.seed}
+          note={ctx.builder.note}
           kept={ctx.kept.builder}
         />
       );

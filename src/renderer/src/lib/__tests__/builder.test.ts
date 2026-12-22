@@ -1,11 +1,14 @@
 import { describe, expect, it } from 'vitest';
 
 import {
+  againAsNext,
   commandsLine,
   flagOn,
+  homeLeg,
   legRooms,
   loopFor,
   notableSteps,
+  onlyWayOut,
   openedPicks,
   pickRoom,
   plannedPicks,
@@ -13,9 +16,11 @@ import {
   suggestedName,
   walksBack,
   withCommands,
-  withFlag
+  withFlag,
+  withoutStop
 } from '../builder';
-import type { LoopDraft, RouteStep } from '@shared/world';
+import type { MapAway, MapCell } from '@shared/map';
+import type { Direction, LoopDraft, RoomId, RouteStep } from '@shared/world';
 
 const step = (over: Partial<RouteStep> = {}): RouteStep => ({
   from: '1/1',
@@ -43,16 +48,70 @@ const draftOf = (
 
 describe('clicking a room', () => {
   it('makes the first room the start and any other room the next stop', () => {
-    expect(pickRoom([], '1/1')).toEqual(['1/1']);
-    expect(pickRoom(['1/1'], '1/2')).toEqual(['1/1', '1/2']);
+    expect(pickRoom([], '1/1')).toEqual({ kind: 'add', picks: ['1/1'] });
+    expect(pickRoom(['1/1'], '1/2')).toEqual({ kind: 'add', picks: ['1/1', '1/2'] });
   });
 
-  /* Clicking the start to close a loop read as nothing happening (Ray,
-     2026-12-22): a room already a stop is selected, and nothing is added. */
-  it('adds nothing for a room already a stop, the start included', () => {
-    expect(pickRoom(['1/1'], '1/1')).toBeNull();
-    expect(pickRoom(['1/1', '1/2', '1/3'], '1/1')).toBeNull();
-    expect(pickRoom(['1/1', '1/2', '1/3'], '1/2')).toBeNull();
+  /* Ray, 2026-12-22: "click room room room and back to beginning". */
+  it('closes the loop on a click on the start once there is a second stop', () => {
+    expect(pickRoom(['15/1101', '15/1079', '15/1081'], '15/1101')).toEqual({ kind: 'close' });
+    expect(pickRoom(['1/1', '1/2'], '1/1')).toEqual({ kind: 'close' });
+  });
+
+  it('selects any other stop, and the start while it is the only one', () => {
+    expect(pickRoom(['1/1'], '1/1')).toEqual({ kind: 'select' });
+    expect(pickRoom(['1/1', '1/2', '1/3'], '1/2')).toEqual({ kind: 'select' });
+    expect(pickRoom(['1/1', '1/2', '1/3'], '1/3')).toEqual({ kind: 'select' });
+  });
+
+  it('walks a stop through again as the next, never twice in a row', () => {
+    expect(againAsNext(['1/1', '1/2', '1/3'], '1/2')).toEqual(['1/1', '1/2', '1/3', '1/2']);
+    expect(againAsNext(['1/1', '1/2', '1/3'], '1/3')).toBeNull();
+    expect(againAsNext([], '1/3')).toBeNull();
+  });
+});
+
+describe('the leg home', () => {
+  const ring = draftOf(
+    [
+      ['1/1', 'A'],
+      ['1/2', 'B'],
+      ['1/3', 'C'],
+      ['1/1', 'A']
+    ],
+    [
+      { from: '1/1', to: '1/2' },
+      { from: '1/2', to: '1/3' },
+      { from: '1/3', to: '1/1' }
+    ]
+  );
+
+  it('is the last leg of a closed loop whose plan has come back', () => {
+    expect(homeLeg(ring, ['1/1', '1/2', '1/3'], 'loop')).toBe(2);
+    expect(homeLeg(ring, ['1/1', '1/2', '1/3'], 'bounce')).toBeNull();
+  });
+
+  /* A stop removed and another added before main answers: the old plan has as
+     many legs, and its last one is not the way home of these picks. */
+  it('is none while the plan on screen is for other picks', () => {
+    expect(homeLeg(ring, ['1/1', '1/2', '1/4'], 'loop')).toBeNull();
+    expect(homeLeg(ring, ['1/1'], 'loop')).toBeNull();
+  });
+
+  it('removes one visit of a stop walked through twice', () => {
+    expect(withoutStop(['1/1', '1/2', '1/3', '1/2'], 3)).toEqual(['1/1', '1/2', '1/3']);
+    expect(withoutStop(['1/1', '1/2', '1/3', '1/2'], 1)).toEqual(['1/1', '1/3', '1/2']);
+  });
+
+  /* 15/1101's one exit is n, through the door to 1097 (gmud.zip, v89). */
+  it('finds a start with one way out and no way off the plane', () => {
+    const cell = (id: RoomId, exits: Direction[], away?: MapAway[]): MapCell =>
+      ({ id, exits, ...(away ? { away } : {}) }) as MapCell;
+    const cells = [cell('15/1101', ['n']), cell('15/1079', ['s', 'e', 'nw'])];
+    expect(onlyWayOut(cells, '15/1101')).toBe('n');
+    expect(onlyWayOut(cells, '15/1079')).toBeNull();
+    expect(onlyWayOut(cells, '15/9')).toBeNull();
+    expect(onlyWayOut([cell('15/1101', ['n'], [{} as MapAway])], '15/1101')).toBeNull();
   });
 });
 

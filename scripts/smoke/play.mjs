@@ -1362,6 +1362,15 @@ const joinedRooms = async () =>
           legs: plan ? plan.querySelectorAll('.builder-way line').length : 0,
           waypoints: card.querySelectorAll('.builder-waypoints > li').length,
           selected: card.querySelectorAll('.builder-waypoints > li[data-selected]').length,
+          // The map's lanes, not the legend's key for them.
+          home: plan
+            ? plan.querySelectorAll('.builder-way:not(.key) [data-home] line').length
+            : 0,
+          ringed: plan ? plan.querySelectorAll('.builder-pin[data-closed]').length : 0,
+          closing: card.querySelector('.builder-closing')?.getAttribute('data-shape') ?? null,
+          panel: card.querySelector('.builder-stop-panel')?.getAttribute('aria-label') ?? null,
+          closeOffered: !!card.querySelector('.builder-stop-panel [data-act="close"]'),
+          badges: card.querySelectorAll('.builder-flag-badges > [data-flag]').length,
           save: save ? save.innerText.trim() : null,
           saveEnabled: !!save && !save.disabled,
           status: card.querySelector('.builder-status')?.innerText.trim() ?? null
@@ -1657,37 +1666,93 @@ const joinedRooms = async () =>
   state = await readUntil(builder, (state) => state !== null && state.waypoints === 2);
   check(state !== null && state.waypoints === 2, 'undo puts the way back', JSON.stringify(state));
 
-  // Clicking the start again selects it and adds nothing.
+  /*
+   * Ray's clicks (2026-12-22): room, room, then back to the beginning. On
+   * There and Back, a click on the start closes the loop: the switch goes to
+   * Loop, the way home is drawn as its own lane, the start's pin is ringed,
+   * the list's last row says the lap goes round, and the start's panel opens
+   * over the map saying so. No stop is added.
+   */
+  // A stop's panel by its place: the label's words up to the room's name.
+  const panelOf = (state, place) =>
+    state !== null &&
+    state.panel !== null &&
+    state.panel.startsWith(copy('cards.builder.panel.label', { place, room: '' }).trim());
+  check(await shapeTo('bounce'), 'There and Back is set before the start is clicked again');
+  await readUntil(
+    builder,
+    (state) => state !== null && state.save === copy('cards.builder.saveRoute')
+  );
   check(await clickRoom(rooms.here), 'the start is still on the picture and can be clicked again');
-  state = await readUntil(builder, (state) => state !== null && state.selected === 1);
+  state = await readUntil(
+    builder,
+    (state) =>
+      state !== null &&
+      state.save === copy('cards.builder.saveLoop') &&
+      state.home > 0 &&
+      panelOf(state, 1)
+  );
   check(
     state !== null &&
-      state.selected === 1 &&
       state.waypoints === 2 &&
       state.save === copy('cards.builder.saveLoop') &&
-      state.saveEnabled,
-    'clicking a stop again selects it in the list and adds no stop',
+      state.saveEnabled &&
+      state.home > 0 &&
+      state.ringed === 1 &&
+      state.closing === 'loop' &&
+      panelOf(state, 1) &&
+      !state.closeOffered &&
+      state.status === copy('cards.builder.closedLoop'),
+    'clicking the start again closes the loop: Loop on, the way home drawn, the pin ringed, the panel open, no stop added',
     JSON.stringify(state)
   );
 
-  // A stop's option chips: the second stop made a stash point (issue 11).
-  const chipped = await evaluate(`
-    (() => {
-      const rows = document.querySelectorAll('.loop-builder-card .builder-waypoints > li');
-      const chip = rows[1]?.querySelector('.builder-flags [data-flag="stash"]');
-      if (!chip) return false;
-      chip.click();
-      return true;
-    })()
-  `);
-  check(chipped, 'each stop carries its option chips');
+  // The start's options from its panel on the map: a stash point that rests to full.
+  const tileIn = (scope, flag) =>
+    evaluate(`
+      (() => {
+        const tile = document.querySelector('.loop-builder-card ${scope} [data-flag="${flag}"]');
+        if (!tile) return false;
+        tile.click();
+        return true;
+      })()
+    `);
+  check(await tileIn('.builder-stop-panel', 'stash'), 'the stop panel carries Stash point');
+  check(await tileIn('.builder-stop-panel', 'restFull'), 'and Rest to full here');
+  check(
+    await waitFor(() =>
+      evaluate(
+        `document.querySelectorAll('.loop-builder-card .builder-stop-panel .builder-flag[aria-pressed="true"]').length === 2`
+      )
+    ),
+    'and both turn on, each saying On'
+  );
+
+  // Another stop's pin opens its panel, with no close on it, and its row opens in the list.
+  check(await clickRoom(rooms.next), 'the second stop can be clicked on the map');
+  state = await readUntil(builder, (state) => panelOf(state, 2));
+  check(
+    panelOf(state, 2) &&
+      state.waypoints === 2 &&
+      !state.closeOffered &&
+      state.selected === 1 &&
+      state.badges === 2,
+    'a later stop opens its own panel, offers no close, and stop 1 shows its two options as icons',
+    JSON.stringify(state)
+  );
+
+  // A stop's option tiles in the list: the second stop made a stash point (issue 11).
+  check(
+    await tileIn('.builder-waypoints > li[data-selected] .builder-flags', 'stash'),
+    'the open stop carries its option tiles'
+  );
   check(
     await waitFor(() =>
       evaluate(
         `document.querySelectorAll('.loop-builder-card .builder-flags [data-flag="stash"][aria-pressed="true"]').length === 1`
       )
     ),
-    'and the stash point chip turns on for that stop alone'
+    'and the stash point tile turns on for that stop'
   );
 
   // Save it to the character, under a name typed into the field.
@@ -1733,10 +1798,12 @@ const joinedRooms = async () =>
     listed
   );
   check(
-    /stash: true/.test(builtBody),
-    'and the file states the stop it made a stash point',
+    (builtBody.match(/stash: true/g) ?? []).length === 2,
+    'and the file states both stops made stash points',
     builtBody
   );
+  check(/rest: full/.test(builtBody), 'and the start resting to full', builtBody);
+  check(!/bounce/.test(builtBody), 'and saved as a loop that goes round', builtBody);
   const offered = await evaluate(
     `window.mudengine.editableLoops('${SESSION}').then((loops) => JSON.stringify(loops.filter((l) => l.scope === 'profile').map((l) => l.loop.name)))`
   );

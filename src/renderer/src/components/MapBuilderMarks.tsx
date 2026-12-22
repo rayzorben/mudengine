@@ -28,6 +28,7 @@ export const BuilderWayLines = memo(function BuilderWayLines({
       {strokes.map((stroke, index) => (
         <g
           data-back={back[stroke.leg] === true ? 'true' : undefined}
+          data-home={marks.home === stroke.leg ? 'true' : undefined}
           data-leg={stroke.leg}
           data-lit={marks.lit === stroke.leg ? 'true' : undefined}
           key={index}
@@ -91,15 +92,25 @@ export function BuilderKeys() {
         </svg>
         {t('cards.map.legendAgain')}
       </span>
+      <span data-kind="home">
+        <svg aria-hidden="true" className="key builder-way" viewBox="-6 -6 12 12">
+          <g data-home="true">
+            <line x1={-5} x2={5} y1={0} y2={0} />
+            <polygon points={arrowAt({ x1: -5, y1: 0, x2: 5, y2: 0 }, 1.8)} />
+          </g>
+        </svg>
+        {t('cards.map.legendHome')}
+      </span>
     </>
   );
 }
 
 /**
  * Over the rooms: the selected stop's ring, a pin on each stop's top-right
- * corner saying its place, and the character as a dot on its room's
+ * corner saying its place (the start's ringed once the loop is closed, a dot
+ * left of it per option on), and the character as a dot on its room's
  * bottom-left corner, where no pin goes. The pins take no pointer, so a
- * click on one is a click on its room, which selects that stop.
+ * click on one is a click on its room (`pickRoom`).
  */
 export const BuilderPins = memo(function BuilderPins({
   drawing,
@@ -134,9 +145,11 @@ export const BuilderPins = memo(function BuilderPins({
       {pins.map(({ id, place }) => {
         const node = at.get(id);
         if (node === undefined) return null;
+        const closed = place === 1 && marks.home !== null;
         return (
           <g
             className="builder-pin"
+            data-closed={closed ? 'true' : undefined}
             data-first={place === 1 ? 'true' : undefined}
             data-stop={place}
             key={id}
@@ -145,6 +158,25 @@ export const BuilderPins = memo(function BuilderPins({
             <text x={node.x + corner} y={node.y - corner}>
               {place}
             </text>
+            {/* The lap ends here: a ring round the start's pin once the loop is closed. */}
+            {closed && (
+              <circle
+                className="builder-pin-ring"
+                cx={node.x + corner}
+                cy={node.y - corner}
+                r={pin + BUILDER_MARKS.ring}
+              />
+            )}
+            {(marks.flagged.get(id) ?? []).map((flag, index) => (
+              <circle
+                className="builder-pin-flag"
+                cx={node.x + corner - pin - BUILDER_MARKS.flag * (2 * index + 1.4)}
+                cy={node.y - corner}
+                data-flag={flag}
+                key={flag}
+                r={BUILDER_MARKS.flag}
+              />
+            ))}
           </g>
         );
       })}

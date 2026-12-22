@@ -4368,6 +4368,8 @@ cards:
     legendCorpse: your corpse
     # The loop builder's way where it walks back over ground it already walked.
     legendAgain: walked back over
+    # The loop builder's way from the last stop home to stop 1, dashed.
+    legendHome: the way home
     # The loop builder's way: a thin line, an arrow on each corridor.
     legendWay: the way
     legendTrap: trap
@@ -4385,14 +4387,19 @@ cards:
     flags:
       stash: Stash point
       stashTitle: Hide the items marked to stash here before walking on.
-      restFull: Rest up here
-      restFullTitle: Rest to full health and mana before leaving this stop, for a room ahead that hits hard.
+      restFull: Rest to full here
+      restFullTitle:
+        The lap waits in this room until health and mana are full, meditating first where the
+        character can and then resting, and only then walks on.
       restNever: Don't rest here
       restNeverTitle: Never stop to rest in this room, whatever health says; the loop rests in the next room that allows it.
       noAttack: Don't attack here
       noAttackTitle: Auto-combat starts no fight in this room. A monster that attacks first is still fought.
       stopBefore: Stop before entering
       stopBeforeTitle: The loop stops in the room before this one and waits for you to press Resume.
+      # Beside each option, the state it is in now; a press changes it.
+      'on': 'On'
+      'off': 'Off'
     commandsAria: 'Commands to send on arriving at {room}'
     yaml:
       viewLabel: How the loop is shown
@@ -4532,8 +4539,8 @@ cards:
     destinationRealm: 'To {name}'
     destinationGlobal: Every character
     emptyHint: Click a room to start. Each room you click is the next stop, numbered on the map.
-      Loop or There and Back above says how the lap comes home. Click a stop again to find it here.
-      The arrows beside a room look up or down a level; the teleport ring adds that teleport to the
+      Click stop 1 again to close the loop. Click any other stop to set its options, such as Stash
+      point or Rest to full here. The arrows beside a room look up or down a level; the teleport ring adds that teleport to the
       path. Drag to pan, scroll to zoom.
     findAria: Center the map on a room
     findPlaceholder: Center on a room, or 1/2150
@@ -4552,10 +4559,24 @@ cards:
     shapeLoopTitle: 'Loop: from the last stop, walk on to stop 1 and round again.'
     shapeBounce: ⇄ There and Back
     shapeBounceTitle: 'There and back: from the last stop, walk the stops back in reverse order.'
-    closingLoop: ↺ Back to stop 1, and round again
+    closingLoop: '↺ Back to stop 1, {room}, and round again'
     closingBack: ⇄ Then back through the stops in reverse
+    # Said under the map when a click on stop 1 closes the loop.
+    closedLoop: Loop closed. From the last stop the lap walks back to stop 1 and goes round again.
     selectStop: 'Stop {place}, {room}: find it on the map'
     removeStop: Remove {room} from the stops
+    stopOptions: 'Waits and options for {room}'
+    # The panel a click on a stop's pin opens over the map.
+    panel:
+      label: 'Stop {place}, {room}'
+      dismiss: Close
+      closeLoop: Close the loop here
+      closed: The lap comes back here and goes round again.
+      repeat: Walk through again as the next stop
+      remove: Remove this stop
+    # Stop 1 has a single exit, so a loop cannot come home any other way.
+    oneWayOutBanner: Stop 1 has one way out ({direction}), so every lap comes home the way it went.
+      Loop and There and Back walk the same rooms here.
     # A leg that walks a corridor an earlier leg already walked (Ray's Crimson
     # Fortress loop came home over the way out and looked like a route).
     walksBackChip: same way back

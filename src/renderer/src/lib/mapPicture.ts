@@ -14,6 +14,7 @@ import type {
   PointerEvent as ReactPointerEvent
 } from 'react';
 
+import type { StopFlag } from './builder';
 import { keepFocus } from './focus';
 import { t } from './i18n';
 import { tuning } from './tuning';
@@ -74,6 +75,10 @@ export interface BuilderMarks {
   legs: readonly (readonly RoomId[])[];
   /** The leg whose row is hovered, or null. */
   lit: number | null;
+  /** The leg that walks home to stop 1 (`homeLeg`), drawn as its own dashed lane; null when none. */
+  home: number | null;
+  /** The options turned on at each stop, a dot each beside its pin. */
+  flagged: ReadonlyMap<RoomId, readonly StopFlag[]>;
 }
 
 export interface PictureProps {

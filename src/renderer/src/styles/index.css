@@ -8125,12 +8125,14 @@ button.gear-fold:hover:not(:disabled) {
   min-width: 0;
 }
 
+/* Positioned for the stop panel over its top-left corner (`LoopStopPanel`). */
 .builder-map {
   display: flex;
   flex: 3 1 0;
   flex-direction: column;
   min-height: 120px;
   min-width: 0;
+  position: relative;
 }
 
 .loop-builder-card .builder-list {
@@ -8170,6 +8172,106 @@ button.gear-fold:hover:not(:disabled) {
 .builder-closing {
   font-size: var(--font-micro);
   padding: 4px 4px 4px 30px;
+}
+
+/* A closed loop's last row, in the hue of the way home on the map. */
+.builder-closing[data-shape='loop'] {
+  background: color-mix(in srgb, var(--accent) var(--tone), transparent);
+  border-radius: var(--r-chip);
+  color: var(--text-hi);
+  margin-top: 4px;
+  padding: 6px 8px;
+}
+
+.builder-expand {
+  flex: 0 0 auto;
+  line-height: 1;
+  padding: 0 4px;
+}
+
+.builder-flag-badges {
+  display: inline-flex;
+  flex: 0 0 auto;
+  gap: 2px;
+}
+
+.builder-flag-badges > span {
+  color: var(--flag-hue);
+  display: inline-flex;
+}
+
+/* The panel a click on a stop's pin opens, over the map's top-left corner. */
+.builder-stop-panel {
+  backdrop-filter: blur(var(--glass-blur));
+  background: var(--glass-fill-strong);
+  border-radius: var(--r-card);
+  box-shadow: var(--glass-shadow);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  left: 8px;
+  max-height: calc(100% - 16px);
+  overflow: auto;
+  padding: 8px;
+  position: absolute;
+  top: 8px;
+  width: min(320px, calc(100% - 16px));
+  z-index: 2;
+}
+
+.builder-stop-panel-head {
+  align-items: center;
+  display: flex;
+  gap: 8px;
+  padding-bottom: 4px;
+}
+
+.builder-stop-panel-name {
+  flex: 1 1 auto;
+  font-weight: 600;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.builder-stop-panel-act {
+  align-items: center;
+  background: color-mix(in srgb, var(--text-lo) var(--tone-weak), transparent);
+  border: 0;
+  border-radius: var(--r-chip);
+  color: var(--text);
+  cursor: pointer;
+  display: flex;
+  font: inherit;
+  font-size: var(--font-micro);
+  gap: 8px;
+  padding: 6px 8px;
+  text-align: left;
+}
+
+.builder-stop-panel-act:hover {
+  background: color-mix(in srgb, var(--text-lo) var(--tone), transparent);
+}
+
+.builder-stop-panel-act[data-act='close'],
+.builder-stop-panel-said {
+  background: color-mix(in srgb, var(--accent) var(--tone-strong), transparent);
+  color: var(--text-hi);
+  font-weight: 600;
+}
+
+.builder-stop-panel-said {
+  align-items: center;
+  border-radius: var(--r-chip);
+  display: flex;
+  font-size: var(--font-micro);
+  gap: 8px;
+  padding: 6px 8px;
+}
+
+.builder-stop-panel .builder-flag-tiles {
+  grid-template-columns: 1fr 1fr;
 }
 
 .builder-banner {
@@ -8213,7 +8315,8 @@ button.gear-fold:hover:not(:disabled) {
   width: 18px;
 }
 
-.builder-waypoint[data-kind='start'] .builder-index {
+.builder-waypoint[data-kind='start'] .builder-index,
+.builder-index[data-first='true'] {
   background: var(--danger);
 }
 
@@ -8249,6 +8352,83 @@ button.gear-fold:hover:not(:disabled) {
 
 .builder-flags .chip {
   font-size: var(--font-micro);
+}
+
+/* A stop's options as tiles: off in plain ink on a quiet surface, on filled in the option's hue. */
+.builder-flag-tiles {
+  display: grid;
+  flex: 1 1 100%;
+  gap: 4px;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+}
+
+.builder-flag {
+  align-items: center;
+  background: color-mix(in srgb, var(--text-lo) var(--tone-weak), transparent);
+  border: 0;
+  border-radius: var(--r-chip);
+  color: var(--text);
+  cursor: pointer;
+  display: flex;
+  font: inherit;
+  font-size: var(--font-micro);
+  gap: 6px;
+  padding: 4px 8px;
+  text-align: left;
+}
+
+.builder-flag:hover {
+  background: color-mix(in srgb, var(--text-lo) var(--tone), transparent);
+}
+
+.builder-flag > svg {
+  color: var(--flag-hue);
+  flex: 0 0 auto;
+}
+
+.builder-flag-name {
+  flex: 1 1 auto;
+}
+
+.builder-flag-state {
+  color: var(--text-lo);
+  flex: 0 0 auto;
+}
+
+.builder-flag[data-on='true'] {
+  background: color-mix(in srgb, var(--flag-hue) var(--tone-strong), transparent);
+  color: var(--text-hi);
+  font-weight: 600;
+}
+
+.builder-flag[data-on='true'] .builder-flag-state {
+  color: var(--flag-hue);
+}
+
+/*
+ * In the builder an option that is off is plain ink, never struck through: the
+ * struck chips (Loop, a stop's options) read as disabled buttons (Ray,
+ * 2026-12-22). On is tinted, and a switch's two halves sit in one track.
+ */
+.loop-builder-card .chip.toggle[data-on='false'] {
+  background: transparent;
+  color: var(--text);
+  opacity: 1;
+  text-decoration: none;
+}
+
+.loop-builder-card .chip.toggle[data-on='true']:not([data-level]) {
+  background: color-mix(in srgb, var(--accent) var(--tone-strong), transparent);
+  color: var(--text-hi);
+  font-weight: 600;
+}
+
+.loop-builder-card .builder-view,
+.loop-builder-card .builder-destination {
+  background: color-mix(in srgb, var(--text-lo) var(--tone-weak), transparent);
+  border-radius: var(--r-chip);
+  gap: 2px;
+  padding: 2px;
 }
 
 .builder-commands {
@@ -8405,6 +8585,11 @@ button.gear-fold:hover:not(:disabled) {
   border-left-color: var(--pending);
 }
 
+.builder-leg[data-home='true'] {
+  border-left-color: var(--accent);
+  border-left-style: dashed;
+}
+
 .builder-leg > .chip {
   align-self: flex-start;
 }
@@ -8480,6 +8665,56 @@ button.gear-fold:hover:not(:disabled) {
 
 .builder-way [data-back='true'] polygon {
   fill: var(--pending);
+}
+
+/* The leg home to stop 1, dashed in its own hue whether or not it walks back. */
+.builder-way [data-home='true'] line {
+  stroke: var(--accent);
+  stroke-dasharray: 1.2 0.7;
+}
+
+.builder-way [data-home='true'] polygon {
+  fill: var(--accent);
+}
+
+.key.builder-way [data-home='true'] line {
+  stroke-dasharray: 2.4 1.4;
+}
+
+.builder-pin-ring {
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 0.4;
+}
+
+.builder-pin-flag {
+  stroke: var(--ink-void);
+  stroke-width: 0.2;
+}
+
+/* One hue per stop option, shared by its dot on the map and its tile in the list. */
+.loop-builder-card [data-flag='stash'] {
+  --flag-hue: var(--mark-bank);
+}
+
+.loop-builder-card [data-flag='restFull'] {
+  --flag-hue: var(--marker);
+}
+
+.loop-builder-card [data-flag='restNever'] {
+  --flag-hue: var(--pending);
+}
+
+.loop-builder-card [data-flag='noAttack'] {
+  --flag-hue: var(--danger);
+}
+
+.loop-builder-card [data-flag='stopBefore'] {
+  --flag-hue: var(--accent);
+}
+
+.builder-pin-flag[data-flag] {
+  fill: var(--flag-hue);
 }
 
 .builder-way[data-lit='true'] > g {

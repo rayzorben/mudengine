@@ -1,17 +1,18 @@
 /*
  * The loop builder's own controls beside its map (issue 11, mockup A): the
- * option chips on each stop, the list a loop is opened from, and the drawer
+ * option tiles on each stop, the list a loop is opened from, and the drawer
  * under the stops holding the character's items to stash and the loop's
  * avoided rooms. Kept out of `LoopBuilderCard.tsx`, which is the map, the
  * picks and the save.
  */
 import { useEffect, useMemo, useRef, useState } from 'react';
 
-import Icon from './Icon';
+import Icon, { type IconName } from './Icon';
 import { CountInput } from './SupplyControls';
 import {
   commandsLine,
   flagOn,
+  flagsOn,
   STOP_FLAGS,
   withCommands,
   withFlag,
@@ -38,6 +39,13 @@ const FLAG_TITLE: Record<StopFlag, () => string> = {
   noAttack: () => t('cards.builder.flags.noAttackTitle'),
   stopBefore: () => t('cards.builder.flags.stopBeforeTitle')
 };
+const FLAG_ICON: Record<StopFlag, IconName> = {
+  stash: 'bag',
+  restFull: 'bed',
+  restNever: 'footsteps',
+  noAttack: 'shield',
+  stopBefore: 'stop'
+};
 const SCOPE_HEADING: Record<LoopScope, () => string> = {
   profile: () => t('cards.builder.open.profile'),
   server: () => t('cards.builder.open.server'),
@@ -45,7 +53,69 @@ const SCOPE_HEADING: Record<LoopScope, () => string> = {
 };
 const SCOPE_ORDER: readonly LoopScope[] = ['profile', 'server', 'global'];
 
-/** A stop's option chips and the commands it sends on arrival. */
+/**
+ * A stop's options as tiles, each with its icon and the word On or Off: off is
+ * plain ink, on is filled in the option's hue. The struck-through chip read as
+ * a disabled button, and Ray could not find Stash point or Rest up here
+ * (2026-12-22). The list and the stop panel on the map both draw these.
+ */
+export function StopFlagTiles({
+  options,
+  onChange
+}: {
+  options: StopOptions | undefined;
+  onChange(next: StopOptions): void;
+}) {
+  return (
+    <div className="builder-flag-tiles">
+      {STOP_FLAGS.map((flag) => {
+        const on = flagOn(options, flag);
+        return (
+          <button
+            aria-pressed={on}
+            className="builder-flag"
+            data-flag={flag}
+            data-on={on ? 'true' : 'false'}
+            key={flag}
+            onClick={() => onChange(withFlag(options, flag, !on))}
+            onMouseDown={keepFocus}
+            title={FLAG_TITLE[flag]()}
+            type="button"
+          >
+            <Icon name={FLAG_ICON[flag]} />
+            <span className="builder-flag-name">{FLAG_LABEL[flag]()}</span>
+            <span className="builder-flag-state">
+              {on ? t('cards.builder.flags.on') : t('cards.builder.flags.off')}
+            </span>
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
+/** A closed stop's options that are on, an icon each in the option's hue, named for a screen reader. */
+export function StopFlagBadges({ options }: { options: StopOptions | undefined }) {
+  const on = flagsOn(options);
+  if (on.length === 0) return null;
+  return (
+    <span className="builder-flag-badges">
+      {on.map((flag) => (
+        <span
+          aria-label={FLAG_LABEL[flag]()}
+          data-flag={flag}
+          key={flag}
+          role="img"
+          title={FLAG_LABEL[flag]()}
+        >
+          <Icon name={FLAG_ICON[flag]} />
+        </span>
+      ))}
+    </span>
+  );
+}
+
+/** A stop's option tiles and the commands it sends on arrival. */
 export function StopFlagChips({
   room,
   options,
@@ -63,24 +133,7 @@ export function StopFlagChips({
   };
   return (
     <div className="builder-flags">
-      {STOP_FLAGS.map((flag) => {
-        const on = flagOn(options, flag);
-        return (
-          <button
-            aria-pressed={on}
-            className="chip toggle"
-            data-flag={flag}
-            data-on={on ? 'true' : 'false'}
-            key={flag}
-            onClick={() => onChange(withFlag(options, flag, !on))}
-            onMouseDown={keepFocus}
-            title={FLAG_TITLE[flag]()}
-            type="button"
-          >
-            {FLAG_LABEL[flag]()}
-          </button>
-        );
-      })}
+      <StopFlagTiles onChange={onChange} options={options} />
       <input
         aria-label={t('cards.builder.commandsAria', { room })}
         className="builder-commands"

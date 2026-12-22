@@ -1,26 +1,29 @@
 /*
  * The loop builder's stops, beside its map (Ray, 2026-12-22, mockup A with
- * mockup C's list): each stop numbered as its pin is, with its waits and
- * options, and under it the leg it walks to the next one, flagged where it
- * walks back over ground an earlier leg walked. The last row says where the
- * lap goes from the last stop. Hovering a row lights its leg on the map; the
- * stop clicked on the map is selected here. See `mudengine-ui` › `parts/map.md`.
+ * mockup C's list): each stop numbered as its pin is, and under it the leg it
+ * walks to the next one, flagged where it walks back over ground an earlier
+ * leg walked. Only the selected stop is open, with its waits and option
+ * tiles; the others are one line with an icon per option on. The last row
+ * says where the lap goes from the last stop. Hovering a row lights its leg
+ * on the map; the stop clicked on the map is selected here. See
+ * `mudengine-ui` › `parts/map.md`.
  */
 import { useEffect, useRef } from 'react';
 
 import { RoomName } from './EntityName';
 import Icon from './Icon';
-import { StopFlagChips } from './LoopBuilderParts';
+import { StopFlagBadges, StopFlagChips } from './LoopBuilderParts';
 import { CountInput } from './SupplyControls';
 import { mayStay, notableSteps, stopParts, type LoopShape } from '../lib/builder';
 import { keepFocus } from '../lib/focus';
 import { t } from '../lib/i18n';
 import { LINGER_MAX_SECONDS, type StopOptions, type StopTimings } from '@shared/loops';
-import type { LoopDraftWaypoint, RoomId, RouteStep } from '@shared/world';
+import type { Direction, LoopDraftWaypoint, RoomId, RouteStep } from '@shared/world';
 
 /** What a row changes, by room; the card turns each into one edit of its work. */
 export interface StopEdits {
-  select(room: RoomId): void;
+  /** Opens a stop's row, or closes the open one (null). */
+  select(room: RoomId | null): void;
   light(leg: number | null): void;
   remove(index: number): void;
   linger(room: RoomId, seconds: number): void;
@@ -37,6 +40,10 @@ export interface LoopStopListProps {
   /** Whether each leg walks back over ground an earlier one walked (`walksBack`). */
   back: readonly boolean[];
   shape: LoopShape;
+  /** The leg that walks home to stop 1 (`homeLeg`), or null. */
+  home: number | null;
+  /** Stop 1's one way out (`onlyWayOut`), or null where it has more or is not drawn. */
+  onlyWay: Direction | null;
   selected: RoomId | null;
   timing: Pick<StopTimings, 'lingers' | 'regens' | 'stay' | 'options'>;
   edits: StopEdits;
@@ -48,6 +55,8 @@ export default function LoopStopList({
   legs,
   back,
   shape,
+  home,
+  onlyWay,
   selected,
   timing,
   edits,
@@ -60,6 +69,7 @@ export default function LoopStopList({
     if (selected !== null) rows.current.get(selected)?.scrollIntoView({ block: 'nearest' });
   }, [selected]);
   const rooms = stops.map((stop) => stop.id);
+  const first = stops[0];
   const firstBack = shape === 'loop' ? back.indexOf(true) : -1;
 
   return (
@@ -67,9 +77,10 @@ export default function LoopStopList({
       <ol className="builder-waypoints">
         {stops.map((stop, index) => {
           const leg = legs[index];
+          const open = selected === stop.id;
           return (
             <li
-              data-selected={selected === stop.id ? 'true' : undefined}
+              data-selected={open ? 'true' : undefined}
               key={`${stop.id}-${index}`}
               onMouseEnter={() => edits.light(index)}
               onMouseLeave={() => edits.light(null)}
@@ -91,9 +102,21 @@ export default function LoopStopList({
                 <RoomName className="step-name" open={goToRoom} room={stop.id}>
                   {stop.name}
                 </RoomName>
+                {!open && <StopFlagBadges options={options[stop.id]} />}
                 <span className="chip off">
                   {stopParts({ room: `${stop.name} ${stop.id}` }).at}
                 </span>
+                <button
+                  aria-expanded={open}
+                  aria-label={t('cards.builder.stopOptions', { room: stop.name })}
+                  className="quiet builder-expand"
+                  onClick={() => edits.select(open ? null : stop.id)}
+                  onMouseDown={keepFocus}
+                  title={t('cards.builder.stopOptions', { room: stop.name })}
+                  type="button"
+                >
+                  <Icon name={open ? 'chevronUp' : 'chevronDown'} />
+                </button>
                 <button
                   aria-label={t('cards.builder.removeStop', { room: stop.name })}
                   className="quiet builder-remove"
@@ -105,70 +128,99 @@ export default function LoopStopList({
                   <Icon name="close" />
                 </button>
               </div>
-              <div className="builder-stop-times">
-                <label className="builder-linger" title={t('cards.builder.lingerTitle')}>
-                  <span className="quiet">{t('cards.builder.linger')}</span>
-                  <CountInput
-                    className="number"
-                    label={t('cards.builder.lingerAria', { room: stop.name })}
-                    onCommit={(seconds) =>
-                      edits.linger(stop.id, Math.min(LINGER_MAX_SECONDS, seconds))
-                    }
-                    value={lingers[stop.id] ?? 0}
-                  />
-                </label>
-                <label className="builder-linger" title={t('cards.builder.regenTitle')}>
-                  <span className="quiet">{t('cards.builder.regen')}</span>
-                  <CountInput
-                    className="number"
-                    label={t('cards.builder.regenAria', { room: stop.name })}
-                    onCommit={(seconds) => edits.regen(stop.id, seconds)}
-                    value={regens[stop.id] ?? 0}
-                  />
-                </label>
-                {mayStay(regens, stop.id, rooms) && (
-                  <button
-                    aria-pressed={stay === stop.id}
-                    className="chip toggle"
-                    data-level="ok"
-                    data-on={stay === stop.id ? 'true' : 'false'}
-                    onClick={() => edits.stay(stop.id)}
-                    onMouseDown={keepFocus}
-                    title={t('cards.builder.stayTitle')}
-                    type="button"
-                  >
-                    {t('cards.builder.stay')}
-                  </button>
-                )}
-              </div>
-              <StopFlagChips
-                onChange={(next) => edits.options(stop.id, next)}
-                options={options[stop.id]}
-                room={stop.name}
-              />
-              {leg !== undefined && <LegRow back={back[index] === true} steps={leg} />}
+              {open && (
+                <div className="builder-stop-times">
+                  <label className="builder-linger" title={t('cards.builder.lingerTitle')}>
+                    <span className="quiet">{t('cards.builder.linger')}</span>
+                    <CountInput
+                      className="number"
+                      label={t('cards.builder.lingerAria', { room: stop.name })}
+                      onCommit={(seconds) =>
+                        edits.linger(stop.id, Math.min(LINGER_MAX_SECONDS, seconds))
+                      }
+                      value={lingers[stop.id] ?? 0}
+                    />
+                  </label>
+                  <label className="builder-linger" title={t('cards.builder.regenTitle')}>
+                    <span className="quiet">{t('cards.builder.regen')}</span>
+                    <CountInput
+                      className="number"
+                      label={t('cards.builder.regenAria', { room: stop.name })}
+                      onCommit={(seconds) => edits.regen(stop.id, seconds)}
+                      value={regens[stop.id] ?? 0}
+                    />
+                  </label>
+                  {mayStay(regens, stop.id, rooms) && (
+                    <button
+                      aria-pressed={stay === stop.id}
+                      className="chip toggle"
+                      data-level="ok"
+                      data-on={stay === stop.id ? 'true' : 'false'}
+                      onClick={() => edits.stay(stop.id)}
+                      onMouseDown={keepFocus}
+                      title={t('cards.builder.stayTitle')}
+                      type="button"
+                    >
+                      {t('cards.builder.stay')}
+                    </button>
+                  )}
+                </div>
+              )}
+              {open && (
+                <StopFlagChips
+                  onChange={(next) => edits.options(stop.id, next)}
+                  options={options[stop.id]}
+                  room={stop.name}
+                />
+              )}
+              {leg !== undefined && (
+                <LegRow back={back[index] === true} home={home === index} steps={leg} />
+              )}
             </li>
           );
         })}
       </ol>
-      {stops.length >= 2 && (
-        <div className="builder-closing quiet">
-          {shape === 'loop' ? t('cards.builder.closingLoop') : t('cards.builder.closingBack')}
+      {first !== undefined && stops.length >= 2 && (
+        <div className="builder-closing" data-shape={shape}>
+          {shape === 'loop'
+            ? t('cards.builder.closingLoop', { room: first.name })
+            : t('cards.builder.closingBack')}
         </div>
       )}
-      {firstBack >= 0 && (
+      {onlyWay !== null && home !== null ? (
         <div className="builder-banner" data-level="warn">
-          {t('cards.builder.walksBackBanner', { place: firstBack + 1 })}
+          {t('cards.builder.oneWayOutBanner', { direction: onlyWay })}
         </div>
+      ) : (
+        firstBack >= 0 && (
+          <div className="builder-banner" data-level="warn">
+            {t('cards.builder.walksBackBanner', { place: firstBack + 1 })}
+          </div>
+        )
       )}
     </>
   );
 }
 
-/** The leg out of a stop: how many steps, the directions, what it needs, and whether it walks back. */
-function LegRow({ steps, back }: { steps: readonly RouteStep[]; back: boolean }) {
+/**
+ * The leg out of a stop: how many steps, the directions, what it needs, and
+ * whether it walks back; the leg home to stop 1 in the hue its lane has on the map.
+ */
+function LegRow({
+  steps,
+  back,
+  home
+}: {
+  steps: readonly RouteStep[];
+  back: boolean;
+  home: boolean;
+}) {
   return (
-    <div className="builder-leg" data-back={back ? 'true' : undefined}>
+    <div
+      className="builder-leg"
+      data-back={back ? 'true' : undefined}
+      data-home={home ? 'true' : undefined}
+    >
       <span className="quiet">
         {steps.length === 1
           ? t('cards.builder.legSteps.one', { count: steps.length })

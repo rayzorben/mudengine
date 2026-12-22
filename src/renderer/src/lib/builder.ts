@@ -17,26 +17,84 @@ import {
   type StopOptions,
   type StopTimings
 } from '@shared/loops';
-import { pairKey } from '@shared/map';
-import { DIRECTIONS, type LoopDraft, type RoomId, type RouteStep } from '@shared/world';
+import { pairKey, type MapCell } from '@shared/map';
+import {
+  DIRECTIONS,
+  type Direction,
+  type LoopDraft,
+  type RoomId,
+  type RouteStep
+} from '@shared/world';
 
 /**
- * How the lap goes round, set on the builder's switch rather than read off the
- * clicks: `loop` walks from the last stop back to the first, `bounce` walks
- * the stops back the way it came (the file's `bounce: true`). Clicking the
- * start again to close a loop read as nothing happening (Ray, 2026-12-22).
+ * How the lap goes round, the builder's switch: `loop` walks from the last
+ * stop back to the first, `bounce` walks the stops back the way it came (the
+ * file's `bounce: true`). A click on the start sets `loop` (`pickRoom`), and
+ * the way home is drawn as its own lane so the close shows (Ray, 2026-12-22).
  */
 export type LoopShape = 'loop' | 'bounce';
 export const LOOP_SHAPES: readonly LoopShape[] = ['loop', 'bounce'];
 
 /**
- * What a click on a room does to the picks: the first is the start, any room
- * not picked yet is the next stop, and a room already a stop is `null`, which
- * the card answers by selecting that stop. `null` rather than the same list,
- * so an edit is told from a click that made none and undo stays honest.
+ * What a click on a room means: a room not picked yet is the next stop; the
+ * start, clicked again once there is a second stop, closes the loop (Ray,
+ * 2026-12-22: "click room room room and back to beginning"); any other stop
+ * is selected, and the card opens its stop panel. Only `add` is an edit of
+ * the picks, so undo steps through edits alone.
  */
-export function pickRoom(picks: readonly RoomId[], room: RoomId): RoomId[] | null {
-  return picks.includes(room) ? null : [...picks, room];
+export type RoomClick = { kind: 'add'; picks: RoomId[] } | { kind: 'close' } | { kind: 'select' };
+
+export function pickRoom(picks: readonly RoomId[], room: RoomId): RoomClick {
+  if (!picks.includes(room)) return { kind: 'add', picks: [...picks, room] };
+  return room === picks[0] && picks.length >= 2 ? { kind: 'close' } : { kind: 'select' };
+}
+
+/** The picks with `room` walked through again as the next stop, from the stop panel. */
+export function againAsNext(picks: readonly RoomId[], room: RoomId): RoomId[] | null {
+  return picks.length === 0 || picks[picks.length - 1] === room ? null : [...picks, room];
+}
+
+/** The picks without the stop at `index`: one visit, so a room walked through twice keeps the other. */
+export function withoutStop(picks: readonly RoomId[], index: number): RoomId[] {
+  return picks.filter((_, at) => at !== index);
+}
+
+/**
+ * Whether `draft` is the plan of these picks and this shape: its waypoints
+ * are the rooms `plannedPicks` asks for, a leg between each. An answer for
+ * other picks, still on its way back from main, is not.
+ */
+export function planFits(draft: LoopDraft, picks: readonly RoomId[], shape: LoopShape): boolean {
+  const asked = plannedPicks(picks, shape);
+  return (
+    draft.legs.length === asked.length - 1 &&
+    asked.every((id, at) => draft.waypoints[at]?.id === id)
+  );
+}
+
+/**
+ * Which leg of the plan walks home to stop 1, or null: a loop's last leg,
+ * planned because `plannedPicks` asks for the first room again.
+ */
+export function homeLeg(
+  draft: LoopDraft,
+  picks: readonly RoomId[],
+  shape: LoopShape
+): number | null {
+  return shape === 'loop' && picks.length >= 2 && planFits(draft, picks, shape)
+    ? draft.legs.length - 1
+    : null;
+}
+
+/**
+ * The one way out of `room`, where the realm gives it exactly one and no way
+ * off the plane: every lap from there comes home over the way it went, so a
+ * loop and a there-and-back walk the same rooms (15/1101, n through a door).
+ */
+export function onlyWayOut(cells: readonly MapCell[], room: RoomId): Direction | null {
+  const cell = cells.find((each) => each.id === room);
+  if (cell === undefined || (cell.away?.length ?? 0) > 0) return null;
+  return cell.exits.length === 1 ? cell.exits[0]! : null;
 }
 
 /** The rooms the plan is asked for: a loop's picks with the first again, so its closing leg is drawn. */
@@ -147,9 +205,7 @@ export function loopFor(
   const shape = shapeOf(picks, lap);
   if (shape === 'empty' || shape === 'start') return null;
   if (draft.legs.some((leg) => leg.route.blocked)) return null;
-  const asked = plannedPicks(picks, lap);
-  if (draft.legs.length !== asked.length - 1) return null;
-  if (asked.some((id, at) => draft.waypoints[at]?.id !== id)) return null;
+  if (!planFits(draft, picks, lap)) return null;
   const trimmed = name.trim();
   if (trimmed.length === 0) return null;
 
@@ -264,6 +320,11 @@ export function flagOn(options: StopOptions | undefined, flag: StopFlag): boolea
     case 'stopBefore':
       return options?.stopBefore === true;
   }
+}
+
+/** The options on in a stop's options, in `STOP_FLAGS` order: its badges in the list and its dots on the map. */
+export function flagsOn(options: StopOptions | undefined): StopFlag[] {
+  return STOP_FLAGS.filter((flag) => flagOn(options, flag));
 }
 
 /** A stop's options with `flag` turned on or off; a key turned off is absent, as a file states it. */

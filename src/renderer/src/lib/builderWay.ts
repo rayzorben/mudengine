@@ -18,7 +18,11 @@ export const BUILDER_MARKS = {
   /** The "you" dot's radius, on the tile's bottom-left corner. */
   you: 0.9,
   /** How far a corner mark sits from the room's centre, each way. */
-  corner: 2.5
+  corner: 2.5,
+  /** How far outside the start's pin the ring of a closed loop sits. */
+  ring: 0.7,
+  /** The radius of a stop option's dot, in a row left of the pin. */
+  flag: 0.75
 } as const;
 
 export interface WayStroke {

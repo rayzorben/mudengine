@@ -13,9 +13,10 @@
  * Four decisions worth stating:
  *
  * - **A click is a pick, and the picks are the whole state.** A room already
- *   a stop is selected rather than picked again, and whether the lap rings
- *   round or comes back is the shape switch, never a click on the start (Ray,
- *   2026-12-22). Undo and redo step through the list of picks
+ *   a stop opens its panel over the map (`LoopStopPanel`) rather than being
+ *   picked again; a click on the start turns the shape switch to Loop, and
+ *   the way home is drawn as its own lane (`pickRoom`, Ray, 2026-12-22: "click
+ *   room room room and back to beginning"). Undo and redo step through the list of picks
  *   (`lib/history`), never through the plan, which is re-asked of main on
  *   every change — so the plan can never be older than the picks it was
  *   planned from, and `loopFor` refuses to save one that is.
@@ -59,20 +60,27 @@ import { CountInput } from './SupplyControls';
 import ToggleChip from './ToggleChip';
 import { BuilderDrawer, LoopOpener } from './LoopBuilderParts';
 import LoopStopList, { type StopEdits } from './LoopStopList';
+import LoopStopPanel from './LoopStopPanel';
 import { useKeptState } from '../hooks/useKeptState';
 import { useListNavigation } from '../hooks/useListNavigation';
 import { useRoomMarks } from '../hooks/useRoomMarks';
 import { useRoomSearch } from '../hooks/useRoomSearch';
 import {
+  againAsNext,
+  commandsLine,
+  flagsOn,
+  homeLeg,
   legRooms,
   LOOP_SHAPES,
   loopFor,
+  onlyWayOut,
   openedPicks,
   pickRoom,
   plannedPicks,
   shapeOf,
   suggestedName,
   walksBack,
+  withoutStop,
   type LoopShape
 } from '../lib/builder';
 import { isHtmlElement, viewOf } from '../lib/dom';
@@ -240,6 +248,8 @@ export interface LoopBuilderCardProps extends CardChrome {
   saveStash(stash: StashConfig): Promise<string | null>;
   /** A loop to open on, drawn; null opens empty. */
   seed?: BuilderSeed | null;
+  /** A change no call to main carries (the shape, a stop's options), for the activity log. */
+  note(change: string): void;
   /** This character's half-built loop. */
   kept: Kept<BuilderWork>;
 }
@@ -263,6 +273,7 @@ function LoopBuilderCard({
   stash,
   saveStash,
   seed = null,
+  note,
   kept,
   ...chrome
 }: LoopBuilderCardProps) {
@@ -382,17 +393,40 @@ function LoopBuilderCard({
   const [selected, setSelected] = useState<RoomId | null>(null);
   const [lit, setLit] = useState<number | null>(null);
 
-  /** Commits a new list of picks, moving the picture to the last of them. */
+  // The stop whose panel is open over the map, from a click on its pin.
+  const [panel, setPanel] = useState<RoomId | null>(null);
+
+  /**
+   * Commits a new list of picks, moving the picture to the last of them and
+   * opening that stop in the list, so its options are in front of the reader.
+   */
   const commit = useCallback(
     (next: RoomId[]): void => {
       edit('history', (current) => record(current, next, samePicks));
       const last = next[next.length - 1];
       if (last !== undefined) setCentre(last);
-      setSelected(null);
+      setSelected(last ?? null);
+      setPanel(null);
       setStatus(null);
     },
     [edit]
   );
+
+  /** The shape switch, recorded in the activity log when it moves. */
+  const reshape = useCallback(
+    (next: LoopShape): void => {
+      if (next === lap) return;
+      note(`shape=${next}`);
+      edit('shape', () => next);
+    },
+    [edit, lap, note]
+  );
+
+  /** Stop 1 clicked again, or the panel's press: the lap goes round, and the foot says so. */
+  const closeLoop = useCallback((): void => {
+    reshape('loop');
+    setStatus({ text: t('cards.builder.closedLoop'), failed: false });
+  }, [reshape]);
 
   /*
    * The ceiling a loop payload has, refused here where the click is, with the
@@ -405,15 +439,32 @@ function LoopBuilderCard({
     return true;
   }, [picks]);
 
+  /*
+   * A room not a stop is the next one; the start closes the loop and says so;
+   * any stop opens its panel over the map. Only the first edits the picks.
+   */
   const choose = useCallback(
     (mapNumber: number, room: number): void => {
       const id = roomId(mapNumber, room);
-      const next = pickRoom(picks, id);
-      setSelected(next === null ? id : null);
-      if (next === null || full()) return;
-      commit(next);
+      const click = pickRoom(picks, id);
+      switch (click.kind) {
+        case 'add':
+          if (!full()) commit(click.picks);
+          return;
+        case 'close':
+          closeLoop();
+          break;
+        case 'select':
+          break;
+        default: {
+          const unreachable: never = click;
+          return unreachable;
+        }
+      }
+      setSelected(id);
+      setPanel(id);
     },
-    [commit, full, picks]
+    [closeLoop, commit, full, picks]
   );
 
   /*
@@ -445,8 +496,8 @@ function LoopBuilderCard({
       take: (away: MapAway, from: RoomId): void => {
         if (full()) return;
         const viaFrom = picks[picks.length - 1] === from ? picks : [...picks, from];
-        const next = pickRoom(viaFrom, away.to);
-        commit(next ?? viaFrom);
+        const click = pickRoom(viaFrom, away.to);
+        commit(click.kind === 'add' ? click.picks : viaFrom);
       }
     }),
     [commit, full, picks]
@@ -470,6 +521,7 @@ function LoopBuilderCard({
       if (last !== undefined) setCentre(last);
       return next;
     });
+    setPanel(null);
     setStatus(null);
   }, [edit]);
   const stepForward = useCallback((): void => {
@@ -479,6 +531,7 @@ function LoopBuilderCard({
       if (last !== undefined) setCentre(last);
       return next;
     });
+    setPanel(null);
     setStatus(null);
   }, [edit]);
 
@@ -524,9 +577,14 @@ function LoopBuilderCard({
     [centre]
   );
   const legs = useMemo(() => legRooms(plan), [plan]);
+  const home = homeLeg(plan, picks, lap);
+  const flagged = useMemo(
+    () => new Map(picks.map((id) => [id, flagsOn(options[id])] as const)),
+    [picks, options]
+  );
   const marks = useMemo<BuilderMarks>(
-    () => ({ stops: picks, selected, legs, lit }),
-    [picks, selected, legs, lit]
+    () => ({ stops: picks, selected, legs, lit, home, flagged }),
+    [picks, selected, legs, lit, home, flagged]
   );
 
   const offered = suggestedName(
@@ -658,22 +716,33 @@ function LoopBuilderCard({
     [picks, plan.waypoints]
   );
   const stopNames = useMemo(() => stops.map((stop) => `${stop.name} ${stop.id}`), [stops]);
+  const panelStop = panel === null ? undefined : stops.find((stop) => stop.id === panel);
+  const start = picks[0];
+  const onlyWay = start === undefined ? null : onlyWayOut(map.cells, start);
   const stepsOut = useMemo(() => plan.legs.map((leg) => leg.route.steps), [plan.legs]);
   const back = useMemo(() => walksBack(legs), [legs]);
   const stopEdits = useMemo<StopEdits>(
     () => ({
       select: (room) => {
         setSelected(room);
-        setCentre(room);
+        setPanel(null);
+        if (room !== null) setCentre(room);
       },
       light: setLit,
-      remove: (index) => commit(picks.filter((_, at) => at !== index)),
+      remove: (index) => commit(withoutStop(picks, index)),
       linger: (room, seconds) => edit('lingers', (held) => ({ ...held, [room]: seconds })),
       regen: (room, seconds) => edit('regens', (held) => ({ ...held, [room]: seconds })),
       stay: (room) => edit('stay', (current) => (current === room ? null : room)),
-      options: (room, next) => edit('options', (held) => ({ ...held, [room]: next }))
+      options: (room, next) => {
+        // The commands' text is a typed line and stays out of the record; that they changed does not.
+        const typed = commandsLine(options[room]) !== commandsLine(next);
+        note(
+          `stop ${room} options=${flagsOn(next).join(',') || 'none'}${typed ? ' commands=changed' : ''}`
+        );
+        edit('options', (held) => ({ ...held, [room]: next }));
+      }
     }),
-    [commit, edit, picks]
+    [commit, edit, note, options, picks]
   );
   const stashNames = useMemo(() => stash.items.map((row) => row.name), [stash.items]);
   const centreRoom = map.cells.find((cell) => cell.id === centre);
@@ -876,7 +945,7 @@ function LoopBuilderCard({
               data-on={lap === each ? 'true' : 'false'}
               data-shape={each}
               key={each}
-              onClick={() => edit('shape', () => each)}
+              onClick={() => reshape(each)}
               onMouseDown={keepFocus}
               title={shapeTitle(each)}
               type="button"
@@ -983,7 +1052,9 @@ function LoopBuilderCard({
                     back={back}
                     edits={stopEdits}
                     goToRoom={goToRoom}
+                    home={home}
                     legs={stepsOut}
+                    onlyWay={onlyWay}
                     selected={selected}
                     shape={lap}
                     stops={stops}
@@ -1117,6 +1188,24 @@ function LoopBuilderCard({
             you={here}
             zoom={zoom}
           />
+          {panelStop !== undefined && (
+            <LoopStopPanel
+              closed={lap === 'loop'}
+              mayRepeat={againAsNext(picks, panelStop.id) !== null}
+              name={panelStop.name}
+              onCloseLoop={closeLoop}
+              onDismiss={() => setPanel(null)}
+              onOptions={(next) => stopEdits.options(panelStop.id, next)}
+              onRemove={() => stopEdits.remove(picks.indexOf(panelStop.id))}
+              onRepeat={() => {
+                const next = againAsNext(picks, panelStop.id);
+                if (next !== null && !full()) commit(next);
+              }}
+              options={options[panelStop.id]}
+              place={picks.indexOf(panelStop.id) + 1}
+              room={panelStop.id}
+            />
+          )}
         </div>
       </div>
 

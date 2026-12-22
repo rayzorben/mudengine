@@ -8,7 +8,7 @@
 import { useCallback, useMemo, useState } from 'react';
 
 import type { BuilderDestination, BuilderSeed } from '../components/LoopBuilderCard';
-import type { CardLayoutApi } from '../lib/cards';
+import type { CardId, CardLayoutApi } from '../lib/cards';
 import { t } from '../lib/i18n';
 import { loopOwner } from '../lib/loops';
 import { centredFloat, floatSizeOf } from './useCardLayout';
@@ -18,6 +18,8 @@ import { DEFAULT_STASH, type StashConfig } from '@shared/packConfig';
 import type { MapLoader } from '@shared/map';
 import type { LoopDraft, RoomId } from '@shared/world';
 import type { FoundRoom } from '@shared/destinations';
+
+const BUILDER_CARD: CardId = 'builder';
 
 /** What the loop builder needs of the client, built once per character and kept. */
 export interface BuilderApi {
@@ -41,12 +43,24 @@ export interface BuilderApi {
   saveStash(stash: StashConfig): Promise<string | null>;
   /** A loop to open drawn — the Hunting card's — or null for an empty map. */
   seed: BuilderSeed | null;
+  /**
+   * A change to the loop being built that no call to main carries (the shape,
+   * a stop's options), as `field=value` words for the activity log, so a
+   * builder that "does nothing" can be read back (Soul, 2026-12-22).
+   */
+  note(change: string): void;
 }
 
 export interface LoopBuilderInputs {
   api: Pick<
     IpcApi,
-    'draftLoop' | 'addLoop' | 'importMegamud' | 'editableLoops' | 'openLoop' | 'setStash'
+    | 'draftLoop'
+    | 'addLoop'
+    | 'importMegamud'
+    | 'editableLoops'
+    | 'openLoop'
+    | 'setStash'
+    | 'cardSettings'
   >;
   /** The character on screen, or `NO_SESSION`. */
   session: SessionId;
@@ -94,8 +108,9 @@ export function useLoopBuilder({
    */
   const openBuilder = useCallback(() => {
     if (session === NO_SESSION) return;
-    if (!cards.isShown('builder')) cards.lift('builder', centredFloat(floatSizeOf('builder')));
-    else if (cards.floatOf('builder') !== undefined) cards.raise('builder');
+    if (!cards.isShown(BUILDER_CARD)) {
+      cards.lift(BUILDER_CARD, centredFloat(floatSizeOf(BUILDER_CARD)));
+    } else if (cards.floatOf(BUILDER_CARD) !== undefined) cards.raise(BUILDER_CARD);
     returnFocus();
   }, [cards, returnFocus, session]);
 
@@ -165,6 +180,11 @@ export function useLoopBuilder({
     [api, profiles, say, session]
   );
 
+  const noteBuilder = useCallback(
+    (change: string) => api.cardSettings(session, BUILDER_CARD, change),
+    [api, session]
+  );
+
   const builderRealmName = profiles.find((profile) => profile.id === session)?.serverName ?? '';
   const builderCharacterName = characterName ?? session;
   const builderApi = useMemo<BuilderApi>(
@@ -181,7 +201,8 @@ export function useLoopBuilder({
       openLoop,
       stash,
       saveStash,
-      seed: builderSeed
+      seed: builderSeed,
+      note: noteBuilder
     }),
     [
       builderCharacterName,
@@ -196,7 +217,8 @@ export function useLoopBuilder({
       openLoop,
       stash,
       saveStash,
-      builderSeed
+      builderSeed,
+      noteBuilder
     ]
   );
 
