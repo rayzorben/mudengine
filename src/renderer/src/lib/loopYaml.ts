@@ -27,6 +27,16 @@ export function loopYaml(loop: Loop): string {
   return stringify({ ...record, stops }, { lineWidth: 0 });
 }
 
+/**
+ * Whether the text's loop is another loop than the one the builder holds, compared
+ * as written: the reader fills a category the builder never states. The text the
+ * builder wrote says the loop it holds, and drawing it back replaced the clicks with
+ * the planner's stops (Soul, 2026-12-22).
+ */
+export function saysAnotherLoop(read: Loop, held: Loop | null): boolean {
+  return held === null || loopYaml(read) !== loopYaml(held);
+}
+
 export interface YamlProblem {
   from: number;
   to: number;

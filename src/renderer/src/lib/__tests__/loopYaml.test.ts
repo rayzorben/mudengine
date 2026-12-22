@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { loopYaml, offersAt, readLoopYaml } from '../loopYaml';
+import { loopYaml, offersAt, readLoopYaml, saysAnotherLoop } from '../loopYaml';
 import type { Loop } from '@shared/loops';
 
 const crabs: Loop = {
@@ -31,6 +31,17 @@ describe("the loop builder's YAML view", () => {
     const [problem] = read.problems;
     expect(problem?.severity).toBe('error');
     expect(text.slice(problem?.from, problem?.to)).toBe('true');
+  });
+
+  it('draws only text that says another loop than the one held', () => {
+    const written = readLoopYaml(loopYaml(crabs)).loop;
+    expect(written).not.toBeNull();
+    if (written === null) return;
+    expect(saysAnotherLoop(written, crabs)).toBe(false);
+    const commented = readLoopYaml(`# mine\n${loopYaml(crabs)}`).loop;
+    expect(commented !== null && saysAnotherLoop(commented, crabs)).toBe(false);
+    expect(saysAnotherLoop({ ...crabs, stops: crabs.stops.slice(0, 2) }, crabs)).toBe(true);
+    expect(saysAnotherLoop(written, null)).toBe(true);
   });
 
   it('says a line that is not YAML', () => {

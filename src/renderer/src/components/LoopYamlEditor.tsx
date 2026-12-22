@@ -20,7 +20,7 @@ import { EditorView, keymap, lineNumbers } from '@codemirror/view';
 import { tags } from '@lezer/highlight';
 
 import { t } from '../lib/i18n';
-import { loopYaml, offersAt, readLoopYaml } from '../lib/loopYaml';
+import { loopYaml, offersAt, readLoopYaml, saysAnotherLoop } from '../lib/loopYaml';
 import type { Loop } from '@shared/loops';
 
 export interface LoopYamlEditorProps {
@@ -93,13 +93,14 @@ export default function LoopYamlEditor({
   const host = useRef<HTMLDivElement>(null);
   const view = useRef<EditorView | null>(null);
   // Read by the editor's callbacks, which are built once.
-  const latest = useRef({ rooms, items, onLoop, onCounts, refused });
-  latest.current = { rooms, items, onLoop, onCounts, refused };
+  const latest = useRef({ loop, rooms, items, onLoop, onCounts, refused });
+  latest.current = { loop, rooms, items, onLoop, onCounts, refused };
+  // The typed text's wait to draw, cleared when the map or the chips rewrite the text.
+  const settle = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
 
   useEffect(() => {
     const parent = host.current;
     if (parent === null) return;
-    let settle: ReturnType<typeof setTimeout> | undefined;
     const complete = (context: CompletionContext) => {
       const text = context.state.doc.toString();
       const found = offersAt(text, context.pos, latest.current);
@@ -123,8 +124,10 @@ export default function LoopYamlEditor({
       const { loop: read, problems } = readLoopYaml(editor.state.doc.toString());
       const errors = problems.filter((problem) => problem.severity === 'error').length;
       latest.current.onCounts?.(errors, problems.length - errors);
-      clearTimeout(settle);
-      if (read !== null) settle = setTimeout(() => latest.current.onLoop(read), SETTLE_MS);
+      clearTimeout(settle.current);
+      if (read !== null && saysAnotherLoop(read, latest.current.loop)) {
+        settle.current = setTimeout(() => latest.current.onLoop(read), SETTLE_MS);
+      }
       const length = editor.state.doc.length;
       const said: Diagnostic[] = problems.map((problem) => ({
         from: Math.min(problem.from, length),
@@ -175,7 +178,7 @@ export default function LoopYamlEditor({
     view.current = editor;
     if (focusOnOpen) editor.focus();
     return () => {
-      clearTimeout(settle);
+      clearTimeout(settle.current);
       editor.destroy();
       view.current = null;
     };
@@ -192,7 +195,9 @@ export default function LoopYamlEditor({
     if (editor === null || loop === null) return;
     const said = readLoopYaml(editor.state.doc.toString()).loop;
     // Compared as written: the reader fills in a category the builder's loop never states.
-    if (said !== null && loopYaml(said) === loopYaml(loop)) return;
+    if (said !== null && !saysAnotherLoop(said, loop)) return;
+    // A read of the text being replaced would draw over the change that replaced it.
+    clearTimeout(settle.current);
     editor.dispatch({ changes: { from: 0, to: editor.state.doc.length, insert: loopYaml(loop) } });
   }, [loop]);
 
