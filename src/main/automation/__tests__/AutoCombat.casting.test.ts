@@ -2065,6 +2065,71 @@ describe('a fight a heal broke', () => {
     expect(sent).toEqual(['aa big stitched zombie', 'aa big stitched zombie']);
   });
 
+  /*
+   * Soul, MajorBBS, 2026-12-22 (`2026-12-22_04-26-02_soul.mudcap.jsonl`
+   * t=1369939-1374612): `smash thin eradicator` and `mihe` went out together,
+   * both were echoed, then `*Combat Engaged*` answered the smash, a bare
+   * prompt was repainted, and the heal's `*Combat Off*` came after it. The
+   * prompt cleared what the Off answered, nothing was owed back, and the
+   * loop walked south with the eradicator still swinging.
+   */
+  const readAs = (command: string): string => t('automation.combat.offReadAs', { command });
+  const prompt = (): Block => ({ ...block('status-line'), domain: 'session' }) as Block;
+
+  it('goes back at the monster when the heal’s Off follows a bare prompt', () => {
+    const auto = festus();
+    swungAt(auto);
+    auto.onBlock(block('combat-status', { status: 'Engaged' }), 'mihe');
+    auto.onBlock(prompt(), 'mihe');
+    auto.onBlock(block('combat-status', { status: 'Off' }), null);
+    auto.onCharacter(fight(null, []));
+    drain();
+    expect(sent).toEqual(['aa big stitched zombie', 'aa big stitched zombie']);
+    expect(notices).toContain(readAs('mihe'));
+  });
+
+  it('goes back after a heal behind an earlier kill', () => {
+    const auto = festus();
+    swungAt(auto);
+    auto.onBlock(block('user-gain-experience'), null);
+    auto.onBlock(block('combat-status', { status: 'Engaged' }), 'mihe');
+    auto.onBlock(prompt(), 'mihe');
+    auto.onBlock(block('combat-status', { status: 'Off' }), null);
+    auto.onCharacter(fight(null, []));
+    drain();
+    expect(sent.filter((c) => c.startsWith('aa'))).toEqual([
+      'aa big stitched zombie',
+      'aa big stitched zombie'
+    ]);
+  });
+
+  it('owes nothing to a kill’s Off behind a bare prompt (the control)', () => {
+    const auto = festus();
+    swungAt(auto);
+    auto.onBlock(block('user-gain-experience'), 'mihe');
+    auto.onBlock(prompt(), 'mihe');
+    auto.onBlock(block('combat-status', { status: 'Off' }), null);
+    auto.onCharacter(fight(null, []));
+    drain();
+    // The kill's look went, so the Off was read as the kill's; no attack did.
+    expect(sent).toEqual(['aa big stitched zombie', '']);
+    expect(notices).not.toContain(readAs('mihe'));
+  });
+
+  it('reads an Off further from the echo than one prompt as answering nothing (the control)', () => {
+    const auto = festus();
+    swungAt(auto);
+    auto.onBlock(block('combat-status', { status: 'Engaged' }), 'mihe');
+    auto.onBlock(prompt(), 'mihe');
+    auto.onBlock(block('mob-hits'), null);
+    auto.onBlock(prompt(), null);
+    auto.onBlock(block('combat-status', { status: 'Off' }), null);
+    auto.onCharacter(fight(null, []));
+    drain();
+    expect(sent).toEqual(['aa big stitched zombie']);
+    expect(notices).not.toContain(readAs('mihe'));
+  });
+
   it('would not open the same room afresh (the control)', () => {
     const auto = festus();
     auto.onCharacter(fight(null, []));

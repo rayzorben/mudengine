@@ -9063,6 +9063,8 @@ automation:
     # Todo 828: a MajorMUD server goes on casting the area spell into an empty room.
     reasonBreakEmptyRoom: 'auto-combat: {spell} has no monsters left in the room, breaking'
     reasonRefresh: 'auto-combat: re-reading the room'
+    # Soul, MajorBBS 2026-12-22: the server repainted a bare prompt between the echo and the Off.
+    offReadAs: '*Combat Off* came after a prompt with no command on it; read as the answer to {command}.'
     roundDropped: '{command} not sent: {why}.'
     roundDroppedOff: the fight is over
     roundReplaced: '{command} is wanted now'

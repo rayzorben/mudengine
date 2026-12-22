@@ -147,6 +147,7 @@ import { mobKey, nameAnswersTo, type WorldSpell } from '../../shared/world';
 import { tuning } from '../app/tuning';
 import type { SessionModule } from './Module';
 import { BrokenFight } from './BrokenFight';
+import { OffEcho } from './OffEcho';
 import { BossFlags } from './BossFlags';
 import { NoEffect } from './NoEffect';
 import { AttackLast, type Reattack } from './AttackLast';
@@ -514,6 +515,8 @@ export class AutoCombat implements SessionModule {
   /** The line being read is a death sentence, so the list it shortens is not chosen again on (`crowdChanged`). */
   private deathHeard = false;
   private roundTimer: NodeJS.Timeout | null = null;
+  /** What an Off a bare prompt left unnamed answers. */
+  private readonly offEcho = new OffEcho();
   private state: CharacterState | null = null;
   /**
    * When a fight was last asked for on each monster, by name.
@@ -779,6 +782,7 @@ export class AutoCombat implements SessionModule {
     this.lastAttackBy = 'module';
     this.offBy = null;
     this.broken.forget();
+    this.offEcho.forget();
     this.rounds = 0;
     this.look.reset();
     this.lookAnswer = false;
@@ -1017,6 +1021,7 @@ export class AutoCombat implements SessionModule {
    */
   onBlock(block: Block, answering: string | null = null): void {
     this.settleOff(block, answering);
+    this.offEcho.heard(answering);
     // After `settleOff`: the echo of a later attack breaks an earlier cast's Off and keeps that attack.
     if (answering !== null && answering === this.sentAttack?.command) this.sentEchoed = true;
     const owed = this.last.heard(block, this.state);
@@ -1025,6 +1030,7 @@ export class AutoCombat implements SessionModule {
     this.deathHeard = block.type === 'mob-dies';
     const died = this.deathHeard || block.type === 'user-gain-experience';
     if (died && this.inAFight() !== null) this.look.killHeard();
+    if (died) this.offEcho.killed();
     switch (block.type) {
       /*
        * An Off answering an attack is the first half of its own re-engagement
@@ -1036,18 +1042,7 @@ export class AutoCombat implements SessionModule {
         this.spell.heard(block, this.state);
         if (block.groups['status'] !== 'Off') return;
         this.broken.off(this.state);
-        switch (this.offAnswering(answering)) {
-          case 'attack':
-            this.look.killEnded();
-            return;
-          case 'cast':
-            this.offBy = answering;
-            return;
-          case 'other':
-            this.look.killEnded();
-            this.fightBroken(answering);
-            return;
-        }
+        this.offAnswered(this.offEcho.off(answering), answering);
         return;
 
       // The character's own death ends the fight with no Off (`Player.cs:1381`).
@@ -2382,6 +2377,24 @@ export class AutoCombat implements SessionModule {
   private owedBack(): void {
     for (const fought of this.broken.broke()) this.opened.delete(mobKey(fought));
     if (this.focus !== null) this.opened.delete(this.focus);
+  }
+
+  /** A `*Combat Off*` answering `by`, which `OffEcho` took from before the prompt when `answering` is null. */
+  private offAnswered(by: string | null, answering: string | null): void {
+    if (by !== answering && by !== null)
+      this.events.notice?.(t('automation.combat.offReadAs', { command: by }), 'broken-fight-owed');
+    switch (this.offAnswering(by)) {
+      case 'attack':
+        this.look.killEnded();
+        return;
+      case 'cast':
+        this.offBy = by;
+        return;
+      case 'other':
+        this.look.killEnded();
+        this.fightBroken(by);
+        return;
+    }
   }
 
   /**
