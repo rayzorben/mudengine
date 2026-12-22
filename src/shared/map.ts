@@ -642,6 +642,6 @@ export function corridorBetween(
 }
 
 /** One key for a corridor whichever end it is named from. */
-function pairKey(from: RoomId, to: RoomId): string {
+export function pairKey(from: RoomId, to: RoomId): string {
   return from < to ? `${from}|${to}` : `${to}|${from}`;
 }

@@ -6,17 +6,19 @@
  * shelf. MegaMUD's own answer is a recorder — walk it once and every step is
  * written down — which is the shape that goes stale silently. This is the
  * other shape: click the rooms, the same planner a walk uses joins them, and
- * what is saved is the fewest waypoints whose routes reproduce the way. The
- * way is drawn whole so the reader sees what will be walked; the list below
- * says which rooms are the waypoints and what each leg needs.
+ * every room clicked is a numbered stop. The way is drawn whole so the reader
+ * sees what will be walked; the list beside it (`LoopStopList`) says what
+ * each stop and each leg is.
  *
  * Four decisions worth stating:
  *
- * - **A click is a pick, and the picks are the whole state.** Undo and redo
- *   step through the list of picks (`lib/history`), never through the plan,
- *   which is re-asked of main on every change — so the plan can never be
- *   older than the picks it was planned from, and `loopFor` refuses to save
- *   one that is.
+ * - **A click is a pick, and the picks are the whole state.** A room already
+ *   a stop is selected rather than picked again, and whether the lap rings
+ *   round or comes back is the shape switch, never a click on the start (Ray,
+ *   2026-12-22). Undo and redo step through the list of picks
+ *   (`lib/history`), never through the plan, which is re-asked of main on
+ *   every change — so the plan can never be older than the picks it was
+ *   planned from, and `loopFor` refuses to save one that is.
  * - **The map follows the last pick.** Each pick recentres the picture on
  *   itself, because building a loop is walking it with the pointer, and the
  *   room you just chose is where the next one is chosen from. The finder
@@ -49,26 +51,29 @@ import { lazy, memo, Suspense, useCallback, useEffect, useMemo, useRef, useState
 
 import BentoCard, { type CardChrome } from './BentoCard';
 import ClearField from './ClearField';
-import { RoomName } from './EntityName';
 import Icon from './Icon';
 import type { BuilderMarks, TeleportPress } from '../lib/mapPicture';
 import MapView from './MapView';
 import RoomMatches from './RoomMatches';
 import { CountInput } from './SupplyControls';
 import ToggleChip from './ToggleChip';
-import { BuilderDrawer, LoopOpener, StopFlagChips } from './LoopBuilderParts';
+import { BuilderDrawer, LoopOpener } from './LoopBuilderParts';
+import LoopStopList, { type StopEdits } from './LoopStopList';
 import { useKeptState } from '../hooks/useKeptState';
 import { useListNavigation } from '../hooks/useListNavigation';
 import { useRoomMarks } from '../hooks/useRoomMarks';
 import { useRoomSearch } from '../hooks/useRoomSearch';
 import {
-  mayStay,
+  legRooms,
+  LOOP_SHAPES,
   loopFor,
-  notableSteps,
+  openedPicks,
   pickRoom,
+  plannedPicks,
   shapeOf,
-  stopParts,
-  suggestedName
+  suggestedName,
+  walksBack,
+  type LoopShape
 } from '../lib/builder';
 import { isHtmlElement, viewOf } from '../lib/dom';
 import { keepFocus } from '../lib/focus';
@@ -91,7 +96,6 @@ import type { FoundRoom } from '@shared/destinations';
 import { LOOP_LIMITS } from '@shared/drafts';
 import type { Find } from '@shared/finds';
 import {
-  LINGER_MAX_SECONDS,
   MEGAMUD_FILE_LIMIT,
   MEGAMUD_FILES_MAX,
   type Loop,
@@ -110,7 +114,6 @@ import {
   roomId,
   type LoopDraft,
   type RoomId,
-  type RouteStep,
   type WorldRoom
 } from '@shared/world';
 
@@ -132,7 +135,7 @@ export type BuilderDestination = LoopScope;
 
 /**
  * A loop handed to the builder ready-drawn — the Hunting card's *Create loop*
- * (todo 00, 2026-09-13): the stops as picks, closed on the first, and the
+ * (todo 00, 2026-09-13): the stops as picks, drawn as a loop, and the
  * name offered. `stamp` tells one request from the next, so the same rooms
  * asked for twice are drawn twice; the picks then belong to the card, and
  * every edit, undo and save is the builder's own.
@@ -151,6 +154,8 @@ export interface BuilderSeed {
  */
 export interface BuilderWork {
   history: History<RoomId[]>;
+  /** Whether the lap rings round to the first stop or comes back the way it went. */
+  shape: LoopShape;
   typedName: string | null;
   destination: BuilderDestination;
   /*
@@ -181,6 +186,7 @@ export interface BuilderWork {
 
 const NOTHING_BUILT: BuilderWork = {
   history: begin([]),
+  shape: 'loop',
   typedName: null,
   destination: 'profile',
   prefer: true,
@@ -263,6 +269,7 @@ function LoopBuilderCard({
   const rooms = useRoomMarks(finds, character.corpses);
   const [work, setWork] = useKeptState(kept, NOTHING_BUILT);
   const { history, typedName, destination, prefer, lingers, regens, stay, options, beside } = work;
+  const lap = work.shape;
   const edit = useCallback(
     <K extends keyof BuilderWork>(key: K, change: (was: BuilderWork[K]) => BuilderWork[K]) =>
       setWork((was) => ({ ...was, [key]: change(was[key]) })),
@@ -306,6 +313,7 @@ function LoopBuilderCard({
     setWork((was) => ({
       ...was,
       history: begin([...seed.picks]),
+      shape: 'loop',
       typedName: seed.name,
       seedStamp: seed.stamp
     }));
@@ -327,14 +335,14 @@ function LoopBuilderCard({
   }, [importAsked, importTaken, setWork]);
 
   /*
-   * The plan follows the picks, and a late answer is dropped: two clicks in
-   * quick succession are two asks, and the first answer arriving second
-   * would draw the shorter way under the longer list.
+   * The plan follows the picks and the switch, and a late answer is dropped:
+   * two clicks in quick succession are two asks, and the first answer
+   * arriving second would draw the shorter way under the longer list.
    */
   useEffect(() => {
     let live = true;
     setPlanFailed(null);
-    void draft([...picks])
+    void draft(plannedPicks(picks, lap))
       .then((next) => {
         if (live) setPlan(next);
       })
@@ -346,7 +354,7 @@ function LoopBuilderCard({
     return () => {
       live = false;
     };
-  }, [draft, picks]);
+  }, [draft, picks, lap]);
 
   /* The finder, debounced like the route panel's and searching the same index. */
   const { matches } = useRoomSearch(search, query);
@@ -370,12 +378,17 @@ function LoopBuilderCard({
     }
   });
 
+  // The stop selected in the list and ringed on the map, and the leg whose row is hovered.
+  const [selected, setSelected] = useState<RoomId | null>(null);
+  const [lit, setLit] = useState<number | null>(null);
+
   /** Commits a new list of picks, moving the picture to the last of them. */
   const commit = useCallback(
     (next: RoomId[]): void => {
       edit('history', (current) => record(current, next, samePicks));
       const last = next[next.length - 1];
       if (last !== undefined) setCentre(last);
+      setSelected(null);
       setStatus(null);
     },
     [edit]
@@ -394,9 +407,10 @@ function LoopBuilderCard({
 
   const choose = useCallback(
     (mapNumber: number, room: number): void => {
-      const next = pickRoom(picks, roomId(mapNumber, room));
-      if (next === null) return;
-      if (next.length > picks.length && full()) return;
+      const id = roomId(mapNumber, room);
+      const next = pickRoom(picks, id);
+      setSelected(next === null ? id : null);
+      if (next === null || full()) return;
       commit(next);
     },
     [commit, full, picks]
@@ -421,16 +435,16 @@ function LoopBuilderCard({
 
   /*
    * A teleport is a pick: the room it leaves from is picked first if it is
-   * not the last pick already, so the leg planned is exactly that step —
-   * otherwise the planner would route to the landing room from wherever the
-   * last pick was, by whatever way it liked.
+   * not the last pick already, even when it is an earlier stop, so the leg
+   * planned is exactly that step. Otherwise the planner would route to the
+   * landing room from wherever the last pick was, by whatever way it liked.
    */
   const teleport = useMemo<TeleportPress>(
     () => ({
       means: 'pick',
       take: (away: MapAway, from: RoomId): void => {
         if (full()) return;
-        const viaFrom = picks[picks.length - 1] === from ? picks : (pickRoom(picks, from) ?? picks);
+        const viaFrom = picks[picks.length - 1] === from ? picks : [...picks, from];
         const next = pickRoom(viaFrom, away.to);
         commit(next ?? viaFrom);
       }
@@ -499,7 +513,7 @@ function LoopBuilderCard({
     };
   }, [stepBack, stepForward, stepping]);
 
-  const shape = shapeOf(picks);
+  const shape = shapeOf(picks, lap);
   /* One element for as long as the reason holds, so the view's memo holds too. */
   const empty = useMemo(
     () => (
@@ -509,26 +523,24 @@ function LoopBuilderCard({
     ),
     [centre]
   );
+  const legs = useMemo(() => legRooms(plan), [plan]);
   const marks = useMemo<BuilderMarks>(
-    () => ({
-      start: picks[0] ?? null,
-      picks: new Set(picks),
-      through: new Set(plan.path)
-    }),
-    [picks, plan.path]
+    () => ({ stops: picks, selected, legs, lit }),
+    [picks, selected, legs, lit]
   );
 
   const offered = suggestedName(
     plan,
     picks,
+    lap,
     (from, to) => t('cards.builder.routeName', { from, to }),
     (place) => t('cards.builder.loopName', { place })
   );
   const name = typedName ?? offered;
   // Kept while nothing it reads moves, so the YAML view is not rewritten on every render.
   const loop = useMemo(
-    () => loopFor(plan, picks, name, prefer, { lingers, regens, stay, options, beside }),
-    [plan, picks, name, prefer, lingers, regens, stay, options, beside]
+    () => loopFor(plan, picks, lap, name, prefer, { lingers, regens, stay, options, beside }),
+    [plan, picks, lap, name, prefer, lingers, regens, stay, options, beside]
   );
   const blocked = plan.legs.find((leg) => leg.route.blocked);
 
@@ -554,7 +566,7 @@ function LoopBuilderCard({
         setWork((was) => ({
           ...was,
           // A step of the history, so a half-drawn loop is one undo away.
-          history: record(was.history, [...read.picks], samePicks),
+          ...openedStep(was, read),
           typedName: entry.loop.name,
           destination: entry.scope,
           lingers: {},
@@ -595,7 +607,7 @@ function LoopBuilderCard({
           setTyped(null);
           setWork((was) => ({
             ...was,
-            history: record(was.history, [...read.picks], samePicks),
+            ...openedStep(was, read),
             typedName: wanted.name,
             lingers: {},
             regens: {},
@@ -637,9 +649,31 @@ function LoopBuilderCard({
   }, [setWork]);
   const [faults, setFaults] = useState(0);
   const countFaults = useCallback((errors: number) => setFaults(errors), []);
-  const stopNames = useMemo(
-    () => plan.waypoints.map((stop) => `${stop.name} ${stop.id}`),
-    [plan.waypoints]
+  // The stops as the plan names them; a room the plan has not named yet goes by its number.
+  const stops = useMemo(
+    () =>
+      picks.map((id, at) =>
+        plan.waypoints[at]?.id === id ? plan.waypoints[at]! : { id, name: id }
+      ),
+    [picks, plan.waypoints]
+  );
+  const stopNames = useMemo(() => stops.map((stop) => `${stop.name} ${stop.id}`), [stops]);
+  const stepsOut = useMemo(() => plan.legs.map((leg) => leg.route.steps), [plan.legs]);
+  const back = useMemo(() => walksBack(legs), [legs]);
+  const stopEdits = useMemo<StopEdits>(
+    () => ({
+      select: (room) => {
+        setSelected(room);
+        setCentre(room);
+      },
+      light: setLit,
+      remove: (index) => commit(picks.filter((_, at) => at !== index)),
+      linger: (room, seconds) => edit('lingers', (held) => ({ ...held, [room]: seconds })),
+      regen: (room, seconds) => edit('regens', (held) => ({ ...held, [room]: seconds })),
+      stay: (room) => edit('stay', (current) => (current === room ? null : room)),
+      options: (room, next) => edit('options', (held) => ({ ...held, [room]: next }))
+    }),
+    [commit, edit, picks]
   );
   const stashNames = useMemo(() => stash.items.map((row) => row.name), [stash.items]);
   const centreRoom = map.cells.find((cell) => cell.id === centre);
@@ -647,9 +681,6 @@ function LoopBuilderCard({
     centreRoom === undefined || picks.includes(centreRoom.id)
       ? null
       : `${centreRoom.name} ${centreRoom.id}`;
-
-  /* The legs between consecutive waypoints, read off the planned steps. */
-  const legs = useMemo(() => legsBetweenWaypoints(plan), [plan]);
 
   /**
    * MegaMUD path files, read here and replanned by main on this character's
@@ -695,9 +726,11 @@ function LoopBuilderCard({
         }
         const only = read[0];
         if (read.length === 1 && only !== undefined) {
+          const opened = openedPicks(only.picks, only.closed);
           setWork((was) => ({
             ...was,
-            history: begin([...only.picks]),
+            history: begin(opened.picks),
+            shape: opened.shape,
             typedName: only.name,
             // A loop file brings its stops' waits, regens and stay; a path file leaves what was typed.
             ...(only.timing ?? {})
@@ -713,8 +746,9 @@ function LoopBuilderCard({
         let filed = 0;
         const failures: string[] = [];
         for (const entry of read) {
-          const planned = await draft([...entry.picks]);
-          const built = loopFor(planned, entry.picks, entry.name, prefer, entry.timing);
+          const { picks: stops, shape: ring } = openedPicks(entry.picks, entry.closed);
+          const planned = await draft(plannedPicks(stops, ring));
+          const built = loopFor(planned, stops, ring, entry.name, prefer, entry.timing);
           if (built === null) {
             failures.push(`${entry.file}: ${t('cards.builder.importRefused.blocked')}`);
             continue;
@@ -769,10 +803,9 @@ function LoopBuilderCard({
       badge={badge}
       className="loop-builder-card"
       copyText={() =>
-        [
-          t('cards.builder.title'),
-          ...plan.waypoints.map((stop, index) => `${index + 1}. ${stop.name} ${stop.id}`)
-        ].join('\n')
+        [t('cards.builder.title'), ...stopNames.map((stop, index) => `${index + 1}. ${stop}`)].join(
+          '\n'
+        )
       }
       paned
       title={t('cards.builder.title')}
@@ -835,6 +868,23 @@ function LoopBuilderCard({
         >
           <Icon name="reset" />
         </button>
+        <div aria-label={t('cards.builder.shapeLabel')} className="builder-view" role="group">
+          {LOOP_SHAPES.map((each) => (
+            <button
+              aria-pressed={lap === each}
+              className="chip toggle"
+              data-on={lap === each ? 'true' : 'false'}
+              data-shape={each}
+              key={each}
+              onClick={() => edit('shape', () => each)}
+              onMouseDown={keepFocus}
+              title={shapeTitle(each)}
+              type="button"
+            >
+              {shapeLabel(each)}
+            </button>
+          ))}
+        </div>
         <div aria-label={t('cards.builder.yaml.viewLabel')} className="builder-view" role="group">
           <button
             aria-pressed={view === 'builder'}
@@ -905,253 +955,170 @@ function LoopBuilderCard({
         />
       )}
 
-      {/* The picture: the shared window, with the builder's own marks and
+      {/* The stops or the YAML on the left, the map on the right (Ray, 2026-12-22). */}
+      <div className="builder-body">
+        <div className="builder-side">
+          {view === 'yaml' ? (
+            <div className="builder-yaml">
+              <Suspense fallback={<div className="quiet">{t('cards.builder.yaml.loading')}</div>}>
+                <LoopYamlEditor
+                  focusOnOpen={fresh > 0}
+                  items={stashNames}
+                  key={fresh}
+                  loop={loop}
+                  onCounts={countFaults}
+                  onLoop={drawTyped}
+                  refused={typed}
+                  rooms={stopNames}
+                />
+              </Suspense>
+            </div>
+          ) : (
+            <>
+              <div className="scroller builder-list">
+                {shape === 'empty' ? (
+                  <div className="empty">{t('cards.builder.emptyHint')}</div>
+                ) : (
+                  <LoopStopList
+                    back={back}
+                    edits={stopEdits}
+                    goToRoom={goToRoom}
+                    legs={stepsOut}
+                    selected={selected}
+                    shape={lap}
+                    stops={stops}
+                    timing={{ lingers, regens, stay, options }}
+                  />
+                )}
+                {shape === 'start' && (
+                  <div className="quiet builder-hint">{t('cards.builder.startHint')}</div>
+                )}
+                {blocked !== undefined && (
+                  <div className="route-refused">
+                    {t('cards.builder.blocked', {
+                      reason:
+                        (blocked.route.blocks ?? []).length > 0
+                          ? blocked.route.blocks!.map(describeBlock).join('; ')
+                          : (blocked.route.reason ?? t('cards.route.noRouteFallback'))
+                    })}
+                  </div>
+                )}
+                {planFailed !== null && <div className="route-refused">{planFailed}</div>}
+              </div>
+
+              {Object.values(regens).some((seconds) => seconds > 0) && (
+                <label className="builder-linger" title={t('cards.builder.arriveAfterTitle')}>
+                  <span className="quiet">{t('cards.builder.arriveAfter')}</span>
+                  <CountInput
+                    className="number"
+                    label={t('cards.builder.arriveAfterAria')}
+                    onCommit={(seconds) =>
+                      edit('beside', (held) => {
+                        const { arriveAfter: _was, ...rest } = held;
+                        return seconds > 0 ? { ...rest, arriveAfter: seconds } : rest;
+                      })
+                    }
+                    value={beside.arriveAfter ?? 0}
+                  />
+                </label>
+              )}
+              {(beside.byRefill === true ||
+                Object.values(regens).some((seconds) => seconds > 0)) && (
+                <button
+                  aria-pressed={beside.byRefill === true}
+                  className="chip toggle"
+                  data-level="ok"
+                  data-on={beside.byRefill === true ? 'true' : 'false'}
+                  onClick={() =>
+                    edit('beside', (held) => {
+                      const { byRefill: was, ...rest } = held;
+                      return was === true ? rest : { ...rest, byRefill: true };
+                    })
+                  }
+                  onMouseDown={keepFocus}
+                  title={t('cards.builder.byRefillTitle')}
+                  type="button"
+                >
+                  {t('cards.builder.byRefill')}
+                </button>
+              )}
+              <label className="builder-linger" title={t('cards.builder.passBelowTitle')}>
+                <span className="quiet">{t('cards.builder.passBelow')}</span>
+                <CountInput
+                  className="number"
+                  label={t('cards.builder.passBelowAria')}
+                  onCommit={(perHour) =>
+                    edit('beside', (held) => {
+                      const { passBelow: _was, ...rest } = held;
+                      return perHour > 0 ? { ...rest, passBelow: perHour } : rest;
+                    })
+                  }
+                  value={beside.passBelow ?? 0}
+                />
+              </label>
+              {Object.values(regens).some((seconds) => seconds > 0) && (
+                <ToggleChip
+                  checked={beside.runToBosses === true}
+                  label={t('cards.builder.runToBosses')}
+                  name="runToBosses"
+                  onChange={(run) =>
+                    edit('beside', (held) => {
+                      const { runToBosses: _was, ...rest } = held;
+                      return run ? { ...rest, runToBosses: true } : rest;
+                    })
+                  }
+                  title={t('cards.builder.runToBossesTitle')}
+                />
+              )}
+              <BuilderDrawer
+                avoid={beside.avoid ?? []}
+                here={drawerHere}
+                onAvoid={(next) =>
+                  edit('beside', (held) => {
+                    const { avoid: _was, ...rest } = held;
+                    return next.length > 0 ? { ...rest, avoid: next } : rest;
+                  })
+                }
+                through={beside.passThrough ?? []}
+                onThrough={(next) =>
+                  edit('beside', (held) => {
+                    const { passThrough: _was, ...rest } = held;
+                    return next.length > 0 ? { ...rest, passThrough: next } : rest;
+                  })
+                }
+                saveStash={saveStash}
+                stash={stash}
+              />
+            </>
+          )}
+        </div>
+
+        {/* The picture: the shared window, with the builder's own marks and
           controls on it, and its own legend under it. `onChoose` is what makes
           a click here a pick rather than the settle every other map's click
           is — see `MapPlanProps.onChoose`. */}
-      <div className="builder-map">
-        <MapView
-          centre={centre}
-          empty={empty}
-          focus="centre"
-          walker={null}
-          load={loadMap}
-          marks={marks}
-          name="builder"
-          onLook={look}
-          onTeleport={teleport}
-          onChoose={choose}
-          onLoaded={setMap}
-          onPeek={onPeek ?? undefined}
-          onPeekEnd={onPeekEnd ?? undefined}
-          onZoom={setZoom}
-          path={plan.path}
-          rooms={rooms}
-          you={here}
-          zoom={zoom}
-        />
-      </div>
-
-      {view === 'yaml' ? (
-        <div className="builder-yaml">
-          <Suspense fallback={<div className="quiet">{t('cards.builder.yaml.loading')}</div>}>
-            <LoopYamlEditor
-              focusOnOpen={fresh > 0}
-              items={stashNames}
-              key={fresh}
-              loop={loop}
-              onCounts={countFaults}
-              onLoop={drawTyped}
-              refused={typed}
-              rooms={stopNames}
-            />
-          </Suspense>
-        </div>
-      ) : (
-        <>
-          <div className="scroller builder-list">
-            {shape === 'empty' ? (
-              <div className="empty">{t('cards.builder.emptyHint')}</div>
-            ) : (
-              <ol className="builder-waypoints">
-                {plan.waypoints.map((stop, index) => {
-                  const leg = legs[index - 1];
-                  return (
-                    <li key={`${stop.id}-${index}`}>
-                      {leg !== undefined && (
-                        <div className="builder-leg">
-                          <span className="quiet">
-                            {leg.length === 1
-                              ? t('cards.builder.legSteps.one', { count: leg.length })
-                              : t('cards.builder.legSteps.many', { count: leg.length })}
-                          </span>
-                          {notableSteps(leg).map(({ at, step }) => (
-                            <span className="builder-note" key={at}>
-                              <span className="quiet">{t('cards.builder.stepAt', { at })}</span>
-                              <span className="step-command">{step.command}</span>
-                              {step.requirement && (
-                                <span
-                                  className={
-                                    step.requirement.kind === 'trap' ? 'chip bad' : 'chip warn'
-                                  }
-                                  title={step.obstacle?.detail ?? step.requirement.raw}
-                                >
-                                  {step.obstacle?.label ?? step.requirement.kind}
-                                </span>
-                              )}
-                            </span>
-                          ))}
-                        </div>
-                      )}
-                      <div
-                        className="builder-waypoint"
-                        data-kind={index === 0 ? 'start' : 'waypoint'}
-                      >
-                        <span className="builder-index">{index + 1}</span>
-                        <RoomName className="step-name" open={goToRoom} room={stop.id}>
-                          {stop.name}
-                        </RoomName>
-                        <span className="chip off">
-                          {stopParts({ room: `${stop.name} ${stop.id}` }).at}
-                        </span>
-                        <label className="builder-linger" title={t('cards.builder.lingerTitle')}>
-                          <span className="quiet">{t('cards.builder.linger')}</span>
-                          <CountInput
-                            className="number"
-                            label={t('cards.builder.lingerAria', { room: stop.name })}
-                            onCommit={(seconds) =>
-                              edit('lingers', (held) => ({
-                                ...held,
-                                [stop.id]: Math.min(LINGER_MAX_SECONDS, seconds)
-                              }))
-                            }
-                            value={lingers[stop.id] ?? 0}
-                          />
-                        </label>
-                        <label className="builder-linger" title={t('cards.builder.regenTitle')}>
-                          <span className="quiet">{t('cards.builder.regen')}</span>
-                          <CountInput
-                            className="number"
-                            label={t('cards.builder.regenAria', { room: stop.name })}
-                            onCommit={(seconds) =>
-                              edit('regens', (held) => ({ ...held, [stop.id]: seconds }))
-                            }
-                            value={regens[stop.id] ?? 0}
-                          />
-                        </label>
-                        {mayStay(
-                          regens,
-                          stop.id,
-                          plan.waypoints.map((waypoint) => waypoint.id)
-                        ) && (
-                          <button
-                            aria-pressed={stay === stop.id}
-                            className="chip toggle"
-                            data-level="ok"
-                            data-on={stay === stop.id ? 'true' : 'false'}
-                            onClick={() =>
-                              edit('stay', (current) => (current === stop.id ? null : stop.id))
-                            }
-                            onMouseDown={keepFocus}
-                            title={t('cards.builder.stayTitle')}
-                            type="button"
-                          >
-                            {t('cards.builder.stay')}
-                          </button>
-                        )}
-                      </div>
-                      <StopFlagChips
-                        onChange={(next) =>
-                          edit('options', (held) => ({ ...held, [stop.id]: next }))
-                        }
-                        options={options[stop.id]}
-                        room={stop.name}
-                      />
-                    </li>
-                  );
-                })}
-              </ol>
-            )}
-            {shape === 'start' && (
-              <div className="quiet builder-hint">{t('cards.builder.startHint')}</div>
-            )}
-            {blocked !== undefined && (
-              <div className="route-refused">
-                {t('cards.builder.blocked', {
-                  reason:
-                    (blocked.route.blocks ?? []).length > 0
-                      ? blocked.route.blocks!.map(describeBlock).join('; ')
-                      : (blocked.route.reason ?? t('cards.route.noRouteFallback'))
-                })}
-              </div>
-            )}
-            {planFailed !== null && <div className="route-refused">{planFailed}</div>}
-          </div>
-
-          {Object.values(regens).some((seconds) => seconds > 0) && (
-            <label className="builder-linger" title={t('cards.builder.arriveAfterTitle')}>
-              <span className="quiet">{t('cards.builder.arriveAfter')}</span>
-              <CountInput
-                className="number"
-                label={t('cards.builder.arriveAfterAria')}
-                onCommit={(seconds) =>
-                  edit('beside', (held) => {
-                    const { arriveAfter: _was, ...rest } = held;
-                    return seconds > 0 ? { ...rest, arriveAfter: seconds } : rest;
-                  })
-                }
-                value={beside.arriveAfter ?? 0}
-              />
-            </label>
-          )}
-          {(beside.byRefill === true || Object.values(regens).some((seconds) => seconds > 0)) && (
-            <button
-              aria-pressed={beside.byRefill === true}
-              className="chip toggle"
-              data-level="ok"
-              data-on={beside.byRefill === true ? 'true' : 'false'}
-              onClick={() =>
-                edit('beside', (held) => {
-                  const { byRefill: was, ...rest } = held;
-                  return was === true ? rest : { ...rest, byRefill: true };
-                })
-              }
-              onMouseDown={keepFocus}
-              title={t('cards.builder.byRefillTitle')}
-              type="button"
-            >
-              {t('cards.builder.byRefill')}
-            </button>
-          )}
-          <label className="builder-linger" title={t('cards.builder.passBelowTitle')}>
-            <span className="quiet">{t('cards.builder.passBelow')}</span>
-            <CountInput
-              className="number"
-              label={t('cards.builder.passBelowAria')}
-              onCommit={(perHour) =>
-                edit('beside', (held) => {
-                  const { passBelow: _was, ...rest } = held;
-                  return perHour > 0 ? { ...rest, passBelow: perHour } : rest;
-                })
-              }
-              value={beside.passBelow ?? 0}
-            />
-          </label>
-          {Object.values(regens).some((seconds) => seconds > 0) && (
-            <ToggleChip
-              checked={beside.runToBosses === true}
-              label={t('cards.builder.runToBosses')}
-              name="runToBosses"
-              onChange={(run) =>
-                edit('beside', (held) => {
-                  const { runToBosses: _was, ...rest } = held;
-                  return run ? { ...rest, runToBosses: true } : rest;
-                })
-              }
-              title={t('cards.builder.runToBossesTitle')}
-            />
-          )}
-          <BuilderDrawer
-            avoid={beside.avoid ?? []}
-            here={drawerHere}
-            onAvoid={(next) =>
-              edit('beside', (held) => {
-                const { avoid: _was, ...rest } = held;
-                return next.length > 0 ? { ...rest, avoid: next } : rest;
-              })
-            }
-            through={beside.passThrough ?? []}
-            onThrough={(next) =>
-              edit('beside', (held) => {
-                const { passThrough: _was, ...rest } = held;
-                return next.length > 0 ? { ...rest, passThrough: next } : rest;
-              })
-            }
-            saveStash={saveStash}
-            stash={stash}
+        <div className="builder-map">
+          <MapView
+            centre={centre}
+            empty={empty}
+            focus="centre"
+            walker={null}
+            load={loadMap}
+            marks={marks}
+            name="builder"
+            onLook={look}
+            onTeleport={teleport}
+            onChoose={choose}
+            onLoaded={setMap}
+            onPeek={onPeek ?? undefined}
+            onPeekEnd={onPeekEnd ?? undefined}
+            onZoom={setZoom}
+            rooms={rooms}
+            you={here}
+            zoom={zoom}
           />
-        </>
-      )}
+        </div>
+      </div>
 
       <div className="builder-foot">
         <input
@@ -1274,31 +1241,40 @@ function refusalText(reason: MegamudRefusal): string {
 const samePicks = (a: readonly RoomId[], b: readonly RoomId[]): boolean =>
   a.length === b.length && a.every((id, at) => id === b[at]);
 
-/**
- * The planned steps, cut at each waypoint.
- *
- * The plan's legs are per *pick* and the waypoints are fewer, so the steps
- * are walked once in order and a leg ends where a waypoint is reached. A
- * room a loop passes twice — its start, at the close — is handled by
- * position rather than by id: each waypoint after the first takes the steps
- * up to its next arrival.
- */
-function legsBetweenWaypoints(plan: LoopDraft): RouteStep[][] {
-  const steps = plan.legs.flatMap((leg) => leg.route.steps);
-  const out: RouteStep[][] = [];
-  let cursor = 0;
-  for (let index = 1; index < plan.waypoints.length; index += 1) {
-    const target = plan.waypoints[index]!.id;
-    const leg: RouteStep[] = [];
-    while (cursor < steps.length) {
-      const step = steps[cursor]!;
-      leg.push(step);
-      cursor += 1;
-      if (step.to === target) break;
+/** A loop read from a file or the YAML view, as one step of the history with the switch it states. */
+function openedStep(
+  was: BuilderWork,
+  read: { picks: readonly RoomId[]; closed: boolean }
+): Pick<BuilderWork, 'history' | 'shape'> {
+  const { picks, shape } = openedPicks(read.picks, read.closed);
+  return { history: record(was.history, picks, samePicks), shape };
+}
+
+/** The shape switch's words. Literal calls, for the i18n coverage test. */
+function shapeLabel(shape: LoopShape): string {
+  switch (shape) {
+    case 'loop':
+      return t('cards.builder.shapeLoop');
+    case 'bounce':
+      return t('cards.builder.shapeBounce');
+    default: {
+      const unreachable: never = shape;
+      return unreachable;
     }
-    out.push(leg);
   }
-  return out;
+}
+
+function shapeTitle(shape: LoopShape): string {
+  switch (shape) {
+    case 'loop':
+      return t('cards.builder.shapeLoopTitle');
+    case 'bounce':
+      return t('cards.builder.shapeBounceTitle');
+    default: {
+      const unreachable: never = shape;
+      return unreachable;
+    }
+  }
 }
 
 export default memo(LoopBuilderCard);

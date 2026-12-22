@@ -53,11 +53,11 @@ describe('planning a hand-built loop', () => {
     expect(draft.path).toEqual(['1/1', '1/2', '1/3', '1/4', '1/5']);
   });
 
-  /* The reduction: a pick the planner would walk through anyway is a click
-     made on the way to somewhere, not a place. */
-  it('drops a pick in the middle of a corridor the planner walks anyway', () => {
+  /* Every pick is a stop: one the planner would walk through anyway is still
+     the stop the map numbers (Ray, 2026-12-22). */
+  it('keeps a pick in the middle of a corridor the planner walks anyway', () => {
     const draft = draftLoop(worldOf(corridor(5)), ['1/1', '1/3', '1/5']);
-    expect(draft.waypoints.map((stop) => stop.id)).toEqual(['1/1', '1/5']);
+    expect(draft.waypoints.map((stop) => stop.id)).toEqual(['1/1', '1/3', '1/5']);
   });
 
   /**
@@ -110,7 +110,7 @@ describe('planning a hand-built loop', () => {
     expect(draft.legs).toHaveLength(2);
     expect(draft.legs[1]?.route.blocked).toBe(true);
     expect(draft.path).toEqual(['1/1', '1/2']);
-    expect(draft.waypoints.map((stop) => stop.id)).toEqual(['1/1', '1/2']);
+    expect(draft.waypoints.map((stop) => stop.id)).toEqual(['1/1', '1/2', '1/3', '1/4']);
   });
 
   it('names a waypoint the realm knows, and falls back to its id', () => {

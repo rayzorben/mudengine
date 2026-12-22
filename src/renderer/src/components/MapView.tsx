@@ -19,7 +19,7 @@
  *
  * The legend belongs here for the same reason: it is the key to what this
  * component draws, so a map drawn without one was a picture with a private
- * vocabulary. Which keys it lists follows the marks — a builder's rings are
+ * vocabulary. Which keys it lists follows the marks — a builder's pins are
  * keyed on a builder's map and nowhere else, because a key to a mark the
  * picture never makes is a key to nothing.
  *

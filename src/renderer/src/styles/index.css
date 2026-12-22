@@ -1331,7 +1331,8 @@ button.quest-banner-dismiss {
  * hundred lines of Talk to learn a height it was never going to use.
  */
 .card > .body.paned > .scroller,
-.quest-split > .scroller {
+.quest-split > .scroller,
+.builder-side > .scroller {
   flex: 1 1 0;
   min-height: 0;
   overflow-y: auto;
@@ -8103,20 +8104,81 @@ button.gear-fold:hover:not(:disabled) {
 }
 
 /*
- * The picture takes the larger share and the list the rest; both flex from
- * zero so neither is sized from its contents — the rule `.card > .body`
+ * The stops on the left and the map on the right (Ray, 2026-12-22). Both flex
+ * from zero so neither is sized from its contents — the rule `.card > .body`
  * already follows, for the layout cost it found. The window inside fills it.
  */
+.builder-body {
+  display: flex;
+  flex: 1 1 0;
+  gap: 8px;
+  min-height: 0;
+}
+
+.builder-side {
+  display: flex;
+  flex: 2 1 0;
+  flex-direction: column;
+  gap: 6px;
+  max-width: 420px;
+  min-height: 0;
+  min-width: 0;
+}
+
 .builder-map {
   display: flex;
   flex: 3 1 0;
   flex-direction: column;
   min-height: 120px;
+  min-width: 0;
 }
 
 .loop-builder-card .builder-list {
-  flex: 2 1 0;
+  flex: 1 1 0;
   min-height: 60px;
+}
+
+/* A stop's row: lit while its leg is lit on the map, ringed while selected. */
+.builder-waypoints > li {
+  border-radius: var(--r-chip);
+  padding: 2px 4px;
+}
+
+.builder-waypoints > li:hover {
+  background: color-mix(in srgb, var(--text-lo) 10%, transparent);
+}
+
+.builder-waypoints > li[data-selected='true'] {
+  background: color-mix(in srgb, var(--accent) 14%, transparent);
+}
+
+.builder-remove {
+  flex: 0 0 auto;
+  font-size: var(--font-ui);
+  line-height: 1;
+  padding: 0 4px;
+}
+
+.builder-stop-times {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 0 0 0 26px;
+}
+
+.builder-closing {
+  font-size: var(--font-micro);
+  padding: 4px 4px 4px 30px;
+}
+
+.builder-banner {
+  background: color-mix(in srgb, var(--pending) var(--tone), transparent);
+  border-radius: var(--r-chip);
+  color: var(--pending);
+  font-size: var(--font-micro);
+  margin: 4px 0;
+  padding: 6px 8px;
 }
 
 .builder-waypoints {
@@ -8132,13 +8194,16 @@ button.gear-fold:hover:not(:disabled) {
   padding: 2px 0;
 }
 
-/* The place in the list, ringed the way the room is on the map. */
+/* The place in the list, filled as the room's pin is on the map; a press selects it there. */
 .builder-index {
   align-items: center;
-  border: 0.8px solid var(--ok);
+  background: var(--ok);
+  border: 0;
   border-radius: 50%;
-  color: var(--ok);
+  color: var(--ink-void);
+  cursor: pointer;
   display: inline-flex;
+  padding: 0;
   flex: 0 0 auto;
   font-family: var(--font-mono);
   font-size: var(--font-micro);
@@ -8149,8 +8214,7 @@ button.gear-fold:hover:not(:disabled) {
 }
 
 .builder-waypoint[data-kind='start'] .builder-index {
-  border-color: var(--danger);
-  color: var(--danger);
+  background: var(--danger);
 }
 
 .builder-waypoint .step-name {
@@ -8326,12 +8390,23 @@ button.gear-fold:hover:not(:disabled) {
 }
 
 /* What a leg needs, indented under the waypoint it leads to. */
+/* The leg out of a stop, under it, its rule in the way's hue: pending where it walks back. */
 .builder-leg {
+  border-left: 2px solid var(--ok);
   display: flex;
   flex-direction: column;
   font-size: var(--font-micro);
   gap: 2px;
-  padding: 2px 0 2px 26px;
+  margin: 2px 0 2px 8px;
+  padding: 2px 0 2px 16px;
+}
+
+.builder-leg[data-back='true'] {
+  border-left-color: var(--pending);
+}
+
+.builder-leg > .chip {
+  align-self: flex-start;
 }
 
 .builder-note {
@@ -8378,33 +8453,84 @@ button.gear-fold:hover:not(:disabled) {
 }
 
 /*
- * The builder's rings on the map: the start in the danger red the request
- * asked for, a pick in `--ok` and a room merely walked through in the same
- * green at a lighter stroke, so the two greens say which rooms were chosen
- * and which the planner filled in. All three sit behind the room's shape and
- * take no pointer, like the route halo they are modelled on.
+ * The builder's marks on the map (`MapBuilderMarks`): the way as a thin line
+ * in `--ok`, a leg walking back over an earlier one in `--pending`, the
+ * hovered leg thicker with the others dimmed; numbered pins, the start's in
+ * `--danger`; the character as an accent dot. None takes the pointer, so a
+ * click on a pin is a click on its room.
  */
-.map-start {
-  fill: none;
+.builder-way,
+.builder-pins {
   pointer-events: none;
-  stroke: var(--danger);
 }
 
-.map-pick {
-  fill: none;
-  pointer-events: none;
+.builder-way line {
   stroke: var(--ok);
+  stroke-linecap: round;
+  stroke-width: 0.45;
 }
 
-.map-through {
+.builder-way polygon {
+  fill: var(--ok);
+}
+
+.builder-way [data-back='true'] line {
+  stroke: var(--pending);
+}
+
+.builder-way [data-back='true'] polygon {
+  fill: var(--pending);
+}
+
+.builder-way[data-lit='true'] > g {
+  opacity: 0.35;
+}
+
+.builder-way[data-lit='true'] > g[data-lit='true'] {
+  opacity: 1;
+}
+
+.builder-way g[data-lit='true'] line {
+  stroke-width: 0.8;
+}
+
+.builder-pin circle {
+  fill: var(--ok);
+  stroke: var(--ink-void);
+  stroke-width: 0.35;
+}
+
+.builder-pin[data-first='true'] circle {
+  fill: var(--danger);
+}
+
+.builder-pin text {
+  dominant-baseline: central;
+  fill: var(--ink-void);
+  font-family: var(--font-sans);
+  font-size: 2.2px;
+  font-weight: 700;
+  text-anchor: middle;
+}
+
+/* In the legend's key, drawn on a 12-unit box rather than a 10-unit grid. */
+.key .builder-pin text {
+  font-size: 6px;
+}
+
+.key.builder-way line {
+  stroke-width: 1;
+}
+
+.builder-selected {
   fill: none;
-  opacity: 0.7;
-  pointer-events: none;
-  stroke: var(--ok);
-  /* Dashed where a clicked room's ring is solid: the two greens are told
-     apart by shape as well as weight, which at the densest zoom is all that
-     tells them apart at all (§6). */
-  stroke-dasharray: 1.2 1;
+  stroke: var(--accent);
+}
+
+.builder-you {
+  fill: var(--accent);
+  stroke: var(--ink-void);
+  stroke-width: 0.3;
 }
 
 /*

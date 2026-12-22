@@ -19,6 +19,7 @@ import { memo, useEffect, useMemo, useRef, type KeyboardEvent } from 'react';
 import BossBadge, { BossMark } from './BossBadge';
 import { CorpseKey, CorpseMark } from './CorpseMark';
 import { BentKey } from './MapBentKey';
+import { BuilderKeys, BuilderPins, BuilderWayLines } from './MapBuilderMarks';
 import MapGlyph from './MapGlyph';
 import { NameFlag } from './MapWalker';
 import {
@@ -83,12 +84,14 @@ export const CompassPicture = memo(function CompassPicture({
   useEffect(() => () => window.clearTimeout(dwell.current), []);
   const plain = detail === 'plain';
   const blocked = useMemo(() => blockedWays(drawing), [drawing]);
-  const loudOf = (node: MapNode): boolean => (focus === 'centre' ? you === node.id : node.here);
+  // The builder has no loud room: the character is a dot there, so no ring covers a pin.
+  const loudOf = (node: MapNode): boolean =>
+    marks === undefined && (focus === 'centre' ? you === node.id : node.here);
   const loud = drawing.nodes.find(loudOf);
   /*
    * Zoomed out, the tiles come in a few at a time (`revealed`). A room a mark
    * is on keeps its tile at every zoom: the one stood in, the route and the
-   * lap's stops, the builder's rings.
+   * lap's stops, the builder's stops.
    */
   const {
     mapRevealFork: fork,
@@ -107,8 +110,7 @@ export const CompassPicture = memo(function CompassPicture({
             loudOf(node) ||
             trail.rooms.has(node.id) ||
             trail.stops.has(node.id) ||
-            (marks !== undefined &&
-              (marks.start === node.id || marks.picks.has(node.id) || marks.through.has(node.id)))
+            (marks !== undefined && marks.stops.includes(node.id))
         );
   const tile = plain ? tileSideAt(reveal) : TILE.side;
   // The ring that says *you*, and the sonar, are the character's; the route
@@ -173,6 +175,7 @@ export const CompassPicture = memo(function CompassPicture({
           </g>
         ))}
       </g>
+      {marks !== undefined && <BuilderWayLines drawing={drawing} marks={marks} />}
 
       {/* Where the character came from: its last rooms, fading with age. */}
       {sonar && steps.length > 0 && (
@@ -260,36 +263,6 @@ export const CompassPicture = memo(function CompassPicture({
                 strokeWidth={MARKS.stop.stroke}
               />
             )}
-            {marks !== undefined && marks.start === node.id && (
-              <circle
-                className="map-start"
-                cx={node.x}
-                cy={node.y}
-                r={half + MARKS.start.over}
-                strokeWidth={MARKS.start.stroke}
-              />
-            )}
-            {marks !== undefined && marks.start !== node.id && marks.picks.has(node.id) && (
-              <circle
-                className="map-pick"
-                cx={node.x}
-                cy={node.y}
-                r={half + MARKS.pick.over}
-                strokeWidth={MARKS.pick.stroke}
-              />
-            )}
-            {marks !== undefined &&
-              marks.start !== node.id &&
-              !marks.picks.has(node.id) &&
-              marks.through.has(node.id) && (
-                <circle
-                  className="map-through"
-                  cx={node.x}
-                  cy={node.y}
-                  r={half + MARKS.through.over}
-                  strokeWidth={MARKS.through.stroke}
-                />
-              )}
             {isLoud && sonar && (
               <>
                 <circle className="map-sonar" cx={node.x} cy={node.y} r={half + 0.6} />
@@ -481,6 +454,7 @@ export const CompassPicture = memo(function CompassPicture({
       {corpseNodes.map((node) => (
         <CorpseMark key={node.id} ring={MARKS.corpse} scale={corpseScale} x={node.x} y={node.y} />
       ))}
+      {marks !== undefined && <BuilderPins drawing={drawing} marks={marks} you={you} />}
     </>
   );
 });
@@ -631,17 +605,19 @@ export function CompassKeys({ builder }: { builder: boolean }) {
   return (
     <>
       <span className="map-legend-group">{t('cards.map.legendGroupHere')}</span>
-      <span data-kind="here">
-        <svg aria-hidden="true" className="key" viewBox="-6 -6 12 12">
-          <circle className="map-you" cx="0" cy="0" r="5.2" />
-          <g className="map-room" data-kind="here">
-            <rect className="map-shape" height="6" rx="1.2" width="6" x="-3" y="-3" />
-          </g>
-        </svg>
-        {t('cards.map.legendYou')}
-      </span>
-      {!builder && (
+      {builder ? (
+        <BuilderKeys />
+      ) : (
         <>
+          <span data-kind="here">
+            <svg aria-hidden="true" className="key" viewBox="-6 -6 12 12">
+              <circle className="map-you" cx="0" cy="0" r="5.2" />
+              <g className="map-room" data-kind="here">
+                <rect className="map-shape" height="6" rx="1.2" width="6" x="-3" y="-3" />
+              </g>
+            </svg>
+            {t('cards.map.legendYou')}
+          </span>
           <span data-kind="corpse">
             <CorpseKey />
             {t('cards.map.legendCorpse')}
@@ -676,31 +652,6 @@ export function CompassKeys({ builder }: { builder: boolean }) {
               </g>
             </svg>
             {t('cards.map.legendSteps')}
-          </span>
-        </>
-      )}
-      {builder && (
-        <>
-          <span data-kind="start">
-            <svg aria-hidden="true" className="key" viewBox="-6 -6 12 12">
-              <circle className="map-start" cx="0" cy="0" r="5" />
-              {tile}
-            </svg>
-            {t('cards.map.legendStart')}
-          </span>
-          <span data-kind="pick">
-            <svg aria-hidden="true" className="key" viewBox="-6 -6 12 12">
-              <circle className="map-pick" cx="0" cy="0" r="4.6" />
-              {tile}
-            </svg>
-            {t('cards.map.legendPick')}
-          </span>
-          <span data-kind="through">
-            <svg aria-hidden="true" className="key" viewBox="-6 -6 12 12">
-              <circle className="map-through" cx="0" cy="0" r="4.6" />
-              {tile}
-            </svg>
-            {t('cards.map.legendThrough')}
           </span>
         </>
       )}

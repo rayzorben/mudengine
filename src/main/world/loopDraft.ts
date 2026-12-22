@@ -4,25 +4,19 @@
  * The builder's picks are rooms clicked in order. Every pair is planned by
  * the navigation engine's `leg` with the traveller a lap walks by
  * (`SessionManager.lapTraveller`: distance and passability, nothing waiting
- * on the way priced), so a detour clicked round a lair stays a waypoint where
- * the lap would otherwise walk through it — and then the picks are
- * reduced to **waypoints**: the fewest rooms whose routes reproduce the whole
- * way exactly. A loop in this client is a list of places
- * (`src/shared/loops.ts`), and a pick in the middle of a corridor the planner
- * would walk anyway is not a place anybody chose — it is a click made on the
- * way to one. `npm run build:loops` applies the identical reduction to
- * MegaMUD's recorded paths, and for the same reason: a loop only carries the
- * rooms where the walk is a *choice*.
+ * on the way priced). Every pick is a **waypoint**, the stop it is numbered
+ * as on the map: the builder once reduced them to the fewest rooms that
+ * reproduce the way, and a room clicked as a stop vanished from the list
+ * (Ray, 2026-12-22). A MegaMUD path is a recording of every room, so
+ * `reduceWaypoints` still cuts one to the rooms where the walk is a *choice*,
+ * for the import and `npm run build:loops`.
  *
  * **The draft plans plainly — with no preferred corridors — and what it
  * saves is preferred.** That pair is what makes the way drawn the way that
  * is walked, whatever else the character prefers: a saved way's own steps are
- * discounted like every other preferred corridor, and it is a shortest plain
- * way between its waypoints, so under any discount that includes it no other
- * way between them is cheaper. Drawn under somebody's *other* preferences
- * instead, the reduction would reproduce the drawn way only while those
- * preferences stood, and a way saved without them would be walked another
- * way the night one of them changed.
+ * discounted like every other preferred corridor, and each leg is a shortest
+ * plain way between its two stops, so under any discount that includes it no
+ * other way between them is cheaper.
  */
 import { splitStop, type Loop } from '../../shared/loops';
 import {
@@ -52,16 +46,7 @@ function lapLeg(graph: PlanWorld, from: RoomId, to: RoomId, traveller: Traveller
   return leg(planRealmOf(graph), DRAFTED, from, to, traveller);
 }
 
-/**
- * The reduction's working state, so a longer path can carry on from where a
- * shorter one stopped rather than starting again from the first room.
- *
- * The greedy rule looks only forward from its current anchor, and every
- * decision it makes about the rooms before `next` depends only on those
- * rooms — so the state at the end of a path is exactly the state the same
- * rule would be in at that point of any path that extends it. That is what
- * lets a draft grow by one pick at the cost of one leg.
- */
+/** The reduction's working state: the stops so far, the anchor and the next room to try. */
 interface Reduction {
   stops: RoomId[];
   anchor: number;
@@ -131,7 +116,6 @@ interface Built {
   picks: RoomId[];
   legs: LoopDraftLeg[];
   path: RoomId[];
-  reduction: Reduction;
   /** True once a leg was blocked: nothing after it was planned, and nothing extends it. */
   blocked: boolean;
   draft: LoopDraft;
@@ -163,12 +147,9 @@ function extend(
     if (route.blocked) blocked = true;
     else for (const step of route.steps) path.push(step.to);
   }
-  const reduction = reduceMore(graph, path, traveller, base.reduction);
-  const waypoints = waypointsOf(reduction, path).map((id) => ({
-    id,
-    name: graph.byId(id)?.name ?? id
-  }));
-  return { picks: [...picks], legs, path, reduction, blocked, draft: { legs, path, waypoints } };
+  // Every pick is a stop, the ones after a blocked leg included, so the list says what was clicked.
+  const waypoints = picks.map((id) => ({ id, name: graph.byId(id)?.name ?? id }));
+  return { picks: [...picks], legs, path, blocked, draft: { legs, path, waypoints } };
 }
 
 function fresh(graph: WorldGraph, picks: readonly RoomId[], traveller: Traveller): Built | null {
@@ -178,7 +159,6 @@ function fresh(graph: WorldGraph, picks: readonly RoomId[], traveller: Traveller
     picks: [first],
     legs: [],
     path: [first],
-    reduction: seedReduction(first),
     blocked: false,
     draft: { legs: [], path: [first], waypoints: [] }
   };
@@ -202,8 +182,8 @@ export function draftLoop(
  * 300 rooms and 1.5s for 2,500 (the reviewer's figures, 2026-09-05), on the
  * thread that holds every session's socket and every walker's clock. So the
  * last few drafts are kept, keyed on the picks and on the stats the router
- * prices against: a list that extends a remembered one carries its legs, its
- * path and its reduction forward and plans only what is new, and a list
+ * prices against: a list that extends a remembered one carries its legs and
+ * its path forward and plans only what is new, and a list
  * already seen — which every undo and redo is — is answered from memory.
  * Keyed on the graph as well, so a realm swapped underneath is not answered
  * with the old one's corridors.

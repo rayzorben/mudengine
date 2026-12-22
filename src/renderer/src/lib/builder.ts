@@ -17,44 +17,87 @@ import {
   type StopOptions,
   type StopTimings
 } from '@shared/loops';
+import { pairKey } from '@shared/map';
 import { DIRECTIONS, type LoopDraft, type RoomId, type RouteStep } from '@shared/world';
 
 /**
- * What a click on a room does to the picks, or `null` for a click that
- * changes nothing.
- *
- * Four cases, and the second is the one the request states outright: the
- * first room clicked is the start; the start clicked again **with nothing
- * else picked** unpicks it; any other room is the next pick; and the room
- * that is already the last pick is not picked twice, because a leg from a
- * room to itself is no steps and a list entry saying nothing. The start
- * clicked with other picks behind it closes the loop — it is an ordinary
- * pick, and `shapeOf` reads the closed shape off the list.
- *
- * `null` rather than the same list, so a caller can tell an edit from a click
- * that made none and keep the undo history honest: a no-op recorded as an
- * edit is an undo that appears to do nothing.
+ * How the lap goes round, set on the builder's switch rather than read off the
+ * clicks: `loop` walks from the last stop back to the first, `bounce` walks
+ * the stops back the way it came (the file's `bounce: true`). Clicking the
+ * start again to close a loop read as nothing happening (Ray, 2026-12-22).
+ */
+export type LoopShape = 'loop' | 'bounce';
+export const LOOP_SHAPES: readonly LoopShape[] = ['loop', 'bounce'];
+
+/**
+ * What a click on a room does to the picks: the first is the start, any room
+ * not picked yet is the next stop, and a room already a stop is `null`, which
+ * the card answers by selecting that stop. `null` rather than the same list,
+ * so an edit is told from a click that made none and undo stays honest.
  */
 export function pickRoom(picks: readonly RoomId[], room: RoomId): RoomId[] | null {
-  if (picks.length === 0) return [room];
-  if (picks.length === 1 && picks[0] === room) return [];
-  if (picks[picks.length - 1] === room) return null;
-  return [...picks, room];
+  return picks.includes(room) ? null : [...picks, room];
+}
+
+/** The rooms the plan is asked for: a loop's picks with the first again, so its closing leg is drawn. */
+export function plannedPicks(picks: readonly RoomId[], shape: LoopShape): RoomId[] {
+  const first = picks[0];
+  return shape === 'loop' && first !== undefined && picks.length >= 2
+    ? [...picks, first]
+    : [...picks];
 }
 
 /**
- * What the picks add up to.
- *
- * `loop` is a way that ends where it began — three picks at least, because
- * two that are the same room is the unpick case above. `route` is anything
- * with two ends. `start` is one room and nothing to walk yet.
+ * A loop's picks as opened from a file or a read: a ring comes closed on its
+ * first room, which the picks no longer hold, and states the switch.
+ */
+export function openedPicks(
+  picks: readonly RoomId[],
+  closed: boolean
+): { picks: RoomId[]; shape: LoopShape } {
+  const ringed = closed && picks.length >= 2 && picks[0] === picks[picks.length - 1];
+  return { picks: ringed ? picks.slice(0, -1) : [...picks], shape: closed ? 'loop' : 'bounce' };
+}
+
+/**
+ * What the picks add up to: nothing, a start with nothing to walk yet, or,
+ * from two stops, the shape the switch says (`route` for there and back).
  */
 export type DraftShape = 'empty' | 'start' | 'route' | 'loop';
 
-export function shapeOf(picks: readonly RoomId[]): DraftShape {
+export function shapeOf(picks: readonly RoomId[], shape: LoopShape): DraftShape {
   if (picks.length === 0) return 'empty';
   if (picks.length === 1) return 'start';
-  return picks.length >= 3 && picks[0] === picks[picks.length - 1] ? 'loop' : 'route';
+  switch (shape) {
+    case 'loop':
+      return 'loop';
+    case 'bounce':
+      return 'route';
+    default: {
+      const unreachable: never = shape;
+      return unreachable;
+    }
+  }
+}
+
+/** The rooms each leg of a plan walks, its first room included. */
+export function legRooms(draft: LoopDraft): RoomId[][] {
+  return draft.legs.map((leg) => [leg.from, ...leg.route.steps.map((step) => step.to)]);
+}
+
+/**
+ * For each leg, whether it walks a corridor an earlier leg already walked,
+ * either way: Ray's 1101 → 1079 → 1081 loop comes home over the way out, and
+ * drawn as one line that looked like a route.
+ */
+export function walksBack(legs: readonly (readonly RoomId[])[]): boolean[] {
+  const walked = new Set<string>();
+  return legs.map((rooms) => {
+    const keys = rooms.slice(1).map((to, at) => pairKey(rooms[at]!, to));
+    const again = keys.some((key) => walked.has(key));
+    for (const key of keys) walked.add(key);
+    return again;
+  });
 }
 
 /**
@@ -77,15 +120,12 @@ export function mayStay(
 /**
  * The loop the draft would be saved as, or null while there is nothing to save.
  *
- * A **loop** drops its closing waypoint: it is the first one again, and the
- * runner plans the closing leg itself (`nextStop` wraps). A **route** keeps
- * both ends and is saved with `bounce`, which is this client's there-and-back
- * — the runner walks it out and back rather than jumping from the end to the
- * start through rooms nobody chose . Either is saved with `prefer` when the
- * player leaves the toggle on, so the router follows it wherever it can for
- * every route this character plans afterwards. Both need two stops at least;
- * a loop that reduced to one place is a place to stand, which `asLoops`
- * refuses.
+ * The stops are the picks, in order. A **loop** is saved without its closing
+ * leg, which the runner plans itself (`nextStop` wraps); a **route** is saved
+ * with `bounce`, this client's there-and-back. Either is saved with `prefer`
+ * when the player leaves the toggle on, so the router follows it wherever it
+ * can for every route this character plans afterwards. A plan for other picks
+ * than these (an answer still on its way) saves nothing.
  *
  * A stop is written with the seconds typed beside it as its `linger`, its
  * regen as `every`, and `stay` on the one the lap stays at.
@@ -99,20 +139,24 @@ export function mayStay(
 export function loopFor(
   draft: LoopDraft,
   picks: readonly RoomId[],
+  lap: LoopShape,
   name: string,
   prefer: boolean,
   { lingers = {}, regens = {}, stay = null, options = {}, beside = {} }: Partial<StopTimings> = {}
 ): Loop | null {
-  const shape = shapeOf(picks);
+  const shape = shapeOf(picks, lap);
   if (shape === 'empty' || shape === 'start') return null;
   if (draft.legs.some((leg) => leg.route.blocked)) return null;
-  if (draft.legs.length !== picks.length - 1) return null;
+  const asked = plannedPicks(picks, lap);
+  if (draft.legs.length !== asked.length - 1) return null;
+  if (asked.some((id, at) => draft.waypoints[at]?.id !== id)) return null;
   const trimmed = name.trim();
   if (trimmed.length === 0) return null;
 
   // A wait typed beside a waypoint, in seconds; none walks straight on.
-  const rooms = draft.waypoints.map((stop) => stop.id);
-  const stops: LoopStop[] = draft.waypoints.map((stop) => {
+  const named = draft.waypoints.slice(0, picks.length);
+  const rooms = named.map((stop) => stop.id);
+  const stops: LoopStop[] = named.map((stop) => {
     const linger = lingers[stop.id] ?? 0;
     const every = regens[stop.id] ?? 0;
     return {
@@ -124,7 +168,6 @@ export function loopFor(
       ...(options[stop.id] ?? {})
     };
   });
-  if (shape === 'loop' && stops.length > 1) stops.pop();
   if (stops.length < 2) return null;
   return {
     name: trimmed,
@@ -151,12 +194,13 @@ export function loopFor(
 export function suggestedName(
   draft: LoopDraft,
   picks: readonly RoomId[],
+  lap: LoopShape,
   join: (from: string, to: string) => string,
   round: (place: string) => string
 ): string {
-  const shape = shapeOf(picks);
+  const shape = shapeOf(picks, lap);
   const first = draft.waypoints[0];
-  const last = draft.waypoints[draft.waypoints.length - 1];
+  const last = draft.waypoints[picks.length - 1];
   if (first === undefined || last === undefined) return '';
   if (shape === 'loop') return round(first.name);
   if (shape === 'route') return join(first.name, last.name);

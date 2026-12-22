@@ -47,12 +47,8 @@ export const MARKS = {
   stop: { over: 2.2, stroke: 0.8 },
   /** Which room is mine — the one deliberately loud element on the surface. */
   you: { over: 2.2, stroke: 0.8 },
-  /** The builder's start: the red ring the request asked for. */
-  start: { over: 2.2, stroke: 0.8 },
-  /** A room the builder was clicked on. */
-  pick: { over: 1.6, stroke: 0.8 },
-  /** A room the builder's way runs through without having been clicked. */
-  through: { over: 1.6, stroke: 0.5 },
+  /** The builder's stop selected in its list. */
+  selected: { over: 1.6, stroke: 0.6 },
   /** The corpse's ring (`CorpseMark`), outside the `you` ring so standing on the corpse shows both. */
   corpse: { over: 3, stroke: 0.7 }
 } as const;
@@ -63,17 +59,28 @@ export interface TeleportPress {
   take(away: MapAway, from: RoomId): void;
 }
 
+/**
+ * The loop builder's own marks: a numbered pin on each stop, a ring on the
+ * one selected in its list, and the way as thin strokes per leg
+ * (`builderWay`), the hovered leg lit. Drawn by `BuilderWayLines` and
+ * `BuilderPins` on both pictures.
+ */
 export interface BuilderMarks {
-  start: RoomId | null;
-  picks: ReadonlySet<RoomId>;
-  through: ReadonlySet<RoomId>;
+  /** The stops in order; a pin says its place from 1, the start's in the start colour. */
+  stops: readonly RoomId[];
+  /** The stop selected in the list, or null. */
+  selected: RoomId | null;
+  /** Each leg's rooms, its first included (`legRooms`). */
+  legs: readonly (readonly RoomId[])[];
+  /** The leg whose row is hovered, or null. */
+  lit: number | null;
 }
 
 export interface PictureProps {
   /** Drawn at every zoom, over everything, at least `corpseScale` times their size. */
   corpses: readonly RoomId[];
   corpseScale?: number;
-  /** `plain` leaves out every mark but the `you` ring, the route and the builder's rings. */
+  /** `plain` leaves out every mark but the `you` ring, the route and the builder's marks. */
   detail?: MapDetail;
   /**
    * While `plain`, how far in the exit compass's room tiles have come

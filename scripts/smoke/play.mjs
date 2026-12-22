@@ -1357,10 +1357,11 @@ const joinedRooms = async () =>
           // picture with a private vocabulary. (No backticks: template literal.)
           legend: card.querySelectorAll('.map-box > .map-legend').length,
           rooms: plan ? plan.querySelectorAll('.map-room').length : 0,
-          start: plan ? plan.querySelectorAll('.map-start').length : 0,
-          picks: plan ? plan.querySelectorAll('.map-pick').length : 0,
-          legs: plan ? plan.querySelectorAll('.map-trail line').length : 0,
+          start: plan ? plan.querySelectorAll('.builder-pin[data-first]').length : 0,
+          picks: plan ? plan.querySelectorAll('.builder-pin:not([data-first])').length : 0,
+          legs: plan ? plan.querySelectorAll('.builder-way line').length : 0,
           waypoints: card.querySelectorAll('.builder-waypoints > li').length,
+          selected: card.querySelectorAll('.builder-waypoints > li[data-selected]').length,
           save: save ? save.innerText.trim() : null,
           saveEnabled: !!save && !save.disabled,
           status: card.querySelector('.builder-status')?.innerText.trim() ?? null
@@ -1582,8 +1583,40 @@ const joinedRooms = async () =>
     JSON.stringify(state)
   );
   check(
+    state !== null && state.save === copy('cards.builder.saveLoop') && state.saveEnabled,
+    'two stops save as a loop, the switch’s default',
+    JSON.stringify(state)
+  );
+  // The shape is the switch's, never a click on the start (Ray, 2026-12-22).
+  const shapeTo = (shape) =>
+    evaluate(`
+      (() => {
+        const button = document.querySelector(
+          '.loop-builder-card .builder-tools [data-shape=${JSON.stringify(shape)}]'
+        );
+        if (!button) return false;
+        button.click();
+        return true;
+      })()
+    `);
+  check(await shapeTo('bounce'), 'the builder offers There and Back on its switch');
+  state = await readUntil(
+    builder,
+    (state) => state !== null && state.save === copy('cards.builder.saveRoute') && state.saveEnabled
+  );
+  check(
     state !== null && state.save === copy('cards.builder.saveRoute') && state.saveEnabled,
-    'a way with two ends saves as a route',
+    'and switched to it, the same two stops save as a route',
+    JSON.stringify(state)
+  );
+  check(await shapeTo('loop'), 'and Loop switches it back');
+  state = await readUntil(
+    builder,
+    (state) => state !== null && state.save === copy('cards.builder.saveLoop')
+  );
+  check(
+    state !== null && state.save === copy('cards.builder.saveLoop'),
+    'to a loop again',
     JSON.stringify(state)
   );
 
@@ -1624,15 +1657,16 @@ const joinedRooms = async () =>
   state = await readUntil(builder, (state) => state !== null && state.waypoints === 2);
   check(state !== null && state.waypoints === 2, 'undo puts the way back', JSON.stringify(state));
 
-  // Clicking the start again closes the loop.
+  // Clicking the start again selects it and adds nothing.
   check(await clickRoom(rooms.here), 'the start is still on the picture and can be clicked again');
-  state = await readUntil(
-    builder,
-    (state) => state !== null && state.save === copy('cards.builder.saveLoop') && state.saveEnabled
-  );
+  state = await readUntil(builder, (state) => state !== null && state.selected === 1);
   check(
-    state !== null && state.save === copy('cards.builder.saveLoop') && state.saveEnabled,
-    'clicking the start again closes the loop, and the save says so',
+    state !== null &&
+      state.selected === 1 &&
+      state.waypoints === 2 &&
+      state.save === copy('cards.builder.saveLoop') &&
+      state.saveEnabled,
+    'clicking a stop again selects it in the list and adds no stop',
     JSON.stringify(state)
   );
 

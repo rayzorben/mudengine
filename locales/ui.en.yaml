@@ -4353,7 +4353,6 @@ cards:
     legendLairRisky: lair, risky
     legendLairDeadly: lair, not survivable
     legendLook: look up/down
-    legendPick: clicked
     # Zoomed out past the density slider's dense end: rooms are drawn plain.
     legendPlain: marks hidden at this zoom
     legendRoute: route
@@ -4363,10 +4362,14 @@ cards:
     legendShut: shut
     legendStart: start
     legendStop: stop
+    # The loop builder's numbered pin on a stop after the first.
+    legendStopInOrder: numbered stop
     legendTeleport: teleport
     legendCorpse: your corpse
-    legendAgain: passed again
-    legendThrough: on the way
+    # The loop builder's way where it walks back over ground it already walked.
+    legendAgain: walked back over
+    # The loop builder's way: a thin line, an arrow on each corridor.
+    legendWay: the way
     legendTrap: trap
     legendYou: you
     svgAriaLabel: '{roomCount} rooms around {roomName}'
@@ -4528,9 +4531,10 @@ cards:
     destinationCharacter: 'To {name}'
     destinationRealm: 'To {name}'
     destinationGlobal: Every character
-    emptyHint: Click a room to start. Click it again to unselect it, or click it later to close the
-      loop. Click another room to route there. The arrows beside a room look up or down a level; the
-      teleport ring adds that teleport to the path. Drag to pan, scroll to zoom.
+    emptyHint: Click a room to start. Each room you click is the next stop, numbered on the map.
+      Loop or There and Back above says how the lap comes home. Click a stop again to find it here.
+      The arrows beside a room look up or down a level; the teleport ring adds that teleport to the
+      path. Drag to pan, scroll to zoom.
     findAria: Center the map on a room
     findPlaceholder: Center on a room, or 1/2150
     legSteps:
@@ -4541,7 +4545,22 @@ cards:
     namePlaceholder: Name
     redo: Redo (Ctrl/⌘ Shift Z)
     routeHint: Saved as a route, walked there and back.
-    loopHint: Saved as a loop of waypoints; each leg is planned when it is walked.
+    loopHint: Saved as a loop of these stops; each leg is planned when it is walked.
+    # The switch for how the lap comes home: round to stop 1, or back the way it went.
+    shapeLabel: How the lap comes home
+    shapeLoop: ↺ Loop
+    shapeLoopTitle: 'Loop: from the last stop, walk on to stop 1 and round again.'
+    shapeBounce: ⇄ There and Back
+    shapeBounceTitle: 'There and back: from the last stop, walk the stops back in reverse order.'
+    closingLoop: ↺ Back to stop 1, and round again
+    closingBack: ⇄ Then back through the stops in reverse
+    selectStop: 'Stop {place}, {room}: find it on the map'
+    removeStop: Remove {room} from the stops
+    # A leg that walks a corridor an earlier leg already walked (Ray's Crimson
+    # Fortress loop came home over the way out and looked like a route).
+    walksBackChip: same way back
+    walksBackBanner: From stop {place} the way home walks back over the way out. To come home
+      another way, click a room on a different path, or switch to There and Back.
     preferHint: Routes planned later will use this path wherever they can.
     plainHint: Routes planned later will not be steered along it.
     preferToggle: Routes follow this path
@@ -4555,7 +4574,7 @@ cards:
     saveRoute: Save Route
     saved: 'Saved {name}: {where}.'
     savedNotice: 'Saved the loop {loopName}.'
-    startHint: Click the next room, or click the start again to unselect it.
+    startHint: Click the next room, or remove the start with its ×.
     startOver: 'Start over: back to the start room, nothing else selected'
     newLoop: New
     newLoopTitle: 'New loop: an empty builder with the YAML open, to type or paste a loop file'

@@ -32,6 +32,7 @@ import { memo, useCallback, useEffect, useMemo, useRef, useState, type KeyboardE
 import { CorpseKey, CorpseMark } from './CorpseMark';
 import { AreaNames, AreaRibbons } from './MapAreas';
 import { BentKey } from './MapBentKey';
+import { BuilderKeys, BuilderPins, BuilderWayLines } from './MapBuilderMarks';
 import { CompassKeys, CompassPicture } from './MapCompass';
 import { EdgeArrow } from './MapWalker';
 import Popup from './Popup';
@@ -193,9 +194,9 @@ export interface MapPlanProps {
    */
   onChoose?: (map: number, room: number) => void;
   /**
-   * The loop builder's own marks: the start in red, every room clicked in
-   * green, and every room the planned way runs through in a thinner green.
-   * The way itself arrives as `path` and draws as the ordinary trail.
+   * The loop builder's own marks (`BuilderMarks`): numbered pins, the
+   * selected stop and the way per leg, drawn by `MapBuilderMarks`. The builder
+   * hands in no `path`, so no route trail is drawn under them.
    */
   marks?: BuilderMarks;
   /**
@@ -499,6 +500,7 @@ export const Picture = memo(function Picture({
           </g>
         ))}
       </g>
+      {marks !== undefined && <BuilderWayLines drawing={drawing} marks={marks} />}
 
       {/*
        * What stands in the way, drawn on the corridor rather than on
@@ -607,9 +609,7 @@ export const Picture = memo(function Picture({
              * it, so the route says "through here" around the room's own
              * mark instead of painting over it.
              */}
-            {/* Not under the builder's own rings: the halo sits at the same
-                radius as the pick ring, and a disc behind a ring is a ring
-                nobody can tell from the next one. */}
+            {/* Not on the builder's map, which draws its own way and pins. */}
             {marks === undefined && trail.rooms.has(node.id) && (
               <circle
                 className="map-onroute"
@@ -658,50 +658,13 @@ export const Picture = memo(function Picture({
                 strokeWidth={MARKS.stop.stroke}
               />
             )}
-            {/*
-             * The builder's rings, under the shape for the route halo's
-             * reason: what a room *is* stays readable through them. The
-             * start is the loud one — the red ring the request asked for —
-             * a pick is a heavier green ring than a room merely walked
-             * through, so the two kinds of green say which rooms were chosen
-             * and which the planner filled in.
-             */}
-            {marks !== undefined && marks.start === node.id && (
-              <circle
-                className="map-start"
-                cx={node.x}
-                cy={node.y}
-                r={tuning().mapRoomRadius + MARKS.start.over}
-                strokeWidth={MARKS.start.stroke}
-              />
-            )}
-            {marks !== undefined && marks.start !== node.id && marks.picks.has(node.id) && (
-              <circle
-                className="map-pick"
-                cx={node.x}
-                cy={node.y}
-                r={tuning().mapRoomRadius + MARKS.pick.over}
-                strokeWidth={MARKS.pick.stroke}
-              />
-            )}
-            {marks !== undefined &&
-              marks.start !== node.id &&
-              !marks.picks.has(node.id) &&
-              marks.through.has(node.id) && (
-                <circle
-                  className="map-through"
-                  cx={node.x}
-                  cy={node.y}
-                  r={tuning().mapRoomRadius + MARKS.through.over}
-                  strokeWidth={MARKS.through.stroke}
-                />
-              )}
             {/* The one deliberately loud element on the surface, spent on the
               only question it is asked under pressure: which one is me — or, in
               the route panel, which one am I being sent to. On a map centred
               on wherever the reader took it, the centre claims nothing and the
-              ring goes on the character's own room, if it is in view. */}
-            {(focus === 'centre' ? you === node.id : node.here) && (
+              ring goes on the character's own room, if it is in view. The
+              builder draws a dot instead (`BuilderPins`), so no ring covers a pin. */}
+            {marks === undefined && (focus === 'centre' ? you === node.id : node.here) && (
               <circle
                 className="map-you"
                 cx={node.x}
@@ -742,6 +705,7 @@ export const Picture = memo(function Picture({
       {corpseNodes.map((node) => (
         <CorpseMark key={node.id} ring={MARKS.corpse} scale={corpseScale} x={node.x} y={node.y} />
       ))}
+      {marks !== undefined && <BuilderPins drawing={drawing} marks={marks} you={you} />}
     </>
   );
 });
@@ -872,8 +836,8 @@ function VortexGlyph({ size, x, y }: { size: number; x: number; y: number }) {
  * A legend that gained an entry only when a door was on screen changed the
  * card's height as the character walked, and every control below it moved
  * under the pointer — which is the whole reason the map card is a fixed box.
- * The builder's own rings replace the route and the lap's stops; a key for a
- * mark the picture never makes is a legend to nothing.
+ * The builder's own keys replace the character's ring, the route and the
+ * lap's stops; a key for a mark the picture never makes is a legend to nothing.
  */
 function LegendKeys({ builder }: { builder: boolean }) {
   const lairKeys: Array<{ odds: SurvivalLevel | undefined; label: string }> = [
@@ -885,15 +849,17 @@ function LegendKeys({ builder }: { builder: boolean }) {
   return (
     <>
       <span className="map-legend-group">{t('cards.map.legendGroupHere')}</span>
-      <span data-kind="here">
-        <svg aria-hidden="true" className="key" viewBox="-6 -6 12 12">
-          <circle className="map-you" cx="0" cy="0" r="5.2" />
-          <rect className="map-shape" height="6" rx="1.1" width="6" x="-3" y="-3" />
-        </svg>
-        {t('cards.map.legendYou')}
-      </span>
-      {!builder && (
+      {builder ? (
+        <BuilderKeys />
+      ) : (
         <>
+          <span data-kind="here">
+            <svg aria-hidden="true" className="key" viewBox="-6 -6 12 12">
+              <circle className="map-you" cx="0" cy="0" r="5.2" />
+              <rect className="map-shape" height="6" rx="1.1" width="6" x="-3" y="-3" />
+            </svg>
+            {t('cards.map.legendYou')}
+          </span>
           <span data-kind="corpse">
             <CorpseKey />
             {t('cards.map.legendCorpse')}
@@ -918,51 +884,6 @@ function LegendKeys({ builder }: { builder: boolean }) {
               <rect className="map-shape" height="6" rx="1.1" width="6" x="-3" y="-3" />
             </svg>
             {t('cards.map.legendStop')}
-          </span>
-        </>
-      )}
-      {builder && (
-        <>
-          <span data-kind="start">
-            <svg aria-hidden="true" className="key" viewBox="-6 -6 12 12">
-              <circle className="map-start" cx="0" cy="0" r="5.2" />
-              <rect className="map-shape" height="6" rx="1.1" width="6" x="-3" y="-3" />
-            </svg>
-            {t('cards.map.legendStart')}
-          </span>
-          <span data-kind="pick">
-            <svg aria-hidden="true" className="key" viewBox="-6 -6 12 12">
-              <circle className="map-pick" cx="0" cy="0" r="4.8" />
-              <rect className="map-shape" height="6" rx="1.1" width="6" x="-3" y="-3" />
-            </svg>
-            {t('cards.map.legendPick')}
-          </span>
-          <span data-kind="through">
-            <svg aria-hidden="true" className="key" viewBox="-6 -6 12 12">
-              <g className="map-trail">
-                <line x1="-5" x2="5" y1="0" y2="0" />
-                <polygon
-                  className="map-trail-arrow"
-                  points={arrowAt({ x1: -5, y1: 0, x2: 5, y2: 0 }, 2.4)}
-                />
-              </g>
-              <circle className="map-through" cx="0" cy="0" r="4.8" />
-              <rect className="map-shape" height="6" rx="1.1" width="6" x="-3" y="-3" />
-            </svg>
-            {t('cards.map.legendThrough')}
-          </span>
-          {/* The way doubling back over itself: the one thing a lap does that a route does not. */}
-          <span data-kind="again">
-            <svg aria-hidden="true" className="key" viewBox="-6 -6 12 12">
-              <g className="map-trail" data-band="1">
-                <line x1="-5" x2="5" y1="0" y2="0" />
-                <polygon
-                  className="map-trail-arrow"
-                  points={arrowAt({ x1: -5, y1: 0, x2: 5, y2: 0 }, 2.4)}
-                />
-              </g>
-            </svg>
-            {t('cards.map.legendAgain')}
           </span>
         </>
       )}

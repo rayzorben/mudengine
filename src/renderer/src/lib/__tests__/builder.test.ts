@@ -3,11 +3,15 @@ import { describe, expect, it } from 'vitest';
 import {
   commandsLine,
   flagOn,
+  legRooms,
   loopFor,
   notableSteps,
+  openedPicks,
   pickRoom,
+  plannedPicks,
   shapeOf,
   suggestedName,
+  walksBack,
   withCommands,
   withFlag
 } from '../builder';
@@ -38,49 +42,96 @@ const draftOf = (
 });
 
 describe('clicking a room', () => {
-  it('makes the first room the start', () => {
+  it('makes the first room the start and any other room the next stop', () => {
     expect(pickRoom([], '1/1')).toEqual(['1/1']);
-  });
-
-  it('unpicks the start when it is clicked again with nothing else picked', () => {
-    expect(pickRoom(['1/1'], '1/1')).toEqual([]);
-  });
-
-  it('adds any other room as the next pick', () => {
     expect(pickRoom(['1/1'], '1/2')).toEqual(['1/1', '1/2']);
   });
 
-  it('closes the loop when the start is clicked with picks behind it', () => {
-    expect(pickRoom(['1/1', '1/2'], '1/1')).toEqual(['1/1', '1/2', '1/1']);
+  /* Clicking the start to close a loop read as nothing happening (Ray,
+     2026-12-22): a room already a stop is selected, and nothing is added. */
+  it('adds nothing for a room already a stop, the start included', () => {
+    expect(pickRoom(['1/1'], '1/1')).toBeNull();
+    expect(pickRoom(['1/1', '1/2', '1/3'], '1/1')).toBeNull();
+    expect(pickRoom(['1/1', '1/2', '1/3'], '1/2')).toBeNull();
+  });
+});
+
+describe('the rooms a plan is asked for', () => {
+  it('closes a loop on its first room, and leaves a there-and-back as picked', () => {
+    expect(plannedPicks(['1/1', '1/2'], 'loop')).toEqual(['1/1', '1/2', '1/1']);
+    expect(plannedPicks(['1/1', '1/2'], 'bounce')).toEqual(['1/1', '1/2']);
+    expect(plannedPicks(['1/1'], 'loop')).toEqual(['1/1']);
   });
 
-  /* A leg from a room to itself is no steps; recording it would be an undo
-     that appears to do nothing. */
-  it('changes nothing when the last pick is clicked again', () => {
-    expect(pickRoom(['1/1', '1/2'], '1/2')).toBeNull();
+  it('opens a ring without its closing room, and sets the switch', () => {
+    expect(openedPicks(['1/1', '1/2', '1/1'], true)).toEqual({
+      picks: ['1/1', '1/2'],
+      shape: 'loop'
+    });
+    expect(openedPicks(['1/1', '1/2'], false)).toEqual({ picks: ['1/1', '1/2'], shape: 'bounce' });
   });
 });
 
 describe('what the picks add up to', () => {
-  it('is empty, then a start, then a route', () => {
-    expect(shapeOf([])).toBe('empty');
-    expect(shapeOf(['1/1'])).toBe('start');
-    expect(shapeOf(['1/1', '1/2'])).toBe('route');
-    expect(shapeOf(['1/1', '1/2', '1/3'])).toBe('route');
+  it('is empty, then a start, then what the switch says', () => {
+    expect(shapeOf([], 'loop')).toBe('empty');
+    expect(shapeOf(['1/1'], 'loop')).toBe('start');
+    expect(shapeOf(['1/1', '1/2'], 'loop')).toBe('loop');
+    expect(shapeOf(['1/1', '1/2'], 'bounce')).toBe('route');
+  });
+});
+
+describe('a leg that walks back', () => {
+  /* Ray's Crimson Fortress loop: out 1101 → 1097 → 1079 → 1080 → 1081 and home the same way. */
+  it('is told when it walks a corridor an earlier leg walked, either way', () => {
+    const legs = [
+      ['15/1101', '15/1097', '15/1079'],
+      ['15/1079', '15/1080', '15/1081'],
+      ['15/1081', '15/1080', '15/1079', '15/1097', '15/1101']
+    ];
+    expect(walksBack(legs)).toEqual([false, false, true]);
   });
 
-  it('is a loop when the way ends where it began', () => {
-    expect(shapeOf(['1/1', '1/2', '1/1'])).toBe('loop');
-    expect(shapeOf(['1/1', '1/2', '1/3', '1/1'])).toBe('loop');
+  it('is not told for a ring that comes home another way', () => {
+    expect(
+      walksBack([
+        ['1/1', '1/2'],
+        ['1/2', '1/4'],
+        ['1/4', '1/3', '1/1']
+      ])
+    ).toEqual([false, false, false]);
+  });
+
+  it('reads the rooms of each leg off a plan', () => {
+    const draft = draftOf(
+      [
+        ['1/1', 'A'],
+        ['1/3', 'B']
+      ],
+      [{ from: '1/1', to: '1/3', steps: [step({ to: '1/2' }), step({ to: '1/3' })] }]
+    );
+    expect(legRooms(draft)).toEqual([['1/1', '1/2', '1/3']]);
   });
 });
 
 describe('the loop a draft saves as', () => {
+  const ring = draftOf(
+    [
+      ['1/1', 'A'],
+      ['1/5', 'B'],
+      ['1/1', 'A']
+    ],
+    [
+      { from: '1/1', to: '1/5' },
+      { from: '1/5', to: '1/1' }
+    ]
+  );
+
   it('is nothing while there is only a start', () => {
-    expect(loopFor(draftOf([['1/1', 'A']], []), ['1/1'], 'x', true)).toBeNull();
+    expect(loopFor(draftOf([['1/1', 'A']], []), ['1/1'], 'loop', 'x', true)).toBeNull();
   });
 
-  it('is a preferred there-and-back for a route, with both ends and the coordinates', () => {
+  it('is a preferred there-and-back with both ends and the coordinates', () => {
     const draft = draftOf(
       [
         ['1/1', 'Town Gates'],
@@ -88,7 +139,7 @@ describe('the loop a draft saves as', () => {
       ],
       [{ from: '1/1', to: '1/9' }]
     );
-    expect(loopFor(draft, ['1/1', '1/9'], 'To the bank', true)).toEqual({
+    expect(loopFor(draft, ['1/1', '1/9'], 'bounce', 'To the bank', true)).toEqual({
       name: 'To the bank',
       bounce: true,
       prefer: true,
@@ -96,34 +147,26 @@ describe('the loop a draft saves as', () => {
     });
   });
 
-  it('drops the closing waypoint of a loop, because the runner wraps', () => {
-    const draft = draftOf(
-      [
-        ['1/1', 'A'],
-        ['1/5', 'B'],
-        ['1/1', 'A']
-      ],
-      [
-        { from: '1/1', to: '1/5' },
-        { from: '1/5', to: '1/1' }
-      ]
-    );
-    expect(loopFor(draft, ['1/1', '1/5', '1/1'], 'Round', false)).toEqual({
+  it('saves a loop as its picks, the runner planning the closing leg', () => {
+    expect(loopFor(ring, ['1/1', '1/5'], 'loop', 'Round', false)).toEqual({
       name: 'Round',
       stops: [{ room: 'A 1/1' }, { room: 'B 1/5' }]
     });
     // And preferred when the player leaves the toggle on.
-    expect(loopFor(draft, ['1/1', '1/5', '1/1'], 'Round', true)).toMatchObject({ prefer: true });
+    expect(loopFor(ring, ['1/1', '1/5'], 'loop', 'Round', true)).toMatchObject({ prefer: true });
     // A wait typed beside a stop is its linger; none is written for zero.
     expect(
-      loopFor(draft, ['1/1', '1/5', '1/1'], 'Round', false, { lingers: { '1/5': 20, '1/1': 0 } })
+      loopFor(ring, ['1/1', '1/5'], 'loop', 'Round', false, { lingers: { '1/5': 20, '1/1': 0 } })
     ).toEqual({
       name: 'Round',
       stops: [{ room: 'A 1/1' }, { room: 'B 1/5', linger: 20 }]
     });
     // A regen is the stop's clock, and the other stop can then be stayed at.
     expect(
-      loopFor(draft, ['1/1', '1/5', '1/1'], 'Round', false, { regens: { '1/1': 120 }, stay: '1/5' })
+      loopFor(ring, ['1/1', '1/5'], 'loop', 'Round', false, {
+        regens: { '1/1': 120 },
+        stay: '1/5'
+      })
     ).toEqual({
       name: 'Round',
       stops: [
@@ -132,77 +175,83 @@ describe('the loop a draft saves as', () => {
       ]
     });
     // With no regen anywhere nothing would end a stay, so none is written.
-    expect(loopFor(draft, ['1/1', '1/5', '1/1'], 'Round', false, { stay: '1/5' })).toEqual({
+    expect(loopFor(ring, ['1/1', '1/5'], 'loop', 'Round', false, { stay: '1/5' })).toEqual({
       name: 'Round',
       stops: [{ room: 'A 1/1' }, { room: 'B 1/5' }]
     });
+  });
+
+  it('keeps a stop the planner would walk through anyway', () => {
+    const draft = draftOf(
+      [
+        ['1/1', 'A'],
+        ['1/2', 'B'],
+        ['1/3', 'C']
+      ],
+      [
+        { from: '1/1', to: '1/2' },
+        { from: '1/2', to: '1/3' }
+      ]
+    );
+    expect(loopFor(draft, ['1/1', '1/2', '1/3'], 'bounce', 'x', false)?.stops).toEqual([
+      { room: 'A 1/1' },
+      { room: 'B 1/2' },
+      { room: 'C 1/3' }
+    ]);
   });
 
   it('refuses a draft with a blocked leg', () => {
     const draft = draftOf(
       [
         ['1/1', 'A'],
-        ['1/2', 'B']
+        ['1/2', 'B'],
+        ['1/3', 'C']
       ],
       [
         { from: '1/1', to: '1/2' },
         { from: '1/2', to: '1/3', blocked: true }
       ]
     );
-    expect(loopFor(draft, ['1/1', '1/2', '1/3'], 'x', true)).toBeNull();
+    expect(loopFor(draft, ['1/1', '1/2', '1/3'], 'bounce', 'x', true)).toBeNull();
   });
 
-  /* The draft is asked for on every pick and arrives later; a save between
-     the two would write the previous picks under the new name. */
-  it('refuses a draft that is behind the picks', () => {
-    const draft = draftOf([['1/1', 'A']], []);
-    expect(loopFor(draft, ['1/1', '1/2'], 'x', true)).toBeNull();
+  /* The draft is asked for on every pick and on the switch, and arrives
+     later; a save between the two would write the other plan's stops. */
+  it('refuses a draft that is behind the picks or the switch', () => {
+    expect(loopFor(draftOf([['1/1', 'A']], []), ['1/1', '1/2'], 'bounce', 'x', true)).toBeNull();
+    expect(loopFor(ring, ['1/1', '1/5'], 'bounce', 'x', true)).toBeNull();
   });
 
   it('refuses a blank name', () => {
-    const draft = draftOf(
-      [
-        ['1/1', 'A'],
-        ['1/2', 'B']
-      ],
-      [{ from: '1/1', to: '1/2' }]
-    );
-    expect(loopFor(draft, ['1/1', '1/2'], '  ', true)).toBeNull();
+    expect(loopFor(ring, ['1/1', '1/5'], 'loop', '  ', true)).toBeNull();
   });
 });
 
 describe('the name offered', () => {
   const join = (a: string, b: string) => `${a} to ${b}`;
   const round = (a: string) => `Round ${a}`;
+  const draft = draftOf(
+    [
+      ['1/1', 'Gates'],
+      ['1/2', 'Bank'],
+      ['1/1', 'Gates']
+    ],
+    [
+      { from: '1/1', to: '1/2' },
+      { from: '1/2', to: '1/1' }
+    ]
+  );
 
-  it('names a route by its ends', () => {
-    const draft = draftOf(
-      [
-        ['1/1', 'Gates'],
-        ['1/2', 'Bank']
-      ],
-      [{ from: '1/1', to: '1/2' }]
-    );
-    expect(suggestedName(draft, ['1/1', '1/2'], join, round)).toBe('Gates to Bank');
+  it('names a there-and-back by its ends', () => {
+    expect(suggestedName(draft, ['1/1', '1/2'], 'bounce', join, round)).toBe('Gates to Bank');
   });
 
   it('names a loop by where it goes round from', () => {
-    const draft = draftOf(
-      [
-        ['1/1', 'Gates'],
-        ['1/2', 'Bank'],
-        ['1/1', 'Gates']
-      ],
-      [
-        { from: '1/1', to: '1/2' },
-        { from: '1/2', to: '1/1' }
-      ]
-    );
-    expect(suggestedName(draft, ['1/1', '1/2', '1/1'], join, round)).toBe('Round Gates');
+    expect(suggestedName(draft, ['1/1', '1/2'], 'loop', join, round)).toBe('Round Gates');
   });
 
   it('offers nothing for a start alone', () => {
-    expect(suggestedName(draftOf([['1/1', 'A']], []), ['1/1'], join, round)).toBe('');
+    expect(suggestedName(draftOf([['1/1', 'A']], []), ['1/1'], 'loop', join, round)).toBe('');
   });
 });
 
