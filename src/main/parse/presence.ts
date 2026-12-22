@@ -543,11 +543,20 @@ function isLeader(s: CharacterState, name: string): boolean {
  * answer. The absolute figures another client answered with survive a listing:
  * a percentage does not contradict a pair of numbers, it is coarser than one.
  * A member with none is seeded from `recall`, the registry (`listedVitals`).
+ *
+ * `leader` is the one named by `You are following <leader>.` on the line
+ * above the header, which the server writes only to a follower, in the same
+ * send (`PartyCommand.cs`; Yang's and rayzor_cleric's wire, 2026-12-22, every
+ * follower listing). A listing without it is led by this character: Rayzor's
+ * `sys go sil` took him out of Soul's party with no line saying so, and a kept
+ * leader stopped `@join` to the Yang he invited (`mudengine-wire` ›
+ * parts/character.md).
  */
 export function withPartyListing(
   s: CharacterState,
   rows: Array<Record<string, string>> | undefined,
   alone: boolean,
+  leader: string | null,
   recall: (name: string) => PlayerVitals | null = () => null
 ): CharacterState | null {
   const members = (rows ?? [])
@@ -577,7 +586,7 @@ export function withPartyListing(
   if (alone || (!pending && members.length <= 1)) {
     return { ...s, party: NO_PARTY };
   }
-  return { ...s, party: { ...s.party, members } };
+  return { ...s, party: { ...s.party, following: leader, members } };
 }
 
 /**

@@ -47,7 +47,8 @@ describe('a member’s sheet', () => {
     const listed = withPartyListing(
       told,
       [{ name: 'Vaelor' }, { name: 'Rand', health: '100' }],
-      false
+      false,
+      null
     );
     expect(listed?.party.members[1]?.sheet).toMatchObject({ traps: 40 });
   });

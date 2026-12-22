@@ -29,6 +29,7 @@ import { noteRemoteCall, noteRemoteClient, trackPlayers } from './players';
 import {
   withDescription,
   withEquipment,
+  withFollowing,
   withGangJoined,
   withGangLeft,
   withGangListing,
@@ -115,6 +116,8 @@ export class Company {
   private lookedAt: string | null = null;
   /** Whether the look being read gave this character's appearance (todo 20261019-0931-01). */
   private selfDescribed = false;
+  /** The last `You are following <leader>.` and its line, to tell whether it heads a listing. */
+  private followingLine: { leader: string; seq: number } | null = null;
 
   constructor(
     private book: Book,
@@ -374,16 +377,30 @@ export class Company {
     );
   }
 
-  /** The party listing (`withPartyListing`), a member with no figures seeded from the registry. */
+  /** `You are following <leader>.` (`withFollowing`), kept by line for the listing it may head. */
+  following(s: CharacterState, leader: string | undefined, seq: number): CharacterState | null {
+    this.followingLine = leader ? { leader, seq } : null;
+    return withFollowing(s, leader);
+  }
+
+  /**
+   * The party listing (`withPartyListing`) whose header is line `seq`, a
+   * member with no figures seeded from the registry. Followed only when the
+   * line above the header says whom: the server writes the two in one send.
+   */
   partyListing(
     s: CharacterState,
     rows: Array<Record<string, string>> | undefined,
-    alone: boolean
+    alone: boolean,
+    seq: number
   ): CharacterState | null {
+    const above = this.followingLine?.seq === seq - 1 ? this.followingLine.leader : null;
+    this.followingLine = null;
     return withPartyListing(
       s,
       rows,
       alone,
+      above,
       (name) => recordOf(this.registry, name)?.vitals ?? null
     );
   }

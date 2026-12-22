@@ -469,6 +469,48 @@ describe('the party this character travels with', () => {
     expect(tracker.current.party.following).toBeNull();
   });
 
+  /*
+   * Rayzor's wire on The Major BBS, 2026-12-22: following Soul at 16:39:03,
+   * then `sys go sil` took him out of the party with no line saying so. The
+   * listing at 17:26:22 has no `You are following` above it: he leads it.
+   */
+  it('leads a listing with no following line above it', () => {
+    const { tracker, feed } = feeder();
+    feed('[HP=110/164,MA=193/209]:');
+    feed('You are following Soul.');
+    feed('The following people are in your travel party:');
+    feed('  Soul Guardian                  (Paladin)    [M: 89%] [H:100%]   - Frontrank');
+    feed('  Yang Yin                       (Priest)     [M: 93%] [H: 65%]   - Midrank');
+    feed('  Rayzor Blade                   (Mage)       [M: 92%] [H: 67%]   - Midrank');
+    feed('[HP=110/164,MA=193/209]:');
+    expect(tracker.current.party.following).toBe('Soul');
+    feed('[HP=164/164,MA=209/209 (Resting) ]:');
+    feed('You have invited Yang to follow you.');
+    feed('[HP=164/164,MA=209/209 (Resting) ]:');
+    feed('The following people are in your travel party:');
+    feed('  Yang Yin                       (Priest)     [Invited]');
+    feed('  Rayzor Blade                   (Mage)       [M:100%] [H:100%] R - Frontrank');
+    feed('[HP=164/164,MA=209/209 (Resting) ]:');
+    expect(tracker.current.party.following).toBeNull();
+    expect(tracker.current.party.members.map((m) => [m.name, m.invited])).toEqual([
+      ['Yang', true],
+      ['Rayzor', false]
+    ]);
+  });
+
+  /* `follow` answered `You are already following <leader>.` stands alone, heading no listing. */
+  it('does not take a following line for the listing of a later party', () => {
+    const { tracker, feed } = feeder();
+    feed('[HP=24/MA=18]:');
+    feed('You are already following Vaelor.');
+    feed('[HP=24/MA=18]:');
+    feed('The following people are in your travel party:');
+    feed('  Soul Guardian                 (Warrior)    [Invited]');
+    feed('  Rand                          (Mystic)     [M:100%] [H:100%]  - Frontrank');
+    feed('[HP=24/MA=18]:');
+    expect(tracker.current.party.following).toBeNull();
+  });
+
   it('leads the leader on the books who starts to follow this character', () => {
     const { tracker, feed } = feeder();
     feed('[HP=129/MA=13]:');

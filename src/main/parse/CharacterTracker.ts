@@ -125,7 +125,6 @@ import { restartedVitals, settleClocks, withPastime, type CombatTally } from '..
 import {
   withArrival,
   withDisbanded,
-  withFollowing,
   withInvited,
   withJoined,
   withLeft,
@@ -1586,7 +1585,7 @@ export class CharacterTracker {
       /* The party roster: a listing, and the one view of another character's health. */
       case 'party-roster':
       case 'party-alone':
-        return this.company.partyListing(s, rows, block.type === 'party-alone');
+        return this.company.partyListing(s, rows, block.type === 'party-alone', block.seq);
 
       /* What is said: read here only for another client answering `@health` or `@stats`. */
       case 'conversation-telepath':
@@ -1599,7 +1598,7 @@ export class CharacterTracker {
         return this.company.remoteAnswer(s, g['player'], g['message'], block.at);
 
       case 'party-following':
-        return withFollowing(s, g['leader']);
+        return this.company.following(s, g['leader'], block.seq);
 
       /* Membership, announced rather than asked for, and so with no health (`member`). */
       case 'party-invited':

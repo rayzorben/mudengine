@@ -163,7 +163,7 @@ describe('the roster between listings', () => {
 describe('the party', () => {
   it('is no party alone, and a party while an invitation is out', () => {
     expect(
-      withPartyListing(state(), [{ name: 'Vaelor', health: '100' }], false)?.party.members
+      withPartyListing(state(), [{ name: 'Vaelor', health: '100' }], false, null)?.party.members
     ).toEqual([]);
     const invited = withPartyListing(
       state(),
@@ -171,7 +171,8 @@ describe('the party', () => {
         { name: 'Vaelor', health: '100' },
         { name: 'Soul', invited: 'yes' }
       ],
-      false
+      false,
+      null
     );
     expect(invited?.party.members.map((m) => [m.name, m.invited])).toEqual([
       ['Vaelor', false],
@@ -186,7 +187,8 @@ describe('the party', () => {
         { name: 'Vaelor', health: '100' },
         { name: 'Soul', health: '40' }
       ],
-      false
+      false,
+      null
     )!;
     expect(withLeft(two, true, undefined)?.party.members).toEqual([]);
     expect(withLeft(two, false, 'Soul')?.party.members).toEqual([]);
@@ -205,7 +207,8 @@ describe('the party', () => {
         { name: 'Vaelor', health: '100' },
         { name: 'Soul', health: '40' }
       ],
-      false
+      false,
+      null
     )!;
     const answered = withRemoteVitals(two, NO_PLAYERS, 'Soul', '{HP=200/400,MA=10/20}', 5);
     const soul = answered.state!.party.members.find((m) => m.name === 'Soul')!;
@@ -232,7 +235,8 @@ describe('a shared sheet on a party row', () => {
       { name: 'Brakkle', health: '90' },
       { name: 'Soul', health: '40' }
     ],
-    false
+    false,
+    null
   )!;
   const vitals = {
     hp: 50,
