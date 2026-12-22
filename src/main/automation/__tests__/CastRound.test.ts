@@ -24,7 +24,14 @@ const spells: SpellsConfig = {
   minMana: 0,
   cures: { ...DEFAULT_CONFIG.automation.spells.cures, poison: 'cure poison' },
   blessings: [
-    { spell: 'protection', target: 'self', minMana: 0, prioritizeOverHeal: false, inCombat: true }
+    {
+      spell: 'protection',
+      target: 'self',
+      minMana: 0,
+      prioritizeOverHeal: false,
+      inCombat: true,
+      whileResting: false
+    }
   ]
 };
 

@@ -443,7 +443,8 @@ function castFor(candidate: BlessingCandidate, input: BlessingChoiceInput): Bles
               target: 'self',
               minMana: floor,
               prioritizeOverHeal: false,
-              inCombat: true
+              inCombat: true,
+              whileResting: false
             };
       return { kind: 'book', row };
     }

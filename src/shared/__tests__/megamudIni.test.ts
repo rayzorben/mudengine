@@ -158,10 +158,25 @@ describe('a MegaMUD character file', () => {
         minMana: 0.4,
         prioritizeOverHeal: true,
         inCombat: true,
+        whileResting: false,
         fallbackSeconds: 30
       },
-      { spell: 'prot', target: 'self', minMana: 0.4, prioritizeOverHeal: false, inCombat: true },
-      { spell: 'bles', target: 'party', minMana: 0.4, prioritizeOverHeal: false, inCombat: true }
+      {
+        spell: 'prot',
+        target: 'self',
+        minMana: 0.4,
+        prioritizeOverHeal: false,
+        inCombat: true,
+        whileResting: false
+      },
+      {
+        spell: 'bles',
+        target: 'party',
+        minMana: 0.4,
+        prioritizeOverHeal: false,
+        inCombat: true,
+        whileResting: false
+      }
     ]);
   });
 

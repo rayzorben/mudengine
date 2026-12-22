@@ -429,6 +429,7 @@ export interface BlessingDraft {
   minMana: number;
   prioritizeOverHeal: boolean;
   inCombat: boolean;
+  whileResting: boolean;
   /** Party rows only, as in the config; a self row carries none. */
   fallbackSeconds?: number;
   /** Self rows only; see `BlessingConfig.until`. */
@@ -1827,6 +1828,7 @@ function asBlessings(value: unknown): BlessingDraft[] {
       minMana: unit(row['minMana']),
       prioritizeOverHeal: row['prioritizeOverHeal'] === true,
       inCombat: typeof row['inCombat'] === 'boolean' ? row['inCombat'] : target === 'self',
+      whileResting: row['whileResting'] === true,
       ...(target === 'party'
         ? {
             fallbackSeconds: Math.min(

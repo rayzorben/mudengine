@@ -37,6 +37,7 @@ const row: BlessingConfig = {
   minMana: 0.6,
   prioritizeOverHeal: false,
   inCombat: false,
+  whileResting: false,
   until: { ability: 145, atLeast: 100 }
 };
 

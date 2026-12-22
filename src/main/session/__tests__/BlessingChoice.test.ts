@@ -333,7 +333,8 @@ describe('choosing blessings for the fight being hunted', () => {
       target: 'self',
       minMana: 0.2,
       prioritizeOverHeal: false,
-      inCombat: false
+      inCombat: false,
+      whileResting: false
     });
     // A spell the book does not hold is unknown, which is not unweighed: it is not cast.
     const prev = row('protection from evil');

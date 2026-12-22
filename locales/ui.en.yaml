@@ -7718,6 +7718,9 @@ settings:
     blessingMinMana: Not Below Mana %
     blessingMinManaAria: Blessing {number} mana floor %
     blessingOverHeal: Before Healing
+    blessingWhileResting: While Resting
+    blessingWhileRestingTitle: Cast this while resting or meditating with no monster here. Off, it
+      waits for the rest to end.
     blessingSpellAria: Blessing {number} spell
     blessingTargetAria: Blessing {number} target
     blessingTargetParty: Party
@@ -9236,6 +9239,8 @@ automation:
     rollNoList: 'This realm has no abil command, so what {spell} rolled cannot be read. It is cast
       once and kept.'
     leftToSheet: 'Not casting {spell} again yet: it is still on the buff list past the time it lasts and no wear-off message came, so st is asked and the stats will show whether it is up.'
+    waitsOutRest: 'Not casting {spell} while resting or meditating with no monster here: While
+      Resting is off on its row. It is cast when the rest ends or a monster comes in.'
     # Auto-Choose Bless Spells (todo 10): what is kept up for the fight being
     # hunted, and why; a refusal names what is cast instead.
     chose: 'Auto-Choose Bless Spells, for the fight at {room}: {picks}.'

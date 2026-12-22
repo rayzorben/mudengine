@@ -204,7 +204,8 @@ describe('a character', () => {
         target: 'self',
         minMana: 0,
         prioritizeOverHeal: false,
-        inCombat: true
+        inCombat: true,
+        whileResting: false
       },
       {
         spell: 'Protection',
@@ -212,6 +213,7 @@ describe('a character', () => {
         minMana: 0,
         prioritizeOverHeal: false,
         inCombat: false,
+        whileResting: false,
         fallbackSeconds: 300
       },
       {
@@ -220,6 +222,7 @@ describe('a character', () => {
         minMana: 0,
         prioritizeOverHeal: false,
         inCombat: false,
+        whileResting: false,
         fallbackSeconds: 300
       }
     ]);

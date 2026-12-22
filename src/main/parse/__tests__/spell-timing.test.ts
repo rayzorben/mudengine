@@ -301,7 +301,8 @@ describe('the kai powers, replayed through the real tracker and Blessings', () =
     target: 'self',
     minMana: 0,
     prioritizeOverHeal: false,
-    inCombat: true
+    inCombat: true,
+    whileResting: false
   });
 
   it('casts each once, holds both while the wire says they are up, and recasts on the stop', () => {
@@ -473,7 +474,8 @@ describe("a wear-off in the realm's own words, replayed through the tracker and 
     target: 'self',
     minMana: 0,
     prioritizeOverHeal: false,
-    inCombat: true
+    inCombat: true,
+    whileResting: false
   });
 
   it('casts protection from evil and zeal again as each wear-off is read', () => {

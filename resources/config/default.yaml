@@ -2352,7 +2352,9 @@ automation:
     # party blessing recasts on `fallbackSeconds` (floored at 30), because
     # its wear-off prints on the member's screen, not yours. `target` is
     # `self` or `party`; `inCombat` allows the recast mid-fight (defaults on
-    # for self, off for party); `prioritizeOverHeal` recasts it ahead of the
+    # for self, off for party); `whileResting` allows it while resting or
+    # meditating with no monster in the room (default off: it waits for the
+    # rest to end); `prioritizeOverHeal` recasts it ahead of the
     # heal when both are due. `until`, on a self row, is for a spell whose
     # effect is rolled each cast: the row is cast again while the `abil` list's
     # Spell effects show `ability` under `atLeast`, and waits under `minMana`.

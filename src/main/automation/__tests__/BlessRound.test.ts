@@ -17,7 +17,14 @@ const automation: AutomationConfig = {
 const spells: SpellsConfig = {
   ...DEFAULT_CONFIG.automation.spells,
   blessings: [
-    { spell: 'mageshield', target: 'self', minMana: 0, prioritizeOverHeal: false, inCombat: true }
+    {
+      spell: 'mageshield',
+      target: 'self',
+      minMana: 0,
+      prioritizeOverHeal: false,
+      inCombat: true,
+      whileResting: false
+    }
   ]
 };
 

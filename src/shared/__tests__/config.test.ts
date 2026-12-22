@@ -676,7 +676,7 @@ describe('cures and blessings', () => {
     expect(
       spells({
         blessings: [
-          { spell: 'protection', minMana: 30, fallbackSeconds: 5 },
+          { spell: 'protection', minMana: 30, fallbackSeconds: 5, whileResting: true },
           // The same spell at the same target is the same row: the first
           // wins, since the order is the priority.
           { spell: 'Protection' },
@@ -694,7 +694,8 @@ describe('cures and blessings', () => {
         target: 'self',
         minMana: 0.3,
         prioritizeOverHeal: false,
-        inCombat: true
+        inCombat: true,
+        whileResting: true
       },
       {
         spell: 'Protection',
@@ -702,6 +703,7 @@ describe('cures and blessings', () => {
         minMana: 0,
         prioritizeOverHeal: false,
         inCombat: false,
+        whileResting: false,
         fallbackSeconds: 300
       },
       {
@@ -710,6 +712,7 @@ describe('cures and blessings', () => {
         minMana: 0,
         prioritizeOverHeal: false,
         inCombat: false,
+        whileResting: false,
         fallbackSeconds: 30
       }
     ]);

@@ -343,6 +343,11 @@ export interface Vitals {
   meditating: boolean;
 }
 
+/** Whether the prompt shows the character resting or meditating. */
+export function restingOrMeditating(vitals: Pick<Vitals, 'resting' | 'meditating'>): boolean {
+  return vitals.resting || vitals.meditating;
+}
+
 /**
  * One exit.
  *

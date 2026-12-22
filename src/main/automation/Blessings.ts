@@ -66,15 +66,17 @@ import {
   buffNames,
   fightHere,
   NO_FIGHT_SIGNS,
+  restingOrMeditating,
   type ActiveBuff,
   type CharacterState,
   type FightSigns
 } from '../../shared/character';
-import type {
-  BlessingConfig,
-  BlessingsDue,
-  BlessingSource,
-  SheetAsk
+import {
+  waitsOutTheRest,
+  type BlessingConfig,
+  type BlessingsDue,
+  type BlessingSource,
+  type SheetAsk
 } from '../../shared/blessings';
 import type { SpellsConfig } from '../../shared/config';
 import { NO_NEGATE_DUE, type NegateDue } from '../../shared/cashRun';
@@ -217,6 +219,8 @@ export class Blessings implements SessionModule, BlessingsDue {
   private readonly sheetAskedAt = new Map<string, number>();
   /** The buff, by its `appliedAt`, each self clock last said it left to the sheet. */
   private readonly saidLeft = new Map<string, number>();
+  /** The clocks that said they wait out the current rest; all forgotten when it ends. */
+  private readonly saidRest = new Set<string>();
 
   private readonly now: () => number;
   private readonly learnedDuration: (spell: string) => number | null;
@@ -307,6 +311,7 @@ export class Blessings implements SessionModule, BlessingsDue {
     this.castAt.clear();
     this.sheetAskedAt.clear();
     this.saidLeft.clear();
+    this.saidRest.clear();
     this.dueNow.clear();
     this.lastPartyCast = null;
     this.lastProposalAt = 0;
@@ -469,6 +474,7 @@ export class Blessings implements SessionModule, BlessingsDue {
     // asked for right behind the cast, and a short roll is cast again on the
     // answer. Cretin's `abil` went 6 to 7s behind each `flux` (OCI, 2026-12-12).
     const paced = now - this.lastProposalAt < tuning().spells.blessCooldownMs;
+    if (!restingOrMeditating(state.vitals)) this.saidRest.clear();
 
     for (const entry of this.entries()) {
       if (entry.prioritizeOverHeal !== prioritized) continue;
@@ -565,6 +571,7 @@ export class Blessings implements SessionModule, BlessingsDue {
     // Negate magic lands on this character only; mid-fight the round's blessing goes as ever.
     if (!fighting && this.due.negateDue) return false;
     if (!this.selfRowDue(entry, state, now)) return false;
+    if (this.waitsOutRest(entry, state, key)) return false;
     // A short roll was read off a list newer than the last cast, so that cast
     // is answered: neither its retry floor nor the sheet's word on a buff
     // still listed holds the next one.
@@ -613,6 +620,22 @@ export class Blessings implements SessionModule, BlessingsDue {
     return true;
   }
 
+  /**
+   * A due row not cast while resting, with the character resting or
+   * meditating and nothing here that could be fought: said once a rest
+   * (`propose` forgets what was said when the rest ends), and cast when the
+   * rest ends or a monster comes in. The row stays in `selfDue`, so an item
+   * whose blessing its cast would take off still waits for it.
+   */
+  private waitsOutRest(entry: BlessingConfig, state: CharacterState, key: string): boolean {
+    if (!waitsOutTheRest(entry, state)) return false;
+    if (!this.saidRest.has(key)) {
+      this.saidRest.add(key);
+      this.notice?.(t('automation.blessing.waitsOutRest', { spell: entry.spell }), 'bless');
+    }
+    return true;
+  }
+
   /** Proposes one party recast if any member is due; true when it did. */
   private castParty(entry: BlessingConfig, state: CharacterState, now: number): boolean {
     if (fightHere(state, this.signs, now) && !entry.inCombat) return false;
@@ -623,6 +646,7 @@ export class Blessings implements SessionModule, BlessingsDue {
       if (member.invited || member.name.toLowerCase() === self) continue;
       const key = clockKey(entry, member.name);
       if (!this.partyDue(key, entry, now)) continue;
+      if (this.waitsOutRest(entry, state, key)) return false;
       const proposed = this.proposedAt.get(key) ?? 0;
       if (now - proposed < tuning().spells.blessRetryMs) continue;
       /*

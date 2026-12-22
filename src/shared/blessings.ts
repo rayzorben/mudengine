@@ -7,7 +7,7 @@
  * Dependency-free like everything in `shared/`.
  */
 import { asCastUntil, type CastUntil } from './castUntil';
-import type { CharacterState } from './character';
+import { monstersHere, restingOrMeditating, type CharacterState } from './character';
 import { bool, fraction, int, isRecord, str } from './values';
 
 /** Whom a blessing is cast on: this character, or every listed party member. */
@@ -40,6 +40,12 @@ export interface BlessingConfig {
    * somebody else's round is a command the fight paid for.
    */
   inCombat: boolean;
+  /**
+   * Allow the cast while resting or meditating with nothing here that could
+   * be fought. Off, the row waits for the rest to end; a monster in the room
+   * casts it as usual. Default off (the user, 2026-12-21).
+   */
+  whileResting: boolean;
   /**
    * Party rows only: the recast interval, since a member's wear-off lands on
    * *their* screen (the `@bless-expired` notification, where both ends run
@@ -98,6 +104,7 @@ export function normalizeBlessings(value: unknown): BlessingConfig[] {
       minMana: fraction(entry['minMana'], 0),
       prioritizeOverHeal: bool(entry['prioritizeOverHeal'], false),
       inCombat: bool(entry['inCombat'], target === 'self'),
+      whileResting: bool(entry['whileResting'], false),
       ...(target === 'party'
         ? { fallbackSeconds: int(entry['fallbackSeconds'], 300, BLESSING_FALLBACK_MIN_S, 86_400) }
         : {}),
@@ -105,6 +112,15 @@ export function normalizeBlessings(value: unknown): BlessingConfig[] {
     });
   }
   return blessings;
+}
+
+/**
+ * Whether a row waits out the rest: the character is resting or meditating,
+ * nothing here could be fought (someone unknown counts as a monster), and the
+ * row is not cast while resting.
+ */
+export function waitsOutTheRest(row: BlessingConfig, state: CharacterState): boolean {
+  return !row.whileResting && restingOrMeditating(state.vitals) && !monstersHere(state);
 }
 
 /**

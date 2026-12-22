@@ -231,13 +231,21 @@ function blessings(ini: IniSections): BlessingConfig[] | undefined {
       minMana,
       prioritizeOverHeal: first,
       inCombat,
+      whileResting: false,
       ...(seconds > 0 ? { fallbackSeconds: Math.max(BLESSING_FALLBACK_MIN_S, seconds) } : {})
     });
   }
   for (let n = 1; n <= 4; n++) {
     const spell = spellOf(keyOf(ini, 'Party', `PartyBless${n}`));
     if (spell === undefined) continue;
-    rows.push({ spell, target: 'party', minMana, prioritizeOverHeal: allFirst, inCombat });
+    rows.push({
+      spell,
+      target: 'party',
+      minMana,
+      prioritizeOverHeal: allFirst,
+      inCombat,
+      whileResting: false
+    });
   }
   return rows.length > 0 ? rows : undefined;
 }

@@ -5,7 +5,12 @@ import { CastRound } from '../CastRound';
 import { CommandQueue } from '../CommandQueue';
 import { DEFAULT_CONFIG, type AutomationConfig, type SpellsConfig } from '../../../shared/config';
 import type { BlessingConfig, SheetAsk } from '../../../shared/blessings';
-import { EMPTY_CHARACTER, partyMember, type CharacterState } from '../../../shared/character';
+import {
+  EMPTY_CHARACTER,
+  partyMember,
+  type CharacterState,
+  type RoomOccupant
+} from '../../../shared/character';
 import type { Block } from '../../../shared/blocks';
 import type { DecisionKind } from '../../../shared/decisionSettings';
 import type { WorldSpell } from '../../../shared/world';
@@ -23,7 +28,8 @@ const armour: BlessingConfig = {
   target: 'self',
   minMana: 0.3,
   prioritizeOverHeal: false,
-  inCombat: true
+  inCombat: true,
+  whileResting: false
 };
 
 function spells(blessings: BlessingConfig[], notify = false): SpellsConfig {
@@ -289,6 +295,40 @@ describe('keeping a blessing up on this character', () => {
     patient.dispose();
   });
 
+  /* The user, 2026-12-21: a row without While Resting waits out a rest with nothing here to fight. */
+  it('waits out a rest or meditation with no monster here unless the row allows it', () => {
+    const said: string[] = [];
+    const patient = new Blessings(spells([armour]), true, queue, {
+      ...standing,
+      notice: (message) => said.push(message)
+    });
+    patient.onCharacter(state({}, { resting: true }));
+    patient.onCharacter(state({}, { meditating: true }));
+    vi.advanceTimersByTime(10_000);
+    patient.onCharacter(state({}, { resting: true }));
+    expect(sent).toEqual([]);
+    expect(said).toHaveLength(1);
+    // A monster walks in: the rest is no reason to wait.
+    const room = {
+      ...EMPTY_CHARACTER.room,
+      occupants: [{ name: 'giant rat', kind: 'unknown' as const } as RoomOccupant]
+    };
+    patient.onCharacter(state({ room }, { resting: true }));
+    expect(sent).toEqual(['protection']);
+    patient.dispose();
+
+    sent.length = 0;
+    const allowed = new Blessings(
+      spells([{ ...armour, whileResting: true }]),
+      true,
+      queue,
+      standing
+    );
+    allowed.onCharacter(state({}, { resting: true }));
+    expect(sent).toEqual(['protection']);
+    allowed.dispose();
+  });
+
   /* Unknown is not plenty: a caster whose sheet has not arrived waits for it. */
   it('waits for a mana maximum when the floor needs one', () => {
     const floored = new Blessings(spells([armour]), true, queue, standing);
@@ -436,6 +476,7 @@ describe('blessing the party', () => {
     minMana: 0,
     prioritizeOverHeal: false,
     inCombat: false,
+    whileResting: false,
     fallbackSeconds: 60
   };
 
