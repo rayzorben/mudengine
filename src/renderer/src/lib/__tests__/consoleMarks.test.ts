@@ -180,3 +180,34 @@ describe('the room a name line was printed for', () => {
     expect(marks.roomOn(0)).toBeNull();
   });
 });
+
+describe("a placed room's map and number", () => {
+  const TRAIL: TerminalMark = { ...BANK, label: 'Forest Trail', room: { map: 17, room: 16 } };
+
+  it('is drawn after the name and before the glyph while shown, and taken off when not', async () => {
+    const { term, marks, live } = console80();
+    await parsed(term, `${lineIdOf('k1.1')}Forest Trail\r\n`);
+    marks.apply([{ id: 'k1.1', mark: TRAIL }]);
+    // The positive control: off, the glyph sits right after the name.
+    expect(live().map((entry) => entry.options.x)).toEqual([13, 13 + GLYPH_CELLS + 1]);
+    marks.showRooms(true);
+    const number = '(17/16)'.length;
+    expect(live().map((entry) => [entry.options.x, entry.options.width])).toEqual([
+      [13, number],
+      [13 + number + 1, GLYPH_CELLS],
+      [13 + number + 1 + GLYPH_CELLS + 1, 80 - (13 + number + 1 + GLYPH_CELLS + 1)]
+    ]);
+    // The server's cells stay as printed.
+    expect(term.buffer.active.getLine(0)?.translateToString(true)).toBe('Forest Trail');
+    marks.showRooms(false);
+    expect(live().map((entry) => entry.options.x)).toEqual([13, 13 + GLYPH_CELLS + 1]);
+  });
+
+  it('is not drawn on a name line with no room placed', async () => {
+    const { term, marks, live } = console80();
+    marks.showRooms(true);
+    await parsed(term, `${lineIdOf('k1.1')}Bank of Godfrey\r\n`);
+    marks.apply([{ id: 'k1.1', mark: BANK }]);
+    expect(live().map((entry) => entry.options.x)).toEqual([16, 16 + GLYPH_CELLS + 1]);
+  });
+});

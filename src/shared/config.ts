@@ -173,6 +173,24 @@ export function uiWords(ui: {
   return { cards: ui.cards, routeView: ui.routeView, mapStyle: ui.mapStyle };
 }
 
+/**
+ * The console's switches and closed words, printed by the activity log as
+ * `uiWords` are: on, off or a word from a fixed list, never a typed value.
+ */
+export function terminalWords(
+  terminal: Omit<TerminalConfig, 'font' | 'scrollback'>
+): Record<keyof Omit<TerminalConfig, 'font' | 'scrollback'>, string> {
+  const onOff = (on: boolean): string => (on ? 'on' : 'off');
+  return {
+    cursorBlink: onOff(terminal.cursorBlink),
+    cursorStyle: terminal.cursorStyle,
+    timestamps: onOff(terminal.timestamps),
+    roomNumbers: onOff(terminal.roomNumbers),
+    localEcho: onOff(terminal.localEcho),
+    lineOnEnter: onOff(terminal.lineOnEnter)
+  };
+}
+
 /** One realm-specific prompt the block vocabulary does not cover. */
 export interface LoginStep {
   /** Substring of the prompt line. */
@@ -364,6 +382,8 @@ export interface TerminalConfig {
   cursorStyle: 'block' | 'underline' | 'bar';
   /** Each line's time at the console's right edge: when it arrived, or a command's echo (todo 25). */
   timestamps: boolean;
+  /** The room's map and number after its name on a room's name line, `Forest Trail (17/16)`, once the room is placed. */
+  roomNumbers: boolean;
   /** A key typed at a prompt is drawn before the realm echoes it (todo 20261104-1915-01). */
   localEcho: boolean;
   /** A line typed at the statline is kept by the console and sent whole at Enter (`lib/typedLine.ts`). */
@@ -2548,6 +2568,7 @@ export const DEFAULT_CONFIG: AppConfig = {
     cursorBlink: true,
     cursorStyle: 'block',
     timestamps: false,
+    roomNumbers: true,
     localEcho: true,
     lineOnEnter: true
   },
@@ -3053,6 +3074,7 @@ export function normalizeConfig(input: unknown): AppConfig {
         DEFAULT_CONFIG.terminal.cursorStyle
       ),
       timestamps: bool(terminal['timestamps'], DEFAULT_CONFIG.terminal.timestamps),
+      roomNumbers: bool(terminal['roomNumbers'], DEFAULT_CONFIG.terminal.roomNumbers),
       localEcho: bool(terminal['localEcho'], DEFAULT_CONFIG.terminal.localEcho),
       lineOnEnter: bool(terminal['lineOnEnter'], DEFAULT_CONFIG.terminal.lineOnEnter)
     },

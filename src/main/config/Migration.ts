@@ -383,6 +383,7 @@ function migrateAll(options: MigrationOptions): void {
   statedTheSellList(home, note, options.template);
   thePlacesToAvoidWent(home, note);
   theLoreAndPlayersWaitAMinute(home, note, options.internalTemplate);
+  statedRoomNumbers(home, note, options.template);
 }
 
 /**
@@ -6698,6 +6699,25 @@ function statedLineOnEnter(
     return;
   }
   note(t('notices.migration.lineOnEnter', { file: home.options }));
+}
+
+/**
+ * `terminal.roomNumbers` (Ray, 2026-12-22) into the options file's
+ * `terminal:` block, on as shipped, after `timestamps` and with the
+ * template's paragraph. Only the options file, as `statedLineOnEnter`.
+ * Idempotent: a key stays added whatever its value.
+ */
+function statedRoomNumbers(
+  home: Home,
+  note: (message: string) => void,
+  template: string | undefined
+): void {
+  const on = DEFAULT_CONFIG.terminal.roomNumbers;
+  const comment = templateComments(template, 'terminal').get('terminal.roomNumbers');
+  if (!stateInFile(home.options, ['terminal'], 'roomNumbers', () => on, 'timestamps', comment)) {
+    return;
+  }
+  note(t('notices.migration.roomNumbers', { file: home.options }));
 }
 
 /** Only the shipped paragraph above `automation.gear` that still shows an `always` set holds this. */

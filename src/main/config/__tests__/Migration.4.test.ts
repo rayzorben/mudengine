@@ -1795,6 +1795,49 @@ describe('keeping the typed line until Enter is stated', () => {
   });
 });
 
+describe('the room numbers on a name line are stated', () => {
+  let home: Home;
+  let dir: string;
+  const said: string[] = [];
+
+  const migrate = (): void =>
+    migrateHome({
+      home,
+      legacyOptions: [],
+      note: (message) => said.push(message),
+      template: path.resolve('resources/config/default.yaml')
+    });
+  const terminalOf = (): Record<string, unknown> =>
+    (parse(fs.readFileSync(home.options, 'utf8')) as { terminal: Record<string, unknown> })
+      .terminal;
+
+  beforeEach(() => {
+    said.length = 0;
+    dir = fs.mkdtempSync(path.join(os.tmpdir(), 'mudengine-room-numbers-'));
+    home = homeAt(dir);
+    fs.mkdirSync(path.dirname(home.options), { recursive: true });
+  });
+
+  afterEach(() => fs.rmSync(dir, { recursive: true, force: true }));
+
+  it('writes it on after timestamps with its paragraph, once, and leaves one turned off alone', () => {
+    fs.writeFileSync(home.options, 'terminal:\n  timestamps: false\n  scrollback: 5000\n');
+    migrate();
+    const text = fs.readFileSync(home.options, 'utf8');
+    const keys = Object.keys(terminalOf());
+    expect(keys[keys.indexOf('timestamps') + 1]).toBe('roomNumbers');
+    expect(terminalOf()['roomNumbers']).toBe(true);
+    expect(text).toContain("# The room's map and number after its name");
+    expect(notesOf(said, 'notices.migration.roomNumbers')).toHaveLength(1);
+    migrate();
+    expect(fs.readFileSync(home.options, 'utf8')).toBe(text);
+
+    fs.writeFileSync(home.options, 'terminal:\n  roomNumbers: false\n');
+    migrate();
+    expect(terminalOf()['roomNumbers']).toBe(false);
+  });
+});
+
 describe('the heal kept its own mana floor', () => {
   const said: string[] = [];
   let dir: string;

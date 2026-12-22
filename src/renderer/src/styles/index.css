@@ -22576,12 +22576,17 @@ tr:hover .row-action.worn,
  * in the terminal's own foreground rather than a chrome accent, because the
  * console is not a design surface.
  */
+/* The margin glyphs and a room's number after its name, dimmed alike. */
+.terminal-mark,
+.terminal-room-number {
+  opacity: 0.55;
+}
+
 .terminal-mark {
   align-items: center;
   color: inherit;
   display: flex;
   justify-content: center;
-  opacity: 0.55;
   pointer-events: auto;
   transition: opacity var(--dur-tint) var(--ease-out);
 }
@@ -22705,6 +22710,20 @@ tr:hover .row-action.worn,
 .terminal-room-command {
   color: var(--text-lo);
   cursor: default;
+}
+
+/*
+ * A known room's map and number after its name, `(17/16)`: the console's
+ * face, its size set from the terminal's.
+ */
+.terminal-room-number {
+  align-items: center;
+  color: inherit;
+  display: flex;
+  font-family: var(--font-terminal);
+  line-height: 1;
+  pointer-events: none;
+  white-space: nowrap;
 }
 
 .terminal-mark svg {

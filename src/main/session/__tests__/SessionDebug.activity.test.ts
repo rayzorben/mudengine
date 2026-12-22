@@ -4,7 +4,7 @@ import type { DebugRecord } from '../../../shared/debug';
 import { activityLine, WIRE_KINDS } from '../../../shared/debug';
 import type { LoopProgress } from '../../../shared/loops';
 import { SessionDebug } from '../SessionDebug';
-import { DEFAULT_CONFIG, uiWords } from '../../../shared/config';
+import { DEFAULT_CONFIG, terminalWords, uiWords } from '../../../shared/config';
 
 let records: DebugRecord[] = [];
 let debug = new SessionDebug((record) => records.push(record));
@@ -79,6 +79,14 @@ describe('what the activity record holds', () => {
     debug.settings({}, uiWords({ ...DEFAULT_CONFIG.ui, mapStyle: 'compass' }));
     debug.settings({}, uiWords({ ...DEFAULT_CONFIG.ui, mapStyle: 'classic' }));
     expect(records.map((r) => r.text)).toEqual(['ui.mapStyle: "compass" → "classic"']);
+  });
+
+  it('records the room numbers on name lines turned off, under terminal', () => {
+    const on = terminalWords(DEFAULT_CONFIG.terminal);
+    debug.settings({}, {}, on);
+    debug.settings({}, {}, terminalWords({ ...DEFAULT_CONFIG.terminal, roomNumbers: false }));
+    expect(on['roomNumbers']).toBe('on');
+    expect(records.map((r) => r.text)).toEqual(['terminal.roomNumbers: "on" → "off"']);
   });
 
   it('writes a record as one line, and keeps wire text out of the activity file', () => {

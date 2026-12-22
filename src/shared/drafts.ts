@@ -257,6 +257,7 @@ export interface GlobalDraft {
     cursorBlink: boolean;
     cursorStyle: 'block' | 'underline' | 'bar';
     timestamps: boolean;
+    roomNumbers: boolean;
     localEcho: boolean;
     lineOnEnter: boolean;
   };
@@ -1538,6 +1539,7 @@ export function asGlobalDraft(value: unknown): GlobalDraft | null {
       cursorBlink: terminal['cursorBlink'] === true,
       cursorStyle: oneOf(terminal['cursorStyle'], ['block', 'underline', 'bar'] as const, 'block'),
       timestamps: terminal['timestamps'] === true,
+      roomNumbers: terminal['roomNumbers'] !== false,
       localEcho: terminal['localEcho'] === true,
       lineOnEnter: terminal['lineOnEnter'] === true
     },

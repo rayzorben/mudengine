@@ -38,7 +38,7 @@ import { sliceLines } from '../lib/chunks';
 import { tuning } from '../lib/tuning';
 import { silenceQueries } from '../lib/terminalQueries';
 import { drawStamps, type ConsoleStamps } from '../lib/consoleStamps';
-import { drawMarks } from '../lib/consoleMarks';
+import { drawMarks, type ConsoleMarks } from '../lib/consoleMarks';
 import { atLiveEdge, edgeOf, type ScrollEdge } from '../lib/pages';
 import { linesOf, placeAt, rowOf, rowsOf, type Place } from '../lib/readBack';
 import { whenIdle } from '../lib/idle';
@@ -233,6 +233,7 @@ export default function TerminalView({
   /** Fits the grid to the element, keeping a following console at the live edge. */
   const fitRef = useRef<(() => void) | null>(null);
   const stampsRef = useRef<ConsoleStamps | null>(null);
+  const marksRef = useRef<ConsoleMarks | null>(null);
   const [pinned, setPinned] = useState(true);
 
   /**
@@ -488,6 +489,8 @@ export default function TerminalView({
       act: (action) => handlers.current.onAct?.(action),
       autoDrop: (press) => handlers.current.onAutoDrop?.(press)
     });
+    marks.showRooms(initial.current.settings.roomNumbers);
+    marksRef.current = marks;
     term.loadAddon(fit);
     term.loadAddon(new Unicode11Addon());
     /*
@@ -1210,6 +1213,7 @@ export default function TerminalView({
       context?.getExtension('WEBGL_lose_context')?.loseContext();
       termRef.current = null;
       stampsRef.current = null;
+      marksRef.current = null;
       fitRef.current = null;
       // The writer holds the disposed terminal; the font measurement resolves
       // on its own schedule and must not write into it.
@@ -1254,6 +1258,7 @@ export default function TerminalView({
   );
 
   useEffect(() => stampsRef.current?.show(timestamps), [timestamps]);
+  useEffect(() => marksRef.current?.showRooms(settings.roomNumbers), [settings.roomNumbers]);
 
   /**
    * Repaints the grid when the theme changes.

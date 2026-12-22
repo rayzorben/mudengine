@@ -1236,6 +1236,7 @@ export class SettingsEditor {
         cursorBlink: config.terminal.cursorBlink,
         cursorStyle: config.terminal.cursorStyle,
         timestamps: config.terminal.timestamps,
+        roomNumbers: config.terminal.roomNumbers,
         localEcho: config.terminal.localEcho,
         lineOnEnter: config.terminal.lineOnEnter
       },
@@ -1386,6 +1387,7 @@ export class SettingsEditor {
         set(['terminal', 'cursorBlink'], draft.terminal.cursorBlink);
         set(['terminal', 'cursorStyle'], draft.terminal.cursorStyle);
         set(['terminal', 'timestamps'], draft.terminal.timestamps);
+        set(['terminal', 'roomNumbers'], draft.terminal.roomNumbers);
         set(['terminal', 'localEcho'], draft.terminal.localEcho);
         set(['terminal', 'lineOnEnter'], draft.terminal.lineOnEnter);
 

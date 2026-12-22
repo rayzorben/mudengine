@@ -400,6 +400,13 @@ export default function AppearanceSections({
             onChange={(value) => onTerminal({ timestamps: value })}
           />
           <CheckField
+            checked={terminal.roomNumbers}
+            hint={t('settings.client.appearance.roomNumbersHint')}
+            label={t('settings.client.appearance.roomNumbersLabel')}
+            name="global-room-numbers"
+            onChange={(value) => onTerminal({ roomNumbers: value })}
+          />
+          <CheckField
             checked={terminal.localEcho}
             hint={t('settings.client.appearance.localEchoHint')}
             label={t('settings.client.appearance.localEchoLabel')}

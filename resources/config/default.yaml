@@ -196,6 +196,11 @@ terminal:
   # this line is edited. The session log always records the time.
   timestamps: false
 
+  # The room's map and number after its name, as in Forest Trail (17/16).
+  # A room looked into with l n shows none, and a room whose name several
+  # rooms share shows none until the client knows which one you are in.
+  roomNumbers: true
+
   # Draw each key you type at the statline prompt at once, instead of
   # waiting for the game to echo it back. What the game receives is the same
   # either way. If the game's echo differs from what was drawn (a repaint, a

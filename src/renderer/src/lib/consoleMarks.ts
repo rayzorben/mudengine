@@ -64,12 +64,16 @@ export interface ConsoleMarks {
   cleared(): void;
   /** The room the name line on this buffer row was printed for; null when the row has none placed. */
   roomOn(bufferRow: number): RoomReference | null;
+  /** Each placed room's map and number after its name, or none (`terminal.roomNumbers`); every row drawn again. */
+  showRooms(on: boolean): void;
 }
 
 interface Row {
   marker: IMarker;
   /** Marks the row anew: drawn now if the row shows, else when it next does (`consoleShown`). */
   remark(mark: TerminalMark | null): void;
+  /** Draws the row again with the mark it has. */
+  redraw(): void;
   room: RoomReference | null;
 }
 
@@ -78,6 +82,7 @@ export function drawMarks(term: Terminal, dress: MarkDress): ConsoleMarks {
   const showing = shownRows(term);
   /** The last push for each line, oldest first, bounded by the lines the console holds. */
   const pushed = new Map<LineId, TerminalMark | null>();
+  let rooms = false;
 
   term.parser.registerOscHandler(LINE_OSC, (payload) => {
     const id = lineIdAt(payload);
@@ -87,7 +92,7 @@ export function drawMarks(term: Terminal, dress: MarkDress): ConsoleMarks {
     const marker = term.registerMarker(0);
     let mark: TerminalMark | null = null;
     const shown = showing.add(marker, () =>
-      mark === null ? [] : decorate(term, marker, mark, dress)
+      mark === null ? [] : decorate(term, marker, mark, dress, rooms)
     );
     const row: Row = {
       marker,
@@ -95,7 +100,8 @@ export function drawMarks(term: Terminal, dress: MarkDress): ConsoleMarks {
       remark(next) {
         mark = next;
         shown.redraw();
-      }
+      },
+      redraw: () => shown.redraw()
     };
     rows.set(id, row);
     marker.onDispose(() => {
@@ -142,22 +148,35 @@ export function drawMarks(term: Terminal, dress: MarkDress): ConsoleMarks {
         if (row.marker.line === bufferRow) return row.room;
       }
       return null;
+    },
+    showRooms(on) {
+      if (on === rooms) return;
+      rooms = on;
+      // Bounded by the rows the console holds; only those in view are drawn now.
+      for (const row of rows.values()) if (row.room !== null) row.redraw();
     }
   };
 }
 
-/** The glyph and buttons for `mark`, placed after what the row paints. */
+/** The room number, glyph and buttons for `mark`, placed after what the row paints. */
 function decorate(
   term: Terminal,
   marker: IMarker,
   mark: TerminalMark,
-  dress: MarkDress
+  dress: MarkDress,
+  rooms: boolean
 ): IDecoration[] {
   // What the row paints, measured from the buffer: a column is a cell, and an escape sequence paints none.
   const printed = term.buffer.active.getLine(marker.line)?.translateToString(true).length ?? 0;
   const drawn: IDecoration[] = [];
   const icon = mark.icon;
   let from = printed + 1;
+  if (rooms && mark.room !== undefined) {
+    const text = `(${mark.room.map}/${mark.room.room})`;
+    const number = roomNumber(term, marker, from, text);
+    if (number) drawn.push(number);
+    from += text.length + 1;
+  }
   if (icon !== undefined) {
     const glyph = term.registerDecoration({ marker, x: from, width: GLYPH_CELLS });
     glyph?.onRender((element) => {
@@ -223,6 +242,29 @@ function inlineGlyph(
       if (autoDrop !== undefined) dress.autoDrop(autoDrop);
       for (const command of commands) dress.send(command);
     });
+  });
+  return decoration;
+}
+
+/**
+ * The room's map and number after its name, one cell per character in the
+ * console's own face and size so it reads as part of the line. A decoration,
+ * so the server's cells and what a parser reads stay as printed.
+ */
+function roomNumber(
+  term: Terminal,
+  marker: IMarker,
+  from: number,
+  text: string
+): IDecoration | undefined {
+  const decoration = term.registerDecoration({ marker, x: from, width: text.length });
+  decoration?.onRender((element) => {
+    // Each render: the console's font size can change under a number already drawn.
+    const size = term.options.fontSize;
+    if (size !== undefined) element.style.fontSize = `${size}px`;
+    if (element.textContent === text) return;
+    element.classList.add('terminal-room-number');
+    element.textContent = text;
   });
   return decoration;
 }

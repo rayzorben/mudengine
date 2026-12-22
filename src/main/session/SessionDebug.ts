@@ -250,25 +250,34 @@ export class SessionDebug {
     this.push('event', 'refused', clip(`${command} [${priority}] ${refusal}${again}`));
   }
 
-  /** The automation settings and `ui`'s closed words as of the last reload, null before the first. */
+  /** The automation settings, `ui`'s and `terminal`'s closed words as of the last reload, null before the first. */
   private settingsWere: unknown = null;
   private uiWere: unknown = null;
+  private terminalWere: unknown = null;
 
   /**
    * The settings the session now runs on. A reload that changed nothing is
    * recorded as nothing; the first is the baseline. Only `automation` and the
-   * closed words of `ui` a person picks (`uiWords`) are passed: neither holds
-   * a credential, which is why this is allowed to print values.
+   * closed words of `ui` and `terminal` a person picks (`uiWords`,
+   * `terminalWords`) are passed: none holds a credential, which is why this
+   * is allowed to print values.
    */
-  settings(automation: unknown, ui: Readonly<Record<string, string>> = {}): void {
+  settings(
+    automation: unknown,
+    ui: Readonly<Record<string, string>> = {},
+    terminal: Readonly<Record<string, string>> = {}
+  ): void {
     const before = this.settingsWere;
     const uiBefore = this.uiWere;
+    const terminalBefore = this.terminalWere;
     this.settingsWere = automation;
     this.uiWere = ui;
+    this.terminalWere = terminal;
     if (before === null) return;
     const changes = [
       ...changedPaths(before, automation),
-      ...changedPaths(uiBefore ?? {}, ui).map((change) => `ui.${change}`)
+      ...changedPaths(uiBefore ?? {}, ui).map((change) => `ui.${change}`),
+      ...changedPaths(terminalBefore ?? {}, terminal).map((change) => `terminal.${change}`)
     ];
     if (changes.length === 0) return;
     const shownChanges = changes.slice(0, 20);

@@ -71,7 +71,7 @@ import {
   type SessionSummary,
   type ShownPush
 } from '../../shared/ipc';
-import { uiWords, type AppConfig, type ConfigSwitch } from '../../shared/config';
+import { terminalWords, uiWords, type AppConfig, type ConfigSwitch } from '../../shared/config';
 import type { RealmWords } from '../../shared/profiles';
 import {
   realmName,
@@ -792,7 +792,7 @@ export class SessionHost {
     );
 
     manager.configureInternal(this.options.internal());
-    debug.settings(config.automation, uiWords(config.ui));
+    debug.settings(config.automation, uiWords(config.ui), terminalWords(config.terminal));
     const slot: SessionSlot = {
       id,
       manager,
@@ -1080,7 +1080,7 @@ export class SessionHost {
       const config = this.options.configFor(slot.id);
       const { automation, connection, ui, filters } = config;
       slot.manager.configure(automation, connection.login, ui.rewrites, filters);
-      slot.debug.settings(config.automation, uiWords(config.ui));
+      slot.debug.settings(config.automation, uiWords(config.ui), terminalWords(config.terminal));
       slot.manager.configureInternal(this.options.internal());
       slot.backscroll.setLimit(config.terminal.scrollback);
       slot.marks.setLimit(config.terminal.scrollback);
