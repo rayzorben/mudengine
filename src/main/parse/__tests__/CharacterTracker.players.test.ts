@@ -498,6 +498,22 @@ describe('the party this character travels with', () => {
     ]);
   });
 
+  /* The `par` asked after a follower's teleport (`FleeGoto`), answered with the header alone. */
+  it('follows nobody once the listing says this character is in no party', () => {
+    const { tracker, feed } = feeder();
+    feed('[HP=110/164,MA=193/209]:');
+    feed('You are following Soul.');
+    feed('The following people are in your travel party:');
+    feed('  Soul Guardian                  (Paladin)    [M: 89%] [H:100%]   - Frontrank');
+    feed('  Rayzor Blade                   (Mage)       [M: 92%] [H: 67%]   - Midrank');
+    feed('[HP=110/164,MA=193/209]:');
+    expect(tracker.current.party.following).toBe('Soul');
+    feed('[HP=71/164,MA=185/209]:');
+    feed('You are not in a party at the present time.');
+    feed('[HP=71/164,MA=185/209]:');
+    expect(tracker.current.party.following).toBeNull();
+  });
+
   /* `follow` answered `You are already following <leader>.` stands alone, heading no listing. */
   it('does not take a following line for the listing of a later party', () => {
     const { tracker, feed } = feeder();

@@ -33,6 +33,7 @@ import {
   type RealmFamily
 } from '../../shared/character';
 import { breakAhead } from '../automation/breakAhead';
+import { partyListingIntent } from '../automation/PartyListing';
 import type { AutomationConfig } from '../../shared/config';
 import type { NoticeSink } from '../../shared/decisionSettings';
 import { sysGoWayOf, townTeleportOf } from '../../shared/sysGo';
@@ -117,6 +118,8 @@ export class FleeGoto implements SessionModule {
     broke: boolean;
     /** The members this character led at the send, whom the realm drops as it lands. */
     led: readonly string[];
+    /** The leader this character followed at the send, whose party the realm drops it from. */
+    followed: string | null;
   } | null = null;
   /** How many walked escapes had landed when last looked (`Travel.landings`). */
   private landingsSeen = 0;
@@ -373,7 +376,8 @@ export class FleeGoto implements SessionModule {
       deadline: now + tuning().session.retreatPatienceMs,
       echo: new EchoSince(command),
       broke: false,
-      led: state.party.following === null ? partyMembers(state) : []
+      led: state.party.following === null ? partyMembers(state) : [],
+      followed: state.party.following
     };
     this.awaiting = awaiting;
     // The members are told first: one emergency band, sent in the order proposed.
@@ -454,6 +458,7 @@ export class FleeGoto implements SessionModule {
     if (landed(this.tracker.current.room, waiting.from)) {
       this.awaiting = null;
       this.travel.teleportLanded(waiting.from, now, waiting.led);
+      this.askParty(waiting.followed);
       this.decided(waiting.why, true);
       return;
     }
@@ -491,6 +496,20 @@ export class FleeGoto implements SessionModule {
       return;
     }
     this.giveUpIfLate(now);
+  }
+
+  /**
+   * A follower's teleport takes it out of the leader's party and the realm
+   * says nothing: Rayzor's `sys go sil` out of Soul's party (MajorBBS,
+   * 2026-12-22) left him following Soul with no roster for 47 minutes, so no
+   * `par` clock ran and he telepathed Soul `@wait` and refused to rest away.
+   * The party listing is asked for on landing, and shows whether the character
+   * is still in the party.
+   */
+  private askParty(followed: string | null): void {
+    if (followed === null) return;
+    this.session.notice(t('session.safety.teleportLeftParty', { leader: followed }), 'teleport');
+    this.queue.enqueue(partyListingIntent(this.session.config(), 'party-change'));
   }
 
   private giveUpIfLate(now: number): void {

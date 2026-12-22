@@ -8507,6 +8507,9 @@ session:
     teleportDropped: 'Not waiting on {command} any longer: the character was killed or left the realm.'
     teleportDroppedReason: left the realm before it was answered
     teleportGaveUp: No room came back from {command} within {seconds}s; giving up on the teleport.
+    # The realm drops a follower who teleports from the party and prints nothing.
+    teleportLeftParty: Teleported while following {leader}; asking for the party list to see if you
+      are still in the party.
     hangUpRefused: 'Not hanging up: {why}. {reasons}. Disconnecting now would be penalized; walk out
       instead.'
     hangingUpClean: 'Hanging up: {why}.'

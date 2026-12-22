@@ -355,6 +355,39 @@ describe('FleeGoto', () => {
     expect(notice).toHaveBeenCalledTimes(1);
   });
 
+  /*
+   * Rayzor's wire, MajorBBS 2026-12-22 16:39: following Soul, `sys go sil`
+   * landed him in the Halls of the Dead out of the party with no line saying so.
+   */
+  it('asks for the party list when a follower lands', () => {
+    const { flee, tracker, sent, leave, answer, notice } = rig();
+    tracker.current = fighting(15, {
+      party: { ...EMPTY_CHARACTER.party, following: 'Soul', members: [partyMember('Soul')] }
+    });
+    flee.consider(tracker.current);
+    leave();
+    expect(sent.map((intent) => intent.command)).toEqual(['sys go 1 297']);
+    answer('room-name', 'Bank of Godfrey', BANK);
+    expect(sent.at(-1)).toMatchObject({
+      command: DEFAULT_CONFIG.automation.onPartyChange,
+      decision: 'party-change'
+    });
+    expect(notice).toHaveBeenLastCalledWith(
+      t('session.safety.teleportLeftParty', { leader: 'Soul' }),
+      'teleport'
+    );
+  });
+
+  it('asks for no party list when a character following nobody lands', () => {
+    const { flee, tracker, sent, leave, answer, noteSafety } = rig();
+    flee.consider(tracker.current);
+    leave();
+    answer('room-name', 'Bank of Godfrey', BANK);
+    // Positive control: the landing was read.
+    expect(noteSafety).toHaveBeenLastCalledWith(expect.objectContaining({ acted: true }));
+    expect(sent.map((intent) => intent.command)).toEqual(['sys go 1 297']);
+  });
+
   it('reads a refusal only after the byte left, and keeps it for the connection', () => {
     const { flee, tracker, sent, leave, answer, notice, noteSafety, travel } = rig();
     flee.consider(tracker.current);
