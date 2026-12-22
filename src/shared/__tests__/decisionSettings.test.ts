@@ -99,6 +99,7 @@ describe('a decision recorded and not printed (the user, 2026-12-08)', () => {
     expect(isPrinted(undefined)).toBe(true);
     const unprinted = DECISION_KINDS.filter((kind) => !isPrinted(kind));
     expect(unprinted).toEqual([
+      'search-unseen',
       'rest-away-back-dropped',
       'sneak-followed',
       'walk-sneak-after-fight',

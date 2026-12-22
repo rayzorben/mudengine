@@ -168,6 +168,7 @@ export const DECISION_SETTINGS = {
   },
   'hide-sneak': ['automation.combat.hideForOpener', 'automation.combat.opener'],
   search: ['automation.search.enabled', 'automation.search.tries'],
+  'search-unseen': ['automation.search.enabled'],
   'unlisted-searcher': {
     exempt: 'a safety look at a player the room did not list',
     since: '2026-10-13'
@@ -789,12 +790,15 @@ export const DECISION_KINDS = Object.keys(DECISION_SETTINGS) as readonly Decisio
  * is shorter than a round and was printed after nearly every fight. A line a
  * filter left out is one a minute on a board with WorldLink (2026-12-11).
  * An `sn` not sent while monsters follow comes in every room of a chase.
- * A lever fetched before its way on a loop's leg comes once a lap.
+ * A lever fetched before its way on a loop's leg comes once a lap. A search
+ * not sent in a dark room comes in every room of a dark corridor, under the
+ * server's own darkness line.
  */
 const RECORDED_ONLY: ReadonlySet<DecisionKind> = new Set<DecisionKind>([
   'lever-ahead',
   'walk-sneak-after-fight',
   'sneak-followed',
+  'search-unseen',
   'walk-teleport-hold',
   'walk-refusal-unsent',
   'rest-away-back-dropped',

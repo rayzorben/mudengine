@@ -345,6 +345,60 @@ describe('when it will not search', () => {
     expect(sent).toEqual([]);
   });
 
+  /*
+   * The user's screenshot, 2026-12-21: a walk down a dark corridor sent
+   * `search` in every room and each was answered `The room is very dark -
+   * you can't see anything`. The reprint once a light is lit is the positive
+   * control: same arrival, searched.
+   */
+  it('does not search a room it cannot see, and searches it once lit', () => {
+    const search = queueSearch();
+    at(search, state({ light: 'very dark' }));
+    at(search, state({ light: 'pitch black' }));
+    expect(sent).toEqual([]);
+    at(search, state({ light: 'dimly lit' }));
+    expect(sent).toEqual(['search']);
+  });
+
+  it('records a dark room once per arrival', () => {
+    const said: Array<string | undefined> = [];
+    const search = new AutoSearch(config(), true, queue, {
+      stateNow: () => now,
+      signs: { quarry: () => false, monsterSwung: () => false },
+      moveInFlight: () => false,
+      standsDown: () => false,
+      floorReadOwed: () => false,
+      notice: (_message, decision) => said.push(decision)
+    });
+    at(search, state({ light: 'very dark' }));
+    at(search, state({ light: 'very dark' }));
+    expect(said).toEqual(['search-unseen']);
+    at(search, state({ light: 'very dark', arrival: 1 }));
+    expect(said).toEqual(['search-unseen', 'search-unseen']);
+    expect(sent).toEqual([]);
+  });
+
+  it('does not search while blind, and searches once sight is back', () => {
+    const base = state();
+    const search = queueSearch();
+    at(search, { ...base, afflictions: { ...base.afflictions, blind: 'yes' } });
+    expect(sent).toEqual([]);
+    at(search, { ...base, afflictions: { ...base.afflictions, blind: 'no' } });
+    expect(sent).toEqual(['search']);
+  });
+
+  it('drops a search when the character goes blind before the send', () => {
+    const base = state();
+    const search = queueSearch();
+    queue.noteTyping(true);
+    at(search, base);
+    now = { ...base, afflictions: { ...base.afflictions, blind: 'yes' } };
+    queue.noteTyping(false);
+    expect(sent).toEqual([]);
+    at(search, base);
+    expect(sent).toEqual(['search']);
+  });
+
   it('does nothing out of the realm', () => {
     const search = queueSearch();
     at(search, state({}, { phase: 'authenticating' }));

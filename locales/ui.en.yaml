@@ -10268,6 +10268,7 @@ automation:
   search:
     reason: 'search: looking for what this room did not show'
     unanswered: The search was not answered in time. The walk goes on.
+    unseen: 'No search here: the room cannot be seen.'
   potion:
     # A rule from the player's own `health.potions` list (todo 19) -- the only
     # thing that reaches for a potion since todo 00.

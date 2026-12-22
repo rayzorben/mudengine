@@ -56,6 +56,12 @@
  *   cannot identify at all — no coordinates, no name — is one it cannot
  *   remember having searched, so searching it would be the per-status-line
  *   failure above wearing a different hat.
+ * - **Search a room the character cannot see** (`seesNoRoom`: `very dark`,
+ *   `pitch black`, or blind). The server answers such a search with the
+ *   darkness line again: a walk down a dark corridor sent a `search` in every
+ *   room and each was answered that way (the user's screenshot, 2026-12-21).
+ *   Recorded once per arrival. A room printed again on the same arrival, as
+ *   `AutoLight`'s look after a light is lit, is searched then.
  *
  * `probe` band and coalesced, like every other unasked look: the least urgent
  * thing in the client, below the walk it usually happens during and far below a
@@ -69,6 +75,7 @@ import type { SearchConfig } from '../../shared/config';
 import type { NoticeSink } from '../../shared/decisionSettings';
 import { tuning } from '../app/tuning';
 import type { SessionModule } from './Module';
+import { seesNoRoom } from '../../shared/walk';
 
 /** What the session tells the search, asked at the proposal and again at the send. */
 export interface SearchEvents {
@@ -144,6 +151,8 @@ export class AutoSearch implements SessionModule {
   private tries = 0;
   /** When the wait for the last search's answer lapses, or 0 once it has been answered. */
   private answerBy = 0;
+  /** The room a search was last recorded as not sent in for want of sight. */
+  private unseenRoom: string | null = null;
 
   constructor(
     private config: SearchConfig,
@@ -168,6 +177,7 @@ export class AutoSearch implements SessionModule {
     const now = this.events.stateNow();
     return (
       !this.fightHere(now) &&
+      !seesNoRoom(now) &&
       !this.events.moveInFlight() &&
       !this.events.floorReadOwed() &&
       whereIsThis(now) === here
@@ -188,6 +198,7 @@ export class AutoSearch implements SessionModule {
     this.room = null;
     this.tries = 0;
     this.answerBy = 0;
+    this.unseenRoom = null;
   }
 
   /**
@@ -266,6 +277,13 @@ export class AutoSearch implements SessionModule {
     if (state.vitals.resting || state.vitals.meditating) return null;
     // On the ground the server refuses every command; `movesSettled` asks outside that stand-down.
     if (state.mortallyWounded) return null;
+    // The server answers with the darkness line; a light's reprint asks again on this arrival.
+    if (seesNoRoom(state)) {
+      if (this.unseenRoom !== here)
+        this.events.notice?.(t('automation.search.unseen'), 'search-unseen');
+      this.unseenRoom = here;
+      return null;
+    }
     /*
      * **One reading of *fighting*, used here and at the send.** This asked
      * `state.inCombat`, which is the server's flag alone; `fightIsRunning` is
