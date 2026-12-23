@@ -460,5 +460,5 @@ printed the first time it started.
 ---
 
 <p align="center">
-<sub>MIT licence · Icons from <a href="https://fonts.google.com/icons">Material Symbols</a> (Apache 2.0)</sub>
+<sub><a href="LICENSE">MIT licence</a>, except the world databases and fonts listed in <a href="NOTICE">NOTICE</a> · Icons from <a href="https://fonts.google.com/icons">Material Symbols</a> (Apache 2.0)</sub>
 </p>

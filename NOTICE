@@ -1,0 +1,58 @@
+mudengine
+Copyright (c) 2026 Raymond Bennett
+
+The MIT License in LICENSE covers mudengine's own source code, documentation,
+room pictures and art samples (art-samples.zip). It does not cover the files
+below. They belong to their authors and are in this repository so the client
+builds and plays out of the box.
+
+
+World databases
+---------------
+
+mdb/majormud-v1.11p.zip   MajorMUD v1.11p world database
+mdb/pmud.zip              Paradigm world database
+mdb/gmud.zip              GreaterMUD world database
+
+These are free public downloads and carry no licence of their own. If you
+redistribute mudengine or a fork of it, do not re-host these files. Remove
+them and point your users to where they are published:
+
+  MajorMUD v1.11p   https://www.mudinfo.net/viewtopic.php?t=53
+  Paradigm          join the Paradigm Discord, https://discord.gg/PuHCskKek
+
+The same applies to the files converted from them and from MegaMUD's shipped
+tables:
+
+  resources/world/majormud.jsonl.gz
+  resources/world/paradigm.jsonl.gz
+  resources/megamud/monsters.yaml
+  resources/megamud/messages.csv
+  resources/loops/megamud.yaml
+
+
+Fonts
+-----
+
+LucidaProgrammerNerdFontMono-Regular.ttf
+(resources/ and src/renderer/src/assets/fonts/)
+
+  This is a derivative of Lucida, Copyright (c) 1993 Bigelow & Holmes Inc.,
+  all rights reserved. It is not free to redistribute. A project built on
+  mudengine should replace it with a font under a free licence, such as
+  JetBrains Mono Nerd Font (SIL Open Font License 1.1).
+
+src/renderer/src/assets/fonts/Web437_IBM_EGA_8x14.woff
+src/renderer/src/assets/fonts/Web437_IBM_VGA_8x16.woff
+src/renderer/src/assets/fonts/Web437_IBM_VGA_9x16.woff
+
+  From The Ultimate Oldschool PC Font Pack by VileR, https://int10h.org/oldschool-pc-fonts/
+  Creative Commons Attribution-ShareAlike 4.0 International,
+  http://creativecommons.org/licenses/by-sa/4.0/
+
+
+Icons
+-----
+
+Material Symbols by Google, https://fonts.google.com/icons
+Apache License 2.0
