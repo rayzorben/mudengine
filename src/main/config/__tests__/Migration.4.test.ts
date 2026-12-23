@@ -2045,6 +2045,35 @@ describe('theSightingNamesItsMap', () => {
   });
 });
 
+describe('theSilenceKeptOurClient', () => {
+  it('marks a player whose @version named mudengine as running it again, backs up, and runs once', () => {
+    const file = at.home.state('players.json');
+    fs.mkdirSync(path.dirname(file), { recursive: true });
+    fs.writeFileSync(
+      file,
+      JSON.stringify({
+        v: 1,
+        realms: {
+          'bbs.themajorbbs.com-23': {
+            rayzor: { name: 'Rayzor', client: 'mudengine 0.14.1', extendedRemotes: 'no' },
+            killa: { name: 'Killa', client: 'MegaMMUD 2.1', extendedRemotes: 'no' },
+            nusse: { name: 'Nusse', client: null, extendedRemotes: 'no' }
+          }
+        }
+      })
+    );
+    migrate();
+    const players = JSON.parse(fs.readFileSync(file, 'utf8')).realms['bbs.themajorbbs.com-23'];
+    expect(players.rayzor.extendedRemotes).toBe('yes');
+    expect(players.killa.extendedRemotes).toBe('no');
+    expect(players.nusse.extendedRemotes).toBe('no');
+    expect(fs.existsSync(`${file}.bak`)).toBe(true);
+    expect(notesOf(at.said, 'notices.migration.silenceKeptOurClient.one')).toHaveLength(1);
+    migrate();
+    expect(notesOf(at.said, 'notices.migration.silenceKeptOurClient.one')).toEqual([]);
+  });
+});
+
 /* Todo 34: Paradigm's PvE and PvP sit behind one address and shared every store. */
 describe('theRealmIsTheMenusChoice', () => {
   const ADDRESS = 'paramud.mudinfo.net:2323';

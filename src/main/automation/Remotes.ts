@@ -103,6 +103,8 @@ import {
   OK_REPLY,
   REFUSED_REPLY,
   heardSwitchedOff,
+  namedClient,
+  namesClient,
   SWITCH_REMOTES,
   type MemberWord,
   type MoveAnswer,
@@ -1181,12 +1183,16 @@ export class Remotes implements SessionModule {
       // silence says nothing about their client (Brakkle, 2026-11-03).
       if (outstanding.name === 'comeback-room' && follows(state, outstanding.who)) continue;
       /*
-       * Silence is evidence about the extended vocabulary and about nothing
-       * else. A client that answers neither `@version` nor an extended
-       * question is not one this client can talk to — which is exactly what is
-       * recorded, and a join does not ask them again (`askJoined`).
+       * A client that leaves `@version` unanswered is not one this client can
+       * talk to, which is what is recorded, and a join does not ask them again
+       * (`askJoined`). An extended question goes only to a player whose
+       * `@version` named this client, so its silence is a telepath lost on
+       * the way: recorded, it ended Yang's `@light` to Rayzor for good
+       * (MajorBBS, 2026-12-23). The plain wording still goes.
        */
-      this.events.clientNamed?.(outstanding.who, undefined, 'no');
+      if (outstanding.name === 'version') {
+        this.events.clientNamed?.(outstanding.who, undefined, 'no');
+      }
       const plain = plainRemote(outstanding.name);
       if (plain === null) continue;
       // The plain wording is a send; with the master switch off it is held, and said.
@@ -1244,8 +1250,8 @@ export class Remotes implements SessionModule {
 
     if (reply.kind === 'version' && outstanding.name === 'version') {
       this.asked.delete(key);
-      const named = `${reply.client} ${reply.version}`;
-      const mine = reply.client.toLowerCase() === this.client.toLowerCase();
+      const named = namedClient(reply.client, reply.version);
+      const mine = namesClient(named, this.client);
       this.events.clientNamed?.(from, named, mine ? 'yes' : 'no');
       this.events.notice?.(
         mine

@@ -1000,6 +1000,15 @@ notices:
     placesToAvoidWent: The "Places to Avoid" setting was removed from {file}. Loops, errands and
       quest runs take the way the route planner picks, and a route you ask for shows its ways for
       you to choose from.
+    silenceKeptOurClient:
+      many: '{count} players in {file} said with @version that they run mudengine but were
+        marked as not reading its @ commands after a telepath went missing. Each is marked as
+        running mudengine again, so @light and the other party asks reach them. A copy is in
+        {file}.bak.'
+      one: 'A player in {file} said with @version that they run mudengine but was marked as
+        not reading its @ commands after a telepath went missing. They are marked as running
+        mudengine again, so @light and the other party asks reach them. A copy is in
+        {file}.bak.'
     unplacedExitsUnmarked: 'In {file}, the exits design no longer adds "?" to the line: where
       the client does not know which room it is, the game''s own line is shown instead.'
     shelfStrikesLearned: The shipped shop design in {file} now strikes out a scroll whose spell

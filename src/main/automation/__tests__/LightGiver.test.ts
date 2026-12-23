@@ -174,6 +174,24 @@ describe('@light from a party member, with a light spell known', () => {
     ]);
   });
 
+  it('gives the light ball before the walk takes its next step', () => {
+    // Rayzor's walk sent `e` between `illu` and the give, and the give missed Yang (MajorBBS, 2026-12-23).
+    const narrow = new CommandQueue(
+      { ...config, pacing: { ...config.pacing, window: 1 } },
+      { send: (command) => sent.push(command) }
+    );
+    const leader = new LightGiver(narrow, { castLights: () => [ILLUMINATE] });
+    leader.asked('Soul', mage());
+    narrow.enqueue({ command: 'e', priority: 'movement', reason: 'step' });
+    drain();
+    expect(sent).toEqual(['illu']);
+    narrow.notePrompt();
+    drain();
+    narrow.notePrompt();
+    drain();
+    expect(sent).toEqual(['illu', 'give light ball to Soul', 'e']);
+  });
+
   it('gives a light ball already carried unlit without casting', () => {
     giver.asked('Soul', mage([light('light ball', 100)]));
     drain();

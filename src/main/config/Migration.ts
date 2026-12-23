@@ -45,7 +45,8 @@ import { credentialsNamed } from '../../shared/login';
 import { asLoops, loopCategory, type Loop } from '../../shared/loops';
 import { t } from '../app/i18n';
 import { writeWholeSync } from '../app/writeWhole';
-import { ACTIONABLE_REMOTES } from '../../shared/remotes';
+import { ACTIONABLE_REMOTES, namesClient } from '../../shared/remotes';
+import { CLIENT_NAME } from '../app/version';
 import { DEFAULT_CONFIG, normalizeBands, type AppConfig } from '../../shared/config';
 import { DEFAULT_ART } from '../../shared/artConfig';
 import {
@@ -384,6 +385,7 @@ function migrateAll(options: MigrationOptions): void {
   thePlacesToAvoidWent(home, note);
   theLoreAndPlayersWaitAMinute(home, note, options.internalTemplate);
   statedRoomNumbers(home, note, options.template);
+  theSilenceKeptOurClient(home, note);
 }
 
 /**
@@ -1058,6 +1060,46 @@ function theSneakGiveUpWent(home: Home, note: (message: string) => void): void {
 function thePlacesToAvoidWent(home: Home, note: (message: string) => void): void {
   retireSetting(home, MOVEMENT_BLOCK, 'keepOutOf', (file) =>
     note(t('notices.migration.placesToAvoidWent', { file }))
+  );
+}
+
+/**
+ * An extended question's silence was recorded as `extendedRemotes: 'no'`
+ * even from a player whose `@version` had named this client, so a telepath
+ * MajorBBS refused marked Rayzor as not running it, and Yang never asked him
+ * for a light again (2026-12-23). `Remotes.sweep` no longer writes it; each
+ * such record is set back to `yes`, the file backed up first. Idempotent.
+ */
+function theSilenceKeptOurClient(home: Home, note: (message: string) => void): void {
+  const file = home.state('players.json');
+  if (!fs.existsSync(file)) return;
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(fs.readFileSync(file, 'utf8'));
+  } catch {
+    // Left for `PlayerBook` to report, as `theSightingNamesItsMap` leaves it.
+    return;
+  }
+  const realms = isRecord(parsed) ? parsed['realms'] : undefined;
+  if (!isRecord(realms)) return;
+  let restored = 0;
+  for (const table of Object.values(realms)) {
+    if (!isRecord(table)) continue;
+    for (const record of Object.values(table)) {
+      if (!isRecord(record) || record['extendedRemotes'] !== 'no') continue;
+      const client = typeof record['client'] === 'string' ? record['client'] : null;
+      if (!namesClient(client, CLIENT_NAME)) continue;
+      record['extendedRemotes'] = 'yes';
+      restored += 1;
+    }
+  }
+  if (restored === 0) return;
+  fs.copyFileSync(file, `${file}.bak`);
+  writeJsonAtomically(file, parsed);
+  note(
+    restored === 1
+      ? t('notices.migration.silenceKeptOurClient.one', { count: restored, file })
+      : t('notices.migration.silenceKeptOurClient.many', { count: restored, file })
   );
 }
 

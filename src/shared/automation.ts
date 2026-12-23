@@ -44,8 +44,9 @@ export const PRIORITY = {
   user: 60,
   /**
    * Looking at a player standing in this room, and the reprint asked for when
-   * something walks in. Above walking, so the look is answered in the room the
-   * player was seen in rather than in the next one.
+   * something walks in, and a light handed to a member who asked for one
+   * (`LightGiver`). Above walking, so the look is answered, and the give lands,
+   * in the room the player was seen in rather than in the next one.
    */
   look: 55,
   /**

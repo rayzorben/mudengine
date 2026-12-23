@@ -332,13 +332,23 @@ describe('talking to another one of these clients', () => {
     peers.onCharacter(who());
     drain();
     expect(sent).toEqual(['/Rand @comeback-room 1/2150', '/Rand @comeback']);
-    expect(clients).toEqual(['Rand:-:no']);
+    // Rand's `@version` named this client: the silence is a lost telepath (Yang and Rayzor, 2026-12-23).
+    expect(clients).toEqual([]);
     expect(notices).toContain(
       t('automation.remotes.extendedLapsed', { who: 'Rand', name: 'comeback' })
     );
   });
 
-  // The positive control is the case above: an extended question's silence is recorded.
+  it('records a player who left @version unanswered as not running this client', () => {
+    peers.onBlock(joins('player', 'Rand'), who());
+    drain();
+    expect(sent).toContain('/Rand @version');
+    vi.advanceTimersByTime(30_000);
+    peers.onCharacter(who());
+    expect(clients).toEqual(['Rand:-:no']);
+  });
+
+  // The positive control is the case above: a `@version` left unanswered is recorded.
   it('records nothing about the client of somebody who left @where unanswered', () => {
     knowing('Rand', 'yes');
     peers.ask('Rand', 'where', who());
@@ -352,10 +362,10 @@ describe('talking to another one of these clients', () => {
 
   /*
    * Every telepath here goes at `user`, so the queue does not hold it: the
-   * module's own guard does. The silence is still recorded; the plain wording
-   * waits. The case above is the positive control with the switch on.
+   * module's own guard does. The plain wording waits. The fall-back case above
+   * is the positive control with the switch on.
    */
-  it('records the lapse with automation off, and sends the plain wording to nobody', () => {
+  it('sends the plain wording to nobody with automation off, and says so', () => {
     knowing('Rand', 'yes');
     peers.ask('Rand', 'comeback', GATES);
     drain();
@@ -365,7 +375,7 @@ describe('talking to another one of these clients', () => {
     peers.onCharacter(who());
     drain();
     expect(sent).toEqual(['/Rand @comeback-room 1/2150']);
-    expect(clients).toEqual(['Rand:-:no']);
+    expect(clients).toEqual([]);
     expect(notices).toContain(
       t('automation.remotes.followUpHeld', { who: 'Rand', name: 'comeback' })
     );

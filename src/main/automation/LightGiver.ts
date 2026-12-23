@@ -32,7 +32,7 @@ import {
 } from '../../shared/light';
 import { playerKey } from '../../shared/players';
 import { castWord } from '../../shared/spellcraft';
-import type { CommandQueue } from './CommandQueue';
+import type { CommandQueue, Priority } from './CommandQueue';
 import type { SessionModule } from './Module';
 
 export interface LightGiverEvents {
@@ -42,6 +42,14 @@ export interface LightGiverEvents {
 }
 
 const LIGHT: DecisionKind = 'remote-light';
+
+/**
+ * Above the walk's band, as a look is: the give lands in the room the member
+ * is standing in. In `probe` a leader's next step went between `illu` and the
+ * give, and Rayzor's give reached the next room before Yang did (MajorBBS,
+ * 2026-12-23). The cast and `remove` ride with it so nothing jumps them.
+ */
+const HAND_OVER: Priority = 'look';
 
 /** A cast under way for a member, with the `give` queued behind it. */
 interface Casting {
@@ -218,7 +226,7 @@ export class LightGiver implements SessionModule {
     casting.missed = false;
     const taken = this.queue.enqueue({
       command: casting.command,
-      priority: 'probe',
+      priority: HAND_OVER,
       coalesceKey: 'remote-light:cast',
       expiresAt,
       onSent: () => {
@@ -242,7 +250,7 @@ export class LightGiver implements SessionModule {
       !light.lit ||
       this.queue.enqueue({
         command: `remove ${light.name}`,
-        priority: 'probe',
+        priority: HAND_OVER,
         coalesceKey: 'remote-light:remove',
         expiresAt: this.now() + tuning().remotes.replyMs,
         reason: t('automation.remotes.reasonLightRemove', { from, item: light.name }),
@@ -259,7 +267,7 @@ export class LightGiver implements SessionModule {
   private give(item: string, from: string, stillWanted?: () => boolean): boolean {
     return this.queue.enqueue({
       command: `give ${item} to ${from}`,
-      priority: 'probe',
+      priority: HAND_OVER,
       coalesceKey: `remote-light:give:${playerKey(from)}`,
       expiresAt: this.now() + tuning().remotes.replyMs,
       ...(stillWanted === undefined ? {} : { stillWanted }),

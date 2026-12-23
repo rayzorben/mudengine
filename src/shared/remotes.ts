@@ -1538,7 +1538,17 @@ function readStats(text: string): MemberSheet | null {
 
 /** `{mudengine 0.5.0}`, in the shape of `{MegaMMUD 2.1}`. */
 export function formatVersion(client: string, version: string): string {
-  return `{${client} ${version}}`;
+  return `{${namedClient(client, version)}}`;
+}
+
+/** A `@version` answer as a player's record keeps it: `mudengine 0.14.1`. */
+export function namedClient(client: string, version: string): string {
+  return `${client} ${version}`;
+}
+
+/** Whether a player's kept `@version` answer (`namedClient`) named `client`. */
+export function namesClient(named: string | null, client: string): boolean {
+  return named?.split(' ')[0]?.toLowerCase() === client.toLowerCase();
 }
 
 /**
