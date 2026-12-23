@@ -14,7 +14,9 @@ import LoadLines from './LoadLines';
 import LoopTiles from './LoopTiles';
 import Select from './Select';
 import LapRing from './viz/LapRing';
-import Ring from './viz/Ring';
+import ArrivalRoad from './ArrivalRoad';
+import { arrivalLeft } from '@shared/arrival';
+import { span, timeOfDay } from '../lib/clock';
 import { movementOf, navigationFace } from '@shared/movement';
 import {
   isAfflictionHold,
@@ -116,36 +118,7 @@ function NavigationCard({
    */
   const now = useNow({ ticking: running || walking });
 
-  /*
-   * Held by value: the card redraws on every tick, the steps far less often.
-   * No route is no share and a dash, never `0 left`; the arc is the accent
-   * only while the walk is walking.
-   */
-  const through = walk.total > 0 ? Math.min(1, walk.done / walk.total) : null;
-  const left = walk.total > 0 ? Math.max(0, walk.total - walk.done) : null;
-  // The centre counts to the next stop where the walk has one, else to the destination.
-  const stopLeft = walk.stop?.left ?? null;
-  const walkArcs = useMemo(
-    () => [
-      { fraction: through, tone: walking ? ('accent' as const) : ('quiet' as const), level: null }
-    ],
-    [through, walking]
-  );
-  const walkCentre = useMemo(
-    () => (
-      <>
-        <span className="nav-ring-figure">{stopLeft ?? left ?? '—'}</span>
-        <span className="nav-ring-tag">
-          {stopLeft === null
-            ? t('cards.navigation.route.leftTag')
-            : t('cards.navigation.route.nextTag')}
-        </span>
-      </>
-    ),
-    [left, stopLeft]
-  );
   const lapCentre = useMemo(() => `${loop.stop}/${loop.stops}`, [loop.stop, loop.stops]);
-  const walkLabel = t('cards.navigation.route.meterLabel', { done: walk.done, total: walk.total });
 
   /*
    * **The picker is what play will move**, which is one control and one
@@ -315,36 +288,49 @@ function NavigationCard({
   );
 
   /*
-   * The route, on its own: where the walk is going and how far through it is.
+   * The route, on its own: where the walk is going and how long it has left
+   * (mockup B, the user, 2026-12-22). Players care about the destination, so
+   * the steps to the next stop are gone from the head.
    *
    * The reason matters more than the progress. A walk ends on a shut door, a
    * room the route did not predict, a fight, or the player taking the wheel,
    * and "it stopped and I do not know why" is the state a decision trace
    * exists to prevent; so the reason stays on screen after the walk ends.
    *
+   * The time left is the estimate's (`WalkProgress.estimate`): running,
+   * fighting and resting by stretch of road, counted down between pushes, and
+   * drawn under a hold, since it counts the fight. Until the rooms are
+   * weighed, or with no worker, it is the walker's projection off its average
+   * step (`arrivalAt`), not drawn while the walk holds: a countdown stuck at
+   * zero under a fight reads as a broken clock.
+   *
    * Nothing here stops anything: the heading holds the movement's one play and
    * one stop.
    */
-  const arriving =
-    walking && walk.arrivalAt !== null && walk.hold === null
-      ? duration(walk.arrivalAt - now)
-      : null;
+  const road = walking && walk.estimate !== null ? arrivalLeft(walk.estimate, now) : null;
+  const toGo =
+    road !== null
+      ? road.seconds * 1000
+      : walking && walk.arrivalAt !== null && walk.hold === null
+        ? walk.arrivalAt - now
+        : null;
   const routeFace = (
     <>
       {canPick && picker}
-      {/* Steps confirmed, not steps sent: a ring that filled on send would
-          show progress through a route the character may not be walking. */}
-      <div className="nav-hero">
-        <Ring arcs={walkArcs} label={walkLabel}>
-          {walkCentre}
-        </Ring>
+      <div className="nav-hero arrival-head">
         <div className="nav-hero-text">
           <div className="walk-destination">
             <span className="walk-name" title={walk.destination ?? undefined}>
               {walk.destination === null ? '—' : place(walk.destination, walk.destinationRoom)}
             </span>
           </div>
-          <span className="nav-hero-line">{walkLabel}</span>
+          {road !== null && (
+            <span className="nav-hero-line">
+              {t('cards.navigation.route.arriveLine', {
+                time: timeOfDay(now + road.seconds * 1000)
+              })}
+            </span>
+          )}
           {walk.stop !== null && (
             <span className="nav-hero-line">
               {walk.stop.left === 1
@@ -356,61 +342,53 @@ function NavigationCard({
               {place(walk.stop.name, walk.stop.room)}
             </span>
           )}
-          {/* Small, the arrival is a line here; from medium it is a tile. */}
-          {arriving !== null && (
-            <span className="nav-hero-line only-small">
-              {t('cards.navigation.route.arrivingLine', { duration: arriving })}
-            </span>
-          )}
         </div>
+        {toGo !== null && (
+          <div className="arrival-clock">
+            <span className="arrival-left">{span(toGo)}</span>
+            <span className="nav-ring-tag">
+              {road === null
+                ? t('cards.navigation.route.toGoTag')
+                : t('cards.navigation.route.rangeTag', {
+                    low: span(road.low * 1000),
+                    high: span(road.high * 1000)
+                  })}
+            </span>
+          </div>
+        )}
       </div>
 
-      {/*
-        What is being sent, where it leads, and when the walk is expected to
-        end: the arrival the walker projected at the last confirmed step
-        (`WalkProgress.arrivalAt`), not shown while the walk holds, since the
-        chip says why it is standing and a countdown stuck at zero under a
-        fight would read as a broken clock.
-      */}
-      {walking && walk.step && (
+      {/* A door, a toll or a key on the step being taken, in words a player can act on. */}
+      {walking && walk.step !== null && walk.step.note !== null && (
         <div className="kpis nav-kpis from-medium">
-          <Kpi
-            label={t('cards.navigation.route.sendingLabel')}
-            value={<span className="step-command">{walk.step.command}</span>}
-          />
-          <Kpi
-            label={t('cards.navigation.route.towardLabel')}
-            value={place(walk.step.name, walk.step.to)}
-          />
-          {arriving !== null && (
-            <Kpi label={t('cards.navigation.route.arrivingLabel')} value={arriving} />
-          )}
-          {walk.step.note !== null && (
-            <Kpi
-              label={t('cards.navigation.route.gatedLabel')}
-              tone="warn"
-              value={walk.step.note}
-            />
-          )}
+          <Kpi label={t('cards.navigation.route.gatedLabel')} tone="warn" value={walk.step.note} />
         </div>
       )}
 
       {/*
-        What is left, the half a player acts on, in the shared progression
-        grammar: each step's command beside the room it enters. A stopped way
-        stays listed until the next is planned, so it can be typed by hand.
+        The road ahead by stretch while the estimate stands. Otherwise what is
+        left in the shared progression grammar: each step's command beside the
+        room it enters. A stopped way stays listed until the next is planned,
+        so it can be typed by hand (the user, 2026-12-07).
       */}
-      {walk.ahead.length > 0 && (
-        <div className="progression-scroller from-medium">
-          <ol aria-label={t('cards.navigation.route.stepsLabel')} className="progression nav-steps">
-            {walk.ahead.map(({ command, name, room }, index) => (
-              <li data-progress={index === 0 ? 'now' : 'left'} key={`${name}-${index}`}>
-                <kbd className="step-command">{command}</kbd>
-                <span className="step-name">{place(name, room)}</span>
-              </li>
-            ))}
-          </ol>
-        </div>
+      {road !== null ? (
+        <ArrivalRoad command={walk.step?.command ?? null} place={place} road={road} />
+      ) : (
+        walk.ahead.length > 0 && (
+          <div className="progression-scroller from-medium">
+            <ol
+              aria-label={t('cards.navigation.route.stepsLabel')}
+              className="progression nav-steps"
+            >
+              {walk.ahead.map(({ command, name, room }, index) => (
+                <li data-progress={index === 0 ? 'now' : 'left'} key={`${name}-${index}`}>
+                  <kbd className="step-command">{command}</kbd>
+                  <span className="step-name">{place(name, room)}</span>
+                </li>
+              ))}
+            </ol>
+          </div>
+        )
       )}
 
       {/* A reason only exists on a walk that has *stopped*, so it is labelled
@@ -489,10 +467,10 @@ function NavigationCard({
               {loop.wait.kind === 'stay'
                 ? t('cards.navigation.loop.staying', {
                     stop: loop.wait.stop,
-                    left: duration(Math.max(0, loop.wait.until - now))
+                    left: span(Math.max(0, loop.wait.until - now))
                   })
                 : t('cards.navigation.loop.awaitingRegen', {
-                    left: duration(Math.max(0, loop.wait.until - now))
+                    left: span(Math.max(0, loop.wait.until - now))
                   })}
             </span>
           )}
@@ -528,7 +506,7 @@ function NavigationCard({
           />
           <Kpi
             label={t('cards.navigation.loop.runningForLabel')}
-            value={ranFor === null ? null : duration(ranFor)}
+            value={ranFor === null ? null : span(ranFor)}
           />
         </div>
       )}
@@ -871,16 +849,6 @@ function afflictionStatus(hold: AfflictionHold): string {
       return unreachable;
     }
   }
-}
-
-/** `1h 02m` past an hour, `5m 12s` under it. Digits, so it stays in code. */
-function duration(ms: number): string {
-  const total = Math.max(0, Math.floor(ms / 1000));
-  const hours = Math.floor(total / 3600);
-  const minutes = Math.floor((total % 3600) / 60);
-  const seconds = total % 60;
-  if (hours > 0) return `${hours}h ${String(minutes).padStart(2, '0')}m`;
-  return `${minutes}m ${String(seconds).padStart(2, '0')}s`;
 }
 
 export default memo(NavigationCard);

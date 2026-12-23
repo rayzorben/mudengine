@@ -4691,16 +4691,33 @@ cards:
       gatedLabel: Gated
       meterLabel: '{done}/{total} steps'
       roomTooltip: Open {roomName} in the route panel
-      sendingLabel: Sending
       stepsLabel: Steps left
       title: Route
-      towardLabel: Heading
-      arrivingLabel: Arriving in
-      arrivingLine: 'arriving in {duration}'
-      # Under the steps left in the middle of the route's ring.
-      leftTag: left
-      # Under the figure when it counts steps to the next lever, gate or key on the way.
-      nextTag: to next
+      # Under the time left to the destination, beside its name; with the
+      # fights ahead weighed, the range the time is likely to fall in.
+      toGoTag: to go
+      rangeTag: '{low} to {high}'
+      # The clock time the walk is expected to arrive.
+      arriveLine: 'arrive {time}'
+      # The bar of the time left, red where the fighting is.
+      roadLabel: Time left, by stretch of road
+      stretchesLabel: The road ahead
+      # Under the bar: its two ends.
+      nowTick: now
+      endTick: '+{span}'
+      # One stretch of road: its steps, its lairs, the monsters expected, the rounds.
+      stretchSteps:
+        one: 1 step
+        many: '{count} steps'
+      stretchLairs:
+        one: 1 lair
+        many: '{count} lairs'
+      stretchMonster: '~{count} {name}'
+      stretchRounds: '~{count} rounds'
+      # Monsters this character has never fought and whose rounds the world database cannot give.
+      stretchUnweighed: '{count} never fought'
+      # A rest on the way: the health it sits down at and stands up at.
+      restLine: 'rest from {from}% HP to {to}%'
       # That next room on the way where the walk does more than step, then the room's name.
       nextLine:
         one: 'Next, 1 step on: {what} at'

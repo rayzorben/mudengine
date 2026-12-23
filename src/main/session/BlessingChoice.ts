@@ -48,7 +48,12 @@ import {
 import { bareStateOf, sumEffects } from '../../shared/blessingeffects';
 import { fightHere, type CharacterState, type FightSigns } from '../../shared/character';
 import type { AutomationConfig } from '../../shared/config';
-import { atSpeed, sittingPerSecond, type HuntingSpot } from '../../shared/hunting';
+import {
+  atSpeed,
+  restingHealthPerSecond,
+  sittingPerSecond,
+  type HuntingSpot
+} from '../../shared/hunting';
 import type { ChosenItems } from '../../shared/invoke';
 import { measuredManaRate, NO_MANA_WATCH, watchMana, type ManaWatch } from './manaregen';
 import { statedNow } from '../../shared/stated';
@@ -236,9 +241,7 @@ export class BlessingChoice
   /** Health a second the character wins back resting, at the realm's ticks; null where its regeneration is not known. */
   private restPerSecond({ sheet, family }: FightCharacter): number | null {
     const regen = regeneration(sheet, this.errands.realmClass().mageryType, family);
-    if (regen === null) return null;
-    const ticks = atSpeed(tuning().hunting, this.errands.realmSpeed);
-    return sittingPerSecond(regen.restingHealth.value, regen.health.value, ticks);
+    return restingHealthPerSecond(regen, atSpeed(tuning().hunting, this.errands.realmSpeed));
   }
 
   reset(): void {

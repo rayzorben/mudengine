@@ -10,6 +10,7 @@ import { median } from './median';
 import type { UiLookup } from './i18n';
 import type { ExpectedFrom, Loop, LoopExpected, LoopStop } from './loops';
 import type { CharacterState } from './character';
+import type { Regeneration } from './prowess';
 import type { RealmFamily } from './realm';
 import type { RoomId } from './world';
 
@@ -87,6 +88,14 @@ export function sittingPerSecond(
   c: Pick<HuntingConstants, 'restTickSeconds' | 'passiveTickSeconds'>
 ): number {
   return perRestTick / c.restTickSeconds + perStandingTick / c.passiveTickSeconds;
+}
+
+/** Health a second the character wins back resting, at the realm's ticks; null where its regeneration is not known. */
+export function restingHealthPerSecond(
+  regen: Pick<Regeneration, 'health' | 'restingHealth'> | null,
+  c: Pick<HuntingConstants, 'restTickSeconds' | 'passiveTickSeconds'>
+): number | null {
+  return regen === null ? null : sittingPerSecond(regen.restingHealth.value, regen.health.value, c);
 }
 
 /** One monster a spot spawns, priced against the character. */

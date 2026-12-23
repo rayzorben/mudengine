@@ -1958,6 +1958,30 @@ const TUNING_DEFAULTS = {
      */
     barrierRetries: 12
   },
+  /**
+   * The time to a walk's destination (`shared/arrival.ts`). A monster this
+   * character has a fight record for is timed by it; these are for the
+   * rest. Starting figures, not yet measured against a walk (2026-12-22).
+   */
+  arrival: {
+    /** The share of a lair's cap expected up as a walk comes in: at least, likely, at most. */
+    fillLow: 0.4,
+    fillLikely: 0.75,
+    fillHigh: 1,
+    /** A verdict's rounds are a bound: the share of it a kill is expected to take, likely and at least. */
+    roundsLikely: 0.85,
+    roundsLow: 0.6,
+    /** Rounds a kill is counted at where the realm cannot work them out: at least, likely, at most. */
+    unknownRoundsLow: 2,
+    unknownRoundsLikely: 4,
+    unknownRoundsHigh: 9,
+    /** The round lost coming into a room with monsters, before the first blow (db6ac00e4). */
+    arrivalRounds: 1,
+    /** A quiet run shorter than this many steps between fights in one area is drawn as part of the fighting. */
+    joinSteps: 5,
+    /** How many of the walk's last steps its pace is the median of. */
+    paceSteps: 15
+  },
   /** Running a loop — `LoopRunner`. */
   loop: {
     /** How many times a lost loop asks the realm where it is before giving up. */

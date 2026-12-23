@@ -35,3 +35,13 @@ const TIME_OF_DAY = new Intl.DateTimeFormat(undefined, { hour: 'numeric', minute
 export function timeOfDay(at: number): string {
   return TIME_OF_DAY.format(at);
 }
+
+/** A span of time, `1h 02m` past an hour, `5m 12s` under it: the route card's clocks. Digits, so it stays in code. */
+export function span(ms: number): string {
+  const total = Math.max(0, Math.floor(ms / 1000));
+  const hours = Math.floor(total / 3600);
+  const minutes = Math.floor((total % 3600) / 60);
+  const seconds = total % 60;
+  if (hours > 0) return `${hours}h ${String(minutes).padStart(2, '0')}m`;
+  return `${minutes}m ${String(seconds).padStart(2, '0')}s`;
+}

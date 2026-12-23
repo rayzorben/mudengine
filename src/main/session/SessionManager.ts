@@ -101,7 +101,7 @@ import { acknowledges, type Block } from '../../shared/blocks';
 import { joinedMembers, type CharacterState, type SessionPhase } from '../../shared/character';
 import { wireItem } from '../../shared/entities';
 import type { WorldGraph } from '../world/WorldGraph';
-import { Errands, type LegOptions } from './Errands';
+import { Errands, type LegOptions, type RouteReads } from './Errands';
 import { Claims, type SettledBy } from './Claims';
 import { Fumbles } from './Fumbles';
 import { Locating } from './Locating';
@@ -2973,8 +2973,8 @@ export class SessionManager {
     return this.errands.routeBetween(from, to, options.kind ?? 'walk', options);
   }
 
-  /** The route panel's read of a walk, held to a time on this thread and planned off it past that. See `Errands.routeWithin`. */
-  get routeReads(): Pick<Errands, 'routeWithin' | 'routeReadAsk' | 'routeReadDone'> {
+  /** The route panel's read of a walk, and a walk's time to its end. See `Errands.routeWithin`, `arrivalFigures`. */
+  get routeReads(): RouteReads {
     return this.errands;
   }
 

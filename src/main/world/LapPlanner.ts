@@ -7,7 +7,8 @@
  * file, or for every batch once the worker failed (said once). The worker
  * exits after `world.routeWorkerIdleMs` with nothing to plan, handing back
  * its copy of the realm. One planner is one worker: the client keeps a second
- * for route reads, so a read never waits behind a lap index. See
+ * for route reads, so a read never waits behind a lap index. A walk's rooms
+ * (`arrivalRead.ts`) are weighed on the worker or not at all. See
  * `mudengine-world` › *The lap index is planned on the route worker*.
  */
 import { Worker } from 'node:worker_threads';
@@ -30,6 +31,8 @@ import {
   type LapLegsAnswer,
   type LapLegsAsk
 } from './lapLegs';
+import type { RoomOnTheWay } from '../../shared/arrival';
+import type { ArrivalAsk, ArrivalPlanner } from './arrivalRead';
 import type { PlanLegs } from './lapIndex';
 import type { LapWork, LapWorkDone, RouteAnswer, RouteJob } from './lapWorker';
 import {
@@ -83,7 +86,9 @@ interface Waiting {
   readonly nothing: () => void;
 }
 
-export class LapPlanner implements LapLegPlanner, ReachLegPlanner, RouteReadPlanner {
+export class LapPlanner
+  implements LapLegPlanner, ReachLegPlanner, RouteReadPlanner, ArrivalPlanner
+{
   private worker: Worker | null = null;
   private readonly waiting = new Map<number, Waiting>();
   private nextId = 1;
@@ -111,6 +116,20 @@ export class LapPlanner implements LapLegPlanner, ReachLegPlanner, RouteReadPlan
           on: file === null ? 'no-file' : 'worker-failed'
         }),
       () => ({ answer: { route: unrouted(t('app.route.closing')), owed: [] }, on: 'closing' })
+    );
+  }
+
+  /**
+   * Never on main: it is asked at every replan of every walk, and the card
+   * counts down from the walk's own average without it.
+   */
+  arrival(file: string | null, ask: ArrivalAsk): Promise<RoomOnTheWay[] | null> {
+    return this.post<RoomOnTheWay[] | null>(
+      file,
+      { kind: 'arrival', ask },
+      (done) => (done.kind === 'arrival' ? done.answer : null),
+      () => Promise.resolve(null),
+      () => null
     );
   }
 

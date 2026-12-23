@@ -156,7 +156,8 @@ import { areaLimits, type AreaSearchPreview } from '../shared/areaSearch';
 import { asCashRunAsk, type CashRunToken } from '../shared/cashRun';
 import type { FightSummary } from '../shared/fights';
 import { pageMapsOf, pieceNotes, pieceOf, type LairLevel } from './world/localMap';
-import { killsFrom } from './session/mapKills';
+import { killsFrom, mobResolver } from './session/mapKills';
+import { arrivalSources } from './session/arrivalSources';
 import { BossWatch } from './session/BossWatch';
 import { MapPlacements } from './world/MapPlacements';
 import { WalkPaging } from './session/walkPaging';
@@ -1907,6 +1908,7 @@ function createHost(): SessionHost {
       const world = worldFor(id);
       return world === undefined ? new Map() : killsFrom(fightLogs.get(id), world)(names);
     },
+    arrivalsFor: arrivalSources(worldFor, fightLogs, () => ({ reader: routeReader, realms })),
     harmFor,
     talkFor,
     // Beside the conversation and for the same reason: what the console
@@ -3248,7 +3250,7 @@ function registerIpc(): void {
     const fights = Object.fromEntries(
       (await fightLogs.get(session)?.summaries(
         found.mobs.map((mob) => mob.name),
-        (printed) => world.mobAsPrinted(printed)?.name ?? printed
+        mobResolver(world)
       )) ?? []
     ) as Record<string, FightSummary>;
     /*

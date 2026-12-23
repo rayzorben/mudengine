@@ -56,6 +56,7 @@ import { fightGuesser, passHere, weighedLair, type Weighing } from '../world/lai
 import { healthOf, roomHazardShare, walkFunctions, type WalkFunctions } from '../world/walkPrices';
 import { putToBook } from '../world/oddsTable';
 import type { RouteReadAnswer, RouteReadAsk } from '../world/routeRead';
+import type { ArrivalReading } from '../world/arrivalRead';
 import { KeptWhileSame } from './keptWhileSame';
 import { fitnessKey } from './fitnessKey';
 import { soughtRooms } from './soughtRooms';
@@ -97,6 +98,7 @@ import type { RoundLore } from '../../shared/rounds';
 import type { SpawnLore } from '../../shared/spawns';
 import {
   atSpeed,
+  restingHealthPerSecond,
   type KeptSpeed,
   type MeasuredRate,
   respawnSeconds,
@@ -109,7 +111,7 @@ import { matchStop, type RoomMatch } from '../../shared/loops';
 import { sameItem } from '../../shared/items';
 import { type MenacePlayer } from '../../shared/menace';
 import { waitsToBeStruck } from '../../shared/mobs';
-import { type ProwessSheet, type RealmClass } from '../../shared/prowess';
+import { regeneration, type ProwessSheet, type RealmClass } from '../../shared/prowess';
 import { attackFor } from '../../shared/attackOptions';
 import { fightWords, type FightWords } from './fightWords';
 import { EFFECT_ABILITY } from '../../shared/abilities';
@@ -197,6 +199,12 @@ export type CastingInput = KillCasting;
 
 /** A route between two rooms, planned as a leg of `kind` (`travellerFor`); a walk when absent. */
 export type LegOptions = RouteOptions & { kind?: WalkKind };
+
+/** The route panel's read of a walk, and the figures a walk's time is worked out with. */
+export type RouteReads = Pick<
+  Errands,
+  'routeWithin' | 'routeReadAsk' | 'routeReadDone' | 'arrivalFigures'
+>;
 
 /**
  * `planFromHere`'s options. `onFoot` leaves every `sys go` town out, for a
@@ -1451,10 +1459,15 @@ export class Errands implements SessionModule {
    * about after.
    */
   private weighing(state: CharacterState): Weighing {
-    const { combat, magery, crits, rounds, family, attack } = this.realmClass();
-    const sheet = prowessSheetOf(state, { combat, magery, crits, rounds });
+    const { family, attack } = this.realmClass();
     const weapon = wieldedWeapon(state.inventory.items);
-    return [this.menacePlayer(state), tuning().menace, sheet, weapon, family, attack];
+    return [this.menacePlayer(state), tuning().menace, this.sheetOf(state), weapon, family, attack];
+  }
+
+  /** The character's sheet as the realm's class row reads it. */
+  private sheetOf(state: CharacterState): ProwessSheet {
+    const { combat, magery, crits, rounds } = this.realmClass();
+    return prowessSheetOf(state, { combat, magery, crits, rounds });
   }
 
   /**
@@ -2802,6 +2815,30 @@ export class Errands implements SessionModule {
   routeReadDone(answer: RouteReadAnswer, options: RouteOptions): Route {
     putToBook(this.session.odds(), (id) => this.world?.byId(id), answer.owed);
     return this.asRead(answer.route, 'walk', options);
+  }
+
+  /**
+   * What a walk's time to its destination is worked out with (`ArrivalReads`):
+   * the weighing its rooms are read against, the round and the step at the
+   * realm's speed, whether it fights, and how it rests. Null while worldless.
+   */
+  arrivalFigures(): ArrivalReading | null {
+    if (!this.world) return null;
+    const state = this.tracker.current;
+    const ticks = atSpeed(tuning().hunting, this.speed.multiplier);
+    const { hp, hpMax } = state.vitals;
+    const { restBelow, restTo } = this.automationConfig.health;
+    const { family, mageryType } = this.realmClass();
+    const regen = regeneration(this.sheetOf(state), mageryType, family);
+    const perSecond = restingHealthPerSecond(regen, ticks);
+    return {
+      family: this.serverFamily,
+      weighing: this.weighing(state),
+      roundSeconds: ticks.roundSeconds,
+      stepMs: ticks.stepMs,
+      fights: this.combatOn(),
+      health: hp === null || hpMax === null ? null : { hp, hpMax, restBelow, restTo, perSecond }
+    };
   }
 }
 

@@ -45,6 +45,7 @@ import type { ExtensionDeps } from './extensionWiring';
 import type { LoadedExtension } from '../extensions/ExtensionLoader';
 import type { LayerWrite } from '../../shared/extensions';
 import { SessionManager } from './SessionManager';
+import { ArrivalReads, type ArrivalSources } from './ArrivalReads';
 import type { InternalConfig } from '../../shared/internal';
 import type { WorldGraph } from '../world/WorldGraph';
 import type { RealmLoreView } from '../../shared/lore';
@@ -232,6 +233,8 @@ export interface SessionHostOptions {
   fightsFor(id: SessionId): FightSink;
   /** This character's last kill of each monster, from its fight log; none known when absent. */
   killsFor?(id: SessionId): KillsOf;
+  /** Where this character's walk has its rooms weighed and its monsters timed; no estimate when absent. */
+  arrivalsFor?(id: SessionId): ArrivalSources;
   /** What each monster did to the character, beside its fights (todo 26); kept nowhere when absent. */
   harmFor?(id: SessionId): HarmSink;
   /**
@@ -786,6 +789,17 @@ export class SessionHost {
 
     manager.configureInternal(this.options.internal());
     debug.settings(config.automation, uiWords(config.ui), terminalWords(config.terminal));
+    // The walk's time to its destination, joined into every walk push.
+    const sources = this.options.arrivalsFor?.(id);
+    if (sources !== undefined) {
+      const arrivals = new ArrivalReads({
+        ...sources,
+        reading: () => manager.routeReads.arrivalFigures(),
+        changed: () => manager.walkPush.estimated(),
+        record: (message) => debug.notice(message)
+      });
+      manager.walkPush.estimateFrom((walk) => arrivals.estimateFor(walk));
+    }
     const slot: SessionSlot = {
       id,
       manager,

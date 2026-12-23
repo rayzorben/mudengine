@@ -15,6 +15,7 @@ import {
 } from './world';
 import { isBlinding, type Afflictions, type CharacterState, type Vitals } from './character';
 import type { AutomationConfig, MovementConfig } from './config';
+import type { ArrivalEstimate } from './arrival';
 
 /** A room as a reader reads it, with where it is; null where the client could not place it. */
 export interface NamedRoom {
@@ -298,6 +299,13 @@ export interface WalkProgress {
    * is confirmed, and for a walk that is not walking.
    */
   arrivalAt: number | null;
+  /**
+   * The time left split into running, fighting and resting, by stretch of
+   * road, with the fights ahead weighed on the route worker
+   * (`session/ArrivalReads.ts`). Null until the rooms are weighed, while not
+   * walking, and with no worker; the card counts down from `arrivalAt` then.
+   */
+  estimate: ArrivalEstimate | null;
 }
 
 /** The rooms a run of steps passes through, starting where the first leaves. */
@@ -531,8 +539,11 @@ export function asPartyShortChoice(value: unknown): PartyShortChoice | null {
   return PARTY_SHORT_CHOICES.find((choice) => choice === value) ?? null;
 }
 
-/** What the walker itself knows: everything but what the session owes past it. */
-export type WalkerProgress = Omit<WalkProgress, 'pickUpOwed' | 'routeBehind' | 'partyShort'>;
+/** What the walker itself knows: everything but what the session owes past it, and the estimate. */
+export type WalkerProgress = Omit<
+  WalkProgress,
+  'pickUpOwed' | 'routeBehind' | 'partyShort' | 'estimate'
+>;
 
 /** What the session adds to it. */
 export type WalkOwed = Pick<WalkProgress, 'pickUpOwed' | 'routeBehind' | 'partyShort'>;
@@ -555,7 +566,8 @@ export const IDLE_WALK: WalkProgress = {
   partyShort: null,
   pace: 'walking',
   stoppedShort: false,
-  arrivalAt: null
+  arrivalAt: null,
+  estimate: null
 };
 
 /**
