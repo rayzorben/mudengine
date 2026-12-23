@@ -1,6 +1,11 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 
-import { StopperOutfit, stopperWant, type StopperOutfitParts } from '../StopperOutfit';
+import {
+  StopperOutfit,
+  stopperWant,
+  type OutfitWant,
+  type StopperOutfitParts
+} from '../StopperOutfit';
 import { t } from '../../app/i18n';
 import type { StopperAnswer } from '../../automation/PartyStoppers';
 import type { SafetyDecision } from '../../../shared/automation';
@@ -116,6 +121,14 @@ beforeEach(() => {
         answers: new Map([...answers].filter(([who]) => members.includes(who))),
         unasked: unasked.filter((who) => members.includes(who))
       }),
+      // A dropped {no} is asked again, as `PartyStoppers.settle` does for one it no longer holds.
+      askAgainWhoLacked: (question) => {
+        for (const [who, answer] of [...answers]) {
+          if (answer.kind !== 'lacks') continue;
+          answers.delete(who);
+          asking.push(who);
+        }
+      },
       askWealth: (who) => {
         sent.push(`${who} @wealth`);
         return true;
@@ -164,6 +177,22 @@ beforeEach(() => {
 const retry = (): void => void (retried += 1);
 const gave = (who: string): Block =>
   ({ type: 'user-gives', groups: { item: 'log raft', target: who } }) as unknown as Block;
+/** A walk over `way` asked for, then each of `who` answering `{no}` while it is held. */
+const walkWithNo = (
+  state: CharacterState,
+  {
+    self = false,
+    who = ['Brakkle'],
+    way = RIVER,
+    wards = false
+  }: { self?: boolean; who?: string[]; way?: OutfitWant; wards?: boolean } = {}
+): void => {
+  asking = [...asking, ...who];
+  expect(outfit.consider([way], state, self, retry).kind).toBe('held');
+  for (const each of who) answers.set(each, { kind: 'lacks', wards });
+  asking = asking.filter((each) => !who.includes(each));
+  outfit.onCharacter(state);
+};
 
 describe('outfitting the party against the river', () => {
   it('walks at once where the way wants nothing, or everyone carries one', () => {
@@ -207,29 +236,27 @@ describe('outfitting the party against the river', () => {
 
   it('walks on with a silent member while buying for one who said no', () => {
     answers.set('Brakkle', { kind: 'silent' });
-    answers.set('Soul', { kind: 'lacks', wards: false });
     const party = leading({ rafts: 1 });
     const both = {
       ...party,
       party: { ...party.party, members: [...party.party.members, member('Soul')] }
     };
-    expect(outfit.consider([RIVER], both, false, retry).kind).toBe('held');
+    walkWithNo(both, { who: ['Soul'] });
     expect(fetched).toEqual([{ name: 'log raft', min: 2, max: 2, shop: 'Boat Launch' }]);
   });
 
   it('buys a raft for a member who lacks one, hands it over here, and walks on without asking again', () => {
-    answers.set('Brakkle', { kind: 'lacks', wards: false });
     const price = chargedInCopper(RAFT_COPPER, EMPTY_CHARACTER.progress.charm);
-    expect(outfit.consider([RIVER], leading({ rafts: 1 }), false, retry)).toEqual({
-      kind: 'held',
-      said: t('automation.stoppers.buying', {
+    walkWithNo(leading({ rafts: 1 }));
+    expect(notices.at(-1)).toBe(
+      t('automation.stoppers.buying', {
         count: 1,
         item: 'log raft',
         shop: 'Boat Launch',
         price: coinWords(price),
         who: 'Brakkle'
       })
-    });
+    );
     expect(fetched).toEqual([{ name: 'log raft', min: 2, max: 2, shop: 'Boat Launch' }]);
     // The errand runs; nothing is handed over yet.
     outfit.onCharacter(leading({ rafts: 1 }));
@@ -254,8 +281,7 @@ describe('outfitting the party against the river', () => {
   });
 
   it("buys this character's own copy too for a lap, and refuses where the purse is short", () => {
-    answers.set('Brakkle', { kind: 'lacks', wards: false });
-    outfit.consider([RIVER], leading(), true, retry);
+    walkWithNo(leading(), { self: true });
     expect(fetched).toEqual([{ name: 'log raft', min: 2, max: 2, shop: 'Boat Launch' }]);
     outfit.abandon('test');
     fetched = [];
@@ -264,15 +290,14 @@ describe('outfitting the party against the river', () => {
       item: 'log raft',
       price: coinWords(2 * chargedInCopper(RAFT_COPPER, EMPTY_CHARACTER.progress.charm))
     });
-    expect(outfit.consider([RIVER], short, true, retry)).toEqual({ kind: 'refused', why });
+    walkWithNo(short, { self: true });
     expect(fetched).toEqual([]);
     expect(decisions.at(-1)?.refused).toBe(why);
     expect(outfit.busy).toBe(false);
   });
 
   it('waits for a member who is not here, and gives up naming them', () => {
-    answers.set('Brakkle', { kind: 'lacks', wards: false });
-    outfit.consider([RIVER], leading({ rafts: 1 }), false, retry);
+    walkWithNo(leading({ rafts: 1 }));
     fetching = false;
     outfit.onCharacter(leading({ rafts: 2, here: [] }));
     expect(sent).toEqual([]);
@@ -285,17 +310,16 @@ describe('outfitting the party against the river', () => {
   });
 
   it('has a member buy their own where this character cannot pay, at the counter, by @do', () => {
-    answers.set('Brakkle', { kind: 'lacks', wards: false });
     const price = chargedInCopper(RAFT_COPPER, EMPTY_CHARACTER.progress.charm);
     const poor = leading({ rafts: 1, wealth: 10 });
-    expect(outfit.consider([RIVER], poor, false, retry)).toEqual({
-      kind: 'held',
-      said: t('automation.stoppers.askingWealth', {
+    walkWithNo(poor);
+    expect(notices.at(-1)).toBe(
+      t('automation.stoppers.askingWealth', {
         who: 'Brakkle',
         item: 'log raft',
         price: coinWords(price)
       })
-    });
+    );
     expect(sent).toEqual(['Brakkle @wealth']);
     outfit.onCharacter(poor);
     purses.set('Brakkle', price);
@@ -314,9 +338,8 @@ describe('outfitting the party against the river', () => {
   });
 
   it('refuses naming a member whose purse is short, or who never said', () => {
-    answers.set('Brakkle', { kind: 'lacks', wards: false });
     const poor = leading({ rafts: 1, wealth: 10 });
-    outfit.consider([RIVER], poor, false, retry);
+    walkWithNo(poor);
     purses.set('Brakkle', 5);
     outfit.onCharacter(poor);
     expect(decisions.at(-1)?.refused).toBe(
@@ -326,12 +349,31 @@ describe('outfitting the party against the river', () => {
         price: coinWords(chargedInCopper(RAFT_COPPER, EMPTY_CHARACTER.progress.charm))
       })
     );
-    outfit.consider([RIVER], poor, false, retry);
+    walkWithNo(poor);
     purses.set('Brakkle', null);
     outfit.onCharacter(poor);
     expect(decisions.at(-1)?.refused).toBe(
       t('automation.stoppers.refusalWealthSilent', { who: 'Brakkle', item: 'log raft' })
     );
+  });
+
+  // Issue 27: Drizzt picked a raft up off the river after saying no, and every walk bought him another.
+  it('asks again at the next walk a member who said no at the last', () => {
+    walkWithNo(leading({ rafts: 1 }));
+    outfit.abandon('test');
+    expect(outfit.consider([RIVER], leading(), false, retry)).toEqual({
+      kind: 'held',
+      said: t('automation.stoppers.asking', {
+        who: 'Brakkle',
+        spell: 'river damage',
+        items: 'log raft'
+      })
+    });
+    answers.set('Brakkle', { kind: 'has', item: 690 });
+    asking = [];
+    outfit.onCharacter(leading());
+    expect(fetched).toHaveLength(1);
+    expect(retried).toBe(1);
   });
 
   it('asks nobody while following, and refuses while another outfitting runs', () => {
@@ -398,8 +440,9 @@ describe('a spell this character wards off its own pack', () => {
 
   it('wants the wristband alone for a member no waterskin helps, and refuses where nobody sells one', () => {
     // A MegaMUD member's last `@have`, or `{no wards}` from this client with Use Wards off.
-    answers.set('Brakkle', { kind: 'lacks', wards: false });
-    expect(outfit.consider([DESERT], skinned(), true, retry).kind).toBe('refused');
+    walkWithNo(skinned(), { self: true, way: DESERT });
+    expect(decisions).toHaveLength(1);
+    expect(outfit.busy).toBe(false);
     expect(wanted).toEqual([[1180]]);
   });
 
@@ -409,8 +452,7 @@ describe('a spell this character wards off its own pack', () => {
   });
 
   it('buys a waterskin for a member of this client who has none and uses wards', () => {
-    answers.set('Brakkle', { kind: 'lacks', wards: true });
-    expect(outfit.consider([DESERT], skinned(), true, retry).kind).toBe('held');
+    walkWithNo(skinned(), { self: true, way: DESERT, wards: true });
     expect(wanted).toEqual([[1180, 283]]);
     expect(fetched).toEqual([{ name: 'waterskin', min: 1, max: 1, shop: 'Village Store' }]);
   });

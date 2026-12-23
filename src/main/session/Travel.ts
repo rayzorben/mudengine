@@ -772,7 +772,11 @@ export class Travel implements SessionModule {
       walkTo: (room) => this.walkLegTo(room),
       walking: () => this.walker.walking,
       notice: (message, decision) => this.session.notice(message, decision),
-      decided: (decision) => this.session.decided(decision)
+      // Its one decision is a refusal: the route it held is owed no longer.
+      decided: (decision) => {
+        this.errandOwes = null;
+        this.session.decided(decision);
+      }
     });
     this.partyKeys = new PartyKeys({
       stoppers: this.remotes.stoppers,
@@ -2737,6 +2741,7 @@ export class Travel implements SessionModule {
     route: Route,
     run = false
   ): string | null {
+    this.outfit.abandon(t('session.loop.stoppedForRoute'));
     return this.fetchThenWalk(items, route, run, !run);
   }
 
@@ -3176,6 +3181,8 @@ export class Travel implements SessionModule {
       this.loops.stop(t('session.loop.stoppedForRoute'));
     }
     this.errandOwes = null;
+    // And the party being bought for the last walk: its hold would take this one (issue 27).
+    this.outfit.abandon(t('session.loop.stoppedForRoute'));
     const last = route.steps.at(-1);
     const drawing = fareDrawn ? null : this.drawFareFirst(route, run);
     if (drawing !== null) return drawing.kind === 'held' ? null : drawing.why;
@@ -3603,6 +3610,7 @@ export class Travel implements SessionModule {
     // lap has just replaced.
     this.journey = null;
     this.errandOwes = null;
+    this.outfit.abandon(t('session.loop.stoppedForLoop'));
     this.leaveTheBackSteps();
     this.keyBuying.drop();
     /*
@@ -3797,8 +3805,11 @@ export class Travel implements SessionModule {
       this.startAsked(route, run)
   ): void {
     const owed = this.errandOwes;
-    // Owed still while a member is asked for an exit's item, or the player is (`PartyKeys`).
-    if (owed === null || this.partyKeys.holding) return;
+    // Owed still while a member is asked for an exit's item, or the player is (`PartyKeys`),
+    // and while the party is outfitted: the outfit's own supply errand lets go before a raft is
+    // handed over, and walking then sent `give` into a room the member had not reached (issue
+    // 27). The outfit walks it on once everyone carries one.
+    if (owed === null || this.partyKeys.holding || this.outfit.busy) return;
     this.errandOwes = null;
     const route = this.planAsChosen(owed.to);
     const refused = typeof route === 'string' ? route : start(route, owed.run);

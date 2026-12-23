@@ -6,8 +6,8 @@
  * and handed it at the counter, carried from then on; else the member is
  * asked their wealth and told `@do buy <item>` there, and asked again. A
  * member short refuses the walk naming who and what (the user, 2026-10-21);
- * a member silent past
- * `remotes.stopperReplyMs` is walked on with, said (the user, 2026-12-09).
+ * a member silent past `remotes.stopperReplyMs` is walked on with, said (the
+ * user, 2026-12-09). A `{no}` is asked again at the next walk (issue 27).
  * One want at a time, then the walk is asked for again (`retry`). An item an
  * exit asks of everyone is bought the same way once the player chooses it
  * (`PartyKeys`). `mudengine-automation` › `parts/remotes.md`.
@@ -49,7 +49,10 @@ export type OutfitVerdict =
   { kind: 'go' } | { kind: 'held'; said: string } | { kind: 'refused'; why: string };
 
 export interface StopperOutfitParts {
-  stoppers: Pick<PartyStoppers, 'settle' | 'askWealth' | 'purseOf' | 'forget' | 'gave' | 'sweep'>;
+  stoppers: Pick<
+    PartyStoppers,
+    'settle' | 'askAgainWhoLacked' | 'askWealth' | 'purseOf' | 'forget' | 'gave' | 'sweep'
+  >;
   /** The nearest counter selling any of these items from where the character stands, or null. */
   counterFor(items: readonly number[]): StopperCounter | null;
   /** What one costs at that counter in copper before charm; null where unsaid. */
@@ -140,6 +143,7 @@ export class StopperOutfit {
   ): OutfitVerdict {
     if (way.length === 0) return { kind: 'go' };
     if (this.busy) return { kind: 'refused', why: t('automation.stoppers.busy') };
+    for (const want of way) this.parts.stoppers.askAgainWhoLacked(want.key);
     const job: Job = {
       way: [...way],
       self,

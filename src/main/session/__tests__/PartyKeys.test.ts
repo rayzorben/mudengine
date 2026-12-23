@@ -65,11 +65,14 @@ beforeEach(() => {
         answers: new Map([...answers].filter(([who]) => members.includes(who))),
         unasked: []
       }),
-      // A dropped answer is asked again, as `PartyStoppers.settle` does for one it no longer holds.
-      drop: (who, question) => {
-        dropped.push(`${who} ${question}`);
-        answers.delete(who);
-        asking.push(who);
+      // A dropped {no} is asked again, as `PartyStoppers.settle` does for one it no longer holds.
+      askAgainWhoLacked: (question) => {
+        for (const [who, answer] of [...answers]) {
+          if (answer.kind !== 'lacks') continue;
+          dropped.push(`${who} ${question}`);
+          answers.delete(who);
+          asking.push(who);
+        }
       },
       sweep: (at) => {
         if (at - START <= DEFAULT_INTERNAL.tuning.remotes.stopperReplyMs) return;
@@ -102,6 +105,14 @@ const has = (who: string): void => {
 const lacks = (who: string): void => {
   answers.set(who, { kind: 'lacks', wards: false });
   asking = asking.filter((each) => each !== who);
+};
+/** A walk asked for, Squirrelsp carrying one and Brackle answering no while it is held. */
+const brackleSaysNo = (anotherWay: boolean): void => {
+  asking = ['Brackle'];
+  has('Squirrelsp');
+  keys.consider([HARNESS], leading(), anotherWay, retry);
+  lacks('Brackle');
+  keys.onCharacter(leading());
 };
 
 describe('an item an exit asks of everyone who walks through it', () => {
@@ -172,9 +183,7 @@ describe('an item an exit asks of everyone who walks through it', () => {
   });
 
   it('walks round every exit asking for it when the player chooses another way', () => {
-    lacks('Brackle');
-    has('Squirrelsp');
-    keys.consider([HARNESS], leading(), true, retry);
+    brackleSaysNo(true);
     keys.answer('another-way', leading());
     expect(round).toEqual(['14/100 d']);
     expect(retried).toBe(1);
@@ -187,9 +196,7 @@ describe('an item an exit asks of everyone who walks through it', () => {
   });
 
   it('hands the item to the outfit when the player chooses to get it, and walks once it is done', () => {
-    lacks('Brackle');
-    has('Squirrelsp');
-    keys.consider([HARNESS], leading(), true, retry);
+    brackleSaysNo(true);
     keys.answer('get', leading());
     expect(got).toEqual([keyWant(HARNESS).key]);
     expect(keys.holding).toBe(false);
@@ -200,18 +207,15 @@ describe('an item an exit asks of everyone who walks through it', () => {
   });
 
   it('asks for the walk again at once where the outfit finds everyone carrying one', () => {
-    lacks('Brackle');
-    has('Squirrelsp');
-    keys.consider([HARNESS], leading(), true, retry);
+    brackleSaysNo(true);
     outfit = 'go';
     keys.answer('get', leading());
     expect(retried).toBe(1);
   });
 
   it('says a lap has only the one answer, and keeps the choice standing', () => {
-    lacks('Brackle');
-    has('Squirrelsp');
-    expect(keys.consider([HARNESS], leading(), false, retry).kind).toBe('held');
+    brackleSaysNo(false);
+    expect(keys.holding).toBe(true);
     expect(keys.shortfall?.anotherWay).toBe(false);
     const words = { who: 'Brackle', item: 'climbing harness', into: 'Cliff Face' };
     expect(notices.at(-1)).toContain(t('automation.partyKeys.short', words));
@@ -243,9 +247,8 @@ describe('an item an exit asks of everyone who walks through it', () => {
   });
 
   it('asks a member who said no again at the next walk, and nobody else', () => {
-    lacks('Brackle');
-    has('Squirrelsp');
-    keys.consider([HARNESS], leading(), true, retry);
+    brackleSaysNo(true);
+    expect(keys.shortfall).not.toBeNull();
     expect(dropped).toEqual([]);
     keys.letGo();
     // Brackle may have got one since: the next walk asks, and waits for the answer.
@@ -260,9 +263,7 @@ describe('an item an exit asks of everyone who walks through it', () => {
   });
 
   it('lets go of a stopped walk and of a character out of the realm', () => {
-    lacks('Brackle');
-    has('Squirrelsp');
-    keys.consider([HARNESS], leading(), true, retry);
+    brackleSaysNo(true);
     keys.letGo();
     expect(keys.shortfall).toBeNull();
     keys.consider([HARNESS], leading(), true, retry);

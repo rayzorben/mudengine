@@ -18,6 +18,7 @@ import {
   type RoomOccupant
 } from '../../../shared/character';
 import { DEFAULT_CONFIG, type AutomationConfig } from '../../../shared/config';
+import { wireItem } from '../../../shared/entities';
 import { DEFAULT_INTERNAL } from '../../../shared/internal';
 import { NO_LOOP } from '../../../shared/loops';
 import { NOT_MOVING, type Movement } from '../../../shared/movement';
@@ -31,6 +32,9 @@ const ooze: RoomOccupant = classifyOccupant('black ooze', {
   players: new Set<string>(),
   mob: () => ({ disposition: 'hostile', uncertain: false, costly: 'never' })
 });
+
+/** The Silver River's spell, stopped by a log raft. */
+const RIVER_DAMAGE = { spell: 753, name: 'river damage', items: [{ id: 690, name: 'log raft' }] };
 
 /** Standing in a room with two ways out and the monster in it, out of any fight. */
 function beside(): CharacterState {
@@ -206,7 +210,7 @@ function travel(
         purseOf: vi.fn<TravelParts['remotes']['stoppers']['purseOf']>(() => undefined),
         forget: vi.fn(),
         gave: vi.fn(),
-        drop: vi.fn(),
+        askAgainWhoLacked: vi.fn(),
         sweep: vi.fn()
       },
       ask: vi.fn(() => true),
@@ -885,8 +889,7 @@ describe('collecting before a walk', () => {
       party: { ...base.party, members: [partyMember('Brakkle', { health: 1 })] }
     };
     const { travel: moving, parts, notices } = travel(state, 'none', true);
-    const river = { spell: 753, name: 'river damage', items: [{ id: 690, name: 'log raft' }] };
-    vi.mocked(parts.roomHazards.stoppersAlong).mockReturnValue([river]);
+    vi.mocked(parts.roomHazards.stoppersAlong).mockReturnValue([RIVER_DAMAGE]);
     vi.mocked(parts.remotes.stoppers.settle).mockReturnValue({
       asking: ['Brakkle'],
       answers: new Map(),
@@ -1239,6 +1242,125 @@ describe('a stop on the way to the shop before a route', () => {
     expect(notices).toContain(
       t('session.walk.notResumed', { destination: 'Town Gates', reason: personStop('Brackle') })
     );
+  });
+});
+
+/*
+ * Issue 27, Entreri on Silvermere, 2026-12-23 03:09 UTC: the supply errand
+ * buying Cadderly's raft let go after the last `buy`, the route walked on,
+ * and `give log raft to Cadderly` reached the next room before Cadderly did,
+ * where the server read it as a say.
+ */
+describe('a route held while the party is handed rafts', () => {
+  const route: Route = {
+    steps: [
+      {
+        from: '1/1813',
+        to: '1/1814',
+        direction: 'n',
+        command: 'n',
+        name: 'Pier, Boat Launch',
+        requirement: null,
+        dark: false
+      }
+    ],
+    cost: 1,
+    blocked: false
+  };
+  /** Entreri at the pier leading Cadderly, who stands beside him, carrying `rafts`. */
+  const atPier = (rafts: number): CharacterState => {
+    const base = beside();
+    return {
+      ...base,
+      room: {
+        ...base.room,
+        map: 1,
+        number: 1813,
+        occupants: [
+          classifyOccupant('Cadderly', { players: new Set(['cadderly']), mob: () => undefined })
+        ]
+      },
+      inventory: {
+        ...base.inventory,
+        listedAt: 1,
+        items: Array.from({ length: rafts }, () => wireItem('log raft')),
+        wealth: 100_000
+      },
+      party: { ...base.party, members: [partyMember('Cadderly', { health: 1 })] }
+    };
+  };
+  const cadderly = (answer: StopperAnswer) => ({
+    asking: [],
+    answers: new Map([['Cadderly', answer]]),
+    unasked: []
+  });
+  /** The route over the river asked for, Cadderly having said no: the outfit holds it, buying. */
+  const heldForCadderly = () => {
+    const made = travel(atPier(0), 'none');
+    const { parts } = made;
+    vi.mocked(parts.roomHazards.stoppersAlong).mockReturnValue([RIVER_DAMAGE]);
+    vi.mocked(parts.remotes.stoppers.settle).mockReturnValue(
+      cadderly({ kind: 'lacks', wards: false })
+    );
+    vi.mocked(parts.roomHazards.counterFor).mockReturnValue({
+      room: '1/1813',
+      at: { map: 1, room: 1813 },
+      shop: 'Boat Launch',
+      item: { id: 690, name: 'log raft' }
+    });
+    vi.mocked(parts.errands.priceAt).mockReturnValue(1500);
+    vi.mocked(parts.errands.planFromHere).mockReturnValue(route);
+    expect(made.travel.walkRoute(route)).toBeNull();
+    expect(parts.supplies.fetch).toHaveBeenCalledTimes(1);
+    expect(parts.walker.start).not.toHaveBeenCalled();
+    return made;
+  };
+
+  it('walks on once the raft is handed over, after the errand buying it lets go', () => {
+    const { travel: going, parts, sent } = heldForCadderly();
+    const tracker = parts.tracker as { current: CharacterState };
+    // The errand bought the raft and lets go, as `Supplies.finish` releases it.
+    tracker.current = atPier(1);
+    going.walkOnAfterErrand();
+    expect(parts.walker.start).not.toHaveBeenCalled();
+
+    going.beforeWalkTick(tracker.current);
+    expect(sent).toEqual(['give log raft to Cadderly']);
+    expect(parts.walker.start).not.toHaveBeenCalled();
+
+    going.beforeWalkBlock({
+      type: 'user-gives',
+      groups: { item: 'log raft', target: 'Cadderly' }
+    } as unknown as Block);
+    vi.mocked(parts.remotes.stoppers.settle).mockReturnValue(cadderly({ kind: 'has', item: 690 }));
+    tracker.current = atPier(0);
+    going.beforeWalkTick(tracker.current);
+    expect(parts.walker.start).toHaveBeenCalledTimes(1);
+  });
+
+  it('owes the route no longer once the hand-over is refused', () => {
+    const { travel: going, parts } = heldForCadderly();
+    // The errand let go with nothing bought: the outfit refuses the walk.
+    going.walkOnAfterErrand();
+    going.beforeWalkTick(atPier(0));
+    expect(going.owesRoute).toBe(false);
+    going.walkOnAfterErrand();
+    expect(parts.walker.start).not.toHaveBeenCalled();
+  });
+
+  it('gives the buying up for a route asked for meanwhile, and walks that one', () => {
+    const { travel: going, parts, notices } = heldForCadderly();
+    vi.mocked(parts.roomHazards.stoppersAlong).mockReturnValue([]);
+    // As `Walker.start`: walking once started.
+    vi.mocked(parts.walker.start).mockImplementation(() => {
+      (parts.walker as { walking: boolean }).walking = true;
+      return null;
+    });
+    expect(going.walkRoute(route)).toBeNull();
+    expect(notices).toContain(
+      t('automation.stoppers.abandoned', { reason: t('session.loop.stoppedForRoute') })
+    );
+    expect(parts.walker.start).toHaveBeenCalledTimes(1);
   });
 });
 

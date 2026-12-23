@@ -5,8 +5,9 @@
  * `@version` named this client, answered `{yes: 690}` or `{no}`; `@have
  * <name>` per item, in the realm's order, to anyone else, stopping at the
  * first `{yes: 1}` (captured). An answer is kept until the member leaves the
- * party (`forget`); a copy handed over is carried and never asked about
- * (`gave`), since MegaMUD answers `@have` from its last `i`. Silence past
+ * party (`forget`), a `{no}` until the next walk (`askAgainWhoLacked`); a
+ * copy handed over is carried and never asked about (`gave`), since MegaMUD
+ * answers `@have` from its last `i`. Silence past
  * `tuning.remotes.stopperReplyMs` from the server's `Telepath Sent` is
  * `silent`, never carried or lacking. `@wealth` lapses at `remotes.replyMs`.
  * Composed by `Remotes`. `mudengine-automation` › `parts/remotes.md`.
@@ -167,14 +168,20 @@ export class PartyStoppers {
     this.handed.set(key, given);
   }
 
-  /** Forgets one answer, so the next `settle` asks again unless the member was handed one. */
-  drop(who: string, question: string): void {
-    this.answers.get(playerKey(who))?.delete(question);
+  /**
+   * Forgets every `{no}` to a question, so the next `settle` asks those
+   * members again unless they were handed one: at a new walk, since they may
+   * have bought or picked one up since (issue 27, Drizzt and Cadderly).
+   */
+  askAgainWhoLacked(question: string): void {
+    for (const known of this.answers.values()) {
+      if (known.get(question)?.kind === 'lacks') known.delete(question);
+    }
   }
 
   /** Forgets one answer and the hand-overs it names: a quest step may have taken the item. */
   used(who: string, question: CarryQuestion): void {
-    this.drop(who, question.key);
+    this.answers.get(playerKey(who))?.delete(question.key);
     const given = this.handed.get(playerKey(who));
     for (const item of stoppingFor(question, true)) given?.delete(item.id);
   }

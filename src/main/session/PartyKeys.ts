@@ -22,7 +22,7 @@ import type { OutfitVerdict, OutfitWant } from './StopperOutfit';
 export type KeysVerdict = { kind: 'go' } | { kind: 'held'; said: string };
 
 export interface PartyKeysParts {
-  stoppers: Pick<PartyStoppers, 'settle' | 'drop' | 'sweep'>;
+  stoppers: Pick<PartyStoppers, 'settle' | 'askAgainWhoLacked' | 'sweep'>;
   /**
    * The player's Get: each member without one is bought the item and handed
    * it, and `retry` is called once they carry it (`StopperOutfit.consider`).
@@ -64,8 +64,6 @@ export function keyWant(key: WayKey): OutfitWant {
 
 export class PartyKeys {
   private phase: Phase = { kind: 'idle' };
-  /** Who answered no, per item: asked again at the next walk, since they may have got one since. */
-  private readonly lacked = new Map<number, string[]>();
 
   constructor(
     private readonly parts: PartyKeysParts,
@@ -99,12 +97,7 @@ export class PartyKeys {
     // A walk asked for replaces whatever the last one waited on.
     this.phase = { kind: 'idle' };
     if (keys.length === 0 || ledMembers(state).length === 0) return { kind: 'go' };
-    for (const key of keys) {
-      for (const who of this.lacked.get(key.item.id) ?? []) {
-        this.parts.stoppers.drop(who, keyWant(key).key);
-      }
-      this.lacked.delete(key.item.id);
-    }
+    for (const key of keys) this.parts.stoppers.askAgainWhoLacked(keyWant(key).key);
     const job: Job = { keys: [...keys], anotherWay, held: false, silentSaid: new Set(), retry };
     const said = this.decide(job, state);
     return said === null ? { kind: 'go' } : { kind: 'held', said };
@@ -173,7 +166,6 @@ export class PartyKeys {
 
   reset(): void {
     this.phase = { kind: 'idle' };
-    this.lacked.clear();
   }
 
   /** The first item of the way: who lacks one. Returns what was said where the walk does not go. */
@@ -203,7 +195,6 @@ export class PartyKeys {
 
   /** A member carries none: the walk waits on the player, said and recorded. */
   private stop(job: Job, key: WayKey, who: string[]): string {
-    this.lacked.set(key.item.id, who);
     const words = wordsOf(key, who);
     const shortfall: PartyShort = {
       who,

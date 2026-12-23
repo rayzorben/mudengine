@@ -180,6 +180,25 @@ describe('asking the party what stops the river', () => {
     expect(asked).toEqual(['Rand @have log raft', 'Rand @have log raft']);
   });
 
+  /*
+   * Issue 27, Entreri on Silvermere, 2026-12-23: Drizzt said {no}, picked a
+   * raft up off the river and Cadderly bought his own, and every walk after
+   * went back to Boat Launch to buy them two more.
+   */
+  it('asks a member who said no again at the next walk, keeping a yes', () => {
+    party.settle(RIVER, ['Drizzt', 'Rand']);
+    heard('Drizzt', '{no}');
+    heard('Drizzt', '{no}');
+    heard('Drizzt', '{no}');
+    heard('Rand', '{yes: 1}');
+    party.askAgainWhoLacked(RIVER.key);
+    const asks = asked.length;
+    const again = party.settle(RIVER, ['Drizzt', 'Rand']);
+    expect(again.asking).toEqual(['Drizzt']);
+    expect(again.answers.get('Rand')).toEqual({ kind: 'has', item: 690 });
+    expect(asked.slice(asks)).toEqual(['Drizzt @have log raft']);
+  });
+
   it('holds a member carrying what they were handed, never asking MegaMUD again', () => {
     // Festus and Killa, 2026-12-13: Killa's MegaMUD said {no} behind each of four rafts handed over.
     party.settle(RIVER, ['Killa']);
@@ -204,7 +223,7 @@ describe('asking the party what stops the river', () => {
       unasked: []
     });
     // A walk asking again after the Get (`PartyKeys.consider`) keeps the hand-over.
-    party.drop('Killa', RIVER.key);
+    party.askAgainWhoLacked(RIVER.key);
     expect(party.settle(RIVER, ['Killa']).answers.get('Killa')).toEqual({ kind: 'has', item: 690 });
     expect(asked).toHaveLength(asks);
     // A quest step may have taken it, and leaving the party forgets it.
