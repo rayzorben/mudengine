@@ -125,6 +125,9 @@ export type Expectation = (
  */
 type Claim = Expectation & { at: number; probedAt?: number };
 
+/** Where a claim joins the queue: behind what is owed, or ahead of it (`pushFollow`). */
+type QueueEnd = 'ahead' | 'behind';
+
 /** A typed `sys go` still owed its room: its claim, and the echoes since it went (`Expectations.go`). */
 type TypedGo = { claim: Claim; echo: EchoSince };
 
@@ -785,23 +788,48 @@ export class Expectations {
   }
 
   /**
-   * A move this character did not type — the walker's hinted step, a typed
-   * text exit the realm data knows, ` -- Following your Party leader north --`.
-   * The same push as a typed direction, so the resolver gets the same signal.
+   * A move the command table does not model: the walker's hinted step, a typed
+   * text exit the realm data knows. The same push as a typed direction, so the
+   * resolver gets the same signal. A party follow is `pushFollow`.
    */
   pushMove(direction: Direction, command: string | null = null): void {
+    this.move(direction, command?.trim().toLowerCase() ?? null, 'behind');
+  }
+
+  /**
+   * ` -- Following your Party leader north --`: the server walked this
+   * character after its leader, and prints the room straight after the line,
+   * ahead of whatever it still owes this character's own commands. So the
+   * claim goes to the head, where that room takes it. Queued behind, it was
+   * answered by the room an Enter still owed (`sn`, Enter, `i`, `party`, Enter
+   * after a fight, answered a second apart), every room after was credited one
+   * claim behind, and the one left over kept auto-combat from attacking until
+   * the write-off: Entreri sat out two fights the party was in (issue 30,
+   * `debug-entreri-2026-12-23`, 21:33:24 and 21:34:03). Its hole: a follow
+   * line whose room never completes leaves its claim at the head, out of send
+   * order, where it takes the next reprint and stops `answeredInOrder` short
+   * until the write-off. No log shows one.
+   */
+  pushFollow(direction: Direction): void {
+    this.move(direction, null, 'ahead');
+  }
+
+  private move(direction: Direction, command: string | null, where: QueueEnd): void {
     this.looking = [];
     this.unmodelled = null;
-    this.push({ kind: 'move', direction, command: command?.trim().toLowerCase() ?? null });
+    this.push({ kind: 'move', direction, command }, where);
   }
 
   /** Stamped here, so no caller can queue a claim with no clock on it. */
-  private push(expectation: Expectation): Claim {
+  private push(expectation: Expectation, where: QueueEnd = 'behind'): Claim {
     const claim: Claim = { ...expectation, at: Date.now() };
-    this.pending.push(claim);
+    if (where === 'ahead') this.pending.unshift(claim);
+    else this.pending.push(claim);
     // A queue this deep means the client has already lost track; keeping more
-    // would only make it wrong for longer.
-    if (this.pending.length > tuning().parse.maxPendingMoves) this.pending.shift();
+    // would only make it wrong for longer. The oldest goes, never this one.
+    if (this.pending.length > tuning().parse.maxPendingMoves) {
+      this.pending.splice(where === 'ahead' ? 1 : 0, 1);
+    }
     return claim;
   }
 

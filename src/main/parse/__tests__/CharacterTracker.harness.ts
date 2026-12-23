@@ -2,7 +2,9 @@
  * Helpers for the CharacterTracker tests.
  */
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
+import zlib from 'node:zlib';
 import { WorldGraph } from '../../world/WorldGraph';
 import type { FightSink } from '../../../shared/fights';
 import { CharacterTracker } from '../CharacterTracker';
@@ -29,8 +31,11 @@ export const TUNING = DEFAULT_INTERNAL.tuning;
  * the real classifier, because what a line *is* depends on the command before
  * it.
  */
-/** A line, a command this character typed, or a pause in the stream. */
-export type Step = string | { send: string } | { wait: number };
+/**
+ * A line, a command this character typed, a bare Enter the session sent
+ * (`observeReread`, as `SessionManager` files one), or a pause in the stream.
+ */
+export type Step = string | { send: string } | { reread: true } | { wait: number };
 
 /**
  * The names off a room's occupant list.
@@ -118,6 +123,10 @@ export function play(
         clock += step.wait;
         continue;
       }
+      if ('reread' in step) {
+        tracker.observeReread();
+        continue;
+      }
       // On the lines' own clock, so a `wait` ages a command as it ages a line.
       tracker.observeCommand(step.send, 1_700_000_000_000 + seq + clock);
       classifier.observeCommand(step.send);
@@ -145,6 +154,20 @@ export function play(
  */
 export const realmFile = path.resolve('resources/world/paradigm.jsonl.gz');
 export const realm = fs.existsSync(realmFile) ? WorldGraph.load(realmFile) : null;
+
+/** A hand-made world of these room rows, written to a throwaway file and loaded as the client loads one. */
+export function worldOf(rows: readonly object[]): WorldGraph {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'mudengine-world-'));
+  const file = path.join(dir, 'rooms.jsonl.gz');
+  const header = JSON.stringify({ v: 1, source: 'test', rooms: rows.length, generatedAt: 'x' });
+  fs.writeFileSync(
+    file,
+    zlib.gzipSync([header, ...rows.map((row) => JSON.stringify(row))].join('\n') + '\n')
+  );
+  const graph = WorldGraph.load(file);
+  fs.rmSync(dir, { recursive: true, force: true });
+  return graph;
+}
 
 /**
  * A lore that answers from a table and records what it is told.

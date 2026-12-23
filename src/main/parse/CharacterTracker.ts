@@ -2324,14 +2324,14 @@ export class CharacterTracker {
 
       /*
        * The server walked this character after its leader: a room reached by a
-       * *move* no typed command asked for, so a typed direction's expectation
-       * is pushed, and a relayed `Sneaking...` becomes this move's receipt.
+       * *move* no typed command asked for, so its claim goes ahead of what is
+       * still owed (`pushFollow`), and a relayed `Sneaking...` is its receipt.
        */
       case 'party-follows': {
         const direction = MOVE_COMMANDS[g['direction']?.trim().toLowerCase() ?? ''];
         this.stealth.followed(block.at);
         if (!direction) return null;
-        this.expect.pushMove(direction);
+        this.expect.pushFollow(direction);
         return null;
       }
 
