@@ -161,7 +161,7 @@ const CEILINGS: Readonly<Record<string, number>> = {
   // Lowered by the Loops modal's Add To chips, removed (2026-12-07).
   // Lowered by the route panel's comment, condensed as its second read came (2026-12-11).
   // Held as the rail took the panes for its tab keys, by the rail splitter's comment condensed (2026-12-21).
-  'src/renderer/src/App.tsx': 1403,
+  'src/renderer/src/App.tsx': 1401,
   // Lowered by the sneak before each step, out whole (`walk/Sneak.ts`), and by
   // the move timing, out whole (`walk/StepTimes.ts`, todo 00).
   // Lowered by the fight hold's comment, condensed as `FoughtPath` came (2026-10-10).
@@ -184,7 +184,7 @@ const CEILINGS: Readonly<Record<string, number>> = {
   // Held as the button moved to the heading, by the close glyph's comment condensed (2026-11-30).
   // Lowered by the settings cleanup's shared footer, nav and realm rail (ui_cleanup, 2026-11-30).
   // Lowered by the form's edit, out to `lib/characterForm.ts` as the File Name came to follow the Name (2026-12-06).
-  'src/renderer/src/components/SettingsScreen.tsx': 1200,
+  'src/renderer/src/components/SettingsScreen.tsx': 1195,
   // Out of the screen whole (741), so it may not grow back into a monolith;
   // lowered by its login rows, shared with the realm's form (811), and by the
   // rest and meditate fields, shared with the options page (825), and the

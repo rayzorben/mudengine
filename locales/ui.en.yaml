@@ -2027,9 +2027,6 @@ terminal:
     copyLink: Copy link
     paste: Paste
     recentFailed: 'Could not list the recent rooms and loops: {message}'
-  # The gear on a line about something the client decided on its own (todo 119).
-  decision:
-    title: Open the settings behind this line
   # A plain Enter the window saw and this console never sent (todo 00): where
   # the caret was, and the key's code, which tells an input method (229) apart.
   enterNotTaken: 'That Enter did not reach the game: the cursor was in {where} (key code {code}).'
@@ -7713,7 +7710,6 @@ settings:
   nav:
     character: Which character
     find: Find a setting
-    findDecision: Settings behind that line
     findNone: No setting matches.
     label: Settings sections
     realm: Which realm

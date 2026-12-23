@@ -8,7 +8,7 @@ import type { WardRule } from '@shared/world';
 import type { SettingPath } from '@shared/decisionSettings';
 
 export interface PotionListProps {
-  /** The setting the list edits whole, for a console line's gear (todo 119). */
+  /** The setting the list edits whole, for Compare Recommended Settings. */
   setting?: SettingPath;
   potions: readonly PotionRule[];
   /**

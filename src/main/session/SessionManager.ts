@@ -3,7 +3,7 @@
  * bounded diagnostic log. Everything it publishes goes through a sink supplied
  * by the caller, so it has no direct dependency on Electron's IPC.
  */
-import { CommandQueue, type Intent } from '../automation/CommandQueue';
+import { CommandQueue } from '../automation/CommandQueue';
 import { Routines } from '../automation/Routines';
 import { LoginLearner } from '../automation/LoginLearner';
 import type { LearnedLoginRecord } from '../../shared/loginLearning';
@@ -734,7 +734,7 @@ export class SessionManager {
         // apart. See `Intent.secret`.
         const reported = this.publisher.reportable(command, intent.secret === true);
         this.sink.command?.(reported, 'automation');
-        this.noteSent(command, 'automation', intent.decision);
+        this.noteSent(command, 'automation');
         this.publisher.recordSent({
           at: Date.now(),
           command: reported,
@@ -2197,9 +2197,9 @@ export class SessionManager {
    * FIFO the first quiet command never reached its head — captured by the
    * smoke run, whose fake host answered `rm` and watched the console show it.
    */
-  private noteSent(command: string, from: 'user' | 'automation', kind?: Intent['decision']): void {
+  private noteSent(command: string, from: 'user' | 'automation'): void {
     if (this.tracker.current.phase !== 'in-game') return;
-    this.feed.sent(command, from, kind);
+    this.feed.sent(command, from);
     this.chest.sent(command, this.tracker.current);
   }
 

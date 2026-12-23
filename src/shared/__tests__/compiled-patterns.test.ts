@@ -66,7 +66,7 @@ const BUILT_ONCE: Record<string, { count: number; because: string }> = {
     because:
       'the stamp pattern is built from `STAMP_OSC` so the number main writes and the one ' +
       '`unstamped` removes cannot drift (todo 25, 2026-10-07), and the payload `stampAt` ' +
-      'reads from the same grammar (todo 119, 2026-10-14); the line id from `LINE_OSC` ' +
+      'reads from the same grammar (2026-10-14); the line id from `LINE_OSC` ' +
       'for the same reason (todo 143, 2026-10-16); module-level'
   },
   'src/shared/statline.ts': {

@@ -561,7 +561,6 @@ export default function App() {
     close: closeSettings,
     openSettings,
     editCharacter,
-    openSetting,
     newCharacter,
     manageServers,
     editGlobal,
@@ -1103,7 +1102,6 @@ export default function App() {
                   onInput={handleInput}
                   onInspect={inspect}
                   onChooseRoom={chooseRoomNamed}
-                  onSetting={openSetting}
                   recentMenu={recentMenu}
                   onResize={handleResize}
                   onSelectPlayer={selectPlayer}

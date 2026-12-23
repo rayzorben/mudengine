@@ -19,7 +19,6 @@ import {
   focusPath,
   gone,
   hostSays,
-  jumpToLatest,
   liveSockets,
   painted,
   paletteReady,
@@ -27,8 +26,7 @@ import {
   readUntil,
   shown,
   sleep,
-  waitFor,
-  wheelAt
+  waitFor
 } from './harness.mjs';
 
 // ------------------------------------------------------ assert: renderer side
@@ -418,64 +416,8 @@ check(
   trace.slice(0, 160)
 );
 
-/*
- * The same probe is a decision the client made on its own, so its echo carries
- * a gear that opens the setting behind it (todo 119). On Enter Realm is drawn
- * only on the Global page, so the press also proves the screen moves on to
- * the page that holds it when the character's draws none.
- *
- * The notice is written before the opening's 200-odd filler lines, and a
- * decoration exists in the DOM only while its row is on screen, so once the
- * filler is painted the gear is gone with its row. Looked for before then, it
- * passed; after, it failed (measured 2026-12-05: the notice on buffer line
- * 11, the viewport from line 219). The check wheels the console up to it,
- * as a player would.
- */
-const ENTRY_GEAR = `${SHOWN_CELL} .terminal-decision[data-decision="enter-realm-batch"]`;
-// The opening painted to its bank row, the last but one, so the filler is above the notice.
+// The opening painted to its bank row, the last but one, which the checks below look for.
 await shown(`${SHOWN_CELL} .terminal-mark[data-mark="bank"]`);
-await waitFor(async () => {
-  if (await evaluate(`!!document.querySelector('${ENTRY_GEAR}')`)) return true;
-  await wheelAt(`${SHOWN_CELL} .xterm-screen`, -120);
-  return false;
-}, 150);
-check(
-  await evaluate(`!!document.querySelector('${ENTRY_GEAR}')`),
-  "the realm-entry probe's echo carries a gear",
-  await evaluate(
-    `JSON.stringify([...document.querySelectorAll('.terminal-decision')].map((g) => g.dataset.decision))`
-  )
-);
-await evaluate(`document.querySelector('${ENTRY_GEAR}')?.click()`);
-await waitFor(async () =>
-  evaluate(
-    `!!document.querySelector('.settings-form [data-setting="automation.onEnterRealm"][data-search="hit"]')`
-  )
-);
-check(
-  await evaluate(
-    `!!document.querySelector('.settings-form [data-setting="automation.onEnterRealm"][data-search="hit"]')`
-  ),
-  'and pressing it opens the settings on that setting, marked',
-  await evaluate(
-    `JSON.stringify([...document.querySelectorAll('.settings-form [data-search="hit"]')].map((f) => f.dataset.setting))`
-  )
-);
-check(
-  /^(INPUT|SELECT|TEXTAREA)/.test(await focusPath()),
-  'and the caret is in that setting, not left in the console',
-  await focusPath()
-);
-// Back on Characters, which is where the shortcut opens the screen next, then closed.
-await evaluate(
-  `[...document.querySelectorAll('.settings .crumb')].find((b) => ${copyWhole('settings.crumbs.characters')}.test(b.innerText.trim()))?.click()`
-);
-await evaluate(
-  `document.querySelector('.settings button[aria-label=${JSON.stringify(copy('settings.dialog.closeAria'))}]')?.click()`
-);
-check(await gone('.settings'), 'and it closes');
-// Back to the newest line, where the bank's row below is looked for.
-await jumpToLatest(SHOWN_CELL);
 
 /*
  * A room's glyph and buttons after the line is on screen (todo 143). Both are

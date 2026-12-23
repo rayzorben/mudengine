@@ -45,24 +45,20 @@ import { useCharacterRealm, type CharacterRealmLoaders } from '../hooks/useChara
 import { useSettingsPanel } from '../hooks/useSettingsPanel';
 import { useSettingsFind } from '../hooks/useSettingsFind';
 import { useSettingsCaret } from '../hooks/useSettingsCaret';
-import { useDecisionPage } from '../hooks/useDecisionPage';
 import { asProfileId, type GlobalDraft, type ProfileDraft, type ServerDraft } from '@shared/drafts';
 import type { Loop, ScopedLoop } from '@shared/loops';
 import type { SessionId, SettingsSnapshot } from '@shared/ipc';
 import { DEFAULT_CONFIG } from '@shared/config';
 import { errorMessage, sameJson } from '@shared/values';
 import { NO_SHEET, type LiveSheet } from '../lib/liveSheet';
-import { doorFocus, doorTarget, type SettingsDoor } from '../lib/settingPlaces';
 
 export interface SettingsScreenProps extends CharacterRealmLoaders {
   open: boolean;
   /**
    * Which character to open on: a profile id, {@link SETTINGS_NEW_CHARACTER},
-   * a decision's settings (`SettingsFocus`, todo 119), or `null` for wherever
-   * it was left. Held as state by the caller, since a new object each render
-   * would rerun the opening effect (a refused save once flashed and vanished).
+   * or `null` for wherever it was left. Held as state by the caller.
    */
-  openAt?: SettingsDoor;
+  openAt?: string | null;
   /**
    * What a character's percentage thresholds are percentages *of*, and the
    * figures that say which way pick locks and meditate go (todo 50).
@@ -280,7 +276,7 @@ export default function SettingsScreen({
   const panel = useSettingsPanel();
   const firstFieldRef = useRef<HTMLInputElement>(null);
   const body = useRef<HTMLDivElement>(null);
-  const find = useSettingsFind(body, doorFocus(openAt), open);
+  const find = useSettingsFind(body, open);
 
   /**
    * Puts a form on screen without making it a step.
@@ -383,7 +379,7 @@ export default function SettingsScreen({
         loadForm(emptyForm(next.servers, next.global));
         return;
       }
-      const asked = next.characters.find((e) => e.id === doorTarget(openAt));
+      const asked = next.characters.find((e) => e.id === openAt);
       if (asked) {
         setTab('characters');
         setSelected(asked.id);
@@ -422,7 +418,7 @@ export default function SettingsScreen({
     if (found) loadForm(formOf(found));
   }, [open, selected, form, snapshot]);
 
-  const nameFirst = selected === NEW_CHARACTER || doorFocus(openAt) !== null;
+  const nameFirst = selected === NEW_CHARACTER;
   useSettingsCaret(open ? `${tab}:${selected}` : null, body, firstFieldRef, nameFirst);
 
   // Follows the snapshot the same way the character form does, and stands down
@@ -653,7 +649,6 @@ export default function SettingsScreen({
     },
     [snapshot, loadGlobalForm]
   );
-  useDecisionPage(doorFocus(openAt), body, tab, selected, openGlobal);
 
   /** Whichever form is on screen: its way back, and how its saving is going. */
   const active = useMemo(() => {

@@ -1,7 +1,7 @@
 /**
  * A notice sink for a module under test: each line it said and the decision
  * the line reports (todo 119), index for index, so a test can assert the
- * gear icon's settings beside the words.
+ * kind the capture records beside the words.
  */
 import type { DecisionKind, NoticeSink } from '../../../shared/decisionSettings';
 

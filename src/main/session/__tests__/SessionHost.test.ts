@@ -215,8 +215,7 @@ describe('SessionHost', () => {
     expect(() => host?.ensure('soul')).not.toThrow();
     expect(notices).toContainEqual({
       session: 'soul',
-      message: t('extensions.failed', { name: 'broken', hook: 'session', error: 'no start' }),
-      decision: { kind: 'extension-load', at: expect.any(Number) }
+      message: t('extensions.failed', { name: 'broken', hook: 'session', error: 'no start' })
     });
   });
 
@@ -747,8 +746,7 @@ describe('a character low on lives', () => {
     expect(state.phase).toBe('idle');
     expect(notices).toContainEqual({
       session: 'thorn',
-      message: t('session.lowLives.held', { lives: 2, floor: 2 }),
-      decision: { kind: 'low-lives', at: expect.any(Number) }
+      message: t('session.lowLives.held', { lives: 2, floor: 2 })
     });
   });
 
@@ -828,8 +826,7 @@ describe('a character low on lives', () => {
     expect(held.get('thorn')?.manager.state.phase).toBe('idle');
     expect(notices).toContainEqual({
       session: 'thorn',
-      message: t('session.lowLives.stayed'),
-      decision: { kind: 'low-lives', at: expect.any(Number) }
+      message: t('session.lowLives.stayed')
     });
   });
 

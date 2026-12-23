@@ -130,8 +130,8 @@ export interface Intent {
   /** Free-text note, for the decision trace. */
   reason?: string;
   /**
-   * The decision this command carries out, where a setting made it: the
-   * console hangs a gear off its echo that opens those settings (todo 119).
+   * The decision this command carries out, where a setting made it: a login
+   * step is told from a typed line by it, and an opener by its own kind.
    */
   decision?: DecisionKind;
   /**

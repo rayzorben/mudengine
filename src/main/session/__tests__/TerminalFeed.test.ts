@@ -881,33 +881,6 @@ describe('a time on the status line and on no other row', () => {
   });
 });
 
-describe("an automated command's echo names the decision it carried out (todo 119)", () => {
-  const STATUS = '[HP=34/MA=12]:';
-  const GEAR = stampOf(7, 'found-gear-wear');
-
-  it('on the row of a prompt and echo that arrive as one line', () => {
-    const h = harness(['rm']);
-    h.feed.sent('dance', 'automation', 'found-gear-wear');
-    expect(h.timed.chunk(`${STATUS}dance\r\n`)).toBe(`${GEAR}${STATUS}dance\r\n`);
-  });
-
-  it('on the standing prompt row its echo is painted on, and not on the next prompt', () => {
-    const h = harness(['rm']);
-    h.timed.chunk(STATUS);
-    h.timed.flush();
-    h.feed.sent('dance', 'automation', 'found-gear-wear');
-    expect(h.timed.chunk(`dance\r\nNorth Road\r\n${STATUS}`)).toBe(
-      `${GEAR}dance\r\nNorth Road\r\n${TIME}${STATUS}`
-    );
-  });
-
-  it('never on a command that carried no decision', () => {
-    const h = harness(['rm']);
-    h.feed.sent('dance', 'automation');
-    expect(h.timed.chunk(`${STATUS}dance\r\n`)).toBe(`${TIME}${STATUS}dance\r\n`);
-  });
-});
-
 describe('whether a chunk leaves the cursor at the prompt (todo 20261104-1915-01)', () => {
   it('says so for a chunk ending on a status line, and not once anything follows it', () => {
     const h = harness();

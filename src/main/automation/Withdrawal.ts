@@ -32,7 +32,7 @@ export interface WithdrawalAsk {
   /** How long `bank` and then `withdraw` each have to be answered. */
   answerMs: number;
   expiresMs: number;
-  /** The decision both commands are, for their echoes' gear icon; omitted where the player started it. */
+  /** The decision both commands are; omitted where the player started it. */
   decision?: DecisionKind;
 }
 

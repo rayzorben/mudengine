@@ -45,8 +45,8 @@ export interface FormFieldProps {
    */
   name: string;
   /**
-   * The setting the field edits, where a decision the client makes on its own
-   * reads it: a console line's gear finds the field by it (todo 119).
+   * The setting the field edits: Compare Recommended Settings finds the field
+   * by it (`lib/sanePlaces.ts`).
    */
   setting?: SettingPath;
   /** The one sentence behind the mark. See `docs/terminology.md` §1. */

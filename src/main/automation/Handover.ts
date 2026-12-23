@@ -40,7 +40,7 @@ export interface HandoverAsk {
   reason(item: string): string;
   /** The verb puts the item in the pack (`buy`) rather than taking it out. */
   receives?: boolean;
-  /** The decision each verb is, for its echo's gear icon; omitted where the player started it. */
+  /** The decision each verb is; omitted where the player started it. */
   decision?: DecisionKind;
   confirmMs?: number;
   /** The first verb the pack does not confirm ends it, the rest `unsent`: a full pack refuses every `get` after. */

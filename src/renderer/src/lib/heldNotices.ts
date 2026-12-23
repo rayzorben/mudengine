@@ -12,16 +12,15 @@
  * tab leaves this window is dropped; its later notices go to the window that
  * has the tab now.
  */
-import type { Notice, NoticeDecision, SessionId } from '@shared/ipc';
+import type { Notice, SessionId } from '@shared/ipc';
 
 /** One character's console, as far as a notice needs it. */
 export interface NoticeConsole {
-  notice(message: string, decision?: NoticeDecision): void;
+  notice(message: string): void;
 }
 
-/** Prints one notice, with the decision it reports where it reports one. */
-const print = (to: NoticeConsole, { message, decision }: Notice): void =>
-  to.notice(message, decision);
+/** Prints one notice. */
+const print = (to: NoticeConsole, { message }: Notice): void => to.notice(message);
 
 export interface HeldNotices {
   /** Prints the notice where it belongs, or keeps it until that console is there. */

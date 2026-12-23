@@ -1,9 +1,9 @@
 /**
  * Which settings govern each decision the client makes on its own (todo 118).
  *
- * One home for the fact, so a line the client writes about a decision and the
- * setting behind it cannot drift apart: the terminal's gear icon (todo 119)
- * opens these paths. Every decision is also under the master switch,
+ * One home for the fact: each kind is recorded with the line it reports in
+ * the capture, and the table says what setting or rule stands behind it.
+ * Every decision is also under the master switch,
  * `automation.enabled`, which no entry repeats. See `mudengine-automation`.
  */
 import type { AppConfig, Server } from './config';
@@ -782,7 +782,7 @@ export type DecisionKind = keyof typeof DECISION_SETTINGS;
 
 /**
  * Where a module says a line in the console, naming the decision it reports
- * where the client made one on its own: the line then carries a gear (todo 119).
+ * where the client made one on its own: the capture records the kind with it.
  */
 export type NoticeSink = (message: string, decision?: DecisionKind) => void;
 
@@ -822,54 +822,4 @@ export function isPrinted(decision: DecisionKind | undefined): boolean {
 export function settingsOf(kind: DecisionKind): readonly SettingPath[] {
   const row: DecisionSettings = DECISION_SETTINGS[kind];
   return Array.isArray(row) ? (row as readonly SettingPath[]) : [];
-}
-
-/** The kind `text` names, or null for anything else: a kind crosses to the console as text. */
-export function asDecisionKind(text: string): DecisionKind | null {
-  return Object.hasOwn(DECISION_SETTINGS, text) ? (text as DecisionKind) : null;
-}
-
-/** A setting some decision reads: what a console line's gear can open. */
-export type GoverningPath = Extract<
-  (typeof DECISION_SETTINGS)[DecisionKind],
-  readonly unknown[]
->[number];
-
-/**
- * The settings a decision reads that have no field on any settings page, only
- * a line in a file (user, 2026-10-14, todo 119: no gear for these). A line
- * whose settings are all here has no gear; `setting-fields.test.ts` holds the
- * list to the fields the pages draw.
- */
-export const FIELDLESS_SETTINGS: Readonly<Partial<Record<GoverningPath, string>>> = {
-  'automation.rules': 'a list of guard expressions in the options file only (2026-10-14)',
-  'automation.events': 'a list of guard expressions in the options file only (2026-10-14)',
-  'automation.safety.retreat.cooldownMs': 'a line in the options file only (2026-10-14)',
-  'loop.stops': "a loop's file, drawn on the loop builder card, not a settings page (2026-10-14)",
-  'loop.bounce': "a loop's file, drawn on the loop builder card, not a settings page (2026-10-14)",
-  'loop.linger': "a loop's file, drawn on the loop builder card, not a settings page (2026-10-14)",
-  'loop.every': "a line in a loop's file only (2026-10-14)",
-  'loop.rest': "a stop option in a loop's file (2026-12-12)",
-  'loop.attack': "a stop option in a loop's file (2026-12-12)",
-  'loop.stopBefore': "a stop option in a loop's file (2026-12-12)",
-  'loop.commands': "a stop option in a loop's file (2026-12-12)",
-  'loop.stash': "a stop option in a loop's file (2026-12-12)",
-  'loop.avoid': "a list in a loop's file (2026-12-12)",
-  'loop.byRefill': "a switch on the loop builder card and in a loop's file (2026-12-20)",
-  'automation.stash.items': 'a list of rows, not a field (2026-12-12)',
-  'automation.stash.coinsUpTo': 'beside the stash list, not on a settings page (2026-12-12)',
-  'automation.sell.items': "a list of rows set on an item's panel, not a field (2026-12-13)",
-  'automation.health.autoRest':
-    "the toolbar's switch, put back on at each walk, loop and connection (2026-10-16)",
-  filters: "a list on the Global page's Rewrites section, drawn as rows, not a field (2026-12-11)"
-};
-
-/** The settings behind `kind` that a settings page draws a field for. */
-export function fieldSettingsOf(kind: DecisionKind): readonly SettingPath[] {
-  return settingsOf(kind).filter((path) => !Object.hasOwn(FIELDLESS_SETTINGS, path));
-}
-
-/** Whether a line about `kind` has a gear: some setting behind it has a field. */
-export function hasSettingField(kind: DecisionKind): boolean {
-  return fieldSettingsOf(kind).length > 0;
 }

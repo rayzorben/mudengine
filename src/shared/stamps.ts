@@ -4,14 +4,12 @@
  * A chunk carries a private OSC sequence holding its epoch ms where a status
  * line row gets its time, and one holding `-` where text overwrites a timed
  * row, so the backscroll, written from the same text, keeps the times too and
- * a replayed page draws what the live console did (todos 25, 27). A row the
- * client wrote about a decision of its own also names the decision's kind
- * after the time, for the console's gear (todo 119). xterm drops an OSC no
- * handler claims, so a console that does not read it shows nothing.
+ * a replayed page draws what the live console did (todos 25, 27). xterm
+ * drops an OSC no handler claims, so a console that does not read it shows
+ * nothing.
  * A marked line carries its id the same way, in `LINE_OSC` (todo 143).
  * `mudengine-session` › *A status line's time rides in the painted text*.
  */
-import { asDecisionKind, type DecisionKind } from './decisionSettings';
 import type { LineId, StreamChunk } from './types';
 
 /** The OSC number. Unassigned by xterm and by the terminals this family targets. */
@@ -24,8 +22,12 @@ const LINE_STAMP = new RegExp(`\\x1b\\]${LINE_OSC};([0-9a-z]+\\.[0-9a-z]+)\\x07`
 const LINE_ID = /^[0-9a-z]+\.[0-9a-z]+$/;
 
 const STAMP_OPEN = `\x1b]${STAMP_OSC};`;
-/** A time's payload: epoch ms, then the decision the row reports where it names one. */
-const TIMED = '(\\d+)(?:;([a-z-]+))?';
+/**
+ * A time's payload: epoch ms. Backscroll written before 2026-12-22 names a
+ * decision's kind after it, for the console's gear that is gone; it is read
+ * and ignored until those pages have rolled out of the backscroll.
+ */
+const TIMED = '(\\d+)(?:;[a-z-]+)?';
 const STAMP = new RegExp(`\\x1b\\]${STAMP_OSC};(?:${TIMED}|-)\\x07`, 'g');
 const TIMED_PAYLOAD = new RegExp(`^${TIMED}$`);
 /** The payload that takes the time off the row it lands on. */
@@ -37,17 +39,17 @@ export type RowTime = 'time' | 'clear';
 /** A painted chunk with where its rows' times go, before they are written into its text. */
 export interface TimedChunk extends StreamChunk {
   /** Ascending offsets into `text`. Absent on a chunk that times no row. */
-  times?: ReadonlyArray<{ offset: number; put: RowTime; decision?: DecisionKind }>;
+  times?: ReadonlyArray<{ offset: number; put: RowTime }>;
   /** Ascending offsets of the marked lines' starts, with their ids. Absent on a chunk with none. */
   lines?: ReadonlyArray<{ offset: number; id: LineId }>;
 }
 
-/** What a stamp says about its row: its time and the decision written on it, or that it was cleared. */
-export type RowStamp = { at: number; decision: DecisionKind | null } | 'clear';
+/** What a stamp says about its row: its time, or that it was cleared. */
+export type RowStamp = { at: number } | 'clear';
 
-/** The sequence for one instant, naming the decision the row is about where it is about one. */
-export function stampOf(at: number, decision?: DecisionKind): string {
-  return `${STAMP_OPEN}${Math.trunc(at)}${decision === undefined ? '' : `;${decision}`}\x07`;
+/** The sequence for one instant. */
+export function stampOf(at: number): string {
+  return `${STAMP_OPEN}${Math.trunc(at)}\x07`;
 }
 
 /** The sequence that takes the time off the row it lands on. */
@@ -67,7 +69,7 @@ export function stampChunk(chunk: TimedChunk): StreamChunk {
     ...(lines ?? []).map(({ offset, id }) => ({ offset, text: lineIdOf(id) })),
     ...(times ?? []).map((time) => ({
       offset: time.offset,
-      text: time.put === 'time' ? stampOf(chunk.at, time.decision) : clearOf()
+      text: time.put === 'time' ? stampOf(chunk.at) : clearOf()
     }))
   ].sort((a, b) => a.offset - b.offset);
   if (written.length === 0) return rest;
@@ -132,8 +134,5 @@ export function stampAt(payload: string): RowStamp | null {
   const parts = TIMED_PAYLOAD.exec(payload);
   if (parts === null) return null;
   const at = Number(parts[1]);
-  if (!Number.isSafeInteger(at)) return null;
-  if (parts[2] === undefined) return { at, decision: null };
-  const decision = asDecisionKind(parts[2]);
-  return decision === null ? null : { at, decision };
+  return Number.isSafeInteger(at) ? { at } : null;
 }

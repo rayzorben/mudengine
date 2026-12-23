@@ -13,8 +13,7 @@ import { linkAt } from '../lib/linkify';
 import { t } from '../lib/i18n';
 import { measurePitch, whenFontArrives } from '../lib/fonts';
 import type { TerminalConfig } from '@shared/config';
-import type { DecisionKind } from '@shared/decisionSettings';
-import type { BackscrollPage, NoticeDecision } from '@shared/ipc';
+import type { BackscrollPage } from '@shared/ipc';
 import type { TerminalPalette } from '@shared/themes';
 import type {
   EnterPlace,
@@ -32,7 +31,7 @@ import { typedLineDraw, typedLineSurface } from '../lib/typedLineDraw';
 import type { NameIndex, SpanHit } from '../lib/names';
 import type { Box } from '../lib/menu';
 import { anchorRect, type PopoverAnchor } from '../lib/popover';
-import { DECISION_GLYPH, MARK_GLYPH } from './marks';
+import { MARK_GLYPH } from './marks';
 import { SGR_RESET } from '@shared/template';
 import { sliceLines } from '../lib/chunks';
 import { tuning } from '../lib/tuning';
@@ -74,8 +73,8 @@ export interface TerminalHandle {
    * worse than losing it: the reader cannot tell where one ends.
    */
   reset(): void;
-  /** Print an engine message inline, in the game's own visual language; a decision gets its gear. */
-  notice(message: string, decision?: NoticeDecision): void;
+  /** Print an engine message inline, in the game's own visual language. */
+  notice(message: string): void;
   jumpToLatest(): void;
   focus(): void;
   /** Find in the backscroll. Empty query clears the highlight. */
@@ -155,8 +154,6 @@ export interface TerminalViewProps {
   onAct?(action: TerminalActionName): void;
   /** A rewrite's `{item.action.autoDrop}` pressed: the item, on or off the auto-drop list. */
   onAutoDrop?(press: AutoDropPress): void;
-  /** A line's gear clicked: the settings behind the decision it reports (todo 119). */
-  onSetting?(decision: DecisionKind): void;
   /**
    * The rows under Copy and Paste: the recent rooms and loops (todo 28). Asked
    * when the menu opens. Never rejects: `useRecentMenu` reports a failed ask
@@ -217,7 +214,6 @@ export default function TerminalView({
   onChooseRoom,
   onAct,
   onAutoDrop,
-  onSetting,
   recent,
   reportSize = true,
   settings,
@@ -312,7 +308,6 @@ export default function TerminalView({
     onChooseRoom,
     onAct,
     onAutoDrop,
-    onSetting,
     onEdge
   });
   handlers.current = {
@@ -328,7 +323,6 @@ export default function TerminalView({
     onChooseRoom,
     onAct,
     onAutoDrop,
-    onSetting,
     onEdge
   };
 
@@ -479,10 +473,7 @@ export default function TerminalView({
     // The terminal answers no query a server sends and turns on no reporting
     // mode: xterm's answer would be typed into the game (todo 832).
     silenceQueries(term);
-    stampsRef.current = drawStamps(term, {
-      glyph: DECISION_GLYPH,
-      open: (decision) => handlers.current.onSetting?.(decision)
-    });
+    stampsRef.current = drawStamps(term);
     const marks = drawMarks(term, {
       glyph: (icon) => MARK_GLYPH[icon],
       send: (command) => handlers.current.onInput?.(`${command}\r`),
@@ -1036,10 +1027,10 @@ export default function TerminalView({
      * notices raised in one turn would all read the cursor as it was before
      * any of them. Where the bytes go is `screenNotices`'s.
      */
-    const postNotice = (message: string, decision?: NoticeDecision): void => {
+    const postNotice = (message: string): void => {
       notices.expect();
       const typing = typed.lift();
-      writer.settled(() => notices.notice(message, decision));
+      writer.settled(() => notices.notice(message));
       typed.moved();
       if (typing) typed.settle();
     };

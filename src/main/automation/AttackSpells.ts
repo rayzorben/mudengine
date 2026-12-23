@@ -66,7 +66,7 @@ export interface Proposal {
   command: string;
   action: Action;
   reason: string;
-  /** The decision the command carries out, for the gear on its echo (todo 119). */
+  /** The decision the command carries out (todo 119). */
   decision: DecisionKind;
   /** Sent right behind this one, in the same round: the room spell after its precast. */
   then?: Proposal;

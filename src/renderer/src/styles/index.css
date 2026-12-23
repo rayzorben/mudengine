@@ -13704,7 +13704,7 @@ button.shelf-tile:hover {
   list-style: none;
 }
 
-/* Drawn empty so a console's gear can still find the list it edits. */
+/* Drawn empty so Compare Recommended Settings can still find the list it edits. */
 .settings-steps:empty {
   margin: 0;
 }
@@ -20818,7 +20818,7 @@ tr:hover .row-action.worn,
   display: none !important;
 }
 
-/* A field the query named, inside a fieldset shown whole; or a list a console's gear named. */
+/* A field the query named, inside a fieldset shown whole; or a list Compare Recommended Settings named. */
 .settings-form .settings-field[data-search='hit'],
 .settings-form [data-setting][data-search='hit'] {
   background: color-mix(in srgb, var(--accent) var(--tone), transparent);
@@ -22616,21 +22616,6 @@ tr:hover .row-action.worn,
 }
 
 .terminal-stamp[data-covered] {
-  visibility: hidden;
-}
-
-/*
- * The gear on a line about a decision the client made (todo 119): the two
- * rightmost cells, the time beside it moved the gear's two cells and one more
- * left by xterm's own `right` (`timeInset`, todo 156). `right: 0` for the
- * reason `.terminal-stamp` states. A row whose text reaches it hides it, as it
- * hides the time.
- */
-.terminal-decision {
-  right: 0;
-}
-
-.terminal-decision[data-covered] {
   visibility: hidden;
 }
 

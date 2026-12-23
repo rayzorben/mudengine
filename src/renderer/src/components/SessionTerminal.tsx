@@ -16,7 +16,6 @@ import { useReadBack } from '../hooks/useReadBack';
 import { useLocalEcho } from '../hooks/useLocalEcho';
 import { useTypedLine } from '../hooks/useTypedLine';
 import type { AttachSnapshot, SessionId } from '@shared/ipc';
-import type { DecisionKind } from '@shared/decisionSettings';
 import type { TerminalConfig } from '@shared/config';
 import type { QuestRunProgress } from '@shared/quests';
 import type { WalkProgress } from '@shared/walk';
@@ -43,8 +42,6 @@ export interface SessionTerminalProps {
   onSelectSlot?(session: SessionId, slot: string, at: PopoverAnchor): void;
   /** A room's name clicked in the console: the route panel, on the room the line was printed for when known. */
   onChooseRoom?(name: string, room: RoomReference | null): void;
-  /** A line's gear clicked: the settings behind that decision, for this character (todo 119). */
-  onSetting?(session: SessionId, decision: DecisionKind): void;
   /** This character's recent rooms and loops, for the right-click menu (`useRecentMenu`). */
   recentMenu?(session: SessionId): Promise<MenuItem[]>;
   /** Whether a pane is currently showing this character. */
@@ -124,7 +121,6 @@ function SessionTerminal({
   onSelectGang,
   onSelectSlot,
   onChooseRoom,
-  onSetting,
   recentMenu,
   run,
   walk,
@@ -202,9 +198,9 @@ function SessionTerminal({
        */
       onHandle(session, {
         ...handle,
-        notice: (message, decision) => {
-          if (!attached.current) pending.current.push((to) => to.notice(message, decision));
-          else if (missedRef.current?.owed() !== true) handle.notice(message, decision);
+        notice: (message) => {
+          if (!attached.current) pending.current.push((to) => to.notice(message));
+          else if (missedRef.current?.owed() !== true) handle.notice(message);
         },
         ...handOut(handle)
       });
@@ -408,11 +404,6 @@ function SessionTerminal({
     (press: AutoDropPress) => void api.setAutoDrop(session, press.item, press.on),
     [api, session]
   );
-  // A gear opens this terminal's character's settings, for the same reason.
-  const setting = useCallback(
-    (decision: DecisionKind) => onSetting?.(session, decision),
-    [onSetting, session]
-  );
   // The banner's Stop is this terminal's character's run, whichever pane has
   // the keyboard — the same reason `act` binds the session above. A press
   // that takes the control away hands the caret back to the console, as
@@ -447,7 +438,6 @@ function SessionTerminal({
         onChooseRoom={onChooseRoom}
         onAct={act}
         onAutoDrop={autoDrop}
-        onSetting={setting}
         recent={recent}
         onReady={handleReady}
         onResize={resize}

@@ -57,7 +57,7 @@ export interface CollectAsk {
   /** How long the pack has to show a `get`, and how long a queued one stays wanted. */
   collectMs: number;
   expiresMs: number;
-  /** The decision each search and `get` is, for its echo's gear icon; omitted where the player started it. */
+  /** The decision each search and `get` is; omitted where the player started it. */
   decision?: DecisionKind;
 }
 

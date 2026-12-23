@@ -32,7 +32,7 @@ import { saysMore, type CharacterState } from '../../shared/character';
 import { readOffScreen, type AutomationSnapshot } from '../../shared/automation';
 import { RATING_PENDING, type HuntRating } from './huntRater';
 import type { RoomReference } from '../../shared/world';
-import { hasSettingField, isPrinted, type DecisionKind } from '../../shared/decisionSettings';
+import { isPrinted } from '../../shared/decisionSettings';
 import { Backscroll } from './Backscroll';
 import { MarkBook } from './MarkBook';
 import { MARKS_FILE } from './markFile';
@@ -447,13 +447,6 @@ export interface SessionHostOptions {
   notice: (notice: Notice) => void;
 }
 
-/** A character's notice, with the gear for a decision that has a field to open. */
-function noticeOf(session: SessionId, message: string, decision?: DecisionKind): Notice {
-  return decision === undefined || !hasSettingField(decision)
-    ? { session, message }
-    : { session, message, decision: { kind: decision, at: Date.now() } };
-}
-
 export class SessionHost {
   private readonly slots = new Map<SessionId, SessionSlot>();
 
@@ -515,7 +508,7 @@ export class SessionHost {
       floor: () => this.options.lowLives(id),
       automationOn: () => this.options.configFor(id).automation.enabled,
       ask: (ask) => this.options.toAll(Push.lowLives, { session: id, payload: ask }),
-      notice: (message, decision) => this.options.notice(noticeOf(id, message, decision))
+      notice: (message) => this.options.notice({ session: id, message })
     });
 
     const reconnect = new Reconnect({
@@ -528,7 +521,7 @@ export class SessionHost {
       // The rail draws it and the tab's dial acts on it, so a retry armed or
       // called off is a roster change like any other.
       changed: () => this.options.publishRoster(),
-      notice: (message, decision) => this.options.notice(noticeOf(id, message, decision))
+      notice: (message) => this.options.notice({ session: id, message })
     });
 
     /*
@@ -739,7 +732,7 @@ export class SessionHost {
           debug.notice(message);
           // In the capture too: a refusal said only on screen left nothing to read afterwards.
           this.slots.get(id)?.capture?.notice(message, decision);
-          if (isPrinted(decision)) this.options.notice(noticeOf(id, message, decision));
+          if (isPrinted(decision)) this.options.notice({ session: id, message });
         },
         legRefused: (leg) => this.slots.get(id)?.capture?.legRefused(leg),
         learned: (discoveries) =>
@@ -912,7 +905,7 @@ export class SessionHost {
     if (!this.options.configFor(id).ui.partyRecap) return;
     const recap = partyRecap(fight);
     if (recap === null) return;
-    for (const line of recapLines(recap)) this.options.notice(noticeOf(id, line));
+    for (const line of recapLines(recap)) this.options.notice({ session: id, message: line });
   }
 
   /** A character's own aliases, live as soon as written, as a switch is (`switchNow`). */

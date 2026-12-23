@@ -11,7 +11,7 @@ const body = { current: null } as unknown as RefObject<HTMLElement>;
 let find: SettingsFind;
 
 function Probe({ open }: { open: boolean }): null {
-  find = useSettingsFind(body, null, open);
+  find = useSettingsFind(body, open);
   return null;
 }
 

@@ -1,15 +1,12 @@
 /**
  * The settings screen's find field: what is typed, and which sections of the
- * form on screen answer it. `mudengine-settings` › *Find a setting*. A
- * console's gear opens the screen narrowed the same way to the settings
- * behind one decision, the first of them in view, until anything is typed
- * (todo 119).
+ * form on screen answer it. `mudengine-settings` › *Find a setting*. While
+ * Compare Recommended Settings is open, the form is narrowed the same way to
+ * the settings it compares.
  */
-import { useLayoutEffect, useMemo, useState, type RefObject } from 'react';
+import { useLayoutEffect, useState, type RefObject } from 'react';
 
-import { fieldSettingsOf } from '@shared/decisionSettings';
 import { useComparedSettings } from '../lib/comparedSettings';
-import type { SettingsFocus } from '../lib/settingPlaces';
 import {
   applyFieldSet,
   applySettingsSearch,
@@ -20,9 +17,7 @@ import {
 export interface SettingsFind {
   query: string;
   setQuery(query: string): void;
-  /** Narrowed to the settings behind a decision rather than to words. */
-  decision: boolean;
-  /** The query has words or a decision is asked, so the forms draw every section. */
+  /** The query has words or the compare dialog is open, so the forms draw every section. */
   searching: boolean;
   /** The sections shown, in the order drawn; null while not searching. */
   found: readonly string[] | null;
@@ -35,40 +30,18 @@ export interface SettingsFind {
  * @param open The screen is on screen. It stays mounted while closed, so the
  *   words typed are dropped here when it closes.
  */
-export function useSettingsFind(
-  body: RefObject<HTMLElement>,
-  focus: SettingsFocus | null,
-  open: boolean
-): SettingsFind {
-  const [query, setTyped] = useState('');
+export function useSettingsFind(body: RefObject<HTMLElement>, open: boolean): SettingsFind {
+  const [query, setQuery] = useState('');
   const [found, setFound] = useState<readonly string[] | null>(null);
-  // The decision asked for, until the player types; a new door asks again.
-  const [asked, setAsked] = useState(focus);
-  const [door, setDoor] = useState(focus);
-  if (door !== focus) {
-    setDoor(focus);
-    setAsked(focus);
-  }
   // The words belong to one visit: the next character opened shows its whole form.
   const [shown, setShown] = useState(open);
   if (shown !== open) {
     setShown(open);
-    if (!open) setTyped('');
+    if (!open) setQuery('');
   }
   // Compare Recommended Settings reads the whole form while its dialog is open (`lib/sanePlaces.ts`).
-  const compared = useComparedSettings();
-  const fields = useMemo(
-    () => compared ?? (asked === null ? null : fieldSettingsOf(asked.decision)),
-    [asked, compared]
-  );
+  const fields = useComparedSettings();
   const searching = searches(query) || fields !== null;
-  const setQuery = useMemo(
-    () => (next: string) => {
-      setAsked(null);
-      setTyped(next);
-    },
-    []
-  );
 
   useLayoutEffect(() => {
     const root = body.current;
@@ -76,9 +49,6 @@ export function useSettingsFind(
       setFound(null);
       return;
     }
-    // The first setting asked for is brought into view once, when the form holding it is drawn.
-    // Nor under the compare dialog, which holds the caret.
-    let placed = fields === null || compared !== null;
     const run = (): void => {
       const form = root.querySelector('.settings-form');
       const next =
@@ -88,14 +58,6 @@ export function useSettingsFind(
             ? applySettingsSearch(form, query)
             : applyFieldSet(form, fields);
       setFound((was) => (was !== null && was.join() === next.join() ? was : next));
-      const first = placed ? null : form?.querySelector('[data-search="hit"]');
-      if (!first) return;
-      first.scrollIntoView({ block: 'center' });
-      // And the caret with it: the field the screen focuses on opening may be one the narrowing hid.
-      // The control itself, not the hint's button that comes before it in the label.
-      const control = first.querySelector<HTMLElement>('input, select, textarea');
-      (control ?? first.querySelector<HTMLElement>('button:not(.hint-button)'))?.focus();
-      placed = true;
     };
     run();
     if (fields === null) root.querySelector('.settings-form')?.scrollTo({ top: 0 });
@@ -109,10 +71,9 @@ export function useSettingsFind(
       watch.disconnect();
       clearSettingsSearch(root);
     };
-  }, [body, query, searching, fields, compared]);
+  }, [body, query, searching, fields]);
 
-  // The find field keeps its own words under the compare dialog: no console line was asked about.
-  return { query, setQuery, decision: fields !== null && compared === null, searching, found };
+  return { query, setQuery, searching, found };
 }
 
 function outsideTheForm(node: Node): boolean {

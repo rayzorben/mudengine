@@ -26,7 +26,6 @@ import type { Find } from './finds';
 import type { Shelf } from './shops';
 import type { CharacterIdentity, ResetSignal } from './reset';
 import type { CharacterState } from './character';
-import type { DecisionKind } from './decisionSettings';
 import type { PlayerRegistry } from './players';
 import type { PortraitChange, PortraitView } from './portrait';
 import type { ShareView } from './peers';
@@ -292,17 +291,6 @@ export interface HomeListing {
 export interface Notice {
   session: SessionId | null;
   message: string;
-  /**
-   * The decision the line is about, where the client made one on its own, and
-   * when: the console hangs a gear off the line that opens the settings behind
-   * it (todo 119). Absent on every other notice.
-   */
-  decision?: NoticeDecision;
-}
-
-export interface NoticeDecision {
-  kind: DecisionKind;
-  at: number;
 }
 
 /**

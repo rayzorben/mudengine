@@ -55,7 +55,6 @@ import { tailAfterPrompt, type BatchBlock } from '../parse/Classifier';
 import { isWholePrompt } from '../parse/patterns';
 import type { LineId, LineTerminator, TerminalMark } from '../../shared/types';
 import { SGR_RESET } from '../../shared/template';
-import { hasSettingField, type DecisionKind } from '../../shared/decisionSettings';
 import type { TimedChunk } from '../../shared/stamps';
 import { RowTimes, type RowText } from './RowTimes';
 import type { LineMarks } from './MarkBook';
@@ -358,8 +357,6 @@ interface Sent {
   after: number;
   /** The realm has echoed it, so a later echo of the same text is another send's. */
   echoed: boolean;
-  /** The decision it carries out, written on the row its echo is painted on (todo 119). */
-  decision?: DecisionKind;
 }
 
 /** What the client drew in the realm's place, with the marks that decorate its lines. */
@@ -471,11 +468,9 @@ export class TerminalFeed {
   }
 
   /**
-   * A command went out. `user` commands are never quiet, and carry no
-   * decision; one whose settings have no field is painted as undecided, since
-   * its gear would open nothing.
+   * A command went out. `user` commands are never quiet.
    */
-  sent(command: string, from: 'user' | 'automation', decision?: DecisionKind): void {
+  sent(command: string, from: 'user' | 'automation'): void {
     const typed = command.trim();
     // A bare Enter has no first word to key on, and it is the client's own
     // room read — so it answers to `BARE_ENTER` rather than to nothing.
@@ -486,8 +481,7 @@ export class TerminalFeed {
       quiet,
       at: this.source.now(),
       after: this.received,
-      echoed: false,
-      ...(decision === undefined || !hasSettingField(decision) ? {} : { decision })
+      echoed: false
     });
     this.expire();
   }
@@ -521,10 +515,9 @@ export class TerminalFeed {
   }
 
   /** The head was acknowledged by a prompt, which is the command it answers. */
-  private acknowledge(): Sent | undefined {
+  private acknowledge(): void {
     const head = this.queue.shift();
     if (head !== undefined && head.quiet && !head.echoed) this.popped.push(head);
-    return head;
   }
 
   /**
@@ -637,18 +630,10 @@ export class TerminalFeed {
        * that window open for its answer: two `rm` in flight are told apart.
        * The echo of a quiet command is withheld; the prompt is still shown.
        */
-      const answered =
-        !this.acknowledged && this.answersHead(began) ? this.acknowledge() : undefined;
+      if (!this.acknowledged && this.answersHead(began)) this.acknowledge();
       this.acknowledged = false;
       const echo = tailAfterPrompt(plain);
       const echoed = echo !== null && this.moveUpTo(echo);
-      // The command whose echo is on this row: the one the echo moved up to,
-      // or the one this prompt answered when the echo repeats it.
-      const by = echoed
-        ? this.queue[0]
-        : echo?.trim() === answered?.command.trim()
-          ? answered
-          : undefined;
       // Where the prompt ends in `plain`, when the echo after it is withheld.
       const end = echoed && this.answeringQuiet ? plain.length - echo.length : null;
       const shown = end === null ? text : text.slice(0, afterStyling(text, rawIndexOf(text, end)));
@@ -657,9 +642,8 @@ export class TerminalFeed {
       // The echo shown moves the row to the send; a prompt already painted
       // untimed (its head did not read as one yet) is timed now.
       const kind: RowText = echoed && end === null && rest.length > 0 ? 'status-echo' : 'status';
-      const decision = end === null ? by?.decision : undefined;
-      if (rest.length === 0) this.time(kind, decision);
-      this.emit(rest, terminator, id, kind, decision);
+      if (rest.length === 0) this.time(kind);
+      this.emit(rest, terminator, id, kind);
       if (drawn !== null) this.owesReset = true;
       // The design ends where the player's template does; only its terminator says the row went on.
       if (drawn !== null) this.out.prompt = terminator !== 'newline';
@@ -702,8 +686,7 @@ export class TerminalFeed {
         terminator,
         already === 0 && plain.length > 0,
         id,
-        kind,
-        typedEcho ? this.queue[0]?.decision : undefined
+        kind
       );
       return;
     }
@@ -750,14 +733,13 @@ export class TerminalFeed {
     terminator: LineTerminator,
     fresh: boolean,
     id?: LineId,
-    kind: RowText = 'other',
-    decision?: DecisionKind
+    kind: RowText = 'other'
   ): void {
     if (this.swallowed && !this.atLineStart && fresh && terminator !== 'repaint') {
       this.append('\r\n', 'other');
       this.atLineStart = true;
     }
-    this.emit(text, terminator, id, kind, decision);
+    this.emit(text, terminator, id, kind);
   }
 
   /**
@@ -1062,8 +1044,7 @@ export class TerminalFeed {
     text: string,
     terminator: LineTerminator,
     id?: LineId,
-    kind: RowText = 'other',
-    decision?: DecisionKind
+    kind: RowText = 'other'
   ): void {
     if (text.length === 0) {
       this.drop(id);
@@ -1072,7 +1053,7 @@ export class TerminalFeed {
     this.swallowed = false;
     this.settle();
     if (id) this.out.lines.push({ offset: this.out.text.length, id });
-    this.append(text, kind, decision);
+    this.append(text, kind);
     this.atLineStart = terminator !== 'flush' || text.endsWith('\n');
   }
 
@@ -1087,30 +1068,19 @@ export class TerminalFeed {
     this.owesReset = false;
   }
 
-  /**
-   * Appends painted text, with the row time `RowTimes` puts in front of it.
-   * The echo of a command that carried out a decision names it in the row's
-   * time, so the console's gear rides the time: a repaint, an overwrite and
-   * the backscroll keep or drop both together (todo 119).
-   */
-  private append(text: string, kind: RowText, decision?: DecisionKind): void {
-    const put = this.rows.before(text, kind, decision !== undefined);
+  /** Appends painted text, with the row time `RowTimes` puts in front of it. */
+  private append(text: string, kind: RowText): void {
+    const put = this.rows.before(text, kind);
     // A finished status line leaves the cursor at the input point; anything visible after moves it on.
     if (kind === 'status') this.out.prompt = endsOnWholePrompt(text);
     else if (stripAnsi(text).length > 0) this.out.prompt = false;
-    if (put !== null) {
-      this.out.times.push({
-        offset: this.out.text.length,
-        put,
-        ...(put === 'time' && decision !== undefined ? { decision } : {})
-      });
-    }
+    if (put !== null) this.out.times.push({ offset: this.out.text.length, put });
     this.out.text += text;
   }
 
   /** A row time with no text behind it: the row the cursor is on, now. */
-  private time(kind: RowText, decision?: DecisionKind): void {
-    this.append('', kind, decision);
+  private time(kind: RowText): void {
+    this.append('', kind);
   }
 
   private expire(): void {

@@ -126,7 +126,7 @@ export function block(type: string, groups: Record<string, string> = {}): Block 
 }
 
 export let sent: string[];
-/** The decision each sent command carries, for the gear on its echo (todo 119). */
+/** The decision each sent command carries (todo 119). */
 export let kinds: Array<DecisionKind | undefined>;
 export let notices: string[];
 /** The decision each notice carries, by its sentence. */

@@ -83,8 +83,8 @@ describe('finding a setting', () => {
   });
 });
 
-/* A console's gear opens the settings behind one decision (todo 119). */
-describe('narrowing to the settings behind a decision', () => {
+/* Compare Recommended Settings narrows the form to the settings it compares. */
+describe('narrowing to named settings', () => {
   it('shows a fieldset holding a named field whole, with only that field marked', () => {
     const verdict = judgeNamed([recover, heal, note], ['automation.spells.healBelow']);
     expect(verdict.shown).toBe(true);

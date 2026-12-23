@@ -11,7 +11,7 @@ import type { LoginStepDraft } from '@shared/drafts';
 import type { SettingPath } from '@shared/decisionSettings';
 
 export interface LoginStepRowsProps {
-  /** The setting the list edits whole, for a console line's gear (todo 119). */
+  /** The setting the list edits whole, for Compare Recommended Settings. */
   setting?: SettingPath;
   steps: LoginStepDraft[];
   onChange(steps: LoginStepDraft[]): void;

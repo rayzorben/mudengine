@@ -91,7 +91,7 @@ export interface SessionSink {
   telnet(event: TelnetEvent): void;
   /**
    * An engine message to surface inline in the terminal, naming the decision
-   * it reports where the client made one on its own (todo 119).
+   * it reports where the client made one on its own, for the capture (todo 119).
    */
   notice: NoticeSink;
   /**

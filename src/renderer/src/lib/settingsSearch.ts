@@ -106,8 +106,8 @@ export function applySettingsSearch(form: Element, query: string): string[] {
 }
 
 /**
- * The same, for the settings named rather than for words: the settings behind
- * a decision a console's gear opened (todo 119). A fieldset holding a field
+ * The same, for the settings named rather than for words: the settings Compare
+ * Recommended Settings compares (`comparedSettings`). A fieldset holding a field
  * for one is shown whole with that field marked, as a fieldset a query names
  * in its fields is; a field outside a fieldset is shown only when named.
  */
