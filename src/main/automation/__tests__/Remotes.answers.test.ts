@@ -698,14 +698,28 @@ describe('answering the imperative ones', () => {
     expect(notices).toContain(t('automation.remotes.getAllEmpty', { from: 'Rend' }));
   });
 
-  it('runs what the leader tells the party to run', () => {
+  /* Ray, 2026-12-22: `{ok}` so the leader sees each member ran it; MegaMUD answers nothing. */
+  it('runs what the leader tells the party to run, and answers {ok} behind it', () => {
     peers.onBlock(said('conversation-local', 'Swampfox', '@party go rift'), who());
     drain();
-    expect(sent).toEqual(['go rift']);
+    expect(sent).toEqual(['go rift', '>Swampfox {ok}']);
+  });
+
+  it('answers no {ok} for a @party command the queue dropped', () => {
+    // Held behind a half-typed line, then dropped by a clear.
+    queue.noteTyping(true);
+    peers.onBlock(said('conversation-local', 'Swampfox', '@party go rift'), who());
+    drain();
+    expect(sent).toEqual([]);
+    queue.clear();
+    queue.noteTyping(false);
+    peers.onBlock(said('conversation-local', 'Swampfox', '@party n'), who());
+    drain();
+    expect(sent).toEqual(['n', '>Swampfox {ok}']);
   });
 
   /* Ray, 2026-12-14: `/myrd @do enter portal^Mspit^Ma lich^M`, MegaMUD's Enter between commands. */
-  it('runs each command an @do or @party cuts at ^M, and answers the @do once', () => {
+  it('runs each command an @do or @party cuts at ^M, and answers each once', () => {
     peers.onBlock(
       said('conversation-telepath', 'Sesub', '@do enter portal^Mspit^Ma lich^M'),
       who()
@@ -715,7 +729,7 @@ describe('answering the imperative ones', () => {
     sent.length = 0;
     peers.onBlock(said('conversation-local', 'Swampfox', '@party go rift^Mn'), who());
     drain();
-    expect(sent).toEqual(['go rift', 'n']);
+    expect(sent).toEqual(['go rift', 'n', '>Swampfox {ok}']);
   });
 
   it('says an @do or @party of nothing but ^M, and sends nothing', () => {
@@ -748,10 +762,10 @@ describe('answering the imperative ones', () => {
       expect(sent).toEqual([sentLine, '/Sesub {ok}']);
     });
 
-    it('runs one through @party', () => {
+    it('runs one through @party and answers it', () => {
       peers.onBlock(said('conversation-telepath', 'Sesub', '@party .@ok'), who());
       drain();
-      expect(sent).toEqual(['.@ok']);
+      expect(sent).toEqual(['.@ok', '/Sesub {ok}']);
     });
   });
 

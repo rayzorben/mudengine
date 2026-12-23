@@ -1726,8 +1726,10 @@ export class Remotes implements SessionModule {
       }
 
       case 'party': {
-        // The leader telling every follower to do something — the same as
-        // `@do`, minus the acknowledgement, which no capture shows for it.
+        // The leader telling every follower to do something, the same as `@do`.
+        // MegaMUD 2.1 sends nothing back for `@party` (its handler at 0x4b0a4b
+        // never formats `%s {ok}`, captures/112); `{ok}` is `@do`'s answer,
+        // sent so the leader can see each member sent it (Ray, 2026-12-22).
         if (command.argument === null) return;
         // MegaMUD's *Ignore @party If Following* (todo 831).
         if (this.config.party.ignoreParty) {
@@ -1739,14 +1741,20 @@ export class Remotes implements SessionModule {
           this.events.notice?.(t('automation.remotes.emptyParty', { from }), PARTY_CMD);
           return;
         }
-        for (const each of commands) {
-          this.queue.enqueue({
+        // The answer goes when the last command does, and only if the queue took every one.
+        const last = commands.length - 1;
+        let allTaken = true;
+        commands.forEach((each, index) => {
+          const answers = index === last && allTaken;
+          const taken = this.queue.enqueue({
             command: each,
             priority: 'movement',
             reason: t('automation.remotes.reasonParty', { from }),
-            decision: PARTY_CMD
+            decision: PARTY_CMD,
+            ...(answers ? { onSent: () => this.reply(from, '{ok}', prefix, PARTY_CMD) } : {})
           });
-        }
+          allTaken &&= taken;
+        });
         this.events.notice?.(
           t('automation.remotes.ranParty', { from, command: command.argument }),
           PARTY_CMD

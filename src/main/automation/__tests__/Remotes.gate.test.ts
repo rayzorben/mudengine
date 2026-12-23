@@ -938,6 +938,7 @@ describe('the decision behind each line and command (todo 119)', () => {
     expect(decided).toEqual([
       ['/Sackhunter {HP=600/600}', 'remote-answer'],
       ['go rift', 'remote-party-cmd'],
+      ['>Swampfox {ok}', 'remote-party-cmd'],
       ['/Yang {command invalid or not allowed}', 'remote-grant']
     ]);
     expect(lines).toContainEqual([
