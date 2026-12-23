@@ -10,6 +10,7 @@ import type { CharacterTracker } from '../parse/CharacterTracker';
 import { boughtOffer, leg, plan } from '../world/navigation/plan';
 import { leverTurnRealmOf, leverTurns } from '../world/navigation/leverTurn';
 import { planRealmOf } from '../world/navigation/realm';
+import { nearestAhead } from '../world/navigation/rejoin';
 import type { RouteOptions, Traveller, WorldGraph } from '../world/WorldGraph';
 import { affordsWith, purseOf } from '../world/navigation/purse';
 import { fightOdds } from '../world/fightOdds';
@@ -160,6 +161,21 @@ export class Navigation {
     const here = roomAddress(this.parts.tracker.current.room);
     if (world === undefined || here === null) return null;
     return world.nearest(here, (room) => want(roomId(room.map, room.room)), steps);
+  }
+
+  /**
+   * The room of `ahead` nearest from where the character stands, for a walk
+   * the player chose joined again (`nearestAhead`); null while unplaced,
+   * worldless or none is reached.
+   */
+  nearestAhead(
+    ahead: ReadonlyMap<RoomId, number>,
+    traveller: Traveller
+  ): { room: RoomId; at: number } | null {
+    const world = this.parts.world();
+    const here = roomAddress(this.parts.tracker.current.room);
+    if (world === undefined || here === null) return null;
+    return world.asking(() => nearestAhead(planRealmOf(world), here, ahead, traveller));
   }
 
   /** This character's fights and purse, weighed for a plan made elsewhere; null while worldless. */

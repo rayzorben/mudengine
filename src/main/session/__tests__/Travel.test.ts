@@ -26,7 +26,7 @@ import { classifyOccupant } from '../../../shared/mobs';
 import type { FledEntry } from '../../../shared/fled';
 import type { AfterRun } from '../../../shared/safety';
 import { IDLE_WALK } from '../../../shared/walk';
-import { portalPhrasesOf, type Route, type RoomId } from '../../../shared/world';
+import { portalPhrasesOf, roomAddress, type Route, type RoomId } from '../../../shared/world';
 
 const ooze: RoomOccupant = classifyOccupant('black ooze', {
   players: new Set<string>(),
@@ -127,7 +127,15 @@ function travel(
       // As `Errands.spellsHold` with no realm loaded: it cannot say.
       spellsHold: vi.fn<TravelParts['errands']['spellsHold']>(() => null),
       // As `Errands.portalsOf` on a realm with no `sys go` towns.
-      portalsOf: (steps) => portalPhrasesOf(steps, new Set())
+      portalsOf: (steps) => portalPhrasesOf(steps, new Set()),
+      // As `Errands.nearestAhead` with no realm to sweep: only the room stood in is reached.
+      nearestAhead: vi.fn<TravelParts['errands']['nearestAhead']>((ahead) => {
+        const here = roomAddress(state.room);
+        const at = here === null ? undefined : ahead.get(here);
+        return here === null || at === undefined ? null : { room: here, at };
+      }),
+      // As `Errands.refusedWays` before the realm refused anything.
+      refusedWays: () => new Set()
     },
     roomHazards: {
       stoppersAlong: vi.fn(() => []),
@@ -2453,41 +2461,7 @@ describe('a walk planned again from where the character stands', () => {
     return { ...state, room: { ...state.room, map: 1, number: 5, occupants: [] } };
   };
 
-  it('asks for the first read where the redraw is walked', () => {
-    // The walker double answers that a walk is stepping once started, as `startAsked` asks.
-    const { travel: moving, parts } = travel(moved(), 'stepping');
-    vi.mocked(parts.errands.planFromHere).mockReturnValue(redrawn);
-    expect(moving.walkPlan(pressed)).toEqual({ started: true });
-    expect(vi.mocked(parts.errands.planFromHere).mock.calls).toEqual([['1/3', FIRST, 'walk']]);
-    expect(parts.walker.start).toHaveBeenCalledWith(redrawn, expect.anything(), expect.anything());
-  });
-
-  it('hands the panel the whole read where the redraw asks for something new', () => {
-    // The walker double answers that a walk is stepping once started, as `startAsked` asks.
-    const { travel: moving, parts } = travel(moved(), 'stepping');
-    const door = {
-      ...redrawn,
-      steps: [
-        {
-          ...redrawn.steps[0]!,
-          requirement: { kind: 'door', raw: 'Door' },
-          obstacle: { label: 'a locked door' }
-        }
-      ]
-    } as unknown as Route;
-    const whole = { ...door, another: redrawn } as unknown as Route;
-    vi.mocked(parts.errands.planFromHere).mockReturnValueOnce(door).mockReturnValueOnce(whole);
-    expect(moving.walkPlan(pressed)).toEqual({
-      replanned: { route: whole, demands: ['a locked door'] }
-    });
-    expect(vi.mocked(parts.errands.planFromHere).mock.calls).toEqual([
-      ['1/3', FIRST, 'walk'],
-      ['1/3', { alternatives: true, first: false }, 'walk']
-    ]);
-    expect(parts.walker.start).not.toHaveBeenCalled();
-  });
-
-  it('asks for the first read to walk on after collecting', () => {
+  it('asks for the first read to walk on after collecting, with no route chosen', () => {
     // The walker double answers that a walk is stepping once started, as `startAsked` asks.
     const { travel: moving, parts } = travel(moved(), 'stepping');
     vi.mocked(parts.errands.planFromHere).mockReturnValue(redrawn);
@@ -2498,8 +2472,9 @@ describe('a walk planned again from where the character stands', () => {
 });
 
 /*
- * Issue 26: Drizzt took the way round the vortex to Black Fortress, and after
- * a lever in Guard Room the way on was planned again by the vortex.
+ * Issue 26: Drizzt chose the way round the vortex, and after a lever, and
+ * again after a raft picked up on the way, the rest of the walk was planned
+ * afresh and went to the vortex. A replan joins the route the player chose.
  */
 describe('a replan of the route the player chose', () => {
   const step = (from: string, to: string, command: string, direction = 'portal') => ({
@@ -2507,90 +2482,165 @@ describe('a replan of the route the player chose', () => {
     to,
     command,
     direction,
-    name: to
+    name: to,
+    requirement: null
   });
   const route = (steps: ReturnType<typeof step>[]): Route =>
     ({ steps, cost: steps.length, blocked: false }) as unknown as Route;
-  const round = route([step('1/1', '1/2', 'e', 'e'), step('1/2', '7/1', 'go hole')]);
-  const byVortex = route([step('7/2', '3/1', 'go vortex'), step('3/1', '7/9', 's', 's')]);
-  const around = route([step('7/2', '7/8', 's', 's'), step('7/8', '7/9', 's', 's')]);
+  // The way round: 7/1 east to 7/2, south to 7/8, south to 7/9.
+  const round = route([
+    step('7/1', '7/2', 'e', 'e'),
+    step('7/2', '7/8', 's', 's'),
+    step('7/8', '7/9', 's', 's')
+  ]);
+  // The way from the shop at 7/5 back to the route at 7/2.
+  const back = route([step('7/5', '7/2', 'w', 'w')]);
+  // The vortex, shorter from the shop.
+  const byVortex = route([step('7/5', '3/1', 'go vortex'), step('3/1', '7/9', 's', 's')]);
 
-  function walking(chosen: Route, withoutVortex: Route | string) {
-    const made = travel(beside(), 'stepping', false);
+  /** Standing in `room`, the pack listed with `rows`, `round` chosen there and walked. */
+  function walking(room: number, rows: number[] = []) {
+    const state = beside();
+    state.room = { ...state.room, map: 7, number: 1, occupants: [] };
+    state.inventory = { ...state.inventory, listedAt: 1, rows };
+    const made = travel(state, 'stepping', false);
     made.parts.walker.start = vi.fn(() => {
       made.travel.walkStarted();
       return null;
     });
-    made.parts.supplies.considerBeforeRoute = () => null;
-    expect(made.travel.walkRoute(chosen)).toBeNull();
-    vi.mocked(made.parts.errands.planFromHere).mockImplementation((_to, options) =>
-      options?.unsaid?.has('go vortex') === true ? withoutVortex : byVortex
+    expect(made.travel.walkChosen(round)).toBeNull();
+    state.room = { ...state.room, number: room };
+    made.travel.owedFirst(state);
+    vi.mocked(made.parts.errands.planFromHere).mockImplementation((to) =>
+      to === '7/2' ? back : byVortex
     );
-    return made;
+    vi.mocked(made.parts.errands.nearestAhead).mockImplementation((ahead) =>
+      ahead.has(`7/${room}`)
+        ? { room: `7/${room}`, at: ahead.get(`7/${room}`)! }
+        : { room: '7/2', at: 1 }
+    );
+    return { ...made, state };
   }
 
-  it('plans round a portal the chosen route went round, and says so', () => {
-    const { travel: moving, notices } = walking(round, around);
-    expect(moving.replan('7/9', 'walk')).toBe(around);
-    expect(notices).toContain(t('session.walk.chosenPortalRound', { phrase: 'go vortex' }));
+  const stepsOf = (planned: Route | string): string[] =>
+    typeof planned === 'string' ? [planned] : planned.steps.map((one) => `${one.from}>${one.to}`);
+
+  it('joins the chosen route at its nearest room, never the vortex, and says so', () => {
+    const { travel: moving, notices } = walking(5);
+    expect(stepsOf(moving.replan('7/9', 'walk'))).toEqual(['7/5>7/2', '7/2>7/8', '7/8>7/9']);
+    expect(notices).toContain(t('session.walk.chosenRejoined', { room: '7/2', steps: 1 }));
   });
 
-  it('stops where nothing arrives without that portal', () => {
-    const { travel: moving } = walking(round, t('session.loop.noRealmData'));
+  it('walks on from a room of the route a fight carried it to, asking nothing', () => {
+    const { travel: moving, parts } = walking(8);
+    expect(stepsOf(moving.replan('7/9', 'walk'))).toEqual(['7/8>7/9']);
+    expect(parts.errands.planFromHere).not.toHaveBeenCalled();
+  });
+
+  it('walks on after the raft from the route chosen on the card (the reported walk)', () => {
+    const { travel: moving, parts } = walking(5);
+    expect(moving.walkAfterCollecting(round, false)).toBeNull();
+    expect(vi.mocked(parts.walker.start).mock.lastCall?.[0].steps.map((one) => one.to)).toEqual([
+      '7/2',
+      '7/8',
+      '7/9'
+    ]);
+  });
+
+  it("leaves a lap's leg and a turn off to a lever to the planner", () => {
+    const { travel: moving } = walking(5);
+    expect(moving.replan('7/9', 'lap')).toBe(byVortex);
+    expect(moving.replan('7/4', 'walk')).toBe(byVortex);
+  });
+
+  it('stops, saying why, where the realm refused a step of the chosen route', () => {
+    const { travel: moving, parts } = walking(5);
+    parts.errands.refusedWays = () => new Set(['7/8|s']);
     expect(moving.replan('7/9', 'walk')).toBe(
-      t('session.walk.chosenPortalNoWay', {
-        phrase: 'go vortex',
-        reason: t('session.loop.noRealmData')
+      t('session.walk.chosenNoWay', {
+        reason: t('session.walk.chosenRefused', { command: 's', room: '7/9' })
       })
     );
   });
 
-  it('takes a portal the chosen route said itself', () => {
-    const { travel: moving, notices } = walking(byVortex, around);
-    expect(moving.replan('7/9', 'walk')).toBe(byVortex);
-    expect(notices).not.toContain(t('session.walk.chosenPortalRound', { phrase: 'go vortex' }));
+  it('keeps trying a chance step of the chosen route rather than going another way', () => {
+    const { travel: moving } = walking(8);
+    expect(moving.replan('7/9', 'walk', { from: '7/8', direction: 's' })).toBe(
+      t('session.walk.chosenNoWay', {
+        reason: t('session.walk.chosenLeftOut', { command: 's', room: '7/9' })
+      })
+    );
   });
 
-  it("leaves a lap's leg to the planner", () => {
-    const { travel: moving } = walking(round, around);
-    expect(moving.replan('7/9', 'lap')).toBe(byVortex);
+  it('takes a shorter route that an item new since the choice opens, and says so', () => {
+    const { travel: moving, notices, state, parts } = walking(5);
+    const keyed = route([step('7/5', '7/9', 'e', 'e')]);
+    keyed.steps[0]!.requirement = { kind: 'key', raw: 'Key', keyId: 99 } as never;
+    vi.mocked(parts.errands.planFromHere).mockImplementation((to) => (to === '7/2' ? back : keyed));
+    state.inventory = { ...state.inventory, rows: [99] };
+    expect(moving.replan('7/9', 'walk')).toBe(keyed);
+    expect(notices).toContain(
+      t('session.walk.chosenShortcut', { item: '99', destination: '7/9', steps: 1, was: 3 })
+    );
   });
 
-  it('redraws a press on the way round, made from a room since left, round the portal', () => {
+  it('keeps the chosen route where the new item is one that route already needed', () => {
     const state = beside();
-    const made = travel(
-      { ...state, room: { ...state.room, map: 7, number: 2, occupants: [] } },
-      'stepping'
-    );
-    vi.mocked(made.parts.errands.planFromHere).mockImplementation((_to, options) =>
-      options?.unsaid?.has('go vortex') === true ? around : byVortex
-    );
-    const pressed = route([step('7/1', '7/2', 'n', 'n'), step('7/2', '7/9', 'go hole')]);
-    expect(made.travel.walkPlan(pressed)).toEqual({ started: true });
-    expect(made.parts.walker.start).toHaveBeenCalledWith(
-      around,
-      expect.anything(),
-      expect.anything()
-    );
+    const made = travel(state, 'stepping', false);
+    const keyedRound = route([step('7/1', '7/2', 'e', 'e'), step('7/2', '7/9', 'e', 'e')]);
+    keyedRound.steps[1]!.requirement = { kind: 'key', raw: 'Key', keyId: 99 } as never;
+    state.room = { ...state.room, map: 7, number: 1, occupants: [] };
+    state.inventory = { ...state.inventory, listedAt: 1, rows: [] };
+    expect(made.travel.walkChosen(keyedRound)).toBeNull();
+    state.room = { ...state.room, number: 2 };
+    state.inventory = { ...state.inventory, rows: [99] };
+    vi.mocked(made.parts.errands.planFromHere).mockReturnValue(byVortex);
+    expect(stepsOf(made.travel.replan('7/9', 'walk'))).toEqual(['7/2>7/9']);
   });
 
-  it('keeps the choice of the walk under way when another route is refused', () => {
-    const { travel: moving, parts } = walking(round, around);
-    vi.mocked(parts.walker.start).mockReturnValueOnce('refused');
-    expect(moving.walkRoute(byVortex)).toBe('refused');
-    expect(moving.replan('7/9', 'walk')).toBe(around);
+  /** The first step walked on after collecting for `round`: the chosen route's join, or a plan afresh. */
+  const walkedOn = (made: ReturnType<typeof walking>): string | undefined => {
+    expect(made.travel.walkAfterCollecting(round, false)).toBeNull();
+    const first = vi.mocked(made.parts.walker.start).mock.lastCall?.[0].steps[0];
+    return first === undefined ? undefined : `${first.from}>${first.to}`;
+  };
+
+  it('keeps the chosen route when another press is refused', () => {
+    const made = walking(5);
+    vi.mocked(made.parts.walker.start).mockReturnValueOnce('refused');
+    expect(made.travel.walkChosen(byVortex)).toBe('refused');
+    expect(walkedOn(made)).toBe('7/5>7/2');
   });
 
-  it('keeps the choice across a Stop, for Play', () => {
-    const { travel: moving } = walking(round, around);
-    moving.stopMoving();
-    expect(moving.replan('7/9', 'walk')).toBe(around);
+  it('keeps the chosen route across a Stop, for Play', () => {
+    const made = walking(5);
+    made.travel.stopMoving();
+    expect(walkedOn(made)).toBe('7/5>7/2');
   });
 
-  it('forgets the choice at the arrival', () => {
-    const { travel: moving } = walking(round, around);
-    moving.walkEnded(true);
-    moving.walkRoute(byVortex);
-    expect(moving.replan('7/9', 'walk')).toBe(byVortex);
+  it('forgets the chosen route at the arrival and at a death', () => {
+    const arrived = walking(5);
+    arrived.travel.walkEnded(true);
+    expect(walkedOn(arrived)).toBe('7/5>3/1');
+    const died = walking(5);
+    died.travel.stopGoingAnywhere();
+    expect(walkedOn(died)).toBe('7/5>3/1');
+  });
+
+  it('refuses a press on a route the router refused, from a room since left, with its reason', () => {
+    const { travel: moving, parts } = walking(5);
+    const walled = { ...round, blocked: true, reason: 'a wall' } as Route;
+    expect(moving.walkPlan(walled)).toEqual({ refused: 'a wall' });
+    expect(parts.walker.start).toHaveBeenCalledTimes(1);
+  });
+
+  it('joins a press made from a room since left at the pressed route', () => {
+    const { travel: moving, parts } = walking(5);
+    const pressed = route([step('7/1', '7/2', 'e', 'e'), step('7/2', '7/9', 's', 's')]);
+    expect(moving.walkPlan(pressed)).toEqual({ started: true });
+    expect(vi.mocked(parts.walker.start).mock.lastCall?.[0].steps.map((one) => one.to)).toEqual([
+      '7/2',
+      '7/9'
+    ]);
   });
 });

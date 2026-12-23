@@ -8755,14 +8755,18 @@ session:
     stoppedHungUp: the client hung up for safety
     resumed: Back in the realm; resuming the walk to {destination} from here.
     notResumed: 'Not walking on to {destination}: {reason}'
-    chosenPortalRound: The way on from here goes by "{phrase}", which the route you started does
-      not take. Planned without it.
-    chosenPortalNoWay: 'the way on from here goes by "{phrase}", which the route you started does
-      not take, and there is no way on without it. Pick a way from here on the route panel.
-      Without it: {reason}'
-    chosenPortalNotBought: 'Not buying the key: that way goes by "{phrase}", which the route you
-      started does not take. Walking the route you started.'
-    replanned: 'That route started in a room you have since left, so it was re-planned from here:
+    # The route the player chose, joined again after a lever, a shop, a fight or a Stop (issue 26).
+    chosenRejoined: Back to the route you chose at {room}, {steps} steps from here.
+    chosenShortcut: '{item} opens a shorter route to {destination}: {steps} steps instead of
+      {was}.'
+    chosenShortcutBy: '{item} opens a shorter route to {destination}: {steps} steps instead of
+      {was}, by {phraseList}.'
+    chosenNoWay: 'The route you chose cannot be walked on from here: {reason}. Pick a route from
+      here on the route panel.'
+    chosenUnreached: no room of it can be reached from here
+    chosenRefused: '"{command}" toward {room} was refused earlier'
+    chosenLeftOut: 'it goes by "{command}" toward {room}, which this walk is going round'
+    replanned: 'That route started in a room you have since left, so the walk joins it from here:
       {steps} steps to {destination}.'
     # A route asked for while a step was still unanswered: asked again where the step ends.
     pressKept: The character is still moving. The route to {destination} will be planned from the

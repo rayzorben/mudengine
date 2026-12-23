@@ -1495,7 +1495,7 @@ export class SessionManager {
       ...{ movesPending: moveInFlight, sneakBlocked: cannotSneakHere, sneakGivenUp },
       roomNamed: (request) => roomNamed(request, this.errands),
       // The player's own route, as the palette's Go to walks it.
-      walkTo: (at) => walkTo(at, this.errands, (way) => this.travel.walkForPlayer(way)),
+      walkTo: (at) => walkTo(at, this.errands, (way) => this.travel.walkChosen(way)),
       routeOwed: () => this.travel.owesRoute,
       ahead: this.ahead
     });
@@ -2993,9 +2993,9 @@ export class SessionManager {
     return this.travel.walkPlan(route, run);
   }
 
-  /** A route the player asked for, the supply list consulted first. See `Travel.walkRoute`. */
+  /** A route a remote `@goto` asked for, the way chosen, the supply list consulted first. See `Travel.walkChosen`. */
   walkRoute(route: Route, run = false): string | null {
-    return this.travel.walkRoute(route, run);
+    return this.travel.walkChosen(route, run, 'remote');
   }
 
   /** One room back the way the character came. See `Travel.stepBack`. */

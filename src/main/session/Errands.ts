@@ -211,11 +211,7 @@ export type RouteReads = Pick<
  * walk counted in rooms: one `sys go sil` was one step of Rayzor's 15-room
  * walk back for Soul, Goblin caves to Silvermere (OmniverseBBS, 2026-12-18).
  */
-export type PlanOptions = RouteOptions & {
-  onFoot?: boolean;
-  /** Portal phrases the plan may not say (`Traveller.unsaid`): those a chosen walk went round. */
-  unsaid?: ReadonlySet<string>;
-};
+export type PlanOptions = RouteOptions & { onFoot?: boolean };
 
 /**
  * The realm's answers these read, and no more: the router's, the catalogue's
@@ -551,6 +547,16 @@ export class Errands implements SessionModule {
     return portalPhrasesOf(steps, townPhrases(sysGoWaysOf(this.serverFamily, true)));
   }
 
+  /** The room of `ahead` nearest from here, walked as the player's walk (`Navigation.nearestAhead`). */
+  nearestAhead(ahead: ReadonlyMap<RoomId, number>): { room: RoomId; at: number } | null {
+    return this.navigation.nearestAhead(ahead, this.travellerFor('walk', this.tracker.current));
+  }
+
+  /** The exits the realm refused this character, those refused for now included, by `edgeKey`. */
+  refusedWays(): ReadonlySet<string> {
+    return this.refusedNow();
+  }
+
   /**
    * On connect and on leaving the realm. An edge the realm refused was refused
    * for *this* character — a door it could not open, an exit its class may not
@@ -743,17 +749,16 @@ export class Errands implements SessionModule {
      */
     without: readonly WayLeftOut[] = []
   ): Route | string {
-    const { avoided, onFoot, unsaid, ...routeOptions } = options;
+    const { avoided, onFoot, ...routeOptions } = options;
     const traveller = this.travellerFor(kind, this.tracker.current, to);
     const left = without.map((way) => edgeKey(way.from, way.direction));
     const avoidEdges =
       left.length === 0 ? {} : { avoidEdges: new Set([...(traveller.avoidEdges ?? []), ...left]) };
     const rooms = avoided === undefined ? {} : { avoided };
     const towns = onFoot === true ? { sysGo: [] } : {};
-    const shut = unsaid === undefined ? {} : { unsaid };
     const plan = this.planFromHereAs(
       to,
-      { ...traveller, ...avoidEdges, ...rooms, ...towns, ...shut },
+      { ...traveller, ...avoidEdges, ...rooms, ...towns },
       routeOptions
     );
     return typeof plan === 'string' ? plan : this.withFare(plan, kind, routeOptions);
