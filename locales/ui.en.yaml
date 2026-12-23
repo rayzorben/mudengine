@@ -10346,8 +10346,23 @@ automation:
     abilNoQuests:
       '{from} asked @abil for every quest counter, and no world database is loaded to say
       which abilities are quests; nothing was sent back.'
+    abilBySource: '{from} asked @abil {id}, and this realm answers abil {id} with granted, worn,
+      spells and race lines and no total, so the whole abil list was asked for instead.'
     ranDo: 'Remote execution (@do) by {from}: "{command}"'
     ranParty: '{from} asked the party to "{command}".'
+    # `@party` that runs a quest step is answered with the counter before and after (`PartyStepAnswer`).
+    reasonPartyStep: '@party from {from}: the quest counter, before and after the step'
+    partyStepUnread: "{from}'s @party ran a step of quest {quest}, and abil {quest} did not answer
+      in time; the answer to {from} went without the counter."
+    partyStepNotAsked: "{from}'s @party reaches a step of quest {quest}, and the command queue did
+      not take abil {quest} ({why}); the answer to {from} goes without the counter."
+    partyStepBySource: "{from}'s @party reaches a step of quest {quest}, and this realm answers abil
+      {quest} with granted, worn, spells and race lines and no total; the answer to {from} goes
+      without the counter."
+    partyStepReplaced: "Another @party came before the counter for {from}'s quest step was read; the
+      answer to {from} goes without the counter."
+    partyStepLineRefused: "{from}'s @party reaches a step of quest {quest}, and the command queue did
+      not take every command of it; nothing is sent back."
     statsReset: '{from} sent @reset; the combat statistics start again from now.'
     switchUnread: '{from} sent @{remote} without on or off, so {setting} was not changed.'
     switchSet: '{from} sent @{remote} {word}; {setting} is {word}.'

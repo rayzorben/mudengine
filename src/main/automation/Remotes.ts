@@ -100,6 +100,7 @@ import {
   keptMovingThroughWait,
   readWaitReason,
   walksOnThroughWait,
+  OK_REPLY,
   REFUSED_REPLY,
   heardSwitchedOff,
   SWITCH_REMOTES,
@@ -167,6 +168,7 @@ import { evidenceAbout, unresolvedClauseOf } from './RemoteEvidence';
 import { PartyLeavers } from './PartyLeavers';
 import { DeathsRemote } from './DeathsRemote';
 import { AbilitiesRemote } from './AbilitiesRemote';
+import { PARTY_CMD, PartyStepAnswer } from './PartyStepAnswer';
 import type { Quest } from '../../shared/quests';
 import type { CastLight } from '../../shared/castLight';
 import { ASK_LIGHT, LightAsk } from './LightAsk';
@@ -431,7 +433,6 @@ export interface RemoteEvents extends StandingRemoteEvents {
 /** The decisions an `@` command's line is about (`DECISION_SETTINGS`). */
 const GRANT: DecisionKind = 'remote-grant';
 const ANSWER: DecisionKind = 'remote-answer';
-const PARTY_CMD: DecisionKind = 'remote-party-cmd';
 const ITEMS: DecisionKind = 'remote-item-commands';
 const MOVE: DecisionKind = 'remote-move';
 const SWITCH: DecisionKind = 'remote-switch';
@@ -540,6 +541,8 @@ export class Remotes implements SessionModule {
   private readonly deaths: DeathsRemote;
   /** `@abil`, answered off a fresh `abil` listing. See `AbilitiesRemote`. */
   private readonly abilities: AbilitiesRemote;
+  /** `@party` that runs a quest step, answered with its counter. See `PartyStepAnswer`. */
+  private readonly partySteps: PartyStepAnswer;
   /** `@light` from a member, answered with a light. See `LightGiver`. */
   private readonly lightGiver: LightGiver;
   /** `@light` to a member from a room too dark to read. See `LightAsk`. */
@@ -622,6 +625,11 @@ export class Remotes implements SessionModule {
     this.abilities = new AbilitiesRemote(queue, {
       notice,
       reply: (to, body, prefix) => this.reply(to, body, prefix),
+      quests: () => events.quests?.() ?? null
+    });
+    this.partySteps = new PartyStepAnswer(queue, {
+      notice,
+      reply: (to, body, prefix) => this.reply(to, body, prefix, PARTY_CMD),
       quests: () => events.quests?.() ?? null
     });
     this.lightGiver = new LightGiver(queue, {
@@ -750,9 +758,16 @@ export class Remotes implements SessionModule {
     this.regroup.stopped(reason);
   }
 
-  /** An `abil` listing has been applied to `state`. See `AbilitiesRemote.onListing`. */
-  onAbilityListing(state: CharacterState): void {
-    this.abilities.onListing(state);
+  /**
+   * A block has been applied to `state`: an `abil` listing (`batch`) or an
+   * `abil <id>` total answers `@abil`, and the total `@party`'s quest step.
+   */
+  onAbilities(block: Block, batch: Block | null | undefined, state: CharacterState): void {
+    if (batch?.type === 'user-abilities') this.abilities.onListing(state);
+    if (block.type !== 'user-ability-total') return;
+    const id = Number(block.groups['id']);
+    this.abilities.onTotal(state, id, block.at);
+    this.partySteps.onTotal(state, id, block.at);
   }
 
   /**
@@ -778,6 +793,7 @@ export class Remotes implements SessionModule {
     this.autoJoin.onBlock(block, state);
     this.deaths.onBlock(block);
     this.abilities.onBlock(block);
+    this.partySteps.onBlock(block);
     this.lightGiver.onBlock(block);
     if (!this.config.remotes.enabled) return;
     /*
@@ -1332,6 +1348,7 @@ export class Remotes implements SessionModule {
     this.leavers.forget();
     this.deaths.reset();
     this.abilities.reset();
+    this.partySteps.reset();
     this.lightGiver.reset();
     this.lightAsk.reset();
     this.leaderUpdate.reset();
@@ -1717,7 +1734,7 @@ export class Remotes implements SessionModule {
             decision: 'remote-do'
           });
         }
-        this.reply(from, '{ok}', prefix, 'remote-do');
+        this.reply(from, OK_REPLY, prefix, 'remote-do');
         this.events.notice?.(
           t('automation.remotes.ranDo', { from, command: command.argument }),
           'remote-do'
@@ -1741,7 +1758,9 @@ export class Remotes implements SessionModule {
           this.events.notice?.(t('automation.remotes.emptyParty', { from }), PARTY_CMD);
           return;
         }
-        // The answer goes when the last command does, and only if the queue took every one.
+        // The answer goes when the last command does, and only if the queue took every one;
+        // a quest step's waits for its counter (`PartyStepAnswer`).
+        const step = this.partySteps.begin(from, prefix, commands, state);
         const last = commands.length - 1;
         let allTaken = true;
         commands.forEach((each, index) => {
@@ -1751,10 +1770,13 @@ export class Remotes implements SessionModule {
             priority: 'movement',
             reason: t('automation.remotes.reasonParty', { from }),
             decision: PARTY_CMD,
-            ...(answers ? { onSent: () => this.reply(from, '{ok}', prefix, PARTY_CMD) } : {})
+            ...(answers
+              ? { onSent: step ?? (() => this.reply(from, OK_REPLY, prefix, PARTY_CMD)) }
+              : {})
           });
           allTaken &&= taken;
         });
+        if (!allTaken && step !== null) this.partySteps.lineRefused();
         this.events.notice?.(
           t('automation.remotes.ranParty', { from, command: command.argument }),
           PARTY_CMD
@@ -1888,7 +1910,7 @@ export class Remotes implements SessionModule {
         );
         this.events.notice?.(t('automation.remotes.ranEquipAll', { from }), ITEMS);
         for (const message of notices) this.events.notice?.(message, ITEMS);
-        this.reply(from, '{ok}', prefix, ITEMS);
+        this.reply(from, OK_REPLY, prefix, ITEMS);
         return;
       }
 
@@ -1911,7 +1933,7 @@ export class Remotes implements SessionModule {
         // on this character arriving, and an acknowledgement for a route the
         // realm data could not plan is a wait that never ends.
         this.events.comeBack?.(from, where.map, where.room, () =>
-          this.reply(from, '{ok}', prefix, MOVE)
+          this.reply(from, OK_REPLY, prefix, MOVE)
         );
         return;
       }
@@ -1928,7 +1950,7 @@ export class Remotes implements SessionModule {
           command.name === 'stop'
             ? this.events.stopMoving?.(from)
             : this.events.resumeMoving?.(from);
-        if (done === true) this.reply(from, '{ok}', prefix, MOVE);
+        if (done === true) this.reply(from, OK_REPLY, prefix, MOVE);
         return;
       }
 
@@ -2134,7 +2156,7 @@ export class Remotes implements SessionModule {
       return;
     }
     this.events.notice?.(t('automation.remotes.switchSet', asked), SWITCH);
-    this.reply(from, '{ok}', prefix, SWITCH);
+    this.reply(from, OK_REPLY, prefix, SWITCH);
   }
 
   /** Whether this leader walks on through `from`'s `@wait` (`walksOnThroughWait`). */

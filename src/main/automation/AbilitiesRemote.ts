@@ -4,13 +4,15 @@
  * 2026-10-31): `@abil 126` answers `{GoodQuest(126) - 5 (ask Commander Markus
  * letter)}`. Bare, every quest counter the listing names. Asked fresh each
  * time, since a counter moves only on the server and no sentence reports it;
- * the asking, sharing and giving up are `ListingAsk`'s. See
+ * one id by `abil <id>`, which prints that id alone (Ray, 2026-12-22). The
+ * asking, sharing and giving up are `ListingAsk`'s. See
  * `mudengine-automation` › `parts/remotes.md`.
  */
 import { t } from '../app/i18n';
 import { tuning } from '../app/tuning';
 import { abilityName } from '../../shared/abilities';
 import type { Block } from '../../shared/blocks';
+import { abilityAsk } from '../../shared/castUntil';
 import { listedSum, type AbilitySums, type CharacterState } from '../../shared/character';
 import type { DecisionKind, NoticeSink } from '../../shared/decisionSettings';
 import { planAct, questNextRank, type Quest, type QuestStep } from '../../shared/quests';
@@ -35,19 +37,17 @@ interface Asker extends ListingAsker {
 }
 
 export class AbilitiesRemote {
-  private readonly listing: ListingAsk<Asker>;
+  /** A bare ask, or several ids: the whole `abil` list. */
+  private readonly whole: ListingAsk<Asker>;
+  /** One id: `abil <id>`, by id. */
+  private readonly single = new Map<number, ListingAsk<Asker>>();
 
   constructor(
-    queue: Pick<CommandQueue, 'offer'>,
+    private readonly queue: Pick<CommandQueue, 'offer'>,
     private readonly events: AbilitiesRemoteEvents,
-    now: () => number = Date.now
+    private readonly now: () => number = Date.now
   ) {
-    this.listing = new ListingAsk(
-      queue,
-      { remote: 'abil', words: ['abil'], listing: () => t('automation.remotes.listingAbil') },
-      events.notice,
-      now
-    );
+    this.whole = this.listingBy('abil');
   }
 
   /** `from` asked `@abil` about `ids` on `prefix`'s channel. */
@@ -57,36 +57,90 @@ export class AbilitiesRemote {
       this.events.notice?.(t('automation.remotes.abilNoQuests', { from }), ANSWER);
       return;
     }
-    this.listing.ask({ from, prefix, ids });
+    const [only] = ids;
+    (ids.length === 1 && only !== undefined ? this.singleFor(only) : this.whole).ask({
+      from,
+      prefix,
+      ids
+    });
   }
 
   /**
    * The `abil` list has just been applied: answered off it when it came after
-   * the send. Called after the tracker has read it, never from `onBlock`, which
-   * sees the state before the block: there the listing on hand was the one
-   * before the ask, and the answer waited for a second `abil` and then gave
-   * that one's figures (Rayzor asking Brakkle, 2026-11-08).
+   * the send, a one-id ask as well. Called after the tracker has read it,
+   * never from `onBlock`, which sees the state before the block: there the
+   * listing on hand was the one before the ask, and the answer waited for a
+   * second `abil` and then gave that one's figures (Rayzor asking Brakkle,
+   * 2026-11-08).
    */
   onListing(state: CharacterState): void {
-    const sent = this.listing.sent;
     const abilities = state.abilities;
-    if (!this.listing.owed || sent === null || abilities === null || abilities.at < sent) return;
+    if (abilities === null) return;
+    for (const listing of [this.whole, ...this.single.values()]) {
+      this.answerFrom(listing, abilities, abilities.at);
+    }
+  }
+
+  /** `abil <id>` has just stated `id`'s total, at `at`, and the tracker has applied it. */
+  onTotal(state: CharacterState, id: number, at: number): void {
+    const listing = this.single.get(id);
+    if (listing !== undefined && state.abilities !== null) {
+      this.answerFrom(listing, state.abilities, at);
+    }
+  }
+
+  /**
+   * Gives up at the deadline when no listing has answered. A realm that
+   * answers `abil <id>` by source (`granted:`, `worn:`, Paradigm on OCI)
+   * states no sum, so its askers are moved to the whole list.
+   */
+  onBlock(block: Block): void {
+    this.whole.expire(block.at);
+    for (const listing of this.single.values()) listing.expire(block.at);
+    if (block.type !== 'user-ability-row') return;
+    const id = Number(block.groups['id']);
+    const listing = this.single.get(id);
+    const sent = listing?.sent ?? null;
+    if (listing === undefined || sent === null || block.at < sent) return;
+    listing.answer((asker) => {
+      this.events.notice?.(t('automation.remotes.abilBySource', { from: asker.from, id }), ANSWER);
+      this.whole.ask(asker);
+    });
+  }
+
+  reset(): void {
+    this.whole.reset();
+    for (const listing of this.single.values()) listing.reset();
+  }
+
+  private singleFor(id: number): ListingAsk<Asker> {
+    const known = this.single.get(id);
+    if (known !== undefined) return known;
+    const listing = this.listingBy(abilityAsk(id));
+    this.single.set(id, listing);
+    return listing;
+  }
+
+  private listingBy(command: string): ListingAsk<Asker> {
+    return new ListingAsk(
+      this.queue,
+      { remote: 'abil', words: [command], listing: () => t('automation.remotes.listingAbil') },
+      this.events.notice,
+      this.now
+    );
+  }
+
+  /** Answers `listing`'s askers off `abilities`, read at `at`, when that came after the send. */
+  private answerFrom(listing: ListingAsk<Asker>, abilities: AbilitySums, at: number): void {
+    const sent = listing.sent;
+    if (!listing.owed || sent === null || at < sent) return;
     const quests = this.events.quests() ?? [];
     const { telepathMax } = tuning().remotes;
-    this.listing.answer(({ from, prefix, ids }) => {
+    listing.answer(({ from, prefix, ids }) => {
       const asked = ids.length > 0 ? ids : questCounters(abilities, quests);
       const told = asked.map((id) => tell(id, abilities, quests));
       this.events.reply(from, formatAbilities(told, telepathMax - prefix.length), prefix);
     });
-  }
-
-  /** Gives up at the deadline when no listing has answered. */
-  onBlock(block: Block): void {
-    this.listing.expire(block.at);
-  }
-
-  reset(): void {
-    this.listing.reset();
   }
 }
 

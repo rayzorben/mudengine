@@ -67,21 +67,57 @@ const back = t('cards.quests.step.ask', { who: 'Chancellor Annora', word: 'retur
 const sent = t('cards.quests.step.ask', { who: 'Chancellor Annora', word: 'messenger' });
 
 describe('@abil', () => {
-  it('asks abil once, and answers everybody waiting with the steps that set the rank and come next', () => {
+  it('asks abil <id> for one id and abil for several, and answers everybody waiting with the steps that set the rank and come next', () => {
     const { remote, offered, replies, tick } = harness();
     remote.ask('Rand', '/', [126]);
     remote.ask('Soul', '/', [126, 2]);
-    expect(offered.map((intent) => intent.command)).toEqual(['abil']);
+    remote.ask('Myrd', '/', [126]);
+    expect(offered.map((intent) => intent.command)).toEqual(['abil 126', 'abil']);
+    // Two listings, so they never coalesce into one.
+    expect(offered[0]!.coalesceKey).not.toEqual(offered[1]!.coalesceKey);
     // A listing applied before the send answers something else.
     remote.onListing(listed({ 126: 4 }, 1000));
     expect(replies).toEqual([]);
     tick(2000);
     offered[0]!.onSent?.();
+    offered[1]!.onSent?.();
     remote.onListing(listed({ 126: 5, 2: 50 }, 2100));
+    // The whole list answers the one-id askers too.
     expect(replies).toEqual([
+      `/Soul {GoodQuest(126) - 5 (${ask}) -> 6 (${back}), AC(2) - 50}`,
       `/Rand {GoodQuest(126) - 5 (${ask}) -> 6 (${back})}`,
-      `/Soul {GoodQuest(126) - 5 (${ask}) -> 6 (${back}), AC(2) - 50}`
+      `/Myrd {GoodQuest(126) - 5 (${ask}) -> 6 (${back})}`
     ]);
+  });
+
+  it("answers abil <id> off the id's total, read after the send", () => {
+    const { remote, offered, replies, tick } = harness();
+    remote.ask('Rand', '/', [126]);
+    // A total before the send answers an earlier ask.
+    remote.onTotal(listed({ 126: 4 }, 0, false), 126, 1000);
+    expect(replies).toEqual([]);
+    tick(2000);
+    offered[0]!.onSent?.();
+    remote.onTotal(listed({ 126: 5 }, 0, false), 2, 2100);
+    expect(replies).toEqual([]);
+    remote.onTotal(listed({ 126: 5 }, 0, false), 126, 2100);
+    expect(replies).toEqual([`/Rand {GoodQuest(126) - 5 (${ask}) -> 6 (${back})}`]);
+  });
+
+  it('asks the whole list where the realm answers abil <id> by source, and says so', () => {
+    const { remote, offered, replies, notices, tick } = harness();
+    remote.ask('Rand', '/', [126]);
+    tick(2000);
+    offered[0]!.onSent?.();
+    remote.onBlock({
+      ...block('user-ability-row', 2100),
+      groups: { source: 'granted', id: '126' }
+    });
+    expect(offered.map((intent) => intent.command)).toEqual(['abil 126', 'abil']);
+    expect(notices).toEqual([t('automation.remotes.abilBySource', { from: 'Rand', id: 126 })]);
+    offered[1]!.onSent?.();
+    remote.onListing(listed({ 126: 5 }, 2200));
+    expect(replies).toEqual([`/Rand {GoodQuest(126) - 5 (${ask}) -> 6 (${back})}`]);
   });
 
   it('tells every listed quest counter for a bare @abil, and {none} without one', () => {
@@ -141,7 +177,7 @@ describe('@abil', () => {
     const { remote, replies, notices } = harness('unavailable');
     remote.ask('Rand', '/', [126]);
     expect(notices).toEqual([
-      t('automation.remotes.listingNoWord', { from: 'Rand', remote: '@abil', words: 'abil' })
+      t('automation.remotes.listingNoWord', { from: 'Rand', remote: '@abil', words: 'abil 126' })
     ]);
     expect(replies).toEqual([]);
   });

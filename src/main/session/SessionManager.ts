@@ -2625,7 +2625,7 @@ export class SessionManager {
     }
 
     // After `apply`: `@abil`'s answer, and what a search or a counter said (`Records.noted`).
-    if (batch?.type === 'user-abilities') this.remotes.onAbilityListing(this.tracker.current);
+    this.remotes.onAbilities(block, batch, this.tracker.current);
     this.records.noted(block, batch);
 
     /*

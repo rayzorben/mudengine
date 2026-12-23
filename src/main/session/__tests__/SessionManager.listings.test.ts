@@ -937,9 +937,10 @@ describe('@abil answered off the list it asked for', () => {
     socket.write(listing(50));
     await until(() => manager!.character.abilities?.sums[2] === 50);
 
+    // One id is asked by `abil <id>`, which answers with its total alone (Ray, 2026-12-22).
     socket.write('Soul telepaths: @abil 2\r\n');
-    await until(() => /(^|\n)abil\r/.test(written()));
-    socket.write(listing(60));
+    await until(() => /(^|\n)abil 2\r/.test(written()));
+    socket.write('abil 2\r\n\r\nAC(2)                      60\r\n[HP=100/MA=50]:' + PROMPT_REPAINT);
     await until(() => written().includes('/Soul {'));
     expect(written()).toContain('/Soul {AC(2) - 60}');
   });

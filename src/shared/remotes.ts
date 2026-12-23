@@ -54,6 +54,7 @@ import type { MemberSheet, PartyMember, Stealth } from './character';
 import type { RecentDeath } from './recentDeaths';
 import type { AutomationSwitch } from './automationSwitches';
 import { TRAINED_ATTRIBUTES, type TrainedAttribute } from './training';
+import { abilityAsk } from './castUntil';
 import { twoDigits } from './values';
 import { asDirection, roomId, type Direction, type RoomId } from './world';
 
@@ -907,6 +908,9 @@ const REFUSED = /^\{\s*command invalid or not allowed\s*\}$/i;
  */
 export const REFUSED_REPLY = '{command invalid or not allowed}';
 
+/** `@do`'s acknowledgement as MegaMUD sends it (the corpus, above), sent for every command carried out. */
+export const OK_REPLY = '{ok}';
+
 export function parseRemoteReply(message: string): RemoteReply | null {
   const text = message.trim();
   if (/^\{\s*ok\s*\}$/i.test(text)) return { kind: 'ok' };
@@ -1265,6 +1269,15 @@ export function formatAbilities(told: readonly ToldAbility[], room: number): str
   let shown = 1;
   while (shown < rows.length && body(shown + 1).length <= room) shown += 1;
   return body(shown);
+}
+
+/**
+ * `@party`'s answer where its line ran a quest step: `{ok: abil 126 12 -> 13}`,
+ * the counter before the step and after it (Ray, 2026-12-22). Ours: MegaMUD
+ * answers `@party` with nothing. A figure the realm did not state is `unknown`.
+ */
+export function formatStepAnswer(id: number, before: number | null, after: number | null): string {
+  return `{ok: ${abilityAsk(id)} ${before ?? 'unknown'} -> ${after ?? 'unknown'}}`;
 }
 
 /**

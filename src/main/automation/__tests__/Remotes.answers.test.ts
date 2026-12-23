@@ -95,15 +95,28 @@ describe('answering the questions MegaMUD 2.1 was seen to answer', () => {
     drain();
   };
 
-  it('answers @abil off a fresh abil listing, and says a word that is not an id', () => {
+  /* Ray, 2026-12-22: `abil 126` for one id, which prints `GoodQuest(126) 12` alone. */
+  it('answers @abil off a fresh abil <id>, and says a word that is not an id', () => {
     asked('@abil 126', who());
-    expect(sent).toEqual(['abil']);
-    // The listing as `apply` leaves it, handed over after the tracker has read it.
-    peers.onAbilityListing(
-      who({ abilities: { sums: { 126: 5 }, complete: true, at: Date.now() } })
+    expect(sent).toEqual(['abil 126']);
+    // The total as `apply` leaves it, handed over after the tracker has read it.
+    const total = {
+      type: 'user-ability-total',
+      domain: 'status',
+      groups: { name: 'GoodQuest', id: '126', value: '5' },
+      text: 'GoodQuest(126) 5',
+      at: Date.now(),
+      seq: 1,
+      terminator: 'newline',
+      confidence: 1
+    } as Block;
+    peers.onAbilities(
+      total,
+      undefined,
+      who({ abilities: { sums: { 126: 5 }, complete: false, at: 0 } })
     );
     drain();
-    expect(sent).toEqual(['abil', '/Rand {GoodQuest(126) - 5}']);
+    expect(sent).toEqual(['abil 126', '/Rand {GoodQuest(126) - 5}']);
 
     asked('@abil goodquest', who());
     expect(sent).toHaveLength(2);

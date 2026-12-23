@@ -75,7 +75,8 @@ export class ListingAsk<A extends ListingAsker> {
       offered = this.queue.offer({
         command,
         priority: 'probe',
-        coalesceKey: `remote:listing:${remote}`,
+        // By command: `abil` and `abil 126` are two listings, and neither answers the other's asker.
+        coalesceKey: `remote:listing:${remote}:${command}`,
         // Dropped with the deadline, so a listing nobody waits for is never asked.
         expiresAt: askedAt + tuning().remotes.replyMs,
         reason: t('automation.remotes.reasonListing', { from: asker.from, remote }),
