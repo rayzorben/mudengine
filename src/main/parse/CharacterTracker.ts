@@ -1,17 +1,14 @@
 /**
  * Folds parsed blocks into character and room state.
  *
- * A pure reducer over blocks: no timers, no I/O, no commands. Per
- * docs/legacy-assessment.md §6 this is on the *inbound* side of the chain, so
- * it only ever records what the server said. Nothing here decides to do
- * anything about it — that belongs to the arbiter.
+ * A pure reducer over blocks: no timers, no I/O, no commands. It is on the
+ * inbound side of the chain (docs/legacy-assessment.md §6), so it only records
+ * what the server said; deciding what to do about it is the command queue's.
  *
- * Room assembly is the part worth being careful about. `megamind-client` built
- * a room out of four separate events accumulated into mutable fields and
- * emitted it when exits arrived, which is order-dependent and leaves stale
- * fragments behind when a line is missed. Here, `Obvious exits:` *completes* a
- * room and everything before it is a draft, so a missed line costs one room
- * rather than corrupting the next. That assembly is `room.ts`'s.
+ * `Obvious exits:` completes a room and everything before it is a draft, so a
+ * missed line costs one room rather than corrupting the next (`room.ts`).
+ * `megamind-client` accumulated four events into mutable fields instead, and
+ * left stale fragments behind when a line was missed.
  */
 import {
   EMPTY_CHARACTER,
@@ -104,7 +101,7 @@ import {
   StatusLine,
   type PromptReading
 } from './sheet';
-import { EffectTracker } from './effects';
+import { EffectTracker, type BuffLeft } from './effects';
 import { seen, StealthReceipt } from './stealth';
 import { Trail } from './trail';
 import { DeathSentence } from './deathSentence';
@@ -966,10 +963,12 @@ export class CharacterTracker {
     return this.effects.sheetLists(spell);
   }
 
-  /**
-   * Which monsters have been seen to die since this was last asked, by realm
-   * row. Cleared by the taking, as the flag above is.
-   */
+  /** Seconds left on a buff a line of the open `st` sheet restates (`EffectTracker.timeLeft`). */
+  sheetTimeLeft(line: string, at: number): BuffLeft | null {
+    return this.sheetOpen ? this.effects.timeLeft(this.current, line, at) : null;
+  }
+
+  /** The monsters seen to die since this was last asked, by realm row; cleared by the taking. */
   takeDeaths(): string[] {
     return this.kills.take();
   }

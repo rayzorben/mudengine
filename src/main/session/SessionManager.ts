@@ -1447,7 +1447,7 @@ export class SessionManager {
       {
         ...{ queue: this.queue, realmSpell, onTheGround, castGate: this.castRound, signs, charges },
         ...{ due: this.hostTrips, rounds: this.walker.times.rounds, sheet: this.routines },
-        durations: () => this.belongings.recallSpellDurations()
+        measured: (spell) => this.belongings.recallSpellDuration(spell)
       },
       { ...reports, config: () => this.automationConfig },
       automation
@@ -2939,7 +2939,7 @@ export class SessionManager {
   private readonly promptDesign: PromptDesign;
   /** What `pro` said the prompt is, said once. See `StatlineReport`. */
   private readonly statlineReport: StatlineReport;
-  /** The glyph and the buttons beside a room's name. See `Marks`. */
+  /** The glyph and the buttons beside a room's name, and a sheet line's time left. See `Marks`. */
   private readonly marks: Marks;
 
   /**

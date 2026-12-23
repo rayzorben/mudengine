@@ -126,7 +126,7 @@ export interface BlessingsDeps {
   readonly now?: () => number;
   /**
    * The observed duration of this character's own cast of a spell, in
-   * seconds — `Belongings.recallSpellDurations`, read through a callback
+   * seconds — `Belongings.recallSpellDuration`, read through a callback
    * so the store can arrive after construction. Null is *never measured*,
    * which falls back to `blessWatchdogMs`; omitted, nothing is.
    *

@@ -2049,6 +2049,9 @@ terminal:
   # limit of WebGL contexts) and it went on with the plain renderer.
   webglLost: The graphics card stopped drawing this console. It is drawn without it until the tab is opened again, and may lag when lines come fast.
   readBackLost: The line you were reading was not found in the lines brought back, so this starts at the newest of them.
+  # After a line of the st sheet on a realm that prints no time left: the
+  # client's own count, from this character's cast and how long it lasted last.
+  timeLeftTitle: '{spell} had about {left} left when this was printed, counted from your cast and how long it lasted last time.'
   # The run of a quest plan, as a banner over the top of this character's
   # console (2026-09-22): the chain as a row of numbered stops with the one
   # being carried lit, the phase in a word, and what it is about after it.

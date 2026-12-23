@@ -407,7 +407,9 @@ describe('what this character knows how to cast', () => {
     book.close();
 
     const next = new Belongings({ file, realm: REALM });
-    expect(next.recallSpellDurations()).toEqual({ bless: 120 });
+    expect(next.recallSpellDuration('Bless')).toBe(120);
+    expect(next.recallSpellDuration('  ')).toBeNull();
+    expect(JSON.parse(fs.readFileSync(file, 'utf8')).spellDurations).toEqual({ bless: 120 });
   });
 
   /* Festus, 2026-11-01: `knockdown: 0` was written, and every read after refused the whole record. */
@@ -419,7 +421,8 @@ describe('what this character knows how to cast', () => {
     book.close();
 
     const next = new Belongings({ file, realm: REALM, notify: (m: string) => said.push(m) });
-    expect(next.recallSpellDurations()).toEqual({ bless: 100 });
+    expect(next.recallSpellDuration('knockdown')).toBeNull();
+    expect(next.recallSpellDuration('bless')).toBe(100);
     expect(said).toEqual([]);
   });
 

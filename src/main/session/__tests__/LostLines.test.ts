@@ -47,7 +47,8 @@ function harness() {
     get nextRoom() {
       return claim;
     },
-    roomsNameCanBe: (name: string) => ROOMS.filter((r) => r.name === name)
+    roomsNameCanBe: (name: string) => ROOMS.filter((r) => r.name === name),
+    sheetTimeLeft: () => null
   };
   const world = {
     placeAmong: () => undefined,

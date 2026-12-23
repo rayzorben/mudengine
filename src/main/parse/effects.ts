@@ -36,6 +36,12 @@ import { afflicted } from './sheet';
 /** The realm's spell rows as the buffs read them: a hold, a confusion, a duration, a spelling. */
 export type SpellWorld = Pick<WorldGraph, 'spellNamed'>;
 
+/** A held buff and the seconds left on it (`EffectTracker.timeLeft`). */
+export interface BuffLeft {
+  spell: string;
+  seconds: number;
+}
+
 /** What the buffs read from the rest of the character, handed in as `RoomSources` are. */
 export interface EffectSources {
   /** The realm, where one is loaded; without it a spell is only the words it was printed in. */
@@ -44,8 +50,8 @@ export interface EffectSources {
   spellLore: SpellLore;
   /** The queue's one reader a hold spends: the move it refused (`Expectations.shiftHeldMove`). */
   claims: Pick<Expectations, 'shiftHeldMove'>;
-  /** Where a measured duration is written; `CharacterTracker.useBelongings` swaps it. */
-  belongings(): Pick<BelongingsSink, 'rememberSpellDuration'>;
+  /** Where a measured duration is written and read; `CharacterTracker.useBelongings` swaps it. */
+  belongings(): Pick<BelongingsSink, 'rememberSpellDuration' | 'recallSpellDuration'>;
 }
 
 /**
@@ -884,7 +890,7 @@ export class EffectTracker {
    */
   private buffsEnded(ended: readonly ActiveBuff[], at: number, recognised: boolean): void {
     for (const buff of ended) {
-      if (recognised && this.ownCasts.get(spellKey(buff.spell)) === buff.appliedAt) {
+      if (recognised && this.castByMe(buff)) {
         const seconds = (at - buff.appliedAt) / 1000;
         if (seconds > 0) this.sources.belongings().rememberSpellDuration(buff.spell, seconds);
       }
@@ -989,6 +995,30 @@ export class EffectTracker {
       this.spellLore.startOf(name) !== null ||
       [...this.buffEffects.values()].some((learned) => this.namesOneSpell(learned, name))
     );
+  }
+
+  /**
+   * Seconds left on the buff a sheet line restates, where the line prints no
+   * countdown of its own (MajorMUD's `st`): from this character's own cast and
+   * the duration measured from an earlier one (`buffsEnded`), both from the
+   * latest cast as the measurement is. Null where either is unknown: a party
+   * member's cast lasts by their level, a buff the sheet found began at no
+   * known moment, and one past its measured duration has disproved it.
+   */
+  timeLeft(s: CharacterState, line: string, at: number): BuffLeft | null {
+    if (TIMED_LINE.test(line)) return null;
+    const names = this.spellsBegunBy(line);
+    const buff = s.buffs.find((held) => this.buffMatches(held, names));
+    if (buff === undefined || !this.castByMe(buff)) return null;
+    const lasts = this.sources.belongings().recallSpellDuration(buff.spell);
+    if (lasts === null) return null;
+    const seconds = lasts - (at - buff.appliedAt) / 1000;
+    return seconds > 0 ? { spell: buff.spell, seconds } : null;
+  }
+
+  /** Whether the buff began at this character's own latest cast of it (`ownCasts`). */
+  private castByMe(buff: ActiveBuff): boolean {
+    return this.ownCasts.get(spellKey(buff.spell)) === buff.appliedAt;
   }
 
   private knowsStart(buff: ActiveBuff): boolean {

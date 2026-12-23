@@ -22576,9 +22576,10 @@ tr:hover .row-action.worn,
  * in the terminal's own foreground rather than a chrome accent, because the
  * console is not a design surface.
  */
-/* The margin glyphs and a room's number after its name, dimmed alike. */
+/* The margin glyphs, a room's number after its name and a buff's time left, dimmed alike. */
 .terminal-mark,
-.terminal-room-number {
+.terminal-room-number,
+.terminal-time-left {
   opacity: 0.55;
 }
 
@@ -22713,10 +22714,13 @@ tr:hover .row-action.worn,
 }
 
 /*
- * A known room's map and number after its name, `(17/16)`: the console's
- * face, its size set from the terminal's.
+ * A known room's map and number after its name, `(17/16)`, and a buff's time
+ * left after its `st` line, `(2m)`: the console's face, its size set from the
+ * terminal's. The time left keeps the pointer for its tooltip, which says it
+ * is the client's count.
  */
-.terminal-room-number {
+.terminal-room-number,
+.terminal-time-left {
   align-items: center;
   color: inherit;
   display: flex;
@@ -22724,6 +22728,11 @@ tr:hover .row-action.worn,
   line-height: 1;
   pointer-events: none;
   white-space: nowrap;
+}
+
+.terminal-time-left {
+  cursor: default;
+  pointer-events: auto;
 }
 
 .terminal-mark svg {

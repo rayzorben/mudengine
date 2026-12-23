@@ -306,6 +306,12 @@ export interface TerminalMark {
    * known, and on a peeked room, whose name then opens the rooms sharing it.
    */
   room?: RoomReference;
+  /**
+   * Seconds left on the buff an `st` sheet line restates, when it was printed,
+   * written after the line in the server's own form (`(2m)`) where the realm
+   * prints none (`SheetTimers`).
+   */
+  timeLeft?: number;
 }
 
 /**

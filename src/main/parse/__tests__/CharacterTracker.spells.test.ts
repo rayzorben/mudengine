@@ -1319,6 +1319,100 @@ describe('the spell message table and what it teaches', () => {
     expect(Object.keys(durations)).toEqual(['speed']);
     expect(durations['speed']).toBeCloseTo(60, 0);
   });
+
+  /*
+   * MajorMUD's `st` prints `You feel safe from evil!` with no countdown
+   * (rayzormajor, OCI, 2026-12-23), so the client counts one from its own
+   * cast and the duration measured from the last. Asked before each line is
+   * applied, as `Marks` asks on a line's way to the console.
+   */
+  describe("a sheet line's time left", () => {
+    function sheetPlay() {
+      const { lore } = table();
+      const durations: Record<string, number> = {};
+      const tracker = new CharacterTracker(
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+        lore
+      );
+      tracker.useBelongings({
+        ...NO_BELONGINGS,
+        rememberSpellDuration: (spell, seconds) => {
+          durations[spell.toLowerCase()] = seconds;
+        },
+        recallSpellDuration: (spell) => durations[spell.toLowerCase()] ?? null
+      });
+      const classifier = new Classifier(undefined, (text) => lore.match(text));
+      let at = 1_700_000_000_000;
+      /** Applies a line and answers the time left asked just before it. */
+      const feed = (plain: string, after = 1): number | null => {
+        at += after;
+        const left = tracker.sheetTimeLeft(plain, at)?.seconds ?? null;
+        const { block, batch } = classifier.classify({
+          seq: at,
+          at,
+          text: plain,
+          plain,
+          terminator: 'newline'
+        });
+        tracker.apply(block);
+        if (batch) tracker.apply(batch, batch.rows);
+        return left;
+      };
+      /** The sheet, the first line `after` ms on, answering each effect line's time left. */
+      const st = (effects: string[], after: number): Array<number | null> => {
+        feed(SHEET[0] ?? '', after);
+        for (const line of SHEET.slice(1)) feed(line);
+        const lefts = effects.map((line) => feed(line));
+        feed('[HP=334/KAI=2]:');
+        return lefts;
+      };
+      return { feed, st, durations };
+    }
+
+    it('is counted from the cast and the measured duration, as left when the line came', () => {
+      const { feed, st, durations } = sheetPlay();
+      feed('[HP=334/KAI=2]:');
+      feed('You cast pressure points on yourself!');
+      feed('You stop using pressure points.', 150_000);
+      expect(durations['pressure points']).toBeCloseTo(150, 0);
+      feed('You cast pressure points on yourself!');
+      const [left] = st(['You are using pressure points!'], 40_000);
+      expect(left).toBeCloseTo(110, 0);
+      // Outside the sheet the same sentence is the spell landing, and gets none.
+      expect(feed('You are using pressure points!')).toBeNull();
+    });
+
+    it('is not counted without a measurement, or for a party member’s cast', () => {
+      const unmeasured = sheetPlay();
+      unmeasured.feed('[HP=334/KAI=2]:');
+      unmeasured.feed('You cast pressure points on yourself!');
+      expect(unmeasured.st(['You are using pressure points!'], 40_000)).toEqual([null]);
+
+      const theirs = sheetPlay();
+      theirs.feed('[HP=334/KAI=2]:');
+      theirs.feed('You cast pressure points on yourself!');
+      theirs.feed('You stop using pressure points.', 150_000);
+      // The positive control: this character's own cast is counted.
+      theirs.feed('You cast pressure points on yourself!');
+      expect(theirs.st(['You are using pressure points!'], 40_000)[0]).toBeCloseTo(110, 0);
+      theirs.feed('Naji casts pressure points on you!');
+      expect(theirs.st(['You are using pressure points!'], 1_000)).toEqual([null]);
+    });
+
+    it('is not counted past the measured duration, or where the server printed its own', () => {
+      const { feed, st } = sheetPlay();
+      feed('[HP=334/KAI=2]:');
+      feed('You cast pressure points on yourself!');
+      feed('You stop using pressure points.', 150_000);
+      feed('You cast pressure points on yourself!');
+      expect(st(['You are using pressure points! (90s)'], 40_000)).toEqual([null]);
+      expect(st(['You are using pressure points!'], 200_000)).toEqual([null]);
+    });
+  });
 });
 
 /*
@@ -1942,7 +2036,7 @@ describe('the spellbook and the belongings record', () => {
         rememberSpellbook: (book: ReadonlyArray<(typeof state.spellbook & object)[number]>) => {
           state.spellbook = book.map((spell) => ({ ...spell }));
         },
-        recallSpellDurations: () => state.durations,
+        recallSpellDuration: (spell: string) => state.durations[spell.toLowerCase()] ?? null,
         rememberSpellDuration: (spell: string, seconds: number) => {
           state.durations[spell.toLowerCase()] = Math.round(seconds);
         },

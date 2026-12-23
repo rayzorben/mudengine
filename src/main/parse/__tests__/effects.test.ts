@@ -96,7 +96,8 @@ function rig(
       }
     },
     belongings: () => ({
-      rememberSpellDuration: (spell, seconds) => log.push(`duration ${spell} ${seconds}`)
+      rememberSpellDuration: (spell, seconds) => log.push(`duration ${spell} ${seconds}`),
+      recallSpellDuration: () => null
     })
   });
   return { log, effects };

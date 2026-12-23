@@ -5,7 +5,8 @@
  * elsewhere (todo 143). Off entirely when the internal file says the console
  * is not to be decorated. A decoration over the cells, never the grid:
  * `mudengine-session` › `parts/terminal.md`, *Enrichment never touches the
- * grid* and *A marked line's id rides in the painted text*.
+ * grid* and *A marked line's id rides in the painted text*. A line of the
+ * `st` sheet gets its buff's time left from `SheetTimers`.
  */
 import type { CharacterTracker } from '../parse/CharacterTracker';
 import type { WorldGraph } from '../world/WorldGraph';
@@ -14,6 +15,7 @@ import { enteredBy, LostLines, type Entered } from './LostLines';
 import type { LineMarks } from './MarkBook';
 import { pressless } from './markFile';
 import { withRoom } from './markRoom';
+import { SheetTimers } from './SheetTimers';
 import type { Block } from '../../shared/blocks';
 import { bankKey, type CharacterState } from '../../shared/character';
 import type { LineId, TerminalMark } from '../../shared/types';
@@ -21,7 +23,10 @@ import type { RoomReference, WorldRoom } from '../../shared/world';
 
 /** The purse, the vaults, the rooms the name line can be and the claim its block answers; the realm's places, room commands and rooms by name. */
 export interface MarksParts {
-  readonly tracker: Pick<CharacterTracker, 'current' | 'nextRoom' | 'roomsNameCanBe'>;
+  readonly tracker: Pick<
+    CharacterTracker,
+    'current' | 'nextRoom' | 'roomsNameCanBe' | 'sheetTimeLeft'
+  >;
   readonly world:
     Pick<WorldGraph, 'placeAmong' | 'roomCommandsAmong' | 'get' | 'findByName'> | undefined;
   /** Where each line's mark is recorded, and changed once it is on screen. */
@@ -63,6 +68,7 @@ export class Marks {
   private peeked = false;
   /** The name lines printed while lost, given their rooms once a resync places the character. */
   private readonly lost: LostLines;
+  private readonly timers: SheetTimers;
 
   constructor(
     parts: MarksParts,
@@ -72,6 +78,7 @@ export class Marks {
     this.world = parts.world;
     this.book = parts.book;
     this.lost = new LostLines({ world: parts.world, book: parts.book });
+    this.timers = new SheetTimers(parts);
   }
 
   /**
@@ -102,7 +109,7 @@ export class Marks {
       if (this.live !== null && !this.peeked) this.live.exitsRead = true;
       return undefined;
     }
-    if (block.type !== 'room-name') return undefined;
+    if (block.type !== 'room-name') return this.timers.markFor(block);
     const name = block.text.trim();
     const claim = this.tracker.nextRoom;
     const peek = claim?.kind === 'peek';

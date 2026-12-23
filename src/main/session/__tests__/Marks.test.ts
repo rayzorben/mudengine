@@ -32,7 +32,12 @@ function harness() {
     get nextRoom() {
       return peek ? { kind: 'peek' as const, command: 'l n' } : null;
     },
-    roomsNameCanBe: (name: string) => ROOMS.filter((r) => r.name === name).map(room)
+    roomsNameCanBe: (name: string) => ROOMS.filter((r) => r.name === name).map(room),
+    // The one buff the sheet restates with a count: cast at 100s, measured at 150s.
+    sheetTimeLeft: (line: string, at: number) =>
+      line === 'You feel safe from evil!'
+        ? { spell: 'protection from evil', seconds: 150 - (at - 100_000) / 1000 }
+        : null
   };
   const world = {
     placeAmong: () => undefined,
@@ -269,5 +274,28 @@ describe('the room a name line was printed for', () => {
     const peeked = h.nameLine('Sewer Grate');
     h.standIn(ROAD);
     expect(roomOf(h, peeked)).toBeUndefined();
+  });
+});
+
+describe("a sheet line's time left", () => {
+  const sheetLine = (h: ReturnType<typeof harness>, text: string, at: number) => {
+    const id = h.marks.markFor({ type: 'spell-onset', text, at } as Block);
+    return id === undefined ? undefined : h.book.painted([id])[0]?.mark;
+  };
+
+  it('is on a buff the sheet restates, in whole seconds, as left when it was printed', () => {
+    const h = harness();
+    const mark = sheetLine(h, 'You feel safe from evil!', 124_400);
+    expect(mark?.timeLeft).toBe(125);
+    expect(mark?.label).toContain('protection from evil');
+  });
+
+  it('is on no other line, and gives it no id', () => {
+    const h = harness();
+    // The positive control: the same harness marks the buff's line.
+    expect(sheetLine(h, 'You feel safe from evil!', 110_000)?.timeLeft).toBe(140);
+    expect(
+      h.marks.markFor({ type: 'unknown', text: 'You feel lucky!', at: 110_000 } as Block)
+    ).toBe(undefined);
   });
 });

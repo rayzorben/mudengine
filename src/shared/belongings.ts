@@ -122,15 +122,15 @@ export interface BelongingsSink {
   /** A listing has said what the character knows; keep the whole of it. */
   rememberSpellbook(spellbook: readonly KnownSpell[]): void;
   /**
-   * How long each of this character's own casts was observed to last, in
-   * seconds, keyed by the spell's lowercased name.
+   * How long this character's own last measured cast of a spell lasted, in
+   * seconds, whatever the case of its name; null before a measurement.
    *
    * Measured — cast confirmation to wear-off frame — never derived from the
    * realm's `Dur` column, whose units nothing on hand establishes. Own casts
    * only: a party member's duration scales with *their* level and would be
    * remembered against the wrong caster.
    */
-  recallSpellDurations(): Readonly<Record<string, number>>;
+  recallSpellDuration(spell: string): number | null;
   /** A cast→wear-off pair has been observed; the newest measurement wins. */
   rememberSpellDuration(spell: string, seconds: number): void;
   /** The monsters this character ran from, and at what level. See `src/shared/fled.ts`. */
@@ -240,7 +240,7 @@ export const NO_BELONGINGS: BelongingsSink = {
   rememberDeathPiles: () => {},
   recallSpellbook: () => null,
   rememberSpellbook: () => {},
-  recallSpellDurations: () => ({}),
+  recallSpellDuration: () => null,
   rememberSpellDuration: () => {},
   recallFled: () => [],
   rememberFled: () => {},

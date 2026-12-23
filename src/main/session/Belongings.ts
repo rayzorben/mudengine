@@ -302,8 +302,8 @@ export class Belongings
     this.schedule();
   }
 
-  recallSpellDurations(): Readonly<Record<string, number>> {
-    return this.durations;
+  recallSpellDuration(spell: string): number | null {
+    return this.durations[durationKey(spell)] ?? null;
   }
 
   recallFled(): readonly FledEntry[] {
@@ -529,7 +529,7 @@ export class Belongings
 
   rememberSpellDuration(spell: string, seconds: number): void {
     if (this.suspended) return;
-    const key = spell.trim().toLowerCase();
+    const key = durationKey(spell);
     // Rounded before the test: 0.4s rounded to 0 was written, refused by
     // `isDurationRecord` on the next read, and suspended Festus's whole record.
     const rounded = Math.round(seconds);
@@ -759,6 +759,9 @@ export class Belongings
     this.writes.write(`${JSON.stringify(payload, null, 2)}\n`);
   }
 }
+
+/** A measured duration's key: the spell's name, lowercased, as the record keeps it. */
+const durationKey = (spell: string): string => spell.trim().toLowerCase();
 
 /**
  * Whether two lists say the same thing, ignoring when they said it.

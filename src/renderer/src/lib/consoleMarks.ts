@@ -13,6 +13,7 @@ import type { IDecoration, IMarker, Terminal } from '@xterm/xterm';
 
 import { LINE_OSC, lineIdAt } from '@shared/stamps';
 import { GLYPH_CELLS } from '@shared/template';
+import { writeTimeLeft } from '@shared/timeLeft';
 import type {
   AutoDropPress,
   InlineGlyph,
@@ -158,7 +159,7 @@ export function drawMarks(term: Terminal, dress: MarkDress): ConsoleMarks {
   };
 }
 
-/** The room number, glyph and buttons for `mark`, placed after what the row paints. */
+/** The room number or time left, glyph and buttons for `mark`, placed after what the row paints. */
 function decorate(
   term: Terminal,
   marker: IMarker,
@@ -173,8 +174,15 @@ function decorate(
   let from = printed + 1;
   if (rooms && mark.room !== undefined) {
     const text = `(${mark.room.map}/${mark.room.room})`;
-    const number = roomNumber(term, marker, from, text);
+    const number = cellText(term, marker, from, text, 'terminal-room-number');
     if (number) drawn.push(number);
+    from += text.length + 1;
+  }
+  if (mark.timeLeft !== undefined) {
+    // The server's own form, as Paramud prints it after the same line.
+    const text = `(${writeTimeLeft(mark.timeLeft)})`;
+    const left = cellText(term, marker, from, text, 'terminal-time-left', mark.label);
+    if (left) drawn.push(left);
     from += text.length + 1;
   }
   if (icon !== undefined) {
@@ -247,15 +255,18 @@ function inlineGlyph(
 }
 
 /**
- * The room's map and number after its name, one cell per character in the
- * console's own face and size so it reads as part of the line. A decoration,
- * so the server's cells and what a parser reads stay as printed.
+ * Text after the line, a room's map and number or a buff's time left, one cell
+ * per character in the console's own face and size so it reads as part of the
+ * line. A decoration, so the server's cells and what a parser reads stay as
+ * printed.
  */
-function roomNumber(
+function cellText(
   term: Terminal,
   marker: IMarker,
   from: number,
-  text: string
+  text: string,
+  className: string,
+  title?: string
 ): IDecoration | undefined {
   const decoration = term.registerDecoration({ marker, x: from, width: text.length });
   decoration?.onRender((element) => {
@@ -263,7 +274,8 @@ function roomNumber(
     const size = term.options.fontSize;
     if (size !== undefined) element.style.fontSize = `${size}px`;
     if (element.textContent === text) return;
-    element.classList.add('terminal-room-number');
+    element.classList.add(className);
+    if (title !== undefined) element.title = title;
     element.textContent = text;
   });
   return decoration;

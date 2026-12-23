@@ -193,18 +193,20 @@ function parsed(line: string): unknown {
  */
 export function pressless(mark: TerminalMark): TerminalMark | null {
   const inline = mark.inline?.map(({ x, icon, label }) => ({ x, icon, label }));
-  const { roomCommands } = mark;
+  const { roomCommands, timeLeft } = mark;
   const drawn =
     mark.icon !== undefined ||
     (inline !== undefined && inline.length > 0) ||
-    (roomCommands !== undefined && roomCommands.length > 0);
+    (roomCommands !== undefined && roomCommands.length > 0) ||
+    timeLeft !== undefined;
   if (!drawn && mark.room === undefined) return null;
   return {
     ...(mark.icon !== undefined ? { icon: mark.icon } : {}),
     label: mark.label,
     ...(inline !== undefined ? { inline } : {}),
     ...(roomCommands !== undefined ? { roomCommands } : {}),
-    ...(mark.room !== undefined ? { room: mark.room } : {})
+    ...(mark.room !== undefined ? { room: mark.room } : {}),
+    ...(timeLeft !== undefined ? { timeLeft } : {})
   };
 }
 
@@ -232,8 +234,9 @@ function asMarkRow(value: unknown): MarkRow | null {
 
 function asTerminalMark(value: unknown): TerminalMark | null {
   if (!isRecord(value) || typeof value['label'] !== 'string') return null;
-  const { icon, actions, inline, room, roomCommands } = value;
+  const { icon, actions, inline, room, roomCommands, timeLeft } = value;
   if (icon !== undefined && !isIcon(icon)) return null;
+  if (timeLeft !== undefined && !(Number.isFinite(timeLeft) && Number(timeLeft) >= 0)) return null;
   if (roomCommands !== undefined && !isStrings(roomCommands)) return null;
   if (room !== undefined && !isRoomReference(room)) return null;
   if (actions !== undefined && !(Array.isArray(actions) && actions.every(isAction))) return null;

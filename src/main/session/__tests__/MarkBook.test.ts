@@ -165,6 +165,17 @@ describe('the marks of the lines in a console', () => {
     ]);
   });
 
+  it("reads back a sheet line's time left as it was when printed", async () => {
+    const first = book();
+    const line = first.marks.issue(undefined);
+    first.marks.painted([line]);
+    first.marks.change([{ id: line, mark: { label: 'protection from evil', timeLeft: 125 } }]);
+    await vi.waitFor(() => expect(rows()).toHaveLength(1));
+    expect(book().marks.painted([line])).toEqual([
+      { id: line, mark: { label: 'protection from evil', timeLeft: 125 } }
+    ]);
+  });
+
   it('appends a change in bytes of its own, and writes the whole only at the open and the close', async () => {
     const { marks } = book();
     const file = path.join(dir, MARKS_FILE);
@@ -248,6 +259,12 @@ describe('a row of the record', () => {
       asMarkChange({ id: 'k1.1', mark: { label: 'x', room: { map: '1', room: 11 } } })
     ).toBeNull();
     expect(asMarkChange({ id: 'k1.1', mark: { label: 'x', room: { map: 1 } } })).toBeNull();
+    // A sheet line's time left: whole seconds, never negative or endless.
+    const left = { label: 'x', timeLeft: 125 };
+    expect(asMarkChange({ id: 'k1.1', mark: left })).toEqual({ id: 'k1.1', mark: left });
+    for (const timeLeft of [-1, '125', Infinity]) {
+      expect(asMarkChange({ id: 'k1.1', mark: { label: 'x', timeLeft } })).toBeNull();
+    }
     expect(
       asMarkChange({ id: 'k1.1', mark: { label: 'x', actions: [{ label: 'a', title: 'b' }] } })
     ).toBeNull();

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { readTimeLeft, TIME_LEFT } from '../timeLeft';
+import { readTimeLeft, TIME_LEFT, writeTimeLeft } from '../timeLeft';
 import { collectCommand, notAnItem } from '../lootbox';
 import { asRealmOption } from '../realmOptions';
 
@@ -23,6 +23,20 @@ describe('the time left the server prints', () => {
     const whole = new RegExp(`^(?:${TIME_LEFT})$`);
     for (const text of ['126s', '42m', '5h', '6d 23h 14m']) expect(whole.test(text)).toBe(true);
     expect(whole.test('1h 2m')).toBe(false);
+  });
+
+  it('writes seconds in the form the server would, which reads back as a range holding them', () => {
+    expect(writeTimeLeft(126.9)).toBe('126s');
+    expect(writeTimeLeft(299)).toBe('299s');
+    expect(writeTimeLeft(300)).toBe('5m');
+    expect(writeTimeLeft(2579)).toBe('42m');
+    expect(writeTimeLeft(18000)).toBe('5h');
+    expect(writeTimeLeft(6 * 86400 + 23 * 3600 + 14 * 60 + 59)).toBe('6d 23h 14m');
+    for (const seconds of [0, 59, 301, 3599, 3600, 86399, 86400, 700000]) {
+      const range = readTimeLeft(writeTimeLeft(seconds));
+      expect(range?.atLeast).toBeLessThanOrEqual(seconds);
+      expect(range?.under).toBeGreaterThan(seconds);
+    }
   });
 });
 

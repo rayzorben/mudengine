@@ -31,6 +31,7 @@ import { choiceView, refusalView } from './blessingWords';
 import type { Errands } from './Errands';
 import type { FightCharacter, FightSetup } from './FightSetup';
 import type { SafetyDecision } from '../../shared/automation';
+import type { BelongingsSink } from '../../shared/belongings';
 import type { BlessingConfig, BlessingSource } from '../../shared/blessings';
 import {
   choiceSentences,
@@ -458,13 +459,13 @@ export function blessingsFor(
     readonly charges: InvokeSources['charges'];
     /** The rounds' beat, which a blessing cast in a fight is timed to (`BlessRound`). */
     readonly rounds: Pick<RoundClock, 'next'>;
-    /** `Belongings.recallSpellDurations`, read at the point of use: the store arrives with `useRealm`. */
-    durations(): Readonly<Record<string, number>>;
+    /** `Belongings.recallSpellDuration`, read at the point of use: the store arrives with `useRealm`. */
+    measured: BelongingsSink['recallSpellDuration'];
   },
   session: Omit<BlessingChoiceSession, 'learnedDuration'> & { notice: NoticeSink },
   automation: AutomationConfig
 ): { blessings: Blessings; invoke: AutoInvoke; choice: BlessingChoiceReport } {
-  const { queue, charges, durations, rounds, sheet, ...rest } = deps;
+  const { queue, charges, measured, rounds, sheet, ...rest } = deps;
   const { world, errands, tracker } = parts;
   const fighting = (): boolean => fightHere(tracker.current, rest.signs, Date.now());
   // A blessing or an item's, cast in a fight, waits for the round to go off (`BlessRound`).
@@ -476,13 +477,11 @@ export function blessingsFor(
    * measurement (the shipped watchdog covers that). The one fact here that
    * is not the realm's, which is why it is still its own.
    */
-  const learnedDuration = (spell: string): number | null =>
-    durations()[spell.trim().toLowerCase()] ?? null;
-  const source = new BlessingChoice(parts, { ...session, learnedDuration });
+  const source = new BlessingChoice(parts, { ...session, learnedDuration: measured });
   const blessings = new Blessings(automation.spells, automation.enabled, queue, {
     ...rest,
     castGate,
-    learnedDuration,
+    learnedDuration: measured,
     sheetLists: (spell) => tracker.sheetLists(spell),
     askSheet: () => sheet.askSheetOverdue(),
     notice: session.notice,

@@ -44,3 +44,14 @@ export function readTimeLeft(text: string): TimeLeft | null {
   }
   return null;
 }
+
+/** Seconds as the server prints a time left, rounded down to the form's unit: `readTimeLeft` reads it back. */
+export function writeTimeLeft(seconds: number): string {
+  const s = Math.max(0, Math.floor(seconds));
+  if (s < 5 * MINUTE) return `${s}s`;
+  if (s < HOUR) return `${Math.floor(s / MINUTE)}m`;
+  if (s < DAY) return `${Math.floor(s / HOUR)}h`;
+  const d = Math.floor(s / DAY);
+  const h = Math.floor((s % DAY) / HOUR);
+  return `${d}d ${h}h ${Math.floor((s % HOUR) / MINUTE)}m`;
+}
