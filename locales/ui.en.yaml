@@ -24,6 +24,12 @@ app:
     unlisted: '{item} is off the auto-drop list.'
     switchedOn: Auto-Drop Junk was off, so it is now on.
     notSaved: "{item}'s auto-drop was not saved: {error}"
+  # The route panel's Don't ask again (issue 29).
+  portals:
+    invalid: That portal could not be read, so nothing was saved.
+    passed: 'You go through {portalList} without being asked from now on. Ask Again in Settings > Movement undoes it.'
+    one: '"{say}"'
+    notSaved: 'Going through {portalList} without asking was not saved: {error}'
   # One item on or off the auto-sell list, with how many to keep, from the item panel.
   sell:
     invalidItem: That item name or keep count could not be read, so nothing was saved.
@@ -619,6 +625,9 @@ notices:
     sysGo:
       many: 'Use Sys Go to Reach a Town was added, off, to {count} files: {fileList}'
       one: 'Use Sys Go to Reach a Town was added, off, to {fileList}'
+    askPortals:
+      many: 'Ask Before a Portal was added, on, to {count} files: {fileList}. The route panel now shows a way through a vortex or another room portal and waits for a tick before walking it.'
+      one: 'Ask Before a Portal was added, on, to {fileList}. The route panel now shows a way through a vortex or another room portal and waits for a tick before walking it.'
     loopRetries:
       many: 'Retry Stopped Loop ({tries} tries) was added to {count} files: {fileList}'
       one: 'Retry Stopped Loop ({tries} tries) was added to {fileList}'
@@ -5665,6 +5674,16 @@ cards:
       payFirst: Say to pay the fare first.
       drawFirst: 'The fare is taken from what you carry, {purse}: the walk goes to a bank first to
         withdraw {short}.'
+    # A way through a room portal the character asks about (`PortalAsk`, issue 29).
+    portal:
+      headOne: This way goes through a portal
+      headMany: 'This way goes through {count} portals'
+      one: '"{say}" at step {step}, to {lands}'
+      agree: 'I will go through {portalList}'
+      keepOne: "Don't ask again about this portal"
+      keepMany: "Don't ask again about these portals"
+      round: 'Go around it instead: {count} steps'
+      tickFirst: Tick the portal first, or pick another way.
     collectRequiredTooltip: This way assumes you carry it, so it is fetched first.
     fightsAlong: 'Fights on the way, with your odds:'
     # Getting an item, drawn as a step of the way (`RouteFetchStep`).
@@ -7244,6 +7263,11 @@ settings:
     fareShareHint: "A ship's passage or a toll is paid only when it is at most this share of the cash you carry and have in banks."
     sysGo: Use Sys Go to Reach a Town
     sysGoHint: Starts a walk with sys go to a town (on stock MajorMUD sil, khaz, lost or rhud) where that is shorter than walking; realms without sys go ignore it.
+    askPortals: Ask Before a Portal
+    askPortalsHint: Before a way you walk goes through a room portal such as go vortex, the route panel shows it and Walk waits for your tick; a click that walks in one go opens the panel, a @goto through one is refused, and loops walk through without it.
+    portalPassesNone: "No portals are gone through without asking. Don't ask again on the route panel adds one here."
+    portalPass: '"{say}" in {room}, to {lands}: gone through without asking'
+    portalAskAgain: Ask Again
     doorsLegend: Doors
     stealthLegend: Sneaking
     lightLegend: Light
@@ -8768,6 +8792,13 @@ session:
     chosenLeftOut: 'it goes by "{command}" toward {room}, which this walk is going round'
     replanned: 'That route started in a room you have since left, so the walk joins it from here:
       {steps} steps to {destination}.'
+    # Issue 29: a press, a click that walks in one go, or a remote's @goto through a portal not agreed to.
+    portalAsk:
+      'The way to {destination} goes through {portalList}. Tick it on the route panel to walk
+      it, or pick another way.'
+    portalAskRemote: 'Not walking to {destination}: the way goes through {portalList}, and this
+      character asks before a portal.'
+    portalOne: '"{say}" at step {step}'
     # A route asked for while a step was still unanswered: asked again where the step ends.
     pressKept: The character is still moving. The route to {destination} will be planned from the
       room it reaches.

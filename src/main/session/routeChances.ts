@@ -9,6 +9,7 @@ import { survivalLevel, type SurvivalLevels } from '../../shared/survival';
 import type { Route, RouteChances, WorldRoom } from '../../shared/world';
 import { lostFight, noneOpens, opensOn, runRiskOf, type RunRiskParts } from '../world/runRisk';
 import { wanderersOf } from '../world/wanderersIn';
+import { onEachWay } from './eachWay';
 
 /** The chance of dying fighting what is met in one room; null where a fight has not run. */
 function fightDeath(room: WorldRoom, parts: RunRiskParts): number | null {
@@ -51,30 +52,7 @@ export function chancesOf(route: Route, parts: RunRiskParts, levels: SurvivalLev
   };
 }
 
-/** Every field of a route that is itself a way the panel can show. */
-type Alternative = {
-  [K in keyof Route]-?: NonNullable<Route[K]> extends Route ? K : never;
-}[keyof Route];
-
-/** Each of them, held by the compiler: a way added to `Route` must be named here. */
-const ALTERNATIVES: Record<Alternative, true> = {
-  otherWay: true,
-  carrying: true,
-  viaItem: true,
-  another: true,
-  roundPortal: true,
-  direct: true,
-  unlocks: true,
-  withoutStopper: true,
-  closed: true
-};
-
 /** The route and every alternative it carries, each with its own chances. */
 export function withChances(route: Route, parts: RunRiskParts, levels: SurvivalLevels): Route {
-  const laid: Route = { ...route, chances: chancesOf(route, parts, levels) };
-  for (const key of Object.keys(ALTERNATIVES) as Alternative[]) {
-    const way = route[key];
-    if (way !== undefined) laid[key] = withChances(way, parts, levels);
-  }
-  return laid;
+  return onEachWay(route, (way) => ({ ...way, chances: chancesOf(way, parts, levels) }));
 }

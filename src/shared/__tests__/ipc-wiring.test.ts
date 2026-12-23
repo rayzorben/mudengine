@@ -28,6 +28,7 @@ const main = [
   'src/main/handlers/megamud.ts',
   'src/main/handlers/sellHandlers.ts',
   'src/main/handlers/packListHandlers.ts',
+  'src/main/handlers/portalPassHandlers.ts',
   'src/main/handlers/gearSetHandlers.ts',
   'src/main/handlers/questHandlers.ts',
   'src/main/handlers/findHandlers.ts',

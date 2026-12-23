@@ -80,6 +80,7 @@ import { DEFAULT_FILTERS, statedFilters, writtenFilters } from '../../shared/fil
 import { pairsRecord, statedPairs, type StatedPair } from '../../shared/pairs';
 import { aliasRefusal, aliasRefusalText, aliasWord } from '../../shared/aliases';
 import { statedKeys } from '../../shared/keys';
+import { portalPasses, withPasses, type PortalPass } from '../../shared/portals';
 import {
   COMBAT_MOB_RULES,
   mobRulesAt,
@@ -709,6 +710,28 @@ export class SettingsEditor {
       }
     });
     return { ...result, switchedOn: result.ok && switchedOn };
+  }
+
+  /**
+   * Portals this character goes through without being asked (issue 29), added
+   * to the list its file states, or to `current`, the list in effect (which may
+   * be the global one) where the file states none, in one write. Read from the
+   * file, so a second press before the store has polled keeps the first.
+   */
+  goThroughPortals(
+    id: string,
+    portals: readonly PortalPass[],
+    current: readonly PortalPass[]
+  ): EditResult {
+    const missing = this.missing(id);
+    if (missing !== null) return missing;
+    return this.files.edit(this.profilePath(id), {
+      mutate: (document) => {
+        const stated = document.getIn(PORTAL_PASSES, true);
+        const kept = isSeq(stated) ? portalPasses(stated.toJSON()) : current;
+        document.setIn(PORTAL_PASSES, withPasses(kept, portals));
+      }
+    });
   }
 
   /**
@@ -1782,6 +1805,7 @@ function inheritedLoops(
 const SUPPLIES = ['automation', 'supplies'] as const;
 /** Where the auto-drop block sits in a file. */
 const DROP = ['automation', 'drop'] as const;
+const PORTAL_PASSES = ['automation', 'movement', 'portalsWithoutAsking'] as const;
 
 /** The server, account and login a character is dialled with: the part of a save a controller never makes. */
 function writeDialling(document: Document, draft: ProfileDraft): void {

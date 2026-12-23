@@ -15222,6 +15222,60 @@ button.gear-tile[data-missing='true'] {
   --way-hue: var(--text-lo);
 }
 
+/*
+ * A way through a portal the character asks about (issue 29): its portal chip
+ * leads in the portal hue and the card wears a ring of it, all round, over the
+ * survivability tint it keeps.
+ */
+.route-way-card[data-portal='true'] {
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--mark-portal) var(--tone-strong), transparent);
+}
+
+.chip.portal {
+  background: color-mix(in srgb, var(--mark-portal) var(--tone-strong), transparent);
+  border-color: color-mix(in srgb, var(--mark-portal) var(--tone-strong), transparent);
+  color: var(--text-hi);
+  font-weight: 600;
+}
+
+/* The question under the way: its portals, the tick Walk waits on, and the way around. */
+.route-portal-ask {
+  background: color-mix(in srgb, var(--mark-portal) var(--tone), var(--ink-raised));
+  border-radius: var(--r-card);
+  margin-block: 4px 8px;
+  padding: 10px 12px;
+}
+
+.route-portal-head {
+  align-items: center;
+  color: var(--text-hi);
+  display: flex;
+  font-weight: 600;
+  gap: 6px;
+  grid-column: 1 / -1;
+}
+
+.route-portal-head .icon {
+  color: var(--mark-portal);
+}
+
+.route-portal-tick {
+  align-items: center;
+  color: var(--text-hi);
+  display: flex;
+  gap: 8px;
+  grid-column: 1 / -1;
+}
+
+.route-portal-tick[data-keep] {
+  color: var(--text-lo);
+}
+
+.route-portal-tick input {
+  accent-color: var(--mark-portal);
+  flex: 0 0 auto;
+}
+
 .route-way-closed {
   color: var(--danger);
   font-size: var(--font-micro);

@@ -161,7 +161,8 @@ const CEILINGS: Readonly<Record<string, number>> = {
   // Lowered by the Loops modal's Add To chips, removed (2026-12-07).
   // Lowered by the route panel's comment, condensed as its second read came (2026-12-11).
   // Held as the rail took the panes for its tab keys, by the rail splitter's comment condensed (2026-12-21).
-  'src/renderer/src/App.tsx': 1401,
+  // Lowered by the route panel's two comments, said once in `RoutePanel`, as Don't ask again came (issue 29).
+  'src/renderer/src/App.tsx': 1400,
   // Lowered by the sneak before each step, out whole (`walk/Sneak.ts`), and by
   // the move timing, out whole (`walk/StepTimes.ts`, todo 00).
   // Lowered by the fight hold's comment, condensed as `FoughtPath` came (2026-10-10).

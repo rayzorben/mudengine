@@ -468,6 +468,7 @@ export default function App() {
   const {
     searchRooms,
     walkRoute,
+    passPortals,
     collectThenWalk,
     loadMap,
     loadRoomBrief,
@@ -1312,17 +1313,14 @@ export default function App() {
         pinned={pins.pinned}
       />
 
-      {/* Find a room, read the way there, walk it. Over the console on the palette's own scrim:
-        a strip docked under the terminal took rows from it, and taking rows resizes it. */}
+      {/* Find a room, read the way there, walk it; why it is a dialog is in `RoutePanel`. */}
       <RoutePanel
         destination={routeTarget}
         /* The loud ring on this picture is the destination's, so no `you`: see the panel. */
         rooms={roomMarks}
         onClose={closeRoute}
         onLoadMap={loadMap}
-        /* A room on the plan pointed at opens the same panel the map opens,
-           from the same query — so *four lairs on the way* can be read one
-           room at a time rather than walked into. */
+        /* A room on the plan pointed at opens the map's own panel (`RoutePanelProps.onPeek`). */
         onPeek={peekPlanned}
         onPeekEnd={endPeek}
         onRoute={routeTo}
@@ -1332,6 +1330,7 @@ export default function App() {
         joining={routeJoining}
         routeView={config.ui.routeView}
         onWalk={walkRoute}
+        onPassPortals={passPortals}
         open={routeOpen}
         search={routeSearch}
       />

@@ -188,7 +188,7 @@ import { handleCharacterTransfer } from './handlers/transfer';
 import { handleMegamud } from './handlers/megamud';
 import { handleLayoutFiles } from './handlers/layoutFiles';
 import { handleSelling } from './handlers/sellHandlers';
-import { handlePackLists } from './handlers/packListHandlers';
+import { handleCardWrites } from './handlers/cardWrites';
 import { handleQuestSteps } from './handlers/questHandlers';
 import { startUpdates, turnedAway, type Updates } from './update/updates';
 import { startControlApi, type ControlApi } from './api/ControlApi';
@@ -3639,10 +3639,9 @@ function registerIpc(): void {
     transport: platform.transport,
     sale: (id) => host?.get(id)?.manager?.hostTrips.sale
   });
-  handlePackLists({
+  handleCardWrites({
     transport: platform.transport,
-    setAutoDrop: (...args) => editor().setAutoDrop(...args),
-    setAutoSell: (...args) => editor().setAutoSell(...args),
+    editor,
     automation: (id) => configFor(id).automation,
     notice: pushNotice
   });

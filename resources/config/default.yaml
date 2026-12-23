@@ -1187,6 +1187,18 @@ automation:
     # this does nothing.
     sysGo: false
 
+    # Ask before a walk goes through a room portal, such as `go vortex` or the
+    # Negative Power Plane's `go portal`. The route panel shows the portal and
+    # Walk stays off until you tick it; a click that walks in one go opens the
+    # panel instead, and a `@goto` through one is refused. Loops, trips to a
+    # shop or bank and macros walk through without asking.
+    askPortals: true
+
+    # The portals you go through without being asked, one row each: the room
+    # it is said in, what is said, and where it lands. "Don't ask again" on the
+    # route panel adds a row; Settings > Movement takes one off.
+    portalsWithoutAsking: []
+
     # The key to the door in front of you.
     #
     # A keyed exit with no key and nothing a picklock can do about it is a wall

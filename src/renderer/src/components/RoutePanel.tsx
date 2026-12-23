@@ -4,6 +4,8 @@ import MapView from './MapView';
 import ClearField from './ClearField';
 import PlanFights from './PlanFights';
 import FareAsk from './FareAsk';
+import PortalAsk from './PortalAsk';
+import { agreedTo, portalsAskedOn, type PortalPass } from '@shared/portals';
 import RouteLegs from './RouteLegs';
 import RouteLines from './RouteLines';
 import RouteForecast from './RouteForecast';
@@ -113,6 +115,8 @@ export interface RoutePanelProps {
    * A *Stop before entering* press names its destination (`stopsBefore`).
    */
   onWalk(route: Route, run: boolean): Promise<WalkStart>;
+  /** *Don't ask again* on a way through a portal: the character goes through these unasked (issue 29). */
+  onPassPortals(portals: PortalPass[]): void;
   /**
    * Collects what the way needs first, then walks it (todo 07).
    *
@@ -212,6 +216,7 @@ export default function RoutePanel({
   onRoute,
   onWays,
   onWalk,
+  onPassPortals,
   onCollectThenWalk,
   destination = null,
   search = null,
@@ -283,6 +288,13 @@ export default function RoutePanel({
   /** Whether the reader said to pay a way's fares over their share (`Route.fare`). */
   const [paying, setPaying] = useState(false);
   /**
+   * Whether the reader ticked the portals of the way on screen, and *Don't ask
+   * again* beside it (issue 29). About that way alone, so both go when another
+   * way or plan is on screen.
+   */
+  const [agreed, setAgreed] = useState(false);
+  const [keepPortals, setKeepPortals] = useState(false);
+  /**
    * Which of the way's items are fetched before it is walked, and which item
    * where several would do (todo 07; a step of the way, the user,
    * 2026-12-02): every one until its switch is turned off.
@@ -348,6 +360,11 @@ export default function RoutePanel({
   );
   /** The loop whose leg is on screen, if one is: its press starts the loop. */
   const forLoop = joining !== null && shown === joining.route ? joining : null;
+  /** The portals of the way on screen the character asks about; none for a loop's leg, which the lap walks. */
+  const portals = useMemo(
+    () => (shown === null || forLoop !== null ? [] : portalsAskedOn(shown)),
+    [shown, forLoop]
+  );
   /**
    * What the way on screen fetches, each a step of it. None for a loop's
    * leg, which is the lap's to walk.
@@ -547,6 +564,8 @@ export default function RoutePanel({
     setPicked(null);
     setChosen(null);
     setPaying(false);
+    setAgreed(false);
+    setKeepPortals(false);
     setUnfolded(new Set());
     setFetching(FETCH_ALL);
   }, [route]);
@@ -557,6 +576,8 @@ export default function RoutePanel({
     setPicked(null);
     setUnfolded(new Set());
     setFetching(FETCH_ALL);
+    setAgreed(false);
+    setKeepPortals(false);
   }, [chosen]);
   /*
    * And the tick that says *do not enter the room at the end* belongs to that
@@ -655,6 +676,13 @@ export default function RoutePanel({
         setRefused(t('cards.route.fare.payFirst'));
         return;
       }
+      // The tick is the agreement to the portals the press reaches; main walks none unagreed.
+      const pressedPortals = forLoop !== null ? [] : portalsAskedOn(plan);
+      if (pressedPortals.length > 0 && !agreed) {
+        setRefused(t('cards.route.portal.tickFirst'));
+        return;
+      }
+      if (pressedPortals.length > 0 && keepPortals) onPassPortals(pressedPortals);
       /*
        * A way with a fetch step on is a different press: main goes and gets
        * every item the steps name, one after another, and walks it once the
@@ -704,7 +732,7 @@ export default function RoutePanel({
        */
       // And the fare's answer with it: main walks no way over the share unanswered.
       const way = trimmed ?? plan;
-      const walked: Route = paying ? farePaid(way) : way;
+      const walked: Route = agreedTo(paying ? farePaid(way) : way, pressedPortals);
       /*
        * The errand answers in the older shape: it walks to a shop and plans the
        * way on from there itself, so a plan handed to it cannot be stale and
@@ -738,7 +766,21 @@ export default function RoutePanel({
         })
         .catch((error) => setRefused(errorMessage(error)));
     },
-    [fetches, fetching, paying, forLoop, stopping, onCollectThenWalk, onWalk, onClose, route, shown]
+    [
+      fetches,
+      fetching,
+      paying,
+      agreed,
+      keepPortals,
+      forLoop,
+      stopping,
+      onCollectThenWalk,
+      onWalk,
+      onPassPortals,
+      onClose,
+      route,
+      shown
+    ]
   );
 
   /**
@@ -778,7 +820,9 @@ export default function RoutePanel({
   const fare = route?.fare;
   const choosing = fare !== undefined && fareOverShare(fare) && !paying;
   /** True when there is a plan on screen that could actually be walked. */
-  const walkable = shown !== null && !shown.blocked && shown.steps.length > 0 && !choosing;
+  const steppable = shown !== null && !shown.blocked && shown.steps.length > 0 && !choosing;
+  /** And walkable whole: its portals ticked. A *Walk here* short of them is `steppable` alone. */
+  const walkable = steppable && (portals.length === 0 || agreed);
 
   /*
    * The two presses from the keyboard: Alt R runs it, Alt G walks it. At the
@@ -1072,6 +1116,20 @@ export default function RoutePanel({
                     />
                     {route.fare !== undefined && (
                       <FareAsk fare={route.fare} onPay={() => setPaying(true)} paying={paying} />
+                    )}
+                    {portals.length > 0 && (
+                      <PortalAsk
+                        agreed={agreed}
+                        keep={keepPortals}
+                        onAgree={setAgreed}
+                        onKeep={setKeepPortals}
+                        onRound={() => setChosen('roundPortal')}
+                        portals={portals}
+                        // The way around is around the plan's portals, so only the plan offers it.
+                        roundSteps={
+                          chosen !== 'plan' ? null : (route.roundPortal?.steps.length ?? null)
+                        }
+                      />
                     )}
                     <div className="route-summary">
                       {/* How far, and nothing else. The router's cost is the
@@ -1441,7 +1499,7 @@ export default function RoutePanel({
                         runHere:
                           forLoop === null ? (index) => walk(prefixTo(shown, index), true) : null,
                         // Nothing walks the way a gate keeps the character off, any part of it.
-                        disabled: !walkable,
+                        disabled: !steppable,
                         onPeek: (room, at) => peek(room, at, false),
                         onPeekEnd: onPeekEnd ?? undefined
                       };

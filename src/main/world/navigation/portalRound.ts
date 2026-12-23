@@ -10,7 +10,8 @@
  */
 import { tuning } from '../../app/tuning';
 import { townPhrases } from '../../../shared/sysGo';
-import { deadlyAlong, portalPhrasesOf, type Route } from '../../../shared/world';
+import { portalPhrasesOf } from '../../../shared/portals';
+import { deadlyAlong, type Route } from '../../../shared/world';
 import type { Traveller } from '../Router';
 
 /** What the router answers for the search: the way found, as a route. */

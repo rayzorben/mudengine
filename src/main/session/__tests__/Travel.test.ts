@@ -26,7 +26,8 @@ import { classifyOccupant } from '../../../shared/mobs';
 import type { FledEntry } from '../../../shared/fled';
 import type { AfterRun } from '../../../shared/safety';
 import { IDLE_WALK } from '../../../shared/walk';
-import { portalPhrasesOf, roomAddress, type Route, type RoomId } from '../../../shared/world';
+import { agreedTo, portalPhrasesOf, portalsToAsk, portalsUnagreed } from '../../../shared/portals';
+import { roomAddress, type Route, type RoomId } from '../../../shared/world';
 
 const ooze: RoomOccupant = classifyOccupant('black ooze', {
   players: new Set<string>(),
@@ -128,6 +129,13 @@ function travel(
       spellsHold: vi.fn<TravelParts['errands']['spellsHold']>(() => null),
       // As `Errands.portalsOf` on a realm with no `sys go` towns.
       portalsOf: (steps) => portalPhrasesOf(steps, new Set()),
+      // As `Errands.portalsUnagreed`, by these settings.
+      portalsUnagreed: (way) => portalsUnagreed(way, settings.movement, new Set()),
+      // As `Errands.asked`, by these settings.
+      asked: (way) => ({
+        ...way,
+        portalsToAsk: portalsToAsk(way.steps, settings.movement, new Set())
+      }),
       // As `Errands.nearestAhead` with no realm to sweep: only the room stood in is reached.
       nearestAhead: vi.fn<TravelParts['errands']['nearestAhead']>((ahead) => {
         const here = roomAddress(state.room);
@@ -2634,6 +2642,21 @@ describe('a replan of the route the player chose', () => {
     expect(parts.walker.start).toHaveBeenCalledTimes(1);
   });
 
+  it('hands the panel the plan again where the way joined goes through a portal not agreed to', () => {
+    const { travel: moving, parts } = walking(5);
+    // From the shop, the way back onto the pressed route is by the vortex (issue 29).
+    vi.mocked(parts.errands.planFromHere).mockImplementation(() =>
+      route([step('7/5', '7/2', 'go vortex')])
+    );
+    const pressed = route([step('7/1', '7/2', 'e', 'e'), step('7/2', '7/9', 's', 's')]);
+    const before = vi.mocked(parts.walker.start).mock.calls.length;
+    const answer = moving.walkPlan(pressed);
+    expect(answer).toMatchObject({
+      replanned: { demands: [t('session.walk.portalOne', { say: 'go vortex', step: 1 })] }
+    });
+    expect(parts.walker.start).toHaveBeenCalledTimes(before);
+  });
+
   it('joins a press made from a room since left at the pressed route', () => {
     const { travel: moving, parts } = walking(5);
     const pressed = route([step('7/1', '7/2', 'e', 'e'), step('7/2', '7/9', 's', 's')]);
@@ -2642,5 +2665,84 @@ describe('a replan of the route the player chose', () => {
       '7/2',
       '7/9'
     ]);
+  });
+});
+
+/**
+ * Issue 29: a player kept walking into the vortex without seeing it. A press,
+ * a click that walks in one go and a remote's `@goto` walk no way through a
+ * room portal the character asks about unless the press agreed to it.
+ */
+describe('a way through a portal the character asks about', () => {
+  const step = (from: string, to: string, command: string, direction = 'portal') => ({
+    from,
+    to,
+    command,
+    direction,
+    name: to,
+    requirement: null
+  });
+  const byVortex = {
+    steps: [step('7/5', '3/1', 'go vortex'), step('3/1', '3/2', 's', 's')],
+    cost: 2,
+    blocked: false
+  } as unknown as Route;
+  const refusal = t('session.walk.portalAsk', {
+    destination: '3/2',
+    portalList: t('session.walk.portalOne', { say: 'go vortex', step: 1 })
+  });
+
+  function standing(settings: AutomationConfig = config) {
+    const state = beside();
+    state.room = { ...state.room, map: 7, number: 5, occupants: [] };
+    state.inventory = { ...state.inventory, listedAt: 1, rows: [] };
+    const made = travel(state, 'stepping', false, { on: true, writes: true }, { settings });
+    made.parts.supplies.considerBeforeRoute = () => null;
+    made.parts.walker.start = vi.fn(() => {
+      made.travel.walkStarted();
+      return null;
+    });
+    return made;
+  }
+
+  it('refuses a press it did not agree to, saying the portal, and walks nothing', () => {
+    const { travel: moving, parts, notices } = standing();
+    expect(moving.walkPlan(byVortex)).toEqual({ refused: refusal });
+    expect(notices).toContain(refusal);
+    expect(parts.walker.start).not.toHaveBeenCalled();
+  });
+
+  it('walks the same way once the press agreed to its portal', () => {
+    const { travel: moving, parts } = standing();
+    const portals = portalsUnagreed(byVortex, config.movement, new Set());
+    expect(moving.walkPlan(agreedTo(byVortex, portals))).toEqual({ started: true });
+    expect(parts.walker.start).toHaveBeenCalledTimes(1);
+  });
+
+  it('walks it unasked through a portal passed, or with asking off', () => {
+    const pass = { room: '7/5', say: 'go vortex', lands: '3/1' };
+    const passed = { ...config, movement: { ...config.movement, portalsWithoutAsking: [pass] } };
+    expect(standing(passed).travel.walkPlan(byVortex)).toEqual({ started: true });
+    const off = { ...config, movement: { ...config.movement, askPortals: false } };
+    expect(standing(off).travel.walkPlan(byVortex)).toEqual({ started: true });
+  });
+
+  it("refuses a remote's @goto through it, and walks a macro's", () => {
+    const remote = standing();
+    expect(remote.travel.walkChosen(byVortex, false, 'remote')).toBe(
+      t('session.walk.portalAskRemote', {
+        destination: '3/2',
+        portalList: t('session.walk.portalOne', { say: 'go vortex', step: 1 })
+      })
+    );
+    expect(remote.parts.walker.start).not.toHaveBeenCalled();
+    const macro = standing();
+    expect(macro.travel.walkChosen(byVortex)).toBeNull();
+    expect(macro.parts.walker.start).toHaveBeenCalledTimes(1);
+  });
+
+  it('refuses a collect-then-walk it did not agree to', () => {
+    const { travel: moving } = standing();
+    expect(moving.collectThenWalk([{ id: 1, name: 'key' }], byVortex)).toBe(refusal);
   });
 });

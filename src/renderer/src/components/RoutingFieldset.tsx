@@ -5,12 +5,13 @@
  * Another way is looked for. The second is paying to get through: a key bought
  * on the way (todo 02), how long a chance way is tried and the most a fare may
  * be (todo 20261024-0804-01). Then the switches for picking up a key the way
- * out needs and taking the realm's `sys go` to a town, and the places a route
- * goes around. The router reads them per request, so each character's own
+ * out needs and taking the realm's `sys go` to a town, asking before a portal
+ * and the portals gone through unasked (issue 29). The router reads them per request, so each character's own
  * figures price its own routes.
  */
 import ChoiceFields, { type ChoiceRow } from './ChoiceFields';
 import { CheckField } from './FormField';
+import PortalPassList from './PortalPassList';
 import { t } from '../lib/i18n';
 import { movementChoices, type MovementChoices } from '@shared/walkChoices';
 
@@ -146,6 +147,18 @@ export default function RoutingFieldset({
         name={`${namePrefix}sys-go`}
         setting="automation.movement.sysGo"
         onChange={(checked) => onChoice({ sysGo: checked })}
+      />
+      <CheckField
+        checked={choices.askPortals}
+        hint={t('settings.movement.askPortalsHint')}
+        label={t('settings.movement.askPortals')}
+        name={`${namePrefix}ask-portals`}
+        setting="automation.movement.askPortals"
+        onChange={(checked) => onChoice({ askPortals: checked })}
+      />
+      <PortalPassList
+        passes={choices.portalsWithoutAsking}
+        onChange={(portalsWithoutAsking) => onChoice({ portalsWithoutAsking })}
       />
       <CheckField
         checked={collectKeys}

@@ -236,6 +236,9 @@
   /* The corpse's gravestone on the map: EGA light magenta at about two-thirds
      saturation, the one hue the map does not already spend. */
   --mark-corpse: #e07ae6;
+  /* A room portal on a way the character asks about (issue 29): EGA light
+     magenta toward blue, apart from the corpse's and the three way tints. */
+  --mark-portal: #b49cf5;
   /* The map's area glows zoomed out (`mapAreas`, `AREA_HUES`): hues the theme
      already has, so every theme repaints them. */
   --map-area-0: var(--accent);

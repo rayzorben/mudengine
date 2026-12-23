@@ -1,7 +1,8 @@
 /**
  * What the shown character asks its realm, bound to it: a room search, a
  * plan, a walk, the local map, a room's brief, the pack's wearer, a name's
- * lookup, a probe through the arbiter, a found way struck out.
+ * lookup, a probe through the arbiter, a found way struck out, the portals
+ * a way goes through unasked.
  *
  * Out of `App` (todo 733). Two characters may be on two realms, so nothing
  * here is asked of the client. See `mudengine-ui` › `parts/map.md`.
@@ -10,6 +11,7 @@ import { useCallback, useMemo } from 'react';
 
 import type { IpcApi, SessionId } from '@shared/ipc';
 import type { MapLoader } from '@shared/map';
+import type { PortalPass } from '@shared/portals';
 import { asRoomReference, type RoomId, type Route } from '@shared/world';
 
 import { keptCellsLoader } from '../lib/mapCells';
@@ -19,6 +21,7 @@ export interface ShownRealmInputs {
     IpcApi,
     | 'searchRooms'
     | 'walkRoute'
+    | 'goThroughPortals'
     | 'collectThenWalk'
     | 'localMap'
     | 'roomBrief'
@@ -41,6 +44,11 @@ export function useShownRealm({ api, session }: ShownRealmInputs) {
   );
   const walkRoute = useCallback(
     (route: Route, run: boolean) => api.walkRoute(session, route, run),
+    [api, session]
+  );
+  /** The route panel's *Don't ask again*: portals this character goes through unasked (issue 29). */
+  const passPortals = useCallback(
+    (portals: PortalPass[]) => void api.goThroughPortals(session, portals),
     [api, session]
   );
   /** *Collect it first*, from the route panel, for every item the way names (todo 07). */
@@ -106,6 +114,7 @@ export function useShownRealm({ api, session }: ShownRealmInputs) {
   return {
     searchRooms,
     walkRoute,
+    passPortals,
     collectThenWalk,
     loadMap,
     loadRoomBrief,

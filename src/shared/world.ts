@@ -31,6 +31,7 @@ export {
   type RouteBlock
 } from './routeBlocks';
 import type { Verdict } from './verdict';
+import type { RoutePortal } from './portals';
 import type { RoomNickname } from './roomNicknames';
 import type { SurvivalLevel } from './survival';
 import type { RowPeace } from './mobRules';
@@ -305,24 +306,6 @@ export function landingRooms(landing: Landing): RoomId[] {
  */
 export function phraseKey(phrase: string): string {
   return phrase.trim().toLowerCase();
-}
-
-/**
- * The phrases (`phraseKey`) of the room portals `steps` say, such as
- * `go vortex`: an item's use and a `towns` command are portal steps too, and
- * neither is a portal in the room.
- */
-export function portalPhrasesOf(
-  steps: readonly Pick<RouteStep, 'direction' | 'command' | 'invoke'>[],
-  towns: ReadonlySet<string>
-): Set<string> {
-  return new Set(
-    steps.flatMap((step) => {
-      if (step.direction !== 'portal' || step.invoke !== undefined) return [];
-      const said = phraseKey(step.command);
-      return said !== '' && !towns.has(said) ? [said] : [];
-    })
-  );
 }
 
 export interface Requirement {
@@ -4134,6 +4117,17 @@ export interface Route {
    * answer to the share (todo 20261024-0804-01).
    */
   fare?: RouteFare;
+  /**
+   * The room portals this way goes through that the character asks about
+   * before walking (`movement.askPortals`, `portalsWithoutAsking`; issue 29),
+   * on the routes planned for the panel, each way of them. Absent where none.
+   */
+  portalsToAsk?: RoutePortal[];
+  /**
+   * The portals the player agreed to on the panel (`portalKey`), carried by
+   * the press: main walks no way through a portal it asks about unagreed.
+   */
+  portalsAgreed?: string[];
 }
 
 /** A way's fares against the share a fare may be, in copper. */
@@ -4461,6 +4455,14 @@ export function asRoute(value: unknown): Route | null {
   }
   // The fare the panel asked about, and the player's answer to it.
   if (candidate.fare !== undefined && !isRouteFare(candidate.fare)) return null;
+  // The portals the player agreed to: absent, or their keys.
+  const agreed: unknown = candidate.portalsAgreed;
+  if (
+    agreed !== undefined &&
+    !(Array.isArray(agreed) && agreed.every((key) => typeof key === 'string'))
+  ) {
+    return null;
+  }
   // The mark that the keyed way was weighed: absent, or set.
   if (candidate.keysWeighed !== undefined && candidate.keysWeighed !== true) return null;
   // The mark of the most direct way: absent, or set.

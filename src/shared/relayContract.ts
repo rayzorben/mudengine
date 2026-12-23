@@ -201,6 +201,7 @@ const ANSWER_FILLS: { readonly [K in keyof typeof Invoke]: Fill } = {
   setStash: asSent,
   setAutoDrop: asSent,
   setAutoSell: asSent,
+  goThroughPortals: asSent,
   deleteServer: asSent,
   addLoop: asSent,
   settingsSnapshot: asSent,

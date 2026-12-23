@@ -7,6 +7,7 @@
  * `mudengine-automation` › `parts/walking.md` and `mudengine-world` ›
  * `parts/routing.md`.
  */
+import { portalPasses, type PortalPass } from './portals';
 import { bool, fraction, int, minutesMs } from './values';
 
 /** The `automation.movement` keys todo 118 added. See `MovementConfig`. */
@@ -64,6 +65,13 @@ export interface MovementChoices {
    * `sys go lost` first. Off.
    */
   sysGo: boolean;
+  /**
+   * The route panel asks before a way the player presses goes through a room
+   * portal (issue 29), and a `@goto` through one is refused. On.
+   */
+  askPortals: boolean;
+  /** The portals asked about that this character goes through without asking. */
+  portalsWithoutAsking: PortalPass[];
 }
 
 /** What the router prices a way by, handed in per request (`Traveller.prices`). */
@@ -91,7 +99,9 @@ export const DEFAULT_MOVEMENT_CHOICES: MovementChoices = {
   buyKeysMaxGold: 500,
   chanceTries: 3,
   fareShare: 10,
-  sysGo: false
+  sysGo: false,
+  askPortals: true,
+  portalsWithoutAsking: []
 };
 
 /** The whole-number choices' bounds, one statement for the file and the settings screen. */
@@ -135,7 +145,9 @@ export function movementChoices(raw: Record<string, unknown>): MovementChoices {
     buyKeysMaxGold: whole('buyKeysMaxGold'),
     chanceTries: whole('chanceTries'),
     fareShare: whole('fareShare'),
-    sysGo: bool(raw['sysGo'], d.sysGo)
+    sysGo: bool(raw['sysGo'], d.sysGo),
+    askPortals: bool(raw['askPortals'], d.askPortals),
+    portalsWithoutAsking: portalPasses(raw['portalsWithoutAsking'])
   };
 }
 

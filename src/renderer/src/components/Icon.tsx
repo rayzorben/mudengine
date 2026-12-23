@@ -110,7 +110,8 @@ export type IconName =
   | 'flag'
   | 'stopwatch'
   | 'footsteps'
-  | 'bell';
+  | 'bell'
+  | 'portal';
 
 const ICONS: Record<IconName, ReactNode> = {
   /*
@@ -657,6 +658,14 @@ const ICONS: Record<IconName, ReactNode> = {
     <>
       <circle cx="12" cy="13.5" r="7.5" />
       <path d="M10 2.5h4M12 2.5V6M12 13.5V9.5M18 6.5l1.5-1.5" />
+    </>
+  ),
+  // A spiral, the map's vortex: a room portal on a way (issue 29).
+  portal: (
+    <>
+      <path d="M12 12a1.5 1.5 0 1 1 1.5-1.5" />
+      <path d="M13.5 10.5A4 4 0 1 1 9 7" />
+      <path d="M9 7a7 7 0 1 1-4 6" />
     </>
   ),
   // A bell: an alert row that rings before a boss is back.

@@ -62,6 +62,13 @@ import { fitnessKey } from './fitnessKey';
 import { soughtRooms } from './soughtRooms';
 import { wanderersOf } from '../world/wanderersIn';
 import { withChances } from './routeChances';
+import { onEachWay } from './eachWay';
+import {
+  portalPhrasesOf,
+  portalsToAsk,
+  portalsUnagreed,
+  type RoutePortal
+} from '../../shared/portals';
 import { oddsLevels } from '../../shared/survival';
 import type { RunRisk } from '../../shared/runPass';
 import type { HuntLearned } from './huntExtra';
@@ -157,7 +164,6 @@ import {
   asDirection,
   counterIn,
   edgeKey,
-  portalPhrasesOf,
   roomAddress,
   roomId,
   routeFares,
@@ -542,9 +548,29 @@ export class Errands implements SessionModule {
     return this.session.family();
   }
 
+  /** This realm's `sys go` words: portal steps no room says. */
+  private get towns(): ReadonlySet<string> {
+    return townPhrases(sysGoWaysOf(this.serverFamily, true));
+  }
+
   /** The room portals `steps` say (`portalPhrasesOf`), this realm's `sys go` towns left out. */
   portalsOf(steps: readonly RouteStep[]): Set<string> {
-    return portalPhrasesOf(steps, townPhrases(sysGoWaysOf(this.serverFamily, true)));
+    return portalPhrasesOf(steps, this.towns);
+  }
+
+  /** The portals of `route` this character asks about that its press did not agree to (`portalsUnagreed`). */
+  portalsUnagreed(route: Route): RoutePortal[] {
+    return portalsUnagreed(route, this.automationConfig.movement, this.towns);
+  }
+
+  /** `route` and each way on it with the portals this character asks about, for the panel (issue 29). */
+  asked(route: Route): Route {
+    const asking = this.automationConfig.movement;
+    const towns = this.towns;
+    return onEachWay(route, (way) => {
+      const ask = portalsToAsk(way.steps, asking, towns);
+      return ask.length === 0 ? { ...way } : { ...way, portalsToAsk: ask };
+    });
   }
 
   /** The room of `ahead` nearest from here, walked as the player's walk (`Navigation.nearestAhead`). */
@@ -761,7 +787,7 @@ export class Errands implements SessionModule {
       { ...traveller, ...avoidEdges, ...rooms, ...towns },
       routeOptions
     );
-    return typeof plan === 'string' ? plan : this.withFare(plan, kind, routeOptions);
+    return typeof plan === 'string' ? plan : this.asked(this.withFare(plan, kind, routeOptions));
   }
 
   /**
@@ -2757,7 +2783,7 @@ export class Errands implements SessionModule {
   /** A planned way as its reader gets it: the fare it asks about, and each way's chance for its buttons (todo 23). */
   private asRead(way: Route, kind: WalkKind, options: RouteOptions): Route {
     const parts = options.alternatives === true ? this.runParts(this.tracker.current) : null;
-    const read = this.withFare(way, kind, options);
+    const read = this.asked(this.withFare(way, kind, options));
     return parts === null
       ? read
       : withChances(read, parts, oddsLevels(this.automationConfig.combat));

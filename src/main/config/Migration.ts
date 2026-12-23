@@ -386,6 +386,7 @@ function migrateAll(options: MigrationOptions): void {
   theLoreAndPlayersWaitAMinute(home, note, options.internalTemplate);
   statedRoomNumbers(home, note, options.template);
   theSilenceKeptOurClient(home, note);
+  statedThePortalAsk(home, note, options.template);
 }
 
 /**
@@ -5819,6 +5820,30 @@ function statedSysGo(
     stated.length === 1
       ? t('notices.migration.sysGo.one', params)
       : t('notices.migration.sysGo.many', params)
+  );
+}
+
+/**
+ * `automation.movement.askPortals` and `portalsWithoutAsking` into every file
+ * that states `movement:` without them, after `sysGo`, on and empty, with the
+ * template's comments (issue 29, 2026-12-23).
+ */
+function statedThePortalAsk(
+  home: Home,
+  note: (message: string) => void,
+  template: string | undefined
+): void {
+  const d = DEFAULT_CONFIG.automation.movement;
+  const stated = stateKeysIn(home, template, MOVEMENT_BLOCK, 'sysGo', [
+    ['askPortals', d.askPortals],
+    ['portalsWithoutAsking', d.portalsWithoutAsking]
+  ]);
+  if (stated.length === 0) return;
+  const params = { count: stated.length, fileList: stated.join(', ') };
+  note(
+    stated.length === 1
+      ? t('notices.migration.askPortals.one', params)
+      : t('notices.migration.askPortals.many', params)
   );
 }
 

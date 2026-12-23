@@ -76,6 +76,7 @@ import { FareCash, type FareCashStart } from './FareCash';
 import { PressOwed } from './PressOwed';
 import { GoingRound } from './GoingRound';
 import { ChosenRoute } from './ChosenRoute';
+import { portalRefusal, portalWords } from './portalAsk';
 import { PartyKeys, type PartyKeysParts } from './PartyKeys';
 import {
   StopperOutfit,
@@ -231,6 +232,8 @@ export interface TravelParts {
     | 'nearestRoom'
     | 'spellsHold'
     | 'portalsOf'
+    | 'portalsUnagreed'
+    | 'asked'
     | 'nearestAhead'
     | 'refusedWays'
   >;
@@ -2774,6 +2777,8 @@ export class Travel implements SessionModule {
     route: Route,
     run = false
   ): string | null {
+    const portals = this.portalsRefused(route, 'person');
+    if (portals !== null) return portals;
     this.outfit.abandon(t('session.loop.stoppedForRoute'));
     // The way on the card is the way chosen: the walk after the fetch joins it (issue 26).
     return this.choosing(
@@ -2996,6 +3001,9 @@ export class Travel implements SessionModule {
    * a plan handed back is whole, for the panel's toggle to trim once.
    */
   walkPlan(route: Route, run = false): WalkStart {
+    // A one-click walk opens the panel on this refusal.
+    const portals = this.portalsRefused(route, 'person');
+    if (portals !== null) return { refused: portals };
     // Before the join: a join made now would start in the room being left.
     if (this.keptForMove(route, run)) return { started: true };
     return this.choosing(
@@ -3011,11 +3019,25 @@ export class Travel implements SessionModule {
    * remote's is refused to its sender, never kept for a move (`walkRoute`).
    */
   walkChosen(route: Route, run = false, by: 'person' | 'remote' = 'person'): string | null {
+    // A remote's `@goto` is nobody at this keyboard agreeing to a portal; a macro is the player's own.
+    const portals = by === 'remote' ? this.portalsRefused(route, by) : null;
+    if (portals !== null) return portals;
     return this.choosing(
       route,
       () => (by === 'person' ? this.walkForPlayer(route, run) : this.walkRoute(route, run)),
       (refused) => refused === null
     );
+  }
+
+  /**
+   * Why `route` is not walked: a room portal on it this character asks about
+   * that the press did not agree to (issue 29), said in the console. Null
+   * where there is none.
+   */
+  private portalsRefused(route: Route, by: 'person' | 'remote'): string | null {
+    const refused = portalRefusal(route, this.errands.portalsUnagreed(route), by);
+    if (refused !== null) this.session.notice(refused);
+    return refused;
   }
 
   /** `act` with `route` the way chosen, the way chosen before it put back where `went` says it did not start. */
@@ -3042,12 +3064,19 @@ export class Travel implements SessionModule {
     const walked = this.joinChosen(end) ?? t('automation.walk.refusalNoRoute');
     if (typeof walked === 'string') return { refused: walked };
     if (walked.steps.length === 0) return { refused: t('automation.walk.alreadyThere') };
-    const demands = newDemands(route, walked);
+    // A portal on the way joined that the press did not agree to is asked like any new demand.
+    const unagreed = this.errands.portalsUnagreed({
+      ...walked,
+      portalsAgreed: route.portalsAgreed ?? []
+    });
+    const demands = [...newDemands(route, walked), ...portalWords(unagreed)];
     if (demands.length > 0) {
       // The panel shows the ways from here, every one beside the first, as its whole read has them.
       const destination = route.stopsBefore ?? end;
       const whole = this.errands.planFromHere(destination, { alternatives: true }, 'walk');
-      return { replanned: { route: typeof whole === 'string' ? walked : whole, demands } };
+      // The joined way, where no whole plan came, carries its portal question too.
+      const shown = typeof whole === 'string' ? this.errands.asked(walked) : whole;
+      return { replanned: { route: shown, demands } };
     }
     // Said out loud, like every other fallback: the steps about to be walked
     // are not the steps that were read, however small the difference.

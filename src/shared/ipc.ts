@@ -134,6 +134,7 @@ import type { Loop, LoopProgress, LoopScope, MegamudPath, ScopedLoop } from './l
 import type { PartyShortChoice, WalkProgress } from './walk';
 import type { LoopJoin, LoopsThrough, MovementStart, WalkStart } from './movement';
 import type { RoomVerdict } from './verdict';
+import type { PortalPass } from './portals';
 import type { CombatTally } from './tally';
 import type {
   LoopDraft,
@@ -1208,6 +1209,12 @@ export const Invoke = {
    * auto-drop list, which would drop it before a counter; said in the console.
    */
   setAutoSell: 'settings:auto-sell',
+  /**
+   * Room portals this character goes through without being asked
+   * (`automation.movement.portalsWithoutAsking`), from the route panel's
+   * *Don't ask again* (issue 29). Added to the list in effect, said in the console.
+   */
+  goThroughPortals: 'settings:portal-passes',
   deleteServer: 'settings:delete-server',
   /**
    * Files one loop in one scope's directory, from the Loops modal.
@@ -1933,6 +1940,8 @@ export interface IpcApi {
   setAutoDrop(session: SessionId, item: string, on: boolean): Promise<string | null>;
   /** Puts one item on this character's auto-sell list keeping `keep`, or off it with null. See `Invoke.setAutoSell`. */
   setAutoSell(session: SessionId, item: string, keep: number | null): Promise<string | null>;
+  /** Adds portals this character goes through without asking. See `Invoke.goThroughPortals`. */
+  goThroughPortals(session: SessionId, portals: PortalPass[]): Promise<string | null>;
   /** Sets Run or Rest, a fraction of health, in a character's own file; the refusal or null. */
   setThreshold(session: SessionId, which: HudThreshold, value: number): Promise<string | null>;
   /** What the sane defaults would change for this character, or why there is nothing to show. */

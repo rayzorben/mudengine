@@ -28,7 +28,7 @@ interface RouteWaysProps {
 
 interface WayChip {
   key: string;
-  tone: 'bad' | 'warn' | 'off';
+  tone: 'bad' | 'warn' | 'off' | 'portal';
   words: string;
   icon?: IconName;
   title?: string;
@@ -38,7 +38,7 @@ interface WayChip {
  * A card's chips: what keeps the character off it, the room that kills or its
  * worst lair, its lairs, then what it gets and spends and the portals it takes.
  */
-function chipsOf({ facts, gets, uses, portals, closedBy }: WayCard): WayChip[] {
+function chipsOf({ facts, gets, uses, portals, asks, closedBy }: WayCard): WayChip[] {
   const chips: WayChip[] = (closedBy ?? []).map((words, index) => ({
     key: `closed-${index}`,
     tone: 'bad',
@@ -89,14 +89,15 @@ function chipsOf({ facts, gets, uses, portals, closedBy }: WayCard): WayChip[] {
       icon: 'bolt',
       words: t('cards.route.ways.uses', { itemList: uses })
     });
-  if (portals !== null)
-    chips.push({
-      key: 'portals',
-      tone: 'warn',
-      icon: 'alertTriangle',
-      words: t('cards.route.ways.portals', { phraseList: portals })
-    });
-  return chips;
+  if (portals === null) return chips;
+  // A portal the character asks about leads the chips, in its own hue (issue 29).
+  const portal: WayChip = {
+    key: 'portals',
+    tone: asks ? 'portal' : 'warn',
+    icon: asks ? 'portal' : 'alertTriangle',
+    words: t('cards.route.ways.portals', { phraseList: portals })
+  };
+  return asks ? [portal, ...chips] : [...chips, portal];
 }
 
 export default function RouteWays({ cards, chosen, onChoose, planning, failed }: RouteWaysProps) {
@@ -115,6 +116,7 @@ export default function RouteWays({ cards, chosen, onChoose, planning, failed }:
             aria-pressed={on}
             className="route-way route-way-card"
             data-level={closed ? 'closed' : (card.level ?? 'unread')}
+            data-portal={card.asks || undefined}
             data-way={card.way}
             key={card.way}
             onClick={() => onChoose(card.way)}

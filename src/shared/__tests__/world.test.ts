@@ -74,6 +74,12 @@ describe('asRoute', () => {
     expect(asRoute({ ...good, fewest: 'yes' })).toBeNull();
   });
 
+  it('accepts the portals a press agreed to as their keys, and refuses anything else (issue 29)', () => {
+    expect(asRoute({ ...good, portalsAgreed: ['7/5 go vortex'] })).not.toBeNull();
+    expect(asRoute({ ...good, portalsAgreed: [7] })).toBeNull();
+    expect(asRoute({ ...good, portalsAgreed: 'all' })).toBeNull();
+  });
+
   it('accepts a blocked route with no steps', () => {
     expect(asRoute({ blocked: true, cost: 0, steps: [], reason: 'nope' })).not.toBeNull();
   });

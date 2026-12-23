@@ -6,7 +6,8 @@
  * `parts/map.md`, *The ways are a rail of cards*.
  */
 import { EVERY_TOWN_PHRASE } from '@shared/sysGo';
-import { describeBlock, itemsWanted, portalPhrasesOf, type Route } from '@shared/world';
+import { portalPhrasesOf } from '@shared/portals';
+import { describeBlock, itemsWanted, type Route } from '@shared/world';
 import type { SurvivalLevel } from '@shared/survival';
 import { factsOf, named, spentAlong, waysOf, type StretchFacts, type Way } from './routeViews';
 
@@ -33,6 +34,8 @@ export interface WayCard {
    * from the way round it at a glance (issue 26); null where it says none.
    */
   portals: string | null;
+  /** Whether a portal on it is one the character asks about before walking (`Route.portalsToAsk`, issue 29). */
+  asks: boolean;
   /** What keeps the character off it, each as said (`Route.closed`); null on a way that walks. */
   closedBy: readonly string[] | null;
 }
@@ -65,6 +68,7 @@ export function wayCards(route: Route): WayCard[] {
       gets: wanted.length === 0 ? null : named(wanted),
       uses: spent.length === 0 ? null : spent.join(', '),
       portals: portals.length === 0 ? null : portals.join(', '),
+      asks: (one.portalsToAsk ?? []).length > 0,
       closedBy: way === 'closed' ? (one.blocks ?? []).map(describeBlock) : null
     };
   });

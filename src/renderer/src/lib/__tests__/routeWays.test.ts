@@ -56,8 +56,18 @@ describe('the cards the ways are offered on', () => {
       step('Silvermere', { direction: 'portal', command: 'sys go sil' })
     ]);
     const [byVortex, round] = wayCards(route(vortex.steps, { another: route(road(9)) }));
-    expect(byVortex).toMatchObject({ way: 'plan', portals: 'go vortex' });
-    expect(round).toMatchObject({ way: 'another', portals: null });
+    expect(byVortex).toMatchObject({ way: 'plan', portals: 'go vortex', asks: false });
+    expect(round).toMatchObject({ way: 'another', portals: null, asks: false });
+  });
+
+  /* Issue 29: a way main laid a portal question on is marked as asking. */
+  it('marks a way with a portal the character asks about', () => {
+    const asked = { room: '7/5', say: 'go vortex', lands: 'Black Wasteland', step: 0 };
+    const vortex = route([step('Black Wasteland', { direction: 'portal', command: 'go vortex' })], {
+      portalsToAsk: [asked],
+      another: route(road(9))
+    });
+    expect(wayCards(vortex).map((card) => card.asks)).toEqual([true, false]);
   });
 
   it('leaves out a way that is refused or has no steps', () => {
