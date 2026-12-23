@@ -9,7 +9,8 @@
  * *The way around a portal is offered beside a plan that takes one*.
  */
 import { tuning } from '../../app/tuning';
-import { deadlyAlong, phraseKey, type Route } from '../../../shared/world';
+import { townPhrases } from '../../../shared/sysGo';
+import { deadlyAlong, portalPhrasesOf, type Route } from '../../../shared/world';
 import type { Traveller } from '../Router';
 
 /** What the router answers for the search: the way found, as a route. */
@@ -31,19 +32,7 @@ export function portalRound<Found>(
   plan: Route,
   traveller: Traveller
 ): Route | null {
-  // A town's `sys go` and an item's use are portal steps too, and neither is a portal in the room.
-  const towns = new Set((traveller.sysGo ?? []).map((town) => phraseKey(town.command)));
-  const unsaid = new Set(
-    plan.steps.flatMap((step) => {
-      const said = phraseKey(step.command);
-      return step.direction === 'portal' &&
-        step.invoke === undefined &&
-        said !== '' &&
-        !towns.has(said)
-        ? [said]
-        : [];
-    })
-  );
+  const unsaid = portalPhrasesOf(plan.steps, townPhrases(traveller.sysGo ?? []));
   if (unsaid.size === 0) return null;
   const found = search.round({ ...traveller, unsaid, sysGo: undefined });
   if (found === null) return null;

@@ -49,6 +49,17 @@ describe('the cards the ways are offered on', () => {
     expect(card!.facts).toMatchObject({ lairs: 1, worst: 0.3 });
   });
 
+  /* Issue 26: the way by the vortex is told from the way round it on its card. */
+  it('names the room portals a way says, and no town', () => {
+    const vortex = route([
+      step('Black Wasteland', { direction: 'portal', command: 'go vortex' }),
+      step('Silvermere', { direction: 'portal', command: 'sys go sil' })
+    ]);
+    const [byVortex, round] = wayCards(route(vortex.steps, { another: route(road(9)) }));
+    expect(byVortex).toMatchObject({ way: 'plan', portals: 'go vortex' });
+    expect(round).toMatchObject({ way: 'another', portals: null });
+  });
+
   it('leaves out a way that is refused or has no steps', () => {
     const refused = route([], { blocked: true });
     const cards = wayCards(route(road(5), { another, otherWay: refused, direct: route([]) }));

@@ -1,4 +1,5 @@
 import type { RealmFamily } from './character';
+import { phraseKey } from './world';
 
 /**
  * The towns a realm's `sys go <word>` puts a player in, from wherever they
@@ -27,6 +28,16 @@ export const SYS_GO_WAYS: Record<RealmFamily, readonly SysGoWay[]> = {
   greatermud: [],
   paradigm: []
 };
+
+/** These ways' commands as phrases (`phraseKey`): portal steps no room says (`portalPhrasesOf`). */
+export function townPhrases(ways: readonly SysGoWay[]): Set<string> {
+  return new Set(ways.map((way) => phraseKey(way.command)));
+}
+
+/** Every family's `sys go` phrases, for a reader that does not know the realm. */
+export const EVERY_TOWN_PHRASE: ReadonlySet<string> = townPhrases(
+  Object.values(SYS_GO_WAYS).flat()
+);
 
 /**
  * The town a character at low health is put in where neither the character nor

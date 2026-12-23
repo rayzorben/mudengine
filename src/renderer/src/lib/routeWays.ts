@@ -5,7 +5,8 @@
  * it gets or crosses. Pure, so `RouteWays` only draws. See `mudengine-ui` ›
  * `parts/map.md`, *The ways are a rail of cards*.
  */
-import { describeBlock, itemsWanted, type Route } from '@shared/world';
+import { EVERY_TOWN_PHRASE } from '@shared/sysGo';
+import { describeBlock, itemsWanted, portalPhrasesOf, type Route } from '@shared/world';
 import type { SurvivalLevel } from '@shared/survival';
 import { factsOf, named, spentAlong, waysOf, type StretchFacts, type Way } from './routeViews';
 
@@ -27,6 +28,11 @@ export interface WayCard {
   gets: string | null;
   /** The charged items a step of it spends instead of walking, named; null where none does. */
   uses: string | null;
+  /**
+   * The room portals it says (`go vortex`), so a way by the vortex is told
+   * from the way round it at a glance (issue 26); null where it says none.
+   */
+  portals: string | null;
   /** What keeps the character off it, each as said (`Route.closed`); null on a way that walks. */
   closedBy: readonly string[] | null;
 }
@@ -48,6 +54,7 @@ export function wayCards(route: Route): WayCard[] {
     const spent = spentAlong(one);
     const wanted = itemsWanted(one);
     const facts = factsOf(one.steps);
+    const portals = [...portalPhrasesOf(one.steps, EVERY_TOWN_PHRASE)];
     return {
       way,
       route: one,
@@ -57,6 +64,7 @@ export function wayCards(route: Route): WayCard[] {
       survives: one.chances?.walk ?? null,
       gets: wanted.length === 0 ? null : named(wanted),
       uses: spent.length === 0 ? null : spent.join(', '),
+      portals: portals.length === 0 ? null : portals.join(', '),
       closedBy: way === 'closed' ? (one.blocks ?? []).map(describeBlock) : null
     };
   });

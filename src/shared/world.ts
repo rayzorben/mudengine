@@ -307,6 +307,24 @@ export function phraseKey(phrase: string): string {
   return phrase.trim().toLowerCase();
 }
 
+/**
+ * The phrases (`phraseKey`) of the room portals `steps` say, such as
+ * `go vortex`: an item's use and a `towns` command are portal steps too, and
+ * neither is a portal in the room.
+ */
+export function portalPhrasesOf(
+  steps: readonly Pick<RouteStep, 'direction' | 'command' | 'invoke'>[],
+  towns: ReadonlySet<string>
+): Set<string> {
+  return new Set(
+    steps.flatMap((step) => {
+      if (step.direction !== 'portal' || step.invoke !== undefined) return [];
+      const said = phraseKey(step.command);
+      return said !== '' && !towns.has(said) ? [said] : [];
+    })
+  );
+}
+
 export interface Requirement {
   kind: RequirementKind;
   /** The instruction verbatim, for display and for anything not yet modelled. */

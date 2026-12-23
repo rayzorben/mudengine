@@ -25,7 +25,7 @@ import { classifyOccupant } from '../../../shared/mobs';
 import type { FledEntry } from '../../../shared/fled';
 import type { AfterRun } from '../../../shared/safety';
 import { IDLE_WALK } from '../../../shared/walk';
-import type { Route, RoomId } from '../../../shared/world';
+import { portalPhrasesOf, type Route, type RoomId } from '../../../shared/world';
 
 const ooze: RoomOccupant = classifyOccupant('black ooze', {
   players: new Set<string>(),
@@ -121,7 +121,9 @@ function travel(
       cashFrom: vi.fn(() => []),
       nearestRoom: vi.fn(() => null),
       // As `Errands.spellsHold` with no realm loaded: it cannot say.
-      spellsHold: vi.fn<TravelParts['errands']['spellsHold']>(() => null)
+      spellsHold: vi.fn<TravelParts['errands']['spellsHold']>(() => null),
+      // As `Errands.portalsOf` on a realm with no `sys go` towns.
+      portalsOf: (steps) => portalPhrasesOf(steps, new Set())
     },
     roomHazards: {
       stoppersAlong: vi.fn(() => []),
@@ -2370,5 +2372,103 @@ describe('a walk planned again from where the character stands', () => {
     expect(moving.walkAfterCollecting(pressed, false)).toBeNull();
     expect(vi.mocked(parts.errands.planFromHere).mock.calls).toEqual([['1/3', FIRST, 'walk']]);
     expect(parts.walker.start).toHaveBeenCalledWith(redrawn, expect.anything(), expect.anything());
+  });
+});
+
+/*
+ * Issue 26: Drizzt took the way round the vortex to Black Fortress, and after
+ * a lever in Guard Room the way on was planned again by the vortex.
+ */
+describe('a replan of the route the player chose', () => {
+  const step = (from: string, to: string, command: string, direction = 'portal') => ({
+    from,
+    to,
+    command,
+    direction,
+    name: to
+  });
+  const route = (steps: ReturnType<typeof step>[]): Route =>
+    ({ steps, cost: steps.length, blocked: false }) as unknown as Route;
+  const round = route([step('1/1', '1/2', 'e', 'e'), step('1/2', '7/1', 'go hole')]);
+  const byVortex = route([step('7/2', '3/1', 'go vortex'), step('3/1', '7/9', 's', 's')]);
+  const around = route([step('7/2', '7/8', 's', 's'), step('7/8', '7/9', 's', 's')]);
+
+  function walking(chosen: Route, withoutVortex: Route | string) {
+    const made = travel(beside(), 'stepping', false);
+    made.parts.walker.start = vi.fn(() => {
+      made.travel.walkStarted();
+      return null;
+    });
+    made.parts.supplies.considerBeforeRoute = () => null;
+    expect(made.travel.walkRoute(chosen)).toBeNull();
+    vi.mocked(made.parts.errands.planFromHere).mockImplementation((_to, options) =>
+      options?.unsaid?.has('go vortex') === true ? withoutVortex : byVortex
+    );
+    return made;
+  }
+
+  it('plans round a portal the chosen route went round, and says so', () => {
+    const { travel: moving, notices } = walking(round, around);
+    expect(moving.replan('7/9', 'walk')).toBe(around);
+    expect(notices).toContain(t('session.walk.chosenPortalRound', { phrase: 'go vortex' }));
+  });
+
+  it('stops where nothing arrives without that portal', () => {
+    const { travel: moving } = walking(round, t('session.loop.noRealmData'));
+    expect(moving.replan('7/9', 'walk')).toBe(
+      t('session.walk.chosenPortalNoWay', {
+        phrase: 'go vortex',
+        reason: t('session.loop.noRealmData')
+      })
+    );
+  });
+
+  it('takes a portal the chosen route said itself', () => {
+    const { travel: moving, notices } = walking(byVortex, around);
+    expect(moving.replan('7/9', 'walk')).toBe(byVortex);
+    expect(notices).not.toContain(t('session.walk.chosenPortalRound', { phrase: 'go vortex' }));
+  });
+
+  it("leaves a lap's leg to the planner", () => {
+    const { travel: moving } = walking(round, around);
+    expect(moving.replan('7/9', 'lap')).toBe(byVortex);
+  });
+
+  it('redraws a press on the way round, made from a room since left, round the portal', () => {
+    const state = beside();
+    const made = travel(
+      { ...state, room: { ...state.room, map: 7, number: 2, occupants: [] } },
+      'stepping'
+    );
+    vi.mocked(made.parts.errands.planFromHere).mockImplementation((_to, options) =>
+      options?.unsaid?.has('go vortex') === true ? around : byVortex
+    );
+    const pressed = route([step('7/1', '7/2', 'n', 'n'), step('7/2', '7/9', 'go hole')]);
+    expect(made.travel.walkPlan(pressed)).toEqual({ started: true });
+    expect(made.parts.walker.start).toHaveBeenCalledWith(
+      around,
+      expect.anything(),
+      expect.anything()
+    );
+  });
+
+  it('keeps the choice of the walk under way when another route is refused', () => {
+    const { travel: moving, parts } = walking(round, around);
+    vi.mocked(parts.walker.start).mockReturnValueOnce('refused');
+    expect(moving.walkRoute(byVortex)).toBe('refused');
+    expect(moving.replan('7/9', 'walk')).toBe(around);
+  });
+
+  it('keeps the choice across a Stop, for Play', () => {
+    const { travel: moving } = walking(round, around);
+    moving.stopMoving();
+    expect(moving.replan('7/9', 'walk')).toBe(around);
+  });
+
+  it('forgets the choice at the arrival', () => {
+    const { travel: moving } = walking(round, around);
+    moving.walkEnded(true);
+    moving.walkRoute(byVortex);
+    expect(moving.replan('7/9', 'walk')).toBe(byVortex);
   });
 });

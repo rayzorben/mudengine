@@ -442,6 +442,10 @@ export const DECISION_SETTINGS = {
     since: '2026-10-13'
   },
   'walk-step': { exempt: 'the server answers one step at a time', since: '2026-10-13' },
+  'walk-chosen-portal': {
+    exempt: 'the route the player chose on the route panel went round the portal',
+    since: '2026-12-22'
+  },
   'walk-sneak': ['automation.movement.sneak'],
   'sneak-followed': ['automation.movement.sneak'],
   'walk-chance-try': ['automation.movement.chanceTries'],

@@ -5613,6 +5613,7 @@ cards:
         many: '{count} more steps'
       worst: 'worst lair {percent}%'
       uses: 'uses {itemList}'
+      portals: 'by {phraseList}'
     # A way's name: its card, the head's chip where there are no cards, and its line.
     showing:
       plan: the way weighed for danger and cost
@@ -8728,6 +8729,13 @@ session:
     stoppedHungUp: the client hung up for safety
     resumed: Back in the realm; resuming the walk to {destination} from here.
     notResumed: 'Not walking on to {destination}: {reason}'
+    chosenPortalRound: The way on from here goes by "{phrase}", which the route you started does
+      not take. Planned without it.
+    chosenPortalNoWay: 'the way on from here goes by "{phrase}", which the route you started does
+      not take, and there is no way on without it. Pick a way from here on the route panel.
+      Without it: {reason}'
+    chosenPortalNotBought: 'Not buying the key: that way goes by "{phrase}", which the route you
+      started does not take. Walking the route you started.'
     replanned: 'That route started in a room you have since left, so it was re-planned from here:
       {steps} steps to {destination}.'
     # A route asked for while a step was still unanswered: asked again where the step ends.

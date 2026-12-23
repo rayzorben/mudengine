@@ -398,7 +398,8 @@ export interface Traveller {
    * and becomes something the client actually looked for.
    *
    * Never set by a caller planning a walk. A route the reader chooses from
-   * `Route.otherWay` is a route already planned; nothing re-plans through this.
+   * `Route.otherWay` is a route already planned; its replans keep only to its
+   * portals (`Traveller.unsaid`).
    */
   avoid?: ReadonlySet<RoomId>;
   /**
@@ -410,9 +411,11 @@ export interface Traveller {
   avoidEdges?: ReadonlySet<string>;
   /**
    * Phrases (`phraseKey`) no portal this search takes may say: the plan's own
-   * portal phrases (`go vortex`), set only while asking for the way around
-   * them (`Route.roundPortal`, `navigation/portalRound.ts`). Read only by
-   * `search`'s exit loop; that asker leaves item landings and `sys go` out itself.
+   * portal phrases (`go vortex`), set while asking for the way around them
+   * (`Route.roundPortal`, `navigation/portalRound.ts`), and by a replan of a
+   * walk the player chose for the portals that walk went round (issue 26,
+   * `GoingRound`). Read only by `search`'s exit loop; the way-around asker
+   * leaves item landings and `sys go` out itself.
    */
   unsaid?: ReadonlySet<string>;
   /**

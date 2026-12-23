@@ -36,9 +36,9 @@ interface WayChip {
 
 /**
  * A card's chips: what keeps the character off it, the room that kills or its
- * worst lair, its lairs, then what it gets and spends.
+ * worst lair, its lairs, then what it gets and spends and the portals it takes.
  */
-function chipsOf({ facts, gets, uses, closedBy }: WayCard): WayChip[] {
+function chipsOf({ facts, gets, uses, portals, closedBy }: WayCard): WayChip[] {
   const chips: WayChip[] = (closedBy ?? []).map((words, index) => ({
     key: `closed-${index}`,
     tone: 'bad',
@@ -88,6 +88,13 @@ function chipsOf({ facts, gets, uses, closedBy }: WayCard): WayChip[] {
       tone: 'off',
       icon: 'bolt',
       words: t('cards.route.ways.uses', { itemList: uses })
+    });
+  if (portals !== null)
+    chips.push({
+      key: 'portals',
+      tone: 'warn',
+      icon: 'alertTriangle',
+      words: t('cards.route.ways.portals', { phraseList: portals })
     });
   return chips;
 }

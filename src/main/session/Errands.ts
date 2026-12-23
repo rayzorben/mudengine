@@ -24,7 +24,7 @@ import { partyFigure, walkersThrough } from '../../shared/barrierHands';
 import { killShare } from '../../shared/company';
 import type { LeverTurn, WalkKind } from '../../shared/walk';
 import { routePricesOf } from '../../shared/walkChoices';
-import { sysGoWaysOf } from '../../shared/sysGo';
+import { sysGoWaysOf, townPhrases } from '../../shared/sysGo';
 import { t } from '../app/i18n';
 import { nextTurn } from '../app/nextTurn';
 import { tuning } from '../app/tuning';
@@ -155,6 +155,7 @@ import {
   asDirection,
   counterIn,
   edgeKey,
+  portalPhrasesOf,
   roomAddress,
   roomId,
   routeFares,
@@ -202,7 +203,11 @@ export type LegOptions = RouteOptions & { kind?: WalkKind };
  * walk counted in rooms: one `sys go sil` was one step of Rayzor's 15-room
  * walk back for Soul, Goblin caves to Silvermere (OmniverseBBS, 2026-12-18).
  */
-export type PlanOptions = RouteOptions & { onFoot?: boolean };
+export type PlanOptions = RouteOptions & {
+  onFoot?: boolean;
+  /** Portal phrases the plan may not say (`Traveller.unsaid`): those a chosen walk went round. */
+  unsaid?: ReadonlySet<string>;
+};
 
 /**
  * The realm's answers these read, and no more: the router's, the catalogue's
@@ -533,6 +538,11 @@ export class Errands implements SessionModule {
     return this.session.family();
   }
 
+  /** The room portals `steps` say (`portalPhrasesOf`), this realm's `sys go` towns left out. */
+  portalsOf(steps: readonly RouteStep[]): Set<string> {
+    return portalPhrasesOf(steps, townPhrases(sysGoWaysOf(this.serverFamily, true)));
+  }
+
   /**
    * On connect and on leaving the realm. An edge the realm refused was refused
    * for *this* character — a door it could not open, an exit its class may not
@@ -725,16 +735,17 @@ export class Errands implements SessionModule {
      */
     without: readonly WayLeftOut[] = []
   ): Route | string {
-    const { avoided, onFoot, ...routeOptions } = options;
+    const { avoided, onFoot, unsaid, ...routeOptions } = options;
     const traveller = this.travellerFor(kind, this.tracker.current, to);
     const left = without.map((way) => edgeKey(way.from, way.direction));
     const avoidEdges =
       left.length === 0 ? {} : { avoidEdges: new Set([...(traveller.avoidEdges ?? []), ...left]) };
     const rooms = avoided === undefined ? {} : { avoided };
     const towns = onFoot === true ? { sysGo: [] } : {};
+    const shut = unsaid === undefined ? {} : { unsaid };
     const plan = this.planFromHereAs(
       to,
-      { ...traveller, ...avoidEdges, ...rooms, ...towns },
+      { ...traveller, ...avoidEdges, ...rooms, ...towns, ...shut },
       routeOptions
     );
     return typeof plan === 'string' ? plan : this.withFare(plan, kind, routeOptions);
