@@ -888,6 +888,61 @@ describe('running a quest plan', () => {
     expect(second.progress.to).toBe(1);
   });
 
+  /*
+   * Rayzor on Paradigm (2026-12-23, OCI `2026-12-23_02-15-04_rayzor.log`
+   * 04:02:09): Martok's forge step moved GoodQuest to 12 and handed over a
+   * gleaming dagger, printing nothing that names it; the run read `abil` only,
+   * and the rank 13 step refused for a dagger the pack held.
+   */
+  it('lists the pack beside the counter after a step that hands over an item', () => {
+    const giving: Quest = {
+      ...QUEST,
+      steps: [{ ...QUEST.steps[0]!, gives: [{ kind: 'item', id: 88, name: 'blue sword' }] }]
+    };
+    const runner = make();
+    here = '1/2';
+    const atSage = withHere(inRealm(), '1/2', ['Sage']);
+    runner.start(plan(STEP_ONE), giving, atSage);
+    drain();
+    runner.onCharacter(atSage);
+    drain();
+    expect(sent).toEqual(['ask Sage hello', 'abil']);
+    // The counter at the rank asks for the pack and waits for that listing.
+    clock += 100;
+    runner.onCharacter(listed(atSage, 1, clock));
+    drain();
+    expect(sent).toEqual(['ask Sage hello', 'abil', 'inventory']);
+    expect(runner.running).toBe(true);
+    runner.noteListing('inventory');
+    runner.onCharacter(listed(withHere(inRealm(['blue sword']), '1/2', ['Sage']), 1, clock));
+    expect(runner.running).toBe(false);
+    expect(runner.progress.status).toBe('done');
+  });
+
+  it('finishes on the counter when the pack listing goes unanswered, and says so', () => {
+    const giving: Quest = {
+      ...QUEST,
+      steps: [{ ...QUEST.steps[0]!, gives: [{ kind: 'item', id: 88, name: 'blue sword' }] }]
+    };
+    const runner = make();
+    here = '1/2';
+    const atSage = withHere(inRealm(), '1/2', ['Sage']);
+    runner.start(plan(STEP_ONE), giving, atSage);
+    drain();
+    runner.onCharacter(atSage);
+    drain();
+    for (let ask = 0; ask <= tuning().quests.listingAsks; ask += 1) {
+      clock += tuning().quests.replyMs + 1;
+      runner.onCharacter(listed(atSage, 1, clock));
+      drain();
+    }
+    expect(sent.filter((command) => command === 'inventory')).toHaveLength(
+      tuning().quests.listingAsks
+    );
+    expect(runner.progress.status).toBe('done');
+    expect(notices).toContain(t('automation.quests.stepPackUnread', { nth: 1 }));
+  });
+
   it('reads a step without a counter off a pack listed after the act', () => {
     const giving: Quest = {
       ...QUEST,

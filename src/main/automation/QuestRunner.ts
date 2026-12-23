@@ -1065,9 +1065,10 @@ export class QuestRunner implements SessionModule {
   }
 
   /**
-   * Reading the outcome. On a realm that prints its counters the listing is
-   * the whole answer: asked for after the act and after the script's own
-   * delay, and read only where it is newer than both. Elsewhere the pack is
+   * Reading the outcome. On a realm that prints its counters the listing
+   * settles the step: asked for after the act and after the script's own
+   * delay, and read only where it is newer than both; a step that moves an
+   * item also has the pack listed before it is done. Elsewhere the pack is
    * what moved, and a step that moves nothing readable is refused rather
    * than assumed.
    */
@@ -1116,6 +1117,18 @@ export class QuestRunner implements SessionModule {
       }
       const rank = listedSum(listing, run.quest.id);
       if (rank !== null && rank >= realm.to) {
+        // A script's `giveitem`/`takeitem` prints nothing naming the item, so
+        // a step that moves one has the pack listed once the counter says it
+        // is done: Martok forged Rayzor's gleaming dagger and the next step
+        // refused for the dagger the client never saw arrive. Asked only now,
+        // so a failed roll spends no listing.
+        const pack = phase.before.size > 0 ? this.packAfter(phase.pack) : 'read';
+        if (pack === 'waiting') return;
+        // An unanswered listing does not undo a counter that moved; a next
+        // step that needs the item still refuses for it by name.
+        if (pack === 'unanswered') {
+          this.events.notice?.(t('automation.quests.stepPackUnread', { nth }), 'quest-run');
+        }
         this.stepDone(run, state, rank);
         return;
       }

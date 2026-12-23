@@ -8920,6 +8920,8 @@ automation:
     stepDone: 'Step {nth} done: {quest} is at rank {rank}.'
     stepAssumed: Step {nth} sent. This realm shows no quest counter and the step takes and gives
       nothing, so it is assumed done.
+    stepPackUnread: Step {nth} moved the quest counter, but inventory got no answer afterwards, so
+      the item it hands over or takes is not checked.
     reasonPack: checking inventory for the quest run
     reasonAbil: 'reading the quest counter after the act'
     reasonAct: 'quest step {nth}'
