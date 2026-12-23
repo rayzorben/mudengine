@@ -22,6 +22,7 @@ import {
   questLevel,
   questSide,
   stepDone,
+  stepFromRanks,
   stepRoll,
   stepsDone,
   QUEST_GROUPS,
@@ -254,6 +255,36 @@ describe('which steps a counter leaves behind', () => {
 
   it('holds every step of an unheld counter, whatever rank is claimed', () => {
     expect(stepDone(step({ to: 1 }), 5, false)).toBe(false);
+  });
+});
+
+describe('the ranks a step takes its counter from', () => {
+  // King Kulgar's `business`, Paradigm block 1099: at most 9, at least 8.
+  it('reads the band from the counter’s own gate', () => {
+    const kulgar = step({
+      from: 9,
+      to: 10,
+      needs: [
+        { kind: 'ability', id: 128, absent: true },
+        { kind: 'ability', id: 126, atLeast: 8, atMost: 9 }
+      ]
+    });
+    expect(stepFromRanks(kulgar, 126)).toEqual({ low: 8, high: 9 });
+  });
+
+  it('falls back to `from` where the gate states one side', () => {
+    const forge = step({ from: 11, to: 12, needs: [{ kind: 'ability', id: 126, atLeast: 11 }] });
+    expect(stepFromRanks(forge, 126)).toEqual({ low: 11, high: 11 });
+    expect(stepFromRanks(step({ to: 1 }), 126)).toBeNull();
+  });
+
+  it('reads a negative floor as no floor', () => {
+    const any = step({
+      from: 9,
+      to: 10,
+      needs: [{ kind: 'ability', id: 126, atLeast: -1, atMost: 9 }]
+    });
+    expect(stepFromRanks(any, 126)).toEqual({ low: 9, high: 9 });
   });
 });
 

@@ -38,6 +38,7 @@ import {
   soonerAhead,
   stepDone,
   stepsDone,
+  stepFromRanks,
   QUEST_GROUPS,
   type LoadQuestReach,
   type QuestAhead,
@@ -380,7 +381,7 @@ export function questStepsText(quest: Quest): string {
     `${quest.name} ${t('cards.quests.counter', { id: quest.id })}`,
     ...quest.steps.map((step) => {
       const parts: Array<string | null | undefined> = [
-        flagWords(step),
+        flagWords(step, quest.id),
         askWords(step),
         step.place ?? step.room,
         ...bringOf(step).map(
@@ -478,13 +479,20 @@ function bringOf(step: QuestStep): Bring[] {
   }));
 }
 
-/** The counter move a step makes, as the realm states it. */
-function flagWords(step: QuestStep): string | null {
-  if (step.to !== undefined && step.from !== undefined) {
-    return t('cards.quests.flag.step', { from: step.from, to: step.to });
+/** The counter move a step makes, as the realm states it, a band of ranks included. */
+function flagWords(step: QuestStep, quest: number): string | null {
+  const ranks = stepFromRanks(step, quest);
+  const from =
+    ranks === null
+      ? null
+      : ranks.low === ranks.high
+        ? String(ranks.low)
+        : t('cards.quests.flag.band', { low: ranks.low, high: ranks.high });
+  if (step.to !== undefined && from !== null) {
+    return t('cards.quests.flag.step', { from, to: step.to });
   }
   if (step.to !== undefined) return t('cards.quests.flag.sets', { rank: step.to });
-  if (step.from !== undefined) return t('cards.quests.flag.needs', { rank: step.from });
+  if (from !== null) return t('cards.quests.flag.needs', { rank: from });
   return null;
 }
 
@@ -2291,7 +2299,7 @@ function Step({
   onPlan: ((step: StepRef) => void) | null;
 }): React.JSX.Element {
   const ask = askWords(step);
-  const flag = flagWords(step);
+  const flag = flagWords(step, quest.id);
   const gates = gatesOf(step, quest.id);
   const walk = errandOf(errand ?? null);
   const bring = walkOrder(bringOf(step), walk);

@@ -659,6 +659,29 @@ export function stepDone(step: QuestStep, rank: number | null, held: boolean): b
 }
 
 /**
+ * The ranks a step takes its counter from, as the step's own gate states them.
+ *
+ * `from` is one number, the top of the band. King Kulgar's `business` in
+ * Paradigm is `testability 126 9:checkability 126 8`, at most 9 and at least
+ * 8 (`TextBlockPart.cs`), and no block gives GoodQuest 9, so the step is 8 to
+ * 10 and `9 → 10` named a rank nobody has. A negative floor is the server's
+ * "has it at all" (`gateWords`), which bounds nothing below.
+ */
+export function stepFromRanks(
+  step: QuestStep,
+  counter: number
+): { low: number; high: number } | null {
+  const gate = step.needs.find(
+    (need): need is Extract<Gate, { kind: 'ability' }> =>
+      need.kind === 'ability' && need.id === counter && need.absent !== true
+  );
+  if (gate?.atLeast !== undefined && gate.atLeast >= 0 && gate.atMost !== undefined) {
+    return { low: gate.atLeast, high: gate.atMost };
+  }
+  return step.from === undefined ? null : { low: step.from, high: step.from };
+}
+
+/**
  * How many steps a rank leaves behind.
  *
  * One arithmetic, read by the row's chip and by the track's own count, so the

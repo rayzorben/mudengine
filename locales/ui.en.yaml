@@ -3610,6 +3610,7 @@ cards:
       unreachable: There is no way from here to where this one is
     find: Find a quest, a person, a word to say
     flag:
+      band: '{low}–{high}'
       needs: at {rank}
       sets: to {rank}
       step: '{from} → {to}'
