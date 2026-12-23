@@ -6,7 +6,8 @@
  * A request goes at most once per `healAskAgainMs` or `cureAskAgainMs`,
  * however often the need comes and goes; a healer casts once a request, so
  * the next one is the retry. Said in the room while the character is
- * seen, else telepathed to each member. `mudengine-automation` ›
+ * seen, else telepathed to each member. `@blind` is not said where the cure
+ * it brings ends none of what is up (`BlindAsk`). `mudengine-automation` ›
  * parts/remotes.md.
  */
 import { t } from '../app/i18n';
@@ -16,6 +17,7 @@ import type { AutomationConfig } from '../../shared/config';
 import type { DecisionKind } from '../../shared/decisionSettings';
 import { playerKey } from '../../shared/players';
 import { CURE_ASKS, type RemoteName } from '../../shared/remotes';
+import type { BlindAsk } from './BlindAsk';
 import type { CommandQueue } from './CommandQueue';
 
 /** One request: when it last went, and whether it is still worth sending. */
@@ -34,7 +36,9 @@ export class AskForAid {
     private config: AutomationConfig,
     private readonly queue: CommandQueue,
     /** A request sent to these members, so a refusal from them is not read as the answer to a typed one. */
-    private readonly asked: (members: readonly string[], word: RemoteName, at: number) => void
+    private readonly asked: (members: readonly string[], word: RemoteName, at: number) => void,
+    /** Whether `@blind` could bring a cure that ends what blinds the character (#28). */
+    private readonly blind: BlindAsk
   ) {}
 
   configure(config: AutomationConfig): void {
@@ -44,6 +48,7 @@ export class AskForAid {
   reset(): void {
     this.requests.clear();
     this.seen = false;
+    this.blind.reset();
   }
 
   onCharacter(state: CharacterState): void {
@@ -52,7 +57,11 @@ export class AskForAid {
     this.askForHeal(state, able);
     for (const word of CURE_ASKS) {
       // Each word is the condition's own name in `Afflictions`.
-      const on = able && state.afflictions[word] === 'yes';
+      const needed = able && state.afflictions[word] === 'yes';
+      const on =
+        word === 'blind'
+          ? this.blind.allows(state, needed, this.requests.get(word)?.at ?? null)
+          : needed;
       this.request(state, word, on, tuning().remotes.cureAskAgainMs, () =>
         t('automation.remotes.reasonAskingCure', { word })
       );

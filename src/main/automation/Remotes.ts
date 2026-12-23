@@ -156,6 +156,7 @@ import {
 import { SheetReports } from './SheetReports';
 import { STANDING, StandingRemotes, type StandingRemoteEvents } from './StandingRemotes';
 import { AskForAid } from './AskForAid';
+import { BlindAsk, type BlindAskEvents } from './BlindAsk';
 import { FollowerPacing } from './FollowerPacing';
 import { RejoinAsk } from './RejoinAsk';
 import { MemberWhere } from './MemberWhere';
@@ -303,7 +304,7 @@ function followerPaced(name: PacingWord, from: string): string {
 }
 
 /** `hangUp`, `relog` and `panic` are `@hangup`, `@relog` and `@panic!` let through (`StandingRemotes`). */
-export interface RemoteEvents extends StandingRemoteEvents {
+export interface RemoteEvents extends StandingRemoteEvents, BlindAskEvents {
   notice?: NoticeSink;
   /**
    * Somebody asked this character to stop and wait, or said they are ready;
@@ -607,9 +608,14 @@ export class Remotes implements SessionModule {
     });
     // A request is another question to each member it reaches, so a refusal
     // from them is not read as the answer to a typed one (`RemoteAnswers`).
-    this.aid = new AskForAid(config, queue, (members, word, at) => {
-      for (const member of members) this.answers.noteAsked(member, word, at);
-    });
+    this.aid = new AskForAid(
+      config,
+      queue,
+      (members, word, at) => {
+        for (const member of members) this.answers.noteAsked(member, word, at);
+      },
+      new BlindAsk(events)
+    );
     this.pacing = new FollowerPacing(config, {
       tell: (leader, name, state, argument) =>
         void this.ask(leader, name, state, argument, 'follower-wait')

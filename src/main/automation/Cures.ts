@@ -32,7 +32,6 @@ import { t } from '../app/i18n';
 import type { Affliction, CharacterState } from '../../shared/character';
 import { CURES, type Cure, type SpellsConfig } from '../../shared/config';
 import {
-  blinds,
   cheapestCure,
   CURE_CONDITION,
   gatedCast,
@@ -44,7 +43,7 @@ import {
   type ResolvedSpell,
   type SpellTargeting
 } from '../../shared/spellcraft';
-import { cureReach } from '../../shared/cureReach';
+import { blindCause, cureReach, cureVerdict } from '../../shared/cureReach';
 import type { WorldSpell } from '../../shared/world';
 import { tuning } from '../app/tuning';
 import type { SessionModule } from './Module';
@@ -173,24 +172,23 @@ export class Cures implements SessionModule {
 
   /**
    * Whether this cure could end what blinds the character, by the realm's rows
-   * (`cureReach`, #16): never cast where it removes none of the effects up
-   * that blind, said once an onset; cast once an onset where it removes only
-   * some of what one sentence could be, since still blind after it lands is
-   * the answer; tried as before where it ends them all or nothing says.
+   * (`cureReach`, `cureVerdict`, #16), the refusal said once an onset.
    */
   private mayEnd(cure: Cure, found: ResolvedSpell, state: CharacterState, cast: boolean): boolean {
     if (CURE_CONDITION[cure] !== 'blind') return true;
-    const darkest = tuning().light.ignoreDarkerThan;
-    const { reach, causes } = cureReach(found.realm, state.buffs, this.realmSpell, (spell) =>
-      blinds(spell, darkest)
+    const { reach, causes } = cureReach(
+      found.realm,
+      state.buffs,
+      this.realmSpell,
+      blindCause(tuning().light.ignoreDarkerThan)
     );
-    if (reach === 'may end' && !cast) return true;
-    if (reach !== 'may end' && reach !== 'cannot end') return true;
+    const verdict = cureVerdict(reach, cast);
+    if (verdict === 'try') return true;
     if (!this.saidCannot.has(cure)) {
       this.saidCannot.add(cure);
       const said = { spell: found.configured, effects: causes.join(', ') };
       this.events.notice?.(
-        reach === 'may end'
+        verdict === 'not again'
           ? t('automation.cure.notAgain', said)
           : t('automation.cure.cannotEnd', said),
         'cure-self'

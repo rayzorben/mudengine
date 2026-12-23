@@ -5,6 +5,7 @@
  */
 import { describe, expect, it, vi } from 'vitest';
 import { Remotes } from '../Remotes';
+import { t } from '../../app/i18n';
 import { tuning } from '../../app/tuning';
 import { DEFAULT_CONFIG, type AutomationConfig } from '../../../shared/config';
 import {
@@ -14,6 +15,7 @@ import {
   type CharacterState
 } from '../../../shared/character';
 import type { MemberWord } from '../../../shared/remotes';
+import type { WorldSpell } from '../../../shared/world';
 import { afflicted } from '../../../shared/__tests__/sharedSheets';
 import { config, drain, peers, queue, said, sent, useRemotesHarness, who } from './Remotes.harness';
 
@@ -90,6 +92,86 @@ describe('asking the party for a cure', () => {
     queue.noteTyping(false);
     drain();
     expect(sent).toEqual([]);
+  });
+});
+
+/*
+ * GitHub #28: the captain of the guard's darkness hits (443) is `Illu` -999
+ * with no `BlindUser`, and `An unnatural darkness surrounds you!` could also
+ * be infernal darkness or nightfall, neither with 107. Cadderly's cure
+ * blindness (`DispellMagic` 107) left it up, and Alanon said `@blind` every
+ * 15 s until it wore off. Blind globe (1033) carries 107.
+ */
+describe('asking for a blindness cure the realm says cannot end it', () => {
+  const ROWS: Record<string, WorldSpell> = {
+    'darkness hits': { id: 443, name: 'darkness hits', abilities: [[13, -999]] },
+    'infernal darkness': { id: 1102, name: 'infernal darkness', abilities: [[13, -9999]] },
+    nightfall: { id: 5114, name: 'nightfall', abilities: [[13, -500]] },
+    'blind globe': { id: 1033, name: 'blind globe', abilities: [[107, 0]] }
+  };
+  const under = (spell: string, ...candidates: string[]): CharacterState => ({
+    ...inParty(afflicted('blind'), 'seen', 'Cadderly'),
+    buffs: [{ spell, by: null, appliedAt: 0, ...(candidates.length > 0 ? { candidates } : {}) }]
+  });
+  const clear = (): CharacterState => inParty(afflicted(), 'seen', 'Cadderly');
+  let said: string[] = [];
+  const asker = (): Remotes => {
+    said = [];
+    return new Remotes(config, queue, {
+      notice: (message) => said.push(message),
+      realmSpell: (name) => ROWS[name.toLowerCase()] ?? null
+    });
+  };
+  const again = (): number => tuning().remotes.cureAskAgainMs;
+
+  it('asks while it lasts where the cure ends what blinds', () => {
+    const party = asker();
+    party.onCharacter(under('blind globe'));
+    drain();
+    vi.advanceTimersByTime(again());
+    party.onCharacter(under('blind globe'));
+    drain();
+    expect(sent).toEqual(['.@blind', '.@blind']);
+    expect(said).toEqual([]);
+  });
+
+  it('never asks under darkness hits, and says so once an onset', () => {
+    const party = asker();
+    // Positive control: the same party asks for a blindness the cure ends.
+    party.onCharacter(under('blind globe'));
+    drain();
+    expect(sent).toEqual(['.@blind']);
+    party.onCharacter(clear());
+    vi.advanceTimersByTime(again());
+    const dark = under('darkness hits', 'infernal darkness', 'nightfall');
+    party.onCharacter(dark);
+    drain();
+    vi.advanceTimersByTime(again());
+    party.onCharacter(dark);
+    drain();
+    expect(sent).toEqual(['.@blind']);
+    expect(said).toEqual([t('automation.remotes.notAskingBlind', { effects: 'darkness hits' })]);
+  });
+
+  it('asks once an onset where the sentence could be a spell the cure ends', () => {
+    const party = asker();
+    const either = under('darkness hits', 'blind globe');
+    party.onCharacter(either);
+    drain();
+    for (let retry = 0; retry < 2; retry += 1) {
+      vi.advanceTimersByTime(again());
+      party.onCharacter(either);
+      drain();
+    }
+    expect(sent).toEqual(['.@blind']);
+    expect(said).toEqual([
+      t('automation.remotes.notAskingBlindAgain', { effects: 'darkness hits' })
+    ]);
+    // A new onset is asked again.
+    party.onCharacter(clear());
+    party.onCharacter(either);
+    drain();
+    expect(sent).toEqual(['.@blind', '.@blind']);
   });
 });
 

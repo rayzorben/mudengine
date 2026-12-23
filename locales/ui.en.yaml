@@ -10363,7 +10363,8 @@ automation:
       without the counter."
     partyStepReplaced: "Another @party came before the counter for {from}'s quest step was read; the
       answer to {from} goes without the counter."
-    partyStepLineRefused: "{from}'s @party reaches a step of quest {quest}, and the command queue did
+    partyStepLineRefused:
+      "{from}'s @party reaches a step of quest {quest}, and the command queue did
       not take every command of it; nothing is sent back."
     statsReset: '{from} sent @reset; the combat statistics start again from now.'
     switchUnread: '{from} sent @{remote} without on or off, so {setting} was not changed.'
@@ -10469,6 +10470,11 @@ automation:
     reasonSendingAgain: 'sending again to {who}: {body} (Telepath Not Sent)'
     reasonAskingHeal: 'asking the party for a heal (@heal): health is at {percent}%'
     reasonAskingCure: 'asking the party for a cure (@{word})'
+    # GitHub #28: cure blindness removes only spells that carry BlindUser.
+    notAskingBlind: 'Not asking the party for a cure (@blind): cure blindness removes none of what
+      is blinding you ({effects}).'
+    notAskingBlindAgain: 'Not asking the party for a cure (@blind) again: still blind after the
+      first ask, and cure blindness ends only some of what this could be ({effects}).'
     reasonDo: '@do from {from}'
     reasonKill: '@kill {player} from {from}'
     killing: '{from} sent @kill {player}; attacking {player}.'

@@ -1227,6 +1227,8 @@ export class SessionManager {
     // Write a switch to the character's file and read it back (`switchAutomationNow`).
     const switchNow = (name: ConfigSwitch, on: boolean): boolean =>
       this.sink.switchAutomationNow?.(name, on) ?? false;
+    // One realm lookup for every caster, handing over the realm's whole row, read at the point of use.
+    const realmSpell = (name: string): WorldSpell | null => this.world?.spellNamed(name) ?? null;
     this.remotes = new Remotes(automation, this.queue, {
       ...reports,
       ...new RemoteMoves(this, this.errands, notice, {
@@ -1235,7 +1237,7 @@ export class SessionManager {
       }).events,
       ...remoteHangUps(() => ({ safety: this.safety, teleport: this.fleeGoto }), sink),
       partyUpdate: () => sink.partyUpdate?.() ?? null,
-      peer: (who) => recordOf(this.tracker.players, who),
+      ...{ peer: (who) => recordOf(this.tracker.players, who), realmSpell },
       ...{ stats: this.statsBaseline, ...partyRemotes(() => this.travel) },
       memberWord: (who, word, argument) => this.cures.memberSaid(who, word, argument),
       ...{ switchAutomation: (name, on) => this.switches.flip(name, on, switchNow) },
@@ -1256,8 +1258,6 @@ export class SessionManager {
       },
       handAnswered: (from, answer) => this.walker.handAnswered(from, answer)
     });
-    // One realm lookup for every caster, handing over the realm's whole row, read at the point of use.
-    const realmSpell = (name: string): WorldSpell | null => this.world?.spellNamed(name) ?? null;
     this.castRound = new CastRound(reports, undefined, realmSpeed, this.chunk);
     this.heal = new AutoHeal(
       automation.spells,
