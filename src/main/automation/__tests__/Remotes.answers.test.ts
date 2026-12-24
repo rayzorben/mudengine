@@ -180,9 +180,7 @@ describe('answering the questions MegaMUD 2.1 was seen to answer', () => {
     sent.length = 0;
     asked('@stats', who());
     expect(sent).toEqual([]);
-    expect(notices).toContain(
-      t('automation.remotes.answerUnknown', { from: 'Rand', raw: 'stats' })
-    );
+    expect(notices).toContain(t('automation.remotes.statsOwed', { from: 'Rand' }));
   });
 
   it('hands @pick to the door path, which picks and answers (todo 86)', () => {
@@ -1157,6 +1155,30 @@ describe('sending a changed @stats sheet on', () => {
     drain();
     expect(sent).toHaveLength(1);
     expect(sent[0]).toMatch(/^\/Rand \{STR=60/);
+  });
+
+  /*
+   * Cretin, 2026-12-24: Festus asked 23 s before Cretin's first `st`, was never
+   * told Picklocks 0, and sent Cretin at a locked gate. Cretin was following,
+   * with automation off when asked and no party list read.
+   */
+  it('sends the sheet once it is read, when it was asked for before that', () => {
+    const read = {
+      ...atLevel(10),
+      party: { ...EMPTY_CHARACTER.party, following: 'Rand', members: [] }
+    };
+    const unread = { ...read, progress: EMPTY_CHARACTER.progress };
+    peers.configure({ ...config, enabled: false });
+    peers.onBlock(said('conversation-telepath', 'Rand', '@stats'), unread);
+    peers.configure(config);
+    peers.onCharacter(unread);
+    drain();
+    expect(sent).toEqual([]);
+    const sheet = { ...read, progress: { ...read.progress, traps: 0, picklocks: 0 } };
+    peers.onCharacter(sheet);
+    peers.onCharacter(sheet);
+    drain();
+    expect(sent).toEqual(['/Rand {STR=60,INT=45,WIL=50,AGI=55,HEA=45,CHA=40,LVL=10,TRA=0,PIC=0}']);
   });
 });
 

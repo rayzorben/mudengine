@@ -10444,6 +10444,10 @@ automation:
       nothing was sent."
     answerUnknown: '{from} asked @{raw}, but this client does not have that number yet, so nothing
       was sent.'
+    statsOwed: '{from} asked @stats before the stat sheet was read. If they are in the party, it is
+      sent once st is read.'
+    statsOwedDropped: '{who} asked @stats and is not in the party, so the stat sheet is not sent to
+      them.'
     # A listed pack answers `@stoppers`; an unlisted one is said here, never `{no}` (todo 20261021-1200-01).
     stoppersUnlisted:
       '{from} asked @stoppers, and the inventory has not been listed yet; nothing was
@@ -10494,6 +10498,7 @@ automation:
     skillStrength: Strength
     reasonBarrier: '{from} sent @{job} {direction}'
     reasonSheetChanged: The stat sheet changed since {who} asked @stats
+    reasonSheetOwed: '{who} asked @stats before the stat sheet was read'
     reasonLightCast: 'casting {spell} for a {item} to give {from}, who asked for a light (@light)'
     reasonLightGive: 'giving {item} to {from}, who asked for a light (@light)'
     reasonLightRemove: 'removing {item} to give it to {from}, who asked for a light (@light)'

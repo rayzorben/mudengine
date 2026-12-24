@@ -600,7 +600,7 @@ export class Remotes implements SessionModule {
       leaderSendsHands: (leader) => this.runsThisClient(leader)
     });
     this.hands = new BarrierRemotes(config, queue, { notice });
-    this.sheets = new SheetReports(queue);
+    this.sheets = new SheetReports(queue, notice);
     this.standing = new StandingRemotes(queue, events);
     this.stoppers = new PartyStoppers({
       // A send, so it waits on the master switch like every other telepath here.
@@ -1529,8 +1529,10 @@ export class Remotes implements SessionModule {
         return;
       case 'stats': {
         const body = formatStats(state.progress);
-        this.say(from, command, body, prefix);
-        if (body !== null) this.sheets.answered(from, body);
+        if (body === null)
+          this.events.notice?.(t('automation.remotes.statsOwed', { from }), ANSWER);
+        else this.reply(from, body, prefix);
+        this.sheets.asked(from, body);
         return;
       }
       case 'wealth':
