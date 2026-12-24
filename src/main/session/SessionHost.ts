@@ -91,7 +91,7 @@ import type { KeptSpeed } from '../../shared/hunting';
 import type { LowLivesAnswer } from '../../shared/lives';
 import type { TalkSink } from './TalkLog';
 import { readByEveryWindow } from '../../shared/notifications';
-import { isTalkBlock } from '../../shared/talk';
+import { talkOf } from '../../shared/talk';
 import type { Block } from '../../shared/blocks';
 import { stampChunk, unstamped } from '../../shared/stamps';
 import { SessionDebug } from './SessionDebug';
@@ -615,7 +615,8 @@ export class SessionHost {
           if (!collecting) this.options.blockSeen?.(id, block);
           // What was said outlives the socket: the Talk card's history is
           // written down and seeded back into the next attach's snapshot.
-          if (isTalkBlock(block)) this.options.talkFor(id).append(block);
+          const talk = talkOf(block);
+          if (talk !== null) this.options.talkFor(id).append(talk);
         },
         character: (state) => {
           /*

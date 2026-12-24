@@ -267,9 +267,19 @@ export function saidOf(block: Pick<Block, 'groups'>): string | null {
   return block.groups['sent'] ?? block.groups['message'] ?? null;
 }
 
-/** Whether a block belongs in the Talk card, and so in its log. */
-export function isTalkBlock(block: Pick<Block, 'domain' | 'type'>): boolean {
-  return block.domain === 'conversation' || TALK_PRESENCE_TYPES.includes(block.type);
+/**
+ * The block as the Talk card and its log carry it, or `null` for one they do not.
+ *
+ * The server says a line it has no command for out loud, so a bare `lol` is
+ * answered `You say "lol"` and read as `command-not-understood`: the tracker
+ * and the vocabulary need to know the command did nothing. The room heard it,
+ * so the card carries it as the say it was. Brackle's own lines were missing
+ * from their card while Festus's card had them (2026-12-24).
+ */
+export function talkOf(block: Block): Block | null {
+  if (block.type === 'command-not-understood')
+    return { ...block, type: 'conversation-local', domain: 'conversation' };
+  return block.domain === 'conversation' || TALK_PRESENCE_TYPES.includes(block.type) ? block : null;
 }
 
 /* ------------------------------------------------------ how a line is drawn */

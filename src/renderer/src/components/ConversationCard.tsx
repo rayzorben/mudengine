@@ -56,7 +56,7 @@ import { mentions, mentionSpans } from '@shared/mentions';
 const NO_OWN_SCROLL = Number.NEGATIVE_INFINITY;
 
 export interface ConversationCardProps extends CardChrome {
-  /** What this character's card carries (`isTalkBlock`), oldest first. */
+  /** What this character's card carries (`talkOf`), oldest first. */
   messages: Block[];
   /** Lines the conversation log holds before the first of `messages`; 0 when none is older. */
   older: number;

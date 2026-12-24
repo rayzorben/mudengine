@@ -26,7 +26,7 @@ import { DISPOSITION_WORD } from './mobs';
 import { occupantAttacksOnSight } from './mobRules';
 import type { Block, BlockType } from './blocks';
 import type { UiLookup } from './i18n';
-import { isTalkBlock } from './talk';
+import { talkOf } from './talk';
 import type { WalkProgress } from './walk';
 import { roomId } from './world';
 import type { ConnectionState } from './types';
@@ -1005,7 +1005,7 @@ export function mayNotice(block: Block): boolean {
  * blocks of an evening's play (Festus, 2026-12-14: 48,039 blocks, 2,468 read).
  */
 export function readByEveryWindow(block: Block): boolean {
-  return isTalkBlock(block) || mayNotice(block);
+  return talkOf(block) !== null || mayNotice(block);
 }
 
 /**

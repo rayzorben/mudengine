@@ -129,7 +129,7 @@ describe('the conversation channels', () => {
    * What the card can show, which is not the same as what was *said*: the
    * realm's comings and goings are `presence` blocks the card carries anyway,
    * and they stay `presence` because the roster is maintained off them. So the
-   * pairing is against `isTalkBlock`'s own two halves rather than the domain
+   * pairing is against the types `talkOf` returns rather than the domain
    * alone -- otherwise naming one on the card reads as dead vocabulary, and
    * adding one to `TALK_PRESENCE_TYPES` without naming it goes unnoticed.
    */

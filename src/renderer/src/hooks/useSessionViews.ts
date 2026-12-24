@@ -36,7 +36,6 @@ import {
   type RoomAsk
 } from '@shared/quests';
 import type { CombatTally } from '@shared/tally';
-import { isTalkBlock } from '@shared/talk';
 import {
   IDLE_CONNECTION,
   type ConnectionState,
@@ -512,7 +511,6 @@ export function useSessionViews(
         // The blocks main sends every window (`readByEveryWindow`); another
         // reaches here only while a view of this window reads every block.
         if (!readByEveryWindow(payload)) return;
-        const conversation = isTalkBlock(payload);
         patchView(id, (v) => {
           /*
            * Inside the patch, because one notice depends on who threw the
@@ -524,7 +522,7 @@ export function useSessionViews(
           const onScreen = shownRef.current.has(id);
           const told = heard(v, raised, onScreen);
           return {
-            ...(conversation ? withSaid(v, payload, talkKeep()) : v),
+            ...withSaid(v, payload, talkKeep()),
             ...told,
             // A line with `@name` in it marks the tab whatever the alert rows let through (todo 29).
             unseen: mentionMissed(told.unseen, payload, v.character.name, onScreen)

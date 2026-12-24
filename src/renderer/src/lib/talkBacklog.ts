@@ -4,6 +4,7 @@
  * folds every change through here.
  */
 import type { Block } from '@shared/blocks';
+import { talkOf } from '@shared/talk';
 import { talkExcess, type TalkKeep, type TalkPage } from '@shared/talkLog';
 
 export interface TalkBacklog {
@@ -25,11 +26,16 @@ export function talkAttached(page: TalkPage): TalkBacklog {
   return { talk: page.blocks, talkStart: page.start, talkLoaded: 0 };
 }
 
-/** A line said, and the oldest dropped where the rule says so. Dated by the line's own stamp. */
+/**
+ * A block, taken where it is talk (`talkOf`), and the oldest line dropped where the rule says so.
+ * Dated by the line's own stamp.
+ */
 export function withSaid<T extends TalkBacklog>(held: T, block: Block, keep: TalkKeep): T {
-  const talk = [...held.talk, block];
+  const said = talkOf(block);
+  if (said === null) return held;
+  const talk = [...held.talk, said];
   const least = Math.max(keep.least, held.talkLoaded);
-  const excess = talkExcess(talk, block.at, { ...keep, least });
+  const excess = talkExcess(talk, said.at, { ...keep, least });
   if (excess === 0) return { ...held, talk };
   return { ...held, talk: talk.slice(excess), talkStart: held.talkStart + excess };
 }

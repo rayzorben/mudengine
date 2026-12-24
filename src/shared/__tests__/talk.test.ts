@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
+import { domainOf, type Block, type BlockType } from '../blocks';
 import {
   addressedTo,
   channelPrefix,
@@ -7,12 +8,12 @@ import {
   DEFAULT_TALK_LAYOUT,
   DEFAULT_TALK_STAMP,
   formatTalkStamp,
-  isTalkBlock,
   isTalkLayout,
   isTalkStamp,
   prefixOf,
   splitOntoChannel,
   talkChannel,
+  talkOf,
   TALK_CHANNELS,
   TALK_LAYOUTS,
   TALK_PRESENCE_TYPES,
@@ -294,9 +295,33 @@ describe('how a line is arranged', () => {
 });
 
 describe('what the Talk card carries', () => {
+  const read = (type: BlockType, groups: Record<string, string> = {}): Block => ({
+    seq: 1,
+    at: 1,
+    type,
+    domain: domainOf(type),
+    groups,
+    text: '',
+    terminator: 'newline',
+    confidence: 0.8
+  });
+
   it('takes everything said, whatever channel it was said on', () => {
-    expect(isTalkBlock({ domain: 'conversation', type: 'conversation-gossip' })).toBe(true);
-    expect(isTalkBlock({ domain: 'conversation', type: 'conversation-telepath' })).toBe(true);
+    for (const type of ['conversation-gossip', 'conversation-telepath'] as const) {
+      const block = read(type);
+      expect(talkOf(block), type).toBe(block);
+    }
+  });
+
+  // Brackle, 2026-12-24: `lol` typed bare was heard by Festus and missing from Brackle's own card.
+  it('takes a line the server had no command for as the say it was', () => {
+    const block = read('command-not-understood', { message: 'lol' });
+    expect(talkOf(block)).toEqual({
+      ...block,
+      type: 'conversation-local',
+      domain: 'conversation'
+    });
+    expect(block.type).toBe('command-not-understood');
   });
 
   /*
@@ -306,14 +331,15 @@ describe('what the Talk card carries', () => {
    */
   it("takes the realm's comings and goings without re-domaining them", () => {
     for (const type of TALK_PRESENCE_TYPES) {
-      expect(isTalkBlock({ domain: 'presence', type }), type).toBe(true);
+      const block = read(type);
+      expect(block.domain, type).toBe('presence');
+      expect(talkOf(block), type).toBe(block);
     }
   });
 
   it('leaves the rest of the stream alone', () => {
-    expect(isTalkBlock({ domain: 'presence', type: 'player-arrives-room' })).toBe(false);
-    expect(isTalkBlock({ domain: 'combat', type: 'mob-hits' })).toBe(false);
-    expect(isTalkBlock({ domain: 'room', type: 'room-name' })).toBe(false);
+    for (const type of ['player-arrives-room', 'mob-hits', 'room-name', 'command-ignored'] as const)
+      expect(talkOf(read(type)), type).toBeNull();
   });
 });
 

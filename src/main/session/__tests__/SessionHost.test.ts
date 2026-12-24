@@ -294,6 +294,36 @@ describe('SessionHost', () => {
     expect(allSends.some((sent) => sent.channel === Push.block)).toBe(false);
   });
 
+  // Brackle, 2026-12-24: the room heard `lol` and Brackle's own Talk card did not have it.
+  it('keeps a bare line the server said out loud as this character’s own say', async () => {
+    host?.disposeAll();
+    const talk: Block[] = [];
+    host = new SessionHost({
+      ...options,
+      // Nothing sent on entry: a command between the line and its answer hides the misreading.
+      configFor: () => ({
+        ...config,
+        automation: { ...config.automation, enabled: false, onEnterRealm: [] }
+      }),
+      talkFor: () => ({ ...NO_TALK, append: (block) => talk.push(block) })
+    });
+    await host.connect('thorn', target());
+    await until(() => accepted.length === 1);
+    accepted[0]!.write('[HP=30]:');
+    host.get('thorn')!.manager.send('lol\r');
+    await until(() => (received[0] ?? '').includes('lol'));
+    accepted[0]!.write('lol\r\nYou say "lol"\r\n[HP=30]:');
+    await until(() => talk.length > 0);
+    expect(talk).toMatchObject([
+      { type: 'conversation-local', domain: 'conversation', groups: { message: 'lol' } }
+    ]);
+    // The rest of the client is still told the command did nothing.
+    const refused = blockSends.filter(
+      (sent) => (sent.message.payload as Block).type === 'command-not-understood'
+    );
+    expect(refused).toMatchObject([{ readByAll: true }]);
+  });
+
   /*
    * A status line restating the last one moves when the character was read and
    * nothing else: 11,476 of Festus's 20,909 updates in 96 minutes (2026-12-14).

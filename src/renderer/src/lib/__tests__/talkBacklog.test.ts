@@ -40,6 +40,22 @@ describe("the window's hold on a conversation", () => {
     expect(next.talkStart).toBe(12);
   });
 
+  it('takes a line the server said out loud as a say, and no block that is not talk', () => {
+    const held = { talk: [said(1, 0)], talkStart: 0, talkLoaded: 0 };
+    const lol: Block = {
+      ...said(2, 0),
+      type: 'command-not-understood',
+      domain: 'failure',
+      groups: { message: 'lol' }
+    };
+    expect(withSaid(held, lol, KEEP).talk[1]).toMatchObject({
+      seq: 2,
+      type: 'conversation-local',
+      domain: 'conversation'
+    });
+    expect(withSaid(held, { ...lol, type: 'command-ignored' }, KEEP)).toBe(held);
+  });
+
   it('joins the page before its first line on, and keeps it as lines are said', () => {
     const held = { talk: [said(3, 1), said(4, 0)], talkStart: 2, talkLoaded: 0 };
     const read = withEarlier(held, 2, { blocks: [said(1, 300), said(2, 200)], start: 0 });
