@@ -3,11 +3,11 @@
  * Rayzor stood in Dark Cavern for three hours after one refused leg, and Soul
  * for four after a teleport left him without a log raft. After
  * `tuning.loop.retryAfterMs`, out of a fight, the stopped lap is walked on from
- * where the character stands. What the way needs and a shop sells is collected
- * first, and from the second try the character first walks back to the last
- * room a leg was planned from. After `walk.retryFailedLoop` tries the stop is
- * restated as given up, which is the alert (`LoopProgress.gaveUp`).
- * `mudengine-automation` › `parts/loops.md`.
+ * where the character stands, its room found first where the client lost it.
+ * What the way needs and a shop sells is collected, and from the second try
+ * the character walks back to the last room a leg was planned from. After
+ * `walk.retryFailedLoop` tries the stop is restated as given up, which is the
+ * alert (`LoopProgress.gaveUp`). `mudengine-automation` › `parts/loops.md`.
  */
 import { t } from '../app/i18n';
 import { tuning } from '../app/tuning';
@@ -20,18 +20,23 @@ import type { RoomId } from '../../shared/world';
 export type LapCollect =
   { kind: 'nothing' } | { kind: 'collecting'; items: string } | { kind: 'refused'; why: string };
 
+/** Finding the room: a command is on its way, the character is not fit to step yet, or nothing is left to try. */
+export type RoomFind = 'going' | 'waiting' | 'spent';
+
 export interface LoopRetryPorts {
   /** `walk.retryFailedLoop`: the tries a stopped loop is given; 0 for none. */
   tries(): number;
   /** The character as it stands, for the clock's own look. */
   state(): CharacterState;
   /**
-   * Why a try cannot go now, or null: out of the realm or unplaced, automation
-   * off, a fight, a move, a run, a trip, the party's wait.
+   * Why a try cannot go now, or null: out of the realm, automation off, a
+   * fight, a move, a run, a trip, the party's wait.
    */
   held(state: CharacterState): string | null;
   /** Where the character stands; null while the client cannot place it. */
   here(): RoomId | null;
+  /** Finds that room for try `tried`; `fresh` as the try begins. */
+  findRoom(tried: number, fresh: boolean): RoomFind;
   /** A room as a person reads it. */
   roomName(room: RoomId): string;
   /** Collects what the way to the lap's stop needs (`Travel.collectForLap`). */
@@ -55,6 +60,8 @@ type Phase =
   | { kind: 'idle' }
   /** Standing until `dueAt`, then try number `tried + 1`. */
   | { kind: 'waiting'; tried: number; dueAt: number }
+  /** Try `tried`: finding the room first (`LoopRetryPorts.findRoom`). */
+  | { kind: 'placing'; tried: number; until: number }
   /** Try `tried`: a trip is getting what the way needs, and the lap is walked on when it ends. */
   | { kind: 'collecting'; tried: number }
   /** Try `tried`: walking back to where a leg was last planned from. */
@@ -80,6 +87,13 @@ export class LoopRetry {
   /** Where this lap's last leg the walker took was planned from. */
   private plannedFrom: RoomId | null = null;
   /**
+   * The walker has taken a leg since the try's resume. A stop the lap moved
+   * past without one was skipped, not reached: a leg planned on the route
+   * worker is refused after the resume, and counted as reached it started the
+   * tries over for ever.
+   */
+  private walked = false;
+  /**
    * What has held a due step since it last went, each said once: a walk that
    * fights on the way flips between a fight and a move at every monster.
    */
@@ -93,7 +107,9 @@ export class LoopRetry {
   /** Whether a try is owed or under way, which Stop ends (`Travel.picksUp`). */
   get pending(): boolean {
     const { kind } = this.phase;
-    return kind === 'waiting' || kind === 'collecting' || kind === 'walkingBack';
+    return (
+      kind === 'waiting' || kind === 'placing' || kind === 'collecting' || kind === 'walkingBack'
+    );
   }
 
   /** `LoopEvents.givenUp`. */
@@ -103,6 +119,7 @@ export class LoopRetry {
 
   /** `LoopEvents.legPlanned`. */
   legPlanned(from: RoomId | null): void {
+    this.walked = true;
     if (from !== null) this.plannedFrom = from;
   }
 
@@ -132,7 +149,8 @@ export class LoopRetry {
         this.phase = { ...phase, stopped: true };
         return;
       }
-      const moved = progress.stop !== phase.from.stop || progress.laps !== phase.from.laps;
+      const moved =
+        this.walked && (progress.stop !== phase.from.stop || progress.laps !== phase.from.laps);
       if (progress.status === 'idle' || phase.stopped || moved) this.settle();
       return;
     }
@@ -144,7 +162,10 @@ export class LoopRetry {
     const phase = this.phase;
     switch (phase.kind) {
       case 'waiting':
-        if (this.now() >= phase.dueAt && this.free(state)) this.attempt(phase.tried + 1);
+        if (this.now() >= phase.dueAt && this.free(state)) this.begin(phase.tried + 1);
+        return;
+      case 'placing':
+        this.find(phase, state);
         return;
       case 'collecting':
         if (!this.ports.collecting() && this.free(state)) this.resume(phase.tried);
@@ -202,11 +223,14 @@ export class LoopRetry {
       this.heldFor = new Set();
       return true;
     }
-    if (!this.heldFor.has(why)) {
-      this.ports.notice(t('automation.loopRetry.held', { why }), DECISION);
-      this.heldFor = new Set([...this.heldFor, why]);
-    }
+    this.sayHeld(why);
     return false;
+  }
+
+  private sayHeld(why: string): void {
+    if (this.heldFor.has(why)) return;
+    this.ports.notice(t('automation.loopRetry.held', { why }), DECISION);
+    this.heldFor = new Set([...this.heldFor, why]);
   }
 
   /**
@@ -250,8 +274,47 @@ export class LoopRetry {
     this.timer = setTimeout(() => {
       this.timer = null;
       this.onCharacter(this.ports.state());
-      if (this.in('waiting') && !this.armed) this.arm(wait);
+      if ((this.in('waiting') || this.in('placing')) && !this.armed) this.arm(wait);
     }, wait);
+  }
+
+  /**
+   * Try number `tried` begins. A character the client cannot place is found
+   * first, and one that is not found has had this try: Rayzor and Yang stood
+   * 5.3 hours in White Marble Corridor behind *the room is not known*, which
+   * nothing was answering and no try counted (2026-12-22).
+   */
+  private begin(tried: number): void {
+    if (this.ports.here() !== null) {
+      this.attempt(tried);
+      return;
+    }
+    this.clearTimer();
+    const { locateWaitMs, retryFindMs } = tuning().loop;
+    const placing = { kind: 'placing', tried, until: this.now() + retryFindMs } as const;
+    this.phase = placing;
+    this.arm(locateWaitMs);
+    this.follow(placing, this.ports.findRoom(tried, true));
+  }
+
+  /** The room is being found: on every state, and on the clock for a step nothing answers. */
+  private find(placing: Extract<Phase, { kind: 'placing' }>, state: CharacterState): void {
+    if (this.ports.here() !== null) {
+      if (this.free(state)) this.attempt(placing.tried);
+      return;
+    }
+    // What holds a try holds this too, a step still unanswered among it: said once a try.
+    const why = this.ports.held(state);
+    if (why !== null) this.sayHeld(why);
+    this.follow(placing, why === null ? this.ports.findRoom(placing.tried, false) : 'waiting');
+  }
+
+  /** Counts the try where nothing is left to do, or where whatever it waits on has had its time. */
+  private follow(placing: Extract<Phase, { kind: 'placing' }>, found: RoomFind): void {
+    const late = found === 'waiting' && this.now() >= placing.until;
+    if (found === 'spent' || late) {
+      this.owe(placing.tried, t('automation.loopRetry.notFound'), true);
+    }
   }
 
   /** Read afresh after a port ran, which can move the phase and the clock under its caller. */
@@ -309,6 +372,7 @@ export class LoopRetry {
    */
   private resume(tried: number): void {
     this.phase = { kind: 'resuming', tried };
+    this.walked = false;
     const refused = this.ports.resume();
     if (!this.in('resuming')) return;
     if (refused !== null) {

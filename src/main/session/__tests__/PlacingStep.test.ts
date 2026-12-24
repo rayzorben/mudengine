@@ -160,6 +160,49 @@ describe('PlacingStep', () => {
     expect(notices.filter((notice) => notice === gaveUp)).toHaveLength(1);
   });
 
+  it('takes a try of its own past maxLocates, and is spent at its limit', () => {
+    const { placing, tracker, sent } = rig();
+    const most = tuning().loop.maxLocates;
+    for (let arrival = 1; arrival <= most + 1; arrival += 1) {
+      tracker.current = lost(arrival);
+      placing.step();
+    }
+    expect(sent).toHaveLength(most);
+    const limit = tuning().loop.retrySteps;
+    expect(limit).toBeGreaterThan(most);
+    expect(placing.find(true)).toBe('going');
+    for (let step = 1; step < limit; step += 1) {
+      tracker.current = lost(100 + step);
+      expect(placing.find(false)).toBe('going');
+    }
+    expect(sent).toHaveLength(most + limit);
+    tracker.current = lost(200);
+    expect(placing.find(false)).toBe('spent');
+  });
+
+  it('stands up for a try once there is nothing left to rest for, and waits until then', () => {
+    const { placing, tracker, sent } = rig();
+    const seated = (hp: number) => ({
+      ...lost(1),
+      vitals: { ...lost(1).vitals, hp, hpMax: 70, resting: true }
+    });
+    tracker.current = seated(30);
+    expect(placing.find(true)).toBe('waiting');
+    expect(sent).toEqual([]);
+    tracker.current = seated(70);
+    expect(placing.find(false)).toBe('going');
+    expect(sent).toHaveLength(1);
+  });
+
+  it('gives the locate word its time to be answered', () => {
+    const { placing, claims } = rig('rm');
+    expect(placing.find(true)).toBe('going');
+    expect(placing.find(false)).toBe('going');
+    vi.advanceTimersByTime(tuning().loop.locateWaitMs);
+    expect(placing.find(false)).toBe('spent');
+    expect(claims.askWhereIAm).toHaveBeenCalledTimes(1);
+  });
+
   /*
    * Two Caves on map 1, both printing `n, e`. East of both is the one Hall, so
    * `e` tells nothing; north of 1/1 is a Cave with `s`, north of 1/2 a Cave

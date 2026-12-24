@@ -110,6 +110,10 @@ function travel(
       planFromHere: vi.fn<TravelParts['errands']['planFromHere']>(() =>
         t('session.loop.unknownRoom')
       ),
+      // As `Errands.legWithin` for a plan inside its time.
+      legWithin: vi.fn<TravelParts['errands']['legWithin']>((_ms, to, options, kind) =>
+        parts.errands.planFromHere(to, options, kind)
+      ),
       planTo: vi.fn(() => null),
       routeBetween: vi.fn(() => t('session.loop.noRealmData')),
       travellerNow: vi.fn<TravelParts['errands']['travellerNow']>(() => ({})),
@@ -198,6 +202,7 @@ function travel(
       carried: false,
       heading: null,
       headingKind: null,
+      avoided: new Set(),
       strayedFrom: null,
       place: null
     },
@@ -282,6 +287,7 @@ function travel(
     hangUpAfterRun: overrides.hangUpAfterRun ?? (() => null),
     askHangUp: overrides.askHangUp ?? (() => {}),
     stepToBePlaced: overrides.stepToBePlaced ?? (() => undefined),
+    findRoom: overrides.findRoom ?? (() => 'spent'),
     fled: overrides.fled ?? (() => []),
     keepFled: overrides.keepFled ?? (() => {}),
     driven: overrides.driven ?? (() => false),
@@ -612,29 +618,118 @@ describe('running from a fight', () => {
   });
 
   /*
-   * Rayzor, 2026-11-16: under the hang-up line a salamander walked in behind
-   * the run and nothing ran, since the cooldown waits for a swing. Where the
-   * hang-up says the run was followed, the next run goes before the swing.
-   * The control is the test above: the same landing, and the cooldown holds.
+   * Festus, 2026-12-24: the Lord of the Hunt walked in behind the run in the
+   * second he landed, the fight's `*Combat Off*` had come, and with the
+   * hang-up off nothing ran until its blow four seconds later. The walk he
+   * was on ended with the fight. The control is the test above: the same
+   * landing with nobody behind it, and the cooldown holds.
    */
-  it('runs again at once where the hang-up says a monster followed the run in', () => {
-    const first = hit(10, 'Dank Room', 1);
-    let afterRun: AfterRun | null = null;
+  it('runs again at once from a monster that walks in behind it, before it swings', () => {
+    const first = { ...hit(10, 'Dank Room', 1), inCombat: true };
+    let going = true;
     const {
       travel: moving,
       sent,
       parts
     } = travel(first, 'none', true, undefined, {
       settings: plain,
-      hangUpAfterRun: () => afterRun
+      movement: (): Movement => ({ ...NOT_MOVING, moving: going })
     });
     moving.considerEscape(first);
-    const quiet = { ...hit(6, 'Weapons Shop', 2), combat: { ...first.combat, attackers: [] } };
-    (parts.tracker as { current: CharacterState }).current = quiet;
+    expect(sent).toEqual(['n']);
+    going = false;
+    const here = hit(6, 'Weapons Shop', 2);
+    const empty = {
+      ...here,
+      inCombat: false,
+      combat: { ...here.combat, attackers: [] },
+      room: { ...here.room, occupants: [] }
+    };
+    (parts.tracker as { current: CharacterState }).current = empty;
     moving.settleEscape({ type: 'room' } as never, first.room);
-    afterRun = 'followed';
-    moving.considerEscape(quiet);
+    moving.considerEscape(empty);
+    expect(sent).toEqual(['n']);
+    // One that never starts a fight is no reason to run.
+    const healer = classifyOccupant('town healer', {
+      players: new Set<string>(),
+      mob: () => ({ disposition: 'passive', uncertain: false, costly: 'never' })
+    });
+    moving.considerEscape({ ...empty, room: { ...empty.room, occupants: [healer] } });
+    expect(sent).toEqual(['n']);
+    moving.considerEscape({ ...empty, room: { ...empty.room, occupants: [ooze] } });
     expect(sent).toEqual(['n', 'n']);
+  });
+
+  /*
+   * Festus, 2026-12-24: at 151 health the run took the way back, through the
+   * Marsh Road's 400-damage trap. A trap that leaves the character standing is
+   * run through like any exit (the user, 2026-12-24: "sometimes you have to go
+   * somewhere and come back the same way").
+   */
+  describe('with a trap on the way back', () => {
+    const trapped = (damage: number, both = false) =>
+      ({
+        byId: (id: string) =>
+          id === '1/1'
+            ? {
+                map: 1,
+                room: 1,
+                name: 'Dank Room',
+                exits: [
+                  { direction: 'n', map: 1, room: 2, requirement: { kind: 'trap', damage } },
+                  {
+                    direction: 's',
+                    map: 1,
+                    room: 3,
+                    requirement: both ? { kind: 'trap', damage } : null
+                  }
+                ]
+              }
+            : undefined
+      }) as unknown as TravelParts['world'];
+    const run = (damage: number, settings = plain, both = false) => {
+      const low = hit(10, 'Dank Room', 1);
+      const built = travel(low, 'none', true, undefined, {
+        settings,
+        world: trapped(damage, both)
+      });
+      (built.parts.tracker as { wayBackFrom: unknown }).wayBackFrom = () => ({
+        from: '1/2',
+        to: '1/1',
+        direction: 's'
+      });
+      built.travel.considerEscape(low);
+      return built;
+    };
+
+    it('goes back through one that leaves health standing', () => {
+      expect(run(9).sent).toEqual(['n']);
+    });
+
+    it('takes another way out where the trap takes all there is', () => {
+      expect(run(10).sent).toEqual(['s']);
+    });
+
+    it('stays and says the trap where it is the only way, and runs once healing covers it', () => {
+      const { travel: moving, sent, notices, decisions, parts } = run(20, plain, true);
+      expect(sent).toEqual([]);
+      expect(notices.at(-1)).toContain('the trap there takes 20 health of your 10');
+      expect(decisions.at(-1)?.refused).toBe(
+        t('session.safety.escapeTrappedReason', { direction: 'n', damage: 20, hp: 10 })
+      );
+      const max = parts.tracker.current.vitals.hpMax ?? 0;
+      const healed = hit(21, 'Dank Room', 1);
+      const scaled = { ...healed, vitals: { ...healed.vitals, hpMax: Math.max(max, 100) } };
+      vi.useFakeTimers({ now: Date.now() + 60_000 });
+      moving.considerEscape(scaled);
+      vi.useRealTimers();
+      expect(sent).toEqual(['n']);
+    });
+
+    it('weighs no trap with Rest Before Traps off', () => {
+      const off = { ...plain, health: { ...plain.health, restBeforeTraps: 0 } };
+      expect(run(400, off).sent).toEqual(['n']);
+    });
   });
 
   /* The control is *runs again at once from a monster that follows*: the same swing, and it runs. */
@@ -2188,6 +2283,20 @@ describe('a lap that stopped on failed legs', () => {
     moving.beforeWalkTick(state);
     expect(parts.loops.resume).toHaveBeenCalledWith(state, 'retry');
     expect(moving.picksUp).toBe(false);
+  });
+
+  /* The refusal kept for the lap's own leg is found only under the rooms it goes round. */
+  it('asks for the leg as the lap does, and tries on where it takes long to plan, saying so', () => {
+    const { parts, notices, state } = stopped();
+    const avoided = new Set(['16/590']);
+    Object.assign(parts.loops, { avoided });
+    vi.mocked(parts.errands.legWithin).mockReturnValue(null);
+    vi.advanceTimersByTime(WAIT);
+    const ms = tuning().world.routeReadMainMs;
+    expect(parts.errands.legWithin).toHaveBeenCalledWith(ms, '16/585', { avoided }, 'walk');
+    expect(parts.errands.planFromHere).not.toHaveBeenCalled();
+    expect(notices).toContain(t('automation.loopRetry.planningLong'));
+    expect(parts.loops.resume).toHaveBeenCalledWith(state, 'retry');
   });
 
   it('leaves an item got by a fight to the player, says so, and tries the lap anyway', () => {

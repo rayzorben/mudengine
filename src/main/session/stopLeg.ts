@@ -11,23 +11,25 @@ import type { WalkKind } from '../../shared/walk';
 import { roomAddress, roomId, type RoomId, type Route } from '../../shared/world';
 import type { CharacterState } from '../../shared/character';
 import type { Walker } from '../automation/Walker';
-import type { Errands } from './Errands';
+import type { Errands, PlanOptions } from './Errands';
 
-export interface StopLegParts {
+export interface StopLegParts<Leg> {
   tracker: Pick<CharacterTracker, 'current'>;
-  errands: Pick<Errands, 'findStop' | 'planFromHere'>;
+  errands: Pick<Errands, 'findStop'>;
+  /** Plans the leg from here (`LegReads`). */
+  leg(to: RoomId, options: PlanOptions, kind: WalkKind): Leg;
 }
 
-export function stopLeg(
-  parts: StopLegParts,
+export function stopLeg<Leg>(
+  parts: StopLegParts<Leg>,
   stop: { name: string; at: { map: number; room: number } | null },
   kind: WalkKind,
   avoided: ReadonlySet<RoomId> = new Set()
-): Route | string {
+): Leg | string {
   if (roomAddress(parts.tracker.current.room) === null) return t('session.loop.unknownRoom');
   const found = parts.errands.findStop(stop);
   if (typeof found === 'string') return found;
-  return parts.errands.planFromHere(
+  return parts.leg(
     roomId(found.map, found.room),
     { withoutStopper: true, ...(avoided.size > 0 ? { avoided } : {}) },
     kind

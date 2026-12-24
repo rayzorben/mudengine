@@ -8629,6 +8629,10 @@ session:
       many: 'Not running: {why}, but every exit ({directions}) leads back to a room just run from.
         {then}'
     escapeOnlyBackReason: every exit leads back to a room just run from
+    # The only way out is an exit whose trap takes all the health there is.
+    escapeTrapped: 'Not running {direction} yet: {why}, and the trap there takes {damage} health of
+      your {hp}. It is run through once healing covers it. {then}'
+    escapeTrappedReason: the trap {direction} takes {damage} health of {hp}
     escapeStanding: Standing and fighting.
     # A fight's target that a look of the same room no longer lists, with no
     # fight running: nothing else would end it, and the loop waits on a fight.
@@ -9080,6 +9084,10 @@ automation:
     wearNotAgainPassage:
       '{item} is still not worn after one wear, so it is not asked for again until
       a death or a reconnect. Carried and not worn, it does not block {hazard}.'
+    # What stopped a room's spell further on left the pack after the walk was planned: a raft dropped.
+    stopperGone:
+      'Stopped: the way goes through {spell}, and what stopped it is not in your inventory
+      any more. Carry one of these first: {items}.'
     # A walk stopped outside a passage whose spell ends before the way out (holding breath).
     passageNoneCarried: 'Stopped before {room}: the way is under {spell} for {rooms} rooms, longer
       than it lasts. Wear one of these first: {items}.'
@@ -10166,8 +10174,16 @@ automation:
     held: 'The loop is not tried yet: {why}'
     heldOutOfRealm: the character is not in the realm
     heldSwitchedOff: automation is off
-    heldUnplaced: the room is not known
     heldFight: a fight is running
+    # A try in a room the client cannot place: steps, then from the third try the town teleport.
+    finding: The room is not known, so it is found before the loop is tried.
+    findingByTeleport: 'The room is still not known, so the town teleport is used: the loop is walked back to from there.'
+    # The plan is handed to the route worker, so this try neither collects nor says how far off the loop is.
+    planningLong:
+      The way to the loop takes long to work out, so this try starts without checking what
+      the way needs or how far off the loop is.
+    notFound: the client still cannot tell which room the character is in
+    teleportReason: the loop lost its place
     heldRunning: the character is running away
     heldMoving: the character is moving
     heldTrip: a trip is under way
@@ -10863,6 +10879,10 @@ automation:
       be the room the route expected; finding out where it is before walking on.
     landedElsewhere: '"{command}" put you in {roomName}, not {stepName} where the world database
       says it leads; planning again from here.'
+    # A route's and a loop's: {spell} is the room's spell, or `session.harm.unlisted`.
+    notRestingHurts:
+      'Not waiting for health or mana here: {spell} hurts in this room. Walking on, to
+      rest in a room that does not.'
     trapHolding: The way into {stepName} has a trap of up to {damage} damage; resting here to
       {needed} HP (now {hp}) before going through.
     trapResumed: Enough health for the trap into {stepName}; walking on.

@@ -64,7 +64,7 @@ import type { SessionModule } from './Module';
 import { LegSteps } from './LegSteps';
 import { StopOptions } from './StopOptions';
 import type { MobWait, MobWaited } from '../../shared/mobRules';
-import { LoopArrival } from './LoopArrival';
+import { LoopArrival, type ArrivalPlanner } from './LoopArrival';
 import { LapPassing, type Passing, type PassingFigures } from './LapPassing';
 import { LoopStay } from './LoopStay';
 import { RefillLaps } from './RefillLaps';
@@ -119,6 +119,8 @@ export interface LoopEvents {
    * Unanswered counts as yes, so the lap waits as it always has.
    */
   willFight?(): boolean;
+  /** What takes health in the room the character stands in, named, or null (`RoomHazards.hurtsHere`). */
+  roomHurts?(state: CharacterState): string | null;
   /** A leg the plan refused, for the capture to keep (`RefusedLeg`). */
   legRefused?(leg: RefusedLeg): void;
   /** A leg the walker took, planned from this room; null where the client could not place it. */
@@ -139,6 +141,17 @@ export interface LoopEvents {
   suppliesChanged?(): void;
 }
 
+/** The leg is being planned on the route worker: asked again a beat later, it is the answer. */
+export interface LegPlanning {
+  readonly planning: true;
+  /** Its steps once planned, for `LoopArrival`: null for no way, undefined where it was not planned. */
+  readonly steps: Promise<number | null | undefined>;
+}
+
+function stillPlanning(leg: Route | string | LegPlanning): leg is LegPlanning {
+  return typeof leg !== 'string' && 'planning' in leg;
+}
+
 export interface LoopPlanner {
   /**
    * A route from where the character is to this stop, planned as `kind`, or a
@@ -148,7 +161,7 @@ export interface LoopPlanner {
     stop: { name: string; at: { map: number; room: number } | null },
     kind: WalkKind,
     avoided: ReadonlySet<RoomId>
-  ): Route | string;
+  ): Route | string | LegPlanning;
   /** Hand a route to the walker, re-planned as `kind`. Returns the walker's refusal, or null. */
   walk(route: Route, kind: WalkKind, whileFighting: boolean): string | null;
   /** End the leg being walked where the character stands, for `reason`; its `ended` still comes. */
@@ -1396,8 +1409,10 @@ export class LoopRunner implements SessionModule {
        * whose blow still makes a hang-up unclean (`PVP_WINDOW_MS`).
        */
       if (this.now() < this.escapedUntil) return;
-      if (fraction !== null && fraction < this.resumeAt()) return;
-      if (this.shortOfManaAfterRun(state)) return;
+      const short =
+        (fraction !== null && fraction < this.resumeAt()) || this.shortOfManaAfterRun(state);
+      // Run into a room that takes health: neither comes back there (`holdForVital`).
+      if (short && this.hurtsHere(state) === null) return;
       if (this.planner.walking()) return;
       this.escaped = false;
       this.events.notice?.(t('automation.loops.walkingOnAfterEscape'));
@@ -1530,6 +1545,8 @@ export class LoopRunner implements SessionModule {
     }
     const kind = this.kindInto(this.stopRooms, this.index, loop.bounce === true);
     const planned = this.planner.routeTo(target, kind, this.options.avoided);
+    // Long to plan, so off this thread: the lap waits a beat and asks again.
+    if (stillPlanning(planned)) return this.waitThenAdvance(tuning().walk.holdMs);
     /*
      * Stop Before Entering Room: the leg ends a step short and the lap stops
      * there until Resume, which walks the last step in (`passedBefore`).
@@ -1936,13 +1953,29 @@ export class LoopRunner implements SessionModule {
     return this.holdForVital('health', state) || this.holdForVital('mana', state);
   }
 
+  /** What takes health in the room stood in, or null: nothing is waited for there. */
+  private hurtsHere(state: CharacterState): string | null {
+    return this.events.roomHurts?.(state) ?? null;
+  }
+
   private holdForVital(vital: 'health' | 'mana', state: CharacterState): boolean {
     const was = vital === 'health' ? this.hurt : this.drained;
     const margin = tuning().loop.resumeMarginWhenUncapped;
     // Never in a room on a timer (`keepsMoving`), and a lap held coming in goes on.
     // Nor in a room the loop never rests in (`rest: never`): the lap walks on to rest elsewhere.
     const restless = this.options.restRefusedAt(this.planner.hereNow());
-    const wanted = !keepsMoving(state) && stillFor(vital, state.vitals, this.health, was, margin);
+    const short = !keepsMoving(state) && stillFor(vital, state.vitals, this.health, was, margin);
+    // Nor in a room that takes health: Cretin's lap waited 52 s in the Silver River, never
+    // resting, while the river took 109 hit points (2026-12-24).
+    const hurts = short ? this.hurtsHere(state) : null;
+    const wanted = short && hurts === null;
+    if (hurts !== null && this.status === 'running' && this.saidRestless !== hurts) {
+      this.saidRestless = hurts;
+      this.events.notice?.(
+        t('automation.walk.notRestingHurts', { spell: hurts }),
+        'loop-vitals-hold'
+      );
+    }
     if (
       wanted &&
       restless !== null &&
@@ -1967,7 +2000,9 @@ export class LoopRunner implements SessionModule {
      * (todo 20), so the notice says resting only in a room with nothing else in it.
      */
     const beside = monstersHere(state);
-    if (vital === 'health') {
+    if (hurts !== null) {
+      // Let go because the room hurts, said above: nothing is mended.
+    } else if (vital === 'health') {
       this.events.notice?.(
         !held
           ? t('automation.loops.mended')
@@ -2162,11 +2197,12 @@ export class LoopRunner implements SessionModule {
   }
 
   /** Steps of the leg from here to stop `index`, as the lap would walk it; null where none is planned. */
-  private stepsTo(loop: Loop, index: number): number | null {
+  private stepsTo(loop: Loop, index: number): ReturnType<ArrivalPlanner['stepsTo']> {
     const stop = loop.stops[index];
     if (stop === undefined) return null;
     const kind = this.kindInto(this.stopRooms, index, loop.bounce === true);
     const planned = this.planner.routeTo(splitStop(stop), kind, this.options.avoided);
+    if (stillPlanning(planned)) return planned.steps;
     return typeof planned === 'string' || planned.blocked ? null : planned.steps.length;
   }
 
@@ -2318,6 +2354,11 @@ export class LoopRunner implements SessionModule {
    */
   legKind(loop: Loop, to: number): WalkKind {
     return this.kindInto(this.roomsOf(loop), to, loop.bounce === true);
+  }
+
+  /** The rooms the loop goes round where it can, which every leg is planned with. */
+  get avoided(): ReadonlySet<RoomId> {
+    return this.options.avoided;
   }
 
   /** The kind of the leg the running lap is heading along, or null with no lap. */

@@ -4,7 +4,7 @@ import { t } from '../../app/i18n';
 beforeEach(() => vi.useFakeTimers());
 afterEach(() => vi.useRealTimers());
 
-import { LoopRetry, type LapCollect, type LoopRetryPorts } from '../LoopRetry';
+import { LoopRetry, type LapCollect, type LoopRetryPorts, type RoomFind } from '../LoopRetry';
 import { EMPTY_CHARACTER, type CharacterState } from '../../../shared/character';
 import { DEFAULT_INTERNAL } from '../../../shared/internal';
 import type { LoopProgress } from '../../../shared/loops';
@@ -42,6 +42,7 @@ function harness({ tries = 5, refusals = 0, ...over }: Told = {}) {
     free: true,
     why: 'a fight is running',
     here: '1/1' as string | null,
+    found: 'going' as RoomFind,
     collect: { kind: 'nothing' } as LapCollect,
     collecting: false,
     walking: false,
@@ -53,6 +54,10 @@ function harness({ tries = 5, refusals = 0, ...over }: Told = {}) {
     state: () => STATE,
     held: () => (told.free ? null : told.why),
     here: () => told.here,
+    findRoom: (tried, fresh) => {
+      calls.push(`find ${tried}${fresh ? ' fresh' : ''}`);
+      return told.found;
+    },
     roomName: (room) => `Room ${room}`,
     collect: () => {
       calls.push('collect');
@@ -243,6 +248,71 @@ describe('a loop that stopped on failed legs', () => {
   });
 });
 
+/*
+ * Rayzor and Yang, 2026-12-22: White Marble Corridor could not be told from
+ * the next one, and the due try stood behind *the room is not known* for 5.3
+ * hours: nothing looked for the room, no try was counted, no alert went out.
+ */
+describe('a room the client has lost', () => {
+  it('is found first, and the lap then walked on in the same try', () => {
+    const { retry, told, calls } = harness();
+    told.here = null;
+    retry.gaveUp(WHY);
+    vi.advanceTimersByTime(WAIT);
+    expect(calls).toEqual(['find 1 fresh']);
+    expect(retry.pending).toBe(true);
+    // A step is unanswered: nothing is looked for across it.
+    told.free = false;
+    retry.onCharacter(STATE);
+    expect(calls).toEqual(['find 1 fresh']);
+    told.free = true;
+    retry.onCharacter(STATE);
+    expect(calls).toEqual(['find 1 fresh', 'find 1']);
+    told.here = '1/7';
+    retry.onCharacter(STATE);
+    expect(calls.slice(2)).toEqual(['collect', 'resume']);
+    expect(retry.pending).toBe(false);
+  });
+
+  it('counts a try that did not find it, and gives up out loud after the last', () => {
+    const { retry, told, calls, restated } = harness({ tries: 2 });
+    told.here = null;
+    told.found = 'spent';
+    retry.gaveUp(WHY);
+    vi.advanceTimersByTime(WAIT * 2);
+    expect(calls).toEqual(['find 1 fresh', 'find 2 fresh']);
+    expect(retry.givenUp()).toBe(true);
+    const why = t('automation.loopRetry.notFound');
+    expect(restated).toEqual([t('automation.loopRetry.gaveUp.many', { tries: 2, why })]);
+  });
+
+  it('counts the try where what it waits on never ends, saying what that is', () => {
+    const { retry, told, calls, notices } = harness();
+    told.here = null;
+    told.found = 'waiting';
+    retry.gaveUp(WHY);
+    vi.advanceTimersByTime(WAIT);
+    expect(calls).toEqual(['find 1 fresh']);
+    // A fight comes and stays.
+    told.free = false;
+    const { retryFindMs, locateWaitMs } = DEFAULT_INTERNAL.tuning.loop;
+    vi.advanceTimersByTime(retryFindMs - locateWaitMs);
+    const held = t('automation.loopRetry.held', { why: 'a fight is running' });
+    expect(notices.filter((line) => line === held)).toHaveLength(1);
+    expect(notices).not.toContain(waiting(2));
+    vi.advanceTimersByTime(locateWaitMs * 2);
+    expect(notices.at(-1)).toBe(waiting(2));
+  });
+
+  it('keeps looking on its own clock where a step prints nothing', () => {
+    const { retry, told, calls } = harness();
+    told.here = null;
+    retry.gaveUp(WHY);
+    vi.advanceTimersByTime(WAIT + DEFAULT_INTERNAL.tuning.loop.locateWaitMs * 2);
+    expect(calls).toEqual(['find 1 fresh', 'find 1', 'find 1']);
+  });
+});
+
 describe('where a try plans from', () => {
   it('plans the first from here, and walks back to the last planned room for the second', () => {
     const { retry, told, calls, notices } = harness({ refusals: 1 });
@@ -326,12 +396,31 @@ describe('the count of tries', () => {
     retry.gaveUp(WHY);
     vi.advanceTimersByTime(WAIT * 2);
     // Two tries made, and the lap walks. It reaches its stop and steps on.
+    retry.legPlanned('1/1');
     retry.onLap(lap('running', 2));
     told.refusals = 9;
     retry.gaveUp(WHY);
     expect(retry.givenUp()).toBe(false);
     expect(retry.pending).toBe(true);
     expect(restated).toEqual([]);
+  });
+
+  /*
+   * A leg planned on the route worker is refused after the resume returned: the
+   * lap skips the stop, still running, and then stops. No leg was walked, so
+   * nothing starts again, and the alert comes after the last try.
+   */
+  it('goes on where the lap only skipped stops it could not reach', () => {
+    const { retry, restated } = harness({ tries: 2 });
+    retry.gaveUp(WHY);
+    for (const stop of [2, 3]) {
+      vi.advanceTimersByTime(WAIT);
+      retry.onLap(lap('running', stop));
+      retry.onLap(lap('stopped', stop));
+      retry.gaveUp(WHY);
+    }
+    expect(retry.givenUp()).toBe(true);
+    expect(restated).toEqual([t('automation.loopRetry.gaveUp.many', { tries: 2, why: WHY })]);
   });
 
   it('starts again once the lap stopped for another reason and somebody walked it on', () => {

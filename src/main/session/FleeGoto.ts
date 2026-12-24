@@ -308,6 +308,31 @@ export class FleeGoto implements SessionModule {
     return true;
   }
 
+  /** The teleport is on its way or not answered yet. */
+  get unanswered(): boolean {
+    return this.awaiting !== null;
+  }
+
+  /**
+   * The teleport for a stopped lap whose room the client lost (`findingRoom`):
+   * a town is a room it knows. Whether it went: only with the switch on, and
+   * under the rules the one for low health has, a party's among them.
+   */
+  whenLost(why: string): boolean {
+    const automation = this.session.config();
+    const state = this.tracker.current;
+    if (!this.switchedOn(state, automation) || this.awaiting !== null) return false;
+    if (this.grounded.down || state.mortallyWounded || this.tracker.pendingMoves > 0) return false;
+    const command = this.command(automation);
+    const refused = this.refusal(state, automation, command);
+    if (refused !== null) {
+      this.notGoing(why, refused);
+      return false;
+    }
+    this.go(state, automation, command, why);
+    return true;
+  }
+
   /** Why `command` cannot be sent, or null where it can: none stated, or one the realm refused this connection. */
   private commandRefusal(command: string): string | null {
     if (command.length === 0) return t('session.safety.teleportUnstated');

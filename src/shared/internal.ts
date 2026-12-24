@@ -784,7 +784,10 @@ const TUNING_DEFAULTS = {
   spells: {
     /** How long a heal proposal stays worth sending. */
     healExpiresMs: 3000,
-    /** Long enough for the next status line to say whether the heal worked. */
+    /**
+     * How long before a party member is healed again: long enough for their
+     * bar to show the last heal. This character's own heals go once a round.
+     */
     healCooldownMs: 6000,
     /**
      * How long a member's `@heal` stands waiting for a cast. Past one
@@ -2087,7 +2090,18 @@ const TUNING_DEFAULTS = {
      * fight's odds to settle, since the same plan in the same second fails
      * the same way.
      */
-    retryAfterMs: 60_000
+    retryAfterMs: 60_000,
+    /**
+     * The most steps one of those tries takes to find a room the client lost,
+     * on a realm with no locate word. More than `maxLocates`: five steps did
+     * not tell one White Marble Corridor from the next (2026-12-22).
+     */
+    retrySteps: 12,
+    /**
+     * How long one of those tries may wait before it takes its steps, for
+     * health to come back or a fight to end. Past it the try has found nothing.
+     */
+    retryFindMs: 600_000
   },
   /** Answering for an absent player; see `automation.afk`. */
   afk: {
@@ -2609,6 +2623,12 @@ const TUNING_DEFAULTS = {
      * 8.2 s (2026-12-16 UTC).
      */
     routeReadMainMs: 50,
+    /**
+     * How long a refused leg that took longer than that to plan answers the
+     * same ask again (`RefusedLegs`). The room, the goal and the pack are its
+     * key; this bounds what no key names, a fight's odds or a shop's stock.
+     */
+    refusedLegMs: 300_000,
     /**
      * Converted realms kept on disk. Editing a realm leaves the old conversion
      * behind, which makes going back free and was unbounded until this.

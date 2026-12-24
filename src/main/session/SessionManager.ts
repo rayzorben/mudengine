@@ -106,6 +106,8 @@ import { Claims, type SettledBy } from './Claims';
 import { Fumbles } from './Fumbles';
 import { Locating } from './Locating';
 import { PlacingStep } from './PlacingStep';
+import type { LegWorker } from './LegReads';
+import { findingRoom, lapTries } from './lapRetry';
 import { Marks } from './Marks';
 import { RealmWordWatch } from './RealmWordWatch';
 import { MarkBook, type LineMarks } from './MarkBook';
@@ -252,6 +254,8 @@ export interface SessionDeps {
   readonly fights?: FightSink;
   /** This character's last kill of each monster, from the fight log; absent likewise. */
   readonly kills?: KillsOf;
+  /** Plans a lap's leg that takes long off this thread (`LegReads`); every leg on it where absent. */
+  readonly legWorker?: LegWorker;
   /** What each monster did to the character, kept beside the fights and absent likewise (todo 26). */
   readonly harm?: HarmSink;
   /** What the realm knows about its other players, shared by address; knowing nothing in tests. */
@@ -572,6 +576,7 @@ export class SessionManager {
     // A room's own spell against this character: a way's stoppers, a rest refused, a room walled.
     const hazardParts = { world, tracker: this.tracker, errands: this.errands };
     this.roomHazards = new RoomHazards({ ...hazardParts, signs, hangUp: this.hangUp });
+    const roomHurts = (state: CharacterState) => this.roomHazards.hurtsHere(state);
     this.vocabulary = new Vocabulary(
       { tracker: this.tracker, errands: this.errands, world, words },
       {
@@ -870,7 +875,7 @@ export class SessionManager {
       },
       // And what the room ahead wants first, off the pack (todo 105).
       wardFor: (to, state) => void this.ahead.step(to, state),
-      passageAhead: (steps, state) => this.ahead.passage(steps, state),
+      ...{ passageAhead: (steps, state) => this.ahead.passage(steps, state), roomHurts },
       // Whether a fight here is one auto-combat will fight: the walk waits out
       // nothing else (`Holds.canEndAFight`), and never past an escape's move.
       willFight: () => this.combat.wouldFight,
@@ -934,7 +939,7 @@ export class SessionManager {
       poisonRefusesRest: () =>
         poisonRefusesRest(this.errands.capabilities(), this.vocabulary.family),
       beforeRest: (state, restTo) => this.restSpell.beforeRest(state, restTo),
-      roomHurts: (state) => this.roomHazards.hurtsHere(state),
+      roomHurts,
       // A Rest Up Here stop first (`LoopRunner.restUpWait`), then a monster's wait.
       waitingOn: (state) =>
         this.loops.restUpWait() ?? this.combat.waitingOn(state) ?? this.walker.waitingFor,
@@ -957,7 +962,7 @@ export class SessionManager {
     // And what the room ahead wants first: its ward used, its stopper worn (`RoomAhead`, todo 105).
     this.ahead = new RoomAhead({
       ...{ health: automation.health, enabled: automation.enabled, queue: this.queue, notice },
-      ...{ errands: this.errands, world: () => this.world, realmSpeed },
+      ...{ errands: this.errands, hazards: this.roomHazards, world: () => this.world, realmSpeed },
       ...{ pendingMoves: () => this.tracker.pendingMoves, lapStops: () => this.loops.lapStops }
     });
     this.wards = this.ahead.wards;
@@ -1341,7 +1346,7 @@ export class SessionManager {
         onTheGround,
         world: () => this.world ?? null,
         ...{ combat: this.combat, realmSpeed },
-        ...(deps.kills === undefined ? {} : { kills: deps.kills })
+        ...{ kills: deps.kills, legWorker: deps.legWorker }
       }),
       {
         /*
@@ -1361,27 +1366,21 @@ export class SessionManager {
           this.sink.loop?.(progress);
           this.walkPush.settleSoon();
         },
-        locate: () => this.placing.locate(),
+        ...{ locate: () => this.placing.locate(), roomHurts },
         lapBegun: (roomName) => this.statsBaseline.lapBegun(roomName),
         wantsCombat: () => this.travel.combatOnForLap(),
         willFight: () => this.combat.wouldFight,
         legRefused: (leg) => this.sink.legRefused?.(leg),
-        legPlanned: (from) => this.travel.retry.legPlanned(from),
-        gaveUp: (reason) => this.travel.retry.gaveUp(reason),
-        givenUp: () => this.travel.retry.givenUp(),
+        ...lapTries(() => this.travel.retry),
         arrivedAt: (stop) => this.stopArrival.arrived(stop),
         stopped: () => this.stopArrival.reset(),
         suppliesChanged: () => this.configure(...this.configured)
       }
     );
     /*
-     * The one module built without its config: the runner takes a planner and
-     * events, and learned its floors only in `configure` — which the host
-     * calls after construction and a test or a harness may not. Built with
-     * `automation` and never configured, a session rested on the profile's
-     * `restBelow` and marched its lap on the default one, 457 ms apart
-     * (todo 106). Configured where it is built, so a session has one answer to
-     * *hurt* from its first status line; `configure` re-applies on reload.
+     * The one module built without its config, so configured here: the host's `configure` comes
+     * later, and until it did a session rested on the profile's `restBelow` and marched its lap on
+     * the default one, 457 ms apart (todo 106). `configure` re-applies on reload.
      */
     this.loops.configure(automation.health, automation.movement, automation.walk);
     // Built once every module it drives exists; its callbacks run only after the constructor.
@@ -1415,6 +1414,7 @@ export class SessionManager {
         hangUpAfterRun: (state) => this.safety.afterRun(state),
         askHangUp: (state) => this.safety.considerHangingUp(state),
         stepToBePlaced: () => this.placing.step(),
+        findRoom: findingRoom(() => ({ placing: this.placing, teleport: this.fleeGoto, notice })),
         ...{ switchAutomation: switchNow, switches: this.switches },
         ...reports
       }

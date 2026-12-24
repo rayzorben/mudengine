@@ -19,7 +19,7 @@ import { CostHeap } from './navigation/costHeap';
 import { AskMemo, MoveAnswers, RoomAnswers } from './navigation/askMemo';
 import { flatRealm, GoalMoves, type FlatRealm } from './navigation/flatRealm';
 import { passageHazards, wearableStoppers } from './navigation/passages';
-import { hurtsWithout } from './navigation/stoppers';
+import { hurtsWithout, roomsEntered } from './navigation/stoppers';
 import { hitWalls } from './navigation/castChain';
 import { RealmJoins } from './RealmJoins';
 import { TravellerKept } from './travellerKept';
@@ -4033,12 +4033,15 @@ export class Router {
    */
   private hazardsAlong(steps: readonly RouteStep[], traveller: Traveller): RouteHazard[] {
     const folded = new Map<number, RouteHazard>();
-    for (const step of steps) {
-      // A draw's `to` is the destination, not the room the step reaches, so
-      // there is no room here to read a spell off — `buildRoute` withholds
-      // every other fact about it for the same reason.
-      if (step.scatter !== undefined) continue;
-      const room = this.rooms.get(step.to);
+    // A draw's `to` is the destination, not the room the step reaches: its
+    // landing rooms are read instead, with no share of health priced for them.
+    const entered = steps.flatMap((step) => {
+      const drawn = step.scatter !== undefined;
+      const rooms = roomsEntered([step], (id) => this.rooms.get(id)?.spell);
+      return rooms.map((id) => ({ id, name: step.name, drawn, step }));
+    });
+    for (const { id, name, drawn, step } of entered) {
+      const room = this.rooms.get(id);
       if (room?.spell === undefined) continue;
       const spell = this.index.spellById(room.spell);
       const stated = this.index.hazardOf(room, traveller, traveller.ward);
@@ -4056,7 +4059,7 @@ export class Router {
         id: spell.id,
         spell: spell.name,
         rooms: 1,
-        first: { room: step.to, name: step.name },
+        first: { room: id, name: drawn ? room.name : name },
         /*
          * The first room's share stands for all of them, and that is exact
          * rather than a sample: the damage is a figure the realm states per
@@ -4065,7 +4068,7 @@ export class Router {
          * Null where nothing could be weighed, which is not zero: the count
          * and what stops it are still worth saying.
          */
-        share: step.hazard ?? null,
+        share: drawn ? null : (step.hazard ?? null),
         ...(hazard.damage === undefined ? {} : { damage: hazard.damage }),
         unread: hazard.unread === true,
         summons: hazard.summons === true,

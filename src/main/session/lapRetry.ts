@@ -11,14 +11,17 @@
  */
 import { t } from '../app/i18n';
 import type { Wanted } from '../automation/ItemErrand';
+import type { LoopRetry, LoopRetryPorts } from '../automation/LoopRetry';
+import type { LoopEvents } from '../automation/LoopRunner';
+import type { NoticeSink } from '../../shared/decisionSettings';
+import type { FleeGoto } from './FleeGoto';
+import type { PlacingStep } from './PlacingStep';
 import { itemsWanted, type Route, type WantedItem } from '../../shared/world';
 
 /** What a try waits on, as the session stands. */
 export interface RetryFacts {
   inRealm: boolean;
   automationOn: boolean;
-  /** The client knows which room the character is in. */
-  placed: boolean;
   fighting: boolean;
   /** A walk is under way, or a move is unanswered. */
   moving: boolean;
@@ -32,18 +35,63 @@ export interface RetryFacts {
 /**
  * Why a try cannot go now, the first that holds, or null. Resting is not
  * asked: a character that sat down stays `(Resting)` until it moves, and the
- * lap waits for health and mana itself once it is walked on.
+ * lap waits for health and mana itself once it is walked on. Nor is the room:
+ * one the client lost is the try's to find (`LoopRetry`).
  */
 export function retryHeld(facts: RetryFacts): string | null {
   if (!facts.inRealm) return t('automation.loopRetry.heldOutOfRealm');
   if (!facts.automationOn) return t('automation.loopRetry.heldSwitchedOff');
-  if (!facts.placed) return t('automation.loopRetry.heldUnplaced');
   if (facts.fighting) return t('automation.loopRetry.heldFight');
   if (facts.running) return t('automation.loopRetry.heldRunning');
   if (facts.moving) return t('automation.loopRetry.heldMoving');
   if (facts.onTrip) return t('automation.loopRetry.heldTrip');
   if (facts.partyHolds) return t('automation.loopRetry.heldParty');
   return null;
+}
+
+/** How the lost room is found: by steps (`PlacingStep`), then by the town teleport (`FleeGoto`). */
+export interface FindingRoom {
+  readonly placing: Pick<PlacingStep, 'find'>;
+  readonly teleport: Pick<FleeGoto, 'whenLost' | 'unanswered'>;
+  readonly notice: NoticeSink;
+}
+
+/** The tries that walk to find the room; past them the town teleport is used where it may be. */
+const WALKED_TRIES = 2;
+
+/**
+ * Finds the room a stopped lap's try starts from (`LoopRetryPorts.findRoom`).
+ * Steps first, since most rooms are told by the rooms beside them. In a maze
+ * of one name, such as White Marble Corridor, a town is a room the client
+ * knows, and the lap is walked back to from there.
+ */
+export function findingRoom(parts: () => FindingRoom): LoopRetryPorts['findRoom'] {
+  let teleporting = false;
+  return (tried, fresh) => {
+    const { placing, teleport, notice } = parts();
+    if (fresh) {
+      teleporting =
+        tried > WALKED_TRIES && teleport.whenLost(t('automation.loopRetry.teleportReason'));
+      const said = teleporting
+        ? t('automation.loopRetry.findingByTeleport')
+        : t('automation.loopRetry.finding');
+      notice(said, 'loop-retry');
+    }
+    if (!teleporting) return placing.find(fresh);
+    // Sent once a try: answered with the room still not known, this try found nothing.
+    return teleport.unanswered ? 'going' : 'spent';
+  };
+}
+
+/** What the lap tells its retry, which is built after it. */
+export function lapTries(
+  retry: () => Pick<LoopRetry, 'legPlanned' | 'gaveUp' | 'givenUp'>
+): Required<Pick<LoopEvents, 'legPlanned' | 'gaveUp' | 'givenUp'>> {
+  return {
+    legPlanned: (from) => retry().legPlanned(from),
+    gaveUp: (reason) => retry().gaveUp(reason),
+    givenUp: () => retry().givenUp()
+  };
 }
 
 /** Nothing is wanted, the fetch is not the lap's to start, or these items for this way. */

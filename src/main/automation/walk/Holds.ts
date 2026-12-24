@@ -88,6 +88,7 @@ export type HoldsEvents = Pick<
   | 'restInFlight'
   | 'floorInFlight'
   | 'passageAhead'
+  | 'roomHurts'
   | 'teleportDue'
   | 'lightComing'
   | 'regrouping'
@@ -139,6 +140,8 @@ export class Holds {
   private teleportHeld = false;
   /** What the walk last said it waits on at a timed passage, or null while it does not. */
   private passageSaid: string | null = null;
+  /** What last kept this walk from waiting for health or mana in a room that hurts, said once. */
+  private hurtsSaid: string | null = null;
   /**
    * Whether this walk is one the walker itself decides fitness for.
    *
@@ -433,6 +436,7 @@ export class Holds {
     this.floorHeld = false;
     this.teleportHeld = false;
     this.passageSaid = null;
+    this.hurtsSaid = null;
     // An escape belongs to the walk that ran away. A fresh route is the player
     // asking again, from here, with that already taken into account.
     this.escaped = false;
@@ -458,6 +462,7 @@ export class Holds {
     this.floorHeld = false;
     this.teleportHeld = false;
     this.passageSaid = null;
+    this.hurtsSaid = null;
     this.escaped = false;
     this.otherMove = null;
     this.locatedFor = null;
@@ -1308,10 +1313,16 @@ export class Holds {
     if (!this.holdWhenHurt || keepsMoving(state)) return null;
     const { health } = this.config;
     const margin = tuning().loop.resumeMarginWhenUncapped;
-    for (const vital of ['health', 'mana'] as const) {
-      if (stillFor(vital, state.vitals, health, this.hold === vital, margin)) return vital;
+    const short = (['health', 'mana'] as const).find((vital) =>
+      stillFor(vital, state.vitals, health, this.hold === vital, margin)
+    );
+    // Nor in a room that takes health, where neither comes back (`LoopRunner.holdForVital`).
+    const hurts = short === undefined ? null : (this.events.roomHurts?.(state) ?? null);
+    if (hurts !== null && this.hurtsSaid !== hurts) {
+      this.hurtsSaid = hurts;
+      this.events.notice?.(t('automation.walk.notRestingHurts', { spell: hurts }));
     }
-    return null;
+    return hurts === null ? (short ?? null) : null;
   }
 
   /**

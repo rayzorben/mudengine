@@ -9,8 +9,12 @@ import { arrivalDue, type Loop, type StopTiming } from '../../shared/loops';
 import { tuning } from '../app/tuning';
 
 export interface ArrivalPlanner {
-  /** Steps of the walk from where the character stands to stop `index`; null where no way is planned. */
-  stepsTo(index: number): number | null;
+  /**
+   * Steps of the walk from where the character stands to stop `index`; null
+   * where there is no way. A walk planned off this thread answers later,
+   * undefined where it could not be planned.
+   */
+  stepsTo(index: number): number | null | Promise<number | null | undefined>;
   /** Whether the character stands in stop `index`'s room, so a walk planned now is that stop's. */
   standsAt(index: number): boolean;
 }
@@ -19,9 +23,20 @@ export class LoopArrival {
   /** Walks planned from a stop's own room, `from>to` by stop index, kept until the loop's options change. */
   private readonly leads = new Map<string, number | null>();
 
+  /** Counts the resets, so a walk planned for the loop as it was is not kept for this one. */
+  private run = 0;
+
   /** A new run, another loop, or its options reloaded: nothing planned is kept. */
   reset(): void {
     this.leads.clear();
+    this.run += 1;
+  }
+
+  private keepLater(key: string, steps: Promise<number | null | undefined>): void {
+    const { run } = this;
+    void steps.then((planned) => {
+      if (planned !== undefined && run === this.run) this.leads.set(key, planned);
+    });
   }
 
   /**
@@ -52,10 +67,17 @@ export class LoopArrival {
         if (!byRefill && (due === null || due - now > leadWindowSeconds * 1000)) return null;
         // Planned from anywhere but stop `from` (a stop given up on, a lap
         // begun off the ring), the walk is this room's alone and is not kept.
-        if (!planner.standsAt(from)) return leadMs(planner.stepsTo(index), stepMs);
         const key = `${from}>${index}`;
-        if (!this.leads.has(key)) this.leads.set(key, planner.stepsTo(index));
-        return leadMs(this.leads.get(key) ?? null, stepMs);
+        const kept = planner.standsAt(from);
+        if (kept && this.leads.has(key)) return leadMs(this.leads.get(key) ?? null, stepMs);
+        const steps = planner.stepsTo(index);
+        if (steps instanceof Promise) {
+          // The clocks are read once a visit, and the lap walks on: kept as it comes, for the next.
+          if (kept) this.keepLater(key, steps);
+          return null;
+        }
+        if (kept) this.leads.set(key, steps);
+        return leadMs(steps, stepMs);
       }
     };
   }

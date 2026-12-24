@@ -19,11 +19,14 @@ import { atSpeed } from '../../shared/hunting';
 import type { KillsOf } from '../../shared/mapPiece';
 import { roomAddress, type RoomId } from '../../shared/world';
 import type { Errands } from './Errands';
+import { LegReads, type LegReadsParts, type LegWorker } from './LegReads';
 import { lapWalk, stopLeg } from './stopLeg';
 
 export interface LoopPlannerParts {
   tracker: Pick<CharacterTracker, 'current'>;
-  errands: Pick<Errands, 'findStop' | 'planFromHere' | 'standsOnLeg' | 'stopRoom'>;
+  errands: Pick<Errands, 'findStop' | 'standsOnLeg' | 'stopRoom'> & LegReadsParts['errands'];
+  /** Plans a leg that takes long off this thread; absent, every leg is planned here. */
+  legWorker?: LegWorker;
   walker: Walker;
   recovery: Pick<Recovery, 'restInFlight'>;
   moveInFlight(): boolean;
@@ -40,8 +43,10 @@ export interface LoopPlannerParts {
 export function loopPlanner(parts: LoopPlannerParts): LoopPlanner {
   const { tracker, errands, walker } = parts;
   const kills = parts.kills;
+  const legs = new LegReads({ errands, worker: parts.legWorker });
+  const leg: LegReads['leg'] = (to, options, kind) => legs.leg(to, options, kind);
   return {
-    routeTo: (stop, kind, avoided) => stopLeg({ tracker, errands }, stop, kind, avoided),
+    routeTo: (stop, kind, avoided) => stopLeg({ tracker, errands, leg }, stop, kind, avoided),
     onLeg: (from, to) => errands.standsOnLeg(from, to),
     walk: (route, kind, whileFighting) =>
       lapWalk(walker, tracker.current, route, kind, whileFighting),

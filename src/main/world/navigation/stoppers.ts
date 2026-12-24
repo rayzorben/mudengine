@@ -10,8 +10,10 @@ import {
   hazardAvoided,
   hazardCarried,
   hazardStoppers,
+  landingRooms,
   type RoomId,
   type RouteHazard,
+  type RouteStep,
   type SpellHazard
 } from '../../../shared/world';
 
@@ -46,6 +48,26 @@ export interface StopperRealm {
    * step into its room (`Wards.using`); none where it does not.
    */
   itemsCasting(spell: number): readonly { id: number }[];
+}
+
+/**
+ * The rooms these steps go through whose spells the way must reckon with: each
+ * step's own, and for a draw the rooms it lands in where all of them cast one
+ * spell, since its `to` is the destination and not the room reached. Read off
+ * `to` alone, the Bridge's `jump west` into the Silver River named no river
+ * room, and no raft was asked for (Cretin, 2026-12-24). A draw that may land
+ * clear of the spell names none: the obsidian talisman's lands anywhere in a
+ * labyrinth, and asked for what stops its worst room no way led in.
+ */
+export function roomsEntered(
+  steps: ReadonlyArray<Pick<RouteStep, 'to' | 'scatter'>>,
+  spellOf: (room: RoomId) => number | undefined
+): RoomId[] {
+  return steps.flatMap((step) => {
+    if (step.scatter === undefined) return [step.to];
+    const rooms = landingRooms(step.scatter.landing);
+    return new Set(rooms.map(spellOf)).size === 1 ? rooms : [];
+  });
 }
 
 /**

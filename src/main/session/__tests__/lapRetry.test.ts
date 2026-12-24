@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import { t } from '../../app/i18n';
 import type { Wanted } from '../../automation/ItemErrand';
-import { lapFetch, retryHeld, type RetryFacts } from '../lapRetry';
+import { findingRoom, lapFetch, retryHeld, type RetryFacts } from '../lapRetry';
 import type { Route } from '../../../shared/world';
 
 const raft = { id: 690, name: 'log raft' };
@@ -59,11 +59,56 @@ describe('what the leg to a stopped lap wants fetched', () => {
   });
 });
 
+/* White Marble Corridor, 2026-12-22: steps told no room from the next, and a town is a room it knows. */
+describe('finding the room for a stopped lap’s try', () => {
+  const rig = (goes: boolean) => {
+    const calls: string[] = [];
+    const notices: string[] = [];
+    const teleport = {
+      unanswered: false,
+      whenLost: () => {
+        calls.push('teleport');
+        teleport.unanswered = goes;
+        return goes;
+      }
+    };
+    const placing = {
+      find: (fresh: boolean) => {
+        calls.push(fresh ? 'steps' : 'step');
+        return 'going' as const;
+      }
+    };
+    const notice = (message: string): void => void notices.push(message);
+    return { calls, notices, teleport, find: findingRoom(() => ({ placing, teleport, notice })) };
+  };
+
+  it('walks for the first two tries, then teleports once and waits for the answer', () => {
+    const { calls, notices, teleport, find } = rig(true);
+    expect(find(1, true)).toBe('going');
+    find(1, false);
+    find(2, true);
+    expect(calls).toEqual(['steps', 'step', 'steps']);
+    expect(find(3, true)).toBe('going');
+    expect(find(3, false)).toBe('going');
+    expect(calls.slice(3)).toEqual(['teleport']);
+    expect(notices.at(-1)).toBe(t('automation.loopRetry.findingByTeleport'));
+    // Answered, and the room still not known: the try found nothing.
+    teleport.unanswered = false;
+    expect(find(3, false)).toBe('spent');
+  });
+
+  it('walks on every try where no teleport may go', () => {
+    const { calls, find } = rig(false);
+    expect(find(3, true)).toBe('going');
+    find(3, false);
+    expect(calls).toEqual(['teleport', 'steps', 'step']);
+  });
+});
+
 describe('what holds a stopped lap’s next try', () => {
   const free: RetryFacts = {
     inRealm: true,
     automationOn: true,
-    placed: true,
     fighting: false,
     moving: false,
     running: false,
@@ -71,7 +116,7 @@ describe('what holds a stopped lap’s next try', () => {
     partyHolds: false
   };
 
-  it('is nothing for a character standing placed in the realm with automation on', () => {
+  it('is nothing for a character standing in the realm with automation on', () => {
     expect(retryHeld(free)).toBeNull();
   });
 
@@ -82,7 +127,6 @@ describe('what holds a stopped lap’s next try', () => {
     expect(retryHeld({ ...free, automationOn: false })).toBe(
       t('automation.loopRetry.heldSwitchedOff')
     );
-    expect(retryHeld({ ...free, placed: false })).toBe(t('automation.loopRetry.heldUnplaced'));
     expect(retryHeld({ ...free, fighting: true, moving: true })).toBe(
       t('automation.loopRetry.heldFight')
     );

@@ -543,6 +543,46 @@ describe('holding while hurt', () => {
   });
 
   /*
+   * Cretin, 2026-12-24: the lap held for health 52 s in the Silver River, no
+   * rest taken since the room hurts, 225 to 116. The control is the test above.
+   */
+  it('walks on hurt out of a room that takes health, and holds in the next', () => {
+    const { planner: p, walked } = planner();
+    const { notice, notices } = noticeLog();
+    let hurts: string | null = 'river damage';
+    const runner = new LoopRunner(p, { notice, roomHurts: () => hurts });
+    runner.configure({ ...DEFAULT_CONFIG.automation.health, restBelow: 0.6, restTo: 0.9 });
+    runner.start(loop, hurt(100));
+    runner.onWalkEnded(true, null, hurt(55));
+    runner.onCharacter(hurt(55));
+    vi.advanceTimersByTime(10_000);
+    expect(walked).toEqual(['Arena', 'Road']);
+    const said = t('automation.walk.notRestingHurts', { spell: 'river damage' });
+    expect(notices.filter((line) => line === said)).toHaveLength(1);
+    hurts = null;
+    runner.onWalkEnded(true, null, hurt(50));
+    runner.onCharacter(hurt(50));
+    vi.advanceTimersByTime(10_000);
+    expect(walked).toEqual(['Arena', 'Road']);
+    expect(notices.at(-1)).toBe(t('automation.loops.tooHurt'));
+  });
+
+  it('waits a beat for a leg planned off the thread, and walks it when it is there', () => {
+    let ready = false;
+    const { planner: p, walked } = planner({
+      routeTo: (stop) => (ready ? route(stop.name) : { planning: true, steps: Promise.resolve(1) })
+    });
+    const runner = new LoopRunner(p, {});
+    expect(runner.start(loop, hurt(100))).toBeNull();
+    vi.advanceTimersByTime(5_000);
+    expect(walked).toEqual([]);
+    expect(runner.progress.status).toBe('running');
+    ready = true;
+    vi.advanceTimersByTime(5_000);
+    expect(walked).toEqual(['Arena']);
+  });
+
+  /*
    * `restTo: 0` means the single sit-down to `Recovery`, and it is what
    * `statedTheRestCeiling` has written into every existing file that states a
    * health block -- so for a lap it is the *common* case rather than a corner

@@ -7,12 +7,14 @@ import {
   type BuyingPlace,
   type RoomId,
   type Route,
+  type RouteStep,
   type StopperCounter
 } from '../../../shared/world';
 import type { RouteOptions, Traveller } from '../Router';
 import type { PlanRealm, StopperPlace } from './plan';
 import type { ItemSource } from './sources';
 import { standing, type StandingRealm } from './standing';
+import { roomsEntered } from './stoppers';
 
 /** The world's answers the engine reads. */
 export interface PlanWorld extends StandingRealm {
@@ -41,6 +43,9 @@ export interface PlanWorld extends StandingRealm {
 }
 
 type Stocking = PlanWorld['stockingPlaces'];
+
+/** The way a stopper is bought for, as `roomsEntered` reads it. */
+type WaySteps = ReadonlyArray<Pick<RouteStep, 'from' | 'to' | 'scatter'>>;
 
 /**
  * `stockingPlaces`, each answer kept for the traveller it was asked for: one
@@ -92,13 +97,16 @@ function stopperShelves(
   stocking: Stocking,
   spell: number,
   from: RoomId,
-  steps: ReadonlyArray<{ to: RoomId; scatter?: unknown }>,
+  steps: WaySteps,
   traveller: Traveller
 ): Array<BuyingPlace & { item: number }> {
-  const casting = steps.find(
-    (step) => step.scatter === undefined && world.byId(step.to)?.spell === spell
+  const spellOf = (room: RoomId): number | undefined => world.byId(room)?.spell;
+  const casting = steps.find((step) =>
+    roomsEntered([step], spellOf).some((room) => spellOf(room) === spell)
   );
-  const to = casting?.to ?? steps.at(-1)?.to ?? from;
+  // A draw into the spell is met where it is taken from: past it there is no walking back.
+  const met = casting?.scatter === undefined ? casting?.to : casting.from;
+  const to = met ?? steps.at(-1)?.to ?? from;
   return stocking(
     world.stoppersOf(spell, traveller.level).map((item) => item.id),
     from,
@@ -113,7 +121,7 @@ function stopperCounters(
   stocking: Stocking,
   spell: number,
   from: RoomId,
-  steps: ReadonlyArray<{ to: RoomId; scatter?: unknown }>,
+  steps: WaySteps,
   traveller: Traveller
 ): Map<number, StopperCounter> {
   const counters = new Map<number, StopperCounter>();
@@ -137,7 +145,7 @@ function stopperPlace(
   stocking: Stocking,
   spell: number,
   from: RoomId,
-  steps: ReadonlyArray<{ to: RoomId; scatter?: unknown }>,
+  steps: WaySteps,
   traveller: Traveller
 ): StopperPlace | null {
   const stoppers = world.stoppersOf(spell, traveller.level);

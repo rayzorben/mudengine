@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { AutoHeal } from '../AutoHeal';
+import { CastRound } from '../CastRound';
 import { CommandQueue } from '../CommandQueue';
 import { t } from '../../app/i18n';
 import { tuning } from '../../app/tuning';
@@ -198,11 +199,14 @@ describe('healing by a number', () => {
   });
 
   it('does not ask again while the last cast is in flight', () => {
-    const auto = make(spells());
+    // The round's one cast holds it, as in a session.
+    const round = new CastRound();
+    const auto = new AutoHeal(spells(), true, queue, undefined, undefined, {}, undefined, round);
     auto.onCharacter(state({ hp: 40 }));
     drain();
     auto.onCharacter(state({ hp: 41 }));
     drain();
+    expect(sent).toEqual(['minor healing']);
     vi.advanceTimersByTime(7000);
     auto.onCharacter(state({ hp: 41 }));
     drain();
@@ -380,15 +384,23 @@ describe('whether a heal is due before a run', () => {
     expect(make(spells()).selfHealDue(broke)).toBe(false);
   });
 
-  it('is not due inside the heal cooldown, which would hold the cast back', () => {
+  /*
+   * Festus, 2026-12-24: a heal at 16:39:00, the round's blows at 16:39:04 and
+   * the next heal held to 16:39:06, so greater zeal took the round at 14%. The
+   * round's one cast (`CastRound`) is what paces this character's own heals.
+   */
+  it('is due again in the next round, five seconds on, and goes', () => {
     const heal = make(spells());
     const low = state({ hp: 40 });
     heal.onCharacter(low);
     drain();
     expect(sent).toEqual(['minor healing']);
-    expect(heal.selfHealDue(low)).toBe(false);
-    vi.advanceTimersByTime(tuning().spells.healCooldownMs);
+    vi.advanceTimersByTime(5000);
+    expect(tuning().spells.healCooldownMs).toBeGreaterThan(5000);
     expect(heal.selfHealDue(low)).toBe(true);
+    heal.onCharacter(low);
+    drain();
+    expect(sent).toEqual(['minor healing', 'minor healing']);
   });
 });
 
@@ -764,7 +776,7 @@ describe('a member asking for a heal', () => {
   });
 
   it('says a request that lapsed with nothing sent', () => {
-    // This character's own heal goes first, every cooldown, for the whole window.
+    // This character's own heal goes first, every time, for the whole window.
     const auto = healer();
     const hurt = state({ hp: 10 }, [member('Yang', 0.95)]);
     auto.request('Yang', hurt);
@@ -775,7 +787,7 @@ describe('a member asking for a heal', () => {
     vi.advanceTimersByTime(4000);
     auto.onCharacter(hurt);
     drain();
-    expect(sent).toEqual(['minor healing', 'minor healing']);
+    expect(sent).toEqual(['minor healing', 'minor healing', 'minor healing']);
     expect(said).toHaveLength(1);
     expect(said[0]).toBe(
       t('automation.heal.requestLapsed', {

@@ -145,10 +145,11 @@ describe.skipIf(graph === null)('the obsidian talisman on the shipped realm', ()
       fight: () => ({ kind: 'win', survives: 0.99 }),
       affords: () => true
     };
+    // The way to the golem jumps off the Bridge into the Silver River, which wants a raft.
     const made = plan(planRealmOf(graph!), won, '1/834', '1/2417', {
       level: 40,
       packKnown: true,
-      keys: []
+      keys: [graph!.itemIdNamed('log raft')!]
     });
     expect(made.kind).toBe('plan');
     const kills =

@@ -31,6 +31,8 @@ export class FloorAfterKill {
    * refresh or a player's `l`, sent before, answer for it.
    */
   private sent: RereadClaim | null = null;
+  /** The latest bare Enter's claim when the kill was heard (`alreadyRead`). */
+  private askedAfter: RereadClaim | null = null;
 
   constructor(
     private readonly queue: Pick<CommandQueue, 'enqueue'>,
@@ -58,6 +60,8 @@ export class FloorAfterKill {
     // credit, and `onSent` has then already moved the read on to its claim.
     const wasQueued = this.queued;
     this.queued = true;
+    // The latest bare Enter as this kill was heard: only one sent since shows what it left.
+    this.askedAfter = this.claims.lastReread;
     const taken = this.queue.enqueue({
       command: REREAD_ROOM,
       priority: 'probe',
@@ -66,6 +70,7 @@ export class FloorAfterKill {
       expiresAt,
       reason,
       ...(decision === undefined ? {} : { decision }),
+      stillWanted: () => !this.alreadyRead(),
       // Straight after the send that filed it: null outside the realm, where nothing is owed.
       onSent: () => {
         this.queued = false;
@@ -81,9 +86,24 @@ export class FloorAfterKill {
     this.until = expiresAt;
   }
 
+  /**
+   * A bare Enter that went out after the kill prints this floor too, so that
+   * one is waited on and no second is sent. Auto-combat looks at the room on a
+   * kill's `*Combat Off*` ahead of this read, and the step out waited for both
+   * answers: 402 ms on Omniverse, where one takes 200 (Yang, 2026-12-24).
+   */
+  private alreadyRead(): boolean {
+    const latest = this.claims.lastReread;
+    if (latest === null || latest === this.askedAfter) return false;
+    this.queued = false;
+    this.sent = latest;
+    return true;
+  }
+
   reset(): void {
     this.until = 0;
     this.queued = false;
     this.sent = null;
+    this.askedAfter = null;
   }
 }

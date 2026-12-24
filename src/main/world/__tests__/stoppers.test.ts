@@ -1,7 +1,11 @@
+import fs from 'node:fs';
+import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 
+import { WorldGraph } from '../WorldGraph';
 import {
   hurtsUnstopped,
+  roomsEntered,
   stopperHeld,
   stoppersAlong,
   type StopperRealm
@@ -35,6 +39,39 @@ const realm: StopperRealm = {
   itemName: (item) => NAMES[item],
   itemsCasting: (spell) => (spell === 711 ? [{ id: 283 }] : [])
 };
+
+/*
+ * The Bridge's `jump west` lands in one of five Silver River rooms, and the
+ * step's `to` is the goal beyond them: no raft was asked for, and the river
+ * killed Cretin (2026-12-24).
+ */
+describe('a draw into rooms of one spell', () => {
+  const landing = { spell: 923, name: 'bridge jump', map: 1, low: 2590, high: 2592 };
+  const jump = { to: '3/797', scatter: { landing, rooms: 3, moves: 40 } };
+
+  it('goes through the rooms it lands in, and names none where one is clear of the spell', () => {
+    const river = (room: string) => (room.startsWith('1/259') ? 753 : undefined);
+    const rooms = ['1/2590', '1/2591', '1/2592'];
+    expect(roomsEntered([{ to: '1/178' }, jump], river)).toEqual(['1/178', ...rooms]);
+    const clear = (room: string) => (room === '1/2591' ? undefined : river(room));
+    expect(roomsEntered([{ to: '1/178' }, jump], clear)).toEqual(['1/178']);
+  });
+
+  const shipped = path.resolve('resources/world/paradigm.jsonl.gz');
+  it.skipIf(!fs.existsSync(shipped))('wants a raft before the Bridge on the shipped realm', () => {
+    const world = WorldGraph.load(shipped);
+    const way = (keys: number[]) =>
+      world.route('1/140', '3/797', { level: 39, packKnown: true, keys });
+    const raft = world.itemIdNamed('log raft')!;
+    const bare = way([]);
+    // The control: this is the way that jumps.
+    expect(bare.steps.at(-1)?.command).toBe('jump west');
+    const hazard = bare.hazards?.find(({ spell }) => spell === 'river damage');
+    expect(hazard).toMatchObject({ rooms: 5, first: { room: '1/2590' } });
+    expect(hazard?.needs.map(({ id }) => id)).toContain(raft);
+    expect(way([raft]).hazards ?? []).toEqual([]);
+  });
+});
 
 describe('what a way wants carried against its rooms’ spells', () => {
   it('folds the rooms of one spell, names only the items the realm names, and skips a spell nothing stops', () => {

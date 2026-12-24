@@ -16,7 +16,7 @@ import type { CommandQueue } from '../automation/CommandQueue';
 import { wantedFrom, type ItemErrand, type Wanted } from '../automation/ItemErrand';
 import { plannedFetches } from '../../shared/navigation';
 import type { LightAhead } from '../automation/LightAhead';
-import { LoopRetry, type LapCollect } from '../automation/LoopRetry';
+import { LoopRetry, type LapCollect, type LoopRetryPorts } from '../automation/LoopRetry';
 import type { LoopRunner } from '../automation/LoopRunner';
 import type { SessionModule } from '../automation/Module';
 import type { QuestRunner } from '../automation/QuestRunner';
@@ -33,11 +33,13 @@ import {
   placedByServer,
   fightHere,
   ledMembers,
+  standingOf,
   type CharacterState,
   type FightSigns
 } from '../../shared/character';
 import type { PartyShortChoice, WalkKind, WalkOwed } from '../../shared/walk';
 import { keysAlong, type WayKey } from '../world/navigation/partyKeys';
+import { roomsEntered } from '../world/navigation/stoppers';
 import type { WayLeftOut } from '../automation/walk/ports';
 import type { DecisionKind, NoticeSink } from '../../shared/decisionSettings';
 import type { Walker } from '../automation/Walker';
@@ -54,7 +56,7 @@ import {
 import type { Block } from '../../shared/blocks';
 import type { AutomationConfig, ConfigSwitch, HeldSwitchPort } from '../../shared/config';
 import { fledForgetMs, withFled, type FledEntry } from '../../shared/fled';
-import { mobListed, rowName, stanceHere } from '../../shared/mobRules';
+import { attacksFirst, mobListed, rowName, stanceHere } from '../../shared/mobRules';
 import { manaRunFloor, type AfterRun } from '../../shared/safety';
 import { keepsMoving, stillForEither } from '../../shared/stillness';
 import { splitSpells } from '../../shared/spell-messages';
@@ -73,6 +75,8 @@ import { KeptResume, deadlySteps, keptWords } from './KeptResume';
 import { KeyBuying } from './KeyBuying';
 import { lapFetch, retryHeld } from './lapRetry';
 import { roomNameOf } from './roomName';
+import { RunLanding } from './runLanding';
+import { deadlyTraps } from './trapsOut';
 import { FareCash, type FareCashStart } from './FareCash';
 import { PressOwed } from './PressOwed';
 import { GoingRound } from './GoingRound';
@@ -218,6 +222,7 @@ export interface TravelParts {
   readonly errands: Pick<
     Errands,
     | 'planFromHere'
+    | 'legWithin'
     | 'planTo'
     | 'routeBetween'
     | 'travellerNow'
@@ -273,6 +278,7 @@ export interface TravelParts {
     | 'carried'
     | 'heading'
     | 'headingKind'
+    | 'avoided'
     | 'strayedFrom'
     | 'place'
   >;
@@ -339,6 +345,8 @@ export interface TravelSession {
   askHangUp(state: CharacterState): void;
   /** A step out of an unplaced room, where the realm has no locate word (`PlacingStep`). */
   stepToBePlaced(): void;
+  /** The room found for a stopped lap's next try (`findingRoom`). */
+  findRoom: LoopRetryPorts['findRoom'];
   /** The monsters this character ran from, and the list as it stands after a run (`Belongings`). */
   fled(): readonly FledEntry[];
   keepFled(entries: readonly FledEntry[]): void;
@@ -399,6 +407,13 @@ export class Travel implements SessionModule {
    * blows inside the three seconds the cooldown held the second run.
    */
   private landedAt = 0;
+  /**
+   * The room and the health the last escape landed with. A monster that walks
+   * in behind it is run from before it swings, whatever the hang-up is set to:
+   * the Lord of the Hunt followed Festus in the second he landed at 20%, and
+   * the next run waited four seconds for its blow (2026-12-24).
+   */
+  private readonly gotOut = new RunLanding();
   /** How many escapes have landed this session: `Safety` reads a run's answer off it. */
   private landed = 0;
   /**
@@ -843,6 +858,7 @@ export class Travel implements SessionModule {
       state: () => this.tracker.current,
       held: (state) => this.retryHeldBy(state),
       here: () => roomAddress(this.tracker.current.room),
+      findRoom: this.session.findRoom,
       roomName: (room) => roomNameOf(this.world, room),
       collect: () => this.collectForLap(),
       collecting: () => this.collectingForLap,
@@ -921,6 +937,11 @@ export class Travel implements SessionModule {
     return this.outfit.consider(way, this.tracker.current, lap !== null, retry);
   }
 
+  /** The rooms a way goes through, a draw's landing rooms among them (`roomsEntered`). */
+  private roomsOn(steps: readonly RouteStep[]): RoomId[] {
+    return roomsEntered(steps, (room) => this.world?.byId(room)?.spell);
+  }
+
   /** A lap's stops, and its steps through them from here, as it would walk them (`legsThrough`); null unplanned. */
   private lapSteps(loop: Loop): { steps: RouteStep[]; stops: RoomId[] } | null {
     const stops: RoomId[] = [];
@@ -942,7 +963,7 @@ export class Travel implements SessionModule {
   private itemsUsed(steps: readonly RouteStep[], everyone: boolean): Set<number> {
     if (everyone && ledMembers(this.tracker.current).length === 0) return new Set();
     const stoppers = this.roomHazards
-      .stoppersAlong(steps.map((step) => step.to))
+      .stoppersAlong(this.roomsOn(steps))
       .flatMap((stopper) => stopper.items.map((item) => item.id));
     const asked = everyone
       ? this.keysAlong(steps).map((key) => key.item.id)
@@ -974,6 +995,7 @@ export class Travel implements SessionModule {
     this.lastAskedToEscape = 0;
     this.healFirst.drop();
     this.landedAt = 0;
+    this.gotOut.drop();
     this.ranThisFight = false;
     this.lastEscapeSent = 0;
     this.dreadSaid = null;
@@ -1838,7 +1860,8 @@ export class Travel implements SessionModule {
      * applies the second test — the clock — and keeps the entries still too
      * fresh for the fight they were fled from to be over. See `ranFrom`.
      */
-    if (dread === null && !fighting) {
+    const followed = this.followedIn(state);
+    if (dread === null && !fighting && !followed) {
       this.forgetRanFrom(Date.now());
       this.escapeRefusalSaid = null;
       this.ranThisFight = false;
@@ -1848,16 +1871,16 @@ export class Travel implements SessionModule {
 
     const now = Date.now();
     const afterRun = this.session.hangUpAfterRun(state);
+    // The fight run from walked in too, so the character is still going somewhere.
+    if (followed) this.ranThisFight = true;
     /*
-     * Followed: something is swinging in the room the last run landed in. Or a
-     * monster walked in behind a run the hang-up waited on, which is run from
-     * before it swings, since the hang-up is what goes otherwise (Rayzor,
-     * 2026-11-16).
+     * Something is swinging in the room the last run landed in, or a monster
+     * walked in behind it (`gotOut`), which is run from before it swings.
      */
     const landedSince =
       this.landedAt > 0 &&
       this.landedAt >= this.lastAskedToEscape &&
-      (state.combat.attackers.length > 0 || afterRun === 'followed');
+      (state.combat.attackers.length > 0 || followed);
     if (now - this.lastAskedToEscape < safety.cooldownMs && !landedSince) return;
     /*
      * And not while the escape already chosen is waiting for its answer.
@@ -1925,6 +1948,16 @@ export class Travel implements SessionModule {
     this.lastAskedToEscape = now;
     this.escape(state, why, now, undefined, hurt);
     this.healFirst.drop();
+  }
+
+  /** Whether a monster that may attack on its own walked in behind the last run (`gotOut`). */
+  private followedIn(state: CharacterState): boolean {
+    const { mobRules } = this.automationConfig.combat;
+    if (this.gotOut.read(state, mobRules) !== 'followed') return false;
+    const standing = standingOf(state);
+    return state.room.occupants.some(
+      (who) => who.kind !== 'player' && attacksFirst(who, standing, mobRules) !== false
+    );
   }
 
   /** The hang-up waits on the heal a run for health waits on (`HealFirst`). */
@@ -2344,7 +2377,12 @@ export class Travel implements SessionModule {
         ? roomId(state.room.map, state.room.number)
         : null;
 
-    const out = this.wayOut(state, tried);
+    const traps = deadlyTraps(
+      here === null ? undefined : this.world?.byId(here),
+      state.vitals.hp,
+      this.automationConfig.health.restBeforeTraps
+    );
+    const out = this.wayOut(state, new Set([...tried, ...traps.map((trap) => trap.direction)]));
     if (out === null) {
       this.escapeAwaiting = null;
       /*
@@ -2368,16 +2406,25 @@ export class Travel implements SessionModule {
       const then = fighting
         ? t('session.safety.escapeStanding')
         : t('session.safety.escapeNotFighting');
-      const said = `${here ?? state.room.name}|${blocked.join(',')}|${fighting}`;
+      // Another exit may only lead back; the trap is the one a heal will open.
+      const trap = traps.find(({ direction }) => !tried.has(direction));
+      const at = here ?? state.room.name;
+      const said = `${at}|${blocked.join(',')}|${fighting}|${trap?.direction ?? ''}`;
       if (said === this.escapeRefusalSaid) return;
       this.escapeRefusalSaid = said;
       const directions = blocked.join(', ');
+      const trapped =
+        trap === undefined
+          ? null
+          : { direction: trap.direction, damage: trap.damage, hp: state.vitals.hp ?? 0 };
       this.session.notice(
-        blocked.length === 0
-          ? t('session.safety.escapeNoExit', { why, then })
-          : blocked.length === 1
-            ? t('session.safety.escapeOnlyBack.one', { why, directions, then })
-            : t('session.safety.escapeOnlyBack.many', { why, directions, then }),
+        trapped !== null
+          ? t('session.safety.escapeTrapped', { why, then, ...trapped })
+          : blocked.length === 0
+            ? t('session.safety.escapeNoExit', { why, then })
+            : blocked.length === 1
+              ? t('session.safety.escapeOnlyBack.one', { why, directions, then })
+              : t('session.safety.escapeOnlyBack.many', { why, directions, then }),
         decision
       );
       this.session.decided({
@@ -2386,9 +2433,11 @@ export class Travel implements SessionModule {
         because: why,
         acted: false,
         refused:
-          blocked.length === 0
-            ? t('session.safety.escapeNoExitReason')
-            : t('session.safety.escapeOnlyBackReason')
+          trapped !== null
+            ? t('session.safety.escapeTrappedReason', trapped)
+            : blocked.length === 0
+              ? t('session.safety.escapeNoExitReason')
+              : t('session.safety.escapeOnlyBackReason')
       });
       return;
     }
@@ -2575,6 +2624,7 @@ export class Travel implements SessionModule {
       return;
     }
     if (landed(state.room, before)) {
+      this.gotOut.land(state, this.automationConfig.combat.mobRules);
       this.landedAt = now;
       this.landed += 1;
       this.ranThisFight = true;
@@ -2847,7 +2897,7 @@ export class Travel implements SessionModule {
     owed: { route: Route; run: boolean; walkIt: boolean } | null,
     again: () => void
   ): string | null {
-    const rooms = way.steps.map((step) => step.to);
+    const rooms = this.roomsOn(way.steps);
     const outfitted = this.outfitFor(rooms, null, again);
     if (outfitted.kind === 'refused') return outfitted.why;
     if (outfitted.kind === 'held') return null;
@@ -2864,7 +2914,13 @@ export class Travel implements SessionModule {
   private collectForLap(): LapCollect {
     const heading = this.loops.heading;
     if (heading === null) return { kind: 'nothing' };
-    const leg = this.errands.planFromHere(heading, {}, this.loops.headingKind ?? 'lap');
+    // A leg long to plan is left to the lap, which has it planned off this thread: refused
+    // there, it is kept, and the next try reads it here.
+    const leg = this.quickLeg(heading);
+    if (leg === null) {
+      this.session.notice(t('automation.loopRetry.planningLong'), 'loop-retry');
+      return { kind: 'nothing' };
+    }
     const fetch = lapFetch(leg, (items) => this.fetchesFor(items, heading));
     if (fetch.kind !== 'fetch') return fetch;
     const refused = this.collectOutfitted(fetch.wanted, fetch.way, null, () => {
@@ -2877,6 +2933,15 @@ export class Travel implements SessionModule {
       : { kind: 'nothing' };
   }
 
+  /** The stopped lap's leg to `heading`, or null where it takes long to plan (`world.routeReadMainMs`). */
+  private quickLeg(heading: RoomId): Route | string | null {
+    const { headingKind, avoided } = this.loops;
+    // As the lap plans it (`stopLeg`), or its kept refusal is not found.
+    const options = avoided.size > 0 ? { avoided } : {};
+    const ms = tuning().world.routeReadMainMs;
+    return this.errands.legWithin(ms, heading, options, headingKind ?? 'lap');
+  }
+
   /** Whether the outfit or the item errand `collectForLap` set going still has the character. */
   private get collectingForLap(): boolean {
     return this.itemErrand.running || this.outfit.busy;
@@ -2887,7 +2952,6 @@ export class Travel implements SessionModule {
     return retryHeld({
       inRealm: state.phase === 'in-game',
       automationOn: this.automationConfig.enabled,
-      placed: roomAddress(state.room) !== null,
       fighting: fightHere(state, this.signs, Date.now()),
       moving: this.walker.walking || this.tracker.pendingMoves > 0,
       running: this.escaping,
@@ -3274,10 +3338,8 @@ export class Travel implements SessionModule {
      * character's own is the plan's (`leg` fetches it first). The route is
      * owed back and planned again from wherever the outfitting ends.
      */
-    const outfitted = this.outfitFor(
-      route.steps.map((step) => step.to),
-      null,
-      () => this.walkOnAfterErrand()
+    const outfitted = this.outfitFor(this.roomsOn(route.steps), null, () =>
+      this.walkOnAfterErrand()
     );
     if (outfitted.kind === 'refused') return outfitted.why;
     if (outfitted.kind === 'held') {
@@ -3707,13 +3769,7 @@ export class Travel implements SessionModule {
         : this.partyKeys.consider(this.keysAlong(lap.steps), this.tracker.current, false, again);
     if (keyed !== null && keyed.kind !== 'go') return { started: true };
     const outfitted: OutfitVerdict =
-      lap === null
-        ? { kind: 'go' }
-        : this.outfitFor(
-            lap.steps.map((step) => step.to),
-            lap.stops,
-            again
-          );
+      lap === null ? { kind: 'go' } : this.outfitFor(this.roomsOn(lap.steps), lap.stops, again);
     if (outfitted.kind === 'refused') return { refused: outfitted.why };
     if (outfitted.kind === 'held') return { started: true };
     const refused = this.autoRest.around('loop', () =>
@@ -3761,8 +3817,10 @@ export class Travel implements SessionModule {
       // Measured the way the lap will walk it, or the prompt quotes a detour
       // the leg will never take.
       const kind = this.loops.headingKind ?? 'lap';
-      const plan = this.errands.planFromHere(heading, {}, kind);
-      if (typeof plan !== 'string') {
+      // A retry holds this thread for no long plan: how far it wandered is then not measured.
+      const plan =
+        by === 'retry' ? this.quickLeg(heading) : this.errands.planFromHere(heading, {}, kind);
+      if (plan !== null && typeof plan !== 'string') {
         const owed = this.stepsFromStop(heading, kind);
         const wandered = plan.steps.length - (owed ?? 0) - this.backSteps;
         if (this.tooFar(wandered, confirmed)) {

@@ -113,6 +113,7 @@ const parts = (): RoomAheadParts => ({
       return deep < 0 ? null : { ...BREATH, in: deep, out: deep + 1 };
     }
   }),
+  hazards: { stoppersAlong: () => [], hurtsHere: () => null },
   realmSpeed: () => 1,
   pendingMoves: () => pending,
   lapStops: () => []

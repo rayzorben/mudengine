@@ -160,6 +160,7 @@ import type { FightSummary } from '../shared/fights';
 import { pageMapsOf, pieceNotes, pieceOf, type LairLevel } from './world/localMap';
 import { killsFrom, mobResolver } from './session/mapKills';
 import { arrivalSources } from './session/arrivalSources';
+import { routeOffThread } from './session/routeOffThread';
 import { BossWatch } from './session/BossWatch';
 import { MapPlacements } from './world/MapPlacements';
 import { WalkPaging } from './session/walkPaging';
@@ -405,6 +406,7 @@ let simulators: SimulatorPool | null = null;
 let lapPlanner: LapPlanner | null = null;
 /** A second route worker, for the route panel's long reads: one never waits behind a lap index. */
 let routeReader: LapPlanner | null = null;
+const planOffThread = routeOffThread(worldFor, () => ({ reader: routeReader, realms }));
 /** The hunting planner's channels: its worker threads and a planner for each character. */
 let hunting: HuntChannels | null = null;
 let updates: Updates | null = null;
@@ -1911,6 +1913,7 @@ function createHost(): SessionHost {
       return world === undefined ? new Map() : killsFrom(fightLogs.get(id), world)(names);
     },
     arrivalsFor: arrivalSources(worldFor, fightLogs, () => ({ reader: routeReader, realms })),
+    legPlannerFor: planOffThread,
     harmFor,
     talkFor,
     // Beside the conversation and for the same reason: what the console
@@ -2328,11 +2331,7 @@ function registerIpc(): void {
       const world = worldFor(id);
       return world === undefined ? null : nicknamesOf(world).nameOf(room);
     },
-    plan: (id, ask) => {
-      const world = worldFor(id);
-      if (world === undefined || routeReader === null) return null;
-      return routeReader.read(realms?.fileOf(world) ?? null, world, ask);
-    },
+    plan: (id, ask) => planOffThread(id)(ask),
     record: (id, text) => recordAction(id, 'route', text)
   });
 

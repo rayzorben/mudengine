@@ -48,6 +48,7 @@ import { wearerOf } from '../world/wearer';
 import { weighingOf } from '../world/slotGear';
 import { gearSlotOf, type Wearer } from '../../shared/gear';
 import type { GearWeighing } from '../../shared/gearWeighing';
+import { RefusedLegs } from './RefusedLegs';
 import { RoomClocks } from './RoomClocks';
 import { OpenedWays } from './OpenedWays';
 import { KeyDoubts } from './KeyDoubts';
@@ -394,6 +395,8 @@ export class Errands implements SessionModule {
    * 20261117-2040-01).
    */
   private readonly lapLegs = new KeptUnder<ReadonlySet<RoomId>>(() => tuning().world.keptLegs);
+  /** The refusals that took long to plan, for the next ask of the same leg. */
+  private readonly refusedLegs = new RefusedLegs();
   /** The run pricer `travellerNow` hands every route, kept while what it reads holds. */
   private readonly runner = new KeptWhileSame<LairRunner>();
   /** The walk's prices `travellerNow` hands every route, kept while what they read holds. */
@@ -620,6 +623,7 @@ export class Errands implements SessionModule {
     this.forNowEdges.clear();
     this.shunned.clear();
     this.ranFromSaid.clear();
+    this.refusedLegs.clear();
     this.clocks.reset();
     this.speed.reset();
     this.rounds.reset();
@@ -800,7 +804,77 @@ export class Errands implements SessionModule {
      */
     without: readonly WayLeftOut[] = []
   ): Route | string {
-    const { avoided, onFoot, portalsShut, ...routeOptions } = options;
+    const { traveller, route } = this.legTraveller(to, options, kind, without);
+    const key = (): string => this.legKey(to, traveller, route);
+    const kept = this.refusedLegs.get(key);
+    if (kept !== null) return kept;
+    const began = performance.now();
+    const plan = this.planFromHereAs(to, traveller, route);
+    const leg = typeof plan === 'string' ? plan : this.finishedLeg(plan, options, kind);
+    this.refusedLegs.keep(key, leg, performance.now() - began);
+    return leg;
+  }
+
+  /**
+   * What a leg from here rests on (`RefusedLegs`, `LegReads`): where from,
+   * where to, how asked, what is passed and carried. `withoutStopper` only
+   * adds a trace to the answer, so a stopped lap's retry finds the lap's own.
+   */
+  private legKey(to: RoomId, traveller: Traveller, options: RouteOptions): string {
+    const state = this.tracker.current;
+    const reach = this.reachKeyOf(traveller, state);
+    const { rows, wealth } = state.inventory;
+    const { withoutStopper: _traced, ...asked } = options;
+    return keyJson([roomAddress(state.room), to, asked, reach, rows, wealth]);
+  }
+
+  /** `legKey` for `planFromHere(to, options, kind)` as the character stands. */
+  legKeyNow(to: RoomId, options: PlanOptions, kind: WalkKind): string {
+    const { traveller, route } = this.legTraveller(to, options, kind);
+    return this.legKey(to, traveller, route);
+  }
+
+  /** `planFromHere` held to `ms` of the thread: null where its searches ran past that (`LegReads`). */
+  legWithin(ms: number, to: RoomId, options: PlanOptions, kind: WalkKind): Route | string | null {
+    const plan = (): Route | string => this.planFromHere(to, options, kind);
+    return this.world === undefined ? plan() : this.world.budgeted(ms, plan);
+  }
+
+  /** `planFromHere` as plain data for the route worker; null while worldless or unplaced. */
+  legReadAsk(to: RoomId, options: PlanOptions, kind: WalkKind): RouteReadAsk | null {
+    const from = roomAddress(this.tracker.current.room);
+    if (from === null) return null;
+    const { traveller, route } = this.legTraveller(to, options, kind);
+    return this.readAsk(from, to, route, traveller);
+  }
+
+  /**
+   * A leg planned on the route worker, as `planFromHere` answers one: a
+   * refusal is kept the same. Only for an ask whose `legKeyNow` still holds.
+   */
+  legReadDone(answer: RouteReadAnswer, to: RoomId, options: PlanOptions, kind: WalkKind): Route {
+    putToBook(this.session.odds(), (id) => this.world?.byId(id), answer.owed);
+    this.sayRanFrom(answer.route);
+    const leg = this.finishedLeg(answer.route, options, kind);
+    this.refusedLegs.keep(() => this.legKeyNow(to, options, kind), leg, Infinity);
+    return leg;
+  }
+
+  /** The counters asked, the fare read and the portals gone round, on a leg just planned. */
+  private finishedLeg(plan: Route, options: PlanOptions, kind: WalkKind): Route {
+    const { avoided: _avoided, onFoot: _onFoot, portalsShut, ...routeOptions } = options;
+    const asked = this.asked(this.withFare(plan, kind, routeOptions));
+    return portalsShut === undefined ? asked : { ...asked, portalsShut };
+  }
+
+  /** Who `planFromHere` plans for and what it asks the router, for a leg of `kind` under `options`. */
+  private legTraveller(
+    to: RoomId,
+    options: PlanOptions,
+    kind: WalkKind,
+    without: readonly WayLeftOut[] = []
+  ): { traveller: Traveller; route: RouteOptions } {
+    const { avoided, onFoot, portalsShut, ...route } = options;
     const walker = this.travellerFor(kind, this.tracker.current, to);
     const traveller = portalsShut === undefined ? walker : shutPortals(walker, portalsShut);
     const left = without.map((way) => edgeKey(way.from, way.direction));
@@ -808,14 +882,7 @@ export class Errands implements SessionModule {
       left.length === 0 ? {} : { avoidEdges: new Set([...(traveller.avoidEdges ?? []), ...left]) };
     const rooms = avoided === undefined ? {} : { avoided };
     const towns = onFoot === true ? { sysGo: [] } : {};
-    const plan = this.planFromHereAs(
-      to,
-      { ...traveller, ...avoidEdges, ...rooms, ...towns },
-      routeOptions
-    );
-    if (typeof plan === 'string') return plan;
-    const asked = this.asked(this.withFare(plan, kind, routeOptions));
-    return portalsShut === undefined ? asked : { ...asked, portalsShut };
+    return { traveller: { ...traveller, ...avoidEdges, ...rooms, ...towns }, route };
   }
 
   /**
@@ -2845,6 +2912,15 @@ export class Errands implements SessionModule {
    * purse, and the odds book as a table. Null while worldless.
    */
   routeReadAsk(from: RoomId, to: RoomId, options: RouteOptions): RouteReadAsk | null {
+    return this.readAsk(from, to, options, this.travellerFor('walk', this.tracker.current, to));
+  }
+
+  private readAsk(
+    from: RoomId,
+    to: RoomId,
+    options: RouteOptions,
+    traveller: Traveller
+  ): RouteReadAsk | null {
     const state = this.tracker.current;
     const run = this.runParts(state, 'lairKnown');
     if (run === null) return null;
@@ -2853,7 +2929,7 @@ export class Errands implements SessionModule {
       from,
       to,
       options,
-      traveller: plainTraveller(this.travellerFor('walk', state, to)),
+      traveller: plainTraveller(traveller),
       purse: purseOf(state),
       figures: {
         character: {

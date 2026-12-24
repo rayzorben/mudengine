@@ -11,6 +11,7 @@
 import { t } from '../app/i18n';
 import { tuning } from '../app/tuning';
 import type { CommandQueue } from '../automation/CommandQueue';
+import type { RoomFind } from '../automation/LoopRetry';
 import type { SessionModule } from '../automation/Module';
 import type { Recovery } from '../automation/Recovery';
 import type { CharacterTracker } from '../parse/CharacterTracker';
@@ -56,6 +57,8 @@ export class PlacingStep implements SessionModule {
   /** Steps since the character was last placed. */
   private steps = 0;
   private saidGaveUp = false;
+  /** When `find` last sent the realm's locate word; 0 for a word that did not go. */
+  private askedAt = 0;
 
   constructor(
     private readonly parts: PlacingStepParts,
@@ -68,7 +71,7 @@ export class PlacingStep implements SessionModule {
    */
   locate(): void {
     const ask = this.parts.claims.askWhereIAm();
-    if ('refused' in ask && ask.refused === 'unavailable') this.take(false);
+    if ('refused' in ask && ask.refused === 'unavailable') this.take();
   }
 
   /**
@@ -79,7 +82,7 @@ export class PlacingStep implements SessionModule {
   locateForWalk(): boolean {
     const ask = this.parts.claims.askWhereIAm();
     if ('asked' in ask) return true;
-    return ask.refused === 'unavailable' && this.take(true);
+    return ask.refused === 'unavailable' && this.take(tuning().loop.maxLocates);
   }
 
   /**
@@ -87,7 +90,31 @@ export class PlacingStep implements SessionModule {
    * asked on every line while unplaced: at most `maxLocates` steps.
    */
   step(): void {
-    this.take(true);
+    this.take(tuning().loop.maxLocates);
+  }
+
+  /**
+   * The room found for a stopped lap's next try (`findingRoom`): the locate
+   * word, else up to `loop.retrySteps` steps, a budget of its own from
+   * `fresh`. A rest holds it only while health or mana is still coming back:
+   * a character sat down at full never stands by itself.
+   */
+  find(fresh: boolean): RoomFind {
+    if (fresh) this.reset();
+    const { tracker, claims, vocabulary, health } = this.parts;
+    const { vitals } = tracker.current;
+    if (vocabulary.locateWord !== null) {
+      if (fresh) this.askedAt = 'asked' in claims.askWhereIAm() ? Date.now() : 0;
+      return Date.now() - this.askedAt < tuning().loop.locateWaitMs ? 'going' : 'spent';
+    }
+    const seated = vitals.resting || vitals.meditating;
+    const margin = tuning().loop.resumeMarginWhenUncapped;
+    const rested = seated && !stillForEither(vitals, health(), true, margin);
+    const limit = tuning().loop.retrySteps;
+    if (this.take(limit, rested)) return 'going';
+    // A room too dark to read prints no exits, and waiting shows none.
+    const waits = this.steps < limit && !isBlinding(tracker.current.room.light);
+    return waits && this.holds(tracker.current, rested) ? 'waiting' : 'spent';
   }
 
   /** The character as published: placed, the budget starts over. */
@@ -105,17 +132,19 @@ export class PlacingStep implements SessionModule {
    * One step out of an unplaced room, where the realm has no locate word.
    * Paced by the arrival: a step whose room has not come back is waited for
    * up to `loop.locateWaitMs`, then counted as refused (a closed door) and
-   * another exit is tried. True while a step is on its way.
+   * another exit is tried. True while a step is on its way. `limit` is the
+   * most steps since the character was placed; `rested` lets one sat down
+   * with nothing left to recover stand up for it.
    */
-  private take(bounded: boolean): boolean {
+  private take(limit = Infinity, rested = false): boolean {
     const state = this.parts.tracker.current;
     if (placedByServer(state.room) || this.parts.vocabulary.locateWord !== null) return false;
-    if (this.holds(state)) return false;
+    if (this.holds(state, rested)) return false;
     const now = Date.now();
     const last = this.last;
     const sameRoom = last !== null && last.arrival === state.room.arrival;
     if (sameRoom && now - last.at < tuning().loop.locateWaitMs) return true;
-    if (bounded && this.steps >= tuning().loop.maxLocates) {
+    if (this.steps >= limit) {
       if (!this.saidGaveUp) {
         this.saidGaveUp = true;
         this.notice(t('session.loop.placingGaveUp', { steps: this.steps }));
@@ -169,10 +198,10 @@ export class PlacingStep implements SessionModule {
    * should take. A dark room printed no exits, and a light is coming
    * (`Holds.holdForLight`).
    */
-  private holds(state: CharacterState): boolean {
+  private holds(state: CharacterState, rested = false): boolean {
     if (state.phase !== 'in-game' || fightIsRunning(state)) return true;
     if (isBlinding(state.room.light)) return true;
-    if (state.vitals.resting || state.vitals.meditating) return true;
+    if (!rested && (state.vitals.resting || state.vitals.meditating)) return true;
     if (this.parts.tracker.pendingMoves > 0 || this.parts.recovery.restInFlight) return true;
     const margin = tuning().loop.resumeMarginWhenUncapped;
     return stillForEither(state.vitals, this.parts.health(), false, margin);

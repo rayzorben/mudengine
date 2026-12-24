@@ -33,6 +33,8 @@ import {
   type RouteStep
 } from '../../shared/world';
 import { PassageGate } from './PassageGate';
+import type { RoomHazards } from './RoomHazards';
+import { StopperKept } from './StopperKept';
 
 export interface RoomAheadParts {
   health: HealthConfig;
@@ -50,6 +52,7 @@ export interface RoomAheadParts {
   world():
     | Pick<WorldGraph, 'byId' | 'beyond' | 'itemsCasting' | 'spellById' | 'item' | 'spellOver'>
     | undefined;
+  hazards: Pick<RoomHazards, 'stoppersAlong' | 'hurtsHere'>;
   realmSpeed(): number;
   /** The moves sent and still unanswered: with any, the room stood in is not the one a line leaves. */
   pendingMoves(): number;
@@ -61,6 +64,7 @@ export class RoomAhead implements SessionModule {
   readonly wards: Wards;
   private readonly wear: StopperWear;
   private readonly gate: PassageGate;
+  private readonly kept: StopperKept;
   /** The rooms within `steps` that cast a spell, nearest first, for the room stood in. */
   private near: { from: RoomId; steps: number; rooms: RoomId[] } | null = null;
   /** The room a follower was last readied in, so one standing still is readied once. */
@@ -99,11 +103,16 @@ export class RoomAhead implements SessionModule {
       wearable: (room) => (this.passageOver(room)?.stoppers ?? []).map(({ name }) => name),
       lapStops: () => parts.lapStops()
     });
+    this.kept = new StopperKept({
+      hazards: parts.hazards,
+      spellOf: (room) => world()?.byId(room)?.spell
+    });
   }
 
   reset(): void {
     this.wear.reset();
     this.gate.reset();
+    this.kept.reset();
     this.near = null;
     this.followedInto = null;
   }
@@ -129,9 +138,13 @@ export class RoomAhead implements SessionModule {
     return { ...over, stoppers: wearableStoppers(over, (id) => world.item(id), wearer) };
   }
 
-  /** Whether the walk's next step may go into a timed passage, `steps` being what is left of it (`PassageGate`). */
+  /**
+   * Whether the walk may go on, `steps` being what is left of it: what stops a
+   * room's spell further on still carried (`StopperKept`), and its next step
+   * into a timed passage (`PassageGate`).
+   */
   passage(steps: readonly RouteStep[], state: CharacterState): PassageAhead {
-    return this.gate.ahead(steps, state);
+    return this.kept.ahead(steps, state) ?? this.gate.ahead(steps, state);
   }
 
   /** Whether a line the player is sending moves into a room that wants something first. */

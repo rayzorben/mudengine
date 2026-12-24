@@ -118,6 +118,8 @@ export interface WalkerEvents {
    * (Cretin drowned on the way to the Ice Jewel Cave, 2026-12-24).
    */
   passageAhead?(steps: readonly RouteStep[], state: CharacterState): PassageAhead;
+  /** What takes health in the room the character stands in, named, or null (`RoomHazards.hurtsHere`). */
+  roomHurts?(state: CharacterState): string | null;
   /**
    * Whether auto-combat will actually fight here (`AutoCombat.wouldFight`),
    * where the switches say only what could. A declined journey reads on and

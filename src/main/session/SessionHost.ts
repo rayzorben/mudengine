@@ -46,6 +46,7 @@ import type { LoadedExtension } from '../extensions/ExtensionLoader';
 import type { LayerWrite } from '../../shared/extensions';
 import { SessionManager } from './SessionManager';
 import { ArrivalReads, type ArrivalSources } from './ArrivalReads';
+import type { LegWorker } from './LegReads';
 import type { InternalConfig } from '../../shared/internal';
 import type { WorldGraph } from '../world/WorldGraph';
 import type { RealmLoreView } from '../../shared/lore';
@@ -233,6 +234,8 @@ export interface SessionHostOptions {
   fightsFor(id: SessionId): FightSink;
   /** This character's last kill of each monster, from its fight log; none known when absent. */
   killsFor?(id: SessionId): KillsOf;
+  /** Plans this character's long routes off the thread that reads the sockets; on it when absent. */
+  legPlannerFor?(id: SessionId): LegWorker['plan'];
   /** Where this character's walk has its rooms weighed and its monsters timed; no estimate when absent. */
   arrivalsFor?(id: SessionId): ArrivalSources;
   /** What each monster did to the character, beside its fights (todo 26); kept nowhere when absent. */
@@ -565,6 +568,7 @@ export class SessionHost {
     // Where what each room says is written down, opened once for the session.
     const descriptions = this.options.descriptionsFor?.(id);
     const floor = this.options.floorFor?.(id);
+    const legPlanner = this.options.legPlannerFor?.(id);
     const manager = new SessionManager(
       {
         /*
@@ -773,6 +777,14 @@ export class SessionHost {
         fights: alsoTold(this.options.fightsFor(id), (fight) => this.recap(id, fight)),
         harm: this.options.harmFor?.(id),
         kills: this.options.killsFor?.(id),
+        ...(legPlanner === undefined
+          ? {}
+          : {
+              legWorker: {
+                plan: legPlanner,
+                record: (message: string) => debug.action('route', message)
+              }
+            }),
         players: this.options.playersFor(id),
         spellLore: this.options.spellLoreFor?.(id),
         finds: this.options.findsFor?.(id),

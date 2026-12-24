@@ -694,7 +694,8 @@ tuning:
     # How long a heal proposal stays worth sending.
     healExpiresMs: 3000
 
-    # Long enough for the next status line to say whether the heal worked.
+    # How long before a party member is healed again: long enough for their bar
+    # to show the last heal. The character's own heals go once a round.
     healCooldownMs: 6000
 
     # How long a party member's @heal stands waiting for a cast. Past one
@@ -1659,6 +1660,14 @@ tuning:
     # way.
     retryAfterMs: 60000
 
+    # The most steps one of those tries takes to find a room the client lost,
+    # on a realm with no command that says where you are.
+    retrySteps: 12
+
+    # How long one of those tries may wait before it takes its steps, for
+    # health to come back or a fight to end. Past it the try is counted.
+    retryFindMs: 600000
+
   # Answering for an absent player; see `automation.afk` in the options file.
   afk:
     # How often one sender is told the player is away. A person who telepaths
@@ -2068,6 +2077,11 @@ tuning:
     # worker, and the panel waits for it while every character plays on. Most
     # reads end well inside this.
     routeReadMainMs: 50
+
+    # How long a way that was refused, and took longer than that to plan, is
+    # answered from memory when the same way is asked for again from the same
+    # room with the same inventory.
+    refusedLegMs: 300000
 
     # Converted realms kept on disk. Editing a realm leaves the old conversion
     # behind, which makes going back free and was unbounded until this.

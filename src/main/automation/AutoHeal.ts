@@ -63,9 +63,8 @@
  *   (`healManaFloor`, issue 11); a healer at empty is a healer that cannot
  *   heal the next one either.
  * - **Ask twice while the last cast is still in flight.** One proposal per
- *   target, coalesced, and not again for `tuning.spells.healCooldownMs` — a
- *   status line arrives several times a second under pressure and a `party`
- *   listing repeats.
+ *   target, coalesced, and one cast a round (`CastRound`); a member not again
+ *   for `tuning.spells.healCooldownMs`, since a `party` listing repeats.
  *
  * ## A member may ask
  *
@@ -550,13 +549,11 @@ export class AutoHeal implements SessionModule {
 
   /**
    * Whether this character's own heal goes once the round has a cast: on,
-   * under the floor, above the heal's mana floor, off its cooldown, with a
-   * spell it can pay for. The run reads it (`HealFirst`), so it says nothing and
+   * under the floor, above the heal's mana floor, with a spell it can pay for. The run reads it (`HealFirst`), so it says nothing and
    * keeps nothing; the round is the run's to ask.
    */
   selfHealDue(state: CharacterState): boolean {
-    if (!this.mayHeal(state) || !this.healsSelf() || this.coolingDown(SELF, this.now()))
-      return false;
+    if (!this.mayHeal(state) || !this.healsSelf()) return false;
     const share = this.selfFraction(state);
     if (share === null || share >= healFloor(this.config, state.inCombat)) return false;
     const pick = this.pick(state, 'self', this.deficit(state.vitals.hp, state.vitals.hpMax));
@@ -718,8 +715,15 @@ export class AutoHeal implements SessionModule {
     });
   }
 
-  /** A heal on this target left inside `healCooldownMs`. */
+  /**
+   * A heal on this member left inside `healCooldownMs`, so their bar may not
+   * show it yet. This character's own bar is on every prompt, and the round's
+   * one cast (`CastRound`) is what paces its heals: six seconds on top let a
+   * blessing take the round after, and Festus cast greater zeal at 14% health
+   * and died (2026-12-24).
+   */
   private coolingDown(key: string, at: number): boolean {
+    if (key === SELF) return false;
     const last = this.lastCastAt.get(key);
     return last !== undefined && at - last < tuning().spells.healCooldownMs;
   }
