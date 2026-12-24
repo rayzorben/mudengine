@@ -137,6 +137,27 @@ describe('a blessing in a fight', () => {
   });
 });
 
+/* The user, 2026-12-24, of the cross's swap: "it should only run this in off round". */
+describe('a swap for a bless item', () => {
+  it.each([true, false])('starts only in the off-round, with a fight running: %s', (fight) => {
+    fighting = fight;
+    const gate = gateOver();
+    // Before any round is seen there is nothing to time it to.
+    expect(gate.swapGoes('large silvery cross')).toBe(true);
+    round();
+    vi.advanceTimersByTime(1000);
+    expect(gate.swapGoes('large silvery cross')).toBe(true);
+    vi.advanceTimersByTime(3000);
+    expect(gate.swapGoes('large silvery cross')).toBe(false);
+    expect(gate.swapGoes('large silvery cross')).toBe(false);
+    expect(decisions).toHaveLength(1);
+    expect(decisions[0]).toMatchObject({ because: 'large silvery cross', acted: false });
+    vi.advanceTimersByTime(1056);
+    round();
+    expect(gate.swapGoes('large silvery cross')).toBe(true);
+  });
+});
+
 describe('the gate behind it', () => {
   it('is asked only once the round allows, and is told of the cast and the fumble', () => {
     const inner = { mayCast: vi.fn(() => true), noteCast: vi.fn(), noteFumbled: vi.fn() };

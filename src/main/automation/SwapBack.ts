@@ -91,10 +91,15 @@ export class SwapBack {
     );
   }
 
-  /** The two-hander an off-hand item needed off, from its `remove` until it is back; else null. */
-  get awaited(): AwaitedWeapon | null {
+  /**
+   * The two-hander an off-hand item needed off, from its `remove` until
+   * `state` has it back or the watch gives up; else null. Read off the state
+   * handed in, since auto-combat asks before `check` has seen the line that
+   * put the weapon back, and the next line can be a round away.
+   */
+  awaited(state: CharacterState): AwaitedWeapon | null {
     const armed = this.armed;
-    return armed?.hand === 'empties' && armed.begun
+    return armed?.hand === 'empties' && armed.begun && this.onItsWay(armed, state)
       ? { back: armed.back, bless: armed.bless }
       : null;
   }
@@ -127,18 +132,11 @@ export class SwapBack {
       if (!armed.inQueue()) this.armed = null;
       return;
     }
-    const held = heldWeapon(state.inventory.items);
-    const off = armed.kept.find(
-      (name) => !state.inventory.items.some((item) => item.equipped && sameItem(item.name, name))
-    );
-    if (armed.backSentAt === null) {
-      // Still on its way, behind whatever a fight queued first.
-      if (armed.inQueue()) return;
-    } else if (off === undefined) {
-      this.armed = null;
-      return;
-    } else if (this.now() - armed.backSentAt < tuning().spells.swapBackMs) return;
+    if (this.onItsWay(armed, state)) return;
     this.armed = null;
+    const off = leftOff(armed, state);
+    if (armed.backSentAt !== null && off === undefined) return;
+    const held = heldWeapon(state.inventory.items);
     const missing = off ?? armed.back;
     this.events.notice?.(
       armed.hand !== 'keeps' && missing === armed.back
@@ -151,4 +149,19 @@ export class SwapBack {
       'swap-back-check'
     );
   }
+
+  /** Whether what a begun swap took off is still coming: its commands queued, or sent and not worn yet. */
+  private onItsWay(armed: Armed, state: CharacterState): boolean {
+    // Behind whatever a fight queued first.
+    if (armed.backSentAt === null) return armed.inQueue();
+    if (leftOff(armed, state) === undefined) return false;
+    return this.now() - armed.backSentAt < tuning().spells.swapBackMs;
+  }
+}
+
+/** The first of what the swap took off that `state` does not have worn; undefined once all is. */
+function leftOff(armed: Armed, state: CharacterState): string | undefined {
+  return armed.kept.find(
+    (name) => !state.inventory.items.some((item) => item.equipped && sameItem(item.name, name))
+  );
 }

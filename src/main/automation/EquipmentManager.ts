@@ -62,7 +62,6 @@ import {
   withheldBy,
   type PlaceGearSources
 } from './PlaceGear';
-import type { AwaitedWeapon } from './SwapBack';
 import { WearRefused } from './WearRefused';
 
 /** What a weapon wanted for a fight asks of a bless item's swap. */
@@ -73,12 +72,6 @@ export interface BlessSwap {
    * where no swap had started.
    */
   yieldHand(): string | null;
-  /**
-   * The two-hander taken off for an off-hand item, while it is on its way
-   * back: the server wields no two-hander until that item is off again. Null
-   * where none is.
-   */
-  readonly weaponAwaited: AwaitedWeapon | null;
 }
 
 export interface EquipmentSources extends PlaceGearSources {
@@ -404,12 +397,6 @@ export class EquipmentManager implements SessionModule {
    */
   wieldFor(state: CharacterState, weapon: string, target: string): void {
     if (!this.enabled || state.inventory.listedAt === null) return;
-    // The attack asks again after its cooldown, with the swap's own weapon back in hand by then.
-    const awaited = this.sources.blessSwap().weaponAwaited;
-    if (awaited !== null) {
-      this.events.notice?.(t('automation.gear.reachWaits', { weapon, ...awaited }), SWAP);
-      return;
-    }
     if (!this.wieldInHand(state, weapon, 'combat', SWAP)) return;
     // A bless weapon's swap mid-way: the weapon it would put back is the one to come home.
     const swapped = this.sources.blessSwap().yieldHand();

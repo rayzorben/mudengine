@@ -152,6 +152,7 @@ import { BossFlags } from './BossFlags';
 import { NoEffect } from './NoEffect';
 import { AttackLast, type Reattack } from './AttackLast';
 import { DeathLook } from './DeathLook';
+import type { AwaitedWeapon } from './SwapBack';
 import type { FightFigures } from '../../shared/runPast';
 
 /**
@@ -233,6 +234,14 @@ export interface AutoCombatEvents extends AttackSpellEvents {
    * fight or to hit back, since a round fought is a round not walked.
    */
   moveOnly(): boolean;
+  /**
+   * The two-hander off for a bless item's `use`, until `state` has it back in
+   * hand (`AutoInvoke.weaponAwaited`), else null. Nothing here opens a fight
+   * or hits back meanwhile: `a devourer` with it off was answered `Your fists
+   * have no effect against this monster!` (Festus, 2026-12-24). Required, so
+   * a construction cannot leave it unread.
+   */
+  weaponAwaited(state: CharacterState): AwaitedWeapon | null;
   /** How many times faster than the server's clocks the realm runs (`RealmSpeed`); 1 where unread. */
   realmSpeed?(): number;
   /**
@@ -535,10 +544,15 @@ export class AutoCombat implements SessionModule {
   private readonly opened = new Map<string, number>();
   /**
    * The last attack the server said no to (`answeredNo`): the wait it ended
-   * still holds for that same command, so a refusal that changed nothing
-   * cannot be answered by sending it straight back.
+   * still holds for that same command from the same `hand`, so a refusal that
+   * changed nothing cannot be answered by sending it straight back.
    */
-  private refusedLast: { key: string; command: string; at: number } | null = null;
+  private refusedLast: {
+    key: string;
+    command: string;
+    hand: string | null;
+    at: number;
+  } | null = null;
   /** Whose attack went last: an answer to the player's is theirs (`answeredNo`). */
   private lastAttackBy: 'module' | 'player' = 'module';
 
@@ -1325,7 +1339,8 @@ export class AutoCombat implements SessionModule {
     const sent = this.sentAttack;
     if (state === null || focus === null || sent === null || this.lastAttackBy === 'player') return;
     if (named !== null && mobKey(named) !== focus) return;
-    this.refusedLast = { key: focus, command: sent.command, at: Date.now() };
+    const hand = weaponInHand(state);
+    this.refusedLast = { key: focus, command: sent.command, hand, at: Date.now() };
     this.opened.delete(focus);
     if (!this.acting || state.phase !== 'in-game' || this.events.onTheGround()) return;
     this.decide(state);
@@ -1412,7 +1427,14 @@ export class AutoCombat implements SessionModule {
       (who) => canBeFought(who) && !swinging.some((hit) => mobKey(hit.name) === mobKey(who.name))
     );
     // Nothing swinging is nothing to hit back at; `engage` has the room.
-    if (swinging.length === 0) return false;
+    const [hitting] = swinging;
+    if (hitting === undefined) return false;
+    // Said here, since `engage` would name its own reason first (Retaliate Only).
+    const unarmed = this.weaponOff(state);
+    if (unarmed !== null) {
+      this.decline(hitting.name, unarmed);
+      return true;
+    }
     // The fight already committed to is finished first, whoever swung last.
     const held = this.focusHere(state);
     if (held !== null) {
@@ -1884,11 +1906,19 @@ export class AutoCombat implements SessionModule {
     // A step is unanswered: this room is being left, and a fight opened into
     // it lands behind the character.
     if (this.movePending) return t('automation.combat.refusedMovePending');
+    const unarmed = this.weaponOff(state);
+    if (unarmed !== null) return unarmed;
     if (this.look.owed) return t('automation.combat.refusedLookOwed');
     // The player's cast is owed its answer, which a cast sent now would share (todo 131).
     const typed = this.spell.playerCastOwed;
     if (typed !== null) return t('automation.combat.refusedPlayerCast', { spell: typed });
     return null;
+  }
+
+  /** Why nothing swings while the weapon is off for a bless item's `use`, or null. */
+  private weaponOff(state: CharacterState): string | null {
+    const awaited = this.events.weaponAwaited(state);
+    return awaited === null ? null : t('automation.combat.refusedWeaponAwaited', { ...awaited });
   }
 
   /** Whether this room is the right size to fight in, `maxMobs` and `minMobs`, or why not. */
@@ -2517,6 +2547,7 @@ export class AutoCombat implements SessionModule {
       refused !== null &&
       refused.key === key &&
       refused.command === proposal.command &&
+      (state === null || refused.hand === weaponInHand(state)) &&
       now - refused.at < cooldown
     )
       return false;

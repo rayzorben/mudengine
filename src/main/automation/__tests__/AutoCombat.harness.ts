@@ -167,6 +167,7 @@ export function make(
       realmSpeed: () => speed,
       combatOn: () => true,
       moveOnly: () => false,
+      weaponAwaited: () => null,
       ...extra
     },
     spells ?? DEFAULT_CONFIG.automation.spells,

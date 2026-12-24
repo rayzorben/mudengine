@@ -2088,6 +2088,59 @@ describe('a weapon that cannot hurt the monster', () => {
     drain();
     expect(sent).toEqual(['a stone golem', 'a stone golem']);
   });
+
+  /*
+   * Festus, 2026-12-24 17:16:05: `Your fists have no effect against this
+   * monster!`, the greataxe back within the second, and no attack until the
+   * player pressed Enter eight seconds later.
+   */
+  it('attacks as soon as the hand changes, without waiting out the refused attack', () => {
+    const auto = reaching({ kind: 'unknown' });
+    auto.onCharacter(holding('club'));
+    drain();
+    auto.onBlock(block('attack-ineffective', { weapon: 'weapon', target: 'monster' }));
+    auto.onCharacter(holding('club'));
+    drain();
+    expect(sent).toEqual(['a stone golem']);
+    auto.onCharacter(holding('golden pike'));
+    drain();
+    expect(sent).toEqual(['a stone golem', 'a stone golem']);
+  });
+
+  /* The same evening: a two-hander off for the large silvery cross's `use`. */
+  it.each([
+    { doing: 'opens', engage: 'all' as const, attackers: [] },
+    { doing: 'hits back', engage: 'none' as const, attackers: ['stone golem'] }
+  ])('never $doing while the weapon is off for a bless item, and says why', (each) => {
+    const awaited = { back: 'greataxe', bless: 'large silvery cross' };
+    const auto = make(
+      combat({ engage: each.engage }),
+      true,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      {
+        weaponAwaited: (now) =>
+          now.inventory.items.some((item) => item.name === 'greataxe') ? null : awaited
+      }
+    );
+    const with_ = (weapon: string): CharacterState => {
+      const base = holding(weapon);
+      return { ...base, combat: { ...base.combat, attackers: each.attackers } };
+    };
+    auto.onCharacter(with_('large silvery cross'));
+    drain();
+    expect(sent).toEqual([]);
+    expect(refusals()).toEqual([
+      `stone golem — ${t('automation.combat.refusedWeaponAwaited', awaited)}`
+    ]);
+    // The line that has the weapon back is the one the attack goes on.
+    auto.onCharacter(with_('greataxe'));
+    drain();
+    expect(sent).toEqual(['a stone golem']);
+  });
 });
 
 /*

@@ -499,7 +499,8 @@ export function blessingsFor(
     slotOf: (name) => errands.gearSlotOf(name),
     selfDue: (state) => blessings.selfDue(state),
     charges,
-    fightHere: fighting
+    fightHere: fighting,
+    swapGoes: (item) => castGate.swapGoes(item)
   };
   return {
     blessings,

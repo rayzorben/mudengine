@@ -914,7 +914,7 @@ export class SessionManager {
         // The class row's `ClassStealth` or the race row's `RaceStealth` (issue 12); null never refuses.
         canHide: () => this.errands.canHide(),
         menacePlayer: (state) => this.errands.menacePlayer(state),
-        // The attack fought with, typed or chosen (todo 47).
+        weaponAwaited: (state) => this.invoke.weaponAwaited(state),
         attackWord: (target) => this.errands.words.attack([target]).verb,
         ...{ onTheGround, realmSpeed, combatOn, castStartOf: (s) => spellLore.castStartOf(s) },
         moveOnly: () => this.switches.combatPaused
@@ -2898,9 +2898,8 @@ export class SessionManager {
    * cooldown, a cure's thirty seconds, a lapsed `rest`); each refuses for
    * itself, so a quiet tick proposes nothing. Not here: `Blessings`, which owns
    * this clock; the walker, the loop, the rules, auto-combat and both escapes,
-   * which decide from a fact the wire delivers and would act twice on one
-   * event; shedding, searching and banking, driven by a listing. The order is
-   * the block path's, less those.
+   * which decide from a fact the wire delivers and would act twice on one event;
+   * shedding, searching and banking, driven by a listing. The block path's order.
    */
   private reconsider(behind: SettledBy = 'tick'): void {
     const state = this.acting();
@@ -2921,6 +2920,7 @@ export class SessionManager {
     this.heal.onCharacter(state);
     this.potions.onCharacter(state);
     this.cures.onCharacter(state);
+    if (!this.loops.runsThrough(state)) this.invoke.consider(state); // a swap held for the off-round
     const away = this.restAway.consider(state, this.recovery.wouldRest(state) && this.mayRest());
     if (away !== 'took-over' && this.mayRest()) this.restNow(state);
   }

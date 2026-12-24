@@ -2,12 +2,12 @@
  * A blessing in a fight goes in the off-round (the user, 2026-11-21). The
  * cast ends the attack (`*Combat Off*`) and the attack is sent again behind
  * it, so one sent just before a round can leave that attack late for the
- * round. Cretin's mageshield went 1.0 s before a round and 0.35 s before
- * another. In a fight the cast waits for the round's blows and goes in the
- * first `spells.blessOffRoundShare` of the round after them
- * (`blessGoesNow`); out of a fight, or before any round is seen, it is not
- * timed. A hold is one `SafetyDecision` a round. See `mudengine-automation` ›
- * parts/recovery.md › *A blessing in a fight goes in the off-round*.
+ * round. In a fight the cast waits for the round's blows and goes in the
+ * first `spells.blessOffRoundShare` of the round after them (`blessGoesNow`).
+ * A swap that puts a bless item on for its `use` starts only in that stretch,
+ * out of a fight too (`swapGoes`; the user, 2026-12-24). Neither is timed
+ * before a round is seen. See `mudengine-automation` › parts/recovery.md ›
+ * *A blessing in a fight goes in the off-round*.
  */
 import { t } from '../app/i18n';
 import { tuning } from '../app/tuning';
@@ -17,13 +17,13 @@ import type { CastGate } from '../../shared/spellcraft';
 import type { RoundClock } from './RoundClock';
 
 export interface BlessRoundEvents {
-  /** A blessing held for the round, said once a round. */
+  /** A blessing or a swap held for the round, each said once a round. */
   decided?(decision: SafetyDecision): void;
 }
 
 export class BlessRound implements CastGate {
-  /** The round a hold was last said for, so a hold is said once for each round waited for. */
-  private saidFor: number | null = null;
+  /** The round each hold was last said for, so it is said once for each round waited for. */
+  private readonly saidFor = new Map<string, number>();
 
   constructor(
     /** The one heal, blessing or cure a round (`CastRound`), asked once the round allows. */
@@ -47,22 +47,25 @@ export class BlessRound implements CastGate {
     this.inner.noteFumbled();
   }
 
+  /** Whether a swap for `item`'s `use` may start now, in a fight or out. */
+  swapGoes(item: string): boolean {
+    return !this.late(item, t('automation.blessRound.swapHeld'));
+  }
+
   private held(spell: string): boolean {
-    if (!this.fighting()) return false;
+    return this.fighting() && this.late(spell, t('automation.blessRound.held'));
+  }
+
+  /** Whether the off-round is over, which `refused` says of `because`. */
+  private late(because: string, refused: string): boolean {
     const now = this.now();
     const next = this.rounds.next(now);
     if (!next.known) return false;
     const share = tuning().spells.blessOffRoundShare;
     if (blessGoesNow(now - next.seenAt, next.at - now, next.periodMs, share)) return false;
-    if (this.saidFor !== next.at) {
-      this.saidFor = next.at;
-      this.events.decided?.({
-        at: now,
-        action: 'cast',
-        because: spell,
-        acted: false,
-        refused: t('automation.blessRound.held')
-      });
+    if (this.saidFor.get(refused) !== next.at) {
+      this.saidFor.set(refused, next.at);
+      this.events.decided?.({ at: now, action: 'cast', because, acted: false, refused });
     }
     return true;
   }

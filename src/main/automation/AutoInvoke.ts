@@ -65,6 +65,8 @@ export interface InvokeSources extends BlessingRealm, WornReads, BlessingsDue {
   charges: Pick<ChargeLedger, 'usesLeft' | 'lookOnce' | 'used'>;
   /** A fight running, asked for or still swinging, on the state at the send (`fightHere`). */
   fightHere(): boolean;
+  /** Whether a swap for `item` may start now: only in the off-round (`BlessRound.swapGoes`). */
+  swapGoes(item: string): boolean;
 }
 
 /** Where a refusal to use an item is said, and a fighting weapon not put back. */
@@ -261,8 +263,8 @@ export class AutoInvoke implements SessionModule {
   }
 
   /** The two-hander on its way back into the hand after an off-hand item's `use`, or null. */
-  get weaponAwaited(): AwaitedWeapon | null {
-    return this.swapBack.awaited;
+  weaponAwaited(state: CharacterState): AwaitedWeapon | null {
+    return this.swapBack.awaited(state);
   }
 
   /**
@@ -286,11 +288,12 @@ export class AutoInvoke implements SessionModule {
    * A bless weapon in the pack: wielded, used, and the fighting weapon (and a
    * two-hander's off-hand) put back. Bless armour in the pack: worn, used,
    * and what was in its slot, or the two-hander it needed off, put back on. In
-   * one band so nothing of this module's comes between. The rest are dropped
-   * with a first that is (a fight, the round's cast spent, expired); once the
-   * first has gone what puts the kit back always follows, since the swap-back
-   * is what must not be lost. A fight drops a `use` still waiting only where
-   * the item went straight on. False where there is nothing to swap.
+   * one band so nothing of this module's comes between. It starts only in the
+   * off-round. The rest are dropped with a first that is (a fight, the
+   * off-round over, the round's cast spent, expired); once the first has gone
+   * they all follow, the `use` included, fight or not. A `use` the server
+   * refuses for the round's cast is asked again next round (`onBlock`).
+   * False where there is nothing to swap.
    */
   private swap(name: string, found: Offer, state: CharacterState, now: number): boolean {
     // A fight running or asked for (`aa` unanswered) is a fight: never swap into one.
@@ -309,7 +312,8 @@ export class AutoInvoke implements SessionModule {
       : putBack === null
         ? t('automation.invoke.wearReason', { item: name, spell })
         : t('automation.invoke.wearBackReason', { item: name, spell, back: putBack });
-    const wanted = (): boolean => !this.sources.fightHere() && this.gate.mayCast(spell);
+    const wanted = (): boolean =>
+      !this.sources.fightHere() && this.sources.swapGoes(name) && this.gate.mayCast(spell);
     let started = false;
     const last = commands.length - 1;
     const stepKey = (index: number, command: string): string => `${key}${index}:${command}`;
@@ -324,12 +328,12 @@ export class AutoInvoke implements SessionModule {
     const firstWillGo = (): boolean =>
       this.queue.queued((intent) => intent.coalesceKey === firstKey) && wanted();
     /*
-     * Another item came off first (the two-hander, one of two rings): the whole
-     * swap goes once that has, fight or not. Dropped for a roper walking in, the
-     * `wear` and `use` left `remove large silvery cross` to go for a cross never
-     * put on, and no light in a dark room (Festus, 2026-12-23).
+     * Once the first has gone neither a fight nor the gate is asked again. The
+     * gate says no in the middle of a chunk (`CastRound.mayCast`), which the
+     * queue takes as no for good: the cross went on and off with no `use`
+     * between, twice in a minute, and no light (Festus, 2026-12-24 17:16:05).
      */
-    const seenThrough = useAt > 1;
+    const goes = (): boolean => started || firstWillGo();
     const steps = commands.map((command, index): Intent => {
       const step = {
         command,
@@ -357,19 +361,15 @@ export class AutoInvoke implements SessionModule {
         const cast = gatedCast(this.gate, spell, () => this.used(name, found), 'own');
         return {
           ...step,
-          ...(seenThrough ? {} : { expiresAt }),
           ...cast,
-          stillWanted: () => {
-            if (!started) return firstWillGo();
-            return seenThrough ? cast.stillWanted() : wanted();
-          },
+          stillWanted: goes,
           onSent: () => {
             cast.onSent();
             backSent();
           }
         };
       }
-      return { ...step, stillWanted: () => started || firstWillGo(), onSent: backSent };
+      return { ...step, stillWanted: goes, onSent: backSent };
     });
     const [first, ...rest] = steps;
     if (first === undefined) return false;

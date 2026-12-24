@@ -10,6 +10,7 @@ import type { SafetyDecision } from '../../../shared/automation';
 import type { BlockType } from '../../../shared/blocks';
 import { blockOf } from '../../../shared/__tests__/blocks';
 import type { DecisionKind } from '../../../shared/decisionSettings';
+import type { CastGate } from '../../../shared/spellcraft';
 
 const automation: AutomationConfig = {
   ...DEFAULT_CONFIG.automation,
@@ -72,6 +73,7 @@ const sources = (over: Partial<InvokeSources> = {}): InvokeSources => ({
   slotOf: () => null,
   selfDue: () => [],
   fightHere: () => false,
+  swapGoes: () => true,
   charges: { usesLeft: () => null, lookOnce: () => undefined, used: () => undefined },
   ...over
 });
@@ -286,10 +288,18 @@ describe('asking a carried item for its blessing', () => {
    */
   describe('bless armour in the pack', () => {
     const HORN: WorldItem = { ...LONGSWORD, name: 'engraved warhorn', kind: 'armour' };
-    const horn = (slots: Record<string, string>, over: Partial<InvokeSources> = {}): AutoInvoke =>
-      run({ itemsNamed: named(() => HORN), slotOf: (name) => slots[name] ?? null, ...over }, true, [
-        'engraved warhorn'
-      ]);
+    const horn = (
+      slots: Record<string, string>,
+      over: Partial<InvokeSources> = {},
+      gate?: CastGate
+    ): AutoInvoke =>
+      new AutoInvoke(
+        { invokeItems: true, invokeWith: ['engraved warhorn'] },
+        true,
+        queue,
+        sources({ itemsNamed: named(() => HORN), slotOf: (name) => slots[name] ?? null, ...over }),
+        gate
+      );
 
     it('wears it, uses it and wears what was in its slot again', () => {
       horn({ 'engraved warhorn': 'Worn', 'onyx emblem': 'Worn', 'star helm': 'Head' }).consider(
@@ -378,15 +388,76 @@ describe('asking a carried item for its blessing', () => {
 
       it('finishes when a fight wants the hand, and says the weapon is awaited until it is back', () => {
         const invoke = horn(slots, twoHander);
-        expect(invoke.weaponAwaited).toBeNull();
+        const axeOff = state({}, [carried('greataxe', false), carried('engraved warhorn')]);
+        const awaited = { back: 'greataxe', bless: 'engraved warhorn' };
+        expect(invoke.weaponAwaited(axeOff)).toBeNull();
         invoke.consider(state({}, pack));
-        expect(invoke.weaponAwaited).toEqual({ back: 'greataxe', bless: 'engraved warhorn' });
+        expect(invoke.weaponAwaited(axeOff)).toEqual(awaited);
         expect(invoke.yieldHand()).toBeNull();
         vi.advanceTimersByTime(200);
         expect(sent.at(-1)).toBe('wear greataxe');
-        invoke.consider(state({}, pack));
-        expect(invoke.weaponAwaited).toBeNull();
+        // Sent and not read yet; then the line that has it back, before `consider` sees that line.
+        expect(invoke.weaponAwaited(axeOff)).toEqual(awaited);
+        expect(invoke.weaponAwaited(state({}, pack))).toBeNull();
       });
+
+      /*
+       * Festus, 2026-12-24 17:16:05: the gate says no in the middle of a chunk,
+       * and the `use` was dropped between the cross's `wear` and `remove`.
+       */
+      it('sends the use whatever the cast gate says once the weapon is off', () => {
+        let open = true;
+        queue.dispose();
+        queue = new CommandQueue(
+          { ...automation, pacing: { window: 1, minGapMs: 0, ackTimeoutMs: 1000 } },
+          { send: (command) => sent.push(command) }
+        );
+        const gate = { mayCast: () => open, noteCast: vi.fn(), noteFumbled: vi.fn() };
+        const invoke = horn(slots, twoHander, gate);
+        invoke.consider(state({}, pack));
+        expect(sent).toEqual(['remove greataxe']);
+        open = false;
+        vi.advanceTimersByTime(10_000);
+        expect(sent).toEqual([
+          'remove greataxe',
+          'wear engraved warhorn',
+          'use engraved warhorn',
+          'remove engraved warhorn',
+          'wear greataxe'
+        ]);
+      });
+
+      it('starts only in the off-round, and asks again in the next', () => {
+        let offRound = false;
+        const invoke = horn(slots, { ...twoHander, swapGoes: () => offRound });
+        invoke.consider(state({}, pack));
+        vi.advanceTimersByTime(200);
+        expect(sent).toEqual([]);
+        offRound = true;
+        invoke.consider(state({}, pack));
+        vi.advanceTimersByTime(200);
+        expect(sent).toHaveLength(5);
+      });
+
+      /* The round's cast already spent, or the roll failed: the whole swap again, well inside `blessRetryMs`. */
+      it.each(['spell-refused', 'spell-failed'] as const)(
+        'swaps again next round when the use is answered with %s',
+        (answer) => {
+          const invoke = horn(slots, twoHander);
+          invoke.consider(state({}, pack));
+          vi.advanceTimersByTime(200);
+          expect(sent).toHaveLength(5);
+          invoke.consider(state({}, pack));
+          vi.advanceTimersByTime(200);
+          expect(sent).toHaveLength(5);
+          invoke.onBlock(blockOf(answer, '', { spell: 'weapon major bless' }, 0), state({}, pack));
+          invoke.consider(state({}, pack));
+          // No prompt answers here, so the full window waits out `ackTimeoutMs`.
+          vi.advanceTimersByTime(2000);
+          expect(sent).toHaveLength(10);
+          expect(sent[7]).toBe('use engraved warhorn');
+        }
+      );
 
       /* One command a prompt, so the fight comes with only the `remove` gone. */
       it('finishes the whole swap when a fight comes after the weapon is off', () => {
@@ -512,6 +583,52 @@ describe('asking a carried item for its blessing', () => {
     run().consider(state({}, pack));
     vi.advanceTimersByTime(200);
     expect(sent).toHaveLength(3);
+  });
+
+  /* A bless weapon went straight into the hand, and one of two rings: each `use` goes as the cross's does. */
+  it.each([
+    {
+      shape: 'a bless weapon',
+      pack: [{ ...carried('broadsword'), slot: 'Weapon Hand' }],
+      slot: null,
+      expected: ['wear shimmering longsword', 'use shimmering longsword', 'wear broadsword']
+    },
+    {
+      shape: 'one of two rings',
+      pack: [carried('gold ring'), carried('jade ring')],
+      slot: 'Finger',
+      expected: [
+        'remove gold ring',
+        'wear shimmering longsword',
+        'use shimmering longsword',
+        'remove shimmering longsword',
+        'wear gold ring'
+      ]
+    }
+  ])('finishes the swap of $shape with a fight come and the gate shut', (each) => {
+    let shut = false;
+    queue.dispose();
+    queue = new CommandQueue(
+      { ...automation, pacing: { window: 1, minGapMs: 0, ackTimeoutMs: 1000 } },
+      { send: (command) => sent.push(command) }
+    );
+    const kind = each.slot === null ? 'weapon' : 'armour';
+    const invoke = new AutoInvoke(
+      { invokeItems: true, invokeWith: CHOSEN },
+      true,
+      queue,
+      sources({
+        itemsNamed: named(() => ({ ...LONGSWORD, kind })),
+        slotOf: () => each.slot,
+        fightHere: () => shut
+      }),
+      { mayCast: () => !shut, noteCast: vi.fn(), noteFumbled: vi.fn() }
+    );
+    invoke.consider(state({}, [...each.pack, carried('shimmering longsword', false)]));
+    expect(sent).toEqual(each.expected.slice(0, 1));
+    shut = true;
+    vi.advanceTimersByTime(10_000);
+    expect(sent).toEqual(each.expected);
   });
 
   /*

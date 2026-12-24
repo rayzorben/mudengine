@@ -139,7 +139,7 @@ beforeEach(() => {
     slotOf: (name) => ITEMS[name]?.slot ?? null,
     handsOf: () => 1,
     opensWithBackstab: () => false,
-    blessSwap: () => ({ yieldHand: () => null, weaponAwaited: null }),
+    blessSwap: () => ({ yieldHand: () => null }),
     exposureAt: () => ({ hits: {}, from: {}, roomSpell: null }),
     passageStoppers: () => [],
     weighing: () => ({ weights: DEFAULT_GEAR_WEIGHTS, casts: true, sneaks: false }),

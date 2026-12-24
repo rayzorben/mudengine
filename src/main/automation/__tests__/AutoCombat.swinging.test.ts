@@ -613,6 +613,7 @@ describe('a verb the realm refuses', () => {
       onTheGround: () => down,
       combatOn: () => true,
       moveOnly: () => false,
+      weaponAwaited: () => null,
       realmSpeed: () => speed
     });
     const rat = state({
