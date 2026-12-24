@@ -5824,18 +5824,22 @@ function statedSysGo(
 }
 
 /**
- * `automation.movement.askPortals` and `portalsWithoutAsking` into every file
- * that states `movement:` without them, after `sysGo`, on and empty, with the
- * template's comments (issue 29, 2026-12-23).
+ * `automation.movement.avoidVortex` and `portalsWithoutAsking` into every file
+ * that states `movement:` without them, after `sysGo`, off and empty, with the
+ * template's comments (issue 29, 2026-12-23). `askPortals`, which ae15f8165
+ * wrote and Ray's two answers replaced the same day, goes first.
  */
 function statedThePortalAsk(
   home: Home,
   note: (message: string) => void,
   template: string | undefined
 ): void {
+  retireSetting(home, MOVEMENT_BLOCK, 'askPortals', (file) =>
+    note(t('notices.migration.askPortalsWent', { file }))
+  );
   const d = DEFAULT_CONFIG.automation.movement;
   const stated = stateKeysIn(home, template, MOVEMENT_BLOCK, 'sysGo', [
-    ['askPortals', d.askPortals],
+    ['avoidVortex', d.avoidVortex],
     ['portalsWithoutAsking', d.portalsWithoutAsking]
   ]);
   if (stated.length === 0) return;

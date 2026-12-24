@@ -1217,6 +1217,11 @@ export const Invoke = {
    * *Don't ask again* (issue 29). Added to the list in effect, said in the console.
    */
   goThroughPortals: 'settings:portal-passes',
+  /**
+   * *Disable routes through vortex* on the route panel (issue 29): turns on
+   * this character's `automation.movement.avoidVortex`, said in the console.
+   */
+  avoidVortexes: 'settings:avoid-vortexes',
   deleteServer: 'settings:delete-server',
   /**
    * Files one loop in one scope's directory, from the Loops modal.
@@ -1946,6 +1951,8 @@ export interface IpcApi {
   setAutoSell(session: SessionId, item: string, keep: number | null): Promise<string | null>;
   /** Adds portals this character goes through without asking. See `Invoke.goThroughPortals`. */
   goThroughPortals(session: SessionId, portals: PortalPass[]): Promise<string | null>;
+  /** Turns on *Do not use vortex or NPP* for this character. See `Invoke.avoidVortexes`. */
+  avoidVortexes(session: SessionId): Promise<string | null>;
   /** Sets Run or Rest, a fraction of health, in a character's own file; the refusal or null. */
   setThreshold(session: SessionId, which: HudThreshold, value: number): Promise<string | null>;
   /** What the sane defaults would change for this character, or why there is nothing to show. */

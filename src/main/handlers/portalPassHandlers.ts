@@ -1,7 +1,8 @@
 /**
- * The route panel's *Don't ask again* (issue 29): portals added to this
- * character's `automation.movement.portalsWithoutAsking`
- * (`SettingsEditor.goThroughPortals`). The payload is parsed at the boundary,
+ * The route panel's two answers to a vortex (issue 29): *Use this vortex and
+ * remember* adds it to this character's `automation.movement.portalsWithoutAsking`
+ * (`SettingsEditor.goThroughPortals`), and *Disable routes through vortex* turns
+ * on `automation.movement.avoidVortex`. The payload is parsed at the boundary,
  * and the change and any refusal are said in the console.
  */
 import { portalPasses, type PortalPass } from '../../shared/portals';
@@ -20,6 +21,8 @@ export interface PortalPassHandlerDeps {
   ): EditResult;
   /** The list in effect for a character, which may be the global one. */
   passes(session: SessionId): readonly PortalPass[];
+  /** Turns on `automation.movement.avoidVortex` in the character's file. */
+  avoidVortexes(session: SessionId): EditResult;
   notice(payload: Notice): void;
 }
 
@@ -27,6 +30,7 @@ export function handlePortalPasses({
   transport,
   goThroughPortals,
   passes,
+  avoidVortexes,
   notice
 }: PortalPassHandlerDeps): void {
   transport.handle(Invoke.goThroughPortals, (_caller, session: unknown, portals: unknown) => {
@@ -44,6 +48,17 @@ export function handlePortalPasses({
       return result.error;
     }
     notice({ session, message: t('app.portals.passed', { portalList }) });
+    return null;
+  });
+
+  transport.handle(Invoke.avoidVortexes, (_caller, session: unknown) => {
+    if (typeof session !== 'string') return t('app.profiles.noSuchCharacter');
+    const result = avoidVortexes(session);
+    if (!result.ok) {
+      notice({ session, message: t('app.portals.avoidNotSaved', { error: result.error }) });
+      return result.error;
+    }
+    notice({ session, message: t('cards.route.portal.off') });
     return null;
   });
 }

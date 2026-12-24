@@ -15302,42 +15302,128 @@ button.gear-tile[data-missing='true'] {
   font-weight: 600;
 }
 
-/* The question under the way: its portals, the tick Walk waits on, and the way around. */
-.route-portal-ask {
-  background: color-mix(in srgb, var(--mark-portal) var(--tone), var(--ink-raised));
-  border-radius: var(--r-card);
-  margin-block: 4px 8px;
-  padding: 10px 12px;
-}
-
-.route-portal-head {
+/* VORTEX across the top of the card, the first thing on it read (Ray, 2026-12-23). */
+.route-way-vortex {
   align-items: center;
-  color: var(--text-hi);
+  align-self: stretch;
+  background: var(--mark-portal);
+  border-radius: var(--r-card) var(--r-card) 0 0;
+  color: var(--on-mark-portal);
   display: flex;
-  font-weight: 600;
+  font-size: var(--font-micro);
+  font-weight: 800;
   gap: 6px;
-  grid-column: 1 / -1;
+  letter-spacing: 0.08em;
+  margin: -8px -12px 4px;
+  padding: 4px 12px;
+  text-transform: uppercase;
 }
 
-.route-portal-head .icon {
-  color: var(--mark-portal);
+/* The question under the way: the vortex said big, its facts, and the two answers. */
+.route-vortex-ask {
+  background: color-mix(in srgb, var(--mark-portal) var(--tone-strong), var(--ink-raised));
+  border-radius: var(--r-card);
+  display: grid;
+  gap: 10px;
+  margin-block: 4px 8px;
+  padding: 12px 14px;
 }
 
-.route-portal-tick {
+.route-vortex-head {
   align-items: center;
-  color: var(--text-hi);
   display: flex;
-  gap: 8px;
-  grid-column: 1 / -1;
+  gap: 12px;
 }
 
-.route-portal-tick[data-keep] {
+.route-vortex-head strong {
+  color: var(--text-hi);
+  display: block;
+  font-size: 1.15em;
+}
+
+.route-vortex-head small,
+.route-vortex-answers small {
+  display: block;
+  font-size: var(--font-micro);
+}
+
+.route-vortex-mark {
+  align-items: center;
+  background: var(--mark-portal);
+  border-radius: var(--r-card);
+  color: var(--on-mark-portal);
+  display: flex;
+  flex: 0 0 auto;
+  height: 40px;
+  justify-content: center;
+  width: 40px;
+}
+
+.route-vortex-mark .icon {
+  height: 24px;
+  width: 24px;
+}
+
+.route-vortex-facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding-left: 52px;
+}
+
+.route-vortex-facts span {
+  background: color-mix(in srgb, var(--ink-void) 40%, transparent);
+  border-radius: var(--r-chip);
+  color: var(--text-hi);
+  padding: 2px 8px;
+}
+
+.route-vortex-answers {
+  display: grid;
+  gap: 10px;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  padding-left: 52px;
+}
+
+.route-vortex-answers button {
+  align-items: flex-start;
+  border: 0;
+  border-radius: var(--r-card);
+  display: flex;
+  gap: 10px;
+  height: auto;
+  padding: 10px 12px;
+  text-align: left;
+}
+
+.route-vortex-take {
+  background: var(--mark-portal);
+  color: var(--on-mark-portal);
+}
+
+.route-vortex-avoid {
+  background: var(--ink-raised);
+  color: var(--text-hi);
+}
+
+.route-vortex-avoid small {
   color: var(--text-lo);
 }
 
-.route-portal-tick input {
-  accent-color: var(--mark-portal);
-  flex: 0 0 auto;
+/* After Disable routes through vortex: said once, beside the way around. */
+.route-vortex-off {
+  align-items: center;
+  background: color-mix(in srgb, var(--mark-portal) var(--tone), var(--ink-raised));
+  border-radius: var(--r-card);
+  color: var(--text-hi);
+  display: flex;
+  gap: 8px;
+  margin-block: 4px 8px;
+  padding: 8px 12px;
+}
+
+.route-vortex-off .icon {
+  color: var(--mark-portal);
 }
 
 .route-way-closed {

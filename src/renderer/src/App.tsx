@@ -468,7 +468,7 @@ export default function App() {
   const {
     searchRooms,
     walkRoute,
-    passPortals,
+    vortex,
     collectThenWalk,
     loadMap,
     loadRoomBrief,
@@ -1330,7 +1330,7 @@ export default function App() {
         joining={routeJoining}
         routeView={config.ui.routeView}
         onWalk={walkRoute}
-        onPassPortals={passPortals}
+        vortex={vortex}
         open={routeOpen}
         search={routeSearch}
       />

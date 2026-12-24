@@ -1084,6 +1084,7 @@ export class Errands implements SessionModule {
       perception: state.progress.perception,
       family: this.serverFamily,
       sysGo: sysGoWaysOf(this.serverFamily, movement.sysGo),
+      noVortex: movement.avoidVortex,
       // Only where the source that states the timers is this server's (todo 62's open question).
       ...(this.serverFamily === 'greatermud'
         ? {

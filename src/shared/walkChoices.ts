@@ -66,11 +66,12 @@ export interface MovementChoices {
    */
   sysGo: boolean;
   /**
-   * The route panel asks before a way the player presses goes through a room
-   * portal (issue 29), and a `@goto` through one is refused. On.
+   * *Do not use vortex or NPP* (issue 29): no route goes through a vortex or
+   * into or out of the Negative Power Plane, loops and errands included
+   * (`Traveller.noVortex`). Off, as shipped: the route panel asks before one.
    */
-  askPortals: boolean;
-  /** The portals asked about that this character goes through without asking. */
+  avoidVortex: boolean;
+  /** The vortexes this character goes through without being asked. */
   portalsWithoutAsking: PortalPass[];
 }
 
@@ -100,7 +101,7 @@ export const DEFAULT_MOVEMENT_CHOICES: MovementChoices = {
   chanceTries: 3,
   fareShare: 10,
   sysGo: false,
-  askPortals: true,
+  avoidVortex: false,
   portalsWithoutAsking: []
 };
 
@@ -146,7 +147,7 @@ export function movementChoices(raw: Record<string, unknown>): MovementChoices {
     chanceTries: whole('chanceTries'),
     fareShare: whole('fareShare'),
     sysGo: bool(raw['sysGo'], d.sysGo),
-    askPortals: bool(raw['askPortals'], d.askPortals),
+    avoidVortex: bool(raw['avoidVortex'], d.avoidVortex),
     portalsWithoutAsking: portalPasses(raw['portalsWithoutAsking'])
   };
 }

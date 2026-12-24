@@ -22,6 +22,7 @@ export interface ShownRealmInputs {
     | 'searchRooms'
     | 'walkRoute'
     | 'goThroughPortals'
+    | 'avoidVortexes'
     | 'collectThenWalk'
     | 'localMap'
     | 'roomBrief'
@@ -47,9 +48,15 @@ export function useShownRealm({ api, session }: ShownRealmInputs) {
     (route: Route, run: boolean) => api.walkRoute(session, route, run),
     [api, session]
   );
-  /** The route panel's *Don't ask again*: portals this character goes through unasked (issue 29). */
-  const passPortals = useCallback(
-    (portals: PortalPass[]) => void api.goThroughPortals(session, portals),
+  /**
+   * The route panel's two answers to a vortex (issue 29): the vortexes this
+   * character goes through unasked, and *Do not use vortex or NPP* turned on.
+   */
+  const vortex = useMemo(
+    () => ({
+      pass: (portals: PortalPass[]) => void api.goThroughPortals(session, portals),
+      avoid: () => api.avoidVortexes(session)
+    }),
     [api, session]
   );
   /** *Collect it first*, from the route panel, for every item the way names (todo 07). */
@@ -118,7 +125,7 @@ export function useShownRealm({ api, session }: ShownRealmInputs) {
   return {
     searchRooms,
     walkRoute,
-    passPortals,
+    vortex,
     collectThenWalk,
     loadMap,
     loadRoomBrief,

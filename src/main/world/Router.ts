@@ -75,6 +75,7 @@ import {
   type WorldExit,
   type WorldRoom
 } from '../../shared/world';
+import { isVortexOrPlane } from '../../shared/portals';
 import type { SpellWard } from '../../shared/spellWard';
 import type { SysGoWay } from '../../shared/sysGo';
 import { SysGoWays } from './navigation/sysGoWays';
@@ -415,6 +416,8 @@ export interface Traveller {
    * `search`'s exit loop; that asker leaves item landings and `sys go` out itself.
    */
   unsaid?: ReadonlySet<string>;
+  /** *Do not use vortex or NPP* (`movement.avoidVortex`, issue 29): no portal `isVortexOrPlane` reads as one. */
+  noVortex?: boolean;
   /**
    * Edges of the plan a *different* way is being asked for, as `from|to`
    * room ids — priced `prices.anotherWayPenalty` times over rather than
@@ -1600,6 +1603,14 @@ export class Router {
    */
   portalsFrom(id: RoomId): readonly PortalExit[] {
     return this.portals.get(id) ?? [];
+  }
+
+  /** Whether a portal from `from` to `to` is a vortex or the Negative Power Plane's (`Traveller.noVortex`). */
+  private vortexWay(from: RoomId, exit: WorldExit | PortalExit, to: RoomId): boolean {
+    if (exit.direction !== 'portal') return false;
+    const saidIn = this.rooms.get(from)?.name;
+    const lands = this.rooms.get(to)?.name;
+    return (exit.requirement?.commands ?? []).some((said) => isVortexOrPlane(said, saidIn, lands));
   }
 
   /**
@@ -3560,6 +3571,9 @@ export class Router {
         // only while it is answering *is there another way*. See `avoid`.
         if (traveller.avoid !== undefined && traveller.avoid.has(flat.ids[next]!)) continue;
         if (traveller.avoidEdges?.has(`${currentId}|${exit.direction}`) === true) continue;
+        if (traveller.noVortex === true && this.vortexWay(currentId, exit, flat.ids[next]!)) {
+          continue;
+        }
 
         const price = this.stepCost(pricing, currentId, exit, next);
         if (price === null) continue;

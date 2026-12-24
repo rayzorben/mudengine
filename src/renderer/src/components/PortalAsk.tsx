@@ -1,66 +1,95 @@
 import Icon from './Icon';
 import { keepFocus } from '../lib/focus';
 import { t } from '../lib/i18n';
-import { joinNames } from '@shared/values';
-import type { RoutePortal } from '@shared/portals';
+import { saysVortex, type RoutePortal } from '@shared/portals';
 
 /**
- * A way through a room portal the character asks about (issue 29: a player
- * kept walking into the vortex without seeing it on the way): each portal
- * named with its step and where it lands, one tick that agrees to them, and
- * one that stops asking about them. Walk, Run and Enter stay off until the
- * first is ticked (`RoutePanel`). Where the panel planned the way around the
- * portal, a press puts it on screen. Tonal, as `FareAsk` is.
+ * A way through a vortex or the Negative Power Plane (issue 29: a player kept
+ * walking into the vortex without seeing it), said big, with its two answers
+ * (Ray picked the two-button mockup, 2026-12-23): *Use this vortex and
+ * remember* walks it and stops asking about these vortexes; *Disable routes
+ * through vortex* turns on *Do not use vortex or NPP* and plans the room
+ * again. Walk, Run and Enter wait for one of them (`RoutePanel`).
  */
 export default function PortalAsk({
   portals,
-  agreed,
-  onAgree,
-  keep,
-  onKeep,
+  stepCount,
   roundSteps,
-  onRound
+  onTake,
+  onAvoid
 }: {
   portals: readonly RoutePortal[];
-  agreed: boolean;
-  onAgree(on: boolean): void;
-  /** Whether *Don't ask again* is ticked. */
-  keep: boolean;
-  onKeep(on: boolean): void;
-  /** The steps of the way around the portal; null where none was planned, or it is on screen. */
+  /** The steps of the way on screen. */
+  stepCount: number;
+  /** The steps of the way around the vortex; null where none was planned. */
   roundSteps: number | null;
-  onRound(): void;
+  onTake(): void;
+  onAvoid(): void;
 }) {
-  const portalList = joinNames(
-    portals.map((portal) =>
-      t('cards.route.portal.one', { say: portal.say, step: portal.step + 1, lands: portal.lands })
-    )
-  );
   return (
-    <div className="route-choice route-portal-ask" data-portals={portals.length} role="group">
-      <span className="route-portal-head">
-        <Icon name="portal" />
-        {portals.length === 1
-          ? t('cards.route.portal.headOne')
-          : t('cards.route.portal.headMany', { count: portals.length })}
-      </span>
-      <label className="route-portal-tick" data-agree="">
-        <input
-          checked={agreed}
-          onChange={(event) => onAgree(event.target.checked)}
-          type="checkbox"
-        />
-        {t('cards.route.portal.agree', { portalList })}
-      </label>
-      <label className="route-portal-tick" data-keep="">
-        <input checked={keep} onChange={(event) => onKeep(event.target.checked)} type="checkbox" />
-        {portals.length === 1 ? t('cards.route.portal.keepOne') : t('cards.route.portal.keepMany')}
-      </label>
-      {roundSteps !== null && (
-        <button className="route-way" onClick={onRound} onMouseDown={keepFocus} type="button">
-          <strong>{t('cards.route.portal.round', { count: roundSteps })}</strong>
+    <div className="route-vortex-ask" data-portals={portals.length} role="group">
+      <div className="route-vortex-head">
+        <span aria-hidden="true" className="route-vortex-mark">
+          <Icon name="portal" />
+        </span>
+        <span>
+          {/* A portal of the Negative Power Plane is not a vortex, and is not called one. */}
+          {portals.every((portal) => saysVortex(portal.say)) ? (
+            <>
+              <strong>
+                {portals.length === 1
+                  ? t('cards.route.portal.headOne')
+                  : t('cards.route.portal.headMany', { count: portals.length })}
+              </strong>
+              <small>{t('cards.route.portal.what')}</small>
+            </>
+          ) : (
+            <>
+              <strong>{t('cards.route.portal.headPlane')}</strong>
+              <small>{t('cards.route.portal.whatPlane')}</small>
+            </>
+          )}
+        </span>
+      </div>
+      {portals.map((portal) => (
+        <div className="route-vortex-facts" key={`${portal.room} ${portal.say}`}>
+          <span>{t('cards.route.portal.step', { step: portal.step + 1, count: stepCount })}</span>
+          <span>{t('cards.route.portal.said', { say: portal.say })}</span>
+          <span>{t('cards.route.portal.lands', { lands: portal.lands })}</span>
+        </div>
+      ))}
+      <div className="route-vortex-answers">
+        <button
+          className="route-vortex-take"
+          data-answer="take"
+          onClick={onTake}
+          onMouseDown={keepFocus}
+          type="button"
+        >
+          <Icon name="portal" />
+          <span>
+            <strong>{t('cards.route.portal.take')}</strong>
+            <small>{t('cards.route.portal.takeSays')}</small>
+          </span>
         </button>
-      )}
+        <button
+          className="route-vortex-avoid"
+          data-answer="avoid"
+          onClick={onAvoid}
+          onMouseDown={keepFocus}
+          type="button"
+        >
+          <Icon name="close" />
+          <span>
+            <strong>{t('cards.route.portal.avoid')}</strong>
+            <small>
+              {roundSteps === null
+                ? t('cards.route.portal.avoidSays')
+                : t('cards.route.portal.avoidSaysRound', { count: roundSteps })}
+            </small>
+          </span>
+        </button>
+      </div>
     </div>
   );
 }

@@ -4119,7 +4119,7 @@ export interface Route {
   fare?: RouteFare;
   /**
    * The room portals this way goes through that the character asks about
-   * before walking (`movement.askPortals`, `portalsWithoutAsking`; issue 29),
+   * before walking (vortexes and the Negative Power Plane, less `movement.portalsWithoutAsking`; issue 29),
    * on the routes planned for the panel, each way of them. Absent where none.
    */
   portalsToAsk?: RoutePortal[];

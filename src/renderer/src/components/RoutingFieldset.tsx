@@ -149,12 +149,12 @@ export default function RoutingFieldset({
         onChange={(checked) => onChoice({ sysGo: checked })}
       />
       <CheckField
-        checked={choices.askPortals}
-        hint={t('settings.movement.askPortalsHint')}
-        label={t('settings.movement.askPortals')}
-        name={`${namePrefix}ask-portals`}
-        setting="automation.movement.askPortals"
-        onChange={(checked) => onChoice({ askPortals: checked })}
+        checked={choices.avoidVortex}
+        hint={t('settings.movement.avoidVortexHint')}
+        label={t('settings.movement.avoidVortex')}
+        name={`${namePrefix}avoid-vortex`}
+        setting="automation.movement.avoidVortex"
+        onChange={(checked) => onChoice({ avoidVortex: checked })}
       />
       <PortalPassList
         passes={choices.portalsWithoutAsking}

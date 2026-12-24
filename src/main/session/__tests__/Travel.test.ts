@@ -2719,12 +2719,10 @@ describe('a way through a portal the character asks about', () => {
     expect(parts.walker.start).toHaveBeenCalledTimes(1);
   });
 
-  it('walks it unasked through a portal passed, or with asking off', () => {
+  it('walks it unasked through a vortex used and remembered', () => {
     const pass = { room: '7/5', say: 'go vortex', lands: '3/1' };
     const passed = { ...config, movement: { ...config.movement, portalsWithoutAsking: [pass] } };
     expect(standing(passed).travel.walkPlan(byVortex)).toEqual({ started: true });
-    const off = { ...config, movement: { ...config.movement, askPortals: false } };
-    expect(standing(off).travel.walkPlan(byVortex)).toEqual({ started: true });
   });
 
   it("refuses a remote's @goto through it, and walks a macro's", () => {

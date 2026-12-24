@@ -124,6 +124,13 @@ export default function RouteWays({ cards, chosen, onChoose, planning, failed }:
             title={on ? undefined : t('cards.route.otherWayTooltip')}
             type="button"
           >
+            {/* A vortex or the Negative Power Plane, said first and loudest (issue 29). */}
+            {card.asks && (
+              <span className="route-way-vortex">
+                <Icon name="portal" />
+                {t('cards.route.portal.banner')}
+              </span>
+            )}
             <span className="route-way-name">{wayName(card.way)}</span>
             <span className="route-way-steps">
               <strong>{steps}</strong>{' '}

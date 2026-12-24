@@ -71,6 +71,18 @@ describe('a place every way into is a vortex', () => {
     expect(route.steps.map((step) => step.command)).toEqual(['e', 'enter vortex']);
   });
 
+  /* Issue 29: Do not use vortex or NPP shuts every vortex, and the item is taken instead. */
+  it('takes no vortex with noVortex set, out of the wasteland or to the isle', () => {
+    const graph = world();
+    const out = graph.route('3/1', '7/1', { keys: [8], packKnown: true, noVortex: true });
+    expect(out.steps.some((step) => step.command.includes('vortex'))).toBe(false);
+    expect(out.steps.map((step) => step.invoke?.name).filter(Boolean)).toEqual([
+      'token of Silvermere'
+    ]);
+    const isle = graph.route('1/1', '5/1', { keys: [9], packKnown: true, noVortex: true });
+    expect(isle.steps.map((step) => step.invoke?.name)).toEqual(['isle token']);
+  });
+
   it('uses an item where nothing walks there at all', () => {
     const route = world().route('1/1', '6/1', { keys: [10], packKnown: true });
     expect(route.blocked).toBe(false);

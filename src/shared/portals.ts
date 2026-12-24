@@ -2,10 +2,11 @@
  * Asking before a way goes through a room portal (issue 29: a player kept
  * walking into the vortex without seeing it on the way). A character asks
  * about a vortex and the portals into or out of the Negative Power Plane, and
- * no other portal (`movement.askPortals`, on), except the ones it has said it
- * goes through without asking (`movement.portalsWithoutAsking`). The
- * route panel lays the question on each way; main walks no pressed way
- * through a portal it asks about unless the press agreed to it. See
+ * no other portal, except the ones it has said it goes through without asking
+ * (`movement.portalsWithoutAsking`); with *Do not use vortex or NPP*
+ * (`movement.avoidVortex`) no route goes through one at all. The route panel
+ * lays the question on each way; main walks no pressed way through a portal it
+ * asks about unless the press agreed to it. See
  * `mudengine-ui` › `parts/map.md`, *A way through a portal is agreed to*.
  */
 import { isRecord } from './values';
@@ -76,9 +77,8 @@ export function portalPasses(value: unknown): PortalPass[] {
   });
 }
 
-/** What a character asks by: the switch and its passes (`MovementChoices`). */
+/** What a character asks by: the vortexes it goes through unasked (`MovementChoices`). */
 export interface PortalAsking {
-  askPortals: boolean;
   portalsWithoutAsking: readonly PortalPass[];
 }
 
@@ -93,12 +93,13 @@ export function portalsToAsk(
   towns: ReadonlySet<string>,
   startName: string | undefined
 ): RoutePortal[] {
-  if (!asking.askPortals) return [];
   const passed = new Set(asking.portalsWithoutAsking.map(portalKey));
   const saidIn = (step: number): string | undefined =>
     step === 0 ? startName : steps[step - 1]?.name;
   return portalsAlong(steps, towns).filter(
-    (portal) => isVortexOrPlane(portal, saidIn(portal.step)) && !passed.has(portalKey(portal))
+    (portal) =>
+      isVortexOrPlane(portal.say, saidIn(portal.step), portal.lands) &&
+      !passed.has(portalKey(portal))
   );
 }
 
@@ -107,16 +108,26 @@ const VORTEX_WORD = 'vortex';
 const NEGATIVE_PLANE = 'negative power plane';
 
 /**
- * Whether a portal is one a player is asked about (Ray, 2026-12-23: "ONLY
- * VORTEX AND NPP PORTALS"): it says `vortex`, or it is said in or lands in the
- * Negative Power Plane. `saidIn` is the name of the room it is said in, where
- * the way knows it. A hole, a ship or a town's `sys go` is never asked about.
+ * Whether a portal is a vortex or the Negative Power Plane's (Ray,
+ * 2026-12-23: "ONLY VORTEX AND NPP PORTALS"): `say` says `vortex`, or the
+ * room it is said in (`saidIn`) or lands in (`lands`) is in the plane. The one
+ * rule both the panel's question and *Do not use vortex or NPP* in the router
+ * read. A hole, a ship or a town's `sys go` is neither.
  */
-function isVortexOrPlane(portal: RoutePortal, saidIn: string | undefined): boolean {
+export function isVortexOrPlane(
+  say: string,
+  saidIn: string | undefined,
+  lands: string | undefined
+): boolean {
   // Room names, compared as a typed phrase is: trimmed, case ignored.
   const plane = (name: string | undefined): boolean =>
     name !== undefined && phraseKey(name) === NEGATIVE_PLANE;
-  return portal.say.includes(VORTEX_WORD) || plane(portal.lands) || plane(saidIn);
+  return saysVortex(say) || plane(lands) || plane(saidIn);
+}
+
+/** Whether what a portal says is a vortex's (`go vortex`), as against the Negative Power Plane's. */
+export function saysVortex(say: string): boolean {
+  return phraseKey(say).includes(VORTEX_WORD);
 }
 
 /** The portals of `route` this character asks about that its press did not agree to (`Route.portalsAgreed`). */

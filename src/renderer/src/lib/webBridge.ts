@@ -247,6 +247,7 @@ export function createWebBridge(onRenewed: () => void, signal: AbortSignal): Ipc
     setAutoDrop: (session, item, on) => invoke(Invoke.setAutoDrop, session, item, on),
     setAutoSell: (session, item, keep) => invoke(Invoke.setAutoSell, session, item, keep),
     goThroughPortals: (session, portals) => invoke(Invoke.goThroughPortals, session, portals),
+    avoidVortexes: (session) => invoke(Invoke.avoidVortexes, session),
     addLoop: (scope, owner, loop) => invoke(Invoke.addLoop, scope, owner, loop),
     runLoop: (session, loop) => invoke(Invoke.runLoop, session, loop),
     loopJoin: (session, loop) => invoke(Invoke.loopJoin, session, loop),

@@ -6,6 +6,7 @@ import ClearField from './ClearField';
 import PlanFights from './PlanFights';
 import FareAsk from './FareAsk';
 import PortalAsk from './PortalAsk';
+import Icon from './Icon';
 import { agreedTo, portalsAskedOn, type PortalPass } from '@shared/portals';
 import RouteLegs from './RouteLegs';
 import RouteLines from './RouteLines';
@@ -116,8 +117,13 @@ export interface RoutePanelProps {
    * A *Stop before entering* press names its destination (`stopsBefore`).
    */
   onWalk(route: Route, run: boolean): Promise<WalkStart>;
-  /** *Don't ask again* on a way through a portal: the character goes through these unasked (issue 29). */
-  onPassPortals(portals: PortalPass[]): void;
+  /** The two answers to a way through a vortex or the Negative Power Plane (issue 29). */
+  vortex: {
+    /** *Use this vortex and remember*: the character goes through these unasked. */
+    pass(portals: PortalPass[]): void;
+    /** *Disable routes through vortex*: *Do not use vortex or NPP* turned on; null, or why not. */
+    avoid(): Promise<string | null>;
+  };
   /**
    * Collects what the way needs first, then walks it (todo 07).
    *
@@ -219,7 +225,7 @@ export default function RoutePanel({
   onRoute,
   onWays,
   onWalk,
-  onPassPortals,
+  vortex,
   onCollectThenWalk,
   destination = null,
   search = null,
@@ -292,12 +298,11 @@ export default function RoutePanel({
   /** Whether the reader said to pay a way's fares over their share (`Route.fare`). */
   const [paying, setPaying] = useState(false);
   /**
-   * Whether the reader ticked the portals of the way on screen, and *Don't ask
-   * again* beside it (issue 29). About that way alone, so both go when another
-   * way or plan is on screen.
+   * Whether *Disable routes through vortex* was pressed for the room on screen
+   * (issue 29): the strip saying vortexes are off stays until the panel plans
+   * to another room or closes.
    */
-  const [agreed, setAgreed] = useState(false);
-  const [keepPortals, setKeepPortals] = useState(false);
+  const [vortexOff, setVortexOff] = useState(false);
   /**
    * Which of the way's items are fetched before it is walked, and which item
    * where several would do (todo 07; a step of the way, the user,
@@ -568,8 +573,6 @@ export default function RoutePanel({
     setPicked(null);
     setChosen(null);
     setPaying(false);
-    setAgreed(false);
-    setKeepPortals(false);
     setUnfolded(new Set());
     setFetching(FETCH_ALL);
   }, [route]);
@@ -580,8 +583,6 @@ export default function RoutePanel({
     setPicked(null);
     setUnfolded(new Set());
     setFetching(FETCH_ALL);
-    setAgreed(false);
-    setKeepPortals(false);
   }, [chosen]);
   /*
    * And the tick that says *do not enter the room at the end* belongs to that
@@ -593,6 +594,7 @@ export default function RoutePanel({
   useEffect(() => {
     setStopShort(null);
     setArrival(null);
+    setVortexOff(false);
   }, [target]);
 
   /*
@@ -675,7 +677,7 @@ export default function RoutePanel({
   });
 
   const walk = useCallback(
-    (plan: Route, run = false): void => {
+    (plan: Route, run = false, agreed = false): void => {
       // The lap walks its own leg, so the whole way starts the loop; a step
       // pressed short of the stop is still a walk.
       if (forLoop !== null && plan === shown) {
@@ -687,13 +689,12 @@ export default function RoutePanel({
         setRefused(t('cards.route.fare.payFirst'));
         return;
       }
-      // The tick is the agreement to the portals the press reaches; main walks none unagreed.
+      // *Use this vortex and remember* is the agreement to the vortexes the press reaches; main walks none unagreed.
       const pressedPortals = forLoop !== null ? [] : portalsAskedOn(plan);
       if (pressedPortals.length > 0 && !agreed) {
-        setRefused(t('cards.route.portal.tickFirst'));
+        setRefused(t('cards.route.portal.answerFirst'));
         return;
       }
-      if (pressedPortals.length > 0 && keepPortals) onPassPortals(pressedPortals);
       /*
        * A way with a fetch step on is a different press: main goes and gets
        * every item the steps name, one after another, and walks it once the
@@ -749,6 +750,8 @@ export default function RoutePanel({
        * way on from there itself, so a plan handed to it cannot be stale and
        * there is nothing for it to redraw.
        */
+      // *Use this vortex and remember* keeps its vortexes once the press is past every refusal here.
+      if (agreed && pressedPortals.length > 0) vortex.pass(pressedPortals);
       // *Run it* rides through both doors: the errand carries it to the walk
       // it ends in, so the ticks and the press compose as they do for a walk.
       const started: Promise<WalkStart> =
@@ -781,13 +784,11 @@ export default function RoutePanel({
       fetches,
       fetching,
       paying,
-      agreed,
-      keepPortals,
       forLoop,
       stopping,
       onCollectThenWalk,
       onWalk,
-      onPassPortals,
+      vortex,
       onClose,
       route,
       shown
@@ -832,8 +833,32 @@ export default function RoutePanel({
   const choosing = fare !== undefined && fareOverShare(fare) && !paying;
   /** True when there is a plan on screen that could actually be walked. */
   const steppable = shown !== null && !shown.blocked && shown.steps.length > 0 && !choosing;
-  /** And walkable whole: its portals ticked. A *Walk here* short of them is `steppable` alone. */
-  const walkable = steppable && (portals.length === 0 || agreed);
+  /**
+   * And walkable whole by Walk, Run and Enter: no vortex on it to answer, since
+   * *Use this vortex and remember* is its walk. A *Walk here* short of the
+   * vortex is `steppable` alone.
+   */
+  const walkable = steppable && portals.length === 0;
+
+  /** *Use this vortex and remember*: the way on screen walked agreed, its vortexes kept (`walk`). */
+  const takeVortex = useCallback(() => {
+    if (shown !== null) walk(shown, false, true);
+  }, [shown, walk]);
+
+  /** *Disable routes through vortex*: the setting on, then the same room planned again without one. */
+  const avoidVortex = useCallback(() => {
+    void vortex
+      .avoid()
+      .then((reason) => {
+        if (reason !== null) {
+          setRefused(reason);
+          return;
+        }
+        setVortexOff(true);
+        if (target !== null) plan(target);
+      })
+      .catch((error) => setRefused(errorMessage(error)));
+  }, [vortex, target, plan]);
 
   /*
    * The two presses from the keyboard: Alt R runs it, Alt G walks it. At the
@@ -1133,17 +1158,21 @@ export default function RoutePanel({
                     )}
                     {portals.length > 0 && (
                       <PortalAsk
-                        agreed={agreed}
-                        keep={keepPortals}
-                        onAgree={setAgreed}
-                        onKeep={setKeepPortals}
-                        onRound={() => setChosen('roundPortal')}
+                        onAvoid={avoidVortex}
+                        onTake={takeVortex}
                         portals={portals}
-                        // The way around is around the plan's portals, so only the plan offers it.
+                        // The way around is around the plan's portals, so only the plan names it.
                         roundSteps={
                           chosen !== 'plan' ? null : (route.roundPortal?.steps.length ?? null)
                         }
+                        stepCount={shown.steps.length}
                       />
+                    )}
+                    {vortexOff && (
+                      <p className="route-vortex-off" role="status">
+                        <Icon name="portal" />
+                        {t('cards.route.portal.off')}
+                      </p>
                     )}
                     <div className="route-summary">
                       {/* How far, and nothing else. The router's cost is the

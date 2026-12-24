@@ -1,8 +1,8 @@
 /**
- * The portals a character goes through without being asked
- * (`automation.movement.portalsWithoutAsking`, issue 29), each with Ask Again,
- * which takes it off. A row is added by *Don't ask again* on the route panel,
- * never typed: what is said and where is the realm's, read off the way.
+ * The vortexes a character goes through without being asked
+ * (`automation.movement.portalsWithoutAsking`, issue 29), each with Forget,
+ * which takes it off. A row is added by *Use this vortex and remember* on the
+ * route panel, never typed: what is said and where is the realm's, read off the way.
  */
 import Icon from './Icon';
 import { t } from '../lib/i18n';

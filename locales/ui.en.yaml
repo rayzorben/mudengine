@@ -24,12 +24,13 @@ app:
     unlisted: '{item} is off the auto-drop list.'
     switchedOn: Auto-Drop Junk was off, so it is now on.
     notSaved: "{item}'s auto-drop was not saved: {error}"
-  # The route panel's Don't ask again (issue 29).
+  # The route panel's two answers to a vortex (issue 29).
   portals:
-    invalid: That portal could not be read, so nothing was saved.
-    passed: 'You go through {portalList} without being asked from now on. Ask Again in Settings > Movement undoes it.'
+    invalid: That vortex could not be read, so nothing was saved.
+    passed: 'You go through {portalList} without being asked from now on. Forget in Settings > Movement undoes it.'
     one: '"{say}"'
     notSaved: 'Going through {portalList} without asking was not saved: {error}'
+    avoidNotSaved: 'Do Not Use Vortex or NPP was not turned on: {error}'
   # One item on or off the auto-sell list, with how many to keep, from the item panel.
   sell:
     invalidItem: That item name or keep count could not be read, so nothing was saved.
@@ -626,8 +627,9 @@ notices:
       many: 'Use Sys Go to Reach a Town was added, off, to {count} files: {fileList}'
       one: 'Use Sys Go to Reach a Town was added, off, to {fileList}'
     askPortals:
-      many: 'Ask Before a Vortex or NPP was added, on, to {count} files: {fileList}. The route panel now shows a way through a vortex or the Negative Power Plane and waits for a tick before walking it.'
-      one: 'Ask Before a Vortex or NPP was added, on, to {fileList}. The route panel now shows a way through a vortex or the Negative Power Plane and waits for a tick before walking it.'
+      many: 'Do Not Use Vortex or NPP was added, off, to {count} files: {fileList}. The route panel now asks before a way through a vortex or the Negative Power Plane.'
+      one: 'Do Not Use Vortex or NPP was added, off, to {fileList}. The route panel now asks before a way through a vortex or the Negative Power Plane.'
+    askPortalsWent: '"askPortals" was removed from {file}. The route panel asks before a vortex again, whatever it was set to; Do Not Use Vortex or NPP keeps routes off them instead.'
     loopRetries:
       many: 'Retry Stopped Loop ({tries} tries) was added to {count} files: {fileList}'
       one: 'Retry Stopped Loop ({tries} tries) was added to {fileList}'
@@ -5684,16 +5686,25 @@ cards:
       payFirst: Say to pay the fare first.
       drawFirst: 'The fare is taken from what you carry, {purse}: the walk goes to a bank first to
         withdraw {short}.'
-    # A way through a room portal the character asks about (`PortalAsk`, issue 29).
+    # A way through a vortex or the Negative Power Plane, and its two answers (`PortalAsk`, issue 29).
     portal:
-      headOne: This way goes through a vortex or the Negative Power Plane
-      headMany: 'This way goes through {count} portals: a vortex or the Negative Power Plane'
-      one: '"{say}" at step {step}, to {lands}'
-      agree: 'I will go through {portalList}'
-      keepOne: "Don't ask again about this portal"
-      keepMany: "Don't ask again about these portals"
-      round: 'Go around it instead: {count} steps'
-      tickFirst: Tick the portal first, or pick another way.
+      headOne: This route goes through a vortex
+      headMany: 'This route goes through {count} vortexes'
+      what: A vortex moves you to another part of the realm in one step, past everything between.
+      headPlane: This route goes through the Negative Power Plane
+      whatPlane: A portal on it goes into or out of the Negative Power Plane.
+      step: 'step {step} of {count}'
+      said: '{say}'
+      lands: 'lands in {lands}'
+      take: Use this vortex and remember
+      takeSays: Walks this route now. This vortex is not asked about again.
+      avoid: Disable routes through vortex
+      avoidSays: Turns on Do Not Use Vortex or NPP for this character and plans the way again.
+      avoidSaysRound: 'Turns on Do Not Use Vortex or NPP for this character and shows the way around, {count} steps.'
+      answerFirst: Pick Use this vortex and remember, or Disable routes through vortex, first.
+      off: Routes through a vortex or the Negative Power Plane are off for this character. Do Not Use Vortex or NPP in Settings > Movement turns them back on.
+      # Across the top of a way's card that goes through one.
+      banner: Vortex
     collectRequiredTooltip: This way assumes you carry it, so it is fetched first.
     fightsAlong: 'Fights on the way, with your odds:'
     # Getting an item, drawn as a step of the way (`RouteFetchStep`).
@@ -7273,11 +7284,11 @@ settings:
     fareShareHint: "A ship's passage or a toll is paid only when it is at most this share of the cash you carry and have in banks."
     sysGo: Use Sys Go to Reach a Town
     sysGoHint: Starts a walk with sys go to a town (on stock MajorMUD sil, khaz, lost or rhud) where that is shorter than walking; realms without sys go ignore it.
-    askPortals: Ask Before a Vortex or NPP
-    askPortalsHint: Before a way you walk goes through a vortex or into or out of the Negative Power Plane, the route panel shows it and Walk waits for your tick; a click that walks in one go opens the panel, a @goto through one is refused, and loops walk through without it.
-    portalPassesNone: "No portals are gone through without asking. Don't ask again on the route panel adds one here."
-    portalPass: '"{say}" in {room}, to {lands}: gone through without asking'
-    portalAskAgain: Ask Again
+    avoidVortex: Do Not Use Vortex or NPP
+    avoidVortexHint: On, no walk, loop or trip to a shop goes through a vortex or into or out of the Negative Power Plane; off, the route panel asks before one and a @goto through one is refused.
+    portalPassesNone: Use this vortex and remember on the route panel adds a vortex here.
+    portalPass: '"{say}" in {room}, to {lands}: used without asking'
+    portalAskAgain: Forget
     doorsLegend: Doors
     stealthLegend: Sneaking
     lightLegend: Light

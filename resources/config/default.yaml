@@ -1187,17 +1187,19 @@ automation:
     # this does nothing.
     sysGo: false
 
-    # Ask before a walk goes through a vortex (`go vortex`) or into or out of
-    # the Negative Power Plane. A walk through any other portal, a hole or a
-    # ship, goes ahead without asking. The route panel shows the portal and
-    # Walk stays off until you tick it; a click that walks in one go opens the
-    # panel instead, and a `@goto` through one is refused. Loops, trips to a
-    # shop or bank and macros walk through without asking.
-    askPortals: true
+    # Do not use vortex or NPP. On, no route goes through a vortex (`go
+    # vortex`) or into or out of the Negative Power Plane: walks, loops and
+    # trips to a shop or bank go around, or stop and say there is no way
+    # without one. Off, the router may take one, and the route panel shows it
+    # with two answers before walking: "Use this vortex and remember" or
+    # "Disable routes through vortex", which turns this on. A click that walks
+    # in one go opens the panel instead, and a `@goto` through one is refused.
+    # Other portals, a hole or a ship, are walked as any exit is.
+    avoidVortex: false
 
-    # The portals you go through without being asked, one row each: the room
-    # it is said in, what is said, and where it lands. "Don't ask again" on the
-    # route panel adds a row; Settings > Movement takes one off.
+    # The vortexes you go through without being asked, one row each: the room
+    # it is said in, what is said, and where it lands. "Use this vortex and
+    # remember" adds a row; Forget in Settings > Movement takes one off.
     portalsWithoutAsking: []
 
     # The key to the door in front of you.

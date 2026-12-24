@@ -126,6 +126,7 @@ const api: WireApi = {
   setAutoDrop: (session, item, on) => ipcRenderer.invoke(Invoke.setAutoDrop, session, item, on),
   goThroughPortals: (session, portals) =>
     ipcRenderer.invoke(Invoke.goThroughPortals, session, portals),
+  avoidVortexes: (session) => ipcRenderer.invoke(Invoke.avoidVortexes, session),
   setAutoSell: (session, item, keep) => ipcRenderer.invoke(Invoke.setAutoSell, session, item, keep),
   addLoop: (scope, owner, loop) => ipcRenderer.invoke(Invoke.addLoop, scope, owner, loop),
   runLoop: (session, loop) => ipcRenderer.invoke(Invoke.runLoop, session, loop),

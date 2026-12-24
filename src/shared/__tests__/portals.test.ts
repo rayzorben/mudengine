@@ -23,7 +23,7 @@ describe('asking before a portal', () => {
   ];
   const route = { steps, cost: 4, blocked: false } as Route;
   const towns = new Set(['sys go sil']);
-  const asking: PortalAsking = { askPortals: true, portalsWithoutAsking: [] };
+  const asking: PortalAsking = { portalsWithoutAsking: [] };
   const vortex = { room: '7/5', say: 'go vortex', lands: 'room 3/1', step: 1 };
 
   it('asks about each room portal on the way, never a town', () => {
@@ -49,8 +49,7 @@ describe('asking before a portal', () => {
     expect(portalsToAsk(out, asking, towns, 'Clearing')).toEqual([]);
   });
 
-  it('asks nothing with asking off, or about a portal gone through unasked', () => {
-    expect(portalsToAsk(steps, { ...asking, askPortals: false }, towns, undefined)).toEqual([]);
+  it('asks nothing about a vortex used and remembered', () => {
     const passed = {
       ...asking,
       portalsWithoutAsking: [{ room: '7/5', say: 'go vortex', lands: '' }]
